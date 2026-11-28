@@ -95,7 +95,7 @@ func backdrop_vertex(
 	var noisy := t < 1.0
 	for type: int in shares:
 		noisy = noisy or TerrainSplat.uses_noise(type)
-	var noise := MapView._splat_noise(x, z) if noisy else Vector2.ZERO
+	var noise := GroundNoise.splat_noise(x, z) if noisy else Vector2.ZERO
 	var seam := MapView._splat(-1, normal_y, v, noise) if t < 1.0 else PackedFloat32Array()
 	var land := PackedFloat32Array()
 	land.resize(TerrainSplat.LAYER_COUNT)

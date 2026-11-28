@@ -319,6 +319,8 @@ func vertex_attributes(
 			else:
 				heights[b * w + a] = lattice.height(i, j)
 	# Normals and raw weights for the window plus one vertex around it.
+	var bank_water := lattice.water()
+	var bank_settings := WaterBankSettings.shipped() if bank_water != null else null
 	var layers := TerrainSplat.LAYER_COUNT
 	var rw := nx + 3
 	var rh := nz + 3
@@ -360,13 +362,21 @@ func vertex_attributes(
 				jittered_type = int(_grid.get_terrain(jc)) if _grid.has_tile(jc) else -1
 			# The noises cost most of a vertex; forest, fields, villages and marsh ignore them.
 			var noise := (
-				MapView._splat_noise(v.x, v.z)
+				GroundNoise.splat_noise(v.x, v.z)
 				if TerrainSplat.uses_noise(jittered_type)
 				else Vector2.ZERO
 			)
-			var splat := TerrainSplat.with_sand(
-				MapView._splat(jittered_type, n.y, v, noise), lattice.shore_at(v.x, v.z)
-			)
+			var splat: PackedFloat32Array
+			if bank_water != null:
+				# Real water (TASK-223e): the shore band of the global plane (y = 0) does not apply;
+				# banks and beds follow the slope and the water around.
+				splat = WaterBankLook.apply(
+					TerrainSplat.weights(jittered_type, 1.0 - n.y, v.y, -INF, noise.x, noise.y),
+					WaterBankLook.probe(bank_water, v.x, v.z, bank_settings),
+					bank_settings
+				)
+			else:
+				splat = MapView._splat(jittered_type, n.y, v, noise)
 			for layer in layers:
 				weights_ring[(b * rw + a) * layers + layer] = splat[layer]
 	var count := (nx + 1) * (nz + 1)

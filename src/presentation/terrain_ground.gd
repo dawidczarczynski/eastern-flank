@@ -115,6 +115,13 @@ static func material(quality: Dictionary) -> ShaderMaterial:
 	return material
 
 
+## Real water (TASK-223e): the beds darken under the water surface shader, not by their height
+## over y = 0, so the ground shader's own bed darkening is switched off.
+static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
+	if water != null:
+		material.set_shader_parameter(&"water_level", -1000.0)
+
+
 ## World units per texture repeat of each ground layer: its real size (x `factor`) through
 ## MapScale.
 static func layer_repeats(factor := 1.0) -> PackedFloat32Array:

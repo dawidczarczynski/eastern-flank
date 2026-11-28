@@ -49,3 +49,8 @@ static func flower_k(x: float, z: float, meadow: Dictionary) -> float:
 static func reed_k(x: float, z: float, meadow: Dictionary) -> float:
 	var f: float = meadow["patch_frequency"]
 	return TerrainNoise.fbm(x * f + 41.0, z * f + 23.0, meadow["reed_seed"], 2)
+
+
+## The two TerrainSplat noises at world (x, z): fine moisture (x) and the dry/moist macro (y).
+static func splat_noise(x: float, z: float) -> Vector2:
+	return Vector2(moisture_k(x, z), macro_k(x, z))

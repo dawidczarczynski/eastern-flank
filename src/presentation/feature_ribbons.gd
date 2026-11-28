@@ -25,21 +25,31 @@ const RIVER_RENDER_PRIORITY := -1
 ## links); `quality` is GraphicsQuality.features (river_flow, shadows).
 ## `crest` false: `drape` already gives the exact drawn ground (MapView._ribbon_drape), so the
 ## corners are only lifted by `FeatureRibbonPlanner.lift` (no crest lift for the coarse mesh).
+## `water` (TASK-223e): the map's real water; its rivers are drawn by WaterSurfaces, so no river
+## ribbon (the hex-line river and its painted water edge) is made, the WaterSurfaces are added
+## and the bridges come from the
+## water data and the roads that cross it (WaterBridges).
 static func add_to(
 	parent: Node3D,
 	grid: HexGrid,
 	drape: Callable,
 	ground: ShaderMaterial,
 	quality: Dictionary,
-	crest := true
+	crest := true,
+	water: WaterTerrain = null
 ) -> void:
 	for kind: FeatureRibbonPlanner.Kind in FeatureRibbonPlanner.Kind.values():
+		if water != null and kind == FeatureRibbonPlanner.Kind.RIVER:
+			continue
 		var ribbon := build(grid, kind, drape, ground, quality.get("river_flow", true), crest)
 		if ribbon != null:
 			parent.add_child(ribbon)
-	var bridges := Bridges.build(
-		FeatureRibbonPlanner.bridges(grid), drape, quality.get("shadows", true)
+	if water != null:
+		parent.add_child(WaterSurfaces.build(water, quality))
+	var sites := (
+		WaterBridges.sites(grid, water) if water != null else FeatureRibbonPlanner.bridges(grid)
 	)
+	var bridges := Bridges.build(sites, drape, quality.get("shadows", true))
 	if bridges != null:
 		parent.add_child(bridges)
 

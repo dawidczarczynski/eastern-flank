@@ -129,7 +129,7 @@ func test_backdrop_look_fades_from_the_margin_to_muted() -> void:
 	var layers := TerrainSplat.LAYER_COUNT
 	assert_eq(seam.size(), layers + 2)
 	# At the seam: exactly the playable margin (off-map plains, darkened, full saturation).
-	var margin := MapView._splat(-1, 1.0, Vector3(x, 0.5, z), MapView._splat_noise(x, z))
+	var margin := MapView._splat(-1, 1.0, Vector3(x, 0.5, z), GroundNoise.splat_noise(x, z))
 	for layer in layers:
 		assert_true(is_equal_approx(seam[layer], margin[layer]), "seam layer %d" % layer)
 	assert_true(is_equal_approx(seam[layers], MapView.OFF_MAP_VALUE), "seam value")

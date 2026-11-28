@@ -285,7 +285,9 @@ func build(grid: HexGrid) -> void:
 		_near_on = TerrainNear.wanted(_camera_distance, false)
 		_chunks.set_enabled(TerrainNear.LAYER, _near_on)
 	_tiles_root.add_child(_build_backdrop(_lattice.rect()))
-	FeatureRibbons.add_to(_tiles_root, _grid, _ribbon_drape, _terrain_material(), quality, false)
+	FeatureRibbons.add_to(
+		_tiles_root, _grid, _ribbon_drape, _terrain_material(), quality, false, _surface.water
+	)
 	if bake_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(bake_task)
 	_parcels = baked[0]
@@ -500,13 +502,8 @@ func tile_top_position(c: Vector2i) -> Vector3:
 	return p
 
 
-## The two TerrainSplat noises at world (x, z): fine moisture (x) and the dry/moist macro (y).
-static func _splat_noise(x: float, z: float) -> Vector2:
-	return Vector2(GroundNoise.moisture_k(x, z), GroundNoise.macro_k(x, z))
-
-
 ## Ground layer weights (TerrainSplat) at vertex `v` with normal Y `normal_y` on terrain type
-## `type` (-1 off the map); `noise` from _splat_noise(v.x, v.z).
+## `type` (-1 off the map); `noise` from GroundNoise.splat_noise(v.x, v.z).
 static func _splat(type: int, normal_y: float, v: Vector3, noise: Vector2) -> PackedFloat32Array:
 	return TerrainSplat.weights(
 		type, 1.0 - normal_y, v.y, TerrainSurface.WATER_SURFACE, noise.x, noise.y
@@ -520,6 +517,7 @@ func _terrain_material() -> ShaderMaterial:
 		TerrainGround.set_parcels(_ground_material, _parcels, quality)
 		SatelliteColour.apply(_ground_material, satellite)
 		TerrainGround.set_grass_tone(_ground_material)
+		TerrainGround.set_water(_ground_material, _surface.water)
 	return _ground_material
 
 
@@ -644,7 +642,7 @@ func _grass_color(p: Vector3) -> Color:
 		if _look != null
 		else _grid.get_terrain(Hex.from_world(p, hex_size))
 	)
-	var weights := _splat(terrain, normal_y, p, _splat_noise(p.x, p.z))
+	var weights := _splat(terrain, normal_y, p, GroundNoise.splat_noise(p.x, p.z))
 	var color := Color(0, 0, 0)
 	for layer in TerrainSplat.LAYER_COUNT:
 		color += averages[layer] * weights[layer]

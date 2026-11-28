@@ -81,6 +81,11 @@ func shore_at(x: float, z: float) -> float:
 	return _surface.shore_at(x, z)
 
 
+## The real water the ground is shaped by (TerrainSurface.water), null on maps without.
+func water() -> WaterTerrain:
+	return _surface.water
+
+
 func _raw(i: int, j: int) -> float:
 	return _surface.height_at(x_of(i), z_of(j))
 

@@ -1,0 +1,111 @@
+class_name WaterBridges
+extends RefCounted
+## Bridge sites over the real water (TASK-223e, ADR 0034 decisions 1, 4), for Bridges.build:
+## the bridges of the data (WaterNetwork crossings, TASK-223b; the OSM deck length is the span, at
+## least the water they cross plus an abutment each side) and every drawn road centreline that
+## crosses a reach without one (span = the water along the road + abutments, as BridgeSites).
+## A fixed deck clearance above the reach's surface is Bridges' job. Pure and static.
+
+
+## Site dictionaries as BridgeSites.find: {position (world XZ), direction (unit, along the road),
+## span_m, water_m, width_m}.
+static func sites(grid: HexGrid, water: WaterTerrain) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if water == null:
+		return result
+	var net := water.network
+	var mpu := water.metres_per_unit
+	for crossing in net.crossings:
+		if crossing.kind != WaterNetwork.CrossingKind.BRIDGE:
+			continue
+		var site := _data_site(net, crossing, mpu)
+		if not site.is_empty() and not BridgeSites.overlaps(result, site):
+			result.append(site)
+	for site in _road_sites(grid, net, mpu):
+		if not BridgeSites.overlaps(result, site):
+			result.append(site)
+	return result
+
+
+## The site of a data bridge: across the nearest reach, the deck at least `water + 2 abutments`.
+static func _data_site(
+	net: WaterNetwork, crossing: WaterNetwork.Crossing, mpu: float
+) -> Dictionary:
+	var near := net.nearest_reach(crossing.position, maxf(crossing.length_m, 30.0))
+	var direction := Vector2.RIGHT
+	var water_m := crossing.length_m
+	var sin_angle := 1.0
+	if not near.is_empty():
+		var reach := net.reaches[int(near["reach"])]
+		var seg := int(near["segment"])
+		var flow := (reach.points[seg + 1] - reach.points[seg]).normalized()
+		direction = Vector2(-flow.y, flow.x)
+		water_m = float(near["width"])
+	var span := maxf(
+		crossing.length_m, water_m / sin_angle + 2.0 * FeatureRibbonPlanner.BRIDGE_ABUTMENT_M
+	)
+	return {
+		"position": crossing.position / mpu,
+		"direction": direction,
+		"span_m": minf(span, maxf(FeatureRibbonPlanner.BRIDGE_MAX_SPAN_M, crossing.length_m)),
+		"water_m": water_m,
+		"width_m": FeatureRibbonPlanner.BRIDGE_WIDTH_M,
+	}
+
+
+## Drawn road centrelines crossing a reach's centre line, steepest crossings first.
+static func _road_sites(grid: HexGrid, net: WaterNetwork, mpu: float) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if not grid.has_links():
+		return found
+	var index := FeatureRibbonPlanner.clearance_index(grid)
+	var roads: Dictionary = index[FeatureRibbonPlanner.Kind.ROAD]
+	var tiles: Array = roads.keys()
+	tiles.sort()
+	for coord: Vector2i in tiles:
+		var pairs: PackedVector2Array = (roads[coord] as Array)[0]
+		for i in pairs.size() / 2:
+			var ra := pairs[2 * i]
+			var rb := pairs[2 * i + 1]
+			if ra == rb:
+				continue
+			var box := Rect2(ra * mpu, Vector2.ZERO).expand(rb * mpu).grow(30.0)
+			for r in net.reaches_in(box):
+				var reach := net.reaches[r]
+				for s in reach.points.size() - 1:
+					var wa := reach.points[s] / mpu
+					var wb := reach.points[s + 1] / mpu
+					var hit: Variant = Geometry2D.segment_intersects_segment(ra, rb, wa, wb)
+					if hit == null:
+						continue
+					var at: Vector2 = hit
+					var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), TerrainField.HEX_SIZE)
+					if tile != coord:
+						continue
+					var direction := (rb - ra).normalized()
+					var sin_angle := absf(direction.cross((wb - wa).normalized()))
+					var water_m := lerpf(reach.width[s], reach.width[s + 1], 0.5)
+					(
+						found
+						. append(
+							{
+								"position": at,
+								"direction": direction,
+								"span_m": BridgeSites.span_m(water_m, sin_angle),
+								"water_m": water_m,
+								"width_m": FeatureRibbonPlanner.BRIDGE_WIDTH_M,
+								"sin": sin_angle,
+							}
+						)
+					)
+	found.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			if not is_equal_approx(a["sin"], b["sin"]):
+				return a["sin"] > b["sin"]
+			var pa: Vector2 = a["position"]
+			var pb: Vector2 = b["position"]
+			return pa.x < pb.x or (pa.x == pb.x and pa.y < pb.y)
+	)
+	for site in found:
+		site.erase("sin")
+	return found
