@@ -500,6 +500,7 @@ func to_grid() -> HexGrid:
 			grid.set_elevation(c, elevation[row * width + col])
 			if elevation_m.size() == width * height:
 				grid.set_elevation_m(c, elevation_m[row * width + col])
+	grid.set_water(water)
 	if not road_rows.is_empty():
 		var roads := _decode(road_rows)
 		for c: Vector2i in roads:

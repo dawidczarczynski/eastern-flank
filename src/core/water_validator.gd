@@ -172,19 +172,27 @@ static func _section(sample: WaterSample, reach: WaterSample.Reach, out: Array[D
 		var reach_units := MapScale.to_units(reach.width_m[i] * 0.5 + BANK_PROBE_M)
 		for direction in [-1.0, 1.0]:
 			var q: Vector2 = p + side * (reach_units * direction)
-			if _in_other_water(sample, reach, q):
-				continue  # the bank of a confluence or a lake shore: other water, not a bank
+			if _in_other_water(sample, reach, q) or _in_own_water(reach, q):
+				continue  # a confluence, a lake shore or the other leg of a hairpin: not a bank
 			var bank_depth := level - float(sample.ground.call(q.x, q.y))
 			if bank_depth > LEVEL_TOLERANCE_M:
 				_add(out, &"flooded_bank", q, bank_depth, LEVEL_TOLERANCE_M)
 
 
-## Whether `q` lies in the water of a reach other than `own` or on a lake.
+## Whether `q` lies in the water of a reach other than `own`, on a lake or in a river area.
 static func _in_other_water(sample: WaterSample, own: WaterSample.Reach, q: Vector2) -> bool:
 	if sample.lake_at.is_valid() and not is_nan(float(sample.lake_at.call(q))):
 		return true
+	if sample.in_area.is_valid() and bool(sample.in_area.call(q)):
+		return true
 	var near := _nearest_other(sample, own, q)
 	return not near.is_empty() and near["distance_m"] <= float(near["width_m"]) * 0.5
+
+
+## Whether `q` lies in the water of `reach` itself (a probe across a sharp bend, TASK-223d).
+static func _in_own_water(reach: WaterSample.Reach, q: Vector2) -> bool:
+	var near := _nearest_on(reach, q)
+	return not near.is_empty() and near["distance_m"] < float(near["width_m"]) * 0.5
 
 
 ## Reach ends that lie on another reach: confluences.

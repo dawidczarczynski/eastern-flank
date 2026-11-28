@@ -28,6 +28,8 @@ const SIMULATION_NAMES: Array[String] = ["contact_battle"]
 ## attacker (player 0) on the operational hex west of it; deployed and given objectives by
 ## ContactMap like an operation's contact.
 const CONTACT_THEATRE := &"suwalki_theatre"
+## Water of a theatre cut is gathered this far around it (RegionWater.cut, TASK-223d), metres.
+const WATER_MARGIN_M := 500.0
 const CONTACT_ATTACKER_HEX := Vector2i(16, 34)
 const CONTACT_DEFENDER_HEX := Vector2i(17, 34)
 const CONTACT_OPERATION_NAME := "Suwalki Contact"
@@ -368,7 +370,12 @@ static func _build_map(map_id: StringName, seed_value: int, region := Rect2i()) 
 		return grid
 	var layer := TacticalLayer.find(map_id)
 	if layer != null:
-		return layer.region_grid(region)
+		var cut := layer.region_grid(region)
+		if cut != null:
+			cut.set_water_source(
+				func() -> WaterGeometry: return RegionWater.cut(layer, region, WATER_MARGIN_M)
+			)
+		return cut
 	var imported := ImportedMap.find(map_id)
 	return imported.to_grid() if imported != null else null
 

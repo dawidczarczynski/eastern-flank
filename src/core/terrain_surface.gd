@@ -9,6 +9,8 @@ extends RefCounted
 ## every tile centre, flattens out around it and stays continuous across hex edges.
 ## Water tiles dig their correction wider, past their edges (the lower surface wins), so
 ## adjacent forced water tiles join into one channel instead of separate pits.
+## A map with real water (TASK-223d) sets `water`: on its tiles the height is then the render
+## heightfield shaped by the WaterNetwork (WaterTerrain) instead of the blend of tile centres.
 
 ## Height of the water plane; what units, overlays and picking sit on over water.
 const WATER_SURFACE := 0.0
@@ -20,8 +22,6 @@ const _CORRECTION_NONE := 0.8
 ## hex edge at 0.866, so the neighbouring tiles' sides of a shared edge dip as well).
 const _WATER_CORRECTION_FULL := 0.5
 const _WATER_CORRECTION_NONE := 1.4
-## Lowest height a channel digs down to: never into the water plane of lakes and the sea.
-const _CHANNEL_FLOOR := 0.03
 ## Raycast: marching starts where the ray is at this height (nothing on the map is higher)...
 const _RAY_START_HEIGHT := 3.0
 ## ...in steps of this length, for at most this distance, then refines the hit by bisection.
@@ -32,9 +32,9 @@ const _RAY_BISECTION_STEPS := 8
 ## World offsets (XZ) of the neighbour centres in Hex.DIRECTIONS order (consecutive ones 60° apart).
 static var _neighbour_offsets: Array[Vector2] = []
 
-## The river bed dug into the ground (RiverChannel), set once before the surface is queried from
-## threads; null = no channels.
-var channel: RiverChannel
+## The ground shaped by the real water (WaterTerrain), set once before the surface is queried
+## from threads; null = the tile blend without channels or lake shores.
+var water: WaterTerrain
 
 var _grid: HexGrid
 ## Vector2i -> float (field height at the tile centre). Not invalidated: assumes
@@ -47,18 +47,24 @@ func _init(grid: HexGrid) -> void:
 
 
 func height_at(x: float, z: float) -> float:
-	var h := base_height_at(x, z)
-	if channel == null:
-		return h
-	return maxf(channel.carved_height(x, z, h), minf(h, _CHANNEL_FLOOR))
+	if water != null and _on_map(x, z):
+		return water.height_at(x, z)
+	return base_height_at(x, z)
 
 
-## Share 0..1 of sand shore at (x, z) (RiverChannel.shore); 0 without channels.
+## Share 0..1 of wet shore at (x, z) (WaterTerrain.shore_at); 0 without real water.
 func shore_at(x: float, z: float) -> float:
-	return 0.0 if channel == null else channel.shore(x, z)
+	if water == null or not _on_map(x, z):
+		return 0.0
+	return water.shore_at(x, z)
 
 
-## Height of the ground before the river channels are dug.
+func _on_map(x: float, z: float) -> bool:
+	return _grid.has_tile(Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE))
+
+
+## Height of the ground before the water shapes it: the blend of the tile centres (the generated
+## field on generated maps).
 func base_height_at(x: float, z: float) -> float:
 	var c := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
 	var on_map := _grid.has_tile(c)
@@ -101,12 +107,13 @@ func prime() -> void:
 		_center_height(c, Hex.to_world(c, TerrainField.HEX_SIZE))
 
 
-## Height that units, overlays and picking sit on: never below the water surface.
+## Height that units, overlays and picking sit on: never below the water surface (the water plane,
+## and the river or lake surface of the real water).
 func ground_height(x: float, z: float) -> float:
 	var h := maxf(height_at(x, z), WATER_SURFACE)
-	if channel == null:
+	if water == null:
 		return h
-	var level := channel.water_level(x, z)
+	var level := water.water_level_at(x, z)
 	return h if is_nan(level) else maxf(h, level)
 
 

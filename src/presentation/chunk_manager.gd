@@ -238,7 +238,8 @@ func process() -> void:
 	var started := Time.get_ticks_usec()
 	_build_instant()
 	if not _to_free.is_empty():
-		_free_queued(started + budget_usec / 2)
+		# Half a budget of its own: the instant builds above must not starve the freeing.
+		_free_queued(Time.get_ticks_usec() + budget_usec / 2)
 	if threads:
 		_collect_batch(false)
 		_start_batch(loading, loading)

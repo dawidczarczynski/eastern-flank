@@ -1,0 +1,84 @@
+class_name WaterTerrainSettings
+extends Resource
+## Numbers of the render heightfield and of the terrain shaped by the water (TASK-223d, ADR 0034
+## decisions 2, 3): the lattice and its smoothing, the river cross-section (bed, bank, floodplain)
+## and the lake shore. data/map/water_terrain.tres. Metres unless stated otherwise; bank heights,
+## steepness and cut banks come from the WaterNetwork reach (WaterNetworkSettings).
+
+const PATH := "res://data/map/water_terrain.tres"
+
+static var _shipped: WaterTerrainSettings
+
+## Lattice step of the render heightfield and its chunk side in cells.
+@export var cell_m := 25.0
+@export var chunk_cells := 32
+## The DEM (one height per 250 m tile) is box-blurred `smoothing_passes` times with this radius,
+## so no tile shape is left in the relief.
+@export var smoothing_m := 75.0
+@export var smoothing_passes := 2
+## The bed is flat across this share of the water width (the middle third) and rises to the
+## surface exactly at the water edge.
+@export var bed_flat_share := 1.0 / 3.0
+## A bank top is at least this high above the surface (no bank lies under the water).
+@export var min_bank_m := 0.2
+## Floodplain on the inner side of a bend: at most `floodplain_max_m` above the surface over a
+## width of `floodplain_width_factor` x the water width, clamped to the two limits.
+@export var floodplain_max_m := 1.5
+@export var floodplain_width_factor := 4.0
+@export var floodplain_min_width_m := 20.0
+@export var floodplain_max_width_m := 250.0
+## Past the bank top (or the floodplain) the shaped ground blends back into the DEM over this.
+@export var fade_m := 40.0
+## Lake bed: falls `lake_shore_slope` (rise over run) from the shoreline to `lake_max_depth_m`
+## below the level; land around a lake rises `lake_bank_slope` from the shoreline to
+## `lake_bank_m` above it, then blends into the DEM over `fade_m`.
+@export var lake_shore_slope := 0.06
+@export var lake_max_depth_m := 3.0
+@export var lake_bank_m := 0.3
+@export var lake_bank_slope := 0.05
+## Side of a cell of the reach segment index, metres.
+@export var index_cell_m := 100.0
+
+
+static func shipped() -> WaterTerrainSettings:
+	if _shipped == null:
+		_shipped = load(PATH) as WaterTerrainSettings
+	return _shipped
+
+
+## Width of the floodplain beside water `width_m` wide.
+func floodplain_width(width_m: float) -> float:
+	return clampf(width_m * floodplain_width_factor, floodplain_min_width_m, floodplain_max_width_m)
+
+
+## Distance from a shoreline within which the lake shore profile applies (bed and bank), at least
+## one and a half cells so that a cell without shore edges lies wholly in or out of the water.
+func shore_band_m() -> float:
+	var bed_run := lake_max_depth_m / maxf(lake_shore_slope, 1e-6)
+	var bank_run := lake_bank_m / maxf(lake_bank_slope, 1e-6) + fade_m
+	return maxf(maxf(bed_run, bank_run), cell_m * 1.5)
+
+
+## "" when the data is valid, otherwise the first problem found.
+func problem() -> String:
+	var checks := [
+		[
+			cell_m > 0.0 and chunk_cells >= 4 and index_cell_m > 0.0,
+			"lattice numbers must be positive"
+		],
+		[smoothing_m >= 0.0 and smoothing_passes >= 0, "smoothing must not be negative"],
+		[bed_flat_share >= 0.0 and bed_flat_share < 1.0, "bed_flat_share must be in [0, 1)"],
+		[
+			floodplain_max_m > 0.0 and floodplain_min_width_m <= floodplain_max_width_m,
+			"floodplain numbers out of range"
+		],
+		[
+			lake_shore_slope > 0.0 and lake_bank_slope > 0.0 and lake_max_depth_m > 0.0,
+			"lake shore numbers must be positive"
+		],
+		[fade_m > 0.0 and min_bank_m >= 0.0, "fade_m must be positive, min_bank_m not negative"],
+	]
+	for check: Array in checks:
+		if not check[0]:
+			return check[1]
+	return ""

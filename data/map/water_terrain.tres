@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WaterTerrainSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/water_terrain_settings.gd" id="1_wter"]
+
+[resource]
+script = ExtResource("1_wter")
+cell_m = 25.0
+chunk_cells = 32
+smoothing_m = 75.0
+smoothing_passes = 2
+bed_flat_share = 0.333333
+min_bank_m = 0.2
+floodplain_max_m = 1.5
+floodplain_width_factor = 4.0
+floodplain_min_width_m = 20.0
+floodplain_max_width_m = 250.0
+fade_m = 40.0
+lake_shore_slope = 0.06
+lake_max_depth_m = 3.0
+lake_bank_m = 0.3
+lake_bank_slope = 0.05
+index_cell_m = 100.0

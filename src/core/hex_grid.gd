@@ -25,6 +25,9 @@ var _river_links: Dictionary = {}  # Vector2i -> int
 ## River water width in metres per river tile (TASK-216); a tile without an entry has the default.
 var _river_widths: Dictionary = {}  # Vector2i -> float
 var _links_version := 0
+## Real water geometry of the map (TASK-223d, ADR 0034): set, or built on first use by a source.
+var _water: WaterGeometry
+var _water_source := Callable()
 
 
 func set_terrain(c: Vector2i, t: Terrain.Type) -> void:
@@ -50,6 +53,26 @@ func elevation(c: Vector2i) -> float:
 	if _elevation.has(c):
 		return _elevation[c]
 	return Terrain.default_elevation(get_terrain(c))
+
+
+## The real water of the map (WaterGeometry, metres in this grid's world frame), null without.
+## A source set by `set_water_source` is called once, on the first ask.
+func water() -> WaterGeometry:
+	if _water == null and _water_source.is_valid():
+		_water = _water_source.call()
+		_water_source = Callable()
+	return _water
+
+
+func set_water(water: WaterGeometry) -> void:
+	_water = water
+	_water_source = Callable()
+
+
+## `source` = Callable() -> WaterGeometry, for water that is costly to gather (a theatre cut).
+func set_water_source(source: Callable) -> void:
+	_water = null
+	_water_source = source
 
 
 ## Real height of the tile in metres (DEM mean of an imported map, ImportedMap.elevation_m).

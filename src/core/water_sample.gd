@@ -1,8 +1,8 @@
 class_name WaterSample
 extends RefCounted
 ## What WaterValidator (TASK-223a) reads: the rivers, lakes and bridges of a map in one small,
-## source-independent shape. Today an adapter fills it from the ribbon planner and RiverChannel
-## (WaterSampleAdapter); TASK-223c feeds it from `WaterNetwork` instead. Positions are world XZ
+## source-independent shape, filled by `WaterNetwork.to_sample` (over the ground of WaterTerrain,
+## TASK-223d). Positions are world XZ
 ## (units of MapScale), widths and heights are metres.
 
 
@@ -22,5 +22,8 @@ var ground := Callable()
 ## Callable(p: Vector2) -> float: the surface height in metres of the lake at `p`, NAN when `p` is
 ## not on a lake. Empty = no lakes.
 var lake_at := Callable()
+## Callable(p: Vector2) -> bool: whether `p` lies in a river area (an OSM riverbank polygon,
+## water though it is not a lake; TASK-223d). Empty = none.
+var in_area := Callable()
 ## Bridges: {position: Vector2, span_m: float}.
 var bridges: Array[Dictionary] = []

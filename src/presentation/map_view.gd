@@ -265,7 +265,7 @@ func build(grid: HexGrid) -> void:
 		bake.call()
 	# The planners read the surface, rivers and ribbon index from worker threads: fill the caches.
 	_surface.prime()
-	_surface.channel = RiverShape.channel(grid, _surface)
+	_surface.water = WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
 	FeatureRibbonPlanner.is_clear(_grid, 0.0, 0.0)
 	_lattice = TerrainLattice.new(rect, _surface)
 	_vegetation.prepare(grid, _lattice, _look, threads)

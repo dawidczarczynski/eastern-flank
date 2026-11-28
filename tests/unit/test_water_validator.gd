@@ -207,3 +207,42 @@ func test_bank_probe_in_a_tributary_is_not_a_flooded_bank() -> void:
 				absf((v["position"] as Vector2).x / _u - 4.0) > 0.01,
 				"probe in the tributary flagged"
 			)
+
+
+## TASK-223d: a bank probe of a vertex at a hairpin bend that lands in the reach's own water (the
+## other leg of the bend) is water, not a flooded bank.
+func test_bank_probe_in_the_own_channel_at_a_hairpin_is_not_a_flooded_bank() -> void:
+	var sample := WaterSample.new()
+	var reach := WaterSample.Reach.new()
+	var legs := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(2, 0), Vector2(1, 0.3)])
+	for p in legs:
+		reach.points.append(_at(p.x, p.y))
+		reach.width_m.append(10.0)
+		reach.level.append(5.0)
+	sample.reaches.append(reach)
+	sample.ground = _in_tens(
+		func(x: float, z: float) -> float:
+			var q := Vector2(x, z)
+			for i in legs.size() - 1:
+				var t := WaterGeom.project(q, legs[i], legs[i + 1])
+				if legs[i].lerp(legs[i + 1], t).distance_to(q) < 0.5:
+					return 3.0
+			return 6.0
+	)
+	assert_eq(_rules(WaterValidator.check(sample)), [])
+
+
+## TASK-223d: a bank probe inside a river area polygon (an OSM riverbank wider than the reach's
+## width) lies in the water, not on a flooded bank.
+func test_bank_probe_in_a_river_area_is_not_a_flooded_bank() -> void:
+	var sample := _clean_sample()
+	var ground := _ground
+	# The water reaches 2 m further on the left (z < 0) than the reach's width says.
+	sample.ground = _in_tens(
+		func(x: float, z: float) -> float:
+			return 3.0 if z < 0.0 and z > -0.75 else ground.call(x, z)
+	)
+	assert_true(_rules(WaterValidator.check(sample)).has(&"flooded_bank"))
+	var u := _u
+	sample.in_area = func(p: Vector2) -> bool: return p.y < 0.0 and p.y > -0.75 * u
+	assert_eq(_rules(WaterValidator.check(sample)), [])

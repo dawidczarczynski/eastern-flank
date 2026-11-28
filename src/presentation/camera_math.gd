@@ -214,5 +214,7 @@ static func clear_pitch(
 		var ground: float = ground_fn.call(target.x + offset.x, target.y + offset.z)
 		if target_height + offset.y >= ground + clearance - 0.0005:
 			return pitch
-		pitch = maxf(pitch, min_pitch_for_ground(ground, target_height, d, clearance))
+		# A hair over the clearance: on a steep bank the ground under the raised camera moves, and
+		# the next check accepts only 0.0005 below it.
+		pitch = maxf(pitch, min_pitch_for_ground(ground, target_height, d, clearance + 0.0004))
 	return PI / 2.0

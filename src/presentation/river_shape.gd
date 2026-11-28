@@ -6,18 +6,6 @@ extends RefCounted
 ## every distance is metres converted with MapScale, every noise a function of world position.
 
 
-## The channel the rivers of `grid` are dug into (RiverChannel) over the undug ground of `surface`;
-## null on a grid without rivers.
-static func channel(grid: HexGrid, surface: TerrainSurface) -> RiverChannel:
-	if not grid.has_links():
-		return null
-	return RiverChannel.build(
-		FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.RIVER),
-		FeatureRibbonPlanner.water_widths(grid),
-		surface.base_height_at
-	)
-
-
 ## `water_m` is the chain's base water width in metres (TASK-216, constant along the chain).
 ## Per-sample cross-section of a chain: {half: widest side's half width (the ribbon's reach, used
 ## for clearance), outer: Vector2(left, right) half width of the whole ribbon, edge: Vector2(left,

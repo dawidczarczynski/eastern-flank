@@ -1,6 +1,7 @@
 extends SceneTree
-## Water error report (TASK-223a, ADR 0034): builds the grid of a map, the river channels over it
-## and prints WaterValidator's violations: a count per rule and the first 20 positions.
+## Water error report (TASK-223a, ADR 0034): builds the grid of a map, its WaterNetwork and the
+## ground it shapes (WaterTerrain, TASK-223d) and prints WaterValidator's violations: a count per
+## rule and the first 20 positions.
 ## Run via tools/water_report.sh. Manually:
 ##   godot --headless --path . --script res://tools/water_report.gd -- --map=suwalki
 ##   ... -- --map=suwalki_theatre --region=47:45
@@ -31,13 +32,24 @@ func _initialize() -> void:
 		quit(2)
 		return
 	MapScale.apply_map_id(setup.map_id)
-	# As the battle does before it builds the view: river widths from the land-cover raster.
-	RiverWidths.apply(grid, BattleCover.for_battle(setup, "", setup.seed, grid))
 	var surface := TerrainSurface.new(grid)
 	surface.prime()
-	surface.channel = RiverShape.channel(grid, surface)
+	var started := Time.get_ticks_usec()
+	surface.water = WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
+	var build_ms := (Time.get_ticks_usec() - started) / 1000.0
 	var sample := WaterSampleAdapter.build(grid, surface)
-	var found := WaterValidator.check(sample)
+	if surface.water != null:
+		print(
+			(
+				"water terrain: %.0f ms, %d heightfield chunks, %.2f MB"
+				% [
+					build_ms,
+					surface.water.heightfield.chunk_count(),
+					surface.water.memory_bytes() / 1048576.0
+				]
+			)
+		)
+	var found := WaterSampleAdapter.check(grid, surface)
 	print(
 		(
 			"%s%s: %d reaches, %d bridges"

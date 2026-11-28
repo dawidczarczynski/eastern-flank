@@ -247,7 +247,8 @@ func body_at(p: Vector2, still: bool) -> int:
 
 
 ## The network as WaterValidator reads it (positions in world units of `metres_per_unit`);
-## `ground` = Callable(x, z) -> metres in world units, empty until the terrain follows the water.
+## `ground` = Callable(x, z) -> metres in world units (WaterTerrain.to_sample), empty = no ground
+## rules.
 func to_sample(metres_per_unit: float, ground: Callable = Callable()) -> WaterSample:
 	var sample := WaterSample.new()
 	for reach in reaches:
@@ -261,6 +262,7 @@ func to_sample(metres_per_unit: float, ground: Callable = Callable()) -> WaterSa
 	sample.lake_at = func(q: Vector2) -> float:
 		var i := body_at(q * metres_per_unit, true)
 		return bodies[i].level if i >= 0 else NAN
+	sample.in_area = func(q: Vector2) -> bool: return body_at(q * metres_per_unit, false) >= 0
 	for crossing in crossings:
 		if crossing.kind == CrossingKind.BRIDGE:
 			sample.bridges.append(

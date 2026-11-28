@@ -31,7 +31,7 @@ static func create(
 	var overlay := WaterErrorOverlay.new()
 	overlay.name = "WaterErrorOverlay"
 	parent.add_child(overlay)
-	overlay._build(WaterValidator.check(WaterSampleAdapter.build(grid, surface)), surface)
+	overlay._build(WaterSampleAdapter.check(grid, surface), surface)
 	overlay._label.name = "WaterErrorLabel"
 	overlay._label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay._label.add_theme_color_override(&"font_color", Color.WHITE)

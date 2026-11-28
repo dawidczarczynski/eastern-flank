@@ -32,8 +32,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `MapTiler` – Tiles a map grid into a larger one for the large-map benchmark (TASK-072a): every second… (`map_tiler.gd`)
 - `MatchRecord` – A whole match as scenario + seed + executed commands (their `to_dict()` form). (`match_record.gd`)
 - `OrderRules` – Unit orders (TASK-081a, GDD "Unit orders"): which orders a unit has and whether one can be (`order_rules.gd`)
+- `RenderHeightfield` – The render heightfield (TASK-223d, ADR 0034 decision 3): the real ground height in metres… (`render_heightfield.gd`)
 - `Replay` – Rebuilds a match from a MatchRecord: the scenario's starting state from the seed, then ev… (`replay.gd`)
-- `RiverChannel` – The river bed in the terrain height (follow-up of TASK-216): the ground along every river (`river_channel.gd`)
 - `RiverWidths` – Real river widths from the land-cover raster (TASK-216 follow-up): OSM draws a big river… (`river_widths.gd`)
 - `Scenario` – Battle setups built headless from a seed (shared by the game, replays and AI simulations). (`scenario.gd`)
 - `StaffMapLayers` – Pure map -> draw data for the staff map (TASK-093a, TASK-125). Everything is in "hex unit… (`staff_map_layers.gd`)
@@ -47,6 +47,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WaterNetwork` – The one model of all water of a map (TASK-223c, ADR 0034 decisions 1, 2, 5): river reache… (`water_network.gd`)
 - `WaterProfile` – The water surface of a WaterNetwork (TASK-223c, ADR 0034 decision 2): finds how the reach… (`water_profile.gd`)
 - `WaterSample` – What WaterValidator (TASK-223a) reads: the rivers, lakes and bridges of a map in one smal… (`water_sample.gd`)
+- `WaterTerrain` – The ground shaped by the water (TASK-223d, ADR 0034 decisions 2, 3): the render heightfie… (`water_terrain.gd`)
 - `WaterValidator` – The water ruleset of ADR 0034 decision 5 (TASK-223a): lists every error of the rivers, la… (`water_validator.gd`)
 
 ## src/core/commands/
@@ -106,6 +107,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `VictoryCondition` – One way a battle can be won (BattleObjectives.conditions, TASK-088); BattleRules checks t… (`victory_condition.gd`)
 - `WaterGeometry` – Real water geometry of a map or of one tactical layer chunk (TASK-223b, ADR 0034), writte… (`water_geometry.gd`)
 - `WaterNetworkSettings` – Numbers of the water network build (TASK-223c, ADR 0034 decisions 1, 2): the bed depth ta… (`water_network_settings.gd`)
+- `WaterTerrainSettings` – Numbers of the render heightfield and of the terrain shaped by the water (TASK-223d, ADR… (`water_terrain_settings.gd`)
 
 ## src/core/operational/
 
@@ -288,7 +290,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WarmUp` – Decides when the first slow frames of a freshly built scene are over (shader pipelines, (`warm_up.gd`)
 - `WaterErrorOverlay` – Devtools overlay "Water errors" (TASK-223a, ADR 0034): one pillar per WaterValidator viol… (`water_error_overlay.gd`)
 - `WaterPlane` – The translucent water plane of a MapView (TASK-056; moved out of MapView by TASK-135): one (`water_plane.gd`)
-- `WaterSampleAdapter` – Fills a WaterSample (TASK-223a) from today's water data: the river lines of FeatureRibbon… (`water_sample_adapter.gd`)
+- `WaterSampleAdapter` – Fills a WaterSample (TASK-223a) for the water report and the devtools overlay: since TASK… (`water_sample_adapter.gd`)
 - `Wind` – Global wind shader parameters (TASK-057), shared by grass and later trees / undergrowth (`wind.gd`)
 - `WorkerJob` – One piece of pure CPU work run on the WorkerThreadPool while the main thread does somethi… (`worker_job.gd`)
 - `WreckField` – Owner of all wrecks of a battle (TASK-065), a child of the Units node (same space as the… (`wreck_field.gd`)
