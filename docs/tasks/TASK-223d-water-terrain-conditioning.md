@@ -1,6 +1,6 @@
 # TASK-223d: Water network (4/7): render heightfield and terrain shaped by the water – channels, cut banks, floodplains, lake shores
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core (heightfield data + conditioning, pure) + presentation (terrain chunks read it)
 - **Depends on**: TASK-223c
 - **Sections**: ADR 0034 decisions 2, 3; ARCHITECTURE "Chunked world" (ChunkManager), CLAUDE.md performance budget

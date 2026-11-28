@@ -150,8 +150,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-222](TASK-222-battle-load-cpu-plans.md) | Battle load: remove the remaining CPU plans (scatter / trees source plan = ~84 s of thread time in a 22 s prebuild) | 🔵 done | TASK-217a, TASK-199b |
 | [TASK-223a](TASK-223a-water-validators.md) | Water network (1/7): validators + devtools overlay that list every river / lake error with its position (ADR 0034) | 🔵 done | – |
 | [TASK-223b](TASK-223b-water-import.md) | Water network (2/7): importer keeps real water geometry – polylines with flow direction, water polygons, bridges, fords, lake levels; re-import Suwałki | 🔵 done | – |
-| [TASK-223c](TASK-223c-water-network-model.md) | Water network (3/7): `WaterNetwork` in core – reaches, bodies, junctions, water surface never rising downstream | 🟢 ready | TASK-223b, TASK-223a |
-| [TASK-223d](TASK-223d-water-terrain-conditioning.md) | Water network (4/7): render heightfield (25–50 m) and terrain shaped by the water – channels, cut banks, floodplains, lake shores | 🔴 blocked | TASK-223c |
+| [TASK-223c](TASK-223c-water-network-model.md) | Water network (3/7): `WaterNetwork` in core – reaches, bodies, junctions, water surface never rising downstream | 🔵 done | TASK-223b, TASK-223a |
+| [TASK-223d](TASK-223d-water-terrain-conditioning.md) | Water network (4/7): render heightfield (25–50 m) and terrain shaped by the water – channels, cut banks, floodplains, lake shores | 🟢 ready | TASK-223c |
 | [TASK-223e](TASK-223e-water-rendering.md) | Water network (5/7): flat water surfaces per river and lake, shoreline from the terrain, bank materials, bridges | 🔴 blocked | TASK-223d |
 | [TASK-223f](TASK-223f-river-crossing-rules.md) | Water network (6/7): river crossing rules from the network (free movement, no hexes) | 💡 idea | TASK-223c, TASK-208 (soft: TASK-220) |
 | [TASK-223g](TASK-223g-riparian-belt.md) | Water network (7/7): riparian belt – willows, alders, scrub, reeds along the water, GPU-placed | 🔴 blocked | TASK-223e |

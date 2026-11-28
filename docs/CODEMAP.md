@@ -25,6 +25,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `GameSimulation` – Game logic facade: accepts commands, validates them, applies them and emits events. (`game_simulation.gd`)
 - `GameState` – Full match state. No dependency on the scene tree – fully testable headless. (`game_state.gd`)
 - `Hex` – Hex grid utilities: axial coordinates (q, r) as Vector2i, "pointy-top" layout. (`hex.gd`)
+- `HexDem` – Real ground height in metres at any point of a HexGrid with real metres per tile (`hex_dem.gd`)
 - `HexGrid` – Map: a set of hex tiles with a terrain type and an elevation. (`hex_grid.gd`)
 - `LineOfSight` – Line of sight of direct fire (TASK-131a, GDD "Combat"). Pure and static. (`line_of_sight.gd`)
 - `MapGenerator` – Procedural map generation from elevation and moisture noise (TerrainField). (`map_generator.gd`)
@@ -41,6 +42,10 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TerrainNoise` – Deterministic 2D noise, an exact port of the visual design's helpers (`terrain_noise.gd`)
 - `TerrainSurface` – Pure "height at any world point" query over a HexGrid (hex size TerrainField.HEX_SIZE). (`terrain_surface.gd`)
 - `Unit` – State of a single unit on the map. (`unit.gd`)
+- `WaterBanks` – Bed depth, banks and current of every WaterNetwork reach once its surface is solved (TASK… (`water_banks.gd`)
+- `WaterGeom` – Small pure 2D geometry helpers of WaterNetwork (TASK-223c): projection onto a segment, the (`water_geom.gd`)
+- `WaterNetwork` – The one model of all water of a map (TASK-223c, ADR 0034 decisions 1, 2, 5): river reache… (`water_network.gd`)
+- `WaterProfile` – The water surface of a WaterNetwork (TASK-223c, ADR 0034 decision 2): finds how the reach… (`water_profile.gd`)
 - `WaterSample` – What WaterValidator (TASK-223a) reads: the rivers, lakes and bridges of a map in one smal… (`water_sample.gd`)
 - `WaterValidator` – The water ruleset of ADR 0034 decision 5 (TASK-223a): lists every error of the rivers, la… (`water_validator.gd`)
 
@@ -85,6 +90,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `OperationalPosture` – A posture of a formation on the operational map (TASK-092d, GDD "Orders and postures"): h… (`operational_posture.gd`)
 - `OrderDefinition` – Numbers and class availability of one unit order (TASK-081a, GDD "Unit orders"), kept in (`order_definition.gd`)
 - `RealParcelLook` – The look numbers of the real field parcels (TASK-215b, ADR 0032; RealParcels, ParcelFill, (`real_parcel_look.gd`)
+- `RegionWater` – The real water (TASK-223b) of a TacticalLayer cut (TASK-223c): one WaterGeometry in the f… (`region_water.gd`)
 - `SideDefinition` – A side of an operation (TASK-092b, GDD "Sides"): a player and a bloc. Instances are kept… (`side_definition.gd`)
 - `SoundBank` – Sound id -> audio files table and the sound tuning numbers (TASK-123, rule 5), kept in (`sound_bank.gd`)
 - `StaffMapPalette` – Colours, line widths, zoom levels and relief of the staff map (TASK-093a, TASK-125, flat… (`staff_map_palette.gd`)
@@ -99,6 +105,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `UnitDefinition` – Static data for a unit type. Instances are kept as .tres files in data/units/. (`unit_definition.gd`)
 - `VictoryCondition` – One way a battle can be won (BattleObjectives.conditions, TASK-088); BattleRules checks t… (`victory_condition.gd`)
 - `WaterGeometry` – Real water geometry of a map or of one tactical layer chunk (TASK-223b, ADR 0034), writte… (`water_geometry.gd`)
+- `WaterNetworkSettings` – Numbers of the water network build (TASK-223c, ADR 0034 decisions 1, 2): the bed depth ta… (`water_network_settings.gd`)
 
 ## src/core/operational/
 

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WaterNetworkSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/water_network_settings.gd" id="1_wnet"]
+
+[resource]
+script = ExtResource("1_wnet")
+bed_widths_m = PackedFloat32Array(0, 2, 5, 10, 20, 40, 60)
+bed_depths_m = PackedFloat32Array(0.5, 0.7, 1, 1.5, 2.2, 3.2, 4)
+sample_step_m = 25.0
+smoothing_m = 200.0
+max_gradient = 0.015
+join_m = 15.0
+lake_probe_m = 60.0
+curvature_window_m = 60.0
+cut_bank_curvature = 0.004
+bank_probe_m = 30.0
+cut_bank_min_m = 1.5
+low_bank_max_m = 0.5
+cut_bank_steepness = 1.2
+low_bank_steepness = 0.08
+manning_n = 0.035
+min_current = 0.05
+max_current = 2.5
