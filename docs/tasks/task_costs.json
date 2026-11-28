@@ -3293,6 +3293,43 @@
     "input": 602,
     "output": 166005
    }
+  },
+  "TASK-223a": {
+   "active_hours": 1.38,
+   "cost": 6.3878,
+   "first": "2026-11-28T12:09:56.315Z",
+   "last": "2026-11-28T13:32:48.836Z",
+   "main_cost": 6.2583,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 9784157,
+    "cache_write": 275836,
+    "input": 170,
+    "output": 55172
+   }
+  },
+  "TASK-223b": {
+   "active_hours": 4.2,
+   "cost": 5.7723,
+   "first": "2026-11-28T13:33:43.771Z",
+   "last": "2026-11-28T17:45:32.822Z",
+   "main_cost": 5.7723,
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "sonnet",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 11161106,
+    "cache_write": 256747,
+    "input": 218,
+    "output": 97365
+   }
   }
  },
  "unit": "API-equivalent US$ (tokens x WEIGHTS)",
