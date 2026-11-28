@@ -69,6 +69,12 @@ of 250 m, UTM 34N. Real data, downloaded 2026-10-31:
   tr1_54.20580_22.81264_54.26417_22.94746.json, downloaded 2026-11-23), in whole metres. Map data
   (c) OpenStreetMap contributors, ODbL 1.0; the tree features are a derivative database of it and
   are available under the ODbL 1.0 as well. The hex data, colour layer and parcels are unchanged.
+  Real water geometry added 2026-11-28 (TASK-223b, ADR 0034): same command with --colour --parcels
+  --trees --water --offline, from the cached OSM answers of the map (osm_*, no new query): waterway
+  polylines in flow order (Douglas-Peucker 5 m), water polygons with islands and level, bridges and
+  fords, in the sub-resource `water`. Map data (c) OpenStreetMap contributors, ODbL 1.0; the water
+  geometry is a derivative database of it and is available under the ODbL 1.0 as well. All other
+  data is unchanged.
 
 suwalki_theatre.tres – the operational theatre around the Suwalki Gap (north-east Poland, the
 Kaliningrad oblast, southern Lithuania, western Belarus), 68x64 hexes of 5 km, UTM 34N for the
@@ -94,6 +100,10 @@ and the DEM) and 2026-11-07 (the last 6 OSM tiles, 55.0-55.5 N 23.0-26.0 E):
   Overpass tiles "bd1_*" with only the member ways of the admin_level=2 border relations)
   (re-imported offline from the same cache on 2026-11-07 for the graphic layers, TASK-126: water,
   land cover and relief images; the hex data is unchanged)
+  (re-imported offline from the same cache on 2026-11-28 for TASK-223b with --water added to the
+  command above, scaled to the 5 km hexes (rivers of 15 km and more simplified to 250 m, lakes of 2 km2
+  and more): 230 reaches (7420 km), 177 water polygons, 186 bridges and 138 fords of the 72 op1_*
+  tiles; the hex data is unchanged; the op1 tiles hold only rivers and canals, no streams)
   (a re-download gets today's OpenStreetMap, so the result may differ from the committed file)
 
 suwalki_tactical/ (layer.tres + chunk_<cx>_<cy>.tres) - the tactical layer of the whole
@@ -121,6 +131,10 @@ meadows, grass, grassland, heath, scrub - for the fields terrain). Imported 2026
   S2A_T34UFD_20240627T094033_L2A, S2A_T34UEE_20230812T094203_L2A, S2B_T35UMA_20240828T093224_L2A,
   S2B_T35ULB_20240828T093224_L2A, S2A_T35UMB_20240627T094033_L2A, S2B_T35ULA_20240828T093224_L2A;
   the first import downloaded the SCL of the 132 candidate scenes and the 40 m overviews of these)
+  (water geometry added 2026-11-28, TASK-223b: same command with --colour --offline --water - per
+  chunk the reach runs, water polygons, bridges and fords that touch it, from the op1_* tiles;
+  whole layer 3297 reaches (14973 km), 11465 water polygons (ponds under 0.5 ha dropped), 813
+  bridges, 140 fords; hex data unchanged)
   (the committed layer was built with --offline added, after the lu1 tiles were downloaded;
   a re-download gets today's OpenStreetMap, so the result may differ from the committed files)
 

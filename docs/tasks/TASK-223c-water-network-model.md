@@ -1,6 +1,6 @@
 # TASK-223c: Water network (3/7): `WaterNetwork` in core – reaches, bodies, junctions, water surface profiles
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core (`WaterNetwork`, pure, immutable after build)
 - **Depends on**: TASK-223b, TASK-223a
 - **Sections**: ADR 0034 decisions 1, 2, 5

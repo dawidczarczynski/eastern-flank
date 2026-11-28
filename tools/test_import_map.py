@@ -519,6 +519,75 @@ def make_s2_fixtures() -> None:
     S2_LAYER_MANIFEST.write_text(json.dumps({"scenes": layer}, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
+# Real water geometry (TASK-223b): rivers with flow direction, polygons with islands, bridges, fords.
+SAMPLE_WATER_MAP = REPO / "tests" / "fixtures" / "maps" / "sample_water_map.tres"
+WATER_OSM_FIXTURE = FIXTURES / "sample_water_osm.json"
+SAMPLE_WATER_ARGS = ["--center=54.2,22.9", "--size=6x5", "--hex=250", "--name=sample_water_map",
+                     "--display-name=Sample with water (synthetic)", "--water"]  # fmt: skip
+
+
+def fixture_water_osm() -> dict:
+    """Synthetic OSM answer around the sample map (54.2 N 22.9 E): a river drawn as two ways (west to east, a ~20 m
+    riverbank polygon along its west half, `width=12 m` on the east way, none further east), a bridge and a railway
+    bridge over it and a bridge over dry land; a stream drawn east to west and tagged `flow_direction=backward`, one
+    drawn east to west and untagged, an unnamed stream, a culvert, a 2.5 m ditch; a lake with `ele` and an island
+    (a multipolygon), a lake without `ele`; a ford node and a ford way on tracks."""
+    elements = []
+    next_node = [5000]
+
+    def node(lat: float, lon: float, tags: Optional[dict] = None) -> int:
+        next_node[0] += 1
+        element = {"type": "node", "id": next_node[0], "lat": lat, "lon": lon}
+        if tags:
+            element["tags"] = tags
+        elements.append(element)
+        return next_node[0]
+
+    def way(way_id: int, points: list, tags: dict, nodes: Optional[list] = None) -> list:
+        ids = nodes if nodes is not None else [node(lat, lon) for lat, lon in points]
+        elements.append({"type": "way", "id": way_id, "nodes": ids, "tags": tags})
+        return ids
+
+    def ring(points: list) -> list:
+        ids = [node(lat, lon) for lat, lon in points]
+        return ids + ids[:1]
+
+    first = way(1, [(54.20000, 22.8900), (54.20005, 22.8950), (54.20000, 22.9000)], {"waterway": "river", "name": "Test"})
+    way(2, [], {"waterway": "river", "name": "Test", "width": "12 m"},
+        nodes=[first[-1]] + [node(lat, lon) for lat, lon in [(54.19995, 22.9050), (54.20000, 22.9100)]])  # fmt: skip
+    way(3, [(54.2025, 22.9090), (54.2024, 22.9040), (54.2023, 22.9000)],
+        {"waterway": "stream", "name": "Backwards", "flow_direction": "backward"})  # fmt: skip
+    way(4, [(54.1950, 22.9090), (54.1951, 22.9040)], {"waterway": "stream", "name": "Eastwards to west"})
+    way(5, [(54.1960, 22.8900), (54.1960, 22.8950)], {"waterway": "stream"})  # unnamed, no width: dropped
+    way(6, [(54.1965, 22.8900), (54.1965, 22.8950)], {"waterway": "stream", "name": "Pipe", "tunnel": "culvert"})
+    way(7, [(54.1970, 22.8900), (54.1970, 22.8950)], {"waterway": "ditch", "width": "2.5"})
+    way(8, [(54.1975, 22.8900), (54.1975, 22.8950)], {"waterway": "ditch"})  # unnamed, no width: dropped
+    # a riverbank 20 m wide over the river's west half
+    elements.append({"type": "way", "id": 20, "nodes": ring([(54.19991, 22.8890), (54.20009, 22.8890),
+                                                              (54.20009, 22.8960), (54.19991, 22.8960)]),
+                     "tags": {"waterway": "riverbank"}})  # fmt: skip
+    # lake A with ele, an island (multipolygon) and lake B without ele
+    outer = ring([(54.1975, 22.9020), (54.1990, 22.9020), (54.1990, 22.9060), (54.1975, 22.9060)])
+    island = ring([(54.1980, 22.9030), (54.1984, 22.9030), (54.1984, 22.9040), (54.1980, 22.9040)])
+    elements.append({"type": "way", "id": 21, "nodes": outer, "tags": {}})
+    elements.append({"type": "way", "id": 22, "nodes": island, "tags": {}})
+    elements.append({"type": "relation", "id": 31, "tags": {"type": "multipolygon", "natural": "water", "ele": "167"},
+                     "members": [{"type": "way", "ref": 21, "role": "outer"},
+                                 {"type": "way", "ref": 22, "role": "inner"}]})  # fmt: skip
+    elements.append({"type": "way", "id": 23, "nodes": ring([(54.2020, 22.8920), (54.2030, 22.8920),
+                                                              (54.2030, 22.8940), (54.2020, 22.8940)]),
+                     "tags": {"natural": "water", "water": "pond"}})  # fmt: skip
+    # bridges: a road and a railway over the river, a road over dry land
+    way(41, [(54.1996, 22.8970), (54.2004, 22.8970)], {"highway": "secondary", "bridge": "yes"})
+    way(42, [(54.1996, 22.9070), (54.2004, 22.9070)], {"railway": "rail", "bridge": "viaduct"})
+    way(43, [(54.2050, 22.8970), (54.2058, 22.8970)], {"highway": "secondary", "bridge": "yes"})
+    # fords: a node on a track through the unnamed-eastward stream, a ford way
+    ford_node = node(54.19505, 22.9065, {"ford": "yes"})
+    way(51, [], {"highway": "track"}, nodes=[node(54.1946, 22.9065), ford_node, node(54.1955, 22.9065)])
+    way(52, [(54.2020, 22.9010), (54.2026, 22.9010)], {"highway": "track", "ford": "yes"})
+    return {"version": 0.6, "generator": "synthetic fixture (tools/test_import_map.py)", "elements": elements}
+
+
 def make_fixtures() -> None:
     FIXTURES.mkdir(parents=True, exist_ok=True)
     rows = [[synthetic_height(DEM_LAT0 - j * DEM_DLAT, DEM_LON0 + i * DEM_DLON) for i in range(DEM_COLS)] for j in range(DEM_ROWS)]
@@ -546,6 +615,9 @@ def make_fixtures() -> None:
     TREE_OSM_FIXTURE.write_text(json.dumps(fixture_tree_osm(), indent=1, sort_keys=True) + "\n", encoding="utf-8")
     import_map.run(SAMPLE_TREE_ARGS + ["--offline", "--dem=%s" % DEM_FIXTURE, "--osm=%s" % OSM_FIXTURE,
                                        "--tree-osm=%s" % TREE_OSM_FIXTURE, "--out=%s" % SAMPLE_TREE_MAP])
+    WATER_OSM_FIXTURE.write_text(json.dumps(fixture_water_osm(), indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    import_map.run(SAMPLE_WATER_ARGS + ["--offline", "--dem=%s" % DEM_FIXTURE, "--osm=%s" % WATER_OSM_FIXTURE,
+                                        "--out=%s" % SAMPLE_WATER_MAP])
     for case in COUNTRY_CASES:
         (FIXTURES / ("country_%s.json" % case)).write_text(json.dumps(fixture_country_osm(case), indent=1, sort_keys=True) + "\n",
                                                            encoding="utf-8")  # fmt: skip
@@ -3008,6 +3080,181 @@ class TreeMapTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             import_map.run(["--profile=operational", "--center=54.5,22.5", "--size=2x2", "--name=x", "--trees",
                             "--out=%s" % (self.dir / "x.tres")])  # fmt: skip
+
+
+class WaterTest(unittest.TestCase):
+    """`import_map.map_water` and the `--water` output on the synthetic water fixture (TASK-223b)."""
+
+    LAYOUT = import_map.HexLayout.centred(6, 5, 250.0, *import_map.to_utm(54.2, 22.9, 34))
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.osm = json.loads(WATER_OSM_FIXTURE.read_text(encoding="utf-8"))
+        cls.dem = import_map.Dem([DEM_FIXTURE])
+        cls.features = import_map.map_water(cls.LAYOUT, 34, cls.osm, cls.dem)
+
+    def _reach(self, name: str) -> dict:
+        return next(r for r in self.features["reaches"] if r["name"] == name)
+
+    def test_ways_are_joined_into_one_reach_in_osm_order(self) -> None:
+        river = self._reach("Test")
+        xs = [p[0] for p in river["points"]]
+        self.assertEqual(xs, sorted(xs), "west to east, as the ways are drawn")
+        self.assertEqual(sum(1 for r in self.features["reaches"] if r["name"] == "Test"), 1)
+
+    def test_an_untagged_way_keeps_its_direction_and_a_backward_tagged_one_is_flipped(self) -> None:
+        untagged = self._reach("Eastwards to west")["points"]
+        self.assertGreater(untagged[0][0], untagged[-1][0], "drawn east to west: no guessing from heights")
+        flipped = self._reach("Backwards")["points"]
+        self.assertLess(flipped[0][0], flipped[-1][0], "drawn east to west, tagged backward: flipped")
+
+    def test_small_unnamed_and_tunnelled_waterways_are_dropped(self) -> None:
+        names = sorted(r["name"] for r in self.features["reaches"])
+        self.assertEqual(names, ["", "Backwards", "Eastwards to west", "Test"], "the 2.5 m ditch stays, the unnamed "
+                         "stream and ditch and the culvert go")  # fmt: skip
+        ditch = next(r for r in self.features["reaches"] if r["name"] == "")
+        self.assertEqual(ditch["class"], import_map.water.CLASS_CODES["ditch"])
+        self.assertEqual(ditch["widths"][0], 2.5)
+
+    def test_reach_ids_follow_the_first_way_and_vertices_are_simplified(self) -> None:
+        self.assertEqual([r["id"] for r in self.features["reaches"]], [0, 1, 2, 3])
+        self.assertEqual(len(self._reach("Test")["points"]), 4, "the middle vertex 3 m off the line is dropped")
+
+    def test_width_comes_from_the_polygon_then_the_tag_then_the_class(self) -> None:
+        river = self._reach("Test")
+        self.assertEqual(river["width_sources"], [import_map.water.SOURCE_POLYGON] * 2 + [import_map.water.SOURCE_TAG] * 2)
+        self.assertAlmostEqual(river["widths"][0], 20.0, delta=1.0)
+        self.assertEqual(river["widths"][3], 12.0)
+        self.assertEqual(self._reach("Backwards")["widths"], [3.0, 3.0])
+        self.assertEqual(self._reach("Backwards")["width_sources"], [import_map.water.SOURCE_CLASS] * 2)
+
+    def test_tag_width_parsing_like_task_216(self) -> None:
+        parse = import_map.water.parse_tag_width
+        self.assertEqual(parse({"width": "12"}), 12.0)
+        self.assertEqual(parse({"width": "12 m"}), 12.0)
+        self.assertEqual(parse({"width": "12,5"}), 12.5)
+        for junk in ("", "wide", "0", "-4", "nan"):
+            self.assertIsNone(parse({"width": junk}), junk)
+        self.assertIsNone(parse({}))
+
+    def test_a_lake_keeps_its_island_and_the_tagged_level(self) -> None:
+        lakes = [p for p in self.features["polygons"] if len(p["rings"]) == 2]
+        self.assertEqual(len(lakes), 1)
+        lake = lakes[0]
+        self.assertEqual((lake["level"], lake["level_source"]), (167.0, import_map.water.LEVEL_TAG))
+        outer, hole = lake["rings"]
+        # output frame (x, z south): an outer ring counter-clockwise north up has a negative shoelace sum here
+        area = import_map.parcels._signed_area
+        self.assertLess(area(outer), 0.0)
+        self.assertGreater(area(hole), 0.0)
+        self.assertGreater(abs(area(outer)), 10 * abs(area(hole)))
+
+    def test_a_lake_without_ele_gets_the_dem_percentile_along_its_shore(self) -> None:
+        pond = next(p for p in self.features["polygons"] if p["kind"] == import_map.water.KIND_STILL and p["level_source"] == import_map.water.LEVEL_DEM)
+        ring = [(self.LAYOUT.origin_e + x, self.LAYOUT.origin_n - z) for x, z in pond["rings"][0]]
+        heights = [self.dem.sample(*import_map.from_utm(e, n, 34)) for e, n in ring]
+        self.assertGreaterEqual(pond["level"], min(heights) - 0.5)
+        self.assertLessEqual(pond["level"], max(heights) + 0.5)
+
+    def test_bridges_over_water_only_with_kind_length_and_way(self) -> None:
+        bridges = self.features["bridges"]
+        self.assertEqual([(b["way"], b["kind"]) for b in bridges], [(41, import_map.water.BRIDGE_ROAD),
+                                                                   (42, import_map.water.BRIDGE_RAIL)])  # fmt: skip
+        self.assertAlmostEqual(bridges[0]["length"], 89.0, delta=2.0)
+        self.assertAlmostEqual(bridges[0]["position"][1], self._reach("Test")["points"][1][1], delta=15.0)
+
+    def test_fords_from_a_node_and_a_way(self) -> None:
+        fords = self.features["fords"]
+        self.assertEqual(sorted((f["way"], f["length"] > 0.0) for f in fords), [(51, False), (52, True)])
+
+    def test_same_answer_in_another_element_order_gives_the_same_features(self) -> None:
+        shuffled = dict(self.osm, elements=list(reversed(self.osm["elements"])))
+        self.assertEqual(import_map.map_water(self.LAYOUT, 34, shuffled, self.dem), self.features)
+
+    def test_tiles_repeating_an_element_change_nothing(self) -> None:
+        self.assertEqual(import_map.map_water(self.LAYOUT, 34, [self.osm, self.osm], self.dem), self.features)
+
+    def test_runs_of_chunks_rebuild_the_reach(self) -> None:
+        water = import_map.water
+        left = water.chunk_features(self.features, (-100.0, -100.0, 700.0, 2000.0), lambda p: p[0] < 700.0)
+        right = water.chunk_features(self.features, (600.0, -100.0, 2000.0, 2000.0), lambda p: p[0] >= 700.0)
+        joined = water.join_runs(left["reaches"] + right["reaches"])
+        for reach in self.features["reaches"]:
+            self.assertEqual(joined[reach["id"]], reach["points"], reach["name"])
+        self.assertEqual(len(left["bridges"]) + len(right["bridges"]), len(self.features["bridges"]))
+        self.assertEqual(len(left["fords"]) + len(right["fords"]), len(self.features["fords"]))
+        self.assertEqual([b["way"] for b in left["bridges"]], [41])
+        river_left = next(r for r in left["reaches"] if r["name"] == "Test")
+        river_right = next(r for r in right["reaches"] if r["name"] == "Test")
+        self.assertEqual(river_left["start"], 0)
+        self.assertGreater(river_right["start"], 0)
+
+
+class WaterMapTest(unittest.TestCase):
+    """The `--water` fields of a tactical map and of a layer chunk."""
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _import(self, name: str) -> Path:
+        out = self.dir / name
+        import_map.run(SAMPLE_WATER_ARGS + ["--offline", "--dem=%s" % DEM_FIXTURE, "--osm=%s" % WATER_OSM_FIXTURE,
+                                            "--out=%s" % out])  # fmt: skip
+        return out
+
+    def test_byte_identical_and_matches_the_committed_sample(self) -> None:
+        a, b = self._import("a.tres"), self._import("b.tres")
+        self.assertEqual(a.read_bytes(), b.read_bytes())
+        self.assertEqual(a.read_text(encoding="utf-8"), SAMPLE_WATER_MAP.read_text(encoding="utf-8"),
+                         "re-run tools/test_import_map.py --make-fixtures")  # fmt: skip
+
+    def test_committed_water_fixture_is_current(self) -> None:
+        self.assertEqual(json.loads(WATER_OSM_FIXTURE.read_text(encoding="utf-8")),
+                         json.loads(json.dumps(fixture_water_osm())))  # fmt: skip
+
+    def test_the_old_river_rows_are_still_written(self) -> None:
+        text = self._import("old.tres").read_text(encoding="utf-8")
+        self.assertIn("\nriver_rows = PackedStringArray(", text)
+        self.assertIn("\nriver_width_rows = PackedStringArray(", text)
+        self.assertIn('water = SubResource("water_1")', text)
+        self.assertIn("load_steps=4", text)
+
+    def test_without_the_flag_nothing_is_written(self) -> None:
+        text = SAMPLE_MAP.read_text(encoding="utf-8")
+        self.assertNotIn("water_1", text)
+
+
+class WaterLayerTest(unittest.TestCase):
+    """`--profile=layer --water`: every chunk holds the water that touches it, each bridge and ford once."""
+
+    ARGS = TacticalLayerTest.ARGS + ["--water"]
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+        self._chunk = import_map.LAYER_CHUNK
+        import_map.LAYER_CHUNK = 16
+
+    def tearDown(self) -> None:
+        import_map.LAYER_CHUNK = self._chunk
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_chunks_carry_water_and_the_plain_layer_none(self) -> None:
+        out = self.dir / "w"
+        import_map.run(self.ARGS + ["--out=%s" % out])
+        with_water = [f for f in sorted(out.glob("chunk_*.tres")) if "water = SubResource" in f.read_text(encoding="utf-8")]
+        self.assertGreater(len(with_water), 0)
+        self.assertNotIn("water", (out / "layer.tres").read_text(encoding="utf-8").replace("water_elevation", ""))
+        plain = self.dir / "p"
+        import_map.run(TacticalLayerTest.ARGS + ["--out=%s" % plain])
+        for f in plain.glob("chunk_*.tres"):
+            self.assertNotIn("water = SubResource", f.read_text(encoding="utf-8"))
+        again = self.dir / "w2"
+        import_map.run(self.ARGS + ["--out=%s" % again])
+        for f in sorted(out.iterdir()):
+            self.assertEqual(f.read_bytes(), (again / f.name).read_bytes(), f.name)
 
 
 if __name__ == "__main__":

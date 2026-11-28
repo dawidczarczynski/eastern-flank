@@ -131,6 +131,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map_colour as colour  # noqa: E402
 import import_map_parcels as parcels  # noqa: E402
 import import_map_trees as trees  # noqa: E402
+import import_map_water as water  # noqa: E402
 
 DEFAULT_CACHE = Path(os.path.expanduser("~/.cache/eastern-flank/maps"))
 DEM_URL = "https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif"
@@ -2134,6 +2135,23 @@ def cover_windows(layout: HexLayout, result: dict) -> Tuple[List[int], List[int]
     return columns + [width], rows + [height]
 
 
+def chunk_water(layout: HexLayout, features: dict, cx: int, cy: int, w: int, h: int) -> dict:
+    """The water features (`water.chunk_features`) of the layer chunk whose first hex is (cx, cy) and size w x h: a
+    loose rectangle of its hexes (x east, z south of tile (0, 0)'s centre) for the reach runs and polygons, the hex
+    that contains a bridge or ford for the owner."""
+    centres = [layout.centre(c, r) for r in {cy, min(cy + 1, cy + h - 1), cy + h - 1, max(cy, cy + h - 2)}
+               for c in (cx, cx + w - 1)]  # fmt: skip
+    xs = [e - layout.origin_e for e, _ in centres]
+    zs = [layout.origin_n - n for _, n in centres]
+    rect = (min(xs) - layout.spacing, min(zs) - layout.spacing, max(xs) + layout.spacing, max(zs) + layout.spacing)
+
+    def owns(position: Tuple[float, float]) -> bool:
+        tile = layout.tile_at(layout.origin_e + position[0], layout.origin_n - position[1])
+        return tile is not None and cx <= tile[0] < cx + w and cy <= tile[1] < cy + h
+
+    return water.chunk_features(features, rect, owns)
+
+
 def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, zone: int, result: dict,
                 bbox: Tuple[float, float, float, float], settings: Settings, sources: str) -> int:  # fmt: skip
     """`<out_dir>/layer.tres` (TacticalLayer) and one `chunk_<cx>_<cy>.tres` (TacticalChunk) per LAYER_CHUNK square;
@@ -2236,6 +2254,8 @@ def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, 
                     "colour_height = %d" % h_px,
                     'colour_jpg = PackedByteArray("%s")' % base64.b64encode(jpg).decode("ascii"),
                 ]
+            if result.get("water"):
+                water.inject(chunk, chunk_water(layout, result["water"], cx, cy, w, h))
             path = out_dir / ("chunk_%d_%d.tres" % (cx // LAYER_CHUNK, cy // LAYER_CHUNK))
             with open(path, "w", encoding="utf-8", newline="\n") as out:
                 out.write("\n".join(chunk))
@@ -2368,6 +2388,7 @@ def write_tres(path: Path, name: str, display_name: str, layout: HexLayout, zone
                 (LAYER_COVER, png_gray(width, height, layers[LAYER_COVER], 8, False)),
                 (LAYER_RELIEF, png_gray(layers["relief_width"], layers["relief_height"], layers[LAYER_RELIEF])))
         ]  # fmt: skip
+    water.inject(lines, result.get("water"))
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as out:
         out.write("\n".join(lines))
@@ -2399,6 +2420,37 @@ def map_parcels(layout: HexLayout, zone: int, osm: dict, splitter_osm: dict) -> 
     found = parcels.build_parcels(areas, parcels.osm_splitters([osm, splitter_osm], project))
     return [p for p in found if max(x for x, _ in p["rings"][0]) >= x0 and min(x for x, _ in p["rings"][0]) <= x1
             and max(-z for _, z in p["rings"][0]) >= y0 and min(-z for _, z in p["rings"][0]) <= y1]  # fmt: skip
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Real water geometry (TASK-223b, ADR 0034; tools/import_map_water.py).
+
+
+def map_water(layout: HexLayout, zone: int, osm: object, dem: Dem, simplify_m: float = water.SIMPLIFY_M,
+              min_area_m2: float = water.MIN_AREA_M2, min_reach_m: float = 0.0) -> dict:  # fmt: skip
+    """The water features (`water.WaterCollector`) of the OSM answers `osm` (one answer or a list, loaded one at a
+    time) that reach into the map's hexes; vertices in metres east / south of tile (0, 0)'s centre, polygon levels
+    from the DEM where OSM has no `ele`."""
+    def project(lat: float, lon: float) -> Tuple[float, float]:
+        e, n = to_utm(lat, lon, zone)
+        return e - layout.origin_e, n - layout.origin_n
+
+    def dem_at(x: float, y: float) -> Optional[float]:
+        lat, lon = from_utm(layout.origin_e + x, layout.origin_n + y, zone)
+        try:
+            return dem.sample(lat, lon)
+        except ValueError:
+            return None
+
+    collector = water.WaterCollector(project, _assemble_rings, simplify_m, min_area_m2, min_reach_m)
+    sources = osm if isinstance(osm, list) else [osm]
+    for index, source in enumerate(sources):
+        if len(sources) > 1:
+            print("Water: OSM tile %d/%d %s" % (index + 1, len(sources), getattr(source, "name", "")), file=sys.stderr)
+        collector.add(_load_osm(source))
+    min_e, min_n, max_e, max_n = layout.bounds()
+    rect = (min_e - layout.origin_e, min_n - layout.origin_n, max_e - layout.origin_e, max_n - layout.origin_n)
+    return collector.build(rect, dem_at)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -2762,6 +2814,8 @@ def run(argv: Sequence[str]) -> Path:
     parser.add_argument("--trees", action="store_true",
                         help="add the real trees, tree rows, orchards and farmyards (tactical only, TASK-199a)")
     parser.add_argument("--tree-osm", help="Overpass JSON of the tree features instead of the cache")
+    parser.add_argument("--water", action="store_true",
+                        help="add the real water geometry: river reaches, water polygons, bridges, fords (TASK-223b)")
     args = parser.parse_args(argv)
     profile = PROFILES[args.profile]
     if args.colour and profile is OPERATIONAL:
@@ -2863,6 +2917,9 @@ def run(argv: Sequence[str]) -> Path:
         if colour_input:
             layer["colour"] = colour_raster(layout, zone, colour_cell, colour_input[1], colour_input[0], args.offline)
             layer["colour"]["quality"] = args.colour_quality
+        if args.water:
+            layer["water"] = map_water(layout, zone, osm, Dem(dem_files), water.SIMPLIFY_M, water.LAYER_MIN_AREA_M2)
+            print(water.water_stats(layer["water"]))
         size = write_layer(out, args.name, args.display_name or args.name, layout, zone, layer, map_bbox, settings,
                            sources)  # fmt: skip
         counts = [layer["terrain"].count(code) for code in range(len(LAYER_TERRAIN_CODES))]
@@ -2887,6 +2944,13 @@ def run(argv: Sequence[str]) -> Path:
     if tree_osm is not None:
         result["trees"] = map_trees(layout, zone, _load_osm(tree_osm))
         print(tree_stats(layout, result))
+    if args.water:
+        if profile is OPERATIONAL:
+            result["water"] = map_water(layout, zone, osm, Dem(dem_files), water.OPERATIONAL_SIMPLIFY_M,
+                                        water.OPERATIONAL_MIN_AREA_M2, water.OPERATIONAL_MIN_REACH_M)  # fmt: skip
+        else:
+            result["water"] = map_water(layout, zone, osm, Dem(dem_files))
+        print(water.water_stats(result["water"]))
     write_tres(out, args.name, args.display_name or args.name, layout, zone, result, map_bbox, sources)
     counts: Dict[str, int] = {}
     for t in result["tiles"].values():

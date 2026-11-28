@@ -98,6 +98,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TerrainGenerationSettings` – Numbers of the elevation/moisture terrain generator (TerrainField, MapGenerator). (`terrain_generation_settings.gd`)
 - `UnitDefinition` – Static data for a unit type. Instances are kept as .tres files in data/units/. (`unit_definition.gd`)
 - `VictoryCondition` – One way a battle can be won (BattleObjectives.conditions, TASK-088); BattleRules checks t… (`victory_condition.gd`)
+- `WaterGeometry` – Real water geometry of a map or of one tactical layer chunk (TASK-223b, ADR 0034), writte… (`water_geometry.gd`)
 
 ## src/core/operational/
 

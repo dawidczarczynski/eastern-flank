@@ -198,6 +198,11 @@ const PARCEL_LANDUSES: Array[StringName] = [&"farmland", &"meadow", &"orchard"]
 @export var tree_points: PackedInt32Array
 @export var tree_row_sizes: PackedInt32Array
 @export var tree_row_points: PackedInt32Array
+
+## Real water geometry (TASK-223b, ADR 0034, `--water`): river reaches with flow direction and
+## width, water polygons with a level, bridges and fords, in metres (see WaterGeometry). Null =
+## none (maps imported without `--water`); nothing reads it before TASK-223c.
+@export var water: WaterGeometry
 @export var orchard_rings: PackedInt32Array
 @export var orchard_ring_sizes: PackedInt32Array
 @export var orchard_points: PackedInt32Array
@@ -251,7 +256,11 @@ func problem() -> String:
 	if places_problem != "":
 		return places_problem
 	var parcels_problem := _parcels_problem()
-	return parcels_problem if parcels_problem != "" else _trees_problem()
+	if parcels_problem == "":
+		parcels_problem = _trees_problem()
+	if parcels_problem == "":
+		parcels_problem = "" if water == null else water.problem()
+	return parcels_problem
 
 
 func _size_problem() -> String:

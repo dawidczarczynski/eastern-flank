@@ -1,0 +1,513 @@
+{
+ "elements": [
+  {
+   "id": 5001,
+   "lat": 54.2,
+   "lon": 22.89,
+   "type": "node"
+  },
+  {
+   "id": 5002,
+   "lat": 54.20005,
+   "lon": 22.895,
+   "type": "node"
+  },
+  {
+   "id": 5003,
+   "lat": 54.2,
+   "lon": 22.9,
+   "type": "node"
+  },
+  {
+   "id": 1,
+   "nodes": [
+    5001,
+    5002,
+    5003
+   ],
+   "tags": {
+    "name": "Test",
+    "waterway": "river"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5004,
+   "lat": 54.19995,
+   "lon": 22.905,
+   "type": "node"
+  },
+  {
+   "id": 5005,
+   "lat": 54.2,
+   "lon": 22.91,
+   "type": "node"
+  },
+  {
+   "id": 2,
+   "nodes": [
+    5003,
+    5004,
+    5005
+   ],
+   "tags": {
+    "name": "Test",
+    "waterway": "river",
+    "width": "12 m"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5006,
+   "lat": 54.2025,
+   "lon": 22.909,
+   "type": "node"
+  },
+  {
+   "id": 5007,
+   "lat": 54.2024,
+   "lon": 22.904,
+   "type": "node"
+  },
+  {
+   "id": 5008,
+   "lat": 54.2023,
+   "lon": 22.9,
+   "type": "node"
+  },
+  {
+   "id": 3,
+   "nodes": [
+    5006,
+    5007,
+    5008
+   ],
+   "tags": {
+    "flow_direction": "backward",
+    "name": "Backwards",
+    "waterway": "stream"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5009,
+   "lat": 54.195,
+   "lon": 22.909,
+   "type": "node"
+  },
+  {
+   "id": 5010,
+   "lat": 54.1951,
+   "lon": 22.904,
+   "type": "node"
+  },
+  {
+   "id": 4,
+   "nodes": [
+    5009,
+    5010
+   ],
+   "tags": {
+    "name": "Eastwards to west",
+    "waterway": "stream"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5011,
+   "lat": 54.196,
+   "lon": 22.89,
+   "type": "node"
+  },
+  {
+   "id": 5012,
+   "lat": 54.196,
+   "lon": 22.895,
+   "type": "node"
+  },
+  {
+   "id": 5,
+   "nodes": [
+    5011,
+    5012
+   ],
+   "tags": {
+    "waterway": "stream"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5013,
+   "lat": 54.1965,
+   "lon": 22.89,
+   "type": "node"
+  },
+  {
+   "id": 5014,
+   "lat": 54.1965,
+   "lon": 22.895,
+   "type": "node"
+  },
+  {
+   "id": 6,
+   "nodes": [
+    5013,
+    5014
+   ],
+   "tags": {
+    "name": "Pipe",
+    "tunnel": "culvert",
+    "waterway": "stream"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5015,
+   "lat": 54.197,
+   "lon": 22.89,
+   "type": "node"
+  },
+  {
+   "id": 5016,
+   "lat": 54.197,
+   "lon": 22.895,
+   "type": "node"
+  },
+  {
+   "id": 7,
+   "nodes": [
+    5015,
+    5016
+   ],
+   "tags": {
+    "waterway": "ditch",
+    "width": "2.5"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5017,
+   "lat": 54.1975,
+   "lon": 22.89,
+   "type": "node"
+  },
+  {
+   "id": 5018,
+   "lat": 54.1975,
+   "lon": 22.895,
+   "type": "node"
+  },
+  {
+   "id": 8,
+   "nodes": [
+    5017,
+    5018
+   ],
+   "tags": {
+    "waterway": "ditch"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5019,
+   "lat": 54.19991,
+   "lon": 22.889,
+   "type": "node"
+  },
+  {
+   "id": 5020,
+   "lat": 54.20009,
+   "lon": 22.889,
+   "type": "node"
+  },
+  {
+   "id": 5021,
+   "lat": 54.20009,
+   "lon": 22.896,
+   "type": "node"
+  },
+  {
+   "id": 5022,
+   "lat": 54.19991,
+   "lon": 22.896,
+   "type": "node"
+  },
+  {
+   "id": 20,
+   "nodes": [
+    5019,
+    5020,
+    5021,
+    5022,
+    5019
+   ],
+   "tags": {
+    "waterway": "riverbank"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5023,
+   "lat": 54.1975,
+   "lon": 22.902,
+   "type": "node"
+  },
+  {
+   "id": 5024,
+   "lat": 54.199,
+   "lon": 22.902,
+   "type": "node"
+  },
+  {
+   "id": 5025,
+   "lat": 54.199,
+   "lon": 22.906,
+   "type": "node"
+  },
+  {
+   "id": 5026,
+   "lat": 54.1975,
+   "lon": 22.906,
+   "type": "node"
+  },
+  {
+   "id": 5027,
+   "lat": 54.198,
+   "lon": 22.903,
+   "type": "node"
+  },
+  {
+   "id": 5028,
+   "lat": 54.1984,
+   "lon": 22.903,
+   "type": "node"
+  },
+  {
+   "id": 5029,
+   "lat": 54.1984,
+   "lon": 22.904,
+   "type": "node"
+  },
+  {
+   "id": 5030,
+   "lat": 54.198,
+   "lon": 22.904,
+   "type": "node"
+  },
+  {
+   "id": 21,
+   "nodes": [
+    5023,
+    5024,
+    5025,
+    5026,
+    5023
+   ],
+   "tags": {},
+   "type": "way"
+  },
+  {
+   "id": 22,
+   "nodes": [
+    5027,
+    5028,
+    5029,
+    5030,
+    5027
+   ],
+   "tags": {},
+   "type": "way"
+  },
+  {
+   "id": 31,
+   "members": [
+    {
+     "ref": 21,
+     "role": "outer",
+     "type": "way"
+    },
+    {
+     "ref": 22,
+     "role": "inner",
+     "type": "way"
+    }
+   ],
+   "tags": {
+    "ele": "167",
+    "natural": "water",
+    "type": "multipolygon"
+   },
+   "type": "relation"
+  },
+  {
+   "id": 5031,
+   "lat": 54.202,
+   "lon": 22.892,
+   "type": "node"
+  },
+  {
+   "id": 5032,
+   "lat": 54.203,
+   "lon": 22.892,
+   "type": "node"
+  },
+  {
+   "id": 5033,
+   "lat": 54.203,
+   "lon": 22.894,
+   "type": "node"
+  },
+  {
+   "id": 5034,
+   "lat": 54.202,
+   "lon": 22.894,
+   "type": "node"
+  },
+  {
+   "id": 23,
+   "nodes": [
+    5031,
+    5032,
+    5033,
+    5034,
+    5031
+   ],
+   "tags": {
+    "natural": "water",
+    "water": "pond"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5035,
+   "lat": 54.1996,
+   "lon": 22.897,
+   "type": "node"
+  },
+  {
+   "id": 5036,
+   "lat": 54.2004,
+   "lon": 22.897,
+   "type": "node"
+  },
+  {
+   "id": 41,
+   "nodes": [
+    5035,
+    5036
+   ],
+   "tags": {
+    "bridge": "yes",
+    "highway": "secondary"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5037,
+   "lat": 54.1996,
+   "lon": 22.907,
+   "type": "node"
+  },
+  {
+   "id": 5038,
+   "lat": 54.2004,
+   "lon": 22.907,
+   "type": "node"
+  },
+  {
+   "id": 42,
+   "nodes": [
+    5037,
+    5038
+   ],
+   "tags": {
+    "bridge": "viaduct",
+    "railway": "rail"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5039,
+   "lat": 54.205,
+   "lon": 22.897,
+   "type": "node"
+  },
+  {
+   "id": 5040,
+   "lat": 54.2058,
+   "lon": 22.897,
+   "type": "node"
+  },
+  {
+   "id": 43,
+   "nodes": [
+    5039,
+    5040
+   ],
+   "tags": {
+    "bridge": "yes",
+    "highway": "secondary"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5041,
+   "lat": 54.19505,
+   "lon": 22.9065,
+   "tags": {
+    "ford": "yes"
+   },
+   "type": "node"
+  },
+  {
+   "id": 5042,
+   "lat": 54.1946,
+   "lon": 22.9065,
+   "type": "node"
+  },
+  {
+   "id": 5043,
+   "lat": 54.1955,
+   "lon": 22.9065,
+   "type": "node"
+  },
+  {
+   "id": 51,
+   "nodes": [
+    5042,
+    5041,
+    5043
+   ],
+   "tags": {
+    "highway": "track"
+   },
+   "type": "way"
+  },
+  {
+   "id": 5044,
+   "lat": 54.202,
+   "lon": 22.901,
+   "type": "node"
+  },
+  {
+   "id": 5045,
+   "lat": 54.2026,
+   "lon": 22.901,
+   "type": "node"
+  },
+  {
+   "id": 52,
+   "nodes": [
+    5044,
+    5045
+   ],
+   "tags": {
+    "ford": "yes",
+    "highway": "track"
+   },
+   "type": "way"
+  }
+ ],
+ "generator": "synthetic fixture (tools/test_import_map.py)",
+ "version": 0.6
+}

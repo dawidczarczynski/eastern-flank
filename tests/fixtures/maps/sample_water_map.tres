@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="ImportedMap" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/imported_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://src/core/data/water_geometry.gd" id="2_water"]
+
+[sub_resource type="Resource" id="water_1"]
+script = ExtResource("2_water")
+reach_ids = PackedInt32Array(0, 1, 2, 3)
+reach_starts = PackedInt32Array(0, 0, 0, 0)
+reach_sizes = PackedInt32Array(4, 2, 2, 2)
+reach_classes = PackedInt32Array(2, 0, 0, 1)
+reach_flags = PackedInt32Array(0, 0, 0, 0)
+reach_names = PackedStringArray("Test", "Backwards", "Eastwards to west", "")
+reach_points = PackedVector2Array(35.0, 450.4, 361.0, 436.1, 1013.5, 429.7, 1339.5, 415.3, 680.3, 177.0, 1266.7, 138.9, 1289.3, 973.3, 962.8, 971.0, 43.9, 784.1, 370.1, 775.4)
+reach_widths = PackedFloat32Array(20.0, 20.0, 12.0, 12.0, 3.0, 3.0, 3.0, 3.0, 2.5, 2.5)
+reach_width_sources = PackedByteArray(2, 2, 1, 1, 0, 0, 0, 0, 1, 1)
+polygon_ids = PackedInt32Array(0, 1, 2)
+polygon_kinds = PackedInt32Array(1, 0, 0)
+polygon_levels = PackedFloat32Array(153.0, 154.8, 167.0)
+polygon_level_sources = PackedByteArray(2, 2, 1)
+polygon_ring_counts = PackedInt32Array(1, 1, 2)
+ring_sizes = PackedInt32Array(4, 4, 4, 4)
+ring_points = PackedVector2Array(-30.0, 462.1, 426.6, 449.9, 426.1, 429.9, -30.5, 442.1, 159.5, 224.4, 289.9, 220.9, 286.9, 109.7, 156.5, 113.2, 825.2, 707.5, 1086.1, 700.4, 1081.6, 533.6, 820.7, 540.6, 888.9, 650.1, 887.7, 605.6, 952.9, 603.8, 954.1, 648.3)
+bridge_way_ids = PackedInt64Array(41, 42)
+bridge_kinds = PackedInt32Array(0, 1)
+bridge_positions = PackedVector2Array(491.6, 438.1, 1143.8, 420.6)
+bridge_lengths = PackedFloat32Array(89.0, 89.0)
+ford_way_ids = PackedInt64Array(52, 51)
+ford_positions = PackedVector2Array(745.6, 175.3, 1126.1, 972.1)
+ford_lengths = PackedFloat32Array(66.8, 0.0)
+
+[resource]
+script = ExtResource("1_map")
+id = &"sample_water_map"
+display_name = "Sample with water (synthetic)"
+width = 6
+height = 5
+hex_spacing_m = 250.0
+crs = "EPSG:32634"
+origin_easting = 623252.0
+origin_northing = 6007874.0
+bbox_wgs84 = PackedFloat64Array(22.88732, 54.19462, 22.91269, 54.20538)
+reference_m = 147.5
+vertical_scale = 0.010392
+terrain_rows = PackedStringArray("PHPHHH", "PPPPHH", "HHHPPP", "PPPPPP", "PPPPPP")
+cover_rows = PackedStringArray("......", "......", "......", "......", "......")
+road_rows = PackedStringArray("..4...", "......", "......", "......", "......")
+river_rows = PackedStringArray("......", "..1998", "199998", "......", "18..wg")
+river_width_rows = PackedStringArray("......", "..3333", "888ccc", "......", "33..33")
+elevation_m = PackedFloat32Array(170.4, 166.0, 169.2, 159.6, 161.8, 191.4, 169.1, 162.5, 167.5, 155.2, 171.7, 173.5, 160.8, 160.1, 159.9, 155.7, 154.3, 155.6, 148.7, 151.3, 153.2, 153.1, 153.2, 153.2, 149.4, 147.5, 151.9, 152.4, 152.4, 152.4)
+elevation = PackedFloat32Array(0.358, 0.312, 0.346, 0.246, 0.269, 0.576, 0.344, 0.276, 0.328, 0.200, 0.371, 0.390, 0.258, 0.251, 0.249, 0.205, 0.191, 0.204, 0.132, 0.159, 0.179, 0.178, 0.179, 0.179, 0.140, 0.120, 0.166, 0.171, 0.171, 0.171)
+land_cover_cell_m = 16.0
+land_cover_width = 102
+land_cover_height = 73
+land_cover_origin_easting = 623127.000
+land_cover_origin_northing = 6008015.637
+land_cover = PackedByteArray("eNrt1rEJACAMRUGr7D+yjbWgGDFyt8AD+QRbA4AbYlBRqV0BYP0ynzzOMeHFeWLtiWtU2ank/xN/q9jYWsX9A4BKOiOuBb8=")
+sources = "Elevation: Copernicus GLO-30 DEM, produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Land cover: (c) OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). See data/maps/CREDITS."
+water = SubResource("water_1")
