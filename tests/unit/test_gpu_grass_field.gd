@@ -54,7 +54,8 @@ func test_grass_chunks_are_instant_and_carry_no_instance_data() -> void:
 	assert_true(grass.is_built() and nodes.size() > 0, "%d grass chunks" % nodes.size())
 	var shared := nodes[0].multimesh
 	assert_false(shared.use_colors or shared.use_custom_data, "no per-instance colour or custom")
-	assert_eq(shared.mesh.get_surface_count(), GpuGrassField.MODES, "grass, flower, reed cards")
+	# No lake shore data in this (threadless) build: no lily surface.
+	assert_eq(shared.mesh.get_surface_count(), GpuGrassField.MODES - 1, "grass, flower, reed cards")
 	for node in nodes:
 		assert_true(node.multimesh == shared, "one MultiMesh for every chunk")
 		var chunk: Vector2i = node.get_meta(&"chunk")

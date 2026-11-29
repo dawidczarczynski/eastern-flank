@@ -29,6 +29,8 @@ const DEFAULT_RANGE_M := 600.0
 
 var rules: ShrubRules
 var masks: VegetationMasks
+## The lake shores (ShoreField) the next setup() gives the masks (set by RealScaleVegetation).
+var shore_input: ShoreField
 
 var _values: Dictionary = {}
 var _near: GpuVegetationLayer
@@ -73,7 +75,9 @@ func setup(
 	clear()
 	masks = ready_masks
 	if masks == null:
-		masks = VegetationMasks.from_map(grid, area, fill, land_cover, parcels, water)
+		masks = VegetationMasks.from_map(grid, area, fill, land_cover, parcels, water, shore_input)
+	elif shore_input != null:
+		masks.shore = shore_input
 	setup_with(masks, lattice, seed_value, parcels, quality)
 
 
@@ -222,6 +226,9 @@ func _near_multimesh(chunk: Vector2i) -> MultiMesh:
 		VegetationMasks.Habitat.RIPARIAN_NEAR
 	]:
 		trees = trees or masks.has_code(rect, code)
+	if masks.shore != null and not trees:
+		var mpu := MapScale.metres_per_unit
+		trees = masks.shore.has_carr_ground(Rect2(rect.position * mpu, rect.size * mpu))
 	var key := "%d:%s:%s" % [variant, juniper, trees]
 	if not _near_multimeshes.has(key):
 		var mesh := ArrayMesh.new()

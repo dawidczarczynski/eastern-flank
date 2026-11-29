@@ -8,8 +8,6 @@ extends RefCounted
 
 const SHADER := preload("res://assets/shaders/water_surface.gdshader")
 const NORMAL_SIZE := 256
-## Downstream speed of the ripples, metres per second (GraphicsQuality `river_flow`).
-const FLOW_SPEED_M := 0.4
 ## A source's first metres fade in: this many half widths (at least MIN_FADE_M).
 const FADE_HALF_WIDTHS := 3.0
 const MIN_FADE_M := 12.0
@@ -17,9 +15,6 @@ const MIN_FADE_M := 12.0
 const LAKE_FADE_WIDTHS := 2.5
 ## A reach start this close (metres) to a confluence continues the reach that ends there.
 const JOIN_M := 15.0
-## The reach and lake colours (water_surface.gdshader and the ground shader's river paint).
-const SHALLOW_COLOR := Color(0.28, 0.52, 0.58)
-const DEEP_COLOR := Color(0.13, 0.34, 0.47)
 const NODE := "WaterSurfaces"
 ## Draw order: below the roads, above the terrain.
 const RENDER_PRIORITY := -1
@@ -32,24 +27,55 @@ static func build(water: WaterTerrain, quality: Dictionary = {}) -> Node3D:
 	if water == null:
 		return root
 	var settings := WaterBankSettings.shipped()
+	var look := WaterLookSettings.shipped()
 	var flow: bool = quality.get("river_flow", true)
-	var reaches := reach_arrays(water, settings)
+	var reaches := reach_arrays(water, settings, look)
 	if not reaches.is_empty():
-		root.add_child(_instance("Reaches", reaches, water, settings, false, flow))
-	var lakes := lake_arrays(water, settings)
+		root.add_child(_instance("Reaches", reaches, water, settings, look, false, flow))
+	var lakes := lake_arrays(water, settings, look)
 	if not lakes.is_empty():
-		root.add_child(_instance("Lakes", lakes, water, settings, true, flow))
+		root.add_child(_instance("Lakes", lakes, water, settings, look, true, flow))
 	return root
 
 
+## bind_forest for the WaterSurfaces node under `parent` and the stand mask of `fill` (the tree line
+## the water mirrors near its shores; MapView calls it once the forest is set up).
+static func bind_forest_of(parent: Node3D, fill: ForestFill, quality: Dictionary) -> void:
+	if fill != null:
+		var root := parent.get_node_or_null(NodePath(NODE)) as Node3D
+		bind_forest(root, fill.mask_image(), fill.area, quality)
+
+
+## Hands the forest stand mask to the water materials (the bank reflection, TASK-223i): `mask` is
+## ForestFill.mask_image() over world rectangle `area` (units). Without a mask the reflection stays
+## off (a sky-only look, also the LOW quality look).
+static func bind_forest(root: Node3D, mask: Image, area: Rect2, quality: Dictionary = {}) -> void:
+	if root == null or mask == null or not quality.get("water_reflections", true):
+		return
+	var texture := ImageTexture.create_from_image(mask)
+	var rect := Vector4(area.position.x, area.position.y, area.end.x, area.end.y)
+	for child in root.get_children():
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		var shader_material := mesh_instance.mesh.surface_get_material(0) as ShaderMaterial
+		if shader_material == null:
+			continue
+		shader_material.set_shader_parameter(&"forest_mask", texture)
+		shader_material.set_shader_parameter(&"forest_area", rect)
+		shader_material.set_shader_parameter(&"bank_reflection", true)
+
+
 ## The smoothed centre line of `reach`: {points: PackedVector2Array, width, surface and along:
-## PackedFloat32Array, all in metres}. Positions
+## current: PackedFloat32Array, all in metres (current m/s)}. Positions
 ## pass through every data point (Catmull-Rom), width and surface are linear between them so the
 ## surface never rises downstream.
 static func reach_plan(reach: WaterNetwork.Reach, settings: WaterBankSettings) -> Dictionary:
 	var pts := PackedVector2Array()
 	var widths := PackedFloat32Array()
 	var levels := PackedFloat32Array()
+	var currents := PackedFloat32Array()
+	var has_current := reach.current.size() == reach.points.size()
 	var n := reach.points.size()
 	for i in n - 1:
 		var p0 := reach.points[maxi(i - 1, 0)]
@@ -64,13 +90,19 @@ static func reach_plan(reach: WaterNetwork.Reach, settings: WaterBankSettings) -
 			pts.append(catmull_rom(p0, p1, p2, p3, t))
 			widths.append(lerpf(reach.width[i], reach.width[i + 1], t))
 			levels.append(lerpf(reach.surface[i], reach.surface[i + 1], t))
+			if has_current:
+				currents.append(lerpf(reach.current[i], reach.current[i + 1], t))
 	pts.append(reach.points[n - 1])
 	widths.append(reach.width[n - 1])
 	levels.append(reach.surface[n - 1])
+	if has_current:
+		currents.append(reach.current[n - 1])
+	else:
+		currents.resize(pts.size())
 	var along := PackedFloat32Array([0.0])
 	for i in range(1, pts.size()):
 		along.append(along[i - 1] + pts[i].distance_to(pts[i - 1]))
-	return {"points": pts, "width": widths, "surface": levels, "along": along}
+	return {"points": pts, "width": widths, "surface": levels, "along": along, "current": currents}
 
 
 ## Uniform Catmull-Rom point between `p1` and `p2` (t 0..1).
@@ -89,7 +121,11 @@ static func catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: f
 
 
 ## Mesh arrays (ArrayMesh surface arrays with CUSTOM0 as 4 floats) of all reaches, empty without.
-static func reach_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Array:
+static func reach_arrays(
+	water: WaterTerrain, settings: WaterBankSettings, look: WaterLookSettings = null
+) -> Array:
+	if look == null:
+		look = WaterLookSettings.shipped()
 	var net := water.network
 	var mpu := water.metres_per_unit
 	var vertices := PackedVector3Array()
@@ -97,6 +133,7 @@ static func reach_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Ar
 	var uvs := PackedVector2Array()
 	var tangents := PackedFloat32Array()
 	var custom := PackedFloat32Array()
+	var flows := PackedVector2Array()
 	var indices := PackedInt32Array()
 	for r in net.reaches.size():
 		var reach := net.reaches[r]
@@ -105,6 +142,7 @@ static func reach_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Ar
 		var widths: PackedFloat32Array = plan["width"]
 		var levels: PackedFloat32Array = plan["surface"]
 		var along: PackedFloat32Array = plan["along"]
+		var currents: PackedFloat32Array = plan["current"]
 		var fade_start := not starts_at_junction(net, r)
 		var fade_end := ends_in_lake(net, r)
 		var total := along[along.size() - 1]
@@ -116,6 +154,7 @@ static func reach_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Ar
 			var normal := WaterGeom.vertex_normal(pts, i)
 			var y := water.to_world_y(levels[i])
 			var fade := fade_at(fade_start, fade_end, along[i], total, hw)
+			var ripple_speed := look.ripple_speed(currents[i])
 			for side in 2:
 				var sign := 1.0 if side == 0 else -1.0
 				var p := (pts[i] + normal * sign * reach_m) / mpu
@@ -124,25 +163,32 @@ static func reach_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Ar
 				uvs.append(Vector2(along[i], sign * across))
 				tangents.append_array([1.0, 0.0, 0.0, 1.0])
 				custom.append_array([normal.x * sign, normal.y * sign, hw, fade])
+				flows.append(Vector2(ripple_speed, 0.0))
 		for i in pts.size() - 1:
 			var a := base + 2 * i
 			indices.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
 	if vertices.is_empty():
 		return []
-	return _arrays(vertices, normals, indices, uvs, tangents, custom)
+	return _arrays(vertices, normals, indices, uvs, tangents, custom, flows)
 
 
 ## Mesh arrays of all lakes and ponds (one flat polygon each at its level, grown past the shore),
 ## empty without. Islands are left to the ground (it stands above the level).
-static func lake_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Array:
+static func lake_arrays(
+	water: WaterTerrain, settings: WaterBankSettings, look: WaterLookSettings = null
+) -> Array:
+	if look == null:
+		look = WaterLookSettings.shipped()
 	var net := water.network
 	var mpu := water.metres_per_unit
 	var vertices := PackedVector3Array()
+	var custom := PackedFloat32Array()
 	var indices := PackedInt32Array()
 	for body in net.bodies:
 		if body.kind != WaterGeometry.PolygonKind.STILL:
 			continue
 		var y := water.to_world_y(body.level)
+		var pond := 1.0 if look.is_pond(absf(_area(body.rings[0]))) else 0.0
 		for ring in grown_rings(body.rings[0], settings.lake_margin_m):
 			var tris := Geometry2D.triangulate_polygon(ring)
 			if tris.is_empty():
@@ -151,6 +197,7 @@ static func lake_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Arr
 			for p in ring:
 				var q := p / mpu
 				vertices.append(Vector3(q.x, y, q.y))
+				custom.append_array([pond, 1.0, 1.0, 1.0])
 			for t in tris:
 				indices.append(base + t)
 	if vertices.is_empty():
@@ -163,9 +210,6 @@ static func lake_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Arr
 	var tangents := PackedFloat32Array()
 	for i in vertices.size():
 		tangents.append_array([1.0, 0.0, 0.0, 1.0])
-	var custom := PackedFloat32Array()
-	custom.resize(vertices.size() * 4)
-	custom.fill(1.0)
 	return _arrays(vertices, normals, indices, uvs, tangents, custom)
 
 
@@ -253,7 +297,8 @@ static func _arrays(
 	indices: PackedInt32Array,
 	uvs: PackedVector2Array,
 	tangents: PackedFloat32Array,
-	custom: PackedFloat32Array
+	custom: PackedFloat32Array,
+	uv2 := PackedVector2Array()
 ) -> Array:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -262,6 +307,8 @@ static func _arrays(
 	arrays[Mesh.ARRAY_TANGENT] = tangents
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_CUSTOM0] = custom
+	if not uv2.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
 	arrays[Mesh.ARRAY_INDEX] = indices
 	return arrays
 
@@ -271,13 +318,14 @@ static func _instance(
 	arrays: Array,
 	water: WaterTerrain,
 	settings: WaterBankSettings,
+	look: WaterLookSettings,
 	lake: bool,
 	flow: bool
 ) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
 	var format := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
-	mesh.surface_set_material(0, material(water, settings, lake, flow))
+	mesh.surface_set_material(0, material(water, settings, lake, flow, look))
 	var instance := MeshInstance3D.new()
 	instance.name = node_name
 	instance.mesh = mesh
@@ -287,8 +335,14 @@ static func _instance(
 
 ## The shader material of the reach (`lake` false) or lake meshes.
 static func material(
-	water: WaterTerrain, settings: WaterBankSettings, lake: bool, flow: bool
+	water: WaterTerrain,
+	settings: WaterBankSettings,
+	lake: bool,
+	flow: bool,
+	look: WaterLookSettings = null
 ) -> ShaderMaterial:
+	if look == null:
+		look = WaterLookSettings.shipped()
 	var result := ShaderMaterial.new()
 	result.shader = SHADER
 	result.render_priority = RENDER_PRIORITY
@@ -296,8 +350,18 @@ static func material(
 	result.set_shader_parameter(&"normal_map", WaterPlane.normal_texture(NORMAL_SIZE))
 	result.set_shader_parameter(&"units_per_m", 1.0 / water.metres_per_unit)
 	result.set_shader_parameter(&"y_per_m", water.vertical.x)
-	result.set_shader_parameter(&"shallow_color", SHALLOW_COLOR)
-	result.set_shader_parameter(&"deep_color", DEEP_COLOR)
+	result.set_shader_parameter(&"shallow_color", look.lake_shallow if lake else look.river_shallow)
+	result.set_shader_parameter(&"deep_color", look.lake_deep if lake else look.river_deep)
+	result.set_shader_parameter(&"pond_shallow_color", look.pond_shallow)
+	result.set_shader_parameter(&"pond_deep_color", look.pond_deep)
+	result.set_shader_parameter(&"deep_m", look.lake_deep_m)
+	result.set_shader_parameter(&"river_deep_m", look.river_deep_m)
+	result.set_shader_parameter(&"reach_sky_share", look.reach_sky_share)
+	result.set_shader_parameter(&"reach_specular", look.reach_specular)
+	result.set_shader_parameter(&"tree_color", look.tree_color)
+	result.set_shader_parameter(&"tree_height_m", look.tree_height_m)
+	result.set_shader_parameter(&"reflect_reach", look.reflect_reach)
+	result.set_shader_parameter(&"reflect_strength", look.reflect_strength)
 	result.set_shader_parameter(&"detail_share", settings.detail_share)
-	result.set_shader_parameter(&"flow_speed", FLOW_SPEED_M if flow else 0.0)
+	result.set_shader_parameter(&"flow_scale", 1.0 if flow else 0.0)
 	return result

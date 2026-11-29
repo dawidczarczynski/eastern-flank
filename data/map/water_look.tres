@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WaterLookSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/water_look_settings.gd" id="1_wlk"]
+
+[resource]
+script = ExtResource("1_wlk")
+river_shallow = Color(0.2, 0.29, 0.27, 1)
+river_deep = Color(0.09, 0.16, 0.16, 1)
+lake_shallow = Color(0.1, 0.3, 0.3, 1)
+lake_deep = Color(0.05, 0.17, 0.2, 1)
+pond_shallow = Color(0.2, 0.36, 0.17, 1)
+pond_deep = Color(0.1, 0.22, 0.12, 1)
+pond_max_area_m2 = 15000.0
+river_deep_m = 1.2
+lake_deep_m = 1.0
+tree_height_m = 20.0
+reflect_reach = 2.5
+reflect_strength = 0.85
+tree_color = Color(0.02, 0.045, 0.03, 1)
+reach_sky_share = 0.2
+reach_specular = 0.1
+flow_gain = 1.0
+flow_min = 0.12
+flow_max = 1.4

@@ -92,6 +92,7 @@ func test_the_shrub_include_carries_the_shrub_rules_constants() -> void:
 		"SHRUB_RIPARIAN_OUTER": ShrubRules.Habitat.RIPARIAN_OUTER,
 		"SHRUB_RIPARIAN_MID": ShrubRules.Habitat.RIPARIAN_MID,
 		"SHRUB_RIPARIAN_NEAR": ShrubRules.Habitat.RIPARIAN_NEAR,
+		"SHRUB_RIPARIAN_CARR": ShrubRules.Habitat.RIPARIAN_CARR,
 	}
 	var found := _constants(text, "SHRUB_")
 	for name: String in expected:

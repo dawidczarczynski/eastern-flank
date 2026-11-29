@@ -61,6 +61,11 @@ const int SHRUB_MEADOW = 6;
 const int SHRUB_RIPARIAN_OUTER = 7;
 const int SHRUB_RIPARIAN_MID = 8;
 const int SHRUB_RIPARIAN_NEAR = 9;
+const int SHRUB_RIPARIAN_CARR = 10;
+// ShoreField (TASK-223k): the depth code range and the carr rule.
+const float SHORE_DEPTH_RANGE_M = 4.0;
+const float SHORE_CARR_ABOVE_M = 2.5;
+const float SHORE_CARR_MAX_SLOPE = 0.0875;
 
 // Every uniform below is set by ShrubRules.bind / VegetationMasks.bind / ShrubField.
 uniform uint shrub_seed;
@@ -70,10 +75,10 @@ uniform float parcel_strip;
 uniform float near_chunk;
 uniform float min_ground;
 uniform float metres_per_unit;
-uniform float habitat_chance[10];
-uniform vec4 kind_shares[10];
+uniform float habitat_chance[11];
+uniform vec4 kind_shares[11];
 // The shares of the alder and the tall willow per habitat (ShrubRules.TREE_SHARES).
-uniform vec2 tree_shares[10];
+uniform vec2 tree_shares[11];
 // Height range (world units) and crown width over height per kind; linear leaf colour per kind.
 uniform vec2 kind_heights[6];
 uniform float kind_width_share[6];
@@ -94,7 +99,63 @@ uniform float height_step;
 uniform ivec2 height_cells;
 uniform float water_surface;
 
+// The lake shores (ShoreField, bound by VegetationMasks.bind): RG8, depth code and enclosure; the
+// rect (x0, z0, x1, z1) in world units, the texel size in units, the drawn height per metre.
+uniform bool shore_on = false;
+uniform sampler2D shore_map : filter_nearest, repeat_disable, hint_default_black;
+uniform vec4 shore_rect;
+uniform float shore_texel;
+uniform float shore_y_per_m;
+
 #include "res://assets/shaders/near_height.gdshaderinc"
+
+// ShoreField.sample: depth (metres, positive in the water), the depth's slope and the enclosure at
+// p (world units), bilinear over four texels; false when one has no data.
+bool shore_sample(vec2 p, out float depth, out float slope, out float enclosure) {
+	depth = 0.0;
+	slope = 0.0;
+	enclosure = 0.0;
+	if (!shore_on || p.x < shore_rect.x || p.y < shore_rect.y || p.x >= shore_rect.z || p.y >= shore_rect.w) {
+		return false;
+	}
+	vec2 f = (p - shore_rect.xy) / shore_texel - vec2(0.5);
+	ivec2 i = ivec2(floor(f));
+	vec2 uv = f - vec2(i);
+	ivec2 size = textureSize(shore_map, 0);
+	if (i.x < 0 || i.y < 0 || i.x + 1 >= size.x || i.y + 1 >= size.y) {
+		return false;
+	}
+	vec2 c00 = texelFetch(shore_map, i, 0).rg * 255.0;
+	if (round(c00.x) < 0.5) {
+		return false; // most of the map: one fetch
+	}
+	vec2 c10 = texelFetch(shore_map, i + ivec2(1, 0), 0).rg * 255.0;
+	vec2 c01 = texelFetch(shore_map, i + ivec2(0, 1), 0).rg * 255.0;
+	vec2 c11 = texelFetch(shore_map, i + ivec2(1, 1), 0).rg * 255.0;
+	if (round(c00.x) < 0.5 || round(c10.x) < 0.5 || round(c01.x) < 0.5 || round(c11.x) < 0.5) {
+		return false;
+	}
+	float k = 2.0 * SHORE_DEPTH_RANGE_M / 254.0;
+	float d00 = (round(c00.x) - 1.0) * k - SHORE_DEPTH_RANGE_M;
+	float d10 = (round(c10.x) - 1.0) * k - SHORE_DEPTH_RANGE_M;
+	float d01 = (round(c01.x) - 1.0) * k - SHORE_DEPTH_RANGE_M;
+	float d11 = (round(c11.x) - 1.0) * k - SHORE_DEPTH_RANGE_M;
+	float texel_m = shore_texel * metres_per_unit;
+	float gx = mix(d10 - d00, d11 - d01, uv.y) / texel_m;
+	float gz = mix(d01 - d00, d11 - d10, uv.x) / texel_m;
+	slope = length(vec2(gx, gz));
+	depth = mix(mix(d00, d10, uv.x), mix(d01, d11, uv.x), uv.y);
+	enclosure = mix(mix(c00.y, c10.y, uv.x), mix(c01.y, c11.y, uv.x), uv.y) / 255.0;
+	return true;
+}
+
+// ShrubRules._carr_at: flat, wet land within the lake band.
+bool shore_carr(vec2 p) {
+	float depth;
+	float slope;
+	float enclosure;
+	return shore_sample(p, depth, slope, enclosure) && depth <= 0.0 && depth >= -SHORE_CARR_ABOVE_M && slope <= SHORE_CARR_MAX_SLOPE;
+}
 
 // TerrainLattice.mesh_height_at (as forest_impostor.gdshader).
 float shrub_lattice_height(vec2 p) {
@@ -195,6 +256,9 @@ int shrub_habitat(vec2 p) {
 	}
 	if (forest >= SHRUB_EDGE_FROM) {
 		return SHRUB_FOREST_EDGE;
+	}
+	if (shore_carr(p)) {
+		return SHRUB_RIPARIAN_CARR;
 	}
 	if (code == SHRUB_CODE_HEDGE) {
 		return SHRUB_HEDGE;

@@ -42,6 +42,7 @@ var _forest_masks: WorkerJob
 var _shell_arrays: WorkerJob
 var _shrub_base: WorkerJob
 var _shrub_masks: WorkerJob
+var _shore: WorkerJob
 var _warm_lattice: TerrainLattice
 ## GraphicsQuality features of the build (the shrubs' range).
 var _quality: Dictionary = {}
@@ -78,13 +79,14 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 ## camera chunk planners) and drops the jobs; a view being rebuilt or freed calls it, so no task
 ## outlives what it reads.
 func wait() -> void:
-	for job: WorkerJob in [_forest_masks, _shell_arrays, _shrub_base, _shrub_masks]:
+	for job: WorkerJob in [_forest_masks, _shell_arrays, _shrub_base, _shrub_masks, _shore]:
 		if job != null:
 			job.discard()
 	_forest_masks = null
 	_shell_arrays = null
 	_shrub_base = null
 	_shrub_masks = null
+	_shore = null
 	if _warm_lattice != null:
 		_warm_lattice.wait_blocks()
 		_warm_lattice = null
@@ -126,6 +128,11 @@ func prepare(grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: b
 	var cover: LandCover = look.cover if look != null else null
 	var water: WaterTerrain = lattice.water()
 	var network: WaterNetwork = water.network if water != null else null
+	_shore = WorkerJob.start(
+		func() -> ShoreField: return ShoreField.build(water, cover) if water != null else null,
+		true,
+		"Lake shores"
+	)
 	_shrub_base = WorkerJob.start(
 		func() -> VegetationMasks: return VegetationMasks.make_base(grid, rect, cover, network),
 		true,
@@ -134,11 +141,15 @@ func prepare(grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: b
 
 
 ## Fields end at the riparian belt (TASK-223g): erases `parcels` under the belt the shrub masks
-## paint along the real water. Waits for the base masks (a worker job started by prepare); a no-op
+## paint along the real water and gives `material` (the terrain's) the belt margin so that its
+## fields end on a smooth line. Waits for the base masks (a worker job started by prepare); a no-op
 ## without them (no real water, or no worker pass). Call once, before the parcels are drawn.
-func clip_parcels(parcels: ParcelMap) -> void:
+func clip_parcels(parcels: ParcelMap, material: ShaderMaterial = null) -> void:
 	if _shrub_base != null and _shrub_base.result() is VegetationMasks:
-		(_shrub_base.result() as VegetationMasks).clear_parcels(parcels)
+		var masks: VegetationMasks = _shrub_base.result()
+		masks.clear_parcels(parcels)
+		if material != null:
+			masks.bind_belt(material)
 
 
 ## The forest of `grid` (or of the land-cover `look`, TASK-108g) over `rect`; returns the canopy
@@ -182,6 +193,7 @@ func build_forest(
 	_shell_arrays = null
 	_shrub_base = null
 	_shrub_masks = null
+	_shore = null
 	if shell != null:
 		forest.bind_shell(shell.mesh.surface_get_material(0) as ShaderMaterial)
 	return shell
@@ -201,6 +213,11 @@ func build_shrubs(
 	if not _active:
 		return
 	var ready: VegetationMasks = _shrub_masks.result() if _shrub_masks != null else null
+	# The single path of the shore data: prepare() -> the "Lake shores" job -> here -> setup().
+	var shore: ShoreField = null
+	if _shore != null and _shore.result() is ShoreField:
+		shore = _shore.result()
+	shrubs.shore_input = shore
 	shrubs.setup(
 		grid,
 		lattice,

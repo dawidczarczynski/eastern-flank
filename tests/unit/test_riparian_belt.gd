@@ -149,8 +149,8 @@ func test_width_by_water_class() -> void:
 	assert_eq(RiparianBelt.width_m(s, 3.0, 0.0), 5.0)
 	assert_eq(RiparianBelt.width_m(s, 3.0, 1.0), 10.0)
 	var l := RiparianBelt.Kind.LAKE
-	assert_eq(RiparianBelt.width_m(l, 0.0, 0.0), 10.0)
-	assert_eq(RiparianBelt.width_m(l, 0.0, 1.0), 25.0)
+	assert_eq(RiparianBelt.width_m(l, 0.0, 0.0), 14.0)
+	assert_eq(RiparianBelt.width_m(l, 0.0, 1.0), 30.0)
 	var r := RiparianBelt.Kind.RIVER
 	for w in [5.0, 12.0, 25.0, 40.0, 80.0]:
 		for n in [0.0, 0.5, 1.0]:
@@ -167,19 +167,58 @@ func test_width_by_water_class() -> void:
 	assert_eq(RiparianBelt.kind_of_reach(WaterGeometry.ReachClass.RIVER), RiparianBelt.Kind.RIVER)
 
 
-func test_the_belt_is_half_as_wide_along_fields() -> void:
-	for kind: RiparianBelt.Kind in [
-		RiparianBelt.Kind.STREAM, RiparianBelt.Kind.RIVER, RiparianBelt.Kind.LAKE
-	]:
+func test_the_belt_is_narrower_along_fields() -> void:
+	for kind: RiparianBelt.Kind in [RiparianBelt.Kind.STREAM, RiparianBelt.Kind.RIVER]:
 		var open := RiparianBelt.width_m(kind, 30.0, 0.6)
 		assert_true(absf(RiparianBelt.width_m(kind, 30.0, 0.6, true) - open * 0.5) < 1e-6)
+	# A lake shore keeps most of its belt: the gallery of alder and willow is the point of it.
+	var lake := RiparianBelt.width_m(RiparianBelt.Kind.LAKE, 0.0, 0.6)
+	var on_field := RiparianBelt.width_m(RiparianBelt.Kind.LAKE, 0.0, 0.6, true)
+	assert_true(absf(on_field - lake * RiparianBelt.FIELD_FACTOR_LAKE) < 1e-6)
+	assert_true(on_field > lake * 0.7 and on_field < lake)
+
+
+func test_a_field_ends_on_a_jittered_line_beyond_the_belt() -> void:
+	assert_true(RiparianBelt.cuts_field(-0.1, 0.0), "inside the belt, whatever the noise")
+	assert_false(RiparianBelt.cuts_field(0.1, 0.0), "no jitter: the belt's own edge")
+	assert_true(RiparianBelt.cuts_field(1.0, 0.5), "the noise moves the line outwards")
+	assert_false(RiparianBelt.cuts_field(RiparianBelt.FIELD_JITTER_M, 1.0))
+	var text := FileAccess.get_file_as_string("res://assets/shaders/terrain.gdshader")
+	assert_true(text.contains("margin_m < value_noise(xz * belt_noise_freq) * belt_jitter_m"))
+	assert_true(text.contains("uniform float belt_jitter_m = %s;" % RiparianBelt.FIELD_JITTER_M))
+
+
+func test_the_belt_margin_is_a_smooth_distance_to_the_belt_edge() -> void:
+	var masks := _masks()
+	# North of the stream (z = 150) in open land: the margin grows by the distance walked.
+	var previous := INF
+	var first := NAN
+	for k in 40:
+		var z := 150.0 - 1.5 * k - 6.0
+		var m := masks.margin_at(Vector2(MapScale.to_units(400.0), MapScale.to_units(z)))
+		if is_nan(first):
+			first = m
+		assert_true(m >= first - 0.01, "grows away from the water (%f at z %f)" % [m, z])
+		if previous < INF:
+			assert_true(absf(m - previous) < 1.5 * 1.1, "no step: %f -> %f" % [previous, m])
+		previous = m
+	assert_true(first < 0.0, "inside the belt next to the water")
+	assert_true(previous > 0.0, "beyond the belt's edge")
+	assert_eq(
+		masks.margin_at(Vector2(900.0, 950.0) / MapScale.metres_per_unit),
+		VegetationMasks.MARGIN_RANGE_M
+	)
 
 
 func test_zones_run_from_the_water_outwards() -> void:
 	assert_eq(RiparianBelt.zone_of(0.0, 10.0), RiparianBelt.Zone.NEAR)
 	assert_eq(RiparianBelt.zone_of(2.9, 10.0), RiparianBelt.Zone.NEAR)
-	assert_eq(RiparianBelt.zone_of(3.1, 10.0), RiparianBelt.Zone.MID)
+	assert_eq(RiparianBelt.zone_of(3.9, 10.0), RiparianBelt.Zone.NEAR, "at least a texel wide")
+	assert_eq(RiparianBelt.zone_of(4.1, 10.0), RiparianBelt.Zone.MID)
 	assert_eq(RiparianBelt.zone_of(6.9, 10.0), RiparianBelt.Zone.MID)
+	assert_eq(
+		RiparianBelt.zone_of(8.0, 30.0), RiparianBelt.Zone.NEAR, "the share rule on a wide belt"
+	)
 	assert_eq(RiparianBelt.zone_of(7.1, 10.0), RiparianBelt.Zone.OUTER)
 	assert_eq(RiparianBelt.zone_of(10.0, 10.0), RiparianBelt.Zone.NONE)
 	assert_eq(RiparianBelt.zone_of(-1.0, 10.0), RiparianBelt.Zone.NONE, "water is no belt")
@@ -269,7 +308,7 @@ func test_the_texture_is_deterministic() -> void:
 # --- fields stop at the belt ----------------------------------------------------------------------
 
 
-func test_parcels_are_erased_under_the_belt_only() -> void:
+func test_parcels_are_erased_by_the_belt_margin_at_pixel_resolution() -> void:
 	var masks := _masks()
 	var parcels := ParcelMap.new()
 	parcels.metres_per_pixel = 2.0
@@ -281,41 +320,38 @@ func test_parcels_are_erased_under_the_belt_only() -> void:
 		bytes[i * 2] = 1
 	parcels.image = Image.create_from_data(n, n, false, Image.FORMAT_RG8, bytes)
 	var cleared := masks.clear_parcels(parcels)
-	assert_true(cleared > 100, "%d texels cleared" % cleared)
-	var checked := 0
+	assert_true(cleared > 1000, "%d pixels cleared" % cleared)
+	var inside := 0
+	var outside := 0
+	for py in range(0, n, 3):
+		for px in range(0, n, 3):
+			var at := Vector2(px + 0.5, py + 0.5) * 2.0
+			var margin := masks.margin_at(at / MapScale.metres_per_unit)
+			var kind := parcels.image.get_pixel(px, py).r8
+			if margin <= -VegetationMasks.MARGIN_RANGE_M + 0.01:
+				continue  # the middle of a lake: no parcel there to erase (the shader cuts it)
+			if margin < -2.0:
+				assert_eq(kind, 0, "belt or water at %s: margin %.2f" % [at, margin])
+				inside += 1
+			elif margin >= 0.0:
+				assert_eq(kind, 1, "field beyond the belt at %s: margin %.2f" % [at, margin])
+				outside += 1
+	assert_true(inside > 500 and outside > 1000, "%d inside, %d outside" % [inside, outside])
+	# The belt texels themselves (the zones the shrubs read) are all inside the margin.
+	var texels := 0
 	for x in range(20, 980, 37):
 		for z in range(20, 980, 3):
 			var code := _code(masks, x + 0.5, z + 0.5)
-			var kind := parcels.image.get_pixel(x / 2, z / 2).r8
-			var in_belt := (
+			if (
 				code >= VegetationMasks.Habitat.RIPARIAN_OUTER
 				and code <= VegetationMasks.Habitat.RIPARIAN_NEAR
-			)
-			var forbids := (
-				(masks.texel_byte(MapScale.to_units(x + 0.5), MapScale.to_units(z + 0.5)) & 192)
-				== 192
-			)
-			if in_belt and not forbids:
-				assert_eq(kind, 0, "belt at %d, %d" % [x, z])
-				checked += 1
-			elif (
-				code == VegetationMasks.Habitat.MEADOW or code == VegetationMasks.Habitat.FIELD_EDGE
 			):
-				assert_eq(
-					kind,
-					1,
-					(
-						"field outside the belt at %d, %d: code %d, texel %s, px %s"
-						% [
-							x,
-							z,
-							code,
-							masks.texel(MapScale.to_units(x + 0.5), MapScale.to_units(z + 0.5)),
-							parcels.image.get_size()
-						]
-					)
+				var at := masks.texel_centre(
+					masks.texel(MapScale.to_units(x + 0.5), MapScale.to_units(z + 0.5))
 				)
-	assert_true(checked > 50, "%d belt samples" % checked)
+				assert_true(masks.margin_at(at) < 0.0, "belt texel at %d, %d" % [x, z])
+				texels += 1
+	assert_true(texels > 50, "%d belt texels" % texels)
 
 
 # --- species -----------------------------------------------------------------------------------

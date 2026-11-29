@@ -366,6 +366,9 @@ func test_the_include_carries_the_grass_rules_constants() -> void:
 		"GRASS_NETTLE": GrassRules.Kind.NETTLE,
 		"GRASS_REED": GrassRules.Kind.REED,
 		"GRASS_FLOWER": GrassRules.Kind.FLOWER,
+		"GRASS_LILY": GrassRules.Kind.LILY,
+		"GRASS_REED_GAP_SALT": GrassRules.REED_GAP_SALT,
+		"GRASS_LILY_SALT": GrassRules.LILY_SALT,
 	}
 	var found := {}
 	var regex := RegEx.create_from_string(
@@ -381,5 +384,5 @@ func test_the_include_carries_the_grass_rules_constants() -> void:
 		else:
 			assert_eq(float(found.get(name, "-1")), value, name)
 	assert_eq(found.size(), expected.size(), "every shared constant is checked")
-	assert_eq(GrassRules.KIND_COUNT, GrassRules.Kind.size())
+	assert_eq(GrassRules.KIND_COUNT, GrassRules.Kind.size() - 1, "the lily has no table entry")
 	assert_eq(GrassRules.HABITAT_CHANCE.size(), ShrubRules.Habitat.size())

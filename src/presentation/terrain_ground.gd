@@ -138,8 +138,9 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	)
 	material.set_shader_parameter(&"water_field_range", WaterField.RANGE_M)
 	material.set_shader_parameter(&"water_units_per_m", 1.0 / mpu)
-	material.set_shader_parameter(&"water_deep_color", WaterSurfaces.DEEP_COLOR)
-	material.set_shader_parameter(&"water_shallow_color", WaterSurfaces.SHALLOW_COLOR)
+	var look := WaterLookSettings.shipped()
+	material.set_shader_parameter(&"water_deep_color", look.river_deep)
+	material.set_shader_parameter(&"water_shallow_color", look.river_shallow)
 	material.set_shader_parameter(&"water_field_on", true)
 
 

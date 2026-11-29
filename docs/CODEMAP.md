@@ -108,6 +108,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `VictoryCondition` – One way a battle can be won (BattleObjectives.conditions, TASK-088); BattleRules checks t… (`victory_condition.gd`)
 - `WaterBankSettings` – Thresholds of the bank materials and the water meshes (TASK-223e, ADR 0034 decision 4): (`water_bank_settings.gd`)
 - `WaterGeometry` – Real water geometry of a map or of one tactical layer chunk (TASK-223b, ADR 0034), writte… (`water_geometry.gd`)
+- `WaterLookSettings` – How the real water looks (TASK-223i, ADR 0034 decision 4): the colour per water type, the… (`water_look_settings.gd`)
 - `WaterNetworkSettings` – Numbers of the water network build (TASK-223c, ADR 0034 decisions 1, 2): the bed depth ta… (`water_network_settings.gd`)
 - `WaterTerrainSettings` – Numbers of the render heightfield and of the terrain shaped by the water (TASK-223d, ADR… (`water_terrain_settings.gd`)
 
@@ -258,6 +259,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `ScatterPlanner` – Pure placement planner for cosmetic scatter: trees on forest/plains tiles, rocks on hills (`scatter_planner.gd`)
 - `SceneLoader` – Opens a heavy scene without freezing the window: the loading screen goes up at once, the (`scene_loader.gd`)
 - `Session` – The campaign across scene changes (TASK-094c, ADR 0015 §5): while a contact battle is pla… (`session.gd`)
+- `ShoreField` – The shores of the lakes as a texture for the GPU-placed vegetation (TASK-223k, ADR 0033 /… (`shore_field.gd`)
 - `ShrubField` – The GPU-placed shrubs of the real-scale countryside (TASK-217a, ADR 0033; only under the… (`shrub_field.gd`)
 - `ShrubRules` – Where the shrubs of the real-scale countryside grow (TASK-217a, ADR 0033; `true` VisualSc… (`shrub_rules.gd`)
 - `TargetRingController` – Input and HUD for attacking a target (TASK-089b), kept out of BattleController: (`target_ring_controller.gd`)

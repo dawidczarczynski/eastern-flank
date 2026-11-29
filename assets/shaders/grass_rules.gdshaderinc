@@ -47,6 +47,29 @@ const int GRASS_DRY_STALK = 2;
 const int GRASS_NETTLE = 3;
 const int GRASS_REED = 4;
 const int GRASS_FLOWER = 5;
+const int GRASS_LILY = 6;
+// ShoreField (TASK-223k): reeds in the shallows and lilies on the water (GrassRules.water_clump).
+const uint GRASS_REED_GAP_SALT = 27157u; // 0x6A15
+const uint GRASS_LILY_SALT = 27158u; // 0x6A16
+const float SHORE_REED_DEPTH_MAX_M = 1.2;
+const float SHORE_REED_PEAK_FROM_M = 0.2;
+const float SHORE_REED_PEAK_TO_M = 0.8;
+const float SHORE_REED_MAX_SLOPE = 0.268;
+const float SHORE_REED_CHANCE = 0.8;
+const float SHORE_REED_GAP_WAVELENGTH_M = 35.0;
+const float SHORE_REED_GAP_FROM = 0.3;
+const float SHORE_REED_GAP_TO = 0.45;
+const vec2 SHORE_REED_ABOVE_M = vec2(1.3, 2.3);
+const float SHORE_LILY_DEPTH_FROM_M = 0.5;
+const float SHORE_LILY_DEPTH_TO_M = 2.0;
+const float SHORE_LILY_SHELTER_FROM = 0.3;
+const float SHORE_LILY_SHELTER_TO = 0.6;
+const float SHORE_LILY_CHANCE = 0.25;
+const float SHORE_LILY_PATCH_WAVELENGTH_M = 22.0;
+const float SHORE_LILY_PATCH_FROM = 0.55;
+const float SHORE_LILY_PATCH_TO = 0.75;
+// Lilies float this far above the water (metres).
+const float SHORE_LILY_LIFT_M = 0.03;
 
 uniform uint grass_seed;
 uniform float grass_spacing;
@@ -59,7 +82,9 @@ uniform float flower_share;
 uniform float max_slope;
 uniform float shore_height;
 // Chance of a cell per ShrubRules.Habitat.
-uniform float grass_chance[10];
+uniform float grass_chance[11];
+// The height of the grass card in world units (GrassField.CARD_HEIGHT x the grass scale).
+uniform float card_height;
 uniform float bare_thinning;
 uniform float dry_stalk_share;
 uniform float nettle_share;
@@ -169,6 +194,62 @@ int grass_pick_kind(int habitat_kind, vec2 p, uint h, float dry, float bare, flo
 	return GRASS_SHORT;
 }
 
+// ShoreField.reed_density
+float shore_reed_density(float depth, float slope, float gap_noise) {
+	if (depth <= 0.0 || depth >= SHORE_REED_DEPTH_MAX_M || slope > SHORE_REED_MAX_SLOPE) {
+		return 0.0;
+	}
+	float band = smoothstep(0.0, SHORE_REED_PEAK_FROM_M, depth) * (1.0 - smoothstep(SHORE_REED_PEAK_TO_M, SHORE_REED_DEPTH_MAX_M, depth));
+	return band * smoothstep(SHORE_REED_GAP_FROM, SHORE_REED_GAP_TO, gap_noise);
+}
+
+// ShoreField.lily_chance
+float shore_lily_chance(float depth, float enclosure, float patch_noise) {
+	if (depth < SHORE_LILY_DEPTH_FROM_M || depth > SHORE_LILY_DEPTH_TO_M) {
+		return 0.0;
+	}
+	return SHORE_LILY_CHANCE * smoothstep(SHORE_LILY_SHELTER_FROM, SHORE_LILY_SHELTER_TO, enclosure) * smoothstep(SHORE_LILY_PATCH_FROM, SHORE_LILY_PATCH_TO, patch_noise);
+}
+
+// GrassRules.water_clump: the reed or the lily of a cell whose point lies in the water of a lake
+// (`depth` metres). Reeds stand on the bed, a lily floats `lift` (world units) above it.
+bool grass_water_at(
+	ivec2 cell, vec2 p, float depth, float slope, float enclosure, out float ground, out int kind,
+	out float height, out float scale, out float yaw, out float tint, out float dry, out float phase,
+	out float fade, out float lift
+) {
+	uint h = veg_cell_hash(grass_seed, cell, GRASS_VALUE_SALT);
+	float gap = veg_value_noise(grass_seed, p, SHORE_REED_GAP_WAVELENGTH_M / metres_per_unit, GRASS_REED_GAP_SALT);
+	float roll = veg_unit(h, GRASS_PART_CHANCE);
+	float reed = SHORE_REED_CHANCE * shore_reed_density(depth, slope, gap);
+	if (roll < reed) {
+		kind = GRASS_REED;
+	} else {
+		float patch = veg_value_noise(grass_seed, p, SHORE_LILY_PATCH_WAVELENGTH_M / metres_per_unit, GRASS_LILY_SALT);
+		if (veg_unit(h, GRASS_PART_FLOWER) >= shore_lily_chance(depth, enclosure, patch)) {
+			return false;
+		}
+		kind = GRASS_LILY;
+	}
+	ground = shrub_lattice_height(p);
+	scale = GRASS_SCALE_MIN + GRASS_SCALE_RANGE * veg_unit(h, GRASS_PART_SCALE);
+	yaw = veg_unit(h, GRASS_PART_YAW) * 6.2831853;
+	tint = veg_unit(h, GRASS_PART_TINT);
+	phase = veg_unit(h, GRASS_PART_PHASE);
+	fade = veg_unit(h, GRASS_PART_FADE);
+	dry = 0.0;
+	lift = 0.0;
+	height = 1.0;
+	if (kind == GRASS_REED) {
+		dry = smoothstep(GRASS_DRY_FROM, GRASS_DRY_TO, grass_fbm(p, dry_wavelength, GRASS_DRY_SALT));
+		float metres = depth + mix(SHORE_REED_ABOVE_M.x, SHORE_REED_ABOVE_M.y, veg_unit(h, GRASS_PART_FLOWER_HEIGHT));
+		height = metres * shore_y_per_m / (card_height * scale);
+	} else {
+		lift = (depth + SHORE_LILY_LIFT_M) * shore_y_per_m;
+	}
+	return true;
+}
+
 // GrassRules.cell_clump for a cell whose point `p` is known: false when the cell holds none.
 // `ground` is the lattice height; the kind, the vertical multiplier of the kind, the scale, yaw,
 // tint roll, the dry share, the hand-over phase and the fade roll of the clump, the colour of a
@@ -176,7 +257,7 @@ int grass_pick_kind(int habitat_kind, vec2 p, uint h, float dry, float bare, flo
 bool grass_at(
 	ivec2 cell, vec2 p, out float ground, out int kind, out float height, out float scale,
 	out float yaw, out float tint, out float dry, out float phase, out float fade,
-	out vec3 flower_colour
+	out vec3 flower_colour, out float lift, out bool wet
 ) {
 	ground = 0.0;
 	kind = 0;
@@ -188,8 +269,17 @@ bool grass_at(
 	phase = 0.0;
 	fade = 0.0;
 	flower_colour = vec3(1.0);
+	lift = 0.0;
+	wet = false;
 	if (p.x < mask_area.x || p.y < mask_area.y || p.x >= mask_area.z || p.y >= mask_area.w) {
 		return false;
+	}
+	float depth;
+	float shore_slope;
+	float enclosure;
+	if (shore_sample(p, depth, shore_slope, enclosure) && depth > 0.0) {
+		wet = true;
+		return grass_water_at(cell, p, depth, shore_slope, enclosure, ground, kind, height, scale, yaw, tint, dry, phase, fade, lift);
 	}
 	int habitat_kind = shrub_habitat(p);
 	if (habitat_kind == SHRUB_NONE) {

@@ -21,8 +21,10 @@ const FADE_FROM := 0.6
 const MAX_BURNS := 128
 ## The drawn near terrain lies up to ~3 m off the lattice the bounds are built from (metres).
 const HEIGHT_SLACK_M := 4.0
-## Card kinds (the surfaces, grass_gpu.gdshader `mode`).
-const MODES := 3
+## A lily pad's size over the clump card width.
+const LILY_SIZE_K := 2.0
+## Card kinds (the surfaces, grass_gpu.gdshader `mode`): grass, flowers, reeds, water lilies.
+const MODES := 4
 
 var rules: GrassRules
 
@@ -64,8 +66,14 @@ func setup(
 	var height := GrassField.CARD_HEIGHT * scale_k
 	var mesh := ArrayMesh.new()
 	var source := GrassMesh.clump(width, height)
+	var lily := GrassMesh.lily(width * LILY_SIZE_K) if _materials.size() == MODES else null
 	for m in _materials:
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(0))
+		var arrays := (
+			lily.surface_get_arrays(0)
+			if _materials.find(m) == MODES - 1
+			else source.surface_get_arrays(0)
+		)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 	_multimesh = GpuVegetationLayer.identity_multimesh(
 		mesh, VegetationHash.max_cells(CHUNK, rules.spacing)
@@ -80,6 +88,10 @@ func setup(
 		height * (GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE) * maxf(tallest_k, 1.0)
 		+ Wind.MAX_OFFSET
 	)
+	if shrubs.masks.shore != null:
+		# A reed in the shallows stands up to its depth plus REED_ABOVE_M over the bed.
+		var reed_m := ShoreField.REED_DEPTH_MAX_M + ShoreField.REED_ABOVE_M.y
+		_tallest = maxf(_tallest, reed_m * shrubs.masks.shore.y_per_m + Wind.MAX_OFFSET)
 	_widest = width * (GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE) + rules.spacing
 	_layer = GpuVegetationLayer.new()
 	_layer.id = LAYER
@@ -98,18 +110,26 @@ func setup(
 	return true
 
 
+## The card kinds drawn: the lily surface only where the map has lake shore data (a map without
+## ponds pays nothing for it).
+func _mode_count() -> int:
+	var shore := _shrubs.masks.shore
+	return MODES if shore != null and shore.stamped > 0 else MODES - 1
+
+
 func _setup_materials(ground_colours: Array, satellite: SatelliteColour) -> void:
 	var meadow := LookPreset.meadow()
 	var cards: Array[Image] = [
 		GrassTexture.card(GrassField.CARD_SIZE, GrassField.CARD_SEED),
 		GrassTexture.flower_card(GrassField.CARD_SIZE, GrassField.FLOWER_CARD_SEED),
 		GrassTexture.reed_card(GrassField.CARD_SIZE, GrassField.REED_CARD_SEED),
+		GrassTexture.lily_card(GrassField.CARD_SIZE, GrassField.LILY_CARD_SEED),
 	]
 	var grass: Color = ground_colours[0]
 	var dry: Color = ground_colours[1]
 	var cache := _shrubs.near_heights()
 	_materials.clear()
-	for mode in MODES:
+	for mode in _mode_count():
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
 		m.set_shader_parameter(&"card", ImageTexture.create_from_image(cards[mode]))

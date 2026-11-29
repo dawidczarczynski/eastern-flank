@@ -110,6 +110,9 @@ static func features(level: Level) -> Dictionary:
 		"fx_lights": high,
 		# Ripples drifting downstream on real-terrain rivers (TASK-108c); LOW keeps them still.
 		"river_flow": high,
+		# Dark tree-line reflection along the shores of lakes and rivers (TASK-223i); LOW keeps
+		# the sky-only look.
+		"water_reflections": high,
 	}
 
 

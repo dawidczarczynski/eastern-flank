@@ -37,11 +37,13 @@ enum Habitat {
 	MEADOW,
 	RIPARIAN_OUTER,
 	RIPARIAN_MID,
-	RIPARIAN_NEAR
+	RIPARIAN_NEAR,
+	## Alder carr (TASK-223k): flat, wet land within 30 m of a lake (ShoreField.is_carr).
+	RIPARIAN_CARR
 }
 
 const KIND_COUNT := 6
-const HABITAT_COUNT := 10
+const HABITAT_COUNT := 11
 const POINT_SALT := 0x5B01
 const VALUE_SALT := 0x5B02
 const NOISE_SALT := 0x5B03
@@ -81,7 +83,9 @@ const MEADOW_NOISE_TO := 0.85
 ## hedge ~1 per 2 m of line (the hedge band is one 4 m texel wide), bank ~140 / ha, heath ~80 / ha
 ## on average, field edge ~130 / ha, meadow at most ~14 / ha inside a scrub patch, the riparian
 ## zones ~320 / ha (outer, mid) and ~290 / ha (near), about half of them trees.
-const HABITAT_CHANCE: Array[float] = [0.0, 0.14, 0.78, 0.0875, 0.05, 0.08, 0.009, 0.2, 0.2, 0.18]
+const HABITAT_CHANCE: Array[float] = [
+	0.0, 0.14, 0.78, 0.0875, 0.05, 0.08, 0.009, 0.2, 0.2, 0.18, 0.3
+]
 ## Kind shares per Habitat (low bush, hazel / blackthorn, juniper, willow). Junipers grow on the
 ## heath only (ShrubField draws the juniper model only in near chunks with heath).
 const KIND_SHARES: Array[Vector4] = [
@@ -95,6 +99,7 @@ const KIND_SHARES: Array[Vector4] = [
 	Vector4(0.2, 0.45, 0.0, 0.15),
 	Vector4(0.05, 0.15, 0.0, 0.1),
 	Vector4(0.05, 0.05, 0.0, 0.2),
+	Vector4(0.05, 0.1, 0.0, 0.15),
 ]
 ## The shares of the tree kinds (alder, tall willow) per Habitat; with KIND_SHARES they sum to 1.
 const TREE_SHARES: Array[Vector2] = [
@@ -108,6 +113,7 @@ const TREE_SHARES: Array[Vector2] = [
 	Vector2(0.2, 0.0),
 	Vector2(0.5, 0.2),
 	Vector2(0.15, 0.55),
+	Vector2(0.6, 0.1),
 ]
 ## Height range (metres) per Kind.
 const KIND_HEIGHT_M: Array[Vector2] = [
@@ -220,7 +226,18 @@ func habitat_at(p: Vector2) -> Habitat:
 		return Habitat.NONE
 	if forest >= EDGE_FROM:
 		return Habitat.FOREST_EDGE
+	if _carr_at(p):
+		return Habitat.RIPARIAN_CARR
 	return _open_habitat(code, field_edge > 0)
+
+
+## Whether `p` (world units) is alder carr ground: flat, wet land within the lake band
+## (ShoreField), where the land cover carries no forest and no crop (the caller's checks).
+func _carr_at(p: Vector2) -> bool:
+	if masks.shore == null:
+		return false
+	var s := masks.shore.sample(p * MapScale.metres_per_unit)
+	return not s.is_empty() and ShoreField.is_carr(s["depth"], s["slope"])
 
 
 ## 1 on a balk or a crop parcel's edge strip (within PARCEL_STRIP_M of a point that is not

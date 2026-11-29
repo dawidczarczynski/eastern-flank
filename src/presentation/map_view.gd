@@ -291,7 +291,7 @@ func build(grid: HexGrid) -> void:
 	if bake_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(bake_task)
 	_parcels = baked[0]
-	_vegetation.clip_parcels(_parcels)
+	_vegetation.clip_parcels(_parcels, _terrain_material())
 	TerrainGround.set_parcels(_terrain_material(), _parcels, quality)
 	_trees.clear()
 	_foliage = null
@@ -329,6 +329,7 @@ func build(grid: HexGrid) -> void:
 		if shell != null:
 			SatelliteColour.apply(shell.mesh.surface_get_material(0) as ShaderMaterial, satellite)
 			_tiles_root.add_child(shell)
+		WaterSurfaces.bind_forest_of(_tiles_root, _vegetation.forest.fill(), quality)
 	_tiles_root.add_child(WaterPlane.build(rect, DETAIL_SIZE))
 	Wind.setup(quality.get("wind", true))
 	# The grass stands on the drawn mesh: its heights are a lookup in the mesh's height grid,

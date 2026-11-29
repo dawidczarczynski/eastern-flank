@@ -23,15 +23,24 @@ uniform bool lake = false;
 uniform float units_per_m = 0.0069;
 uniform float y_per_m = 0.0104;
 
-uniform vec4 shallow_color : source_color = vec4(0.28, 0.52, 0.58, 1.0);
-uniform vec4 deep_color : source_color = vec4(0.13, 0.34, 0.47, 1.0);
+// Colours per water type (WaterLookSettings): the reach colours, the lake colours and the pond
+// colours (a lake mesh vertex carries the pond share in CUSTOM0.x).
+uniform vec4 shallow_color : source_color = vec4(0.36, 0.38, 0.22, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.17, 0.21, 0.13, 1.0);
+uniform vec4 pond_shallow_color : source_color = vec4(0.2, 0.36, 0.17, 1.0);
+uniform vec4 pond_deep_color : source_color = vec4(0.1, 0.22, 0.12, 1.0);
 uniform vec4 sky_color : source_color = vec4(0.62, 0.76, 0.88, 1.0);
-uniform float sky_strength = 0.55;
+uniform float sky_strength = 0.4;
 uniform float shallow_alpha = 0.86;
 uniform float deep_alpha = 0.96;
+// A lake is opaque from `deep_m` down: whatever the ground mesh paints under it (crop rows, detail)
+// must not show through as faint stripes.
+uniform float lake_deep_alpha = 1.0;
 // Lake depth (metres) at which the colour is fully deep, and the depth over which the alpha rises
 // from 0 at the shoreline.
-uniform float deep_m = 2.5;
+uniform float deep_m = 1.0;
+// A river is fully deep at this depth (metres) where the scene depth resolves its bed.
+uniform float river_deep_m = 1.2;
 // A thin crisp shoreline: the alpha rises over this depth, and the water is a darker wet edge
 // (wet_color) over the first wet_edge_m metres of depth, no pale halo.
 uniform float shore_soft_m = 0.02;
@@ -42,6 +51,10 @@ uniform float wet_edge_m = 0.1;
 uniform vec2 ripple_fade_m = vec2(0.04, 0.2);
 // Highest share of the sky colour added by the fresnel term (a river at a grazing angle is not white).
 uniform float fresnel_max = 0.3;
+// A river mesh must match the ground shader's river paint (an unlit-looking albedo), so its sky
+// emission and specular are scaled down: no colour seam where the mesh hands over to the paint.
+uniform float reach_sky_share = 0.2; // WaterLookSettings
+uniform float reach_specular = 0.1;
 
 // Bank detail: the edge wanders by up to this share of the half width (<= 0.1), along `detail_m`.
 uniform float detail_share = 0.1;
@@ -51,7 +64,23 @@ uniform float pull_base = 0.003;
 uniform float pull_per_distance = 0.004;
 
 uniform vec2 ripple_m = vec2(11.0, 6.5);
-uniform float flow_speed = 0.4;
+// 1 = ripples flow at the reach's own speed (UV2.x, m/s), 0 = still (GraphicsQuality river_flow).
+uniform float flow_scale = 1.0;
+// The two ripple layers cycle every flow_cycle_s seconds (two phases cross-faded), so reaches of
+// different speeds never shear the pattern.
+uniform float flow_cycle_s = 6.0;
+
+// Bank reflection fake (TASK-223i): the stand mask of the forest (L8, 255 = trees, over
+// forest_area = world x0, z0, x1, z1) darkens the sky reflection near a shore. Trees of
+// tree_height_m are reflected up to reflect_reach heights away from the pixel, along the view
+// ray mirrored on the water; a steeper view reaches less far.
+uniform bool bank_reflection = false;
+uniform sampler2D forest_mask : filter_linear, repeat_disable;
+uniform vec4 forest_area = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 tree_color : source_color = vec4(0.02, 0.045, 0.03, 1.0);
+uniform float tree_height_m = 18.0;
+uniform float reflect_reach = 1.5;
+uniform float reflect_strength = 0.85;
 uniform float normal_scale = 0.3;
 uniform float roughness = 0.04;
 uniform vec2 wind_direction = vec2(0.8, 0.6);
@@ -59,6 +88,8 @@ uniform vec2 wind_direction = vec2(0.8, 0.6);
 varying vec3 world_pos;
 varying vec3 reach; // along (m), across (half widths), half width (m)
 varying float source_fade;
+varying float flow_mps;
+varying float pond;
 
 void vertex() {
 	if (!lake) {
@@ -70,6 +101,9 @@ void vertex() {
 		VERTEX.xz += CUSTOM0.xy * abs(UV.y) * half_u * (widen - 1.0);
 		reach = vec3(UV.x, UV.y, CUSTOM0.z);
 		source_fade = CUSTOM0.w;
+		flow_mps = UV2.x * flow_scale;
+	} else {
+		pond = CUSTOM0.x;
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Writing POSITION anywhere replaces the default projection on every path: always write it.
@@ -93,22 +127,66 @@ float scene_world_y(vec2 screen_uv, mat4 inv_proj, mat4 inv_view) {
 	return (inv_view * vec4(view.xyz, 1.0)).y;
 }
 
+// One ripple layer scrolled along `dir` at `speed` (m/s): two phases of a `cycle` s sawtooth,
+// cross-faded with a triangle weight, so the offset stays bounded whatever the speed.
+vec3 flowing(vec2 uv, vec2 dir, float speed, float cycle, float scale_m) {
+	vec3 sum = vec3(0.0);
+	for (int k = 0; k < 2; k++) {
+		float f = fract(TIME / cycle + 0.5 * float(k));
+		float w = 1.0 - abs(2.0 * f - 1.0);
+		sum += w * texture(normal_map, (uv - dir * speed * cycle * f) / scale_m).rgb;
+	}
+	return sum;
+}
+
+// Share 0..1 of the reflection that is a tree line: trees of the stand mask `p` (world units)
+// away along `away` (unit XZ), at the distances the view elevation lets reach the surface.
+float forest_reflection(vec2 p_units, vec2 away, float tan_elev, vec2 jitter) {
+	float tree_m = tree_height_m;
+	float reach_m = min(tree_m / max(tan_elev, 0.02), tree_m * reflect_reach);
+	float sum = 0.0;
+	float weights = 0.0;
+	for (int i = 1; i <= 4; i++) {
+		float u = float(i) * 0.25;
+		vec2 q = p_units + (away * (u * reach_m) + jitter * u * reach_m) * units_per_m;
+		vec2 uv = (q - forest_area.xy) / (forest_area.zw - forest_area.xy);
+		float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+		float w = 1.0 - 0.5 * u;
+		sum += texture(forest_mask, uv).r * inside * w;
+		weights += w;
+	}
+	return clamp(sum / weights * 1.6, 0.0, 1.0);
+}
+
 void fragment() {
 	vec3 colour;
 	float alpha;
+	vec2 dir_a;
+	vec2 dir_b;
 	vec2 uv_a;
 	vec2 uv_b;
+	float speed_a = 0.0;
+	float speed_b = 0.0;
+	float scale_a = ripple_m.x;
+	float scale_b = ripple_m.y;
 	if (lake) {
 		float depth_m = max(world_pos.y - scene_world_y(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), 0.0) / y_per_m;
 		float t = clamp(depth_m / deep_m, 0.0, 1.0);
-		colour = mix(shallow_color.rgb, deep_color.rgb, smoothstep(0.0, 1.0, t));
+		// A lake is dark blue-green, a pond green. The deep colour needs to be reached within a
+		// metre: the far bed (coarse ground mesh, depth precision) must not draw bands.
+		vec3 shallow = mix(shallow_color.rgb, pond_shallow_color.rgb, pond);
+		vec3 deep = mix(deep_color.rgb, pond_deep_color.rgb, pond);
+		colour = mix(shallow, deep, smoothstep(0.0, 1.0, t));
 		colour = mix(wet_color.rgb, colour, smoothstep(0.0, wet_edge_m, depth_m));
-		alpha = mix(shallow_alpha, deep_alpha, t) * smoothstep(0.0, shore_soft_m, depth_m);
+		alpha = mix(shallow_alpha, lake_deep_alpha, t) * smoothstep(0.0, shore_soft_m, depth_m);
 		vec2 wind = normalize(wind_direction);
-		vec2 dir_b = vec2(-wind.y, wind.x) * 0.6 - wind * 0.8;
+		dir_a = -wind;
+		dir_b = wind * 0.8 - vec2(-wind.y, wind.x) * 0.6;
+		speed_a = 0.5;
+		speed_b = 0.4;
 		vec2 p = world_pos.xz / units_per_m;
-		uv_a = (p + wind * 0.5 * TIME) / ripple_m.x;
-		uv_b = (p + dir_b * 0.4 * TIME) / ripple_m.y;
+		uv_a = p;
+		uv_b = p;
 	} else {
 		float a = abs(reach.y);
 		// Bank detail: the water edge wanders along the bank, at most detail_share of the half width.
@@ -116,20 +194,53 @@ void fragment() {
 		float edge = 1.0 + detail_share * n;
 		float t = clamp(a / max(edge, 0.01), 0.0, 1.0);
 		colour = mix(deep_color.rgb, shallow_color.rgb, smoothstep(0.2, 1.0, t));
+		// Where the scene depth resolves the bed (the ground mesh leaves it below the surface) the
+		// colour follows the depth instead of the distance from the centre line.
+		float depth_m = max(world_pos.y - scene_world_y(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), 0.0) / y_per_m;
+		float resolved = smoothstep(0.03, 0.2, depth_m);
+		vec3 by_depth = mix(shallow_color.rgb, deep_color.rgb, clamp(depth_m / river_deep_m, 0.0, 1.0));
+		colour = mix(colour, by_depth, resolved);
 		alpha = mix(deep_alpha, shallow_alpha, t) * (1.0 - smoothstep(edge - 0.06, edge + 0.03, a));
 		alpha *= smoothstep(0.0, 1.0, source_fade);
-		uv_a = vec2(reach.x - flow_speed * TIME, reach.y * reach.z) / ripple_m.x;
-		uv_b = vec2(reach.x - flow_speed * 0.7 * TIME, reach.y * reach.z * 0.8) / ripple_m.y;
+		dir_a = vec2(1.0, 0.0);
+		dir_b = vec2(1.0, 0.0);
+		speed_a = flow_mps;
+		speed_b = flow_mps * 0.7;
+		scale_a = ripple_m.x;
+		scale_b = ripple_m.y;
+		uv_a = vec2(reach.x, reach.y * reach.z);
+		uv_b = vec2(reach.x, reach.y * reach.z * 0.8);
 	}
 	float footprint_m = max(length(dFdx(world_pos)), length(dFdy(world_pos))) / units_per_m;
 	float ripples = 1.0 - smoothstep(ripple_fade_m.x, ripple_fade_m.y, footprint_m);
-	NORMAL_MAP = (texture(normal_map, uv_a).rgb + texture(normal_map, uv_b).rgb) * 0.5;
+	// The pattern moves along dir at speed m/s (reach: downstream, +x of the strip; lake: with the wind).
+	vec3 na = flowing(uv_a, dir_a, speed_a, flow_cycle_s, scale_a);
+	vec3 nb = flowing(uv_b, dir_b, speed_b, flow_cycle_s, scale_b);
+	NORMAL_MAP = (na + nb) * 0.5;
 	NORMAL_MAP_DEPTH = normal_scale * ripples;
 	float fresnel = min(pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0), fresnel_max);
+	vec3 sky = sky_color.rgb * (0.12 + fresnel) * sky_strength;
+	float specular = 0.354;
+	if (!lake) {
+		sky *= reach_sky_share;
+		specular = reach_specular;
+	}
+	if (bank_reflection) {
+		vec3 view_w = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		float horizontal = max(length(view_w.xz), 1e-4);
+		float tan_elev = view_w.y / horizontal;
+		// The ripples break the mirror image a little (more with the distance).
+		vec2 jitter = (na.xy - 0.5) * 0.24 * ripples;
+		float refl = forest_reflection(world_pos.xz, -view_w.xz / horizontal, tan_elev, jitter);
+		float k = refl * reflect_strength;
+		sky = mix(sky, tree_color.rgb * sky_strength, k);
+		specular *= 1.0 - 0.85 * k;
+		colour = mix(colour, colour * 0.6, k);
+	}
 	ALBEDO = colour;
-	EMISSION = sky_color.rgb * (0.12 + fresnel) * sky_strength;
+	EMISSION = sky;
 	ALPHA = alpha;
 	ROUGHNESS = mix(0.2, roughness, ripples);
 	METALLIC = 0.0;
-	SPECULAR = 0.354;
+	SPECULAR = specular;
 }

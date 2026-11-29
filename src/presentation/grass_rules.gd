@@ -24,7 +24,8 @@ extends RefCounted
 ## the tables are passed as uniforms by bind().
 
 ## GrassPlanner.Kind (SHORT .. REED) and the flower.
-enum Kind { SHORT, TALL, DRY_STALK, NETTLE, REED, FLOWER }
+## LILY (TASK-223k) floats on lake water; it has no table entry (KIND_COUNT counts the others).
+enum Kind { SHORT, TALL, DRY_STALK, NETTLE, REED, FLOWER, LILY }
 
 const KIND_COUNT := 6
 const POINT_SALT := 0x6A01
@@ -35,6 +36,9 @@ const PATCH_SALT := 0x6A11
 const DRY_SALT := 0x6A12
 const BARE_SALT := 0x6A13
 const FLOWER_SALT := 0x6A14
+## The reed gap noise and the lily patch noise (ShoreField rules).
+const REED_GAP_SALT := 0x6A15
+const LILY_SALT := 0x6A16
 ## unit() parts of the value hash.
 const PART_CHANCE := 0
 const PART_KIND := 1
@@ -63,10 +67,12 @@ const MAX_GROUPS := 8
 ## Chance of a cell to hold a clump, per ShrubRules.Habitat (NONE, forest edge, hedge, bank, heath,
 ## field edge, meadow): 156 cells per 100 m² at 0.8 m, so 110-156 clumps per 100 m² before the
 ## bare patches.
-const HABITAT_CHANCE: Array[float] = [0.0, 0.7, 0.8, 1.0, 0.7, 0.9, 1.0, 0.9, 0.9, 1.0]
+const HABITAT_CHANCE: Array[float] = [0.0, 0.7, 0.8, 1.0, 0.7, 0.9, 1.0, 0.9, 0.9, 1.0, 0.8]
 
 ## Grid spacing (world units).
 var spacing := 1.0
+## The height of the grass card in world units (the water reeds' height multiplier divides by it).
+var card_height := 1.0
 var masks: VegetationMasks
 ## The ground question (habitat, crop interiors, keep-off): the shrubs' rules over the same masks.
 var ground: ShrubRules
@@ -97,6 +103,7 @@ func _init(
 	meadow: Dictionary = {}
 ) -> void:
 	masks = vegetation_masks
+	card_height = GrassField.CARD_HEIGHT * VisualScale.grass_scale()
 	_lattice = lattice
 	_lattice_origin = lattice_origin
 	_seed = seed_value & 0xFFFFFFFF
@@ -264,6 +271,15 @@ func cell_clump(cell: Vector2i) -> Dictionary:
 	var p := point(cell)
 	if not masks.area.has_point(p):
 		return {}
+	if masks.shore != null:
+		var shore := masks.shore.sample(p * MapScale.metres_per_unit)
+		if not shore.is_empty() and float(shore["depth"]) > 0.0:
+			return water_clump(cell, p, shore)
+	return _land_clump(cell, p)
+
+
+## cell_clump on land: the habitat's clump of the cell whose point is `p`.
+func _land_clump(cell: Vector2i, p: Vector2) -> Dictionary:
 	var habitat := ground.habitat_at(p)
 	if habitat == ShrubRules.Habitat.NONE:
 		return {}
@@ -301,6 +317,60 @@ func cell_clump(cell: Vector2i) -> Dictionary:
 		"phase": VegetationHash.unit(h, PART_PHASE),
 		"group": group,
 		"flower_color": flower_color,
+	}
+
+
+## The reed or the lily of a cell whose point `p` lies in lake water (`shore`: ShoreField.sample):
+## {cell, position (y: the lattice height), habitat NONE, kind (REED / LILY), height (reeds: the
+## vertical multiplier reaching REED_ABOVE_M above the water; lilies 1), scale, yaw, tint, dry,
+## phase, group -1, flower_color, depth (m), lift (world units above the ground: lilies), wet}, {}
+## when the cell holds none. Reeds stand on the bed, in the depth band, none on steep shores.
+func water_clump(cell: Vector2i, p: Vector2, shore: Dictionary) -> Dictionary:
+	var depth: float = shore["depth"]
+	var h := VegetationHash.cell_hash(_seed, cell, VALUE_SALT)
+	var gap := VegetationHash.value_noise(
+		_seed, p.x, p.y, MapScale.to_units(ShoreField.REED_GAP_WAVELENGTH_M), REED_GAP_SALT
+	)
+	var reed := ShoreField.REED_CHANCE * ShoreField.reed_density(depth, shore["slope"], gap)
+	var kind := Kind.REED
+	if VegetationHash.unit(h, PART_CHANCE) >= reed:
+		var patch := VegetationHash.value_noise(
+			_seed, p.x, p.y, MapScale.to_units(ShoreField.LILY_PATCH_WAVELENGTH_M), LILY_SALT
+		)
+		var chance := ShoreField.lily_chance(depth, shore["enclosure"], patch)
+		if VegetationHash.unit(h, PART_FLOWER) >= chance:
+			return {}
+		kind = Kind.LILY
+	var y: float = _lattice.call(p.x, p.y)
+	var scale := (
+		GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE * VegetationHash.unit(h, PART_SCALE)
+	)
+	var y_per_m := masks.shore.y_per_m
+	var height := 1.0
+	var dry := 0.0
+	var lift := 0.0
+	if kind == Kind.REED:
+		dry = dry_k(p)
+		var metres := ShoreField.reed_height_m(depth, VegetationHash.unit(h, PART_FLOWER_HEIGHT))
+		height = metres * y_per_m / (card_height * scale)
+	else:
+		lift = (depth + ShoreField.LILY_LIFT_M) * y_per_m
+	return {
+		"cell": cell,
+		"position": Vector3(p.x, y, p.y),
+		"habitat": ShrubRules.Habitat.NONE,
+		"kind": kind,
+		"height": height,
+		"scale": scale,
+		"yaw": VegetationHash.unit(h, PART_YAW) * TAU,
+		"tint": VegetationHash.unit(h, PART_TINT),
+		"dry": dry,
+		"phase": VegetationHash.unit(h, PART_PHASE),
+		"group": -1,
+		"flower_color": Color.WHITE,
+		"depth": depth,
+		"lift": lift,
+		"wet": true,
 	}
 
 
@@ -343,6 +413,7 @@ func bind(material: ShaderMaterial) -> void:
 	ground.bind(material)
 	material.set_shader_parameter(&"grass_seed", _seed)
 	material.set_shader_parameter(&"grass_spacing", spacing)
+	material.set_shader_parameter(&"card_height", card_height)
 	material.set_shader_parameter(&"patch_wavelength", _patch_wavelength)
 	material.set_shader_parameter(&"flower_wavelength", _flower_wavelength)
 	material.set_shader_parameter(&"dry_wavelength", _dry_wavelength)

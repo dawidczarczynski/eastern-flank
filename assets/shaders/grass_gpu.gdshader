@@ -4,7 +4,7 @@ render_mode cull_disabled, specular_disabled;
 // grass.gdshader (same cards, wind, root darkening), but every clump is derived from its grid cell
 // (grass_rules.gdshaderinc) in the vertex shader: a chunk is a MultiMesh of identity instances,
 // one per cell, with one surface per card kind (this material is one of them, `mode`: 0 grass,
-// 1 flowers, 2 reeds), so a cell's clump is drawn by the surface of its kind and collapsed by the
+// 1 flowers, 2 reeds, 3 water lilies), so a cell's clump is drawn by the surface of its kind and collapsed by the
 // others. The colour is the ground's (the terrain's grass layers, tinted by the satellite layer
 // like the near ground) pulled towards the kind's colour; beyond `fade_from` x the ring the clumps
 // thin out (a per-clump roll) until none is left at `grass_reach`, where the terrain's own
@@ -37,9 +37,9 @@ varying float height_k;
 
 // The linear colour of a clump: the ground (grass towards dry by the dry share, per-clump tint,
 // the satellite hue of the near ground) pulled towards the kind's colour.
-vec3 grass_colour(vec2 p, int kind, float tint, float dry) {
+vec3 grass_colour(vec2 p, int kind, float tint, float dry, bool wet) {
 	vec3 base = mix(ground_grass, ground_dry, GRASS_DRY_MAX * dry);
-	if (satellite_on) {
+	if (satellite_on && !wet) {
 		vec2 uv = (p - satellite_rect.xy) * satellite_rect.zw;
 		vec2 inside = min(uv, 1.0 - uv) / satellite_edge;
 		float coverage = clamp(min(inside.x, inside.y), 0.0, 1.0);
@@ -73,15 +73,17 @@ void vertex() {
 	float phase = 0.0;
 	float fade = 0.0;
 	vec3 flower_colour = vec3(1.0);
+	float lift = 0.0;
+	bool wet = false;
 	if (alive) {
-		alive = grass_at(cell, p, ground, kind, height, scale, yaw, tint, dry, phase, fade, flower_colour);
+		alive = grass_at(cell, p, ground, kind, height, scale, yaw, tint, dry, phase, fade, flower_colour, lift, wet);
 	}
-	int kind_mode = kind == GRASS_FLOWER ? 1 : (kind == GRASS_REED ? 2 : 0);
+	int kind_mode = kind == GRASS_FLOWER ? 1 : (kind == GRASS_REED ? 2 : (kind == GRASS_LILY ? 3 : 0));
 	alive = alive && kind_mode == mode;
 	for (int b = 0; b < burn_count && alive; b++) {
 		alive = distance(p, burns[b].xy) > burns[b].z;
 	}
-	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground), p.y);
+	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) + lift, p.y);
 	if (alive) {
 		float d = distance(origin, cam);
 		alive = d < grass_reach && fade < 1.0 - smoothstep(fade_from * grass_reach, grass_reach, d);
@@ -94,9 +96,11 @@ void vertex() {
 		vec3 v = VERTEX * vec3(scale, scale * height, scale);
 		// Basis(Vector3.UP, yaw) applied to the scaled vertex.
 		vec3 world = origin + vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
-		world += wind_offset(world, height_k, phase * 6.2831853);
+		if (mode != 3) {
+			world += wind_offset(world, height_k, phase * 6.2831853);
+		}
 		VERTEX = world - NODE_POSITION_WORLD;
-		COLOR = vec4(mode == 1 ? flower_colour : grass_colour(p, kind, tint, dry), 1.0);
+		COLOR = vec4(mode == 1 ? flower_colour : (mode == 3 ? vec3(1.0) : grass_colour(p, kind, tint, dry, wet)), 1.0);
 	}
 }
 
@@ -105,7 +109,9 @@ void fragment() {
 	if (texel.a < 0.5) {
 		discard;
 	}
-	if (mode == 1) {
+	if (mode == 3) {
+		ALBEDO = texel.rgb;
+	} else if (mode == 1) {
 		vec3 stem = stem_color * mix(root_darkening, 1.0, height_k);
 		ALBEDO = mix(stem, COLOR.rgb, texel.g) * texel.r;
 	} else if (mode == 2) {

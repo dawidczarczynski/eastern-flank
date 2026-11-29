@@ -101,6 +101,17 @@ uniform float water_wet_darkening = 0.5;
 // COVER_PARCEL_MASK instead of the FIELD outline. parcel_rect = (x, z, 1 / width, 1 / height) in world units.
 // Off (the default battle) when the map has no fields.
 uniform bool parcels_on = false;
+// Riparian belt (TASK-223g): L8 signed distance to the belt's outer edge in metres (code =
+// 127.5 + m / belt_range_m x 127.5, VegetationMasks.bind_belt), bilinear. belt_rect = (x, z,
+// 1 / width, 1 / height) in world units. A parcel ends where the margin is below a noise value x
+// belt_jitter_m (RiparianBelt.cuts_field): a smooth jittered field edge at any parcel pixel size.
+uniform bool belt_on = false;
+uniform sampler2D belt_margin : filter_linear, repeat_disable, hint_default_white;
+uniform vec4 belt_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float belt_range_m = 8.0;
+uniform float belt_jitter_m = 5.0;
+// Noise frequency per world unit (RiparianBelt.FIELD_JITTER_WAVELENGTH_M).
+uniform float belt_noise_freq = 1.0;
 // Real parcels (TASK-215b): the exact edges (RealParcels.edge_image, RGB8 like parcel_map): per
 // texel near an edge its line (red: 1 + angle code, green: signed distance of the texel centre,
 // +-PARCEL_EDGE_RANGE_M metres over the coarser PARCEL_EDGE_TEXEL texels, blue: 1 + edge kind), so edges are the straight polygon edges at
@@ -507,6 +518,13 @@ void fragment() {
 			pm = parcel_label(puv, pm, edge_m);
 		}
 		int kind = int(pm.r * 255.0 + 0.5);
+		if (belt_on && kind > 0) {
+			vec2 belt_uv = (xz - belt_rect.xy) * belt_rect.zw;
+			float margin_m = (textureLod(belt_margin, clamp(belt_uv, vec2(0.0), vec2(1.0)), 0.0).r - 0.5) * 2.0 * belt_range_m;
+			if (margin_m < value_noise(xz * belt_noise_freq) * belt_jitter_m) {
+				kind = 0;
+			}
+		}
 		float angle_code = floor(pm.b * 255.0 + 0.5);
 		bool real_parcel = angle_code > 0.5;
 		if (cover_on && kind > 0 && !(real_parcel ? in_cover(xz, COVER_PARCEL_MASK) : in_field_cover(xz))) {

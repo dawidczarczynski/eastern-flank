@@ -15,6 +15,10 @@ const REED_BLADES_MIN := 5
 const REED_BLADES_MAX := 7
 ## Seed head colour #5a4433 (sRGB; the card is sampled as source_color).
 const REED_HEAD_COLOR := Color(0.353, 0.267, 0.2, 1.0)
+const LILY_PAD_COLOR := Color(0.3, 0.52, 0.16)
+const LILY_EDGE_COLOR := Color(0.16, 0.34, 0.09)
+const LILY_FLOWER_COLOR := Color(0.95, 0.9, 0.92)
+const LILY_HEART_COLOR := Color(0.95, 0.78, 0.2)
 
 
 ## An RGBA8 card of `size` x `size` pixels with mipmaps; `seed_value` varies the blade layout.
@@ -128,5 +132,47 @@ static func reed_card(size: int, seed_value: int) -> Image:
 				):
 					if absf(x + 0.5 - tip_x) <= w:
 						image.set_pixel(x, y, REED_HEAD_COLOR)
+	image.generate_mipmaps()
+	return image
+
+
+## The water lily card (TASK-223k): two floating pads with a notch and a pale flower, on a
+## transparent ground; the mip chain is generated.
+static func lily_card(size: int, seed_value: int) -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var image := Image.create(size, size, true, Image.FORMAT_RGBA8)
+	image.fill(Color(LILY_EDGE_COLOR, 0.0))
+	var pads: Array[Vector3] = [
+		Vector3(0.36, 0.4, 0.3), Vector3(0.68, 0.62, 0.26), Vector3(0.62, 0.2, 0.14)
+	]
+	for pad in pads:
+		var centre := Vector2(pad.x, pad.y) * size
+		var radius := pad.z * size
+		var notch := rng.randf() * TAU
+		for y in range(maxi(int(centre.y - radius) - 1, 0), mini(int(centre.y + radius) + 2, size)):
+			for x in range(
+				maxi(int(centre.x - radius) - 1, 0), mini(int(centre.x + radius) + 2, size)
+			):
+				var d := Vector2(x + 0.5, y + 0.5) - centre
+				var r := d.length() / radius
+				if r > 1.0:
+					continue
+				if absf(angle_difference(d.angle(), notch)) < 0.22 and r > 0.08:
+					continue
+				var vein := 0.9 + 0.1 * cos(d.angle() * 9.0 + notch)
+				image.set_pixel(x, y, LILY_EDGE_COLOR.lerp(LILY_PAD_COLOR, 1.0 - r * r) * vein)
+	# A pale flower with a yellow heart on the larger pad.
+	var flower := Vector2(0.4, 0.34) * size
+	for y in range(int(flower.y) - 9, int(flower.y) + 10):
+		for x in range(int(flower.x) - 9, int(flower.x) + 10):
+			var r := Vector2(x + 0.5, y + 0.5).distance_to(flower) / (size * 0.05)
+			if r < 1.0 and x >= 0 and y >= 0 and x < size and y < size:
+				image.set_pixel(x, y, LILY_HEART_COLOR if r < 0.4 else LILY_FLOWER_COLOR)
+	for y in size:
+		for x in size:
+			var c := image.get_pixel(x, y)
+			if c.a > 0.5:
+				image.set_pixel(x, y, Color(c.r, c.g, c.b, 1.0))
 	image.generate_mipmaps()
 	return image
