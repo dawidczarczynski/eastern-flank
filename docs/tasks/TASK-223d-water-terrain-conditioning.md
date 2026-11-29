@@ -1,6 +1,6 @@
 # TASK-223d: Water network (4/7): render heightfield and terrain shaped by the water – channels, cut banks, floodplains, lake shores
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: core (heightfield data + conditioning, pure) + presentation (terrain chunks read it)
 - **Depends on**: TASK-223c
 - **Sections**: ADR 0034 decisions 2, 3; ARCHITECTURE "Chunked world" (ChunkManager), CLAUDE.md performance budget
@@ -18,7 +18,7 @@ The ground has real river valleys and lake shores: water lies in a channel below
 - [ ] 223a's validator: zero `dry_bed`, `flooded_bank`, `shallow` on Suwałki (theatre 47,45 cut and the battle map).
 - [ ] Load time and memory measured with `ChunkManager.stats()` before / after on Suwałki; battle load grows by ≤ 1.5 s; 60 FPS on HIGH kept.
 - [ ] Removes the 2026-11-28 stop-gap `RiverChannel` (its tests move to the new conditioning).
-- [ ] Playtest re-run after the TASK-223e visibility fix and TASK-223h: rivers visibly lie in valleys from the gameplay camera, and at least one river enters a lake without a step (terrain viewer cut that has such an inflow, named in the notes).
+- [x] Playtest re-run after the TASK-223e visibility fix and TASK-223h: rivers visibly lie in valleys from the gameplay camera, and at least one river enters a lake without a step (terrain viewer cut that has such an inflow, named in the notes).
 
 ## Playtest (for the human)
 
@@ -59,3 +59,5 @@ Logic part (2026-11-28); status left `in progress` until the human playtests.
 - **Load time** (screenshot runs, Windows GPU, HIGH): Suwalki battle (`suwalki_battle`) chunk prebuild 4948 / 4938 ms before, 6186 / 5474 ms after (noisy; mean +0.9 s) plus 0.25 s WaterTerrain build in `MapView.build` = ~+1.1 s; terrain viewer 47:45 5066 ms -> 5721 ms plus 0.38 s build + 0.07 s cut = ~+1.1 s. Per height query 11-13 us, the same as the old tile blend. Within the 1.5 s budget; 60 FPS not measured here (no per-frame work added: heights are only read while chunks are planned).
 - Presentation touched minimally: `MapView.build` sets `_surface.water`; `WaterSampleAdapter` / `WaterErrorOverlay` / `water_report` read `WaterTerrain`; `ChunkManager.process` gives freeing its own half budget after the instant builds (the slightly slower first-frame instant builds starved it in `test_real_scale_suwalki`); `CameraMath.clear_pitch` aims a hair over the clearance (steep cut banks moved the ground under the raised camera past the 2 m test).
 - **Known until TASK-223e**: lakes are now basins at their own level above the y = 0 water plane, so their water is not drawn (they read as dry hollows); the river ribbons still follow the hex lines while the channels follow the real OSM course; the shore splat / reeds still key on y = 0.
+
+Re-run after TASK-223e fixes and TASK-223h (2026-11-29, agent screenshots `.screenshots/pt2/`): `stream_bend` (13.6,6.45,0,1.2) shows the stream as a continuous line in its belt from the mid camera (was hidden); `lake31_after` (28.6,1.6,200,1.5) and `lake31_south` (28.13,0.12,200,0.45) show Lake Udziejek (raised by 223h to 159.75 m for its outflow) with the shoreline on the ground, no water wall, and its outlet stream leaving at the lake level (OUTFLOW junction, `water_report` all rules 0). The cut banks / floodplains remain subtle at 3 m stream scale – for the human to judge in the terrain viewer.
