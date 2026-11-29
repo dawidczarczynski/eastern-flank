@@ -13,6 +13,13 @@ const FLOW_SPEED_M := 0.4
 ## A source's first metres fade in: this many half widths (at least MIN_FADE_M).
 const FADE_HALF_WIDTHS := 3.0
 const MIN_FADE_M := 12.0
+## A reach that ends in a lake fades out over its last this many widths (the lake mesh takes over).
+const LAKE_FADE_WIDTHS := 2.5
+## A reach start this close (metres) to a confluence continues the reach that ends there.
+const JOIN_M := 15.0
+## The reach and lake colours (water_surface.gdshader and the ground shader's river paint).
+const SHALLOW_COLOR := Color(0.28, 0.52, 0.58)
+const DEEP_COLOR := Color(0.13, 0.34, 0.47)
 const NODE := "WaterSurfaces"
 ## Draw order: below the roads, above the terrain.
 const RENDER_PRIORITY := -1
@@ -98,7 +105,9 @@ static func reach_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Ar
 		var widths: PackedFloat32Array = plan["width"]
 		var levels: PackedFloat32Array = plan["surface"]
 		var along: PackedFloat32Array = plan["along"]
-		var fade_start := not _starts_at_junction(net, r)
+		var fade_start := not starts_at_junction(net, r)
+		var fade_end := ends_in_lake(net, r)
+		var total := along[along.size() - 1]
 		var base := vertices.size()
 		for i in pts.size():
 			var hw := widths[i] * 0.5
@@ -106,9 +115,7 @@ static func reach_arrays(water: WaterTerrain, settings: WaterBankSettings) -> Ar
 			var across := reach_m / hw
 			var normal := WaterGeom.vertex_normal(pts, i)
 			var y := water.to_world_y(levels[i])
-			var fade := 1.0
-			if fade_start:
-				fade = clampf(along[i] / maxf(MIN_FADE_M, FADE_HALF_WIDTHS * hw), 0.0, 1.0)
+			var fade := fade_at(fade_start, fade_end, along[i], total, hw)
 			for side in 2:
 				var sign := 1.0 if side == 0 else -1.0
 				var p := (pts[i] + normal * sign * reach_m) / mpu
@@ -194,11 +201,50 @@ static func _reversed(ring: PackedVector2Array) -> PackedVector2Array:
 	return copy
 
 
-static func _starts_at_junction(net: WaterNetwork, reach_index: int) -> bool:
+## True when reach `reach_index` starts where water already is: an outflow or side arm that leaves
+## another reach, or the continuation of a reach that ends in a confluence at its start (the
+## junction list holds the ending reach). Such a reach is not a source and does not fade in.
+static func starts_at_junction(net: WaterNetwork, reach_index: int) -> bool:
+	var start := net.reaches[reach_index].points[0]
 	for j in net.junctions:
 		if j.reach == reach_index and j.at_start:
 			return true
+		if (
+			j.kind == WaterNetwork.JunctionKind.CONFLUENCE
+			and j.other == reach_index
+			and j.position.distance_to(start) <= JOIN_M
+		):
+			return true
 	return false
+
+
+## True when reach `reach_index` ends in a lake or pond (an inflow junction of a still body).
+static func ends_in_lake(net: WaterNetwork, reach_index: int) -> bool:
+	for j in net.junctions:
+		if (
+			j.reach == reach_index
+			and not j.at_start
+			and j.kind == WaterNetwork.JunctionKind.INFLOW
+			and j.other >= 0
+			and j.other < net.bodies.size()
+			and net.bodies[j.other].kind == WaterGeometry.PolygonKind.STILL
+		):
+			return true
+	return false
+
+
+## Opacity factor 0..1 of a reach vertex `along` metres from its start (`total` = reach length,
+## `half_width` metres): a source fades in over its first metres, a reach into a lake out over
+## its last LAKE_FADE_WIDTHS widths.
+static func fade_at(
+	source: bool, into_lake: bool, along: float, total: float, half_width: float
+) -> float:
+	var fade := 1.0
+	if source:
+		fade = clampf(along / maxf(MIN_FADE_M, FADE_HALF_WIDTHS * half_width), 0.0, 1.0)
+	if into_lake:
+		fade *= clampf((total - along) / (LAKE_FADE_WIDTHS * 2.0 * half_width), 0.0, 1.0)
+	return fade
 
 
 static func _arrays(
@@ -250,6 +296,8 @@ static func material(
 	result.set_shader_parameter(&"normal_map", WaterPlane.normal_texture(NORMAL_SIZE))
 	result.set_shader_parameter(&"units_per_m", 1.0 / water.metres_per_unit)
 	result.set_shader_parameter(&"y_per_m", water.vertical.x)
+	result.set_shader_parameter(&"shallow_color", SHALLOW_COLOR)
+	result.set_shader_parameter(&"deep_color", DEEP_COLOR)
 	result.set_shader_parameter(&"detail_share", settings.detail_share)
 	result.set_shader_parameter(&"flow_speed", FLOW_SPEED_M if flow else 0.0)
 	return result

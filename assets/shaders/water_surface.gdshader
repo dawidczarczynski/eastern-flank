@@ -24,7 +24,7 @@ uniform float units_per_m = 0.0069;
 uniform float y_per_m = 0.0104;
 
 uniform vec4 shallow_color : source_color = vec4(0.28, 0.52, 0.58, 1.0);
-uniform vec4 deep_color : source_color = vec4(0.09, 0.28, 0.40, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.13, 0.34, 0.47, 1.0);
 uniform vec4 sky_color : source_color = vec4(0.62, 0.76, 0.88, 1.0);
 uniform float sky_strength = 0.55;
 uniform float shallow_alpha = 0.86;
@@ -32,7 +32,16 @@ uniform float deep_alpha = 0.96;
 // Lake depth (metres) at which the colour is fully deep, and the depth over which the alpha rises
 // from 0 at the shoreline.
 uniform float deep_m = 2.5;
-uniform float shore_soft_m = 0.25;
+// A thin crisp shoreline: the alpha rises over this depth, and the water is a darker wet edge
+// (wet_color) over the first wet_edge_m metres of depth, no pale halo.
+uniform float shore_soft_m = 0.02;
+uniform vec4 wet_color : source_color = vec4(0.06, 0.14, 0.17, 1.0);
+uniform float wet_edge_m = 0.1;
+// Ripple detail fades where a pixel covers more than ripple_fade_m.x metres of water (up to
+// ripple_fade_m.y: gone) - distance and grazing angle - so the surface does not alias into stripes.
+uniform vec2 ripple_fade_m = vec2(0.04, 0.2);
+// Highest share of the sky colour added by the fresnel term (a river at a grazing angle is not white).
+uniform float fresnel_max = 0.3;
 
 // Bank detail: the edge wanders by up to this share of the half width (<= 0.1), along `detail_m`.
 uniform float detail_share = 0.1;
@@ -93,6 +102,7 @@ void fragment() {
 		float depth_m = max(world_pos.y - scene_world_y(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), 0.0) / y_per_m;
 		float t = clamp(depth_m / deep_m, 0.0, 1.0);
 		colour = mix(shallow_color.rgb, deep_color.rgb, smoothstep(0.0, 1.0, t));
+		colour = mix(wet_color.rgb, colour, smoothstep(0.0, wet_edge_m, depth_m));
 		alpha = mix(shallow_alpha, deep_alpha, t) * smoothstep(0.0, shore_soft_m, depth_m);
 		vec2 wind = normalize(wind_direction);
 		vec2 dir_b = vec2(-wind.y, wind.x) * 0.6 - wind * 0.8;
@@ -111,13 +121,15 @@ void fragment() {
 		uv_a = vec2(reach.x - flow_speed * TIME, reach.y * reach.z) / ripple_m.x;
 		uv_b = vec2(reach.x - flow_speed * 0.7 * TIME, reach.y * reach.z * 0.8) / ripple_m.y;
 	}
+	float footprint_m = max(length(dFdx(world_pos)), length(dFdy(world_pos))) / units_per_m;
+	float ripples = 1.0 - smoothstep(ripple_fade_m.x, ripple_fade_m.y, footprint_m);
 	NORMAL_MAP = (texture(normal_map, uv_a).rgb + texture(normal_map, uv_b).rgb) * 0.5;
-	NORMAL_MAP_DEPTH = normal_scale;
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	NORMAL_MAP_DEPTH = normal_scale * ripples;
+	float fresnel = min(pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0), fresnel_max);
 	ALBEDO = colour;
 	EMISSION = sky_color.rgb * (0.12 + fresnel) * sky_strength;
 	ALPHA = alpha;
-	ROUGHNESS = roughness;
+	ROUGHNESS = mix(0.2, roughness, ripples);
 	METALLIC = 0.0;
 	SPECULAR = 0.354;
 }

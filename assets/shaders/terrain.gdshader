@@ -80,6 +80,21 @@ uniform float water_level = 0.0;
 uniform float bed_darkening = 0.6;
 uniform float bed_depth = 0.6;
 
+// Water distance field (WaterField, RG8: red = signed distance to the nearest river edge, green =
+// distance to the nearest lake shore, both in +-water_field_range metres around 0.5). The coarse
+// mesh buries a river narrower than its vertices, so the ground draws the river itself where the
+// field says it is (the colours of water_surface.gdshader), and a dark wet band along every shore.
+uniform bool water_field_on = false;
+uniform sampler2D water_field : filter_linear, repeat_disable, hint_default_white;
+// Origin (x, z) and size (x, z) of the field in world units; texels per world unit is its size / image.
+uniform vec4 water_field_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float water_field_range = 8.0;
+uniform float water_units_per_m = 0.0069;
+uniform vec3 water_deep_color : source_color = vec3(0.13, 0.34, 0.47);
+uniform vec3 water_shallow_color : source_color = vec3(0.28, 0.52, 0.58);
+uniform float water_wet_band_m = 0.7;
+uniform float water_wet_darkening = 0.5;
+
 // Farmland parcel map (FieldParcels.bake, RG8): kind in red, parcel id * 2 + row orientation
 // (1 = rows run along x) in green. With real parcels (TASK-215b, RGB8) blue > 0 marks a real
 // parcel: blue - 1 is its row direction (FieldParcels.angle_code) and the land cover masks it by
@@ -634,10 +649,30 @@ void fragment() {
 	albedo = mix(vec3(lum), albedo, vertex_tint.y) * vertex_tint.x;
 	albedo *= mix(1.0, 1.0 - bed_darkening, smoothstep(0.0, bed_depth, water_level - world_pos.y));
 
+	float water_cover = 0.0;
+	if (water_field_on) {
+		vec2 field = texture(water_field, (xz - water_field_rect.xy) / water_field_rect.zw).rg;
+		float d_river = (field.r - 0.5) * 2.0 * water_field_range;
+		float d_lake = (field.g - 0.5) * 2.0 * water_field_range;
+		// Metres per pixel along the longer screen axis: the river is at least 1.5 px wide.
+		float px_m = max(length(dpx.xz), length(dpy.xz)) / water_units_per_m;
+		float half_px = 0.75 * px_m;
+		water_cover = 1.0 - smoothstep(half_px - 0.5 * px_m, half_px + 0.5 * px_m, d_river);
+		// Wet ground along the shore: 0 at the waterline, up to the band width (never thinner than a pixel).
+		float band = max(water_wet_band_m, px_m);
+		float shore = min(max(d_river - half_px, 0.0), abs(d_lake));
+		float wet = (1.0 - smoothstep(0.0, band, shore)) * (1.0 - water_cover);
+		albedo *= 1.0 - water_wet_darkening * wet;
+		float across = smoothstep(0.0, 1.5, -d_river);
+		vec3 water_colour = mix(water_shallow_color, water_deep_color, across);
+		albedo = mix(albedo, water_colour, water_cover * 0.94);
+	}
+
 	albedo *= cloud_shadow_factor(xz);
 	ALBEDO = albedo;
-	ROUGHNESS = mix(roughness_min, 1.0, rough_ao.x);
+	ROUGHNESS = mix(mix(roughness_min, 1.0, rough_ao.x), 0.08, water_cover);
 	SPECULAR = specular;
 	AO = mix(1.0, rough_ao.y, ao_strength);
+	n = normalize(mix(n, vec3(0.0, 0.0, 1.0), water_cover));
 	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
 }

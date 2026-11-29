@@ -152,10 +152,10 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-223b](TASK-223b-water-import.md) | Water network (2/7): importer keeps real water geometry – polylines with flow direction, water polygons, bridges, fords, lake levels; re-import Suwałki | 🔵 done | – |
 | [TASK-223c](TASK-223c-water-network-model.md) | Water network (3/7): `WaterNetwork` in core – reaches, bodies, junctions, water surface never rising downstream | 🔵 done | TASK-223b, TASK-223a |
 | [TASK-223d](TASK-223d-water-terrain-conditioning.md) | Water network (4/7): render heightfield (25–50 m) and terrain shaped by the water – channels, cut banks, floodplains, lake shores | 🟡 in progress | TASK-223c |
-| [TASK-223e](TASK-223e-water-rendering.md) | Water network (5/7): flat water surfaces per river and lake, shoreline from the terrain, bank materials, bridges | 🟡 in progress | TASK-223d |
+| [TASK-223e](TASK-223e-water-rendering.md) | Water network (5/7): flat water surfaces per river and lake, shoreline from the terrain, bank materials, bridges | 🟣 to playtest | TASK-223d |
 | [TASK-223f](TASK-223f-river-crossing-rules.md) | Water network (6/7): river crossing rules from the network (free movement, no hexes) | 💡 idea | TASK-223c, TASK-208 (soft: TASK-220) |
 | [TASK-223g](TASK-223g-riparian-belt.md) | Water network (7/7): riparian belt – willows, alders, scrub, reeds along the water, GPU-placed | 🟡 in progress | TASK-223e |
-| [TASK-223h](TASK-223h-water-lake-joins.md) | Water network (8): rivers join lakes – inflows / outflows in the data and the network, `orphan_end` validator | 🟢 ready | TASK-223c |
+| [TASK-223h](TASK-223h-water-lake-joins.md) | Water network (8): rivers join lakes – inflows / outflows in the data and the network, `orphan_end` validator | 🟣 to playtest | TASK-223c |
 | [TASK-223i](TASK-223i-water-shading.md) | Water look: reflections of the banks, colour per water type, flow speed from the current | 🔴 blocked | TASK-223e |
 | [TASK-223j](TASK-223j-river-shape.md) | River shape: width growing downstream, natural variation, bends, confluence and lake mouths | 🔴 blocked | TASK-223e, TASK-223h |
 | [TASK-223k](TASK-223k-lake-shore-vegetation.md) | Lake shores: reed belts in the water, water lilies, alder carr – GPU-placed | 🔴 blocked | TASK-223g |

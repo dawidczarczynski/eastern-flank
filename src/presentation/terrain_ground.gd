@@ -116,10 +116,31 @@ static func material(quality: Dictionary) -> ShaderMaterial:
 
 
 ## Real water (TASK-223e): the beds darken under the water surface shader, not by their height
-## over y = 0, so the ground shader's own bed darkening is switched off.
+## over y = 0, so the ground shader's own bed darkening is switched off. The WaterField (built
+## here once from the network) lets the ground draw the rivers its coarse mesh buries and the
+## wet band along every shore.
 static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
-	if water != null:
-		material.set_shader_parameter(&"water_level", -1000.0)
+	if water == null:
+		return
+	material.set_shader_parameter(&"water_level", -1000.0)
+	var field := WaterField.build(water.network, water.area)
+	var texture := ImageTexture.create_from_image(field.image())
+	var mpu := water.metres_per_unit
+	material.set_shader_parameter(&"water_field", texture)
+	material.set_shader_parameter(
+		&"water_field_rect",
+		Vector4(
+			field.rect_m.position.x / mpu,
+			field.rect_m.position.y / mpu,
+			field.size.x * field.texel_m / mpu,
+			field.size.y * field.texel_m / mpu
+		)
+	)
+	material.set_shader_parameter(&"water_field_range", WaterField.RANGE_M)
+	material.set_shader_parameter(&"water_units_per_m", 1.0 / mpu)
+	material.set_shader_parameter(&"water_deep_color", WaterSurfaces.DEEP_COLOR)
+	material.set_shader_parameter(&"water_shallow_color", WaterSurfaces.SHALLOW_COLOR)
+	material.set_shader_parameter(&"water_field_on", true)
 
 
 ## World units per texture repeat of each ground layer: its real size (x `factor`) through
