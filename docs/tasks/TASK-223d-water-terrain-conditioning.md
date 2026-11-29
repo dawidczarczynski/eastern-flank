@@ -1,6 +1,6 @@
 # TASK-223d: Water network (4/7): render heightfield and terrain shaped by the water – channels, cut banks, floodplains, lake shores
 
-- **Status**: to playtest
+- **Status**: in progress
 - **Layers**: core (heightfield data + conditioning, pure) + presentation (terrain chunks read it)
 - **Depends on**: TASK-223c
 - **Sections**: ADR 0034 decisions 2, 3; ARCHITECTURE "Chunked world" (ChunkManager), CLAUDE.md performance budget
@@ -18,6 +18,7 @@ The ground has real river valleys and lake shores: water lies in a channel below
 - [ ] 223a's validator: zero `dry_bed`, `flooded_bank`, `shallow` on Suwałki (theatre 47,45 cut and the battle map).
 - [ ] Load time and memory measured with `ChunkManager.stats()` before / after on Suwałki; battle load grows by ≤ 1.5 s; 60 FPS on HIGH kept.
 - [ ] Removes the 2026-11-28 stop-gap `RiverChannel` (its tests move to the new conditioning).
+- [ ] Playtest re-run after the TASK-223e visibility fix and TASK-223h: rivers visibly lie in valleys from the gameplay camera, and at least one river enters a lake without a step (terrain viewer cut that has such an inflow, named in the notes).
 
 ## Playtest (for the human)
 
@@ -31,6 +32,13 @@ None (look only; crossing rules in 223f).
 ## Out of scope
 
 - Water meshes and bank materials (223e).
+
+## Playtest findings (2026-11-29, agent playtest with screenshots)
+
+Screenshots: `.screenshots/pt/*.png` (Windows GPU, HIGH, `suwalki_battle`, `SCREENSHOT_FOCUS` per shot named below).
+- Data side holds: `tools/water_report.sh` = all nine rules 0 on Suwalki; lakes are basins at their own level, the forest meets the shore believably (`lakes_cluster`, focus 28,19,0,9).
+- The carved channels are not visible: the coarse terrain mesh (36 m lattice) stands > 0.3 m above the water on 80 % of the on-map river length (6.2 of 7.7 km, worst 6.4 m), the near mesh (4.5 m) on 13 % (worst 0.6 m). Fix lives in 223e (rendering); this task closes with the re-run above.
+- Playtest step 2 (rivers enter lakes without a step) cannot be checked: the network on Suwalki has 8 confluences and **no** INFLOW / OUTFLOW junction; reach ends lie 175-300 m from the nearest shore (join radius 15 m, lake probe 60 m). Czarna Hancza starts 175 m from lake 0 and 16 m above its level, unflagged because no junction exists. Moved to TASK-223h.
 
 ## Implementation notes
 

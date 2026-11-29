@@ -1,6 +1,6 @@
 # TASK-216: Real-scale look: river widths from OSM (class and `width` tag)
 
-- **Status**: to playtest
+- **Status**: merged into **TASK-223b / TASK-223e** (2026-11-29, human) – on maps with real water the hex-line river ribbon this task widened is not built any more; widths come from the importer (223b), the look from 223e, width growing downstream is TASK-223j
 - **Layers**: importer (`tools/import_map.py`, python tests) + data (map `.tres` / loaders of the river links) + presentation (`FeatureRibbonPlanner` per-river water width, `RiverShape`)
 - **Depends on**: TASK-108c
 - **Sections**: ARCHITECTURE "River water and bridges" (and the line-link data section; `tools/doc.py architecture` lists headings)
@@ -40,6 +40,11 @@ Rivers keep their real character: a small named stream is a few metres wide, a l
 
 - Fords, depth, movement rules by river width (rules stay as TASK-108).
 - Bridges over wide rivers beyond the 40 m cap, valley carving.
+
+## Playtest findings (2026-11-29, agent playtest with screenshots)
+
+- Not testable: on Suwalki every reach inside the map is a 3 m class-default stream; the only wider river (Czarna Hancza, 8 m) lies outside the map, and the hex-line ribbon is not drawn on maps with a `WaterTerrain` (223e).
+- Width realism (width grows downstream, varies, widens in bends) moved to TASK-223j.
 
 ## Implementation notes
 

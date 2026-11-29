@@ -1,6 +1,6 @@
 # TASK-223g: Water network (7/7): riparian belt – willows, alders, scrub and reeds along the water, GPU-placed
 
-- **Status**: to playtest
+- **Status**: in progress
 - **Layers**: presentation (GPU vegetation layer, masks)
 - **Depends on**: TASK-223e
 - **Sections**: ADR 0034 decision 4; ADR 0033; docs/GPU_SCATTER_PATTERNS.md
@@ -17,6 +17,9 @@ Rivers are lined by a dark belt of trees and scrub like real lowland rivers, so 
 - [ ] Species mix in the belt (willow, alder, hazel scrub, reeds on flat wet banks) as GPU-placed layers on ADR 0033's framework; no CPU per-chunk plan.
 - [ ] GDScript reference of the rules with tests (habitat width, species shares, nothing on the water or the bridges).
 - [ ] 60 FPS on HIGH kept; screenshots at default and close camera Read and described in the notes.
+- [ ] Belt edge without stair steps: the field / belt boundary follows a smooth, noise-jittered line (distance to the water, e.g. from the 223e distance field), no field strips or notches inside the belt.
+- [ ] Lake shores carry the belt visibly (alder / willow gallery where the cover is not forest), screenshot at `lake31_inlet` (28.6,1.6,200,1.5) shows it.
+- [ ] Reeds visible on at least one flat lake shore and one stream bank in a close screenshot (named in the notes).
 
 ## Playtest (for the human)
 
@@ -29,6 +32,14 @@ None.
 ## Out of scope
 
 - Forest stands crossing rivers (unchanged).
+
+## Playtest findings (2026-11-29, agent playtest with screenshots)
+
+Screenshots: `.screenshots/pt/*.png` (Windows GPU, HIGH, `suwalki_battle`, `SCREENSHOT_FOCUS` per shot named below).
+- Streams: a belt of alders, willows and hazel follows the stream through the fields (holds), but mostly without visible water (223e) - a tree line with a green carpet and no river reads oddly.
+- Belt edge: hard rectangular steps far coarser-looking than 4 m, and tan field strips / notches inside the belt (`confl_pond`, `stream_close`): `VegetationMasks.clear_parcels` erases ParcelMap pixels per texel rectangle with no soft edge.
+- Lakes: the belt is a few single trees; ploughed fields and roads run to the water (`lake31_inlet`, `confl_b` 28.13,0.12,200,0.45). No reeds seen in any shot.
+- Reeds standing in the water, water lilies and lake-shore carr are TASK-223k.
 
 ## Implementation notes
 

@@ -1,6 +1,6 @@
 # TASK-223e: Water network (5/7): rendering – flat water surfaces per river and lake, shoreline from the terrain, bank materials, bridges
 
-- **Status**: to playtest
+- **Status**: in progress
 - **Layers**: presentation (water meshes, `water.gdshader` / `river.gdshader`, terrain splat, bridges)
 - **Depends on**: TASK-223d
 - **Sections**: ADR 0034 decision 4; ARCHITECTURE "River water and bridges"
@@ -20,6 +20,10 @@ Water looks real and reads as a barrier: a calm, sky-reflecting surface whose sh
 - [ ] Bridges from 223b data: span = the water crossing + abutments, deck above the surface with clearance; validator `bridge_short` zero.
 - [ ] Readability: from the default gameplay camera over Suwałki, water contrasts with forest, fields and meadow (screenshots Read by the agent, compared and described in the notes).
 - [ ] 60 FPS on HIGH kept (measured with `SCREENSHOT_MEASURE_FRAMES`).
+- [ ] Rivers visible at every camera distance on HIGH: no reach is hidden by the coarse terrain mesh (measured: share of on-map reach length where the drawn ground is above the drawn water, 0 % within the view, was 80 %). Suggested way: a water distance-field texture (~2 m texels, built once from `WaterNetwork` on the worker) read by the terrain shader, which draws water (and a dark wet band 0-0.5 m above the waterline) where its own mesh cannot resolve the channel; the reach mesh stays for the near view.
+- [ ] No fade-in at a chain continuation: a reach that starts where another one ends (reach 2 -> 9 etc., 7 places on Suwalki) is not treated as a source (`WaterSurfaces._starts_at_junction` only sees junctions with `at_start`), test: alpha 1 at the start of a continuing reach.
+- [ ] A reach that ends in a lake fades into the lake surface over its last 2-3 widths (no reach strip, flow ripples or across-colour drawn on top of the lake mesh), test on a fixture with an inflow.
+- [ ] Lake surface without the horizontal banding seen up close; shoreline is a thin darker wet edge instead of the pale soft halo (`shore_soft_m`); a river seen at a grazing angle is not a near-white line (fresnel sky term capped by distance / width).
 
 ## Playtest (for the human)
 
@@ -33,6 +37,16 @@ Water looks real and reads as a barrier: a calm, sky-reflecting surface whose sh
 ## Out of scope
 
 - Riparian vegetation (223g), crossing rules (223f).
+
+## Playtest findings (2026-11-29, agent playtest with screenshots)
+
+Screenshots: `.screenshots/pt/*.png` (Windows GPU, HIGH, `suwalki_battle`, `SCREENSHOT_FOCUS` per shot named below).
+- Default view (`default`): lakes read clearly against forest, fields and meadow (criterion holds); every lake has the same pale glowing fringe; no river is visible from this height.
+- Rivers are hidden: the stream ends abruptly where the near terrain ends (`confl_pond`, 4.7,15.1,0,1.2), the riparian belt winds through fields with no water at all (`stream_bend` 13.6,6.45,0,1.2 and `stream_close` ...,0.3) - see the measurement in TASK-223d. Where visible, the reach is a uniform light-blue band with hard straight edges (`bridge` 27.06,0.83,200,0.5), at grazing angles a near-white stroke (`confl_bridge_mid` 27.8,0.9,20,2.5).
+- Lakes up close (`lake31_inlet` 28.6,1.6,200,1.5; `lake_shore_close` 26.9,18.7,30,1.0): one flat pale colour like a plastic sheet, horizontal stripes across the surface, no reflection of the forest standing on the shore, blurred pale rim, no reeds; ploughed fields and roads reach the water.
+- Bridge: present, deck spans the stream and reaches both banks (holds). Possible risk to check: the reach strip is pulled towards the camera by `pull_base + pull_per_distance * dist` (~6 m at distance 10) and may draw over low objects next to it (bridge deck ends, units at a ford).
+- Confluences: the downstream reach of every chain continuation fades in over 12 m (bug, criterion added). No reach ends in a lake on this map; if one did, its strip would be drawn on top of the lake mesh (two transparent layers, different colours, flow ripples on the lake) - criterion added; data side in TASK-223h.
+- Shading realism beyond these fixes (reflections, colour per water type, flow speed from `current`) is TASK-223i.
 
 ## Implementation notes
 
