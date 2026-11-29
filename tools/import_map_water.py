@@ -7,15 +7,19 @@ Source: the OpenStreetMap answers the importer already reads (no extra query): `
 
 Processing (`WaterCollector.build`), all in local metres (x east, y north of the layout origin), written with z south
 (`ImportedMap.sample` frame) and one decimal:
-- reaches: `river` / `canal` ways always, `stream` / `ditch` ways only when named or tagged `width` >= 2 m; ways tagged
-  `tunnel=*` (not `no`) dropped. The vertex order is the OSM way order = downstream; a way is flipped only when it is
+- reaches: `river` / `canal` ways always, `stream` / `ditch` ways when named or tagged `width` >= 2 m, and the other
+  (unnamed) ones when they touch or come within `KEEP_NEAR_WATER_M` of a kept water polygon or of such a kept way
+  (TASK-223h: lake outlets and inlets are usually unnamed); ways tagged `tunnel=*` (not `no`) dropped, except a
+  `tunnel=culvert` way of at most `CULVERT_MAX_M` (a road over the stream: dropping it cut the reach in two, TASK-223h). The vertex order is the OSM way order = downstream; a way is flipped only when it is
   tagged `flow_direction=backward|reverse|reversed` (no height guessing). Ways are joined end to end at a node where
-  exactly one way ends and one starts (same class) into one reach; simplified (Douglas-Peucker, `SIMPLIFY_M`); a reach
-  is kept whole when its bounding box reaches the map. Reach ids are the index in the list sorted by the first way id.
+  exactly one way ends and one starts (same class) into one reach; a reach whose bounding box reaches the map is kept
+  from its first to its last vertex within `TRIM_MARGIN_M` of it (TASK-223h: joined through culverts a river can run
+  for 100 km), then simplified (Douglas-Peucker, `SIMPLIFY_M`). Reach ids are the index in the list sorted by the first way id.
 - polygons: outer ring + holes (islands), simplified like the reaches, outer ring counter-clockwise north up and holes
   clockwise, so the water is always on the left of an edge; dropped below `MIN_AREA_M2`. Level: the OSM `ele` tag, else
   the 10th percentile of the DEM along the shore ring, else none.
-- width per reach vertex: the shortest chord through the vertex across a water polygon that covers it (`chord_width`:
+- width per reach vertex: the shortest chord through the vertex across a river-area polygon that covers it (not a lake,
+  TASK-223h) (`chord_width`:
   the shortest of seven chords within +-30 degrees of the normal), else the `width` tag, else the class default.
 - bridges: ways tagged `bridge=*` (not `no`) of roads and railways whose line crosses a reach or a polygon; position
   (midpoint along the way), length and way id. fords: `ford=*` ways (midpoint, length) and nodes (length 0, the way id of
@@ -41,7 +45,10 @@ OPERATIONAL_SIMPLIFY_M = 250.0
 OPERATIONAL_MIN_AREA_M2 = 2_000_000.0
 OPERATIONAL_MIN_REACH_M = 15_000.0
 LAYER_MIN_AREA_M2 = 5_000.0
-KEEP_MIN_WIDTH_M = 2.0  # an unnamed stream or ditch is kept only when tagged this wide
+KEEP_MIN_WIDTH_M = 2.0  # an unnamed stream or ditch is kept when tagged this wide
+TRIM_MARGIN_M = 2000.0  # a reach is cut this far beyond the map (Czarna Hancza leaves Lake Hancza 1.8 km off Suwalki)
+CULVERT_MAX_M = 50.0  # a culvert this short stays part of its waterway
+KEEP_NEAR_WATER_M = 30.0  # ... or when it comes this close to a kept polygon or a kept named / wide / river way
 WIDTH_MIN_M, WIDTH_MAX_M = 1.0, 300.0
 CLASS_CODES = {"stream": 0, "ditch": 1, "river": 2, "canal": 3}
 CLASS_WIDTH_M = {"stream": 3.0, "ditch": 2.0, "river": 8.0, "canal": 10.0}
@@ -175,6 +182,40 @@ class SegmentGrid:
         return False
 
 
+def _trim(points: Sequence[Point], rect: Tuple[float, float, float, float], margin: float) -> Tuple[int, int]:
+    """First and last vertex index of the part of `points` whose segments touch `rect` grown by `margin` (the whole
+    line when none does)."""
+    grown = (rect[0] - margin, rect[1] - margin, rect[2] + margin, rect[3] + margin)
+    hits = [i for i, (a, b) in enumerate(zip(points, points[1:])) if _touches(_bbox([a, b]), grown)]
+    if not hits:
+        return 0, len(points) - 1
+    return hits[0], hits[-1] + 1
+
+
+def _segment_distance(a: Point, b: Point, c: Point, d: Point) -> float:
+    """Shortest distance between the segments a-b and c-d."""
+    if segments_cross(a, b, c, d):
+        return 0.0
+    return min(parcels._segment_distance(a, c, d), parcels._segment_distance(b, c, d),
+               parcels._segment_distance(c, a, b), parcels._segment_distance(d, a, b))  # fmt: skip
+
+
+def _near_water(points: Sequence[Point], grid: SegmentGrid, polygons: Sequence[dict], radius: float) -> bool:
+    """Whether the polyline `points` comes within `radius` of a segment in `grid` or lies in one of `polygons`."""
+    for a, b in zip(points, points[1:]):
+        half = max(abs(b[0] - a[0]), abs(b[1] - a[1])) / 2.0 + radius
+        for k in grid.near((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, half):
+            c, d, _ = grid.segments[k]
+            if _segment_distance(a, b, c, d) <= radius:
+                return True
+    first = points[0]
+    for polygon in polygons:
+        if _touches(_bbox(polygon["rings"][0]), (first[0], first[1], first[0], first[1])) and parcels._inside(
+                polygon["rings"], *first):  # fmt: skip
+            return True
+    return False
+
+
 def chord_width(grid: SegmentGrid, x: float, y: float, tangent: Point) -> Optional[float]:
     """Width of the water polygon (edges in `grid`, owner = polygon index, the water on the left of every edge) around
     (x, y): the shortest chord through the point of seven directions within +-30 degrees of the normal of `tangent`,
@@ -275,9 +316,12 @@ class WaterCollector:
             tags = way.get("tags", {})
             refs = way.get("nodes", [])
             waterway = tags.get("waterway", "")
-            if waterway in CLASS_CODES and tags.get("area") != "yes" and not _tagged(tags, "tunnel"):
+            if waterway in CLASS_CODES and tags.get("area") != "yes":
                 if way_id not in self.ways and len(refs) >= 2 and all(n in nodes for n in refs):
-                    self.ways[way_id] = {"tags": tags, "nodes": list(refs), "points": points_of(refs)}
+                    points = points_of(refs)
+                    culvert = tags.get("tunnel") == "culvert" and polyline_length(points) <= CULVERT_MAX_M
+                    if culvert or not _tagged(tags, "tunnel"):
+                        self.ways[way_id] = {"tags": tags, "nodes": list(refs), "points": points}
             if "bridge" in tags and _tagged(tags, "bridge") and ("highway" in tags or "railway" in tags):
                 if way_id not in self.bridges and len(refs) >= 2:
                     self.bridges[way_id] = {"rail": "highway" not in tags, "points": points_of(refs)}
@@ -318,21 +362,42 @@ class WaterCollector:
     # -----------------------------------------------------------------------------------------------------------
     # Build.
 
-    def _reaches(self) -> List[dict]:
-        """The ways joined into reaches (full resolution, flow order), sorted by the first way id."""
+    def _reaches(self, polygons: Sequence[dict] = ()) -> List[dict]:
+        """The ways joined into reaches (full resolution, flow order), sorted by the first way id. An unnamed narrow
+        stream / ditch is kept only near `polygons` (the kept water polygons) or a way kept on its own."""
         kept: Dict[int, dict] = {}
+        minor: List[int] = []
         for way_id in sorted(self.ways):
             way = self.ways[way_id]
             tags = way["tags"]
             tag_width = parse_tag_width(tags)
             if tags["waterway"] in ("stream", "ditch") and not tags.get("name") and not (
                     tag_width is not None and tag_width >= KEEP_MIN_WIDTH_M):  # fmt: skip
+                minor.append(way_id)
                 continue
             nodes, points = list(way["nodes"]), list(way["points"])
             if tags.get("flow_direction", "") in REVERSED_VALUES:
                 nodes.reverse()
                 points.reverse()
             kept[way_id] = {"tags": tags, "nodes": nodes, "points": points, "width": tag_width}
+        if minor:
+            near = SegmentGrid()
+            for way in kept.values():
+                for a, b in zip(way["points"], way["points"][1:]):
+                    near.add(a, b, 0)
+            for polygon in polygons:
+                for ring in polygon["rings"]:
+                    for a, b in zip(ring, ring[1:] + ring[:1]):
+                        near.add(a, b, 1)
+            for way_id in minor:
+                way = self.ways[way_id]
+                if not _near_water(way["points"], near, polygons, KEEP_NEAR_WATER_M):
+                    continue
+                nodes, points = list(way["nodes"]), list(way["points"])
+                if way["tags"].get("flow_direction", "") in REVERSED_VALUES:
+                    nodes.reverse()
+                    points.reverse()
+                kept[way_id] = {"tags": way["tags"], "nodes": nodes, "points": points, "width": parse_tag_width(way["tags"])}
         starting: Dict[int, List[int]] = {}
         ending: Dict[int, List[int]] = {}
         for way_id, way in kept.items():
@@ -440,28 +505,33 @@ class WaterCollector:
         {"reaches": [...], "polygons": [...], "bridges": [...], "fords": [...]} in the output frame (z south)."""
         polygons = self._polygons(rect, dem_at)
         edges = SegmentGrid()
+        river_edges = SegmentGrid()  # chord widths come from river areas only, a lake's chord is no river width
         for index, polygon in enumerate(polygons):
             for ring in polygon["rings"]:
                 for a, b in zip(ring, ring[1:] + ring[:1]):
                     edges.add(a, b, index)
+                    if polygon["kind"] == KIND_RIVER:
+                        river_edges.add(a, b, index)
         reaches = []
         lines = SegmentGrid()
-        for reach in self._reaches():
+        for reach in self._reaches(polygons):
             full = reach["points"]
             if not _touches(_bbox(full), rect):
                 continue
             if self.min_reach_m and sum(math.dist(a, b) for a, b in zip(full, full[1:])) < self.min_reach_m:
                 continue
+            first, last = _trim(full, rect, TRIM_MARGIN_M)
+            full = full[first:last + 1]
             kept = simplify_indices(full, self.simplify_m)
             points = [full[i] for i in kept]
-            tag_widths = [reach["tag_widths"][i] for i in kept]
+            tag_widths = [reach["tag_widths"][first + i] for i in kept]
             if len(points) < 2:
                 continue
             widths: List[float] = []
             sources: List[int] = []
             for i, (x, y) in enumerate(points):
                 before, after = points[max(0, i - 1)], points[min(len(points) - 1, i + 1)]
-                chord = chord_width(edges, x, y, (after[0] - before[0], after[1] - before[1])) if edges.segments else None
+                chord = chord_width(river_edges, x, y, (after[0] - before[0], after[1] - before[1])) if river_edges.segments else None
                 if chord is not None:
                     widths.append(round(max(WIDTH_MIN_M, chord), 1))
                     sources.append(SOURCE_POLYGON)

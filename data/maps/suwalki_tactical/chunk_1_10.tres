@@ -5,8 +5,8 @@
 
 [sub_resource type="Resource" id="water_1"]
 script = ExtResource("2_water")
-reach_ids = PackedInt32Array(510, 1017, 1018, 1019, 2942)
-reach_starts = PackedInt32Array(168, 0, 0, 0, 807)
+reach_ids = PackedInt32Array(365, 721, 722, 723, 1680)
+reach_starts = PackedInt32Array(168, 0, 0, 0, 811)
 reach_sizes = PackedInt32Array(66, 6, 16, 17, 80)
 reach_classes = PackedInt32Array(2, 2, 2, 2, 2)
 reach_flags = PackedInt32Array(0, 0, 0, 0, 0)

@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## WaterValidator (TASK-223a, ADR 0034 decision 5): each rule fires exactly once on a hand-made
 ## river that breaks only that rule, and a clean river has no violation.
@@ -246,3 +247,57 @@ func test_bank_probe_in_a_river_area_is_not_a_flooded_bank() -> void:
 	var u := _u
 	sample.in_area = func(p: Vector2) -> bool: return p.y < 0.0 and p.y > -0.75 * u
 	assert_eq(_rules(WaterValidator.check(sample)), [])
+
+
+## A lake whose shore is the line x = `shore_tens` (water beyond it), at `level` metres, as
+## WaterSample.lake_near reads it; seen only from the river's downstream half (x >= 3 tens), so the
+## start of the 70 m test river never finds it.
+func _lake_beyond(shore_tens: float, level: float) -> Callable:
+	return func(p: Vector2, radius_m: float) -> Dictionary:
+		var d := maxf(0.0, shore_tens * 10.0 - p.x / _u * 10.0)
+		return {"distance_m": d, "level": level} if d <= radius_m and p.x / _u >= 3.0 else {}
+
+
+func test_orphan_end_near_a_lake_but_not_joined() -> void:
+	var sample := _clean_sample()
+	# river ends at x = 70 m, the lake shore is 50 m further on (within LAKE_SNAP_M)
+	sample.lake_near = _lake_beyond(12.0, 4.3)
+	var found := WaterValidator.check(sample)
+	assert_eq(_rules(found), [&"orphan_end"])
+	assert_eq(found[0]["position"], _at(7.0, 0.0))
+	assert_true(absf(float(found[0]["value"]) - 50.0) < 1e-3)
+	assert_true(WaterValidator.RULES.has(&"orphan_end"))
+
+
+func test_orphan_end_joined_at_the_lake_level_is_clean() -> void:
+	var sample := _clean_sample()
+	sample.lake_near = _lake_beyond(7.0, 4.3)
+	assert_eq(WaterValidator.check(sample), [] as Array[Dictionary])
+
+
+func test_orphan_end_joined_but_off_the_lake_level() -> void:
+	var sample := _clean_sample()
+	# joined on the shore, but the river ends at 4.3 m and the lake lies at 2.0 m
+	sample.lake_near = _lake_beyond(7.0, 2.0)
+	var found := WaterValidator.check(sample)
+	assert_eq(_rules(found).count(&"orphan_end"), 1)
+	var orphan: Dictionary = found[_rules(found).find(&"orphan_end")]
+	assert_true(absf(float(orphan["value"]) - 2.3) < 1e-3)
+	assert_eq(orphan["limit"], WaterValidator.ORPHAN_STEP_M)
+
+
+func test_orphan_end_at_the_start_of_a_reach() -> void:
+	var sample := _clean_sample()
+	# a lake 40 m behind the start (shore at x = -40 m), the river leaves nowhere near it
+	sample.lake_near = func(p: Vector2, radius_m: float) -> Dictionary:
+		var d := maxf(0.0, p.x / _u * 10.0 + 40.0)
+		return {"distance_m": d, "level": 5.0} if d <= radius_m else {}
+	var found := WaterValidator.check(sample)
+	assert_eq(_rules(found), [&"orphan_end"])
+	assert_eq(found[0]["position"], _at(0.0, 0.0))
+
+
+func test_an_end_far_from_any_lake_is_no_orphan() -> void:
+	var sample := _clean_sample()
+	sample.lake_near = _lake_beyond(7.0 + WaterValidator.LAKE_SNAP_M / 10.0 + 1.0, 0.0)
+	assert_eq(WaterValidator.check(sample), [] as Array[Dictionary])

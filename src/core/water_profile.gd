@@ -13,6 +13,11 @@ extends RefCounted
 ## Where pins disagree uphill, the upstream pin is raised, so the downstream end (the one
 ## WaterValidator checks) always holds.
 
+## Rounds of solve + raising drained lakes (each round raises at least one lake).
+const MAX_RAISE_ROUNDS := 8
+## A start this far above its lake (metres) counts as forced above it.
+const RAISE_EPS_M := 0.01
+
 
 ## Per reach of `net`: where it ends and starts, which lake each vertex lies in. Fills
 ## `net.reaches[*].surface`, adjusts lake levels where needed and lists `net.junctions`.
@@ -21,11 +26,38 @@ static func solve(net: WaterNetwork, dem: Callable, s: WaterNetworkSettings) -> 
 	for r in net.reaches.size():
 		topology.append(_topology(net, r, s))
 	_settle_lakes(net, topology, s)
-	var state := PackedByteArray()
-	state.resize(net.reaches.size())
-	for r in _roots(net):
-		_visit(net, r, topology, state, dem, s)
+	var roots := _roots(net)
+	var raised := {}
+	for round in MAX_RAISE_ROUNDS + 1:
+		var state := PackedByteArray()
+		state.resize(net.reaches.size())
+		for r in roots:
+			_visit(net, r, topology, state, dem, s)
+		if round == MAX_RAISE_ROUNDS or not _raise_drained_lakes(net, topology, s, raised):
+			break
+	net.adjusted_lakes += raised.size()
 	_junctions(net, topology)
+
+
+## A lake whose outflow the solve had to start above the lake's level (the water downstream lies
+## higher) is raised to that start, by at most `max_lake_raise_m`; whether any lake rose (then the
+## surface is solved again, so its inflows meet the new level). Lakes only rise, so this ends.
+static func _raise_drained_lakes(
+	net: WaterNetwork, topology: Array[Dictionary], s: WaterNetworkSettings, raised: Dictionary
+) -> bool:
+	var any := false
+	for r in topology.size():
+		var lake: int = topology[r]["start_lake"]
+		if lake < 0 or topology[r]["start_reach"] >= 0:
+			continue
+		var body := net.bodies[lake]
+		var start := net.reaches[r].surface[0]
+		var original: float = raised.get(lake, body.level)
+		if start > body.level + RAISE_EPS_M and start - original <= s.max_lake_raise_m:
+			raised[lake] = original
+			body.level = start
+			any = true
+	return any
 
 
 static func _topology(net: WaterNetwork, r: int, s: WaterNetworkSettings) -> Dictionary:
@@ -71,20 +103,27 @@ static func _topology(net: WaterNetwork, r: int, s: WaterNetworkSettings) -> Dic
 	return top
 
 
+## The lake at `p`, on whose shore `p` lies (WaterJoins puts ends there), else at `p + offset`.
 static func _lake_near(net: WaterNetwork, p: Vector2, offset: Vector2) -> int:
-	var here := net.body_at(p, true)
-	return here if here >= 0 else net.body_at(p + offset, true)
+	var here := net.nearest_body(p, WaterJoins.ON_SHORE_M)
+	return int(here["body"]) if not here.is_empty() else net.body_at(p + offset, true)
 
 
-## The reach this one leaves (its start lies on it), not one that flows into this one.
+## The reach this one leaves (its start lies on it), not one that flows into this one; none when
+## a reach ends at the start (this one continues it, TASK-223h).
 static func _start_source(
 	net: WaterNetwork, r: int, s: WaterNetworkSettings, top: Dictionary
 ) -> void:
 	var start := net.reaches[r].points[0]
-	var best_d := INF
-	for other in net.reaches_in(Rect2(start, Vector2.ZERO).grow(s.join_m)):
+	var near := net.reaches_in(Rect2(start, Vector2.ZERO).grow(s.join_m))
+	for other in near:
 		var reach := net.reaches[other]
-		if other == r or reach.points[reach.points.size() - 1].distance_to(start) <= s.join_m:
+		if other != r and reach.points[reach.points.size() - 1].distance_to(start) <= s.join_m:
+			return
+	var best_d := INF
+	for other in near:
+		var reach := net.reaches[other]
+		if other == r:
 			continue
 		for i in reach.points.size() - 1:
 			var t := WaterGeom.project(start, reach.points[i], reach.points[i + 1])
@@ -203,6 +242,17 @@ static func _visit(
 			pins[n - 1] = _level_on(net, top["end_reach"], top["end_segment"], top["end_t"])
 	elif top["end_lake"] >= 0:
 		pins[n - 1] = net.bodies[top["end_lake"]].level
+	if (
+		top["start_reach"] >= 0
+		and top["end_reach"] >= 0
+		and not is_nan(pins[0])
+		and not is_nan(pins[n - 1])
+		and pins[0] < pins[n - 1]
+	):
+		# A link between two reaches that would have to rise (DEM noise between them): its end
+		# gives way by up to `link_step_m`, the rest of the step stays at its start (TASK-223h).
+		pins[n - 1] = maxf(pins[n - 1] - s.link_step_m, pins[0])
+		pins[0] = pins[n - 1]
 	reach.surface = profile(reach.along, smoothed_dem(reach, dem, s), pins, s.max_gradient)
 	state[r] = 2
 

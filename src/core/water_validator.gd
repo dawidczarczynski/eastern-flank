@@ -18,6 +18,7 @@ const RULES: Array[StringName] = [
 	&"width_jump",
 	&"bridge_short",
 	&"steep_water",
+	&"orphan_end",
 ]
 
 ## The surface may rise at most this much from one vertex to the next downstream, metres.
@@ -43,6 +44,12 @@ const BANK_PROBE_M := 1.5
 const JOIN_M := 15.0
 ## A lake is looked for at a reach end and this far ahead of it, metres.
 const LAKE_PROBE_M := 60.0
+## orphan_end (TASK-223h): a reach end that is no confluence and lies within LAKE_SNAP_M of a lake
+## must lie on it (within ORPHAN_SHORE_M of the shore) at its level (within ORPHAN_STEP_M), metres
+## (as WaterNetworkSettings.lake_snap_m).
+const LAKE_SNAP_M := 100.0
+const ORPHAN_SHORE_M := 1.0
+const ORPHAN_STEP_M := 1.0
 
 
 static func check(sample: WaterSample) -> Array[Dictionary]:
@@ -52,6 +59,8 @@ static func check(sample: WaterSample) -> Array[Dictionary]:
 		_surface(reach, out)
 	for reach in sample.reaches:
 		_ends(sample, reach, out)
+	for reach in sample.reaches:
+		_orphans(sample, reach, out)
 	for reach in sample.reaches:
 		_section(sample, reach, out)
 	for reach in sample.reaches:
@@ -104,6 +113,27 @@ static func _ends(sample: WaterSample, reach: WaterSample.Reach, out: Array[Dict
 	var lake := _lake_near(sample, end, (end - reach.points[count - 2]).normalized())
 	if not is_nan(lake) and absf(level - lake) > LAKE_STEP_M:
 		_add(out, &"lake_step", end, absf(level - lake), LAKE_STEP_M)
+
+
+## orphan_end at both ends of a reach: near a lake, but neither on it nor at its level.
+static func _orphans(sample: WaterSample, reach: WaterSample.Reach, out: Array[Dictionary]) -> void:
+	var count := reach.points.size()
+	if count < 2 or not sample.lake_near.is_valid():
+		return
+	for i: int in [0, count - 1]:
+		var p := reach.points[i]
+		var main := _nearest_other(sample, reach, p)
+		if not main.is_empty() and main["distance_m"] <= JOIN_M:
+			continue  # a confluence
+		var lake: Dictionary = sample.lake_near.call(p, LAKE_SNAP_M)
+		if lake.is_empty():
+			continue
+		var distance := float(lake["distance_m"])
+		var step := absf(reach.level[i] - float(lake["level"]))
+		if distance > ORPHAN_SHORE_M:
+			_add(out, &"orphan_end", p, distance, ORPHAN_SHORE_M)
+		elif step > ORPHAN_STEP_M:
+			_add(out, &"orphan_end", p, step, ORPHAN_STEP_M)
 
 
 static func _lake_near(sample: WaterSample, end: Vector2, direction: Vector2) -> float:

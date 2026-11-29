@@ -562,6 +562,19 @@ def fixture_water_osm() -> dict:
     way(6, [(54.1965, 22.8900), (54.1965, 22.8950)], {"waterway": "stream", "name": "Pipe", "tunnel": "culvert"})
     way(7, [(54.1970, 22.8900), (54.1970, 22.8950)], {"waterway": "ditch", "width": "2.5"})
     way(8, [(54.1975, 22.8900), (54.1975, 22.8950)], {"waterway": "ditch"})  # unnamed, no width: dropped
+    # TASK-223h: unnamed waterways next to kept water are kept (lake outlets are usually unnamed)
+    way(9, [(54.19735, 22.9045), (54.1962, 22.9045)], {"waterway": "stream"})  # starts ~17 m off lake A: kept
+    way(10, [(54.2010, 22.9075), (54.20020, 22.9075)], {"waterway": "ditch"})  # ends ~25 m off the river: kept
+    way(12, [(54.1978, 22.9069), (54.1986, 22.9069)], {"waterway": "stream"})  # ~59 m east of lake A: dropped
+    # a named brook under a road: a ~22 m culvert between its two ways keeps it one reach (TASK-223h)
+    brook = way(13, [(54.2040, 22.8880), (54.2040, 22.8910)], {"waterway": "stream", "name": "Brook"})
+    pipe = way(14, [], {"waterway": "stream", "name": "Brook", "tunnel": "culvert", "layer": "-1"},
+               nodes=[brook[-1], node(54.2040, 22.89134)])  # fmt: skip
+    way(15, [], {"waterway": "stream", "name": "Brook"}, nodes=[pipe[-1], node(54.2040, 22.8950)])
+    # a river running ~6 km out of the map east: trimmed TRIM_MARGIN_M beyond the map (TASK-223h)
+    way(16, [(54.2035, 22.9000 + 0.005 * k) for k in range(19)], {"waterway": "river", "name": "Long"})
+    # a stream drawn across the pond: no chord width from a lake (only river areas give one, TASK-223h)
+    way(17, [(54.2015, 22.8930), (54.2025, 22.8932), (54.2035, 22.8930)], {"waterway": "stream", "name": "Through"})
     # a riverbank 20 m wide over the river's west half
     elements.append({"type": "way", "id": 20, "nodes": ring([(54.19991, 22.8890), (54.20009, 22.8890),
                                                               (54.20009, 22.8960), (54.19991, 22.8960)]),
@@ -3108,16 +3121,49 @@ class WaterTest(unittest.TestCase):
         flipped = self._reach("Backwards")["points"]
         self.assertLess(flipped[0][0], flipped[-1][0], "drawn east to west, tagged backward: flipped")
 
+    def _unnamed(self) -> list:
+        return [r for r in self.features["reaches"] if r["name"] == ""]
+
     def test_small_unnamed_and_tunnelled_waterways_are_dropped(self) -> None:
         names = sorted(r["name"] for r in self.features["reaches"])
-        self.assertEqual(names, ["", "Backwards", "Eastwards to west", "Test"], "the 2.5 m ditch stays, the unnamed "
-                         "stream and ditch and the culvert go")  # fmt: skip
-        ditch = next(r for r in self.features["reaches"] if r["name"] == "")
+        self.assertEqual(names, ["", "", "", "Backwards", "Brook", "Eastwards to west", "Long", "Test", "Through"], "the 2.5 m ditch and "
+                         "the unnamed ways next to water stay, the far unnamed stream and ditch and the long culvert go")  # fmt: skip
+        ditch = next(r for r in self._unnamed() if r["widths"][0] == 2.5)
         self.assertEqual(ditch["class"], import_map.water.CLASS_CODES["ditch"])
-        self.assertEqual(ditch["widths"][0], 2.5)
+
+    def test_unnamed_waterways_within_30_m_of_kept_water_are_kept(self) -> None:
+        """TASK-223h: the outlet ~17 m off lake A and the ditch ~25 m off the river stay; the stream ~59 m off the
+        lake (and far from any reach) goes."""
+        unnamed = self._unnamed()
+        lake = next(p for p in self.features["polygons"] if len(p["rings"]) == 2)
+        lake_x = [x for x, _ in lake["rings"][0]]
+        outlet = [r for r in unnamed if r["class"] == import_map.water.CLASS_CODES["stream"]]
+        self.assertEqual(len(outlet), 1, "only the stream next to the lake")
+        self.assertTrue(min(lake_x) < outlet[0]["points"][0][0] < max(lake_x))
+        river_ditch = [r for r in unnamed if r["class"] == import_map.water.CLASS_CODES["ditch"] and r["widths"][0] != 2.5]
+        self.assertEqual(len(river_ditch), 1, "the unnamed ditch next to the river")
+        self.assertEqual(import_map.water.KEEP_NEAR_WATER_M, 30.0)
+
+    def test_a_short_culvert_joins_the_ways_on_both_sides(self) -> None:
+        """TASK-223h: a culvert (a road over the stream) no longer cuts a reach in two; a long one is still dropped."""
+        brook = self._reach("Brook")
+        self.assertEqual(sum(1 for r in self.features["reaches"] if r["name"] == "Brook"), 1)
+        self.assertAlmostEqual(import_map.water.polyline_length(brook["points"]), 450.0, delta=15.0)
+        self.assertEqual(import_map.water.CULVERT_MAX_M, 50.0)
+
+    def test_a_reach_is_trimmed_a_margin_beyond_the_map(self) -> None:
+        """TASK-223h: joined through culverts a river can run for 100 km; only the part within TRIM_MARGIN_M of the
+        map's hexes is written (from its first to its last vertex there)."""
+        long = self._reach("Long")
+        min_e, _, max_e, _ = self.LAYOUT.bounds()
+        east = max_e - self.LAYOUT.origin_e
+        far = max(x for x, _ in long["points"])
+        self.assertLess(far, east + import_map.water.TRIM_MARGIN_M + 400.0, "one OSM segment (~325 m) past the margin")
+        self.assertGreater(far, east + import_map.water.TRIM_MARGIN_M - 1.0)
+        self.assertEqual(import_map.water.TRIM_MARGIN_M, 2000.0)
 
     def test_reach_ids_follow_the_first_way_and_vertices_are_simplified(self) -> None:
-        self.assertEqual([r["id"] for r in self.features["reaches"]], [0, 1, 2, 3])
+        self.assertEqual([r["id"] for r in self.features["reaches"]], list(range(9)))
         self.assertEqual(len(self._reach("Test")["points"]), 4, "the middle vertex 3 m off the line is dropped")
 
     def test_width_comes_from_the_polygon_then_the_tag_then_the_class(self) -> None:
@@ -3127,6 +3173,12 @@ class WaterTest(unittest.TestCase):
         self.assertEqual(river["widths"][3], 12.0)
         self.assertEqual(self._reach("Backwards")["widths"], [3.0, 3.0])
         self.assertEqual(self._reach("Backwards")["width_sources"], [import_map.water.SOURCE_CLASS] * 2)
+
+    def test_a_lake_gives_no_chord_width(self) -> None:
+        through = self._reach("Through")
+        self.assertEqual(len(through["points"]), 3)
+        self.assertEqual(through["width_sources"], [import_map.water.SOURCE_CLASS] * 3)
+        self.assertEqual(through["widths"], [3.0] * 3)
 
     def test_tag_width_parsing_like_task_216(self) -> None:
         parse = import_map.water.parse_tag_width

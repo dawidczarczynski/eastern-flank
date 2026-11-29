@@ -19,7 +19,7 @@ func test_the_sample_loads_with_consistent_arrays() -> void:
 	assert_true(map.water != null)
 	assert_true(map.water.has_data())
 	assert_eq(map.water.problem(), "")
-	assert_eq(map.water.reach_count(), 4)
+	assert_eq(map.water.reach_count(), 9)
 	assert_eq(map.water.polygon_count(), 3)
 	assert_eq(map.water.bridge_count(), 2)
 	assert_eq(map.water.ford_count(), 2)

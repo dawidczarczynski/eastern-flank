@@ -22,6 +22,17 @@ static var _shipped: WaterNetworkSettings
 @export var join_m := 15.0
 ## A lake is looked for at a reach end and this far beyond it (as WaterValidator.LAKE_PROBE_M).
 @export var lake_probe_m := 60.0
+## A reach end (no confluence) this close to a lake or pond is extended to its shore and becomes an
+## inflow / outflow at the lake level (TASK-223h; as WaterValidator.LAKE_SNAP_M).
+@export var lake_snap_m := 100.0
+## A lake whose outflow must start higher than the lake's level (the water it drains into lies
+## higher: the DEM's shore level is rough) is raised to it by at most this much; more is left as an
+## orphan_end for WaterValidator (TASK-223h).
+@export var max_lake_raise_m := 8.0
+## A link between two reaches whose end would lie higher than its start ends up to this much below
+## the reach it joins (below WaterValidator.JUNCTION_STEP_M); the rest of the step stays at its
+## start (TASK-223h).
+@export var link_step_m := 0.08
 ## Curvature (1 / bend radius, 1/m) is measured between the points this far up and down the reach;
 ## above `cut_bank_curvature` the outer bank is a cut bank and the inner bank a low bank.
 @export var curvature_window_m := 60.0
@@ -71,6 +82,14 @@ func problem() -> String:
 			return "bed depth table: widths not ascending"
 	if sample_step_m <= 0.0 or smoothing_m < 0.0 or max_gradient <= 0.0:
 		return "profile numbers must be positive"
+	if (
+		join_m < 0.0
+		or lake_probe_m < 0.0
+		or lake_snap_m < 0.0
+		or max_lake_raise_m < 0.0
+		or link_step_m < 0.0
+	):
+		return "join distances must not be negative"
 	if manning_n <= 0.0 or min_current > max_current:
 		return "current numbers out of range"
 	return ""

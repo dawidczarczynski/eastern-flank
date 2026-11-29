@@ -75,6 +75,9 @@ of 250 m, UTM 34N. Real data, downloaded 2026-10-31:
   fords, in the sub-resource `water`. Map data (c) OpenStreetMap contributors, ODbL 1.0; the water
   geometry is a derivative database of it and is available under the ODbL 1.0 as well. All other
   data is unchanged.
+  Water re-imported 2026-11-29 (TASK-223h): same command (--colour --parcels --trees --water
+  --offline); unnamed streams / ditches near kept water and culverts up to 50 m now kept, reaches
+  trimmed 2 km beyond the map: 24 reaches (30.7 km), 69 polygons, 1 bridge. All other data unchanged.
 
 suwalki_theatre.tres – the operational theatre around the Suwalki Gap (north-east Poland, the
 Kaliningrad oblast, southern Lithuania, western Belarus), 68x64 hexes of 5 km, UTM 34N for the
@@ -104,6 +107,8 @@ and the DEM) and 2026-11-07 (the last 6 OSM tiles, 55.0-55.5 N 23.0-26.0 E):
   command above, scaled to the 5 km hexes (rivers of 15 km and more simplified to 250 m, lakes of 2 km2
   and more): 230 reaches (7420 km), 177 water polygons, 186 bridges and 138 fords of the 72 op1_*
   tiles; the hex data is unchanged; the op1 tiles hold only rivers and canals, no streams)
+  (water re-imported offline 2026-11-29 for TASK-223h, same command: culverts up to 50 m join their
+  river, so 275 reaches (8174 km) of 15 km and more, 177 polygons, 209 bridges, 138 fords; hex data unchanged)
   (a re-download gets today's OpenStreetMap, so the result may differ from the committed file)
 
 suwalki_tactical/ (layer.tres + chunk_<cx>_<cy>.tres) - the tactical layer of the whole
@@ -135,6 +140,9 @@ meadows, grass, grassland, heath, scrub - for the fields terrain). Imported 2026
   chunk the reach runs, water polygons, bridges and fords that touch it, from the op1_* tiles;
   whole layer 3297 reaches (14973 km), 11465 water polygons (ponds under 0.5 ha dropped), 813
   bridges, 140 fords; hex data unchanged)
+  (water re-imported 2026-11-29, TASK-223h: same command, ~40 min offline; culverts up to 50 m
+  join their river, chord widths from river areas only: 1858 reaches (14086 km), 11465 polygons,
+  827 bridges, 140 fords; only the water of 119 chunks changed)
   (the committed layer was built with --offline added, after the lu1 tiles were downloaded;
   a re-download gets today's OpenStreetMap, so the result may differ from the committed files)
 

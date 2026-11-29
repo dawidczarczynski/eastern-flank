@@ -115,7 +115,11 @@ static func build(
 	net._read_reaches(water)
 	net._read_bodies(water, dem)
 	net._read_crossings(water)
-	net._index()
+	net._index_bodies()
+	WaterJoins.split_at_lakes(net)
+	net._index_reaches()
+	if WaterJoins.snap_ends(net, s) > 0:
+		net._index_reaches()
 	WaterProfile.solve(net, dem, s)
 	WaterBanks.shape(net, dem, s)
 	return net
@@ -246,6 +250,43 @@ func body_at(p: Vector2, still: bool) -> int:
 	return -1
 
 
+## The shore point of the lake or pond (`still`, else river area) nearest to `p` within `radius`
+## metres: {body, distance, point}; `p` itself at distance 0 when it lies in one; empty when none.
+## Ties go to the lower body index.
+func nearest_body(p: Vector2, radius: float, still: bool = true) -> Dictionary:
+	var inside := body_at(p, still)
+	if inside >= 0:
+		return {"body": inside, "distance": 0.0, "point": p}
+	var seen := {}
+	var best := {}
+	var best_d := INF
+	var c0 := _cell(p - Vector2(radius, radius), BODY_CELL_M)
+	var c1 := _cell(p + Vector2(radius, radius), BODY_CELL_M)
+	for cy in range(c0.y, c1.y + 1):
+		for cx in range(c0.x, c1.x + 1):
+			for b in _body_cells.get(Vector2i(cx, cy), PackedInt32Array()) as PackedInt32Array:
+				seen[b] = true
+	var candidates := PackedInt32Array(seen.keys())
+	candidates.sort()
+	for b in candidates:
+		var body := bodies[b]
+		if (body.kind == WaterGeometry.PolygonKind.STILL) != still:
+			continue
+		if not body.box.grow(radius).has_point(p):
+			continue
+		for ring in body.rings:
+			var n := ring.size()
+			for i in n:
+				var c := ring[i]
+				var d := ring[(i + 1) % n]
+				var q := c.lerp(d, WaterGeom.project(p, c, d))
+				var dist := q.distance_to(p)
+				if dist <= radius and dist < best_d:
+					best_d = dist
+					best = {"body": b, "distance": dist, "point": q}
+	return best
+
+
 ## The network as WaterValidator reads it (positions in world units of `metres_per_unit`);
 ## `ground` = Callable(x, z) -> metres in world units (WaterTerrain.to_sample), empty = no ground
 ## rules.
@@ -262,6 +303,11 @@ func to_sample(metres_per_unit: float, ground: Callable = Callable()) -> WaterSa
 	sample.lake_at = func(q: Vector2) -> float:
 		var i := body_at(q * metres_per_unit, true)
 		return bodies[i].level if i >= 0 else NAN
+	sample.lake_near = func(q: Vector2, radius_m: float) -> Dictionary:
+		var near := nearest_body(q * metres_per_unit, radius_m)
+		if near.is_empty():
+			return {}
+		return {"distance_m": near["distance"], "level": bodies[int(near["body"])].level}
 	sample.in_area = func(q: Vector2) -> bool: return body_at(q * metres_per_unit, false) >= 0
 	for crossing in crossings:
 		if crossing.kind == CrossingKind.BRIDGE:
@@ -345,7 +391,9 @@ func _read_crossings(water: WaterGeometry) -> void:
 		crossings.append(ford)
 
 
-func _index() -> void:
+func _index_reaches() -> void:
+	_segments = {}
+	_max_half_width = 0.0
 	for r in reaches.size():
 		var reach := reaches[r]
 		for i in reach.points.size() - 1:
@@ -362,6 +410,9 @@ func _index() -> void:
 					list.append(r)
 					list.append(i)
 					_segments[key] = list
+
+
+func _index_bodies() -> void:
 	for b in bodies.size():
 		var box := bodies[b].box
 		var c0 := _cell(box.position, BODY_CELL_M)

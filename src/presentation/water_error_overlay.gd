@@ -17,6 +17,7 @@ const COLOURS := {
 	&"width_jump": Color("#ff2d95"),
 	&"bridge_short": Color("#ffffff"),
 	&"steep_water": Color("#8e5a2b"),
+	&"orphan_end": Color("#5ac8fa"),
 }
 
 var _violations: Array[Dictionary] = []

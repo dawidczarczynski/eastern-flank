@@ -22,6 +22,9 @@ var ground := Callable()
 ## Callable(p: Vector2) -> float: the surface height in metres of the lake at `p`, NAN when `p` is
 ## not on a lake. Empty = no lakes.
 var lake_at := Callable()
+## Callable(p: Vector2, radius_m: float) -> Dictionary: the lake nearest to `p` within `radius_m`
+## metres, {distance_m (0 on it), level (metres)}, empty when none (TASK-223h). Empty = no lakes.
+var lake_near := Callable()
 ## Callable(p: Vector2) -> bool: whether `p` lies in a river area (an OSM riverbank polygon,
 ## water though it is not a lake; TASK-223d). Empty = none.
 var in_area := Callable()

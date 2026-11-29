@@ -1,10 +1,11 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## WaterNetwork (TASK-223c, ADR 0034 decisions 1, 2, 5): surface profiles that never rise and meet
 ## lakes and main rivers at one level, bed depth from the table, cut / low banks by curvature, the
 ## queries, determinism, and WaterValidator's surface rules at zero on the Suwalki data.
 
 const SURFACE_RULES: Array[StringName] = [
-	&"surface_rises", &"junction_step", &"lake_step", &"steep_water"
+	&"surface_rises", &"junction_step", &"lake_step", &"steep_water", &"orphan_end"
 ]
 
 
@@ -186,13 +187,223 @@ func test_a_lake_far_below_a_short_link_is_raised_to_the_gradient() -> void:
 	var water := _water()
 	_add_lake(water, [_square(Vector2(-200, 0), 140.0)], 100.0)
 	_add_lake(water, [_square(Vector2(345, 0), 140.0)], 90.0)
-	# Vertices every 50 m: the last in the upper lake at x = -100, the first in the lower at 250.
+	# The reach is split at the shores (TASK-223h): the link runs from x = -60 to 205.
 	_add_reach(water, _line(Vector2(-300, 0), Vector2(400, 0), 50.0))
 	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 95.0)
 	var gradient := WaterNetworkSettings.shipped().max_gradient
 	assert_eq(net.adjusted_lakes, 1)
-	assert_true(absf(net.bodies[1].level - (100.0 - gradient * 350.0)) < 1e-3)
+	assert_true(absf(net.bodies[1].level - (100.0 - gradient * 265.0)) < 1e-3)
 	_assert_never_rises(net.reaches[0], gradient)
+
+
+# --- TASK-223h: rivers join lakes ------------------------------------------------------------
+
+
+func _junctions_of(
+	net: WaterNetwork, kind: WaterNetwork.JunctionKind
+) -> Array[WaterNetwork.Junction]:
+	var out: Array[WaterNetwork.Junction] = []
+	for j in net.junctions:
+		if j.kind == kind:
+			out.append(j)
+	return out
+
+
+func _last(reach: WaterNetwork.Reach) -> Vector2:
+	return reach.points[reach.points.size() - 1]
+
+
+func test_the_lake_snap_distance_is_data() -> void:
+	var s := WaterNetworkSettings.shipped()
+	assert_eq(s.lake_snap_m, 100.0)
+	assert_eq(s.lake_snap_m, WaterValidator.LAKE_SNAP_M)
+
+
+func test_an_end_short_of_a_lake_is_extended_along_its_direction() -> void:
+	var water := _water()
+	_add_reach(water, _line(Vector2.ZERO, Vector2(1000, 0), 50.0))
+	# The shore is 80 m ahead: beyond lake_probe_m, within lake_snap_m.
+	_add_lake(water, [_square(Vector2(1250, 0), 170.0)], 95.0)
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 100.0)
+	var reach := net.reaches[0]
+	assert_true(_last(reach).distance_to(Vector2(1080, 0)) < 0.5, str(_last(reach)))
+	assert_true(absf(reach.surface[reach.points.size() - 1] - 95.0) < 1e-4)
+	assert_true(absf(reach.length() - 1080.0) < 0.5)
+	var inflows := _junctions_of(net, WaterNetwork.JunctionKind.INFLOW)
+	assert_eq(inflows.size(), 1)
+	assert_eq(inflows[0].other, 0)
+	assert_true(absf(inflows[0].level - 95.0) < 1e-4)
+	assert_eq(_surface_violations(net, MapScale.DEFAULT_METRES_PER_UNIT)[&"orphan_end"], 0)
+
+
+func test_an_end_beside_a_lake_takes_the_shortest_path_to_the_shore() -> void:
+	var water := _water()
+	_add_reach(water, _line(Vector2.ZERO, Vector2(1000, 0), 50.0))
+	# Straight ahead misses the lake; its shore is 90 m to the side (z = 90).
+	_add_lake(water, [_square(Vector2(1000, 150), 60.0)], 95.0)
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 100.0)
+	var reach := net.reaches[0]
+	assert_true(_last(reach).distance_to(Vector2(1000, 90)) < 0.5, str(_last(reach)))
+	assert_true(absf(reach.surface[reach.points.size() - 1] - 95.0) < 1e-4)
+	assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.INFLOW).size(), 1)
+
+
+func test_a_start_short_of_a_lake_becomes_an_outflow_at_its_level() -> void:
+	var water := _water()
+	_add_lake(water, [_square(Vector2(-250, 0), 170.0)], 104.0)
+	_add_reach(water, _line(Vector2.ZERO, Vector2(2000, 0), 50.0))
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 100.0)
+	var reach := net.reaches[0]
+	assert_true(reach.points[0].distance_to(Vector2(-80, 0)) < 0.5, str(reach.points[0]))
+	assert_true(absf(reach.surface[0] - 104.0) < 1e-4)
+	var outflows := _junctions_of(net, WaterNetwork.JunctionKind.OUTFLOW)
+	assert_eq(outflows.size(), 1)
+	assert_true(outflows[0].at_start)
+	_assert_never_rises(reach, WaterNetworkSettings.shipped().max_gradient)
+
+
+func test_an_end_farther_than_lake_snap_m_is_left_alone() -> void:
+	var water := _water()
+	_add_reach(water, _line(Vector2.ZERO, Vector2(1000, 0), 50.0))
+	_add_lake(water, [_square(Vector2(1300, 0), 170.0)], 95.0)  # shore 130 m ahead
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 100.0)
+	assert_eq(_last(net.reaches[0]), Vector2(1000, 0))
+	assert_eq(net.junctions.size(), 0)
+
+
+func test_a_confluence_wins_over_a_lake_nearby() -> void:
+	var water := _water()
+	_add_reach(water, _line(Vector2(1000, -1000), Vector2(1000, 0), 50.0), 5.0)
+	_add_reach(water, _line(Vector2.ZERO, Vector2(3000, 0), 50.0), 30.0)
+	_add_lake(water, [_square(Vector2(1000, 120), 50.0)], 90.0)  # shore 70 m past the mouth
+	var net := WaterNetwork.build(water, func(p: Vector2) -> float: return 100.0 - 0.002 * p.x)
+	assert_eq(_last(net.reaches[0]), Vector2(1000, 0))
+	assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.INFLOW).size(), 0)
+	assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.CONFLUENCE).size(), 1)
+
+
+func test_a_reach_across_a_lake_is_split_at_the_shores() -> void:
+	var lake := _square(Vector2(1000, 0), 200.0)
+	# With a vertex inside the lake, and as one straight segment across it.
+	for step: float in [500.0, 2000.0]:
+		var water := _water()
+		_add_lake(water, [lake], 95.0)
+		_add_reach(water, _line(Vector2.ZERO, Vector2(2000, 0), step))
+		var net := WaterNetwork.build(water, func(p: Vector2) -> float: return 100.0 - 0.002 * p.x)
+		assert_eq(net.reaches.size(), 2, "step %.0f" % step)
+		var up := net.reaches[0]
+		var down := net.reaches[1]
+		assert_true(_last(up).distance_to(Vector2(800, 0)) < 0.01, str(_last(up)))
+		assert_true(down.points[0].distance_to(Vector2(1200, 0)) < 0.01, str(down.points[0]))
+		assert_true(absf(up.surface[up.points.size() - 1] - 95.0) < 1e-4)
+		assert_true(absf(down.surface[0] - 95.0) < 1e-4)
+		for reach in net.reaches:
+			for i in reach.points.size() - 1:
+				var mid := reach.points[i].lerp(reach.points[i + 1], 0.5)
+				assert_eq(net.body_at(mid, true), -1, "a reach segment inside the lake")
+		assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.INFLOW).size(), 1)
+		assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.OUTFLOW).size(), 1)
+		assert_eq(net.surface_at(Vector2(1000, 0)), 95.0)
+		var counts := _surface_violations(net, MapScale.DEFAULT_METRES_PER_UNIT)
+		for rule: StringName in counts:
+			assert_eq(counts[rule], 0, rule)
+
+
+## A lake drained by a stream into a main river that lies higher than the lake's (rough) level.
+func _drained_lake(level: float) -> WaterNetwork:
+	var water := _water()
+	_add_reach(water, _line(Vector2(0, 500), Vector2(3000, 500), 50.0), 30.0)
+	_add_lake(water, [_square(Vector2(1000, -300), 100.0)], level)
+	_add_reach(water, _line(Vector2(1000, -190), Vector2(1000, 500), 50.0), 3.0)
+	return WaterNetwork.build(water, func(p: Vector2) -> float: return 105.0 - 0.0005 * p.x)
+
+
+func test_a_lake_below_the_river_its_outflow_joins_is_raised_to_it() -> void:
+	var net := _drained_lake(101.0)
+	var outflow := net.reaches[1]
+	assert_true(net.bodies[0].level > 104.0, "lake at %.2f" % net.bodies[0].level)
+	assert_true(absf(outflow.surface[0] - net.bodies[0].level) < 1e-3)
+	assert_true(net.adjusted_lakes >= 1)
+	assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.OUTFLOW).size(), 1)
+	var counts := _surface_violations(net, MapScale.DEFAULT_METRES_PER_UNIT)
+	for rule: StringName in counts:
+		assert_eq(counts[rule], 0, rule)
+
+
+func test_a_lake_far_below_its_outflow_is_not_raised_but_reported() -> void:
+	var s := WaterNetworkSettings.shipped()
+	var low := 104.5 - s.max_lake_raise_m - 2.0
+	var net := _drained_lake(low)
+	assert_eq(net.bodies[0].level, low)
+	assert_eq(_surface_violations(net, MapScale.DEFAULT_METRES_PER_UNIT)[&"orphan_end"], 1)
+
+
+func test_a_short_dry_step_out_of_the_same_lake_is_no_reach() -> void:
+	var water := _water()
+	# A lake with a 6 m notch in its south shore at x = 1000: the line leaves the water for 6 m.
+	var ring := PackedVector2Array(
+		[
+			Vector2(600, -200),
+			Vector2(600, 200),
+			Vector2(1400, 200),
+			Vector2(1400, -200),
+			Vector2(1003, -200),
+			Vector2(1003, 10),
+			Vector2(997, 10),
+			Vector2(997, -200),
+		]
+	)
+	_add_lake(water, [ring], 95.0)
+	_add_reach(water, _line(Vector2(0, 0), Vector2(2000, 0), 100.0))
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 100.0)
+	assert_eq(net.reaches.size(), 2)
+	assert_eq(net.junctions.size(), 2)
+
+
+func test_a_short_link_between_two_reaches_continues_the_upper_one() -> void:
+	var water := _water()
+	# The upper river flows into a 6 m link (another class in OSM), which flows into the lower one:
+	# the link's start is fed by the upper river, it does not leave the lower one.
+	_add_reach(water, _line(Vector2.ZERO, Vector2(1000, 0), 50.0))
+	_add_reach(water, PackedVector2Array([Vector2(1000, 0), Vector2(1006, 0)]))
+	_add_reach(water, _line(Vector2(1006, 0), Vector2(2000, 0), 50.0))
+	var net := WaterNetwork.build(water, func(p: Vector2) -> float: return 100.0 - 0.002 * p.x)
+	var pairs := []
+	for j in net.junctions:
+		pairs.append([j.reach, j.other, j.at_start])
+	pairs.sort()
+	assert_eq(pairs, [[0, 1, false], [1, 2, false]])
+
+
+func test_a_ditch_between_two_rivers_that_would_rise_splits_the_step() -> void:
+	var water := _water()
+	_add_reach(water, _line(Vector2.ZERO, Vector2(3000, 0), 50.0), 20.0)
+	_add_reach(water, _line(Vector2(0, -100), Vector2(3000, -100), 50.0), 20.0)
+	# A ditch from the lower river to the one 0.16 m higher: its end gives way by link_step_m.
+	_add_reach(water, _line(Vector2(1000, 0), Vector2(1000, -100), 25.0), 2.0)
+	var dem := func(p: Vector2) -> float:
+		return 100.0 - 0.002 * p.x + (0.16 if p.y < -50.0 else 0.0)
+	var net := WaterNetwork.build(water, dem)
+	var ditch := net.reaches[2]
+	var low := float(net.nearest_reach(Vector2(1000, 0), 1.0, 2)["surface"])
+	var high := float(net.nearest_reach(Vector2(1000, -100), 1.0, 2)["surface"])
+	assert_true(high - low > 0.15, "the rivers %.3f / %.3f" % [low, high])
+	var step := WaterNetworkSettings.shipped().link_step_m
+	assert_true(step < WaterValidator.JUNCTION_STEP_M)
+	var end := ditch.surface[ditch.points.size() - 1]
+	assert_true(absf(end - (high - step)) < 1e-3, "end %.3f" % end)
+	assert_true(absf(ditch.surface[0] - end) < 1e-3)
+	_assert_never_rises(ditch, 1.0)
+
+
+func test_a_reach_wholly_inside_a_lake_is_dropped() -> void:
+	var water := _water()
+	_add_lake(water, [_square(Vector2(1000, 0), 400.0)], 95.0)
+	_add_reach(water, _line(Vector2(800, 0), Vector2(1200, 0), 50.0))
+	_add_reach(water, _line(Vector2(0, 1000), Vector2(2000, 1000), 50.0))
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 100.0)
+	assert_eq(net.reaches.size(), 1)
+	assert_eq(net.reaches[0].points[0], Vector2(0, 1000))
 
 
 func test_the_outer_bank_of_a_bend_is_a_cut_bank() -> void:
