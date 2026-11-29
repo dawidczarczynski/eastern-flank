@@ -17,7 +17,19 @@ extends RefCounted
 ## inputs) with synthetic inputs (tests). Pure and deterministic: the same inputs give the same
 ## bytes.
 
-enum Habitat { MEADOW = 0, FIELD_EDGE = 1, HEATH = 2, BANK = 3, HEDGE = 4, KEEP_OFF = 255 }
+## RIPARIAN_* are the zones of the belt along real water (RiparianBelt, TASK-223g), the nearest to
+## the water the largest code so that it wins where two belts overlap.
+enum Habitat {
+	MEADOW = 0,
+	FIELD_EDGE = 1,
+	HEATH = 2,
+	BANK = 3,
+	HEDGE = 4,
+	RIPARIAN_OUTER = 5,
+	RIPARIAN_MID = 6,
+	RIPARIAN_NEAR = 7,
+	KEEP_OFF = 255
+}
 
 ## Flags on a habitat code (not on KEEP_OFF) from the land-cover raster: no real parcel
 ## (RealParcels, the parcel texel's blue > 0) lies here (CoverLook.allows_parcel: forest, water,
@@ -36,6 +48,13 @@ const FOREST_BLUR := 4
 ## Bands beyond a ribbon's clearance: the roadside scrub strip and the river bank.
 const ROADSIDE_M := 6.0
 const BANK_M := 15.0
+## Belt blocks (texels per side) the parcel clipping visits.
+const BELT_BLOCK := 16
+## Keep-off radius around a data bridge beyond half its length (metres).
+const BRIDGE_MARGIN_M := 3.0
+## Half a texel's diagonal, in texels: how far from the water a texel centre may be and the
+## texel still touch it.
+const WATER_PAD_TEXELS := 0.71
 
 var area := Rect2()
 ## Texels per world unit.
@@ -46,15 +65,25 @@ var _forest := PackedByteArray()
 var _habitat_image: Image
 var _forest_image: Image
 var _textures: Array[ImageTexture] = []
+## 1 per BELT_BLOCK block that holds a belt texel (clear_parcels visits only those).
+var _belt_blocks := PackedByteArray()
+var _belt_stride := 0
 
 
 ## The masks of a map over `rect` (world units): ribbons from `grid`'s links, the forest stand of
 ## `fill` (or none), land cover from `land_cover` (a raster, or the hex types), hedges from
 ## `parcels` (the hedged balks of the strip parcels and the real parcels' hedge lines).
 static func from_map(
-	grid: HexGrid, rect: Rect2, fill: ForestFill, land_cover: LandCover, parcels: ParcelMap
+	grid: HexGrid,
+	rect: Rect2,
+	fill: ForestFill,
+	land_cover: LandCover,
+	parcels: ParcelMap,
+	water: WaterNetwork = null
 ) -> VegetationMasks:
 	var inputs := {"grid": grid, "cover": land_cover}
+	if water != null:
+		inputs["water"] = water
 	if fill != null:
 		inputs["forest"] = fill.mask_image()
 		inputs["forest_area"] = fill.area
@@ -81,8 +110,12 @@ static func complete(
 
 ## The land cover and the ribbons of a map painted into a masks object (no forest, no hedges yet);
 ## pass it to `complete`. Pure, safe on a worker thread once the ribbon caches are filled.
-static func make_base(grid: HexGrid, rect: Rect2, land_cover: LandCover) -> VegetationMasks:
+static func make_base(
+	grid: HexGrid, rect: Rect2, land_cover: LandCover, water: WaterNetwork = null
+) -> VegetationMasks:
 	var inputs := {"grid": grid, "cover": land_cover}
+	if water != null:
+		inputs["water"] = water
 	inputs.merge(_ribbon_inputs(grid))
 	var masks := VegetationMasks.new()
 	masks._paint_base(rect, inputs)
@@ -111,7 +144,9 @@ static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
 ##   "roads", "rivers": Array of [PackedVector2Array line, PackedFloat32Array half widths]
 ##            (world units, FeatureRibbonPlanner.lines / half_widths);
 ##   "hedges": Array[PackedVector2Array] (world units);
-##   "clearance": world units kept off beyond a ribbon's half width (FeatureRibbonPlanner).
+##   "clearance": world units kept off beyond a ribbon's half width (FeatureRibbonPlanner);
+##   "water": a WaterNetwork (metres): its water is keep-off, the riparian belt (RiparianBelt) is
+##            painted along it and the hex-line "rivers" are dropped.
 static func build(rect: Rect2, inputs: Dictionary) -> VegetationMasks:
 	var masks := VegetationMasks.new()
 	masks._build(rect, inputs)
@@ -143,8 +178,14 @@ func _paint_base(rect: Rect2, inputs: Dictionary) -> void:
 			clearance + roadside,
 			Habitat.FIELD_EDGE
 		)
-	for entry: Array in inputs.get("rivers", []):
-		_paint_line(entry[0], entry[1], clearance, Habitat.KEEP_OFF, clearance + bank, Habitat.BANK)
+	var water: WaterNetwork = inputs.get("water")
+	if water != null:
+		_paint_water(water)
+	else:
+		for entry: Array in inputs.get("rivers", []):
+			_paint_line(
+				entry[0], entry[1], clearance, Habitat.KEEP_OFF, clearance + bank, Habitat.BANK
+			)
 
 
 ## The hedges, the images and the forest stand (what is left once the base is painted).
@@ -294,6 +335,162 @@ func _paint_segment(
 				_habitat[row + px] = paint(_habitat[row + px], near_code)
 			elif d < far_squared:
 				_habitat[row + px] = paint(_habitat[row + px], far_code)
+
+
+## The water of `net` (metres): keep-off over the channels, the water polygons and the data
+## bridges, and the riparian belt (RiparianBelt) round the channels and shores.
+func _paint_water(net: WaterNetwork) -> void:
+	_belt_stride = ceili(float(size.x) / BELT_BLOCK)
+	_belt_blocks.resize(_belt_stride * ceili(float(size.y) / BELT_BLOCK))
+	var mpu := MapScale.metres_per_unit
+	var inside := area.grow(MapScale.to_units(RiparianBelt.RIVER_M.y + 100.0))
+	for reach in net.reaches:
+		var kind := RiparianBelt.kind_of_reach(reach.reach_class)
+		for i in reach.points.size() - 1:
+			var a := reach.points[i] / mpu
+			var b := reach.points[i + 1] / mpu
+			if not inside.has_point((a + b) * 0.5):
+				continue
+			var half_a := reach.width[i] * 0.5 / mpu
+			var half_b := reach.width[i + 1] * 0.5 / mpu
+			var width_m := maxf(reach.width[i], reach.width[i + 1])
+			_paint_water_segment(a, b, half_a, half_b, kind, width_m)
+	for body in net.bodies:
+		var kind := (
+			RiparianBelt.Kind.LAKE
+			if body.kind == WaterGeometry.PolygonKind.STILL
+			else RiparianBelt.Kind.RIVER
+		)
+		_fill_body(body, mpu)
+		for ring in body.rings:
+			var n := ring.size()
+			for i in n:
+				var a := ring[i] / mpu
+				var b := ring[(i + 1) % n] / mpu
+				if inside.has_point((a + b) * 0.5):
+					_paint_water_segment(a, b, 0.0, 0.0, kind, RiparianBelt.AREA_WIDTH_M)
+	for crossing in net.crossings:
+		if crossing.kind == WaterNetwork.CrossingKind.BRIDGE:
+			var r := MapScale.to_units(maxf(crossing.length_m * 0.5, 6.0) + BRIDGE_MARGIN_M)
+			var c: Vector2 = crossing.position / mpu
+			_paint_segment(c, c, r, Habitat.KEEP_OFF, r, Habitat.KEEP_OFF)
+
+
+## One piece of water (a reach segment with half widths `half_a` / `half_b` world units, or a
+## shore edge with 0): keep-off inside the half width, the belt zones beyond it.
+func _paint_water_segment(
+	a: Vector2, b: Vector2, half_a: float, half_b: float, kind: RiparianBelt.Kind, width_m: float
+) -> void:
+	var mpu := MapScale.metres_per_unit
+	var mid := (a + b) * 0.5 * mpu
+	var n := RiparianBelt.noise(mid.x, mid.y)
+	var belt_m := RiparianBelt.width_m(kind, width_m, n)
+	var belt_field_m := RiparianBelt.width_m(kind, width_m, n, true)
+	var belt := belt_m / mpu
+	var far := maxf(half_a, half_b) + belt + WATER_PAD_TEXELS / per_unit
+	var lo := ((a.min(b) - Vector2.ONE * far - area.position) * per_unit).floor()
+	var hi := ((a.max(b) + Vector2.ONE * far - area.position) * per_unit).ceil()
+	var x0 := maxi(int(lo.x), 0)
+	var z0 := maxi(int(lo.y), 0)
+	var x1 := mini(int(hi.x), size.x - 1)
+	var z1 := mini(int(hi.y), size.y - 1)
+	var ab := b - a
+	var length_squared := ab.length_squared()
+	var half_diff := half_b - half_a
+	# A texel is keep-off when its centre is within half its diagonal of the water, so that no
+	# point of a texel that touches the water is left to the plants; the belt starts there.
+	var pad := WATER_PAD_TEXELS / per_unit
+	for pz in range(z0, z1 + 1):
+		var cz := area.position.y + (pz + 0.5) / per_unit
+		var row := pz * size.x
+		for px in range(x0, x1 + 1):
+			var c := Vector2(area.position.x + (px + 0.5) / per_unit, cz)
+			var t := 0.0
+			if length_squared > 0.0:
+				t = clampf((c - a).dot(ab) / length_squared, 0.0, 1.0)
+			var edge := c.distance_to(a + ab * t) - (half_a + half_diff * t) - pad
+			if edge < 0.0:
+				_habitat[row + px] = Habitat.KEEP_OFF
+			elif edge < belt:
+				var old := _habitat[row + px]
+				if old == Habitat.KEEP_OFF:
+					continue
+				var width := belt_field_m if (old & NO_STRIP_PARCEL) == 0 else belt_m
+				var zone := RiparianBelt.zone_of(edge * mpu, width)
+				if zone != RiparianBelt.Zone.NONE:
+					_habitat[row + px] = paint(old, Habitat.RIPARIAN_OUTER - 1 + zone)
+					_belt_blocks[(pz / BELT_BLOCK) * _belt_stride + px / BELT_BLOCK] = 1
+
+
+## Keep-off over the texels inside a water polygon (even-odd over its rings, so islands stay),
+## scan line by scan line.
+func _fill_body(body: WaterNetwork.Body, mpu: float) -> void:
+	var rows: Array[PackedFloat32Array] = []
+	rows.resize(size.y)
+	for ring in body.rings:
+		var count := ring.size()
+		for i in count:
+			var a := ring[i] / mpu
+			var b := ring[(i + 1) % count] / mpu
+			if a.y == b.y:
+				continue
+			var first := maxi(0, floori((minf(a.y, b.y) - area.position.y) * per_unit - 0.5))
+			var last := mini(size.y - 1, ceili((maxf(a.y, b.y) - area.position.y) * per_unit))
+			for pz in range(first, last + 1):
+				var cz := area.position.y + (pz + 0.5) / per_unit
+				if (a.y > cz) != (b.y > cz):
+					rows[pz].append(a.x + (cz - a.y) / (b.y - a.y) * (b.x - a.x))
+	for pz in size.y:
+		var xs := rows[pz]
+		if xs.size() < 2:
+			continue
+		xs.sort()
+		for k in range(0, xs.size() - 1, 2):
+			var x0 := maxi(0, ceili((xs[k] - area.position.x) * per_unit - 0.5))
+			var x1 := mini(size.x - 1, ceili((xs[k + 1] - area.position.x) * per_unit - 0.5) - 1)
+			for px in range(x0, x1 + 1):
+				_habitat[pz * size.x + px] = Habitat.KEEP_OFF
+
+
+## Erases the parcels (`parcels`, ParcelMap) under the riparian belt: fields end at its outer edge
+## (the texels' parcel flags tell where the land cover can carry a parcel at all). Only blocks that
+## hold belt texels are visited. Call once after the parcels are baked, before they are drawn.
+func clear_parcels(parcels: ParcelMap) -> int:
+	if parcels == null or _belt_blocks.is_empty():
+		return 0
+	var scale_m := MapScale.metres_per_unit
+	var mpp := parcels.metres_per_pixel
+	var texel := Vector2.ONE / per_unit
+	var whole := Rect2i(Vector2i.ZERO, parcels.size_px())
+	var origin := parcels.origin_m
+	var cleared := 0
+	var both := NO_REAL_PARCEL | NO_STRIP_PARCEL
+	var blocks_x := _belt_stride
+	for block in _belt_blocks.size():
+		if _belt_blocks[block] == 0:
+			continue
+		var x0 := (block % blocks_x) * BELT_BLOCK
+		var z0 := (block / blocks_x) * BELT_BLOCK
+		for pz in range(z0, mini(z0 + BELT_BLOCK, size.y)):
+			for px in range(x0, mini(x0 + BELT_BLOCK, size.x)):
+				var value := _habitat[pz * size.x + px]
+				if value == Habitat.KEEP_OFF or (value & both) == both:
+					continue
+				var code := value & CODE_MASK
+				if code < Habitat.RIPARIAN_OUTER or code > Habitat.RIPARIAN_NEAR:
+					continue
+				var corner := Vector2(
+					area.position.x + float(px) / per_unit, area.position.y + float(pz) / per_unit
+				)
+				# The pixels the texel covers; a sliver of float noise is not a pixel.
+				var slack := Vector2.ONE * 0.001
+				var first := Vector2i((((corner * scale_m - origin) / mpp) + slack).floor())
+				var end := Vector2i(((((corner + texel) * scale_m - origin) / mpp) - slack).ceil())
+				var rect := Rect2i(first, end - first).intersection(whole)
+				if rect.has_area():
+					parcels.image.fill_rect(rect, Color(0.0, 0.0, 0.0))
+					cleared += 1
+	return cleared
 
 
 ## The forest stand on the texels (nearest), averaged over FOREST_BLUR-texel blocks and

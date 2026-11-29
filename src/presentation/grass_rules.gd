@@ -43,6 +43,8 @@ const PART_SCALE := 3
 const PART_YAW := 4
 const PART_TINT := 5
 const PART_REED := 6
+## Reeds of the riparian belt stand on ground no steeper than this (tan 10 degrees).
+const REED_MAX_SLOPE := 0.176
 const PART_FLOWER := 7
 const PART_FLOWER_HEIGHT := 8
 const PART_FLOWER_ROLL := 9
@@ -61,7 +63,7 @@ const MAX_GROUPS := 8
 ## Chance of a cell to hold a clump, per ShrubRules.Habitat (NONE, forest edge, hedge, bank, heath,
 ## field edge, meadow): 156 cells per 100 m² at 0.8 m, so 110-156 clumps per 100 m² before the
 ## bare patches.
-const HABITAT_CHANCE: Array[float] = [0.0, 0.7, 0.8, 1.0, 0.7, 0.9, 1.0]
+const HABITAT_CHANCE: Array[float] = [0.0, 0.7, 0.8, 1.0, 0.7, 0.9, 1.0, 0.9, 0.9, 1.0]
 
 ## Grid spacing (world units).
 var spacing := 1.0
@@ -274,10 +276,11 @@ func cell_clump(cell: Vector2i) -> Dictionary:
 	var y: float = _lattice.call(p.x, p.y)
 	if y <= TerrainSurface.WATER_SURFACE + GrassPlanner.SHORE_BAND:
 		return {}
-	if lattice_slope(p) > GrassPlanner.MAX_SLOPE:
+	var slope := lattice_slope(p)
+	if slope > GrassPlanner.MAX_SLOPE:
 		return {}
 	var dry := dry_k(p)
-	var kind := pick_kind(habitat, p, h, dry, bare)
+	var kind := pick_kind(habitat, p, h, dry, bare, slope)
 	var group := -1
 	var height := kind_height(kind, h)
 	var flower_color := Color.WHITE
@@ -304,10 +307,14 @@ func cell_clump(cell: Vector2i) -> Dictionary:
 ## The kind of the clump of a cell with value hash `h` (GrassPlanner.pick_kind's order): reeds on
 ## banks, flowers in clusters on open meadow, dry stalks, nettle on forest edges, tall patches,
 ## otherwise short.
-func pick_kind(habitat: int, p: Vector2, h: int, dry: float, bare: float) -> Kind:
+func pick_kind(
+	habitat: int, p: Vector2, h: int, dry: float, bare: float, slope: float = 0.0
+) -> Kind:
 	var in_edge := habitat == ShrubRules.Habitat.FOREST_EDGE
-	if habitat == ShrubRules.Habitat.BANK:
-		if VegetationHash.unit(h, PART_REED) < float(_meadow["bank_reeds"]):
+	if habitat == ShrubRules.Habitat.BANK or habitat == ShrubRules.Habitat.RIPARIAN_NEAR:
+		# Reeds on the flat wet banks only (the riparian belt's water-side zone).
+		var flat := habitat == ShrubRules.Habitat.BANK or slope <= REED_MAX_SLOPE
+		if flat and VegetationHash.unit(h, PART_REED) < float(_meadow["bank_reeds"]):
 			return Kind.REED
 	elif habitat == ShrubRules.Habitat.MEADOW and bare < 0.5 and _flower_share > 0.0:
 		if VegetationHash.unit(h, PART_FLOWER) < _flower_share * flower_k(p):

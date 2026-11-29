@@ -244,6 +244,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RangeText` – Weapon ranges as player text (TASK-131b): metres below 1 km, one-decimal km up to 10 km, (`range_text.gd`)
 - `RealParcels` – The real field parcels of an imported map (TASK-215b, ADR 0032) as the view draws them: t… (`real_parcels.gd`)
 - `RealScaleVegetation` – MapView's real-scale vegetation (TASK-135, ADR 0026; `true` VisualScale preset only): the… (`real_scale_vegetation.gd`)
+- `RiparianBelt` – The rules of the riparian belt (TASK-223g, ADR 0034 decision 4): the strip of willows, al… (`riparian_belt.gd`)
 - `RiparianPlanner` – Riparian vegetation along rivers (TASK-108c follow-up): a patchy belt of shrubs close to… (`riparian_planner.gd`)
 - `RiverShape` – The shape of a river ribbon (TASK-108c), split from FeatureRibbonPlanner: the cross-secti… (`river_shape.gd`)
 - `RocketVolley` – Ripple salvo of a rocket launcher (TASK-011, TASK-074): one rocket per tube leaves its mo… (`rocket_volley.gd`)

@@ -291,6 +291,7 @@ func build(grid: HexGrid) -> void:
 	if bake_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(bake_task)
 	_parcels = baked[0]
+	_vegetation.clip_parcels(_parcels)
 	TerrainGround.set_parcels(_terrain_material(), _parcels, quality)
 	_trees.clear()
 	_foliage = null

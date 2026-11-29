@@ -22,6 +22,7 @@ const int GRASS_PART_SCALE = 3;
 const int GRASS_PART_YAW = 4;
 const int GRASS_PART_TINT = 5;
 const int GRASS_PART_REED = 6;
+const float GRASS_REED_MAX_SLOPE = 0.176;
 const int GRASS_PART_FLOWER = 7;
 const int GRASS_PART_FLOWER_HEIGHT = 8;
 const int GRASS_PART_FLOWER_ROLL = 9;
@@ -58,7 +59,7 @@ uniform float flower_share;
 uniform float max_slope;
 uniform float shore_height;
 // Chance of a cell per ShrubRules.Habitat.
-uniform float grass_chance[7];
+uniform float grass_chance[10];
 uniform float bare_thinning;
 uniform float dry_stalk_share;
 uniform float nettle_share;
@@ -138,10 +139,11 @@ int grass_flower_group(vec2 p, float roll) {
 }
 
 // GrassRules.pick_kind
-int grass_pick_kind(int habitat_kind, vec2 p, uint h, float dry, float bare) {
+int grass_pick_kind(int habitat_kind, vec2 p, uint h, float dry, float bare, float slope) {
 	bool in_edge = habitat_kind == SHRUB_FOREST_EDGE;
-	if (habitat_kind == SHRUB_BANK) {
-		if (veg_unit(h, GRASS_PART_REED) < bank_reeds) {
+	if (habitat_kind == SHRUB_BANK || habitat_kind == SHRUB_RIPARIAN_NEAR) {
+		bool level = habitat_kind == SHRUB_BANK || slope <= GRASS_REED_MAX_SLOPE;
+		if (level && veg_unit(h, GRASS_PART_REED) < bank_reeds) {
 			return GRASS_REED;
 		}
 	} else if (habitat_kind == SHRUB_MEADOW && bare < 0.5 && flower_share > 0.0) {
@@ -203,11 +205,12 @@ bool grass_at(
 	if (ground <= shore_height) {
 		return false;
 	}
-	if (grass_lattice_slope(p) > max_slope) {
+	float slope = grass_lattice_slope(p);
+	if (slope > max_slope) {
 		return false;
 	}
 	dry = smoothstep(GRASS_DRY_FROM, GRASS_DRY_TO, grass_fbm(p, dry_wavelength, GRASS_DRY_SALT));
-	kind = grass_pick_kind(habitat_kind, p, h, dry, bare);
+	kind = grass_pick_kind(habitat_kind, p, h, dry, bare, slope);
 	height = kind_height[kind];
 	if (kind == GRASS_FLOWER) {
 		height = mix(flower_height.x, flower_height.y, veg_unit(h, GRASS_PART_FLOWER_HEIGHT));

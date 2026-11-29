@@ -46,6 +46,9 @@ const int SHRUB_CODE_FIELD_EDGE = 1;
 const int SHRUB_CODE_HEATH = 2;
 const int SHRUB_CODE_BANK = 3;
 const int SHRUB_CODE_HEDGE = 4;
+const int SHRUB_CODE_RIPARIAN_OUTER = 5;
+const int SHRUB_CODE_RIPARIAN_MID = 6;
+const int SHRUB_CODE_RIPARIAN_NEAR = 7;
 const int SHRUB_CODE_KEEP_OFF = 255;
 // ShrubRules.Habitat
 const int SHRUB_NONE = 0;
@@ -55,6 +58,9 @@ const int SHRUB_BANK = 3;
 const int SHRUB_HEATH = 4;
 const int SHRUB_FIELD_EDGE = 5;
 const int SHRUB_MEADOW = 6;
+const int SHRUB_RIPARIAN_OUTER = 7;
+const int SHRUB_RIPARIAN_MID = 8;
+const int SHRUB_RIPARIAN_NEAR = 9;
 
 // Every uniform below is set by ShrubRules.bind / VegetationMasks.bind / ShrubField.
 uniform uint shrub_seed;
@@ -64,12 +70,14 @@ uniform float parcel_strip;
 uniform float near_chunk;
 uniform float min_ground;
 uniform float metres_per_unit;
-uniform float habitat_chance[7];
-uniform vec4 kind_shares[7];
+uniform float habitat_chance[10];
+uniform vec4 kind_shares[10];
+// The shares of the alder and the tall willow per habitat (ShrubRules.TREE_SHARES).
+uniform vec2 tree_shares[10];
 // Height range (world units) and crown width over height per kind; linear leaf colour per kind.
-uniform vec2 kind_heights[4];
-uniform float kind_width_share[4];
-uniform vec3 kind_colors[4];
+uniform vec2 kind_heights[6];
+uniform float kind_width_share[6];
+uniform vec3 kind_colors[6];
 uniform sampler2D habitat : filter_nearest, repeat_disable;
 uniform sampler2D forest_edge : filter_nearest, repeat_disable;
 // The masks' area (x0, z0, x1, z1) and texels per unit.
@@ -197,6 +205,9 @@ int shrub_habitat(vec2 p) {
 	if (code == SHRUB_CODE_HEATH) {
 		return SHRUB_HEATH;
 	}
+	if (code >= SHRUB_CODE_RIPARIAN_OUTER && code <= SHRUB_CODE_RIPARIAN_NEAR) {
+		return SHRUB_RIPARIAN_OUTER + (code - SHRUB_CODE_RIPARIAN_OUTER);
+	}
 	if (field_edge || code == SHRUB_CODE_FIELD_EDGE) {
 		return SHRUB_FIELD_EDGE;
 	}
@@ -230,6 +241,19 @@ int shrub_pick_kind(int kind_of_habitat, float roll) {
 	acc += shares.z;
 	if (roll < acc) {
 		return 2;
+	}
+	acc += shares.w;
+	if (roll < acc) {
+		return 3;
+	}
+	vec2 trees = tree_shares[kind_of_habitat];
+	acc += trees.x;
+	if (roll < acc) {
+		return 4;
+	}
+	acc += trees.y;
+	if (roll < acc) {
+		return 5;
 	}
 	return 3;
 }

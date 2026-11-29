@@ -124,11 +124,21 @@ func prepare(grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: b
 		"Forest shell"
 	)
 	var cover: LandCover = look.cover if look != null else null
+	var water: WaterTerrain = lattice.water()
+	var network: WaterNetwork = water.network if water != null else null
 	_shrub_base = WorkerJob.start(
-		func() -> VegetationMasks: return VegetationMasks.make_base(grid, rect, cover),
+		func() -> VegetationMasks: return VegetationMasks.make_base(grid, rect, cover, network),
 		true,
 		"Shrub masks"
 	)
+
+
+## Fields end at the riparian belt (TASK-223g): erases `parcels` under the belt the shrub masks
+## paint along the real water. Waits for the base masks (a worker job started by prepare); a no-op
+## without them (no real water, or no worker pass). Call once, before the parcels are drawn.
+func clip_parcels(parcels: ParcelMap) -> void:
+	if _shrub_base != null and _shrub_base.result() is VegetationMasks:
+		(_shrub_base.result() as VegetationMasks).clear_parcels(parcels)
 
 
 ## The forest of `grid` (or of the land-cover `look`, TASK-108g) over `rect`; returns the canopy
@@ -192,7 +202,16 @@ func build_shrubs(
 		return
 	var ready: VegetationMasks = _shrub_masks.result() if _shrub_masks != null else null
 	shrubs.setup(
-		grid, lattice, seed_value, rect, parcels, land_cover, forest.fill(), quality, ready
+		grid,
+		lattice,
+		seed_value,
+		rect,
+		parcels,
+		land_cover,
+		forest.fill(),
+		quality,
+		ready,
+		lattice.water().network if lattice.water() != null else null
 	)
 	shrubs.use_near_heights(_near_window(lattice))
 	chunks.register(shrubs.near_layer())

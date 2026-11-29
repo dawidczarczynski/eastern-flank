@@ -65,3 +65,7 @@ Order: 223a and 223b in parallel → 223c → 223d → 223e → 223g; 223f after
 5. TASK-223e: Rendering: per-body water meshes, bank materials, bridges.
 6. TASK-223f: Crossing rules (GDD by the game-designer, then implementation) – after TASK-208 (ADR 0029).
 7. TASK-223g: Riparian belt and details.
+
+## Addendum (TASK-223g): the riparian belt
+
+The belt of decision 4 is three new habitat codes in `VegetationMasks` (`RIPARIAN_OUTER / MID / NEAR`, painted from the `WaterNetwork` by `RiparianBelt`'s width rules: stream 5-10 m, river 15-40 m, lake 10-25 m, half along fields, none through built-up land) read by the existing GPU shrub and grass layers of ADR 0033 - two new shrub kinds (alder, tall willow, drawn with the alder tree model), no new layer and no CPU plan. Water texels (channels, polygons by scan line, data bridges) are keep-off with a half-texel-diagonal pad, and the ParcelMap pixels under the belt are erased so fields end at its outer edge. Texel size (4 m) sets the resolution of the belt edge.

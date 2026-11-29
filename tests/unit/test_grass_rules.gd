@@ -343,6 +343,7 @@ func test_the_include_carries_the_grass_rules_constants() -> void:
 		"GRASS_PART_YAW": GrassRules.PART_YAW,
 		"GRASS_PART_TINT": GrassRules.PART_TINT,
 		"GRASS_PART_REED": GrassRules.PART_REED,
+		"GRASS_REED_MAX_SLOPE": GrassRules.REED_MAX_SLOPE,
 		"GRASS_PART_FLOWER": GrassRules.PART_FLOWER,
 		"GRASS_PART_FLOWER_HEIGHT": GrassRules.PART_FLOWER_HEIGHT,
 		"GRASS_PART_FLOWER_ROLL": GrassRules.PART_FLOWER_ROLL,

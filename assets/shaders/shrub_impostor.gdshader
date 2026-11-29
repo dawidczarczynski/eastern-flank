@@ -20,9 +20,9 @@ instance uniform vec4 cells;
 // scale 1, atlas row, quad width per unit of crown width); the linear leaf colour each source's
 // picture was baked in; the hand-over and far ends (camera distances, world units); the sink;
 // burnt circles.
-uniform int kind_source[4];
-uniform vec4 source_sizes[9];
-uniform vec3 source_leaf[3];
+uniform int kind_source[6];
+uniform vec4 source_sizes[12];
+uniform vec3 source_leaf[4];
 uniform float mesh_reach = 1.0;
 uniform float impostor_reach = 10.0;
 uniform float sink = 0.0;

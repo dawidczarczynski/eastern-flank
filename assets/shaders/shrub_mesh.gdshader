@@ -18,7 +18,7 @@ instance uniform vec4 cells;
 // source of every kind, the model's crown width and height (scale 1) per variant, the hand-over
 // (camera distance, world units) and its band, the base sink and the burnt circles.
 uniform int placed_source = 0;
-uniform int kind_source[4];
+uniform int kind_source[6];
 uniform vec2 placed_sizes[3];
 uniform float mesh_reach = 1.0;
 uniform float hand_over_share = 0.08;

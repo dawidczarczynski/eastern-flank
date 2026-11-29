@@ -332,12 +332,64 @@ func test_the_shrub_masks_build_once_and_fast() -> void:
 		shrubs.masks.area,
 		_view.vegetation().forest.fill(),
 		_view.land_cover,
-		_view._parcels
+		_view._parcels,
+		shrubs.lattice().water().network
 	)
 	var ms := (Time.get_ticks_usec() - started) / 1000.0
 	print("Shrub masks: %d x %d texels in %.0f ms" % [masks.size.x, masks.size.y, ms])
 	assert_eq(masks.habitat_image().get_data(), shrubs.masks.habitat_image().get_data())
 	assert_true(ms < 3000.0, "masks built in %.0f ms" % ms)
+
+
+## TASK-223g: the real water has a riparian belt in the masks, and no field stands in it (the
+## parcels of the drawn map were erased under it at load).
+func test_the_riparian_belt_lies_along_the_water_and_fields_stop_at_it() -> void:
+	VisualScale.apply(VisualScale.TRUE_PRESET)
+	var masks := _view.vegetation().shrubs.masks
+	var counts := {}
+	var belt_with_field := 0
+	var belt_on_fields := 0
+	var bytes := masks.habitat_image().get_data()
+	var parcels := _view._parcels
+	var stride := masks.size.x
+	for pz in range(0, masks.size.y, 2):
+		for px in range(0, stride, 2):
+			var value := bytes[pz * stride + px]
+			var code := VegetationMasks.code_of(value)
+			counts[code] = int(counts.get(code, 0)) + 1
+			if (
+				code >= VegetationMasks.Habitat.RIPARIAN_OUTER
+				and code <= VegetationMasks.Habitat.RIPARIAN_NEAR
+				and parcels != null
+			):
+				var at := (
+					masks.area.position + (Vector2(px, pz) + Vector2(0.5, 0.5)) / masks.per_unit
+				)
+				belt_on_fields += 1
+				if (
+					parcels.kind_at_metres(
+						at.x * MapScale.metres_per_unit, at.y * MapScale.metres_per_unit
+					)
+					!= 0
+				):
+					belt_with_field += 1
+	print(
+		(
+			"Suwalki habitat codes (every 2nd texel): %s, belt with a field %d of %d"
+			% [counts, belt_with_field, belt_on_fields]
+		)
+	)
+	for code in [
+		VegetationMasks.Habitat.RIPARIAN_OUTER,
+		VegetationMasks.Habitat.RIPARIAN_MID,
+		VegetationMasks.Habitat.RIPARIAN_NEAR
+	]:
+		assert_true(int(counts.get(code, 0)) > 1000, "belt zone %d on the map" % code)
+	# A real parcel's exact edge line reads the label 1.5 pixels beyond it (ParcelMap.label_at_metres),
+	# which can lie in the next texel: the belt's outer rim keeps a sliver.
+	assert_true(
+		belt_with_field < belt_on_fields * 0.03, "fields end at the belt: %d" % belt_with_field
+	)
 
 
 ## TASK-217a: the shrubs near the camera target stand on the drawn near terrain (the near-height

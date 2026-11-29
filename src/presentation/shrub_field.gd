@@ -41,7 +41,7 @@ var _band := 0.08
 ## Source index -> mesh material; impostor material.
 var _mesh_materials: Array[ShaderMaterial] = []
 var _impostor_material: ShaderMaterial
-## "<variant>:<juniper>" -> shared identity MultiMesh of the combined source meshes.
+## "<variant>:<juniper>:<riparian trees>" -> shared identity MultiMesh of the source meshes.
 var _near_multimeshes: Dictionary = {}
 var _impostor_multimesh: MultiMesh
 var _heights := PackedFloat32Array()
@@ -67,12 +67,13 @@ func setup(
 	land_cover: LandCover,
 	fill: ForestFill,
 	quality: Dictionary,
-	ready_masks: VegetationMasks = null
+	ready_masks: VegetationMasks = null,
+	water: WaterNetwork = null
 ) -> void:
 	clear()
 	masks = ready_masks
 	if masks == null:
-		masks = VegetationMasks.from_map(grid, area, fill, land_cover, parcels)
+		masks = VegetationMasks.from_map(grid, area, fill, land_cover, parcels, water)
 	setup_with(masks, lattice, seed_value, parcels, quality)
 
 
@@ -209,16 +210,25 @@ func _bind_common(
 
 
 ## The shared MultiMesh of a near chunk: its model variant, with the juniper's surface only where
-## the chunk has heath.
+## the chunk has heath and the alder model's only where it has riparian belt.
 func _near_multimesh(chunk: Vector2i) -> MultiMesh:
 	var variant := rules.chunk_variant(chunk)
 	var rect := _near.chunk_rect(chunk).grow(rules.spacing)
 	var juniper := masks.has_code(rect, VegetationMasks.Habitat.HEATH)
-	var key := "%d:%s" % [variant, juniper]
+	var trees := false
+	for code in [
+		VegetationMasks.Habitat.RIPARIAN_OUTER,
+		VegetationMasks.Habitat.RIPARIAN_MID,
+		VegetationMasks.Habitat.RIPARIAN_NEAR
+	]:
+		trees = trees or masks.has_code(rect, code)
+	var key := "%d:%s:%s" % [variant, juniper, trees]
 	if not _near_multimeshes.has(key):
 		var mesh := ArrayMesh.new()
 		for n in ShrubRules.SOURCES.size():
 			if n == ShrubRules.KIND_SOURCE[ShrubRules.Kind.JUNIPER] and not juniper:
+				continue
+			if n == ShrubRules.KIND_SOURCE[ShrubRules.Kind.ALDER] and not trees:
 				continue
 			var source := TreeMeshes.lod0(ShrubRules.SOURCES[n], variant)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, source.surface_get_arrays(0))
@@ -240,8 +250,8 @@ func _bounds(rect: Rect2) -> AABB:
 		rect,
 		TerrainSurface.WATER_SURFACE
 	)
-	var tallest := MapScale.to_units(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.WILLOW].y)
-	var margin := tallest * 1.5
+	var tallest := MapScale.to_units(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.ALDER].y)
+	var margin := tallest * 0.6
 	var bottom := span.x - _sink - TreeImpostors.BELOW_BASE * tallest - margin * 0.1
 	var top := span.y + tallest * TreeImpostors.VERTICAL_SPAN
 	return AABB(

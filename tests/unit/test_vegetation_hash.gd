@@ -78,6 +78,9 @@ func test_the_shrub_include_carries_the_shrub_rules_constants() -> void:
 		"SHRUB_CODE_HEATH": VegetationMasks.Habitat.HEATH,
 		"SHRUB_CODE_BANK": VegetationMasks.Habitat.BANK,
 		"SHRUB_CODE_HEDGE": VegetationMasks.Habitat.HEDGE,
+		"SHRUB_CODE_RIPARIAN_OUTER": VegetationMasks.Habitat.RIPARIAN_OUTER,
+		"SHRUB_CODE_RIPARIAN_MID": VegetationMasks.Habitat.RIPARIAN_MID,
+		"SHRUB_CODE_RIPARIAN_NEAR": VegetationMasks.Habitat.RIPARIAN_NEAR,
 		"SHRUB_CODE_KEEP_OFF": VegetationMasks.Habitat.KEEP_OFF,
 		"SHRUB_NONE": ShrubRules.Habitat.NONE,
 		"SHRUB_FOREST_EDGE": ShrubRules.Habitat.FOREST_EDGE,
@@ -86,6 +89,9 @@ func test_the_shrub_include_carries_the_shrub_rules_constants() -> void:
 		"SHRUB_HEATH": ShrubRules.Habitat.HEATH,
 		"SHRUB_FIELD_EDGE": ShrubRules.Habitat.FIELD_EDGE,
 		"SHRUB_MEADOW": ShrubRules.Habitat.MEADOW,
+		"SHRUB_RIPARIAN_OUTER": ShrubRules.Habitat.RIPARIAN_OUTER,
+		"SHRUB_RIPARIAN_MID": ShrubRules.Habitat.RIPARIAN_MID,
+		"SHRUB_RIPARIAN_NEAR": ShrubRules.Habitat.RIPARIAN_NEAR,
 	}
 	var found := _constants(text, "SHRUB_")
 	for name: String in expected:

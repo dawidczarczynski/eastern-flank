@@ -14,19 +14,34 @@ extends RefCounted
 ##   clearings (the blurred forest stand between EDGE_FROM and EDGE_TO; none deeper inside),
 ##   hedges, river and marsh banks, heath (SCRUB / BARE land cover, noise-driven), field edges
 ##   (parcel strips, balks, roadsides) and sparse noise-driven scrub on the open meadow;
-## - four kinds, each its own colour, silhouette (the source model of KIND_SOURCE) and height
-##   range in metres (KIND_HEIGHT_M): low bush, hazel / blackthorn, juniper, willow.
+## - six kinds, each its own colour, silhouette (the source model of KIND_SOURCE) and height
+##   range in metres (KIND_HEIGHT_M): low bush, hazel / blackthorn, juniper, willow scrub, and the
+##   two trees of the riparian belt (TASK-223g): alder and tall willow.
+## - the riparian belt along real water (VegetationMasks RIPARIAN_* codes, RiparianBelt): three
+##   zones from the water outwards, a willow-and-reed zone, an alder-and-willow zone and a
+##   hazel-scrub-and-alder zone.
 ##
 ## No random number generator, no GameState.rng: the same cell gives the same shrub in any order
 ## and at any MapScale (heights and the grid are metres). Cosmetic only.
 ## The shader does the same with the same constants (tests/unit/test_shrub_rules.gd compares
 ## them); the tables (chances, shares, heights, colours) are passed as uniforms by bind().
 
-enum Kind { LOW_BUSH, HAZEL, JUNIPER, WILLOW }
-enum Habitat { NONE, FOREST_EDGE, HEDGE, BANK, HEATH, FIELD_EDGE, MEADOW }
+enum Kind { LOW_BUSH, HAZEL, JUNIPER, WILLOW, ALDER, TALL_WILLOW }
+enum Habitat {
+	NONE,
+	FOREST_EDGE,
+	HEDGE,
+	BANK,
+	HEATH,
+	FIELD_EDGE,
+	MEADOW,
+	RIPARIAN_OUTER,
+	RIPARIAN_MID,
+	RIPARIAN_NEAR
+}
 
-const KIND_COUNT := 4
-const HABITAT_COUNT := 7
+const KIND_COUNT := 6
+const HABITAT_COUNT := 10
 const POINT_SALT := 0x5B01
 const VALUE_SALT := 0x5B02
 const NOISE_SALT := 0x5B03
@@ -64,8 +79,9 @@ const MEADOW_NOISE_FROM := 0.55
 const MEADOW_NOISE_TO := 0.85
 ## Chance of a cell (2.5 m, 1 600 per ha) to hold a shrub, per Habitat: forest edge ~225 / ha,
 ## hedge ~1 per 2 m of line (the hedge band is one 4 m texel wide), bank ~140 / ha, heath ~80 / ha
-## on average, field edge ~130 / ha, meadow at most ~14 / ha inside a scrub patch.
-const HABITAT_CHANCE: Array[float] = [0.0, 0.14, 0.78, 0.0875, 0.05, 0.08, 0.009]
+## on average, field edge ~130 / ha, meadow at most ~14 / ha inside a scrub patch, the riparian
+## zones ~320 / ha (outer, mid) and ~290 / ha (near), about half of them trees.
+const HABITAT_CHANCE: Array[float] = [0.0, 0.14, 0.78, 0.0875, 0.05, 0.08, 0.009, 0.2, 0.2, 0.18]
 ## Kind shares per Habitat (low bush, hazel / blackthorn, juniper, willow). Junipers grow on the
 ## heath only (ShrubField draws the juniper model only in near chunks with heath).
 const KIND_SHARES: Array[Vector4] = [
@@ -76,21 +92,47 @@ const KIND_SHARES: Array[Vector4] = [
 	Vector4(0.25, 0.05, 0.7, 0.0),
 	Vector4(0.45, 0.5, 0.0, 0.05),
 	Vector4(0.6, 0.35, 0.0, 0.05),
+	Vector4(0.2, 0.45, 0.0, 0.15),
+	Vector4(0.05, 0.15, 0.0, 0.1),
+	Vector4(0.05, 0.05, 0.0, 0.2),
+]
+## The shares of the tree kinds (alder, tall willow) per Habitat; with KIND_SHARES they sum to 1.
+const TREE_SHARES: Array[Vector2] = [
+	Vector2(0.0, 0.0),
+	Vector2(0.0, 0.0),
+	Vector2(0.0, 0.0),
+	Vector2(0.0, 0.0),
+	Vector2(0.0, 0.0),
+	Vector2(0.0, 0.0),
+	Vector2(0.0, 0.0),
+	Vector2(0.2, 0.0),
+	Vector2(0.5, 0.2),
+	Vector2(0.15, 0.55),
 ]
 ## Height range (metres) per Kind.
 const KIND_HEIGHT_M: Array[Vector2] = [
-	Vector2(0.5, 1.0), Vector2(1.5, 3.0), Vector2(0.8, 1.5), Vector2(2.0, 3.0)
+	Vector2(0.5, 1.0),
+	Vector2(1.5, 3.0),
+	Vector2(0.8, 1.5),
+	Vector2(2.0, 3.0),
+	Vector2(7.0, 12.0),
+	Vector2(5.0, 9.0)
 ]
 ## Crown width over height per Kind (x 0.85-1.15 per shrub): spreading low bushes, upright
-## hazels, columnar junipers, broad willows.
-const KIND_WIDTH_SHARE: Array[float] = [1.3, 0.85, 0.42, 1.15]
+## hazels, columnar junipers, broad willows, rounded alders, spreading tall willows.
+const KIND_WIDTH_SHARE: Array[float] = [1.3, 0.85, 0.42, 1.15, 0.6, 0.85]
 ## The model (TreeMeshes species) each Kind is drawn with, and its index in SOURCES.
-const SOURCES: Array[StringName] = [&"undergrowth", &"shrub", &"spruce"]
-const KIND_SOURCE: Array[int] = [0, 1, 2, 1]
+const SOURCES: Array[StringName] = [&"undergrowth", &"shrub", &"spruce", &"alder"]
+const KIND_SOURCE: Array[int] = [0, 1, 2, 1, 3, 3]
 ## Leaf colour (sRGB) per Kind: fresh low bushes, dark hazel / blackthorn, blue-green juniper,
-## silvery willow.
+## silvery willow scrub, dark alder, silvery tall willow.
 const KIND_COLORS: Array[Color] = [
-	Color("#5f7a38"), Color("#43602b"), Color("#3a5642"), Color("#7b9163")
+	Color("#5f7a38"),
+	Color("#43602b"),
+	Color("#3a5642"),
+	Color("#7b9163"),
+	Color("#37552b"),
+	Color("#7f9868")
 ]
 ## Colour variation per shrub (as TreeSpecies).
 const HUE_SHIFT := 0.03
@@ -228,6 +270,12 @@ static func _open_habitat(code: int, field_edge: bool) -> Habitat:
 			return Habitat.BANK
 		VegetationMasks.Habitat.HEATH:
 			return Habitat.HEATH
+		VegetationMasks.Habitat.RIPARIAN_OUTER:
+			return Habitat.RIPARIAN_OUTER
+		VegetationMasks.Habitat.RIPARIAN_MID:
+			return Habitat.RIPARIAN_MID
+		VegetationMasks.Habitat.RIPARIAN_NEAR:
+			return Habitat.RIPARIAN_NEAR
 	var edge := field_edge or code == VegetationMasks.Habitat.FIELD_EDGE
 	return Habitat.FIELD_EDGE if edge else Habitat.MEADOW
 
@@ -287,10 +335,17 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 static func pick_kind(habitat: Habitat, roll: float) -> Kind:
 	var shares: Vector4 = KIND_SHARES[habitat]
 	var acc := 0.0
-	for k in KIND_COUNT - 1:
+	for k in 4:
 		acc += shares[k]
 		if roll < acc:
 			return k as Kind
+	var trees: Vector2 = TREE_SHARES[habitat]
+	acc += trees.x
+	if roll < acc:
+		return Kind.ALDER
+	acc += trees.y
+	if roll < acc:
+		return Kind.TALL_WILLOW
 	return Kind.WILLOW
 
 
@@ -323,6 +378,7 @@ func bind(material: ShaderMaterial) -> void:
 	for s in KIND_SHARES:
 		shares.append(s)
 	material.set_shader_parameter(&"kind_shares", shares)
+	material.set_shader_parameter(&"tree_shares", PackedVector2Array(TREE_SHARES))
 	var heights := PackedVector2Array()
 	for r in KIND_HEIGHT_M:
 		heights.append(Vector2(MapScale.to_units(r.x), MapScale.to_units(r.y)))
