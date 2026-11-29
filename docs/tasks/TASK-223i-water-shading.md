@@ -63,6 +63,10 @@ The fake costs 4 texture taps (+ 4 for the two-phase flow) per water pixel: not 
 - The reach mesh was light blue near the camera and the ground paint dark olive: the mesh added sky emission and specular on a dark albedo. Reaches now scale both down (`reach_sky_share` 0.2, `reach_specular` 0.1, both in `WaterLookSettings` / `water_look.tres` and set as uniforms), so the mesh and the paint show the same colour; lakes keep the full sky look. Re-shot `stream_bend.png` (no seam, one dark olive-teal stream from the camera to the horizon) and `confl_pond.png` (continuous dark stream through the confluence). `tools/test.sh test_water`: 125 tests, 0 failed.
 - The straight reach at the left and the dark strip ending in the field at ~(600,500) in stream_bend are data: unnamed 2 m reaches (ids 4, 9, 15, 16 near world 13.6, 6.45) with source ends and no junction. They are drainage ditches of the import, not a rendering fault; closing or shortening them is a 223h / 223j data question.
 
+### Sun glare fix
+
+The far (ripple-faded) roughness was 0.2, which widened the sun lobe into a white sheet looking towards the sun (`pt5/lake_mouth_high.png`). It is now `roughness_far` 0.07 (shader uniform, near roughness 0.04): `pt5/lake_mouth_fix.png` shows a tight glint patch on a blue-grey lake, `pt5/lake31_fix.png` is unchanged otherwise. Stripe / shimmer fix kept (ripples still fade by footprint).
+
 ### Open
 
 - A shore mirror needs the camera to look across the lake onto a forest edge; a side shore is not mirrored (correct).

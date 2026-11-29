@@ -83,6 +83,8 @@ uniform float reflect_reach = 1.5;
 uniform float reflect_strength = 0.85;
 uniform float normal_scale = 0.3;
 uniform float roughness = 0.04;
+// Roughness where the ripples have faded: kept low so the sun glint stays a tight path, not a white sheet.
+uniform float roughness_far = 0.07;
 uniform vec2 wind_direction = vec2(0.8, 0.6);
 
 varying vec3 world_pos;
@@ -240,7 +242,7 @@ void fragment() {
 	ALBEDO = colour;
 	EMISSION = sky;
 	ALPHA = alpha;
-	ROUGHNESS = mix(0.2, roughness, ripples);
+	ROUGHNESS = mix(roughness_far, roughness, ripples);
 	METALLIC = 0.0;
 	SPECULAR = specular;
 }

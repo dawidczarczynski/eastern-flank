@@ -277,7 +277,8 @@ func test_a_confluence_wins_over_a_lake_nearby() -> void:
 	_add_reach(water, _line(Vector2.ZERO, Vector2(3000, 0), 50.0), 30.0)
 	_add_lake(water, [_square(Vector2(1000, 120), 50.0)], 90.0)  # shore 70 m past the mouth
 	var net := WaterNetwork.build(water, func(p: Vector2) -> float: return 100.0 - 0.002 * p.x)
-	assert_eq(_last(net.reaches[0]), Vector2(1000, 0))
+	# The tributary ends at the main river's bank (TASK-223j), still within the join distance.
+	assert_true(_last(net.reaches[0]).distance_to(Vector2(1000, 0)) <= 15.0)
 	assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.INFLOW).size(), 0)
 	assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.CONFLUENCE).size(), 1)
 

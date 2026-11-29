@@ -42,7 +42,13 @@ func _on_map_samples() -> Array[Dictionary]:
 	var mpu := _water.metres_per_unit
 	var settings := WaterBankSettings.shipped()
 	for r in _water.network.reaches.size():
-		var plan := WaterSurfaces.reach_plan(_water.network.reaches[r], settings)
+		var plan := WaterSurfaces.reach_plan(
+			_water.network.reaches[r],
+			settings,
+			WaterSurfaces.tapers_start(_water.network, r, _water.area),
+			WaterSurfaces.ends_dead(_water.network, r, _water.area)
+		)
+		var widths: PackedFloat32Array = plan["width"]
 		var pts: PackedVector2Array = plan["points"]
 		var levels: PackedFloat32Array = plan["surface"]
 		var along: PackedFloat32Array = plan["along"]
@@ -52,7 +58,8 @@ func _on_map_samples() -> Array[Dictionary]:
 				continue
 			next = along[i] + SAMPLE_M
 			var world := pts[i] / mpu
-			if rect.has_point(world):
+			# A tapering end (TASK-223j) fades out on purpose where it is narrower than a texel.
+			if rect.has_point(world) and widths[i] * 0.5 >= WaterField.TAPER_BELOW_M:
 				out.append({"reach": r, "p": pts[i], "y": _water.to_world_y(levels[i])})
 	return out
 
@@ -120,3 +127,29 @@ func test_no_river_is_hidden_by_the_drawn_ground() -> void:
 	)
 	assert_true(buried > 0, "the coarse mesh does bury part of the reach")
 	assert_eq(hidden, 0, "no on-map reach is hidden")
+
+
+func test_a_two_metre_ditch_is_not_widened_to_the_old_stamp() -> void:
+	var net := WaterNetwork.new()
+	var reach := WaterNetwork.Reach.new()
+	reach.points = PackedVector2Array([Vector2(0, 0), Vector2(200, 0)])
+	reach.along = PackedFloat32Array([0.0, 200.0])
+	reach.width = PackedFloat32Array([2.0, 2.0])
+	reach.surface = PackedFloat32Array([10.0, 10.0])
+	net.reaches.append(reach)
+	var field := WaterField.build(net, Rect2(-20, -20, 240, 40))
+	assert_true(field.distance_at(Vector2(100, 0), 0) < 0.0, "the line is drawn")
+	assert_true(field.distance_at(Vector2(100, 1.6), 0) > 0.0, "not 3 m wide: 1.6 m off is dry")
+
+
+func test_a_dead_end_tapers_in_the_ground_paint() -> void:
+	var net := WaterNetwork.new()
+	var reach := WaterNetwork.Reach.new()
+	reach.points = PackedVector2Array([Vector2(0, 0), Vector2(200, 0)])
+	reach.along = PackedFloat32Array([0.0, 200.0])
+	reach.width = PackedFloat32Array([2.0, 2.0])
+	reach.surface = PackedFloat32Array([10.0, 10.0])
+	net.reaches.append(reach)
+	var field := WaterField.build(net, Rect2(-20, -20, 240, 40))
+	assert_true(field.distance_at(Vector2(100, 0), 0) < 0.0, "inside mid reach")
+	assert_true(field.distance_at(Vector2(199.5, 0), 0) > 0.0, "the tip has faded out, no cap")

@@ -15,6 +15,14 @@ const MIN_FADE_M := 12.0
 const LAKE_FADE_WIDTHS := 2.5
 ## A reach start this close (metres) to a confluence continues the reach that ends there.
 const JOIN_M := 15.0
+## A source start or a dead end (no junction) tapers to this share of its width (TIP_SHARE) over
+## its last TAPER_WIDTHS widths (at least TAPER_MIN_M) and fades out over the same stretch.
+const TIP_SHARE := 0.2
+const TAPER_WIDTHS := 3.0
+const TAPER_MIN_M := 8.0
+## A reach end this close (metres) to the edge of the water area is the area clipping the reach,
+## not a dead end: no taper, no fade.
+const EDGE_M := 12.0
 const NODE := "WaterSurfaces"
 ## Draw order: below the roads, above the terrain.
 const RENDER_PRIORITY := -1
@@ -70,7 +78,9 @@ static func bind_forest(root: Node3D, mask: Image, area: Rect2, quality: Diction
 ## current: PackedFloat32Array, all in metres (current m/s)}. Positions
 ## pass through every data point (Catmull-Rom), width and surface are linear between them so the
 ## surface never rises downstream.
-static func reach_plan(reach: WaterNetwork.Reach, settings: WaterBankSettings) -> Dictionary:
+static func reach_plan(
+	reach: WaterNetwork.Reach, settings: WaterBankSettings, taper_start := false, taper_end := false
+) -> Dictionary:
 	var pts := PackedVector2Array()
 	var widths := PackedFloat32Array()
 	var levels := PackedFloat32Array()
@@ -102,6 +112,10 @@ static func reach_plan(reach: WaterNetwork.Reach, settings: WaterBankSettings) -
 	var along := PackedFloat32Array([0.0])
 	for i in range(1, pts.size()):
 		along.append(along[i - 1] + pts[i].distance_to(pts[i - 1]))
+	if taper_start or taper_end:
+		var total := along[along.size() - 1]
+		for i in pts.size():
+			widths[i] *= taper_at(taper_start, taper_end, along[i], total, widths[i])
 	return {"points": pts, "width": widths, "surface": levels, "along": along, "current": currents}
 
 
@@ -137,14 +151,15 @@ static func reach_arrays(
 	var indices := PackedInt32Array()
 	for r in net.reaches.size():
 		var reach := net.reaches[r]
-		var plan := reach_plan(reach, settings)
+		var fade_start := not starts_at_junction(net, r)
+		var fade_end := ends_in_lake(net, r)
+		var dead_end := ends_dead(net, r, water.area)
+		var plan := reach_plan(reach, settings, tapers_start(net, r, water.area), dead_end)
 		var pts: PackedVector2Array = plan["points"]
 		var widths: PackedFloat32Array = plan["width"]
 		var levels: PackedFloat32Array = plan["surface"]
 		var along: PackedFloat32Array = plan["along"]
 		var currents: PackedFloat32Array = plan["current"]
-		var fade_start := not starts_at_junction(net, r)
-		var fade_end := ends_in_lake(net, r)
 		var total := along[along.size() - 1]
 		var base := vertices.size()
 		for i in pts.size():
@@ -153,7 +168,7 @@ static func reach_arrays(
 			var across := reach_m / hw
 			var normal := WaterGeom.vertex_normal(pts, i)
 			var y := water.to_world_y(levels[i])
-			var fade := fade_at(fade_start, fade_end, along[i], total, hw)
+			var fade := fade_at(fade_start, fade_end, along[i], total, hw, dead_end)
 			var ripple_speed := look.ripple_speed(currents[i])
 			for side in 2:
 				var sign := 1.0 if side == 0 else -1.0
@@ -277,15 +292,61 @@ static func ends_in_lake(net: WaterNetwork, reach_index: int) -> bool:
 	return false
 
 
+## True when reach `reach_index` ends where no water is: no junction at its end (a dead end, such as
+## a ditch that stops in a field).
+static func ends_dead(net: WaterNetwork, reach_index: int, area := Rect2()) -> bool:
+	for j in net.junctions:
+		if j.reach == reach_index and not j.at_start:
+			return false
+	var reach := net.reaches[reach_index]
+	return _small(reach) and not _near_edge(area, reach.points[reach.points.size() - 1])
+
+
+## True when the start of reach `reach_index` is a true source (no water above it, not cut by the
+## edge of `area`) of a stream or ditch: it tapers in.
+static func tapers_start(net: WaterNetwork, reach_index: int, area := Rect2()) -> bool:
+	var reach := net.reaches[reach_index]
+	return (
+		not starts_at_junction(net, reach_index)
+		and _small(reach)
+		and not _near_edge(area, reach.points[0])
+	)
+
+
+static func _small(reach: WaterNetwork.Reach) -> bool:
+	return (
+		reach.reach_class == WaterGeometry.ReachClass.STREAM
+		or reach.reach_class == WaterGeometry.ReachClass.DITCH
+	)
+
+
+static func _near_edge(area: Rect2, p: Vector2) -> bool:
+	return area.size != Vector2.ZERO and not area.grow(-EDGE_M).has_point(p)
+
+
+## Width factor of a plan vertex `along` metres from the start of a reach of `total` metres and
+## `width` metres wide: 1 inside, down to TIP_SHARE at a tapered end (smooth).
+static func taper_at(start: bool, end: bool, along: float, total: float, width: float) -> float:
+	var length := maxf(TAPER_MIN_M, TAPER_WIDTHS * width)
+	var factor := 1.0
+	if start:
+		factor = minf(factor, lerpf(TIP_SHARE, 1.0, smoothstep(0.0, 1.0, along / length)))
+	if end:
+		factor = minf(factor, lerpf(TIP_SHARE, 1.0, smoothstep(0.0, 1.0, (total - along) / length)))
+	return factor
+
+
 ## Opacity factor 0..1 of a reach vertex `along` metres from its start (`total` = reach length,
 ## `half_width` metres): a source fades in over its first metres, a reach into a lake out over
 ## its last LAKE_FADE_WIDTHS widths.
 static func fade_at(
-	source: bool, into_lake: bool, along: float, total: float, half_width: float
+	source: bool, into_lake: bool, along: float, total: float, half_width: float, dead_end := false
 ) -> float:
 	var fade := 1.0
 	if source:
 		fade = clampf(along / maxf(MIN_FADE_M, FADE_HALF_WIDTHS * half_width), 0.0, 1.0)
+	if dead_end:
+		fade *= clampf((total - along) / maxf(MIN_FADE_M, FADE_HALF_WIDTHS * half_width), 0.0, 1.0)
 	if into_lake:
 		fade *= clampf((total - along) / (LAKE_FADE_WIDTHS * 2.0 * half_width), 0.0, 1.0)
 	return fade

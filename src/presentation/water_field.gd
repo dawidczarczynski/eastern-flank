@@ -18,8 +18,11 @@ const TEXEL_M := 2.0
 const RANGE_M := 8.0
 ## Stamp radius past a shore, metres (the wet band is far thinner).
 const OUT_M := 4.0
-## A reach narrower than this is stamped at this half width (about a texel), staying a line.
-const MIN_HALF_WIDTH_M := 1.5
+## A reach narrower than this is stamped at this half width (just over half a texel: a line of
+## that half width survives the bilinear read wherever it falls between texels), staying a line.
+## Narrower still (a tapering end, TASK-223j) is stamped as it is and fades out.
+const MIN_HALF_WIDTH_M := 1.1
+const TAPER_BELOW_M := 0.9
 const FAR := 255
 
 var rect_m := Rect2()
@@ -37,16 +40,19 @@ static func build(net: WaterNetwork, area_m: Rect2, texel := TEXEL_M) -> WaterFi
 	field.data.resize(field.size.x * field.size.y * 2)
 	field.data.fill(FAR)
 	var settings := WaterBankSettings.shipped()
-	for reach in net.reaches:
-		var plan := WaterSurfaces.reach_plan(reach, settings)
+	for r in net.reaches.size():
+		var reach := net.reaches[r]
+		var plan := WaterSurfaces.reach_plan(
+			reach,
+			settings,
+			WaterSurfaces.tapers_start(net, r, area_m),
+			WaterSurfaces.ends_dead(net, r, area_m)
+		)
 		var pts: PackedVector2Array = plan["points"]
 		var widths: PackedFloat32Array = plan["width"]
 		for i in pts.size() - 1:
 			field._stamp_reach(
-				pts[i],
-				pts[i + 1],
-				maxf(widths[i] * 0.5, MIN_HALF_WIDTH_M),
-				maxf(widths[i + 1] * 0.5, MIN_HALF_WIDTH_M)
+				pts[i], pts[i + 1], _stamp_half(widths[i] * 0.5), _stamp_half(widths[i + 1] * 0.5)
 			)
 	for body in net.bodies:
 		if body.kind != WaterGeometry.PolygonKind.STILL:
@@ -54,6 +60,17 @@ static func build(net: WaterNetwork, area_m: Rect2, texel := TEXEL_M) -> WaterFi
 		for ring in body.rings:
 			field._stamp_ring(ring)
 	return field
+
+
+## Half width a plan vertex of half width `half_m` is stamped at.
+static func _stamp_half(half_m: float) -> float:
+	if half_m < TAPER_BELOW_M:
+		return half_m
+	if half_m >= MIN_HALF_WIDTH_M:
+		return half_m
+	return lerpf(
+		half_m, MIN_HALF_WIDTH_M, (half_m - TAPER_BELOW_M) / (MIN_HALF_WIDTH_M - TAPER_BELOW_M)
+	)
 
 
 static func encode(d: float) -> int:

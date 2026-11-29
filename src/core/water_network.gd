@@ -38,6 +38,8 @@ class Reach:
 	## Distance along the reach from its first vertex, metres.
 	var along := PackedFloat32Array()
 	var width := PackedFloat32Array()
+	## Per vertex WaterGeometry.WidthSource of `width` (a measured width is kept by WaterWidths).
+	var width_source := PackedByteArray()
 	var surface := PackedFloat32Array()
 	var bed_depth := PackedFloat32Array()
 	## Bank top above the surface, metres, and bank steepness (rise over run).
@@ -121,6 +123,8 @@ static func build(
 	if WaterJoins.snap_ends(net, s) > 0:
 		net._index_reaches()
 	WaterProfile.solve(net, dem, s)
+	WaterWidths.shape(net, s)
+	net._index_reaches()
 	WaterBanks.shape(net, dem, s)
 	return net
 
@@ -340,6 +344,7 @@ func _read_reaches(water: WaterGeometry) -> void:
 			reach.points.append(p)
 			reach.along.append(total)
 			reach.width.append(maxf(water.reach_widths[first + k], 0.1))
+			reach.width_source.append(water.reach_width_sources[first + k])
 		first += water.reach_sizes[i]
 		if reach.points.size() >= 2:
 			reaches.append(reach)

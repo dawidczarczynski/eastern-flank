@@ -50,6 +50,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WaterSample` – What WaterValidator (TASK-223a) reads: the rivers, lakes and bridges of a map in one smal… (`water_sample.gd`)
 - `WaterTerrain` – The ground shaped by the water (TASK-223d, ADR 0034 decisions 2, 3): the render heightfie… (`water_terrain.gd`)
 - `WaterValidator` – The water ruleset of ADR 0034 decision 5 (TASK-223a): lists every error of the rivers, la… (`water_validator.gd`)
+- `WaterWidths` – The width of every WaterNetwork reach (TASK-223j, ADR 0034 decisions 1, 2, 4), after the… (`water_widths.gd`)
 
 ## src/core/commands/
 

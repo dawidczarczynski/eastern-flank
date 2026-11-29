@@ -76,9 +76,11 @@ static func _extend(reach: WaterNetwork.Reach, at_start: bool, point: Vector2) -
 	if at_start:
 		reach.points.insert(0, point)
 		reach.width.insert(0, reach.width[0])
+		reach.width_source.insert(0, reach.width_source[0])
 	else:
 		reach.points.append(point)
 		reach.width.append(reach.width[reach.width.size() - 1])
+		reach.width_source.append(reach.width_source[reach.width_source.size() - 1])
 	_measure(reach)
 
 
@@ -93,6 +95,7 @@ static func _measure(reach: WaterNetwork.Reach) -> void:
 static func _split(net: WaterNetwork, reach: WaterNetwork.Reach) -> Array[WaterNetwork.Reach]:
 	var points := PackedVector2Array([reach.points[0]])
 	var widths := PackedFloat32Array([reach.width[0]])
+	var sources := PackedByteArray([reach.width_source[0]])
 	var shores := PackedInt32Array([-1])  # per point of `points`: the lake whose shore it is on, or -1
 	var wet := PackedByteArray()  # per segment of `points`: 1 = in a lake
 	var any_wet := false
@@ -117,6 +120,7 @@ static func _split(net: WaterNetwork, reach: WaterNetwork.Reach) -> Array[WaterN
 			wet.append(1 if in_lake else 0)
 			points.append(a.lerp(b, t))
 			widths.append(lerpf(reach.width[i], reach.width[i + 1], t))
+			sources.append(reach.width_source[i if t < 0.5 else i + 1])
 			shores.append(lakes[c])
 			previous = t
 	if not any_wet:
@@ -138,6 +142,7 @@ static func _split(net: WaterNetwork, reach: WaterNetwork.Reach) -> Array[WaterN
 		piece.intermittent = reach.intermittent
 		piece.points = points.slice(first, k + 1)
 		piece.width = widths.slice(first, k + 1)
+		piece.width_source = sources.slice(first, k + 1)
 		_measure(piece)
 		var notch := shores[first] >= 0 and shores[first] == shores[k]
 		if piece.length() >= (SAME_LAKE_PIECE_M if notch else MIN_PIECE_M):

@@ -108,7 +108,30 @@ func test_a_reach_that_ends_in_a_lake_fades_into_it() -> void:
 		WaterSurfaces.fade_at(false, true, 100.0 - widths, 100.0, 2.0), 1.0, "opaque 2.5 widths out"
 	)
 	assert_true(WaterSurfaces.fade_at(false, true, 95.0, 100.0, 2.0) < 0.6, "fading near the end")
-	# The same reach without the inflow keeps its end.
+	# The same reach without the inflow ends dead: it fades out there too (TASK-223j).
 	net.junctions.clear()
 	var plain := _fades(water, WaterSurfaces.reach_arrays(water, WaterBankSettings.shipped()), 0)
-	assert_eq(plain[plain.size() - 1], 1.0)
+	assert_eq(plain[plain.size() - 1], 0.0)
+	assert_eq(plain[plain.size() / 2], 1.0)
+
+
+func test_a_dead_end_tapers_and_fades_out() -> void:
+	var reach := _straight_reach(Vector2(0, 0), Vector2(300, 0), 2.0)
+	var net := WaterNetwork.new()
+	net.reaches.append(reach)
+	assert_true(WaterSurfaces.ends_dead(net, 0), "no junction at the end")
+	var plan := WaterSurfaces.reach_plan(reach, WaterBankSettings.shipped(), false, true)
+	var widths: PackedFloat32Array = plan["width"]
+	assert_eq(widths[0], 2.0, "full width inside")
+	assert_true(widths[widths.size() - 1] < 0.6, "the tip is a point, not a cap")
+	var total := 300.0
+	assert_eq(WaterSurfaces.fade_at(false, false, total, total, 1.0, true), 0.0)
+	assert_eq(WaterSurfaces.fade_at(false, false, 100.0, total, 1.0, true), 1.0)
+	assert_true(WaterSurfaces.fade_at(false, false, 296.0, total, 1.0, true) < 1.0)
+
+
+func test_a_reach_that_continues_or_joins_is_not_a_dead_end() -> void:
+	var net := _water.network
+	for j in net.junctions:
+		if not j.at_start:
+			assert_false(WaterSurfaces.ends_dead(net, j.reach))

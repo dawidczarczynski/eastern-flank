@@ -157,7 +157,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-223g](TASK-223g-riparian-belt.md) | Water network (7/7): riparian belt – willows, alders, scrub, reeds along the water, GPU-placed | 🟣 to playtest | TASK-223e |
 | [TASK-223h](TASK-223h-water-lake-joins.md) | Water network (8): rivers join lakes – inflows / outflows in the data and the network, `orphan_end` validator | 🟣 to playtest | TASK-223c |
 | [TASK-223i](TASK-223i-water-shading.md) | Water look: reflections of the banks, colour per water type, flow speed from the current | 🟣 to playtest | TASK-223e |
-| [TASK-223j](TASK-223j-river-shape.md) | River shape: width growing downstream, natural variation, bends, confluence and lake mouths | 🔴 blocked | TASK-223e, TASK-223h |
+| [TASK-223j](TASK-223j-river-shape.md) | River shape: width growing downstream, natural variation, bends, confluence and lake mouths | 🟣 to playtest | TASK-223e, TASK-223h |
 | [TASK-223k](TASK-223k-lake-shore-vegetation.md) | Lake shores: reed belts in the water, water lilies, alder carr – GPU-placed | 🟣 to playtest | TASK-223g |
 | [TASK-108d](TASK-108d-village-houses.md) | Real-terrain look v2 (3/4): real-size farmsteads (house ~11 × 8 m, barn, shed) along village roads on urban hexes; unit corridors / centre kept free (clearance from the unit scale); MultiMesh per chunk, LOW without shadows, 6000 budget | ⚪ merged into TASK-193 … TASK-198 | TASK-108 (soft: TASK-108b, TASK-110; priority: after TASK-095) |
 | [TASK-108e](TASK-108e-marsh-reeds.md) | Real-terrain look v2 (4/4): reeds on marshes and river banks (grass kind `REED`, 10 m bank band, no new RNG draws, none on LOW) | 🔵 done | TASK-108 (soft: TASK-108c, TASK-110; priority: after TASK-095) |
