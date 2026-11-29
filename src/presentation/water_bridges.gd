@@ -35,7 +35,10 @@ static func _data_site(
 	var direction := Vector2.RIGHT
 	var water_m := crossing.length_m
 	var sin_angle := 1.0
+	# The deck sits on the smoothed reach line (the network's line), not the data point beside it.
+	var at := crossing.position
 	if not near.is_empty():
+		at = near["point"]
 		var reach := net.reaches[int(near["reach"])]
 		var seg := int(near["segment"])
 		var flow := (reach.points[seg + 1] - reach.points[seg]).normalized()
@@ -45,7 +48,7 @@ static func _data_site(
 		crossing.length_m, water_m / sin_angle + 2.0 * FeatureRibbonPlanner.BRIDGE_ABUTMENT_M
 	)
 	return {
-		"position": crossing.position / mpu,
+		"position": at / mpu,
 		"direction": direction,
 		"span_m": minf(span, maxf(FeatureRibbonPlanner.BRIDGE_MAX_SPAN_M, crossing.length_m)),
 		"water_m": water_m,

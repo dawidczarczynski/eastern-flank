@@ -123,10 +123,12 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	if water == null:
 		return
 	material.set_shader_parameter(&"water_level", -1000.0)
-	var field := WaterField.build(water.network, water.area)
-	var texture := ImageTexture.create_from_image(field.image())
+	var field := WaterField.shared(water)
+	var textures := WaterField.shared_textures()
 	var mpu := water.metres_per_unit
-	material.set_shader_parameter(&"water_field", texture)
+	material.set_shader_parameter(&"water_river", textures[0])
+	material.set_shader_parameter(&"water_lake", textures[1])
+	material.set_shader_parameter(&"water_levels", textures[2])
 	material.set_shader_parameter(
 		&"water_field_rect",
 		Vector4(
@@ -138,9 +140,15 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	)
 	material.set_shader_parameter(&"water_field_range", WaterField.RANGE_M)
 	material.set_shader_parameter(&"water_units_per_m", 1.0 / mpu)
+	material.set_shader_parameter(&"water_vertical", water.vertical)
+	var banks := WaterBankSettings.shipped()
+	material.set_shader_parameter(
+		&"water_tol", Vector2(banks.ground_tol_m, banks.ground_tol_per_px_m)
+	)
 	var look := WaterLookSettings.shipped()
 	material.set_shader_parameter(&"water_deep_color", look.river_deep)
 	material.set_shader_parameter(&"water_shallow_color", look.river_shallow)
+	material.set_shader_parameter(&"water_lake_color", look.lake_shallow)
 	material.set_shader_parameter(&"water_field_on", true)
 
 

@@ -74,14 +74,23 @@ func z_of(gj: int) -> float:
 	return _lattice.origin.y + gj * STEP
 
 
-## Surface height at near vertex (gi, gj) (global near indices, clamped to the lattice); on a
-## lattice vertex exactly the lattice height (its border rule included).
+## Drawn height at near vertex (gi, gj) (global near indices, clamped to the lattice): the surface
+## height with the channel of a river carved in (TerrainSurface.drawn_height_at, TASK-223e
+## playtest 2), the same rule for every vertex, lattice nodes included. Only the vertices on the
+## lattice's outer border keep the lattice height (its border rule). Where this chunk's edge meets
+## the fine mesh the edge is the lattice's own (uncarved) line, see `plan`.
 func raw_height(gi: int, gj: int) -> float:
 	gi = clampi(gi, 0, _lattice.cells.x * SUBDIVISION)
 	gj = clampi(gj, 0, _lattice.cells.y * SUBDIVISION)
-	if gi % SUBDIVISION == 0 and gj % SUBDIVISION == 0:
+	var border := (
+		gi == 0
+		or gj == 0
+		or gi == _lattice.cells.x * SUBDIVISION
+		or gj == _lattice.cells.y * SUBDIVISION
+	)
+	if border and gi % SUBDIVISION == 0 and gj % SUBDIVISION == 0:
 		return _lattice.height(gi / SUBDIVISION, gj / SUBDIVISION)
-	return _surface.height_at(x_of(gi), z_of(gj))
+	return _surface.drawn_height_at(x_of(gi), z_of(gj), STEP)
 
 
 ## The mesh of `chunk` with every edge in its "fine" variant, plus both variants of each edge:
@@ -348,11 +357,11 @@ func surface_height_at(x: float, z: float) -> float:
 	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
 
 
-## The surface height at (x, z) itself (one query instead of surface_height_at's three): within a
+## The drawn height at (x, z) itself (one query instead of surface_height_at's three): within a
 ## few centimetres of the drawn triangles, for what is only seen from afar (tree impostors).
 ## Pure, thread-safe.
 func surface_point_height(x: float, z: float) -> float:
-	return _surface.height_at(x, z)
+	return _surface.drawn_height_at(x, z, STEP)
 
 
 ## Switches one edge of a built chunk between its variants and rebuilds its mesh.

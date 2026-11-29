@@ -36,6 +36,12 @@ static var _shipped: WaterTerrainSettings
 @export var lake_max_depth_m := 3.0
 @export var lake_bank_m := 0.3
 @export var lake_bank_slope := 0.05
+## Carving of the drawn mesh beside a river (WaterTerrain.drawn_height_at): a vertex is lowered to
+## the water surface within `carve_full_steps` mesh steps of the water edge, less out to
+## `carve_fade_steps`, by at most `carve_max_m`.
+@export var carve_full_steps := 1.0
+@export var carve_fade_steps := 2.0
+@export var carve_max_m := 3.0
 ## Side of a cell of the reach segment index, metres.
 @export var index_cell_m := 100.0
 
@@ -67,6 +73,10 @@ func problem() -> String:
 			"lattice numbers must be positive"
 		],
 		[smoothing_m >= 0.0 and smoothing_passes >= 0, "smoothing must not be negative"],
+		[
+			carve_full_steps >= 0.0 and carve_fade_steps >= carve_full_steps and carve_max_m >= 0.0,
+			"carve numbers out of range"
+		],
 		[bed_flat_share >= 0.0 and bed_flat_share < 1.0, "bed_flat_share must be in [0, 1)"],
 		[
 			floodplain_max_m > 0.0 and floodplain_min_width_m <= floodplain_max_width_m,

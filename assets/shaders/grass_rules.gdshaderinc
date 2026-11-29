@@ -105,6 +105,17 @@ uniform vec3 kind_target[6];
 uniform float kind_mix[6];
 uniform vec3 reed_dry;
 
+// GrassRules.keep_share (TASK-224): the share of its clumps a band keeps at distance d; a clump is
+// drawn when its fade roll is below it. The near band thins out over fade_from..1 x core; the far
+// band (grid of grass_far_cell_m, wider clumps) takes over over the same stretch and thins out
+// again over far_fade_from..1 x reach.
+float grass_keep_share(float d, float core, float reach, float fade_from, float far_fade_from, bool far) {
+	if (!far) {
+		return 1.0 - smoothstep(fade_from * core, core, d);
+	}
+	return smoothstep(fade_from * core, core, d) * (1.0 - smoothstep(far_fade_from * reach, reach, d));
+}
+
 // GrassRules.fbm
 float grass_fbm(vec2 p, float wavelength, uint salt) {
 	float a = veg_value_noise(grass_seed, p, wavelength, salt);

@@ -3,20 +3,28 @@ extends Node3D
 ## The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; only under the
 ## `true` VisualScale preset and the HIGH quality): real clump cards (GrassMesh, the three cards of
 ## GrassField: grass, flowers, reeds) within `grass_range_m` (LookPreset.vegetation(), 40 m) of the
-## camera. Nothing is planned on the CPU: one `instant` GpuVegetationLayer on MapView's
+## camera (the core: full density on a 0.8 m grid) and, TASK-224, a far band on a coarser grid of
+## wider clumps that thins in as the core thins out and follows the view out to the top of the
+## picture (`set_view_distance`, as the forest's full trees). Nothing is planned on the CPU: one
+## `instant` GpuVegetationLayer on MapView's
 ## camera-centred ChunkManager derives every clump from its grid cell in the vertex shader
 ## (grass_gpu.gdshader, GrassRules is its GDScript reference). A chunk is one node sharing one
 ## MultiMesh of identity instances, one per cell, whose mesh carries one surface per card kind; the
-## cell's kind picks the surface that draws it. Beyond the ring there is no instance: the terrain
-## shader's own grass tone carries the ground (TerrainGround.set_grass_tone).
+## cell's kind picks the surface that draws it. Both bands build 1.5 x their draw range. Beyond the
+## far band there is no instance: the terrain shader's own grass tone carries the ground
+## (TerrainGround.set_grass_tone).
 ## The masks, the lattice heights and the drawn near heights are the shrubs' (ShrubField).
 
 const LAYER := &"grass_gpu"
+## The far band's layer (TASK-224).
+const FAR_LAYER := &"grass_gpu_far"
 ## Chunk size (world units): 18 m at the default scale, so the ring wastes few cells.
 const CHUNK := 0.125
+## The far band's chunk (72 m at the default scale: 30 x 30 cells of 2.4 m).
+const FAR_CHUNK := 0.5
+## Cards of a far clump (the core's have GrassMesh.CARDS).
+const FAR_CARDS := 1
 const SHADER := preload("res://assets/shaders/grass_gpu.gdshader")
-## Share of the ring where the clumps start to thin out.
-const FADE_FROM := 0.6
 ## Burnt circles kept (as ShrubField).
 const MAX_BURNS := 128
 ## The drawn near terrain lies up to ~3 m off the lattice the bounds are built from (metres).
@@ -26,22 +34,42 @@ const LILY_SIZE_K := 2.0
 ## Card kinds (the surfaces, grass_gpu.gdshader `mode`): grass, flowers, reeds, water lilies.
 const MODES := 4
 
+
+## One grass band (TASK-224): the full-density core on the fine grid, or the view-following far
+## band on the coarse one. A band is a GrassRules, a chunk layer and one material per card kind.
+class Band:
+	extends RefCounted
+	var far := false
+	var chunk := CHUNK
+	## The band's own draw range at most (metres).
+	var ring_m := 0.0
+	var rules: GrassRules
+	var layer: GpuVegetationLayer
+	var multimesh: MultiMesh
+	var materials: Array[ShaderMaterial] = []
+	## Horizontal size of a clump over the rules' scale.
+	var size_k := 1.0
+	var tallest := 0.0
+	var widest := 0.0
+
+
 var rules: GrassRules
 
 var _shrubs: ShrubField
-var _layer: GpuVegetationLayer
-var _materials: Array[ShaderMaterial] = []
-var _multimesh: MultiMesh
+var _near := Band.new()
+var _far := Band.new()
+var _values: Dictionary = {}
 var _ring_m := 0.0
+## The far band's current draw range (world units, follows the view).
+var _far_reach := 0.0
 var _burns: Array[Vector3] = []
-var _tallest := 0.0
-var _widest := 0.0
 
 
 ## Prepares the grass over the maps of `shrubs` (a set-up ShrubField: masks, lattice heights, the
 ## drawn near heights). `ground_colours` are the linear average colours [grass layer, dry grass
 ## layer] of the ground textures, `satellite` the map's SatelliteColour (null: none), `quality` the
-## GraphicsQuality features: without "gpu_grass" nothing is built. Returns whether the layer exists.
+## GraphicsQuality features: without "gpu_grass" nothing is built, without "gpu_grass_far" only
+## the core. Returns whether the layer exists.
 func setup(
 	shrubs: ShrubField,
 	seed_value: int,
@@ -54,70 +82,109 @@ func setup(
 	if shrubs == null or shrubs.rules == null or not bool(quality.get("gpu_grass", true)):
 		return false
 	_shrubs = shrubs
-	var values := LookPreset.vegetation()
-	_ring_m = float(values["grass_range_m"])
-	var lattice := shrubs.lattice()
-	rules = GrassRules.new(
-		shrubs.masks, lattice.mesh_height_at, lattice.origin, seed_value, parcels, values
+	_values = LookPreset.vegetation()
+	_ring_m = float(_values["grass_range_m"])
+	var meadow := LookPreset.meadow()
+	_near = _build_band(false, seed_value, parcels, ground_colours, satellite, meadow)
+	rules = _near.rules
+	if bool(quality.get("gpu_grass_far", true)):
+		_far = _build_band(true, seed_value, parcels, ground_colours, satellite, meadow)
+		_far_reach = MapScale.to_units(float(_values["grass_far_min_m"]))
+		_push_far_reach()
+	_push_burns()
+	return true
+
+
+func _build_band(
+	far: bool,
+	seed_value: int,
+	parcels: ParcelMap,
+	ground_colours: Array,
+	satellite: SatelliteColour,
+	meadow: Dictionary
+) -> Band:
+	var band := Band.new()
+	band.far = far
+	band.chunk = FAR_CHUNK if far else CHUNK
+	var values := _values.duplicate()
+	if far:
+		values["grass_cell_m"] = values["grass_far_cell_m"]
+		band.size_k = float(values["grass_far_size_k"])
+		band.ring_m = float(values["grass_far_max_m"])
+	else:
+		band.ring_m = _ring_m
+	var lattice := _shrubs.lattice()
+	band.rules = GrassRules.new(
+		_shrubs.masks, lattice.mesh_height_at, lattice.origin, seed_value, parcels, values
 	)
-	_setup_materials(ground_colours, satellite)
+	_setup_materials(band, ground_colours, satellite)
 	var scale_k := VisualScale.grass_scale()
 	var width := GrassField.CARD_WIDTH * scale_k
 	var height := GrassField.CARD_HEIGHT * scale_k
 	var mesh := ArrayMesh.new()
-	var source := GrassMesh.clump(width, height)
-	var lily := GrassMesh.lily(width * LILY_SIZE_K) if _materials.size() == MODES else null
-	for m in _materials:
+	var source := GrassMesh.clump(width, height, FAR_CARDS if far else GrassMesh.CARDS)
+	var lily := GrassMesh.lily(width * LILY_SIZE_K)
+	for m in band.materials:
 		var arrays := (
 			lily.surface_get_arrays(0)
-			if _materials.find(m) == MODES - 1
+			if int(m.get_shader_parameter(&"mode")) == 3
 			else source.surface_get_arrays(0)
 		)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
-	_multimesh = GpuVegetationLayer.identity_multimesh(
-		mesh, VegetationHash.max_cells(CHUNK, rules.spacing)
+	band.multimesh = GpuVegetationLayer.identity_multimesh(
+		mesh, VegetationHash.max_cells(band.chunk, band.rules.spacing)
 	)
-	var meadow := LookPreset.meadow()
 	var tallest_k := maxf(
 		maxf(float(meadow["tall_height"]), float(meadow["dry_stalk_height"])),
 		maxf(float(meadow["nettle_height"]), float(meadow["reed_height"]))
 	)
 	tallest_k = maxf(tallest_k, (meadow["flower_height"] as Vector2).y)
-	_tallest = (
+	band.tallest = (
 		height * (GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE) * maxf(tallest_k, 1.0)
 		+ Wind.MAX_OFFSET
 	)
-	if shrubs.masks.shore != null:
+	if _shrubs.masks.shore != null:
 		# A reed in the shallows stands up to its depth plus REED_ABOVE_M over the bed.
 		var reed_m := ShoreField.REED_DEPTH_MAX_M + ShoreField.REED_ABOVE_M.y
-		_tallest = maxf(_tallest, reed_m * shrubs.masks.shore.y_per_m + Wind.MAX_OFFSET)
-	_widest = width * (GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE) + rules.spacing
-	_layer = GpuVegetationLayer.new()
-	_layer.id = LAYER
-	_layer.chunk_size = CHUNK
-	_layer.area = shrubs.masks.area
-	_layer.spacing = rules.spacing
-	# The chunk manager builds within build_factor x the reach: the build ring is the grass ring.
-	_layer.reach_m = _ring_m / ChunkRings.load_default().build_factor
-	_layer.parent = self
-	_layer.name_prefix = "Grass"
-	_layer.layers = MapView.GRASS_LAYER_MASK
-	_layer.visibility_end = MapScale.to_units(_ring_m) + CHUNK * 1.5
-	_layer.bounds = _bounds
-	_layer.multimesh_for = func(_chunk: Vector2i) -> MultiMesh: return _multimesh
-	_push_burns()
-	return true
+		band.tallest = maxf(band.tallest, reed_m * _shrubs.masks.shore.y_per_m + Wind.MAX_OFFSET)
+	band.widest = (
+		width * band.size_k * (GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE)
+		+ band.rules.spacing
+	)
+	var layer := GpuVegetationLayer.new()
+	layer.id = FAR_LAYER if far else LAYER
+	layer.chunk_size = band.chunk
+	layer.area = _shrubs.masks.area
+	layer.spacing = band.rules.spacing
+	# The chunk manager builds within build_factor x the reach, centred on the camera: the build
+	# ring is 1.5 x the draw range, so a pan never outruns it (GPU_SCATTER_PATTERNS section 5).
+	layer.reach_m = band.ring_m
+	# The far band builds after the shrubs and the core when a jump asks for everything at once.
+	layer.priority = -1 if far else 0
+	layer.parent = self
+	layer.name_prefix = "GrassFar" if far else "Grass"
+	layer.layers = MapView.GRASS_LAYER_MASK
+	layer.visibility_end = MapScale.to_units(band.ring_m) + band.chunk * 1.5
+	layer.bounds = func(rect: Rect2) -> AABB: return _bounds(band, rect)
+	layer.multimesh_for = func(_chunk: Vector2i) -> MultiMesh: return band.multimesh
+	band.layer = layer
+	return band
 
 
-## The card kinds drawn: the lily surface only where the map has lake shore data (a map without
-## ponds pays nothing for it).
-func _mode_count() -> int:
+## The card kinds (surfaces) a band draws: the far band has no flower card (a far flower is a
+## grass clump of its colour: sub-pixel flowers are not worth a vertex pass), the lily surface
+## only where the map has lake shore data (a map without ponds pays nothing for it).
+func _modes(far: bool) -> Array[int]:
 	var shore := _shrubs.masks.shore
-	return MODES if shore != null and shore.stamped > 0 else MODES - 1
+	var modes: Array[int] = []
+	modes.append_array([0, 2] if far else [0, 1, 2])
+	if shore != null and shore.stamped > 0:
+		modes.append(3)
+	return modes
 
 
-func _setup_materials(ground_colours: Array, satellite: SatelliteColour) -> void:
+func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteColour) -> void:
 	var meadow := LookPreset.meadow()
 	var cards: Array[Image] = [
 		GrassTexture.card(GrassField.CARD_SIZE, GrassField.CARD_SEED),
@@ -128,79 +195,142 @@ func _setup_materials(ground_colours: Array, satellite: SatelliteColour) -> void
 	var grass: Color = ground_colours[0]
 	var dry: Color = ground_colours[1]
 	var cache := _shrubs.near_heights()
-	_materials.clear()
-	for mode in _mode_count():
+	band.materials.clear()
+	for mode in _modes(band.far):
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
 		m.set_shader_parameter(&"card", ImageTexture.create_from_image(cards[mode]))
 		m.set_shader_parameter(&"mode", mode)
 		m.set_shader_parameter(&"ground_grass", Vector3(grass.r, grass.g, grass.b))
 		m.set_shader_parameter(&"ground_dry", Vector3(dry.r, dry.g, dry.b))
-		m.set_shader_parameter(&"grass_reach", MapScale.to_units(_ring_m))
-		m.set_shader_parameter(&"fade_from", FADE_FROM)
+		m.set_shader_parameter(&"grass_reach", MapScale.to_units(band.ring_m))
+		m.set_shader_parameter(&"fade_from", float(_values["grass_fade_from"]))
+		m.set_shader_parameter(&"far_band", band.far)
+		m.set_shader_parameter(&"core_reach", MapScale.to_units(_ring_m))
+		m.set_shader_parameter(&"far_fade_from", float(_values["grass_far_fade_from"]))
+		m.set_shader_parameter(&"size_k", band.size_k)
 		if mode == 1:
 			m.set_shader_parameter(
 				&"stem_color", (meadow["flower_stem_color"] as Color).srgb_to_linear()
 			)
 		_shrubs.bind_terrain(m)
-		rules.bind(m)
+		band.rules.bind(m)
 		SatelliteColour.apply(m, satellite)
 		if cache != null:
 			cache.bind(m)
-		_materials.append(m)
+		band.materials.append(m)
 
 
 ## Culling bounds of a chunk (node frame: origin at its corner): the lattice heights under it
 ## (and the drawn near terrain's slack), the tallest clump, the widest clump and a cell around.
-func _bounds(rect: Rect2) -> AABB:
+func _bounds(band: Band, rect: Rect2) -> AABB:
 	var span := _shrubs.height_range(rect)
 	var slack := MapScale.to_units(HEIGHT_SLACK_M)
 	var bottom := span.x - slack
-	var top := span.y + slack + _tallest
+	var top := span.y + slack + band.tallest
+	var wide := band.widest
 	return AABB(
-		Vector3(-_widest, bottom, -_widest),
-		Vector3(rect.size.x + 2.0 * _widest, top - bottom, rect.size.y + 2.0 * _widest)
+		Vector3(-wide, bottom, -wide),
+		Vector3(rect.size.x + 2.0 * wide, top - bottom, rect.size.y + 2.0 * wide)
 	)
 
 
-## The grass ring in metres (LookPreset.vegetation() "grass_range_m"; 0 when not built).
+## The far band follows the view (TASK-224): its draw range is `view_distance` (world units, the
+## distance to the top of the picture, RealScaleVegetation.far_view_distance_of; INF when the view
+## sees the horizon) clamped to LookPreset.vegetation() grass_far_min_m..grass_far_max_m. A no-op
+## when it changed less than a percent.
+func set_view_distance(view_distance: float) -> void:
+	if _far.layer == null:
+		return
+	var reach := far_reach_for(view_distance)
+	if absf(reach - _far_reach) > _far_reach * 0.01:
+		_far_reach = reach
+		_push_far_reach()
+
+
+## The far band's draw range for a view distance (world units; pure, tests).
+func far_reach_for(view_distance: float) -> float:
+	return clampf(
+		view_distance,
+		MapScale.to_units(float(_values["grass_far_min_m"])),
+		MapScale.to_units(float(_values["grass_far_max_m"]))
+	)
+
+
+## The far band's current draw range (world units; 0 when not built).
+func far_reach() -> float:
+	return _far_reach if _far.layer != null else 0.0
+
+
+func _push_far_reach() -> void:
+	for m in _far.materials:
+		m.set_shader_parameter(&"grass_reach", _far_reach)
+
+
+## The grass core ring in metres (LookPreset.vegetation() "grass_range_m"; 0 when not built).
 func ring_m() -> float:
-	return _ring_m if _layer != null else 0.0
+	return _ring_m if _near.layer != null else 0.0
 
 
-## The draw ring in world units.
+## The core ring in world units.
 func ring() -> float:
 	return MapScale.to_units(ring_m())
 
 
+## The farthest the far band can draw (world units; 0 when it is not built).
+func far_ring() -> float:
+	return MapScale.to_units(_far.ring_m) if _far.layer != null else 0.0
+
+
 func is_built() -> bool:
-	return _layer != null
+	return _near.layer != null
 
 
 func layer() -> GpuVegetationLayer:
-	return _layer
+	return _near.layer
+
+
+func far_layer() -> GpuVegetationLayer:
+	return _far.layer
 
 
 func chunk_layer() -> ChunkLayer:
-	return _layer.chunk_layer() if _layer != null else null
+	return _near.layer.chunk_layer() if _near.layer != null else null
+
+
+func far_chunk_layer() -> ChunkLayer:
+	return _far.layer.chunk_layer() if _far.layer != null else null
 
 
 func nodes() -> Array[MultiMeshInstance3D]:
-	return _layer.nodes() if _layer != null else ([] as Array[MultiMeshInstance3D])
+	return _near.layer.nodes() if _near.layer != null else ([] as Array[MultiMeshInstance3D])
+
+
+func far_nodes() -> Array[MultiMeshInstance3D]:
+	return _far.layer.nodes() if _far.layer != null else ([] as Array[MultiMeshInstance3D])
 
 
 func materials() -> Array[ShaderMaterial]:
-	return _materials
+	return _near.materials
+
+
+func far_materials() -> Array[ShaderMaterial]:
+	return _far.materials
+
+
+## The far band's rules (the coarse grid; null when not built).
+func far_rules() -> GrassRules:
+	return _far.rules
 
 
 ## What the shader draws for a chunk, by the GDScript reference: the clumps of its cells
 ## (GrassRules.cell_clump). Pure; tests.
 func chunk_clumps(chunk: Vector2i) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var cells := _layer.cells(chunk)
+	var cells := _near.layer.cells(chunk)
 	for j in range(cells.position.y, cells.end.y):
 		for i in range(cells.position.x, cells.end.x):
-			var clump := rules.cell_clump(Vector2i(i, j))
+			var clump := _near.rules.cell_clump(Vector2i(i, j))
 			if not clump.is_empty():
 				result.append(clump)
 	return result
@@ -210,13 +340,14 @@ func clear() -> void:
 	for child in get_children():
 		remove_child(child)
 		child.free()
-	_layer = null
+	_near = Band.new()
+	_far = Band.new()
 	rules = null
-	_multimesh = null
-	_materials.clear()
-	_burns.clear()
 	_shrubs = null
+	_values = {}
 	_ring_m = 0.0
+	_far_reach = 0.0
+	_burns.clear()
 
 
 ## Remembers a burnt circle (BurntGround): no clump grows in it.
@@ -233,6 +364,7 @@ func _push_burns() -> void:
 	for n in _burns.size():
 		var c := _burns[n]
 		circles[n] = Vector4(c.x, c.z, c.y, 0.0)
-	for m in _materials:
-		m.set_shader_parameter(&"burns", circles)
-		m.set_shader_parameter(&"burn_count", _burns.size())
+	for band in [_near, _far]:
+		for m: ShaderMaterial in band.materials:
+			m.set_shader_parameter(&"burns", circles)
+			m.set_shader_parameter(&"burn_count", _burns.size())

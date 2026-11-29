@@ -52,6 +52,15 @@ func height_at(x: float, z: float) -> float:
 	return base_height_at(x, z)
 
 
+## Height of a mesh vertex at (x, z) whose neighbours lie `step` world units away: the surface
+## height, with the channel of a river carved in where the mesh is coarser than the river
+## (WaterTerrain.drawn_height_at). Only the drawn terrain uses it.
+func drawn_height_at(x: float, z: float, step: float) -> float:
+	if water != null and _on_map(x, z):
+		return water.drawn_height_at(x, z, step)
+	return base_height_at(x, z)
+
+
 ## Share 0..1 of wet shore at (x, z) (WaterTerrain.shore_at); 0 without real water.
 func shore_at(x: float, z: float) -> float:
 	if water == null or not _on_map(x, z):

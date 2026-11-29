@@ -183,10 +183,11 @@ func test_a_camera_jump_shows_the_grass_within_the_ring_in_the_first_frame() -> 
 				expected += 1
 				assert_true(built.has(chunk), "grass chunk %s after one frame" % chunk)
 	assert_true(expected >= 4, "%d grass chunks within the ring" % expected)
+	var build_ring := _view.vegetation().chunks.build_radius(GpuGrassField.LAYER)
 	for chunk: Vector2i in built:
 		assert_true(
-			_gap(layer.chunk_rect(chunk), target) <= ring + size,
-			"no chunk beyond the ring + a chunk: %s" % chunk
+			_gap(layer.chunk_rect(chunk), target) <= build_ring + size,
+			"no chunk beyond the build ring + a chunk: %s" % chunk
 		)
 
 

@@ -125,24 +125,24 @@ func test_200_chunks_build_without_worker_plans_within_the_instant_budget() -> v
 
 func test_lod_ranges_are_look_values() -> void:
 	var values := LookPreset.vegetation()
-	assert_eq(float(values["shrub_mesh_range_m"]), 60.0)
+	assert_eq(float(values["shrub_mesh_range_m"]), 40.0)
 	assert_eq(float(values["shrub_impostor_range_m"]), 600.0)
 	var shrubs := _view.vegetation().shrubs
-	assert_eq(shrubs.ranges_m(), Vector2(60.0, 600.0), "mesh to 60 m, impostors to 600 m")
+	assert_eq(shrubs.ranges_m(), Vector2(40.0, 600.0), "mesh to 40 m, impostors to 600 m")
 	var near := shrubs.near_layer()
 	var far := shrubs.impostor_layer()
-	assert_eq(near.reach_m, 60.0)
+	assert_eq(near.reach_m, 40.0)
 	assert_eq(far.reach_m, 600.0)
 	var manager := _view.vegetation().chunks
 	assert_true(
 		is_equal_approx(manager.build_radius(far.id), MapScale.to_units(600.0) * 1.5),
 		"the impostor ring follows the range"
 	)
-	assert_true(manager.build_radius(near.id) >= MapScale.to_units(60.0 * 1.08))
+	assert_true(manager.build_radius(near.id) >= MapScale.to_units(40.0 * 1.08))
 	var impostor := shrubs.impostor_nodes()[0]
 	var m := impostor.material_override as ShaderMaterial
 	assert_true(
-		is_equal_approx(float(m.get_shader_parameter(&"mesh_reach")), MapScale.to_units(60.0))
+		is_equal_approx(float(m.get_shader_parameter(&"mesh_reach")), MapScale.to_units(40.0))
 	)
 	assert_true(
 		is_equal_approx(float(m.get_shader_parameter(&"impostor_reach")), MapScale.to_units(600.0))

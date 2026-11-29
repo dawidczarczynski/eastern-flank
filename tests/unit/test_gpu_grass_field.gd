@@ -78,10 +78,11 @@ func test_the_ring_is_the_look_value_and_no_chunk_lies_beyond_it() -> void:
 	assert_eq(grass.ring_m(), ring_m)
 	var camera := _view.vegetation().camera_position
 	var at := Vector2(camera.x, camera.z)
+	var build_ring := _view.vegetation().chunks.build_radius(GpuGrassField.LAYER)
 	for node in grass.nodes():
 		var rect := grass.layer().chunk_rect(node.get_meta(&"chunk"))
 		var gap := _gap(rect, at)
-		assert_true(gap <= grass.ring() + GpuGrassField.CHUNK, "chunk %.3f units off" % gap)
+		assert_true(gap <= build_ring + GpuGrassField.CHUNK, "chunk %.3f units off" % gap)
 	assert_true(_view.vegetation().chunks.layer(GpuGrassField.LAYER) != null)
 	for m in grass.materials():
 		assert_eq(float(m.get_shader_parameter(&"grass_reach")), grass.ring())
@@ -164,3 +165,105 @@ func test_the_materials_carry_the_rules_uniforms() -> void:
 		assert_true(m.get_shader_parameter(&"habitat") != null, "masks bound")
 		assert_true(m.get_shader_parameter(&"grass_seed") != null)
 		assert_true(grass.rules.spacing > 0.0)
+
+
+## TASK-224: the far band follows the view and thins in where the core thins out.
+func test_the_far_band_is_built_on_a_coarser_grid_and_follows_the_view() -> void:
+	var grass := _view.vegetation().grass
+	var values := LookPreset.vegetation()
+	assert_true(grass.far_layer() != null and grass.far_nodes().size() > 0, "far chunks built")
+	assert_true(grass.far_rules().spacing > grass.rules.spacing * 2.0, "a coarser grid")
+	for m in grass.far_materials():
+		assert_true(bool(m.get_shader_parameter(&"far_band")))
+		assert_eq(float(m.get_shader_parameter(&"size_k")), float(values["grass_far_size_k"]))
+		assert_eq(float(m.get_shader_parameter(&"core_reach")), grass.ring())
+	var low := MapScale.to_units(float(values["grass_far_min_m"]))
+	var high := MapScale.to_units(float(values["grass_far_max_m"]))
+	assert_eq(grass.far_reach_for(0.0), low, "clamped from below")
+	assert_eq(grass.far_reach_for(INF), high, "the horizon: the cap")
+	var mid := (low + high) * 0.5
+	assert_eq(grass.far_reach_for(mid), mid, "the view distance in between")
+	assert_true(low > grass.ring() * 1.5, "the far band reaches well past the core")
+	grass.set_view_distance(mid)
+	assert_eq(grass.far_reach(), mid)
+	for m in grass.far_materials():
+		assert_eq(float(m.get_shader_parameter(&"grass_reach")), mid)
+	grass.set_view_distance(high * 3.0)
+	assert_eq(grass.far_reach(), high)
+
+
+func test_the_keep_share_hands_over_from_the_core_to_the_far_band() -> void:
+	var from := 0.6
+	var far_from := 0.7
+	for d in [0.0, 0.3, 0.6, 0.8, 1.0, 1.5, 3.0, 6.0, 10.0]:
+		var near := GrassRules.keep_share(d, 1.0, 10.0, from, far_from, false)
+		var far := GrassRules.keep_share(d, 1.0, 10.0, from, far_from, true)
+		assert_true(near >= 0.0 and near <= 1.0 and far >= 0.0 and far <= 1.0)
+		if d <= 1.0:
+			assert_true(absf(near + far - 1.0) < 1e-5, "the bands add up to one at %.1f" % d)
+	assert_eq(GrassRules.keep_share(0.0, 1.0, 10.0, from, far_from, false), 1.0, "full core")
+	assert_eq(GrassRules.keep_share(0.5, 1.0, 10.0, from, far_from, true), 0.0, "no far inside")
+	assert_eq(GrassRules.keep_share(1.0, 1.0, 10.0, from, far_from, false), 0.0, "core ends")
+	assert_eq(GrassRules.keep_share(5.0, 1.0, 10.0, from, far_from, true), 1.0, "far at full")
+	assert_eq(GrassRules.keep_share(10.0, 1.0, 10.0, from, far_from, true), 0.0, "far ends")
+	var shader := FileAccess.get_file_as_string("res://assets/shaders/grass_rules.gdshaderinc")
+	assert_true(
+		shader.contains("return 1.0 - smoothstep(fade_from * core, core, d);"), "near expression"
+	)
+	var far_text := "return smoothstep(fade_from * core, core, d) * "
+	far_text += "(1.0 - smoothstep(far_fade_from * reach, reach, d));"
+	assert_true(shader.contains(far_text), "far expression")
+
+
+## TASK-224 / GPU_SCATTER_PATTERNS section 5: ChunkManager rescans after a quarter of the smallest
+## build ring, so every GPU vegetation layer must build at least range / (1 - RESCAN_FRACTION).
+func test_every_gpu_vegetation_layer_builds_wider_than_it_draws() -> void:
+	var vegetation := _view.vegetation()
+	var chunks := vegetation.chunks
+	var need := 1.0 / (1.0 - ChunkManager.RESCAN_FRACTION)
+	var shrub_band := float(LookPreset.vegetation()["band_share"]) + 1.0
+	var shrub_ranges := vegetation.shrubs.ranges_m()
+	var draws := {
+		GpuGrassField.LAYER: vegetation.grass.ring(),
+		GpuGrassField.FAR_LAYER: vegetation.grass.far_ring(),
+		ShrubField.NEAR_LAYER: MapScale.to_units(shrub_ranges.x) * shrub_band,
+		ShrubField.IMPOSTOR_LAYER: MapScale.to_units(shrub_ranges.y) * shrub_band,
+	}
+	for id: StringName in draws:
+		assert_true(chunks.layer(id) != null, "%s registered" % id)
+		var draw: float = draws[id]
+		assert_true(draw > 0.0)
+		assert_true(
+			chunks.build_radius(id) >= draw * need,
+			"%s builds %.3f for a draw range of %.3f" % [id, chunks.build_radius(id), draw]
+		)
+
+
+## TASK-224: panning never shows a gap. Every chunk that touches a band's draw disc exists after
+## each small camera step (the build ring is wider than the draw range, so the lazy rescan is never
+## outrun).
+func test_panning_leaves_no_gap_inside_the_draw_ranges() -> void:
+	VisualScale.apply(VisualScale.TRUE_PRESET)
+	var vegetation := _view.vegetation()
+	var grass := vegetation.grass
+	var step := MapScale.to_units(1.5)
+	var at := _target
+	var missing := 0
+	for k in 120:
+		at += Vector2(step, step * 0.4)
+		var ground := _view.vegetation_ground_height(at.x, at.y)
+		_view.set_camera_position(Vector3(at.x, ground + 0.003, at.y))
+		vegetation.process()
+		for band: Array in [[grass.layer(), grass.ring()], [grass.far_layer(), grass.far_reach()]]:
+			var layer: GpuVegetationLayer = band[0]
+			var reach: float = band[1]
+			var size := layer.chunk_size
+			var lo := ((at - Vector2.ONE * reach) / size).floor()
+			var hi := ((at + Vector2.ONE * reach) / size).floor()
+			for x in range(int(lo.x), int(hi.x) + 1):
+				for z in range(int(lo.y), int(hi.y) + 1):
+					var rect := layer.chunk_rect(Vector2i(x, z))
+					if rect.intersects(layer.area) and _gap(rect, at) < reach:
+						if layer.node(Vector2i(x, z)) == null:
+							missing += 1
+	assert_eq(missing, 0, "chunks missing inside the draw range while panning")

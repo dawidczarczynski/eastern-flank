@@ -258,6 +258,8 @@ func build_grass(seed_value: int, parcels: ParcelMap, satellite: SatelliteColour
 	var ground: Array = [averages[TerrainSplat.GRASS], averages[TerrainSplat.DRY_GRASS]]
 	if grass.setup(shrubs, seed_value, parcels, ground, satellite, _quality):
 		chunks.register(grass.chunk_layer())
+		if grass.far_chunk_layer() != null:
+			chunks.register(grass.far_chunk_layer())
 		_grass_on = true
 
 
@@ -268,9 +270,12 @@ func set_view(camera: Camera3D, size: Vector2) -> void:
 	if _active:
 		var aspect := size.x / maxf(size.y, 1.0)
 		var ground := camera_position.y - _gap
-		forest.set_full_range(
-			far_view_distance_of(camera.global_transform, camera.fov, aspect, ground)
+		var view_distance := far_view_distance_of(
+			camera.global_transform, camera.fov, aspect, ground
 		)
+		forest.set_full_range(view_distance)
+		if _grass_on:
+			grass.set_view_distance(view_distance)
 
 
 ## The distance from a camera (`transform`, vertical `fov` in degrees, `aspect` = width / height) to
@@ -301,6 +306,8 @@ func set_camera(position: Vector3, gap: float) -> void:
 	_switch_full_trees(gap, ranges.x)
 	if _grass_on:
 		_switch(chunks, GpuGrassField.LAYER, gap, grass.ring())
+		if grass.far_layer() != null:
+			_switch(chunks, GpuGrassField.FAR_LAYER, gap, grass.far_ring())
 	if _shrubs_on:
 		var shrub_ranges := shrubs.ranges_m()
 		_switch(chunks, ShrubField.NEAR_LAYER, gap, MapScale.to_units(shrub_ranges.x))

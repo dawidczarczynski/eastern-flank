@@ -8,7 +8,8 @@ render_mode cull_disabled, specular_disabled;
 // others. The colour is the ground's (the terrain's grass layers, tinted by the satellite layer
 // like the near ground) pulled towards the kind's colour; beyond `fade_from` x the ring the clumps
 // thin out (a per-clump roll) until none is left at `grass_reach`, where the terrain's own
-// grass tone (terrain.gdshader) carries the ground.
+// grass tone (terrain.gdshader) carries the ground. A second material set (far_band) draws the
+// view-following far band on a coarser grid.
 
 #include "res://assets/shaders/grass_rules.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
@@ -25,9 +26,16 @@ uniform vec3 stem_color : source_color = vec3(0.1, 0.16, 0.04);
 // Linear ground colours of the grass and dry-grass layers (TerrainTextures average colours).
 uniform vec3 ground_grass = vec3(0.12, 0.2, 0.05);
 uniform vec3 ground_dry = vec3(0.3, 0.27, 0.1);
-// The draw range (world units, from the camera) and the share where the thinning starts.
+// The draw range of the band (world units, from the camera) and the share where the thinning starts.
+// The far band (TASK-224: coarser grid, `size_k` x wider clumps, drawn from the core's fade to
+// `grass_reach`, which follows the view) knows the core's ring `core_reach` and where its own
+// thinning starts (`far_fade_from` x grass_reach).
 uniform float grass_reach = 1.0;
 uniform float fade_from = 0.6;
+uniform bool far_band = false;
+uniform float core_reach = 1.0;
+uniform float far_fade_from = 0.7;
+uniform float size_k = 1.0;
 // Mip level of the satellite layer read for the clump colour.
 uniform float satellite_lod = 2.0;
 uniform vec4 burns[128];
@@ -78,7 +86,7 @@ void vertex() {
 	if (alive) {
 		alive = grass_at(cell, p, ground, kind, height, scale, yaw, tint, dry, phase, fade, flower_colour, lift, wet);
 	}
-	int kind_mode = kind == GRASS_FLOWER ? 1 : (kind == GRASS_REED ? 2 : (kind == GRASS_LILY ? 3 : 0));
+	int kind_mode = kind == GRASS_FLOWER ? (far_band ? 0 : 1) : (kind == GRASS_REED ? 2 : (kind == GRASS_LILY ? 3 : 0));
 	alive = alive && kind_mode == mode;
 	for (int b = 0; b < burn_count && alive; b++) {
 		alive = distance(p, burns[b].xy) > burns[b].z;
@@ -86,14 +94,15 @@ void vertex() {
 	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) + lift, p.y);
 	if (alive) {
 		float d = distance(origin, cam);
-		alive = d < grass_reach && fade < 1.0 - smoothstep(fade_from * grass_reach, grass_reach, d);
+		float core = far_band ? core_reach : grass_reach;
+		alive = d < grass_reach && fade < grass_keep_share(d, core, grass_reach, fade_from, far_fade_from, far_band);
 	}
 	if (!alive) {
 		VERTEX = vec3(0.0);
 	} else {
 		float c = cos(yaw);
 		float s = sin(yaw);
-		vec3 v = VERTEX * vec3(scale, scale * height, scale);
+		vec3 v = VERTEX * vec3(scale * size_k, scale * height, scale * size_k);
 		// Basis(Vector3.UP, yaw) applied to the scaled vertex.
 		vec3 world = origin + vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
 		if (mode != 3) {

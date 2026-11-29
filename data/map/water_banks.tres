@@ -18,4 +18,6 @@ mesh_margin_share = 0.5
 lake_margin_m = 6.0
 smooth_step_m = 12.0
 smooth_max = 8
+ground_tol_m = 0.3
+ground_tol_per_px_m = 3.0
 detail_share = 0.1

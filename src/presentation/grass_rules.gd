@@ -407,6 +407,23 @@ func kind_height(kind: int, h: int) -> float:
 	return GrassPlanner.kind_height(kind, _meadow)
 
 
+## The share of its clumps a grass band keeps at `distance` from the camera (TASK-224;
+## grass_rules.gdshaderinc grass_keep_share, the same expression): a clump is drawn when its fade
+## roll (PART_FADE, the per-item phase) is below it. The near band (`far` false) keeps all within
+## `fade_from` x `core` and thins out to none at `core`; the far band keeps what the core lost
+## (the share rises over the same stretch) and thins out again over `far_fade_from` x `reach` ..
+## `reach`.
+static func keep_share(
+	distance: float, core: float, reach: float, fade_from: float, far_fade_from: float, far: bool
+) -> float:
+	if not far:
+		return 1.0 - smoothstep(fade_from * core, core, distance)
+	return (
+		smoothstep(fade_from * core, core, distance)
+		* (1.0 - smoothstep(far_fade_from * reach, reach, distance))
+	)
+
+
 ## The shader inputs of the rules (grass_rules.gdshaderinc): the shrub ground rules, then the
 ## grass seed, grid, noises, and the kind / flower tables.
 func bind(material: ShaderMaterial) -> void:

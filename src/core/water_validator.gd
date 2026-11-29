@@ -54,7 +54,7 @@ const ORPHAN_STEP_M := 1.0
 
 static func check(sample: WaterSample) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var junctions := _junctions(sample)
+	var mouths := _mouths(sample)
 	for reach in sample.reaches:
 		_surface(reach, out)
 	for reach in sample.reaches:
@@ -62,9 +62,9 @@ static func check(sample: WaterSample) -> Array[Dictionary]:
 	for reach in sample.reaches:
 		_orphans(sample, reach, out)
 	for reach in sample.reaches:
-		_section(sample, reach, out)
+		_section(sample, reach, mouths, out)
 	for reach in sample.reaches:
-		_widths(reach, junctions, out)
+		_widths(reach, mouths, out)
 	_bridges(sample, out)
 	# Group by rule (stable: the order within a rule stays the order of discovery).
 	var grouped: Array[Dictionary] = []
@@ -181,7 +181,12 @@ static func _nearest_on(reach: WaterSample.Reach, p: Vector2) -> Dictionary:
 
 
 ## dry_bed, shallow and flooded_bank at every vertex of a reach.
-static func _section(sample: WaterSample, reach: WaterSample.Reach, out: Array[Dictionary]) -> void:
+static func _section(
+	sample: WaterSample,
+	reach: WaterSample.Reach,
+	mouths: PackedVector3Array,
+	out: Array[Dictionary]
+) -> void:
 	if not sample.ground.is_valid():
 		return
 	var count := reach.points.size()
@@ -193,6 +198,8 @@ static func _section(sample: WaterSample, reach: WaterSample.Reach, out: Array[D
 			_add(out, &"dry_bed", p, -depth, LEVEL_TOLERANCE_M)
 		elif reach.width_m[i] >= SHALLOW_WIDTH_M and depth < SHALLOW_M:
 			_add(out, &"shallow", p, depth, SHALLOW_M)
+		if _near_mouth(p, mouths):
+			continue
 		var before := reach.points[maxi(i - 1, 0)]
 		var after := reach.points[mini(i + 1, count - 1)]
 		var along := (after - before).normalized()
@@ -221,28 +228,24 @@ static func _in_other_water(sample: WaterSample, own: WaterSample.Reach, q: Vect
 
 ## Whether `q` lies in the water of `reach` itself (a probe across a sharp bend, TASK-223d).
 static func _in_own_water(reach: WaterSample.Reach, q: Vector2) -> bool:
-	var near := _nearest_on(reach, q)
-	return not near.is_empty() and near["distance_m"] < float(near["width_m"]) * 0.5
-
-
-## Reach ends that lie on another reach: confluences.
-static func _junctions(sample: WaterSample) -> PackedVector2Array:
-	var result := PackedVector2Array()
-	for reach in sample.reaches:
-		if reach.points.size() < 2:
-			continue
-		for end in [reach.points[0], reach.points[reach.points.size() - 1]]:
-			var near := _nearest_other(sample, reach, end)
-			if not near.is_empty() and near["distance_m"] <= JOIN_M:
-				result.append(end)
-	return result
+	# Any segment's water counts, not only the nearest line point's: across a widening bend the
+	# nearest point of the line is not the one whose width reaches the probe.
+	for i in reach.points.size() - 1:
+		var a := reach.points[i]
+		var ab := reach.points[i + 1] - a
+		var len2 := ab.length_squared()
+		var t := 0.0 if len2 < 1e-12 else clampf((q - a).dot(ab) / len2, 0.0, 1.0)
+		var d := (a + ab * t).distance_to(q) * MapScale.metres_per_unit
+		if d < lerpf(reach.width_m[i], reach.width_m[i + 1], t) * 0.5:
+			return true
+	return false
 
 
 ## width_jump: a vertex whose width differs by more than WIDTH_RATIO from one within the
 ## WIDTH_WINDOW_M before it, away from junctions; one report per jump (the vertices within the
 ## window after a report are skipped).
 static func _widths(
-	reach: WaterSample.Reach, junctions: PackedVector2Array, out: Array[Dictionary]
+	reach: WaterSample.Reach, mouths: PackedVector3Array, out: Array[Dictionary]
 ) -> void:
 	var count := reach.points.size()
 	var along := PackedFloat32Array()
@@ -251,7 +254,7 @@ static func _widths(
 		along[i] = along[i - 1] + _metres(reach.points[i - 1], reach.points[i])
 	var quiet_until := -INF
 	for i in count:
-		if along[i] <= quiet_until or _near_junction(reach.points[i], junctions):
+		if along[i] <= quiet_until or _near_mouth(reach.points[i], mouths, WIDTH_WINDOW_M):
 			continue
 		var j := i - 1
 		while j >= 0 and along[i] - along[j] <= WIDTH_WINDOW_M:
@@ -264,9 +267,36 @@ static func _widths(
 			j -= 1
 
 
-static func _near_junction(p: Vector2, junctions: PackedVector2Array) -> bool:
-	for j in junctions:
-		if _metres(p, j) <= WIDTH_WINDOW_M:
+## Reach ends on another reach or at a lake, as (x, z, skip radius in metres): the mouths whose
+## flare (TASK-223j) the bank and width rules leave alone. The radius is the flare itself: the
+## settings' base plus a multiple of the reach's width at the mouth.
+static func _mouths(sample: WaterSample) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	var s := WaterNetworkSettings.shipped()
+	for reach in sample.reaches:
+		var count := reach.points.size()
+		if count < 2:
+			continue
+		for i: int in [0, count - 1]:
+			var end := reach.points[i]
+			var main := _nearest_other(sample, reach, end)
+			var joins: bool = not main.is_empty() and main["distance_m"] <= JOIN_M
+			if (
+				not joins
+				and (
+					not sample.lake_near.is_valid()
+					or (sample.lake_near.call(end, LAKE_SNAP_M) as Dictionary).is_empty()
+				)
+			):
+				continue
+			var radius := s.mouth_skip_base_m + s.mouth_skip_widths * reach.width_m[i]
+			result.append(Vector3(end.x, end.y, radius))
+	return result
+
+
+static func _near_mouth(p: Vector2, mouths: PackedVector3Array, margin_m := 0.0) -> bool:
+	for m in mouths:
+		if _metres(p, Vector2(m.x, m.y)) <= m.z + margin_m:
 			return true
 	return false
 

@@ -60,8 +60,20 @@ uniform float reach_specular = 0.1;
 uniform float detail_share = 0.1;
 uniform float detail_m = 9.0;
 uniform float min_px = 1.5;
-uniform float pull_base = 0.003;
-uniform float pull_per_distance = 0.004;
+// Pull towards the camera along the view ray (world units): just enough to keep the strip off the
+// z-fighting ground, not enough to draw it over a bank (the terrain mesh is carved into a trough at
+// the water level, WaterTerrain.drawn_height_at).
+uniform float pull_base = 0.0008;
+uniform float pull_per_distance = 0.0006;
+// A reach is hidden where the scene depth shows the ground above its surface by more than
+// ground_tol.x metres + ground_tol.y per metre one pixel covers: water never climbs a bank.
+uniform vec2 ground_tol = vec2(0.3, 3.0);
+// Lake outline (WaterField lake plane, signed distance in +-outline_range metres around 0.5, over
+// outline_rect = x, z, w, d in world units): the lake mesh is clipped to the smooth outline.
+uniform bool clip_to_outline = false;
+uniform sampler2D outline_field : filter_linear, repeat_disable, hint_default_white;
+uniform vec4 outline_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float outline_range = 8.0;
 
 uniform vec2 ripple_m = vec2(11.0, 6.5);
 // 1 = ripples flow at the reach's own speed (UV2.x, m/s), 0 = still (GraphicsQuality river_flow).
@@ -181,6 +193,12 @@ void fragment() {
 		colour = mix(shallow, deep, smoothstep(0.0, 1.0, t));
 		colour = mix(wet_color.rgb, colour, smoothstep(0.0, wet_edge_m, depth_m));
 		alpha = mix(shallow_alpha, lake_deep_alpha, t) * smoothstep(0.0, shore_soft_m, depth_m);
+		if (clip_to_outline) {
+			float d_outline = (texture(outline_field, (world_pos.xz - outline_rect.xy) / outline_rect.zw).r - 0.5) * 2.0 * outline_range;
+			float px_m = max(length(dFdx(world_pos)), length(dFdy(world_pos))) / units_per_m;
+			float soft = max(0.5 * px_m, 0.1);
+			alpha *= 1.0 - smoothstep(-soft, soft, d_outline);
+		}
 		vec2 wind = normalize(wind_direction);
 		dir_a = -wind;
 		dir_b = wind * 0.8 - vec2(-wind.y, wind.x) * 0.6;
@@ -198,12 +216,18 @@ void fragment() {
 		colour = mix(deep_color.rgb, shallow_color.rgb, smoothstep(0.2, 1.0, t));
 		// Where the scene depth resolves the bed (the ground mesh leaves it below the surface) the
 		// colour follows the depth instead of the distance from the centre line.
-		float depth_m = max(world_pos.y - scene_world_y(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), 0.0) / y_per_m;
+		float scene_y = scene_world_y(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+		float depth_m = max(world_pos.y - scene_y, 0.0) / y_per_m;
 		float resolved = smoothstep(0.03, 0.2, depth_m);
 		vec3 by_depth = mix(shallow_color.rgb, deep_color.rgb, clamp(depth_m / river_deep_m, 0.0, 1.0));
 		colour = mix(colour, by_depth, resolved);
 		alpha = mix(deep_alpha, shallow_alpha, t) * (1.0 - smoothstep(edge - 0.06, edge + 0.03, a));
 		alpha *= smoothstep(0.0, 1.0, source_fade);
+		// No water over a bank: the ground drawn above the surface hides the strip.
+		float px_here = max(length(dFdx(world_pos)), length(dFdy(world_pos))) / units_per_m;
+		float rise_m = max(scene_y - world_pos.y, 0.0) / y_per_m;
+		float tol_m = ground_tol.x + ground_tol.y * px_here;
+		alpha *= 1.0 - smoothstep(tol_m, tol_m + 0.25, rise_m);
 		dir_a = vec2(1.0, 0.0);
 		dir_b = vec2(1.0, 0.0);
 		speed_a = flow_mps;

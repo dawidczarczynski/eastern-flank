@@ -159,6 +159,43 @@ func height_at(x: float, z: float) -> float:
 	return to_world_y(height_m(Vector2(x, z) * metres_per_unit))
 
 
+## Height of a vertex of the near terrain mesh at world (x, z) whose neighbours are `step_units`
+## away (TASK-223e playtest 2): the ground height, but a vertex beside a river is lowered towards
+## the river's surface (at most `carve_max_m`), fully within `carve_full_steps` and fading out at
+## `carve_fade_steps` mesh steps from the water edge. A mesh coarser than the channel cannot hold
+## it (a 3 m stream between vertices 4.5 m apart); with the vertices beside it in the trough the
+## triangles across the stream lie at the water level, so the water drawn there sits in the ground
+## instead of on the bank slope. Used for the 4.5 m near mesh only (the far lattice stays as the
+## ground is; the ground shader's tolerance scales with distance there); units, picking and the
+## ground heights of the core are never carved.
+func drawn_height_at(x: float, z: float, step_units: float) -> float:
+	var p := Vector2(x, z) * metres_per_unit
+	var h := height_m(p)
+	var cell := _cell_index(p, settings.index_cell_m, _seg_dims)
+	if cell < 0:
+		return to_world_y(h)
+	var step_m := step_units * metres_per_unit
+	var full := settings.carve_full_steps * step_m
+	var fade := settings.carve_fade_steps * step_m
+	var lowered := h
+	for k in range(_seg_start[cell], _seg_start[cell + 1]):
+		var o := _seg_list[k] * STRIDE
+		var a := Vector2(_seg[o], _seg[o + 1])
+		var b := Vector2(_seg[o + 2], _seg[o + 3])
+		var t := WaterGeom.project(p, a, b)
+		var d := a.lerp(b, t).distance_to(p)
+		var e := o + 4
+		var run := d - lerpf(_seg[e + 1], _seg[e + 1 + _END], t)
+		if run >= fade:
+			continue
+		var surface := lerpf(_seg[e], _seg[e + _END], t)
+		if h <= surface:
+			continue
+		var cut := minf(h - surface, settings.carve_max_m)
+		lowered = minf(lowered, h - cut * (1.0 - _smooth(full, fade, run)))
+	return to_world_y(lowered)
+
+
 ## Drawn height of the water surface at world (x, z), NAN off the water.
 func water_level_at(x: float, z: float) -> float:
 	var s := network.surface_at(Vector2(x, z) * metres_per_unit)

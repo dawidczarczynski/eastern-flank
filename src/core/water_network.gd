@@ -116,6 +116,7 @@ static func build(
 		return net
 	net._read_reaches(water)
 	net._read_bodies(water, dem)
+	WaterSmoothing.smooth_rings(net, s)
 	net._read_crossings(water)
 	net._index_bodies()
 	WaterJoins.split_at_lakes(net)
@@ -126,6 +127,8 @@ static func build(
 	WaterWidths.shape(net, s)
 	net._index_reaches()
 	WaterBanks.shape(net, dem, s)
+	WaterSmoothing.smooth_reaches(net, s)
+	net._index_reaches()
 	return net
 
 

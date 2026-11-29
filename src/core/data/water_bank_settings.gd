@@ -35,6 +35,11 @@ static var _shipped: WaterBankSettings
 ## `smooth_step_m` of length, at most `smooth_max`).
 @export var smooth_step_m := 12.0
 @export var smooth_max := 8
+## Water is drawn on the ground only where the drawn ground lies at the water level within this
+## many metres, plus `ground_tol_per_px_m` per metre one screen pixel covers (a far, coarse mesh
+## cannot follow a stream; up close the carved mesh does).
+@export var ground_tol_m := 0.3
+@export var ground_tol_per_px_m := 3.0
 ## Bank detail along the shoreline, as a share of the half width (never more than 0.1).
 @export var detail_share := 0.1
 
@@ -53,6 +58,8 @@ func problem() -> String:
 		return "detail_share must be in [0, 0.1]"
 	if mesh_margin_m < 0.0 or lake_margin_m < 0.0 or slope_probe_m <= 0.0:
 		return "margins and the slope probe must be positive"
+	if ground_tol_m < 0.0 or ground_tol_per_px_m < 0.0:
+		return "ground tolerances must not be negative"
 	if smooth_step_m <= 0.0 or smooth_max < 1:
 		return "smoothing numbers must be positive"
 	return ""

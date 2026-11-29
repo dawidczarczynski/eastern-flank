@@ -83,6 +83,9 @@ static func features(level: Level) -> Dictionary:
 		# LookPreset.vegetation() grass_range_m of the camera. LOW builds none (there is no MEDIUM
 		# level); the terrain shader's far grass tone stays on every level.
 		"gpu_grass": high,
+		# The far band of the GPU grass (TASK-224): coarser, wider clumps out to the top of the
+		# picture. HIGH only.
+		"gpu_grass_far": high,
 		# Farmland rows of the terrain shader (TASK-217c): HIGH follows LookPreset.fields()
 		# (0 = no cap), LOW draws none beyond this many metres (plain parcel colour). Crops are
 		# shader-only: no level builds a crop instance.

@@ -301,3 +301,49 @@ func test_an_end_far_from_any_lake_is_no_orphan() -> void:
 	var sample := _clean_sample()
 	sample.lake_near = _lake_beyond(7.0 + WaterValidator.LAKE_SNAP_M / 10.0 + 1.0, 0.0)
 	assert_eq(WaterValidator.check(sample), [] as Array[Dictionary])
+
+
+## A 10 m wide river 40 vertices (390 m) long with a tributary ending on its first vertex (a
+## confluence mouth: bank rules are skipped within mouth_skip_base_m + mouth_skip_widths x width
+## of it, 40 m here). `flooded` = vertex x (tens) whose bank probe is under the surface.
+func _long_river_with_mouth(flooded: float) -> WaterSample:
+	var sample := WaterSample.new()
+	var reach := WaterSample.Reach.new()
+	for i in 40:
+		reach.points.append(_at(float(i), 0.0))
+		reach.width_m.append(10.0)
+		reach.level.append(5.0 - 0.01 * float(i))
+	sample.reaches.append(reach)
+	var tributary := WaterSample.Reach.new()
+	tributary.points = PackedVector2Array([_at(0.0, 6.0), _at(0.0, 0.5)])
+	tributary.width_m = PackedFloat32Array([10.0, 10.0])
+	tributary.level = PackedFloat32Array([5.0, 5.0])
+	sample.reaches.append(tributary)
+	sample.ground = _in_tens(
+		func(x: float, z: float) -> float:
+			var level := 5.0 - 0.01 * clampf(x, 0.0, 39.0)
+			if absf(x - flooded) < 0.01 and z > 0.5 and z < 0.8:
+				return level - 1.0
+			return level - 2.0 if absf(z) < 0.5 else level + 1.0
+	)
+	return sample
+
+
+func _flooded_at(sample: WaterSample, x_tens: float) -> int:
+	var n := 0
+	for v in WaterValidator.check(sample):
+		if v["rule"] == &"flooded_bank" and absf((v["position"] as Vector2).x / _u - x_tens) < 0.1:
+			n += 1
+	return n
+
+
+func test_a_flooded_bank_far_from_a_mouth_is_still_reported() -> void:
+	assert_eq(_flooded_at(_long_river_with_mouth(20.0), 20.0), 1)
+
+
+func test_a_flooded_bank_inside_the_flare_of_a_mouth_is_skipped() -> void:
+	assert_eq(_flooded_at(_long_river_with_mouth(2.0), 2.0), 0)
+
+
+func test_a_flooded_bank_just_past_the_flare_is_reported() -> void:
+	assert_eq(_flooded_at(_long_river_with_mouth(6.0), 6.0), 1)

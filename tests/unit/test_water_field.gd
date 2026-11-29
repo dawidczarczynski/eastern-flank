@@ -9,6 +9,7 @@ const HIDES_M := 0.3
 static var _water: WaterTerrain
 static var _field: WaterField
 static var _lattice: TerrainLattice
+static var _near: TerrainNear
 static var build_ms := 0.0
 
 
@@ -27,12 +28,14 @@ func before_all() -> void:
 	for c in grid.coords():
 		centers.append(Hex.to_world(c, 1.0))
 	_lattice = TerrainLattice.new(CameraMath.map_bounds(centers, 1.0), surface)
+	_near = TerrainNear.new(TerrainChunks.new(grid, 1.0, _lattice, null), surface)
 
 
 func after_all() -> void:
 	_water = null
 	_field = null
 	_lattice = null
+	_near = null
 
 
 ## Every sample (reach, point in metres, surface y) of the reaches on the playable map.
@@ -77,7 +80,8 @@ func test_the_centre_of_every_reach_is_inside_the_field() -> void:
 
 func test_a_point_far_from_any_water_is_far() -> void:
 	assert_true(_field.distance_at(_water.area.position + Vector2(10, 10), 0) > 7.0)
-	assert_true(_field.distance_at(_water.area.position + Vector2(10, 10), 1) > 7.0)
+	# A lake channel is signed: the corner may lie inside a lake (-8) but is never near a shore.
+	assert_true(absf(_field.distance_at(_water.area.position + Vector2(10, 10), 1)) > 7.0)
 
 
 func test_lake_shores_have_a_zero_distance_line() -> void:
@@ -96,6 +100,32 @@ func test_lake_shores_have_a_zero_distance_line() -> void:
 		assert_true(_field.distance_at(p, 1) < 1.2, "on the shore ring (texel resolution)")
 
 
+func test_a_lake_distance_is_negative_inside_the_outline_and_positive_outside() -> void:
+	var checked := 0
+	for b in _water.network.bodies:
+		if b.kind != WaterGeometry.PolygonKind.STILL or not _water.area.encloses(b.box):
+			continue
+		var ring := b.rings[0]
+		for i in range(0, ring.size(), maxi(ring.size() / 6, 1)):
+			var a := ring[i]
+			var n := ring[(i + 1) % ring.size()] - ring[(i + ring.size() - 1) % ring.size()]
+			if n.length() < 1.0:
+				continue
+			var normal := Vector2(-n.y, n.x).normalized()
+			for sign in [-1.0, 1.0]:
+				var q: Vector2 = a + normal * sign * 4.0
+				var d := _field.distance_at(q, 1)
+				var inside := WaterGeom.inside(q, b.rings)
+				# Close to another shore the sign can differ: only clear-cut samples count.
+				if absf(d) < 2.0:
+					continue
+				assert_eq(d < 0.0, inside, "sign of the lake distance at %s" % q)
+				checked += 1
+		if checked > 60:
+			break
+	assert_true(checked > 20, "samples checked: %d" % checked)
+
+
 func test_no_river_is_hidden_by_the_drawn_ground() -> void:
 	var samples := _on_map_samples()
 	assert_true(samples.size() > 200, "enough on-map reach: %d" % samples.size())
@@ -112,20 +142,20 @@ func test_no_river_is_hidden_by_the_drawn_ground() -> void:
 				hidden += 1
 	print(
 		(
-			"water field: %d samples, mesh buries %.1f %% of the reach, hidden after: %.1f %%; "
-			+ (
-				"build %.0f ms, %.1f MB"
-				% [
-					samples.size(),
-					100.0 * buried / samples.size(),
-					100.0 * hidden / samples.size(),
-					build_ms,
-					_field.data.size() / 1048576.0
-				]
+			(
+				"water field: %d samples, drawn ground over the water by more than %.1f m at "
+				+ "%.1f %% of the reach, hidden after: %.1f %%; build %.0f ms, %.1f MB"
 			)
+			% [
+				samples.size(),
+				HIDES_M,
+				100.0 * buried / samples.size(),
+				100.0 * hidden / samples.size(),
+				build_ms,
+				(_field.river.size() + _field.lake.size()) / 1048576.0
+			]
 		)
 	)
-	assert_true(buried > 0, "the coarse mesh does bury part of the reach")
 	assert_eq(hidden, 0, "no on-map reach is hidden")
 
 
@@ -153,3 +183,52 @@ func test_a_dead_end_tapers_in_the_ground_paint() -> void:
 	var field := WaterField.build(net, Rect2(-20, -20, 240, 40))
 	assert_true(field.distance_at(Vector2(100, 0), 0) < 0.0, "inside mid reach")
 	assert_true(field.distance_at(Vector2(199.5, 0), 0) > 0.0, "the tip has faded out, no cap")
+
+
+## Water never climbs a bank (TASK-223e playtest 2): the ground paints the river where the field
+## says "inside a reach", so the drawn near mesh must lie at the water level there (carved into
+## the 4.5 m mesh, WaterTerrain.drawn_height_at); the 36 m lattice is not carved and the shader's
+## tolerance grows with the pixel footprint there.
+func test_the_drawn_ground_lies_at_the_water_where_the_river_is_painted() -> void:
+	var samples := _on_map_samples()
+	var mpu := _water.metres_per_unit
+	var over_lattice := 0
+	var over_near := 0
+	var worst := 0.0
+	for s in samples:
+		var p: Vector2 = s["p"]
+		var w := p / mpu
+		if _field.distance_at(p, 0) >= 0.0:
+			continue
+		var rise_lattice: float = (_lattice.mesh_height_at(w.x, w.y) - s["y"]) / _water.vertical.x
+		var rise_near: float = (_near.surface_height_at(w.x, w.y) - s["y"]) / _water.vertical.x
+		worst = maxf(worst, maxf(rise_lattice, rise_near))
+		over_lattice += 1 if rise_lattice > HIDES_M else 0
+		over_near += 1 if rise_near > HIDES_M else 0
+	# The far lattice is not carved: how much of the painted river the shader's distance-scaled
+	# tolerance (0.3 m + 1 m per metre of pixel footprint) still draws, per footprint.
+	var banks := WaterBankSettings.shipped()
+	var shares := ""
+	for px in [0.5, 1.0, 2.0, 4.0]:
+		var hidden_px := 0
+		var total := 0
+		for s in samples:
+			var w: Vector2 = s["p"] / mpu
+			if _field.distance_at(s["p"], 0) >= 0.0:
+				continue
+			total += 1
+			var rise: float = (_lattice.mesh_height_at(w.x, w.y) - s["y"]) / _water.vertical.x
+			if rise > banks.ground_tol_m + banks.ground_tol_per_px_m * px:
+				hidden_px += 1
+		shares += " %.1f m px: %.1f %%" % [px, 100.0 * hidden_px / maxi(total, 1)]
+	print("far lattice, river hidden by the tolerance rule at" + shares)
+	print(
+		(
+			(
+				"painted water above the level + %.1f m: lattice (not carved) %d, near %d of %d "
+				+ "samples, worst %.2f m"
+			)
+			% [HIDES_M, over_lattice, over_near, samples.size(), worst]
+		)
+	)
+	assert_eq(over_near, 0, "4.5 m near mesh")

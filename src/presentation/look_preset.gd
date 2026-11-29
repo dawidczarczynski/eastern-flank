@@ -153,7 +153,14 @@ const REAL_SIZE_FIELDS := {
 ##   distance the impostors keep every other tree, crowns this much wider.
 ## - grass_range_m / grass_cell_m: the GPU-placed near grass (GpuGrassField, TASK-217b) within this
 ##   ring of the camera (30-50 m; beyond it the terrain shader's grass tone), one clump at most per
-##   grid cell of grass_cell_m (0.8 m: ~110-156 clumps per 100 m² of meadow).
+##   grid cell of grass_cell_m (0.8 m: ~110-156 clumps per 100 m² of meadow). Beyond that full-
+##   density core a coarser far band (TASK-224) follows the view like the forest: clumps on a
+##   grid of
+##   grass_far_cell_m, grass_far_size_k x wider (the same coverage with 16x fewer instances),
+##   thinning in per clump (by its fade roll) over grass_fade_from..1 x the core ring while the
+##   core thins out, out to the distance to the top of the picture (RealScaleVegetation.
+##   far_view_distance_of) clamped to grass_far_min_m..grass_far_max_m, thinning out again over
+##   grass_far_fade_from..1 x that distance (then the terrain's grass tone).
 ## - shell_fade: the canopy shell fades in over (from, to) x the reference impostor range;
 ##   shell_height_share: shell lift as a share of the mean tree height; shell_crown_m: crown
 ##   pattern cell of the shell; shell_brightness: its albedo factor (to meet the impostors' tone);
@@ -181,6 +188,12 @@ const VEGETATION_DEFAULT := {
 	"impostor_thin_widen": 1.4,
 	"grass_range_m": 40.0,
 	"grass_cell_m": 0.8,
+	"grass_fade_from": 0.6,
+	"grass_far_cell_m": 4.0,
+	"grass_far_size_k": 4.0,
+	"grass_far_min_m": 70.0,
+	"grass_far_max_m": 120.0,
+	"grass_far_fade_from": 0.7,
 	"shell_fade": Vector2(0.72, 0.95),
 	"shell_height_share": 0.8,
 	"shell_crown_m": 9.0,
@@ -192,7 +205,7 @@ const VEGETATION_DEFAULT := {
 	# shrub_mesh_range_m, impostors from there to shrub_impostor_range_m (capped by the quality's
 	# shrub_range_m), nothing beyond; the base sinks shrub_sink_m into the lattice ground.
 	"shrub_cell_m": 2.5,
-	"shrub_mesh_range_m": 60.0,
+	"shrub_mesh_range_m": 40.0,
 	"shrub_impostor_range_m": 600.0,
 	"shrub_sink_m": 0.1,
 }

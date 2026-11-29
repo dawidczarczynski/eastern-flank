@@ -80,18 +80,29 @@ uniform float water_level = 0.0;
 uniform float bed_darkening = 0.6;
 uniform float bed_depth = 0.6;
 
-// Water distance field (WaterField, RG8: red = signed distance to the nearest river edge, green =
-// distance to the nearest lake shore, both in +-water_field_range metres around 0.5). The coarse
-// mesh buries a river narrower than its vertices, so the ground draws the river itself where the
-// field says it is (the colours of water_surface.gdshader), and a dark wet band along every shore.
+// Water distance field (WaterField): two R8 planes, `water_river` = signed distance to the nearest
+// river edge, `water_lake` = signed distance to the nearest lake shore (negative inside the
+// outline), both in +-water_field_range metres around 0.5, over `water_field_rect` (x, z, w, h in
+// world units), and `water_levels` (RF, nearest) = the surface of the nearest river in metres. The
+// ground draws a river a coarse mesh would bury itself where the field says it is, but only where
+// the drawn ground lies at the river's level (within water_tol: base metres + per metre of pixel
+// footprint; the mesh is carved into a trough there, WaterTerrain.drawn_height_at): water never
+// climbs a bank. A lake is drawn inside its smooth outline wherever the coarse mesh stands above the
+// level, so the shore is the outline and not the mesh's facets. A dark wet band runs along every shore.
 uniform bool water_field_on = false;
-uniform sampler2D water_field : filter_linear, repeat_disable, hint_default_white;
-// Origin (x, z) and size (x, z) of the field in world units; texels per world unit is its size / image.
+uniform sampler2D water_river : filter_linear, repeat_disable, hint_default_white;
+uniform sampler2D water_lake : filter_linear, repeat_disable, hint_default_white;
+uniform sampler2D water_levels : filter_nearest, repeat_disable;
+// x, z, width, depth of the field (world units).
 uniform vec4 water_field_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float water_field_range = 8.0;
 uniform float water_units_per_m = 0.0069;
+// World y = metres * x + y.
+uniform vec2 water_vertical = vec2(0.0104, 0.0);
+uniform vec2 water_tol = vec2(0.3, 3.0);
 uniform vec3 water_deep_color : source_color = vec3(0.13, 0.34, 0.47);
 uniform vec3 water_shallow_color : source_color = vec3(0.28, 0.52, 0.58);
+uniform vec3 water_lake_color : source_color = vec3(0.1, 0.25, 0.3);
 uniform float water_wet_band_m = 0.7;
 uniform float water_wet_darkening = 0.5;
 
@@ -669,13 +680,21 @@ void fragment() {
 
 	float water_cover = 0.0;
 	if (water_field_on) {
-		vec2 field = texture(water_field, (xz - water_field_rect.xy) / water_field_rect.zw).rg;
-		float d_river = (field.r - 0.5) * 2.0 * water_field_range;
-		float d_lake = (field.g - 0.5) * 2.0 * water_field_range;
+		vec2 fuv = (xz - water_field_rect.xy) / water_field_rect.zw;
+		float d_river = (texture(water_river, fuv).r - 0.5) * 2.0 * water_field_range;
+		float d_lake = (texture(water_lake, fuv).r - 0.5) * 2.0 * water_field_range;
 		// Metres per pixel along the longer screen axis: the river is at least 1.5 px wide.
 		float px_m = max(length(dpx.xz), length(dpy.xz)) / water_units_per_m;
 		float half_px = 0.75 * px_m;
-		water_cover = 1.0 - smoothstep(half_px - 0.5 * px_m, half_px + 0.5 * px_m, d_river);
+		// Only where the drawn ground lies at the river's level (a texel with no level paints).
+		float ground_m = (world_pos.y - water_vertical.y) / water_vertical.x;
+		float tol = water_tol.x + water_tol.y * px_m;
+		float at_level = 1.0 - smoothstep(tol, tol + 0.25, ground_m - texture(water_levels, fuv).r);
+		float river_cover = (1.0 - smoothstep(half_px - 0.5 * px_m, half_px + 0.5 * px_m, d_river)) * at_level;
+		// A lake: inside its smooth outline, whatever the mesh does (its own surface draws over it).
+		float lake_half = max(0.5 * px_m, 0.1);
+		float lake_cover = 1.0 - smoothstep(-lake_half, lake_half, d_lake);
+		water_cover = max(river_cover, lake_cover);
 		// Wet ground along the shore: 0 at the waterline, up to the band width (never thinner than a pixel).
 		float band = max(water_wet_band_m, px_m);
 		float shore = min(max(d_river - half_px, 0.0), abs(d_lake));
@@ -683,6 +702,7 @@ void fragment() {
 		albedo *= 1.0 - water_wet_darkening * wet;
 		float across = smoothstep(0.0, 1.5, -d_river);
 		vec3 water_colour = mix(water_shallow_color, water_deep_color, across);
+		water_colour = mix(water_colour, water_lake_color, step(river_cover, lake_cover));
 		albedo = mix(albedo, water_colour, water_cover * 0.94);
 	}
 

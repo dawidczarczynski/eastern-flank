@@ -75,6 +75,16 @@ static var _shipped: WaterNetworkSettings
 @export var lake_flare_widths := 3.0
 @export var lake_flare_share := 0.4
 ## Current (m/s) by Manning: depth^(2/3) * sqrt(gradient) / n, clamped.
+## Smoothing of the lines (WaterSmoothing): reach segments and shore ring edges are split into
+## pieces of about this length on a Catmull-Rom curve, at most `*_max` pieces per edge.
+@export var smooth_reach_step_m := 12.0
+@export var smooth_reach_max := 8
+@export var smooth_ring_step_m := 10.0
+@export var smooth_ring_max := 16
+## WaterValidator: the width_jump and flooded_bank rules are not applied within this many metres
+## plus `mouth_skip_widths` x the reach width of a reach end on a lake or another reach (the flare).
+@export var mouth_skip_base_m := 30.0
+@export var mouth_skip_widths := 1.0
 @export var manning_n := 0.035
 @export var min_current := 0.05
 @export var max_current := 2.5
@@ -113,7 +123,10 @@ func problem() -> String:
 	if manning_n <= 0.0 or min_current > max_current:
 		return "current numbers out of range"
 	var hack := _hack_problem()
-	return hack if hack != "" else _shape_problem()
+	if hack != "":
+		return hack
+	var smoothing := _smoothing_problem()
+	return smoothing if smoothing != "" else _shape_problem()
 
 
 func _hack_problem() -> String:
@@ -123,6 +136,14 @@ func _hack_problem() -> String:
 	for i in range(1, table):
 		if hack_lengths_m[i] <= hack_lengths_m[i - 1] or hack_widths_m[i] < hack_widths_m[i - 1]:
 			return "hack table: lengths must ascend and widths never fall"
+	return ""
+
+
+func _smoothing_problem() -> String:
+	if smooth_reach_step_m <= 0.0 or smooth_ring_step_m <= 0.0:
+		return "smoothing steps must be positive"
+	if smooth_reach_max < 1 or smooth_ring_max < 1:
+		return "smoothing piece counts must be at least 1"
 	return ""
 
 

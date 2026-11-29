@@ -74,10 +74,11 @@ static func bind_forest(root: Node3D, mask: Image, area: Rect2, quality: Diction
 		shader_material.set_shader_parameter(&"bank_reflection", true)
 
 
-## The smoothed centre line of `reach`: {points: PackedVector2Array, width, surface and along:
-## current: PackedFloat32Array, all in metres (current m/s)}. Positions
-## pass through every data point (Catmull-Rom), width and surface are linear between them so the
-## surface never rises downstream.
+## The centre line of `reach` for the meshes and the water field: {points: PackedVector2Array,
+## width, surface and along: current: PackedFloat32Array, all in metres (current m/s)}. The line is
+## already smooth (WaterSmoothing, applied once when the network is built) so it is taken as it is,
+## the same line the terrain and the banks use; a long straight segment is only split (linearly)
+## so the tapers and fades have vertices to act on.
 static func reach_plan(
 	reach: WaterNetwork.Reach, settings: WaterBankSettings, taper_start := false, taper_end := false
 ) -> Dictionary:
@@ -88,16 +89,14 @@ static func reach_plan(
 	var has_current := reach.current.size() == reach.points.size()
 	var n := reach.points.size()
 	for i in n - 1:
-		var p0 := reach.points[maxi(i - 1, 0)]
-		var p1 := reach.points[i]
-		var p2 := reach.points[i + 1]
-		var p3 := reach.points[mini(i + 2, n - 1)]
 		var steps := clampi(
-			ceili(p1.distance_to(p2) / settings.smooth_step_m), 1, settings.smooth_max
+			ceili(reach.points[i].distance_to(reach.points[i + 1]) / settings.smooth_step_m),
+			1,
+			settings.smooth_max
 		)
 		for k in steps:
 			var t := float(k) / steps
-			pts.append(catmull_rom(p0, p1, p2, p3, t))
+			pts.append(reach.points[i].lerp(reach.points[i + 1], t))
 			widths.append(lerpf(reach.width[i], reach.width[i + 1], t))
 			levels.append(lerpf(reach.surface[i], reach.surface[i + 1], t))
 			if has_current:
@@ -119,19 +118,9 @@ static func reach_plan(
 	return {"points": pts, "width": widths, "surface": levels, "along": along, "current": currents}
 
 
-## Uniform Catmull-Rom point between `p1` and `p2` (t 0..1).
+## Catmull-Rom point between `p1` and `p2` (t 0..1), see WaterSmoothing.
 static func catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
-	var t2 := t * t
-	var t3 := t2 * t
-	return (
-		0.5
-		* (
-			2.0 * p1
-			+ (p2 - p0) * t
-			+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-			+ (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3
-		)
-	)
+	return WaterSmoothing.catmull_rom(p0, p1, p2, p3, t)
 
 
 ## Mesh arrays (ArrayMesh surface arrays with CUSTOM0 as 4 floats) of all reaches, empty without.
@@ -425,4 +414,24 @@ static func material(
 	result.set_shader_parameter(&"reflect_strength", look.reflect_strength)
 	result.set_shader_parameter(&"detail_share", settings.detail_share)
 	result.set_shader_parameter(&"flow_scale", 1.0 if flow else 0.0)
+	result.set_shader_parameter(
+		&"ground_tol", Vector2(settings.ground_tol_m, settings.ground_tol_per_px_m)
+	)
+	if lake:
+		# The lake mesh is clipped to the smooth outline of the field (the mesh is grown past the
+		# shore so that the terrain cuts it; the outline is the shore).
+		var field := WaterField.shared(water)
+		var mpu := water.metres_per_unit
+		result.set_shader_parameter(&"outline_field", WaterField.shared_textures()[1])
+		result.set_shader_parameter(
+			&"outline_rect",
+			Vector4(
+				field.rect_m.position.x / mpu,
+				field.rect_m.position.y / mpu,
+				field.size.x * field.texel_m / mpu,
+				field.size.y * field.texel_m / mpu
+			)
+		)
+		result.set_shader_parameter(&"outline_range", WaterField.RANGE_M)
+		result.set_shader_parameter(&"clip_to_outline", true)
 	return result

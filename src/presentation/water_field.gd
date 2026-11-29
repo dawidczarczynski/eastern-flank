@@ -1,17 +1,22 @@
 class_name WaterField
 extends RefCounted
-## Distance field of the real water (TASK-223e playtest fix, ADR 0034 decision 4), read by the
-## terrain ground shader. A river of 3 m is far narrower than the terrain mesh (36 m far, 4.5 m
-## near) and the coarse ground stands above it on most of its length, so the reach mesh alone is
-## buried.
-## The shader draws the water colour where this field says "inside a reach" and a dark wet band
-## along every shore (reaches and lakes), whatever the mesh resolves.
+## Distance field of the real water (TASK-223e playtest fixes, ADR 0034 decision 4), read by the
+## terrain ground shader and by the lake meshes. A river of 3 m is far narrower than the terrain
+## mesh (36 m far, 4.5 m near), the coarse ground stands above it on most of its length and a lake
+## shore follows the facets of the mesh, so the ground draws water and shores from this field.
+## The shader draws the river colour where the field says "inside a reach" (and the drawn ground
+## lies at the river's level), the lake colour inside a lake outline, and a dark wet band along
+## every shore, whatever the mesh resolves.
 ##
-## RG8 image, one texel = `texel_m` metres, covering `rect_m` (network frame, metres):
-##  R = signed distance to the nearest reach edge (negative inside), G = unsigned distance to the
-##  nearest lake shore (either side).
+## Two R8 planes, one texel = `texel_m` metres, covering `rect_m` (network frame, metres):
+##  `river` = signed distance to the nearest reach edge (negative inside),
+##  `lake` = signed distance to the nearest lake shore (negative inside the outline, code 0 deep
+##  inside).
 ##  code = 127.5 + d / RANGE_M * 127.5, 255 = "far outside" (no feature within the stamp radius).
-## Built from the WaterNetwork alone (pure; `build` costs a few hundred ms on Suwalki and may run on
+## A third raster, `levels`, holds the surface of the nearest reach (metres, NO_LEVEL = far above
+## everything where none is near) at LEVEL_TEXEL_M texels: the ground shader paints the river
+## only where the drawn ground lies at that level.
+## Built from the WaterNetwork alone (pure; `build` costs about a second on Suwalki and may run on
 ## a worker thread).
 
 const TEXEL_M := 2.0
@@ -24,11 +29,45 @@ const OUT_M := 4.0
 const MIN_HALF_WIDTH_M := 1.1
 const TAPER_BELOW_M := 0.9
 const FAR := 255
+## River surface raster: texel size, how far past the water edge a texel takes the level, and the
+## value of a texel with none.
+const LEVEL_TEXEL_M := 8.0
+const LEVEL_OUT_M := 12.0
+const NO_LEVEL := 1.0e6
+
+## The field of the last WaterTerrain asked for, with its textures (the ground and the lake
+## meshes read the same one).
+static var _shared_for: WaterTerrain
+static var _shared: WaterField
+## [river R8, lake R8, levels RF].
+static var _shared_textures: Array[ImageTexture] = []
 
 var rect_m := Rect2()
 var texel_m := TEXEL_M
 var size := Vector2i.ZERO
-var data := PackedByteArray()
+var river := PackedByteArray()
+var lake := PackedByteArray()
+var level_size := Vector2i.ZERO
+var levels := PackedFloat32Array()
+var _level_dist := PackedFloat32Array()
+
+
+## The field of `water` (built once, shared by the ground and the water meshes); its textures are
+## `shared_textures()`.
+static func shared(water: WaterTerrain) -> WaterField:
+	if _shared_for != water or _shared == null:
+		_shared = build(water.network, water.area)
+		_shared_for = water
+		_shared_textures = [
+			ImageTexture.create_from_image(_shared.river_image()),
+			ImageTexture.create_from_image(_shared.lake_image()),
+			ImageTexture.create_from_image(_shared.level_image()),
+		]
+	return _shared
+
+
+static func shared_textures() -> Array[ImageTexture]:
+	return _shared_textures
 
 
 ## The field of `net` over `rect_m` (metres).
@@ -37,8 +76,15 @@ static func build(net: WaterNetwork, area_m: Rect2, texel := TEXEL_M) -> WaterFi
 	field.texel_m = texel
 	field.rect_m = area_m
 	field.size = Vector2i(ceili(area_m.size.x / texel), ceili(area_m.size.y / texel))
-	field.data.resize(field.size.x * field.size.y * 2)
-	field.data.fill(FAR)
+	field.river.resize(field.size.x * field.size.y)
+	field.river.fill(FAR)
+	field.level_size = Vector2i(
+		ceili(area_m.size.x / LEVEL_TEXEL_M), ceili(area_m.size.y / LEVEL_TEXEL_M)
+	)
+	field.levels.resize(field.level_size.x * field.level_size.y)
+	field.levels.fill(NO_LEVEL)
+	field._level_dist.resize(field.levels.size())
+	field._level_dist.fill(INF)
 	var settings := WaterBankSettings.shipped()
 	for r in net.reaches.size():
 		var reach := net.reaches[r]
@@ -50,15 +96,13 @@ static func build(net: WaterNetwork, area_m: Rect2, texel := TEXEL_M) -> WaterFi
 		)
 		var pts: PackedVector2Array = plan["points"]
 		var widths: PackedFloat32Array = plan["width"]
+		var surface: PackedFloat32Array = plan["surface"]
 		for i in pts.size() - 1:
 			field._stamp_reach(
 				pts[i], pts[i + 1], _stamp_half(widths[i] * 0.5), _stamp_half(widths[i + 1] * 0.5)
 			)
-	for body in net.bodies:
-		if body.kind != WaterGeometry.PolygonKind.STILL:
-			continue
-		for ring in body.rings:
-			field._stamp_ring(ring)
+			field._stamp_level(pts[i], pts[i + 1], widths[i] * 0.5, surface[i], surface[i + 1])
+	field._stamp_lakes(net)
 	return field
 
 
@@ -81,8 +125,27 @@ static func decode(code: int) -> float:
 	return (code - 127.5) / 127.5 * RANGE_M
 
 
-func image() -> Image:
-	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, data)
+func river_image() -> Image:
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_R8, river)
+
+
+func lake_image() -> Image:
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_R8, lake)
+
+
+## The river levels as a float image (one channel, metres).
+func level_image() -> Image:
+	return Image.create_from_data(
+		level_size.x, level_size.y, false, Image.FORMAT_RF, levels.to_byte_array()
+	)
+
+
+## Surface (metres) of the nearest reach at `p` (metres), NO_LEVEL where none is within the stamp.
+func level_at(p: Vector2) -> float:
+	var f := (p - rect_m.position) / LEVEL_TEXEL_M
+	var x := clampi(floori(f.x), 0, level_size.x - 1)
+	var y := clampi(floori(f.y), 0, level_size.y - 1)
+	return levels[y * level_size.x + x]
 
 
 ## Distance (metres; reaches signed, negative inside; lake shores unsigned) of channel `channel` at
@@ -105,7 +168,7 @@ static func decode_float(code: float) -> float:
 func _code(x: int, y: int, channel: int) -> int:
 	x = clampi(x, 0, size.x - 1)
 	y = clampi(y, 0, size.y - 1)
-	return data[(y * size.x + x) * 2 + channel]
+	return (river if channel == 0 else lake)[y * size.x + x]
 
 
 ## Texel range of the box `lo`..`hi` (metres) clipped to the image: (x0, y0, x1, y1) inclusive.
@@ -134,31 +197,122 @@ func _stamp_reach(a: Vector2, b: Vector2, hw_a: float, hw_b: float) -> void:
 			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
 			var d := p.distance_to(a + ab * t) - lerpf(hw_a, hw_b, t)
 			var code := encode(d)
-			var at := (y * size.x + x) * 2
-			if code < data[at]:
-				data[at] = code
+			var at := y * size.x + x
+			if code < river[at]:
+				river[at] = code
 
 
-## Stamps the unsigned distance to the shore `ring` (either side: the wet band is drawn on both
-## sides of a lake shore, a continuous field with no inside / outside sentinel).
-func _stamp_ring(ring: PackedVector2Array) -> void:
-	var n := ring.size()
-	for i in n:
-		var a := ring[i]
-		var b := ring[(i + 1) % n]
-		var ab := b - a
-		var len2 := ab.length_squared()
-		if len2 < 1e-6:
+## Stamps the surface of the segment a-b (levels `level_a`, `level_b`) into the level raster
+## within `half` + LEVEL_OUT_M: a texel keeps the level of the nearest segment.
+func _stamp_level(a: Vector2, b: Vector2, half: float, level_a: float, level_b: float) -> void:
+	var grow := half + LEVEL_OUT_M
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow) - rect_m.position
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow) - rect_m.position
+	var x0 := maxi(floori(lo.x / LEVEL_TEXEL_M), 0)
+	var y0 := maxi(floori(lo.y / LEVEL_TEXEL_M), 0)
+	var x1 := mini(ceili(hi.x / LEVEL_TEXEL_M), level_size.x - 1)
+	var y1 := mini(ceili(hi.y / LEVEL_TEXEL_M), level_size.y - 1)
+	var ab := b - a
+	var len2 := maxf(ab.length_squared(), 1e-6)
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * LEVEL_TEXEL_M
+			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+			var d := p.distance_to(a + ab * t)
+			if d > half + LEVEL_OUT_M:
+				continue
+			var at := y * level_size.x + x
+			if d < _level_dist[at]:
+				_level_dist[at] = d
+				levels[at] = lerpf(level_a, level_b, t)
+
+
+## Stamps the shores of every lake of `net` into the `lake` plane: first the inside of every
+## outline (even-odd over the rings of a body, so islands stay land) as code 0 with whole-span image
+## fills, then the distance to every shore edge within OUT_M on both sides, signed by that mask.
+func _stamp_lakes(net: WaterNetwork) -> void:
+	var mask := Image.create_empty(size.x, size.y, false, Image.FORMAT_R8)
+	mask.fill(Color8(FAR, 0, 0))
+	var inside := Color8(0, 0, 0)
+	for body in net.bodies:
+		if body.kind != WaterGeometry.PolygonKind.STILL:
 			continue
-		var r := _range(
-			Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(OUT_M, OUT_M),
-			Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(OUT_M, OUT_M)
-		)
-		for y in range(r.y, r.w + 1):
-			for x in range(r.x, r.z + 1):
-				var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
-				var q := a + ab * clampf((p - a).dot(ab) / len2, 0.0, 1.0)
-				var code := encode(p.distance_to(q))
-				var at := (y * size.x + x) * 2 + 1
-				if code < data[at]:
-					data[at] = code
+		var box := body.box.grow(OUT_M + texel_m)
+		var r := _range(box.position, box.end)
+		if r.w < r.y:
+			continue
+		var rows: Array[PackedFloat32Array] = []
+		rows.resize(r.w - r.y + 1)
+		for ring in body.rings:
+			for i in ring.size():
+				_cross_rows(rows, r, ring[i], ring[(i + 1) % ring.size()])
+		for y in rows.size():
+			var xs := rows[y]
+			if xs.size() < 2:
+				continue
+			xs.sort()
+			for k in range(0, xs.size() - 1, 2):
+				var x_from := maxi(ceili((xs[k] - rect_m.position.x) / texel_m - 0.5), 0)
+				var x_to := mini(
+					floori((xs[k + 1] - rect_m.position.x) / texel_m - 0.5), size.x - 1
+				)
+				if x_to >= x_from:
+					mask.fill_rect(Rect2i(x_from, r.y + y, x_to - x_from + 1, 1), inside)
+	lake = mask.get_data()
+	for body in net.bodies:
+		if body.kind != WaterGeometry.PolygonKind.STILL:
+			continue
+		for ring in body.rings:
+			for i in ring.size():
+				_stamp_edge(ring[i], ring[(i + 1) % ring.size()])
+
+
+## Stamps the distance to the shore edge a-b into the lake plane within OUT_M: negative on a texel
+## the fill marked inside, positive outside; the nearest edge wins.
+func _stamp_edge(a: Vector2, b: Vector2) -> void:
+	var ab := b - a
+	var len2 := ab.length_squared()
+	if len2 < 1e-6:
+		return
+	var reach := Vector2(OUT_M, OUT_M)
+	var e := _range(
+		Vector2(minf(a.x, b.x), minf(a.y, b.y)) - reach,
+		Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + reach
+	)
+	for y in range(e.y, e.w + 1):
+		for x in range(e.x, e.z + 1):
+			var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
+			var q := a + ab * clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+			var d := p.distance_to(q)
+			if d > OUT_M:
+				continue
+			var at := y * size.x + x
+			var old := lake[at]
+			if old < 128:  # inside: a nearer shore has the larger code
+				var code := encode(-d)
+				if code > old:
+					lake[at] = code
+			else:
+				var code := encode(d)
+				if code < old:
+					lake[at] = code
+
+
+## Appends to `rows` (one list per texel row from `r.y`) the x of the crossings of the edge a-b
+## with the texel row centres.
+func _cross_rows(rows: Array[PackedFloat32Array], r: Vector4i, a: Vector2, b: Vector2) -> void:
+	if is_equal_approx(a.y, b.y):
+		return
+	var lo := minf(a.y, b.y)
+	var hi := maxf(a.y, b.y)
+	var y0 := maxi(ceili((lo - rect_m.position.y) / texel_m - 0.5), r.y)
+	var y1 := mini(floori((hi - rect_m.position.y) / texel_m - 0.5), r.w)
+	for y in range(y0, y1 + 1):
+		var py := rect_m.position.y + (y + 0.5) * texel_m
+		# Half open (lo, hi] so a vertex on a row centre counts once.
+		if py <= lo or py > hi:
+			continue
+		var t := (py - a.y) / (b.y - a.y)
+		var list := rows[y - r.y]
+		list.append(a.x + t * (b.x - a.x))
+		rows[y - r.y] = list

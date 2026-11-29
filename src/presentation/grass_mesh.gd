@@ -7,14 +7,15 @@ extends RefCounted
 const CARDS := 3
 
 
-## A clump `width` wide and `height` tall (world units).
-static func clump(width: float, height: float) -> ArrayMesh:
+## A clump `width` wide and `height` tall (world units) of `cards` crossed cards (the far band
+## draws one: a third of the vertex work, the yaw of each clump varies the view of it).
+static func clump(width: float, height: float, cards := CARDS) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	for card in CARDS:
-		var angle := PI * float(card) / CARDS
+	for card in cards:
+		var angle := PI * float(card) / cards
 		var half := Vector3(cos(angle), 0.0, sin(angle)) * (width * 0.5)
 		var base := vertices.size()
 		vertices.append_array(
