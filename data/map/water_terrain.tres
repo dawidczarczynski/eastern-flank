@@ -22,4 +22,5 @@ lake_bank_slope = 0.05
 carve_full_steps = 1.0
 carve_fade_steps = 2.0
 carve_max_m = 3.0
+bed_min_steps = 2.0
 index_cell_m = 100.0

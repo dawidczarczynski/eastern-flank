@@ -10,18 +10,30 @@ func before_all() -> void:
 	var grid := map.to_grid()
 	MapScale.apply_map_id(&"suwalki")
 	_water = WaterTerrain.for_grid(grid, map.metres_per_world_unit())
+	# Every reach gets a surface here: on Suwalki all sources and chain continuations are ditches,
+	# which have none in the shipped look (WaterSurfaces.draws_surface); the fades are what is tested.
+	var settings := _water.settings.duplicate() as WaterTerrainSettings
+	settings.bed_min_steps = 0.0
+	_water.settings = settings
 
 
 func after_all() -> void:
 	_water = null
 
 
-## Fade factors (CUSTOM0.w) of the vertices of reach `index` in `arrays` (reach_arrays of `water`).
+## Fade factors (CUSTOM0.w) of the vertices of reach `index` in `arrays` (reach_arrays of `water`):
+## the fade of every vertex pair of reach `index` in `arrays`, empty when the reach has no surface
+## mesh (too narrow, WaterSurfaces.draws_surface).
 func _fades(water: WaterTerrain, arrays: Array, index: int) -> PackedFloat32Array:
 	var settings := WaterBankSettings.shipped()
+	if not WaterSurfaces.draws_surface(water.network.reaches[index], water):
+		return PackedFloat32Array()
 	var first := 0
 	for r in index:
-		first += 2 * WaterSurfaces.reach_plan(water.network.reaches[r], settings)["points"].size()
+		if WaterSurfaces.draws_surface(water.network.reaches[r], water):
+			first += (
+				2 * WaterSurfaces.reach_plan(water.network.reaches[r], settings)["points"].size()
+			)
 	var count: int = (
 		2 * WaterSurfaces.reach_plan(water.network.reaches[index], settings)["points"].size()
 	)
@@ -58,8 +70,10 @@ func test_a_chain_continuation_does_not_fade_in() -> void:
 		var next := net.reaches[j.other]
 		if j.position.distance_to(next.points[0]) > WaterSurfaces.JOIN_M:
 			continue
-		found += 1
 		assert_true(WaterSurfaces.starts_at_junction(net, j.other), "reach %d continues" % j.other)
+		if not WaterSurfaces.draws_surface(next, _water):
+			continue
+		found += 1
 		assert_eq(
 			_fades(_water, arrays, j.other)[0], 1.0, "alpha 1 at the start of reach %d" % j.other
 		)
@@ -71,7 +85,10 @@ func test_a_source_still_fades_in() -> void:
 	var arrays := WaterSurfaces.reach_arrays(_water, WaterBankSettings.shipped())
 	var sources := 0
 	for r in net.reaches.size():
-		if WaterSurfaces.starts_at_junction(net, r):
+		if (
+			WaterSurfaces.starts_at_junction(net, r)
+			or not WaterSurfaces.draws_surface(net.reaches[r], _water)
+		):
 			continue
 		sources += 1
 		assert_eq(_fades(_water, arrays, r)[0], 0.0, "source %d starts transparent" % r)

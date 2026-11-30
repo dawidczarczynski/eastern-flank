@@ -1,7 +1,8 @@
 extends TestCase
 ## The carved near mesh (TASK-223e playtest 2): WaterTerrain.drawn_height_at lowers the vertices
-## beside a river towards its surface (at most carve_max_m), TerrainSurface forwards it, the near
-## terrain uses it for every vertex.
+## beside a river towards its surface (at most carve_max_m) and lifts the bed of a channel too
+## narrow for the mesh to the surface, TerrainSurface forwards it, the near terrain uses it for
+## every vertex.
 
 static var _grid: HexGrid
 static var _surface: TerrainSurface
@@ -46,11 +47,29 @@ func _reach_points() -> Array[Vector2]:
 	return out
 
 
+## True when `q` and the points `margin` (world units) around it lie on the map: the near mesh's
+## vertices there are carved (off the map the ground is drawn as it is).
+func _inside_map(q: Vector2, margin: float) -> bool:
+	if not _lattice.rect().grow(-margin).has_point(q):
+		return false
+	for offset in [
+		Vector2.ZERO,
+		Vector2(margin, 0.0),
+		Vector2(-margin, 0.0),
+		Vector2(0.0, margin),
+		Vector2(0.0, -margin)
+	]:
+		var w: Vector2 = q + offset
+		if not _grid.has_tile(Hex.from_world(Vector3(w.x, 0.0, w.y), TerrainField.HEX_SIZE)):
+			return false
+	return true
+
+
 func _cap_y() -> float:
 	return _water.settings.carve_max_m * _water.vertical.x
 
 
-func test_carving_only_lowers_and_never_by_more_than_the_cap() -> void:
+func test_carving_lowers_by_at_most_the_cap_and_raises_only_to_the_water_level() -> void:
 	var lowered := 0
 	var points := _reach_points()
 	assert_true(points.size() > 100, "reach points: %d" % points.size())
@@ -59,10 +78,53 @@ func test_carving_only_lowers_and_never_by_more_than_the_cap() -> void:
 			var q: Vector2 = p + offset
 			var plain := _surface.height_at(q.x, q.y)
 			var drawn := _surface.drawn_height_at(q.x, q.y, TerrainNear.STEP)
-			assert_true(drawn <= plain + 1e-6, "never raised")
+			if drawn > plain + 1e-6:
+				var level := _water.water_level_at(q.x, q.y)
+				assert_false(is_nan(level), "raised only in the water")
+				assert_true(
+					drawn <= level + 0.02 * _water.vertical.x,
+					(
+						"raised at most to the water level: %.3f m"
+						% ((drawn - level) / _water.vertical.x)
+					)
+				)
 			assert_true(plain - drawn <= _cap_y() + 1e-5, "cap holds: %f" % (plain - drawn))
 			lowered += 1 if plain - drawn > 1e-5 else 0
 	assert_true(lowered > 0, "some vertices beside streams are carved")
+
+
+## A channel narrower than the mesh can hold (a 2 m ditch between vertices 4.5 m apart) has no bed
+## on the near mesh: its triangles would pull a trough several metres wider than the water, and the
+## flat water strip would hang over it (playtest: a dark straight strip above the ground). Its
+## vertices lie at the water level, so the drawn ground at the strip edge is not below the water.
+func test_the_near_mesh_is_not_below_the_water_at_the_edge_of_a_narrow_channel() -> void:
+	var mpu := _water.metres_per_unit
+	var step_m := TerrainNear.STEP * mpu
+	var tol_y := 0.1 * _water.vertical.x
+	var checked := 0
+	var worst := 0.0
+	for reach in _water.network.reaches:
+		for i in reach.points.size() - 1:
+			var hw := reach.width[i] * 0.5
+			if 2.0 * hw >= _water.settings.bed_min_steps * step_m:
+				continue
+			var p := reach.points[i].lerp(reach.points[i + 1], 0.5)
+			var dir := (reach.points[i + 1] - reach.points[i]).normalized()
+			var normal := Vector2(-dir.y, dir.x)
+			var level := _water.to_world_y(lerpf(reach.surface[i], reach.surface[i + 1], 0.5))
+			for sign in [1.0, -1.0]:
+				var q: Vector2 = (p + normal * hw * sign) / mpu
+				if not _inside_map(q, 2.0 * TerrainNear.STEP):
+					continue
+				var drawn := _near.surface_height_at(q.x, q.y)
+				worst = maxf(worst, (level - drawn) / _water.vertical.x)
+				assert_true(
+					drawn >= level - tol_y,
+					"edge %s: %.2f m below" % [q, (level - drawn) / _water.vertical.x]
+				)
+				checked += 1
+	print("narrow channel edges: %d checked, worst %.2f m below the water" % [checked, worst])
+	assert_true(checked > 100, "edges checked: %d" % checked)
 
 
 func test_a_point_far_from_any_river_is_unchanged() -> void:

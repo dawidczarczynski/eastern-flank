@@ -3,7 +3,9 @@ extends RefCounted
 ## The water meshes of a map with real water (TASK-223e, ADR 0034 decision 4): one flat surface
 ## per river reach at the reach's own surface profile (flat across, falling along; Catmull-Rom
 ## smoothed through the data points) and one per lake at its level, so the ground defines the
-## shoreline. The global WaterPlane stays for the sea. Shader: water_surface.gdshader.
+## shoreline. A reach narrower than the near mesh can hold (ditches, streams: draws_surface) has
+## no surface: the ground lies at its level and the terrain shader paints its water along the
+## smooth outline. The global WaterPlane stays for the sea. Shader: water_surface.gdshader.
 ## Planning is pure (`reach_plan`, `reach_arrays`, `lake_arrays`); `build` makes the nodes.
 
 const SHADER := preload("res://assets/shaders/water_surface.gdshader")
@@ -123,7 +125,25 @@ static func catmull_rom(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: f
 	return WaterSmoothing.catmull_rom(p0, p1, p2, p3, t)
 
 
-## Mesh arrays (ArrayMesh surface arrays with CUSTOM0 as 4 floats) of all reaches, empty without.
+## Narrowest water (metres) that gets a surface mesh: the channel the near terrain mesh can hold
+## (WaterTerrainSettings.bed_min_steps near mesh steps); a narrower one is carved flat at its level
+## (WaterTerrain.drawn_height_at) and painted by the terrain shader.
+static func min_surface_width_m(water: WaterTerrain) -> float:
+	var settings := water.settings if water.settings != null else WaterTerrainSettings.shipped()
+	return settings.bed_min_steps * TerrainNear.STEP * water.metres_per_unit
+
+
+## True when `reach` is drawn as a surface mesh: somewhere at least min_surface_width_m wide.
+static func draws_surface(reach: WaterNetwork.Reach, water: WaterTerrain) -> bool:
+	var limit := min_surface_width_m(water)
+	for w in reach.width:
+		if w >= limit:
+			return true
+	return false
+
+
+## Mesh arrays (ArrayMesh surface arrays with CUSTOM0 as 4 floats) of the reaches that get a
+## surface (draws_surface), empty without.
 static func reach_arrays(
 	water: WaterTerrain, settings: WaterBankSettings, look: WaterLookSettings = null
 ) -> Array:
@@ -140,6 +160,8 @@ static func reach_arrays(
 	var indices := PackedInt32Array()
 	for r in net.reaches.size():
 		var reach := net.reaches[r]
+		if not draws_surface(reach, water):
+			continue
 		var fade_start := not starts_at_junction(net, r)
 		var fade_end := ends_in_lake(net, r)
 		var dead_end := ends_dead(net, r, water.area)

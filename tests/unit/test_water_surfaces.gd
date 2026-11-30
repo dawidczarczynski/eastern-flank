@@ -93,6 +93,45 @@ func test_reach_meshes_are_flat_across_and_follow_the_surface() -> void:
 	assert_true(custom[2] > 0.0)
 
 
+## A channel narrower than the near mesh can hold (bed_min_steps mesh steps, ~9 m: a ditch, a
+## stream) gets no surface mesh: the terrain lies at its level there (WaterTerrain.drawn_height_at)
+## and the ground shader paints its water along the smooth outline; a flat strip of the data width
+## over it read as a dark straight band (playtest). Wider reaches keep their surface.
+func test_only_reaches_wider_than_the_mesh_can_hold_get_a_surface() -> void:
+	var limit := WaterSurfaces.min_surface_width_m(_water)
+	_near(limit, _water.settings.bed_min_steps * TerrainNear.STEP * _water.metres_per_unit, 1e-4)
+	var narrow := 0
+	var wide := 0
+	for reach in _water.network.reaches:
+		var widest := 0.0
+		for w in reach.width:
+			widest = maxf(widest, w)
+		assert_eq(WaterSurfaces.draws_surface(reach, _water), widest >= limit)
+		if widest >= limit:
+			wide += 1
+		else:
+			narrow += 1
+	assert_true(narrow > 0 and wide > 0, "narrow %d, wide %d" % [narrow, wide])
+	# The mesh holds only the wide reaches: every vertex lies within reach of one of them.
+	var arrays := WaterSurfaces.reach_arrays(_water, WaterBankSettings.shipped())
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var mpu := _water.metres_per_unit
+	for i in range(0, v.size(), 7):
+		var p := Vector2(v[i].x, v[i].z) * mpu
+		var on_wide := false
+		for reach in _water.network.reaches:
+			if not WaterSurfaces.draws_surface(reach, _water):
+				continue
+			for k in reach.points.size() - 1:
+				var t := WaterGeom.project(p, reach.points[k], reach.points[k + 1])
+				if reach.points[k].lerp(reach.points[k + 1], t).distance_to(p) < 40.0:
+					on_wide = true
+					break
+			if on_wide:
+				break
+		assert_true(on_wide, "vertex %d belongs to a wide reach" % i)
+
+
 func test_meshes_meet_at_junctions_without_a_step() -> void:
 	var net := _water.network
 	var s := WaterBankSettings.shipped()

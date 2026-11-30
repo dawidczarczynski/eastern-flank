@@ -165,9 +165,11 @@ func height_at(x: float, z: float) -> float:
 ## `carve_fade_steps` mesh steps from the water edge. A mesh coarser than the channel cannot hold
 ## it (a 3 m stream between vertices 4.5 m apart); with the vertices beside it in the trough the
 ## triangles across the stream lie at the water level, so the water drawn there sits in the ground
-## instead of on the bank slope. Used for the 4.5 m near mesh only (the far lattice stays as the
-## ground is; the ground shader's tolerance scales with distance there); units, picking and the
-## ground heights of the core are never carved.
+## instead of on the bank slope. A vertex in the water of a channel narrower than `bed_min_steps`
+## mesh steps is lifted to the surface: its bed would pull a trough a mesh step wider than the
+## water and the flat strip would hang over it. Used for the 4.5 m near mesh only (the far lattice
+## stays as the ground is; the ground shader's tolerance scales with distance there); units,
+## picking and the ground heights of the core are never carved.
 func drawn_height_at(x: float, z: float, step_units: float) -> float:
 	var p := Vector2(x, z) * metres_per_unit
 	var h := height_m(p)
@@ -177,7 +179,9 @@ func drawn_height_at(x: float, z: float, step_units: float) -> float:
 	var step_m := step_units * metres_per_unit
 	var full := settings.carve_full_steps * step_m
 	var fade := settings.carve_fade_steps * step_m
+	var narrow := settings.bed_min_steps * step_m
 	var lowered := h
+	var lifted := -INF
 	for k in range(_seg_start[cell], _seg_start[cell + 1]):
 		var o := _seg_list[k] * STRIDE
 		var a := Vector2(_seg[o], _seg[o + 1])
@@ -185,15 +189,18 @@ func drawn_height_at(x: float, z: float, step_units: float) -> float:
 		var t := WaterGeom.project(p, a, b)
 		var d := a.lerp(b, t).distance_to(p)
 		var e := o + 4
-		var run := d - lerpf(_seg[e + 1], _seg[e + 1 + _END], t)
+		var hw := lerpf(_seg[e + 1], _seg[e + 1 + _END], t)
+		var run := d - hw
 		if run >= fade:
 			continue
 		var surface := lerpf(_seg[e], _seg[e + _END], t)
 		if h <= surface:
+			if run < 0.0 and 2.0 * hw < narrow:
+				lifted = maxf(lifted, surface)
 			continue
 		var cut := minf(h - surface, settings.carve_max_m)
 		lowered = minf(lowered, h - cut * (1.0 - _smooth(full, fade, run)))
-	return to_world_y(lowered)
+	return to_world_y(maxf(lowered, lifted))
 
 
 ## Drawn height of the water surface at world (x, z), NAN off the water.

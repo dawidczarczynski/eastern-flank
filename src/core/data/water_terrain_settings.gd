@@ -42,6 +42,10 @@ static var _shipped: WaterTerrainSettings
 @export var carve_full_steps := 1.0
 @export var carve_fade_steps := 2.0
 @export var carve_max_m := 3.0
+## A channel narrower than this many mesh steps has no bed on the drawn mesh: a vertex in its water
+## lies at the surface (a deeper vertex would pull a trough a mesh step wider than the water under
+## the flat water strip, which then hangs over the ground).
+@export var bed_min_steps := 2.0
 ## Side of a cell of the reach segment index, metres.
 @export var index_cell_m := 100.0
 
@@ -74,7 +78,14 @@ func problem() -> String:
 		],
 		[smoothing_m >= 0.0 and smoothing_passes >= 0, "smoothing must not be negative"],
 		[
-			carve_full_steps >= 0.0 and carve_fade_steps >= carve_full_steps and carve_max_m >= 0.0,
+			(
+				carve_full_steps >= 0.0
+				and (
+					carve_fade_steps >= carve_full_steps
+					and carve_max_m >= 0.0
+					and bed_min_steps >= 0.0
+				)
+			),
 			"carve numbers out of range"
 		],
 		[bed_flat_share >= 0.0 and bed_flat_share < 1.0, "bed_flat_share must be in [0, 1)"],
