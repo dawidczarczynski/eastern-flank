@@ -424,6 +424,24 @@ static func keep_share(
 	)
 
 
+## Whether the reed impostors (GpuGrassField: the lake reeds of the far band's grid; the far band
+## draws none of them) draw a cell at `distance` with fade roll `fade` (grass_rules.gdshaderinc
+## grass_impostor_drawn, the same expression): their share rises as the core (`far_reach` = the
+## core's ring, thinning from `far_fade_from` x it) loses its clumps, so the two add up to a full
+## belt; the impostors thin out over `fade_from` x `reach` .. `reach`.
+static func impostor_drawn(
+	distance: float,
+	far_reach: float,
+	far_fade_from: float,
+	reach: float,
+	fade_from: float,
+	fade: float
+) -> bool:
+	var far_keep := 1.0 - smoothstep(far_fade_from * far_reach, far_reach, distance)
+	var keep := 1.0 - smoothstep(fade_from * reach, reach, distance)
+	return fade >= far_keep and fade < keep
+
+
 ## The shader inputs of the rules (grass_rules.gdshaderinc): the shrub ground rules, then the
 ## grass seed, grid, noises, and the kind / flower tables.
 func bind(material: ShaderMaterial) -> void:

@@ -52,10 +52,10 @@ const int GRASS_LILY = 6;
 const uint GRASS_REED_GAP_SALT = 27157u; // 0x6A15
 const uint GRASS_LILY_SALT = 27158u; // 0x6A16
 const float SHORE_REED_DEPTH_MAX_M = 1.2;
-const float SHORE_REED_PEAK_FROM_M = 0.2;
-const float SHORE_REED_PEAK_TO_M = 0.8;
+const float SHORE_REED_PEAK_FROM_M = 0.1;
+const float SHORE_REED_PEAK_TO_M = 0.9;
 const float SHORE_REED_MAX_SLOPE = 0.268;
-const float SHORE_REED_CHANCE = 0.8;
+const float SHORE_REED_CHANCE = 1.0;
 const float SHORE_REED_GAP_WAVELENGTH_M = 35.0;
 const float SHORE_REED_GAP_FROM = 0.3;
 const float SHORE_REED_GAP_TO = 0.45;
@@ -114,6 +114,13 @@ float grass_keep_share(float d, float core, float reach, float fade_from, float 
 		return 1.0 - smoothstep(fade_from * core, core, d);
 	}
 	return smoothstep(fade_from * core, core, d) * (1.0 - smoothstep(far_fade_from * reach, reach, d));
+}
+
+// GrassRules.impostor_drawn
+bool grass_impostor_drawn(float d, float far_reach, float far_fade_from, float reach, float fade_from, float fade) {
+	float far_keep = 1.0 - smoothstep(far_fade_from * far_reach, far_reach, d);
+	float keep = 1.0 - smoothstep(fade_from * reach, reach, d);
+	return fade >= far_keep && fade < keep;
 }
 
 // GrassRules.fbm

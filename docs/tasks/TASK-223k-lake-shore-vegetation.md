@@ -52,3 +52,18 @@ Implemented 2026-11-29; status left `in progress` until the human playtests.
 - **Lily surface** is only added when the map has shore data (`GpuGrassField._mode_count`): a map without ponds draws 3 surfaces as before (`test_gpu_grass_field` expects 3 in the threadless build).
 - Lily card has its own seed `GrassField.LILY_CARD_SEED`.
 
+
+### 2026-11-30 playtest follow-up: thicker, denser reeds and far reed impostors
+
+- **Thicker / denser reeds**: `GrassTexture.reed_card` has 9-12 stems (was 5-7), 2.2-3.2 px half width (was 1.5-2.3), 2-3 heads; every reed card (all bands) is drawn `reed_width_k` 1.4 x wider (`width_k` uniform of `grass_gpu.gdshader`, LookPreset.vegetation()); `ShoreField.REED_CHANCE` 0.8 -> 1.0 and the peak depths 0.1-0.9 m (were 0.2-0.8 m), GLSL twins updated.
+- **Reed impostors** (a third band of `GpuGrassField`, layer `grass_gpu_reeds`, only with the far band and lake shore data): the far band's grid (4 m cells, same seed, so the same reed cells) drawn with one camera-facing card of `GrassTexture.reed_impostor_card` (a solid mound of 40 stems with a ragged top: its small mips still pass the alpha scissor), albedo x 0.7 (`impostor_shade`). Each cell takes over where the far band drops it (`GrassRules.impostor_drawn` / `grass_impostor_drawn`: exactly one of the two draws a cell, test) and thins out over 0.75..1 x `reed_impostor_range_m` 700 m. Chunks are 144 m and exist only where `ShoreField.has_reed_water` (cached per chunk); the vertex shader drops non-reed-depth cells after one shore fetch, before the clump work. Registered and height-gated in `RealScaleVegetation` like the other grass bands.
+- Screenshots `.screenshots/reeds/` (before_* / after2_*; Windows GPU, `suwalki_battle`, `true` preset; far `28.6,1.6,200,1.5`, mid `28.0,1.72,180,0.6`, close `28.0,1.72,180,0.13`).
+- FPS (RX 580, `tools/perf.sh --no-breakdown`, far lake view `28.6,1.6,200,1.5`): reed impostors on 18.68 ms / GPU 18.12 ms / 1310 draws, off 18.61 ms / 18.05 ms / 1298 draws: **+0.07 ms**. The view itself is above 16.6 ms without them (not from this change).
+
+### 2026-11-30 playtest round 2: no sparse middle zone, hand-over off screen
+
+- Human: between the near reeds and the impostors the reeds were sparse (the far band's single random-yaw cards on 4 m cells), and the impostors turned into real reeds inside the viewport.
+- Lake reeds (wet reed cells) are no longer drawn by the core or the far band (`lake_reeds_off`). Two bands of their own, both only on chunks with reed-depth water (`ShoreField.has_reed_water`, cached per band and chunk): the **lake reed band** (`grass_gpu_lake_reeds`, the core's 0.8 m grid and three-card clumps, so the same reeds as before; 36 m chunks; `lake_reeds_only`), whose reach follows the view like the forest's (`set_view_distance` -> `_lake_reach_for`: the view distance clamped to the 40 m core ring .. `reed_near_max_m` 250 m, thinning over 0.85..1), and the **reed impostors**, which thin in as it thins out (`core_reach` = the lake band's reach). The switch therefore lies beyond the top of the picture unless the view sees farther than 250 m.
+- `GrassRules.impostor_drawn` keeps its expression; the test now checks that the inner band's keep share plus the impostors' share is 1 across the hand-over.
+- Screenshots `.screenshots/reeds/after3_mid.png` (a continuous dense belt along the whole visible shore), `after3_far.png`.
+- FPS (RX 580, `tools/perf.sh --no-breakdown`): mid view (`28.0,1.72,180,0.6`) 21.56 ms without the reed bands, 22.47 ms with them (**+0.9 ms**); far view (`28.6,1.6,200,1.5`) 18.61 -> 19.24 ms (+0.6 ms). Both views are above 16.6 ms without the reeds; `reed_near_max_m` is the knob (cost scales with the dense belt length in range).

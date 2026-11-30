@@ -162,6 +162,16 @@ const REAL_SIZE_FIELDS := {
 ##   core thins out, out to the distance to the top of the picture (RealScaleVegetation.
 ##   far_view_distance_of) clamped to grass_far_min_m..grass_far_max_m, thinning out again over
 ##   grass_far_fade_from..1 x that distance (then the terrain's grass tone).
+## - reed_width_k: horizontal widening of every reed clump (thicker stems, a denser belt).
+##   reed_near_max_m / reed_near_fade_from: the lake reed band (the core's dense reeds, only in
+##   lake water) reaches as far as the view (to the top of the picture, at least the core ring, at
+##   most reed_near_max_m), thinning out over reed_near_fade_from..1 x that reach, so its
+##   hand-over to the impostors is off screen.
+##   reed_impostor_range_m / reed_impostor_fade_from: the far reed band (GpuGrassField reed
+##   impostors: camera-facing cards of a solid reed belt on the far band's grid, only on chunks
+##   with reed-depth lake water; the far band draws no lake reeds) thins in as the lake reed band
+##   thins out
+##   and thins out over reed_impostor_fade_from..1 x its range.
 ## - shell_fade: the canopy shell fades in over (from, to) x the reference impostor range;
 ##   shell_height_share: shell lift as a share of the mean tree height; shell_crown_m: crown
 ##   pattern cell of the shell; shell_brightness: its albedo factor (to meet the impostors' tone);
@@ -196,6 +206,11 @@ const VEGETATION_DEFAULT := {
 	"grass_far_min_m": 70.0,
 	"grass_far_max_m": 120.0,
 	"grass_far_fade_from": 0.7,
+	"reed_width_k": 1.4,
+	"reed_near_max_m": 250.0,
+	"reed_near_fade_from": 0.85,
+	"reed_impostor_range_m": 700.0,
+	"reed_impostor_fade_from": 0.75,
 	"shell_fade": Vector2(0.72, 0.95),
 	"shell_height_share": 0.8,
 	"shell_crown_m": 9.0,

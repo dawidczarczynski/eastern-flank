@@ -30,10 +30,10 @@ const ENCLOSURE_STEP_M := 10.0
 ## Reeds stand in water 0 .. REED_DEPTH_MAX_M deep, densest between the peak depths, not on
 ## shores steeper than REED_MAX_SLOPE (tan 15 degrees), broken by a noise (gaps, bays).
 const REED_DEPTH_MAX_M := 1.2
-const REED_PEAK_FROM_M := 0.2
-const REED_PEAK_TO_M := 0.8
+const REED_PEAK_FROM_M := 0.1
+const REED_PEAK_TO_M := 0.9
 const REED_MAX_SLOPE := 0.268
-const REED_CHANCE := 0.8
+const REED_CHANCE := 1.0
 const REED_GAP_WAVELENGTH_M := 35.0
 const REED_GAP_FROM := 0.3
 const REED_GAP_TO := 0.45
@@ -217,6 +217,23 @@ func has_carr_ground(rect: Rect2) -> bool:
 		for x in range(maxi(a.x, 0), mini(b.x, size.x - 1) + 1):
 			var code := data[(y * size.x + x) * 2]
 			if code != 0 and code >= low and code <= high:
+				return true
+	return false
+
+
+## Whether any texel over `rect` (metres) is water of reed depth (0 .. REED_DEPTH_MAX_M; the slope
+## and the gaps are not checked: an over-estimate for the far reed band's chunks).
+func has_reed_water(rect: Rect2) -> bool:
+	if stamped == 0:
+		return false
+	var a := texel_of(rect.position)
+	var b := texel_of(rect.end)
+	var low := encode_depth(0.0)
+	var high := encode_depth(REED_DEPTH_MAX_M)
+	for y in range(maxi(a.y, 0), mini(b.y, size.y - 1) + 1):
+		for x in range(maxi(a.x, 0), mini(b.x, size.x - 1) + 1):
+			var code := data[(y * size.x + x) * 2]
+			if code > low and code <= high:
 				return true
 	return false
 

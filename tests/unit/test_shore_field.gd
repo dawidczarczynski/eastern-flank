@@ -132,7 +132,7 @@ func test_the_reed_density_bands() -> void:
 	assert_eq(ShoreField.reed_density(0.5, 0.3, 1.0), 0.0, "a steep shore")
 	assert_eq(ShoreField.reed_density(0.5, 0.05, 0.0), 0.0, "a gap in the belt")
 	assert_eq(ShoreField.reed_density(0.5, 0.05, 1.0), 1.0, "the peak")
-	assert_true(ShoreField.reed_density(0.1, 0.05, 1.0) < 1.0, "thinner at the shore")
+	assert_true(ShoreField.reed_density(0.05, 0.05, 1.0) < 1.0, "thinner at the shore")
 	assert_true(ShoreField.reed_density(1.0, 0.05, 1.0) < 1.0, "thinner in the deeper water")
 	assert_true(ShoreField.reed_density(1.0, 0.05, 1.0) > 0.0)
 
@@ -331,3 +331,13 @@ func test_the_includes_carry_the_shore_constants() -> void:
 	assert_true(absf(float(above.get_string(2)) - ShoreField.REED_ABOVE_M.y) < 1e-5)
 	# The code range of the depth encoding is the shader's too.
 	assert_true(shrub_text.contains("(round(c00.x) - 1.0) * k - SHORE_DEPTH_RANGE_M"))
+
+
+## The reed impostors (far reed band) are built only for chunks that hold reed-depth water.
+func test_reed_water_marks_the_rects_of_the_reed_belt() -> void:
+	var half := Vector2(15.0, 15.0)
+	assert_true(_field.has_reed_water(Rect2(_west(10.0) - half, half * 2.0)), "the west belt")
+	assert_false(_field.has_reed_water(Rect2(_west(40.0) - half, half * 2.0)), "lily depth only")
+	assert_false(_field.has_reed_water(Rect2(LAKE_CENTRE - half, half * 2.0)), "the deep middle")
+	assert_false(_field.has_reed_water(Rect2(Vector2(20.0, 20.0), half * 2.0)), "far land")
+	assert_false(_field.has_reed_water(Rect2(_west(-25.0) - half, half * 2.0)), "the shore land")

@@ -11,8 +11,19 @@ const ROOT_COLOR := Color(0.85, 0.85, 0.85)
 const TIP_COLOR := Color(1.0, 1.0, 1.0)
 const FLOWER_STEMS_MIN := 5
 const FLOWER_STEMS_MAX := 7
-const REED_BLADES_MIN := 5
-const REED_BLADES_MAX := 7
+const REED_BLADES_MIN := 9
+const REED_BLADES_MAX := 12
+## Half width of a reed stem at its root, pixels of a 128 card (a roll between the two).
+const REED_HALF_PX := Vector2(2.2, 3.2)
+## The far reed impostor card: stems across the card, their half width and how far below the top
+## their tips stand (share of the card).
+const REED_IMPOSTOR_STEMS := 40
+const REED_IMPOSTOR_HALF_PX := Vector2(2.6, 3.8)
+const REED_IMPOSTOR_TIP := Vector2(0.0, 0.25)
+## How much lower the tips stand at the card's side edges (share of the card, squared falloff from
+## the middle): each card is a mound, so overlapping cards make an uneven belt, not boxes.
+const REED_IMPOSTOR_SHOULDER := 0.5
+const REED_IMPOSTOR_HEADS := 9
 ## Seed head colour #5a4433 (sRGB; the card is sampled as source_color).
 const REED_HEAD_COLOR := Color(0.353, 0.267, 0.2, 1.0)
 const LILY_PAD_COLOR := Color(0.3, 0.52, 0.16)
@@ -105,7 +116,7 @@ static func reed_card(size: int, seed_value: int) -> Image:
 		var root_x := (0.08 + 0.84 * (float(b) + 0.2 + rng.randf() * 0.6) / blades) * size
 		var tip_y := (0.0 + 0.12 * rng.randf()) * size
 		var lean := (rng.randf() * 2.0 - 1.0) * 0.06 * size
-		var half := (1.5 + 0.8 * rng.randf()) * unit
+		var half := lerpf(REED_HALF_PX.x, REED_HALF_PX.y, rng.randf()) * unit
 		var shade := 0.85 + 0.15 * rng.randf()
 		var rows := int(size - 1 - tip_y)
 		for row in rows:
@@ -132,6 +143,61 @@ static func reed_card(size: int, seed_value: int) -> Image:
 				):
 					if absf(x + 0.5 - tip_x) <= w:
 						image.set_pixel(x, y, REED_HEAD_COLOR)
+	image.generate_mipmaps()
+	return image
+
+
+## The far reed impostor card: a dense mound of stems (REED_IMPOSTOR_STEMS across the card, tips
+## at a ragged height falling towards the sides, a few seed heads) whose lower part is solid, so
+## its small mips still pass the alpha scissor and a far reed belt does not dissolve. Colours as
+## reed_card; mipmaps generated.
+static func reed_impostor_card(size: int, seed_value: int) -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var image := Image.create(size, size, true, Image.FORMAT_RGBA8)
+	image.fill(Color(TIP_COLOR, 0.0))
+	var unit := size / 128.0
+	var tips: Array[Vector2] = []
+	for b in REED_IMPOSTOR_STEMS:
+		var root_x := (float(b) + 0.25 + 0.5 * rng.randf()) / REED_IMPOSTOR_STEMS * size
+		var side := absf(2.0 * root_x / size - 1.0)
+		var tip_y := (
+			(
+				lerpf(REED_IMPOSTOR_TIP.x, REED_IMPOSTOR_TIP.y, rng.randf())
+				+ REED_IMPOSTOR_SHOULDER * side * side
+			)
+			* size
+		)
+		var lean := (rng.randf() * 2.0 - 1.0) * 0.05 * size
+		var half := lerpf(REED_IMPOSTOR_HALF_PX.x, REED_IMPOSTOR_HALF_PX.y, rng.randf()) * unit
+		var shade := 0.85 + 0.15 * rng.randf()
+		var rows := int(size - 1 - tip_y)
+		for row in rows:
+			var t := float(row) / rows
+			var y := size - 1 - row
+			var x_center := root_x + lean * t * t
+			var w := maxf(half * (1.0 - 0.7 * t * t * t * t), 0.8 * unit)
+			var color := ROOT_COLOR.lerp(TIP_COLOR, t) * shade
+			color.a = 1.0
+			for x in range(
+				maxi(int(floor(x_center - w)), 0), mini(int(ceil(x_center + w)), size - 1) + 1
+			):
+				if absf(x + 0.5 - x_center) <= w:
+					image.set_pixel(x, y, color)
+		tips.append(Vector2(root_x + lean, tip_y))
+	for k in REED_IMPOSTOR_HEADS:
+		# Heads on the middle stems (the mound's top).
+		var tip := tips[rng.randi_range(tips.size() / 4, tips.size() * 3 / 4)]
+		var head_len := (12.0 + 4.0 * rng.randf()) * unit
+		var head_half := (2.8 + 0.8 * rng.randf()) * unit
+		for y in range(maxi(int(tip.y), 0), mini(int(ceil(tip.y + head_len)), size - 1) + 1):
+			var u := (y - tip.y) / head_len
+			var w := head_half * sin(clampf(u, 0.0, 1.0) * PI * 0.85 + 0.15)
+			for x in range(
+				maxi(int(floor(tip.x - w)), 0), mini(int(ceil(tip.x + w)), size - 1) + 1
+			):
+				if absf(x + 0.5 - tip.x) <= w:
+					image.set_pixel(x, y, REED_HEAD_COLOR)
 	image.generate_mipmaps()
 	return image
 

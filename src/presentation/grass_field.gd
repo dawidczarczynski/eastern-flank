@@ -22,6 +22,7 @@ const CARD_SIZE := 128
 const CARD_SEED := 31
 const FLOWER_CARD_SEED := 43
 const REED_CARD_SEED := 47
+const REED_IMPOSTOR_CARD_SEED := 59
 const LILY_CARD_SEED := 53
 ## Upper bound of the flower share of a plains area, for the instance estimate only.
 const FLOWER_ESTIMATE_SHARE := 0.3

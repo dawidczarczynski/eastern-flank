@@ -220,6 +220,35 @@ func test_reed_card() -> void:
 				if c.r - c.b > 0.05:
 					heads += 1
 	var share := float(covered) / (128 * 128)
-	assert_true(share >= 0.08 and share <= 0.30, "coverage %f" % share)
+	assert_true(share >= 0.15 and share <= 0.40, "coverage %f" % share)
 	assert_true(top > 0, "blades reach the top rows")
 	assert_true(heads > 0, "seed heads are brown")
+
+
+## The far reed impostor card: a dense mound of stems that stays opaque in its small mips (a far
+## belt must not dissolve), with a ragged top and seed heads.
+func test_reed_impostor_card() -> void:
+	var a := GrassTexture.reed_impostor_card(128, 5)
+	assert_eq(a.get_data(), GrassTexture.reed_impostor_card(128, 5).get_data())
+	assert_true(a.has_mipmaps())
+	var lower := 0
+	var top := 0
+	var heads := 0
+	for y in 128:
+		for x in 128:
+			var c := a.get_pixel(x, y)
+			if c.a == 1.0:
+				if y >= 64:
+					lower += 1
+				if y < 13:
+					top += 1
+				if c.r - c.b > 0.05:
+					heads += 1
+	assert_true(lower > 0.75 * 64 * 128, "a dense lower half (%d)" % lower)
+	assert_true(top > 0 and top < 0.5 * 13 * 128, "a ragged top (%d)" % top)
+	assert_true(heads > 0, "seed heads")
+	# Mip 4 (8 x 8): the lower middle still passes the alpha scissor (0.5).
+	var mip := a.duplicate() as Image
+	mip.resize(8, 8, Image.INTERPOLATE_BILINEAR)
+	for x in range(2, 6):
+		assert_true(mip.get_pixel(x, 6).a >= 0.5, "column %d of a small mip stays opaque" % x)

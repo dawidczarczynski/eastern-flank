@@ -267,3 +267,36 @@ func test_panning_leaves_no_gap_inside_the_draw_ranges() -> void:
 						if layer.node(Vector2i(x, z)) == null:
 							missing += 1
 	assert_eq(missing, 0, "chunks missing inside the draw range while panning")
+
+
+## The lake reeds go from the core straight to the reed impostors (the far band draws none): the
+## impostors' share rises as the core's falls, so the two add up to a full belt, and they thin out
+## again at their own reach.
+func test_the_reed_impostors_thin_in_as_the_core_thins_out() -> void:
+	var core := 1.0
+	var core_from := 0.6
+	var reach := 20.0
+	var from := 0.75
+	var rolls := 1000
+	for d in [0.6, 0.7, 0.8, 0.9, 1.0, 2.0, 10.0, 14.9]:
+		var drawn := 0
+		for k in rolls:
+			var fade := (k + 0.5) / rolls
+			if GrassRules.impostor_drawn(d, core, core_from, reach, from, fade):
+				drawn += 1
+		var near := GrassRules.keep_share(d, core, reach, core_from, 0.7, false)
+		var total := near + float(drawn) / rolls
+		assert_true(absf(total - 1.0) < 0.01, "core + impostors = %.3f at %.1f" % [total, d])
+	var far_reach := core
+	var far_from := core_from
+	for k in 20:
+		var fade := (k + 0.5) / 20.0
+		assert_false(GrassRules.impostor_drawn(0.5, far_reach, far_from, reach, from, fade), "near")
+		assert_false(
+			GrassRules.impostor_drawn(reach, far_reach, far_from, reach, from, fade), "end"
+		)
+	var shader := FileAccess.get_file_as_string("res://assets/shaders/grass_rules.gdshaderinc")
+	var text := "float far_keep = 1.0 - smoothstep(far_fade_from * far_reach, far_reach, d);\n"
+	text += "\tfloat keep = 1.0 - smoothstep(fade_from * reach, reach, d);\n"
+	text += "\treturn fade >= far_keep && fade < keep;"
+	assert_true(shader.contains(text), "the shader's twin")

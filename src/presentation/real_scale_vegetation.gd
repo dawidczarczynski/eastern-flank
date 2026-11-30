@@ -286,6 +286,8 @@ func build_grass(seed_value: int, parcels: ParcelMap, satellite: SatelliteColour
 		chunks.register(grass.chunk_layer())
 		if grass.far_chunk_layer() != null:
 			chunks.register(grass.far_chunk_layer())
+		for layer in grass.reed_layers:
+			chunks.register(layer.chunk_layer())
 		_grass_on = true
 
 
@@ -334,6 +336,8 @@ func set_camera(position: Vector3, gap: float) -> void:
 		_switch(chunks, GpuGrassField.LAYER, gap, grass.ring())
 		if grass.far_layer() != null:
 			_switch(chunks, GpuGrassField.FAR_LAYER, gap, grass.far_ring())
+		for layer in grass.reed_layers:
+			_switch(chunks, layer.id, gap, MapScale.to_units(layer.reach_m))
 	if _shrubs_on:
 		var shrub_ranges := shrubs.ranges_m()
 		_switch(chunks, ShrubField.NEAR_LAYER, gap, MapScale.to_units(shrub_ranges.x))

@@ -9,7 +9,11 @@ render_mode cull_disabled, specular_disabled;
 // like the near ground) pulled towards the kind's colour; beyond `fade_from` x the ring the clumps
 // thin out (a per-clump roll) until none is left at `grass_reach`, where the terrain's own
 // grass tone (terrain.gdshader) carries the ground. A second material set (far_band) draws the
-// view-following far band on a coarser grid.
+// view-following far band on a coarser grid. A third set (reed_impostor, mode 2 only) draws the
+// reed impostors: the lake reeds of the far grid as camera-facing cards of a solid reed belt beyond
+// the lake reed band (lake_reeds_only: core grid and cards, reach following the view), thinning in
+// where it thins out (grass_impostor_drawn) beyond the top of the picture; the core and the far
+// band draw no lake reed.
 
 #include "res://assets/shaders/grass_rules.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
@@ -36,6 +40,17 @@ uniform bool far_band = false;
 uniform float core_reach = 1.0;
 uniform float far_fade_from = 0.7;
 uniform float size_k = 1.0;
+// Horizontal widening of the card kind (the reeds' thicker stems and denser belt).
+uniform float width_k = 1.0;
+// The reed impostors: only cells in reed-depth water, cards facing the camera; `core_reach` is
+// the core's ring and `far_fade_from` the core's thinning share, `fade_from` their own.
+uniform bool reed_impostor = false;
+// The core and the far band leave the lake reeds (wet reed cells) to the two reed bands; the lake
+// reed band (core grid and cards, reach following the view) draws only them.
+uniform bool lake_reeds_off = false;
+uniform bool lake_reeds_only = false;
+// Albedo factor of a reed impostor: a dense belt shades its own inner stems.
+uniform float impostor_shade = 0.7;
 // Mip level of the satellite layer read for the clump colour.
 uniform float satellite_lod = 2.0;
 uniform vec4 burns[128];
@@ -83,9 +98,18 @@ void vertex() {
 	vec3 flower_colour = vec3(1.0);
 	float lift = 0.0;
 	bool wet = false;
+	if (alive && (reed_impostor || lake_reeds_only)) {
+		// Water of reed depth only (one shore fetch) before the clump's work.
+		float wd;
+		float ws;
+		float we;
+		alive = shore_sample(p, wd, ws, we) && wd > 0.0 && wd < SHORE_REED_DEPTH_MAX_M;
+	}
 	if (alive) {
 		alive = grass_at(cell, p, ground, kind, height, scale, yaw, tint, dry, phase, fade, flower_colour, lift, wet);
 	}
+	bool lake_reed = wet && kind == GRASS_REED;
+	alive = alive && !(lake_reeds_off && lake_reed) && (lake_reed || !lake_reeds_only);
 	int kind_mode = kind == GRASS_FLOWER ? (far_band ? 0 : 1) : (kind == GRASS_REED ? 2 : (kind == GRASS_LILY ? 3 : 0));
 	alive = alive && kind_mode == mode;
 	for (int b = 0; b < burn_count && alive; b++) {
@@ -94,15 +118,22 @@ void vertex() {
 	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) + lift, p.y);
 	if (alive) {
 		float d = distance(origin, cam);
-		float core = far_band ? core_reach : grass_reach;
-		alive = d < grass_reach && fade < grass_keep_share(d, core, grass_reach, fade_from, far_fade_from, far_band);
+		if (reed_impostor) {
+			alive = d < grass_reach && grass_impostor_drawn(d, core_reach, far_fade_from, grass_reach, fade_from, fade);
+			// Facing the camera: the card's x axis (cos yaw, -sin yaw) across the view.
+			vec2 to_cam = cam.xz - p;
+			yaw = atan(to_cam.x, to_cam.y);
+		} else {
+			float core = far_band ? core_reach : grass_reach;
+			alive = d < grass_reach && fade < grass_keep_share(d, core, grass_reach, fade_from, far_fade_from, far_band);
+		}
 	}
 	if (!alive) {
 		VERTEX = vec3(0.0);
 	} else {
 		float c = cos(yaw);
 		float s = sin(yaw);
-		vec3 v = VERTEX * vec3(scale * size_k, scale * height, scale * size_k);
+		vec3 v = VERTEX * vec3(scale * size_k * width_k, scale * height, scale * size_k * width_k);
 		// Basis(Vector3.UP, yaw) applied to the scaled vertex.
 		vec3 world = origin + vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
 		if (mode != 3) {
@@ -129,6 +160,9 @@ void fragment() {
 		ALBEDO = mix(blade, texel.rgb, head) * mix(root_darkening, 1.0, height_k);
 	} else {
 		ALBEDO = texel.rgb * COLOR.rgb * mix(root_darkening, 1.0, height_k);
+	}
+	if (reed_impostor) {
+		ALBEDO *= impostor_shade;
 	}
 	ALBEDO *= cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
 	ROUGHNESS = 0.9;
