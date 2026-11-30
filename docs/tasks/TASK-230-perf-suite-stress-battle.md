@@ -52,7 +52,7 @@ none
 - The riparian belt has no node of its own (it shapes the shrub / tree masks), so it is inside the shrub row.
 - Screenshot runs keep the scene's processing off, so per-frame script CPU of units (labels, `_process`) is not in these numbers.
 
-**Baseline** (`docs/perf/history.csv`, RX 580, D3D12, HIGH, viewport 1920×1061; recorded on the uncommitted TASK-230 tree, commit `a6a0af4+dirty`):
+**Baseline** (`docs/perf/history.csv`, RX 580, D3D12, HIGH, viewport 1920×1061; re-recorded after the commit on `7b6bf9a`, within ±0.1 ms of the table):
 
 | group / view | avg ms | max ms | GPU ms | CPU ms | draws | k tris |
 |---|---|---|---|---|---|---|
