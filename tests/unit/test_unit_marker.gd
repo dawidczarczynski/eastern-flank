@@ -197,3 +197,19 @@ func test_a_shifted_marker_blocks_the_farther_ones() -> void:
 	var d := Rect2(170, 90, 60, 17)
 	shifts = UnitLabel.overlap_shifts([a, b, d] as Array[Rect2], [10.0, 20.0, 30.0])
 	assert_eq(shifts, PackedFloat32Array([0.0, 17.0, 17.0]), "d overlaps b's new place")
+
+
+func test_a_group_member_keeps_no_marker() -> void:
+	# TASK-136 / TASK-230: only a company group's lead model shows the hex marker and the label.
+	var view := _unit_view(Vector2i(0, 0), Vector3.ZERO)
+	var ring: MeshInstance3D = view.get("_ring")
+	var fill: MeshInstance3D = view.get("_fill")
+	assert_true(ring.visible and fill.visible, "a unit shows its marker")
+	view.hide_markers()
+	assert_false(ring.visible or fill.visible, "no hex marker")
+	assert_false(view.label().visible, "no label")
+	view.call("_set_markers_visible", true)  # e.g. the end of a move shows the markers again
+	assert_false(ring.visible or fill.visible, "it stays hidden")
+	view.refresh_label()
+	assert_false(view.label().visible)
+	view.free()

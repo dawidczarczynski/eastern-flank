@@ -46,6 +46,8 @@ var _death_material: StandardMaterial3D
 var _label: UnitLabel
 var _ring := MeshInstance3D.new()
 var _fill := MeshInstance3D.new()
+## A model of a company group other than its lead: no hex marker, no label (hide_markers).
+var _marker_hidden := false
 var _ring_material := _marker_material()
 var _fill_material := _marker_material(false)
 var _ground_height: Callable
@@ -288,7 +290,16 @@ func _finish_move() -> void:
 	_move_tween = null
 
 
+## For a model of a company group that is not its lead (TASK-136 draws one marker per unit; the
+## frame suite's stress battle, BattleController.debug_stress): no hex marker and no label, ever.
+func hide_markers() -> void:
+	_marker_hidden = true
+	_set_markers_visible(false)
+	_label.visible = false
+
+
 func _set_markers_visible(markers_visible: bool) -> void:
+	markers_visible = markers_visible and not _marker_hidden
 	_ring.visible = markers_visible
 	_fill.visible = markers_visible
 	if markers_visible and global_position != _marker_origin:
@@ -718,6 +729,8 @@ func _set_death_alpha(alpha: float) -> void:
 ## The marker is anchored at the unit's ground point (its feet: tile centre at terrain height, or
 ## the terrain under it while it moves), not above the model, so the model scale does not move it.
 func _update_label() -> void:
+	if _marker_hidden:
+		return
 	_label.place(_camera(), ground_point())
 
 

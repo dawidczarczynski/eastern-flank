@@ -1,6 +1,6 @@
 # TASK-235: Terrain far macro texture – the full ground material near the camera, a baked result of it beyond
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`TerrainGround`, `TerrainChunks`, `assets/shaders/terrain.gdshader`, a GPU baker)
 - **Depends on**: TASK-230
 - **Sections**: ADR 0036 (decision 5); ADR 0023 §3 (terrain sampling); ADR 0031 (satellite colour); TASK-200 (crops in the terrain shader)

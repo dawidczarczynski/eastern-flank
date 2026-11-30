@@ -1,6 +1,6 @@
 # TASK-231: Temporal antialiasing / FSR2 instead of 4x MSAA, dynamic resolution as a safety net
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`GraphicsQuality`, project settings, foliage / vegetation shaders if motion vectors are needed)
 - **Depends on**: TASK-230
 - **Sections**: ADR 0036 (decision 2); ADR 0023 (MSAA cost)

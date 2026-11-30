@@ -269,6 +269,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `ShoreField` – The shores of the lakes as a texture for the GPU-placed vegetation (TASK-223k, ADR 0033 /… (`shore_field.gd`)
 - `ShrubField` – The GPU-placed shrubs of the real-scale countryside (TASK-217a, ADR 0033; only under the… (`shrub_field.gd`)
 - `ShrubRules` – Where the shrubs of the real-scale countryside grow (TASK-217a, ADR 0033; `true` VisualSc… (`shrub_rules.gd`)
+- `StressBattle` – The crowded battlefield of the frame suite (TASK-230, tools/perf.sh --suite, view "stress… (`stress_battle.gd`)
 - `TargetRingController` – Input and HUD for attacking a target (TASK-089b), kept out of BattleController: (`target_ring_controller.gd`)
 - `TargetRingModel` – Pure model of the unit ring (TASK-089b): RMB on a unit opens the HUD v3 radial ring on it… (`target_ring_model.gd`)
 - `TerrainChunks` – MapView's chunked terrain ground (TASK-072b): the playable terrain rectangle split into (`terrain_chunks.gd`)

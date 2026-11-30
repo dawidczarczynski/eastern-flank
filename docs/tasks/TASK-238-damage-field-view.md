@@ -1,6 +1,6 @@
 # TASK-238: Damage field – one world texture of destruction that ground, vegetation and buildings read, at a cost independent of how much is destroyed
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (new `DamageField`, `GroundMarksView`, `BurntGround`, terrain / near terrain / vegetation / forest compute shaders, `NearHeightCache`)
 - **Depends on**: TASK-230 (soft: TASK-237 – the first version uses today's events; TASK-236 for rubble)
 - **Sections**: ADR 0036 (decision 7); docs/GPU_SCATTER_PATTERNS.md §6–7; TASK-058 (ground decals), TASK-065 (burnt ground)

@@ -38,6 +38,14 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_add_hide("ring shell", ["RingShell"])
 	_add_hide("forest field (impostors + full)", ["Forest"])
 	_add_hide("water", ["Water"])
+	# The GPU-placed layers (chunk nodes named <prefix>_<x>_<y>), TASK-230. The riparian belt has no
+	# node of its own: it only shapes the shrub and tree masks, so it is part of the shrub rows.
+	_add_hide_prefixed("shrubs (GPU near + impostors)", ["ShrubsNear_", "ShrubImpostors_"])
+	_add_hide_prefixed("grass (GPU near + far)", ["Grass_", "GrassFar_"])
+	_add_hide_prefixed("reeds (lake reeds + impostors)", ["LakeReeds_", "ReedImpostors_"])
+	_add_hide("wrecks + smoke + fire", ["Wrecks"])
+	_add_hide("ground marks (decals)", ["GroundMarks"])
+	_cases.append({"name": "unit labels", "apply": _hide_unit_labels})
 	_add_hide("terrain", ["Terrain", "TerrainFar"])
 	_add_hide("units", ["Units"])
 	_add_hide("HUD", ["HUD"])
@@ -109,6 +117,33 @@ func _is_wanted(case: Dictionary) -> bool:
 
 func _add_hide(case_name: String, node_names: Array[String]) -> void:
 	_cases.append({"name": case_name, "apply": _hide.bind(node_names)})
+
+
+## Hides every node whose name starts with one of `prefixes` (the chunk nodes of a GPU layer).
+func _add_hide_prefixed(case_name: String, prefixes: Array[String]) -> void:
+	_cases.append({"name": case_name, "apply": _hide_prefixed.bind(prefixes)})
+
+
+func _hide_prefixed(prefixes: Array[String]) -> void:
+	for node: Node in _battle.find_children("*", "", true, false):
+		var node_name := String(node.name)
+		for prefix in prefixes:
+			if node_name.begins_with(prefix) and bool(node.get("visible")):
+				node.set("visible", false)
+				_undo.append(node.set.bind("visible", true))
+				break
+
+
+## The unit markers (UnitLabel, HUD controls named after the unit) – a Control per unit.
+func _hide_unit_labels() -> void:
+	var root := _battle.find_child("Root", true, false)
+	if root == null:
+		return
+	for node: Node in root.find_children("*", "Control", true, false):
+		if node.get_script() != null and node.get_script().get_global_name() == &"UnitLabel":
+			if bool(node.get("visible")):
+				node.set("visible", false)
+				_undo.append(node.set.bind("visible", true))
 
 
 func _hide(node_names: Array[String]) -> void:

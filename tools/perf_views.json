@@ -1,0 +1,29 @@
+{
+	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map + scale preset) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. Coordinates are on the Suwalki map (1 world unit = 144 m).",
+	"groups": [
+		{
+			"name": "default_battle",
+			"scenario": "",
+			"scale_preset": "",
+			"views": [
+				{"name": "overview"}
+			]
+		},
+		{
+			"name": "suwalki",
+			"scenario": "suwalki_battle",
+			"scale_preset": "true",
+			"views": [
+				{"name": "overview"},
+				{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]},
+				{"name": "shore", "focus": [28.0, 1.72, 180.0, 0.13]},
+				{"name": "in_forest", "focus": [8.08, 20.97, 0.0, 0.15]},
+				{
+					"name": "stress",
+					"focus": [20.0, 22.0, 30.0, 1.2],
+					"stress": {"center": [20.0, 22.0], "units": 150, "wrecks": 40, "craters": 500, "burns": 30}
+				}
+			]
+		}
+	]
+}

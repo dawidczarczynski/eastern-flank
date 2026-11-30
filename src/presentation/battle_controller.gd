@@ -1539,6 +1539,88 @@ func debug_wreck_demo(unit_id: int) -> void:
 	_burn_ground(1, view.global_position, false)
 
 
+## Frame-suite hook (tools/perf_suite.gd, view "stress", TASK-230): a crowded battlefield around
+## `center` (world x, z) made only of views – company groups of 3-4 models, wrecks with smoke and
+## fire, craters and burnt circles – through the same paths a real battle uses; the simulation is
+## untouched and the extra views stay out of `_unit_views` (no picking, no events). Returns
+## what really exists afterwards: {"models", "wrecks", "craters", "burns", "decals"}.
+func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns: int) -> Dictionary:
+	var plan := StressBattle.plan(center, _map_view.hex_size, units, wrecks, craters, burns)
+	var serial := StressBattle.FIRST_UNIT_ID
+	for model: Dictionary in plan["models"]:
+		var view := _stress_view(model, serial, false)
+		if view != null and not model["lead"]:
+			view.hide_markers()  # one marker per company group, as TASK-136 draws it
+		serial += 1
+	var wreck_count := 0
+	for wreck: Dictionary in plan["wrecks"]:
+		var view := _stress_view(wreck, serial, true)
+		serial += 1
+		if view == null:
+			continue
+		view.begin_wreck_death()
+		view.set_wreck_time(EventQueue.DEATH_DURATION)
+		var coord := Hex.from_world(view.global_position, _map_view.hex_size)
+		_wrecks.adopt(view, coord).process_mode = Node.PROCESS_MODE_ALWAYS
+		_burn_ground(serial, view.global_position, false)
+		view.queue_free()
+		wreck_count += 1
+	var marks: Array[Dictionary] = []
+	var crater_count := 0
+	for strike: Vector2 in plan["strikes"]:
+		if crater_count >= craters:
+			break
+		var at := Vector3(strike.x, _map_view.mesh_height_at(strike.x, strike.y), strike.y)
+		var made := GroundMarks.craters(serial, at, 5, 3, false)
+		crater_count += made.size()
+		marks.append_array(made)
+		marks.append_array(GroundMarks.impact_scorch(serial, at, 5, 3, false))
+		serial += 1
+	_marks.add_marks(marks, false)
+	for spot: Vector2 in plan["burns"]:
+		_map_view.grass().add_clearing(spot, GroundMarks.WRECK_BURNT_RADIUS)
+		_map_view.burn_ground(spot, GroundMarks.WRECK_BURNT_RADIUS)
+	_map_view.finish_chunks(_camera_rig.target())
+	return {
+		"models": (plan["models"] as Array).size(),
+		"wrecks": wreck_count,
+		"craters": crater_count,
+		"burns": (plan["burns"] as Array).size() + wreck_count,
+		"decals": _marks.decal_count(),
+	}
+
+
+## A view-only unit of a stress plan entry (`vehicle`: a type that leaves a wreck); null when
+## the side has no such type.
+func _stress_view(entry: Dictionary, serial: int, vehicle: bool) -> UnitView:
+	var owner_id: int = entry["owner"]
+	var faction := _sim.state.faction_of(owner_id)
+	if faction == null:
+		return null
+	var types: Array[UnitDefinition] = []
+	for definition in faction.default_force:
+		if not vehicle or WreckPlan.leaves_wreck(definition):
+			types.append(definition)
+	if types.is_empty():
+		return null
+	var pos: Vector2 = entry["pos"]
+	var coord := Hex.from_world(Vector3(pos.x, 0.0, pos.y), _map_view.hex_size)
+	var unit := Unit.new(serial, owner_id, types[int(entry["kind"]) % types.size()], coord)
+	var view := UnitView.new()
+	_units_root.add_child(view)
+	view.quality = quality
+	view.terrain_at = _terrain_at
+	view.setup(
+		unit,
+		faction,
+		Vector3(pos.x, _map_view.mesh_height_at(pos.x, pos.y), pos.y),
+		_hud_root,
+		_map_view.mesh_height_at
+	)
+	view.set_facing_yaw(entry["yaw"])
+	return view
+
+
 ## The view has caught up with the simulation: refresh everything derived from the state.
 func _on_queue_drained() -> void:
 	var selected := _sim.state.get_unit(_selected_unit_id)

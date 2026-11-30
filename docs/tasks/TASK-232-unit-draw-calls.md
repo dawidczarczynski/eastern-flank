@@ -1,6 +1,6 @@
 # TASK-232: Unit models in a few draws – merged static parts, shadow proxy, far group LOD
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`ModelParts.cached`, `MeshLods`, `UnitView`, `UnitRenderRules`, models contract test)
 - **Depends on**: TASK-230
 - **Sections**: ADR 0036 (decision 3); ADR 0023 §4 (unit render rules); ADR 0010 (model budgets)
@@ -18,6 +18,7 @@ Many more units on the map – company groups of 3–4 models (TASK-136) and lar
 - [ ] `UnitRenderRules` gains `max_draws` (visible + shadow): ≤ 8 per model; the contract test (`test_unit_model_contract.gd`) fails a model that breaks it and prints the count for every model.
 - [ ] Unit renders (`tools/render_unit.sh`) before / after per model in the notes: no visible difference (silhouette compare where available).
 - [ ] Stress view (TASK-230): draws of units at least 70 % fewer, render-CPU ms recorded before / after.
+- [ ] Shader instance uniforms per model counted and printed by `UnitRenderRules`: today every part carries camo's `part_origin` / `wear_seed` / `burnt`, and ~190 models overflowed Godot's default global instance-uniform buffer (65 536; found by TASK-230's stress view, which raised `rendering/limits/global_shader_variables/buffer_size` to 262 144 as a stop-gap). After the merge a battle of 600 models fits the default buffer, or the notes say why the raised one stays.
 - [ ] Death playback, wrecks (`WreckView` reuses the body), selection and muzzle positions still work (existing tests green, `tools/screenshot.sh` result states checked).
 
 ## Playtest (for the human)

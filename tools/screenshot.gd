@@ -39,6 +39,8 @@ var _measure_gpu_ms := 0.0
 var _measure_cpu_ms := 0.0
 ## Frame cost breakdown (SCREENSHOT_PROFILE=1, tools/perf.sh), run after the frame-time probe.
 var _profile: PerfProfile
+## Frame suite (SCREENSHOT_SUITE=<group>, tools/perf.sh --suite), run after the profile.
+var _suite: PerfSuite
 
 
 func _initialize() -> void:
@@ -57,7 +59,7 @@ func _initialize() -> void:
 	_measure_left = ScreenshotOptions.parse_measure_frames(
 		OS.get_environment("SCREENSHOT_MEASURE_FRAMES")
 	)
-	if _measure_left > 0:
+	if _measure_left > 0 or OS.get_environment("SCREENSHOT_SUITE") != "":
 		# Uncapped frames, otherwise the probe only measures the vsync interval.
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -189,9 +191,22 @@ func _process(_delta: float) -> bool:
 				_profile = PerfProfile.new(root, _battle, OS.get_environment("SCREENSHOT_PROFILE"))
 			if not _profile.step():
 				return false
+		if _is_battle and OS.get_environment("SCREENSHOT_SUITE") != "" and not _suite_step():
+			return false
 		_finished = true
 		_capture()
 	return false
+
+
+## One frame of the frame suite; true once every view is timed (false while it runs or failed).
+func _suite_step() -> bool:
+	if _suite == null:
+		_suite = PerfSuite.new(root, _battle, OS.get_environment("SCREENSHOT_SUITE"))
+		if _suite.error != "":
+			_fail("SCREENSHOT_SUITE: %s" % _suite.error, 2)
+			return false
+	Engine.max_fps = 0  # FramePacing caps a focused window at 60 FPS
+	return _suite.step()
 
 
 ## Times one frame (the wall time since the previous _process call); prints the summary after the
@@ -321,8 +336,12 @@ func _grab_and_save(path: String) -> bool:
 		return false
 	var expected := _expected_size()
 	if image.get_size() != expected:
-		_fail("screenshot is %s, expected %s" % [image.get_size(), expected], 1)
-		return false
+		if _is_perf_run():
+			# The desktop may be smaller than the window asked for: the timings are still valid.
+			print("NOTE: the window is %s, not %s" % [image.get_size(), expected])
+		else:
+			_fail("screenshot is %s, expected %s" % [image.get_size(), expected], 1)
+			return false
 	if ScreenshotImage.is_blank(image):
 		_fail("blank screenshot", 1)
 		return false
@@ -341,6 +360,15 @@ func _grab_and_save(path: String) -> bool:
 	return true
 
 
+## A timing run (frame probe, breakdown or suite): the PNG is a by-product.
+func _is_perf_run() -> bool:
+	return (
+		OS.get_environment("SCREENSHOT_MEASURE_FRAMES") != ""
+		or OS.get_environment("SCREENSHOT_PROFILE") != ""
+		or OS.get_environment("SCREENSHOT_SUITE") != ""
+	)
+
+
 func _expected_size() -> Vector2i:
 	var spec := OS.get_environment("SCREENSHOT_RESOLUTION")
 	var parts := (spec if spec != "" else DEFAULT_RESOLUTION).split("x")
@@ -357,6 +385,12 @@ func _fail(message: String, exit_code: int) -> void:
 ## tile (e.g. the README shot, tools/readme_screenshot.sh); unset = the default overview camera.
 ## SCREENSHOT_FOCUS=<x>,<z>,<yaw degrees>,<distance> points the camera at a world point instead
 ## (ignored when SCREENSHOT_CAMERA is set).
+## SCREENSHOT_SUITE=<group of tools/perf_views.json> times that group's views in one run and
+## prints SUITE_ROW lines (tools/perf.sh --suite; the map, scenario and scale preset come from
+## SCREENSHOT_SCENARIO / SCREENSHOT_SCALE_PRESET, set by perf.sh).
+## SCREENSHOT_STRESS=1 builds the frame suite's crowded battlefield (the stress view of
+## tools/perf_views.json: camera and StressBattle) before the capture; it is planned on the
+## Suwalki map: SCREENSHOT_SCENARIO=suwalki_battle SCREENSHOT_SCALE_PRESET=true.
 ## SCREENSHOT_MEASURE_FRAMES=<N> times N frames after the warm-up (vsync off) and prints
 ## "Frame time: avg X ms, max Y ms over N frames" before the capture.
 ## SCREENSHOT_FOV=<degrees> narrows the camera's field of view (a tele close-up of effects that are
@@ -490,6 +524,12 @@ func _apply_debug_selection() -> void:
 	var hover_id := OS.get_environment("SCREENSHOT_HOVER_UNIT")
 	if hover_id.is_valid_int():
 		_battle.call("debug_hover_unit", hover_id.to_int())
+	if OS.get_environment("SCREENSHOT_STRESS") == "1":
+		var stress := PerfSuite.stress_view(FileAccess.get_file_as_string(PerfSuite.VIEWS_PATH))
+		if stress.is_empty():
+			printerr("ERROR: SCREENSHOT_STRESS: no view with a stress entry in the views file")
+		else:
+			print(PerfSuite.build_stress(_battle, stress["view"]))
 
 
 ## SCREENSHOT_SCENARIO / SCREENSHOT_CONTACT: what the battle scene starts; "" or the problem.
