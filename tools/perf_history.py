@@ -114,7 +114,7 @@ def append_history(path, run, commit, date):
 	path.parent.mkdir(parents=True, exist_ok=True)
 	new_file = not path.exists()
 	with open(path, "a", newline="") as handle:
-		writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+		writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")
 		if new_file:
 			writer.writeheader()
 		for row in run["rows"]:
