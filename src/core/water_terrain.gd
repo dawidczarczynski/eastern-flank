@@ -358,6 +358,11 @@ func _lake(p: Vector2, base: float) -> Vector4:
 		var b := int(_edges[e * _EDGE + 4])
 		if absf(r) < absf(float(nearest.get(b, INF))):
 			nearest[b] = r
+	# The body this cell lies in has no edge within the band of the cell when `p` is deep inside it
+	# (the edges here are another body's): it counts all the same.
+	var inner := _inside[cell] - 1
+	if inner >= 0 and not nearest.has(inner):
+		nearest[inner] = -_band
 	var wet := Vector4(0.0, INF, INF, 0.0)
 	var shore_body := -1
 	var shore := INF

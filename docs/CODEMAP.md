@@ -47,6 +47,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WaterJoins` – How rivers meet lakes in a WaterNetwork (TASK-223h, ADR 0034 decisions 1, 2), before the… (`water_joins.gd`)
 - `WaterMouths` – Mouths of the reaches at the lakes (TASK-229, ADR 0034 addendum): where a reach enters or… (`water_mouths.gd`)
 - `WaterNetwork` – The one model of all water of a map (TASK-223c, ADR 0034 decisions 1, 2, 5): river reache… (`water_network.gd`)
+- `WaterNormalize` – Normalises the water bodies of the data (TASK-229, ADR 0034 addendum) right after they ar… (`water_normalize.gd`)
 - `WaterProfile` – The water surface of a WaterNetwork (TASK-223c, ADR 0034 decision 2): finds how the reach… (`water_profile.gd`)
 - `WaterSample` – What WaterValidator (TASK-223a) reads: the rivers, lakes and bridges of a map in one smal… (`water_sample.gd`)
 - `WaterSmoothing` – One smoothing of the lines of a WaterNetwork (TASK-223e playtest 2, ADR 0034 decision 4):… (`water_smoothing.gd`)

@@ -429,3 +429,37 @@ func test_a_river_area_is_river_water_beyond_its_reach() -> void:
 	assert_true(field.distance_at(Vector2(400, 30), 0) < -1.0, "inside the area, off the reach")
 	assert_true(field.distance_at(Vector2(400, 0), 0) < -1.0, "on the reach")
 	assert_true(field.distance_at(Vector2(400, 80), 0) > 1.0, "land beyond the area")
+
+
+## Playtest 35, 40 (not a mouth): a lake's edges are indexed in the cells their bounding box,
+## grown by the shore band, touches, so a long straight diagonal shore of another lake lands in
+## cells deep inside this one. There only that far edge was weighed and the ground was the raw DEM
+## (a block standing out of the water).
+func test_the_deep_inside_of_a_lake_is_its_bed_under_another_lakes_long_shore() -> void:
+	var water := _water()
+	_add_lake(
+		water,
+		PackedVector2Array([Vector2(0, 0), Vector2(600, 0), Vector2(600, 600), Vector2(0, 600)])
+	)
+	# Lake B north-west of A behind a long straight diagonal shore y = x + 640.
+	_add_lake(
+		water,
+		PackedVector2Array(
+			[Vector2(-340, 300), Vector2(300, 940), Vector2(260, 980), Vector2(-380, 340)]
+		)
+	)
+	water.polygon_levels[1] = FLAT + 2.0
+	var settings := WaterTerrainSettings.shipped().duplicate() as WaterTerrainSettings
+	settings.smoothing_m = 0.0
+	var field := RenderHeightfield.from_dem(
+		func(_p: Vector2) -> float: return FLAT + 4.0, Rect2(-500, -200, 1300, 1300), settings
+	)
+	var terrain := WaterTerrain.from_field(
+		field, water, MapScale.metres_per_unit, Vector2(1.0, 0.0), settings
+	)
+	var above := 0
+	for x in range(60, 540, 10):
+		for y in range(60, 540, 10):
+			if terrain.height_m(Vector2(x, y)) > FLAT + 0.01:
+				above += 1
+	assert_eq(above, 0, "ground above lake A's water deep inside it")

@@ -137,6 +137,7 @@ static func build(
 	net._read_reaches(water)
 	net._read_bodies(water, dem)
 	WaterSmoothing.smooth_rings(net, s)
+	WaterNormalize.bodies(net)
 	net._read_crossings(water)
 	net._index_bodies()
 	WaterJoins.split_at_lakes(net)
