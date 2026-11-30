@@ -84,6 +84,10 @@ static var _shipped: WaterNetworkSettings
 @export var mouth_funnel_widths := 5.0
 @export var mouth_funnel_min_m := 18.0
 @export var mouth_funnel_max_share := 0.4
+## A wide reach's funnel is no longer than this (metres) and its mouth no more than
+## `mouth_extra_max_m` a side wider than its tip.
+@export var mouth_funnel_max_m := 60.0
+@export var mouth_extra_max_m := 15.0
 @export var mouth_share := 3.5
 @export var mouth_extra_m := 3.0
 @export var mouth_fillet_share := 1.6

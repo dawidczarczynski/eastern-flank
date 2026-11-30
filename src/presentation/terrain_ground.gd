@@ -159,6 +159,7 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	material.set_shader_parameter(&"water_deep_color", look.river_deep)
 	material.set_shader_parameter(&"water_shallow_color", look.river_shallow)
 	material.set_shader_parameter(&"water_lake_color", look.lake_shallow)
+	material.set_shader_parameter(&"water_reach_sky_share", look.reach_sky_share)
 	material.set_shader_parameter(&"water_marsh_color", look.marsh_color)
 	material.set_shader_parameter(&"water_marsh_strength", look.marsh_strength)
 	material.set_shader_parameter(&"water_field_on", true)

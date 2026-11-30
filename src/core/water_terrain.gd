@@ -282,9 +282,11 @@ func _shape(p: Vector2) -> Vector2:
 	var lake := _lake(p, base)
 	if lake.x > 0.5:
 		water = minf(water, lake.y)
-	elif lake.z < land_run:
+	elif lake.z < land_run or (lake.z < INF and lake.y < land):
+		# By a lake the land is its low shore, also beside a river's higher bank (a mouth's bay
+		# cut into the bank, TASK-229: no bank standing over the lake's water).
 		land = lake.y
-		shore = lake.w
+		shore = maxf(shore, lake.w) if lake.z >= land_run else lake.w
 	if water < INF:
 		return Vector2(water, 1.0)
 	return Vector2(land, shore)

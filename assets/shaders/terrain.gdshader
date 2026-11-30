@@ -108,6 +108,13 @@ uniform vec3 water_lake_color : source_color = vec3(0.1, 0.25, 0.3);
 // mouths there, B = marsh strength (the land pulled towards water_marsh_color, mottled).
 uniform sampler2D water_mouths : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 water_mouth_rect = vec4(0.0, 0.0, 1.0, 1.0);
+// The sky the water surfaces mirror (water_surface.gdshader sky_color, sky_strength, fresnel_max,
+// reach_sky_share): where the coarse mesh stands above a lake inside its outline the lake mesh is
+// hidden and this paint stands in for it, so it mirrors the same sky (no darker patch).
+uniform vec3 water_sky_color : source_color = vec3(0.62, 0.76, 0.88);
+uniform float water_sky_strength = 0.4;
+uniform float water_fresnel_max = 0.3;
+uniform float water_reach_sky_share = 0.2;
 uniform vec3 water_marsh_color : source_color = vec3(0.25, 0.26, 0.1);
 uniform float water_marsh_strength = 0.75;
 uniform float water_wet_band_m = 0.7;
@@ -686,6 +693,7 @@ void fragment() {
 	albedo *= mix(1.0, 1.0 - bed_darkening, smoothstep(0.0, bed_depth, water_level - world_pos.y));
 
 	float water_cover = 0.0;
+	vec3 water_sky = vec3(0.0);
 	if (water_field_on) {
 		vec2 fuv = (xz - water_field_rect.xy) / water_field_rect.zw;
 		float d_river = (texture(water_river, fuv).r - 0.5) * 2.0 * water_field_range;
@@ -724,10 +732,14 @@ void fragment() {
 		}
 		water_colour = mix(water_colour, water_lake_color, lake_share);
 		albedo = mix(albedo, water_colour, water_cover * 0.94);
+		vec3 up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		float fresnel = min(pow(1.0 - clamp(dot(up_view, VIEW), 0.0, 1.0), 3.0), water_fresnel_max);
+		water_sky = water_sky_color * (0.12 + fresnel) * water_sky_strength * mix(water_reach_sky_share, 1.0, lake_share) * water_cover;
 	}
 
 	albedo *= cloud_shadow_factor(xz);
 	ALBEDO = albedo;
+	EMISSION = water_sky;
 	ROUGHNESS = mix(mix(roughness_min, 1.0, rough_ao.x), 0.08, water_cover);
 	SPECULAR = specular;
 	AO = mix(1.0, rough_ao.y, ao_strength);

@@ -252,3 +252,49 @@ func test_the_marsh_is_bank_habitat_and_the_channel_stays_free_of_reeds() -> voi
 	var bay := Vector2(SHORE_X - 4.0, mouth.mouth_half_m * 0.6)
 	assert_false(shore.sample(bay).is_empty(), "the bay's shallows are shore water")
 	assert_true(shore.sample(Vector2(SHORE_X - mouth.length_m * 0.3, 0)).is_empty(), "channel open")
+
+
+## A wide river into a lake whose shore runs obliquely to it (lake water lies beside the funnel,
+## short of the shore line through the mouth).
+func _river_into_oblique_lake() -> WaterNetwork:
+	var water := _water()
+	_add_reach(
+		water, _line(Vector2(0, 0), Vector2(SHORE_X, 0), 25.0), 40.0, WaterGeometry.ReachClass.RIVER
+	)
+	_add_lake(
+		water,
+		PackedVector2Array(
+			[
+				Vector2(SHORE_X - 200, -800),
+				Vector2(SHORE_X + 800, -800),
+				Vector2(SHORE_X + 800, 800),
+				Vector2(SHORE_X + 200, 800)
+			]
+		)
+	)
+	return WaterNetwork.build(water, func(_p: Vector2) -> float: return FLAT)
+
+
+func test_a_wide_river_gets_a_bounded_funnel() -> void:
+	var net := _river_into_oblique_lake()
+	var mouth := net.mouths[0]
+	var s := WaterNetworkSettings.shipped()
+	assert_true(mouth.length_m <= s.mouth_funnel_max_m + 0.01, "%.0f" % mouth.length_m)
+	assert_true(mouth.mouth_half_m <= mouth.tip_half_m + s.mouth_extra_max_m + 0.01)
+
+
+func test_the_lake_beside_the_funnel_keeps_its_colour() -> void:
+	var net := _river_into_oblique_lake()
+	var mouth := net.mouths[0]
+	var field := WaterField.build(net, Rect2(Vector2(-100, -900), Vector2(2000, 1800)))
+	# Lake water short of the shore line through the mouth, well off the funnel.
+	var worst := 1.0
+	for y in range(-160, -40, 8):
+		var p := Vector2(SHORE_X - 20.0, float(y))
+		if not WaterGeom.inside(p, net.bodies[0].rings):
+			continue
+		var m := field.mouth_at(p)
+		var share := lerpf(1.0, m.x, clampf(m.y, 0.0, 1.0))
+		if WaterGeom.inside(p, net.bodies[0].rings) and absf(p.y) > mouth.mouth_half_m + 10.0:
+			worst = minf(worst, share)
+	assert_true(worst > 0.95, "lake colour beside the funnel: %.2f" % worst)

@@ -385,6 +385,12 @@ func _stamp_mouths(net: WaterNetwork) -> void:
 				var near := _nearest_along(reach, p, a_lo, a_hi)
 				var d: float = near.y
 				var share := WaterMouths.lake_share(mouth, near.x, total)
+				# Off the funnel's water (the lake beside it) the colour is the lake's: the share
+				# rises to 1 across the funnel's edge, never a block of river colour in the lake.
+				var off_shore := near.x if mouth.at_start else total - near.x
+				if off_shore < mouth.length_m:
+					var half := WaterMouths.funnel_half(mouth, 1.0 - off_shore / mouth.length_m)
+					share = lerpf(share, 1.0, smoothstep(half * 0.6, half + LEVEL_TEXEL_M, d))
 				if past > 0.0:
 					d = minf(d, p.distance_to(mouth.position))
 					share = 1.0

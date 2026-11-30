@@ -57,6 +57,12 @@ static func lake_share(mouth: WaterNetwork.Mouth, along: float, total: float) ->
 	return 1.0 - smoothstep(0.0, 1.0, clampf(from_shore / maxf(mouth.length_m, 0.01), 0.0, 1.0))
 
 
+## Half width (metres) of the funnel of `mouth` at `u` (0 at its tip, 1 at the shore): a trumpet.
+static func funnel_half(mouth: WaterNetwork.Mouth, u: float) -> float:
+	var k := clampf(u, 0.0, 1.0)
+	return lerpf(mouth.tip_half_m, mouth.mouth_half_m, k * k)
+
+
 ## The share of the lake at `along` metres of reach `reach_index` (the strongest of its mouths), 0
 ## without one.
 static func reach_lake_share(net: WaterNetwork, reach_index: int, along: float) -> float:
@@ -115,7 +121,8 @@ static func _mouth(
 	var end_i := 0 if j.at_start else n - 1
 	var width := reach.width[end_i]
 	var length := minf(
-		maxf(s.mouth_funnel_widths * width, s.mouth_funnel_min_m), s.mouth_funnel_max_share * total
+		minf(maxf(s.mouth_funnel_widths * width, s.mouth_funnel_min_m), s.mouth_funnel_max_m),
+		s.mouth_funnel_max_share * total
 	)
 	if length < MIN_LENGTH_M:
 		return null
@@ -129,7 +136,11 @@ static func _mouth(
 	mouth.length_m = length
 	var tip_along := length if j.at_start else total - length
 	mouth.tip_half_m = _width_at(reach, tip_along) * 0.5
-	mouth.mouth_half_m = maxf(s.mouth_share * mouth.tip_half_m, mouth.tip_half_m + s.mouth_extra_m)
+	mouth.mouth_half_m = clampf(
+		s.mouth_share * mouth.tip_half_m,
+		mouth.tip_half_m + s.mouth_extra_m,
+		mouth.tip_half_m + maxf(s.mouth_extra_max_m, s.mouth_extra_m)
+	)
 	mouth.fillet_m = maxf(s.mouth_fillet_share * mouth.mouth_half_m, s.mouth_fillet_min_m)
 	mouth.marsh_centre = mouth.position - mouth.direction * length * 0.5
 	mouth.marsh_m = maxf(s.mouth_marsh_share * length, s.mouth_marsh_min_m) + mouth.mouth_half_m
@@ -190,7 +201,7 @@ static func _funnel(reach: WaterNetwork.Reach, mouth: WaterNetwork.Mouth) -> Pac
 		var dir := (ahead - behind).normalized()
 		if dir == Vector2.ZERO:
 			dir = mouth.direction
-		var half := lerpf(mouth.tip_half_m, mouth.mouth_half_m, u * u)
+		var half := funnel_half(mouth, u)
 		var normal := Vector2(-dir.y, dir.x)
 		left.append(p + normal * half)
 		right.append(p - normal * half)
