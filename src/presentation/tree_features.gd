@@ -49,6 +49,9 @@ const COPSE_TREES := Vector2i(5, 30)
 const COPSE_REACH := 0.4
 ## Distance (metres) the trees keep from a road's carriageway and a river's bank.
 const ROAD_MARGIN_M := 0.4
+## Highest wet-shore share (TerrainSurface.shore_at: 1 under the real water, 0 at the bank top) a
+## tree may stand on: none in a river or lake, nor on the lower half of its bank.
+const MAX_SHORE := 0.5
 const GOLDEN_ANGLE := 2.399963
 
 const _OPEN_TERRAIN: Array[int] = [Terrain.Type.PLAINS, Terrain.Type.FIELDS, Terrain.Type.HILLS]
@@ -418,6 +421,8 @@ static func _make(
 		return {}
 	var y := ctx.surface.ground_height(x, z)
 	if y < ScatterPlanner.MIN_TREE_GROUND:
+		return {}
+	if ctx.surface.shore_at(x, z) > MAX_SHORE:
 		return {}
 	var key := int(roundf(p_m.x * 10.0)) * 7919 + ctx.seed_value
 	var key_z := int(roundf(p_m.y * 10.0))

@@ -83,7 +83,7 @@ var _coverage_origin := Vector2i.ZERO
 ## hold a tree and carry the impostors), `area` the rectangle the forest may cover (the playable
 ## mesh). `look` (TASK-108g): the forest stands on the land-cover raster's forest instead of the
 ## forest hexes. The full trees stand on the drawn near surface once use_near_heights() is given.
-## `stand_mask`: ForestFill.stand_mask_of(mask_source(look).build(grid, area,
+## `stand_mask`: ForestFill.stand_mask_of(mask_source(look, water).build(grid, area,
 ## ForestFill.MASK_PER_UNIT)) when a worker made it already (RealScaleVegetation.prepare); null:
 ## made here. `ground` (TASK-204): the heights over `area` when it reaches past the lattice (the
 ## ring's tree band, ForestGround.extended); null: the lattice.
@@ -106,7 +106,14 @@ func setup(
 		ground = ForestGround.of_lattice(lattice)
 	_ground = ground
 	_fill = ForestFill.new(
-		grid, ground.height_at, seed_value, area, parcels, _values, mask_source(look), stand_mask
+		grid,
+		ground.height_at,
+		seed_value,
+		area,
+		parcels,
+		_values,
+		mask_source(look, lattice.water() if lattice != null else null),
+		stand_mask
 	)
 	_max_full = 0.0
 	_max_impostor = 0.0
@@ -134,13 +141,19 @@ func setup(
 	_coverage_dirty = false
 
 
-## Where forest may stand on a map with land-cover `look` (null: the hex tiles, the ForestFill
-## default).
-static func mask_source(look: CoverLook) -> ForestMaskSource:
-	if look == null:
+## Where forest may stand on a map with land-cover `look` (null: the hex tiles) and real `water`
+## (its rivers and lakes kept off, `forest_water_margin_m` wider); null for neither (the
+## ForestFill default).
+static func mask_source(look: CoverLook, water: WaterTerrain = null) -> ForestMaskSource:
+	if look == null and water == null:
 		return null
-	var clearing_m := float(VegetationRanges.values(LookPreset.vegetation())["forest_clearing_m"])
-	return LandCoverForestMaskSource.new(look, MapScale.to_units(clearing_m))
+	var values := VegetationRanges.values(LookPreset.vegetation())
+	var clearing := MapScale.to_units(float(values["forest_clearing_m"]))
+	var network: WaterNetwork = water.network if water != null else null
+	var margin := MapScale.to_units(float(values["forest_water_margin_m"]))
+	if look == null:
+		return HexForestMaskSource.new(clearing, network, margin)
+	return LandCoverForestMaskSource.new(look, clearing, network, margin)
 
 
 ## The impostor material with the map's textures and tables, the shared MultiMesh and the impostor

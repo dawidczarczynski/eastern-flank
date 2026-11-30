@@ -135,7 +135,8 @@ const REAL_SIZE_FIELDS := {
 ## hold at any map scale. A preset's "vegetation" entry is merged over it by vegetation().
 ## - forest_trees_per_ha: visual tree density of a forest tile (planned trees + ForestFill),
 ##   370 / ha ≈ 2 000 per 250 m hex; forest_clearing_m: the fill keeps the tile centre clear
-##   (where the unit stands); forest_crown_width_m: crown width of the dense fill trees (closed
+##   (where the unit stands); forest_water_margin_m: how far the forest keeps off the real rivers
+##   and lake shores (ADR 0034); forest_crown_width_m: crown width of the dense fill trees (closed
 ##   stands grow narrow crowns; the models are open-grown, ~17-24 m wide at real height).
 ## - Ranges (VegetationRanges) for a tree reference_height_m tall, scaled by each species' real
 ##   height: full 3D trees to full_range_m, impostors to impostor_range_m (then the canopy shell
@@ -172,6 +173,7 @@ const REAL_SIZE_FIELDS := {
 const VEGETATION_DEFAULT := {
 	"forest_trees_per_ha": 370.0,
 	"forest_clearing_m": 15.0,
+	"forest_water_margin_m": 3.0,
 	"forest_crown_width_m": 7.0,
 	"reference_height_m": 24.0,
 	"full_range_m": 250.0,

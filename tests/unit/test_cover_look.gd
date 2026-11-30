@@ -188,6 +188,62 @@ func test_forest_mask_follows_the_cover() -> void:
 		assert_true(forest.get_pixel(28, pz).r > 0.5 and forest.get_pixel(36, pz).r < 0.5)
 
 
+## Real water (ADR 0034): the forest keeps off a river (its half width plus the margin) and the
+## inside and shore band of a lake, but not an island in it; without the network it stands there.
+func test_forest_mask_keeps_off_the_real_water() -> void:
+	var look := _split(F, F)
+	var grid := _plains()
+	var area := Rect2(-2.0, -2.0, 4.0, 4.0)
+	var m := MapScale.metres_per_unit
+	var net := WaterNetwork.new()
+	var reach := WaterNetwork.Reach.new()
+	# A river along x = -1 (world units), 0.2 units wide.
+	reach.points = PackedVector2Array([Vector2(-1.0, -3.0) * m, Vector2(-1.0, 3.0) * m])
+	reach.width = PackedFloat32Array([0.2 * m, 0.2 * m])
+	net.reaches.append(reach)
+	# A lake over x, z in 0.5..1.5 with an island over 0.75..1.25.
+	var body := WaterNetwork.Body.new()
+	body.rings.append(_square(1.0, 0.5, m))
+	body.rings.append(_square(1.0, 0.25, m))
+	body.box = Rect2(Vector2(0.5, 0.5) * m, Vector2.ONE * m)
+	net.bodies.append(body)
+	var margin := 0.1
+	var dry := ForestFill.stand_mask_of(
+		LandCoverForestMaskSource.new(look, 0.0).build(grid, area, 16.0)
+	)
+	var wet := ForestFill.stand_mask_of(
+		LandCoverForestMaskSource.new(look, 0.0, net, margin).build(grid, area, 16.0)
+	)
+	var points := {
+		"river": Vector2(-1.0, 0.0),
+		"river bank inside the margin": Vector2(-0.83, 0.0),
+		"lake": Vector2(0.62, 1.0),
+		"lake shore band": Vector2(0.45, 1.0),
+	}
+	for name: String in points:
+		var t := _texel(points[name], area)
+		assert_true(dry.get_pixelv(t).r > 0.5, name + ": forest without the network")
+		assert_true(wet.get_pixelv(t).r < 0.5, name + ": kept off")
+	for p: Vector2 in [Vector2(-0.6, 0.0), Vector2(1.0, 1.0), Vector2(-1.6, -1.6)]:
+		assert_true(wet.get_pixelv(_texel(p, area)).r > 0.5, "forest at %s" % p)
+
+
+## The square ring of half side `half` round (c, c) (world units), in metres.
+func _square(c: float, half: float, m: float) -> PackedVector2Array:
+	return PackedVector2Array(
+		[
+			Vector2(c - half, c - half) * m,
+			Vector2(c + half, c - half) * m,
+			Vector2(c + half, c + half) * m,
+			Vector2(c - half, c + half) * m,
+		]
+	)
+
+
+func _texel(p: Vector2, area: Rect2) -> Vector2i:
+	return Vector2i(((p - area.position) * 16.0).floor())
+
+
 func test_backdrop_continues_the_cover_inside_the_raster() -> void:
 	var look := _split(F, O)
 	var types := BackdropTypes.new(_plains(), 1.0, Vector2.ZERO, Vector2.ONE, look)

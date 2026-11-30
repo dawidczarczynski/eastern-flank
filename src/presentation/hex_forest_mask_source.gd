@@ -5,12 +5,21 @@ extends ForestMaskSource
 ## clearing (`clearing`, world units; where a unit stands) and the road and river ribbons widened
 ## by FeatureRibbonPlanner's clearance kept off. Hexes are filled row by row (Image.fill_rect),
 ## ribbons rasterised segment by segment near forest only: Suwałki takes ~0.1 s.
+## With real water (`water`, a WaterNetwork in metres, ADR 0034) its rivers and lakes, widened by
+## `water_margin` (world units), are kept off too: the hex river ribbons are only a rough line and
+## the forest would otherwise stand in the real channels and lakes.
 
 var clearing := 0.0
+var water: WaterNetwork
+var water_margin := 0.0
 
 
-func _init(clearing_units: float = 0.0) -> void:
+func _init(
+	clearing_units: float = 0.0, water_network: WaterNetwork = null, margin_units: float = 0.0
+) -> void:
 	clearing = clearing_units
+	water = water_network
+	water_margin = margin_units
 
 
 func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
@@ -41,10 +50,83 @@ func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
 						continue
 					var reach := maxf(widths[k], widths[k + 1]) + reach_extra
 					_segment(keep_off, size, line[k], line[k + 1], reach, area, per_unit)
+	_keep_off_water(keep_off, size, area, per_unit)
 	return {
 		"forest": forest,
 		"keep_off": Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, keep_off),
 	}
+
+
+## Marks the texels over the real water (`water`): every reach segment out to its half width plus
+## `water_margin`, the inside of every water polygon (even-odd, so islands keep their trees) and a
+## `water_margin` band along its shores. Only the water over `area` is visited.
+func _keep_off_water(
+	keep_off: PackedByteArray, size: Vector2i, area: Rect2, per_unit: float
+) -> void:
+	if water == null:
+		return
+	var mpu := MapScale.metres_per_unit
+	for reach in water.reaches:
+		for i in reach.points.size() - 1:
+			var a := reach.points[i] / mpu
+			var b := reach.points[i + 1] / mpu
+			var reach_units := maxf(reach.width[i], reach.width[i + 1]) * 0.5 / mpu + water_margin
+			if area.grow(reach_units).intersects(Rect2(a, Vector2.ZERO).expand(b), true):
+				_segment(keep_off, size, a, b, reach_units, area, per_unit)
+	for body in water.bodies:
+		var box := Rect2(body.box.position / mpu, body.box.size / mpu)
+		if not area.grow(water_margin).intersects(box, true):
+			continue
+		var rings: Array[PackedVector2Array] = []
+		for ring in body.rings:
+			var scaled := PackedVector2Array()
+			for p in ring:
+				scaled.append(p / mpu)
+			rings.append(scaled)
+		_fill_rings(keep_off, size, rings, area, per_unit)
+		if water_margin > 0.0:
+			for ring in rings:
+				var n := ring.size()
+				for i in n:
+					_segment(
+						keep_off, size, ring[i], ring[(i + 1) % n], water_margin, area, per_unit
+					)
+
+
+## Marks the texels whose centre lies inside `rings` (even-odd), scan line by scan line.
+static func _fill_rings(
+	bytes: PackedByteArray,
+	size: Vector2i,
+	rings: Array[PackedVector2Array],
+	area: Rect2,
+	per_unit: float
+) -> void:
+	var rows: Dictionary = {}
+	for ring in rings:
+		var count := ring.size()
+		for i in count:
+			var a := ring[i]
+			var b := ring[(i + 1) % count]
+			if a.y == b.y:
+				continue
+			var first := maxi(0, floori((minf(a.y, b.y) - area.position.y) * per_unit - 0.5))
+			var last := mini(size.y - 1, ceili((maxf(a.y, b.y) - area.position.y) * per_unit))
+			for pz in range(first, last + 1):
+				var cz := area.position.y + (pz + 0.5) / per_unit
+				if (a.y > cz) != (b.y > cz):
+					if not rows.has(pz):
+						rows[pz] = PackedFloat32Array()
+					var xs: PackedFloat32Array = rows[pz]
+					xs.append(a.x + (cz - a.y) / (b.y - a.y) * (b.x - a.x))
+					rows[pz] = xs
+	for pz: int in rows:
+		var xs: PackedFloat32Array = rows[pz]
+		xs.sort()
+		for k in range(0, xs.size() - 1, 2):
+			var x0 := maxi(0, ceili((xs[k] - area.position.x) * per_unit - 0.5))
+			var x1 := mini(size.x - 1, ceili((xs[k + 1] - area.position.x) * per_unit - 0.5) - 1)
+			for px in range(x0, x1 + 1):
+				bytes[pz * size.x + px] = 255
 
 
 ## Marks the texels whose centre lies in the pointy-top hex at `centre` (size `r`).

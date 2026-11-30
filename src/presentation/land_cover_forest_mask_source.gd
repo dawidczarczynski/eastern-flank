@@ -7,13 +7,19 @@ extends HexForestMaskSource
 ## value, short-cut inside and outside the forest) and resized bilinearly to the requested
 ## resolution, so its 0.5 level – the one ForestFill and forest_impostor.gdshader cut at – is a
 ## smooth curve, at a fraction of the cost of a per-texel test. The keep-off mask is the parent's:
-## a clearing at every tile centre on forest, and roads and rivers near forest. No hex type read.
+## a clearing at every tile centre on forest, roads and rivers near forest, and the real water
+## (the parent's `water`). No hex type read.
 
 var _look: CoverLook
 
 
-func _init(look: CoverLook, clearing_units: float = 0.0) -> void:
-	super(clearing_units)
+func _init(
+	look: CoverLook,
+	clearing_units: float = 0.0,
+	water_network: WaterNetwork = null,
+	margin_units: float = 0.0
+) -> void:
+	super(clearing_units, water_network, margin_units)
 	_look = look
 
 
@@ -46,6 +52,7 @@ func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
 					HexForestMaskSource._segment(
 						keep_off, size, line[k], line[k + 1], reach, area, per_unit
 					)
+	_keep_off_water(keep_off, size, area, per_unit)
 	return {
 		"forest": forest,
 		"keep_off": Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, keep_off),

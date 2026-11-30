@@ -113,7 +113,7 @@ func prepare(
 	if look == null or not _quality.get("foliage", true):
 		return
 	var rect := lattice.rect()
-	var source := ForestField.mask_source(look)
+	var source := ForestField.mask_source(look, lattice.water())
 	var area := forest_rect if forest_rect.has_area() else rect
 	_forest_masks = WorkerJob.start(
 		func() -> Dictionary:
