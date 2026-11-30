@@ -16,6 +16,24 @@ const NOISE_FADE_DISTANCE := 5.0
 const NOISE_FREQUENCY := 0.09
 const NOISE_SEED := 137.0
 
+## `true` preset (TASK-204): where the ring has no real DEM (RingSurface.is_real), noise of at
+## most TRUE_NOISE_AMPLITUDE that is 0 within TRUE_NOISE_FROM of the border and full at
+## TRUE_NOISE_TO, added to the continued surface (no easing to MEAN_LEVEL).
+const TRUE_NOISE_AMPLITUDE := 0.45
+const TRUE_NOISE_FROM := 2.0
+const TRUE_NOISE_TO := 9.0
+
+
+## The `true` preset's noise at (x, z), `distance` outside the playable mesh (see TRUE_NOISE_*).
+static func true_noise(distance: float, x: float, z: float) -> float:
+	var fade := TerrainNoise.smooth(TRUE_NOISE_FROM, TRUE_NOISE_TO, distance)
+	if fade <= 0.0:
+		return 0.0
+	var noise := (
+		(TerrainNoise.fbm(x * NOISE_FREQUENCY, z * NOISE_FREQUENCY, NOISE_SEED, 3) - 0.5) * 2.0
+	)
+	return noise * TRUE_NOISE_AMPLITUDE * fade
+
 
 ## Height at (x, z) outside (or on the border of) `inner`; the border height comes from
 ## `surface.height_at` at the nearest point of `inner`. Inside `inner` this is just that height.

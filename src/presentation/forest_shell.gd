@@ -12,7 +12,11 @@ extends RefCounted
 ## darker). Only cells touching the forest are emitted.
 
 const STEP := 0.125
+## The ring's shell beyond the playable mesh (TASK-204): seen from far away only, on the ring
+## height raster's own step.
+const RING_STEP := 0.5
 const NODE := "ForestShell"
+const RING_NODE := "RingShell"
 
 
 ## The shell over the forest tiles of `grid` within `rect`, or null without forest.
@@ -35,18 +39,30 @@ static func mesh_of(arrays: Array) -> ArrayMesh:
 
 ## The surface arrays of the shell mesh (empty without forest): pure data, safe on a worker
 ## thread (`height_fn` and `look` must be).
+## `step`: the cell size; `cover_fn` (Callable(x, z) -> float, optional) the vertex cover instead
+## of `look` / the tiles (the ring, TASK-204).
 static func build_arrays(
-	grid: HexGrid, rect: Rect2, height_fn: Callable, lift: float, look: CoverLook = null
+	grid: HexGrid,
+	rect: Rect2,
+	height_fn: Callable,
+	lift: float,
+	look: CoverLook = null,
+	step := STEP,
+	cover_fn := Callable()
 ) -> Array:
-	var cells := Vector2i((rect.size / STEP).ceil())
+	# Whole cells; a size a float rounding over a whole step (the ring sectors) does not add a cell
+	# that would overlap the neighbouring shell.
+	var cells := Vector2i((rect.size / step - Vector2.ONE * 1e-3).ceil()).max(Vector2i.ONE)
 	var row := cells.x + 1
 	var cover := PackedFloat32Array()
 	cover.resize(row * (cells.y + 1))
 	var any := false
 	for j in cells.y + 1:
 		for i in row:
-			var p := Vector3(rect.position.x + i * STEP, 0.0, rect.position.y + j * STEP)
-			if look != null:
+			var p := Vector3(rect.position.x + i * step, 0.0, rect.position.y + j * step)
+			if cover_fn.is_valid():
+				cover[j * row + i] = cover_fn.call(p.x, p.z)
+			elif look != null:
 				cover[j * row + i] = look.forest_k(p.x, p.z)
 			else:
 				var c := Hex.from_world(p, TerrainField.HEX_SIZE)
@@ -73,8 +89,8 @@ static func build_arrays(
 			var ids: Array[int] = []
 			for k in corners:
 				if not index_of.has(k):
-					var x := rect.position.x + (k % row) * STEP
-					var z := rect.position.y + floori(float(k) / row) * STEP
+					var x := rect.position.x + (k % row) * step
+					var z := rect.position.y + floori(float(k) / row) * step
 					var c := float(cover[k])
 					var h: float = height_fn.call(x, z)
 					index_of[k] = vertices.size()
@@ -126,7 +142,6 @@ static func ground_normals(
 static func build(
 	grid: HexGrid, rect: Rect2, height_fn: Callable, look: CoverLook = null, arrays: Variant = null
 ) -> MeshInstance3D:
-	var values := LookPreset.vegetation()
 	var mesh: ArrayMesh
 	if arrays != null:
 		mesh = mesh_of(arrays)
@@ -134,6 +149,19 @@ static func build(
 		mesh = build_mesh(grid, rect, height_fn, lift_units(), look)
 	if mesh == null:
 		return null
+	mesh.surface_set_material(0, material())
+	var instance := MeshInstance3D.new()
+	instance.name = NODE
+	instance.mesh = mesh
+	# TASK-201a (ADR 0030): beyond the impostors the shell casts the forest's shadow (its edge onto
+	# the fields); it fades by the main camera's distance in the shadow pass as well.
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return instance
+
+
+## The shell's canopy material for the active look (shared by the map's shell and the ring's).
+static func material() -> ShaderMaterial:
+	var values := LookPreset.vegetation()
 	var material := BackdropCanopy.material()
 	material.set_shader_parameter(&"crown_cell", MapScale.to_units(values["shell_crown_m"]))
 	material.set_shader_parameter(&"brightness", values["shell_brightness"])
@@ -156,11 +184,4 @@ static func build(
 		)
 	var fade: Vector2 = values["shell_fade"]
 	material.set_shader_parameter(&"near_fade", fade * reach)
-	mesh.surface_set_material(0, material)
-	var instance := MeshInstance3D.new()
-	instance.name = NODE
-	instance.mesh = mesh
-	# TASK-201a (ADR 0030): beyond the impostors the shell casts the forest's shadow (its edge onto
-	# the fields); it fades by the main camera's distance in the shadow pass as well.
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	return instance
+	return material

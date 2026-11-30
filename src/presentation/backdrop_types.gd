@@ -13,6 +13,11 @@ const SAMPLES: Array[Vector2] = [
 	Vector2.ZERO, Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5)
 ]
 
+## `true` preset (TASK-204): the ring continues the land straight from the seam with the map's own
+## look (no off-map margin blend, value and saturation 1: haze makes the distance), see
+## MapView.ring_look().
+var continuous := false
+
 var _grid: HexGrid
 var _hex_size := 1.0
 var _mesh_origin := Vector2.ZERO
@@ -88,7 +93,7 @@ func backdrop_vertex(
 	x: float, z: float, h: float, normal_y: float, distance: float, ca: int, cb: int
 ) -> PackedFloat32Array:
 	var v := Vector3(x, h, z)
-	var t := TerrainNoise.smooth(0.0, MapView.BACKDROP_FADE, distance)
+	var t := 1.0 if continuous else TerrainNoise.smooth(0.0, MapView.BACKDROP_FADE, distance)
 	var shares := shares_at(x, z, ca, cb)
 	# The noises and the splats a vertex does not show are skipped (TASK-072b: tens of thousands
 	# of ring vertices on a large map); the weights are the same.
@@ -112,9 +117,29 @@ func backdrop_vertex(
 	var result := PackedFloat32Array()
 	for layer in TerrainSplat.LAYER_COUNT:
 		result.append(lerpf(seam[layer], land[layer], t))
+	if continuous:
+		var look := MapView.ring_look()
+		result.append(look.x)
+		result.append(look.y)
+		return result
 	result.append(lerpf(MapView.OFF_MAP_VALUE, MapView.BACKDROP_VALUE, t))
 	result.append(lerpf(1.0, MapView.BACKDROP_SATURATION, t))
 	return result
+
+
+## Forest share (0..1) at world (x, z) of the ring, for any point: forest_at with the border
+## vertex nearest to the point (`inner` the playable mesh rectangle). Read-only once the
+## border_shares of every border key are cached (worker threads).
+func forest_at_point(x: float, z: float, inner: Rect2) -> float:
+	var border := BackdropHeights.nearest_border_point(inner, x, z)
+	if _look != null and _cover_rect.has_point(Vector2(x, z)):
+		return _look.forest_k(x, z)
+	var ca := roundi((border.x - _mesh_origin.x) / (2.0 * _mesh_step.x))
+	var cb := roundi((border.y - _mesh_origin.y) / (2.0 * _mesh_step.y))
+	# Read-only (worker threads): only the cached shares of BackdropMesh.border_keys(), which hold
+	# every key a point on the border derives; an unknown key reads as no forest.
+	var shares: Dictionary = _shares_cache.get(Vector2i(ca, cb), {})
+	return shares.get(Terrain.Type.FOREST, 0.0)
 
 
 ## BackdropMesh vertex callback of the canopy: forest cover in the first value (the rest is

@@ -11,6 +11,9 @@ extends RefCounted
 ## little more for the backdrop scatter.
 const MARGIN := MapView.EXTENT + MapView.BACKDROP_WIDTH + 2.0
 
+## "map id region" -> TheatreMargin (or null) of theatre_for_battle.
+static var _theatres: Dictionary = {}
+
 
 ## The cover of the battle of `setup` (when set) or of the scenario `scenario_name` (seed
 ## `seed_value`) whose rules grid is `grid`. Never null.
@@ -19,6 +22,26 @@ static func for_battle(
 ) -> LandCover:
 	var where := battle_map(setup, scenario_name, seed_value)
 	return LandCover.for_map(where[0], where[1], grid, MARGIN)
+
+
+## The real land beyond the battle's map (TASK-204, TheatreMargin: the theatre layer's DEM, land
+## cover and colour around it, MARGIN wide; MapView.build continues its rasters with it on a
+## worker); null outside the `true` preset, on generated maps and where no layer holds the map.
+## Kept per map and region.
+static func theatre_for_battle(
+	setup: BattleSetup, scenario_name: String, seed_value: int
+) -> TheatreMargin:
+	var where := battle_map(setup, scenario_name, seed_value)
+	if not VisualScale.is_true_size() or where[0] == BattleSetup.MAP_GENERATED_RIVER:
+		return null
+	var key := "%s %s" % [where[0], where[1]]
+	if not _theatres.has(key):
+		var layer := TacticalLayer.find(where[0])
+		if layer != null:
+			_theatres[key] = TheatreMargin.for_cut(layer, where[1], MARGIN)
+		else:
+			_theatres[key] = TheatreMargin.for_imported(ImportedMap.find(where[0]), MARGIN)
+	return _theatres[key]
 
 
 ## The satellite colour layer (TASK-192b, SatelliteColour) of the same battle and margin; null

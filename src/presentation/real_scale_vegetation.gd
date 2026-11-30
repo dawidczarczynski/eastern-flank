@@ -99,7 +99,12 @@ func wait() -> void:
 ## cover and ribbons – on worker threads while the main thread builds the terrain. Call once the
 ## lattice exists and the ribbon caches are filled; build_forest joins the jobs (without this call
 ## it makes everything itself). `threads` false (tests): no workers, nothing started.
-func prepare(grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: bool) -> void:
+## `forest_rect` (TASK-204): the tree band the forest covers beyond the playable mesh (the lattice
+## grown by whole mask texels): one stand mask over the band, the shrubs get its crop to the
+## lattice; empty: the playable mesh only.
+func prepare(
+	grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: bool, forest_rect := Rect2()
+) -> void:
 	wait()
 	if not threads or not _active:
 		return
@@ -109,12 +114,16 @@ func prepare(grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: b
 		return
 	var rect := lattice.rect()
 	var source := ForestField.mask_source(look)
+	var area := forest_rect if forest_rect.has_area() else rect
 	_forest_masks = WorkerJob.start(
 		func() -> Dictionary:
-			var stand := ForestFill.stand_mask_of(
-				source.build(grid, rect, ForestFill.MASK_PER_UNIT)
-			)
-			return {"stand": stand, "blurred": VegetationMasks.blur_forest(rect, stand, rect)},
+			var band := ForestFill.stand_mask_of(source.build(grid, area, ForestFill.MASK_PER_UNIT))
+			var stand := crop_mask(band, area, rect)
+			return {
+				"stand": stand,
+				"band": band,
+				"blurred": VegetationMasks.blur_forest(rect, stand, rect),
+			},
 		true,
 		"Forest mask"
 	)
@@ -140,6 +149,16 @@ func prepare(grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: b
 	)
 
 
+## The part of `mask` (MASK_PER_UNIT texels over `area`) over `rect` (inside `area`, its edges
+## whole texels from area's); `mask` itself when the two are the same.
+static func crop_mask(mask: Image, area: Rect2, rect: Rect2) -> Image:
+	if area == rect:
+		return mask
+	var offset := Vector2i(((rect.position - area.position) * ForestFill.MASK_PER_UNIT).round())
+	var size := ForestMaskSource.mask_size(rect, ForestFill.MASK_PER_UNIT)
+	return mask.get_region(Rect2i(offset, size))
+
+
 ## Fields end at the riparian belt (TASK-223g): erases `parcels` under the belt the shrub masks
 ## paint along the real water and gives `material` (the terrain's) the belt margin so that its
 ## fields end on a smooth line. Waits for the base masks (a worker job started by prepare); a no-op
@@ -155,13 +174,17 @@ func clip_parcels(parcels: ParcelMap, material: ShaderMaterial = null) -> void:
 ## The forest of `grid` (or of the land-cover `look`, TASK-108g) over `rect`; returns the canopy
 ## shell node to add (null without forest).
 ## `lattice` is the drawn terrain lattice (the GPU-placed trees, impostors and the shell, ADR 0027).
+## `forest_rect` / `ground` (TASK-204): the trees cover this tree band of the backdrop ring and
+## stand on `ground` there (the shell stays on `rect`); empty / null: the playable mesh only.
 func build_forest(
 	grid: HexGrid,
 	lattice: TerrainLattice,
 	seed_value: int,
 	rect: Rect2,
 	parcels: ParcelMap,
-	look: CoverLook = null
+	look: CoverLook = null,
+	forest_rect := Rect2(),
+	ground: ForestGround = null
 ) -> MeshInstance3D:
 	if not _active:
 		return null
@@ -179,7 +202,10 @@ func build_forest(
 			true,
 			"Shrub masks"
 		)
-	forest.setup(grid, seed_value, rect, lattice, parcels, look, made.get("stand"))
+	var area := forest_rect if forest_rect.has_area() else rect
+	# The tree band (TASK-204): the mask over the band (null without the worker job: made here).
+	var area_stand: Image = made.get("band")
+	forest.setup(grid, seed_value, area, lattice, parcels, look, area_stand, ground)
 	forest.use_near_heights(_near_window(lattice))
 	_main.register(forest.impostor_layer())
 	build_shrubs(

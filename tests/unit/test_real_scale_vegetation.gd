@@ -261,7 +261,12 @@ func test_the_height_and_mask_textures_match_the_reference() -> void:
 	assert_eq(heights.get_size(), lattice.cells + Vector2i.ONE)
 	for j in heights.get_height():
 		for i in heights.get_width():
-			assert_eq(heights.get_pixel(i, j).r, lattice.height(i, j), "vertex (%d, %d)" % [i, j])
+			# The image holds 32-bit floats (the surface off the map is no longer 0, TASK-204).
+			var h := lattice.height(i, j)
+			assert_true(
+				absf(heights.get_pixel(i, j).r - h) <= 1e-5 * maxf(1.0, absf(h)),
+				"vertex (%d, %d)" % [i, j]
+			)
 	var fill := _view.vegetation().forest.fill()
 	var mask := fill.mask_image()
 	var origin := fill.area.position

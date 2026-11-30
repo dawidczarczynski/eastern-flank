@@ -398,7 +398,7 @@ func vertex_attributes(
 			var on_map := _grid.has_tile(
 				Hex.from_world(Vector3(lattice.x_of(i), 0.0, lattice.z_of(j)), _hex_size)
 			)
-			tints[k] = Vector2(1.0 if on_map else MapView.OFF_MAP_VALUE, 1.0)
+			tints[k] = Vector2(1.0 if on_map else MapView.off_map_value(), 1.0)
 			# Blend across tile borders: the mean of the neighbours within one step (clamped to
 			# the lattice, like TerrainSplat.smooth on the single mesh).
 			var total := 0

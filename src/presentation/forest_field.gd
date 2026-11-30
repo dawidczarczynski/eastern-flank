@@ -41,6 +41,8 @@ var _grid: HexGrid
 var _fill: ForestFill
 var _seed := 0
 var _area := Rect2()
+## The ground the trees stand on (the lattice, or with the ring's tree band, TASK-204).
+var _ground: ForestGround
 var _values: Dictionary = {}
 ## The largest full band end of any species (world units), at most the range cap's band.
 var _max_full := 0.0
@@ -83,7 +85,8 @@ var _coverage_origin := Vector2i.ZERO
 ## forest hexes. The full trees stand on the drawn near surface once use_near_heights() is given.
 ## `stand_mask`: ForestFill.stand_mask_of(mask_source(look).build(grid, area,
 ## ForestFill.MASK_PER_UNIT)) when a worker made it already (RealScaleVegetation.prepare); null:
-## made here.
+## made here. `ground` (TASK-204): the heights over `area` when it reaches past the lattice (the
+## ring's tree band, ForestGround.extended); null: the lattice.
 func setup(
 	grid: HexGrid,
 	seed_value: int,
@@ -91,22 +94,19 @@ func setup(
 	lattice: TerrainLattice,
 	parcels: ParcelMap = null,
 	look: CoverLook = null,
-	stand_mask: Image = null
+	stand_mask: Image = null,
+	ground: ForestGround = null
 ) -> void:
 	clear()
 	_grid = grid
 	_seed = seed_value
 	_area = area
 	_values = LookPreset.vegetation()
+	if ground == null:
+		ground = ForestGround.of_lattice(lattice)
+	_ground = ground
 	_fill = ForestFill.new(
-		grid,
-		lattice.mesh_height_at,
-		seed_value,
-		area,
-		parcels,
-		_values,
-		mask_source(look),
-		stand_mask
+		grid, ground.height_at, seed_value, area, parcels, _values, mask_source(look), stand_mask
 	)
 	_max_full = 0.0
 	_max_impostor = 0.0
@@ -122,7 +122,7 @@ func setup(
 	# The GPU full trees end at their range cap (LookPreset `full_tree_range_m`): no chunk beyond.
 	_full_cap = MapScale.to_units(float(_values["full_tree_range_m"]))
 	_max_full = _full_cap * (1.0 + float(_values["band_share"]))
-	_setup_impostors(lattice)
+	_setup_impostors(ground)
 	_setup_full_trees()
 	_coverage_origin = Vector2i(
 		floori(area.position.x / IMPOSTOR_CHUNK), floori(area.position.y / IMPOSTOR_CHUNK)
@@ -145,19 +145,19 @@ static func mask_source(look: CoverLook) -> ForestMaskSource:
 
 ## The impostor material with the map's textures and tables, the shared MultiMesh and the impostor
 ## chunks that touch forest.
-func _setup_impostors(lattice: TerrainLattice) -> void:
+func _setup_impostors(ground: ForestGround) -> void:
 	_impostor_material = TreeImpostors.material(_values["band_share"], TreeImpostors.FOREST_SHADER)
 	_impostor_material.set_shader_parameter(&"full_cap", _full_cap)
 	_fill.bind(_impostor_material)
-	var heights := ForestFill.height_image(lattice)
+	var heights := ground.image
 	_heights = heights.get_data().to_float32_array()
-	_height_origin = lattice.origin
+	_height_origin = ground.origin
 	_height_size = heights.get_size()
 	var m := _impostor_material
 	m.set_shader_parameter(&"heights", ImageTexture.create_from_image(heights))
-	m.set_shader_parameter(&"height_origin", lattice.origin)
+	m.set_shader_parameter(&"height_origin", ground.origin)
 	m.set_shader_parameter(&"height_step", TerrainLattice.STEP)
-	m.set_shader_parameter(&"height_cells", lattice.cells)
+	m.set_shader_parameter(&"height_cells", ground.cells)
 	m.set_shader_parameter(&"water_surface", TerrainSurface.WATER_SURFACE)
 	m.set_shader_parameter(&"sink", _impostor_sink())
 	var ranges := PackedVector2Array()
@@ -353,6 +353,24 @@ func impostor_layer() -> ChunkLayer:
 	)
 	result.instant = true
 	return result
+
+
+## The largest impostor band end of any species (world units) under the look's vegetation values:
+## beyond it from the camera only the canopy shell draws the forest (TASK-204: the tree band).
+static func impostor_reach(values: Dictionary) -> float:
+	var reach := 0.0
+	for species in TreeSpecies.all():
+		var height_m := VegetationRanges.species_height_m(species)
+		reach = maxf(
+			reach,
+			VegetationRanges.band(VegetationRanges.impostor_range(height_m, values), values).y
+		)
+	return reach
+
+
+## The ground of the last setup() (null before).
+func ground() -> ForestGround:
+	return _ground
 
 
 ## The largest full band end (x) and impostor band end (y) of any species (world units).

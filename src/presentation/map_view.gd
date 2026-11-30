@@ -33,6 +33,10 @@ const BACKDROP_VALUE := 0.85
 const BACKDROP_SATURATION := 0.7
 ## Off-map margin of the playable mesh: value factor (it reads as "not playable").
 const OFF_MAP_VALUE := 0.6
+## `true` preset (TASK-204): the ring and the off-map margin keep the map's own look (value and
+## saturation factors 1; the haze of TASK-190 makes the distance), no blend at the seam.
+const TRUE_BACKDROP_VALUE := 1.0
+const TRUE_BACKDROP_SATURATION := 1.0
 ## Share of the planned scatter the backdrop keeps (cheaper, and it is far away).
 const BACKDROP_SCATTER_DENSITY := 0.5
 const BACKDROP_THIN_SEED := 311.0
@@ -121,6 +125,12 @@ var real_parcels: RealParcels
 ## The OSM tree features of the map (TASK-199b, BattleCover.tree_features_for_battle), set before
 ## build(); null (none, or not the `true` VisualScale preset).
 var tree_features: TreeFeatureSet
+## The real land beyond the map (TASK-204, BattleCover.theatre_for_battle: the theatre layer's DEM
+## for the ring), set before build(); null: the ring continues the border tiles (edge clamp).
+var theatre: TheatreMargin
+## Build timings of the ring (TASK-204, ms: "theatre_wait", "backdrop", "forest_ground",
+## "ring_shell") of the last build().
+var ring_stats: Dictionary = {}
 ## Chunk plans and the coarse terrain run on the worker threads; off: on the caller's thread,
 ## same result.
 var threads := true
@@ -143,6 +153,10 @@ var _chunks := ChunkManager.new()
 var _vegetation := RealScaleVegetation.new()
 var _foliage: FoliageChunks
 var _backdrop: BackdropMesh
+## The backdrop ring's builder (MapBackdrop; its `continuous` is the `true` ring of TASK-204).
+var _edge: MapBackdrop
+## [land_cover made, land_cover given, satellite made, satellite given] of the last build.
+var _given: Array = [null, null, null, null]
 ## The ground ShaderMaterial shared by the terrain and the backdrop (one per build).
 var _ground_material: ShaderMaterial
 ## The baked farmland parcels of this build (FieldParcels), or null on a map without fields.
@@ -236,8 +250,6 @@ func build(grid: HexGrid) -> void:
 	_chunks.threads = threads
 	_vegetation.reset(_chunks, quality.get("small_chunk_rings", false), threads, quality)
 	_grid = grid
-	_look = CoverLook.make(land_cover)
-	_surface = TerrainSurface.new(grid)
 	_shape_cache.clear()
 	_clear_children(_tiles_root)
 	_grid_chunks.clear()
@@ -246,29 +258,58 @@ func build(grid: HexGrid) -> void:
 		centers.append(Hex.to_world(c, hex_size))
 	var playable := CameraMath.map_bounds(centers, hex_size)
 	var rect := playable.grow(EXTENT)
+	var ring_on := VisualScale.is_true_size()
+	ring_stats = {}
+	# TASK-204: the land beyond the map (the theatre layer's land cover, colour and DEM) is made on
+	# a worker while the main thread shapes the water; joined before anything reads the look. A
+	# rebuild continues the rasters it was given, not the ones it made last time.
+	var inner_cover: LandCover = _given[1] if land_cover == _given[0] else land_cover
+	var inner_colour: SatelliteColour = _given[3] if satellite == _given[2] else satellite
+	var ring_job: WorkerJob = null
+	if ring_on:
+		var outer := rect.grow(BACKDROP_WIDTH + 1.0)
+		ring_job = MapBackdrop.land_beyond_job(
+			theatre, inner_cover, inner_colour, grid, outer, threads
+		)
 	# Packs the ground textures on worker threads while the mesh is built.
 	TerrainTextures.request(TerrainGround.texture_size(quality))
 	_ground_material = null
+	# The planners read the surface, rivers and ribbon index from worker threads: fill the caches.
+	var shaped := Time.get_ticks_usec()
+	var water := WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
+	FeatureRibbonPlanner.is_clear(_grid, 0.0, 0.0)
+	ring_stats["water"] = (Time.get_ticks_usec() - shaped) / 1000.0
+	_surface = TerrainSurface.new(grid)
+	if ring_job != null:
+		var started := Time.get_ticks_usec()
+		var made: Dictionary = ring_job.result()
+		ring_stats["theatre_wait"] = (Time.get_ticks_usec() - started) / 1000.0
+		_given = [made["cover"], inner_cover, made["colour"], inner_colour]
+		land_cover = made["cover"]
+		satellite = made["colour"]
+		if made["surface"] != null:
+			_surface = made["surface"]
+	_look = CoverLook.make(land_cover)
+	_surface.prime()
+	_surface.water = water
 	# Farmland parcels (TASK-108f) over the mesh and the near backdrop; null without fields. Baked
 	# on a worker thread while the terrain and the backdrop are built (it reads the grid only).
 	_parcels = null
 	var bake_rect := rect.grow(PARCEL_MARGIN)
 	var baked: Array = [null]
 	var real := real_parcels
+	var look := _look
 	var bake := func() -> void:
 		var mpp := FieldParcels.DEFAULT_METRES_PER_PIXEL
-		baked[0] = FieldParcels.bake(grid, hex_size, bake_rect, mpp, {}, _look, real)
+		baked[0] = FieldParcels.bake(grid, hex_size, bake_rect, mpp, {}, look, real)
 	var bake_task := -1
 	if threads:
 		bake_task = WorkerThreadPool.add_task(bake, true, "Farmland parcels")
 	else:
 		bake.call()
-	# The planners read the surface, rivers and ribbon index from worker threads: fill the caches.
-	_surface.prime()
-	_surface.water = WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
-	FeatureRibbonPlanner.is_clear(_grid, 0.0, 0.0)
 	_lattice = TerrainLattice.new(rect, _surface)
-	_vegetation.prepare(grid, _lattice, _look, threads)
+	var band := MapBackdrop.forest_band(_lattice.rect(), quality)
+	_vegetation.prepare(grid, _lattice, _look, threads, band)
 	_mesh_origin = _lattice.origin
 	_mesh_step = Vector2.ONE * TerrainLattice.STEP
 	_mesh_cells = _lattice.cells
@@ -284,7 +325,12 @@ func build(grid: HexGrid) -> void:
 		_chunks.register(_near.chunk_layer())
 		_near_on = TerrainNear.wanted(_camera_distance, false)
 		_chunks.set_enabled(TerrainNear.LAYER, _near_on)
-	_tiles_root.add_child(_build_backdrop(_lattice.rect()))
+	var started := Time.get_ticks_usec()
+	_edge = MapBackdrop.new(grid, hex_size, _lattice, _surface, _look, ring_on, threads)
+	_backdrop = _edge.mesh
+	_backdrop_types = _edge.types
+	_tiles_root.add_child(_edge.build_ground(_terrain_material()))
+	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
 	FeatureRibbons.add_to(
 		_tiles_root, _grid, _ribbon_drape, _terrain_material(), quality, false, _surface.water
 	)
@@ -298,10 +344,10 @@ func build(grid: HexGrid) -> void:
 	if quality.get("foliage", true):
 		var ring: HexGrid = null
 		var ring_surface: TerrainSurface = null
-		if quality.get("backdrop_scatter", true):
-			ring = _backdrop_ring(_lattice.rect())
+		if quality.get("backdrop_scatter", true) and not ring_on:
+			ring = _edge.scatter_tiles()
 			ring_surface = BackdropSurface.new(ring, visible_ground_height)
-			_tiles_root.add_child(_build_backdrop_canopy())
+			_tiles_root.add_child(_edge.build_canopy(satellite))
 		_foliage = FoliageChunks.new(
 			grid,
 			_surface,
@@ -323,12 +369,23 @@ func build(grid: HexGrid) -> void:
 		# Real scale (TASK-135): the map trees on the drawn near surface, the dense forest.
 		if VisualScale.is_true_size():
 			_foliage.ground = vegetation_ground_height
+		var ground: ForestGround = null
+		if band.has_area():
+			started = Time.get_ticks_usec()
+			ground = ForestGround.extended(_lattice, _backdrop.mesh_height_at, band, threads)
+			ring_stats["forest_ground"] = (Time.get_ticks_usec() - started) / 1000.0
 		var shell := _vegetation.build_forest(
-			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look
+			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)
 		if shell != null:
 			SatelliteColour.apply(shell.mesh.surface_get_material(0) as ShaderMaterial, satellite)
 			_tiles_root.add_child(shell)
+		if ring_on and _vegetation.forest.fill() != null:
+			started = Time.get_ticks_usec()
+			var ring_shell := _edge.build_shell(shell, satellite, _vegetation.forest)
+			ring_stats["ring_shell"] = (Time.get_ticks_usec() - started) / 1000.0
+			if ring_shell != null:
+				_tiles_root.add_child(ring_shell)
 		WaterSurfaces.bind_forest_of(_tiles_root, _vegetation.forest.fill(), quality)
 	_tiles_root.add_child(WaterPlane.build(rect, DETAIL_SIZE))
 	Wind.setup(quality.get("wind", true))
@@ -523,72 +580,15 @@ func _terrain_material() -> ShaderMaterial:
 	return _ground_material
 
 
-## The non-playable scenery ring around `rect` (the playable mesh), see BackdropMesh.
-func _build_backdrop(rect: Rect2) -> MeshInstance3D:
-	_backdrop_types = BackdropTypes.new(_grid, hex_size, _mesh_origin, _mesh_step, _look)
-	_backdrop = BackdropMesh.new(rect, _mesh_cells, _lattice.height, BACKDROP_WIDTH, DETAIL_TILE)
-	# The vertex callbacks run on the worker threads: fill the shares they read first.
-	for key in _backdrop.border_keys():
-		_backdrop_types.border_shares(key.x, key.y)
-	var mesh := _backdrop.build_mesh(
-		_backdrop_types.backdrop_vertex, TerrainGround.add_surface, threads
-	)
-	mesh.surface_set_material(0, _terrain_material())
-	var instance := MeshInstance3D.new()
-	instance.name = "Backdrop"
-	instance.set_layer_mask_value(TERRAIN_VISUAL_LAYER, true)
-	instance.mesh = mesh
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return instance
+## The value and saturation factors of the `true` ring's ground (BackdropTypes.continuous).
+static func ring_look() -> Vector2:
+	return Vector2(TRUE_BACKDROP_VALUE, TRUE_BACKDROP_SATURATION)
 
 
-## Distant forest shell over the backdrop lattice: the forest share of the nearest border tiles
-## (the same samples as the backdrop ground) faded in with the distance from the playable mesh,
-## drawn by canopy.gdshader as crowns.
-func _build_backdrop_canopy() -> MeshInstance3D:
-	var lift := VisualScale.tree_scale() * BackdropCanopy.HEIGHT
-	var mesh := _backdrop.build_mesh(
-		_backdrop_types.canopy_vertex, BackdropCanopy.add_surface.bind(lift), threads
-	)
-	var canopy := BackdropCanopy.material()
-	SatelliteColour.apply(canopy, satellite)
-	mesh.surface_set_material(0, canopy)
-	var instance := MeshInstance3D.new()
-	instance.name = "BackdropCanopy"
-	instance.mesh = mesh
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return instance
-
-
-## The virtual tiles of the backdrop scatter (FoliageChunks): a tile ring around the map that
-## copies the nearest map tile's terrain, as far as the backdrop scatter reaches (plus a margin for
-## the edge plants, which look at the neighbours).
-func _backdrop_ring(inner: Rect2) -> HexGrid:
-	var ring := HexGrid.new()
-	var outer := _backdrop.outer_rect().intersection(
-		inner.grow(BACKDROP_SCATTER_REACH + ScatterPlanner.TILE_REACH + 2.0 * hex_size)
-	)
-	for c in ScatterPlanner.coords_near(_all_tiles_grid(outer), outer):
-		var w := Hex.to_world(c, hex_size)
-		var p := Vector2(w.x, w.z)
-		if _grid.has_tile(c) or inner.has_point(p):
-			continue
-		var border := BackdropHeights.nearest_border_point(inner, p.x, p.y)
-		ring.set_terrain(c, _backdrop_types.ring_type(p, border) as Terrain.Type)
-	return ring
-
-
-## A grid with a tile on every hex centre of `rect` (to enumerate the hexes there).
-func _all_tiles_grid(rect: Rect2) -> HexGrid:
-	var all := HexGrid.new()
-	var r0 := floori(rect.position.y / (1.5 * hex_size))
-	var r1 := ceili(rect.end.y / (1.5 * hex_size))
-	for r in range(r0, r1 + 1):
-		var q0 := floori(rect.position.x / (Hex.SQRT3 * hex_size) - r / 2.0)
-		var q1 := ceili(rect.end.x / (Hex.SQRT3 * hex_size) - r / 2.0)
-		for q in range(q0, q1 + 1):
-			all.set_terrain(Vector2i(q, r), Terrain.Type.PLAINS)
-	return all
+## The value factor of the off-map margin of the playable mesh: OFF_MAP_VALUE, 1 under the `true`
+## preset (TASK-204: the landscape continues, the margin is not marked).
+static func off_map_value() -> float:
+	return TRUE_BACKDROP_VALUE if VisualScale.is_true_size() else OFF_MAP_VALUE
 
 
 ## Bush transforms (trees: TreeField.tree_transform): the meshes are built with their base at
