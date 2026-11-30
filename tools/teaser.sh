@@ -64,6 +64,8 @@ if ! command -v "$GODOT" >/dev/null 2>&1; then
 	echo "Could not find '$GODOT'. Install it: tools/install_godot.sh or set GODOT=/path/to/godot" >&2
 	exit 127
 fi
+# Parallel sessions: wait for any other render tool to finish first (tools/windows_godot.sh).
+acquire_render_lock "$project_dir" || exit $?
 # Refresh the class cache (class_name) for --script mode, like tools/render_unit.sh.
 timeout 120 "$GODOT" --headless --path . --import >/dev/null 2>&1
 

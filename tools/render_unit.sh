@@ -93,6 +93,10 @@ fi
 mkdir -p .screenshots/units
 touch .screenshots/.gdignore
 
+# Parallel sessions: wait for any other render tool to finish first (tools/windows_godot.sh).
+acquire_render_lock "$project_dir" || exit $?
+SECONDS=0 # the time limit starts after the queue
+
 # Importing refreshes the class cache (class_name) – without it new classes are not visible in
 # --script mode. The Linux build does it for both (the cache is shared through the project folder).
 timeout "$TIME_LIMIT" "$GODOT" --headless --path . --import >/dev/null 2>&1

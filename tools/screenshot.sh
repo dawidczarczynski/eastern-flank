@@ -16,8 +16,18 @@
 #   SCREENSHOT_CONTACT=<col>:<row>:<col>:<row> starts the contact battle of that attacker / defender hex pair (TASK-094b debug preview) instead of a scenario
 #   SCREENSHOT_SCALE_PRESET=true puts units and scatter at real size (TASK-110); SCREENSHOT_MIN_DISTANCE=<0.05-7> lets SCREENSHOT_CAMERA / SCREENSHOT_FOCUS zoom closer than the game allows (below 0.18)
 # Exit codes: 0 saved, 1 blank image / script error / failure, 2 no display or invalid arguments,
-#             124 timeout (60 s for the whole run; SCREENSHOT_TIME_LIMIT=<seconds> raises it, e.g. 180 for
-#             the Suwalki battle with SCREENSHOT_MEASURE_FRAMES), 127 Godot not found.
+#             124 timeout (60 s for the render, not counting the import / mirror sync before it;
+#             SCREENSHOT_TIME_LIMIT=<seconds> raises it, e.g. 180 for the Suwalki battle with
+#             SCREENSHOT_MEASURE_FRAMES), 127 Godot not found.
+# Speed (~20 s for the default battle under WSL, was ~75 s): `godot --import` (~12 s) runs only when a
+#   class_name or an asset changed since the last one (SCREENSHOT_IMPORT=1 forces it), and the Windows
+#   Godot runs on a Windows-local mirror of the project (%LOCALAPPDATA%\eastern-flank-mirror, synced
+#   incrementally in well under a second; the first sync copies everything, ~1-2 min; WINDOWS_MIRROR=0
+#   reads the project over \\wsl.localhost instead, ~40 s slower) – see tools/windows_godot.sh. The
+#   last stdout lines are "Screenshot saved: <path>" and "Timing: engine + scripts X s, scene built Y s,
+#   saved Z s"; stderr ends with "Screenshot run: N s". Several shots of one scene: SCREENSHOT_SHOTS
+#   (one run). A crash of Godot's teardown after the PNG was saved is ignored (exit 0).
+# Parallel sessions queue: one render tool at a time (acquire_render_lock, RENDER_QUEUE_TIMEOUT).
 # The Linux Godot path can be overridden with GODOT; GODOT_RENDERING_DRIVER (e.g. opengl3) is passed as --rendering-driver.
 set -uo pipefail
 SECONDS=0
@@ -80,15 +90,24 @@ fi
 mkdir -p .screenshots
 touch .screenshots/.gdignore
 
-# Importing refreshes the class cache (class_name) – without it new classes are not visible in --script mode.
-timeout "$TIME_LIMIT" "$GODOT" --headless --path . --import >/dev/null 2>&1
-if [[ $? -eq 124 ]]; then
-	echo "ERROR: import timed out" >&2
-	exit 124
+# Parallel sessions: wait for any other render tool to finish first (tools/windows_godot.sh).
+acquire_render_lock "$project_dir" || exit $?
+
+# Importing refreshes the class cache (class_name) – without it new classes are not visible in --script
+# mode – and imports new / changed assets. It costs ~12 s even when nothing changed, so it runs only
+# when a class_name or an asset changed since the last one (import_needed, tools/windows_godot.sh).
+if [[ "${SCREENSHOT_IMPORT:-}" == "1" ]] || import_needed "$project_dir"; then
+	timeout "$TIME_LIMIT" "$GODOT" --headless --path . --import >/dev/null 2>&1
+	import_status=$?
+	if [[ $import_status -eq 124 ]]; then
+		echo "ERROR: import timed out" >&2
+		exit 124
+	fi
+	[[ $import_status -eq 0 ]] && mark_imported "$project_dir"
 fi
 
-remaining=$((TIME_LIMIT - SECONDS))
-((remaining < 1)) && remaining=1
+# The limit is for the render itself (the import above has its own).
+remaining="$TIME_LIMIT"
 errors="$(mktemp)"
 output="$(mktemp)"
 trap 'rm -f "$errors" "$output"' EXIT
@@ -105,7 +124,15 @@ if [[ -n "$godot_win" ]]; then
 		fi
 	done
 	GODOT_WIN_ENV="SCREENSHOT_SELECT_UNIT SCREENSHOT_HOVER_UNIT SCREENSHOT_CAMERA SCREENSHOT_PITCH_OFFSET SCREENSHOT_SCALE_PRESET SCREENSHOT_MIN_DISTANCE SCREENSHOT_LOOK SCREENSHOT_MARKS SCREENSHOT_WRECK SCREENSHOT_FOCUS SCREENSHOT_MEASURE_FRAMES SCREENSHOT_PROFILE SCREENSHOT_NOTICE SCREENSHOT_SHOTS SCREENSHOT_SCENE SCREENSHOT_LOCALE SCREENSHOT_CATALOG SCREENSHOT_SALVO SCREENSHOT_ARENA SCREENSHOT_FOV SCREENSHOT_MOVE SCREENSHOT_SCENARIO SCREENSHOT_STAFF_MAP SCREENSHOT_CONTACT SCREENSHOT_TERRAIN SCREENSHOT_MENU_PAGE SCREENSHOT_RESOLUTION FOREST_FULL_VERIFY" \
-		run_windows_godot "$godot_win" "$remaining" "$output" "$errors" "$project_dir" \
+	# A Windows-local copy of the project: reading it through \\wsl.localhost costs ~40 s per run.
+	run_dir="$project_dir"
+	mirror="$(windows_mirror_dir)" || mirror=""
+	if [[ -n "$mirror" ]] && sync_windows_mirror "$project_dir" "$mirror"; then
+		run_dir="$mirror"
+	elif [[ "${WINDOWS_MIRROR:-}" != "0" ]]; then
+		echo "WARNING: the Windows mirror could not be synced, reading the project over \\\\wsl.localhost (slow)" >&2
+	fi
+	run_windows_godot "$godot_win" "$remaining" "$output" "$errors" "$run_dir" \
 		--resolution "$resolution" --script res://tools/screenshot.gd -- "${win_args[@]}"
 	status=$?
 	print_with_wsl_paths "$output" "Screenshot saved: "
@@ -118,9 +145,20 @@ else
 		--script res://tools/screenshot.gd -- "${args[@]}" 2>"$errors"
 	status=$?
 fi
-cat "$errors" >&2
+# The engine's teardown noise (leaked RIDs / instances at exit) hides real errors: leave it out.
+grep -vE "leaked|Leaked|still in use at exit|were never freed|Pages in use exist at exit|PSO caching is not implemented|^   at: (~|_free_rids|finalize|cleanup|clear|pipeline_cache_create)" \
+	"$errors" >&2
 if [[ $status -eq 0 ]] && grep -qE "SCRIPT ERROR|Parse Error|Failed to load script" "$errors"; then
 	echo "ERROR: the log contains script errors (see above)." >&2
 	exit 1
 fi
+# Godot 4.5 on D3D12 may crash in its teardown after quit(0) (exit 5 = 0xC0000005). A run that saved
+# its PNGs and only failed that way counts as done; 1 / 2 are the script's own failures.
+if [[ $status -ne 0 && $status -ne 1 && $status -ne 2 && $status -ne 124 && $status -ne 127 ]] &&
+	[[ -n "$godot_win" ]] && grep -q "^Screenshot saved: " "$output" &&
+	! grep -qE "SCRIPT ERROR|Parse Error|Failed to load script|^ERROR: (invalid|unknown|blank|could not)" "$errors"; then
+	echo "(Godot exited with $status during shutdown, after the screenshot was saved – ignored)" >&2
+	status=0
+fi
+echo "Screenshot run: ${SECONDS} s" >&2
 exit $status

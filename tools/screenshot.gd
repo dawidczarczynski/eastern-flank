@@ -24,6 +24,10 @@ var _catalog_spec := ""  # SCREENSHOT_CATALOG, applied once the scene is ready
 var _is_battle := true  # false for the menu, catalog and staff map scenes (SCREENSHOT_SCENE)
 var _is_staff_map := false
 var _first_frame := true
+## Engine time (ms since start) when the scripts were compiled (_initialize) and the scene was
+## built, for the "Timing:" line printed with the screenshot.
+var _script_ms := 0
+var _built_ms := 0
 var _finished := false  # capture started or run failed – quit() only takes effect after this frame
 ## Frame-time probe (SCREENSHOT_MEASURE_FRAMES): frames still to time after the warm-up, and the
 ## frame durations measured so far (microseconds between _process calls).
@@ -38,6 +42,7 @@ var _profile: PerfProfile
 
 
 func _initialize() -> void:
+	_script_ms = Time.get_ticks_msec()
 	var options := ScreenshotOptions.parse(OS.get_cmdline_user_args())
 	if options["error"] != "":
 		_fail("invalid arguments (%s). %s" % [options["error"], USAGE], 2)
@@ -129,6 +134,8 @@ func _process(_delta: float) -> bool:
 		return false
 	if (_is_battle or _is_staff_map) and not bool(_battle.get("is_built")):
 		return false  # these scenes show a loading screen for a frame before building
+	if _first_frame:
+		_built_ms = Time.get_ticks_msec()
 	if _first_frame and _is_staff_map:
 		_first_frame = false
 		_apply_staff_map_state(OS.get_environment("SCREENSHOT_STAFF_MAP"))
@@ -325,6 +332,12 @@ func _grab_and_save(path: String) -> bool:
 		_fail("could not save '%s' (%s)" % [path, error_string(error)], 1)
 		return false
 	print("Screenshot saved: ", path)
+	print(
+		(
+			"Timing: engine + scripts %.1f s, scene built %.1f s, saved %.1f s"
+			% [_script_ms / 1000.0, _built_ms / 1000.0, Time.get_ticks_msec() / 1000.0]
+		)
+	)
 	return true
 
 

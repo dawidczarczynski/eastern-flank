@@ -47,6 +47,8 @@ if [[ -z "$godot_win" && -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
 fi
 
 limit="${BENCH_TIME_LIMIT:-900}"
+# Parallel sessions: wait for any other render tool to finish first (tools/windows_godot.sh).
+acquire_render_lock "$project_dir" || exit $?
 timeout 300 "$GODOT" --headless --path . --import >/dev/null 2>&1
 
 output="$(mktemp)"
