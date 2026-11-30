@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: presentation (`BuildingField` chunk layer, `MapView`, `ChunkRings`)
-- **Depends on**: TASK-193, TASK-194
+- **Depends on**: TASK-193, TASK-194 (soft: TASK-234 far shadow, TASK-235 far macro texture, TASK-236 compacted props – ADR 0036)
 - **Sections**: ARCHITECTURE "Chunked lazy world"; ADR 0024, ADR 0026, ADR 0027
 - **Model**: opus
 - **Tags**: battle-look

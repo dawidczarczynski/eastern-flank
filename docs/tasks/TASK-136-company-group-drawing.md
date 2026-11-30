@@ -2,7 +2,7 @@
 
 - **Status**: ready
 - **Layers**: presentation (`UnitView`, `UnitModels`, wreck handling; core untouched)
-- **Depends on**: TASK-111, TASK-134 (soft: TASK-135)
+- **Depends on**: TASK-111, TASK-134 (soft: TASK-135, TASK-232 – fewer draws per model before the model count grows)
 - **Sections**: GDD "Open questions" (Realistic scale – How a company is drawn), "Vision decisions"; ADR 0021
 - **Model**: opus (placement on the exact surface, event timing between systems)
 
