@@ -155,9 +155,11 @@ static func _cut_bay(net: WaterNetwork, mouth: WaterNetwork.Mouth) -> bool:
 	var funnel := _funnel(net.reaches[mouth.reach], mouth)
 	if funnel.size() < 3:
 		return false
-	var united := _largest(Geometry2D.merge_polygons(ring, funnel))
-	if united.is_empty():
-		return false
+	var united := ring
+	for piece in _off_other_water(net, mouth.body, funnel):
+		var merged := _largest(Geometry2D.merge_polygons(united, piece))
+		if not merged.is_empty():
+			united = merged
 	# Round the corners near the mouth: close (grow, then shrink) the lake cut to a disc round the
 	# mouth, and keep what the closing adds inside a smaller disc (the cut's own edge stays out).
 	var r := mouth.fillet_m
@@ -171,7 +173,7 @@ static func _cut_bay(net: WaterNetwork, mouth: WaterNetwork.Mouth) -> bool:
 			for closed in _offset(grown, -r):
 				for part in Geometry2D.intersect_polygons(closed, _disc(mouth.position, keep)):
 					if not Geometry2D.is_polygon_clockwise(part):
-						added.append(part)
+						added.append_array(_off_other_water(net, mouth.body, part))
 	for part in added:
 		var merged := _largest(Geometry2D.merge_polygons(united, part))
 		if not merged.is_empty():
@@ -182,6 +184,28 @@ static func _cut_bay(net: WaterNetwork, mouth: WaterNetwork.Mouth) -> bool:
 		box = box.expand(p)
 	body.box = box
 	return true
+
+
+## The parts of `piece` outside every water body but `own`: a bay never reaches into another
+## lake (it would lie at the wrong level there) or a river area.
+static func _off_other_water(
+	net: WaterNetwork, own: int, piece: PackedVector2Array
+) -> Array[PackedVector2Array]:
+	var parts: Array[PackedVector2Array] = [piece]
+	var box := Rect2(piece[0], Vector2.ZERO)
+	for p in piece:
+		box = box.expand(p)
+	for b in net.bodies.size():
+		if b == own or not net.bodies[b].box.intersects(box, true):
+			continue
+		var other := _ccw(net.bodies[b].rings[0])
+		var kept: Array[PackedVector2Array] = []
+		for part in parts:
+			for left in Geometry2D.clip_polygons(part, other):
+				if not Geometry2D.is_polygon_clockwise(left):
+					kept.append(left)
+		parts = kept
+	return parts
 
 
 ## The funnel polygon of `mouth`: both sides of the reach's last `length_m` metres (half width from

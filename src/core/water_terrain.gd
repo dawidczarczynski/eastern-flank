@@ -342,34 +342,51 @@ func _lake(p: Vector2, base: float) -> Vector4:
 		return Vector4(0.0, base, INF, 0.0)
 	var first := _edge_start[cell]
 	var last := _edge_start[cell + 1]
-	var body := -1
-	var signed := INF
 	if first == last:
-		body = _inside[cell] - 1
-		if body < 0:
+		var inside := _inside[cell] - 1
+		if inside < 0:
 			return Vector4(0.0, base, INF, 0.0)
-		signed = -_band
-	else:
-		var best := INF
-		for k in range(first, last):
-			var e := _edge_list[k]
-			var r := _edge_distance(e, p)
-			if absf(r) < absf(best):
-				best = r
-				body = int(_edges[e * _EDGE + 4])
-		signed = best
-	var level := _body_level(body, p)
-	if signed < 0.0:
-		var depth := minf(settings.lake_max_depth_m, -signed * settings.lake_shore_slope)
-		return Vector4(1.0, level - depth, signed, 1.0)
-	if signed >= _band:
+		return _lake_bed(inside, p, -_band)
+	# The sign of a body's nearest edge says whether `p` lies in that body; an edge of another body
+	# nearby says nothing about it. So each body's nearest edge is found: in the water of any body
+	# the ground is the lowest of their beds (two lakes that touch or overlap: a mouth's bay, a lake
+	# and a river area of the data), else the nearest shore's bank.
+	var nearest := {}
+	for k in range(first, last):
+		var e := _edge_list[k]
+		var r := _edge_distance(e, p)
+		var b := int(_edges[e * _EDGE + 4])
+		if absf(r) < absf(float(nearest.get(b, INF))):
+			nearest[b] = r
+	var wet := Vector4(0.0, INF, INF, 0.0)
+	var shore_body := -1
+	var shore := INF
+	for b: int in nearest:
+		var r: float = nearest[b]
+		if r < 0.0:
+			var bed := _lake_bed(b, p, r)
+			if bed.y < wet.y:
+				wet = bed
+		elif r < shore:
+			shore = r
+			shore_body = b
+	if wet.x > 0.5:
+		return wet
+	if shore >= _band:
 		return Vector4(0.0, base, INF, 0.0)
+	var level := _body_level(shore_body, p)
 	var top := settings.lake_bank_m / settings.lake_bank_slope
-	var bank := level + minf(signed, top) * settings.lake_bank_slope
+	var bank := level + minf(shore, top) * settings.lake_bank_slope
 	var h := lerpf(
-		bank, maxf(base, level + settings.lake_bank_m), _smooth(top, top + settings.fade_m, signed)
+		bank, maxf(base, level + settings.lake_bank_m), _smooth(top, top + settings.fade_m, shore)
 	)
-	return Vector4(0.0, h, signed, 1.0 - _smooth(0.0, top, signed))
+	return Vector4(0.0, h, shore, 1.0 - _smooth(0.0, top, shore))
+
+
+## The bed of body `body` at `p`, `signed` metres from its shore (negative: inside).
+func _lake_bed(body: int, p: Vector2, signed: float) -> Vector4:
+	var depth := minf(settings.lake_max_depth_m, -signed * settings.lake_shore_slope)
+	return Vector4(1.0, _body_level(body, p) - depth, signed, 1.0)
 
 
 func _body_level(body: int, p: Vector2) -> float:

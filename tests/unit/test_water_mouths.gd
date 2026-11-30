@@ -298,3 +298,134 @@ func test_the_lake_beside_the_funnel_keeps_its_colour() -> void:
 		if WaterGeom.inside(p, net.bodies[0].rings) and absf(p.y) > mouth.mouth_half_m + 10.0:
 			worst = minf(worst, share)
 	assert_true(worst > 0.95, "lake colour beside the funnel: %.2f" % worst)
+
+
+## A stream into lake A beside which another lake B (a different level) lies where the bay and its
+## rounding would reach.
+func _mouth_beside_another_lake() -> WaterNetwork:
+	var water := _water()
+	_add_reach(
+		water, _line(Vector2(0, 0), Vector2(SHORE_X, 0), 25.0), 6.0, WaterGeometry.ReachClass.STREAM
+	)
+	_add_lake(
+		water,
+		PackedVector2Array(
+			[
+				Vector2(SHORE_X, -400),
+				Vector2(SHORE_X + 600, -400),
+				Vector2(SHORE_X + 600, 400),
+				Vector2(SHORE_X, 400)
+			]
+		)
+	)
+	_add_lake(
+		water,
+		PackedVector2Array(
+			[
+				Vector2(SHORE_X - 300, 6),
+				Vector2(SHORE_X - 2, 6),
+				Vector2(SHORE_X - 2, 300),
+				Vector2(SHORE_X - 300, 300)
+			]
+		)
+	)
+	water.polygon_levels[1] = FLAT - 1.5
+	return WaterNetwork.build(water, func(_p: Vector2) -> float: return FLAT + 1.0)
+
+
+func test_a_bay_never_reaches_into_another_lake() -> void:
+	var net := _mouth_beside_another_lake()
+	assert_true(net.mouths.size() >= 1)
+	var a := -1
+	var b := -1
+	for i in net.bodies.size():
+		if net.bodies[i].box.has_point(Vector2(SHORE_X + 300, 0)):
+			a = i
+		else:
+			b = i
+	var overlap := 0
+	for x in range(int(SHORE_X) - 80, int(SHORE_X), 2):
+		for y in range(8, 80, 2):
+			var p := Vector2(x, y)
+			if (
+				WaterGeom.inside(p, net.bodies[b].rings)
+				and WaterGeom.inside(p, net.bodies[a].rings)
+			):
+				overlap += 1
+	assert_eq(overlap, 0, "points of lake B inside lake A's bay")
+
+
+func test_the_ground_in_any_lake_lies_below_its_level_where_lakes_touch() -> void:
+	var water := _water()
+	_add_reach(
+		water, _line(Vector2(0, 0), Vector2(SHORE_X, 0), 25.0), 6.0, WaterGeometry.ReachClass.STREAM
+	)
+	var ring_a := PackedVector2Array(
+		[
+			Vector2(SHORE_X, -400),
+			Vector2(SHORE_X + 600, -400),
+			Vector2(SHORE_X + 600, 400),
+			Vector2(SHORE_X, 400)
+		]
+	)
+	# Lake B overlaps lake A's west edge (as data sometimes does) and lies lower.
+	var ring_b := PackedVector2Array(
+		[
+			Vector2(SHORE_X - 300, 6),
+			Vector2(SHORE_X + 20, 6),
+			Vector2(SHORE_X + 20, 300),
+			Vector2(SHORE_X - 300, 300)
+		]
+	)
+	_add_lake(water, ring_a)
+	_add_lake(water, ring_b)
+	water.polygon_levels[1] = FLAT - 1.5
+	var settings := WaterTerrainSettings.shipped().duplicate() as WaterTerrainSettings
+	settings.smoothing_m = 0.0
+	var field := RenderHeightfield.from_dem(
+		func(_p: Vector2) -> float: return FLAT + 1.0, Rect2(-200, -600, 2000, 1200), settings
+	)
+	var terrain := WaterTerrain.from_field(
+		field, water, MapScale.metres_per_unit, Vector2(1.0, 0.0), settings
+	)
+	var net := terrain.network
+	var above := 0
+	for x in range(int(SHORE_X) - 60, int(SHORE_X) + 60, 3):
+		for y in range(-60, 120, 3):
+			var p := Vector2(x, y)
+			for body in net.bodies:
+				if _deep_inside(p, body.rings) and terrain.height_m(p) > body.level + 0.01:
+					above += 1
+	assert_eq(above, 0, "ground above the water inside a lake")
+
+
+## `p` and the points 1 m round it lie in `rings` (not on a shore line).
+static func _deep_inside(p: Vector2, rings: Array[PackedVector2Array]) -> bool:
+	for d in [Vector2.ZERO, Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		if not WaterGeom.inside(p + d, rings):
+			return false
+	return true
+
+
+## Playtest 35, 40: a river area of the data wider than (or off) its reach had its bed carved but
+## no water drawn beside the reach's strip. The field paints a river area's whole inside as river.
+func test_a_river_area_is_river_water_beyond_its_reach() -> void:
+	var water := _water()
+	_add_reach(
+		water, _line(Vector2(0, 0), Vector2(800, 0), 25.0), 20.0, WaterGeometry.ReachClass.RIVER
+	)
+	var area := PackedVector2Array(
+		[Vector2(100, -10), Vector2(700, -10), Vector2(700, 40), Vector2(100, 40)]
+	)
+	water.polygon_ids.append(water.polygon_count() + 1)
+	water.polygon_kinds.append(WaterGeometry.PolygonKind.RIVER)
+	water.polygon_levels.append(FLAT)
+	water.polygon_level_sources.append(WaterGeometry.LevelSource.TAG)
+	water.polygon_ring_counts.append(1)
+	water.ring_sizes.append(area.size())
+	water.ring_points.append_array(area)
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return FLAT + 1.0)
+	var field := WaterField.build(net, Rect2(Vector2(-100, -200), Vector2(1000, 400)))
+	assert_true(field.distance_at(Vector2(400, 30), 0) < -1.0, "inside the area, off the reach")
+	assert_true(field.distance_at(Vector2(400, 0), 0) < -1.0, "on the reach")
+	assert_true(field.distance_at(Vector2(400, 80), 0) > 1.0, "land beyond the area")

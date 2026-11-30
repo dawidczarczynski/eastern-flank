@@ -262,11 +262,24 @@ func _stamp_level(a: Vector2, b: Vector2, half: float, level_a: float, level_b: 
 ## outline (even-odd over the rings of a body, so islands stay land) as code 0 with whole-span image
 ## fills, then the distance to every shore edge within OUT_M on both sides, signed by that mask.
 func _stamp_lakes(net: WaterNetwork) -> void:
+	# The river areas of the data (a wide river drawn as a polygon) are river water as a whole:
+	# their ground is the river's bed even where the reach's line runs off their middle, so the
+	# ground paints their water (no bare bed beside the reach's strip).
+	_stamp_bodies(net, WaterGeometry.PolygonKind.RIVER)
+	var areas := lake
+	_stamp_bodies(net, WaterGeometry.PolygonKind.STILL)
+	for i in river.size():
+		if areas[i] < river[i]:
+			river[i] = areas[i]
+
+
+## Stamps the bodies of `kind` into the `lake` plane (see _stamp_lakes).
+func _stamp_bodies(net: WaterNetwork, kind: int) -> void:
 	var mask := Image.create_empty(size.x, size.y, false, Image.FORMAT_R8)
 	mask.fill(Color8(FAR, 0, 0))
 	var inside := Color8(0, 0, 0)
 	for body in net.bodies:
-		if body.kind != WaterGeometry.PolygonKind.STILL:
+		if body.kind != kind:
 			continue
 		var box := body.box.grow(OUT_M + texel_m)
 		var r := _range(box.position, box.end)
@@ -291,7 +304,7 @@ func _stamp_lakes(net: WaterNetwork) -> void:
 					mask.fill_rect(Rect2i(x_from, r.y + y, x_to - x_from + 1, 1), inside)
 	lake = mask.get_data()
 	for body in net.bodies:
-		if body.kind != WaterGeometry.PolygonKind.STILL:
+		if body.kind != kind:
 			continue
 		for ring in body.rings:
 			for i in ring.size():
