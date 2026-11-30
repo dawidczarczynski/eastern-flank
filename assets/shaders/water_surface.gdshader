@@ -27,6 +27,13 @@ uniform float y_per_m = 0.0104;
 // colours (a lake mesh vertex carries the pond share in CUSTOM0.x).
 uniform vec4 shallow_color : source_color = vec4(0.36, 0.38, 0.22, 1.0);
 uniform vec4 deep_color : source_color = vec4(0.17, 0.21, 0.13, 1.0);
+// The other water's colours (the lake's on a reach strip, the reaches' on a lake) and, on a lake,
+// the mouths of the reaches (WaterField.mouth_image, TASK-229: R = lake share x G, G = weight):
+// along a mouth's funnel the colour, sky and glint turn from the reach's into the lake's.
+uniform vec4 blend_shallow_color : source_color = vec4(0.2, 0.29, 0.27, 1.0);
+uniform vec4 blend_deep_color : source_color = vec4(0.09, 0.16, 0.16, 1.0);
+uniform sampler2D mouth_field : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 mouth_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 pond_shallow_color : source_color = vec4(0.2, 0.36, 0.17, 1.0);
 uniform vec4 pond_deep_color : source_color = vec4(0.1, 0.22, 0.12, 1.0);
 uniform vec4 sky_color : source_color = vec4(0.62, 0.76, 0.88, 1.0);
@@ -104,6 +111,7 @@ varying vec3 reach; // along (m), across (half widths), half width (m)
 varying float source_fade;
 varying float flow_mps;
 varying float pond;
+varying float mouth_lake; // the lake's share of a reach vertex (UV2.y)
 
 void vertex() {
 	if (!lake) {
@@ -116,8 +124,10 @@ void vertex() {
 		reach = vec3(UV.x, UV.y, CUSTOM0.z);
 		source_fade = CUSTOM0.w;
 		flow_mps = UV2.x * flow_scale;
+		mouth_lake = UV2.y;
 	} else {
 		pond = CUSTOM0.x;
+		mouth_lake = 1.0;
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Writing POSITION anywhere replaces the default projection on every path: always write it.
@@ -183,6 +193,7 @@ void fragment() {
 	float speed_b = 0.0;
 	float scale_a = ripple_m.x;
 	float scale_b = ripple_m.y;
+	float lake_k = 1.0;
 	if (lake) {
 		float depth_m = max(world_pos.y - scene_world_y(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), 0.0) / y_per_m;
 		float t = clamp(depth_m / deep_m, 0.0, 1.0);
@@ -191,6 +202,12 @@ void fragment() {
 		vec3 shallow = mix(shallow_color.rgb, pond_shallow_color.rgb, pond);
 		vec3 deep = mix(deep_color.rgb, pond_deep_color.rgb, pond);
 		colour = mix(shallow, deep, smoothstep(0.0, 1.0, t));
+		vec4 mouth = texture(mouth_field, (world_pos.xz - mouth_rect.xy) / mouth_rect.zw);
+		if (mouth.g > 0.002) {
+			lake_k = mix(1.0, clamp(mouth.r / mouth.g, 0.0, 1.0), clamp(mouth.g, 0.0, 1.0));
+			vec3 river = mix(blend_shallow_color.rgb, blend_deep_color.rgb, clamp(depth_m / river_deep_m, 0.0, 1.0));
+			colour = mix(river, colour, lake_k);
+		}
 		colour = mix(wet_color.rgb, colour, smoothstep(0.0, wet_edge_m, depth_m));
 		alpha = mix(shallow_alpha, lake_deep_alpha, t) * smoothstep(0.0, shore_soft_m, depth_m);
 		if (clip_to_outline) {
@@ -221,6 +238,9 @@ void fragment() {
 		float resolved = smoothstep(0.03, 0.2, depth_m);
 		vec3 by_depth = mix(shallow_color.rgb, deep_color.rgb, clamp(depth_m / river_deep_m, 0.0, 1.0));
 		colour = mix(colour, by_depth, resolved);
+		lake_k = mouth_lake;
+		vec3 lake_colour = mix(blend_shallow_color.rgb, blend_deep_color.rgb, smoothstep(0.0, 1.0, clamp(depth_m / deep_m, 0.0, 1.0)));
+		colour = mix(colour, lake_colour, lake_k);
 		alpha = mix(deep_alpha, shallow_alpha, t) * (1.0 - smoothstep(edge - 0.06, edge + 0.03, a));
 		alpha *= smoothstep(0.0, 1.0, source_fade);
 		// No water over a bank: the ground drawn above the surface hides the strip.
@@ -247,10 +267,8 @@ void fragment() {
 	float fresnel = min(pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0), fresnel_max);
 	vec3 sky = sky_color.rgb * (0.12 + fresnel) * sky_strength;
 	float specular = 0.354;
-	if (!lake) {
-		sky *= reach_sky_share;
-		specular = reach_specular;
-	}
+	sky *= mix(reach_sky_share, 1.0, lake_k);
+	specular = mix(reach_specular, specular, lake_k);
 	if (bank_reflection) {
 		vec3 view_w = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		float horizontal = max(length(view_w.xz), 1e-4);

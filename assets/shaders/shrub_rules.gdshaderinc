@@ -257,7 +257,8 @@ int shrub_habitat(vec2 p) {
 	if (forest >= SHRUB_EDGE_FROM) {
 		return SHRUB_FOREST_EDGE;
 	}
-	if (shore_carr(p)) {
+	// The open marsh round a mouth (BANK, TASK-229) carries reeds, not carr.
+	if (code != SHRUB_CODE_BANK && shore_carr(p)) {
 		return SHRUB_RIPARIAN_CARR;
 	}
 	if (code == SHRUB_CODE_HEDGE) {

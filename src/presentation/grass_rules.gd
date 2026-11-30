@@ -271,11 +271,22 @@ func cell_clump(cell: Vector2i) -> Dictionary:
 	var p := point(cell)
 	if not masks.area.has_point(p):
 		return {}
+	var shore := {}
 	if masks.shore != null:
-		var shore := masks.shore.sample(p * MapScale.metres_per_unit)
+		shore = masks.shore.sample(p * MapScale.metres_per_unit)
 		if not shore.is_empty() and float(shore["depth"]) > 0.0:
 			return water_clump(cell, p, shore)
-	return _land_clump(cell, p)
+	var clump := _land_clump(cell, p)
+	# The reeds of the marsh by a lake (a mouth, TASK-229) belong to the lake reed bands.
+	if (
+		not clump.is_empty()
+		and not shore.is_empty()
+		and clump["kind"] == Kind.REED
+		and clump["habitat"] == ShrubRules.Habitat.BANK
+		and float(shore["depth"]) > -ShoreField.MARSH_REED_ABOVE_M
+	):
+		clump["wet"] = true
+	return clump
 
 
 ## cell_clump on land: the habitat's clump of the cell whose point is `p`.

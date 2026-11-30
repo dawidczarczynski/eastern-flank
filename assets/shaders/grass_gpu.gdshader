@@ -103,7 +103,7 @@ void vertex() {
 		float wd;
 		float ws;
 		float we;
-		alive = shore_sample(p, wd, ws, we) && wd > 0.0 && wd < SHORE_REED_DEPTH_MAX_M;
+		alive = shore_sample(p, wd, ws, we) && wd > -SHORE_MARSH_REED_ABOVE_M && wd < SHORE_REED_DEPTH_MAX_M;
 	}
 	if (alive) {
 		alive = grass_at(cell, p, ground, kind, height, scale, yaw, tint, dry, phase, fade, flower_colour, lift, wet);

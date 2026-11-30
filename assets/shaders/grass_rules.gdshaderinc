@@ -59,6 +59,8 @@ const float SHORE_REED_CHANCE = 1.0;
 const float SHORE_REED_GAP_WAVELENGTH_M = 35.0;
 const float SHORE_REED_GAP_FROM = 0.3;
 const float SHORE_REED_GAP_TO = 0.45;
+// ShoreField.MARSH_REED_ABOVE_M: bank reeds on land this low over a lake (a mouth's marsh) are lake reeds.
+const float SHORE_MARSH_REED_ABOVE_M = 1.0;
 const vec2 SHORE_REED_ABOVE_M = vec2(1.3, 2.3);
 const float SHORE_LILY_DEPTH_FROM_M = 0.5;
 const float SHORE_LILY_DEPTH_TO_M = 2.0;
@@ -295,7 +297,8 @@ bool grass_at(
 	float depth;
 	float shore_slope;
 	float enclosure;
-	if (shore_sample(p, depth, shore_slope, enclosure) && depth > 0.0) {
+	bool on_shore = shore_sample(p, depth, shore_slope, enclosure);
+	if (on_shore && depth > 0.0) {
 		wet = true;
 		return grass_water_at(cell, p, depth, shore_slope, enclosure, ground, kind, height, scale, yaw, tint, dry, phase, fade, lift);
 	}
@@ -319,6 +322,8 @@ bool grass_at(
 	}
 	dry = smoothstep(GRASS_DRY_FROM, GRASS_DRY_TO, grass_fbm(p, dry_wavelength, GRASS_DRY_SALT));
 	kind = grass_pick_kind(habitat_kind, p, h, dry, bare, slope);
+	// The reeds of the marsh by a lake (a mouth, TASK-229) belong to the lake reed bands (seen far).
+	wet = kind == GRASS_REED && habitat_kind == SHRUB_BANK && on_shore && depth > -SHORE_MARSH_REED_ABOVE_M;
 	height = kind_height[kind];
 	if (kind == GRASS_FLOWER) {
 		height = mix(flower_height.x, flower_height.y, veg_unit(h, GRASS_PART_FLOWER_HEIGHT));

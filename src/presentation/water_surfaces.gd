@@ -25,6 +25,8 @@ const TAPER_MIN_M := 8.0
 ## A reach end this close (metres) to the edge of the water area is the area clipping the reach,
 ## not a dead end: no taper, no fade.
 const EDGE_M := 12.0
+## A reach strip at a mouth (TASK-229) fades out from this lake share of the colour to the shore.
+const MOUTH_FADE_FROM := 0.35
 const NODE := "WaterSurfaces"
 ## Draw order: below the roads, above the terrain.
 const RENDER_PRIORITY := -1
@@ -163,7 +165,8 @@ static func reach_arrays(
 		if not draws_surface(reach, water):
 			continue
 		var fade_start := not starts_at_junction(net, r)
-		var fade_end := ends_in_lake(net, r)
+		var has_mouth := _has_mouth(net, r)
+		var fade_end := ends_in_lake(net, r) and not has_mouth
 		var dead_end := ends_dead(net, r, water.area)
 		var plan := reach_plan(reach, settings, tapers_start(net, r, water.area), dead_end)
 		var pts: PackedVector2Array = plan["points"]
@@ -180,6 +183,10 @@ static func reach_arrays(
 			var normal := WaterGeom.vertex_normal(pts, i)
 			var y := water.to_world_y(levels[i])
 			var fade := fade_at(fade_start, fade_end, along[i], total, hw, dead_end)
+			# A mouth (TASK-229): the colour turns into the lake's along the funnel and the strip
+			# fades out into the lake's own surface.
+			var share := WaterMouths.reach_lake_share(net, r, along[i]) if has_mouth else 0.0
+			fade *= mouth_fade(share)
 			var ripple_speed := look.ripple_speed(currents[i])
 			for side in 2:
 				var sign := 1.0 if side == 0 else -1.0
@@ -189,7 +196,7 @@ static func reach_arrays(
 				uvs.append(Vector2(along[i], sign * across))
 				tangents.append_array([1.0, 0.0, 0.0, 1.0])
 				custom.append_array([normal.x * sign, normal.y * sign, hw, fade])
-				flows.append(Vector2(ripple_speed, 0.0))
+				flows.append(Vector2(ripple_speed, share))
 		for i in pts.size() - 1:
 			var a := base + 2 * i
 			indices.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
@@ -284,6 +291,19 @@ static func starts_at_junction(net: WaterNetwork, reach_index: int) -> bool:
 			and j.other == reach_index
 			and j.position.distance_to(start) <= JOIN_M
 		):
+			return true
+	return false
+
+
+## Opacity factor of a reach strip where the lake has `share` of its colour (a mouth, TASK-229):
+## whole up to the funnel's middle, gone at the shore.
+static func mouth_fade(share: float) -> float:
+	return 1.0 - smoothstep(MOUTH_FADE_FROM, 1.0, share)
+
+
+static func _has_mouth(net: WaterNetwork, reach_index: int) -> bool:
+	for mouth in net.mouths:
+		if mouth.reach == reach_index:
 			return true
 	return false
 
@@ -424,6 +444,11 @@ static func material(
 	result.set_shader_parameter(&"y_per_m", water.vertical.x)
 	result.set_shader_parameter(&"shallow_color", look.lake_shallow if lake else look.river_shallow)
 	result.set_shader_parameter(&"deep_color", look.lake_deep if lake else look.river_deep)
+	# The other water's colours: a mouth (TASK-229) blends the reach into the lake and back.
+	result.set_shader_parameter(
+		&"blend_shallow_color", look.river_shallow if lake else look.lake_shallow
+	)
+	result.set_shader_parameter(&"blend_deep_color", look.river_deep if lake else look.lake_deep)
 	result.set_shader_parameter(&"pond_shallow_color", look.pond_shallow)
 	result.set_shader_parameter(&"pond_deep_color", look.pond_deep)
 	result.set_shader_parameter(&"deep_m", look.lake_deep_m)
@@ -456,4 +481,14 @@ static func material(
 		)
 		result.set_shader_parameter(&"outline_range", WaterField.RANGE_M)
 		result.set_shader_parameter(&"clip_to_outline", true)
+		result.set_shader_parameter(&"mouth_field", WaterField.shared_textures()[3])
+		result.set_shader_parameter(
+			&"mouth_rect",
+			Vector4(
+				field.rect_m.position.x / mpu,
+				field.rect_m.position.y / mpu,
+				field.level_size.x * WaterField.LEVEL_TEXEL_M / mpu,
+				field.level_size.y * WaterField.LEVEL_TEXEL_M / mpu
+			)
+		)
 	return result

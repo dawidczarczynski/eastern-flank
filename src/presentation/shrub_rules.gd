@@ -226,7 +226,8 @@ func habitat_at(p: Vector2) -> Habitat:
 		return Habitat.NONE
 	if forest >= EDGE_FROM:
 		return Habitat.FOREST_EDGE
-	if _carr_at(p):
+	# The open marsh round a mouth (BANK, TASK-229) carries reeds, not carr.
+	if code != VegetationMasks.Habitat.BANK and _carr_at(p):
 		return Habitat.RIPARIAN_CARR
 	return _open_habitat(code, field_edge > 0)
 

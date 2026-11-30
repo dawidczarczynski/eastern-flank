@@ -74,6 +74,22 @@ static var _shipped: WaterNetworkSettings
 @export var confluence_flare_share := 0.4
 @export var lake_flare_widths := 3.0
 @export var lake_flare_share := 0.4
+## Mouths (WaterMouths, TASK-229): where a reach enters or leaves a lake, the lake gets a funnel
+## bay along the reach's last `mouth_funnel_widths` widths (at least `mouth_funnel_min_m`, at most
+## `mouth_funnel_max_share` of the reach), as wide as the reach at its tip and `mouth_share` x the
+## reach width (at least the tip plus `mouth_extra_m` a side) at the shore, widening like a
+## trumpet; its corners with the shore are rounded with a radius of `mouth_fillet_share` x the
+## mouth's half width (at least `mouth_fillet_min_m`). Marsh surrounds it out to `mouth_marsh_share`
+## x the funnel length (at least `mouth_marsh_min_m`) from the funnel's middle.
+@export var mouth_funnel_widths := 5.0
+@export var mouth_funnel_min_m := 18.0
+@export var mouth_funnel_max_share := 0.4
+@export var mouth_share := 3.5
+@export var mouth_extra_m := 3.0
+@export var mouth_fillet_share := 1.6
+@export var mouth_fillet_min_m := 5.0
+@export var mouth_marsh_share := 1.3
+@export var mouth_marsh_min_m := 26.0
 ## Current (m/s) by Manning: depth^(2/3) * sqrt(gradient) / n, clamped.
 ## Smoothing of the lines (WaterSmoothing): reach segments and shore ring edges are split into
 ## pieces of about this length on a Catmull-Rom curve, at most `*_max` pieces per edge.
@@ -163,6 +179,16 @@ func _shape_problem() -> String:
 		return "join distances must not be negative"
 	if variation_share < 0.0 or variation_share >= 1.0 or variation_wavelength_m <= 0.0:
 		return "variation numbers out of range"
+	if (
+		mouth_funnel_widths < 0.0
+		or mouth_funnel_min_m < 0.0
+		or mouth_funnel_max_share < 0.0
+		or mouth_funnel_max_share > 0.5
+		or mouth_share < 1.0
+		or mouth_fillet_share < 0.0
+		or mouth_marsh_share < 0.0
+	):
+		return "mouth numbers out of range"
 	return ""
 
 

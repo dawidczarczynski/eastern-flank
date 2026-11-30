@@ -298,9 +298,14 @@ func test_a_reach_across_a_lake_is_split_at_the_shores() -> void:
 		assert_true(down.points[0].distance_to(Vector2(1200, 0)) < 0.01, str(down.points[0]))
 		assert_true(absf(up.surface[up.points.size() - 1] - 95.0) < 1e-4)
 		assert_true(absf(down.surface[0] - 95.0) < 1e-4)
-		for reach in net.reaches:
+		for r in net.reaches.size():
+			var reach := net.reaches[r]
 			for i in reach.points.size() - 1:
 				var mid := reach.points[i].lerp(reach.points[i + 1], 0.5)
+				# The mouth's funnel is a bay of the lake (WaterMouths, TASK-229).
+				var along := (reach.along[i] + reach.along[i + 1]) * 0.5
+				if WaterMouths.reach_lake_share(net, r, along) > 0.0:
+					continue
 				assert_eq(net.body_at(mid, true), -1, "a reach segment inside the lake")
 		assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.INFLOW).size(), 1)
 		assert_eq(_junctions_of(net, WaterNetwork.JunctionKind.OUTFLOW).size(), 1)

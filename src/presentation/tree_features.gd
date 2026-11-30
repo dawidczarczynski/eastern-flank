@@ -424,6 +424,11 @@ static func _make(
 		return {}
 	if ctx.surface.shore_at(x, z) > MAX_SHORE:
 		return {}
+	if (
+		ctx.surface.water != null
+		and WaterMouths.marsh_at(ctx.surface.water.network, p_m) >= WaterMouths.OPEN_MARSH
+	):
+		return {}  # the open marsh round a mouth (TASK-229)
 	var key := int(roundf(p_m.x * 10.0)) * 7919 + ctx.seed_value
 	var key_z := int(roundf(p_m.y * 10.0))
 	var h1 := _unit(key, key_z, 0, SALT)

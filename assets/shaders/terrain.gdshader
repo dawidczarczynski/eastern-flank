@@ -103,6 +103,13 @@ uniform vec2 water_tol = vec2(0.3, 3.0);
 uniform vec3 water_deep_color : source_color = vec3(0.13, 0.34, 0.47);
 uniform vec3 water_shallow_color : source_color = vec3(0.28, 0.52, 0.58);
 uniform vec3 water_lake_color : source_color = vec3(0.1, 0.25, 0.3);
+// Mouths of the reaches at the lakes (WaterField.mouth_image, TASK-229), over water_mouth_rect
+// (x, z, w, h in world units): R = the lake's share of the water colour x G, G = the weight of the
+// mouths there, B = marsh strength (the land pulled towards water_marsh_color, mottled).
+uniform sampler2D water_mouths : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 water_mouth_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec3 water_marsh_color : source_color = vec3(0.25, 0.26, 0.1);
+uniform float water_marsh_strength = 0.75;
 uniform float water_wet_band_m = 0.7;
 uniform float water_wet_darkening = 0.5;
 
@@ -701,8 +708,21 @@ void fragment() {
 		float wet = (1.0 - smoothstep(0.0, band, shore)) * (1.0 - water_cover);
 		albedo *= 1.0 - water_wet_darkening * wet;
 		float across = smoothstep(0.0, 1.5, -d_river);
+		vec4 mouth = texture(water_mouths, (xz - water_mouth_rect.xy) / water_mouth_rect.zw);
+		// Marsh round a mouth: wet, muddy, mottled ground on the land.
+		float marsh_noise = value_noise(xz * (water_units_per_m > 0.0 ? 0.11 / water_units_per_m : 1.0));
+		float marsh = smoothstep(0.15, 0.85, mouth.b + 0.35 * (marsh_noise - 0.5)) * (1.0 - water_cover);
+		// Sedge tussocks and dark wet mud between them.
+		float tussock = smoothstep(0.35, 0.65, value_noise(xz * (water_units_per_m > 0.0 ? 0.45 / water_units_per_m : 1.0)));
+		vec3 marsh_colour = mix(water_marsh_color * vec3(0.5, 0.42, 0.38), water_marsh_color, tussock) * (0.85 + 0.3 * marsh_noise);
+		albedo = mix(albedo, marsh_colour, marsh * water_marsh_strength);
 		vec3 water_colour = mix(water_shallow_color, water_deep_color, across);
-		water_colour = mix(water_colour, water_lake_color, step(river_cover, lake_cover));
+		// The lake's share of the colour: inside a mouth's funnel it rises from the tip to the shore.
+		float lake_share = step(river_cover, lake_cover);
+		if (mouth.g > 0.002) {
+			lake_share = mix(lake_share, clamp(mouth.r / mouth.g, 0.0, 1.0), clamp(mouth.g, 0.0, 1.0));
+		}
+		water_colour = mix(water_colour, water_lake_color, lake_share);
 		albedo = mix(albedo, water_colour, water_cover * 0.94);
 	}
 

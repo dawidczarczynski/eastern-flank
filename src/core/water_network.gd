@@ -80,6 +80,25 @@ class Junction:
 	var at_start := false
 
 
+## A mouth (WaterMouths, TASK-229): where reach `reach` enters (or, `at_start`, leaves) lake
+## `body`. `position` is the reach end on the shore, `direction` points into the lake; the bay
+## of the lake runs `length_m` up the reach, `tip_half_m` wide at its tip and `mouth_half_m` at the
+## shore, its corners rounded with `fillet_m`; marsh lies within `marsh_m` of `marsh_centre`.
+class Mouth:
+	extends RefCounted
+	var reach := -1
+	var at_start := false
+	var body := -1
+	var position := Vector2()
+	var direction := Vector2()
+	var length_m := 0.0
+	var tip_half_m := 0.0
+	var mouth_half_m := 0.0
+	var fillet_m := 0.0
+	var marsh_centre := Vector2()
+	var marsh_m := 0.0
+
+
 ## A bridge or a ford from the data.
 class Crossing:
 	extends RefCounted
@@ -94,6 +113,7 @@ var reaches: Array[Reach] = []
 var bodies: Array[Body] = []
 var junctions: Array[Junction] = []
 var crossings: Array[Crossing] = []
+var mouths: Array[Mouth] = []
 ## How many lake levels the build changed so that a reach between two lakes neither rises nor
 ## falls faster than `max_gradient` (WaterProfile).
 var adjusted_lakes := 0
@@ -129,6 +149,8 @@ static func build(
 	WaterBanks.shape(net, dem, s)
 	WaterSmoothing.smooth_reaches(net, s)
 	net._index_reaches()
+	if WaterMouths.shape(net, s) > 0:
+		net._index_bodies()
 	return net
 
 
@@ -421,6 +443,7 @@ func _index_reaches() -> void:
 
 
 func _index_bodies() -> void:
+	_body_cells = {}
 	for b in bodies.size():
 		var box := bodies[b].box
 		var c0 := _cell(box.position, BODY_CELL_M)

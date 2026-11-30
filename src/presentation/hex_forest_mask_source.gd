@@ -92,6 +92,30 @@ func _keep_off_water(
 						keep_off, size, ring[i], ring[(i + 1) % n], water_margin, area, per_unit
 					)
 
+	for mouth in water.mouths:
+		_keep_off_marsh(keep_off, size, mouth, area, per_unit)
+
+
+## Marks the texels of the open marsh round a mouth (WaterMouths.OPEN_MARSH, TASK-229): reeds and
+## marsh ground, no trees.
+func _keep_off_marsh(
+	keep_off: PackedByteArray,
+	size: Vector2i,
+	mouth: WaterNetwork.Mouth,
+	area: Rect2,
+	per_unit: float
+) -> void:
+	var mpu := MapScale.metres_per_unit
+	var radius := mouth.marsh_m * (1.0 + WaterMouths.MARSH_NOISE_SHARE) / mpu
+	var centre := mouth.marsh_centre / mpu
+	var lo := ((centre - Vector2.ONE * radius - area.position) * per_unit).floor()
+	var hi := ((centre + Vector2.ONE * radius - area.position) * per_unit).ceil()
+	for pz in range(maxi(int(lo.y), 0), mini(int(hi.y), size.y - 1) + 1):
+		for px in range(maxi(int(lo.x), 0), mini(int(hi.x), size.x - 1) + 1):
+			var c := area.position + (Vector2(px, pz) + Vector2(0.5, 0.5)) / per_unit
+			if WaterMouths.marsh_of(mouth, c * mpu) >= WaterMouths.OPEN_MARSH:
+				keep_off[pz * size.x + px] = 255
+
 
 ## Marks the texels whose centre lies inside `rings` (even-odd), scan line by scan line.
 static func _fill_rings(

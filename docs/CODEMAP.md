@@ -45,6 +45,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WaterBanks` – Bed depth, banks and current of every WaterNetwork reach once its surface is solved (TASK… (`water_banks.gd`)
 - `WaterGeom` – Small pure 2D geometry helpers of WaterNetwork (TASK-223c): projection onto a segment, the (`water_geom.gd`)
 - `WaterJoins` – How rivers meet lakes in a WaterNetwork (TASK-223h, ADR 0034 decisions 1, 2), before the… (`water_joins.gd`)
+- `WaterMouths` – Mouths of the reaches at the lakes (TASK-229, ADR 0034 addendum): where a reach enters or… (`water_mouths.gd`)
 - `WaterNetwork` – The one model of all water of a map (TASK-223c, ADR 0034 decisions 1, 2, 5): river reache… (`water_network.gd`)
 - `WaterProfile` – The water surface of a WaterNetwork (TASK-223c, ADR 0034 decision 2): finds how the reach… (`water_profile.gd`)
 - `WaterSample` – What WaterValidator (TASK-223a) reads: the rivers, lakes and bridges of a map in one smal… (`water_sample.gd`)

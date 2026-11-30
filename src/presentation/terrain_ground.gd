@@ -129,6 +129,16 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	material.set_shader_parameter(&"water_river", textures[0])
 	material.set_shader_parameter(&"water_lake", textures[1])
 	material.set_shader_parameter(&"water_levels", textures[2])
+	material.set_shader_parameter(&"water_mouths", textures[3])
+	material.set_shader_parameter(
+		&"water_mouth_rect",
+		Vector4(
+			field.rect_m.position.x / mpu,
+			field.rect_m.position.y / mpu,
+			field.level_size.x * WaterField.LEVEL_TEXEL_M / mpu,
+			field.level_size.y * WaterField.LEVEL_TEXEL_M / mpu
+		)
+	)
 	material.set_shader_parameter(
 		&"water_field_rect",
 		Vector4(
@@ -149,6 +159,8 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	material.set_shader_parameter(&"water_deep_color", look.river_deep)
 	material.set_shader_parameter(&"water_shallow_color", look.river_shallow)
 	material.set_shader_parameter(&"water_lake_color", look.lake_shallow)
+	material.set_shader_parameter(&"water_marsh_color", look.marsh_color)
+	material.set_shader_parameter(&"water_marsh_strength", look.marsh_strength)
 	material.set_shader_parameter(&"water_field_on", true)
 
 

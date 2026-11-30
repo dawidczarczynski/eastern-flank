@@ -116,6 +116,8 @@ func test_the_near_mesh_is_not_below_the_water_at_the_edge_of_a_narrow_channel()
 				var q: Vector2 = (p + normal * hw * sign) / mpu
 				if not _inside_map(q, 2.0 * TerrainNear.STEP):
 					continue
+				if _water.network.body_at(q * mpu, true) >= 0:
+					continue  # a mouth's bay (TASK-229): the lake's bed
 				var drawn := _near.surface_height_at(q.x, q.y)
 				worst = maxf(worst, (level - drawn) / _water.vertical.x)
 				assert_true(

@@ -37,6 +37,9 @@ const REED_CHANCE := 1.0
 const REED_GAP_WAVELENGTH_M := 35.0
 const REED_GAP_FROM := 0.3
 const REED_GAP_TO := 0.45
+## Bank reeds on land no more than this over a lake's level within its band (a mouth's marsh,
+## TASK-229) count as lake reeds: the lake reed bands draw them, out to the far view.
+const MARSH_REED_ABOVE_M := 1.0
 ## A reed's top stands this far above the water (metres, a roll between the two).
 const REED_ABOVE_M := Vector2(1.3, 2.3)
 ## Lilies: leaf cards on the surface at depth LILY_DEPTH_FROM_M .. LILY_DEPTH_TO_M in sheltered
@@ -63,6 +66,8 @@ const BRIDGE_MARGIN_M := 3.0
 ## terrain, not interpolated (metres).
 const INTERPOLATE_BELOW_M := 0.1
 const BUILT_UP_CLEARANCE_M := 12.0
+## Reeds and lilies keep this far (metres) past the edge of a reach's channel (TASK-229).
+const CHANNEL_MARGIN_M := 0.5
 
 var rect_m := Rect2()
 var texel_m := TEXEL_M
@@ -109,6 +114,7 @@ static func build(terrain: WaterTerrain, cover: LandCover = null, texel := TEXEL
 			field._stamp_ring(body.level, ring)
 	field._finish_texels(terrain, cover)
 	field._block_bridges(net)
+	field._block_channels(net)
 	if cover != null:
 		field._block_in_front_of_built_up(cover, terrain.metres_per_unit)
 	field._fill_enclosure()
@@ -389,6 +395,34 @@ func _block_bridges(net: WaterNetwork) -> void:
 				var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
 				if p.distance_to(crossing.position) <= r:
 					data[(y * size.x + x) * 2] = 0
+
+
+## No data on the texels of a reach's channel (within its half width plus CHANNEL_MARGIN_M): a
+## stream through a lake's shallows or a mouth's bay (TASK-229) keeps its water open through the
+## reeds.
+func _block_channels(net: WaterNetwork) -> void:
+	var bounds := rect_m
+	for reach in net.reaches:
+		for i in reach.points.size() - 1:
+			var a := reach.points[i]
+			var b := reach.points[i + 1]
+			var ha := reach.width[i] * 0.5 + CHANNEL_MARGIN_M
+			var hb := reach.width[i + 1] * 0.5 + CHANNEL_MARGIN_M
+			var grow := Vector2.ONE * maxf(ha, hb)
+			var box := Rect2(a.min(b) - grow, (a.max(b) - a.min(b)) + grow * 2.0)
+			if not bounds.intersects(box):
+				continue
+			var lo := (box.position - rect_m.position) / texel_m
+			var hi := (box.end - rect_m.position) / texel_m
+			for y in range(maxi(floori(lo.y), 0), mini(ceili(hi.y), size.y - 1) + 1):
+				for x in range(maxi(floori(lo.x), 0), mini(ceili(hi.x), size.x - 1) + 1):
+					var at := (y * size.x + x) * 2
+					if data[at] == 0:
+						continue
+					var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
+					var t := WaterGeom.project(p, a, b)
+					if p.distance_to(a.lerp(b, t)) <= lerpf(ha, hb, t):
+						data[at] = 0
 
 
 ## No data on the water texels within BUILT_UP_CLEARANCE_M of built-up land (eight directions).

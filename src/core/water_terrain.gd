@@ -200,6 +200,11 @@ func drawn_height_at(x: float, z: float, step_units: float) -> float:
 			continue
 		var cut := minf(h - surface, settings.carve_max_m)
 		lowered = minf(lowered, h - cut * (1.0 - _smooth(full, fade, run)))
+	if lifted > -INF:
+		# In a mouth's bay (WaterMouths) the water is the lake's: never lifted above its level.
+		var still := network.body_at(p, true)
+		if still >= 0:
+			lifted = minf(lifted, network.bodies[still].level)
 	return to_world_y(maxf(lowered, lifted))
 
 

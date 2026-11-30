@@ -36,6 +36,8 @@ enum Habitat {
 ## villages, marsh), and no procedural strip parcel (only the FIELD cover carries them). The
 ## ParcelMap image itself is not clipped by the cover (ParcelMap.kind_at_metres does that per
 ## query), so the shrub rules read a crop texel only where the flag allows it.
+## Marsh strength (WaterMouths.marsh_of) from which the land round a mouth is BANK (TASK-229).
+const MARSH_BANK := 0.45
 const NO_REAL_PARCEL := 128
 const NO_STRIP_PARCEL := 64
 const CODE_MASK := 63
@@ -400,11 +402,31 @@ func _paint_water(net: WaterNetwork) -> void:
 				var b := ring[(i + 1) % n] / mpu
 				if inside.has_point((a + b) * 0.5):
 					_paint_water_segment(a, b, 0.0, 0.0, kind, RiparianBelt.AREA_WIDTH_M)
+	for mouth in net.mouths:
+		_paint_marsh(mouth, mpu)
 	for crossing in net.crossings:
 		if crossing.kind == WaterNetwork.CrossingKind.BRIDGE:
 			var r := MapScale.to_units(maxf(crossing.length_m * 0.5, 6.0) + BRIDGE_MARGIN_M)
 			var c: Vector2 = crossing.position / mpu
 			_paint_segment(c, c, r, Habitat.KEEP_OFF, r, Habitat.KEEP_OFF)
+
+
+## The marsh round a mouth (WaterMouths, TASK-229): the land where its strength reaches
+## MARSH_BANK becomes BANK (reeds on any slope, bank scrub), over the riparian zones.
+func _paint_marsh(mouth: WaterNetwork.Mouth, mpu: float) -> void:
+	var radius := mouth.marsh_m * (1.0 + WaterMouths.MARSH_NOISE_SHARE) / mpu
+	var centre := mouth.marsh_centre / mpu
+	var lo := ((centre - Vector2.ONE * radius - area.position) * per_unit).floor()
+	var hi := ((centre + Vector2.ONE * radius - area.position) * per_unit).ceil()
+	for pz in range(maxi(int(lo.y), 0), mini(int(hi.y), size.y - 1) + 1):
+		var row := pz * size.x
+		for px in range(maxi(int(lo.x), 0), mini(int(hi.x), size.x - 1) + 1):
+			var old := _habitat[row + px]
+			if old == Habitat.KEEP_OFF:
+				continue
+			var c := area.position + (Vector2(px, pz) + Vector2(0.5, 0.5)) / per_unit
+			if WaterMouths.marsh_of(mouth, c * mpu) >= MARSH_BANK:
+				_habitat[row + px] = (old & ~CODE_MASK) | Habitat.BANK
 
 
 ## One piece of water (a reach segment with half widths `half_a` / `half_b` world units, or a

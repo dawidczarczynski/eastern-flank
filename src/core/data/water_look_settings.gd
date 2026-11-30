@@ -19,6 +19,10 @@ static var _shipped: WaterLookSettings
 @export var pond_shallow := Color(0.2, 0.36, 0.17)
 @export var pond_deep := Color(0.1, 0.22, 0.12)
 @export var pond_max_area_m2 := 15000.0
+## Marsh round a mouth (WaterMouths, TASK-229): the ground colour it pulls the land towards and
+## how far (0..1) at full marsh strength.
+@export var marsh_color := Color(0.25, 0.26, 0.1)
+@export var marsh_strength := 0.75
 ## Depth (metres, scene depth) at which a river is fully deep where the bed is resolved, and at
 ## which a lake is.
 @export var river_deep_m := 1.2
