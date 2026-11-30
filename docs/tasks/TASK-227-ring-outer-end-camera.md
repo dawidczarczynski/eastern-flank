@@ -1,0 +1,36 @@
+# TASK-227: No end of the world at wide zoom – the ring's outer edge and the camera outside the ring
+
+- **Status**: ready
+- **Layers**: presentation (`MapBackdrop` outer ring / far plane, `CameraRig` / `CameraMath` position clamp, the dotted outlines beyond the ring)
+- **Depends on**: TASK-204
+- **Sections**: ADR 0035; TASK-204 "Implementation notes" (outer end, camera clamp); TASK-052 (backdrop ring)
+- **Model**: sonnet
+- **Tags**: battle-look
+
+## Goal
+
+At the widest zoom the landscape fades into the haze in every direction; the player never sees the ring's rectangle, the bare water plane or stray outlines beyond it.
+
+## Acceptance criteria (testable)
+
+- [ ] At zoom 24 over a corner and at the widest zoom (46) looking outwards over the NE / SW corners: no soft rectangular edge of the ring – a cheap far landscape (low-poly terrain + colour, no vegetation) or haze reaches the horizon. Screenshots vs TASK-204 `after_*`.
+- [ ] At 46 looking inwards over the SE corner (`after_inward_46.png` case): the camera *position* stays over landscape (clamp the position to the ring, or the far landscape covers it); no V-shaped ring corner, no hazed water plane in the foreground. Test in `CameraMath` for the position clamp at all yaws.
+- [ ] The white dotted outlines beyond the ring at 46 (pre-existing, `before_ne_46.png`) found and removed or hidden.
+- [ ] Cost: frame Δ ≤ 0.3 ms at 24 / 46, build ≤ 0.2 s.
+
+## Playtest (for the human)
+
+1. Battle on Suwałki, zoom out fully, rotate around each corner, look outwards and inwards.
+2. Expect: land fading into haze everywhere, no rectangle edge, no water plane, no dotted lines.
+
+## Player manual
+
+none
+
+## Out of scope
+
+- Widening the full-detail ring.
+
+## Implementation notes
+
+_Filled in by the agent when done._
