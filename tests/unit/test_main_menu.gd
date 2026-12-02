@@ -74,10 +74,11 @@ func test_scene_targets_exist() -> void:
 	)
 
 
-func test_selecting_a_scenario_updates_the_preview_and_start_stores_the_choice() -> void:
+func test_the_menu_offers_only_the_suwalki_battle_and_start_stores_the_choice() -> void:
 	BattleOptions.menu_choice = ""
-	assert_eq(_menu.selected_scenario(), "default_battle")
-	assert_eq(_menu.scenario_button("default_battle").text, "IRON SHORE")
+	assert_eq(BattleOptions.LABELS.keys(), ["suwalki_battle"])
+	assert_eq(_menu.selected_scenario(), "suwalki_battle", "the default battle is not offered")
+	assert_eq(_menu.scenario_button("suwalki_battle").text, "SZURPIŁY LAKES")
 	_menu.scenario_button("suwalki_battle").pressed.emit()
 	assert_eq(_menu.selected_scenario(), "suwalki_battle")
 	assert_eq(_menu.preview().scenario(), "suwalki_battle")

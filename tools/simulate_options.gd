@@ -1,7 +1,7 @@
 extends RefCounted
 ## Pure argument parsing for tools/simulate.gd (no engine state, tested headless).
 ## Usage: SimulateOptions.parse(["100", "--seed=5", "--max-turns=30", "--factions=russia,poland",
-##                               "--scenario=objective_battle", "--verbose"])
+##                               "--scenario=suwalki_battle", "--verbose"])
 ## -> {"count", "seed", "max_turns", "factions", "scenario", "verbose", "error"}; "error" is "" on
 ## success. "--factions=<p0>,<p1>" takes exactly two known faction ids (FactionRegistry);
 ## "--scenario=<name>" one of Scenario.NAMES or Scenario.SIMULATION_NAMES (default

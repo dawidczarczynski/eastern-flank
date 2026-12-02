@@ -99,8 +99,10 @@ func test_report_mentions_missions_used() -> void:
 	assert_eq(FireSupportModel.report_text(state, 0, 2), "FIRE SUPPORT USED 1")
 
 
-func test_fire_support_battle_gives_both_sides_missions() -> void:
-	var state := Scenario.build("fire_support_battle", 3, FactionRegistry.DEFAULT_IDS)
-	assert_eq(state.fire_support_left, [2, 2] as Array[int])
+func test_setup_fire_support_gives_both_sides_missions() -> void:
+	var setup := Scenario.default_battle_setup(3)
+	for side in setup.conditions:
+		side.fire_support = 2
+	assert_eq(Scenario.from_setup(setup).fire_support_left, [2, 2] as Array[int])
 	var plain := Scenario.default_battle(3)
-	assert_eq(plain.fire_support_left, [0, 0] as Array[int], "other scenarios stay unchanged")
+	assert_eq(plain.fire_support_left, [0, 0] as Array[int], "no missions by default")

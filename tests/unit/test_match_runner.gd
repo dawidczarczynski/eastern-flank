@@ -73,20 +73,6 @@ func test_play_uses_the_given_factions() -> void:
 	assert_eq(MatchRunner.play(7, 1)["factions"], FactionRegistry.DEFAULT_IDS)
 
 
-func test_objective_battle_ends_by_the_rules_within_the_turn_limit() -> void:
-	for seed_value: int in [1, 2, 3]:
-		var r := MatchRunner.play(seed_value, 50, FactionRegistry.DEFAULT_IDS, "objective_battle")
-		assert_eq(r["scenario"], "objective_battle")
-		assert_true(r["result"] == "victory" or r["result"] == "draw", str(r))
-		assert_true(r["turns"] <= 8, str(r))
-		assert_true(
-			r["reason"] in ["objective_taken", "turn_limit", "eliminated", "enemy_destroyed"]
-		)
-		if r["result"] == "draw":
-			assert_eq(r["winner"], -1)
-			assert_eq(r["reason"], "turn_limit")
-
-
 func test_unknown_scenario_is_an_error() -> void:
 	# Expected engine output: none – Scenario.build returns null for an unknown name.
 	assert_eq(MatchRunner.play(1, 5, FactionRegistry.DEFAULT_IDS, "atlantis")["result"], "error")

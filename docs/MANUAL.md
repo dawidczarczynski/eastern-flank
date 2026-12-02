@@ -8,7 +8,7 @@ Eastern Flank is a turn-based tactical battle on a hex map. You command **Poland
 
 The two sides field different, real-world equipment with its own stats: Poland has fewer but stronger units, Russia has more of them. Both sides follow exactly the same rules. You and the opponent take turns moving and attacking.
 
-**Goal:** every battle has its own victory conditions and may have a turn limit (see section 8). In the normal battle the goal is to destroy every enemy unit: the last side with units left on the map wins, and there is no turn limit. A second, objective battle (a debug option for now) is about taking and holding two marked hexes within 8 turns.
+**Goal:** every battle has its own victory conditions and may have a turn limit (see section 8). In the Szurpiły Lakes scenario the goal is to destroy every enemy unit: the last side with units left on the map wins, and there is no turn limit. Battles fought from the operational map can also be about taking and holding marked hexes within a turn limit.
 
 The game opens in a main menu, where you start the battle, pick the scenario, change the settings (language, sound) or browse the units in the unit catalog (see section 12).
 
@@ -35,11 +35,11 @@ The game opens in a main menu, where you start the battle, pick the scenario, ch
 
 At the start of a side's turn, all of its units get their full movement points back and may attack again. Points you don't use are not saved for later.
 
-The normal battle has no turn limit. A battle with a turn limit (such as the objective battle, limit 8) ends after the last side – Russia – finishes its turn of the final turn; see section 8.
+The Szurpiły Lakes scenario has no turn limit. A battle with a turn limit ends after the last side – Russia – finishes its turn of the final turn; see section 8.
 
 ### Command points
 
-Some scenario battles limit how many units each side can command per turn. The normal battle and the objective battle have **no limit**: every unit can act every turn, and so does every battle that starts from the operation (there the formation commander commands, not the staff – the command network limits your orders on the staff map instead, see Operation).
+A battle can limit how many units each side can command per turn. The Szurpiły Lakes scenario has **no limit**: every unit can act every turn, and so does every battle that starts from the operation (there the formation commander commands, not the staff – the command network limits your orders on the staff map instead, see Operation).
 
 - In a limited battle a side gets **N command points** at the start of each of its turns (unused points are not saved).
 - A unit's **first move or attack of the turn costs 1 point** – it "activates" the unit. Everything else that unit does this turn (further moves, its attack) is free.
@@ -47,11 +47,8 @@ Some scenario battles limit how many units each side can command per turn. The n
 - With 0 points left, a unit that has not acted yet this turn can't move or attack; trying it shows "NO COMMAND POINTS LEFT THIS TURN". Units already activated keep acting normally.
 - The turn bar shows the points left, e.g. `C2 1/2` (see Screen).
 - In a battle fought from the operational map the points come from the battle conditions (see Contact).
-- To try it, start the game with `--scenario=command_points_battle` (for example `tools/run.sh --scenario=command_points_battle`), then pick **Start scenario** and **Start** (the option preselects its entry): the normal battle with **N = 2** for both sides. It is a test battle; later, an operation's battle conditions will set N.
 
 ### Fire support
-
-To try fire support without an operation, pick **Fire support battle** in the scenario list (or start with `--scenario=fire_support_battle`): both sides have 2 missions.
 
 In a battle fought from the operational map each side has a number of fire-support missions (shown in the contact notice). Scenario battles have none, and then the button is hidden.
 
@@ -102,7 +99,7 @@ The units themselves wear their army's camouflage: Polish vehicles and soldiers 
 - **Roads**: moving along a road from one hex into the next costs **1**, whatever the terrain of the next hex – a road through a forest or over a hill is as fast as open ground. It only counts *along* the road: a road in the neighbouring hex does not help, and a road does not let you enter water.
 - **Rivers**: entering a hex with a river costs **1 more** than its terrain (plains 2, forest or marsh 3). There is no extra cost where a road crosses the river – a bridge. Leaving a river hex is free. You can move along a river, but you pay the +1 for every river hex you enter.
 - The most expensive step is 3 (forest or marsh with a river), so every unit can always enter any hex that is not water from a full move.
-- Fields, villages, marshes, roads and rivers appear only on **real-terrain maps** (below); the normal battle has none of them.
+- Fields, villages, marshes, roads and rivers appear only on **real-terrain maps** (below).
 - Every tile also has an **elevation**, shown in metres in the terrain panel. Elevation has **no effect on the rules** yet; only the terrain type matters.
 
 ### Maps from real terrain
@@ -206,14 +203,14 @@ Remember that a unit's HP differ too: the Abrams and the squads have 10 HP, the 
 
 ## 8. Victory and defeat
 
-Each battle sets its own victory conditions and, optionally, a turn limit. The game has two battles: the **normal battle** (the Iron Shore scenario) and the **objective battle**.
+Each battle sets its own victory conditions and, optionally, a turn limit. The Szurpiły Lakes scenario uses only **eliminate the enemy** and has no turn limit; battles fought from the operational map set their own objectives and turn limit (see Contact).
 
 ### Ways to win
 
-- **Eliminate the enemy**: as soon as one side has no units left, the other side wins at once. This can also happen through a counterattack. Both battles have this condition for both sides.
+- **Eliminate the enemy**: as soon as one side has no units left, the other side wins at once. This can also happen through a counterattack. Every battle has this condition for both sides.
 - **Take the objectives**: if, when you **end your own turn**, one of your units stands on **every** objective hex of the condition, you win at once. It has to be all of them at the same moment, and it is checked only at the end of your own turn – not during it and not during the enemy's turn.
 - **Hold the objectives**: when the turn limit is reached, a side whose condition is to hold the objective hexes wins if it **holds** all of them at that moment (see "Holding a hex" below). Nobody needs to be standing on them.
-- **Destroy a share of the enemy**: a battle can also be won at once by destroying a set share of the enemy's starting total HP (e.g. half). Neither of the current battles uses this condition.
+- **Destroy a share of the enemy**: a battle can also be won at once by destroying a set share of the enemy's starting total HP (e.g. half). A battle uses it only when its conditions say so.
 
 ### Holding a hex
 
@@ -226,16 +223,7 @@ Each battle sets its own victory conditions and, optionally, a turn limit. The g
 
 - With a turn limit, the battle ends when the last side (Russia) finishes its turn of the final turn. Poland therefore gets its last turn first, then Russia gets its last turn.
 - At that moment, if exactly one side meets its hold condition, it wins. Otherwise the battle is a **draw**.
-- The normal battle has no turn limit, so it can't end in a draw.
-
-### The objective battle
-
-- Same map, armies and starting positions as the normal battle, with a **turn limit of 8**.
-- Two **objective hexes** lie on Russia's side of the river, just past its two fords. **Russia holds both** at the start.
-- **Poland (you)** wins by having units standing on **both** objective hexes at the end of one of your turns, or by eliminating every Russian unit.
-- **Russia** wins by still holding **both** hexes when turn 8 ends, or by eliminating every Polish unit.
-- Anything else when turn 8 ends – for example Poland has taken one hex, or holds both but no longer stands on both – is a **draw**.
-- To play it, start the game with `--scenario=objective_battle` (for example `tools/run_windows.sh --scenario=objective_battle` or `tools/run.sh --scenario=objective_battle`), then pick **Start scenario** and **Start** (the option preselects its entry). Without the option you get the normal battle.
+- A battle without a turn limit (such as Szurpiły Lakes) can't end in a draw.
 
 ### The end of the battle
 
@@ -255,7 +243,7 @@ Each battle sets its own victory conditions and, optionally, a turn limit. The g
 
 Russia is played by a simple computer opponent that follows the same rules as you. Each turn, every one of its units moves towards the nearest of your units and then attacks, if any of your units is in its range. It picks the attack with the best expected result: the average damage it deals, plus a bonus for the chance to destroy the target, minus the average damage it expects to take back in the counterattack. If two attacks are equally good, it attacks the unit with fewer HP. It always attacks when it can, even when the counterattack is expected to hurt more. Its rocket artillery tries to stay at its full range from your nearest unit (5 hexes for the Uragan), so it can fire without being hit back.
 
-In the objective battle it also minds the objective hexes: a unit standing on one stays there (it still attacks whatever it can reach), and a unit whose nearest objective hex without a Russian unit on it is no farther away than your nearest unit heads for that hex instead of for you.
+In a battle with objective hexes it also minds them: a unit standing on one stays there (it still attacks whatever it can reach), and a unit whose nearest objective hex without a Russian unit on it is no farther away than your nearest unit heads for that hex instead of for you.
 
 In a battle with command points it spends its points on its most valuable actions first: attacks (above all ones whose average damage would destroy a unit) before moves.
 
@@ -328,7 +316,7 @@ In a battle with command points it spends its points on its most valuable action
 The game opens in the main menu with five buttons. Every other screen has a **‹ Back** button, and Esc does the same.
 
 - **Continue** (top) loads the saved operation (see **Saving** in section 12b). It is greyed out until you have saved one.
-- **Start scenario** opens the scenario screen: the available battles (Iron Shore, Objective battle, Command points battle, Szurpiły Lakes) are listed on the left, and a flat map preview of the selected one (terrain, roads, rivers, and a dot per starting unit) is shown on the right. **Start** starts the selected battle; **Back** returns to the main menu. There is no way back to the menu from a battle; restart the game for that.
+- **Start scenario** opens the scenario screen: the available battle (Szurpiły Lakes, on real terrain of the Suwałki region) is listed on the left, and a flat map preview of the selected one (terrain, roads, rivers, and a dot per starting unit) is shown on the right. **Start** starts the selected battle; **Back** returns to the main menu. There is no way back to the menu from a battle; restart the game for that.
 - **Operation** opens the operational map (section 12b).
 - **Unit catalog** opens a viewer where you can look at every unit in the game.
 - **Settings** opens the settings screen:

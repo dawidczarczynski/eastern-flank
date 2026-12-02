@@ -1,27 +1,7 @@
 extends TestCase
-## Command points in scenarios, replays and the AI (TASK-091); the rules are in test_command_points.
+## Command points in battle setups and the AI (TASK-091); the rules are in test_command_points.
 
 const Fixtures := preload("res://tests/fixtures.gd")
-
-
-func test_command_points_scenario_has_two_points_for_both_players() -> void:
-	var game := Scenario.command_points_battle(12345)
-	assert_eq(game.command_points_per_turn, [2, 2] as Array[int])
-	assert_eq(game.command_points, 2)
-	assert_eq(Scenario.NAMES.has("command_points_battle"), true)
-	assert_eq(
-		Scenario.build("command_points_battle", 5, FactionRegistry.DEFAULT_IDS).command_points, 2
-	)
-
-
-func test_command_points_scenario_is_the_default_battle_with_conditions() -> void:
-	var setup := Scenario.command_points_battle_setup(7)
-	var plain := Scenario.default_battle_setup(7).to_dict()
-	var dict := setup.to_dict()
-	assert_eq((dict["conditions"] as Array)[0]["command_points"], 2)
-	dict.erase("conditions")
-	plain.erase("conditions")
-	assert_eq(dict, plain)
 
 
 func test_from_setup_reads_command_points_and_default_is_unlimited() -> void:
@@ -73,20 +53,3 @@ func test_ai_prefers_a_kill_and_spends_no_more_than_it_has() -> void:
 	assert_eq(healthy.hp, 10)
 	assert_true(killer.activated)
 	assert_false(first.activated)
-
-
-func test_command_points_match_survives_a_replay() -> void:
-	var game := Scenario.command_points_battle(12345)
-	var played := GameSimulation.new(game)
-	var ai := AiPlayer.new()
-	while not game.is_over() and game.turn <= 30:
-		ai.take_turn(played)
-	assert_true(played.history.size() > 0)
-	var record := MatchRecord.from_json(
-		MatchRecord.from_simulation(played, 12345, "command_points_battle").to_json()
-	)
-	var replay := Replay.run(record)
-	assert_true(replay["ok"], str(replay))
-	var replayed := (replay["simulation"] as GameSimulation).state
-	assert_eq(replayed.snapshot(), game.snapshot())
-	assert_eq(replayed.command_points_per_turn, [2, 2] as Array[int])

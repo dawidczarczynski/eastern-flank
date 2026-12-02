@@ -7,8 +7,8 @@ func test_no_option_gives_the_default_battle() -> void:
 
 
 func test_known_scenario_is_picked() -> void:
-	var args := PackedStringArray(["--quality=high", "--scenario=objective_battle"])
-	assert_eq(BattleOptions.scenario_name(args), "objective_battle")
+	var args := PackedStringArray(["--quality=high", "--scenario=suwalki_battle"])
+	assert_eq(BattleOptions.scenario_name(args), "suwalki_battle")
 
 
 func test_unknown_scenario_falls_back_to_the_default() -> void:

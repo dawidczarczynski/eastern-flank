@@ -1,16 +1,13 @@
 class_name BattleOptions
 extends RefCounted
 ## Debug options of the battle scene read from the user command line (after `--`), e.g.
-## `tools/run.sh --scenario=objective_battle` (TASK-088). Pure parsing, no scene access.
+## `tools/run.sh --scenario=suwalki_battle` (TASK-088). Pure parsing, no scene access.
 
 const SCENARIO_PREFIX := "--scenario="
 const DEFAULT_SCENARIO := "default_battle"
-## Menu label (translation key) of each scenario in Scenario.NAMES.
+## Scenarios the main menu offers, with their label (translation key); the other Scenario.NAMES
+## are for the dev tools only.
 const LABELS := {
-	"default_battle": "Iron Shore",
-	"objective_battle": "Objective battle",
-	"command_points_battle": "Command points battle",
-	"fire_support_battle": "Fire support battle",
 	"suwalki_battle": "Szurpily Lakes",
 }
 

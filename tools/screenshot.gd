@@ -428,8 +428,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## (TASK-089b target tag and unit ring, see _apply_target_state) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## SCREENSHOT_SCENARIO=<one of Scenario.NAMES> starts that scenario (like the game's
-## `--scenario=` user argument), e.g. the TASK-088 objective markers and turn
-## limit: SCREENSHOT_SCENARIO=objective_battle tools/screenshot.sh .screenshots/objectives.png
+## `--scenario=` user argument), e.g. the real-terrain battle:
+## SCREENSHOT_SCENARIO=suwalki_battle tools/screenshot.sh .screenshots/suwalki.png
 ## SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN=<col>:<row> renders the devtools terrain
 ## viewer at that operational hex; SCREENSHOT_SCENE=staff_map SCREENSHOT_TERRAIN=1 its picker.
 ## SCREENSHOT_SCENE=menu SCREENSHOT_MENU_PAGE=<page> opens that menu page (devtools: a debug menu).

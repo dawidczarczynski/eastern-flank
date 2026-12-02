@@ -64,9 +64,9 @@ func test_scenario_defaults_to_the_default_battle() -> void:
 
 
 func test_scenario_option() -> void:
-	var o := SimulateOptions.parse(PackedStringArray(["10", "--scenario=objective_battle"]))
+	var o := SimulateOptions.parse(PackedStringArray(["10", "--scenario=suwalki_battle"]))
 	assert_eq(o["error"], "")
-	assert_eq(o["scenario"], "objective_battle")
+	assert_eq(o["scenario"], "suwalki_battle")
 	for bad in ["--scenario=atlantis", "--scenario="]:
 		assert_eq(
 			SimulateOptions.parse(PackedStringArray(["10", bad]))["error"], "invalid_scenario", bad

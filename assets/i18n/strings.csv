@@ -99,8 +99,6 @@ Start,Start,Start
 Settings,Settings,Ustawienia
 Language,Language,Język
 Scenario,Scenario,Scenariusz
-Objective battle,Objective battle,Bitwa o cele
-Command points battle,Command points battle,Bitwa z punktami dowodzenia
 Unit catalog,Unit catalog,Katalog jednostek
 Back,Back,Wstecz
 Faction,Faction,Frakcja
@@ -796,7 +794,6 @@ TIP_FIRE_SUPPORT,"Calls an off-map artillery or air mission on a visible enemy c
 ORDERS LEFT %d / %d,ORDERS LEFT %d / %d,POZOSTAŁE ROZKAZY %d / %d
 %s IS ORDERED HERE – THE SECOND TO ARRIVE IS HALTED,%s IS ORDERED HERE – THE SECOND TO ARRIVE IS HALTED,"%s MA TU ROZKAZ – DRUGI, KTÓRY DOTRZE, ZOSTANIE ZATRZYMANY"
 ORDER_REJECTED_NO_ORDERS_LEFT,No orders left this turn.,Brak rozkazów w tej turze.
-Fire support battle,Fire support battle,Bitwa z wsparciem ogniowym
 HEALTH,HEALTH,ZDROWIE
 STATUS,STATUS,STAN
 UNIT_STRIP_READY,READY,GOTOWA

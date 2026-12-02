@@ -46,8 +46,7 @@ def factions(root: Path = REPO_ROOT) -> List[str]:
 
 
 def scenarios(root: Path = REPO_ROOT) -> List[str]:
-    """Scenario.NAMES from src/core/scenario.gd – the names Scenario.build accepts (not every scenario has
-    a data/scenarios/ resource, e.g. command_points_battle)."""
+    """Scenario.NAMES from src/core/scenario.gd – the battle scenarios Scenario.build accepts."""
     source = (root / "src" / "core" / "scenario.gd").read_text(encoding="utf-8")
     match = re.search(r"^const NAMES: Array\[String\] = \[(.*?)\]", source, re.M | re.S)
     return re.findall(r'"([^"]+)"', match.group(1)) if match else ["default_battle"]

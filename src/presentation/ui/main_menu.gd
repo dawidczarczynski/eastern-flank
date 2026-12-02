@@ -330,7 +330,7 @@ func _build_scenarios(column: VBoxContainer) -> void:
 	list.custom_minimum_size = Vector2(BUTTON_WIDTH, 0)
 	row.add_child(list)
 	var group := ButtonGroup.new()
-	for scenario_name in Scenario.NAMES:
+	for scenario_name: String in BattleOptions.LABELS:
 		var b := MenuStyle.plate("", true)
 		b.button_group = group
 		b.pressed.connect(_select_scenario.bind(scenario_name))
@@ -344,6 +344,8 @@ func _build_scenarios(column: VBoxContainer) -> void:
 	column.add_child(buttons)
 	_scenario_back = _add_button(buttons, show_page.bind("main"))
 	_begin = _add_button(buttons, _on_begin_pressed)
+	if not BattleOptions.LABELS.has(_scenario_name):  # e.g. `--scenario=default_battle`
+		_scenario_name = BattleOptions.LABELS.keys()[0]
 	_select_scenario(_scenario_name)
 
 

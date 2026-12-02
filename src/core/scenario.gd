@@ -13,14 +13,10 @@ const BACK_SLOTS := [[0, [5, 3, 7]], [MAP_WIDTH - 1, [4, 2, 6]]]
 const RIVER_COLUMNS := [6, 5, 5, 5, 6, 6, 6, 5, 5, 5]
 const RIVER_FORDS := [2, 7]
 const OPERATION_NAME := "Iron Shore"
-## Scenario names a MatchRecord can name (Scenario.build).
-const NAMES: Array[String] = [
-	"default_battle",
-	"objective_battle",
-	"command_points_battle",
-	"fire_support_battle",
-	"suwalki_battle",
-]
+## Scenario names the battle scene and a MatchRecord can name (Scenario.build). The main menu
+## offers only those with a BattleOptions.LABELS entry; default_battle (the generated river map)
+## stays for the dev tools, AI simulations, replays and tests.
+const NAMES: Array[String] = ["default_battle", "suwalki_battle"]
 ## Headless-only scenarios (AI-vs-AI simulation, tools/simulate.sh), not offered in the menu.
 const SIMULATION_NAMES: Array[String] = ["contact_battle"]
 ## The default contact battle (TASK-170b): each faction's battalion (CONTACT_FORMATIONS) meets
@@ -37,12 +33,6 @@ const CONTACT_FORMATIONS := {
 	&"poland": preload("res://data/formations/pl_mech_battalion.tres"),
 	&"russia": preload("res://data/formations/ru_motor_rifle_battalion.tres"),
 }
-## Fire-support missions of both players in the fire support test battle (TASK-099b).
-const FIRE_SUPPORT_BATTLE_MISSIONS := 2
-## Command points per turn of both players in the command points test battle (TASK-091).
-const COMMAND_POINTS_BATTLE_POINTS := 2
-## Objectives of the objective test battle (TASK-088).
-const OBJECTIVE_BATTLE_OBJECTIVES := preload("res://data/scenarios/objective_battle.tres")
 ## Real-terrain sample battle (TASK-087): the map imported from the Suwalki Lakeland around
 ## Szurpily (data/maps/suwalki.tres), deployment columns counted from the west / east map edge.
 const SUWALKI_MAP_ID := &"suwalki"
@@ -56,12 +46,6 @@ static func build(scenario_name: String, seed_value: int, factions: Array[String
 	match scenario_name:
 		"default_battle":
 			return default_battle(seed_value, factions)
-		"objective_battle":
-			return objective_battle(seed_value, factions)
-		"command_points_battle":
-			return command_points_battle(seed_value, factions)
-		"fire_support_battle":
-			return fire_support_battle(seed_value, factions)
 		"suwalki_battle":
 			return suwalki_battle(seed_value, factions)
 		"contact_battle":
@@ -104,42 +88,6 @@ static func default_battle(
 	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
 ) -> GameState:
 	return from_setup(default_battle_setup(seed_value, factions))
-
-
-## Objective test battle: the default battle with the objectives of
-## data/scenarios/objective_battle.tres (two east-bank hexes behind the fords held by player 1,
-## player 0 must take both, player 1 holds them at the turn limit of 8, eliminate for both).
-static func objective_battle(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> GameState:
-	return from_setup(objective_battle_setup(seed_value, factions))
-
-
-## Fire support test battle (TASK-099b): the default battle where each player has
-## FIRE_SUPPORT_BATTLE_MISSIONS fire-support missions, so the button can be tried without an
-## operation (whose airfields the strikes keep destroying).
-static func fire_support_battle(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> GameState:
-	return from_setup(fire_support_battle_setup(seed_value, factions))
-
-
-## fire_support_battle as a BattleSetup.
-static func fire_support_battle_setup(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> BattleSetup:
-	var setup := default_battle_setup(seed_value, factions)
-	for side in setup.conditions:
-		side.fire_support = FIRE_SUPPORT_BATTLE_MISSIONS
-	return setup
-
-
-## Command points test battle: the default battle where each player has
-## COMMAND_POINTS_BATTLE_POINTS command points per turn (only that many companies can act).
-static func command_points_battle(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> GameState:
-	return from_setup(command_points_battle_setup(seed_value, factions))
 
 
 ## Real-terrain sample battle: `from_setup(suwalki_battle_setup(seed_value, factions))`.
@@ -213,25 +161,6 @@ static func _deployment_tiles(
 	for entry: Array in keyed:
 		result.append(entry[4])
 	return result
-
-
-## command_points_battle as a BattleSetup.
-static func command_points_battle_setup(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> BattleSetup:
-	var setup := default_battle_setup(seed_value, factions)
-	for side in setup.conditions:
-		side.command_points = COMMAND_POINTS_BATTLE_POINTS
-	return setup
-
-
-## objective_battle as a BattleSetup; its objectives are a fresh copy of the resource.
-static func objective_battle_setup(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> BattleSetup:
-	var setup := default_battle_setup(seed_value, factions)
-	setup.objectives = BattleObjectives.from_dict(OBJECTIVE_BATTLE_OBJECTIVES.to_dict())
-	return setup
 
 
 ## The default battle as a BattleSetup (ADR 0015); objectives = default_objectives().
