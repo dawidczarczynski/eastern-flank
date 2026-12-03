@@ -121,11 +121,15 @@ static func build_stress(battle: Node, view: Dictionary) -> String:
 		)
 	var stress: Dictionary = view["stress"]
 	var center: Array = stress["center"]
+	var wrecks := int(stress["wrecks"])
+	var wrecks_override := OS.get_environment("SCREENSHOT_STRESS_WRECKS")  # TASK-233 scaling runs
+	if wrecks_override.is_valid_int():
+		wrecks = wrecks_override.to_int()
 	var built: Dictionary = battle.call(
 		"debug_stress",
 		Vector2(float(center[0]), float(center[1])),
 		int(stress["units"]),
-		int(stress["wrecks"]),
+		wrecks,
 		int(stress["craters"]),
 		int(stress["burns"])
 	)

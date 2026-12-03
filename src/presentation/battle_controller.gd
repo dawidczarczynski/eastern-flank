@@ -616,6 +616,8 @@ func _create_unit_view(unit: Unit) -> void:
 	var view := UnitView.new()
 	_units_root.add_child(view)
 	view.quality = quality
+	view.light_pool = _wrecks.light_pool()
+	view.motion_pool = _wrecks.motion_pool()
 	view.terrain_at = _terrain_at
 	view.setup(
 		unit,
@@ -1556,6 +1558,7 @@ func debug_wreck_demo(unit_id: int) -> void:
 	wreck.process_mode = Node.PROCESS_MODE_ALWAYS  # the screenshot tool pauses the scene
 	view.queue_free()
 	_burn_ground(1, view.global_position, false)
+	_wrecks.settle()
 
 
 ## Frame-suite hook (tools/perf_suite.gd, view "stress", TASK-230): a crowded battlefield around
@@ -1584,6 +1587,7 @@ func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns:
 		_burn_ground(serial, view.global_position, false)
 		view.queue_free()
 		wreck_count += 1
+	_wrecks.settle()
 	var marks: Array[Dictionary] = []
 	var crater_count := 0
 	for strike: Vector2 in plan["strikes"]:
@@ -1628,6 +1632,8 @@ func _stress_view(entry: Dictionary, serial: int, vehicle: bool) -> UnitView:
 	var view := UnitView.new()
 	_units_root.add_child(view)
 	view.quality = quality
+	view.light_pool = _wrecks.light_pool()
+	view.motion_pool = _wrecks.motion_pool()
 	view.terrain_at = _terrain_at
 	view.setup(
 		unit,

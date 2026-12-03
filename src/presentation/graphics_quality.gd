@@ -119,7 +119,7 @@ static func features(
 
 
 static func _base_features(high: bool) -> Dictionary:
-	return {
+	var result := {
 		"ssao": high,
 		"ssil": high,
 		"ssr": high,
@@ -193,6 +193,13 @@ static func _base_features(high: bool) -> Dictionary:
 		# the sky-only look.
 		"water_reflections": high,
 	}
+	# Pooled wreck / motion effects (TASK-233, ADR 0036 decision 3): pool sizes and ranges come
+	# from FxBudget.DEFAULTS (one source of truth, see there); LOW has no particles and keeps two
+	# fire / death-flash lights.
+	result.merge(FxBudget.DEFAULTS)
+	if not high:
+		result["fire_lights_max"] = 2
+	return result
 
 
 ## LOW forces all four off. HIGH enables SSAO and leaves ssil/ssr/glow to the resource

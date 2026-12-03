@@ -102,17 +102,8 @@ static func puff_emitter(config: Dictionary) -> GPUParticles3D:
 	particles.visibility_aabb = AABB(Vector3.ONE * -CULL_EXTENT, Vector3.ONE * CULL_EXTENT * 2.0)
 	var process := ShaderMaterial.new()
 	process.shader = PUFF_PROCESS_SHADER
-	for key: String in ["drag", "rise", "wind", "size_start", "size_end", "grow"]:
-		process.set_shader_parameter(key, config[key])
-	process.set_shader_parameter("gravity", config.get("gravity", 0.0))
-	process.set_shader_parameter("emit_direction", config.get("direction", Vector3.UP))
-	process.set_shader_parameter("emit_spread", config.get("spread", 0.0))
-	process.set_shader_parameter("emit_speed", config.get("speed", Vector2.ZERO))
-	process.set_shader_parameter("emit_jitter", config.get("jitter", 0.0))
-	process.set_shader_parameter("emit_tint", config.get("tint", Color.WHITE))
-	process.set_shader_parameter("emit_size", config.get("size", Vector2.ONE))
-	process.set_shader_parameter("emit_life", config.get("life", Vector2.ONE))
 	particles.process_material = process
+	puff_configure(particles, config)
 	var look: String = config.get("look", "")
 	if look != "" and _puff_draws.has(look):
 		particles.draw_pass_1 = _puff_draws[look]
@@ -128,6 +119,22 @@ static func puff_emitter(config: Dictionary) -> GPUParticles3D:
 	if look != "":
 		_puff_draws[look] = quad
 	return particles
+
+
+## Sets the per-vehicle values of a `puff_emitter` from `config` (the keys puff_emitter reads):
+## a pooled emitter (MotionFxPool) is configured again for each vehicle it is lent to.
+static func puff_configure(particles: GPUParticles3D, config: Dictionary) -> void:
+	var process := particles.process_material as ShaderMaterial
+	for key: String in ["drag", "rise", "wind", "size_start", "size_end", "grow"]:
+		process.set_shader_parameter(key, config[key])
+	process.set_shader_parameter("gravity", config.get("gravity", 0.0))
+	process.set_shader_parameter("emit_direction", config.get("direction", Vector3.UP))
+	process.set_shader_parameter("emit_spread", config.get("spread", 0.0))
+	process.set_shader_parameter("emit_speed", config.get("speed", Vector2.ZERO))
+	process.set_shader_parameter("emit_jitter", config.get("jitter", 0.0))
+	process.set_shader_parameter("emit_tint", config.get("tint", Color.WHITE))
+	process.set_shader_parameter("emit_size", config.get("size", Vector2.ONE))
+	process.set_shader_parameter("emit_life", config.get("life", Vector2.ONE))
 
 
 ## Changes the colour new puffs of a `puff_emitter` get (those in the air keep theirs).

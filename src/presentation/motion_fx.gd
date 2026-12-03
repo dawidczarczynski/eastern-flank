@@ -54,13 +54,31 @@ var _dust: Array[GPUParticles3D] = []
 var _exhaust: GPUParticles3D
 var _tint := Color(0, 0, 0, 0)
 var _dust_factor := 1.0
+# Pooled mode (TASK-233): no nodes of its own; a MotionFxPool lends a set of emitters while the
+# vehicle moves and is near the camera.
+var _pool: MotionFxPool
+var _root: Node3D
+var _moving := false
+var _set: Dictionary = {}  # the leased emitter set, empty = none
+var _dust_config: Dictionary = {}
+var _exhaust_config: Dictionary = {}
+var _dust_local: Array[Vector3] = []
+var _exhaust_local := Vector3.ZERO
 
 
 ## Builds the emitters under `root` (the model root, facing +X); `model` is the "Model" child
 ## whose `Exhaust` / `Dust_L` / `Dust_R` anchors are used when present. `wind` is the world
 ## drift direction (XZ) of the clouds, ZERO without wind.
-func setup(root: Node3D, model: Node3D, unit_class_id: StringName, wind := Vector2.ZERO) -> void:
+func setup(
+	root: Node3D,
+	model: Node3D,
+	unit_class_id: StringName,
+	wind := Vector2.ZERO,
+	pool: MotionFxPool = null
+) -> void:
 	unit_class = unit_class_id
+	_pool = pool
+	_root = root
 	var bounds := model_bounds(model)
 	var model_scale := model.scale.x
 	var size_factor := (
@@ -70,6 +88,37 @@ func setup(root: Node3D, model: Node3D, unit_class_id: StringName, wind := Vecto
 	)
 	var rear := bounds.position.x
 	var side_offset := bounds.size.z * DUST_SIDE
+	var configs := configs_for(size_factor, wind)
+	_dust_config = configs["dust"]
+	_exhaust_config = configs["exhaust"]
+	var feet := bounds.position.y
+	for side in [["Dust_L", -1.0], ["Dust_R", 1.0]]:
+		var anchor := model.get_node_or_null(side[0] as String) as Node3D
+		var local := Vector3(rear, feet, side[1] * side_offset)
+		var at := model.transform * anchor.position if anchor != null else local * model_scale
+		_dust_local.append(at)
+		if _pool == null:
+			var dust := ParticleFx.puff_emitter(_dust_config)
+			dust.name = side[0]
+			dust.position = at
+			root.add_child(dust)
+			_dust.append(dust)
+	var exhaust_anchor := model.get_node_or_null("Exhaust") as Node3D
+	if exhaust_anchor != null:
+		_exhaust_local = model.transform * exhaust_anchor.position
+	else:
+		var y := bounds.position.y + bounds.size.y * EXHAUST_HEIGHT
+		_exhaust_local = Vector3(rear, y, 0.0) * model_scale
+	if _pool == null:
+		_exhaust = ParticleFx.puff_emitter(_exhaust_config)
+		_exhaust.name = "Exhaust"
+		_exhaust.position = _exhaust_local
+		root.add_child(_exhaust)
+
+
+## The dust and exhaust emitter configs (ParticleFx.puff_emitter) of a vehicle: `size_factor`
+## scales the puffs, `wind` is the world drift (XZ).
+static func configs_for(size_factor: float, wind: Vector2) -> Dictionary:
 	var wind_push := Vector3(wind.x, 0.0, wind.y) * 0.1
 	var dust_config := {
 		"amount": DUST_MAX,
@@ -90,16 +139,6 @@ func setup(root: Node3D, model: Node3D, unit_class_id: StringName, wind := Vecto
 		"life": Vector2(0.7, 1.0),
 		"tint": Color(MotionEffects.DUST_PLAINS, DUST_ALPHA),
 	}
-	var feet := bounds.position.y
-	for side in [["Dust_L", -1.0], ["Dust_R", 1.0]]:
-		var anchor := model.get_node_or_null(side[0] as String) as Node3D
-		var local := Vector3(rear, feet, side[1] * side_offset)
-		var at := model.transform * anchor.position if anchor != null else local * model_scale
-		var dust := ParticleFx.puff_emitter(dust_config)
-		dust.name = side[0]
-		dust.position = at
-		root.add_child(dust)
-		_dust.append(dust)
 	var exhaust_config := {
 		"amount": EXHAUST_MAX,
 		"lifetime": EXHAUST_LIFETIME,
@@ -119,15 +158,7 @@ func setup(root: Node3D, model: Node3D, unit_class_id: StringName, wind := Vecto
 		"life": Vector2(0.7, 1.0),
 		"tint": EXHAUST_GREY,
 	}
-	_exhaust = ParticleFx.puff_emitter(exhaust_config)
-	_exhaust.name = "Exhaust"
-	var exhaust_anchor := model.get_node_or_null("Exhaust") as Node3D
-	if exhaust_anchor != null:
-		_exhaust.position = model.transform * exhaust_anchor.position
-	else:
-		var y := bounds.position.y + bounds.size.y * EXHAUST_HEIGHT
-		_exhaust.position = Vector3(rear, y, 0.0) * model_scale
-	root.add_child(_exhaust)
+	return {"dust": dust_config, "exhaust": exhaust_config}
 
 
 func dust_emitters() -> Array[GPUParticles3D]:
@@ -140,9 +171,13 @@ func exhaust_emitter() -> GPUParticles3D:
 
 ## A move starts: the emitters switch on (their strength follows update()).
 func begin() -> void:
+	_moving = true
+	if _pool != null:
+		_acquire()
 	for dust in _dust:
 		dust.emitting = true
-	_exhaust.emitting = true
+	if _exhaust != null:
+		_exhaust.emitting = true
 
 
 ## One animation step: `since_start` seconds into the move, ground `speed`, `heading_error`
@@ -155,6 +190,14 @@ func update(
 	terrain: int,
 	weights := PackedFloat32Array()
 ) -> void:
+	if _pool != null:
+		if _set.is_empty():
+			if not _moving or not _acquire():
+				return
+		elif not _pool.in_range(_root_position(), true):
+			_release()
+			return
+		_place()
 	var tint := MotionEffects.dust_color(terrain, weights)
 	_dust_factor = MotionEffects.dust_rate_factor(terrain, weights)
 	if tint.a > 0.0 and tint != _tint:
@@ -175,11 +218,70 @@ func update(
 
 ## The move is over: no new particles, those emitted finish their life.
 func end() -> void:
+	_moving = false
+	if _pool != null:
+		_release()
+		return
 	for dust in _dust:
 		dust.emitting = false
 		dust.amount_ratio = 0.0
 	_exhaust.emitting = false
 	_exhaust.amount_ratio = 0.0
+
+
+## Whether this vehicle holds a set of pooled emitters right now.
+func has_lease() -> bool:
+	return not _set.is_empty()
+
+
+## Pooled mode: borrows a set of emitters when the vehicle is near the camera. True on success.
+func _acquire() -> bool:
+	if not _set.is_empty():
+		return true
+	var lent := _pool.lease(_root_position())
+	if lent.is_empty():
+		return false
+	_set = lent
+	_dust.clear()
+	for dust: GPUParticles3D in lent["dust"]:
+		ParticleFx.puff_configure(dust, _dust_config)
+		_dust.append(dust)
+	_exhaust = lent["exhaust"]
+	ParticleFx.puff_configure(_exhaust, _exhaust_config)
+	_tint = Color(0, 0, 0, 0)
+	_place()
+	for dust in _dust:
+		dust.emitting = true
+	_exhaust.emitting = true
+	return true
+
+
+func _release() -> void:
+	if _set.is_empty():
+		return
+	for dust in _dust:
+		dust.emitting = false
+		dust.amount_ratio = 0.0
+	if is_instance_valid(_exhaust):
+		_exhaust.emitting = false
+		_exhaust.amount_ratio = 0.0
+	if is_instance_valid(_pool):
+		_pool.release(_set)
+	_set = {}
+	_dust.clear()
+	_exhaust = null
+
+
+func _root_position() -> Vector3:
+	return _root.global_position if _root.is_inside_tree() else _root.position
+
+
+## Puts the leased emitters where the legacy ones sit: on the model root, at their anchors.
+func _place() -> void:
+	var base := _root.global_transform if _root.is_inside_tree() else _root.transform
+	for i in _dust.size():
+		MotionFxPool.place(_dust[i], base * Transform3D(Basis.IDENTITY, _dust_local[i]))
+	MotionFxPool.place(_exhaust, base * Transform3D(Basis.IDENTITY, _exhaust_local))
 
 
 ## Bounds of all meshes below `node` in the space of `node` (its own transform excluded).

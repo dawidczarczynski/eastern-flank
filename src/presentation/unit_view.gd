@@ -6,6 +6,9 @@ extends Node3D
 
 ## Durations match EventQueue.base_duration() so the burst speed estimate stays accurate
 ## (a move lasts MoveAnimation.duration(), i.e. EventQueue.SECONDS_PER_TILE per tile).
+## The wreck death's flash sits this far above the unit's feet and comes up this fast (s).
+const FLASH_OFFSET := Vector3(0.0, 0.3, 0.0)
+const FLASH_FADE_IN := 0.04
 const HIT_DURATION := EventQueue.ATTACK_DURATION
 const HIT_SHAKE := 0.12
 const HIT_FLASH_ALPHA := 0.8
@@ -34,6 +37,10 @@ static var _flash_material: StandardMaterial3D
 
 ## Graphics quality switches (GraphicsQuality.features), set by BattleController before use.
 var quality: Dictionary = {}
+## The battle's shared effect pools (TASK-233, set by BattleController before setup; null = the
+## view owns its own light / emitters, as the tests and the catalog do).
+var light_pool: FireLightPool
+var motion_pool: MotionFxPool
 ## (x: float, z: float) -> Terrain.Type under a point, set by BattleController (dust colour).
 var terrain_at: Callable
 var unit_id: int
@@ -80,7 +87,7 @@ var _dying := false
 var _burn_meshes: Array[MeshInstance3D] = []  # camo-shaded parts that burn black (wreck death)
 var _turret: Node3D
 var _turret_rest := Transform3D.IDENTITY
-var _death_flash: OmniLight3D
+var _death_flash: OmniLight3D  # only without a light_pool
 var _launcher_pose := Vector2.ZERO  # last set_launcher_pose (traverse, elevation)
 
 
@@ -118,7 +125,7 @@ func setup(
 	if quality.get("particles", false) and MotionEffects.emits(unit.definition.unit_class):
 		_fx = MotionFx.new()
 		var wind := Wind.DIRECTION.normalized() * Wind.strength()
-		_fx.setup(model, _model, unit.definition.unit_class, wind)
+		_fx.setup(model, _model, unit.definition.unit_class, wind, motion_pool)
 
 	for marker: MeshInstance3D in [_ring, _fill]:
 		marker.top_level = true  # vertices are in world space
@@ -150,7 +157,14 @@ func refresh_label() -> void:
 	_update_label()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _fx != null:
+		_fx.end()  # a pooled vehicle gives its emitter set back, in or outside the tree
+
+
 func _exit_tree() -> void:
+	if light_pool != null and is_instance_valid(light_pool):
+		light_pool.remove_source(get_instance_id())
 	if _label != null and is_instance_valid(_label):
 		_label.queue_free()
 
@@ -576,15 +590,26 @@ func _prepare_wreck_death() -> void:
 	_turret = _model.get_node_or_null("Turret") as Node3D
 	if _turret != null:
 		_turret_rest = _turret.transform
-	_death_flash = OmniLight3D.new()
-	_death_flash.light_color = WreckPlan.FLASH_COLOR
-	_death_flash.omni_range = WreckPlan.FLASH_RANGE
-	_death_flash.light_energy = WreckPlan.FLASH_ENERGY
-	_death_flash.shadow_enabled = false
-	_death_flash.position = Vector3(0.0, 0.3, 0.0)
-	add_child(_death_flash)
+	if light_pool != null:
+		_publish_flash(WreckPlan.FLASH_ENERGY)
+	else:
+		_death_flash = OmniLight3D.new()
+		_death_flash.light_color = WreckPlan.FLASH_COLOR
+		_death_flash.omni_range = WreckPlan.FLASH_RANGE
+		_death_flash.light_energy = WreckPlan.FLASH_ENERGY
+		_death_flash.shadow_enabled = false
+		_death_flash.position = FLASH_OFFSET
+		add_child(_death_flash)
 	if quality.get("particles", false):
 		_add_death_burst()
+
+
+## The death flash is a source of the shared FireLightPool (the pool decides who gets a light).
+func _publish_flash(energy: float) -> void:
+	var at := to_global(FLASH_OFFSET) if is_inside_tree() else position + FLASH_OFFSET
+	light_pool.set_source(
+		get_instance_id(), at, energy, WreckPlan.FLASH_COLOR, WreckPlan.FLASH_RANGE, FLASH_FADE_IN
+	)
 
 
 func _add_death_burst() -> void:
@@ -624,6 +649,11 @@ func set_wreck_time(t: float) -> void:
 		mesh.set_instance_shader_parameter(&"burnt", burnt)
 	if _death_flash != null:
 		_death_flash.light_energy = WreckPlan.flash_energy(t)
+	elif light_pool != null:
+		if t >= WreckPlan.FLASH_DURATION:
+			light_pool.remove_source(get_instance_id())
+		else:
+			_publish_flash(WreckPlan.flash_energy(t))
 	if _turret != null:
 		var p := WreckPlan.turret_progress(t)
 		var twist := Basis(Vector3.UP, WreckPlan.turret_yaw(unit_id) * p)

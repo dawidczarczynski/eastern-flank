@@ -200,6 +200,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `FeatureRibbonPlanner` – Pure geometry of the road and river ribbons (TASK-108). The per-tile link masks (`feature_ribbon_planner.gd`)
 - `FeatureRibbons` – Builds the road / river ribbon meshes of a map (TASK-108) from FeatureRibbonPlanner's flat (`feature_ribbons.gd`)
 - `FieldParcels` – Procedural farmland of real-terrain maps (TASK-108f): the land is cut into rectangular (`field_parcels.gd`)
+- `FireLightPool` – At most `capacity` OmniLight3D for all fire and death-flash glows of a battle (TASK-233, (`fire_light_pool.gd`)
 - `FireSupportModel` – Pure view model of the fire-support button (TASK-099b): the counter, why the button is of… (`fire_support_model.gd`)
 - `FlashFx` – A short, bright flash (TASK-074): an additive, unshaded ball that expands and fades over… (`flash_fx.gd`)
 - `FoliageChunks` – The planted scenery of a MapView as two chunk layers (TASK-072b): "scatter" – bushes and… (`foliage_chunks.gd`)
@@ -212,6 +213,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `ForestShell` – The canopy shell of the real-scale forest (TASK-135, ADR 0026; `true` VisualScale preset… (`forest_shell.gd`)
 - `FpsOverlay` – Devtools FPS overlay (TASK-186b): a corner label "NN FPS  X.X ms", refreshed at most 4 ti… (`fps_overlay.gd`)
 - `FramePacing` – Frame-rate caps (TASK-073). A turn-based game must not burn the GPU/CPU: the focused wind… (`frame_pacing.gd`)
+- `FxBudget` – Pure selection rules of the pooled battle effects (TASK-233, ADR 0036 decision 3): which (`fx_budget.gd`)
 - `GameSettings` – User settings kept between runs in `user://settings.cfg` (TASK-084: the language). Only t… (`game_settings.gd`)
 - `GpuGrassField` – The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; only under… (`gpu_grass_field.gd`)
 - `GpuVegetationLayer` – One GPU-placed vegetation chunk layer (TASK-217a, ADR 0033; generalised from the forest (`gpu_vegetation_layer.gd`)
@@ -239,6 +241,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `MatchSaver` – Writes a MatchRecord as JSON to disk (F5 and the automatic save on game_over). (`match_saver.gd`)
 - `MotionEffects` – Pure parameters of the movement effects (TASK-064): track / wheel dust and engine exhaust… (`motion_effects.gd`)
 - `MotionFx` – The dust and exhaust emitters of one driving vehicle (TASK-064). They sit on the model's… (`motion_fx.gd`)
+- `MotionFxPool` – The dust and exhaust emitters of all driving vehicles at a fixed cost (TASK-233, ADR 0036 (`motion_fx_pool.gd`)
 - `MoveAnimation` – Pure math for animating a unit along a path of world points (TASK-022): position along the (`move_animation.gd`)
 - `MuzzleFlash` – The flash of a direct-fire gun (TASK-048): one FlashFx ball and, on HIGH graphics, one (`muzzle_flash.gd`)
 - `NearHeightCache` – The drawn near-terrain heights around the camera target as a texture (TASK-217a; the opti… (`near_height_cache.gd`)
@@ -316,6 +319,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WreckField` – Owner of all wrecks of a battle (TASK-065), a child of the Units node (same space as the… (`wreck_field.gd`)
 - `WreckLife` – Lifecycle bookkeeping of one wreck (TASK-065), no nodes: the smoke thins after the first (`wreck_life.gd`)
 - `WreckPlan` – Pure numbers of a destroyed vehicle's death playback and wreck (TASK-065): which units le… (`wreck_plan.gd`)
+- `WreckSmokePool` – The smoke of all wrecks of a battle at a fixed cost (TASK-233, ADR 0036 decision 3; the (`wreck_smoke_pool.gd`)
 - `WreckView` – The burnt-out hulk a destroyed vehicle leaves behind (TASK-065): the unit's body (already (`wreck_view.gd`)
 
 ## src/presentation/audio/

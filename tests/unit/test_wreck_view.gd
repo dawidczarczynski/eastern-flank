@@ -153,18 +153,47 @@ func test_unit_ending_a_move_on_the_tile_hides_the_wreck() -> void:
 
 func test_smoke_thins_after_one_turn_and_stops_after_three() -> void:
 	var wreck := _wreck_of(_view_of(TANK))
+	_field.settle()  # the pools lend their emitter and light and finish the fade-in
 	var smoke := wreck.smoke_emitter()
 	assert_true(smoke.emitting)
 	assert_eq(smoke.amount_ratio, 1.0)
 	assert_true(wreck.fire_light().visible)
 	_field.on_turn_started()
+	_field.settle()
 	assert_true(smoke.emitting)
 	assert_eq(smoke.amount_ratio, WreckLife.THIN_FACTOR)
-	assert_false(wreck.fire_light().visible, "fire only the first turn")
+	assert_true(wreck.fire_light() == null, "fire only the first turn")
 	_field.on_turn_started()
+	_field.settle()
 	assert_true(smoke.emitting)
 	_field.on_turn_started()
+	_field.settle()
 	assert_false(smoke.emitting)
+
+
+func test_death_flash_and_fire_come_from_the_light_pool_not_own_lights() -> void:
+	_field.quality = {"particles": true, "fire_lights_max": 2}
+	var pool := _field.light_pool()
+	var view := _view_of(TANK)
+	view.light_pool = pool
+	view.begin_wreck_death()
+	assert_true(pool.has_source(view.get_instance_id()), "the flash is a pool source")
+	view.set_wreck_time(WreckPlan.FLASH_DURATION * 0.5)
+	view.set_wreck_time(UnitView.WRECK_DURATION)
+	assert_false(pool.has_source(view.get_instance_id()), "over after the flash")
+	for node in _all_nodes(view):
+		assert_false(node is OmniLight3D, "no per-unit light")
+	var wrecks: Array[WreckView] = []
+	for i in 6:
+		var other := _view_of(TANK, true, Vector2i(i % 3, 1 + i / 3))
+		wrecks.append(_wreck_of(other, Vector2i(i % 3, 1 + i / 3)))
+	_field.settle()
+	var lit := 0
+	for wreck in wrecks:
+		if wreck.fire_light() != null:
+			lit += 1
+	assert_eq(lit, 2, "at most fire_lights_max fires glow")
+	assert_eq(pool.live_count(), 2)
 
 
 func test_infantry_leaves_no_wreck() -> void:

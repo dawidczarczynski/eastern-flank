@@ -169,7 +169,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-230](TASK-230-perf-suite-stress-battle.md) | Frame budget suite: `perf.sh --suite` with fixed named views, a stress battle (~150 units in groups, 40 wrecks, 500 craters), committed per-commit history, missing breakdown rows | 🔵 done | – |
 | [TASK-231](TASK-231-temporal-aa-upscaling.md) | TAA / FSR2 instead of 4x MSAA (measured variants, ghosting check on shader-moved geometry, human picks), optional dynamic resolution | 🔵 done | TASK-230 |
 | [TASK-232](TASK-232-unit-draw-calls.md) | Unit models in ≤ 8 draws: static parts merged per material, one shadow proxy, `UnitRenderRules.max_draws`; before company groups | 🟣 to playtest | TASK-230 |
-| [TASK-233](TASK-233-effects-pools-light-cap.md) | Wreck smoke, fire lights and motion dust from shared pools, at most 8 live fire lights; frame flat in the wreck count | 🟢 ready | TASK-230 |
+| [TASK-233](TASK-233-effects-pools-light-cap.md) | Wreck smoke, fire lights and motion dust from shared pools, at most 8 live fire lights; frame flat in the wreck count | 🟣 to playtest | TASK-230 |
 | [TASK-234](TASK-234-baked-far-sun-shadow.md) | Baked far sun shadow: GPU-baked sun-visibility map for relief / forest / buildings, real cascades only near (~1.5 km, 3 splits); amends ADR 0030 | 🟢 ready | TASK-230 |
 | [TASK-235](TASK-235-terrain-far-macro-texture.md) | Terrain far macro texture: full ground material near the camera, a per-chunk baked result beyond ~500 m | 🟢 ready | TASK-230 |
 | [TASK-236](TASK-236-compacted-scatter-layer.md) | One reusable compute-compacted scatter layer (from ForestFullTrees, frustum rejection, polyline placement); shrubs and reeds move onto it | 🟢 ready | TASK-230 |

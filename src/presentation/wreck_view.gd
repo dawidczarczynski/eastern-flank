@@ -4,6 +4,9 @@ extends Node3D
 ## charred, turret askew) plus a smoke column and, during the first turn, a flickering fire.
 ## Pure scenery: no collision, never picked, not in the units dictionary. WreckLife decides when
 ## the smoke thins / stops and when the wreck is hidden; this node only shows it.
+## The smoke and the glow are pooled (TASK-233): the WreckSmokePool lends an emitter to the wrecks
+## nearest the camera and shows a cheap column on the others, the FireLightPool lends one of its
+## few lights; the wreck only reports its smoke point, rate and fire energy to them.
 
 const SMOKE_LIFETIME := 4.0
 const SMOKE_MAX := 24
@@ -22,27 +25,44 @@ const FIRE_FLICKER := 0.4
 const FIRE_RANGE := 2.0
 const FIRE_COLOR := Color("ff8a3a")
 const FADE_DURATION := 0.5
+## A fire light takes this long to come up when the pool lends it.
+const FIRE_FADE_IN := 0.6
 
 var unit_id := -1
 var life: WreckLife
 var _body: Node3D
-var _smoke: GPUParticles3D
-var _light: OmniLight3D
+var _smoke_pool: WreckSmokePool
+var _light_pool: FireLightPool
+var _smoke_local := Vector3.ZERO  # smoke and fire point in this wreck's space
+var _fire_on := false
 var _fire_time := 0.0
 var _fade_tween: Tween
 
 
 ## `body` is the unit's model pivot with its local transform kept (the wreck stands at the
-## unit's position); `quality` is GraphicsQuality.features (smoke and fire need `particles`).
-func setup(id: int, coord: Vector2i, body: Node3D, quality: Dictionary) -> void:
+## unit's position); `quality` is GraphicsQuality.features (smoke and fire need `particles` and
+## the pools; without them the wreck is just the burnt hull).
+func setup(
+	id: int,
+	coord: Vector2i,
+	body: Node3D,
+	quality: Dictionary,
+	smoke_pool: WreckSmokePool = null,
+	light_pool: FireLightPool = null
+) -> void:
 	unit_id = id
 	life = WreckLife.new(coord)
 	_body = body
 	add_child(body)
+	_smoke_local = _hull_top()
 	if quality.get("particles", false):
-		_build_smoke()
-		_build_fire()
-	set_process(_light != null)
+		_smoke_pool = smoke_pool
+		_light_pool = light_pool
+		if _smoke_pool != null:
+			_smoke_pool.register(self)
+		_fire_on = _light_pool != null
+		_publish_fire(FIRE_ENERGY)
+	set_process(_fire_on)
 
 
 func coord() -> Vector2i:
@@ -53,12 +73,24 @@ func is_hidden() -> bool:
 	return life.hidden
 
 
+## The pooled emitter currently lent to this wreck, or null.
 func smoke_emitter() -> GPUParticles3D:
-	return _smoke
+	return _smoke_pool.emitter_of(self) if _smoke_pool != null else null
 
 
+## The pooled light currently lent to this wreck's fire, or null.
 func fire_light() -> OmniLight3D:
-	return _light
+	return _light_pool.light_of(get_instance_id()) if _light_pool != null else null
+
+
+## Where the smoke rises and the fire burns (global).
+func smoke_point() -> Vector3:
+	return to_global(_smoke_local) if is_inside_tree() else position + _smoke_local
+
+
+## Smoke rate factor (0 when the smoke has stopped or the wreck is hidden).
+func smoke_factor() -> float:
+	return life.smoke_factor()
 
 
 func body() -> Node3D:
@@ -82,19 +114,34 @@ func on_unit_moved(to: Vector2i) -> void:
 
 
 func _process(delta: float) -> void:
-	if _light == null or not _light.visible:
+	if not _fire_on:
 		return
 	_fire_time += delta
 	if _fire_time >= FIRE_DURATION or not life.fire_active():
 		_stop_fire()
 		return
 	var flicker := sin(_fire_time * 23.0) * sin(_fire_time * 7.3)
-	_light.light_energy = FIRE_ENERGY + FIRE_FLICKER * flicker
+	_publish_fire(FIRE_ENERGY + FIRE_FLICKER * flicker)
 
 
-func _build_smoke() -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_stop_fire()
+		if _smoke_pool != null and is_instance_valid(_smoke_pool):
+			_smoke_pool.unregister(self)
+
+
+func _publish_fire(energy: float) -> void:
+	if _light_pool != null and is_instance_valid(_light_pool):
+		_light_pool.set_source(
+			get_instance_id(), smoke_point(), energy, FIRE_COLOR, FIRE_RANGE, FIRE_FADE_IN
+		)
+
+
+## The emitter of one pooled smoke column: same look as the per-wreck emitter it replaces.
+static func make_smoke_emitter() -> GPUParticles3D:
 	var drift := Wind.DIRECTION.normalized() * Wind.strength() * SMOKE_WIND_PUSH
-	_smoke = (
+	var smoke := (
 		ParticleFx
 		. emitter(
 			{
@@ -113,23 +160,9 @@ func _build_smoke() -> void:
 			}
 		)
 	)
-	_smoke.name = "Smoke"
-	(_smoke.process_material as ParticleProcessMaterial).color_ramp = _smoke_ramp()
-	_smoke.position = _hull_top()
-	add_child(_smoke)
-	_smoke.amount_ratio = 1.0
-	_smoke.emitting = true
-
-
-func _build_fire() -> void:
-	_light = OmniLight3D.new()
-	_light.name = "Fire"
-	_light.light_color = FIRE_COLOR
-	_light.light_energy = FIRE_ENERGY
-	_light.omni_range = FIRE_RANGE
-	_light.shadow_enabled = false
-	_light.position = _hull_top()
-	add_child(_light)
+	smoke.name = "Smoke"
+	(smoke.process_material as ParticleProcessMaterial).color_ramp = _smoke_ramp()
+	return smoke
 
 
 ## Centre of the hull in the wreck's space, at three quarters of its height.
@@ -151,17 +184,15 @@ static func _smoke_ramp() -> GradientTexture1D:
 
 
 func _apply_smoke() -> void:
-	if _smoke == null:
-		return
-	var factor := life.smoke_factor()
-	_smoke.amount_ratio = maxf(factor, 0.01)
-	_smoke.emitting = factor > 0.0
+	if _smoke_pool != null:
+		_smoke_pool.invalidate()
 
 
 func _stop_fire() -> void:
-	if _light != null:
-		_light.visible = false
-		_light.light_energy = 0.0
+	if _fire_on:
+		_fire_on = false
+		if _light_pool != null and is_instance_valid(_light_pool):
+			_light_pool.remove_source(get_instance_id())
 
 
 func _fade_out() -> void:
