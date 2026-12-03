@@ -180,6 +180,9 @@ const REAL_SIZE_FIELDS := {
 ## - impostor_albedo: albedo factor of the lit impostors against the full trees (TASK-191; a full
 ##   crown shades its own inner leaves, the picture does not); impostor_slope_share: how far the
 ##   impostors' and the shell's normals turn with the ground's slope (0 upright .. 1 the slope).
+## - far_shadow_canopy_share: the forest's caster height in the baked far sun shadow (TASK-234,
+##   FarSunShadow) as a share of the mean tree height: the crown tops of the tall trees at a
+##   forest's edge, above the shell, so the baked shadow is as long as the cascades' was.
 const VEGETATION_DEFAULT := {
 	"forest_trees_per_ha": 370.0,
 	"forest_clearing_m": 15.0,
@@ -213,6 +216,7 @@ const VEGETATION_DEFAULT := {
 	"reed_impostor_fade_from": 0.75,
 	"shell_fade": Vector2(0.72, 0.95),
 	"shell_height_share": 0.8,
+	"far_shadow_canopy_share": 1.3,
 	"shell_crown_m": 9.0,
 	"shell_brightness": 1.55,
 	"shell_view_share": 0.55,
@@ -714,16 +718,19 @@ static func sun() -> Dictionary:
 	return merged
 
 
+## The unit vector towards the sun of `values` (sun()).
+static func sun_toward(values: Dictionary) -> Vector3:
+	var elevation := deg_to_rad(values["elevation_deg"])
+	var azimuth := deg_to_rad(values["azimuth_deg"])
+	return Vector3(sin(azimuth) * cos(elevation), sin(elevation), -cos(azimuth) * cos(elevation))
+
+
 ## The active sun on the battle's light and environment (BattleController, after
 ## GraphicsQuality.apply_sun): direction, colour, energy, penumbra, shadow filter / bias and the
 ## ambient energy.
 static func apply_to_sun(light: DirectionalLight3D, env: Environment) -> void:
 	var values := sun()
-	var elevation := deg_to_rad(values["elevation_deg"])
-	var azimuth := deg_to_rad(values["azimuth_deg"])
-	var toward := Vector3(
-		sin(azimuth) * cos(elevation), sin(elevation), -cos(azimuth) * cos(elevation)
-	)
+	var toward := sun_toward(values)
 	light.basis = Basis.looking_at(-toward, Vector3.UP)
 	light.light_color = values["color"]
 	light.light_energy = values["energy"]

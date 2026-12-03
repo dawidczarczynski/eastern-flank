@@ -279,6 +279,10 @@ func _capture() -> void:
 			if not await _apply_view_shot(state, argument):
 				return
 			suffix = "%s_%s" % [state, argument]
+		elif state == "at":
+			if not await _apply_at_shot(argument):
+				return
+			suffix = "at_%s" % argument.replace(";", "_")
 		elif not _apply_gallery_state(state, argument):
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
@@ -310,6 +314,24 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			_battle.call("debug_campaign", argument if argument != "" else "victory")
 		_:
 			return false
+	return true
+
+
+## at:<x>;<z>;<yaw degrees>;<distance> (TASK-234 shadow pairs): like SCREENSHOT_FOCUS for one shot
+## of the gallery (any distance), then the view settles. False (run failed) on a malformed argument.
+func _apply_at_shot(argument: String) -> bool:
+	var focus := ScreenshotOptions.parse_focus(argument.replace(";", ","))
+	if focus["error"] != "":
+		_fail("SCREENSHOT_SHOTS at:%s (expected at:<x>;<z>;<yaw>;<distance>)" % argument, 2)
+		return false
+	var distance := float(focus["distance"])
+	if distance < CameraMath.MIN_DISTANCE:
+		_battle.call("debug_min_camera_distance", distance)
+	_battle.call(
+		"debug_focus_point", focus["target"], deg_to_rad(float(focus["yaw_degrees"])), distance
+	)
+	for _i in VIEW_SETTLE_FRAMES:
+		await process_frame
 	return true
 
 
@@ -486,6 +508,11 @@ func _fail(message: String, exit_code: int) -> void:
 ## does the same, then pans sideways and captures mid-move (temporal AA ghosting). E.g. with
 ## EF_AA=taa SCREENSHOT_SCENARIO=suwalki_battle SCREENSHOT_SCALE_PRESET=true
 ## SCREENSHOT_SHOTS=view:overview,view:mid,view:shore,view:in_forest,pan:mid.
+## at:<x>;<z>;<yaw degrees>;<distance> (TASK-234, <out>_at_<x>_<z>_<yaw>_<distance>.png) points the
+## camera as SCREENSHOT_FOCUS does, for one shot, and lets it settle (before / after pairs of any
+## camera in one run). FAR_SHADOW_VERIFY=1 prints the baked far sun shadow's GPU check against its
+## GDScript reference; FAR_SHADOW_NEAR_M=<m> cuts the real cascades to that range (the baked
+## shadow then shows close up, to compare its darkness with the real one).
 ## SCREENSHOT_SCENARIO=<one of Scenario.NAMES> starts that scenario (like the game's
 ## `--scenario=` user argument), e.g. the real-terrain battle:
 ## SCREENSHOT_SCENARIO=suwalki_battle tools/screenshot.sh .screenshots/suwalki.png

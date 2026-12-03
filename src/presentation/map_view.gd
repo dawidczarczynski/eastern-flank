@@ -243,8 +243,9 @@ func _process(_delta: float) -> void:
 
 
 func build(grid: HexGrid) -> void:
-	# Before any material: the world shaders read the cloud globals (a texture one must exist).
+	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
+	FarSunShadow.register_off()
 	_chunks.reset()
 	_chunks = ChunkManager.new(ChunkRings.load_default(), quality.get("small_chunk_rings", false))
 	_chunks.threads = threads
@@ -589,37 +590,6 @@ static func ring_look() -> Vector2:
 ## preset (TASK-204: the landscape continues, the margin is not marked).
 static func off_map_value() -> float:
 	return TRUE_BACKDROP_VALUE if VisualScale.is_true_size() else OFF_MAP_VALUE
-
-
-## Bush transforms (trees: TreeField.tree_transform): the meshes are built with their base at
-## y = 0 and sit on the planted position. `size_multiplier` (VisualScale) scales the instance
-## about its base, so the planned positions stay the same.
-static func _tree_transforms(trees: Array, size_multiplier: float = 1.0) -> Array[Transform3D]:
-	var result: Array[Transform3D] = []
-	for tree: Dictionary in trees:
-		var s: float = tree["scale"] * size_multiplier
-		var h: float = tree["height_scale"] * size_multiplier
-		var basis := Basis(Vector3.UP, tree["yaw"]) * Basis.from_scale(Vector3(s, h, s))
-		result.append(Transform3D(basis, tree["position"]))
-	return result
-
-
-static func _tree_colors(trees: Array, a: Color, b: Color) -> PackedColorArray:
-	var colors := PackedColorArray()
-	for tree: Dictionary in trees:
-		colors.append(a.lerp(b, tree["k"]))
-	return colors
-
-
-static func _scatter_material(
-	color: Color, roughness: float, use_vertex_color: bool
-) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = roughness
-	material.metallic = 0.0
-	material.vertex_color_use_as_albedo = use_vertex_color
-	return material
 
 
 ## Main thread, before grass plans run: the layer colours the planning threads read.

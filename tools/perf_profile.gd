@@ -56,6 +56,28 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_cases.append({"name": "tree shadows", "apply": _shadows_off.bind("Trees")})
 	_cases.append({"name": "unit shadows", "apply": _shadows_off.bind("Units")})
 	_cases.append({"name": "terrain shadow casting", "apply": _shadows_off.bind("Terrain")})
+	# Shadow casters of the real-scale layers (TASK-234): the forest impostors, the canopy shell
+	# (playable and ring) and the GPU shrubs (near meshes, impostors) and grass.
+	_cases.append(
+		{
+			"name": "forest impostor shadows",
+			"apply": _shadows_off_prefixed.bind(["ForestImpostors_"])
+		}
+	)
+	_cases.append(
+		{
+			"name": "canopy shell shadows",
+			"apply": _shadows_off_prefixed.bind(["ForestShell", "RingShell"])
+		}
+	)
+	_cases.append({"name": "shrub shadows", "apply": _shadows_off.bind("Shrubs")})
+	_cases.append(
+		{"name": "near shrub shadows", "apply": _shadows_off_prefixed.bind(["ShrubsNear"])}
+	)
+	_cases.append(
+		{"name": "shrub impostor shadows", "apply": _shadows_off_prefixed.bind(["ShrubImpostors"])}
+	)
+	_cases.append({"name": "grass shadows", "apply": _shadows_off.bind("Grass")})
 	for property: String in ["ssao_enabled", "ssil_enabled", "glow_enabled", "fog_enabled"]:
 		_cases.append(
 			{"name": property.trim_suffix("_enabled"), "apply": _environment_off.bind(property)}
@@ -181,6 +203,19 @@ func _forest_full_shadows_off() -> void:
 		):
 			_undo.append(geometry.set.bind("cast_shadow", geometry.cast_shadow))
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Shadow casting off on every geometry whose name starts with one of `prefixes`.
+func _shadows_off_prefixed(prefixes: Array) -> void:
+	for node in _battle.find_children("*", "GeometryInstance3D", true, false):
+		var geometry := node as GeometryInstance3D
+		if geometry.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			continue
+		for prefix: String in prefixes:
+			if String(geometry.name).begins_with(prefix):
+				_undo.append(geometry.set.bind("cast_shadow", geometry.cast_shadow))
+				geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				break
 
 
 func _shadows_off(node_name: String) -> void:

@@ -8,6 +8,7 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled;
 
 #include "res://assets/shaders/tree_impostor_view.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/far_shadow.gdshaderinc"
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -41,8 +42,15 @@ void fragment() {
 	if (color.a < 0.5) {
 		discard;
 	}
-	ALBEDO = color.rgb * cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
-	NORMAL = normalize((VIEW_MATRIX * vec4(impostor_world_normal(UV), 0.0)).xyz);
+	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 albedo = color.rgb * cloud_shadow_factor(world.xz);
+	vec3 normal = normalize((VIEW_MATRIX * vec4(impostor_world_normal(UV), 0.0)).xyz);
+	vec3 backlight = color.rgb * backlight_strength;
+	ALBEDO = albedo;
+	NORMAL = normal;
 	ROUGHNESS = 0.85;
-	BACKLIGHT = color.rgb * backlight_strength;
+	BACKLIGHT = backlight;
+	// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
+	float far_amount = far_shadow_amount(world, -VERTEX.z);
+	EMISSION = far_shadow_emission(far_amount, albedo, normal, VIEW, VIEW_MATRIX, 0.85, backlight);
 }

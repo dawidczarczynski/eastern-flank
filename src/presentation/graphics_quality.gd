@@ -10,6 +10,10 @@ enum Level { LOW, HIGH }
 const OPTION_PREFIX := "--quality="
 ## Godot's PSSM split defaults (the battle scene's Sun keeps them outside the `true` preset).
 const DEFAULT_SHADOW_SPLITS := Vector3(0.1, 0.2, 0.5)
+## Godot's directional shadow fade start (share of the max distance).
+const DEFAULT_SHADOW_FADE_START := 0.8
+## Marks a sun whose cascades apply_sun cut for the baked far shadow (TASK-234).
+const FAR_BAKED_META := &"far_shadow_baked"
 ## Antialiasing / upscaling candidates of HIGH (TASK-231, ADR 0036 decision 2), picked for the
 ## frame suite and the screenshot sets by `--aa=<mode>` or the EF_AA environment variable; no
 ## options menu. The human picked `fsr2_quality` (2026-12-03: `mid` 22.9 -> 19.3 ms on the RX 580,
@@ -135,6 +139,23 @@ static func _base_features(high: bool) -> Dictionary:
 		# has no shadows at all).
 		"shadow_max_distance_true_m": 14000.0 if high else 0.0,
 		"shadow_splits_true": Vector3(0.04, 0.12, 0.35),
+		# Baked far sun shadow (TASK-234, ADR 0036 decision 4, ADR 0030 amendment; `true` preset,
+		# a RenderingDevice): the relief and the forest beyond the real cascades are shadowed from
+		# a light-height map baked once per battle (FarSunShadow); the real cascades then reach
+		# only `shadow_near_distance_true_m`, handing over to the baked map over Godot's own
+		# shadow fade from `shadow_near_fade_start_true` of the range on: 975 .. 1500 m, so the
+		# baked forest shadow is in where the canopy shell starts to stand in for the impostors
+		# (shell_fade 0.72 x the 1400 m impostor range; the shell then no longer casts) and
+		# single trees off the forest keep a real shadow that fades out to 1.5 km.
+		# Two splits (Godot has 1, 2 or 4): the atlas in halves, the first a quarter of the range.
+		# Without the bake (no GPU compute, Compatibility, headless) the far cascade above stays.
+		"far_shadow": high,
+		"shadow_near_distance_true_m": 1500.0,
+		"shadow_near_fade_start_true": 0.65,
+		"shadow_near_split_true": 0.25,
+		# Texel sizes of the bake (metres): the playable mesh and the ring's tree band beyond it.
+		"far_shadow_texel_m": 4.0,
+		"far_shadow_ring_texel_m": 16.0,
 		# MSAA, temporal AA, FXAA, 3D scaling mode and render scale come from aa_settings (HIGH:
 		# FSR2 quality by default; project.godot keeps 4x MSAA for scenes without a preset);
 		# LOW has no MSAA and half resolution.
@@ -225,11 +246,28 @@ static func apply_environment(env: Environment, feature_set: Dictionary) -> void
 		env.adjustment_enabled = false
 
 
-static func apply_sun(sun: DirectionalLight3D, feature_set: Dictionary) -> void:
+## The sun's shadow setup. `far_baked` (TASK-234): the baked far shadow is live (FarSunShadow), so
+## under `true` the real cascades cover only the near range in two splits.
+static func apply_sun(sun: DirectionalLight3D, feature_set: Dictionary, far_baked := false) -> void:
 	sun.shadow_enabled = feature_set["shadows"]
 	var true_distance_m: float = feature_set["shadow_max_distance_true_m"]
 	var splits := DEFAULT_SHADOW_SPLITS
-	if VisualScale.is_true_size() and true_distance_m > 0.0:
+	if sun.has_meta(FAR_BAKED_META):
+		# Undo an earlier bake's cascade shape; a sun never baked keeps its own mode and fade.
+		sun.remove_meta(FAR_BAKED_META)
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_fade_start = DEFAULT_SHADOW_FADE_START
+	if VisualScale.is_true_size() and far_baked and feature_set["far_shadow"]:
+		sun.set_meta(FAR_BAKED_META, true)
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_fade_start = feature_set["shadow_near_fade_start_true"]
+		sun.directional_shadow_max_distance = MapScale.to_units(
+			feature_set["shadow_near_distance_true_m"]
+		)
+		splits = Vector3(
+			feature_set["shadow_near_split_true"], DEFAULT_SHADOW_SPLITS.y, DEFAULT_SHADOW_SPLITS.z
+		)
+	elif VisualScale.is_true_size() and true_distance_m > 0.0:
 		sun.directional_shadow_max_distance = MapScale.to_units(true_distance_m)
 		splits = feature_set["shadow_splits_true"]
 	else:

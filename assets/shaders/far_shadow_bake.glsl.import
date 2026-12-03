@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://our7gogeo0ss"
+path="res://.godot/imported/far_shadow_bake.glsl-dc90ba9f5e054ac070e5bed8d16a427e.res"
+
+[deps]
+
+source_file="res://assets/shaders/far_shadow_bake.glsl"
+dest_files=["res://.godot/imported/far_shadow_bake.glsl-dc90ba9f5e054ac070e5bed8d16a427e.res"]
+
+[params]
+

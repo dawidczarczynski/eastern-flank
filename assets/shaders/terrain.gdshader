@@ -10,6 +10,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
+#include "res://assets/shaders/far_shadow.gdshaderinc"
 
 const int LAYER_COUNT = 7;
 const int ROCK = 5;
@@ -740,9 +741,14 @@ void fragment() {
 	albedo *= cloud_shadow_factor(xz);
 	ALBEDO = albedo;
 	EMISSION = water_sky;
-	ROUGHNESS = mix(mix(roughness_min, 1.0, rough_ao.x), 0.08, water_cover);
+	float roughness = mix(mix(roughness_min, 1.0, rough_ao.x), 0.08, water_cover);
+	ROUGHNESS = roughness;
 	SPECULAR = specular;
 	AO = mix(1.0, rough_ao.y, ao_strength);
 	n = normalize(mix(n, vec3(0.0, 0.0, 1.0), water_cover));
-	NORMAL = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
+	vec3 normal = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
+	NORMAL = normal;
+	// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
+	float far_amount = far_shadow_amount(world_pos, -VERTEX.z);
+	EMISSION += far_shadow_emission(far_amount, albedo, normal, VIEW, VIEW_MATRIX, roughness, vec3(0.0));
 }

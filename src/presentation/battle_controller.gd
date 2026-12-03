@@ -19,6 +19,9 @@ const TURRET_AIM_DURATION := VolleyPlayback.TURRET_AIM_DURATION
 ## Main-thread time per loading frame spent on building chunks (TASK-072b): the loading screen's
 ## hatch keeps moving while the world around the start camera is built.
 const PREBUILD_CHUNK_BUDGET_USEC := 50000
+## Drawn frames the loading screen waits for the far sun shadow bake (TASK-234) before the battle
+## goes on without it (the bake takes one; a threaded renderer may need a few).
+const FAR_SHADOW_FRAMES := 30
 ## Gap above the terrain / unit strip slot in the bottom bar (the strips share one fixed height).
 const SLOT_PADDING_TOP := 9
 ## The unit strip's tab ("JEDNOSTKA · WŁASNA") is wider than its title column: reserve that, so the
@@ -58,6 +61,8 @@ var setup: BattleSetup = null
 var human_player := 0
 ## True in a campaign battle (Session): briefing, mission line, Report to staff.
 var campaign := false
+## The baked far sun shadow of the battle (TASK-234), bound once the map is built.
+var _far_shadow := FarSunShadow.new()
 var _briefing: BattleBriefing
 var _menu: BattleMenu  # hamburger: Save, Leave battle / Exit to main menu
 var _sim: GameSimulation
@@ -144,10 +149,15 @@ func _ready() -> void:
 		model_ids[unit.definition.id] = true
 	UnitModels.request_scripts(model_ids.keys())
 	_map_view.build(state.grid)
+	var far_shadow := _far_shadow.start_for(
+		_map_view.terrain().lattice, _map_view.vegetation().forest, quality
+	)
 	if DevTunables.water_errors:
 		WaterErrorOverlay.create(self, $HUD, state.grid, _map_view.surface())
 	loading.set_progress(LOAD_AFTER_MAP)
 	await _next_frame()
+	if far_shadow:
+		await _finish_far_shadow()
 	_objective_markers.name = "ObjectiveMarkers"
 	add_child(_objective_markers)
 	_objective_markers.build(state, _map_view.hex_size, _map_view.mesh_height_at, _hud_root)
@@ -215,6 +225,31 @@ func _initial_state() -> GameState:
 	return Scenario.build(scenario_name, MAP_SEED, FactionRegistry.DEFAULT_IDS)
 
 
+## Binds the baked far sun shadow (TASK-234) started after the map build – once the render thread
+## finished it, waiting at most FAR_SHADOW_FRAMES drawn frames – and, when it baked, cuts the real
+## cascades to the near range; the canopy shell (drawn beyond the impostors, past that range) no
+## longer casts – the baked map carries its shadow. FAR_SHADOW_NEAR_M=<metres> overrides the range
+## (a debug check of the baked shadow's darkness against the real one close up).
+func _finish_far_shadow() -> void:
+	var frames := 0
+	while not _far_shadow.is_done() and frames < FAR_SHADOW_FRAMES:
+		await _next_frame()
+		frames += 1
+	if not _far_shadow.is_done():
+		push_warning("Far sun shadow: no bake after %d frames, the far cascades stay" % frames)
+	var sun := $Sun as DirectionalLight3D
+	var near_m := float(quality["shadow_near_distance_true_m"])
+	var override := OS.get_environment("FAR_SHADOW_NEAR_M")
+	if override.is_valid_float():
+		near_m = override.to_float()
+	var near := MapScale.to_units(near_m)
+	var baked := _far_shadow.bind(sun, near, float(quality["shadow_near_fade_start_true"]))
+	GraphicsQuality.apply_sun(sun, quality, baked)
+	var shell := _map_view.find_child(ForestShell.NODE, true, false) as GeometryInstance3D
+	if baked and shell != null:
+		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## The build is split into stages with a drawn frame between them, so the loading screen's
 ## hatch keeps moving (a single blocking build would freeze it).
 func _next_frame() -> void:
@@ -263,9 +298,11 @@ func _warm_up(loading: LoadingScreen) -> void:
 		print("Camera chunk layers: %s" % _map_view.vegetation().chunks.stats())
 
 
-## Throttles the frame rate while the window is in the background.
+## Throttles the frame rate while the window is in the background; frees the baked far shadow.
 func _notification(what: int) -> void:
 	FramePacing.apply_notification(what)
+	if what == NOTIFICATION_PREDELETE:
+		_far_shadow.free_all()
 
 
 ## Picks LOW/HIGH (`--quality=` user argument, else detected from renderer and adapter) and applies

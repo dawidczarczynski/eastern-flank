@@ -82,9 +82,9 @@ func _init(
 		var parent := Node3D.new()
 		parent.name = node_name
 		_parents[node_name] = parent
-	_crown_material = MapView._scatter_material(Color.WHITE, 0.92, true)
+	_crown_material = _scatter_material(Color.WHITE, 0.92, true)
 	# The rock mesh has no vertex colours (white); the instance colour tints it.
-	_rock_material = MapView._scatter_material(Color.WHITE, 0.95, true)
+	_rock_material = _scatter_material(Color.WHITE, 0.95, true)
 
 
 ## The parent nodes (added to the map view by the caller; backdrop ones only with a ring).
@@ -241,8 +241,8 @@ func plan_scatter(chunk: Vector2i) -> Dictionary:
 		var part: Dictionary = plan["backdrop" if prefix == "Backdrop" else "map"]
 		var bushes: Array = part["bushes"]
 		result[prefix + "Bushes"] = [
-			MapView._tree_transforms(bushes, VisualScale.bush_scale()),
-			MapView._tree_colors(bushes, MapView.BUSH_COLOR_A, MapView.BUSH_COLOR_B)
+			_tree_transforms(bushes, VisualScale.bush_scale()),
+			_tree_colors(bushes, MapView.BUSH_COLOR_A, MapView.BUSH_COLOR_B)
 		]
 		var rock_transforms: Array[Transform3D] = []
 		var rock_colors := PackedColorArray()
@@ -338,3 +338,34 @@ func scatter_nodes() -> Array[MultiMeshInstance3D]:
 func _apply_burns(nodes: Array) -> void:
 	for burn_circle in _burns:
 		BurntGround.burn_instances(nodes, Vector2(burn_circle.x, burn_circle.z), burn_circle.y)
+
+
+## Bush transforms (trees: TreeField.tree_transform): the meshes are built with their base at
+## y = 0 and sit on the planted position. `size_multiplier` (VisualScale) scales the instance
+## about its base, so the planned positions stay the same.
+static func _tree_transforms(trees: Array, size_multiplier: float = 1.0) -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	for tree: Dictionary in trees:
+		var s: float = tree["scale"] * size_multiplier
+		var h: float = tree["height_scale"] * size_multiplier
+		var basis := Basis(Vector3.UP, tree["yaw"]) * Basis.from_scale(Vector3(s, h, s))
+		result.append(Transform3D(basis, tree["position"]))
+	return result
+
+
+static func _tree_colors(trees: Array, a: Color, b: Color) -> PackedColorArray:
+	var colors := PackedColorArray()
+	for tree: Dictionary in trees:
+		colors.append(a.lerp(b, tree["k"]))
+	return colors
+
+
+static func _scatter_material(
+	color: Color, roughness: float, use_vertex_color: bool
+) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = 0.0
+	material.vertex_color_use_as_albedo = use_vertex_color
+	return material

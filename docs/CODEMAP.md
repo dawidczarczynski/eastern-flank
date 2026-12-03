@@ -197,6 +197,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `DynamicResolution` – Optional dynamic resolution of HIGH (TASK-231, ADR 0036 decision 2; off by default, `--dy… (`dynamic_resolution.gd`)
 - `DynamicResolutionDriver` – Feeds DynamicResolution with the cost of each frame and applies its 3D render scale to the (`dynamic_resolution_driver.gd`)
 - `EventQueue` – Pure FIFO of simulation events waiting to be animated by the view. It knows how long each (`event_queue.gd`)
+- `FarShadowMap` – The GDScript reference of the baked far sun shadow (TASK-234, ADR 0036 decision 4): the s… (`far_shadow_map.gd`)
+- `FarSunShadow` – The baked far sun shadow (TASK-234, ADR 0036 decision 4, ADR 0030 amendment). The sun is… (`far_sun_shadow.gd`)
 - `FeatureRibbonPlanner` – Pure geometry of the road and river ribbons (TASK-108). The per-tile link masks (`feature_ribbon_planner.gd`)
 - `FeatureRibbons` – Builds the road / river ribbon meshes of a map (TASK-108) from FeatureRibbonPlanner's flat (`feature_ribbons.gd`)
 - `FieldParcels` – Procedural farmland of real-terrain maps (TASK-108f): the land is cut into rectangular (`field_parcels.gd`)

@@ -82,8 +82,10 @@ func test_tree_transform_scales_with_tree_scale() -> void:
 	var tree := {
 		"position": Vector3(1, 2, 3), "scale": 0.8, "height_scale": 0.9, "yaw": 0.5, "k": 0.1
 	}
-	var base := MapView._tree_transforms([tree])[0]
-	var scaled := MapView._tree_transforms([tree], VisualScale.preset(&"balanced")["tree_scale"])[0]
+	var base := FoliageChunks._tree_transforms([tree])[0]
+	var scaled := (
+		FoliageChunks._tree_transforms([tree], VisualScale.preset(&"balanced")["tree_scale"])[0]
+	)
 	assert_true(scaled.origin.is_equal_approx(base.origin), "position unchanged")
 	assert_true(absf(scaled.basis.y.length() / base.basis.y.length() - 1.8) < EPSILON)
 	assert_true(absf(scaled.basis.x.length() / base.basis.x.length() - 1.8) < EPSILON)

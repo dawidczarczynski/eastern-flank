@@ -11,6 +11,7 @@ render_mode specular_disabled;
 
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
+#include "res://assets/shaders/far_shadow.gdshaderinc"
 
 uniform vec3 pine_color : source_color = vec3(0.25, 0.38, 0.25);
 uniform vec3 spruce_color : source_color = vec3(0.19, 0.31, 0.23);
@@ -167,6 +168,11 @@ void fragment() {
 	// Dome shading: bright crown top, dark gaps between crowns.
 	float dome = clamp(1.0 - best / 0.8, 0.0, 1.0);
 	float shade = mix(0.4, 0.85, sqrt(dome)) * (0.92 + 0.16 * h.x);
-	ALBEDO = color * shade * brightness * cloud_shadow_factor(world_xz);
+	vec3 albedo = color * shade * brightness * cloud_shadow_factor(world_xz);
+	ALBEDO = albedo;
 	ROUGHNESS = 0.9;
+	// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
+	vec3 far_receiver = world_position + vec3(0.0, far_shadow_canopy_rise, 0.0);
+	float far_amount = far_shadow_amount(far_receiver, -VERTEX.z);
+	EMISSION = far_shadow_emission(far_amount, albedo, NORMAL, VIEW, VIEW_MATRIX, 0.9, vec3(0.0));
 }
