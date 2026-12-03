@@ -7,6 +7,9 @@ func after_each() -> void:
 	DevTunables.reset_all()
 	DevTunables.set_slow_motion(1.0)
 	DevTunables.deactivate()
+	# deactivate() applies the game's own look (true size by default): back to the test default.
+	VisualScale.reset()
+	LookPreset.reset()
 
 
 func test_barrage_defaults_equal_the_old_constants() -> void:

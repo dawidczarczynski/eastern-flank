@@ -50,6 +50,7 @@ func _initialize() -> void:
 			# before_all/after_all run once per file, only when one of its tests runs.
 			var suite: TestCase = script.new()
 			var started := Time.get_ticks_msec()
+			_reset_globals()
 			suite.before_all()
 			if timing:
 				print(
@@ -71,6 +72,7 @@ func _initialize() -> void:
 				if not _report(label, instance.failures):
 					failed += 1
 			suite.after_all()
+			_reset_globals()
 			if not suite.failures.is_empty():
 				_report("%s:after_all" % path.get_file(), suite.failures)
 				failed += 1
@@ -79,6 +81,17 @@ func _initialize() -> void:
 		print("SKIPPED_SLOW %d" % skipped)
 	print("\n%d tests, %d failed" % [total, failed])
 	quit(1 if failed > 0 else 0)
+
+
+## The view's global presets (scale, map scale, look, dev tunables) are static state: a file that
+## sets one in before_all and forgets to reset it would change every later file of its shard
+## (TASK-236: a leaked `true` scale switched the CPU grass off in test_map_view_grass). They are
+## reset around every test file, not every test, because files share a preset across their tests.
+static func _reset_globals() -> void:
+	VisualScale.reset()
+	MapScale.reset()
+	LookPreset.reset()
+	DevTunables.reset_all()
 
 
 ## least loaded shard (weights: [all, without slow tests] ms per file in
