@@ -108,7 +108,7 @@ func _build_viewport() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_viewport.msaa_3d = _quality.get("msaa_3d", Viewport.MSAA_DISABLED)
+	_viewport.msaa_3d = _quality.get("portrait_msaa", Viewport.MSAA_DISABLED)
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = BACKGROUND

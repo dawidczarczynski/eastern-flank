@@ -167,7 +167,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-228](TASK-228-border-seam-luminance.md) | Measure the map border seam: border projected into screenshots, 32 px luminance strip comparison (TASK-204 criterion) | 🟢 ready | TASK-204 |
 | [TASK-229](TASK-229-water-mouths.md) | Mouths: a reach enters a lake through a funnel bay with rounded shores, colour blending into the lake, marsh and reeds round it | 🟣 to playtest | TASK-223e, TASK-223h, TASK-223j, TASK-223k |
 | [TASK-230](TASK-230-perf-suite-stress-battle.md) | Frame budget suite: `perf.sh --suite` with fixed named views, a stress battle (~150 units in groups, 40 wrecks, 500 craters), committed per-commit history, missing breakdown rows | 🔵 done | – |
-| [TASK-231](TASK-231-temporal-aa-upscaling.md) | TAA / FSR2 instead of 4x MSAA (measured variants, ghosting check on shader-moved geometry, human picks), optional dynamic resolution | 🟢 ready | TASK-230 |
+| [TASK-231](TASK-231-temporal-aa-upscaling.md) | TAA / FSR2 instead of 4x MSAA (measured variants, ghosting check on shader-moved geometry, human picks), optional dynamic resolution | 🔵 done | TASK-230 |
 | [TASK-232](TASK-232-unit-draw-calls.md) | Unit models in ≤ 8 draws: static parts merged per material, one shadow proxy, `UnitRenderRules.max_draws`; before company groups | 🟢 ready | TASK-230 |
 | [TASK-233](TASK-233-effects-pools-light-cap.md) | Wreck smoke, fire lights and motion dust from shared pools, at most 8 live fire lights; frame flat in the wreck count | 🟢 ready | TASK-230 |
 | [TASK-234](TASK-234-baked-far-sun-shadow.md) | Baked far sun shadow: GPU-baked sun-visibility map for relief / forest / buildings, real cascades only near (~1.5 km, 3 splits); amends ADR 0030 | 🟢 ready | TASK-230 |

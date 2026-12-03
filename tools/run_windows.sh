@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Runs the game with the Windows build of Godot (from WSL), so it renders on the GPU –
 # under WSLg with an old Mesa the Linux build falls back to software rendering (llvmpipe).
-# Usage: tools/run_windows.sh [--editor] [--import] [--local] [--quality=low|high] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]
+# Usage: tools/run_windows.sh [--editor] [--import] [--local] [--quality=low|high] [--aa=<mode>] [--dynres] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]
 #   --quality  force the graphics quality (default: auto-detected, HIGH on the GPU); passed as a user argument
+#   --aa       HIGH antialiasing / upscaling candidate (TASK-231): msaa4, taa, fsr2_quality (default),
+#              fsr2_balanced, msaa2_fxaa; --dynres the optional dynamic resolution; user arguments
 #   --scenario start the battle with that scenario (default_battle, suwalki_battle); a user argument
 #   --scene   open a scene directly: staff_map, battle, menu, arena (as in run.sh)
 #   --side    the side the staff map is viewed as: nato (default) or russia; a user argument
@@ -26,6 +28,14 @@ cd "$(dirname "$0")/.."
 source tools/windows_godot.sh
 
 GODOT_WIN="$(find_windows_godot || true)"
+# With systemd on, WSL sometimes loses the binfmt entry that runs .exe files: every Windows call
+# then fails with "exec format error" and the script used to stop without a word.
+if ! (cd /mnt/c && cmd.exe /c ver) >/dev/null 2>&1; then
+	echo "WSL cannot start Windows programs (cmd.exe: exec format error). Re-register the interop:" >&2
+	echo "  sudo sh -c 'echo :WSLInterop:M::MZ::/init:PF > /proc/sys/fs/binfmt_misc/register'" >&2
+	echo "or, for good, put ':WSLInterop:M::MZ::/init:PF' into /usr/lib/binfmt.d/WSLInterop.conf and run 'wsl --shutdown' from Windows." >&2
+	exit 1
+fi
 if [[ -z "$GODOT_WIN" ]]; then
 	windows_godot_missing_help
 	exit 127
@@ -39,7 +49,7 @@ for arg in "$@"; do
 	case "$arg" in
 	--editor) editor=(--editor) ;;
 	--local) local_copy=1 ;;
-	--quality=* | --scenario=* | --side=* | --debug | --terrain-viewer) user_args+=("$arg") ;;
+	--quality=* | --aa=* | --dynres | --scenario=* | --side=* | --debug | --terrain-viewer) user_args+=("$arg") ;;
 	--scene=*)
 		case "${arg#--scene=}" in
 		staff_map) scene_path=(res://scenes/operational/staff_map.tscn) ;;
@@ -54,7 +64,7 @@ for arg in "$@"; do
 		"$linux_godot" --headless --path . --import >/dev/null 2>&1 || true
 		;;
 	*)
-		echo "Unknown argument: $arg. Usage: tools/run_windows.sh [--editor] [--import] [--quality=low|high] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]" >&2
+		echo "Unknown argument: $arg. Usage: tools/run_windows.sh [--editor] [--import] [--quality=low|high] [--aa=<mode>] [--dynres] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]" >&2
 		exit 2
 		;;
 	esac

@@ -62,7 +62,8 @@ func test_features_values() -> void:
 	assert_eq(low["shadow_max_distance"], 40.0)
 	assert_eq(high["shadow_max_distance"], 80.0)
 	assert_eq(low["msaa_3d"], Viewport.MSAA_DISABLED)
-	assert_eq(high["msaa_3d"], Viewport.MSAA_4X)  # matches project.godot
+	# HIGH is FSR2 quality (TASK-231): its own temporal AA, no MSAA, 3D at 0.67.
+	assert_eq(high["msaa_3d"], Viewport.MSAA_DISABLED)
 	assert_eq(low["grass_density"], 0.0)
 	assert_eq(high["grass_density"], 1.0)
 	assert_eq(low["terrain_texture_size"], 512)
@@ -71,12 +72,13 @@ func test_features_values() -> void:
 	assert_eq(high["decals_max"], 64)
 	# The software rasteriser is geometry- and fill-bound: no foliage, no shadows, half resolution.
 	assert_eq(low["render_scale"], 0.5)
-	assert_eq(high["render_scale"], 1.0)
+	assert_eq(high["render_scale"], 0.67)
 
 
-func test_high_matches_project_settings() -> void:
+func test_high_msaa4_matches_project_settings() -> void:
+	# project.godot keeps 4x MSAA for the scenes without a quality preset (menu, staff map).
 	var msaa: int = ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
-	assert_eq(GraphicsQuality.features(HIGH)["msaa_3d"], msaa)
+	assert_eq(GraphicsQuality.features(HIGH, &"msaa4")["msaa_3d"], msaa)
 
 
 func test_apply_low_turns_effects_off() -> void:
@@ -175,8 +177,9 @@ func test_apply_viewport_sets_msaa_and_render_scale() -> void:
 	assert_eq(viewport.msaa_3d, Viewport.MSAA_DISABLED)
 	assert_eq(viewport.scaling_3d_scale, 0.5)
 	GraphicsQuality.apply_viewport(viewport, GraphicsQuality.features(HIGH))
-	assert_eq(viewport.msaa_3d, Viewport.MSAA_4X)
-	assert_eq(viewport.scaling_3d_scale, 1.0)
+	assert_eq(viewport.msaa_3d, Viewport.MSAA_DISABLED)
+	assert_eq(viewport.scaling_3d_mode, Viewport.SCALING_3D_MODE_FSR2)
+	assert_true(is_equal_approx(viewport.scaling_3d_scale, 0.67))
 	viewport.free()
 
 

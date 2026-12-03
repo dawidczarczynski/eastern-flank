@@ -10,6 +10,21 @@ enum Level { LOW, HIGH }
 const OPTION_PREFIX := "--quality="
 ## Godot's PSSM split defaults (the battle scene's Sun keeps them outside the `true` preset).
 const DEFAULT_SHADOW_SPLITS := Vector3(0.1, 0.2, 0.5)
+## Antialiasing / upscaling candidates of HIGH (TASK-231, ADR 0036 decision 2), picked for the
+## frame suite and the screenshot sets by `--aa=<mode>` or the EF_AA environment variable; no
+## options menu. The human picked `fsr2_quality` (2026-12-03: `mid` 22.9 -> 19.3 ms on the RX 580,
+## smoother leaf / reed cards than 4x MSAA); `msaa4` is the look before TASK-231 and the key of the
+## older docs/perf/history.csv rows (AA_HISTORY_BASE).
+const AA_OPTION_PREFIX := "--aa="
+const AA_ENV := "EF_AA"
+const AA_DEFAULT := &"fsr2_quality"
+const AA_HISTORY_BASE := &"msaa4"
+const AA_MODES: Array[StringName] = [
+	&"msaa4", &"taa", &"fsr2_quality", &"fsr2_balanced", &"msaa2_fxaa"
+]
+## Optional dynamic resolution (TASK-231, HIGH only, off by default): `--dynres` or EF_DYNRES=1.
+const DYNRES_OPTION := "--dynres"
+const DYNRES_ENV := "EF_DYNRES"
 const SLOW_ADAPTERS: Array[String] = [
 	"llvmpipe", "softpipe", "swiftshader", "microsoft basic render"
 ]
@@ -39,12 +54,71 @@ static func parse_override(args: PackedStringArray) -> int:
 	return -1
 
 
+## AA mode from a `--aa=<mode>` user argument, else from the EF_AA value `env`; "" = none given
+## or not one of AA_MODES (the caller keeps AA_DEFAULT).
+static func parse_aa(args: PackedStringArray, env: String) -> StringName:
+	var wanted := env.strip_edges().to_lower()
+	for arg in args:
+		if arg.to_lower().begins_with(AA_OPTION_PREFIX):
+			wanted = arg.substr(AA_OPTION_PREFIX.length()).to_lower()
+	return StringName(wanted) if AA_MODES.has(StringName(wanted)) else &""
+
+
+## True when `--dynres` is among the user arguments or EF_DYNRES is "1".
+static func parse_dynres(args: PackedStringArray, env: String) -> bool:
+	return args.has(DYNRES_OPTION) or env.strip_edges() == "1"
+
+
+## The viewport switches of one AA mode: msaa_3d, use_taa, screen_space_aa, scaling_3d_mode and
+## render_scale. FSR2 does its own temporal AA (no TAA, no MSAA on top); TAA and FSR2 need motion
+## vectors, which Godot derives by running every vertex shader a second time with the previous
+## frame's camera, transforms and TIME (see TASK-231 notes on shader-moved geometry).
+static func aa_settings(mode: StringName) -> Dictionary:
+	var settings := {
+		"aa": mode,
+		"msaa_3d": Viewport.MSAA_4X,
+		"use_taa": false,
+		"screen_space_aa": Viewport.SCREEN_SPACE_AA_DISABLED,
+		"scaling_3d_mode": Viewport.SCALING_3D_MODE_BILINEAR,
+		"render_scale": 1.0,
+	}
+	match mode:
+		&"taa":
+			settings["msaa_3d"] = Viewport.MSAA_DISABLED
+			settings["use_taa"] = true
+		&"fsr2_quality", &"fsr2_balanced":
+			settings["msaa_3d"] = Viewport.MSAA_DISABLED
+			settings["scaling_3d_mode"] = Viewport.SCALING_3D_MODE_FSR2
+			settings["render_scale"] = 0.67 if mode == &"fsr2_quality" else 0.59
+		&"msaa2_fxaa":
+			settings["msaa_3d"] = Viewport.MSAA_2X
+			settings["screen_space_aa"] = Viewport.SCREEN_SPACE_AA_FXAA
+	return settings
+
+
 static func level_name(level: Level) -> String:
 	return "LOW" if level == Level.LOW else "HIGH"
 
 
-static func features(level: Level) -> Dictionary:
+## The switches of `level`. `aa` (one of AA_MODES) and `dynamic_resolution` only change HIGH:
+## LOW keeps no MSAA, no temporal AA and its half-resolution bilinear 3D.
+static func features(
+	level: Level, aa: StringName = AA_DEFAULT, dynamic_resolution: bool = false
+) -> Dictionary:
 	var high := level == Level.HIGH
+	var result := _base_features(high)
+	# LOW starts from plain MSAA settings (bilinear scaling, no temporal AA) and turns MSAA off below.
+	var mode := (aa if AA_MODES.has(aa) else AA_DEFAULT) if high else AA_HISTORY_BASE
+	result.merge(aa_settings(mode), true)
+	if not high:
+		result["aa"] = &"off"
+		result["msaa_3d"] = Viewport.MSAA_DISABLED
+		result["render_scale"] = 0.5
+	result["dynamic_resolution"] = high and dynamic_resolution
+	return result
+
+
+static func _base_features(high: bool) -> Dictionary:
 	return {
 		"ssao": high,
 		"ssil": high,
@@ -61,14 +135,16 @@ static func features(level: Level) -> Dictionary:
 		# has no shadows at all).
 		"shadow_max_distance_true_m": 14000.0 if high else 0.0,
 		"shadow_splits_true": Vector3(0.04, 0.12, 0.35),
-		# HIGH is 4x MSAA (Viewport.MSAA_4X) to match project.godot (anti_aliasing/quality/msaa_3d=2),
-		# so that HIGH looks exactly like before the presets existed.
-		"msaa_3d": Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED,
+		# MSAA, temporal AA, FXAA, 3D scaling mode and render scale come from aa_settings (HIGH:
+		# FSR2 quality by default; project.godot keeps 4x MSAA for scenes without a preset);
+		# LOW has no MSAA and half resolution.
 		# The software rasteriser (llvmpipe) is geometry- and fill-bound: the trees, bushes and rocks
 		# are most of the frame's triangles, so LOW drops them (forest shows by terrain colour) and
 		# renders 3D at half resolution.
 		"foliage": high,
-		"render_scale": 1.0 if high else 0.5,
+		# Unit portraits (PortraitRenderer) render once into their own SubViewport: temporal AA
+		# has no history there, so they keep 4x MSAA whatever the battle's AA mode.
+		"portrait_msaa": Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED,
 		"grass_density": 1.0 if high else 0.0,
 		"decals_max": 64 if high else 16,
 		"particles": high,
@@ -162,10 +238,14 @@ static func apply_materials(feature_set: Dictionary) -> void:
 	ModelParts.set_fabric(feature_set["fabric"])
 
 
-## Shadow atlas (global), MSAA and 3D render scale (per viewport); also the shared unit materials
+## Shadow atlas (global), MSAA, temporal / screen-space AA, 3D scaling mode and render scale (per
+## viewport; the 2D canvas, i.e. the HUD, always stays native); also the shared unit materials
 ## (`apply_materials`), which every scene with a viewport to set up needs too.
 static func apply_viewport(viewport: Viewport, feature_set: Dictionary) -> void:
 	apply_materials(feature_set)
 	RenderingServer.directional_shadow_atlas_set_size(feature_set["shadow_atlas_size"], true)
 	viewport.msaa_3d = feature_set["msaa_3d"]
+	viewport.use_taa = feature_set.get("use_taa", false)
+	viewport.screen_space_aa = feature_set.get("screen_space_aa", Viewport.SCREEN_SPACE_AA_DISABLED)
+	viewport.scaling_3d_mode = feature_set.get("scaling_3d_mode", Viewport.SCALING_3D_MODE_BILINEAR)
 	viewport.scaling_3d_scale = feature_set["render_scale"]

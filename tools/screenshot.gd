@@ -16,6 +16,12 @@ const STAFF_MAP_SCENE_PATH := "res://scenes/operational/staff_map.tscn"
 const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
 const DEFAULT_RESOLUTION := "1280x720"  # SCREENSHOT_RESOLUTION (tools/screenshot.sh) overrides it
 const GALLERY_SETTLE_FRAMES := 4
+## view:/pan: shots (TASK-231): frames after the camera jumped to a suite view (chunks, LOD fades,
+## temporal AA history), and frames of camera motion before a pan is captured mid-move.
+const VIEW_SETTLE_FRAMES := 90
+const PAN_FRAMES := 40
+## Pan speed: share of the camera distance per frame, across the view (screen right).
+const PAN_STEP := 0.012
 
 var _output := ""
 var _frames_left := 0
@@ -268,12 +274,18 @@ func _capture() -> void:
 		var parts := shot.strip_edges().split(":")
 		var state := parts[0]
 		var argument := parts[1] if parts.size() > 1 else ""
-		if not _apply_gallery_state(state, argument):
+		var suffix := state
+		if state == "view" or state == "pan":
+			if not await _apply_view_shot(state, argument):
+				return
+			suffix = "%s_%s" % [state, argument]
+		elif not _apply_gallery_state(state, argument):
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
-		for _i in GALLERY_SETTLE_FRAMES:
-			await process_frame
-		if not await _grab_and_save("%s_%s.png" % [base, state]):
+		else:
+			for _i in GALLERY_SETTLE_FRAMES:
+				await process_frame
+		if not await _grab_and_save("%s_%s.png" % [base, suffix]):
 			return
 	quit(0)
 
@@ -298,6 +310,48 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			_battle.call("debug_campaign", argument if argument != "" else "victory")
 		_:
 			return false
+	return true
+
+
+## view:<name> / pan:<name> (TASK-231 AA comparison): jumps to that view of tools/perf_views.json
+## and lets it settle; pan (views with a focus) then moves the camera sideways for PAN_FRAMES
+## frames, so the capture is taken mid-move (temporal AA ghosting). False (run failed) otherwise.
+func _apply_view_shot(state: String, view_name: String) -> bool:
+	var view := PerfSuite.find_view(
+		FileAccess.get_file_as_string(PerfSuite.VIEWS_PATH),
+		OS.get_environment("SCREENSHOT_SCENARIO"),
+		view_name
+	)
+	if view.is_empty():
+		_fail("SCREENSHOT_SHOTS %s: no view '%s' in tools/perf_views.json" % [state, view_name], 2)
+		return false
+	var focus: Array = view.get("focus", [])
+	var target := Vector2.ZERO
+	var yaw := 0.0
+	var distance := 0.0
+	if focus.size() == 4:
+		target = Vector2(float(focus[0]), float(focus[1]))
+		yaw = deg_to_rad(float(focus[2]))
+		distance = float(focus[3])
+		if distance < CameraMath.MIN_DISTANCE:
+			_battle.call("debug_min_camera_distance", distance)
+		_battle.call("debug_focus_point", target, yaw, distance)
+	for _i in VIEW_SETTLE_FRAMES:
+		await process_frame
+	if state == "view":
+		return true
+	if focus.size() != 4:
+		_fail("SCREENSHOT_SHOTS pan: view '%s' has no focus to pan from" % view_name, 2)
+		return false
+	var camera := root.get_camera_3d()
+	for _i in PAN_FRAMES:
+		var right := Vector3.RIGHT
+		if camera != null:
+			right = camera.global_basis.x
+		var step := Vector2(right.x, right.z).normalized() * distance * PAN_STEP
+		target += step
+		_battle.call("debug_focus_point", target, yaw, distance)
+		await process_frame
 	return true
 
 
@@ -427,6 +481,11 @@ func _fail(message: String, exit_code: int) -> void:
 ## tag:<attacker>-<target>, ring:…, ring_attack:…, ring_info:…, ring_blocked:…, ring_own:…
 ## (TASK-089b target tag and unit ring, see _apply_target_state) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
+## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that
+## view of tools/perf_views.json (group of SCREENSHOT_SCENARIO first) and lets it settle; pan:<name>
+## does the same, then pans sideways and captures mid-move (temporal AA ghosting). E.g. with
+## EF_AA=taa SCREENSHOT_SCENARIO=suwalki_battle SCREENSHOT_SCALE_PRESET=true
+## SCREENSHOT_SHOTS=view:overview,view:mid,view:shore,view:in_forest,pan:mid.
 ## SCREENSHOT_SCENARIO=<one of Scenario.NAMES> starts that scenario (like the game's
 ## `--scenario=` user argument), e.g. the real-terrain battle:
 ## SCREENSHOT_SCENARIO=suwalki_battle tools/screenshot.sh .screenshots/suwalki.png

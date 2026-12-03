@@ -28,7 +28,7 @@ What does not scale today:
 ## Decision
 
 1. **Measure before and after, always on the same views** (TASK-230): `tools/perf.sh --suite` with fixed named views, a stress battle (≈150 units in groups, 40 wrecks, 500 craters) and a committed history (`docs/perf/history.csv`). A visual or performance task records its suite delta.
-2. **Pixel cost: temporal AA / FSR2 replaces 4x MSAA** if it passes the ghosting check on shader-moved geometry (TASK-231); dynamic resolution only as an opt-in safety net. The human picks the variant from screenshots.
+2. **Pixel cost: temporal AA / FSR2 replaces 4x MSAA** if it passes the ghosting check on shader-moved geometry (TASK-231); dynamic resolution only as an opt-in safety net. The human picks the variant from screenshots. *Outcome (2026-12-03): FSR2 quality (0.67) is the HIGH default – `mid` 22.9 -> 19.3 ms on the RX 580; TAA alone cost +2.6 ms (motion-vector pass over the vegetation), MSAA 2x + FXAA saved nothing. Dynamic resolution stays opt-in (`--dynres`).*
 3. **Units cost few draws** (TASK-232, TASK-233): static parts merged per material at prototype build, one shadow proxy per model, `UnitRenderRules.max_draws` ≤ 8; effects of wrecks and motion come from pools with a cap on live lights.
 4. **Near: real shadows; far: baked sun visibility** (TASK-234): the sun is fixed per battle, so relief, forest and buildings beyond ~1.5 km are shadowed by a once-baked texture; real cascades only near. Amends ADR 0030 (its option B becomes the far shadow).
 5. **Near: full material; far: baked result** (TASK-235): the terrain beyond ~500 m reads a per-chunk macro texture baked from the same shader code. Later far roads, rails and roofs can be drawn into it instead of as geometry.

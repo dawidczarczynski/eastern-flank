@@ -283,8 +283,22 @@ func _setup_graphics_quality() -> void:
 	else:
 		level = GraphicsQuality.detect(RenderingServer.get_current_rendering_method(), adapter)
 		source = "auto: %s" % adapter
-	quality = GraphicsQuality.features(level)
-	print("Graphics quality: %s (%s)" % [GraphicsQuality.level_name(level), source])
+	var args := OS.get_cmdline_user_args()
+	var aa := GraphicsQuality.parse_aa(args, OS.get_environment(GraphicsQuality.AA_ENV))
+	quality = GraphicsQuality.features(
+		level,
+		aa if aa != &"" else GraphicsQuality.AA_DEFAULT,
+		GraphicsQuality.parse_dynres(args, OS.get_environment(GraphicsQuality.DYNRES_ENV))
+	)
+	# The first word is the quality key of docs/perf/history.csv (tools/perf_history.py): plain
+	# HIGH rows were recorded with 4x MSAA, so any other AA mode (the FSR2 default too) or dynamic
+	# resolution gets its own key and is never compared with them.
+	var key := GraphicsQuality.level_name(level)
+	if quality["aa"] != GraphicsQuality.AA_HISTORY_BASE and level == GraphicsQuality.Level.HIGH:
+		key += "/" + String(quality["aa"])
+	if quality["dynamic_resolution"]:
+		key += "+dynres"
+	print("Graphics quality: %s (%s)" % [key, source])
 	var world_env := $WorldEnvironment as WorldEnvironment
 	# Own copy: the resource is shared and cached, runtime switches must not leak into it.
 	world_env.environment = world_env.environment.duplicate() as Environment
@@ -292,6 +306,11 @@ func _setup_graphics_quality() -> void:
 	GraphicsQuality.apply_sun($Sun as DirectionalLight3D, quality)
 	LookPreset.apply_to_sun($Sun as DirectionalLight3D, world_env.environment)
 	GraphicsQuality.apply_viewport(get_viewport(), quality)
+	if quality["dynamic_resolution"]:
+		var driver := DynamicResolutionDriver.new()
+		driver.name = "DynamicResolution"
+		add_child(driver)
+		driver.setup(get_viewport(), quality["render_scale"])
 	_map_view.quality = quality
 
 

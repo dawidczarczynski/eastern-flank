@@ -73,6 +73,26 @@ static func parse(text: String, group_name: String) -> Dictionary:
 	return {"group": {}, "error": "no group '%s' in the views file" % group_name}
 
 
+## The view `view_name` of the views file `text`, preferring a group whose scenario is `scenario`
+## (SCREENSHOT_SHOTS view:/pan:, TASK-231); {} when there is none.
+static func find_view(text: String, scenario: String, view_name: String) -> Dictionary:
+	var data: Variant = JSON.parse_string(text)
+	if not data is Dictionary or not (data as Dictionary).get("groups") is Array:
+		return {}
+	var found := {}
+	for group: Variant in data["groups"]:
+		if not group is Dictionary or not group.get("views") is Array:
+			continue
+		for view: Variant in group["views"]:
+			if not view is Dictionary or String(view.get("name", "")) != view_name:
+				continue
+			if String(group.get("scenario", "")) == scenario:
+				return view
+			if found.is_empty():
+				found = view
+	return found
+
+
 ## The first view with a `stress` entry in the views file `text` and its group:
 ## {"view": Dictionary, "group": String} or {} when there is none (SCREENSHOT_STRESS=1).
 static func stress_view(text: String) -> Dictionary:
