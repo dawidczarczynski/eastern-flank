@@ -151,7 +151,7 @@ func test_the_cpu_grass_plans_nothing_under_true_and_the_terrain_tone_is_off_und
 
 
 func test_the_terrain_shader_carries_the_tone_uniforms_off_by_default() -> void:
-	var text := FileAccess.get_file_as_string("res://assets/shaders/terrain.gdshader")
+	var text := FileAccess.get_file_as_string("res://assets/shaders/terrain_material.gdshaderinc")
 	assert_true(text.contains("uniform bool grass_tone_on = false;"))
 	var material := TerrainGround.material(GraphicsQuality.features(GraphicsQuality.Level.HIGH))
 	assert_true(material.get_shader_parameter(&"grass_tone_on") != true, "off until set")

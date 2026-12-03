@@ -46,7 +46,11 @@ func test_the_material_carries_the_real_metre_repeats_and_the_detail() -> void:
 
 
 func test_the_shader_fades_the_detail_by_view_distance() -> void:
-	var code := TerrainGround.SHADER.code
+	# The material lives in terrain_material.gdshaderinc (TASK-235), the distance in the shader.
+	var code := (
+		TerrainGround.SHADER.code
+		+ FileAccess.get_file_as_string("res://assets/shaders/terrain_material.gdshaderinc")
+	)
 	for name: String in [
 		"detail_on", "detail_map", "detail_repeat", "detail_fade", "layer_repeat_far", "scale_fade"
 	]:

@@ -298,9 +298,9 @@ func _cover_functions(source: String) -> Array[String]:
 	return result
 
 
-## The terrain shader's twin of CoverLook.has_kind (the field outline) uses the same constants.
-func test_terrain_shader_matches_the_cover_look_constants() -> void:
-	var shader := _source("res://assets/shaders/terrain.gdshader")
+## The terrain material's twin of CoverLook.has_kind (the field outline) uses the same constants.
+func test_terrain_material_matches_the_cover_look_constants() -> void:
+	var shader := _source("res://assets/shaders/terrain_material.gdshaderinc")
 	var expected := {
 		"COVER_FIELD": str(LandCover.Kind.FIELD),
 		"COVER_NOISE_CELLS": str(CoverLook.NOISE_CELLS),

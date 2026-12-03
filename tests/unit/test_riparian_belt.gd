@@ -183,7 +183,7 @@ func test_a_field_ends_on_a_jittered_line_beyond_the_belt() -> void:
 	assert_false(RiparianBelt.cuts_field(0.1, 0.0), "no jitter: the belt's own edge")
 	assert_true(RiparianBelt.cuts_field(1.0, 0.5), "the noise moves the line outwards")
 	assert_false(RiparianBelt.cuts_field(RiparianBelt.FIELD_JITTER_M, 1.0))
-	var text := FileAccess.get_file_as_string("res://assets/shaders/terrain.gdshader")
+	var text := FileAccess.get_file_as_string("res://assets/shaders/terrain_material.gdshaderinc")
 	assert_true(text.contains("margin_m < value_noise(xz * belt_noise_freq) * belt_jitter_m"))
 	assert_true(text.contains("uniform float belt_jitter_m = %s;" % RiparianBelt.FIELD_JITTER_M))
 

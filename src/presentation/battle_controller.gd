@@ -1,4 +1,4 @@
-# gdlint: disable=max-file-lines
+# gdlint: disable=max-file-lines,max-public-methods
 class_name BattleController
 extends Node3D
 ## Battle scene: connects the simulation (GameSimulation) with the 3D view and player input.
@@ -32,6 +32,8 @@ const WARM_UP_MAX_MS := 4000
 const LOAD_AFTER_HUD := 0.11
 const LOAD_AFTER_MAP := 0.2
 const LOAD_AFTER_CHUNKS := 0.88
+## The most frames the loading screen waits for the terrain macro bakes (TASK-235).
+const TERRAIN_MACRO_FRAMES := 240
 ## Command.validate() reasons a click can hit -> toast (translation key).
 const REJECT_TOASTS := {
 	"unreachable": "CANNOT REACH THAT TILE",
@@ -189,6 +191,7 @@ func _ready() -> void:
 	loading.set_status("PLACING FORESTS FIELDS AND BUILDINGS")
 	while not _prebuild_done:
 		await _next_frame()
+	await _finish_terrain_macro()
 	loading.set_progress(LOAD_AFTER_CHUNKS)
 	loading.set_status("WARMING UP THE RENDERER")
 	await _warm_up(loading)
@@ -248,6 +251,29 @@ func _finish_far_shadow() -> void:
 	var shell := _map_view.find_child(ForestShell.NODE, true, false) as GeometryInstance3D
 	if baked and shell != null:
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Lets the far macro texture of the ground (TASK-235) bake the chunks around the start camera
+## behind the loading screen (LOAD_PAIRS a frame, at most TERRAIN_MACRO_FRAMES frames), then drops
+## the extra bake viewports and prints its numbers. A chunk not baked by then runs the full
+## material until its bake lands.
+func _finish_terrain_macro() -> void:
+	var macro := _map_view.terrain_macro()
+	if macro == null:
+		return
+	macro.hold_loading = true
+	var started := Time.get_ticks_msec()
+	var frames := 0
+	while not macro.is_settled() and frames < TERRAIN_MACRO_FRAMES:
+		await _next_frame()
+		frames += 1
+	macro.end_loading()
+	print(
+		(
+			"Terrain macro: %d ms, %d frames; %s"
+			% [Time.get_ticks_msec() - started, frames, macro.stats()]
+		)
+	)
 
 
 ## The build is split into stages with a drawn frame between them, so the loading screen's
@@ -529,6 +555,23 @@ func debug_focus_point(target: Vector2, yaw: float, distance: float) -> void:
 		view.refresh_label()  # _process is disabled in the screenshot tool
 	_layout_markers()
 	debug_build_grass()
+
+
+## Debug hook (tools/terrain_macro_debug.gd): the far macro texture of the ground, null when off.
+func debug_terrain_macro() -> TerrainMacro:
+	return _map_view.terrain_macro()
+
+
+## Screenshot debug hook (tools/screenshot.gd, SCREENSHOT_PAN, TASK-235): the camera at `progress`
+## (0..1) of a west-to-east sweep across the middle of the map, with the chunks streaming as in
+## play (the map view processes although the screenshot tool stops the battle's processing).
+func debug_pan(progress: float, yaw: float, distance: float) -> void:
+	var rect := _camera_rig.bounds()
+	var target := Vector2(lerpf(rect.position.x, rect.end.x, progress), rect.get_center().y)
+	_camera_rig.set_view(target, yaw, distance)
+	_map_view.process_mode = Node.PROCESS_MODE_ALWAYS
+	_map_view.set_camera_distance(_camera_rig.distance())
+	_map_view.set_camera_target(_camera_rig.target())
 
 
 ## Debug aid (tools/screenshot.gd, SCREENSHOT_NOTICE): shows one HUD notice so it can be

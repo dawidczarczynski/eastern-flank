@@ -95,6 +95,11 @@ func set_bounds(rect: Rect2) -> void:
 	_apply()
 
 
+## The map rectangle the target is limited to (empty before set_bounds).
+func bounds() -> Rect2:
+	return _bounds
+
+
 ## The camera keeps CameraMath.clearance() above the ground this query returns.
 func set_ground_query(query: Callable) -> void:
 	_ground_height = query

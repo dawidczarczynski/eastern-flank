@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 extends SceneTree
 ## Renders the battle scene in a window, saves the viewport as PNG and quits.
 ## Run via tools/screenshot.sh. Manually:
@@ -7,6 +8,7 @@ extends SceneTree
 const ScreenshotOptions := preload("res://tools/screenshot_options.gd")
 const ScreenshotImage := preload("res://tools/screenshot_image.gd")
 const PerfProfile := preload("res://tools/perf_profile.gd")
+const TerrainMacroDebug := preload("res://tools/terrain_macro_debug.gd")
 const SCENE_PATH := "res://scenes/battle/battle.tscn"
 const ARENA_SCENE_PATH := "res://scenes/battle/arena.tscn"
 const TERRAIN_VIEW_SCENE_PATH := "res://scenes/battle/terrain_view.tscn"
@@ -43,6 +45,8 @@ var _measure_samples: Array[int] = []
 ## Viewport render time (RenderingServer measure_render_time) summed over the timed frames, ms.
 var _measure_gpu_ms := 0.0
 var _measure_cpu_ms := 0.0
+## Frames timed in total (SCREENSHOT_PAN sweeps the camera over them).
+var _measure_total := 0
 ## Frame cost breakdown (SCREENSHOT_PROFILE=1, tools/perf.sh), run after the frame-time probe.
 var _profile: PerfProfile
 ## Frame suite (SCREENSHOT_SUITE=<group>, tools/perf.sh --suite), run after the profile.
@@ -65,6 +69,7 @@ func _initialize() -> void:
 	_measure_left = ScreenshotOptions.parse_measure_frames(
 		OS.get_environment("SCREENSHOT_MEASURE_FRAMES")
 	)
+	_measure_total = _measure_left
 	if _measure_left > 0 or OS.get_environment("SCREENSHOT_SUITE") != "":
 		# Uncapped frames, otherwise the probe only measures the vsync interval.
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -156,6 +161,10 @@ func _process(_delta: float) -> bool:
 			_apply_catalog_state(_catalog_spec)
 	if _first_frame and _is_battle:
 		_first_frame = false
+		TerrainMacroDebug.start(_battle)
+		if OS.get_environment("SCREENSHOT_FREEZE_CLOUDS") != "":
+			# Strict before / after compares: the cloud shadows stop where they are.
+			RenderingServer.global_shader_parameter_set(&"cloud_speed", 0.0)
 		var wreck_unit := OS.get_environment("SCREENSHOT_WRECK")
 		if wreck_unit.is_valid_int():  # early, so the smoke has the other frames to rise
 			_battle.call("debug_wreck_demo", wreck_unit.to_int())
@@ -221,6 +230,7 @@ func _measure_frame() -> void:
 	# The battle's FramePacing caps a focused window at 60 FPS (and an unfocused one at 5) from its
 	# _ready and on focus changes; keep the probe uncapped or it only measures the cap.
 	Engine.max_fps = 0
+	_pan_step()
 	var now := Time.get_ticks_usec()
 	if _measure_last_usec == 0:
 		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
@@ -235,9 +245,13 @@ func _measure_frame() -> void:
 		return
 	var total := 0
 	var worst := 0
+	var over_25 := 0
+	var over_33 := 0
 	for sample in _measure_samples:
 		total += sample
 		worst = maxi(worst, sample)
+		over_25 += 1 if sample > 25000 else 0
+		over_33 += 1 if sample > 33333 else 0
 	print(
 		(
 			"Frame time: avg %.2f ms, max %.2f ms over %d frames"
@@ -254,6 +268,22 @@ func _measure_frame() -> void:
 				_measure_cpu_ms / _measure_samples.size(),
 			]
 		)
+	)
+	print("Frame spikes: %d over 25 ms, %d over 33 ms" % [over_25, over_33])
+
+
+## SCREENSHOT_PAN=<yaw>;<distance> (with SCREENSHOT_MEASURE_FRAMES): the timed frames sweep the
+## camera west to east across the map (BattleController.debug_pan), chunks streaming as in play.
+func _pan_step() -> void:
+	var spec := OS.get_environment("SCREENSHOT_PAN").split(";")
+	if spec.size() != 2 or not _is_battle:
+		return
+	var done := _measure_total - _measure_left
+	_battle.call(
+		"debug_pan",
+		done / float(maxi(_measure_total, 1)),
+		deg_to_rad(spec[0].to_float()),
+		spec[1].to_float()
 	)
 
 

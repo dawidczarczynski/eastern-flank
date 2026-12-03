@@ -226,7 +226,7 @@ func test_real_parcels_are_masked_by_forest_cover_not_by_the_field_outline() -> 
 
 
 func test_terrain_shader_parcel_mask_matches_the_cover_look() -> void:
-	var shader := FileAccess.get_file_as_string("res://assets/shaders/terrain.gdshader")
+	var shader := FileAccess.get_file_as_string("res://assets/shaders/terrain_material.gdshaderinc")
 	assert_true(shader.contains("COVER_PARCEL_MASK = %d;" % CoverLook.PARCEL_KINDS_MASK))
 	assert_true(shader.contains("(angle_code - 0.5) / 254.0 * PI"), "FieldParcels.code_angle")
 	assert_true(shader.contains("PARCEL_EDGE_TEXEL = %.1f;" % RealParcels.EDGE_TEXEL))

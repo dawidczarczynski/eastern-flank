@@ -156,6 +156,19 @@ static func _base_features(high: bool) -> Dictionary:
 		# Texel sizes of the bake (metres): the playable mesh and the ring's tree band beyond it.
 		"far_shadow_texel_m": 4.0,
 		"far_shadow_ring_texel_m": 16.0,
+		# Far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038; `true`
+		# preset, a RenderingDevice): per fine terrain chunk the ground material is baked on the
+		# GPU into a slot of `terrain_macro_texel_m` metres a texel (TerrainMacro), a strip of
+		# `terrain_macro_strip_texels` rows a frame; beyond the hand-over band (metres from the
+		# camera, shifted per pixel by `terrain_macro_phase` x its width) the ground reads it
+		# instead of running the full material. The slots and the loading's bake viewports stay
+		# within `terrain_macro_vram_mb`; chunks beyond it keep the full material. LOW: off.
+		"terrain_macro": high,
+		"terrain_macro_texel_m": 2.0,
+		"terrain_macro_strip_texels": 152,
+		"terrain_macro_band_m": Vector2(450.0, 600.0),
+		"terrain_macro_phase": 0.6,
+		"terrain_macro_vram_mb": 128.0,
 		# MSAA, temporal AA, FXAA, 3D scaling mode and render scale come from aa_settings (HIGH:
 		# FSR2 quality by default; project.godot keeps 4x MSAA for scenes without a preset);
 		# LOW has no MSAA and half resolution.

@@ -29,6 +29,13 @@ var lattice: TerrainLattice
 ## Parents of the fine and the coarse chunk nodes.
 var fine_root := Node3D.new()
 var coarse_root := Node3D.new()
+## The far macro texture (TASK-235, TerrainMacro): with bake_border > 0 a fine plan also holds the
+## chunk's bake mesh ("bake": the chunk and bake_border cells around it, no skirt; set before any
+## plan runs), handed to on_fine_built(chunk, bake) when the fine chunk is built;
+## on_fine_freed(chunk) when it is freed.
+var bake_border := 0
+var on_fine_built := Callable()
+var on_fine_freed := Callable()
 
 var _grid: HexGrid
 var _hex_size := 1.0
@@ -182,6 +189,8 @@ func build_fine(chunk: Vector2i, chunk_plan: Variant) -> void:
 	if _holes.has(chunk):
 		_refresh_fine(chunk)
 	_refresh_group(group_of(chunk))
+	if on_fine_built.is_valid() and (chunk_plan as Dictionary).has("bake"):
+		on_fine_built.call(chunk, chunk_plan["bake"])
 
 
 func free_fine(chunk: Vector2i) -> void:
@@ -192,6 +201,8 @@ func free_fine(chunk: Vector2i) -> void:
 	_fine.erase(chunk)
 	_fine_plans.erase(chunk)
 	_refresh_group(group_of(chunk))
+	if on_fine_freed.is_valid():
+		on_fine_freed.call(chunk)
 
 
 ## Leaves block `block` (row-major index of the BLOCK_CELLS blocks) of fine chunk `chunk` out of
@@ -295,10 +306,17 @@ func chunk_instance(chunk_plan: Dictionary, node_name: String, shadows: bool) ->
 ## neighbours), "tints": PackedVector2Array (UV2)}. Every value is a function of the lattice index
 ## alone (normals by central differences, one-sided on the lattice border), so any window gives the
 ## same values for a shared vertex – the near terrain (TerrainNear) interpolates them. `block`
-## (optional) is the lattice block whose corner is (i0, j0) (stride 1 only, saves the queries).
+## (optional) is the lattice block whose corner is (i0, j0) + `block_offset` (stride 1 only, saves
+## the queries).
 ## Pure: reads the lattice, grid and noise only.
 func vertex_attributes(
-	i0: int, j0: int, nx: int, nz: int, stride: int, block := PackedFloat32Array()
+	i0: int,
+	j0: int,
+	nx: int,
+	nz: int,
+	stride: int,
+	block := PackedFloat32Array(),
+	block_offset := Vector2i.ZERO
 ) -> Dictionary:
 	var c := TerrainLattice.CELLS_PER_CHUNK
 	# Heights two vertices beyond the window (normals one beyond, their weights smooth the edge).
@@ -312,8 +330,8 @@ func vertex_attributes(
 		var j := clampi(j0 + (b - pad) * stride, 0, lattice.cells.y)
 		for a in w:
 			var i := clampi(i0 + (a - pad) * stride, 0, lattice.cells.x)
-			var la := i - i0
-			var lb := j - j0
+			var la := i - i0 - block_offset.x
+			var lb := j - j0 - block_offset.y
 			if not block.is_empty() and la >= 0 and la <= c and lb >= 0 and lb <= c:
 				heights[b * w + a] = block[lb * side + la]
 			else:
@@ -332,11 +350,12 @@ func vertex_attributes(
 		var j := j0 + (b - 1) * stride
 		for a in rw:
 			var i := i0 + (a - 1) * stride
-			# Central differences, one-sided on the lattice border (as the single mesh had).
-			var lo_i := maxi(i - stride, 0)
-			var hi_i := mini(i + stride, lattice.cells.x)
-			var lo_j := maxi(j - stride, 0)
-			var hi_j := mini(j + stride, lattice.cells.y)
+			# Central differences, one-sided on the lattice border (as the single mesh had); a
+			# vertex beyond the lattice (the macro bake's border, TASK-235) is flat.
+			var lo_i := maxi(mini(i, lattice.cells.x) - stride, 0)
+			var hi_i := mini(maxi(i, 0) + stride, lattice.cells.x)
+			var lo_j := maxi(mini(j, lattice.cells.y) - stride, 0)
+			var hi_j := mini(maxi(j, 0) + stride, lattice.cells.y)
 			var ha := a + pad - 1
 			var hb := b + pad - 1
 			var ci := clampi(i, 0, lattice.cells.x)
@@ -455,8 +474,8 @@ static func grid_indices(nx: int, nz: int) -> PackedInt32Array:
 ## {"arrays": Mesh arrays (vertex, normal, tangent, uv, uv2 = tint, colour + custom0 = weights,
 ## index), "vertices": surface vertex count (the skirt follows)}; at full resolution also
 ## "blocks": the index lists of the BLOCK_CELLS x BLOCK_CELLS cell blocks (row-major, each with its
-## skirt quads), so a block under a near chunk (TerrainNear) can be left out. Pure: reads the
-## lattice, grid and noise only.
+## skirt quads), so a block under a near chunk (TerrainNear) can be left out; with bake_border also
+## "bake": {"arrays"} the macro bake mesh (TASK-235). Pure: reads the lattice, grid and noise only.
 func plan(chunk: Vector2i, stride: int) -> Dictionary:
 	var c := TerrainLattice.CELLS_PER_CHUNK
 	var i0 := chunk.x * c
@@ -466,11 +485,107 @@ func plan(chunk: Vector2i, stride: int) -> Dictionary:
 	var nx := (i1 - i0) / stride
 	var nz := (j1 - j0) / stride
 	var block := lattice.block(chunk) if stride == 1 else PackedFloat32Array()
-	var attributes := vertex_attributes(i0, j0, nx, nz, stride, block)
+	var bake := {}
+	var surface: Dictionary
+	if stride == 1 and bake_border > 0:
+		# One window for both: the bake mesh (the chunk square and bake_border cells around it)
+		# and the drawn chunk inside it (vertex attributes depend on the lattice index alone).
+		var b := bake_border
+		var n := c + 2 * b
+		var whole := _surface(i0 - b, j0 - b, n, n, 1, block, Vector2i(b, b))
+		bake["arrays"] = _arrays(
+			whole["vertices"],
+			whole["normals"],
+			whole["tangents"],
+			whole["uvs"],
+			whole["tints"],
+			whole["weights"],
+			grid_indices(n, n)
+		)
+		surface = _sub_surface(whole, n, Vector2i(b, b), nx, nz)
+	else:
+		surface = _surface(i0, j0, nx, nz, stride, block)
+	var vertices: PackedVector3Array = surface["vertices"]
+	var normals: PackedVector3Array = surface["normals"]
+	var tangents: PackedFloat32Array = surface["tangents"]
+	var uvs: PackedVector2Array = surface["uvs"]
+	var tints: PackedVector2Array = surface["tints"]
+	var weights: PackedFloat32Array = surface["weights"]
+	var count := vertices.size()
+	var indices := grid_indices(nx, nz)
+	var owners := PackedInt32Array()
+	add_skirt(
+		nx, nz, vertices, normals, tangents, uvs, tints, weights, indices, SKIRT_DEPTH, owners
+	)
+	var arrays := _arrays(vertices, normals, tangents, uvs, tints, weights, indices)
+	var result := {"arrays": arrays, "vertices": count}
+	if stride == 1:
+		result["blocks"] = _blocks_of(nx, nz, indices, owners)
+	if not bake.is_empty():
+		result["bake"] = bake
+	return result
+
+
+## The (nx + 1) x (nz + 1) vertices at `corner` of a _surface() window `full_nx` cells wide.
+static func _sub_surface(
+	whole: Dictionary, full_nx: int, corner: Vector2i, nx: int, nz: int
+) -> Dictionary:
+	var layers := TerrainSplat.LAYER_COUNT
+	var src_vertices: PackedVector3Array = whole["vertices"]
+	var src_normals: PackedVector3Array = whole["normals"]
+	var src_tangents: PackedFloat32Array = whole["tangents"]
+	var src_uvs: PackedVector2Array = whole["uvs"]
+	var src_tints: PackedVector2Array = whole["tints"]
+	var src_weights: PackedFloat32Array = whole["weights"]
+	var count := (nx + 1) * (nz + 1)
+	var vertices := PackedVector3Array()
+	vertices.resize(count)
+	var normals := PackedVector3Array()
+	normals.resize(count)
+	var tangents := PackedFloat32Array()
+	tangents.resize(count * 4)
+	var uvs := PackedVector2Array()
+	uvs.resize(count)
+	var tints := PackedVector2Array()
+	tints.resize(count)
+	var weights := PackedFloat32Array()
+	weights.resize(count * layers)
+	for b in nz + 1:
+		for a in nx + 1:
+			var k := b * (nx + 1) + a
+			var o := (corner.y + b) * (full_nx + 1) + corner.x + a
+			vertices[k] = src_vertices[o]
+			normals[k] = src_normals[o]
+			uvs[k] = src_uvs[o]
+			tints[k] = src_tints[o]
+			for q in 4:
+				tangents[k * 4 + q] = src_tangents[o * 4 + q]
+			for layer in layers:
+				weights[k * layers + layer] = src_weights[o * layers + layer]
+	return {
+		"vertices": vertices,
+		"normals": normals,
+		"tangents": tangents,
+		"uvs": uvs,
+		"tints": tints,
+		"weights": weights,
+	}
+
+
+## The surface vertices of the (nx + 1) x (nz + 1) lattice window at (i0, j0), every `stride`-th
+## vertex: {"vertices", "normals", "tangents" (4 floats each), "uvs", "tints", "weights"}.
+func _surface(
+	i0: int,
+	j0: int,
+	nx: int,
+	nz: int,
+	stride: int,
+	block := PackedFloat32Array(),
+	block_offset := Vector2i.ZERO
+) -> Dictionary:
+	var attributes := vertex_attributes(i0, j0, nx, nz, stride, block, block_offset)
 	var heights: PackedFloat32Array = attributes["heights"]
 	var normals: PackedVector3Array = attributes["normals"]
-	var tints: PackedVector2Array = attributes["tints"]
-	var weights: PackedFloat32Array = attributes["weights"]
 	var count := (nx + 1) * (nz + 1)
 	var vertices := PackedVector3Array()
 	vertices.resize(count)
@@ -491,11 +606,25 @@ func plan(chunk: Vector2i, stride: int) -> Dictionary:
 			tangents[k * 4 + 2] = t.z
 			tangents[k * 4 + 3] = 1.0
 			uvs[k] = Vector2(v.x, v.z) / MapView.DETAIL_TILE
-	var indices := grid_indices(nx, nz)
-	var owners := PackedInt32Array()
-	add_skirt(
-		nx, nz, vertices, normals, tangents, uvs, tints, weights, indices, SKIRT_DEPTH, owners
-	)
+	return {
+		"vertices": vertices,
+		"normals": normals,
+		"tangents": tangents,
+		"uvs": uvs,
+		"tints": attributes["tints"],
+		"weights": attributes["weights"],
+	}
+
+
+static func _arrays(
+	vertices: PackedVector3Array,
+	normals: PackedVector3Array,
+	tangents: PackedFloat32Array,
+	uvs: PackedVector2Array,
+	tints: PackedVector2Array,
+	weights: PackedFloat32Array,
+	indices: PackedInt32Array
+) -> Array:
 	var packed := TerrainGround.pack_weights(weights)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -507,10 +636,7 @@ func plan(chunk: Vector2i, stride: int) -> Dictionary:
 	arrays[Mesh.ARRAY_COLOR] = packed[0]
 	arrays[Mesh.ARRAY_CUSTOM0] = packed[1]
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var result := {"arrays": arrays, "vertices": count}
-	if stride == 1:
-		result["blocks"] = _blocks_of(nx, nz, indices, owners)
-	return result
+	return arrays
 
 
 ## Splits the index buffer of an nx x nz cell grid (grid_indices, then the skirt quads of

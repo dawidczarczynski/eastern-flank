@@ -146,6 +146,9 @@ var _mesh_cells := Vector2i.ZERO
 var _terrain: TerrainChunks
 ## The near terrain LOD (TASK-134), null on LOW quality.
 var _near: TerrainNear
+## The far macro texture of the ground (TASK-235), null when it does not apply (LOW, `balanced`,
+## no RenderingDevice).
+var _macro: TerrainMacro
 ## Whether the near terrain layer is on (camera close enough, TerrainNear.wanted).
 var _near_on := false
 var _chunks := ChunkManager.new()
@@ -228,6 +231,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_chunks.wait()
 		_vegetation.wait()
+		if _macro != null:
+			_macro.free_all()
 
 
 ## The hover ring pulses; geometry is only rebuilt in set_hover(). Chunks around the camera
@@ -247,6 +252,9 @@ func build(grid: HexGrid) -> void:
 	CloudShadows.setup(quality.get("clouds", true))
 	FarSunShadow.register_off()
 	_chunks.reset()
+	if _macro != null:
+		_macro.free_all()
+		_macro = null
 	_chunks = ChunkManager.new(ChunkRings.load_default(), quality.get("small_chunk_rings", false))
 	_chunks.threads = threads
 	_vegetation.reset(_chunks, quality.get("small_chunk_rings", false), threads, quality)
@@ -319,6 +327,7 @@ func build(grid: HexGrid) -> void:
 	_tiles_root.add_child(_terrain.fine_root)
 	_terrain.build_all_coarse(threads)
 	_chunks.register(_terrain.chunk_layer())
+	_macro = TerrainMacro.attach(_terrain, _terrain_material(), quality, _chunks, _tiles_root)
 	_near = null
 	if quality.get("terrain_lod", true):
 		_near = TerrainNear.new(_terrain, _surface)
@@ -485,6 +494,11 @@ func vegetation_ground_height(x: float, z: float, point := false) -> float:
 ## The terrain chunks (fine and coarse nodes), for tests and statistics.
 func terrain() -> TerrainChunks:
 	return _terrain
+
+
+## The far macro texture of the ground (TASK-235), null when it does not apply.
+func terrain_macro() -> TerrainMacro:
+	return _macro
 
 
 ## The near terrain LOD (null on LOW quality), for tests and statistics.

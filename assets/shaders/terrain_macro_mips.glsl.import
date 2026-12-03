@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dxcbn55npq27n"
+path="res://.godot/imported/terrain_macro_mips.glsl-d880f6a8b61433236141f50ebb412fea.res"
+
+[deps]
+
+source_file="res://assets/shaders/terrain_macro_mips.glsl"
+dest_files=["res://.godot/imported/terrain_macro_mips.glsl-d880f6a8b61433236141f50ebb412fea.res"]
+
+[params]
+
