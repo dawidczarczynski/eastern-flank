@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name ForestField
 extends Node3D
 ## The dense real-scale forest (TASK-135, ADR 0026; only under the `true` VisualScale preset): the
@@ -550,8 +551,8 @@ func bind_shell(material: ShaderMaterial) -> void:
 	)
 
 
-## The camera is at `camera` (world): the compute pass of the full trees runs for it (main thread,
-## every frame).
+## The camera is at `camera` (world; main thread, when it moved). The full trees' compute pass runs
+## from update_full (RealScaleVegetation.set_view, with the frustum of the same frame).
 func update(camera: Vector3) -> void:
 	_camera = camera
 	if _grid == null:
@@ -559,6 +560,14 @@ func update(camera: Vector3) -> void:
 	if _coverage_dirty:
 		_coverage_dirty = false
 		_coverage_texture.update(_coverage)
+
+
+## The compute pass of the full trees for a camera at `camera` (world) whose frustum is `planes`
+## (ScatterCull.planes_of; empty: no frustum test), the sun towards `toward_sun` (main thread).
+func update_full(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) -> void:
+	if _grid == null or _full == null:
+		return
+	_full.set_view(planes, toward_sun)
 	_full.update(camera, _burns)
 
 

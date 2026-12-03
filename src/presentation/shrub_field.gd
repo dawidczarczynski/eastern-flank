@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name ShrubField
 extends Node3D
 ## The GPU-placed shrubs of the real-scale countryside (TASK-217a, ADR 0033; only under the `true`
@@ -16,6 +17,13 @@ extends Node3D
 ##   (GraphicsQuality: LOW 150 m). Nothing beyond: the ground carries the far view.
 ## Each shrub hands over from mesh to impostor at its own point of the band around the mesh range
 ## (the forest's `band_share`), so exactly one of the two draws it.
+##
+## With a RenderingDevice the near shrubs are compute-compacted instead (TASK-236,
+## CompactedScatterLayer): shrub_cells.glsl derives the shrubs within the mesh range around the
+## camera (shrub_rules.gdshaderinc, the same rules and hand-over) and appends the ones in view to
+## the list of their model (source species x variant), drawn by shrub_compacted.gdshader – a shrub
+## costs its own model's vertices, not those of every surface of every cell of its chunk (TASK-224:
+## ~350–760 vertices a cell, most collapsed). The "shrubs_near" chunk layer is then not used.
 
 const NEAR_LAYER := &"shrubs_near"
 const IMPOSTOR_LAYER := &"shrubs"
@@ -26,6 +34,63 @@ const MAX_BURNS := 128
 const SHADER_MESH := preload("res://assets/shaders/shrub_mesh.gdshader")
 const SHADER_IMPOSTOR := preload("res://assets/shaders/shrub_impostor.gdshader")
 const DEFAULT_RANGE_M := 600.0
+const SHADER_CELLS := "res://assets/shaders/shrub_cells.glsl"
+const SHADER_COMPACTED := preload("res://assets/shaders/shrub_compacted.gdshader")
+const SHADER_IMPOSTOR_COMPACTED := preload("res://assets/shaders/shrub_impostor_compacted.gdshader")
+## The most shrubs a cell of the impostor range holds on average, for the compacted impostor list's
+## capacity: the densest areal habitat (riparian carr, HABITAT_CHANCE 0.3) on every cell.
+const IMPOSTOR_SHARE := 0.3
+## The fields of the compute pass's own block (shrub_cells.glsl binding 3): the uniforms of
+## shrub_rules.gdshaderinc / near_height.gdshaderinc by name, then the near layer's.
+const RULES_FIELDS: Array = [
+	[&"shrub_seed", "uint"],
+	[&"spacing", "float"],
+	[&"noise_wavelength", "float"],
+	[&"parcel_strip", "float"],
+	[&"near_chunk", "float"],
+	[&"min_ground", "float"],
+	[&"metres_per_unit", "float"],
+	[&"habitat_chance", "float", 11],
+	[&"kind_shares", "vec4", 11],
+	[&"tree_shares", "vec2", 11],
+	[&"kind_heights", "vec2", 6],
+	[&"kind_width_share", "float", 6],
+	[&"kind_colors", "vec3", 6],
+	[&"mask_area", "vec4"],
+	[&"mask_per_unit", "float"],
+	[&"use_parcels", "bool"],
+	[&"parcel_origin_m", "vec2"],
+	[&"parcel_metres_per_pixel", "float"],
+	[&"height_origin", "vec2"],
+	[&"height_step", "float"],
+	[&"height_cells", "ivec2"],
+	[&"water_surface", "float"],
+	[&"shore_on", "bool"],
+	[&"shore_rect", "vec4"],
+	[&"shore_texel", "float"],
+	[&"shore_y_per_m", "float"],
+	[&"use_near", "bool"],
+	[&"near_origin", "vec2"],
+	[&"near_step", "float"],
+	[&"kind_source", "int", 6],
+	[&"model_sizes", "vec2", 12],
+	[&"mesh_reach", "float"],
+	[&"hand_over_share", "float"],
+	[&"sink", "float"],
+	[&"impostor_pass", "bool"],
+	[&"impostor_reach", "float"],
+	[&"source_sizes", "vec4", 12],
+	[&"burn_count", "int"],
+	[&"burns", "vec4", MAX_BURNS],
+]
+## The textures of the compute pass (bindings 4..), by their uniform names.
+const RULES_TEXTURES: Array[StringName] = [
+	&"habitat", &"forest_edge", &"parcels", &"heights", &"shore_map", &"near_heights"
+]
+## Shrub verify switch (with tools/screenshot.sh --windows): what the compute pass does.
+const VERIFY_ENV := "SHRUB_VERIFY"
+
+static var _rules_block: Std430Block
 
 var rules: ShrubRules
 var masks: VegetationMasks
@@ -54,6 +119,12 @@ var _lattice: TerrainLattice
 var _burns: Array[Vector3] = []
 ## The drawn near heights (null: the shrubs stand on the lattice everywhere).
 var _near_heights: NearHeightCache
+## The compute-compacted near shrubs (null: none, the "shrubs_near" chunk layer draws them).
+var _compacted: CompactedScatterLayer
+## The compute-compacted impostors (null: the "shrubs" chunk layer draws them).
+var _compacted_far: CompactedScatterLayer
+## Per source x variant the model's crown width and height at scale 1.
+var _model_sizes := PackedVector2Array()
 
 
 ## Prepares the shrubs of a map over `area`: `lattice` the drawn terrain lattice (heights of the
@@ -108,6 +179,8 @@ func setup_with(
 	_lattice = lattice
 	_height_texture = ImageTexture.create_from_image(heights)
 	_setup_materials(lattice, _height_texture)
+	if CompactedScatterLayer.available(SHADER_CELLS):
+		_setup_compacted()
 	_near = _layer(NEAR_LAYER, NEAR_CHUNK, masks.area, float(_values["shrub_mesh_range_m"]))
 	_near.name_prefix = "ShrubsNear"
 	_near.multimesh_for = _near_multimesh
@@ -140,6 +213,7 @@ func _setup_materials(lattice: TerrainLattice, heights: ImageTexture) -> void:
 	TreeField.prime_sizes()
 	var kind_source := PackedInt32Array(ShrubRules.KIND_SOURCE)
 	_mesh_materials.clear()
+	_model_sizes.clear()
 	for n in ShrubRules.SOURCES.size():
 		var species := ShrubRules.SOURCES[n]
 		var m := TreeField.new_material(species, TreeField.Lod.NEAR)
@@ -150,6 +224,7 @@ func _setup_materials(lattice: TerrainLattice, heights: ImageTexture) -> void:
 		for variant in TreeMeshes.VARIANTS:
 			var model := TreeField.model_size(species, variant)
 			sizes.append(Vector2(maxf(model.x, model.z), model.y))
+		_model_sizes.append_array(sizes)
 		m.set_shader_parameter(&"placed_sizes", sizes)
 		m.set_shader_parameter(&"hand_over_share", _band)
 		_mesh_materials.append(m)
@@ -267,6 +342,143 @@ func _bounds(rect: Rect2) -> AABB:
 	)
 
 
+## The compute-compacted shrubs (TASK-236): the near meshes, one list per source species x
+## variant, sized for every cell within the mesh range's band holding that model, drawn with the
+## mesh material's parameters under shrub_compacted.gdshader; the impostors, one list of quads
+## (shrub_impostor_compacted.gdshader) sized for IMPOSTOR_SHARE of the cells of the impostor
+## range's band.
+func _setup_compacted() -> void:
+	var models: Array = []
+	var capacity := compacted_capacity(_mesh_reach, _band, rules.spacing)
+	for n in ShrubRules.SOURCES.size():
+		var material := _mesh_materials[n].duplicate() as ShaderMaterial
+		material.shader = SHADER_COMPACTED
+		material.set_shader_parameter(&"lod_in", TreeField.NO_LOD_IN)
+		material.set_shader_parameter(&"lod_out", TreeField.NO_LOD_OUT)
+		for variant in TreeMeshes.VARIANTS:
+			(
+				models
+				. append(
+					{
+						"mesh": TreeMeshes.lod0(ShrubRules.SOURCES[n], variant),
+						"material": material,
+						"capacity": capacity,
+						"name": "%s_%d" % [ShrubRules.SOURCES[n], variant],
+					}
+				)
+			)
+	var verify := OS.get_environment(VERIFY_ENV) != ""
+	_compacted = CompactedScatterLayer.new()
+	_compacted.name_prefix = "ShrubsNear"
+	_compacted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_compacted.verify = verify
+	_compacted.setup(self, SHADER_CELLS, models, rules_block().size, _compacted_textures)
+	var impostor_material := _impostor_material.duplicate() as ShaderMaterial
+	impostor_material.shader = SHADER_IMPOSTOR_COMPACTED
+	var impostor := {
+		"mesh": TreeImpostors.mesh(),
+		"material": impostor_material,
+		"capacity": impostor_capacity(_impostor_reach, _band, rules.spacing),
+		"name": "all",
+	}
+	_compacted_far = CompactedScatterLayer.new()
+	_compacted_far.name_prefix = "ShrubImpostors"
+	_compacted_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_compacted_far.verify = verify
+	_compacted_far.setup(self, SHADER_CELLS, [impostor], rules_block().size, _compacted_textures)
+
+
+## The capacity of a compacted near list: every cell within the mesh range's band (`reach`, `band`
+## share, cells `spacing` apart) holding that one model (a variant is one per near chunk, so a list
+## may get all of them), plus margin.
+static func compacted_capacity(reach: float, band: float, spacing: float) -> int:
+	var radius := reach * (1.0 + band) + spacing
+	return CompactedScatterLayer.list_capacity(
+		CompactedScatterLayer.disk_cells(radius, spacing), 1.0
+	)
+
+
+## The capacity of the compacted impostor list: IMPOSTOR_SHARE of the cells within the impostor
+## range's band (`reach`, `band`, `spacing` as compacted_capacity), plus margin.
+static func impostor_capacity(reach: float, band: float, spacing: float) -> int:
+	var radius := reach * (1.0 + band) + spacing
+	return CompactedScatterLayer.list_capacity(
+		CompactedScatterLayer.disk_cells(radius, spacing), IMPOSTOR_SHARE
+	)
+
+
+## The block layout of the compute pass (RULES_FIELDS).
+static func rules_block() -> Std430Block:
+	if _rules_block == null:
+		_rules_block = Std430Block.new(RULES_FIELDS)
+	return _rules_block
+
+
+func _compacted_textures() -> Array[Texture2D]:
+	var result: Array[Texture2D] = []
+	var source := _mesh_materials[0]
+	for name in RULES_TEXTURES:
+		result.append(source.get_shader_parameter(name) as Texture2D)
+	return result
+
+
+## The compute pass's block for now: the mesh materials' rules, the drawn near window, the burns;
+## `impostors` for the impostor pass.
+func compacted_block(impostors := false) -> PackedByteArray:
+	return (
+		rules_block()
+		. pack_material(
+			_mesh_materials[0],
+			{
+				&"model_sizes": _model_sizes,
+				&"impostor_pass": impostors,
+				&"impostor_reach": _impostor_reach,
+				&"source_sizes": _impostor_material.get_shader_parameter(&"source_sizes"),
+			}
+		)
+	)
+
+
+## Whether the shrubs are compute-compacted (else the "shrubs_near" and "shrubs" chunk layers).
+func compacted() -> bool:
+	return _compacted != null and _compacted.gpu()
+
+
+## The compacted layers (near meshes, impostors; tests, debug).
+func compacted_layers() -> Array[CompactedScatterLayer]:
+	return [_compacted, _compacted_far]
+
+
+## Switches the compacted near shrubs (`near`) and impostors (`far`) on or off (the camera is low
+## enough to see them).
+func set_compacted_active(near: bool, far: bool) -> void:
+	if _compacted != null:
+		_compacted.set_active(near)
+		_compacted_far.set_active(far)
+
+
+## The compute passes of the compacted shrubs for a camera at `camera` (world) with the frustum
+## `planes` and the sun towards `toward_sun` (main thread; RealScaleVegetation.set_view).
+func update_compacted(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) -> void:
+	if not compacted():
+		return
+	var centre := Vector2(camera.x, camera.z)
+	var passes := [[_compacted, _mesh_reach, false], [_compacted_far, _impostor_reach, true]]
+	for entry: Array in passes:
+		var layer: CompactedScatterLayer = entry[0]
+		if not layer.is_active():
+			continue
+		layer.set_view(planes, toward_sun)
+		var reach := float(entry[1]) * (1.0 + _band)
+		var window := CompactedScatterLayer.window_around(centre, reach, rules.spacing)
+		var rect := Rect2(centre - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)
+		var local := _bounds(rect)
+		var bounds := AABB(
+			local.position + Vector3(rect.position.x, 0.0, rect.position.y), local.size
+		)
+		layer.dispatch(camera, rules.spacing, window, compacted_block(entry[2]), bounds)
+
+
 func near_layer() -> ChunkLayer:
 	return _near.chunk_layer()
 
@@ -281,10 +493,14 @@ func ranges_m() -> Vector2:
 
 
 func near_nodes() -> Array[MultiMeshInstance3D]:
+	if compacted():
+		return _compacted.nodes()
 	return _near.nodes() if _near != null else ([] as Array[MultiMeshInstance3D])
 
 
 func impostor_nodes() -> Array[MultiMeshInstance3D]:
+	if compacted():
+		return _compacted_far.nodes()
 	return _far.nodes() if _far != null else ([] as Array[MultiMeshInstance3D])
 
 
@@ -315,6 +531,11 @@ func clear() -> void:
 	_far = null
 	rules = null
 	_near_multimeshes.clear()
+	if _compacted != null:
+		_compacted.free_all()
+		_compacted_far.free_all()
+	_compacted = null
+	_compacted_far = null
 	_impostor_multimesh = null
 	_impostor_material = null
 	_mesh_materials.clear()

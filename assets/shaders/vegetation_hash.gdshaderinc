@@ -5,7 +5,10 @@
 // noise. tests/unit/test_vegetation_hash.gd checks the constants below against the GDScript ones.
 // Change both together.
 
+// A compute pass (.glsl: Godot does not resolve nested includes there) includes it itself.
+#ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/forest_hash.gdshaderinc"
+#endif
 
 const uint VEG_NOISE_SALT = 28161u; // 0x6E01
 

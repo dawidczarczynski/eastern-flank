@@ -110,28 +110,36 @@ func test_a_burnt_circle_clears_the_reference_trees_inside_it() -> void:
 	forest._push_burns()
 
 
-## The compute shader compiles (glslang at import) and the parameter block has the size the shader
-## declares, its fields where the shader reads them.
+## The compute shader compiles (glslang at import) and the forest's block has the size the shader
+## declares, its fields where the shader reads them; the window, camera and lists are the common
+## block of CompactedScatterLayer (TASK-236).
 func test_the_compute_shader_compiles_and_its_parameter_block_has_the_shaders_layout() -> void:
 	var file := load(ForestFullTrees.SHADER_PATH) as RDShaderFile
 	assert_true(file != null, "forest_cells.glsl imported")
 	assert_eq(file.get_spirv().compile_error_compute, "")
 	var field := _view.vegetation().forest.full_trees_field()
 	var burns: Array[Vector3] = [Vector3(1.5, 0.25, 2.5)]
-	var params := field._params(_camera, Vector2i(-3, 4), Vector2i(50, 60), burns)
+	var params := field._params(burns)
 	assert_eq(params.size(), ForestFullTrees.PARAMS_BYTES)
 	assert_eq(params.decode_u32(12), 1, "burn count")
-	assert_eq(params.decode_s32(16), -3)
-	assert_eq(params.decode_s32(20), 4)
-	assert_eq(params.decode_s32(24), 50)
-	assert_eq(params.decode_s32(28), 60)
-	assert_true(is_equal_approx(params.decode_float(48), _camera.x))
-	assert_true(is_equal_approx(params.decode_float(60), _view.vegetation().forest.fill().spacing))
+	# fill_area after flags and height_cells; cap (range, tallest, half width) the 10th vec4.
+	var area: Vector4 = _view.vegetation().forest._impostor_material.get_shader_parameter(
+		&"fill_area"
+	)
+	assert_true(is_equal_approx(params.decode_float(32), area.x))
+	assert_true(is_equal_approx(params.decode_float(9 * 16), field._cap))
+	assert_true(params.decode_float(9 * 16 + 4) > 0.0, "tallest tree")
 	# The last block is the burnt circles (x, z, radius).
 	var at := ForestFullTrees.PARAMS_BYTES - ForestFullTrees.MAX_BURNS * 16
 	assert_eq(params.decode_float(at), 1.5)
 	assert_eq(params.decode_float(at + 4), 2.5)
 	assert_eq(params.decode_float(at + 8), 0.25)
+	var common := field.layer().params_bytes(_camera, 0.5, Rect2i(-3, 4, 50, 60))
+	assert_eq(common.size(), CompactedScatterLayer.PARAMS_BYTES)
+	assert_eq(common.decode_s32(0), -3)
+	assert_eq(common.decode_s32(12), 60)
+	assert_true(is_equal_approx(common.decode_float(16), _camera.x))
+	assert_eq(common.decode_float(28), 0.5)
 
 
 ## Without a RenderingDevice the field draws nothing and the impostors start at the camera.

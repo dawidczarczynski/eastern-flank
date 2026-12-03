@@ -16,6 +16,10 @@ const CAMERA_CHUNK_BUDGET_USEC := 2000
 ## canopy shell fades out and the layer has to carry the forest.
 const LAYER_OFF := 2.5
 const LAYER_ON := 2.0
+## The compute-compacted layers (full trees, shrubs; TASK-236) run their pass when
+## the camera moved or turned, and at least every this many frames (the drawn near heights fill in
+## while the camera stands).
+const COMPACTED_REFRESH_FRAMES := 15
 
 var forest := ForestField.new()
 ## GPU-placed shrubs (TASK-217a, ADR 0033): two instant layers on the camera manager.
@@ -46,6 +50,13 @@ var _shore: WorkerJob
 var _warm_lattice: TerrainLattice
 ## GraphicsQuality features of the build (the shrubs' range).
 var _quality: Dictionary = {}
+## The view the compacted layers' last pass ran for (set_view) and the frames since.
+var _view_transform := Transform3D()
+var _view_planes := PackedVector4Array()
+var _view_frames := 0
+## The unit vector towards the sun (the frustum test sweeps shadows away from it). Taken once per
+## build: the sun is fixed for a battle (ADR 0030); a moving sun would have to refresh it.
+var _toward_sun := Vector3.UP
 
 
 func _init() -> void:
@@ -67,6 +78,9 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	_on.clear()
 	_active = VisualScale.is_true_size()
 	camera_position = Vector3.INF
+	_view_planes = PackedVector4Array()
+	_view_frames = COMPACTED_REFRESH_FRAMES
+	_toward_sun = LookPreset.sun_toward(LookPreset.sun())
 	forest.clear()
 	grass.clear()
 	shrubs.clear()
@@ -257,8 +271,10 @@ func build_shrubs(
 		lattice.water().network if lattice.water() != null else null
 	)
 	shrubs.use_near_heights(_near_window(lattice))
-	chunks.register(shrubs.near_layer())
-	chunks.register(shrubs.impostor_layer())
+	# With a RenderingDevice the near shrubs are compute-compacted (TASK-236), not a chunk layer.
+	if not shrubs.compacted():
+		chunks.register(shrubs.near_layer())
+		chunks.register(shrubs.impostor_layer())
 	_shrubs_on = true
 
 
@@ -304,6 +320,22 @@ func set_view(camera: Camera3D, size: Vector2) -> void:
 		forest.set_full_range(view_distance)
 		if _grass_on:
 			grass.set_view_distance(view_distance)
+		var moved := camera.global_transform != _view_transform
+		_view_transform = camera.global_transform
+		_view_planes = ScatterCull.planes_of(camera)
+		_view_frames += 1
+		if moved or _view_frames >= COMPACTED_REFRESH_FRAMES:
+			_update_compacted()
+
+
+## The compute passes of the compacted layers (TASK-236) for the camera and frustum of this frame.
+func _update_compacted() -> void:
+	_view_frames = 0
+	if camera_position == Vector3.INF:
+		return
+	forest.update_full(camera_position, _view_planes, _toward_sun)
+	if _shrubs_on:
+		shrubs.update_compacted(camera_position, _view_planes, _toward_sun)
 
 
 ## The distance from a camera (`transform`, vertical `fov` in degrees, `aspect` = width / height) to
@@ -340,8 +372,16 @@ func set_camera(position: Vector3, gap: float) -> void:
 			_switch(chunks, layer.id, gap, MapScale.to_units(layer.reach_m))
 	if _shrubs_on:
 		var shrub_ranges := shrubs.ranges_m()
-		_switch(chunks, ShrubField.NEAR_LAYER, gap, MapScale.to_units(shrub_ranges.x))
-		_switch(chunks, ShrubField.IMPOSTOR_LAYER, gap, MapScale.to_units(shrub_ranges.y))
+		var near_reach := MapScale.to_units(shrub_ranges.x)
+		var far_reach := MapScale.to_units(shrub_ranges.y)
+		if shrubs.compacted():
+			shrubs.set_compacted_active(
+				_hysteresis(ShrubField.NEAR_LAYER, gap, near_reach),
+				_hysteresis(ShrubField.IMPOSTOR_LAYER, gap, far_reach)
+			)
+		else:
+			_switch(chunks, ShrubField.NEAR_LAYER, gap, near_reach)
+			_switch(chunks, ShrubField.IMPOSTOR_LAYER, gap, far_reach)
 	# The impostors stay built at any height: they cost nothing drawn beyond their range
 	# (visibility range).
 	forest.update(position)
@@ -359,6 +399,7 @@ func finish() -> void:
 	chunks.finish_all()
 	forest.update(camera_position)
 	_update_near()
+	_update_compacted()
 
 
 ## The near-height window follows the camera target (once a frame; a no-op when nothing changed).
@@ -389,7 +430,12 @@ func _switch_full_trees(gap: float, reach: float) -> void:
 
 
 func _switch(manager: ChunkManager, id: StringName, gap: float, reach: float) -> void:
+	manager.set_enabled(id, _hysteresis(id, gap, reach))
+
+
+## Whether layer `id` is on for a camera `gap` above the ground (with hysteresis), remembered.
+func _hysteresis(id: StringName, gap: float, reach: float) -> bool:
 	var on: bool = _on.get(id, true)
 	on = gap < reach * (LAYER_OFF if on else LAYER_ON)
 	_on[id] = on
-	manager.set_enabled(id, on)
+	return on

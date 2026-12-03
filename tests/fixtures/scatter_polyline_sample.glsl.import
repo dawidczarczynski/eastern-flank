@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://tj4bchy8rxdu"
+path="res://.godot/imported/scatter_polyline_sample.glsl-42fc14cf2b871dff60658dafd8d39d3a.res"
+
+[deps]
+
+source_file="res://tests/fixtures/scatter_polyline_sample.glsl"
+dest_files=["res://.godot/imported/scatter_polyline_sample.glsl-42fc14cf2b871dff60658dafd8d39d3a.res"]
+
+[params]
+

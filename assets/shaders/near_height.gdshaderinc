@@ -3,10 +3,13 @@
 
 // The drawn near terrain around the camera target (NearHeightCache): heights of the near mesh's
 // vertices, near_step apart from near_origin; MISSING (< -1e5) where no near chunk is built.
+// A compute pass (SCATTER_COMPUTE) declares the same names itself.
+#ifndef SCATTER_COMPUTE
 uniform bool use_near = false;
 uniform sampler2D near_heights : filter_nearest, repeat_disable;
 uniform vec2 near_origin;
 uniform float near_step = 1.0;
+#endif
 
 // The drawn ground under p (NearHeightCache.height_at): the near mesh's triangles where a near
 // chunk is built, else `lattice` (the lattice height, what is drawn there). Drawing only: the

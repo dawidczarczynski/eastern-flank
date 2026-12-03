@@ -6,7 +6,10 @@
 // the drawn lattice heights. tests/unit/test_shrub_rules.gd checks the constants below against
 // the GDScript ones; the tables are uniforms. Change both together.
 
+// A compute pass (.glsl: Godot does not resolve nested includes there) includes it itself.
+#ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
+#endif
 
 const uint SHRUB_POINT_SALT = 23297u; // 0x5B01
 const uint SHRUB_VALUE_SALT = 23298u; // 0x5B02
@@ -67,7 +70,10 @@ const float SHORE_DEPTH_RANGE_M = 4.0;
 const float SHORE_CARR_ABOVE_M = 2.5;
 const float SHORE_CARR_MAX_SLOPE = 0.0875;
 
-// Every uniform below is set by ShrubRules.bind / VegetationMasks.bind / ShrubField.
+// Every uniform below is set by ShrubRules.bind / VegetationMasks.bind / ShrubField. A compute pass
+// (SCATTER_COMPUTE, e.g. shrub_cells.glsl) declares the same names itself: the values in a storage
+// block (ShrubField.RULES_BLOCK) and the textures as samplers.
+#ifndef SCATTER_COMPUTE
 uniform uint shrub_seed;
 uniform float spacing;
 uniform float noise_wavelength;
@@ -106,8 +112,12 @@ uniform sampler2D shore_map : filter_nearest, repeat_disable, hint_default_black
 uniform vec4 shore_rect;
 uniform float shore_texel;
 uniform float shore_y_per_m;
+#endif
 
+// A compute pass (.glsl: Godot does not resolve nested includes there) includes it itself.
+#ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/near_height.gdshaderinc"
+#endif
 
 // ShoreField.sample: depth (metres, positive in the water), the depth's slope and the enclosure at
 // p (world units), bilinear over four texels; false when one has no data.
@@ -200,7 +210,7 @@ ivec2 shrub_texel(vec2 p) {
 }
 
 // ShrubRules._crop_at: a crop (1), a balk (2) or nothing (0: unpainted, a meadow parcel, or a
-// parcel texel where the land cover carries no parcel – the habitat texel's flags).
+// parcel texel where the land cover carries no parcel: the habitat texel's flags).
 int shrub_crop(vec2 p) {
 	ivec2 q = ivec2(floor((p * metres_per_unit - parcel_origin_m) / parcel_metres_per_pixel));
 	ivec2 parcel_size = textureSize(parcels, 0);

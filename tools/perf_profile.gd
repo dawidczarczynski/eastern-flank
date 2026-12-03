@@ -41,6 +41,9 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	# The GPU-placed layers (chunk nodes named <prefix>_<x>_<y>), TASK-230. The riparian belt has no
 	# node of its own: it only shapes the shrub and tree masks, so it is part of the shrub rows.
 	_add_hide_prefixed("shrubs (GPU near + impostors)", ["ShrubsNear_", "ShrubImpostors_"])
+	# The two shrub LODs alone (TASK-236: the near meshes are compute-compacted on a GPU).
+	_add_hide_prefixed("shrub near meshes", ["ShrubsNear_"])
+	_add_hide_prefixed("shrub impostors", ["ShrubImpostors_"])
 	_add_hide_prefixed("grass (GPU near + far)", ["Grass_", "GrassFar_"])
 	_add_hide_prefixed("reeds (lake reeds + impostors)", ["LakeReeds_", "ReedImpostors_"])
 	_add_hide("wrecks + smoke + fire", ["Wrecks"])

@@ -6,7 +6,10 @@
 // through ShrubRules.bind). tests/unit/test_grass_rules.gd checks the constants below against the
 // GDScript ones; the tables are uniforms. Change both together.
 
+// A compute pass (.glsl: Godot does not resolve nested includes there) includes it itself.
+#ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
+#endif
 
 const uint GRASS_POINT_SALT = 27137u; // 0x6A01
 const uint GRASS_VALUE_SALT = 27138u; // 0x6A02

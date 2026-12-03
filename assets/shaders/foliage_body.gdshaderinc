@@ -125,11 +125,19 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	} else {
 #endif
+#ifdef COMPACTED_KIND_COLOR
+	// Compacted shrubs (shrub_compacted.gdshader): the kind's colour (INSTANCE_CUSTOM.b is the
+	// kind), hue shift and value factor as the placed shrubs; no saturation change.
+	vec3 hsv = rgb_to_hsv(kind_colors[clamp(int(INSTANCE_CUSTOM.b + 0.5), 0, 5)]);
+	hsv.x = fract(hsv.x - INSTANCE_CUSTOM.r);
+	hsv.z *= INSTANCE_CUSTOM.g;
+#else
 	// Hue shift / value / saturation in sRGB-like HSV of the (linear) species colour.
 	vec3 hsv = rgb_to_hsv(leaf_color);
 	hsv.x = fract(hsv.x - INSTANCE_CUSTOM.r);
 	hsv.y = clamp(hsv.y * INSTANCE_CUSTOM.b, 0.0, 1.0);
 	hsv.z *= INSTANCE_CUSTOM.g;
+#endif
 	tint = hsv_to_rgb(hsv);
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	// The viewport's camera also in the shadow passes (CAMERA_POSITION_WORLD is the light there).
