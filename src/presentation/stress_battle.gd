@@ -121,3 +121,36 @@ static func _in_disc(rng: RandomNumberGenerator, center: Vector2, radius: float)
 	var angle := rng.randf() * TAU
 	var distance := radius * sqrt(rng.randf())
 	return center + Vector2(cos(angle), sin(angle)) * distance
+
+
+## The pair of the frame suite's `first_fight` view (TASK-239): the volley- or barrage-capable
+## unit and the enemy vehicle closest to it, as Vector2i(attacker id, target id); ties go to the
+## lower ids; (-1, -1) when the battle has no such pair. Reads the state only.
+static func first_fight_pair(state: GameState) -> Vector2i:
+	var ids: Array = state.units.keys()
+	ids.sort()
+	var best := Vector2i(-1, -1)
+	var best_distance := 1 << 30
+	for attacker_id: int in ids:
+		var attacker: Unit = state.units[attacker_id]
+		if (
+			not attacker.is_alive()
+			or not (
+				UnitModels.fires_volley(attacker.definition)
+				or UnitModels.fires_barrage(attacker.definition)
+			)
+		):
+			continue
+		for target_id: int in ids:
+			var target: Unit = state.units[target_id]
+			if (
+				not target.is_alive()
+				or target.owner_id == attacker.owner_id
+				or not WreckPlan.leaves_wreck(target.definition)
+			):
+				continue
+			var distance := Hex.distance(attacker.coord, target.coord)
+			if distance < best_distance:
+				best_distance = distance
+				best = Vector2i(attacker_id, target_id)
+	return best

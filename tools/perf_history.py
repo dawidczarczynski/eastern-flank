@@ -2,13 +2,21 @@
 """Reports, records and compares the frame suite of tools/perf.sh --suite (TASK-230, ADR 0036).
 
   perf_history.py groups                       print "name|scenario|scale_preset" per group
-  perf_history.py report LOG... [--record] [--compare] [--commit X] [--history FILE]
+  perf_history.py report LOG... [--record] [--compare] [--mode warm|cold] [--commit X] [--history FILE]
 
 LOG is the output of one `tools/screenshot.sh` suite run (SUITE_ROW / SUITE_INFO / SUITE_NOTE lines,
 see tools/perf_suite.gd). `report` prints one table row per view; `--record` appends the rows to
 docs/perf/history.csv (committed); `--compare` prints the change against the last recorded row of
-the same view on the same device, viewport and quality, flags a view that got more than
-REGRESSION_MS slower or REGRESSION_DRAWS_PERCENT more draw calls, and exits 3 if any is flagged.
+the same view on the same device, viewport, quality, mode and view definition, flags a view that got
+more than REGRESSION_MS slower or REGRESSION_DRAWS_PERCENT more draw calls (TASK-230), or that got
+one more pipeline compile or a worse worst frame (`hitch_ms` over HITCH_MIN_MS and more than
+HITCH_WORSE_PERCENT worse; TASK-239), and exits 3 if any is flagged. `--mode cold` (tools/perf.sh
+--cold) marks a run whose pipelines were all compiled afresh; the default is `warm`, and an old
+history row without a `mode` counts as warm. Per view the whole-view metrics are `hitch_ms` (worst
+frame incl. the settle frames), `hitches` (frames over the threshold of perf_views.json) and
+`compiles` (pipeline compilations since the view began; `n/a` / blank when the counters are
+unusable: not exposed, or a cold run with zero compiles everywhere). A blank old value is never
+gated against.
 """
 
 import argparse
@@ -38,17 +46,31 @@ COLUMNS = [
 	"cpu_ms",
 	"draws",
 	"k_tris",
+	"hitch_ms",
+	"hitches",
+	"compiles",
+	"mode",
 ]
 # A view whose camera or stress settings change gets a new view_hash, so it is never compared
-# with numbers of another camera.
-KEY = ("device", "viewport", "quality", "group", "view", "view_hash")
+# with numbers of another camera; a cold run is never compared with a warm one.
+KEY = ("device", "viewport", "quality", "mode", "group", "view", "view_hash")
+MODES = ("warm", "cold")
 REGRESSION_MS = 0.5
 REGRESSION_DRAWS_PERCENT = 10.0
+HITCH_MIN_MS = 10.0
+HITCH_WORSE_PERCENT = 20.0
 
 
 def parse_log(text):
 	"""{"device", "quality", "viewport", "rows": [dict], "notes": [str]} of one suite run's output."""
-	run = {"device": "unknown", "quality": "unknown", "viewport": "unknown", "rows": [], "notes": []}
+	run = {
+		"device": "unknown",
+		"quality": "unknown",
+		"viewport": "unknown",
+		"mode": None,
+		"rows": [],
+		"notes": [],
+	}
 	for line in text.splitlines():
 		line = line.strip()
 		if "Using Device" in line:
@@ -57,14 +79,24 @@ def parse_log(text):
 			run["quality"] = line.split(":", 1)[1].split()[0]
 		elif line.startswith("SUITE_INFO viewport "):
 			run["viewport"] = line.split()[-1]
+		elif line.startswith("SUITE_INFO mode "):
+			run["mode"] = line.split()[-1]
 		elif line.startswith("SUITE_NOTE "):
 			run["notes"].append(line[len("SUITE_NOTE "):])
 		elif line.startswith("SUITE_ROW "):
 			parts = line.split()
-			if len(parts) != 9:
+			if len(parts) not in (9, 12):
 				raise ValueError("bad SUITE_ROW: " + line)
+			new = {"hitch_ms": None, "hitches": None, "compiles": None}
+			if len(parts) == 12:
+				new = {
+					"hitch_ms": float(parts[9]),
+					"hitches": int(parts[10]),
+					"compiles": None if parts[11] == "n/a" else int(parts[11]),
+				}
 			run["rows"].append(
 				{
+					**new,
 					"group": parts[1],
 					"view": parts[2],
 					"avg_ms": float(parts[3]),
@@ -109,12 +141,30 @@ def history_rows(path):
 		return list(csv.DictReader(handle))
 
 
+def _field(value):
+	return "" if value is None else value
+
+
 def append_history(path, run, commit, date):
+	"""Appends the rows of `run`; an old file with fewer columns is rewritten with all of them."""
 	path = Path(path)
 	path.parent.mkdir(parents=True, exist_ok=True)
+	old_rows = None
+	if path.exists():
+		with open(path, newline="") as handle:
+			reader = csv.DictReader(handle)
+			if reader.fieldnames != COLUMNS:
+				old_rows = list(reader)
+	if old_rows is not None:  # migration: a complete new file replaces the old one in one step
+		tmp = path.with_name(path.name + ".tmp")
+		with open(tmp, "w", newline="") as handle:
+			writer = csv.DictWriter(handle, fieldnames=COLUMNS, restval="", lineterminator="\n")
+			writer.writeheader()
+			writer.writerows(old_rows)
+		tmp.replace(path)
 	new_file = not path.exists()
 	with open(path, "a", newline="") as handle:
-		writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")
+		writer = csv.DictWriter(handle, fieldnames=COLUMNS, restval="", lineterminator="\n")
 		if new_file:
 			writer.writeheader()
 		for row in run["rows"]:
@@ -125,7 +175,8 @@ def append_history(path, run, commit, date):
 					"device": run["device"],
 					"viewport": run["viewport"],
 					"quality": run["quality"],
-					**row,
+					"mode": run.get("mode") or "warm",
+					**{key: _field(value) for key, value in row.items()},
 				}
 			)
 
@@ -135,17 +186,25 @@ def _key_of(run, row):
 		run["device"],
 		run["viewport"],
 		run["quality"],
+		run.get("mode") or "warm",
 		row["group"],
 		row["view"],
 		row.get("view_hash", ""),
 	)
 
 
+def _number(value):
+	"""The float of a history field; None when it is blank or missing (never gated against)."""
+	if value is None or str(value).strip() == "":
+		return None
+	return float(value)
+
+
 def compare(run, history):
 	"""[(row, previous row or None, flagged, text)] for every row of `run`."""
 	previous = {}
 	for old in history:  # the last row of a key wins
-		previous[tuple(old[column] for column in KEY)] = old
+		previous[tuple((old.get(column) or "warm") if column == "mode" else old[column] for column in KEY)] = old
 	result = []
 	for row in run["rows"]:
 		old = previous.get(_key_of(run, row))
@@ -163,19 +222,62 @@ def compare(run, history):
 			row["draws"] - old_draws,
 			draws_percent,
 		)
+		old_compiles = _number(old.get("compiles"))
+		if row.get("compiles") is not None and old_compiles is not None:
+			text += ", compiles %+d (was %d)" % (row["compiles"] - old_compiles, old_compiles)
+			flagged = flagged or row["compiles"] - old_compiles >= 1
+		old_hitch = _number(old.get("hitch_ms"))
+		if row.get("hitch_ms") is not None and old_hitch is not None:
+			text += ", hitch %.1f ms (was %.1f)" % (row["hitch_ms"], old_hitch)
+			worse = row["hitch_ms"] > old_hitch * (1.0 + HITCH_WORSE_PERCENT / 100.0)
+			flagged = flagged or (row["hitch_ms"] > HITCH_MIN_MS and worse)
 		result.append((row, old, flagged, text))
 	return result
 
 
+def mark_unusable_compiles(run):
+	"""Compiles are `n/a` for the whole run when the counters are unusable: a row without one, or a
+	cold run in which no view compiled anything (implausible). Adds a note saying why."""
+	rows = [row for row in run["rows"] if row.get("hitches") is not None]
+	if not rows:
+		return
+	values = [row.get("compiles") for row in rows]
+	if any(value is None for value in values):
+		why = "the renderer does not expose the pipeline compile counters"
+	elif run.get("mode") == "cold" and not any(values):
+		why = "a cold run counted 0 compiles in every view, so the counters are not usable here"
+	else:
+		return
+	for row in run["rows"]:
+		row["compiles"] = None
+	run["notes"].append("compiles: n/a (%s)" % why)
+
+
 def format_table(run):
 	lines = [
-		"%s, viewport %s, quality %s" % (run["device"], run["viewport"], run["quality"]),
-		"%-15s %-10s %9s %9s %8s %8s %6s %7s"
-		% ("group", "view", "avg ms", "max ms", "GPU ms", "CPU ms", "draws", "k tris"),
+		"%s, viewport %s, quality %s, mode %s"
+		% (run["device"], run["viewport"], run["quality"], run.get("mode") or "warm"),
+		"%-15s %-11s %9s %9s %8s %8s %6s %7s %8s %7s %8s"
+		% (
+			"group",
+			"view",
+			"avg ms",
+			"max ms",
+			"GPU ms",
+			"CPU ms",
+			"draws",
+			"k tris",
+			"hitch ms",
+			"hitches",
+			"compiles",
+		),
 	]
 	for row in run["rows"]:
+		hitch = "%8.2f" % row["hitch_ms"] if row.get("hitch_ms") is not None else "%8s" % "n/a"
+		hitches = "%7d" % row["hitches"] if row.get("hitches") is not None else "%7s" % "n/a"
+		compiles = "%8d" % row["compiles"] if row.get("compiles") is not None else "%8s" % "n/a"
 		lines.append(
-			"%-15s %-10s %9.2f %9.2f %8.2f %8.2f %6d %7d"
+			"%-15s %-11s %9.2f %9.2f %8.2f %8.2f %6d %7d %s %s %s"
 			% (
 				row["group"],
 				row["view"],
@@ -185,6 +287,9 @@ def format_table(run):
 				row["cpu_ms"],
 				row["draws"],
 				row["k_tris"],
+				hitch,
+				hitches,
+				compiles,
 			)
 		)
 	for note in run["notes"]:
@@ -219,6 +324,7 @@ def main(argv):
 	report.add_argument("logs", nargs="+")
 	report.add_argument("--record", action="store_true")
 	report.add_argument("--compare", action="store_true")
+	report.add_argument("--mode", choices=MODES, default=None)
 	report.add_argument("--commit", default=None)
 	report.add_argument("--history", default=str(HISTORY_PATH))
 	report.add_argument("--views", default=str(VIEWS_PATH))
@@ -226,10 +332,14 @@ def main(argv):
 	if args.command == "groups":
 		print(groups_text())
 		return 0
-	run = {"device": None, "quality": None, "viewport": None, "rows": [], "notes": []}
+	run = {"device": None, "quality": None, "viewport": None, "mode": None, "rows": [], "notes": []}
 	for log in args.logs:
 		part = parse_log(Path(log).read_text(errors="replace"))
-		for key in ("device", "quality", "viewport"):
+		part["mode"] = part["mode"] or args.mode or "warm"
+		if args.mode and part["mode"] != args.mode:
+			print("perf_history: a log ran in mode %s, not %s" % (part["mode"], args.mode), file=sys.stderr)
+			return 1
+		for key in ("device", "quality", "viewport", "mode"):
 			if run[key] is None:
 				run[key] = part[key]
 			elif run[key] != part[key]:
@@ -241,6 +351,7 @@ def main(argv):
 				return 1
 		run["rows"] += part["rows"]
 		run["notes"] += part["notes"]
+	mark_unusable_compiles(run)
 	hashes = view_hashes(Path(args.views).read_text())
 	for row in run["rows"]:
 		row["view_hash"] = hashes.get((row["group"], row["view"]), "")

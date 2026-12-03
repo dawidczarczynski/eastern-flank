@@ -1,5 +1,6 @@
 {
-	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map + scale preset) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. Coordinates are on the Suwalki map (1 world unit = 144 m).",
+	"hitch_ms": 25,
+	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map + scale preset) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. Coordinates are on the Suwalki map (1 world unit = 144 m).",
 	"groups": [
 		{
 			"name": "default_battle",
@@ -18,6 +19,7 @@
 				{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]},
 				{"name": "shore", "focus": [28.0, 1.72, 180.0, 0.13]},
 				{"name": "in_forest", "focus": [8.08, 20.97, 0.0, 0.15]},
+				{"name": "first_fight", "focus": [20.0, 22.0, 30.0, 1.2], "first_fight": true},
 				{
 					"name": "stress",
 					"focus": [20.0, 22.0, 30.0, 1.2],

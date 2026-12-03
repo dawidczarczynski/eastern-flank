@@ -14,6 +14,9 @@ export_credentials.cfg
 .DS_Store
 Thumbs.db
 
+# Local engine overrides (tools/screenshot.sh --cold writes one in its own mirror copy only)
+/override.cfg
+
 # Screenshots (tools/screenshot.sh)
 .screenshots/
 __pycache__/

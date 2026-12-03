@@ -20,7 +20,7 @@ var _views: Array = []
 var _index := -1  # the view being timed
 var _frame := 0
 var _last_usec := 0
-var _samples: Array[int] = []
+var _hitches: FrameHitches
 var _gpu_ms := 0.0
 var _cpu_ms := 0.0
 var _notes: Array[String] = []
@@ -33,6 +33,7 @@ func _init(root: Window, battle: Node, group_name: String) -> void:
 	error = parsed["error"]
 	if error != "":
 		return
+	_hitches = FrameHitches.new(float(parsed["hitch_ms"]), SETTLE_FRAMES, SAMPLE_FRAMES)
 	_group = parsed["group"]
 	_views = _group["views"]
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
@@ -43,34 +44,71 @@ func _init(root: Window, battle: Node, group_name: String) -> void:
 	if closest < CameraMath.MIN_DISTANCE:
 		_battle.call("debug_min_camera_distance", closest)
 	print("SUITE_INFO viewport %dx%d" % [root.size.x, root.size.y])
+	print(
+		"SUITE_INFO mode %s" % ("cold" if OS.get_environment("SCREENSHOT_COLD") == "1" else "warm")
+	)
 
 
-## The group `group_name` of the views file `text`: {"group": Dictionary, "error": String}.
-## A view needs a `name` (no spaces); `focus` is four numbers; `stress` must be the last view.
+## The group `group_name` of the views file `text`: {"group": Dictionary, "error": String,
+## "hitch_ms": float}. A view needs a `name` (no spaces); `focus` is four numbers; `stress` must
+## be the last view; `first_fight` needs a focus and may only be followed by the `stress` view.
+## The file's top-level `hitch_ms` (frames over it count as hitches) must be positive.
 static func parse(text: String, group_name: String) -> Dictionary:
 	var data: Variant = JSON.parse_string(text)
 	if not data is Dictionary or not (data as Dictionary).get("groups") is Array:
-		return {"group": {}, "error": 'the views file is not {"groups": [...]}'}
+		return {"group": {}, "error": 'the views file is not {"groups": [...]}', "hitch_ms": 0.0}
+	var hitch_ms := float((data as Dictionary).get("hitch_ms", 0.0))
+	if hitch_ms <= 0.0:
+		return {"group": {}, "error": "the views file needs a positive hitch_ms", "hitch_ms": 0.0}
 	for group: Variant in data["groups"]:
 		if not group is Dictionary or String(group.get("name", "")) != group_name:
 			continue
 		var views: Variant = group.get("views")
 		if not views is Array or (views as Array).is_empty():
-			return {"group": {}, "error": "group '%s' has no views" % group_name}
+			return {"group": {}, "error": "group '%s' has no views" % group_name, "hitch_ms": 0.0}
 		var seen := {}
 		for i in (views as Array).size():
 			var view: Variant = views[i]
 			var view_name := String(view.get("name", "")) if view is Dictionary else ""
 			if view_name == "" or view_name.contains(" ") or seen.has(view_name):
-				return {"group": {}, "error": "view %d has no usable unique name" % i}
+				return {
+					"group": {}, "error": "view %d has no usable unique name" % i, "hitch_ms": 0.0
+				}
 			seen[view_name] = true
 			var focus: Variant = view.get("focus", [0, 0, 0, 1])
 			if not focus is Array or (focus as Array).size() != 4 or float(focus[3]) <= 0.0:
-				return {"group": {}, "error": "view '%s': focus needs 4 numbers" % view_name}
+				return {
+					"group": {},
+					"error": "view '%s': focus needs 4 numbers" % view_name,
+					"hitch_ms": 0.0
+				}
 			if view.has("stress") and i != (views as Array).size() - 1:
-				return {"group": {}, "error": "view '%s': stress must be the last view" % view_name}
-		return {"group": group, "error": ""}
-	return {"group": {}, "error": "no group '%s' in the views file" % group_name}
+				return {
+					"group": {},
+					"error": "view '%s': stress must be the last view" % view_name,
+					"hitch_ms": 0.0
+				}
+			if view.has("first_fight"):
+				var error := _first_fight_error(views, i)
+				if error != "":
+					return {
+						"group": {}, "error": "view '%s': %s" % [view_name, error], "hitch_ms": 0.0
+					}
+		return {"group": group, "error": "", "hitch_ms": hitch_ms}
+	return {"group": {}, "error": "no group '%s' in the views file" % group_name, "hitch_ms": 0.0}
+
+
+## Why the `first_fight` view at `index` is misplaced ("" when it is fine): it needs a focus, and
+## only the stress view (the group's last) may follow it, so no effect was shown before it.
+static func _first_fight_error(views: Array, index: int) -> String:
+	if not (views[index] as Dictionary).has("focus"):
+		return "first_fight needs a focus"
+	var last := views.size() - 1
+	if index == last:
+		return ""
+	if index == last - 1 and (views[last] as Dictionary).has("stress"):
+		return ""
+	return "first_fight must come directly before the stress view or be the last view"
 
 
 ## The view `view_name` of the views file `text`, preferring a group whose scenario is `scenario`
@@ -139,7 +177,9 @@ static func build_stress(battle: Node, view: Dictionary) -> String:
 	)
 
 
-## Advances the suite by one rendered frame; true once every view is timed and printed.
+## Advances the suite by one rendered frame; true once every view is timed and printed. Every
+## frame of a view (settle + sampled) goes to FrameHitches; the compile counter is read before the
+## view's content is built, so a stress build or the first effects count.
 func step() -> bool:
 	var now := Time.get_ticks_usec()
 	if _index < 0 or _frame >= SETTLE_FRAMES + SAMPLE_FRAMES:
@@ -153,9 +193,9 @@ func step() -> bool:
 		_last_usec = Time.get_ticks_usec()
 		return false
 	_frame += 1
+	_hitches.add_frame(now - _last_usec)
 	if _frame > SETTLE_FRAMES:
 		var rid := _root.get_viewport_rid()
-		_samples.append(now - _last_usec)
 		_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(rid)
 		_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(rid)
 	_last_usec = now
@@ -163,7 +203,7 @@ func step() -> bool:
 
 
 func _begin_view(view: Dictionary) -> void:
-	_samples.clear()
+	_hitches.begin(FrameHitches.counter_sum())
 	_gpu_ms = 0.0
 	_cpu_ms = 0.0
 	_notes.clear()
@@ -177,30 +217,30 @@ func _begin_view(view: Dictionary) -> void:
 			deg_to_rad(float(focus[2])),
 			float(focus[3])
 		)
+		if view.has("first_fight"):
+			_notes.append(String(_battle.call("debug_first_fight")))
 
 
 func _print_view(view: Dictionary) -> void:
-	var total := 0
-	var worst := 0
-	for sample in _samples:
-		total += sample
-		worst = maxi(worst, sample)
-	var count := maxi(_samples.size(), 1)
-	var avg := total / 1000.0 / count
+	var compiles := _hitches.finish(FrameHitches.counter_sum())
+	var count := maxi(_hitches.sample_count(), 1)
 	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000
 	print(
 		(
-			"SUITE_ROW %s %s %.2f %.2f %.2f %.2f %d %d"
+			"SUITE_ROW %s %s %.2f %.2f %.2f %.2f %d %d %.2f %d %d"
 			% [
 				_group["name"],
 				view["name"],
-				avg,
-				worst / 1000.0,
+				_hitches.avg_ms(),
+				_hitches.max_ms(),
 				_gpu_ms / count,
 				_cpu_ms / count,
 				draws,
 				tris,
+				_hitches.hitch_ms(),
+				_hitches.hitches(),
+				compiles,
 			]
 		)
 	)

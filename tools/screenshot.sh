@@ -16,6 +16,7 @@
 #   SCREENSHOT_CONTACT=<col>:<row>:<col>:<row> starts the contact battle of that attacker / defender hex pair (TASK-094b debug preview) instead of a scenario
 #   EF_AA=msaa4|taa|fsr2_quality|fsr2_balanced|msaa2_fxaa picks the HIGH antialiasing / upscaling candidate (TASK-231; also tools/perf.sh --suite); EF_DYNRES=1 the optional dynamic resolution
 #   SCREENSHOT_SCALE_PRESET=true puts units and scatter at real size (TASK-110); SCREENSHOT_MIN_DISTANCE=<0.05-7> lets SCREENSHOT_CAMERA / SCREENSHOT_FOCUS zoom closer than the game allows (below 0.18)
+#   SCREENSHOT_COLD=1 (tools/perf.sh --suite --cold, TASK-239) runs with the Godot pipeline cache off and a throw-away user dir (Windows build; the run uses its own copy of the mirror with an override.cfg, removed afterwards)
 # Exit codes: 0 saved, 1 blank image / script error / failure, 2 no display or invalid arguments,
 #             124 timeout (60 s for the render, not counting the import / mirror sync before it;
 #             SCREENSHOT_TIME_LIMIT=<seconds> raises it, e.g. 180 for the Suwalki battle with
@@ -111,7 +112,41 @@ fi
 remaining="$TIME_LIMIT"
 errors="$(mktemp)"
 output="$(mktemp)"
-trap 'rm -f "$errors" "$output"' EXIT
+trap 'rm -f "$errors" "$output"; cold_end' EXIT
+trap 'exit 130' INT TERM
+
+# SCREENSHOT_COLD=1: every pipeline compiles afresh. The run happens in its OWN copy of the Windows
+# mirror (<mirror>-cold, rsynced from the shared one), where an override.cfg turns the pipeline cache
+# off and moves user:// to a throw-away directory – the shared mirror and the repo never get an
+# override.cfg, so no other run can pick it up. Both are removed at exit (the copy keeps no cfg).
+# The GPU driver's own shader cache stays (it cannot be cleared portably). Windows build only.
+cold_cfg=""
+cold_user=""
+cold_fail() {
+	echo "ERROR: SCREENSHOT_COLD: $1" >&2
+	exit 2
+}
+# cold_begin <cold run dir>: writes the override.cfg there and names the throw-away user dir.
+cold_begin() {
+	local name="eastern-flank-cold-$$" appdata
+	appdata="$(cd /mnt/c && cmd.exe /c 'echo %APPDATA%' 2>/dev/null | tr -d '\r')"
+	if [[ -z "$appdata" || "$appdata" == *%* ]]; then
+		cold_fail "cannot resolve %APPDATA% for the throw-away user dir"
+	fi
+	appdata="$(wslpath -u "$appdata")"
+	# Leftovers of killed cold runs (older than a day).
+	find "$appdata" -maxdepth 1 -name 'eastern-flank-cold-*' -mmin +1440 -exec rm -rf {} + 2>/dev/null
+	cold_user="$appdata/$name"
+	cold_cfg="$1/override.cfg"
+	printf '[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="%s"\n[rendering]\nrendering_device/pipeline_cache/enable=false\n' \
+		"$name" >"$cold_cfg" || cold_fail "cannot write $cold_cfg"
+	[[ -s "$cold_cfg" ]] || cold_fail "$cold_cfg is empty"
+}
+cold_end() {
+	[[ -n "$cold_cfg" ]] && rm -f "$cold_cfg"
+	[[ -n "$cold_user" ]] && rm -rf "$cold_user"
+	return 0
+}
 
 # Godot prints its own log lines before the result, so the last stdout line is the script's result.
 # stderr is collected so that script errors in the scene fail the run (like tools/test.sh).
@@ -124,7 +159,7 @@ if [[ -n "$godot_win" ]]; then
 			win_args+=("$arg")
 		fi
 	done
-	GODOT_WIN_ENV="SCREENSHOT_SELECT_UNIT SCREENSHOT_HOVER_UNIT SCREENSHOT_CAMERA SCREENSHOT_PITCH_OFFSET SCREENSHOT_SCALE_PRESET SCREENSHOT_MIN_DISTANCE SCREENSHOT_LOOK SCREENSHOT_MARKS SCREENSHOT_WRECK SCREENSHOT_FOCUS SCREENSHOT_MEASURE_FRAMES SCREENSHOT_PROFILE SCREENSHOT_SUITE SCREENSHOT_STRESS SCREENSHOT_STRESS_WRECKS SCREENSHOT_NOTICE SCREENSHOT_SHOTS SCREENSHOT_SCENE SCREENSHOT_LOCALE SCREENSHOT_CATALOG SCREENSHOT_SALVO SCREENSHOT_ARENA SCREENSHOT_FOV SCREENSHOT_MOVE SCREENSHOT_SCENARIO SCREENSHOT_STAFF_MAP SCREENSHOT_CONTACT SCREENSHOT_TERRAIN SCREENSHOT_MENU_PAGE SCREENSHOT_RESOLUTION FOREST_FULL_VERIFY SHRUB_VERIFY FAR_SHADOW_VERIFY FAR_SHADOW_NEAR_M SCREENSHOT_PAN SCREENSHOT_FREEZE_CLOUDS TERRAIN_MACRO_VERIFY TERRAIN_MACRO_BAND_M TERRAIN_MACRO_OFF TERRAIN_MACRO_REBAKE EF_AA EF_DYNRES" \
+	GODOT_WIN_ENV="SCREENSHOT_SELECT_UNIT SCREENSHOT_HOVER_UNIT SCREENSHOT_CAMERA SCREENSHOT_PITCH_OFFSET SCREENSHOT_SCALE_PRESET SCREENSHOT_MIN_DISTANCE SCREENSHOT_LOOK SCREENSHOT_MARKS SCREENSHOT_WRECK SCREENSHOT_FOCUS SCREENSHOT_MEASURE_FRAMES SCREENSHOT_PROFILE SCREENSHOT_SUITE SCREENSHOT_STRESS SCREENSHOT_STRESS_WRECKS SCREENSHOT_NOTICE SCREENSHOT_SHOTS SCREENSHOT_SCENE SCREENSHOT_LOCALE SCREENSHOT_CATALOG SCREENSHOT_SALVO SCREENSHOT_ARENA SCREENSHOT_FOV SCREENSHOT_MOVE SCREENSHOT_SCENARIO SCREENSHOT_STAFF_MAP SCREENSHOT_CONTACT SCREENSHOT_TERRAIN SCREENSHOT_MENU_PAGE SCREENSHOT_RESOLUTION SCREENSHOT_COLD FOREST_FULL_VERIFY SHRUB_VERIFY FAR_SHADOW_VERIFY FAR_SHADOW_NEAR_M SCREENSHOT_PAN SCREENSHOT_FREEZE_CLOUDS TERRAIN_MACRO_VERIFY TERRAIN_MACRO_BAND_M TERRAIN_MACRO_OFF TERRAIN_MACRO_REBAKE EF_AA EF_DYNRES" \
 	# A Windows-local copy of the project: reading it through \\wsl.localhost costs ~40 s per run.
 	run_dir="$project_dir"
 	mirror="$(windows_mirror_dir)" || mirror=""
@@ -132,6 +167,16 @@ if [[ -n "$godot_win" ]]; then
 		run_dir="$mirror"
 	elif [[ "${WINDOWS_MIRROR:-}" != "0" ]]; then
 		echo "WARNING: the Windows mirror could not be synced, reading the project over \\\\wsl.localhost (slow)" >&2
+	fi
+	if [[ "${SCREENSHOT_COLD:-}" == "1" ]]; then
+		[[ "$run_dir" == "$mirror" && -n "$mirror" ]] || cold_fail "needs the Windows mirror (not WINDOWS_MIRROR=0)"
+		cold_dir="${mirror}-cold"
+		mkdir -p "$cold_dir" || cold_fail "cannot create $cold_dir"
+		rsync -a --delete --exclude override.cfg "$mirror/" "$cold_dir/" || cold_fail "cannot copy the mirror"
+		run_dir="$cold_dir"
+		cold_begin "$run_dir"
+	else
+		rm -f "$run_dir/override.cfg" # a stale one must never reach a normal run
 	fi
 	run_windows_godot "$godot_win" "$remaining" "$output" "$errors" "$run_dir" \
 		--resolution "$resolution" --script res://tools/screenshot.gd -- "${win_args[@]}"
@@ -142,6 +187,8 @@ else
 	if [[ -n "${GODOT_RENDERING_DRIVER:-}" ]]; then
 		driver=(--rendering-driver "$GODOT_RENDERING_DRIVER")
 	fi
+	[[ "${SCREENSHOT_COLD:-}" == "1" ]] && cold_fail "needs the Windows build"
+	rm -f "$project_dir/override.cfg" # a stale one must never reach a normal run
 	timeout "$remaining" "$GODOT" --path . --resolution "$resolution" "${driver[@]}" \
 		--script res://tools/screenshot.gd -- "${args[@]}" 2>"$errors"
 	status=$?

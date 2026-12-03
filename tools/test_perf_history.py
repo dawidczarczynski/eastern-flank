@@ -32,6 +32,44 @@ class ParseTest(unittest.TestCase):
 		self.assertEqual(perf_history.parse_log("nothing here")["rows"], [])
 
 
+def log12(mid=(23.03, 33.93, 5.0, 2, 1), stress=(30.10, 41.00, 8.0, 3, 4)):
+	"""A 12-field suite log: (avg, max, hitch_ms, hitches, compiles) for mid and stress."""
+	return LOG.replace(
+		"SUITE_ROW suwalki mid 23.03 33.93 22.46 3.80 1711 7651",
+		"SUITE_ROW suwalki mid %.2f %.2f 22.46 3.80 1711 7651 %.2f %d %s"
+		% (mid[0], mid[1], mid[2], mid[3], mid[4]),
+	).replace(
+		"SUITE_ROW suwalki stress 30.10 41.00 29.00 6.00 3200 9000",
+		"SUITE_ROW suwalki stress %.2f %.2f 29.00 6.00 3200 9000 %.2f %d %s"
+		% (stress[0], stress[1], stress[2], stress[3], stress[4]),
+	)
+
+
+class WholeViewRowTest(unittest.TestCase):
+	def test_a_12_field_row_is_read(self):
+		run = perf_history.parse_log(log12())
+		row = run["rows"][0]
+		self.assertEqual((row["hitch_ms"], row["hitches"], row["compiles"]), (5.0, 2, 1))
+
+	def test_an_old_9_field_row_has_blank_new_values(self):
+		row = perf_history.parse_log(LOG)["rows"][0]
+		self.assertEqual((row["hitch_ms"], row["hitches"], row["compiles"]), (None, None, None))
+
+	def test_na_compiles(self):
+		row = perf_history.parse_log(log12(mid=(1, 1, 5.0, 2, "n/a")))["rows"][0]
+		self.assertIsNone(row["compiles"])
+
+	def test_10_and_11_fields_and_bad_numbers_fail(self):
+		base = "SUITE_ROW suwalki mid 1.0 2.0 3.0 4.0 5 6"
+		for extra in (" 7.0", " 7.0 1", " 7.0 x 1", " 7.0 1 y"):
+			with self.assertRaises(ValueError, msg=extra):
+				perf_history.parse_log(base + extra)
+
+	def test_the_mode_line(self):
+		self.assertEqual(perf_history.parse_log("SUITE_INFO mode cold")["mode"], "cold")
+		self.assertIsNone(perf_history.parse_log(LOG)["mode"])
+
+
 class HistoryTest(unittest.TestCase):
 	def setUp(self):
 		self.dir = tempfile.TemporaryDirectory()
@@ -78,6 +116,127 @@ class HistoryTest(unittest.TestCase):
 
 	def test_missing_history_file(self):
 		self.assertEqual(perf_history.history_rows(self.path), [])
+
+
+OLD_HEADER = ",".join(perf_history.COLUMNS[:14])
+OLD_ROW = "2026-11-30,7b6bf9a,AMD - Radeon RX 580 Series,1920x1061,HIGH,suwalki,mid,%s,23.00,33.00,22.00,3.00,1711,7651"
+
+
+class GateTest(unittest.TestCase):
+	def setUp(self):
+		self.dir = tempfile.TemporaryDirectory()
+		self.path = Path(self.dir.name) / "history.csv"
+
+	def tearDown(self):
+		self.dir.cleanup()
+
+	def _flags(self, old_log, new_log, old_mode=None, new_mode=None):
+		old = perf_history.parse_log(old_log)
+		old["mode"] = old_mode
+		perf_history.append_history(self.path, old, "old", "2026-12-01")
+		new = perf_history.parse_log(new_log)
+		new["mode"] = new_mode
+		history = perf_history.history_rows(self.path)
+		return [flagged for _r, _o, flagged, _t in perf_history.compare(new, history)]
+
+	def test_compiles_rise_is_flagged(self):
+		self.assertEqual(self._flags(log12(mid=(23, 33, 5, 0, 1)), log12(mid=(23, 33, 5, 0, 2)))[0], True)
+
+	def test_equal_or_fewer_compiles_are_fine(self):
+		self.assertFalse(self._flags(log12(mid=(23, 33, 5, 0, 1)), log12(mid=(23, 33, 5, 0, 1)))[0])
+		self.assertFalse(self._flags(log12(mid=(23, 33, 5, 0, 3)), log12(mid=(23, 33, 5, 0, 0)))[0])
+
+	def test_hitch_rule(self):
+		for old, new, expected in ((9, 12, True), (6, 9, False), (35, 40, False), (70, 100, True)):
+			flags = self._flags(log12(mid=(23, 33, old, 0, 0)), log12(mid=(23, 33, new, 0, 0)))
+			self.assertEqual(flags[0], expected, "%s -> %s" % (old, new))
+			self.path.unlink()
+
+	def test_an_identical_view_is_not_flagged(self):
+		flags = self._flags(log12(), log12())
+		self.assertEqual(flags, [False, False])
+
+	def test_a_blank_old_value_is_never_gated(self):
+		flags = self._flags(LOG, log12(mid=(23.03, 33.93, 90.0, 9, 50)))
+		self.assertEqual(flags, [False, False])
+
+	def test_no_compiles_gate_when_n_a(self):
+		flags = self._flags(log12(mid=(23, 33, 5, 0, 1)), log12(mid=(23, 33, 5, 0, "n/a")))
+		self.assertFalse(flags[0])
+
+	def test_another_mode_is_never_matched(self):
+		new = log12(mid=(23, 33, 500, 9, 9))
+		for old_mode, new_mode in (("warm", "cold"), ("cold", "warm")):
+			if self.path.exists():
+				self.path.unlink()
+			history_log = log12(mid=(23, 33, 5, 0, 0))
+			old = perf_history.parse_log(history_log)
+			old["mode"] = old_mode
+			perf_history.append_history(self.path, old, "old", "2026-12-01")
+			cmp = perf_history.parse_log(new)
+			cmp["mode"] = new_mode
+			for _row, matched, flagged, _text in perf_history.compare(cmp, perf_history.history_rows(self.path)):
+				self.assertIsNone(matched)
+				self.assertFalse(flagged)
+
+	def test_an_old_row_without_mode_matches_warm_only(self):
+		run = perf_history.parse_log(LOG)
+		run["rows"][0]["view_hash"] = "abcd1234"
+		run["rows"][1]["view_hash"] = "abcd1235"
+		self.path.write_text(OLD_HEADER + "\n" + OLD_ROW % "abcd1234" + "\n")
+		history = perf_history.history_rows(self.path)
+		matched = [old for _r, old, _f, _t in perf_history.compare(run, history)]
+		self.assertIsNotNone(matched[0])
+		run["mode"] = "cold"
+		matched = [old for _r, old, _f, _t in perf_history.compare(run, history)]
+		self.assertIsNone(matched[0])
+
+	def test_migration_of_an_old_file(self):
+		rows = "\n".join(OLD_ROW % ("h%d" % i) for i in range(6))
+		self.path.write_text(OLD_HEADER + "\n" + rows + "\n")
+		run = perf_history.parse_log(log12())
+		run["mode"] = "cold"
+		for row in run["rows"]:
+			row["view_hash"] = "new"
+		perf_history.append_history(self.path, run, "abc", "2026-12-03")
+		self.assertEqual(self.path.read_text().splitlines()[0], ",".join(perf_history.COLUMNS))
+		history = perf_history.history_rows(self.path)
+		self.assertEqual(len(history), 8)
+		self.assertEqual(history[0]["hitch_ms"], "")
+		self.assertEqual(history[0]["mode"], "")
+		self.assertEqual(history[6]["mode"], "cold")
+		self.assertEqual(history[6]["compiles"], "1")
+
+	def test_columns_end_with_the_new_ones(self):
+		self.assertEqual(perf_history.COLUMNS[-4:], ["hitch_ms", "hitches", "compiles", "mode"])
+		self.assertEqual(len(perf_history.COLUMNS), 18)
+
+
+class UnusableCompilesTest(unittest.TestCase):
+	def test_a_cold_run_with_zero_compiles_everywhere_is_na(self):
+		run = perf_history.parse_log(log12(mid=(1, 1, 5, 0, 0), stress=(1, 1, 5, 0, 0)))
+		run["mode"] = "cold"
+		perf_history.mark_unusable_compiles(run)
+		self.assertTrue(all(row["compiles"] is None for row in run["rows"]))
+		self.assertIn("n/a", run["notes"][-1])
+		self.assertIn("n/a", perf_history.format_table(run))
+
+	def test_a_warm_run_with_zero_compiles_is_real(self):
+		run = perf_history.parse_log(log12(mid=(1, 1, 5, 0, 0), stress=(1, 1, 5, 0, 0)))
+		perf_history.mark_unusable_compiles(run)
+		self.assertEqual(run["rows"][0]["compiles"], 0)
+
+	def test_one_na_makes_the_run_na(self):
+		run = perf_history.parse_log(log12(mid=(1, 1, 5, 0, "n/a")))
+		perf_history.mark_unusable_compiles(run)
+		self.assertTrue(all(row["compiles"] is None for row in run["rows"]))
+
+	def test_the_table_has_the_new_columns_and_the_mode(self):
+		run = perf_history.parse_log(log12())
+		run["mode"] = "cold"
+		table = perf_history.format_table(run)
+		for text in ("hitch ms", "hitches", "compiles", "mode cold"):
+			self.assertIn(text, table)
 
 
 VIEWS = """{"groups": [{"name": "suwalki", "scenario": "suwalki_battle", "scale_preset": "true",
@@ -131,6 +290,27 @@ class ReportTest(unittest.TestCase):
 		(self.base / "views.json").write_text(VIEWS.replace("0.6]", "0.7]"))
 		slower = LOG.replace("23.03 33.93", "30.00 33.93")
 		self.assertEqual(self._main([slower], "--compare"), 0)  # not flagged: another camera
+
+
+class ModeReportTest(ReportTest):
+	def test_a_run_mixing_modes_is_not_recorded(self):
+		head = LOG.split("SUITE_ROW suwalki stress")[0] + "SUITE_INFO mode warm\n"
+		tail = "SUITE_ROW suwalki stress 30.10 41.00 29.00 6.00 3200 9000\nSUITE_INFO mode cold\n"
+		self.assertEqual(self._main([head, tail], "--record"), 1)
+		self.assertFalse(self.history.exists())
+
+	def test_the_mode_flag_is_recorded_on_every_row(self):
+		self.assertEqual(self._main([LOG], "--record", "--mode", "cold"), 0)
+		self.assertEqual({row["mode"] for row in perf_history.history_rows(self.history)}, {"cold"})
+
+	def test_the_default_mode_is_warm(self):
+		self.assertEqual(self._main([LOG], "--record"), 0)
+		self.assertEqual({row["mode"] for row in perf_history.history_rows(self.history)}, {"warm"})
+
+	def test_compare_gate_exits_3_on_a_compile_rise(self):
+		self.assertEqual(self._main([log12()], "--record"), 0)
+		self.assertEqual(self._main([log12(mid=(23.03, 33.93, 5.0, 2, 2))], "--compare"), 3)
+		self.assertEqual(self._main([log12()], "--compare"), 0)
 
 
 class ViewsFileTest(unittest.TestCase):

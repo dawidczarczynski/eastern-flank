@@ -215,6 +215,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `ForestMaskSource` – Where the real-scale forest may stand (TASK-189, ADR 0027): the one interface between the… (`forest_mask_source.gd`)
 - `ForestShell` – The canopy shell of the real-scale forest (TASK-135, ADR 0026; `true` VisualScale preset… (`forest_shell.gd`)
 - `FpsOverlay` – Devtools FPS overlay (TASK-186b): a corner label "NN FPS  X.X ms", refreshed at most 4 ti… (`fps_overlay.gd`)
+- `FrameHitches` – Hitch bookkeeping of one view of the frame suite (TASK-239, tools/perf_suite.gd). Every f… (`frame_hitches.gd`)
 - `FramePacing` – Frame-rate caps (TASK-073). A turn-based game must not burn the GPU/CPU: the focused wind… (`frame_pacing.gd`)
 - `FxBudget` – Pure selection rules of the pooled battle effects (TASK-233, ADR 0036 decision 3): which (`fx_budget.gd`)
 - `GameSettings` – User settings kept between runs in `user://settings.cfg` (TASK-084: the language). Only t… (`game_settings.gd`)

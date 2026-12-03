@@ -1601,6 +1601,19 @@ func debug_salvo(attacker_id: int, target_id: int) -> void:
 		tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 
 
+## Frame-suite hook (view "first_fight", TASK-239): the first effects of a fight through the real
+## event paths – a volley or barrage of one capable unit at the nearest enemy vehicle
+## (debug_salvo), then that vehicle's wreck (debug_wreck_demo); view-only, the state is untouched.
+## Returns the note that says what was played.
+func debug_first_fight() -> String:
+	var pair := StressBattle.first_fight_pair(_sim.state)
+	if pair.x < 0 or not _unit_views.has(pair.x) or not _unit_views.has(pair.y):
+		return "first_fight: no volley-capable unit with an enemy vehicle to shoot at"
+	debug_salvo(pair.x, pair.y)
+	debug_wreck_demo(pair.y)
+	return "first_fight played: unit %d fires at %d, which burns out" % [pair.x, pair.y]
+
+
 ## Screenshot hook: a view-only move of `unit_id`, `tiles` tiles in Hex.DIRECTIONS[`direction`].
 func debug_move(unit_id: int, direction: int, tiles: int) -> void:
 	var from := _sim.state.get_unit(unit_id).coord

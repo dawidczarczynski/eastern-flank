@@ -1,5 +1,7 @@
 extends TestCase
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const HEX := 1.7
 const CENTER := Vector2(20.0, 22.0)
 
@@ -78,3 +80,32 @@ func test_one_lead_per_group() -> void:
 			assert_false(leads.has(coord), "a second lead in one hex")
 			leads[coord] = true
 	assert_eq(leads.size(), 43)  # ceil(150 / 3.5) groups
+
+
+func _fight_state() -> GameState:
+	var state := GameState.new(Fixtures.plains_grid(6))
+	var mlrs := load("res://data/units/homar_k.tres") as UnitDefinition
+	var tank := load("res://data/units/t72b3.tres") as UnitDefinition
+	var foot := Fixtures.infantry()
+	state.add_unit(0, foot, Vector2i(0, 0))  # id 1: cannot fire a volley
+	state.add_unit(0, mlrs, Vector2i(-3, 0))  # id 2
+	state.add_unit(1, foot, Vector2i(-2, 0))  # id 3: closest enemy but leaves no wreck
+	state.add_unit(1, tank, Vector2i(3, 0))  # id 4
+	state.add_unit(1, tank, Vector2i(1, 0))  # id 5: nearest enemy vehicle
+	return state
+
+
+## TASK-239: the first_fight pair is a volley-capable unit and the nearest enemy vehicle; picking
+## it leaves the state untouched.
+func test_first_fight_pair() -> void:
+	var state := _fight_state()
+	var before := state.snapshot()
+	var pair := StressBattle.first_fight_pair(state)
+	assert_eq(pair, Vector2i(2, 5))
+	assert_eq(state.snapshot(), before)
+
+
+func test_first_fight_pair_without_a_candidate() -> void:
+	var state := GameState.new(Fixtures.plains_grid(2))
+	state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
+	assert_eq(StressBattle.first_fight_pair(state), Vector2i(-1, -1))

@@ -3,13 +3,18 @@
 # what each part of the picture costs (grass, trees, shadows, SSAO, MSAA, ...; tools/perf_profile.gd).
 # Run it before and after adding a visual detail; the budget is 16.6 ms (60 FPS) on the target GPU.
 # Usage: tools/perf.sh [--no-breakdown | --only=trees,shadows] [--resolution=1920x1080] [--scenario=<name>]
-#        tools/perf.sh --suite [--record] [--compare] [--resolution=1920x1080] [--windows|--linux]
+#        tools/perf.sh --suite [--record] [--compare] [--cold] [--resolution=1920x1080] [--windows|--linux]
 #   --only  run only the breakdown rows whose name contains one of these words
 #   --suite the frame suite (TASK-230, ADR 0036): the fixed views of tools/perf_views.json (the
 #           default battle overview; on Suwalki: overview, mid, shore, in_forest and the crowded
 #           "stress" view), one Godot process per group, one table row per view. --record appends
 #           the rows to docs/perf/history.csv (commit it); --compare prints the change against the
-#           last recorded row of each view and exits 3 if one got > 0.5 ms or > 10 % more draws worse.
+#           last recorded row of each view and exits 3 if one got > 0.5 ms avg or > 10 % more draws
+#           worse, one more pipeline compile, or a worst frame (hitch ms) > 10 ms and > 20 % worse
+#           (TASK-239; per view: hitch ms, hitches over 25 ms and compiles, all incl. the settle frames).
+#   --cold  (with --suite) every pipeline compiles afresh: the Godot pipeline cache is off and user://
+#           is a throw-away directory (SCREENSHOT_COLD=1, see tools/screenshot.sh); history mode `cold`,
+#           never compared with warm rows. The GPU driver's own shader cache stays (not clearable).
 #   Camera: SCREENSHOT_CAMERA / SCREENSHOT_FOCUS as for tools/screenshot.sh (default: the overview).
 #   Other tools/screenshot.sh options and variables pass through (--quality=low, --linux, ...).
 set -uo pipefail
@@ -18,6 +23,7 @@ resolution="${SCREENSHOT_RESOLUTION:-1920x1080}"
 profile=1
 suite=""
 record=()
+mode=warm
 args=()
 for arg in "$@"; do
 	case "$arg" in
@@ -26,6 +32,7 @@ for arg in "$@"; do
 	--resolution=*) resolution="${arg#--resolution=}" ;;
 	--scenario=*) export SCREENSHOT_SCENARIO="${arg#--scenario=}" ;;
 	--suite) suite=1 ;;
+	--cold) mode=cold ;;
 	--record | --compare) record+=("$arg") ;;
 	*) args+=("$arg") ;;
 	esac
@@ -33,6 +40,10 @@ done
 log="$(mktemp)"
 logs=()
 trap 'rm -f "$log" "${logs[@]}"' EXIT
+if [[ "$mode" == cold && -z "$suite" ]]; then
+	echo "ERROR: --cold belongs to --suite" >&2
+	exit 2
+fi
 if [[ -n "$suite" ]]; then
 	if [[ -n "${SCREENSHOT_SCENARIO:-}" || -n "${SCREENSHOT_FOCUS:-}" || -n "${SCREENSHOT_CAMERA:-}" ]]; then
 		echo "ERROR: --suite takes its maps and cameras from tools/perf_views.json (no --scenario, SCREENSHOT_FOCUS or SCREENSHOT_CAMERA)" >&2
@@ -46,6 +57,7 @@ if [[ -n "$suite" ]]; then
 		logs+=("$group_log")
 		echo "Suite group $group ..." >&2
 		SCREENSHOT_SUITE="$group" SCREENSHOT_SCENARIO="$scenario" SCREENSHOT_SCALE_PRESET="$preset" \
+			SCREENSHOT_COLD="$([[ "$mode" == cold ]] && echo 1)" \
 			SCREENSHOT_RESOLUTION="$resolution" SCREENSHOT_MEASURE_FRAMES="" SCREENSHOT_PROFILE="" \
 			SCREENSHOT_TIME_LIMIT="${SCREENSHOT_TIME_LIMIT:-900}" \
 			tools/screenshot.sh .screenshots/perf.png --frames=60 "${args[@]}" >"$group_log" 2>&1 </dev/null
@@ -55,7 +67,7 @@ if [[ -n "$suite" ]]; then
 			exit 1
 		fi
 	done
-	python3 tools/perf_history.py report "${logs[@]}" "${record[@]}"
+	python3 tools/perf_history.py report "${logs[@]}" --mode="$mode" "${record[@]}"
 	exit $?
 fi
 SCREENSHOT_RESOLUTION="$resolution" SCREENSHOT_PROFILE="$profile" \
