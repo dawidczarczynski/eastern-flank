@@ -3,6 +3,16 @@ extends TestCase
 const TOL := 0.001
 
 
+## These tests inspect what a model is built from (its parts): the models are built without
+## ModelMerge (TASK-232; the merged models are covered by the model contract test).
+func before_all() -> void:
+	ModelParts.merging = false
+
+
+func after_all() -> void:
+	ModelParts.merging = true
+
+
 func _near(a: float, b: float, msg := "") -> void:
 	assert_true(absf(a - b) <= TOL, "%s expected %s got %s" % [msg, b, a])
 

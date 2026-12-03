@@ -43,6 +43,10 @@ var definition_id: StringName
 var _pivot: Node3D  # holds the model; shaken on hit
 var _meshes: Array[MeshInstance3D] = []
 var _death_material: StandardMaterial3D
+## The hit flash or death fade being shown (null = none): an overlay pass on the separate parts,
+## the `overlay` instance uniform on the merged meshes (ModelMerge), whose detached parts an overlay
+## pass would draw as ghosts.
+var _overlay: StandardMaterial3D
 var _label: UnitLabel
 var _ring := MeshInstance3D.new()
 var _fill := MeshInstance3D.new()
@@ -628,6 +632,7 @@ func set_wreck_time(t: float) -> void:
 			twist * tilt * _turret_rest.basis,
 			_turret_rest.origin + Vector3.UP * WreckPlan.TURRET_LIFT * p
 		)
+		ModelMerge.sync(_model)
 	if t >= WreckPlan.TURRET_END:
 		UnitModels.pose_launcher(_model, 0.0, 0.0)  # launcher pods drop to their stowed pose
 		UnitModels.pose_deployables(_model, 0.0)
@@ -647,6 +652,7 @@ func take_body() -> Node3D:
 	var body := _pivot
 	remove_child(body)
 	_meshes.clear()
+	_overlay = null
 	return body
 
 
@@ -655,7 +661,10 @@ func _collect_camo_meshes(node: Node) -> void:
 		var instance := child as MeshInstance3D
 		if instance != null:
 			var shader := instance.material_override as ShaderMaterial
-			if shader != null and shader.shader == ModelParts.CAMO_SHADER:
+			if (
+				shader != null
+				and (shader.shader == ModelParts.CAMO_SHADER or ModelMerge.is_paint(shader))
+			):
 				_burn_meshes.append(instance)
 		_collect_camo_meshes(child)
 
@@ -700,9 +709,24 @@ func _collect_meshes(node: Node) -> void:
 		_collect_meshes(child)
 
 
-func _set_overlay(material: Material) -> void:
+func _set_overlay(material: StandardMaterial3D) -> void:
+	_overlay = material
 	for instance in _meshes:
-		instance.material_overlay = material
+		if not ModelMerge.is_paint(instance.material_override):
+			instance.material_overlay = material
+	_tint_merged()
+
+
+## Passes the overlay's colour and share to the merged meshes (linear, as the shader blends).
+func _tint_merged() -> void:
+	var tint := Color(0.0, 0.0, 0.0, 0.0)
+	if _overlay != null:
+		var color := _overlay.albedo_color
+		tint = color.srgb_to_linear()
+		tint.a = color.a
+	for instance in _meshes:
+		if ModelMerge.is_paint(instance.material_override):
+			instance.set_instance_shader_parameter(&"overlay", tint)
 
 
 static func _get_flash_material() -> StandardMaterial3D:
@@ -720,10 +744,14 @@ static func _set_alpha(material: StandardMaterial3D, alpha: float) -> void:
 
 func _set_flash_alpha(alpha: float) -> void:
 	_set_alpha(_get_flash_material(), alpha)
+	if _overlay == _flash_material:
+		_tint_merged()
 
 
 func _set_death_alpha(alpha: float) -> void:
 	_set_alpha(_death_material, alpha)
+	if _overlay == _death_material:
+		_tint_merged()
 
 
 ## The marker is anchored at the unit's ground point (its feet: tile centre at terrain height, or

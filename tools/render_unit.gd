@@ -14,7 +14,10 @@ extends SceneTree
 ## and the AABB show the fire pose. `--soldier=<i>` shows only squad slot i, facing +X (turned by
 ## `--soldier-yaw=<deg>`).
 ## Stats: the AABB covers visible nodes only, while triangle and mesh counts include hidden poses
-## (e.g. the kneeling soldiers' Stand), the same rule as the contract test budgets.
+## (e.g. the kneeling soldiers' Stand), the same rule as the contract test budgets; both counts are
+## of the model's parts (before ModelMerge folds them, TASK-232), `draws` of the model as rendered.
+## The model is rendered merged as in the game; `--soldier` and RENDER_UNIT_PARTS=1 render it from
+## its separate parts (ModelParts.merging off) – the latter to compare the two.
 
 const RenderUnitOptions := preload("res://tools/render_unit_options.gd")
 const ScreenshotImage := preload("res://tools/screenshot_image.gd")
@@ -108,10 +111,18 @@ func _run() -> void:
 
 func _print_result(out: String) -> void:
 	var aabb_m := _aabb.size / UnitModels.model_units_per_metre(StringName(_options["unit_id"]))
-	var meshes := _all_meshes(_model)
+	ModelParts.merging = false
+	var parts_root := UnitModels.build(
+		StringName(_options["unit_id"]),
+		0,
+		FactionRegistry.get_faction(StringName(_options["faction"]))
+	)
+	ModelParts.merging = true
+	var meshes := _all_meshes(parts_root)
 	var triangles := 0
 	for instance in meshes:
 		triangles += instance.mesh.get_faces().size() / 3
+	parts_root.free()
 	var pivots: Array[String] = []
 	_collect_pivots(_model, pivots)
 	print("Render saved: ", out)
@@ -131,10 +142,12 @@ func _print_result(out: String) -> void:
 	# What the model costs the renderer (UnitRenderRules, ADR 0023): must print "violations=[]".
 	print(
 		(
-			"Render rules: far_triangles=%d (max %d) violations=%s"
+			"Render rules: far_triangles=%d (max %d) draws=%d (max %d) violations=%s"
 			% [
 				UnitRenderRules.far_triangles(_model),
 				UnitRenderRules.MAX_FAR_TRIANGLES,
+				UnitRenderRules.draws(_model),
+				UnitRenderRules.MAX_DRAWS,
 				UnitRenderRules.violations(_model),
 			]
 		)
@@ -191,7 +204,12 @@ func _build_scene() -> void:
 ## sets `_model` (the node whose meshes the stats count). Overridden by tools/render_weapon.gd.
 func _build_model() -> Node3D:
 	var faction := FactionRegistry.get_faction(StringName(_options["faction"]))
+	var parts: bool = (
+		_options.get("soldier", -1) >= 0 or OS.get_environment("RENDER_UNIT_PARTS") == "1"
+	)
+	ModelParts.merging = not parts
 	var model_root := UnitModels.build(StringName(_options["unit_id"]), 0, faction)
+	ModelParts.merging = true
 	_model = model_root.get_node("Model") as Node3D
 	_model.scale = Vector3.ONE  # model space: 1 unit = 10 m
 	if _options["pose"] == "fire":

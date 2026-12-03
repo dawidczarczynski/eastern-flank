@@ -78,22 +78,33 @@ static var _prototypes: Dictionary = {}  # "unit_id:faction_id" -> Node3D
 ## have one (their preset's "fabric", stored as metadata, is the value when on).
 static var _fabric_on := true
 static var _fabric_materials: Array[ShaderMaterial] = []
+## Prototypes are merged into a few draws (ModelMerge, TASK-232). Off: the parts stay separate
+## nodes with their own materials (tests and tools that inspect or isolate single parts).
+static var merging := true
 
 
 ## Drops the shared meshes so the next build generates them again (tests timing a cold build).
 ## Live models keep the meshes they already reference.
 static func clear_mesh_cache() -> void:
 	_meshes.clear()
+	MeshLods.clear_surfaces()
+	ModelMerge.clear_cache()
 
 
 ## Builds a model once per `key` (unit id + faction id) and returns an independent copy of the
 ## stored prototype: own node tree (poses and visibility are per instance), shared meshes and
 ## materials. `wear_seed` (UnitModels.wear_seed) is applied to the camo parts of the copy.
+## The prototype is merged into one mesh per pivot (ModelMerge, unless `merging` is off) and gets
+## its levels of detail (MeshLods).
 static func cached(key: String, builder: Callable, wear_seed := 0.0) -> Node3D:
+	if not merging:
+		key += ":parts"
 	if not _prototypes.has(key):
 		var built: Node3D = builder.call()
 		if built == null:
 			return null
+		if merging:
+			ModelMerge.merge(built)
 		MeshLods.apply(built)
 		MeshLods.flush()
 		_prototypes[key] = built
@@ -103,11 +114,12 @@ static func cached(key: String, builder: Callable, wear_seed := 0.0) -> Node3D:
 	return copy
 
 
-## The renderer has a small pool (4096) of slots for per-instance shader parameters, and every live
-## MeshInstance3D whose material has such a parameter (camo `part_origin`) holds one. A stored
-## prototype must not occupy any, so `add` only records camo materials and part origins as node
-## metadata; every copy returned by `cached` is a live model and gets them applied here (plus the
-## per-unit `wear_seed`).
+## Godot keeps per-instance shader parameters in one global buffer
+## (rendering/limits/global_shader_variables/buffer_size), and every MeshInstance3D whose material
+## has such parameters (camo `part_origin`, the merged paint's `spin` / `detached`) holds slots
+## in it as soon as the material is set. A stored prototype must not occupy any, so `add` and
+## ModelMerge only record the materials (and part origins) as node metadata; every copy returned by
+## `cached` is a live model and gets them applied here (plus the per-unit `wear_seed`).
 static func _restore_camo(node: Node, wear_seed: float) -> void:
 	var instance := node as MeshInstance3D
 	if instance != null and instance.has_meta(&"camo_material"):
@@ -116,6 +128,10 @@ static func _restore_camo(node: Node, wear_seed: float) -> void:
 		instance.set_instance_shader_parameter(&"wear_seed", wear_seed)
 		instance.remove_meta(&"camo_material")
 		instance.remove_meta(&"part_origin")
+	elif instance != null and instance.has_meta(ModelMerge.META_MATERIAL):
+		instance.material_override = instance.get_meta(ModelMerge.META_MATERIAL)
+		instance.set_instance_shader_parameter(&"wear_seed", wear_seed)
+		instance.remove_meta(ModelMerge.META_MATERIAL)
 	for child in node.get_children():
 		_restore_camo(child, wear_seed)
 
@@ -180,6 +196,7 @@ static func set_fabric(enabled: bool) -> void:
 	_fabric_on = enabled
 	for m in _fabric_materials:
 		m.set_shader_parameter(&"fabric", m.get_meta(&"fabric") if enabled else 0.0)
+	ModelMerge.refresh()
 
 
 static func _build_camo(faction: FactionDefinition, preset: Dictionary) -> ShaderMaterial:

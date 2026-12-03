@@ -168,7 +168,11 @@ func _model_mesh(
 	unit_id: String, faction_id: String, soldier: int, soldier_yaw: float
 ) -> Dictionary:
 	var faction := FactionRegistry.get_faction(StringName(faction_id))
+	# One soldier is isolated by hiding the others: from the separate parts (a merged squad draws
+	# every soldier in its root mesh).
+	ModelParts.merging = soldier < 0
 	var model_root := UnitModels.build(StringName(unit_id), 0, faction)
+	ModelParts.merging = true
 	var model := model_root.get_node("Model") as Node3D
 	model.scale = Vector3.ONE
 	if soldier >= 0 and not RenderUnitOptions.isolate_soldier(model, soldier, soldier_yaw):

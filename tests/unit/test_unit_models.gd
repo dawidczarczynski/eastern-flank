@@ -6,6 +6,16 @@ const CAMO_SHADER := "res://assets/shaders/camo.gdshader"
 const Soldier := preload("res://src/presentation/models/parts/soldier.gd")
 
 
+## These tests inspect what a model is built from (its parts and their materials): the models are
+## built without ModelMerge (TASK-232; the merged models are covered by the model contract test).
+func before_all() -> void:
+	ModelParts.merging = false
+
+
+func after_all() -> void:
+	ModelParts.merging = true
+
+
 func _bounds(node: Node3D, to_root: Transform3D) -> AABB:
 	var result := AABB()
 	var has := false

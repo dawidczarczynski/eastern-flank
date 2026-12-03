@@ -101,8 +101,9 @@ func test_every_model_meets_the_contract_for_every_faction() -> void:
 			var root := UnitModels.build(id, 0, faction)
 			var model := root.get_node("Model")
 			var box := _bounds(root, Transform3D.IDENTITY)
-			var triangles := _triangles(root)
-			var body_meshes := _body_mesh_instances(model)
+			var parts := _parts_model(id, faction)
+			var triangles := _triangles(parts)
+			var body_meshes := _body_mesh_instances(parts.get_node("Model"))
 			print(
 				(
 					(
@@ -112,7 +113,7 @@ func test_every_model_meets_the_contract_for_every_faction() -> void:
 					% [
 						label,
 						triangles,
-						_all_meshes(root).size(),
+						_all_meshes(parts).size(),
 						body_meshes,
 						box.size.x,
 						box.size.z,
@@ -157,8 +158,70 @@ func test_every_model_meets_the_contract_for_every_faction() -> void:
 			)
 			if not render.is_empty():
 				violated.append("render")
+			# Draw calls (TASK-232): at rest (in `render` above), with the turret aimed, and with
+			# every pivot posed at once (a volley's deploy step, a walking squad; looser ceiling).
+			var aimed := _aimed_draws(root)
+			var posed := _posed_draws(root)
+			print(
+				(
+					(
+						"[model] %s: draws rest=%d aimed=%d (max %d) all_posed=%d (max %d; parts %d)"
+						+ " instance_uniforms=%d (max %d; parts %d)"
+					)
+					% [
+						label,
+						UnitRenderRules.draws(root),
+						aimed,
+						UnitRenderRules.MAX_DRAWS,
+						posed,
+						UnitRenderRules.MAX_DRAWS_POSED,
+						UnitRenderRules.draws(parts),
+						UnitRenderRules.instance_uniforms(root),
+						UnitRenderRules.MAX_INSTANCE_UNIFORMS,
+						UnitRenderRules.instance_uniforms(parts),
+					]
+				)
+			)
+			if aimed > UnitRenderRules.MAX_DRAWS:
+				violated.append("draws_aimed")
+			if posed > UnitRenderRules.MAX_DRAWS_POSED:
+				violated.append("draws_posed")
 			_check_waivers(id, label, violated)
 			root.free()
+			parts.free()
+
+
+## The model as built from its parts, without ModelMerge (ADR 0010 budgets count the model's
+## geometry, the kneeling soldiers' hidden Stand included).
+func _parts_model(id: StringName, faction: FactionDefinition) -> Node3D:
+	ModelParts.merging = false
+	var parts := UnitModels.build(id, 0, faction)
+	ModelParts.merging = true
+	return parts
+
+
+## Draws with the turret turned and the gun raised (a tank after it fired); posed back to rest.
+func _aimed_draws(root: Node3D) -> int:
+	UnitModels.pose_turret(root, 0.8, 0.1)
+	var drawn := UnitRenderRules.draws(root)
+	UnitModels.pose_turret(root, 0.0, 0.0)
+	return drawn
+
+
+## Draws with every pivot away from rest: turret, recoil, launcher, deployables, walking squad.
+func _posed_draws(root: Node3D) -> int:
+	UnitModels.pose_turret(root, 0.8, 0.1)
+	UnitModels.pose_recoil(root, 0.5)
+	UnitModels.pose_launcher(root, 0.5, 0.5)
+	UnitModels.pose_deployables(root, 1.0)
+	UnitModels.pose_infantry(root, 0.3, 1.0, true)
+	var drawn := UnitRenderRules.draws(root)
+	UnitModels.pose_turret(root, 0.0, 0.0)
+	UnitModels.pose_recoil(root, 0.0)
+	UnitModels.pose_launcher(root, 0.0, 0.0)
+	UnitModels.pose_deployables(root, 0.0)
+	UnitModels.pose_infantry(root, 0.0, 0.0, false)
+	return drawn
 
 
 func _check_waivers(id: StringName, label: String, violated: Array[String]) -> void:
@@ -204,7 +267,7 @@ func test_cached_copies_have_independent_node_trees() -> void:
 	assert_true((c.get_node("Model/Wheel0") as Node3D).rotation.z != 0.0)
 	assert_eq((d.get_node("Model/Wheel0") as Node3D).rotation.z, 0.0)
 	var part := _first_mesh(d.get_node("Model/Turret"))
-	assert_true(part.get_instance_shader_parameter(&"part_origin") != null)
+	assert_true(part.get_instance_shader_parameter(&"wear_seed") != null)
 	for node: Node in [a, b, c, d]:
 		node.free()
 
@@ -362,6 +425,49 @@ func _first_mesh(node: Node) -> MeshInstance3D:
 
 func _faction(owner_id: int) -> FactionDefinition:
 	return FactionRegistry.get_faction(FactionRegistry.DEFAULT_IDS[owner_id])
+
+
+## TASK-232: a model at rest is one merged mesh that casts its own shadow; a turned turret is drawn
+## by its own mesh (its shadow turns with it) and its parts vanish from the hull's mesh; back at
+## rest it folds in again.
+func test_merged_model_detaches_a_turned_turret_and_folds_it_back() -> void:
+	var root := UnitModels.build(&"m1a2_sepv3", 0, _faction(0))
+	var hull := root.get_node("Model/Merged") as MeshInstance3D
+	var turret := root.get_node("Model/Turret/Merged") as MeshInstance3D
+	assert_true(hull.visible and not turret.visible)
+	assert_eq(hull.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	assert_eq(UnitRenderRules.draws(root), 2)
+	UnitModels.pose_turret(root, 0.8, 0.0)
+	assert_true(turret.visible)
+	var detached: float = hull.get_instance_shader_parameter(&"detached")
+	assert_true(int(detached) != 0, "turret parts collapse in the hull mesh")
+	assert_eq(UnitRenderRules.draws(root), 4)
+	UnitModels.pose_turret(root, 0.0, 0.0)
+	assert_false(turret.visible)
+	assert_eq(int(hull.get_instance_shader_parameter(&"detached")), 0)
+	root.free()
+
+
+## Wheels spin in the shader (one angle for all of them), legs swing with their rig.
+func test_merged_wheels_spin_and_walking_soldiers_detach() -> void:
+	var tank := UnitModels.build(&"m1a2_sepv3", 0, _faction(0))
+	UnitModels.pose_tank(tank, 2.0, 0.0, Vector2.ZERO)
+	var hull := tank.get_node("Model/Merged") as MeshInstance3D
+	var spin: Vector3 = hull.get_instance_shader_parameter(&"spin")
+	var wheel := tank.get_node("Model/Wheel0") as Node3D
+	assert_true(spin.x != 0.0 and is_equal_approx(spin.x, wheel.rotation.z))
+	tank.free()
+	var squad := UnitModels.build(&"pl_mech_infantry", 0, _faction(0))
+	assert_eq(UnitRenderRules.draws(squad), 2)
+	UnitModels.pose_infantry(squad, 0.3, 1.0, true)
+	var rig := squad.get_node("Model/Soldier0/Rig/Merged") as MeshInstance3D
+	assert_true(rig.visible, "a walking soldier is drawn by its own mesh")
+	var legs: Vector3 = rig.get_instance_shader_parameter(&"spin")
+	assert_true(legs.y != 0.0 and is_equal_approx(legs.y, -legs.z))
+	UnitModels.pose_infantry(squad, 0.0, 0.0, false)
+	assert_false(rig.visible)
+	assert_eq(UnitRenderRules.draws(squad), 2)
+	squad.free()
 
 
 func test_every_model_builds_cold_within_the_time_budget() -> void:

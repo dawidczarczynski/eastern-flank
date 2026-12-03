@@ -350,6 +350,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `MeshKit` – Mesh builder for one material (TASK-030, ADR 0012): chamfered and smooth primitives that… (`mesh_kit.gd`)
 - `MeshKits` – One `MeshKit` per material role for one pivot (TASK-030): `k(&"body").cbox(...)` collects… (`mesh_kits.gd`)
 - `MeshLods` – Levels of detail for the procedural unit models (ADR 0023): `apply(root)` swaps the mesh… (`mesh_lods.gd`)
+- `ModelMerge` – A unit model in a few draws (TASK-232, ADR 0037): `merge(root)` folds the parts of a buil… (`model_merge.gd`)
 - `occlusion_bake` – Analytic ambient occlusion baked into MeshKit meshes (TASK-085): the caller describes the (`occlusion_bake.gd`)
 - `soldier` – Shared soldier for the infantry squad models (pl_mech_infantry, ru_motor_rifle), soldier… (`soldier.gd`)
 - `soldier_body` – Body of the shared soldier (TASK-085, soldier v4 stage A): torso, legs, boots, neck and h… (`soldier_body.gd`)

@@ -51,12 +51,25 @@ func test_apply_swaps_the_meshes_of_a_model() -> void:
 
 func test_built_unit_models_carry_levels_of_detail() -> void:
 	var model := UnitModels.build(&"m1a2_sepv3", 0, null)
+	var meshes := model.find_children("*", "MeshInstance3D", true, false)
 	var with_levels := 0
-	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+	for node: Node in meshes:
 		if MeshLods.lod_count((node as MeshInstance3D).mesh) > 0:
 			with_levels += 1
-	assert_true(with_levels > 10, "%d meshes with levels" % with_levels)
+	# Merged (TASK-232): one mesh per pivot, each with the levels of its parts combined.
+	assert_true(
+		meshes.size() >= 4 and with_levels == meshes.size(), "%d meshes with levels" % with_levels
+	)
 	model.free()
+	ModelParts.merging = false
+	var parts := UnitModels.build(&"m1a2_sepv3", 0, null)
+	ModelParts.merging = true
+	with_levels = 0
+	for node: Node in parts.find_children("*", "MeshInstance3D", true, false):
+		if MeshLods.lod_count((node as MeshInstance3D).mesh) > 0:
+			with_levels += 1
+	assert_true(with_levels > 10, "%d parts with levels" % with_levels)
+	parts.free()
 
 
 ## Kit geometry: hundreds of separate primitives in one mesh. Chamfers collapse, a primitive

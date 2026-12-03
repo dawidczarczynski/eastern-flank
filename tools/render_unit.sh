@@ -28,6 +28,8 @@
 #   --windows    render with the Windows Godot console build (GPU, D3D12, Forward+) – the default under
 #                WSL when it is found (tools/windows_godot.sh; GODOT_WIN overrides the path)
 #   --linux      render with the Linux Godot (under WSLg: software OpenGL, no Forward+ effects)
+# RENDER_UNIT_PARTS=1 renders the model from its separate parts (no ModelMerge, TASK-232): the
+# look before the merge, to compare with.
 # The last stdout lines are "Render saved: <sheet>", "Stats: aabb_m=<L>x<W>x<H> triangles=<n>
 # mesh_instances=<n> pivots=<names>" and, when the catalog entry has dimensions,
 # "Real: <L>x<W>x<H> m, diff: <L%>/<W%>/<H%>".
@@ -121,8 +123,8 @@ if [[ -n "$godot_win" ]]; then
 		*) win_args+=("$arg") ;;
 		esac
 	done
-	run_windows_godot "$godot_win" "$remaining" "$output" "$errors" "$project_dir" \
-		--resolution 1280x720 --script "$script" -- "${win_args[@]}"
+	GODOT_WIN_ENV="RENDER_UNIT_PARTS" run_windows_godot "$godot_win" "$remaining" "$output" \
+		"$errors" "$project_dir" --resolution 1280x720 --script "$script" -- "${win_args[@]}"
 	status=$?
 	print_with_wsl_paths "$output" "Render saved: "
 else

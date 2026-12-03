@@ -4,6 +4,8 @@ extends RefCounted
 ## unit, `static func build(faction) -> Node3D`), wraps the result in a root with facing and
 ## scale, and poses squads / vehicles. No mesh-building code here (see ModelParts).
 ## Models face +X and stand on y = 0 of their root.
+## Every pose_* ends with ModelMerge.sync (the merged meshes follow the pivots); code that moves or
+## hides a model's pivot itself calls it too.
 
 ## The model scale comes from VisualScale.unit_model_scale() (preset `current` = 1.3).
 ## 1 model unit = 10 m before that scale.
@@ -199,6 +201,8 @@ static func pose_infantry(model: Node3D, distance: float, env: float, moving: bo
 			(rig.get_node("Stand") as Node3D).visible = moving
 		var walking := moving and env > 0.0
 		var phase := Locomotion.step_phase(i)
+		# The Rig is built at the identity (Soldier), which is also its rest transform in the
+		# merged model (ModelMerge): a squad standing still folds back into one draw.
 		rig.transform = Transform3D.IDENTITY
 		if walking:
 			rig.position = Vector3(0.0, Locomotion.step_bob(distance, phase) * env, 0.0)
@@ -210,6 +214,7 @@ static func pose_infantry(model: Node3D, distance: float, env: float, moving: bo
 			var leg := legs.get_node_or_null(NodePath(Soldier.LEG_NODES[j])) as Node3D
 			if leg != null:
 				leg.rotation = Vector3(0.0, 0.0, swing if j == 0 else -swing)
+	ModelMerge.sync(m)
 
 
 ## Slot (0..SQUAD_SIZE-1) of the soldier with the anti-tank launcher, -1 when the model has none.
@@ -342,6 +347,7 @@ static func pose_launcher(model: Node3D, traverse: float, elevation: float) -> v
 		barrel.basis = _along(top - barrel.position)
 		rod.position = top
 		rod.basis = _along(barrel.position - top)
+	ModelMerge.sync(m)
 
 
 ## Whether the model declares `turret_traverse` and has a `Turret` with a `Gun` hinge.
@@ -399,6 +405,7 @@ static func pose_turret(model: Node3D, traverse: float, elevation: float) -> voi
 	var gun_rest: Transform3D = gun.get_meta(&"rest")
 	turret.transform = turret_rest * Transform3D(Basis(Vector3.UP, traverse), Vector3.ZERO)
 	gun.transform = gun_rest * Transform3D(Basis(Vector3.BACK, elevation), Vector3.ZERO)
+	ModelMerge.sync(m)
 
 
 ## Whether the model declares `gun_recoil` and has a `Turret/Gun/Barrel` pivot.
@@ -428,6 +435,7 @@ static func pose_recoil(model: Node3D, t: float) -> void:
 	var rest: Transform3D = barrel.get_meta(&"rest")
 	var slide := clampf(t, 0.0, 1.0) * float(recoil_params(model)["recoil_m"]) / METERS_PER_UNIT
 	barrel.transform = rest * Transform3D(Basis(), Vector3(-slide, 0.0, 0.0))
+	ModelMerge.sync(_model_of(model))
 
 
 ## The model's deployable pivots (see DEPLOYABLE_PREFIXES), in order.
@@ -458,6 +466,7 @@ static func pose_deployables(model: Node3D, t: float) -> void:
 			pivot.set_meta(&"rest", rest)
 		var deployed: Transform3D = pivot.get_meta(&"deployed", rest)
 		pivot.transform = rest.interpolate_with(deployed, t)
+	ModelMerge.sync(_model_of(model))
 
 
 ## Rotation whose Y axis points along `direction`; the hinge axis (Z) stays as close to the
@@ -484,3 +493,4 @@ static func pose_tank(model: Node3D, wheel_distance: float, env: float, tilt: Ve
 		pitch += bob.x * env
 		roll += bob.y * env
 	m.rotation = Vector3(roll, 0.0, pitch)
+	ModelMerge.sync(m)

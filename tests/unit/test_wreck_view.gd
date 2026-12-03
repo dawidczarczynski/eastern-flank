@@ -49,7 +49,10 @@ func _camo_meshes(node: Node, found: Array[MeshInstance3D] = []) -> Array[MeshIn
 	var mesh := node as MeshInstance3D
 	if mesh != null:
 		var shader := mesh.material_override as ShaderMaterial
-		if shader != null and shader.shader == ModelParts.CAMO_SHADER:
+		if (
+			shader != null
+			and (shader.shader == ModelParts.CAMO_SHADER or ModelMerge.is_paint(shader))
+		):
 			found.append(mesh)
 	for child in node.get_children():
 		_camo_meshes(child, found)
@@ -85,6 +88,8 @@ func test_tank_death_leaves_one_burnt_wreck_with_turret_askew() -> void:
 	assert_true(meshes.size() > 0)
 	for mesh in meshes:
 		assert_eq(mesh.get_instance_shader_parameter(&"burnt"), 1.0)
+	# The askew turret is drawn by its own merged mesh (TASK-232), the hull's hides its parts.
+	assert_true((wreck.find_child("Turret", true, false).get_node("Merged") as Node3D).visible)
 	var yaw := _turret_yaw_deg(wreck) - before
 	assert_true(yaw >= 20.0 - 0.01 and yaw <= 35.0 + 0.01, "yaw %f" % yaw)
 	assert_true(view.take_body() == null, "the body moved to the wreck")

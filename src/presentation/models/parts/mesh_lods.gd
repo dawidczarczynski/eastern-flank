@@ -57,6 +57,7 @@ const META_LOD_LEVELS := &"lod_levels"
 ## model is simply generated again.
 static var cache_dir := "user://cache"
 static var _cache: Dictionary = {}  # source mesh instance id -> Mesh
+static var _surface_cache: Dictionary = {}  # "source mesh instance id:scale" -> `surfaces` result
 static var _stored: Dictionary = {}  # geometry key -> [[arrays, lods] per surface]
 static var _stored_read := false
 static var _dirty := false
@@ -89,6 +90,26 @@ static func with_lods(mesh: Mesh, scale := 1.0) -> Mesh:
 	if mesh is ArrayMesh and _triangles(mesh as ArrayMesh) >= MIN_TRIANGLES:
 		result = _build(mesh as ArrayMesh, maxf(scale, 1e-6))
 	_cache[id] = result
+	return result
+
+
+## The surfaces of `mesh` as `with_lods` makes them, for merging (ModelMerge): per surface
+## [indexed arrays, {error in mesh units: indices}]; a mesh too small for levels (or not made of
+## triangles) gives its own arrays, indexed, without levels. `scale` as in `with_lods`.
+static func surfaces(mesh: ArrayMesh, scale := 1.0) -> Array:
+	var id := "%d:%s" % [mesh.get_instance_id(), snappedf(scale, 1e-4)]
+	if _surface_cache.has(id):
+		return _surface_cache[id]
+	var result: Array = []
+	if _triangles(mesh) >= MIN_TRIANGLES:
+		result = _lod_surfaces(mesh, maxf(scale, 1e-6))
+	else:
+		for surface in mesh.get_surface_count():
+			var st := SurfaceTool.new()
+			st.create_from(mesh, surface)
+			st.index()
+			result.append([st.commit_to_arrays(), {}])
+	_surface_cache[id] = result
 	return result
 
 
@@ -125,6 +146,13 @@ static func triangles_at(mesh: Mesh, max_error: float) -> int:
 ## Forgets the processed meshes (not the disk cache).
 static func clear_cache() -> void:
 	_cache.clear()
+	_surface_cache.clear()
+
+
+## Forgets the per-part surfaces ModelMerge read (`surfaces`), e.g. with the model meshes they
+## were read from (ModelParts.clear_mesh_cache).
+static func clear_surfaces() -> void:
+	_surface_cache.clear()
 
 
 static func _triangles(mesh: ArrayMesh) -> int:
@@ -135,14 +163,7 @@ static func _triangles(mesh: ArrayMesh) -> int:
 
 
 static func _build(mesh: ArrayMesh, scale: float) -> ArrayMesh:
-	var key := _key(mesh, scale)
-	var surfaces: Array = _stored_surfaces(key)
-	if surfaces.is_empty():
-		for surface in mesh.get_surface_count():
-			surfaces.append(_surface(mesh, surface, scale))
-		if key != "":
-			_stored[key] = surfaces
-			_dirty = true
+	var surfaces := _lod_surfaces(mesh, scale)
 	var result := ArrayMesh.new()
 	var counts := {}  # error (mesh units) -> triangles over all surfaces
 	for surface in mesh.get_surface_count():
@@ -163,6 +184,19 @@ static func _build(mesh: ArrayMesh, scale: float) -> ArrayMesh:
 	result.set_meta(META_LOD_COUNT, errors.size())
 	result.set_meta(META_LOD_LEVELS, listed)
 	return result
+
+
+## Per surface of `mesh` [indexed arrays, {error: indices}], from the disk cache or generated.
+static func _lod_surfaces(mesh: ArrayMesh, scale: float) -> Array:
+	var key := _key(mesh, scale)
+	var surfaces: Array = _stored_surfaces(key)
+	if surfaces.is_empty():
+		for surface in mesh.get_surface_count():
+			surfaces.append(_surface(mesh, surface, scale))
+		if key != "":
+			_stored[key] = surfaces
+			_dirty = true
+	return surfaces
 
 
 ## One surface of `mesh` indexed, with its levels: [arrays, {error: indices}].

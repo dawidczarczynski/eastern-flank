@@ -39,6 +39,16 @@ const CLEARANCE_MARGIN := 0.01
 const DEFAULT_GEAR_CHILDREN := 8
 
 
+## These tests inspect what a model is built from (its parts): the models are built without
+## ModelMerge (TASK-232; the merged models are covered by the model contract test).
+func before_all() -> void:
+	ModelParts.merging = false
+
+
+func after_all() -> void:
+	ModelParts.merging = true
+
+
 func _factions() -> Array[FactionDefinition]:
 	var result: Array[FactionDefinition] = []
 	var files := Array(DirAccess.get_files_at(FACTIONS_DIR))

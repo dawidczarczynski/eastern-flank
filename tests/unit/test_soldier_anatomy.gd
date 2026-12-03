@@ -16,6 +16,16 @@ const LENGTH_TOLERANCE := 0.01
 const REACH_TOLERANCE := 0.08
 
 
+## These tests inspect what a model is built from (its parts and their materials): the models are
+## built without ModelMerge (TASK-232; the merged models are covered by the model contract test).
+func before_all() -> void:
+	ModelParts.merging = false
+
+
+func after_all() -> void:
+	ModelParts.merging = true
+
+
 func _faction(id: StringName) -> FactionDefinition:
 	return load("res://data/factions/%s.tres" % id) as FactionDefinition
 
