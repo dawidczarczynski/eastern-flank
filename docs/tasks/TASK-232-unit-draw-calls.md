@@ -1,6 +1,6 @@
 # TASK-232: Unit models in a few draws – merged static parts, shadow proxy, far group LOD
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`ModelParts.cached`, `MeshLods`, `UnitView`, `UnitRenderRules`, models contract test)
 - **Depends on**: TASK-230
 - **Sections**: ADR 0036 (decision 3); ADR 0023 §4 (unit render rules); ADR 0010 (model budgets)

@@ -1,6 +1,6 @@
 # TASK-234: Baked far sun shadow – cascades only near the camera, relief, forest and towns shadowed from a baked sun-visibility map beyond
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`GraphicsQuality` shadow settings, a new sun-visibility baker on the GPU, terrain / canopy / impostor / building shaders)
 - **Depends on**: TASK-230
 - **Sections**: ADR 0036 (decision 4); ADR 0030 (real-scale shadows, option B measured); docs/GPU_SCATTER_PATTERNS.md

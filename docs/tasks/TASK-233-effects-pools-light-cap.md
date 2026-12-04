@@ -1,6 +1,6 @@
 # TASK-233: Wreck smoke, fire lights and motion dust that scale – shared pools and a light cap
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`WreckField`, `WreckView`, `WreckLife`, `MotionFx`, `ParticleFx`, `UnitView` death flash)
 - **Depends on**: TASK-230
 - **Sections**: ADR 0036 (decision 3); TASK-065 (wrecks), TASK-075 (`SalvoFxPool` as the pattern)

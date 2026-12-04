@@ -1,6 +1,6 @@
 # TASK-241: Near caster shadow cost – shrubs, map trees and impostors in fewer shadow cascades
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (shadow casting of the GPU shrub layer, map trees, forest impostors; `GraphicsQuality` / `LookPreset` data)
 - **Depends on**: TASK-234 (soft: TASK-236 – shrubs move onto the compacted scatter layer)
 - **Sections**: ADR 0036 (decision 4); ADR 0030 (amended by TASK-234); docs/GPU_SCATTER_PATTERNS.md

@@ -1,6 +1,6 @@
 # TASK-236: One reusable compute-compacted scatter layer – shrubs and reeds move onto it, ready for fences, road furniture and rubble
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`ForestFullTrees` generalised, `ShrubField`, lake-shore / riparian reed layers, `assets/shaders/*.glsl`)
 - **Depends on**: TASK-230
 - **Sections**: ADR 0036 (decision 6); docs/GPU_SCATTER_PATTERNS.md (§2 trap, §3 compaction, §7 culling – read first); ADR 0027 amendment 2, ADR 0033
