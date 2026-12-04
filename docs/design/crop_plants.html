@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crop plants – TASK-217d</title>
+<style>
+@font-face{font-family:"Chakra Petch";font-weight:700;src:url("../../assets/fonts/chakra_petch/ChakraPetch-Bold.ttf")}
+@font-face{font-family:"IBM Plex Sans Condensed";font-weight:500;src:url("../../assets/fonts/ibm_plex/IBMPlexSansCondensed-Medium.ttf")}
+@font-face{font-family:"JetBrains Mono";font-weight:100 800;src:url("../../assets/fonts/jetbrains_mono/JetBrainsMono.ttf")}
+:root{--bg:#11130f;--panel:rgba(17,19,15,.84);--line:rgba(235,232,223,.12);--text:#ebe8df;--muted:#a8a598;--accent:#e2c069}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "IBM Plex Sans Condensed",sans-serif}
+.wrap{max-width:1440px;margin:0 auto;padding:0 20px 60px}
+.banner{background:var(--accent);color:#1a1405;font:700 13px "Chakra Petch";letter-spacing:.14em;padding:8px 20px;text-align:center}
+h1{font:700 30px "Chakra Petch";margin:28px 0 6px}
+h2{font:700 20px "Chakra Petch";margin:40px 0 4px;color:var(--accent);letter-spacing:.04em}
+h3{font:700 13px "Chakra Petch";margin:18px 0 6px;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}
+p,li{max-width:980px}
+.mono,td.m{font-family:"JetBrains Mono",monospace;font-size:12px}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+figure{margin:0;border:1px solid var(--line);background:#0c0e0b}
+figcaption{font:700 11px "Chakra Petch";letter-spacing:.12em;color:var(--muted);padding:5px 8px;text-transform:uppercase}
+canvas{display:block;width:100%;height:auto}
+table{border-collapse:collapse;margin:8px 0 4px;max-width:1100px}
+td,th{border:1px solid var(--line);padding:4px 9px;text-align:left;vertical-align:top}
+th{font:700 11px "Chakra Petch";letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.rec{color:var(--accent);font:700 12px "Chakra Petch";letter-spacing:.1em}
+.note{color:var(--muted)}
+</style></head><body>
+<div class="banner">ACCEPTED 2026-12-04 · variant B · TASK-217d</div>
+<div class="wrap">
+<h1>Standing crops as 3D plants</h1>
+<p>The need (TASK-217d): within ~25–40 m of the camera, crop parcels under the <span class="mono">true</span> preset (HIGH only) show real plants standing <b>in the rows</b> that the terrain shader already paints (TASK-217c), with <b>tramlines</b> left empty, and fade by thinning into the shader rows so there is no pop. Placement is a GPU hash of the cell (ADR 0033 framework, like grass and shrubs). This is a <b>3D look</b>, not a HUD element, so the frames below are procedural sketches of the field seen from 2 m eye height (a standing soldier), 1.5–40 m ahead – the shapes, density and tones, not final art.</p>
+<p class="note">Current crop kinds in <span class="mono">data/fields/crops.tres</span>: wheat (ripe), green cereal, rape, stubble, ploughed, meadow. <b>Maize does not exist yet</b> – it is drawn here as a proposed new kind (see open questions). Ploughed and meadow get no crop plants (meadow keeps the grass layer).</p>
+
+<h3>Shared layout (all variants)</h3>
+<figure style="max-width:1100px"><canvas id="plan" width="1100" height="230"></canvas>
+<figcaption>Top view of one parcel edge – rows, tramline pair, headland and balk (crop mask of TASK-217c)</figcaption></figure>
+<ul>
+<li>Rows follow <span class="mono">CropKind.row_spacing_m</span> and the parcel row direction the shader already uses; plants are centred on the row, jitter across the row ≤ 15 % of spacing.</li>
+<li>Tramlines: a pair of empty tyre tracks, each 0.45 m wide, 1.8 m apart, repeated every <span class="mono">tramline_m</span> (18 m wheat/rape; maize none). The terrain shader darkens the same strips so far and near agree.</li>
+<li>Headland, balks, paths, roads: the keep-off mask; no plants within 1 m of the parcel border (the headland is shader-only).</li>
+<li>Hand-over: full density to 25 m, thinned by hash to 0 at 40 m; the plants' tone equals the row colour (<span class="mono">colour</span> / <span class="mono">harvest_tone</span>) at that distance.</li>
+</ul>
+
+<h2>Variant A – crossed stalk cards (like the grass)</h2>
+<div class="row" id="rowA"></div>
+<table><tr><th>Item</th><th>Spec</th></tr>
+<tr><td>Instance</td><td>One stalk clump per cell of a row grid: cell 0.25 m along the row × 1 row. <span class="mono">GrassMesh.clump()</span> with 2 cards (cereal, rape) / 3 cards (maize), alpha-tested procedural texture (<span class="mono">GrassTexture</span>-style: stalk fan + ears / flower heads / leaf ribbons).</td></tr>
+<tr><td>Heights</td><td class="m">wheat 0.75–0.95 · green 0.45–0.65 · rape 1.2–1.6 · maize 2.0–2.5 · stubble 0.12–0.18 (1 card)</td></tr>
+<tr><td>Cost (30 m ring, field fills half)</td><td class="m">≈ 1/(0.35×0.25) = 11 clumps/m² → ~16 k clumps × 8 verts = 130 k verts; heavy alpha overdraw where cards stack toward the horizon</td></tr>
+<tr><td>Look</td><td>Individual tufts with visible gaps along the row – reads as “grass in rows”, not as a solid crop.</td></tr>
+<tr><td>Godot notes</td><td>Reuse <span class="mono">GpuGrassField</span>'s cell layer, <span class="mono">GrassMesh</span>, <span class="mono">Wind</span>; new card textures per crop kind.</td></tr></table>
+
+<h2>Variant B – row strip cards + canopy (dense mass)</h2>
+<div class="row" id="rowB"></div>
+<table><tr><th>Item</th><th>Spec</th></tr>
+<tr><td>Instance</td><td>One <b>row segment</b> per cell: a vertical strip card 1.5 m long along the row (texture: a fringe of 20–30 stalks with ears / pods, alpha-tested), plus a slanted card at 70° for side views, plus a thin horizontal <b>canopy card</b> at ear height (texture: ears / flower heads seen from above) that closes the gaps when looking down. Maize uses the same strip with a broad-leaf texture (taller, sparser fringe).</td></tr>
+<tr><td>Heights</td><td class="m">as A; segment heights vary ±10 % per segment, ragged top edge in the texture</td></tr>
+<tr><td>Cost (same ring)</td><td class="m">≈ 1/(0.35×1.5) = 1.9 segments/m² → ~2.7 k segments × 12 verts = 33 k verts; overdraw bounded by 3 cards per row</td></tr>
+<tr><td>Look</td><td>Solid standing crop with a ragged top, rows readable from the side, canopy looks like the shader rows from above – closest to real wheat / rape (300–500 stalks/m²). Up close (&lt; 3 m) the strip reads as a flat card if you look along the row.</td></tr>
+<tr><td>Godot notes</td><td>New <span class="mono">CropStripMesh</span> (3 quads), same <span class="mono">GpuVegetationLayer</span> instant layer; cell = row index × segment index; tramline cells skipped in the hash rule.</td></tr></table>
+
+<h2>Variant C – low-poly opaque stems and leaves</h2>
+<div class="row" id="rowC"></div>
+<table><tr><th>Item</th><th>Spec</th></tr>
+<tr><td>Instance</td><td>A small opaque mesh per plant cluster (cell 0.3 m): cereals = 5 tapered 2-tri blades + an ear prism; rape = branched stem + 3 flower-cluster blobs; maize = stalk prism + 8 curved leaf ribbons + cob. No alpha.</td></tr>
+<tr><td>Cost (same ring)</td><td class="m">≈ 9.5 plants/m² → ~13 k plants × 40–90 verts = 0.6–1.1 M verts – over the 0.6 ms budget on the RX 580 unless density is cut hard (then the field looks sparse)</td></tr>
+<tr><td>Look</td><td>Crisp, stable under the camera, no alpha shimmer; but each plant is visible as an object and fields look thin – good for maize, poor for cereals.</td></tr>
+<tr><td>Godot notes</td><td>New per-kind meshes built in GDScript (like <span class="mono">GrassMesh</span>), one surface per kind, the cell's kind picks the surface.</td></tr></table>
+
+<h2>Recommendation</h2>
+<p><span class="rec">B</span> for wheat, green cereal and rape (and a 1-card short strip for stubble): it is the only variant that reads as a dense crop at the ~0.6 ms budget, and its canopy matches the shader rows at the hand-over. For <b>maize</b> the B strip with a broad-leaf texture is enough at 3–30 m; C's leaf meshes would look best up close but cost 3× more.</p>
+<h3>Open questions</h3>
+<ul>
+<li>Add a <b>maize</b> kind (and potato / sugar beet as low leaf rosettes) to <span class="mono">crops.tres</span>? Changes the parcel mix weights of TASK-200.</li>
+<li>Stubble: short strip plants (cheap, good realism cue) or shader rows only?</li>
+<li>Tramline spacing 18 m everywhere, or per kind in data?</li>
+</ul>
+</div>
+<script>
+const SKY=["#a9b4b2","#c3c9c2"],SOIL="#6d5a44";
+const K={wheat:{h:[.75,.95],sp:.35,stem:"#b8913a",top:"#e0b54e",dark:"#8a6a26",tram:18},
+rape:{h:[1.2,1.6],sp:.45,stem:"#5f7a2a",top:"#e4d321",dark:"#3f5a1c",tram:18},
+maize:{h:[2,2.5],sp:.75,stem:"#4e7a2a",top:"#7fa33c",dark:"#2f4f1c",tram:0}};
+function rnd(s){s=Math.sin(s*127.1+311.7)*43758.5453;return s-Math.floor(s)}
+function scene(cv,kind,v){
+ const c=cv.getContext("2d"),W=cv.width,H=cv.height,k=K[kind],hz=H*.3,f=W*.55,ch=2;
+ let g=c.createLinearGradient(0,0,0,hz);g.addColorStop(0,SKY[0]);g.addColorStop(1,SKY[1]);c.fillStyle=g;c.fillRect(0,0,W,hz);
+ c.fillStyle=SOIL;c.fillRect(0,hz,W,H-hz);
+ const P=(x,z,y)=>[W/2+x*f/z,hz+(ch-y)*f/z];
+ // ground rows shading toward horizon (shader rows)
+ for(let z=60;z>2;z-=.5){const a=P(0,z,0);c.fillStyle=k.top;c.globalAlpha=.10;c.fillRect(0,a[1],W,Math.max(1,f/z*.5*ch/z));}
+ c.globalAlpha=1;
+ const xr=[-14,14],rows=[];for(let x=xr[0];x<=xr[1];x+=k.sp){
+  const t=((x%18)+18)%18; if(k.tram&&((t>8.1&&t<8.6)||(t>9.9&&t<10.4)))continue; rows.push(x);}
+ const near=1.5,fade0=25,fade1=40;
+ for(let z=fade1;z>=near;z-=(v=="B"?1.5:v=="A"?.25:.3)){
+  for(const x of rows){
+   const seed=x*13.7+z*3.1,keep=z<fade0?1:1-(z-fade0)/(fade1-fade0); if(rnd(seed)>keep)continue;
+   const h=k.h[0]+(k.h[1]-k.h[0])*rnd(seed+1),jx=(rnd(seed+2)-.5)*k.sp*.3;
+   if(v=="A")drawA(c,P,x+jx,z,h,k,kind,seed);else if(v=="B")drawB(c,P,x,z,h,k,kind,seed);else drawC(c,P,x+jx,z,h,k,kind,seed);
+  }}
+ c.fillStyle="rgba(17,19,15,.84)";c.fillRect(8,H-26,150,18);c.fillStyle="#ebe8df";c.font="11px 'JetBrains Mono',monospace";
+ c.fillText(kind+" · "+k.h[0]+"–"+k.h[1]+" m",14,H-13);
+}
+function line(c,a,b,w,col){c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}
+function drawA(c,P,x,z,h,k,kind,s){const n=kind=="maize"?3:6,w=Math.max(.4,1.1*14/z);
+ for(let i=0;i<n;i++){const dx=(rnd(s+i*7)-.5)*.18,b=P(x+dx,z,0),t=P(x+dx*2.2,z,h*(.85+.15*rnd(s+i)));
+  line(c,b,t,w,k.stem);
+  if(kind=="maize"){const l=P(x+dx+.35,z,h*.55);line(c,P(x+dx,z,h*.5),l,w*2.2,k.top)}
+  else{c.fillStyle=k.top;const r=Math.max(1,(kind=="rape"?4:2.5)*14/z);c.fillRect(t[0]-r/2,t[1]-r,r,r*(kind=="rape"?1:2))}}}
+function drawB(c,P,x,z,h,k,kind,s){
+ const z0=z,z1=z-1.5,b0=P(x,z0,0),b1=P(x,z1,0),t0=P(x,z0,h),t1=P(x,z1,h);
+ c.fillStyle=k.stem;c.beginPath();c.moveTo(b0[0],b0[1]);c.lineTo(b1[0],b1[1]);c.lineTo(t1[0],t1[1]);c.lineTo(t0[0],t0[1]);c.fill();
+ // ragged fringe + canopy band
+ const n=kind=="maize"?6:22;for(let i=0;i<n;i++){const u=i/n,zz=z0-1.5*u,hh=h*(.9+.2*rnd(s+i)),b=P(x,zz,h*.6),t=P(x+(rnd(s+i*3)-.5)*.12,zz,hh);
+  line(c,b,t,Math.max(.5,(kind=="maize"?4:1.6)*10/zz),kind=="maize"?k.top:k.stem);
+  if(kind!="maize"){const r=Math.max(1,(kind=="rape"?3.4:2.2)*12/zz);c.fillStyle=k.top;c.fillRect(t[0]-r/2,t[1]-r,r,r*1.6)}}
+ const sp=k.sp*.5,a=P(x-sp,z0,h*.95),b=P(x+sp,z0,h*.95),d=P(x+sp,z1,h*.95),e=P(x-sp,z1,h*.95);
+ c.globalAlpha=.55;c.fillStyle=k.top;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.lineTo(d[0],d[1]);c.lineTo(e[0],e[1]);c.fill();c.globalAlpha=1}
+function drawC(c,P,x,z,h,k,kind,s){const w=Math.max(.6,2*14/z);
+ const b=P(x,z,0),t=P(x,z,h);line(c,b,t,kind=="maize"?w*1.6:w*.7,k.stem);
+ if(kind=="maize"){for(let i=0;i<5;i++){const y=h*(.25+.13*i),sd=i%2?1:-1,a=P(x,z,y),e=P(x+sd*.45,z,y-.15),m=P(x+sd*.25,z,y+.12);
+   c.strokeStyle=k.top;c.lineWidth=w*1.3;c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo(m[0],m[1],e[0],e[1]);c.stroke()}}
+ else if(kind=="rape"){for(let i=0;i<3;i++){const e=P(x+(i-1)*.12,z,h*(.85+.08*i));line(c,P(x,z,h*.6),e,w*.5,k.stem);c.fillStyle=k.top;c.beginPath();c.arc(e[0],e[1],Math.max(1.2,4*14/z),0,7);c.fill()}}
+ else{for(let i=0;i<3;i++){const e=P(x+(i-1)*.06,z,h*(.9+.05*i));line(c,P(x,z,0),e,w*.5,k.stem);c.fillStyle=k.top;c.fillRect(e[0]-w*.6,e[1]-w*3,w*1.2,w*3)}}}
+for(const v of["A","B","C"]){const r=document.getElementById("row"+v);
+ for(const kind of["wheat","rape","maize"]){const fg=document.createElement("figure");fg.style.flex="1 1 420px";
+  const cv=document.createElement("canvas");cv.width=460;cv.height=260;fg.appendChild(cv);
+  const cap=document.createElement("figcaption");cap.textContent=v+" · "+kind+" · 1.5–40 m, eye 2 m";fg.appendChild(cap);r.appendChild(fg);scene(cv,kind,v)}}
+// plan view
+(function(){const cv=document.getElementById("plan"),c=cv.getContext("2d"),W=cv.width,H=cv.height,s=W/44;
+ c.fillStyle="#8f9a5a";c.fillRect(0,0,W,H);c.fillStyle="#9a8a60";c.fillRect(0,0,W,1.2*s);// path
+ c.fillStyle="#7c6a4c";c.fillRect(0,1.2*s,W,4*s);// headland
+ c.fillStyle="#6d8a3c";c.fillRect(0,H-1.6*s,W,1.6*s);// balk
+ for(let x=0;x<44;x+=.35){const t=x%18;const tram=(t>8.1&&t<8.6)||(t>9.9&&t<10.4);
+  c.fillStyle=tram?"#7c6a4c":"#c99d3c";c.fillRect(x*s,5.2*s,Math.max(1,.12*s),H-6.8*s-5.2*s+5.2*s-0)}
+ c.fillStyle="#ebe8df";c.font="12px 'JetBrains Mono',monospace";
+ c.fillText("path / road (keep-off)",8,14);c.fillText("headland 4 m – shader only",8,1.2*s+18);
+ c.fillText("balk (keep-off)",8,H-6);
+ for(const tx of[9.25,27.25]){c.fillText("tramline pair",tx*s-40,H-1.6*s-8)}
+ c.fillText("rows 0.35 m",30*s,5.2*s+18);})();
+</script>
+</body></html>

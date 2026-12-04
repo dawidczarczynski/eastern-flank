@@ -1,7 +1,7 @@
 class_name CropCatalog
 extends Resource
 ## The crop kinds of the farmland look (TASK-200), kept as data/fields/crops.tres: wheat, green
-## cereal, rape, stubble, ploughed and fallow / meadow, each a CropKind.
+## cereal, rape, maize, stubble, ploughed and fallow / meadow, each a CropKind.
 
 const DEFAULT_PATH := "res://data/fields/crops.tres"
 

@@ -8,10 +8,11 @@ const MAX_M2 := 15.0 * HA
 const PLAIN := ImportedMap.PARCEL_EDGE_PLAIN
 const HEDGE := ImportedMap.PARCEL_EDGE_HEDGE
 const SHARES := {&"wheat": 0.3, &"green": 0.2, &"stubble": 0.2, &"ploughed": 0.2, &"meadow": 0.1}
-## FieldParcels.bake digests (size, format, sha256 prefix) recorded before TASK-215b.
+## FieldParcels.bake digests (size, format, sha256 prefix) recorded before TASK-215b (the `true`
+## ones re-recorded by TASK-217d: the maize kind joins the crop mix).
 const DIGEST_GRID_BALANCED := "693 693 3 391f2caa200b37af"
-const DIGEST_GRID_TRUE := "693 693 3 97d1d881daac8b20"
-const DIGEST_SUWALKI_TRUE := "1987 1516 3 d145c1ceae81ae01"
+const DIGEST_GRID_TRUE := "693 693 3 17344d4a76a8a25e"
+const DIGEST_SUWALKI_TRUE := "1987 1516 3 3691741590ae9eb0"
 const DIGEST_SUWALKI_BALANCED := "1987 1516 3 4bb4f74cb5a723d0"
 
 

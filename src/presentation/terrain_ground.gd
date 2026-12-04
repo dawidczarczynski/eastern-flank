@@ -203,7 +203,9 @@ static func detail_texture() -> ImageTexture:
 ## the crop colours of LookPreset.fields(), or off for null (a map without fields).
 ## `quality` (GraphicsQuality.features): "crop_rows_max_m" (0 = none) caps how far the crop rows
 ## reach. Under `true` the parcels also get their crop keep-off mask on (TASK-217c): the plant
-## planners read it instead of resolving a kind per plant.
+## planners read it instead of resolving a kind per plant. "gpu_crops" (TASK-217d) also darkens
+## the tramline strips of the crops (CropKind.tramline_m), the same ones the standing plants leave
+## empty.
 static func set_parcels(
 	material: ShaderMaterial, parcels: ParcelMap, quality: Dictionary = {}
 ) -> void:
@@ -245,6 +247,8 @@ static func set_parcels(
 	var harvest := PackedVector3Array()
 	var ground := PackedFloat32Array()
 	var stripes := PackedVector2Array()
+	var trams := PackedFloat32Array()
+	var tram_on := VisualScale.is_true_size() and bool(quality.get("gpu_crops", false))
 	for k in FieldParcels.CROPS.size():
 		var entry: Dictionary = look["balk"]
 		if k in FieldParcels.CROP_KINDS:
@@ -255,6 +259,7 @@ static func set_parcels(
 		harvest.append(_linear(entry.get("harvest", entry["plant"])))
 		ground.append(1.0 if entry.get("ground_look", false) else 0.0)
 		stripes.append(Vector2(entry.get("stripe_m", 0.0), entry.get("stripe_contrast", 0.0)))
+		trams.append(float(entry.get("tramline_m", 0.0)) if tram_on else 0.0)
 	material.set_shader_parameter(&"parcel_map", parcels.texture())
 	var rect := parcels.rect_units()
 	material.set_shader_parameter(
@@ -266,6 +271,13 @@ static func set_parcels(
 	material.set_shader_parameter(&"crop_furrow", furrow)
 	material.set_shader_parameter(&"crop_row", rows)
 	material.set_shader_parameter(&"crop_stripe", stripes)
+	material.set_shader_parameter(&"crop_tram", trams)
+	if tram_on:
+		var values := LookPreset.vegetation()
+		material.set_shader_parameter(
+			&"crop_tram_geometry", Vector2(values["crop_gauge_m"], values["crop_track_m"])
+		)
+		material.set_shader_parameter(&"crop_tram_dark", float(values["crop_tram_dark"]))
 	_set_true_look(material, look, rect, harvest, ground, row_cap_m)
 	material.set_shader_parameter(&"parcel_brightness", look["parcel_brightness"])
 	material.set_shader_parameter(&"parcel_hue", look["parcel_hue"])

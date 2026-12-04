@@ -6,7 +6,7 @@ extends TestCase
 const Fixtures := preload("res://tests/fixtures.gd")
 
 const CROP_NAMES: Array[StringName] = [
-	&"wheat", &"green", &"rape", &"stubble", &"ploughed", &"meadow"
+	&"wheat", &"green", &"rape", &"maize", &"stubble", &"ploughed", &"meadow"
 ]
 ## FieldParcels.kind() of the default (balanced) look before TASK-200, at fixed points.
 const BALANCED_KINDS: Array[int] = [7, 5, 5, 1, 6, 3, 5, 1, 8, 4, 1, 5]
@@ -34,9 +34,9 @@ func _fields_map() -> ParcelMap:
 	return FieldParcels.bake(grid, 1.0, Rect2(-2.0, -2.0, 4.0, 4.0))
 
 
-func test_catalog_has_the_six_crop_kinds_with_their_data() -> void:
+func test_catalog_has_the_seven_crop_kinds_with_their_data() -> void:
 	var catalog := CropCatalog.load_default()
-	assert_eq(catalog.kinds.size(), 6)
+	assert_eq(catalog.kinds.size(), 7)
 	for n in CROP_NAMES:
 		var kind := catalog.get_kind(n)
 		assert_true(kind != null, "catalog has %s" % n)
@@ -97,7 +97,6 @@ func test_region_mix_follows_the_weights() -> void:
 			absf(share - wanted) <= 0.10,
 			"%s: %.2f vs %.2f" % [FieldParcels.CROPS[k], share, wanted]
 		)
-	assert_eq(areas.get(FieldParcels.Kind.MAIZE, 0.0), 0.0)
 
 
 func test_satellite_tint_shifts_the_hue_towards_the_layer() -> void:

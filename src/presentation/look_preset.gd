@@ -152,6 +152,8 @@ const REAL_SIZE_FIELDS := {
 ##   impostor_sink_m: how much deeper the GPU-placed forest impostors sink (they stand on the
 ##   coarser lattice, TASK-189); impostor_thin_from_m / impostor_thin_widen: beyond this camera
 ##   distance the impostors keep every other tree, crowns this much wider.
+## - crop_*: the GPU-placed standing crops of TASK-217d (CropPlantRules, CropPlantField); see the
+##   comment on the values below.
 ## - grass_range_m / grass_cell_m: the GPU-placed near grass (GpuGrassField, TASK-217b) within this
 ##   ring of the camera (30-50 m; beyond it the terrain shader's grass tone), one clump at most per
 ##   grid cell of grass_cell_m (0.8 m: ~110-156 clumps per 100 m² of meadow). Beyond that full-
@@ -205,6 +207,24 @@ const VEGETATION_DEFAULT := {
 	"impostor_thin_widen": 1.4,
 	"grass_range_m": 40.0,
 	"grass_cell_m": 0.8,
+	# GPU-placed standing crops (TASK-217d, CropPlantField): row segments within crop_range_m of the
+	# camera (thinned from crop_fade_from x that), found on a grid of crop_cell_m (a cell holds the
+	# segment whose centre lies in it), crop_segment_m long, none within crop_border_m of a parcel
+	# border; plants jitter across the row by crop_jitter of the row spacing, heights vary by
+	# crop_height_var; a tramline is a pair of crop_track_m wide tracks crop_gauge_m apart.
+	"crop_range_m": 40.0,
+	"crop_fade_from": 0.625,
+	"crop_cell_m": 0.6,
+	"crop_segment_m": 1.5,
+	"crop_border_m": 1.0,
+	"crop_jitter": 0.15,
+	"crop_height_var": 0.1,
+	"crop_track_m": 0.45,
+	"crop_gauge_m": 1.8,
+	"crop_canopy_height": 0.92,
+	"crop_canopy_width": 1.7,
+	"crop_lean": 0.364,
+	"crop_tram_dark": 0.78,
 	"grass_fade_from": 0.6,
 	"grass_far_cell_m": 2.0,
 	"grass_far_size_k": 1.5,
@@ -757,7 +777,7 @@ static func fields() -> Dictionary:
 
 
 ## The shares and colours of the CropCatalog over `crops`; the older kinds the catalog does not
-## list (maize, potato) get share 0.
+## list (potato) get share 0.
 static func _merge_catalog(crops: Dictionary) -> void:
 	for name: StringName in crops:
 		(crops[name] as Dictionary)["share"] = 0.0
@@ -773,6 +793,7 @@ static func _merge_catalog(crops: Dictionary) -> void:
 			"ground_look": kind.ground_look,
 			"stripe_m": kind.stripe_m,
 			"stripe_contrast": kind.stripe_contrast,
+			"tramline_m": kind.tramline_m,
 		}
 
 

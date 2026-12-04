@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CropCatalog" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="CropCatalog" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/crop_catalog.gd" id="1_cat"]
 [ext_resource type="Script" path="res://src/core/data/crop_kind.gd" id="2_kind"]
@@ -12,11 +12,16 @@ furrow = Color(0.7200, 0.5400, 0.1800, 1)
 row_spacing_m = 0.35
 plant_frac = 0.7
 harvest_tone = Color(0.9000, 0.7400, 0.3200, 1)
-weight = 0.24
+weight = 0.21
 ground_look = false
 stripe_m = 14.0
 stripe_contrast = 0.1
 grass_keep = 0.0
+plant_mesh = 1
+plant_texture = 0
+plant_height_m = Vector2(0.75, 0.95)
+plant_keep = 1.0
+tramline_m = 18.0
 
 [sub_resource type="Resource" id="Resource_green"]
 script = ExtResource("2_kind")
@@ -27,11 +32,16 @@ furrow = Color(0.2300, 0.3800, 0.1000, 1)
 row_spacing_m = 0.3
 plant_frac = 0.7
 harvest_tone = Color(0.6200, 0.7200, 0.4000, 1)
-weight = 0.18
+weight = 0.15
 ground_look = false
 stripe_m = 12.0
 stripe_contrast = 0.1
 grass_keep = 0.0
+plant_mesh = 1
+plant_texture = 0
+plant_height_m = Vector2(0.45, 0.65)
+plant_keep = 1.0
+tramline_m = 18.0
 
 [sub_resource type="Resource" id="Resource_rape"]
 script = ExtResource("2_kind")
@@ -47,6 +57,31 @@ ground_look = false
 stripe_m = 14.0
 stripe_contrast = 0.08
 grass_keep = 0.0
+plant_mesh = 1
+plant_texture = 1
+plant_height_m = Vector2(1.2, 1.6)
+plant_keep = 1.0
+tramline_m = 18.0
+
+[sub_resource type="Resource" id="Resource_maize"]
+script = ExtResource("2_kind")
+kind_name = &"maize"
+display_name = "Maize"
+colour = Color(0.4700, 0.5900, 0.1200, 1)
+furrow = Color(0.3000, 0.4000, 0.0900, 1)
+row_spacing_m = 0.75
+plant_frac = 0.55
+harvest_tone = Color(0.6600, 0.6000, 0.3000, 1)
+weight = 0.06
+ground_look = false
+stripe_m = 0.0
+stripe_contrast = 0.0
+grass_keep = 0.0
+plant_mesh = 1
+plant_texture = 2
+plant_height_m = Vector2(2.0, 2.5)
+plant_keep = 0.85
+tramline_m = 0.0
 
 [sub_resource type="Resource" id="Resource_stubble"]
 script = ExtResource("2_kind")
@@ -62,6 +97,11 @@ ground_look = false
 stripe_m = 5.0
 stripe_contrast = 0.18
 grass_keep = 0.0
+plant_mesh = 2
+plant_texture = 3
+plant_height_m = Vector2(0.12, 0.18)
+plant_keep = 1.0
+tramline_m = 0.0
 
 [sub_resource type="Resource" id="Resource_ploughed"]
 script = ExtResource("2_kind")
@@ -77,6 +117,8 @@ ground_look = false
 stripe_m = 3.0
 stripe_contrast = 0.15
 grass_keep = 0.0
+plant_mesh = 0
+plant_height_m = Vector2(0, 0)
 
 [sub_resource type="Resource" id="Resource_meadow"]
 script = ExtResource("2_kind")
@@ -92,7 +134,9 @@ ground_look = true
 stripe_m = 0.0
 stripe_contrast = 0.0
 grass_keep = 1.0
+plant_mesh = 0
+plant_height_m = Vector2(0, 0)
 
 [resource]
 script = ExtResource("1_cat")
-kinds = Array[ExtResource("2_kind")]([SubResource("Resource_wheat"), SubResource("Resource_green"), SubResource("Resource_rape"), SubResource("Resource_stubble"), SubResource("Resource_ploughed"), SubResource("Resource_meadow")])
+kinds = Array[ExtResource("2_kind")]([SubResource("Resource_wheat"), SubResource("Resource_green"), SubResource("Resource_rape"), SubResource("Resource_maize"), SubResource("Resource_stubble"), SubResource("Resource_ploughed"), SubResource("Resource_meadow")])

@@ -196,6 +196,10 @@ static func _base_features(high: bool) -> Dictionary:
 		# The far band of the GPU grass (TASK-224): coarser, wider clumps out to the top of the
 		# picture. HIGH only.
 		"gpu_grass_far": high,
+		# GPU-placed standing crops (TASK-217d, `true` VisualScale preset only): row segments of
+		# plants within LookPreset.vegetation() crop_range_m of the camera, and the terrain's
+		# tramline strips that go with them. LOW keeps the shader rows alone.
+		"gpu_crops": high,
 		# Farmland rows of the terrain shader (TASK-217c): HIGH follows LookPreset.fields()
 		# (0 = no cap), LOW draws none beyond this many metres (plain parcel colour). Crops are
 		# shader-only: no level builds a crop instance.

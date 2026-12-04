@@ -191,6 +191,54 @@ func test_a_camera_jump_shows_the_grass_within_the_ring_in_the_first_frame() -> 
 		)
 
 
+## TASK-217d: after a ~2 km camera jump onto fields every crop chunk within the range exists after
+## the first frame (instant layer: no worker plan) and holds standing segments by the reference.
+func test_a_camera_jump_shows_the_crops_within_the_range_in_the_first_frame() -> void:
+	VisualScale.apply(VisualScale.TRUE_PRESET)
+	var crops := _view.vegetation().crops
+	assert_true(crops.is_built(), "the crop layer exists on HIGH")
+	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
+	var jump := MapScale.to_units(2000.0)
+	var target := Vector2.INF
+	for c in grid.coords():
+		if grid.get_terrain(c) != Terrain.Type.FIELDS:
+			continue
+		# In the middle of farmland: most neighbours are fields too.
+		var around := 0
+		for n in Hex.neighbors(c):
+			if grid.has_tile(n) and grid.get_terrain(n) == Terrain.Type.FIELDS:
+				around += 1
+		if around < 3:
+			continue
+		var w := Hex.to_world(c, _view.hex_size)
+		var p := Vector2(w.x + 0.1, w.z - 0.1)
+		if absf(p.distance_to(_target) - jump) < absf(target.distance_to(_target) - jump):
+			target = p
+	assert_true(absf(target.distance_to(_target) - jump) < 8.0, "fields ~2 km away")
+	var ground := _view.vegetation_ground_height(target.x, target.y)
+	_view.set_camera_target(target)
+	_view.set_camera_position(Vector3(target.x, ground + 0.003, target.y))
+	_view._process(0.016)
+	var ring := crops.ring()
+	var layer := crops.layer()
+	var built := {}
+	for node in crops.nodes():
+		built[node.get_meta(&"chunk")] = true
+	var expected := 0
+	var segments := 0
+	var size := CropPlantField.CHUNK
+	for x in range(floori((target.x - ring) / size) - 1, floori((target.x + ring) / size) + 2):
+		for z in range(floori((target.y - ring) / size) - 1, floori((target.y + ring) / size) + 2):
+			var chunk := Vector2i(x, z)
+			var inside := layer.chunk_rect(chunk).intersects(layer.area)
+			if _gap(layer.chunk_rect(chunk), target) <= ring and inside:
+				expected += 1
+				assert_true(built.has(chunk), "crop chunk %s after one frame" % chunk)
+				segments += crops.chunk_segments(chunk).size()
+	assert_true(expected >= 4, "%d crop chunks within the range" % expected)
+	assert_true(segments > 0, "%d standing segments in the ring" % segments)
+
+
 ## TASK-189 (ADR 0027): after a ~2 km camera jump every impostor chunk within 1 km exists after
 ## the first frame (the GPU-placed layer builds in the scan), and so does every full tree chunk.
 func test_a_camera_jump_shows_the_impostors_within_1_km_in_the_first_frame() -> void:

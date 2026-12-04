@@ -4,7 +4,16 @@ extends Resource
 ## share of the parcels. Instances live in the CropCatalog (data/fields/crops.tres). Look data only:
 ## the simulation never reads it.
 
-## FieldParcels.CROPS name this entry describes (wheat, green, rape, stubble, ploughed, meadow).
+## What the standing plants of the kind are made of (TASK-217d, CropPlantField): no plant at all
+## (ploughed, meadow), the three-card row strip with its canopy (STRIP), or one short vertical card
+## (SHORT_STRIP: stubble).
+enum PlantMesh { NONE, STRIP, SHORT_STRIP }
+## The alpha-tested card painting of the plants (CropTexture): ears of cereals, rape pods and
+## flowers, broad maize leaves, cut stubble.
+enum PlantTexture { EARS, RAPE, LEAVES, STUBBLE }
+
+## FieldParcels.CROPS name this entry describes (wheat, green, rape, maize, stubble, ploughed,
+## meadow).
 @export var kind_name: StringName
 @export var display_name: String
 ## Plant colour (sRGB) of the standing crop and the furrow colour between the rows.
@@ -25,3 +34,14 @@ extends Resource
 @export var ground_look: bool = false
 ## Grass clump keep factor on the parcel (GrassPlanner): 0 on every crop, 1 on meadow.
 @export var grass_keep: float = 0.0
+
+## Mesh kind and card painting of the standing plants.
+@export var plant_mesh: PlantMesh = PlantMesh.NONE
+@export var plant_texture: PlantTexture = PlantTexture.EARS
+## Plant height range in real metres (x lowest, y highest); each row segment varies it by +-10 %.
+@export var plant_height_m: Vector2 = Vector2.ZERO
+## Share of the row segments that stand (1 = every row full; below 1 a sparser crop).
+@export_range(0.0, 1.0) var plant_keep: float = 1.0
+## Distance in metres between two tramlines (a pair of empty tractor tracks across the rows;
+## 0 = none). The terrain shader darkens the same strips.
+@export var tramline_m: float = 0.0

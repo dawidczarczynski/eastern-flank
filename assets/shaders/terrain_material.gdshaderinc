@@ -112,6 +112,11 @@ uniform bool parcel_real = false;
 uniform float parcel_satellite_hue = 0.15;
 // Per kind: coarse stripes along the rows (period in m, brightness swing; CropKind.stripe_m).
 uniform vec2 crop_stripe[10];
+// Per kind: the tramline period in metres (0 = none; TASK-217d, set on HIGH only), the pair of
+// tracks (gauge, track width in metres) and the brightness factor of a track.
+uniform float crop_tram[10];
+uniform vec2 crop_tram_geometry = vec2(1.8, 0.45);
+uniform float crop_tram_dark = 0.78;
 // RealParcels.EDGE_TEXEL / EDGE_RANGE_M.
 const float PARCEL_EDGE_TEXEL = 2.0;
 const float PARCEL_EDGE_RANGE_M = 15.0;
@@ -566,6 +571,18 @@ GroundSurface ground_surface(
 					float band = smoothstep(0.55 - stripe_w, 0.55 + stripe_w, wave);
 					float keep = 1.0 - smoothstep(0.25, 0.5, stripe_w);
 					crop *= 1.0 + stripe.y * (2.0 * band - 1.0) * keep;
+				}
+				float tram = crop_tram[kind];
+				if (tram > 0.0 && !is_balk) {
+					// Tramlines (CropPlantRules.in_track's strips): a pair of tracks every `tram` metres,
+					// faded where a track spans under ~2 px.
+					float track_d = abs(mod(across + 0.5 * tram, tram) - 0.5 * tram);
+					// Half width as the plants leave it empty (CropPlantRules.in_track: the track plus a
+					// quarter of the row spacing).
+					float half_track = 0.5 * crop_tram_geometry.y + 0.25 * row.x;
+					float track_w = across_px / (2.0 * half_track);
+					float in_track = 1.0 - smoothstep(half_track - across_px, half_track + across_px, abs(track_d - 0.5 * crop_tram_geometry.x));
+					crop *= mix(1.0, crop_tram_dark, in_track * (1.0 - smoothstep(0.35, 0.7, track_w)));
 				}
 				if (satellite_on && !is_balk) {
 					vec2 suv = (xz - satellite_rect.xy) * satellite_rect.zw;

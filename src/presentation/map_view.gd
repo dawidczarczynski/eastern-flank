@@ -206,6 +206,7 @@ func _ready() -> void:
 	add_child(_trees)
 	add_child(_vegetation.forest)
 	add_child(_vegetation.grass)
+	add_child(_vegetation.crops)
 	add_child(_vegetation.shrubs)
 	for overlay in [
 		_reach_line,
@@ -429,6 +430,7 @@ func build(grid: HexGrid) -> void:
 			_prime_grass_colors()
 		_chunks.register(grass_layer)
 	_vegetation.build_grass(SCATTER_SEED, _parcels, satellite)
+	_vegetation.build_crops(SCATTER_SEED, _parcels)
 	_grid_lines = _build_grid_lines()
 	_tiles_root.add_child(_grid_lines)
 	_chunks.register(

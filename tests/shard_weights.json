@@ -100,8 +100,8 @@
 144
 ],
 "test_battle_look.gd": [
-1266,
-1266
+54,
+54
 ],
 "test_battle_menu.gd": [
 41,
@@ -168,8 +168,8 @@
 4397
 ],
 "test_chunk_manager.gd": [
-556,
-556
+1992,
+1992
 ],
 "test_close_camera.gd": [
 15777,
@@ -262,6 +262,14 @@
 "test_crop_look.gd": [
 570,
 570
+],
+"test_crop_plant_field.gd": [
+5814,
+5814
+],
+"test_crop_plant_rules.gd": [
+6256,
+6256
 ],
 "test_crop_shader_only.gd": [
 3016,
@@ -388,8 +396,8 @@
 0
 ],
 "test_fx_pools.gd": [
-80,
-80
+1542,
+1542
 ],
 "test_game_settings.gd": [
 2,
@@ -436,16 +444,16 @@
 3
 ],
 "test_ground_marks_view.gd": [
-3465,
-3465
+1681,
+1681
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_gun_recoil.gd": [
-57,
-57
+3538,
+3538
 ],
 "test_heavy_move.gd": [
 1,
@@ -524,12 +532,12 @@
 767
 ],
 "test_launcher_aim.gd": [
-1510,
-1510
+19,
+19
 ],
 "test_launcher_pose.gd": [
-2972,
-2972
+42,
+42
 ],
 "test_leaf_texture.gd": [
 106,
@@ -568,12 +576,12 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-5904,
-5904
+2917,
+2917
 ],
 "test_map_view_chunks.gd": [
-114427,
-4932
+95147,
+7985
 ],
 "test_map_view_detail.gd": [
 8691,
@@ -612,8 +620,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-2253,
-2253
+2191,
+2191
 ],
 "test_mlrs_models.gd": [
 3387,
@@ -628,8 +636,8 @@
 0
 ],
 "test_motion_fx.gd": [
-23,
-23
+1847,
+1847
 ],
 "test_move_animation.gd": [
 0,
@@ -672,8 +680,8 @@
 3788
 ],
 "test_operational_ai.gd": [
-6297,
-6297
+2095,
+2095
 ],
 "test_operational_ai_politics.gd": [
 186,
@@ -708,8 +716,8 @@
 700
 ],
 "test_operational_turns.gd": [
-3654,
-3654
+1381,
+1381
 ],
 "test_orbit_math.gd": [
 1,
@@ -720,8 +728,8 @@
 11420
 ],
 "test_orders_per_turn.gd": [
-2820,
-2820
+904,
+904
 ],
 "test_outside_support.gd": [
 3716,
@@ -760,12 +768,12 @@
 0
 ],
 "test_range_overlay_model.gd": [
-2238,
-2238
+1496,
+1496
 ],
 "test_real_map_battle.gd": [
-4171,
-4171
+1052,
+1052
 ],
 "test_real_parcels.gd": [
 4913,
@@ -802,6 +810,10 @@
 "test_ring_surface.gd": [
 1398,
 1398
+],
+"test_ring_suwalki.gd": [
+21565,
+16179
 ],
 "test_riparian_belt.gd": [
 38910,
@@ -848,8 +860,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-1253,
-1253
+164,
+164
 ],
 "test_salvo_timing.gd": [
 487,
@@ -1052,8 +1064,8 @@
 1
 ],
 "test_staff_map_order_gesture_view.gd": [
-3614,
-3614
+5681,
+5681
 ],
 "test_staff_map_order_ring_info.gd": [
 7,
@@ -1188,8 +1200,8 @@
 13
 ],
 "test_strike_command.gd": [
-3728,
-3728
+1151,
+1151
 ],
 "test_strike_forecast.gd": [
 250,
@@ -1208,8 +1220,8 @@
 4
 ],
 "test_strikes.gd": [
-1463,
-1463
+259,
+259
 ],
 "test_surface_wear.gd": [
 15,
@@ -1300,8 +1312,8 @@
 753
 ],
 "test_unit_catalog.gd": [
-4147,
-4147
+4920,
+4920
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1316,12 +1328,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-58,
-58
+1259,
+1259
 ],
 "test_unit_model_contract.gd": [
-15773,
-3887
+9491,
+78
 ],
 "test_unit_models.gd": [
 1424,

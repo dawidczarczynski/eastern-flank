@@ -26,6 +26,8 @@ var forest := ForestField.new()
 var shrubs := ShrubField.new()
 ## GPU-placed near grass (TASK-217b, ADR 0033): one instant layer on the camera manager, HIGH only.
 var grass := GpuGrassField.new()
+## GPU-placed standing crops (TASK-217d, ADR 0033): one instant layer, HIGH only.
+var crops := CropPlantField.new()
 var chunks := ChunkManager.new()
 ## The last camera position (INF: none yet).
 var camera_position := Vector3.INF
@@ -40,6 +42,7 @@ var _active := false
 var _on: Dictionary = {}
 var _shrubs_on := false
 var _grass_on := false
+var _crops_on := false
 ## The drawn near heights the GPU-placed trees, shrubs and grass stand on (TASK-217a): one window
 ## on the camera target, shared (null: no near terrain, everything stands on the lattice).
 var _near_heights: NearHeightCache
@@ -64,6 +67,7 @@ var _toward_sun := Vector3.UP
 func _init() -> void:
 	forest.name = "Forest"
 	grass.name = "Grass"
+	crops.name = "Crops"
 	shrubs.name = "Shrubs"
 
 
@@ -85,9 +89,11 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	_toward_sun = LookPreset.sun_toward(LookPreset.sun())
 	forest.clear()
 	grass.clear()
+	crops.clear()
 	shrubs.clear()
 	_shrubs_on = false
 	_grass_on = false
+	_crops_on = false
 	_near_heights = null
 
 
@@ -310,6 +316,16 @@ func build_grass(seed_value: int, parcels: ParcelMap, satellite: SatelliteColour
 		_grass_on = true
 
 
+## The standing crops (TASK-217d): over the maps of the shrubs (build_shrubs runs first) and the
+## map's parcels. None on a quality without "gpu_crops".
+func build_crops(seed_value: int, parcels: ParcelMap) -> void:
+	if not _active or not _shrubs_on or not _quality.get("gpu_crops", false):
+		return
+	if crops.setup(shrubs, seed_value, parcels, _quality):
+		chunks.register(crops.chunk_layer())
+		_crops_on = true
+
+
 ## The viewport (`size` pixels) of `camera` over the ground under it (set_camera's gap): the full
 ## trees reach as far as the top of the picture, so they hand over to the impostors at the edge of
 ## the screen or beyond.
@@ -377,6 +393,8 @@ func set_camera(position: Vector3, gap: float) -> void:
 			_switch(chunks, GpuGrassField.FAR_LAYER, gap, grass.far_ring())
 		for layer in grass.reed_layers:
 			_switch(chunks, layer.id, gap, MapScale.to_units(layer.reach_m))
+	if _crops_on:
+		_switch(chunks, CropPlantField.LAYER, gap, crops.ring())
 	if _shrubs_on:
 		var shrub_ranges := shrubs.ranges_m()
 		var near_reach := MapScale.to_units(shrub_ranges.x)
