@@ -574,6 +574,13 @@ func debug_terrain_macro() -> TerrainMacro:
 func debug_pan(progress: float, yaw: float, distance: float) -> void:
 	var rect := _camera_rig.bounds()
 	var target := Vector2(lerpf(rect.position.x, rect.end.x, progress), rect.get_center().y)
+	debug_move_camera(target, yaw, distance)
+
+
+## Screenshot debug hook (tools/screenshot.gd zoom: shots, the pan probe): moves the camera as play
+## does – the map view processes and its chunks stream within their frame budget (no
+## finish_chunks, unlike debug_focus_point).
+func debug_move_camera(target: Vector2, yaw: float, distance: float) -> void:
 	_camera_rig.set_view(target, yaw, distance)
 	_map_view.process_mode = Node.PROCESS_MODE_ALWAYS
 	_map_view.set_camera_distance(_camera_rig.distance())

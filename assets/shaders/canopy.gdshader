@@ -12,6 +12,7 @@ render_mode specular_disabled;
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
+#include "res://assets/shaders/forest_stand.gdshaderinc"
 
 uniform vec3 pine_color : source_color = vec3(0.25, 0.38, 0.25);
 uniform vec3 spruce_color : source_color = vec3(0.19, 0.31, 0.23);
@@ -44,6 +45,30 @@ uniform float use_coverage = 0.0;
 uniform sampler2D coverage : filter_nearest, repeat_disable;
 uniform vec2 coverage_origin = vec2(0.0);
 uniform vec2 coverage_extent = vec2(1.0);
+// The real-scale shell's footprint and edges (TASK-245). Over the forest's fill area a crown stands
+// only where the fill's tree at its centre may stand (forest_stand.gdshaderinc: the stand mask and
+// the field parcels, ForestField.bind_shell), not by the land cover's soft share: the cover alone
+// put crowns over the fields and clearings next to a stand, where no tree is (beyond the area, the
+// ring's shell: the cover, as before). The mesh lifts a vertex by `shell_lift` x its cover
+// (ForestShell.lift_units), so a soft edge slopes from the canopy to the ground over a cell or two;
+// crowns kept one by one there hung over the fields as tilted cards. A face tilted more than
+// `edge_steep` (the sine of its tilt against the ground) is the stand's side: drawn whole where a
+// tree may stand (beyond the area: down to the cover `edge_wall`; in the fade-in band from its
+// middle on). Every point of the shell reads the baked far shadow at the canopy's height, as its
+// top does (a slope read at its own height was in the stand's own shadow: dark shards).
+// shell_lift = 0 (the backdrop): all off.
+uniform float shell_lift = 0.0;
+uniform float edge_steep = 0.4;
+uniform float edge_wall = 0.35;
+uniform bool use_stands = false;
+uniform sampler2D stand_mask : filter_nearest, repeat_disable;
+uniform vec4 stand_area = vec4(0.0);
+uniform float stand_per_unit = 1.0;
+uniform bool stand_parcels = false;
+uniform sampler2D stand_parcel_map : filter_nearest, repeat_disable;
+uniform vec2 stand_parcel_origin_m = vec2(0.0);
+uniform float stand_parcel_metres_per_pixel = 1.0;
+uniform float stand_metres_per_unit = 1.0;
 // Satellite colour layer (TASK-192b, satellite_colour.gdshaderinc): share of the layer's hue the
 // crowns take, at their own luminance (the dome shading and brightness stay).
 uniform float satellite_canopy_hue = 1.0;
@@ -52,6 +77,8 @@ varying vec2 world_xz;
 varying vec3 world_position;
 varying float cover;
 varying vec3 surface_normal;
+// How far below the canopy top this point of the shell lies (world units): a soft edge's slope.
+varying float below_canopy;
 // The main camera's position: the fade follows it in the shadow pass too (TASK-201a: the
 // real-scale shell casts the forest's shadow where it stands in for the trees).
 varying vec3 main_camera;
@@ -80,6 +107,7 @@ void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_xz = world_position.xz;
 	cover = COLOR.r;
+	below_canopy = shell_lift * (1.0 - COLOR.r);
 	surface_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	main_camera = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	NORMAL = normalize(vec3(0.0, 1.0, 0.0) + NORMAL * 0.4);
@@ -109,6 +137,10 @@ void fragment() {
 		}
 	}
 	vec2 h = hash22(best_id + 17.0);
+	// The tilt of this face of the lifted shell against the ground under it (TASK-245).
+	vec3 face_c = cross(dFdy(world_position), dFdx(world_position));
+	vec3 face = face_c / max(length(face_c), 1e-8);
+	float tilt = length(cross(face, surface_normal));
 	float fade = smoothstep(near_fade.x, near_fade.y, distance(world_position, main_camera));
 	if (use_coverage > 0.5) {
 		vec2 cell = (world_xz - coverage_origin) / coverage_extent;
@@ -116,7 +148,28 @@ void fragment() {
 			fade = 1.0;
 		}
 	}
-	if (h.x > min(smoothstep(0.05, 0.95, cover), fade)) {
+	// A crown stands while its hash is below the cover and the fade: `>=`, so a share of 0 drops
+	// every crown. The hash is a float32 fract of a product in the thousands, so about one crown in
+	// two thousand hashes to exactly 0; with `>` those crowns were never dropped – single crowns
+	// stood near the camera and over open ground at the stand edges, where the lifted shell shows
+	// as floating shards (TASK-245, test_forest_shell_footprint).
+	bool side = shell_lift > 0.0 && tilt > edge_steep;
+	bool in_area = use_stands && all(greaterThanEqual(world_xz, stand_area.xy))
+		&& all(lessThan(world_xz, stand_area.zw));
+	float share = smoothstep(0.05, 0.95, cover);
+	if (in_area) {
+		// The crown's own centre (a whole crown), the side's own point.
+		vec2 at = side ? world_xz : best_centre * crown_cell;
+		share = forest_stands_at(
+				at, stand_mask, stand_area, stand_per_unit, stand_parcels, stand_parcel_map,
+				stand_parcel_origin_m, stand_parcel_metres_per_pixel, stand_metres_per_unit)
+			? 1.0
+			: 0.0;
+	} else if (side) {
+		share = cover > edge_wall ? 1.0 : 0.0;
+	}
+	float keep = side ? share * step(0.5, fade) : min(share, fade);
+	if (h.x >= keep) {
 		discard;
 	}
 	vec3 color = alder_color;
@@ -172,7 +225,7 @@ void fragment() {
 	ALBEDO = albedo;
 	ROUGHNESS = 0.9;
 	// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
-	vec3 far_receiver = world_position + vec3(0.0, far_shadow_canopy_rise, 0.0);
+	vec3 far_receiver = world_position + vec3(0.0, far_shadow_canopy_rise + below_canopy, 0.0);
 	float far_amount = far_shadow_amount(far_receiver, -VERTEX.z);
 	EMISSION = far_shadow_emission(far_amount, albedo, NORMAL, VIEW, VIEW_MATRIX, 0.9, vec3(0.0));
 }

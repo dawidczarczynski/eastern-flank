@@ -177,6 +177,17 @@ func setup(
 	_layer.setup(parent, SHADER_PATH, models, PARAMS_BYTES, _textures)
 
 
+## FOREST_FULL_VERIFY: whether this pass prints the GPU counts against the reference (now and
+## then, ForestField._print_full_verify).
+func verify_due() -> bool:
+	return _verify and _layer.is_active() and _frames % 40 == 8
+
+
+## The tallest tree above its base (world units): the frustum test's bounds.
+func top() -> float:
+	return _top
+
+
 ## Whether the trees stand on the drawn near surface (else on the lattice).
 func uses_near_heights() -> bool:
 	return _use_near

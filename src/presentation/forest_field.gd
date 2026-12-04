@@ -545,6 +545,23 @@ func bind_shell(material: ShaderMaterial) -> void:
 		return
 	material.set_shader_parameter(&"coverage", _coverage_texture)
 	material.set_shader_parameter(&"use_coverage", 1.0)
+	# The fill's stand test (TASK-245): no crown of the shell where no tree may stand.
+	var m := _impostor_material
+	material.set_shader_parameter(&"use_stands", true)
+	material.set_shader_parameter(&"stand_mask", m.get_shader_parameter(&"forest_mask"))
+	material.set_shader_parameter(&"stand_area", m.get_shader_parameter(&"fill_area"))
+	material.set_shader_parameter(&"stand_per_unit", m.get_shader_parameter(&"mask_per_unit"))
+	material.set_shader_parameter(&"stand_parcels", m.get_shader_parameter(&"use_parcels"))
+	material.set_shader_parameter(&"stand_parcel_map", m.get_shader_parameter(&"parcels"))
+	material.set_shader_parameter(
+		&"stand_parcel_origin_m", m.get_shader_parameter(&"parcel_origin_m")
+	)
+	material.set_shader_parameter(
+		&"stand_parcel_metres_per_pixel", m.get_shader_parameter(&"parcel_metres_per_pixel")
+	)
+	material.set_shader_parameter(
+		&"stand_metres_per_unit", m.get_shader_parameter(&"metres_per_unit")
+	)
 	material.set_shader_parameter(&"coverage_origin", Vector2(_coverage_origin) * IMPOSTOR_CHUNK)
 	material.set_shader_parameter(
 		&"coverage_extent", Vector2(_coverage.get_size()) * IMPOSTOR_CHUNK
@@ -555,11 +572,19 @@ func bind_shell(material: ShaderMaterial) -> void:
 ## from update_full (RealScaleVegetation.set_view, with the frustum of the same frame).
 func update(camera: Vector3) -> void:
 	_camera = camera
-	if _grid == null:
+	flush_coverage()
+
+
+## Uploads the coverage mask when impostor chunks were built or freed since the last upload. Main
+## thread, every frame (RealScaleVegetation.process, after the chunk builds of the frame): the
+## impostor chunks are built within a frame budget, so most of them come after the frame the camera
+## stopped in; a mask uploaded only when the camera moved kept them "not built" while the camera
+## stood, and the canopy shell then stood in for their trees at any distance (TASK-245).
+func flush_coverage() -> void:
+	if _grid == null or not _coverage_dirty:
 		return
-	if _coverage_dirty:
-		_coverage_dirty = false
-		_coverage_texture.update(_coverage)
+	_coverage_dirty = false
+	_coverage_texture.update(_coverage)
 
 
 ## The compute pass of the full trees for a camera at `camera` (world) whose frustum is `planes`
@@ -570,6 +595,40 @@ func update_full(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector
 	_full.set_view(planes, toward_sun)
 	_full.damage = damage
 	_full.update(camera)
+	if _full.verify_due():
+		_print_full_verify(camera, planes, toward_sun)
+
+
+## FOREST_FULL_VERIFY (TASK-245): the GPU's last item counts against the reference – the fill
+## trees in range (full_trees_around) and in view (ScatterCull.in_view with the pass's margin and
+## bounds), and their density per hectare of the range disk against the fill's planned density.
+func _print_full_verify(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) -> void:
+	var counts := _full.layer().counts()
+	var gpu := 0
+	for n in counts:
+		gpu += n
+	var trees := full_trees_around(camera)
+	var shadow := ScatterCull.shadow_per_height(toward_sun)
+	var top := _full.top()
+	var widened := PackedVector4Array()
+	for plane in planes:
+		widened.append(
+			plane + Vector4(0, 0, 0, CompactedScatterLayer.FRUSTUM_MARGIN_CELLS * _fill.spacing)
+		)
+	var in_view := 0
+	for tree in trees:
+		var sphere := ScatterCull.sphere(tree["position"], top, top * 0.5)
+		if ScatterCull.in_view(
+			Vector3(sphere.x, sphere.y, sphere.z), sphere.w, shadow * top, widened
+		):
+			in_view += 1
+	var reach_m := _full.reach() * MapScale.metres_per_unit
+	print(
+		(
+			"Forest full verify: GPU %d (counts %s), reference %d in view, %d in range %.0f m"
+			% [gpu, "known" if not counts.is_empty() else "none", in_view, trees.size(), reach_m]
+		)
+	)
 
 
 ## The full trees reach `distance` (world units: the far edge of the view, from the camera): the

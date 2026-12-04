@@ -5,6 +5,7 @@
 // stand (ForestFill._stands). The hash and the cell formulas: forest_hash.gdshaderinc.
 
 #include "res://assets/shaders/forest_hash.gdshaderinc"
+#include "res://assets/shaders/forest_stand.gdshaderinc"
 
 // Set by ForestFill.bind and ForestField (lattice).
 uniform uint forest_seed;
@@ -55,22 +56,10 @@ float lattice_height(vec2 p) {
 	return max(h, water_surface);
 }
 
-// ForestFill._stands: on the stand mask and off the parcels.
+// ForestFill._stands: on the stand mask and off the parcels (forest_stand.gdshaderinc).
 bool stands(vec2 p) {
-	ivec2 t = ivec2(floor((p - fill_area.xy) * mask_per_unit));
-	ivec2 size = textureSize(forest_mask, 0);
-	if (t.x < 0 || t.y < 0 || t.x >= size.x || t.y >= size.y || texelFetch(forest_mask, t, 0).r < 0.5) {
-		return false;
-	}
-	if (!use_parcels) {
-		return true;
-	}
-	// ParcelMap.blocks_standing: every kind but none (0) and the balk (8).
-	ivec2 q = ivec2(floor((p * metres_per_unit - parcel_origin_m) / parcel_metres_per_pixel));
-	ivec2 parcel_size = textureSize(parcels, 0);
-	if (q.x < 0 || q.y < 0 || q.x >= parcel_size.x || q.y >= parcel_size.y) {
-		return true;
-	}
-	int kind = int(round(texelFetch(parcels, q, 0).r * 255.0));
-	return kind == 0 || kind == 8;
+	return forest_stands_at(
+		p, forest_mask, fill_area, mask_per_unit, use_parcels, parcels, parcel_origin_m,
+		parcel_metres_per_pixel, metres_per_unit
+	);
 }

@@ -280,14 +280,26 @@ func params_bytes(camera: Vector3, spacing: float, window: Rect2i) -> PackedByte
 ## unused slots of a list would cost their model's vertices (collapsed, but still processed).
 ## Without fresh counts (the first passes, after a jump) the whole capacity.
 func _limit_instances() -> void:
-	var counts := _counts
-	var known := counts.size() >= _multimeshes.size()
+	var draw := draw_counts(_counts, _capacity)
 	for m in _multimeshes.size():
-		_multimeshes[m].visible_instance_count = (
-			clampi(ceili(counts[m] * INSTANCE_MARGIN) + INSTANCE_SLACK, 0, _capacity[m])
+		_multimeshes[m].visible_instance_count = draw[m]
+
+
+## The draw count per list for item `counts` read back a few frames ago (`capacities`: the lists'
+## sizes): the count plus margin, never beyond the list (an overflowing list is drawn whole); no
+## counts for every list yet: the whole capacity. A slot beyond what the pass wrote is cleared
+## (zero scale), so a margin draws nothing stray (TASK-245).
+static func draw_counts(counts: PackedInt32Array, capacities: PackedInt32Array) -> PackedInt32Array:
+	var known := counts.size() >= capacities.size()
+	var draw := PackedInt32Array()
+	draw.resize(capacities.size())
+	for m in capacities.size():
+		draw[m] = (
+			clampi(ceili(counts[m] * INSTANCE_MARGIN) + INSTANCE_SLACK, 0, capacities[m])
 			if known
-			else _capacity[m]
+			else capacities[m]
 		)
+	return draw
 
 
 ## The last item counts read back (tests, debug).

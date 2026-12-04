@@ -168,6 +168,8 @@ static func material() -> ShaderMaterial:
 	material.set_shader_parameter(&"lit_domes", 1.0)
 	material.set_shader_parameter(&"slope_share", values["impostor_slope_share"])
 	material.set_shader_parameter(&"view_share", values["shell_view_share"])
+	material.set_shader_parameter(&"shell_lift", lift_units())
+
 	# The species colours of the impostors' unlit albedo (the shader's colour uniforms are sRGB);
 	# the sun and ambient light the shell as they light the impostors.
 	TreeImpostors.prime()

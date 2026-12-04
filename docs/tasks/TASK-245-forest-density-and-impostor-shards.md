@@ -1,6 +1,6 @@
 # TASK-245: Forest falls apart – impostor shards from afar, only a few full trees up close
 
-- **Status**: ready
+- **Status**: to playtest
 - **Layers**: presentation (`ForestField`, `ForestFullTrees` on `CompactedScatterLayer`, forest impostors / canopy shell, `forest_cells.glsl`, `DamageField` channel B reads)
 - **Depends on**: TASK-236, TASK-238
 - **Sections**: ADR 0027 (GPU-placed forest, amendment 2); ADR 0033; docs/GPU_SCATTER_PATTERNS.md (§3, §7, the CompactedScatterLayer notes); TASK-236 and TASK-238 Implementation notes
@@ -56,4 +56,29 @@ none
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**Bisect** (git worktrees, own Windows mirrors; Suwałki `true`, 1600×900, `SCREENSHOT_FREEZE_CLOUDS=1`; shots `at:5;17;0;7` (far stands 900–1400 m from the camera), `at:5;17;0;3`, `at:5;17;0;1.2` (meadow with scattered pines, the floating shard at about px 540,450), `at:5;17;0;0.5`, plus the default 1280×720 `at:8.08;20.97;…` in-forest views; files in `.screenshots/t245/`):
+
+| Commit | Far shards (1) | Thin near forest (2) | Floating shard (3) |
+|---|---|---|---|
+| 71f0382 (before TASK-234) | present, softer / lighter | not seen | – |
+| 8bb7717 (before TASK-236) | present (crop identical to HEAD) | not seen | present |
+| ab98f99 (TASK-236) | present | not seen | present (identical) |
+| 3115223 (before TASK-238) | present | not seen | present |
+| HEAD 1fcbaf6 | present | not seen | present |
+
+None of the three is a regression of TASK-236 or TASK-238 (identical pictures across them; the GPU full-tree lists match the reference, see below). Symptoms 1 and 3 are older canopy-shell faults; TASK-234's far shadow made symptom 1 darker.
+
+**Root causes** (all in the real-scale canopy shell, `ForestShell` + `canopy.gdshader`; hiding the `ForestShell` node removed every shard):
+1. *Floating shard (3)*: a crown is dropped by `hash.x > keep`. `hash22` is a float32 fract, so about one crown in two thousand hashes to exactly 0 and was never dropped, even with a share of 0: a lone crown cell of the lifted shell over the meadow. Fix: `>=`.
+2. *Far shards (1)*: (a) the shell kept crowns by the land cover's soft share, also over field parcels and the fill's clearings where no tree stands (21042 shell samples of the battle map, 2016 of them with no tree: 1371 off the stand mask, 645 on a parcel); (b) the lifted shell's soft edges slope down to the ground over a cell or two and their crowns, dropped one by one, hung over the fields as tilted cards; (c) TASK-234 lifts the far-shadow receiver by the canopy rise only, so the slopes read the shadow below the canopy top, inside the stand's own baked shadow: dark. Fix: inside the fill area a crown stands only where the fill's tree at its centre may stand (the stand mask and the parcels, the very test of the impostors and the full trees, now one include `forest_stand.gdshaderinc` shared by `forest_cell.gdshaderinc` and the canopy; `ForestField.bind_shell` binds it); faces steeper than `edge_steep` are the stand's side and are drawn whole where trees may stand (beyond the fill area: down to the cover `edge_wall`); every point of the shell reads the far shadow at the canopy height (`below_canopy`).
+3. *Thin near forest (2)*: not reproduced in screenshots. `FOREST_FULL_VERIFY=1` (new reference line): GPU 2771 vs reference 2772 trees in view, 7131 in range 270 m; the 250 m disk holds 19.6 ha × 370 /ha = 7265 planned trees: within 2 % of the fill's density. The slow zoom far→near over the `in_forest` stand (`zoom:8.08;20.97;0;7;0.3;240;6`, `.screenshots/t245/after_zoom_*.png`) stays dense through the hand-over. The two contributors found: the coverage mask of built impostor chunks was uploaded only when the camera moved, while the chunks are built within a frame budget after the camera stops, so the shell stood in for trees that were already drawn (now `ForestField.flush_coverage()` every frame from `RealScaleVegetation.process`); and the shell over parcels and clearings made stands look denser from afar than the trees close up (fixed by the footprint rule above). The damage field is not involved (untouched field: 0 everywhere, test).
+
+**Tests**: `tests/unit/test_forest_shell_footprint.gd` (float32 twin of `hash22` finds the exact-zero crowns, the `>=` rule; the shell and the trees share `forest_stands_at`; `CompactedScatterLayer.draw_counts` – refactored out of `_limit_instances` – never draws past a list and the out buffer is cleared before every pass; an untouched `DamageField` gives 0 and INTACT everywhere, also outside its rect); `test_real_scale_vegetation.test_the_shell_takes_the_fills_stand_test_and_fresh_coverage`. Capacity ≥ planned trees and the frustum margin were already covered (`test_forest_full_trees`, `test_compacted_scatter_layer`).
+
+**Perf** (`tools/perf.sh --suite --compare`, RX 580 1920×1061, against the last recorded rows at ab98f99): in_forest +0.25 ms, mid +0.43 ms, shore +0.39, overview +0.10, stress −0.24; first_fight +0.52 ms with +14 draws (draws this task does not add: the baseline predates TASK-238; no new compiles). **Check**: `tools/check.sh` passes except three timing tests on a busy machine (operational map layers fast load, Suwałki shrub masks, unit model cold build); each passes alone. Perf against a clean HEAD worktree (same session, same mirror setup): every suite view within ±0.2 ms. Review: no blockers; the face normal of the tilt test is guarded against a zero-length cross product.
+
+**Tools**: `SCREENSHOT_SHOTS=zoom:…`, `SCREENSHOT_HIDE`, `SCREENSHOT_PICK`, the `Forest full verify` line, `BattleController.debug_move_camera` (docs/TOOLS.md).
+
+**Not fixed**: far impostors beyond ~900 m thin out by design (checkerboard thinning, deciduous species end their band first) and can read as single "sticks" against a field; the shell covers them inside stands now, but a lone impostor at a stand edge is still a single card.
+
+**Playtest**: Suwałki `true`. (1) Zoom out to 5–7 over the stands west of the lakes: stands are solid blocks with clean side walls; no dark cards over the fields next to them, no dark slopes. (2) Zoom slowly into a stand: dense all the way, no "few trees on dark ground". (3) Close zoom (~1.2) over meadows with lone pines, pan and jump: no floating dark-green polygon. Small holes in the far canopy at hex-tile clearings (15 m, where the fill plants no tree) are expected.

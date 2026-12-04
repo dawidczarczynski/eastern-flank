@@ -393,6 +393,7 @@ func set_camera(position: Vector3, gap: float) -> void:
 func process() -> void:
 	chunks.process()
 	_update_near()
+	forest.flush_coverage()
 
 
 ## Builds every camera-centred chunk now (loading screen, tests, screenshots).

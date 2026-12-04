@@ -372,3 +372,34 @@ func test_the_near_heights_sink_into_craters_and_the_rules_heights_do_not() -> v
 	assert_eq(_view.mesh_height_at(p.x, p.y), mesh, "lattice unchanged")
 	var near_text := FileAccess.get_file_as_string("res://assets/shaders/near_height.gdshaderinc")
 	assert_true(near_text.contains("- crater;"), "the shaders sink the same way")
+
+
+## TASK-245: the canopy shell takes the fill's stand test (the same mask, area and parcels as the
+## impostors), its lift, and the coverage mask of built impostor chunks without a camera move.
+func test_the_shell_takes_the_fills_stand_test_and_fresh_coverage() -> void:
+	var forest := _view.vegetation().forest
+	var shell := _view.find_child(ForestShell.NODE, true, false) as MeshInstance3D
+	assert_true(shell != null, "a canopy shell")
+	var material := shell.mesh.surface_get_material(0) as ShaderMaterial
+	var impostors := forest._impostor_material
+	assert_true(material.get_shader_parameter(&"use_stands"), "stand test on")
+	assert_eq(
+		material.get_shader_parameter(&"stand_mask"), impostors.get_shader_parameter(&"forest_mask")
+	)
+	assert_eq(
+		material.get_shader_parameter(&"stand_area"), impostors.get_shader_parameter(&"fill_area")
+	)
+	assert_eq(
+		material.get_shader_parameter(&"stand_per_unit"),
+		impostors.get_shader_parameter(&"mask_per_unit")
+	)
+	assert_true(float(material.get_shader_parameter(&"shell_lift")) > 0.0, "the lift")
+	# A chunk built or freed while the camera stands is in the mask by the next frame.
+	var chunk := forest._coverage_origin
+	var built: bool = forest._coverage.get_pixelv(Vector2i.ZERO).r > 0.5
+	forest._set_covered(chunk, not built)
+	assert_true(forest._coverage_dirty)
+	_view.vegetation().process()
+	assert_false(forest._coverage_dirty, "uploaded without a camera move")
+	forest._set_covered(chunk, built)
+	forest.flush_coverage()

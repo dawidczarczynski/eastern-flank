@@ -313,6 +313,10 @@ func _capture() -> void:
 			if not await _apply_at_shot(argument):
 				return
 			suffix = "at_%s" % argument.replace(";", "_")
+		elif state == "zoom":
+			if not await _zoom_shot(argument, base):
+				return
+			continue
 		elif not _apply_gallery_state(state, argument):
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
@@ -362,6 +366,44 @@ func _apply_at_shot(argument: String) -> bool:
 	)
 	for _i in VIEW_SETTLE_FRAMES:
 		await process_frame
+	return true
+
+
+## zoom:<x>;<z>;<yaw degrees>;<from distance>;<to distance>;<frames>;<captures> (TASK-245): jumps
+## to the first distance and lets it settle, then zooms to the second over `frames` frames
+## (geometric steps, as a held zoom key, the chunks streaming as in play) and captures `captures`
+## frames mid-move, the last one on arrival, as <out>_zoom_<k>.png (k = 1..captures). False (run
+## failed) on a malformed argument.
+func _zoom_shot(argument: String, base: String) -> bool:
+	var parts := argument.split(";")
+	if parts.size() != 7:
+		_fail("SCREENSHOT_SHOTS zoom:%s (expected 7 values, see the header)" % argument, 2)
+		return false
+	var target := Vector2(parts[0].to_float(), parts[1].to_float())
+	var yaw := deg_to_rad(parts[2].to_float())
+	var from := parts[3].to_float()
+	var to := parts[4].to_float()
+	var frames := maxi(parts[5].to_int(), 1)
+	var captures := clampi(parts[6].to_int(), 1, frames)
+	if from <= 0.0 or to <= 0.0:
+		_fail("SCREENSHOT_SHOTS zoom:%s (distances must be > 0)" % argument, 2)
+		return false
+	_battle.call("debug_min_camera_distance", minf(minf(from, to), CameraMath.MIN_DISTANCE))
+	_battle.call("debug_focus_point", target, yaw, from)
+	for _i in VIEW_SETTLE_FRAMES:
+		await process_frame
+	# As the zoom key moves the camera: chunks stream within their frame budget as in play
+	# (debug_focus_point would build every chunk at once).
+	var taken := 0
+	for frame in range(1, frames + 1):
+		var t := float(frame) / frames
+		_battle.call("debug_move_camera", target, yaw, from * pow(to / from, t))
+		if frame * captures >= (taken + 1) * frames:
+			taken += 1
+			if not await _grab_and_save("%s_zoom_%d.png" % [base, taken]):
+				return false
+		else:
+			await process_frame
 	return true
 
 
@@ -434,6 +476,10 @@ func _apply_target_state(state: String, argument: String) -> bool:
 
 ## Waits for the current frame to be drawn, then validates and saves it. Fails the run on error.
 func _grab_and_save(path: String) -> bool:
+	_hide_debug_layers()
+	_print_picks()
+	if OS.get_environment("SCREENSHOT_HIDE") != "":
+		await process_frame
 	# Wait until the current frame has really been drawn, otherwise the texture may be stale.
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
@@ -467,6 +513,61 @@ func _grab_and_save(path: String) -> bool:
 
 
 ## A timing run (frame probe, breakdown or suite): the PNG is a by-product.
+## SCREENSHOT_PICK=<px>;<py>,... (TASK-245): prints the world point (x, z) under those pixels of the
+## capture (the ray against the drawn ground), to turn a spot in a screenshot into an at: shot.
+func _print_picks() -> void:
+	var camera := root.get_camera_3d()
+	if camera == null:
+		return
+	var scale := Vector2(root.get_visible_rect().size) / Vector2(_expected_size())
+	for spec in OS.get_environment("SCREENSHOT_PICK").split(",", false):
+		var xy := spec.split(";")
+		var pixel := Vector2(xy[0].to_float(), xy[1].to_float()) * scale
+		var origin := camera.project_ray_origin(pixel)
+		var ray := camera.project_ray_normal(pixel)
+		if ray.y >= 0.0:
+			continue
+		var hit := origin + ray * (-origin.y / ray.y)
+		var map: Object = _battle.get("_map_view")
+		if map != null:
+			# March along the ray to the drawn ground (steps of 2 units, then halving).
+			var t := 0.0
+			var step := 2.0
+			for _i in 400:
+				var p := origin + ray * (t + step)
+				if p.y < float(map.call("visible_ground_height", p.x, p.z)):
+					if step < 1.0e-3:
+						break
+					step *= 0.5
+				else:
+					t += step
+			hit = origin + ray * t
+		print(
+			(
+				"SCREENSHOT_PICK %s -> world %.2f;%.2f (%.0f m from the camera)"
+				% [spec, hit.x, hit.z, origin.distance_to(hit) * MapScale.metres_per_unit]
+			)
+		)
+
+
+## SCREENSHOT_HIDE=<prefix>,... (TASK-245): hides every 3D node of the battle whose name starts with
+## one of the prefixes before a capture (which layer draws a stray polygon: ForestImpostors_,
+## ForestShell, ForestFull_, ShrubsNear_, ShrubImpostors_, TreeImpostors, ...).
+func _hide_debug_layers() -> void:
+	var prefixes := OS.get_environment("SCREENSHOT_HIDE").split(",", false)
+	if prefixes.is_empty():
+		return
+	var hidden: Array[String] = []
+	for node: Node in root.find_children("*", "Node3D", true, false):
+		for prefix in prefixes:
+			if String(node.name).begins_with(prefix.strip_edges()):
+				(node as Node3D).visible = false
+				if hidden.size() < 12:
+					hidden.append(String(node.name))
+				break
+	print("SCREENSHOT_HIDE: hid %s" % [hidden])
+
+
 func _is_perf_run() -> bool:
 	return (
 		OS.get_environment("SCREENSHOT_MEASURE_FRAMES") != ""
@@ -538,6 +639,10 @@ func _fail(message: String, exit_code: int) -> void:
 ## does the same, then pans sideways and captures mid-move (temporal AA ghosting). E.g. with
 ## EF_AA=taa SCREENSHOT_SCENARIO=suwalki_battle SCREENSHOT_SCALE_PRESET=true
 ## SCREENSHOT_SHOTS=view:overview,view:mid,view:shore,view:in_forest,pan:mid.
+## zoom:<x>;<z>;<yaw>;<from>;<to>;<frames>;<captures> (TASK-245, <out>_zoom_<k>.png) zooms
+## from one camera distance to another over that many frames and captures mid-move (_zoom_shot).
+## SCREENSHOT_HIDE=<name prefix>,... hides those 3D nodes before every capture (which layer draws
+## what, e.g. ForestShell, ForestImpostors_, ForestFull_, Trees, ShrubsNear_, ShrubImpostors_).
 ## at:<x>;<z>;<yaw degrees>;<distance> (TASK-234, <out>_at_<x>_<z>_<yaw>_<distance>.png) points the
 ## camera as SCREENSHOT_FOCUS does, for one shot, and lets it settle (before / after pairs of any
 ## camera in one run). FAR_SHADOW_VERIFY=1 prints the baked far sun shadow's GPU check against its
