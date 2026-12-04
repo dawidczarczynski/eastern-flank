@@ -20,9 +20,8 @@ extends RefCounted
 const SHADER_PATH := "res://assets/shaders/forest_cells.glsl"
 const SHADER_TREE := preload("res://assets/shaders/forest_tree.gdshader")
 const MODELS := 15
-const MAX_BURNS := 128
 ## Bytes of the forest's own block (the shader's `Params`, binding 3).
-const PARAMS_BYTES := 2368
+const PARAMS_BYTES := 352
 ## Uniforms of the map the compute pass reads from the impostor material (ForestFill.bind and the
 ## lattice).
 const MAP_UNIFORMS: Array[StringName] = [
@@ -44,6 +43,9 @@ const MAP_UNIFORMS: Array[StringName] = [
 	&"height_cells",
 	&"water_surface",
 ]
+
+## The damage field the pass reads (TASK-238; ForestField sets it, null: none).
+var damage: DamageField
 
 var _parent: Node3D
 ## The map's uniforms and textures (the impostor material's).
@@ -233,9 +235,8 @@ func set_view(planes: PackedVector4Array, toward_sun: Vector3) -> void:
 	_layer.set_view(planes, toward_sun)
 
 
-## One frame: the compute pass for a camera at `camera` (world) and the burnt circles `burns`
-## (x, radius, z as ForestField keeps them).
-func update(camera: Vector3, burns: Array[Vector3]) -> void:
+## One frame: the compute pass for a camera at `camera` (world).
+func update(camera: Vector3) -> void:
 	if not _layer.gpu() or not _layer.is_active():
 		return
 	var reach := reach()
@@ -247,22 +248,21 @@ func update(camera: Vector3, burns: Array[Vector3]) -> void:
 		Vector3(camera.x - reach, _bounds_y.x, camera.z - reach),
 		Vector3(2.0 * reach, _bounds_y.y - _bounds_y.x, 2.0 * reach)
 	)
-	_layer.dispatch(camera, _spacing, window, _params(burns), bounds)
+	_layer.dispatch(camera, _spacing, window, _params(), bounds)
 
 
 ## The forest's block of the compute pass (the shader's `Params`, binding 3).
-func _params(burns: Array[Vector3]) -> PackedByteArray:
+func _params() -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(PARAMS_BYTES)
 	var at := 0
 	var map := _map
-	var burn_count := mini(burns.size(), MAX_BURNS)
 	var use_parcels: bool = map.get_shader_parameter(&"use_parcels")
 	# flags
 	at = _u(b, at, int(map.get_shader_parameter(&"forest_seed")))
 	at = _u(b, at, 1 if use_parcels else 0)
 	at = _u(b, at, 1 if _use_near else 0)
-	at = _u(b, at, burn_count)
+	at = _u(b, at, 0)
 	var cells: Vector2i = map.get_shader_parameter(&"height_cells")
 	at = _i4(b, at, cells.x, cells.y, 0, 0)
 	at = _f4(b, at, map.get_shader_parameter(&"fill_area"))
@@ -317,12 +317,14 @@ func _params(burns: Array[Vector3]) -> PackedByteArray:
 		var a := _scales[n * 2] if n * 2 < MODELS else Vector2.ZERO
 		var c := _scales[n * 2 + 1] if n * 2 + 1 < MODELS else Vector2.ZERO
 		at = _f4(b, at, Vector4(a.x, a.y, c.x, c.y))
-	for n in MAX_BURNS:
-		if n < burn_count:
-			var c := burns[n]
-			at = _f4(b, at, Vector4(c.x, c.z, c.y, 0.0))
-		else:
-			at = _f4(b, at, Vector4.ZERO)
+	# The damage field (TASK-238): its rect, then on and the deepest crater.
+	var values := damage.block_values() if damage != null else {}
+	at = _f4(b, at, values.get(&"damage_rect", Vector4(0.0, 0.0, 1.0, 1.0)))
+	at = _f4(
+		b,
+		at,
+		Vector4(values.get(&"damage_on", 0.0), values.get(&"damage_depth_max", 0.0), 0.0, 0.0)
+	)
 	return b
 
 
@@ -339,12 +341,16 @@ static func _f4(b: PackedByteArray, at: int, v: Vector4) -> int:
 
 
 ## The textures of the compute pass (bindings 4..7), asked on its first frame.
-func _textures() -> Array[Texture2D]:
+## Render thread (CompactedScatterLayer): the map's textures, then the damage field's (an RID;
+## null without a field: a stand-in the pass does not read).
+func _textures() -> Array:
+	var field := damage.rd_texture() if damage != null else RID()
 	return [
 		_map.get_shader_parameter(&"forest_mask"),
 		_parcels_texture(),
 		_map.get_shader_parameter(&"heights"),
 		_near_texture(),
+		field if field.is_valid() else null,
 	]
 
 

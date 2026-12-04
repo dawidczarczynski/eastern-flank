@@ -19,12 +19,11 @@
 
 const int MODELS = 15;
 const int VARIANTS = 3;
-const int MAX_BURNS = 128;
 
 // The forest's own block (ForestFullTrees._block); the window, the camera, the frustum and the
 // lists are scatter_compute.gdshaderinc's (CompactedScatterLayer).
 layout(set = 0, binding = 3, std430) restrict readonly buffer Params {
-	// x: forest seed, y: use_parcels, z: use_near, w: burn count
+	// x: forest seed, y: use_parcels, z: use_near, w: unused
 	uvec4 flags;
 	// height_cells (x, z)
 	ivec4 height_cells;
@@ -48,14 +47,22 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer Params {
 	// Per model (species * 3 + variant): the model-to-world scale (x, z: width, y: height) at
 	// tree scale 1; two models a vec4.
 	vec4 scales[8];
-	// Burnt circles (x, z, radius, 0).
-	vec4 burns[MAX_BURNS];
+	// The damage field (TASK-238, damage_field.gdshaderinc): its rect; x on, y the deepest crater.
+	vec4 damage_rect;
+	vec4 damage_misc;
 } P;
 
 layout(set = 0, binding = 4) uniform sampler2D forest_mask;
 layout(set = 0, binding = 5) uniform sampler2D parcels;
 layout(set = 0, binding = 6) uniform sampler2D heights;
 layout(set = 0, binding = 7) uniform sampler2D near_heights;
+layout(set = 0, binding = 8) uniform sampler2D damage_map;
+
+// damage_field.gdshaderinc reads these names.
+#define damage_on (P.damage_misc.x)
+#define damage_rect (P.damage_rect)
+#define damage_depth_max (P.damage_misc.y)
+#include "res://assets/shaders/damage_field.gdshaderinc"
 
 // TerrainLattice.mesh_height_at
 float lattice_height(vec2 p) {
@@ -99,9 +106,9 @@ float near_drawn_ground(vec2 p, float lattice) {
 	float u = f.x - float(i.x);
 	float v = f.y - float(i.y);
 	if (u + v <= 1.0) {
-		return ha + u * (hb - ha) + v * (hc - ha);
+		return ha + u * (hb - ha) + v * (hc - ha) - damage_depth(damage_sample(p));
 	}
-	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd);
+	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd) - damage_depth(damage_sample(p));
 }
 
 // ForestFill._stands: on the stand mask and off the parcels.
@@ -182,10 +189,11 @@ void main() {
 	if (distance(vec3(p.x, ground - P.height.w, p.y), cam) >= lod_to) {
 		return;
 	}
-	for (uint b = 0u; b < P.flags.w; b++) {
-		if (distance(p, P.burns[b].xy) <= P.burns[b].z) {
-			return;
-		}
+	// The damage field (TASK-238): felled or charred by the tree's own threshold (the impostors
+	// decide the same).
+	int damage_state = damage_item_at(p, cell);
+	if (damage_state == DAMAGE_REMOVED) {
+		return;
 	}
 	int model = species * FOREST_VARIANTS + variant;
 	vec3 origin = vec3(p.x, near_drawn_ground(p, ground) - P.near.w, p.y);
@@ -208,5 +216,9 @@ void main() {
 	float sx = s * size.x;
 	float sy = s * (0.9 + k * 0.3) * size.y;
 	float yaw = k * 6.0;
+	if (damage_state == DAMAGE_BURNT) {
+		value *= DAMAGE_BURNT_VALUE;
+		saturation *= 0.25;
+	}
 	scatter_emit(model, scatter_upright(yaw, sx, sy), origin, vec4(hue, value, saturation, phase));
 }

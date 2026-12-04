@@ -71,7 +71,8 @@ var _multimeshes: Array[MultiMesh] = []
 var _capacity := PackedInt32Array()
 var _first := PackedInt32Array()
 var _total := 0
-## Callable() -> Array[Texture2D]: the owner's textures, asked once when the GPU side is created.
+## Callable() -> Array of Texture2D (or a RenderingDevice texture RID; null: a stand-in): the
+## owner's textures, asked once (render thread) when the GPU side is created.
 var _textures_of := Callable()
 var _block_bytes := 16
 var _active := false
@@ -418,14 +419,21 @@ func _create(rd: RenderingDevice) -> bool:
 		uniforms.append(u)
 	var textures: Array = _textures_of.call() if _textures_of.is_valid() else []
 	for n in textures.size():
-		var texture: Texture2D = textures[n]
-		if texture == null:
-			texture = _dummy()
+		# A Texture2D, or a RenderingDevice texture RID (the damage field's, TASK-238); null: a
+		# stand-in the shader does not read.
+		var rd_texture := RID()
+		if textures[n] is RID:
+			rd_texture = textures[n]
+		else:
+			var texture: Texture2D = textures[n]
+			if texture == null:
+				texture = _dummy()
+			rd_texture = RenderingServer.texture_get_rd_texture(texture.get_rid())
 		var u := RDUniform.new()
 		u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
 		u.binding = TEXTURE_BINDING + n
 		u.add_id(_sampler)
-		u.add_id(RenderingServer.texture_get_rd_texture(texture.get_rid()))
+		u.add_id(rd_texture)
 		uniforms.append(u)
 	_uniform_set = rd.uniform_set_create(uniforms, _shader, 0)
 	_rd_ready = _uniform_set.is_valid()

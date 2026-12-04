@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cutv550opx5hu"
+path="res://.godot/imported/damage_stamp.glsl-0cc335eebbb8972d720b1eb3e5460a31.res"
+
+[deps]
+
+source_file="res://assets/shaders/damage_stamp.glsl"
+dest_files=["res://.godot/imported/damage_stamp.glsl-0cc335eebbb8972d720b1eb3e5460a31.res"]
+
+[params]
+

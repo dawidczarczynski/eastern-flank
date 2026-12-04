@@ -163,17 +163,26 @@ static func build_stress(battle: Node, view: Dictionary) -> String:
 	var wrecks_override := OS.get_environment("SCREENSHOT_STRESS_WRECKS")  # TASK-233 scaling runs
 	if wrecks_override.is_valid_int():
 		wrecks = wrecks_override.to_int()
+	# TASK-238 damage scaling runs: SCREENSHOT_STRESS_CRATERS / _BURNS override the view's counts.
+	var craters := int(stress["craters"])
+	var craters_override := OS.get_environment("SCREENSHOT_STRESS_CRATERS")
+	if craters_override.is_valid_int():
+		craters = craters_override.to_int()
+	var burns := int(stress["burns"])
+	var burns_override := OS.get_environment("SCREENSHOT_STRESS_BURNS")
+	if burns_override.is_valid_int():
+		burns = burns_override.to_int()
 	var built: Dictionary = battle.call(
 		"debug_stress",
 		Vector2(float(center[0]), float(center[1])),
 		int(stress["units"]),
 		wrecks,
-		int(stress["craters"]),
-		int(stress["burns"])
+		craters,
+		burns
 	)
 	return (
 		"stress built: %d models, %d wrecks, %d craters asked (%d decals live), %d burns"
-		% [built["models"], built["wrecks"], stress["craters"], built["decals"], built["burns"]]
+		% [built["models"], built["wrecks"], craters, built["decals"], built["burns"]]
 	)
 
 

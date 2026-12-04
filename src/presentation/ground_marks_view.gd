@@ -1,9 +1,12 @@
 class_name GroundMarksView
 extends Node3D
-## The ground decals of TASK-058: one Decal node per GroundMarks mark (tracks, tyre marks,
-## craters, scorch). Decals project only onto the terrain and grass visual layers (MapView),
-## so units and trees are never covered. At most `max_decals` exist (GraphicsQuality "decals_max");
-## GroundMarks.Pool decides which one goes when it is full. New marks fade in over FADE_IN.
+## The ground decals of TASK-058: one Decal node per track or tyre mark. Craters, scorch and
+## the burnt ground of wrecks go into the map's damage field instead (TASK-238, `damage_source`;
+## DamageField: a stamp per mark, no node, no cap); tracks stay decals – short-lived, bounded by
+## the pool and revealed along their length while the vehicle drives, which a stamp cannot do.
+## Decals project only onto the terrain and grass visual layers (MapView), so units and trees are
+## never covered. At most `max_decals` exist (GraphicsQuality "decals_max"); GroundMarks.Pool
+## decides which one goes when it is full. New marks fade in over FADE_IN.
 ## The view holds no game state – BattleController feeds it while the matching animation plays.
 ## In the chunked world (TASK-072b) it is the "marks" layer of MapView's ChunkManager: a decal is
 ## shown only while its chunk (TreeField.CHUNK_SIZE, by the decal's centre) is live, and hidden –
@@ -29,6 +32,10 @@ const _LEVEL_META := &"reveal_level"
 
 static var _textures := {}
 static var _reveal_textures := {}
+
+## Callable() -> DamageField: where craters, scorch and burnt ground go (MapView.damage); without
+## it they are decals as before (tests, the debug demo without a map).
+var damage_source := Callable()
 
 var _pool: GroundMarks.Pool = GroundMarks.Pool.new(0)
 ## Registered with a ChunkManager: decals show only in live chunks (else always).
@@ -96,11 +103,17 @@ func decals() -> Array[Decal]:
 
 
 ## Adds the decals of `marks` (GroundMarks dictionaries); with `animate` they fade in.
+## Craters, scorch and burnt ground become stamps of the damage field when there is one (even
+## with decals off).
 func add_marks(marks: Array[Dictionary], animate := true) -> void:
-	if not is_active():
-		return
+	var field: DamageField = damage_source.call() if damage_source.is_valid() else null
+	if field != null:
+		field.add_marks(marks)  # the field kinds only, as one batch
 	for mark in marks:
-		_add(mark, animate)
+		if field != null and DamageStamp.is_field_kind(mark["kind"]):
+			continue
+		if is_active():
+			_add(mark, animate)
 
 
 ## Adds the track or tyre marks of `marks` with nothing revealed yet (invisible) and returns

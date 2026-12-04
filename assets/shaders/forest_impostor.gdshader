@@ -13,6 +13,7 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled;
 #include "res://assets/shaders/tree_impostor_view.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
+#include "res://assets/shaders/damage_field.gdshaderinc"
 
 // TreeSpecies.all(): pine, spruce (conifers), birch, oak, alder.
 const int FOREST_SPECIES = 5;
@@ -36,9 +37,7 @@ uniform vec2 cull;
 // vertex and fill work, the same look).
 uniform float thin_from;
 uniform float thin_widen;
-// Burnt circles (x, z, radius): no tree inside (ForestField.MAX_BURNS).
-uniform vec4 burns[128];
-uniform int burn_count;
+// Felled or charred trees come from the damage field (TASK-238, damage_field.gdshaderinc).
 
 vec3 rgb_to_hsv(vec3 c) {
 	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -92,9 +91,9 @@ void vertex() {
 	if (alive) {
 		alive = stands(p);
 	}
-	for (int b = 0; b < burn_count && alive; b++) {
-		alive = distance(p, burns[b].xy) > burns[b].z;
-	}
+	// The damage field (TASK-238): felled or charred by the tree's own threshold.
+	int damage_state = alive ? damage_item_at(p, cell) : DAMAGE_INTACT;
+	alive = alive && damage_state != DAMAGE_REMOVED;
 	tint = vec3(1.0);
 	row = 0.0;
 	view_position = 0.0;
@@ -132,6 +131,10 @@ void vertex() {
 			float height_scale = s * (0.9 + k * 0.3);
 			row = size.z;
 			tint = tree_tint(leaf_colors[species], hue, value, saturation);
+			if (damage_state == DAMAGE_BURNT) {
+				// Charred: below tree_tint's floor, almost grey.
+				tint = mix(vec3(dot(tint, vec3(0.333))), tint, 0.25) * DAMAGE_BURNT_VALUE * 2.0;
+			}
 			float view;
 			float widen = mix(
 				1.0,

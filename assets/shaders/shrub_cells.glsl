@@ -4,7 +4,7 @@
 // The near shrubs of the real-scale countryside, compacted on the GPU (TASK-236; ShrubField with a
 // RenderingDevice, CompactedScatterLayer): one thread per shrub cell of a square window around
 // the camera derives the cell's shrub exactly as shrub_mesh.gdshader's placed_instance does
-// (shrub_rules.gdshaderinc: habitat, chance, kind, size; burns; the drawn ground; the hand-over to
+// (shrub_rules.gdshaderinc: habitat, chance, kind, size; the damage field; the drawn ground; the hand-over to
 // the impostors at the shrub's own point of the band around the mesh range) and a shrub in view
 // (scatter_in_view: the frustum, its shadow swept away from the sun) is appended to the list of
 // its model (source species x variant), drawn by shrub_compacted.gdshader. The GDScript reference:
@@ -43,6 +43,9 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer ShrubRules {
 	bool use_near;
 	vec2 near_origin;
 	float near_step;
+	float damage_on;
+	vec4 damage_rect;
+	float damage_depth_max;
 	int kind_source[6];
 	vec2 model_sizes[12];
 	float mesh_reach;
@@ -51,8 +54,6 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer ShrubRules {
 	bool impostor_pass;
 	float impostor_reach;
 	vec4 source_sizes[12];
-	int burn_count;
-	vec4 burns[128];
 };
 
 layout(set = 0, binding = 4) uniform sampler2D habitat;
@@ -61,10 +62,12 @@ layout(set = 0, binding = 6) uniform sampler2D parcels;
 layout(set = 0, binding = 7) uniform sampler2D heights;
 layout(set = 0, binding = 8) uniform sampler2D shore_map;
 layout(set = 0, binding = 9) uniform sampler2D near_heights;
+layout(set = 0, binding = 10) uniform sampler2D damage_map;
 
 // Godot resolves no nested include in a .glsl: shrub_rules' own includes, in order.
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
+#include "res://assets/shaders/damage_field.gdshaderinc"
 #include "res://assets/shaders/near_height.gdshaderinc"
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
 
@@ -88,10 +91,13 @@ void impostor(ivec2 cell, vec2 p, vec3 cam) {
 	if (!shrub_at(cell, p, ground, kind, height, width, yaw, hue, value, phase)) {
 		return;
 	}
-	for (int b = 0; b < burn_count; b++) {
-		if (distance(p, burns[b].xy) <= burns[b].z) {
-			return;
-		}
+	// The damage field (TASK-238): gone or charred by the shrub's own threshold.
+	int damage_state = damage_item_at(p, cell);
+	if (damage_state == DAMAGE_REMOVED) {
+		return;
+	}
+	if (damage_state == DAMAGE_BURNT) {
+		value *= DAMAGE_BURNT_VALUE;
 	}
 	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) - sink, p.y);
 	float d = distance(origin, cam);
@@ -139,10 +145,13 @@ void main() {
 	if (!shrub_at(cell, p, ground, kind, height, width, yaw, hue, value, phase)) {
 		return;
 	}
-	for (int b = 0; b < burn_count; b++) {
-		if (distance(p, burns[b].xy) <= burns[b].z) {
-			return;
-		}
+	// The damage field (TASK-238): gone or charred by the shrub's own threshold.
+	int damage_state = damage_item_at(p, cell);
+	if (damage_state == DAMAGE_REMOVED) {
+		return;
+	}
+	if (damage_state == DAMAGE_BURNT) {
+		value *= DAMAGE_BURNT_VALUE;
 	}
 	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) - sink, p.y);
 	float lod_to = mix(mesh_reach * (1.0 - hand_over_share), mesh_reach * (1.0 + hand_over_share), phase);

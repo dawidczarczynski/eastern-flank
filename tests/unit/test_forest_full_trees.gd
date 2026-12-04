@@ -97,17 +97,25 @@ func test_the_reference_trees_are_the_fill_trees_in_range_and_fit_their_lists() 
 		)
 
 
-## A burnt circle takes the full trees inside it (the compute pass skips them as the impostors do).
-func test_a_burnt_circle_clears_the_reference_trees_inside_it() -> void:
+## The damage field fells the full trees in a burnt wreck's core and chars some at its edge (the
+## compute pass and the impostors decide the same per tree, TASK-238).
+func test_the_damage_field_fells_and_chars_the_reference_trees() -> void:
 	var forest := _view.vegetation().forest
-	var saved: Array[Vector3] = forest._burns.duplicate()
+	var saved := forest.damage
 	var trees := forest.full_trees_around(_low)
 	var victim: Vector3 = trees[0]["position"]
-	forest.burn(Vector2(victim.x, victim.z), 0.001)
+	var field := DamageField.new(Rect2(victim.x - 2.0, victim.z - 2.0, 4.0, 4.0))
+	field.add(DamageStamp.make(DamageStamp.Kind.BURNT, Vector2(victim.x, victim.z), 0.15, 1.0, 5))
+	forest.damage = field
 	var after := forest.full_trees_around(_low)
-	assert_eq(after.size(), trees.size() - 1)
-	forest._burns = saved
-	forest._push_burns()
+	forest.damage = saved
+	assert_true(after.size() < trees.size(), "%d -> %d" % [trees.size(), after.size()])
+	for tree in after:
+		var p: Vector3 = tree["position"]
+		assert_true(Vector2(p.x, p.z).distance_to(Vector2(victim.x, victim.z)) > 0.0)
+	assert_eq(
+		forest.full_trees_around(_low).size(), trees.size(), "without the field all stand again"
+	)
 
 
 ## The compute shader compiles (glslang at import) and the forest's block has the size the shader
@@ -118,10 +126,11 @@ func test_the_compute_shader_compiles_and_its_parameter_block_has_the_shaders_la
 	assert_true(file != null, "forest_cells.glsl imported")
 	assert_eq(file.get_spirv().compile_error_compute, "")
 	var field := _view.vegetation().forest.full_trees_field()
-	var burns: Array[Vector3] = [Vector3(1.5, 0.25, 2.5)]
-	var params := field._params(burns)
+	var saved := field.damage
+	field.damage = DamageField.new(Rect2(1.5, 2.5, 4.0, 4.0))
+	var params := field._params()
+	field.damage = saved
 	assert_eq(params.size(), ForestFullTrees.PARAMS_BYTES)
-	assert_eq(params.decode_u32(12), 1, "burn count")
 	# fill_area after flags and height_cells; cap (range, tallest, half width) the 10th vec4.
 	var area: Vector4 = _view.vegetation().forest._impostor_material.get_shader_parameter(
 		&"fill_area"
@@ -129,11 +138,11 @@ func test_the_compute_shader_compiles_and_its_parameter_block_has_the_shaders_la
 	assert_true(is_equal_approx(params.decode_float(32), area.x))
 	assert_true(is_equal_approx(params.decode_float(9 * 16), field._cap))
 	assert_true(params.decode_float(9 * 16 + 4) > 0.0, "tallest tree")
-	# The last block is the burnt circles (x, z, radius).
-	var at := ForestFullTrees.PARAMS_BYTES - ForestFullTrees.MAX_BURNS * 16
+	# The last two blocks are the damage field's rect (x, z, 1 / texel, texel) and (on, depth max).
+	var at := ForestFullTrees.PARAMS_BYTES - 32
 	assert_eq(params.decode_float(at), 1.5)
 	assert_eq(params.decode_float(at + 4), 2.5)
-	assert_eq(params.decode_float(at + 8), 0.25)
+	assert_true(is_equal_approx(params.decode_float(at + 20), DamageField.DEPTH_MAX))
 	var common := field.layer().params_bytes(_camera, 0.5, Rect2i(-3, 4, 50, 60))
 	assert_eq(common.size(), CompactedScatterLayer.PARAMS_BYTES)
 	assert_eq(common.decode_s32(0), -3)

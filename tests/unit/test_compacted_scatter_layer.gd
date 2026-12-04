@@ -153,11 +153,11 @@ func test_the_shrub_pass_declares_the_block_the_field_packs() -> void:
 	material.set_shader_parameter(&"mesh_reach", 0.25)
 	material.set_shader_parameter(&"use_near", true)
 	var block := ShrubField.rules_block()
-	var bytes := block.pack_material(material, {&"burn_count": 3})
+	var bytes := block.pack_material(material, {&"damage_depth_max": 0.75})
 	assert_eq(bytes.decode_u32(block.offset(&"shrub_seed")), 0xFFFFFFF0)
 	assert_eq(bytes.decode_float(block.offset(&"mesh_reach")), 0.25)
 	assert_eq(bytes.decode_u32(block.offset(&"use_near")), 1)
-	assert_eq(bytes.decode_s32(block.offset(&"burn_count")), 3)
+	assert_eq(bytes.decode_float(block.offset(&"damage_depth_max")), 0.75)
 
 
 ## Every compute pass of a compacted layer compiles (glslang at import).

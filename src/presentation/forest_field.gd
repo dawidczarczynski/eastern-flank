@@ -34,9 +34,10 @@ const HEIGHT_SLACK_M := 4.0
 ## scale.
 const MAX_HEIGHT_SCALE := 1.44
 const MAX_WIDTH_SCALE := 1.2
-## Burnt circles the field keeps (full trees and impostors alike; the oldest drop out beyond
-## this): a battle leaves a few dozen wrecks. The shader's `burns` array has this size.
-const MAX_BURNS := 128
+
+## The damage field (TASK-238): felled and charred trees, for the full trees' reference (the
+## shaders read it themselves; set by RealScaleVegetation.set_damage, null: none).
+var damage: DamageField
 
 var _grid: HexGrid
 var _fill: ForestFill
@@ -70,7 +71,6 @@ var _tallest := 0.0
 var _widest := 0.0
 var _impostor_material: ShaderMaterial
 var _camera := Vector3.INF
-var _burns: Array[Vector3] = []
 ## Built impostor chunks as a mask over the area (one pixel per chunk, 255 = built) for the canopy
 ## shell: over a chunk not built yet the shell stays drawn at any distance, so a forest whose
 ## impostors are not there yet shows as canopy, never as bare ground.
@@ -205,7 +205,6 @@ func _setup_impostors(ground: ForestGround) -> void:
 	var max_scale := ForestFill.SCALE_MIN + ForestFill.SCALE_RANGE
 	_tallest *= max_scale * 1.2 * TreeImpostors.VERTICAL_SPAN
 	_widest = max_quad * max_scale * float(_values["impostor_thin_widen"])
-	_push_burns()
 	var side := ceili(IMPOSTOR_CHUNK / _fill.spacing) + 1
 	_impostor_multimesh = MultiMesh.new()
 	_impostor_multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -295,9 +294,8 @@ static func _variant_scale(species: StringName, variant: int, values: Dictionary
 ## The full trees around `camera` by the GDScript reference of forest_cells.glsl:
 ## ForestFill.cell_tree of the cells in the compute window whose impostor-base distance is inside
 ## the tree's own point of its species' band (capped by the range cap; the impostors' hand-over),
-## off the burnt circles,
-## standing on drawn_ground() sunk by the tree sink, plus the model-to-world `transform` the pass
-## builds. Pure; tests.
+## not felled by the damage field (charred ones darker), standing on drawn_ground() sunk by the
+## tree sink, plus the model-to-world `transform` the pass builds. Pure; tests.
 func full_trees_around(camera: Vector3) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var reach := _full.reach()
@@ -320,20 +318,23 @@ func full_trees_around(camera: Vector3) -> Array[Dictionary]:
 			var lod_to := lerpf(_full_cap * (1.0 - band), _full_cap * (1.0 + band), phase)
 			if Vector3(p.x, p.y - _impostor_sink(), p.z).distance_to(camera) >= lod_to:
 				continue
-			if _is_burnt(p.x, p.z):
+			var state := (
+				damage.item_at(Vector2(p.x, p.z), Vector2i(i, j))
+				if damage != null
+				else DamageStamp.INTACT
+			)
+			if state == DamageStamp.REMOVED:
 				continue
+			if state == DamageStamp.BURNT:
+				var custom: Color = tree["custom"]
+				tree["custom"] = Color(
+					custom.r, custom.g * DamageStamp.BURNT_VALUE, custom.b * 0.25, custom.a
+				)
 			tree["position"] = Vector3(p.x, drawn_ground(p.x, p.z), p.z)
 			tree["transform"] = _fill_transform(tree, tree, sink, _values)
 			tree["position"] = (tree["transform"] as Transform3D).origin
 			result.append(tree)
 	return result
-
-
-func _is_burnt(x: float, z: float) -> bool:
-	for c in _burns:
-		if Vector2(x, z).distance_to(Vector2(c.x, c.z)) <= c.y:
-			return true
-	return false
 
 
 func clear() -> void:
@@ -345,7 +346,6 @@ func clear() -> void:
 	_full = null
 	_near_heights = null
 	_impostors.clear()
-	_burns.clear()
 	# Nothing of the previous map survives (setup() builds it all again).
 	_grid = null
 	_fill = null
@@ -568,7 +568,8 @@ func update_full(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector
 	if _grid == null or _full == null:
 		return
 	_full.set_view(planes, toward_sun)
-	_full.update(camera, _burns)
+	_full.damage = damage
+	_full.update(camera)
 
 
 ## The full trees reach `distance` (world units: the far edge of the view, from the camera): the
@@ -603,36 +604,4 @@ func impostor_nodes() -> Array[MultiMeshInstance3D]:
 	var result: Array[MultiMeshInstance3D] = []
 	for node: MultiMeshInstance3D in _impostors.values():
 		result.append(node)
-	return result
-
-
-## Remembers a burnt circle (BurntGround): hands it to the full-tree and impostor shaders. The
-## field keeps the last MAX_BURNS circles; an older circle no longer burns.
-func burn(center: Vector2, radius: float) -> void:
-	_burns.append(Vector3(center.x, radius, center.y))
-	if _burns.size() > MAX_BURNS:
-		_burns.pop_front()
-	_push_burns()
-
-
-func _push_burns() -> void:
-	if _impostor_material == null:
-		return
-	var circles := PackedVector4Array()
-	circles.resize(MAX_BURNS)
-	for n in _burns.size():
-		var c := _burns[n]
-		circles[n] = Vector4(c.x, c.z, c.y, 0.0)
-	_impostor_material.set_shader_parameter(&"burns", circles)
-	_impostor_material.set_shader_parameter(&"burn_count", _burns.size())
-
-
-## The burnt circles the impostor shader keeps free (x, z, radius), oldest first.
-func impostor_burns() -> PackedVector4Array:
-	var result := PackedVector4Array()
-	if _impostor_material == null:
-		return result
-	var circles: PackedVector4Array = _impostor_material.get_shader_parameter(&"burns")
-	for n in int(_impostor_material.get_shader_parameter(&"burn_count")):
-		result.append(circles[n])
 	return result

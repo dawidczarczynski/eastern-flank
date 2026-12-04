@@ -29,8 +29,6 @@ const NEAR_LAYER := &"shrubs_near"
 const IMPOSTOR_LAYER := &"shrubs"
 const NEAR_CHUNK := 0.25
 const IMPOSTOR_CHUNK := 2.0
-## Burnt circles kept (as ForestField).
-const MAX_BURNS := 128
 const SHADER_MESH := preload("res://assets/shaders/shrub_mesh.gdshader")
 const SHADER_IMPOSTOR := preload("res://assets/shaders/shrub_impostor.gdshader")
 const DEFAULT_RANGE_M := 600.0
@@ -72,6 +70,9 @@ const RULES_FIELDS: Array = [
 	[&"use_near", "bool"],
 	[&"near_origin", "vec2"],
 	[&"near_step", "float"],
+	[&"damage_on", "float"],
+	[&"damage_rect", "vec4"],
+	[&"damage_depth_max", "float"],
 	[&"kind_source", "int", 6],
 	[&"model_sizes", "vec2", 12],
 	[&"mesh_reach", "float"],
@@ -80,10 +81,9 @@ const RULES_FIELDS: Array = [
 	[&"impostor_pass", "bool"],
 	[&"impostor_reach", "float"],
 	[&"source_sizes", "vec4", 12],
-	[&"burn_count", "int"],
-	[&"burns", "vec4", MAX_BURNS],
 ]
-## The textures of the compute pass (bindings 4..), by their uniform names.
+## The textures of the compute pass (bindings 4..), by their uniform names; then the damage field
+## (binding 10, DamageField.rd_texture).
 const RULES_TEXTURES: Array[StringName] = [
 	&"habitat", &"forest_edge", &"parcels", &"heights", &"shore_map", &"near_heights"
 ]
@@ -96,6 +96,8 @@ var rules: ShrubRules
 var masks: VegetationMasks
 ## The lake shores (ShoreField) the next setup() gives the masks (set by RealScaleVegetation).
 var shore_input: ShoreField
+## The damage field the compute passes read (RealScaleVegetation.set_damage; null: none).
+var damage: DamageField
 
 var _values: Dictionary = {}
 var _near: GpuVegetationLayer
@@ -116,7 +118,6 @@ var _height_origin := Vector2.ZERO
 var _height_size := Vector2i.ZERO
 var _height_texture: ImageTexture
 var _lattice: TerrainLattice
-var _burns: Array[Vector3] = []
 ## The drawn near heights (null: the shrubs stand on the lattice everywhere).
 var _near_heights: NearHeightCache
 ## The compute-compacted near shrubs (null: none, the "shrubs_near" chunk layer draws them).
@@ -194,7 +195,6 @@ func setup_with(
 	_impostor_multimesh = GpuVegetationLayer.bare_multimesh(
 		TreeImpostors.mesh(), VegetationHash.max_cells(IMPOSTOR_CHUNK, rules.spacing)
 	)
-	_push_burns()
 
 
 func _layer(id: StringName, size: float, area: Rect2, reach_m: float) -> GpuVegetationLayer:
@@ -414,29 +414,31 @@ static func rules_block() -> Std430Block:
 	return _rules_block
 
 
-func _compacted_textures() -> Array[Texture2D]:
-	var result: Array[Texture2D] = []
+## Render thread (CompactedScatterLayer): the rules' textures and the damage field's texture
+## (an RID; null without a field: a stand-in the pass does not read, damage_on is 0).
+func _compacted_textures() -> Array:
+	var result: Array = []
 	var source := _mesh_materials[0]
 	for name in RULES_TEXTURES:
 		result.append(source.get_shader_parameter(name) as Texture2D)
+	var field := damage.rd_texture() if damage != null else RID()
+	result.append(field if field.is_valid() else null)
 	return result
 
 
-## The compute pass's block for now: the mesh materials' rules, the drawn near window, the burns;
-## `impostors` for the impostor pass.
+## The compute pass's block for now: the mesh materials' rules, the drawn near window, the damage
+## field; `impostors` for the impostor pass.
 func compacted_block(impostors := false) -> PackedByteArray:
-	return (
-		rules_block()
-		. pack_material(
-			_mesh_materials[0],
-			{
-				&"model_sizes": _model_sizes,
-				&"impostor_pass": impostors,
-				&"impostor_reach": _impostor_reach,
-				&"source_sizes": _impostor_material.get_shader_parameter(&"source_sizes"),
-			}
-		)
-	)
+	var overrides := {
+		&"model_sizes": _model_sizes,
+		&"impostor_pass": impostors,
+		&"impostor_reach": _impostor_reach,
+		&"source_sizes": _impostor_material.get_shader_parameter(&"source_sizes"),
+		&"damage_on": 0.0,
+	}
+	if damage != null:
+		overrides.merge(damage.block_values(), true)
+	return rules_block().pack_material(_mesh_materials[0], overrides)
 
 
 ## Whether the shrubs are compute-compacted (else the "shrubs_near" and "shrubs" chunk layers).
@@ -539,7 +541,6 @@ func clear() -> void:
 	_impostor_multimesh = null
 	_impostor_material = null
 	_mesh_materials.clear()
-	_burns.clear()
 	_near_heights = null
 	_height_texture = null
 	_lattice = null
@@ -565,25 +566,3 @@ func update_near(target: Vector2) -> void:
 
 func near_heights() -> NearHeightCache:
 	return _near_heights
-
-
-## Remembers a burnt circle (BurntGround): no shrub stands in it on either layer.
-func burn(center: Vector2, radius: float) -> void:
-	_burns.append(Vector3(center.x, radius, center.y))
-	if _burns.size() > MAX_BURNS:
-		_burns.pop_front()
-	_push_burns()
-
-
-func _push_burns() -> void:
-	var circles := PackedVector4Array()
-	circles.resize(MAX_BURNS)
-	for n in _burns.size():
-		var c := _burns[n]
-		circles[n] = Vector4(c.x, c.z, c.y, 0.0)
-	var materials: Array[ShaderMaterial] = _mesh_materials.duplicate()
-	if _impostor_material != null:
-		materials.append(_impostor_material)
-	for m in materials:
-		m.set_shader_parameter(&"burns", circles)
-		m.set_shader_parameter(&"burn_count", _burns.size())

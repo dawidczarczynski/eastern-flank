@@ -16,15 +16,13 @@ instance uniform vec4 cells;
 
 // Set by ShrubField: which source species this surface draws (ShrubRules.SOURCES index), the
 // source of every kind, the model's crown width and height (scale 1) per variant, the hand-over
-// (camera distance, world units) and its band, the base sink and the burnt circles.
+// (camera distance, world units) and its band, the base sink. Burnt / gone: the damage field.
 uniform int placed_source = 0;
 uniform int kind_source[6];
 uniform vec2 placed_sizes[3];
 uniform float mesh_reach = 1.0;
 uniform float hand_over_share = 0.08;
 uniform float sink = 0.0;
-uniform vec4 burns[128];
-uniform int burn_count;
 
 bool placed_instance(
 	int instance_id, mat4 main_cam, float tag, out vec4 custom, out vec3 base_color, out vec3 origin,
@@ -53,8 +51,11 @@ bool placed_instance(
 		alive = shrub_at(cell, p, ground, kind, height, width, yaw, hue, value, phase);
 	}
 	alive = alive && kind_source[kind] == placed_source;
-	for (int b = 0; b < burn_count && alive; b++) {
-		alive = distance(p, burns[b].xy) > burns[b].z;
+	// The damage field (TASK-238): gone or charred by the shrub's own threshold.
+	int damage_state = alive ? damage_item_at(p, cell) : DAMAGE_INTACT;
+	alive = alive && damage_state != DAMAGE_REMOVED;
+	if (damage_state == DAMAGE_BURNT) {
+		value *= DAMAGE_BURNT_VALUE;
 	}
 	if (!alive) {
 		return false;
@@ -75,7 +76,7 @@ bool placed_instance(
 	placed_normal = rotation
 		* mat3(vec3(1.0 / sx, 0.0, 0.0), vec3(0.0, 1.0 / sy, 0.0), vec3(0.0, 0.0, 1.0 / sx));
 	base_color = kind_colors[kind];
-	custom = vec4(hue, value, 1.0, phase);
+	custom = vec4(hue, value, damage_state == DAMAGE_BURNT ? 0.25 : 1.0, phase);
 	return true;
 }
 

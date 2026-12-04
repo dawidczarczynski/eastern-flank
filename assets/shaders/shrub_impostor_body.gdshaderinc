@@ -12,15 +12,13 @@ instance uniform vec4 cells;
 // Set by ShrubField: the source of every kind; per source x variant (crown width and height at
 // scale 1, atlas row, quad width per unit of crown width); the linear leaf colour each source's
 // picture was baked in; the hand-over and far ends (camera distances, world units); the sink;
-// burnt circles.
+// burnt / gone shrubs come from the damage field (TASK-238).
 uniform int kind_source[6];
 uniform vec4 source_sizes[12];
 uniform vec3 source_leaf[4];
 uniform float mesh_reach = 1.0;
 uniform float impostor_reach = 10.0;
 uniform float sink = 0.0;
-uniform vec4 burns[128];
-uniform int burn_count;
 
 vec3 shrub_rgb_to_hsv(vec3 c) {
 	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -40,7 +38,8 @@ vec3 shrub_hsv_to_rgb(vec3 c) {
 vec3 shrub_tint(vec3 kind_color, vec3 leaf, float hue, float value) {
 	vec3 hsv = shrub_rgb_to_hsv(kind_color);
 	vec3 shifted = shrub_hsv_to_rgb(vec3(fract(hsv.x - hue), hsv.y, hsv.z * value));
-	return clamp(shifted / max(leaf, vec3(0.02)), vec3(0.3), vec3(2.5));
+	// A charred shrub (value x DAMAGE_BURNT_VALUE, damage field) goes below the clamp's floor.
+	return clamp(shifted / max(leaf, vec3(0.02)), vec3(0.3), vec3(2.5)) * min(1.0, value * 4.0);
 }
 
 #ifdef COMPACTED_IMPOSTORS
@@ -102,8 +101,11 @@ void vertex() {
 	if (alive) {
 		alive = shrub_at(cell, p, ground, kind, height, width, yaw, hue, value, phase);
 	}
-	for (int b = 0; b < burn_count && alive; b++) {
-		alive = distance(p, burns[b].xy) > burns[b].z;
+	// The damage field (TASK-238): gone or charred by the shrub's own threshold.
+	int damage_state = alive ? damage_item_at(p, cell) : DAMAGE_INTACT;
+	alive = alive && damage_state != DAMAGE_REMOVED;
+	if (damage_state == DAMAGE_BURNT) {
+		value *= DAMAGE_BURNT_VALUE;
 	}
 	vec3 origin = vec3(p.x, alive ? shrub_drawn_ground(p, ground) - sink : 0.0, p.y);
 	tint = vec3(1.0);

@@ -16,6 +16,21 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/terrain_material.gdshaderinc"
+#include "res://assets/shaders/damage_field.gdshaderinc"
+
+// Damage field (TASK-238, damage_field.gdshaderinc): scorch darkens the ground to char, a crater
+// shows fresh earth and tilts the normal by the slope of its bowl; it is read after the far macro
+// texture, so baked far chunks show it too. The near terrain (TerrainNear sets damage_sink = 1 on
+// its chunks; 4.5 m vertices) also lowers its vertices by the crater depth – what
+// NearHeightCache's readers subtract as well; the coarse lattice (36 m) only shades the bowl.
+instance uniform float damage_sink = 0.0;
+uniform vec3 damage_char_dark : source_color = vec3(0.08, 0.072, 0.065);
+uniform vec3 damage_char_light : source_color = vec3(0.19, 0.17, 0.15);
+uniform vec3 damage_earth : source_color = vec3(0.36, 0.27, 0.19);
+uniform float damage_earth_share = 0.75;
+// The bowl's slope shades x this (the coarse lattice is not lowered, only shaded).
+uniform float damage_tilt_gain = 2.0;
+uniform float damage_scorch_share = 0.96;
 
 // Lake and river beds darken with depth below the water level.
 uniform float water_level = 0.0;
@@ -87,6 +102,11 @@ varying vec2 vertex_tint;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (damage_sink > 0.5) {
+		float sink = damage_depth(damage_sample(world_pos.xz));
+		VERTEX.y -= sink;
+		world_pos.y -= sink;
+	}
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	weights_a = COLOR;
 	weights_b = CUSTOM0.xyz;
@@ -177,6 +197,23 @@ void fragment() {
 	albedo = ground_tone(
 			albedo, xz, view_distance, satellite, weights_a.r + weights_a.g, ground.crop_cover,
 			ground.parcel_keep, foot_m);
+	// The damage field (TASK-238): fresh earth in a crater, then char.
+	vec4 damage = damage_sample(xz);
+	vec3 damage_tilt = vec3(0.0);
+	if (damage.r + damage.g > 0.0) {
+		float mottle = value_noise(xz * damage_rect.z * 0.6);
+		float fresh = smoothstep(0.0, 0.12, damage.g) * damage_earth_share;
+		albedo = mix(albedo, damage_earth * (0.75 + 0.5 * mottle), fresh);
+		float scorch = clamp(damage.r * (0.8 + 0.4 * mottle), 0.0, 1.0) * damage_scorch_share;
+		albedo = mix(albedo, mix(damage_char_dark, damage_char_light, mottle), scorch);
+		if (damage.g > 0.0) {
+			float e = damage_rect.w;
+			float gx = damage_sample(xz + vec2(e, 0.0)).g - damage_sample(xz - vec2(e, 0.0)).g;
+			float gz = damage_sample(xz + vec2(0.0, e)).g - damage_sample(xz - vec2(0.0, e)).g;
+			// The ground is the surface minus the depth: its normal leans up the bowl's slope.
+			damage_tilt = vec3(gx, 0.0, gz) * damage_depth_max / (2.0 * e) * damage_tilt_gain;
+		}
+	}
 	// The per-vertex value / saturation (off-map margin, backdrop).
 	float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
 	albedo = mix(vec3(lum), albedo, vertex_tint.y) * vertex_tint.x;
@@ -236,6 +273,7 @@ void fragment() {
 	AO = mix(1.0, rough_ao.y, ao_strength);
 	n = normalize(mix(n, vec3(0.0, 0.0, 1.0), water_cover));
 	vec3 normal = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);
+	normal = normalize(normal + (VIEW_MATRIX * vec4(damage_tilt, 0.0)).xyz);
 	NORMAL = normal;
 	// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
 	float far_amount = far_shadow_amount(world_pos, -VERTEX.z);

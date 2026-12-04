@@ -40,8 +40,6 @@ const FAR_CHUNK := 0.5
 ## Cards of a far clump (the core's have GrassMesh.CARDS).
 const FAR_CARDS := 1
 const SHADER := preload("res://assets/shaders/grass_gpu.gdshader")
-## Burnt circles kept (as ShrubField).
-const MAX_BURNS := 128
 ## The drawn near terrain lies up to ~3 m off the lattice the bounds are built from (metres).
 const HEIGHT_SLACK_M := 4.0
 ## A lily pad's size over the clump card width.
@@ -90,7 +88,6 @@ var _values: Dictionary = {}
 var _ring_m := 0.0
 ## The far band's current draw range (world units, follows the view).
 var _far_reach := 0.0
-var _burns: Array[Vector3] = []
 
 
 ## Prepares the grass over the maps of `shrubs` (a set-up ShrubField: masks, lattice heights, the
@@ -133,7 +130,6 @@ func setup(
 		_push_far_reach()
 		if _lake.layer != null:
 			_push_lake_reach()
-	_push_burns()
 	return true
 
 
@@ -467,24 +463,3 @@ func clear() -> void:
 	_values = {}
 	_ring_m = 0.0
 	_far_reach = 0.0
-	_burns.clear()
-
-
-## Remembers a burnt circle (BurntGround): no clump grows in it.
-func burn(center: Vector2, radius: float) -> void:
-	_burns.append(Vector3(center.x, radius, center.y))
-	if _burns.size() > MAX_BURNS:
-		_burns.pop_front()
-	_push_burns()
-
-
-func _push_burns() -> void:
-	var circles := PackedVector4Array()
-	circles.resize(MAX_BURNS)
-	for n in _burns.size():
-		var c := _burns[n]
-		circles[n] = Vector4(c.x, c.z, c.y, 0.0)
-	for band in [_near, _far, _reeds, _lake]:
-		for m: ShaderMaterial in band.materials:
-			m.set_shader_parameter(&"burns", circles)
-			m.set_shader_parameter(&"burn_count", _burns.size())

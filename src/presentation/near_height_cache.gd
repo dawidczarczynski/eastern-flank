@@ -14,6 +14,9 @@ const WINDOW_CHUNKS := 12
 ## Texel value of a chunk that is not built (the lattice is drawn there).
 const MISSING := -1.0e6
 
+## The damage field whose craters the drawn near mesh sinks into (TASK-238; null: none).
+var damage: DamageField
+
 var _near: TerrainNear
 var _lattice_origin := Vector2.ZERO
 ## Vector2i near chunk -> PackedFloat32Array vertex heights ((CELLS + 1)^2).
@@ -101,8 +104,9 @@ func origin() -> Vector2:
 	return _lattice_origin + Vector2(_origin_chunk) * TerrainNear.CHUNK_SIZE
 
 
-## The drawn near height at (x, z) as the shaders read it (the window's triangles), NAN where the
-## window has no near chunk. Tests.
+## The drawn near height at (x, z) as the shaders read it (the window's triangles, minus the damage
+## field's crater depth there – near_drawn_ground), NAN where the window has no near chunk. Tests.
+## The rules' heights never include the craters (look only).
 func height_at(x: float, z: float) -> float:
 	var f := (Vector2(x, z) - origin()) / TerrainNear.STEP
 	var i := floori(f.x)
@@ -117,6 +121,7 @@ func height_at(x: float, z: float) -> float:
 		return NAN
 	var u := f.x - i
 	var v := f.y - j
+	var crater := damage.depth_at(x, z) if damage != null else 0.0
 	if u + v <= 1.0:
-		return ha + u * (hb - ha) + v * (hc - ha)
-	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
+		return ha + u * (hb - ha) + v * (hc - ha) - crater
+	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd) - crater

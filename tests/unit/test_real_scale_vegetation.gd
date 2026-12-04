@@ -334,24 +334,41 @@ func test_the_shader_keeps_the_reference_expressions() -> void:
 	assert_true(shader.contains("origin.y = ground - sink;"), "the impostors' base distance")
 
 
-## The field keeps the last MAX_BURNS circles, for the full trees and the impostors alike.
-func test_burns_beyond_the_cap_drop_the_oldest_for_both_paths() -> void:
-	var forest := _view.vegetation().forest
-	var saved: Array[Vector3] = forest._burns.duplicate()
-	for n in ForestField.MAX_BURNS + 5:
-		forest.burn(Vector2(-100.0 - n, -100.0), 0.01)
-	var burns := forest.impostor_burns()
-	assert_eq(burns.size(), ForestField.MAX_BURNS)
-	assert_eq(forest._burns.size(), ForestField.MAX_BURNS, "full trees keep the same circles")
-	assert_true(is_equal_approx(burns[0].x, -105.0), "the oldest five dropped: %s" % burns[0])
-	forest._burns = saved
-	forest._push_burns()
+## The impostor and the full-tree shaders read the damage field (TASK-238), no circle arrays.
+func test_the_forest_shaders_read_the_damage_field() -> void:
+	for path in ["res://assets/shaders/forest_impostor.gdshader", ForestFullTrees.SHADER_PATH]:
+		var text := FileAccess.get_file_as_string(path)
+		assert_true(text.contains("damage_item_at(p, cell)"), path)
+		assert_false(text.contains("burns["), path)
 
 
-func test_a_burn_reaches_the_impostor_shader() -> void:
-	var forest := _view.vegetation().forest
-	var before := forest.impostor_burns().size()
-	forest.burn(Vector2(_camera.x, _camera.z), 0.05)
-	var burns := forest.impostor_burns()
-	assert_eq(burns.size(), before + 1)
-	assert_true(is_equal_approx(burns[burns.size() - 1].z, 0.05))
+## TASK-238: the drawn near heights the plants stand on sink into a crater of the damage field
+## (as the near terrain mesh does), the rules' and the lattice heights do not.
+func test_the_near_heights_sink_into_craters_and_the_rules_heights_do_not() -> void:
+	var cache := _view.vegetation().shrubs.near_heights()
+	assert_true(cache != null, "a near height window")
+	assert_true(_view.damage() != null, "the map has a damage field")
+	var c := _view.center()
+	var p := Vector2(c.x + 0.3, c.z + 0.2)
+	cache.update(p)
+	# A drawn near window of flat ground at 0.5 (no near chunk is built in this fixture).
+	cache._image.fill(Color(0.5, 0.0, 0.0))
+	var before := cache.height_at(p.x, p.y)
+	assert_true(is_equal_approx(before, 0.5), "the window answers: %f" % before)
+	var surface := _view.surface().ground_height(p.x, p.y)
+	var mesh := _view.mesh_height_at(p.x, p.y)
+	var saved := cache.damage
+	var field := DamageField.new(Rect2(p - Vector2.ONE, Vector2.ONE * 2.0))
+	field.add(DamageStamp.make(DamageStamp.Kind.CRATER, p, 0.13, 0.5, 9))
+	cache.damage = field
+	var after := cache.height_at(p.x, p.y)
+	cache.damage = saved
+	cache._dirty = true
+	cache.update(p)
+	var depth := field.depth_at(p.x, p.y)
+	assert_true(depth > 0.2 * DamageField.DEPTH_MAX, "a crater: %f" % depth)
+	assert_true(is_equal_approx(after, before - depth), "%f -> %f" % [before, after])
+	assert_eq(_view.surface().ground_height(p.x, p.y), surface, "rules heights unchanged")
+	assert_eq(_view.mesh_height_at(p.x, p.y), mesh, "lattice unchanged")
+	var near_text := FileAccess.get_file_as_string("res://assets/shaders/near_height.gdshaderinc")
+	assert_true(near_text.contains("- crater;"), "the shaders sink the same way")

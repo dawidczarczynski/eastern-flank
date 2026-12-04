@@ -193,3 +193,31 @@ static func edge_ribbons(
 			out.append_array([p0 - normal, p1 - normal, p0 + normal])
 			out.append_array([p0 + normal, p1 - normal, p1 + normal])
 	return out
+
+
+## The line points (pairs) of the outlines of `grid`'s tiles whose centre lies in `rect` (world
+## x, z), each edge in `segments` pieces draped on `height`(x, z) + `lift`; water tiles have none
+## (their shore edges are drawn by the land side). Pure: MapView plans grid chunks on worker
+## threads with it.
+static func grid_outline_points(
+	grid: HexGrid, hex_size: float, rect: Rect2, segments: int, lift: float, height: Callable
+) -> PackedVector3Array:
+	var corners: Array[Vector2] = []
+	for s in 7:
+		var angle := deg_to_rad(60.0 * s - 30.0)
+		corners.append(Vector2(cos(angle), sin(angle)) * hex_size)
+	var points := PackedVector3Array()
+	for c in ScatterPlanner.coords_near(grid, rect):
+		var center := Hex.to_world(c, hex_size)
+		if not ScatterPlanner.in_rect(center, rect):
+			continue  # on the rect's end edge: the next chunk draws it
+		if grid.get_terrain(c) == Terrain.Type.WATER:
+			continue
+		for s in 6:
+			for k in segments:
+				for t: float in [float(k) / segments, float(k + 1) / segments]:
+					var p := corners[s].lerp(corners[s + 1], t)
+					var x := center.x + p.x
+					var z := center.z + p.y
+					points.append(Vector3(x, float(height.call(x, z)) + lift, z))
+	return points

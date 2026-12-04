@@ -149,6 +149,7 @@ var _near: TerrainNear
 ## The far macro texture of the ground (TASK-235), null when it does not apply (LOW, `balanced`,
 ## no RenderingDevice).
 var _macro: TerrainMacro
+var _damage: DamageField
 ## Whether the near terrain layer is on (camera close enough, TerrainNear.wanted).
 var _near_on := false
 var _chunks := ChunkManager.new()
@@ -233,6 +234,8 @@ func _notification(what: int) -> void:
 		_vegetation.wait()
 		if _macro != null:
 			_macro.free_all()
+		if _damage != null:
+			_damage.free_all()
 
 
 ## The hover ring pulses; geometry is only rebuilt in set_hover(). Chunks around the camera
@@ -251,6 +254,7 @@ func build(grid: HexGrid) -> void:
 	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
 	FarSunShadow.register_off()
+	DamageField.register_off()
 	_chunks.reset()
 	if _macro != null:
 		_macro.free_all()
@@ -318,6 +322,8 @@ func build(grid: HexGrid) -> void:
 		bake.call()
 	_lattice = TerrainLattice.new(rect, _surface)
 	var band := MapBackdrop.forest_band(_lattice.rect(), quality)
+	_damage = DamageField.replace(_damage, _lattice.rect())  # TASK-238, keeps the stamps
+	_vegetation.set_damage(_damage)
 	_vegetation.prepare(grid, _lattice, _look, threads, band)
 	_mesh_origin = _lattice.origin
 	_mesh_step = Vector2.ONE * TerrainLattice.STEP
@@ -511,11 +517,23 @@ func foliage() -> FoliageChunks:
 	return _foliage
 
 
-## Burns the scatter around a wreck (BurntGround), also in chunks built later.
+## Burns the non-real-scale foliage around a wreck (BurntGround), also in chunks built later (the
+## real-scale vegetation reads the damage field, TASK-238).
 func burn_ground(center: Vector2, radius: float) -> void:
 	if _foliage != null:
 		_foliage.burn(center, radius)
-	_vegetation.burn(center, radius)
+
+
+## The damage field of the map (TASK-238; null before build()).
+func damage() -> DamageField:
+	return _damage
+
+
+## The ground a unit stands on: the surface, sunk into the damage field's craters where the near
+## mesh is drawn (only it sinks; look only, the rules' heights never do).
+func unit_ground_height(x: float, z: float) -> float:
+	var sunk := _damage != null and _near != null and _near.is_drawn_at(x, z)
+	return _surface.ground_height(x, z) - (_damage.depth_at(x, z) if sunk else 0.0)
 
 
 ## The grass (TASK-057), for tests and statistics.
@@ -659,26 +677,10 @@ func _build_grid_lines() -> Node3D:
 ## The line points of the tile outlines in `chunk` (worker thread: reads the grid and the mesh
 ## heights only).
 func _plan_grid_chunk(chunk: Vector2i) -> PackedVector3Array:
-	var corners: Array[Vector2] = []
-	for s in 7:
-		var angle := deg_to_rad(60.0 * s - 30.0)
-		corners.append(Vector2(cos(angle), sin(angle)) * hex_size)
 	var rect := Rect2(Vector2(chunk) * TreeField.CHUNK_SIZE, Vector2.ONE * TreeField.CHUNK_SIZE)
-	var points := PackedVector3Array()
-	for c in ScatterPlanner.coords_near(_grid, rect):
-		var center := Hex.to_world(c, hex_size)
-		if not ScatterPlanner.in_rect(center, rect):
-			continue  # on the chunk's end edge: the next chunk draws it
-		if _grid.get_terrain(c) == Terrain.Type.WATER:
-			continue  # never over water; shared shore edges are drawn by the land side
-		for s in 6:
-			for k in GRID_LINE_SEGMENTS:
-				for t: float in [float(k) / GRID_LINE_SEGMENTS, float(k + 1) / GRID_LINE_SEGMENTS]:
-					var p := corners[s].lerp(corners[s + 1], t)
-					var x := center.x + p.x
-					var z := center.z + p.y
-					points.append(Vector3(x, _mesh_ground_height(x, z) + GRID_LINE_OFFSET, z))
-	return points
+	return OverlayGeometry.grid_outline_points(
+		_grid, hex_size, rect, GRID_LINE_SEGMENTS, GRID_LINE_OFFSET, _mesh_ground_height
+	)
 
 
 func _build_grid_chunk(chunk: Vector2i, points: PackedVector3Array) -> void:

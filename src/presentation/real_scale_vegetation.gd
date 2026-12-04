@@ -29,6 +29,8 @@ var grass := GpuGrassField.new()
 var chunks := ChunkManager.new()
 ## The last camera position (INF: none yet).
 var camera_position := Vector3.INF
+## The damage field the layers read (set_damage).
+var damage: DamageField
 ## The camera height above the ground under it (set_camera).
 var _gap := 0.0
 
@@ -285,6 +287,7 @@ func _near_window(lattice: TerrainLattice) -> NearHeightCache:
 		if near_layer != null and near_layer.build_chunk.get_object() is TerrainNear:
 			var near := near_layer.build_chunk.get_object() as TerrainNear
 			_near_heights = NearHeightCache.new(near, near_layer, lattice.origin)
+			_near_heights.damage = damage
 	return _near_heights
 
 
@@ -412,12 +415,16 @@ func is_settled() -> bool:
 	return camera_position == Vector3.INF or chunks.is_settled()
 
 
-func burn(center: Vector2, radius: float) -> void:
-	forest.burn(center, radius)
-	if _shrubs_on:
-		shrubs.burn(center, radius)
-	if _grass_on:
-		grass.burn(center, radius)
+## The damage field (TASK-238) the layers read: the spatial shaders through its globals, the
+## compute passes (compacted shrubs, full trees) through their blocks and a texture binding, the
+## CPU references (the forest's full trees, the near heights) through its reference. Set before
+## the layers are built (MapView.build); null: no damage.
+func set_damage(field: DamageField) -> void:
+	damage = field
+	forest.damage = field
+	shrubs.damage = field
+	if _near_heights != null:
+		_near_heights.damage = field
 
 
 ## The GPU full trees (no chunk layer) run only while the camera is low enough to see trees within

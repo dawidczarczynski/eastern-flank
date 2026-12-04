@@ -53,8 +53,9 @@ uniform bool lake_reeds_only = false;
 uniform float impostor_shade = 0.7;
 // Mip level of the satellite layer read for the clump colour.
 uniform float satellite_lod = 2.0;
-uniform vec4 burns[128];
-uniform int burn_count;
+// A burnt clump (damage field, TASK-238): charred colour, cut down to this share of its height.
+uniform vec3 burnt_color : source_color = vec3(0.16, 0.15, 0.14);
+uniform float burnt_height = 0.35;
 
 varying float height_k;
 
@@ -112,8 +113,11 @@ void vertex() {
 	alive = alive && !(lake_reeds_off && lake_reed) && (lake_reed || !lake_reeds_only);
 	int kind_mode = kind == GRASS_FLOWER ? (far_band ? 0 : 1) : (kind == GRASS_REED ? 2 : (kind == GRASS_LILY ? 3 : 0));
 	alive = alive && kind_mode == mode;
-	for (int b = 0; b < burn_count && alive; b++) {
-		alive = distance(p, burns[b].xy) > burns[b].z;
+	// The damage field (TASK-238): per clump by its own threshold; burnt flowers and lilies go.
+	int damage_state = alive ? damage_item_at(p, cell) : DAMAGE_INTACT;
+	alive = alive && damage_state != DAMAGE_REMOVED && !(damage_state == DAMAGE_BURNT && (mode == 1 || mode == 3));
+	if (damage_state == DAMAGE_BURNT) {
+		height *= burnt_height;
 	}
 	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) + lift, p.y);
 	if (alive) {
@@ -141,6 +145,10 @@ void vertex() {
 		}
 		VERTEX = world - NODE_POSITION_WORLD;
 		COLOR = vec4(mode == 1 ? flower_colour : (mode == 3 ? vec3(1.0) : grass_colour(p, kind, tint, dry, wet)), 1.0);
+		if (damage_state == DAMAGE_BURNT) {
+			// a = 0 marks a charred clump: the fragment greys the card out.
+			COLOR = vec4(burnt_color * mix(0.8, 1.2, tint), 0.0);
+		}
 	}
 }
 
@@ -160,6 +168,9 @@ void fragment() {
 		ALBEDO = mix(blade, texel.rgb, head) * mix(root_darkening, 1.0, height_k);
 	} else {
 		ALBEDO = texel.rgb * COLOR.rgb * mix(root_darkening, 1.0, height_k);
+	}
+	if (COLOR.a < 0.5) {
+		ALBEDO = COLOR.rgb * mix(0.6, 1.0, texel.g);
 	}
 	if (reed_impostor) {
 		ALBEDO *= impostor_shade;

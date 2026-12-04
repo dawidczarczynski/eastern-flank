@@ -6,6 +6,8 @@ extends Node3D
 
 const MAP_SEED := 12345
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+## Debug (view-only) events seed their marks this far past the simulation's event index.
+const DEBUG_MARK_SEED_OFFSET := 1 << 20
 ## Time the vehicle takes to turn towards its target before a volley (seconds at speed 1): a
 ## fixed launcher always turns; a turntable launcher with a limited traverse (Uragan) turns first
 ## when the target is outside its range (by zero when it isn't, same duration).
@@ -96,6 +98,9 @@ var _wrecks := WreckField.new()  # burnt-out hulks of destroyed vehicles (TASK-0
 var _objective_markers := ObjectiveMarkers.new()  # TASK-088 placeholder hex markers
 var _marks := GroundMarksView.new()  # ground decals (TASK-058), fed while animations play
 var _event_serial := 0  # played events so far: the view-local seed of the marks
+## Events the simulation emitted so far: the seed of their damage marks (DamageHistory, TASK-238),
+## the same index a replay of the match gives them.
+var _sim_event_index := 0
 ## Set by _prebuild_chunks (a coroutine started without await) when the chunks are built.
 var _prebuild_done := false
 
@@ -165,6 +170,7 @@ func _ready() -> void:
 	_objective_markers.build(state, _map_view.hex_size, _map_view.mesh_height_at, _hud_root)
 	_marks.name = "GroundMarks"
 	_marks.setup(quality.get("decals_max", 0))
+	_marks.damage_source = _map_view.damage
 	add_child(_marks)
 	_map_view.chunks().register(_marks.chunk_layer(_map_view.terrain().lattice.rect()))
 	_wrecks.name = "Wrecks"
@@ -1095,7 +1101,15 @@ func _prerender_portraits(state: GameState) -> void:
 func _on_event(event: Dictionary) -> void:
 	if event["type"] == &"game_over":
 		_save_match()  # the winning command is already in the history
-	_event_queue.push(_annotate(event))
+	# The damage marks (craters, scorch, burnt ground) come from the state right after the command,
+	# as a replay derives them (DamageHistory), and are stamped when the event plays.
+	var marked := DamageHistory.attach(event, _sim_event_index, _sim.state, _map_view.hex_size)
+	_sim_event_index += 1
+	var queued := _annotate(event)
+	if marked.has(DamageHistory.MARKS_KEY):
+		queued = queued.duplicate()
+		queued[DamageHistory.MARKS_KEY] = marked[DamageHistory.MARKS_KEY]
+	_event_queue.push(queued)
 	_hud.set_end_enabled(false)  # the queue is non-empty from now on
 	if not _playing and not _playback_scheduled:
 		_playback_scheduled = true
@@ -1256,8 +1270,11 @@ func _play_next_event() -> void:
 		var tween := _play_event(event)
 		if tween != null:
 			tween.set_speed_scale(_event_speed)
+			# Marks the animation did not stamp (no view, no impact callback) land at its end.
+			tween.finished.connect(_stamp_event.bind(event, false), CONNECT_ONE_SHOT)
 			tween.finished.connect(_play_next_event, CONNECT_ONE_SHOT)
 			return
+		_stamp_event(event, false)
 	_playing = false
 	_burst_speed = 1.0
 	_event_speed = 1.0
@@ -1315,7 +1332,7 @@ func _play_event(event: Dictionary) -> Tween:
 			if view != null:
 				var points := _move_points(event)
 				_play_track_marks(event["unit_id"], points, view.facing_yaw())
-				move = view.move_along(points, _map_view.surface().ground_height)
+				move = view.move_along(points, _map_view.unit_ground_height)
 				if move != null:
 					_audio.follow_move(move, _sim.state.get_unit(event["unit_id"]), view)
 					# A unit that ends its move on a wreck's tile hides the wreck.
@@ -1326,7 +1343,7 @@ func _play_event(event: Dictionary) -> Tween:
 		&"fire_support_used":
 			return _play_fire_support(event)
 		&"unit_died":
-			return _on_unit_died(event["unit_id"])
+			return _on_unit_died(event)
 		&"turn_ended":
 			if event["player"] == human_player:
 				_select(-1)
@@ -1346,23 +1363,7 @@ func _play_fire_support(event: Dictionary) -> Tween:
 	var target: UnitView = _unit_views.get(event["target_id"])
 	if target == null or not is_instance_valid(target):
 		return null
-	if _marks.is_active():
-		var center := _map_view.tile_top_position(
-			Hex.from_world(target.global_position, _map_view.hex_size)
-		)
-		var marks := GroundMarks.craters(
-			_event_serial, center, GroundMarks.INDIRECT_RANGE, GroundMarks.INDIRECT_DISTANCE, false
-		)
-		marks.append_array(
-			GroundMarks.impact_scorch(
-				_event_serial,
-				center,
-				GroundMarks.INDIRECT_RANGE,
-				GroundMarks.INDIRECT_DISTANCE,
-				false
-			)
-		)
-		_marks.add_marks(marks)
+	_stamp_event(event)
 	_audio.play_impact(event["hits"], false, true, target.global_position)
 	return target.play_hit(event["target_hp"])
 
@@ -1500,15 +1501,51 @@ func _move_points(event: Dictionary) -> PackedVector3Array:
 	return points
 
 
-## The black burnt ground of a wreck: the decal, and no grass or flowers growing on it.
+## The black burnt ground of a wreck (debug views without an event): the mark, and no grass,
+## flowers or foliage growing on it.
 func _burn_ground(serial: int, position: Vector3, animate: bool) -> void:
-	_marks.add_marks([GroundMarks.wreck_burnt(serial, position)], animate)
+	_add_marks([GroundMarks.wreck_burnt(serial, position)], animate, animate)
+	_clear_wreck_ground(position)
+
+
+## The non-real-scale grass and foliage give way around a wreck (the real-scale vegetation reads
+## the damage field's burnt ground instead).
+func _clear_wreck_ground(position: Vector3) -> void:
 	var center := Vector2(position.x, position.z)
 	_map_view.grass().add_clearing(center, GroundMarks.WRECK_BURNT_RADIUS)
 	_map_view.burn_ground(center, GroundMarks.WRECK_BURNT_RADIUS)
 
 
-func _on_unit_died(unit_id: int) -> Tween:
+## Stamps the damage marks an event brought (derived when it was emitted: DamageHistory.attach),
+## once: later calls for the same event (more impacts, the end of its playback) do nothing.
+func _stamp_event(event: Dictionary, animate := true) -> void:
+	_add_marks(DamageHistory.take(event), animate)
+
+
+## Adds marks (craters, scorch and burnt ground go into the damage field, tracks are decals) and,
+## with `settle_units`, lets the units standing where the ground sank settle into the craters.
+func _add_marks(marks: Array[Dictionary], animate := true, settle_units := true) -> void:
+	if marks.is_empty():
+		return
+	_marks.add_marks(marks, animate)
+	var field := _map_view.damage()
+	if field == null or not settle_units:
+		return
+	for view: UnitView in _unit_views.values():
+		if not is_instance_valid(view):
+			continue
+		for mark in marks:
+			var center: Vector3 = mark["center"]
+			var reach: float = (
+				float(mark["width"]) * DamageStamp.reach_share(DamageStamp.Kind.CRATER)
+			)
+			if Vector2(view.position.x - center.x, view.position.z - center.z).length() < reach:
+				view.settle(_map_view.unit_ground_height)
+				break
+
+
+func _on_unit_died(event: Dictionary) -> Tween:
+	var unit_id: int = event["unit_id"]
 	if unit_id == _selected_unit_id:
 		_select(-1)
 	var view: UnitView = _unit_views.get(unit_id)
@@ -1519,10 +1556,9 @@ func _on_unit_died(unit_id: int) -> Tween:
 	_unit_views.erase(unit_id)
 	var unit := _sim.state.get_unit(unit_id)
 	var is_wreck := unit != null and WreckPlan.leaves_wreck(unit.definition)
+	_stamp_event(event)
 	if is_wreck:
-		_burn_ground(_event_serial, view.global_position, true)
-	else:
-		_marks.add_marks([GroundMarks.death_scorch(_event_serial, view.global_position)])
+		_clear_wreck_ground(view.global_position)
 	if is_wreck:
 		# A vehicle burns black and stays on its tile as a wreck (a dead unit never moves again).
 		return view.play_death(_wrecks.adopt.bind(unit.coord))
@@ -1566,25 +1602,9 @@ func _reveal_tracks(
 
 
 ## Craters and a scorch patch at the target of indirect (rocket) fire, when the hit plays.
-func _add_impact_marks(event: Dictionary, target: UnitView, shooter: UnitView) -> void:
-	if not _marks.is_active() or shooter == null or not is_instance_valid(target):
-		return
-	var attacker := _sim.state.get_unit(event["attacker_id"])
-	if attacker == null or not is_instance_valid(shooter):
-		return
-	var target_coord := Hex.from_world(target.global_position, _map_view.hex_size)
-	var distance := Hex.distance(
-		Hex.from_world(shooter.global_position, _map_view.hex_size), target_coord
-	)
-	# GroundMarks craters only indirect fire (TASK-131a: tanks now fire over many hexes too).
-	var range_tiles := attacker.definition.max_hexes() if attacker.definition.is_indirect() else 1
-	var counter: bool = event.get("counter", false)
-	var center := _map_view.tile_top_position(target_coord)
-	var marks := GroundMarks.craters(_event_serial, center, range_tiles, distance, counter)
-	marks.append_array(
-		GroundMarks.impact_scorch(_event_serial, center, range_tiles, distance, counter)
-	)
-	_marks.add_marks(marks)
+## (The marks were derived when the event was emitted: DamageHistory.marks_for.)
+func _add_impact_marks(event: Dictionary, _target: UnitView, _shooter: UnitView) -> void:
+	_stamp_event(event)
 
 
 ## Screenshot hook (SCREENSHOT_SALVO): plays a volley view-only (VolleyPlayback.show_attack, no
@@ -1596,7 +1616,12 @@ func debug_salvo(attacker_id: int, target_id: int) -> void:
 		push_error("debug_salvo: %d cannot fire a volley at %d" % [attacker_id, target_id])
 		return
 	var event := VolleyPlayback.show_attack(attacker_id, target_id, target.hp)
-	var tween := _play_event(_annotate(event))
+	var queued := _annotate(event).duplicate()
+	# View-only: seeded past the simulation's events, which keep their own indices.
+	queued[DamageHistory.MARKS_KEY] = DamageHistory.marks_for(
+		event, _sim_event_index + DEBUG_MARK_SEED_OFFSET, _sim.state, _map_view.hex_size
+	)
+	var tween := _play_event(queued)
 	if tween != null:
 		tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 
@@ -1692,10 +1717,11 @@ func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns:
 		marks.append_array(made)
 		marks.append_array(GroundMarks.impact_scorch(serial, at, 5, 3, false))
 		serial += 1
-	_marks.add_marks(marks, false)
+	_add_marks(marks, false, false)  # view-only crowd: nothing to settle
 	for spot: Vector2 in plan["burns"]:
-		_map_view.grass().add_clearing(spot, GroundMarks.WRECK_BURNT_RADIUS)
-		_map_view.burn_ground(spot, GroundMarks.WRECK_BURNT_RADIUS)
+		var at := Vector3(spot.x, _map_view.mesh_height_at(spot.x, spot.y), spot.y)
+		_burn_ground(serial, at, false)
+		serial += 1
 	_map_view.finish_chunks(_camera_rig.target())
 	return {
 		"models": (plan["models"] as Array).size(),
@@ -1703,6 +1729,7 @@ func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns:
 		"craters": crater_count,
 		"burns": (plan["burns"] as Array).size() + wreck_count,
 		"decals": _marks.decal_count(),
+		"stamps": _map_view.damage().stamps().size() if _map_view.damage() != null else 0,
 	}
 
 

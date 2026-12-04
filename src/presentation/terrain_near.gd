@@ -252,6 +252,8 @@ func build_chunk(chunk: Vector2i, chunk_plan: Variant) -> void:
 	if raw.has(true):
 		_apply_edges(entry)  # writes into p["arrays"] (the same Array)
 	var node := _terrain.chunk_instance(p, "%s_%d_%d" % [NODE, chunk.x, chunk.y], true)
+	# The near mesh is fine enough to sink into the damage field's craters (TASK-238).
+	node.set_instance_shader_parameter(&"damage_sink", 1.0)
 	entry["node"] = node
 	root.add_child(node)
 	_built[chunk] = entry
@@ -309,6 +311,12 @@ func chunk_heights(chunk: Vector2i) -> PackedFloat32Array:
 ## Whether edge `edge` of built chunk `chunk` uses the surface heights (its neighbour is built).
 func edge_is_raw(chunk: Vector2i, edge: int) -> bool:
 	return (_built[chunk]["raw"] as Array)[edge]
+
+
+## Whether a near chunk is built (drawn) at world (x, z). Main thread.
+func is_drawn_at(x: float, z: float) -> bool:
+	var f := (Vector2(x, z) - _lattice.origin) / CHUNK_SIZE
+	return _built.has(Vector2i(floori(f.x), floori(f.y)))
 
 
 ## Height of the drawn near mesh at (x, z) (its triangles, as they are built now), or NAN where no

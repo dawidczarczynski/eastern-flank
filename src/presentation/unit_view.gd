@@ -284,6 +284,16 @@ func _apply_rest_pose() -> void:
 		UnitModels.pose_infantry(_model, 0.0, 0.0, false)
 
 
+## The ground under a unit at rest changed (a crater of the damage field, TASK-238): it stands
+## on `ground_height` (x, z) -> height again; a moving or dying unit is left alone (its move
+## follows the ground itself).
+func settle(ground_height: Callable) -> void:
+	if not _move_points.is_empty() or _dying:
+		return
+	position.y = ground_height.call(position.x, position.z)
+	_apply_rest_pose()
+
+
 ## Arrival: snap to the last point, keep the facing, show the marker there.
 func _end_move() -> void:
 	if _fx != null:

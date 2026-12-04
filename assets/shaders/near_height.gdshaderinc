@@ -5,6 +5,7 @@
 // vertices, near_step apart from near_origin; MISSING (< -1e5) where no near chunk is built.
 // A compute pass (SCATTER_COMPUTE) declares the same names itself.
 #ifndef SCATTER_COMPUTE
+#include "res://assets/shaders/damage_field.gdshaderinc"
 uniform bool use_near = false;
 uniform sampler2D near_heights : filter_nearest, repeat_disable;
 uniform vec2 near_origin;
@@ -12,8 +13,10 @@ uniform float near_step = 1.0;
 #endif
 
 // The drawn ground under p (NearHeightCache.height_at): the near mesh's triangles where a near
-// chunk is built, else `lattice` (the lattice height, what is drawn there). Drawing only: the
-// placement decisions read the lattice.
+// chunk is built, else `lattice` (the lattice height, what is drawn there). Where the near mesh is
+// drawn it is sunk into the damage field's craters (TASK-238, terrain.gdshader damage_sink), so
+// the plants stand in them too (damage_field.gdshaderinc first; a compute pass includes it
+// itself). Drawing only: the placement decisions read the lattice.
 float near_drawn_ground(vec2 p, float lattice) {
 	if (!use_near) {
 		return lattice;
@@ -33,8 +36,9 @@ float near_drawn_ground(vec2 p, float lattice) {
 	}
 	float u = f.x - float(i.x);
 	float v = f.y - float(i.y);
+	float crater = damage_depth(damage_sample(p));
 	if (u + v <= 1.0) {
-		return ha + u * (hb - ha) + v * (hc - ha);
+		return ha + u * (hb - ha) + v * (hc - ha) - crater;
 	}
-	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd);
+	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd) - crater;
 }
