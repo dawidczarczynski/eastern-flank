@@ -16,6 +16,7 @@ Checklist:
 4. Every acceptance criterion in the task has a matching test; tests check behaviour, not implementation.
 5. Randomness only through `state.rng`; balance numbers in `data/`, not in code.
 6. Static typing, naming, no dead code or commented-out fragments; code, comments and docs in English.
-7. Documentation updated (event table in ARCHITECTURE.md, status in BACKLOG.md). If the change is player-facing, docs/MANUAL.md describes it and its numbers match `data/**/*.tres`.
+7. Performance (CLAUDE.md "Performance budget"): repeated visuals placed / culled on the GPU, not planned per instance in GDScript (a new CPU per-chunk plan needs a justification in the task file); for a task that changes what the battle scene draws, the Implementation notes hold a `tools/perf.sh --suite --compare` table that passed and `docs/perf/history.csv` has a new recorded run – missing = a severe problem (you don't run the suite yourself).
+8. Documentation updated (event table in ARCHITECTURE.md, status in BACKLOG.md). If the change is player-facing, docs/MANUAL.md describes it and its numbers match `data/**/*.tres`.
 
 Output: a list of problems sorted from most severe, each with `file:line` and a suggested fix. If you found nothing, say so plainly. You don't fix anything yourself.

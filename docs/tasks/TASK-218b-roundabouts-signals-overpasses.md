@@ -28,6 +28,7 @@ Junctions look like real ones: a simple roundabout in towns, traffic lights at m
 - [ ] Determinism, `balanced` preset unchanged (test), maps without class data get none.
 - [ ] Budget on `true` at Suwałki: planning < 20 ms per chunk, frame time within 0.3 ms of before, 60 FPS kept.
 - [ ] Screenshots (Read) of a roundabout, a signalised crossing and an overpass at camera distance 0.4 / 1.2 / 5, compared with the look reference (TASK-190); deviations stated.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

@@ -44,6 +44,7 @@ Roads carry the furniture their class implies: expressways have guardrails and n
 - [ ] `balanced` preset: no furniture, planner output for a road fixture identical to before (test); maps without class data (style 0) get none.
 - [ ] Budget on `true` at Suwałki: planning < 20 ms per chunk, ≤ 8 extra draw calls per chunk view, frame time within 0.3 ms of before, 60 FPS kept.
 - [ ] Screenshots (Read; `tools/screenshot.sh` at camera distance 0.4 / 1.2 / 5) of: expressway with guardrails and noise screen next to a village, a village road with lights + zebra, a T-junction with a give-way sign; compared with the look reference (TASK-190); deviations stated.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

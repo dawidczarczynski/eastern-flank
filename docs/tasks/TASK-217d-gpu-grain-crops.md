@@ -30,6 +30,7 @@ On crop parcels, close to the camera, tall crops stand as real 3D plants instead
 - [ ] 2 km jump onto fields: plants within the ring exist after the first frame.
 - [ ] LOW: no plants, shader rows as in TASK-217c; `balanced` unchanged.
 - [ ] Frame cost measured (`tools/perf.sh`) and written in Implementation notes.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

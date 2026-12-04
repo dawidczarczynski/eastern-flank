@@ -17,6 +17,7 @@ Looking at the map edge from up close costs no more frame time than before TASK-
 - [ ] Lever chosen by measurement, e.g. impostor thinning past the hexes (per-item phase, no wave; keeps canopy coverage via the shell), a lower density in the playable mesh's 6-unit off-map margin + ring band, or a band measured from the hexes (CLAMP_MARGIN + R_imp) instead of the playable mesh; the rejected options and their numbers in the notes.
 - [ ] Off-map canopy still closed: no visible gaps in forest past the border at 1.2 / 5 (screenshots east, south, SE corner vs TASK-204 `after_*`); test that planned trees per stand-mask area off the map stay within the chosen share of the map's density.
 - [ ] Inside the hexes nothing changes (density test on map stands, golden test unchanged).
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

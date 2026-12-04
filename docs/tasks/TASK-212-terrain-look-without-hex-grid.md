@@ -18,6 +18,7 @@ The terrain look reads the metric data (land cover raster, height at a point), s
 - [ ] The rendered battle looks the same on maps with a raster (screenshot before / after, Read, differences stated); generated maps without a raster still render.
 - [ ] 60 FPS budget unchanged (frame-time numbers in the notes); planning time of a cut unchanged or lower.
 - [ ] `tools/readme_screenshot.sh` re-run and the images committed.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

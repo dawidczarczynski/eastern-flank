@@ -34,6 +34,7 @@ Vehicles carry the markings a real army paints on them: the Polish red-and-white
 - [ ] A built Polish tank has checkerboard quads at its `Marking_*` anchors and `Label3D`s with its number at `Number_*`; a Russian tank has numbers but no national marking quads (default); a marking under a turret anchor is a descendant of the `Turret` pivot.
 - [ ] unit-modeler check: `tools/render_unit.sh <id> --faction=<id>` for every vehicle and its factions – sheets read, markings placed on plausible surfaces, not floating or clipping.
 - [ ] Re-render `docs/images/gameplay.png` with `tools/readme_screenshot.sh`, Read it, commit it with the change.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

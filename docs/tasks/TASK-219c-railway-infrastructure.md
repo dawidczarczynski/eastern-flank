@@ -40,6 +40,7 @@ Railways look like working lines: electrified lines carry masts and wire, signal
 - [ ] Furniture never overlaps road ribbons (except crossing panels), water or buildings; determinism; `balanced` preset and maps without rail data unchanged (tests).
 - [ ] Budget on `true` at Suwałki: planning < 20 ms per chunk, ≤ 8 extra draw calls per chunk view, frame time within 0.3 ms of before, 60 FPS kept.
 - [ ] Screenshots (Read) of an electrified line, a level crossing, a station and a siding junction at camera distance 0.4 / 1.2 / 5, compared with the look reference (TASK-190); deviations stated.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

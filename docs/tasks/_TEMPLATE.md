@@ -14,6 +14,7 @@ One or two sentences: what the player gains.
 
 - [ ] Concrete behaviour with numbers, e.g. "a unit with attack 4 deals 2 damage to a defender with defense 2".
 - [ ] Edge cases / rejections (reason code from `validate()`).
+- [ ] (Only if the task changes what the battle scene draws – keep this line, add the layer's own budget in ms above it) Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

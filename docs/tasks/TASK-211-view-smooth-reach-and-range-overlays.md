@@ -19,6 +19,7 @@ Every unit's reach and range is drawn as a smooth shape on the ground, and units
 - [ ] Tile-shaped hover / selection decals are gone from the battle (the grid toggle G draws nothing in battle after TASK-213, see there).
 - [ ] 60 FPS budget kept: reach polygons are rebuilt only when the selection or budget changes (measured; numbers in the notes).
 - [ ] Screenshots Read next to the mockup (selected unit, reach, range, an interrupted move); deviations stated.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

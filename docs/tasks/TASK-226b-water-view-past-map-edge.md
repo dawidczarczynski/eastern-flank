@@ -34,6 +34,7 @@ A river that crosses the map border keeps flowing past it and an off-map lake is
 - [ ] The ring ground is shaped by the off-map water like the map (banks, no water on bank slopes – TASK-223e playtest 2 rules): `RingSurface` and `WaterTerrain` heights agree at the border, |Δh| ≤ 0.01 (test along the border incl. a river crossing).
 - [ ] Frame Δ ≤ 0.5 ms at the edge (east, south, SE corner at 1.2 / 5 / 24, `tools/perf.sh`), numbers before / after in the notes; screenshots vs TASK-204 `after_*`.
 - [ ] Generated maps and `balanced` / LOW: the view is unchanged (golden backdrop test).
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

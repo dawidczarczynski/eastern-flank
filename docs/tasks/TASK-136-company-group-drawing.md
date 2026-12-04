@@ -21,6 +21,7 @@ Below ~3 units camera distance a company is drawn as 3–4 real-size vehicles or
 - [ ] A damage event removing strength turns the last model(s) into wrecks (smoke, no pop); a kill leaves wrecks for all; no state read except via events / `GameState`.
 - [ ] Movement, attacks, muzzle flash and selection use the group's lead model as origin/target; hex-based picking unchanged.
 - [ ] Frame time at distance 1.2 and 3 on Suwałki with 4 groups visible ≤ the ADR 0021 numbers + 1 ms.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

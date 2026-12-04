@@ -39,6 +39,7 @@ Roads read like the reference at real scale: a village road is a few metres of a
 - [ ] Re-import Suwałki: the number and course of road links are unchanged; classes are set on > 90 % of road tiles.
 - [ ] Frame time on `true` within 0.3 ms of before (existing frame benchmark / `tools/screenshot.sh` timing), 60 FPS kept.
 - [ ] Screenshots Read at camera distance 0.4 / 1.2 / 5 for a village road, a field track and a forest track, compared with the look reference (TASK-190); deviations stated.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

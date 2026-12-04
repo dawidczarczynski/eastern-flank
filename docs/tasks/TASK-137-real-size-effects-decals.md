@@ -19,6 +19,7 @@ Effects match the real-size models: a muzzle flash of a few metres, dust and smo
 - [ ] Hex rings and path dots stay hex-sized; the ring band is thinned to ≥ 2 px wide when the camera is closer than 3 units.
 - [ ] Effects that fall below 2 px on screen at the default zoom keep a pixel-size floor (flash and smoke visible when units fire from 24 units away).
 - [ ] Screenshots Read by the agent: firing, moving, wreck, crater at distances 24, 7, 1.2; frame time not worse than before.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

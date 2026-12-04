@@ -18,6 +18,7 @@ The battle scene uses real scale by default on every map: `MapScale.apply_map_id
 - [ ] Tests that assumed the old default are updated; core tests, replays and `tools/simulate.sh` results are unchanged (presentation only).
 - [ ] Frame time at 46 / 24 / 7 / 1.0 on Suwałki and the default battle ≤ 16.7 ms avg on the RX 580, or the human accepts the recorded shortfall.
 - [ ] `tools/readme_screenshot.sh` re-run and `docs/images/gameplay.png` Read and committed.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

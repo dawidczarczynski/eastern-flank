@@ -17,6 +17,7 @@ At the widest zoom the landscape fades into the haze in every direction; the pla
 - [ ] At 46 looking inwards over the SE corner (`after_inward_46.png` case): the camera *position* stays over landscape (clamp the position to the ring, or the far landscape covers it); no V-shaped ring corner, no hazed water plane in the foreground. Test in `CameraMath` for the position clamp at all yaws.
 - [ ] The white dotted outlines beyond the ring at 46 (pre-existing, `before_ne_46.png`) found and removed or hidden.
 - [ ] Cost: frame Δ ≤ 0.3 ms at 24 / 46, build ≤ 0.2 s.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 

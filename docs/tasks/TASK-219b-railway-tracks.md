@@ -30,6 +30,7 @@ Railway lines are drawn at real scale: a gravel ballast bed with sleepers and tw
 - [ ] Determinism: same map twice -> identical output. `balanced` preset: planner output for a rail fixture is empty (test); maps without rail data unchanged.
 - [ ] Budget on `true` at Suwałki: planning < 20 ms per chunk, ≤ 4 extra draw calls per chunk view, frame time within 0.3 ms of before, 60 FPS kept.
 - [ ] Screenshots (Read) of a single line over fields, a cutting, an embankment, a bridge over a river at camera distance 0.4 / 1.2 / 5, compared with the look reference (TASK-190); deviations stated.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 
