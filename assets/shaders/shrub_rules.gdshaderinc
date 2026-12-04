@@ -15,6 +15,16 @@ const uint SHRUB_POINT_SALT = 23297u; // 0x5B01
 const uint SHRUB_VALUE_SALT = 23298u; // 0x5B02
 const uint SHRUB_NOISE_SALT = 23299u; // 0x5B03
 const uint SHRUB_VARIANT_SALT = 23300u; // 0x5B04
+const uint SHRUB_CLUMP_SALT = 23301u; // 0x5B05
+const float SHRUB_CLUMP_WAVELENGTH_SHARE = 0.25;
+const float SHRUB_CLUMP_FROM = 0.45;
+const float SHRUB_CLUMP_TO = 0.65;
+const float SHRUB_CLUMP_DENSITY = 2.4;
+const float SHRUB_CLUMP_SIZE_MIN = 0.5;
+const float SHRUB_CLUMP_SIZE_MAX = 1.5;
+const float SHRUB_HEIGHT_SKEW = 1.7;
+const float SHRUB_WIDTH_MIN = 0.7;
+const float SHRUB_WIDTH_SPAN = 0.6;
 const int SHRUB_PART_CHANCE = 0;
 const int SHRUB_PART_KIND = 1;
 const int SHRUB_PART_HEIGHT = 2;
@@ -289,15 +299,28 @@ int shrub_habitat(vec2 p) {
 	return SHRUB_MEADOW;
 }
 
+// ShrubRules.clump_noise
+float shrub_clump_noise(vec2 p) {
+	return veg_value_noise(shrub_seed, p, noise_wavelength * SHRUB_CLUMP_WAVELENGTH_SHARE, SHRUB_CLUMP_SALT);
+}
+
+// ShrubRules._clump_density
+float shrub_clump_density(vec2 p) {
+	return SHRUB_CLUMP_DENSITY * smoothstep(SHRUB_CLUMP_FROM, SHRUB_CLUMP_TO, shrub_clump_noise(p));
+}
+
 // ShrubRules.chance
 float shrub_chance(int kind_of_habitat, vec2 p) {
 	float base = habitat_chance[kind_of_habitat];
 	if (kind_of_habitat == SHRUB_HEATH || kind_of_habitat == SHRUB_MEADOW) {
 		float n = veg_value_noise(shrub_seed, p, noise_wavelength, SHRUB_NOISE_SALT);
 		if (kind_of_habitat == SHRUB_HEATH) {
-			return base * (SHRUB_HEATH_NOISE_MIN + SHRUB_HEATH_NOISE_SPAN * n);
+			return base * (SHRUB_HEATH_NOISE_MIN + SHRUB_HEATH_NOISE_SPAN * n) * shrub_clump_density(p);
 		}
-		return base * smoothstep(SHRUB_MEADOW_NOISE_FROM, SHRUB_MEADOW_NOISE_TO, n);
+		return base * smoothstep(SHRUB_MEADOW_NOISE_FROM, SHRUB_MEADOW_NOISE_TO, n) * shrub_clump_density(p);
+	}
+	if (kind_of_habitat == SHRUB_FIELD_EDGE || kind_of_habitat == SHRUB_FOREST_EDGE) {
+		return base * shrub_clump_density(p);
 	}
 	return base;
 }
@@ -373,8 +396,10 @@ bool shrub_at(
 	}
 	kind = shrub_pick_kind(kind_of_habitat, veg_unit(h, SHRUB_PART_KIND));
 	vec2 range = kind_heights[kind];
-	height = mix(range.x, range.y, veg_unit(h, SHRUB_PART_HEIGHT));
-	width = height * kind_width_share[kind] * (0.85 + 0.3 * veg_unit(h, SHRUB_PART_WIDTH));
+	float grown = pow(veg_unit(h, SHRUB_PART_HEIGHT), SHRUB_HEIGHT_SKEW)
+		* mix(SHRUB_CLUMP_SIZE_MIN, SHRUB_CLUMP_SIZE_MAX, shrub_clump_noise(p));
+	height = mix(range.x, range.y, clamp(grown, 0.0, 1.0));
+	width = height * kind_width_share[kind] * (SHRUB_WIDTH_MIN + SHRUB_WIDTH_SPAN * veg_unit(h, SHRUB_PART_WIDTH));
 	yaw = veg_unit(h, SHRUB_PART_YAW) * 6.2831853;
 	hue = (veg_unit(h, SHRUB_PART_HUE) * 2.0 - 1.0) * SHRUB_HUE_SHIFT;
 	value = mix(SHRUB_VALUE_MIN, SHRUB_VALUE_MAX, veg_unit(h, SHRUB_PART_VALUE));

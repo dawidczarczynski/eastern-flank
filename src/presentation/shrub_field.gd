@@ -89,6 +89,10 @@ const RULES_TEXTURES: Array[StringName] = [
 ]
 ## Shrub verify switch (with tools/screenshot.sh --windows): what the compute pass does.
 const VERIFY_ENV := "SHRUB_VERIFY"
+## The verify size report lists at most VERIFY_DETAILS shrubs whose drawn height or width differs
+## from the reference by more than VERIFY_TOLERANCE_M.
+const VERIFY_TOLERANCE_M := 0.01
+const VERIFY_DETAILS := 5
 
 static var _rules_block: Std430Block
 
@@ -372,6 +376,8 @@ func _setup_compacted() -> void:
 	_compacted.name_prefix = "ShrubsNear"
 	_compacted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_compacted.verify = verify
+	if verify:
+		_compacted.inspect = _verify_sizes
 	_compacted.setup(self, SHADER_CELLS, models, rules_block().size, _compacted_textures)
 	var impostor_material := _impostor_material.duplicate() as ShaderMaterial
 	impostor_material.shader = SHADER_IMPOSTOR_COMPACTED
@@ -386,6 +392,90 @@ func _setup_compacted() -> void:
 	_compacted_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_compacted_far.verify = verify
 	_compacted_far.setup(self, SHADER_CELLS, [impostor], rules_block().size, _compacted_textures)
+
+
+## SHRUB_VERIFY, render thread: the drawn near shrubs' heights and widths (metres) per kind, read
+## back from the compacted lists (TASK-246), against ShrubRules.cell_shrub for the same cells.
+func _verify_sizes(lists: Array) -> void:
+	print(verify_sizes_report(lists, _model_sizes, rules))
+
+
+## The report of _verify_sizes: per kind the count, the height range and quartiles, the width over
+## height range, and the largest height / width difference from the reference.
+static func verify_sizes_report(
+	lists: Array, sizes: PackedVector2Array, rules: ShrubRules
+) -> String:
+	var heights := {}
+	var forms := {}
+	var worst := {}
+	var unmatched := 0
+	var details := PackedStringArray()
+	for list in lists.size():
+		var bytes: PackedByteArray = lists[list]
+		var size := sizes[list] if list < sizes.size() else Vector2.ONE
+		for at in range(0, bytes.size(), CompactedScatterLayer.INSTANCE_BYTES):
+			var f := bytes.slice(at, at + CompactedScatterLayer.INSTANCE_BYTES).to_float32_array()
+			# Rows: (m00, m10, m20, x), (m01, m11, m21, y), (m02, m12, m22, z); columns are axes.
+			var sx := Vector3(f[0], f[4], f[8]).length()
+			var sy := Vector3(f[1], f[5], f[9]).length()
+			var kind := int(round(f[14]))
+			var height_m := sy * size.y * MapScale.metres_per_unit
+			var width_m := sx * size.x * MapScale.metres_per_unit
+			if not heights.has(kind):
+				heights[kind] = []
+				forms[kind] = []
+				worst[kind] = 0.0
+			heights[kind].append(height_m)
+			forms[kind].append(width_m / maxf(height_m, 1.0e-6))
+			var cell := Vector2i(floori(f[3] / rules.spacing), floori(f[11] / rules.spacing))
+			var ref := rules.cell_shrub(cell)
+			if ref.is_empty() or int(ref["kind"]) != kind:
+				unmatched += 1
+				continue
+			var diff := maxf(
+				absf(height_m - float(ref["height_m"])), absf(width_m - float(ref["width_m"]))
+			)
+			worst[kind] = maxf(worst[kind], diff)
+			if diff > VERIFY_TOLERANCE_M and details.size() < VERIFY_DETAILS:
+				details.append(
+					(
+						"  diff: cell %s list %d gpu %.3f x %.3f m, ref %.3f x %.3f m"
+						% [cell, list, height_m, width_m, ref["height_m"], ref["width_m"]]
+					)
+				)
+	var lines := PackedStringArray(["ShrubsNear sizes (GPU readback vs ShrubRules):"])
+	for kind: int in heights:
+		var h: Array = heights[kind]
+		var w: Array = forms[kind]
+		h.sort()
+		w.sort()
+		var n := h.size()
+		(
+			lines
+			. append(
+				(
+					(
+						"  kind %d: %d, height %.2f / %.2f / %.2f / %.2f / %.2f m, width/height %.2f-%.2f,"
+						+ " max diff %.4f m"
+					)
+					% [
+						kind,
+						n,
+						h[0],
+						h[n / 4],
+						h[n / 2],
+						h[3 * n / 4],
+						h[n - 1],
+						w[0],
+						w[n - 1],
+						worst[kind]
+					]
+				)
+			)
+		)
+	lines.append("  %d drawn shrubs without a matching reference cell" % unmatched)
+	lines.append_array(details)
+	return "\n".join(lines)
 
 
 ## The capacity of a compacted near list: every cell within the mesh range's band (`reach`, `band`

@@ -243,10 +243,67 @@ func test_the_kind_follows_the_habitat_and_heights_lie_in_the_kinds_range() -> v
 		assert_true(shrubs.size() > 40, "%s: %d shrubs" % [label, shrubs.size()])
 		assert_true(share >= float(entry[2]), "%s share %.2f" % [label, share])
 	# Every kind's range as the task gives it.
-	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.LOW_BUSH], Vector2(0.5, 1.0))
-	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.HAZEL], Vector2(1.5, 3.0))
-	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.JUNIPER], Vector2(0.8, 1.5))
-	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.WILLOW], Vector2(2.0, 3.0))
+	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.LOW_BUSH], Vector2(0.3, 1.2))
+	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.HAZEL], Vector2(1.2, 3.5))
+	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.JUNIPER], Vector2(0.6, 1.8))
+	assert_eq(ShrubRules.KIND_HEIGHT_M[ShrubRules.Kind.WILLOW], Vector2(1.5, 4.0))
+
+
+## TASK-246: shrubs differ clearly in size (mostly small, a few large) and in squat / tall form,
+## and the sizes of neighbours are alike more than the sizes of far shrubs (groups).
+func test_shrub_sizes_vary_widely_within_each_kind() -> void:
+	var by_kind := {}
+	for shrub in shrubs_in(_rules, Rect2(380.0, 50.0, 40.0, 1300.0)):
+		var kind: int = shrub["kind"]
+		if not by_kind.has(kind):
+			by_kind[kind] = []
+		by_kind[kind].append(shrub)
+	var checked := 0
+	for kind: int in by_kind:
+		var shrubs: Array = by_kind[kind]
+		if shrubs.size() < 60:
+			continue
+		checked += 1
+		var heights: Array[float] = []
+		var forms: Array[float] = []
+		for shrub: Dictionary in shrubs:
+			heights.append(shrub["height_m"])
+			forms.append(float(shrub["width_m"]) / float(shrub["height_m"]))
+		heights.sort()
+		forms.sort()
+		var n := heights.size()
+		var range_m: Vector2 = ShrubRules.KIND_HEIGHT_M[kind]
+		var span := range_m.y - range_m.x
+		var low: float = heights[n / 10]
+		var high: float = heights[n - 1 - n / 10]
+		assert_true(
+			high - low > 0.35 * span, "kind %d spread %.2f of %.2f m" % [kind, high - low, span]
+		)
+		assert_true(heights[n / 2] < range_m.x + 0.5 * span, "kind %d skews small" % kind)
+		assert_true(forms[n - 1 - n / 10] > 1.35 * forms[n / 10], "kind %d form varies" % kind)
+	assert_true(checked >= 1, "a kind with enough shrubs")
+
+
+func test_open_land_shrubs_stand_in_groups() -> void:
+	# Heath: the count per 20 m block (empty ones too) varies far more than for an even spread
+	# (a jittered grid gives variance <= mean; ~2.3 x the mean with the groups).
+	var area := HEATH_M.grow(-20.0)
+	var nx := int(area.size.x / 20.0)
+	var nz := int(area.size.y / 20.0)
+	var blocks := {}
+	var shrubs := shrubs_in(_rules, area)
+	for shrub in shrubs:
+		var p: Vector3 = shrub["position"]
+		var m := Vector2(p.x, p.z) * MapScale.metres_per_unit - area.position
+		var key := Vector2i(int(m.x / 20.0), int(m.y / 20.0))
+		blocks[key] = int(blocks.get(key, 0)) + 1
+	var mean := float(shrubs.size()) / float(nx * nz)
+	var sq := 0.0
+	for i in nx:
+		for j in nz:
+			sq += pow(float(blocks.get(Vector2i(i, j), 0)) - mean, 2.0)
+	var variance := sq / float(nx * nz)
+	assert_true(variance > 1.6 * mean, "clumped: variance %.2f, mean %.2f" % [variance, mean])
 
 
 func test_heights_are_metres_at_any_map_scale() -> void:
@@ -264,9 +321,10 @@ func test_heights_are_metres_at_any_map_scale() -> void:
 			continue
 		same += 1
 		var want: Dictionary = at_default[cell]
-		assert_true(absf(float(shrub["height_m"]) - float(want["height_m"])) < 1.0e-9, "metres")
+		# The group noise reads the float32 point: a few micrometres apart at another scale.
+		assert_true(absf(float(shrub["height_m"]) - float(want["height_m"])) < 1.0e-4, "metres")
 		assert_true(
-			absf(float(shrub["height"]) * 100.0 - float(want["height_m"])) < 1.0e-6, "units"
+			absf(float(shrub["height"]) * 100.0 - float(want["height_m"])) < 1.0e-4, "units"
 		)
 	assert_true(
 		same > at_default.size() / 2, "%d of %d cells keep their shrub" % [same, at_default.size()]
@@ -322,3 +380,49 @@ func test_crop_texels_block_only_where_the_cover_carries_parcels() -> void:
 	meadow.image.fill(Color(ShrubRules.PARCEL_MEADOW / 255.0, 0.0, 0.0))
 	var on_meadow := ShrubRules.new(_rules.masks, _flat, SEED, meadow, LookPreset.vegetation())
 	assert_eq(on_meadow.habitat_at(inside), ShrubRules.Habitat.MEADOW, "a meadow parcel is no crop")
+
+
+## TASK-246: the SHRUB_VERIFY readback decodes a drawn instance (rows of the transform, the kind in
+## custom.z) back to metres and finds it equal to the reference of its cell.
+func test_the_verify_report_decodes_drawn_sizes() -> void:
+	var shrub: Dictionary = shrubs_in(_rules, Rect2(380.0, 50.0, 40.0, 200.0))[0]
+	var size := Vector2(0.8, 1.6)
+	var sx: float = float(shrub["width"]) / size.x
+	var sy: float = float(shrub["height"]) / size.y
+	var yaw: float = shrub["yaw"]
+	var basis := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(sx, sy, sx))
+	var p: Vector3 = shrub["position"]
+	var floats := PackedFloat32Array(
+		[
+			basis.x.x,
+			basis.y.x,
+			basis.z.x,
+			p.x,
+			basis.x.y,
+			basis.y.y,
+			basis.z.y,
+			p.y,
+			basis.x.z,
+			basis.y.z,
+			basis.z.z,
+			p.z,
+			0.0,
+			1.0,
+			float(shrub["kind"]),
+			0.5,
+		]
+	)
+	var report := ShrubField.verify_sizes_report(
+		[floats.to_byte_array()], PackedVector2Array([size]), _rules
+	)
+	assert_true(report.contains("kind %d: 1," % shrub["kind"]), report)
+	assert_true(report.contains("max diff 0.0000 m"), report)
+	assert_true(report.contains("0 drawn shrubs without"), report)
+	# A shrub drawn 20 % too tall is listed.
+	floats[1] *= 1.2
+	floats[5] *= 1.2
+	floats[9] *= 1.2
+	report = ShrubField.verify_sizes_report(
+		[floats.to_byte_array()], PackedVector2Array([size]), _rules
+	)
+	assert_true(report.contains("  diff: cell"), report)

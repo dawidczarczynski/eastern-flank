@@ -160,6 +160,32 @@ func test_the_shrub_pass_declares_the_block_the_field_packs() -> void:
 	assert_eq(bytes.decode_float(block.offset(&"damage_depth_max")), 0.75)
 
 
+## TASK-246: the per-kind size tables reach the pass element by element (std430: vec2 stride 8,
+## float stride 4), in the order the shader declares them.
+func test_the_shrub_block_carries_every_kind_size() -> void:
+	var text := FileAccess.get_file_as_string(ShrubField.SHADER_CELLS)
+	var a := text.find("\tvec2 kind_heights[6];\n\tfloat kind_width_share[6];")
+	assert_true(a > 0, "the declaration")
+	var material := ShaderMaterial.new()
+	var heights := PackedVector2Array()
+	var widths := PackedFloat32Array()
+	for k in ShrubRules.KIND_COUNT:
+		heights.append(Vector2(0.1 + k, 0.2 + k))
+		widths.append(0.5 + k)
+	material.set_shader_parameter(&"kind_heights", heights)
+	material.set_shader_parameter(&"kind_width_share", widths)
+	var block := ShrubField.rules_block()
+	var bytes := block.pack_material(material, {})
+	var at := block.offset(&"kind_heights")
+	var width_at := block.offset(&"kind_width_share")
+	assert_eq(at % 8, 0, "vec2 aligned")
+	assert_eq(width_at, at + 8 * ShrubRules.KIND_COUNT, "no padding between the tables")
+	for k in ShrubRules.KIND_COUNT:
+		assert_true(absf(bytes.decode_float(at + 8 * k) - heights[k].x) < 1.0e-6, str(k))
+		assert_true(absf(bytes.decode_float(at + 8 * k + 4) - heights[k].y) < 1.0e-6, str(k))
+		assert_true(absf(bytes.decode_float(width_at + 4 * k) - widths[k]) < 1.0e-6, str(k))
+
+
 ## Every compute pass of a compacted layer compiles (glslang at import).
 func test_the_compute_passes_compile() -> void:
 	for path in [ForestFullTrees.SHADER_PATH, ShrubField.SHADER_CELLS, SAMPLE_SHADER]:

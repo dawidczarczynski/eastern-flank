@@ -9,6 +9,8 @@
 // (scatter_in_view: the frustum, its shadow swept away from the sun) is appended to the list of
 // its model (source species x variant), drawn by shrub_compacted.gdshader. The GDScript reference:
 // ShrubRules.cell_shrub (ShrubField.chunk_shrubs).
+// Godot imports a .glsl again only when its own text changes, not an include's: after a change of
+// shrub_rules.gdshaderinc, touch this header (TASK-246: the group noise on open land and forest edges, the size spread).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 

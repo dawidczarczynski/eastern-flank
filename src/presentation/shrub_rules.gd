@@ -48,6 +48,7 @@ const POINT_SALT := 0x5B01
 const VALUE_SALT := 0x5B02
 const NOISE_SALT := 0x5B03
 const VARIANT_SALT := 0x5B04
+const CLUMP_SALT := 0x5B05
 ## unit() parts of the value hash.
 const PART_CHANCE := 0
 const PART_KIND := 1
@@ -58,6 +59,23 @@ const PART_HUE := 5
 const PART_VALUE := 6
 const PART_PHASE := 7
 const JITTER := 0.8
+## Groups (TASK-246): a second, finer value noise (wavelength = CLUMP_WAVELENGTH_SHARE x the scrub
+## noise, ~12 m) gathers the open-land shrubs (heath, meadow, field and forest edge) into small
+## groups (chance x CLUMP_DENSITY x smoothstep(CLUMP_FROM, CLUMP_TO, noise): mean ~1, ~40 % of
+## the land empty) and sets the size of a group: the height position is pow(unit, HEIGHT_SKEW)
+## (mostly small, a few large) x lerp(CLUMP_SIZE_MIN, CLUMP_SIZE_MAX, noise), clamped to the
+## kind's range.
+const CLUMP_WAVELENGTH_SHARE := 0.25
+const CLUMP_FROM := 0.45
+const CLUMP_TO := 0.65
+const CLUMP_DENSITY := 2.4
+const CLUMP_SIZE_MIN := 0.5
+const CLUMP_SIZE_MAX := 1.5
+const HEIGHT_SKEW := 1.7
+## Squash / stretch: the crown width of a shrub is its height x the kind's share x
+## (WIDTH_MIN + WIDTH_SPAN x unit).
+const WIDTH_MIN := 0.7
+const WIDTH_SPAN := 0.6
 ## Blurred forest stand (0-255): from EDGE_FROM to below EDGE_TO a forest edge or clearing, from
 ## EDGE_TO on the forest interior (no shrubs).
 const EDGE_FROM := 8
@@ -117,15 +135,16 @@ const TREE_SHARES: Array[Vector2] = [
 ]
 ## Height range (metres) per Kind.
 const KIND_HEIGHT_M: Array[Vector2] = [
-	Vector2(0.5, 1.0),
-	Vector2(1.5, 3.0),
-	Vector2(0.8, 1.5),
-	Vector2(2.0, 3.0),
-	Vector2(7.0, 12.0),
-	Vector2(5.0, 9.0)
+	Vector2(0.3, 1.2),
+	Vector2(1.2, 3.5),
+	Vector2(0.6, 1.8),
+	Vector2(1.5, 4.0),
+	Vector2(6.0, 13.0),
+	Vector2(4.0, 10.0)
 ]
-## Crown width over height per Kind (x 0.85-1.15 per shrub): spreading low bushes, upright
-## hazels, columnar junipers, broad willows, rounded alders, spreading tall willows.
+## Crown width over height per Kind (x WIDTH_MIN..WIDTH_MIN + WIDTH_SPAN per shrub): spreading
+## low bushes, upright hazels, columnar junipers, broad willows, rounded alders, spreading tall
+## willows.
 const KIND_WIDTH_SHARE: Array[float] = [1.3, 0.85, 0.42, 1.15, 0.6, 0.85]
 ## The model (TreeMeshes species) each Kind is drawn with, and its index in SOURCES.
 const SOURCES: Array[StringName] = [&"undergrowth", &"shrub", &"spruce", &"alder"]
@@ -304,9 +323,22 @@ func chance(habitat: Habitat, p: Vector2) -> float:
 	if habitat == Habitat.HEATH or habitat == Habitat.MEADOW:
 		var n := VegetationHash.value_noise(_seed, p.x, p.y, _noise_wavelength, NOISE_SALT)
 		if habitat == Habitat.HEATH:
-			return base * (HEATH_NOISE_MIN + HEATH_NOISE_SPAN * n)
-		return base * smoothstep(MEADOW_NOISE_FROM, MEADOW_NOISE_TO, n)
+			return base * (HEATH_NOISE_MIN + HEATH_NOISE_SPAN * n) * _clump_density(p)
+		return base * smoothstep(MEADOW_NOISE_FROM, MEADOW_NOISE_TO, n) * _clump_density(p)
+	if habitat == Habitat.FIELD_EDGE or habitat == Habitat.FOREST_EDGE:
+		return base * _clump_density(p)
 	return base
+
+
+## The group noise at p (0-1), see CLUMP_WAVELENGTH_SHARE.
+func clump_noise(p: Vector2) -> float:
+	return VegetationHash.value_noise(
+		_seed, p.x, p.y, _noise_wavelength * CLUMP_WAVELENGTH_SHARE, CLUMP_SALT
+	)
+
+
+func _clump_density(p: Vector2) -> float:
+	return CLUMP_DENSITY * smoothstep(CLUMP_FROM, CLUMP_TO, clump_noise(p))
 
 
 ## The shrub of a grid cell, {} when it holds none: {cell, position (world, y: lattice height),
@@ -327,9 +359,15 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 		return {}
 	var kind := pick_kind(habitat, VegetationHash.unit(h, PART_KIND))
 	var range_m: Vector2 = KIND_HEIGHT_M[kind]
-	var height_m := lerpf(range_m.x, range_m.y, VegetationHash.unit(h, PART_HEIGHT))
+	var grown := (
+		pow(VegetationHash.unit(h, PART_HEIGHT), HEIGHT_SKEW)
+		* lerpf(CLUMP_SIZE_MIN, CLUMP_SIZE_MAX, clump_noise(p))
+	)
+	var height_m := lerpf(range_m.x, range_m.y, clampf(grown, 0.0, 1.0))
 	var width_m := (
-		height_m * KIND_WIDTH_SHARE[kind] * (0.85 + 0.3 * VegetationHash.unit(h, PART_WIDTH))
+		height_m
+		* KIND_WIDTH_SHARE[kind]
+		* (WIDTH_MIN + WIDTH_SPAN * VegetationHash.unit(h, PART_WIDTH))
 	)
 	return {
 		"cell": cell,

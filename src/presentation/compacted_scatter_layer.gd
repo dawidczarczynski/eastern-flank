@@ -64,6 +64,9 @@ var cast_shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 var layers := 1
 ## Debug output (the owner's verify switch): what the pass produced now and then.
 var verify := false
+## Verify mode, render thread: called with the drawn items of every list (Array of PackedByteArray,
+## INSTANCE_BYTES each: the transform's three rows, then the custom data) at each report.
+var inspect := Callable()
 
 var _shader_path := ""
 var _nodes: Array[MultiMeshInstance3D] = []
@@ -337,7 +340,7 @@ func _run(
 		)
 	rd.buffer_get_data_async(_counts_buffer, _got_counts.bind(generation, seq), 0, COUNTS_BYTES)
 	_frames += 1
-	if verify and (_frames == 20 or _frames % 240 == 0):
+	if verify and ((_frames < 100 and inspect.is_valid()) or _frames == 20 or _frames % 240 == 0):
 		_report(rd)
 
 
@@ -376,6 +379,18 @@ func _report(rd: RenderingDevice) -> void:
 			% [name_prefix, sum, overflow, _total, halves, _seq, _jumps, not _counts.is_empty()]
 		)
 	)
+	if inspect.is_valid():
+		var lists: Array = []
+		for m in _capacity.size():
+			var n := mini(counts[m], _capacity[m])
+			lists.append(
+				(
+					rd.buffer_get_data(_out_buffer, _first[m] * INSTANCE_BYTES, n * INSTANCE_BYTES)
+					if n > 0
+					else PackedByteArray()
+				)
+			)
+		inspect.call(lists)
 
 
 ## Render thread: the shader and the pipeline (once; setup asks for it so the driver's compile of
