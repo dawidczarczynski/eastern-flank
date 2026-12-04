@@ -43,3 +43,6 @@ docs/design/units/units/*/*.webp
 
 # Reference GLBs (Meshy, TASK-179) stay out of git
 docs/design/units/units/*/reference.glb
+
+# Green-tree stamp (tools/check.sh)
+.check-stamp

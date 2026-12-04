@@ -1,8 +1,9 @@
 extends SceneTree
 ## Headless test runner. Usually run via tools/test.sh.
-## Env: TEST_FAST=1 skips the tests of tests/slow_tests.txt; TEST_TIMES=1 also prints
-## "  TIME <ms> <label>" per test; TEST_SHARD="i/n" runs only a balanced share of the test files
-## (tests/shard_weights.json; tools/test.sh runs the shards in parallel).
+## Env: TEST_FAST=1 skips the tests of tests/slow_tests.txt, except those of the files named in
+## TEST_SLOW_FILES (comma-separated "test_x.gd", tools/check.sh passes the changed ones);
+## TEST_TIMES=1 also prints "  TIME <ms> <label>" per test; TEST_SHARD="i/n" runs only a balanced
+## share of the test files (tests/shard_weights.json; tools/test.sh runs the shards in parallel).
 ## Manually: godot --headless --path . --script res://tests/run_tests.gd -- [filter]
 ## The filter matches a substring of "file.gd:test_name".
 
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	# --fast (TEST_FAST=1) leaves out the tests of tests/slow_tests.txt, unless a filter picks tests.
 	var skip_slow := OS.get_environment("TEST_FAST") != "" and filter == ""
 	var slow_tests := FileAccess.get_file_as_string("res://tests/slow_tests.txt").split("\n")
+	var slow_files := OS.get_environment("TEST_SLOW_FILES").split(",", false)
 	var skipped := 0
 
 	for dir_path: String in TEST_DIRS:
@@ -41,7 +43,7 @@ func _initialize() -> void:
 					continue
 				seen[method_name] = true
 				var label := "%s:%s" % [path.get_file(), method_name]
-				if skip_slow and slow_tests.has(label):
+				if skip_slow and slow_tests.has(label) and not slow_files.has(path.get_file()):
 					skipped += 1
 				elif filter == "" or label.contains(filter):
 					methods.append(method_name)

@@ -4,7 +4,7 @@ Vision: docs/VISION.md · Game design: docs/GDD.md · Player manual: docs/MANUAL
 
 ## Commands
 
-- `tools/check.sh [--full]` – lint + tests without the 8 slow ones (tests/slow_tests.txt, ~3 min); `--full` runs all (~4 min). **Run it before reporting that a task is done; use `--full` when the task touches `src/ai/`, the operational AI / match runners, balance data or operational routes.**
+- `tools/check.sh [--full] [--force]` – lint + tests without the slow ones (tests/slow_tests.txt, tests of 8 s or more; the slow tests of test files belonging to changed `.gd` files still run), ~4 min; `--full` runs all. **Run it once before reporting that a task is done** – not after every edit (iterate with `tools/test.sh <filter>`); use `--full` when the task touches `src/ai/`, the operational AI / match runners, balance data or operational routes. A green run stamps the tree: rerunning on an unchanged tree returns at once (`--force` reruns). Every green run updates `tests/shard_weights.json` / `tests/slow_tests.txt` from the measured times – commit them with the task. Keep unit tests under ~2 s: a heavier test only runs with `--full`.
 - `tools/test.sh [--fast] [--verbose] [filter]` – headless tests only (`--fast` skips tests/slow_tests.txt; a filter always runs the matching tests) (e.g. `tools/test.sh test_commands`); prints only failures and the summary, full log in `.test.log`
 - `tools/lint.sh [--fix|--all]` – gdformat + gdlint; checks only files changed since their last clean run (stamps in `.lint-cache`) in parallel, `--all` rechecks everything
 - `tools/backlog.py [--fix]` – checks/fixes `blocked`/`ready` in docs/tasks/BACKLOG.md against dependencies, and that each row's status equals its task file's Status line; run after any status change

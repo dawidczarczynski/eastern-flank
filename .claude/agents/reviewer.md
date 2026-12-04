@@ -10,7 +10,7 @@ You review the changes (`git diff` plus new files from `git status`) against the
 Keep your context small: start from `git diff --stat` and `git status --short`, read diffs per file, read docs only by section (`tools/doc.py architecture "<heading>"`), and pipe check output through `tail -40`.
 
 Checklist:
-1. `tools/check.sh` passes – run it yourself unless the orchestrator told you it already passed on the current tree.
+1. `tools/check.sh` passes – run it yourself unless the orchestrator told you it already passed on the current tree (on an unchanged tree it returns at once with `already green`).
 2. `src/core/` and `src/ai/` don't reference `Node`, scenes, `Input`, `get_tree`, `await` (check with grep).
 3. Every state change goes through a `Command`; the view doesn't modify `GameState`.
 4. Every acceptance criterion in the task has a matching test; tests check behaviour, not implementation.
