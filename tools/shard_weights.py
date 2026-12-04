@@ -6,7 +6,8 @@ Usage: TEST_TIMES=1 tools/test.sh --verbose >/dev/null; tools/shard_weights.py  
        tools/shard_weights.py log1 log2 ...   (several logs, e.g. one per shard)
        tools/shard_weights.py --update [log ...]   (merge instead of rewrite; tools/check.sh runs it after every
            green run, so the files never go stale: new and much changed files get their weight, new tests of
-           8 s or more join slow_tests.txt, entries of deleted files / tests go; tests the log does not
+           8 s or more join slow_tests.txt, listed ones measured under 4 s leave it, entries of deleted
+           files / tests go; tests the log does not
            contain - the slow ones a --fast run skips - keep their entries)
 """
 import json
@@ -23,22 +24,25 @@ TEST_DIRS = ["tests/unit", "tests/integration"]
 # (timing noise would otherwise rewrite the file on every run).
 DRIFT_SHARE = 0.5
 DRIFT_MS = 1000
+# --update takes a listed slow test off the list once it measures under this (half the limit, so a
+# test near the limit doesn't flip between the lists).
+FAST_AGAIN_MS = SLOW_MS // 2
 TIME_RE = re.compile(r"\s+TIME (\d+) ((test_\w+\.gd):(\w+))")
 
 
 def parse(lines, slow_listed=frozenset()):
     """(all, fast, slow, seen) from TIME lines: ms per file with every test, ms per file without the
-    slow ones (listed or measured), the labels of tests of SLOW_MS or more, the labels measured."""
+    slow ones (listed or measured), the labels of tests of SLOW_MS or more, label -> ms measured."""
     weights = defaultdict(int)
     fast_weights = defaultdict(int)
     slow = set()
-    seen = set()
+    seen = {}
     for line in lines:
         m = TIME_RE.match(line)
         if not m:
             continue
         ms, label, file, method = int(m.group(1)), m.group(2), m.group(3), m.group(4)
-        seen.add(label)
+        seen[label] = ms
         weights[file] += ms
         fast_weights[file] += 0  # every measured file gets a fast column, even an all-slow one
         if method != "before_all" and (ms >= SLOW_MS or label in slow_listed):
@@ -64,6 +68,13 @@ def merge(old_weights, old_slow, measured, test_exists, file_exists):
     for label in sorted(new_slow - slow):
         notes.append(f"slow list: added {label}")
     slow |= new_slow
+    for label in sorted(slow):
+        if seen.get(label, SLOW_MS) < FAST_AGAIN_MS:
+            slow.discard(label)
+            notes.append(f"slow list: removed {label} ({seen[label]} ms)")
+            # Its time belongs in the fast column again.
+            file = label.split(":", 1)[0]
+            weights_fast[file] = weights_fast.get(file, 0) + seen[label]
     weights = {f: list(pair) for f, pair in old_weights.items() if file_exists(f)}
     for f in sorted(set(old_weights) - set(weights)):
         notes.append(f"weights: dropped {f} (no such file)")
@@ -137,9 +148,9 @@ def main(argv):
     added = sum(1 for n in notes if n.startswith("slow list: added"))
     print(f"shard weights: {len(notes)} change(s) written to {WEIGHTS} / {SLOW} - commit them with the task")
     if added:
-        print(f"   {added} new test(s) of {SLOW_MS // 1000} s or more now run only with --full:")
+        print(f"   {added} new test(s) of {SLOW_MS // 1000} s or more now run only with --full (make them lighter):")
     for note in notes:
-        if note.startswith("slow list: added"):
+        if note.startswith("slow list: "):
             print("   " + note)
 
 

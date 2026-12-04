@@ -30,7 +30,9 @@ fi
 "$GODOT" --headless --path . --import >/dev/null 2>&1
 
 # Without a filter the test files are split over parallel Godot processes (TEST_SHARD=i/n, see
-# tests/run_tests.gd); JOBS overrides the process count (default: min(cores, 4)).
+# tests/run_tests.gd); JOBS overrides the process count (default: min(cores, 4)). The wall-clock budget
+# tests (tests/timing_tests.txt) are left out of the shards and run afterwards in one process on its own,
+# so the parallel shards (and their CPU load) can't push them over their budgets.
 jobs="${JOBS:-$(nproc 2>/dev/null || echo 1)}"
 ((jobs > 4)) && jobs=4
 if (($# > 0)) || ((jobs < 2)); then
@@ -44,13 +46,14 @@ else
 	shard_dir=$(mktemp -d)
 	pids=()
 	for ((i = 0; i < jobs; i++)); do
-		TEST_SHARD="$i/$jobs" "$GODOT" --headless --path . --script res://tests/run_tests.gd >"$shard_dir/$i.log" 2>&1 &
+		TEST_TIMING=skip TEST_SHARD="$i/$jobs" "$GODOT" --headless --path . --script res://tests/run_tests.gd >"$shard_dir/$i.log" 2>&1 &
 		pids+=($!)
 	done
 	status=0
 	for pid in "${pids[@]}"; do
 		wait "$pid" || status=1
 	done
+	TEST_TIMING=only "$GODOT" --headless --path . --script res://tests/run_tests.gd >"$shard_dir/timing.log" 2>&1 || status=1
 	output=$(cat "$shard_dir"/*.log)
 	# Merge the per-shard summaries into one line.
 	total=$(grep -hoE "^[0-9]+ tests" "$shard_dir"/*.log | awk '{s+=$1} END{print s+0}')

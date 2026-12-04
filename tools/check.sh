@@ -64,8 +64,28 @@ changed_test_files() {
 	return 0
 }
 
+# The Python tool tests (one core, ~40 s) run in the background while Godot imports and tests.
+tool_tests() {
+	local failed=0 suite
+	for suite in "tools/unit_catalog:test_*.py" "tools/backlog_view:test_*.py" "tools/devtools:test_*.py" \
+		"tools:test_perf_history.py" "tools:test_task_cost.py" "tools:test_usage_forecast.py" \
+		"tools:test_import_map.py" "tools:test_shard_weights.py"; do
+		if ! out=$(python3 -m unittest discover -s "${suite%%:*}" -p "${suite#*:}" 2>&1); then
+			echo "FAILED: tool tests ${suite%%:*} ${suite#*:}"
+			tail -30 <<<"$out"
+			failed=1
+		fi
+	done
+	return $failed
+}
+tool_log=$(mktemp)
+tool_tests >"$tool_log" 2>&1 &
+tool_pid=$!
+trap 'kill $tool_pid 2>/dev/null || true; rm -f "$tool_log"' EXIT
+
 step "lint" tools/lint.sh
 step "code map" python3 tools/codemap.py
+step "backlog statuses" python3 tools/backlog.py
 export TEST_TIMES=1 # TIME lines in .test.log for the weights update below
 # Default: without the slow tests (tests/slow_tests.txt) except those of changed files; --full runs all.
 if [[ $mode == full ]]; then
@@ -77,14 +97,11 @@ else
 	step "tests (fast)" tools/test.sh --fast
 fi
 python3 tools/shard_weights.py --update .test.log
-step "backlog statuses" python3 tools/backlog.py
-step "catalog tests" python3 -m unittest discover -s tools/unit_catalog -p 'test_*.py'
-step "backlog viewer tests" python3 -m unittest discover -s tools/backlog_view -p 'test_*.py'
-step "devtools hub tests" python3 -m unittest discover -s tools/devtools -p 'test_*.py'
-step "perf history tests" python3 -m unittest discover -s tools -p 'test_perf_history.py'
-step "task cost tests" python3 -m unittest discover -s tools -p 'test_task_cost.py'
-step "usage forecast tests" python3 -m unittest discover -s tools -p 'test_usage_forecast.py'
-step "map import tests" python3 -m unittest discover -s tools -p 'test_import_map.py'
-step "shard weights tests" python3 -m unittest discover -s tools -p 'test_shard_weights.py'
+echo "== tool tests =="
+if ! wait $tool_pid; then
+	cat "$tool_log"
+	exit 1
+fi
+echo "   (all passed)"
 echo "$mode $(tree_hash)" >"$STAMP"
 echo "== OK =="

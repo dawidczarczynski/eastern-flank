@@ -68,6 +68,20 @@ class ShardWeightsTest(unittest.TestCase):
         self.assertEqual(weights, {"test_a.gd": [7000, 0]})
         self.assertEqual(slow, {"test_a.gd:test_big"})
 
+    def test_a_listed_slow_test_that_got_fast_leaves_the_list(self):
+        weights, slow, notes = _merge(
+            {"test_a.gd": [60000, 100]},
+            {"test_a.gd:test_big"},
+            _log((100, "test_a.gd:test_small"), (2000, "test_a.gd:test_big")),
+        )
+        self.assertEqual(slow, set())
+        self.assertEqual(weights, {"test_a.gd": [2100, 2100]})
+        self.assertIn("slow list: removed test_a.gd:test_big (2000 ms)", notes)
+
+    def test_a_listed_slow_test_between_half_and_the_limit_stays(self):
+        _, slow, _ = _merge({}, {"test_a.gd:test_big"}, _log((5000, "test_a.gd:test_big")))
+        self.assertEqual(slow, {"test_a.gd:test_big"})
+
     def test_deleted_files_and_tests_are_dropped(self):
         weights, slow, notes = _merge(
             {"test_gone.gd": [10, 10], "test_a.gd": [10, 10]},

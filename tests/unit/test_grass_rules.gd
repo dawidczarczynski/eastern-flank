@@ -12,6 +12,9 @@ const SEED := 20240518
 const MEADOW_M := Rect2(1100.0, 1150.0, 300.0, 300.0)
 ## The river's banks, west of the river (BANK habitat, reeds).
 const BANK_M := Rect2(1700.0, 100.0, 100.0, 800.0)
+## 10 m squares every 50 m: how the tests sample large areas (sampled()).
+const SQUARE := Vector2(10.0, 10.0)
+const EVERY_50 := Vector2(50.0, 50.0)
 ## (cell, kind, x, z, vertical multiplier, scale, yaw, tint) of five cells (muted_summer meadow,
 ## flat lattice at 1.0): a nettle on the forest edge, a flower, a bank reed, a dry stalk and a tall
 ## clump on the meadow.
@@ -99,6 +102,39 @@ static func clumps_in(rules: GrassRules, metres: Rect2) -> Array[Dictionary]:
 	return rules.plan_rect(Shrub.rect_u(metres))
 
 
+## The clumps of `window`-sized rects every `step` (metres) over `metres`, clipped to it: the same
+## spread over the area as clumps_in at a fraction of the cost (a hectare is ~2 s of GDScript).
+static func sampled(
+	rules: GrassRules, metres: Rect2, window: Vector2, step: Vector2
+) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for rect in _windows(metres, window, step):
+		result.append_array(clumps_in(rules, rect))
+	return result
+
+
+## The area (m²) sampled() covers.
+static func sampled_area(metres: Rect2, window: Vector2, step: Vector2) -> float:
+	var area := 0.0
+	for rect in _windows(metres, window, step):
+		area += rect.get_area()
+	return area
+
+
+static func _windows(metres: Rect2, window: Vector2, step: Vector2) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	var z := metres.position.y
+	while z < metres.end.y:
+		var x := metres.position.x
+		while x < metres.end.x:
+			var rect := Rect2(Vector2(x, z), window).intersection(metres)
+			if rect.has_area():
+				result.append(rect)
+			x += step.x
+		z += step.y
+	return result
+
+
 static func per_100_m2(count: int, metres: Rect2) -> float:
 	return count / (metres.get_area() / 100.0)
 
@@ -144,10 +180,14 @@ func test_five_cells_are_fixed_to_literals() -> void:
 
 
 func test_nothing_grows_on_ribbons_bridges_buildings_or_crop_interiors_but_on_balks() -> void:
-	for clump in clumps_in(_rules, Rect2(Shrub.RIVER_X_M - 60.0, 0.0, 120.0, 2000.0)):
+	# Strips across the river every 250 m and across the road every 150 m of their length.
+	var river := Rect2(Shrub.RIVER_X_M - 60.0, 0.0, 120.0, 2000.0)
+	var across_river := sampled(_rules, river, Vector2(120.0, 5.0), Vector2(120.0, 250.0))
+	for clump in across_river:
 		var p: Vector3 = clump["position"]
 		assert_true(absf(p.x * MapScale.metres_per_unit - Shrub.RIVER_X_M) > Shrub.RIVER_HALF_M)
-	var road := clumps_in(_rules, Rect2(450.0, Shrub.ROAD_Z_M - 30.0, 1500.0, 60.0))
+	var road_m := Rect2(450.0, Shrub.ROAD_Z_M - 30.0, 1500.0, 60.0)
+	var road := sampled(_rules, road_m, Vector2(5.0, 60.0), Vector2(150.0, 60.0))
 	for clump in road:
 		var p: Vector3 = clump["position"]
 		assert_true(absf(p.z * MapScale.metres_per_unit - Shrub.ROAD_Z_M) > Shrub.ROAD_HALF_M)
@@ -158,17 +198,25 @@ func test_nothing_grows_on_ribbons_bridges_buildings_or_crop_interiors_but_on_ba
 		var off_road := absf(p.z - Shrub.ROAD_Z_M) > Shrub.ROAD_HALF_M
 		var off_river := absf(p.x - Shrub.RIVER_X_M) > Shrub.RIVER_HALF_M
 		assert_true(off_road and off_river, "nothing on the bridge: %s" % p)
-	assert_eq(clumps_in(_rules, Shrub.URBAN_M.grow(-25.0)).size(), 0, "no clump on built-up land")
-	assert_eq(clumps_in(_rules, Rect2(700.0, 200.0, 300.0, 600.0)).size(), 0, "no crop interior")
+	var urban := sampled(_rules, Shrub.URBAN_M.grow(-25.0), SQUARE, EVERY_50)
+	assert_eq(urban.size(), 0, "no clump on built-up land")
+	var crop := sampled(_rules, Rect2(700.0, 200.0, 300.0, 600.0), SQUARE, EVERY_50)
+	assert_eq(crop.size(), 0, "no crop interior")
 	# The balk between the two parcels and the western strip carry grass.
-	var balk := Rect2(Shrub.BALK_X_M.x, 150.0, Shrub.BALK_X_M.y - Shrub.BALK_X_M.x, 700.0)
-	assert_true(clumps_in(_rules, balk).size() > 500, "grass on the balk")
-	assert_true(clumps_in(_rules, Rect2(600.0, 150.0, 3.0, 700.0)).size() > 100, "and the edge")
-	assert_eq(clumps_in(_rules, Rect2(20.0, 20.0, 330.0, 1900.0)).size(), 0, "no forest interior")
+	var balk_m := Rect2(Shrub.BALK_X_M.x, 150.0, Shrub.BALK_X_M.y - Shrub.BALK_X_M.x, 700.0)
+	var balk := sampled(_rules, balk_m, Vector2(10.0, 20.0), Vector2(10.0, 100.0))
+	assert_true(balk.size() > 500, "grass on the balk: %d" % balk.size())
+	var edge := sampled(
+		_rules, Rect2(600.0, 150.0, 3.0, 700.0), Vector2(3.0, 20.0), Vector2(3.0, 100.0)
+	)
+	assert_true(edge.size() > 100, "and the edge: %d" % edge.size())
+	var forest := sampled(_rules, Rect2(20.0, 20.0, 330.0, 1900.0), SQUARE, Vector2(100.0, 100.0))
+	assert_eq(forest.size(), 0, "no forest interior")
 
 
 func test_density_is_100_to_300_clumps_per_100_m2_on_grass_ground() -> void:
-	var meadow := per_100_m2(clumps_in(_rules, MEADOW_M).size(), MEADOW_M)
+	var area := sampled_area(MEADOW_M, SQUARE, EVERY_50)
+	var meadow := sampled(_rules, MEADOW_M, SQUARE, EVERY_50).size() / (area / 100.0)
 	assert_true(meadow >= 100.0 and meadow <= 300.0, "%.0f clumps per 100 m² of meadow" % meadow)
 	# Every habitat that carries grass stays above the lower bound before the bare patches.
 	for habitat in ShrubRules.Habitat.size():
@@ -178,26 +226,25 @@ func test_density_is_100_to_300_clumps_per_100_m2_on_grass_ground() -> void:
 	# The same density at another map scale (metres, not units).
 	MapScale.metres_per_unit = 100.0
 	var other := make_rules(SEED, Shrub._flat)
-	var rect := Shrub.rect_u(MEADOW_M)
-	var at_100 := per_100_m2(other.plan_rect(rect).size(), MEADOW_M)
+	var at_100 := sampled(other, MEADOW_M, SQUARE, EVERY_50).size() / (area / 100.0)
 	assert_true(
 		absf(at_100 - meadow) < meadow * 0.1, "%.0f vs %.0f at 100 m per unit" % [at_100, meadow]
 	)
 
 
 func test_no_clump_in_water_on_the_shore_or_on_steep_ground() -> void:
-	var rect := MEADOW_M
 	var water := make_rules(SEED, func(_x: float, _z: float) -> float: return 0.0)
-	assert_eq(clumps_in(water, rect).size(), 0, "no clump at the water level")
+	assert_eq(sampled(water, MEADOW_M, SQUARE, EVERY_50).size(), 0, "no clump at the water level")
 	var shore := make_rules(
 		SEED, func(_x: float, _z: float) -> float: return GrassPlanner.SHORE_BAND * 0.5
 	)
-	assert_eq(clumps_in(shore, rect).size(), 0, "none on the shore band")
+	assert_eq(sampled(shore, MEADOW_M, SQUARE, EVERY_50).size(), 0, "none on the shore band")
 	# Rise per unit: 0.3 is grass, 0.8 is rock (GrassPlanner.MAX_SLOPE 0.5).
 	var gentle := make_rules(SEED, func(x: float, _z: float) -> float: return 1.0 + 0.3 * x)
 	var steep := make_rules(SEED, func(x: float, _z: float) -> float: return 1.0 + 0.8 * x)
-	assert_true(clumps_in(gentle, rect).size() > 10000, "grass on a gentle slope")
-	assert_eq(clumps_in(steep, rect).size(), 0, "bare on a steep slope")
+	var on_gentle := sampled(gentle, MEADOW_M, SQUARE, EVERY_50).size()
+	assert_true(on_gentle > 2000, "grass on a gentle slope: %d" % on_gentle)
+	assert_eq(sampled(steep, MEADOW_M, SQUARE, EVERY_50).size(), 0, "bare on a steep slope")
 	assert_true(absf(gentle.lattice_slope(Vector2(7.0, 8.0)) - 0.3) < 1.0e-4)
 
 
@@ -206,13 +253,14 @@ func test_kinds_and_heights_follow_the_old_ranges() -> void:
 	var kinds := {}
 	var lo := INF
 	var hi := 0.0
-	for rect: Rect2 in [
-		MEADOW_M,
-		Rect2(1100.0, 1550.0, 600.0, 150.0),
-		Rect2(560.0, 1000.0, 600.0, 100.0),
-		Rect2(380.0, 100.0, 40.0, 800.0)
+	# [area, window, step] (metres): the last one a strip across the forest edge every 50 m.
+	for sample: Array in [
+		[MEADOW_M, SQUARE, EVERY_50],
+		[Rect2(1100.0, 1550.0, 600.0, 150.0), SQUARE, EVERY_50],
+		[Rect2(560.0, 1000.0, 600.0, 100.0), SQUARE, EVERY_50],
+		[Rect2(380.0, 100.0, 40.0, 800.0), Vector2(40.0, 5.0), EVERY_50]
 	]:
-		for clump in clumps_in(_rules, rect):
+		for clump in sampled(_rules, sample[0], sample[1], sample[2]):
 			var kind: int = clump["kind"]
 			kinds[kind] = kinds.get(kind, 0) + 1
 			var h: float = clump["height"]
@@ -256,14 +304,17 @@ func test_reeds_grow_on_banks_and_nowhere_else_with_the_old_share() -> void:
 	var meadow := LookPreset.meadow()
 	var reeds := 0
 	var on_bank := 0
-	for clump in clumps_in(_rules, Rect2(1000.0, 100.0, 800.0, 800.0)):
+	# 10 m squares every 100 m over the land west of the river, strips across the banks every 50 m.
+	var land := sampled(_rules, Rect2(1000.0, 100.0, 800.0, 800.0), SQUARE, Vector2(100.0, 100.0))
+	var banks := sampled(_rules, BANK_M, Vector2(100.0, 5.0), Vector2(100.0, 50.0))
+	for clump in land + banks:
 		var is_reed: bool = clump["kind"] == GrassRules.Kind.REED
 		if clump["habitat"] == ShrubRules.Habitat.BANK:
 			on_bank += 1
 			reeds += 1 if is_reed else 0
 		else:
 			assert_false(is_reed, "no reed off the banks")
-	assert_true(on_bank > 5000, "%d bank clumps" % on_bank)
+	assert_true(on_bank > 1000, "%d bank clumps" % on_bank)
 	var share := float(reeds) / on_bank
 	assert_true(
 		absf(share - float(meadow["bank_reeds"])) < 0.2 * float(meadow["bank_reeds"]),
@@ -282,8 +333,8 @@ func test_the_far_band_kind_mix_equals_the_near_bands() -> void:
 	)
 	assert_true(far.spacing > _rules.spacing * 2.0, "a coarser grid")
 	var rect := Rect2(1000.0, 1050.0, 500.0, 500.0)
-	var near_shares := _kind_shares(clumps_in(_rules, rect))
-	var far_shares := _kind_shares(clumps_in(far, rect))
+	var near_shares := _kind_shares(sampled(_rules, rect, SQUARE, EVERY_50))
+	var far_shares := _kind_shares(sampled(far, rect, SQUARE, EVERY_50))
 	for kind: int in near_shares:
 		assert_true(
 			absf(float(near_shares[kind]) - float(far_shares.get(kind, 0.0))) < 0.05,
@@ -302,16 +353,11 @@ static func _kind_shares(clumps: Array[Dictionary]) -> Dictionary:
 func test_the_flower_share_matches_the_old_planner_within_20_percent() -> void:
 	var meadow := LookPreset.meadow()
 	# The old planner: flower candidates per clump candidate = flower_density / PLAINS_DENSITY,
-	# accepted by the cluster noise. Over a 1 ha window the expectation is the sum over its cells.
-	var best := 0.0
-	var window := Rect2()
-	for k in 6:
-		var w := Rect2(1100.0 + 50.0 * k, 1150.0 + 40.0 * (k % 3), 100.0, 100.0)
-		var expected := _expected_flowers(w)
-		if expected > best:
-			best = expected
-			window = w
-	assert_true(best > 100.0, "%.0f flowers expected in a 1 ha window" % best)
+	# accepted by the cluster noise. Over a window the expectation is the sum over its cells; this
+	# quarter hectare of the meadow is flower-rich (~850 expected).
+	var window := Rect2(1350.0, 1230.0, 50.0, 50.0)
+	var best := _expected_flowers(window)
+	assert_true(best > 100.0, "%.0f flowers expected in a quarter hectare" % best)
 	var count := 0
 	for clump in clumps_in(_rules, window):
 		count += 1 if clump["kind"] == GrassRules.Kind.FLOWER else 0

@@ -2,6 +2,10 @@ extends SceneTree
 ## Headless test runner. Usually run via tools/test.sh.
 ## Env: TEST_FAST=1 skips the tests of tests/slow_tests.txt, except those of the files named in
 ## TEST_SLOW_FILES (comma-separated "test_x.gd", tools/check.sh passes the changed ones);
+## TEST_TIMING=skip leaves out the wall-clock budget tests of tests/timing_tests.txt, =only runs
+## just them (tools/test.sh runs them alone after the parallel shards, so the other processes don't
+## slow them down; an "only" run prints no TIME lines: its before_all would count twice in the
+## weights);
 ## TEST_TIMES=1 also prints "  TIME <ms> <label>" per test; TEST_SHARD="i/n" runs only a balanced
 ## share of the test files (tests/shard_weights.json; tools/test.sh runs the shards in parallel).
 ## Manually: godot --headless --path . --script res://tests/run_tests.gd -- [filter]
@@ -19,7 +23,9 @@ func _initialize() -> void:
 	var filter: String = args[0] if args.size() > 0 else ""
 	var total := 0
 	var failed := 0
-	var timing := OS.get_environment("TEST_TIMES") != ""
+	var timing_mode := OS.get_environment("TEST_TIMING")
+	var timing := OS.get_environment("TEST_TIMES") != "" and timing_mode != "only"
+	var timing_tests := FileAccess.get_file_as_string("res://tests/timing_tests.txt").split("\n")
 	var shard := OS.get_environment("TEST_SHARD").split("/")
 	var shard_index := int(shard[0]) if shard.size() == 2 else 0
 	var shard_count := int(shard[1]) if shard.size() == 2 else 1
@@ -43,6 +49,8 @@ func _initialize() -> void:
 					continue
 				seen[method_name] = true
 				var label := "%s:%s" % [path.get_file(), method_name]
+				if timing_tests.has(label) != (timing_mode == "only") and timing_mode != "":
+					continue
 				if skip_slow and slow_tests.has(label) and not slow_files.has(path.get_file()):
 					skipped += 1
 				elif filter == "" or label.contains(filter):
