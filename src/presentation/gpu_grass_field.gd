@@ -1,23 +1,31 @@
+# gdlint: disable=max-public-methods
+# (TASK-244: the compacted far band adds its pure reference and packing helpers to the public API.)
 class_name GpuGrassField
 extends Node3D
 ## The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; only under the
 ## `true` VisualScale preset and the HIGH quality): real clump cards (GrassMesh, the three cards of
 ## GrassField: grass, flowers, reeds) within `grass_range_m` (LookPreset.vegetation(), 40 m) of the
-## camera (the core: full density on a 0.8 m grid) and, TASK-224, a far band on a coarser grid of
-## wider clumps that thins in as the core thins out and follows the view out to the top of the
-## picture (`set_view_distance`, as the forest's full trees). Nothing is planned on the CPU: one
-## `instant` GpuVegetationLayer on MapView's
-## camera-centred ChunkManager derives every clump from its grid cell in the vertex shader
-## (grass_gpu.gdshader, GrassRules is its GDScript reference). A chunk is one node sharing one
-## MultiMesh of identity instances, one per cell, whose mesh carries one surface per card kind; the
-## cell's kind picks the surface that draws it. Both bands build 1.5 x their draw range. Beyond the
-## far band there is no instance: the terrain shader's own grass tone carries the ground
+## camera (the core: full density on a 0.8 m grid) and, TASK-224, a far band on a coarser grid
+## (2 m) of ordinary tufts that thins in as the core thins out and follows the view out to the top
+## of the picture (`set_view_distance`, as the forest's full trees). Nothing is planned on the CPU.
+## The core is one `instant` GpuVegetationLayer on MapView's camera-centred ChunkManager: it
+## derives every clump from its grid cell in the vertex shader (grass_gpu.gdshader, GrassRules is
+## its GDScript reference). A chunk is one node sharing one MultiMesh of identity instances, one per
+## cell, whose mesh carries one surface per card kind; the cell's kind picks the surface that
+## draws it. The core builds 1.5 x its draw range. The far band covers a wide ring of cells, mostly
+## empty or off screen, so it is compute-compacted (TASK-244, CompactedScatterLayer,
+## grass_far_cells.glsl, GPU_SCATTER_PATTERNS section 3): one thread per far cell around the camera
+## evaluates the grass rule once, the tufts that stand and are in view are appended to the list of
+## their card kind and drawn by grass_compacted.gdshader, a tuft costing its own eight vertices.
+## Without a RenderingDevice (headless, Compatibility) the far band is the vertex-derived chunk
+## layer of the core's kind instead (same grid, same rules, slower). Beyond the far band there is
+## no instance: the terrain shader's own grass tone carries the ground
 ## (TerrainGround.set_grass_tone).
 ## The lake reeds (reeds in the water of a lake) have two bands of their own, only on chunks that
 ## hold reed-depth water (ShoreField.has_reed_water), and the core and the far band draw none of
 ## them: the lake reed band (the core's grid and cards, so the same reeds) reaches as far as the
 ## view (`set_view_distance`, clamped to the core ring .. reed_near_max_m), so its hand-over lies
-## beyond the top of the picture; the reed impostors (the far band's grid, one camera-facing card
+## beyond the top of the picture; the reed impostors (their own coarse grid, one camera-facing card
 ## of a solid reed belt, GrassTexture.reed_impostor_card) thin in as it thins out
 ## (GrassRules.impostor_drawn), out to LookPreset.vegetation() reed_impostor_range_m.
 ## The masks, the lattice heights and the drawn near heights are the shrubs' (ShrubField).
@@ -35,17 +43,72 @@ const LAKE_REED_CHUNK := 0.25
 const REED_CHUNK := 1.0
 ## Chunk size (world units): 18 m at the default scale, so the ring wastes few cells.
 const CHUNK := 0.125
-## The far band's chunk (72 m at the default scale: 30 x 30 cells of 2.4 m).
+## The far band's chunk when it is not compacted (72 m at the default scale).
 const FAR_CHUNK := 0.5
-## Cards of a far clump (the core's have GrassMesh.CARDS).
-const FAR_CARDS := 1
+## Cards of a far tuft (the core's have GrassMesh.CARDS): two crossed cards, a small star (TASK-244:
+## one wide card read as a long stroke at a grazing angle). The reed impostors have one.
+const FAR_CARDS := 2
 const SHADER := preload("res://assets/shaders/grass_gpu.gdshader")
+const SHADER_COMPACTED := preload("res://assets/shaders/grass_compacted.gdshader")
+## The compute pass of the compacted far band.
+const SHADER_CELLS := "res://assets/shaders/grass_far_cells.glsl"
+## Verify switch (with tools/screenshot.sh --windows): what the compute pass does.
+const VERIFY_ENV := "GRASS_VERIFY"
+## A burnt clump's share of its height (grass_card.gdshaderinc burnt_height).
+const BURNT_HEIGHT := 0.35
+## The fields of the compute pass's block (grass_far_cells.glsl binding 3) after the shrub rules'
+## (ShrubField.RULES_FIELDS up to the damage field): GrassRules.bind's uniforms by name, then the
+## far band's (grass_reach .. lake_reeds_off are its materials' parameters).
+const GRASS_FIELDS: Array = [
+	[&"grass_seed", "uint"],
+	[&"grass_spacing", "float"],
+	[&"patch_wavelength", "float"],
+	[&"flower_wavelength", "float"],
+	[&"dry_wavelength", "float"],
+	[&"bare_wavelength", "float"],
+	[&"flower_cell", "float"],
+	[&"flower_share", "float"],
+	[&"max_slope", "float"],
+	[&"shore_height", "float"],
+	[&"grass_chance", "float", 11],
+	[&"card_height", "float"],
+	[&"bare_thinning", "float"],
+	[&"dry_stalk_share", "float"],
+	[&"nettle_share", "float"],
+	[&"tall_range", "vec2"],
+	[&"edge_tall_bonus", "float"],
+	[&"bank_reeds", "float"],
+	[&"flower_range", "vec2"],
+	[&"flower_dominance", "float"],
+	[&"kind_height", "float", 6],
+	[&"flower_height", "vec2"],
+	[&"flower_cumulative", "float", 8],
+	[&"flower_colors", "vec3", 8],
+	[&"flower_count", "int"],
+	[&"grass_reach", "float"],
+	[&"core_reach", "float"],
+	[&"fade_from", "float"],
+	[&"far_fade_from", "float"],
+	[&"size_k", "float"],
+	[&"reed_width_k", "float"],
+	[&"card_width", "float"],
+	[&"burnt_height", "float"],
+	[&"far_margin", "float"],
+	[&"lake_reeds_off", "bool"],
+]
+## The textures of the compute pass (bindings 4..) by their uniform names, then the damage field
+## (the shrubs' pass reads the same).
+const COMPUTE_TEXTURES: Array[StringName] = [
+	&"habitat", &"forest_edge", &"parcels", &"heights", &"shore_map", &"near_heights"
+]
 ## The drawn near terrain lies up to ~3 m off the lattice the bounds are built from (metres).
 const HEIGHT_SLACK_M := 4.0
 ## A lily pad's size over the clump card width.
 const LILY_SIZE_K := 2.0
 ## Card kinds (the surfaces, grass_gpu.gdshader `mode`): grass, flowers, reeds, water lilies.
 const MODES := 4
+
+static var _compute_block: Std430Block
 
 
 ## One grass band (TASK-224): the full-density core on the fine grid, or the view-following far
@@ -70,6 +133,9 @@ class Band:
 	var size_k := 1.0
 	var tallest := 0.0
 	var widest := 0.0
+	## The clump mesh and the lily pad's.
+	var clump: ArrayMesh
+	var lily: ArrayMesh
 
 
 var rules: GrassRules
@@ -80,6 +146,8 @@ var reed_layers: Array[GpuVegetationLayer] = []
 var _shrubs: ShrubField
 var _near := Band.new()
 var _far := Band.new()
+## The compute-compacted far band (null: the far chunk layer draws it, or there is none).
+var _compacted: CompactedScatterLayer
 var _reeds := Band.new()
 var _lake := Band.new()
 ## The lake reed band's current draw range (world units, follows the view).
@@ -123,10 +191,11 @@ func setup(
 			_reeds = _build_band(true, seed_value, parcels, ground_colours, satellite, meadow, true)
 			reed_layers = [_lake.layer, _reeds.layer]
 			_lake_reach = MapScale.to_units(_ring_m)
-			# The lake reeds are the reed bands' (the far band's single random-yaw cards on its
-			# 4 m grid read as a sparse belt).
+			# The lake reeds are the reed bands' (a far tuft of reeds would read as a sparse belt).
 			for m in _near.materials + _far.materials:
 				m.set_shader_parameter(&"lake_reeds_off", true)
+		if CompactedScatterLayer.available(SHADER_CELLS):
+			_setup_compacted()
 		_push_far_reach()
 		if _lake.layer != null:
 			_push_lake_reach()
@@ -152,11 +221,11 @@ func _build_band(
 		band.chunk = LAKE_REED_CHUNK
 	var values := _values.duplicate()
 	if far:
-		values["grass_cell_m"] = values["grass_far_cell_m"]
-		band.size_k = float(values["grass_far_size_k"])
-		band.ring_m = float(values["grass_far_max_m"])
-		if reeds:
-			band.ring_m = float(values["reed_impostor_range_m"])
+		# The far grass band, or the reed impostors on their own coarse grid.
+		var grid := "reed_impostor" if reeds else "grass_far"
+		values["grass_cell_m"] = values[grid + "_cell_m"]
+		band.size_k = float(values[grid + "_size_k"])
+		band.ring_m = float(values["reed_impostor_range_m"] if reeds else values["grass_far_max_m"])
 	else:
 		band.ring_m = float(values["reed_near_max_m"]) if lake else _ring_m
 	var lattice := _shrubs.lattice()
@@ -168,14 +237,17 @@ func _build_band(
 	var width := GrassField.CARD_WIDTH * scale_k
 	var height := GrassField.CARD_HEIGHT * scale_k
 	var mesh := ArrayMesh.new()
-	var source := GrassMesh.clump(width, height, FAR_CARDS if far else GrassMesh.CARDS)
+	var cards := GrassMesh.CARDS
+	if far:
+		cards = 1 if reeds else FAR_CARDS
+	band.clump = GrassMesh.clump(width, height, cards)
 	var reed_k := float(_values["reed_width_k"])
-	var lily := GrassMesh.lily(width * LILY_SIZE_K)
+	band.lily = GrassMesh.lily(width * LILY_SIZE_K)
 	for m in band.materials:
 		var arrays := (
-			lily.surface_get_arrays(0)
+			band.lily.surface_get_arrays(0)
 			if int(m.get_shader_parameter(&"mode")) == 3
-			else source.surface_get_arrays(0)
+			else band.clump.surface_get_arrays(0)
 		)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
@@ -287,6 +359,7 @@ func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteCol
 		m.set_shader_parameter(&"core_reach", MapScale.to_units(_ring_m))
 		m.set_shader_parameter(&"far_fade_from", float(_values["grass_far_fade_from"]))
 		m.set_shader_parameter(&"size_k", band.size_k)
+		m.set_shader_parameter(&"burnt_height", BURNT_HEIGHT)
 		m.set_shader_parameter(&"width_k", float(_values["reed_width_k"]) if mode == 2 else 1.0)
 		if band.reeds:
 			# Takes over where the lake reed band thins out (its fade over reed_near_fade_from .. 1
@@ -322,6 +395,168 @@ func _bounds(band: Band, rect: Rect2) -> AABB:
 		Vector3(-wide, bottom, -wide),
 		Vector3(rect.size.x + 2.0 * wide, top - bottom, rect.size.y + 2.0 * wide)
 	)
+
+
+## The compute-compacted far band (TASK-244): one list per card kind of the far band (grass, reeds,
+## the lily pad where the map has lakes), each sized for every cell of the band's largest range
+## (a list holds at most one tuft per cell), drawn by grass_compacted.gdshader with the far
+## materials' parameters (colour, card).
+func _setup_compacted() -> void:
+	var cells := CompactedScatterLayer.disk_cells(
+		MapScale.to_units(_far.ring_m) + _far.rules.spacing, _far.rules.spacing
+	)
+	var capacity := CompactedScatterLayer.list_capacity(cells, 1.0)
+	var models: Array = []
+	for m in _far.materials:
+		var mode := int(m.get_shader_parameter(&"mode"))
+		var material := m.duplicate() as ShaderMaterial
+		material.shader = SHADER_COMPACTED
+		(
+			models
+			. append(
+				{
+					"mesh": _far.lily if mode == 3 else _far.clump,
+					"material": material,
+					"capacity": capacity,
+					"name": "mode%d" % mode,
+				}
+			)
+		)
+	_compacted = CompactedScatterLayer.new()
+	_compacted.name_prefix = "GrassFar"
+	_compacted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_compacted.layers = MapView.GRASS_LAYER_MASK
+	_compacted.verify = OS.get_environment(VERIFY_ENV) != ""
+	_compacted.setup(self, SHADER_CELLS, models, compute_block().size, _compute_textures)
+
+
+## The block layout of the compute pass: the shrub rules' fields up to the damage field, then
+## GRASS_FIELDS.
+static func compute_block() -> Std430Block:
+	if _compute_block == null:
+		var fields: Array = []
+		for f: Array in ShrubField.RULES_FIELDS:
+			fields.append(f)
+			if f[0] == &"damage_depth_max":
+				break
+		fields.append_array(GRASS_FIELDS)
+		_compute_block = Std430Block.new(fields)
+	return _compute_block
+
+
+## Render thread (CompactedScatterLayer): the rules' textures and the damage field's texture (an
+## RID; null without a field: a stand-in the pass does not read, damage_on is 0).
+func _compute_textures() -> Array:
+	var result: Array = []
+	var source := _far.materials[0]
+	for name in COMPUTE_TEXTURES:
+		result.append(source.get_shader_parameter(name) as Texture2D)
+	var damage := _shrubs.damage
+	var field := damage.rd_texture() if damage != null else RID()
+	result.append(field if field.is_valid() else null)
+	return result
+
+
+## The compute pass's block for now: the far materials' rules (the near-height window, the
+## band's reach), the damage field.
+func compute_values() -> PackedByteArray:
+	var scale_k := VisualScale.grass_scale()
+	var overrides := {
+		&"damage_on": 0.0,
+		&"reed_width_k": float(_values["reed_width_k"]),
+		&"card_width": GrassField.CARD_WIDTH * scale_k,
+		&"burnt_height": BURNT_HEIGHT,
+		&"far_margin": Wind.MAX_OFFSET,
+	}
+	if _shrubs.damage != null:
+		overrides.merge(_shrubs.damage.block_values(), true)
+	return compute_block().pack_material(_far.materials[0], overrides)
+
+
+## Whether the far band is compute-compacted (else the far chunk layer, or none).
+func compacted() -> bool:
+	return _compacted != null and _compacted.gpu()
+
+
+## The compacted far layer (tests, debug; null when not built).
+func compacted_layer() -> CompactedScatterLayer:
+	return _compacted
+
+
+## Switches the compacted far band on or off (the camera is low enough to see it).
+func set_far_active(on: bool) -> void:
+	if _compacted != null:
+		_compacted.set_active(on)
+
+
+## The compute pass of the compacted far band for a camera at `camera` (world) with the frustum
+## `planes` and the sun towards `toward_sun` (main thread; RealScaleVegetation.set_view): the far
+## grid's cells within the band's current reach.
+func update_compacted(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) -> void:
+	if not compacted() or not _compacted.is_active():
+		return
+	_compacted.set_view(planes, toward_sun)
+	var centre := Vector2(camera.x, camera.z)
+	var window := CompactedScatterLayer.window_around(centre, _far_reach, _far.rules.spacing)
+	var rect := Rect2(centre - Vector2.ONE * _far_reach, Vector2.ONE * _far_reach * 2.0)
+	var local := _bounds(_far, rect)
+	var bounds := AABB(local.position + Vector3(rect.position.x, 0.0, rect.position.y), local.size)
+	_compacted.dispatch(camera, _far.rules.spacing, window, compute_values(), bounds)
+
+
+## What the compute pass appends for a far cell, by the GDScript reference (the same selection as
+## grass_far_cells.glsl, without the frustum): {} when the cell's tuft is not drawn for a camera at
+## `camera` and a band reach of `reach` (world units), else {list (0 grass, 1 reeds, 2 lily pad),
+## origin, width (the basis scale across), height (the basis scale up), yaw, custom (the tint roll,
+## the dry share, the kind + 8 when charred, the wind phase)}. `damage`: the damage field (or null).
+## The origin stands on the lattice height; the shader stands it on the drawn ground
+## (shrub_drawn_ground, up to HEIGHT_SLACK_M off): a tuft right at a keep-share border may differ.
+## Pure; tests.
+func far_tuft(
+	cell: Vector2i, camera: Vector3, reach: float, damage: DamageField = null
+) -> Dictionary:
+	var rules_far := _far.rules
+	var clump := rules_far.cell_clump(cell)
+	if clump.is_empty():
+		return {}
+	var kind: int = clump["kind"]
+	var at: Vector3 = clump["position"]
+	var p := Vector2(at.x, at.z)
+	if p.distance_to(Vector2(camera.x, camera.z)) >= reach:
+		return {}
+	# The lake reeds belong to the two reed bands.
+	if _lake.layer != null and clump.get("wet", false) and kind == GrassRules.Kind.REED:
+		return {}
+	var list := 1 if kind == GrassRules.Kind.REED else (2 if kind == GrassRules.Kind.LILY else 0)
+	var origin := Vector3(at.x, at.y + float(clump.get("lift", 0.0)), at.z)
+	var d := origin.distance_to(camera)
+	var core := MapScale.to_units(_ring_m)
+	var keep := GrassRules.keep_share(
+		d,
+		core,
+		reach,
+		float(_values["grass_fade_from"]),
+		float(_values["grass_far_fade_from"]),
+		true
+	)
+	if d >= reach or rules_far.fade_at(cell) >= keep:
+		return {}
+	var state := DamageStamp.INTACT if damage == null else damage.item_at(p, cell)
+	if state == DamageStamp.REMOVED or (state == DamageStamp.BURNT and list == 2):
+		return {}
+	var burnt := state == DamageStamp.BURNT
+	var height: float = clump["height"] * (BURNT_HEIGHT if burnt else 1.0)
+	var scale: float = clump["scale"]
+	var reed_k := float(_values["reed_width_k"]) if list == 1 else 1.0
+	return {
+		"list": list,
+		"origin": origin,
+		"width": scale * _far.size_k * reed_k,
+		"height": scale * height,
+		"yaw": clump["yaw"],
+		"custom":
+		Vector4(clump["tint"], clump["dry"], float(kind) + (8.0 if burnt else 0.0), clump["phase"]),
+	}
 
 
 ## The far band follows the view (TASK-224): its draw range is `view_distance` (world units, the
@@ -410,8 +645,9 @@ func chunk_layer() -> ChunkLayer:
 	return _near.layer.chunk_layer() if _near.layer != null else null
 
 
+## The far band's chunk layer (null when the band is compute-compacted: no chunks).
 func far_chunk_layer() -> ChunkLayer:
-	return _far.layer.chunk_layer() if _far.layer != null else null
+	return _far.layer.chunk_layer() if _far.layer != null and not compacted() else null
 
 
 func nodes() -> Array[MultiMeshInstance3D]:
@@ -419,6 +655,8 @@ func nodes() -> Array[MultiMeshInstance3D]:
 
 
 func far_nodes() -> Array[MultiMeshInstance3D]:
+	if compacted():
+		return _compacted.nodes()
 	return _far.layer.nodes() if _far.layer != null else ([] as Array[MultiMeshInstance3D])
 
 
@@ -452,6 +690,9 @@ func clear() -> void:
 	for child in get_children():
 		remove_child(child)
 		child.free()
+	if _compacted != null:
+		_compacted.free_all()
+		_compacted = null
 	_near = Band.new()
 	_far = Band.new()
 	_reeds = Band.new()

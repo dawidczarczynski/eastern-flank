@@ -76,6 +76,10 @@ const float SHORE_LILY_PATCH_TO = 0.75;
 // Lilies float this far above the water (metres).
 const float SHORE_LILY_LIFT_M = 0.03;
 
+// Every uniform below is set by GrassRules.bind. A compute pass (SCATTER_COMPUTE,
+// grass_far_cells.glsl) declares the same names itself, in a storage block
+// (GpuGrassField.GRASS_FIELDS), except the colour tables at the end (kind_target, kind_mix, reed_dry), which only the spatial shaders read.
+#ifndef SCATTER_COMPUTE
 uniform uint grass_seed;
 uniform float grass_spacing;
 uniform float patch_wavelength;
@@ -109,6 +113,7 @@ uniform int flower_count;
 uniform vec3 kind_target[6];
 uniform float kind_mix[6];
 uniform vec3 reed_dry;
+#endif
 
 // GrassRules.keep_share (TASK-224): the share of its clumps a band keeps at distance d; a clump is
 // drawn when its fade roll is below it. The near band thins out over fade_from..1 x core; the far
@@ -248,8 +253,8 @@ bool grass_water_at(
 	if (roll < reed) {
 		kind = GRASS_REED;
 	} else {
-		float patch = veg_value_noise(grass_seed, p, SHORE_LILY_PATCH_WAVELENGTH_M / metres_per_unit, GRASS_LILY_SALT);
-		if (veg_unit(h, GRASS_PART_FLOWER) >= shore_lily_chance(depth, enclosure, patch)) {
+		float lily_patch = veg_value_noise(grass_seed, p, SHORE_LILY_PATCH_WAVELENGTH_M / metres_per_unit, GRASS_LILY_SALT);
+		if (veg_unit(h, GRASS_PART_FLOWER) >= shore_lily_chance(depth, enclosure, lily_patch)) {
 			return false;
 		}
 		kind = GRASS_LILY;

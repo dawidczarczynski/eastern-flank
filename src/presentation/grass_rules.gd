@@ -264,6 +264,12 @@ func pick_group(roll: float) -> int:
 	return _groups.size() - 1
 
 
+## The fade roll of a cell's clump (0..1, PART_FADE: the shader's `fade`, the clump's own point of
+## the bands' hand-over; a clump is drawn while it is below keep_share).
+func fade_at(cell: Vector2i) -> float:
+	return VegetationHash.unit(VegetationHash.cell_hash(_seed, cell, VALUE_SALT), PART_FADE)
+
+
 ## The clump of a grid cell, {} when it holds none: {cell, position (world, y: lattice height),
 ## habitat, kind (Kind), height (vertical multiplier), scale, yaw, tint, dry, phase, group,
 ## flower_color (sRGB, flowers only)}. Thread-safe.

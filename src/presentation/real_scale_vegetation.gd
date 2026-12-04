@@ -339,6 +339,8 @@ func _update_compacted() -> void:
 	forest.update_full(camera_position, _view_planes, _toward_sun)
 	if _shrubs_on:
 		shrubs.update_compacted(camera_position, _view_planes, _toward_sun)
+	if _grass_on:
+		grass.update_compacted(camera_position, _view_planes, _toward_sun)
 
 
 ## The distance from a camera (`transform`, vertical `fov` in degrees, `aspect` = width / height) to
@@ -369,7 +371,9 @@ func set_camera(position: Vector3, gap: float) -> void:
 	_switch_full_trees(gap, ranges.x)
 	if _grass_on:
 		_switch(chunks, GpuGrassField.LAYER, gap, grass.ring())
-		if grass.far_layer() != null:
+		if grass.compacted():
+			grass.set_far_active(_hysteresis(GpuGrassField.FAR_LAYER, gap, grass.far_ring()))
+		elif grass.far_layer() != null:
 			_switch(chunks, GpuGrassField.FAR_LAYER, gap, grass.far_ring())
 		for layer in grass.reed_layers:
 			_switch(chunks, layer.id, gap, MapScale.to_units(layer.reach_m))

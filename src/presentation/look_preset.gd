@@ -155,20 +155,22 @@ const REAL_SIZE_FIELDS := {
 ## - grass_range_m / grass_cell_m: the GPU-placed near grass (GpuGrassField, TASK-217b) within this
 ##   ring of the camera (30-50 m; beyond it the terrain shader's grass tone), one clump at most per
 ##   grid cell of grass_cell_m (0.8 m: ~110-156 clumps per 100 m² of meadow). Beyond that full-
-##   density core a coarser far band (TASK-224) follows the view like the forest: clumps on a
-##   grid of
-##   grass_far_cell_m, grass_far_size_k x wider (the same coverage with 16x fewer instances),
-##   thinning in per clump (by its fade roll) over grass_fade_from..1 x the core ring while the
-##   core thins out, out to the distance to the top of the picture (RealScaleVegetation.
-##   far_view_distance_of) clamped to grass_far_min_m..grass_far_max_m, thinning out again over
-##   grass_far_fade_from..1 x that distance (then the terrain's grass tone).
+##   density core a far band (TASK-224) follows the view like the forest: ordinary crossed tufts
+##   on a grid of grass_far_cell_m, grass_far_size_k x the near clump's width (TASK-244: not wide
+##   single cards, which read as long strokes at a grazing angle), compute-compacted
+##   (CompactedScatterLayer: only the tufts standing in view are drawn), thinning in per clump (by
+##   its fade roll) over grass_fade_from..1 x the core ring while the core thins out, out to the
+##   distance to the top of the picture (RealScaleVegetation.far_view_distance_of) clamped to
+##   grass_far_min_m..grass_far_max_m, thinning out again over grass_far_fade_from..1 x that
+##   distance (then the terrain's grass tone). The lake reed impostors keep their own coarse grid
+##   (reed_impostor_cell_m, reed_impostor_size_k x wider cards).
 ## - reed_width_k: horizontal widening of every reed clump (thicker stems, a denser belt).
 ##   reed_near_max_m / reed_near_fade_from: the lake reed band (the core's dense reeds, only in
 ##   lake water) reaches as far as the view (to the top of the picture, at least the core ring, at
 ##   most reed_near_max_m), thinning out over reed_near_fade_from..1 x that reach, so its
 ##   hand-over to the impostors is off screen.
 ##   reed_impostor_range_m / reed_impostor_fade_from: the far reed band (GpuGrassField reed
-##   impostors: camera-facing cards of a solid reed belt on the far band's grid, only on chunks
+##   impostors: camera-facing cards of a solid reed belt on their own coarse grid, only on chunks
 ##   with reed-depth lake water; the far band draws no lake reeds) thins in as the lake reed band
 ##   thins out
 ##   and thins out over reed_impostor_fade_from..1 x its range.
@@ -204,8 +206,10 @@ const VEGETATION_DEFAULT := {
 	"grass_range_m": 40.0,
 	"grass_cell_m": 0.8,
 	"grass_fade_from": 0.6,
-	"grass_far_cell_m": 4.0,
-	"grass_far_size_k": 4.0,
+	"grass_far_cell_m": 2.0,
+	"grass_far_size_k": 1.5,
+	"reed_impostor_cell_m": 4.0,
+	"reed_impostor_size_k": 4.0,
 	"grass_far_min_m": 70.0,
 	"grass_far_max_m": 120.0,
 	"grass_far_fade_from": 0.7,

@@ -172,10 +172,13 @@ func test_the_far_band_is_built_on_a_coarser_grid_and_follows_the_view() -> void
 	var grass := _view.vegetation().grass
 	var values := LookPreset.vegetation()
 	assert_true(grass.far_layer() != null and grass.far_nodes().size() > 0, "far chunks built")
+	assert_false(grass.compacted(), "no compute in a headless test: the far chunk layer draws it")
 	assert_true(grass.far_rules().spacing > grass.rules.spacing * 2.0, "a coarser grid")
 	for m in grass.far_materials():
 		assert_true(bool(m.get_shader_parameter(&"far_band")))
 		assert_eq(float(m.get_shader_parameter(&"size_k")), float(values["grass_far_size_k"]))
+		# TASK-244: an ordinary tuft (a few cards of the near clump's width), never one wide card.
+		assert_true(float(m.get_shader_parameter(&"size_k")) <= 2.0, "no wide stroke")
 		assert_eq(float(m.get_shader_parameter(&"core_reach")), grass.ring())
 	var low := MapScale.to_units(float(values["grass_far_min_m"]))
 	var high := MapScale.to_units(float(values["grass_far_max_m"]))
@@ -190,6 +193,140 @@ func test_the_far_band_is_built_on_a_coarser_grid_and_follows_the_view() -> void
 		assert_eq(float(m.get_shader_parameter(&"grass_reach")), mid)
 	grass.set_view_distance(high * 3.0)
 	assert_eq(grass.far_reach(), high)
+
+
+## TASK-244: the far band's compute pass carries the declaration of its block as generated from the
+## data, binds the textures the field gives it, compiles, and its block holds the far materials'
+## values (the band's current reach, the grid, the tuft size).
+func test_the_far_pass_declares_the_block_the_field_packs() -> void:
+	var text := FileAccess.get_file_as_string(GpuGrassField.SHADER_CELLS)
+	var block := GpuGrassField.compute_block()
+	assert_true(text.contains(block.glsl("GrassRules", 3)), "block text")
+	for n in GpuGrassField.COMPUTE_TEXTURES.size():
+		var binding := CompactedScatterLayer.TEXTURE_BINDING + n
+		var line := (
+			"layout(set = 0, binding = %d) uniform sampler2D %s;"
+			% [binding, GpuGrassField.COMPUTE_TEXTURES[n]]
+		)
+		assert_true(text.contains(line), line)
+	var file := load(GpuGrassField.SHADER_CELLS) as RDShaderFile
+	assert_true(file != null, "imported")
+	if file != null:
+		assert_eq(file.get_spirv().compile_error_compute, "", "compiles")
+	var grass := _view.vegetation().grass
+	var values := LookPreset.vegetation()
+	grass.set_view_distance(grass.far_reach_for(INF))
+	var bytes := grass.compute_values()
+	assert_eq(bytes.size(), block.size)
+	var pairs := {
+		&"grass_reach": grass.far_reach(),
+		&"core_reach": grass.ring(),
+		&"size_k": float(values["grass_far_size_k"]),
+		&"grass_spacing": grass.far_rules().spacing,
+	}
+	for field: StringName in pairs:
+		var got := bytes.decode_float(block.offset(field))
+		assert_true(absf(got - float(pairs[field])) < 1e-6 * maxf(1.0, got), "%s %s" % [field, got])
+	assert_eq(bytes.decode_u32(block.offset(&"damage_on")), 0, "no damage field here")
+	assert_true(bytes.decode_float(block.offset(&"card_width")) > 0.0)
+
+
+## TASK-244: the compute pass uses the keep share and the kind lists the reference does (the same
+## expression text), and the reference keeps nothing inside the core's fade or beyond the reach.
+func test_the_far_selection_follows_the_bands_and_the_kinds() -> void:
+	var shader := FileAccess.get_file_as_string(GpuGrassField.SHADER_CELLS)
+	assert_true(
+		shader.contains(
+			"fade >= grass_keep_share(d, core_reach, grass_reach, fade_from, far_fade_from, true)"
+		),
+		"the keep share of the shader"
+	)
+	var grass := _view.vegetation().grass
+	var values := LookPreset.vegetation()
+	var far := grass.far_rules()
+	var reach := grass.far_reach_for(INF)
+	var core := grass.ring()
+	var camera := Vector3(
+		_target.x, _view.vegetation_ground_height(_target.x, _target.y), _target.y
+	)
+	var window := CompactedScatterLayer.window_around(_target, reach, far.spacing)
+	var drawn := 0
+	var by_distance := [0, 0, 0]
+	var grass_list := 0
+	for j in range(window.position.y, window.end.y):
+		for i in range(window.position.x, window.end.x):
+			var tuft := grass.far_tuft(Vector2i(i, j), camera, reach)
+			if tuft.is_empty():
+				continue
+			drawn += 1
+			var d := (tuft["origin"] as Vector3).distance_to(camera)
+			assert_true(d < reach, "within the reach")
+			assert_true(d > core * float(values["grass_fade_from"]), "none inside the core's fade")
+			by_distance[0 if d < core else (1 if d < reach * 0.7 else 2)] += 1
+			grass_list += 1 if int(tuft["list"]) == 0 else 0
+			var custom: Vector4 = tuft["custom"]
+			assert_true(custom.z >= 0.0 and custom.z < 8.0, "intact: the plain kind")
+			assert_true(float(tuft["width"]) > 0.0 and float(tuft["height"]) > 0.0)
+	assert_true(drawn > 100, "%d far tufts" % drawn)
+	assert_true(
+		by_distance[1] > 0 and by_distance[2] > 0, "tufts out to the end: %s" % [by_distance]
+	)
+	assert_true(grass_list > drawn / 2, "mostly grass tufts")
+	# A band of 0 reach draws nothing; beyond the grid's world nothing stands.
+	assert_true(grass.far_tuft(Vector2i.ZERO, camera, 0.0).is_empty())
+
+
+## A damage field that reports one state for every item (far_tuft's damage input).
+class _AllDamaged:
+	extends DamageField
+	var state := DamageStamp.INTACT
+
+	func item_at(_p: Vector2, _cell: Vector2i) -> int:
+		return state
+
+
+## TASK-244: the far pass's damage: a removed tuft goes, a burnt one is charred and cut down.
+func test_far_tufts_follow_the_damage_field() -> void:
+	var grass := _view.vegetation().grass
+	var reach := grass.far_reach_for(INF)
+	var camera := Vector3(
+		_target.x, _view.vegetation_ground_height(_target.x, _target.y), _target.y
+	)
+	var window := CompactedScatterLayer.window_around(_target, reach, grass.far_rules().spacing)
+	var damage := _AllDamaged.new(Rect2(0.0, 0.0, 1.0, 1.0))
+	var checked := 0
+	for j in range(window.position.y, window.end.y):
+		for i in range(window.position.x, window.end.x):
+			var cell := Vector2i(i, j)
+			var intact := grass.far_tuft(cell, camera, reach)
+			if intact.is_empty() or int(intact["list"]) != 0:
+				continue
+			damage.state = DamageStamp.REMOVED
+			assert_true(grass.far_tuft(cell, camera, reach, damage).is_empty(), "removed")
+			damage.state = DamageStamp.BURNT
+			var burnt := grass.far_tuft(cell, camera, reach, damage)
+			assert_true((burnt["custom"] as Vector4).z >= 8.0, "charred")
+			assert_true(float(burnt["height"]) < float(intact["height"]), "cut down")
+			checked += 1
+			if checked >= 20:
+				return
+	assert_true(checked > 0, "some far grass tufts to damage")
+
+
+## TASK-244: a far tuft is an ordinary crossed tuft (a few cards of the near clump's width, two
+## cards), not one wide card seen as a stroke; the reed impostors keep their own coarse grid.
+func test_far_tufts_are_ordinary_tufts_and_the_reed_impostors_keep_their_grid() -> void:
+	var values := LookPreset.vegetation()
+	assert_true(float(values["grass_far_size_k"]) <= 2.0, "no wide card")
+	assert_true(float(values["grass_far_cell_m"]) <= 2.5, "tufts, not a coarse comb")
+	assert_eq(GpuGrassField.FAR_CARDS, 2, "crossed cards")
+	assert_eq(float(values["reed_impostor_cell_m"]), 4.0, "the reed impostors as before")
+	assert_eq(float(values["reed_impostor_size_k"]), 4.0)
+	for path in [
+		"res://assets/shaders/grass_gpu.gdshader", "res://assets/shaders/grass_compacted.gdshader"
+	]:
+		var source := FileAccess.get_file_as_string(path)
+		assert_true(source.contains("grass_card.gdshaderinc"), "%s: the shared card" % path)
 
 
 func test_the_keep_share_hands_over_from_the_core_to_the_far_band() -> void:

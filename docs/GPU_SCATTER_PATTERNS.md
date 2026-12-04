@@ -21,8 +21,8 @@ per-item CPU plan. That is what makes "jump 2 km, it is all there at once" true.
 
 | Situation | Technique | Example |
 |---|---|---|
-| Many tiny items, cheap mesh (a handful of triangles), most cells hold one | **Vertex-derived, identity instances**: one shared MultiMesh of cells, `cells` instance uniform per chunk, the vertex shader derives the item from `INSTANCE_ID` and collapses empty cells (`GpuVegetationLayer`, instant chunks) | forest impostors, grass, lake reeds and reed impostors |
-| Heavy mesh (hundreds of vertices), several models; or cheap items whose cells are mostly empty over a wide range | **Compute compaction** with `CompactedScatterLayer` (below) | full forest trees, near shrubs, shrub impostors |
+| Many tiny items, cheap mesh (a handful of triangles), most cells hold one | **Vertex-derived, identity instances**: one shared MultiMesh of cells, `cells` instance uniform per chunk, the vertex shader derives the item from `INSTANCE_ID` and collapses empty cells (`GpuVegetationLayer`, instant chunks) | forest impostors, the grass core (0.8 m grid, 40 m), lake reeds and reed impostors |
+| Heavy mesh (hundreds of vertices), several models; or cheap items whose cells are mostly empty over a wide range, or a band of cells so wide that most are off screen | **Compute compaction** with `CompactedScatterLayer` (below) | full forest trees, near shrubs, shrub impostors, the far grass band (`GpuGrassField`, TASK-244: 2 m cells out to 120 m, tufts of 8 vertices) |
 | A few hand-placed objects from map data, geometry that needs mesh building | CPU plan on `WorkerThreadPool`, justified in the task file | buildings from OSM footprints, bridges |
 
 **The trap (TASK-221 first attempt):** in a vertex-derived scheme a cell is drawn by *every*
@@ -32,6 +32,9 @@ N alternative meshes and heavy vertex counts, do not choose vertex-derived. Coun
 `cells x sum(model vertices)` before you pick. The same count decides for cheap items over a wide
 range: the shrub impostors (4 vertices, but ~560 000 cells built around the camera, each vertex
 running the whole shrub rule) cost 1.8 ms at the `shore` view until TASK-236 compacted them.
+The far grass band is the same story (TASK-244): as normal 2 m tufts with the vertex-derived scheme it
+cost +1.4 ms (8x the cells of the old 4 m comb, each vertex running the whole `grass_at` rule); as a
+compacted layer it costs what the old comb did (mid 14.25 -> 14.13 ms).
 
 ## 3. Compute compaction (use `CompactedScatterLayer`)
 
@@ -168,3 +171,18 @@ shader; justify any CPU plan above ~20 ms in the task file (CLAUDE.md performanc
 - [ ] GPU run recorded: frame cost with `tools/perf.sh --windows`, the **in-forest-like worst
       case** (camera inside the densest content), not only an overview.
 - [ ] Playtest steps: pan fast at the closest zoom, watch the screen edges for switches.
+
+## 10. Lessons that are not about speed
+
+- **A wide single card reads as a stroke at a grazing angle (TASK-244).** A far grass clump drawn as
+  ONE card 4x wider than a near one (to cover the same ground with 16x fewer instances) showed as
+  long horizontal strokes ("combs") 40-120 m out, whatever tricks (tiling the blade texture
+  across it, turning it to the camera) were tried. What reads right is the *same shape* at every
+  distance: small crossed tufts, just sparser. Pay for the instances with compaction (only the
+  tufts in view are drawn), never by stretching the item.
+- **Godot does not re-import a `.glsl` when one of its includes changes**: after editing an
+  include (`grass_rules.gdshaderinc`) a compute shader keeps its old compiled form (and its old
+  errors) until the `.glsl` itself is touched. Edit/touch the `.glsl` (or delete its `.godot`
+  import cache) before believing a compile result.
+- **GLSL reserves words that Godot's shading language does not** (`patch`, ...): an include that is
+  shared with a compute pass needs GLSL-safe identifiers.

@@ -271,6 +271,34 @@ func test_reeds_grow_on_banks_and_nowhere_else_with_the_old_share() -> void:
 	)
 
 
+## TASK-244: the far band (coarse grid) picks the same mix of kinds as the near band.
+func test_the_far_band_kind_mix_equals_the_near_bands() -> void:
+	var values := LookPreset.vegetation().duplicate()
+	values["grass_cell_m"] = values["grass_far_cell_m"]
+	var area := Shrub.rect_u(Rect2(0.0, 0.0, 2000.0, 2000.0))
+	var masks := VegetationMasks.build(area, Shrub.fixture_inputs(area))
+	var far := GrassRules.new(
+		masks, Shrub._flat, Vector2.ZERO, SEED, Shrub.fixture_parcels(), values
+	)
+	assert_true(far.spacing > _rules.spacing * 2.0, "a coarser grid")
+	var rect := Rect2(1000.0, 1050.0, 500.0, 500.0)
+	var near_shares := _kind_shares(clumps_in(_rules, rect))
+	var far_shares := _kind_shares(clumps_in(far, rect))
+	for kind: int in near_shares:
+		assert_true(
+			absf(float(near_shares[kind]) - float(far_shares.get(kind, 0.0))) < 0.05,
+			"kind %d: near %s far %s" % [kind, near_shares, far_shares]
+		)
+
+
+static func _kind_shares(clumps: Array[Dictionary]) -> Dictionary:
+	var shares := {}
+	for clump in clumps:
+		var kind: int = clump["kind"]
+		shares[kind] = float(shares.get(kind, 0.0)) + 1.0 / clumps.size()
+	return shares
+
+
 func test_the_flower_share_matches_the_old_planner_within_20_percent() -> void:
 	var meadow := LookPreset.meadow()
 	# The old planner: flower candidates per clump candidate = flower_density / PLAINS_DENSITY,
