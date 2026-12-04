@@ -1,6 +1,6 @@
 # ADR 0038: Terrain far macro texture – the ground material baked per chunk through bake viewports into array slots
 
-- **Status**: proposed (confirmed by the human's playtest of TASK-235)
+- **Status**: accepted (2026-12-04, after the human's playtest of TASK-235)
 - **Date**: 2026-12-03
 - **Task**: TASK-235 (ADR 0036 decision 5)
 

@@ -1,6 +1,6 @@
 # ADR 0037: Unit models are merged per pivot into one uber-paint mesh (fold / detach)
 
-- **Status**: proposed (deviates from ADR 0036 decision 3 / TASK-232's criteria: no shadow proxy, LODs composed from the parts; the human confirms)
+- **Status**: accepted (2026-12-04, after the human's playtest of TASK-232; including its deviations from ADR 0036 decision 3: no shadow proxy, LODs composed from the parts)
 - **Date**: 2026-12-03
 - **Task**: TASK-232 (implements ADR 0036 decision 3)
 
