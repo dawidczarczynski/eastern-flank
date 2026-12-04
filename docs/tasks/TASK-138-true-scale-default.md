@@ -5,6 +5,7 @@
 - **Depends on**: TASK-111, TASK-134, TASK-135, TASK-136, TASK-137
 - **Sections**: GDD "Open questions" (Realistic scale); ADR 0021
 - **Model**: sonnet
+- **Tags**: battle-look
 
 ## Goal
 

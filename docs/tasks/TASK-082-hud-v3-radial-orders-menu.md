@@ -2,7 +2,8 @@
 
 - **Status**: blocked
 - **Layers**: presentation (new `OrdersMenu` control + detail card, `BattleController` input routing, `CameraRig` RMB drag vs. click), `HudModel`/new pure `OrdersMenuModel`, localisation, tests, docs. Role: **presentation-engineer**.
-- **Depends on**: **TASK-076**, **TASK-081** (orders to offer) (soft: TASK-080 targeting bar + toast, TASK-078 popup suppression)
+- **Depends on**: **TASK-076**, **TASK-081c** (the last orders to offer; soft: TASK-080 targeting bar + toast, TASK-078 popup suppression, TASK-081 umbrella)
+- **Tags**: tactical-rules
 - **Model**: opus (input arbitration with camera drag, screen-space follow, targeting mode)
 
 ## Goal

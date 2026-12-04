@@ -6,6 +6,7 @@
 - **Sections**: to be filled when specified
 - **Model**: opus
 - **Topic**: Two-layer game
+- **Tags**: post-mvp
 
 ## Goal
 

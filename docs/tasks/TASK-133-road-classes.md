@@ -1,12 +1,21 @@
 # TASK-133: Road classes – dirt, asphalt, expressway, motorway (look and speed)
 
-- **Status**: ready
+- **Status**: idea
 - **Layers**: tools (importer) + core (data, `HexGrid`, movement) + presentation (road look) + docs
-- **Depends on**: TASK-108 (done); soft: TASK-108b (road look, to playtest)
+- **Depends on**: TASK-202, TASK-206 (soft: TASK-208, TASK-209)
+- **Tags**: tactical-rules
 - **Sections**: GDD "Map" (bullet "Road classes"), "Open questions" (bullet "Road classes"); `docs/tasks/TASK-108-terrain-types-from-real-data.md` (link encoding, "Road classes"); ADR 0011 (CC0 textures), ADR 0019
 - **Model**: split – see "Suggested split" (133a opus, 133b sonnet, 133c sonnet)
 
 Decision of the human, 2026-11-10: roads are told apart by class, each class **looks different and changes the rules** (speed, hence movement cost). Status stays `idea` until the open questions are answered; then split into 133a-c and mark `ready`.
+
+## Rework (backlog review, 2026-12-04)
+
+This task overlapped two later tasks and is cut down to the movement rule only; re-specify it with `/refine-task` once TASK-202 and TASK-206 are done.
+- **Importer and look → TASK-202.** TASK-202 (2026-11-23) imports the OSM `highway` class and `surface` as a per-tile road style byte (6 classes, 3 surfaces) and draws widths and surfaces per class. Layer A (`road_class_rows`, 4 classes per link) and layer C below would be a second, incompatible encoding of the same data – drop them; use TASK-202's classes.
+- **Movement cost → `NavGrid` (TASK-206).** Layer B changes `HexGrid.step_cost`, `reachable`, `path_to` and fixed-point MP in `MoveUnitCommand`; TASK-208 replaces all of these with `NavGrid` paths in metres (integer fixed-point cost already). Done before the cutover it would be rewritten; done after, it is one cost table per road class in `NavGrid` (cheaper along a road of a faster class), plus the AI preferring fast roads (TASK-209).
+- **Kept:** the human's decisions of 2026-11-10 (below: classes change the rules, join / leave motorways anywhere, foot units later) and the staff-map line styles per class (old 133c), which read TASK-202's class data.
+- The sections below are the original hex-based specification (2026-11-10), kept as reference for the refinement.
 
 ## Goal
 

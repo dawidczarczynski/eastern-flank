@@ -5,7 +5,7 @@
 - **Depends on**: TASK-238 (soft: TASK-223d)
 - **Sections**: ADR 0023 §3 (terrain sampling); TASK-223d notes (render heightfield and terrain shaped by the water); TASK-238 notes (near mesh crater displacement); TASK-235 notes (macro bake normals)
 - **Model**: opus
-- **Tags**: battle-look
+- **Tags**: battle-look, playtest-fix
 
 ## Goal
 

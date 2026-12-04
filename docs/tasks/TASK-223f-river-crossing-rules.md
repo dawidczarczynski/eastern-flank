@@ -5,7 +5,7 @@
 - **Depends on**: TASK-223c, TASK-208 (soft: TASK-220, TASK-206)
 - **Sections**: ADR 0034 decision 6; GDD movement and terrain sections (to be listed when refined)
 - **Model**: opus
-- **Tags**: battle-look
+- **Tags**: battle-look, tactical-rules
 
 ## Goal
 

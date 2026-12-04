@@ -4,6 +4,7 @@
 - **Layers**: core data (`FactionDefinition` Presentation group + `data/factions/*.tres`), presentation (`MarkingTextures`, `UnitModels` applies markings at anchors), model files (`Marking*` anchors), tests. Roles: **presentation-engineer** (system), **unit-modeler** (anchors in each vehicle model, render check).
 - **Depends on**: TASK-038 (factions as data, done), TASK-036 (model pipeline + contract test, done); soft **TASK-062** (markings sit on the worn paint), soft TASK-043 (model metadata conventions)
 - **Model**: sonnet
+- **Tags**: units, battle-look
 
 ## Goal
 

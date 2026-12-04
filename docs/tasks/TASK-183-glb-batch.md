@@ -5,6 +5,7 @@
 - **Depends on**: TASK-182
 - **Sections**: ADR 0010 (budgets), ADR 0014 (mechanisms), docs/TOOLS.md (render_unit, unit_catalog)
 - **Model**: sonnet
+- **Tags**: units
 
 ## Goal
 

@@ -7,6 +7,7 @@
 - **Depends on**: TASK-092b, TASK-092c, TASK-092d, TASK-092e (operational core); soft: TASK-097a (deep strike), TASK-114, TASK-115, TASK-118, TASK-122
 - **Sections**: GDD "Operational layer", "Theatre", "Escalation ladder", "Outside support" (via `tools/doc.py gdd`), ARCHITECTURE "Commands"
 - **Model**: opus
+- **Tags**: post-mvp
 
 ## Why
 

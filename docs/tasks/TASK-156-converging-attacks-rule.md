@@ -6,6 +6,7 @@
 - **Sections**: GDD "Orders and postures", GDD "Battle hand-off and auto-resolve"
 - **Model**: sonnet
 - **Topic**: Two-layer game
+- **Tags**: post-mvp
 
 ## Goal
 

@@ -1,11 +1,15 @@
 # TASK-203: Hex grid off by default under real scale – what is still missing next to key G
 
-- **Status**: idea
+- **Status**: merged into TASK-211, TASK-213
 - **Layers**: presentation (`MapView` grid layer, HUD toggle, settings)
 - **Depends on**: –
 - **Sections**: ARCHITECTURE "Chunked lazy world" (grid layer); docs/design/ mockups for any HUD element
 - **Model**: sonnet
 - **Tags**: battle-look
+
+## Merged (backlog review, 2026-12-04)
+
+The continuous-space track removes the battle grid altogether: TASK-211 makes selection, reach and range read without tile decals, TASK-213 removes the G toggle and the grid button from the battle HUD. A "grid off by default" step before that would be thrown away, so nothing here is built.
 
 ## Goal
 

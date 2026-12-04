@@ -5,7 +5,7 @@
 - **Depends on**: TASK-236 (shrubs on the compacted layer)
 - **Sections**: ADR 0033; TASK-217a (shrub rules) and TASK-236 notes; docs/GPU_SCATTER_PATTERNS.md
 - **Model**: sonnet
-- **Tags**: battle-look
+- **Tags**: battle-look, playtest-fix
 
 ## Goal
 

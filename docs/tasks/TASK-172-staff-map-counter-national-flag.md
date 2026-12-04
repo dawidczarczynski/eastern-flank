@@ -6,6 +6,7 @@
 - **Sections**: to be filled when specified
 - **Model**: sonnet
 - **Topic**: Two-layer game
+- **Tags**: post-mvp
 
 ## Goal
 

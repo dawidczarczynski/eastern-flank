@@ -5,6 +5,7 @@
 - **Depends on**: TASK-081b
 - **Sections**: GDD "Unit orders", GDD "Combat" (incl. "Per-element rolls"); ARCHITECTURE "Events"
 - **Model**: opus (a strike triggered inside another command's move, rng order, AI changes)
+- **Tags**: tactical-rules
 
 ## Goal
 

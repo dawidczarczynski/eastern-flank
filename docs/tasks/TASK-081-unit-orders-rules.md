@@ -5,6 +5,7 @@
 - **Depends on**: – (design decisions taken 2026-11-10; soft: TASK-039b balance)
 - **Sections**: GDD "Unit orders", GDD "Combat"; docs/design/hud_v3/README.md section 04
 - **Model**: sonnet (design and task writing; the opus part is TASK-081c)
+- **Tags**: tactical-rules
 
 ## Goal
 

@@ -5,6 +5,7 @@
 - **Depends on**: TASK-136 (soft: TASK-134)
 - **Sections**: GDD "Visual direction"; ADR 0021; TASK-110 notes "Inventory: scatter, effects, HUD anchors"
 - **Model**: sonnet
+- **Tags**: units, battle-look
 
 ## Goal
 

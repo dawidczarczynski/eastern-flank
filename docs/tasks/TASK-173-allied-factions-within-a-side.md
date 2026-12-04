@@ -6,6 +6,7 @@
 - **Sections**: to be filled when specified (GDD "Sides", "Countries and stances", "Factions and units")
 - **Model**: sonnet
 - **Topic**: Two-layer game
+- **Tags**: post-mvp
 
 ## Goal
 
