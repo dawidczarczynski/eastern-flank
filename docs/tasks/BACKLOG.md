@@ -1,6 +1,6 @@
 # Backlog
 
-Statuses: 💡 `idea` → 🟢 `ready` (specified, with criteria) → 🟡 `in progress` → 🟣 `to playtest` → 🔵 `done`; also 🔴 `blocked` (below) and ⚪ `merged`. Write the status as plain text – `tools/backlog.py --fix` adds the icon.
+Statuses: 💡 `idea` → 🟢 `ready` (specified, with criteria) → 🟡 `in progress` → 🟣 `to playtest` → 🔵 `done`; also 🔴 `blocked` (below), ⏸️ `on hold` (paused on purpose – not urgent now; resumes as `in progress` or `ready` when the human picks it up) and ⚪ `merged`. Write the status as plain text – `tools/backlog.py --fix` adds the icon.
 
 `blocked` = specified like `ready`, but a hard dependency is not `done` yet. It switches to `ready` as soon as every hard dependency is `done` (and back to `blocked` if a new unfinished hard dependency is added). Hard dependencies are the task IDs in the "Depends on" column before the first `soft`, `(` or `;` – keep soft ones under `soft:`. `tools/backlog.py --fix` applies the rule to this table and the task files' Status lines; `tools/check.sh` fails while they are out of date.
 
@@ -97,7 +97,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-111](TASK-111-unit-markers-close-camera.md) | Fixed-pixel unit markers (class icon + tag) and a much closer minimum camera distance (~0.18 unit ≈ 26 m, changed 2026-11-21 after a zoom study; was 1.0 ≈ 144 m) for real-size units; adds the 3-unit group-drawing hook | 🔵 done | TASK-110 (priority: after TASK-095) |
 | [TASK-134](TASK-134-terrain-lod-real-ground.md) | Real scale follow-up (1/5): terrain LOD near the camera (≤ 5 m vertices, no seams, exact surface for units) and ground textures in real metres + detail texture | 🔵 done | – (soft: TASK-110, TASK-111; priority: after TASK-095) |
 | [TASK-135](TASK-135-real-scale-vegetation.md) | Real scale follow-up (2/5): vegetation at real size and density (~2 000 trees per forest hex) via impostors / canopy shells and metre-based distance budgets; overlaps TASK-072 | 🔵 done | – (soft: TASK-072a, TASK-072b, TASK-134, TASK-110; priority: after TASK-095) |
-| [TASK-183](TASK-183-glb-batch.md) | GLB batch mode and pilot (squad, tank, launcher) | 🟡 in progress | TASK-182 |
+| [TASK-183](TASK-183-glb-batch.md) | GLB batch mode and pilot (squad, tank, launcher) | ⏸️ on hold (not urgent: the human works on the battle surroundings, not units; pilot waits for GLBs) | TASK-182 |
 | [TASK-246](TASK-246-shrub-size-variety.md) | Shrubs all one size (playtest 2026-12-04): check the GPU path keeps the rules' sizes, then real variety of size, grouping and form | 🟢 ready | TASK-236 |
 | [TASK-247](TASK-247-near-terrain-relief-artefacts.md) | Terrain relief artefacts up close (playtest 2026-12-04): flat from afar, plateaus with cliffs / pits when zoomed – find the source (near mesh, water conditioning, damage depth), near and far agree | 🟢 ready | TASK-238 (soft: TASK-223d) |
 | [TASK-189](TASK-189-gpu-placed-forest.md) | Real scale follow-up: GPU-placed forest impostors – trees derived in the vertex shader from their cell (ADR 0027), no CPU planning, the forest appears at once after a zoom or jump | 🔵 done | TASK-135 |
@@ -108,7 +108,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 💡 idea | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 💡 idea | – |
 | [TASK-081c](TASK-081c-ambush-scoot-ai.md) | Unit orders (3/3, core + ai): Ambush reaction strike, Scoot, AI use of orders, dig-in balance check | 🟢 ready | TASK-081b |
-| [TASK-081](TASK-081-unit-orders-rules.md) | Unit orders as rules – umbrella/design: GDD "Unit orders" (dig in, smoke, blind fire, ambush, scoot; resupply and camouflage specified only), split into 081a–c; open: the human accepts the GDD assumptions (081a/b already built on them) | 🟢 ready | – (soft: TASK-039b) |
+| [TASK-081](TASK-081-unit-orders-rules.md) | Unit orders as rules – umbrella/design: GDD "Unit orders" (dig in, smoke, blind fire, ambush, scoot; resupply and camouflage specified only), split into 081a–c | 🔵 done | – (soft: TASK-039b) |
 | [TASK-205](TASK-205-tactical-map-continuous-position.md) | Continuous tactical space (1/9, ADR 0029): `TacticalMap` (terrain at any metre point) and `TacticalSpace` (snapped positions), beside `Hex` / `HexGrid` | 🟢 ready | – |
 | [TASK-225](TASK-225-off-map-forest-budget.md) | Off-map forest frame budget: ring + off-map margin forest ≤ +1.0 ms at the closest zoom over the edge (TASK-204 left +1.36 ms) | 🟢 ready | TASK-204 |
 | [TASK-199a](TASK-199a-tree-features-data.md) | Real-scale look: OSM trees, tree rows, orchards and farmyards – importer `--trees`, committed data, loaders (no visual change) | 🔵 done | TASK-215a |
@@ -364,14 +364,14 @@ Notes for the continuous-space cutover (2026-12-04): tactical rule tasks are eit
 Tag `tactical-rules` – rules of the tactical battle and the orders HUD that offers them: TASK-007, TASK-081, TASK-081c, TASK-082, TASK-090, TASK-133, TASK-171, TASK-223f
 
 Recommended order of the open `tactical-rules` tasks (2026-12-04; same line = parallel, a later line needs the earlier ones):
-1. finish the orders on hexes before the cutover: 081c (Ambush, Scoot, AI) → 082 (radial menu) ‖ 081 (close the umbrella once the human accepts its assumptions);
+1. finish the orders on hexes before the cutover: 081c (Ambush, Scoot, AI) → 082 (radial menu);
 2. after 206 / 208 of `continuous-space`: 133 (road-class movement cost in `NavGrid`; needs 202) ‖ 171 (connectivity check) ‖ 223f (river crossings);
 3. design first, in metres: 007 (tactical fog; ray LOS of 207, same model as 100) ‖ 090 (suppression / morale).
 
 Tag `units` – unit models, their close-up drawing and the model pipeline (stats and rules are not here): TASK-063, TASK-136, TASK-137, TASK-183
 
 Recommended order of the open `units` tasks (2026-12-04): 
-1. any time: 063 (markings; anchors in one pass per vehicle) ‖ 183 (pilot waits for the human's GLBs of a squad, a tank and a launcher);
+1. any time: 063 (markings; anchors in one pass per vehicle); 183 is `on hold` (2026-12-04: units are not the focus now; its pilot needs GLBs of a squad, a tank and a launcher);
 2. close up: 136 → 137 (then 138 of `battle-look`).
 
 Tag `post-mvp` – the operational and political layer after the MVP (rules, AI, staff map): TASK-096, TASK-100, TASK-104, TASK-105, TASK-106, TASK-132, TASK-156, TASK-166, TASK-167, TASK-169, TASK-172, TASK-173

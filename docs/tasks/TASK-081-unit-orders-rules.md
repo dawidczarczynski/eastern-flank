@@ -1,6 +1,6 @@
 # TASK-081: Unit orders as game rules – umbrella and design (dig in, smoke, blind fire, ambush, scoot; resupply and camouflage specified only)
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: GDD / balance (game-designer); implementation in sub-tasks (core + ai, no presentation)
 - **Depends on**: – (design decisions taken 2026-11-10; soft: TASK-039b balance)
 - **Sections**: GDD "Unit orders", GDD "Combat"; docs/design/hud_v3/README.md section 04
@@ -41,7 +41,7 @@ The radial menu of TASK-082 offers six orders per own unit but only Move exists.
 
 - [x] GDD section "Unit orders" written: common rules, per-order table (cost, preconditions and reason codes, numbers, duration, fog, AI use) and UI texts.
 - [x] Sub-task files 081a, 081b, 081c exist with testable criteria, and the Ammunition open question points to the section.
-- [ ] Human has accepted the assumptions above (changes go into the GDD first).
+- [x] Human has accepted the assumptions above (2026-12-04) (changes go into the GDD first).
 
 ## Player manual
 
@@ -54,3 +54,5 @@ HUD (TASK-082), visuals of smoke / entrenchment, ammunition and supply (TASK-099
 ## Implementation notes
 
 Design delivered 2026-11-10 (GDD "Unit orders"). Built by 081a–c; the task is `done` when all three are.
+
+Closed early 2026-12-04 by the human (backlog review): the assumptions are accepted; 081a and 081b were built on them and are done, 081c (Ambush, Scoot, AI use) stays as its own task and is now the hard dependency of TASK-082.

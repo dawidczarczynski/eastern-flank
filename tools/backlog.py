@@ -9,7 +9,8 @@ Every status cell in BACKLOG.md starts with a coloured icon (STATUS_ICONS); --fi
 so a status can be written as plain text.
 
 A task file's `- **Status**:` line and its BACKLOG.md row must agree: a mismatch is an error, and --fix
-makes both the further-along status (idea < blocked < ready < in progress < to playtest < done < merged).
+makes both the further-along status (idea < blocked < ready < in progress < on hold < to playtest < done < merged).
+`on hold` = started or specified, paused on purpose (not urgent, waiting for the human); never switched to ready / blocked.
 
 Usage: tools/backlog.py          – report inconsistencies, exit 1 if there are any (run by tools/check.sh)
        tools/backlog.py --fix    – rewrite the statuses in BACKLOG.md and the task files' Status lines
@@ -35,6 +36,7 @@ STATUS_ICONS = {
 	"blocked": "🔴",
 	"ready": "🟢",
 	"in progress": "🟡",
+	"on hold": "⏸️",
 	"to playtest": "🟣",
 	"done": "🔵",
 	"merged": "⚪",

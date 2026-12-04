@@ -34,6 +34,7 @@
   --s-idea: #d7cf9e;
   --s-done: var(--run);
   --s-merged: var(--grey);
+  --s-on-hold: #7f8fa6;
 
   --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
@@ -88,7 +89,7 @@ kbd { font: 11px var(--mono); color: var(--text-2); background: var(--surface-2)
   border-radius: 4px; padding: 1px 5px; }
 
 .s-in-progress { --c: var(--s-in-progress); } .s-to-playtest { --c: var(--s-to-playtest); } .s-ready { --c: var(--s-ready); }
-.s-blocked { --c: var(--s-blocked); } .s-idea { --c: var(--s-idea); } .s-done { --c: var(--s-done); } .s-merged { --c: var(--s-merged); }
+.s-blocked { --c: var(--s-blocked); } .s-idea { --c: var(--s-idea); } .s-done { --c: var(--s-done); } .s-merged { --c: var(--s-merged); } .s-on-hold { --c: var(--s-on-hold); }
 
 .eyebrow { font: 600 11px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .empty { color: var(--text-3); text-align: center; padding: 28px 12px; }

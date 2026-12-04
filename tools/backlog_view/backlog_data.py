@@ -31,7 +31,7 @@ TAG_LINE = re.compile(r"^Tag `([\w-]+)`(?: – ([^:\n]*))?: (.+)$", re.MULTILINE
 FIRST_TOPIC = "Foundation"
 OTHER_TOPIC = "Other"
 # Workflow order, used to sort by status.
-STATUS_ORDER = ["in progress", "to playtest", "ready", "blocked", "idea", "done", "merged"]
+STATUS_ORDER = ["in progress", "to playtest", "ready", "blocked", "idea", "on hold", "done", "merged"]
 
 
 def status_key(status: str) -> str:

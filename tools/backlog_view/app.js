@@ -410,7 +410,7 @@ function renderTree(rows) {
     if (!nShown) return "";
     const counts = {};
     ids.forEach((id) => { const s = byId(id).status; counts[s] = (counts[s] || 0) + 1; });
-    const bar = ["done", "to playtest", "in progress", "ready", "blocked", "idea", "merged"].filter((s) => counts[s]).map((s) =>
+    const bar = ["done", "to playtest", "in progress", "ready", "blocked", "idea", "on hold", "merged"].filter((s) => counts[s]).map((s) =>
       '<span class="' + cls(s) + '" style="flex: ' + counts[s] + '" title="' + s + ": " + counts[s] + '"></span>').join("");
     const key = "topic:" + topic.name;
     const open = !folded.has(key);
@@ -448,7 +448,7 @@ function renderHeader() {
   const present = data.statuses.filter((s) => counts[s]);
   $("#summary").innerHTML = "<b>" + (counts.done || 0) + "</b> of " + data.rows.length + " done · <b>" +
     ((counts["in progress"] || 0) + (counts["to playtest"] || 0)) + "</b> in flight · <b>" + (counts.ready || 0) + "</b> ready";
-  $("#progress").innerHTML = ["done", "to playtest", "in progress", "ready", "blocked", "idea", "merged"].filter((s) => counts[s]).map((s) =>
+  $("#progress").innerHTML = ["done", "to playtest", "in progress", "ready", "blocked", "idea", "on hold", "merged"].filter((s) => counts[s]).map((s) =>
     '<span class="' + cls(s) + '" style="flex: ' + counts[s] + '" title="' + s + ": " + counts[s] + '"></span>').join("");
   $("#chips").innerHTML = present.map((s) =>
     '<button type="button" class="fchip ' + cls(s) + (state.statuses.includes(s) ? " on" : "") + '" data-status="' + s + '" title="Click: show / hide · Alt+click: only this">' +
