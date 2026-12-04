@@ -1,6 +1,6 @@
 # TASK-245: Forest falls apart – impostor shards from afar, only a few full trees up close
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`ForestField`, `ForestFullTrees` on `CompactedScatterLayer`, forest impostors / canopy shell, `forest_cells.glsl`, `DamageField` channel B reads)
 - **Depends on**: TASK-236, TASK-238
 - **Sections**: ADR 0027 (GPU-placed forest, amendment 2); ADR 0033; docs/GPU_SCATTER_PATTERNS.md (§3, §7, the CompactedScatterLayer notes); TASK-236 and TASK-238 Implementation notes
