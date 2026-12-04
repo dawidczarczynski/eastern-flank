@@ -1,6 +1,6 @@
 # TASK-243: Far forest shadows too long – baked shadow length matches the real cascades
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`FarSunShadow` / `far_shadow_bake.glsl`, `FarShadowMap` reference, `LookPreset.far_shadow_canopy_share`)
 - **Depends on**: TASK-234
 - **Sections**: ADR 0030 (amended by TASK-234); TASK-234 Implementation notes (deviations: canopy share 1.3, SOFT_M, floor)
