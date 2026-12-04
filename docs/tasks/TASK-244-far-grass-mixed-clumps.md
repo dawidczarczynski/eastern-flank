@@ -1,8 +1,8 @@
 # TASK-244: Far grass looks like stripes – the far band shows the same mix of clump kinds as the near grass
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`GpuGrassField`, `grass_rules.gdshaderinc` / `GrassRules`, far-band and impostor grass meshes / shaders)
-- **Depends on**: TASK-217b, TASK-224 (done)
+- **Depends on**: TASK-217b (soft: TASK-224 – still `to playtest`; its near / far bands are in the code)
 - **Sections**: ADR 0033 (GPU-placed vegetation layers); TASK-224 notes (near / far grass bands, `grass_keep_share`, `grass_impostor_drawn`); docs/GPU_SCATTER_PATTERNS.md
 - **Model**: sonnet
 - **Tags**: battle-look
