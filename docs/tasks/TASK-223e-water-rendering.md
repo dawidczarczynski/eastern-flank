@@ -1,6 +1,6 @@
 # TASK-223e: Water network (5/7): rendering – flat water surfaces per river and lake, shoreline from the terrain, bank materials, bridges
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (water meshes, `water.gdshader` / `river.gdshader`, terrain splat, bridges)
 - **Depends on**: TASK-223d
 - **Sections**: ADR 0034 decision 4; ARCHITECTURE "River water and bridges"

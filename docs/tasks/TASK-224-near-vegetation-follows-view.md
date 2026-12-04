@@ -1,6 +1,6 @@
 # TASK-224: Near vegetation covers the frame – grass, reeds, lilies and scrub range follows the view, no pop-in when panning
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (GPU grass / shrub layers, ChunkManager rings, LookPreset)
 - **Depends on**: TASK-217b, TASK-223k
 - **Sections**: ADR 0033; docs/GPU_SCATTER_PATTERNS.md sections 4–5; CLAUDE.md performance budget

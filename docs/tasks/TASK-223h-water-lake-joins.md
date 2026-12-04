@@ -1,6 +1,6 @@
 # TASK-223h: Water network (8): rivers join lakes – inflows / outflows in the data and the network, orphan-end validator
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: tools (importer) + core (`WaterProfile`, `WaterValidator`)
 - **Depends on**: TASK-223c
 - **Sections**: ADR 0034 decisions 1-2; docs/TOOLS.md `import_map.py --water`

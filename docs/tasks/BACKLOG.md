@@ -151,21 +151,21 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-223a](TASK-223a-water-validators.md) | Water network (1/7): validators + devtools overlay that list every river / lake error with its position (ADR 0034) | 🔵 done | – |
 | [TASK-223b](TASK-223b-water-import.md) | Water network (2/7): importer keeps real water geometry – polylines with flow direction, water polygons, bridges, fords, lake levels; re-import Suwałki | 🔵 done | – |
 | [TASK-223c](TASK-223c-water-network-model.md) | Water network (3/7): `WaterNetwork` in core – reaches, bodies, junctions, water surface never rising downstream | 🔵 done | TASK-223b, TASK-223a |
-| [TASK-223d](TASK-223d-water-terrain-conditioning.md) | Water network (4/7): render heightfield (25–50 m) and terrain shaped by the water – channels, cut banks, floodplains, lake shores | 🟣 to playtest | TASK-223c |
-| [TASK-223e](TASK-223e-water-rendering.md) | Water network (5/7): flat water surfaces per river and lake, shoreline from the terrain, bank materials, bridges | 🟣 to playtest | TASK-223d |
+| [TASK-223d](TASK-223d-water-terrain-conditioning.md) | Water network (4/7): render heightfield (25–50 m) and terrain shaped by the water – channels, cut banks, floodplains, lake shores | 🔵 done | TASK-223c |
+| [TASK-223e](TASK-223e-water-rendering.md) | Water network (5/7): flat water surfaces per river and lake, shoreline from the terrain, bank materials, bridges | 🔵 done | TASK-223d |
 | [TASK-223f](TASK-223f-river-crossing-rules.md) | Water network (6/7): river crossing rules from the network (free movement, no hexes) | 💡 idea | TASK-223c, TASK-208 (soft: TASK-220) |
-| [TASK-223g](TASK-223g-riparian-belt.md) | Water network (7/7): riparian belt – willows, alders, scrub, reeds along the water, GPU-placed | 🟣 to playtest | TASK-223e |
-| [TASK-223h](TASK-223h-water-lake-joins.md) | Water network (8): rivers join lakes – inflows / outflows in the data and the network, `orphan_end` validator | 🟣 to playtest | TASK-223c |
-| [TASK-223i](TASK-223i-water-shading.md) | Water look: reflections of the banks, colour per water type, flow speed from the current | 🟣 to playtest | TASK-223e |
-| [TASK-223j](TASK-223j-river-shape.md) | River shape: width growing downstream, natural variation, bends, confluence and lake mouths | 🟣 to playtest | TASK-223e, TASK-223h |
-| [TASK-223k](TASK-223k-lake-shore-vegetation.md) | Lake shores: reed belts in the water, water lilies, alder carr – GPU-placed | 🟣 to playtest | TASK-223g |
-| [TASK-224](TASK-224-near-vegetation-follows-view.md) | Near vegetation covers the frame: grass, reeds, lilies and scrub range follows the view, no pop-in when panning | 🟣 to playtest | TASK-217b, TASK-223k |
+| [TASK-223g](TASK-223g-riparian-belt.md) | Water network (7/7): riparian belt – willows, alders, scrub, reeds along the water, GPU-placed | 🔵 done | TASK-223e |
+| [TASK-223h](TASK-223h-water-lake-joins.md) | Water network (8): rivers join lakes – inflows / outflows in the data and the network, `orphan_end` validator | 🔵 done | TASK-223c |
+| [TASK-223i](TASK-223i-water-shading.md) | Water look: reflections of the banks, colour per water type, flow speed from the current | 🔵 done | TASK-223e |
+| [TASK-223j](TASK-223j-river-shape.md) | River shape: width growing downstream, natural variation, bends, confluence and lake mouths | 🔵 done | TASK-223e, TASK-223h |
+| [TASK-223k](TASK-223k-lake-shore-vegetation.md) | Lake shores: reed belts in the water, water lilies, alder carr – GPU-placed | 🔵 done | TASK-223g |
+| [TASK-224](TASK-224-near-vegetation-follows-view.md) | Near vegetation covers the frame: grass, reeds, lilies and scrub range follows the view, no pop-in when panning | 🔵 done | TASK-217b, TASK-223k |
 | [TASK-225](TASK-225-off-map-forest-budget.md) | Off-map forest frame budget: ring + off-map margin forest ≤ +1.0 ms at the closest zoom over the edge (TASK-204 left +1.36 ms) | 🟢 ready | TASK-204 |
-| [TASK-226a](TASK-226a-water-network-past-map-edge.md) | Water past the map edge (1/2, core): water network and render heightfield over map + ring from the real DEM; rivers crossing the border and off-map lakes; inside the map unchanged | 🔴 blocked | TASK-204, TASK-223e, TASK-223h, TASK-223j |
+| [TASK-226a](TASK-226a-water-network-past-map-edge.md) | Water past the map edge (1/2, core): water network and render heightfield over map + ring from the real DEM; rivers crossing the border and off-map lakes; inside the map unchanged | 🟢 ready | TASK-204, TASK-223e, TASK-223h, TASK-223j |
 | [TASK-226b](TASK-226b-water-view-past-map-edge.md) | Water past the map edge (2/2, view): off-map river and lake surfaces and banks over the ring, seamless at the border | 🔴 blocked | TASK-226a |
 | [TASK-227](TASK-227-ring-outer-end-camera.md) | No end of the world at wide zoom: far landscape past the ring, camera position clamped over land, dotted outlines beyond the ring removed | 🟢 ready | TASK-204 |
 | [TASK-228](TASK-228-border-seam-luminance.md) | Measure the map border seam: border projected into screenshots, 32 px luminance strip comparison (TASK-204 criterion) | 🟢 ready | TASK-204 |
-| [TASK-229](TASK-229-water-mouths.md) | Mouths: a reach enters a lake through a funnel bay with rounded shores, colour blending into the lake, marsh and reeds round it | 🟣 to playtest | TASK-223e, TASK-223h, TASK-223j, TASK-223k |
+| [TASK-229](TASK-229-water-mouths.md) | Mouths: a reach enters a lake through a funnel bay with rounded shores, colour blending into the lake, marsh and reeds round it | 🔵 done | TASK-223e, TASK-223h, TASK-223j, TASK-223k |
 | [TASK-230](TASK-230-perf-suite-stress-battle.md) | Frame budget suite: `perf.sh --suite` with fixed named views, a stress battle (~150 units in groups, 40 wrecks, 500 craters), committed per-commit history, missing breakdown rows | 🔵 done | – |
 | [TASK-231](TASK-231-temporal-aa-upscaling.md) | TAA / FSR2 instead of 4x MSAA (measured variants, ghosting check on shader-moved geometry, human picks), optional dynamic resolution | 🔵 done | TASK-230 |
 | [TASK-232](TASK-232-unit-draw-calls.md) | Unit models in ≤ 8 draws: static parts merged per material, one shadow proxy, `UnitRenderRules.max_draws`; before company groups | 🔵 done | TASK-230 |

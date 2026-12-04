@@ -1,6 +1,6 @@
 # TASK-229: Mouths – funnel bays, rounded shores, colour blend and marsh where a reach meets a lake
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: core (`WaterMouths`, `WaterNetwork.Mouth`, `WaterNetworkSettings`, `WaterTerrain.drawn_height_at`), presentation (`WaterField` mouth raster, `WaterSurfaces`, `water_surface.gdshader`, `terrain.gdshader`, `ShoreField`, `VegetationMasks`, forest mask, `TreeFeatures`, shrub rules), data (`water_network.tres`, `water_look.tres`)
 - **Depends on**: TASK-223e, TASK-223h, TASK-223j, TASK-223k
 - **Sections**: ADR 0034 (addendum 2026-11-30, mouths)

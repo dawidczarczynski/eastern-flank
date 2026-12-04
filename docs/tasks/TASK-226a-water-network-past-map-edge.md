@@ -1,6 +1,6 @@
 # TASK-226a: Water past the map edge (1/2, core): water network and render heightfield over map + ring from the real DEM
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core (`WaterTerrain` / `WaterNetwork` / `RenderHeightfield` over map + ring, `RegionWater` margin) – gameplay-engineer
 - **Depends on**: TASK-204, TASK-223e, TASK-223h, TASK-223j
 - **Sections**: ADR 0034 (water network), ADR 0035 (continuous map edge); ARCHITECTURE "The `true` ring"; TASK-204 "Implementation notes" (water); docs/GPU_SCATTER_PATTERNS.md not needed

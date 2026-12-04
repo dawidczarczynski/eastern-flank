@@ -1,6 +1,6 @@
 # TASK-223i: Water look: reflections of the banks, colour per water type, flow speed from the current
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`water_surface.gdshader`, `WaterSurfaces`, environment)
 - **Depends on**: TASK-223e
 - **Sections**: ADR 0034 decision 4; CLAUDE.md performance budget

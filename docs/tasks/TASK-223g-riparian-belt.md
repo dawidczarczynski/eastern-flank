@@ -1,6 +1,6 @@
 # TASK-223g: Water network (7/7): riparian belt – willows, alders, scrub and reeds along the water, GPU-placed
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (GPU vegetation layer, masks)
 - **Depends on**: TASK-223e
 - **Sections**: ADR 0034 decision 4; ADR 0033; docs/GPU_SCATTER_PATTERNS.md

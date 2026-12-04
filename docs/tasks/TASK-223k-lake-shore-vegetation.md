@@ -1,6 +1,6 @@
 # TASK-223k: Lake shores: reed belts standing in the water, water lilies, alder carr – GPU-placed
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (GPU vegetation layers, masks)
 - **Depends on**: TASK-223g
 - **Sections**: ADR 0033; docs/GPU_SCATTER_PATTERNS.md

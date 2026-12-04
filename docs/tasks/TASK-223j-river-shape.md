@@ -1,6 +1,6 @@
 # TASK-223j: River shape: width growing downstream, natural width variation, bends, confluence and lake mouths
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: core (`WaterNetwork` widths) + presentation (reach mesh)
 - **Depends on**: TASK-223e, TASK-223h
 - **Sections**: ADR 0034 decisions 1-2, 4
