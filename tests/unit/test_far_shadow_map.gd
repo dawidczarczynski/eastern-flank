@@ -256,3 +256,18 @@ func test_cascades_reach_only_the_near_range_once_baked() -> void:
 	assert_eq(own.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	assert_true(is_equal_approx(own.directional_shadow_fade_start, 0.5))
 	own.free()
+
+
+## TASK-243: the baked forest edge is as long as the cascades' (a Monte Carlo of the fill's
+## trees along a stand edge: the shadow tips reach 28 m past the edge at the 37.9 degree sun,
+## 24 m x the mean height scale 1.05 / tan). The caster is the mean real tree height, not above it.
+func test_the_canopy_caster_is_the_fills_mean_tree_height() -> void:
+	var mean_scale := (ForestFill.SCALE_MIN + ForestFill.SCALE_RANGE * 0.5) * (0.9 + 0.3 * 0.5)
+	var share := float(LookPreset.vegetation()["far_shadow_canopy_share"])
+	assert_true(
+		absf(share - mean_scale) < 0.02, "share %s, mean tree scale %s" % [share, mean_scale]
+	)
+	var reach_m := FarSunShadow.canopy_lift() * MapScale.metres_per_unit
+	var tan_sun := tan(deg_to_rad(float(LookPreset.sun()["elevation_deg"])))
+	var edge_reach := reach_m / tan_sun
+	assert_true(edge_reach > 24.0 and edge_reach < 34.0, "edge shadow reach %s m" % edge_reach)

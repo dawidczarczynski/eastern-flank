@@ -181,8 +181,8 @@ const REAL_SIZE_FIELDS := {
 ##   crown shades its own inner leaves, the picture does not); impostor_slope_share: how far the
 ##   impostors' and the shell's normals turn with the ground's slope (0 upright .. 1 the slope).
 ## - far_shadow_canopy_share: the forest's caster height in the baked far sun shadow (TASK-234,
-##   FarSunShadow) as a share of the mean tree height: the crown tops of the tall trees at a
-##   forest's edge, above the shell, so the baked shadow is as long as the cascades' was.
+##   FarSunShadow) as a share of the mean tree height: the fill's mean real tree height (height
+##   scale 1.05), so a baked forest edge is as long as the cascades' (TASK-243: 1.3 was ~35 % long).
 const VEGETATION_DEFAULT := {
 	"forest_trees_per_ha": 370.0,
 	"forest_clearing_m": 15.0,
@@ -216,7 +216,7 @@ const VEGETATION_DEFAULT := {
 	"reed_impostor_fade_from": 0.75,
 	"shell_fade": Vector2(0.72, 0.95),
 	"shell_height_share": 0.8,
-	"far_shadow_canopy_share": 1.3,
+	"far_shadow_canopy_share": 1.05,
 	"shell_crown_m": 9.0,
 	"shell_brightness": 1.55,
 	"shell_view_share": 0.55,
