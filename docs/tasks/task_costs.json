@@ -3408,22 +3408,22 @@
    }
   },
   "TASK-231": {
-   "active_hours": 0.21,
-   "cost": 3.7342,
+   "active_hours": 1.71,
+   "cost": 11.4838,
    "first": "2026-11-30T20:54:47.846Z",
-   "last": "2026-11-30T21:07:24.382Z",
-   "main_cost": 0.6175,
+   "last": "2026-12-03T08:36:58.500Z",
+   "main_cost": 5.121,
    "models": [
     "claude-opus-5-5",
     "claude-sonnet-5-5"
    ],
    "orchestrator": "opus",
-   "sessions": 1,
+   "sessions": 2,
    "tokens": {
-    "cache_read": 3915050,
-    "cache_write": 171924,
-    "input": 114,
-    "output": 32919
+    "cache_read": 12804651,
+    "cache_write": 545372,
+    "input": 352,
+    "output": 84431
    }
   }
  },
