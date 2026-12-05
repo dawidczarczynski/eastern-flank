@@ -16,6 +16,8 @@
 // The last two always run per pixel, so a pixel drawn from the macro texture is the same.
 // The including shader includes forest_hash.gdshaderinc and satellite_colour.gdshaderinc first.
 
+#include "res://assets/shaders/parcel_variation.gdshaderinc"
+
 const int LAYER_COUNT = 7;
 const int ROCK = 5;
 // Farmland parcels (TASK-108f): kinds of FieldParcels.Kind, 10 entries (none, 7 crops, balk, rape).
@@ -144,18 +146,19 @@ uniform float crop_ground[10];
 uniform float crop_tint = 0.5;
 uniform float crop_tint_lod = 4.0;
 uniform float crop_saturation = 1.2;
-// Mottling inside a parcel: strength and noise frequency (per world unit, period >= 20 m).
-uniform float crop_mottle = 0.2;
-uniform float crop_mottle_frequency = 2.0;
 uniform float harvest_share = 0.3;
 // Rows full below .x and gone from .y (camera distance in metres).
 uniform vec2 row_distance_m = vec2(50.0, 150.0);
-// Headland: width in parcel-map uv (x, z), brightness factor, and the camera distance (m) it fades by.
+// Headland (TASK-250b, CropCatalog; CropLook.headland_factor / edge_zone): width in parcel-map uv
+// (x, z; procedural parcels: next to a balk) and in metres (real parcels: from the exact edge),
+// its brightness factor; on real parcels the grass margin (width in metres, linear colour) along
+// the edge and the bare soil (linear) of the tractor entrance gaps on track edges.
 uniform vec2 headland_uv = vec2(0.0);
-uniform float headland_dark = 0.78;
-// The headland width in metres (real parcels: measured from the exact edge).
 uniform float headland_m = 6.0;
-uniform float headland_fade_m = 300.0;
+uniform float headland_tone = 0.82;
+uniform float headland_margin_m = 1.2;
+uniform vec3 margin_colour = vec3(0.27, 0.3, 0.09);
+uniform vec3 entrance_colour = vec3(0.26, 0.19, 0.11);
 
 // Land-cover raster (TASK-108g, ADR 0028; CoverLook): with cover_on the crops show only inside the
 // noisy outline of the FIELD cover, the GLSL twin of CoverLook.has_kind(FIELD) (same integer
@@ -349,9 +352,11 @@ vec3 triplanar_detail(float repeat, vec3 pos, vec3 dpx, vec3 dpy, vec3 wn, out v
 // ParcelMap.label_at_metres: the parcel map's texel at `puv` (`pm`, already sampled), or next to
 // a real parcel edge the texel 1.5 texels beyond the exact edge line on the point's side, BALK
 // within the balk half width of a track / hedge edge. `edge_m`: metres from the edge (beyond its
-// balk), large when no edge is near.
-vec4 parcel_label(vec2 puv, vec4 pm, out float edge_m) {
+// balk), large when no edge is near; `edge` = (metres along the edge line, its edge kind code
+// (1 + PARCEL_EDGE_*), its direction code (FieldParcels.angle_code), unused), zero without one.
+vec4 parcel_label(vec2 puv, vec4 pm, out float edge_m, out vec4 edge) {
 	edge_m = 1e6;
+	edge = vec4(0.0);
 	ivec2 size = textureSize(parcel_map, 0);
 	ivec2 e_size = textureSize(parcel_edges, 0);
 	vec2 p = clamp(puv, vec2(0.0), vec2(0.9999)) * vec2(size) * parcel_mpp;
@@ -372,6 +377,7 @@ vec4 parcel_label(vec2 puv, vec4 pm, out float edge_m) {
 	int kind = int(e.b * 255.0 + 0.5);
 	float half_m = parcel_balk_half_m[clamp(kind, 0, 3)];
 	edge_m = abs(d) - half_m;
+	edge = vec4(dot(p + parcel_rect.xy * metres_per_unit, vec2(cos(a), sin(a))), float(kind), code, 0.0);
 	if (abs(d) < half_m) {
 		label = vec4(8.0 / 255.0, label.g, max(label.b, 1.0 / 255.0), label.a);
 	}
@@ -506,8 +512,9 @@ GroundSurface ground_surface(
 		vec2 puv = (xz - parcel_rect.xy) * parcel_rect.zw;
 		vec4 pm = textureLod(parcel_map, clamp(puv, vec2(0.0), vec2(0.9999)), 0.0);
 		float edge_m = 1e6;
+		vec4 edge_line = vec4(0.0);
 		if (parcel_edges_on) {
-			pm = parcel_label(puv, pm, edge_m);
+			pm = parcel_label(puv, pm, edge_m, edge_line);
 		}
 		int kind = int(pm.r * 255.0 + 0.5);
 		if (belt_on && kind > 0) {
@@ -525,7 +532,8 @@ GroundSurface ground_surface(
 		if (kind > 0 && kind < PARCEL_KINDS && puv.x >= 0.0 && puv.y >= 0.0 && puv.x < 1.0 && puv.y < 1.0) {
 			float g = pm.g * 255.0 + 0.5;
 			float rows_along_x = mod(floor(g), 2.0);
-			float pid = floor(g * 0.5) / 127.0;
+			int parcel_id = int(floor(g * 0.5));
+			float pid = float(parcel_id) / 127.0;
 			float across = mix(xz_m.x, xz_m.y, rows_along_x);
 			float across_px = mix(fw_m.x, fw_m.y, rows_along_x);
 			if (real_parcel) {
@@ -534,6 +542,27 @@ GroundSurface ground_surface(
 				vec2 normal_dir = vec2(-sin(a), cos(a));
 				across = dot(xz_m, normal_dir);
 				across_px = abs(normal_dir.x) * fw_m.x + abs(normal_dir.y) * fw_m.y;
+			}
+			float view_m = view_distance * metres_per_unit;
+			bool is_balk = kind == 8;
+			// The pixel footprint in metres (the far macro bake: its 2 m texels).
+			float foot_m = max(fw_m.x, fw_m.y);
+			// TASK-250b (parcel_variation.gdshaderinc, CropLook twins): next to a real parcel's exact
+			// edge the grass margin, then the headland whose rows run along the edge; a tractor
+			// entrance gap cuts both next to a track edge (bare, driven soil).
+			float margin_k = 0.0;
+			float headland_k = 0.0;
+			float entrance_k = 0.0;
+			if (crop_true && real_parcel && edge_line.y > 0.5 && !is_balk) {
+				entrance_k = pv_entrance_weight(
+						parcel_id, int(edge_line.z + 0.5), edge_line.x, edge_line.y, edge_m, foot_m, headland_m);
+				headland_k = pv_headland_weight(edge_m, foot_m, headland_m) * (1.0 - entrance_k);
+				margin_k = pv_margin_weight(edge_m, foot_m, headland_margin_m) * (1.0 - entrance_k);
+				if (pv_headland_rows(edge_m, headland_margin_m, headland_m) && entrance_k < 1.0) {
+					float ea = (edge_line.z - 0.5) / 254.0 * PI;
+					across = edge_m;
+					across_px = abs(sin(ea)) * fw_m.x + abs(cos(ea)) * fw_m.y;
+				}
 			}
 			vec2 row = crop_row[kind];
 			float t = across / row.x;
@@ -544,8 +573,6 @@ GroundSurface ground_surface(
 			plant = mix(plant, row.y, smoothstep(row_fade.x, row_fade.y, ft));
 			vec3 plant_colour = crop_plant[kind];
 			vec3 furrow_colour = crop_furrow[kind];
-			float view_m = view_distance * metres_per_unit;
-			bool is_balk = kind == 8;
 			if (crop_true) {
 				// Rows only up to row_distance_m (no moire), the harvest-state tone on a share of
 				// the parcels of each kind.
@@ -556,55 +583,51 @@ GroundSurface ground_surface(
 				}
 			}
 			vec3 crop = mix(furrow_colour, plant_colour, plant);
-			// Per-parcel brightness / hue variation and a soft patchiness inside the parcel.
-			float hue = (fract(pid * 7.31 + 0.17) * 2.0 - 1.0) * parcel_hue;
-			crop *= (1.0 + (pid * 2.0 - 1.0) * parcel_brightness) * vec3(1.0 + hue, 1.0, 1.0 - hue);
 			if (crop_true) {
-				// Stronger colour, tinted towards the satellite layer at the parcel's own scale,
-				// mottled by a large-scale noise, a darker headland strip next to the balks.
-				crop = mix(vec3(dot(crop, vec3(0.2126, 0.7152, 0.0722))), crop, crop_saturation);
+				// The parcel's hashed tone and saturation shift (TASK-250b) with the crop
+				// saturation, the stripes and tramlines along the rows (not in the headland), the
+				// satellite layer's hue at the parcel's own scale, the 5-50 m soil / moisture
+				// patches, the headland, the grass margin and the entrance gaps.
+				vec2 shift = is_balk ? vec2(0.0) : pv_parcel_shift(parcel_id);
+				crop = pv_apply_shift(crop, shift, crop_saturation);
 				vec2 stripe = crop_stripe[kind];
 				float stripe_w = across_px / max(stripe.x, 1e-3);
-				if (stripe.x > 0.0 && !is_balk && stripe_w < 0.5) {
+				if (stripe.x > 0.0 && !is_balk && stripe_w < 0.5 && headland_k < 1.0) {
 					// Coarse stripes along the rows (tramlines, swaths), faded where under ~2 px.
 					float wave = abs(fract(across / stripe.x) - 0.5) * 2.0;
 					float band = smoothstep(0.55 - stripe_w, 0.55 + stripe_w, wave);
-					float keep = 1.0 - smoothstep(0.25, 0.5, stripe_w);
+					float keep = (1.0 - smoothstep(0.25, 0.5, stripe_w)) * (1.0 - headland_k);
 					crop *= 1.0 + stripe.y * (2.0 * band - 1.0) * keep;
 				}
 				float tram = crop_tram[kind];
 				if (tram > 0.0 && !is_balk) {
-					// Tramlines (CropPlantRules.in_track's strips): a pair of tracks every `tram` metres,
-					// faded where a track spans under ~2 px.
-					float track_d = abs(mod(across + 0.5 * tram, tram) - 0.5 * tram);
-					// Half width as the plants leave it empty (CropPlantRules.in_track: the track plus a
-					// quarter of the row spacing).
-					float half_track = 0.5 * crop_tram_geometry.y + 0.25 * row.x;
-					float track_w = across_px / (2.0 * half_track);
-					float in_track = 1.0 - smoothstep(half_track - across_px, half_track + across_px, abs(track_d - 0.5 * crop_tram_geometry.x));
-					crop *= mix(1.0, crop_tram_dark, in_track * (1.0 - smoothstep(0.35, 0.7, track_w)));
+					// Tramlines (CropPlantRules.in_track's strips; CropLook.tram_factor).
+					float tram_k = pv_tram_factor(across, tram, row.x, crop_tram_geometry, crop_tram_dark, across_px);
+					crop *= mix(tram_k, 1.0, headland_k);
 				}
 				if (satellite_on && !is_balk) {
 					vec2 suv = (xz - satellite_rect.xy) * satellite_rect.zw;
 					vec3 layer = textureLod(satellite_map, clamp(suv, vec2(0.0), vec2(1.0)), crop_tint_lod).rgb;
 					crop = mix(crop, satellite_hue(crop, layer), crop_tint * satellite.a);
 				}
-				float mottle = value_noise(xz * crop_mottle_frequency) * 0.65 + value_noise(xz * crop_mottle_frequency * 2.3 + 11.0) * 0.35;
-				crop *= 1.0 + crop_mottle * (2.0 * mottle - 1.0);
-				if (!is_balk && view_m < headland_fade_m) {
-					float next_to_balk = 0.0;
-					if (real_parcel) {
-						// Along every exact edge of a real parcel (plain edges too).
-						next_to_balk = edge_m < headland_m ? 1.0 : 0.0;
-					} else {
-						next_to_balk = max(
-								max(parcel_balk(puv + vec2(headland_uv.x, 0.0)), parcel_balk(puv - vec2(headland_uv.x, 0.0))),
-								max(parcel_balk(puv + vec2(0.0, headland_uv.y)), parcel_balk(puv - vec2(0.0, headland_uv.y))));
-					}
-					float fade = 1.0 - smoothstep(0.5 * headland_fade_m, headland_fade_m, view_m);
-					crop *= mix(1.0, headland_dark, next_to_balk * fade);
+				float patch_k = pv_patch_factor(xz_m, parcel_id, foot_m);
+				crop *= patch_k;
+				// CropLook.headland_factor: kept while a pixel covers under half the strip.
+				float headland_keep = pv_headland_keep(foot_m, headland_m);
+				if (real_parcel) {
+					crop *= mix(1.0, headland_tone, headland_k * headland_keep);
+				} else if (!is_balk) {
+					float next_to_balk = max(
+							max(parcel_balk(puv + vec2(headland_uv.x, 0.0)), parcel_balk(puv - vec2(headland_uv.x, 0.0))),
+							max(parcel_balk(puv + vec2(0.0, headland_uv.y)), parcel_balk(puv - vec2(0.0, headland_uv.y))));
+					crop *= mix(1.0, headland_tone, next_to_balk * headland_keep);
 				}
+				crop = mix(crop, margin_colour * patch_k, margin_k);
+				crop = mix(crop, entrance_colour * patch_k, entrance_k);
 			} else {
+				// Per-parcel brightness / hue variation and a soft patchiness inside the parcel.
+				float hue = (fract(pid * 7.31 + 0.17) * 2.0 - 1.0) * parcel_hue;
+				crop *= (1.0 + (pid * 2.0 - 1.0) * parcel_brightness) * vec3(1.0 + hue, 1.0, 1.0 - hue);
 				crop *= 1.0 + 0.12 * (value_noise(xz * 9.0) - 0.5);
 			}
 			// Not on steep, rocky or muddy ground.

@@ -107,26 +107,19 @@ const FIELDS_DEFAULT := {
 ##   kept); tint_blur_m: the layer is read over this size (about a parcel, a mip level) so the
 ##   whole parcel gets one tint.
 ## - saturation: crop colour saturation factor (1.0 since TASK-250a: the CropCatalog colours carry
-##   the saturation measured from regional photos, docs/design/reference/); mottle /
-##   mottle_period_m: large-scale brightness noise inside a parcel (period at least 20 m).
+##   the saturation measured from regional photos, docs/design/reference/). The variation inside
+##   and between parcels, the headland and its margin are CropCatalog data (TASK-250b).
 ## - row_full_m / row_zero_m: the crop rows are at full strength below the first camera distance
 ##   and gone at the second (no moiré beyond); harvest_share: share of the parcels of a kind drawn
 ##   in their harvest-state tone.
-## - headland_m / headland_dark / headland_fade_m: the darker strip along every parcel edge (next
-##   to the balk), its brightness factor and the camera distance it fades out by.
 const REAL_SIZE_FIELDS := {
 	"distinct_neighbours": true,
 	"tint": 0.5,
 	"tint_blur_m": 160.0,
 	"saturation": 1.0,
-	"mottle": 0.2,
-	"mottle_period_m": 60.0,
 	"row_full_m": 50.0,
 	"row_zero_m": 150.0,
 	"harvest_share": 0.3,
-	"headland_m": 6.0,
-	"headland_dark": 0.78,
-	"headland_fade_m": 300.0,
 	# The balk is a pale dry-grass strip, lighter than every crop.
 	"balk": {"plant": Color("#d4cd8c"), "furrow": Color("#c4bd7c")},
 }

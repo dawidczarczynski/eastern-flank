@@ -14,6 +14,7 @@ render_mode cull_disabled, specular_disabled;
 #include "res://assets/shaders/crop_plant_rules.gdshaderinc"
 #include "res://assets/shaders/wind.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/parcel_variation.gdshaderinc"
 
 // First cell (x, z) and cell counts (x, z) of the chunk.
 instance uniform vec4 cells;
@@ -25,9 +26,8 @@ uniform vec3 crop_head[10];
 uniform vec3 crop_stem[10];
 uniform vec3 crop_harvest[10];
 uniform float crop_style[10];
-// The terrain shader's per-parcel look (LookPreset.fields()).
-uniform float parcel_brightness = 0.12;
-uniform float parcel_hue = 0.07;
+// The terrain shader's per-parcel look (LookPreset.fields(); the tone / saturation shift and the
+// soil patches of parcel_variation.gdshaderinc, CropLook.bind_variation).
 uniform float harvest_share = 0.3;
 uniform float crop_saturation = 1.2;
 // Card shape: the lean of the slanted card (across per height), the canopy's height (share of the
@@ -93,19 +93,19 @@ void vertex() {
 			world += wind_offset(world, height_k, s.phase * 6.2831853) * min(height, 1.0);
 			VERTEX = world - NODE_POSITION_WORLD;
 			// Head and stem colours of the kind: the harvest tone on the terrain's share of parcels, the
-			// per-parcel brightness and hue, the crop saturation (terrain.gdshader's rows).
+			// per-parcel tone and saturation shift with the crop saturation and the soil patches
+			// under the plant (the terrain's ground, TASK-250b), the segment's own tint.
 			vec3 head = crop_head[s.kind];
 			vec3 stem = crop_stem[s.kind];
 			if (fract(s.pid * 13.7 + 0.31) < harvest_share) {
 				head = mix(head, crop_harvest[s.kind], 0.85);
 				stem = mix(stem, crop_harvest[s.kind] * 0.85, 0.85);
 			}
-			float hue = (fract(s.pid * 7.31 + 0.17) * 2.0 - 1.0) * parcel_hue;
-			vec3 vary = (1.0 + (s.pid * 2.0 - 1.0) * parcel_brightness) * vec3(1.0 + hue, 1.0, 1.0 - hue) * mix(0.9, 1.1, s.tint);
-			head *= vary;
-			stem *= vary;
-			head = mix(vec3(dot(head, vec3(0.2126, 0.7152, 0.0722))), head, crop_saturation);
-			stem = mix(vec3(dot(stem, vec3(0.2126, 0.7152, 0.0722))), stem, crop_saturation);
+			int parcel_id = int(s.pid * 127.0 + 0.5);
+			vec2 shift = pv_parcel_shift(parcel_id);
+			float vary = pv_patch_factor(s.position, parcel_id, 0.0) * mix(0.9, 1.1, s.tint);
+			head = pv_apply_shift(head, shift, crop_saturation) * vary;
+			stem = pv_apply_shift(stem, shift, crop_saturation) * vary;
 			COLOR = vec4(head, 1.0);
 			stem_colour = stem;
 		}

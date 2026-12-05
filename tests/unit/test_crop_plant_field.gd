@@ -166,8 +166,13 @@ func test_the_terrain_darkens_tramlines_on_high_only() -> void:
 func test_the_terrain_shader_draws_the_same_tramline_strips_as_the_rules() -> void:
 	var text := FileAccess.get_file_as_string("res://assets/shaders/terrain_material.gdshaderinc")
 	assert_true(text.contains("uniform float crop_tram[10];"))
-	assert_true(text.contains("abs(mod(across + 0.5 * tram, tram) - 0.5 * tram)"))
-	assert_true(text.contains("abs(track_d - 0.5 * crop_tram_geometry.x)"))
+	assert_true(text.contains("pv_tram_factor(across, tram, row.x, crop_tram_geometry,"))
+	# The strips themselves (TASK-250b: parcel_variation.gdshaderinc, CropLook.tram_factor).
+	var include := FileAccess.get_file_as_string(
+		"res://assets/shaders/parcel_variation.gdshaderinc"
+	)
+	assert_true(include.contains("abs(mod(across_m + 0.5 * tram_m, tram_m) - 0.5 * tram_m)"))
+	assert_true(include.contains("abs(track_d - 0.5 * geometry.x)"))
 	var values := LookPreset.vegetation()
 	assert_eq(values["crop_gauge_m"], 1.8)
 	assert_eq(values["crop_track_m"], 0.45)

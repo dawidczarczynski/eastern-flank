@@ -126,19 +126,18 @@ func test_balanced_keeps_the_old_look() -> void:
 	assert_false(material.get_shader_parameter(&"crop_true"))
 
 
-func test_true_look_keeps_the_measured_palette_and_is_mottled_at_a_large_scale() -> void:
+func test_true_look_keeps_the_measured_palette_and_is_mottled_by_soil_patches() -> void:
 	var look := _true_look()
 	# TASK-250a: the catalog colours carry the saturation measured from regional photos
 	# (test_crop_palette.gd); the shader no longer boosts it.
 	assert_eq(look["saturation"], 1.0)
-	assert_true(look["mottle"] > 0.0)
-	assert_true(look["mottle_period_m"] >= 20.0)
 	var material := ShaderMaterial.new()
 	material.shader = TerrainGround.SHADER
 	TerrainGround.set_parcels(material, _fields_map())
 	assert_true(material.get_shader_parameter(&"crop_true"))
-	var frequency: float = material.get_shader_parameter(&"crop_mottle_frequency")
-	assert_true(MapScale.metres_per_unit / frequency >= 20.0, "noise period in metres")
+	# The mottle is the per-parcel soil patches of TASK-250b (test_parcel_variation.gd): metres.
+	var periods: Vector2 = material.get_shader_parameter(&"pv_patch_periods_m")
+	assert_true(periods.x >= 5.0 and periods.y <= 50.0, "patch periods %s m" % periods)
 
 
 func test_row_spacing_is_real_and_the_direction_constant_per_parcel() -> void:
@@ -179,10 +178,12 @@ func test_rows_fade_out_by_150_m() -> void:
 
 func test_headland_is_darker_and_the_balk_lighter_than_the_crops() -> void:
 	var look := _true_look()
-	assert_true(look["headland_m"] > 0.0)
-	assert_true(CropLook.headland_factor(0.0, 10.0, look) < 1.0)
-	assert_eq(CropLook.headland_factor(look["headland_m"] + 1.0, 10.0, look), 1.0)
-	assert_eq(CropLook.headland_factor(0.0, look["headland_fade_m"] + 1.0, look), 1.0)
+	var catalog := CropCatalog.load_default()
+	assert_true(catalog.headland_m > 0.0)
+	assert_true(CropLook.headland_factor(0.0, 0.5, catalog) < 1.0)
+	assert_eq(CropLook.headland_factor(catalog.headland_m + 1.0, 0.5, catalog), 1.0)
+	# Faded only where a pixel covers the strip (TASK-250b: not by camera distance).
+	assert_eq(CropLook.headland_factor(0.0, catalog.headland_m + 1.0, catalog), 1.0)
 	var balk := CropLook.luminance(look["balk"]["plant"])
 	for n: StringName in CROP_NAMES:
 		var crop: Color = look["crops"][n]["plant"]

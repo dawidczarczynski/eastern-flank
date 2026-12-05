@@ -311,19 +311,20 @@ static func _set_true_look(
 	material.set_shader_parameter(&"crop_ground", ground)
 	material.set_shader_parameter(&"crop_tint", look["tint"])
 	material.set_shader_parameter(&"crop_saturation", look["saturation"])
-	material.set_shader_parameter(&"crop_mottle", look["mottle"])
-	material.set_shader_parameter(
-		&"crop_mottle_frequency", 1.0 / MapScale.to_units(look["mottle_period_m"])
-	)
 	material.set_shader_parameter(&"harvest_share", look["harvest_share"])
 	material.set_shader_parameter(&"row_distance_m", CropLook.row_distances(look, row_cap_m))
-	var headland := MapScale.to_units(look["headland_m"])
+	# Per-parcel variation, headland, grass margin and entrance gaps (TASK-250b, CropCatalog).
+	var catalog := CropCatalog.load_default()
+	CropLook.bind_variation(material, catalog)
+	var headland := MapScale.to_units(catalog.headland_m)
 	material.set_shader_parameter(
 		&"headland_uv", Vector2(headland / rect.size.x, headland / rect.size.y)
 	)
-	material.set_shader_parameter(&"headland_m", look["headland_m"])
-	material.set_shader_parameter(&"headland_dark", look["headland_dark"])
-	material.set_shader_parameter(&"headland_fade_m", look["headland_fade_m"])
+	material.set_shader_parameter(&"headland_m", catalog.headland_m)
+	material.set_shader_parameter(&"headland_tone", catalog.headland_tone)
+	material.set_shader_parameter(&"headland_margin_m", catalog.margin_m)
+	material.set_shader_parameter(&"margin_colour", _linear(catalog.margin_colour))
+	material.set_shader_parameter(&"entrance_colour", _linear(catalog.entrance_colour))
 
 
 static func _linear(color: Color) -> Vector3:

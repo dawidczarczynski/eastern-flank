@@ -1,11 +1,42 @@
 class_name CropCatalog
 extends Resource
 ## The crop kinds of the farmland look (TASK-200), kept as data/fields/crops.tres: wheat, green
-## cereal, rape, maize, stubble, ploughed and fallow / meadow, each a CropKind.
+## cereal, rape, maize, stubble, ploughed and fallow / meadow, each a CropKind. Also the per-parcel
+## variation of the `true` look (TASK-250b; CropLook twins of assets/shaders/
+## parcel_variation.gdshaderinc and the headland of terrain_material.gdshaderinc). Look data only.
 
 const DEFAULT_PATH := "res://data/fields/crops.tres"
 
 @export var kinds: Array[CropKind] = []
+
+@export_group("Per-parcel variation")
+## Bound of the hashed per-parcel tone shift: the parcel colour's brightness factor varies by
+## +-tone_shift around 1.
+@export_range(0.0, 0.5) var tone_shift: float = 0.1
+## Bound of the hashed per-parcel saturation shift (factor +-saturation_shift around 1).
+@export_range(0.0, 0.5) var saturation_shift: float = 0.15
+## Soil / moisture patches inside a parcel: brightness amplitude (+-), the periods (metres) of the
+## fine and the coarse noise octave (both within 5-50 m) and the coarse octave's share.
+@export_range(0.0, 0.5) var patch_amplitude: float = 0.2
+@export var patch_periods_m: Vector2 = Vector2(11.0, 37.0)
+@export_range(0.0, 1.0) var patch_coarse_share: float = 0.6
+
+@export_group("Headland")
+## Width (metres from the parcel edge, beyond its balk) of the headland strip, whose rows run along
+## the edge (turned 90 degrees to rows that end on it); it includes the grass margin.
+@export var headland_m: float = 6.0
+## Brightness factor of the headland strip (turned, compacted soil).
+@export_range(0.5, 1.5) var headland_tone: float = 0.82
+## Width (metres) of the grass margin along the parcel edge and its colour (sRGB).
+@export var margin_m: float = 1.2
+@export var margin_colour: Color = Color(0.56, 0.58, 0.33)
+## Tractor entrance gaps across the margin and headland next to a track edge: gap width
+## and the length of edge per possible gap (metres), the chance a stretch has one, and the colour
+## (sRGB) of the bare, driven soil.
+@export var entrance_m: float = 7.0
+@export var entrance_cell_m: float = 220.0
+@export_range(0.0, 1.0) var entrance_chance: float = 0.7
+@export var entrance_colour: Color = Color(0.55, 0.47, 0.37)
 
 
 ## The shipped catalog.
