@@ -800,10 +800,19 @@ func _set_death_alpha(alpha: float) -> void:
 ## or the terrain under it while it moves), lifted above the model's screen box when the camera is
 ## close enough for the model to reach past it (UnitLabel.anchor), so it never covers the model.
 func _update_label() -> void:
+	var camera := _camera()
+	_apply_size_floor(camera)
 	if _marker_hidden:
 		return
-	var camera := _camera()
 	_label.place(camera, ground_point(), model_top(camera))
+
+
+## Grows the model when it would project too small to see (ModelSizeFloor); 1:1 close up.
+func _apply_size_floor(camera: Camera3D) -> void:
+	if _pivot == null or _pivot.get_parent() != self:
+		return
+	var length := ModelSizeFloor.length_of(_model_box)
+	_pivot.scale = Vector3.ONE * ModelSizeFloor.boost_for(camera, ground_point(), length)
 
 
 ## Bounding box (in the Body pivot's space) of the model's meshes visible at setup.

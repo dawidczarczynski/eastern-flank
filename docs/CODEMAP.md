@@ -251,6 +251,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `MapScale` – Real-world scale of the map (TASK-108e; TASK-108b/110 reuse it): how many metres one world (`map_scale.gd`)
 - `MapView` – Map view: builds the terrain (heights from TerrainSurface, per-vertex ground layer weight… (`map_view.gd`)
 - `MatchSaver` – Writes a MatchRecord as JSON to disk (F5 and the automatic save on game_over). (`match_saver.gd`)
+- `ModelSizeFloor` – Screen-size floor of unit models (ADR 0040, human 2026-12-05): close up a model is 1:1, (`model_size_floor.gd`)
 - `MotionEffects` – Pure parameters of the movement effects (TASK-064): track / wheel dust and engine exhaust… (`motion_effects.gd`)
 - `MotionFx` – The dust and exhaust emitters of one driving vehicle (TASK-064). They sit on the model's… (`motion_fx.gd`)
 - `MotionFxPool` – The dust and exhaust emitters of all driving vehicles at a fixed cost (TASK-233, ADR 0036 (`motion_fx_pool.gd`)

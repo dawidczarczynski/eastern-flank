@@ -37,6 +37,7 @@ var _smoke_local := Vector3.ZERO  # smoke and fire point in this wreck's space
 var _fire_on := false
 var _fire_time := 0.0
 var _fade_tween: Tween
+var _length := 0.0  # longest side of the body at scale 1 (ModelSizeFloor)
 
 
 ## `body` is the unit's model pivot with its local transform kept (the wreck stands at the
@@ -54,6 +55,7 @@ func setup(
 	life = WreckLife.new(coord)
 	_body = body
 	add_child(body)
+	_length = ModelSizeFloor.length_of(MotionFx.model_bounds(body))
 	_smoke_local = _hull_top()
 	if quality.get("particles", false):
 		_smoke_pool = smoke_pool
@@ -62,7 +64,6 @@ func setup(
 			_smoke_pool.register(self)
 		_fire_on = _light_pool != null
 		_publish_fire(FIRE_ENERGY)
-	set_process(_fire_on)
 
 
 func coord() -> Vector2i:
@@ -114,6 +115,7 @@ func on_unit_moved(to: Vector2i) -> void:
 
 
 func _process(delta: float) -> void:
+	_apply_size_floor()
 	if not _fire_on:
 		return
 	_fire_time += delta
@@ -122,6 +124,17 @@ func _process(delta: float) -> void:
 		return
 	var flicker := sin(_fire_time * 23.0) * sin(_fire_time * 7.3)
 	_publish_fire(FIRE_ENERGY + FIRE_FLICKER * flicker)
+
+
+## Grows the hulk like a living unit's model when it would project too small (ModelSizeFloor).
+func _apply_size_floor() -> void:
+	if _body == null or _body.get_parent() != self or not is_inside_tree():
+		return
+	var camera := get_viewport().get_camera_3d()
+	var size := ModelSizeFloor.boost_for(camera, global_position, _length)
+	if not is_equal_approx(size, _body.scale.x):
+		_body.scale = Vector3.ONE * size
+		_smoke_local = _hull_top()
 
 
 func _notification(what: int) -> void:
