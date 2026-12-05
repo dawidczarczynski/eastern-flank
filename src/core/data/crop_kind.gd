@@ -48,6 +48,11 @@ enum Surface { NONE, FURROWS, SOIL, DRY_MUD }
 ## Distance in metres between two tramlines (a pair of empty tractor tracks across the rows;
 ## 0 = none). The terrain shader darkens the same strips.
 @export var tramline_m: float = 0.0
+## The terrain's tone under the standing plants (TASK-249; linear factor per channel on the
+## parcel's crop colour, near the camera where the plants stand): the measured mean of the canopy
+## (cards, row shading and the ground between them) over the terrain's own mean colour of the
+## parcel, so the ground meets the canopy at the end of the plants' ring. White = no change.
+@export var canopy_tone: Color = Color.WHITE
 
 @export_group("Material (TASK-250c)")
 ## The surface of the parcel up close (CropMaterial, crop_material.gdshaderinc): which photoscan

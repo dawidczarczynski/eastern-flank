@@ -308,7 +308,8 @@ func build_grass(seed_value: int, parcels: ParcelMap, satellite: SatelliteColour
 	)
 	var ground: Array = [averages[TerrainSplat.GRASS], averages[TerrainSplat.DRY_GRASS]]
 	if grass.setup(shrubs, seed_value, parcels, ground, satellite, _quality):
-		chunks.register(grass.chunk_layer())
+		if grass.chunk_layer() != null:
+			chunks.register(grass.chunk_layer())
 		if grass.far_chunk_layer() != null:
 			chunks.register(grass.far_chunk_layer())
 		for layer in grass.reed_layers:
@@ -317,12 +318,14 @@ func build_grass(seed_value: int, parcels: ParcelMap, satellite: SatelliteColour
 
 
 ## The standing crops (TASK-217d): over the maps of the shrubs (build_shrubs runs first) and the
-## map's parcels. None on a quality without "gpu_crops".
-func build_crops(seed_value: int, parcels: ParcelMap) -> void:
+## map's parcels, blending into the colour of the terrain material `ground` (TASK-249). None on a
+## quality without "gpu_crops".
+func build_crops(seed_value: int, parcels: ParcelMap, ground: ShaderMaterial = null) -> void:
 	if not _active or not _shrubs_on or not _quality.get("gpu_crops", false):
 		return
-	if crops.setup(shrubs, seed_value, parcels, _quality):
-		chunks.register(crops.chunk_layer())
+	if crops.setup(shrubs, seed_value, parcels, _quality, ground):
+		if crops.chunk_layer() != null:
+			chunks.register(crops.chunk_layer())
 		_crops_on = true
 
 
@@ -357,6 +360,8 @@ func _update_compacted() -> void:
 		shrubs.update_compacted(camera_position, _view_planes, _toward_sun)
 	if _grass_on:
 		grass.update_compacted(camera_position, _view_planes, _toward_sun)
+	if _crops_on:
+		crops.update_compacted(camera_position, _view_planes, _toward_sun)
 
 
 ## The distance from a camera (`transform`, vertical `fov` in degrees, `aspect` = width / height) to
@@ -386,7 +391,10 @@ func set_camera(position: Vector3, gap: float) -> void:
 	var ranges := forest.max_ranges()
 	_switch_full_trees(gap, ranges.x)
 	if _grass_on:
-		_switch(chunks, GpuGrassField.LAYER, gap, grass.ring())
+		if grass.core_compacted():
+			grass.set_core_active(_hysteresis(GpuGrassField.LAYER, gap, grass.ring()))
+		else:
+			_switch(chunks, GpuGrassField.LAYER, gap, grass.ring())
 		if grass.compacted():
 			grass.set_far_active(_hysteresis(GpuGrassField.FAR_LAYER, gap, grass.far_ring()))
 		elif grass.far_layer() != null:
@@ -394,7 +402,10 @@ func set_camera(position: Vector3, gap: float) -> void:
 		for layer in grass.reed_layers:
 			_switch(chunks, layer.id, gap, MapScale.to_units(layer.reach_m))
 	if _crops_on:
-		_switch(chunks, CropPlantField.LAYER, gap, crops.ring())
+		if crops.compacted():
+			crops.set_active(_hysteresis(CropPlantField.LAYER, gap, crops.ring()))
+		else:
+			_switch(chunks, CropPlantField.LAYER, gap, crops.ring())
 	if _shrubs_on:
 		var shrub_ranges := shrubs.ranges_m()
 		var near_reach := MapScale.to_units(shrub_ranges.x)

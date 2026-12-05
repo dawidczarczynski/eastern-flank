@@ -3,14 +3,18 @@
 // crop_plants.gdshader. A row segment is a pure function of its grid cell (vegetation_hash) and
 // the map textures ShrubRules.bind binds (habitat codes, parcels, lattice heights). Metres
 // everywhere except the cell grid (world units). tests/unit/test_crop_plant_rules.gd checks the
-// constants below against the GDScript ones. Change both together.
+// constants below against the GDScript ones. Change both together. Also the rules of the compute
+// pass crop_cells.glsl (TASK-249, SCATTER_COMPUTE: it includes shrub_rules itself and declares the
+// uniforms below in its storage block, CropPlantField.CROP_FIELDS).
 
+// A compute pass (.glsl: Godot does not resolve nested includes there) includes it itself.
+#ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
+#endif
 
 const uint CROP_ROW_SALT = 23553u; // 0x5C01
 const uint CROP_SEGMENT_SALT = 23554u; // 0x5C02
 const int CROP_PART_KEEP = 0;
-const int CROP_PART_FADE = 1;
 const int CROP_PART_JITTER = 2;
 const int CROP_PART_HEIGHT = 3;
 const int CROP_PART_VARIATION = 4;
@@ -24,12 +28,13 @@ const int CROP_PARCEL_BALK = 8;
 const int CROP_KINDS = 10;
 const int CROP_SLOTS = 2;
 
+#ifndef SCATTER_COMPUTE
 // Grid cell of the layer (world units) and the rules' lengths in metres (LookPreset.vegetation()).
 uniform float crop_cell;
 uniform float crop_segment_m = 1.5;
 uniform float crop_border_m = 1.0;
-uniform float crop_range_m = 40.0;
-uniform float crop_fade_from = 0.625;
+// The ring's sink / blend band (VegetationRing.uniform: from, to, noise, wavelength; metres).
+uniform vec4 crop_ring = vec4(30.0, 60.0, 8.0, 40.0);
 uniform float crop_jitter = 0.15;
 uniform float crop_height_var = 0.1;
 uniform float crop_track_m = 0.45;
@@ -41,6 +46,7 @@ uniform float crop_mesh[10];
 uniform vec2 crop_height_m[10];
 uniform float crop_keep[10];
 uniform float crop_tram[10];
+#endif
 
 struct CropSegment {
 	vec2 position; // metres, on its row with the jitter
@@ -52,7 +58,6 @@ struct CropSegment {
 	bool mirror;
 	float tint;
 	float phase;
-	float fade;
 	float pid;
 };
 
@@ -114,19 +119,10 @@ bool crop_in_track(float row_across, float row_m, float tram_m) {
 	return abs(d - 0.5 * crop_gauge_m) < 0.5 * crop_track_m + CROP_TRACK_PAD * row_m;
 }
 
-// CropPlantRules.drawn
-bool crop_drawn(float distance_m, float fade) {
-	if (distance_m >= crop_range_m) {
-		return false;
-	}
-	float share = clamp((distance_m / crop_range_m - crop_fade_from) / (1.0 - crop_fade_from), 0.0, 1.0);
-	return fade >= share;
-}
-
 // CropPlantRules.segment: the row segment of `cell`, false when it holds none. The caller has
 // checked nothing: every cheap rejection is here, in the reference's order.
 bool crop_segment(ivec2 cell, int slot, out CropSegment s) {
-	s = CropSegment(vec2(0.0), vec2(1.0, 0.0), vec2(0.0, 1.0), 0, 0.0, 1.0, false, 0.0, 0.0, 0.0, 0.0);
+	s = CropSegment(vec2(0.0), vec2(1.0, 0.0), vec2(0.0, 1.0), 0, 0.0, 1.0, false, 0.0, 0.0, 0.0);
 	vec2 q = (vec2(cell) + 0.5) * crop_cell * metres_per_unit;
 	int kind;
 	vec2 normal;
@@ -188,7 +184,6 @@ bool crop_segment(ivec2 cell, int slot, out CropSegment s) {
 				s.mirror = veg_unit(h, CROP_PART_MIRROR) < 0.5;
 				s.tint = veg_unit(h, CROP_PART_TINT);
 				s.phase = veg_unit(h, CROP_PART_TINT + 1);
-				s.fade = veg_unit(h, CROP_PART_FADE);
 				s.pid = pid;
 				return true;
 			}

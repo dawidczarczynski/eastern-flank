@@ -8,6 +8,8 @@ extends TestCase
 const Fixtures := preload("res://tests/fixtures.gd")
 const INCLUDE := "res://assets/shaders/parcel_variation.gdshaderinc"
 const MATERIAL_INCLUDE := "res://assets/shaders/terrain_material.gdshaderinc"
+## The standing crops share their card code (TASK-249: crop_plants and crop_compacted include it).
+const CROP_CARD := "res://assets/shaders/crop_card.gdshaderinc"
 const CROP_PLANTS := "res://assets/shaders/crop_plants.gdshader"
 ## Bounds of the per-parcel shifts the look may use (the catalog's values stay inside).
 const MAX_TONE_SHIFT := 0.12
@@ -111,7 +113,7 @@ func test_the_include_carries_the_reference_constants() -> void:
 	assert_true(material.contains('#include "%s"' % INCLUDE), "the ground includes it")
 	assert_true(material.contains("pv_parcel_shift(parcel_id)"))
 	assert_true(material.contains("pv_patch_factor(xz_m, parcel_id, foot_m)"))
-	var plants := FileAccess.get_file_as_string(CROP_PLANTS)
+	var plants := FileAccess.get_file_as_string(CROP_CARD)
 	assert_true(plants.contains('#include "%s"' % INCLUDE), "the standing crops include it")
 	assert_true(plants.contains("pv_parcel_shift(parcel_id)"))
 

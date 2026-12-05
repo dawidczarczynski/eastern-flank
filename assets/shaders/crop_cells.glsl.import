@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bvyckvveruynn"
+path="res://.godot/imported/crop_cells.glsl-e47bf379df5fce1c18a496020adad74d.res"
+
+[deps]
+
+source_file="res://assets/shaders/crop_cells.glsl"
+dest_files=["res://.godot/imported/crop_cells.glsl-e47bf379df5fce1c18a496020adad74d.res"]
+
+[params]
+

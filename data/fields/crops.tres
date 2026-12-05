@@ -6,6 +6,7 @@
 [sub_resource type="Resource" id="Resource_wheat"]
 script = ExtResource("2_kind")
 kind_name = &"wheat"
+canopy_tone = Color(0.685, 0.588, 0.479, 1)
 display_name = "Wheat"
 colour = Color(0.8000, 0.6144, 0.3360, 1)
 furrow = Color(0.6200, 0.4600, 0.2480, 1)
@@ -39,6 +40,7 @@ flower_share = 0.0
 [sub_resource type="Resource" id="Resource_green"]
 script = ExtResource("2_kind")
 kind_name = &"green"
+canopy_tone = Color(0.693, 0.587, 0.458, 1)
 display_name = "Green cereal"
 colour = Color(0.6935, 0.7200, 0.3888, 1)
 furrow = Color(0.4451, 0.4800, 0.2304, 1)
@@ -72,6 +74,7 @@ flower_share = 0.0
 [sub_resource type="Resource" id="Resource_rape"]
 script = ExtResource("2_kind")
 kind_name = &"rape"
+canopy_tone = Color(0.78, 0.75, 0.255, 1)
 display_name = "Rape"
 colour = Color(0.8600, 0.8000, 0.1200, 1)
 furrow = Color(0.5500, 0.5500, 0.1600, 1)
@@ -105,6 +108,7 @@ flower_share = 0.0
 [sub_resource type="Resource" id="Resource_maize"]
 script = ExtResource("2_kind")
 kind_name = &"maize"
+canopy_tone = Color(0.693, 0.587, 0.458, 1)
 display_name = "Maize"
 colour = Color(0.2729, 0.3600, 0.1620, 1)
 furrow = Color(0.1819, 0.2400, 0.1080, 1)
@@ -138,6 +142,7 @@ flower_share = 0.0
 [sub_resource type="Resource" id="Resource_stubble"]
 script = ExtResource("2_kind")
 kind_name = &"stubble"
+canopy_tone = Color(1, 1, 1, 1)
 display_name = "Stubble"
 colour = Color(0.8200, 0.7364, 0.5740, 1)
 furrow = Color(0.7400, 0.6414, 0.4736, 1)

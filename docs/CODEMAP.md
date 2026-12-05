@@ -321,6 +321,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `VegetationHash` – The shared cell hash of the GPU-placed vegetation layers (TASK-217a, ADR 0033; generalised (`vegetation_hash.gd`)
 - `VegetationMasks` – The map as textures for the GPU-placed vegetation layers (TASK-217a, ADR 0033): built onc… (`vegetation_masks.gd`)
 - `VegetationRanges` – Distances and densities of real-scale vegetation (TASK-135, ADR 0026), pure and static: t… (`vegetation_ranges.gd`)
+- `VegetationRing` – The edge of a near vegetation ring (TASK-249): how the standing crops (CropPlantField) an… (`vegetation_ring.gd`)
 - `VisualScale` – Visual scale of units relative to trees, bushes and rocks (TASK-059). One place for the (`visual_scale.gd`)
 - `VolleyPlayback` – Tween steps of a rocket volley, shared by the battle (BattleController) and the unit cata… (`volley_playback.gd`)
 - `WarmUp` – Decides when the first slow frames of a freshly built scene are over (shader pipelines, (`warm_up.gd`)

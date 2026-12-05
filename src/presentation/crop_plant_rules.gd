@@ -16,8 +16,9 @@ extends RefCounted
 ## neighbours at `border_m` all are crop interior too (no plant within 1 m of a balk, a road or
 ## the parcel's end), its row is not a tramline track, and a roll against the crop's `plant_keep`
 ## passes. The row jitter, height (the kind's range +- 10 %), lean and tint are hashes of the
-## segment. Distance thinning (`drawn`): every segment stands to crop_fade_from x crop_range_m,
-## then fewer by a roll to none at the range.
+## segment. The ring's edge (TASK-249, `ring`: VegetationRing): no segment is dropped by distance;
+## each sinks into the ground and blends into the terrain colour under it (`ground_colour`) over
+## crop_fade_from x crop_range_m .. crop_range_m, moved per point by a low-frequency noise.
 ##
 ## Metres everywhere except the cell grid (world units, like every vegetation layer).
 ## tests/unit/test_crop_plant_rules.gd fixes cells and checks the shader include's constants.
@@ -27,7 +28,6 @@ const ROW_SALT := 0x5C01
 const SEGMENT_SALT := 0x5C02
 ## The parts of a segment's hash (VegetationHash.unit).
 const PART_KEEP := 0
-const PART_FADE := 1
 const PART_JITTER := 2
 const PART_HEIGHT := 3
 const PART_VARIATION := 4
@@ -50,8 +50,10 @@ var cell_units := 1.0
 var cell_m := 0.6
 var segment_m := 1.5
 var border_m := 1.0
-var range_m := 40.0
-var fade_from := 0.625
+## The ring's end in metres (VegetationRing.to_m: the quality's share of crop_range_m).
+var range_m := 60.0
+## Where the plants sink and blend (TASK-249).
+var ring: VegetationRing
 var jitter := 0.15
 var height_var := 0.1
 var track_m := 0.45
@@ -79,7 +81,8 @@ func _init(
 	parcels: ParcelMap,
 	seed_value: int,
 	v: Dictionary = {},
-	catalog: CropCatalog = null
+	catalog: CropCatalog = null,
+	quality: Dictionary = {}
 ) -> void:
 	_masks = vegetation_masks
 	_parcels = parcels
@@ -89,8 +92,8 @@ func _init(
 	cell_units = MapScale.to_units(cell_m)
 	segment_m = float(values["crop_segment_m"])
 	border_m = float(values["crop_border_m"])
-	range_m = float(values["crop_range_m"])
-	fade_from = float(values["crop_fade_from"])
+	ring = VegetationRing.of("crop", values, quality, seed_value)
+	range_m = ring.to_m
 	jitter = float(values["crop_jitter"])
 	height_var = float(values["crop_height_var"])
 	track_m = float(values["crop_track_m"])
@@ -181,7 +184,7 @@ func in_track(row_across: float, spacing: float, tram_m: float) -> bool:
 ## segments along the row; slots count the cell's geometric hits, so a rejected segment does not
 ## shift the others), or {} when the cell holds none: {position (metres, centred on its row
 ## with the jitter), kind, dir, normal, row, segment, height_m, lean (+-1), mirror, tint (0..1),
-## phase (0..1, wind), fade (the thinning roll), pid, length_m}.
+## phase (0..1, wind), pid, length_m}.
 func segment(cell: Vector2i, slot := 0) -> Dictionary:
 	var q := cell_centre(cell)
 	var parcel := parcel_at(q)
@@ -251,16 +254,72 @@ func _segment_at(
 		"mirror": VegetationHash.unit(h, PART_MIRROR) < 0.5,
 		"tint": VegetationHash.unit(h, PART_TINT),
 		"phase": VegetationHash.unit(h, PART_TINT + 1),
-		"fade": VegetationHash.unit(h, PART_FADE),
 		"pid": parcel["pid"],
 		"length_m": segment_m,
 	}
 
 
-## Whether a segment with thinning roll `fade` stands at `distance_m` from the camera: all of them
-## to fade_from x range_m, a shrinking share to none at range_m.
-func drawn(distance_m: float, fade: float) -> bool:
-	if distance_m >= range_m:
-		return false
-	var share := clampf((distance_m / range_m - fade_from) / (1.0 - fade_from), 0.0, 1.0)
-	return fade >= share
+## A segment's share of its height at `distance_m` from the camera, standing at `p_m` (metres):
+## 1 inside the ring's band, 0 at its end (VegetationRing.height_factor).
+func height_factor(distance_m: float, p_m: Vector2) -> float:
+	return ring.height_factor(distance_m, p_m)
+
+
+## How far a segment's albedo has blended into the terrain colour under it (0 inside, 1 at the
+## ring's end).
+func blend(distance_m: float, p_m: Vector2) -> float:
+	return ring.blend(distance_m, p_m)
+
+
+## A segment's albedo blended into the ground: its own `plant` colour (linear) `blend` of the way
+## to `ground` (crop_card.gdshaderinc's fragment: at the ring's end the plant is the ground).
+static func blended_albedo(plant: Color, ground: Color, weight: float) -> Color:
+	return plant.lerp(ground, clampf(weight, 0.0, 1.0))
+
+
+## The terrain's mean colour of a crop parcel under a plant (linear; crop_card.gdshaderinc
+## crop_ground_colour, the blend target): `kind`, the parcel id `pid` (0..1), the point `p_m`
+## (metres). `ground` holds the terrain's values (TerrainGround.crop_tables() plus harvest_share,
+## saturation, tint, real, parcel_hue, satellite_saturation, satellite_gain), `layer` the satellite
+## layer's linear colour at the tint mip level and `coverage` its edge coverage (0: no layer).
+## The plant and furrow colours mixed by the row's plant share (the rows' mean), the harvest tone,
+## the parcel's tone / saturation shift with the crop saturation, the satellite hue (and on a real
+## parcel its extra share), the soil patches and the canopy tone (CropKind.canopy_tone).
+static func ground_colour(
+	kind: int,
+	pid: float,
+	p_m: Vector2,
+	ground: Dictionary,
+	layer: Color,
+	coverage: float,
+	catalog: CropCatalog
+) -> Color:
+	var plant: Vector3 = (ground["plant"] as PackedVector3Array)[kind]
+	var furrow: Vector3 = (ground["furrow"] as PackedVector3Array)[kind]
+	var harvest: Vector3 = (ground["harvest"] as PackedVector3Array)[kind]
+	if fposmod(pid * 13.7 + 0.31, 1.0) < float(ground["harvest_share"]):
+		plant = plant.lerp(harvest, 0.85)
+		furrow = furrow.lerp(harvest * 0.85, 0.85)
+	var share := (ground["rows"] as PackedVector2Array)[kind].y
+	var mixed := furrow.lerp(plant, share)
+	var id := int(pid * 127.0 + 0.5)
+	var c := CropLook.apply_shift(
+		Color(mixed.x, mixed.y, mixed.z),
+		CropLook.parcel_shift(id, catalog),
+		float(ground["saturation"])
+	)
+	if coverage > 0.0:
+		c = CropLook.tinted(c, layer, float(ground["tint"]) * coverage)
+		if bool(ground["real"]):
+			var lum := SatelliteColour.luma(layer)
+			var sat := float(ground["satellite_saturation"])
+			var gain := float(ground["satellite_gain"])
+			var own := Color(
+				lerpf(lum, layer.r, sat) * gain,
+				lerpf(lum, layer.g, sat) * gain,
+				lerpf(lum, layer.b, sat) * gain
+			)
+			c = CropLook.tinted(c, own, float(ground["parcel_hue"]) * coverage)
+	var patch := CropLook.patch_factor(p_m, id, 0.0, catalog)
+	var tone: Vector3 = (ground["canopy"] as PackedVector3Array)[kind]
+	return Color(c.r * patch * tone.x, c.g * patch * tone.y, c.b * patch * tone.z)

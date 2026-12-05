@@ -4,11 +4,18 @@ class_name GpuGrassField
 extends Node3D
 ## The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; only under the
 ## `true` VisualScale preset and the HIGH quality): real clump cards (GrassMesh, the three cards of
-## GrassField: grass, flowers, reeds) within `grass_range_m` (LookPreset.vegetation(), 40 m) of the
+## GrassField: grass, flowers, reeds) within `grass_range_m` (LookPreset.vegetation(), 60 m) of the
 ## camera (the core: full density on a 0.8 m grid) and, TASK-224, a far band on a coarser grid
-## (2 m) of ordinary tufts that thins in as the core thins out and follows the view out to the top
-## of the picture (`set_view_distance`, as the forest's full trees). Nothing is planned on the CPU.
-## The core is one `instant` GpuVegetationLayer on MapView's camera-centred ChunkManager: it
+## (2 m) of ordinary tufts that grows in as the core sinks and follows the view out to the top of
+## the picture (`set_view_distance`, as the forest's full trees). Nothing is planned on the CPU.
+## The ring's edge (TASK-249, VegetationRing `edge`): no core clump is dropped by distance; over the
+## ring's band each sinks into the ground and blends into the ground colour (`ground_colour`, what
+## the terrain shows there), the band moved per point by a low-frequency noise, while the far band
+## grows in by height over the same band (the two heights add up to one).
+## With a RenderingDevice the core is compute-compacted like the far band (TASK-249: the same
+## pass, grass_far_cells.glsl with `core_band`; a clump costs its own vertices, the 60 m ring less
+## than the old 40 m vertex-derived one). Without one the core is one `instant`
+## GpuVegetationLayer on MapView's camera-centred ChunkManager: it
 ## derives every clump from its grid cell in the vertex shader (grass_gpu.gdshader, GrassRules is
 ## its GDScript reference). A chunk is one node sharing one MultiMesh of identity instances, one per
 ## cell, whose mesh carries one surface per card kind; the cell's kind picks the surface that
@@ -41,8 +48,10 @@ const LAKE_REED_LAYER := &"grass_gpu_lake_reeds"
 const LAKE_REED_CHUNK := 0.25
 ## The reed impostors' chunk (144 m at the default scale: 36 x 36 cells of the far grid).
 const REED_CHUNK := 1.0
-## Chunk size (world units): 18 m at the default scale, so the ring wastes few cells.
-const CHUNK := 0.125
+## Chunk size (world units): 36 m at the default scale. The 60 m ring (TASK-249) holds ~4x the
+## chunks of 18 m ones, more than the instant budget builds in a jump's first frame (only the
+## vertex-derived fallback has chunks; with a RenderingDevice the core is compacted).
+const CHUNK := 0.25
 ## The far band's chunk when it is not compacted (72 m at the default scale).
 const FAR_CHUNK := 0.5
 ## Cards of a far tuft (the core's have GrassMesh.CARDS): two crossed cards, a small star (TASK-244:
@@ -95,6 +104,8 @@ const GRASS_FIELDS: Array = [
 	[&"burnt_height", "float"],
 	[&"far_margin", "float"],
 	[&"lake_reeds_off", "bool"],
+	[&"core_band", "bool"],
+	[&"grass_ring", "vec4"],
 ]
 ## The textures of the compute pass (bindings 4..) by their uniform names, then the damage field
 ## (the shrubs' pass reads the same).
@@ -105,6 +116,8 @@ const COMPUTE_TEXTURES: Array[StringName] = [
 const HEIGHT_SLACK_M := 4.0
 ## A lily pad's size over the clump card width.
 const LILY_SIZE_K := 2.0
+## Half size (world units) of the warm-up nodes' bounds: bigger than any map.
+const WARM_UP_BOUNDS := 10000.0
 ## Card kinds (the surfaces, grass_gpu.gdshader `mode`): grass, flowers, reeds, water lilies.
 const MODES := 4
 
@@ -136,18 +149,24 @@ class Band:
 	## The clump mesh and the lily pad's.
 	var clump: ArrayMesh
 	var lily: ArrayMesh
+	## The materials of the band's compacted lists (grass_compacted.gdshader), when it has them.
+	var compacted_materials: Array[ShaderMaterial] = []
 
 
 var rules: GrassRules
 ## The lake reed band and the reed impostors (empty without a far band or without lake shore
 ## data; read only). Their draw range is the layer's reach_m at most.
 var reed_layers: Array[GpuVegetationLayer] = []
+## The core ring's edge (TASK-249): where the core sinks and the far band grows in.
+var edge: VegetationRing
 
 var _shrubs: ShrubField
 var _near := Band.new()
 var _far := Band.new()
 ## The compute-compacted far band (null: the far chunk layer draws it, or there is none).
 var _compacted: CompactedScatterLayer
+## The compute-compacted core (TASK-249; null: the core's chunk layer draws it).
+var _core: CompactedScatterLayer
 var _reeds := Band.new()
 var _lake := Band.new()
 ## The lake reed band's current draw range (world units, follows the view).
@@ -176,10 +195,14 @@ func setup(
 		return false
 	_shrubs = shrubs
 	_values = LookPreset.vegetation()
-	_ring_m = float(_values["grass_range_m"])
+	edge = VegetationRing.of("grass", _values, quality, seed_value)
+	_ring_m = edge.to_m
 	var meadow := LookPreset.meadow()
 	_near = _build_band(false, seed_value, parcels, ground_colours, satellite, meadow)
 	rules = _near.rules
+	if CompactedScatterLayer.available(SHADER_CELLS):
+		_core = _setup_compacted(_near, "Grass")
+		_add_warm_up(_near, _core)
 	if bool(quality.get("gpu_grass_far", true)):
 		_far = _build_band(true, seed_value, parcels, ground_colours, satellite, meadow)
 		_far_reach = MapScale.to_units(float(_values["grass_far_min_m"]))
@@ -195,7 +218,7 @@ func setup(
 			for m in _near.materials + _far.materials:
 				m.set_shader_parameter(&"lake_reeds_off", true)
 		if CompactedScatterLayer.available(SHADER_CELLS):
-			_setup_compacted()
+			_compacted = _setup_compacted(_far, "GrassFar")
 		_push_far_reach()
 		if _lake.layer != null:
 			_push_lake_reach()
@@ -227,7 +250,7 @@ func _build_band(
 		band.size_k = float(values[grid + "_size_k"])
 		band.ring_m = float(values["reed_impostor_range_m"] if reeds else values["grass_far_max_m"])
 	else:
-		band.ring_m = float(values["reed_near_max_m"]) if lake else _ring_m
+		band.ring_m = float(values["reed_near_max_m"]) if lake else edge.reach_m()
 	var lattice := _shrubs.lattice()
 	band.rules = GrassRules.new(
 		_shrubs.masks, lattice.mesh_height_at, lattice.origin, seed_value, parcels, values
@@ -361,6 +384,11 @@ func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteCol
 		m.set_shader_parameter(&"size_k", band.size_k)
 		m.set_shader_parameter(&"burnt_height", BURNT_HEIGHT)
 		m.set_shader_parameter(&"width_k", float(_values["reed_width_k"]) if mode == 2 else 1.0)
+		# The core ring's edge and the ground colour it blends into (TASK-249).
+		m.set_shader_parameter(&"grass_ring", edge.uniform())
+		m.set_shader_parameter(&"grass_tone_colour", TerrainGround.GRASS_TONE_COLOUR)
+		m.set_shader_parameter(&"grass_tone_mix", TerrainGround.GRASS_TONE_MIX)
+		m.set_shader_parameter(&"grass_tone_ramp_m", TerrainGround.grass_tone_ramp_m())
 		if band.reeds:
 			# Takes over where the lake reed band thins out (its fade over reed_near_fade_from .. 1
 			# x its reach, core_reach: _push_lake_reach), thins out over its own fade .. range.
@@ -397,37 +425,62 @@ func _bounds(band: Band, rect: Rect2) -> AABB:
 	)
 
 
-## The compute-compacted far band (TASK-244): one list per card kind of the far band (grass, reeds,
-## the lily pad where the map has lakes), each sized for every cell of the band's largest range
-## (a list holds at most one tuft per cell), drawn by grass_compacted.gdshader with the far
-## materials' parameters (colour, card).
-func _setup_compacted() -> void:
+## A compute-compacted band (TASK-244: the far band; TASK-249: the core): one list per card kind
+## of the band (far: grass, reeds, the lily pad where the map has lakes; the core also flowers),
+## each sized for every cell of the band's largest range (a list holds at most one clump per cell),
+## drawn by grass_compacted.gdshader with the band's materials' parameters (colour, card).
+func _setup_compacted(band: Band, prefix: String) -> CompactedScatterLayer:
 	var cells := CompactedScatterLayer.disk_cells(
-		MapScale.to_units(_far.ring_m) + _far.rules.spacing, _far.rules.spacing
+		MapScale.to_units(band.ring_m) + band.rules.spacing, band.rules.spacing
 	)
 	var capacity := CompactedScatterLayer.list_capacity(cells, 1.0)
 	var models: Array = []
-	for m in _far.materials:
+	for m in band.materials:
 		var mode := int(m.get_shader_parameter(&"mode"))
 		var material := m.duplicate() as ShaderMaterial
 		material.shader = SHADER_COMPACTED
+		band.compacted_materials.append(material)
 		(
 			models
 			. append(
 				{
-					"mesh": _far.lily if mode == 3 else _far.clump,
+					"mesh": band.lily if mode == 3 else band.clump,
 					"material": material,
 					"capacity": capacity,
 					"name": "mode%d" % mode,
 				}
 			)
 		)
-	_compacted = CompactedScatterLayer.new()
-	_compacted.name_prefix = "GrassFar"
-	_compacted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_compacted.layers = MapView.GRASS_LAYER_MASK
-	_compacted.verify = OS.get_environment(VERIFY_ENV) != ""
-	_compacted.setup(self, SHADER_CELLS, models, compute_block().size, _compute_textures)
+	var layer := CompactedScatterLayer.new()
+	layer.name_prefix = prefix
+	layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layer.layers = MapView.GRASS_LAYER_MASK
+	layer.verify = OS.get_environment(VERIFY_ENV) != ""
+	layer.setup(self, SHADER_CELLS, models, compute_block().size, _compute_textures)
+	return layer
+
+
+## One collapsed clump per draw material of a compacted band that is always in view (bounds over
+## the world, a zero basis: nothing is drawn), so the pipelines compile while the battle loads,
+## behind the loading screen, not when the camera first comes down to the grass (TASK-249).
+func _add_warm_up(band: Band, layer: CompactedScatterLayer) -> void:
+	if layer == null or not layer.gpu():
+		return
+	for material in band.compacted_materials:
+		var node := MultiMeshInstance3D.new()
+		node.name = "GrassWarmUp"
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = band.clump
+		multi.instance_count = 1
+		multi.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		node.multimesh = multi
+		node.material_override = material
+		node.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.layers = MapView.GRASS_LAYER_MASK
+		add_child(node)
 
 
 ## The block layout of the compute pass: the shrub rules' fields up to the damage field, then
@@ -445,10 +498,11 @@ static func compute_block() -> Std430Block:
 
 
 ## Render thread (CompactedScatterLayer): the rules' textures and the damage field's texture (an
-## RID; null without a field: a stand-in the pass does not read, damage_on is 0).
+## RID; null without a field: a stand-in the pass does not read, damage_on is 0). Both bands bind
+## the same maps.
 func _compute_textures() -> Array:
 	var result: Array = []
-	var source := _far.materials[0]
+	var source := _near.materials[0]
 	for name in COMPUTE_TEXTURES:
 		result.append(source.get_shader_parameter(name) as Texture2D)
 	var damage := _shrubs.damage
@@ -458,8 +512,8 @@ func _compute_textures() -> Array:
 
 
 ## The compute pass's block for now: the far materials' rules (the near-height window, the
-## band's reach), the damage field.
-func compute_values() -> PackedByteArray:
+## band's reach), the damage field; `core` the core's instead (TASK-249).
+func compute_values(core := false) -> PackedByteArray:
 	var scale_k := VisualScale.grass_scale()
 	var overrides := {
 		&"damage_on": 0.0,
@@ -467,15 +521,32 @@ func compute_values() -> PackedByteArray:
 		&"card_width": GrassField.CARD_WIDTH * scale_k,
 		&"burnt_height": BURNT_HEIGHT,
 		&"far_margin": Wind.MAX_OFFSET,
+		&"core_band": core,
 	}
 	if _shrubs.damage != null:
 		overrides.merge(_shrubs.damage.block_values(), true)
-	return compute_block().pack_material(_far.materials[0], overrides)
+	return compute_block().pack_material((_near if core else _far).materials[0], overrides)
 
 
 ## Whether the far band is compute-compacted (else the far chunk layer, or none).
 func compacted() -> bool:
 	return _compacted != null and _compacted.gpu()
+
+
+## Whether the core is compute-compacted (TASK-249; else the core's chunk layer).
+func core_compacted() -> bool:
+	return _core != null and _core.gpu()
+
+
+## The compacted core (tests, debug; null when not built).
+func core_layer() -> CompactedScatterLayer:
+	return _core
+
+
+## Switches the compacted core on or off (the camera is low enough to see it).
+func set_core_active(on: bool) -> void:
+	if _core != null:
+		_core.set_active(on)
 
 
 ## The compacted far layer (tests, debug; null when not built).
@@ -493,15 +564,28 @@ func set_far_active(on: bool) -> void:
 ## `planes` and the sun towards `toward_sun` (main thread; RealScaleVegetation.set_view): the far
 ## grid's cells within the band's current reach.
 func update_compacted(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) -> void:
-	if not compacted() or not _compacted.is_active():
-		return
-	_compacted.set_view(planes, toward_sun)
+	if core_compacted() and _core.is_active():
+		_dispatch(_core, _near, MapScale.to_units(_near.ring_m), true, camera, planes, toward_sun)
+	if compacted() and _compacted.is_active():
+		_dispatch(_compacted, _far, _far_reach, false, camera, planes, toward_sun)
+
+
+func _dispatch(
+	layer: CompactedScatterLayer,
+	band: Band,
+	reach: float,
+	core: bool,
+	camera: Vector3,
+	planes: PackedVector4Array,
+	toward_sun: Vector3
+) -> void:
+	layer.set_view(planes, toward_sun)
 	var centre := Vector2(camera.x, camera.z)
-	var window := CompactedScatterLayer.window_around(centre, _far_reach, _far.rules.spacing)
-	var rect := Rect2(centre - Vector2.ONE * _far_reach, Vector2.ONE * _far_reach * 2.0)
-	var local := _bounds(_far, rect)
+	var window := CompactedScatterLayer.window_around(centre, reach, band.rules.spacing)
+	var rect := Rect2(centre - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)
+	var local := _bounds(band, rect)
 	var bounds := AABB(local.position + Vector3(rect.position.x, 0.0, rect.position.y), local.size)
-	_compacted.dispatch(camera, _far.rules.spacing, window, compute_values(), bounds)
+	layer.dispatch(camera, band.rules.spacing, window, compute_values(core), bounds)
 
 
 ## What the compute pass appends for a far cell, by the GDScript reference (the same selection as
@@ -539,7 +623,9 @@ func far_tuft(
 		float(_values["grass_far_fade_from"]),
 		true
 	)
-	if d >= reach or rules_far.fade_at(cell) >= keep:
+	# The far band grows in over the core's ring (TASK-249): none where it has no height yet.
+	var grown := edge.far_factor(d * MapScale.metres_per_unit, p * MapScale.metres_per_unit)
+	if d >= reach or rules_far.fade_at(cell) >= keep or grown <= 0.0:
 		return {}
 	var state := DamageStamp.INTACT if damage == null else damage.item_at(p, cell)
 	if state == DamageStamp.REMOVED or (state == DamageStamp.BURNT and list == 2):
@@ -614,6 +700,30 @@ func _push_far_reach() -> void:
 		m.set_shader_parameter(&"grass_reach", _far_reach)
 
 
+## The ground colour a core clump blends into at the ring's end (TASK-249; grass_card.gdshaderinc
+## grass_ground_colour, the same expression, linear colours): the grass and dry-grass layers'
+## colours `grass` / `dry` by the clump's dry share, the satellite layer's near hue (`layer` with
+## its saturation / gain applied, edge `coverage`, `near_tint` the share) and the mean of the
+## terrain's far grass tone at `distance_m` (its mottle averages out).
+static func ground_colour(
+	grass: Color,
+	dry: Color,
+	dry_share: float,
+	layer: Color,
+	coverage: float,
+	near_tint: float,
+	distance_m: float
+) -> Color:
+	var base := grass.lerp(dry, TerrainSplat.DRY_MAX * dry_share)
+	if coverage > 0.0:
+		base = base.lerp(SatelliteColour.hue(base, layer), near_tint * coverage)
+	var ramp_m := TerrainGround.grass_tone_ramp_m()
+	var ramp := smoothstep(ramp_m.x, ramp_m.y, distance_m)
+	var tone := TerrainGround.GRASS_TONE_COLOUR
+	var toned := Color(base.r * tone.x, base.g * tone.y, base.b * tone.z)
+	return base.lerp(toned, TerrainGround.GRASS_TONE_MIX * ramp)
+
+
 ## The grass core ring in metres (LookPreset.vegetation() "grass_range_m"; 0 when not built).
 func ring_m() -> float:
 	return _ring_m if _near.layer != null else 0.0
@@ -641,8 +751,9 @@ func far_layer() -> GpuVegetationLayer:
 	return _far.layer
 
 
+## The core's chunk layer (null when the core is compute-compacted: no chunks).
 func chunk_layer() -> ChunkLayer:
-	return _near.layer.chunk_layer() if _near.layer != null else null
+	return _near.layer.chunk_layer() if _near.layer != null and not core_compacted() else null
 
 
 ## The far band's chunk layer (null when the band is compute-compacted: no chunks).
@@ -651,6 +762,8 @@ func far_chunk_layer() -> ChunkLayer:
 
 
 func nodes() -> Array[MultiMeshInstance3D]:
+	if core_compacted():
+		return _core.nodes()
 	return _near.layer.nodes() if _near.layer != null else ([] as Array[MultiMeshInstance3D])
 
 
@@ -693,6 +806,10 @@ func clear() -> void:
 	if _compacted != null:
 		_compacted.free_all()
 		_compacted = null
+	if _core != null:
+		_core.free_all()
+		_core = null
+	edge = null
 	_near = Band.new()
 	_far = Band.new()
 	_reeds = Band.new()

@@ -29,6 +29,10 @@ const DEFAULT_TEXTURE_SIZE := 1024
 ## Linear albedo tint per ground layer (TerrainSplat order) towards the game's olive palette:
 ## a touch greener grass, olive instead of beige dry grass, darker forest-floor dirt, slightly
 ## greyer gravel and rock (the sources are warm brown).
+## The far grass tone (TASK-217b, terrain_material.gdshaderinc grass_tone_*): the colour factor it
+## pulls the grass ground towards, and by how much.
+const GRASS_TONE_COLOUR := Vector3(0.9, 1.06, 0.86)
+const GRASS_TONE_MIX := 0.5
 const LAYER_TINTS: Array[Vector3] = [
 	Vector3(1.0, 1.15, 1.0),
 	Vector3(0.8, 1.0, 0.5),
@@ -258,10 +262,11 @@ static func set_parcels(
 			&"cover_frame", Vector4(cover.origin.x, cover.origin.y, cover.cell_size, 0.0)
 		)
 	var look := LookPreset.fields()
-	var plant := PackedVector3Array()
-	var furrow := PackedVector3Array()
-	var rows := PackedVector2Array()
-	var harvest := PackedVector3Array()
+	var tables := crop_tables()
+	var plant: PackedVector3Array = tables["plant"]
+	var furrow: PackedVector3Array = tables["furrow"]
+	var rows: PackedVector2Array = tables["rows"]
+	var harvest: PackedVector3Array = tables["harvest"]
 	var ground := PackedFloat32Array()
 	var stripes := PackedVector2Array()
 	var trams := PackedFloat32Array()
@@ -270,13 +275,14 @@ static func set_parcels(
 		var entry: Dictionary = look["balk"]
 		if k in FieldParcels.CROP_KINDS:
 			entry = look["crops"][FieldParcels.CROPS[k]]
-		plant.append(_linear(entry["plant"]))
-		furrow.append(_linear(entry["furrow"]))
-		rows.append(Vector2(entry.get("spacing_m", 1000.0), entry.get("plant_frac", 1.0)))
-		harvest.append(_linear(entry.get("harvest", entry["plant"])))
 		ground.append(1.0 if entry.get("ground_look", false) else 0.0)
 		stripes.append(Vector2(entry.get("stripe_m", 0.0), entry.get("stripe_contrast", 0.0)))
 		trams.append(float(entry.get("tramline_m", 0.0)) if tram_on else 0.0)
+	# TASK-249: the ground under the standing crops takes their canopy's tone near the camera.
+	material.set_shader_parameter(&"crop_canopy_on", tram_on)
+	material.set_shader_parameter(&"crop_canopy", tables["canopy"])
+	if tram_on:
+		material.set_shader_parameter(&"crop_canopy_ramp", canopy_ramp_m(quality))
 	material.set_shader_parameter(&"parcel_map", parcels.texture())
 	var rect := parcels.rect_units()
 	material.set_shader_parameter(
@@ -308,6 +314,40 @@ static func set_parcels(
 		material.set_shader_parameter(&"crop_tint", real_look.crop_tint)
 		material.set_shader_parameter(&"crop_saturation", real_look.crop_saturation)
 		material.set_shader_parameter(&"parcel_satellite_hue", real_look.satellite_hue)
+
+
+## The per-kind crop colours the terrain shader reads (FieldParcels.CROPS order, linear; a kind
+## that is no crop takes the balk's): plant, furrow, harvest tone, rows (spacing m, plant share) and
+## the canopy tone (TASK-249, CropKind.canopy_tone; white for a kind without plants). The standing
+## crops read the same (CropPlantField: their blend target, CropPlantRules.ground_colour).
+static func crop_tables() -> Dictionary:
+	var look := LookPreset.fields()
+	var catalog := CropCatalog.load_default()
+	var plant := PackedVector3Array()
+	var furrow := PackedVector3Array()
+	var rows := PackedVector2Array()
+	var harvest := PackedVector3Array()
+	var canopy := PackedVector3Array()
+	for k in FieldParcels.CROPS.size():
+		var entry: Dictionary = look["balk"]
+		if k in FieldParcels.CROP_KINDS:
+			entry = look["crops"][FieldParcels.CROPS[k]]
+		plant.append(_linear(entry["plant"]))
+		furrow.append(_linear(entry["furrow"]))
+		rows.append(Vector2(entry.get("spacing_m", 1000.0), entry.get("plant_frac", 1.0)))
+		harvest.append(_linear(entry.get("harvest", entry["plant"])))
+		var kind := catalog.get_kind(FieldParcels.CROPS[k])
+		var tone := kind.canopy_tone if kind != null else Color.WHITE
+		canopy.append(Vector3(tone.r, tone.g, tone.b))
+	return {"plant": plant, "furrow": furrow, "rows": rows, "harvest": harvest, "canopy": canopy}
+
+
+## Where the canopy tone of the ground under the crops ends (view distance in metres: full up to
+## x, none from y on): beyond the crops' whole ring (its end and noise, VegetationRing), out to
+## 2.5 x the ring end, so the plants always stand on the full tone.
+static func canopy_ramp_m(quality: Dictionary) -> Vector2:
+	var ring := VegetationRing.of("crop", LookPreset.vegetation(), quality, 0)
+	return Vector2(ring.reach_m(), 2.5 * ring.to_m)
 
 
 ## The `true` farmland look of TASK-200 (CropLook twins): off for `balanced`, where the shader
@@ -360,6 +400,18 @@ static func set_grass_tone(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"grass_tone_on", on)
 	if not on:
 		return
-	var ring := MapScale.to_units(float(LookPreset.vegetation()["grass_range_m"]))
-	material.set_shader_parameter(&"grass_tone_ramp", Vector2(ring * 0.5, ring * 1.5))
+	var ramp := grass_tone_ramp_m()
+	material.set_shader_parameter(
+		&"grass_tone_ramp", Vector2(MapScale.to_units(ramp.x), MapScale.to_units(ramp.y))
+	)
+	material.set_shader_parameter(&"grass_tone_colour", GRASS_TONE_COLOUR)
+	material.set_shader_parameter(&"grass_tone_mix", GRASS_TONE_MIX)
 	material.set_shader_parameter(&"metres_per_unit", MapScale.metres_per_unit)
+
+
+## Where the far grass tone ramps in (view distance in metres: none below x, full beyond y): from
+## half the GPU grass ring to beyond it. The grass clumps blend into the same tone (TASK-249,
+## grass_card.gdshaderinc grass_ground_colour).
+static func grass_tone_ramp_m() -> Vector2:
+	var ring := float(LookPreset.vegetation()["grass_range_m"])
+	return Vector2(ring * 0.5, ring * 1.5)

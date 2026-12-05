@@ -6,9 +6,11 @@ render_mode cull_disabled, specular_disabled;
 // one per cell, with one surface per card kind (this material is one of them, `mode`: 0 grass,
 // 1 flowers, 2 reeds, 3 water lilies), so a cell's clump is drawn by the surface of its kind and collapsed by the
 // others. The colour is the ground's (the terrain's grass layers, tinted by the satellite layer
-// like the near ground) pulled towards the kind's colour; beyond `fade_from` x the ring the clumps
-// thin out (a per-clump roll) until none is left at `grass_reach`, where the terrain's own
-// grass tone (terrain.gdshader) carries the ground. A second material set (far_band) draws the
+// like the near ground) pulled towards the kind's colour. TASK-249: the core drops no clump by
+// distance: over its ring's band (grass_ring, VegetationRing) each clump sinks and blends into the
+// ground colour (none is left at `grass_reach`, where the terrain's own grass tone carries the
+// ground), while the far band grows in over the same band. Without a RenderingDevice only: with one
+// the core is compacted as well (grass_far_cells.glsl `core_band`). A second material set (far_band) draws the
 // view-following far band on a coarser grid where there is no compute (the far band is otherwise
 // compacted: grass_far_cells.glsl, grass_compacted.gdshader). A third set (reed_impostor, mode 2
 // only) draws the reed impostors: the lake reeds of the far grid as camera-facing cards of a solid reed belt beyond
@@ -81,18 +83,29 @@ void vertex() {
 		height *= burnt_height;
 	}
 	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) + lift, p.y);
+	float blend = 0.0;
+	float distance_m = 0.0;
 	if (alive) {
 		float d = distance(origin, cam);
+		distance_m = d * metres_per_unit;
 		if (reed_impostor) {
 			alive = d < grass_reach && grass_impostor_drawn(d, core_reach, far_fade_from, grass_reach, fade_from, fade);
 			// Facing the camera: the card's x axis (cos yaw, -sin yaw) across the view.
 			vec2 to_cam = cam.xz - p;
 			yaw = atan(to_cam.x, to_cam.y);
+		} else if (lake_reeds_only) {
+			alive = d < grass_reach && fade < grass_keep_share(d, grass_reach, grass_reach, fade_from, far_fade_from, false);
 		} else {
-			float core = far_band ? core_reach : grass_reach;
-			alive = d < grass_reach && fade < grass_keep_share(d, core, grass_reach, fade_from, far_fade_from, far_band);
+			// The core sinks and blends into the ground over its ring's band, the far band grows in
+			// over the same band (TASK-249); the far band thins out by roll at its own reach.
+			alive = d < grass_reach && (!far_band || fade < grass_keep_share(d, core_reach, grass_reach, fade_from, far_fade_from, true));
+			float k = grass_ring_k(distance_m, p, far_band);
+			alive = alive && k > 0.0;
+			height *= k;
+			blend = far_band ? 0.0 : 1.0 - k;
 		}
 	}
+	ground_blend = vec4(0.0);
 	if (!alive) {
 		VERTEX = vec3(0.0);
 	} else {
@@ -106,6 +119,9 @@ void vertex() {
 		}
 		VERTEX = world - NODE_POSITION_WORLD;
 		COLOR = vec4(mode == 1 ? flower_colour : (mode == 3 ? vec3(1.0) : grass_colour(p, kind, tint, dry, wet)), 1.0);
+		if (blend > 0.0) {
+			ground_blend = vec4(grass_ground_colour(p, dry, distance_m), blend);
+		}
 		if (damage_state == DAMAGE_BURNT) {
 			// a = 0 marks a charred clump: the fragment greys the card out.
 			COLOR = vec4(burnt_color * mix(0.8, 1.2, tint), 0.0);

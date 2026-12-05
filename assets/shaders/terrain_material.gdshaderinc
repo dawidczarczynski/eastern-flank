@@ -117,6 +117,13 @@ uniform vec2 crop_stripe[10];
 // Per kind: the tramline period in metres (0 = none; TASK-217d, set on HIGH only), the pair of
 // tracks (gauge, track width in metres) and the brightness factor of a track.
 uniform float crop_tram[10];
+// TASK-249 (CropKind.canopy_tone, TerrainGround.set_parcels; `true` + "gpu_crops" only): near the
+// camera, where the standing crops stand, the parcel takes the measured tone of their canopy
+// (linear factor per kind), full up to crop_canopy_ramp.x and none beyond .y (view distance,
+// metres), so the ground meets the plants at the end of their ring.
+uniform bool crop_canopy_on = false;
+uniform vec3 crop_canopy[10];
+uniform vec2 crop_canopy_ramp = vec2(70.0, 150.0);
 uniform vec2 crop_tram_geometry = vec2(1.8, 0.45);
 uniform float crop_tram_dark = 0.78;
 // RealParcels.EDGE_TEXEL / EDGE_RANGE_M.
@@ -683,6 +690,10 @@ GroundSurface ground_surface(
 				}
 				float patch_k = pv_patch_factor(xz_m, parcel_id, foot_m);
 				crop *= patch_k;
+				if (crop_canopy_on && !is_balk) {
+					float canopy_k = 1.0 - smoothstep(crop_canopy_ramp.x, crop_canopy_ramp.y, view_m);
+					crop *= mix(vec3(1.0), crop_canopy[kind], canopy_k);
+				}
 				if (detail_k > 0.0) {
 					// Clods, straw density, canopy unevenness (TASK-250c).
 					crop *= cm_clod_factor(xz_m, grain.z, grain.y * detail_k, foot_m);

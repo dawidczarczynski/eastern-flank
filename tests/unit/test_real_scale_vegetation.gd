@@ -182,7 +182,7 @@ func test_near_grass_is_gpu_placed_within_the_ring_and_the_cpu_grass_plans_nothi
 	var grass := _view.vegetation().grass
 	assert_true(grass.is_built(), "the GPU grass layer exists under true on HIGH")
 	assert_true(grass.nodes().size() > 0, "near grass is built around the camera")
-	assert_eq(grass.ring_m(), 40.0)
+	assert_eq(grass.ring_m(), 60.0)  # TASK-249: the ring is 60 m
 	assert_eq(_view.grass().instance_count(), 0, "no CPU grass instance under true")
 	assert_false(_view.grass().is_active())
 	assert_eq(_view.grass().chunk_nodes().size(), 0)

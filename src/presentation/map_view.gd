@@ -430,7 +430,7 @@ func build(grid: HexGrid) -> void:
 			_prime_grass_colors()
 		_chunks.register(grass_layer)
 	_vegetation.build_grass(SCATTER_SEED, _parcels, satellite)
-	_vegetation.build_crops(SCATTER_SEED, _parcels)
+	_vegetation.build_crops(SCATTER_SEED, _parcels, _terrain_material())
 	_grid_lines = _build_grid_lines()
 	_tiles_root.add_child(_grid_lines)
 	_chunks.register(

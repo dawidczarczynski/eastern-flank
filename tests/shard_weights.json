@@ -236,8 +236,8 @@
 377
 ],
 "test_contact_map.gd": [
-726,
-726
+1730,
+1730
 ],
 "test_contact_map_theatre.gd": [
 12309,
@@ -376,8 +376,8 @@
 4014
 ],
 "test_forest_full_trees.gd": [
-13565,
-13565
+6308,
+6308
 ],
 "test_forest_shell_footprint.gd": [
 3874,
@@ -404,8 +404,8 @@
 0
 ],
 "test_fx_pools.gd": [
-1163,
-1163
+1136,
+1136
 ],
 "test_game_settings.gd": [
 2,
@@ -452,16 +452,16 @@
 3
 ],
 "test_ground_marks_view.gd": [
-12696,
-2042
+22535,
+447
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_gun_recoil.gd": [
-5460,
-5460
+2480,
+2480
 ],
 "test_heavy_move.gd": [
 1,
@@ -496,8 +496,8 @@
 33
 ],
 "test_hud_notices.gd": [
-90,
-90
+1378,
+1378
 ],
 "test_hud_shapes.gd": [
 5,
@@ -540,12 +540,12 @@
 767
 ],
 "test_launcher_aim.gd": [
-1330,
-1330
+46,
+46
 ],
 "test_launcher_pose.gd": [
-2511,
-2511
+33,
+33
 ],
 "test_leaf_texture.gd": [
 106,
@@ -584,16 +584,16 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-4811,
-4811
+2861,
+2861
 ],
 "test_map_view_chunks.gd": [
 90995,
 3833
 ],
 "test_map_view_detail.gd": [
-8457,
-8457
+6825,
+6825
 ],
 "test_map_view_grass.gd": [
 58596,
@@ -604,8 +604,8 @@
 5316
 ],
 "test_map_view_rivers.gd": [
-6209,
-6209
+9379,
+9379
 ],
 "test_match_runner.gd": [
 39536,
@@ -632,20 +632,20 @@
 2325
 ],
 "test_mlrs_models.gd": [
-1634,
-1634
+3396,
+3396
 ],
 "test_model_merge.gd": [
-1043,
-1043
+7620,
+7620
 ],
 "test_motion_effects.gd": [
 0,
 0
 ],
 "test_motion_fx.gd": [
-1827,
-1827
+1262,
+1262
 ],
 "test_move_animation.gd": [
 0,
@@ -748,8 +748,8 @@
 5
 ],
 "test_parcel_variation.gd": [
-5517,
-5517
+9356,
+9356
 ],
 "test_path.gd": [
 33,
@@ -796,8 +796,8 @@
 46232
 ],
 "test_real_scale_vegetation.gd": [
-16972,
-5602
+22400,
+16051
 ],
 "test_reference_colours.gd": [
 6,
@@ -972,8 +972,8 @@
 55
 ],
 "test_squad_carry.gd": [
-33,
-33
+1059,
+1059
 ],
 "test_staff_map_ai_turn.gd": [
 6035,
@@ -1032,8 +1032,8 @@
 4503
 ],
 "test_staff_map_front_line.gd": [
-2800,
-2800
+4473,
+4473
 ],
 "test_staff_map_journal_text.gd": [
 737,
@@ -1244,8 +1244,8 @@
 15
 ],
 "test_tank_models.gd": [
-1463,
-1463
+2868,
+2868
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1328,8 +1328,8 @@
 739
 ],
 "test_unit_catalog.gd": [
-7890,
-7890
+1771,
+1771
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1348,12 +1348,12 @@
 623
 ],
 "test_unit_model_contract.gd": [
-13335,
-3922
+10995,
+1582
 ],
 "test_unit_models.gd": [
-1029,
-1029
+3018,
+3018
 ],
 "test_unit_popup.gd": [
 28,
@@ -1382,6 +1382,10 @@
 "test_vegetation_masks.gd": [
 198,
 198
+],
+"test_vegetation_ring.gd": [
+236,
+236
 ],
 "test_visual_scale.gd": [
 49,

@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## GpuGrassField, the GPU-placed near grass (TASK-217b, ADR 0033): an instant chunk layer without
 ## worker plans or instance data, the ring from LookPreset.vegetation(), none on LOW, the CPU grass
@@ -73,9 +74,10 @@ func test_grass_chunks_are_instant_and_carry_no_instance_data() -> void:
 func test_the_ring_is_the_look_value_and_no_chunk_lies_beyond_it() -> void:
 	var values := LookPreset.vegetation()
 	var ring_m := float(values["grass_range_m"])
-	assert_true(ring_m >= 30.0 and ring_m <= 50.0, "%.0f m ring" % ring_m)
+	assert_eq(ring_m, 60.0, "TASK-249: a 60 m ring")
 	var grass := _view.vegetation().grass
 	assert_eq(grass.ring_m(), ring_m)
+	assert_eq(grass.edge.to_m, ring_m)
 	var camera := _view.vegetation().camera_position
 	var at := Vector2(camera.x, camera.z)
 	var build_ring := _view.vegetation().chunks.build_radius(GpuGrassField.LAYER)
@@ -85,7 +87,9 @@ func test_the_ring_is_the_look_value_and_no_chunk_lies_beyond_it() -> void:
 		assert_true(gap <= build_ring + GpuGrassField.CHUNK, "chunk %.3f units off" % gap)
 	assert_true(_view.vegetation().chunks.layer(GpuGrassField.LAYER) != null)
 	for m in grass.materials():
-		assert_eq(float(m.get_shader_parameter(&"grass_reach")), grass.ring())
+		var reach := float(m.get_shader_parameter(&"grass_reach"))
+		assert_true(is_equal_approx(reach, MapScale.to_units(grass.edge.reach_m())), "%f" % reach)
+		assert_eq(m.get_shader_parameter(&"grass_ring"), grass.edge.uniform())
 
 
 func test_100_chunks_build_without_worker_plans_within_the_instant_budget() -> void:
@@ -261,7 +265,8 @@ func test_the_far_selection_follows_the_bands_and_the_kinds() -> void:
 			drawn += 1
 			var d := (tuft["origin"] as Vector3).distance_to(camera)
 			assert_true(d < reach, "within the reach")
-			assert_true(d > core * float(values["grass_fade_from"]), "none inside the core's fade")
+			var d_m := d * MapScale.metres_per_unit
+			assert_true(d_m > grass.edge.start_m(), "none where the core stands full: %.1f m" % d_m)
 			by_distance[0 if d < core else (1 if d < reach * 0.7 else 2)] += 1
 			grass_list += 1 if int(tuft["list"]) == 0 else 0
 			var custom: Vector4 = tuft["custom"]
@@ -329,27 +334,70 @@ func test_far_tufts_are_ordinary_tufts_and_the_reed_impostors_keep_their_grid() 
 		assert_true(source.contains("grass_card.gdshaderinc"), "%s: the shared card" % path)
 
 
-func test_the_keep_share_hands_over_from_the_core_to_the_far_band() -> void:
+## TASK-249: the far band keeps every tuft to its own fade and thins out by roll only at its
+## reach; the core drops none (it sinks), the lake reed band keeps the near thinning.
+func test_the_keep_share_thins_only_the_far_end_and_the_lake_reeds() -> void:
 	var from := 0.6
 	var far_from := 0.7
 	for d in [0.0, 0.3, 0.6, 0.8, 1.0, 1.5, 3.0, 6.0, 10.0]:
 		var near := GrassRules.keep_share(d, 1.0, 10.0, from, far_from, false)
 		var far := GrassRules.keep_share(d, 1.0, 10.0, from, far_from, true)
 		assert_true(near >= 0.0 and near <= 1.0 and far >= 0.0 and far <= 1.0)
-		if d <= 1.0:
-			assert_true(absf(near + far - 1.0) < 1e-5, "the bands add up to one at %.1f" % d)
-	assert_eq(GrassRules.keep_share(0.0, 1.0, 10.0, from, far_from, false), 1.0, "full core")
-	assert_eq(GrassRules.keep_share(0.5, 1.0, 10.0, from, far_from, true), 0.0, "no far inside")
-	assert_eq(GrassRules.keep_share(1.0, 1.0, 10.0, from, far_from, false), 0.0, "core ends")
-	assert_eq(GrassRules.keep_share(5.0, 1.0, 10.0, from, far_from, true), 1.0, "far at full")
+	assert_eq(GrassRules.keep_share(0.0, 1.0, 10.0, from, far_from, false), 1.0, "full near")
+	assert_eq(GrassRules.keep_share(1.0, 1.0, 10.0, from, far_from, false), 0.0, "near ends")
+	assert_eq(GrassRules.keep_share(0.5, 1.0, 10.0, from, far_from, true), 1.0, "far keeps all")
+	assert_eq(GrassRules.keep_share(7.0, 1.0, 10.0, from, far_from, true), 1.0, "far at full")
 	assert_eq(GrassRules.keep_share(10.0, 1.0, 10.0, from, far_from, true), 0.0, "far ends")
 	var shader := FileAccess.get_file_as_string("res://assets/shaders/grass_rules.gdshaderinc")
 	assert_true(
 		shader.contains("return 1.0 - smoothstep(fade_from * core, core, d);"), "near expression"
 	)
-	var far_text := "return smoothstep(fade_from * core, core, d) * "
-	far_text += "(1.0 - smoothstep(far_fade_from * reach, reach, d));"
-	assert_true(shader.contains(far_text), "far expression")
+	assert_true(shader.contains("return 1.0 - smoothstep(far_fade_from * reach, reach, d);"), "far")
+
+
+## TASK-249: the core's ring ends where the far band has grown in: at no distance are both at
+## height 0 (the two heights add up to one), and the far band's own end lies beyond the ring.
+func test_the_core_ring_end_is_the_far_band_hand_over() -> void:
+	var grass := _view.vegetation().grass
+	var edge := grass.edge
+	var values := LookPreset.vegetation()
+	for p: Vector2 in [Vector2(10.0, 20.0), Vector2(-700.0, 450.0), Vector2(1234.0, -55.0)]:
+		for i in 1000:
+			var d := i * 0.1
+			var core := edge.height_factor(d, p)
+			var far := edge.far_factor(d, p)
+			assert_true(core > 0.0 or far > 0.0, "a grass layer stands at %.1f m" % d)
+			assert_true(absf(core + far - 1.0) < 1.0e-9)
+	var far_thin_m := float(values["grass_far_min_m"]) * float(values["grass_far_fade_from"])
+	assert_true(far_thin_m >= edge.reach_m(), "the far band thins only beyond the ring")
+	for path in [GpuGrassField.SHADER_CELLS, "res://assets/shaders/grass_card.gdshaderinc"]:
+		var text := FileAccess.get_file_as_string(path)
+		assert_true(text.contains("veg_ring_height(shrub_seed,"), "%s: the ring" % path.get_file())
+
+
+## TASK-249: at the ring's end a core clump is the ground colour, read as the terrain shader reads
+## grass ground (GpuGrassField.ground_colour, grass_card.gdshaderinc grass_ground_colour): fixed
+## values for a fixed satellite tint.
+func test_at_the_ring_end_a_clump_is_the_ground_colour() -> void:
+	var grass := Color(0.12, 0.2, 0.05)
+	var dry := Color(0.3, 0.27, 0.1)
+	var layer := Color(0.2, 0.25, 0.1)
+	var colour := GpuGrassField.ground_colour(grass, dry, 0.4, layer, 1.0, 0.25, 60.0)
+	var base := grass.lerp(dry, TerrainSplat.DRY_MAX * 0.4)
+	base = base.lerp(SatelliteColour.hue(base, layer), 0.25)
+	var ramp_m := TerrainGround.grass_tone_ramp_m()
+	var ramp := smoothstep(ramp_m.x, ramp_m.y, 60.0)
+	var tone := TerrainGround.GRASS_TONE_COLOUR
+	var k := TerrainGround.GRASS_TONE_MIX * ramp
+	for ch in 3:
+		var expected := lerpf(base[ch], base[ch] * tone[ch], k)
+		assert_true(absf(colour[ch] - expected) < 1.0e-6, "channel %d" % ch)
+	assert_true(absf(colour.r - 0.16985) < 2.0e-4, "r %.5f" % colour.r)
+	assert_true(absf(colour.g - 0.22368) < 2.0e-4, "g %.5f" % colour.g)
+	assert_true(absf(colour.b - 0.06825) < 2.0e-4, "b %.5f" % colour.b)
+	var text := FileAccess.get_file_as_string("res://assets/shaders/grass_card.gdshaderinc")
+	assert_true(text.contains("ALBEDO = mix(ALBEDO, ground_blend.rgb, ground_blend.a);"))
+	assert_true(text.contains("return mix(base, base * grass_tone_colour, grass_tone_mix * ramp);"))
 
 
 ## TASK-224 / GPU_SCATTER_PATTERNS section 5: ChunkManager rescans after a quarter of the smallest

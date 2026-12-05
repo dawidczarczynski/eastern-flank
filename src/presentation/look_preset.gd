@@ -149,13 +149,15 @@ const REAL_SIZE_FIELDS := {
 ## - crop_*: the GPU-placed standing crops of TASK-217d (CropPlantRules, CropPlantField); see the
 ##   comment on the values below.
 ## - grass_range_m / grass_cell_m: the GPU-placed near grass (GpuGrassField, TASK-217b) within this
-##   ring of the camera (30-50 m; beyond it the terrain shader's grass tone), one clump at most per
-##   grid cell of grass_cell_m (0.8 m: ~110-156 clumps per 100 m² of meadow). Beyond that full-
+##   ring of the camera (60 m, TASK-249; beyond it the terrain shader's grass tone), one clump at
+##   most per grid cell of grass_cell_m (0.8 m: ~110-156 clumps per 100 m² of meadow); over
+##   grass_fade_from..1 x the ring every clump sinks and blends into the ground colour
+##   (VegetationRing, the band moved by ring_noise_m). Beyond that full-
 ##   density core a far band (TASK-224) follows the view like the forest: ordinary crossed tufts
 ##   on a grid of grass_far_cell_m, grass_far_size_k x the near clump's width (TASK-244: not wide
 ##   single cards, which read as long strokes at a grazing angle), compute-compacted
-##   (CompactedScatterLayer: only the tufts standing in view are drawn), thinning in per clump (by
-##   its fade roll) over grass_fade_from..1 x the core ring while the core thins out, out to the
+##   (CompactedScatterLayer: only the tufts standing in view are drawn), growing in (TASK-249: by
+##   height, none dropped) over the same band while the core sinks, out to the
 ##   distance to the top of the picture (RealScaleVegetation.far_view_distance_of) clamped to
 ##   grass_far_min_m..grass_far_max_m, thinning out again over grass_far_fade_from..1 x that
 ##   distance (then the terrain's grass tone). The lake reed impostors keep their own coarse grid
@@ -199,15 +201,20 @@ const VEGETATION_DEFAULT := {
 	"impostor_sink_m": 0.5,
 	"impostor_thin_from_m": 900.0,
 	"impostor_thin_widen": 1.4,
-	"grass_range_m": 40.0,
+	"grass_range_m": 60.0,
 	"grass_cell_m": 0.8,
 	# GPU-placed standing crops (TASK-217d, CropPlantField): row segments within crop_range_m of the
-	# camera (thinned from crop_fade_from x that), found on a grid of crop_cell_m (a cell holds the
+	# camera (sinking into the ground and blending into the terrain colour from crop_fade_from x
+	# that, TASK-249: VegetationRing), found on a grid of crop_cell_m (a cell holds the
 	# segment whose centre lies in it), crop_segment_m long, none within crop_border_m of a parcel
 	# border; plants jitter across the row by crop_jitter of the row spacing, heights vary by
 	# crop_height_var; a tramline is a pair of crop_track_m wide tracks crop_gauge_m apart.
-	"crop_range_m": 40.0,
-	"crop_fade_from": 0.625,
+	"crop_range_m": 60.0,
+	"crop_fade_from": 0.5,
+	# The near rings' edge (TASK-249, VegetationRing): a world-space value noise of this wavelength
+	# moves the sink / blend band of the crops and the near grass by up to +-ring_noise_m.
+	"ring_noise_m": 8.0,
+	"ring_noise_wavelength_m": 40.0,
 	"crop_cell_m": 0.6,
 	"crop_segment_m": 1.5,
 	"crop_border_m": 1.0,
@@ -219,12 +226,12 @@ const VEGETATION_DEFAULT := {
 	"crop_canopy_width": 1.7,
 	"crop_lean": 0.364,
 	"crop_tram_dark": 0.78,
-	"grass_fade_from": 0.6,
+	"grass_fade_from": 0.5,
 	"grass_far_cell_m": 2.0,
 	"grass_far_size_k": 1.5,
 	"reed_impostor_cell_m": 4.0,
 	"reed_impostor_size_k": 4.0,
-	"grass_far_min_m": 70.0,
+	"grass_far_min_m": 100.0,
 	"grass_far_max_m": 120.0,
 	"grass_far_fade_from": 0.7,
 	"reed_width_k": 1.4,

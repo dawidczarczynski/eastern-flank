@@ -2,9 +2,14 @@
 // derived from their grid cell in the vertex shader) and grass_compacted.gdshader (the far band's
 // clumps, appended by grass_far_cells.glsl): the uniforms of the card kinds, the clump colour and
 // the fragment (`mode`: 0 grass, 1 flowers, 2 reeds, 3 water lilies). The vertex shader sets COLOR
-// (a = 0: a charred clump) and the varying height_k.
+// (a = 0: a charred clump) and the varyings height_k and ground_blend.
+// The core ring's edge (TASK-249, VegetationRing): over grass_ring's band a core clump sinks into
+// the ground and its albedo blends into the ground colour under it (grass_ground_colour, what the
+// terrain shader shows there: the grass layers with the satellite hue and its grass tone), while
+// a far band tuft grows in over the same band (grass_ring_k).
 
 #include "res://assets/shaders/grass_rules.gdshaderinc"
+#include "res://assets/shaders/vegetation_ring.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 #include "res://assets/shaders/wind.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
@@ -26,7 +31,42 @@ uniform float satellite_lod = 2.0;
 uniform vec3 burnt_color : source_color = vec3(0.16, 0.15, 0.14);
 uniform float burnt_height = 0.35;
 
+// The core's ring (VegetationRing.uniform: from, to, noise, wavelength; metres; GpuGrassField).
+uniform vec4 grass_ring = vec4(30.0, 60.0, 8.0, 40.0);
+// The terrain's far grass tone (TerrainGround.set_grass_tone): its colour factor and share, and
+// the view distance (metres) over which it ramps in.
+uniform vec3 grass_tone_colour = vec3(0.9, 1.06, 0.86);
+uniform float grass_tone_mix = 0.5;
+uniform vec2 grass_tone_ramp_m = vec2(30.0, 90.0);
+
 varying float height_k;
+// The ground colour under the clump (rgb) and how far the clump has blended into it (a).
+varying vec4 ground_blend;
+
+// A clump's share of its height at `d_m` (metres) from the camera, standing at `p` (world units):
+// the core sinks over its ring's band (VegetationRing.height_factor), a far band tuft grows in
+// over the same band (far_factor).
+float grass_ring_k(float d_m, vec2 p, bool far) {
+	float k = veg_ring_height(shrub_seed, d_m, p * metres_per_unit, grass_ring);
+	return far ? 1.0 - k : k;
+}
+
+// GpuGrassField.ground_colour: the ground's mean colour at `p` (world units) seen from `d_m`
+// metres, as the terrain shader shows it on grass: the grass and dry-grass layers by the dry share,
+// the satellite layer's near hue, and the far grass tone's mean (its mottle averages out).
+vec3 grass_ground_colour(vec2 p, float dry, float d_m) {
+	vec3 base = mix(ground_grass, ground_dry, GRASS_DRY_MAX * dry);
+	if (satellite_on) {
+		vec2 uv = (p - satellite_rect.xy) * satellite_rect.zw;
+		vec2 inside = min(uv, 1.0 - uv) / satellite_edge;
+		float coverage = clamp(min(inside.x, inside.y), 0.0, 1.0);
+		vec3 layer = textureLod(satellite_map, clamp(uv, vec2(0.0), vec2(1.0)), satellite_lod).rgb;
+		layer = mix(vec3(dot(layer, SATELLITE_LUMA)), layer, satellite_saturation) * satellite_gain;
+		base = mix(base, satellite_hue(base, layer), satellite_near_tint * coverage);
+	}
+	float ramp = smoothstep(grass_tone_ramp_m.x, grass_tone_ramp_m.y, d_m);
+	return mix(base, base * grass_tone_colour, grass_tone_mix * ramp);
+}
 
 // The linear colour of a clump: the ground (grass towards dry by the dry share, per-clump tint,
 // the satellite hue of the near ground) pulled towards the kind's colour.
@@ -71,6 +111,8 @@ void fragment() {
 	if (reed_impostor) {
 		ALBEDO *= impostor_shade;
 	}
+	// The ring's edge: at its end a core clump is the ground's colour.
+	ALBEDO = mix(ALBEDO, ground_blend.rgb, ground_blend.a);
 	ALBEDO *= cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
 	ROUGHNESS = 0.9;
 	// Ground-like lighting on both faces: always the up normal (view space), whatever the face.

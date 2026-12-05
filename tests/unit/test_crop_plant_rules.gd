@@ -4,7 +4,8 @@ extends TestCase
 ## z) plus a road across them: the per-kind data of the CropCatalog, the include's constants,
 ## fixed values for a set of cells, plants centred on their row with the jitter, heights in the
 ## kind's range, tramline tracks empty, nothing on the balk, the road, the border strip or outside
-## the parcels, the distance thinning, and the card atlas and mesh.
+## the parcels, the ring's sink and blend (TASK-249) with the terrain colour twin, and the card
+## atlas and mesh.
 
 const ShrubRulesTest := preload("res://tests/unit/test_shrub_rules.gd")
 const INCLUDE := "res://assets/shaders/crop_plant_rules.gdshaderinc"
@@ -107,7 +108,6 @@ func test_the_include_carries_the_rules_constants() -> void:
 		"CROP_ROW_SALT": CropPlantRules.ROW_SALT,
 		"CROP_SEGMENT_SALT": CropPlantRules.SEGMENT_SALT,
 		"CROP_PART_KEEP": CropPlantRules.PART_KEEP,
-		"CROP_PART_FADE": CropPlantRules.PART_FADE,
 		"CROP_PART_JITTER": CropPlantRules.PART_JITTER,
 		"CROP_PART_HEIGHT": CropPlantRules.PART_HEIGHT,
 		"CROP_PART_VARIATION": CropPlantRules.PART_VARIATION,
@@ -255,22 +255,87 @@ func test_a_meadow_or_ploughed_parcel_has_no_plants() -> void:
 		assert_eq(catalog.get_kind(name).plant_mesh, CropKind.PlantMesh.NONE)
 
 
-func test_thinning_keeps_all_to_25_m_and_none_from_the_range() -> void:
-	assert_eq(_rules.range_m, 40.0)
-	assert_eq(_rules.fade_from * _rules.range_m, 25.0)
-	for fade in [0.0, 0.3, 0.99]:
-		assert_true(_rules.drawn(0.0, fade) and _rules.drawn(25.0, fade), "full to 25 m")
-		assert_false(_rules.drawn(40.0, fade) or _rules.drawn(55.0, fade), "none from 40 m")
-	assert_true(_rules.drawn(32.5, 0.9) and not _rules.drawn(32.5, 0.1), "hashed in between")
-	var drawn := 0
-	var all := 0
-	for s in segments_in(_rules, Rect2(650.0, 150.0, 40.0, 40.0)):
-		all += 1
-		if _rules.drawn(32.5, s["fade"]):
-			drawn += 1
-	assert_true(
-		drawn > all * 0.35 and drawn < all * 0.65, "half stand at mid fade: %d / %d" % [drawn, all]
+## TASK-249: no segment is dropped by distance; every one sinks over the ring's 30-60 m band
+## (moved by the noise) and is gone beyond it.
+func test_segments_sink_over_the_ring_and_none_is_dropped_by_a_roll() -> void:
+	assert_eq(_rules.range_m, 60.0)
+	assert_eq(_rules.ring.from_m, 30.0)
+	var segments := segments_in(_rules, Rect2(650.0, 150.0, 40.0, 40.0))
+	assert_true(segments.size() > 100, "%d segments" % segments.size())
+	var factors := {}
+	for s in segments:
+		var p: Vector2 = s["position"]
+		assert_false(s.has("fade"), "no thinning roll")
+		assert_eq(_rules.height_factor(20.0, p), 1.0, "full at 20 m")
+		assert_eq(_rules.height_factor(70.0, p), 0.0, "gone at 70 m")
+		var k := _rules.height_factor(45.0, p)
+		assert_true(k > 0.0 and k < 1.0, "every segment stands, sunk, at 45 m: %.3f" % k)
+		assert_true(absf(_rules.blend(45.0, p) - (1.0 - k)) < 1.0e-9)
+		factors[snappedf(k, 0.001)] = true
+	assert_true(factors.size() >= 2, "the noise moves the band over the parcel")
+
+
+## TASK-249: at the ring's end a plant's albedo is the terrain colour under it, read as the terrain
+## shader reads it (CropPlantRules.ground_colour, crop_card.gdshaderinc): fixed values for a
+## fixed satellite tint and crop colour.
+func test_at_the_end_of_the_ring_the_plant_is_the_terrain_colour() -> void:
+	var catalog := CropCatalog.load_default()
+	var ground := _fixed_ground()
+	var layer := Color(0.1, 0.2, 0.05)
+	var wheat := FieldParcels.Kind.WHEAT
+	var p := Vector2(700.0, 210.0)
+	var colour := CropPlantRules.ground_colour(wheat, 0.25, p, ground, layer, 1.0, catalog)
+	# The steps, by hand: the rows' mean, the parcel shift, the satellite hue, the patches, the tone.
+	var plant := Vector3(0.6, 0.4, 0.2)
+	var furrow := Vector3(0.3, 0.2, 0.1)
+	var id := int(0.25 * 127.0 + 0.5)
+	var mixed := furrow.lerp(plant, 0.7)
+	var c := CropLook.apply_shift(
+		Color(mixed.x, mixed.y, mixed.z), CropLook.parcel_shift(id, catalog), 1.1
 	)
+	c = CropLook.tinted(c, layer, 0.12)
+	var patch := CropLook.patch_factor(p, id, 0.0, catalog)
+	var expected := Color(c.r * patch * 0.9, c.g * patch * 0.8, c.b * patch * 0.7)
+	for ch in 3:
+		assert_true(absf(colour[ch] - expected[ch]) < 1.0e-6, "channel %d" % ch)
+	# Fixed once (the reference's own output; the shader gives the same up to float precision).
+	assert_true(absf(colour.r - 0.43877) < 2.0e-4, "r %.5f" % colour.r)
+	assert_true(absf(colour.g - 0.29169) < 2.0e-4, "g %.5f" % colour.g)
+	assert_true(absf(colour.b - 0.12204) < 2.0e-4, "b %.5f" % colour.b)
+	# The blend: the plant's own colour inside the band, the terrain's at its end.
+	var own := Color(0.2, 0.5, 0.1)
+	assert_eq(CropPlantRules.blended_albedo(own, colour, 0.0), own)
+	assert_eq(CropPlantRules.blended_albedo(own, colour, 1.0), colour)
+	assert_eq(CropPlantRules.blended_albedo(own, colour, _rules.blend(70.0, p)), colour, "at 70 m")
+	assert_eq(CropPlantRules.blended_albedo(own, colour, _rules.blend(20.0, p)), own, "at 20 m")
+
+
+static func _fixed_ground() -> Dictionary:
+	var plant := PackedVector3Array()
+	var furrow := PackedVector3Array()
+	var harvest := PackedVector3Array()
+	var rows := PackedVector2Array()
+	var canopy := PackedVector3Array()
+	for k in CropPlantRules.KINDS:
+		plant.append(Vector3(0.6, 0.4, 0.2))
+		furrow.append(Vector3(0.3, 0.2, 0.1))
+		harvest.append(Vector3(0.7, 0.6, 0.3))
+		rows.append(Vector2(0.35, 0.7))
+		canopy.append(Vector3(0.9, 0.8, 0.7))
+	return {
+		"plant": plant,
+		"furrow": furrow,
+		"harvest": harvest,
+		"rows": rows,
+		"canopy": canopy,
+		"harvest_share": 0.0,
+		"saturation": 1.1,
+		"tint": 0.12,
+		"real": false,
+		"parcel_hue": 0.15,
+		"satellite_saturation": 1.0,
+		"satellite_gain": 1.0,
+	}
 
 
 func test_other_seeds_give_other_segments_and_the_same_rows() -> void:

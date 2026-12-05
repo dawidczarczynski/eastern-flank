@@ -424,21 +424,19 @@ func kind_height(kind: int, h: int) -> float:
 	return GrassPlanner.kind_height(kind, _meadow)
 
 
-## The share of its clumps a grass band keeps at `distance` from the camera (TASK-224;
+## The share of its clumps a grass band keeps at `distance` from the camera (TASK-224, TASK-249;
 ## grass_rules.gdshaderinc grass_keep_share, the same expression): a clump is drawn when its fade
-## roll (PART_FADE, the per-item phase) is below it. The near band (`far` false) keeps all within
-## `fade_from` x `core` and thins out to none at `core`; the far band keeps what the core lost
-## (the share rises over the same stretch) and thins out again over `far_fade_from` x `reach` ..
-## `reach`.
+## roll (PART_FADE, the per-item phase) is below it. A near band (`far` false: the lake reed band)
+## keeps all within `fade_from` x `core` and thins out to none at `core`; the far band keeps all
+## up to `far_fade_from` x `reach` and thins out to none at `reach`. The grass core drops none:
+## over its ring's band it sinks while the far band grows in (VegetationRing.height_factor /
+## far_factor).
 static func keep_share(
 	distance: float, core: float, reach: float, fade_from: float, far_fade_from: float, far: bool
 ) -> float:
 	if not far:
 		return 1.0 - smoothstep(fade_from * core, core, distance)
-	return (
-		smoothstep(fade_from * core, core, distance)
-		* (1.0 - smoothstep(far_fade_from * reach, reach, distance))
-	)
+	return 1.0 - smoothstep(far_fade_from * reach, reach, distance)
 
 
 ## Whether the reed impostors (GpuGrassField: the lake reeds of the far band's grid; the far band

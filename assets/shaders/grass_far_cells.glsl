@@ -1,15 +1,18 @@
 #[compute]
 #version 450
 
-// The far grass band of the real-scale countryside, compacted on the GPU (TASK-244; GpuGrassField
-// with a RenderingDevice, CompactedScatterLayer): one thread per cell of the far grid (a square
-// window around the camera) derives the cell's tuft exactly as grass_gpu.gdshader does for the far
-// band (grass_rules.gdshaderinc: the habitat, chance, kind, size; the damage field; the drawn
-// ground; the band's keep share by the tuft's own fade roll) and a tuft in view (the frustum, no
-// shadow: the grass casts none) is appended to the list of its card kind (0 grass, 1 reeds, 2
-// water lilies), drawn by grass_compacted.gdshader. The vertex work of a tuft is its few vertices,
-// not the whole rule per vertex of every cell. The GDScript reference: GrassRules.cell_clump
-// (GpuGrassField.far_clumps).
+// The grass bands of the real-scale countryside, compacted on the GPU (TASK-244: the far band;
+// TASK-249: the near core too, `core_band`; GpuGrassField with a RenderingDevice,
+// CompactedScatterLayer): one thread per cell of the band's grid (a square window around the
+// camera) derives the cell's clump exactly as grass_gpu.gdshader does (grass_rules.gdshaderinc:
+// the habitat, chance, kind, size; the damage field; the drawn ground; the far band's outer keep
+// share by the tuft's own fade roll; the core's ring, VegetationRing: inside it, the far band only
+// where it has grown in) and a clump in view (the frustum, no shadow: the grass casts none) is
+// appended to the list of its card kind (far: 0 grass, 1 reeds, 2 water lilies; core: 0 grass, 1
+// flowers with their colour in the custom data, 2 reeds, 3 water lilies), drawn by
+// grass_compacted.gdshader (which sinks / grows them by the ring every frame). The vertex work of
+// a clump is its few vertices, not the whole rule per vertex of every cell. The GDScript
+// reference: GrassRules.cell_clump (GpuGrassField.far_tuft).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 
@@ -82,6 +85,8 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer GrassRules {
 	float burnt_height;
 	float far_margin;
 	bool lake_reeds_off;
+	bool core_band;
+	vec4 grass_ring;
 };
 
 layout(set = 0, binding = 4) uniform sampler2D habitat;
@@ -99,6 +104,7 @@ layout(set = 0, binding = 10) uniform sampler2D damage_map;
 #include "res://assets/shaders/near_height.gdshaderinc"
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
 #include "res://assets/shaders/grass_rules.gdshaderinc"
+#include "res://assets/shaders/vegetation_ring.gdshaderinc"
 
 // Added to the kind in INSTANCE_CUSTOM.b of a charred tuft (grass_compacted.gdshader).
 const float BURNT_FLAG = 8.0;
@@ -136,27 +142,43 @@ void main() {
 		return;
 	}
 	int list = kind == GRASS_REED ? 1 : (kind == GRASS_LILY ? 2 : 0);
+	if (core_band) {
+		list = kind == GRASS_FLOWER ? 1 : (kind == GRASS_REED ? 2 : (kind == GRASS_LILY ? 3 : 0));
+	}
 	vec3 origin = vec3(p.x, shrub_drawn_ground(p, ground) + lift, p.y);
 	float d = distance(origin, cam);
-	if (d >= grass_reach || fade >= grass_keep_share(d, core_reach, grass_reach, fade_from, far_fade_from, true)) {
+	if (d >= grass_reach || (!core_band && fade >= grass_keep_share(d, core_reach, grass_reach, fade_from, far_fade_from, true))) {
 		return;
 	}
-	// The damage field (TASK-238): gone or charred by the tuft's own threshold; a burnt lily goes.
+	// The core's ring (TASK-249): a core clump beyond it, or a far tuft inside it, has no height.
+	float ring_k = veg_ring_height(shrub_seed, d * metres_per_unit, p * metres_per_unit, grass_ring);
+	if ((core_band ? ring_k : 1.0 - ring_k) <= 0.0) {
+		return;
+	}
+	bool flower_list = core_band && list == 1;
+	bool lily_list = list == (core_band ? 3 : 2);
+	// The damage field (TASK-238): gone or charred by the tuft's own threshold; a burnt lily or
+	// flower goes.
 	int damage_state = damage_item_at(p, cell);
-	if (damage_state == DAMAGE_REMOVED || (damage_state == DAMAGE_BURNT && list == 2)) {
+	if (damage_state == DAMAGE_REMOVED || (damage_state == DAMAGE_BURNT && (lily_list || flower_list))) {
 		return;
 	}
 	bool burnt = damage_state == DAMAGE_BURNT;
 	if (burnt) {
 		height *= burnt_height;
 	}
-	float width = scale * size_k * (list == 1 ? reed_width_k : 1.0);
+	bool reed_list = list == (core_band ? 2 : 1);
+	float width = scale * size_k * (reed_list ? reed_width_k : 1.0);
 	float tall = scale * height * card_height;
-	float wide = width * card_width * (list == 2 ? LILY_SIZE_K : 1.0);
+	float wide = width * card_width * (lily_list ? LILY_SIZE_K : 1.0);
 	// The tuft's bounding sphere: its card box and the wind.
 	vec3 centre = origin + vec3(0.0, 0.5 * tall, 0.0);
 	if (!scatter_sphere_in_view(centre, 0.5 * length(vec3(wide, tall, wide)) + far_margin, vec3(0.0))) {
 		return;
 	}
-	scatter_emit(list, scatter_upright(yaw, width, scale * height), origin, vec4(tint, dry, float(kind) + (burnt ? BURNT_FLAG : 0.0), phase));
+	vec4 custom = vec4(tint, dry, float(kind) + (burnt ? BURNT_FLAG : 0.0), phase);
+	if (flower_list) {
+		custom = vec4(flower_colour, phase);
+	}
+	scatter_emit(list, scatter_upright(yaw, width, scale * height), origin, custom);
 }

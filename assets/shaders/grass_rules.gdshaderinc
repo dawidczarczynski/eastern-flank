@@ -115,15 +115,16 @@ uniform float kind_mix[6];
 uniform vec3 reed_dry;
 #endif
 
-// GrassRules.keep_share (TASK-224): the share of its clumps a band keeps at distance d; a clump is
-// drawn when its fade roll is below it. The near band thins out over fade_from..1 x core; the far
-// band (grid of grass_far_cell_m, wider clumps) takes over over the same stretch and thins out
-// again over far_fade_from..1 x reach.
+// GrassRules.keep_share (TASK-224, TASK-249): the share of its clumps a band keeps at distance d;
+// a clump is drawn when its fade roll is below it. A near band (the lake reeds) thins out over
+// fade_from..1 x core; the far band (grid of grass_far_cell_m, wider clumps) keeps every clump up
+// to far_fade_from x reach and thins out to none at reach (it grows in over the core's ring by
+// height instead, VegetationRing: no clump is dropped there).
 float grass_keep_share(float d, float core, float reach, float fade_from, float far_fade_from, bool far) {
 	if (!far) {
 		return 1.0 - smoothstep(fade_from * core, core, d);
 	}
-	return smoothstep(fade_from * core, core, d) * (1.0 - smoothstep(far_fade_from * reach, reach, d));
+	return 1.0 - smoothstep(far_fade_from * reach, reach, d);
 }
 
 // GrassRules.impostor_drawn
