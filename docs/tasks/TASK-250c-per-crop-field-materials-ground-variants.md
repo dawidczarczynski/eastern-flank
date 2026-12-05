@@ -1,6 +1,6 @@
 # TASK-250c: Per-crop field materials and ground texture variants – furrows, straw lines, rows, tussocks
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (terrain shader `terrain_material.gdshaderinc`, `TerrainTextures`, `TerrainGround`, `TerrainMacro` bake), data (`CropCatalog` material parameters), assets (CC0 / CC-BY photoscans in `assets/third_party/textures/ground/`)
 - **Depends on**: TASK-250b (hard), TASK-250a (hard, for the human's pick)
 - **Sections**: look targets per camera height docs/design/look_references.md (human references 2026-12-05); ADR 0039 (open assets first, CC0 / CC-BY); ADR 0031 (satellite layer), TASK-217c notes (row shading); docs/GPU_SCATTER_PATTERNS.md only if relevant; code (grep CODEMAP): `TerrainTextures`, `TerrainGround`, `CropKind`, `CropCatalog`, `CropLook`, `TerrainMacro`
