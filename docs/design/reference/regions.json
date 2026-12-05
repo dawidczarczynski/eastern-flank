@@ -1,0 +1,16 @@
+[
+	{"label": "green_wheat_lit", "kind": "green", "image": "green_wheat_tykocin.jpg", "rect": [0.0, 0.36, 1.0, 0.62]},
+	{"label": "green_cereal_far", "kind": "green", "image": "green_wheat_tykocin.jpg", "rect": [0.0, 0.19, 1.0, 0.26]},
+	{"label": "ripe_cereal_rajsk", "kind": "wheat", "image": "ripe_cereal_rajsk.jpg", "rect": [0.0, 0.67, 0.44, 0.84]},
+	{"label": "ripe_wheat_sun", "kind": "wheat", "image": "ripe_wheat_sun.jpg", "rect": [0.0, 0.8, 1.0, 0.98]},
+	{"label": "maize_leaves", "kind": "maize", "image": "maize.jpg", "rect": [0.16, 0.63, 0.94, 0.84]},
+	{"label": "stubble_after_baling", "kind": "stubble", "image": "stubble_bales.jpg", "rect": [0.0, 0.7, 1.0, 0.97]},
+	{"label": "rapeseed_flowering", "kind": "rape", "image": "rapeseed.jpg", "rect": [0.0, 0.62, 0.36, 0.82]},
+	{"label": "meadow_wheel_tracks", "kind": "meadow", "image": "meadow_tracks.jpg", "rect": [0.0, 0.72, 1.0, 0.95]},
+	{"label": "meadow_mown_hay", "kind": "meadow", "image": "meadow_mown.jpg", "rect": [0.0, 0.62, 1.0, 0.95]},
+	{"label": "suwalszczyzna_meadows_aerial", "kind": "meadow", "image": "suwalszczyzna_aerial.jpg", "rect": [0.43, 0.66, 0.6, 0.79]},
+	{"label": "suwalszczyzna_meadows_far", "kind": "meadow", "image": "suwalszczyzna_aerial.jpg", "rect": [0.66, 0.34, 0.86, 0.44]},
+	{"label": "plough_dry_biechowo", "kind": "ploughed", "cache": "plough_dry_biechowo.jpg", "url": "https://commons.wikimedia.org/wiki/File:Biechowo_-_zaorane_pole_po_rzepaku._-_panoramio.jpg", "rect": [0.1, 0.6, 0.55, 0.95]},
+	{"label": "plough_low_sun", "kind": "ploughed", "cache": "plough_low_sun.jpg", "url": "https://commons.wikimedia.org/wiki/File:Ploughed_field_~120818-U.jpg", "rect": [0.0, 0.62, 0.4, 0.7]},
+	{"label": "masuria_meadows_aerial", "kind": "meadow", "cache": "masuria_aerial.jpg", "url": "https://commons.wikimedia.org/wiki/File:D%C4%85br%C3%B3wek_2025_aerial.jpg", "rect": [0.0, 0.5, 0.3, 0.75]}
+]

@@ -263,9 +263,13 @@
 570,
 570
 ],
+"test_crop_palette.gd": [
+6,
+6
+],
 "test_crop_plant_field.gd": [
-5814,
-5814
+12442,
+12442
 ],
 "test_crop_plant_rules.gd": [
 6256,
@@ -352,8 +356,8 @@
 27
 ],
 "test_flower_planner.gd": [
-1504,
-1504
+2682,
+2682
 ],
 "test_foliage_meshes.gd": [
 205,
@@ -396,8 +400,8 @@
 0
 ],
 "test_fx_pools.gd": [
-84,
-84
+1163,
+1163
 ],
 "test_game_settings.gd": [
 2,
@@ -488,8 +492,8 @@
 33
 ],
 "test_hud_notices.gd": [
-1795,
-1795
+90,
+90
 ],
 "test_hud_shapes.gd": [
 5,
@@ -532,8 +536,8 @@
 767
 ],
 "test_launcher_aim.gd": [
-1769,
-1769
+19,
+19
 ],
 "test_launcher_pose.gd": [
 42,
@@ -620,16 +624,16 @@
 73
 ],
 "test_mesh_lods.gd": [
-2191,
-2191
+648,
+648
 ],
 "test_mlrs_models.gd": [
 3387,
 3387
 ],
 "test_model_merge.gd": [
-4888,
-4888
+1455,
+1455
 ],
 "test_motion_effects.gd": [
 0,
@@ -786,6 +790,10 @@
 "test_real_scale_vegetation.gd": [
 23069,
 11699
+],
+"test_reference_colours.gd": [
+6,
+6
 ],
 "test_render_unit_options.gd": [
 29,
@@ -956,8 +964,8 @@
 55
 ],
 "test_squad_carry.gd": [
-1354,
-1354
+31,
+31
 ],
 "test_staff_map_ai_turn.gd": [
 6035,
@@ -1052,8 +1060,8 @@
 2719
 ],
 "test_staff_map_options.gd": [
-2824,
-2824
+4456,
+4456
 ],
 "test_staff_map_order_extras.gd": [
 12,
@@ -1096,8 +1104,8 @@
 3
 ],
 "test_staff_map_reach_layer.gd": [
-2781,
-2781
+4172,
+4172
 ],
 "test_staff_map_relief.gd": [
 220,
@@ -1280,8 +1288,8 @@
 5045
 ],
 "test_terrain_view_setup.gd": [
-1202,
-1202
+190,
+190
 ],
 "test_third_party_assets.gd": [
 851,
@@ -1328,16 +1336,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-1259,
-1259
+2393,
+2393
 ],
 "test_unit_model_contract.gd": [
-11369,
-1956
+9577,
+164
 ],
 "test_unit_models.gd": [
-1424,
-1424
+2987,
+2987
 ],
 "test_unit_popup.gd": [
 28,

@@ -106,8 +106,9 @@ const FIELDS_DEFAULT := {
 ## - tint: how far the parcel colour is taken towards the satellite colour layer's hue (luminance
 ##   kept); tint_blur_m: the layer is read over this size (about a parcel, a mip level) so the
 ##   whole parcel gets one tint.
-## - saturation: crop colour saturation factor; mottle / mottle_period_m: large-scale brightness
-##   noise inside a parcel (period at least 20 m).
+## - saturation: crop colour saturation factor (1.0 since TASK-250a: the CropCatalog colours carry
+##   the saturation measured from regional photos, docs/design/reference/); mottle /
+##   mottle_period_m: large-scale brightness noise inside a parcel (period at least 20 m).
 ## - row_full_m / row_zero_m: the crop rows are at full strength below the first camera distance
 ##   and gone at the second (no moiré beyond); harvest_share: share of the parcels of a kind drawn
 ##   in their harvest-state tone.
@@ -117,7 +118,7 @@ const REAL_SIZE_FIELDS := {
 	"distinct_neighbours": true,
 	"tint": 0.5,
 	"tint_blur_m": 160.0,
-	"saturation": 1.2,
+	"saturation": 1.0,
 	"mottle": 0.2,
 	"mottle_period_m": 60.0,
 	"row_full_m": 50.0,

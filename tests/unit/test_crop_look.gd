@@ -126,9 +126,12 @@ func test_balanced_keeps_the_old_look() -> void:
 	assert_false(material.get_shader_parameter(&"crop_true"))
 
 
-func test_true_look_is_stronger_and_mottled_at_a_large_scale() -> void:
+func test_true_look_keeps_the_measured_palette_and_is_mottled_at_a_large_scale() -> void:
 	var look := _true_look()
-	assert_true(look["saturation"] > 1.0 and look["mottle"] > 0.0)
+	# TASK-250a: the catalog colours carry the saturation measured from regional photos
+	# (test_crop_palette.gd); the shader no longer boosts it.
+	assert_eq(look["saturation"], 1.0)
+	assert_true(look["mottle"] > 0.0)
 	assert_true(look["mottle_period_m"] >= 20.0)
 	var material := ShaderMaterial.new()
 	material.shader = TerrainGround.SHADER

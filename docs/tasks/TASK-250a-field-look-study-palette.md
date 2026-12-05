@@ -1,6 +1,6 @@
 # TASK-250a: Field look study and palette pass – muted regional colours, material variants picked by the human
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: data (`CropCatalog` / `CropLook` colours), docs (reference photos, proposal sheet); no shader or geometry change
 - **Depends on**: TASK-200 (done), TASK-217c (done)
 - **Sections**: look targets per camera height docs/design/look_references.md (human references 2026-12-05); ADR 0031 (satellite layer), TASK-200 notes; code (grep CODEMAP): `CropCatalog`, `CropKind`, `CropLook`
