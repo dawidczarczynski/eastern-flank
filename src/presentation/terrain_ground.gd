@@ -109,7 +109,15 @@ static func material(quality: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(
 		&"layer_tint", PackedVector3Array(LookPreset.layer_tints(LAYER_TINTS))
 	)
-	material.set_shader_parameter(&"anti_tiling", quality.get("terrain_anti_tiling", true))
+	var anti_tiling: bool = quality.get("terrain_anti_tiling", true)
+	material.set_shader_parameter(&"anti_tiling", anti_tiling)
+	# The ground variants (TASK-250c) take the anti-tiling's second sample: the layer's second
+	# photoscan at the old sample's far_scale x its real size (the same coarse mip, the same
+	# cost), mixed by CropMaterial.variant_weights.
+	material.set_shader_parameter(&"ground_variants", anti_tiling)
+	material.set_shader_parameter(&"variant_repeat", variant_repeats())
+	material.set_shader_parameter(&"variant_repeat_far", variant_repeats(FAR_PATTERN_FACTOR))
+	CropMaterial.bind_variants(material, CropCatalog.load_default(), maps["average_colors"])
 	material.set_shader_parameter(&"triplanar", quality.get("terrain_triplanar", true))
 	material.set_shader_parameter(&"water_level", TerrainSurface.WATER_SURFACE)
 	return material
@@ -170,6 +178,15 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 static func layer_repeats(factor := 1.0) -> PackedFloat32Array:
 	var repeats := PackedFloat32Array()
 	for metres in TerrainTextures.SOURCE_METRES:
+		repeats.append(MapScale.to_units(metres * factor))
+	return repeats
+
+
+## World units per texture repeat of each ground layer's second variant (TerrainTextures.VARIANTS):
+## its real size (x `factor`) through MapScale.
+static func variant_repeats(factor := 1.0) -> PackedFloat32Array:
+	var repeats := PackedFloat32Array()
+	for metres in TerrainTextures.VARIANT_METRES:
 		repeats.append(MapScale.to_units(metres * factor))
 	return repeats
 
@@ -316,6 +333,8 @@ static func _set_true_look(
 	# Per-parcel variation, headland, grass margin and entrance gaps (TASK-250b, CropCatalog).
 	var catalog := CropCatalog.load_default()
 	CropLook.bind_variation(material, catalog)
+	# The per-crop materials (TASK-250c): surfaces, relief, irregularity, meadow tufts and flowers.
+	CropMaterial.bind(material, catalog)
 	var headland := MapScale.to_units(catalog.headland_m)
 	material.set_shader_parameter(
 		&"headland_uv", Vector2(headland / rect.size.x, headland / rect.size.y)

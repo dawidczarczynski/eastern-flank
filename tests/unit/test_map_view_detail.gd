@@ -57,7 +57,8 @@ func test_terrain_material_is_the_splat_shader_with_its_layer_arrays() -> void:
 		var array := material.get_shader_parameter(param) as Texture2DArray
 		assert_true(array != null, "%s is a Texture2DArray" % param)
 		if array != null:
-			assert_eq(array.get_layers(), TerrainSplat.LAYER_COUNT, "%s layers" % param)
+			# The ground layers, their variants and the crop surfaces (TASK-250c).
+			assert_eq(array.get_layers(), TerrainTextures.FOLDERS.size(), "%s layers" % param)
 	assert_eq(
 		(material.get_shader_parameter(&"layer_repeat") as PackedFloat32Array).size(),
 		TerrainSplat.LAYER_COUNT

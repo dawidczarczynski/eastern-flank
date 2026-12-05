@@ -11,6 +11,9 @@ enum PlantMesh { NONE, STRIP, SHORT_STRIP }
 ## The alpha-tested card painting of the plants (CropTexture): ears of cereals, rape pods and
 ## flowers, broad maize leaves, cut stubble.
 enum PlantTexture { EARS, RAPE, LEAVES, STUBBLE }
+## The photoscan surface of a parcel up close (TASK-250c; TerrainTextures.CROP_SURFACES order after
+## NONE): the plough's furrows, harrowed soil between rows, dry mud under stubble.
+enum Surface { NONE, FURROWS, SOIL, DRY_MUD }
 
 ## FieldParcels.CROPS name this entry describes (wheat, green, rape, maize, stubble, ploughed,
 ## meadow).
@@ -45,3 +48,32 @@ enum PlantTexture { EARS, RAPE, LEAVES, STUBBLE }
 ## Distance in metres between two tramlines (a pair of empty tractor tracks across the rows;
 ## 0 = none). The terrain shader darkens the same strips.
 @export var tramline_m: float = 0.0
+
+@export_group("Material (TASK-250c)")
+## The surface of the parcel up close (CropMaterial, crop_material.gdshaderinc): which photoscan
+## (TerrainTextures.CROP_SURFACES; NONE keeps the ground layers: meadow), its real repeat size in
+## metres, how strongly its albedo modulates the crop colour (0-1), how much of it also shows on
+## the plant rows (0 = only between them, 1 = everywhere) and whether the scan carries the rows
+## itself (the plough's furrows: the procedural rows fade out where it shows).
+@export var surface: Surface = Surface.NONE
+@export var surface_m: float = 2.0
+@export_range(0.0, 1.0) var surface_strength: float = 0.0
+@export_range(0.0, 1.0) var surface_on_rows: float = 0.0
+@export var scan_rows: bool = false
+## The scan's normal strength (0-2), the procedural row relief (ridge height as a share of the row
+## spacing) and its asymmetry (0 = symmetric ridges; towards 1 one steep face: a light and a shade
+## side under a low sun), and the sheen (the brightness the plant row crests gain, 0-0.3).
+@export_range(0.0, 2.0) var normal_strength: float = 1.0
+@export_range(0.0, 0.6) var relief: float = 0.0
+@export_range(0.0, 0.8) var shade_side: float = 0.0
+@export_range(0.0, 0.3) var sheen: float = 0.0
+## Raw roughness of the parcel surface (0-1, the terrain remaps it like the ground layers').
+@export_range(0.0, 1.0) var roughness: float = 0.9
+## Irregularity: the brightness swing of clods / straw / tufts (+-) and their cell size in metres;
+## the rows (and straw lines) wander across by this share of the row spacing.
+@export_range(0.0, 0.5) var irregularity: float = 0.0
+@export var irregularity_m: float = 0.5
+## Flower specks (meadow): share of the speck cells holding one, and the two flower colours (sRGB).
+@export_range(0.0, 0.3) var flower_share: float = 0.0
+@export var flower_colour: Color = Color(0.95, 0.94, 0.9)
+@export var flower_colour_2: Color = Color(0.85, 0.55, 0.7)

@@ -178,6 +178,8 @@ const float COVER_NOISE_FINE_AMPLITUDE = 0.3;
 const uint COVER_NOISE_SALT = 4234u; // 0x108A
 const uint COVER_FINE_SALT = 4235u; // 0x108B
 
+#include "res://assets/shaders/crop_material.gdshaderinc"
+
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -245,6 +247,9 @@ float value_noise(vec2 p) {
 
 // Planar texture coordinates of one sample: the near scale, and with anti-tiling the larger,
 // rotated second one (far_rot rotates world (x, z) into its frame).
+// With ground_variants (TASK-250c) the second sample is the layer's second photoscan instead,
+// rotated at far_scale x its own real size (`variant_rep`: the coarse mip the old second sample
+// read, so it costs no more) and brought to the base layer's mean by `gain`.
 struct Planar {
 	vec3 near;
 	vec2 near_dx;
@@ -252,18 +257,27 @@ struct Planar {
 	vec3 far;
 	vec2 far_dx;
 	vec2 far_dy;
+	vec3 gain;
 };
 
-Planar planar_coords(int layer, float repeat, vec2 xz, vec2 dx, vec2 dy, mat2 far_rot) {
+Planar planar_coords(int layer, float repeat, float variant_rep, vec2 xz, vec2 dx, vec2 dy, mat2 far_rot) {
 	float inv = 1.0 / repeat;
 	float far_inv = inv / far_scale;
+	int far_layer = layer;
+	vec3 gain = vec3(1.0);
+	if (ground_variants) {
+		far_inv = 1.0 / (variant_rep * far_scale);
+		far_layer = layer + LAYER_COUNT;
+		gain = variant_gain[layer];
+	}
 	Planar c;
 	c.near = vec3(xz * inv, float(layer));
 	c.near_dx = dx * inv;
 	c.near_dy = dy * inv;
-	c.far = vec3(far_rot * xz * far_inv, float(layer));
+	c.far = vec3(far_rot * xz * far_inv, float(far_layer));
 	c.far_dx = far_rot * dx * far_inv;
 	c.far_dy = far_rot * dy * far_inv;
+	c.gain = gain;
 	return c;
 }
 
@@ -282,7 +296,9 @@ vec4 planar_albedo(Planar c, float far_mix) {
 		ah = textureGrad(albedo_height, c.near, c.near_dx, c.near_dy);
 	}
 	if (far_mix > 0.0) {
-		ah = mix(ah, textureGrad(albedo_height, c.far, c.far_dx, c.far_dy), far_mix);
+		vec4 second = textureGrad(albedo_height, c.far, c.far_dx, c.far_dy);
+		second.rgb *= c.gain;
+		ah = mix(ah, second, far_mix);
 	}
 	return ah;
 }
@@ -421,7 +437,12 @@ GroundSurface ground_surface(
 	float w[7] = float[7](wa.r, wa.g, wa.b, wa.a, wb.x, wb.y, wb.z);
 	float far_mix = 0.0;
 	if (anti_tiling) {
-		far_mix = smoothstep(0.3, 0.7, value_noise(xz * anti_tiling_frequency));
+		if (ground_variants) {
+			// The two photoscans of each layer (TASK-250c, CropMaterial.variant_weights).
+			far_mix = cm_variant_weight(xz * metres_per_unit, CM_VARIANT_SALT);
+		} else {
+			far_mix = smoothstep(0.3, 0.7, value_noise(xz * anti_tiling_frequency));
+		}
 	}
 	mat2 far_rot = ground_far_rot();
 	float tri = 0.0;
@@ -442,9 +463,10 @@ GroundSurface ground_surface(
 				float f = s == 0 ? 1.0 - scale_far : scale_far;
 				if (f > 0.0) {
 					float repeat = s == 0 ? layer_repeat[i] : layer_repeat_far[i];
+					float v_repeat = s == 0 ? variant_repeat[i] : variant_repeat_far[i];
 					vec4 one = vec4(0.0);
 					if (i != ROCK || tri < 1.0) {
-						one = planar_albedo(planar_coords(i, repeat, xz, dpx.xz, dpy.xz, far_rot), far_mix);
+						one = planar_albedo(planar_coords(i, repeat, v_repeat, xz, dpx.xz, dpy.xz, far_rot), far_mix);
 					}
 					if (i == ROCK && tri > 0.0) {
 						one = mix(one, triplanar_albedo(repeat, pos, dpx, dpy, wn), tri);
@@ -472,10 +494,11 @@ GroundSurface ground_surface(
 					float f = s == 0 ? 1.0 - scale_far : scale_far;
 					if (f > 0.0) {
 						float repeat = s == 0 ? layer_repeat[i] : layer_repeat_far[i];
+					float v_repeat = s == 0 ? variant_repeat[i] : variant_repeat_far[i];
 						vec3 one = vec3(0.0, 0.0, 1.0);
 						vec2 one_ra = vec2(1.0);
 						if (i != ROCK || tri < 1.0) {
-							one = planar_detail(planar_coords(i, repeat, xz, dpx.xz, dpy.xz, far_rot), far_mix, far_rot, one_ra);
+							one = planar_detail(planar_coords(i, repeat, v_repeat, xz, dpx.xz, dpy.xz, far_rot), far_mix, far_rot, one_ra);
 						}
 						if (i == ROCK && tri > 0.0) {
 							vec2 tra;
@@ -536,12 +559,17 @@ GroundSurface ground_surface(
 			float pid = float(parcel_id) / 127.0;
 			float across = mix(xz_m.x, xz_m.y, rows_along_x);
 			float across_px = mix(fw_m.x, fw_m.y, rows_along_x);
+			// Along the rows (metres) and the rows' world (x, z) direction (TASK-250c materials).
+			float along = mix(xz_m.y, xz_m.x, rows_along_x);
+			vec2 row_dir = rows_along_x > 0.5 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
 			if (real_parcel) {
 				// FieldParcels.code_angle: rows along (cos a, sin a), measured across them.
 				float a = (angle_code - 0.5) / 254.0 * PI;
 				vec2 normal_dir = vec2(-sin(a), cos(a));
 				across = dot(xz_m, normal_dir);
 				across_px = abs(normal_dir.x) * fw_m.x + abs(normal_dir.y) * fw_m.y;
+				row_dir = vec2(cos(a), sin(a));
+				along = dot(xz_m, row_dir);
 			}
 			float view_m = view_distance * metres_per_unit;
 			bool is_balk = kind == 8;
@@ -562,10 +590,26 @@ GroundSurface ground_surface(
 					float ea = (edge_line.z - 0.5) / 254.0 * PI;
 					across = edge_m;
 					across_px = abs(sin(ea)) * fw_m.x + abs(cos(ea)) * fw_m.y;
+					along = edge_line.x;
+					row_dir = vec2(cos(ea), sin(ea));
 				}
 			}
 			vec2 row = crop_row[kind];
-			float t = across / row.x;
+			// The kind's material (TASK-250c, crop_material.gdshaderinc): the rows wander across by
+			// its irregularity while they show.
+			bool material_on = crop_true && crop_material_on && !is_balk;
+			vec4 surf = crop_surface[kind];
+			vec4 relief = crop_relief[kind];
+			vec4 grain = crop_grain[kind];
+			// The fine detail (row wander, clods, tufts, flowers) only inside the near band: beyond
+			// it the work is skipped and its mean (what the macro bake shows) stays.
+			float detail_k = material_on ? cm_detail_keep(view_m) : 0.0;
+			float row_across = across;
+			// Only where the rows still show (a row over ~1 px).
+			if (detail_k > 0.0 && grain.y > 0.0 && across_px < row_fade.y * row.x) {
+				row_across += cm_row_jitter(along, across, row.x, grain.y * detail_k);
+			}
+			float t = row_across / row.x;
 			float ft = across_px / row.x;
 			float dist = abs(fract(t) - 0.5) * 2.0;
 			float edge = clamp(ft * 2.0, 0.03, 0.5);
@@ -582,7 +626,34 @@ GroundSurface ground_surface(
 					furrow_colour = mix(furrow_colour, crop_harvest[kind] * 0.85, 0.85);
 				}
 			}
+			// The crop surface scan up close (faded out by camera distance; its albedo over its mean
+			// keeps the parcel's mean colour): between the rows, and by its share on them.
+			float near_k = 0.0;
+			CropScan scan;
+			scan.albedo_k = vec3(1.0);
+			scan.tilt = vec2(0.0);
+			scan.rough_ao = vec2(grain.x, 1.0);
+			if (material_on) {
+				near_k = 1.0 - smoothstep(crop_surface_fade_m.x, crop_surface_fade_m.y, view_m);
+				if (surf.x >= 0.0 && near_k > 0.0) {
+					int scan_layer = int(surf.x + 0.5);
+					vec2 n_dir = vec2(-row_dir.y, row_dir.x);
+					vec2 dx_m = vec2(dot(dpx.xz, row_dir), dot(dpx.xz, n_dir)) * metres_per_unit;
+					vec2 dy_m = vec2(dot(dpy.xz, row_dir), dot(dpy.xz, n_dir)) * metres_per_unit;
+					scan = cm_scan(scan_layer, scan_layer - 2 * LAYER_COUNT, surf.y, vec2(along, across), dx_m, dy_m, xz_m);
+					vec3 soil_k = mix(vec3(1.0), scan.albedo_k, near_k * surf.z);
+					furrow_colour *= soil_k;
+					plant_colour *= mix(vec3(1.0), soil_k, surf.w);
+				} else {
+					near_k = 0.0;
+				}
+				// The plough's scan carries its furrows: the procedural rows give way to it.
+				plant = mix(plant, row.y, near_k * crop_scan_rows[kind]);
+			}
 			vec3 crop = mix(furrow_colour, plant_colour, plant);
+			if (material_on) {
+				crop *= cm_sheen(plant, row.y, relief.w);
+			}
 			if (crop_true) {
 				// The parcel's hashed tone and saturation shift (TASK-250b) with the crop
 				// saturation, the stripes and tramlines along the rows (not in the headland), the
@@ -612,6 +683,10 @@ GroundSurface ground_surface(
 				}
 				float patch_k = pv_patch_factor(xz_m, parcel_id, foot_m);
 				crop *= patch_k;
+				if (detail_k > 0.0) {
+					// Clods, straw density, canopy unevenness (TASK-250c).
+					crop *= cm_clod_factor(xz_m, grain.z, grain.y * detail_k, foot_m);
+				}
 				// CropLook.headland_factor: kept while a pixel covers under half the strip.
 				float headland_keep = pv_headland_keep(foot_m, headland_m);
 				if (real_parcel) {
@@ -636,9 +711,38 @@ GroundSurface ground_surface(
 			cover *= 1.0 - smoothstep(0.1, 0.4, w[ROCK]);
 			// Meadow / fallow keep the grass ground look under the `true` look.
 			if (crop_true && crop_ground[kind] > 0.5) {
+				if (crop_material_on && !is_balk) {
+					// The meadow (TASK-250c): olive / ochre tufts with darker hollows and flower
+					// specks over the grass ground layers; their means beyond the near band.
+					float meadow_k = cm_detail_keep(view_m);
+					vec3 tuft = cm_tuft_mean();
+					vec2 flower = cm_flower_mean(grain.w);
+					if (meadow_k > 0.0) {
+						tuft = mix(tuft, cm_tuft(xz_m, grain.z, grain.y, foot_m), meadow_k);
+						flower = mix(flower, cm_flower(xz_m, grain.w, foot_m), meadow_k);
+					}
+					vec3 flower_colour = mix(crop_flower[kind], crop_flower_2[kind], flower.y);
+					albedo = mix(albedo, mix(albedo * tuft, flower_colour, flower.x), cover);
+					rough_ao.x = mix(rough_ao.x, grain.x, cover);
+				}
 				cover = 0.0;
 			}
 			albedo = mix(albedo, crop, cover);
+			if (material_on && cover > 0.0) {
+				// Relief (TASK-250c): the row ridges' slope and, up close, the scan's normal replace
+				// the ground layers' normal on the parcel; the parcel's roughness / AO.
+				vec2 n_dir = vec2(-row_dir.y, row_dir.x);
+				float row_k = 1.0 - smoothstep(row_distance_m.x, row_distance_m.y, view_m);
+				float slope = cm_row_slope(row_across, row.x, relief.y, relief.z, across_px / row.x, row_fade) * row_k;
+				vec2 scan_lean = (scan.tilt.x * row_dir + scan.tilt.y * n_dir) * relief.x;
+				// World (x, z) leans -> the planar tangent frame (x, -z).
+				vec2 proc_t = -slope * vec2(n_dir.x, -n_dir.y);
+				vec2 scan_t = vec2(scan_lean.x, -scan_lean.y);
+				n.xy = mix(n.xy, scan_t, cover * near_k) + proc_t * cover;
+				n = normalize(vec3(n.xy, max(n.z, 1e-3)));
+				vec2 crop_ra = mix(vec2(grain.x, 1.0), scan.rough_ao, near_k);
+				rough_ao = mix(rough_ao, crop_ra, cover);
+			}
 			crop_cover = cover;
 			if (real_parcel && parcel_real) {
 				parcel_keep = cover;

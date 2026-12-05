@@ -119,6 +119,176 @@
 		"notes": "TASK-108h terrain layer 6 (soil, bare farm soil of village farmyards). 1k JPG, 3 x 3 m. Renamed from park_dirt_{diff,nor_gl,rough,ao,disp}_1k.jpg."
 	},
 	{
+		"id": "ground_grass_2",
+		"kind": "textures",
+		"title": "Sparse Grass",
+		"author": "Amal Kumar (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/sparse_grass",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/grass_2/albedo.jpg",
+			"textures/ground/grass_2/normal_gl.jpg",
+			"textures/ground/grass_2/roughness.jpg",
+			"textures/ground/grass_2/ao.jpg",
+			"textures/ground/grass_2/height.jpg"
+		],
+		"notes": "TASK-250c variant 2 of terrain layer 0 (grass): thin grass on poor ground. 1k JPG, 2 x 2 m. Renamed from sparse_grass_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_dry_grass_2",
+		"kind": "textures",
+		"title": "Grass Ground",
+		"author": "Charlotte Baglioni (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/grass_ground",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/dry_grass_2/albedo.jpg",
+			"textures/ground/dry_grass_2/normal_gl.jpg",
+			"textures/ground/dry_grass_2/roughness.jpg",
+			"textures/ground/dry_grass_2/ao.jpg",
+			"textures/ground/dry_grass_2/height.jpg"
+		],
+		"notes": "TASK-250c variant 2 of terrain layer 1 (dry_grass): short dry grass. 1k JPG, 2.5 x 2.5 m. Renamed from grass_ground_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_dirt_2",
+		"kind": "textures",
+		"title": "Forest Leaves 02",
+		"author": "Rob Tuytel (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/forest_leaves_02",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/dirt_2/albedo.jpg",
+			"textures/ground/dirt_2/normal_gl.jpg",
+			"textures/ground/dirt_2/roughness.jpg",
+			"textures/ground/dirt_2/ao.jpg",
+			"textures/ground/dirt_2/height.jpg"
+		],
+		"notes": "TASK-250c variant 2 of terrain layer 2 (dirt / forest floor): leaf litter. 1k JPG, 3 x 3 m. Renamed from forest_leaves_02_{diffuse,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_mud_2",
+		"kind": "textures",
+		"title": "Brown Mud 03",
+		"author": "Rob Tuytel (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/brown_mud_03",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/mud_2/albedo.jpg",
+			"textures/ground/mud_2/normal_gl.jpg",
+			"textures/ground/mud_2/roughness.jpg",
+			"textures/ground/mud_2/ao.jpg",
+			"textures/ground/mud_2/height.jpg"
+		],
+		"notes": "TASK-250c variant 2 of terrain layer 3 (mud). 1k JPG, 1.3 x 1.3 m. Renamed from brown_mud_03_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_gravel_2",
+		"kind": "textures",
+		"title": "Rocky Trail",
+		"author": "Amal Kumar (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/rocky_trail",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/gravel_2/albedo.jpg",
+			"textures/ground/gravel_2/normal_gl.jpg",
+			"textures/ground/gravel_2/roughness.jpg",
+			"textures/ground/gravel_2/ao.jpg",
+			"textures/ground/gravel_2/height.jpg"
+		],
+		"notes": "TASK-250c variant 2 of terrain layer 4 (gravel). 1k JPG, 2 x 2 m. Renamed from rocky_trail_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_rock_2",
+		"kind": "textures",
+		"title": "Rock 06",
+		"author": "Rob Tuytel (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/rock_06",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/rock_2/albedo.jpg",
+			"textures/ground/rock_2/normal_gl.jpg",
+			"textures/ground/rock_2/roughness.jpg",
+			"textures/ground/rock_2/ao.jpg",
+			"textures/ground/rock_2/height.jpg"
+		],
+		"notes": "TASK-250c variant 2 of terrain layer 5 (rock). 1k JPG, 1.5 x 1.5 m. Renamed from rock_06_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_soil_2",
+		"kind": "textures",
+		"title": "Brown Mud Dry",
+		"author": "Rob Tuytel (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/brown_mud_dry",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/soil_2/albedo.jpg",
+			"textures/ground/soil_2/normal_gl.jpg",
+			"textures/ground/soil_2/roughness.jpg",
+			"textures/ground/soil_2/ao.jpg",
+			"textures/ground/soil_2/height.jpg"
+		],
+		"notes": "TASK-250c variant 2 of terrain layer 6 (soil): dry crumbly soil. 1k JPG, 1.3 x 1.3 m. Renamed from brown_mud_dry_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_crop_furrows",
+		"kind": "textures",
+		"title": "Farm Furrows",
+		"author": "Amal Kumar (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/farm_furrows",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/crop_furrows/albedo.jpg",
+			"textures/ground/crop_furrows/normal_gl.jpg",
+			"textures/ground/crop_furrows/roughness.jpg",
+			"textures/ground/crop_furrows/ao.jpg",
+			"textures/ground/crop_furrows/height.jpg"
+		],
+		"notes": "TASK-250c crop surface of ploughed parcels (variant B1 of TASK-250a); only the furrowed middle band (u 0.2-0.78) is sampled, mirrored along the rows. 1k JPG, 2.1 x 2.1 m. Renamed from farm_furrows_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_crop_soil",
+		"kind": "textures",
+		"title": "Farm Soil",
+		"author": "Amal Kumar (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/farm_soil",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/crop_soil/albedo.jpg",
+			"textures/ground/crop_soil/normal_gl.jpg",
+			"textures/ground/crop_soil/roughness.jpg",
+			"textures/ground/crop_soil/ao.jpg",
+			"textures/ground/crop_soil/height.jpg"
+		],
+		"notes": "TASK-250c crop surface between the rows of maize, rapeseed and cereals (variant B2 of TASK-250a). 1k JPG, 2 x 2 m. Renamed from farm_soil_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_crop_dry_mud",
+		"kind": "textures",
+		"title": "Dry Mud Field 001",
+		"author": "Rob Tuytel, Rico Cilliers (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/dry_mud_field_001",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-05",
+		"files": [
+			"textures/ground/crop_dry_mud/albedo.jpg",
+			"textures/ground/crop_dry_mud/normal_gl.jpg",
+			"textures/ground/crop_dry_mud/roughness.jpg",
+			"textures/ground/crop_dry_mud/ao.jpg",
+			"textures/ground/crop_dry_mud/height.jpg"
+		],
+		"notes": "TASK-250c crop surface under stubble (variant B2 of TASK-250a). 1k JPG, 3 x 3 m. Renamed from dry_mud_field_001_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
 		"id": "sky_kloofendal_38d",
 		"kind": "hdri",
 		"title": "Kloofendal 38d Partly Cloudy (Pure Sky)",

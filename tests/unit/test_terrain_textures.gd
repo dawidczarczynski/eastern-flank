@@ -19,7 +19,7 @@ func test_fallback_maps_are_neutral_and_sized() -> void:
 
 
 func test_every_layer_map_loads_at_the_requested_size() -> void:
-	for layer in TerrainTextures.LAYERS.size():
+	for layer in TerrainTextures.FOLDERS.size():
 		for map_name: String in ["albedo", "normal_gl", "roughness", "ao", "height"]:
 			var image := TerrainTextures._load_map(layer, map_name, 64, Image.FORMAT_RGBA8)
 			assert_eq(image.get_size(), Vector2i(64, 64), "%d %s" % [layer, map_name])
@@ -55,7 +55,7 @@ func test_cache_file_round_trips_the_packed_images() -> void:
 	var path := TerrainTextures.cache_path(CACHE_TEST_SIZE)
 	var packed := TerrainTextures._Job.new(CACHE_TEST_SIZE)
 	packed.key = "key"
-	for layer in TerrainTextures.LAYERS.size():
+	for layer in TerrainTextures.FOLDERS.size():
 		packed.pack_layer(layer)
 	packed.write_cache(path)
 	var read := TerrainTextures._Job.new(CACHE_TEST_SIZE)
@@ -82,7 +82,7 @@ func test_packed_images_come_back_from_the_disk_cache() -> void:
 	assert_eq(TerrainTextures.last_source, "cache")
 	assert_eq(cached["average_colors"], packed["average_colors"])
 	assert_eq(
-		(cached["normal_rough_ao"] as Texture2DArray).get_layers(), TerrainTextures.LAYERS.size()
+		(cached["normal_rough_ao"] as Texture2DArray).get_layers(), TerrainTextures.FOLDERS.size()
 	)
 	_drop_test_cache()
 

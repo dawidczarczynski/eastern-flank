@@ -3,7 +3,9 @@ extends Resource
 ## The crop kinds of the farmland look (TASK-200), kept as data/fields/crops.tres: wheat, green
 ## cereal, rape, maize, stubble, ploughed and fallow / meadow, each a CropKind. Also the per-parcel
 ## variation of the `true` look (TASK-250b; CropLook twins of assets/shaders/
-## parcel_variation.gdshaderinc and the headland of terrain_material.gdshaderinc). Look data only.
+## parcel_variation.gdshaderinc and the headland of terrain_material.gdshaderinc) and the per-crop
+## materials and ground variants (TASK-250c; CropMaterial twins of crop_material.gdshaderinc).
+## Look data only.
 
 const DEFAULT_PATH := "res://data/fields/crops.tres"
 
@@ -37,6 +39,20 @@ const DEFAULT_PATH := "res://data/fields/crops.tres"
 @export var entrance_cell_m: float = 220.0
 @export_range(0.0, 1.0) var entrance_chance: float = 0.7
 @export var entrance_colour: Color = Color(0.55, 0.47, 0.37)
+
+@export_group("Materials (TASK-250c)")
+## The crop surface scans (CropKind.surface) show fully below x and are gone from y (camera
+## distance in metres): beyond, the palette colour with its patches carries the parcel (a 2-3 m
+## scan repeats as a grid over 25 m).
+@export var surface_fade_m: Vector2 = Vector2(40.0, 80.0)
+## The fine detail (row wander, clods, tufts, flowers) shows fully below x and is skipped from y
+## (camera distance in metres; its mean stays, as the far macro bake shows it).
+@export var detail_fade_m: Vector2 = Vector2(60.0, 90.0)
+## Ground variants: the two photoscans of each ground layer (and the two samples of a crop surface)
+## mix by a value noise of this period in metres (5-50 m), crossing over between these noise
+## values.
+@export var variant_period_m: float = 19.0
+@export var variant_band: Vector2 = Vector2(0.45, 0.55)
 
 
 ## The shipped catalog.

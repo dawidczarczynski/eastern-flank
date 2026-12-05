@@ -1,12 +1,16 @@
 class_name TerrainTextures
 extends RefCounted
 ## The seven CC0 ground layers of the terrain shader (TASK-055, credits in
-## assets/third_party/credits.json), packed into two Texture2DArrays with one layer each, in
-## TerrainSplat order: `albedo_height` (RGB albedo, height in alpha) and `normal_rough_ao` (RG the
-## x, y of the OpenGL normal map – the shader rebuilds z –, B roughness, A ambient occlusion; one
-## array instead of two, so a ground sample costs two texture fetches, not three). Packing decodes
-## and merges 35 images, so `request(size)` starts it on the WorkerThreadPool (MapView calls it
-## before building the terrain mesh, which hides the cost) and `arrays(size)` waits for it and
+## assets/third_party/credits.json), their second photoscan variants and the crop surface scans
+## (TASK-250c), packed into two Texture2DArrays with one layer each: the ground layers in
+## TerrainSplat order, then their variants (variant_layer), then the crop surfaces
+## (crop_surface_layer); FOLDERS lists them all. The arrays hold `albedo_height` (RGB albedo,
+## height in alpha) and `normal_rough_ao` (RG the x, y of the OpenGL normal map – the shader
+## rebuilds z –, B roughness, A ambient occlusion; one array instead of two, so a ground sample
+## costs two texture fetches, not three). At 1024 texels the two arrays take 17 x 2 x 5.3 MB =
+## ~190 MB of video memory (mipmaps included). Packing decodes and merges 85 images, so
+## `request(size)` starts it on the WorkerThreadPool (MapView calls it before building the terrain
+## mesh, which hides the cost) and `arrays(size)` waits for it and
 ## caches the result per size for the rest of the run. The packed images are also kept on disk
 ## (`cache_dir`, one file per size, keyed by the source files' modification times and the look's
 ## layer tints), so only the first run after a texture change pays for the packing: later runs
@@ -18,6 +22,35 @@ const ROOT := "res://assets/third_party/textures/ground/"
 const LAYERS: Array[String] = ["grass", "dry_grass", "dirt", "mud", "gravel", "rock", "soil"]
 ## Real-world size of one texture repeat in metres (from the sources, see credits.json).
 const SOURCE_METRES: Array[float] = [1.4, 2.0, 2.0, 1.3, 2.0, 1.5, 3.0]
+## The second photoscan of each ground layer (TASK-250c, LAYERS order) and its real size in metres;
+## the terrain mixes the two by CropMaterial.variant_weights.
+const VARIANTS: Array[String] = [
+	"grass_2", "dry_grass_2", "dirt_2", "mud_2", "gravel_2", "rock_2", "soil_2"
+]
+const VARIANT_METRES: Array[float] = [2.0, 2.5, 3.0, 1.3, 2.0, 1.5, 1.3]
+## The crop surface scans (TASK-250c, CropKind.Surface order after NONE): the plough's furrows,
+## harrowed soil between rows, dry mud under stubble. Their repeat size is CropKind.surface_m.
+const CROP_SURFACES: Array[String] = ["crop_furrows", "crop_soil", "crop_dry_mud"]
+## Every packed folder, in array layer order.
+const FOLDERS: Array[String] = [
+	"grass",
+	"dry_grass",
+	"dirt",
+	"mud",
+	"gravel",
+	"rock",
+	"soil",
+	"grass_2",
+	"dry_grass_2",
+	"dirt_2",
+	"mud_2",
+	"gravel_2",
+	"rock_2",
+	"soil_2",
+	"crop_furrows",
+	"crop_soil",
+	"crop_dry_mud",
+]
 
 ## The maps of a layer folder (`<name>.jpg`).
 const SOURCE_MAPS: Array[String] = ["albedo", "height", "normal_gl", "roughness", "ao"]
@@ -25,7 +58,7 @@ const SOURCE_MAPS: Array[String] = ["albedo", "height", "normal_gl", "roughness"
 const PACKED_MAPS: Array[String] = ["albedo_height", "normal_rough_ao"]
 const PACKED_FORMATS: Array[Image.Format] = [Image.FORMAT_RGBA8, Image.FORMAT_RGBA8]
 ## Bump when the packing changes, so older cache files are packed again.
-const CACHE_VERSION := 2
+const CACHE_VERSION := 3
 
 ## Folder of the packed-image cache; "" switches the cache off (the tests).
 static var cache_dir := "user://cache"
@@ -48,7 +81,7 @@ static func request(size: int) -> void:
 		job.reading = true
 		job.task_id = WorkerThreadPool.add_task(job.read_cache.bind(cache_path(size)))
 	else:
-		job.task_id = WorkerThreadPool.add_group_task(job.pack_layer, LAYERS.size())
+		job.task_id = WorkerThreadPool.add_group_task(job.pack_layer, FOLDERS.size())
 	_jobs[size] = job
 
 
@@ -63,7 +96,7 @@ static func cache_key(size: int) -> String:
 	if cache_dir == "":
 		return ""
 	var parts: Array = [CACHE_VERSION, size, LookPreset.layer_tints(TerrainGround.LAYER_TINTS)]
-	for layer: String in LAYERS:
+	for layer: String in FOLDERS:
 		for map_name: String in SOURCE_MAPS:
 			var path := ROOT + layer + "/" + map_name + ".jpg"
 			if not FileAccess.file_exists(path):
@@ -88,7 +121,7 @@ static func arrays(size: int) -> Dictionary:
 		WorkerThreadPool.wait_for_task_completion(job.task_id)
 		if job.failed:  # a damaged cache file: pack after all
 			job.reading = false
-			job.task_id = WorkerThreadPool.add_group_task(job.pack_layer, LAYERS.size())
+			job.task_id = WorkerThreadPool.add_group_task(job.pack_layer, FOLDERS.size())
 	if not job.reading:
 		WorkerThreadPool.wait_for_group_task_completion(job.task_id)
 		if job.key != "":
@@ -98,7 +131,7 @@ static func arrays(size: int) -> Dictionary:
 	var result := {"average_colors": job.averages}
 	for key: String in PACKED_MAPS:
 		var images: Array[Image] = []
-		for layer in LAYERS.size():
+		for layer in FOLDERS.size():
 			images.append(job.images[layer][key])
 		var array := Texture2DArray.new()
 		array.create_from_images(images)
@@ -112,7 +145,7 @@ static func arrays(size: int) -> Dictionary:
 ## path is unverified – no export exists yet). A map that fails to load is reported with
 ## push_error and replaced by a neutral image, so arrays() never gets a missing layer.
 static func _load_map(layer: int, map_name: String, size: int, format: Image.Format) -> Image:
-	var path := ROOT + LAYERS[layer] + "/" + map_name + ".jpg"
+	var path := ROOT + FOLDERS[layer] + "/" + map_name + ".jpg"
 	var image: Image = null
 	if FileAccess.file_exists(path):
 		image = Image.new()
@@ -135,8 +168,10 @@ static func _load_map(layer: int, map_name: String, size: int, format: Image.For
 	return image
 
 
-## Mean linear albedo of `albedo` times the layer's shader tint; used to colour things that
-## should match the ground (grass clumps).
+## Mean linear albedo of `albedo` times the layer's shader tint (a variant: its base layer's; a crop
+## surface: none); used to colour things that should match the ground (grass clumps), to bring a
+## variant to its base layer's mean (CropMaterial.variant_gains) and to divide a crop surface scan
+## by its mean (near and far keep the same colour).
 static func _average_color(albedo: Image, layer: int) -> Color:
 	var small := albedo.duplicate() as Image
 	while small.get_width() > 16:
@@ -147,8 +182,20 @@ static func _average_color(albedo: Image, layer: int) -> Color:
 			var c := small.get_pixel(x, y).srgb_to_linear()
 			sum += Vector3(c.r, c.g, c.b)
 	sum /= float(small.get_width() * small.get_height())
-	var tint := LookPreset.layer_tints(TerrainGround.LAYER_TINTS)[layer]
+	var tint := Vector3.ONE
+	if layer < LAYERS.size() * 2:
+		tint = LookPreset.layer_tints(TerrainGround.LAYER_TINTS)[layer % LAYERS.size()]
 	return Color(sum.x * tint.x, sum.y * tint.y, sum.z * tint.z)
+
+
+## The array layer of ground layer `layer`'s second variant.
+static func variant_layer(layer: int) -> int:
+	return LAYERS.size() + layer
+
+
+## The array layer of crop surface `surface` (CROP_SURFACES index).
+static func crop_surface_layer(surface: int) -> int:
+	return LAYERS.size() + VARIANTS.size() + surface
 
 
 ## Neutral stand-in for a missing map: mid-grey albedo / height / roughness, flat normal, no AO.
@@ -183,8 +230,8 @@ class _Job:
 
 	func _init(texture_size: int) -> void:
 		size = texture_size
-		images.resize(TerrainTextures.LAYERS.size())
-		averages.resize(TerrainTextures.LAYERS.size())
+		images.resize(TerrainTextures.FOLDERS.size())
+		averages.resize(TerrainTextures.FOLDERS.size())
 
 	func pack_layer(layer: int) -> void:
 		var albedo := TerrainTextures._load_map(layer, "albedo", size, Image.FORMAT_RGBA8)
