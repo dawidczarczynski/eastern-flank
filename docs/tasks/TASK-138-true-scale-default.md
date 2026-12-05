@@ -2,7 +2,7 @@
 
 - **Status**: ready
 - **Layers**: presentation (`MapScale.apply_map_id`, `VisualScale` default, `DevTunables`, tests)
-- **Depends on**: TASK-111, TASK-134, TASK-135 (TASK-136 / TASK-137 no longer block it – re-scoped 2026-12-05, see below)
+- **Depends on**: TASK-111, TASK-134, TASK-135 (TASK-136 / TASK-137 no longer block it – re-scoped 2026-12-05, see below; TASK-136 was then dropped for TASK-254)
 - **Sections**: GDD "Open questions" (Realistic scale); ADR 0021
 - **Model**: sonnet
 - **Tags**: battle-look
@@ -11,7 +11,7 @@
 
 The battle scene uses real scale by default on every map: `MapScale.apply_map_id` runs when a battle is built, and `true` replaces `balanced` as the default preset.
 
-**Re-scoped 2026-12-05.** The game already plays at `true`: `DevTunables.true_size` defaults to `true` since commit c854585, so `BattleController._ready` applies `VisualScale.TRUE_PRESET` in every battle, while `VisualScale.DEFAULT_PRESET` is still `&"balanced"`. Since then every "Real-scale look" task (battle-look tag) is built and checked for `true` only, and the `balanced` / `current` paths are no longer looked at. This task makes the code say what the game does, so the look tasks stop piling up `true`-only branches against an unseen default. The frame budget of the unit groups and effects moved to TASK-136 / TASK-137, the manual text about group drawing to TASK-136.
+**Re-scoped 2026-12-05.** The game already plays at `true`: `DevTunables.true_size` defaults to `true` since commit c854585, so `BattleController._ready` applies `VisualScale.TRUE_PRESET` in every battle, while `VisualScale.DEFAULT_PRESET` is still `&"balanced"`. Since then every "Real-scale look" task (battle-look tag) is built and checked for `true` only, and the `balanced` / `current` paths are no longer looked at. This task makes the code say what the game does, so the look tasks stop piling up `true`-only branches against an unseen default. The frame budget of the larger armies moved to TASK-254 (vehicle-level units, which replaced TASK-136), the effects' budget stays in TASK-137.
 
 ## Acceptance criteria (testable)
 
@@ -30,7 +30,7 @@ The battle scene uses real scale by default on every map: `MapScale.apply_map_id
 
 ## Player manual
 
-§10 "Screen": units and terrain are drawn at their real size; use the markers to find units when zoomed out (TASK-111 text). Group drawing is written by TASK-136.
+§10 "Screen": units and terrain are drawn at their real size; use the markers to find units when zoomed out (TASK-111 text).
 
 ## Out of scope
 

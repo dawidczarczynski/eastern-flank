@@ -1,8 +1,8 @@
 # TASK-137: Real-size effects, decals and tracks
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`MuzzleFlash`, `MotionFx`, `WreckView`, `GroundMarks`, `RocketVolley`, unit rings)
-- **Depends on**: TASK-136 (soft: TASK-134)
+- **Depends on**: TASK-111 (soft: TASK-134, TASK-254; TASK-136 dropped 2026-12-05 – the real-size models already exist since TASK-111)
 - **Sections**: GDD "Visual direction"; ADR 0021; TASK-110 notes "Inventory: scatter, effects, HUD anchors"
 - **Model**: sonnet
 - **Tags**: units, battle-look

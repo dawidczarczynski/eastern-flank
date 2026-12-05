@@ -1,6 +1,6 @@
 # TASK-136: Company drawn as a group of 3–4 real-size models
 
-- **Status**: ready
+- **Status**: merged into TASK-254 (dropped 2026-12-05: the human wants each vehicle / squad as its own unit, so a company is never drawn as a group)
 - **Layers**: presentation (`UnitView`, `UnitModels`, wreck handling; core untouched)
 - **Depends on**: TASK-111, TASK-134 (soft: TASK-135, TASK-232 – fewer draws per model before the model count grows; TASK-208 – continuous positions; TASK-199b, TASK-221, TASK-223e – obstacles the slots must avoid)
 - **Priority**: before the buildings series (TASK-193 … TASK-198), so the unit groups get their frame budget before the settlements take it (decided 2026-12-05)
