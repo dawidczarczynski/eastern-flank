@@ -31,6 +31,9 @@ const FILL_ALPHA_HOVERED := 0.2
 const FILL_ALPHA_SELECTED := 0.32
 const RING_SEGMENTS := 5
 const FILL_SUBDIVISIONS := 4
+## Whether the selected unit's hex shows its ring and fill. Temporarily off (human 2026-12-05):
+## the selected unit is marked only by its label; the other units keep their hex markers.
+const SELECTED_HEX_MARKER := false
 
 ## One unlit white material shared by every hit flash (events play one at a time).
 static var _flash_material: StandardMaterial3D
@@ -330,6 +333,7 @@ func hide_markers() -> void:
 
 func _set_markers_visible(markers_visible: bool) -> void:
 	markers_visible = markers_visible and not _marker_hidden
+	markers_visible = markers_visible and (SELECTED_HEX_MARKER or not _selected)
 	_ring.visible = markers_visible
 	_fill.visible = markers_visible
 	if markers_visible and global_position != _marker_origin:
@@ -917,6 +921,8 @@ func _refresh_markers() -> void:
 	GroundOverlay.set_color(_fill_material, Color(_owner_color, fill_alpha))
 	if _selected != _marker_selected or _marker_origin == Vector3.INF:
 		_rebuild_marker_geometry()
+	if not SELECTED_HEX_MARKER and _move_points.is_empty():
+		_set_markers_visible(true)  # hides the selected unit's hex marker, shows the others
 
 
 func _rebuild_marker_geometry() -> void:

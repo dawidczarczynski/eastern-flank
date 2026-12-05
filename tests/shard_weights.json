@@ -16,8 +16,8 @@
 105
 ],
 "test_air_defence.gd": [
-1343,
-1343
+3084,
+3084
 ],
 "test_allied_contributions.gd": [
 48,
@@ -92,8 +92,8 @@
 23
 ],
 "test_battle_consequences.gd": [
-780,
-780
+1812,
+1812
 ],
 "test_battle_hud.gd": [
 144,
@@ -404,8 +404,8 @@
 0
 ],
 "test_fx_pools.gd": [
-1136,
-1136
+74,
+74
 ],
 "test_game_settings.gd": [
 2,
@@ -420,8 +420,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-9797,
-9797
+26763,
+26763
 ],
 "test_graphics_quality.gd": [
 22,
@@ -460,8 +460,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-5271,
-5271
+113,
+113
 ],
 "test_heavy_move.gd": [
 1,
@@ -496,8 +496,8 @@
 33
 ],
 "test_hud_notices.gd": [
-114,
-114
+2194,
+2194
 ],
 "test_hud_shapes.gd": [
 5,
@@ -544,8 +544,8 @@
 1815
 ],
 "test_launcher_pose.gd": [
-33,
-33
+3690,
+3690
 ],
 "test_leaf_texture.gd": [
 106,
@@ -564,8 +564,8 @@
 2258
 ],
 "test_look_preset.gd": [
-2247,
-2247
+159,
+159
 ],
 "test_lt_by_factions.gd": [
 52,
@@ -584,16 +584,16 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-21799,
-21799
+4597,
+4597
 ],
 "test_map_view_chunks.gd": [
 94470,
 7308
 ],
 "test_map_view_detail.gd": [
-6825,
-6825
+18376,
+18376
 ],
 "test_map_view_grass.gd": [
 58596,
@@ -604,8 +604,8 @@
 11079
 ],
 "test_map_view_rivers.gd": [
-9379,
-9379
+13611,
+4486
 ],
 "test_match_runner.gd": [
 39536,
@@ -628,8 +628,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-725,
-725
+2838,
+2838
 ],
 "test_mlrs_models.gd": [
 3396,
@@ -684,12 +684,12 @@
 0
 ],
 "test_operation_match_runner.gd": [
-62030,
-13732
+65002,
+6121
 ],
 "test_operation_victory.gd": [
-3788,
-3788
+6565,
+6565
 ],
 "test_operational_ai.gd": [
 3437,
@@ -700,12 +700,12 @@
 186
 ],
 "test_operational_ai_turn.gd": [
-18181,
-4447
+25696,
+11962
 ],
 "test_operational_data.gd": [
-404,
-404
+1721,
+1721
 ],
 "test_operational_journal.gd": [
 73,
@@ -736,16 +736,16 @@
 1
 ],
 "test_order_execution.gd": [
-11196,
-2858
+15296,
+6958
 ],
 "test_orders_per_turn.gd": [
 904,
 904
 ],
 "test_outside_support.gd": [
-3716,
-3716
+5867,
+5867
 ],
 "test_overlay_geometry.gd": [
 5,
@@ -764,8 +764,8 @@
 4
 ],
 "test_political_decisions.gd": [
-1452,
-1452
+3784,
+3784
 ],
 "test_political_log.gd": [
 61,
@@ -784,8 +784,8 @@
 0
 ],
 "test_range_overlay_model.gd": [
-2812,
-2812
+4260,
+4260
 ],
 "test_real_map_battle.gd": [
 1052,
@@ -796,8 +796,8 @@
 8286
 ],
 "test_real_scale_suwalki.gd": [
-46232,
-46232
+75551,
+75551
 ],
 "test_real_scale_vegetation.gd": [
 14303,
@@ -824,8 +824,8 @@
 42
 ],
 "test_ribbon_ground.gd": [
-3934,
-3934
+6003,
+6003
 ],
 "test_ring_surface.gd": [
 1398,
@@ -880,8 +880,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-919,
-919
+2477,
+2477
 ],
 "test_salvo_timing.gd": [
 487,
@@ -900,8 +900,8 @@
 46
 ],
 "test_scatter_planner.gd": [
-6059,
-6059
+12356,
+12356
 ],
 "test_scenario.gd": [
 382,
@@ -1008,12 +1008,12 @@
 3
 ],
 "test_staff_map_contact_preview.gd": [
-818,
-818
+2434,
+2434
 ],
 "test_staff_map_contacts.gd": [
-10039,
-10039
+3833,
+3833
 ],
 "test_staff_map_countries.gd": [
 13,
@@ -1084,8 +1084,8 @@
 1
 ],
 "test_staff_map_order_gesture_view.gd": [
-10087,
-10087
+4689,
+4689
 ],
 "test_staff_map_order_ring_info.gd": [
 7,
@@ -1212,8 +1212,8 @@
 45
 ],
 "test_stance_tint.gd": [
-3427,
-3427
+1451,
+1451
 ],
 "test_stress_battle.gd": [
 13,
@@ -1248,8 +1248,8 @@
 15
 ],
 "test_tank_models.gd": [
-2868,
-2868
+1273,
+1273
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1316,8 +1316,8 @@
 1107
 ],
 "test_tree_field.gd": [
-19495,
-8489
+14860,
+3854
 ],
 "test_tree_meshes.gd": [
 113,
@@ -1328,12 +1328,12 @@
 698
 ],
 "test_turret_aim.gd": [
-1176,
-1176
+6,
+6
 ],
 "test_unit_catalog.gd": [
-8622,
-325
+11235,
+2938
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1348,12 +1348,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-94,
-94
+1219,
+1219
 ],
 "test_unit_model_contract.gd": [
-15211,
-5798
+11853,
+2440
 ],
 "test_unit_models.gd": [
 3018,
