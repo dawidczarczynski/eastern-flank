@@ -31,6 +31,7 @@ The end of the ring must not be visible from any camera height.
 - [ ] `tools/tile_compare.sh`-style check: across the ring edge (25-60 m), adjacent 64 px tiles of a crop parcel differ by < 3 % luminance in a fixed `at:` shot (crops and grass).
 - [ ] Reference / shader twin updated (height factor and fade by distance), fixed-value test.
 - [ ] No cost increase above 0.1 ms in the frame suite.
+- [ ] **Carried over from TASK-217d** (closed 2026-12-05 without its gate): the `default_battle overview` hitch of 18.8–19.5 ms (6.8 with `gpu_crops` off) caused by the crop pipeline warm-up node compiling in a settle frame – compile the crop pipeline behind the loading screen (preferred), or drop the warm-up if the +12 compiles in `mid` are gone otherwise. Then `tools/perf.sh --suite --compare` exits 0 (the `first_fight` hitch drift 25.6 → 32 ms is older and not the crops', measure the parent commit if it still fails), `--record`, commit `docs/perf/history.csv`, rows in Implementation notes, refresh the README screenshot.
 
 ## Playtest (for the human)
 

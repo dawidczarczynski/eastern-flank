@@ -1,6 +1,6 @@
 # TASK-217d: Standing grain, maize and rapeseed on field parcels (GPU vegetation layer)
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: presentation (new `GpuVegetationLayer` crop layer, shader, `CropCatalog` data, `LookPreset`, `GraphicsQuality`)
 - **Depends on**: TASK-217a, TASK-217c (crop rows and parcel masks), TASK-200; needs the human's pick of a design variant (`/design-ui`)
 - **Sections**: ADR 0033 (GPU vegetation framework); code (grep CODEMAP): `GpuVegetationLayer`, `GpuGrassField`, `ShrubField`, `grass_rules.gdshaderinc`, `CropCatalog`, `CropKind`, `CropLook`, `ParcelMap`
@@ -37,7 +37,7 @@ Variant **B** of `/design-ui` accepted: [docs/design/crop_plants.html](../design
 - [x] 2 km jump onto fields: plants within the ring exist after the first frame.
 - [x] LOW: no plants, shader rows as in TASK-217c; `balanced` unchanged.
 - [x] Frame cost measured (`tools/perf.sh`) and written in Implementation notes.
-- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
+- [ ] (moved to TASK-249, human 2026-12-05) Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU (no view > 0.5 ms avg, > 10 % draws, a new compile or a hitch regression), the run is recorded (`--record`, `docs/perf/history.csv` committed with the task) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 
@@ -60,7 +60,9 @@ No change.
 
 ## Implementation notes
 
-**Status: blocked on the frame suite gate (decision for the human).** Everything else is done; `tools/check.sh --full` green.
+**Closed 2026-12-05 by the human's decision** (the crop layer is reworked by TASK-249 / 250c / 251 after the reference-shot comparison, docs/design/look_references.md): done without the frame suite gate; the open `default_battle` hitch (warm-up node, see below) and the `--record` moved to TASK-249. The jump tests of crops and grass depend on the 4 ms instant budget per frame and failed now and then under CPU load (4 of 5 green when run alone): both moved to `tests/timing_tests.txt` (run alone after the shards). README screenshot not refreshed (TASK-249 changes the look again).
+
+Original state before closing: everything but the gate done; `tools/check.sh --full` green.
 
 What was built (variant B, docs/design/crop_plants.html):
 - Data: `CropKind` got `plant_mesh` (NONE / STRIP / SHORT_STRIP), `plant_texture` (EARS / RAPE / LEAVES / STUBBLE), `plant_height_m`, `plant_keep`, `tramline_m`; `data/fields/crops.tres` filled for every kind. New **maize** kind (2.0-2.5 m, 0.75 m rows, keep 0.85, no tramlines, weight 0.06 taken from wheat 0.24 -> 0.21 and green 0.18 -> 0.15). Only the `true` digests in test_real_parcels.gd were re-recorded (balanced unchanged).

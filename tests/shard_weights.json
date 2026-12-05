@@ -100,8 +100,8 @@
 144
 ],
 "test_battle_look.gd": [
-54,
-54
+1653,
+1653
 ],
 "test_battle_menu.gd": [
 41,
@@ -168,8 +168,8 @@
 4397
 ],
 "test_chunk_manager.gd": [
-1992,
-1992
+522,
+522
 ],
 "test_close_camera.gd": [
 15777,
@@ -396,8 +396,8 @@
 0
 ],
 "test_fx_pools.gd": [
-1542,
-1542
+84,
+84
 ],
 "test_game_settings.gd": [
 2,
@@ -444,16 +444,16 @@
 3
 ],
 "test_ground_marks_view.gd": [
-1681,
-1681
+2926,
+2926
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_gun_recoil.gd": [
-3538,
-3538
+5456,
+5456
 ],
 "test_heavy_move.gd": [
 1,
@@ -488,8 +488,8 @@
 33
 ],
 "test_hud_notices.gd": [
-155,
-155
+1795,
+1795
 ],
 "test_hud_shapes.gd": [
 5,
@@ -532,8 +532,8 @@
 767
 ],
 "test_launcher_aim.gd": [
-19,
-19
+1769,
+1769
 ],
 "test_launcher_pose.gd": [
 42,
@@ -576,16 +576,16 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-2917,
-2917
+4811,
+4811
 ],
 "test_map_view_chunks.gd": [
 95147,
 7985
 ],
 "test_map_view_detail.gd": [
-8691,
-8691
+4006,
+4006
 ],
 "test_map_view_grass.gd": [
 58596,
@@ -596,8 +596,8 @@
 5316
 ],
 "test_map_view_rivers.gd": [
-6200,
-6200
+12658,
+12658
 ],
 "test_match_runner.gd": [
 37835,
@@ -784,8 +784,8 @@
 46232
 ],
 "test_real_scale_vegetation.gd": [
-14151,
-14151
+23069,
+11699
 ],
 "test_render_unit_options.gd": [
 29,
@@ -812,8 +812,8 @@
 1398
 ],
 "test_ring_suwalki.gd": [
-21565,
-16179
+29809,
+24423
 ],
 "test_riparian_belt.gd": [
 38910,
@@ -860,8 +860,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-164,
-164
+1685,
+1685
 ],
 "test_salvo_timing.gd": [
 487,
@@ -1200,8 +1200,8 @@
 13
 ],
 "test_strike_command.gd": [
-1151,
-1151
+3845,
+3845
 ],
 "test_strike_forecast.gd": [
 250,
@@ -1332,8 +1332,8 @@
 1259
 ],
 "test_unit_model_contract.gd": [
-9491,
-78
+11369,
+1956
 ],
 "test_unit_models.gd": [
 1424,
