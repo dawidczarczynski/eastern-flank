@@ -3277,6 +3277,25 @@
     "output": 48962
    }
   },
+  "TASK-217d": {
+   "active_hours": 1.69,
+   "cost": 17.7579,
+   "first": "2026-12-04T20:34:17.237Z",
+   "last": "2026-12-04T22:15:27.227Z",
+   "main_cost": 4.1954,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 38425128,
+    "cache_write": 535703,
+    "input": 434,
+    "output": 173572
+   }
+  },
   "TASK-221": {
    "active_hours": 1.19,
    "cost": 13.9214,
@@ -3424,6 +3443,120 @@
     "cache_write": 545372,
     "input": 352,
     "output": 84431
+   }
+  },
+  "TASK-243": {
+   "active_hours": 0.53,
+   "cost": 1.8945,
+   "first": "2026-12-04T12:53:59.604Z",
+   "last": "2026-12-04T13:25:48.620Z",
+   "main_cost": 1.8945,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "sonnet",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 2533142,
+    "cache_write": 174541,
+    "input": 56,
+    "output": 13756
+   }
+  },
+  "TASK-244": {
+   "active_hours": 2.14,
+   "cost": 13.024,
+   "first": "2026-12-04T13:25:57.813Z",
+   "last": "2026-12-04T15:34:33.003Z",
+   "main_cost": 6.8875,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 23192963,
+    "cache_write": 480891,
+    "input": 374,
+    "output": 112890
+   }
+  },
+  "TASK-246": {
+   "active_hours": 1.52,
+   "cost": 10.1831,
+   "first": "2026-12-04T17:54:19.876Z",
+   "last": "2026-12-04T19:25:30.312Z",
+   "main_cost": 10.0121,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 15266522,
+    "cache_write": 266302,
+    "input": 262,
+    "output": 58081
+   }
+  },
+  "TASK-250": {
+   "active_hours": 0.09,
+   "cost": 0.8536,
+   "first": "2026-12-05T09:44:04.786Z",
+   "last": "2026-12-05T09:49:21.033Z",
+   "main_cost": 0.6351,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 516852,
+    "cache_write": 93821,
+    "input": 28,
+    "output": 13718
+   }
+  },
+  "TASK-250b": {
+   "active_hours": 1.04,
+   "cost": 15.8119,
+   "first": "2026-12-05T11:26:20.310Z",
+   "last": "2026-12-05T12:28:30.347Z",
+   "main_cost": 1.0947,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 21553566,
+    "cache_write": 384271,
+    "input": 306,
+    "output": 119480
+   }
+  },
+  "TASK-250c": {
+   "active_hours": 0.06,
+   "cost": 2.2531,
+   "first": "2026-12-05T12:28:47.809Z",
+   "last": "2026-12-05T12:32:09.826Z",
+   "main_cost": 0.2378,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "sonnet",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 1829871,
+    "cache_write": 159063,
+    "input": 54,
+    "output": 20093
    }
   }
  },
