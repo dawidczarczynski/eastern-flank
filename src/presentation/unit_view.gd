@@ -49,6 +49,7 @@ var definition_id: StringName
 
 var _pivot: Node3D  # holds the model; shaken on hit
 var _meshes: Array[MeshInstance3D] = []
+var _model_box := AABB()  # the model's visible meshes in _pivot space (the marker clears it)
 var _death_material: StandardMaterial3D
 ## The hit flash or death fade being shown (null = none): an overlay pass on the separate parts,
 ## the `overlay` instance uniform on the merged meshes (ModelMerge), whose detached parts an overlay
@@ -122,6 +123,7 @@ func setup(
 	_is_tracked = UnitModels.is_tracked(unit.definition)
 	_apply_rest_pose()
 	_collect_meshes(_pivot)
+	_model_box = _measure_model()
 	if quality.get("particles", false) and MotionEffects.emits(unit.definition.unit_class):
 		_fx = MotionFx.new()
 		var wind := Wind.DIRECTION.normalized() * Wind.strength()
@@ -794,12 +796,46 @@ func _set_death_alpha(alpha: float) -> void:
 		_tint_merged()
 
 
-## The marker is anchored at the unit's ground point (its feet: tile centre at terrain height, or
-## the terrain under it while it moves), not above the model, so the model scale does not move it.
+## The marker is anchored above the unit's ground point (its feet: tile centre at terrain height,
+## or the terrain under it while it moves), lifted above the model's screen box when the camera is
+## close enough for the model to reach past it (UnitLabel.anchor), so it never covers the model.
 func _update_label() -> void:
 	if _marker_hidden:
 		return
-	_label.place(_camera(), ground_point())
+	var camera := _camera()
+	_label.place(camera, ground_point(), model_top(camera))
+
+
+## Bounding box (in the Body pivot's space) of the model's meshes visible at setup.
+func _measure_model() -> AABB:
+	var box := AABB()
+	var first := true
+	for instance in _meshes:
+		if instance.mesh == null or not instance.visible:
+			continue
+		var xform := Transform3D.IDENTITY
+		var node: Node3D = instance
+		while node != null and node != _pivot:
+			xform = node.transform * xform
+			node = node.get_parent() as Node3D
+		var part := xform * instance.get_aabb()
+		box = part if first else box.merge(part)
+		first = false
+	return box
+
+
+## Topmost screen row of the model's box seen by `camera` (its corners in front of the camera),
+## or INF without a camera or model.
+func model_top(camera: Camera3D) -> float:
+	if camera == null or not _model_box.has_volume():
+		return INF
+	var xform := _pivot.global_transform if is_inside_tree() else transform * _pivot.transform
+	var top := INF
+	for i in 8:
+		var corner := xform * _model_box.get_endpoint(i)
+		if not camera.is_position_behind(corner):
+			top = minf(top, camera.unproject_position(corner).y)
+	return top
 
 
 ## The point the marker is anchored at: the unit's feet on the terrain (its node origin).
@@ -835,7 +871,8 @@ func marker_rect() -> Rect2:
 	var tag := label()
 	if _dying or tag == null or camera == null or camera.is_position_behind(ground_point()):
 		return Rect2()
-	return tag.rect_at(UnitLabel.anchor(camera.unproject_position(ground_point())))
+	var ground := camera.unproject_position(ground_point())
+	return tag.rect_at(UnitLabel.anchor(ground, model_top(camera)))
 
 
 ## Sets the marker's overlap shift (UnitLabel.overlap_shifts) and re-places it.

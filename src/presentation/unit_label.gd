@@ -2,9 +2,10 @@ class_name UnitLabel
 extends PanelContainer
 ## The unit marker (TASK-111): a compact fixed-pixel tag – faction tab, class icon
 ## (UnitClassIcon), abbreviation and HP bar (HUD Control) – anchored ANCHOR_OFFSET px above the
-## screen position of the unit's ground point, so it reads at every zoom and does not move with the
-## model scale. Style from docs/design (scene.js "units" labels). Positioned by the owner via
-## place(); overlap_shifts / pick are the owner's layout and click helpers.
+## screen position of the unit's ground point, or MODEL_GAP px above the top of the model's screen
+## box when that is higher (close zoom), so it never covers the model. Style from docs/design
+## (scene.js "units" labels). Positioned by the owner via place(); overlap_shifts / pick are
+## the owner's layout and click helpers.
 
 const BACKGROUND := Color(14 / 255.0, 16 / 255.0, 13 / 255.0, 0.82)
 const BORDER := Color(1.0, 1.0, 1.0, 0.14)
@@ -17,6 +18,8 @@ const ICON_GAP := 4
 const DONE_OPACITY := 0.55
 ## Pixels between the ground point's screen position and the marker's bottom edge.
 const ANCHOR_OFFSET := 18.0
+## Pixels between the top of the model's projected bounding box and the marker's bottom edge.
+const MODEL_GAP := 6.0
 
 ## Pixels the owner moved this marker up to clear a closer one (overlap_shifts), kept by place().
 var shift := 0.0
@@ -100,9 +103,12 @@ func set_done(done: bool) -> void:
 
 
 ## Screen point of the marker's bottom centre for a unit whose ground point projects to
-## `ground_screen` (Camera3D.unproject_position).
-static func anchor(ground_screen: Vector2) -> Vector2:
-	return ground_screen - Vector2(0.0, ANCHOR_OFFSET)
+## `ground_screen` (Camera3D.unproject_position) and whose model's projected box starts at screen
+## row `model_top` (INF = unknown): ANCHOR_OFFSET px above the ground point, or MODEL_GAP px above
+## the model when that is higher.
+static func anchor(ground_screen: Vector2, model_top := INF) -> Vector2:
+	var y := minf(ground_screen.y - ANCHOR_OFFSET, model_top - MODEL_GAP)
+	return Vector2(ground_screen.x, y)
 
 
 ## The marker's screen rectangle (before the overlap shift) for that anchor.
@@ -110,19 +116,19 @@ func rect_at(anchor_point: Vector2) -> Rect2:
 	return Rect2(anchor_point - Vector2(size.x / 2.0, size.y), size)
 
 
-## Puts the label ANCHOR_OFFSET px above the screen projection of `ground_point` (moved up by
-## `shift`); hidden when the point is behind the camera (or there is no camera).
-func place(camera: Camera3D, ground_point: Vector3) -> void:
+## Puts the label at anchor() of the screen projection of `ground_point` (moved up by `shift`);
+## hidden when the point is behind the camera (or there is no camera).
+func place(camera: Camera3D, ground_point: Vector3, model_top := INF) -> void:
 	if camera == null or camera.is_position_behind(ground_point):
 		visible = false
 		return
-	place_at(camera.unproject_position(ground_point))
+	place_at(camera.unproject_position(ground_point), model_top)
 
 
 ## place() for a ground point already projected to `ground_screen`.
-func place_at(ground_screen: Vector2) -> void:
+func place_at(ground_screen: Vector2, model_top := INF) -> void:
 	visible = true
-	position = (rect_at(anchor(ground_screen)).position - Vector2(0.0, shift)).round()
+	position = (rect_at(anchor(ground_screen, model_top)).position - Vector2(0.0, shift)).round()
 
 
 ## Overlap layout: markers in order of `depths` (distance to the camera, closest first) keep their

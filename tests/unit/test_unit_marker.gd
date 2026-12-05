@@ -1,6 +1,7 @@
 extends TestCase
 ## Unit markers (TASK-111): the fixed-pixel UnitLabel with a class icon, anchored 18 px above the
-## unit's ground point, with the overlap shift and the marker click.
+## unit's ground point (or above the model's screen box at close zoom), with the overlap shift and
+## the marker click.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const CLASSES_PATH := "res://docs/design/units/classes.json"
@@ -112,6 +113,19 @@ func test_marker_sits_18_px_above_the_ground_point_at_any_model_scale() -> void:
 				got.distance_to(expected) <= 0.71, "d %s scale %s: %s" % [d, model_scale, got]
 			)
 			assert_eq(view.ground_point(), ground, "the anchor is the ground point")
+	view.free()
+
+
+func test_marker_clears_the_model_top_when_it_reaches_past_the_ground_offset() -> void:
+	var ground := Vector2(400, 300)
+	assert_eq(UnitLabel.anchor(ground, 290.0), Vector2(400, 282), "a low model: the ground offset")
+	assert_eq(UnitLabel.anchor(ground, 200.0), Vector2(400, 200 - UnitLabel.MODEL_GAP), "above")
+	assert_eq(UnitLabel.anchor(ground), Vector2(400, 282), "no model box")
+
+
+func test_model_top_is_the_highest_projected_corner_of_the_model_box() -> void:
+	var view := _unit_view(Vector2i(1, 0), Vector3(1.5, 0.3, -0.75))
+	assert_eq(view.model_top(null), INF, "no camera")
 	view.free()
 
 

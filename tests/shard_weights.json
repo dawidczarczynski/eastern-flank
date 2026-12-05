@@ -100,8 +100,8 @@
 144
 ],
 "test_battle_look.gd": [
-2604,
-2604
+49,
+49
 ],
 "test_battle_menu.gd": [
 41,
@@ -376,8 +376,8 @@
 4014
 ],
 "test_forest_full_trees.gd": [
-6308,
-6308
+15555,
+15555
 ],
 "test_forest_shell_footprint.gd": [
 3874,
@@ -460,8 +460,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-2480,
-2480
+5271,
+5271
 ],
 "test_heavy_move.gd": [
 1,
@@ -496,8 +496,8 @@
 33
 ],
 "test_hud_notices.gd": [
-1378,
-1378
+114,
+114
 ],
 "test_hud_shapes.gd": [
 5,
@@ -540,8 +540,8 @@
 767
 ],
 "test_launcher_aim.gd": [
-46,
-46
+1568,
+1568
 ],
 "test_launcher_pose.gd": [
 33,
@@ -584,8 +584,8 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-2861,
-2861
+11524,
+11524
 ],
 "test_map_view_chunks.gd": [
 90995,
@@ -628,16 +628,16 @@
 73
 ],
 "test_mesh_lods.gd": [
-2325,
-2325
+725,
+725
 ],
 "test_mlrs_models.gd": [
 3396,
 3396
 ],
 "test_model_merge.gd": [
-7620,
-7620
+2807,
+2807
 ],
 "test_motion_effects.gd": [
 0,
@@ -788,16 +788,16 @@
 1052
 ],
 "test_real_parcels.gd": [
-4913,
-4913
+8286,
+8286
 ],
 "test_real_scale_suwalki.gd": [
 46232,
 46232
 ],
 "test_real_scale_vegetation.gd": [
-22400,
-16051
+14303,
+7954
 ],
 "test_reference_colours.gd": [
 6,
@@ -876,8 +876,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-171,
-171
+2234,
+2234
 ],
 "test_salvo_timing.gd": [
 487,
@@ -972,8 +972,8 @@
 55
 ],
 "test_squad_carry.gd": [
-1059,
-1059
+30,
+30
 ],
 "test_staff_map_ai_turn.gd": [
 6035,
@@ -1324,12 +1324,12 @@
 698
 ],
 "test_turret_aim.gd": [
-739,
-739
+1760,
+1760
 ],
 "test_unit_catalog.gd": [
-1771,
-1771
+6094,
+6094
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1348,8 +1348,8 @@
 623
 ],
 "test_unit_model_contract.gd": [
-10995,
-1582
+13067,
+3654
 ],
 "test_unit_models.gd": [
 3018,
