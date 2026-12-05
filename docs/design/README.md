@@ -11,6 +11,7 @@ Source: "Ekran Gry" mock-up made in Claude Design (three.js + HTML HUD), extract
 | `v1/` | legacy | First "Ekran Gry" mock-up: `game_screen.scene.js` (terrain generation, scatter, `makeTank`/`makeInf`/`makeMLRS`, overlays, camera, lighting) and `game_screen.template.html` (old HUD layout). Source of the palette and scene values below; the source code ports cite it |
 | `showcase/` | reference | Model detail study (2026-10-21) |
 | `crop_plants.html` | **current** (crop plants) | Standing crops near the camera (TASK-217d), variant B accepted 2026-12-04 |
+| `look_references.md` | **current** (battle look) | Target look per camera height from the human's reference shots (2026-12-05), TASK-249..253 |
 | `proposals/` | proposals | HTML proposals from `/design-ui`, not accepted until the human picks a variant |
 
 UI text in the mock-up is Polish. Per CLAUDE.md, UI strings in code are English; the Polish version comes through Godot translations.

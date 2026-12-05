@@ -3,7 +3,7 @@
 - **Status**: idea
 - **Layers**: presentation (`GpuVegetationLayer` mid band or terrain shader parallax / row shadowing)
 - **Depends on**: TASK-249, TASK-250
-- **Sections**: docs/GPU_SCATTER_PATTERNS.md (read first), ADR 0033; code: `CropPlantField`, `GpuGrassField`, `GrassFar`
+- **Sections**: look targets per camera height docs/design/look_references.md (human references 2026-12-05); docs/GPU_SCATTER_PATTERNS.md (read first), ADR 0033; code: `CropPlantField`, `GpuGrassField`, `GrassFar`
 - **Model**: opus
 - **Tags**: battle-look
 

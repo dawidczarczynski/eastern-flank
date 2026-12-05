@@ -3,7 +3,7 @@
 - **Status**: idea
 - **Layers**: presentation (tree rows / hedges of TASK-199b / TASK-215b, environment and sun in `LookPreset`, shrub scatter, aerial perspective)
 - **Depends on**: TASK-199b, TASK-201a, TASK-201b (soft: TASK-250)
-- **Sections**: TASK-190, TASK-199b, TASK-201a/b, TASK-215b notes; code: `LookPreset`, tree features, `ShrubField`
+- **Sections**: look targets per camera height docs/design/look_references.md (human references 2026-12-05); TASK-190, TASK-199b, TASK-201a/b, TASK-215b notes; code: `LookPreset`, tree features, `ShrubField`
 - **Model**: opus
 - **Tags**: battle-look
 

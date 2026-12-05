@@ -3,7 +3,7 @@
 - **Status**: idea
 - **Layers**: presentation (`grass_gpu.gdshader`, `GrassTexture`, `GrassMesh`, `GrassRules` kinds / heights, `LookPreset`)
 - **Depends on**: TASK-217b (soft: TASK-249)
-- **Sections**: TASK-217b / TASK-244 notes; code: `GpuGrassField`, `GrassRules`, `GrassTexture`, `GrassMesh`, `Wind`
+- **Sections**: look targets per camera height docs/design/look_references.md (human references 2026-12-05); TASK-217b / TASK-244 notes; code: `GpuGrassField`, `GrassRules`, `GrassTexture`, `GrassMesh`, `Wind`
 - **Model**: opus
 - **Tags**: battle-look
 
