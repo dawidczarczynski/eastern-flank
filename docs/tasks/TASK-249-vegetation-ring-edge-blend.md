@@ -1,6 +1,6 @@
 # TASK-249: Near vegetation ring edge – no blotchy cut-off, no tone step (grass and crop plants)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`crop_plants.gdshader`, `crop_plant_rules.gdshaderinc`, `grass_gpu.gdshader`, `grass_rules.gdshaderinc`, terrain shader crop / grass tone)
 - **Depends on**: TASK-217d (soft: TASK-244)
 - **Sections**: look targets per camera height docs/design/look_references.md; code (grep CODEMAP): `CropPlantField`, `CropPlantRules`, `GpuGrassField`, `GrassRules`, `GrassFar`, `TerrainGround`; ADR 0033; docs/GPU_SCATTER_PATTERNS.md (ring and LOD hand-over traps)
