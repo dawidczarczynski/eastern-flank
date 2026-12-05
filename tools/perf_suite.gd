@@ -159,6 +159,10 @@ static func build_stress(battle: Node, view: Dictionary) -> String:
 		)
 	var stress: Dictionary = view["stress"]
 	var center: Array = stress["center"]
+	# SCREENSHOT_STRESS_CENTER=<x>;<z> moves the crowd (e.g. onto a crop parcel for a look shot).
+	var center_override := OS.get_environment("SCREENSHOT_STRESS_CENTER").split(";")
+	if center_override.size() == 2:
+		center = [center_override[0].to_float(), center_override[1].to_float()]
 	var wrecks := int(stress["wrecks"])
 	var wrecks_override := OS.get_environment("SCREENSHOT_STRESS_WRECKS")  # TASK-233 scaling runs
 	if wrecks_override.is_valid_int():
