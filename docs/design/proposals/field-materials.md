@@ -1,6 +1,6 @@
 # Field materials – look study (TASK-250a → pick for TASK-250c)
 
-Status: **proposal**, waiting for the human's pick. Target look: [look_references.md](../look_references.md); regional photos and the measured palette: [reference/](../reference/README.md).
+Status: **accepted 2026-12-05** – the human took the agent's recommendation (section 3) as is; TASK-250c implements it. Target look: [look_references.md](../look_references.md); regional photos and the measured palette: [reference/](../reference/README.md).
 
 ## 1. Palette pass (done in TASK-250a)
 

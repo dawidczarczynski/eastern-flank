@@ -540,8 +540,8 @@
 19
 ],
 "test_launcher_pose.gd": [
-42,
-42
+2317,
+2317
 ],
 "test_leaf_texture.gd": [
 106,
@@ -584,8 +584,8 @@
 4811
 ],
 "test_map_view_chunks.gd": [
-95147,
-7985
+90995,
+3833
 ],
 "test_map_view_detail.gd": [
 4006,
@@ -604,8 +604,8 @@
 12658
 ],
 "test_match_runner.gd": [
-37835,
-3075
+39536,
+4776
 ],
 "test_match_saver.gd": [
 25,
@@ -632,16 +632,16 @@
 3387
 ],
 "test_model_merge.gd": [
-1455,
-1455
+7728,
+7728
 ],
 "test_motion_effects.gd": [
 0,
 0
 ],
 "test_motion_fx.gd": [
-1847,
-1847
+70,
+70
 ],
 "test_move_animation.gd": [
 0,
@@ -772,8 +772,8 @@
 0
 ],
 "test_range_overlay_model.gd": [
-1496,
-1496
+3020,
+3020
 ],
 "test_real_map_battle.gd": [
 1052,
@@ -964,8 +964,8 @@
 55
 ],
 "test_squad_carry.gd": [
-31,
-31
+1172,
+1172
 ],
 "test_staff_map_ai_turn.gd": [
 6035,
@@ -1228,8 +1228,8 @@
 4
 ],
 "test_strikes.gd": [
-259,
-259
+1331,
+1331
 ],
 "test_surface_wear.gd": [
 15,
@@ -1288,8 +1288,8 @@
 5045
 ],
 "test_terrain_view_setup.gd": [
-190,
-190
+1513,
+1513
 ],
 "test_third_party_assets.gd": [
 851,
@@ -1316,12 +1316,12 @@
 698
 ],
 "test_turret_aim.gd": [
-753,
-753
+2779,
+2779
 ],
 "test_unit_catalog.gd": [
-4920,
-4920
+2079,
+2079
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1344,8 +1344,8 @@
 164
 ],
 "test_unit_models.gd": [
-2987,
-2987
+1029,
+1029
 ],
 "test_unit_popup.gd": [
 28,

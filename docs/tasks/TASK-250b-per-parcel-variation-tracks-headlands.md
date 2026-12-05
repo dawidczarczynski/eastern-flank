@@ -1,6 +1,6 @@
 # TASK-250b: Per-parcel variation – hashed tone shift, soil patches, tramlines, headlands and entrance gaps
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (terrain shader `terrain_material.gdshaderinc`, `TerrainGround`, `ParcelMap`, `TerrainMacro` bake), data (variation parameters in `CropCatalog`)
 - **Depends on**: TASK-250a (hard)
 - **Sections**: look targets per camera height docs/design/look_references.md (human references 2026-12-05); ADR 0031 (satellite layer), TASK-200 / TASK-217c / TASK-235 notes; docs/GPU_SCATTER_PATTERNS.md only if a hash helper is shared; code (grep CODEMAP): `ParcelMap`, `CropKind`, `CropLook`, `TerrainGround`, `TerrainMacro`
