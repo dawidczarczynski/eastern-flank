@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: presentation (`BuildingField` chunk layer, `MapView`, `ChunkRings`)
-- **Depends on**: TASK-193, TASK-194 (soft: TASK-234 far shadow, TASK-235 far macro texture, TASK-236 compacted props – ADR 0036)
+- **Depends on**: TASK-193, TASK-194 (soft: TASK-136 unit group slots, TASK-234 far shadow, TASK-235 far macro texture, TASK-236 compacted props – ADR 0036)
 - **Sections**: ARCHITECTURE "Chunked lazy world"; ADR 0024, ADR 0026, ADR 0027
 - **Model**: opus
 - **Tags**: battle-look
@@ -21,6 +21,7 @@ The buildings of the map are drawn where they really stand, on the ground, at a 
 - [ ] Planning cost per chunk <= 50 ms on a worker thread; first frame after a camera jump shows LOD1 buildings within 1 km (like TASK-189's acceptance); `balanced` preset draws buildings too (flat LOD only on LOW) – decide and record.
 - [ ] Frame time on Suwałki over the densest village and Suwałki town centre at distances 1.2 / 5 / 24 <= 16.7 ms on the RX 580 (`true`, HIGH, 720p).
 - [ ] Hit / selection on buildings is not required; units still stand on tile centres (the hex mechanics are untouched).
+- [ ] Unit groups (TASK-136) never stand inside a building: the group slot check reads the building footprints this layer loads (or the layer keeps a clear radius around unit slots); tested on a Suwałki village hex (added 2026-12-05 – the unit-corridor rule of the merged TASK-108d).
 
 ## Playtest (for the human)
 
