@@ -1,6 +1,6 @@
 # Battle look targets per camera height (human references, 2026-12-05)
 
-The human gave screenshots of modern military RTS games as the **target look** of the `true`-scale battle at every zoom. The screenshots themselves are not committed (third-party game images, not open-licence). This file describes what each one shows, as measurable targets. Tasks: TASK-249, TASK-250 (a/b/c), TASK-251, TASK-252, TASK-253. Assets: ADR 0039 (open assets first).
+The human gave screenshots of modern military RTS games as the **target look** of the `true`-scale battle at every zoom. The screenshots themselves are not committed (third-party game images, not open-licence). This file describes what each one shows, as measurable targets. Tasks: TASK-249, TASK-250a / b / c, TASK-251, TASK-252, TASK-253. Assets: ADR 0039 (open assets first).
 
 Common to every height:
 - **Strong directional sun.** Warm light, crisp and long shadows of tanks, shrubs and trees, clear lit and shade sides, deep blue sky with soft clouds.
@@ -28,7 +28,7 @@ Common to every height:
 - Round shrub clumps, 1–3 m, dark green, each with a sharp ground shadow.
 - The tank's long shadow falls on the grass.
 - In the background a ploughed field shows red-brown soil with clod texture, and a village has red roofs.
-- → TASK-249 (no ring edge), TASK-250 (meadow / plough material), TASK-252.
+- → TASK-249 (no ring edge), TASK-250c (meadow / plough material), TASK-252.
 
 ## 3. Low oblique (camera ~40–80 m): convoy on a country road
 
@@ -37,7 +37,7 @@ Common to every height:
 - A shrub row follows the road and casts shadows onto the asphalt.
 - The road has white edge and centre markings and a soft dirty edge (TASK-202).
 - The forest behind is a wall of varied crowns, not a uniform dark mass. A rocky hill shows behind it.
-- → TASK-250, TASK-253, TASK-202.
+- → TASK-250b / c, TASK-253, TASK-202.
 
 ## 4. Mid oblique (camera ~300–600 m): farmland with tree lines (also the first shot of 2026-12-05)
 
@@ -46,7 +46,7 @@ Common to every height:
 - Continuous tree lines and hedgerows along balks and roads frame the fields.
 - Single trees cast shadows.
 - Haze desaturates the distance smoothly into blue; hills sit on the horizon.
-- → TASK-250, TASK-253.
+- → TASK-250a / b / c, TASK-253.
 
 ## 5. High oblique (camera ~800–1500 m): wide landscape
 
