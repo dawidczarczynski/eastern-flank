@@ -1,6 +1,6 @@
 # ADR 0011: Third-party CC0 assets – textures, HDRI skies and vegetation models
 
-- **Status**: accepted
+- **Status**: accepted; licence and budget amended by ADR 0039 (2026-12-05: CC-BY allowed, 300 MB, open assets first)
 - **Date**: 2026-10-22
 
 ## Context

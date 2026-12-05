@@ -1,6 +1,6 @@
 extends TestCase
-## Guards downloaded third-party assets (ADR 0011): every file under assets/third_party/
-## is credited in credits.json, CC0 only, within the size budget.
+## Guards downloaded third-party assets (ADR 0011, ADR 0039): every file under
+## assets/third_party/ is credited in credits.json, CC0 or CC-BY only, within the size budget.
 
 const ROOT := "res://assets/third_party"
 const MANIFEST_PATH := ROOT + "/credits.json"
@@ -8,8 +8,8 @@ const REQUIRED_KEYS: Array[String] = [
 	"id", "kind", "title", "author", "source_url", "license", "downloaded", "files", "notes"
 ]
 const KINDS: Array[String] = ["hdri", "textures", "models", "audio"]
-const LICENSE := "CC0-1.0"
-const MAX_TOTAL_BYTES := 80 * 1024 * 1024
+const LICENSES: Array[String] = ["CC0-1.0", "CC-BY-3.0", "CC-BY-4.0"]
+const MAX_TOTAL_BYTES := 300 * 1024 * 1024
 const MAX_IMAGE_SIDE := 2048
 const MAX_HDRI_SIDE := 4096
 const IMAGE_EXTENSIONS: Array[String] = ["png", "jpg", "jpeg", "webp", "tga", "bmp", "hdr", "exr"]
@@ -58,8 +58,8 @@ func _manifest_problems(manifest: Array, files_on_disk: Array[String]) -> Array[
 		if ids.has(id):
 			problems.append("%s: duplicate id" % id)
 		ids[id] = true
-		if entry.get("license") != LICENSE:
-			problems.append("%s: license must be %s" % [id, LICENSE])
+		if not str(entry.get("license", "")) in LICENSES:
+			problems.append("%s: license must be one of %s" % [id, ", ".join(LICENSES)])
 		var kind := str(entry.get("kind", ""))
 		if not kind in KINDS:
 			problems.append("%s: unknown kind '%s'" % [id, kind])
@@ -123,7 +123,7 @@ func _valid_entry() -> Dictionary:
 		"title": "Grass 01",
 		"author": "Someone",
 		"source_url": "https://ambientcg.com/view?id=Grass001",
-		"license": LICENSE,
+		"license": LICENSES[0],
 		"downloaded": "2026-10-22",
 		"files": ["textures/grass_01/albedo.jpg"],
 		"notes": "",
@@ -155,11 +155,19 @@ func test_validator_rejects_file_listed_twice() -> void:
 	assert_eq(_manifest_problems([_valid_entry(), other], files).size(), 1)
 
 
-func test_validator_rejects_non_cc0_license() -> void:
+func test_validator_accepts_cc_by_license() -> void:
 	var entry := _valid_entry()
 	entry["license"] = "CC-BY-4.0"
 	var files: Array[String] = ["textures/grass_01/albedo.jpg"]
-	assert_eq(_manifest_problems([entry], files).size(), 1)
+	assert_eq(_manifest_problems([entry], files).size(), 0)
+
+
+func test_validator_rejects_share_alike_and_non_commercial_licenses() -> void:
+	var files: Array[String] = ["textures/grass_01/albedo.jpg"]
+	for license in ["CC-BY-SA-4.0", "CC-BY-NC-4.0", "GPL-3.0", ""]:
+		var entry := _valid_entry()
+		entry["license"] = license
+		assert_eq(_manifest_problems([entry], files).size(), 1, license)
 
 
 func test_validator_rejects_missing_key() -> void:
