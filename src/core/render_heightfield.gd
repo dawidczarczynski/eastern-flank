@@ -97,6 +97,61 @@ func chunk(key: Vector2i) -> PackedFloat32Array:
 	return _chunks.get(key, PackedFloat32Array())
 
 
+## Adds to every built lattice point the offset grid `offsets` (`dims` values row-major, `step`
+## metres apart from `origin`, bilinear in between; points off the grid get nothing). Not
+## thread-safe: call before the field is shared (WaterTerrain pulls the ground towards a lake's rim
+## with it, TASK-247).
+func add_offsets(origin: Vector2, step: float, dims: Vector2i, offsets: PackedFloat32Array) -> void:
+	var side := chunk_cells + 1
+	var end := origin + Vector2(dims - Vector2i.ONE) * step
+	var span := chunk_cells * cell_m
+	for key: Vector2i in _chunks:
+		# Skip a chunk whose part of the grid is all zero (most of the map).
+		var lo := ((Vector2(key) * span - origin) / step).floor()
+		var hi := ((Vector2(key + Vector2i.ONE) * span - origin) / step).ceil()
+		var i0 := clampi(int(lo.x), 0, dims.x - 1)
+		var i1 := clampi(int(hi.x), 0, dims.x - 1)
+		var j0 := clampi(int(lo.y), 0, dims.y - 1)
+		var j1 := clampi(int(hi.y), 0, dims.y - 1)
+		var any := false
+		for gj in range(j0, j1 + 1):
+			for gi in range(i0, i1 + 1):
+				if offsets[gj * dims.x + gi] != 0.0:
+					any = true
+					break
+			if any:
+				break
+		if not any:
+			continue
+		var heights: PackedFloat32Array = _chunks[key]
+		var changed := false
+		for b in side:
+			var z := (key.y * chunk_cells + b) * cell_m
+			if z < origin.y or z > end.y:
+				continue
+			var fz := (z - origin.y) / step
+			var j := mini(floori(fz), dims.y - 2)
+			var v := fz - j
+			for a in side:
+				var x := (key.x * chunk_cells + a) * cell_m
+				if x < origin.x or x > end.x:
+					continue
+				var fx := (x - origin.x) / step
+				var i := mini(floori(fx), dims.x - 2)
+				var u := fx - i
+				var o := j * dims.x + i
+				var o00 := offsets[o]
+				var o10 := offsets[o + 1]
+				var o01 := offsets[o + dims.x]
+				var o11 := offsets[o + dims.x + 1]
+				if o00 == 0.0 and o10 == 0.0 and o01 == 0.0 and o11 == 0.0:
+					continue
+				heights[b * side + a] += lerpf(lerpf(o00, o10, u), lerpf(o01, o11, u), v)
+				changed = true
+		if changed:
+			_chunks[key] = heights
+
+
 ## Bytes held by the built chunks.
 func memory_bytes() -> int:
 	return _chunks.size() * (chunk_cells + 1) * (chunk_cells + 1) * 4

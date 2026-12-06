@@ -33,6 +33,12 @@ const AREA_MARGIN_M := 650.0
 const PRIME_MARGIN_M := 160.0
 ## A river area takes the surface of the nearest reach within this distance, metres.
 const _AREA_REACH_M := 400.0
+## The pull of the ground towards a lake's rim (TASK-247) is measured every this many heightfield
+## cells, and the wide shore index it uses has cells this many times the shore cell.
+const PULL_STRIDE := 2
+## Beside a river a lake's lower bank never goes below the river's water within RIVER_FLOOR_M.x
+## metres of it, fading out by RIVER_FLOOR_M.y (TASK-247; the validator probes 1.5 m out).
+const RIVER_FLOOR_M := Vector2(2.0, 10.0)
 
 var network: WaterNetwork
 var heightfield: RenderHeightfield
@@ -58,6 +64,10 @@ var _inside := PackedInt32Array()
 var _shore_dims := Vector2i.ZERO
 var _shore_cell := 25.0
 var _band := 50.0
+## Per body: the run (metres past the bank top) over which it pulls the DEM towards its rim, and
+## the distance from its shoreline within which it does (TASK-247, `_pull_heightfield`).
+var _fades := PackedFloat32Array()
+var _bands := PackedFloat32Array()
 ## River areas: the surface of the nearest reach at the shore cell corners ((dims + 1)^2, NAN where
 ## no river area is near), bilinear in between.
 var _area_levels := PackedFloat32Array()
@@ -111,6 +121,12 @@ static func from_field(
 	field.prime(field.bounds().grow(PRIME_MARGIN_M))
 	t.network = WaterNetwork.build(water, field.height_m, net_settings)
 	t._index_reaches()
+	t._fit_fades()
+	if t._pull_heightfield():
+		# The rivers' surfaces and banks follow the pulled ground (a stream beside a pond in a
+		# hollow runs down into it instead of standing on the old DEM above it).
+		t.network = WaterNetwork.build(water, field.height_m, net_settings)
+		t._index_reaches()
 	t._index_shores()
 	return t
 
@@ -262,13 +278,15 @@ func memory_bytes() -> int:
 
 
 ## Vector2(height, shore share) at `p`: the water beds, else the bank of the nearest water edge,
-## else the DEM.
+## else the DEM (pulled towards the rim of a lake far off it, `_pull`).
 func _shape(p: Vector2) -> Vector2:
+	var nearest := _shore_distances(p)
 	var base := heightfield.height_m(p)
 	var water := INF
 	var land := base
 	var land_run := INF
 	var shore := 0.0
+	var land_seg := -1
 	var cell := _cell_index(p, settings.index_cell_m, _seg_dims)
 	if cell >= 0:
 		for k in range(_seg_start[cell], _seg_start[cell + 1]):
@@ -279,17 +297,42 @@ func _shape(p: Vector2) -> Vector2:
 				land_run = r.z
 				land = r.y
 				shore = r.w
-	var lake := _lake(p, base)
+				land_seg = _seg_list[k]
+	var lake := _lake(p, base, nearest)
 	if lake.x > 0.5:
 		water = minf(water, lake.y)
-	elif lake.z < land_run or (lake.z < INF and lake.y < land):
-		# By a lake the land is its low shore, also beside a river's higher bank (a mouth's bay
-		# cut into the bank, TASK-229: no bank standing over the lake's water).
-		land = lake.y
-		shore = maxf(shore, lake.w) if lake.z >= land_run else lake.w
+	elif lake.z < INF:
+		land = _lake_and_river(lake, land, land_run, land_seg, p)
+		shore = lake.w if land_run == INF else maxf(shore, lake.w)
 	if water < INF:
 		return Vector2(water, 1.0)
 	return Vector2(land, shore)
+
+
+## The land where a lake's bank (`lake` from `_lake`, on land within its band) and the nearest
+## river's bank (`river_land`, `river_run` metres past the water of segment `seg`; INF: none) both
+## shape the ground. Continuous everywhere (TASK-247):
+## - the lake's bank lower: a mouth's bay cut into the river's bank (TASK-229: no bank standing
+##   over the lake's water), back on the river's bank by the end of the lake's fade, and near the
+##   river never below its water;
+## - the lake's bank higher: the two banks averaged by inverse squared distance, the lake's share
+##   fading out towards the edge of its band.
+func _lake_and_river(
+	lake: Vector4, river_land: float, river_run: float, seg: int, p: Vector2
+) -> float:
+	if river_run == INF or seg < 0:
+		return lake.y
+	var top := settings.lake_bank_m / settings.lake_bank_slope
+	var fade_end := top + settings.fade_m
+	if lake.y < river_land:
+		var floor_h := minf(river_land, _surface_of(seg, p))
+		var cut := lerpf(
+			maxf(lake.y, floor_h), lake.y, _smooth(RIVER_FLOOR_M.x, RIVER_FLOOR_M.y, river_run)
+		)
+		return lerpf(cut, river_land, _smooth(top, fade_end, lake.z))
+	var wl := (1.0 - _smooth(fade_end, _band, lake.z)) / maxf(lake.z * lake.z, 1e-4)
+	var wr := 1.0 / maxf(river_run * river_run, 1e-4)
+	return (wl * lake.y + wr * river_land) / (wl + wr)
 
 
 ## Segment `s` at `p`: Vector4(in water 1 / 0, height, run past the water edge (INF beyond the
@@ -334,58 +377,139 @@ func _river(s: int, p: Vector2, base: float) -> Vector4:
 	return Vector4(0.0, lerpf(straight, flood, inner), run, 0.0)
 
 
-## Lakes, ponds and river areas at `p`: Vector4(in water 1 / 0, height, distance from the
-## shoreline (INF beyond the shore band), shore share).
-func _lake(p: Vector2, base: float) -> Vector4:
+## The water surface of segment `s` beside `p`.
+func _surface_of(s: int, p: Vector2) -> float:
+	var o := s * STRIDE
+	var t := WaterGeom.project(p, Vector2(_seg[o], _seg[o + 1]), Vector2(_seg[o + 2], _seg[o + 3]))
+	return lerpf(_seg[o + 4], _seg[o + 4 + _END], t)
+
+
+## Signed distance from `p` to the shoreline of each lake, pond and river area whose band reaches
+## it (body index -> metres, negative inside the water; empty when none does).
+func _shore_distances(p: Vector2) -> Dictionary:
+	var nearest := {}
 	var cell := _cell_index(p, _shore_cell, _shore_dims)
 	if cell < 0:
-		return Vector4(0.0, base, INF, 0.0)
-	var first := _edge_start[cell]
-	var last := _edge_start[cell + 1]
-	if first == last:
-		var inside := _inside[cell] - 1
-		if inside < 0:
-			return Vector4(0.0, base, INF, 0.0)
-		return _lake_bed(inside, p, -_band)
+		return nearest
 	# The sign of a body's nearest edge says whether `p` lies in that body; an edge of another body
-	# nearby says nothing about it. So each body's nearest edge is found: in the water of any body
-	# the ground is the lowest of their beds (two lakes that touch or overlap: a mouth's bay, a lake
-	# and a river area of the data), else the nearest shore's bank.
-	var nearest := {}
-	for k in range(first, last):
+	# nearby says nothing about it. So each body's nearest edge is found.
+	for k in range(_edge_start[cell], _edge_start[cell + 1]):
 		var e := _edge_list[k]
 		var r := _edge_distance(e, p)
 		var b := int(_edges[e * _EDGE + 4])
 		if absf(r) < absf(float(nearest.get(b, INF))):
 			nearest[b] = r
 	# The body this cell lies in has no edge within the band of the cell when `p` is deep inside it
-	# (the edges here are another body's): it counts all the same.
+	# (the edges here are another body's, or none): it counts all the same.
 	var inner := _inside[cell] - 1
 	if inner >= 0 and not nearest.has(inner):
 		nearest[inner] = -_band
+	return nearest
+
+
+## Pulls the render heightfield towards the rim of each lake far off it (`_pull`), at its lattice
+## points around those lakes, through a temporary wide shore index. Baked into the field once, so
+## the rivers' banks and the queries see the same ground and a query costs nothing more.
+## True when it changed the field.
+func _pull_heightfield() -> bool:
+	var box := Rect2()
+	var any := false
+	for bi in network.bodies.size():
+		if _fades[bi] > settings.fade_m:
+			var grown := network.bodies[bi].box.grow(_bands[bi])
+			box = grown if not any else box.merge(grown)
+			any = true
+	if not any:
+		return false
+	_index_shores(true)
+	# The pull is smooth (it fades over 80 m and more): measured every PULL_STRIDE lattice cells,
+	# bilinear in between.
+	box = box.intersection(area)
+	var step := heightfield.cell_m * PULL_STRIDE
+	var origin := (box.position / step).floor() * step
+	var dims := Vector2i(((box.end - origin) / step).ceil()) + Vector2i.ONE
+	var offsets := PackedFloat32Array()
+	offsets.resize(dims.x * dims.y)
+	for j in dims.y:
+		for i in dims.x:
+			var q := origin + Vector2(i, j) * step
+			var cell := _cell_index(q, _shore_cell, _shore_dims)
+			if cell < 0 or (_edge_start[cell] == _edge_start[cell + 1] and _inside[cell] == 0):
+				continue  # no pulling lake near
+			var nearest := _shore_distances(q)
+			if not nearest.is_empty():
+				var h := heightfield.height_m(q)
+				offsets[j * dims.x + i] = _pull(nearest, h, q) - h
+	heightfield.add_offsets(origin, step, dims, offsets)
+	return true
+
+
+## The DEM `dem` at `p` pulled towards the rim (`lake_bank_m` above the level) of each lake whose
+## fade is longer than `fade_m` (a level far off the smoothed DEM, `_fit_fades`, TASK-247): fully
+## within the bank top, less out to the end of the body's fade. Overlapping pulls are averaged by
+## inverse squared shore distance, so the result is continuous and each shore is met exactly.
+func _pull(nearest: Dictionary, dem: float, p: Vector2) -> float:
+	if nearest.is_empty():
+		return dem
+	var top := settings.lake_bank_m / settings.lake_bank_slope
+	var sum := 0.0
+	var weights := 0.0
+	for b: int in nearest:
+		var fade := _fades[b]
+		if fade <= settings.fade_m:
+			continue
+		var r := maxf(float(nearest[b]), 0.0)
+		var a := 1.0 - _smooth(top, top + fade, r)
+		if a <= 0.0:
+			continue
+		var w := a / maxf(r * r, 1.0)
+		var level := network.bodies[b].level
+		if network.bodies[b].kind == WaterGeometry.PolygonKind.RIVER:
+			var surface := _nearest_surface(p)
+			level = level if is_nan(surface) else surface
+		sum += w * a * (level + settings.lake_bank_m - dem)
+		weights += w
+	return dem + sum / weights if weights > 0.0 else dem
+
+
+## Lakes, ponds and river areas at `p` (`nearest` from `_shore_distances`): Vector4(in water 1 / 0,
+## height, distance from the nearest shoreline (INF beyond the shore band), shore share). In the
+## water of any body the ground is the lowest of their beds (two lakes that touch or overlap: a
+## mouth's bay, a lake and a river area of the data). On land each shore within the band gives its
+## bank, back on `base` by the end of `fade_m`; several are averaged by inverse squared distance,
+## fading out towards the band's edge, so the ground has no step where the nearest shore changes
+## (TASK-247) and meets each shoreline exactly.
+func _lake(p: Vector2, base: float, nearest: Dictionary) -> Vector4:
 	var wet := Vector4(0.0, INF, INF, 0.0)
-	var shore_body := -1
+	var top := settings.lake_bank_m / settings.lake_bank_slope
+	var fade_end := top + settings.fade_m
 	var shore := INF
+	var share := 0.0
+	var sum := 0.0
+	var weights := 0.0
 	for b: int in nearest:
 		var r: float = nearest[b]
 		if r < 0.0:
 			var bed := _lake_bed(b, p, r)
 			if bed.y < wet.y:
 				wet = bed
-		elif r < shore:
-			shore = r
-			shore_body = b
+			continue
+		if r >= _band:
+			continue
+		shore = minf(shore, r)
+		share = maxf(share, 1.0 - _smooth(0.0, top, r))
+		var bank := _body_level(b, p) + minf(r, top) * settings.lake_bank_slope
+		# Back into `base` by the end of the fade (TASK-247: a bank held at the lake level out to
+		# the band over a DEM lower than the lake stood there as a plateau with a vertical cut).
+		var h := lerpf(bank, base, _smooth(top, fade_end, r))
+		var w := (1.0 - _smooth(fade_end, _band, r)) / maxf(r * r, 1e-4)
+		sum += w * h
+		weights += w
 	if wet.x > 0.5:
 		return wet
-	if shore >= _band:
+	if weights <= 0.0:
 		return Vector4(0.0, base, INF, 0.0)
-	var level := _body_level(shore_body, p)
-	var top := settings.lake_bank_m / settings.lake_bank_slope
-	var bank := level + minf(shore, top) * settings.lake_bank_slope
-	var h := lerpf(
-		bank, maxf(base, level + settings.lake_bank_m), _smooth(top, top + settings.fade_m, shore)
-	)
-	return Vector4(0.0, h, shore, 1.0 - _smooth(0.0, top, shore))
+	return Vector4(0.0, sum / weights, shore, share)
 
 
 ## The bed of body `body` at `p`, `signed` metres from its shore (negative: inside).
@@ -599,10 +723,12 @@ func _append_end(reach: WaterNetwork.Reach, v: int) -> float:
 	return hw + maxf(left, right) + s.fade_m + 1.0
 
 
-func _index_shores() -> void:
+## Indexes the shore edges of every body within the shore band (`wide`: only the bodies that pull
+## the ground, `_pull_heightfield`, within their own band).
+func _index_shores(wide := false) -> void:
 	var s := settings
-	_shore_cell = s.cell_m
-	_band = s.shore_band_m()
+	_edges = PackedFloat32Array()
+	_shore_cell = s.cell_m * (PULL_STRIDE if wide else 1)
 	_shore_dims = _dims(area, _shore_cell)
 	var count := _shore_dims.x * _shore_dims.y
 	var pairs := PackedInt32Array()
@@ -616,10 +742,17 @@ func _index_shores() -> void:
 				order.append(bi)
 	for bi in order:
 		var body := network.bodies[bi]
-		if not body.box.grow(_band).intersects(area):
+		if wide and _fades[bi] <= s.fade_m:
+			continue
+		var band := _bands[bi] if wide else _band
+		if not body.box.grow(band).intersects(area):
 			continue
 		for ri in body.rings.size():
 			var ring := _oriented(body.rings[ri], ri == 0)
+			if wide:
+				# The pull fades over a hundred metres and more: a shore a fifth of the band coarse
+				# is fine enough, and far fewer edges are indexed and measured.
+				ring = _coarse_ring(ring, band * 0.2)
 			var n := ring.size()
 			for i in n:
 				var a := ring[i]
@@ -634,13 +767,60 @@ func _index_shores() -> void:
 						[a.x, a.y, b.x, b.y, bi, before.x, before.y, after.x, after.y]
 					)
 				)
-				var box := Rect2(a, Vector2.ZERO).expand(b).grow(_band)
+				var box := Rect2(a, Vector2.ZERO).expand(b).grow(band)
 				_register(pairs, _shore_dims, _shore_cell, box, number)
 		_fill_inside(bi)
 	var index := _compress(pairs, count)
 	_edge_start = index[0]
 	_edge_list = index[1]
-	_fill_area_levels()
+	if not wide:
+		_fill_area_levels()
+
+
+## `ring` without the vertices closer than `step` to the last one kept (at least a triangle).
+static func _coarse_ring(ring: PackedVector2Array, step: float) -> PackedVector2Array:
+	var out := PackedVector2Array([ring[0]])
+	for i in range(1, ring.size()):
+		if ring[i].distance_to(out[out.size() - 1]) >= step:
+			out.append(ring[i])
+	return out if out.size() >= 3 else ring
+
+
+## Each body's fade (`_fades`) and band (`_bands`, how far its edges are indexed). A lake whose
+## level lies far off the DEM around it (a level from finer data than the smoothed DEM: a pond on a
+## hill top the smoothing took away, or in a kettle hole it filled) pulls the DEM towards its rim
+## (`_pull`) over a fade long enough that the ground is at most `lake_fade_max_slope` steep (a
+## smoothstep is 1.5 x its mean slope at its middle), up to `lake_fade_max_m`; the others keep
+## `fade_m` and no pull.
+func _fit_fades() -> void:
+	var s := settings
+	_shore_cell = s.cell_m
+	_band = s.shore_band_m()
+	var top := s.lake_bank_m / s.lake_bank_slope
+	_fades = PackedFloat32Array()
+	_bands = PackedFloat32Array()
+	for body in network.bodies:
+		var probes := PackedVector2Array()
+		var ring := body.rings[0]
+		var every := maxi(1, ring.size() / 256)
+		for i in range(0, ring.size(), every):
+			probes.append(ring[i])
+		var around := body.box.grow(top + s.fade_m)
+		for k in 9:
+			if k != 4:
+				probes.append(around.position + around.size * Vector2(k % 3, k / 3) * 0.5)
+		var river := body.kind == WaterGeometry.PolygonKind.RIVER
+		var offset := 0.0
+		for p in probes:
+			var level := _nearest_surface(p) if river else body.level
+			if is_nan(level):
+				level = body.level
+			offset = maxf(offset, absf(level + s.lake_bank_m - heightfield.height_m(p)))
+		# + fade_m: the bank's own blend (over fade_m) adds to the pull's slope where they overlap.
+		var fade := 1.5 * offset / s.lake_fade_max_slope
+		fade = s.fade_m if fade <= s.fade_m else minf(fade + s.fade_m, s.lake_fade_max_m)
+		_fades.append(fade)
+		_bands.append(maxf(_band, top + fade))
 
 
 ## Marks the shore cells whose centre lies in body `bi` (even-odd scanlines over all its rings)

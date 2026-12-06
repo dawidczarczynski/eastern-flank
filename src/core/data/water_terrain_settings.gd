@@ -36,6 +36,12 @@ static var _shipped: WaterTerrainSettings
 @export var lake_max_depth_m := 3.0
 @export var lake_bank_m := 0.3
 @export var lake_bank_slope := 0.05
+## A lake whose level (from the data: OSM `ele` or a finer DEM) lies far off the smoothed DEM around
+## it blends its bank back into the DEM over a longer run than `fade_m`, so that no blend is steeper
+## than this (rise over run) – a gentle rise or hollow instead of a plateau with a cut edge
+## (TASK-247) – but never over more than `lake_fade_max_m`.
+@export var lake_fade_max_slope := 0.15
+@export var lake_fade_max_m := 250.0
 ## Carving of the drawn mesh beside a river (WaterTerrain.drawn_height_at): a vertex is lowered to
 ## the water surface within `carve_full_steps` mesh steps of the water edge, less out to
 ## `carve_fade_steps`, by at most `carve_max_m`.
@@ -94,8 +100,14 @@ func problem() -> String:
 			"floodplain numbers out of range"
 		],
 		[
-			lake_shore_slope > 0.0 and lake_bank_slope > 0.0 and lake_max_depth_m > 0.0,
-			"lake shore numbers must be positive"
+			(
+				lake_shore_slope > 0.0
+				and lake_bank_slope > 0.0
+				and lake_max_depth_m > 0.0
+				and lake_fade_max_slope > 0.0
+				and lake_fade_max_m >= fade_m
+			),
+			"lake shore numbers must be positive (lake_fade_max_m at least fade_m)"
 		],
 		[fade_m > 0.0 and min_bank_m >= 0.0, "fade_m must be positive, min_bank_m not negative"],
 	]

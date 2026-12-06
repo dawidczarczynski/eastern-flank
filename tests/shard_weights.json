@@ -1,11 +1,11 @@
 {
 "test_ai_artillery.gd": [
-4789,
-4789
+1578,
+1578
 ],
 "test_ai_firing_positions.gd": [
-1996,
-1996
+606,
+606
 ],
 "test_ai_holding.gd": [
 25,
@@ -16,8 +16,8 @@
 105
 ],
 "test_air_defence.gd": [
-4794,
-4794
+1974,
+1974
 ],
 "test_allied_contributions.gd": [
 48,
@@ -28,8 +28,8 @@
 38
 ],
 "test_at_launcher.gd": [
-4044,
-4044
+1946,
+1946
 ],
 "test_attack.gd": [
 11,
@@ -44,8 +44,8 @@
 4
 ],
 "test_auto_resolve.gd": [
-3535,
-3535
+2096,
+2096
 ],
 "test_auto_resolve_conditions.gd": [
 577,
@@ -76,8 +76,8 @@
 1
 ],
 "test_barrage.gd": [
-833,
-833
+964,
+964
 ],
 "test_battle_briefing.gd": [
 22,
@@ -92,16 +92,16 @@
 23
 ],
 "test_battle_consequences.gd": [
-1812,
-1812
+788,
+788
 ],
 "test_battle_hud.gd": [
 144,
 144
 ],
 "test_battle_look.gd": [
-2568,
-2568
+48,
+48
 ],
 "test_battle_menu.gd": [
 41,
@@ -164,8 +164,8 @@
 11010
 ],
 "test_catalog_animations.gd": [
-3842,
-3842
+6809,
+6809
 ],
 "test_chunk_manager.gd": [
 522,
@@ -224,8 +224,8 @@
 42
 ],
 "test_contact_battle.gd": [
-11111,
-11111
+9625,
+9625
 ],
 "test_contact_deployment.gd": [
 217,
@@ -260,12 +260,12 @@
 675
 ],
 "test_crop_far_band.gd": [
-4691,
-4691
+11332,
+11332
 ],
 "test_crop_far_rules.gd": [
-1193,
-1193
+2344,
+2344
 ],
 "test_crop_look.gd": [
 570,
@@ -280,8 +280,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-19797,
-19797
+15848,
+15848
 ],
 "test_crop_plant_rules.gd": [
 6256,
@@ -384,8 +384,8 @@
 6314
 ],
 "test_forest_full_trees.gd": [
-14332,
-14332
+8916,
+8916
 ],
 "test_forest_shell_footprint.gd": [
 3874,
@@ -412,8 +412,8 @@
 0
 ],
 "test_fx_pools.gd": [
-155,
-155
+1546,
+1546
 ],
 "test_game_settings.gd": [
 2,
@@ -468,8 +468,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-5183,
-5183
+6225,
+6225
 ],
 "test_heavy_move.gd": [
 1,
@@ -504,8 +504,8 @@
 33
 ],
 "test_hud_notices.gd": [
-102,
-102
+1313,
+1313
 ],
 "test_hud_shapes.gd": [
 5,
@@ -548,12 +548,12 @@
 767
 ],
 "test_launcher_aim.gd": [
-2198,
-2198
+26,
+26
 ],
 "test_launcher_pose.gd": [
-1472,
-1472
+2236,
+2236
 ],
 "test_leaf_texture.gd": [
 106,
@@ -568,8 +568,8 @@
 140
 ],
 "test_locomotion.gd": [
-2258,
-2258
+1225,
+1225
 ],
 "test_look_preset.gd": [
 58,
@@ -592,16 +592,16 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-4597,
-4597
+3431,
+3431
 ],
 "test_map_view_chunks.gd": [
-103973,
-16811
+90697,
+3535
 ],
 "test_map_view_detail.gd": [
-6307,
-6307
+5982,
+5982
 ],
 "test_map_view_grass.gd": [
 58596,
@@ -636,16 +636,16 @@
 73
 ],
 "test_mesh_lods.gd": [
-871,
-871
+83,
+83
 ],
 "test_mlrs_models.gd": [
 3396,
 3396
 ],
 "test_model_merge.gd": [
-6989,
-6989
+1129,
+1129
 ],
 "test_model_size_floor.gd": [
 1,
@@ -656,8 +656,8 @@
 0
 ],
 "test_motion_fx.gd": [
-3128,
-3128
+1144,
+1144
 ],
 "test_move_animation.gd": [
 0,
@@ -684,8 +684,8 @@
 13
 ],
 "test_operation.gd": [
-7171,
-7171
+3554,
+3554
 ],
 "test_operation_balance.gd": [
 145430,
@@ -696,8 +696,8 @@
 6121
 ],
 "test_operation_victory.gd": [
-3123,
-3123
+5421,
+5421
 ],
 "test_operational_ai.gd": [
 3437,
@@ -708,8 +708,8 @@
 186
 ],
 "test_operational_ai_turn.gd": [
-36026,
-22292
+19134,
+5400
 ],
 "test_operational_data.gd": [
 429,
@@ -720,8 +720,8 @@
 73
 ],
 "test_operational_map_data.gd": [
-2242,
-2242
+874,
+874
 ],
 "test_operational_map_layers.gd": [
 1282,
@@ -736,8 +736,8 @@
 700
 ],
 "test_operational_turns.gd": [
-5620,
-5620
+2530,
+2530
 ],
 "test_orbit_math.gd": [
 1,
@@ -752,8 +752,8 @@
 904
 ],
 "test_outside_support.gd": [
-2575,
-2575
+4755,
+4755
 ],
 "test_overlay_geometry.gd": [
 5,
@@ -772,8 +772,8 @@
 4
 ],
 "test_political_decisions.gd": [
-8875,
-8875
+1820,
+1820
 ],
 "test_political_log.gd": [
 61,
@@ -796,8 +796,8 @@
 1645
 ],
 "test_real_map_battle.gd": [
-5139,
-5139
+1589,
+1589
 ],
 "test_real_parcels.gd": [
 8286,
@@ -836,20 +836,20 @@
 6003
 ],
 "test_ring_surface.gd": [
-2542,
-2542
+1245,
+1245
 ],
 "test_ring_suwalki.gd": [
-53610,
-48224
+32775,
+27389
 ],
 "test_riparian_belt.gd": [
 38910,
 1150
 ],
 "test_riparian_planner.gd": [
-2005,
-2005
+1710,
+1710
 ],
 "test_river_shape.gd": [
 325,
@@ -880,16 +880,16 @@
 1
 ],
 "test_salvo_fx.gd": [
-742,
-742
+431,
+431
 ],
 "test_salvo_fx_helpers.gd": [
 0,
 0
 ],
 "test_salvo_playback.gd": [
-2283,
-2283
+193,
+193
 ],
 "test_salvo_timing.gd": [
 487,
@@ -908,8 +908,8 @@
 46
 ],
 "test_scatter_planner.gd": [
-12033,
-12033
+5374,
+5374
 ],
 "test_scenario.gd": [
 382,
@@ -964,8 +964,8 @@
 8
 ],
 "test_soldier_anatomy.gd": [
-3539,
-3539
+4009,
+4009
 ],
 "test_sound_bank.gd": [
 6,
@@ -984,16 +984,16 @@
 55
 ],
 "test_squad_carry.gd": [
-604,
-604
+20,
+20
 ],
 "test_staff_map_ai_turn.gd": [
-19320,
-19320
+5615,
+5615
 ],
 "test_staff_map_air_defence.gd": [
-5070,
-5070
+9485,
+9485
 ],
 "test_staff_map_air_defence_view.gd": [
 7707,
@@ -1016,8 +1016,8 @@
 3
 ],
 "test_staff_map_contact_preview.gd": [
-5352,
-5352
+924,
+924
 ],
 "test_staff_map_contacts.gd": [
 6845,
@@ -1028,16 +1028,16 @@
 13
 ],
 "test_staff_map_decisions.gd": [
-31918,
-31918
+15595,
+15595
 ],
 "test_staff_map_end_model.gd": [
-5024,
-5024
+3217,
+3217
 ],
 "test_staff_map_escalation.gd": [
-5852,
-5852
+4297,
+4297
 ],
 "test_staff_map_formations.gd": [
 6901,
@@ -1064,8 +1064,8 @@
 11
 ],
 "test_staff_map_left_dock.gd": [
-5185,
-5185
+3738,
+3738
 ],
 "test_staff_map_menu.gd": [
 32279,
@@ -1076,8 +1076,8 @@
 17102
 ],
 "test_staff_map_objectives_layer.gd": [
-4081,
-4081
+3551,
+3551
 ],
 "test_staff_map_options.gd": [
 4456,
@@ -1152,8 +1152,8 @@
 7738
 ],
 "test_staff_map_start_view.gd": [
-5753,
-5753
+8796,
+8796
 ],
 "test_staff_map_strike_flight.gd": [
 0,
@@ -1248,8 +1248,8 @@
 4
 ],
 "test_strikes.gd": [
-1636,
-1636
+276,
+276
 ],
 "test_surface_wear.gd": [
 15,
@@ -1336,12 +1336,12 @@
 698
 ],
 "test_turret_aim.gd": [
-2404,
-2404
+926,
+926
 ],
 "test_unit_catalog.gd": [
-9631,
-1334
+14177,
+5880
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1356,12 +1356,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-1857,
-1857
+3785,
+3785
 ],
 "test_unit_model_contract.gd": [
-14358,
-4945
+10276,
+863
 ],
 "test_unit_models.gd": [
 3018,
@@ -1448,8 +1448,8 @@
 6409
 ],
 "test_water_terrain.gd": [
-11859,
-1323
+12960,
+2424
 ],
 "test_water_validator.gd": [
 20,

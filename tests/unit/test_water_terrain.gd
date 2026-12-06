@@ -257,6 +257,121 @@ func test_a_lake_bed_lies_at_its_own_level_minus_the_shore_profile() -> void:
 		assert_eq(t.height_m(Vector2(0, 0)), level + 5.0)  # far away: the DEM
 
 
+## TASK-247: a pond whose level (from finer data) lies far above or below the smoothed DEM gets a
+## bank that slopes back into the DEM – no plateau with a vertical cut at the edge of the shore
+## band, no pit wall – within `lake_fade_max_slope`.
+func test_a_pond_off_the_dem_level_slopes_back_without_a_cut() -> void:
+	for offset: float in [12.0, -12.0]:
+		var water := WaterGeometry.new()
+		_add_lake(water, _square(Vector2.ZERO, 10.0), 100.0 + offset)
+		var t := _terrain(water, _flat)
+		var s := t.settings
+		var steepest := 0.0
+		var previous := t.height_m(Vector2(10.0, 0.0))
+		for k in range(1, 600):
+			var h := t.height_m(Vector2(10.0 + k * 0.5, 0.0))
+			steepest = maxf(steepest, absf(h - previous) / 0.5)
+			previous = h
+		assert_true(
+			steepest <= s.lake_fade_max_slope * 1.05,
+			(
+				"offset %.0f: steepest bank %.3f (limit %.3f)"
+				% [offset, steepest, s.lake_fade_max_slope]
+			)
+		)
+		_assert_near(previous, 100.0, 1e-3, "back on the DEM 300 m out")
+
+
+## TASK-247: the near mesh (4.5 m) and the coarse lattice (36 m) sample the same ground; around a
+## pond off the DEM level they must describe the same relief on land (the ground between lattice
+## nodes is smooth enough to be interpolated), here within 1.5 m.
+func test_near_and_lattice_spacings_agree_around_a_raised_pond() -> void:
+	var water := WaterGeometry.new()
+	_add_lake(water, _square(Vector2.ZERO, 10.0), 112.0)
+	var t := _terrain(water, _flat)
+	var coarse := 36.0
+	var worst := 0.0
+	for j in range(-12, 12):
+		for i in range(-12, 12):
+			var p0 := Vector2(i, j) * coarse
+			if Rect2(p0, Vector2(coarse, coarse)).intersects(Rect2(-16, -16, 32, 32)):
+				continue  # a cell over the pond and its bank top: finer than the lattice step
+			var h00 := t.height_m(p0)
+			var h10 := t.height_m(p0 + Vector2(coarse, 0.0))
+			var h01 := t.height_m(p0 + Vector2(0.0, coarse))
+			var h11 := t.height_m(p0 + Vector2(coarse, coarse))
+			for b in 8:
+				for a in 8:
+					var u := a / 8.0
+					var v := b / 8.0
+					var p := p0 + Vector2(u, v) * coarse
+					var lattice := lerpf(lerpf(h00, h10, u), lerpf(h01, h11, u), v)
+					worst = maxf(worst, absf(t.height_m(p) - lattice))
+	assert_true(worst <= 1.5, "near vs lattice differ by %.2f m" % worst)
+
+
+## TASK-247: RenderHeightfield.add_offsets adds a bilinear offset grid to the built lattice points;
+## points off the grid get nothing, the last row and column are the grid's own values.
+func test_add_offsets_is_bilinear_on_the_grid_and_nothing_off_it() -> void:
+	var field := RenderHeightfield.from_dem(_flat, BOUNDS, _settings())
+	field.prime(Rect2(-100.0, -100.0, 1400.0, 1400.0))
+	# 3 x 3 grid 50 m apart from (0, 0): only the middle and the last corner are non-zero.
+	var offsets := PackedFloat32Array([0, 0, 0, 0, 4, 0, 0, 0, 8])
+	field.add_offsets(Vector2.ZERO, 50.0, Vector2i(3, 3), offsets)
+	_assert_near(field.height_m(Vector2(50.0, 50.0)), 104.0, 1e-4, "a grid point")
+	_assert_near(field.height_m(Vector2(25.0, 25.0)), 101.0, 1e-4, "bilinear: 4 / 4")
+	_assert_near(field.height_m(Vector2(75.0, 75.0)), 103.0, 1e-4, "bilinear: (4 + 8) / 4")
+	_assert_near(field.height_m(Vector2(100.0, 100.0)), 108.0, 1e-4, "the last row and column")
+	_assert_near(field.height_m(Vector2(125.0, 100.0)), 100.0, 1e-4, "off the grid: nothing")
+	_assert_near(field.height_m(Vector2(-25.0, 50.0)), 100.0, 1e-4, "before the grid: nothing")
+	_assert_near(field.height_m(Vector2(1000.0, 1000.0)), 100.0, 1e-4, "a chunk with no offsets")
+
+
+## Largest change of `t`'s ground between samples `step` m apart along `from` -> `to`.
+func _steepest_step(t: WaterTerrain, from: Vector2, to: Vector2, step: float) -> float:
+	var count := ceili(from.distance_to(to) / step)
+	var worst := 0.0
+	var previous := t.height_m(from)
+	for k in range(1, count + 1):
+		var h := t.height_m(from.lerp(to, float(k) / count))
+		worst = maxf(worst, absf(h - previous))
+		previous = h
+	return worst
+
+
+## TASK-247: two ponds at different levels whose shore bands overlap: no step where the nearest
+## shore changes from one to the other (banks averaged by inverse squared distance).
+func test_two_overlapping_ponds_leave_no_step_between_them() -> void:
+	var water := WaterGeometry.new()
+	_add_lake(water, _square(Vector2(-35.0, 0.0), 10.0), 100.5)
+	_add_lake(water, _square(Vector2(35.0, 0.0), 10.0), 103.0)
+	var t := _terrain(water, _flat)
+	for z: float in [0.0, 7.0, 30.0]:
+		var worst := _steepest_step(t, Vector2(-25.0, z), Vector2(25.0, z), 0.25)
+		assert_true(worst <= 0.15, "z %.0f: step %.3f m in 0.25 m between the ponds" % [z, worst])
+
+
+## TASK-247: a pond far below the DEM beside a river: its hollow neither cuts a step into the
+## river's bank nor lowers the bank below the river's water.
+func test_a_pond_in_a_hollow_beside_a_river_keeps_the_bank_dry_and_continuous() -> void:
+	var water := WaterGeometry.new()
+	_add_reach(water, _line(Vector2(-1000, 0), Vector2(1000, 0), 15.0), 20.0)
+	_add_lake(water, _square(Vector2(0.0, 60.0), 15.0), 92.0)
+	var t := _terrain(water, _flat)
+	var reach := t.network.reaches[0]
+	var i := reach.points.size() / 2
+	var p := reach.points[i]
+	for x: float in [-60.0, -20.0, 0.0, 20.0, 60.0]:
+		var surface := t.network.surface_at(Vector2(p.x + x, p.y))
+		var bank := t.height_m(Vector2(p.x + x, p.y + 10.0 + WaterValidator.BANK_PROBE_M))
+		assert_true(
+			bank >= surface - 0.05, "x %.0f: bank %.2f below the water %.2f" % [x, bank, surface]
+		)
+		var worst := _steepest_step(t, Vector2(p.x + x, 10.5), Vector2(p.x + x, 44.0), 0.25)
+		assert_true(worst <= 0.25, "x %.0f: step %.3f m in 0.25 m" % [x, worst])
+	assert_eq(_validate(t)[&"flooded_bank"], 0)
+
+
 func test_a_lake_island_is_land() -> void:
 	var water := WaterGeometry.new()
 	water.polygon_ids.append(1)
