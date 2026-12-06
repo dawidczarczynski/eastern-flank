@@ -1,6 +1,6 @@
 # TASK-251: Crop mid band 60–250 m: coarse GPU crop cards so fields have volume at the middle zoom
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (new `crop_far_cells.glsl` + `crop_far.gdshader` / include, a far-band owner next to `CropPlantField`, `LookPreset.vegetation()` keys, `perf_views.json`)
 - **Depends on**: TASK-249 (done), TASK-250c (crop materials / colours, done)
 - **Sections**: look targets docs/design/look_references.md §2–4; docs/GPU_SCATTER_PATTERNS.md §3, 4, 5, 9 (read first); ADR 0033; code (grep CODEMAP): `CropPlantField`, `CropPlantRules`, `CropStripMesh`, `VegetationRing`, `CompactedScatterLayer`, `GpuGrassField` / `GrassFar` (`grass_far_cells.glsl` = the pattern for a far compacted band), `assets/shaders/crop_cells.glsl`, `crop_compacted.gdshader`, `LookPreset.vegetation()` in src/presentation/look_preset.gd
