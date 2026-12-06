@@ -226,6 +226,27 @@ const VEGETATION_DEFAULT := {
 	"crop_canopy_width": 1.7,
 	"crop_lean": 0.364,
 	"crop_tram_dark": 0.78,
+	# The crops' mid band (TASK-251, CropFarBand): beyond the near ring one coarse card group (the
+	# near segment's three cards, crop_far_length_k / crop_far_width_k x the cell long / wide) per
+	# crop_far_cell_m cell of a standing crop, crop_far_height_k x the near plant's height, on the
+	# near rows; it grows in over the near ring's band (crop_fade_from, VegetationRing.far_factor)
+	# and sinks / blends into the terrain colour over crop_far_end_from..1 x crop_far_range_m.
+	# crop_far_density: the share of the cells that carry a card.
+	"crop_far_range_m": 250.0,
+	"crop_far_end_from": 0.8,
+	"crop_far_cell_m": 2.0,
+	"crop_far_height_k": 1.15,
+	"crop_far_length_k": 1.3,
+	"crop_far_width_k": 1.1,
+	"crop_far_density": 1.0,
+	# The terrain's canopy tone under the crops (TerrainGround.canopy_ramp_m) stays full out to the
+	# band's reach and fades out by this many times it.
+	"crop_far_tone_end_k": 1.6,
+	# The band cards' albedo factor (crop_card.gdshaderinc card_albedo) and their darkening at the
+	# root (root_darkening; the near plants' 0.55): measured so the band's field mean meets the
+	# toned ground (TASK-251 Implementation notes).
+	"crop_far_albedo": 1.55,
+	"crop_far_root_darkening": 0.85,
 	"grass_fade_from": 0.5,
 	"grass_far_cell_m": 2.0,
 	"grass_far_size_k": 1.5,

@@ -48,6 +48,7 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	# The near grass core and the standing crops alone (TASK-249: their 60 m ring).
 	_add_hide_prefixed("grass core", ["Grass_"])
 	_add_hide_prefixed("crop plants", ["Crops_"])
+	_add_hide_prefixed("crop far band", ["CropsFar_"])
 	_add_hide_prefixed("reeds (lake reeds + impostors)", ["LakeReeds_", "ReedImpostors_"])
 	_add_hide("wrecks + smoke + fire", ["Wrecks"])
 	_add_hide("ground marks (decals)", ["GroundMarks"])

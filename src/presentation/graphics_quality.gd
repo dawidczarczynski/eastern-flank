@@ -200,6 +200,10 @@ static func _base_features(high: bool) -> Dictionary:
 		# plants within LookPreset.vegetation() crop_range_m of the camera, and the terrain's
 		# tramline strips that go with them. LOW keeps the shader rows alone.
 		"gpu_crops": high,
+		# The crops' mid band (TASK-251): coarse crop cards beyond the near ring out to
+		# LookPreset.vegetation() crop_far_range_m, so a field keeps its height at the middle zoom.
+		# HIGH only (and only with a RenderingDevice: a compute pass).
+		"gpu_crops_far": high,
 		# Farmland rows of the terrain shader (TASK-217c): HIGH follows LookPreset.fields()
 		# (0 = no cap), LOW draws none beyond this many metres (plain parcel colour). Crops are
 		# shader-only: no level builds a crop instance.

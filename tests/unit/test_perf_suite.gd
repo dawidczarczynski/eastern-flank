@@ -89,5 +89,9 @@ func test_the_real_views_file_orders_the_suwalki_views() -> void:
 	for view: Dictionary in PerfSuite.parse(text, "suwalki")["group"]["views"]:
 		names.append(view["name"])
 	assert_eq(
-		names, ["overview", "mid", "shore", "in_forest", "first_fight", "stress"] as Array[String]
+		names,
+		(
+			["overview", "mid", "shore", "in_forest", "crop_field", "first_fight", "stress"]
+			as Array[String]
+		)
 	)

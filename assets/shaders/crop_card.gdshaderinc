@@ -38,6 +38,10 @@ uniform float crop_lean = 0.364;
 uniform float crop_canopy_height = 0.92;
 uniform float crop_canopy_width = 1.7;
 uniform float root_darkening = 0.55;
+// The cards' own albedo factor before the ground blend (1 near; the mid band's crop_far_albedo,
+// TASK-251: its coarse cards self-occlude more than the near plants, so its field mean meets the
+// toned ground).
+uniform float card_albedo = 1.0;
 // The terrain's crop colour under a plant (TerrainGround's values, CropPlantField.GROUND_PARAMS):
 // plant / furrow / harvest colours (linear), the plant share of a row (crop_row.y), the canopy
 // tone (CropKind.canopy_tone), the crop saturation, the satellite hue share and its mip level, and
@@ -103,23 +107,24 @@ struct CropCard {
 // Places vertex `v` (CropStripMesh: x along 0..1 centred, y up 0..1, z across; `uv`, `card_id`) of
 // a segment and gives its colours: `kind`, its centre `position` and its row's `dir` / `normal`
 // (metres), its `height` (metres, already sunk by the ring), lean (+-1), mirror, tint and wind
-// phase rolls, parcel id `pid`, the drawn ground `ground` (world units) and the ring's `blend`.
+// phase rolls, parcel id `pid`, the drawn ground `ground` (world units), the ring's `blend`, the
+// card's length along the row `length_m` and its canopy's width `canopy_m` (metres; the near
+// segment: crop_segment_m and crop_canopy_width x the row spacing, the mid band its own, TASK-251).
 // False for a vertex the kind does not draw.
 bool crop_card(
 		vec3 v, vec2 uv, float card_id, int kind, vec2 position, vec2 dir, vec2 normal, float height,
 		float lean, bool mirror, float tint, float phase, float pid, float ground, float blend,
-		out CropCard c) {
+		float length_m, float canopy_m, out CropCard c) {
 	c = CropCard(vec3(0.0), vec2(0.0), 0.0, vec3(0.0), vec3(0.0), vec4(0.0));
 	float mesh = crop_mesh[kind];
 	// A short strip (stubble) has the vertical card only.
 	if ((mesh > 1.5 && card_id > 0.5) || height <= 0.0) {
 		return false;
 	}
-	float row_m = crop_spacing[kind];
 	float style = crop_style[kind];
 	float u = mirror ? 1.0 - uv.x : uv.x;
 	vec2 across_up; // (across the row, up) in metres
-	float along = v.x * crop_segment_m;
+	float along = v.x * length_m;
 	if (card_id < 0.5) {
 		across_up = vec2(0.0, v.y * height);
 		c.atlas_uv = vec2(0.5 * u, (style + uv.y) / 4.0);
@@ -129,7 +134,7 @@ bool crop_card(
 		c.atlas_uv = vec2(0.5 * u, (style + uv.y) / 4.0);
 		c.height_k = v.y;
 	} else {
-		across_up = vec2(v.z * row_m * crop_canopy_width, crop_canopy_height * height);
+		across_up = vec2(v.z * canopy_m, crop_canopy_height * height);
 		c.atlas_uv = vec2(0.5 + 0.5 * u, (style + uv.y) / 4.0);
 		c.height_k = 1.0;
 	}
@@ -159,7 +164,7 @@ void fragment() {
 	if (texel.a < 0.5) {
 		discard;
 	}
-	vec3 colour = mix(stem_colour, COLOR.rgb, texel.g) * texel.r * mix(root_darkening, 1.0, height_k);
+	vec3 colour = mix(stem_colour, COLOR.rgb, texel.g) * texel.r * mix(root_darkening, 1.0, height_k) * card_albedo;
 	// The ring's edge: at its end the plant is the terrain's colour (VegetationRing.blend).
 	colour = mix(colour, ground_blend.rgb, ground_blend.a);
 	ALBEDO = colour * cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);

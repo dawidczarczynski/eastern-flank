@@ -81,6 +81,8 @@ const GROUND_PARAMS := {
 static var _compute_block: Std430Block
 
 var rules: CropPlantRules
+## The mid band beyond the ring (TASK-251; null when not built: below HIGH, without a GPU).
+var far: CropFarBand
 
 var _shrubs: ShrubField
 var _layer: GpuVegetationLayer
@@ -124,6 +126,7 @@ func setup(
 	if CompactedScatterLayer.available(SHADER_CELLS):
 		_setup_compacted(mesh)
 		_add_warm_up(mesh, _compacted_material())
+		_setup_far(quality)
 		return true
 	_multimesh = GpuVegetationLayer.identity_multimesh(
 		mesh, VegetationHash.max_cells(CHUNK, rules.cell_units) * CropPlantRules.SLOTS
@@ -154,22 +157,19 @@ func setup(
 ## pipeline compiles while the battle loads (behind the loading screen), not when the camera first
 ## reaches a field. `material` overrides the mesh's own (the compacted draw material).
 func _add_warm_up(mesh: Mesh, material: Material) -> void:
-	var node := MultiMeshInstance3D.new()
-	node.name = "CropsWarmUp"
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.use_custom_data = material != null
-	multi.mesh = mesh
-	multi.instance_count = 1
-	# The compacted shader reads a zero height as a collapsed segment; the vertex-derived one
-	# finds no cell in an empty chunk (its `cells` instance uniform is zero).
-	multi.set_instance_transform(0, Transform3D.IDENTITY)
-	node.multimesh = multi
-	node.material_override = material
-	node.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.layers = MapView.GRASS_LAYER_MASK
-	add_child(node)
+	add_child(CropStripMesh.warm_up_node(mesh, material, "CropsWarmUp"))
+
+
+## The mid band (TASK-251): a child next to the ring, on a quality with "gpu_crops_far" only.
+func _setup_far(quality: Dictionary) -> void:
+	var band := CropFarBand.new()
+	band.name = "CropsFar"
+	add_child(band)
+	if band.setup(self, quality):
+		far = band
+	else:
+		remove_child(band)
+		band.free()
 
 
 func _make_material(shrubs: ShrubField, ground: ShaderMaterial) -> ShaderMaterial:
@@ -268,7 +268,7 @@ func _setup_compacted(mesh: Mesh) -> void:
 	_compacted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_compacted.layers = MapView.GRASS_LAYER_MASK
 	_compacted.verify = OS.get_environment(VERIFY_ENV) != ""
-	_compacted.setup(self, SHADER_CELLS, models, compute_block().size, _compute_textures)
+	_compacted.setup(self, SHADER_CELLS, models, compute_block().size, compute_textures)
 
 
 func _compacted_material() -> ShaderMaterial:
@@ -308,8 +308,8 @@ static func compute_block() -> Std430Block:
 
 
 ## Render thread (CompactedScatterLayer): the rules' textures, then a stand-in for the damage
-## binding (the crops read none of it: damage_on is 0).
-func _compute_textures() -> Array:
+## binding (the crops read none of it: damage_on is 0). The mid band's pass binds the same.
+func compute_textures() -> Array:
 	var result: Array = []
 	for name in COMPUTE_TEXTURES:
 		result.append(_material.get_shader_parameter(name) as Texture2D)
@@ -347,6 +347,8 @@ func set_active(on: bool) -> void:
 ## `toward_sun` (main thread; RealScaleVegetation.set_view): the crop grid's cells within the
 ## ring's reach.
 func update_compacted(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) -> void:
+	if far != null:
+		far.update_compacted(camera, planes, toward_sun)
 	if not compacted() or not _compacted.is_active():
 		return
 	_compacted.set_view(planes, toward_sun)
@@ -379,6 +381,11 @@ func ring_segments(cell: Vector2i, camera: Vector3) -> Array[Dictionary]:
 			continue
 		result.append({"segment": segment, "height_factor": k, "blend": 1.0 - k})
 	return result
+
+
+## The shrubs' maps the plants stand on (the mid band's bounds and reference; null when not built).
+func shrubs() -> ShrubField:
+	return _shrubs
 
 
 ## Culling bounds of a chunk (node frame: origin at its corner): the lattice heights under it
@@ -443,6 +450,9 @@ func chunk_segments(chunk: Vector2i) -> Array[Dictionary]:
 
 
 func clear() -> void:
+	if far != null:
+		far.clear()
+		far = null
 	for child in get_children():
 		remove_child(child)
 		child.free()

@@ -190,6 +190,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `CompactedScatterLayer` – One compute-compacted scatter layer (TASK-236, ADR 0036 decision 6; extracted from the fu… (`compacted_scatter_layer.gd`)
 - `ConditionsModel` – Pure view model of a side's battle conditions (TASK-099b, GDD "Battle conditions"): the l… (`conditions_model.gd`)
 - `CoverLook` – The look of a land-cover raster (TASK-108g, ADR 0028 "Sub-hex land cover; hexes are mecha… (`cover_look.gd`)
+- `CropFarBand` – The crops' mid band (TASK-251; HIGH only, under the `true` VisualScale preset, built by (`crop_far_band.gd`)
+- `CropFarRules` – The crops' mid band (TASK-251): the GDScript reference of the coarse crop cards that give… (`crop_far_rules.gd`)
 - `CropLook` – The `true` farmland look of TASK-200 as GDScript twins of what assets/shaders/terrain.gds… (`crop_look.gd`)
 - `CropMaterial` – The per-crop materials and the ground variants of TASK-250c as GDScript twins of (`crop_material.gd`)
 - `CropPlantField` – The GPU-placed standing crops of the real-scale farmland (TASK-217d, ADR 0033; only under… (`crop_plant_field.gd`)

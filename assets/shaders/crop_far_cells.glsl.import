@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://o1q50h3w1tq1"
+path="res://.godot/imported/crop_far_cells.glsl-74180103a7dd8d164041d9f616c97611.res"
+
+[deps]
+
+source_file="res://assets/shaders/crop_far_cells.glsl"
+dest_files=["res://.godot/imported/crop_far_cells.glsl-74180103a7dd8d164041d9f616c97611.res"]
+
+[params]
+

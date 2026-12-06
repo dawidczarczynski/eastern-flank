@@ -125,6 +125,11 @@ func _fill_tables(catalog: CropCatalog) -> void:
 		trams[index] = kind.tramline_m
 
 
+## The hash seed of the rules (the mid band's cards share it, CropFarRules).
+func seed_value() -> int:
+	return _seed
+
+
 ## The centre of a cell in metres.
 func cell_centre(cell: Vector2i) -> Vector2:
 	return (Vector2(cell) + Vector2(0.5, 0.5)) * cell_units * MapScale.metres_per_unit

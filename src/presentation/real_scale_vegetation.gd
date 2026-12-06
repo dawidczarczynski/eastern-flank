@@ -26,7 +26,8 @@ var forest := ForestField.new()
 var shrubs := ShrubField.new()
 ## GPU-placed near grass (TASK-217b, ADR 0033): one instant layer on the camera manager, HIGH only.
 var grass := GpuGrassField.new()
-## GPU-placed standing crops (TASK-217d, ADR 0033): one instant layer, HIGH only.
+## GPU-placed standing crops (TASK-217d, ADR 0033): one instant layer, HIGH only; its mid band
+## (TASK-251, crops.far) beyond the ring.
 var crops := CropPlantField.new()
 var chunks := ChunkManager.new()
 ## The last camera position (INF: none yet).
@@ -406,6 +407,8 @@ func set_camera(position: Vector3, gap: float) -> void:
 			crops.set_active(_hysteresis(CropPlantField.LAYER, gap, crops.ring()))
 		else:
 			_switch(chunks, CropPlantField.LAYER, gap, crops.ring())
+		if crops.far != null:
+			crops.far.set_active(_hysteresis(CropFarBand.LAYER, gap, crops.far.ring()))
 	if _shrubs_on:
 		var shrub_ranges := shrubs.ranges_m()
 		var near_reach := MapScale.to_units(shrub_ranges.x)

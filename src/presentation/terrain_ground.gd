@@ -344,10 +344,20 @@ static func crop_tables() -> Dictionary:
 
 ## Where the canopy tone of the ground under the crops ends (view distance in metres: full up to
 ## x, none from y on): beyond the crops' whole ring (its end and noise, VegetationRing), out to
-## 2.5 x the ring end, so the plants always stand on the full tone.
+## 2.5 x the ring end, so the plants always stand on the full tone. With the crops' mid band
+## (TASK-251, "gpu_crops_far") full up to the band's reach, where its cards blend into the toned
+## ground, and fading out by crop_far_tone_end_k x the reach (before the far macro texture's band,
+## which bakes the ground without the tone).
 static func canopy_ramp_m(quality: Dictionary) -> Vector2:
-	var ring := VegetationRing.of("crop", LookPreset.vegetation(), quality, 0)
-	return Vector2(ring.reach_m(), 2.5 * ring.to_m)
+	var values := LookPreset.vegetation()
+	var ring := VegetationRing.of("crop", values, quality, 0)
+	var ramp := Vector2(ring.reach_m(), 2.5 * ring.to_m)
+	if bool(quality.get("gpu_crops_far", false)):
+		var reach := float(values["crop_far_range_m"])
+		ramp = Vector2(
+			maxf(ramp.x, reach), maxf(ramp.y, reach * float(values["crop_far_tone_end_k"]))
+		)
+	return ramp
 
 
 ## The `true` farmland look of TASK-200 (CropLook twins): off for `balanced`, where the shader

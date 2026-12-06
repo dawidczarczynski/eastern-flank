@@ -19,6 +19,7 @@
 				{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]},
 				{"name": "shore", "focus": [28.0, 1.72, 180.0, 0.13]},
 				{"name": "in_forest", "focus": [8.08, 20.97, 0.0, 0.15]},
+				{"name": "crop_field", "focus": [14.66, 28.18, 30.0, 0.7]},
 				{"name": "first_fight", "focus": [20.0, 22.0, 30.0, 1.2], "first_fight": true},
 				{
 					"name": "stress",

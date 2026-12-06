@@ -35,7 +35,8 @@ void vertex() {
 		float k = veg_ring_height(shrub_seed, distance_m, s.position, crop_ring);
 		alive = crop_card(
 				VERTEX, UV, UV2.x, s.kind, s.position, s.dir, s.normal, s.height * k, s.lean,
-				s.mirror, s.tint, s.phase, s.pid, ground, 1.0 - k, c);
+				s.mirror, s.tint, s.phase, s.pid, ground, 1.0 - k, crop_segment_m,
+				crop_spacing[s.kind] * crop_canopy_width, c);
 	}
 	if (alive) {
 		VERTEX = c.world - NODE_POSITION_WORLD;

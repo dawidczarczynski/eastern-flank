@@ -44,3 +44,27 @@ static func build() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
+
+
+## The warm-up node of `mesh` drawn with `material` (null: the mesh's own), named `node_name`
+## (CropPlantField._add_warm_up; the mid band's too).
+static func warm_up_node(mesh: Mesh, material: Material, node_name: String) -> MultiMeshInstance3D:
+	var node := MultiMeshInstance3D.new()
+	node.name = node_name
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_custom_data = material != null
+	multi.mesh = mesh
+	multi.instance_count = 1
+	# The compacted shader reads a zero height as a collapsed segment; the vertex-derived one
+	# finds no cell in an empty chunk (its `cells` instance uniform is zero).
+	multi.set_instance_transform(0, Transform3D.IDENTITY)
+	node.multimesh = multi
+	node.material_override = material
+	node.custom_aabb = AABB(
+		Vector3.ONE * -CropPlantField.WARM_UP_BOUNDS,
+		Vector3.ONE * 2.0 * CropPlantField.WARM_UP_BOUNDS
+	)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.layers = MapView.GRASS_LAYER_MASK
+	return node
