@@ -179,12 +179,22 @@ static func _base_features(high: bool) -> Dictionary:
 		# camera, shifted per pixel by `terrain_macro_phase` x its width) the ground reads it
 		# instead of running the full material. The slots and the loading's bake viewports stay
 		# within `terrain_macro_vram_mb`; chunks beyond it keep the full material. LOW: off.
+		# Texel tiers (TASK-242): `terrain_macro_texel_m` per tier, nearest first (at most two);
+		# the nearest tier wants `terrain_macro_tier_slots` slots, the last tier takes every other
+		# chunk of the map; when that does not fit the budget the near tier gets fewer
+		# (TerrainMacroSlots.tier_capacities: on Suwalki 21 chunks at 2 m, the other 42 at 4 m).
 		"terrain_macro": high,
-		"terrain_macro_texel_m": 2.0,
+		"terrain_macro_texel_m": PackedFloat32Array([2.0, 4.0]),
+		"terrain_macro_tier_slots": PackedInt32Array([32]),
 		"terrain_macro_strip_texels": 152,
 		"terrain_macro_band_m": Vector2(450.0, 600.0),
 		"terrain_macro_phase": 0.6,
 		"terrain_macro_vram_mb": 128.0,
+		# Lake bed (TASK-242, `true` preset; TerrainGround.set_cheap_ground): a ground pixel more
+		# than this many metres inside a lake's outline (beyond the shoreline blend; the water
+		# paint covers 94 % of it) reads the macro texture or a two-read bed material instead of
+		# the layer blend. < 0: off (LOW).
+		"terrain_bed_inset_m": 2.0 if high else -1.0,
 		# MSAA, temporal AA, FXAA, 3D scaling mode and render scale come from aa_settings (HIGH:
 		# FSR2 quality by default; project.godot keeps 4x MSAA for scenes without a preset);
 		# LOW has no MSAA and half resolution.

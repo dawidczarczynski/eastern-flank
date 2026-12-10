@@ -177,6 +177,14 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	material.set_shader_parameter(&"water_field_on", true)
 
 
+## The cheaper paths of the ground where they do not show (TASK-242; `true` preset only, LOW and
+## the board scale keep the full material): the lake bed inset (`terrain_bed_inset_m`).
+## TERRAIN_CHEAP_OFF=bed (tools/terrain_macro_debug.gd) switches it off for before / after runs.
+static func set_cheap_ground(material: ShaderMaterial, quality: Dictionary) -> void:
+	var inset := float(quality.get("terrain_bed_inset_m", -1.0))
+	material.set_shader_parameter(&"bed_inset_m", inset if VisualScale.is_true_size() else -1.0)
+
+
 ## World units per texture repeat of each ground layer: its real size (x `factor`) through
 ## MapScale.
 static func layer_repeats(factor := 1.0) -> PackedFloat32Array:

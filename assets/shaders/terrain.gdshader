@@ -76,6 +76,12 @@ uniform vec3 water_marsh_color : source_color = vec3(0.25, 0.26, 0.1);
 uniform float water_marsh_strength = 0.75;
 uniform float water_wet_band_m = 0.7;
 uniform float water_wet_darkening = 0.5;
+// Lake bed (TASK-242, GraphicsQuality "terrain_bed_inset_m", TerrainGround.set_cheap_ground): a
+// pixel more than this many metres inside a lake's outline (beyond the shoreline blend, where the
+// water paint covers 94 % of the ground and its normal) runs no ground layer blend: it reads the
+// chunk's macro texture, or without one the mean colour / AO of its strongest layer (two reads),
+// and skips the detail stage. < 0: off (LOW, board scale), the full material everywhere.
+uniform float bed_inset_m = -1.0;
 
 // Far macro texture (TASK-235, TerrainMacro.bind): albedo (sRGB-coded rgb) + crop cover code (a),
 // and tangent normal x, y (rg) + roughness / AO (ba), one array layer per slot, mipmapped.
@@ -88,6 +94,12 @@ uniform sampler2D macro_slots : filter_nearest, repeat_disable, hint_default_bla
 uniform vec4 macro_frame = vec4(0.0, 0.0, 1.0, 0.0);
 // Border texels, inner texels (the chunk) and 1 / texels of a slot side.
 uniform vec4 macro_layout = vec4(0.0, 1.0, 1.0, 0.0);
+// The far texel tier (TASK-242, TerrainMacroSlots tiers): slots from macro_far_first on live in
+// these arrays (layer = slot - macro_far_first), coarser texels, their own layout.
+uniform sampler2DArray macro_albedo_far : filter_linear_mipmap_anisotropic, repeat_disable, hint_default_black;
+uniform sampler2DArray macro_normal_far : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform vec4 macro_layout_far = vec4(0.0, 1.0, 1.0, 0.0);
+uniform int macro_far_first = 254;
 // Hand-over band from x to y metres from the camera, the phase share z of the band and the phase
 // noise frequency w (per world unit) – TerrainMacro.share is the twin.
 uniform vec4 macro_band = vec4(1e9, 2e9, 0.0, 1.0);
@@ -136,6 +148,34 @@ GroundSurface macro_surface(vec4 a, vec4 b) {
 	return m;
 }
 
+// The baked GroundSurface at `uv` of the near or the far tier's arrays (explicit gradients).
+GroundSurface macro_read(bool far_tier, vec3 uv, vec2 dx, vec2 dy) {
+	if (far_tier) {
+		return macro_surface(textureGrad(macro_albedo_far, uv, dx, dy), textureGrad(macro_normal_far, uv, dx, dy));
+	}
+	return macro_surface(textureGrad(macro_albedo, uv, dx, dy), textureGrad(macro_normal, uv, dx, dy));
+}
+
+// The lake bed without a macro texture: the mean albedo (the last mip) and the mean roughness /
+// AO of the strongest ground layer, flat (the water paint covers the rest).
+GroundSurface bed_surface(vec4 wa, vec3 wb) {
+	float w[7] = float[7](wa.r, wa.g, wa.b, wa.a, wb.x, wb.y, wb.z);
+	int best = 0;
+	for (int i = 1; i < LAYER_COUNT; i++) {
+		if (w[i] > w[best]) {
+			best = i;
+		}
+	}
+	vec3 c = vec3(0.5, 0.5, float(best));
+	GroundSurface g;
+	g.albedo = textureLod(albedo_height, c, 16.0).rgb * layer_tint[best];
+	g.n = vec3(0.0, 0.0, 1.0);
+	g.rough_ao = textureLod(normal_rough_ao, c, 16.0).ba;
+	g.crop_cover = 0.0;
+	g.parcel_keep = 0.0;
+	return g;
+}
+
 void fragment() {
 	vec2 xz = world_pos.xz;
 	vec3 dpx = dFdx(world_pos);
@@ -150,6 +190,8 @@ void fragment() {
 	// The far macro texture: this pixel's chunk slot and its share (explicit gradients from the
 	// position's derivatives: no seam where the slot changes at a chunk border).
 	float share = 0.0;
+	bool macro_baked = false;
+	bool macro_far = false;
 	vec3 macro_uv = vec3(0.0);
 	vec2 macro_dx = vec2(0.0);
 	vec2 macro_dy = vec2(0.0);
@@ -160,24 +202,42 @@ void fragment() {
 		if (all(greaterThanEqual(ci, ivec2(0))) && all(lessThan(ci, counts))) {
 			int slot = int(texelFetch(macro_slots, ci, 0).r * 255.0 + 0.5) - 1;
 			if (slot >= 0) {
+				macro_baked = true;
 				share = macro_share(view_distance * metres_per_unit, value_noise(xz * macro_band.w));
-				float scale = macro_frame.z * macro_layout.y * macro_layout.z;
-				macro_uv = vec3((macro_layout.x + (cf - vec2(ci)) * macro_layout.y) * macro_layout.z, float(slot));
+				// The same share for both tiers: no seam where the texel tier changes.
+				macro_far = slot >= macro_far_first;
+				vec4 tier_layout = macro_far ? macro_layout_far : macro_layout;
+				float layer = float(macro_far ? slot - macro_far_first : slot);
+				float scale = macro_frame.z * tier_layout.y * tier_layout.z;
+				macro_uv = vec3((tier_layout.x + (cf - vec2(ci)) * tier_layout.y) * tier_layout.z, layer);
 				macro_dx = dpx.xz * scale;
 				macro_dy = dpy.xz * scale;
 			}
 		}
 	}
+	// The water field, read once here (the lake bed decides the ground's path) and below.
+	vec2 fuv = (xz - water_field_rect.xy) / water_field_rect.zw;
+	float d_lake = water_field_range;
+	// Metres per pixel along the longer screen axis.
+	float px_m = max(length(dpx.xz), length(dpy.xz)) / max(water_units_per_m, 1e-6);
+	bool bed = false;
+	if (water_field_on) {
+		d_lake = (texture(water_lake, fuv).r - 0.5) * 2.0 * water_field_range;
+		bed = bed_inset_m >= 0.0 && d_lake < -(max(0.5 * px_m, 0.1) + bed_inset_m);
+	}
+	if (bed && macro_baked) {
+		share = 1.0;
+	}
 	GroundSurface ground;
-	if (share < 1.0) {
+	if (bed && !macro_baked) {
+		ground = bed_surface(weights_a, weights_b);
+	} else if (share < 1.0) {
 		ground = ground_surface(
 				world_pos, wn, dpx, dpy, weights_a, weights_b, view_distance, satellite, VIEW_MATRIX,
 				TANGENT, BINORMAL, NORMAL);
 	}
 	if (share > 0.0) {
-		GroundSurface baked = macro_surface(
-				textureGrad(macro_albedo, macro_uv, macro_dx, macro_dy),
-				textureGrad(macro_normal, macro_uv, macro_dx, macro_dy));
+		GroundSurface baked = macro_read(macro_far, macro_uv, macro_dx, macro_dy);
 		if (share >= 1.0) {
 			ground = baked;
 		} else {
@@ -191,7 +251,9 @@ void fragment() {
 	vec3 albedo = ground.albedo;
 	vec3 n = ground.n;
 	vec2 rough_ao = ground.rough_ao;
-	ground_detail(xz, dpx, dpy, view_distance, albedo, n);
+	if (!bed) {
+		ground_detail(xz, dpx, dpy, view_distance, albedo, n);
+	}
 	// Satellite colour, then the far grass tone (pixel footprint = length(fwidth(xz)) in metres).
 	float foot_m = length(abs(dpx.xz) + abs(dpy.xz)) * metres_per_unit;
 	albedo = ground_tone(
@@ -222,11 +284,8 @@ void fragment() {
 	float water_cover = 0.0;
 	vec3 water_sky = vec3(0.0);
 	if (water_field_on) {
-		vec2 fuv = (xz - water_field_rect.xy) / water_field_rect.zw;
 		float d_river = (texture(water_river, fuv).r - 0.5) * 2.0 * water_field_range;
-		float d_lake = (texture(water_lake, fuv).r - 0.5) * 2.0 * water_field_range;
-		// Metres per pixel along the longer screen axis: the river is at least 1.5 px wide.
-		float px_m = max(length(dpx.xz), length(dpy.xz)) / water_units_per_m;
+		// The river is at least 1.5 px wide.
 		float half_px = 0.75 * px_m;
 		// Only where the drawn ground lies at the river's level (a texel with no level paints).
 		float ground_m = (world_pos.y - water_vertical.y) / water_vertical.x;

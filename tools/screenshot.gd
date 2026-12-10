@@ -165,6 +165,9 @@ func _process(_delta: float) -> bool:
 		if OS.get_environment("SCREENSHOT_FREEZE_CLOUDS") != "":
 			# Strict before / after compares: the cloud shadows stop where they are.
 			RenderingServer.global_shader_parameter_set(&"cloud_speed", 0.0)
+		if OS.get_environment("SCREENSHOT_FREEZE_WIND") != "":
+			# TASK-242: no sway either (vegetation stands still for tile compares).
+			RenderingServer.global_shader_parameter_set(&"wind_strength", 0.0)
 		var wreck_unit := OS.get_environment("SCREENSHOT_WRECK")
 		if wreck_unit.is_valid_int():  # early, so the smoke has the other frames to rise
 			_battle.call("debug_wreck_demo", wreck_unit.to_int())

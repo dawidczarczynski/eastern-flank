@@ -7,11 +7,13 @@ extends RefCounted
 ## (with tools/perf.sh: the frame cost of bakes in play). TERRAIN_MACRO_VERIFY=1 bakes one chunk
 ## again with a probe texel and reads the slot back from the GPU: prints "Terrain macro verify
 ## (slot N): albedo probe error …, mip error …" (the bake's coding and mipmaps; needs ~30 frames,
-## e.g. --frames=60).
+## e.g. --frames=60). TERRAIN_CHEAP_OFF=bed (TASK-242) switches the lake bed path of the drawn
+## ground off (before / after runs).
 
 const BAND_ENV := "TERRAIN_MACRO_BAND_M"
 const REBAKE_ENV := "TERRAIN_MACRO_REBAKE"
 const VERIFY_ENV := "TERRAIN_MACRO_VERIFY"
+const CHEAP_OFF_ENV := "TERRAIN_CHEAP_OFF"
 ## The probe texel's values (bake shader probe_value).
 const PROBE := Color(0.25, 0.5, 0.75, 0.6)
 ## Frames after the probe bake settled before the read-back.
@@ -33,6 +35,8 @@ static func start(battle: Node) -> void:
 	var macro: TerrainMacro = battle.call("debug_terrain_macro")
 	if macro == null:
 		return
+	if OS.get_environment(CHEAP_OFF_ENV).split(",").has("bed"):
+		macro.ground_material().set_shader_parameter(&"bed_inset_m", -1.0)
 	var band := OS.get_environment(BAND_ENV).split(",")
 	if band.size() == 2 and band[0].is_valid_float() and band[1].is_valid_float():
 		macro.set_band(Vector2(band[0].to_float(), band[1].to_float()))

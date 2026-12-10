@@ -615,6 +615,7 @@ func _terrain_material() -> ShaderMaterial:
 		SatelliteColour.apply(_ground_material, satellite)
 		TerrainGround.set_grass_tone(_ground_material)
 		TerrainGround.set_water(_ground_material, _surface.water)
+		TerrainGround.set_cheap_ground(_ground_material, quality)
 	return _ground_material
 
 

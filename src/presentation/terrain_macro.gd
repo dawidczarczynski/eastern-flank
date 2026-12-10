@@ -7,7 +7,9 @@ extends RefCounted
 ##
 ## A fine terrain chunk (TerrainChunks; its plan carries the bake mesh: the chunk and one cell
 ## around it) gets a slot of two RGBA8 texture arrays (albedo + crop cover code, tangent normal +
-## roughness / AO; mipmapped) as TerrainMacroSlots hands them out, nearest first. Its bake: the
+## roughness / AO; mipmapped) as TerrainMacroSlots hands them out, nearest first. The slots come
+## in texel tiers (TASK-242, `terrain_macro_texel_m`: e.g. 2 m for the nearest chunks, 4 m for the
+## rest, a pair of arrays per tier), so every chunk of the map fits the VRAM budget. Its bake: the
 ## bake mesh drawn from straight above by an orthographic camera into two SubViewports (one per
 ## array) with assets/shaders/terrain_macro_bake.gdshader, which runs ground_surface – the code the
 ## drawn ground runs, not a copy. A bake pair renders one strip of `terrain_macro_strip_texels`
@@ -57,6 +59,8 @@ const VIEWPORT_BYTES_PER_TEXEL := 24
 ## The crop cover code's middle (terrain.gdshader MACRO_COVER_MID).
 const COVER_MID := 128.0 / 255.0
 const MIPS_GROUP := 8
+## Texel tiers the terrain shader reads (macro_albedo / _far).
+const MAX_TIERS := 2
 
 var root := Node.new()
 ## Behind the loading screen (ChunkManager.loading, or held by the battle's load until the bakes
@@ -70,11 +74,13 @@ var _bake_material: ShaderMaterial
 var _bake_names: Array[StringName] = []
 var _slots: TerrainMacroSlots
 var _counts := Vector2i.ZERO
-var _inner := 1
-var _size := 1
+## Per texel tier (nearest first): texels of a chunk side, of a slot side, mip levels and world
+## units per texel. The bake viewports are as wide as tier 0's slot.
+var _inner: Array[int] = []
+var _size: Array[int] = []
+var _mips: Array[int] = []
+var _texel_units: Array[float] = []
 var _rows := 1
-var _mips := 1
-var _texel_units := 1.0
 var _band_m := Vector2(1e9, 2e9)
 var _phase := 0.0
 ## Each pair: {"root", "viewports", "meshes", "cameras", "job" ({} when idle), "strip" (the strip
@@ -85,9 +91,10 @@ var _retiring := false
 var _table_image: Image
 var _table: ImageTexture
 var _table_dirty := false
-## GPU state, written on the render thread.
-var _albedo := RID()
-var _normal := RID()
+## GPU state, written on the render thread: per tier its two arrays (invalid for a tier without
+## slots).
+var _albedo: Array[RID] = []
+var _normal: Array[RID] = []
 var _mip_shader := RID()
 var _mip_pipeline := RID()
 var _gpu_done := false
@@ -181,6 +188,37 @@ static func layout(chunk_m: float, texel_m: float) -> Vector2i:
 	return TerrainMacroSlots.slot_texels(chunk_m, texel_m, BORDER_TEXELS)
 
 
+## The texel tiers of `quality` (GraphicsQuality.features): metres a texel per tier, nearest first
+## (one or two tiers; the terrain shader reads two pairs of arrays).
+static func tier_texels(quality: Dictionary) -> Array[float]:
+	var tiers: Array[float] = []
+	var value: Variant = quality["terrain_macro_texel_m"]
+	if value is float or value is int:
+		tiers.append(float(value))
+	else:
+		for metres: float in value:
+			tiers.append(metres)
+	return tiers.slice(0, MAX_TIERS)
+
+
+## Slots per tier for a map of `chunks` chunks under `quality`: the nearest tiers want
+## `terrain_macro_tier_slots`, the last tier the rest; the budget (`terrain_macro_vram_mb`, with the
+## loading's bake pairs) gives fewer near slots when that does not fit
+## (TerrainMacroSlots.tier_capacities).
+static func tier_capacities(quality: Dictionary, chunk_m: float, chunks: int) -> Array[int]:
+	var sizes: Array[int] = []
+	for metres in tier_texels(quality):
+		sizes.append(layout(chunk_m, metres).y)
+	var near: Array[int] = []
+	for count: int in quality.get("terrain_macro_tier_slots", []):
+		near.append(count)
+	var rows := clampi(int(quality["terrain_macro_strip_texels"]), 1, sizes[0])
+	var budget := float(quality["terrain_macro_vram_mb"]) * 1048576.0
+	return TerrainMacroSlots.tier_capacities(
+		budget, sizes, near, chunks, pair_bytes(sizes[0], rows) * LOAD_PAIRS
+	)
+
+
 ## VRAM of one bake pair (two viewports) of `size` x `rows` texels (estimate).
 static func pair_bytes(size: int, rows: int) -> int:
 	return 2 * size * rows * VIEWPORT_BYTES_PER_TEXEL
@@ -205,22 +243,20 @@ func start(
 	_terrain = terrain
 	_material = material
 	var chunk_m := TerrainLattice.CHUNK_SIZE * MapScale.metres_per_unit
-	var texels := layout(chunk_m, float(quality["terrain_macro_texel_m"]))
-	_inner = texels.x
-	_size = texels.y
-	_rows = clampi(int(quality["terrain_macro_strip_texels"]), 1, _size)
-	_mips = TerrainMacroSlots.mip_count(_size)
-	_texel_units = TerrainLattice.CHUNK_SIZE / _inner
-	var budget := float(quality["terrain_macro_vram_mb"]) * 1024.0 * 1024.0
+	for metres in tier_texels(quality):
+		var texels := layout(chunk_m, metres)
+		_inner.append(texels.x)
+		_size.append(texels.y)
+		_mips.append(TerrainMacroSlots.mip_count(texels.y))
+		_texel_units.append(TerrainLattice.CHUNK_SIZE / texels.x)
+	_rows = clampi(int(quality["terrain_macro_strip_texels"]), 1, _size[0])
+	_counts = terrain.lattice.chunk_counts()
 	# The loading's pairs count: the budget holds at the peak.
-	_slots = TerrainMacroSlots.new(
-		TerrainMacroSlots.capacity_for(budget, _size, pair_bytes(_size, _rows) * LOAD_PAIRS)
-	)
+	_slots = TerrainMacroSlots.new(tier_capacities(quality, chunk_m, _counts.x * _counts.y))
 	if _slots.capacity == 0:
 		return false
 	_band_m = quality["terrain_macro_band_m"]
 	_phase = float(quality["terrain_macro_phase"])
-	_counts = terrain.lattice.chunk_counts()
 	root.name = "TerrainMacro"
 	_bake_material = ShaderMaterial.new()
 	_bake_material.shader = BAKE_SHADER
@@ -296,14 +332,17 @@ func process(target: Vector2) -> void:
 		var strip: int = pair["strip"]
 		var row := strip * _rows
 		var viewports: Array = pair["viewports"]
-		var last := strip + 1 >= strip_count(_size, _rows)
+		var tier := _slots.tier_of(slot)
+		var size := _size[tier]
+		var last := strip + 1 >= strip_count(size, _rows)
 		RenderingServer.call_on_render_thread(
 			_ingest.bind(
 				(viewports[0] as SubViewport).get_texture().get_rid(),
 				(viewports[1] as SubViewport).get_texture().get_rid(),
-				slot,
+				tier,
+				_slots.layer_of(slot),
 				row,
-				mini(_rows, _size - row),
+				mini(_rows, size - row),
 				last
 			)
 		)
@@ -400,21 +439,27 @@ func stats() -> Dictionary:
 	var vram_now := RenderingServer.get_rendering_info(
 		RenderingServer.RENDERING_INFO_VIDEO_MEM_USED
 	)
-	var arrays := TerrainMacroSlots.slot_bytes(_size) * _slots.capacity
+	var arrays := TerrainMacroSlots.tiers_bytes(_size, _slots.tier_capacity)
+	var texel_m: Array[float] = []
+	var per_tier: Array[int] = []
+	for t in _size.size():
+		texel_m.append(snappedf(_texel_units[t] * MapScale.metres_per_unit, 0.01))
+		per_tier.append(_slots.drawn_in_tier(t))
 	return {
 		"on": _gpu_ok,
 		"slot_px": _size,
 		"strip_px": _rows,
-		"texel_m": _texel_units * MapScale.metres_per_unit,
-		"slots": _slots.capacity,
+		"texel_m": texel_m,
+		"slots": _slots.tier_capacity,
 		"baked": _slots.baked_count(),
+		"baked_per_tier": per_tier,
 		"pending": _slots.pending_count(),
 		"bakes": _bakes,
 		"copy_ms_avg": _mean(_copy_ms),
 		"mips_ms_avg": _mean(_mips_ms),
 		"arrays_mb": arrays / 1048576.0,
-		"pairs_mb": pair_bytes(_size, _rows) * _pairs.size() / 1048576.0,
-		"peak_mb": (arrays + pair_bytes(_size, _rows) * LOAD_PAIRS) / 1048576.0,
+		"pairs_mb": pair_bytes(_size[0], _rows) * _pairs.size() / 1048576.0,
+		"peak_mb": (arrays + pair_bytes(_size[0], _rows) * LOAD_PAIRS) / 1048576.0,
 		"video_mem_mb": vram_now / 1048576.0,
 	}
 
@@ -432,6 +477,11 @@ func bake_material() -> ShaderMaterial:
 	return _bake_material
 
 
+## The drawn ground's material (TERRAIN_CHEAP_OFF switches its cheap paths off).
+func ground_material() -> ShaderMaterial:
+	return _material
+
+
 func set_band(band_m: Vector2) -> void:
 	_band_m = band_m
 	if _bound:
@@ -445,7 +495,14 @@ func rebake_one() -> void:
 
 func debug_gpu() -> Dictionary:
 	var slot := _slots.slot_of(_first_baked()) if _slots != null else -1
-	return {"albedo": _albedo, "normal": _normal, "size": _size, "slot": slot}
+	var tier := maxi(_slots.tier_of(slot), 0) if _slots != null else 0
+	var layer := _slots.layer_of(slot) if slot >= 0 else -1
+	return {
+		"albedo": _albedo[tier] if tier < _albedo.size() else RID(),
+		"normal": _normal[tier] if tier < _normal.size() else RID(),
+		"size": _size[tier] if tier < _size.size() else 1,
+		"slot": layer,
+	}
 
 
 func _first_baked() -> Vector2i:
@@ -466,7 +523,7 @@ func _make_pair() -> Dictionary:
 	for part in 2:
 		var viewport := SubViewport.new()
 		viewport.name = "Albedo" if part == 0 else "Normal"
-		viewport.size = Vector2i(_size, _rows)
+		viewport.size = Vector2i(_size[0], _rows)
 		viewport.world_3d = World3D.new()
 		viewport.world_3d.environment = _bake_environment()
 		viewport.transparent_bg = true
@@ -483,7 +540,6 @@ func _make_pair() -> Dictionary:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		# The width is the slot; the height follows the strip (rows texels).
 		camera.keep_aspect = Camera3D.KEEP_WIDTH
-		camera.size = _size * _texel_units
 		camera.near = 1.0
 		camera.far = CAMERA_HEIGHT * 2.0
 		camera.current = true
@@ -543,21 +599,27 @@ func _start_bake(pair: Dictionary, job: Dictionary) -> void:
 	for instance: MeshInstance3D in pair["meshes"]:
 		instance.mesh = mesh
 	pair["centre"] = corner + Vector2.ONE * TerrainLattice.CHUNK_SIZE * 0.5
+	pair["tier"] = _slots.tier_of(int(job["slot"]))
 	pair["job"] = job
 	pair["strip"] = 0
 	_draw_strip(pair)
 
 
 ## Points both cameras of `pair` at its current strip (rows strip * _rows ...) of the slot and
-## asks for one render.
+## asks for one render. A coarser tier's slot is narrower than the viewport: it fills the
+## viewport's first columns (the rest stays clear and is not copied).
 func _draw_strip(pair: Dictionary) -> void:
 	var centre: Vector2 = pair["centre"]
-	var top := centre.y - _size * 0.5 * _texel_units
-	var z := top + (int(pair["strip"]) * _rows + _rows * 0.5) * _texel_units
+	var tier: int = pair.get("tier", 0)
+	var texel := _texel_units[tier]
+	var top := centre.y - _size[tier] * 0.5 * texel
+	var z := top + (int(pair["strip"]) * _rows + _rows * 0.5) * texel
+	var x := centre.x - _size[tier] * 0.5 * texel + _size[0] * 0.5 * texel
 	# Looking straight down; image rows run along +z, columns along +x.
 	var basis := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 	for camera: Camera3D in pair["cameras"]:
-		camera.transform = Transform3D(basis, Vector3(centre.x, CAMERA_HEIGHT, z))
+		camera.size = _size[0] * texel
+		camera.transform = Transform3D(basis, Vector3(x, CAMERA_HEIGHT, z))
 	for viewport: SubViewport in pair["viewports"]:
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	pair["frame"] = Engine.get_frames_drawn()
@@ -566,19 +628,30 @@ func _draw_strip(pair: Dictionary) -> void:
 ## Main thread, once the arrays exist: the ground material reads them.
 func _bind() -> void:
 	_bound = true
-	for rid in [_albedo, _normal]:
-		var wrapper := Texture2DArrayRD.new()
-		wrapper.texture_rd_rid = rid
-		_wrappers.append(wrapper)
+	_wrappers.clear()
+	var names := [
+		[&"macro_albedo", &"macro_normal", &"macro_layout"],
+		[&"macro_albedo_far", &"macro_normal_far", &"macro_layout_far"],
+	]
+	for t in _size.size():
+		for k in 2:
+			var rid: RID = _albedo[t] if k == 0 else _normal[t]
+			var wrapper: Texture2DArrayRD = null
+			if rid.is_valid():
+				wrapper = Texture2DArrayRD.new()
+				wrapper.texture_rd_rid = rid
+				_wrappers.append(wrapper)
+			_material.set_shader_parameter(names[t][k], wrapper)
+		_material.set_shader_parameter(
+			names[t][2], Vector4(BORDER_TEXELS, _inner[t], 1.0 / _size[t], 0.0)
+		)
 	var origin := _terrain.lattice.origin
-	_material.set_shader_parameter(&"macro_albedo", _wrappers[0])
-	_material.set_shader_parameter(&"macro_normal", _wrappers[1])
+	# Slots from this number on are the far tier's (TerrainMacroSlots: tier 0's slots first).
+	var far_first := _slots.tier_capacity[0] if _size.size() > 1 else TerrainMacroSlots.MAX_SLOTS
+	_material.set_shader_parameter(&"macro_far_first", far_first)
 	_material.set_shader_parameter(&"macro_slots", _table)
 	_material.set_shader_parameter(
 		&"macro_frame", Vector4(origin.x, origin.y, 1.0 / TerrainLattice.CHUNK_SIZE, 0.0)
-	)
-	_material.set_shader_parameter(
-		&"macro_layout", Vector4(BORDER_TEXELS, _inner, 1.0 / _size, 0.0)
 	)
 	_material.set_shader_parameter(
 		&"macro_band",
@@ -610,73 +683,87 @@ func _make_gpu() -> bool:
 		push_error("TerrainMacro: the mipmap shader could not be created")
 		return false
 	_mip_pipeline = rd.compute_pipeline_create(_mip_shader)
-	var format := RDTextureFormat.new()
-	format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
-	format.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
-	format.width = _size
-	format.height = _size
-	format.array_layers = _slots.capacity
-	format.mipmaps = _mips
-	format.usage_bits = (
-		RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
-		| RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
-		| RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
-		| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
-	)
-	_albedo = rd.texture_create(format, RDTextureView.new())
-	_normal = rd.texture_create(format, RDTextureView.new())
-	if not _albedo.is_valid() or not _normal.is_valid() or not _mip_pipeline.is_valid():
-		push_error("TerrainMacro: no %d x %d x %d slot arrays" % [_size, _size, _slots.capacity])
-		_free_gpu(_albedo, _normal, _mip_shader)
-		_albedo = RID()
-		_normal = RID()
+	var ok := _mip_pipeline.is_valid()
+	for t in _size.size():
+		var layers := _slots.tier_capacity[t]
+		var albedo := RID()
+		var normal := RID()
+		if layers > 0 and ok:
+			var format := RDTextureFormat.new()
+			format.texture_type = RenderingDevice.TEXTURE_TYPE_2D_ARRAY
+			format.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM
+			format.width = _size[t]
+			format.height = _size[t]
+			format.array_layers = layers
+			format.mipmaps = _mips[t]
+			format.usage_bits = (
+				RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
+				| RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
+				| RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT
+				| RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+			)
+			albedo = rd.texture_create(format, RDTextureView.new())
+			normal = rd.texture_create(format, RDTextureView.new())
+			if albedo.is_valid() and normal.is_valid():
+				# Transparent black until a slot is baked (never sampled before: the table says so).
+				rd.texture_clear(albedo, Color(0, 0, 0, 0), 0, _mips[t], 0, layers)
+				rd.texture_clear(normal, Color(0.5, 0.5, 1, 1), 0, _mips[t], 0, layers)
+			else:
+				push_error(
+					"TerrainMacro: no %d x %d x %d slot arrays" % [_size[t], _size[t], layers]
+				)
+				ok = false
+		_albedo.append(albedo)
+		_normal.append(normal)
+	if not ok:
+		_free_gpu(_albedo + _normal + [_mip_shader])
+		_albedo.clear()
+		_normal.clear()
 		_mip_shader = RID()
 		return false
-	# Transparent black until a slot is baked (never sampled before: the table says so).
-	rd.texture_clear(_albedo, Color(0, 0, 0, 0), 0, _mips, 0, _slots.capacity)
-	rd.texture_clear(_normal, Color(0.5, 0.5, 1, 1), 0, _mips, 0, _slots.capacity)
 	return true
 
 
-## Render thread: copies the strip of the two bake viewports into rows `row` .. `row + rows` of
-## `slot`; after the `last` strip builds the slot's mipmaps.
+## Render thread: copies the strip of the two bake viewports (its first columns: the tier's slot
+## width) into rows `row` .. `row + rows` of layer `layer` of tier `tier`'s arrays; after the
+## `last` strip builds the slot's mipmaps.
 func _ingest(
-	albedo_texture: RID, normal_texture: RID, slot: int, row: int, rows: int, last: bool
+	albedo_texture: RID, normal_texture: RID, tier: int, layer: int, row: int, rows: int, last: bool
 ) -> void:
 	var started := Time.get_ticks_usec()
 	var rd := RenderingServer.get_rendering_device()
-	if rd == null or not _albedo.is_valid():
+	if rd == null or tier >= _albedo.size() or not _albedo[tier].is_valid():
 		return
 	var pairs := [
-		[RenderingServer.texture_get_rd_texture(albedo_texture), _albedo, 1],
-		[RenderingServer.texture_get_rd_texture(normal_texture), _normal, 0],
+		[RenderingServer.texture_get_rd_texture(albedo_texture), _albedo[tier], 1],
+		[RenderingServer.texture_get_rd_texture(normal_texture), _normal[tier], 0],
 	]
-	var size := Vector3(_size, rows, 1)
+	var size := Vector3(_size[tier], rows, 1)
 	for entry in pairs:
 		var source: RID = entry[0]
 		if not source.is_valid():
 			push_error("TerrainMacro: no viewport texture")
 			return
-		rd.texture_copy(source, entry[1], Vector3.ZERO, Vector3(0, row, 0), size, 0, 0, 0, slot)
+		rd.texture_copy(source, entry[1], Vector3.ZERO, Vector3(0, row, 0), size, 0, 0, 0, layer)
 	_copy_ms.append((Time.get_ticks_usec() - started) / 1000.0)
 	if last:
-		_build_mips(rd, pairs, slot)
+		_build_mips(rd, pairs, tier, layer)
 
 
-func _build_mips(rd: RenderingDevice, pairs: Array, slot: int) -> void:
+func _build_mips(rd: RenderingDevice, pairs: Array, tier: int, layer: int) -> void:
 	var started := Time.get_ticks_usec()
 	var slices: Array[RID] = []
 	for entry in pairs:
 		var array: RID = entry[1]
 		var below := rd.texture_create_shared_from_slice(
-			RDTextureView.new(), array, slot, 0, 1, RenderingDevice.TEXTURE_SLICE_2D
+			RDTextureView.new(), array, layer, 0, 1, RenderingDevice.TEXTURE_SLICE_2D
 		)
 		slices.append(below)
-		var side := _size
-		for level in range(1, _mips):
+		var side := _size[tier]
+		for level in range(1, _mips[tier]):
 			var next_side := maxi(side / 2, 1)
 			var above := rd.texture_create_shared_from_slice(
-				RDTextureView.new(), array, slot, level, 1, RenderingDevice.TEXTURE_SLICE_2D
+				RDTextureView.new(), array, layer, level, 1, RenderingDevice.TEXTURE_SLICE_2D
 			)
 			slices.append(above)
 			_dispatch_mip(rd, below, above, side, next_side, int(entry[2]))
@@ -721,8 +808,8 @@ func free_all() -> void:
 		_tree().process_frame.disconnect(_on_frame)
 	if _material != null:
 		_material.set_shader_parameter(&"macro_on", false)
-		_material.set_shader_parameter(&"macro_albedo", null)
-		_material.set_shader_parameter(&"macro_normal", null)
+		for name in [&"macro_albedo", &"macro_normal", &"macro_albedo_far", &"macro_normal_far"]:
+			_material.set_shader_parameter(name, null)
 	if _terrain != null:
 		_terrain.bake_border = 0
 		_terrain.on_fine_built = Callable()
@@ -730,13 +817,16 @@ func free_all() -> void:
 	for pair in _pairs:
 		(pair["root"] as Node).queue_free()
 	_pairs.clear()
-	if _albedo.is_valid() or _normal.is_valid():
+	var rids: Array[RID] = []
+	rids.append_array(_albedo)
+	rids.append_array(_normal)
+	rids.append(_mip_shader)
+	if not _albedo.is_empty():
 		RenderingServer.frame_post_draw.connect(
-			_free_after_frame.bind(_albedo, _normal, _mip_shader, _wrappers.duplicate()),
-			CONNECT_ONE_SHOT
+			_free_after_frame.bind(rids, _wrappers.duplicate()), CONNECT_ONE_SHOT
 		)
-	_albedo = RID()
-	_normal = RID()
+	_albedo.clear()
+	_normal.clear()
 	_mip_shader = RID()
 	_wrappers.clear()
 	_slots = null
@@ -745,17 +835,15 @@ func free_all() -> void:
 	_bound = false
 
 
-static func _free_after_frame(
-	albedo: RID, normal: RID, shader: RID, wrappers: Array[Texture2DArrayRD]
-) -> void:
+static func _free_after_frame(rids: Array[RID], wrappers: Array[Texture2DArrayRD]) -> void:
 	wrappers.clear()
-	RenderingServer.call_on_render_thread(_free_gpu.bind(albedo, normal, shader))
+	RenderingServer.call_on_render_thread(_free_gpu.bind(rids))
 
 
-static func _free_gpu(albedo: RID, normal: RID, shader: RID) -> void:
+static func _free_gpu(rids: Array) -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null:
 		return
-	for rid in [albedo, normal, shader]:
-		if (rid as RID).is_valid():
+	for rid: RID in rids:
+		if rid.is_valid():
 			rd.free_rid(rid)

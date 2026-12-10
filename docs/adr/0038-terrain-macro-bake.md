@@ -34,3 +34,11 @@ ADR 0036 decision 5: beyond ~500 m the terrain reads a per-chunk macro texture b
 - (−) Strips make the loading's bakes take ~40 frames (~0.65 s) instead of ~17.
 - (−) The fine ring is the macro ring: a chunk can only be baked while its fine mesh is built (6 km on Suwałki, beyond the 32 nearest anyway).
 - (−) `parcel_keep` and `crop_cover` share one 8-bit code; a parcel edge between a real and a procedural parcel blends the codes over one texel.
+
+## Amendment (TASK-242, 2026-12-10): texel tiers
+
+- The slots come in texel tiers (`terrain_macro_texel_m`: 2 m, 4 m), a pair of arrays per tier. `TerrainMacroSlots.tier_capacities` gives the nearest tier `terrain_macro_tier_slots` and the last tier every other chunk of the map; when that does not fit the budget the near tier gives up slots first (Suwałki: 21 at 2 m + 42 at 4 m = all 63 chunks, 127.1 MB at the loading peak). Slot numbers are global (the near tier's first), so the R8 table stays; `terrain.gdshader` picks the far arrays from `macro_far_first` on. The share of the hand-over band does not depend on the tier.
+- A coarser tier's bake renders into the first columns of the same strip viewports (camera width = viewport width x the tier's texel), so no second set of bake viewports exists.
+- A chunk moving to a nearer tier keeps drawing from its old slot until the new bake finished; a chunk evicted from the near tier runs the full material until its far bake lands.
+- The far half of the map no longer runs the full material. The near ground (< ~300 m at `mid`) remains the terrain's main cost; see TASK-242's notes.
+

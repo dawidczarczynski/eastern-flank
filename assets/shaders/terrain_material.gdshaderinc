@@ -616,12 +616,18 @@ GroundSurface ground_surface(
 			if (detail_k > 0.0 && grain.y > 0.0 && across_px < row_fade.y * row.x) {
 				row_across += cm_row_jitter(along, across, row.x, grain.y * detail_k);
 			}
-			float t = row_across / row.x;
 			float ft = across_px / row.x;
-			float dist = abs(fract(t) - 0.5) * 2.0;
-			float edge = clamp(ft * 2.0, 0.03, 0.5);
-			float plant = 1.0 - smoothstep(row.y - edge, row.y + edge, dist);
-			plant = mix(plant, row.y, smoothstep(row_fade.x, row_fade.y, ft));
+			// Rows under a pixel (row_fade) or beyond row_distance_m are their mean: not evaluated
+			// (TASK-242, the same result).
+			float plant = row.y;
+			bool rows_show = ft < row_fade.y && (!crop_true || view_m < row_distance_m.y);
+			if (rows_show) {
+				float t = row_across / row.x;
+				float dist = abs(fract(t) - 0.5) * 2.0;
+				float edge = clamp(ft * 2.0, 0.03, 0.5);
+				plant = 1.0 - smoothstep(row.y - edge, row.y + edge, dist);
+				plant = mix(plant, row.y, smoothstep(row_fade.x, row_fade.y, ft));
+			}
 			vec3 plant_colour = crop_plant[kind];
 			vec3 furrow_colour = crop_furrow[kind];
 			if (crop_true) {
@@ -744,7 +750,10 @@ GroundSurface ground_surface(
 				// the ground layers' normal on the parcel; the parcel's roughness / AO.
 				vec2 n_dir = vec2(-row_dir.y, row_dir.x);
 				float row_k = 1.0 - smoothstep(row_distance_m.x, row_distance_m.y, view_m);
-				float slope = cm_row_slope(row_across, row.x, relief.y, relief.z, across_px / row.x, row_fade) * row_k;
+				float slope = 0.0;
+				if (row_k > 0.0 && ft < row_fade.y) {
+					slope = cm_row_slope(row_across, row.x, relief.y, relief.z, ft, row_fade) * row_k;
+				}
 				vec2 scan_lean = (scan.tilt.x * row_dir + scan.tilt.y * n_dir) * relief.x;
 				// World (x, z) leans -> the planar tangent frame (x, -z).
 				vec2 proc_t = -slope * vec2(n_dir.x, -n_dir.y);

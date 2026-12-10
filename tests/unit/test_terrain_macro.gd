@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## The far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038): the slot
 ## bookkeeping, the hand-over band, the codes and the mipmap twin, the bake mesh, the data and the
@@ -43,11 +44,137 @@ func test_the_slots_fit_the_vram_budget_with_the_loading_bake_pairs() -> void:
 	assert_eq(TerrainMacro.strip_count(593, 593), 1)
 	# The peak: the slots and the loading's pairs together.
 	var reserved := TerrainMacro.pair_bytes(size, rows) * TerrainMacro.LOAD_PAIRS
-	var capacity := TerrainMacroSlots.capacity_for(budget, size, reserved)
+	var one: Array[int] = [size]
+	var capacity := TerrainMacroSlots.tier_capacities(budget, one, [], 254, reserved)[0]
 	assert_true(capacity * TerrainMacroSlots.slot_bytes(size) + reserved <= budget)
 	assert_true((capacity + 1) * TerrainMacroSlots.slot_bytes(size) + reserved > budget)
-	assert_eq(TerrainMacroSlots.capacity_for(1.0, size, 0.0), 0)
-	assert_eq(TerrainMacroSlots.capacity_for(1e12, 1, 0.0), TerrainMacroSlots.MAX_SLOTS)
+	assert_eq(TerrainMacroSlots.tier_capacities(1.0, one, [], 63, 0.0), [0] as Array[int])
+	var tiny: Array[int] = [1]
+	var most := TerrainMacroSlots.tier_capacities(1e12, tiny, [], 1000, 0.0)
+	assert_eq(most, [TerrainMacroSlots.MAX_SLOTS] as Array[int])
+
+
+func test_slot_size_and_bytes_per_texel_tier() -> void:
+	var chunk_m := 8.0 * MapScale.DEFAULT_METRES_PER_UNIT
+	var border := TerrainMacro.BORDER_TEXELS
+	var expected := {2.0: 577, 4.0: 289, 8.0: 144}
+	for metres: float in expected:
+		var texels := TerrainMacro.layout(chunk_m, metres)
+		assert_eq(texels.x, expected[metres], "inner texels at %s m" % metres)
+		assert_eq(texels.y, texels.x + 2 * border)
+	var mb := func(metres: float) -> float:
+		return TerrainMacroSlots.slot_bytes(TerrainMacro.layout(chunk_m, metres).y) / 1048576.0
+	assert_true(mb.call(2.0) > 3.5 and mb.call(2.0) < 4.0, "%.2f MB" % mb.call(2.0))
+	assert_true(mb.call(4.0) > 0.9 and mb.call(4.0) < 1.0, "%.2f MB" % mb.call(4.0))
+	assert_true(mb.call(8.0) > 0.24 and mb.call(8.0) < 0.28, "%.2f MB" % mb.call(8.0))
+
+
+func _sizes(tiers: Array) -> Array[int]:
+	var sizes: Array[int] = []
+	for metres: float in tiers:
+		sizes.append(TerrainMacro.layout(8.0 * MapScale.DEFAULT_METRES_PER_UNIT, metres).y)
+	return sizes
+
+
+func test_every_suwalki_chunk_fits_128_mb_with_a_coarser_far_tier() -> void:
+	var budget := 128.0 * 1048576.0
+	var reserved := float(TerrainMacro.pair_bytes(593, 152) * TerrainMacro.LOAD_PAIRS)
+	for far: float in [4.0, 8.0]:
+		var sizes := _sizes([2.0, far])
+		var near: Array[int] = [63]
+		var caps := TerrainMacroSlots.tier_capacities(budget, sizes, near, 63, reserved)
+		assert_eq(caps[0] + caps[1], 63, "every chunk has a slot (far %s m): %s" % [far, caps])
+		assert_true(TerrainMacroSlots.tiers_bytes(sizes, caps) + reserved <= budget)
+		# One more near slot would not fit.
+		var more: Array[int] = [caps[0] + 1, caps[1] - 1]
+		assert_true(TerrainMacroSlots.tiers_bytes(sizes, more) + reserved > budget, "%s" % [caps])
+	# The shipped data: 21 chunks at 2 m, the other 42 at 4 m.
+	var high := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
+	var shipped := TerrainMacro.tier_capacities(high, 8.0 * MapScale.DEFAULT_METRES_PER_UNIT, 63)
+	assert_eq(shipped, [21, 42] as Array[int])
+	# Capacity of one tier alone in 128 MB.
+	for entry in [[593, 32], [305, 122], [160, 254]]:
+		var alone: Array[int] = [entry[0]]
+		var caps := TerrainMacroSlots.tier_capacities(budget, alone, [], 254, reserved)
+		assert_eq(caps, [entry[1]] as Array[int], "%d texels" % entry[0])
+
+
+func test_a_tier_mix_that_does_not_fit_gives_fewer_near_slots() -> void:
+	var sizes := _sizes([2.0, 4.0])
+	var near: Array[int] = [20]
+	var fits := TerrainMacroSlots.tier_capacities(1e12, sizes, near, 63, 0.0)
+	assert_eq(fits, [20, 43] as Array[int], "as wanted when it fits")
+	for mb in [100.0, 64.0, 40.0, 10.0, 1.0]:
+		var budget: float = mb * 1048576.0
+		var caps := TerrainMacroSlots.tier_capacities(budget, sizes, near, 63, 0.0)
+		assert_true(TerrainMacroSlots.tiers_bytes(sizes, caps) <= budget, "%s MB: %s" % [mb, caps])
+		assert_true(caps[0] < 20, "fewer near slots at %s MB: %s" % [mb, caps])
+		if caps[0] > 0:
+			assert_eq(caps[0] + caps[1], 63, "the far tier takes the rest")
+	var none := TerrainMacroSlots.tier_capacities(0.0, sizes, near, 63, 0.0)
+	assert_eq(none, [0, 0] as Array[int])
+	var one: Array[int] = [593]
+	var alone := TerrainMacroSlots.tier_capacities(128.0 * 1048576.0, one, [], 63, 0.0)
+	assert_eq(alone, [35] as Array[int], "one tier: as many as fit")
+
+
+func test_a_chunk_crossing_to_the_near_tier_is_baked_again_and_frees_its_old_slot() -> void:
+	var caps: Array[int] = [1, 2]
+	var slots := TerrainMacroSlots.new(caps)
+	assert_eq(slots.capacity, 3)
+	assert_eq(slots.tier_of(0), 0)
+	assert_eq(slots.tier_of(2), 1)
+	assert_eq(slots.layer_of(2), 1, "the second layer of the far arrays")
+	for x in [1, 5, 9]:
+		slots.add(Vector2i(x, 0), null)
+	var jobs := slots.next(_distance_along_x, 3, 0.0)
+	assert_eq(jobs.size(), 3)
+	assert_eq(jobs[0]["chunk"], Vector2i(1, 0))
+	assert_eq(slots.tier_of(jobs[0]["slot"]), 0, "the nearest chunk: the near tier")
+	assert_eq(slots.tier_of(jobs[1]["slot"]), 1)
+	assert_eq(slots.tier_of(jobs[2]["slot"]), 1)
+	for job in jobs:
+		slots.finish(job["chunk"], job["slot"])
+	assert_eq(slots.drawn_in_tier(0), 1)
+	assert_eq(slots.drawn_in_tier(1), 2)
+	# The camera moves: chunk 9 is now the nearest, chunk 1 the farthest.
+	var moved := func(chunk: Vector2i) -> float: return 10.0 - chunk.x
+	var old_slot := slots.slot_of(Vector2i(9, 0))
+	var swap := slots.next(moved, 1, 2.0)
+	assert_eq(swap.size(), 1)
+	assert_eq(swap[0]["chunk"], Vector2i(9, 0))
+	assert_eq(slots.tier_of(swap[0]["slot"]), 0, "moves to the near tier")
+	assert_eq(swap[0]["evicted"], Vector2i(1, 0), "the farthest near chunk gives it up")
+	assert_eq(slots.slot_of(Vector2i(1, 0)), -1, "full material until its far bake")
+	assert_eq(slots.slot_of(Vector2i(9, 0)), old_slot, "drawn from its far slot while baking")
+	assert_eq(slots.table(Vector2i(10, 1))[9], old_slot + 1)
+	assert_true(slots.next(moved, 1, 2.0).is_empty(), "the far tier is full until the bake lands")
+	assert_true(slots.finish(Vector2i(9, 0), swap[0]["slot"]))
+	assert_eq(slots.slot_of(Vector2i(9, 0)), swap[0]["slot"])
+	var refill := slots.next(moved, 1, 2.0)
+	assert_eq(refill.size(), 1, "the old far slot is free again")
+	assert_eq(refill[0]["chunk"], Vector2i(1, 0))
+	assert_eq(refill[0]["slot"], old_slot)
+	assert_eq(refill[0]["evicted"], null)
+	var used := TerrainMacroSlots.slot_bytes(100) + 2 * TerrainMacroSlots.slot_bytes(10)
+	assert_eq(slots.used_bytes([100, 10]), used)
+
+
+func test_the_hand_over_share_is_independent_of_the_texel_tier() -> void:
+	# The share depends on the distance, the phase noise and the band only (TerrainMacro.share, the
+	# shader's twin): a 2 m and a 4 m chunk side by side hand over alike.
+	var band := Vector2(450.0, 600.0)
+	assert_eq(TerrainMacro.share(450.0, 0.5, band, 0.6), 0.0)
+	assert_eq(TerrainMacro.share(600.0, 0.5, band, 0.6), 1.0)
+	# One band for both tiers in the shader; only the texture layout is per tier.
+	var names: Array[StringName] = []
+	for entry in (load(TERRAIN) as Shader).get_shader_uniform_list():
+		names.append(StringName(entry["name"]))
+	assert_eq(names.count(&"macro_band"), 1)
+	for name in [&"macro_layout", &"macro_layout_far", &"macro_far_first", &"macro_albedo_far"]:
+		assert_true(names.has(name), "%s" % name)
+	for name in names:
+		assert_false(String(name).begins_with("macro_band_"), "no per-tier band: %s" % name)
 
 
 func test_live_chunks_get_free_slots_nearest_first() -> void:
@@ -295,7 +422,8 @@ func test_the_macro_texture_is_high_quality_data_and_true_preset_only() -> void:
 	assert_false(low["terrain_macro"], "LOW unchanged")
 	var band: Vector2 = high["terrain_macro_band_m"]
 	assert_true(band.x >= 400.0 and band.y <= 600.0 and band.x < band.y, "%s" % band)
-	assert_eq(high["terrain_macro_texel_m"], 2.0)
+	assert_eq(TerrainMacro.tier_texels(high), [2.0, 4.0] as Array[float], "near 2 m, far 4 m")
+	assert_eq(int(high["terrain_macro_tier_slots"][0]), 32)
 	assert_true(int(high["terrain_macro_strip_texels"]) < 593, "a bake spreads over frames")
 	assert_true(float(high["terrain_macro_vram_mb"]) <= 128.0)
 	assert_false(TerrainMacro.wanted(high), "not under `balanced`")
@@ -346,3 +474,29 @@ func test_in_play_bakes_start_only_once_the_camera_stands_still() -> void:
 	macro.loading = true
 	assert_true(macro._may_start(target + Vector2(5.0, 0.0)), "behind the loading screen: always")
 	macro.root.free()
+
+
+func test_the_cheap_ground_paths_are_high_and_true_preset_data() -> void:
+	var high := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
+	var low := GraphicsQuality.features(GraphicsQuality.Level.LOW)
+	assert_true(float(high["terrain_bed_inset_m"]) >= 0.0)
+	assert_true(float(low["terrain_bed_inset_m"]) < 0.0, "LOW unchanged")
+	var material := ShaderMaterial.new()
+	# Board scale: the full material everywhere, whatever the level.
+	TerrainGround.set_cheap_ground(material, high)
+	assert_eq(material.get_shader_parameter(&"bed_inset_m"), -1.0)
+	VisualScale.apply(&"true")
+	TerrainGround.set_cheap_ground(material, low)
+	assert_eq(material.get_shader_parameter(&"bed_inset_m"), -1.0, "LOW under `true`")
+	TerrainGround.set_cheap_ground(material, high)
+	assert_eq(material.get_shader_parameter(&"bed_inset_m"), high["terrain_bed_inset_m"])
+
+
+func test_the_lake_bed_path_is_the_drawn_grounds_only() -> void:
+	# The drawn ground has the switch (TerrainGround.set_cheap_ground); the bake has none.
+	var terrain := {}
+	for entry in (load(TERRAIN) as Shader).get_shader_uniform_list():
+		terrain[StringName(entry["name"])] = entry
+	assert_true(terrain.has(&"bed_inset_m"))
+	for entry in (load(BAKE) as Shader).get_shader_uniform_list():
+		assert_true(StringName(entry["name"]) != &"bed_inset_m", "the bake has no lake bed path")
