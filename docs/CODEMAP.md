@@ -288,6 +288,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `ScatterPolyline` – Items placed along a polyline (TASK-236, GPU_SCATTER_PATTERNS §8): road furniture, fence… (`scatter_polyline.gd`)
 - `SceneLoader` – Opens a heavy scene without freezing the window: the loading screen goes up at once, the (`scene_loader.gd`)
 - `Session` – The campaign across scene changes (TASK-094c, ADR 0015 §5): while a contact battle is pla… (`session.gd`)
+- `ShadowCasterRules` – Which sun-shadow cascades the heavy vegetation casters are drawn into (TASK-241, ADR 0036 (`shadow_caster_rules.gd`)
 - `ShoreField` – The shores of the lakes as a texture for the GPU-placed vegetation (TASK-223k, ADR 0033 /… (`shore_field.gd`)
 - `ShrubField` – The GPU-placed shrubs of the real-scale countryside (TASK-217a, ADR 0033; only under the… (`shrub_field.gd`)
 - `ShrubRules` – Where the shrubs of the real-scale countryside grow (TASK-217a, ADR 0033; `true` VisualSc… (`shrub_rules.gd`)

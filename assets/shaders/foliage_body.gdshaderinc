@@ -10,6 +10,10 @@
 #ifndef IMPOSTOR_BAKE
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #endif
+// The including shader names its shadow caster layer (TASK-241, shadow_caster.gdshaderinc).
+#ifdef SHADOW_CASTER_LAYER
+#include "res://assets/shaders/shadow_caster.gdshaderinc"
+#endif
 
 uniform sampler2D leaf_texture : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 leaf_color : source_color = vec3(0.3, 0.42, 0.2);
@@ -117,14 +121,22 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 #else
+	bool collapsed = false;
 #ifdef COMPACTED_TREES
 	// An unused slot of a compacted list (ForestFullTrees) has a zero basis: collapse it to a point
 	// before any colour or wind work.
-	if (dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz) < 1.0e-12) {
+	collapsed = dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz) < 1.0e-12;
+#endif
+#ifdef SHADOW_CASTER_LAYER
+	// A shadow cascade this tree's shadow cannot reach, or beyond its layer's reach at its own point
+	// of the band (INSTANCE_CUSTOM.a: the LOD phase; TASK-241).
+	collapsed = collapsed
+		|| shadow_caster_skipped(MODEL_MATRIX[3].xyz, INSTANCE_CUSTOM.a, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+#endif
+	if (collapsed) {
 		tint = vec3(0.0);
 		VERTEX = vec3(0.0);
 	} else {
-#endif
 #ifdef COMPACTED_KIND_COLOR
 	// Compacted shrubs (shrub_compacted.gdshader): the kind's colour (INSTANCE_CUSTOM.b is the
 	// kind), hue shift and value factor as the placed shrubs; no saturation change.
@@ -157,9 +169,7 @@ void vertex() {
 		// Another LOD draws this tree: collapse it to a point (no pixels).
 		VERTEX = vec3(0.0);
 	}
-#ifdef COMPACTED_TREES
 	}
-#endif
 #endif
 }
 

@@ -142,6 +142,18 @@ culling use the lattice span plus a slack for the difference.
   units are not metres on the real-scale map, and a 2-unit margin switched the test off there. The sun direction is taken once per build (the sun is fixed for
   a battle, ADR 0030). Layers without shadows (the shrub impostors) test the sphere alone. Measured at
   the `in_forest` view: the full trees from 8.1 to 3.3 ms.
+- **Which cascade a caster goes into (TASK-241).** Godot draws a big-AABB layer (a compacted list,
+  a chunk) into every cascade whose light box it touches. Include `shadow_caster.gdshaderinc`
+  (`#define SHADOW_CASTER_LAYER <global>`, a rule per layer in `GraphicsQuality`
+  `shadow_casters`, reference `ShadowCasterRules`) and call `shadow_caster_skipped` before the
+  heavy vertex work: the item collapses in a cascade its shadow cannot reach and beyond its
+  layer's reach. In the sun's (orthographic) shadow pass skip colour, normals and other
+  lighting-only work, and let the fragment do the coverage only (`impostor_coverage`: one atlas
+  fetch). Measured limits: a collapsed vertex still costs its invocation - with every forest
+  impostor collapsed at the top of `vertex()` the vertex-derived layer still cost 0.56 ms of
+  shadow pass at `in_forest`, so a vertex-derived layer's shadow cost is mostly its cell count;
+  and alpha-tested cards are fill-heavy in the sharp first cascade - handing the full trees'
+  shadows beyond 150 m to their impostor cards made `in_forest` 0.3 ms slower, not faster.
 - Cheap tests first in any shader that derives an item (hash picks before any texture read).
 - Burns / removals: a small uniform array (`MAX_BURNS`) read by both LODs and by the reference.
 

@@ -136,3 +136,10 @@ vec4 impostor_color(vec2 uv) {
 	vec3 color = (a.rgb * (1.0 - f) + b.rgb * f) / max(alpha, 1.0e-3);
 	return vec4(color * tint * exposure, alpha);
 }
+
+// The coverage of the picture at `uv` from the nearer of the two views alone (TASK-241): the sun's
+// shadow pass needs only the discard, one atlas fetch instead of two.
+float impostor_coverage(vec2 uv) {
+	float i0 = floor(view_position + 0.5);
+	return texture(atlas, vec2((mod(i0, views) + uv.x) / views, (row + uv.y) / rows)).a;
+}

@@ -13,4 +13,5 @@ uniform vec3 kind_colors[6];
 
 #define COMPACTED_TREES
 #define COMPACTED_KIND_COLOR
+#define SHADOW_CASTER_LAYER shadow_caster_shrubs
 #include "res://assets/shaders/foliage_body.gdshaderinc"

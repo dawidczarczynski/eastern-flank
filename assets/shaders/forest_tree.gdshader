@@ -8,4 +8,5 @@ render_mode cull_disabled, specular_disabled;
 // by the impostor's own hand-over band), so no LOD band is judged here.
 
 #define COMPACTED_TREES
+#define SHADOW_CASTER_LAYER shadow_caster_full_trees
 #include "res://assets/shaders/foliage_body.gdshaderinc"

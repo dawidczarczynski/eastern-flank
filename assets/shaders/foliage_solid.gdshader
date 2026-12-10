@@ -5,4 +5,5 @@ render_mode cull_back, specular_disabled;
 // the opaque pass with the depth prepass and a plain depth-only shadow pass.
 
 #define SOLID_CROWN
+#define SHADOW_CASTER_LAYER shadow_caster_map_trees
 #include "res://assets/shaders/foliage_body.gdshaderinc"

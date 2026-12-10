@@ -9,6 +9,8 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled;
 #include "res://assets/shaders/tree_impostor_view.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
+#define SHADOW_CASTER_LAYER shadow_caster_map_trees
+#include "res://assets/shaders/shadow_caster.gdshaderinc"
 
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
@@ -32,7 +34,8 @@ void vertex() {
 	basis_y = by;
 	basis_z = bz;
 	NORMAL = bz;
-	if (!impostor_in_band(distance(origin, cam), INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g, phase)) {
+	if (!impostor_in_band(distance(origin, cam), INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g, phase)
+			|| shadow_caster_skipped(origin, phase, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX)) {
 		VERTEX = origin;
 	}
 }

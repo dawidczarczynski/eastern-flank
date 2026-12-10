@@ -14,6 +14,8 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled;
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/damage_field.gdshaderinc"
+#define SHADOW_CASTER_LAYER shadow_caster_forest_impostors
+#include "res://assets/shaders/shadow_caster.gdshaderinc"
 
 // TreeSpecies.all(): pine, spruce (conifers), birch, oak, alder.
 const int FOREST_SPECIES = 5;
@@ -82,6 +84,9 @@ void vertex() {
 		// species' full band.
 		float near_cull = min(min(cull.x, full_reach), full_cap * (1.0 - band_share));
 		alive = camera_distance >= near_cull && camera_distance < cull.y && ground >= min_ground;
+		// A shadow cascade this tree's shadow cannot reach, or beyond the layer's reach (TASK-241).
+		alive = alive
+			&& !shadow_caster_skipped(origin, 0.5, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	}
 	float thin_phase = float((point_hash * FOREST_UNIT_MULTIPLIER) >> 24u) / 256.0;
 	float thin_at = thin_from * mix(1.0 - band_share, 1.0 + band_share, thin_phase);
@@ -130,10 +135,15 @@ void vertex() {
 			vec3 size = variant_sizes[species * FOREST_VARIANTS + variant];
 			float height_scale = s * (0.9 + k * 0.3);
 			row = size.z;
-			tint = tree_tint(leaf_colors[species], hue, value, saturation);
-			if (damage_state == DAMAGE_BURNT) {
-				// Charred: below tree_tint's floor, almost grey.
-				tint = mix(vec3(dot(tint, vec3(0.333))), tint, 0.25) * DAMAGE_BURNT_VALUE * 2.0;
+			// The sun's shadow pass (orthographic) needs the card and its coverage only (TASK-241):
+			// no colour, picture basis or slope lookups.
+			bool shadow_pass = PROJECTION_MATRIX[3][3] > 0.5;
+			if (!shadow_pass) {
+				tint = tree_tint(leaf_colors[species], hue, value, saturation);
+				if (damage_state == DAMAGE_BURNT) {
+					// Charred: below tree_tint's floor, almost grey.
+					tint = mix(vec3(dot(tint, vec3(0.333))), tint, 0.25) * DAMAGE_BURNT_VALUE * 2.0;
+				}
 			}
 			float view;
 			float widen = mix(
@@ -146,37 +156,46 @@ void vertex() {
 				origin, face, size.x * s * widen, size.y * height_scale, k * 6.0, UV, view
 			);
 			view_position = view;
-			// The lattice slope under the tree turns its picture's normals (slope_share).
-			float dx = lattice_height(p + vec2(height_step, 0.0)) - ground;
-			float dz = lattice_height(p + vec2(0.0, height_step)) - ground;
-			vec3 ground_normal = normalize(vec3(-dx, height_step, -dz));
-			vec3 bx;
-			vec3 by;
-			vec3 bz;
-			impostor_basis(origin, cam, ground_normal, bx, by, bz);
-			basis_x = bx;
-			basis_y = by;
-			basis_z = bz;
-			NORMAL = bz;
+			if (!shadow_pass) {
+				// The lattice slope under the tree turns its picture's normals (slope_share).
+				float dx = lattice_height(p + vec2(height_step, 0.0)) - ground;
+				float dz = lattice_height(p + vec2(0.0, height_step)) - ground;
+				vec3 ground_normal = normalize(vec3(-dx, height_step, -dz));
+				vec3 bx;
+				vec3 by;
+				vec3 bz;
+				impostor_basis(origin, cam, ground_normal, bx, by, bz);
+				basis_x = bx;
+				basis_y = by;
+				basis_z = bz;
+				NORMAL = bz;
+			}
 		}
 	}
 }
 
 void fragment() {
-	vec4 color = impostor_color(UV);
-	if (color.a < 0.5) {
-		discard;
+	if (PROJECTION_MATRIX[3][3] > 0.5) {
+		// The sun's shadow pass (orthographic): the card's coverage only (TASK-241).
+		if (impostor_coverage(UV) < 0.5) {
+			discard;
+		}
+	} else {
+		vec4 color = impostor_color(UV);
+		if (color.a < 0.5) {
+			discard;
+		}
+		vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 albedo = color.rgb * cloud_shadow_factor(world.xz);
+		vec3 normal = normalize((VIEW_MATRIX * vec4(impostor_world_normal(UV), 0.0)).xyz);
+		vec3 backlight = color.rgb * backlight_strength;
+		ALBEDO = albedo;
+		NORMAL = normal;
+		ROUGHNESS = 0.85;
+		BACKLIGHT = backlight;
+		// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
+		vec3 far_receiver = world + vec3(0.0, far_shadow_canopy_rise, 0.0);
+		float far_amount = far_shadow_amount(far_receiver, -VERTEX.z);
+		EMISSION = far_shadow_emission(far_amount, albedo, normal, VIEW, VIEW_MATRIX, 0.85, backlight);
 	}
-	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 albedo = color.rgb * cloud_shadow_factor(world.xz);
-	vec3 normal = normalize((VIEW_MATRIX * vec4(impostor_world_normal(UV), 0.0)).xyz);
-	vec3 backlight = color.rgb * backlight_strength;
-	ALBEDO = albedo;
-	NORMAL = normal;
-	ROUGHNESS = 0.85;
-	BACKLIGHT = backlight;
-	// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
-	vec3 far_receiver = world + vec3(0.0, far_shadow_canopy_rise, 0.0);
-	float far_amount = far_shadow_amount(far_receiver, -VERTEX.z);
-	EMISSION = far_shadow_emission(far_amount, albedo, normal, VIEW, VIEW_MATRIX, 0.85, backlight);
 }

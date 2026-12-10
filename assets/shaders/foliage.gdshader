@@ -5,4 +5,5 @@ render_mode cull_disabled, specular_disabled;
 // mesh into the alpha pass, where every layer of every crown is lit without the depth prepass
 // (~1.6 ms on the target GPU). The solid crowns of LOD1 / LOD2 use foliage_solid.gdshader.
 
+#define SHADOW_CASTER_LAYER shadow_caster_map_trees
 #include "res://assets/shaders/foliage_body.gdshaderinc"

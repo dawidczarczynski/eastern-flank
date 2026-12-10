@@ -255,6 +255,7 @@ func build(grid: HexGrid) -> void:
 	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
 	FarSunShadow.register_off()
+	ShadowCasterRules.register_off()
 	DamageField.register_off()
 	_chunks.reset()
 	if _macro != null:
@@ -488,7 +489,9 @@ func _follow_viewport_camera() -> void:
 	if camera != null:
 		if camera.global_position != _vegetation.camera_position:
 			set_camera_position(camera.global_position)
-		_vegetation.set_view(camera, get_viewport().get_visible_rect().size)
+		var size := get_viewport().get_visible_rect().size
+		_vegetation.set_view(camera, size)
+		ShadowCasterRules.update_view(camera, size.x / maxf(size.y, 1.0))
 
 
 ## The drawn ground real-size vegetation stands on (TASK-135): the near terrain surface, else the

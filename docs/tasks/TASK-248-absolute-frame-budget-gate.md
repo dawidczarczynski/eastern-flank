@@ -1,6 +1,6 @@
 # TASK-248: Absolute frame budget in the frame suite – no view over 16.6 ms, the rest of `in_forest` brought under it
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: tools (`tools/perf_history.py`, `tools/perf_views.json`, `tools/test_perf_history.py`), presentation (whatever `in_forest` still measures as the cost after TASK-241)
 - **Depends on**: TASK-239, TASK-241 (impostor and full-tree shadows at `in_forest` are cut there; this task measures what is left) (soft: TASK-240 – map-layer compiles)
 - **Sections**: ADR 0036; CLAUDE.md "Performance budget"; docs/TOOLS.md `tools/perf.sh --suite`; docs/GPU_SCATTER_PATTERNS.md
@@ -10,6 +10,8 @@
 ## Goal
 
 The frame suite gate (`--compare`) only catches a view getting worse than its last recorded row, so a view that is already over budget never fails it. On 2026-12-04 (baseline at faa6e7d, RX 580, HIGH/fsr2_quality, 1920×1061) `in_forest` averaged 17.9 ms (max 18.4 ms) – below 60 FPS – and `mid` compiled 51 pipelines inside the view (45 on 2026-12-03: the 21 commits since (TASK-238…246) added 6 that no gate caught, since nothing was recorded in between); `stress` has a 96 ms worst frame. Split 2026-12-04 (human): the shadow part of `in_forest` (impostor shadows 2.50 ms, full-tree shadows 1.07 ms) is TASK-241, the compiles at `mid` and the compile gate are TASK-240; this task adds the absolute frame-time gate and closes whatever `in_forest` still lacks after TASK-241.
+
+Handed over by TASK-241 (2026-12-10, human): `in_forest` now averages 15.7–15.9 ms, but forest impostor shadows are still ~1.5 ms (target ≤ 0.8 ms). 0.56 ms is the vertex floor of the impostor layer's shadow pass (4 vertices per cell, no shader rule removes it), the rest is first-cascade fill at 250–400 m; the remaining lever is moving forest impostors onto the compute-compacted layer (TASK-236 pattern). Shrubs got no cheaper shadow geometry either (a shorter range did not pay).
 
 The gate must also hold the absolute 60 FPS line, so the budget in CLAUDE.md is enforced on every visual task, not only relative drift.
 

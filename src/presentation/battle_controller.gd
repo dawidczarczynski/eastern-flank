@@ -254,6 +254,9 @@ func _finish_far_shadow() -> void:
 	var near := MapScale.to_units(near_m)
 	var baked := _far_shadow.bind(sun, near, float(quality["shadow_near_fade_start_true"]))
 	GraphicsQuality.apply_sun(sun, quality, baked)
+	if baked and OS.get_environment(ShadowCasterRules.OFF_ENV) != "1":
+		# The near casters' cascades follow the cut cascades (TASK-241).
+		ShadowCasterRules.apply(sun, quality)
 	var shell := _map_view.find_child(ForestShell.NODE, true, false) as GeometryInstance3D
 	if baked and shell != null:
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

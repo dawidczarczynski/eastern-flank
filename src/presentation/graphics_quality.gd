@@ -156,6 +156,22 @@ static func _base_features(high: bool) -> Dictionary:
 		# Texel sizes of the bake (metres): the playable mesh and the ring's tree band beyond it.
 		"far_shadow_texel_m": 4.0,
 		"far_shadow_ring_texel_m": 16.0,
+		# Shadow caster rules of the heavy vegetation layers with the far bake (TASK-241,
+		# ShadowCasterRules, shadow_caster.gdshaderinc): per layer (metres) the camera distance up
+		# to which a caster is drawn into the first cascade (x) and into the second (y), and the
+		# height bound of its casters (z: how far its shadow can reach in view depth). Beyond
+		# that a caster is collapsed in the shadow pass; a caster whose shadow cannot reach a
+		# cascade's depths is left out of it whatever the reach. Only with the far bake. Forest
+		# impostors use a fixed hand-over phase (0.5), not a per-item one: give them a hash phase
+		# before setting a finite reach.
+		"shadow_casters":
+		{
+			&"shrubs": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 15.0),
+			&"full_trees": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 50.0),
+			&"forest_impostors":
+			Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 50.0),
+			&"map_trees": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 50.0),
+		},
 		# Far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038; `true`
 		# preset, a RenderingDevice): per fine terrain chunk the ground material is baked on the
 		# GPU into a slot of `terrain_macro_texel_m` metres a texel (TerrainMacro), a strip of
