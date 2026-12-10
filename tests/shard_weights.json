@@ -339,6 +339,10 @@
 2,
 2
 ],
+"test_far_look.gd": [
+0,
+0
+],
 "test_far_shadow_map.gd": [
 62,
 62
@@ -552,8 +556,8 @@
 1763
 ],
 "test_launcher_pose.gd": [
-2100,
-2100
+1043,
+1043
 ],
 "test_leaf_texture.gd": [
 106,
@@ -574,6 +578,10 @@
 "test_look_preset.gd": [
 50,
 50
+],
+"test_look_stats.gd": [
+5149,
+5149
 ],
 "test_lt_by_factions.gd": [
 52,
@@ -644,8 +652,8 @@
 3396
 ],
 "test_model_merge.gd": [
-6594,
-6594
+3033,
+3033
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1340,12 +1348,12 @@
 698
 ],
 "test_turret_aim.gd": [
-33,
-33
+1548,
+1548
 ],
 "test_unit_catalog.gd": [
-10072,
-1775
+13395,
+5098
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1360,16 +1368,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-3906,
-3906
+824,
+824
 ],
 "test_unit_model_contract.gd": [
-12548,
-3135
+10536,
+1123
 ],
 "test_unit_models.gd": [
-3021,
-3021
+1381,
+1381
 ],
 "test_unit_popup.gd": [
 28,

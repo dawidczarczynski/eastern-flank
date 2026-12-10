@@ -302,12 +302,12 @@ const REAL_SIZE_AUTUMN_SHARE := 0.015
 ## in metres, through MapScale). Depth fog, so it costs no frame time.
 const REAL_SIZE_AIR := {
 	"begin_m": 700.0,
-	"end_m": 11000.0,
+	"end_m": 9000.0,
 	"curve": 1.0,
-	"color": Color("#a8bccf"),
-	"energy": 0.62,
+	"color": Color("#c2d0dc"),
+	"energy": 1.0,
 	"sun_scatter": 0.18,
-	"aerial_perspective": 0.85,
+	"aerial_perspective": 0.4,
 	"sky_affect": 0.35,
 }
 
@@ -338,8 +338,8 @@ const SUN_DEFAULT := {
 const REAL_SIZE_SUN := {
 	"elevation_deg": 24.0,
 	"color": Color("#ffdcb8"),
-	"energy": 1.45,
-	"ambient_energy": 0.5,
+	"energy": 1.6,
+	"ambient_energy": 0.44,
 }
 
 ## Moving cloud shadows (TASK-201b, CloudShadows): strength 0 = off (every look but `true`), the
@@ -363,8 +363,8 @@ const SATELLITE_DEFAULT := {
 	"blend_start_m": 300.0,
 	"blend_end_m": 1500.0,
 	"edge_m": 150.0,
-	"gain": 1.0,
-	"saturation": 1.0,
+	"gain": 1.15,
+	"saturation": 1.25,
 	"canopy_hue": 1.0,
 }
 
@@ -373,8 +373,8 @@ const SATELLITE_DEFAULT := {
 ## shadows and warm highlights (the late-afternoon sun), the greens kept natural. Merged over the
 ## active look's grade; `balanced` is untouched.
 const REAL_SIZE_GRADE := {
-	"saturation": 1.0,
-	"contrast": 1.1,
+	"saturation": 1.05,
+	"contrast": 1.3,
 	"shadow_tint": Color("#1c2b3d"),
 	"shadow_weight": 0.11,
 	"highlight_tint": Color("#ffeacc"),

@@ -145,7 +145,10 @@ func test_real_size_air_hazes_the_distance_blue() -> void:
 	assert_true(begin_m > 500.0 and begin_m < 2000.0, "haze from %d m" % begin_m)
 	assert_true(real.fog_depth_end < balanced.fog_depth_end, "dense before the balanced end")
 	assert_true(real.fog_light_color.b > real.fog_light_color.r, "bluish haze")
-	assert_true(real.fog_aerial_perspective >= 0.8, "takes the sky's colour")
+	# TASK-253a: the battle sky shines at 0.48, so a haze that takes the sky's colour reads as a
+	# dark grey-blue band; the haze keeps its own light colour and takes only part of the sky's.
+	assert_true(real.fog_aerial_perspective <= 0.5, "own light haze, not the dim sky's colour")
+	assert_true(real.fog_light_energy >= 0.9, "light haze")
 	VisualScale.reset()
 	var again := Environment.new()
 	LookPreset.apply_to_environment(again)
