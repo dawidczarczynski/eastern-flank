@@ -1,9 +1,9 @@
 extends SceneTree
 ## tools/side_by_side.sh: puts screenshot pairs next to each other in one PNG – before on the left,
 ## after on the right, a light bar between them – so a visual change is judged on one picture.
-## Arguments after "--": <out.png> <before.png> <after.png> [<out.png> <before.png> <after.png> ...].
-## An "after" of another size is resized to the "before". Exit 0, or 2 on bad arguments / a file that
-## does not load or save.
+## Arguments after "--": <out.png> <before.png> <after.png>, repeated for more pairs.
+## An "after" of another size is resized to the "before".
+## Exit 0, or 2 on bad arguments / a file that does not load or save.
 
 const GAP := 8
 const GAP_COLOR := Color(0.92, 0.92, 0.92)
