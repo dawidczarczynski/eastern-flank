@@ -1,6 +1,6 @@
 # TASK-253c: Far landscape look (C) – forest edge mantle
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (forest edge scatter, shaders)
 - **Depends on**: TASK-190, TASK-199b (done) (soft: TASK-253a, TASK-253b)
 - **Sections**: docs/design/look_references.md sections 3–5 (forest crown variety); docs/GPU_SCATTER_PATTERNS.md (read first); TASK-190 (forest as one dark canopy), TASK-225 (off-map forest budget); parent TASK-253
@@ -71,3 +71,5 @@ Side-by-side images (left before, right after; absolute paths):
 | suwalki first_fight | 13.66 | 621 | -0.11, +3 (the known 618/624 intermittent) |
 | suwalki stress | 16.12 | 824 | +0.23, +0 |
 Two earlier runs: one at exit 0 and one that flagged a default_battle hitch (26.6 ms) and was recorded by mistake; its rows were removed and the suite rerun clean before the one recorded set.
+
+Human decision 2026-12-10: the effect is subtle (outer ~12 m only); kept as is and closed – not worth more time now. To strengthen later: widen the band / raise the `mantle_*` values in LookPreset VEGETATION_DEFAULT.
