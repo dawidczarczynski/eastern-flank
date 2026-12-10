@@ -1,6 +1,6 @@
 # TASK-242: Terrain cost at the `mid` view – lake bed, coarser far texels, every chunk baked
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`TerrainMacro`, `TerrainMacroSlots`, `terrain.gdshader`, `terrain_material.gdshaderinc`, `GraphicsQuality` / look-preset keys)
 - **Depends on**: TASK-235 (done)
 - **Sections**: ADR 0036 (decision 5); ADR 0038 (terrain macro bake); docs/GPU_SCATTER_PATTERNS.md not needed
