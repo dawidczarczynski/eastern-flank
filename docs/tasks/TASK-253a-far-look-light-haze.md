@@ -1,6 +1,6 @@
 # TASK-253a: Far landscape look (A) – light contrast, bright sky, colour kept longer, smooth haze
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`src/presentation/look_preset.gd`, environment / aerial perspective)
 - **Depends on**: TASK-201a, TASK-201b, TASK-190 (all done)
 - **Sections**: docs/design/look_references.md sections 3–5 (targets); TASK-190 (haze from ~700 m), TASK-201a/b (sun, cloud shadows, grade) notes; parent TASK-253
