@@ -48,6 +48,8 @@ const PART_AUTUMN_HUE := 7
 ## Grid spacing (world units).
 var spacing := 1.0
 var area := Rect2()
+## Where the forest edge mantle applies (ForestMantle; ForestField: the playable map and a margin).
+var mantle_rect := Rect2()
 
 var _grid: HexGrid
 var _lattice := Callable()
@@ -63,6 +65,10 @@ var _mask_size := Vector2i.ZERO
 var _conifer_shares := PackedFloat64Array()
 var _deciduous_shares := PackedFloat64Array()
 var _autumn := 0.0
+## The forest edge mantle (TASK-253c, ForestMantle.settings; {} = none), the stand mask's cover
+## (ForestMantle.cover_of) and where the mantle applies (default: the whole fill area).
+var _mantle := {}
+var _cover: Image
 
 
 ## The fill of `grid` over `area`: `lattice` is Callable(x, z) -> float, the drawn lattice height
@@ -95,6 +101,10 @@ func _init(
 	_mask = stand_mask
 	_mask_size = stand_mask.get_size()
 	_mask_bytes = stand_mask.get_data()
+	_mantle = ForestMantle.settings(d)
+	mantle_rect = area
+	if not _mantle.is_empty():
+		_cover = ForestMantle.cover_of(_mask)
 
 
 ## Grid spacing (world units) that gives VegetationRanges.trees_per_hex() trees per forest hex
@@ -178,9 +188,12 @@ func cell_tree(cell: Vector2i) -> Dictionary:
 	var y: float = _lattice.call(x, z)
 	if y < ScatterPlanner.MIN_TREE_GROUND:
 		return {}
+	var mantle := mantle_weight(p)
 	# Three values from one hash, 10 bits each.
 	var values_hash := ScatterPlanner.tile_seed(_seed, cell, VALUE_SALT)
 	var s := SCALE_MIN + SCALE_RANGE * float(values_hash & 0x3FF) / 1024.0
+	if mantle > 0.0:
+		s *= lerpf(1.0, _mantle["scale"], mantle)
 	var k := float((values_hash >> 10) & 0x3FF) / 1024.0
 	var conifer_roll := float((values_hash >> 20) & 0x3FF) / 1024.0
 	var chance := (
@@ -188,6 +201,8 @@ func cell_tree(cell: Vector2i) -> Dictionary:
 		if y > ScatterPlanner.HIGH_GROUND
 		else ScatterPlanner.CONIFER_CHANCE_LOW
 	)
+	if mantle > 0.0:
+		chance *= 1.0 - mantle * _mantle["conifer_cut"]
 	var conifer := conifer_roll < chance
 	var tree := {
 		"cell": cell,
@@ -198,8 +213,23 @@ func cell_tree(cell: Vector2i) -> Dictionary:
 		"conifer": conifer,
 		"k": k,
 	}
-	tree.merge(_pick(cell, conifer))
+	tree.merge(_pick(cell, conifer, mantle))
 	return tree
+
+
+## The weight 0..1 of the forest edge mantle at `p` (ForestMantle; 0 without it, in the interior
+## and outside `mantle_rect`).
+func mantle_weight(p: Vector2) -> float:
+	if _mantle.is_empty() or not mantle_rect.has_point(p):
+		return 0.0
+	var per_unit := MASK_PER_UNIT / float(ForestMantle.COVER_BLOCK)
+	var cover := ForestMantle.cover_at(_cover, area.position, p, per_unit)
+	var depth := ForestMantle.depth_of(cover, _mantle["half_box"])
+	if is_inf(depth):
+		return 0.0
+	var n := ForestMantle.noise(_seed & 0xFFFFFFFF, p.x, p.y, _mantle["wavelength"])
+	var edge := ForestMantle.boundary(n, _mantle["band"], _mantle["jitter"])
+	return ForestMantle.weight_of(depth, edge, _mantle["soft"])
 
 
 ## Whether the map lets a tree stand at `p`: inside the area, on the mask (forest, off the
@@ -212,14 +242,16 @@ func _stands(p: Vector2) -> bool:
 
 ## Species, variant and colour variation of a cell's tree (TreeSpecies.pick's format, but from the
 ## integer hash: the same bits on the GPU).
-func _pick(cell: Vector2i, conifer: bool) -> Dictionary:
+func _pick(cell: Vector2i, conifer: bool, mantle := 0.0) -> Dictionary:
 	var h := ScatterPlanner.tile_seed(_seed, cell, PICK_SALT)
 	var group := TreeSpecies.CONIFERS if conifer else TreeSpecies.DECIDUOUS
 	var shares := _conifer_shares if conifer else _deciduous_shares
 	var roll := unit(h, PART_SPECIES)
 	var species: StringName = group[group.size() - 1]
+	# The mantle's birch bonus (the lightest species) moves the deciduous thresholds up.
+	var bonus := mantle * float(_mantle["birch"]) if mantle > 0.0 and not conifer else 0.0
 	for n in shares.size():
-		if roll < shares[n]:
+		if roll < shares[n] + bonus:
 			species = group[n]
 			break
 	var variant := mini(int(unit(h, PART_VARIANT) * TreeMeshes.VARIANTS), TreeMeshes.VARIANTS - 1)
@@ -228,9 +260,13 @@ func _pick(cell: Vector2i, conifer: bool) -> Dictionary:
 		hue = lerpf(
 			TreeSpecies.AUTUMN_HUE_MIN, TreeSpecies.AUTUMN_HUE_MAX, unit(h, PART_AUTUMN_HUE)
 		)
+	var value := lerpf(TreeSpecies.VALUE_MIN, TreeSpecies.VALUE_MAX, unit(h, PART_VALUE))
+	if mantle > 0.0:
+		value *= lerpf(1.0, _mantle["value"], mantle)
+		hue += mantle * float(_mantle["hue"])
 	var custom := Color(
 		hue,
-		lerpf(TreeSpecies.VALUE_MIN, TreeSpecies.VALUE_MAX, unit(h, PART_VALUE)),
+		value,
 		lerpf(TreeSpecies.SATURATION_MIN, TreeSpecies.SATURATION_MAX, unit(h, PART_SATURATION)),
 		unit(h, PART_PHASE)
 	)
@@ -315,6 +351,52 @@ func bind(material: ShaderMaterial) -> void:
 		material.set_shader_parameter(&"parcel_origin_m", _parcels.origin_m)
 		material.set_shader_parameter(&"parcel_metres_per_pixel", _parcels.metres_per_pixel)
 	material.set_shader_parameter(&"metres_per_unit", MapScale.metres_per_unit)
+	_bind_mantle(material)
+
+
+## The mantle's uniforms (forest_mantle.gdshaderinc): a, b, c (see mantle_vectors), the rect and
+## the cover texture; off (c.z = 0, a 1 x 1 cover) without a mantle.
+func _bind_mantle(material: ShaderMaterial) -> void:
+	var vectors := mantle_vectors()
+	material.set_shader_parameter(&"mantle_a", vectors[0])
+	material.set_shader_parameter(&"mantle_b", vectors[1])
+	material.set_shader_parameter(&"mantle_c", vectors[2])
+	material.set_shader_parameter(
+		&"mantle_rect",
+		Vector4(
+			mantle_rect.position.x, mantle_rect.position.y, mantle_rect.end.x, mantle_rect.end.y
+		)
+	)
+	var cover := _cover if _cover != null else Image.create(1, 1, false, Image.FORMAT_L8)
+	material.set_shader_parameter(&"mantle_cover", ImageTexture.create_from_image(cover))
+
+
+## The mantle values as the shaders read them: a = (band, jitter, soft, noise wavelength) in world
+## units, b = (value, hue, scale, conifer cut), c = (birch bonus, half block, on, cover texels per
+## unit). All zero without a mantle.
+func mantle_vectors() -> Array[Vector4]:
+	if _mantle.is_empty():
+		return [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+	return [
+		Vector4(_mantle["band"], _mantle["jitter"], _mantle["soft"], _mantle["wavelength"]),
+		Vector4(_mantle["value"], _mantle["hue"], _mantle["scale"], _mantle["conifer_cut"]),
+		Vector4(
+			_mantle["birch"],
+			_mantle["half_box"],
+			1.0,
+			MASK_PER_UNIT / float(ForestMantle.COVER_BLOCK)
+		)
+	]
+
+
+## The margin (world units) the mantle reaches beyond the playable map, 0 without a mantle.
+func mantle_margin() -> float:
+	return float(_mantle.get("margin", 0.0))
+
+
+## The cover image of the mantle (null without one; tests).
+func mantle_cover() -> Image:
+	return _cover
 
 
 ## The drawn lattice heights as an RF image of (cells + 1)^2 vertices (the shader's ground,

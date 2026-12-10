@@ -6,6 +6,8 @@
 
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/forest_stand.gdshaderinc"
+#include "res://assets/shaders/vegetation_hash.gdshaderinc"
+#include "res://assets/shaders/forest_mantle.gdshaderinc"
 
 // Set by ForestFill.bind and ForestField (lattice).
 uniform uint forest_seed;
@@ -34,6 +36,14 @@ uniform vec2 height_origin;
 uniform float height_step;
 uniform ivec2 height_cells;
 uniform float water_surface;
+// The forest edge mantle (TASK-253c, ForestFill._bind_mantle, forest_mantle.gdshaderinc): a, b, c,
+// where it applies and the cover texture (the stand mask averaged over 8 x 8 texels, read bilinearly
+// by hand).
+uniform vec4 mantle_a;
+uniform vec4 mantle_b;
+uniform vec4 mantle_c;
+uniform vec4 mantle_rect;
+uniform sampler2D mantle_cover : filter_nearest, repeat_disable;
 
 // TerrainLattice.mesh_height_at
 float lattice_height(vec2 p) {
@@ -62,4 +72,9 @@ bool stands(vec2 p) {
 		p, forest_mask, fill_area, mask_per_unit, use_parcels, parcels, parcel_origin_m,
 		parcel_metres_per_pixel, metres_per_unit
 	);
+}
+
+// ForestFill.mantle_weight
+float mantle_weight(vec2 p) {
+	return mantle_weight_at(p, mantle_cover, fill_area.xy, mantle_a, mantle_c, mantle_rect, forest_seed);
 }

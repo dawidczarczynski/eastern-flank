@@ -111,14 +111,18 @@ void vertex() {
 		float s = FOREST_SCALE_MIN + FOREST_SCALE_RANGE * float(values_hash & 1023u) / 1024.0;
 		float k = float((values_hash >> 10u) & 1023u) / 1024.0;
 		float conifer_roll = float((values_hash >> 20u) & 1023u) / 1024.0;
-		bool conifer = conifer_roll < (ground > high_ground ? conifer_chance.x : conifer_chance.y);
+		// The forest edge mantle (TASK-253c, ForestFill.cell_tree).
+		float mantle = mantle_weight(p);
+		s *= mix(1.0, mantle_b.z, mantle);
+		bool conifer = conifer_roll < (ground > high_ground ? conifer_chance.x : conifer_chance.y) * (1.0 - mantle * mantle_b.w);
 		uint h = forest_tile_seed(forest_seed, cell, FOREST_PICK_SALT);
 		float roll = forest_unit(h, FOREST_PART_SPECIES);
 		int species;
 		if (conifer) {
 			species = roll < shares.x ? 0 : 1;
 		} else {
-			species = roll < shares.y ? 2 : (roll < shares.z ? 3 : 4);
+			float bonus = mantle * mantle_c.x;
+			species = roll < shares.y + bonus ? 2 : (roll < shares.z + bonus ? 3 : 4);
 		}
 		int variant = min(int(forest_unit(h, FOREST_PART_VARIANT) * float(FOREST_VARIANTS)), FOREST_VARIANTS - 1);
 		float hue = (forest_unit(h, FOREST_PART_HUE) * 2.0 - 1.0) * FOREST_HUE_SHIFT;
@@ -126,6 +130,8 @@ void vertex() {
 			hue = mix(FOREST_AUTUMN_HUE_MIN, FOREST_AUTUMN_HUE_MAX, forest_unit(h, FOREST_PART_AUTUMN_HUE));
 		}
 		float value = mix(FOREST_VALUE_MIN, FOREST_VALUE_MAX, forest_unit(h, FOREST_PART_VALUE));
+		value *= mix(1.0, mantle_b.x, mantle);
+		hue += mantle * mantle_b.y;
 		float saturation = mix(
 			FOREST_SATURATION_MIN, FOREST_SATURATION_MAX, forest_unit(h, FOREST_PART_SATURATION)
 		);

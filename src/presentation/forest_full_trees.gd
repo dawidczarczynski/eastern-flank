@@ -28,7 +28,7 @@ const MODELS := 15
 ## `full_tree_lite_from_m` (each tree at its own point of the band around it).
 const LITE_MODELS := 5
 ## Bytes of the forest's own block (the shader's `Params`, binding 3).
-const PARAMS_BYTES := 480
+const PARAMS_BYTES := 544
 ## Uniforms of the map the compute pass reads from the impostor material (ForestFill.bind and the
 ## lattice).
 const MAP_UNIFORMS: Array[StringName] = [
@@ -49,6 +49,10 @@ const MAP_UNIFORMS: Array[StringName] = [
 	&"height_step",
 	&"height_cells",
 	&"water_surface",
+	&"mantle_a",
+	&"mantle_b",
+	&"mantle_c",
+	&"mantle_rect",
 ]
 
 ## The damage field the pass reads (TASK-238; ForestField sets it, null: none).
@@ -404,6 +408,9 @@ func _params() -> PackedByteArray:
 		at,
 		Vector4(values.get(&"damage_on", 0.0), values.get(&"damage_depth_max", 0.0), 0.0, 0.0)
 	)
+	# The forest edge mantle (TASK-253c): a, b, c, rect.
+	for name: StringName in [&"mantle_a", &"mantle_b", &"mantle_c", &"mantle_rect"]:
+		at = _f4(b, at, map.get_shader_parameter(name))
 	return b
 
 
@@ -430,6 +437,7 @@ func _textures() -> Array:
 		_map.get_shader_parameter(&"heights"),
 		_near_texture(),
 		field if field.is_valid() else null,
+		_map.get_shader_parameter(&"mantle_cover"),
 	]
 
 

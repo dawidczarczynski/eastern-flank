@@ -260,8 +260,8 @@
 675
 ],
 "test_crop_far_band.gd": [
-11332,
-11332
+3985,
+3985
 ],
 "test_crop_far_rules.gd": [
 2344,
@@ -390,6 +390,10 @@
 "test_forest_full_trees.gd": [
 8916,
 8916
+],
+"test_forest_mantle.gd": [
+708,
+708
 ],
 "test_forest_shell_footprint.gd": [
 3874,
@@ -552,8 +556,8 @@
 767
 ],
 "test_launcher_aim.gd": [
-1790,
-1790
+18,
+18
 ],
 "test_launcher_pose.gd": [
 2184,
@@ -572,8 +576,8 @@
 140
 ],
 "test_locomotion.gd": [
-2760,
-2760
+1333,
+1333
 ],
 "test_look_preset.gd": [
 50,
@@ -600,8 +604,8 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-3431,
-3431
+12018,
+12018
 ],
 "test_map_view_chunks.gd": [
 92795,
@@ -644,8 +648,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-2997,
-2997
+776,
+776
 ],
 "test_mlrs_models.gd": [
 3396,
@@ -664,8 +668,8 @@
 0
 ],
 "test_motion_fx.gd": [
-1204,
-1204
+2523,
+2523
 ],
 "test_move_animation.gd": [
 0,
@@ -1000,8 +1004,8 @@
 44
 ],
 "test_squad_carry.gd": [
-2665,
-2665
+35,
+35
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
@@ -1272,8 +1276,8 @@
 15
 ],
 "test_tank_models.gd": [
-3913,
-3913
+1735,
+1735
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1324,8 +1328,8 @@
 13183
 ],
 "test_terrain_view_setup.gd": [
-1534,
-1534
+255,
+255
 ],
 "test_third_party_assets.gd": [
 2236,
@@ -1384,8 +1388,8 @@
 1123
 ],
 "test_unit_models.gd": [
-748,
-748
+2355,
+2355
 ],
 "test_unit_popup.gd": [
 28,

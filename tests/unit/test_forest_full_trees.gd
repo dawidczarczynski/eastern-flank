@@ -193,11 +193,16 @@ func test_the_compute_shader_compiles_and_its_parameter_block_has_the_shaders_la
 	var lite0 := field._lite_scales[0]
 	assert_true(is_equal_approx(params.decode_float(20 * 16), lite0.x))
 	assert_true(is_equal_approx(params.decode_float(20 * 16 + 4), lite0.y))
-	# The last two blocks are the damage field's rect (x, z, 1 / texel, texel) and (on, depth max).
-	var at := ForestFullTrees.PARAMS_BYTES - 32
+	# Then the damage field's rect (x, z, 1 / texel, texel) and (on, depth max), and the four vec4
+	# of the forest edge mantle (TASK-253c) last.
+	var at := ForestFullTrees.PARAMS_BYTES - 32 - 64
 	assert_eq(params.decode_float(at), 1.5)
 	assert_eq(params.decode_float(at + 4), 2.5)
 	assert_true(is_equal_approx(params.decode_float(at + 20), DamageField.DEPTH_MAX))
+	var mantle: Vector4 = _view.vegetation().forest._impostor_material.get_shader_parameter(
+		&"mantle_c"
+	)
+	assert_true(is_equal_approx(params.decode_float(at + 32 + 32 + 8), mantle.z), "mantle on")
 	var common := field.layer().params_bytes(_camera, 0.5, Rect2i(-3, 4, 50, 60))
 	assert_eq(common.size(), CompactedScatterLayer.PARAMS_BYTES)
 	assert_eq(common.decode_s32(0), -3)

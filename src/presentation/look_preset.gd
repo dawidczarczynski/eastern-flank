@@ -309,6 +309,23 @@ const VEGETATION_DEFAULT := {
 	"speck_under": 0.7,
 	"speck_min_luma": 0.06,
 	"speck_min_angle": 0.0026,
+	# The forest edge mantle (TASK-253c, ForestMantle; `true` preset only): the outer band of a
+	# forest is lighter and ragged instead of one dark wall. The band is mantle_band_m deep, its
+	# inner boundary moved by +- mantle_jitter_m with a value noise of mantle_noise_m wavelength
+	# (mantle_soft_m blends the border). Trees in the band get: value x mantle_value (lighter),
+	# hue + mantle_hue (yellower), size x mantle_scale (a stepped silhouette), the conifer chance
+	# cut by mantle_conifer_cut and mantle_birch more birch (the lightest species). The mantle
+	# stops mantle_margin_m beyond the playable map (the ring forest of the backdrop is untouched).
+	"mantle_band_m": 12.0,
+	"mantle_jitter_m": 5.0,
+	"mantle_soft_m": 1.5,
+	"mantle_noise_m": 26.0,
+	"mantle_value": 1.3,
+	"mantle_hue": 0.012,
+	"mantle_scale": 0.86,
+	"mantle_conifer_cut": 0.8,
+	"mantle_birch": 0.4,
+	"mantle_margin_m": 400.0,
 }
 
 ## Leaf colours under the `true` VisualScale preset, for every look (TASK-135 playtest): at real

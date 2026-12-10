@@ -322,8 +322,9 @@ func test_the_shader_keeps_the_reference_expressions() -> void:
 		"forest_point(forest_tile_seed(seed, cell, FOREST_POINT_SALT), cell, spacing)",
 		"forest_tile_seed(seed, cell, FOREST_PICK_SALT)",
 		"species = roll < P.shares.x ? 0 : 1;",
-		"species = roll < P.shares.y ? 2 : (roll < P.shares.z ? 3 : 4);",
+		"species = roll < P.shares.y + bonus ? 2 : (roll < P.shares.z + bonus ? 3 : 4);",
 		"conifer_roll < (ground > P.ground.y ? P.conifer.x : P.conifer.y)",
+		"* (1.0 - mantle * P.mantle_b.w)",
 		"mix(centre * (1.0 - band), centre * (1.0 + band), phase)",
 		"distance(vec3(p.x, ground - P.height.w, p.y), cam)",
 	]:

@@ -193,6 +193,14 @@ func test_parcel_edge_strips_and_balks_carry_shrubs() -> void:
 		assert_eq(shrub["habitat"], ShrubRules.Habitat.FIELD_EDGE)
 
 
+func test_shrubs_stand_in_front_of_a_forest_edge_at_least_one_per_4_m() -> void:
+	# TASK-253c: the open side of the edge (the forest is at x < 400 m), 500 m of edge long.
+	var front := Rect2(FOREST_EDGE_M, 50.0, 40.0, 500.0)
+	var count := shrubs_in(_rules, front).size()
+	var per_metre := float(count) / 500.0
+	assert_true(per_metre >= 0.25, "%.2f shrubs per m of edge in front" % per_metre)
+
+
 func test_habitat_densities_per_hectare() -> void:
 	# Forest edge band: 10 m to both sides of the edge, 500 m long (1 ha).
 	var edge := Rect2(FOREST_EDGE_M - 10.0, 50.0, 20.0, 500.0)

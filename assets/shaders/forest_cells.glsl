@@ -16,6 +16,8 @@
 
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
+#include "res://assets/shaders/vegetation_hash.gdshaderinc"
+#include "res://assets/shaders/forest_mantle.gdshaderinc"
 
 const int MODELS = 15;
 const int VARIANTS = 3;
@@ -57,6 +59,13 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer Params {
 	// The damage field (TASK-238, damage_field.gdshaderinc): its rect; x on, y the deepest crater.
 	vec4 damage_rect;
 	vec4 damage_misc;
+	// The forest edge mantle (TASK-253c, forest_mantle.gdshaderinc): a = (band, jitter, soft,
+	// wavelength), b = (value, hue, scale, conifer cut), c = (birch bonus, half block, on, cover
+	// texels per unit), rect = where it applies.
+	vec4 mantle_a;
+	vec4 mantle_b;
+	vec4 mantle_c;
+	vec4 mantle_rect;
 } P;
 
 layout(set = 0, binding = 4) uniform sampler2D forest_mask;
@@ -64,6 +73,7 @@ layout(set = 0, binding = 5) uniform sampler2D parcels;
 layout(set = 0, binding = 6) uniform sampler2D heights;
 layout(set = 0, binding = 7) uniform sampler2D near_heights;
 layout(set = 0, binding = 8) uniform sampler2D damage_map;
+layout(set = 0, binding = 9) uniform sampler2D mantle_cover;
 
 // damage_field.gdshaderinc reads these names.
 #define damage_on (P.damage_misc.x)
@@ -180,15 +190,18 @@ void main() {
 	if (ground < P.ground.x) {
 		return;
 	}
-	bool conifer = conifer_roll < (ground > P.ground.y ? P.conifer.x : P.conifer.y);
 	if (!stands(p)) {
 		return;
 	}
+	// The forest edge mantle (TASK-253c, ForestFill.cell_tree).
+	float mantle = mantle_weight_at(p, mantle_cover, P.fill_area.xy, P.mantle_a, P.mantle_c, P.mantle_rect, P.flags.x);
+	bool conifer = conifer_roll < (ground > P.ground.y ? P.conifer.x : P.conifer.y) * (1.0 - mantle * P.mantle_b.w);
 	int species;
 	if (conifer) {
 		species = roll < P.shares.x ? 0 : 1;
 	} else {
-		species = roll < P.shares.y ? 2 : (roll < P.shares.z ? 3 : 4);
+		float bonus = mantle * P.mantle_c.x;
+		species = roll < P.shares.y + bonus ? 2 : (roll < P.shares.z + bonus ? 3 : 4);
 	}
 	float phase = forest_unit(h, FOREST_PART_PHASE);
 	// The hand-over to the impostors (impostor_in_band, tree_impostor_view.gdshaderinc): this tree
@@ -217,13 +230,16 @@ void main() {
 	if (!scatter_in_view(origin, P.cap.y, P.cap.z)) {
 		return;
 	}
-	float s = FOREST_SCALE_MIN + FOREST_SCALE_RANGE * float(values_hash & 1023u) / 1024.0;
+	float s = (FOREST_SCALE_MIN + FOREST_SCALE_RANGE * float(values_hash & 1023u) / 1024.0)
+		* mix(1.0, P.mantle_b.z, mantle);
 	float k = float((values_hash >> 10u) & 1023u) / 1024.0;
 	float hue = (forest_unit(h, FOREST_PART_HUE) * 2.0 - 1.0) * FOREST_HUE_SHIFT;
 	if (!conifer && forest_unit(h, FOREST_PART_AUTUMN) < P.conifer.z) {
 		hue = mix(FOREST_AUTUMN_HUE_MIN, FOREST_AUTUMN_HUE_MAX, forest_unit(h, FOREST_PART_AUTUMN_HUE));
 	}
-	float value = mix(FOREST_VALUE_MIN, FOREST_VALUE_MAX, forest_unit(h, FOREST_PART_VALUE));
+	hue += mantle * P.mantle_b.y;
+	float value = mix(FOREST_VALUE_MIN, FOREST_VALUE_MAX, forest_unit(h, FOREST_PART_VALUE))
+		* mix(1.0, P.mantle_b.x, mantle);
 	float saturation = mix(
 		FOREST_SATURATION_MIN, FOREST_SATURATION_MAX, forest_unit(h, FOREST_PART_SATURATION)
 	);

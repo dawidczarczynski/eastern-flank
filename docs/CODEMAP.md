@@ -222,6 +222,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `ForestFill` – The dense trees of the real-scale forest (TASK-135, ADR 0026; GPU placement TASK-189, ADR (`forest_fill.gd`)
 - `ForestFullTrees` – The full 3D trees of the real-scale forest, compacted on the GPU (TASK-221 follow-up, ADR… (`forest_full_trees.gd`)
 - `ForestGround` – The ground the GPU-placed forest stands on (ForestField, ADR 0027): the drawn heights as… (`forest_ground.gd`)
+- `ForestMantle` – The ragged, lighter mantle of a forest edge (TASK-253c; `true` VisualScale preset only). (`forest_mantle.gd`)
 - `ForestMaskSource` – Where the real-scale forest may stand (TASK-189, ADR 0027): the one interface between the… (`forest_mask_source.gd`)
 - `ForestShell` – The canopy shell of the real-scale forest (TASK-135, ADR 0026; `true` VisualScale preset… (`forest_shell.gd`)
 - `FpsOverlay` – Devtools FPS overlay (TASK-186b): a corner label "NN FPS  X.X ms", refreshed at most 4 ti… (`fps_overlay.gd`)

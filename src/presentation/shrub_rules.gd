@@ -83,6 +83,12 @@ const WIDTH_SPAN := 0.6
 ## EDGE_TO on the forest interior (no shrubs).
 const EDGE_FROM := 8
 const EDGE_TO := 247
+## The forest edge's open side (TASK-253c): where the blurred stand is below FRONT_BELOW (outside
+## the forest, the half of the band that shows) the chance is x FRONT_BOOST – at least one shrub
+## per 4 m of edge in front of the mantle – and under the trees (at or above it) x UNDER_SHARE.
+const FRONT_BELOW := 128
+const FRONT_BOOST := 1.8
+const UNDER_SHARE := 0.6
 ## A crop texel within this many metres of a texel that is not crop is the parcel's edge strip.
 const PARCEL_STRIP_M := 3.0
 ## ParcelMap kinds: NONE, the meadow parcel and the balk; every other kind is a crop.
@@ -328,7 +334,10 @@ func chance(habitat: Habitat, p: Vector2) -> float:
 		if habitat == Habitat.HEATH:
 			return base * (HEATH_NOISE_MIN + HEATH_NOISE_SPAN * n) * _clump_density(p)
 		return base * smoothstep(MEADOW_NOISE_FROM, MEADOW_NOISE_TO, n) * _clump_density(p)
-	if habitat == Habitat.FIELD_EDGE or habitat == Habitat.FOREST_EDGE:
+	if habitat == Habitat.FOREST_EDGE:
+		var side := FRONT_BOOST if masks.forest_at(p.x, p.y) < FRONT_BELOW else UNDER_SHARE
+		return base * _clump_density(p) * side
+	if habitat == Habitat.FIELD_EDGE:
 		return base * _clump_density(p)
 	return base
 

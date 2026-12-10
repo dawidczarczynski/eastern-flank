@@ -37,6 +37,10 @@ const int SHRUB_PART_SPECK = 8;
 const float SHRUB_JITTER = 0.8;
 const int SHRUB_EDGE_FROM = 8;
 const int SHRUB_EDGE_TO = 247;
+// ShrubRules.FRONT_BELOW / FRONT_BOOST / UNDER_SHARE (TASK-253c)
+const int SHRUB_FRONT_BELOW = 128;
+const float SHRUB_FRONT_BOOST = 1.8;
+const float SHRUB_UNDER_SHARE = 0.6;
 const int SHRUB_PARCEL_NONE = 0;
 const int SHRUB_PARCEL_MEADOW = 7;
 const int SHRUB_PARCEL_BALK = 8;
@@ -320,7 +324,11 @@ float shrub_chance(int kind_of_habitat, vec2 p) {
 		}
 		return base * smoothstep(SHRUB_MEADOW_NOISE_FROM, SHRUB_MEADOW_NOISE_TO, n) * shrub_clump_density(p);
 	}
-	if (kind_of_habitat == SHRUB_FIELD_EDGE || kind_of_habitat == SHRUB_FOREST_EDGE) {
+	if (kind_of_habitat == SHRUB_FOREST_EDGE) {
+		int forest = int(round(texelFetch(forest_edge, shrub_texel(p), 0).r * 255.0));
+		return base * shrub_clump_density(p) * (forest < SHRUB_FRONT_BELOW ? SHRUB_FRONT_BOOST : SHRUB_UNDER_SHARE);
+	}
+	if (kind_of_habitat == SHRUB_FIELD_EDGE) {
 		return base * shrub_clump_density(p);
 	}
 	return base;

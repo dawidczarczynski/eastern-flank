@@ -4,6 +4,9 @@
 // bits; tests/unit/test_forest_fill.gd checks that the constants below equal the GDScript ones.
 // Change both together.
 
+#ifndef FOREST_HASH_INC
+#define FOREST_HASH_INC
+
 const uint FOREST_MIX_MULTIPLIER = 73244475u; // 0x45D9F3B
 const uint FOREST_UNIT_MULTIPLIER = 2654435761u; // 0x9E3779B1
 const uint FOREST_POINT_SALT = 61669u; // 0xF0E5
@@ -62,3 +65,5 @@ vec2 forest_point(uint h, ivec2 cell, float spacing) {
 		(float(cell.y) + 0.5 + FOREST_JITTER * (float((h >> 16u) & 65535u) / 65536.0 - 0.5)) * spacing
 	);
 }
+
+#endif

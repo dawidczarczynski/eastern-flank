@@ -120,6 +120,9 @@ func setup(
 		mask_source(look, lattice.water() if lattice != null else null),
 		stand_mask
 	)
+	if lattice != null and _fill.mantle_margin() > 0.0:
+		# The mantle stops a margin beyond the playable map (the ring forest is untouched).
+		_fill.mantle_rect = lattice.rect().grow(_fill.mantle_margin())
 	_max_full = 0.0
 	_max_impostor = 0.0
 	for species in TreeSpecies.all():
