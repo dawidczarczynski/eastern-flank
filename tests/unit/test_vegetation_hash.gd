@@ -64,6 +64,7 @@ func test_the_shrub_include_carries_the_shrub_rules_constants() -> void:
 		"SHRUB_PART_HUE": ShrubRules.PART_HUE,
 		"SHRUB_PART_VALUE": ShrubRules.PART_VALUE,
 		"SHRUB_PART_PHASE": ShrubRules.PART_PHASE,
+		"SHRUB_PART_SPECK": ShrubRules.PART_SPECK,
 		"SHRUB_JITTER": ShrubRules.JITTER,
 		"SHRUB_EDGE_FROM": ShrubRules.EDGE_FROM,
 		"SHRUB_EDGE_TO": ShrubRules.EDGE_TO,

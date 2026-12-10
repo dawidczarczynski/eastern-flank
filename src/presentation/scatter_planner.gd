@@ -862,13 +862,19 @@ static func _plan_parcel_hedges(
 					shrubs.append(item)
 
 
-## Hedgerow trees and shrubs on the balks of some farmland strips (TASK-108f), by position hash
+## Hedgerow trees and shrubs on the balks of some farmland strips (TASK-108f) and, with
+## `real_hedges` (off where the GPU tree lines draw them, TASK-253b), on the real parcels' hedge
+## balks (_plan_parcel_hedges), by position hash
 ## (no RNG stream): {"trees": [...], "edge_shrubs": [...]} in the formats of plan(), for the
 ## playable map only (the planned ring around it has no parcels of its own).
 ## `within` (world units, optional) keeps only the items in that rectangle (in_rect) and visits only
 ## the parcels that touch it: the chunked world's share of the eager result.
 static func plan_hedges(
-	grid: HexGrid, surface: TerrainSurface, parcels: ParcelMap, within := Rect2()
+	grid: HexGrid,
+	surface: TerrainSurface,
+	parcels: ParcelMap,
+	within := Rect2(),
+	real_hedges := true
 ) -> Dictionary:
 	var trees: Array[Dictionary] = []
 	var shrubs: Array[Dictionary] = []
@@ -941,7 +947,8 @@ static func plan_hedges(
 					else:
 						tree["species"] = SHRUB
 						shrubs.append(tree)
-	_plan_parcel_hedges(surface, parcels, area, within, trees, shrubs)
+	if real_hedges:
+		_plan_parcel_hedges(surface, parcels, area, within, trees, shrubs)
 	if grid.has_links():
 		var kept_trees: Array[Dictionary] = []
 		kept_trees.assign(FeatureRibbonPlanner.without_ribbons(grid, trees))

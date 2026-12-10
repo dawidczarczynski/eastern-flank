@@ -100,6 +100,20 @@ data). What the layer does and what the owner gives it:
 9. Verify on the real GPU: `FOREST_FULL_VERIFY=1` / `SHRUB_VERIFY=1 tools/screenshot.sh --windows`
    (forwarded by `GODOT_WIN_ENV`) print what the passes do, and `tools/perf.sh --only=<row>
    --windows` with a `perf_profile.gd` row that hides the layer's nodes by prefix.
+10. **Share the draws of an existing layer** (ADR 0041): every list costs a prepass, a colour pass
+   and a draw per shadow cascade. Items that look like an existing layer's (the tree lines' trees
+   are forest trees) go into its lists through `CompactedScatterLayer.add_source`: an extra compute
+   pipeline with its own block and textures, dispatched after the main pass in the same compute
+   list and appending to the same lists (`ForestFullTrees.add_source`, `TreeLineField`). Grow the
+   lists by the source's own capacity bound.
+11. **Never derive tens of thousands of one-quad instances in the vertex shader** (TASK-253b): the
+   tree-line impostors as one MultiMesh of ~96 k vertex-derived quads cost ~1.2 ms on the RX 580
+   even when every quad was dropped at once (tiny instances leave the vertex waves mostly empty,
+   in every pass: prepass, colour, each cascade). Compact them in a compute pass instead; a bound
+   per group of items (a piece of line) lets the pass skip whole groups with one fetch.
+12. **Bound a compacted layer's nodes from setup** when it appears after loading: the layer sets
+   `custom_aabb` on its first pass, and a node outside every view until then compiles its
+   pipelines in the first frames of play (the suite counts them as `compiles`).
 
 ## 4. LOD hand-over: exactly one of two draws every item
 

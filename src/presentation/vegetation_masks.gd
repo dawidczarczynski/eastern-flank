@@ -100,7 +100,8 @@ static func from_map(
 	land_cover: LandCover,
 	parcels: ParcelMap,
 	water: WaterNetwork = null,
-	shore_field: ShoreField = null
+	shore_field: ShoreField = null,
+	extra_hedges: Array[PackedVector2Array] = []
 ) -> VegetationMasks:
 	var inputs := {"grid": grid, "cover": land_cover}
 	if water != null:
@@ -111,24 +112,39 @@ static func from_map(
 		inputs["forest"] = fill.mask_image()
 		inputs["forest_area"] = fill.area
 	inputs.merge(_ribbon_inputs(grid))
-	if parcels != null:
-		inputs["hedges"] = hedge_lines(parcels, rect)
+	inputs["hedges"] = _hedges(parcels, rect, extra_hedges)
 	return build(rect, inputs)
 
 
 ## The masks of from_map when a worker thread painted the land cover and ribbons (`base`, make_base
 ## of the same grid, rect and cover) and the forest stand mask is known (`stand`, with `blurred`:
-## blur_forest of it over `rect`): adds the hedges of `parcels` and the forest. Painting is
-## order-independent, so the bytes are those of from_map. Pure: safe on a worker thread. **Mutates
-## `base` and returns that same object.**
+## blur_forest of it over `rect`): adds the hedges of `parcels` (and `extra_hedges`, world units:
+## the tree lines of TASK-253b) and the forest. Painting is order-independent, so the bytes are
+## those of from_map. Pure: safe on a worker thread. **Mutates `base` and returns that same
+## object.**
 static func complete(
-	base: VegetationMasks, rect: Rect2, parcels: ParcelMap, stand: Image, blurred: Image
+	base: VegetationMasks,
+	rect: Rect2,
+	parcels: ParcelMap,
+	stand: Image,
+	blurred: Image,
+	extra_hedges: Array[PackedVector2Array] = []
 ) -> VegetationMasks:
 	var inputs := {"forest": stand, "forest_area": rect, "forest_blurred": blurred}
-	if parcels != null:
-		inputs["hedges"] = hedge_lines(parcels, rect)
+	inputs["hedges"] = _hedges(parcels, rect, extra_hedges)
 	base._finish(inputs)
 	return base
+
+
+## The hedge lines of `parcels` over `rect` (none without parcels) and `extra` (world units).
+static func _hedges(
+	parcels: ParcelMap, rect: Rect2, extra: Array[PackedVector2Array]
+) -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	if parcels != null:
+		result = hedge_lines(parcels, rect)
+	result.append_array(extra)
+	return result
 
 
 ## The land cover and the ribbons of a map painted into a masks object (no forest, no hedges yet);

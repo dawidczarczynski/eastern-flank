@@ -28,6 +28,10 @@ var tree_features: TreeFeatureSet
 ## thickets of ScatterPlanner, the hedge shrubs (plan_hedges) and the riparian shrubs
 ## (RiparianPlanner); their trees stay. On under `true` (MapView builds the ShrubField there).
 var gpu_shrubs := VisualScale.is_true_size()
+## The GPU tree lines draw the tree rows (TASK-253b, TreeLineField; the `true` preset): the OSM
+## tree rows and roadside lines of TreeFeatures and the trees of the real parcels' hedge balks
+## (ScatterPlanner.plan_hedges) are not planned here. On under `true` (MapView builds the lines).
+var gpu_tree_lines := VisualScale.is_true_size()
 
 var _grid: HexGrid
 var _surface: TerrainSurface
@@ -184,7 +188,7 @@ func _plan_source(chunk: Vector2i) -> Dictionary:
 	var map := ScatterPlanner.plan_rect(_grid, _surface, _seed, rect, _parcels, _look)
 	if gpu_shrubs:
 		_drop_shrubs(map)
-	var hedges := ScatterPlanner.plan_hedges(_grid, _surface, _parcels, rect)
+	var hedges := ScatterPlanner.plan_hedges(_grid, _surface, _parcels, rect, not gpu_tree_lines)
 	(map["trees"] as Array).append_array(hedges["trees"])
 	# Riparian belt of shrubs and alders along rivers (empty on maps without rivers).
 	var riparian := RiparianPlanner.plan(_grid, _surface, _parcels, rect, _look)
@@ -194,7 +198,9 @@ func _plan_source(chunk: Vector2i) -> Dictionary:
 		(map["edge_shrubs"] as Array).append_array(riparian["edge_shrubs"])
 	# Real tree features (TASK-199b; true preset only, the list is empty otherwise).
 	(map["trees"] as Array).append_array(
-		TreeFeatures.plan(_grid, _surface, _seed, rect, _parcels, _look, tree_features)
+		TreeFeatures.plan(
+			_grid, _surface, _seed, rect, _parcels, _look, tree_features, not gpu_tree_lines
+		)
 	)
 	var backdrop := {}
 	for key: String in ScatterPlanner.PLAN_KEYS:

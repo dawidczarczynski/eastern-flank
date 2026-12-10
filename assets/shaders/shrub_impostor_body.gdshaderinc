@@ -5,6 +5,7 @@
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
 #include "res://assets/shaders/tree_impostor_view.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/speck_look.gdshaderinc"
 
 // First cell (x, z) and cell counts (x, z) of the chunk.
 instance uniform vec4 cells;
@@ -115,7 +116,14 @@ void vertex() {
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
 	VERTEX = origin;
-	if (alive && impostor_in_band(distance(origin, cam), mesh_reach, impostor_reach, phase)) {
+	float camera_distance = distance(origin, cam);
+	// The size floor (TASK-253b, SpeckLook.size_floor): grows to speck_min_angle, thins by area.
+	vec2 grow = speck_size_floor(max(height, width), camera_distance, speck_min_angle, 2);
+	alive = alive
+		&& veg_unit(veg_cell_hash(shrub_seed, cell, SHRUB_VALUE_SALT), SHRUB_PART_SPECK) < grow.y;
+	height *= grow.x;
+	width *= grow.x;
+	if (alive && impostor_in_band(camera_distance, mesh_reach, impostor_reach, phase)) {
 		int source = kind_source[kind];
 		vec4 size = source_sizes[source * SHRUB_VARIANTS + shrub_variant(cell)];
 		row = size.z;
@@ -144,8 +152,10 @@ void fragment() {
 	if (color.a < 0.5) {
 		discard;
 	}
-	ALBEDO = color.rgb * cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
+	// The speck look (TASK-253b): a lit top over a shaded base, never black.
+	vec3 albedo = speck_albedo(color.rgb, speck_height_share(UV.y, vertical_span, below_base));
+	ALBEDO = albedo * cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(impostor_world_normal(UV), 0.0)).xyz);
 	ROUGHNESS = 0.85;
-	BACKLIGHT = color.rgb * backlight_strength;
+	BACKLIGHT = albedo * backlight_strength;
 }

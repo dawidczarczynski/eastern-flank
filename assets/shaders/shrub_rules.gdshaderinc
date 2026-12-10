@@ -33,6 +33,7 @@ const int SHRUB_PART_YAW = 4;
 const int SHRUB_PART_HUE = 5;
 const int SHRUB_PART_VALUE = 6;
 const int SHRUB_PART_PHASE = 7;
+const int SHRUB_PART_SPECK = 8;
 const float SHRUB_JITTER = 0.8;
 const int SHRUB_EDGE_FROM = 8;
 const int SHRUB_EDGE_TO = 247;

@@ -100,8 +100,8 @@
 144
 ],
 "test_battle_look.gd": [
-1876,
-1876
+2069,
+2069
 ],
 "test_battle_menu.gd": [
 41,
@@ -164,8 +164,8 @@
 11010
 ],
 "test_catalog_animations.gd": [
-5584,
-5584
+8632,
+8632
 ],
 "test_chunk_manager.gd": [
 522,
@@ -280,8 +280,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-15848,
-15848
+19706,
+19706
 ],
 "test_crop_plant_rules.gd": [
 6256,
@@ -416,8 +416,8 @@
 0
 ],
 "test_fx_pools.gd": [
-930,
-930
+84,
+84
 ],
 "test_game_settings.gd": [
 2,
@@ -552,12 +552,12 @@
 767
 ],
 "test_launcher_aim.gd": [
-1763,
-1763
+1790,
+1790
 ],
 "test_launcher_pose.gd": [
-1043,
-1043
+2184,
+2184
 ],
 "test_leaf_texture.gd": [
 106,
@@ -644,16 +644,16 @@
 73
 ],
 "test_mesh_lods.gd": [
-1890,
-1890
+2997,
+2997
 ],
 "test_mlrs_models.gd": [
 3396,
 3396
 ],
 "test_model_merge.gd": [
-3033,
-3033
+6619,
+6619
 ],
 "test_model_size_floor.gd": [
 1,
@@ -664,8 +664,8 @@
 0
 ],
 "test_motion_fx.gd": [
-69,
-69
+1204,
+1204
 ],
 "test_move_animation.gd": [
 0,
@@ -704,8 +704,8 @@
 6121
 ],
 "test_operation_victory.gd": [
-5421,
-5421
+2601,
+2601
 ],
 "test_operational_ai.gd": [
 3437,
@@ -800,8 +800,8 @@
 0
 ],
 "test_range_overlay_model.gd": [
-1388,
-1388
+11297,
+73
 ],
 "test_real_map_battle.gd": [
 1589,
@@ -840,8 +840,8 @@
 42
 ],
 "test_ribbon_ground.gd": [
-2990,
-2990
+4548,
+4548
 ],
 "test_ring_surface.gd": [
 2315,
@@ -900,8 +900,8 @@
 1157
 ],
 "test_salvo_timing.gd": [
-83,
-83
+78,
+78
 ],
 "test_satellite_colour.gd": [
 515,
@@ -924,8 +924,8 @@
 382
 ],
 "test_scene_loader.gd": [
-14,
-14
+5,
+5
 ],
 "test_screenshot_image.gd": [
 1,
@@ -936,8 +936,8 @@
 0
 ],
 "test_session.gd": [
-5125,
-5125
+8616,
+8616
 ],
 "test_shadow_caster_rules.gd": [
 3,
@@ -952,8 +952,8 @@
 9078
 ],
 "test_shrub_rules.gd": [
-24208,
-24208
+11683,
+11683
 ],
 "test_side_flag.gd": [
 16,
@@ -995,9 +995,13 @@
 55,
 55
 ],
+"test_speck_look.gd": [
+44,
+44
+],
 "test_squad_carry.gd": [
-3237,
-3237
+2665,
+2665
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
@@ -1212,8 +1216,8 @@
 1
 ],
 "test_staff_map_turns.gd": [
-6257,
-6257
+4610,
+4610
 ],
 "test_staff_map_unit_card_model.gd": [
 1,
@@ -1232,8 +1236,8 @@
 45
 ],
 "test_stance_tint.gd": [
-1451,
-1451
+2722,
+2722
 ],
 "test_stress_battle.gd": [
 13,
@@ -1320,8 +1324,8 @@
 13183
 ],
 "test_terrain_view_setup.gd": [
-1602,
-1602
+1534,
+1534
 ],
 "test_third_party_assets.gd": [
 2236,
@@ -1339,6 +1343,10 @@
 22198,
 2627
 ],
+"test_tree_lines.gd": [
+7850,
+7850
+],
 "test_tree_meshes.gd": [
 113,
 113
@@ -1348,12 +1356,12 @@
 698
 ],
 "test_turret_aim.gd": [
-1548,
-1548
+1340,
+1340
 ],
 "test_unit_catalog.gd": [
-13395,
-5098
+11578,
+3281
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1368,16 +1376,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-824,
-824
+2849,
+2849
 ],
 "test_unit_model_contract.gd": [
 10536,
 1123
 ],
 "test_unit_models.gd": [
-1381,
-1381
+748,
+748
 ],
 "test_unit_popup.gd": [
 28,

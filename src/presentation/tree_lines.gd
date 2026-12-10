@@ -1,0 +1,487 @@
+class_name TreeLines
+extends RefCounted
+## The tree lines and hedgerows of the real-scale countryside (TASK-253b, ADR 0041; `true`
+## VisualScale preset only): dense rows of trees with an uneven top along the hedge balks of the
+## real parcels (TASK-215b, ParcelMap.hedge_lines), the OSM tree rows (TASK-199a, TreeFeatureSet)
+## and the roadside lines (TreeFeatures.roadside_lines). This is the GDScript reference of the GPU
+## placement (assets/shaders/tree_lines.gdshaderinc): TreeLineField draws the trees with it – the
+## full trees in the forest's full-tree lists (tree_line_cells.glsl), the impostors from every
+## slot of the map (tree_line_impostor.gdshader).
+##
+## The CPU does map data only, once per map (on the worker threads): it cuts every source line
+## into the runs where a tree may stand (TreeFeatures.stands_at every spacing, at least SAMPLE_M –
+## off forest, water, villages, the road and river carriageways, the shore; a hedge on its balk)
+## and the runs into pieces of at most PIECE_SLOTS slots, and packs their vertices into two float
+## textures (suwalki_battle: ~2.2 s of worker time at load, replacing the CPU hedge-tree and
+## roadside plans of the chunks; the battle loads no slower). Nothing per tree: every
+## tree is a pure function of (seed, slot, piece) – ScatterPolyline's polyline cells: slot k of a
+## piece covers [k, k + 1) x the kind's spacing, its tree moves along the line by at most
+## tree_line_jitter / 2 of a slot (no gap longer than 1.5 x the spacing), across it within the
+## kind's width, and its species, size, uneven top (a value noise along the line), yaw and colour
+## come from the slot's hash, as the forest fill's (ForestFill) do from a cell's.
+
+enum Kind { HEDGE, ROW, ROAD }
+
+const KIND_COUNT := 3
+const POINT_SALT := 0x7A01
+const VALUE_SALT := 0x7A02
+const NOISE_SALT := 0x7A03
+## unit() parts of the point hash.
+const PART_ALONG := 0
+const PART_ACROSS := 1
+## unit() parts of the value hash.
+const PART_SIZE := 0
+const PART_HEIGHT := 1
+const PART_SPECIES := 2
+const PART_VARIANT := 3
+const PART_YAW := 4
+const PART_HUE := 5
+const PART_VALUE := 6
+const PART_SATURATION := 7
+const PART_PHASE := 8
+const PART_AUTUMN := 9
+const PART_AUTUMN_HUE := 10
+const PART_SPECK := 11
+## Height jitter of a single tree on top of its size and the line's noise: 0.9 .. 1.1.
+const HEIGHT_JITTER_MIN := 0.9
+const HEIGHT_JITTER_SPAN := 0.2
+## Slots per piece (a piece is one row of the compute window and PIECE_SLOTS impostor instances).
+const PIECE_SLOTS := 64
+## Sampling step (metres) of the stand test along a source line, and the shortest run kept.
+const SAMPLE_M := 2.0
+const MIN_RUN_M := 6.0
+## Texels per row of the vertex and piece textures.
+const TEXTURE_WIDTH := 1024
+## The share of a piece's reach added to its bounds' height range (the lattice between vertices).
+const BOUNDS_HEIGHT_MARGIN := 0.1
+## TreeSpecies.all() indices of the three deciduous species a line grows.
+const BIRCH := 2
+const OAK := 3
+const ALDER := 4
+
+var seed_value := 0
+## Every piece's vertices: x, z (world units), distance from the piece's first vertex, 0.
+var vertices := PackedVector4Array()
+## Per piece: first vertex, vertex count, Kind, slot count.
+var pieces := PackedVector4Array()
+## Per piece, its bounds for the shaders' piece-level culling: centre x, z (world units), a radius
+## that holds every tree's foot (the vertices' reach, half the line width, the lattice heights'
+## half range) and the lattice height midway (y of the centre).
+var bounds := PackedVector4Array()
+## The runs (world units) and their kinds: the shrub masks paint them as hedges.
+var runs: Array[PackedVector2Array] = []
+var run_kinds := PackedInt32Array()
+## Per Kind (x hedge, y row, z road): slot spacing and line width (world units), size range
+## (share of the species' real height), cumulative species shares (birch, birch + oak).
+var spacing := Vector3.ONE
+var width := Vector3.ZERO
+var size_min := Vector3.ONE
+var size_max := Vector3.ONE
+var birch := Vector3.ZERO
+var oak := Vector3.ZERO
+var jitter := 0.5
+## The uneven top: value noise wavelength (world units) and swing.
+var noise_wavelength := 1.0
+var noise_share := 0.0
+var autumn := 0.0
+
+## Callable(x, z) -> float: the drawn lattice height (the shader's heights texture).
+var _lattice := Callable()
+
+
+## Empty lines with the look's numbers (LookPreset.vegetation(), or `v`) and the drawn lattice
+## height `lattice` (Callable(x, z) -> float).
+func _init(seed_in: int = 0, lattice: Callable = Callable(), v: Dictionary = {}) -> void:
+	seed_value = seed_in & 0xFFFFFFFF
+	_lattice = lattice
+	var values := v if not v.is_empty() else LookPreset.vegetation()
+	var m := MapScale.metres_per_unit
+	spacing = (values["tree_line_spacing_m"] as Vector3) / m
+	width = (values["tree_line_width_m"] as Vector3) / m
+	size_min = values["tree_line_size_min"]
+	size_max = values["tree_line_size_max"]
+	birch = values["tree_line_birch"]
+	oak = values["tree_line_oak"]
+	jitter = float(values["tree_line_jitter"])
+	noise_wavelength = float(values["tree_line_noise_m"]) / m
+	noise_share = float(values["tree_line_noise_share"])
+	autumn = LookPreset.autumn_share(TreeSpecies.AUTUMN_SHARE)
+
+
+## The tree lines of a map on the `true` preset (null on any other): the hedges of `parcels`, the
+## rows of `features` (may be null) and the roadside lines of `grid`'s roads, cut to the runs where
+## a tree may stand inside `rect` (world units). `lattice`: Callable(x, z) -> the drawn lattice
+## height. `threads`: the source lines are cut on the worker threads (the planners' caches must be
+## filled, as MapView.build does before; the result is the same in any order). Measured on
+## suwalki_battle: ~1660 hedge lines, 3.3 km of OSM rows and the roads, ~1500 pieces.
+static func build(
+	grid: HexGrid,
+	surface: TerrainSurface,
+	seed_in: int,
+	rect: Rect2,
+	parcels: ParcelMap,
+	look: CoverLook,
+	features: TreeFeatureSet,
+	lattice: Callable,
+	threads := false
+) -> TreeLines:
+	if not VisualScale.is_true_size():
+		return null
+	var lines := TreeLines.new(seed_in, lattice)
+	var ctx := TreeFeatures.context(grid, surface, seed_in, rect, parcels, look)
+	var m := MapScale.metres_per_unit
+	var area_m := Rect2(rect.position * m, rect.size * m)
+	var hedge_ok := func(p: Vector2) -> bool:
+		return (
+			area_m.has_point(p)
+			and parcels.kind_at_metres(p.x, p.y) == FieldParcels.Kind.BALK
+			and TreeFeatures.stands_at(ctx, p, true)
+		)
+	var open_ok := func(p: Vector2) -> bool:
+		return area_m.has_point(p) and TreeFeatures.stands_at(ctx, p, false)
+	# Every source line (metres) with its kind, in a fixed order.
+	var sources: Array[PackedVector2Array] = []
+	var kinds := PackedInt32Array()
+	if parcels != null:
+		for line in parcels.hedge_lines():
+			sources.append(line)
+			kinds.append(Kind.HEDGE)
+	if features != null:
+		for i in features.rows.size():
+			if features.row_bounds[i].grow(SAMPLE_M).intersects(area_m):
+				sources.append(features.rows[i])
+				kinds.append(Kind.ROW)
+	if grid.has_links():
+		var roads := FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.ROAD)
+		var to_m := Transform2D.IDENTITY.scaled(Vector2(m, m))
+		for j in roads.size():
+			for piece in TreeFeatures.roadside_lines(to_m * roads[j], j):
+				sources.append(piece)
+				kinds.append(Kind.ROAD)
+	var cut: Array = []
+	cut.resize(sources.size())
+	var cut_one := func(n: int) -> void:
+		var step := maxf(SAMPLE_M, lines.spacing[kinds[n]] * m)
+		cut[n] = runs_of(sources[n], hedge_ok if kinds[n] == Kind.HEDGE else open_ok, step)
+	if threads and sources.size() > 1:
+		var id := WorkerThreadPool.add_group_task(cut_one, sources.size(), -1, true, "Tree lines")
+		WorkerThreadPool.wait_for_group_task_completion(id)
+	else:
+		for n in sources.size():
+			cut_one.call(n)
+	for n in sources.size():
+		lines.add_runs(cut[n], kinds[n] as Kind)
+	return lines
+
+
+## The runs of `line` (metres) where `allowed` (Callable(Vector2 metres) -> bool) holds at every
+## sample `step` metres apart (and at the end): each run from its first to its last allowed sample
+## through the line's vertices between them; runs shorter than MIN_RUN_M are left out.
+static func runs_of(
+	line: PackedVector2Array, allowed: Callable, step := SAMPLE_M
+) -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	if line.size() < 2:
+		return result
+	var along := ScatterPolyline.cumulative(line)
+	var total := along[along.size() - 1]
+	if total <= 0.0:
+		return result
+	var packed := ScatterPolyline.packed(line)
+	var count := ceili(total / step)
+	var start := -1.0
+	var last := -1.0
+	for n in count + 1:
+		var t := minf(n * step, total)
+		var at := ScatterPolyline.point_at(packed, t)
+		if allowed.call(Vector2(at.x, at.y)):
+			if start < 0.0:
+				start = t
+			last = t
+		elif start >= 0.0:
+			_add_run(result, line, along, start, last)
+			start = -1.0
+	if start >= 0.0:
+		_add_run(result, line, along, start, last)
+	return result
+
+
+static func _add_run(
+	result: Array[PackedVector2Array],
+	line: PackedVector2Array,
+	along: PackedFloat32Array,
+	t0: float,
+	t1: float
+) -> void:
+	if t1 - t0 < MIN_RUN_M:
+		return
+	result.append(sub_line(line, along, t0, t1))
+
+
+## The part of `line` (cumulative distances `along`) from distance t0 to t1: the point at t0, the
+## vertices strictly between, the point at t1.
+static func sub_line(
+	line: PackedVector2Array, along: PackedFloat32Array, t0: float, t1: float
+) -> PackedVector2Array:
+	var packed := PackedVector4Array()
+	for n in line.size():
+		packed.append(Vector4(line[n].x, line[n].y, along[n], 0.0))
+	var a := ScatterPolyline.point_at(packed, t0)
+	var result := PackedVector2Array([Vector2(a.x, a.y)])
+	for n in line.size():
+		if along[n] > t0 and along[n] < t1:
+			result.append(line[n])
+	var b := ScatterPolyline.point_at(packed, t1)
+	result.append(Vector2(b.x, b.y))
+	return result
+
+
+## Adds runs (metres) of `kind`: world units, cut into pieces of at most PIECE_SLOTS slots.
+func add_runs(list: Array[PackedVector2Array], kind: Kind) -> void:
+	var to_units := 1.0 / MapScale.metres_per_unit
+	var step: float = spacing[kind]
+	for run_m in list:
+		var run := PackedVector2Array()
+		for p in run_m:
+			run.append(p * to_units)
+		runs.append(run)
+		run_kinds.append(kind)
+		var along := ScatterPolyline.cumulative(run)
+		var total := along[along.size() - 1]
+		var piece_length := PIECE_SLOTS * step
+		var t0 := 0.0
+		while t0 < total - 1.0e-9:
+			var t1 := minf(total, t0 + piece_length)
+			var part := sub_line(run, along, t0, t1)
+			var first := vertices.size()
+			var part_along := ScatterPolyline.cumulative(part)
+			for n in part.size():
+				vertices.append(Vector4(part[n].x, part[n].y, part_along[n], 0.0))
+			var slots := mini(PIECE_SLOTS, ceili((t1 - t0) / step))
+			pieces.append(Vector4(first, part.size(), kind, slots))
+			bounds.append(_bounds_of(part, width[kind] * 0.5))
+			t0 = t1
+
+
+## The bounds texel of a piece's vertices `part` (world units): see `bounds`. The lattice between
+## two vertices may rise a little above both: one height_margin share of the span is added.
+func _bounds_of(part: PackedVector2Array, half_width: float) -> Vector4:
+	var lo := part[0]
+	var hi := part[0]
+	var y_lo := INF
+	var y_hi := -INF
+	for p in part:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	for n in part.size():
+		var y: float = _lattice.call(part[n].x, part[n].y) if _lattice.is_valid() else 0.0
+		y_lo = minf(y_lo, y)
+		y_hi = maxf(y_hi, y)
+	var centre := (lo + hi) * 0.5
+	var reach := 0.0
+	for p in part:
+		reach = maxf(reach, p.distance_to(centre))
+	var half_y := (y_hi - y_lo) * 0.5 + BOUNDS_HEIGHT_MARGIN * reach
+	return Vector4(centre.x, centre.y, reach + half_width + half_y, (y_lo + y_hi) * 0.5)
+
+
+func piece_count() -> int:
+	return pieces.size()
+
+
+## Slots of every piece (the impostor instances and the compute window: pieces x PIECE_SLOTS).
+func slot_capacity() -> int:
+	return pieces.size() * PIECE_SLOTS
+
+
+## The vertices of piece `piece` (ScatterPolyline.packed format).
+func piece_line(piece: int) -> PackedVector4Array:
+	var entry := pieces[piece]
+	return vertices.slice(int(entry.x), int(entry.x) + int(entry.y))
+
+
+## The point (x, z, world units) of slot `slot` of piece `piece` and its Kind (z, -1: none): the
+## slot's place along the piece, moved across by the point hash. Twin of tree_line_point.
+func slot_point(piece: int, slot: int) -> Vector3:
+	var entry := pieces[piece]
+	var kind := int(entry.z)
+	if slot >= int(entry.w):
+		return Vector3(0.0, 0.0, -1.0)
+	var step: float = spacing[kind]
+	var h := VegetationHash.cell_hash(seed_value, Vector2i(slot, piece), POINT_SALT)
+	var s := (float(slot) + 0.5 + jitter * (VegetationHash.unit(h, PART_ALONG) - 0.5)) * step
+	var line := piece_line(piece)
+	if s > line[line.size() - 1].z:
+		return Vector3(0.0, 0.0, -1.0)
+	var at := ScatterPolyline.point_at(line, s)
+	var offset: float = (VegetationHash.unit(h, PART_ACROSS) - 0.5) * width[kind]
+	return Vector3(at.x + at.w * offset, at.y - at.z * offset, kind)
+
+
+## The tree of slot `slot` of piece `piece`, {} when the slot holds none: {piece, slot, kind,
+## position (world, y: lattice height), species (TreeSpecies.all() index), variant, scale (crown
+## size share), height_scale (height share, with the uneven top), yaw, custom (hue, value,
+## saturation, phase: the forest's INSTANCE_CUSTOM), speck (the size floor's own roll)}. Twin of
+## tree_line_tree.
+func slot_tree(piece: int, slot: int) -> Dictionary:
+	var at := slot_point(piece, slot)
+	if at.z < 0.0:
+		return {}
+	var kind := int(at.z)
+	var p := Vector2(at.x, at.y)
+	var ground: float = _lattice.call(p.x, p.y) if _lattice.is_valid() else 0.0
+	if ground < ScatterPlanner.MIN_TREE_GROUND:
+		return {}
+	var h := VegetationHash.cell_hash(seed_value, Vector2i(slot, piece), VALUE_SALT)
+	var roll := VegetationHash.unit(h, PART_SPECIES)
+	var species := ALDER
+	if roll < birch[kind]:
+		species = BIRCH
+	elif roll < oak[kind]:
+		species = OAK
+	var variant := mini(
+		int(VegetationHash.unit(h, PART_VARIANT) * TreeMeshes.VARIANTS), TreeMeshes.VARIANTS - 1
+	)
+	var size := lerpf(size_min[kind], size_max[kind], VegetationHash.unit(h, PART_SIZE))
+	var top := uneven_top(p)
+	var height := (
+		size * top * (HEIGHT_JITTER_MIN + HEIGHT_JITTER_SPAN * VegetationHash.unit(h, PART_HEIGHT))
+	)
+	var hue := (VegetationHash.unit(h, PART_HUE) * 2.0 - 1.0) * TreeSpecies.HUE_SHIFT
+	if VegetationHash.unit(h, PART_AUTUMN) < autumn:
+		hue = lerpf(
+			TreeSpecies.AUTUMN_HUE_MIN,
+			TreeSpecies.AUTUMN_HUE_MAX,
+			VegetationHash.unit(h, PART_AUTUMN_HUE)
+		)
+	var custom := Color(
+		hue,
+		lerpf(TreeSpecies.VALUE_MIN, TreeSpecies.VALUE_MAX, VegetationHash.unit(h, PART_VALUE)),
+		lerpf(
+			TreeSpecies.SATURATION_MIN,
+			TreeSpecies.SATURATION_MAX,
+			VegetationHash.unit(h, PART_SATURATION)
+		),
+		VegetationHash.unit(h, PART_PHASE)
+	)
+	return {
+		"piece": piece,
+		"slot": slot,
+		"kind": kind,
+		"position": Vector3(p.x, ground, p.y),
+		"species": species,
+		"variant": variant,
+		"scale": size,
+		"height_scale": height,
+		"yaw": VegetationHash.unit(h, PART_YAW) * TAU,
+		"custom": custom,
+		"speck": VegetationHash.unit(h, PART_SPECK),
+	}
+
+
+## The uneven top at `p` (world XZ): 1 +- noise_share by a value noise of noise_wavelength.
+func uneven_top(p: Vector2) -> float:
+	var n := VegetationHash.value_noise(seed_value, p.x, p.y, noise_wavelength, NOISE_SALT)
+	return 1.0 + noise_share * (2.0 * n - 1.0)
+
+
+## Every tree of piece `piece` in slot order (tests, the CPU reference).
+func piece_trees(piece: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for slot in int(pieces[piece].w):
+		var tree := slot_tree(piece, slot)
+		if not tree.is_empty():
+			result.append(tree)
+	return result
+
+
+## The most slots (centres) of any disk of `radius` (world units) over the map: an upper bound
+## from the slots per square of `radius` summed over 3 x 3 squares. Sizes the full-tree lists.
+func max_slots_within(radius: float) -> int:
+	var buckets := {}
+	for piece in pieces.size():
+		var line := piece_line(piece)
+		var step: float = spacing[int(pieces[piece].z)]
+		for slot in int(pieces[piece].w):
+			var at := ScatterPolyline.point_at(line, (slot + 0.5) * step)
+			var key := Vector2i(floori(at.x / radius), floori(at.y / radius))
+			buckets[key] = int(buckets.get(key, 0)) + 1
+	var most := 0
+	for key: Vector2i in buckets:
+		var sum := 0
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				sum += int(buckets.get(key + Vector2i(dx, dz), 0))
+		most = maxi(most, sum)
+	return most
+
+
+## The vertices as an RGBA float texture, TEXTURE_WIDTH texels a row (texel n at (n % width,
+## n / width)).
+func vertex_image() -> Image:
+	return _image(vertices)
+
+
+## The pieces as an RGBA float texture: texel n the piece (first vertex, vertex count, kind, slot
+## count), texel piece_count() + n its bounds.
+func piece_image() -> Image:
+	var both := pieces.duplicate()
+	both.append_array(bounds)
+	return _image(both)
+
+
+static func _image(values: PackedVector4Array) -> Image:
+	var rows := maxi(1, ceili(float(values.size()) / TEXTURE_WIDTH))
+	var data := PackedFloat32Array()
+	data.resize(rows * TEXTURE_WIDTH * 4)
+	for n in values.size():
+		var v := values[n]
+		data[n * 4] = v.x
+		data[n * 4 + 1] = v.y
+		data[n * 4 + 2] = v.z
+		data[n * 4 + 3] = v.w
+	return Image.create_from_data(
+		TEXTURE_WIDTH, rows, false, Image.FORMAT_RGBAF, data.to_byte_array()
+	)
+
+
+## The model-to-world scale of a line tree of `species` / `variant` at scale 1 (x: width, y:
+## height): its real height (VisualScale.tree_size), the crown at most `crown` world units wide;
+## `lite`: of the species' lite mesh (variant 0's shape) to the same size (ForestField._lite_scale).
+static func model_scale(species: StringName, variant: int, crown: float, lite := false) -> Vector2:
+	var size := VisualScale.tree_size(species, variant)
+	var model := TreeField.model_size(species, variant)
+	var natural := maxf(model.x, model.z) * size
+	var narrow := clampf(crown / maxf(natural, 1.0e-6), 0.2, 1.0)
+	var result := Vector2(size * narrow, size)
+	if lite:
+		var own := TreeField.model_size(species, variant)
+		var lite_model := TreeField.model_size(species, 0)
+		result = Vector2(
+			result.x * maxf(own.x, own.z) / maxf(maxf(lite_model.x, lite_model.z), 1.0e-6),
+			result.y * own.y / maxf(lite_model.y, 1.0e-6)
+		)
+	return result
+
+
+## The shader inputs of the lines (tree_lines.gdshaderinc) on `material`: seed, tables, textures.
+func bind(material: ShaderMaterial) -> void:
+	material.set_shader_parameter(&"line_seed", seed_value)
+	material.set_shader_parameter(&"line_piece_count", pieces.size())
+	material.set_shader_parameter(&"line_spacing", _vec4(spacing))
+	material.set_shader_parameter(&"line_width", _vec4(width))
+	material.set_shader_parameter(&"line_size_min", _vec4(size_min))
+	material.set_shader_parameter(&"line_size_max", _vec4(size_max))
+	material.set_shader_parameter(&"line_birch", _vec4(birch))
+	material.set_shader_parameter(&"line_oak", _vec4(oak))
+	material.set_shader_parameter(&"line_jitter", jitter)
+	material.set_shader_parameter(&"line_noise_wavelength", noise_wavelength)
+	material.set_shader_parameter(&"line_noise_share", noise_share)
+	material.set_shader_parameter(&"line_autumn", autumn)
+	material.set_shader_parameter(&"line_min_ground", ScatterPlanner.MIN_TREE_GROUND)
+	material.set_shader_parameter(&"line_vertices", ImageTexture.create_from_image(vertex_image()))
+	material.set_shader_parameter(&"line_pieces", ImageTexture.create_from_image(piece_image()))
+
+
+static func _vec4(v: Vector3) -> Vector4:
+	return Vector4(v.x, v.y, v.z, 0.0)

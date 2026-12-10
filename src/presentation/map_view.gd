@@ -208,6 +208,7 @@ func _ready() -> void:
 	add_child(_vegetation.grass)
 	add_child(_vegetation.crops)
 	add_child(_vegetation.shrubs)
+	add_child(_vegetation.lines)
 	for overlay in [
 		_reach_line,
 		_dim,
@@ -392,6 +393,10 @@ func build(grid: HexGrid) -> void:
 			started = Time.get_ticks_usec()
 			ground = ForestGround.extended(_lattice, _backdrop.mesh_height_at, band, threads)
 			ring_stats["forest_ground"] = (Time.get_ticks_usec() - started) / 1000.0
+		# The tree lines (TASK-253b): hedges, OSM rows and roadside lines, cut once.
+		ring_stats["tree_lines"] = _vegetation.build_lines(
+			grid, _surface, SCATTER_SEED, _lattice, _parcels, _look, tree_features, threads
+		)
 		var shell := _vegetation.build_forest(
 			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)

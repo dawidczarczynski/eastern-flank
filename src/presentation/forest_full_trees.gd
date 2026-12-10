@@ -56,6 +56,9 @@ var damage: DamageField
 ## The centre of the band where a tree switches to its species' lite mesh (world units; LookPreset
 ## `full_tree_lite_from_m`). Set before setup(): it sizes the near lists.
 var lite_from := INF
+## Extra instances per list (MODELS near lists, then LITE_MODELS lite lists) for the items other
+## compute passes append (TASK-253b: the tree lines, TreeLineField.capacities). Set before setup().
+var extra_capacity := PackedInt32Array()
 
 var _parent: Node3D
 ## The map's uniforms and textures (the impostor material's).
@@ -83,6 +86,8 @@ var _top := 0.0
 var _verify := false
 var _frames := 0
 var _dummy_textures: Array[ImageTexture] = []
+## Per source of add_source: [layer source index, Callable(camera) -> [window, spacing, block]].
+var _sources: Array = []
 
 
 ## Whether the compute pass can run here: a RenderingDevice and the imported shader.
@@ -181,8 +186,11 @@ func setup(
 						"mesh": TreeMeshes.lod0(species[s], v),
 						"material": material,
 						"capacity":
-						list_capacity(
-							near_radius, _spacing, shares[s] / float(TreeMeshes.VARIANTS)
+						(
+							list_capacity(
+								near_radius, _spacing, shares[s] / float(TreeMeshes.VARIANTS)
+							)
+							+ _extra(m)
 						),
 						"name": "%s_%d" % [species[s], v],
 					}
@@ -194,7 +202,7 @@ func setup(
 				{
 					"mesh": TreeMeshes.lite(species[s], 0),
 					"material": material,
-					"capacity": list_capacity(radius, _spacing, shares[s]),
+					"capacity": list_capacity(radius, _spacing, shares[s]) + _extra(MODELS + s),
 					"name": "%s_lite" % species[s],
 				}
 			)
@@ -205,6 +213,22 @@ func setup(
 	_layer.verify = _verify
 	_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_layer.setup(parent, SHADER_PATH, models, PARAMS_BYTES, _textures)
+
+
+func _extra(list: int) -> int:
+	return extra_capacity[list] if list < extra_capacity.size() else 0
+
+
+## Adds a compute pass whose items go to the full trees' lists (CompactedScatterLayer.add_source):
+## `pass_of` (Callable(camera: Vector3) -> [window: Rect2i, spacing, block: PackedByteArray]) gives
+## its window and block every pass. Call after setup(); -1 when it cannot run (no GPU, no shader).
+func add_source(
+	shader_path: String, block_bytes: int, textures_of: Callable, pass_of: Callable
+) -> int:
+	var index := _layer.add_source(shader_path, block_bytes, textures_of)
+	if index >= 0:
+		_sources.append([index, pass_of])
+	return index
 
 
 ## FOREST_FULL_VERIFY: whether this pass prints the GPU counts against the reference (now and
@@ -235,6 +259,11 @@ func reach_max() -> float:
 
 func reach() -> float:
 	return _cap * (1.0 + _band)
+
+
+## The range of the trees now (world units, the centre of their band).
+func cap() -> float:
+	return _cap
 
 
 ## Capacities of the lists (tests).
@@ -289,7 +318,12 @@ func update(camera: Vector3) -> void:
 		Vector3(camera.x - reach, _bounds_y.x, camera.z - reach),
 		Vector3(2.0 * reach, _bounds_y.y - _bounds_y.x, 2.0 * reach)
 	)
-	_layer.dispatch(camera, _spacing, window, _params(), bounds)
+	var extra: Array = []
+	for entry: Array in _sources:
+		var made: Array = (entry[1] as Callable).call(camera)
+		if not made.is_empty():
+			extra.append([entry[0], made[0], made[1], made[2]])
+	_layer.dispatch(camera, _spacing, window, _params(), bounds, extra)
 
 
 ## The forest's block of the compute pass (the shader's `Params`, binding 3).
@@ -418,4 +452,5 @@ func _dummy(format: Image.Format) -> ImageTexture:
 ## Frees the nodes and the GPU resources.
 func free_all() -> void:
 	_layer.free_all()
+	_sources.clear()
 	_dummy_textures.clear()

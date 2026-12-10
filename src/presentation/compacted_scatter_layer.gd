@@ -24,6 +24,9 @@ extends RefCounted
 ##
 ## Configured by data: the shader, the models (mesh, material, capacity, name), shadows / render
 ## layers, and the owner's block (binding 3, bytes per dispatch) and textures (bindings 4..).
+## Sources (TASK-253b, ADR 0041): further compute shaders that append to the same lists in the same
+## pass, each with its own window, block and textures (the tree lines' trees go to the forest's
+## full-tree lists: the same models and materials, no draw call more).
 ## Without a RenderingDevice (headless, the Compatibility renderer) `gpu()` is false and nothing is
 ## drawn: the owner keeps its fallback (the LOD below takes over). Users: ForestFullTrees (trees),
 ## ShrubField (near shrub meshes and shrub impostors).
@@ -108,6 +111,22 @@ var _fresh_from := 0
 var _jumps := 0
 var _last_camera := Vector3.INF
 var _last_forward := Vector3.ZERO
+## The sources (add_source) and their render-thread resources.
+var _sources: Array[_Source] = []
+
+
+## A further compute shader that appends to the layer's lists (add_source).
+class _Source:
+	extends RefCounted
+	var shader_path := ""
+	var block_bytes := 16
+	var textures_of := Callable()
+	var shader := RID()
+	var pipeline := RID()
+	var params_buffer := RID()
+	var block_buffer := RID()
+	var uniform_set := RID()
+	var failed := false
 
 
 ## Whether a compute layer can run here with `shader_path`: a RenderingDevice and the imported
@@ -182,6 +201,28 @@ func setup(
 		RenderingServer.call_on_render_thread(_compile_now)
 
 
+## Adds a source: another compute shader (`shader_path`, including scatter_compute.gdshaderinc)
+## whose items go to this layer's lists in the same pass, with its own block (binding 3,
+## `block_bytes`) and textures (`textures_of`, bindings 4..; asked on the render thread when the
+## GPU side is created). Call after setup() and before the first dispatch; dispatch() runs it with
+## the window and block given there. Returns its index (-1: no GPU or the shader is missing).
+func add_source(shader_path: String, block_bytes: int, textures_of: Callable) -> int:
+	if not _gpu or not available(shader_path):
+		return -1
+	assert(not _rd_ready, "CompactedScatterLayer: add sources before the first dispatch")
+	var source := _Source.new()
+	source.shader_path = shader_path
+	source.block_bytes = maxi(block_bytes, 16)
+	source.textures_of = textures_of
+	_sources.append(source)
+	RenderingServer.call_on_render_thread(_compile_source.bind(source))
+	return _sources.size() - 1
+
+
+func source_count() -> int:
+	return _sources.size()
+
+
 ## Whether the GPU draws the layer (else the owner's fallback).
 func gpu() -> bool:
 	return _gpu
@@ -217,9 +258,15 @@ func set_view(planes: PackedVector4Array, toward_sun: Vector3) -> void:
 
 ## One pass for a camera at `camera` (world): the cells of `window` (Rect2i: first cell, counts),
 ## the owner's block `block` (binding 3) and the culling bounds of the nodes `bounds` (world).
+## `sources`: per source of add_source [index, window, spacing, block] to run in the same pass.
 ## Main thread.
 func dispatch(
-	camera: Vector3, spacing: float, window: Rect2i, block: PackedByteArray, bounds: AABB
+	camera: Vector3,
+	spacing: float,
+	window: Rect2i,
+	block: PackedByteArray,
+	bounds: AABB,
+	sources: Array = []
 ) -> void:
 	if not _gpu or not _active or _rd_failed or _nodes.is_empty():
 		return
@@ -235,7 +282,33 @@ func dispatch(
 		padded = block.duplicate()
 		padded.resize(_block_bytes)
 	var groups := Vector2i(ceili(float(window.size.x) / GROUP), ceili(float(window.size.y) / GROUP))
-	RenderingServer.call_on_render_thread(_run.bind(params, padded, groups, _generation, _seq))
+	var extra: Array = []
+	for entry: Array in sources:
+		var index: int = entry[0]
+		if index < 0 or index >= _sources.size():
+			continue
+		var source_window: Rect2i = entry[1]
+		var source_block: PackedByteArray = entry[3]
+		if source_block.size() < _sources[index].block_bytes:
+			source_block = source_block.duplicate()
+			source_block.resize(_sources[index].block_bytes)
+		(
+			extra
+			. append(
+				[
+					index,
+					params_bytes(camera, float(entry[2]), source_window),
+					source_block,
+					Vector2i(
+						ceili(float(source_window.size.x) / GROUP),
+						ceili(float(source_window.size.y) / GROUP)
+					),
+				]
+			)
+		)
+	RenderingServer.call_on_render_thread(
+		_run.bind(params, padded, groups, _generation, _seq, extra)
+	)
 	for node in _nodes:
 		node.custom_aabb = bounds
 
@@ -312,7 +385,12 @@ func counts() -> PackedInt32Array:
 
 ## Render thread: the compute pass and the copy of the lists into the MultiMesh buffers.
 func _run(
-	params: PackedByteArray, block: PackedByteArray, groups: Vector2i, generation: int, seq: int
+	params: PackedByteArray,
+	block: PackedByteArray,
+	groups: Vector2i,
+	generation: int,
+	seq: int,
+	extra: Array = []
 ) -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd == null or _rd_failed or generation != _generation:
@@ -322,13 +400,32 @@ func _run(
 		return
 	rd.buffer_update(_params_buffer, 0, params.size(), params)
 	rd.buffer_update(_block_buffer, 0, block.size(), block)
+	var runs: Array = []
+	for entry: Array in extra:
+		var source := _sources[int(entry[0])]
+		var source_groups: Vector2i = entry[3]
+		if not source.uniform_set.is_valid() or source_groups.x <= 0 or source_groups.y <= 0:
+			continue
+		var source_params: PackedByteArray = entry[1]
+		var source_block: PackedByteArray = entry[2]
+		rd.buffer_update(source.params_buffer, 0, source_params.size(), source_params)
+		rd.buffer_update(source.block_buffer, 0, source_block.size(), source_block)
+		runs.append([source, source_groups])
 	rd.buffer_clear(_counts_buffer, 0, COUNTS_BYTES)
 	rd.buffer_clear(_out_buffer, 0, _total * INSTANCE_BYTES)
-	if groups.x > 0 and groups.y > 0:
+	if (groups.x > 0 and groups.y > 0) or not runs.is_empty():
 		var list := rd.compute_list_begin()
-		rd.compute_list_bind_compute_pipeline(list, _pipeline)
-		rd.compute_list_bind_uniform_set(list, _uniform_set, 0)
-		rd.compute_list_dispatch(list, groups.x, groups.y, 1)
+		if groups.x > 0 and groups.y > 0:
+			rd.compute_list_bind_compute_pipeline(list, _pipeline)
+			rd.compute_list_bind_uniform_set(list, _uniform_set, 0)
+			rd.compute_list_dispatch(list, groups.x, groups.y, 1)
+		# The sources append to the same lists (atomic counters): no barrier between them.
+		for run: Array in runs:
+			var source: _Source = run[0]
+			var source_groups: Vector2i = run[1]
+			rd.compute_list_bind_compute_pipeline(list, source.pipeline)
+			rd.compute_list_bind_uniform_set(list, source.uniform_set, 0)
+			rd.compute_list_dispatch(list, source_groups.x, source_groups.y, 1)
 		rd.compute_list_end()
 	for m in _list_buffers.size():
 		rd.buffer_copy(
@@ -421,6 +518,29 @@ func _compile_now() -> void:
 		_rd_failed = true
 
 
+## Render thread: a source's shader and pipeline (once, while the battle loads); a source that
+## fails is left out of the passes (the layer's own items are still drawn).
+func _compile_source(source: _Source) -> void:
+	var rd := RenderingServer.get_rendering_device()
+	if rd == null or source.pipeline.is_valid() or source.failed:
+		return
+	var file := load(source.shader_path) as RDShaderFile
+	var spirv := file.get_spirv() if file != null else null
+	if spirv == null or spirv.compile_error_compute != "":
+		push_error(
+			(
+				"%s: %s"
+				% [source.shader_path, spirv.compile_error_compute if spirv else "not imported"]
+			)
+		)
+		source.failed = true
+		return
+	source.shader = rd.shader_create_from_spirv(spirv)
+	if source.shader.is_valid():
+		source.pipeline = rd.compute_pipeline_create(source.shader)
+	source.failed = not source.pipeline.is_valid()
+
+
 ## Render thread: the shader, the buffers and the uniform set.
 func _create(rd: RenderingDevice) -> bool:
 	if not _compile(rd):
@@ -444,10 +564,23 @@ func _create(rd: RenderingDevice) -> bool:
 		u.binding = n
 		u.add_id(buffers[n])
 		uniforms.append(u)
-	var textures: Array = _textures_of.call() if _textures_of.is_valid() else []
+	uniforms.append_array(_texture_uniforms(_textures_of))
+	_uniform_set = rd.uniform_set_create(uniforms, _shader, 0)
+	_rd_ready = _uniform_set.is_valid()
+	for source in _sources:
+		_create_source(rd, source)
+	if verify:
+		print("%s: compute ready=%s, %d instances" % [name_prefix, _rd_ready, _total])
+	return _rd_ready
+
+
+## The texture bindings (4..) of `textures_of` (Callable() -> Array: a Texture2D, or a
+## RenderingDevice texture RID such as the damage field's, TASK-238; null: a stand-in the shader
+## does not read). Render thread.
+func _texture_uniforms(textures_of: Callable) -> Array[RDUniform]:
+	var result: Array[RDUniform] = []
+	var textures: Array = textures_of.call() if textures_of.is_valid() else []
 	for n in textures.size():
-		# A Texture2D, or a RenderingDevice texture RID (the damage field's, TASK-238); null: a
-		# stand-in the shader does not read.
 		var rd_texture := RID()
 		if textures[n] is RID:
 			rd_texture = textures[n]
@@ -461,12 +594,37 @@ func _create(rd: RenderingDevice) -> bool:
 		u.binding = TEXTURE_BINDING + n
 		u.add_id(_sampler)
 		u.add_id(rd_texture)
+		result.append(u)
+	return result
+
+
+## Render thread: a source's buffers and uniform set (the layer's counts and output, its own
+## parameters, block and textures).
+func _create_source(rd: RenderingDevice, source: _Source) -> void:
+	_compile_source(source)
+	if source.failed:
+		return
+	source.params_buffer = rd.storage_buffer_create(PARAMS_BYTES)
+	source.block_buffer = rd.storage_buffer_create(source.block_bytes)
+	var uniforms: Array[RDUniform] = []
+	var buffers: Array[RID] = [
+		source.params_buffer, _counts_buffer, _out_buffer, source.block_buffer
+	]
+	for n in buffers.size():
+		var u := RDUniform.new()
+		u.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
+		u.binding = n
+		u.add_id(buffers[n])
 		uniforms.append(u)
-	_uniform_set = rd.uniform_set_create(uniforms, _shader, 0)
-	_rd_ready = _uniform_set.is_valid()
+	uniforms.append_array(_texture_uniforms(source.textures_of))
+	source.uniform_set = rd.uniform_set_create(uniforms, source.shader, 0)
 	if verify:
-		print("%s: compute ready=%s, %d instances" % [name_prefix, _rd_ready, _total])
-	return _rd_ready
+		print(
+			(
+				"%s: source %s ready=%s"
+				% [name_prefix, source.shader_path, source.uniform_set.is_valid()]
+			)
+		)
 
 
 ## A 1 x 1 stand-in for a texture the owner does not have (the shader reads none of it then).
@@ -489,9 +647,11 @@ func free_all() -> void:
 			nodes.append(node)
 	_nodes.clear()
 	_multimeshes.clear()
+	var sources := _sources
+	_sources = []
 	if _gpu:
 		# On the render thread, in order with the passes and the setup's compile.
-		RenderingServer.call_on_render_thread(_release.bind(nodes))
+		RenderingServer.call_on_render_thread(_release.bind(nodes, sources))
 	else:
 		_free_nodes(nodes)
 	_active = false
@@ -515,9 +675,19 @@ static func _free_nodes(nodes: Array[MultiMeshInstance3D], deferred := false) ->
 
 
 ## Render thread: frees the GPU resources of the layer, then (main thread) its old nodes.
-func _release(nodes: Array[MultiMeshInstance3D]) -> void:
+func _release(nodes: Array[MultiMeshInstance3D], sources: Array[_Source] = []) -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd != null:
+		for source in sources:
+			for rid in [
+				source.uniform_set,
+				source.pipeline,
+				source.shader,
+				source.params_buffer,
+				source.block_buffer
+			]:
+				if (rid as RID).is_valid():
+					rd.free_rid(rid)
 		var rids: Array[RID] = [
 			_uniform_set,
 			_pipeline,

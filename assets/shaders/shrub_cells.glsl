@@ -10,7 +10,8 @@
 // its model (source species x variant), drawn by shrub_compacted.gdshader. The GDScript reference:
 // ShrubRules.cell_shrub (ShrubField.chunk_shrubs).
 // Godot imports a .glsl again only when its own text changes, not an include's: after a change of
-// shrub_rules.gdshaderinc, touch this header (TASK-246: the group noise on open land and forest edges, the size spread).
+// shrub_rules.gdshaderinc, touch this header (TASK-246: the group noise on open land and forest edges, the size spread;
+// TASK-253b: the impostors' size floor).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 
@@ -56,6 +57,7 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer ShrubRules {
 	bool impostor_pass;
 	float impostor_reach;
 	vec4 source_sizes[12];
+	float speck_min_angle;
 };
 
 layout(set = 0, binding = 4) uniform sampler2D habitat;
@@ -72,6 +74,7 @@ layout(set = 0, binding = 10) uniform sampler2D damage_map;
 #include "res://assets/shaders/damage_field.gdshaderinc"
 #include "res://assets/shaders/near_height.gdshaderinc"
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
+#include "res://assets/shaders/speck_look.gdshaderinc"
 
 // The impostor pass (impostor_pass): the shrubs between their own points of the hand-over band
 // around the mesh range and of the band around the impostor range (impostor_in_band of
@@ -108,6 +111,14 @@ void impostor(ivec2 cell, vec2 p, vec3 cam) {
 	if (d < lod_from || d >= lod_to) {
 		return;
 	}
+	// The size floor (TASK-253b): a shrub smaller than speck_min_angle grows to it and the scrub
+	// keeps 1 / growth^2 of its shrubs (SpeckLook.size_floor, ShrubRules.speck_roll).
+	vec2 grow = speck_size_floor(max(height, width), d, speck_min_angle, 2);
+	if (veg_unit(veg_cell_hash(shrub_seed, cell, SHRUB_VALUE_SALT), SHRUB_PART_SPECK) >= grow.y) {
+		return;
+	}
+	height *= grow.x;
+	width *= grow.x;
 	int source = kind_source[kind];
 	vec4 size = source_sizes[source * SHRUB_VARIANTS + shrub_variant(cell)];
 	float quad_width = width * size.w;

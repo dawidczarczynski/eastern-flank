@@ -60,7 +60,8 @@ const _WET_TERRAIN: Array[int] = [Terrain.Type.HILLS, Terrain.Type.MARSH]
 
 ## The trees of the rectangle `rect` (world units, end exclusive) on the `true` preset (an empty
 ## list on every other one): `features` (OSM, may be null) and the rule fill. `parcels` / `look`
-## may be null.
+## may be null. `rows` false: without the OSM tree rows and the roadside lines (TASK-253b: the
+## GPU tree lines, TreeLines, plant them).
 static func plan(
 	grid: HexGrid,
 	surface: TerrainSurface,
@@ -68,18 +69,69 @@ static func plan(
 	rect: Rect2,
 	parcels: ParcelMap,
 	look: CoverLook,
-	features: TreeFeatureSet
+	features: TreeFeatureSet,
+	rows := true
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not VisualScale.is_true_size():
 		return out
 	var ctx := _Context.new(grid, surface, seed_value, rect, parcels, look)
 	if features != null:
-		_plan_osm(ctx, features, out)
-	_plan_roadside(ctx, out)
+		_plan_osm(ctx, features, out, rows)
+	if rows:
+		_plan_roadside(ctx, out)
 	_plan_solitary(ctx, out)
 	_plan_copses(ctx, out)
 	return out
+
+
+## What one plan() call shares between its parts, over `rect` (world units): TreeLines (TASK-253b)
+## asks it whether a tree may stand at a point (stands_at).
+static func context(
+	grid: HexGrid,
+	surface: TerrainSurface,
+	seed_value: int,
+	rect: Rect2,
+	parcels: ParcelMap,
+	look: CoverLook
+) -> RefCounted:
+	return _Context.new(grid, surface, seed_value, rect, parcels, look)
+
+
+## Whether a tree may stand at `p_m` (metres) by the rules of _make (`clear`: with the full
+## clearance of scatter, else just off the road and river carriageways): open ground off the
+## ribbons, above the shore and the open marsh, inside the grid. `ctx` from context().
+static func stands_at(ctx: RefCounted, p_m: Vector2, clear: bool) -> bool:
+	return not is_nan(_ground_at(ctx as _Context, p_m, clear))
+
+
+## The roadside tree lines of `line` (a road centre line, metres) as polylines (metres): the
+## ROAD_SEGMENT_M pieces roadside_positions plants (one in ROAD_GROUP, one side, ROAD_OFFSET_M
+## from the centre line), the piece's centre line moved to its side, a vertex every
+## ROAD_SPACING_M.x. TreeLines (TASK-253b) plants them on the GPU.
+static func roadside_lines(line: PackedVector2Array, key: int) -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	var cumulative := _cumulative(line)
+	if cumulative.is_empty():
+		return result
+	var total: float = cumulative[cumulative.size() - 1]
+	for s in ceili(total / ROAD_SEGMENT_M):
+		var group := s / ROAD_GROUP
+		var chosen := mini(int(_unit(key, group, 0, SALT_ROAD) * ROAD_GROUP), ROAD_GROUP - 1)
+		if chosen != s % ROAD_GROUP:
+			continue
+		var t0 := s * ROAD_SEGMENT_M
+		var t1 := minf(total, t0 + ROAD_SEGMENT_M)
+		var side := 1.0 if _unit(key, s, 1, SALT_ROAD) < 0.5 else -1.0
+		var offset := lerpf(ROAD_OFFSET_M.x, ROAD_OFFSET_M.y, _unit(key, s, 2, SALT_ROAD))
+		var piece := PackedVector2Array()
+		var steps := maxi(1, ceili((t1 - t0) / ROAD_SPACING_M.x))
+		for i in steps + 1:
+			var at := _point_at(line, cumulative, lerpf(t0, t1, float(i) / steps))
+			var dir: Vector2 = at[1]
+			piece.append(at[0] + Vector2(-dir.y, dir.x) * side * offset)
+		result.append(piece)
+	return result
 
 
 ## Tree positions (metres) along `line` (a road centreline, metres): the roadside tree lines. Each
@@ -278,13 +330,15 @@ static func near_boundary(parcels: ParcelMap, x_m: float, z_m: float) -> bool:
 	return false
 
 
-static func _plan_osm(ctx: _Context, features: TreeFeatureSet, out: Array[Dictionary]) -> void:
+static func _plan_osm(
+	ctx: _Context, features: TreeFeatureSet, out: Array[Dictionary], rows: bool
+) -> void:
 	var area := ctx.area_m
 	for i in features.points.size():
 		var p := features.points[i]
 		if area.has_point(p):
 			_add(ctx, out, p, false, Vector2(0.75, 1.1), 0.2)
-	for i in features.rows.size():
+	for i in features.rows.size() if rows else 0:
 		if features.row_bounds[i].grow(ROW_JITTER_M).intersects(area):
 			for p in row_positions(features.rows[i], i, area):
 				_add(ctx, out, p, false, Vector2(0.7, 1.05), 0.15)
@@ -408,27 +462,9 @@ static func _make(
 ) -> Dictionary:
 	var x := p_m.x / ctx.metres
 	var z := p_m.y / ctx.metres
-	var c := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
-	if not ctx.grid.has_tile(c):
+	var y := _ground_at(ctx, p_m, clear)
+	if is_nan(y):
 		return {}
-	var terrain := ctx.look.terrain_at(x, z) if ctx.look != null else ctx.grid.get_terrain(c)
-	if terrain in [Terrain.Type.FOREST, Terrain.Type.WATER, Terrain.Type.URBAN]:
-		return {}
-	if clear:
-		if not FeatureRibbonPlanner.is_clear(ctx.grid, x, z):
-			return {}
-	elif not _off_ribbons(ctx.grid, x, z):
-		return {}
-	var y := ctx.surface.ground_height(x, z)
-	if y < ScatterPlanner.MIN_TREE_GROUND:
-		return {}
-	if ctx.surface.shore_at(x, z) > MAX_SHORE:
-		return {}
-	if (
-		ctx.surface.water != null
-		and WaterMouths.marsh_at(ctx.surface.water.network, p_m) >= WaterMouths.OPEN_MARSH
-	):
-		return {}  # the open marsh round a mouth (TASK-229)
 	var key := int(roundf(p_m.x * 10.0)) * 7919 + ctx.seed_value
 	var key_z := int(roundf(p_m.y * 10.0))
 	var h1 := _unit(key, key_z, 0, SALT)
@@ -443,6 +479,34 @@ static func _make(
 		"conifer": h3 < conifer_chance,
 		"k": h3,
 	}
+
+
+## The ground height under `p_m` (metres) where _make lets a tree stand there, else NAN.
+static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool) -> float:
+	var x := p_m.x / ctx.metres
+	var z := p_m.y / ctx.metres
+	var c := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
+	if not ctx.grid.has_tile(c):
+		return NAN
+	var terrain := ctx.look.terrain_at(x, z) if ctx.look != null else ctx.grid.get_terrain(c)
+	if terrain in [Terrain.Type.FOREST, Terrain.Type.WATER, Terrain.Type.URBAN]:
+		return NAN
+	if clear:
+		if not FeatureRibbonPlanner.is_clear(ctx.grid, x, z):
+			return NAN
+	elif not _off_ribbons(ctx.grid, x, z):
+		return NAN
+	var y := ctx.surface.ground_height(x, z)
+	if y < ScatterPlanner.MIN_TREE_GROUND:
+		return NAN
+	if ctx.surface.shore_at(x, z) > MAX_SHORE:
+		return NAN
+	if (
+		ctx.surface.water != null
+		and WaterMouths.marsh_at(ctx.surface.water.network, p_m) >= WaterMouths.OPEN_MARSH
+	):
+		return NAN  # the open marsh round a mouth (TASK-229)
+	return y
 
 
 ## Whether (x, z) lies off the carriageway of a road and off a river (a margin of 0.4 m): roadside

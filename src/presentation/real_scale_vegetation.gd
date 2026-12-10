@@ -29,6 +29,11 @@ var grass := GpuGrassField.new()
 ## GPU-placed standing crops (TASK-217d, ADR 0033): one instant layer, HIGH only; its mid band
 ## (TASK-251, crops.far) beyond the ring.
 var crops := CropPlantField.new()
+## GPU-placed tree lines and hedgerows (TASK-253b, ADR 0041): impostors of every line slot, the
+## full trees through the forest's compute pass.
+var lines := TreeLineField.new()
+## The tree lines of the map (build_lines, before build_forest; null: none).
+var tree_lines: TreeLines
 var chunks := ChunkManager.new()
 ## The last camera position (INF: none yet).
 var camera_position := Vector3.INF
@@ -70,6 +75,7 @@ func _init() -> void:
 	grass.name = "Grass"
 	crops.name = "Crops"
 	shrubs.name = "Shrubs"
+	lines.name = "TreeLines"
 
 
 ## A new build: a fresh camera manager (same rings and threading as `main`); nothing is active
@@ -92,6 +98,8 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	grass.clear()
 	crops.clear()
 	shrubs.clear()
+	lines.clear()
+	tree_lines = null
 	_shrubs_on = false
 	_grass_on = false
 	_crops_on = false
@@ -219,17 +227,24 @@ func build_forest(
 		# The hedges of the parcels (now baked) are painted on a worker while the forest sets up.
 		var base: VegetationMasks = _shrub_base.result()
 		var blurred: Image = made["blurred"]
+		var hedges := line_hedges()
 		_shrub_masks = WorkerJob.start(
 			func() -> VegetationMasks:
-				return VegetationMasks.complete(base, rect, parcels, stand, blurred),
+				return VegetationMasks.complete(base, rect, parcels, stand, blurred, hedges),
 			true,
 			"Shrub masks"
 		)
 	var area := forest_rect if forest_rect.has_area() else rect
 	# The tree band (TASK-204): the mask over the band (null without the worker job: made here).
 	var area_stand: Image = made.get("band")
+	forest.line_capacity = (
+		TreeLineField.capacities(tree_lines) if tree_lines != null else PackedInt32Array()
+	)
 	forest.setup(grid, seed_value, area, lattice, parcels, look, area_stand, ground)
 	forest.use_near_heights(_near_window(lattice))
+	lines.damage = damage
+	lines.setup(tree_lines, forest)
+	lines.use_near_heights(_near_window(lattice))
 	_main.register(forest.impostor_layer())
 	build_shrubs(
 		grid, lattice, seed_value, rect, parcels, look.cover if look != null else null, _quality
@@ -246,6 +261,42 @@ func build_forest(
 	if shell != null:
 		forest.bind_shell(shell.mesh.surface_get_material(0) as ShaderMaterial)
 	return shell
+
+
+## Cuts the tree lines of the map once (TreeLines.build over `lattice`'s rect, on the worker
+## threads when `threads`; MapView calls it before build_forest); returns the milliseconds.
+func build_lines(
+	grid: HexGrid,
+	surface: TerrainSurface,
+	seed_value: int,
+	lattice: TerrainLattice,
+	parcels: ParcelMap,
+	look: CoverLook,
+	features: TreeFeatureSet,
+	threads: bool
+) -> float:
+	var started := Time.get_ticks_usec()
+	tree_lines = TreeLines.build(
+		grid,
+		surface,
+		seed_value,
+		lattice.rect(),
+		parcels,
+		look,
+		features,
+		lattice.mesh_height_at,
+		threads
+	)
+	return (Time.get_ticks_usec() - started) / 1000.0
+
+
+## The tree lines' runs (world units) the shrub masks paint as hedges (TASK-253b: bushes under
+## every tree line); empty without lines.
+func line_hedges() -> Array[PackedVector2Array]:
+	var result: Array[PackedVector2Array] = []
+	if tree_lines != null:
+		result.append_array(tree_lines.runs)
+	return result
 
 
 ## The shrubs of `grid` over `rect` (TASK-217a; build_forest calls it after the forest, whose
@@ -267,6 +318,7 @@ func build_shrubs(
 	if _shore != null and _shore.result() is ShoreField:
 		shore = _shore.result()
 	shrubs.shore_input = shore
+	shrubs.hedge_input = line_hedges()
 	shrubs.setup(
 		grid,
 		lattice,
@@ -341,6 +393,7 @@ func set_view(camera: Camera3D, size: Vector2) -> void:
 			camera.global_transform, camera.fov, aspect, ground
 		)
 		forest.set_full_range(view_distance)
+		lines.sync_cap()
 		if _grass_on:
 			grass.set_view_distance(view_distance)
 		var moved := camera.global_transform != _view_transform
@@ -357,6 +410,7 @@ func _update_compacted() -> void:
 	if camera_position == Vector3.INF:
 		return
 	forest.update_full(camera_position, _view_planes, _toward_sun)
+	lines.update(camera_position, _view_planes, _toward_sun)
 	if _shrubs_on:
 		shrubs.update_compacted(camera_position, _view_planes, _toward_sun)
 	if _grass_on:
@@ -460,6 +514,7 @@ func set_damage(field: DamageField) -> void:
 	damage = field
 	forest.damage = field
 	shrubs.damage = field
+	lines.damage = field
 	if _near_heights != null:
 		_near_heights.damage = field
 

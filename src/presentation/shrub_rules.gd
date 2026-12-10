@@ -58,6 +58,9 @@ const PART_YAW := 4
 const PART_HUE := 5
 const PART_VALUE := 6
 const PART_PHASE := 7
+## The impostors' size floor roll (TASK-253b, SpeckLook.size_floor: a shrub too small to show far
+## away grows to the floor and stays when this roll is under the keep share).
+const PART_SPECK := 8
 const JITTER := 0.8
 ## Groups (TASK-246): a second, finer value noise (wavelength = CLUMP_WAVELENGTH_SHARE x the scrub
 ## noise, ~12 m) gathers the open-land shrubs (heath, meadow, field and forest edge) into small
@@ -385,6 +388,11 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 		"value": lerpf(VALUE_MIN, VALUE_MAX, VegetationHash.unit(h, PART_VALUE)),
 		"phase": VegetationHash.unit(h, PART_PHASE),
 	}
+
+
+## The size floor roll of the shrub of `cell` (PART_SPECK of its value hash).
+func speck_roll(cell: Vector2i) -> float:
+	return VegetationHash.unit(VegetationHash.cell_hash(_seed, cell, VALUE_SALT), PART_SPECK)
 
 
 ## The Kind a roll in [0, 1) picks in `habitat`.

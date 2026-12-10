@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://3wanwxl070nl"
+path="res://.godot/imported/tree_line_cells.glsl-96ae5f440f28841d2b7708a25139e934.res"
+
+[deps]
+
+source_file="res://assets/shaders/tree_line_cells.glsl"
+dest_files=["res://.godot/imported/tree_line_cells.glsl-96ae5f440f28841d2b7708a25139e934.res"]
+
+[params]
+

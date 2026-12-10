@@ -81,6 +81,7 @@ const RULES_FIELDS: Array = [
 	[&"impostor_pass", "bool"],
 	[&"impostor_reach", "float"],
 	[&"source_sizes", "vec4", 12],
+	[&"speck_min_angle", "float"],
 ]
 ## The textures of the compute pass (bindings 4..), by their uniform names; then the damage field
 ## (binding 10, DamageField.rd_texture).
@@ -100,6 +101,9 @@ var rules: ShrubRules
 var masks: VegetationMasks
 ## The lake shores (ShoreField) the next setup() gives the masks (set by RealScaleVegetation).
 var shore_input: ShoreField
+## Further hedge lines (world units) the next setup() paints when it makes the masks itself: the
+## tree lines (TASK-253b; set by RealScaleVegetation).
+var hedge_input: Array[PackedVector2Array] = []
 ## The damage field the compute passes read (RealScaleVegetation.set_damage; null: none).
 var damage: DamageField
 
@@ -151,7 +155,9 @@ func setup(
 	clear()
 	masks = ready_masks
 	if masks == null:
-		masks = VegetationMasks.from_map(grid, area, fill, land_cover, parcels, water, shore_input)
+		masks = VegetationMasks.from_map(
+			grid, area, fill, land_cover, parcels, water, shore_input, hedge_input
+		)
 	elif shore_input != null:
 		masks.shore = shore_input
 	setup_with(masks, lattice, seed_value, parcels, quality)
@@ -234,6 +240,7 @@ func _setup_materials(lattice: TerrainLattice, heights: ImageTexture) -> void:
 		_mesh_materials.append(m)
 	_impostor_material = TreeImpostors.material(_band, SHADER_IMPOSTOR)
 	_bind_common(_impostor_material, lattice, heights, kind_source)
+	SpeckLook.bind(_impostor_material)
 	var source_sizes := PackedVector4Array()
 	var leaves := PackedVector3Array()
 	for species in ShrubRules.SOURCES:
@@ -524,6 +531,7 @@ func compacted_block(impostors := false) -> PackedByteArray:
 		&"impostor_pass": impostors,
 		&"impostor_reach": _impostor_reach,
 		&"source_sizes": _impostor_material.get_shader_parameter(&"source_sizes"),
+		&"speck_min_angle": _impostor_material.get_shader_parameter(&"speck_min_angle"),
 		&"damage_on": 0.0,
 	}
 	if damage != null:

@@ -39,6 +39,9 @@ const MAX_WIDTH_SCALE := 1.2
 ## The damage field (TASK-238): felled and charred trees, for the full trees' reference (the
 ## shaders read it themselves; set by RealScaleVegetation.set_damage, null: none).
 var damage: DamageField
+## Extra instances of the full trees' lists for other passes (ForestFullTrees.extra_capacity; the
+## tree lines, TASK-253b). Set before setup().
+var line_capacity := PackedInt32Array()
 
 var _grid: HexGrid
 var _fill: ForestFill
@@ -222,7 +225,22 @@ func _setup_impostors(ground: ForestGround) -> void:
 				_forest_chunks[Vector2i(x, z)] = true
 
 
-## How far below the lattice height an impostor's base sits (world units).
+## How far below the lattice height an impostor's base sits (world units): the distance the full
+## trees' hand-over is judged by.
+func impostor_sink() -> float:
+	return _impostor_sink()
+
+
+## The impostors' material (the fill's and the lattice's uniforms; tests, TreeLineField).
+func impostor_material() -> ShaderMaterial:
+	return _impostor_material
+
+
+## Lowest (x) and highest (y) lattice height over `rect` (world units).
+func height_span(rect: Rect2) -> Vector2:
+	return _height_span(rect)
+
+
 func _impostor_sink() -> float:
 	return TreeField.sink(&"pine", _values) + MapScale.to_units(float(_values["impostor_sink_m"]))
 
@@ -246,6 +264,7 @@ func _setup_full_trees() -> void:
 		data.append({"scales": scales, "lite_scales": lite_scales})
 	_full = ForestFullTrees.new()
 	_full.lite_from = MapScale.to_units(float(_values["full_tree_lite_from_m"]))
+	_full.extra_capacity = line_capacity
 	_full.setup(
 		self,
 		_impostor_material,

@@ -280,6 +280,35 @@ const VEGETATION_DEFAULT := {
 	"shrub_mesh_range_m": 40.0,
 	"shrub_impostor_range_m": 600.0,
 	"shrub_sink_m": 0.1,
+	# Tree lines and hedgerows (TASK-253b, TreeLines, ADR 0041): trees hash-placed on the GPU along
+	# the hedge balks, the OSM tree rows and the roadside lines, one slot every
+	# tree_line_spacing_m (x hedge balk, y OSM row, z roadside) moved along the line by at most
+	# tree_line_jitter / 2 of it (so no gap is longer than 1.5 x the spacing) and across it within
+	# tree_line_width_m; sized tree_line_size_min..max of the species' real height, times an uneven
+	# top (a value noise of tree_line_noise_m wavelength along the line, +- tree_line_noise_share);
+	# crowns tree_line_crown_m wide at most (the models are open-grown); species birch / oak / alder
+	# by the cumulative shares tree_line_birch / tree_line_oak per kind (the rest alder). Full trees
+	# near (the forest's full-tree lists), impostors from the full range to tree_line_far_m.
+	"tree_line_spacing_m": Vector3(4.0, 5.5, 7.0),
+	"tree_line_width_m": Vector3(3.0, 1.2, 1.0),
+	"tree_line_size_min": Vector3(0.4, 0.6, 0.65),
+	"tree_line_size_max": Vector3(0.85, 1.0, 1.0),
+	"tree_line_jitter": 0.5,
+	"tree_line_noise_m": 35.0,
+	"tree_line_noise_share": 0.3,
+	"tree_line_crown_m": 9.0,
+	"tree_line_birch": Vector3(0.3, 0.35, 0.3),
+	"tree_line_oak": Vector3(0.55, 0.75, 0.8),
+	"tree_line_far_m": 4000.0,
+	# Far specks (TASK-253b): the shrub and tree-line impostors are lit volumes, never black dots:
+	# the picture is speck_under x its colour at the base and speck_top x at the crown top (the
+	# sunlit top lighter), its albedo luminance at least speck_min_luma; and an item never shrinks
+	# below speck_min_angle (radians, ~2 px at 720p): a smaller one grows to it and is kept with
+	# the share that keeps the covered length (lines) or area (shrubs) – thinned, not dotted.
+	"speck_top": 1.15,
+	"speck_under": 0.7,
+	"speck_min_luma": 0.06,
+	"speck_min_angle": 0.0026,
 }
 
 ## Leaf colours under the `true` VisualScale preset, for every look (TASK-135 playtest): at real
