@@ -19,6 +19,9 @@
 
 const int MODELS = 15;
 const int VARIANTS = 3;
+// The middle-distance lists (TASK-248): one per species after the 15 near models, drawn with
+// TreeMeshes.lite of the species' variant 0 (half the leaf cards, twice their area).
+const int LITE_FIRST = MODELS;
 
 // The forest's own block (ForestFullTrees._block); the window, the camera, the frustum and the
 // lists are scatter_compute.gdshaderinc's (CompactedScatterLayer).
@@ -40,13 +43,17 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer Params {
 	vec4 near;
 	// parcel_origin_m (x, z), parcel_metres_per_pixel, band_share
 	vec4 parcel;
-	// full_cap, the tallest tree above its base, the widest crown's half width (culling bounds)
+	// full_cap, the tallest tree above its base, the widest crown's half width (culling bounds),
+	// lite_from: the centre of the band where a tree switches to its species' lite list
 	vec4 cap;
 	// Per species the centre of its full band (camera distance, world units).
 	vec4 centres[2];
 	// Per model (species * 3 + variant): the model-to-world scale (x, z: width, y: height) at
 	// tree scale 1; two models a vec4.
 	vec4 scales[8];
+	// Per model the scale of the species' lite mesh (variant 0's shape) that gives the model's
+	// world size (TASK-248); two models a vec4.
+	vec4 lite_scales[8];
 	// The damage field (TASK-238, damage_field.gdshaderinc): its rect; x on, y the deepest crater.
 	vec4 damage_rect;
 	vec4 damage_misc;
@@ -140,6 +147,11 @@ vec2 model_scale(int model) {
 	return (model % 2) == 0 ? pair.xy : pair.zw;
 }
 
+vec2 lite_scale(int model) {
+	vec4 pair = P.lite_scales[model / 2];
+	return (model % 2) == 0 ? pair.xy : pair.zw;
+}
+
 void main() {
 	ivec2 cell;
 	if (!scatter_cell(cell)) {
@@ -186,9 +198,13 @@ void main() {
 		mix(centre * (1.0 - band), centre * (1.0 + band), phase),
 		mix(P.cap.x * (1.0 - band), P.cap.x * (1.0 + band), phase)
 	);
-	if (distance(vec3(p.x, ground - P.height.w, p.y), cam) >= lod_to) {
+	float judged = distance(vec3(p.x, ground - P.height.w, p.y), cam);
+	if (judged >= lod_to) {
 		return;
 	}
+	// The middle distance (TASK-248): beyond its own point of the band around lite_from the tree
+	// is drawn by its species' lite mesh (judged by the same distance).
+	bool lite = judged >= mix(P.cap.w * (1.0 - band), P.cap.w * (1.0 + band), phase);
 	// The damage field (TASK-238): felled or charred by the tree's own threshold (the impostors
 	// decide the same).
 	int damage_state = damage_item_at(p, cell);
@@ -212,7 +228,7 @@ void main() {
 		FOREST_SATURATION_MIN, FOREST_SATURATION_MAX, forest_unit(h, FOREST_PART_SATURATION)
 	);
 	// ForestField._fill_transform: Basis(UP, yaw) * Basis.from_scale(s * w, height_scale * h, s * w).
-	vec2 size = model_scale(model);
+	vec2 size = lite ? lite_scale(model) : model_scale(model);
 	float sx = s * size.x;
 	float sy = s * (0.9 + k * 0.3) * size.y;
 	float yaw = k * 6.0;
@@ -220,5 +236,5 @@ void main() {
 		value *= DAMAGE_BURNT_VALUE;
 		saturation *= 0.25;
 	}
-	scatter_emit(model, scatter_upright(yaw, sx, sy), origin, vec4(hue, value, saturation, phase));
+	scatter_emit(lite ? LITE_FIRST + species : model, scatter_upright(yaw, sx, sy), origin, vec4(hue, value, saturation, phase));
 }

@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -313,11 +315,111 @@ class ModeReportTest(ReportTest):
 		self.assertEqual(self._main([log12()], "--compare"), 0)
 
 
+BUDGET_VIEWS = """{"budget_ms": 16.6, "groups": [{"name": "suwalki", "scenario": "suwalki_battle",
+	"scale_preset": "true", "views": [{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]},
+	{"name": "stress", "focus": [1, 2, 3, 4], "budget_ms": 40.0}]}]}"""
+# mid at 23.03 ms is over the 16.6 ms budget, stress at 30.10 ms is under its own 40 ms.
+FAST_LOG = LOG.replace("23.03 33.93", "15.00 16.00")
+OTHER_DEVICE_LOG = LOG.replace("AMD - Radeon RX 580 Series", "NVIDIA GeForce RTX 4090")
+
+
+class BudgetTest(unittest.TestCase):
+	def test_top_level_budget_and_per_view_override(self):
+		budgets = perf_history.view_budgets(BUDGET_VIEWS)
+		self.assertEqual(budgets[("suwalki", "mid")], 16.6)
+		self.assertEqual(budgets[("suwalki", "stress")], 40.0)
+
+	def test_no_budget_in_the_file_means_no_check(self):
+		self.assertEqual(perf_history.view_budgets(VIEWS), {})
+
+	def test_the_budget_override_does_not_change_the_view_hash(self):
+		plain = perf_history.view_hashes(BUDGET_VIEWS.replace(', "budget_ms": 40.0', ""))
+		self.assertEqual(perf_history.view_hashes(BUDGET_VIEWS), plain)
+
+	def test_over_budget_rows(self):
+		run = perf_history.parse_log(LOG)
+		over = perf_history.over_budget(run, perf_history.view_budgets(BUDGET_VIEWS))
+		self.assertEqual([(row["view"], budget) for row, budget in over], [("mid", 16.6)])
+
+	def test_a_view_exactly_at_its_budget_passes(self):
+		run = perf_history.parse_log(LOG.replace("23.03 33.93", "16.60 33.93"))
+		self.assertEqual(perf_history.over_budget(run, perf_history.view_budgets(BUDGET_VIEWS)), [])
+
+	def test_the_gate_applies_to_the_recorded_device_and_quality(self):
+		history = [{"device": "AMD - Radeon RX 580 Series", "quality": "HIGH"}]
+		self.assertTrue(perf_history.budget_gated(perf_history.parse_log(LOG), history))
+		self.assertFalse(perf_history.budget_gated(perf_history.parse_log(OTHER_DEVICE_LOG), history))
+		low = perf_history.parse_log(LOG.replace("Graphics quality: HIGH", "Graphics quality: LOW"))
+		self.assertFalse(perf_history.budget_gated(low, history))
+		self.assertFalse(perf_history.budget_gated(perf_history.parse_log(LOG), []))
+
+
+class BudgetReportTest(unittest.TestCase):
+	setUp = ReportTest.setUp
+	tearDown = ReportTest.tearDown
+	_main = ReportTest._main
+
+	def _use_budget_views(self, text=BUDGET_VIEWS):
+		(self.base / "views.json").write_text(text)
+
+	def _record_baseline(self):
+		# The same numbers recorded without the 16.6 ms budget: no relative regression, only the budget.
+		self._use_budget_views(BUDGET_VIEWS.replace('"budget_ms": 16.6, ', ""))
+		self.assertEqual(self._main([LOG], "--record"), 0)
+		self._use_budget_views()
+
+	def _output(self, logs, *extra):
+		out = io.StringIO()
+		with contextlib.redirect_stdout(out):
+			status = self._main(logs, *extra)
+		return status, out.getvalue()
+
+	def test_compare_exits_3_over_budget_and_names_the_view(self):
+		self._record_baseline()
+		status, out = self._output([LOG], "--compare")
+		self.assertEqual(status, 3)
+		self.assertIn("OVER BUDGET suwalki/mid: avg 23.03 ms > budget 16.60 ms", out)
+		self.assertNotIn("suwalki/stress: avg", out)
+
+	def test_a_plain_suite_run_exits_3_over_budget(self):
+		self._record_baseline()
+		status, out = self._output([LOG])
+		self.assertEqual(status, 3)
+		self.assertIn("OVER BUDGET suwalki/mid", out)
+
+	def test_under_budget_exits_0(self):
+		self._record_baseline()
+		self.assertEqual(self._output([FAST_LOG], "--compare")[0], 0)
+		self.assertEqual(self._output([FAST_LOG])[0], 0)
+
+	def test_another_device_only_warns(self):
+		self._record_baseline()
+		status, out = self._output([OTHER_DEVICE_LOG], "--compare")
+		self.assertEqual(status, 0)
+		self.assertIn("WARNING over budget (not gated", out)
+		self.assertIn("suwalki/mid: avg 23.03 ms > budget 16.60 ms", out)
+
+	def test_an_empty_history_only_warns(self):
+		self._use_budget_views()
+		status, out = self._output([LOG])
+		self.assertEqual(status, 0)
+		self.assertIn("WARNING over budget (not gated", out)
+
+	def test_an_over_budget_run_is_still_recorded(self):
+		self._record_baseline()
+		self.assertEqual(self._main([LOG], "--record"), 3)
+		self.assertEqual(len(perf_history.history_rows(self.history)), 4)
+
+
 class ViewsFileTest(unittest.TestCase):
 	def test_groups_text_lists_every_group(self):
 		lines = perf_history.groups_text().splitlines()
 		self.assertTrue(lines[0].startswith("default_battle|"))
 		self.assertTrue(any(line.startswith("suwalki|suwalki_battle|true") for line in lines))
+
+	def test_the_views_file_has_a_budget_of_16_6_ms(self):
+		budgets = perf_history.view_budgets(perf_history.VIEWS_PATH.read_text())
+		self.assertEqual(budgets[("suwalki", "in_forest")], 16.6)
 
 
 if __name__ == "__main__":

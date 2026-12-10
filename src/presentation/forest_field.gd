@@ -9,8 +9,9 @@ extends Node3D
 ##   point, species, variant, size, yaw and colour: assets/shaders/forest_cells.glsl, the reference
 ##   of which is full_trees_around), and appends the ones inside their species' full range
 ##   (VegetationRanges, scaled by the species' height, `full_tree_range_m` at most) to the lists of
-##   15 MultiMeshes, one per model. Nothing is planned on the CPU; a tree costs the vertices of its
-##   own model. Each tree is drawn up to its own point of the per-tree hand-over band (band_share),
+##   15 MultiMeshes, one per model (beyond `full_tree_lite_from_m` to its species' lite list,
+##   TASK-248). Nothing is planned on the CPU; a tree costs the vertices of its own model. Each
+##   tree is drawn up to its own point of the per-tree hand-over band (band_share),
 ##   the impostors take it from there, judged by the distance of the impostor's base so exactly one
 ##   of the two draws it.
 ## - "forest" (IMPOSTOR_CHUNK chunks, on the camera-target ChunkManager): GPU-placed impostors
@@ -235,13 +236,16 @@ func _setup_full_trees() -> void:
 	var top := 0.0
 	for species in TreeSpecies.all():
 		var scales: Array = []
+		var lite_scales: Array = []
 		for variant in TreeMeshes.VARIANTS:
 			var factors := _variant_scale(species, variant, _values)
 			scales.append(factors)
+			lite_scales.append(_lite_scale(species, variant, _values))
 			var model := TreeField.model_size(species, variant)
 			top = maxf(top, model.y * factors.y * MAX_HEIGHT_SCALE)
-		data.append({"scales": scales})
+		data.append({"scales": scales, "lite_scales": lite_scales})
 	_full = ForestFullTrees.new()
+	_full.lite_from = MapScale.to_units(float(_values["full_tree_lite_from_m"]))
 	_full.setup(
 		self,
 		_impostor_material,
@@ -291,9 +295,22 @@ static func _variant_scale(species: StringName, variant: int, values: Dictionary
 	return Vector2(size * narrow, size)
 
 
+## The scale of a species' lite mesh (TreeMeshes.lite: variant 0's shape) that gives `variant` its
+## world size (crown width and height as _variant_scale gives the variant's own LOD0 model).
+static func _lite_scale(species: StringName, variant: int, values: Dictionary) -> Vector2:
+	var factors := _variant_scale(species, variant, values)
+	var own := TreeField.model_size(species, variant)
+	var lite := TreeField.model_size(species, 0)
+	return Vector2(
+		factors.x * maxf(own.x, own.z) / maxf(maxf(lite.x, lite.z), 1.0e-6),
+		factors.y * own.y / maxf(lite.y, 1.0e-6)
+	)
+
+
 ## The full trees around `camera` by the GDScript reference of forest_cells.glsl:
 ## ForestFill.cell_tree of the cells in the compute window whose impostor-base distance is inside
 ## the tree's own point of its species' band (capped by the range cap; the impostors' hand-over),
+## `lite` beyond its own point of the lite band (TreeMeshes.lite, TASK-248),
 ## not felled by the damage field (charred ones darker), standing on drawn_ground() sunk by the
 ## tree sink, plus the model-to-world `transform` the pass builds. Pure; tests.
 func full_trees_around(camera: Vector3) -> Array[Dictionary]:
@@ -316,8 +333,13 @@ func full_trees_around(camera: Vector3) -> Array[Dictionary]:
 			var p: Vector3 = tree["position"]
 			var phase: float = (tree["custom"] as Color).a
 			var lod_to := lerpf(_full_cap * (1.0 - band), _full_cap * (1.0 + band), phase)
-			if Vector3(p.x, p.y - _impostor_sink(), p.z).distance_to(camera) >= lod_to:
+			var judged := Vector3(p.x, p.y - _impostor_sink(), p.z).distance_to(camera)
+			if judged >= lod_to:
 				continue
+			var lite_from := _full.lite_from
+			tree["lite"] = (
+				judged >= lerpf(lite_from * (1.0 - band), lite_from * (1.0 + band), phase)
+			)
 			var state := (
 				damage.item_at(Vector2(p.x, p.z), Vector2i(i, j))
 				if damage != null
@@ -331,7 +353,7 @@ func full_trees_around(camera: Vector3) -> Array[Dictionary]:
 					custom.r, custom.g * DamageStamp.BURNT_VALUE, custom.b * 0.25, custom.a
 				)
 			tree["position"] = Vector3(p.x, drawn_ground(p.x, p.z), p.z)
-			tree["transform"] = _fill_transform(tree, tree, sink, _values)
+			tree["transform"] = _fill_transform(tree, tree, sink, _values, tree["lite"])
 			tree["position"] = (tree["transform"] as Transform3D).origin
 			result.append(tree)
 	return result
@@ -400,9 +422,13 @@ func fill() -> ForestFill:
 ## World transform of a fill tree: its real size (VisualScale.tree_size), the crown narrowed to
 ## forest_crown_width_m, the base sunk by `sink` into the ground at its position.
 static func _fill_transform(
-	tree: Dictionary, pick: Dictionary, sink: float, values: Dictionary
+	tree: Dictionary, pick: Dictionary, sink: float, values: Dictionary, lite := false
 ) -> Transform3D:
-	var factors := _variant_scale(pick["species"], pick["variant"], values)
+	var factors := (
+		_lite_scale(pick["species"], pick["variant"], values)
+		if lite
+		else _variant_scale(pick["species"], pick["variant"], values)
+	)
 	var s: float = tree["scale"] * factors.x
 	var h: float = tree["height_scale"] * factors.y
 	var basis := Basis(Vector3.UP, tree["yaw"]) * Basis.from_scale(Vector3(s, h, s))

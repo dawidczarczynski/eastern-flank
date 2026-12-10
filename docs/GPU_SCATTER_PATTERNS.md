@@ -114,6 +114,14 @@ data). What the layer does and what the owner gives it:
   far_view_distance_of`), x 1.1, clamped to [min, max], the same value for every species, and make
   the far LOD start at that same value. The cost then is the number of items really in range.
 - Camera height gates the whole layer on and off with hysteresis (`LAYER_ON` / `LAYER_OFF`).
+- **A middle LOD inside a compacted layer is just more lists (TASK-248).** The full forest trees
+  were vertex-bound at `in_forest` (LOD0 to 250 m, every shadow cascade too): beyond
+  `full_tree_lite_from_m` (50 m) the compute pass appends a tree to its species' lite list instead
+  (`TreeMeshes.lite`: every other leaf card at twice the area, no twigs, a coarser trunk; ~half the
+  triangles, same silhouette), judged per tree in the same band expression. One lite list per
+  species (variant 0's shape, scaled to the variant's size), not per model: each list is a draw
+  in every pass, and the frame suite gates draws. Measured: full trees 3.0 -> 1.6 ms, frame
+  15.8 -> 14.0 ms. Near lists only need the capacity of the near disk.
 
 ## 5. Streaming rings: a layer that rescans lazily must be built wider than it draws
 

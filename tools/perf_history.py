@@ -17,6 +17,14 @@ frame incl. the settle frames), `hitches` (frames over the threshold of perf_vie
 `compiles` (pipeline compilations since the view began; `n/a` / blank when the counters are
 unusable: not exposed, or a cold run with zero compiles everywhere). A blank old value is never
 gated against.
+
+Absolute budget (TASK-248): `budget_ms` at the top of perf_views.json (16.6 ms = 60 FPS) and an
+optional per-view `budget_ms` override. Every `report` (a plain --suite run as well as --compare)
+prints `OVER BUDGET group/view: avg X ms > budget Y ms` for each view whose avg exceeds its budget
+and exits 3 – when the run's device and quality appear in the history (the device the suite is
+recorded on). On another device, or with an empty history, the same lines are a warning only. A
+file without a top-level `budget_ms` has no absolute check; a view's `budget_ms` is not part of its
+view_hash.
 """
 
 import argparse
@@ -115,17 +123,50 @@ def view_hashes(views_text):
 	hashes = {}
 	for group in json.loads(views_text)["groups"]:
 		for view in group["views"]:
-			# The map, preset and the view itself; the group's other views do not belong to it.
+			# The map, preset and the view itself; the group's other views do not belong to it, nor
+			# does the view's budget (it judges the numbers, it does not change them).
 			definition = json.dumps(
 				{
 					"scenario": group.get("scenario", ""),
 					"scale_preset": group.get("scale_preset", ""),
-					"view": view,
+					"view": {key: value for key, value in view.items() if key != "budget_ms"},
 				},
 				sort_keys=True,
 			)
 			hashes[(group["name"], view["name"])] = hashlib.sha1(definition.encode()).hexdigest()[:8]
 	return hashes
+
+
+def view_budgets(views_text):
+	"""{(group, view): budget ms} of a perf_views.json text: the view's `budget_ms`, else the
+	top-level one; {} when the file has no top-level `budget_ms` (no absolute check)."""
+	data = json.loads(views_text)
+	if data.get("budget_ms") is None:
+		return {}
+	default = float(data["budget_ms"])
+	return {
+		(group["name"], view["name"]): float(view.get("budget_ms", default))
+		for group in data["groups"]
+		for view in group["views"]
+	}
+
+
+def over_budget(run, budgets):
+	"""[(row, budget ms)] of the rows of `run` whose avg is strictly over their view's budget."""
+	result = []
+	for row in run["rows"]:
+		budget = budgets.get((row["group"], row["view"]))
+		if budget is not None and row["avg_ms"] > budget:
+			result.append((row, budget))
+	return result
+
+
+def budget_gated(run, history):
+	"""True when the run's device and quality appear in the history: the absolute budget is a gate
+	there (the target the suite is recorded on), elsewhere only a warning."""
+	return any(
+		old.get("device") == run["device"] and old.get("quality") == run["quality"] for old in history
+	)
 
 
 def missing_views(run, hashes):
@@ -376,6 +417,22 @@ def main(argv):
 			print(
 				"WARNING: no recorded run matches (device %s, viewport %s, quality %s, views): "
 				"nothing was compared" % (run["device"], run["viewport"], run["quality"])
+			)
+	over = over_budget(run, view_budgets(Path(args.views).read_text()))
+	if over:
+		gated = budget_gated(run, history_rows(args.history))
+		if gated:
+			print("\nAbsolute frame budget:")
+			status = 3
+		else:
+			print(
+				"\nWARNING over budget (not gated: no recorded run on device %s, quality %s):"
+				% (run["device"], run["quality"])
+			)
+		for row, budget in over:
+			print(
+				"  %s%s/%s: avg %.2f ms > budget %.2f ms"
+				% ("OVER BUDGET " if gated else "", row["group"], row["view"], row["avg_ms"], budget)
 			)
 	if args.record:
 		commit = args.commit or git_commit()

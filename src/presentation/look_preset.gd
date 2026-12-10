@@ -142,6 +142,10 @@ const REAL_SIZE_FIELDS := {
 ##   The range follows the far edge of the viewport (ForestField.set_full_range), at least 45 m,
 ##   so a tree switches to its impostor at the edge of the screen or beyond; this caps it (the GPU
 ##   cost limit: the trees really in range are drawn).
+##   full_tree_lite_from_m (TASK-248): beyond this camera distance a full tree is drawn by its
+##   species' lite mesh (TreeMeshes.lite: half the leaf cards, each twice the area; same density and
+##   silhouette), each tree at its own point of the band_share band. The full trees' vertices were
+##   the cost inside a forest (in_forest: 3.0 ms with every tree LOD0, 1.6 ms all lite).
 ## - tree_sink_m / scrub_sink_m: how far a trunk / a shrub base sinks into the drawn ground;
 ##   impostor_sink_m: how much deeper the GPU-placed forest impostors sink (they stand on the
 ##   coarser lattice, TASK-189); impostor_thin_from_m / impostor_thin_widen: beyond this camera
@@ -196,6 +200,7 @@ const VEGETATION_DEFAULT := {
 	"vanish_angle": 0.002,
 	"band_share": 0.08,
 	"full_tree_range_m": 250.0,
+	"full_tree_lite_from_m": 50.0,
 	"tree_sink_m": 0.3,
 	"scrub_sink_m": 0.05,
 	"impostor_sink_m": 0.5,

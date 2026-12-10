@@ -39,6 +39,11 @@ const LOD2_LOBE_SUBDIVISIONS := 0
 const LOD2_CONE_SIDES := 5
 const LOD2_TRUNK_SIDES := 3
 const SEED_BASE := 6007
+## The middle-distance mesh (`lite`, TASK-248): every LITE_CARD_STRIDE-th leaf card, each
+## LITE_CARD_SCALE x as large (sqrt(stride): the same leaf area).
+const LITE_CARD_STRIDE := 2
+const LITE_CARD_SCALE := 1.41421356
+const LITE_TRUNK_SIDES := 5
 
 ## Deciduous species: trunk, branches, crown lobes at the branch tips and leaf cards.
 ## trunk: [top height, base radius, top radius, lean]; branches: [count, start min, start max
@@ -145,6 +150,60 @@ static func lod0(species_id: StringName, variant: int) -> ArrayMesh:
 	return _cache[key]
 
 
+## The cached middle-distance mesh of a species' variant (TASK-248): the LOD0 tree with every
+## other leaf / needle card, each kept card LITE_CARD_SCALE x as large (the same leaf area, so the
+## crown keeps its density and silhouette), the last card (a spruce's leader) kept; the bark
+## without the small twigs and with a coarser trunk (LITE_TRUNK_SIDES, one segment less). The
+## dense forest's full trees switch to it beyond LookPreset `full_tree_lite_from_m`.
+static func lite(species_id: StringName, variant: int) -> ArrayMesh:
+	var key := "%s%d_lite" % [species_id, variant]
+	if not _cache.has(key):
+		_cache[key] = build_lite(build(species_id, variant, true))
+	return _cache[key]
+
+
+## Uncached builder of `lite` from a tree built with `build(.., lite = true)`: keeps every
+## LITE_CARD_STRIDE-th card of `mesh`'s leaves (and its last card), scaled LITE_CARD_SCALE x about
+## the card's centre.
+static func build_lite(mesh: ArrayMesh) -> ArrayMesh:
+	var bark := Surface.new()
+	var leaves := Surface.new()
+	var parts := [part_arrays(mesh, PART_BARK), part_arrays(mesh, PART_LEAVES)]
+	var b: Array = parts[0]
+	bark.vertices = b[Mesh.ARRAY_VERTEX]
+	bark.normals = b[Mesh.ARRAY_NORMAL]
+	bark.colors = b[Mesh.ARRAY_COLOR]
+	bark.uvs = b[Mesh.ARRAY_TEX_UV]
+	bark.indices = b[Mesh.ARRAY_INDEX]
+	var l: Array = parts[1]
+	var vertices: PackedVector3Array = l[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = l[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = l[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = l[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = l[Mesh.ARRAY_INDEX]
+	var cards := indices.size() / 6
+	for card in cards:
+		if card % LITE_CARD_STRIDE != 0 and card != cards - 1:
+			continue
+		# A card is 4 consecutive vertices and 6 indices (_add_card).
+		var first := indices[card * 6]
+		for k in 6:
+			first = mini(first, indices[card * 6 + k])
+		var centre := Vector3.ZERO
+		for k in 4:
+			centre += vertices[first + k]
+		centre /= 4.0
+		var base := leaves.vertices.size()
+		for k in 4:
+			leaves.vertices.append(centre + (vertices[first + k] - centre) * LITE_CARD_SCALE)
+			leaves.normals.append(normals[first + k])
+			leaves.colors.append(colors[first + k])
+			leaves.uvs.append(uvs[first + k])
+		for k in 6:
+			leaves.indices.append(indices[card * 6 + k] - first + base)
+	return _commit(bark, leaves)
+
+
 ## The cached simple mesh (bark + solid crown) of a species.
 static func lod1(species_id: StringName) -> ArrayMesh:
 	var key := "%s_lod1" % species_id
@@ -202,8 +261,9 @@ static func triangle_count(mesh: ArrayMesh) -> int:
 	return total
 
 
-## Uncached LOD0 builder.
-static func build(species_id: StringName, variant: int) -> ArrayMesh:
+## Uncached LOD0 builder; `lite` builds the bark of `lite` (no twigs, a coarser trunk; the leaves
+## and every random draw are the same).
+static func build(species_id: StringName, variant: int, lite := false) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	var index := TreeSpecies.all().find(species_id)
 	if index < 0:
@@ -213,18 +273,20 @@ static func build(species_id: StringName, variant: int) -> ArrayMesh:
 	var leaves := Surface.new()
 	var result: Dictionary
 	if species_id == &"spruce":
-		result = _build_spruce(rng, bark, leaves)
+		result = _build_spruce(rng, bark, leaves, lite)
 	elif species_id == &"pine":
-		result = _build_pine(rng, bark, leaves)
+		result = _build_pine(rng, bark, leaves, lite)
 	else:
 		result = _build_deciduous(
 			DECIDUOUS[species_id] if DECIDUOUS.has(species_id) else SCRUB[species_id],
 			rng,
 			bark,
-			leaves
+			leaves,
+			lite
 		)
 	result["cards"] = leaves.indices.size() / 6
-	_shapes["%s%d" % [species_id, variant]] = result
+	if not lite:
+		_shapes["%s%d" % [species_id, variant]] = result
 	return _commit(bark, leaves)
 
 
@@ -533,13 +595,22 @@ static func _add_card(
 
 ## Deciduous: lathe trunk, branches into lobes, leaf cards on the lobes.
 static func _build_deciduous(
-	p: Dictionary, rng: RandomNumberGenerator, bark: Surface, leaves: Surface
+	p: Dictionary, rng: RandomNumberGenerator, bark: Surface, leaves: Surface, lite := false
 ) -> Dictionary:
 	var trunk: Array = p["trunk"]
 	var top: float = trunk[0] * (0.95 + 0.1 * rng.randf())
 	var lean_angle := rng.randf() * TAU
 	var lean := Vector3(cos(lean_angle), 0.0, sin(lean_angle)) * float(trunk[3]) * rng.randf()
-	_add_trunk(bark, top, trunk[1], trunk[2], lean, TRUNK_SIDES, TRUNK_SEGMENTS, true)
+	_add_trunk(
+		bark,
+		top,
+		trunk[1],
+		trunk[2],
+		lean,
+		LITE_TRUNK_SIDES if lite else TRUNK_SIDES,
+		TRUNK_SEGMENTS - 1 if lite else TRUNK_SEGMENTS,
+		true
+	)
 	var br: Array = p["branches"]
 	var lb: Array = p["lobes"]
 	var scale: Vector3 = lb[2]
@@ -587,7 +658,7 @@ static func _build_deciduous(
 		return clampf(
 			lerpf(0.5, 1.0, _smooth(0.15, 0.95, depth)) * lerpf(0.72, 1.0, height), 0.0, 1.0
 		)
-	if p.has("twigs"):
+	if p.has("twigs") and not lite:
 		var twig_end := minf(crown_bottom, top * float(br[1])) - 0.004
 		_add_twigs(bark, rng.seed + 31, p["twigs"], top, lean, float(trunk[1]), twig_end)
 	var placed := 0
@@ -623,11 +694,22 @@ static func _build_deciduous(
 
 
 ## Spruce: lathe trunk to near the top, drooping needle-card whorls, a crossed leader on top.
-static func _build_spruce(rng: RandomNumberGenerator, bark: Surface, leaves: Surface) -> Dictionary:
+static func _build_spruce(
+	rng: RandomNumberGenerator, bark: Surface, leaves: Surface, lite := false
+) -> Dictionary:
 	var trunk: Array = SPRUCE["trunk"]
 	var height: float = SPRUCE["height"] * (0.95 + 0.08 * rng.randf())
 	var top := height * float(trunk[0]) / float(SPRUCE["height"])
-	_add_trunk(bark, top, trunk[1], trunk[2], Vector3.ZERO, TRUNK_SIDES - 1, TRUNK_SEGMENTS, true)
+	_add_trunk(
+		bark,
+		top,
+		trunk[1],
+		trunk[2],
+		Vector3.ZERO,
+		LITE_TRUNK_SIDES if lite else TRUNK_SIDES - 1,
+		TRUNK_SEGMENTS - 1 if lite else TRUNK_SEGMENTS,
+		true
+	)
 	var bottom: float = SPRUCE["skirt_bottom"]
 	var radii: Array = SPRUCE["radius"]
 	var base_radius := lerpf(radii[0], radii[1], rng.randf())
@@ -690,14 +772,25 @@ static func _build_spruce(rng: RandomNumberGenerator, bark: Surface, leaves: Sur
 
 
 ## Pine: bare leaning trunk, short upper branches, flat needle tufts (cards facing mostly up).
-static func _build_pine(rng: RandomNumberGenerator, bark: Surface, leaves: Surface) -> Dictionary:
+static func _build_pine(
+	rng: RandomNumberGenerator, bark: Surface, leaves: Surface, lite := false
+) -> Dictionary:
 	var trunk: Array = PINE["trunk"]
 	var top: float = trunk[0] * (0.95 + 0.08 * rng.randf())
 	var lean_angle := rng.randf() * TAU
 	var lean := (
 		Vector3(cos(lean_angle), 0.0, sin(lean_angle)) * float(trunk[3]) * (0.4 + 0.6 * rng.randf())
 	)
-	_add_trunk(bark, top, trunk[1], trunk[2], lean, TRUNK_SIDES - 1, TRUNK_SEGMENTS + 1, true)
+	_add_trunk(
+		bark,
+		top,
+		trunk[1],
+		trunk[2],
+		lean,
+		LITE_TRUNK_SIDES if lite else TRUNK_SIDES - 1,
+		TRUNK_SEGMENTS if lite else TRUNK_SEGMENTS + 1,
+		true
+	)
 	var br: Array = PINE["branches"]
 	var tf: Array = PINE["tufts"]
 	var scale: Vector3 = tf[2]
@@ -735,9 +828,16 @@ static func _build_pine(rng: RandomNumberGenerator, bark: Surface, leaves: Surfa
 		var rel := clampf((v.y - low) / (top + 0.04 - low), 0.0, 1.0)
 		var out := clampf((v - crown_center).length() / 0.08, 0.0, 1.0)
 		return clampf(lerpf(0.5, 1.0, out) * lerpf(0.7, 1.0, rel), 0.0, 1.0)
-	_add_twigs(
-		bark, rng.seed + 31, PINE["twigs"], top, lean, float(trunk[1]), top * float(br[1]) - 0.004
-	)
+	if not lite:
+		_add_twigs(
+			bark,
+			rng.seed + 31,
+			PINE["twigs"],
+			top,
+			lean,
+			float(trunk[1]),
+			top * float(br[1]) - 0.004
+		)
 	var placed := 0
 	for ti in tufts.size():
 		var tuft: Array = tufts[ti]

@@ -4,9 +4,12 @@ extends RefCounted
 ## amendment 2). Every frame a compute pass (assets/shaders/forest_cells.glsl) derives the tree of
 ## every fill cell around the camera and appends the ones inside their full range to the list of
 ## their model (species x variant); the lists are copied into the buffers of 15 MultiMeshes, one
-## per model, drawn with the ordinary tree material (forest_tree.gdshader). A tree costs the
-## vertices of its own model only: the vertex shader no longer derives it from a cell, so a cell is
-## not paid for 15 models any more (35 ms at the old 255 m range, ADR 0027 decision 4).
+## per model, drawn with the ordinary tree material (forest_tree.gdshader). Beyond LookPreset
+## `full_tree_lite_from_m` a tree goes to its species' lite list instead (TASK-248: TreeMeshes.lite,
+## half the leaf cards at the same leaf area; the trees' vertices were the cost at `in_forest`).
+## A tree costs the vertices of its own model only: the vertex shader no longer derives it from a
+## cell, so a cell is not paid for 15 models any more (35 ms at the old 255 m range, ADR 0027
+## decision 4).
 ##
 ## The machinery (lists, capacities, copies, async counts, frustum rejection with the sun's margin)
 ## is CompactedScatterLayer's (TASK-236); this class holds the forest's block and its bounds.
@@ -20,8 +23,12 @@ extends RefCounted
 const SHADER_PATH := "res://assets/shaders/forest_cells.glsl"
 const SHADER_TREE := preload("res://assets/shaders/forest_tree.gdshader")
 const MODELS := 15
+## The middle-distance lists (TASK-248): one per species after the MODELS near lists, drawn with
+## TreeMeshes.lite of its variant 0 (half the leaf cards, the same leaf area) beyond LookPreset
+## `full_tree_lite_from_m` (each tree at its own point of the band around it).
+const LITE_MODELS := 5
 ## Bytes of the forest's own block (the shader's `Params`, binding 3).
-const PARAMS_BYTES := 352
+const PARAMS_BYTES := 480
 ## Uniforms of the map the compute pass reads from the impostor material (ForestFill.bind and the
 ## lattice).
 const MAP_UNIFORMS: Array[StringName] = [
@@ -46,6 +53,9 @@ const MAP_UNIFORMS: Array[StringName] = [
 
 ## The damage field the pass reads (TASK-238; ForestField sets it, null: none).
 var damage: DamageField
+## The centre of the band where a tree switches to its species' lite mesh (world units; LookPreset
+## `full_tree_lite_from_m`). Set before setup(): it sizes the near lists.
+var lite_from := INF
 
 var _parent: Node3D
 ## The map's uniforms and textures (the impostor material's).
@@ -55,8 +65,9 @@ var _near := ShaderMaterial.new()
 var _use_near := false
 ## The compute layer: the lists, their MultiMeshes and the GPU side.
 var _layer := CompactedScatterLayer.new()
-## Per model the model-to-world scale (x, z, y).
+## Per model the model-to-world scale (x, z, y), and the one of its species' lite mesh.
 var _scales := PackedVector2Array()
+var _lite_scales := PackedVector2Array()
 var _spacing := 1.0
 ## The range of the trees now (the centre of their band) and the most it can get (the lists'
 ## capacity is sized for it): the view's far edge, see set_range().
@@ -105,11 +116,11 @@ static func species_shares(shares: Vector4, conifer_chance: Vector2) -> PackedFl
 
 ## Builds the nodes and buffers. `map` is the material ForestFill.bind and the lattice uniforms
 ## went to; `species_data` per species (TreeSpecies.all() order): {"scales": Array of Vector2 per
-## variant (x, z width scale, y height scale)}; `cap` the most the range of the trees can get
-## (the centre of their band; set_range() moves it), `band` the band's half width (share), `sink`
-## the base sink
-## of a full tree, `hand_over_sink` the impostor's, `span` the lowest / highest lattice height of
-## the map, `top` the tallest tree above its base (world units).
+## variant (x, z width scale, y height scale), "lite_scales": the same for the species' lite mesh};
+## `cap` the most the range of the trees can get (the centre of their band; set_range() moves it),
+## `band` the band's half width (share), `sink` the base sink of a full tree, `hand_over_sink` the
+## impostor's, `span` the lowest / highest lattice height of the map, `top` the tallest tree above
+## its base (world units).
 func setup(
 	parent: Node3D,
 	map: ShaderMaterial,
@@ -146,10 +157,14 @@ func setup(
 		map.get_shader_parameter(&"shares"), map.get_shader_parameter(&"conifer_chance")
 	)
 	_scales.resize(MODELS)
+	_lite_scales.resize(MODELS)
 	var models: Array = []
+	var lite_models: Array = []
+	var radius := cap * (1.0 + band)
+	# The near lists hold the trees up to the lite band's far end only.
+	var near_radius := minf(lite_from, cap) * (1.0 + band)
 	for s in species.size():
 		var data: Dictionary = species_data[s]
-		var radius := cap * (1.0 + band)
 		var material := TreeField.new_material(species[s], TreeField.Lod.NEAR)
 		material.shader = SHADER_TREE
 		# The compute pass decides the range (tree by tree, by the impostor's own band).
@@ -158,6 +173,7 @@ func setup(
 		for v in TreeMeshes.VARIANTS:
 			var m := s * TreeMeshes.VARIANTS + v
 			_scales[m] = (data["scales"] as Array)[v]
+			_lite_scales[m] = (data["lite_scales"] as Array)[v]
 			(
 				models
 				. append(
@@ -165,11 +181,25 @@ func setup(
 						"mesh": TreeMeshes.lod0(species[s], v),
 						"material": material,
 						"capacity":
-						list_capacity(radius, _spacing, shares[s] / float(TreeMeshes.VARIANTS)),
+						list_capacity(
+							near_radius, _spacing, shares[s] / float(TreeMeshes.VARIANTS)
+						),
 						"name": "%s_%d" % [species[s], v],
 					}
 				)
 			)
+		(
+			lite_models
+			. append(
+				{
+					"mesh": TreeMeshes.lite(species[s], 0),
+					"material": material,
+					"capacity": list_capacity(radius, _spacing, shares[s]),
+					"name": "%s_lite" % species[s],
+				}
+			)
+		)
+	models.append_array(lite_models)
 	_layer = CompactedScatterLayer.new()
 	_layer.name_prefix = "ForestFull"
 	_layer.verify = _verify
@@ -320,13 +350,17 @@ func _params() -> PackedByteArray:
 	)
 	at = _f4(b, at, Vector4(parcel_origin.x, parcel_origin.y, parcel_step, _band))
 	# The range, and the frustum test's bounds: the tallest tree, a crown half as wide as it.
-	at = _f4(b, at, Vector4(_cap, _top, _top * 0.5, 0.0))
+	at = _f4(b, at, Vector4(_cap, _top, _top * 0.5, minf(lite_from, 1.0e9)))
 	# Every species' full band is centred on the range (the view's far edge decides it).
 	for n in 2:
 		at = _f4(b, at, Vector4(_cap, _cap, _cap, _cap))
 	for n in 8:
 		var a := _scales[n * 2] if n * 2 < MODELS else Vector2.ZERO
 		var c := _scales[n * 2 + 1] if n * 2 + 1 < MODELS else Vector2.ZERO
+		at = _f4(b, at, Vector4(a.x, a.y, c.x, c.y))
+	for n in 8:
+		var a := _lite_scales[n * 2] if n * 2 < MODELS else Vector2.ZERO
+		var c := _lite_scales[n * 2 + 1] if n * 2 + 1 < MODELS else Vector2.ZERO
 		at = _f4(b, at, Vector4(a.x, a.y, c.x, c.y))
 	# The damage field (TASK-238): its rect, then on and the deepest crater.
 	var values := damage.block_values() if damage != null else {}

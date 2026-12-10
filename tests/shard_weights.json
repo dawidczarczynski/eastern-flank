@@ -100,8 +100,8 @@
 144
 ],
 "test_battle_look.gd": [
-1385,
-1385
+49,
+49
 ],
 "test_battle_menu.gd": [
 41,
@@ -412,8 +412,8 @@
 0
 ],
 "test_fx_pools.gd": [
-2111,
-2111
+930,
+930
 ],
 "test_game_settings.gd": [
 2,
@@ -552,8 +552,8 @@
 1763
 ],
 "test_launcher_pose.gd": [
-106,
-106
+2100,
+2100
 ],
 "test_leaf_texture.gd": [
 106,
@@ -600,8 +600,8 @@
 5633
 ],
 "test_map_view_detail.gd": [
-5982,
-5982
+14745,
+2157
 ],
 "test_map_view_grass.gd": [
 58596,
@@ -636,16 +636,16 @@
 73
 ],
 "test_mesh_lods.gd": [
-2470,
-2470
+681,
+681
 ],
 "test_mlrs_models.gd": [
 3396,
 3396
 ],
 "test_model_merge.gd": [
-4684,
-4684
+1765,
+1765
 ],
 "test_model_size_floor.gd": [
 1,
@@ -656,8 +656,8 @@
 0
 ],
 "test_motion_fx.gd": [
-1629,
-1629
+69,
+69
 ],
 "test_move_animation.gd": [
 0,
@@ -760,8 +760,8 @@
 5
 ],
 "test_parcel_variation.gd": [
-15578,
-5500
+12680,
+2602
 ],
 "test_path.gd": [
 33,
@@ -792,8 +792,8 @@
 0
 ],
 "test_range_overlay_model.gd": [
-1645,
-1645
+2847,
+2847
 ],
 "test_real_map_battle.gd": [
 1589,
@@ -888,8 +888,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-2650,
-2650
+155,
+155
 ],
 "test_salvo_timing.gd": [
 1497,
@@ -916,8 +916,8 @@
 382
 ],
 "test_scene_loader.gd": [
-7,
-7
+3080,
+3080
 ],
 "test_screenshot_image.gd": [
 1,
@@ -1312,8 +1312,8 @@
 13183
 ],
 "test_terrain_view_setup.gd": [
-1667,
-1667
+258,
+258
 ],
 "test_third_party_assets.gd": [
 2236,
@@ -1340,12 +1340,12 @@
 698
 ],
 "test_turret_aim.gd": [
-1994,
-1994
+822,
+822
 ],
 "test_unit_catalog.gd": [
-10141,
-1844
+13022,
+4725
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1364,8 +1364,8 @@
 2098
 ],
 "test_unit_model_contract.gd": [
-9763,
-350
+12316,
+2903
 ],
 "test_unit_models.gd": [
 1047,

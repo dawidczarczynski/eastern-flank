@@ -142,6 +142,70 @@ func test_triangle_budgets() -> void:
 		print("  %s: LOD0 avg %.0f, LOD1 %d triangles" % [species, average, lod1])
 
 
+## The lite mesh (TASK-248, the forest's middle distance): a coarser bark, every other leaf card
+## (and the last) at LITE_CARD_SCALE x the size, so the leaf area and the crown's extent stay; the
+## bark / leaf split is kept for part_arrays.
+func test_lite_keeps_the_bark_and_half_the_cards_at_the_same_leaf_area() -> void:
+	for species in TreeMeshes.species():
+		for variant in TreeMeshes.VARIANTS:
+			var full := TreeMeshes.lod0(species, variant)
+			var lite := TreeMeshes.lite(species, variant)
+			var bark := TreeMeshes.part_arrays(full, TreeMeshes.PART_BARK)
+			var lite_bark := TreeMeshes.part_arrays(lite, TreeMeshes.PART_BARK)
+			var bark_tris: int = (bark[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			var lite_bark_tris: int = (lite_bark[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			assert_true(lite_bark_tris < bark_tris, "%s %d bark" % [species, variant])
+			# The same trunk height (the coarser trunk ends where the LOD0 one does).
+			var top := 0.0
+			var lite_top := 0.0
+			for v: Vector3 in bark[Mesh.ARRAY_VERTEX]:
+				top = maxf(top, v.y)
+			for v: Vector3 in lite_bark[Mesh.ARRAY_VERTEX]:
+				lite_top = maxf(lite_top, v.y)
+			assert_true(is_equal_approx(top, lite_top), "%s %d trunk top" % [species, variant])
+			var leaves := TreeMeshes.part_arrays(full, TreeMeshes.PART_LEAVES)
+			var lite_leaves := TreeMeshes.part_arrays(lite, TreeMeshes.PART_LEAVES)
+			var cards: int = (leaves[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 6
+			var lite_cards: int = (lite_leaves[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 6
+			var kept := (cards + TreeMeshes.LITE_CARD_STRIDE - 1) / TreeMeshes.LITE_CARD_STRIDE
+			if (cards - 1) % TreeMeshes.LITE_CARD_STRIDE != 0:
+				kept += 1
+			assert_eq(lite_cards, kept, "%s %d cards" % [species, variant])
+			var area := _leaf_area(leaves)
+			var lite_area := _leaf_area(lite_leaves)
+			assert_true(
+				absf(lite_area / area - 1.0) < 0.12,
+				"%s %d area %f" % [species, variant, lite_area / area]
+			)
+			var box := full.get_aabb()
+			var lite_box := lite.get_aabb()
+			assert_true(lite_box.size.y < box.size.y * 1.1, "%s %d height" % [species, variant])
+			assert_true(lite_box.size.x < box.size.x * 1.2, "%s %d width" % [species, variant])
+			print(
+				(
+					"  %s %d: LOD0 %d, lite %d triangles"
+					% [
+						species,
+						variant,
+						TreeMeshes.triangle_count(full),
+						TreeMeshes.triangle_count(lite)
+					]
+				)
+			)
+
+
+static func _leaf_area(arrays: Array) -> float:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var total := 0.0
+	for t in indices.size() / 3:
+		var a := vertices[indices[t * 3]]
+		var b := vertices[indices[t * 3 + 1]]
+		var c := vertices[indices[t * 3 + 2]]
+		total += (b - a).cross(c - a).length() * 0.5
+	return total
+
+
 func test_lod1_has_bark_and_crown_parts_in_one_surface() -> void:
 	for species in SPECIES:
 		var mesh := TreeMeshes.lod1(species)

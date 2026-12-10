@@ -86,3 +86,11 @@ date,commit,device,viewport,quality,group,view,view_hash,avg_ms,max_ms,gpu_ms,cp
 2026-12-10,737ef74+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,crop_field,c1009aed,12.7,13.79,12.08,1.48,458,1815,36.59,2,0,warm
 2026-12-10,737ef74+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,13.98,18.95,13.33,1.76,599,2690,18.95,0,8,warm
 2026-12-10,737ef74+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,16.03,16.46,15.29,2.04,797,3924,86.54,2,2,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,default_battle,overview,1cfa9b20,6.74,7.24,6.19,0.99,303,165,7.24,0,0,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,overview,c8c37709,8.37,8.85,7.76,1.31,370,408,8.85,0,0,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,mid,5dfa5202,14.1,14.6,13.5,1.72,657,3038,35.44,2,45,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,shore,1e001396,13.42,14.39,12.81,1.82,645,3045,24.5,0,0,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,in_forest,adc6cafd,14.08,14.67,13.4,1.71,591,4744,32.2,2,0,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,crop_field,c1009aed,12.58,13.22,11.99,1.54,473,1854,28.63,2,0,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,13.99,15.33,13.4,1.66,614,2729,15.33,0,8,warm
+2026-12-10,eecdbdf+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,16.26,16.93,15.51,2.06,812,3963,84.86,2,2,warm

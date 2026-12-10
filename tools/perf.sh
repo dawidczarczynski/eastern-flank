@@ -12,6 +12,10 @@
 #           last recorded row of each view and exits 3 if one got > 0.5 ms avg or > 10 % more draws
 #           worse, one more pipeline compile, or a worst frame (hitch ms) > 10 ms and > 20 % worse
 #           (TASK-239; per view: hitch ms, hitches over 25 ms and compiles, all incl. the settle frames).
+#           Absolute budget (TASK-248): every --suite run (with or without --compare) exits 3 when a
+#           view's avg is over `budget_ms` of tools/perf_views.json (16.6 ms; a view may override
+#           it) and names the view, its avg and the budget – on the device / quality the history
+#           was recorded with; on another device the same lines are only a warning.
 #   --cold  (with --suite) every pipeline compiles afresh: the Godot pipeline cache is off and user://
 #           is a throw-away directory (SCREENSHOT_COLD=1, see tools/screenshot.sh); history mode `cold`,
 #           never compared with warm rows. The GPU driver's own shader cache stays (not clearable).
