@@ -1,6 +1,6 @@
 # TASK-253b: Far landscape look (B) – continuous tree lines / hedgerows and shrub specks
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`tree_features.gd`, `tree_feature_set.gd`, `shrub_field.gd`, shaders)
 - **Depends on**: TASK-199b, TASK-215b, TASK-217a (all done) (soft: TASK-253a)
 - **Sections**: docs/design/look_references.md sections 3–5; docs/GPU_SCATTER_PATTERNS.md (read first); TASK-199b, TASK-215b, TASK-217a notes; parent TASK-253
