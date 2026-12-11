@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="TacticalChunk" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/tactical_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
+[ext_resource type="Script" path="res://src/core/data/building_geometry.gd" id="4_buildings"]
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+packed = PackedByteArray("UkdaMWIAAAB42mNiYGBgBeJeBgjoVWZAAUxAzAxmLXBgYHBwYGaFcFlZDXQYGNiFGBiURBkYolIZGEqAOO/T//8NLIwMs+IZGKazMTA84mJgAABWvAto")
+
+[sub_resource type="Resource" id="buildings_1"]
+script = ExtResource("4_buildings")
+packed = PackedByteArray("QkdaMQgCAAB42uNgYGDgBGJFIGY4wM8ABkug9BYovQNK74PSR6D0CSi9EkJzMwoweDIwsAKZjEwgASYwG8iDKAPyYSw48EZiT8CQZWBQMl4FZf3HkGPEg0H2s6BhRixiStMZGCqg5nX8//8/aMJ/sEVz/kPoGVYMDCJQ+TdAsYyj///bQPlHgPwOYaA+IA6Aim2AirlB+bugenSgfrvy7///FCCdApUH2SMkiNALokF8GDsAyb9voGL/BBD2g2gbJDXo+pZB+S6CCPsZkOyH0QCfAVPV")
+
+[resource]
+script = ExtResource("1_chunk")
+column = 0
+row = 0
+width = 16
+height = 16
+data = PackedByteArray("eNpjZkYBDGhcBjQuAxoXD5+BAR+fgQGFz4LCZ4FzGcA8FpAAmGKB8EDyLCgAjQ+XhxtEkD8KRiJISknLyMrJKygqKauoqqlrTM/Mzs0vLC4tr6yurW9qbkOSa2hqbeuEyzU2t7Z39kwvLIbKtbR1dfX0z4Lx2ju7e/snzjgGV9rb1z9xyvTVYJUdXX39EyZNmTZz3hGwXHd//8TJU6fPnD1vGVCuZwJIbsasOfMWLF4FNgYsN3f+wsVLl/fD5RYtWbZi1ZqJcKVLl69cvXY9QiWIt3ELktJ1GzZt2YYkt3nr9p27WUY4AAB3tZWf")
+cover_column = 0
+cover_row = 0
+cover_width = 250
+cover_height = 219
+cover = PackedByteArray("eNrt2ztuw1AMRFGBhfa/5LhKACMwbEN6H865GxickgXPM6vjt5OcnJycnLyFmpw8iE1OnsMmJ89hk5PnsMnJyfuzyclz2OTkOWxy8hg1OXkQm5w8h01OnsMmJ89hk5OT92eTk5OTk/djk5PnsMnJY9Tk5EFscvIcNjl5DpucnLw/m5w8h01OnsMmJ89hk5PHqMnJg9jk5CFmcvIcMzk5eX8zOXkMmZw8yExOHsUmJx9WPToOcvLW8vqLnLytvJ4jJ28or/8jJydvIa9XkZP3kNcbkZPvLq+3IyffV14flisv8o3l9V3k5Jf3en4G+Wt5XdkG8ron8qFmcvI95NdNk5OTrye/epqcfEH5TdPk5EvJ687IyReR1/2RT6KTj2aTk0+X18DIySfJa3zk5MPlNStycvJRZ2qRk5OTk5OTk5PfRycnJycnJycnJycnJ1/oOFtePuqDtA1kEfmxQeTk5OTk5OT7yw9ycnJycnJycnJy8lD5D04crIc=")
+roads = SubResource("roads_1")
+buildings = SubResource("buildings_1")

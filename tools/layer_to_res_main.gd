@@ -2,7 +2,7 @@ extends SceneTree
 ## tools/layer_to_res.sh: turns the text chunk_<cx>_<cy>.tres of a tactical layer folder
 ## (tools/import_map.py --profile=layer) into binary chunk_<cx>_<cy>.res and removes the .tres, so
 ## the shipped layer carries no text / base64 overhead. Each converted chunk is loaded back and its
-## planes, roads and water compared with the source before the .tres is deleted.
+## planes, roads, water and buildings compared with the source before the .tres is deleted.
 ## Arguments after "--": <folder> (res:// path or a path inside the project).
 ## Exit 0, or 2 on bad arguments / a chunk that does not load, save or compare equal.
 
@@ -37,7 +37,7 @@ static func convert_folder(folder: String) -> int:
 	return converted
 
 
-## Whether two chunks hold the same planes, roads and water.
+## Whether two chunks hold the same planes, roads, water and buildings.
 static func same(a: TacticalChunk, b: TacticalChunk) -> bool:
 	if (
 		a.column != b.column
@@ -47,7 +47,7 @@ static func same(a: TacticalChunk, b: TacticalChunk) -> bool:
 		or a.decode() != b.decode()
 	):
 		return false
-	for property: String in ["roads", "water"]:
+	for property: String in ["roads", "water", "buildings"]:
 		var left: Resource = a.get(property)
 		var right: Resource = b.get(property)
 		if (left == null) != (right == null):
@@ -55,7 +55,10 @@ static func same(a: TacticalChunk, b: TacticalChunk) -> bool:
 		if left == null:
 			continue
 		for info: Dictionary in left.get_property_list():
-			if info["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
+			if (
+				info["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE == 0
+				or String(info["name"]).begins_with("_")
+			):
 				continue
 			if left.get(info["name"]) != right.get(info["name"]):
 				return false

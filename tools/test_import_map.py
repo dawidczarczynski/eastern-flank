@@ -25,8 +25,10 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map  # noqa: E402
+import import_map_buildings as buildings  # noqa: E402
 import import_map_roads as roads  # noqa: E402
 import import_map_water as water  # noqa: E402
+import osm_pbf  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "import_map_fixtures"
@@ -305,6 +307,91 @@ def fake_roads_overpass(whole: dict, s: float, w: float, n: float, e: float) -> 
     return fake_overpass({"generator": whole["generator"], "elements": keep}, s, w, n, e)
 
 
+def building_layout() -> "import_map.HexLayout":
+    """The layout of the synthetic layer (TacticalLayerTest.ARGS: 36 x 28 hexes of 250 m around 54.5 N 22.5 E)."""
+    return import_map.HexLayout.centred(36, 28, 250.0, *import_map.to_utm(54.5, 22.5, 34))
+
+
+def fixture_building_elements() -> list:
+    """Synthetic buildings of the synthetic layer (TASK-193), as Overpass answers `buildings_query` (`out geom`),
+    placed in local metres (x east, y north of tile (0, 0)'s centre) around hex centres of the layer and turned into
+    latitude / longitude through UTM 34N (exact floats, so the 0.1 m snap is exact). Corners sit 3 cm past whole
+    decimetres."""
+    layout = building_layout()
+
+    def at(col: int, row: int, dx: float, dy: float) -> dict:
+        e, n = layout.centre(col, row)
+        lat, lon = import_map.from_utm(e + dx + 0.03, n + dy + 0.03, 34)
+        return {"lat": lat, "lon": lon}
+
+    def ring(col: int, row: int, corners: list) -> list:
+        return [at(col, row, x, y) for x, y in corners] + [at(col, row, *corners[0])]
+
+    def box(w: float, h: float) -> list:
+        return [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]  # counter-clockwise (x east, y north)
+
+    def way(i: int, geometry: list, tags: dict) -> dict:
+        return {"type": "way", "id": i, "nodes": list(range(i * 100, i * 100 + len(geometry))), "geometry": geometry,
+                "tags": tags}  # fmt: skip
+
+    # The 10 x 8 m house is drawn clockwise, with an extra vertex half way along its north side.
+    house = [(0.0, 0.0), (0.0, 8.0), (5.0, 8.0), (10.0, 8.0), (10.0, 0.0)]
+    edge_e, _ = layout.centre(16, 2)
+    west_e, _ = layout.centre(15, 2)
+    half = (edge_e - west_e) / 2.0  # the shared edge of hexes (15, 2) and (16, 2): the border of chunks 0 and 1
+    elements = [
+        way(1001, ring(4, 4, house), {"building": "house", "building:levels": "2", "height": "7.5",
+                                      "building:material": "brick", "roof:shape": "gabled", "roof:colour": "#aa3322"}),
+        way(1003, ring(6, 4, [(0.0, 0.0), (10.0, 10.0), (10.0, 0.0), (0.0, 10.0)]), {"building": "yes"}),
+        way(1004, ring(8, 4, box(1.5, 2.0)), {"building": "shed"}),
+        way(1005, ring(10, 4, box(2.0, 2.0)), {"building": "garage"}),
+        way(1006, ring(4, 6, box(6.0, 6.0)), {"building:part": "yes", "building:levels": "5", "roof:shape": "flat",
+                                              "roof:colour": "red"}),
+        {"type": "node", "id": 1007, **at(6, 6, 0.0, 0.0), "tags": {"man_made": "chimney", "height": "40"}},
+        way(1008, ring(15, 2, [(half - 6.0, -4.0), (half + 6.0, -4.0), (half + 6.0, 4.0), (half - 6.0, 4.0)]),
+            {"building": "barn"}),
+        way(1009, ring(8, 6, box(8.0, 8.0)), {"building": "foobar", "building:material": "unobtanium",
+                                              "roof:shape": "weird"}),
+        way(1010, ring(10, 6, box(7.0, 9.0)), {"building": "yes"}),
+        way(1012, ring(12, 6, box(5.0, 5.0))[:-1], {"building": "yes"}),  # not closed
+        # On the corner of the four 0.5-degree tiles (54.5 N 22.5 E = the layer's centre): in every tile, kept once.
+        {"type": "way", "id": 1011, "nodes": [1, 2, 3, 4, 1], "tags": {"building": "church", "roof:shape": "gabled"},
+         "geometry": []},
+        # East of the layer, inside the tiles: dropped.
+        way(1013, ring(35, 14, [(2000.0, 0.0), (2010.0, 0.0), (2010.0, 10.0), (2000.0, 10.0)]), {"building": "yes"}),
+    ]  # fmt: skip
+    # The church: 16 x 10 m around the tile corner.
+    ce, cn = import_map.to_utm(54.5, 22.5, 34)
+    church = [(-8.0, -5.0), (8.0, -5.0), (8.0, 5.0), (-8.0, 5.0), (-8.0, -5.0)]
+    elements[10]["geometry"] = [dict(zip(("lat", "lon"), import_map.from_utm(ce + x + 0.03, cn + y + 0.03, 34)))
+                                for x, y in church]  # fmt: skip
+    # A courtyard block: a multipolygon of two outer ways and one inner way (a 10 x 10 m yard in a 30 x 30 m block).
+    outer = ring(4, 8, box(30.0, 30.0))
+    elements.append({"type": "relation", "id": 1002, "tags": {"type": "multipolygon", "building": "apartments"},
+                     "members": [{"type": "way", "ref": 2001, "role": "outer", "geometry": outer[:3]},
+                                 {"type": "way", "ref": 2002, "role": "outer", "geometry": outer[2:]},
+                                 {"type": "way", "ref": 2003, "role": "inner", "geometry": ring(4, 8, [
+                                     (10.0, 10.0), (20.0, 10.0), (20.0, 20.0), (10.0, 20.0)])}]})  # fmt: skip
+    return elements
+
+
+def fake_buildings_overpass(elements: list, s: float, w: float, n: float, e: float) -> dict:
+    """What Overpass answers for `buildings_query` (`out geom qt`): the elements whose geometry reaches into the
+    bbox, whole."""
+    picked = []
+    for el in elements:
+        if el["type"] == "node":
+            points = [el]
+        elif el["type"] == "way":
+            points = el["geometry"]
+        else:
+            points = [p for m in el["members"] for p in m["geometry"]]
+        lats, lons = [p["lat"] for p in points], [p["lon"] for p in points]
+        if max(lats) >= s and min(lats) <= n and max(lons) >= w and min(lons) <= e:
+            picked.append(el)
+    return {"version": 0.6, "generator": "synthetic", "elements": picked}
+
+
 def write_op_cache(cache: Path, deg: float) -> None:
     """The synthetic operational area cut into `deg` tiles in `cache`/osm, named like the importer's tiles."""
     whole = fixture_op_elements()
@@ -322,6 +409,9 @@ def write_op_cache(cache: Path, deg: float) -> None:
         road_tiles = fake_roads_overpass(whole, lat, lon, lat + deg, lon + deg)
         path = import_map.roads_tile_path(cache, lat, lon, deg)
         path.write_text(json.dumps(road_tiles, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        building_tiles = fake_buildings_overpass(fixture_building_elements(), lat, lon, lat + deg, lon + deg)
+        path = buildings.buildings_tile_path(cache, lat, lon, deg)
+        path.write_text(json.dumps(building_tiles, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         places = fake_places_overpass(fixture_places_elements(), lat, lon, lat + deg, lon + deg)
         path = import_map.places_tile_path(cache, lat, lon, deg)
         path.write_text(json.dumps(places, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -402,6 +492,7 @@ SAMPLE_COLOUR_MAP = REPO / "tests" / "fixtures" / "maps" / "sample_colour_map.tr
 SAMPLE_COLOUR_ARGS = ["--center=54.2,22.9", "--size=6x5", "--hex=250", "--name=sample_colour_map",
                       "--display-name=Sample with colour (synthetic)", "--colour"]  # fmt: skip
 SAMPLE_LAYER = REPO / "tests" / "fixtures" / "maps" / "sample_layer"
+SAMPLE_BUILDING_LAYER = REPO / "tests" / "fixtures" / "maps" / "sample_building_layer"
 # Bounds of the sample map (6x5 hexes of 250 m around 54.2 N 22.9 E): 623127.0 .. 624752.0 E, 6006863.6 .. 6008018.3 N.
 S2_SAMPLE_X0, S2_SAMPLE_Y0, S2_SAMPLE_W, S2_SAMPLE_H = 622900.0, 6008300.0, 220, 180
 S2_LAYER_X0, S2_LAYER_Y0, S2_LAYER_W, S2_LAYER_H = 592400.0, 6043400.0, 940, 640
@@ -648,6 +739,11 @@ def make_fixtures() -> None:
     import_map.LAYER_CHUNK = 16
     try:
         import_map.run(ColourLayerTest.ARGS + ["--out=%s" % SAMPLE_LAYER])
+    finally:
+        import_map.LAYER_CHUNK = chunk
+    import_map.LAYER_CHUNK = 16
+    try:
+        import_map.run(BuildingLayerTest.ARGS + ["--out=%s" % SAMPLE_BUILDING_LAYER])
     finally:
         import_map.LAYER_CHUNK = chunk
     PARCEL_OSM_FIXTURE.write_text(json.dumps(fixture_parcel_osm(), indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -1412,7 +1508,8 @@ class OperationalImportTest(unittest.TestCase):
         write_op_cache(cache, import_map.OSM_TILE_DEG)
         committed = sorted(p.name for p in (OP_CACHE / "osm").glob("*.json"))
         self.assertEqual(committed, sorted(p.name for p in (cache / "osm").glob("*.json")))
-        self.assertEqual(len(committed), 20, "the sample lies where four tiles meet: land cover, borders, land use, roads, places")
+        self.assertEqual(len(committed), 24,
+                         "the sample lies where four tiles meet: land cover, borders, land use, roads, places, buildings")
         for name in committed:
             self.assertEqual((OP_CACHE / "osm" / name).read_text(encoding="utf-8"),
                              (cache / "osm" / name).read_text(encoding="utf-8"), name)  # fmt: skip
@@ -1420,7 +1517,7 @@ class OperationalImportTest(unittest.TestCase):
     def test_one_tile_or_four_tiles_give_the_same_map(self) -> None:
         one = self.dir / "one"
         write_op_cache(one, 1.0)
-        self.assertEqual(len(list((one / "osm").glob("*.json"))), 5, "land cover, borders, land use, roads and places")
+        self.assertEqual(len(list((one / "osm").glob("*.json"))), 6, "land cover, borders, land use, roads, places, buildings")
         self.assertEqual(self._import("one.tres", one, ("--tile-deg=1.0",)), self._import("four.tres"))
 
     def test_sample_classification(self) -> None:
@@ -3618,6 +3715,365 @@ class RoadsInMapsTest(unittest.TestCase):
             self.assertIn('packed = PackedByteArray("', text, "layer chunks store the runs packed")
             self.assertNotIn("run_points", text)
         self.assertNotIn("road_style", (out / "layer.tres").read_text(encoding="utf-8"))
+
+
+def _fixture_buildings() -> dict:
+    """The fixture's buildings as the collector keeps them (one answer with every element, no layer filter)."""
+    layout = building_layout()
+
+    def project(lat: float, lon: float) -> tuple:
+        e, n = import_map.to_utm(lat, lon, 34)
+        return e - layout.origin_e, n - layout.origin_n
+
+    collector = buildings.BuildingCollector(project, buildings.read_tag_tables())
+    collector.add({"elements": fixture_building_elements()})
+    return collector.build()
+
+
+class BuildingFootprintTest(unittest.TestCase):
+    """TASK-193: footprints of the synthetic buildings - snap, simplification, winding, holes, what is dropped."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.features = _fixture_buildings()
+        cls.by_osm = {b["id"] // 1024: b for b in cls.features["buildings"]}
+
+    def test_a_ten_by_eight_house_keeps_four_vertices_and_its_area(self) -> None:
+        house = self.by_osm[1001]
+        self.assertEqual(len(house["rings"]), 1)
+        self.assertEqual(len(house["rings"][0]), 4, "the vertex half way along a side is simplified away")
+        self.assertAlmostEqual(buildings.footprint_area_m2(house), 80.0, delta=0.5)
+
+    def test_a_clockwise_way_is_stored_counter_clockwise(self) -> None:
+        # (x east, z south): counter-clockwise seen from above with north up is a negative shoelace sum.
+        self.assertLess(buildings.signed_area_dm(self.by_osm[1001]["rings"][0]), 0.0)
+
+    def test_a_courtyard_keeps_its_hole_clockwise(self) -> None:
+        block = self.by_osm[1002]
+        self.assertEqual([len(r) for r in block["rings"]], [4, 4])
+        self.assertLess(buildings.signed_area_dm(block["rings"][0]), 0.0)
+        self.assertGreater(buildings.signed_area_dm(block["rings"][1]), 0.0)
+        self.assertAlmostEqual(buildings.footprint_area_m2(block), 800.0, delta=0.5)
+        self.assertEqual(block["id"], 1002 * 1024 + buildings.KIND_RELATION * 256)
+
+    def test_bow_tie_and_tiny_shed_are_dropped_a_four_square_metre_garage_kept(self) -> None:
+        self.assertNotIn(1003, self.by_osm)
+        self.assertNotIn(1004, self.by_osm)
+        self.assertAlmostEqual(buildings.footprint_area_m2(self.by_osm[1005]), 4.0, places=6)
+        self.assertEqual(self.features["dropped"], {"bow_tie": 1, "small": 1, "unclosed": 1})
+
+    def test_a_building_part_keeps_its_own_tags(self) -> None:
+        part = self.by_osm[1006]
+        self.assertEqual(part["flags"], buildings.FLAG_PART)
+        self.assertEqual(part["levels"], 5)
+        tables = buildings.read_tag_tables()
+        self.assertEqual(part["roof_shape"], tables["roof_shapes"]["flat"])
+        self.assertEqual(part["roof_colour"], 0xFF0000)
+
+    def test_a_chimney_node_is_a_point_with_its_height(self) -> None:
+        chimney = self.by_osm[1007]
+        self.assertEqual(chimney["flags"], buildings.FLAG_POINT)
+        self.assertEqual([len(r) for r in chimney["rings"]], [1])
+        self.assertEqual(chimney["height_dm"], 400)
+        self.assertEqual(chimney["type"], buildings.read_tag_tables()["types"]["chimney"])
+
+    def test_vertices_are_on_the_decimetre_grid(self) -> None:
+        layout = building_layout()
+        e, n = layout.centre(4, 4)
+        x0, z0 = round((e - layout.origin_e) * 10.0), round(-(n - layout.origin_n) * 10.0)
+        ring = self.by_osm[1001]["rings"][0]
+        self.assertEqual(sorted(ring), sorted([(x0, z0), (x0 + 100, z0), (x0, z0 - 80), (x0 + 100, z0 - 80)]))
+
+
+class BuildingTagsTest(unittest.TestCase):
+    """The tag ids come from data/map/building_tags.tres (the BuildingTags resource)."""
+
+    def setUp(self) -> None:
+        self.tables = buildings.read_tag_tables()
+
+    def test_a_tagged_house(self) -> None:
+        tags = buildings.building_tags({"building": "house", "building:levels": "2", "height": "7.5",
+                                        "building:material": "brick", "roof:shape": "gabled",
+                                        "roof:colour": "#aa3322"}, self.tables)  # fmt: skip
+        self.assertEqual(tags, {"type": self.tables["types"]["house"], "flags": 0, "levels": 2, "height_dm": 75,
+                                "material": self.tables["materials"]["brick"],
+                                "roof_shape": self.tables["roof_shapes"]["gabled"], "roof_material": 0,
+                                "roof_colour": 0xAA3322})  # fmt: skip
+        self.assertEqual(self.tables["types"]["house"], 1)
+        self.assertEqual(self.tables["roof_shapes"]["gabled"], 2)
+
+    def test_unknown_values_and_an_untagged_building_give_zero(self) -> None:
+        zero = {"type": 0, "flags": 0, "levels": 0, "height_dm": 0, "material": 0, "roof_shape": 0,
+                "roof_material": 0, "roof_colour": 0}  # fmt: skip
+        self.assertEqual(buildings.building_tags({"building": "yes"}, self.tables), zero)
+        self.assertEqual(buildings.building_tags({"building": "foobar", "building:material": "unobtanium",
+                                                  "roof:shape": "weird", "roof:colour": "sparkly",
+                                                  "height": "tall", "building:levels": "2;3"}, self.tables), zero)
+
+    def test_aliases_spellings_and_colours(self) -> None:
+        tags = buildings.building_tags({"building": "Semidetached-House", "building:material": "timber",
+                                        "roof:shape": "half-hipped", "roof:material": "eternit",
+                                        "roof:colour": "#A32", "height": "12,5 m"}, self.tables)  # fmt: skip
+        self.assertEqual(tags["type"], self.tables["types"]["semidetached_house"])
+        self.assertEqual(tags["material"], self.tables["materials"]["wood"])
+        self.assertEqual(tags["roof_shape"], self.tables["roof_shapes"]["half_hipped"])
+        self.assertEqual(tags["roof_material"], self.tables["roof_materials"]["asbestos"])
+        self.assertEqual(tags["roof_colour"], 0xAA3322)
+        self.assertEqual(tags["height_dm"], 125)
+        self.assertEqual(buildings.parse_colour("black", self.tables["colours"]), 0x010101, "tagged black is not 0")
+
+    def test_man_made_gives_the_type_when_building_says_nothing(self) -> None:
+        types = self.tables["types"]
+        self.assertEqual(buildings.building_tags({"man_made": "silo", "building": "yes"}, self.tables)["type"],
+                         types["silo"])  # fmt: skip
+        self.assertEqual(buildings.building_tags({"man_made": "silo", "building": "barn"}, self.tables)["type"],
+                         types["barn"])  # fmt: skip
+
+    def test_the_tables_are_well_formed(self) -> None:
+        text = buildings.TAGS_PATH.read_text(encoding="utf-8")
+        for key in ("types", "materials", "roof_shapes", "roof_materials"):
+            values = buildings._packed_values(text, key, "PackedStringArray")
+            names = [n for v in values[1:] for n in v.split("|")]
+            self.assertEqual(len(names), len(set(names)), key)
+            self.assertTrue(all(n == buildings.normalise(n) for n in names), key)
+
+
+class BuildingPackTest(unittest.TestCase):
+    def test_pack_round_trips_every_field(self) -> None:
+        features = _fixture_buildings()["buildings"]
+        data = buildings.pack_buildings(features)
+        self.assertEqual(data[:4], buildings.PACK_MAGIC)
+        self.assertEqual(buildings.unpack_buildings(data), features)
+        self.assertEqual(buildings.pack_buildings(features), data, "deterministic")
+
+    def test_records_round_trip_and_sort_like_the_chunks(self) -> None:
+        features = _fixture_buildings()["buildings"]
+        records = [buildings.encode_record(b) for b in features]
+        self.assertEqual([buildings.decode_record(r) for r in records], features)
+        self.assertEqual([buildings.decode_record(r) for r in sorted(records)],
+                         sorted(features, key=buildings.sort_key))  # fmt: skip
+
+    def test_query_and_tile_path(self) -> None:
+        query = buildings.buildings_query(54.0, 22.0, 54.5, 22.5)
+        self.assertIn('wr["building"](54.00000,22.00000,54.50000,22.50000);', query)
+        self.assertIn('wr["building:part"]', query)
+        self.assertIn("silo|storage_tank|tower|chimney|water_tower", query)
+        self.assertIn("out geom", query)
+        self.assertEqual(buildings.buildings_tile_path(Path("/c"), 54.0, 22.5, 0.5),
+                         Path("/c/osm/bu1_54.0000_22.5000_0.5000.json"))  # fmt: skip
+
+    def test_offline_without_the_tiles_stops_naming_the_tile(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit) as raised:
+                import_map.buildings_tile_paths(Path(tmp), 54.0, 22.0, 54.4, 22.4, True, 0.5)
+            self.assertIn("missing OSM buildings tile 54.0000 N 22.0000 E", str(raised.exception))
+            self.assertIn("bu1_54.0000_22.0000_0.5000.json", str(raised.exception))
+
+    def test_the_layer_import_offline_with_a_missing_tile_exits_non_zero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / "cache"
+            shutil.copytree(OP_CACHE, cache)
+            (cache / "osm" / "bu1_54.5000_22.5000_0.5000.json").unlink()
+            args = [a for a in BuildingLayerTest.ARGS if not a.startswith("--cache=")]
+            with self.assertRaises(SystemExit) as raised:
+                import_map.run(args + ["--cache=%s" % cache, "--out=%s" % (Path(tmp) / "out")])
+            self.assertIn("bu1_54.5000_22.5000_0.5000.json", str(raised.exception))
+            self.assertFalse((Path(tmp) / "out").exists())
+
+    def test_buildings_need_the_layer_profile(self) -> None:
+        with self.assertRaises(SystemExit):
+            import_map.run(SAMPLE_ARGS + ["--buildings", "--out=/nonexistent/x.tres"])
+
+
+class BuildingLayerTest(unittest.TestCase):
+    """`--profile=layer --buildings`: packed buildings per chunk, the rest unchanged."""
+
+    ARGS = TacticalLayerTest.ARGS + ["--name=sample_building_layer", "--display-name=Layer with buildings (synthetic)",
+                                     "--buildings"]  # fmt: skip
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+        self._chunk = import_map.LAYER_CHUNK
+        import_map.LAYER_CHUNK = 16
+
+    def tearDown(self) -> None:
+        import_map.LAYER_CHUNK = self._chunk
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    @staticmethod
+    def _buildings(path: Path) -> list:
+        text = path.read_text(encoding="utf-8")
+        if 'buildings = SubResource("buildings_1")' not in text:
+            return []
+        packed = text.split('[sub_resource type="Resource" id="buildings_1"]')[1].split('packed = PackedByteArray("')[1]
+        return buildings.unpack_buildings(base64.b64decode(packed.split('")')[0]))
+
+    def test_byte_identical_twice_and_matches_the_committed_sample(self) -> None:
+        a, b = self.dir / "a", self.dir / "b"
+        import_map.run(self.ARGS + ["--out=%s" % a])
+        import_map.run(self.ARGS + ["--out=%s" % b])
+        names = sorted(f.name for f in a.iterdir())
+        self.assertEqual(names, sorted(f.name for f in SAMPLE_BUILDING_LAYER.iterdir()))
+        for name in names:
+            self.assertEqual((a / name).read_bytes(), (b / name).read_bytes(), name)
+            self.assertEqual((a / name).read_bytes(), (SAMPLE_BUILDING_LAYER / name).read_bytes(),
+                             "%s: re-run tools/test_import_map.py --make-fixtures" % name)  # fmt: skip
+
+    def test_without_the_flag_the_chunks_are_byte_identical_to_a_plain_import(self) -> None:
+        plain, built = self.dir / "plain", self.dir / "built"
+        import_map.run(TacticalLayerTest.ARGS + ["--out=%s" % plain])
+        import_map.run(self.ARGS + ["--out=%s" % built])
+        for f in sorted(plain.glob("chunk_*.tres")):
+            text = f.read_text(encoding="utf-8")
+            self.assertNotIn("buildings", text)
+            with_buildings = (built / f.name).read_text(encoding="utf-8")
+            if "buildings = SubResource" not in with_buildings:
+                self.assertEqual(text, with_buildings, f.name)
+                continue
+            self.assertEqual(text, self._strip_buildings(with_buildings), f.name)
+
+    @staticmethod
+    def _strip_buildings(text: str) -> str:
+        """The chunk text without what `buildings.inject` adds."""
+        lines = text.split("\n")
+        at = lines.index('[sub_resource type="Resource" id="buildings_1"]')
+        del lines[at:at + 4]
+        lines.remove('[ext_resource type="Script" path="%s" id="%s"]' % (buildings.SCRIPT_PATH, buildings.SCRIPT_ID))
+        lines.remove('buildings = SubResource("buildings_1")')
+        steps = int(lines[0].split("load_steps=")[1].split()[0])
+        lines[0] = lines[0].replace("load_steps=%d" % steps, "load_steps=%d" % (steps - 2))
+        return "\n".join(lines)
+
+    def test_chunks_hold_their_buildings_and_a_border_building_in_both(self) -> None:
+        out = self.dir / "c"
+        import_map.run(self.ARGS + ["--out=%s" % out])
+        found = {f.name: self._buildings(f) for f in sorted(out.glob("chunk_*.tres"))}
+        ids = {name: [b["id"] // 1024 for b in bs] for name, bs in found.items()}
+        self.assertEqual(sorted(i for i in ids["chunk_0_0.tres"]), [1001, 1002, 1005, 1006, 1007, 1008, 1009, 1010])
+        self.assertEqual(sorted(ids["chunk_1_0.tres"]), [1008, 1011])
+        self.assertEqual(sum(len(v) for v in ids.values()), 10, "east of the layer: dropped; the barn twice")
+        barn = [b for b in found["chunk_0_0.tres"] if b["id"] // 1024 == 1008]
+        self.assertEqual(barn, [b for b in found["chunk_1_0.tres"] if b["id"] // 1024 == 1008], "same id and data")
+        unique = {b["id"] for bs in found.values() for b in bs}
+        self.assertEqual(len(unique), 9, "deduped by id")
+        for bs in found.values():
+            for b in bs:
+                if not b["flags"] & buildings.FLAG_POINT:
+                    self.assertLess(buildings.signed_area_dm(b["rings"][0]), 0.0)
+        text = (out / "chunk_0_0.tres").read_text(encoding="utf-8")
+        self.assertIn('[ext_resource type="Script" path="res://src/core/data/building_geometry.gd" id="4_buildings"]',
+                      text)  # fmt: skip
+        self.assertNotIn("ring_points", text, "only the packed block")
+
+    def test_the_debug_overlay_shows_the_buildings_where_they_are(self) -> None:
+        png = self.dir / "overlay.png"
+        import_map.run(self.ARGS + ["--out=%s" % (self.dir / "o"), "--buildings-png=%s" % png])
+        width, height, pixels = read_png_gray(png.read_bytes())[:3]
+        layout = building_layout()
+        min_e, min_n, max_e, max_n = layout.bounds()
+        self.assertEqual((width, height), (math.ceil((max_e - min_e) / 100.0), math.ceil((max_n - min_n) / 100.0)))
+        lit = [k for k, v in enumerate(pixels) if v]
+        self.assertTrue(4 <= len(lit) <= 9, lit)
+        e, n = layout.centre(4, 4)
+        self.assertGreater(pixels[int((max_n - n) // 100.0) * width + int((e - min_e) // 100.0)], 0, "the house")
+
+
+def _pb_varint(v: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = v & 0x7F
+        v >>= 7
+        out.append(b | (0x80 if v else 0))
+        if not v:
+            return bytes(out)
+
+
+def _pb(number: int, value: object) -> bytes:
+    """One protobuf field: an int (varint) or bytes (length-delimited)."""
+    if isinstance(value, int):
+        return _pb_varint(number << 3) + _pb_varint(value)
+    return _pb_varint(number << 3 | 2) + _pb_varint(len(value)) + value
+
+
+def _pb_packed(values: list, signed_deltas: bool = False) -> bytes:
+    if signed_deltas:
+        values = [v - (values[k - 1] if k else 0) for k, v in enumerate(values)]
+        values = [(v << 1) ^ (v >> 63) for v in values]
+    return b"".join(_pb_varint(v) for v in values)
+
+
+def _pb_file(blocks: list) -> bytes:
+    """A .osm.pbf file of an OSMHeader and the given PrimitiveBlock bodies (zlib blobs)."""
+    out = b""
+    for kind, body in [("OSMHeader", _pb(4, b"OsmSchema-V0.6") + _pb(32, 1765000000))] + [("OSMData", b) for b in blocks]:
+        blob = _pb(2, len(body)) + _pb(3, zlib.compress(body))
+        header = _pb(1, kind.encode()) + _pb(3, len(blob))
+        out += struct.pack(">I", len(header)) + header + blob
+    return out
+
+
+class OsmPbfTest(unittest.TestCase):
+    """tools/osm_pbf.py: building tiles from a (synthetic) Geofabrik extract, in the shape of an Overpass answer."""
+
+    def test_an_extract_becomes_building_tiles(self) -> None:
+        strings = ["", "building", "house", "man_made", "chimney", "height", "40", "highway", "track", "type",
+                   "multipolygon", "outer", "inner", "name", "x"]  # fmt: skip
+        table = _pb(1, b"".join(_pb(1, t.encode()) for t in strings))
+        s = {t: k for k, t in enumerate(strings)}
+        # Nodes 1..4: a house square at 54.1 N 22.6 E; 5: a chimney; 6, 7: a track; 10..17: a courtyard block.
+        coords = {1: (54.1, 22.6), 2: (54.1, 22.6002), 3: (54.1002, 22.6002), 4: (54.1002, 22.6), 5: (54.2, 22.7),
+                  6: (54.3, 22.8), 7: (54.31, 22.8), 10: (54.0, 22.0), 11: (54.0, 22.001), 12: (54.001, 22.001),
+                  13: (54.001, 22.0), 14: (54.0003, 22.0003), 15: (54.0003, 22.0006), 16: (54.0006, 22.0006),
+                  17: (54.0006, 22.0003)}  # fmt: skip
+        ids = sorted(coords)
+        kv: list = []
+        for i in ids:
+            kv += [s["man_made"], s["chimney"], s["height"], s["40"], 0] if i == 5 else [0]
+        dense = _pb(2, _pb(1, _pb_packed(ids, True)) + _pb(8, _pb_packed([round(coords[i][0] * 1e7) for i in ids], True))
+                    + _pb(9, _pb_packed([round(coords[i][1] * 1e7) for i in ids], True)) + _pb(10, _pb_packed(kv)))
+        nodes = table + _pb(2, dense)
+
+        def way(i: int, refs: list, tags: list) -> bytes:
+            return _pb(3, _pb(1, i) + _pb(2, _pb_packed([s[k] for k, _ in tags]))
+                       + _pb(3, _pb_packed([s[v] for _, v in tags])) + _pb(8, _pb_packed(refs, True)))
+
+        ways = table + _pb(2, way(100, [1, 2, 3, 4, 1], [("building", "house"), ("name", "x")]) + way(
+            101, [6, 7], [("highway", "track")]) + way(102, [10, 11, 12, 13, 10], []) + way(
+            103, [14, 15, 16, 17, 14], []))  # fmt: skip
+        relation = _pb(4, _pb(1, 200) + _pb(2, _pb_packed([s["type"], s["building"]]))
+                       + _pb(3, _pb_packed([s["multipolygon"], s["house"]]))
+                       + _pb(8, _pb_packed([s["outer"], s["inner"]])) + _pb(9, _pb_packed([102, 103], True))
+                       + _pb(10, _pb_packed([1, 1])))  # fmt: skip
+        with tempfile.TemporaryDirectory() as tmp:
+            pbf = Path(tmp) / "x.osm.pbf"
+            pbf.write_bytes(_pb_file([nodes, ways, table + _pb(2, relation)]))
+            self.assertEqual(osm_pbf.header_timestamp(pbf), 1765000000)
+            tiles = osm_pbf.tile_grid(53.9, 21.9, 54.4, 22.9, 0.5)
+            writer = osm_pbf.TileWriter(Path(tmp) / "lines", tiles, 0.5)
+            counts = osm_pbf.extract_to_lines(pbf, writer, 1)
+            writer.close()
+            self.assertEqual(counts, {"nodes": 1, "ways": 1, "relations": 1})
+            out = osm_pbf.merge_tiles(Path(tmp) / "lines", Path(tmp), tiles, 0.5, "test")
+            self.assertEqual(len(out), len(tiles))
+            answer = json.loads((Path(tmp) / "osm" / "bu1_54.0000_22.5000_0.5000.json").read_text(encoding="utf-8"))
+            self.assertEqual([(e["type"], e["id"]) for e in answer["elements"]], [("node", 5), ("way", 100)])
+            house = answer["elements"][1]
+            self.assertEqual(house["tags"], {"building": "house"}, "only the tags the importer reads")
+            self.assertEqual([(p["lat"], p["lon"]) for p in house["geometry"]], [coords[i] for i in (1, 2, 3, 4, 1)])
+            self.assertEqual(answer["elements"][0]["tags"], {"man_made": "chimney", "height": "40"})
+            block = json.loads((Path(tmp) / "osm" / "bu1_54.0000_22.0000_0.5000.json").read_text(encoding="utf-8"))
+            rel = block["elements"][0]
+            self.assertEqual((rel["type"], rel["id"], [m["role"] for m in rel["members"]]),
+                             ("relation", 200, ["outer", "inner"]))  # fmt: skip
+            self.assertEqual(len(rel["members"][1]["geometry"]), 5)
+            first = (Path(tmp) / "osm" / "bu1_54.0000_22.5000_0.5000.json").read_bytes()
+            osm_pbf.merge_tiles(Path(tmp) / "lines", Path(tmp), tiles, 0.5, "test")
+            self.assertEqual((Path(tmp) / "osm" / "bu1_54.0000_22.5000_0.5000.json").read_bytes(), first)
+            # The importer reads the tile like an Overpass answer.
+            collector = buildings.BuildingCollector(lambda lat, lon: import_map.to_utm(lat, lon, 34),
+                                                    buildings.read_tag_tables())  # fmt: skip
+            collector.add(block)
+            self.assertEqual([len(b["rings"]) for b in collector.build()["buildings"]], [2])
 
 
 if __name__ == "__main__":

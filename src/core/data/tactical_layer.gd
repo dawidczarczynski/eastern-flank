@@ -355,6 +355,25 @@ func roads_chunk(key: Vector2i) -> RoadGeometry:
 	return chunk.roads if chunk != null else null
 
 
+## The real buildings (TASK-193) of chunk `key` (loaded on first use), in the layer's frame (metres
+## from the centre of tile (0, 0)); null for a chunk without buildings, an old layer, an unknown key
+## or inconsistent data. `RegionBuildings.cut` gathers the buildings of a cut.
+func buildings_chunk(key: Vector2i) -> BuildingGeometry:
+	if chunk_size <= 0:
+		return null
+	_planes_at(Vector2i(key.x * chunk_size, key.y * chunk_size))
+	var chunk: TacticalChunk = _chunks.get(key)
+	if chunk == null or chunk.buildings == null or chunk.buildings.problem() != "":
+		return null
+	return chunk.buildings
+
+
+## The buildings whose outer ring's bounds touch `region` (tiles, + `margin_m`), each once (by id),
+## in the layer's frame; the same set as `RegionBuildings.cut` (tests and tools).
+func buildings_in(region: Rect2i, margin_m: float = 0.0) -> BuildingGeometry:
+	return RegionBuildings.gather(self, region, margin_m, false)
+
+
 ## Adds the chunk `key` of a layer built in memory (tests, hand-made layers) with its cover
 ## window; its hex planes stay those of `from_grid`.
 func add_cover_chunk(key: Vector2i, chunk: TacticalChunk) -> void:

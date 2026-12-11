@@ -170,8 +170,22 @@ meadows, grass, grassland, heath, scrub - for the fields terrain). Imported 2026
     tools/layer_to_res.sh data/maps/suwalki_tactical
   turns them into chunk_<cx>_<cy>.res (each read back and compared before the .tres is removed);
   84.9 MB of .tres became 63.7 MB of .res, same data)
+  (buildings, TASK-193, ADR 0043: `--buildings` adds per chunk the real building footprints and tags
+  (`buildings` sub-resource, packed) from 72 OSM building tiles "bu1_*" of 0.5 x 0.5 degrees (same
+  grid): building=* and building:part=* ways and relations, man_made=silo|storage_tank|tower|
+  chimney|water_tower. Source: the Geofabrik OpenStreetMap extracts (download.geofabrik.de)
+  europe/poland/podlaskie, warminsko-mazurskie, mazowieckie, europe/lithuania, europe/belarus and
+  russia/kaliningrad, replication timestamp 2026-12-10T21:21:06Z, downloaded 2026-12-11 and turned
+  into the tiles with
+    python3 tools/osm_pbf.py download
+    python3 tools/osm_pbf.py tiles --jobs=4
+  then the layer rebuilt with the command above plus --buildings --offline (64 min, 4.6 GB RAM):
+  2507367 buildings (2501780 footprints, 5587 man_made points, 4723 parts), 42156 ha;
+  every other plane, roads and water of all 121 chunks equal to before; 63.7 -> 113.1 MB of .res.
+  Map data (c) OpenStreetMap contributors, ODbL 1.0, via Geofabrik GmbH; the footprints and their
+  tag ids are a derivative database of it and are available under the ODbL 1.0 as well.)
   (the committed layer was built with --offline added, after the lu1 tiles were downloaded;
   a re-download gets today's OpenStreetMap, so the result may differ from the committed files)
 
 The test maps tests/fixtures/maps/sample_map.tres, sample_colour_map.tres, sample_parcel_map.tres,
-sample_layer/ and sample_op_map.tres are built from SYNTHETIC fixtures (tools/import_map_fixtures/, see tools/test_import_map.py) – no real data.
+sample_layer/, sample_building_layer/ and sample_op_map.tres are built from SYNTHETIC fixtures (tools/import_map_fixtures/, see tools/test_import_map.py) – no real data.

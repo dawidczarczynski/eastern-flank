@@ -107,6 +107,11 @@ Tree features (TASK-199a; tactical only, opt-in `--trees`): the real single tree
 (tools/import_map_trees.py; from `<cache>/osm/tr1_<bbox>.json` or `--tree-osm`), written as the `tree_*`,
 `orchard_*` and `farmyard_*` fields after the parcels. Without the flag the output is unchanged.
 
+Buildings (TASK-193, ADR 0043; layer only, opt-in `--buildings`): the real building footprints and their tags
+(tools/import_map_buildings.py; from the building tiles `<cache>/osm/bu1_<lat>_<lon>_<deg>.json`, same grid as the
+lu1 / rd1 tiles, `BUILDINGS_PAUSE_S` between downloads, `--offline` fails naming a missing one), one packed
+`BuildingGeometry` sub-resource `buildings` per chunk. Without the flag the output is unchanged.
+
 Output: a Godot text resource of class ImportedMap (src/core/data/imported_map.gd). The same inputs give a
 byte-identical file: elements are processed in sorted order and every number is written with fixed decimals.
 """
@@ -128,9 +133,10 @@ from collections import deque
 from itertools import accumulate
 from operator import itemgetter
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import import_map_buildings as buildings  # noqa: E402
 import import_map_colour as colour  # noqa: E402
 import import_map_parcels as parcels  # noqa: E402
 import import_map_roads as roads  # noqa: E402
@@ -2300,6 +2306,9 @@ def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, 
                 water.inject(chunk, chunk_water(layout, result["water"], cx, cy, w, h), packed=True)
             if result.get("roads"):
                 roads.inject(chunk, chunk_roads(layout, result["roads"], cx, cy, w, h), packed=True)
+            if result.get("buildings_by_chunk") is not None:
+                buildings.inject(chunk, [buildings.decode_record(r) for r in result["buildings_by_chunk"].pop(
+                    (cx // LAYER_CHUNK, cy // LAYER_CHUNK), [])])  # fmt: skip
             path = out_dir / ("chunk_%d_%d.tres" % (cx // LAYER_CHUNK, cy // LAYER_CHUNK))
             with open(path, "w", encoding="utf-8", newline="\n") as out:
                 out.write("\n".join(chunk))
@@ -2496,6 +2505,102 @@ def map_water(layout: HexLayout, zone: int, osm: object, dem: Dem, simplify_m: f
     min_e, min_n, max_e, max_n = layout.bounds()
     rect = (min_e - layout.origin_e, min_n - layout.origin_n, max_e - layout.origin_e, max_n - layout.origin_n)
     return collector.build(rect, dem_at)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Real buildings (TASK-193; tools/import_map_buildings.py).
+
+
+def layer_chunk_of(layout: HexLayout) -> Callable[[int, int], Optional[Tuple[int, int]]]:
+    """(x, z) decimetres east / south of tile (0, 0)'s centre -> the key of the layer chunk whose hex holds the point,
+    None off the layer."""
+    def chunk_of(x_dm: int, z_dm: int) -> Optional[Tuple[int, int]]:
+        tile = layout.tile_at(layout.origin_e + x_dm / 10.0, layout.origin_n - z_dm / 10.0)
+        return None if tile is None else (tile[0] // LAYER_CHUNK, tile[1] // LAYER_CHUNK)
+
+    return chunk_of
+
+
+def map_buildings(layout: HexLayout, zone: int, sources: Sequence[Path], overlay: Optional[Path] = None) -> dict:
+    """The buildings (`buildings.BuildingCollector`) of the building tiles `sources` that reach into the layer's
+    hexes, one tile at a time (an element several tiles repeat is kept from the first): {"by_chunk": chunk key ->
+    the chunk's buildings as `buildings.encode_record` bytes, sorted}. Prints the statistics; `overlay` = a debug
+    PNG of the built-up area."""
+    def project(lat: float, lon: float) -> Tuple[float, float]:
+        e, n = to_utm(lat, lon, zone)
+        return e - layout.origin_e, n - layout.origin_n
+
+    chunk_of = layer_chunk_of(layout)
+
+    def keep(rings: List[List[Tuple[int, int]]]) -> bool:
+        outer = rings[0]
+        xs, zs = [p[0] for p in outer], [p[1] for p in outer]
+        probes = list(outer) + [(min(xs), min(zs)), (max(xs), max(zs)), (min(xs), max(zs)), (max(xs), min(zs))]
+        return any(chunk_of(x, z) is not None for x, z in probes)
+
+    tables = buildings.read_tag_tables()
+    stats = buildings.BuildingStats(tables)
+    picture = BuildingOverlay(layout) if overlay is not None else None
+    seen: set = set()
+    by_chunk: Dict[Tuple[int, int], List[bytes]] = {}
+    for index, source in enumerate(sources):
+        if len(sources) > 1:
+            print("Buildings: OSM tile %d/%d %s" % (index + 1, len(sources), getattr(source, "name", "")),
+                  file=sys.stderr)  # fmt: skip
+        collector = buildings.BuildingCollector(project, tables, keep, seen)
+        collector.add(_load_osm(source))
+        features = collector.build()
+        del collector
+        stats.add(features)
+        if picture is not None:
+            picture.add(features["buildings"])
+        for key, found in buildings.chunk_index(features["buildings"], chunk_of).items():
+            by_chunk.setdefault(key, []).extend(buildings.encode_record(b) for b in found)
+    for records in by_chunk.values():
+        records.sort()
+    print(stats.text({k: len(v) for k, v in by_chunk.items()}))
+    if picture is not None:
+        overlay.parent.mkdir(parents=True, exist_ok=True)
+        overlay.write_bytes(picture.png())
+        print("Buildings overlay: %s" % overlay)
+    return {"by_chunk": by_chunk}
+
+
+class BuildingOverlay:
+    """A grayscale picture of the layer (north up, `pixel_m` per pixel) with the footprint area of the buildings in
+    each pixel (black = none, white = 2 % built over or more; a point structure counts as 20 m2), gathered one tile
+    at a time: a debug picture to check that the villages and towns sit where they should (TASK-193)."""
+
+    def __init__(self, layout: HexLayout, pixel_m: float = 100.0) -> None:
+        min_e, min_n, max_e, max_n = layout.bounds()
+        self.pixel_m = pixel_m
+        self.width = int(math.ceil((max_e - min_e) / pixel_m))
+        self.height = int(math.ceil((max_n - min_n) / pixel_m))
+        self.area = array("d", bytes(8 * self.width * self.height))
+        self.x0, self.z0 = min_e - layout.origin_e, layout.origin_n - max_n
+
+    def add(self, found: Sequence[dict]) -> None:
+        for b in found:
+            x, z = b["rings"][0][0]
+            c, r = int((x / 10.0 - self.x0) // self.pixel_m), int((z / 10.0 - self.z0) // self.pixel_m)
+            if 0 <= c < self.width and 0 <= r < self.height:
+                self.area[r * self.width + c] += max(buildings.footprint_area_m2(b), 20.0)
+
+    def png(self) -> bytes:
+        full = 0.02 * self.pixel_m * self.pixel_m
+        return png_gray(self.width, self.height, bytes(min(255, int(255.0 * a / full)) for a in self.area))
+
+
+def _fetch_buildings_tile(path: Path, lat: float, lon: float, deg: float) -> None:
+    _fetch_answer(path, buildings.buildings_query(lat, lon, lat + deg, lon + deg))
+
+
+def buildings_tile_paths(cache: Path, south: float, west: float, north: float, east: float, offline: bool,
+                         deg: float = OSM_TILE_DEG) -> List[Path]:  # fmt: skip
+    """The cached building tiles of the tactical layer (`buildings.buildings_query`), same tiling as
+    `osm_tile_paths`, BUILDINGS_PAUSE_S between two downloads."""
+    return _cached_tiles(cache, south, west, north, east, offline, deg, buildings.buildings_tile_path,
+                         _fetch_buildings_tile, "OSM buildings", buildings.BUILDINGS_PAUSE_S)  # fmt: skip
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -2905,8 +3010,13 @@ def run(argv: Sequence[str]) -> Path:
     parser.add_argument("--tree-osm", help="Overpass JSON of the tree features instead of the cache")
     parser.add_argument("--water", action="store_true",
                         help="add the real water geometry: river reaches, water polygons, bridges, fords (TASK-223b)")
+    parser.add_argument("--buildings", action="store_true",
+                        help="add the real building footprints and tags per chunk (layer only, TASK-193, ADR 0043)")
+    parser.add_argument("--buildings-png", help="with --buildings: also write a debug PNG of the built-up area")
     args = parser.parse_args(argv)
     profile = PROFILES[args.profile]
+    if args.buildings and profile is not LAYER:
+        parser.error("--buildings needs --profile=layer")
     if args.colour and profile is OPERATIONAL:
         parser.error("--colour needs --profile=tactical or layer")
     if args.parcels and profile is not TACTICAL:
@@ -2975,6 +3085,9 @@ def run(argv: Sequence[str]) -> Path:
             road_files = roads_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
     else:
         osm = osm_path(cache, south, west, north, east, args.offline)
+    building_files: List[Path] = []
+    if args.buildings:
+        building_files = buildings_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
     border_files = None
     if profile.tiled and not args.osm and (countries or (profile is OPERATIONAL and _countries_on_map(
             OP_COUNTRIES, layout, zone))):  # fmt: skip
@@ -3014,6 +3127,9 @@ def run(argv: Sequence[str]) -> Path:
         layer["roads"] = map_roads(layout, zone, (osm if isinstance(osm, list) else [osm]) + road_files, profile,
                                    roads.LAYER_SIMPLIFY_M)  # fmt: skip
         print(roads.road_stats(layer["roads"]))
+        if args.buildings:
+            layer["buildings_by_chunk"] = map_buildings(layout, zone, building_files, Path(args.buildings_png)
+                                                        if args.buildings_png else None)["by_chunk"]  # fmt: skip
         size = write_layer(out, args.name, args.display_name or args.name, layout, zone, layer, map_bbox, settings,
                            sources)  # fmt: skip
         counts = [layer["terrain"].count(code) for code in range(len(LAYER_TERRAIN_CODES))]

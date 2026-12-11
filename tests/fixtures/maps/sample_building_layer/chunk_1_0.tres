@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="TacticalChunk" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/tactical_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
+[ext_resource type="Script" path="res://src/core/data/building_geometry.gd" id="4_buildings"]
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+packed = PackedByteArray("UkdaMVoAAAB42mNiYGBgAeJeZQYw6IfSjBCKgQmKGRgcHBgYDtizsjGDeaysNVUMDCWpDAyTBRkZkowYGAzTGBgecTEwtLgA2d/+/wcAJxgLfQ==")
+
+[sub_resource type="Resource" id="buildings_1"]
+script = ExtResource("4_buildings")
+packed = PackedByteArray("QkdaMYgAAAB42mNiYGBgAmIOIGY4wM8ABmcgNLcchAtWgAYYoZgFipWmMzBUQOU6/v///1yUgWEBlJ8A5AsJQtgbgGwQPTMRwp8D5QMAFncT/g==")
+
+[resource]
+script = ExtResource("1_chunk")
+column = 16
+row = 0
+width = 16
+height = 16
+data = PackedByteArray("eNpjYCARMAEBOp8JjYvBZ8ImzwoCDFj4DAguKwsYIASozWcYBTAghJfLoITKVeRBkxfBr10Ir2kYxonQ1HEI5c2t7V3dvf0TJ0+dPnP23PkLO/unTp8yecq0GbPmzFuwaMmyCUsOXz60fPZMCHf5yiMGcyfLH1o0b/7CxUuXr1y99urCdx2bSy4sW7xk2YpVa9ZtmNLV4i4bd2QFSG79xs1b5Vabxu31ZtuyGii3acu2HVmMs9JWOR1bv34jiLdrz7kQvckcFme3AHnbd+3Zd+DQXwujr0e3bQXJ7Ttw+OiarUdOH929ffvO3Xv3HTx89Pi6TVu37wDLHTpy7MSpM0ArQHL7gXLHTp4+e34bXO7kmXMXLl2BGnMcKHfu4uWr18EqQbzzF69cu3HrDgupAJGJoHw2djYkAVZ2Tk52ZD4bJxcHkgJWdg5kLkgBGxuqgawsdAQA/OqybQ==")
+river_width = PackedByteArray("eNpjYIADDgYUgMbFkCYkT6I0hdrJdRwATAgAmQ==")
+cover_column = 250
+cover_row = 0
+cover_width = 250
+cover_height = 219
+cover = PackedByteArray("eNrt2kEOgDAIAEGl//+zZy9GTTFgZ38wKSfotkmSJEmSJEmSJEmSJEmSJEmSJEmSJEmSJEmSJEmSJElq0H7uR5SHLcIkJycnJycnJycnJydvRSc37uSpjXt1k49pkZOTk5OTk5OTk5OTk5OTk5OTk5OTl5RXXKa/lFe+hWTJ60dOTk7+oTwu6ySPqRWWR27k5OTk5OTk5OTk5OR15UFej05OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4ehT87x7KPTk5OTk5OTk5OTk5OTk5OTk5OTk6eJz8AuZ6t3g==")
+roads = SubResource("roads_1")
+buildings = SubResource("buildings_1")

@@ -24,6 +24,9 @@ extends Resource
 ## `water` (TASK-223b, ADR 0034) is the real water geometry that touches this chunk (WaterGeometry:
 ## reach runs, polygons, and the bridges and fords inside it); null in layers imported without
 ## `--water` and in chunks without water.
+## `buildings` (TASK-193, ADR 0043) is the real buildings that touch this chunk (BuildingGeometry,
+## packed; a building on a chunk border is in each chunk with the same id); null in layers imported
+## without `--buildings` and in chunks without buildings.
 
 ## Planes in `data` (decoded).
 const PLANES := 5
@@ -47,6 +50,19 @@ const PLANES := 5
 @export var colour_jpg: PackedByteArray
 @export var water: WaterGeometry
 @export var roads: RoadGeometry
+@export var buildings: BuildingGeometry
+
+
+## "" when the sub-resources are consistent, else what is wrong (the hex planes are checked by
+## `decode`).
+func problem() -> String:
+	if buildings != null and buildings.problem() != "":
+		return "buildings: " + buildings.problem()
+	if roads != null and roads.problem() != "":
+		return "roads: " + roads.problem()
+	if water != null and water.problem() != "":
+		return "water: " + water.problem()
+	return ""
 
 
 ## The decoded planes (PLANES * width * height bytes); empty when `data` is malformed.

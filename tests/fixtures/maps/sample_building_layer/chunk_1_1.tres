@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TacticalChunk" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/tactical_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+packed = PackedByteArray("UkdaMWIAAAB42mNiYGBgBeIeBgjoU2ZAAcxAzARmcTgyMDQ4MIEUMwL1sBVs/P//1x8Ghu9A7J7MwFDmzcDQtpqBYd6P//8dgXjdKQaGNS/+/wcARIgX3w==")
+
+[resource]
+script = ExtResource("1_chunk")
+column = 16
+row = 16
+width = 16
+height = 12
+data = PackedByteArray("eNpjYQEBBhBgBQEGNMAIB3ThM2Phs8EBmM+GwmcgERgIcqIAkCGDAIigcpVoLC/EgF+9CNHyBw4dOXbi1JlzFy5duX7j1r0HR4+fPH32/MXLV6/fvH33/sPHRiZmFlY2dg5OLnfuPXj05Jm5pbWtvaOzq/uDh4+fPn/5GiLn5uHl8+TZi1dv3oF5nt6+/kC5t+8/fgYpBXEDg9+8+/DpyzeQSr+AoJCw9yDej18QudDwyOjPX7///P0XLBcRFRP3/cevP/8YmCD6IHL/GZlZwiIg+kByLGwcXCyDGrCyonFZUThAAADZeXgH")
+river_width = PackedByteArray("eNpjYAADDgYUgMaluTz5fAAlYABh")
+cover_column = 250
+cover_row = 219
+cover_width = 250
+cover_height = 165
+cover = PackedByteArray("eNrt2LENwzAMRUFDFrP/yK5cpEliRLIp6d4ABK78LKVzW+v2RhVycnJycnJycvKM8o93xpO3inwF63X5JkmSJGnd6rfmkVxtIkoieU0dOTk5Ofl88kpOTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OvhidnJycnJycnJycnJycnJycnJycnJycnJyc/OdeZ+Tk5OTk5OTk5OTk5OTk5OTk5P3/cKPIKzk5OTk5OTn5hPJ4b2h5/FMuedxYb3mkrZc80kdOTk5OTk5OTj6ePMjJW201cnJycnJycnJycvLn5Af+xZmy")
+roads = SubResource("roads_1")

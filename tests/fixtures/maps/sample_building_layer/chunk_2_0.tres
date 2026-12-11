@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="TacticalChunk" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/tactical_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+packed = PackedByteArray("UkdaMTEAAAB42mNkYGBgAuJ+ZQY4YAKTB+zZgCTrZEFGhiQjBoYWFwYGw2///wMAUmwG6A==")
+
+[resource]
+script = ExtResource("1_chunk")
+column = 32
+row = 0
+width = 4
+height = 16
+data = PackedByteArray("eNpjYMANWFlZCeKBBouXLl+5YtWadavXrt+4fuOWbZu2bNuxfefuvbv27Duw78Dho4eOHDtx/OTps0B0/tyFy1cuXr56/dqN23du3r57/96Dx09YKAQAye8yXw==")
+cover_column = 500
+cover_row = 0
+cover_width = 71
+cover_height = 219
+cover = PackedByteArray("eNrtzIEJADAIAzCh//+8FwbDiZAckCoAAAAAAACAVrn1HGg0Go1GoxlpotFoNBqNRqPRaDQfmmg0Go1Go9FoNJodzQGX5kFc")
+roads = SubResource("roads_1")
