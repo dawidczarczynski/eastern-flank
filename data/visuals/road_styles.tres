@@ -9,6 +9,8 @@ class_id = 0
 display_name = "Default (today's gravel road)"
 width_m = 5.0
 default_surface = 2
+curve_radius_m = 15.0
+corner_radius_m = 4.0
 
 [sub_resource type="Resource" id="Resource_trunk"]
 script = ExtResource("2_class")
@@ -16,6 +18,8 @@ class_id = 1
 display_name = "Motorway / trunk carriageway"
 width_m = 7.5
 default_surface = 1
+curve_radius_m = 300.0
+corner_radius_m = 15.0
 verge_m = 1.5
 marking = 3
 
@@ -25,6 +29,8 @@ class_id = 2
 display_name = "Primary"
 width_m = 8.5
 default_surface = 1
+curve_radius_m = 150.0
+corner_radius_m = 12.0
 verge_m = 1.5
 marking = 2
 
@@ -34,6 +40,8 @@ class_id = 3
 display_name = "Secondary / tertiary"
 width_m = 5.0
 default_surface = 1
+curve_radius_m = 60.0
+corner_radius_m = 9.0
 verge_m = 1.5
 marking = 1
 
@@ -43,6 +51,8 @@ class_id = 4
 display_name = "Residential / unclassified"
 width_m = 4.5
 default_surface = 1
+curve_radius_m = 20.0
+corner_radius_m = 6.0
 verge_m = 1.5
 
 [sub_resource type="Resource" id="Resource_track"]
@@ -51,6 +61,8 @@ class_id = 5
 display_name = "Service / track"
 width_m = 3.0
 default_surface = 2
+curve_radius_m = 15.0
+corner_radius_m = 4.0
 verge_m = 1.0
 ruts_on_dirt = true
 
@@ -60,6 +72,8 @@ class_id = 6
 display_name = "Path / footway / cycleway"
 width_m = 1.5
 default_surface = 3
+curve_radius_m = 8.0
+corner_radius_m = 1.5
 verge_m = 1.0
 ruts_on_dirt = false
 

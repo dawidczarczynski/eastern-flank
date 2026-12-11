@@ -282,6 +282,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RiparianPlanner` – Riparian vegetation along rivers (TASK-108c follow-up): a patchy belt of shrubs close to… (`riparian_planner.gd`)
 - `RiverShape` – The shape of a river ribbon (TASK-108c), split from FeatureRibbonPlanner: the cross-secti… (`river_shape.gd`)
 - `RoadAsphalt` – The asphalt albedo of the real-scale roads (TASK-202; Poly Haven asphalt_04, CC0, credite… (`road_asphalt.gd`)
+- `RoadCurves` – Smooth courses of the real roads (TASK-202 follow-up): the OSM polylines bend only at the… (`road_curves.gd`)
+- `RoadJunctions` – Junction rules of the real roads (TASK-202 follow-up): how the ribbons of the roads that… (`road_junctions.gd`)
 - `RoadRibbons` – Roads drawn from their real OSM polylines (TASK-202, presentation half), the road twin of… (`road_ribbons.gd`)
 - `RocketVolley` – Ripple salvo of a rocket launcher (TASK-011, TASK-074): one rocket per tube leaves its mo… (`rocket_volley.gd`)
 - `SalvoEffects` – Effect hooks of a rocket salvo (TASK-074): RocketVolley calls them from update(t) at the (`salvo_effects.gd`)

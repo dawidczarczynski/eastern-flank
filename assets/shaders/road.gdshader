@@ -28,7 +28,7 @@ uniform vec2 verge_fade = vec2(0.6, 1.0);
 
 // Real roads (TASK-202, RoadRibbons; `real_roads` on): per vertex UV = (metres along, signed metres
 // across), CUSTOM0 = (outward xz, grassy centre, end fade), CUSTOM1 = (half carriageway m, verge m,
-// code = surface + 4 * marking + 16 * ruts + 32 * rank). The carriageway keeps the surface colour of
+// code = surface + 4 * marking + 16 * ruts + 32 * rank, 1 on a junction patch). The carriageway keeps the surface colour of
 // the class, with markings (1 dashed, 2 solid centre line, 3 edge lines), a rut pair at
 // +- rut_offset x width on dirt, a grassy middle strip, and fades to nothing at the verge's edge.
 uniform bool real_roads = false;
@@ -150,7 +150,8 @@ vec4 real_colour(float view_distance, out float roughness) {
 		// Worn lighter in the wheel paths, darker repair patches.
 		float lane = half_m * 0.5;
 		float wheels = max(stripe(a - (lane - 0.75), 0.4), stripe(a - (lane + 0.75), 0.4));
-		road *= 1.0 + 0.22 * wheels * vnoise(vec2(along_m * 0.4, a * 2.0));
+		// Junction patches (CUSTOM1.w = 1, RoadJunctions) have no wheel paths.
+		road *= 1.0 + 0.22 * wheels * (1.0 - road_b.w) * vnoise(vec2(along_m * 0.4, a * 2.0));
 		float patch_noise = smoothstep(0.66, 0.7, vnoise(m_xz * 0.17));
 		road *= 1.0 - 0.28 * patch_noise;
 	} else {

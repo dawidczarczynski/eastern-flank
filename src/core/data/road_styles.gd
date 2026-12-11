@@ -91,6 +91,16 @@ func verge_m(style: int) -> float:
 	return class_style(style).verge_m
 
 
+## Radius in metres of the bends between junctions (RoadCurves).
+func curve_radius_m(style: int) -> float:
+	return class_style(style).curve_radius_m
+
+
+## Radius in metres of the kerb returns at junctions (RoadJunctions).
+func corner_radius_m(style: int) -> float:
+	return class_style(style).corner_radius_m
+
+
 func marking(style: int) -> RoadClassStyle.Marking:
 	return class_style(style).marking
 

@@ -5,6 +5,8 @@ extends RefCounted
 ## link ribbon. Active only on the `true` VisualScale preset and when the map has road runs;
 ## otherwise FeatureRibbonPlanner keeps today's hex ribbon, byte for byte.
 ##
+## The courses are the OSM polylines with their bends between junctions rounded (RoadCurves,
+## `courses`), so the drawn ribbon and everything that reads its centrelines follow one smooth line.
 ## `plan` gives the centrelines for everything that reads road centrelines (scatter clearance,
 ## tree lines, forest masks, bridge sites) in FeatureRibbonPlanner's plan format, so those
 ## consumers need no change. `mesh` is the drawn ribbon: per run a strip of cross sections
@@ -64,6 +66,9 @@ static var _styles: RoadStyles
 static var _active_grid := 0
 static var _active_roads := -1
 static var _active_value := false
+static var _curves_grid := 0
+static var _curves_roads := -1
+static var _curves: Array[PackedVector2Array] = []
 
 
 static func styles() -> RoadStyles:
@@ -86,6 +91,22 @@ static func active(grid: HexGrid) -> bool:
 	_active_roads = grid.roads_version()
 	_active_value = value
 	return value
+
+
+## The run polylines with their bends rounded (RoadCurves, radius per class from the data),
+## metres; cached per grid and its roads_version.
+static func courses(grid: HexGrid) -> Array[PackedVector2Array]:
+	var id := grid.get_instance_id()
+	if _curves_grid == id and _curves_roads == grid.roads_version():
+		return _curves
+	var roads := grid.roads()
+	var radii := PackedFloat32Array()
+	for i in roads.run_count():
+		radii.append(styles().curve_radius_m(roads.run_style(i)))
+	_curves = RoadCurves.smooth_runs(roads, radii)
+	_curves_grid = id
+	_curves_roads = grid.roads_version()
+	return _curves
 
 
 ## Importance of a road class: 6 motorway / trunk ... 1 path, 0 unknown. Higher is drawn on top.
@@ -117,10 +138,11 @@ static func plan(grid: HexGrid) -> Dictionary:
 	var classes := PackedInt32Array()
 	var roads := grid.roads()
 	var mpu := MapScale.metres_per_unit
+	var course := courses(grid)
 	for i in roads.run_count():
 		if roads.run_has_flag(i, RoadGeometry.FLAG_TUNNEL) or roads.run_sizes[i] < 2:
 			continue
-		var poly := roads.run_polyline(i)
+		var poly := course[i]
 		var half := PackedFloat32Array()
 		var whole := roads.run_width_m(i, styles()) * 0.5 + verge_m(roads.run_style(i))
 		var line := PackedVector2Array()
@@ -170,9 +192,41 @@ static func mesh(grid: HexGrid, bridge_sites: Array[Dictionary] = []) -> Diction
 	)
 	var nodes := _nodes(roads, order)
 	var sites := _site_circles(bridge_sites, mpu)
+	var course := courses(grid)
+	var joins := junctions(grid)
 	for i in order:
-		_append_run(out, roads, i, nodes, sites, mpu)
+		_append_run(out, roads, i, course[i], nodes, sites, joins, mpu)
+	for patch: Dictionary in joins["patches"]:
+		_append_patch(out, patch, mpu)
 	return out.to_dictionary()
+
+
+## RoadJunctions of the courses (cuts, through-road tangents, patches), metres.
+static func junctions(grid: HexGrid) -> Dictionary:
+	var roads := grid.roads()
+	var half := PackedFloat32Array()
+	var verge := PackedFloat32Array()
+	var ranks := PackedInt32Array()
+	var corner := PackedFloat32Array()
+	var surface := PackedInt32Array()
+	var skip := PackedByteArray()
+	for i in roads.run_count():
+		var style := roads.run_style(i)
+		half.append(roads.run_width_m(i, styles()) * 0.5)
+		verge.append(verge_m(style))
+		ranks.append(rank(roads.run_classes[i]))
+		corner.append(styles().corner_radius_m(style))
+		surface.append(styles().surface(style) & 3)
+		skip.append(1 if roads.run_has_flag(i, RoadGeometry.FLAG_TUNNEL) else 0)
+	var info := {
+		"half": half,
+		"verge": verge,
+		"rank": ranks,
+		"corner": corner,
+		"surface": surface,
+		"skip": skip
+	}
+	return RoadJunctions.build(courses(grid), info)
 
 
 # --- junction nodes ---
@@ -351,33 +405,97 @@ static func _append_run(
 	out: _Mesh,
 	roads: RoadGeometry,
 	run: int,
+	course: PackedVector2Array,
 	nodes: Dictionary,
 	circles: Array[Vector3],
+	joins: Dictionary,
 	mpu: float
 ) -> void:
 	var poly := roads.run_polyline(run)
-	var dense := _densify(poly)
-	var pieces: Array[Dictionary] = []
+	var dense := _densify(course)
+	var spans: Array = (joins["cuts"] as Dictionary).get(run, [])
+	var pieces := _keep(dense[0], dense[1], spans)
 	if roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE) and not circles.is_empty():
-		pieces = _outside(dense[0], dense[1], circles)
-	else:
-		pieces.append(_piece(dense[0], dense[1], false, false))
+		var bridged: Array[Dictionary] = []
+		for piece in pieces:
+			for sub in _outside(piece["points"], piece["along"], circles):
+				sub["cut_start"] = sub["cut_start"] or piece["cut_start"]
+				sub["cut_end"] = sub["cut_end"] or piece["cut_end"]
+				bridged.append(sub)
+		pieces = bridged
 	var loop := poly[0] == poly[poly.size() - 1]
+	var tangents: Dictionary = joins["tangents"]
 	for piece in pieces:
 		var points: PackedVector2Array = piece["points"]
 		if points.size() < 2:
 			continue
-		var start_free: bool = not piece["cut_start"]
-		var end_free: bool = not piece["cut_end"]
-		_append_strip(
-			out,
-			roads,
-			run,
-			piece,
-			mpu,
-			_end_mode(nodes, run, false, poly[0], loop) if start_free else {},
-			_end_mode(nodes, run, true, poly[poly.size() - 1], loop) if end_free else {}
-		)
+		var start_mode := {}
+		var end_mode := {}
+		if not piece["cut_start"]:
+			start_mode = _end_mode(nodes, run, false, poly[0], loop)
+			if tangents.has(Vector2i(run, 0)):
+				start_mode["tangent"] = tangents[Vector2i(run, 0)]
+		if not piece["cut_end"]:
+			end_mode = _end_mode(nodes, run, true, poly[poly.size() - 1], loop)
+			var last := Vector2i(run, course.size() - 1)
+			if tangents.has(last):
+				end_mode["tangent"] = tangents[last]
+		_append_strip(out, roads, run, piece, mpu, start_mode, end_mode)
+
+
+## The parts of the densified run outside the along `spans` (Vector2(from, to), metres; junction
+## cuts): [{points, along, cut_start, cut_end}], cut ends at the exact span ends.
+static func _keep(
+	points: PackedVector2Array, along: PackedFloat32Array, spans: Array
+) -> Array[Dictionary]:
+	if spans.is_empty():
+		return [_piece(points, along, false, false)]
+	var pieces: Array[Dictionary] = []
+	var piece_points := PackedVector2Array()
+	var piece_along := PackedFloat32Array()
+	var cut_start := false
+	for k in points.size():
+		var inside := _in_spans(along[k], spans)
+		if not inside:
+			if piece_points.is_empty() and k > 0:
+				var at := _span_edge(along[k - 1], along[k], spans)
+				var t := inverse_lerp(along[k - 1], along[k], at)
+				piece_points.append(points[k - 1].lerp(points[k], t))
+				piece_along.append(at)
+				cut_start = true
+			piece_points.append(points[k])
+			piece_along.append(along[k])
+		elif not piece_points.is_empty():
+			var at := _span_edge(along[k - 1], along[k], spans)
+			var t := inverse_lerp(along[k - 1], along[k], at)
+			piece_points.append(points[k - 1].lerp(points[k], t))
+			piece_along.append(at)
+			pieces.append(_piece(piece_points, piece_along, cut_start, true))
+			piece_points = PackedVector2Array()
+			piece_along = PackedFloat32Array()
+			cut_start = false
+	if not piece_points.is_empty():
+		pieces.append(_piece(piece_points, piece_along, cut_start, false))
+	return pieces
+
+
+static func _in_spans(at: float, spans: Array) -> bool:
+	for span: Vector2 in spans:
+		if at >= span.x - 1e-4 and at <= span.y + 1e-4:
+			return true
+	return false
+
+
+## The span end between along values `a` and `b` (one inside a span, one outside).
+static func _span_edge(a: float, b: float, spans: Array) -> float:
+	var lo := minf(a, b)
+	var hi := maxf(a, b)
+	for span: Vector2 in spans:
+		if span.x >= lo and span.x <= hi:
+			return span.x
+		if span.y >= lo and span.y <= hi:
+			return span.y
+	return (a + b) * 0.5
 
 
 ## {"tangent": joint tangent or ZERO, "cap": whether the end is a dead end}.
@@ -537,3 +655,89 @@ static func _triangle(
 		indices.append_array(PackedInt32Array([a, c, b]))
 	else:
 		indices.append_array(PackedInt32Array([a, b, c]))
+
+
+# --- junction patches (RoadJunctions) ---
+
+
+## One junction patch: a fan of triangles from its centre over its boundary, then a verge band
+## along each outer chain. CUSTOM1.w = 1 marks junction surface (no wheel paths in the shader).
+static func _append_patch(out: _Mesh, patch: Dictionary, mpu: float) -> void:
+	var surface: int = patch["surface"]
+	var rank_value: int = patch["rank"]
+	var code := float(surface + RANK_BIT * rank_value)
+	var lift := lift_m(rank_value) / mpu
+	var centre: Vector2 = patch["centre"]
+	var pts: PackedVector2Array = patch["points"]
+	var across: PackedFloat32Array = patch["across"]
+	var halves: PackedFloat32Array = patch["half"]
+	var trim: PackedByteArray = patch["trim"]
+	var count := pts.size()
+	var centre_half := halves[0] if count > 0 else 1.0
+	var chains: Array = patch["chains"]
+	var verge := 1.0
+	if not chains.is_empty():
+		verge = (chains[0]["verge"] as PackedFloat32Array)[0]
+	for k in count:
+		var n := (k + 1) % count
+		var a_across := -across[k] if trim[k] == 1 else across[k]
+		var base := out.points.size()
+		_patch_vertex(out, centre, 0.0, centre_half, verge, code, lift, mpu)
+		_patch_vertex(out, pts[k], a_across, halves[k], verge, code, lift, mpu)
+		_patch_vertex(out, pts[n], across[n], halves[n], verge, code, lift, mpu)
+		_triangle(out.points, out.indices, base, base + 1, base + 2)
+	for chain: Dictionary in chains:
+		_append_band(out, chain, code, lift, mpu)
+
+
+static func _patch_vertex(
+	out: _Mesh,
+	p: Vector2,
+	across: float,
+	half: float,
+	verge: float,
+	code: float,
+	lift: float,
+	mpu: float
+) -> void:
+	out.points.append(p / mpu)
+	out.uv.append(Vector2(0.0, across))
+	out.dirs.append(Vector2.ZERO)
+	out.custom0.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 1.0]))
+	out.custom1.append_array(PackedFloat32Array([half, verge, code, 1.0]))
+	out.lift.append(lift)
+
+
+## The verge band of a patch's outer chain: inner edge on the chain (across = half), outer edge a
+## verge further out (to the right of the chain's direction, away from the patch).
+static func _append_band(
+	out: _Mesh, chain: Dictionary, code: float, lift: float, mpu: float
+) -> void:
+	var pts: PackedVector2Array = chain["points"]
+	var halves: PackedFloat32Array = chain["half"]
+	var verges: PackedFloat32Array = chain["verge"]
+	var count := pts.size()
+	if count < 2:
+		return
+	var base := out.points.size()
+	for k in count:
+		var t := _tangent(pts, k)
+		var outward := Vector2(t.y, -t.x)
+		var miter := 1.0
+		if k > 0 and k < count - 1:
+			var n_in := (pts[k] - pts[k - 1]).normalized()
+			miter = 1.0 / maxf(t.dot(n_in), 1.0 / MITRE_MAX)
+		var h := halves[k]
+		var v := verges[k]
+		for side in 2:
+			var p := pts[k] + outward * v * miter * side
+			out.points.append(p / mpu)
+			out.uv.append(Vector2(0.0, h + v * side))
+			out.dirs.append(outward)
+			out.custom0.append_array(PackedFloat32Array([outward.x, outward.y, 0.0, 1.0]))
+			out.custom1.append_array(PackedFloat32Array([h, v, code, 1.0]))
+			out.lift.append(lift)
+	for s in count - 1:
+		var a := base + 2 * s
+		_triangle(out.points, out.indices, a, a + 1, a + 2)
+		_triangle(out.points, out.indices, a + 1, a + 3, a + 2)

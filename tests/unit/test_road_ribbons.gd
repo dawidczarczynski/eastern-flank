@@ -109,16 +109,24 @@ func _flat_drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:
 	return result
 
 
-func test_centrelines_follow_the_osm_points() -> void:
+func test_centrelines_follow_the_osm_points_with_rounded_bends() -> void:
 	var pts := PackedVector2Array([Vector2(-80, 10), Vector2(0, 40), Vector2(90, -20)])
 	var grid := _grid([{"points": pts, "class": 4}])
 	var lines := FeatureRibbonPlanner.lines(grid, KIND_ROAD)
 	assert_eq(lines.size(), 1)
 	var mpu := MapScale.metres_per_unit
-	for k in pts.size():
-		assert_true(lines[0][k].distance_to(pts[k] / mpu) < 1e-5, "vertex %d" % k)
+	var line := lines[0]
+	assert_true(line[0].distance_to(pts[0] / mpu) < 1e-5, "first vertex")
+	assert_true(line[line.size() - 1].distance_to(pts[2] / mpu) < 1e-5, "last vertex")
+	# The bend at the middle vertex is an arc of the class radius, close to the OSM node.
+	var radius := _styles.curve_radius_m(RoadStyles.make_style(4, 0))
+	var nearest := INF
+	for p in line:
+		nearest = minf(nearest, p.distance_to(pts[1] / mpu) * mpu)
+	assert_true(nearest > 0.1 and nearest < radius, "%f m from the node" % nearest)
+	assert_true(line.size() > pts.size(), "the arc adds points")
 	assert_true(FeatureRibbonPlanner.has_features(grid))
-	assert_false(FeatureRibbonPlanner.is_clear(grid, 0.0, 40.0 / mpu), "scatter keeps off it")
+	assert_false(FeatureRibbonPlanner.is_clear(grid, 0.0, 38.0 / mpu), "scatter keeps off it")
 	assert_true(FeatureRibbonPlanner.is_clear(grid, 0.0, 400.0 / mpu))
 
 
@@ -346,9 +354,21 @@ func test_dead_end_gets_a_cap_inside_the_verge_and_a_junction_end_does_not() -> 
 	var t_custom0: PackedFloat32Array = t["custom0"]
 	var track_end_fade := t_custom0[16 * 0 + 3]
 	assert_eq(track_end_fade, 0.0, "its free end is capped")
-	var track_sections := _vertex_count(_grid([track])) / 4 - 1  # the cap at the junction is gone
-	# The last section of the track (at the junction) is solid.
+	# The track's strip comes first; it ends where the along value starts again (the main road).
+	var t_uv: PackedVector2Array = t["uv"]
+	var track_sections := 1
+	while t_uv[4 * track_sections].x >= t_uv[4 * (track_sections - 1)].x:
+		track_sections += 1
+	# The last section of the track (at the junction) is solid, no cap: it stops at its kerb
+	# returns, past the main road's carriageway edge (RoadJunctions rule 3).
 	assert_eq(t_custom0[16 * (track_sections - 1) + 3], 1.0)
+	var t_pts: PackedVector2Array = t["points"]
+	var end_y := t_pts[4 * (track_sections - 1) + 1].y + t_pts[4 * (track_sections - 1) + 2].y
+	end_y *= 0.5 * mpu
+	var main_half := _styles.width_m(RoadStyles.make_style(3, 0)) * 0.5
+	var radius := _styles.corner_radius_m(RoadStyles.make_style(5, 0))
+	var expected := main_half - RoadJunctions.MOUTH_INSET_M + radius
+	assert_true(_near(end_y, expected, 0.05), "track ends at %f m" % end_y)
 
 
 func test_runs_meeting_end_to_end_share_their_joint() -> void:
@@ -356,14 +376,21 @@ func test_runs_meeting_end_to_end_share_their_joint() -> void:
 	var b := {"points": PackedVector2Array([Vector2(0, 0), Vector2(60, 60)]), "class": 4}
 	var data := RoadRibbons.mesh(_grid([a, b]))
 	var pts: PackedVector2Array = data["points"]
-	var count_a := _vertex_count(_grid([a])) - 4
-	# Last section of A and first of B: the same four points, no cap between them.
-	var sections_a := count_a / 4
+	var custom0: PackedFloat32Array = data["custom0"]
+	# A's strip ends where B's begins (no cap between them): the section after A's last one
+	# is B's first; A has a start cap, B an end cap, so A's last section is the one before the
+	# first section that repeats a previous section's points.
+	var shared := -1
+	for s in range(1, pts.size() / 4):
+		if pts[4 * s].distance_to(pts[4 * (s - 1)]) < 1e-6:
+			shared = s
+	assert_true(shared > 0, "a joint section repeated by both strips")
 	for k in 4:
 		assert_true(
-			pts[4 * (sections_a - 1) + k].distance_to(pts[count_a + k]) < 1e-6,
+			pts[4 * (shared - 1) + k].distance_to(pts[4 * shared + k]) < 1e-6,
 			"joint vertex %d shared" % k
 		)
+	assert_eq(custom0[16 * shared + 3], 1.0, "no cap at the joint")
 
 
 func test_bridge_runs_are_cut_under_the_bridge_deck_and_end_on_its_ends() -> void:
