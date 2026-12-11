@@ -38,6 +38,9 @@ var priority := 0
 ## layers' reach comes from LookPreset.vegetation() and the quality level, not from the rings
 ## file). Not scaled by the LOW rings factor: the owner already picked the reach for the level.
 var reach_m := 0.0
+## Optional Callable() -> Dictionary of numbers the layer adds to its ChunkManager.stats() entry
+## (the road furniture's item counts per kind, TASK-218a).
+var extra_stats := Callable()
 
 
 func _init(

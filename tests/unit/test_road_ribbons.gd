@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## Roads drawn from real OSM polylines (TASK-202, presentation half): centrelines, widths, verges,
 ## markings, ruts, junction lifts, dead-end caps, bridge cuts, drape, and the old hex ribbon kept
@@ -100,6 +101,23 @@ func test_balanced_and_maps_without_roads_keep_the_hex_ribbon_byte_for_byte() ->
 	assert_eq(a[Mesh.ARRAY_CUSTOM0], b[Mesh.ARRAY_CUSTOM0])
 	node.free()
 	node_before.free()
+
+
+func test_edge_lines_bit_only_on_the_true_preset_and_only_for_the_rule_classes() -> void:
+	var edge := RoadRibbons.EDGE_LINES_BIT
+	var primary := _roads([_straight(3, {"class": 2})])
+	var track := _roads([_straight(3, {"class": 5})])
+	var grid := Fixtures.plains_grid(3)
+	grid.set_roads(primary)
+	var code := int((RoadRibbons.mesh(grid)["custom1"] as PackedFloat32Array)[2])
+	assert_true(code & edge != 0, "class 2 gets edge lines on the true preset")
+	grid.set_roads(track)
+	code = int((RoadRibbons.mesh(grid)["custom1"] as PackedFloat32Array)[2])
+	assert_true(code & edge == 0, "a track gets none")
+	VisualScale.reset()
+	grid.set_roads(primary)
+	code = int((RoadRibbons.mesh(grid)["custom1"] as PackedFloat32Array)[2])
+	assert_true(code & edge == 0, "balanced: ribbon codes are the old ones")
 
 
 func _flat_drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:

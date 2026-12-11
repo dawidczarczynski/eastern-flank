@@ -28,7 +28,7 @@ uniform vec2 verge_fade = vec2(0.6, 1.0);
 
 // Real roads (TASK-202, RoadRibbons; `real_roads` on): per vertex UV = (metres along, signed metres
 // across), CUSTOM0 = (outward xz, grassy centre, end fade), CUSTOM1 = (half carriageway m, verge m,
-// code = surface + 4 * marking + 16 * ruts + 32 * rank, 1 on a junction patch). The carriageway keeps the surface colour of
+// code = surface + 4 * marking + 16 * ruts + 32 * rank + 256 * edge lines, 1 on a junction patch). The carriageway keeps the surface colour of
 // the class, with markings (1 dashed, 2 solid centre line, 3 edge lines), a rut pair at
 // +- rut_offset x width on dirt, a grassy middle strip, and fades to nothing at the verge's edge.
 uniform bool real_roads = false;
@@ -125,6 +125,7 @@ vec4 real_colour(float view_distance, out float roughness) {
 	int surface = code % 4;
 	int marking = (code / 4) % 4;
 	bool ruts = ((code / 16) % 2) == 1;
+	bool edge_lines = ((code / 256) % 2) == 1;
 	bool paved = surface == 1;
 	float a = abs(across_m);
 	// Ragged edge: the distance from the centre is perturbed by noise (a little on asphalt, a lot
@@ -178,8 +179,9 @@ vec4 real_colour(float view_distance, out float roughness) {
 			m = stripe(across_m, marking_m) * on;
 		} else if (marking == 2) {
 			m = stripe(across_m, marking_m);
-		} else if (marking == 3) {
-			m = stripe(a - (half_m - edge_line_inset_m), marking_m);
+		}
+		if (marking == 3 || edge_lines) {
+			m = max(m, stripe(a - (half_m - edge_line_inset_m), marking_m));
 		}
 		road = mix(road, paint, m * 0.75 * (0.7 + 0.3 * vnoise(m_xz * 5.0)));
 	}

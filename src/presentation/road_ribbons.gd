@@ -14,10 +14,11 @@ extends RefCounted
 ## MapScale) at most MAX_STEP_M apart so the drape follows the ground, mitred at bends. Per vertex:
 ## UV = (metres along the run, signed metres across), CUSTOM0 = (outward direction xz, grassy
 ## centre 0..1, end fade 1..0), CUSTOM1 = (h, verge, code, 0) with `code` = surface + 4 * marking
-## + 16 * ruts + 32 * rank (see assets/shaders/road.gdshader). Junctions come from the shared OSM
-## nodes: strips are drawn lowest class first and the more important road is lifted a step higher
-## (RANK_LIFT_M), so overlapping quads are never coplanar; two runs that meet end to end share their
-## joint tangent; a dead end gets a cap of one verge width that fades out. A bridge run
+## + 16 * ruts + 32 * rank + 256 * edge lines (see assets/shaders/road.gdshader). Junctions come
+## from the shared OSM nodes: strips are drawn lowest class first and the more important road is
+## lifted a step higher (RANK_LIFT_M), so overlapping quads are never coplanar; two runs that
+## meet end to end share their joint tangent; a dead end gets a cap of one verge width that fades
+## out. A bridge run
 ## (`FLAG_BRIDGE`) is cut where a bridge site's deck covers it (the deck is the road there).
 ## Pure and deterministic (no randomness).
 
@@ -35,6 +36,8 @@ const NODE_KEY_SCALE := 10.0
 const MARKING_BITS := 4
 const RUTS_BIT := 16
 const RANK_BIT := 32
+## Solid line along each edge besides the class's own centre marking (RoadFurnitureRules).
+const EDGE_LINES_BIT := 256
 const LANES := 3
 
 
@@ -63,12 +66,22 @@ class _Mesh:
 
 
 static var _styles: RoadStyles
+static var _furniture: RoadFurnitureRules
 static var _active_grid := 0
 static var _active_roads := -1
 static var _active_value := false
 static var _curves_grid := 0
 static var _curves_roads := -1
 static var _curves: Array[PackedVector2Array] = []
+
+
+## Whether a road of `class_id` gets edge lines on top of its centre marking (the furniture rules).
+static func _edge_lines(class_id: int, class_style: RoadClassStyle) -> bool:
+	if not VisualScale.is_true_size() or class_style.marking == RoadClassStyle.Marking.EDGE_LINES:
+		return false
+	if _furniture == null:
+		_furniture = RoadFurnitureRules.load_default()
+	return _furniture != null and _furniture.has_edge_lines(class_id)
 
 
 static func styles() -> RoadStyles:
@@ -528,6 +541,7 @@ static func _append_strip(
 		+ int(class_style.marking) * MARKING_BITS
 		+ (RUTS_BIT if has_ruts else 0)
 		+ RANK_BIT * rank_value
+		+ (EDGE_LINES_BIT if _edge_lines(roads.run_classes[run], class_style) else 0)
 	)
 	var points: PackedVector2Array = piece["points"]
 	var along: PackedFloat32Array = piece["along"]

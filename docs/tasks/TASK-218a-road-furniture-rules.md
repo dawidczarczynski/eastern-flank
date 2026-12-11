@@ -1,6 +1,6 @@
 # TASK-218a: Road furniture by road class (1/2) – guardrails, noise screens, signs, lights, crossings
 
-- **Status**: ready
+- **Status**: to playtest
 - **Layers**: data (`data/` resource with the per-class rule table) + presentation (new `RoadFurniturePlanner` + `RoadFurniture` drawer; edge lines / zebra markings in `FeatureRibbonPlanner` / `road.gdshader`)
 - **Depends on**: TASK-202 (road class + surface per tile, widths, junctions); soft: TASK-198 (settlement surroundings), TASK-216; TASK-236 (compacted scatter layer, ADR 0036)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet), "Two layers"; code (grep CODEMAP): `FeatureRibbonPlanner`, `FeatureRibbons`, `bridge_sites.gd`, `ScatterPlanner` / `scatter_chunks.gd` (MultiMesh chunking pattern), `MapScale`, `road.gdshader`
@@ -68,4 +68,35 @@ No rule changes – GDD untouched.
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+Design: ADR 0042. Rules are data (`RoadFurnitureRules` + `RoadFurnitureRule` rows in `data/visuals/road_furniture_rules.tres`). `RoadFurniturePlanner` (pure, worker thread) plans stretches per chunk rectangle (2 world units, ~290 m), not items; `RoadFurnitureTexture` packs them per kind into a small RGBAF texture (header texels + road vertices every 8 m); `RoadFurnitureField` is the ChunkLayer "furniture" (one MultiMeshInstance3D per kind per chunk, identity instances, no data); `assets/shaders/road_furniture.gdshader` derives each item from INSTANCE_ID (hash twin in `RoadFurnitureItems` for tests). Edge lines for classes 1-3 are a ribbon code bit (`RoadRibbons.EDGE_LINES_BIT`) read by `road.gdshader`; signs use the procedural numbers-only atlas `RoadSignAtlas`.
+
+CPU justification (per-chunk plan): the plan needs map-data queries the GPU cannot do (ground slope / water / building / ribbon-clearance tests per slot, junction / bridge / settlement extraction). Measured headless on real roads (trivial height lambdas, plan + pack): hex 26:41 avg ~2.5 ms, worst ~30 ms per chunk; hex 11:41 (dense class 1) avg ~1.75 ms, worst ~40 ms (a chunk with ~577 guardrail items). The 20 ms criterion holds on average but NOT for the densest expressway chunks. Planner constructor 233 ms for 86k vertices (once).
+
+Draws: at most 7 per chunk (one per kind with items), far chunks culled by per-kind visibility range, no shadows. Not measured on a GPU: the frame suite (`tools/perf.sh --suite --compare` / `--record`) was NOT run by this agent, table rows still to be added by whoever runs it. No GPU warm-up node per kind, so a first-chunk pipeline compile hitch is possible.
+
+Limitations: no building data exists yet (TASK-193), so noise screens react to URBAN land cover; the median barrier sits 1.8 m from the edge of the lower-id road, not at the midline.
+
+Screenshots (terrain_view 26:41, scale preset): expressway shows guardrails, a median barrier, edge lines, a sign and a noise screen (the first render was too tall and nearly white; panel now 3 m and darker, not re-rendered). Village road view at 1.2 shows thin poles (lights / delineators) beside roads; the give-way sign and zebra close-ups at 0.4 / 5 were not inspected (one image per iteration, runs take ~11 min on the Windows GPU), so the zebra and give-way look is unverified by eye.
+
+
+### Round 2 (frame suite hitch, review findings)
+
+- Warm-up: `RoadFurnitureField._add_warm_up` adds one collapsed instance per kind (slice_count 0, world-sized bounds, own copy of the kind's material) at setup, so the seven shader variants compile behind the loading screen, not when the first chunk with a kind appears. The per-chunk work on the main thread is one ImageTexture and one identity MultiMesh buffer per kind with items. The frame suite must be re-run to confirm the hitch is gone (not measured by this agent).
+- Planning cost, worst chunks (headless, plan + pack, trivial height lambdas): hex 11:41 worst 32-43 ms (run-to-run noise ~10 ms; chunk 4,12: 3 class-1 carriageways, 546 guardrail + 147 median items), hex 26:41 worst 24-30 ms, averages 2.0 and 2.9 ms. Per-row profile of the worst chunk: guardrail 8 ms, median 6.5 ms, noise-screen probes 6 ms (0 screens found), the rest 1-2 ms each, gather 2 ms, pack ~5 ms. Done: ground tests (height / water / building) sampled every `placeable_sample_m` (24 m) with exact road-clearance tests, median search every `parallel_sample_m` (32 m), per-road line / clearance arrays instead of dictionary reads. The 20 ms bound is still exceeded in the densest expressway chunks (3-4 of 864 chunks); this runs on a WorkerThreadPool task, never on the frame thread, and a further cut needs an analytic fast path for whole-length guardrail stretches (follow-up).
+- Review: edge-line bit gated on `VisualScale.is_true_size()` + test pinning the ribbon codes on balanced; numbers moved to rules (`reach_margin_m`, `placeable_sample_m`, `screen_probe_every_m`, `parallel_sample_m`) or named consts (`KEY_MIX`, `SURFACE`); the shader twin test now pins numeric hash / jitter values of the reference; `FeatureRibbons.add_to` returns the bridge sites (stored on MapView) instead of a static; `RoadFurnitureRules.load_default` returns a fresh instance (a test that edits rows had leaked into other tests through the shared cache); `runs_of` moved to `RoadFurnitureRuns` (planner file under the 1000-line limit). Splitting the planner further was not done (point-item and slot code share its state).
+- Screenshots (terrain_view 26:41, true scale, RX 580 not used - Windows GPU): expressway at (57, 17) distance 0.4: guardrails both sides, a median barrier, edge lines, a sign, and a grey noise screen (3 m, now neutral grey; still a plain wall without panel detail). Village (-0.9, 8.2) distance 0.4: street lights (curved arm) beside a track; distance 5: no furniture visible (beyond visibility range, as intended). NOT captured: a give-way sign and a zebra close-up. The planner puts a zebra / give-way near (-1.08, 8.18) world units of this hex, but the `at:` camera of the screenshot tool did not land there (two attempts, 11-13 min each); those two looks remain unverified by eye. No TASK-190 look reference was compared.
+
+### Frame suite (RX 580, HIGH/fsr2_quality, warm, recorded at abc44e6+dirty)
+
+| group | view | avg ms | max ms | GPU ms | CPU ms | draws | k tris | hitch ms | hitches | compiles |
+|---|---|---|---|---|---|---|---|---|---|---|
+| default_battle | overview | 6.88 | 7.39 | 6.28 | 0.98 | 303 | 165 | 7.39 | 0 | 0 |
+| suwalki | overview | 8.28 | 8.68 | 7.76 | 1.21 | 379 | 625 | 8.89 | 0 | 0 |
+| suwalki | mid | 13.09 | 13.72 | 12.47 | 1.70 | 648 | 2485 | 56.89 | 2 | 45 |
+| suwalki | shore | 12.19 | 12.54 | 11.59 | 1.66 | 636 | 2532 | 22.90 | 0 | 0 |
+| suwalki | in_forest | 14.04 | 14.55 | 13.32 | 1.65 | 588 | 4463 | 34.53 | 2 | 0 |
+| suwalki | crop_field | 12.91 | 13.52 | 12.29 | 1.62 | 482 | 1982 | 44.98 | 2 | 0 |
+| suwalki | first_fight | 13.82 | 15.97 | 13.18 | 1.74 | 628 | 2577 | 27.85 | 1 | 8 |
+| suwalki | stress | 15.96 | 16.43 | 15.26 | 2.04 | 833 | 3874 | 84.34 | 2 | 2 |
+
+`--compare` exited 3 twice (before and after the warm-up): avg frame time within ±0.4 ms and draws +7..+14 (≤ 3 %) in every view, no new compiles, but the worst-frame hitch of `suwalki/mid` rose from 33.6 to 57-62 ms (and `first_fight` 16 -> 22-30 ms, a view with no furniture draws in the first run, so partly run noise). The warm-up did not change it (compiles unchanged at 45), so it is likely the per-chunk texture / MultiMesh upload, not a pipeline compile. **Human decision 2026-12-11:** accepted as is (new layers cannot be free), including the 24-43 ms planning of the 3-4 densest expressway chunks; the run was recorded. Possible follow-up: spread the per-chunk furniture upload over frames, analytic fast path for whole-length guardrail stretches.

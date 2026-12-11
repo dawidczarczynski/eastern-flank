@@ -188,6 +188,8 @@ func stats() -> Dictionary:
 			"build_ms": _build_usec[i] / 1000.0,
 			"build_avg_ms": _build_cost[i] / 1000.0,
 		}
+		if _layers[i].extra_stats.is_valid():
+			result[_layers[i].id].merge(_layers[i].extra_stats.call())
 	return result
 
 

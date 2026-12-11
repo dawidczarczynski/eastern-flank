@@ -1,4 +1,4 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods,max-file-lines
 class_name MapView
 extends Node3D
 ## Map view: builds the terrain (heights from TerrainSurface, per-vertex ground layer weights from
@@ -140,6 +140,9 @@ var _surface: TerrainSurface
 ## The terrain lattice (its origin, cell size and cell counts are kept as _mesh_* for the
 ## overlays and the backdrop seam).
 var _lattice: TerrainLattice
+var _furniture: RoadFurnitureField
+## The bridge sites of the last build (the road furniture keeps clear of the decks).
+var _bridge_sites: Array[Dictionary] = []
 var _mesh_origin := Vector2.ZERO
 var _mesh_step := Vector2.ONE
 var _mesh_cells := Vector2i.ZERO
@@ -350,7 +353,7 @@ func build(grid: HexGrid) -> void:
 	_backdrop_types = _edge.types
 	_tiles_root.add_child(_edge.build_ground(_terrain_material()))
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
-	FeatureRibbons.add_to(
+	_bridge_sites = FeatureRibbons.add_to(
 		_tiles_root, _grid, _ribbon_drape, _terrain_material(), quality, false, _surface.water
 	)
 	if bake_task >= 0:
@@ -449,7 +452,40 @@ func build(grid: HexGrid) -> void:
 			_plan_grid_chunk
 		)
 	)
+	_build_road_furniture()
 	_update_grid()
+
+
+## The road furniture of the `true` preset (TASK-218a): a chunk layer over the real roads.
+func _build_road_furniture() -> void:
+	if is_instance_valid(_furniture):
+		_furniture.clear()
+	_furniture = null
+	if not RoadFurnitureField.active(_grid):
+		return
+	var field := RoadFurnitureField.new()
+	field.name = "RoadFurniture"
+	var area := _lattice.rect()
+	if field.setup(
+		_grid,
+		area,
+		vegetation_ground_height,
+		mesh_height_at,
+		land_cover,
+		_surface.water,
+		_bridge_sites,
+		SCATTER_SEED
+	):
+		_furniture = field
+		_tiles_root.add_child(field)
+		_chunks.register(field.chunk_layer())
+	else:
+		field.free()
+
+
+## The road furniture layer (null: balanced preset or no real roads), for tests and statistics.
+func road_furniture() -> RoadFurnitureField:
+	return _furniture
 
 
 ## The chunk manager of this view: other systems (GroundMarksView) register their layers here.

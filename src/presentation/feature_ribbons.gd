@@ -28,7 +28,8 @@ const RIVER_RENDER_PRIORITY := -1
 ## `water` (TASK-223e): the map's real water; its rivers are drawn by WaterSurfaces, so no river
 ## ribbon (the hex-line river and its painted water edge) is made, the WaterSurfaces are added
 ## and the bridges come from the
-## water data and the roads that cross it (WaterBridges).
+## water data and the roads that cross it (WaterBridges). Returns the bridge sites (the road
+## furniture keeps clear of the decks, TASK-218a).
 static func add_to(
 	parent: Node3D,
 	grid: HexGrid,
@@ -37,7 +38,7 @@ static func add_to(
 	quality: Dictionary,
 	crest := true,
 	water: WaterTerrain = null
-) -> void:
+) -> Array[Dictionary]:
 	var sites := (
 		WaterBridges.sites(grid, water) if water != null else FeatureRibbonPlanner.bridges(grid)
 	)
@@ -54,6 +55,7 @@ static func add_to(
 	var bridges := Bridges.build(sites, drape, quality.get("shadows", true))
 	if bridges != null:
 		parent.add_child(bridges)
+	return sites
 
 
 ## The ribbon of `kind` as one flat mesh; `drape` is Callable(points: PackedVector2Array,
