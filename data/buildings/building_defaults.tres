@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="BuildingDefaults" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/building_defaults.gd" id="1_bdefs"]
+
+[resource]
+script = ExtResource("1_bdefs")
+class_names = PackedStringArray("house", "cottage", "shed", "apartments", "commercial", "barn", "hall", "church", "greenhouse", "tank", "tower", "low")
+class_types = PackedStringArray("house|detached|semidetached_house|terrace|farm|manor|presbytery", "bungalow|cabin|annexe|houseboat", "shed|garage|garages|carport|hut|garbage_shed|toilets|allotment_house|gazebo|container|kiosk|transformer_tower|tech_cab|shelter|cellar|static_caravan|roof|guardhouse|boathouse|pavilion", "apartments|dormitory|hotel|barracks", "commercial|retail|supermarket|office|service|public|civic|government|school|kindergarten|university|college|hospital|train_station|transportation|fire_station|castle|gatehouse", "barn|cowshed|stable|sty", "industrial|warehouse|hangar|agricultural|sports_hall|sports_centre|military|power|pumping_station|parking|grandstand|stadium", "church|chapel|cathedral|religious|mosque|synagogue|monastery", "greenhouse|conservatory", "storage_tank|slurry_tank|digester", "tower|water_tower|silo|chimney", "ruins|construction|bunker|bridge")
+class_regions = PackedStringArray("", "", "", "", "", "", "", "", "", "", "", "")
+floors = PackedInt32Array(2, 1, 1, 4, 2, 1, 1, 1, 1, 1, 1, 1)
+floor_heights_m = PackedFloat32Array(3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3)
+ground_floor_heights_m = PackedFloat32Array(3, 3, 2.6, 3.8, 3.8, 6, 7, 9, 2.8, 8, 18, 2.5)
+level_ground_floor_heights_m = PackedFloat32Array(3, 3, 3, 3.8, 3.8, 3, 3, 3, 3, 3, 3, 3)
+area_heights_m = PackedFloat32Array(0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0)
+area_height_full_m2 = PackedFloat32Array(0, 0, 0, 0, 0, 0, 6000, 0, 0, 0, 0, 0)
+roof_shapes = PackedStringArray("gabled|hipped", "gabled|hipped", "skillion|gabled", "flat", "flat|hipped", "gabled", "skillion|flat", "gabled", "gabled", "flat", "flat", "flat")
+pitch_min_deg = PackedFloat32Array(30, 30, 10, 5, 15, 25, 3, 40, 20, 5, 5, 5)
+pitch_max_deg = PackedFloat32Array(45, 45, 25, 5, 25, 35, 8, 50, 30, 5, 5, 5)
+overhangs_m = PackedFloat32Array(0.4, 0.4, 0.2, 0.3, 0.3, 0.5, 0.3, 0.3, 0.1, 0.1, 0.1, 0.1)
+fallback_class = "house"
+vague_types = PackedStringArray("", "residential", "outbuilding", "farm_auxiliary")
+shed_max_area_m2 = 40.0
+hall_min_area_m2 = 1500.0
+barn_min_area_m2 = 120.0
+barn_min_aspect = 2.2
+block_min_area_m2 = 400.0
+strip_max_width_m = 5.0
+strip_min_aspect = 8.0
+strip_class = "shed"
+min_eaves_m = 2.2
+flat_overhang_m = 0.1

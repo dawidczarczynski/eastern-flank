@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: presentation (`building_facade.gdshader`, `BuildingStyle` data, materials)
-- **Depends on**: TASK-194
+- **Depends on**: TASK-194a
 - **Sections**: ADR for buildings (TASK-193); ADR 0025 (textures in real metres); look reference (TASK-190)
 - **Model**: opus
 - **Tags**: battle-look

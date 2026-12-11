@@ -75,6 +75,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `AutoResolveRules` – Numbers of the battle auto-resolve (TASK-120, GDD "Battle hand-off and auto-resolve"), ke… (`auto_resolve_rules.gd`)
 - `BattleConditionsRules` – Effects of installations (TASK-099a, GDD "Battle conditions"): the integrity of a side's (`battle_conditions_rules.gd`)
 - `BattleObjectives` – How a battle is won and how long it lasts (GDD "Vision decisions", TASK-088): a turn limi… (`battle_objectives.gd`)
+- `BuildingDefaults` – Defaults of the building masses (TASK-194a, ADR 0043 decision 6): what a building from th… (`building_defaults.gd`)
 - `BuildingGeometry` – Real buildings of one tactical layer chunk or of a cut (TASK-193, ADR 0043), written by (`building_geometry.gd`)
 - `BuildingTags` – The tag tables of the real buildings (TASK-193, ADR 0043): data/map/building_tags.tres. A (`building_tags.gd`)
 - `ColourRaster` – A decoded satellite colour image (TASK-192a, ADR 0031 "Satellite colour layer"): sRGB pix… (`colour_raster.gd`)
@@ -374,6 +375,11 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `AudioSalvoEffects` – Sound of a rocket salvo (TASK-123): one launch sound per rocket at its tube and an explos… (`audio_salvo_effects.gd`)
 - `SoundMix` – Audio buses and volume settings (TASK-123): Master -> SFX, UI, Ambient. Buses are created… (`sound_mix.gd`)
 - `SoundPlanner` – Pure rules of the battle sound (TASK-123): which sound id plays for which UI action, shot, (`sound_planner.gd`)
+
+## src/presentation/buildings/
+
+- `BuildingFootprint` – Footprint geometry of the building masses (TASK-194a): ring cleaning, area, convex hull,… (`building_footprint.gd`)
+- `BuildingMass` – The 3D mass of one real building (TASK-194a, ADR 0043): walls extruded from the footprint… (`building_mass.gd`)
 
 ## src/presentation/catalog/
 

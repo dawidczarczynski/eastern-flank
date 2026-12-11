@@ -15,6 +15,7 @@ extends Resource
 const PATH := "res://data/map/building_tags.tres"
 
 static var _shipped: BuildingTags
+static var _load_mutex := Mutex.new()
 
 ## `building=*` values (and the `man_made` structures, which take their type from `man_made`
 ## when `building` is missing or "yes"). Entry 0 is "".
@@ -30,9 +31,14 @@ static var _shipped: BuildingTags
 @export var colour_values: PackedInt32Array
 
 
+## The shipped tables; the first call may come from several worker threads at once (locked,
+## TASK-194a builds off the main thread).
 static func shipped() -> BuildingTags:
 	if _shipped == null:
-		_shipped = load(PATH) as BuildingTags
+		_load_mutex.lock()
+		if _shipped == null:
+			_shipped = load(PATH) as BuildingTags
+		_load_mutex.unlock()
 	return _shipped
 
 
