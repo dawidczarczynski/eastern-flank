@@ -336,6 +336,19 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-128](TASK-128-auto-resolve-defence-calibration.md) | Auto-resolve calibration: defending on hills wins 94 % in auto-resolve vs 56 % in played battles ("fortress" gap); measure, tune or fix AI attacking fortified positions until win shares differ by ≤ 20 points | 🔵 done | TASK-120 |
 | [TASK-129](TASK-129-staff-map-cards-overlap.md) | Staff map: the order ring card overlaps the formation card (seen in the README staff_map shot) | 🔵 done | – |
 | [TASK-130](TASK-130-battle-turn-bar-flags.md) | Tactical battle turn bar: side flag and faction flag per player (new `FactionDefinition.flag`, Polish flag asset) | 🔵 done | – |
+| [TASK-256a](TASK-256a-calibrated-blueprints.md) | Unit model pipeline: calibrated blueprints per view (side / front / rear / top) in the unit catalog | 💡 idea | – (soft: TASK-037, TASK-179) |
+| [TASK-256b](TASK-256b-massing-data.md) | Unit model pipeline: massing as data (outline bodies, round primitives, pivots, exact angles), T-72B3 pilot builds from it | 💡 idea | TASK-256a (soft: TASK-062) |
+| [TASK-256c](TASK-256c-auto-massing.md) | Unit model pipeline: automatic first massing from blueprints (visual hull) or a reference GLB | 💡 idea | TASK-256a, TASK-256b (soft: TASK-180, TASK-181) |
+| [TASK-256d](TASK-256d-massing-editor.md) | Unit model pipeline: massing editor over the blueprints (4 ortho views, typed lengths / angles, 3D preview, approve lock) | 💡 idea | TASK-256a, TASK-256b (soft: TASK-256c) |
+| [TASK-256e](TASK-256e-detail-agent-stage.md) | Unit model pipeline: detail stage on a locked massing (read-only massing, surface anchors, silhouette gate, pinned review notes) | 💡 idea | TASK-256b, TASK-256d |
+| [TASK-257](TASK-257-massing-migration.md) | Unit model pipeline: move the other vehicles to massing data | 💡 idea | TASK-256e |
+| [TASK-258](TASK-258-detail-bake.md) | Unit model pipeline: bake high-detail geometry into normal / AO / curvature maps | 💡 idea | TASK-256b (soft: TASK-256e) |
+| [TASK-259](TASK-259-curvature-wear.md) | Unit model pipeline: procedural wear from curvature and AO (edges, crevices, rust, mud, dust) | 💡 idea | TASK-258 (soft: TASK-062) |
+| [TASK-260](TASK-260-detail-parts-library.md) | Unit model pipeline: shared library of parametric detail parts | 💡 idea | TASK-256e |
+| [TASK-261](TASK-261-instance-variation-damage.md) | Unit model pipeline: per-vehicle variation (stowage, draped tarps / nets, mud) and battle damage | 💡 idea | TASK-256e (soft: TASK-260, TASK-259) |
+| [TASK-262](TASK-262-game-distance-evaluation.md) | Unit model pipeline: evaluate models at game camera distance and light next to a reference photo | 💡 idea | – (soft: TASK-256e) |
+| [TASK-263](TASK-263-pbr-material-calibration.md) | Unit model pipeline: PBR material calibration against photos | 💡 idea | – (soft: TASK-258) |
+| [TASK-264](TASK-264-model-life.md) | Unit model pipeline: model life – suspension on terrain, track dust, exhaust, antenna sway | 💡 idea | – (soft: TASK-256b) |
 
 **Rule: every operational task is clickable (decided 2026-11-07).** Each task of the operational layer ships something the human can **see and click** in the staff map (TASK-093a) – a command is not done until a button, key or click gives it and the result is drawn; a task whose only check is a unit test or an implementation-notes log is split or merged with the task that shows it. The "Playtest (for the human)" section lists concrete clicks (what to press, what appears), never "None – no view yet"; core and view criteria sit in the same task, the view reading state and events only (architecture rule 3). Pure rules still get unit tests first (rule 6). Order of the first slice, each step playable: 093a (map) → 092b (counters, panel) → 093b (End turn, sides) → 092c (route preview) → 092d (orders) → 092e (execution) → 093c (front line) → 094 / 120 / 095 (contact, battle, result). **Reworked 2026-11-07:** TASK-113 … 118, 121, 122 now each carry their own visible part (borders, stance tints + F9 debug panel, level in the turn bar, route warnings, the Decisions panel, allied counters, the Support tab); TASK-119 shrank to a read-only overview. **Still to rework before they are specified** (playtest section says "None"): TASK-097a / 097b are specified (2026-11-09); TASK-099 / 100 / 096 (each with its marker or overlay); TASK-094 was split on 2026-11-07 into 094a (notice) → 094b (battle map) → 094c (play, return) → 094d (campaign save), each with its own clicks; TASK-103 (headless simulation) stays a tool but gets a report page in devtools.
 
@@ -382,7 +395,9 @@ Recommended order of the open `tactical-rules` tasks (2026-12-04; same line = pa
 2. after 206 / 208 of `continuous-space`: 133 (road-class movement cost in `NavGrid`; needs 202) ‖ 171 (connectivity check) ‖ 223f (river crossings);
 3. design first, in metres: 007 (tactical fog; ray LOS of 207, same model as 100) ‖ 090 (suppression / morale).
 
-Tag `units` – unit models, their close-up drawing and the model pipeline (stats and rules are not here): TASK-063, TASK-136, TASK-137, TASK-183
+Unit model pipeline v3 (TASK-256a … TASK-264, idea 2026-12-11): realistic, attractive unit models while staying procedural. The human shapes a vehicle's massing over calibrated blueprints in an editor (exact lengths and angles), approves it, then an agent adds details only on the locked massing (silhouette gate). Order: 256a → 256b (T-72B3 pilot) → 256c → 256d → 256e, then 257 (other vehicles), 258 → 259, 260, 261; 262–264 any time. Camouflage and markings stay in TASK-029 / TASK-063.
+
+Tag `units` – unit models, their close-up drawing and the model pipeline (stats and rules are not here): TASK-063, TASK-136, TASK-137, TASK-183, TASK-256a, TASK-256b, TASK-256c, TASK-256d, TASK-256e, TASK-257, TASK-258, TASK-259, TASK-260, TASK-261, TASK-262, TASK-263, TASK-264
 
 Recommended order of the open `units` tasks (2026-12-04): 
 1. any time: 063 (markings; anchors in one pass per vehicle); 183 is `on hold` (2026-12-04: units are not the focus now; its pilot needs GLBs of a squad, a tank and a launcher);
