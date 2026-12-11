@@ -1,6 +1,6 @@
 # TASK-218a: Road furniture by road class (1/2) – guardrails, noise screens, signs, lights, crossings
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: data (`data/` resource with the per-class rule table) + presentation (new `RoadFurniturePlanner` + `RoadFurniture` drawer; edge lines / zebra markings in `FeatureRibbonPlanner` / `road.gdshader`)
 - **Depends on**: TASK-202 (road class + surface per tile, widths, junctions); soft: TASK-198 (settlement surroundings), TASK-216; TASK-236 (compacted scatter layer, ADR 0036)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet), "Two layers"; code (grep CODEMAP): `FeatureRibbonPlanner`, `FeatureRibbons`, `bridge_sites.gd`, `ScatterPlanner` / `scatter_chunks.gd` (MultiMesh chunking pattern), `MapScale`, `road.gdshader`

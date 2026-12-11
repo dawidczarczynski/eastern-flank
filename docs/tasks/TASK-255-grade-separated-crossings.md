@@ -1,6 +1,6 @@
 # TASK-255: Real-scale look: grade-separated crossings from OSM – overpasses, viaducts, raised slip roads
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (height profile of the road network, deck / pier / embankment geometry, raised road ribbon); importer untouched (data already in `RoadGeometry`)
 - **Depends on**: TASK-202 (road polylines, junction rules), TASK-108c (bridges: deck builder, `WaterBridges`) (soft: TASK-219a railway data, TASK-218a guardrails / parapets, TASK-134 drape)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet); code (grep CODEMAP): `road_ribbons.gd`, `road_junctions.gd`, `road_curves.gd`, `water_bridges.gd`, `bridges.gd`, `bridge_sites.gd`, `feature_ribbons.gd`, `road_geometry.gd`

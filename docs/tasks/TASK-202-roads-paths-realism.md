@@ -1,6 +1,6 @@
 # TASK-202: Real-scale roads, tracks and paths – class, width, surface, edges
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: importer (`tools/import_map.py`, python tests) + data (`RoadGeometry` sub-resource of `ImportedMap` / `TacticalChunk`, `RoadStyles` in `data/visuals/`) + presentation (road ribbons from polylines, `assets/shaders/road.gdshader`)
 - **Depends on**: TASK-134 (soft: TASK-216, TASK-199b)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet), "Two layers" (tactical layer); ADR 0034 (water geometry model to copy); look reference (TASK-190); read in code: `water_geometry.gd`, `region_water.gd`, `feature_ribbon_planner.gd`, `feature_ribbons.gd`, `road.gdshader`, `water_bridges.gd`, `imported_map.gd`, `tactical_layer.gd`, `tactical_chunk.gd`
