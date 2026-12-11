@@ -3479,6 +3479,28 @@ class RoadRunsTest(unittest.TestCase):
                                rect=(-10.0, -100.0, 150.0, 100.0))  # fmt: skip
         self.assertEqual([r["id"] for r in features["runs"]], [10])
 
+    def test_pack_round_trips_every_field(self) -> None:
+        runs = [
+            {"id": 123456789012, "start": 7, "class": 3, "surface": 1, "width": 6.5, "width_source": 1, "flags": 5,
+             "layer": -2, "points": [(177022.8, -150876.2), (176988.6, -150870.0), (-12.3, 0.1)]},
+            {"id": 5, "start": 0, "class": 6, "surface": 0, "width": 1.5, "width_source": 0, "flags": 0, "layer": 3,
+             "points": [(0.0, 0.0), (0.1, -0.1)]},
+        ]  # fmt: skip
+        data = roads.pack_runs(runs)
+        self.assertEqual(data[:4], roads.PACK_MAGIC)
+        self.assertEqual(roads.unpack_runs(data), runs)
+        self.assertEqual(roads.pack_runs(runs), data, "deterministic")
+
+    def test_packed_inject_writes_one_field(self) -> None:
+        features = self._build((10, [1, 2, 3], {"highway": "primary"}))
+        lines = ['[gd_resource type="Resource" script_class="X" load_steps=2 format=3]', "",
+                 '[ext_resource type="Script" path="res://x.gd" id="1_x"]', "", "[resource]", 'script = ExtResource("1_x")', ""]  # fmt: skip
+        roads.inject(lines, features, packed=True)
+        text = "\n".join(lines)
+        self.assertNotIn("run_way_ids", text)
+        self.assertEqual([r["id"] for r in roads.runs_in_text(text)], [10])
+        self.assertEqual(roads.runs_in_text(text)[0]["points"], features["runs"][0]["points"])
+
     def test_inject_adds_the_sub_resource(self) -> None:
         features = self._build((10, [1, 2, 3], {"highway": "primary"}))
         lines = ['[gd_resource type="Resource" script_class="X" load_steps=2 format=3]', "",
@@ -3537,9 +3559,7 @@ class RoadTilesTest(unittest.TestCase):
                     self.assertEqual(a, b, f.name)
         finally:
             import_map.LAYER_CHUNK = chunk
-        ids = set()
-        for block in text.split("run_way_ids = PackedInt64Array(")[1:]:
-            ids |= {int(v) for v in block.split(")")[0].split(", ")}
+        ids = {r["id"] for r in roads.runs_in_text(text)}
         self.assertTrue({9101, 9102, 9103, 140, 141} <= ids, ids)
 
 
@@ -3569,6 +3589,10 @@ class RoadsInMapsTest(unittest.TestCase):
             import_map.LAYER_CHUNK = chunk
         with_roads = [f for f in sorted(out.glob("chunk_*.tres")) if 'roads = SubResource("roads_1")' in f.read_text("utf-8")]
         self.assertGreater(len(with_roads), 0)
+        for f in with_roads:
+            text = f.read_text("utf-8")
+            self.assertIn('packed = PackedByteArray("', text, "layer chunks store the runs packed")
+            self.assertNotIn("run_points", text)
         self.assertNotIn("road_style", (out / "layer.tres").read_text(encoding="utf-8"))
 
 

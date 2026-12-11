@@ -18,12 +18,17 @@ extends Resource
 ## `run_width_sources` where it came from (WidthSource); a CLASS_DEFAULT width is the importer's
 ## copy of data/visuals/road_styles.tres, use `run_width_m` to read the current data value.
 ## `run_flags`: FLAG_*. `run_layers`: the OSM `layer` tag (-5..5, 0 = none).
+##
+## Layer chunks store the runs in `packed` instead of the text arrays (a third of the size): setting
+## it fills the arrays (format in tools/import_map_roads.py: magic "RGZ1", uint32 body size, zlib of
+## the run fields and the points as int32 decimetres, each run's first point absolute, then steps).
 
 enum WidthSource { CLASS_DEFAULT = 0, TAG = 1, LANES = 2 }
 
 const FLAG_BRIDGE := 1
 const FLAG_TUNNEL := 2
 const FLAG_ONEWAY := 4
+const PACK_MAGIC := "RGZ1"
 
 @export var run_way_ids: PackedInt64Array
 @export var run_starts: PackedInt32Array
@@ -35,6 +40,11 @@ const FLAG_ONEWAY := 4
 @export var run_flags: PackedInt32Array
 @export var run_layers: PackedInt32Array
 @export var run_points: PackedVector2Array
+## Packed run arrays (see the class comment); the arrays are filled when it is set.
+@export var packed: PackedByteArray:
+	set(value):
+		packed = value
+		_unpack(value)
 
 
 func has_data() -> bool:
@@ -105,6 +115,66 @@ func problem() -> String:
 	if run_points.size() != vertices:
 		return "%d road run vertices but %d points" % [vertices, run_points.size()]
 	return ""
+
+
+func _unpack(data: PackedByteArray) -> void:
+	if data.size() < 8 or data.slice(0, 4).get_string_from_ascii() != PACK_MAGIC:
+		return
+	var size := data.decode_u32(4)
+	var body := data.slice(8).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	if body.size() != size or size < 8:
+		return
+	var n := body.decode_u32(0)
+	var total := body.decode_u32(4)
+	if size != 8 + n * 25 + total * 8:
+		return
+	var at := 8
+	run_way_ids = body.slice(at, at + 8 * n).to_int64_array()
+	at += 8 * n
+	run_starts = body.slice(at, at + 4 * n).to_int32_array()
+	at += 4 * n
+	run_sizes = body.slice(at, at + 4 * n).to_int32_array()
+	at += 4 * n
+	if _sum(run_sizes, n) != total:
+		run_way_ids = PackedInt64Array()
+		run_starts = PackedInt32Array()
+		run_sizes = PackedInt32Array()
+		return
+	run_widths = body.slice(at, at + 4 * n).to_float32_array()
+	at += 4 * n
+	run_classes = _ints(body.slice(at, at + n), 0)
+	at += n
+	run_surfaces = _ints(body.slice(at, at + n), 0)
+	at += n
+	run_width_sources = body.slice(at, at + n)
+	at += n
+	run_flags = _ints(body.slice(at, at + n), 0)
+	at += n
+	run_layers = _ints(body.slice(at, at + n), -5)
+	at += n
+	var xs := body.slice(at, at + 4 * total).to_int32_array()
+	at += 4 * total
+	var zs := body.slice(at, at + 4 * total).to_int32_array()
+	var points := PackedVector2Array()
+	points.resize(total)
+	var k := 0
+	for i in n:
+		var x := 0
+		var z := 0
+		for j in run_sizes[i]:
+			x = xs[k] if j == 0 else x + xs[k]
+			z = zs[k] if j == 0 else z + zs[k]
+			points[k] = Vector2(x / 10.0, z / 10.0)
+			k += 1
+	run_points = points
+
+
+static func _ints(bytes: PackedByteArray, offset: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(bytes.size())
+	for i in bytes.size():
+		out[i] = bytes[i] + offset
+	return out
 
 
 static func _sum(sizes: PackedInt32Array, count: int) -> int:

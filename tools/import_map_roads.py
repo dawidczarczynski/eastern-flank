@@ -17,9 +17,19 @@ Per way (`RoadCollector.build`), all in metres, written with x east, z south (`I
   consecutive vertices whose segments touch the rectangle are kept, each with the index of its first vertex in the
   whole way (runs of neighbouring layer chunks share vertices, the way is rebuilt by (id, vertex index)).
 Everything is sorted by (way id, start), so the same answers give the same output whatever the element order.
+
+Layer chunks store the runs packed (`inject(..., packed=True)`, `RoadGeometry.packed`): the text arrays made the
+theatre layer three times its size. Format (little-endian): magic PACK_MAGIC, uint32 size of the body, then zlib
+(level 9) of the body: uint32 runs N, uint32 points P, int64[N] way ids, int32[N] starts, int32[N] sizes,
+float32[N] widths, uint8[N] classes, surfaces, width sources, flags, layers + 5, then int32[P] x and int32[P] z in
+decimetres, each run's first point absolute and the others as the step from the point before (`pack_runs`,
+`unpack_runs`; GDScript: `RoadGeometry._unpack`).
 """
 from __future__ import annotations
 
+import base64
+import struct
+import zlib
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import import_map_parcels as parcels
@@ -256,13 +266,100 @@ def road_fields(features: dict) -> List[str]:
     ]
 
 
+PACK_MAGIC = b"RGZ1"
+
+
+def _decimetres(v: float) -> int:
+    return int(round(v * 10.0))
+
+
+def pack_runs(runs: Sequence[dict]) -> bytes:
+    """The packed form of `runs` (see the module doc)."""
+    n = len(runs)
+    points = [p for r in runs for p in r["points"]]
+    xs: List[int] = []
+    zs: List[int] = []
+    for r in runs:
+        px = pz = 0
+        for k, (x, z) in enumerate(r["points"]):
+            dx, dz = _decimetres(x), _decimetres(z)
+            xs.append(dx if k == 0 else dx - px)
+            zs.append(dz if k == 0 else dz - pz)
+            px, pz = dx, dz
+    body = b"".join([
+        struct.pack("<II", n, len(points)),
+        struct.pack("<%dq" % n, *[r["id"] for r in runs]),
+        struct.pack("<%di" % n, *[r["start"] for r in runs]),
+        struct.pack("<%di" % n, *[len(r["points"]) for r in runs]),
+        struct.pack("<%df" % n, *[r["width"] for r in runs]),
+        bytes(r["class"] for r in runs),
+        bytes(r["surface"] for r in runs),
+        bytes(r["width_source"] for r in runs),
+        bytes(r["flags"] for r in runs),
+        bytes(r["layer"] + 5 for r in runs),
+        struct.pack("<%di" % len(xs), *xs),
+        struct.pack("<%di" % len(zs), *zs),
+    ])  # fmt: skip
+    return PACK_MAGIC + struct.pack("<I", len(body)) + zlib.compress(body, 9)
+
+
+def unpack_runs(data: bytes) -> List[dict]:
+    """Inverse of `pack_runs` (widths as float32, points in whole decimetres)."""
+    if data[:4] != PACK_MAGIC:
+        raise ValueError("not a packed road block")
+    body = zlib.decompress(data[8:])
+    n, total = struct.unpack_from("<II", body, 0)
+    at = 8
+
+    def take(fmt: str, count: int, size: int) -> list:
+        nonlocal at
+        values = list(struct.unpack_from("<%d%s" % (count, fmt), body, at))
+        at += count * size
+        return values
+
+    ids, starts, sizes, widths = take("q", n, 8), take("i", n, 4), take("i", n, 4), take("f", n, 4)
+    classes, surfaces, sources, flags, layers = (take("B", n, 1) for _ in range(5))
+    xs, zs = take("i", total, 4), take("i", total, 4)
+    runs: List[dict] = []
+    k = 0
+    for i in range(n):
+        points: List[Point] = []
+        px = pz = 0
+        for j in range(sizes[i]):
+            px = xs[k] if j == 0 else px + xs[k]
+            pz = zs[k] if j == 0 else pz + zs[k]
+            points.append((px / 10.0, pz / 10.0))
+            k += 1
+        runs.append({"id": ids[i], "start": starts[i], "class": classes[i], "surface": surfaces[i],
+                     "width": widths[i], "width_source": sources[i], "flags": flags[i], "layer": layers[i] - 5,
+                     "points": points})  # fmt: skip
+    return runs
+
+
+def runs_in_text(text: str) -> List[dict]:
+    """Every run of the `RoadGeometry` sub-resources in a `.tres` text, packed or not (for tests and tools)."""
+    out: List[dict] = []
+    for block in text.split('packed = PackedByteArray("')[1:]:
+        out.extend(unpack_runs(base64.b64decode(block.split('")')[0])))
+    for block in text.split("run_way_ids = PackedInt64Array(")[1:]:
+        out.extend({"id": int(v)} for v in block.split(")")[0].split(", "))
+    return out
+
+
+def packed_field(features: dict) -> List[str]:
+    """The property line of a packed `RoadGeometry` sub-resource."""
+    if not features["runs"]:
+        return []
+    return ['packed = PackedByteArray("%s")' % base64.b64encode(pack_runs(features["runs"])).decode("ascii")]
+
+
 def has_features(features: Optional[dict]) -> bool:
     return bool(features) and bool(features["runs"])
 
 
-def inject(lines: List[str], features: Optional[dict]) -> None:
+def inject(lines: List[str], features: Optional[dict], packed: bool = False) -> None:
     """Adds the roads as a sub-resource to the text lines of a `.tres` (like `import_map_water.inject`) and links it as
-    `roads`; does nothing without runs."""
+    `roads`, packed (layer chunks) or as text arrays; does nothing without runs."""
     if not has_features(features):
         return
     header = lines[0]
@@ -272,7 +369,7 @@ def inject(lines: List[str], features: Optional[dict]) -> None:
     lines.insert(first_ext + 1, '[ext_resource type="Script" path="%s" id="%s"]' % (SCRIPT_PATH, SCRIPT_ID))
     at = lines.index("[resource]")
     lines[at:at] = ['[sub_resource type="Resource" id="%s"]' % SUB_ID, 'script = ExtResource("%s")' % SCRIPT_ID,
-                    *road_fields(features), ""]  # fmt: skip
+                    *(packed_field(features) if packed else road_fields(features)), ""]  # fmt: skip
     lines[-1:-1] = ['roads = SubResource("%s")' % SUB_ID]
 
 

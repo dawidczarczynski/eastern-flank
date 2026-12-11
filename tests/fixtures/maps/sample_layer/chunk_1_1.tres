@@ -5,16 +5,7 @@
 
 [sub_resource type="Resource" id="roads_1"]
 script = ExtResource("3_roads")
-run_way_ids = PackedInt64Array(140, 9102)
-run_starts = PackedInt32Array(0, 0)
-run_sizes = PackedInt32Array(3, 2)
-run_classes = PackedInt32Array(2, 5)
-run_surfaces = PackedInt32Array(0, 0)
-run_widths = PackedFloat32Array(8.5, 4.0)
-run_width_sources = PackedByteArray(0, 1)
-run_flags = PackedInt32Array(0, 0)
-run_layers = PackedInt32Array(0, 1)
-run_points = PackedVector2Array(-2011.2, 4391.0, 4465.0, 4202.0, 10940.9, 4003.7, 2541.5, 5188.6, 4473.3, 4591.4)
+packed = PackedByteArray("UkdaMWIAAAB42mNiYGBgBeIeBgjoU2ZAAcxAzARmcTgyMDQ4MIEUMwL1sBVs/P//1x8Ghu9A7J7MwFDmzcDQtpqBYd6P//8dgXjdKQaGNS/+/wcARIgX3w==")
 
 [resource]
 script = ExtResource("1_chunk")

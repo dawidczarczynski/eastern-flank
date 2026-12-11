@@ -6,12 +6,50 @@ extends TestCase
 
 const SAMPLE_MAP := "res://tests/fixtures/maps/sample_map.tres"
 const LAYER_FOLDER := "res://tests/fixtures/maps/sample_layer/"
+## Two runs packed by tools/import_map_roads.py pack_runs (its test_pack_round_trips_every_field).
+const PACKED_TWO_RUNS := (
+	"UkdaMWIAAAB42mNiYGBgBWIRqZn7ZKBsEGCH0sxAzARmXXBgYDhgz8zGyMAIVMXM8YVJmmHVv///n/998h8kz"
+	+ "wjEab9e/LcD0rGs4mA9/4EAAHRCFF0="
+)
 
 var _styles: RoadStyles
 
 
 func before_each() -> void:
 	_styles = RoadStyles.load_default()
+
+
+func test_a_packed_block_unpacks_into_the_run_arrays() -> void:
+	var roads := RoadGeometry.new()
+	roads.packed = Marshalls.base64_to_raw(PACKED_TWO_RUNS)
+	assert_eq(roads.problem(), "")
+	assert_eq(roads.run_way_ids, PackedInt64Array([123456789012, 5]))
+	assert_eq(roads.run_starts, PackedInt32Array([7, 0]))
+	assert_eq(roads.run_sizes, PackedInt32Array([3, 2]))
+	assert_eq(roads.run_classes, PackedInt32Array([3, 6]))
+	assert_eq(roads.run_surfaces, PackedInt32Array([1, 0]))
+	assert_eq(roads.run_widths, PackedFloat32Array([6.5, 1.5]))
+	assert_eq(roads.run_width_sources, PackedByteArray([1, 0]))
+	assert_eq(roads.run_flags, PackedInt32Array([5, 0]))
+	assert_eq(roads.run_layers, PackedInt32Array([-2, 3]))
+	var expected := PackedVector2Array(
+		[
+			Vector2(177022.8, -150876.2),
+			Vector2(176988.6, -150870.0),
+			Vector2(-12.3, 0.1),
+			Vector2(0.0, 0.0),
+			Vector2(0.1, -0.1),
+		]
+	)
+	assert_eq(roads.run_points, expected, "the same floats as the text arrays")
+
+
+func test_a_broken_packed_block_leaves_no_runs() -> void:
+	var roads := RoadGeometry.new()
+	var bytes := Marshalls.base64_to_raw(PACKED_TWO_RUNS)
+	roads.packed = bytes.slice(0, 20)
+	assert_false(roads.has_data())
+	assert_eq(roads.problem(), "")
 
 
 func test_the_sample_map_loads_with_consistent_arrays() -> void:
