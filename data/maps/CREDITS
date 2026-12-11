@@ -78,6 +78,11 @@ of 250 m, UTM 34N. Real data, downloaded 2026-10-31:
   Water re-imported 2026-11-29 (TASK-223h): same command (--colour --parcels --trees --water
   --offline); unnamed streams / ditches near kept water and culverts up to 50 m now kept, reaches
   trimmed 2 km beyond the map: 24 reaches (30.7 km), 69 polygons, 1 bridge. All other data unchanged.
+  Road geometry added 2026-12-10 (TASK-202): same command (--colour --parcels --trees --water
+  --offline); every OSM highway way of the cached answer (motorway .. track) as a run of points with
+  class, surface, width and flags in the sub-resource `roads` (240 ways, 115.6 km); map data (c)
+  OpenStreetMap contributors, ODbL 1.0, a derivative database of it, available under the ODbL 1.0
+  as well. All other data and the hex road links unchanged.
 
 suwalki_theatre.tres – the operational theatre around the Suwalki Gap (north-east Poland, the
 Kaliningrad oblast, southern Lithuania, western Belarus), 68x64 hexes of 5 km, UTM 34N for the
@@ -143,6 +148,24 @@ meadows, grass, grassland, heath, scrub - for the fields terrain). Imported 2026
   (water re-imported 2026-11-29, TASK-223h: same command, ~40 min offline; culverts up to 50 m
   join their river, chord widths from river areas only: 1858 reaches (14086 km), 11465 polygons,
   827 bridges, 140 fords; only the water of 119 chunks changed)
+  (road geometry, TASK-202: the layer also reads 72 OSM road tiles "rd1_*" of 0.5 x 0.5 degrees
+  (same grid as the lu1 tiles; Overpass query `roads_query`: highway tertiary, unclassified,
+  residential, service, track, path, footway, cycleway and their _link ways, with their tags and
+  nodes) - the op1 tiles have major roads only; per chunk the runs of the road ways that touch it in
+  the sub-resource `roads` (op1 and rd1 ways, kept once by way id); the rd1 tiles do not change the
+  hex road links. Download the tiles and re-import (same command with --colour --water):
+    python3 -c "import sys, os; sys.path.insert(0, 'tools'); import import_map as m; \
+      from pathlib import Path; m.roads_tile_paths(Path(os.path.expanduser(m.DEFAULT_CACHE)), \
+      52.88051, 20.23834, 55.46576, 25.64914, False)"
+    tools/import_map.py --profile=layer --center=54.20,22.888 --size=1370x1288 --offline --colour --water \
+      --name=suwalki_tactical --display-name="Suwalki Gap theatre (tactical layer)" \
+      --out=data/maps/suwalki_tactical
+  Map data (c) OpenStreetMap contributors, ODbL 1.0; the road geometry is a derivative database of
+  it and is available under the ODbL 1.0 as well.
+  Imported 2026-12-11: rd1 tiles downloaded 2026-12-10/11 from overpass-api.de (72 tiles), layer
+  re-imported offline in 50 min: 853173 runs of 853140 ways, 246860 km (per class 1: 11038,
+  2: 17590, 3: 44638, 4: 119294, 5: 459744, 6: 200869), 190.6 MB; hex, cover, colour and water
+  planes of all 121 chunks byte-identical to before.)
   (the committed layer was built with --offline added, after the lu1 tiles were downloaded;
   a re-download gets today's OpenStreetMap, so the result may differ from the committed files)
 

@@ -28,6 +28,11 @@ var _links_version := 0
 ## Real water geometry of the map (TASK-223d, ADR 0034): set, or built on first use by a source.
 var _water: WaterGeometry
 var _water_source := Callable()
+## Real road geometry of the map (TASK-202), set, or built on first use by a source. Null = none:
+## the views draw the hex road links.
+var _roads: RoadGeometry
+var _roads_source := Callable()
+var _roads_version := 0
 
 
 func set_terrain(c: Vector2i, t: Terrain.Type) -> void:
@@ -73,6 +78,40 @@ func set_water(water: WaterGeometry) -> void:
 func set_water_source(source: Callable) -> void:
 	_water = null
 	_water_source = source
+
+
+## The real roads of the map (RoadGeometry, metres in this grid's world frame), null without. A
+## source set by `set_roads_source` is called once, on the first ask.
+func roads() -> RoadGeometry:
+	if _roads == null and _roads_source.is_valid():
+		_roads = _roads_source.call()
+		_roads_source = Callable()
+	return _roads
+
+
+## Grows with every set_roads / set_roads_source, so views can cache what they derive from
+## the roads.
+func roads_version() -> int:
+	return _roads_version
+
+
+func set_roads(roads: RoadGeometry) -> void:
+	_roads_version += 1
+	_roads = roads
+	_roads_source = Callable()
+
+
+## `source` = Callable() -> RoadGeometry, for roads that are costly to gather (a theatre cut).
+func set_roads_source(source: Callable) -> void:
+	_roads_version += 1
+	_roads = null
+	_roads_source = source
+
+
+## Whether the map has real roads (without building a source's geometry): a set geometry with
+## runs, or a source.
+func may_have_roads() -> bool:
+	return (_roads != null and _roads.has_data()) or _roads_source.is_valid()
 
 
 ## Real height of the tile in metres (DEM mean of an imported map, ImportedMap.elevation_m).

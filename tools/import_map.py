@@ -86,6 +86,9 @@ and the DEM at the centre and six points `LAYER_DEM_RADIUS_M` around it, the tac
 tiles have no farmland or grass, so the layer also reads land-use tiles `<cache>/osm/lu1_<lat>_<lon>_<deg>.json`
 (`landuse_query`: the A / G areas of the tactical tag table, same grid, fetched like the op1 tiles with
 `LANDUSE_PAUSE_S` between downloads): FIELDS where farmland is the largest open class, as in the tactical profile.
+The op1 tiles have major roads only, so the layer also reads road tiles `<cache>/osm/rd1_<lat>_<lon>_<deg>.json`
+(`roads_query`: the highway ways of `LAYER_ROAD_HIGHWAYS`, same grid, `ROADS_PAUSE_S` between downloads); they feed
+only the real road geometry (`map_roads`, de-duplicated by way id with the op1 ways) and never the hex road links.
 Written into the folder `--out` as `layer.tres` (TacticalLayer) and one zlib-compressed `chunk_<cx>_<cy>.tres`
 (TacticalChunk) per `LAYER_CHUNK` square (`write_layer`), each with its window of the raster (`cover_windows`).
 
@@ -130,6 +133,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map_colour as colour  # noqa: E402
 import import_map_parcels as parcels  # noqa: E402
+import import_map_roads as roads  # noqa: E402
 import import_map_trees as trees  # noqa: E402
 import import_map_water as water  # noqa: E402
 
@@ -220,6 +224,9 @@ _LANDUSE_TAG_CLASSES: List[Tuple[str, Dict[str, str]]] = [
 ]
 LANDUSE_QUERY_VERSION = "lu1"
 LANDUSE_PAUSE_S = 5.0  # between two land-use tile downloads: the public Overpass server is shared
+ROADS_QUERY_VERSION = "rd1"  # road tile files of the tactical layer (TASK-202), next to the `op1` / `lu1` tiles
+ROADS_PAUSE_S = 5.0  # between two road tile downloads
+LAYER_ROAD_HIGHWAYS = ("tertiary", "unclassified", "residential", "service", "track", "path", "footway", "cycleway")
 OP_ROAD_HIGHWAYS = ("motorway", "trunk", "primary", "secondary")
 OP_SEA_SEEDS = ((55.30, 20.60), (55.10, 21.05))  # the open Baltic west of the Curonian Spit; the Curonian Lagoon
 OP_QUERY_VERSION = "op1"  # part of the tile file names: a changed query must not reuse old tiles
@@ -617,6 +624,21 @@ def landuse_query(south: float, west: float, north: float, east: float) -> str:
     ])  # fmt: skip
 
 
+def roads_query(south: float, west: float, north: float, east: float) -> str:
+    """Overpass query of one road tile of the tactical layer (TASK-202): the highway ways the operational `op1` tiles do
+    not have (`LAYER_ROAD_HIGHWAYS` and their `_link`s) with all their tags (highway, surface, width, lanes, oneway,
+    bridge, tunnel, layer) and nodes."""
+    bbox = "%.5f,%.5f,%.5f,%.5f" % (south, west, north, east)
+    return "\n".join([
+        "[out:json][timeout:900];",
+        "(",
+        '  way["highway"~"^(%s)(_link)?$"](%s);' % ("|".join(LAYER_ROAD_HIGHWAYS), bbox),
+        ");",
+        "(._;>;);",
+        "out body;",
+    ])  # fmt: skip
+
+
 def cover_class(tags: Dict[str, str], table: Optional[list] = None) -> Optional[str]:
     """Cover class character of an OSM area's tags, or None when the area does not set the cover."""
     for key, values in _TAG_CLASSES if table is None else table:
@@ -735,6 +757,15 @@ def tile_river_widths(layout: "HexLayout", link_widths: Dict[tuple, int], masks:
             if masks.get(tile, 0):
                 widths[tile] = max(widths.get(tile, 0), width)
     return widths
+
+
+def road_style_byte(tags: Dict[str, str]) -> int:
+    """Road style byte of an OSM road way (TASK-202, RoadStyles.make_style): low 4 bits = class id from the `highway`
+    tag (motorway / trunk 1, primary 2, secondary / tertiary 3, residential / unclassified 4, service / track 5,
+    path / footway / cycleway 6; `*_link` takes the parent class), high 4 bits = surface id from the `surface` tag
+    (asphalt / paved / concrete 1, gravel / compacted / fine_gravel 2, dirt / ground / earth / unpaved / grass /
+    sand 3). 0 = unknown (class or surface): readers use the default look."""
+    return roads.class_id(tags) | (roads.surface_id(tags) << 4)
 
 
 def osm_coastlines(osm: dict) -> List[Tuple[int, List[Tuple[float, float]]]]:
@@ -2139,17 +2170,28 @@ def chunk_water(layout: HexLayout, features: dict, cx: int, cy: int, w: int, h: 
     """The water features (`water.chunk_features`) of the layer chunk whose first hex is (cx, cy) and size w x h: a
     loose rectangle of its hexes (x east, z south of tile (0, 0)'s centre) for the reach runs and polygons, the hex
     that contains a bridge or ford for the owner."""
-    centres = [layout.centre(c, r) for r in {cy, min(cy + 1, cy + h - 1), cy + h - 1, max(cy, cy + h - 2)}
-               for c in (cx, cx + w - 1)]  # fmt: skip
-    xs = [e - layout.origin_e for e, _ in centres]
-    zs = [layout.origin_n - n for _, n in centres]
-    rect = (min(xs) - layout.spacing, min(zs) - layout.spacing, max(xs) + layout.spacing, max(zs) + layout.spacing)
+    rect = chunk_rect(layout, cx, cy, w, h)
 
     def owns(position: Tuple[float, float]) -> bool:
         tile = layout.tile_at(layout.origin_e + position[0], layout.origin_n - position[1])
         return tile is not None and cx <= tile[0] < cx + w and cy <= tile[1] < cy + h
 
     return water.chunk_features(features, rect, owns)
+
+
+def chunk_roads(layout: HexLayout, features: dict, cx: int, cy: int, w: int, h: int) -> dict:
+    """The road runs (`roads.build`) of the layer chunk whose first hex is (cx, cy) and size w x h: the runs of
+    consecutive vertices whose segments touch the chunk's loose rectangle, with their start index in the whole way."""
+    return roads.chunk_features(features, chunk_rect(layout, cx, cy, w, h))
+
+
+def chunk_rect(layout: HexLayout, cx: int, cy: int, w: int, h: int) -> Tuple[float, float, float, float]:
+    """Loose rectangle (x0, z0, x1, z1: x east, z south of tile (0, 0)'s centre) around the hexes of a layer chunk."""
+    centres = [layout.centre(c, r) for r in {cy, min(cy + 1, cy + h - 1), cy + h - 1, max(cy, cy + h - 2)}
+               for c in (cx, cx + w - 1)]  # fmt: skip
+    xs = [e - layout.origin_e for e, _ in centres]
+    zs = [layout.origin_n - n for _, n in centres]
+    return (min(xs) - layout.spacing, min(zs) - layout.spacing, max(xs) + layout.spacing, max(zs) + layout.spacing)
 
 
 def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, zone: int, result: dict,
@@ -2256,6 +2298,8 @@ def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, 
                 ]
             if result.get("water"):
                 water.inject(chunk, chunk_water(layout, result["water"], cx, cy, w, h))
+            if result.get("roads"):
+                roads.inject(chunk, chunk_roads(layout, result["roads"], cx, cy, w, h))
             path = out_dir / ("chunk_%d_%d.tres" % (cx // LAYER_CHUNK, cy // LAYER_CHUNK))
             with open(path, "w", encoding="utf-8", newline="\n") as out:
                 out.write("\n".join(chunk))
@@ -2389,6 +2433,7 @@ def write_tres(path: Path, name: str, display_name: str, layout: HexLayout, zone
                 (LAYER_RELIEF, png_gray(layers["relief_width"], layers["relief_height"], layers[LAYER_RELIEF])))
         ]  # fmt: skip
     water.inject(lines, result.get("water"))
+    roads.inject(lines, result.get("roads"))
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as out:
         out.write("\n".join(lines))
@@ -2451,6 +2496,34 @@ def map_water(layout: HexLayout, zone: int, osm: object, dem: Dem, simplify_m: f
     min_e, min_n, max_e, max_n = layout.bounds()
     rect = (min_e - layout.origin_e, min_n - layout.origin_n, max_e - layout.origin_e, max_n - layout.origin_n)
     return collector.build(rect, dem_at)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Real road geometry (TASK-202; tools/import_map_roads.py).
+
+
+def map_roads(layout: HexLayout, zone: int, osm: object, profile: Profile, simplify_m: float = roads.SIMPLIFY_M) -> dict:
+    """The road runs (`roads.RoadCollector`) of the OSM answers `osm` (one answer or a list, loaded one at a time): the
+    ways of the profile's road classes (the ones that make the hex road links; a tactical map or layer also keeps
+    every other known class, which is drawn but gives no link) that reach into the map's hexes;
+    vertices in metres east / south of tile (0, 0)'s centre, one decimal."""
+    def project(lat: float, lon: float) -> Tuple[float, float]:
+        e, n = to_utm(lat, lon, zone)
+        return e - layout.origin_e, n - layout.origin_n
+
+    def accepts(tags: Dict[str, str]) -> bool:
+        return line_kind(tags, profile) == ROAD or (profile in (TACTICAL, LAYER) and roads.class_id(tags) != 0)
+
+    min_e, min_n, max_e, max_n = layout.bounds()
+    margin = roads.CLIP_MARGIN_M + 1.0
+    bounds = (min_e - layout.origin_e - margin, min_n - layout.origin_n - margin, max_e - layout.origin_e + margin,
+              max_n - layout.origin_n + margin)  # fmt: skip
+    collector = roads.RoadCollector(project, accepts, simplify_m, bounds)
+    sources = osm if isinstance(osm, list) else [osm]
+    for source in sources:
+        collector.add(_load_osm(source))
+    rect = (min_e - layout.origin_e, layout.origin_n - max_n, max_e - layout.origin_e, layout.origin_n - min_n)
+    return collector.build(rect)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -2658,6 +2731,14 @@ def _fetch_landuse_tile(path: Path, lat: float, lon: float, deg: float) -> None:
     _fetch_answer(path, landuse_query(lat, lon, lat + deg, lon + deg))
 
 
+def roads_tile_path(cache: Path, lat: float, lon: float, deg: float) -> Path:
+    return cache / "osm" / ("%s_%.4f_%.4f_%.4f.json" % (ROADS_QUERY_VERSION, lat, lon, deg))
+
+
+def _fetch_roads_tile(path: Path, lat: float, lon: float, deg: float) -> None:
+    _fetch_answer(path, roads_query(lat, lon, lat + deg, lon + deg))
+
+
 def _cached_tiles(cache: Path, south: float, west: float, north: float, east: float, offline: bool, deg: float,
                   path_of, fetch, what: str, pause_s: float = 0.0) -> List[Path]:  # fmt: skip
     """The cached tile files of the bbox, downloading missing ones one by one (each retried DOWNLOAD_RETRIES times
@@ -2719,6 +2800,14 @@ def landuse_tile_paths(cache: Path, south: float, west: float, north: float, eas
     `osm_tile_paths`, LANDUSE_PAUSE_S between two downloads."""
     return _cached_tiles(cache, south, west, north, east, offline, deg, landuse_tile_path, _fetch_landuse_tile,
                          "OSM land-use", LANDUSE_PAUSE_S)  # fmt: skip
+
+
+def roads_tile_paths(cache: Path, south: float, west: float, north: float, east: float, offline: bool,
+                     deg: float = OSM_TILE_DEG) -> List[Path]:  # fmt: skip
+    """The cached road tiles of the tactical layer (`roads_query`), same tiling as `osm_tile_paths`, ROADS_PAUSE_S
+    between two downloads."""
+    return _cached_tiles(cache, south, west, north, east, offline, deg, roads_tile_path, _fetch_roads_tile,
+                         "OSM roads", ROADS_PAUSE_S)  # fmt: skip
 
 
 def parse_countries(values: Sequence[str]) -> List[Tuple[str, float, float]]:
@@ -2876,12 +2965,14 @@ def run(argv: Sequence[str]) -> Path:
     dem_files = dem_files or dem_paths(cache, south, west, north, east, args.offline, dem_kind)
     osm: object
     landuse_files: List[Path] = []
+    road_files: List[Path] = []
     if args.osm:
         osm = Path(args.osm)
     elif profile.tiled:
         osm = osm_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
         if profile is LAYER:
             landuse_files = landuse_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
+            road_files = roads_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
     else:
         osm = osm_path(cache, south, west, north, east, args.offline)
     border_files = None
@@ -2920,6 +3011,9 @@ def run(argv: Sequence[str]) -> Path:
         if args.water:
             layer["water"] = map_water(layout, zone, osm, Dem(dem_files), water.SIMPLIFY_M, water.LAYER_MIN_AREA_M2)
             print(water.water_stats(layer["water"]))
+        layer["roads"] = map_roads(layout, zone, (osm if isinstance(osm, list) else [osm]) + road_files, profile,
+                                   roads.LAYER_SIMPLIFY_M)  # fmt: skip
+        print(roads.road_stats(layer["roads"]))
         size = write_layer(out, args.name, args.display_name or args.name, layout, zone, layer, map_bbox, settings,
                            sources)  # fmt: skip
         counts = [layer["terrain"].count(code) for code in range(len(LAYER_TERRAIN_CODES))]
@@ -2951,14 +3045,19 @@ def run(argv: Sequence[str]) -> Path:
         else:
             result["water"] = map_water(layout, zone, osm, Dem(dem_files))
         print(water.water_stats(result["water"]))
+    # The operational theatre keeps no road geometry: nothing draws it there yet and it would triple
+    # the theatre file (its size / load budget); battles cut their roads from the tactical layer.
+    if profile is not OPERATIONAL:
+        result["roads"] = map_roads(layout, zone, osm, profile, roads.SIMPLIFY_M)
+        print(roads.road_stats(result["roads"]))
     write_tres(out, args.name, args.display_name or args.name, layout, zone, result, map_bbox, sources)
     counts: Dict[str, int] = {}
     for t in result["tiles"].values():
         counts[t["terrain"]] = counts.get(t["terrain"], 0) + 1
-    roads = sum(1 for t in result["tiles"].values() if t["road"])
+    road_hexes = sum(1 for t in result["tiles"].values() if t["road"])
     rivers = sum(1 for t in result["tiles"].values() if t["river"])
     print("Wrote %s: %dx%d hexes of %.0f m, %s; %d hexes with roads, %d river hexes" % (out, width, height,
-          hex_m, ", ".join("%s %d" % (k, counts[k]) for k in sorted(counts)), roads, rivers))  # fmt: skip
+          hex_m, ", ".join("%s %d" % (k, counts[k]) for k in sorted(counts)), road_hexes, rivers))  # fmt: skip
     if result["countries"]:
         owned = [sum(1 for t in result["tiles"].values() if t["country"] == k) for k in range(len(result["countries"]))]
         print("Countries: %s" % ", ".join("%s %d" % (iso, n) for iso, n in zip(result["countries"], owned)))

@@ -203,6 +203,10 @@ const PARCEL_LANDUSES: Array[StringName] = [&"farmland", &"meadow", &"orchard"]
 ## width, water polygons with a level, bridges and fords, in metres (see WaterGeometry). Null =
 ## none (maps imported without `--water`); nothing reads it before TASK-223c.
 @export var water: WaterGeometry
+## Real road geometry (TASK-202): every OSM road way as runs of points with class, surface, width
+## and flags, in metres (see RoadGeometry). Null = none (maps imported before roads): the hex road
+## ribbon is drawn.
+@export var roads: RoadGeometry
 @export var orchard_rings: PackedInt32Array
 @export var orchard_ring_sizes: PackedInt32Array
 @export var orchard_points: PackedInt32Array
@@ -260,6 +264,8 @@ func problem() -> String:
 		parcels_problem = _trees_problem()
 	if parcels_problem == "":
 		parcels_problem = "" if water == null else water.problem()
+	if parcels_problem == "":
+		parcels_problem = "" if roads == null else roads.problem()
 	return parcels_problem
 
 
@@ -501,6 +507,7 @@ func to_grid() -> HexGrid:
 			if elevation_m.size() == width * height:
 				grid.set_elevation_m(c, elevation_m[row * width + col])
 	grid.set_water(water)
+	grid.set_roads(roads)
 	if not road_rows.is_empty():
 		var roads := _decode(road_rows)
 		for c: Vector2i in roads:

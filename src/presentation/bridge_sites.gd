@@ -13,7 +13,7 @@ extends RefCounted
 ## misses the drawn river gets none.
 static func find(grid: HexGrid) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not grid.has_links():
+	if not FeatureRibbonPlanner.has_features(grid):
 		return result
 	var index := FeatureRibbonPlanner.clearance_index(grid)
 	var roads: Dictionary = index[FeatureRibbonPlanner.Kind.ROAD]

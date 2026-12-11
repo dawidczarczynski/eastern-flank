@@ -15,6 +15,7 @@ static func sites(grid: HexGrid, water: WaterTerrain) -> Array[Dictionary]:
 		return result
 	var net := water.network
 	var mpu := water.metres_per_unit
+	var real_roads := RoadRibbons.active(grid)
 	for crossing in net.crossings:
 		if crossing.kind != WaterNetwork.CrossingKind.BRIDGE:
 			continue
@@ -24,6 +25,10 @@ static func sites(grid: HexGrid, water: WaterTerrain) -> Array[Dictionary]:
 	for site in _road_sites(grid, net, mpu):
 		if not BridgeSites.overlaps(result, site):
 			result.append(site)
+	if real_roads:
+		# The deck ends meet the real-road ribbon height (RoadRibbons), not the hex ribbon's.
+		for site in result:
+			site["road_lift_m"] = RoadRibbons.BASE_LIFT_M
 	return result
 
 
@@ -59,7 +64,7 @@ static func _data_site(
 ## Drawn road centrelines crossing a reach's centre line, steepest crossings first.
 static func _road_sites(grid: HexGrid, net: WaterNetwork, mpu: float) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
-	if not grid.has_links():
+	if not FeatureRibbonPlanner.has_features(grid):
 		return found
 	var index := FeatureRibbonPlanner.clearance_index(grid)
 	var roads: Dictionary = index[FeatureRibbonPlanner.Kind.ROAD]

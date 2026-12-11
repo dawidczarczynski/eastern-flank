@@ -25,6 +25,7 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map  # noqa: E402
+import import_map_roads as roads  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "import_map_fixtures"
@@ -280,6 +281,29 @@ def fake_landuse_overpass(whole: dict, s: float, w: float, n: float, e: float) -
     return fake_overpass({"generator": whole["generator"], "elements": keep}, s, w, n, e)
 
 
+def fixture_road_elements() -> list:
+    """The minor roads the synthetic layer's rd1 tiles hold on top of the fixture's own highway ways (the real op1
+    tiles have major roads only): a dirt track, a paved service road with a width tag and a footpath."""
+    nodes = {9001: (54.505, 22.440), 9002: (54.503, 22.480), 9003: (54.500, 22.520), 9004: (54.480, 22.470),
+             9005: (54.485, 22.500), 9006: (54.510, 22.540), 9007: (54.512, 22.560)}  # fmt: skip
+    elements: list = [{"type": "node", "id": n, "lat": lat, "lon": lon} for n, (lat, lon) in sorted(nodes.items())]
+    elements += [
+        {"type": "way", "id": 9101, "nodes": [9001, 9002, 9003], "tags": {"highway": "track", "surface": "dirt"}},
+        {"type": "way", "id": 9102, "nodes": [9004, 9005], "tags": {"highway": "service", "width": "4", "layer": "1"}},
+        {"type": "way", "id": 9103, "nodes": [9006, 9007], "tags": {"highway": "footway"}},
+    ]
+    return elements
+
+
+def fake_roads_overpass(whole: dict, s: float, w: float, n: float, e: float) -> dict:
+    """What Overpass answers for `roads_query`: the highway ways of `LAYER_ROAD_HIGHWAYS` that touch the bbox, with
+    their nodes (the fixture's own tertiary way is in op1 as well: the importer must keep it once)."""
+    classes = tuple(import_map.LAYER_ROAD_HIGHWAYS)
+    keep = [el for el in whole["elements"] + fixture_road_elements() if el["type"] == "node"
+            or el.get("tags", {}).get("highway", "").replace("_link", "") in classes]  # fmt: skip
+    return fake_overpass({"generator": whole["generator"], "elements": keep}, s, w, n, e)
+
+
 def write_op_cache(cache: Path, deg: float) -> None:
     """The synthetic operational area cut into `deg` tiles in `cache`/osm, named like the importer's tiles."""
     whole = fixture_op_elements()
@@ -294,6 +318,9 @@ def write_op_cache(cache: Path, deg: float) -> None:
         landuse = fake_landuse_overpass(whole, lat, lon, lat + deg, lon + deg)
         path = import_map.landuse_tile_path(cache, lat, lon, deg)
         path.write_text(json.dumps(landuse, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        road_tiles = fake_roads_overpass(whole, lat, lon, lat + deg, lon + deg)
+        path = import_map.roads_tile_path(cache, lat, lon, deg)
+        path.write_text(json.dumps(road_tiles, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         places = fake_places_overpass(fixture_places_elements(), lat, lon, lat + deg, lon + deg)
         path = import_map.places_tile_path(cache, lat, lon, deg)
         path.write_text(json.dumps(places, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -882,6 +909,36 @@ class RiverWidthTest(unittest.TestCase):
         self.assertEqual(widths[layout.offset(*c)], 12)
 
 
+class RoadStyleTest(unittest.TestCase):
+    """TASK-202: highway class + surface -> the per-tile road style byte (low 4 bits class, high 4 bits surface)."""
+
+    def _style(self, **tags: str) -> int:
+        return import_map.road_style_byte(tags)
+
+    def test_classes(self) -> None:
+        for highway, cls in (("motorway", 1), ("trunk", 1), ("primary", 2), ("secondary", 3), ("tertiary", 3),
+                             ("residential", 4), ("unclassified", 4), ("service", 5), ("track", 5), ("path", 6),
+                             ("footway", 6), ("cycleway", 6)):  # fmt: skip
+            self.assertEqual(self._style(highway=highway), cls, highway)
+
+    def test_link_takes_the_parent_class(self) -> None:
+        self.assertEqual(self._style(highway="primary_link"), 2)
+        self.assertEqual(self._style(highway="motorway_link"), 1)
+        self.assertEqual(self._style(highway="tertiary_link"), 3)
+
+    def test_surfaces(self) -> None:
+        for surface, sid in (("asphalt", 1), ("paved", 1), ("concrete", 1), ("gravel", 2), ("compacted", 2),
+                             ("fine_gravel", 2), ("dirt", 3), ("ground", 3), ("earth", 3), ("unpaved", 3),
+                             ("grass", 3), ("sand", 3)):  # fmt: skip
+            self.assertEqual(self._style(highway="track", surface=surface), 5 | (sid << 4), surface)
+
+    def test_unknown_class_or_surface_is_zero(self) -> None:
+        self.assertEqual(self._style(highway="proposed"), 0)
+        self.assertEqual(self._style(), 0)
+        self.assertEqual(self._style(highway="primary", surface="cobblestone"), 2)
+        self.assertEqual(self._style(highway="proposed", surface="asphalt") & 15, 0)
+
+
 class LineLinksTest(unittest.TestCase):
     def setUp(self) -> None:
         self.layout = import_map.HexLayout(6, 6, 250.0, 600000.0, 6000000.0)
@@ -1354,7 +1411,7 @@ class OperationalImportTest(unittest.TestCase):
         write_op_cache(cache, import_map.OSM_TILE_DEG)
         committed = sorted(p.name for p in (OP_CACHE / "osm").glob("*.json"))
         self.assertEqual(committed, sorted(p.name for p in (cache / "osm").glob("*.json")))
-        self.assertEqual(len(committed), 16, "the sample lies where four tiles meet: land cover, borders, land use, places")
+        self.assertEqual(len(committed), 20, "the sample lies where four tiles meet: land cover, borders, land use, roads, places")
         for name in committed:
             self.assertEqual((OP_CACHE / "osm" / name).read_text(encoding="utf-8"),
                              (cache / "osm" / name).read_text(encoding="utf-8"), name)  # fmt: skip
@@ -1362,7 +1419,7 @@ class OperationalImportTest(unittest.TestCase):
     def test_one_tile_or_four_tiles_give_the_same_map(self) -> None:
         one = self.dir / "one"
         write_op_cache(one, 1.0)
-        self.assertEqual(len(list((one / "osm").glob("*.json"))), 4, "land cover, borders, land use and places")
+        self.assertEqual(len(list((one / "osm").glob("*.json"))), 5, "land cover, borders, land use, roads and places")
         self.assertEqual(self._import("one.tres", one, ("--tile-deg=1.0",)), self._import("four.tres"))
 
     def test_sample_classification(self) -> None:
@@ -3272,7 +3329,7 @@ class WaterMapTest(unittest.TestCase):
         self.assertIn("\nriver_rows = PackedStringArray(", text)
         self.assertIn("\nriver_width_rows = PackedStringArray(", text)
         self.assertIn('water = SubResource("water_1")', text)
-        self.assertIn("load_steps=4", text)
+        self.assertIn("load_steps=6", text)
 
     def test_without_the_flag_nothing_is_written(self) -> None:
         text = SAMPLE_MAP.read_text(encoding="utf-8")
@@ -3307,6 +3364,212 @@ class WaterLayerTest(unittest.TestCase):
         import_map.run(self.ARGS + ["--out=%s" % again])
         for f in sorted(out.iterdir()):
             self.assertEqual(f.read_bytes(), (again / f.name).read_bytes(), f.name)
+
+
+class RoadRunsTest(unittest.TestCase):
+    """TASK-202: the road runs (RoadGeometry) of the OSM highway ways."""
+
+    @staticmethod
+    def _osm(*ways: tuple) -> dict:
+        """ways: (id, [node ids], tags); nodes lie on a grid, node n at x = n * 10 m east, y = 0 north unless in
+        POINTS (then (x, y) metres); lat / lon here simply carry x / y."""
+        elements = [{"type": "node", "id": n, "lat": y, "lon": x} for n, (x, y) in RoadRunsTest.POINTS.items()]
+        elements += [{"type": "way", "id": i, "nodes": nodes, "tags": tags} for i, nodes, tags in ways]
+        return {"elements": elements}
+
+    POINTS = {1: (0.0, 0.0), 2: (50.0, 0.0), 3: (100.0, 0.0), 4: (100.0, 60.0), 5: (50.0, 0.04), 6: (200.0, 0.0),
+              7: (300.0, 0.0), 8: (400.0, 0.0)}  # fmt: skip
+
+    def _build(self, *ways: tuple, rect: Optional[tuple] = None) -> dict:
+        collector = roads.RoadCollector(lambda lat, lon: (lon, lat), lambda tags: True)
+        collector.add(self._osm(*ways))
+        return collector.build(rect)
+
+    def test_class_surface_and_links(self) -> None:
+        for highway, cls in (("motorway", 1), ("trunk", 1), ("primary", 2), ("secondary", 3), ("tertiary", 3),
+                             ("residential", 4), ("unclassified", 4), ("service", 5), ("track", 5), ("path", 6),
+                             ("footway", 6), ("cycleway", 6), ("primary_link", 2), ("living_street", 0)):  # fmt: skip
+            self.assertEqual(roads.class_id({"highway": highway}), cls, highway)
+        for surface, sid in (("asphalt", 1), ("paved", 1), ("concrete", 1), ("gravel", 2), ("compacted", 2),
+                             ("fine_gravel", 2), ("dirt", 3), ("ground", 3), ("earth", 3), ("unpaved", 3),
+                             ("grass", 3), ("sand", 3), ("cobblestone", 0), ("", 0)):  # fmt: skip
+            self.assertEqual(roads.surface_id({"surface": surface}), sid, surface)
+        self.assertEqual(import_map.road_style_byte({"highway": "track", "surface": "dirt"}), 5 | (3 << 4))
+
+    def test_width_tag_beats_lanes_beats_class(self) -> None:
+        self.assertEqual(roads.road_width({"highway": "primary", "width": "11", "lanes": "2"}), (11.0, roads.SOURCE_TAG))
+        self.assertEqual(roads.road_width({"highway": "primary", "width": "9 m"}), (9.0, roads.SOURCE_TAG))
+        self.assertEqual(roads.road_width({"highway": "primary", "lanes": "2"}), (7.0, roads.SOURCE_LANES))
+        self.assertEqual(roads.road_width({"highway": "primary"}), (8.5, roads.SOURCE_CLASS))
+        self.assertEqual(roads.road_width({"highway": "motorway"}), (7.5, roads.SOURCE_CLASS))
+        self.assertEqual(roads.road_width({"highway": "track", "width": "junk"}), (3.0, roads.SOURCE_CLASS))
+        self.assertEqual(roads.road_width({"highway": "path", "width": "0.4"}), (1.5, roads.SOURCE_TAG), "clamped")
+        self.assertEqual(roads.road_width({"highway": "primary", "width": "80"}), (30.0, roads.SOURCE_TAG), "clamped")
+        self.assertEqual(roads.road_width({"highway": "primary", "lanes": "12"}), (30.0, roads.SOURCE_LANES))
+
+    def test_class_defaults_match_the_data_resource(self) -> None:
+        text = (REPO / "data" / "visuals" / "road_styles.tres").read_text(encoding="utf-8")
+        found = {}
+        for block in text.split("[sub_resource")[1:]:
+            fields = dict(line.split(" = ", 1) for line in block.splitlines() if " = " in line)
+            if "class_id" in fields:
+                found[int(fields["class_id"])] = float(fields["width_m"])
+        self.assertEqual(found, roads.CLASS_WIDTH_M)
+
+    def test_flags_layer_and_oneway(self) -> None:
+        features = self._build(
+            (10, [1, 2], {"highway": "primary", "bridge": "yes", "layer": "1"}),
+            (11, [2, 3], {"highway": "primary", "tunnel": "culvert", "bridge": "no"}),
+            (12, [3, 6], {"highway": "motorway", "oneway": "yes"}),
+            (13, [7, 6], {"highway": "motorway", "oneway": "-1"}),
+            (14, [7, 8], {"highway": "residential", "junction": "roundabout", "layer": "x"}),
+        )  # fmt: skip
+        by_id = {r["id"]: r for r in features["runs"]}
+        self.assertEqual((by_id[10]["flags"], by_id[10]["layer"]), (roads.FLAG_BRIDGE, 1))
+        self.assertEqual(by_id[11]["flags"], roads.FLAG_TUNNEL)
+        self.assertEqual(by_id[12]["flags"], roads.FLAG_ONEWAY)
+        self.assertEqual(by_id[13]["flags"], roads.FLAG_ONEWAY)
+        self.assertEqual(by_id[13]["points"][0][0], 200.0, "oneway=-1: points run along the traffic")
+        self.assertEqual(by_id[14]["flags"], roads.FLAG_ONEWAY)
+        self.assertEqual(by_id[14]["layer"], 0)
+
+    def test_output_frame_is_east_south_with_one_decimal(self) -> None:
+        run = self._build((10, [3, 4], {"highway": "track"}))["runs"][0]
+        self.assertEqual(run["points"], [(100.0, 0.0), (100.0, -60.0)])
+
+    def test_simplify_keeps_shared_nodes_and_ends(self) -> None:
+        a = (10, [1, 5, 3], {"highway": "primary"})  # node 5 is 0.04 m off the straight line: simplified away
+        self.assertEqual(len(self._build(a)["runs"][0]["points"]), 2)
+        b = (11, [5, 4], {"highway": "track"})  # ... but kept where another way ends on it (a junction)
+        points = self._build(a, b)["runs"][0]["points"]
+        self.assertEqual(points, [(0.0, 0.0), (50.0, -0.0), (100.0, 0.0)])
+
+    def test_same_input_twice_is_identical_and_order_free(self) -> None:
+        a = (10, [1, 2, 3], {"highway": "primary"})
+        b = (11, [3, 4], {"highway": "track", "surface": "dirt"})
+        self.assertEqual(self._build(a, b), self._build(a, b))
+        self.assertEqual(self._build(a, b), self._build(b, a))
+
+    def test_a_way_is_kept_once_across_tiles(self) -> None:
+        collector = roads.RoadCollector(lambda lat, lon: (lon, lat), lambda tags: True)
+        osm = self._osm((10, [1, 2, 3], {"highway": "primary"}))
+        collector.add(osm)
+        collector.add(osm)
+        self.assertEqual(len(collector.build()["runs"]), 1)
+
+    def test_rect_cut_and_chunk_runs_rebuild_the_way(self) -> None:
+        line = (10, [1, 2, 3, 6, 7, 8], {"highway": "primary"})
+        pts = [self.POINTS[n] for n in (1, 2, 3, 6, 7, 8)]
+        whole = self._build(line)["runs"][0]["points"]
+        self.assertEqual(len(whole), 2, "collinear middle nodes simplified away")
+        wiggle = (11, [1, 4, 3, 6, 7, 8], {"highway": "track"})
+        full = self._build(wiggle)
+        points = full["runs"][0]["points"]
+        self.assertEqual(len(points), 4, "the collinear tail simplified to one segment")
+        left = roads.chunk_features(full, (-10.0, -100.0, 150.0, 100.0))
+        right = roads.chunk_features(full, (150.0, -100.0, 500.0, 100.0))
+        self.assertEqual({r["id"] for r in left["runs"] + right["runs"]}, {11})
+        rebuilt = roads.join_runs(left["runs"] + right["runs"])[11]
+        self.assertEqual(rebuilt, points)
+        self.assertTrue(any(r["start"] > 0 for r in right["runs"]))
+        self.assertEqual(pts[0], (0.0, 0.0))
+
+    def test_a_way_outside_the_rect_is_dropped(self) -> None:
+        features = self._build((10, [1, 2, 3], {"highway": "primary"}), (11, [7, 8], {"highway": "track"}),
+                               rect=(-10.0, -100.0, 150.0, 100.0))  # fmt: skip
+        self.assertEqual([r["id"] for r in features["runs"]], [10])
+
+    def test_inject_adds_the_sub_resource(self) -> None:
+        features = self._build((10, [1, 2, 3], {"highway": "primary"}))
+        lines = ['[gd_resource type="Resource" script_class="X" load_steps=2 format=3]', "",
+                 '[ext_resource type="Script" path="res://x.gd" id="1_x"]', "", "[resource]", 'script = ExtResource("1_x")', ""]  # fmt: skip
+        roads.inject(lines, features)
+        text = "\n".join(lines)
+        self.assertIn("load_steps=4", text)
+        self.assertIn('roads = SubResource("roads_1")', text)
+        self.assertIn("run_way_ids = PackedInt64Array(10)", text)
+        before = list(lines)
+        roads.inject(lines, {"runs": []})
+        self.assertEqual(lines, before)
+
+
+class RoadTilesTest(unittest.TestCase):
+    """The rd1 road tiles of the tactical layer (TASK-202): the query, the cache, and what they feed."""
+
+    def test_query_asks_for_the_minor_classes_with_links(self) -> None:
+        query = import_map.roads_query(54.0, 22.0, 54.5, 22.5)
+        self.assertIn("54.00000,22.00000,54.50000,22.50000", query)
+        for highway in ("tertiary", "track", "path", "footway", "cycleway", "service", "residential"):
+            self.assertIn(highway, query)
+        self.assertNotIn("motorway", query)
+        self.assertIn("(_link)?", query)
+        self.assertIn("(._;>;);", query)
+
+    def test_tile_path_is_next_to_the_lu1_tiles(self) -> None:
+        cache = Path("/c")
+        self.assertEqual(import_map.roads_tile_path(cache, 54.0, 22.5, 0.5), cache / "osm" / "rd1_54.0000_22.5000_0.5000.json")
+
+    def test_offline_without_the_tiles_stops_with_a_message(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SystemExit) as raised:
+                import_map.roads_tile_paths(Path(tmp), 54.0, 22.0, 54.4, 22.4, True, 0.5)
+            self.assertIn("missing OSM roads tile", str(raised.exception))
+
+    def test_layer_roads_come_from_op1_and_rd1_once_each_and_the_links_ignore_rd1(self) -> None:
+        chunk = import_map.LAYER_CHUNK
+        import_map.LAYER_CHUNK = 16
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / "layer"
+                import_map.run(TacticalLayerTest.ARGS + ["--out=%s" % out])
+                text = "".join(f.read_text(encoding="utf-8") for f in sorted(out.glob("chunk_*.tres")))
+                # Hex links: the same planes as a layer imported without the rd1 tiles.
+                without = Path(tmp) / "without"
+                real = import_map.roads_tile_paths
+                import_map.roads_tile_paths = lambda *a, **k: []
+                try:
+                    import_map.run(TacticalLayerTest.ARGS + ["--out=%s" % without])
+                finally:
+                    import_map.roads_tile_paths = real
+                for f in sorted(out.glob("chunk_*.tres")):
+                    a = f.read_text(encoding="utf-8").split('data = PackedByteArray("')[1].split('")')[0]
+                    b = (without / f.name).read_text(encoding="utf-8").split('data = PackedByteArray("')[1].split('")')[0]
+                    self.assertEqual(a, b, f.name)
+        finally:
+            import_map.LAYER_CHUNK = chunk
+        ids = set()
+        for block in text.split("run_way_ids = PackedInt64Array(")[1:]:
+            ids |= {int(v) for v in block.split(")")[0].split(", ")}
+        self.assertTrue({9101, 9102, 9103, 140, 141} <= ids, ids)
+
+
+class RoadsInMapsTest(unittest.TestCase):
+    """The `roads` sub-resource of a map, a layer chunk, and the unchanged hex road links."""
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def test_sample_map_has_roads_and_the_old_link_rows(self) -> None:
+        text = SAMPLE_MAP.read_text(encoding="utf-8")
+        self.assertIn('roads = SubResource("roads_1")', text)
+        self.assertIn("run_way_ids = PackedInt64Array(9, 12)", text)
+        self.assertIn("\nroad_rows = PackedStringArray(", text)
+        self.assertNotIn("road_style", text)
+
+    def test_layer_chunks_carry_runs_with_their_start_index(self) -> None:
+        chunk = import_map.LAYER_CHUNK
+        import_map.LAYER_CHUNK = 16
+        try:
+            out = self.dir / "layer"
+            import_map.run(TacticalLayerTest.ARGS + ["--out=%s" % out])
+        finally:
+            import_map.LAYER_CHUNK = chunk
+        with_roads = [f for f in sorted(out.glob("chunk_*.tres")) if 'roads = SubResource("roads_1")' in f.read_text("utf-8")]
+        self.assertGreater(len(with_roads), 0)
+        self.assertNotIn("road_style", (out / "layer.tres").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

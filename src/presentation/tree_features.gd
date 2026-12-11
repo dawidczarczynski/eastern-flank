@@ -49,6 +49,13 @@ const COPSE_TREES := Vector2i(5, 30)
 const COPSE_REACH := 0.4
 ## Distance (metres) the trees keep from a road's carriageway and a river's bank.
 const ROAD_MARGIN_M := 0.4
+## Real roads (TASK-202, RoadRibbons): a roadside avenue stands this far (metres) beyond the
+## ribbon's outer verge edge (+ its own 0..2.4 m of scatter), and no tree stands closer than
+## ROAD_CROWN_MIN_M to it, so a crown never hangs over the carriageway.
+const ROAD_CROWN_CLEAR_M := 2.5
+const ROAD_CROWN_MIN_M := 2.0
+## Highest OSM class id (RoadStyles) that gets an avenue; 6 = path / footway / cycleway has none.
+const ROAD_AVENUE_MAX_CLASS := 5
 ## Highest wet-shore share (TerrainSurface.shore_at: 1 under the real water, 0 at the bank top) a
 ## tree may stand on: none in a river or lake, nor on the lower half of its bank.
 const MAX_SHORE := 0.5
@@ -109,7 +116,9 @@ static func stands_at(ctx: RefCounted, p_m: Vector2, clear: bool) -> bool:
 ## ROAD_SEGMENT_M pieces roadside_positions plants (one in ROAD_GROUP, one side, ROAD_OFFSET_M
 ## from the centre line), the piece's centre line moved to its side, a vertex every
 ## ROAD_SPACING_M.x. TreeLines (TASK-253b) plants them on the GPU.
-static func roadside_lines(line: PackedVector2Array, key: int) -> Array[PackedVector2Array]:
+static func roadside_lines(
+	line: PackedVector2Array, key: int, extra_m := 0.0
+) -> Array[PackedVector2Array]:
 	var result: Array[PackedVector2Array] = []
 	var cumulative := _cumulative(line)
 	if cumulative.is_empty():
@@ -123,7 +132,7 @@ static func roadside_lines(line: PackedVector2Array, key: int) -> Array[PackedVe
 		var t0 := s * ROAD_SEGMENT_M
 		var t1 := minf(total, t0 + ROAD_SEGMENT_M)
 		var side := 1.0 if _unit(key, s, 1, SALT_ROAD) < 0.5 else -1.0
-		var offset := lerpf(ROAD_OFFSET_M.x, ROAD_OFFSET_M.y, _unit(key, s, 2, SALT_ROAD))
+		var offset := extra_m + lerpf(ROAD_OFFSET_M.x, ROAD_OFFSET_M.y, _unit(key, s, 2, SALT_ROAD))
 		var piece := PackedVector2Array()
 		var steps := maxi(1, ceili((t1 - t0) / ROAD_SPACING_M.x))
 		for i in steps + 1:
@@ -139,7 +148,7 @@ static func roadside_lines(line: PackedVector2Array, key: int) -> Array[PackedVe
 ## on one side, 3.3..5.7 m from the centre line, a tree every 6..12 m. `area` (optional) keeps only
 ## the positions inside it.
 static func roadside_positions(
-	line: PackedVector2Array, key: int, area := Rect2()
+	line: PackedVector2Array, key: int, area := Rect2(), extra_m := 0.0
 ) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	var cumulative := _cumulative(line)
@@ -155,7 +164,7 @@ static func roadside_positions(
 		var t0 := s * ROAD_SEGMENT_M
 		var t1 := minf(total, t0 + ROAD_SEGMENT_M)
 		var side := 1.0 if _unit(key, s, 1, SALT_ROAD) < 0.5 else -1.0
-		var offset := lerpf(ROAD_OFFSET_M.x, ROAD_OFFSET_M.y, _unit(key, s, 2, SALT_ROAD))
+		var offset := extra_m + lerpf(ROAD_OFFSET_M.x, ROAD_OFFSET_M.y, _unit(key, s, 2, SALT_ROAD))
 		var t := t0 + _unit(key, s, 3, SALT_ROAD) * ROAD_SPACING_M.x
 		var i := 0
 		while t < t1:
@@ -356,8 +365,26 @@ static func _plan_osm(
 				_add(ctx, out, p, false, Vector2(0.26, 0.34), 0.0)
 
 
+## Extra offset in metres of the roadside avenue along road line `index` of the grid: 0 on the hex
+## ribbon, on real roads whatever puts it ROAD_CROWN_CLEAR_M beyond the ribbon's outer verge edge.
+## Whether road line `index` of the grid gets a roadside avenue: every line on the hex ribbon, on
+## real roads classes 1-5 (no avenues along paths, footways and cycleways).
+static func roadside_allowed(grid: HexGrid, index: int) -> bool:
+	var classes := FeatureRibbonPlanner.road_classes(grid)
+	return index >= classes.size() or classes[index] != ROAD_AVENUE_MAX_CLASS + 1
+
+
+static func roadside_extra_m(grid: HexGrid, index: int) -> float:
+	if not RoadRibbons.active(grid):
+		return 0.0
+	var halves := FeatureRibbonPlanner.half_widths(grid, FeatureRibbonPlanner.Kind.ROAD)
+	if index >= halves.size() or halves[index].is_empty():
+		return 0.0
+	return halves[index][0] * MapScale.metres_per_unit + ROAD_CROWN_CLEAR_M - ROAD_OFFSET_M.x
+
+
 static func _plan_roadside(ctx: _Context, out: Array[Dictionary]) -> void:
-	if not ctx.grid.has_links():
+	if not FeatureRibbonPlanner.has_features(ctx.grid):
 		return
 	var lines := FeatureRibbonPlanner.lines(ctx.grid, FeatureRibbonPlanner.Kind.ROAD)
 	var reach := ctx.area_m.grow(ROAD_OFFSET_M.y + 1.0)
@@ -365,7 +392,10 @@ static func _plan_roadside(ctx: _Context, out: Array[Dictionary]) -> void:
 		var line := Transform2D.IDENTITY.scaled(Vector2(ctx.metres, ctx.metres)) * lines[j]
 		if not TreeFeatureSet.bounds_of(line).grow(1.0).intersects(reach):
 			continue
-		for p in roadside_positions(line, j, ctx.area_m):
+		if not roadside_allowed(ctx.grid, j):
+			continue
+		var extra := roadside_extra_m(ctx.grid, j)
+		for p in roadside_positions(line, j, ctx.area_m, extra):
 			_add(ctx, out, p, false, Vector2(0.7, 1.0), 0.1)
 
 
@@ -512,11 +542,16 @@ static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool) -> float:
 ## Whether (x, z) lies off the carriageway of a road and off a river (a margin of 0.4 m): roadside
 ## trees may stand on the worn verge of the 10 m road ribbon, 3 m and more from its centre line.
 static func _off_ribbons(grid: HexGrid, x: float, z: float) -> bool:
-	if not grid.has_links():
+	if not FeatureRibbonPlanner.has_features(grid):
 		return true
 	var margin := ROAD_MARGIN_M / MapScale.metres_per_unit
 	var verge := FeatureRibbonPlanner.ROAD_VERGE_M / MapScale.metres_per_unit
-	if (
+	if RoadRibbons.active(grid):
+		# Real roads: no trunk within a crown radius of the ribbon (carriageway + verge).
+		var crown := ROAD_CROWN_MIN_M / MapScale.metres_per_unit
+		if FeatureRibbonPlanner.edge_distance(grid, FeatureRibbonPlanner.Kind.ROAD, x, z) < crown:
+			return false
+	elif (
 		FeatureRibbonPlanner.edge_distance(grid, FeatureRibbonPlanner.Kind.ROAD, x, z)
 		< margin - verge
 	):

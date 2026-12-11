@@ -151,11 +151,15 @@ static func build(
 			if features.row_bounds[i].grow(SAMPLE_M).intersects(area_m):
 				sources.append(features.rows[i])
 				kinds.append(Kind.ROW)
-	if grid.has_links():
+	if FeatureRibbonPlanner.has_features(grid):
 		var roads := FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.ROAD)
 		var to_m := Transform2D.IDENTITY.scaled(Vector2(m, m))
 		for j in roads.size():
-			for piece in TreeFeatures.roadside_lines(to_m * roads[j], j):
+			if not TreeFeatures.roadside_allowed(grid, j):
+				continue
+			for piece in TreeFeatures.roadside_lines(
+				to_m * roads[j], j, TreeFeatures.roadside_extra_m(grid, j)
+			):
 				sources.append(piece)
 				kinds.append(Kind.ROAD)
 	var cut: Array = []

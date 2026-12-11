@@ -63,7 +63,11 @@ static func profile(site: Dictionary, drape: Callable) -> Dictionary:
 	var half_span := MapScale.to_units(site["span_m"]) / 2.0
 	var end_a := centre - along * half_span
 	var end_b := centre + along * half_span
-	var road_lift := FeatureRibbonPlanner.lift(FeatureRibbonPlanner.Kind.ROAD)
+	var road_lift := (
+		MapScale.to_units(site["road_lift_m"])
+		if site.has("road_lift_m")
+		else FeatureRibbonPlanner.lift(FeatureRibbonPlanner.Kind.ROAD)
+	)
 	var river_lift := FeatureRibbonPlanner.lift(FeatureRibbonPlanner.Kind.RIVER)
 	var road: PackedVector3Array = drape.call(PackedVector2Array([end_a, end_b]), road_lift)
 	var ground: PackedVector3Array = drape.call(PackedVector2Array([end_a, end_b]), 0.0)

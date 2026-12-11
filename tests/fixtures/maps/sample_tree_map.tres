@@ -1,6 +1,20 @@
-[gd_resource type="Resource" script_class="ImportedMap" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ImportedMap" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/imported_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+run_way_ids = PackedInt64Array(9, 12)
+run_starts = PackedInt32Array(0, 0)
+run_sizes = PackedInt32Array(2, 2)
+run_classes = PackedInt32Array(3, 5)
+run_surfaces = PackedInt32Array(0, 0)
+run_widths = PackedFloat32Array(5.0, 3.0)
+run_width_sources = PackedByteArray(0, 0)
+run_flags = PackedInt32Array(0, 0)
+run_layers = PackedInt32Array(0, 0)
+run_points = PackedVector2Array(-222.9, 568.6, 1603.4, 519.5, 1325.9, -85.3, 1485.0, 968.0)
 
 [resource]
 script = ExtResource("1_map")
@@ -38,3 +52,4 @@ orchard_points = PackedInt32Array(1007, 202, 942, 203, 944, 259, 1009, 257)
 farmyard_rings = PackedInt32Array(2)
 farmyard_ring_sizes = PackedInt32Array(4, 4)
 farmyard_points = PackedInt32Array(1018, 591, 887, 594, 890, 706, 1021, 702, 967, 637, 967, 659, 941, 660, 941, 638)
+roads = SubResource("roads_1")

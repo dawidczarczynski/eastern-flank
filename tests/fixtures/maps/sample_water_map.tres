@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="ImportedMap" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="ImportedMap" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/imported_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
 [ext_resource type="Script" path="res://src/core/data/water_geometry.gd" id="2_water"]
 
 [sub_resource type="Resource" id="water_1"]
@@ -28,6 +29,19 @@ bridge_lengths = PackedFloat32Array(89.0, 89.0)
 ford_way_ids = PackedInt64Array(52, 51)
 ford_positions = PackedVector2Array(745.6, 175.3, 1126.1, 972.1)
 ford_lengths = PackedFloat32Array(66.8, 0.0)
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+run_way_ids = PackedInt64Array(41, 43, 51, 52)
+run_starts = PackedInt32Array(0, 0, 0, 0)
+run_sizes = PackedInt32Array(2, 2, 2, 2)
+run_classes = PackedInt32Array(3, 3, 5, 5)
+run_surfaces = PackedInt32Array(0, 0, 0, 0)
+run_widths = PackedFloat32Array(5.0, 5.0, 3.0, 3.0)
+run_width_sources = PackedByteArray(0, 0, 0, 0)
+run_flags = PackedInt32Array(1, 1, 0, 0)
+run_layers = PackedInt32Array(0, 0, 0, 0)
+run_points = PackedVector2Array(492.8, 482.6, 490.4, 393.6, 476.6, -118.1, 474.2, -207.1, 1127.4, 1022.2, 1124.7, 922.1, 746.5, 208.6, 744.7, 141.9)
 
 [resource]
 script = ExtResource("1_map")
@@ -57,3 +71,4 @@ land_cover_origin_northing = 6008015.637
 land_cover = PackedByteArray("eNrt1rEJACAMRUGr7D+yjbWgGDFyt8AD+QRbA4AbYlBRqV0BYP0ynzzOMeHFeWLtiWtU2ank/xN/q9jYWsX9A4BKOiOuBb8=")
 sources = "Elevation: Copernicus GLO-30 DEM, produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Land cover: (c) OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright). See data/maps/CREDITS."
 water = SubResource("water_1")
+roads = SubResource("roads_1")

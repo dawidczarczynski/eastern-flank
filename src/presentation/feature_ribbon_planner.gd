@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name FeatureRibbonPlanner
 extends RefCounted
 ## Pure geometry of the road and river ribbons (TASK-108). The per-tile link masks
@@ -104,7 +105,41 @@ static var _plan_cache: Dictionary = {}
 static var _index_grid := 0
 static var _index_version := -1
 static var _index_scale := 0.0
+static var _index_real_roads := false
+static var _features_grid := 0
+static var _features_links := -1
+static var _features_roads := -1
+static var _features_true := false
+static var _features_has := false
+static var _features_real := false
 static var _index: Dictionary = {}
+
+
+## Whether the map has any road or river to draw or keep clear of: hex links, or (`true` preset)
+## real road polylines (RoadRibbons).
+static func has_features(grid: HexGrid) -> bool:
+	_refresh_features(grid)
+	return _features_has
+
+
+## Recomputes `_features_has` / `_features_real` when the grid, its links or roads, the scale or
+## the preset changed: the per-candidate scatter paths (is_clear) only compare five numbers.
+static func _refresh_features(grid: HexGrid) -> void:
+	var id := grid.get_instance_id()
+	var true_size := VisualScale.is_true_size()
+	if (
+		id == _features_grid
+		and grid.links_version() == _features_links
+		and grid.roads_version() == _features_roads
+		and true_size == _features_true
+	):
+		return
+	_features_grid = id
+	_features_links = grid.links_version()
+	_features_roads = grid.roads_version()
+	_features_true = true_size
+	_features_real = RoadRibbons.active(grid)
+	_features_has = grid.has_links() or _features_real
 
 
 static func links(grid: HexGrid, c: Vector2i, kind: Kind) -> int:
@@ -171,6 +206,12 @@ static func max_half_width(kind: Kind, water_m: float = RIVER_WATER_M) -> float:
 ## at the end. Empty when the grid has no links of `kind`. Cached per grid and links_version.
 static func lines(grid: HexGrid, kind: Kind) -> Array[PackedVector2Array]:
 	return _plan(grid, kind)["lines"]
+
+
+## OSM class id (RoadStyles: 1 motorway ... 6 path) of every road line, parallel to `lines(grid,
+## ROAD)`; empty on the hex ribbon (no classes).
+static func road_classes(grid: HexGrid) -> PackedInt32Array:
+	return _plan(grid, Kind.ROAD).get("classes", PackedInt32Array())
 
 
 ## Half width of the whole ribbon (rivers: water + bank) at every centreline vertex, parallel to
@@ -284,7 +325,7 @@ static func bridge_span_m(water_m: float, sin_angle: float) -> float:
 ## width of the whole ribbon (the widest side). Empty without rivers. Pure, cached index.
 static func river_segments(grid: HexGrid, coord: Vector2i) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not grid.has_links():
+	if not has_features(grid):
 		return result
 	var entry: Array = (clearance_index(grid)[Kind.RIVER] as Dictionary).get(coord, _NO_ENTRY)
 	if entry.is_empty():
@@ -316,7 +357,7 @@ static func edge_distance(grid: HexGrid, kind: Kind, x: float, z: float) -> floa
 
 ## Whether any road or river comes near tile `coord` (is_clear can only say no there). Pure.
 static func has_ribbons(grid: HexGrid, coord: Vector2i) -> bool:
-	if not grid.has_links():
+	if not has_features(grid):
 		return false
 	var index := clearance_index(grid)
 	for kind: Kind in _KINDS:
@@ -328,7 +369,7 @@ static func has_ribbons(grid: HexGrid, coord: Vector2i) -> bool:
 ## Whether scatter (trees, rocks, bushes, grass) may stand at (x, z): farther than the local half
 ## width + CLEARANCE from every road and river ribbon. Always true on grids without links.
 static func is_clear(grid: HexGrid, x: float, z: float) -> bool:
-	if not grid.has_links():
+	if not has_features(grid):
 		return true
 	# Called per grass candidate: the edge_distance(kind) < clearance(kind) rule with one index
 	# and tile lookup, the segment distance inlined, squared, and an early exit.
@@ -362,7 +403,7 @@ static func is_clear(grid: HexGrid, x: float, z: float) -> bool:
 
 ## `items` (dictionaries with a Vector3 "position") without those on a ribbon (`is_clear`).
 static func without_ribbons(grid: HexGrid, items: Array) -> Array:
-	if not grid.has_links():
+	if not has_features(grid):
 		return items
 	var result: Array = []
 	for item: Dictionary in items:
@@ -373,7 +414,7 @@ static func without_ribbons(grid: HexGrid, items: Array) -> Array:
 
 
 static func _nearest(grid: HexGrid, kind: Kind, x: float, z: float, to_edge: bool) -> float:
-	if not grid.has_links():
+	if not has_features(grid):
 		return INF
 	var tiles: Dictionary = clearance_index(grid)[kind]
 	var coord := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
@@ -394,13 +435,16 @@ static func _nearest(grid: HexGrid, kind: Kind, x: float, z: float, to_edge: boo
 ## (as a zero-length segment) registered in the tile of its midpoint and that tile's neighbours
 ## (a point within reach of a piece is always in one of them); cached per grid and links_version.
 static func clearance_index(grid: HexGrid) -> Dictionary:
+	_refresh_features(grid)
 	if (
 		grid.get_instance_id() == _index_grid
 		and grid.links_version() == _index_version
 		and MapScale.metres_per_unit == _index_scale
+		and _features_real == _index_real_roads
 	):
 		return _index
 	_index = {}
+	_index_real_roads = _features_real
 	_index_scale = MapScale.metres_per_unit
 	_index_grid = grid.get_instance_id()
 	_index_version = grid.links_version()
@@ -454,8 +498,14 @@ static func _register(tiles: Dictionary, a: Vector2, b: Vector2, half: float, wa
 ## {lines, half_widths, discs} of `kind`, cached per grid instance and links_version.
 static func _plan(grid: HexGrid, kind: Kind) -> Dictionary:
 	var key := (
-		"%d_%d_%d_%f"
-		% [grid.get_instance_id(), grid.links_version(), kind, MapScale.metres_per_unit]
+		"%d_%d_%d_%f_%d"
+		% [
+			grid.get_instance_id(),
+			grid.links_version(),
+			kind,
+			MapScale.metres_per_unit,
+			1 if kind == Kind.ROAD and RoadRibbons.active(grid) else 0
+		]
 	)
 	if _plan_cache.has(key):
 		return _plan_cache[key]
@@ -467,6 +517,8 @@ static func _plan(grid: HexGrid, kind: Kind) -> Dictionary:
 
 
 static func _build_plan(grid: HexGrid, kind: Kind) -> Dictionary:
+	if kind == Kind.ROAD and RoadRibbons.active(grid):
+		return RoadRibbons.plan(grid)
 	var result_lines: Array[PackedVector2Array] = []
 	var result_widths: Array[PackedFloat32Array] = []
 	var result_discs := PackedVector3Array()

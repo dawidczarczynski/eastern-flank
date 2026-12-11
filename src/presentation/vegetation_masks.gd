@@ -169,7 +169,7 @@ static func make_base(
 
 static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
 	var inputs := {}
-	if grid != null and grid.has_links():
+	if grid != null and FeatureRibbonPlanner.has_features(grid):
 		for kind: FeatureRibbonPlanner.Kind in [
 			FeatureRibbonPlanner.Kind.ROAD, FeatureRibbonPlanner.Kind.RIVER
 		]:

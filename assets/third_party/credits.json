@@ -416,5 +416,22 @@
 			"audio/forest_birds/birds_10.wav"
 		],
 		"notes": "TASK-123. Ten bird clips (8 kHz mono), renamed Forest Birds N.wav -> birds_NN.wav; random one-shot chirps."
+	},
+	{
+		"id": "ground_asphalt",
+		"kind": "textures",
+		"title": "Asphalt 04",
+		"author": "Sergej Majboroda (photography), Jenelle van Heerden (processing) (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/asphalt_04",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-10",
+		"files": [
+			"textures/ground/asphalt/albedo.jpg",
+			"textures/ground/asphalt/normal_gl.jpg",
+			"textures/ground/asphalt/roughness.jpg",
+			"textures/ground/asphalt/ao.jpg",
+			"textures/ground/asphalt/height.jpg"
+		],
+		"notes": "TASK-202 asphalt road surface. 1k JPG, 4 x 4 m. Renamed from asphalt_04_{diff,nor_gl,rough,ao,disp}_1k.jpg."
 	}
 ]

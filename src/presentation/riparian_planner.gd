@@ -45,7 +45,7 @@ static func plan(
 ) -> Dictionary:
 	var trees: Array[Dictionary] = []
 	var shrubs: Array[Dictionary] = []
-	if not grid.has_links():
+	if not FeatureRibbonPlanner.has_features(grid):
 		return {"trees": trees, "edge_shrubs": shrubs}
 	var coords: Array[Vector2i] = (
 		ScatterPlanner.coords_near(grid, within) if within.has_area() else grid.coords()

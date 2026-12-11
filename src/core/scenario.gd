@@ -304,6 +304,9 @@ static func _build_map(map_id: StringName, seed_value: int, region := Rect2i()) 
 			cut.set_water_source(
 				func() -> WaterGeometry: return RegionWater.cut(layer, region, WATER_MARGIN_M)
 			)
+			cut.set_roads_source(
+				func() -> RoadGeometry: return RegionRoads.cut(layer, region, WATER_MARGIN_M)
+			)
 		return cut
 	var imported := ImportedMap.find(map_id)
 	return imported.to_grid() if imported != null else null

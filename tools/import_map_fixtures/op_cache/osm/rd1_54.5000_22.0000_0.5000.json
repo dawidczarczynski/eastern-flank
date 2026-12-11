@@ -1,0 +1,60 @@
+{
+ "elements": [
+  {
+   "id": 5055,
+   "lat": 54.53,
+   "lon": 22.45,
+   "type": "node"
+  },
+  {
+   "id": 5056,
+   "lat": 54.47,
+   "lon": 22.455,
+   "type": "node"
+  },
+  {
+   "id": 9001,
+   "lat": 54.505,
+   "lon": 22.44,
+   "type": "node"
+  },
+  {
+   "id": 9002,
+   "lat": 54.503,
+   "lon": 22.48,
+   "type": "node"
+  },
+  {
+   "id": 9003,
+   "lat": 54.5,
+   "lon": 22.52,
+   "type": "node"
+  },
+  {
+   "id": 141,
+   "nodes": [
+    5055,
+    5056
+   ],
+   "tags": {
+    "highway": "tertiary"
+   },
+   "type": "way"
+  },
+  {
+   "id": 9101,
+   "nodes": [
+    9001,
+    9002,
+    9003
+   ],
+   "tags": {
+    "highway": "track",
+    "surface": "dirt"
+   },
+   "type": "way"
+  }
+ ],
+ "generator": "synthetic fixture (tools/test_import_map.py)",
+ "version": 0.6
+}

@@ -35,7 +35,7 @@ func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
 				HexForestMaskSource._disc(
 					keep_off, size, Vector2(w.x, w.z), clearing, area, per_unit
 				)
-	if grid.has_links():
+	if FeatureRibbonPlanner.has_features(grid):
 		for kind: FeatureRibbonPlanner.Kind in [
 			FeatureRibbonPlanner.Kind.ROAD, FeatureRibbonPlanner.Kind.RIVER
 		]:

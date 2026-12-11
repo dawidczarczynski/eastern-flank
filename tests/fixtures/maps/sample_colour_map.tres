@@ -1,6 +1,20 @@
-[gd_resource type="Resource" script_class="ImportedMap" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ImportedMap" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/imported_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+run_way_ids = PackedInt64Array(9, 12)
+run_starts = PackedInt32Array(0, 0)
+run_sizes = PackedInt32Array(2, 2)
+run_classes = PackedInt32Array(3, 5)
+run_surfaces = PackedInt32Array(0, 0)
+run_widths = PackedFloat32Array(5.0, 3.0)
+run_width_sources = PackedByteArray(0, 0)
+run_flags = PackedInt32Array(0, 0)
+run_layers = PackedInt32Array(0, 0)
+run_points = PackedVector2Array(-222.9, 568.6, 1603.4, 519.5, 1325.9, -85.3, 1485.0, 968.0)
 
 [resource]
 script = ExtResource("1_map")
@@ -36,3 +50,4 @@ colour_origin_easting = 623132.000
 colour_origin_northing = 6008013.338
 colour_sources = "Imagery: Contains modified Copernicus Sentinel data 2024 (Sentinel-2 L2A, ESA / European Union, Copernicus Sentinel data terms), from the Sentinel-2 Cloud-Optimized GeoTIFFs on AWS (registry.opendata.aws/sentinel-2-l2a-cogs); scenes S2_FIXTURE_A, S2_FIXTURE_B"
 colour_jpg = PackedByteArray("/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx4BBQUFBwYHDggIDh4UERQeHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHv/AABEIAHQAowMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APKqKKK8Q8kKKKKAHwf6+P8A3h/OtWsqD/Xx/wC8P51q1SNaexf8P/8AIXg/4F/6Ca6yuT8P/wDIXg/4F/6Ca6ymddLYKKKKDQKKKKACtXQP+W//AAH+tZVaugf8t/8AgP8AWqjuaU/iRq0UUVodIUUUUAFFFFABRRRQB4FRU32Wf+5+oo+yz/3P1Fc1j5/lfYhoqb7LP/c/UUfZZ/7n6iiwcr7DIP8AXx/7w/nWrWfFbzLKjFOAwJ5FaFUjWmrF/wAP/wDIXg/4F/6Ca6yuT8P/APIXg/4F/wCgmuspnVS2Ciiig0CiiigArV0D/lv/AMB/rWVWroH/AC3/AOA/1qo7mlP4katFFFaHSFFFFABRRRQAUUUUAeNUUUVieOFFFFABRRRQBf8AD/8AyF4P+Bf+gmusrk/D/wDyF4P+Bf8AoJrrKDelsFFFFBoFFFFABWroH/Lf/gP9ayq1dA/5b/8AAf61UdzSn8SNWiiitDpCiiigAooooAKKKKAPGqKKKxPHCiiigAooooAv+H/+QvB/wL/0E11lcn4f/wCQvB/wL/0E11lBvS2Ciiig0CiiigArV0D/AJb/APAf61lVq6B/y3/4D/WqjuaU/iRq0UUVodIUUUUAFFFFABRRRQB41RRRWJ44UUUUAFFFFAF/w/8A8heD/gX/AKCa6yuT8P8A/IXg/wCBf+gmusoN6WwUUUUGgUUUUAFaugf8t/8AgP8AWsqtXQP+W/8AwH+tVHc0p/EjVooorQ6QooooAKKKKACiiigDxqiiisTxwooooAKKKKAL/h//AJC8H/Av/QTXWVyfh/8A5C8H/Av/AEE11lBvS2Ciiig0CiiigArV0D/lv/wH+tZVaugf8t/+A/1qo7mlP4katFFFaHSFFFFABRRRQAUUUUAeNUUUVieOFFFFABRRRQA+C9/s+4juvK83aSNu7HUEdav/APCX/wDUO/8AI3/2NYmo/wCoH+9/Q1QqWyHUlF2TOq/4S/8A6h3/AJG/+xo/4S//AKh3/kb/AOxrlaKLsXt59zqv+Ev/AOod/wCRv/saP+Ev/wCod/5G/wDsa5Wii7D28+51X/CX/wDUO/8AI3/2NdF4E8Qf2nqM9n9k8r9z5m7zN3QgYxgf3v0rzOuv+FH/ACMVx/16N/6GlOL1NaFabqJNnp1FFFbnrhRRRQAUUUUAFFFFAHjVFFFYnjhRRRQAUUUUAVtR/wBQP97+hqhV/Uf9QP8Ae/oaoVLMam4UUUUiAooooAK6/wCFH/IxXH/Xo3/oaVyFdf8ACj/kYrj/AK9G/wDQ0qo7m2H/AIsT06iiitz2wooooAKKKKACiiigD//Z")
+roads = SubResource("roads_1")

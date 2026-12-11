@@ -174,7 +174,7 @@ static func _filtered(plan: Dictionary, grid: HexGrid, parcels: ParcelMap) -> Di
 					kept.append(item)
 			plan[key] = kept
 	# Nothing grows on roads and rivers (filtered afterwards, so the streams above are unchanged).
-	if grid.has_links():
+	if FeatureRibbonPlanner.has_features(grid):
 		for key: String in plan:
 			var kept: Array[Dictionary] = []
 			kept.assign(FeatureRibbonPlanner.without_ribbons(grid, plan[key]))
@@ -949,7 +949,7 @@ static func plan_hedges(
 						shrubs.append(tree)
 	if real_hedges:
 		_plan_parcel_hedges(surface, parcels, area, within, trees, shrubs)
-	if grid.has_links():
+	if FeatureRibbonPlanner.has_features(grid):
 		var kept_trees: Array[Dictionary] = []
 		kept_trees.assign(FeatureRibbonPlanner.without_ribbons(grid, trees))
 		var kept_shrubs: Array[Dictionary] = []

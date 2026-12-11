@@ -438,7 +438,7 @@ static func is_reed(
 			return true
 	if terrain == Terrain.Type.URBAN or float(meadow["bank_reeds"]) <= 0.0:
 		return false
-	if not grid.has_links():
+	if not FeatureRibbonPlanner.has_features(grid):
 		return false
 	var edge := FeatureRibbonPlanner.edge_distance(grid, FeatureRibbonPlanner.Kind.RIVER, x, z)
 	return (

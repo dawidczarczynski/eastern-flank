@@ -38,17 +38,19 @@ static func add_to(
 	crest := true,
 	water: WaterTerrain = null
 ) -> void:
+	var sites := (
+		WaterBridges.sites(grid, water) if water != null else FeatureRibbonPlanner.bridges(grid)
+	)
 	for kind: FeatureRibbonPlanner.Kind in FeatureRibbonPlanner.Kind.values():
 		if water != null and kind == FeatureRibbonPlanner.Kind.RIVER:
 			continue
-		var ribbon := build(grid, kind, drape, ground, quality.get("river_flow", true), crest)
+		var ribbon := build(
+			grid, kind, drape, ground, quality.get("river_flow", true), crest, sites
+		)
 		if ribbon != null:
 			parent.add_child(ribbon)
 	if water != null:
 		parent.add_child(WaterSurfaces.build(water, quality))
-	var sites := (
-		WaterBridges.sites(grid, water) if water != null else FeatureRibbonPlanner.bridges(grid)
-	)
 	var bridges := Bridges.build(sites, drape, quality.get("shadows", true))
 	if bridges != null:
 		parent.add_child(bridges)
@@ -63,8 +65,11 @@ static func build(
 	drape: Callable,
 	ground: ShaderMaterial = null,
 	river_flow := true,
-	crest := true
+	crest := true,
+	bridge_sites: Array[Dictionary] = []
 ) -> MeshInstance3D:
+	if kind == FeatureRibbonPlanner.Kind.ROAD and RoadRibbons.active(grid):
+		return _build_real_roads(grid, drape, ground, bridge_sites)
 	var indexed := FeatureRibbonPlanner.mesh(grid, kind)
 	var points: PackedVector2Array = indexed["points"]
 	if points.is_empty():
@@ -127,6 +132,76 @@ static func build(
 	instance.mesh = mesh
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return instance
+
+
+## The road ribbon of a map with real road polylines on the `true` preset (RoadRibbons): the same
+## one `Roads` node and material approach, with the extra per-vertex data in UV / CUSTOM0 /
+## CUSTOM1 and the per-class lift added to the drape.
+static func _build_real_roads(
+	grid: HexGrid, drape: Callable, ground: ShaderMaterial, bridge_sites: Array[Dictionary]
+) -> MeshInstance3D:
+	var data := RoadRibbons.mesh(grid, bridge_sites)
+	var points: PackedVector2Array = data["points"]
+	if points.is_empty():
+		return null
+	var vertices: PackedVector3Array = drape.call(points, 0.0)
+	var lifts: PackedFloat32Array = data["lift"]
+	var normals := PackedVector3Array()
+	normals.resize(vertices.size())
+	normals.fill(Vector3.UP)
+	for i in vertices.size():
+		vertices[i].y += lifts[i]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = data["indices"]
+	arrays[Mesh.ARRAY_TEX_UV] = data["uv"]
+	arrays[Mesh.ARRAY_CUSTOM0] = data["custom0"]
+	arrays[Mesh.ARRAY_CUSTOM1] = data["custom1"]
+	var format := (
+		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+	mesh.surface_set_material(
+		0,
+		real_road_material(ground) if ground != null else material(FeatureRibbonPlanner.Kind.ROAD)
+	)
+	var instance := MeshInstance3D.new()
+	instance.name = "Roads"
+	instance.mesh = mesh
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
+
+
+## The road shader in its real-road mode (RoadRibbons data): ground textures as `road_material`,
+## surface colours, marking and rut numbers from data/visuals/road_styles.tres.
+static func real_road_material(ground: ShaderMaterial) -> ShaderMaterial:
+	var result := road_material(ground)
+	var styles := RoadRibbons.styles()
+	result.set_shader_parameter(&"real_roads", true)
+	result.set_shader_parameter(&"units_per_m", MapScale.to_units(1.0))
+	var colours := PackedVector3Array()
+	for surface in 4:
+		var c := styles.surface_colour(surface)
+		colours.append(Vector3(c.r, c.g, c.b))
+	result.set_shader_parameter(&"surface_colour", colours)
+	result.set_shader_parameter(&"dash_m", styles.dash_m)
+	result.set_shader_parameter(&"gap_m", styles.gap_m)
+	result.set_shader_parameter(&"rut_offset", styles.rut_offset)
+	result.set_shader_parameter(&"grassy_centre_m", styles.grassy_centre_m)
+	var asphalt := RoadAsphalt.texture()
+	if asphalt != null:
+		result.set_shader_parameter(&"asphalt_on", true)
+		result.set_shader_parameter(&"asphalt_albedo", asphalt)
+		result.set_shader_parameter(&"asphalt_roughness", RoadAsphalt.roughness_texture())
+		result.set_shader_parameter(&"asphalt_repeat", MapScale.to_units(RoadAsphalt.REPEAT_M))
+		var mean := RoadAsphalt.mean_linear()
+		result.set_shader_parameter(&"asphalt_mean", Vector3(mean.r, mean.g, mean.b))
+		result.set_shader_parameter(&"asphalt_fade", TerrainGround.SCALE_FADE)
+	return result
 
 
 ## The flat mesh (`points`, triangle `indices`) draped by `drape` at `lift`, every point raised

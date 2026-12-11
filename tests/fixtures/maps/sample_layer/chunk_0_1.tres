@@ -1,6 +1,20 @@
-[gd_resource type="Resource" script_class="TacticalChunk" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="TacticalChunk" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/tactical_chunk.gd" id="1_chunk"]
+[ext_resource type="Script" path="res://src/core/data/road_geometry.gd" id="3_roads"]
+
+[sub_resource type="Resource" id="roads_1"]
+script = ExtResource("3_roads")
+run_way_ids = PackedInt64Array(140, 141, 9102)
+run_starts = PackedInt32Array(0, 0, 0)
+run_sizes = PackedInt32Array(2, 2, 2)
+run_classes = PackedInt32Array(2, 3, 5)
+run_surfaces = PackedInt32Array(0, 0, 0)
+run_widths = PackedFloat32Array(8.5, 5.0, 4.0)
+run_width_sources = PackedByteArray(0, 0, 1)
+run_flags = PackedInt32Array(0, 0, 0)
+run_layers = PackedInt32Array(0, 0, 1)
+run_points = PackedVector2Array(-2011.2, 4391.0, 4465.0, 4202.0, 1131.2, -347.4, 1592.7, 6321.4, 2541.5, 5188.6, 4473.3, 4591.4)
 
 [resource]
 script = ExtResource("1_chunk")
@@ -19,3 +33,4 @@ colour_row = 87
 colour_width = 101
 colour_height = 67
 colour_jpg = PackedByteArray("/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx4BBQUFBwYHDggIDh4UERQeHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHv/AABEIAEMAZQMBIgACEQEDEQH/xAAfAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgv/xAC1EAACAQMDAgQDBQUEBAAAAX0BAgMABBEFEiExQQYTUWEHInEUMoGRoQgjQrHBFVLR8CQzYnKCCQoWFxgZGiUmJygpKjQ1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4eLj5OXm5+jp6vHy8/T19vf4+fr/xAAfAQADAQEBAQEBAQEBAAAAAAAAAQIDBAUGBwgJCgv/xAC1EQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/AOIUU9RSKKkArgbPlIMAKeBQBTwKhs64MAKcBQBTwKhs6IsQCnAUoFOAqGzoixAKcBSgU4CpbNosQCnAUoFOAqWzaLGgUuPanAUYpXNLmMoqQCkUVIorrbPkIMAKeBQBTwKhs6oMQCngUAU4CobOmLACnAUoFOAqGzeLEApwFKBTgKls3ixAKcBSgUoFS2bRYgFGKfijHtSuaXMZRT1FIoqQCuts+QgxQKcBQBTwKzbOuDACnAUoFOAqWzoiwApwFAFOAqGzoiwApwFAFOAqWzaLEApwFKBSgVLZtFhijHtTsUYqbmlzGUVIopqipFFdjZ8hBigU8CkAp4FQ2dcGAFOApQKcBUNnTFgBTgKAKcBUNm8WAFOAoApwFS2bxYgFOApQKcBUtm0WIBRinYoxSuaXMZaeKYtPFdjPkYEi04U1acKzZ1QHinCminCpZ0xHilFIOtOFQzeIopwpBSipZvEcKdTadUs2iKKWkpaRof/Z")
+roads = SubResource("roads_1")

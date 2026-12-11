@@ -18,6 +18,9 @@ extends Resource
 ## + `colour_height` - 1 of the whole raster (TacticalLayer.colour_*). Each window also holds the
 ## first pixel column / row of its east / south neighbour, so a bilinear sample needs one window.
 ## Empty in layers imported without colour.
+## `roads` (TASK-202) is the real road geometry that touches this chunk (RoadGeometry: runs of
+## OSM way points with class, surface, width and flags, each with its start index in the whole
+## way); null in layers imported before roads and in chunks without roads.
 ## `water` (TASK-223b, ADR 0034) is the real water geometry that touches this chunk (WaterGeometry:
 ## reach runs, polygons, and the bridges and fords inside it); null in layers imported without
 ## `--water` and in chunks without water.
@@ -43,6 +46,7 @@ const PLANES := 5
 @export var colour_height: int
 @export var colour_jpg: PackedByteArray
 @export var water: WaterGeometry
+@export var roads: RoadGeometry
 
 
 ## The decoded planes (PLANES * width * height bytes); empty when `data` is malformed.

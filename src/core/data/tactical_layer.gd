@@ -334,6 +334,17 @@ func water_chunk(key: Vector2i) -> WaterGeometry:
 	return chunk.water if chunk != null else null
 
 
+## The real road geometry (TASK-202) of chunk `key` (loaded on first use), in the layer's frame
+## (metres from the centre of tile (0, 0)); null for a chunk without roads, an old layer or an
+## unknown key. `RegionRoads.cut` gathers the roads of a cut.
+func roads_chunk(key: Vector2i) -> RoadGeometry:
+	if chunk_size <= 0:
+		return null
+	_planes_at(Vector2i(key.x * chunk_size, key.y * chunk_size))
+	var chunk: TacticalChunk = _chunks.get(key)
+	return chunk.roads if chunk != null else null
+
+
 ## Adds the chunk `key` of a layer built in memory (tests, hand-made layers) with its cover
 ## window; its hex planes stay those of `from_grid`.
 func add_cover_chunk(key: Vector2i, chunk: TacticalChunk) -> void:

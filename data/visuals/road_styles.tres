@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="RoadStyles" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/road_styles.gd" id="1_styles"]
+[ext_resource type="Script" path="res://src/core/data/road_class_style.gd" id="2_class"]
+
+[sub_resource type="Resource" id="Resource_default"]
+script = ExtResource("2_class")
+class_id = 0
+display_name = "Default (today's gravel road)"
+width_m = 5.0
+default_surface = 2
+
+[sub_resource type="Resource" id="Resource_trunk"]
+script = ExtResource("2_class")
+class_id = 1
+display_name = "Motorway / trunk carriageway"
+width_m = 7.5
+default_surface = 1
+verge_m = 1.5
+marking = 3
+
+[sub_resource type="Resource" id="Resource_primary"]
+script = ExtResource("2_class")
+class_id = 2
+display_name = "Primary"
+width_m = 8.5
+default_surface = 1
+verge_m = 1.5
+marking = 2
+
+[sub_resource type="Resource" id="Resource_secondary"]
+script = ExtResource("2_class")
+class_id = 3
+display_name = "Secondary / tertiary"
+width_m = 5.0
+default_surface = 1
+verge_m = 1.5
+marking = 1
+
+[sub_resource type="Resource" id="Resource_residential"]
+script = ExtResource("2_class")
+class_id = 4
+display_name = "Residential / unclassified"
+width_m = 4.5
+default_surface = 1
+verge_m = 1.5
+
+[sub_resource type="Resource" id="Resource_track"]
+script = ExtResource("2_class")
+class_id = 5
+display_name = "Service / track"
+width_m = 3.0
+default_surface = 2
+verge_m = 1.0
+ruts_on_dirt = true
+
+[sub_resource type="Resource" id="Resource_path"]
+script = ExtResource("2_class")
+class_id = 6
+display_name = "Path / footway / cycleway"
+width_m = 1.5
+default_surface = 3
+verge_m = 1.0
+ruts_on_dirt = false
+
+[resource]
+script = ExtResource("1_styles")
+classes = Array[ExtResource("2_class")]([SubResource("Resource_default"), SubResource("Resource_trunk"), SubResource("Resource_primary"), SubResource("Resource_secondary"), SubResource("Resource_residential"), SubResource("Resource_track"), SubResource("Resource_path")])
+surface_colours = PackedColorArray(0.5, 0.5, 0.5, 1, 0.135, 0.14, 0.15, 1, 0.52, 0.38, 0.2, 1, 0.36, 0.24, 0.12, 1)
