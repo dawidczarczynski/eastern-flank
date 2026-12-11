@@ -101,7 +101,7 @@ func test_the_layer_is_shipped_and_credited() -> void:
 	assert_eq(layer.crs, theatre.crs)
 	var chunks := 0
 	for file in DirAccess.get_files_at("res://data/maps/suwalki_tactical"):
-		if file.begins_with("chunk_") and file.ends_with(".tres"):
+		if file.begins_with("chunk_") and file.ends_with(".res"):
 			chunks += 1
 	var per_row := ceili(float(layer.width) / layer.chunk_size)
 	assert_eq(chunks, per_row * ceili(float(layer.height) / layer.chunk_size))

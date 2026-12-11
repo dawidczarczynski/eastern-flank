@@ -29,6 +29,19 @@ const FLAG_BRIDGE := 1
 const FLAG_TUNNEL := 2
 const FLAG_ONEWAY := 4
 const PACK_MAGIC := "RGZ1"
+## The run arrays `packed` fills.
+const PACKED_FIELDS: Array[StringName] = [
+	&"run_way_ids",
+	&"run_starts",
+	&"run_sizes",
+	&"run_classes",
+	&"run_surfaces",
+	&"run_widths",
+	&"run_width_sources",
+	&"run_flags",
+	&"run_layers",
+	&"run_points",
+]
 
 @export var run_way_ids: PackedInt64Array
 @export var run_starts: PackedInt32Array
@@ -45,6 +58,13 @@ const PACK_MAGIC := "RGZ1"
 	set(value):
 		packed = value
 		_unpack(value)
+
+
+## With `packed` set, the arrays it fills are not saved again (a binary .res of the chunk would
+## otherwise carry them unpacked next to `packed`).
+func _validate_property(property: Dictionary) -> void:
+	if not packed.is_empty() and StringName(property["name"]) in PACKED_FIELDS:
+		property["usage"] = property["usage"] & ~PROPERTY_USAGE_STORAGE
 
 
 func has_data() -> bool:

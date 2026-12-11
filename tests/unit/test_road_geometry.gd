@@ -52,6 +52,29 @@ func test_a_broken_packed_block_leaves_no_runs() -> void:
 	assert_eq(roads.problem(), "")
 
 
+func test_a_packed_block_is_the_only_thing_saved_and_loads_back_equal() -> void:
+	var roads := RoadGeometry.new()
+	roads.packed = Marshalls.base64_to_raw(PACKED_TWO_RUNS)
+	for info: Dictionary in roads.get_property_list():
+		if StringName(info["name"]) in RoadGeometry.PACKED_FIELDS:
+			assert_eq(info["usage"] & PROPERTY_USAGE_STORAGE, 0, "%s not saved" % info["name"])
+	var path := "user://test_packed_roads.res"
+	assert_eq(ResourceSaver.save(roads, path), OK)
+	var back := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as RoadGeometry
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	assert_eq(back.run_points, roads.run_points)
+	assert_eq(back.run_classes, roads.run_classes)
+	assert_eq(back.run_layers, roads.run_layers)
+
+
+func test_unpacked_runs_are_saved_as_arrays() -> void:
+	var roads := RoadGeometry.new()
+	roads.run_points = PackedVector2Array([Vector2(1.0, 2.0)])
+	for info: Dictionary in roads.get_property_list():
+		if info["name"] == "run_points":
+			assert_true(info["usage"] & PROPERTY_USAGE_STORAGE != 0)
+
+
 func test_the_sample_map_loads_with_consistent_arrays() -> void:
 	var map := load(SAMPLE_MAP) as ImportedMap
 	assert_eq(map.problem(), "")

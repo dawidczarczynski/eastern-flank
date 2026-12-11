@@ -35,6 +35,15 @@ enum BridgeKind { ROAD = 0, RAIL = 1 }
 
 const FLAG_INTERMITTENT := 1
 const PACK_MAGIC := "WGZ1"
+## The vertex arrays `packed` fills.
+const PACKED_FIELDS: Array[StringName] = [
+	&"reach_sizes",
+	&"reach_points",
+	&"reach_widths",
+	&"reach_width_sources",
+	&"ring_sizes",
+	&"ring_points",
+]
 
 @export var reach_ids: PackedInt32Array
 @export var reach_starts: PackedInt32Array
@@ -67,6 +76,13 @@ const PACK_MAGIC := "WGZ1"
 	set(value):
 		packed = value
 		_unpack(value)
+
+
+## With `packed` set, the arrays it fills are not saved again (a binary .res of the chunk would
+## otherwise carry them unpacked next to `packed`).
+func _validate_property(property: Dictionary) -> void:
+	if not packed.is_empty() and StringName(property["name"]) in PACKED_FIELDS:
+		property["usage"] = property["usage"] & ~PROPERTY_USAGE_STORAGE
 
 
 func has_data() -> bool:

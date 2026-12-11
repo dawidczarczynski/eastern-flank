@@ -2197,9 +2197,9 @@ def chunk_rect(layout: HexLayout, cx: int, cy: int, w: int, h: int) -> Tuple[flo
 def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, zone: int, result: dict,
                 bbox: Tuple[float, float, float, float], settings: Settings, sources: str) -> int:  # fmt: skip
     """`<out_dir>/layer.tres` (TacticalLayer) and one `chunk_<cx>_<cy>.tres` (TacticalChunk) per LAYER_CHUNK square;
-    old chunk files are removed first. Returns the total size in bytes."""
+    old chunk files (.tres and the binary .res of tools/layer_to_res.sh) are removed first. Returns the total size in bytes."""
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in out_dir.glob("chunk_*.tres"):
+    for old in [*out_dir.glob("chunk_*.tres"), *out_dir.glob("chunk_*.res")]:
         old.unlink()
     lines = [
         '[gd_resource type="Resource" script_class="TacticalLayer" load_steps=2 format=3]',

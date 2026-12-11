@@ -1,11 +1,11 @@
 class_name TacticalChunk
 extends Resource
 ## One square of a TacticalLayer (TASK-094b, ADR 0018 "Tactical layer"): data/maps/<layer>/
-## chunk_<cx>_<cy>.tres, written by tools/import_map.py --profile=layer. `data` is zlib (Godot
-## COMPRESSION_DEFLATE) of five planes of `width` x `height` bytes each, row-major, row 0 north:
-## terrain (Terrain.Type), road link mask, river link mask (bit i = towards Hex.DIRECTIONS[i]),
-## then the DEM height as uint16 (TacticalLayer.elevation_offset_m / elevation_step_m) low bytes
-## and high bytes.
+## chunk_<cx>_<cy>.res (binary, tools/layer_to_res.sh) or .tres, written by tools/import_map.py
+## --profile=layer. `data` is zlib (Godot COMPRESSION_DEFLATE) of five planes of `width` x
+## `height` bytes each, row-major, row 0 north: terrain (Terrain.Type), road link mask, river
+## link mask (bit i = towards Hex.DIRECTIONS[i]), then the DEM height as uint16
+## (TacticalLayer.elevation_offset_m / elevation_step_m) low bytes and high bytes.
 ## `cover` (TASK-108g, ADR 0028) is zlib of this chunk's window of the layer's land-cover raster:
 ## cells `cover_column` .. + `cover_width` - 1 x north rows `cover_row` .. + `cover_height` - 1
 ## of the whole raster, one LandCover.Kind byte each, row-major, row 0 north. The windows of all

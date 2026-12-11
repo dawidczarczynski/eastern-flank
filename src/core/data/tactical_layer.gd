@@ -2,10 +2,11 @@ class_name TacticalLayer
 extends Resource
 ## The tactical (250 m hex) terrain of a whole theatre, imported once and cut on demand for a
 ## contact battle (TASK-094b, ADR 0018 "Tactical layer"): data/maps/<id>/layer.tres plus one
-## TacticalChunk per `chunk_size` square (chunk_<cx>_<cy>.tres), written by
-## tools/import_map.py --profile=layer. Rectangular offset layout like ImportedMap (row 0 north,
-## odd rows shifted east); geo-reference as ImportedMap: tile (0, 0) at (`origin_easting`,
-## `origin_northing`) of `crs`, world x east, world z south, one world unit =
+## TacticalChunk per `chunk_size` square (chunk_<cx>_<cy>.res, binary: tools/layer_to_res.sh
+## converts the text chunk_<cx>_<cy>.tres that tools/import_map.py --profile=layer writes; a
+## .tres chunk still loads when there is no .res). Rectangular offset layout like ImportedMap
+## (row 0 north, odd rows shifted east); geo-reference as ImportedMap: tile (0, 0) at
+## (`origin_easting`, `origin_northing`) of `crs`, world x east, world z south, one world unit =
 ## hex_spacing_m / sqrt 3.
 ## Chunks load lazily and stay decoded in this instance (`region_grid` reads only the chunks a
 ## region touches).
@@ -295,6 +296,15 @@ func _index_in_chunk(tile: Vector2i) -> int:
 	return (tile.y % chunk_size) * size.x + tile.x % chunk_size
 
 
+## File of chunk `key` in `folder`: the binary chunk_<cx>_<cy>.res, else the text .tres, else "".
+static func chunk_path(folder: String, key: Vector2i) -> String:
+	for extension: String in [".res", ".tres"]:
+		var path := "%schunk_%d_%d%s" % [folder, key.x, key.y, extension]
+		if ResourceLoader.exists(path):
+			return path
+	return ""
+
+
 ## Decoded planes of the chunk holding `tile` (loaded on first use); empty off the layer or when
 ## the chunk file is missing or malformed.
 func _planes_at(tile: Vector2i) -> PackedByteArray:
@@ -304,8 +314,8 @@ func _planes_at(tile: Vector2i) -> PackedByteArray:
 	if _planes.has(key):
 		return _planes[key]
 	var planes := PackedByteArray()
-	var path := "%schunk_%d_%d.tres" % [_folder, key.x, key.y]
-	if _folder != "" and ResourceLoader.exists(path):
+	var path := chunk_path(_folder, key)
+	if _folder != "" and path != "":
 		var chunk := load(path) as TacticalChunk
 		var expected := Vector2i(
 			mini(chunk_size, width - key.x * chunk_size),

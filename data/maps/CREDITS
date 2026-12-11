@@ -116,7 +116,7 @@ and the DEM) and 2026-11-07 (the last 6 OSM tiles, 55.0-55.5 N 23.0-26.0 E):
   river, so 275 reaches (8174 km) of 15 km and more, 177 polygons, 209 bridges, 138 fords; hex data unchanged)
   (a re-download gets today's OpenStreetMap, so the result may differ from the committed file)
 
-suwalki_tactical/ (layer.tres + chunk_<cx>_<cy>.tres) - the tactical layer of the whole
+suwalki_tactical/ (layer.tres + chunk_<cx>_<cy>.res) - the tactical layer of the whole
 suwalki_theatre area (TASK-094b): 1370x1288 hexes of 250 m, UTM 34N, centre 54.20 N 22.888 E (the
 theatre's centre), in 128 x 128 chunks; contact battles are cut out of it. Made from the same
 cached inputs as suwalki_theatre.tres (the 72 operational OSM tiles "op1_*" - forest, water,
@@ -166,6 +166,10 @@ meadows, grass, grassland, heath, scrub - for the fields terrain). Imported 2026
   re-imported offline in 50 min: 853173 runs of 853140 ways, 246860 km (per class 1: 11038,
   2: 17590, 3: 44638, 4: 119294, 5: 459744, 6: 200869), 190.6 MB; hex, cover, colour and water
   planes of all 121 chunks byte-identical to before.)
+  (binary chunks since 2026-12-11: the importer writes text chunk_<cx>_<cy>.tres, then
+    tools/layer_to_res.sh data/maps/suwalki_tactical
+  turns them into chunk_<cx>_<cy>.res (each read back and compared before the .tres is removed);
+  84.9 MB of .tres became 63.7 MB of .res, same data)
   (the committed layer was built with --offline added, after the lu1 tiles were downloaded;
   a re-download gets today's OpenStreetMap, so the result may differ from the committed files)
 

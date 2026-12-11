@@ -54,6 +54,21 @@ func test_a_broken_packed_block_fills_nothing() -> void:
 	assert_true(water.reach_points.is_empty() and water.ring_points.is_empty())
 
 
+func test_a_packed_block_is_the_only_thing_saved_and_loads_back_equal() -> void:
+	var water := WaterGeometry.new()
+	water.packed = Marshalls.base64_to_raw(PACKED)
+	for info: Dictionary in water.get_property_list():
+		if StringName(info["name"]) in WaterGeometry.PACKED_FIELDS:
+			assert_eq(info["usage"] & PROPERTY_USAGE_STORAGE, 0, "%s not saved" % info["name"])
+	var path := "user://test_packed_water.res"
+	assert_eq(ResourceSaver.save(water, path), OK)
+	var back := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as WaterGeometry
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	assert_eq(back.reach_points, water.reach_points)
+	assert_eq(back.ring_points, water.ring_points)
+	assert_eq(back.reach_widths, water.reach_widths)
+
+
 func test_the_sample_loads_with_consistent_arrays() -> void:
 	var map := _map()
 	assert_eq(map.problem(), "")
@@ -129,7 +144,7 @@ func test_the_shipped_battle_map_has_real_water() -> void:
 
 
 func test_a_shipped_layer_chunk_has_consistent_water() -> void:
-	var chunk := load("res://data/maps/suwalki_tactical/chunk_5_5.tres") as TacticalChunk
+	var chunk := load("res://data/maps/suwalki_tactical/chunk_5_5.res") as TacticalChunk
 	assert_true(chunk != null)
 	assert_true(chunk.water != null)
 	assert_eq(chunk.water.problem(), "")
