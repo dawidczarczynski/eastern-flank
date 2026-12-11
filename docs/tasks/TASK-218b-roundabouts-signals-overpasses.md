@@ -1,6 +1,6 @@
 # TASK-218b: Road furniture by road class (2/2) – roundabouts, traffic lights
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: data (rows in `RoadFurnitureRules`) + presentation (junction planner)
 - **Depends on**: TASK-218a (rule resource, planner, drawer, signs), TASK-202 (junctions, classes)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet); code (grep CODEMAP): `bridge_sites.gd`, `bridges.gd`, `FeatureRibbonPlanner`, `RoadFurniturePlanner` (218a)
