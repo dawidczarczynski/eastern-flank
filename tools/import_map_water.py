@@ -28,7 +28,10 @@ Everything is sorted by its ids / coordinates, so the same answers give the same
 """
 from __future__ import annotations
 
+import base64
 import math
+import struct
+import zlib
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import import_map_parcels as parcels
@@ -668,22 +671,101 @@ def _quoted(text: str) -> str:
     return '"%s"' % text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def water_fields(features: dict) -> List[str]:
-    """The property lines of a `WaterGeometry` sub-resource (see its doc comment); empty groups are left out."""
+PACK_MAGIC = b"WGZ1"
+
+
+def _decimetre_steps(lines: Sequence[Sequence[Point]]) -> Tuple[List[int], List[int]]:
+    """x and z of every point in whole decimetres, each line's first point absolute, the others as steps."""
+    xs: List[int] = []
+    zs: List[int] = []
+    for line in lines:
+        px = pz = 0
+        for k, (x, z) in enumerate(line):
+            dx, dz = int(round(x * 10.0)), int(round(z * 10.0))
+            xs.append(dx if k == 0 else dx - px)
+            zs.append(dz if k == 0 else dz - pz)
+            px, pz = dx, dz
+    return xs, zs
+
+
+def pack_geometry(reaches: Sequence[dict], polygons: Sequence[dict]) -> bytes:
+    """The packed vertex arrays of a `WaterGeometry` (layer chunks; the text made the theatre layer much bigger).
+    Little-endian: magic PACK_MAGIC, uint32 body size, zlib (level 9) of the body: uint32 reaches R, uint32 reach
+    points RP, uint32 rings G, uint32 ring points GP, int32[R] reach sizes, int32[G] ring sizes, int32[RP] x,
+    int32[RP] z (decimetres, each reach's first point absolute, then steps), float32[RP] widths, uint8[RP] width
+    sources, int32[GP] x, int32[GP] z (per ring as the reaches). GDScript: `WaterGeometry._unpack`."""
+    rings = [r for p in polygons for r in p["rings"]]
+    rx, rz = _decimetre_steps([r["points"] for r in reaches])
+    gx, gz = _decimetre_steps(rings)
+    widths = [w for r in reaches for w in r["widths"]]
+    sources = [w for r in reaches for w in r["width_sources"]]
+    body = b"".join([
+        struct.pack("<IIII", len(reaches), len(rx), len(rings), len(gx)),
+        struct.pack("<%di" % len(reaches), *[len(r["points"]) for r in reaches]),
+        struct.pack("<%di" % len(rings), *[len(r) for r in rings]),
+        struct.pack("<%di" % len(rx), *rx), struct.pack("<%di" % len(rz), *rz),
+        struct.pack("<%df" % len(widths), *widths), bytes(sources),
+        struct.pack("<%di" % len(gx), *gx), struct.pack("<%di" % len(gz), *gz),
+    ])  # fmt: skip
+    return PACK_MAGIC + struct.pack("<I", len(body)) + zlib.compress(body, 9)
+
+
+def unpack_geometry(data: bytes) -> dict:
+    """Inverse of `pack_geometry`: {"reach_sizes", "reach_points", "reach_widths" (float32), "reach_width_sources",
+    "ring_sizes", "ring_points"} (points in whole decimetres, for tests and tools)."""
+    if data[:4] != PACK_MAGIC:
+        raise ValueError("not a packed water block")
+    body = zlib.decompress(data[8:])
+    n, rp, g, gp = struct.unpack_from("<IIII", body, 0)
+    at = 16
+
+    def take(fmt: str, count: int, size: int) -> list:
+        nonlocal at
+        values = list(struct.unpack_from("<%d%s" % (count, fmt), body, at))
+        at += count * size
+        return values
+
+    reach_sizes, ring_sizes = take("i", n, 4), take("i", g, 4)
+    rx, rz = take("i", rp, 4), take("i", rp, 4)
+    widths, sources = take("f", rp, 4), take("B", rp, 1)
+    gx, gz = take("i", gp, 4), take("i", gp, 4)
+
+    def points(sizes: List[int], xs: List[int], zs: List[int]) -> List[Point]:
+        out: List[Point] = []
+        k = 0
+        for size in sizes:
+            px = pz = 0
+            for j in range(size):
+                px = xs[k] if j == 0 else px + xs[k]
+                pz = zs[k] if j == 0 else pz + zs[k]
+                out.append((px / 10.0, pz / 10.0))
+                k += 1
+        return out
+
+    return {"reach_sizes": reach_sizes, "reach_points": points(reach_sizes, rx, rz), "reach_widths": widths,
+            "reach_width_sources": sources, "ring_sizes": ring_sizes, "ring_points": points(ring_sizes, gx, gz)}  # fmt: skip
+
+
+def water_fields(features: dict, packed: bool = False) -> List[str]:
+    """The property lines of a `WaterGeometry` sub-resource (see its doc comment); empty groups are left out. With
+    `packed` (layer chunks) the vertex arrays go into one `packed` block (`pack_geometry`)."""
     lines: List[str] = []
     reaches, polygons = features["reaches"], features["polygons"]
     if reaches:
         lines += [
             "reach_ids = PackedInt32Array(%s)" % _list([r["id"] for r in reaches]),
             "reach_starts = PackedInt32Array(%s)" % _list([r.get("start", 0) for r in reaches]),
-            "reach_sizes = PackedInt32Array(%s)" % _list([len(r["points"]) for r in reaches]),
             "reach_classes = PackedInt32Array(%s)" % _list([r["class"] for r in reaches]),
             "reach_flags = PackedInt32Array(%s)" % _list([r["flags"] for r in reaches]),
             "reach_names = PackedStringArray(%s)" % ", ".join(_quoted(r["name"]) for r in reaches),
-            "reach_points = PackedVector2Array(%s)" % _vectors([p for r in reaches for p in r["points"]]),
-            "reach_widths = PackedFloat32Array(%s)" % _list([w for r in reaches for w in r["widths"]]),
-            "reach_width_sources = PackedByteArray(%s)" % _list([s for r in reaches for s in r["width_sources"]]),
         ]
+        if not packed:
+            lines[2:2] = ["reach_sizes = PackedInt32Array(%s)" % _list([len(r["points"]) for r in reaches])]
+            lines += [
+                "reach_points = PackedVector2Array(%s)" % _vectors([p for r in reaches for p in r["points"]]),
+                "reach_widths = PackedFloat32Array(%s)" % _list([w for r in reaches for w in r["widths"]]),
+                "reach_width_sources = PackedByteArray(%s)" % _list([s for r in reaches for s in r["width_sources"]]),
+            ]
     if polygons:
         lines += [
             "polygon_ids = PackedInt32Array(%s)" % _list([p["id"] for p in polygons]),
@@ -691,9 +773,14 @@ def water_fields(features: dict) -> List[str]:
             "polygon_levels = PackedFloat32Array(%s)" % _list([p["level"] for p in polygons]),
             "polygon_level_sources = PackedByteArray(%s)" % _list([p["level_source"] for p in polygons]),
             "polygon_ring_counts = PackedInt32Array(%s)" % _list([len(p["rings"]) for p in polygons]),
-            "ring_sizes = PackedInt32Array(%s)" % _list([len(r) for p in polygons for r in p["rings"]]),
-            "ring_points = PackedVector2Array(%s)" % _vectors([q for p in polygons for r in p["rings"] for q in r]),
         ]
+        if not packed:
+            lines += [
+                "ring_sizes = PackedInt32Array(%s)" % _list([len(r) for p in polygons for r in p["rings"]]),
+                "ring_points = PackedVector2Array(%s)" % _vectors([q for p in polygons for r in p["rings"] for q in r]),
+            ]
+    if packed and (reaches or polygons):
+        lines += ['packed = PackedByteArray("%s")' % base64.b64encode(pack_geometry(reaches, polygons)).decode("ascii")]
     if features["bridges"]:
         bridges = features["bridges"]
         lines += [
@@ -716,9 +803,10 @@ def has_features(features: Optional[dict]) -> bool:
     return bool(features) and any(features[k] for k in ("reaches", "polygons", "bridges", "fords"))
 
 
-def inject(lines: List[str], features: Optional[dict]) -> None:
+def inject(lines: List[str], features: Optional[dict], packed: bool = False) -> None:
     """Adds the water as a sub-resource to the text lines of a `.tres` (header, ext_resource lines, `[resource]`,
-    properties, trailing empty line) and links it as `water`; does nothing without features."""
+    properties, trailing empty line) and links it as `water`, the vertex arrays `packed` (layer chunks) or as text;
+    does nothing without features."""
     if not has_features(features):
         return
     header = lines[0]
@@ -728,7 +816,7 @@ def inject(lines: List[str], features: Optional[dict]) -> None:
     lines.insert(first_ext + 1, '[ext_resource type="Script" path="%s" id="%s"]' % (SCRIPT_PATH, SCRIPT_ID))
     at = lines.index("[resource]")
     lines[at:at] = ['[sub_resource type="Resource" id="%s"]' % SUB_ID, 'script = ExtResource("%s")' % SCRIPT_ID,
-                    *water_fields(features), ""]  # fmt: skip
+                    *water_fields(features, packed), ""]  # fmt: skip
     lines[-1:-1] = ['water = SubResource("%s")' % SUB_ID]
 
 

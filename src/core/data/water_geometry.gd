@@ -20,6 +20,12 @@ extends Resource
 ##
 ## Bridges and fords: `*_way_ids` are OSM way ids (0 = unknown), `*_positions` the midpoint,
 ## `*_lengths` the length along the way in metres (a ford node has 0).
+##
+## Layer chunks store the vertex arrays (`reach_sizes`, `reach_points`, `reach_widths`,
+## `reach_width_sources`, `ring_sizes`, `ring_points`) in `packed` instead of text: setting it
+## fills them (format in tools/import_map_water.py `pack_geometry`: magic "WGZ1", uint32 body size,
+## zlib of the sizes, the points as int32 decimetres – each line's first point absolute, then
+## steps – the widths and their sources).
 
 enum ReachClass { STREAM = 0, DITCH = 1, RIVER = 2, CANAL = 3 }
 enum WidthSource { CLASS_DEFAULT = 0, TAG = 1, POLYGON = 2 }
@@ -28,6 +34,7 @@ enum LevelSource { NONE = 0, TAG = 1, DEM = 2 }
 enum BridgeKind { ROAD = 0, RAIL = 1 }
 
 const FLAG_INTERMITTENT := 1
+const PACK_MAGIC := "WGZ1"
 
 @export var reach_ids: PackedInt32Array
 @export var reach_starts: PackedInt32Array
@@ -55,6 +62,11 @@ const FLAG_INTERMITTENT := 1
 @export var ford_way_ids: PackedInt64Array
 @export var ford_positions: PackedVector2Array
 @export var ford_lengths: PackedFloat32Array
+## Packed vertex arrays (see the class comment); the arrays are filled when it is set.
+@export var packed: PackedByteArray:
+	set(value):
+		packed = value
+		_unpack(value)
 
 
 func has_data() -> bool:
@@ -197,4 +209,65 @@ static func _sum_range(sizes: PackedInt32Array, from: int, to: int) -> int:
 	var total := 0
 	for i in range(from, to):
 		total += sizes[i]
+	return total
+
+
+func _unpack(data: PackedByteArray) -> void:
+	if data.size() < 8 or data.slice(0, 4).get_string_from_ascii() != PACK_MAGIC:
+		return
+	var size := data.decode_u32(4)
+	var body := data.slice(8).decompress(size, FileAccess.COMPRESSION_DEFLATE)
+	if body.size() != size or size < 16:
+		return
+	var reaches := body.decode_u32(0)
+	var reach_total := body.decode_u32(4)
+	var rings := body.decode_u32(8)
+	var ring_total := body.decode_u32(12)
+	if size != 16 + 4 * (reaches + rings) + 13 * reach_total + 8 * ring_total:
+		return
+	var at := 16
+	var sizes := body.slice(at, at + 4 * reaches).to_int32_array()
+	at += 4 * reaches
+	var ring_counts := body.slice(at, at + 4 * rings).to_int32_array()
+	at += 4 * rings
+	if _total(sizes) != reach_total or _total(ring_counts) != ring_total:
+		return
+	var points := _points(body, at, sizes, reach_total)
+	at += 8 * reach_total
+	var widths := body.slice(at, at + 4 * reach_total).to_float32_array()
+	at += 4 * reach_total
+	var sources := body.slice(at, at + reach_total)
+	at += reach_total
+	reach_sizes = sizes
+	reach_points = points
+	reach_widths = widths
+	reach_width_sources = sources
+	ring_sizes = ring_counts
+	ring_points = _points(body, at, ring_counts, ring_total)
+
+
+## `total` points of lines of `sizes` from int32 x then int32 z decimetres at `at` of `body`.
+static func _points(
+	body: PackedByteArray, at: int, sizes: PackedInt32Array, total: int
+) -> PackedVector2Array:
+	var xs := body.slice(at, at + 4 * total).to_int32_array()
+	var zs := body.slice(at + 4 * total, at + 8 * total).to_int32_array()
+	var out := PackedVector2Array()
+	out.resize(total)
+	var k := 0
+	for size in sizes:
+		var x := 0
+		var z := 0
+		for j in size:
+			x = xs[k] if j == 0 else x + xs[k]
+			z = zs[k] if j == 0 else z + zs[k]
+			out[k] = Vector2(x / 10.0, z / 10.0)
+			k += 1
+	return out
+
+
+static func _total(sizes: PackedInt32Array) -> int:
+	var total := 0
+	for size in sizes:
+		total += size
 	return total

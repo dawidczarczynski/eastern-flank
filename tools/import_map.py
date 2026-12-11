@@ -2297,7 +2297,7 @@ def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, 
                     'colour_jpg = PackedByteArray("%s")' % base64.b64encode(jpg).decode("ascii"),
                 ]
             if result.get("water"):
-                water.inject(chunk, chunk_water(layout, result["water"], cx, cy, w, h))
+                water.inject(chunk, chunk_water(layout, result["water"], cx, cy, w, h), packed=True)
             if result.get("roads"):
                 roads.inject(chunk, chunk_roads(layout, result["roads"], cx, cy, w, h), packed=True)
             path = out_dir / ("chunk_%d_%d.tres" % (cx // LAYER_CHUNK, cy // LAYER_CHUNK))

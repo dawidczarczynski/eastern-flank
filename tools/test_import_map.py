@@ -26,6 +26,7 @@ from typing import Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map  # noqa: E402
 import import_map_roads as roads  # noqa: E402
+import import_map_water as water  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "import_map_fixtures"
@@ -3364,6 +3365,29 @@ class WaterLayerTest(unittest.TestCase):
         import_map.run(self.ARGS + ["--out=%s" % again])
         for f in sorted(out.iterdir()):
             self.assertEqual(f.read_bytes(), (again / f.name).read_bytes(), f.name)
+        for f in with_water:
+            text = f.read_text(encoding="utf-8")
+            self.assertNotIn("reach_points", text, "layer chunks store the vertices packed")
+            self.assertNotIn("ring_points", text)
+            if "reach_ids" in text or "polygon_ids" in text:
+                self.assertIn('\npacked = PackedByteArray("', text)
+
+    def test_pack_round_trips_the_vertex_arrays(self) -> None:
+        reaches = [{"points": [(168310.7, -164994.1), (168345.2, -164990.0)], "widths": [8.0, 12.5],
+                    "width_sources": [0, 2]},
+                   {"points": [(-0.1, 0.1)], "widths": [3.3], "width_sources": [1]}]  # fmt: skip
+        polygons = [{"rings": [[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)], [(2.0, 2.0), (3.0, 2.0), (3.0, 3.0)]]},
+                    {"rings": [[(-5.5, 7.7), (-6.6, 8.8), (-7.7, 9.9)]]}]  # fmt: skip
+        data = water.pack_geometry(reaches, polygons)
+        self.assertEqual(data[:4], water.PACK_MAGIC)
+        back = water.unpack_geometry(data)
+        self.assertEqual(back["reach_sizes"], [2, 1])
+        self.assertEqual(back["reach_points"], [p for r in reaches for p in r["points"]])
+        self.assertEqual(back["reach_widths"], [8.0, 12.5, struct.unpack("<f", struct.pack("<f", 3.3))[0]])
+        self.assertEqual(back["reach_width_sources"], [0, 2, 1])
+        self.assertEqual(back["ring_sizes"], [3, 3, 3])
+        self.assertEqual(back["ring_points"], [q for p in polygons for r in p["rings"] for q in r])
+        self.assertEqual(water.pack_geometry(reaches, polygons), data, "deterministic")
 
 
 class RoadRunsTest(unittest.TestCase):

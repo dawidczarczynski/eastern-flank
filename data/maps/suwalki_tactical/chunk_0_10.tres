@@ -8,13 +8,10 @@
 script = ExtResource("2_water")
 reach_ids = PackedInt32Array(94)
 reach_starts = PackedInt32Array(110)
-reach_sizes = PackedInt32Array(19)
 reach_classes = PackedInt32Array(2)
 reach_flags = PackedInt32Array(0)
 reach_names = PackedStringArray("Łydynia")
-reach_points = PackedVector2Array(14286.4, 276723.3, 14220.2, 276898.1, 14135.3, 277047.6, 14136.2, 277074.5, 14186.8, 277276.0, 14405.8, 277638.3, 14402.4, 277680.5, 14381.7, 277708.2, 14313.7, 277860.7, 14345.6, 277924.0, 14476.8, 278124.6, 14466.0, 278220.3, 14469.8, 278316.7, 14504.6, 278352.3, 14693.2, 278647.3, 14706.6, 278689.3, 14708.0, 278736.2, 14673.3, 278764.9, 14443.6, 279042.7)
-reach_widths = PackedFloat32Array(8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0)
-reach_width_sources = PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+packed = PackedByteArray("V0daMQsBAAB42mNkYGAQZkAAEFtAj4kh6+///+v//P/PCeT/YmRg6ONgYLj3//9/QyCOAMrZA8UUWBkYpgD5akA1MUB+HDsDQxuQzQfES//9/8/+/f//RksthitsDAzXgWp5gWruA9WoAxUsA7JFgfgrULySiYHhGlB8LzMDwxEgTgGKt3EzMCwB0leBWB6Ib3GBnedIRYwOAE4wMBw=")
 
 [sub_resource type="Resource" id="roads_1"]
 script = ExtResource("3_roads")

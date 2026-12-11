@@ -7,10 +7,51 @@ extends TestCase
 
 const WATER_MAP := "res://tests/fixtures/maps/sample_water_map.tres"
 const PLAIN_MAP := "res://tests/fixtures/maps/sample_map.tres"
+## Two reaches and three rings packed by tools/import_map_water.py pack_geometry (its
+## test_pack_round_trips_the_vertex_arrays).
+const PACKED := (
+	"V0daMZMAAAB42mNiYGBghmJOIGYCYkYkMRBevE6SIRIo+B8IXl969l8TqgYIHBkYPByNjYMdGJjAIikQYQYRIOaCs"
+	+ "k8CtX2FYqgQWJ0IlA1S5wvE3FAMAIWvGIE="
+)
 
 
 func _map() -> ImportedMap:
 	return load(WATER_MAP) as ImportedMap
+
+
+func test_a_packed_block_fills_the_vertex_arrays() -> void:
+	var water := WaterGeometry.new()
+	water.packed = Marshalls.base64_to_raw(PACKED)
+	assert_eq(water.reach_sizes, PackedInt32Array([2, 1]))
+	assert_eq(
+		water.reach_points,
+		PackedVector2Array(
+			[Vector2(168310.7, -164994.1), Vector2(168345.2, -164990.0), Vector2(-0.1, 0.1)]
+		)
+	)
+	assert_eq(water.reach_widths, PackedFloat32Array([8.0, 12.5, 3.3]))
+	assert_eq(water.reach_width_sources, PackedByteArray([0, 2, 1]))
+	assert_eq(water.ring_sizes, PackedInt32Array([3, 3, 3]))
+	var rings := PackedVector2Array(
+		[
+			Vector2(0, 0),
+			Vector2(10, 0),
+			Vector2(10, 10),
+			Vector2(2, 2),
+			Vector2(3, 2),
+			Vector2(3, 3),
+			Vector2(-5.5, 7.7),
+			Vector2(-6.6, 8.8),
+			Vector2(-7.7, 9.9),
+		]
+	)
+	assert_eq(water.ring_points, rings)
+
+
+func test_a_broken_packed_block_fills_nothing() -> void:
+	var water := WaterGeometry.new()
+	water.packed = Marshalls.base64_to_raw(PACKED).slice(0, 30)
+	assert_true(water.reach_points.is_empty() and water.ring_points.is_empty())
 
 
 func test_the_sample_loads_with_consistent_arrays() -> void:
