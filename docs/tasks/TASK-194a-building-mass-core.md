@@ -42,7 +42,7 @@ A building from the layer chunks (`BuildingGeometry` index: rings + tag ids) bec
 - [ ] **Degenerate footprints** (collinear ring, < 4 m2, self-touching, duplicate points, < 3 vertices, a point structure `FLAG_POINT`): never crash or error; result is empty or a plain box; a point structure returns empty surfaces (194b builds it).
 - [ ] **Triangle budgets at LOD0** (recorded in a test and Implementation notes): house <= 120, block <= 200, hall <= 150 tris.
 - [ ] **LOD1** (`lod = 1`): box + roof from the same plan, <= 24 tris for a house, barn, block and hall (no wall subdivision, no eaves detail, an L-house keeps both rectangles); bounds within 0.3 m of LOD0.
-- [ ] **Cost [ASSUMPTION]**: <= 0.3 ms average per building at LOD0 over 1000 buildings of the Suwalki layer (test in `tests/timing_tests.txt`, representative mix: sheds, houses, barns, blocks, one courtyard block); reading rings from `BuildingGeometry` included.
+- [ ] **Cost [ASSUMPTION]**: <= 0.3 ms average per building at LOD0 (0.4 ms since TASK-194b) over 1000 buildings of the Suwalki layer (test in `tests/timing_tests.txt`, representative mix: sheds, houses, barns, blocks, one courtyard block); reading rings from `BuildingGeometry` included.
 - [ ] **Thread safety**: building 200 buildings from 4 threads at once gives the same arrays as sequentially (the geometry's first decode is already locked, ADR 0043 decision 3).
 - [ ] No frame-suite gate: nothing is drawn in the battle scene (TASK-195 owns that gate); no scene is added in this task.
 

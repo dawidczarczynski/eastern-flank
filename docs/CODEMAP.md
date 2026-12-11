@@ -378,8 +378,10 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 ## src/presentation/buildings/
 
+- `BuildingExtras` – The small features of the building masses (TASK-194b, ADR 0043): house chimneys, the ridg… (`building_extras.gd`)
 - `BuildingFootprint` – Footprint geometry of the building masses (TASK-194a): ring cleaning, area, convex hull,… (`building_footprint.gd`)
 - `BuildingMass` – The 3D mass of one real building (TASK-194a, ADR 0043): walls extruded from the footprint… (`building_mass.gd`)
+- `BuildingSheet` – Sample sheet of the building masses (TASK-194b): 12 fixed buildings side by side on a flat (`building_sheet.gd`)
 
 ## src/presentation/catalog/
 

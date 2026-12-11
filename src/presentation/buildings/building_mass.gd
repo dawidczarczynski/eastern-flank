@@ -12,13 +12,16 @@ extends RefCounted
 ##   clockwise seen from outside, as Godot draws them. Walls (gable and mono-pitch end pieces
 ##   included) use u = metres along the wall, v = metres of height (y); roofs use metres in the roof
 ##   plane.
-## - `bounds` (AABB), `tris` (triangle count), `plan` (`type` id, `class`, `roof` id and
-##   `roof_name`, `pitch_deg`, `wall_height`, `ridge_height`, `rectangles` (each `centre`, unit
+## - `details` (TASK-194b, LOD0 only; vertices, normals, uvs, indices, no wall_info): house
+##   chimneys and the ridge cap (BuildingExtras); empty at LOD1.
+## - `bounds` (AABB, details included), `tris` (triangle count), `plan` (`type` id, `class`, `roof`
+##   id and `roof_name`, `pitch_deg`, `wall_height`, `ridge_height`, `rectangles` (each `centre`,
 ##   `axis` = ridge direction, `half` sizes along / across it, `rise`), `polygon` (true when the
 ##   roof follows the footprint polygon instead of rectangles)).
 ## Mesh frame = layer frame: x east, z south, y up, ground at y = 0 (`skirt_m` extends the walls
-## below it for the ground fit). An unbuildable footprint or a point structure (FLAG_POINT, built
-## by TASK-194b) gives empty surfaces.
+## below it for the ground fit). An unbuildable footprint gives empty surfaces. Silos, tanks, towers
+## and stacks (footprints and FLAG_POINT structures) are round masses (BuildingExtras.build_round:
+## walls = the shaft, roof = the dome / cone / cap, `plan.round`); a point of another type is empty.
 ##
 ## The footprint is cleaned and cut into 1-3 rectangles (BuildingFootprint.decompose: an L-house is
 ## a main body and an annex, each with its own roof); what does not decompose, and every building
@@ -52,6 +55,10 @@ const SQUARE_ASPECT := 1.15
 const SALT_ROOF := 1
 const SALT_PITCH := 2
 const SALT_HIGH_SIDE := 3
+## An annex ridge is at least this far below the main ridge (when the main rise leaves
+## MIN_ANNEX_RISE_M for the annex).
+const ANNEX_STEP_M := 0.5
+const MIN_ANNEX_RISE_M := 0.3
 
 
 ## One surface being built.
@@ -156,15 +163,76 @@ class Surface:
 				indices.append(first + 3)
 				indices.append(first + 2)
 
-	## A planar convex roof piece (fan from its first point), facing up; uv = metres in its plane.
-	func roof_piece(points: PackedVector3Array) -> void:
+	## A conical or cylindrical wall of `segs` flat segments around `c` (radius `r0` at `y0`, `r1`
+	## at `y1`), ids `first_id` + segment; u = metres around (at the base radius), v = height.
+	func frustum(
+		c: Vector2,
+		r0: float,
+		r1: float,
+		y0: float,
+		y1: float,
+		segs: int,
+		first_id: int,
+		floors: int
+	) -> void:
+		var step := TAU / segs
+		var chord := 2.0 * r0 * sin(PI / segs)
+		var rise := y1 - y0
+		var lean := (r0 - r1) / rise if rise > 1e-6 else 0.0
+		for k in segs:
+			var t0 := -k * step
+			var t1 := -(k + 1) * step
+			var mid := -(k + 0.5) * step
+			var n2 := Vector2(cos(mid), sin(mid))
+			var n := Vector3(n2.x, lean, n2.y).normalized()
+			var first := vertices.size()
+			vertices.append(Vector3(c.x + r0 * cos(t0), y0, c.y + r0 * sin(t0)))
+			vertices.append(Vector3(c.x + r0 * cos(t1), y0, c.y + r0 * sin(t1)))
+			vertices.append(Vector3(c.x + r1 * cos(t1), y1, c.y + r1 * sin(t1)))
+			vertices.append(Vector3(c.x + r1 * cos(t0), y1, c.y + r1 * sin(t0)))
+			var u0 := k * chord
+			var scale_top := r1 / r0 if r0 > 1e-6 else 1.0
+			uvs.append(Vector2(u0, y0))
+			uvs.append(Vector2(u0 + chord, y0))
+			uvs.append(Vector2(u0 + chord * scale_top, y1))
+			uvs.append(Vector2(u0, y1))
+			for i in 4:
+				normals.append(n)
+				info.append(first_id + k)
+				info.append(atan2(n2.x, -n2.y))
+				info.append(chord)
+				info.append(floors)
+			tri(first, first + 1, first + 2, n)
+			tri(first, first + 2, first + 3, n)
+
+	## A planar quad a-b-c-d facing the unit normal `n`; uv = metres along `t` (a unit vector in
+	## its plane) and across it. The hot path of the small details (no normal to compute).
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, t: Vector3) -> void:
+		var bt := n.cross(t)
+		var first := vertices.size()
+		vertices.append(a)
+		vertices.append(b)
+		vertices.append(c)
+		vertices.append(d)
+		uvs.append(Vector2(a.dot(t), a.dot(bt)))
+		uvs.append(Vector2(b.dot(t), b.dot(bt)))
+		uvs.append(Vector2(c.dot(t), c.dot(bt)))
+		uvs.append(Vector2(d.dot(t), d.dot(bt)))
+		for i in 4:
+			normals.append(n)
+		tri(first, first + 1, first + 2, n)
+		tri(first, first + 2, first + 3, n)
+
+	## A planar convex roof piece (fan from its first point), facing up (or the side `facing`
+	## points to); uv = metres in its plane.
+	func roof_piece(points: PackedVector3Array, facing := Vector3.UP) -> void:
 		var n := Vector3.ZERO
 		for k in range(1, points.size() - 1):
 			n += (points[k] - points[0]).cross(points[k + 1] - points[0])
 		if n.length_squared() < 1e-12:
 			return
 		n = n.normalized()
-		if n.y < 0.0:
+		if n.dot(facing) < 0.0:
 			n = -n
 		var t := Vector3.UP.cross(n)
 		t = Vector3.RIGHT if t.length_squared() < 1e-8 else t.normalized()
@@ -196,8 +264,14 @@ static func build(
 	lod: int = 0,
 	skirt_m: float = 0.0
 ) -> Dictionary:
-	if index < 0 or index >= geometry.count() or geometry.is_point(index):
+	if index < 0 or index >= geometry.count():
 		return _empty()
+	var round_kind := BuildingExtras.round_kind(int(geometry.types[index]))
+	if geometry.is_point(index) or round_kind != "":
+		# Points and silo / tower footprints are round masses; a point of another type builds nothing.
+		if round_kind == "":
+			return _empty()
+		return BuildingExtras.build_round(geometry, index, round_kind, lod, skirt_m)
 	var rings := _clean_rings(geometry.rings(index))
 	if rings.is_empty():
 		return _empty()
@@ -244,10 +318,11 @@ static func build(
 		if shape == Roof.PYRAMIDAL and boxes.size() > 1:
 			shape = Roof.HIPPED
 		wall_boxes = _main_first(boxes)
-		roof_boxes = _roof_boxes(wall_boxes)
 	if shape == Roof.FLAT:
 		pitch = 0.0
 		slope = 0.0
+	if not polygon:
+		roof_boxes = _roof_boxes(wall_boxes, slope if _steps_down(shape) else 0.0)
 
 	# Rises: each roof box from its own width; a polygon hip from its centroid's inradius (the
 	# same plan at every LOD).
@@ -259,6 +334,9 @@ static func build(
 	else:
 		for box in roof_boxes:
 			rises.append(box.half.y * slope * (2.0 if shape == Roof.SKILLION else 1.0))
+		if _steps_down(shape):
+			for k in range(1, rises.size()):
+				rises[k] = _annex_rise(rises[0], rises[k])
 	var main_rise := rises[0]
 
 	var levels := int(geometry.levels[index])
@@ -301,21 +379,32 @@ static func build(
 			wall_rings = [BuildingFootprint.simplify(outer, LOD1_RING_VERTICES)]
 	var walls := Surface.new(true)
 	var roof := Surface.new(false)
+	var details := Surface.new(false)
 	var wall_id := 0
 	for ring in wall_rings:
 		walls.ring_walls(ring, -skirt_m, eaves, wall_id, floors)
 		wall_id += ring.size()
 
 	var rectangles: Array[Dictionary] = []
+	var chimneys: Array[Dictionary] = []
 	for k in roof_boxes.size():
 		if polygon:
 			break
 		var box := roof_boxes[k]
 		if not flat_polygon:
 			_box_roof(roof, walls, rings, box, shape, eaves, rises[k], overhang, high_side, floors)
+			if lod == 0 and _steps_down(shape):
+				BuildingExtras.ridge_cap(details, box, shape, eaves, rises[k], overhang)
 		rectangles.append(
 			{"centre": box.centre, "axis": box.axis, "half": box.half, "rise": rises[k]}
 		)
+	if (
+		lod == 0
+		and not polygon
+		and _steps_down(shape)
+		and defaults.class_names[cls] in BuildingExtras.CHIMNEY_CLASSES
+	):
+		chimneys = BuildingExtras.chimneys(details, id, roof_boxes[0], shape, eaves, rises[0])
 	if polygon_hip:
 		_hip_polygon(roof, wall_rings[0], apex, eaves, eaves + rises[0])
 	elif flat_polygon:
@@ -334,12 +423,14 @@ static func build(
 		"rectangles": rectangles,
 		"polygon": polygon,
 		"floors": floors,
+		"chimneys": chimneys,
 	}
 	return {
 		"walls": walls.to_dict(),
 		"roof": roof.to_dict(),
-		"bounds": _bounds(walls, roof),
-		"tris": walls.tris() + roof.tris(),
+		"details": details.to_dict(),
+		"bounds": _bounds(walls, roof, details),
+		"tris": walls.tris() + roof.tris() + details.tris(),
 		"plan": plan,
 	}
 
@@ -358,6 +449,7 @@ static func _empty() -> Dictionary:
 	return {
 		"walls": Surface.new(true).to_dict(),
 		"roof": Surface.new(false).to_dict(),
+		"details": Surface.new(false).to_dict(),
 		"bounds": AABB(),
 		"tris": 0,
 		"plan": {},
@@ -424,7 +516,9 @@ static func _main_first(boxes: Array[BuildingFootprint.Box]) -> Array[BuildingFo
 ## Roof boxes of the wall boxes (main first): an annex next to the main body whose ridge runs out
 ## from it reaches into the main roof up to the main ridge, so its inner gable is hidden; a square
 ## annex takes that direction.
-static func _roof_boxes(walls: Array[BuildingFootprint.Box]) -> Array[BuildingFootprint.Box]:
+static func _roof_boxes(
+	walls: Array[BuildingFootprint.Box], slope: float
+) -> Array[BuildingFootprint.Box]:
 	if walls.size() == 1:
 		return walls
 	var out: Array[BuildingFootprint.Box] = [walls[0]]
@@ -443,6 +537,11 @@ static func _roof_boxes(walls: Array[BuildingFootprint.Box]) -> Array[BuildingFo
 			annex = annex.turned()
 		if touching and absf(annex.axis.dot(out_dir)) > 0.5:
 			var reach := minf(main.half.y, _extent(main, out_dir))
+			if slope > 0.0 and absf(out_dir.dot(main.across())) > 0.7:
+				# The lower annex ridge ends on the main roof surface, not inside its volume.
+				var main_rise := main.half.y * slope
+				var annex_rise := _annex_rise(main_rise, annex.half.y * slope)
+				reach = minf(reach, main.half.y * annex_rise / main_rise)
 			annex = BuildingFootprint.Box.new(
 				annex.centre - out_dir * reach * 0.5,
 				annex.axis,
@@ -450,6 +549,19 @@ static func _roof_boxes(walls: Array[BuildingFootprint.Box]) -> Array[BuildingFo
 			)
 		out.append(annex)
 	return out
+
+
+## Pitched roofs whose annexes get a lower ridge than the main body.
+static func _steps_down(shape: Roof) -> bool:
+	return shape == Roof.GABLED or shape == Roof.HIPPED
+
+
+## Rise of an annex roof: at least ANNEX_STEP_M below the main rise (where the main roof is high
+## enough to afford it).
+static func _annex_rise(main_rise: float, rise: float) -> float:
+	if main_rise - ANNEX_STEP_M < MIN_ANNEX_RISE_M:
+		return rise
+	return minf(rise, main_rise - ANNEX_STEP_M)
 
 
 ## Half extent of `box` along unit direction `dir`.
@@ -727,10 +839,12 @@ static func _trapezoids(rings: Array[PackedVector2Array]) -> Array:
 	return [points, tris]
 
 
-static func _bounds(walls: Surface, roof: Surface) -> AABB:
+static func _bounds(walls: Surface, roof: Surface, details: Surface = null) -> AABB:
 	var box := AABB()
 	var started := false
-	for s: Surface in [walls, roof]:
+	for s: Surface in [walls, roof, details]:
+		if s == null:
+			continue
 		for q in s.vertices:
 			if not started:
 				box = AABB(q, Vector3.ZERO)

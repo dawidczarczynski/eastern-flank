@@ -12,6 +12,7 @@ const TerrainMacroDebug := preload("res://tools/terrain_macro_debug.gd")
 const SCENE_PATH := "res://scenes/battle/battle.tscn"
 const ARENA_SCENE_PATH := "res://scenes/battle/arena.tscn"
 const TERRAIN_VIEW_SCENE_PATH := "res://scenes/battle/terrain_view.tscn"
+const BUILDING_SHEET_SCENE_PATH := "res://scenes/battle/building_sheet.tscn"
 const MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
 const CATALOG_SCENE_PATH := "res://scenes/ui/unit_catalog.tscn"
 const STAFF_MAP_SCENE_PATH := "res://scenes/operational/staff_map.tscn"
@@ -101,10 +102,12 @@ func _initialize() -> void:
 			scene_path = ARENA_SCENE_PATH
 		"terrain_view":
 			scene_path = TERRAIN_VIEW_SCENE_PATH
+		"buildings":
+			scene_path = BUILDING_SHEET_SCENE_PATH
 		_:
 			_fail(
 				(
-					"unknown SCREENSHOT_SCENE '%s' (battle, menu, catalog, staff_map, arena or terrain_view)"
+					"unknown SCREENSHOT_SCENE '%s' (see the header of tools/screenshot.gd)"
 					% scene_name
 				),
 				2
@@ -654,6 +657,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_SCENARIO=<one of Scenario.NAMES> starts that scenario (like the game's
 ## `--scenario=` user argument), e.g. the real-terrain battle:
 ## SCREENSHOT_SCENARIO=suwalki_battle tools/screenshot.sh .screenshots/suwalki.png
+## SCREENSHOT_SCENE=buildings renders the building sample sheet (TASK-194b: 12 labelled masses on a
+## ground plate, one fixed camera; SCREENSHOT_SHEET_CLOSE=<0-11> a close-up of one of them).
 ## SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN=<col>:<row> renders the devtools terrain
 ## viewer at that operational hex; SCREENSHOT_SCENE=staff_map SCREENSHOT_TERRAIN=1 its picker.
 ## SCREENSHOT_SCENE=menu SCREENSHOT_MENU_PAGE=<page> opens that menu page (devtools: a debug menu).

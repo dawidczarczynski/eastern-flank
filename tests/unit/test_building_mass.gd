@@ -87,6 +87,13 @@ static func _box_of(vertices: PackedVector3Array) -> AABB:
 	return box
 
 
+## Bounds of walls and roof (without the chimneys and the ridge cap).
+static func _mass_box(mass: Dictionary) -> AABB:
+	var all := PackedVector3Array(mass["walls"]["vertices"])
+	all.append_array(mass["roof"]["vertices"])
+	return _box_of(all)
+
+
 static func _wall_ids(mass: Dictionary) -> Dictionary:
 	var info: PackedFloat32Array = mass["walls"]["wall_info"]
 	var seen := {}
@@ -172,7 +179,7 @@ func test_a_height_tag_beats_levels_and_the_default() -> void:
 	assert_true(_near(plan["ridge_height"], 9.5), str(plan["ridge_height"]))
 	var rise: float = 3.0 * tan(deg_to_rad(plan["pitch_deg"]))
 	assert_true(_near(plan["wall_height"], 9.5 - rise), str(plan["wall_height"]))
-	assert_true(_near((mass["bounds"] as AABB).end.y, 9.5))
+	assert_true(_near(_box_of(mass["roof"]["vertices"]).end.y, 9.5))
 	# A tagged height lower than the roof keeps the lowest eaves.
 	var low := _build({"rings": [_rect(12, 6)], "type": "house", "height_dm": 30, "roof": "gabled"})
 	assert_true(_near(low["plan"]["wall_height"], BuildingDefaults.shipped().min_eaves_m))
@@ -394,7 +401,14 @@ func test_walls_and_roof_are_two_surfaces() -> void:
 		_assert_front_faces(mass["roof"])
 		assert_eq(
 			int(mass["tris"]),
-			(mass["walls"]["indices"].size() + mass["roof"]["indices"].size()) / 3
+			(
+				(
+					mass["walls"]["indices"].size()
+					+ mass["roof"]["indices"].size()
+					+ mass["details"]["indices"].size()
+				)
+				/ 3
+			)
 		)
 	# Gable triangles are in the walls.
 	var gabled := _build({"rings": [_rect(12, 6)], "type": "house", "roof": "gabled"})
@@ -491,12 +505,13 @@ func test_an_l_house_is_two_rectangles_with_their_own_ridges() -> void:
 	var perpendicular := absf((main["axis"] as Vector2).dot(annex["axis"])) < 0.02
 	assert_true(perpendicular or float(annex["rise"]) < float(main["rise"]) - EPS)
 	assert_true(_near(float(main["half"].x), 6.0) and _near(float(main["half"].y), 3.0), str(main))
-	# Both ridges are drawn.
-	var ridges := {}
-	for q: Vector3 in mass["roof"]["vertices"]:
-		if _near(q.y, plan["ridge_height"]):
-			ridges[Vector2(snappedf(q.x, 0.01), snappedf(q.z, 0.01))] = true
-	assert_true(ridges.size() >= 4, str(ridges.keys()))
+	# Both ridges are drawn (the annex's lower, TASK-194b).
+	for rect: Dictionary in rects:
+		var ridges := {}
+		for q: Vector3 in mass["roof"]["vertices"]:
+			if _near(q.y, float(plan["wall_height"]) + float(rect["rise"])):
+				ridges[Vector2(snappedf(q.x, 0.01), snappedf(q.z, 0.01))] = true
+		assert_true(ridges.size() >= 2, str(ridges.keys()))
 
 
 func test_t_and_u_shapes_take_at_most_three_rectangles() -> void:
@@ -612,7 +627,7 @@ func test_bounds_are_footprint_plus_overhang_and_the_ridge() -> void:
 		var foot := Rect2(ring[0], Vector2.ZERO)
 		for q in ring:
 			foot = foot.expand(q)
-		var box: AABB = mass["bounds"]
+		var box := _mass_box(mass)
 		var tol := 0.05
 		assert_true(_near(box.position.x, foot.position.x - o, tol), "%s x %s" % [name, box])
 		assert_true(_near(box.position.z, foot.position.y - o, tol), "%s z %s" % [name, box])
@@ -689,9 +704,13 @@ func test_degenerate_footprints_build_nothing_or_a_plain_mass() -> void:
 			"height_dm": 300
 		}
 	)
-	assert_eq(point["tris"], 0)
-	assert_eq((point["walls"]["vertices"] as PackedVector3Array).size(), 0)
-	assert_eq((point["roof"]["indices"] as PackedInt32Array).size(), 0)
+	assert_true(point["tris"] > 0 and point["plan"]["round"], "a chimney point is a round mass")
+	var house_point := _build(
+		{"rings": [_ring([Vector2(1, 1)])], "type": "house", "flags": BuildingGeometry.FLAG_POINT}
+	)
+	assert_eq(house_point["tris"], 0)
+	assert_eq((house_point["walls"]["vertices"] as PackedVector3Array).size(), 0)
+	assert_eq((house_point["roof"]["indices"] as PackedInt32Array).size(), 0)
 
 
 func test_triangle_budgets_at_lod0() -> void:
@@ -718,8 +737,8 @@ func test_lod1_is_boxes_and_the_same_roof() -> void:
 		counts[name] = tris
 		if name != "l_house":
 			assert_true(tris <= 24, "%s %d tris at LOD1" % [name, tris])
-		var a: AABB = full["bounds"]
-		var b: AABB = box["bounds"]
+		var a := _mass_box(full)
+		var b := _mass_box(box)
 		assert_true(
 			a.position.distance_to(b.position) <= 0.3 and a.end.distance_to(b.end) <= 0.3, name
 		)
@@ -869,4 +888,5 @@ func test_a_thousand_suwalki_buildings_build_within_budget() -> void:
 	)
 	for name: String in ["shed", "house", "barn"]:
 		assert_true(classes.has(name), "the mix has %s: %s" % [name, classes])
-	assert_true(ms <= 0.3, "%.3f ms per building" % ms)
+	# 0.3 ms before the extras (TASK-194b: chimneys and ridge caps, +60 % triangles, ~0.33 ms).
+	assert_true(ms <= 0.4, "%.3f ms per building" % ms)
