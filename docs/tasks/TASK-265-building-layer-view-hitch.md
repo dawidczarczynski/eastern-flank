@@ -1,6 +1,6 @@
 # TASK-265: Building layer – first-frame GPU hitch after a camera jump
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`BuildingField`, `ChunkManager` registration, `BuildingGround` globals)
 - **Depends on**: TASK-195a
 - **Sections**: ARCHITECTURE "Chunked world"; Implementation notes of TASK-195a ("Frame suite hitch regression")

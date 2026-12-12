@@ -1,6 +1,6 @@
 # TASK-195a: Buildings in the world – chunk layer, three LODs, ground fit
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (new `BuildingField` chunk layers, `MapView`, `ChunkRings`, `TerrainNear` / terrain shader, `NearHeightCache`, `FarSunShadow`), core (a lazy buildings source on `HexGrid`, like roads / water)
 - **Depends on**: TASK-193, TASK-194a, TASK-194b (all done) (soft: TASK-196 facades reuse the surfaces; TASK-195b masks build on this layer)
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering", "Graphics quality"; ADR 0043 (decisions 3, 7); ADR 0024, ADR 0025, ADR 0036; docs/GPU_SCATTER_PATTERNS.md sections 4, 5, 7, 8, 9; Implementation notes of TASK-194a, TASK-194b, TASK-134, TASK-234

@@ -1,6 +1,6 @@
 # TASK-195b: Buildings in the world – footprint masks for vegetation, roads / overlays on the flattened ground, footprint query
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core (new pure footprint query), presentation (a footprint mask with a shader twin read by every placing layer of the `true` preset, `RoadRibbons`, `GroundOverlay`, grid lines)
 - **Depends on**: TASK-195a (the mask, the flattening the roads follow and the playtest need the drawn buildings and its tile grid; the core query alone needs only TASK-193)
 - **Sections**: ARCHITECTURE "Chunked world", "Grass and wind", "Trees", "Terrain rendering"; ADR 0043 (decisions 4, 7); ADR 0033; docs/GPU_SCATTER_PATTERNS.md sections 3, 6, 9; Implementation notes of TASK-195a
