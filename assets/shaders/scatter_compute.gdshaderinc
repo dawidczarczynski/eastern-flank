@@ -27,7 +27,15 @@ layout(set = 0, binding = 0, std430) restrict readonly buffer ScatterParams {
 	// Per list its capacity and its first instance in the output.
 	uvec4 scatter_capacity[SCATTER_MAX_LISTS / 4];
 	uvec4 scatter_first[SCATTER_MAX_LISTS / 4];
+	// The building mask's windows (TASK-195b, BuildingMask, building_mask.gdshaderinc): first
+	// cell (x, z, world), cells per world unit, on.
+	vec4 building_mask_near_rect;
+	vec4 building_mask_far_rect;
 };
+
+// The building mask's window textures (CompactedScatterLayer.MASK_BINDING).
+layout(set = 0, binding = 16) uniform sampler2D building_mask_near;
+layout(set = 0, binding = 17) uniform sampler2D building_mask_far;
 
 layout(set = 0, binding = 1, std430) restrict buffer ScatterCounts {
 	uint scatter_count[SCATTER_MAX_LISTS];

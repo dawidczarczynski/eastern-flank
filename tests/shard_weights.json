@@ -100,8 +100,8 @@
 144
 ],
 "test_battle_look.gd": [
-2299,
-2299
+1814,
+1814
 ],
 "test_battle_menu.gd": [
 41,
@@ -147,6 +147,10 @@
 38257,
 38257
 ],
+"test_building_footprints.gd": [
+1116,
+1116
+],
 "test_building_geometry.gd": [
 118,
 118
@@ -154,6 +158,14 @@
 "test_building_lod_rules.gd": [
 62,
 62
+],
+"test_building_mask.gd": [
+14669,
+1313
+],
+"test_building_mask_layers.gd": [
+7598,
+7598
 ],
 "test_building_mass.gd": [
 201,
@@ -260,8 +272,8 @@
 377
 ],
 "test_contact_map.gd": [
-1730,
-1730
+706,
+706
 ],
 "test_contact_map_theatre.gd": [
 9904,
@@ -284,8 +296,8 @@
 675
 ],
 "test_crop_far_band.gd": [
-3000,
-3000
+12427,
+12427
 ],
 "test_crop_far_rules.gd": [
 2344,
@@ -304,8 +316,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-7832,
-7832
+7114,
+7114
 ],
 "test_crop_plant_rules.gd": [
 6256,
@@ -372,12 +384,12 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-16373,
-5239
+13576,
+2442
 ],
 "test_feature_ribbon_river.gd": [
-1204,
-1204
+2327,
+2327
 ],
 "test_feature_ribbon_shapes.gd": [
 210,
@@ -460,8 +472,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-23249,
-23249
+18242,
+18242
 ],
 "test_graphics_quality.gd": [
 22,
@@ -536,8 +548,8 @@
 33
 ],
 "test_hud_notices.gd": [
-1380,
-1380
+176,
+176
 ],
 "test_hud_shapes.gd": [
 5,
@@ -580,8 +592,8 @@
 354
 ],
 "test_launcher_aim.gd": [
-1497,
-1497
+1218,
+1218
 ],
 "test_launcher_pose.gd": [
 1447,
@@ -600,8 +612,8 @@
 140
 ],
 "test_locomotion.gd": [
-1446,
-1446
+2982,
+2982
 ],
 "test_look_preset.gd": [
 46,
@@ -628,8 +640,8 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-4001,
-4001
+10669,
+10669
 ],
 "test_map_view_chunks.gd": [
 90308,
@@ -640,8 +652,8 @@
 1113
 ],
 "test_map_view_grass.gd": [
-59235,
-7896
+55200,
+3861
 ],
 "test_map_view_overlays.gd": [
 5391,
@@ -680,8 +692,8 @@
 3396
 ],
 "test_model_merge.gd": [
-12953,
-1794
+13979,
+2820
 ],
 "test_model_size_floor.gd": [
 1,
@@ -720,8 +732,8 @@
 13
 ],
 "test_operation.gd": [
-2121,
-2121
+3342,
+3342
 ],
 "test_operation_balance.gd": [
 145430,
@@ -844,8 +856,8 @@
 87666
 ],
 "test_real_scale_vegetation.gd": [
-17647,
-11298
+11937,
+5588
 ],
 "test_reference_colours.gd": [
 6,
@@ -944,20 +956,20 @@
 1
 ],
 "test_salvo_fx.gd": [
-1497,
-1497
+434,
+434
 ],
 "test_salvo_fx_helpers.gd": [
 0,
 0
 ],
 "test_salvo_playback.gd": [
-2165,
-2165
+2116,
+2116
 ],
 "test_salvo_timing.gd": [
-1546,
-1546
+63,
+63
 ],
 "test_satellite_colour.gd": [
 515,
@@ -1056,8 +1068,8 @@
 44
 ],
 "test_squad_carry.gd": [
-1393,
-1393
+2070,
+2070
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
@@ -1104,8 +1116,8 @@
 5485
 ],
 "test_staff_map_end_model.gd": [
-911,
-911
+950,
+950
 ],
 "test_staff_map_escalation.gd": [
 3355,
@@ -1436,16 +1448,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-1650,
-1650
+1320,
+1320
 ],
 "test_unit_model_contract.gd": [
-9597,
-184
+11479,
+2066
 ],
 "test_unit_models.gd": [
-2189,
-2189
+1608,
+1608
 ],
 "test_unit_popup.gd": [
 28,
@@ -1496,8 +1508,8 @@
 2012
 ],
 "test_water_field.gd": [
-6587,
-6587
+3107,
+3107
 ],
 "test_water_geometry.gd": [
 141,

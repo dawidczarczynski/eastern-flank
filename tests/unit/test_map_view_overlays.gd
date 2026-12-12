@@ -123,9 +123,9 @@ func test_grid_mode_cycles_and_alpha_follows_camera() -> void:
 	var material := _view._grid_material
 	_view.set_camera_distance(26.5)
 	assert_true(_view._grid_lines.visible)
-	assert_true(absf(material.albedo_color.a - 0.105) < 0.001)
+	assert_true(absf(GroundOverlay.color_of(material).a - 0.105) < 0.001)
 	_view.show_reach(_ring(), COLOR, Vector2i.ZERO)
-	assert_true(absf(material.albedo_color.a - 0.1575) < 0.001)
+	assert_true(absf(GroundOverlay.color_of(material).a - 0.1575) < 0.001)
 	_view.cycle_grid_mode()
 	assert_false(_view._grid_lines.visible)
 	_view.cycle_grid_mode()

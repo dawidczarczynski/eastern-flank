@@ -245,6 +245,10 @@ func _segment_at(
 		if not is_crop(at + offset):
 			return {}
 	var across := (VegetationHash.unit(h, PART_JITTER) - 0.5) * 2.0 * jitter * spacing
+	# Off the buildings (TASK-195b): the segment's centre, world units.
+	var centre := (at + normal * across) / MapScale.metres_per_unit
+	if BuildingMask.blocks(centre.x, centre.y):
+		return {}
 	var variation := 1.0 + (VegetationHash.unit(h, PART_VARIATION) - 0.5) * 2.0 * height_var
 	var base := lerpf(heights_min[kind], heights_max[kind], VegetationHash.unit(h, PART_HEIGHT))
 	return {

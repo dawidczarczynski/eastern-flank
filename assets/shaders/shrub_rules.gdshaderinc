@@ -9,6 +9,7 @@
 // A compute pass (.glsl: Godot does not resolve nested includes there) includes it itself.
 #ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
 #endif
 
 const uint SHRUB_POINT_SALT = 23297u; // 0x5B01
@@ -397,6 +398,10 @@ bool shrub_at(
 	}
 	uint h = veg_cell_hash(shrub_seed, cell, SHRUB_VALUE_SALT);
 	if (veg_unit(h, SHRUB_PART_CHANCE) >= shrub_chance(kind_of_habitat, p)) {
+		return false;
+	}
+	// Off the buildings (TASK-195b): before the lattice and the shape.
+	if (building_blocked(p)) {
 		return false;
 	}
 	ground = shrub_lattice_height(p);

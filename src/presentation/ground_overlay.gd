@@ -12,6 +12,7 @@ const SHADER := preload("res://assets/shaders/ground_overlay.gdshader")
 
 ## A new overlay material with `color` (alpha included); `pulled` = false for fills.
 static func material(color: Color, pulled := true) -> ShaderMaterial:
+	BuildingGround.ensure_globals()
 	var result := ShaderMaterial.new()
 	result.shader = SHADER
 	result.set_shader_parameter(&"depth_pull", depth_pull() if pulled else 0.0)

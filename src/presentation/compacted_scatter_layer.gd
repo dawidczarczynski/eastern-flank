@@ -36,7 +36,9 @@ const MAX_LISTS := 64
 ## Bytes of an instance in a MultiMesh buffer: a 3D transform (12 floats) and custom data (4).
 const INSTANCE_BYTES := 64
 ## Bytes of the common parameter block (scatter_compute.gdshaderinc ScatterParams).
-const PARAMS_BYTES := 16 * 3 + 16 * 6 + 16 * (MAX_LISTS / 4) * 2
+const PARAMS_BYTES := 16 * 3 + 16 * 6 + 16 * (MAX_LISTS / 4) * 2 + 16 * 2
+## Offset of the building mask's window rects (near, far) in the common block (TASK-195b).
+const MASK_RECTS_AT := 16 * 3 + 16 * 6 + 16 * (MAX_LISTS / 4) * 2
 const COUNTS_BYTES := 4 * MAX_LISTS
 ## The shader's work group is 8 x 8 cells.
 const GROUP := 8
@@ -59,6 +61,9 @@ const INSTANCE_MARGIN := 1.3
 const INSTANCE_SLACK := 16
 ## First binding of the owner's textures (3 is the owner's block).
 const TEXTURE_BINDING := 4
+## The building mask's window textures (near, far; TASK-195b, BuildingMask), in every pass and
+## source: scatter_compute.gdshaderinc declares them, building_mask.gdshaderinc reads them.
+const MASK_BINDING := 16
 
 ## Name of the nodes: "<prefix>_<model name>".
 var name_prefix := "Scatter"
@@ -349,6 +354,9 @@ func params_bytes(camera: Vector3, spacing: float, window: Rect2i) -> PackedByte
 	for n in _capacity.size():
 		b.encode_u32(at + 4 * n, _capacity[n])
 		b.encode_u32(at + 4 * MAX_LISTS + 4 * n, _first[n])
+	var rects := BuildingMask.compute_rects()
+	_f4(b, MASK_RECTS_AT, rects[0])
+	_f4(b, MASK_RECTS_AT + 16, rects[1])
 	return b
 
 
@@ -594,6 +602,14 @@ func _texture_uniforms(textures_of: Callable) -> Array[RDUniform]:
 		u.binding = TEXTURE_BINDING + n
 		u.add_id(_sampler)
 		u.add_id(rd_texture)
+		result.append(u)
+	var masks := BuildingMask.compute_textures()
+	for n in masks.size():
+		var u := RDUniform.new()
+		u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
+		u.binding = MASK_BINDING + n
+		u.add_id(_sampler)
+		u.add_id(RenderingServer.texture_get_rd_texture(masks[n].get_rid()))
 		result.append(u)
 	return result
 

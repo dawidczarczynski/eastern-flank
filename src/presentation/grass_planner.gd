@@ -154,6 +154,9 @@ static func clump_at(
 			keep *= keeps[parcels.kind_at(x, z)]
 	if accept >= keep:
 		return {}
+	# Off the buildings (TASK-195b): before the height and slope lookups.
+	if BuildingMask.blocks(x, z):
+		return {}
 	var y := surface.ground_height(x, z)
 	if y <= TerrainSurface.WATER_SURFACE + SHORE_BAND:
 		return {}
@@ -385,6 +388,8 @@ static func plan_flowers(
 			meadow["flower_from"], meadow["flower_to"], GroundNoise.flower_k(x, z, meadow)
 		)
 		if accept >= cluster_k * threshold_factor or bare_k(x, z) >= 0.5:
+			continue
+		if BuildingMask.blocks(x, z):
 			continue
 		var y := surface.ground_height(x, z)
 		if y <= TerrainSurface.WATER_SURFACE + SHORE_BAND:

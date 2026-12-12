@@ -10,6 +10,7 @@
 // A compute pass (.glsl: Godot does not resolve nested includes there) includes it itself.
 #ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
 #endif
 
 const uint CROP_ROW_SALT = 23553u; // 0x5C01
@@ -173,6 +174,10 @@ bool crop_segment(ivec2 cell, int slot, out CropSegment s) {
 					return false;
 				}
 				float across = (veg_unit(h, CROP_PART_JITTER) - 0.5) * 2.0 * crop_jitter * row_m;
+				// Off the buildings (TASK-195b): the segment's centre, world units.
+				if (building_blocked((at + normal * across) / metres_per_unit)) {
+					return false;
+				}
 				float variation = 1.0 + (veg_unit(h, CROP_PART_VARIATION) - 0.5) * 2.0 * crop_height_var;
 				vec2 range = crop_height_m[kind];
 				s.position = at + normal * across;

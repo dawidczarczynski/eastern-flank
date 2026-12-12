@@ -11,6 +11,9 @@ extends Node3D
 ## (the tile mask texture, updated when a tile is built or freed). Ground fit and the near terrain
 ## flattening: BuildingGround (its window follows the camera target while the near terrain is on).
 ## Tiles whose LOD cannot draw anything from the current camera are hidden (no draw call).
+## The footprint mask the vegetation keeps off (TASK-195b): BuildingMask, its tiles rasterised by
+## the tile plans (LOD1: the far level of its buildings, LOD0: the near level) before the tile is
+## built, its windows following the camera (with a RenderingDevice only).
 
 const NEAR_LAYER := &"buildings_near"
 const MID_LAYER := &"buildings"
@@ -42,6 +45,7 @@ var _mask_texture: ImageTexture
 var _mask_first := Vector2i.ZERO
 var _mask_dirty := false
 var _terrain_near: TerrainNear
+var _building_mask: BuildingMask
 
 
 ## Whether a battle on `grid` draws buildings: the `true` preset and a map with buildings.
@@ -76,6 +80,10 @@ func setup(
 	_low = low
 	_terrain_near = near
 	_ground = BuildingGround.new(_set, near if not low else null, lattice_ground, tile_origin)
+	_building_mask = BuildingMask.new(BuildingFootprints.new(_set.geometry), _set.units_per_m)
+	BuildingMask.active = _building_mask
+	if RenderingServer.get_rendering_device() != null:
+		_building_mask.start_window()
 	_meshes = BuildingMeshes.new(_set, _ground)
 	if near != null and not low:
 		near.flatten = _ground
@@ -97,6 +105,12 @@ func setup(
 		)
 		_materials.append(material)
 	return true
+
+
+## The mask's rasterising workers finish before the field goes (MapView stops its windows).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _building_mask != null:
+		_building_mask.wait()
 
 
 ## The chunk layers to register (LOD0 only with near terrain and not on LOW).
@@ -127,7 +141,8 @@ func _tile_layer(id: StringName, lod: int) -> ChunkLayer:
 		layer.plan_part = func(chunk: Vector2i, part: int, count: int) -> Variant:
 			return _meshes.plan_tile(chunk, lod, part, count)
 		layer.extra_stats = func() -> Dictionary: return {"cache": _meshes.cache_size(lod)}
-	layer.assemble = func(_chunk: Vector2i, parts: Array) -> Variant: return assemble(lod, parts)
+	layer.assemble = func(chunk: Vector2i, parts: Array) -> Variant:
+		return assemble(lod, parts, chunk)
 	layer.priority = NEAR_PRIORITY if lod == 0 else MID_PRIORITY
 	return layer
 
@@ -136,7 +151,12 @@ func _tile_layer(id: StringName, lod: int) -> ChunkLayer:
 ## index shift and the vertex format conversion of a town tile cost ~6 ms, over the main thread's
 ## frame budget): {"mesh": ArrayMesh or null, "patches": the ground patches (LOD0)}. The mesh is
 ## created on the worker (RenderingServer calls from a thread are queued to the render thread).
-func assemble(lod: int, parts: Array) -> Dictionary:
+## With `tile` the footprint mask of the tile's buildings is rasterised first (LOD1: far level,
+## LOD0: near level), so they are in the mask before the tile draws them.
+func assemble(lod: int, parts: Array, tile := Vector2i(1 << 30, 0)) -> Dictionary:
+	if tile.x != 1 << 30 and lod < 2:
+		var level := BuildingMask.Level.NEAR if lod == 0 else BuildingMask.Level.FAR
+		_building_mask.ensure_buildings(level, _set.in_tile(tile, lod))
 	var merged: Array = []
 	var patches: Array = []
 	for part: Dictionary in parts:
@@ -178,6 +198,11 @@ func buildings() -> BuildingSet:
 
 func ground() -> BuildingGround:
 	return _ground
+
+
+## The footprint mask of the buildings (TASK-195b): what the vegetation keeps off.
+func mask() -> BuildingMask:
+	return _building_mask
 
 
 func meshes() -> BuildingMeshes:
@@ -227,8 +252,10 @@ func set_near_on(on: bool) -> void:
 		_ground.switch_off()
 
 
-## Once a frame: uploads the mask, moves the flattening window, hides tiles that cannot draw.
+## Once a frame: moves the footprint mask's windows with the camera, uploads the tile mask, moves
+## the flattening window, hides tiles that cannot draw.
 func update(target: Vector2, camera: Vector3) -> void:
+	_building_mask.update(Vector2(camera.x, camera.z))
 	if _mask_dirty:
 		_mask_dirty = false
 		_mask_texture.update(_mask)
@@ -279,7 +306,7 @@ func _finer_built(lod: int, tile: Vector2i) -> bool:
 
 func _build(lod: int, tile: Vector2i, plan: Variant) -> void:
 	_free(lod, tile)
-	var tile_plan: Dictionary = plan if plan is Dictionary else assemble(lod, plan)
+	var tile_plan: Dictionary = plan if plan is Dictionary else assemble(lod, plan, tile)
 	if lod == 0:
 		_ground.add_tile(tile, tile_plan["patches"])
 	_set_mask(lod, tile, true)

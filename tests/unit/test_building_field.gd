@@ -521,3 +521,83 @@ func test_buildings_are_far_shadow_casters() -> void:
 		if t == FarShadowMap.NONE:
 			empty += 1
 	assert_true(empty > 0, "open ground casts no roof")
+
+
+## TASK-195b: a tile's buildings are in the footprint mask before the tile draws them - the tile's
+## worker rasterises them (LOD1: FAR level, LOD0: NEAR level) before the main thread builds it.
+## Headless there is no window, the CPU reference still answers.
+func test_a_drawn_building_is_in_the_mask_first() -> void:
+	var mask := _field.mask()
+	assert_false(mask.window_on(), "no window without a RenderingDevice")
+	var bset := _field.buildings()
+	var levels := [BuildingMask.Level.NEAR, BuildingMask.Level.FAR]
+	var checked := [0, 0]
+	for lod in 2:
+		for tile: Vector2i in _field._nodes[lod]:
+			for i in bset.in_tile(tile, lod):
+				var box := mask.footprints.bounds(i)
+				for corner in [box.position, box.end]:
+					assert_true(
+						mask.has_tile(levels[lod], BuildingMask.tile_of(corner)),
+						"LOD%d tile %s, building %d" % [lod, tile, i]
+					)
+				checked[lod] += 1
+	assert_true(checked[0] > 0 and checked[1] > 0, str(checked))
+	var anchor := mask.footprints.anchor(bset.in_tile(_field._nodes[1].keys()[0], 1)[0])
+	var world := anchor * mask.units_per_m
+	assert_true(mask.blocked(world.x, world.y), "the CPU reference blocks a drawn building")
+
+
+## TASK-195b: what is draped on the ground (road ribbons, ground overlays, grid lines) moves with
+## the flattening as the near mesh under it does: the raw near surface plus flatten_delta is the
+## drawn (flattened) height at 100 points in the blend zones around the buildings, and the shader
+## include carries the same interpolation.
+func test_draped_lines_follow_the_flattened_ground() -> void:
+	_field.update(_town, _camera)
+	var near := _view.terrain_near()
+	var ground := _field.ground()
+	var tolerance := 0.05 / MapScale.metres_per_unit
+	var side := ground._window.get_width()
+	var data := ground._window_data
+	var samples := 0
+	var worst := 0.0
+	var worst_ribbon := 0.0
+	var moved := 0.0
+	for k in side * side:
+		var w := data[k * 4 + 1]
+		if w <= 0.0 or w >= 1.0:
+			continue
+		@warning_ignore("integer_division")
+		var t := Vector2i(k % side, k / side)
+		var corner := ground._origin + Vector2(ground._window_first + t) * ground._step
+		var p := corner + Vector2(0.3, 0.2) * ground._step
+		var drawn := near.drawn_height_at(p.x, p.y)
+		if is_nan(drawn):
+			continue
+		var delta := ground.flatten_delta(p.x, p.y)
+		worst = maxf(worst, absf(near.surface_height_at(p.x, p.y) + delta - drawn))
+		var ribbon := _view.surface().ground_height(p.x, p.y) + delta
+		worst_ribbon = maxf(worst_ribbon, absf(ribbon - drawn))
+		moved = maxf(moved, absf(delta))
+		samples += 1
+		if samples >= 100:
+			break
+	var m := MapScale.metres_per_unit
+	print(
+		(
+			(
+				"  %d blend-zone points: draped %.4f m, ribbon on the exact surface %.3f m from the"
+				+ " drawn ground, largest move %.2f m"
+			)
+			% [samples, worst * m, worst_ribbon * m, moved * m]
+		)
+	)
+	assert_eq(samples, 100)
+	assert_true(worst <= tolerance, "%.4f m" % (worst * m))
+	assert_true(moved > 0.0, "the flattening moves the ground somewhere")
+	var include := FileAccess.get_file_as_string(BuildingGround.INCLUDE)
+	assert_true(include.contains("return f.y * (f.x - f.z);"))
+	assert_true(include.contains("float building_flatten_delta(vec2 world_xz) {"))
+	for shader in ["road", "ground_overlay"]:
+		var text := FileAccess.get_file_as_string("res://assets/shaders/%s.gdshader" % shader)
+		assert_true(text.contains("VERTEX.y += building_flatten_delta("), shader)

@@ -1,6 +1,12 @@
 extends RefCounted
 ## Shared test data. Usage: const Fixtures := preload("res://tests/fixtures.gd")
 
+## The densest village of the Suwalki battle map (TASK-195b): the `suwalki/village` perf view's
+## focus (tools/perf_views.json, world units) and the square of VILLAGE_HALF_M around it, metres
+## in the grid frame (51 buildings within 300 m).
+const VILLAGE_FOCUS := Vector2(41.5, 3.0)
+const VILLAGE_HALF_M := 300.0
+
 
 ## Hexagonal all-plains map with radius `radius` around (0, 0).
 static func plains_grid(radius: int) -> HexGrid:
@@ -346,3 +352,63 @@ static func formation(
 	company.strength = strength
 	f.companies.append(company)
 	return f
+
+
+## A BuildingGeometry of `buildings`: each entry is an Array of rings (PackedVector2Array: the
+## outer ring, then the holes) or a Vector2 (a point structure of type `point_type`, untagged by
+## default). Ids 1 .. n, all tags untagged.
+static func building_geometry(buildings: Array, point_type := 0) -> BuildingGeometry:
+	var b := BuildingGeometry.new()
+	var ids := PackedInt64Array()
+	var types := PackedByteArray()
+	var flags := PackedByteArray()
+	var zeros := PackedByteArray()
+	var ints := PackedInt32Array()
+	var counts := PackedInt32Array()
+	var sizes := PackedInt32Array()
+	var points := PackedVector2Array()
+	for i in buildings.size():
+		ids.append((i + 1) * 1024)
+		zeros.append(0)
+		ints.append(0)
+		var entry: Variant = buildings[i]
+		if entry is Vector2:
+			types.append(point_type)
+			flags.append(BuildingGeometry.FLAG_POINT)
+			counts.append(1)
+			sizes.append(1)
+			points.append(entry)
+			continue
+		types.append(0)
+		flags.append(0)
+		var rings: Array = entry
+		counts.append(rings.size())
+		for ring: PackedVector2Array in rings:
+			sizes.append(ring.size())
+			points.append_array(ring)
+	b.ids = ids
+	b.types = types
+	b.flags = flags
+	for field: String in ["levels", "materials", "roof_shapes", "roof_materials"]:
+		b.set(field, zeros)
+	b.heights_dm = ints
+	b.roof_colours = ints
+	b.ring_counts = counts
+	b.ring_sizes = sizes
+	b.points = points
+	return b
+
+
+## An axis-aligned rectangle ring from `lo` to `hi`, counter-clockwise seen from above with north
+## up (`clockwise` for a hole).
+static func rect_ring(lo: Vector2, hi: Vector2, clockwise := false) -> PackedVector2Array:
+	var ring := PackedVector2Array([lo, Vector2(lo.x, hi.y), hi, Vector2(hi.x, lo.y)])
+	if clockwise:
+		ring.reverse()
+	return ring
+
+
+static func suwalki_village_m() -> Rect2:
+	var m := ImportedMap.find(Scenario.SUWALKI_MAP_ID).metres_per_world_unit()
+	var centre := VILLAGE_FOCUS * m
+	return Rect2(centre - Vector2.ONE * VILLAGE_HALF_M, Vector2.ONE * VILLAGE_HALF_M * 2.0)

@@ -10,9 +10,9 @@ extends RefCounted
 ## at its mean roof height: 8 vertices, 10 triangles (the shader shades it flat), on the lattice
 ## ground (what is drawn that far out).
 
-## Buildings per worker job: a dense town tile (~400 buildings at ~0.3 ms each) is sliced so a job
-## stays within ~50 ms.
-const PART_BUILDINGS := 50
+## Buildings per worker job: a dense town tile (~400 buildings at ~0.3 ms each; the draped-ground
+## raw heights of TASK-195b add ~15 %) is sliced so a job stays within ~50 ms.
+const PART_BUILDINGS := 40
 const FAR_PART_BUILDINGS := 400
 const CACHE_ENTRIES := 20000
 

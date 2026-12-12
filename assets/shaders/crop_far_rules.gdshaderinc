@@ -76,6 +76,10 @@ bool crop_far_card_at(ivec2 cell, out CropSegment s) {
 			|| !crop_is_crop(at + dir * half_size.x) || !crop_is_crop(at - dir * half_size.x)) {
 		return false;
 	}
+	// Off the buildings (TASK-195b): the card's centre, world units.
+	if (building_blocked(at / metres_per_unit)) {
+		return false;
+	}
 	float variation = 1.0 + (veg_unit(h, CROP_FAR_PART_VARIATION) - 0.5) * 2.0 * crop_height_var;
 	vec2 range = crop_height_m[kind];
 	s.position = at;

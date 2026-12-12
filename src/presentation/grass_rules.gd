@@ -306,6 +306,9 @@ func _land_clump(cell: Vector2i, p: Vector2) -> Dictionary:
 	keep *= 1.0 - float(_meadow["bare_thinning"]) * bare
 	if VegetationHash.unit(h, PART_CHANCE) >= keep:
 		return {}
+	# Off the buildings (TASK-195b): before the lattice and the shape.
+	if BuildingMask.blocks(p.x, p.y):
+		return {}
 	var y: float = _lattice.call(p.x, p.y)
 	if y <= TerrainSurface.WATER_SURFACE + GrassPlanner.SHORE_BAND:
 		return {}

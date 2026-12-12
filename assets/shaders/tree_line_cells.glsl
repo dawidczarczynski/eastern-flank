@@ -15,6 +15,8 @@
 // tree_lines.gdshaderinc, touch this header.
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
+// The building mask (TASK-195b): linear window layout; edit this line after changing the include.
 
 // The forest's lists (forest_cells.glsl): MODELS near lists, then one lite list per species.
 const int MODELS = 15;

@@ -15,6 +15,8 @@
 // reference: GrassRules.cell_clump (GpuGrassField.far_tuft).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
+// The building mask (TASK-195b): linear window layout; edit this line after changing the include.
 
 // GpuGrassField.compute_block() (Std430Block; tests/unit/test_gpu_grass_field.gd checks the text).
 layout(set = 0, binding = 3, std430) restrict readonly buffer GrassRules {

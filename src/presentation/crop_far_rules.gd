@@ -119,6 +119,10 @@ func card(cell: Vector2i) -> Dictionary:
 	]:
 		if not near.is_crop(at + offset):
 			return {}
+	# Off the buildings (TASK-195b): the card's centre, world units.
+	var centre := at / MapScale.metres_per_unit
+	if BuildingMask.blocks(centre.x, centre.y):
+		return {}
 	var variation := 1.0 + (VegetationHash.unit(h, PART_VARIATION) - 0.5) * 2.0 * near.height_var
 	var base := lerpf(
 		near.heights_min[kind], near.heights_max[kind], VegetationHash.unit(h, PART_HEIGHT)

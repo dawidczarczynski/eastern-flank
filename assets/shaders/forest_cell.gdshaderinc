@@ -8,6 +8,7 @@
 #include "res://assets/shaders/forest_stand.gdshaderinc"
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
 #include "res://assets/shaders/forest_mantle.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
 
 // Set by ForestFill.bind and ForestField (lattice).
 uniform uint forest_seed;
@@ -66,12 +67,13 @@ float lattice_height(vec2 p) {
 	return max(h, water_surface);
 }
 
-// ForestFill._stands: on the stand mask and off the parcels (forest_stand.gdshaderinc).
+// ForestFill._stands: on the stand mask and off the parcels (forest_stand.gdshaderinc), then off
+// the buildings (TASK-195b, building_mask.gdshaderinc).
 bool stands(vec2 p) {
 	return forest_stands_at(
 		p, forest_mask, fill_area, mask_per_unit, use_parcels, parcels, parcel_origin_m,
 		parcel_metres_per_pixel, metres_per_unit
-	);
+	) && !building_blocked(p);
 }
 
 // ForestFill.mantle_weight

@@ -184,7 +184,7 @@ var _reach_color := Color.WHITE
 ## Parent of the grid line chunks ("GridLines_<x>_<z>"); Vector2i chunk -> MeshInstance3D.
 var _grid_lines: Node3D
 var _grid_chunks: Dictionary = {}
-var _grid_material: StandardMaterial3D
+var _grid_material: ShaderMaterial
 var _grid_auto := true
 var _camera_distance := CameraRig.DEFAULT_DISTANCE
 var _attack_fill := MeshInstance3D.new()
@@ -265,6 +265,7 @@ func build(grid: HexGrid) -> void:
 	ShadowCasterRules.register_off()
 	DamageField.register_off()
 	BuildingGround.register_off()
+	BuildingMask.register_off()
 	_chunks.reset()
 	if _macro != null:
 		_macro.free_all()
@@ -468,6 +469,7 @@ func build(grid: HexGrid) -> void:
 ## The real buildings of the `true` preset (TASK-195a): three chunk layers (BuildingField).
 func _build_buildings(job: WorkerJob) -> void:
 	if is_instance_valid(_buildings):
+		_buildings.mask().stop()
 		_buildings.queue_free()
 	_buildings = null
 	if job == null:
@@ -757,14 +759,12 @@ func _mesh_ground_height(x: float, z: float) -> float:
 
 ## The parent of the grid line chunks and their shared material (the "grid" chunk layer builds
 ## the lines of the tiles whose centre lies in a chunk; shared edges are drawn twice, like in the
-## design).
+## design). An unpulled ground overlay (unshaded, alpha, no depth write) without the fills' mask:
+## the lines follow the buildings' flattened ground (TASK-195b).
 func _build_grid_lines() -> Node3D:
-	var material := StandardMaterial3D.new()
+	var material := GroundOverlay.material(GRID_LINE_COLOR, false)
+	material.set_shader_parameter(&"ground_only", false)
 	_grid_material = material
-	material.albedo_color = GRID_LINE_COLOR
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	var root := Node3D.new()
 	root.name = "GridLines"
 	return root
@@ -969,9 +969,9 @@ func _update_grid() -> void:
 	if _grid_lines == null:
 		return
 	_grid_lines.visible = _grid_auto
-	_grid_material.albedo_color.a = OverlayGeometry.grid_alpha(
-		_camera_distance, _reach_line.visible
-	)
+	var color := GRID_LINE_COLOR
+	color.a = OverlayGeometry.grid_alpha(_camera_distance, _reach_line.visible)
+	GroundOverlay.set_color(_grid_material, color)
 
 
 ## One merged mesh of `shape` over all `coords`, lifted by moving the instance.

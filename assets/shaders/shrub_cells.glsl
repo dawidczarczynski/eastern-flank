@@ -14,6 +14,8 @@
 // TASK-253b: the impostors' size floor).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
+// The building mask (TASK-195b): linear window layout; edit this line after changing the include.
 
 // ShrubField.RULES_FIELDS (Std430Block; tests/unit/test_compacted_scatter_layer.gd checks the text).
 layout(set = 0, binding = 3, std430) restrict readonly buffer ShrubRules {

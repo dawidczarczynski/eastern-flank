@@ -159,8 +159,18 @@ static func plan(
 	return _filtered(plan, grid, parcels)
 
 
-## `plan` without the items on farmland parcels, roads and rivers.
+## `plan` without the items on farmland parcels, roads, rivers and buildings.
 static func _filtered(plan: Dictionary, grid: HexGrid, parcels: ParcelMap) -> Dictionary:
+	# Nothing stands on a building's footprint + 1 m (TASK-195b; filtered afterwards, so the
+	# streams above are unchanged).
+	if BuildingMask.active != null:
+		for key: String in plan:
+			var kept: Array[Dictionary] = []
+			for item: Dictionary in plan[key]:
+				var p: Vector3 = item["position"]
+				if not BuildingMask.blocks(p.x, p.z):
+					kept.append(item)
+			plan[key] = kept
 	# Nothing stands on crop, ploughed and meadow parcels (TASK-108f; filtered afterwards, so the
 	# streams above are unchanged). The exact per-point kind, not the crop keep-off mask
 	# (TASK-222): a plan asks about a few thousand items, the mask bakes 64x64-pixel blocks under

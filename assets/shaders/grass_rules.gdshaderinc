@@ -321,6 +321,10 @@ bool grass_at(
 	if (veg_unit(h, GRASS_PART_CHANCE) >= keep) {
 		return false;
 	}
+	// Off the buildings (TASK-195b): before the lattice and the shape.
+	if (building_blocked(p)) {
+		return false;
+	}
 	ground = shrub_lattice_height(p);
 	if (ground <= shore_height) {
 		return false;

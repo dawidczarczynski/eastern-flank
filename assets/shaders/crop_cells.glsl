@@ -13,6 +13,8 @@
 // reference: CropPlantRules.segment (CropPlantField.compacted_segments).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
+// The building mask (TASK-195b): linear window layout; edit this line after changing the include.
 
 // The spatial shaders' built-in constant (crop_parcel_at).
 #define PI 3.1415926535897932384626433833

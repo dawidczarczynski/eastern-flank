@@ -240,6 +240,23 @@ func test_the_common_block_holds_window_view_and_lists() -> void:
 	assert_true(
 		text.contains("const int SCATTER_MAX_LISTS = %d;" % CompactedScatterLayer.MAX_LISTS)
 	)
+	# The building mask's window rects close the block (TASK-195b), its textures at MASK_BINDING.
+	var at := CompactedScatterLayer.MASK_RECTS_AT
+	assert_eq(at, lists + 4 * CompactedScatterLayer.MAX_LISTS * 2)
+	assert_eq(at + 32, CompactedScatterLayer.PARAMS_BYTES)
+	var rects := BuildingMask.compute_rects()
+	assert_eq(b.decode_float(at + 12), rects[0].w)
+	assert_eq(b.decode_float(at + 16 + 8), rects[1].z)
+	assert_true(text.contains("vec4 building_mask_near_rect;\n\tvec4 building_mask_far_rect;\n};"))
+	for n in 2:
+		assert_true(
+			text.contains(
+				(
+					"layout(set = 0, binding = %d) uniform sampler2D %s;"
+					% [CompactedScatterLayer.MASK_BINDING + n, BuildingMask.MAPS[n]]
+				)
+			)
+		)
 	layer.free_all()
 	parent.free()
 

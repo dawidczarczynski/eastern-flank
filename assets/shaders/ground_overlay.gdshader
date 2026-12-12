@@ -7,8 +7,12 @@
 // mask they tint the wheels, tracks and boots seen through them. The scene depth is
 // reconstructed to a world Y (as in water.gdshader) and the fill is kept only where the opaque
 // surface behind it is at least ground_band below the fill, i.e. the terrain itself.
+// Overlays and the hex grid lines on the buildings' flattened near ground (TASK-195b) move as the
+// mesh under them (building_flatten_delta).
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+
+#include "res://assets/shaders/building_flatten.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float depth_pull = 0.0;
@@ -20,6 +24,7 @@ uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nea
 varying vec3 world_pos;
 
 void vertex() {
+	VERTEX.y += building_flatten_delta((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	v.xyz -= normalize(v.xyz) * depth_pull;

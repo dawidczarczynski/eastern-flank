@@ -41,7 +41,8 @@ static func item_s(slice: Dictionary, k: int, seed_value: int, salt: int) -> flo
 ## Item `k` of `slice` on its road `line` (ScatterPolyline.packed): {"position": Vector2 (x, z of
 ## the item, metres), "road": Vector2 (the point of the road), "u": Vector2 (unit direction of the
 ## item's local +X: the direction of travel, or against it for a left side item, so the local frame
-## is right-handed with +Z outward), "s": float}.
+## is right-handed with +Z outward), "s": float, "blocked": bool (the item stands on a building's
+## footprint mask and the shader drops it, TASK-195b)}.
 static func item(
 	slice: Dictionary, line: PackedVector4Array, k: int, seed_value: int, salt: int
 ) -> Dictionary:
@@ -51,11 +52,14 @@ static func item(
 	var side: int = slice["side"]
 	var left := Vector2(tangent.y, -tangent.x)
 	var road := Vector2(at.x, at.y)
+	var position := road + left * (float(side) * float(slice["offset_m"]))
+	var world := position / MapScale.metres_per_unit
 	return {
-		"position": road + left * (float(side) * float(slice["offset_m"])),
+		"position": position,
 		"road": road,
 		"u": tangent if side < 0 else -tangent,
 		"s": s,
+		"blocked": BuildingMask.blocks(world.x, world.y),
 	}
 
 

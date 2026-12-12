@@ -16,6 +16,8 @@
 
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
+// The building mask (TASK-195b): linear window layout; edit this line after changing the include.
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
 #include "res://assets/shaders/forest_mantle.gdshaderinc"
 
@@ -128,8 +130,8 @@ float near_drawn_ground(vec2 p, float lattice) {
 	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd) - damage_depth(damage_sample(p));
 }
 
-// ForestFill._stands: on the stand mask and off the parcels.
-bool stands(vec2 p) {
+// ForestFill._stands: on the stand mask and off the parcels, then off the buildings (TASK-195b).
+bool stands_on_map(vec2 p) {
 	ivec2 t = ivec2(floor((p - P.fill_area.xy) * P.conifer.w));
 	ivec2 size = textureSize(forest_mask, 0);
 	if (t.x < 0 || t.y < 0 || t.x >= size.x || t.y >= size.y || texelFetch(forest_mask, t, 0).r < 0.5) {
@@ -146,6 +148,10 @@ bool stands(vec2 p) {
 	}
 	int kind = int(round(texelFetch(parcels, q, 0).r * 255.0));
 	return kind == 0 || kind == 8;
+}
+
+bool stands(vec2 p) {
+	return stands_on_map(p) && !building_blocked(p);
 }
 
 float species_centre(int species) {

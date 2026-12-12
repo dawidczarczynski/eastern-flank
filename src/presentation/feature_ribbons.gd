@@ -254,6 +254,7 @@ static func drape_lifted(
 ## The road shader fed with the ground textures, repeats and tints of the terrain material
 ## `ground` (TerrainGround.material), at the current MapScale.
 static func road_material(ground: ShaderMaterial) -> ShaderMaterial:
+	BuildingGround.ensure_globals()
 	var result := ShaderMaterial.new()
 	result.shader = ROAD_SHADER
 	for key: StringName in [&"albedo_height", &"layer_tint"]:

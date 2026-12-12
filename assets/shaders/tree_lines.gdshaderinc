@@ -44,6 +44,7 @@ const float LINE_AUTUMN_HUE_MAX = 0.07;
 
 #ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
 // TreeLines.bind: the seed, the per-kind tables (x hedge, y row, z road), the textures.
 uniform uint line_seed;
 uniform int line_piece_count;
@@ -167,7 +168,8 @@ bool tree_line_tree(
 	yaw = 0.0;
 	custom = vec4(0.0);
 	speck = 0.0;
-	if (ground < line_min_ground) {
+	// Off the buildings (TASK-195b).
+	if (ground < line_min_ground || building_blocked(p)) {
 		return false;
 	}
 	uint h = veg_cell_hash(line_seed, ivec2(slot, piece), LINE_VALUE_SALT);

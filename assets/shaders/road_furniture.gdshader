@@ -13,6 +13,7 @@ render_mode specular_disabled;
 // on the left side, so the frame stays right-handed), +Y up, +Z away from the road centre.
 
 #include "res://assets/shaders/forest_hash.gdshaderinc"
+#include "res://assets/shaders/building_mask.gdshaderinc"
 
 uniform sampler2D data : filter_nearest, repeat_disable;
 uniform sampler2D sign_atlas : filter_linear_mipmap, repeat_disable;
@@ -123,7 +124,10 @@ void vertex() {
 			local.z *= h2.x;
 		}
 		vec3 origin = road + out_h * (h1.z * units_per_m) + vec3(0.0, h2.w * units_per_m, 0.0);
-		VERTEX = origin + (x_axis * local.x + y_axis * local.y + out_h * local.z) * units_per_m;
+		// Off the buildings (TASK-195b): an item by a wall is dropped.
+		VERTEX = building_blocked(origin.xz)
+			? vec3(0.0, -1000.0, 0.0)
+			: origin + (x_axis * local.x + y_axis * local.y + out_h * local.z) * units_per_m;
 		NORMAL = normalize(x_axis * NORMAL.x + y_axis * NORMAL.y + out_h * NORMAL.z);
 		if (is_sign) {
 			v_tile = float(pick_sign(int(h2.x), h));

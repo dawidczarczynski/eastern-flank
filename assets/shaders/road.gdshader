@@ -8,6 +8,7 @@ render_mode cull_disabled, specular_disabled, shadows_disabled;
 // Uses only what the Compatibility renderer has (sampler2DArray, no compute, no screen reads).
 
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/building_flatten.gdshaderinc"
 
 uniform sampler2DArray albedo_height : source_color, filter_linear_mipmap, repeat_enable;
 // Same layer indices, repeat and tints as terrain.gdshader (TerrainGround).
@@ -64,6 +65,8 @@ varying vec3 world_pos;
 varying float across;
 
 void vertex() {
+	// On the buildings' flattened near ground (TASK-195b): the ribbon moves as the mesh under it.
+	VERTEX.y += building_flatten_delta((MODEL_MATRIX * vec4(VERTEX, 1.0)).xz);
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	float pixels_per_unit = PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5 / max(-view.z, 0.01);
 	float wanted = 0.5 * min_px / pixels_per_unit;

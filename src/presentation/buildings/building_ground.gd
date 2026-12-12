@@ -80,6 +80,13 @@ static func register_off() -> void:
 	_global(&"building_flatten_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4.ZERO)
 
 
+## Registers the globals (off) unless something did already: the shaders that read them (roads,
+## ground overlays) may be made before MapView.build.
+static func ensure_globals() -> void:
+	if not _added.has(&"building_flatten_rect"):
+		register_off()
+
+
 static func _global(param: StringName, type_id: int, value: Variant) -> void:
 	if _added.has(param):
 		RenderingServer.global_shader_parameter_set(param, value)
@@ -177,9 +184,10 @@ func _footprint_units(i: int) -> PackedVector2Array:
 	return result
 
 
-## The near vertices (floor, weight) of `indices` (buildings): one RGBAF image over the vertices
-## their ramps touch (alpha 1 where a building pulls the vertex), from vertex `at`; {} when none.
-## Pure, worker threads.
+## The near vertices (floor, weight, raw height) of `indices` (buildings): one RGBAF image over the
+## vertices their ramps touch (alpha 1 where a building pulls the vertex), from vertex `at`; {}
+## when none. The raw height lets what is draped on the ground follow the flattening
+## (`flatten_delta`, TASK-195b). Pure, worker threads.
 func patch_of(indices: PackedInt32Array) -> Dictionary:
 	var ramp := RAMP_M * _set.units_per_m
 	var shapes: Array[PackedVector2Array] = []
@@ -223,6 +231,7 @@ func patch_of(indices: PackedInt32Array) -> Dictionary:
 				if w > 0.0 and w > data[k + 1]:
 					data[k] = floors[s]
 					data[k + 1] = w
+					data[k + 2] = _raw_height(first + Vector2i(i, j))
 					data[k + 3] = 1.0
 					if w >= 1.0:
 						core[(j * size.x + i) * 2 + 1] = 255
@@ -347,6 +356,42 @@ func vertex_flatten(gi: int, gj: int) -> Vector2:
 		return Vector2.ZERO
 	var k := (t.y * side + t.x) * 4
 	return Vector2(_window_data[k], _window_data[k + 1])
+
+
+## The unflattened height of global near vertex `g` (the near mesh's; the lattice without one).
+func _raw_height(g: Vector2i) -> float:
+	if _near != null:
+		return _near.raw_height(g.x, g.y)
+	var p := _origin + Vector2(g) * _step
+	return _lattice_ground.call(p.x, p.y)
+
+
+## How far the flattening moves the drawn near ground at world (x, z) (TASK-195b; the reference of
+## building_flatten_delta): the near mesh's triangle there, each vertex moved by weight * (floor -
+## raw height), interpolated as TerrainNear.drawn_height_at does. 0 outside the window.
+func flatten_delta(x: float, z: float) -> float:
+	if _window_data.is_empty():
+		return 0.0
+	var f := (Vector2(x, z) - _origin) / _step - Vector2(_window_first)
+	var g := Vector2i(f.floor())
+	var u := f.x - g.x
+	var v := f.y - g.y
+	var side := _window.get_width()
+	if g.x < 0 or g.y < 0 or g.x + 1 >= side or g.y + 1 >= side:
+		return 0.0
+	var pb := _pull(g + Vector2i(1, 0), side)
+	var pc := _pull(g + Vector2i(0, 1), side)
+	if u + v <= 1.0:
+		var pa := _pull(g, side)
+		return pa + u * (pb - pa) + v * (pc - pa)
+	var pd := _pull(g + Vector2i(1, 1), side)
+	return pd + (1.0 - u) * (pc - pd) + (1.0 - v) * (pb - pd)
+
+
+## weight * (floor - raw height) of window texel `t`.
+func _pull(t: Vector2i, side: int) -> float:
+	var k := (t.y * side + t.x) * 4
+	return _window_data[k + 1] * (_window_data[k] - _window_data[k + 2])
 
 
 ## A near vertex height after the flattening at global vertex (gi, gj).

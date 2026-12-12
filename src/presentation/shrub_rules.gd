@@ -366,6 +366,9 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 	var h := VegetationHash.cell_hash(_seed, cell, VALUE_SALT)
 	if VegetationHash.unit(h, PART_CHANCE) >= chance(habitat, p):
 		return {}
+	# Off the buildings (TASK-195b): before the lattice and the shape.
+	if BuildingMask.blocks(p.x, p.y):
+		return {}
 	var y: float = _lattice.call(p.x, p.y)
 	if y < ScatterPlanner.MIN_TREE_GROUND:
 		return {}

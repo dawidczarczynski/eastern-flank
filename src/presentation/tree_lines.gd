@@ -334,7 +334,8 @@ func slot_tree(piece: int, slot: int) -> Dictionary:
 	var kind := int(at.z)
 	var p := Vector2(at.x, at.y)
 	var ground: float = _lattice.call(p.x, p.y) if _lattice.is_valid() else 0.0
-	if ground < ScatterPlanner.MIN_TREE_GROUND:
+	# Off the buildings (TASK-195b).
+	if ground < ScatterPlanner.MIN_TREE_GROUND or BuildingMask.blocks(p.x, p.y):
 		return {}
 	var h := VegetationHash.cell_hash(seed_value, Vector2i(slot, piece), VALUE_SALT)
 	var roll := VegetationHash.unit(h, PART_SPECIES)

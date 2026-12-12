@@ -233,11 +233,15 @@ func mantle_weight(p: Vector2) -> float:
 
 
 ## Whether the map lets a tree stand at `p`: inside the area, on the mask (forest, off the
-## clearing, roads and rivers) and off the parcels.
+## clearing, roads and rivers), off the parcels and off the buildings (TASK-195b).
 func _stands(p: Vector2) -> bool:
 	if not area.has_point(p):
 		return false
-	return mask_allows(p.x, p.y) and (_parcels == null or not _parcels.blocks_standing(p.x, p.y))
+	return (
+		mask_allows(p.x, p.y)
+		and (_parcels == null or not _parcels.blocks_standing(p.x, p.y))
+		and not BuildingMask.blocks(p.x, p.y)
+	)
 
 
 ## Species, variant and colour variation of a cell's tree (TreeSpecies.pick's format, but from the
