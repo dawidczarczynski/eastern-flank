@@ -21,8 +21,8 @@ const CHIMNEY_NONE := 0.35
 const CHIMNEY_ONE := 0.80
 const CHIMNEY_END_MARGIN_M := 0.3
 ## Ridge cap strip: width and height.
-const CAP_WIDTH_M := 0.2
-const CAP_HEIGHT_M := 0.1
+const CAP_WIDTH_M := 0.24
+const CAP_HEIGHT_M := 0.08
 const CAP_MIN_RIDGE_M := 0.3
 ## Round masses (silos, tanks, towers, stacks, water towers): default sizes in metres.
 const SILO_RADIUS_M := 4.0
@@ -207,8 +207,11 @@ static func _round_top(
 	return cone_h
 
 
-## Ridge cap of one roof box: a strip CAP_WIDTH_M wide and CAP_HEIGHT_M high along the ridge
-## (its top and two sides; 6 triangles).
+## Ridge cap of one roof box (TASK-194b; reshaped in TASK-195a after the playtest): a closed tent
+## of ridge tiles along the ridge – two faces from the roof surface CAP_WIDTH_M / 2 either side of
+## the ridge up to a crest CAP_HEIGHT_M above it, hugging both slopes, and a triangular end at each
+## end of the ridge, flush with the roof's ends (6 triangles). Before, it was an open box standing
+## on the slopes: its ends were holes and its sides stood clear of the roof.
 static func ridge_cap(
 	details: BuildingMass.Surface,
 	box: BuildingFootprint.Box,
@@ -225,41 +228,30 @@ static func ridge_cap(
 	var u := box.axis
 	var v := box.across()
 	var c := box.centre
-	var half := CAP_WIDTH_M * 0.5
+	var half := minf(CAP_WIDTH_M * 0.5, box.half.y)
 	var top := eaves + rise
-	var base := top - half * rise / box.half.y
+	var foot := top - half * rise / box.half.y
 	var crest := top + CAP_HEIGHT_M
 	var t := Vector3(u.x, 0.0, u.y)
-	var p0 := c - u * reach
-	var p1 := c + u * reach
-	var l0 := p0 - v * half
-	var l1 := p1 - v * half
-	var r0 := p0 + v * half
-	var r1 := p1 + v * half
-	details.quad(
-		Vector3(l0.x, crest, l0.y),
-		Vector3(l1.x, crest, l1.y),
-		Vector3(r1.x, crest, r1.y),
-		Vector3(r0.x, crest, r0.y),
-		Vector3.UP,
-		t
-	)
-	details.quad(
-		Vector3(l0.x, base, l0.y),
-		Vector3(l1.x, base, l1.y),
-		Vector3(l1.x, crest, l1.y),
-		Vector3(l0.x, crest, l0.y),
-		Vector3(-v.x, 0.0, -v.y),
-		t
-	)
-	details.quad(
-		Vector3(r0.x, base, r0.y),
-		Vector3(r1.x, base, r1.y),
-		Vector3(r1.x, crest, r1.y),
-		Vector3(r0.x, crest, r0.y),
-		Vector3(v.x, 0.0, v.y),
-		t
-	)
+	var ends: Array[Vector2] = [c - u * reach, c + u * reach]
+	var feet: Array[Vector3] = []
+	var crests: Array[Vector3] = []
+	for p in ends:
+		var l := p - v * half
+		var r := p + v * half
+		feet.append(Vector3(l.x, foot, l.y))
+		feet.append(Vector3(r.x, foot, r.y))
+		crests.append(Vector3(p.x, crest, p.y))
+	for side in 2:
+		# side 0: the -v slope (feet 0 and 2), side 1: the +v one (feet 1 and 3).
+		var side_sign := -1.0 if side == 0 else 1.0
+		var a := feet[side]
+		var b := feet[side + 2]
+		var n := Vector3(v.x * side_sign, 0.0, v.y * side_sign) * (crest - foot) + Vector3.UP * half
+		details.quad(a, b, crests[1], crests[0], n.normalized(), t)
+	for e in 2:
+		var out := t * (-1.0 if e == 0 else 1.0)
+		details.roof_piece(PackedVector3Array([feet[e * 2], feet[e * 2 + 1], crests[e]]), out)
 
 
 ## 0, 1 or 2 chimneys (by id hash) on the ridge of the main body: square, standing on the roof

@@ -263,9 +263,17 @@ func _add_camera() -> void:
 	add_child(camera)
 	camera.position = Vector3(0.0, 185.0, 235.0)
 	camera.look_at(Vector3(0.0, 8.0, 0.0), Vector3.UP)
-	# SCREENSHOT_SHEET_CLOSE=<sample index>: a close-up of one building (roof details).
-	var close := OS.get_environment("SCREENSHOT_SHEET_CLOSE")
+	# SCREENSHOT_SHEET_CLOSE=<sample index>[:<yaw degrees>]: a close-up of one building (roof
+	# details); with a yaw, a low close view from that side (e.g. 90: along the ridge of the
+	# west-east houses, the ridge cap's end at the gable).
+	var parts := OS.get_environment("SCREENSHOT_SHEET_CLOSE").split(":")
+	var close := parts[0]
 	if close.is_valid_int() and close.to_int() < samples().size():
 		var at := cell_centre(close.to_int())
 		camera.position = Vector3(at.x, 20.0, at.y + 30.0)
-		camera.look_at(Vector3(at.x, 3.0, at.y), Vector3.UP)
+		var aim := Vector3(at.x, 3.0, at.y)
+		if parts.size() > 1 and parts[1].is_valid_float():
+			var yaw := deg_to_rad(parts[1].to_float())
+			camera.position = Vector3(at.x + sin(yaw) * 24.0, 12.0, at.y + cos(yaw) * 24.0)
+			aim = Vector3(at.x, 6.0, at.y)
+		camera.look_at(aim, Vector3.UP)

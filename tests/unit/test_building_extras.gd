@@ -120,15 +120,70 @@ func test_the_ridge_cap_is_a_thin_strip_on_the_ridge() -> void:
 	var roof: PackedVector3Array = mass["details"]["vertices"]
 	var crest := 0
 	var main: Dictionary = plan["rectangles"][0]
-	var top: float = plan["wall_height"] + main["rise"] + 0.1
+	var top: float = plan["wall_height"] + main["rise"] + BuildingExtras.CAP_HEIGHT_M
 	for q in roof:
 		if absf(q.y - top) < 1e-3:
 			crest += 1
-	assert_eq(crest, 8, "the cap crest: top quad and the two side tops")
-	assert_true(absf(plan["ridge_height"] + 0.1 - top) < 0.2)
+	assert_eq(crest, 6, "the cap crest: two slope faces and the two ends")
+	assert_true(absf(plan["ridge_height"] + BuildingExtras.CAP_HEIGHT_M - top) < 0.2)
 	var plain := Base._build(_house(_id_with(0)), 1)
 	assert_true(plain["tris"] <= 24)
 	assert_true((plain["details"]["indices"] as PackedInt32Array).is_empty(), "no cap at LOD1")
+
+
+## TASK-195a playtest regression (the cap stood clear of the slopes as an open box: holes at its
+## ends): the cap of a gabled and a hipped roof at several turns hugs the roof (every vertex at most
+## 0.15 m above the roof surface, none below it), is closed at both ends of the ridge, faces out
+## (front faces, normals away from the ridge line) and ends where the roof ends.
+func test_the_ridge_cap_hugs_the_slopes_and_is_closed() -> void:
+	var eaves := 3.0
+	var rise := 2.5
+	var overhang := 0.4
+	for shape: BuildingMass.Roof in [BuildingMass.Roof.GABLED, BuildingMass.Roof.HIPPED]:
+		for angle in [0.0, 35.0, 90.0, 160.0, 250.0]:
+			var axis := Vector2.RIGHT.rotated(deg_to_rad(angle))
+			var box := BuildingFootprint.Box.new(Vector2(12.0, -7.0), axis, Vector2(6.0, 4.0))
+			var surface := BuildingMass.Surface.new(false)
+			BuildingExtras.ridge_cap(surface, box, shape, eaves, rise, overhang)
+			var cap := surface.to_dict()
+			Base.new()._assert_front_faces(cap)
+			var v: PackedVector3Array = cap["vertices"]
+			var n: PackedVector3Array = cap["normals"]
+			var idx: PackedInt32Array = cap["indices"]
+			assert_eq(idx.size() / 3, 6, "6 triangles")
+			var reach := (
+				box.half.x + overhang
+				if shape == BuildingMass.Roof.GABLED
+				else box.half.x - box.half.y
+			)
+			var ends := [0, 0]
+			for q in v:
+				var d := Vector2(q.x, q.z) - box.centre
+				var along := d.dot(axis)
+				var off := absf(d.dot(box.across()))
+				var roof_y := eaves + rise - off * rise / box.half.y
+				assert_true(q.y >= roof_y - 1e-4, "vertex %s under the roof" % q)
+				assert_true(
+					q.y - roof_y <= 0.15, "vertex %s %.2f m above the roof" % [q, q.y - roof_y]
+				)
+				assert_true(absf(along) <= reach + 1e-4, "vertex %s past the ridge end" % q)
+			for k in range(0, idx.size(), 3):
+				var mid := (v[idx[k]] + v[idx[k + 1]] + v[idx[k + 2]]) / 3.0
+				var face := n[idx[k]]
+				var d := Vector2(mid.x, mid.z) - box.centre
+				var along := d.dot(axis)
+				if absf(Vector2(face.x, face.z).dot(axis)) > 0.9:
+					# An end face: at the end of the ridge, facing away from the middle.
+					assert_true(absf(absf(along) - reach) < 1e-3, "end face at the ridge end")
+					assert_true(Vector2(face.x, face.z).dot(axis) * along > 0.0, "end faces out")
+					ends[0 if along < 0.0 else 1] += 1
+				else:
+					var off := d.dot(box.across())
+					assert_true(
+						Vector2(face.x, face.z).dot(box.across()) * off > 0.0, "slope faces out"
+					)
+					assert_true(face.y > 0.0, "slope faces up")
+			assert_eq(ends, [1, 1], "both ends closed (shape %d, %s deg)" % [shape, angle])
 
 
 func test_the_cap_adds_at_most_twelve_triangles() -> void:
