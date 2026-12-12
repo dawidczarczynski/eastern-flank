@@ -41,6 +41,16 @@ var reach_m := 0.0
 ## Optional Callable() -> Dictionary of numbers the layer adds to its ChunkManager.stats() entry
 ## (the road furniture's item counts per kind, TASK-218a).
 var extra_stats := Callable()
+## Sliced plans (TASK-195a: a dense town tile of buildings plans for ~120 ms): `parts`
+## (Callable(chunk) -> int, main thread, cheap) splits a chunk's plan into that many worker jobs,
+## each `plan_part` (Callable(chunk, part, count) -> Variant, pure like plan_chunk); build_chunk
+## then gets the Array of the part plans in part order. Not for `instant` layers.
+var parts := Callable()
+var plan_part := Callable()
+## Optional Callable(chunk, part_plans: Array) -> Variant for a sliced layer: run on the worker that
+## finishes the last part (pure, like plan_chunk); build_chunk then gets its result instead of the
+## Array of part plans (a merged mesh built off the main thread).
+var assemble := Callable()
 
 
 func _init(
@@ -77,6 +87,20 @@ func distance_to(chunk: Vector2i, point: Vector2) -> float:
 	return point.distance_to(point.clamp(rect.position, rect.end))
 
 
-## The layer's plan of `chunk` (null without a planner).
+## The layer's plan of `chunk` (null without a planner; a sliced layer's Array of part plans,
+## planned one after the other here).
 func plan(chunk: Vector2i) -> Variant:
+	if plan_part.is_valid():
+		var count := part_count(chunk)
+		var result := []
+		for part in count:
+			result.append(plan_part.call(chunk, part, count))
+		return assemble.call(chunk, result) if assemble.is_valid() else result
 	return plan_chunk.call(chunk) if plan_chunk.is_valid() else null
+
+
+## Worker jobs of `chunk`'s plan (1 unless the layer is sliced).
+func part_count(chunk: Vector2i) -> int:
+	if not plan_part.is_valid() or not parts.is_valid():
+		return 1
+	return maxi(1, int(parts.call(chunk)))

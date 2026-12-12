@@ -748,6 +748,46 @@ func test_lod1_is_boxes_and_the_same_roof() -> void:
 	print("  LOD1 tris: %s" % counts)
 
 
+## TASK-195a regression (LOD1 boxes were wound the other way round: their walls faced inwards
+## and were culled, a house showed only its two far walls from inside): at LOD0 and LOD1 every
+## wall triangle is a front face whose outward side leaves the footprint, for every sample and a
+## rectangle at several turns.
+func test_every_wall_faces_out_of_its_footprint_at_both_lods() -> void:
+	var specs: Array = []
+	for name: String in _samples():
+		specs.append(_samples()[name])
+	for angle in [0.0, 30.0, 90.0, 135.0, 200.0, 290.0]:
+		specs.append({"rings": [_rect(10, 7, angle)], "type": "house", "roof": "gabled"})
+		specs.append({"rings": [_rect(10, 7, angle)], "type": "house", "roof": "flat"})
+	for spec: Dictionary in specs:
+		var outer: PackedVector2Array = (spec["rings"] as Array)[0]
+		for lod in 2:
+			var walls: Dictionary = _build(spec, lod)["walls"]
+			_assert_front_faces(walls)
+			var v: PackedVector3Array = walls["vertices"]
+			var idx: PackedInt32Array = walls["indices"]
+			var faces := 0
+			for k in range(0, idx.size(), 3):
+				var a := v[idx[k]]
+				# Godot's front face is clockwise: its outward normal is (c - a) x (b - a).
+				var n := (v[idx[k + 2]] - a).cross(v[idx[k + 1]] - a)
+				if n.length() < 1e-9 or absf(n.normalized().y) > 0.5:
+					continue
+				n = n.normalized()
+				var mid := (a + v[idx[k + 1]] + v[idx[k + 2]]) / 3.0
+				var ahead := Vector2(mid.x + n.x * 0.3, mid.z + n.z * 0.3)
+				var behind := Vector2(mid.x - n.x * 0.3, mid.z - n.z * 0.3)
+				assert_false(
+					(
+						Geometry2D.is_point_in_polygon(ahead, outer)
+						and not Geometry2D.is_point_in_polygon(behind, outer)
+					),
+					"LOD %d wall at %s faces into its footprint" % [lod, mid]
+				)
+				faces += 1
+			assert_true(faces >= 8, "LOD %d: %d wall triangles" % [lod, faces])
+
+
 func test_lod1_of_polygon_plans_keeps_their_bounds_and_plan() -> void:
 	var pentagon := PackedVector2Array()
 	var round := PackedVector2Array()

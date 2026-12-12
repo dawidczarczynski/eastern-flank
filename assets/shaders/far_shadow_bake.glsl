@@ -4,7 +4,8 @@
 // The baked far sun shadow (TASK-234, ADR 0036 decision 4): once per battle, one thread per texel
 // of a level (FarSunShadow) marches from the texel's centre towards the sun over the drawn
 // casters – the lattice ground (as drawn: TerrainLattice.mesh_height_at, no lower than the water
-// surface) and the forest canopy (the stand mask's forest lifted by the canopy shell's height) –
+// surface), the forest canopy (the stand mask's forest lifted by the canopy shell's height) and the
+// buildings' roof tops (TASK-195a) –
 // and stores the light height: the height above which a point there sees the sun, max over the
 // march of (caster height - distance x tan(sun elevation)) less the level's bias. The receivers
 // compare their own height with it (far_shadow.gdshaderinc), so the ground, the canopy shell and the
@@ -15,6 +16,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(set = 0, binding = 0) uniform sampler2D heights;
 layout(set = 0, binding = 1) uniform sampler2D forest_mask;
 layout(set = 0, binding = 2, r32f) uniform restrict writeonly image2D light_heights;
+
+layout(set = 0, binding = 4) uniform sampler2D roofs;
 
 layout(set = 0, binding = 3, std430) restrict readonly buffer Params {
 	// The level: origin (x, z), texel size, march steps.
@@ -31,6 +34,9 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer Params {
 	// (FarShadowMap.floor_height: a finite value under the lowest caster, so the linear filter
 	// between a texel with no caster up-sun and a shading one stays a one-texel ramp)
 	vec4 extra;
+	// The buildings' roof tops (TASK-195a, FarShadowMap.roof): origin (x, z), texels per unit,
+	// on (1) / off (0).
+	vec4 roof;
 } P;
 
 // TerrainLattice.mesh_height_at (as forest_cells.glsl lattice_height).
@@ -67,8 +73,21 @@ float canopy(vec2 p) {
 	return P.mask.w;
 }
 
+// The roof top of the nearest texel (FarShadowMap.roof), very low where no building stands.
+float roof(vec2 p) {
+	if (P.roof.w <= 0.0) {
+		return -1.0e6;
+	}
+	ivec2 t = ivec2(floor((p - P.roof.xy) * P.roof.z));
+	ivec2 size = textureSize(roofs, 0);
+	if (t.x < 0 || t.y < 0 || t.x >= size.x || t.y >= size.y) {
+		return -1.0e6;
+	}
+	return texelFetch(roofs, t, 0).r;
+}
+
 float caster(vec2 p) {
-	return lattice_height(p) + canopy(p);
+	return max(lattice_height(p) + canopy(p), roof(p));
 }
 
 void main() {

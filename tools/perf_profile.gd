@@ -38,6 +38,8 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_add_hide("ring shell", ["RingShell"])
 	_add_hide("forest field (impostors + full)", ["Forest"])
 	_add_hide("water", ["Water"])
+	# TASK-195a: the real buildings (all three LOD layers; layer off vs on).
+	_add_hide("buildings", ["Buildings"])
 	# The GPU-placed layers (chunk nodes named <prefix>_<x>_<y>), TASK-230. The riparian belt has no
 	# node of its own: it only shapes the shrub and tree masks, so it is part of the shrub rows.
 	_add_hide_prefixed("shrubs (GPU near + impostors)", ["ShrubsNear_", "ShrubImpostors_"])
@@ -64,6 +66,7 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_cases.append({"name": "all shadows (sun)", "apply": _sun_shadows_off})
 	_cases.append({"name": "tree shadows", "apply": _shadows_off.bind("Trees")})
 	_cases.append({"name": "unit shadows", "apply": _shadows_off.bind("Units")})
+	_cases.append({"name": "building shadows", "apply": _shadows_off.bind("Buildings")})
 	_cases.append({"name": "terrain shadow casting", "apply": _shadows_off.bind("Terrain")})
 	# Shadow casters of the real-scale layers (TASK-234): the forest impostors, the canopy shell
 	# (playable and ring) and the GPU shrubs (near meshes, impostors) and grass.

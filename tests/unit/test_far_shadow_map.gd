@@ -94,6 +94,35 @@ func test_forest_edge_shadows_the_field_behind_it() -> void:
 	assert_true(_ground_visibility(map, 0.0) > 0.95)
 
 
+## TASK-195a: a 10 m building (0.1 units, 40 x 40 m) on the flat fixture throws its shadow
+## 10 / tan(45 deg) = 10 m down-sun, within one texel (the level bias takes ~one texel off); the
+## roof image holds the top where it stands.
+func test_a_building_casts_its_height_over_tan_elevation() -> void:
+	var map := _fixture(0.0, 0.0, -1.0)
+	var rect := Rect2(0.0, 0.0, float(CELLS), float(CELLS))
+	var corners := PackedVector2Array(
+		[Vector2(9.8, 9.8), Vector2(10.2, 9.8), Vector2(10.2, 10.2), Vector2(9.8, 10.2)]
+	)
+	var image := FarShadowMap.roof_image(rect, TEXEL, corners, PackedFloat32Array([0.1]))
+	map.set_roofs(image, rect.position, 1.0 / TEXEL)
+	assert_true(absf(map.roof(10.0, 10.0) - 0.1) < 1e-6)
+	assert_eq(map.roof(9.5, 10.0), FarShadowMap.NONE)
+	assert_true(absf(map.caster_span().y - 0.1) < 1e-6)
+	# The sun in the west at 45 degrees: shaded from the east wall (x = 10.2) to 10.3 (+- a texel).
+	var end := 10.2 + 0.1 / map.tan_elevation
+	var lit_from := -1.0
+	for n in 60:
+		var x := 10.2 + (n + 0.5) * TEXEL * 0.25
+		if _ground_visibility(map, x) > 0.5:
+			lit_from = x
+			break
+	assert_true(
+		absf(lit_from - end) <= TEXEL + 1e-4, "shadow ends at %.3f, expected %.3f" % [lit_from, end]
+	)
+	assert_true(_ground_visibility(map, 10.22) < 0.1, "behind the building is shaded")
+	assert_true(_ground_visibility(map, 9.7) > 0.95, "the sun side is lit")
+
+
 func test_bake_is_the_march_of_every_texel_centre() -> void:
 	var map := _fixture(2.0, 0.5, 5.0)
 	var level := FarShadowMap.level_of(Rect2(9.0, 9.0, 4.0, 1.0), 0.25)
@@ -165,7 +194,9 @@ func test_bake_shader_marches_as_the_reference() -> void:
 	assert_true(code.contains("vec2 p = P.level.xy + (vec2(id) + 0.5) * P.level.z;"))
 	assert_true(code.contains("texelFetch(forest_mask, t, 0).r < 0.5"), "stand mask threshold")
 	assert_true(code.contains("float light_height = P.extra.y;"), "starts at the level's floor")
-	assert_eq(FarSunShadow.PARAMS_BYTES, 6 * 16)
+	assert_eq(FarSunShadow.PARAMS_BYTES, 7 * 16)
+	assert_true(code.contains("return max(lattice_height(p) + canopy(p), roof(p));"), "roofs cast")
+	assert_true(code.contains("texelFetch(roofs, t, 0).r"), "nearest roof texel")
 
 
 ## The GPU bake of the fixture against FarShadowMap.bake, texel by texel: within one texel's rise

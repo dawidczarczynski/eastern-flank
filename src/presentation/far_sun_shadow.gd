@@ -17,7 +17,7 @@ const SHADER_PATH := "res://assets/shaders/far_shadow_bake.glsl"
 const VERIFY_ENV := "FAR_SHADOW_VERIFY"
 ## The texels the GPU check compares with the reference (spread over the near level).
 const VERIFY_SAMPLES := 600
-const PARAMS_BYTES := 96
+const PARAMS_BYTES := 112
 const GROUP := 8
 
 static var _added: Dictionary = {}
@@ -115,12 +115,18 @@ static func canopy_rise(lift: float, metres_per_unit: float) -> float:
 
 ## Starts the bake of a built map (`lattice`, `forest`) when it applies: the `true` preset, the
 ## quality's `far_shadow` and a RenderingDevice. False: no bake (the cascades keep their range).
-func start_for(lattice: TerrainLattice, forest: ForestField, quality: Dictionary) -> bool:
+## `buildings` (TASK-195a, BuildingField.far_shadow_roofs: {"image", "origin", "per_unit"}; empty:
+## none) adds the roof tops to the casters.
+func start_for(
+	lattice: TerrainLattice, forest: ForestField, quality: Dictionary, buildings := {}
+) -> bool:
 	if not VisualScale.is_true_size() or not quality.get("far_shadow", false) or lattice == null:
 		return false
 	if not available():
 		return false
 	var map := casters_of(lattice, forest)
+	if not buildings.is_empty():
+		map.set_roofs(buildings["image"], buildings["origin"], buildings["per_unit"])
 	var ground := forest.ground()
 	var area := (
 		Rect2(ground.origin, Vector2(ground.cells) * TerrainLattice.STEP)
@@ -189,6 +195,10 @@ func start(
 		level["floor"] = floor_y
 		_levels.append(level)
 	_inputs = [ImageTexture.create_from_image(map.height_image), _mask_texture(map)]
+	var roofs := map.roofs_image
+	if roofs == null:
+		roofs = Image.create(1, 1, false, Image.FORMAT_RF)
+	_inputs.append(ImageTexture.create_from_image(roofs))
 	RenderingServer.call_on_render_thread(_run)
 	return true
 
@@ -401,7 +411,7 @@ func _dispatch(
 	for n in _inputs.size():
 		var u := RDUniform.new()
 		u.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-		u.binding = n
+		u.binding = n if n < 2 else n + 2  # heights 0, stand mask 1, roofs 4
 		u.add_id(sampler)
 		u.add_id(RenderingServer.texture_get_rd_texture(_inputs[n].get_rid()))
 		uniforms.append(u)
@@ -459,6 +469,8 @@ func _params(level: Dictionary) -> PackedByteArray:
 	_f4(b, 48, Vector4(map.mask_origin.x, map.mask_origin.y, map.mask_per_unit, map.lift))
 	_f4(b, 64, Vector4(map.sun_xz.x, map.sun_xz.y, map.tan_elevation, texel))
 	_f4(b, 80, Vector4(float(level["bias"]), float(level["floor"]), 0.0, 0.0))
+	var roofs_on := 0.0 if map.roofs.is_empty() else 1.0
+	_f4(b, 96, Vector4(map.roofs_origin.x, map.roofs_origin.y, map.roofs_per_unit, roofs_on))
 	return b
 
 

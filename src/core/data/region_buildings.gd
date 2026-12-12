@@ -15,6 +15,39 @@ static func cut(layer: TacticalLayer, region: Rect2i, margin_m: float) -> Buildi
 	return gather(layer, region, margin_m, true)
 
 
+## The buildings of an imported tactical map (TASK-195a: the Suwalki battle map is not a cut but
+## lies inside the theatre layer) and `margin_m` around it, in the map's own frame (metres from the
+## centre of its tile (0, 0)): gathered from the first layer under data/maps/ with the map's CRS and
+## hex spacing that holds the map's origin; null when none does.
+static func for_imported(map: ImportedMap, margin_m: float) -> BuildingGeometry:
+	if map == null:
+		return null
+	for folder in DirAccess.get_directories_at(TacticalLayer.MAPS_DIR):
+		if not FileAccess.file_exists(
+			TacticalLayer.MAPS_DIR + folder + "/" + TacticalLayer.INDEX_FILE
+		):
+			continue
+		var layer := TacticalLayer.find(StringName(folder))
+		if layer == null or layer.crs != map.crs:
+			continue
+		if not is_equal_approx(layer.hex_spacing_m, map.hex_spacing_m):
+			continue
+		var start := layer.projected_to_offset(map.origin_easting, map.origin_northing)
+		var first := start - Vector2i(1, 2)
+		first.y -= posmod(first.y, 2)
+		var region := Rect2i(first, Vector2i(map.width, map.height) + Vector2i(3, 4))
+		if layer.region_problem(region) != "":
+			continue
+		var found := gather(layer, region, margin_m, false)
+		# Layer frame -> map frame: x east, z south from each one's tile (0, 0) centre.
+		var shift := Vector2(
+			layer.origin_easting - map.origin_easting, map.origin_northing - layer.origin_northing
+		)
+		found.points = Transform2D(0.0, shift) * found.points
+		return found
+	return null
+
+
 ## The buildings of `region` (+ `margin_m`), in the layer's frame (`in_cut_frame` false) or the
 ## cut's; empty for a null layer, an invalid region or a layer without buildings.
 static func gather(

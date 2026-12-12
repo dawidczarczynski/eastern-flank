@@ -6,12 +6,13 @@ extends RefCounted
 ##
 ## Casters: the lattice ground as drawn (TerrainLattice.mesh_height_at: two triangles a cell, no
 ## lower than the water surface) plus the canopy `lift` where the stand mask holds forest (nearest
-## texel, as ForestFill._stands). A texel's light height is the height above which a point there
+## texel, as ForestFill._stands), and the buildings' roof tops (TASK-195a, nearest texel of the roof
+## image) where they rise higher. A texel's light height is the height above which a point there
 ## sees the sun: max over the march towards the sun of (caster - distance x tan(elevation)), less
 ## the level's bias (one march step of rise plus BIAS_M, so a canopy top or a sun-facing slope does
 ## not shade itself); never lower than the level's floor (floor_height: FLOOR_M under the lowest
-## caster), so a texel where nothing up-sun rises above the ray stays a finite height and the
-## linear filter between it and a shading neighbour gives a one-texel ramp, not a lit fringe.
+## caster), so a texel where nothing up-sun rises above the ray stays a finite height and the linear
+## filter between it and a shading neighbour gives a one-texel ramp, not a lit fringe.
 
 ## The unbaked value (the shaders' dummy texture while the bake is off).
 const NONE := -1.0e6
@@ -41,6 +42,13 @@ var lift := 0.0
 ## The source images (FarSunShadow uploads them for the GPU bake); mask_image null = no forest.
 var height_image: Image
 var mask_image: Image
+## The buildings (TASK-195a): the top height (world units, NONE where none) per texel of an RF
+## image from `roofs_origin`, `roofs_per_unit` texels a unit (nearest texel); null: no buildings.
+var roofs := PackedFloat32Array()
+var roofs_size := Vector2i.ZERO
+var roofs_origin := Vector2.ZERO
+var roofs_per_unit := 1.0
+var roofs_image: Image
 ## Toward the sun, horizontal (unit) and tan(elevation).
 var sun_xz := Vector2(1.0, 0.0)
 var tan_elevation := 1.0
@@ -76,6 +84,58 @@ static func of(
 		map.lift = canopy_lift
 	map.set_sun(toward_sun)
 	return map
+
+
+## Adds the buildings' tops (an RF image, NONE where no building stands) as casters.
+func set_roofs(image: Image, origin: Vector2, per_unit: float) -> void:
+	roofs_image = image
+	roofs = image.get_data().to_float32_array() if image != null else PackedFloat32Array()
+	roofs_size = image.get_size() if image != null else Vector2i.ZERO
+	roofs_origin = origin
+	roofs_per_unit = per_unit
+
+
+## The roof top at (x, z): the image's nearest texel, NONE off it or without buildings.
+func roof(x: float, z: float) -> float:
+	if roofs.is_empty():
+		return NONE
+	var tx := floori((x - roofs_origin.x) * roofs_per_unit)
+	var tz := floori((z - roofs_origin.y) * roofs_per_unit)
+	if tx < 0 or tz < 0 or tx >= roofs_size.x or tz >= roofs_size.y:
+		return NONE
+	return roofs[tz * roofs_size.x + tx]
+
+
+## The roof image of buildings given as boxes (`corners`: 4 world XZ points each, counter- or
+## clockwise; `tops`: top height, world units) over `rect` at `texel` (world units): each texel
+## whose centre lies in a box holds its highest top, NONE elsewhere.
+static func roof_image(
+	rect: Rect2, texel: float, corners: PackedVector2Array, tops: PackedFloat32Array
+) -> Image:
+	var size := Vector2i((rect.size / texel).ceil()).max(Vector2i.ONE)
+	var data := PackedFloat32Array()
+	data.resize(size.x * size.y)
+	data.fill(NONE)
+	for b in tops.size():
+		var box := corners.slice(b * 4, b * 4 + 4)
+		var lo := box[0]
+		var hi := box[0]
+		for p in box:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		var first := Vector2i(((lo - rect.position) / texel - Vector2(0.5, 0.5)).ceil()).max(
+			Vector2i.ZERO
+		)
+		var last := Vector2i(((hi - rect.position) / texel - Vector2(0.5, 0.5)).floor()).min(
+			size - Vector2i.ONE
+		)
+		for j in range(first.y, last.y + 1):
+			for i in range(first.x, last.x + 1):
+				var c := rect.position + (Vector2(i, j) + Vector2(0.5, 0.5)) * texel
+				if Geometry2D.is_point_in_polygon(c, box):
+					var k := j * size.x + i
+					data[k] = maxf(data[k], tops[b])
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, data.to_byte_array())
 
 
 func set_sun(toward_sun: Vector3) -> void:
@@ -117,7 +177,7 @@ func canopy(x: float, z: float) -> float:
 
 
 func caster(x: float, z: float) -> float:
-	return lattice_height(x, z) + canopy(x, z)
+	return maxf(lattice_height(x, z) + canopy(x, z), roof(x, z))
 
 
 ## The lowest and highest caster (lattice and water, plus the canopy on top).
@@ -127,7 +187,10 @@ func caster_span() -> Vector2:
 	for h in heights:
 		low = minf(low, maxf(h, water_surface))
 		high = maxf(high, maxf(h, water_surface))
-	return Vector2(low, high + lift)
+	high += lift
+	for top in roofs:
+		high = maxf(high, top)
+	return Vector2(low, high)
 
 
 ## The lowest light height a level bakes (world units): FLOOR_M under the lowest caster.

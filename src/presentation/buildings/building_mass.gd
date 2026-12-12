@@ -368,9 +368,14 @@ static func build(
 	if lod > 0 and not polygon:
 		wall_rings = []
 		for box in wall_boxes:
-			wall_rings.append(
-				PackedVector2Array([box.corner(0), box.corner(1), box.corner(2), box.corner(3)])
+			var box_ring := PackedVector2Array(
+				[box.corner(0), box.corner(1), box.corner(2), box.corner(3)]
 			)
+			# The outer rings' winding (_clean_rings: signed area <= 0) – the box corners run the
+			# other way round, which turned every LOD1 wall inwards (back faces culled).
+			if BuildingFootprint.signed_area(box_ring) > 0.0:
+				box_ring.reverse()
+			wall_rings.append(box_ring)
 	elif lod > 0:
 		var total := 0
 		for ring in rings:

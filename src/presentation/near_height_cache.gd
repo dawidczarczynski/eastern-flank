@@ -47,6 +47,7 @@ func _init(near: TerrainNear, layer: ChunkLayer, lattice_origin: Vector2) -> voi
 		_changed(chunk)
 	for chunk in near.built_chunks():
 		_changed(chunk)
+	near.height_listeners.append(_refresh)
 
 
 ## A near chunk was built or freed: its heights and its neighbours' (their shared edges switch
@@ -61,6 +62,17 @@ func _changed(chunk: Vector2i) -> void:
 			_heights.erase(c)
 		else:
 			_heights[c] = heights
+	_dirty = true
+
+
+## The drawn heights of a built chunk changed without a rebuild (TASK-195a flattening): only
+## its own heights are read again.
+func _refresh(chunk: Vector2i) -> void:
+	var heights := _near.chunk_heights(chunk)
+	if heights.is_empty():
+		_heights.erase(chunk)
+	else:
+		_heights[chunk] = heights
 	_dirty = true
 
 

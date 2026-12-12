@@ -379,8 +379,14 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 ## src/presentation/buildings/
 
 - `BuildingExtras` – The small features of the building masses (TASK-194b, ADR 0043): house chimneys, the ridg… (`building_extras.gd`)
+- `BuildingField` – The real buildings in the battle scene (TASK-195a, ADR 0043; `true` VisualScale preset on… (`building_field.gd`)
 - `BuildingFootprint` – Footprint geometry of the building masses (TASK-194a): ring cleaning, area, convex hull,… (`building_footprint.gd`)
+- `BuildingGround` – How the buildings sit on the drawn ground (TASK-195a). Simulation heights never change. (`building_ground.gd`)
+- `BuildingLod` – Which level of detail draws a building (TASK-195a, ADR 0043; GPU_SCATTER_PATTERNS section… (`building_lod.gd`)
 - `BuildingMass` – The 3D mass of one real building (TASK-194a, ADR 0043): walls extruded from the footprint… (`building_mass.gd`)
+- `BuildingMeshes` – The meshes of the building tiles (TASK-195a, BuildingField), planned on the worker thread… (`building_meshes.gd`)
+- `BuildingPalette` – Flat colours of the buildings until the facades of TASK-196 (TASK-195a): walls from a has… (`building_palette.gd`)
+- `BuildingSet` – The buildings of one battle as the chunk layers read them (TASK-195a, BuildingField): the… (`building_set.gd`)
 - `BuildingSheet` – Sample sheet of the building masses (TASK-194b): 12 fixed buildings side by side on a flat (`building_sheet.gd`)
 
 ## src/presentation/catalog/

@@ -1,7 +1,7 @@
 {
 	"budget_ms": 16.6,
 	"hitch_ms": 25,
-	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map + scale preset) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). Coordinates are on the Suwalki map (1 world unit = 144 m).",
+	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map + scale preset) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). Coordinates are on the Suwalki map (1 world unit = 144 m); the `suwalki_town` group is the contact battle cut of the theatre layer at Suwalki town (TASK-195a: the town centre is not on the Suwalki battle map).",
 	"groups": [
 		{
 			"name": "default_battle",
@@ -21,12 +21,21 @@
 				{"name": "shore", "focus": [28.0, 1.72, 180.0, 0.13]},
 				{"name": "in_forest", "focus": [8.08, 20.97, 0.0, 0.15]},
 				{"name": "crop_field", "focus": [14.66, 28.18, 30.0, 0.7]},
+				{"name": "village", "focus": [41.5, 3.0, 30.0, 1.2]},
 				{"name": "first_fight", "focus": [20.0, 22.0, 30.0, 1.2], "first_fight": true},
 				{
 					"name": "stress",
 					"focus": [20.0, 22.0, 30.0, 1.2],
 					"stress": {"center": [20.0, 22.0], "units": 150, "wrecks": 40, "craters": 500, "burns": 30}
 				}
+			]
+		},
+		{
+			"name": "suwalki_town",
+			"scenario": "contact_battle",
+			"scale_preset": "true",
+			"views": [
+				{"name": "town", "focus": [60.5, 34.5, 30.0, 1.2]}
 			]
 		}
 	]

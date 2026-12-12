@@ -60,6 +60,16 @@ var _stale: Dictionary = {}
 ## within the frame budget (a camera jump leaves hundreds at once: ~0.4 ms each).
 var _to_free: Dictionary = {}
 var _batch: Array[Vector3i] = []
+## The batch's worker jobs: per job its index in _batch and its part (sliced layers, ChunkLayer
+## parts), with its plan and time.
+var _work_job := PackedInt32Array()
+var _work_part := PackedInt32Array()
+var _work_count := PackedInt32Array()
+## Sliced jobs with an `assemble` step: parts still planning per batch job (guarded by
+## _work_mutex) and the assembled plan the worker of the last part wrote.
+var _work_left: Array[int] = []
+var _work_assembled: Array = []
+var _work_mutex := Mutex.new()
 ## Instant-layer jobs waiting for their build, farthest first (pop_back), all in _queued.
 var _instant: Array[Vector3i] = []
 var _batch_plans: Array = []
@@ -491,25 +501,58 @@ func _start_batch(all_threads: bool, unlimited := false) -> void:
 		estimate += cost
 		_batch.append(_pending.pop_back())
 	var prepared := {}
-	for job in _batch:
+	_work_job = PackedInt32Array()
+	_work_part = PackedInt32Array()
+	_work_count = PackedInt32Array()
+	for k in _batch.size():
+		var job := _batch[k]
 		var l := _layers[job.x]
 		if not prepared.has(job.x) and l.prepare.is_valid():
 			l.prepare.call()
 			prepared[job.x] = true
+		var count := l.part_count(Vector2i(job.y, job.z))
+		for part in count:
+			_work_job.append(k)
+			_work_part.append(part)
+			_work_count.append(count)
 	_batch_plans = []
-	_batch_plans.resize(_batch.size())
+	_batch_plans.resize(_work_job.size())
+	_work_left = []
+	_work_left.resize(_batch.size())
+	_work_assembled = []
+	_work_assembled.resize(_batch.size())
+	for w in _work_job.size():
+		_work_left[_work_job[w]] = _work_count[w]
 	_batch_usec = []
-	_batch_usec.resize(_batch.size())
+	_batch_usec.resize(_work_job.size())
 	_batch_task = WorkerThreadPool.add_group_task(
-		_plan_batch_job, _batch.size(), workers, all_threads, "Chunk plans"
+		_plan_batch_job, _work_job.size(), workers, all_threads, "Chunk plans"
 	)
 
 
-## Runs on a worker thread: writes only its own slot of _batch_plans.
+## Runs on a worker thread: writes only its own slot of _batch_plans (one worker job: a chunk's
+## plan, or one part of a sliced layer's).
 func _plan_batch_job(index: int) -> void:
-	var job := _batch[index]
+	var job := _batch[_work_job[index]]
+	var l := _layers[job.x]
+	var chunk := Vector2i(job.y, job.z)
 	var started := Time.get_ticks_usec()
-	_batch_plans[index] = _layers[job.x].plan(Vector2i(job.y, job.z))
+	if l.plan_part.is_valid():
+		_batch_plans[index] = l.plan_part.call(chunk, _work_part[index], _work_count[index])
+	else:
+		_batch_plans[index] = l.plan(chunk)
+	if l.plan_part.is_valid() and l.assemble.is_valid():
+		# The worker that plans the last part of a job assembles all of them (one more step on a
+		# worker instead of the main thread: the merged mesh of a town tile, TASK-195a).
+		var k := _work_job[index]
+		_work_mutex.lock()
+		_work_left[k] -= 1
+		var last := _work_left[k] == 0
+		_work_mutex.unlock()
+		if last:
+			var first := index - _work_part[index]
+			var count := _work_count[index]
+			_work_assembled[k] = l.assemble.call(chunk, _batch_plans.slice(first, first + count))
 	_batch_usec[index] = Time.get_ticks_usec() - started
 
 
@@ -522,17 +565,35 @@ func _collect_batch(wait: bool) -> void:
 	WorkerThreadPool.wait_for_group_task_completion(_batch_task)
 	_batch_task = -1
 	# _batch is nearest first and _ready is consumed from the back: the batch goes in front of
-	# what is still waiting, its nearest job closest to the back.
+	# what is still waiting, its nearest job closest to the back. A sliced job's parts are
+	# gathered in part order.
+	var plans := []
+	plans.resize(_batch.size())
+	var took := PackedInt64Array()
+	took.resize(_batch.size())
+	for w in _work_job.size():
+		var k := _work_job[w]
+		took[k] += _batch_usec[w]
+		var sliced := _layers[_batch[k].x]
+		if sliced.plan_part.is_valid() and sliced.assemble.is_valid():
+			plans[k] = _work_assembled[k]
+		elif sliced.plan_part.is_valid():
+			if plans[k] == null:
+				plans[k] = []
+			(plans[k] as Array).append(_batch_plans[w])
+		else:
+			plans[k] = _batch_plans[w]
 	for k in _batch.size():
-		_ready.push_front([_batch[k], _batch_plans[k]])
-		_plan_usec[_batch[k].x] += _batch_usec[k]
+		_ready.push_front([_batch[k], plans[k]])
 		var layer_index := _batch[k].x
-		var took := float(_batch_usec[k])
+		_plan_usec[layer_index] += took[k]
+		var cost := float(took[k])
 		_plan_cost[layer_index] = (
-			took if _plan_cost[layer_index] == 0.0 else lerpf(_plan_cost[layer_index], took, 0.2)
+			cost if _plan_cost[layer_index] == 0.0 else lerpf(_plan_cost[layer_index], cost, 0.2)
 		)
 	_batch = []
 	_batch_plans = []
+	_work_assembled = []
 
 
 ## Builds a chunk of an instant layer on this thread (plan included).

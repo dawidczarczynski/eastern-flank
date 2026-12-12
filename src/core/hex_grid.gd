@@ -33,6 +33,10 @@ var _water_source := Callable()
 var _roads: RoadGeometry
 var _roads_source := Callable()
 var _roads_version := 0
+## Real buildings of the map (TASK-195a, ADR 0043), set, or gathered on first use by a source.
+## Null = none: the views draw no building.
+var _buildings: BuildingGeometry
+var _buildings_source := Callable()
 
 
 func set_terrain(c: Vector2i, t: Terrain.Type) -> void:
@@ -112,6 +116,33 @@ func set_roads_source(source: Callable) -> void:
 ## runs, or a source.
 func may_have_roads() -> bool:
 	return (_roads != null and _roads.has_data()) or _roads_source.is_valid()
+
+
+## The real buildings of the map (BuildingGeometry, metres in this grid's world frame), null
+## without. A source set by `set_buildings_source` is called once, on the first ask (a theatre cut
+## decodes its chunks there: call it off the main thread).
+func buildings() -> BuildingGeometry:
+	if _buildings == null and _buildings_source.is_valid():
+		_buildings = _buildings_source.call()
+		_buildings_source = Callable()
+	return _buildings
+
+
+func set_buildings(buildings: BuildingGeometry) -> void:
+	_buildings = buildings
+	_buildings_source = Callable()
+
+
+## `source` = Callable() -> BuildingGeometry, for buildings that are costly to gather (a cut).
+func set_buildings_source(source: Callable) -> void:
+	_buildings = null
+	_buildings_source = source
+
+
+## Whether the map may have real buildings (without gathering a source's): a set geometry with
+## buildings, or a source.
+func may_have_buildings() -> bool:
+	return (_buildings != null and _buildings.has_data()) or _buildings_source.is_valid()
 
 
 ## Real height of the tile in metres (DEM mean of an imported map, ImportedMap.elevation_m).

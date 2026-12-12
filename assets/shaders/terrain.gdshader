@@ -17,6 +17,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/terrain_material.gdshaderinc"
 #include "res://assets/shaders/damage_field.gdshaderinc"
+#include "res://assets/shaders/building_flatten.gdshaderinc"
 
 // Damage field (TASK-238, damage_field.gdshaderinc): scorch darkens the ground to char, a crater
 // shows fresh earth and tilts the normal by the slope of its bowl; it is read after the far macro
@@ -115,6 +116,11 @@ varying vec2 vertex_tint;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (damage_sink > 0.5) {
+		// The ground under the buildings (TASK-195a): only the near mesh is flattened.
+		// damage_sink > 0.5 is the near-mesh flag (TerrainNear sets it); flattening relies on it.
+		float flat_y = building_flatten(world_pos.y, world_pos.xz);
+		VERTEX.y += flat_y - world_pos.y;
+		world_pos.y = flat_y;
 		float sink = damage_depth(damage_sample(world_pos.xz));
 		VERTEX.y -= sink;
 		world_pos.y -= sink;

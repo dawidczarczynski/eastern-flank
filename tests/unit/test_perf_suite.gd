@@ -91,7 +91,16 @@ func test_the_real_views_file_orders_the_suwalki_views() -> void:
 	assert_eq(
 		names,
 		(
-			["overview", "mid", "shore", "in_forest", "crop_field", "first_fight", "stress"]
+			[
+				"overview",
+				"mid",
+				"shore",
+				"in_forest",
+				"crop_field",
+				"village",
+				"first_fight",
+				"stress"
+			]
 			as Array[String]
 		)
 	)

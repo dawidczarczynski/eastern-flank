@@ -141,6 +141,8 @@ var _surface: TerrainSurface
 ## overlays and the backdrop seam).
 var _lattice: TerrainLattice
 var _furniture: RoadFurnitureField
+## The real buildings (TASK-195a; null: not the `true` preset or a map without buildings).
+var _buildings: BuildingField
 ## The bridge sites of the last build (the road furniture keeps clear of the decks).
 var _bridge_sites: Array[Dictionary] = []
 var _mesh_origin := Vector2.ZERO
@@ -249,6 +251,7 @@ func _process(_delta: float) -> void:
 	_chunks.process()
 	_follow_viewport_camera()
 	_vegetation.process()
+	_update_buildings()
 	if _hover_ring.visible:
 		var color := GroundOverlay.color_of(_hover_ring_material)
 		color.a = OverlayGeometry.hover_alpha(Time.get_ticks_msec())
@@ -261,6 +264,7 @@ func build(grid: HexGrid) -> void:
 	FarSunShadow.register_off()
 	ShadowCasterRules.register_off()
 	DamageField.register_off()
+	BuildingGround.register_off()
 	_chunks.reset()
 	if _macro != null:
 		_macro.free_all()
@@ -290,6 +294,10 @@ func build(grid: HexGrid) -> void:
 		ring_job = MapBackdrop.land_beyond_job(
 			theatre, inner_cover, inner_colour, grid, outer, threads
 		)
+	# The real buildings are gathered on a worker meanwhile (TASK-195a: decoding ~0.2 s).
+	var buildings_job: WorkerJob = (
+		BuildingField.gather(grid, threads) if BuildingField.active(grid) else null
+	)
 	# Packs the ground textures on worker threads while the mesh is built.
 	TerrainTextures.request(TerrainGround.texture_size(quality))
 	_ground_material = null
@@ -347,6 +355,7 @@ func build(grid: HexGrid) -> void:
 		_chunks.register(_near.chunk_layer())
 		_near_on = TerrainNear.wanted(_camera_distance, false)
 		_chunks.set_enabled(TerrainNear.LAYER, _near_on)
+	_build_buildings(buildings_job)
 	var started := Time.get_ticks_usec()
 	_edge = MapBackdrop.new(grid, hex_size, _lattice, _surface, _look, ring_on, threads)
 	_backdrop = _edge.mesh
@@ -456,6 +465,45 @@ func build(grid: HexGrid) -> void:
 	_update_grid()
 
 
+## The real buildings of the `true` preset (TASK-195a): three chunk layers (BuildingField).
+func _build_buildings(job: WorkerJob) -> void:
+	if is_instance_valid(_buildings):
+		_buildings.queue_free()
+	_buildings = null
+	if job == null:
+		return
+	var started := Time.get_ticks_usec()
+	var geometry: BuildingGeometry = job.result()
+	var field := BuildingField.new()
+	field.name = "Buildings"
+	var low: bool = quality.get("small_chunk_rings", false)
+	var area := _lattice.rect()
+	if field.setup(geometry, area, _lattice.origin, mesh_height_at, low, _near, threads):
+		_buildings = field
+		_tiles_root.add_child(field)
+		for layer in field.layers():
+			_chunks.register(layer)
+		field.set_near_on(_near_on)
+		if not _near_on:
+			_chunks.set_enabled(BuildingField.NEAR_LAYER, false)
+	else:
+		field.free()
+	ring_stats["buildings"] = (Time.get_ticks_usec() - started) / 1000.0
+
+
+func _update_buildings() -> void:
+	if _buildings == null:
+		return
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var position := camera.global_position if camera != null else Vector3.ZERO
+	_buildings.update(_chunks.target(), position)
+
+
+## The real buildings (null: none drawn), for tests and statistics.
+func buildings() -> BuildingField:
+	return _buildings
+
+
 ## The road furniture of the `true` preset (TASK-218a): a chunk layer over the real roads.
 func _build_road_furniture() -> void:
 	if is_instance_valid(_furniture):
@@ -507,6 +555,7 @@ func finish_chunks(target: Variant = null) -> void:
 	_follow_viewport_camera()
 	_chunks.finish_all()
 	_vegetation.finish()
+	_update_buildings()
 
 
 ## True when every chunk around the camera target (and the camera) is built.
@@ -896,6 +945,10 @@ func set_camera_distance(distance: float) -> void:
 	if _near != null:
 		_near_on = TerrainNear.wanted(distance, _near_on)
 		_chunks.set_enabled(TerrainNear.LAYER, _near_on)
+		if _buildings != null:
+			# LOD0 and the flattening only with the near terrain (TASK-195a).
+			_chunks.set_enabled(BuildingField.NEAR_LAYER, _near_on)
+			_buildings.set_near_on(_near_on)
 	_update_grid()
 
 

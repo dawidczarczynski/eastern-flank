@@ -171,6 +171,8 @@ static func _base_features(high: bool) -> Dictionary:
 			&"forest_impostors":
 			Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 50.0),
 			&"map_trees": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 50.0),
+			# TASK-195a: LOD0 / LOD1 buildings (towers and stacks up to ~40 m, BuildingExtras).
+			&"buildings": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 45.0),
 		},
 		# Far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038; `true`
 		# preset, a RenderingDevice): per fine terrain chunk the ground material is baked on the

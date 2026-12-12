@@ -393,3 +393,79 @@ func test_loading_mode_plans_the_whole_queue_in_one_batch_and_builds_the_same_ch
 		frames += 1
 	assert_true(manager.is_settled(), "settled through process()")
 	assert_eq(stub.live.keys().size(), wanted.size())
+
+
+## A sliced layer (TASK-195a, ChunkLayer.parts): each part is its own worker job, build_chunk gets
+## the part plans in part order, threaded or not.
+func test_a_sliced_layer_plans_its_parts_as_jobs_and_builds_them_in_order() -> void:
+	for threaded in [false, true]:
+		var built := {}
+		var calls := [0]
+		var lock := Mutex.new()
+		var layer := ChunkLayer.new(
+			&"stub",
+			SIZE,
+			AREA,
+			func(chunk: Vector2i, plan_value: Variant) -> void: built[chunk] = plan_value,
+			func(chunk: Vector2i) -> void: built.erase(chunk)
+		)
+		layer.parts = func(chunk: Vector2i) -> int: return 1 + absi(chunk.x) % 3
+		layer.plan_part = func(chunk: Vector2i, part: int, count: int) -> Variant:
+			lock.lock()
+			calls[0] += 1
+			lock.unlock()
+			return Vector3i(chunk.x, part, count)
+		var manager := ChunkManager.new(_rings(20.0))
+		manager.threads = threaded
+		manager.register(layer)
+		manager.update(Vector2.ZERO)
+		manager.finish_all()
+		assert_true(built.size() > 10, "%d chunks" % built.size())
+		var parts := 0
+		for chunk: Vector2i in built:
+			var plan: Array = built[chunk]
+			var count := 1 + absi(chunk.x) % 3
+			assert_eq(plan.size(), count, "parts of %s" % chunk)
+			for k in count:
+				assert_eq(plan[k], Vector3i(chunk.x, k, count))
+			parts += count
+		assert_eq(calls[0], parts, "one plan_part call per part (threaded %s)" % threaded)
+
+
+## A sliced layer with `assemble` (TASK-195a: the merged tile mesh off the main thread): the worker
+## that plans a chunk's last part assembles all part plans in part order, once per chunk;
+## build_chunk gets the assembled value, threaded or not.
+func test_a_sliced_layer_assembles_its_parts_once_on_a_worker() -> void:
+	for threaded in [false, true]:
+		var built := {}
+		var assembled := [0]
+		var lock := Mutex.new()
+		var layer := ChunkLayer.new(
+			&"stub",
+			SIZE,
+			AREA,
+			func(chunk: Vector2i, plan_value: Variant) -> void: built[chunk] = plan_value,
+			func(chunk: Vector2i) -> void: built.erase(chunk)
+		)
+		layer.parts = func(chunk: Vector2i) -> int: return 1 + absi(chunk.y) % 4
+		layer.plan_part = func(chunk: Vector2i, part: int, _count: int) -> Variant:
+			return chunk.x * 100 + part
+		layer.assemble = func(chunk: Vector2i, parts: Array) -> Variant:
+			lock.lock()
+			assembled[0] += 1
+			lock.unlock()
+			return {"chunk": chunk, "parts": parts}
+		var manager := ChunkManager.new(_rings(20.0))
+		manager.threads = threaded
+		manager.register(layer)
+		manager.update(Vector2.ZERO)
+		manager.finish_all()
+		assert_true(built.size() > 10, "%d chunks" % built.size())
+		assert_eq(assembled[0], built.size(), "one assembly per chunk (threaded %s)" % threaded)
+		for chunk: Vector2i in built:
+			var plan: Dictionary = built[chunk]
+			assert_eq(plan["chunk"], chunk)
+			var expected := []
+			for k in 1 + absi(chunk.y) % 4:
+				expected.append(chunk.x * 100 + k)
+			assert_eq(plan["parts"], expected, "parts of %s in order" % chunk)

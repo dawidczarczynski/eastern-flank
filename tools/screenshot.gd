@@ -654,8 +654,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## camera in one run). FAR_SHADOW_VERIFY=1 prints the baked far sun shadow's GPU check against its
 ## GDScript reference; FAR_SHADOW_NEAR_M=<m> cuts the real cascades to that range (the baked
 ## shadow then shows close up, to compare its darkness with the real one).
-## SCREENSHOT_SCENARIO=<one of Scenario.NAMES> starts that scenario (like the game's
-## `--scenario=` user argument), e.g. the real-terrain battle:
+## SCREENSHOT_SCENARIO=<one of Scenario.NAMES or SIMULATION_NAMES> starts that scenario (like the
+## game's `--scenario=` user argument), e.g. the real-terrain battle:
 ## SCREENSHOT_SCENARIO=suwalki_battle tools/screenshot.sh .screenshots/suwalki.png
 ## SCREENSHOT_SCENE=buildings renders the building sample sheet (TASK-194b: 12 labelled masses on a
 ## ground plate, one fixed camera; SCREENSHOT_SHEET_CLOSE=<0-11> a close-up of one of them).
@@ -765,8 +765,9 @@ func _apply_debug_selection() -> void:
 func _apply_battle_start() -> String:
 	var scenario := OS.get_environment("SCREENSHOT_SCENARIO")
 	if scenario != "":
-		if not _is_battle or scenario not in Scenario.NAMES:
-			return "unknown SCREENSHOT_SCENARIO '%s' (%s)" % [scenario, ", ".join(Scenario.NAMES)]
+		var known := Scenario.NAMES + Scenario.SIMULATION_NAMES
+		if not _is_battle or scenario not in known:
+			return "unknown SCREENSHOT_SCENARIO '%s' (%s)" % [scenario, ", ".join(known)]
 		_battle.set("scenario_name", scenario)
 	var terrain := OS.get_environment("SCREENSHOT_TERRAIN")
 	if terrain != "" and _is_staff_map:

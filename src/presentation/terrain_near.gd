@@ -39,6 +39,12 @@ const NEIGHBOURS: Array[Vector2i] = [
 ]
 
 var root := Node3D.new()
+## The buildings' ground flattening (TASK-195a; null: none): the terrain shader pulls the near
+## vertices to the buildings' floors, so the drawn heights here do too.
+var flatten: BuildingGround
+## Callables(chunk: Vector2i) told when the drawn heights of a built chunk changed without a
+## rebuild (the flattening of a building tile came or went; NearHeightCache).
+var height_listeners: Array[Callable] = []
 
 var _terrain: TerrainChunks
 var _lattice: TerrainLattice
@@ -305,7 +311,19 @@ func chunk_heights(chunk: Vector2i) -> PackedFloat32Array:
 	result.resize(count)
 	for k in count:
 		result[k] = vertices[k].y
+	if flatten != null:
+		flatten.flatten_block(result, chunk * CELLS, CELLS + 1)
 	return result
+
+
+## The drawn heights of the built chunks touching `rect` (world XZ) changed without a rebuild
+## (TASK-195a flattening): the listeners re-read them.
+func heights_changed(rect: Rect2) -> void:
+	for chunk: Vector2i in _built:
+		var at := _lattice.origin + Vector2(chunk) * CHUNK_SIZE
+		if Rect2(at, Vector2.ONE * CHUNK_SIZE).intersects(rect, true):
+			for listener in height_listeners:
+				listener.call(chunk)
 
 
 ## Whether edge `edge` of built chunk `chunk` uses the surface heights (its neighbour is built).
@@ -340,6 +358,11 @@ func drawn_height_at(x: float, z: float) -> float:
 	var hb := vertices[b * row + a + 1].y
 	var hc := vertices[(b + 1) * row + a].y
 	var hd := vertices[(b + 1) * row + a + 1].y
+	if flatten != null:
+		ha = flatten.flatten_vertex(ha, gi, gj)
+		hb = flatten.flatten_vertex(hb, gi + 1, gj)
+		hc = flatten.flatten_vertex(hc, gi, gj + 1)
+		hd = flatten.flatten_vertex(hd, gi + 1, gj + 1)
 	if u + v <= 1.0:
 		return ha + u * (hb - ha) + v * (hc - ha)
 	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
@@ -363,6 +386,34 @@ func surface_height_at(x: float, z: float) -> float:
 		return ha + u * (hb - ha) + v * (hc - ha)
 	var hd := raw_height(gi + 1, gj + 1)
 	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
+
+
+## surface_height_at with the vertex heights kept in `memo` (Vector2i -> float) across calls: the
+## footprint points of one building share most of their vertices (TASK-195a ground fit). Pure.
+func surface_height_memo(x: float, z: float, memo: Dictionary) -> float:
+	var fx := (x - _lattice.origin.x) / STEP
+	var fz := (z - _lattice.origin.y) / STEP
+	var gi := floori(fx)
+	var gj := floori(fz)
+	var u := fx - gi
+	var v := fz - gj
+	var ha := _memo_height(gi, gj, memo)
+	var hb := _memo_height(gi + 1, gj, memo)
+	var hc := _memo_height(gi, gj + 1, memo)
+	if u + v <= 1.0:
+		return ha + u * (hb - ha) + v * (hc - ha)
+	var hd := _memo_height(gi + 1, gj + 1, memo)
+	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
+
+
+func _memo_height(gi: int, gj: int, memo: Dictionary) -> float:
+	var key := Vector2i(gi, gj)
+	var known: Variant = memo.get(key)
+	if known != null:
+		return known
+	var h := raw_height(gi, gj)
+	memo[key] = h
+	return h
 
 
 ## The drawn height at (x, z) itself (one query instead of surface_height_at's three): within a

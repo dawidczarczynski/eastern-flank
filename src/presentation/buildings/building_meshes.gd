@@ -1,0 +1,384 @@
+class_name BuildingMeshes
+extends RefCounted
+## The meshes of the building tiles (TASK-195a, BuildingField), planned on the worker threads.
+## Every vertex is tile-local (the node sits at the tile's corner: no float32 loss tens of km from
+## the origin) and carries its building's data for building_body.gdshaderinc: COLOR the flat
+## colour (BuildingPalette, linear), CUSTOM0 (anchor x, base y, anchor z, phase), UV2 (small, top
+## height), UV the BuildingMass uvs (TASK-196). LOD0 / LOD1 meshes of a building are cached per
+## building id (MeshCache, least recently used dropped beyond CACHE_ENTRIES), so a tile built again
+## after a free costs no BuildingMass.build. The silhouette is the building's box with a flat top
+## at its mean roof height: 8 vertices, 10 triangles (the shader shades it flat), on the lattice
+## ground (what is drawn that far out).
+
+## Buildings per worker job: a dense town tile (~400 buildings at ~0.3 ms each) is sliced so a job
+## stays within ~50 ms.
+const PART_BUILDINGS := 50
+const FAR_PART_BUILDINGS := 400
+const CACHE_ENTRIES := 20000
+
+
+## A bounded per-id cache, least recently used dropped first (Dictionary order: a hit is moved to
+## the end). Thread-safe.
+class MeshCache:
+	extends RefCounted
+	var limit := 20000
+	var _entries := {}
+	var _lock := Mutex.new()
+
+	func _init(max_entries: int) -> void:
+		limit = max_entries
+
+	func take(id: int) -> Variant:
+		_lock.lock()
+		var found: Variant = _entries.get(id)
+		if found != null:
+			_entries.erase(id)
+			_entries[id] = found
+		_lock.unlock()
+		return found
+
+	func put(id: int, value: Dictionary) -> void:
+		_lock.lock()
+		_entries.erase(id)
+		_entries[id] = value
+		while _entries.size() > limit:
+			for oldest: int in _entries:
+				_entries.erase(oldest)
+				break
+		_lock.unlock()
+
+	func size() -> int:
+		_lock.lock()
+		var n := _entries.size()
+		_lock.unlock()
+		return n
+
+	func clear() -> void:
+		_lock.lock()
+		_entries.clear()
+		_lock.unlock()
+
+
+var bset: BuildingSet
+var ground: BuildingGround
+## BuildingMass.build calls so far (tests: a warm rebuild makes none).
+var mass_builds := 0
+var _builds_lock := Mutex.new()
+var _caches: Array[MeshCache] = [MeshCache.new(CACHE_ENTRIES), MeshCache.new(CACHE_ENTRIES)]
+var _defaults := BuildingDefaults.shipped()
+var _palette := BuildingPalette.shipped()
+
+
+func _init(buildings: BuildingSet, fit: BuildingGround) -> void:
+	bset = buildings
+	ground = fit
+
+
+func cache_size(lod: int) -> int:
+	return _caches[lod].size()
+
+
+## Worker jobs of tile `tile` of LOD `lod`.
+## Drops the cached meshes of every LOD (a cold start, as after a long camera jump).
+func clear_caches() -> void:
+	for cache in _caches:
+		cache.clear()
+
+
+func parts_of(tile: Vector2i, lod: int) -> int:
+	var per := FAR_PART_BUILDINGS if lod == 2 else PART_BUILDINGS
+	return maxi(1, ceili(bset.in_tile(tile, lod).size() / float(per)))
+
+
+## Buildings of part `part` of `count` of a list.
+static func part_of(indices: PackedInt32Array, part: int, count: int) -> PackedInt32Array:
+	@warning_ignore("integer_division")
+	return indices.slice(indices.size() * part / count, indices.size() * (part + 1) / count)
+
+
+## Part `part` of `count` of tile `tile` of LOD `lod` (0, 1): {"arrays": mesh arrays (null when
+## empty), "patch": the flattening patch (LOD0), "buildings": count}. Pure, worker threads.
+func plan_tile(tile: Vector2i, lod: int, part: int, count: int) -> Dictionary:
+	var indices := part_of(bset.in_tile(tile, lod), part, count)
+	var corner := bset.tile_rect(tile, lod).position
+	var merged := Arrays.new()
+	for i in indices:
+		merged.add(mesh_of(i, lod, corner))
+	var result := {"arrays": merged.to_mesh_arrays(), "buildings": indices.size()}
+	if lod == 0:
+		result["patch"] = ground.patch_of(indices)
+	return result
+
+
+## Part `part` of `count` of silhouette tile `tile` (same keys, no patch).
+func plan_far(tile: Vector2i, part: int, count: int) -> Dictionary:
+	var indices := part_of(bset.in_tile(tile, 2), part, count)
+	var corner := bset.tile_rect(tile, 2).position
+	var merged := Arrays.new()
+	for i in indices:
+		merged.add(silhouette_of(i, corner))
+	return {"arrays": merged.to_mesh_arrays(), "buildings": indices.size()}
+
+
+## The LOD0 / LOD1 arrays of building `i` relative to `corner` (cached per building id; a building
+## is always in the same tile, so the cached arrays are its tile's).
+func mesh_of(i: int, lod: int, corner: Vector2) -> Dictionary:
+	var id := bset.geometry.ids[i]
+	var cached: Variant = _caches[lod].take(id)
+	if cached != null:
+		return cached
+	var fit := ground.fit(i)
+	var u := bset.units_per_m
+	var skirt_m := (fit.x - fit.y) / u
+	var mass := BuildingMass.build(bset.geometry, i, _defaults, lod, skirt_m)
+	_builds_lock.lock()
+	mass_builds += 1
+	_builds_lock.unlock()
+	var out := Arrays.new()
+	var plan: Dictionary = mass["plan"]
+	var data := _vertex_data(i, fit, corner)
+	var wall := BuildingPalette.linear(_palette.wall(id))
+	var flat: bool = plan.get("roof_name", "flat") == "flat"
+	var material := BuildingTags.name_in(
+		BuildingTags.shipped().roof_materials, int(bset.geometry.roof_materials[i])
+	)
+	var roof := BuildingPalette.linear(
+		_palette.roof(id, bset.geometry.roof_colours[i], material, flat)
+	)
+	out.add_surface(mass["walls"], wall, data, corner, fit.x, u)
+	out.add_surface(mass["roof"], roof, data, corner, fit.x, u)
+	out.add_surface(
+		mass["details"], BuildingPalette.linear(_palette.details), data, corner, fit.x, u
+	)
+	if lod == 0 and ground.has_plate(i):
+		_add_plate(out, i, fit, data, corner)
+	var result := out.to_dict()
+	_caches[lod].put(id, result)
+	return result
+
+
+## The silhouette of building `i` relative to `corner`: the box on the lattice ground.
+func silhouette_of(i: int, corner: Vector2) -> Dictionary:
+	var u := bset.units_per_m
+	var points := bset.box_corners(i)
+	var high := -INF
+	var low := INF
+	var local: Array[Vector2] = []
+	for p in points:
+		var w := p * u
+		var h := ground.lattice_height(w.x, w.y)
+		high = maxf(high, h)
+		low = minf(low, h)
+		local.append(w - corner)
+	var fit := Vector2(high, low - BuildingGround.SKIRT_BELOW_M * u)
+	var top := high + bset.mean_m[i] * u
+	var data := _vertex_data(i, fit, corner)
+	var id := bset.geometry.ids[i]
+	var out := Arrays.new()
+	var flat := bset.mean_m[i] >= bset.top_m[i] - 0.01
+	var material := BuildingTags.name_in(
+		BuildingTags.shipped().roof_materials, int(bset.geometry.roof_materials[i])
+	)
+	var wall := BuildingPalette.linear(_palette.wall(id))
+	var roof := BuildingPalette.linear(
+		_palette.roof(id, bset.geometry.roof_colours[i], material, flat)
+	)
+	var centre := Vector3.ZERO
+	for p in local:
+		centre += Vector3(p.x, 0.0, p.y) / 4.0
+	var verts := PackedVector3Array()
+	for p in local:
+		verts.append(Vector3(p.x, fit.y, p.y))
+	for p in local:
+		verts.append(Vector3(p.x, top, p.y))
+	var indices := PackedInt32Array()
+	for k in 4:
+		var n := k + 1 if k < 3 else 0
+		var mid := (verts[k] + verts[n]) * 0.5
+		var out_dir := Vector3(mid.x - centre.x, 0.0, mid.z - centre.z)
+		Arrays.tri(indices, verts, k, n, n + 4, out_dir)
+		Arrays.tri(indices, verts, k, n + 4, k + 4, out_dir)
+	Arrays.tri(indices, verts, 4, 5, 6, Vector3.UP)
+	Arrays.tri(indices, verts, 4, 6, 7, Vector3.UP)
+	out.add_raw(verts, indices, wall, data, false, roof)
+	return out.to_dict()
+
+
+## The point (world) every LOD of building `i` measures the camera distance to: its anchor on the
+## lattice ground (the same value in all three LODs, so exactly one draws it).
+func anchor_of(i: int) -> Vector3:
+	var a := bset.anchor[i]
+	return Vector3(a.x, ground.lattice_height(a.x, a.y), a.y)
+
+
+## Per-building vertex data: anchor (tile-local), phase, small, top height.
+func _vertex_data(i: int, fit: Vector2, corner: Vector2) -> Dictionary:
+	var a := anchor_of(i) - Vector3(corner.x, 0.0, corner.y)
+	return {
+		"custom": Color(a.x, a.y, a.z, bset.phase[i]),
+		"uv2":
+		Vector2(
+			1.0 if BuildingLod.is_small(bset.area_m2[i]) else 0.0,
+			fit.x + bset.top_m[i] * bset.units_per_m
+		),
+	}
+
+
+## The ground plate of a large footprint: its box grown by PLATE_GROW_M, a flat top just above the
+## floor and a skirt to the bottom.
+func _add_plate(out: Arrays, i: int, fit: Vector2, data: Dictionary, corner: Vector2) -> void:
+	var u := bset.units_per_m
+	var top := fit.x + BuildingGround.PLATE_LIFT_M * u
+	var verts := PackedVector3Array()
+	var centre := Vector3.ZERO
+	for p in bset.box_corners(i, BuildingGround.PLATE_GROW_M):
+		var w := p * u - corner
+		verts.append(Vector3(w.x, fit.y, w.y))
+		centre += Vector3(w.x, 0.0, w.y) / 4.0
+	for k in 4:
+		verts.append(Vector3(verts[k].x, top, verts[k].z))
+	var indices := PackedInt32Array()
+	for k in 4:
+		var n := k + 1 if k < 3 else 0
+		var mid := (verts[k] + verts[n]) * 0.5
+		var out_dir := Vector3(mid.x - centre.x, 0.0, mid.z - centre.z)
+		Arrays.tri(indices, verts, k, n, n + 4, out_dir)
+		Arrays.tri(indices, verts, k, n + 4, k + 4, out_dir)
+	Arrays.tri(indices, verts, 4, 5, 6, Vector3.UP)
+	Arrays.tri(indices, verts, 4, 6, 7, Vector3.UP)
+	out.add_raw(verts, indices, BuildingPalette.linear(_palette.plate), data, true)
+
+
+## Mesh arrays being merged (members appended here: appending to another object's packed array
+## from outside would append to a copy).
+class Arrays:
+	extends RefCounted
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	var custom := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var indices := PackedInt32Array()
+
+	## Triangle (a, b, c) of `verts`, wound clockwise seen from the side `n` points to (Godot's
+	## front face).
+	func _push_custom(value: Color) -> void:
+		custom.append(value.r)
+		custom.append(value.g)
+		custom.append(value.b)
+		custom.append(value.a)
+
+	static func tri(
+		into: PackedInt32Array, verts: PackedVector3Array, a: int, b: int, c: int, n: Vector3
+	) -> void:
+		var cross := (verts[b] - verts[a]).cross(verts[c] - verts[a])
+		into.append(a)
+		if cross.dot(n) > 0.0:
+			into.append(c)
+			into.append(b)
+		else:
+			into.append(b)
+			into.append(c)
+
+	## A BuildingMass surface (metres, layer frame, ground y = 0) placed on `base` and made
+	## tile-local to `corner`.
+	func add_surface(
+		surface: Dictionary, colour: Color, data: Dictionary, corner: Vector2, base: float, u: float
+	) -> void:
+		var src: PackedVector3Array = surface["vertices"]
+		if src.is_empty():
+			return
+		var first := vertices.size()
+		var custom_value: Color = data["custom"]
+		var uv2: Vector2 = data["uv2"]
+		for p in src:
+			vertices.append(Vector3(p.x * u - corner.x, p.y * u + base, p.z * u - corner.y))
+			colours.append(colour)
+			_push_custom(custom_value)
+			uv2s.append(uv2)
+		normals.append_array(surface["normals"])
+		uvs.append_array(surface["uvs"])
+		for k: int in surface["indices"]:
+			indices.append(first + k)
+
+	## Tile-local vertices with flat normals derived per triangle when `flat_normals`, else the
+	## silhouette's shared corners (normals up; the shader shades them flat; vertices 4.. take
+	## `top_colour` when it is given).
+	func add_raw(
+		verts: PackedVector3Array,
+		tris: PackedInt32Array,
+		colour: Color,
+		data: Dictionary,
+		flat_normals := false,
+		top_colour := Color(-1, 0, 0)
+	) -> void:
+		var custom_value: Color = data["custom"]
+		var uv2: Vector2 = data["uv2"]
+		if flat_normals:
+			for t in range(0, tris.size(), 3):
+				var a := verts[tris[t]]
+				var b := verts[tris[t + 1]]
+				var c := verts[tris[t + 2]]
+				var n := (c - a).cross(b - a).normalized()
+				for v: Vector3 in [a, b, c]:
+					indices.append(vertices.size())
+					vertices.append(v)
+					normals.append(n)
+					colours.append(colour)
+					_push_custom(custom_value)
+					uvs.append(Vector2.ZERO)
+					uv2s.append(uv2)
+			return
+		var first := vertices.size()
+		for k in verts.size():
+			vertices.append(verts[k])
+			normals.append(Vector3.UP)
+			colours.append(top_colour if k >= 4 and top_colour.r >= 0.0 else colour)
+			_push_custom(custom_value)
+			uvs.append(Vector2.ZERO)
+			uv2s.append(uv2)
+		for k in tris:
+			indices.append(first + k)
+
+	## Appends another building's arrays (to_dict form).
+	func add(other: Dictionary) -> void:
+		var first := vertices.size()
+		vertices.append_array(other["vertices"])
+		normals.append_array(other["normals"])
+		colours.append_array(other["colours"])
+		custom.append_array(other["custom"])
+		uvs.append_array(other["uvs"])
+		uv2s.append_array(other["uv2s"])
+		var src: PackedInt32Array = other["indices"]
+		if first == 0:
+			indices.append_array(src)
+		else:
+			for k in src:
+				indices.append(first + k)
+
+	func to_dict() -> Dictionary:
+		return {
+			"vertices": vertices,
+			"normals": normals,
+			"colours": colours,
+			"custom": custom,
+			"uvs": uvs,
+			"uv2s": uv2s,
+			"indices": indices,
+		}
+
+	## The ArrayMesh arrays (null when empty).
+	func to_mesh_arrays() -> Variant:
+		if indices.is_empty():
+			return null
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_COLOR] = colours
+		arrays[Mesh.ARRAY_CUSTOM0] = custom
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+		arrays[Mesh.ARRAY_INDEX] = indices
+		return arrays

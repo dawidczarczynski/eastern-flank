@@ -120,7 +120,8 @@ func _ready() -> void:
 		campaign = true
 	if setup == null:
 		setup = BattleOptions.take_pending_setup()
-	if setup == null and scenario_name not in Scenario.NAMES:
+	# A simulation scenario (contact_battle) only when set by a tool (the frame suite's town view).
+	if setup == null and scenario_name not in Scenario.NAMES + Scenario.SIMULATION_NAMES:
 		scenario_name = BattleOptions.chosen(OS.get_cmdline_user_args())
 	var state := _initial_state()
 	if state == null:
@@ -156,8 +157,16 @@ func _ready() -> void:
 		model_ids[unit.definition.id] = true
 	UnitModels.request_scripts(model_ids.keys())
 	_map_view.build(state.grid)
+	var buildings := _map_view.buildings()
 	var far_shadow := _far_shadow.start_for(
-		_map_view.terrain().lattice, _map_view.vegetation().forest, quality
+		_map_view.terrain().lattice,
+		_map_view.vegetation().forest,
+		quality,
+		(
+			buildings.far_shadow_roofs(float(quality.get("far_shadow_texel_m", 4.0)))
+			if buildings and quality.get("far_shadow", false)
+			else {}
+		)
 	)
 	if DevTunables.water_errors:
 		WaterErrorOverlay.create(self, $HUD, state.grid, _map_view.surface())

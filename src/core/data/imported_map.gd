@@ -508,6 +508,12 @@ func to_grid() -> HexGrid:
 				grid.set_elevation_m(c, elevation_m[row * width + col])
 	grid.set_water(water)
 	grid.set_roads(roads)
+	# The real buildings come from the theatre layer that holds the map (TASK-195a), on first ask.
+	var map := self
+	grid.set_buildings_source(
+		func() -> BuildingGeometry:
+			return RegionBuildings.for_imported(map, Scenario.WATER_MARGIN_M)
+	)
 	if not road_rows.is_empty():
 		var roads := _decode(road_rows)
 		for c: Vector2i in roads:
