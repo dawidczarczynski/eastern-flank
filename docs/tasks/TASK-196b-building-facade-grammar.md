@@ -1,6 +1,6 @@
 # TASK-196b: Building facade grammar and weathering
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`building_facade` shader grammar, style data)
 - **Depends on**: TASK-196a (soft: TASK-195b)
 - **Sections**: ADR 0043, ADR 0025, docs/GPU_SCATTER_PATTERNS.md; no GDD section
