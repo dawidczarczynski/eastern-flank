@@ -1,6 +1,6 @@
 # TASK-196a: Building style rules and wall / roof materials
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`BuildingStyle`, building shaders, texture array), data
 - **Depends on**: TASK-194a, TASK-194b, TASK-195a
 - **Sections**: ADR 0043 (decision 6), ADR 0025, ADR 0039, docs/GPU_SCATTER_PATTERNS.md; no GDD section
@@ -73,3 +73,6 @@ None.
   Budget met (village -0.19 ms, town -0.20 ms against flat-shaded, draws +0). Five full runs: avg and draws stable; the hitch gate flagged a different single view each time (run 1 overview 10.4 / first_fight 24.4 and stress avg 16.67, run 2 town 60.0, run 4 clean exit 0, recorded run 5 village 65.6 while runs 1, 2, 4 gave village 52.6 / 52.4 / 54.3) – worst-frame noise of the view load (TASK-265 tracks the building layer's first-frame hitch), not a steady cost.
 - **Screenshots** (before = HEAD worktree with its own Windows mirror, frozen clouds / wind): `.screenshots/compare/196a_village_0.4.png`, `_village_1.2`, `_village_5`, `_barn_close`, `_town_1.2`, `_town_0.3`.
 - Dead code of an earlier era path and duplicate accessors in `BuildingStyleData` removed; BACKLOG battle-look plan line now names 196a / 196b.
+- **Playtest (human, 2026-12-13)** – done; findings deferred to one review of the building look after TASK-196b (and possibly TASK-197), not fixed now:
+  - Close up the houses look very flat – expected without windows, doors and plinths (TASK-196b); judge again after it.
+  - Too many dark facades: in reality light ones dominate. Data only (`data/buildings/building_styles.tres`): house walls draw brick 25–45 % and wood, both with dark target colours – shift the weights towards light plaster and lighten the brick / wood palettes.
