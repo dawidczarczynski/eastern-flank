@@ -5,7 +5,8 @@ extends RefCounted
 ## shadow need without building its mass – centroid and anchor (world units), hand-over phase,
 ## footprint area, the minimum-area box (metres) and the estimated heights of its top and of its
 ## silhouette – and the tile index: each building in exactly one LOD0 tile and one silhouette tile,
-## by its centroid. Made once per battle (`make`, on a worker behind the loading screen); read-only
+## by its centroid; the direction of its street (TASK-196b, BuildingStreets). Made once per battle
+## (`make`, on a worker behind the loading screen); read-only
 ## afterwards, so the planning threads share it.
 
 ## Building index ranges of one `make` job.
@@ -31,16 +32,23 @@ var box_half := PackedVector2Array()
 ## Estimated height above the base (metres) of the roof top and of the silhouette's flat top.
 var top_m := PackedFloat32Array()
 var mean_m := PackedFloat32Array()
+## Unit vector (metres frame) from the box centre to the nearest road within
+## BuildingStreets.REACH_M, ZERO without one (the facade's door side, TASK-196b).
+var street_dir := PackedVector2Array()
 ## 1 where the building is drawn at all (a buildable footprint or a round structure).
 var drawable := PackedByteArray()
 ## Per LOD (0, 1, 2; BuildingLod.tile_units): Vector2i tile -> PackedInt32Array of building
 ## indices (ascending).
 var index: Array[Dictionary] = [{}, {}, {}]
+var _streets: BuildingStreets
 
 
 ## The set of `buildings` (null or empty: no buildings) with tiles from `tile_origin`; `threads`
-## plans the boxes on the WorkerThreadPool.
-static func make(buildings: BuildingGeometry, tile_origin: Vector2, threads := true) -> BuildingSet:
+## plans the boxes on the WorkerThreadPool; `roads` (the grid's RoadGeometry, null: none) give the
+## street directions.
+static func make(
+	buildings: BuildingGeometry, tile_origin: Vector2, threads := true, roads: RoadGeometry = null
+) -> BuildingSet:
 	var result := BuildingSet.new()
 	result.origin = tile_origin
 	result.units_per_m = 1.0 / MapScale.metres_per_unit
@@ -49,6 +57,7 @@ static func make(buildings: BuildingGeometry, tile_origin: Vector2, threads := t
 	if count == 0:
 		return result
 	result.geometry.anchor(0)  # decodes and indexes before the threads read it
+	result._streets = BuildingStreets.make(roads)
 	var parts: Array = []
 	parts.resize(JOBS)
 	var job := func(k: int) -> void:
@@ -61,6 +70,7 @@ static func make(buildings: BuildingGeometry, tile_origin: Vector2, threads := t
 		for k in JOBS:
 			job.call(k)
 	result._join(parts)
+	result._streets = null
 	for lod in 3:
 		var lists := {}
 		for i in count:
@@ -85,6 +95,7 @@ func _join(parts: Array) -> void:
 		top_m.append_array(part["top"])
 		mean_m.append_array(part["mean"])
 		drawable.append_array(part["drawable"])
+		street_dir.append_array(part["street"])
 
 
 static func _add(index: Dictionary, key: Vector2i, i: int) -> void:
@@ -163,6 +174,7 @@ func _describe(from: int, to: int) -> Dictionary:
 	var tops := PackedFloat32Array()
 	var means := PackedFloat32Array()
 	var drawables := PackedByteArray()
+	var streets := PackedVector2Array()
 	var defaults := BuildingDefaults.shipped()
 	var tags := BuildingTags.shipped()
 	for i in range(from, to):
@@ -180,6 +192,7 @@ func _describe(from: int, to: int) -> Dictionary:
 		tops.append(b["top"])
 		means.append(b["mean"])
 		drawables.append(1 if b["drawable"] else 0)
+		streets.append(_streets.direction(b["centre"]))
 	return {
 		"centroid": centroids,
 		"anchor": anchors,
@@ -191,6 +204,7 @@ func _describe(from: int, to: int) -> Dictionary:
 		"top": tops,
 		"mean": means,
 		"drawable": drawables,
+		"street": streets,
 	}
 
 

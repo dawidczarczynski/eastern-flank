@@ -5,11 +5,16 @@
 // the plates), UV metres on the surface (walls: along x height; roofs: in the roof plane), CUSTOM0.xyz the building's anchor (its centroid at its base,
 // tile-local, kept inside its LOD0 tile) and CUSTOM0.w its hand-over phase, UV2.x 1 for a small
 // footprint (BuildingLod.SMALL_AREA_M2), UV2.y the height of its top (world units, for the far
-// shadow). The including shader defines BUILDING_LOD (0, 1, 2) and, for LOD0 / LOD1,
-// BUILDING_CASTS; a building another LOD draws collapses to a point here.
+// shadow), at LOD0 CUSTOM1 the facade data of TASK-196b (building_facade.gdshaderinc: windows,
+// doors, plinth, weathering; LOD1 and the silhouette keep the material only). The including shader
+// defines BUILDING_LOD (0, 1, 2) and, for LOD0 / LOD1, BUILDING_CASTS; a building another LOD
+// draws collapses to a point here.
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/building_lod.gdshaderinc"
+#if BUILDING_LOD == 0
+#include "res://assets/shaders/building_facade.gdshaderinc"
+#endif
 #ifdef BUILDING_CASTS
 #define SHADOW_CASTER_LAYER shadow_caster_buildings
 #include "res://assets/shaders/shadow_caster.gdshaderinc"
@@ -44,6 +49,10 @@ varying vec3 v_world;
 varying flat float v_top;
 varying flat float v_layer;
 varying vec2 v_uv;
+#if BUILDING_LOD == 0
+varying flat vec4 v_facade;
+varying flat float v_seed;
+#endif
 
 int building_mask_at(vec2 p) {
 	ivec2 size = textureSize(building_mask, 0);
@@ -73,11 +82,19 @@ void vertex() {
 	v_top = UV2.y;
 	v_layer = COLOR.a * 255.0;
 	v_uv = UV;
+#if BUILDING_LOD == 0
+	v_facade = CUSTOM1;
+	v_seed = CUSTOM0.w;
+#endif
 }
 
 void fragment() {
 	vec3 albedo = COLOR.rgb;
 	float roughness = building_roughness;
+#if BUILDING_LOD == 0
+	// The pixel's footprint in wall metres (outside the branches: derivatives need uniform flow).
+	vec2 uv_fw = max(fwidth(v_uv), vec2(1e-4));
+#endif
 #if BUILDING_LOD < 2
 	float layer = floor(v_layer + 0.5);
 	float dist_m = length(VERTEX) / building_units_per_m;
@@ -101,9 +118,12 @@ void fragment() {
 			albedo *= 1.0 - 0.25 * ridge * fade;
 		}
 #if BUILDING_LOD == 0
+		float facade_flat = 0.0;
+		building_facade(v_facade, v_uv, uv_fw, layer, v_seed, fade, albedo, roughness, facade_flat);
 		vec2 packed_normal = texture(building_normal, vec3(uv, layer), (1.0 - fade) * BUILDING_FADE_MIP_BIAS).rg * 2.0 - 1.0;
 		vec3 map = vec3(packed_normal, sqrt(max(1.0 - dot(packed_normal, packed_normal), 0.0)));
-		map = normalize(mix(vec3(0.0, 0.0, 1.0), map, fade * BUILDING_NORMAL_STRENGTH));
+		map = normalize(mix(vec3(0.0, 0.0, 1.0), map,
+				fade * BUILDING_NORMAL_STRENGTH * (1.0 - facade_flat)));
 		// Tangent frame from the screen derivatives (the meshes carry no tangents).
 		vec3 dp1 = dFdx(VERTEX);
 		vec3 dp2 = dFdy(VERTEX);

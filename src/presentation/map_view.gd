@@ -480,7 +480,8 @@ func _build_buildings(job: WorkerJob) -> void:
 	field.name = "Buildings"
 	var low: bool = quality.get("small_chunk_rings", false)
 	var area := _lattice.rect()
-	if field.setup(geometry, area, _lattice.origin, mesh_height_at, low, _near, threads):
+	var roads := _grid.roads() if _grid != null else null
+	if field.setup(geometry, area, _lattice.origin, mesh_height_at, low, _near, threads, roads):
 		_buildings = field
 		_tiles_root.add_child(field)
 		for layer in field.layers():

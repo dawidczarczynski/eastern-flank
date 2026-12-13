@@ -5,7 +5,9 @@ extends RefCounted
 ## the origin) and carries its building's data for building_body.gdshaderinc: COLOR the flat
 ## colour (BuildingStyle target colour, linear; alpha the material layer, TASK-196a; BuildingPalette
 ## without style data), CUSTOM0 (anchor x, base y, anchor z, phase), UV2 (small, top
-## height), UV the BuildingMass uvs (TASK-196). LOD0 / LOD1 meshes of a building are cached per
+## height), UV the BuildingMass uvs (TASK-196), and at LOD0 CUSTOM1 the facade data of TASK-196b
+## (BuildingFacadeLayout.wall_custom: wall length, eaves, role and floors, style and wall id).
+## LOD0 / LOD1 meshes of a building are cached per
 ## building id (MeshCache, least recently used dropped beyond CACHE_ENTRIES), so a tile built again
 ## after a free costs no BuildingMass.build. The silhouette is the building's box with a flat top
 ## at its mean roof height: 8 vertices, 10 triangles (the shader shades it flat), on the lattice
@@ -144,10 +146,36 @@ func mesh_of(i: int, lod: int, corner: Vector2) -> Dictionary:
 	var plan: Dictionary = mass["plan"]
 	var data := _vertex_data(i, fit, corner)
 	var colours := _colours(i)
-	out.add_surface(mass["walls"], colours["wall"], data, corner, fit.x, u)
-	out.add_surface(mass["roof"], colours["roof"], data, corner, fit.x, u)
+	var walls: Dictionary = mass["walls"]
+	if lod == 0:
+		out.with_facade = true
+		var style := _facade_style(i)
+		var info: PackedFloat32Array = walls.get("wall_info", PackedFloat32Array())
+		var roles := BuildingFacadeLayout.wall_roles(
+			info,
+			style / BuildingStyleData.ERAS,
+			bset.box_axis[i],
+			bset.street_dir[i] if i < bset.street_dir.size() else Vector2.ZERO,
+			_style
+		)
+		var eaves: float = plan.get("wall_height", 0.0)
+		data["wall_facade"] = BuildingFacadeLayout.wall_custom(info, roles, eaves, style)
+		data["roof_facade"] = BuildingFacadeLayout.surface_custom(
+			BuildingFacadeLayout.ROLE_ROOF, style
+		)
+		data["none_facade"] = BuildingFacadeLayout.surface_custom(
+			BuildingFacadeLayout.ROLE_NONE, style
+		)
+	out.add_surface(walls, colours["wall"], data, corner, fit.x, u, "wall_facade")
+	out.add_surface(mass["roof"], colours["roof"], data, corner, fit.x, u, "roof_facade")
 	out.add_surface(
-		mass["details"], BuildingPalette.linear(_palette.details), data, corner, fit.x, u
+		mass["details"],
+		BuildingPalette.linear(_palette.details),
+		data,
+		corner,
+		fit.x,
+		u,
+		"none_facade"
 	)
 	if lod == 0 and ground.has_plate(i):
 		_add_plate(out, i, fit, data, corner)
@@ -243,6 +271,26 @@ func _style_colours(i: int, flat_roof: bool, flat_only: bool) -> PackedColorArra
 	)
 
 
+## The facade style (BuildingStyle.facade_style) of building `i`; without style data the house
+## of the pre-war era.
+func _facade_style(i: int) -> int:
+	if _style == null:
+		return 0
+	var geometry := bset.geometry
+	var type_id := int(geometry.types[i])
+	var cls := _defaults.class_of_type(type_id)
+	if cls < 0:
+		var half := bset.box_half[i]
+		cls = _defaults.classify(bset.area_m2[i], half.x / maxf(half.y, 0.01), 2.0 * half.y)
+	return BuildingStyle.facade_style(
+		_names(_type_names, type_id),
+		_defaults.class_names[cls],
+		BuildingStyle.cell_of(bset.box_centre[i], _style),
+		geometry.ids[i],
+		_style
+	)
+
+
 static func _canonical(table: PackedStringArray) -> PackedStringArray:
 	var out := PackedStringArray()
 	for id in table.size():
@@ -307,6 +355,9 @@ class Arrays:
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()
 	var custom := PackedFloat32Array()
+	## CUSTOM1 (LOD0 only, `with_facade`): the facade data of BuildingFacadeLayout.
+	var custom1 := PackedFloat32Array()
+	var with_facade := false
 	var uvs := PackedVector2Array()
 	var uv2s := PackedVector2Array()
 	var indices := PackedInt32Array()
@@ -318,6 +369,12 @@ class Arrays:
 		custom.append(value.g)
 		custom.append(value.b)
 		custom.append(value.a)
+
+	func _push_facade(value: Color) -> void:
+		custom1.append(value.r)
+		custom1.append(value.g)
+		custom1.append(value.b)
+		custom1.append(value.a)
 
 	static func tri(
 		into: PackedInt32Array, verts: PackedVector3Array, a: int, b: int, c: int, n: Vector3
@@ -332,9 +389,16 @@ class Arrays:
 			into.append(c)
 
 	## A BuildingMass surface (metres, layer frame, ground y = 0) placed on `base` and made
-	## tile-local to `corner`.
+	## tile-local to `corner`; with `with_facade` its CUSTOM1 is `data[facade_key]` (per-vertex
+	## floats or one Color).
 	func add_surface(
-		surface: Dictionary, colour: Color, data: Dictionary, corner: Vector2, base: float, u: float
+		surface: Dictionary,
+		colour: Color,
+		data: Dictionary,
+		corner: Vector2,
+		base: float,
+		u: float,
+		facade_key := ""
 	) -> void:
 		var src: PackedVector3Array = surface["vertices"]
 		if src.is_empty():
@@ -347,6 +411,21 @@ class Arrays:
 			colours.append(colour)
 			_push_custom(custom_value)
 			uv2s.append(uv2)
+		if with_facade:
+			var facade: Variant = data.get(facade_key)
+			if (
+				facade is PackedFloat32Array
+				and (facade as PackedFloat32Array).size() == src.size() * 4
+			):
+				custom1.append_array(facade)
+			else:
+				var value: Color = (
+					facade
+					if facade is Color
+					else BuildingFacadeLayout.surface_custom(BuildingFacadeLayout.ROLE_NONE, 0)
+				)
+				for p in src:
+					_push_facade(value)
 		normals.append_array(surface["normals"])
 		uvs.append_array(surface["uvs"])
 		for k: int in surface["indices"]:
@@ -379,6 +458,8 @@ class Arrays:
 					_push_custom(custom_value)
 					uvs.append(Vector2.ZERO)
 					uv2s.append(uv2)
+					if with_facade:
+						_push_facade(data.get("none_facade", Color()))
 			return
 		var first := vertices.size()
 		for k in verts.size():
@@ -388,6 +469,8 @@ class Arrays:
 			_push_custom(custom_value)
 			uvs.append(Vector2.ZERO)
 			uv2s.append(uv2)
+			if with_facade:
+				_push_facade(data.get("none_facade", Color()))
 		for k in tris:
 			indices.append(first + k)
 
@@ -398,6 +481,9 @@ class Arrays:
 		normals.append_array(other["normals"])
 		colours.append_array(other["colours"])
 		custom.append_array(other["custom"])
+		if other.has("custom1"):
+			with_facade = true
+			custom1.append_array(other["custom1"])
 		uvs.append_array(other["uvs"])
 		uv2s.append_array(other["uv2s"])
 		var src: PackedInt32Array = other["indices"]
@@ -408,7 +494,7 @@ class Arrays:
 				indices.append(first + k)
 
 	func to_dict() -> Dictionary:
-		return {
+		var out := {
 			"vertices": vertices,
 			"normals": normals,
 			"colours": colours,
@@ -417,6 +503,9 @@ class Arrays:
 			"uv2s": uv2s,
 			"indices": indices,
 		}
+		if with_facade:
+			out["custom1"] = custom1
+		return out
 
 	## The ArrayMesh arrays (null when empty).
 	func to_mesh_arrays() -> Variant:
@@ -428,6 +517,8 @@ class Arrays:
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_COLOR] = colours
 		arrays[Mesh.ARRAY_CUSTOM0] = custom
+		if with_facade:
+			arrays[Mesh.ARRAY_CUSTOM1] = custom1
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
 		arrays[Mesh.ARRAY_TEX_UV2] = uv2s
 		arrays[Mesh.ARRAY_INDEX] = indices

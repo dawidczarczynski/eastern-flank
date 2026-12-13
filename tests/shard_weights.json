@@ -28,8 +28,8 @@
 38
 ],
 "test_at_launcher.gd": [
-5165,
-5165
+2083,
+2083
 ],
 "test_attack.gd": [
 11,
@@ -44,8 +44,8 @@
 4
 ],
 "test_auto_resolve.gd": [
-2705,
-2705
+1192,
+1192
 ],
 "test_auto_resolve_conditions.gd": [
 577,
@@ -76,8 +76,8 @@
 1
 ],
 "test_barrage.gd": [
-2161,
-2161
+893,
+893
 ],
 "test_battle_briefing.gd": [
 22,
@@ -100,8 +100,8 @@
 144
 ],
 "test_battle_look.gd": [
-1814,
-1814
+1852,
+1852
 ],
 "test_battle_menu.gd": [
 41,
@@ -140,12 +140,16 @@
 5
 ],
 "test_building_extras.gd": [
-2303,
-2303
+1002,
+1002
+],
+"test_building_facade_layout.gd": [
+164,
+164
 ],
 "test_building_field.gd": [
-63674,
-63674
+191060,
+191060
 ],
 "test_building_footprints.gd": [
 1116,
@@ -174,6 +178,10 @@
 "test_building_source.gd": [
 1050,
 1050
+],
+"test_building_streets.gd": [
+0,
+0
 ],
 "test_building_style.gd": [
 970,
@@ -204,16 +212,16 @@
 0
 ],
 "test_campaign_record.gd": [
-17928,
-17928
+8868,
+8868
 ],
 "test_campaign_saver.gd": [
-12479,
-12479
+5044,
+5044
 ],
 "test_catalog_animations.gd": [
-7224,
-7224
+5885,
+5885
 ],
 "test_chunk_manager.gd": [
 522,
@@ -272,8 +280,8 @@
 42
 ],
 "test_contact_battle.gd": [
-9172,
-9172
+3843,
+3843
 ],
 "test_contact_deployment.gd": [
 217,
@@ -332,16 +340,16 @@
 26566
 ],
 "test_crop_plant_rules.gd": [
-6256,
-6256
+5125,
+5125
 ],
 "test_crop_shader_only.gd": [
 3016,
 3016
 ],
 "test_damage_field.gd": [
-2143,
-2143
+1607,
+1607
 ],
 "test_decal_textures.gd": [
 153,
@@ -396,8 +404,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-18792,
-7658
+13570,
+2436
 ],
 "test_feature_ribbon_river.gd": [
 2327,
@@ -408,8 +416,8 @@
 210
 ],
 "test_field_parcels.gd": [
-9208,
-9208
+3591,
+3591
 ],
 "test_field_scatter.gd": [
 9663,
@@ -436,20 +444,20 @@
 6314
 ],
 "test_forest_full_trees.gd": [
-24713,
-24713
+8031,
+8031
 ],
 "test_forest_mantle.gd": [
 708,
 708
 ],
 "test_forest_shell_footprint.gd": [
-6574,
-6574
+2767,
+2767
 ],
 "test_formation_orders.gd": [
-2794,
-2794
+1360,
+1360
 ],
 "test_frame_hitches.gd": [
 1,
@@ -468,8 +476,8 @@
 0
 ],
 "test_fx_pools.gd": [
-1120,
-1120
+1106,
+1106
 ],
 "test_game_settings.gd": [
 2,
@@ -500,16 +508,16 @@
 5847
 ],
 "test_grass_planner.gd": [
-15666,
-15666
+6412,
+6412
 ],
 "test_grass_reeds.gd": [
-27894,
-18073
+16088,
+6267
 ],
 "test_grass_rules.gd": [
-28992,
-28992
+13245,
+13245
 ],
 "test_ground_marks.gd": [
 3,
@@ -560,8 +568,8 @@
 33
 ],
 "test_hud_notices.gd": [
-176,
-176
+1598,
+1598
 ],
 "test_hud_shapes.gd": [
 5,
@@ -604,8 +612,8 @@
 354
 ],
 "test_launcher_aim.gd": [
-26,
-26
+1837,
+1837
 ],
 "test_launcher_pose.gd": [
 98,
@@ -624,16 +632,16 @@
 140
 ],
 "test_locomotion.gd": [
-2982,
-2982
+1481,
+1481
 ],
 "test_look_preset.gd": [
-1545,
-1545
+143,
+143
 ],
 "test_look_stats.gd": [
-7309,
-7309
+3603,
+3603
 ],
 "test_lt_by_factions.gd": [
 52,
@@ -656,8 +664,8 @@
 4122
 ],
 "test_map_view_chunks.gd": [
-93482,
-6320
+98463,
+11301
 ],
 "test_map_view_detail.gd": [
 25899,
@@ -672,20 +680,20 @@
 10282
 ],
 "test_map_view_rivers.gd": [
-15941,
-6816
+14124,
+4999
 ],
 "test_match_runner.gd": [
-48759,
-13999
+38991,
+4231
 ],
 "test_match_saver.gd": [
 25,
 25
 ],
 "test_meadow_scrub.gd": [
-3505,
-3505
+2752,
+2752
 ],
 "test_menu_backdrop.gd": [
 71,
@@ -700,8 +708,8 @@
 3027
 ],
 "test_mlrs_models.gd": [
-8767,
-8767
+2772,
+2772
 ],
 "test_model_merge.gd": [
 14930,
@@ -716,8 +724,8 @@
 0
 ],
 "test_motion_fx.gd": [
-10669,
-2435
+9256,
+1022
 ],
 "test_move_animation.gd": [
 0,
@@ -760,8 +768,8 @@
 4566
 ],
 "test_operational_ai.gd": [
-4381,
-4381
+1601,
+1601
 ],
 "test_operational_ai_politics.gd": [
 186,
@@ -780,8 +788,8 @@
 73
 ],
 "test_operational_map_data.gd": [
-1051,
-1051
+935,
+935
 ],
 "test_operational_map_layers.gd": [
 1282,
@@ -796,8 +804,8 @@
 700
 ],
 "test_operational_turns.gd": [
-4244,
-4244
+1480,
+1480
 ],
 "test_orbit_math.gd": [
 1,
@@ -856,8 +864,8 @@
 73
 ],
 "test_real_map_battle.gd": [
-1838,
-1838
+599,
+599
 ],
 "test_real_parcels.gd": [
 7571,
@@ -868,8 +876,8 @@
 87666
 ],
 "test_real_scale_vegetation.gd": [
-19908,
-13559
+12605,
+6256
 ],
 "test_reference_colours.gd": [
 6,
@@ -896,20 +904,20 @@
 6044
 ],
 "test_ring_surface.gd": [
-4184,
-4184
+1581,
+1581
 ],
 "test_ring_suwalki.gd": [
 49194,
 43808
 ],
 "test_riparian_belt.gd": [
-39848,
-2088
+38777,
+1017
 ],
 "test_riparian_planner.gd": [
-6624,
-6624
+1736,
+1736
 ],
 "test_river_shape.gd": [
 325,
@@ -968,20 +976,20 @@
 1
 ],
 "test_salvo_fx.gd": [
-1622,
-1622
+484,
+484
 ],
 "test_salvo_fx_helpers.gd": [
 0,
 0
 ],
 "test_salvo_playback.gd": [
-412,
-412
+2169,
+2169
 ],
 "test_salvo_timing.gd": [
-2166,
-2166
+71,
+71
 ],
 "test_satellite_colour.gd": [
 515,
@@ -1028,8 +1036,8 @@
 1677
 ],
 "test_shrub_field.gd": [
-43963,
-14715
+32353,
+3105
 ],
 "test_shrub_rules.gd": [
 26321,
@@ -1056,8 +1064,8 @@
 8
 ],
 "test_soldier_anatomy.gd": [
-6976,
-6976
+3421,
+3421
 ],
 "test_sound_bank.gd": [
 6,
@@ -1080,16 +1088,16 @@
 44
 ],
 "test_squad_carry.gd": [
-26,
-26
+20,
+20
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
 5615
 ],
 "test_staff_map_air_defence.gd": [
-5543,
-5543
+7046,
+7046
 ],
 "test_staff_map_air_defence_view.gd": [
 7643,
@@ -1112,12 +1120,12 @@
 3
 ],
 "test_staff_map_contact_preview.gd": [
-2180,
-2180
+518,
+518
 ],
 "test_staff_map_contacts.gd": [
-3229,
-3229
+5668,
+5668
 ],
 "test_staff_map_countries.gd": [
 13,
@@ -1128,8 +1136,8 @@
 9488
 ],
 "test_staff_map_end_model.gd": [
-1717,
-1717
+1598,
+1598
 ],
 "test_staff_map_escalation.gd": [
 6011,
@@ -1148,8 +1156,8 @@
 737
 ],
 "test_staff_map_journal_window.gd": [
-9057,
-9057
+3386,
+3386
 ],
 "test_staff_map_launcher_marker.gd": [
 21,
@@ -1168,16 +1176,16 @@
 0
 ],
 "test_staff_map_objectives.gd": [
-6154,
-6154
+2763,
+2763
 ],
 "test_staff_map_objectives_layer.gd": [
 3551,
 3551
 ],
 "test_staff_map_options.gd": [
-6076,
-6076
+4448,
+4448
 ],
 "test_staff_map_order_extras.gd": [
 12,
@@ -1188,8 +1196,8 @@
 1
 ],
 "test_staff_map_order_gesture_view.gd": [
-7773,
-7773
+6972,
+6972
 ],
 "test_staff_map_order_ring_info.gd": [
 7,
@@ -1280,8 +1288,8 @@
 3716
 ],
 "test_staff_map_support.gd": [
-3880,
-3880
+2833,
+2833
 ],
 "test_staff_map_terrain.gd": [
 855,
@@ -1296,8 +1304,8 @@
 1
 ],
 "test_staff_map_turns.gd": [
-5888,
-5888
+5229,
+5229
 ],
 "test_staff_map_unit_card_model.gd": [
 1,
@@ -1356,8 +1364,8 @@
 5
 ],
 "test_tank_models.gd": [
-4439,
-4439
+1591,
+1591
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1440,8 +1448,8 @@
 698
 ],
 "test_turret_aim.gd": [
-1061,
-1061
+1077,
+1077
 ],
 "test_unit_catalog.gd": [
 11931,
@@ -1460,12 +1468,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-6942,
-6942
+2853,
+2853
 ],
 "test_unit_model_contract.gd": [
-14318,
-4905
+11337,
+1924
 ],
 "test_unit_models.gd": [
 1608,
@@ -1548,8 +1556,8 @@
 1642
 ],
 "test_water_surfaces.gd": [
-28297,
-14755
+18790,
+5248
 ],
 "test_water_terrain.gd": [
 14936,
@@ -1584,7 +1592,7 @@
 18
 ],
 "test_wreck_view.gd": [
-1743,
-1743
+121,
+121
 ]
 }

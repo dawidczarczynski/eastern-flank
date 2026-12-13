@@ -381,6 +381,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 ## src/presentation/buildings/
 
 - `BuildingExtras` – The small features of the building masses (TASK-194b, ADR 0043): house chimneys, the ridg… (`building_extras.gd`)
+- `BuildingFacadeLayout` – The facade grammar of the buildings (TASK-196b, ADR 0043): windows, doors, gates, plinths… (`building_facade_layout.gd`)
 - `BuildingField` – The real buildings in the battle scene (TASK-195a, ADR 0043; `true` VisualScale preset on… (`building_field.gd`)
 - `BuildingFootprint` – Footprint geometry of the building masses (TASK-194a): ring cleaning, area, convex hull,… (`building_footprint.gd`)
 - `BuildingGround` – How the buildings sit on the drawn ground (TASK-195a). Simulation heights never change. (`building_ground.gd`)
@@ -391,6 +392,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BuildingPalette` – Flat colours of the buildings until the facades of TASK-196 (TASK-195a): walls from a has… (`building_palette.gd`)
 - `BuildingSet` – The buildings of one battle as the chunk layers read them (TASK-195a, BuildingField): the… (`building_set.gd`)
 - `BuildingSheet` – Sample sheet of the building masses (TASK-194b): 12 fixed buildings side by side on a flat (`building_sheet.gd`)
+- `BuildingStreets` – Which way the street is from a building (TASK-196b, BuildingFacadeLayout: the door goes o… (`building_streets.gd`)
 - `BuildingStyle` – Which wall and roof material a real building gets (TASK-196a, ADR 0043 decision 6): a pure (`building_style.gd`)
 - `BuildingTextures` – The two texture arrays of the building style layers (TASK-196a): `albedo_rough` (RGB albe… (`building_textures.gd`)
 

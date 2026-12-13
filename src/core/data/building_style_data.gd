@@ -11,13 +11,26 @@ extends Resource
 ## size of one texture repeat. A wall / roof **kind** (`wall_kinds`, `roof_kinds`) owns one or more
 ## layers (variants, picked by hash) and a palette of target colours. A **type** (`type_names`) has
 ## a wall and a roof weight table per era (3 eras x kinds, era major), per-era weights of its own
-## and a colour jitter. The era-dependent window grid, door rule and plinth are TASK-196b.
+## and a colour jitter.
+##
+## Facade grammar (TASK-196b, BuildingFacadeLayout, building_facade.gdshaderinc): per type and era
+## (`facade_*` arrays of 3 entries per type, index type * 3 + era) the window size, the bay spacing
+## (window centre to centre), the sill height, the share of the bays that carry a window and the
+## plinth height; per type the door rule (DOOR_*), door / gate size and colour, whether the gable
+## walls stay blank and whether the windows are one continuous strip; per era the weathering
+## strengths (`weather_*`) and the window frame colour. Floors of the grammar are
+## `type_floor_heights_m` high.
 
 const PATH := "res://data/buildings/building_styles.tres"
 const ERAS := 3
 const ERA_PRE_WAR := 0
 const ERA_SOCIALIST := 1
 const ERA_MODERN := 2
+## Door rules of a type: none, one door on the street-side wall, one gate on the long wall that
+## faces the street.
+const DOOR_NONE := 0
+const DOOR_STREET := 1
+const DOOR_GATE := 2
 
 static var _shipped: BuildingStyleData
 static var _load_mutex := Mutex.new()
@@ -66,6 +79,36 @@ static var _load_mutex := Mutex.new()
 ## Wall / roof kind weights, era major (3 x kinds entries per type).
 @export var type_wall_weights: Array
 @export var type_roof_weights: Array
+
+## Facade grammar per type and era (index type * 3 + era): window width / height, bay spacing
+## (centre to centre), sill height above the floor (metres), the share of the bays with a window
+## (spread evenly) and the darker plinth's height.
+@export var facade_window_w_m: PackedFloat32Array
+@export var facade_window_h_m: PackedFloat32Array
+@export var facade_spacing_m: PackedFloat32Array
+@export var facade_sill_m: PackedFloat32Array
+@export var facade_window_share: PackedFloat32Array
+@export var facade_plinth_m: PackedFloat32Array
+## Per type: door rule (DOOR_*), door or gate width / height (metres) and its sRGB colour; 1 when
+## the gable walls (the ends of the long axis) carry no window; 1 when the windows of a wall are
+## one continuous strip (window height and sill of the facade arrays).
+@export var facade_door_rule: PackedInt32Array
+@export var facade_door_w_m: PackedFloat32Array
+@export var facade_door_h_m: PackedFloat32Array
+@export var facade_door_colours: PackedColorArray
+@export var facade_gable_blank: PackedInt32Array
+@export var facade_strip: PackedInt32Array
+## Per era: the sRGB window frame colour; how much the plinth darkens (share of the albedo), the
+## strength of the stains under the sills, of the moss / dirt on the roofs and the lift of new
+## plaster (share of the albedo).
+@export var facade_frame_colours: PackedColorArray
+@export var weather_plinth_dark: PackedFloat32Array
+@export var weather_stain: PackedFloat32Array
+@export var weather_roof_moss: PackedFloat32Array
+@export var weather_new_plaster: PackedFloat32Array
+## Length range of a stain under a sill (metres; hashed per window).
+@export var weather_stain_min_m := 0.5
+@export var weather_stain_max_m := 1.5
 
 ## Hot-path tables of BuildingStyle._resolve, built by `prepare` (read only afterwards, so safe from
 ## several threads): OSM type / class name -> type index, alias value -> kind index, cumulative
@@ -220,6 +263,9 @@ func _type_problem() -> String:
 		return "type arrays differ in length"
 	if not fallback_type in type_names:
 		return "fallback type is not a type"
+	var facade := _facade_problem(n)
+	if facade != "":
+		return facade
 	for t in n:
 		var counts := [
 			[type_era_weights[t], ERAS, "era"],
@@ -229,6 +275,47 @@ func _type_problem() -> String:
 		for entry: Array in counts:
 			if (entry[0] as PackedFloat32Array).size() != entry[1]:
 				return "%s: %s weights need %d entries" % [type_names[t], entry[2], entry[1]]
+	return ""
+
+
+func _facade_problem(n: int) -> String:
+	var per_era: Array[PackedFloat32Array] = [
+		facade_window_w_m,
+		facade_window_h_m,
+		facade_spacing_m,
+		facade_sill_m,
+		facade_window_share,
+		facade_plinth_m,
+	]
+	for values in per_era:
+		if values.size() != n * ERAS:
+			return "facade arrays need %d entries (type x era)" % (n * ERAS)
+	var per_type := [
+		facade_door_rule.size(),
+		facade_door_w_m.size(),
+		facade_door_h_m.size(),
+		facade_door_colours.size(),
+		facade_gable_blank.size(),
+		facade_strip.size(),
+	]
+	if per_type.any(func(size: int) -> bool: return size != n):
+		return "facade type arrays differ in length"
+	var eras := [
+		facade_frame_colours.size(),
+		weather_plinth_dark.size(),
+		weather_stain.size(),
+		weather_roof_moss.size(),
+		weather_new_plaster.size(),
+	]
+	if eras.any(func(size: int) -> bool: return size != ERAS):
+		return "weathering arrays need %d entries (era)" % ERAS
+	for k in n * ERAS:
+		if facade_spacing_m[k] <= 0.0 or facade_window_w_m[k] <= 0.0:
+			return "%s: facade spacing and window width must be positive" % type_names[k / ERAS]
+	if type_floor_heights_m.size() == n:
+		for t in n:
+			if type_floor_heights_m[t] <= 0.0:
+				return "%s: floor height must be positive" % type_names[t]
 	return ""
 
 

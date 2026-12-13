@@ -146,16 +146,7 @@ static func _resolve(
 	var h1 := _hash32(h, SALT_DRAW_A)
 	var h2 := _hash32(h, SALT_DRAW_B)
 	var h3 := _hash32(h, SALT_DRAW_C)
-	var era := 0
-	if year > 0:
-		era = era_of_year(year, data)
-	else:
-		var dominant := 0
-		if cell >= 0:
-			dominant = 1 + ((cell * 2654435761) & 0xFFFFFFFF) % 3
-		var cum: PackedFloat32Array = data.era_cum[t][dominant]
-		var u := (h1 & 0xFFFF) / 65536.0
-		era = 0 if u < cum[0] else (1 if u < cum[1] else 2)
+	var era := _era(t, cell, year, h1, data)
 
 	var wall: int = data.wall_by_alias.get(material, -1)
 	if wall < 0:
@@ -184,6 +175,30 @@ static func _resolve(
 			(h3 >> 8) & 0xFF,
 		]
 	)
+
+
+## The era of type `t` (a start year, else the hash draw `h1` with the cell's dominant era).
+static func _era(t: int, cell: int, year: int, h1: int, data: BuildingStyleData) -> int:
+	if year > 0:
+		return era_of_year(year, data)
+	var dominant := 0
+	if cell >= 0:
+		dominant = 1 + ((cell * 2654435761) & 0xFFFFFFFF) % 3
+	var cum: PackedFloat32Array = data.era_cum[t][dominant]
+	var u := (h1 & 0xFFFF) / 65536.0
+	return 0 if u < cum[0] else (1 if u < cum[1] else 2)
+
+
+## The facade style of a building (TASK-196b, BuildingFacadeLayout): type index * ERAS + era,
+## resolved as `vertex_colours` resolves them (the same hashes).
+static func facade_style(
+	type_name: String, class_key: String, cell: int, footprint_hash: int, data: BuildingStyleData
+) -> int:
+	var t: int = data.type_by_osm.get(type_name, -1)
+	if t < 0:
+		t = data.type_by_class.get(class_key, data.fallback_index)
+	var era := _era(t, cell, 0, _hash32(footprint_hash, SALT_DRAW_A), data)
+	return t * BuildingStyleData.ERAS + era
 
 
 ## Index drawn by `u` (0..1) from cumulative shares.

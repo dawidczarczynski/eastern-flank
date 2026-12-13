@@ -62,8 +62,8 @@ static func gather(grid: HexGrid, threaded := true) -> WorkerJob:
 
 ## Prepares the field over `area` (the terrain lattice rectangle; tiles from `tile_origin`, the
 ## lattice origin): `lattice_ground` the lattice mesh height, `near` the near terrain whose drawn
-## surface the buildings stand on (null on LOW: the lattice; no LOD0, no flattening). False when
-## there is nothing to draw.
+## surface the buildings stand on (null on LOW: the lattice; no LOD0, no flattening); `roads` the
+## grid's roads (the facades' street side, TASK-196b). False when there is nothing to draw.
 func setup(
 	buildings: BuildingGeometry,
 	area: Rect2,
@@ -71,9 +71,10 @@ func setup(
 	lattice_ground: Callable,
 	low: bool,
 	near: TerrainNear,
-	threads := true
+	threads := true,
+	roads: RoadGeometry = null
 ) -> bool:
-	_set = BuildingSet.make(buildings, tile_origin, threads)
+	_set = BuildingSet.make(buildings, tile_origin, threads, roads)
 	if _set.is_empty():
 		return false
 	_area = area
@@ -101,6 +102,8 @@ func setup(
 		material.set_shader_parameter(&"building_band_share", BuildingLod.BAND_SHARE)
 		if lod < 2:
 			_set_material_layers(material)
+		if lod == 0:
+			_set_facade(material)
 		material.set_shader_parameter(&"building_mask", _mask_texture)
 		material.set_shader_parameter(
 			&"building_mask_rect", Vector3(corner.x, corner.y, 1.0 / BuildingLod.TILE_UNITS)
@@ -123,6 +126,24 @@ func _set_material_layers(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"building_normal", BuildingTextures.normal())
 	material.set_shader_parameter(&"building_layer_metres", metres)
 	material.set_shader_parameter(&"building_units_per_m", _set.units_per_m)
+
+
+## The facade grammar of the LOD0 material (TASK-196b, BuildingFacadeLayout.style_rows).
+static func _set_facade(material: ShaderMaterial) -> void:
+	var style := BuildingStyleData.shipped()
+	if style == null:
+		return
+	var rows := BuildingFacadeLayout.style_rows(style)
+	material.set_shader_parameter(&"building_facade_a", rows["a"])
+	material.set_shader_parameter(&"building_facade_b", rows["b"])
+	material.set_shader_parameter(&"building_facade_c", rows["c"])
+	material.set_shader_parameter(&"building_facade_d", rows["d"])
+	material.set_shader_parameter(&"building_frame_colours", rows["frames"])
+	material.set_shader_parameter(&"building_weathering", rows["weather"])
+	material.set_shader_parameter(&"building_stain_m", rows["stain_m"])
+	material.set_shader_parameter(
+		&"building_plaster_layer", float(style.layer_names.find("plaster"))
+	)
 
 
 ## The mask's rasterising workers finish before the field goes (MapView stops its windows).
@@ -186,7 +207,10 @@ func assemble(lod: int, parts: Array, tile := Vector2i(1 << 30, 0)) -> Dictionar
 	if not merged.is_empty():
 		mesh = ArrayMesh.new()
 		var format := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _concat(merged), [], {}, format)
+		var arrays := _concat(merged)
+		if arrays[Mesh.ARRAY_CUSTOM1] != null:
+			format |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
 		mesh.surface_set_material(0, _materials[lod])
 	return {"mesh": mesh, "patches": patches}
 
@@ -383,6 +407,8 @@ static func _concat(parts: Array) -> Array:
 	var normals: PackedVector3Array = result[Mesh.ARRAY_NORMAL]
 	var colours: PackedColorArray = result[Mesh.ARRAY_COLOR]
 	var custom: PackedFloat32Array = result[Mesh.ARRAY_CUSTOM0]
+	var facade: Variant = result[Mesh.ARRAY_CUSTOM1]
+	var custom1 := PackedFloat32Array() if facade == null else (facade as PackedFloat32Array)
 	var uvs: PackedVector2Array = result[Mesh.ARRAY_TEX_UV]
 	var uv2s: PackedVector2Array = result[Mesh.ARRAY_TEX_UV2]
 	var indices: PackedInt32Array = result[Mesh.ARRAY_INDEX]
@@ -395,6 +421,8 @@ static func _concat(parts: Array) -> Array:
 		normals.append_array(part[Mesh.ARRAY_NORMAL])
 		colours.append_array(part[Mesh.ARRAY_COLOR])
 		custom.append_array(part[Mesh.ARRAY_CUSTOM0])
+		if facade != null:
+			custom1.append_array(part[Mesh.ARRAY_CUSTOM1])
 		uvs.append_array(part[Mesh.ARRAY_TEX_UV])
 		uv2s.append_array(part[Mesh.ARRAY_TEX_UV2])
 		var src: PackedInt32Array = part[Mesh.ARRAY_INDEX]
@@ -407,6 +435,8 @@ static func _concat(parts: Array) -> Array:
 	result[Mesh.ARRAY_NORMAL] = normals
 	result[Mesh.ARRAY_COLOR] = colours
 	result[Mesh.ARRAY_CUSTOM0] = custom
+	if facade != null:
+		result[Mesh.ARRAY_CUSTOM1] = custom1
 	result[Mesh.ARRAY_TEX_UV] = uvs
 	result[Mesh.ARRAY_TEX_UV2] = uv2s
 	result[Mesh.ARRAY_INDEX] = indices

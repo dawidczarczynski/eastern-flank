@@ -63,6 +63,9 @@ static func _cut() -> HexGrid:
 		func() -> BuildingGeometry:
 			return RegionBuildings.cut(layer, REGION, Scenario.WATER_MARGIN_M)
 	)
+	grid.set_roads_source(
+		func() -> RoadGeometry: return RegionRoads.cut(layer, REGION, Scenario.WATER_MARGIN_M)
+	)
 	return grid
 
 
@@ -601,3 +604,35 @@ func test_draped_lines_follow_the_flattened_ground() -> void:
 	for shader in ["road", "ground_overlay"]:
 		var text := FileAccess.get_file_as_string("res://assets/shaders/%s.gdshader" % shader)
 		assert_true(text.contains("VERTEX.y += building_flatten_delta("), shader)
+
+
+## TASK-196b: the LOD0 meshes carry the facade data (CUSTOM1), LOD1 none; every house has exactly
+## one door wall, most facing a real road.
+func test_lod0_carries_the_facade_and_each_house_one_door() -> void:
+	var bset := _field.buildings()
+	var meshes: BuildingMeshes = _field._meshes
+	var tile := bset.tile_at(_village)
+	var corner := bset.tile_rect(tile).position
+	var house := BuildingStyleData.shipped().type_names.find("house")
+	var houses := 0
+	var with_street := 0
+	for i in bset.in_tile(tile):
+		var lod0 := meshes.mesh_of(i, 0, corner)
+		var custom1: PackedFloat32Array = lod0.get("custom1", PackedFloat32Array())
+		assert_eq(custom1.size(), (lod0["vertices"] as PackedVector3Array).size() * 4, "custom1")
+		assert_false(meshes.mesh_of(i, 1, corner).has("custom1"), "LOD1 has no facade")
+		var door_walls := {}
+		var style := -1
+		for k in range(0, custom1.size(), 4):
+			var decoded := BuildingFacadeLayout.decode(custom1[k + 2], custom1[k + 3])
+			style = decoded[2]
+			if decoded[0] == BuildingFacadeLayout.ROLE_DOOR:
+				door_walls[decoded[3]] = true
+		if style / BuildingStyleData.ERAS != house:
+			continue
+		houses += 1
+		assert_eq(door_walls.size(), 1, "building %d" % i)
+		if bset.street_dir[i] != Vector2.ZERO:
+			with_street += 1
+	assert_true(houses >= 5, "%d houses" % houses)
+	assert_true(with_street * 2 > houses, "%d of %d houses near a road" % [with_street, houses])
