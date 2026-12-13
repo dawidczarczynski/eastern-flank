@@ -426,8 +426,6 @@ func test_the_macro_texture_is_high_quality_data_and_true_preset_only() -> void:
 	assert_eq(int(high["terrain_macro_tier_slots"][0]), 32)
 	assert_true(int(high["terrain_macro_strip_texels"]) < 593, "a bake spreads over frames")
 	assert_true(float(high["terrain_macro_vram_mb"]) <= 128.0)
-	assert_false(TerrainMacro.wanted(high), "not under `balanced`")
-	VisualScale.apply(&"true")
 	assert_true(TerrainMacro.wanted(high))
 	assert_false(TerrainMacro.wanted(low))
 
@@ -482,12 +480,8 @@ func test_the_cheap_ground_paths_are_high_and_true_preset_data() -> void:
 	assert_true(float(high["terrain_bed_inset_m"]) >= 0.0)
 	assert_true(float(low["terrain_bed_inset_m"]) < 0.0, "LOW unchanged")
 	var material := ShaderMaterial.new()
-	# Board scale: the full material everywhere, whatever the level.
-	TerrainGround.set_cheap_ground(material, high)
-	assert_eq(material.get_shader_parameter(&"bed_inset_m"), -1.0)
-	VisualScale.apply(&"true")
 	TerrainGround.set_cheap_ground(material, low)
-	assert_eq(material.get_shader_parameter(&"bed_inset_m"), -1.0, "LOW under `true`")
+	assert_eq(material.get_shader_parameter(&"bed_inset_m"), -1.0, "LOW keeps the full material")
 	TerrainGround.set_cheap_ground(material, high)
 	assert_eq(material.get_shader_parameter(&"bed_inset_m"), high["terrain_bed_inset_m"])
 

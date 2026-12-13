@@ -9,8 +9,8 @@ extends RefCounted
 ## uniforms of assets/shaders/far_shadow.gdshaderinc beyond the hand-over band, and the real
 ## cascades then reach only `shadow_near_distance_true_m` (GraphicsQuality.apply_sun).
 ##
-## Nothing runs per texel on the CPU. Without a RenderingDevice (headless, Compatibility) or off
-## the `true` preset nothing is baked: the globals stay off and the cascades keep their far range.
+## Nothing runs per texel on the CPU. Without a RenderingDevice (headless, Compatibility)
+## nothing is baked: the globals stay off and the cascades keep their far range.
 ## FAR_SHADOW_VERIFY=1 compares texels of the GPU result with FarShadowMap and prints the result.
 
 const SHADER_PATH := "res://assets/shaders/far_shadow_bake.glsl"
@@ -113,14 +113,14 @@ static func canopy_rise(lift: float, metres_per_unit: float) -> float:
 	return maxf(lift - ForestShell.lift_units(), 0.0) + FarShadowMap.SOFT_M / metres_per_unit
 
 
-## Starts the bake of a built map (`lattice`, `forest`) when it applies: the `true` preset, the
+## Starts the bake of a built map (`lattice`, `forest`) when it applies: the
 ## quality's `far_shadow` and a RenderingDevice. False: no bake (the cascades keep their range).
 ## `buildings` (TASK-195a, BuildingField.far_shadow_roofs: {"image", "origin", "per_unit"}; empty:
 ## none) adds the roof tops to the casters.
 func start_for(
 	lattice: TerrainLattice, forest: ForestField, quality: Dictionary, buildings := {}
 ) -> bool:
-	if not VisualScale.is_true_size() or not quality.get("far_shadow", false) or lattice == null:
+	if not quality.get("far_shadow", false) or lattice == null:
 		return false
 	if not available():
 		return false

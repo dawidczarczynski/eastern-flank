@@ -172,7 +172,7 @@ func test_ground_overlays_share_the_depth_pulled_shader() -> void:
 	for instance: MeshInstance3D in [_view._hover_ring, _view._reach_line]:
 		var material := instance.material_override as ShaderMaterial
 		assert_eq(material.shader.resource_path, "res://assets/shaders/ground_overlay.gdshader")
-		assert_true(material.get_shader_parameter(&"depth_pull") > GrassField.max_clump_height())
+		assert_true(material.get_shader_parameter(&"depth_pull") > GpuGrassField.max_clump_height())
 		assert_false(material.get_shader_parameter(&"ground_only"))
 
 

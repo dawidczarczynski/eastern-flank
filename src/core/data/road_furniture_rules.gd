@@ -1,6 +1,6 @@
 class_name RoadFurnitureRules
 extends Resource
-## Rules of the road furniture of the `true` preset (TASK-218a),
+## Rules of the road furniture of the real scale (TASK-218a),
 ## data/visuals/road_furniture_rules.tres: per road class and kind a RoadFurnitureRule row
 ## (spacing, offset from the carriageway edge, context, ...), plus the distances the rules share.
 ## TASK-218b adds its rows (roundabouts, traffic lights, overpasses) to the same table. No number

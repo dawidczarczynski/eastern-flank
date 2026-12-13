@@ -1,6 +1,6 @@
 class_name BuildingField
 extends Node3D
-## The real buildings in the battle scene (TASK-195a, ADR 0043; `true` VisualScale preset only):
+## The real buildings in the battle scene (TASK-195a, ADR 0043):
 ## three chunk layers of tiles, each tile and LOD one MeshInstance3D (BuildingMeshes) –
 ## `buildings_near` (LOD0, the full masses, 3 x 3-unit tiles, not on LOW), `buildings` (LOD1, box
 ## and roof, 6 x 6-unit tiles) and `buildings_far` (the merged silhouettes, 12 x 12-unit tiles) –
@@ -48,9 +48,9 @@ var _terrain_near: TerrainNear
 var _building_mask: BuildingMask
 
 
-## Whether a battle on `grid` draws buildings: the `true` preset and a map with buildings.
+## Whether a battle on `grid` draws buildings: a map with buildings.
 static func active(grid: HexGrid) -> bool:
-	return VisualScale.is_true_size() and grid != null and grid.may_have_buildings()
+	return grid != null and grid.may_have_buildings()
 
 
 ## Gathers the grid's buildings (the lazy source decodes chunks: ~0.2 s) on a worker thread.

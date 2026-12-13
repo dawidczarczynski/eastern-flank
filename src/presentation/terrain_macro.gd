@@ -24,7 +24,7 @@ extends RefCounted
 ## viewports (another mesh in the bake world, or a pass after ground_surface) so the far ground
 ## carries them without geometry; `forget` + a new bake when a chunk's content changes.
 ##
-## Off without a RenderingDevice (headless, Compatibility), on LOW and outside the `true` preset:
+## Off without a RenderingDevice (headless, Compatibility) and on LOW:
 ## `macro_on` stays false and the ground is unchanged. TERRAIN_MACRO_OFF=1 switches it off (before
 ## / after runs); the debug switches (band, verify, rebake) are tools/terrain_macro_debug.gd.
 
@@ -141,7 +141,7 @@ static func available() -> bool:
 
 ## Whether `quality` (GraphicsQuality.features) asks for the macro texture under the current preset.
 static func wanted(quality: Dictionary) -> bool:
-	return VisualScale.is_true_size() and bool(quality.get("terrain_macro", false))
+	return bool(quality.get("terrain_macro", false))
 
 
 ## The macro texture's share of a pixel `view_m` metres from the camera with phase noise `noise`

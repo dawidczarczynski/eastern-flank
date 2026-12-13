@@ -13,7 +13,6 @@ func after_each() -> void:
 
 
 func test_twenty_thousand_sections_build_within_the_budget() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var roads := RoadGeometry.new()
 	for r in RUNS:
 		var pts := PackedVector2Array()

@@ -99,7 +99,7 @@ func test_stage_shows_every_unit() -> void:
 		var factions := CatalogUnits.factions_for(definition)
 		stage.show_unit(definition, factions[0] if not factions.is_empty() else null)
 		assert_true(stage.view() != null, "%s has a view" % definition.id)
-		assert_true(stage.bounds().size.length() > 0.1, "%s has a size" % definition.id)
+		assert_true(stage.bounds().size.length() > 0.0, "%s has a size" % definition.id)
 		assert_true(stage.model_size_m().x > 1.0, "%s is longer than a metre" % definition.id)
 		assert_eq(stage.animations(), IDS.for_model(stage.view().model()))
 

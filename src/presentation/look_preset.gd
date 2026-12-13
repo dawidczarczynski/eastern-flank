@@ -79,7 +79,7 @@ const FIELDS_DEFAULT := {
 			"plant_frac": 0.5,
 			"grass_keep": 1.0,
 		},
-		# Rape (TASK-200) has no share here: only the `true` look (CropCatalog) grows it.
+		# Rape (TASK-200) has no share here: the real-scale look (CropCatalog) grows it.
 		&"rape":
 		{
 			"share": 0.0,
@@ -99,9 +99,9 @@ const FIELDS_DEFAULT := {
 	"row_fade_to": 0.8,
 }
 
-## Farmland look under the `true` VisualScale preset (TASK-200; `balanced` never reads it), merged
-## over FIELDS_DEFAULT by fields() together with the crops of the CropCatalog (colours, row
-## spacing, harvest tone, shares). Distances in metres (MapScale converts them):
+## Real-scale farmland look (TASK-200), merged over FIELDS_DEFAULT by fields() together with the
+## crops of the CropCatalog (colours, row spacing, harvest tone, shares). Distances in metres
+## (MapScale converts them):
 ## - distinct_neighbours: no two parcels sharing an edge get the same crop (FieldParcels).
 ## - tint: how far the parcel colour is taken towards the satellite colour layer's hue (luminance
 ##   kept); tint_blur_m: the layer is read over this size (about a parcel, a mip level) so the
@@ -124,9 +124,9 @@ const REAL_SIZE_FIELDS := {
 	"balk": {"plant": Color("#d4cd8c"), "furrow": Color("#c4bd7c")},
 }
 
-## Real-scale vegetation (TASK-135, ADR 0026): used only under the `true` VisualScale preset
-## (`balanced` never reads it). Sizes and distances in metres (MapScale converts them), so they
-## hold at any map scale. A preset's "vegetation" entry is merged over it by vegetation().
+## Real-scale vegetation (TASK-135, ADR 0026). Sizes and distances in metres (MapScale converts
+## them), so they hold at any map scale. A preset's "vegetation" entry is merged over it by
+## vegetation().
 ## - forest_trees_per_ha: visual tree density of a forest tile (planned trees + ForestFill),
 ##   370 / ha ≈ 2 000 per 250 m hex; forest_clearing_m: the fill keeps the tile centre clear
 ##   (where the unit stands); forest_water_margin_m: how far the forest keeps off the real rivers
@@ -309,7 +309,7 @@ const VEGETATION_DEFAULT := {
 	"speck_under": 0.7,
 	"speck_min_luma": 0.06,
 	"speck_min_angle": 0.0026,
-	# The forest edge mantle (TASK-253c, ForestMantle; `true` preset only): the outer band of a
+	# The forest edge mantle (TASK-253c, ForestMantle): the outer band of a
 	# forest is lighter and ragged instead of one dark wall. The band is mantle_band_m deep, its
 	# inner boundary moved by +- mantle_jitter_m with a value noise of mantle_noise_m wavelength
 	# (mantle_soft_m blends the border). Trees in the band get: value x mantle_value (lighter),
@@ -328,7 +328,7 @@ const VEGETATION_DEFAULT := {
 	"mantle_margin_m": 400.0,
 }
 
-## Leaf colours under the `true` VisualScale preset, for every look (TASK-135 playtest): at real
+## Leaf colours, for every look (TASK-135 playtest): at real
 ## size thousands of crowns show them, and the looks' yellowed greens (muted_summer's birch) and
 ## autumn share read as a beige forest. Close, dark summer greens (a forest reads as one canopy
 ## from above, look reference 2026-11-21), birch only a little lighter; few autumn trees.
@@ -343,7 +343,7 @@ const REAL_SIZE_LEAF_COLORS := {
 }
 const REAL_SIZE_AUTUMN_SHARE := 0.015
 
-## Aerial perspective under the `true` VisualScale preset (look reference 2026-11-21): the
+## Aerial perspective (look reference 2026-11-21): the
 ## distance fades into a bluish haze from ~1 km, so the real-size landscape reads deep (distances
 ## in metres, through MapScale). Depth fog, so it costs no frame time.
 const REAL_SIZE_AIR := {
@@ -358,10 +358,9 @@ const REAL_SIZE_AIR := {
 }
 
 ## The sun and the ambient light (TASK-201a, ADR 0030). SUN_DEFAULT is the battle scene's Sun
-## node and its environment's ambient energy (tested to stay equal), so outside `true` nothing
-## changes; a preset's "sun" entry is merged over it, and REAL_SIZE_SUN over that under the `true`
-## VisualScale preset. Direction: elevation above the horizon and azimuth of the side the sun is
-## on (atan2(x, -z) of the toward-sun vector, as the HDRI sun in test_battle_look), degrees.
+## node and its environment's ambient energy; a preset's "sun" entry is merged over it, and
+## REAL_SIZE_SUN over that. Direction: elevation above the horizon and azimuth of the side the sun
+## is on (atan2(x, -z) of the toward-sun vector, as the HDRI sun in test_battle_look), degrees.
 ## color (sRGB), energy, angular_distance (degrees, the PCSS penumbra), shadow_blur / shadow_bias /
 ## shadow_normal_bias as on DirectionalLight3D, ambient_energy = Environment.ambient_light_energy
 ## (the floor that keeps the shaded side from going black).
@@ -388,22 +387,22 @@ const REAL_SIZE_SUN := {
 	"ambient_energy": 0.44,
 }
 
-## Moving cloud shadows (TASK-201b, CloudShadows): strength 0 = off (every look but `true`), the
+## Moving cloud shadows (TASK-201b, CloudShadows): strength 0 = off, the
 ## cloud pattern's period scale_m and drift speed_m (m/s) in metres (MapScale converts them), and
 ## height_m, the cloud height that shifts the shadow away from the sun. A preset's "clouds" entry
-## is merged over CLOUDS_DEFAULT, and REAL_SIZE_CLOUDS over that under the `true` VisualScale
-## preset (patches a few km wide, as on the aerial look reference).
+## is merged over CLOUDS_DEFAULT, and REAL_SIZE_CLOUDS over that (patches a few km wide, as on
+## the aerial look reference).
 const CLOUDS_DEFAULT := {"strength": 0.0, "scale_m": 2600.0, "speed_m": 22.0, "height_m": 2000.0}
 const REAL_SIZE_CLOUDS := {"strength": 0.55}
 
-## Satellite colour layer blend (TASK-192b, ADR 0031; SatelliteColour, `true` VisualScale preset
-## only): near the camera the ground keeps its splat / parcel textures with a luminance-preserving
-## tint of `near_tint` towards the layer's colour; the layer takes over between blend_start_m and
-## blend_end_m of view distance (metres, through MapScale). edge_m: the layer fades out over this
-## width inside its raster's edge (beyond it the textured look shows). gain / saturation: applied
-## to the layer's linear colour before the blend. canopy_hue: share of the layer's hue the forest
-## canopy shells take (their own brightness and dome lighting stay). A preset's "satellite" entry
-## is merged over it by satellite().
+## Satellite colour layer blend (TASK-192b, ADR 0031; SatelliteColour): near the camera the ground
+## keeps its splat / parcel textures with a luminance-preserving tint of `near_tint` towards the
+## layer's colour; the layer takes over between blend_start_m and blend_end_m of view distance
+## (metres, through MapScale). edge_m: the layer fades out over this width inside its raster's edge
+## (beyond it the textured look shows). gain / saturation: applied to the layer's linear colour
+## before the blend. canopy_hue: share of the layer's hue the forest canopy shells take (their own
+## brightness and dome lighting stay). A preset's "satellite" entry is merged over it by
+## satellite().
 const SATELLITE_DEFAULT := {
 	"near_tint": 0.25,
 	"blend_start_m": 300.0,
@@ -414,10 +413,10 @@ const SATELLITE_DEFAULT := {
 	"canopy_hue": 1.0,
 }
 
-## The colour grade under the `true` VisualScale preset (look reference: Arma 3 / Reforger aerial
+## The colour grade (look reference: Arma 3 / Reforger aerial
 ## views, TASK-190): fuller colour than the muted looks, a little more contrast, cool blue-ish
 ## shadows and warm highlights (the late-afternoon sun), the greens kept natural. Merged over the
-## active look's grade; `balanced` is untouched.
+## active look's grade.
 const REAL_SIZE_GRADE := {
 	"saturation": 1.05,
 	"contrast": 1.3,
@@ -629,7 +628,6 @@ const PRESETS := {
 			"deep_alpha": 0.97,
 			"deep_distance": 0.25,
 		},
-		"autumn_share": 0.1,
 		"meadow": MEADOW_SUMMER,
 		"grade":
 		{
@@ -671,7 +669,6 @@ const PRESETS := {
 			"deep_alpha": 0.97,
 			"deep_distance": 0.25,
 		},
-		"autumn_share": 0.35,
 		"meadow": MEADOW_AUTUMN,
 		"grade":
 		{
@@ -713,7 +710,6 @@ const PRESETS := {
 			"deep_alpha": 0.97,
 			"deep_distance": 0.25,
 		},
-		"autumn_share": 0.15,
 		"meadow": MEADOW_SUMMER,
 		"grade":
 		{
@@ -761,7 +757,7 @@ static func layer_tints(base: Array[Vector3]) -> Array[Vector3]:
 
 
 static func leaf_color(species: StringName, base: Color) -> Color:
-	if VisualScale.is_true_size() and REAL_SIZE_LEAF_COLORS.has(species):
+	if REAL_SIZE_LEAF_COLORS.has(species):
 		return REAL_SIZE_LEAF_COLORS[species]
 	return (_active.get("leaf_colors", {}) as Dictionary).get(species, base)
 
@@ -770,10 +766,9 @@ static func share(species: StringName, base: float) -> float:
 	return (_active.get("shares", {}) as Dictionary).get(species, base)
 
 
-static func autumn_share(base: float) -> float:
-	if VisualScale.is_true_size():
-		return REAL_SIZE_AUTUMN_SHARE
-	return _active.get("autumn_share", base)
+## Share of the odd yellower deciduous trees (TreeSpecies).
+static func autumn_share() -> float:
+	return REAL_SIZE_AUTUMN_SHARE
 
 
 static func _apply_real_size_air(env: Environment) -> void:
@@ -806,12 +801,11 @@ static func vegetation() -> Dictionary:
 
 
 ## Sun and ambient values of the active preset (a copy): SUN_DEFAULT with the preset's "sun"
-## entry merged in, and REAL_SIZE_SUN under the `true` VisualScale preset.
+## entry merged in and REAL_SIZE_SUN.
 static func sun() -> Dictionary:
 	var merged := SUN_DEFAULT.duplicate(true)
 	merged.merge((_active.get("sun", {}) as Dictionary).duplicate(true), true)
-	if VisualScale.is_true_size():
-		merged.merge(REAL_SIZE_SUN.duplicate(true), true)
+	merged.merge(REAL_SIZE_SUN.duplicate(true), true)
 	return merged
 
 
@@ -843,9 +837,8 @@ static func apply_to_sun(light: DirectionalLight3D, env: Environment) -> void:
 static func fields() -> Dictionary:
 	var merged := FIELDS_DEFAULT.duplicate(true)
 	merged.merge((_active.get("fields", {}) as Dictionary).duplicate(true), true)
-	if VisualScale.is_true_size():
-		merged.merge(REAL_SIZE_FIELDS.duplicate(true), true)
-		_merge_catalog(merged["crops"])
+	merged.merge(REAL_SIZE_FIELDS.duplicate(true), true)
+	_merge_catalog(merged["crops"])
 	return merged
 
 
@@ -871,7 +864,7 @@ static func _merge_catalog(crops: Dictionary) -> void:
 
 
 ## Satellite colour blend values of the active preset (a copy): SATELLITE_DEFAULT with the
-## preset's "satellite" entry merged in (used only under the `true` VisualScale preset).
+## preset's "satellite" entry merged in.
 static func satellite() -> Dictionary:
 	var merged := SATELLITE_DEFAULT.duplicate(true)
 	merged.merge((_active.get("satellite", {}) as Dictionary).duplicate(true), true)
@@ -879,22 +872,19 @@ static func satellite() -> Dictionary:
 
 
 ## Cloud shadow values of the active preset (a copy): CLOUDS_DEFAULT with the preset's "clouds"
-## entry merged in, and REAL_SIZE_CLOUDS under the `true` VisualScale preset.
+## entry merged in and REAL_SIZE_CLOUDS.
 static func clouds() -> Dictionary:
 	var merged := CLOUDS_DEFAULT.duplicate(true)
 	merged.merge((_active.get("clouds", {}) as Dictionary).duplicate(true), true)
-	if VisualScale.is_true_size():
-		merged.merge(REAL_SIZE_CLOUDS.duplicate(true), true)
+	merged.merge(REAL_SIZE_CLOUDS.duplicate(true), true)
 	return merged
 
 
-## `base` with the active preset's overrides merged in, and REAL_SIZE_GRADE under the `true`
-## VisualScale preset.
+## `base` with the active preset's overrides and REAL_SIZE_GRADE merged in.
 static func grade(base: Dictionary) -> Dictionary:
 	var merged := base.duplicate()
 	merged.merge(_active.get("grade", {}), true)
-	if VisualScale.is_true_size():
-		merged.merge(REAL_SIZE_GRADE, true)
+	merged.merge(REAL_SIZE_GRADE, true)
 	return merged
 
 
@@ -911,7 +901,6 @@ static func apply_to_environment(env: Environment) -> void:
 		env.fog_depth_begin = _active["fog_depth_begin"]
 	if _active.has("fog_depth_end"):
 		env.fog_depth_end = _active["fog_depth_end"]
-	if VisualScale.is_true_size():
-		_apply_real_size_air(env)
+	_apply_real_size_air(env)
 	if _active.has("exposure"):
 		env.tonemap_exposure = _active["exposure"]

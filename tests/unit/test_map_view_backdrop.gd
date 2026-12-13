@@ -40,7 +40,29 @@ func _mesh(node_name: String) -> ArrayMesh:
 func _vertices(node_name: String) -> PackedVector3Array:
 	if node_name == "GridLines":
 		return Fixtures.grid_line_vertices(_view)
+	if node_name == "Backdrop":
+		var all := PackedVector3Array()
+		for sector in _backdrop_sectors():
+			all.append_array(sector.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
+		return all
 	return _mesh(node_name).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+
+
+## The ring's sector meshes (TASK-204: "Backdrop" is a node with eight of them).
+func _backdrop_sectors() -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	for child in _view._tiles_root.get_node("Backdrop").get_children():
+		result.append(child as MeshInstance3D)
+	return result
+
+
+## The bounds of the whole ring.
+func _backdrop_aabb() -> AABB:
+	var sectors := _backdrop_sectors()
+	var box := sectors[0].mesh.get_aabb()
+	for sector in sectors:
+		box = box.merge(sector.mesh.get_aabb())
+	return box
 
 
 func _height_at(vertices: PackedVector3Array, x: float, z: float) -> float:
@@ -52,7 +74,7 @@ func _height_at(vertices: PackedVector3Array, x: float, z: float) -> float:
 
 func test_backdrop_extends_the_playable_terrain_by_the_ring_width() -> void:
 	var inner := _mesh("Terrain").get_aabb()
-	var outer := _mesh("Backdrop").get_aabb()
+	var outer := _backdrop_aabb()
 	var width := MapView.BACKDROP_WIDTH
 	assert_true(absf(inner.position.x - outer.position.x - width) < 0.5, "west")
 	assert_true(absf(outer.end.x - inner.end.x - width) < 0.5, "east")
@@ -64,7 +86,7 @@ func test_backdrop_is_coarser_than_the_playable_mesh() -> void:
 	var inner := _vertices("Terrain")
 	var outer := _vertices("Backdrop")
 	assert_true(outer.size() > 0)
-	var area_outer := _mesh("Backdrop").get_aabb().size
+	var area_outer := _backdrop_aabb().size
 	var area_inner := _mesh("Terrain").get_aabb().size
 	var per_area_outer := outer.size() / (area_outer.x * area_outer.z)
 	var per_area_inner := inner.size() / (area_inner.x * area_inner.z)
@@ -101,13 +123,13 @@ func test_backdrop_has_no_cracks_at_the_seam() -> void:
 
 
 func test_backdrop_uses_the_terrain_material() -> void:
-	var material := _mesh("Backdrop").surface_get_material(0)
+	var material := _backdrop_sectors()[0].mesh.surface_get_material(0)
 	assert_true(material is ShaderMaterial)
 	assert_true(material == _mesh("Terrain").surface_get_material(0), "shared with the terrain")
 
 
 func test_backdrop_vertices_carry_weights_summing_to_one() -> void:
-	var arrays := _mesh("Backdrop").surface_get_arrays(0)
+	var arrays := _backdrop_sectors()[0].mesh.surface_get_arrays(0)
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var custom: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
 	assert_eq(colors.size(), (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
@@ -119,24 +141,19 @@ func test_backdrop_vertices_carry_weights_summing_to_one() -> void:
 			return
 
 
-func test_backdrop_look_fades_from_the_margin_to_muted() -> void:
+func test_backdrop_keeps_the_maps_own_look() -> void:
 	var x := 3.0
 	var z := 4.0
 	var seam: PackedFloat32Array = _view._backdrop_types.backdrop_vertex(x, z, 0.5, 1.0, 0.0, 0, 0)
-	var far: PackedFloat32Array = _view._backdrop_types.backdrop_vertex(
-		x, z, 0.5, 1.0, MapView.BACKDROP_FADE + 1.0, 0, 0
-	)
+	var far: PackedFloat32Array = _view._backdrop_types.backdrop_vertex(x, z, 0.5, 1.0, 3.0, 0, 0)
 	var layers := TerrainSplat.LAYER_COUNT
 	assert_eq(seam.size(), layers + 2)
-	# At the seam: exactly the playable margin (off-map plains, darkened, full saturation).
-	var margin := MapView._splat(-1, 1.0, Vector3(x, 0.5, z), GroundNoise.splat_noise(x, z))
+	# TASK-204: the landscape continues, the seam and the far ring alike (value and saturation 1).
+	for values: PackedFloat32Array in [seam, far]:
+		assert_eq(values[layers], MapView.TRUE_BACKDROP_VALUE, "value")
+		assert_eq(values[layers + 1], MapView.TRUE_BACKDROP_SATURATION, "saturation")
 	for layer in layers:
-		assert_true(is_equal_approx(seam[layer], margin[layer]), "seam layer %d" % layer)
-	assert_true(is_equal_approx(seam[layers], MapView.OFF_MAP_VALUE), "seam value")
-	assert_true(is_equal_approx(seam[layers + 1], 1.0), "seam saturation")
-	# Beyond the fade distance: the muted backdrop look.
-	assert_true(is_equal_approx(far[layers], MapView.BACKDROP_VALUE), "far value")
-	assert_true(is_equal_approx(far[layers + 1], MapView.BACKDROP_SATURATION), "far saturation")
+		assert_true(is_equal_approx(seam[layer], far[layer]), "same splat at any distance")
 
 
 func test_water_covers_the_backdrop() -> void:
@@ -145,14 +162,14 @@ func test_water_covers_the_backdrop() -> void:
 		Vector2(water.position.x, water.position.z) - (water.mesh as PlaneMesh).size / 2.0,
 		(water.mesh as PlaneMesh).size
 	)
-	var outer := _mesh("Backdrop").get_aabb()
+	var outer := _backdrop_aabb()
 	assert_true(
 		plane.encloses(Rect2(outer.position.x, outer.position.z, outer.size.x, outer.size.z))
 	)
 
 
 func test_ray_over_the_backdrop_picks_no_tile() -> void:
-	var outer := _mesh("Backdrop").get_aabb()
+	var outer := _backdrop_aabb()
 	var x := outer.end.x - 3.0
 	assert_true(_view.pick_coord(Vector3(x, 20.0, 0.0), Vector3.DOWN) == null)
 	# The same ray over the map picks a tile.
@@ -162,7 +179,7 @@ func test_ray_over_the_backdrop_picks_no_tile() -> void:
 func test_hover_is_cleared_when_picking_off_the_map() -> void:
 	_view.set_hover(Vector2i.ZERO)
 	assert_true(_view._hover_ring.visible)
-	var outer := _mesh("Backdrop").get_aabb()
+	var outer := _backdrop_aabb()
 	# The controller's path: pick_coord -> null -> set_hover(null).
 	_view.set_hover(_view.pick_coord(Vector3(outer.end.x - 3.0, 20.0, 0.0), Vector3.DOWN))
 	assert_false(_view._hover_ring.visible)
@@ -177,7 +194,7 @@ func test_visible_ground_height_never_below_water_inside_and_outside() -> void:
 			>= TerrainSurface.WATER_SURFACE
 		)
 	)
-	var outer := _mesh("Backdrop").get_aabb()
+	var outer := _backdrop_aabb()
 	for x in [outer.position.x + 0.5, outer.end.x - 0.5]:
 		assert_true(_view.visible_ground_height(x, 0.0) >= TerrainSurface.WATER_SURFACE)
 
@@ -213,23 +230,7 @@ func test_overlays_stay_on_the_playable_rectangle() -> void:
 			assert_true(rect.has_point(Vector2(v.x, v.z)), "overlay vertex %s" % v)
 
 
-func test_backdrop_scatter_present_when_enabled() -> void:
-	_build_own(GraphicsQuality.features(GraphicsQuality.Level.HIGH))
-	assert_true(_view.trees().backdrop_count() > 0, "backdrop trees")
-	assert_true(_view._tiles_root.has_node("BackdropBushes"))
-
-
-func test_backdrop_scatter_absent_when_disabled() -> void:
-	var quality := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
-	quality["backdrop_scatter"] = false
-	_build_own(quality)
-	assert_eq(_view.trees().backdrop_count(), 0, "no backdrop trees")
-	assert_false(_view._tiles_root.has_node("BackdropBushes"))
-	assert_true(_view.trees().planned_count() > 0, "playable trees unaffected")
-	assert_true(_view._tiles_root.has_node("Backdrop"), "the ground is always built")
-
-
 func test_visible_ground_height_follows_the_backdrop_off_the_map() -> void:
-	var outer := _mesh("Backdrop").get_aabb()
+	var outer := _backdrop_aabb()
 	var h := _view.visible_ground_height(outer.end.x - 2.0, 0.0)
 	assert_true(h >= TerrainSurface.WATER_SURFACE and h < 4.0)

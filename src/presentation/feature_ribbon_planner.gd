@@ -109,13 +109,12 @@ static var _index_real_roads := false
 static var _features_grid := 0
 static var _features_links := -1
 static var _features_roads := -1
-static var _features_true := false
 static var _features_has := false
 static var _features_real := false
 static var _index: Dictionary = {}
 
 
-## Whether the map has any road or river to draw or keep clear of: hex links, or (`true` preset)
+## Whether the map has any road or river to draw or keep clear of: hex links, or
 ## real road polylines (RoadRibbons).
 static func has_features(grid: HexGrid) -> bool:
 	_refresh_features(grid)
@@ -126,18 +125,15 @@ static func has_features(grid: HexGrid) -> bool:
 ## the preset changed: the per-candidate scatter paths (is_clear) only compare five numbers.
 static func _refresh_features(grid: HexGrid) -> void:
 	var id := grid.get_instance_id()
-	var true_size := VisualScale.is_true_size()
 	if (
 		id == _features_grid
 		and grid.links_version() == _features_links
 		and grid.roads_version() == _features_roads
-		and true_size == _features_true
 	):
 		return
 	_features_grid = id
 	_features_links = grid.links_version()
 	_features_roads = grid.roads_version()
-	_features_true = true_size
 	_features_real = RoadRibbons.active(grid)
 	_features_has = grid.has_links() or _features_real
 

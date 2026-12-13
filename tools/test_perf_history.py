@@ -241,7 +241,7 @@ class UnusableCompilesTest(unittest.TestCase):
 			self.assertIn(text, table)
 
 
-VIEWS = """{"groups": [{"name": "suwalki", "scenario": "suwalki_battle", "scale_preset": "true",
+VIEWS = """{"groups": [{"name": "suwalki", "scenario": "suwalki_battle",
 	"views": [{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]}, {"name": "stress", "focus": [1, 2, 3, 4]}]}]}"""
 
 
@@ -316,7 +316,7 @@ class ModeReportTest(ReportTest):
 
 
 BUDGET_VIEWS = """{"budget_ms": 16.6, "groups": [{"name": "suwalki", "scenario": "suwalki_battle",
-	"scale_preset": "true", "views": [{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]},
+	"views": [{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]},
 	{"name": "stress", "focus": [1, 2, 3, 4], "budget_ms": 40.0}]}]}"""
 # mid at 23.03 ms is over the 16.6 ms budget, stress at 30.10 ms is under its own 40 ms.
 FAST_LOG = LOG.replace("23.03 33.93", "15.00 16.00")
@@ -414,8 +414,8 @@ class BudgetReportTest(unittest.TestCase):
 class ViewsFileTest(unittest.TestCase):
 	def test_groups_text_lists_every_group(self):
 		lines = perf_history.groups_text().splitlines()
-		self.assertTrue(lines[0].startswith("default_battle|"))
-		self.assertTrue(any(line.startswith("suwalki|suwalki_battle|true") for line in lines))
+		self.assertEqual(lines[0], "suwalki|suwalki_battle")
+		self.assertIn("suwalki_town|contact_battle", lines)
 
 	def test_the_views_file_has_a_budget_of_16_6_ms(self):
 		budgets = perf_history.view_budgets(perf_history.VIEWS_PATH.read_text())

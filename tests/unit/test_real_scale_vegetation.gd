@@ -1,7 +1,7 @@
 extends TestCase
 ## Real-scale vegetation (TASK-135, ADR 0026): forest density from MapScale, metre ranges that
 ## scale with the tree size, the full-tree budget (farthest first), deterministic scatter without
-## new random streams, real-size near grass within ~100 m, and `balanced` left alone.
+## new random streams and real-size near grass within ~100 m.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const SEED := 20240518
@@ -12,7 +12,6 @@ static var _camera := Vector3.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_view = MapView.new()
 	_view._ready()
 	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
@@ -71,21 +70,6 @@ func test_a_forest_hex_holds_about_2000_trees_derived_from_the_map_scale() -> vo
 	assert_true(absf(VegetationRanges.trees_per_hex() - expected * 0.25) < 1.0)
 
 
-func test_balanced_draws_no_real_scale_forest() -> void:
-	var view := Fixtures.map_view(
-		_forest_grid(2), GraphicsQuality.features(GraphicsQuality.Level.HIGH)
-	)
-	view.set_camera_position(view.center() + Vector3(0.0, 1.0, 1.0))
-	view.finish_chunks()
-	assert_true(view.vegetation().forest.full_trees_field() == null, "no full trees")
-	assert_eq(view.vegetation().forest.impostor_nodes().size(), 0)
-	assert_eq(view.vegetation().grass.nodes().size(), 0)
-	assert_eq(view.trees().impostor_nodes().size(), 0)
-	assert_true(view.find_child(ForestShell.NODE, true, false) == null, "no canopy shell")
-	assert_true(view.trees().lod1_nodes().size() > 0, "the balanced LODs as before")
-	view.free()
-
-
 func test_ranges_are_metres_and_scale_with_the_tree_size() -> void:
 	var tall := VegetationRanges.full_range(24.0)
 	var short := VegetationRanges.full_range(12.0)
@@ -99,7 +83,7 @@ func test_ranges_are_metres_and_scale_with_the_tree_size() -> void:
 	assert_true(VegetationRanges.vanish_range(3.0) > VegetationRanges.impostor_range(3.0))
 
 
-func test_scatter_is_deterministic_and_the_true_preset_adds_no_draws() -> void:
+func test_scatter_is_deterministic() -> void:
 	var grid := _forest_grid(3)
 	var rect := Rect2(-1.0, -1.0, 2.0, 2.0)
 	var fill := ForestFill.new(grid, _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
@@ -111,59 +95,34 @@ func test_scatter_is_deterministic_and_the_true_preset_adds_no_draws() -> void:
 	assert_eq(halves.size(), first.size(), "chunks add up to the whole")
 	var other := ForestFill.new(grid, _flat, SEED + 1, Rect2(-4.0, -4.0, 8.0, 8.0))
 	assert_true(other.plan_rect(rect) != first, "another seed")
-	var surface := BackdropSurface.new(grid, _flat)
-	var balanced := ScatterPlanner.plan(grid, surface, SEED)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
-	assert_eq(
-		ScatterPlanner.plan(grid, surface, SEED), balanced, "the planned scatter is unchanged"
-	)
 
 
 func test_real_size_summer_greens_replace_the_looks_yellowed_leaves() -> void:
 	# At real size thousands of crowns show the leaf colour: the look's yellowed birch and its
-	# autumn share read as a beige forest, so `true` has its own greens (TASK-135 playtest).
-	var balanced := LookPreset.leaf_color(&"birch", TreeField.LEAF_COLORS[&"birch"])
-	var autumn := LookPreset.autumn_share(TreeSpecies.AUTUMN_SHARE)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+	# autumn share read as a beige forest, so the real scale has its own greens (TASK-135
+	# playtest).
 	var real := LookPreset.leaf_color(&"birch", TreeField.LEAF_COLORS[&"birch"])
-	assert_true(real != balanced, "own birch colour")
+	assert_true(real != TreeField.LEAF_COLORS[&"birch"], "own birch colour")
 	assert_true(real.g > real.r * 1.15, "birch reads green, not beige: %s" % real)
-	assert_true(LookPreset.autumn_share(TreeSpecies.AUTUMN_SHARE) < autumn, "fewer autumn trees")
-	VisualScale.reset()
-	assert_eq(LookPreset.leaf_color(&"birch", TreeField.LEAF_COLORS[&"birch"]), balanced)
+	assert_true(LookPreset.autumn_share() < 0.04, "few autumn trees")
 
 
 func test_real_size_air_hazes_the_distance_blue() -> void:
 	# Aerial perspective (look reference, 2026-11-21): at real size the haze starts within a few
-	# km and is bluer than the balanced fog; balanced keeps its own.
-	var balanced := Environment.new()
-	LookPreset.apply_to_environment(balanced)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+	# km and is bluish.
 	var real := Environment.new()
 	LookPreset.apply_to_environment(real)
 	var begin_m := real.fog_depth_begin * MapScale.metres_per_unit
 	assert_true(begin_m > 500.0 and begin_m < 2000.0, "haze from %d m" % begin_m)
-	assert_true(real.fog_depth_end < balanced.fog_depth_end, "dense before the balanced end")
 	assert_true(real.fog_light_color.b > real.fog_light_color.r, "bluish haze")
 	# TASK-253a: the battle sky shines at 0.48, so a haze that takes the sky's colour reads as a
 	# dark grey-blue band; the haze keeps its own light colour and takes only part of the sky's.
 	assert_true(real.fog_aerial_perspective <= 0.5, "own light haze, not the dim sky's colour")
 	assert_true(real.fog_light_energy >= 0.9, "light haze")
-	VisualScale.reset()
-	var again := Environment.new()
-	LookPreset.apply_to_environment(again)
-	assert_eq(again.fog_depth_begin, balanced.fog_depth_begin)
 
 
 func test_real_size_broadleaf_cards_carry_small_leaves() -> void:
-	# A real-size crown card is metres wide: the balanced cluster's 5 broad leaves would be a metre
-	# each, so `true` uses a card of many small leaves.
-	var balanced := TreeField.leaf_texture(false)
-	var balanced_needles := TreeField.leaf_texture(true)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
-	var real := TreeField.leaf_texture(false)
-	assert_true(real != balanced, "own card")
-	assert_true(TreeField.leaf_texture(true) != balanced_needles, "own needle card too")
+	# A real-size crown card is metres wide: a card of many small leaves, not a few broad ones.
 	var needles := LeafTexture.small_needles(TreeField.LEAF_TEXTURE_SIZE, TreeField.NEEDLE_SEED)
 	assert_true(LeafTexture.coverage(needles) > 0.3, "a dense needle card")
 	var image := LeafTexture.small_leaves(TreeField.LEAF_TEXTURE_SIZE, TreeField.CLUSTER_SEED)
@@ -180,15 +139,11 @@ func test_real_size_broadleaf_cards_carry_small_leaves() -> void:
 	assert_true(opaque > disc * 0.45, "a dense crown card: %d of %d" % [opaque, int(disc)])
 
 
-func test_near_grass_is_gpu_placed_within_the_ring_and_the_cpu_grass_plans_nothing() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+func test_near_grass_is_gpu_placed_within_the_ring() -> void:
 	var grass := _view.vegetation().grass
 	assert_true(grass.is_built(), "the GPU grass layer exists under true on HIGH")
 	assert_true(grass.nodes().size() > 0, "near grass is built around the camera")
 	assert_eq(grass.ring_m(), 60.0)  # TASK-249: the ring is 60 m
-	assert_eq(_view.grass().instance_count(), 0, "no CPU grass instance under true")
-	assert_false(_view.grass().is_active())
-	assert_eq(_view.grass().chunk_nodes().size(), 0)
 
 
 ## TASK-189 (ADR 0027): an impostor chunk is one node sharing one MultiMesh without instance
@@ -229,7 +184,6 @@ func test_impostor_chunks_carry_no_instance_data_and_build_in_under_half_a_milli
 ## shaders), so every full tree has its impostor cell at the same point, and the height gap is
 ## exactly drawn near surface - lattice + the extra sink.
 func test_every_full_tree_has_its_impostor_cell_at_the_same_point() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var forest := _view.vegetation().forest
 	var a := forest.fill().spacing
 	var full := {}

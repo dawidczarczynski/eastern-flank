@@ -3,7 +3,7 @@ extends RefCounted
 ## Lattice and mesh of the non-playable scenery ring around the playable terrain mesh
 ## (TASK-052). The lattice has twice the playable cell size and shares its border vertices:
 ## the ring's inner edge uses the playable border heights, so the seam has no cracks. Heights
-## beyond the border come from BackdropHeights.
+## beyond the border come from the one ring height function (TASK-204, MapBackdrop.ring_height).
 
 var _origin := Vector2.ZERO
 var _step := Vector2.ONE
@@ -20,16 +20,16 @@ var _uv_tile := 1.0
 ## `rect` is the playable mesh rectangle, `inner_cells` its (even) cell counts and
 ## `border_height(i, j)` the height of its vertex (i, j) (only border vertices are asked for:
 ## TASK-072b builds the playable mesh lazily, so the backdrop must not need all of it).
-## `ring_height(x, z, distance)` (the `true` preset, TASK-204): the height of every ring vertex
-## off the border (the one ring height raster; the border keeps `border_height`), evaluated on the
-## WorkerThreadPool with `threads`; unset: BackdropHeights.height (the `balanced` ring).
+## `ring_height(x, z, distance)` (TASK-204): the height of every ring vertex off the border (the
+## one ring height raster; the border keeps `border_height`), evaluated on the WorkerThreadPool
+## with `threads`.
 func _init(
 	rect: Rect2,
 	inner_cells: Vector2i,
 	border_height: Callable,
 	width: float,
 	uv_tile: float,
-	ring_height := Callable(),
+	ring_height: Callable,
 	threads := false
 ) -> void:
 	_uv_tile = uv_tile
@@ -56,13 +56,10 @@ func _init(
 				border[key] = border_height.call(2 * ca, 2 * cb)
 			var d := Vector2((ia - ca) * _step.x, (ib - cb) * _step.y).length()
 			_distances[b * row + a] = d
-			if ring_height.is_valid() and d > 0.0:
-				continue  # below, from the one ring height function
-			_heights[b * row + a] = BackdropHeights.height(
-				border[key], d, _origin.x + a * _step.x, _origin.y + b * _step.y
-			)
-	if ring_height.is_valid():
-		_fill_ring(ring_height, threads)
+			if d <= 0.0:
+				_heights[b * row + a] = border[key]
+	# Off the border: from the one ring height function.
+	_fill_ring(ring_height, threads)
 
 
 ## The ring heights off the border from `ring_height` (one row per task with `threads`).

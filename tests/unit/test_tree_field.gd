@@ -1,7 +1,6 @@
 extends TestCase
 
 const Fixtures := preload("res://tests/fixtures.gd")
-const Battle := preload("res://src/presentation/battle_controller.gd")
 
 ## The forest map at HIGH quality, built once for the tests that only read its trees.
 static var _forest: MapView
@@ -46,7 +45,7 @@ func _use_forest() -> void:
 
 func _world_aabb(tree: Dictionary) -> AABB:
 	var field := TreeField.new()
-	field.setup([tree], [], Rect2(-5, -5, 10, 10))
+	field.setup([tree])
 	var node := field.lod0_nodes()[0]
 	var t := node.global_transform if node.is_inside_tree() else node.transform
 	var world := t * field.instance_transforms(node)[0]
@@ -55,7 +54,8 @@ func _world_aabb(tree: Dictionary) -> AABB:
 	return aabb
 
 
-func test_instance_size_follows_tree_scale() -> void:
+## The tree stands at its real size (VisualScale.tree_size through MapScale) about its base.
+func test_instance_size_follows_the_map_scale() -> void:
 	var tree := {
 		"position": Vector3(1.3, 0.2, -2.1),
 		"scale": 0.9,
@@ -64,16 +64,16 @@ func test_instance_size_follows_tree_scale() -> void:
 		"conifer": false,
 		"k": 0.3
 	}
-	VisualScale.apply_values({"tree_scale": 1.0})
-	var small := _world_aabb(tree)
-	VisualScale.apply_values({"tree_scale": 1.8})
 	var big := _world_aabb(tree)
+	MapScale.metres_per_unit = MapScale.DEFAULT_METRES_PER_UNIT * 2.0
+	var small := _world_aabb(tree)
+	MapScale.reset()
 	assert_true(
-		absf(big.size.y / small.size.y - 1.8) < 0.018, "ratio %f" % (big.size.y / small.size.y)
+		absf(big.size.y / small.size.y - 2.0) < 0.02, "ratio %f" % (big.size.y / small.size.y)
 	)
 	assert_true(absf(big.position.y - small.position.y) < 1e-4, "base unchanged")
 	var field := TreeField.new()
-	field.setup([tree], [], Rect2(-5, -5, 10, 10))
+	field.setup([tree])
 	var node := field.lod0_nodes()[0]
 	var origin := node.position + field.instance_transforms(node)[0].origin
 	assert_true(origin.is_equal_approx(tree["position"]), "position unchanged")
@@ -82,72 +82,9 @@ func test_instance_size_follows_tree_scale() -> void:
 
 func _expected_shadow(node: MultiMeshInstance3D) -> GeometryInstance3D.ShadowCastingSetting:
 	var species: StringName = node.get_meta(&"species")
-	if species in TreeField.NO_SHADOW_SPECIES or node.get_meta(&"backdrop"):
+	if species in TreeField.NO_SHADOW_SPECIES:
 		return GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-
-
-## The LODs hand over per tree in the shader (lod_in / lod_out bands); the nodes' visibility
-## ranges only cull whole chunks, RANGE_SLACK wider than the bands and without Godot's range fade.
-func test_lod_bands_ranges_and_shadows() -> void:
-	_use_forest()
-	var trees := _view.trees()
-	assert_true(trees.lod0_nodes().size() > 0)
-	assert_true(trees.lod1_nodes().size() > 0)
-	var none := GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-	for node in trees.lod0_nodes():
-		var species: StringName = node.get_meta(&"species")
-		var near := TreeField.lod_distance(species) + TreeField.lod_margin(species)
-		assert_eq(node.visibility_range_end, near + TreeField.RANGE_SLACK)
-		assert_eq(node.visibility_range_begin, 0.0)
-		assert_eq(node.visibility_range_fade_mode, none)
-		assert_eq(node.cast_shadow, _expected_shadow(node))
-		assert_eq(_band(node, &"lod_in"), TreeField.NO_LOD_IN)
-		assert_eq(_band(node, &"lod_out").y, near, "LOD0 ends where LOD1 has fully taken over")
-	for node in trees.lod1_nodes():
-		var species: StringName = node.get_meta(&"species")
-		var near := TreeField.lod_distance(species) - TreeField.lod_margin(species)
-		assert_eq(node.visibility_range_begin, maxf(near - TreeField.RANGE_SLACK, 0.0))
-		assert_eq(node.visibility_range_fade_mode, none)
-		assert_eq(node.cast_shadow, _expected_shadow(node))
-		assert_eq(_band(node, &"lod_in").x, near, "the band LOD0 leaves by")
-		var far := TreeField.LOD2_DISTANCE + TreeField.LOD2_MARGIN
-		var end := far + TreeField.RANGE_SLACK if TreeField.has_lod2(species) else 0.0
-		assert_eq(node.visibility_range_end, end, "LOD1 hands over to LOD2 (trees only)")
-		if TreeField.has_lod2(species):
-			assert_eq(_band(node, &"lod_out").y, far)
-		else:
-			assert_eq(_band(node, &"lod_out"), TreeField.NO_LOD_OUT)
-	assert_true(trees.lod2_nodes().size() > 0)
-	for node in trees.lod2_nodes():
-		var species: StringName = node.get_meta(&"species")
-		assert_true(TreeField.has_lod2(species), "no LOD2 for scrub")
-		var far := TreeField.LOD2_DISTANCE - TreeField.LOD2_MARGIN
-		assert_eq(node.visibility_range_begin, far - TreeField.RANGE_SLACK)
-		assert_eq(node.visibility_range_end, 0.0)
-		assert_eq(_band(node, &"lod_in").x, far)
-		assert_eq(_band(node, &"lod_out"), TreeField.NO_LOD_OUT)
-		assert_eq(node.cast_shadow, _expected_shadow(node))
-		assert_true(node.multimesh.mesh == TreeMeshes.lod2(species))
-	for node in trees.far_nodes():
-		assert_eq(node.visibility_range_begin, 0.0)
-		assert_eq(node.visibility_range_end, 0.0)
-		assert_eq(node.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "backdrop")
-
-
-## Neighbouring LODs share their band, so exactly one of them draws each tree.
-func test_neighbouring_lods_share_their_switch_band() -> void:
-	for species: StringName in [&"pine", &"birch", &"shrub"]:
-		var near: Dictionary = TreeField.lod_bands(species, TreeField.Lod.NEAR)
-		var mid: Dictionary = TreeField.lod_bands(species, TreeField.Lod.FAR_RANGE)
-		assert_eq(near["out"], mid["in"], "%s LOD0 -> LOD1" % species)
-		if TreeField.has_lod2(species):
-			var distant: Dictionary = TreeField.lod_bands(species, TreeField.Lod.DISTANT)
-			assert_eq(mid["out"], distant["in"], "%s LOD1 -> LOD2" % species)
-
-
-func _band(node: MultiMeshInstance3D, param: StringName) -> Vector2:
-	return (node.material_override as ShaderMaterial).get_shader_parameter(param)
 
 
 func test_chunk_origins_and_instances_inside_the_chunk() -> void:
@@ -167,20 +104,24 @@ func test_chunk_origins_and_instances_inside_the_chunk() -> void:
 				return
 
 
-func test_every_planned_tree_once_per_lod() -> void:
+## Every planned tree once as a full tree (LOD0) and once as an impostor; LOD0 ends across the
+## species' full range, its nodes' visibility ranges RANGE_SLACK past that band.
+func test_every_planned_tree_once_per_lod_with_the_true_bands() -> void:
 	_use_forest()
 	var trees := _view.trees()
-	assert_true(trees.backdrop_count() > 0, "backdrop trees too")
-	var far := TreeField.instance_total(trees.far_nodes())
 	var lod0 := TreeField.instance_total(trees.lod0_nodes())
-	var lod1 := TreeField.instance_total(trees.lod1_nodes())
-	assert_eq(lod0 + far, trees.planned_count(), "LOD0 (+ far backdrop)")
-	assert_eq(lod1 + far, trees.planned_count(), "LOD1 (+ far backdrop)")
-	var with_lod2 := 0
-	for node in trees.lod1_nodes():
-		if TreeField.has_lod2(node.get_meta(&"species")):
-			with_lod2 += node.multimesh.instance_count
-	assert_eq(TreeField.instance_total(trees.lod2_nodes()), with_lod2, "LOD2 = LOD1 trees")
+	assert_true(lod0 > 0)
+	assert_eq(lod0, trees.planned_count(), "LOD0")
+	assert_eq(TreeField.instance_total(trees.impostor_nodes()), trees.planned_count(), "impostors")
+	for node in trees.lod0_nodes():
+		var species: StringName = node.get_meta(&"species")
+		var bands := TreeField.true_bands(species)
+		var material := node.material_override as ShaderMaterial
+		assert_eq(material.get_shader_parameter(&"lod_in"), TreeField.NO_LOD_IN)
+		assert_eq(material.get_shader_parameter(&"lod_out"), bands["out"])
+		var out: Vector2 = bands["out"]
+		assert_true(is_equal_approx(node.visibility_range_end, out.y + TreeField.RANGE_SLACK))
+		assert_eq(node.cast_shadow, _expected_shadow(node))
 
 
 func test_no_tree_nodes_without_foliage() -> void:
@@ -199,63 +140,11 @@ func test_wind_off_after_build() -> void:
 	assert_eq(Wind.strength(), 0.0)
 
 
-func test_lod0_triangle_budget_on_the_default_map() -> void:
-	var grid := Scenario.default_battle(Battle.MAP_SEED).grid
-	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
-	_view.quality["grass_density"] = 0.0
-	_view.build(grid)
-	Fixtures.finish_at_centre(_view)
-	var worst := 0
-	for c in grid.coords():
-		var w := Hex.to_world(c, 1.0)
-		worst = maxi(
-			worst, _view.trees().lod0_triangles_within(Vector2(w.x, w.z), TreeField.BUDGET_RADIUS)
-		)
-	print(
-		(
-			"  LOD0 triangles within %.0f units (worst tile): %d; trees %d (backdrop %d, far %d)"
-			% [
-				TreeField.BUDGET_RADIUS,
-				worst,
-				_view.trees().planned_count(),
-				_view.trees().backdrop_count(),
-				TreeField.instance_total(_view.trees().far_nodes())
-			]
-		)
-	)
-	assert_true(worst <= TreeField.LOD0_TRIANGLE_BUDGET, "LOD0 triangles %d" % worst)
-
-
-func test_meadow_scrub_budget_on_the_default_map() -> void:
-	var grid := Scenario.default_battle(Battle.MAP_SEED).grid
-	var plan := ScatterPlanner.plan(grid, TerrainSurface.new(grid), MapView.SCATTER_SEED)
-	var scrub: Array = plan["meadow_scrub"]
-	var triangles := 0
-	for tree: Dictionary in scrub:
-		var pick := TreeSpecies.pick(tree)
-		triangles += TreeMeshes.triangle_count(TreeMeshes.lod0(pick["species"], pick["variant"]))
-	print("  meadow scrub: %d instances, %d LOD0 triangles" % [scrub.size(), triangles])
-	assert_true(scrub.size() > 0)
-	assert_true(triangles <= 25000, "meadow scrub LOD0 triangles %d" % triangles)
-
-
-func test_low_quality_has_no_meadow_scrub_or_flowers() -> void:
-	var grid := Scenario.default_battle(Battle.MAP_SEED).grid
-	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.LOW)
-	_view.build(grid)
-	_view.finish_chunks(Vector2.ZERO)
-	assert_eq(_view.trees().planned_count(), 0)
-	assert_eq(_view.grass().instance_count(), 0)
-	assert_eq(_view.grass().flower_nodes().size(), 0)
-
-
-## The card shader (LOD0) and the opaque solid-crown one (LOD1 / LOD2) share one body.
+## The card shader (LOD0) and its body.
 func test_foliage_shaders_load_with_their_uniforms() -> void:
 	var body := FileAccess.get_file_as_string("res://assets/shaders/foliage_body.gdshaderinc")
 	assert_true(body.contains("wind.gdshaderinc"), "shared wind include")
-	for path: String in [
-		"res://assets/shaders/foliage.gdshader", "res://assets/shaders/foliage_solid.gdshader"
-	]:
+	for path: String in ["res://assets/shaders/foliage.gdshader"]:
 		var shader := load(path) as Shader
 		assert_true(shader != null, "%s loads" % path)
 		assert_eq(shader.get_mode(), Shader.MODE_SPATIAL)
@@ -269,8 +158,6 @@ func test_foliage_shaders_load_with_their_uniforms() -> void:
 	var cards := (load("res://assets/shaders/foliage.gdshader") as Shader).code
 	assert_false(cards.contains("alpha_to_coverage"), "no alpha to coverage")
 	assert_false(body.contains("ALPHA_ANTIALIASING_EDGE"), "no alpha antialiasing")
-	var solid := (load("res://assets/shaders/foliage_solid.gdshader") as Shader).code
-	assert_true(solid.contains("#define SOLID_CROWN"), "solid variant")
 
 
 func test_wind_offset_unchanged() -> void:

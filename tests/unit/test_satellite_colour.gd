@@ -116,32 +116,23 @@ func test_canopy_takes_the_layer_hue_and_keeps_its_lit_shadow_ratio() -> void:
 				assert_true(minf(dh, 1.0 - dh) < 0.01, "the layer's hue far away")
 
 
-func test_balanced_or_no_layer_leaves_the_flag_off() -> void:
+func test_no_layer_leaves_the_flag_off() -> void:
 	var default_on: Variant = RenderingServer.shader_get_parameter_default(
 		TerrainGround.SHADER.get_rid(), &"satellite_on"
 	)
 	assert_true(default_on == null or default_on == false, "the shader default is off")
-	var colour := _colour()
-	assert_true(colour != null)
-	var balanced := _shader_material()
-	SatelliteColour.apply(balanced, colour)
-	assert_false(balanced.get_shader_parameter(&"satellite_on"), "balanced: off")
-	assert_true(balanced.get_shader_parameter(&"satellite_map") == null, "no texture bound")
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var no_layer := _shader_material()
 	SatelliteColour.apply(no_layer, null)
-	assert_false(no_layer.get_shader_parameter(&"satellite_on"), "true without a layer: off")
+	assert_false(no_layer.get_shader_parameter(&"satellite_on"), "without a layer: off")
 	assert_true(SatelliteColour.from_imported(load(PLAIN_MAP) as ImportedMap) == null)
 
 
-func test_for_map_only_under_the_true_preset() -> void:
-	assert_true(SatelliteColour.for_map(&"suwalki", Rect2i(), 0.0) == null, "balanced: none")
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+func test_for_map_only_on_a_map_with_a_layer() -> void:
+	assert_true(SatelliteColour.for_map(&"suwalki", Rect2i(), 0.0) != null, "the Suwalki layer")
 	assert_true(SatelliteColour.for_map(BattleSetup.MAP_GENERATED_RIVER, Rect2i(), 0.0) == null)
 
 
 func test_true_preset_sets_the_parameters_in_world_units() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var colour := _colour()
 	var material := _shader_material()
 	SatelliteColour.apply(material, colour)

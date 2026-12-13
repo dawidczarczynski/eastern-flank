@@ -2,7 +2,7 @@ class_name BuildingMask
 extends RefCounted
 ## Where no vegetation may stand because a building is there (TASK-195b, ADR 0043 amendment): the
 ## footprints (BuildingFootprints) grown by MARGIN_M, rasterised into bit tiles, read by every
-## placing layer of the `true` preset – the GPU layers through two window textures that follow the
+## placing layer of the real scale – the GPU layers through two window textures that follow the
 ## camera (assets/shaders/building_mask.gdshaderinc, the text of SHADER_FUNCTIONS), the CPU
 ## planners and the GDScript references through `blocked` (the same bits).
 ##

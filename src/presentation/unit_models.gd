@@ -98,11 +98,9 @@ static func build(
 	return root
 
 
-## Scale of a unit's model: VisualScale.unit_model_scale(), or under the `true` preset (TASK-110)
+## Scale of a unit's model: VisualScale.unit_model_scale(), or (TASK-110)
 ## the one that makes this model real-size (its own model units per metre, model_units_per_metre).
 static func model_scale(definition_id: StringName) -> float:
-	if not VisualScale.is_true_size():
-		return VisualScale.unit_model_scale()
 	return 1.0 / (MapScale.metres_per_unit * model_units_per_metre(definition_id))
 
 

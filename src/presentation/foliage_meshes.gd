@@ -15,9 +15,6 @@ const LOBES: Array[Array] = [
 	[-0.01, 0.198, 0.004, 0.05],
 ]
 const LOBE_SUBDIVISIONS := 2
-## The far bush (`bush_far`): the same lobes one subdivision coarser (400 instead of 1600
-## triangles), drawn beyond ScatterChunks.BUSH_LOD_DISTANCE where a bush is a few pixels wide.
-const FAR_LOBE_SUBDIVISIONS := 1
 const LOBE_JITTER := 0.4
 const CONIFER_TIERS := 4
 const CONIFER_SIDES := 10
@@ -52,12 +49,6 @@ static func conifer(variant: int) -> ArrayMesh:
 
 static func bush() -> ArrayMesh:
 	return deciduous(BUSH_VARIANT)
-
-
-static func bush_far() -> ArrayMesh:
-	if not _cache.has("bush_far"):
-		_cache["bush_far"] = build_deciduous(BUSH_VARIANT, FAR_LOBE_SUBDIVISIONS)
-	return _cache["bush_far"]
 
 
 static func trunk() -> ArrayMesh:

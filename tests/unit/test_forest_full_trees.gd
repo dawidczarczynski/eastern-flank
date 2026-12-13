@@ -15,7 +15,6 @@ static var _low := Vector3.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_view = MapView.new()
 	_view._ready()
 	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)

@@ -2,8 +2,8 @@ class_name CloudShadows
 extends RefCounted
 ## Global shader parameters of the moving cloud shadows (TASK-201b): a tileable noise texture and
 ## the strength / scale / speed / drift of assets/shaders/cloud_shadow.gdshaderinc. Registered at
-## runtime, not in project.godot. The strength is a look value (LookPreset.clouds(): 0 outside the
-## `true` VisualScale preset) and 0 on LOW (`enabled` false).
+## runtime, not in project.godot. The strength is a look value (LookPreset.clouds()) and 0 on LOW
+## (`enabled` false).
 
 const NOISE_SIZE := 128
 ## Value-noise lattice cells per octave: broad patches with some ragged edge.

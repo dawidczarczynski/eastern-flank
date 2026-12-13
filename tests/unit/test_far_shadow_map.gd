@@ -254,7 +254,6 @@ func test_cascades_reach_only_the_near_range_once_baked() -> void:
 	assert_true(high["far_shadow"])
 	assert_false(GraphicsQuality.features(LOW)["far_shadow"])
 	assert_eq(high["shadow_near_distance_true_m"], 1500.0)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	GraphicsQuality.apply_sun(sun, high, true)
 	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	assert_true(is_equal_approx(sun.directional_shadow_max_distance, MapScale.to_units(1500.0)))
@@ -272,17 +271,11 @@ func test_cascades_reach_only_the_near_range_once_baked() -> void:
 			MapScale.to_units(high["shadow_max_distance_true_m"])
 		)
 	)
-	# Outside `true` the bake changes nothing.
-	VisualScale.reset()
-	GraphicsQuality.apply_sun(sun, high, true)
-	assert_eq(sun.directional_shadow_max_distance, 80.0)
-	assert_eq(sun.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS)
 	sun.free()
 	# A sun never baked keeps its own mode and fade (apply_sun only undoes its own cut).
 	var own := DirectionalLight3D.new()
 	own.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	own.directional_shadow_fade_start = 0.5
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	GraphicsQuality.apply_sun(own, high)
 	assert_eq(own.directional_shadow_mode, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS)
 	assert_true(is_equal_approx(own.directional_shadow_fade_start, 0.5))
@@ -299,6 +292,8 @@ func test_the_canopy_caster_is_the_fills_mean_tree_height() -> void:
 		absf(share - mean_scale) < 0.02, "share %s, mean tree scale %s" % [share, mean_scale]
 	)
 	var reach_m := FarSunShadow.canopy_lift() * MapScale.metres_per_unit
-	var tan_sun := tan(deg_to_rad(float(LookPreset.sun()["elevation_deg"])))
+	# The reference geometry of TASK-243 was measured at the 37.9 degree sun (SUN_DEFAULT); the
+	# real-scale sun stands lower, which lengthens every shadow alike.
+	var tan_sun := tan(deg_to_rad(float(LookPreset.SUN_DEFAULT["elevation_deg"])))
 	var edge_reach := reach_m / tan_sun
 	assert_true(edge_reach > 24.0 and edge_reach < 34.0, "edge shadow reach %s m" % edge_reach)

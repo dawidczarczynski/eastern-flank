@@ -82,8 +82,8 @@ func test_pod_length_falls_back_without_meshes() -> void:
 
 
 func test_pod_length_comes_from_the_pod_meshes() -> void:
-	var length := SalvoFxPool.pod_length(_shooter())
-	assert_true(length > 0.2 and length < 5.0, "pod length %.2f" % length)
+	var length_m := SalvoFxPool.pod_length(_shooter()) * MapScale.metres_per_unit
+	assert_true(length_m > 2.0 and length_m < 10.0, "pod length %.2f m" % length_m)
 
 
 func test_shake_caps_and_decays_on_the_camera_only() -> void:

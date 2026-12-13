@@ -177,12 +177,12 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	material.set_shader_parameter(&"water_field_on", true)
 
 
-## The cheaper paths of the ground where they do not show (TASK-242; `true` preset only, LOW and
-## the board scale keep the full material): the lake bed inset (`terrain_bed_inset_m`).
+## The cheaper paths of the ground where they do not show (TASK-242, LOW keeps the
+## full material): the lake bed inset (`terrain_bed_inset_m`).
 ## TERRAIN_CHEAP_OFF=bed (tools/terrain_macro_debug.gd) switches it off for before / after runs.
 static func set_cheap_ground(material: ShaderMaterial, quality: Dictionary) -> void:
 	var inset := float(quality.get("terrain_bed_inset_m", -1.0))
-	material.set_shader_parameter(&"bed_inset_m", inset if VisualScale.is_true_size() else -1.0)
+	material.set_shader_parameter(&"bed_inset_m", inset)
 
 
 ## World units per texture repeat of each ground layer: its real size (x `factor`) through
@@ -231,16 +231,14 @@ static func detail_texture() -> ImageTexture:
 ## Turns the farmland parcels of the shader on with the baked `parcels` (FieldParcels.bake) and
 ## the crop colours of LookPreset.fields(), or off for null (a map without fields).
 ## `quality` (GraphicsQuality.features): "crop_rows_max_m" (0 = none) caps how far the crop rows
-## reach. Under `true` the parcels also get their crop keep-off mask on (TASK-217c): the plant
-## planners read it instead of resolving a kind per plant. "gpu_crops" (TASK-217d) also darkens
+## reach. The plant planners read the parcels' crop keep-off mask (TASK-217c) instead of
+## resolving a kind per plant. "gpu_crops" (TASK-217d) also darkens
 ## the tramline strips of the crops (CropKind.tramline_m), the same ones the standing plants leave
 ## empty.
 static func set_parcels(
 	material: ShaderMaterial, parcels: ParcelMap, quality: Dictionary = {}
 ) -> void:
 	var row_cap_m := float(quality.get("crop_rows_max_m", 0.0))
-	if parcels != null:
-		parcels.crop_mask_on = VisualScale.is_true_size()
 	material.set_shader_parameter(&"parcels_on", parcels != null)
 	var edges := parcels.edges_texture() if parcels != null else null
 	material.set_shader_parameter(&"parcel_edges_on", edges != null)
@@ -278,7 +276,7 @@ static func set_parcels(
 	var ground := PackedFloat32Array()
 	var stripes := PackedVector2Array()
 	var trams := PackedFloat32Array()
-	var tram_on := VisualScale.is_true_size() and bool(quality.get("gpu_crops", false))
+	var tram_on := bool(quality.get("gpu_crops", false))
 	for k in FieldParcels.CROPS.size():
 		var entry: Dictionary = look["balk"]
 		if k in FieldParcels.CROP_KINDS:
@@ -316,7 +314,7 @@ static func set_parcels(
 	# Same limit as the grass: ground steeper than GrassPlanner.MAX_SLOPE stays bare.
 	var steep := 1.0 - 1.0 / sqrt(1.0 + GrassPlanner.MAX_SLOPE * GrassPlanner.MAX_SLOPE)
 	material.set_shader_parameter(&"parcel_slope", Vector2(steep * 0.75, steep * 1.3))
-	if edges != null and VisualScale.is_true_size():
+	if edges != null:
 		# Real parcels (TASK-215b): strong own colours, only a little of the satellite's hue.
 		var real_look := RealParcelLook.load_default()
 		material.set_shader_parameter(&"crop_tint", real_look.crop_tint)
@@ -368,8 +366,8 @@ static func canopy_ramp_m(quality: Dictionary) -> Vector2:
 	return ramp
 
 
-## The `true` farmland look of TASK-200 (CropLook twins): off for `balanced`, where the shader
-## branches stay out and the parcels render as before. Distances in metres through MapScale.
+## The real-scale farmland look of TASK-200 (CropLook twins). Distances in metres through
+## MapScale.
 static func _set_true_look(
 	material: ShaderMaterial,
 	look: Dictionary,
@@ -378,10 +376,7 @@ static func _set_true_look(
 	ground: PackedFloat32Array,
 	row_cap_m := 0.0
 ) -> void:
-	var on := VisualScale.is_true_size()
-	material.set_shader_parameter(&"crop_true", on)
-	if not on:
-		return
+	material.set_shader_parameter(&"crop_true", true)
 	material.set_shader_parameter(&"crop_harvest", harvest)
 	material.set_shader_parameter(&"crop_ground", ground)
 	material.set_shader_parameter(&"crop_tint", look["tint"])
@@ -409,15 +404,11 @@ static func _linear(color: Color) -> Vector3:
 	return Vector3(c.r, c.g, c.b)
 
 
-## Turns the far grass tone of a terrain material on (TASK-217b; the `true` VisualScale preset on
-## every quality level, the GPU grass beyond its ring) with LookPreset.vegetation()'s ring, or off
-## (the `balanced` shader output is then unchanged). The tone ramps in from half the grass ring to
-## beyond it.
+## Turns the far grass tone of a terrain material on (TASK-217b; every quality level, the GPU grass
+## beyond its ring) with LookPreset.vegetation()'s ring. The tone ramps in from half the grass ring
+## to beyond it.
 static func set_grass_tone(material: ShaderMaterial) -> void:
-	var on := VisualScale.is_true_size()
-	material.set_shader_parameter(&"grass_tone_on", on)
-	if not on:
-		return
+	material.set_shader_parameter(&"grass_tone_on", true)
 	var ramp := grass_tone_ramp_m()
 	material.set_shader_parameter(
 		&"grass_tone_ramp", Vector2(MapScale.to_units(ramp.x), MapScale.to_units(ramp.y))

@@ -130,29 +130,6 @@ func test_scatter_cover_plan_is_deterministic() -> void:
 	assert_eq(var_to_str(a), var_to_str(b))
 
 
-func test_grass_follows_the_cover_not_the_hex() -> void:
-	var grid := _plains(3)
-	var surface := TerrainSurface.new(grid)
-	var look := _split(F, O)
-	var west := 0
-	var east := 0
-	for chunk in GrassPlanner.chunks_covering(Rect2(-2.0, -2.0, 4.0, 4.0)):
-		for g: Dictionary in GrassPlanner.plan_chunk(
-			chunk, grid, surface, SEED, 1.0, {}, null, look
-		):
-			var p: Vector3 = g["position"]
-			if absf(p.x) > 0.3 and absf(p.z) < 2.0 and absf(p.x) < 2.0:
-				if p.x < 0.0:
-					west += 1
-				else:
-					east += 1
-	# Forest floor grass is FOREST_DENSITY / PLAINS_DENSITY as dense as the meadow.
-	var ratio := float(west) / maxf(east, 1.0)
-	var expected := GrassPlanner.FOREST_DENSITY / GrassPlanner.PLAINS_DENSITY
-	assert_true(east > 100, "meadow grass planted (%d)" % east)
-	assert_true(absf(ratio - expected) < 0.15, "forest / meadow grass %f ~ %f" % [ratio, expected])
-
-
 func test_farmland_parcels_end_where_the_field_cover_ends() -> void:
 	var look := _split(A, O)
 	var grid := _plains()

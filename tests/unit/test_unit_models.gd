@@ -43,8 +43,9 @@ func _bounds(node: Node3D, to_root: Transform3D) -> AABB:
 func _check_upright(id: StringName, owner_id: int) -> void:
 	var model := UnitModels.build(id, owner_id, _faction(owner_id))
 	var box := _bounds(model, Transform3D.IDENTITY)
-	assert_true(box.size.y > 0.15, "%s too short: %s" % [id, box])
-	assert_true(absf(box.position.y) <= 0.02, "%s not on y=0: %s" % [id, box])
+	var m := MapScale.metres_per_unit
+	assert_true(box.size.y * m > 1.5, "%s too short: %s" % [id, box])
+	assert_true(absf(box.position.y) * m <= 0.2, "%s not on y=0: %s" % [id, box])
 	model.free()
 
 

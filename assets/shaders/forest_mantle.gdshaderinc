@@ -1,4 +1,4 @@
-// The ragged, lighter mantle of a forest edge (TASK-253c; `true` preset only): the GLSL twin of
+// The ragged, lighter mantle of a forest edge (TASK-253c): the GLSL twin of
 // ForestMantle (src/presentation/forest_mantle.gd, which documents the idea) and of
 // ForestFill.mantle_weight. The caller includes forest_hash and vegetation_hash first (a compute
 // pass after scatter_compute.gdshaderinc, which defines SCATTER_COMPUTE). tests/unit/

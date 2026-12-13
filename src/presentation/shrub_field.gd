@@ -1,11 +1,11 @@
 # gdlint: disable=max-public-methods
 class_name ShrubField
 extends Node3D
-## The GPU-placed shrubs of the real-scale countryside (TASK-217a, ADR 0033; only under the `true`
-## VisualScale preset): forest edges and clearings, hedges, field edges and roadsides, river and
-## marsh banks, heath and sparse meadow scrub, in four kinds (ShrubRules). Nothing is planned on
-## the CPU: two `instant` GpuVegetationLayers on MapView's camera-centred ChunkManager derive every
-## shrub from its grid cell in the vertex shader.
+## The GPU-placed shrubs of the real-scale countryside (TASK-217a, ADR 0033): forest edges and
+## clearings, hedges, field edges and roadsides, river and marsh banks, heath and sparse meadow
+## scrub, in four kinds (ShrubRules). Nothing is planned on the CPU: two `instant`
+## GpuVegetationLayers on MapView's camera-centred ChunkManager derive every shrub from its grid
+## cell in the vertex shader.
 ##
 ## - "shrubs_near" (NEAR_CHUNK chunks): the real LOD0 model of the kind's source species
 ##   (shrub_mesh.gdshader over foliage_body.gdshaderinc), up to `shrub_mesh_range_m`. One node per
@@ -226,7 +226,7 @@ func _setup_materials(lattice: TerrainLattice, heights: ImageTexture) -> void:
 	_model_sizes.clear()
 	for n in ShrubRules.SOURCES.size():
 		var species := ShrubRules.SOURCES[n]
-		var m := TreeField.new_material(species, TreeField.Lod.NEAR)
+		var m := TreeField.new_material(species)
 		m.shader = SHADER_MESH
 		_bind_common(m, lattice, heights, kind_source)
 		m.set_shader_parameter(&"placed_source", n)

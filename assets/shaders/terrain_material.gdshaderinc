@@ -70,7 +70,7 @@ uniform vec2 detail_fade = vec2(4.0, 6.0);
 uniform float detail_albedo = 0.3;
 uniform vec3 detail_dry = vec3(1.1, 1.0, 0.78);
 uniform float detail_normal = 0.7;
-// Grass tone (TASK-217b, TerrainGround.set_grass_tone; `true` preset only, off otherwise): on grass
+// Grass tone (TASK-217b, TerrainGround.set_grass_tone, off otherwise): on grass
 // ground (grass and dry-grass layers, no crop) beyond the GPU grass ring a cheap grass-coloured
 // mottle replaces the clumps: it ramps in over grass_tone_ramp (view distance, world units: none
 // below x, full beyond y), the mottle pulls the colour towards grass_tone_colour by grass_tone_mix

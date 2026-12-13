@@ -180,7 +180,7 @@ static func _cache_key(leaf_key: String) -> String:
 					% [species, variant, mesh.get_aabb(), vertices, mesh.get_surface_count()]
 				)
 			)
-		parts.append(str(TreeField.new_material(species, TreeField.Lod.NEAR).shader.code.hash()))
+		parts.append(str(TreeField.new_material(species).shader.code.hash()))
 	return "\n".join(parts).sha256_text()
 
 
@@ -348,7 +348,7 @@ static func _bake_viewport(
 ## The LOD0 material of a species on the unlit bake shader (`normal`: the normal pass), all
 ## distances drawn.
 static func bake_material(species: StringName, normal: bool) -> ShaderMaterial:
-	var source := TreeField.new_material(species, TreeField.Lod.NEAR)
+	var source := TreeField.new_material(species)
 	var material := ShaderMaterial.new()
 	material.shader = BAKE_SHADER
 	for info in source.shader.get_shader_uniform_list():

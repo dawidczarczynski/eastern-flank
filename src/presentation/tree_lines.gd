@@ -1,12 +1,12 @@
 class_name TreeLines
 extends RefCounted
-## The tree lines and hedgerows of the real-scale countryside (TASK-253b, ADR 0041; `true`
-## VisualScale preset only): dense rows of trees with an uneven top along the hedge balks of the
-## real parcels (TASK-215b, ParcelMap.hedge_lines), the OSM tree rows (TASK-199a, TreeFeatureSet)
-## and the roadside lines (TreeFeatures.roadside_lines). This is the GDScript reference of the GPU
-## placement (assets/shaders/tree_lines.gdshaderinc): TreeLineField draws the trees with it – the
-## full trees in the forest's full-tree lists (tree_line_cells.glsl), the impostors from every
-## slot of the map (tree_line_impostor.gdshader).
+## The tree lines and hedgerows of the real-scale countryside (TASK-253b, ADR 0041): dense rows of
+## trees with an uneven top along the hedge balks of the real parcels (TASK-215b,
+## ParcelMap.hedge_lines), the OSM tree rows (TASK-199a, TreeFeatureSet) and the roadside lines
+## (TreeFeatures.roadside_lines). This is the GDScript reference of the GPU placement
+## (assets/shaders/tree_lines.gdshaderinc): TreeLineField draws the trees with it – the full trees
+## in the forest's full-tree lists (tree_line_cells.glsl), the impostors from every slot of the map
+## (tree_line_impostor.gdshader).
 ##
 ## The CPU does map data only, once per map (on the worker threads): it cuts every source line
 ## into the runs where a tree may stand (TreeFeatures.stands_at every spacing, at least SAMPLE_M –
@@ -105,10 +105,10 @@ func _init(seed_in: int = 0, lattice: Callable = Callable(), v: Dictionary = {})
 	jitter = float(values["tree_line_jitter"])
 	noise_wavelength = float(values["tree_line_noise_m"]) / m
 	noise_share = float(values["tree_line_noise_share"])
-	autumn = LookPreset.autumn_share(TreeSpecies.AUTUMN_SHARE)
+	autumn = LookPreset.autumn_share()
 
 
-## The tree lines of a map on the `true` preset (null on any other): the hedges of `parcels`, the
+## The tree lines of a map (null on any other): the hedges of `parcels`, the
 ## rows of `features` (may be null) and the roadside lines of `grid`'s roads, cut to the runs where
 ## a tree may stand inside `rect` (world units). `lattice`: Callable(x, z) -> the drawn lattice
 ## height. `threads`: the source lines are cut on the worker threads (the planners' caches must be
@@ -125,8 +125,6 @@ static func build(
 	lattice: Callable,
 	threads := false
 ) -> TreeLines:
-	if not VisualScale.is_true_size():
-		return null
 	var lines := TreeLines.new(seed_in, lattice)
 	var ctx := TreeFeatures.context(grid, surface, seed_in, rect, parcels, look)
 	var m := MapScale.metres_per_unit

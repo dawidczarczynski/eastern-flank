@@ -65,4 +65,4 @@ func test_custom_data_ranges_and_autumn_share() -> void:
 		if not conifer:
 			deciduous += 1
 	var share := float(autumn) / deciduous
-	assert_true(absf(share - 0.1) <= 0.03, "autumn share %.3f" % share)
+	assert_true(absf(share - LookPreset.autumn_share()) <= 0.03, "autumn share %.3f" % share)

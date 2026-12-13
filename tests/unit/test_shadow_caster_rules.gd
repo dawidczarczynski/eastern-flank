@@ -10,7 +10,6 @@ const SHADERS := {
 	"res://assets/shaders/forest_tree.gdshader": &"shadow_caster_full_trees",
 	"res://assets/shaders/forest_impostor.gdshader": &"shadow_caster_forest_impostors",
 	"res://assets/shaders/foliage.gdshader": &"shadow_caster_map_trees",
-	"res://assets/shaders/foliage_solid.gdshader": &"shadow_caster_map_trees",
 	"res://assets/shaders/tree_impostor.gdshader": &"shadow_caster_map_trees",
 	"res://assets/shaders/building_body.gdshaderinc": &"shadow_caster_buildings",
 }

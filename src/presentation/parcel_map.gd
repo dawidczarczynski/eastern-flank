@@ -30,11 +30,6 @@ var real_crops := PackedInt32Array()
 var real_neighbours: Array[PackedInt32Array] = []
 ## The exact real parcel edges (RealParcels.edge_image, same size as `image`), or null.
 var edges: Image
-## The crop keep-off mask (TASK-217c; the `true` preset): when on, blocks_standing and
-## blocks_tall_grass read per-pixel bytes built once per block of MASK_BLOCK pixels (from
-## kind_at_metres at the pixel centres, so the cover clipping is baked in) instead of resolving the
-## kind of every single plant. Off (`balanced`): the old per-point kind lookups.
-var crop_mask_on := false
 var _edges_texture: ImageTexture
 var _texture: ImageTexture
 var _mask_blocks: Dictionary = {}
@@ -123,11 +118,11 @@ func hedge_lines() -> Array[PackedVector2Array]:
 
 ## Whether trees, bushes, rocks and thickets are kept off world position (x, z) (world units):
 ## on every parcel kind except the balk (hedgerow strip) and unpainted ground.
+## Read from the crop keep-off mask (TASK-217c): per-pixel bytes built once per block of
+## MASK_BLOCK pixels (from kind_at_metres at the pixel centres, so the cover clipping is baked in)
+## instead of resolving the kind of every single plant.
 func blocks_standing(x: float, z: float) -> bool:
-	if crop_mask_on:
-		return (mask_at(x, z) & MASK_STANDING) != 0
-	var kind := kind_at(x, z)
-	return kind != 0 and kind != 8  # FieldParcels.Kind.NONE / BALK
+	return (mask_at(x, z) & MASK_STANDING) != 0
 
 
 ## blocks_standing by the exact per-point kind, never the crop mask: for planners that ask about
@@ -136,14 +131,6 @@ func blocks_standing(x: float, z: float) -> bool:
 func blocks_standing_exact(x: float, z: float) -> bool:
 	var kind := kind_at(x, z)
 	return kind != 0 and kind != 8  # FieldParcels.Kind.NONE / BALK
-
-
-## Whether tall grass is kept off (x, z): crop parcels, not meadows, balks or unpainted ground.
-func blocks_tall_grass(x: float, z: float) -> bool:
-	if crop_mask_on:
-		return (mask_at(x, z) & MASK_GRASS) != 0
-	var kind := kind_at(x, z)
-	return kind != 0 and kind != 8 and kind != 7  # NONE / BALK / MEADOW
 
 
 ## The keep-off bits (MASK_STANDING, MASK_GRASS) of the crop mask at world position (x, z) in

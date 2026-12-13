@@ -2,7 +2,7 @@ class_name CropCatalog
 extends Resource
 ## The crop kinds of the farmland look (TASK-200), kept as data/fields/crops.tres: wheat, green
 ## cereal, rape, maize, stubble, ploughed and fallow / meadow, each a CropKind. Also the per-parcel
-## variation of the `true` look (TASK-250b; CropLook twins of assets/shaders/
+## variation of the real-scale look (TASK-250b; CropLook twins of assets/shaders/
 ## parcel_variation.gdshaderinc and the headland of terrain_material.gdshaderinc) and the per-crop
 ## materials and ground variants (TASK-250c; CropMaterial twins of crop_material.gdshaderinc).
 ## Look data only.

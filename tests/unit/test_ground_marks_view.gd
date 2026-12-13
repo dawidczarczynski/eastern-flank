@@ -72,14 +72,6 @@ func test_decal_box_follows_the_mark() -> void:
 	assert_true(absf(decal.size.y - GroundMarksView.BOX_HEIGHT) < 0.0001)
 
 
-func test_grass_chunks_sit_on_the_grass_layer() -> void:
-	var map := _shared_map()
-	map.finish_chunks(Vector2.ZERO)
-	assert_true(map.grass().chunk_nodes().size() > 0)
-	for node in map.grass().chunk_nodes():
-		assert_eq(node.layers, MapView.GRASS_LAYER_MASK)
-
-
 func test_terrain_and_backdrop_sit_on_the_decal_layer() -> void:
 	var map := _shared_map()
 	var found := 0

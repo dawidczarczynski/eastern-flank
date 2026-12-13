@@ -26,13 +26,13 @@ static func for_battle(
 
 ## The real land beyond the battle's map (TASK-204, TheatreMargin: the theatre layer's DEM, land
 ## cover and colour around it, MARGIN wide; MapView.build continues its rasters with it on a
-## worker); null outside the `true` preset, on generated maps and where no layer holds the map.
+## worker); null on generated maps and where no layer holds the map.
 ## Kept per map and region.
 static func theatre_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> TheatreMargin:
 	var where := battle_map(setup, scenario_name, seed_value)
-	if not VisualScale.is_true_size() or where[0] == BattleSetup.MAP_GENERATED_RIVER:
+	if where[0] == BattleSetup.MAP_GENERATED_RIVER:
 		return null
 	var key := "%s %s" % [where[0], where[1]]
 	if not _theatres.has(key):
@@ -45,7 +45,7 @@ static func theatre_for_battle(
 
 
 ## The satellite colour layer (TASK-192b, SatelliteColour) of the same battle and margin; null
-## when its map has none or the `true` VisualScale preset is off.
+## when its map has none.
 static func colour_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> SatelliteColour:
@@ -54,13 +54,12 @@ static func colour_for_battle(
 
 
 ## The real field parcels (TASK-215b, RealParcels) of the battle's imported map; null when the map
-## has no parcel polygons (generated maps, tactical layers) or the `true` VisualScale preset is
-## off (`balanced` keeps the procedural strips).
+## has no parcel polygons (generated maps, tactical layers).
 static func parcels_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> RealParcels:
 	var where := battle_map(setup, scenario_name, seed_value)
-	if not VisualScale.is_true_size() or where[0] == BattleSetup.MAP_GENERATED_RIVER:
+	if where[0] == BattleSetup.MAP_GENERATED_RIVER:
 		return null
 	if TacticalLayer.find(where[0]) != null:
 		return null
@@ -68,12 +67,12 @@ static func parcels_for_battle(
 
 
 ## The OSM tree features (TASK-199b, TreeFeatureSet) of the battle's imported map; null when the map
-## has none or the `true` VisualScale preset is off.
+## has none.
 static func tree_features_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> TreeFeatureSet:
 	var where := battle_map(setup, scenario_name, seed_value)
-	if not VisualScale.is_true_size() or where[0] == BattleSetup.MAP_GENERATED_RIVER:
+	if where[0] == BattleSetup.MAP_GENERATED_RIVER:
 		return null
 	if TacticalLayer.find(where[0]) != null:
 		return null

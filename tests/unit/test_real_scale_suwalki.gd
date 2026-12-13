@@ -12,7 +12,6 @@ static var _target := Vector2.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
 	_view = MapView.new()
 	_view._ready()
@@ -77,7 +76,6 @@ func _low_camera(at: Vector2) -> Vector3:
 
 
 func test_full_dense_trees_stand_on_the_near_surface() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var forest := _view.vegetation().forest
 	var points := PackedVector3Array()
 	for tree in forest.full_trees_around(_low_camera(_target)):
@@ -90,7 +88,6 @@ func test_full_dense_trees_stand_on_the_near_surface() -> void:
 ## is the window's height, within the sink tolerance of both the drawn mesh and the surface the CPU
 ## trees used to stand on (TerrainSurface through vegetation_ground_height).
 func test_full_trees_read_the_shared_near_height_window() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var forest := _view.vegetation().forest
 	var cache := _view.vegetation().shrubs.near_heights()
 	assert_true(cache != null, "a near-height window")
@@ -119,7 +116,6 @@ func test_full_trees_read_the_shared_near_height_window() -> void:
 
 
 func test_planned_trees_and_ground_cover_stand_on_the_near_surface() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var trees := _view.trees()
 	var values := LookPreset.vegetation()
 	var offsets := PackedFloat32Array()
@@ -134,14 +130,12 @@ func test_planned_trees_and_ground_cover_stand_on_the_near_surface() -> void:
 
 
 func test_the_gpu_grass_reads_the_drawn_near_heights() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grass := _view.vegetation().grass
 	assert_true(grass.is_built(), "the grass layer exists (its chunks wait for a low camera)")
 	var cache := _view.vegetation().shrubs.near_heights()
 	assert_true(cache != null, "the near height window exists")
 	for m in grass.materials():
 		assert_true(m.get_shader_parameter(&"use_near"), "the grass stands on the drawn near mesh")
-	assert_eq(_view.grass().instance_count(), 0, "no CPU grass under true")
 
 
 static func _gap(rect: Rect2, point: Vector2) -> float:
@@ -151,7 +145,6 @@ static func _gap(rect: Rect2, point: Vector2) -> float:
 ## TASK-217b: after a ~2 km camera jump every GPU grass chunk within the ring exists after the
 ## first frame (instant layer: no worker plan), and none is built beyond the ring.
 func test_a_camera_jump_shows_the_grass_within_the_ring_in_the_first_frame() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grass := _view.vegetation().grass
 	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
 	var jump := MapScale.to_units(2000.0)
@@ -194,7 +187,6 @@ func test_a_camera_jump_shows_the_grass_within_the_ring_in_the_first_frame() -> 
 ## TASK-217d: after a ~2 km camera jump onto fields every crop chunk within the range exists after
 ## the first frame (instant layer: no worker plan) and holds standing segments by the reference.
 func test_a_camera_jump_shows_the_crops_within_the_range_in_the_first_frame() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var crops := _view.vegetation().crops
 	assert_true(crops.is_built(), "the crop layer exists on HIGH")
 	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
@@ -242,7 +234,6 @@ func test_a_camera_jump_shows_the_crops_within_the_range_in_the_first_frame() ->
 ## TASK-189 (ADR 0027): after a ~2 km camera jump every impostor chunk within 1 km exists after
 ## the first frame (the GPU-placed layer builds in the scan), and so does every full tree chunk.
 func test_a_camera_jump_shows_the_impostors_within_1_km_in_the_first_frame() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var forest := _view.vegetation().forest
 	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
 	var jump := MapScale.to_units(2000.0)
@@ -302,7 +293,6 @@ func test_a_camera_jump_shows_the_impostors_within_1_km_in_the_first_frame() -> 
 ## within 600 m of the camera exists after the first frame: the GPU-placed layers build in the
 ## scan and in process(), nothing is planned.
 func test_a_camera_jump_shows_the_shrubs_within_600_m_in_the_first_frame() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var jump := MapScale.to_units(2000.0)
 	var target := _target + Vector2(jump, 0.0)
 	var rect := _view.vegetation().shrubs.masks.area
@@ -347,12 +337,10 @@ func test_a_camera_jump_shows_the_shrubs_within_600_m_in_the_first_frame() -> vo
 	_view.finish_chunks(_target)
 
 
-## TASK-217a: on a map with rivers the riparian planner still plans shrubs, but under `true` the
-## scatter chunks take none of them (the GPU shrubs stand on the banks instead); its alders stay.
+## TASK-217a: on a map with rivers the riparian planner still plans shrubs, but the scatter chunks
+## take none of them (the GPU shrubs stand on the banks instead); its alders stay.
 func test_riparian_shrubs_are_left_to_the_gpu_layer() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var foliage := _view.foliage()
-	assert_true(foliage.gpu_shrubs)
 	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
 	var checked := 0
 	for line in FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.RIVER):
@@ -363,8 +351,8 @@ func test_riparian_shrubs_are_left_to_the_gpu_layer() -> void:
 		if (riparian["edge_shrubs"] as Array).is_empty():
 			continue
 		var plan := foliage._plan_source(chunk)
-		assert_eq((plan["map"]["edge_shrubs"] as Array).size(), 0, "chunk %s" % chunk)
-		assert_eq((plan["map"]["bushes"] as Array).size(), 0, "chunk %s" % chunk)
+		assert_eq((plan["edge_shrubs"] as Array).size(), 0, "chunk %s" % chunk)
+		assert_eq((plan["bushes"] as Array).size(), 0, "chunk %s" % chunk)
 		checked += 1
 		if checked >= 2:
 			break
@@ -373,7 +361,6 @@ func test_riparian_shrubs_are_left_to_the_gpu_layer() -> void:
 
 ## TASK-217a: the shrub masks of the whole map are built once at load, cheaply (no per-shrub work).
 func test_the_shrub_masks_build_once_and_fast() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var shrubs := _view.vegetation().shrubs
 	var started := Time.get_ticks_usec()
 	var masks := VegetationMasks.from_map(
@@ -382,7 +369,9 @@ func test_the_shrub_masks_build_once_and_fast() -> void:
 		_view.vegetation().forest.fill(),
 		_view.land_cover,
 		_view._parcels,
-		shrubs.lattice().water().network
+		shrubs.lattice().water().network,
+		null,
+		_view.vegetation().line_hedges()
 	)
 	var ms := (Time.get_ticks_usec() - started) / 1000.0
 	print("Shrub masks: %d x %d texels in %.0f ms" % [masks.size.x, masks.size.y, ms])
@@ -393,7 +382,6 @@ func test_the_shrub_masks_build_once_and_fast() -> void:
 ## TASK-223g: the real water has a riparian belt in the masks, and no field stands in it (the
 ## parcels of the drawn map were erased under it at load).
 func test_the_riparian_belt_lies_along_the_water_and_fields_stop_at_it() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var masks := _view.vegetation().shrubs.masks
 	var counts := {}
 	var belt_with_field := 0
@@ -444,7 +432,6 @@ func test_the_riparian_belt_lies_along_the_water_and_fields_stop_at_it() -> void
 ## TASK-217a: the shrubs near the camera target stand on the drawn near terrain (the near-height
 ## window the shaders read), not on the lattice: the window's height equals the drawn near mesh.
 func test_shrubs_stand_on_the_drawn_near_terrain() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var shrubs := _view.vegetation().shrubs
 	var cache := shrubs.near_heights()
 	assert_true(cache != null, "a near-height window")

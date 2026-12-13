@@ -33,7 +33,7 @@ const BUSH_SINK := 0.06
 const BUSH_HEIGHT := 0.6
 const BUSH_SEED_SALT := 0x5B05
 ## Forest edges and undergrowth (TASK-061): own RNG stream again, so the arrays above are
-## unchanged. Sizes are at the `current` VisualScale preset.
+## unchanged. Sizes are at model scale 1 (VisualScale sizes them at draw time).
 const EDGE_SEED_SALT := 0xED6E
 const EDGE_FOREST_SHRUBS := 8
 const EDGE_FOREST_TREES := 2

@@ -64,8 +64,6 @@ func test_features_values() -> void:
 	assert_eq(low["msaa_3d"], Viewport.MSAA_DISABLED)
 	# HIGH is FSR2 quality (TASK-231): its own temporal AA, no MSAA, 3D at 0.67.
 	assert_eq(high["msaa_3d"], Viewport.MSAA_DISABLED)
-	assert_eq(low["grass_density"], 0.0)
-	assert_eq(high["grass_density"], 1.0)
 	assert_eq(low["terrain_texture_size"], 512)
 	assert_eq(high["terrain_texture_size"], 1024)
 	assert_eq(low["decals_max"], 16)
@@ -137,10 +135,9 @@ func test_true_far_cascade_is_in_metres_and_longer() -> void:
 	assert_eq(GraphicsQuality.features(LOW)["shadow_max_distance_true_m"], 0.0)
 
 
-func test_apply_sun_under_true_uses_the_metre_distance() -> void:
+func test_apply_sun_uses_the_metre_distance() -> void:
 	var sun := DirectionalLight3D.new()
 	var high := GraphicsQuality.features(HIGH)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	GraphicsQuality.apply_sun(sun, high)
 	assert_true(
 		is_equal_approx(
@@ -150,24 +147,9 @@ func test_apply_sun_under_true_uses_the_metre_distance() -> void:
 	)
 	var splits: Vector3 = high["shadow_splits_true"]
 	assert_true(is_equal_approx(sun.directional_shadow_split_1, splits.x))
-	GraphicsQuality.apply_sun(sun, GraphicsQuality.features(LOW))
-	assert_eq(sun.directional_shadow_max_distance, 40.0)
-	VisualScale.reset()
-	GraphicsQuality.apply_sun(sun, high)
-	assert_eq(sun.directional_shadow_max_distance, 80.0)
-	assert_true(is_equal_approx(sun.directional_shadow_split_1, 0.1))
-	assert_true(is_equal_approx(sun.directional_shadow_split_3, 0.5))
-	sun.free()
-
-
-func test_apply_sun() -> void:
-	var sun := DirectionalLight3D.new()
-	GraphicsQuality.apply_sun(sun, GraphicsQuality.features(LOW))
-	assert_eq(sun.directional_shadow_max_distance, 40.0)
-	assert_false(sun.shadow_enabled)
-	GraphicsQuality.apply_sun(sun, GraphicsQuality.features(HIGH))
-	assert_eq(sun.directional_shadow_max_distance, 80.0)
 	assert_true(sun.shadow_enabled)
+	GraphicsQuality.apply_sun(sun, GraphicsQuality.features(LOW))
+	assert_false(sun.shadow_enabled)
 	sun.free()
 
 

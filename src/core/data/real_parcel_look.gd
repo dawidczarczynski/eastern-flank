@@ -31,7 +31,7 @@ const DEFAULT_PATH := "res://data/fields/real_parcels.tres"
 @export_range(0.0, 1.0) var hedge_tree_chance: float = 0.7
 ## Satellite colour on a real parcel: the share of the layer's hue (at the crop's luminance) at
 ## every distance, instead of the layer's own colour far away (which blurs the edges and washes
-## out the contrast); and the crop tint / saturation of the `true` look while real parcels show.
+## out the contrast); and the crop tint / saturation of the real-scale look while real parcels show.
 @export_range(0.0, 1.0) var satellite_hue: float = 0.15
 @export_range(0.0, 1.0) var crop_tint: float = 0.12
 @export var crop_saturation: float = 1.2

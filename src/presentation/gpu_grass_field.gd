@@ -2,9 +2,9 @@
 # (TASK-244: the compacted far band adds its pure reference and packing helpers to the public API.)
 class_name GpuGrassField
 extends Node3D
-## The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; only under the
-## `true` VisualScale preset and the HIGH quality): real clump cards (GrassMesh, the three cards of
-## GrassField: grass, flowers, reeds) within `grass_range_m` (LookPreset.vegetation(), 60 m) of the
+## The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; HIGH quality
+## only): real clump cards (GrassMesh, three cards: grass,
+## flowers, reeds) within `grass_range_m` (LookPreset.vegetation(), 60 m) of the
 ## camera (the core: full density on a 0.8 m grid) and, TASK-224, a far band on a coarser grid
 ## (2 m) of ordinary tufts that grows in as the core sinks and follows the view out to the top of
 ## the picture (`set_view_distance`, as the forest's full trees). Nothing is planned on the CPU.
@@ -37,6 +37,17 @@ extends Node3D
 ## (GrassRules.impostor_drawn), out to LookPreset.vegetation() reed_impostor_range_m.
 ## The masks, the lattice heights and the drawn near heights are the shrubs' (ShrubField).
 
+## Clump card size (world units at grass scale 1, times VisualScale.grass_scale()), the card
+## texture size and the seeds of the card textures (GrassTexture).
+const CARD_WIDTH := 0.07
+const CARD_HEIGHT := 0.05
+const CARD_SIZE := 128
+const CARD_SEED := 31
+const FLOWER_CARD_SEED := 43
+const REED_CARD_SEED := 47
+const REED_IMPOSTOR_CARD_SEED := 59
+const LILY_CARD_SEED := 53
+## The core's layer.
 const LAYER := &"grass_gpu"
 ## The far band's layer (TASK-224).
 const FAR_LAYER := &"grass_gpu_far"
@@ -257,8 +268,8 @@ func _build_band(
 	)
 	_setup_materials(band, ground_colours, satellite)
 	var scale_k := VisualScale.grass_scale()
-	var width := GrassField.CARD_WIDTH * scale_k
-	var height := GrassField.CARD_HEIGHT * scale_k
+	var width := CARD_WIDTH * scale_k
+	var height := CARD_HEIGHT * scale_k
 	var mesh := ArrayMesh.new()
 	var cards := GrassMesh.CARDS
 	if far:
@@ -356,15 +367,13 @@ func _modes(far: bool, reeds := false) -> Array[int]:
 func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteColour) -> void:
 	var meadow := LookPreset.meadow()
 	var cards: Array[Image] = [
-		GrassTexture.card(GrassField.CARD_SIZE, GrassField.CARD_SEED),
-		GrassTexture.flower_card(GrassField.CARD_SIZE, GrassField.FLOWER_CARD_SEED),
-		GrassTexture.reed_card(GrassField.CARD_SIZE, GrassField.REED_CARD_SEED),
-		GrassTexture.lily_card(GrassField.CARD_SIZE, GrassField.LILY_CARD_SEED),
+		GrassTexture.card(CARD_SIZE, CARD_SEED),
+		GrassTexture.flower_card(CARD_SIZE, FLOWER_CARD_SEED),
+		GrassTexture.reed_card(CARD_SIZE, REED_CARD_SEED),
+		GrassTexture.lily_card(CARD_SIZE, LILY_CARD_SEED),
 	]
 	if band.reeds:
-		cards[2] = GrassTexture.reed_impostor_card(
-			GrassField.CARD_SIZE, GrassField.REED_IMPOSTOR_CARD_SEED
-		)
+		cards[2] = GrassTexture.reed_impostor_card(CARD_SIZE, REED_IMPOSTOR_CARD_SEED)
 	var grass: Color = ground_colours[0]
 	var dry: Color = ground_colours[1]
 	var cache := _shrubs.near_heights()
@@ -518,7 +527,7 @@ func compute_values(core := false) -> PackedByteArray:
 	var overrides := {
 		&"damage_on": 0.0,
 		&"reed_width_k": float(_values["reed_width_k"]),
-		&"card_width": GrassField.CARD_WIDTH * scale_k,
+		&"card_width": CARD_WIDTH * scale_k,
 		&"burnt_height": BURNT_HEIGHT,
 		&"far_margin": Wind.MAX_OFFSET,
 		&"core_band": core,
@@ -821,3 +830,23 @@ func clear() -> void:
 	_values = {}
 	_ring_m = 0.0
 	_far_reach = 0.0
+
+
+## Height of the tallest clump (largest random scale, the largest height multiplier of the active
+## meadow, current VisualScale) plus the wind sway.
+static func max_clump_height() -> float:
+	var meadow := LookPreset.meadow()
+	var tallest := maxf(
+		maxf(meadow["tall_height"], meadow["dry_stalk_height"]),
+		maxf(meadow["nettle_height"], (meadow["flower_height"] as Vector2).y)
+	)
+	tallest = maxf(tallest, meadow["reed_height"])
+	return (
+		(
+			CARD_HEIGHT
+			* VisualScale.grass_scale()
+			* (GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE)
+			* maxf(tallest, 1.0)
+		)
+		+ Wind.MAX_OFFSET
+	)

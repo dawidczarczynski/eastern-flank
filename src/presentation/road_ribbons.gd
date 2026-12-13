@@ -2,8 +2,8 @@ class_name RoadRibbons
 extends RefCounted
 ## Roads drawn from their real OSM polylines (TASK-202, presentation half), the road twin of the
 ## water geometry: `RoadGeometry` (HexGrid.roads(), metres in the grid frame) instead of the hex
-## link ribbon. Active only on the `true` VisualScale preset and when the map has road runs;
-## otherwise FeatureRibbonPlanner keeps today's hex ribbon, byte for byte.
+## link ribbon. Active when the map has road runs; otherwise FeatureRibbonPlanner keeps the hex
+## ribbon, byte for byte.
 ##
 ## The courses are the OSM polylines with their bends between junctions rounded (RoadCurves,
 ## `courses`), so the drawn ribbon and everything that reads its centrelines follow one smooth line.
@@ -77,7 +77,7 @@ static var _curves: Array[PackedVector2Array] = []
 
 ## Whether a road of `class_id` gets edge lines on top of its centre marking (the furniture rules).
 static func _edge_lines(class_id: int, class_style: RoadClassStyle) -> bool:
-	if not VisualScale.is_true_size() or class_style.marking == RoadClassStyle.Marking.EDGE_LINES:
+	if class_style.marking == RoadClassStyle.Marking.EDGE_LINES:
 		return false
 	if _furniture == null:
 		_furniture = RoadFurnitureRules.load_default()
@@ -90,10 +90,10 @@ static func styles() -> RoadStyles:
 	return _styles
 
 
-## Whether `grid` is drawn from real road polylines: the `true` preset and a map with road runs.
+## Whether `grid` is drawn from real road polylines: a map with road runs.
 ## Cached per grid and its roads_version (set_roads on the same grid, or a new grid, recompute).
 static func active(grid: HexGrid) -> bool:
-	if grid == null or not VisualScale.is_true_size() or not grid.may_have_roads():
+	if grid == null or not grid.may_have_roads():
 		return false
 	var id := grid.get_instance_id()
 	if _active_grid == id and _active_roads == grid.roads_version():

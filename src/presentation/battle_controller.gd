@@ -110,8 +110,6 @@ var _prebuild_done := false
 
 
 func _ready() -> void:
-	if VisualScale.applied_name() == VisualScale.DEFAULT_PRESET:  # not forced by a debug hook
-		VisualScale.apply(DevTunables.scale_preset())
 	Engine.max_fps = FramePacing.max_fps(true)
 	_setup_graphics_quality()
 	if setup == null and Session.in_battle():
@@ -338,9 +336,8 @@ func _warm_up(loading: LoadingScreen) -> void:
 		warm_up.add_frame(get_process_delta_time())
 		var elapsed := float(Time.get_ticks_msec() - deadline + WARM_UP_MAX_MS) / WARM_UP_MAX_MS
 		loading.set_progress(lerpf(LOAD_AFTER_CHUNKS, 1.0, minf(elapsed, 1.0) * 0.9))
-	if VisualScale.is_true_size():
-		# The camera-centred layers (full trees, shrubs, grass) are built by the frames above.
-		print("Camera chunk layers: %s" % _map_view.vegetation().chunks.stats())
+	# The camera-centred layers (full trees, shrubs, grass) are built by the frames above.
+	print("Camera chunk layers: %s" % _map_view.vegetation().chunks.stats())
 
 
 ## Throttles the frame rate while the window is in the background; frees the baked far shadow.
@@ -1542,11 +1539,10 @@ func _burn_ground(serial: int, position: Vector3, animate: bool) -> void:
 	_clear_wreck_ground(position)
 
 
-## The non-real-scale grass and foliage give way around a wreck (the real-scale vegetation reads
-## the damage field's burnt ground instead).
+## The planted foliage gives way around a wreck (the GPU vegetation reads the damage field's
+## burnt ground instead).
 func _clear_wreck_ground(position: Vector3) -> void:
 	var center := Vector2(position.x, position.z)
-	_map_view.grass().add_clearing(center, GroundMarks.WRECK_BURNT_RADIUS)
 	_map_view.burn_ground(center, GroundMarks.WRECK_BURNT_RADIUS)
 
 

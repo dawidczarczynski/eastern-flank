@@ -19,7 +19,6 @@ static var _masks: VegetationMasks
 
 func before_all() -> void:
 	MapScale.reset()
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	LookPreset.apply(&"muted_summer")
 	var water := WaterGeometry.new()
 	water.polygon_ids.append(1)

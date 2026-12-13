@@ -5,8 +5,8 @@
 # Usage: tools/perf.sh [--no-breakdown | --only=trees,shadows] [--resolution=1920x1080] [--scenario=<name>]
 #        tools/perf.sh --suite [--record] [--compare] [--cold] [--resolution=1920x1080] [--windows|--linux]
 #   --only  run only the breakdown rows whose name contains one of these words
-#   --suite the frame suite (TASK-230, ADR 0036): the fixed views of tools/perf_views.json (the
-#           default battle overview; on Suwalki: overview, mid, shore, in_forest and the crowded
+#   --suite the frame suite (TASK-230, ADR 0036): the fixed views of tools/perf_views.json (on
+#           Suwalki: overview, mid, shore, in_forest, crop_field, village, first_fight and the crowded
 #           "stress" view), one Godot process per group, one table row per view. --record appends
 #           the rows to docs/perf/history.csv (commit it); --compare prints the change against the
 #           last recorded row of each view and exits 3 if one got > 0.5 ms avg or > 10 % more draws
@@ -53,14 +53,14 @@ if [[ -n "$suite" ]]; then
 		echo "ERROR: --suite takes its maps and cameras from tools/perf_views.json (no --scenario, SCREENSHOT_FOCUS or SCREENSHOT_CAMERA)" >&2
 		exit 2
 	fi
-	# One process per group (map + scale preset are fixed when the battle is built).
+	# One process per group (the map is fixed when the battle is built).
 	mapfile -t groups < <(python3 tools/perf_history.py groups)
 	for line in "${groups[@]}"; do
-		IFS="|" read -r group scenario preset <<<"$line"
+		IFS="|" read -r group scenario <<<"$line"
 		group_log="$(mktemp)"
 		logs+=("$group_log")
 		echo "Suite group $group ..." >&2
-		SCREENSHOT_SUITE="$group" SCREENSHOT_SCENARIO="$scenario" SCREENSHOT_SCALE_PRESET="$preset" \
+		SCREENSHOT_SUITE="$group" SCREENSHOT_SCENARIO="$scenario" \
 			SCREENSHOT_COLD="$([[ "$mode" == cold ]] && echo 1)" \
 			SCREENSHOT_RESOLUTION="$resolution" SCREENSHOT_MEASURE_FRAMES="" SCREENSHOT_PROFILE="" \
 			SCREENSHOT_TIME_LIMIT="${SCREENSHOT_TIME_LIMIT:-900}" \

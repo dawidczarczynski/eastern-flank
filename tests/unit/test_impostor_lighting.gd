@@ -6,7 +6,6 @@ extends TestCase
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	TreeImpostors.prime()
 
 
@@ -59,7 +58,7 @@ func test_the_impostor_shaders_are_lit_by_the_scene() -> void:
 
 
 func test_the_bake_material_is_the_unlit_lod0_material() -> void:
-	var source := TreeField.new_material(&"oak", TreeField.Lod.NEAR)
+	var source := TreeField.new_material(&"oak")
 	for normal in [false, true]:
 		var bake := TreeImpostors.bake_material(&"oak", normal)
 		assert_eq(bake.shader, TreeImpostors.BAKE_SHADER)

@@ -8,7 +8,7 @@ var _styles := RoadStyles.load_default()
 
 
 func before_each() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+	pass
 
 
 func after_each() -> void:
@@ -100,9 +100,6 @@ func test_roadside_trees_and_solitary_trees_keep_a_crown_off_the_road() -> void:
 	assert_false(TreeFeatures._off_ribbons(grid, 0.0, 1.0 / mpu))
 	assert_false(TreeFeatures._off_ribbons(grid, 0.0, (half_m + 1.0) / mpu))
 	assert_true(TreeFeatures._off_ribbons(grid, 0.0, (half_m + 3.0) / mpu))
-	# Balanced and maps without roads: the avenue is not moved.
-	VisualScale.reset()
-	assert_eq(TreeFeatures.roadside_extra_m(grid, 0), 0.0)
 
 
 func test_no_avenue_along_paths_and_a_new_roads_object_is_noticed() -> void:

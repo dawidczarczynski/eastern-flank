@@ -1,11 +1,10 @@
 class_name ShrubRules
 extends RefCounted
-## Where the shrubs of the real-scale countryside grow (TASK-217a, ADR 0033; `true` VisualScale
-## preset only): the GDScript reference of the GPU-placed shrub layer (ShrubField,
-## assets/shaders/shrub_rules.gdshaderinc). A jittered grid of `shrub_cell_m` cells (metres,
-## LookPreset.vegetation(), converted with MapScale) lies over the map; every cell holds at most
-## one shrub, a pure function of (seed, cell) and the map textures (VegetationMasks, ParcelMap,
-## the drawn lattice height):
+## Where the shrubs of the real-scale countryside grow (TASK-217a, ADR 0033): the GDScript reference
+## of the GPU-placed shrub layer (ShrubField, assets/shaders/shrub_rules.gdshaderinc). A jittered
+## grid of `shrub_cell_m` cells (metres, LookPreset.vegetation(), converted with MapScale) lies over
+## the map; every cell holds at most one shrub, a pure function of (seed, cell) and the map textures
+## (VegetationMasks, ParcelMap, the drawn lattice height):
 ##
 ## - nothing on KEEP_OFF texels (road / river ribbons with their clearance, bridges, built-up land,
 ##   open water), in water, or inside a crop parcel – but on its edge strip (within

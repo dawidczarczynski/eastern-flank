@@ -11,7 +11,6 @@ static var _target := Vector2.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_view = MapView.new()
 	_view._ready()
 	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
@@ -84,7 +83,6 @@ func test_shrub_chunks_are_instant_and_carry_no_instance_data() -> void:
 
 
 func test_200_chunks_build_without_worker_plans_within_the_instant_budget() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var source := _view.vegetation().shrubs
 	var field := ShrubField.new()
 	field.setup_with(
@@ -152,7 +150,6 @@ func test_lod_ranges_are_look_values() -> void:
 
 
 func test_low_quality_keeps_shrubs_within_150_m() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var source := _view.vegetation().shrubs
 	var counts := {}
 	for level: GraphicsQuality.Level in [GraphicsQuality.Level.LOW, GraphicsQuality.Level.HIGH]:
@@ -172,46 +169,13 @@ func test_low_quality_keeps_shrubs_within_150_m() -> void:
 	assert_eq(float(GraphicsQuality.features(GraphicsQuality.Level.LOW)["shrub_range_m"]), 150.0)
 
 
-func test_balanced_builds_no_shrub_layer() -> void:
-	var view := Fixtures.map_view(_grid(), GraphicsQuality.features(GraphicsQuality.Level.HIGH))
-	var vegetation := view.vegetation()
-	assert_true(vegetation.chunks.layer(ShrubField.IMPOSTOR_LAYER) == null, "no impostor layer")
-	assert_true(vegetation.chunks.layer(ShrubField.NEAR_LAYER) == null, "no near layer")
-	assert_eq(vegetation.shrubs.get_child_count(), 0, "no shrub node")
-	assert_false(view.foliage().gpu_shrubs, "the CPU shrubs stay")
-	var bushes := 0
-	for node in view.foliage().scatter_nodes():
-		if node.name.begins_with("Bushes"):
-			bushes += node.multimesh.instance_count
-	assert_true(bushes > 0, "%d CPU bushes under balanced" % bushes)
-	view.free()
-
-
-## Under `true` the old CPU shrub sources plan nothing and draw nothing (no shrub is drawn twice):
-## ScatterChunks' bushes, ScatterPlanner's edge shrubs and thickets, the hedge and riparian
-## shrubs. The same chunks plan shrubs with the switch off.
-func test_the_cpu_shrub_sources_are_off_under_true() -> void:
+## The GPU shrubs draw every shrub: the old CPU shrub sources (bushes, ScatterPlanner's edge
+## shrubs and thickets, the hedge and riparian shrubs) plan nothing, so no shrub is drawn twice.
+func test_the_cpu_shrub_sources_plan_nothing() -> void:
 	var foliage := _view.foliage()
-	assert_true(foliage.gpu_shrubs, "the GPU shrubs replace the CPU ones")
 	for node in foliage.scatter_nodes():
-		if node.name.begins_with("Bushes") or node.name.begins_with("BackdropBushes"):
-			assert_eq(node.multimesh.instance_count, 0, "%s draws no bush" % node.name)
-	var on := 0
-	var off := 0
+		assert_false(node.name.begins_with("Bushes"), "%s: no CPU bush node" % node.name)
 	for chunk: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
-		foliage.gpu_shrubs = true
 		var plan := foliage._plan_source(chunk)
-		foliage.gpu_shrubs = false
-		var before := foliage._plan_source(chunk)
-		foliage.gpu_shrubs = true
-		for part: String in ["map", "backdrop"]:
-			for key in FoliageChunks.SHRUB_KEYS:
-				on += ((plan[part] as Dictionary).get(key, []) as Array).size()
-				off += ((before[part] as Dictionary).get(key, []) as Array).size()
-			assert_eq(
-				(plan[part]["trees"] as Array).size(),
-				(before[part]["trees"] as Array).size(),
-				"the trees stay"
-			)
-	assert_eq(on, 0, "no CPU-planned shrub under true")
-	assert_true(off > 0, "%d CPU shrubs with the switch off" % off)
+		for key in FoliageChunks.SHRUB_KEYS:
+			assert_eq((plan.get(key, []) as Array).size(), 0, "no CPU-planned %s" % key)

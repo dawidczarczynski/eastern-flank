@@ -17,8 +17,8 @@ const VALUE_MIN := 0.85
 const VALUE_MAX := 1.1
 const SATURATION_MIN := 0.9
 const SATURATION_MAX := 1.05
-## Odd yellower deciduous tree: share of deciduous trees and its hue shift (towards yellow).
-const AUTUMN_SHARE := 0.04
+## Odd yellower deciduous tree: its hue shift (towards yellow; the share is
+## LookPreset.autumn_share()).
 const AUTUMN_HUE_MIN := 0.04
 const AUTUMN_HUE_MAX := 0.07
 
@@ -42,7 +42,7 @@ static func pick(tree: Dictionary) -> Dictionary:
 		species = tree["species"]
 	var variant := mini(int(_hash(p, k, 2) * TreeMeshes.VARIANTS), TreeMeshes.VARIANTS - 1)
 	var hue := (_hash(p, k, 3) * 2.0 - 1.0) * HUE_SHIFT
-	if not conifer and _hash(p, k, 7) < LookPreset.autumn_share(AUTUMN_SHARE):
+	if not conifer and _hash(p, k, 7) < LookPreset.autumn_share():
 		hue = lerpf(AUTUMN_HUE_MIN, AUTUMN_HUE_MAX, _hash(p, k, 8))
 	var custom := Color(
 		hue,

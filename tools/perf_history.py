@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reports, records and compares the frame suite of tools/perf.sh --suite (TASK-230, ADR 0036).
 
-  perf_history.py groups                       print "name|scenario|scale_preset" per group
+  perf_history.py groups                       print "name|scenario" per group
   perf_history.py report LOG... [--record] [--compare] [--mode warm|cold] [--commit X] [--history FILE]
 
 LOG is the output of one `tools/screenshot.sh` suite run (SUITE_ROW / SUITE_INFO / SUITE_NOTE lines,
@@ -123,12 +123,13 @@ def view_hashes(views_text):
 	hashes = {}
 	for group in json.loads(views_text)["groups"]:
 		for view in group["views"]:
-			# The map, preset and the view itself; the group's other views do not belong to it, nor
-			# does the view's budget (it judges the numbers, it does not change them).
+			# The map and the view itself; the group's other views do not belong to it, nor does the
+			# view's budget (it judges the numbers, it does not change them). "scale_preset" stays
+			# "true" (the only scale since TASK-268), so the hashes of the recorded rows still match.
 			definition = json.dumps(
 				{
 					"scenario": group.get("scenario", ""),
-					"scale_preset": group.get("scale_preset", ""),
+					"scale_preset": "true",
 					"view": {key: value for key, value in view.items() if key != "budget_ms"},
 				},
 				sort_keys=True,
@@ -352,7 +353,7 @@ def git_commit():
 def groups_text():
 	data = json.loads(VIEWS_PATH.read_text())
 	return "\n".join(
-		"%s|%s|%s" % (group["name"], group.get("scenario", ""), group.get("scale_preset", ""))
+		"%s|%s" % (group["name"], group.get("scenario", ""))
 		for group in data["groups"]
 	)
 

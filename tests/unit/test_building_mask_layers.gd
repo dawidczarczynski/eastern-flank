@@ -144,7 +144,6 @@ static func _plane_m(item: Dictionary) -> Vector2:
 
 
 func test_grass_keeps_off_the_buildings() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	LookPreset.apply(&"muted_summer")
 	var rules := Grass.make_rules(SEED, Shrub._flat)
 	var at := Grass.MEADOW_M.get_center()
@@ -178,7 +177,6 @@ func test_crops_near_and_far_keep_off_the_buildings() -> void:
 
 
 func test_tree_lines_keep_off_the_buildings() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var lines := TreeLines.new(SEED, Shrub._flat)
 	var at := Vector2(1000.0, 1000.0)
 	var runs: Array[PackedVector2Array] = []
@@ -198,7 +196,6 @@ func test_tree_lines_keep_off_the_buildings() -> void:
 
 
 func test_the_forest_keeps_off_the_buildings() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := Fixtures.plains_grid(3)
 	for c in grid.coords():
 		grid.set_terrain(c, Terrain.Type.FOREST)
@@ -209,12 +206,6 @@ func test_the_forest_keeps_off_the_buildings() -> void:
 
 
 func test_the_cpu_planners_keep_off_the_buildings() -> void:
-	var grid := Fixtures.plains_grid(5)
-	var surface := TerrainSurface.new(grid)
-	var grass := func() -> Array:
-		return GrassPlanner.plan_chunk(Vector2i.ZERO, grid, surface, SEED, 1.0)
-	var chunk_m := Vector2.ONE * GrassPlanner.CHUNK_SIZE * 0.5 * MapScale.metres_per_unit
-	_check_layer("grass planner", grass, _xz_m, chunk_m)
 	var forest := Fixtures.plains_grid(3)
 	for c in forest.coords():
 		forest.set_terrain(c, Terrain.Type.FOREST)

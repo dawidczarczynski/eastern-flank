@@ -9,7 +9,7 @@ var _styles := RoadStyles.load_default()
 
 
 func before_each() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+	pass
 
 
 func after_each() -> void:

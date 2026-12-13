@@ -42,3 +42,7 @@ The measured evidence (RX 580, HIGH, 1280×720, `SCREENSHOT_MEASURE_FRAMES=120`,
 - (−) Option A shows 3–4 models for one unit with one HP bar; players may expect each model to be targetable. The marker and the group count follow strength to keep this readable.
 - (−) Real-size work is spread over five tasks and the default look changes only at the end (TASK-138).
 - Movement speed (250 m in 0.8 s) and trajectories stay game conventions, unchanged.
+
+## Amendment (TASK-268, 2026-12-13): real scale only
+
+The human decided to remove the old battle scales. `VisualScale` has no preset table any more: its multipliers are always the real sizes computed from `MapScale` (recomputed when `metres_per_unit` changes), and every code path that served only `current` / `balanced` / `realistic` is gone – the CPU grass (`GrassField`, the planning half of `GrassPlanner`), the CPU shrubs and tree rows of `FoliageChunks`, the backdrop ring scatter and canopy (`MapBackdrop.build_canopy`), the board-scale backdrop heights and look, the tree LOD1 / LOD2 meshes and `foliage_solid.gdshader`, the board-scale leaf cards and grade, and the devtools / screenshot / perf-suite scale switches. The terrain shader keeps its `crop_true` / `grass_tone_on` uniforms as plain on/off switches (default off, set on by TerrainGround). The perf history hashes keep `"scale_preset": "true"` so earlier rows still compare.

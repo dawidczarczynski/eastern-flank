@@ -1,6 +1,6 @@
 class_name RingSurface
 extends TerrainSurface
-## The drawn surface of an authored map under the `true` VisualScale preset (TASK-204): the map's
+## The drawn surface of an authored map (TASK-204): the map's
 ## TerrainSurface inside, continued past the map's edge by a DEM field instead of dropping to 0, so
 ## the border is no raised step of hexes. The DEM field interpolates the tile elevations linearly
 ## between the three tile centres around a point (a triangulated DEM: no plateau, no hex outline),

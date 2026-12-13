@@ -8,12 +8,10 @@ const MAX_M2 := 15.0 * HA
 const PLAIN := ImportedMap.PARCEL_EDGE_PLAIN
 const HEDGE := ImportedMap.PARCEL_EDGE_HEDGE
 const SHARES := {&"wheat": 0.3, &"green": 0.2, &"stubble": 0.2, &"ploughed": 0.2, &"meadow": 0.1}
-## FieldParcels.bake digests (size, format, sha256 prefix) recorded before TASK-215b (the `true`
-## ones re-recorded by TASK-217d: the maize kind joins the crop mix).
-const DIGEST_GRID_BALANCED := "693 693 3 391f2caa200b37af"
+## FieldParcels.bake digests (size, format, sha256 prefix) recorded before TASK-215b (re-recorded
+## by TASK-217d: the maize kind joins the crop mix).
 const DIGEST_GRID_TRUE := "693 693 3 17344d4a76a8a25e"
 const DIGEST_SUWALKI_TRUE := "1987 1516 3 3691741590ae9eb0"
-const DIGEST_SUWALKI_BALANCED := "1987 1516 3 4bb4f74cb5a723d0"
 
 
 func after_each() -> void:
@@ -179,7 +177,6 @@ func test_neighbouring_parcels_get_distinct_crops() -> void:
 				{"rings": _rings(ring), "landuse": &"meadow" if (i + j) % 4 == 0 else &"farmland"}
 			)
 	var real := RealParcels.from_polygons(polygons, 5)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var map := FieldParcels.bake(
 		_plains_grid(), 1.0, Rect2(-1.0, -1.0, 7.0, 7.0), 5.0, {}, null, real
 	)
@@ -234,27 +231,20 @@ func test_terrain_shader_parcel_mask_matches_the_cover_look() -> void:
 	assert_true(shader.contains("PARCEL_EDGE_RANGE_M = %.1f;" % RealParcels.EDGE_RANGE_M))
 
 
-func test_bake_without_parcels_is_unchanged() -> void:
+func test_bake_without_parcels_is_deterministic() -> void:
 	var grid := Fixtures.plains_grid(6)
 	for c in grid.coords():
 		grid.set_terrain(c, Terrain.Type.FIELDS if (c.x + c.y) % 3 != 0 else Terrain.Type.PLAINS)
 	var rect := Rect2(-12.0, -12.0, 24.0, 24.0)
-	assert_eq(_digest(FieldParcels.bake(grid, 1.0, rect)), DIGEST_GRID_BALANCED)
 	var map := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
 	var look := CoverLook.make(LandCover.from_imported(map))
 	var suwalki := _suwalki_rect(map)
-	assert_eq(
-		_digest(FieldParcels.bake(grid, 1.0, suwalki, 5.0, {}, look)), DIGEST_SUWALKI_BALANCED
-	)
-	assert_eq(BattleCover.parcels_for_battle(null, "suwalki_battle", 1), null, "balanced: none")
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	assert_eq(_digest(FieldParcels.bake(grid, 1.0, rect)), DIGEST_GRID_TRUE)
 	assert_eq(_digest(FieldParcels.bake(grid, 1.0, suwalki, 5.0, {}, look)), DIGEST_SUWALKI_TRUE)
 	assert_eq(BattleCover.parcels_for_battle(null, "contact_battle", 1), null, "no polygons")
 
 
 func test_suwalki_parcels_have_distinct_neighbours_and_real_sizes() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var imported := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
 	var t0 := Time.get_ticks_usec()
 	var real := BattleCover.parcels_for_battle(null, "suwalki_battle", 1)

@@ -78,11 +78,6 @@ func _initialize() -> void:
 	# No simulated input: stray events from the real mouse/keyboard must not change the scene.
 	root.gui_disable_input = true
 	root.set_disable_input(true)
-	# Visual scale study (TASK-059): the preset must be active before the battle is built.
-	var scale_preset := OS.get_environment("SCREENSHOT_SCALE_PRESET")
-	if scale_preset != "":
-		DevTunables.true_size = scale_preset == "true"  # keeps _ready from re-applying true size
-		VisualScale.apply(StringName(scale_preset))
 	# Colour look study (TASK-071): likewise before the battle is built.
 	var look_preset := OS.get_environment("SCREENSHOT_LOOK")
 	if look_preset != "":
@@ -599,18 +594,16 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_FOCUS=<x>,<z>,<yaw degrees>,<distance> points the camera at a world point instead
 ## (ignored when SCREENSHOT_CAMERA is set).
 ## SCREENSHOT_SUITE=<group of tools/perf_views.json> times that group's views in one run and
-## prints SUITE_ROW lines (tools/perf.sh --suite; the map, scenario and scale preset come from
-## SCREENSHOT_SCENARIO / SCREENSHOT_SCALE_PRESET, set by perf.sh).
+## prints SUITE_ROW lines (tools/perf.sh --suite; the map and scenario come from
+## SCREENSHOT_SCENARIO, set by perf.sh).
 ## SCREENSHOT_STRESS=1 builds the frame suite's crowded battlefield (the stress view of
 ## tools/perf_views.json: camera and StressBattle) before the capture; it is planned on the
-## Suwalki map: SCREENSHOT_SCENARIO=suwalki_battle SCREENSHOT_SCALE_PRESET=true.
+## Suwalki map: SCREENSHOT_SCENARIO=suwalki_battle.
 ## SCREENSHOT_MEASURE_FRAMES=<N> times N frames after the warm-up (vsync off) and prints
 ## "Frame time: avg X ms, max Y ms over N frames" before the capture.
 ## SCREENSHOT_FOV=<degrees> narrows the camera's field of view (a tele close-up of effects that are
 ## tiny at the closest camera distance, e.g. salvo backblast; the default is the game's fov).
 ## SCREENSHOT_PITCH_OFFSET=<radians> adds a camera tilt offset (needs SCREENSHOT_CAMERA).
-## SCREENSHOT_SCALE_PRESET=<current|balanced|realistic|true> is applied in _initialize (`true`:
-## units, trees, scrub, rocks and grass at 1:1 of MapScale, TASK-110 study).
 ## SCREENSHOT_MIN_DISTANCE=<world units, 0.05-7> lets SCREENSHOT_CAMERA / SCREENSHOT_FOCUS go
 ## closer than the game's zoom limit (CameraMath.MIN_DISTANCE, 25 m = 0.173 since TASK-267;
 ## only values below it have an effect),
@@ -644,7 +637,7 @@ func _fail(message: String, exit_code: int) -> void:
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that
 ## view of tools/perf_views.json (group of SCREENSHOT_SCENARIO first) and lets it settle; pan:<name>
 ## does the same, then pans sideways and captures mid-move (temporal AA ghosting). E.g. with
-## EF_AA=taa SCREENSHOT_SCENARIO=suwalki_battle SCREENSHOT_SCALE_PRESET=true
+## EF_AA=taa SCREENSHOT_SCENARIO=suwalki_battle
 ## SCREENSHOT_SHOTS=view:overview,view:mid,view:shore,view:in_forest,pan:mid.
 ## zoom:<x>;<z>;<yaw>;<from>;<to>;<frames>;<captures> (TASK-245, <out>_zoom_<k>.png) zooms
 ## from one camera distance to another over that many frames and captures mid-move (_zoom_shot).

@@ -6,7 +6,6 @@ const Fixtures := preload("res://tests/fixtures.gd")
 func after_each() -> void:
 	DevTunables.deactivate()
 	DevTunables.quality_choice = DevTunables.QualityChoice.AUTO
-	DevTunables.true_size = true
 	DevTunables.look_name = LookPreset.DEFAULT_PRESET
 	DevTunables.grid_on = true
 	DevTunables.fps_overlay = false
@@ -18,7 +17,6 @@ func after_each() -> void:
 func test_defaults_are_todays_behaviour() -> void:
 	DevTunables.activate()
 	assert_eq(DevTunables.quality_override(), -1)
-	assert_eq(DevTunables.scale_preset(), VisualScale.TRUE_PRESET, "true size is on by default")
 	assert_eq(DevTunables.look_preset(), LookPreset.DEFAULT_PRESET)
 	assert_true(DevTunables.grid_enabled())
 	assert_false(DevTunables.fps_overlay)
@@ -37,7 +35,6 @@ func test_overrides_count_only_while_active() -> void:
 	assert_eq(DevTunables.camera_min_distance(), CameraMath.MIN_DISTANCE)
 	DevTunables.activate()
 	assert_eq(DevTunables.quality_override(), GraphicsQuality.Level.LOW)
-	assert_eq(DevTunables.scale_preset(), VisualScale.TRUE_PRESET)
 	assert_eq(DevTunables.look_preset(), &"overcast")
 	assert_false(DevTunables.grid_enabled())
 
@@ -58,15 +55,19 @@ func test_unlocking_the_camera_halves_the_minimum_and_doubles_the_maximum() -> v
 	assert_eq(CameraMath.zoom(CameraMath.MIN_DISTANCE, -50.0), CameraMath.MIN_DISTANCE)
 
 
-func test_leaving_restores_the_default_scale_and_look() -> void:
+func test_leaving_restores_the_default_look() -> void:
 	DevTunables.look_name = &"overcast"
 	DevTunables.activate()
-	assert_true(VisualScale.is_true_size())
+	assert_eq(LookPreset.sun(), _sun_of(&"overcast"))
 	DevTunables.deactivate()
-	assert_true(VisualScale.is_true_size(), "true size stays on outside the arena")
-	DevTunables.true_size = false
+	assert_eq(LookPreset.sun(), _sun_of(LookPreset.DEFAULT_PRESET), "back outside the arena")
+
+
+func _sun_of(look: StringName) -> Dictionary:
+	LookPreset.apply(look)
+	var values := LookPreset.sun()
 	DevTunables.apply_look()
-	assert_false(VisualScale.is_true_size(), "the devtools switch turns it off")
+	return values
 
 
 func test_fps_text_shows_frames_and_frame_time() -> void:

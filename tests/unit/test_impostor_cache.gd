@@ -50,7 +50,6 @@ func test_missing_or_truncated_file_is_a_miss() -> void:
 
 
 func test_key_follows_the_look_and_is_stable() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var key := TreeImpostors._cache_key("look a")
 	assert_eq(TreeImpostors._cache_key("look a"), key)
 	assert_true(TreeImpostors._cache_key("look b") != key)
@@ -61,7 +60,6 @@ func test_key_follows_the_look_and_is_stable() -> void:
 func test_fresh_bake_equals_cached_bake_where_rendering_works() -> void:
 	if not TreeImpostors._can_render():
 		return
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var size := Vector2i(
 		TreeImpostors.CELL.x * TreeImpostors.VIEWS,
 		TreeImpostors.CELL.y * TreeImpostors.SPECIES.size() * TreeMeshes.VARIANTS

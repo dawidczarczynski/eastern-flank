@@ -3,8 +3,8 @@ extends RefCounted
 ## The ground the GPU-placed forest stands on (ForestField, ADR 0027): the drawn heights as an RF
 ## image of `cells` + 1 vertices `TerrainLattice.STEP` apart from `origin` (the impostor shader's
 ## and the full-tree compute pass's `heights`) and the same ground as a Callable(x, z) -> float for
-## the GDScript reference (ForestFill). Over the playable mesh it is the TerrainLattice; under the
-## `true` preset (TASK-204) it extends over the tree band of the backdrop ring with the ring's one
+## the GDScript reference (ForestFill). Over the playable mesh it is the TerrainLattice; it
+## extends (TASK-204) over the tree band of the backdrop ring with the ring's one
 ## height raster (BackdropMesh.mesh_height_at), so the ring trees stand on the drawn ring.
 
 var origin := Vector2.ZERO

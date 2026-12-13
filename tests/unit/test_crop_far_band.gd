@@ -11,7 +11,6 @@ static var _target := Vector2.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_view = MapView.new()
 	_view._ready()
 	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
@@ -140,7 +139,6 @@ func test_the_band_reference_appends_only_within_the_band() -> void:
 ## TASK-251: the band is HIGH only, and needs a RenderingDevice (a compute pass): headless no band,
 ## no node, no chunk layer and no error; no level registers a chunk layer (no CPU plan).
 func test_the_band_is_high_only_and_absent_without_a_gpu() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	for level: int in [GraphicsQuality.Level.LOW, GraphicsQuality.Level.HIGH]:
 		var features := GraphicsQuality.features(level)
 		assert_eq(bool(features["gpu_crops_far"]), level == GraphicsQuality.Level.HIGH)

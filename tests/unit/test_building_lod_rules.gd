@@ -19,13 +19,9 @@ func test_the_mesh_cache_drops_the_least_recently_used() -> void:
 	assert_eq(BuildingMeshes.CACHE_ENTRIES, 20000)
 
 
-func test_buildings_are_drawn_in_the_true_preset_only() -> void:
+func test_buildings_are_drawn_on_a_map_with_buildings() -> void:
 	var grid := HexGrid.new()
 	grid.set_buildings_source(func() -> BuildingGeometry: return BuildingGeometry.new())
-	for preset: StringName in [&"balanced", &"current"]:
-		VisualScale.apply(preset)
-		assert_false(BuildingField.active(grid), "no layer in %s" % preset)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
-	assert_true(BuildingField.active(grid), "a map with buildings in `true`")
+	assert_true(BuildingField.active(grid), "a map with buildings")
 	assert_false(BuildingField.active(HexGrid.new()), "a generated map draws none")
 	assert_false(BuildingField.active(null))

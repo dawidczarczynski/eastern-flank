@@ -81,10 +81,7 @@ const CAMERA_MAX_FACTOR := 2.0  # ... and the maximum doubled
 static var active := false
 
 static var quality_choice := QualityChoice.AUTO
-## True size is the normal look of the game (rivers, forests, units at real scale); the devtools
-## page can switch it off.
-static var true_size := true
-## Debug run: the devtools page's scale / look switches also apply to normal battles.
+## Debug run: the devtools page's look switch also applies to normal battles.
 static var battle_overrides := false
 static var look_name: StringName = LookPreset.DEFAULT_PRESET
 static var grid_on := true
@@ -109,13 +106,6 @@ static func quality_override() -> int:
 	return -1
 
 
-## VisualScale preset to show: true size unless the devtools switch is off.
-static func scale_preset() -> StringName:
-	if true_size:
-		return VisualScale.TRUE_PRESET
-	return VisualScale.DEFAULT_PRESET
-
-
 ## LookPreset the arena should show (the default one outside the arena).
 static func look_preset() -> StringName:
 	return look_name if (active or battle_overrides) else LookPreset.DEFAULT_PRESET
@@ -137,9 +127,8 @@ static func camera_max_distance() -> float:
 	return CameraMath.MAX_DISTANCE
 
 
-## Puts the stored scale and look into the global presets (arena enter and every live change).
+## Puts the stored look into the global preset (arena enter and every live change).
 static func apply_look() -> void:
-	VisualScale.apply(scale_preset())
 	LookPreset.apply(look_preset())
 
 
@@ -199,14 +188,14 @@ static func slow_motion() -> float:
 static func activate() -> void:
 	active = true
 	Engine.time_scale = _slow_motion
-	if true_size or look_name != LookPreset.DEFAULT_PRESET:
+	if look_name != LookPreset.DEFAULT_PRESET:
 		apply_look()
 
 
 ## The arena leaves: overrides are ignored again and time runs at normal speed (the values
 ## themselves are remembered for the session).
 static func deactivate() -> void:
-	var changed := true_size or look_name != LookPreset.DEFAULT_PRESET
+	var changed := look_name != LookPreset.DEFAULT_PRESET
 	active = false
 	Engine.time_scale = 1.0
 	if changed:

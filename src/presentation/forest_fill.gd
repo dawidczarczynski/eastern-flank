@@ -94,7 +94,7 @@ func _init(
 	_clearing = MapScale.to_units(float(d["forest_clearing_m"]))
 	_conifer_shares = _cumulative(TreeSpecies.CONIFERS)
 	_deciduous_shares = _cumulative(TreeSpecies.DECIDUOUS)
-	_autumn = LookPreset.autumn_share(TreeSpecies.AUTUMN_SHARE)
+	_autumn = LookPreset.autumn_share()
 	if stand_mask == null:
 		var made := source if source != null else HexForestMaskSource.new(_clearing)
 		stand_mask = stand_mask_of(made.build(grid, fill_area, MASK_PER_UNIT))

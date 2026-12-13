@@ -135,11 +135,7 @@ func test_triangle_budgets() -> void:
 			var tris := TreeMeshes.triangle_count(TreeMeshes.lod0(species, variant))
 			assert_true(tris <= 400, "%s %d LOD0 %d" % [species, variant, tris])
 			total += tris
-		var average := total / 3.0
-		var lod1 := TreeMeshes.triangle_count(TreeMeshes.lod1(species))
-		assert_true(lod1 <= 250, "%s LOD1 %d" % [species, lod1])
-		assert_true(lod1 <= 0.6 * average, "%s LOD1 %d vs LOD0 avg %f" % [species, lod1, average])
-		print("  %s: LOD0 avg %.0f, LOD1 %d triangles" % [species, average, lod1])
+		print("  %s: LOD0 avg %.0f triangles" % [species, total / 3.0])
 
 
 ## The lite mesh (TASK-248, the forest's middle distance): a coarser bark, every other leaf card
@@ -206,36 +202,9 @@ static func _leaf_area(arrays: Array) -> float:
 	return total
 
 
-func test_lod1_has_bark_and_crown_parts_in_one_surface() -> void:
-	for species in SPECIES:
-		var mesh := TreeMeshes.lod1(species)
-		assert_eq(mesh.get_surface_count(), 1)
-		for c: Color in _arrays(mesh, TreeMeshes.PART_BARK)[Mesh.ARRAY_COLOR]:
-			assert_eq(c.b, 0.0)
-			break
-		for c: Color in _arrays(mesh, TreeMeshes.PART_LEAVES)[Mesh.ARRAY_COLOR]:
-			assert_eq(c.b, 1.0)
-			break
-
-
-func test_lod2_is_a_coarser_lod1() -> void:
-	for species in SPECIES:
-		var lod1 := TreeMeshes.triangle_count(TreeMeshes.lod1(species))
-		var lod2 := TreeMeshes.triangle_count(TreeMeshes.lod2(species))
-		assert_true(lod2 < lod1, "%s LOD2 %d < LOD1 %d" % [species, lod2, lod1])
-		assert_true(lod2 <= 70, "%s LOD2 %d" % [species, lod2])
-		var a := TreeMeshes.lod1(species).get_aabb()
-		var b := TreeMeshes.lod2(species).get_aabb()
-		assert_true(absf(a.size.y - b.size.y) < 0.2 * a.size.y, "%s same height" % species)
-	var first := TreeMeshes.lod2(&"oak")
-	assert_true(first == TreeMeshes.lod2(&"oak"), "cached")
-
-
 func test_meshes_are_cached() -> void:
 	var first := TreeMeshes.lod0(&"oak", 1)
 	assert_true(first == TreeMeshes.lod0(&"oak", 1))
-	var simple := TreeMeshes.lod1(&"pine")
-	assert_true(simple == TreeMeshes.lod1(&"pine"))
 
 
 ## Small bare twigs on the trunk below the crown (deciduous trees and pines; not spruce, scrub):

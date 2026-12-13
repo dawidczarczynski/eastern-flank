@@ -136,7 +136,7 @@ static func build(
 	return instance
 
 
-## The road ribbon of a map with real road polylines on the `true` preset (RoadRibbons): the same
+## The road ribbon of a map with real road polylines (RoadRibbons): the same
 ## one `Roads` node and material approach, with the extra per-vertex data in UV / CUSTOM0 /
 ## CUSTOM1 and the per-class lift added to the drape.
 static func _build_real_roads(

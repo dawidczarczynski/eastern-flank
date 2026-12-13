@@ -18,8 +18,7 @@ extends RefCounted
 ## Usage: var map := FieldParcels.bake(grid, hex_size, rect_units); map.kind_at(x, z)
 
 ## Parcel kinds, the values of the baked image's red channel. CROPS names them in this order.
-## RAPE (TASK-200) comes last so the values of the older kinds, and the `balanced` look with a
-## rape share of 0, stay as they were.
+## RAPE (TASK-200) comes last so the values of the older kinds stay as they were.
 enum Kind { NONE, WHEAT, MAIZE, POTATO, GREEN, STUBBLE, PLOUGHED, MEADOW, BALK, RAPE }
 ## Names of the kinds (LookPreset.fields() "crops" keys; BALK has its own entry).
 const CROPS: Array[StringName] = [
@@ -115,7 +114,7 @@ static func crop_of(key: int, shares: Dictionary = {}) -> int:
 
 
 ## The crop of a parcel dictionary (parcel_at / parcels_of_block): crop_of(key), or with the
-## look's distinct_neighbours rule (TASK-200, `true` preset) the neighbour-aware assignment.
+## look's distinct_neighbours rule (TASK-200) the neighbour-aware assignment.
 static func crop_for(parcel: Dictionary, shares: Dictionary = {}) -> int:
 	if not distinct_neighbours():
 		return crop_of(parcel["key"], shares)
@@ -123,7 +122,7 @@ static func crop_for(parcel: Dictionary, shares: Dictionary = {}) -> int:
 	return crops[parcel["strip"]][parcel["part"]]
 
 
-## Whether the active look gives neighbouring parcels different crops (`true` preset).
+## Whether the active look gives neighbouring parcels different crops.
 static func distinct_neighbours() -> bool:
 	return bool(LookPreset.fields().get("distinct_neighbours", false))
 
@@ -238,7 +237,7 @@ static func parcels_of_block(bx: int, bz: int) -> Array:
 
 ## Bakes the farmland of `grid` (hex size `hex_size`) over `rect_units` (world units) into a
 ## ParcelMap, or returns null when the grid has no FIELDS tile (then the terrain shader stays
-## off). `shares` as in kind(). `real` (TASK-215b, the `true` look of a map with parcel polygons)
+## off). `shares` as in kind(). `real` (TASK-215b, a map with parcel polygons)
 ## paints the real parcels over the strips (RealParcels.paint: the image becomes RGB8); without
 ## it the result is exactly what it was before.
 static func bake(

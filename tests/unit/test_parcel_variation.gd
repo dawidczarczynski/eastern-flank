@@ -119,7 +119,6 @@ func test_the_include_carries_the_reference_constants() -> void:
 
 
 func test_the_terrain_and_the_crops_get_the_catalog_values() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var material := ShaderMaterial.new()
 	material.shader = TerrainGround.SHADER
 	TerrainGround.set_parcels(material, _fields_map())
@@ -146,7 +145,6 @@ func test_the_terrain_and_the_crops_get_the_catalog_values() -> void:
 
 
 func test_neighbouring_suwalki_parcels_differ_in_shift() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var imported := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
 	var real := BattleCover.parcels_for_battle(null, "suwalki_battle", 1)
 	assert_true(real != null)

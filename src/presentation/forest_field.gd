@@ -1,7 +1,7 @@
 # gdlint: disable=max-public-methods
 class_name ForestField
 extends Node3D
-## The dense real-scale forest (TASK-135, ADR 0026; only under the `true` VisualScale preset): the
+## The dense real-scale forest (TASK-135, ADR 0026): the
 ## ForestFill trees (with ScatterPlanner's planned trees ~2 000 per forest hex), drawn two ways:
 ##
 ## - The full 3D trees (TASK-221, ADR 0027 amendment 2): ForestFullTrees. A compute pass derives

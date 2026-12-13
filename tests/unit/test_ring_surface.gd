@@ -165,15 +165,10 @@ func test_types_fall_back_to_the_border_copy_beyond_the_raster() -> void:
 	cells.fill(LandCover.Kind.FOREST)
 	var look := CoverLook.make(LandCover.from_cells(cells, 2, 2, Vector2(-0.5, -0.5), 1.0))
 	var types := BackdropTypes.new(grid, 1.0, Vector2(-6.0, -6.0), Vector2(0.25, 0.25), look)
-	var continuous := BackdropTypes.new(grid, 1.0, Vector2(-6.0, -6.0), Vector2(0.25, 0.25), look)
-	continuous.continuous = true
 	assert_eq(types.shares_at(-9.0, 0.0, 0, 12), types.border_shares(0, 12), "outside: border")
 	assert_eq(types.shares_at(0.2, 0.2, 0, 12), {Terrain.Type.FOREST: 1.0}, "inside: raster")
-	# The fade of the balanced ring is unchanged; the continuous one keeps the map's look.
-	var faded := types.backdrop_vertex(-9.0, 0.0, 0.4, 1.0, 0.5, 0, 12)
+	# The ring keeps the map's look.
 	var layers := TerrainSplat.LAYER_COUNT
-	var t := TerrainNoise.smooth(0.0, MapView.BACKDROP_FADE, 0.5)
-	assert_almost_eq(faded[layers], lerpf(MapView.OFF_MAP_VALUE, MapView.BACKDROP_VALUE, t), 1e-6)
-	var kept := continuous.backdrop_vertex(-9.0, 0.0, 0.4, 1.0, 0.5, 0, 12)
+	var kept := types.backdrop_vertex(-9.0, 0.0, 0.4, 1.0, 0.5, 0, 12)
 	assert_eq(kept[layers], MapView.TRUE_BACKDROP_VALUE)
 	assert_eq(kept[layers + 1], MapView.TRUE_BACKDROP_SATURATION)

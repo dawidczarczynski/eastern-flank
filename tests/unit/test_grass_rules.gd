@@ -76,7 +76,6 @@ static var _rules: GrassRules
 
 func before_all() -> void:
 	MapScale.reset()
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	LookPreset.apply(&"muted_summer")
 	_rules = make_rules(SEED, Shrub._flat)
 
@@ -293,7 +292,7 @@ func test_kinds_and_heights_follow_the_old_ranges() -> void:
 		lo >= GrassPlanner.SCALE_MIN and hi <= GrassPlanner.SCALE_MIN + GrassPlanner.SCALE_RANGE
 	)
 	# Real size: 0.3 - 1.5 m tall under the `true` preset (the old near grass' range).
-	var card_m := GrassField.CARD_HEIGHT * VisualScale.grass_scale() * MapScale.metres_per_unit
+	var card_m := GpuGrassField.CARD_HEIGHT * VisualScale.grass_scale() * MapScale.metres_per_unit
 	assert_true(
 		card_m * lo >= 0.3 and card_m * hi * float(meadow["reed_height"]) <= 1.5 * 1.35,
 		"%.2f m card" % card_m

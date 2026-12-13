@@ -1,6 +1,5 @@
-// Body of the tree shaders (TASK-060): foliage.gdshader (LOD0: bark + alpha-scissor leaf cards) and
-// foliage_solid.gdshader (LOD1 / LOD2: bark + a closed solid crown, #define SOLID_CROWN, fully
-// opaque). One material per species and LOD on the one surface of a TreeMeshes mesh (bark and
+// Body of the tree shaders (TASK-060): foliage.gdshader (LOD0: bark + alpha-scissor leaf cards).
+// One material per species on the one surface of a TreeMeshes mesh (bark and
 // leaves merged, TASK-108 performance). Vertex colour b = 1 marks leaves, 0 the bark; r is the
 // baked ambient occlusion, g the per-card flutter phase. The card texture is a neutral grey: the
 // hue is the species leaf colour shifted by the per-instance variation (INSTANCE_CUSTOM: r hue
@@ -28,8 +27,6 @@ uniform vec2 bark_tiling = vec2(1.0, 0.6);
 uniform float bark_contrast = 2.6;
 // Birch bark: light with dark horizontal marks.
 uniform bool birch_bark = false;
-// Solid crowns (foliage_solid.gdshader, LOD1 / LOD2): the albedo is the cards' mean luminance.
-uniform float solid_luminance = 0.8;
 // Model-space reference height (TreeMeshes.TREE_HEIGHT): the sway grows with y / tree_height.
 uniform float tree_height = 0.3;
 uniform float backlight_strength = 0.35;
@@ -37,8 +34,7 @@ uniform float backlight_strength = 0.35;
 // and the flutter of the leaf cards. The grass keeps the full wind.
 uniform float tree_wind_scale = 0.4;
 // Wind only moves trees near the camera: full strength up to wind_distance - wind_fade, none from
-// wind_distance on (the sway is a fraction of a tile, invisible from afar). The solid crowns skip
-// it altogether.
+// wind_distance on (the sway is a fraction of a tile, invisible from afar).
 uniform float wind_distance = 24.0;
 uniform float wind_fade = 8.0;
 // LOD switch per tree (TreeField): the tree is drawn from a distance inside lod_in (begin, end:
@@ -155,14 +151,12 @@ void vertex() {
 	// The viewport's camera also in the shadow passes (CAMERA_POSITION_WORLD is the light there).
 	float camera_distance = distance(origin, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	float h = clamp(VERTEX.y / tree_height, 0.0, 1.2);
-#ifndef SOLID_CROWN
 	float wind_mask = clamp((wind_distance - camera_distance) / wind_fade, 0.0, 1.0);
 	if (wind_mask > 0.0) {
 		vec3 offset = wind_offset(origin, h, INSTANCE_CUSTOM.a * 6.2831853);
 		offset += wind_flutter(origin, COLOR.g + INSTANCE_CUSTOM.a) * leaf;
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * offset * (wind_mask * tree_wind_scale);
 	}
-#endif
 	float lod_from = mix(lod_in.x, lod_in.y, INSTANCE_CUSTOM.a);
 	float lod_to = min(mix(lod_out.x, lod_out.y, INSTANCE_CUSTOM.a), lod_cap);
 	if (camera_distance < lod_from || camera_distance >= lod_to) {
@@ -195,18 +189,6 @@ vec3 bark_albedo(vec2 uv) {
 }
 
 void fragment() {
-#ifdef SOLID_CROWN
-	// Opaque: no ALPHA anywhere, so the mesh stays in the opaque pass (depth prepass, early z,
-	// no alpha-tested shadow pass).
-	if (leaf > 0.5) {
-		ALBEDO = tint * solid_luminance * ao;
-		ROUGHNESS = 0.85;
-		BACKLIGHT = tint * backlight_strength * ao;
-	} else {
-		ALBEDO = bark_albedo(UV) * ao;
-		ROUGHNESS = 0.95;
-	}
-#else
 	// The bent normals hold for both faces of a card (no flip on back faces).
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	if (leaf > 0.5) {
@@ -235,7 +217,6 @@ void fragment() {
 			lessThan(encoded, vec3(0.04045))
 		);
 	}
-#endif
 #endif
 #ifndef IMPOSTOR_BAKE
 	ALBEDO *= cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);

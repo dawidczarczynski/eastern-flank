@@ -190,12 +190,6 @@ func test_a_burn_reaches_chunks_built_after_it() -> void:
 	view.free()
 
 
-func test_the_backdrop_reads_only_border_heights() -> void:
-	var view := _make(Fixtures.plains_grid(3), {"grass_density": 0.0, "foliage": false})
-	assert_eq(view.terrain().lattice.block_count(), 0, "no fine block computed by the build")
-	view.free()
-
-
 ## TASK-072b skips the noises for the types that ignore them: uses_noise must tell the truth.
 func test_types_without_noise_give_the_same_weights_for_any_noise() -> void:
 	for terrain: int in [-1] + Terrain.Type.values():

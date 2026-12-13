@@ -1,12 +1,12 @@
 class_name RoadFurnitureField
 extends Node3D
-## The road furniture of the `true` preset (TASK-218a, ADR 0042): a ChunkLayer ("furniture")
+## The road furniture of the real scale (TASK-218a, ADR 0042): a ChunkLayer ("furniture")
 ## whose chunk plan (worker thread) is RoadFurniturePlanner's stretches of the roads in the
 ## chunk, packed per kind into a small float texture (RoadFurnitureTexture), and whose chunk is
 ## one MultiMeshInstance3D per kind with identity instances and no data - road_furniture.gdshader
 ## derives every item from its index. Roads are ribbons, so the layer scales with road length,
 ## not map area; per chunk and kind one draw, no shadows, a visibility range per kind (rules).
-## Only built on the `true` preset for a map with real roads (`active`): otherwise nothing
+## Only built for a map with real roads (`active`): otherwise nothing
 ## exists, the ribbon looks as before.
 
 const LAYER := &"furniture"
@@ -48,7 +48,7 @@ var _threads := true
 var _warm_ups: Array[MultiMeshInstance3D] = []
 
 
-## Whether `grid` gets road furniture: the `true` preset and real road polylines.
+## Whether `grid` gets road furniture: real road polylines.
 static func active(grid: HexGrid) -> bool:
 	return RoadRibbons.active(grid)
 

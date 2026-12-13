@@ -33,4 +33,4 @@ static func color_of(overlay: ShaderMaterial) -> Color:
 ## camera pitch (CameraMath.PITCH_CLOSE; a player tilt towards the horizon can let grass poke
 ## through slightly): the vertical gain of pulling by d along the ray is d * sin(pitch).
 static func depth_pull() -> float:
-	return GrassField.max_clump_height() / sin(CameraMath.PITCH_CLOSE)
+	return GpuGrassField.max_clump_height() / sin(CameraMath.PITCH_CLOSE)

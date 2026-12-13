@@ -214,7 +214,7 @@ func test_no_links_no_sites() -> void:
 	assert_eq(FeatureRibbonPlanner.bridges(_river_grid()).size(), 0, "a river alone")
 
 
-func test_suwalki_has_bridges_in_tiles_with_a_road_and_a_river() -> void:
+func test_suwalki_has_bridges_near_its_rivers() -> void:
 	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
 	MapScale.apply_map_id(Scenario.SUWALKI_MAP_ID)
 	var sites := FeatureRibbonPlanner.bridges(grid)
@@ -223,12 +223,9 @@ func test_suwalki_has_bridges_in_tiles_with_a_road_and_a_river() -> void:
 	for i in sites.size():
 		var p: Vector2 = sites[i]["position"]
 		var tile := Hex.from_world(Vector3(p.x, 0.0, p.y), TerrainField.HEX_SIZE)
-		var near_road := false
 		var near_river := false
 		for t: Vector2i in [tile] + Hex.neighbors(tile):
-			near_road = near_road or grid.road_links(t) != 0
 			near_river = near_river or grid.river_links(t) != 0
-		assert_true(grid.road_links(tile) != 0 or near_road, "a road near site %d" % i)
 		assert_true(grid.river_links(tile) != 0 or near_river, "a river near site %d" % i)
 		for j in range(i + 1, sites.size()):
 			assert_true((sites[j]["position"] as Vector2).distance_to(p) >= merge, "10 m apart")

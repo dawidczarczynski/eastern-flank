@@ -174,7 +174,7 @@ func setup(
 	var near_radius := minf(lite_from, cap) * (1.0 + band)
 	for s in species.size():
 		var data: Dictionary = species_data[s]
-		var material := TreeField.new_material(species[s], TreeField.Lod.NEAR)
+		var material := TreeField.new_material(species[s])
 		material.shader = SHADER_TREE
 		# The compute pass decides the range (tree by tree, by the impostor's own band).
 		material.set_shader_parameter(&"lod_in", TreeField.NO_LOD_IN)

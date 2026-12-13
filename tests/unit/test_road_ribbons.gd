@@ -11,7 +11,7 @@ var _styles := RoadStyles.load_default()
 
 
 func before_each() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+	pass
 
 
 func after_each() -> void:
@@ -59,41 +59,25 @@ func _near(actual: float, expected: float, eps := 1e-3) -> bool:
 	return absf(actual - expected) < eps
 
 
-func test_active_only_on_true_with_road_runs() -> void:
+func test_active_only_with_road_runs() -> void:
 	var grid := _grid([_straight(3)])
 	assert_true(RoadRibbons.active(grid))
-	VisualScale.reset()
-	assert_false(RoadRibbons.active(grid), "balanced keeps the hex ribbon")
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	assert_false(RoadRibbons.active(Fixtures.plains_grid(2)), "no roads")
 	var empty := Fixtures.plains_grid(2)
 	empty.set_roads(RoadGeometry.new())
 	assert_false(RoadRibbons.active(empty), "an empty geometry")
 
 
-func test_balanced_and_maps_without_roads_keep_the_hex_ribbon_byte_for_byte() -> void:
+func test_maps_without_roads_keep_the_hex_ribbon_byte_for_byte() -> void:
 	var plain := Fixtures.plains_grid(3)
 	for a in [Vector2i(-1, 0), Vector2i(0, 0)]:
 		plain.set_road_links(a, plain.road_links(a) | 1)
 		plain.set_road_links(a + Vector2i.RIGHT, plain.road_links(a + Vector2i.RIGHT) | (1 << 3))
-	var with_roads := Fixtures.plains_grid(3)
-	for c in plain.coords():
-		with_roads.set_road_links(c, plain.road_links(c))
-	with_roads.set_roads(_roads([_straight(2)]))
 	var before := FeatureRibbonPlanner.mesh(plain, KIND_ROAD)
-	# Balanced: the roads are ignored.
-	VisualScale.reset()
-	var balanced := FeatureRibbonPlanner.mesh(with_roads, KIND_ROAD)
-	assert_eq(balanced["points"], before["points"])
-	assert_eq(balanced["indices"], before["indices"])
-	assert_eq(balanced["across"], before["across"])
-	# True on a map without roads.
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var no_roads := FeatureRibbonPlanner.mesh(plain, KIND_ROAD)
 	assert_eq(no_roads["points"], before["points"])
 	assert_eq(no_roads["indices"], before["indices"])
 	var node := FeatureRibbons.build(plain, KIND_ROAD, _flat_drape)
-	VisualScale.reset()
 	var node_before := FeatureRibbons.build(plain, KIND_ROAD, _flat_drape)
 	var a := (node.mesh as ArrayMesh).surface_get_arrays(0)
 	var b := (node_before.mesh as ArrayMesh).surface_get_arrays(0)
@@ -103,21 +87,17 @@ func test_balanced_and_maps_without_roads_keep_the_hex_ribbon_byte_for_byte() ->
 	node_before.free()
 
 
-func test_edge_lines_bit_only_on_the_true_preset_and_only_for_the_rule_classes() -> void:
+func test_edge_lines_bit_only_for_the_rule_classes() -> void:
 	var edge := RoadRibbons.EDGE_LINES_BIT
 	var primary := _roads([_straight(3, {"class": 2})])
 	var track := _roads([_straight(3, {"class": 5})])
 	var grid := Fixtures.plains_grid(3)
 	grid.set_roads(primary)
 	var code := int((RoadRibbons.mesh(grid)["custom1"] as PackedFloat32Array)[2])
-	assert_true(code & edge != 0, "class 2 gets edge lines on the true preset")
+	assert_true(code & edge != 0, "class 2 gets edge lines")
 	grid.set_roads(track)
 	code = int((RoadRibbons.mesh(grid)["custom1"] as PackedFloat32Array)[2])
 	assert_true(code & edge == 0, "a track gets none")
-	VisualScale.reset()
-	grid.set_roads(primary)
-	code = int((RoadRibbons.mesh(grid)["custom1"] as PackedFloat32Array)[2])
-	assert_true(code & edge == 0, "balanced: ribbon codes are the old ones")
 
 
 func _flat_drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:

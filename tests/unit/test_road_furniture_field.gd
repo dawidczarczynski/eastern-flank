@@ -6,7 +6,7 @@ const Fixtures := preload("res://tests/fixtures.gd")
 
 
 func before_each() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+	pass
 
 
 func after_each() -> void:
@@ -121,12 +121,9 @@ func test_the_reference_hash_has_fixed_values_the_shader_twin_must_reproduce() -
 	assert_true(absf(RoadFurnitureItems.item_s(slice, 7, 12345, salt) - 286.82507) < 1.0e-3)
 
 
-func test_field_exists_only_on_the_true_preset_with_roads() -> void:
+func test_field_exists_only_with_roads() -> void:
 	var grid := _grid()
 	assert_true(RoadFurnitureField.active(grid))
-	VisualScale.reset()
-	assert_false(RoadFurnitureField.active(grid), "balanced: no furniture")
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	assert_false(RoadFurnitureField.active(Fixtures.plains_grid(2)), "no roads")
 	var field := RoadFurnitureField.new()
 	assert_false(

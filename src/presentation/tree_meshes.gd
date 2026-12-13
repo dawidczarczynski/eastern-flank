@@ -1,19 +1,19 @@
 class_name TreeMeshes
 extends RefCounted
 ## Pure procedural tree geometry (TASK-060). Every species (TreeSpecies: pine, spruce, birch,
-## oak, alder) has VARIANTS detailed LOD0 meshes and one simple LOD1 mesh, cached like
+## oak, alder) has VARIANTS detailed LOD0 meshes (and their `lite` cut), cached like
 ## FoliageMeshes and fully deterministic from (species, variant) (a seeded generator, never
 ## GameState.rng). Base at y = 0, model space as the old foliage (crown top ~0.25-0.33 before the
 ## instance scale, VisualScale.tree_scale()).
 ##
-## Both LODs are one ArrayMesh with ONE surface (one draw per MultiMesh and pass; foliage.gdshader
+## A mesh is one ArrayMesh with ONE surface (one draw per MultiMesh and pass; foliage.gdshader
 ## tells the parts apart by vertex colour b), bark vertices and triangles first, then the leaves
 ## (`part_arrays` slices them apart again):
 ## - PART_BARK: the trunk, a tapered lathe closed by a cap inside the crown, plus tapered branch
 ##   rods (deciduous: into the crown lobes, pine: short upper branches). UV: u around, v along the
 ##   height.
-## - PART_LEAVES: LOD0 = alpha-scissor leaf / needle cards (4 vertices per card in corner order, 2
-##   triangles), LOD1 = the lobed crown / cone stack as a closed solid.
+## - PART_LEAVES: alpha-scissor leaf / needle cards (4 vertices per card in corner order, 2
+##   triangles).
 ## Normals of the crown are bent: from the crown centre outwards, so crowns light as volumes.
 ## Vertex colours: r = ambient occlusion (darker inside and lower), g = per-card flutter phase in
 ## [0, 1), b = 1 on leaves and 0 on bark (foliage.gdshader reads all three).
@@ -26,18 +26,6 @@ const TREE_HEIGHT := 0.3
 const TRUNK_SIDES := 7
 const TRUNK_SEGMENTS := 3
 const BRANCH_SIDES := 4
-const LOD1_TRUNK_SIDES := 5
-const LOD1_LOBE_SUBDIVISIONS := 1
-## Scrub (shrub, undergrowth) is small: its LOD1 lobes are plain jittered icosahedra (~60
-## triangles instead of 155 – as many as its LOD0); thousands of them stand on a large map.
-const SCRUB_LOD1_LOBE_SUBDIVISIONS := 0
-const LOD1_JITTER := 0.25
-const LOD1_CONE_SIDES := 8
-## LOD2 (`lod2`, the distant trees): the LOD1 shape with coarser lobes, cones and trunk – a tree
-## there is ~10-15 px tall and the bent crown normals keep the shading the same.
-const LOD2_LOBE_SUBDIVISIONS := 0
-const LOD2_CONE_SIDES := 5
-const LOD2_TRUNK_SIDES := 3
 const SEED_BASE := 6007
 ## The middle-distance mesh (`lite`, TASK-248): every LITE_CARD_STRIDE-th leaf card, each
 ## LITE_CARD_SCALE x as large (sqrt(stride): the same leaf area).
@@ -128,7 +116,6 @@ const PINE := {
 
 static var _cache: Dictionary = {}
 static var _shapes: Dictionary = {}
-static var _unit_spheres: Dictionary = {}
 
 
 static func species() -> Array[StringName]:
@@ -204,22 +191,6 @@ static func build_lite(mesh: ArrayMesh) -> ArrayMesh:
 	return _commit(bark, leaves)
 
 
-## The cached simple mesh (bark + solid crown) of a species.
-static func lod1(species_id: StringName) -> ArrayMesh:
-	var key := "%s_lod1" % species_id
-	if not _cache.has(key):
-		_cache[key] = build_lod1(species_id)
-	return _cache[key]
-
-
-## The cached distant mesh of a species (a coarser LOD1).
-static func lod2(species_id: StringName) -> ArrayMesh:
-	var key := "%s_lod2" % species_id
-	if not _cache.has(key):
-		_cache[key] = build_lod1(species_id, true)
-	return _cache[key]
-
-
 ## {crown_center: Vector3, trunk_top: Vector3 (centre of the trunk cap), cards: int} of a LOD0
 ## mesh (the values the builder used).
 static func shape(species_id: StringName, variant: int) -> Dictionary:
@@ -288,69 +259,6 @@ static func build(species_id: StringName, variant: int, lite := false) -> ArrayM
 	if not lite:
 		_shapes["%s%d" % [species_id, variant]] = result
 	return _commit(bark, leaves)
-
-
-## Uncached LOD1 builder: the crown shape of variant 0 as a lobed solid / cone stack; `coarse`
-## builds LOD2.
-static func build_lod1(species_id: StringName, coarse := false) -> ArrayMesh:
-	var shape0 := shape(species_id, 0)
-	var bark := Surface.new()
-	var crown := Surface.new()
-	var top: Vector3 = shape0["trunk_top"]
-	_add_trunk(
-		bark,
-		top.y * 0.92,
-		shape0["trunk_radius"],
-		shape0["trunk_radius"] * 0.5,
-		Vector3.ZERO,
-		LOD2_TRUNK_SIDES if coarse else LOD1_TRUNK_SIDES,
-		1,
-		false
-	)
-	var center: Vector3 = shape0["crown_center"]
-	var cone_sides := LOD2_CONE_SIDES if coarse else LOD1_CONE_SIDES
-	if species_id == &"spruce":
-		var bottom: float = SPRUCE["skirt_bottom"]
-		var height: float = SPRUCE["height"]
-		var radius: float = shape0["skirt_radius"]
-		for i in 4:
-			var base := lerpf(bottom, height * 0.62, i / 3.0)
-			var r := radius * (1.0 - 0.21 * i)
-			var apex := base + (height - bottom) * (0.4 - 0.03 * i)
-			_add_cone(crown, Vector3(0, base, 0), r, apex - base, center, i, cone_sides)
-	elif species_id == &"pine":
-		var lo: Vector3 = shape0["crown_min"]
-		var hi: Vector3 = shape0["crown_max"]
-		var half := (hi - lo) * 0.5
-		var r := maxf(half.x, half.z) * 0.95
-		_add_cone(
-			crown, Vector3(center.x, lo.y + 0.01, center.z), r, half.y * 1.1, center, 0, cone_sides
-		)
-		_add_cone(
-			crown,
-			Vector3(center.x, lo.y + half.y * 0.9, center.z),
-			r * 0.75,
-			half.y * 1.0,
-			center,
-			1,
-			cone_sides
-		)
-	else:
-		var lo: Vector3 = shape0["crown_min"]
-		var hi: Vector3 = shape0["crown_max"]
-		var e := (hi - lo) * 0.5 * 0.82
-		var lobes: Array[Array] = [
-			[center + Vector3(0, -0.2 * e.y, 0), Vector3(e.x, 0.7 * e.y, e.z)],
-			[center + Vector3(0.28 * e.x, 0.32 * e.y, 0.12 * e.z), e * 0.66],
-			[center + Vector3(-0.26 * e.x, 0.36 * e.y, -0.18 * e.z), e * 0.62],
-		]
-		var subdivisions := LOD1_LOBE_SUBDIVISIONS
-		if coarse:
-			subdivisions = LOD2_LOBE_SUBDIVISIONS
-		elif SCRUB.has(species_id):
-			subdivisions = SCRUB_LOD1_LOBE_SUBDIVISIONS
-		_add_lobes(crown, lobes, center, subdivisions)
-	return _commit(bark, crown)
 
 
 ## One surface: the bark, then the leaves (indices shifted); the split points are kept as meta
@@ -876,93 +784,3 @@ static func _bounds(points: PackedVector3Array) -> Array[Vector3]:
 		lo = lo.min(p)
 		hi = hi.max(p)
 	return [lo, hi]
-
-
-## LOD1: closed cone (side triangles only, the base is never seen from the camera).
-static func _add_cone(
-	s: Surface,
-	base: Vector3,
-	radius: float,
-	height: float,
-	crown_center: Vector3,
-	salt: int,
-	sides: int = LOD1_CONE_SIDES
-) -> void:
-	var apex_p := base + Vector3(0, height, 0)
-	var ring: Array[int] = []
-	for i in sides:
-		var a := TAU * (i + 0.5 * salt) / sides
-		var f := 1.0 + (FoliageMeshes.hash3(i, salt, 3.0) - 0.5) * 0.3
-		var p := base + Vector3(cos(a), 0.0, sin(a)) * radius * f
-		ring.append(_crown_vertex(s, p, crown_center, 0.4))
-	var apex := _crown_vertex(s, apex_p, crown_center, 0.4)
-	for i in sides:
-		var a := ring[i]
-		var b := ring[(i + 1) % sides]
-		var mid := (s.vertices[a] + s.vertices[b]) * 0.5 - base
-		s.tri(a, b, apex, Vector3(mid.x, radius * 0.5, mid.z))
-
-
-## LOD1: jittered icosphere lobes; triangles inside another lobe are dropped (never visible).
-static func _add_lobes(
-	s: Surface, lobes: Array[Array], crown_center: Vector3, subdivisions: int
-) -> void:
-	var sphere := _unit_sphere(subdivisions)
-	for li in lobes.size():
-		var c: Vector3 = lobes[li][0]
-		var e: Vector3 = lobes[li][1]
-		for i in range(0, sphere.size(), 3):
-			var pts: Array[Vector3] = []
-			for k in 3:
-				var u := sphere[i + k]
-				var f := (
-					1.0
-					+ (
-						(FoliageMeshes.hash3(u.x * 9.0 + li, u.y * 9.0, u.z * 9.0) - 0.5)
-						* LOD1_JITTER
-					)
-				)
-				pts.append(c + Vector3(u.x * e.x, u.y * e.y, u.z * e.z) * f)
-			var mid := (pts[0] + pts[1] + pts[2]) / 3.0
-			# Coarse lobes have big triangles: dropping one whose midpoint is hidden would open a
-			# see-through hole, so they only drop triangles hidden at all three corners.
-			if subdivisions >= 1 and _inside_other(mid, lobes, li):
-				continue
-			if (
-				subdivisions < 1
-				and _inside_other(pts[0], lobes, li)
-				and _inside_other(pts[1], lobes, li)
-				and _inside_other(pts[2], lobes, li)
-			):
-				continue
-			var ids: Array[int] = []
-			for p in pts:
-				ids.append(_crown_vertex(s, p, crown_center, 0.85))
-			s.tri(ids[0], ids[1], ids[2], mid - c)
-
-
-static func _inside_other(p: Vector3, lobes: Array[Array], skip: int) -> bool:
-	for li in lobes.size():
-		if li == skip:
-			continue
-		var c: Vector3 = lobes[li][0]
-		var e: Vector3 = lobes[li][1]
-		var d := p - c
-		var q := Vector3(d.x / e.x, d.y / e.y, d.z / e.z)
-		if q.length() < 0.9:
-			return true
-	return false
-
-
-static func _crown_vertex(s: Surface, p: Vector3, crown_center: Vector3, y_scale: float) -> int:
-	var d := p - crown_center
-	var n := Vector3(d.x, d.y * y_scale + 0.01, d.z)
-	var ao := 0.5 + 0.5 * _smooth(0.05, 0.28, p.y)
-	return s.add(p, n, Color(ao, 0.0, 1.0), Vector2(0.5, 0.5))
-
-
-## Unit icosphere as a flat list of triangle vertices (shared with FoliageMeshes' construction).
-static func _unit_sphere(subdivisions: int) -> PackedVector3Array:
-	if not _unit_spheres.has(subdivisions):
-		_unit_spheres[subdivisions] = FoliageMeshes._unit_sphere(subdivisions)
-	return _unit_spheres[subdivisions]

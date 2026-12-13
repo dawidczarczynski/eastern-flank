@@ -111,9 +111,9 @@ func salvo_fx() -> SalvoFxPool:
 	return _salvo_fx
 
 
-## Length, height and width of the model in real metres (without the game's model scale).
+## Length, height and width of the model in real metres (the model is drawn at real size).
 func model_size_m() -> Vector3:
-	return _bounds.size / VisualScale.unit_model_scale() * UnitModels.METERS_PER_UNIT
+	return _bounds.size * MapScale.metres_per_unit
 
 
 ## The animations this model offers (CatalogAnimations.for_model), in button order.

@@ -2,7 +2,7 @@ class_name VegetationRanges
 extends RefCounted
 ## Distances and densities of real-scale vegetation (TASK-135, ADR 0026), pure and static: the
 ## metre values of LookPreset.vegetation() turned into world units through MapScale, so they hold
-## at any map scale. Only the `true` VisualScale preset uses them.
+## at any map scale.
 ##
 ## A tree is drawn as a full 3D tree (TreeMeshes LOD0) up to its full range, as an impostor
 ## (TreeImpostors) up to its impostor range and, on a forest tile, beyond that by the canopy shell
@@ -66,7 +66,7 @@ static func band(distance: float, v: Dictionary = {}) -> Vector2:
 	return Vector2(distance * (1.0 - share), distance * (1.0 + share))
 
 
-## Real height (m) of a species under the `true` preset (VisualScale.TRUE_HEIGHTS_M; unknown
+## Real height (m) of a species (VisualScale.TRUE_HEIGHTS_M; unknown
 ## species: the mixed-forest mean).
 static func species_height_m(species: StringName) -> float:
 	return VisualScale.TRUE_HEIGHTS_M.get(species, VisualScale.TRUE_HEIGHTS_M[&"tree"])

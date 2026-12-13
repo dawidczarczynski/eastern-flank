@@ -2,7 +2,7 @@ class_name BurntGround
 extends RefCounted
 ## Scorched ground around a wreck: the planted scatter (bushes, trees, undergrowth, twigs) inside
 ## the circle disappears, rocks stay but turn dark and sooty. Works on the built MultiMeshes of a
-## MapView in place; grass and flowers are handled by GrassField.add_clearing().
+## MapView in place; the GPU grass reads the damage field's burnt ground.
 
 const SOOT_COLOR := Color("#2a2622")
 const HIDDEN_SCALE := 0.0001
@@ -59,9 +59,4 @@ static func burn_instances(nodes: Array, center: Vector2, radius: float) -> void
 static func _is_excluded(instance: MultiMeshInstance3D) -> bool:
 	if instance.name.begins_with("Backdrop") or instance.get_meta(&"backdrop", false):
 		return true
-	var ancestor := instance.get_parent()
-	while ancestor != null:
-		if ancestor is GrassField:
-			return true
-		ancestor = ancestor.get_parent()
 	return false

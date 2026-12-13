@@ -59,26 +59,6 @@ func test_without_parcels_the_plan_is_unchanged() -> void:
 	)
 
 
-func test_grass_and_flowers_stay_off_crop_parcels() -> void:
-	var surface := TerrainSurface.new(_grid)
-	var counted := 0
-	for cx in range(-4, 4):
-		for cz in range(-4, 4):
-			var chunk := Vector2i(cx, cz)
-			for g: Dictionary in GrassPlanner.plan_chunk(
-				chunk, _grid, surface, SEED, 1.0, {}, _parcels
-			):
-				var p: Vector3 = g["position"]
-				assert_false(_parcels.blocks_tall_grass(p.x, p.z), "grass on a crop parcel")
-				counted += 1
-			for f: Dictionary in GrassPlanner.plan_flowers(
-				chunk, _grid, surface, SEED, 1.0, {}, _parcels
-			):
-				var p: Vector3 = f["position"]
-				assert_false(_parcels.blocks_tall_grass(p.x, p.z), "flower on a crop parcel")
-	assert_true(counted > 0)
-
-
 func test_hedges_sit_on_balks_and_are_deterministic() -> void:
 	var surface := TerrainSurface.new(_grid)
 	var hedges := ScatterPlanner.plan_hedges(_grid, surface, _parcels)

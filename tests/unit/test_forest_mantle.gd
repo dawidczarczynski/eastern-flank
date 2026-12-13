@@ -28,7 +28,6 @@ static func _half_forest_mask() -> Image:
 
 
 static func _fill() -> ForestFill:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := Fixtures.plains_grid(3)
 	return ForestFill.new(grid, _flat, SEED, AREA, null, {}, null, _half_forest_mask())
 
@@ -106,18 +105,6 @@ func test_the_mantle_stays_off_the_interior_and_outside_its_rect() -> void:
 	assert_eq(fill.mantle_weight(Vector2(EDGE_X - 0.01, 3.0)), 0.0, "outside the rect")
 
 
-func test_balanced_has_no_mantle_and_draws_as_before() -> void:
-	VisualScale.apply(VisualScale.DEFAULT_PRESET)
-	var grid := Fixtures.plains_grid(3)
-	var fill := ForestFill.new(grid, _flat, SEED, AREA, null, {}, null, _half_forest_mask())
-	assert_true(ForestMantle.settings(LookPreset.vegetation()).is_empty())
-	assert_true(fill.mantle_cover() == null)
-	assert_eq(fill.mantle_weight(Vector2(EDGE_X - 0.01, 3.0)), 0.0)
-	var vectors := fill.mantle_vectors()
-	for v in vectors:
-		assert_eq(v, Vector4.ZERO, "the shaders see the mantle off")
-
-
 func test_the_shader_twin_carries_the_constants() -> void:
 	var text := FileAccess.get_file_as_string(INCLUDE)
 	assert_true(text.contains("const float MANTLE_SOLID = %s;" % str(ForestMantle.SOLID)))
@@ -132,7 +119,6 @@ func test_the_shader_twin_carries_the_constants() -> void:
 
 
 func test_the_cover_of_a_straight_edge_reads_half_on_the_edge() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var cover := ForestMantle.cover_of(_half_forest_mask())
 	var per_unit := ForestFill.MASK_PER_UNIT / float(ForestMantle.COVER_BLOCK)
 	var half := 0.5 * float(ForestMantle.COVER_BLOCK) / ForestFill.MASK_PER_UNIT

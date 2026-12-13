@@ -405,7 +405,7 @@ func _sync_editor() -> void:
 	_ambush_check.set_pressed_no_signal(unit.ambush)
 
 
-## Quality, scale and look changed: re-reads the switches and rebuilds the map and the unit views
+## Quality or look changed: re-reads the switches and rebuilds the map and the unit views
 ## in place (placed units, their HP and the camera stay). Selection is dropped.
 func rebuild_view() -> void:
 	DevTunables.apply_look()
@@ -441,11 +441,6 @@ func _apply_switches() -> void:
 
 func _on_quality_picked(index: int) -> void:
 	DevTunables.quality_choice = index as DevTunables.QualityChoice
-	rebuild_view()
-
-
-func _on_scale_picked(index: int) -> void:
-	DevTunables.true_size = index == 1
 	rebuild_view()
 
 
@@ -733,17 +728,10 @@ func _add_check(parent: Control, label: String, handler: Callable) -> CheckBox:
 	return check
 
 
-## The "View" section body: quality, unit scale, look, grid, FPS overlay, camera limits.
+## The "View" section body: quality, look, grid, FPS overlay, camera limits.
 func _build_view_switches(inner: VBoxContainer) -> void:
 	_add_picker(
 		inner, "Quality", ["Auto", "LOW", "HIGH"], DevTunables.quality_choice, _on_quality_picked
-	)
-	_add_picker(
-		inner,
-		"Scale",
-		["Current", "True size"],
-		1 if DevTunables.true_size else 0,
-		_on_scale_picked
 	)
 	var looks: Array = LookPreset.PRESETS.keys()
 	var names: Array = []

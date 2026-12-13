@@ -1,6 +1,6 @@
 class_name ForestMantle
 extends RefCounted
-## The ragged, lighter mantle of a forest edge (TASK-253c; `true` VisualScale preset only).
+## The ragged, lighter mantle of a forest edge (TASK-253c).
 ##
 ## The outer band of a forest (LookPreset `mantle_band_m`, ~12 m) is not one dark wall: its inner
 ## boundary wanders by +- `mantle_jitter_m` along the edge (a value noise), and the trees in it
@@ -25,11 +25,11 @@ const SOLID := 0.998
 const NOISE_SALT := 0x4D41
 
 
-## The mantle values of `v` (LookPreset.vegetation()) in world units, {} when there is none: any
-## preset but `true`. Keys: band, jitter, soft, wavelength, value, hue, scale, conifer_cut, birch,
+## The mantle values of `v` (LookPreset.vegetation()) in world units, {} when there is none (no
+## mantle band). Keys: band, jitter, soft, wavelength, value, hue, scale, conifer_cut, birch,
 ## half_box (the depth a solid cover stands for), margin.
 static func settings(v: Dictionary) -> Dictionary:
-	if not VisualScale.is_true_size() or float(v.get("mantle_band_m", 0.0)) <= 0.0:
+	if float(v.get("mantle_band_m", 0.0)) <= 0.0:
 		return {}
 	return {
 		"band": MapScale.to_units(float(v["mantle_band_m"])),

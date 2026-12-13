@@ -1,6 +1,6 @@
 class_name RealScaleVegetation
 extends RefCounted
-## MapView's real-scale vegetation (TASK-135, ADR 0026; `true` VisualScale preset only): the dense
+## MapView's real-scale vegetation (TASK-135, ADR 0026): the dense
 ## forest (ForestField: GPU-placed full trees around the camera and impostors around the camera
 ## target, the ForestShell canopy beyond), the GPU-placed shrubs and near grass (ShrubField,
 ## GpuGrassField) and
@@ -89,7 +89,7 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	chunks.budget_usec = CAMERA_CHUNK_BUDGET_USEC
 	_main = main
 	_on.clear()
-	_active = VisualScale.is_true_size()
+	_active = true
 	camera_position = Vector3.INF
 	_view_planes = PackedVector4Array()
 	_view_frames = COMPACTED_REFRESH_FRAMES

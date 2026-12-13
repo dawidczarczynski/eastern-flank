@@ -1,9 +1,10 @@
 class_name CropLook
 extends RefCounted
-## The `true` farmland look of TASK-200 as GDScript twins of what assets/shaders/terrain.gdshader
-## does per pixel (tested in tests/unit/test_crop_look.gd): the crop colour tinted towards the
-## satellite colour layer, the row strength by camera distance, the headland strip. All distances in
-## metres, values from LookPreset.fields(); colours linear unless noted.
+## The real-scale farmland look of TASK-200 as GDScript twins of what
+## assets/shaders/terrain.gdshader does per pixel (tested in tests/unit/test_crop_look.gd): the crop
+## colour tinted towards the satellite colour layer, the row strength by camera distance, the
+## headland strip. All distances in metres, values from LookPreset.fields(); colours linear unless
+## noted.
 ## The per-parcel variation of TASK-250b (assets/shaders/parcel_variation.gdshaderinc, tested in
 ## tests/unit/test_parcel_variation.gd) uses the same 32-bit integer hash as the shader, values from
 ## the CropCatalog: tone / saturation shift, soil patches, tramlines, headland and entrance gaps.

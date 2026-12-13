@@ -67,7 +67,6 @@ func _positions(list: Array) -> Dictionary:
 
 
 func test_osm_trees_stand_at_their_positions() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.PLAINS, 4)
 	var m := MapScale.metres_per_unit
 	var points := PackedVector2Array(
@@ -85,7 +84,6 @@ func test_osm_trees_stand_at_their_positions() -> void:
 
 
 func test_tree_rows_are_dense_along_the_polyline() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var line := PackedVector2Array([Vector2(0, 0), Vector2(300, 40), Vector2(500, 200)])
 	var positions := TreeFeatures.row_positions(line, 3)
 	assert_true(positions.size() > 40, "a 500 m row has many trees: %d" % positions.size())
@@ -191,7 +189,6 @@ func test_roadside_positions_of_an_area_are_a_subset_of_the_whole() -> void:
 
 
 func test_solitary_trees_are_few_and_stand_near_an_edge() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.FIELDS, 5)
 	var parcels := FieldParcels.bake(grid, 1.0, Rect2(-12.0, -12.0, 24.0, 24.0))
 	var trees := _plan(grid, Rect2(-9, -9, 18, 18), parcels)
@@ -214,7 +211,6 @@ func test_solitary_trees_are_few_and_stand_near_an_edge() -> void:
 
 
 func test_copses_have_5_to_30_trees_and_at_most_one_per_hex() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.MARSH, 6)
 	var trees := _plan(grid, Rect2(-12, -12, 24, 24))
 	var per_hex := {}
@@ -229,7 +225,6 @@ func test_copses_have_5_to_30_trees_and_at_most_one_per_hex() -> void:
 
 
 func test_nothing_stands_in_forest_on_water_or_on_a_road() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.HILLS, 6)
 	for c in grid.coords():
 		if c.x == 2:
@@ -255,7 +250,6 @@ func test_nothing_stands_in_forest_on_water_or_on_a_road() -> void:
 
 
 func test_roadside_lines_follow_a_grid_road() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.FIELDS, 6)
 	for q in range(-5, 6):
 		grid.set_road_links(Vector2i(q, 0), 0b001001)
@@ -277,16 +271,7 @@ func test_roadside_lines_follow_a_grid_road() -> void:
 # --- the whole plan ----------------------------------------------------------------------------
 
 
-func test_other_presets_plan_nothing() -> void:
-	var grid := _grid(Terrain.Type.HILLS, 4)
-	var features := TreeFeatureSet.make(PackedVector2Array([Vector2(10, 10)]), [], [], [])
-	for preset in [&"balanced", &"current"]:
-		VisualScale.apply(preset)
-		assert_eq(_plan(grid, Rect2(-8, -8, 16, 16), null, features).size(), 0, str(preset))
-
-
 func test_the_plan_is_deterministic_and_chunks_add_up_to_the_whole() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.HILLS, 6)
 	for c in grid.coords():
 		if c.y == 3:
@@ -313,7 +298,6 @@ func test_the_plan_is_deterministic_and_chunks_add_up_to_the_whole() -> void:
 
 
 func test_trees_stand_on_the_ground_and_have_the_scatter_format() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.HILLS, 4)
 	var surface := TerrainSurface.new(grid)
 	var trees := TreeFeatures.plan(grid, surface, SEED, Rect2(-8, -8, 16, 16), null, null, null)
@@ -328,7 +312,6 @@ func test_trees_stand_on_the_ground_and_have_the_scatter_format() -> void:
 
 
 func test_the_added_trees_grow_the_open_plan_by_at_most_a_fifth() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _grid(Terrain.Type.FIELDS, 8)
 	for c in grid.coords():
 		if (c.x + 2 * c.y) % 5 == 0:
@@ -368,15 +351,10 @@ func test_the_foliage_chunks_plan_the_osm_trees_on_the_true_preset_only() -> voi
 	)
 	chunks.tree_features = features
 	var m := MapScale.metres_per_unit
-	var counts: Array[int] = []
-	for preset in [&"balanced", VisualScale.TRUE_PRESET]:
-		VisualScale.apply(preset)
-		var found := 0
-		for tree: Dictionary in chunks._plan_source(Vector2i.ZERO)["map"]["trees"]:
-			var p: Vector3 = tree["position"]
-			if Vector2(p.x, p.z).distance_to(Vector2(30, 40) / m) * m <= 0.5:
-				found += 1
-		counts.append(found)
+	var found := 0
+	for tree: Dictionary in chunks._plan_source(Vector2i.ZERO)["trees"]:
+		var p: Vector3 = tree["position"]
+		if Vector2(p.x, p.z).distance_to(Vector2(30, 40) / m) * m <= 0.5:
+			found += 1
 	field.free()
-	assert_eq(counts[0], 0, "balanced: no OSM tree")
-	assert_eq(counts[1], 1, "true: the OSM tree")
+	assert_eq(found, 1, "the OSM tree")

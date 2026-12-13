@@ -1,19 +1,14 @@
 class_name MapBackdrop
 extends RefCounted
-## The non-playable scenery ring around MapView's playable mesh (TASK-052): the ground mesh
-## (BackdropMesh, BackdropTypes), and how forest stands on it.
-##
-## - `balanced` and the other presets: heights from BackdropHeights, the muted backdrop look,
-##   CPU-planned ring scatter (the virtual tiles of `scatter_tiles`) and BackdropCanopy beyond it.
-## - `true` (TASK-204, `continuous`): one ring height raster from the drawn surface continued past
-##   the map (`ring_height`: RingSurface's real DEM, else the border tiles plus true_noise), the
-##   map's own look, the ground split into eight sector meshes for culling; the ring trees are the
-##   GPU forest over the tree band (`forest_band`, ForestGround) and its canopy is ForestShell over
-##   the ring sectors (`build_shell`). No CPU ring scatter.
+## The non-playable scenery ring around MapView's playable mesh (TASK-052, TASK-204): the ground
+## mesh (BackdropMesh, BackdropTypes), and how forest stands on it. One ring height raster from the
+## drawn surface continued past the map (`ring_height`: RingSurface's real DEM, else the border
+## tiles plus true_noise), the map's own look, the ground split into eight sector meshes for
+## culling; the ring trees are the GPU forest over the tree band (`forest_band`, ForestGround) and
+## its canopy is ForestShell over the ring sectors (`build_shell`).
 
 var mesh: BackdropMesh
 var types: BackdropTypes
-var continuous := false
 
 var _grid: HexGrid
 var _hex_size := 1.0
@@ -23,14 +18,13 @@ var _threads := true
 
 
 ## The ring of `grid` around the lattice (the playable mesh, `lattice`), its ground looking as
-## `look`; `surface` the drawn surface (the `true` ring heights).
+## `look`; `surface` the drawn surface (the ring heights).
 func _init(
 	grid: HexGrid,
 	hex_size: float,
 	lattice: TerrainLattice,
 	surface: TerrainSurface,
 	look: CoverLook,
-	is_continuous: bool,
 	threads: bool
 ) -> void:
 	_grid = grid
@@ -38,17 +32,15 @@ func _init(
 	_surface = surface
 	_inner = lattice.rect()
 	_threads = threads
-	continuous = is_continuous
 	var step := Vector2.ONE * TerrainLattice.STEP
 	types = BackdropTypes.new(grid, hex_size, lattice.origin, step, look)
-	types.continuous = continuous
 	mesh = BackdropMesh.new(
 		_inner,
 		lattice.cells,
 		lattice.height,
 		MapView.BACKDROP_WIDTH,
 		MapView.DETAIL_TILE,
-		ring_height if continuous else Callable(),
+		ring_height,
 		threads
 	)
 	# The vertex callbacks run on the worker threads: fill the shares they read first.
@@ -56,12 +48,9 @@ func _init(
 		types.border_shares(key.x, key.y)
 
 
-## The ring's ground with `material` (the terrain's): one mesh "Backdrop", or under the `true`
-## preset a "Backdrop" node with the eight sector meshes.
+## The ring's ground with `material` (the terrain's): a "Backdrop" node with the eight sector
+## meshes.
 func build_ground(material: ShaderMaterial) -> Node3D:
-	if not continuous:
-		var whole := mesh.build_mesh(types.backdrop_vertex, TerrainGround.add_surface, _threads)
-		return _ground_instance(whole, "Backdrop", material)
 	var root := Node3D.new()
 	root.name = "Backdrop"
 	var meshes := mesh.build_sector_meshes(
@@ -95,16 +84,14 @@ func ring_height(x: float, z: float, distance: float) -> float:
 	return h
 
 
-## The tree band (TASK-204): the rectangle the GPU forest covers under the `true` preset. The
+## The tree band (TASK-204): the rectangle the GPU forest covers. The
 ## camera target is clamped CameraRig.CLAMP_MARGIN *inside* the map's hexes (CameraMath.
 ## clamp_target), and the playable mesh `inner` reaches MapView.EXTENT beyond them, so the band is
 ## `inner` grown by reach - CLAMP_MARGIN - EXTENT (whole RING_STEPs, clipped to the ring): no tree
 ## beyond it is ever within its range of a clamped target. The reach is the largest impostor band
 ## end on a level with the backdrop scatter (HIGH), the full-tree band end on the others
-## (design rule 9; LOW builds no forest today). Empty outside `true`.
+## (design rule 9; LOW builds no forest today).
 static func forest_band(inner: Rect2, quality: Dictionary) -> Rect2:
-	if not VisualScale.is_true_size():
-		return Rect2()
 	return inner.grow(band_grow(quality))
 
 
@@ -191,52 +178,3 @@ func build_shell(
 		root.free()
 		return null
 	return root
-
-
-## Distant forest shell over the backdrop lattice (not under `true`): the forest share of the
-## nearest border tiles (the same samples as the backdrop ground) faded in with the distance from
-## the playable mesh, drawn by canopy.gdshader as crowns.
-func build_canopy(satellite: SatelliteColour) -> MeshInstance3D:
-	var lift := VisualScale.tree_scale() * BackdropCanopy.HEIGHT
-	var canopy_mesh := mesh.build_mesh(
-		types.canopy_vertex, BackdropCanopy.add_surface.bind(lift), _threads
-	)
-	var canopy := BackdropCanopy.material()
-	SatelliteColour.apply(canopy, satellite)
-	canopy_mesh.surface_set_material(0, canopy)
-	var instance := MeshInstance3D.new()
-	instance.name = "BackdropCanopy"
-	instance.mesh = canopy_mesh
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return instance
-
-
-## The virtual tiles of the backdrop scatter (FoliageChunks, not under `true`): a tile ring around
-## the map that copies the nearest map tile's terrain, as far as the backdrop scatter reaches (plus
-## a margin for the edge plants, which look at the neighbours).
-func scatter_tiles() -> HexGrid:
-	var ring := HexGrid.new()
-	var outer := mesh.outer_rect().intersection(
-		_inner.grow(MapView.BACKDROP_SCATTER_REACH + ScatterPlanner.TILE_REACH + 2.0 * _hex_size)
-	)
-	for c in ScatterPlanner.coords_near(_all_tiles_grid(outer), outer):
-		var w := Hex.to_world(c, _hex_size)
-		var p := Vector2(w.x, w.z)
-		if _grid.has_tile(c) or _inner.has_point(p):
-			continue
-		var border := BackdropHeights.nearest_border_point(_inner, p.x, p.y)
-		ring.set_terrain(c, types.ring_type(p, border) as Terrain.Type)
-	return ring
-
-
-## A grid with a tile on every hex centre of `rect` (to enumerate the hexes there).
-func _all_tiles_grid(rect: Rect2) -> HexGrid:
-	var all := HexGrid.new()
-	var r0 := floori(rect.position.y / (1.5 * _hex_size))
-	var r1 := ceili(rect.end.y / (1.5 * _hex_size))
-	for r in range(r0, r1 + 1):
-		var q0 := floori(rect.position.x / (Hex.SQRT3 * _hex_size) - r / 2.0)
-		var q1 := ceili(rect.end.x / (Hex.SQRT3 * _hex_size) - r / 2.0)
-		for q in range(q0, q1 + 1):
-			all.set_terrain(Vector2i(q, r), Terrain.Type.PLAINS)
-	return all

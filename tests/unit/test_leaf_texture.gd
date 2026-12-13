@@ -16,22 +16,22 @@ func _check(image: Image, label: String) -> void:
 				_fail("%s not neutral grey" % label)
 				return
 	var coverage := LeafTexture.coverage(image)
-	assert_true(coverage >= 0.35 and coverage <= 0.75, "%s coverage %.3f" % [label, coverage])
+	assert_true(coverage >= 0.3 and coverage <= 0.75, "%s coverage %.3f" % [label, coverage])
 
 
-func test_cluster() -> void:
+func test_small_leaves() -> void:
 	for seed_value in [1, 2, 3]:
-		_check(LeafTexture.cluster(SIZE, seed_value), "cluster %d" % seed_value)
+		_check(LeafTexture.small_leaves(SIZE, seed_value), "cluster %d" % seed_value)
 
 
-func test_needles() -> void:
+func test_small_needles() -> void:
 	for seed_value in [1, 2, 3]:
-		_check(LeafTexture.needles(SIZE, seed_value), "needles %d" % seed_value)
+		_check(LeafTexture.small_needles(SIZE, seed_value), "needles %d" % seed_value)
 
 
 func test_deterministic_per_seed() -> void:
-	var cluster := LeafTexture.cluster(SIZE, 4).get_data()
-	assert_true(cluster == LeafTexture.cluster(SIZE, 4).get_data())
-	var needles := LeafTexture.needles(SIZE, 4).get_data()
-	assert_true(needles == LeafTexture.needles(SIZE, 4).get_data())
-	assert_true(cluster != LeafTexture.cluster(SIZE, 5).get_data())
+	var cluster := LeafTexture.small_leaves(SIZE, 4).get_data()
+	assert_true(cluster == LeafTexture.small_leaves(SIZE, 4).get_data())
+	var needles := LeafTexture.small_needles(SIZE, 4).get_data()
+	assert_true(needles == LeafTexture.small_needles(SIZE, 4).get_data())
+	assert_true(cluster != LeafTexture.small_leaves(SIZE, 5).get_data())

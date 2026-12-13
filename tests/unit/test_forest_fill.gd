@@ -48,7 +48,6 @@ func test_the_cell_hash_is_fixed_uint32_arithmetic() -> void:
 
 
 func test_the_tree_of_a_cell_is_fixed() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var fill := ForestFill.new(_forest(3), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
 	# cell: [point, species, variant, scale, conifer]
 	var expected := {
@@ -116,7 +115,6 @@ func test_the_shader_include_carries_the_same_constants() -> void:
 
 
 func test_the_cells_of_adjacent_chunks_partition_the_grid() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var fill := ForestFill.new(_forest(3), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
 	var seen := {}
 	for cx in range(-2, 2):
@@ -138,7 +136,6 @@ func test_the_cells_of_adjacent_chunks_partition_the_grid() -> void:
 
 
 func test_the_keep_off_mask_holds_roads_off() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _forest(3)
 	# A road from (-1, 0) through (0, 0) to (1, 0) (directions 0 and 3).
 	grid.set_road_links(Vector2i(-1, 0), 0b000001)
@@ -194,7 +191,6 @@ func test_the_hex_mask_source_fills_forest_tiles_at_the_requested_resolution() -
 	assert_eq(fine.get_size(), Vector2i(512, 512))
 	# The fill reads the merged mask (at MASK_PER_UNIT): no tree farther off the forest tile than a
 	# mask texel, none in its clearing.
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var fill := ForestFill.new(grid, _flat, SEED, area)
 	var trees := fill.plan_rect(area)
 	assert_true(trees.size() > 500, "%d trees" % trees.size())

@@ -1,7 +1,7 @@
 class_name GrassRules
 extends RefCounted
-## Where the near grass of the real-scale countryside grows (TASK-217b, ADR 0033; `true`
-## VisualScale preset only): the GDScript reference of the GPU-placed grass layer (GpuGrassField,
+## Where the near grass of the real-scale countryside grows (TASK-217b, ADR 0033): the
+## GDScript reference of the GPU-placed grass layer (GpuGrassField,
 ## assets/shaders/grass_rules.gdshaderinc). A jittered grid of `grass_cell_m` cells (metres,
 ## LookPreset.vegetation(), converted with MapScale) lies over the map; every cell holds at most
 ## one clump, a pure function of (seed, cell) and the map textures:
@@ -103,7 +103,7 @@ func _init(
 	meadow: Dictionary = {}
 ) -> void:
 	masks = vegetation_masks
-	card_height = GrassField.CARD_HEIGHT * VisualScale.grass_scale()
+	card_height = GpuGrassField.CARD_HEIGHT * VisualScale.grass_scale()
 	_lattice = lattice
 	_lattice_origin = lattice_origin
 	_seed = seed_value & 0xFFFFFFFF
@@ -176,7 +176,7 @@ func plan_rect(rect: Rect2) -> Array[Dictionary]:
 	return result
 
 
-## Bare dirt patch share [0, 1] at `p` (the ground texture's dirt patches, GrassPlanner.bare_k).
+## Bare dirt patch share [0, 1] at `p` (the ground texture's dirt patches).
 func bare_k(p: Vector2) -> float:
 	return TerrainNoise.smooth(
 		TerrainSplat.DIRT_PATCH_FROM,
@@ -185,14 +185,14 @@ func bare_k(p: Vector2) -> float:
 	)
 
 
-## Dry-grass share [0, 1] at `p` (GrassPlanner.dry_k).
+## Dry-grass share [0, 1] at `p` (the macro dry noise of the ground).
 func dry_k(p: Vector2) -> float:
 	return TerrainNoise.smooth(
 		TerrainSplat.DRY_FROM, TerrainSplat.DRY_TO, fbm(p, _dry_wavelength, DRY_SALT)
 	)
 
 
-## Tall-grass share [0, 1] at `p` (GrassPlanner.tall_k without the hills factor: no hill tiles).
+## Tall-grass share [0, 1] at `p` (no hills factor: no hill tiles).
 func tall_k(p: Vector2, in_edge: bool) -> float:
 	var k := TerrainNoise.smooth(
 		float(_meadow["tall_from"]),
@@ -244,7 +244,7 @@ func _vertex(i: int, j: int) -> float:
 
 
 ## The flower species group a flower at `p` has (a roll in [0, 1) from its hash): the cluster
-## cell's own group, the 1 - flower_dominance rest picks freely (GrassPlanner.plan_flowers).
+## cell's own group, the 1 - flower_dominance rest picks freely.
 func flower_group(p: Vector2, roll: float) -> int:
 	var cell := Vector2i((p / _flower_cell).floor())
 	var own := VegetationHash.unit(VegetationHash.cell_hash(_seed, cell, GROUP_SALT), 0)
@@ -394,7 +394,7 @@ func water_clump(cell: Vector2i, p: Vector2, shore: Dictionary) -> Dictionary:
 	}
 
 
-## The kind of the clump of a cell with value hash `h` (GrassPlanner.pick_kind's order): reeds on
+## The kind of the clump of a cell with value hash `h`: reeds on
 ## banks, flowers in clusters on open meadow, dry stalks, nettle on forest edges, tall patches,
 ## otherwise short.
 func pick_kind(

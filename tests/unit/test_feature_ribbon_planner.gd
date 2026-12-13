@@ -348,22 +348,6 @@ func test_scatter_keeps_off_roads_and_rivers() -> void:
 		_assert_clear_of_ribbons(grid, plan[key], key)
 
 
-func test_grass_keeps_off_roads_and_rivers() -> void:
-	var grid := _road_grid()
-	for c in grid.coords():
-		grid.set_terrain(c, Terrain.Type.PLAINS)
-	var surface := TerrainSurface.new(grid)
-	var count := 0
-	for chunk: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
-		var clumps := GrassPlanner.plan_chunk(chunk, grid, surface, 5, 1.0)
-		count += clumps.size()
-		_assert_clear_of_ribbons(grid, clumps, "grass")
-		_assert_clear_of_ribbons(
-			grid, GrassPlanner.plan_flowers(chunk, grid, surface, 5, 1.0), "flower"
-		)
-	assert_true(count > 1000, "grass grows beside the road")
-
-
 func test_urban_tiles_get_no_trees_or_rocks() -> void:
 	var grid := HexGrid.new()
 	grid.set_terrain(Vector2i.ZERO, Terrain.Type.URBAN)
@@ -371,13 +355,6 @@ func test_urban_tiles_get_no_trees_or_rocks() -> void:
 		var plan := ScatterPlanner.plan(grid, TerrainSurface.new(grid), seed_value)
 		assert_eq((plan["trees"] as Array).size(), 0)
 		assert_eq((plan["rocks"] as Array).size(), 0)
-
-
-func test_fields_and_marsh_have_less_or_equal_grass_than_plains() -> void:
-	assert_eq(GrassPlanner.density_of(Terrain.Type.FIELDS), GrassPlanner.PLAINS_DENSITY * 0.6)
-	assert_eq(GrassPlanner.density_of(Terrain.Type.URBAN), GrassPlanner.PLAINS_DENSITY * 0.3)
-	assert_eq(GrassPlanner.density_of(Terrain.Type.MARSH), GrassPlanner.PLAINS_DENSITY)
-	assert_eq(GrassPlanner.density_of(Terrain.Type.WATER), 0.0)
 
 
 # --- MapView ---

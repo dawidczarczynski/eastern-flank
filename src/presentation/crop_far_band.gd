@@ -1,6 +1,6 @@
 class_name CropFarBand
 extends Node3D
-## The crops' mid band (TASK-251; HIGH only, under the `true` VisualScale preset, built by
+## The crops' mid band (TASK-251; HIGH only,, built by
 ## CropPlantField next to its near ring): beyond the near crops' 60 m ring a standing crop keeps its
 ## height out to `crop_far_range_m` (LookPreset.vegetation(), 250 m), so a vehicle in a wheat field
 ## has its tracks hidden at the middle zoom too. One coarse card group per 2 m cell of a standing

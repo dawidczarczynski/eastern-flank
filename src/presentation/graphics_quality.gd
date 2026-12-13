@@ -8,7 +8,7 @@ extends RefCounted
 enum Level { LOW, HIGH }
 
 const OPTION_PREFIX := "--quality="
-## Godot's PSSM split defaults (the battle scene's Sun keeps them outside the `true` preset).
+## Godot's PSSM split defaults (a sun without the metre distance keeps them).
 const DEFAULT_SHADOW_SPLITS := Vector3(0.1, 0.2, 0.5)
 ## Godot's directional shadow fade start (share of the max distance).
 const DEFAULT_SHADOW_FADE_START := 0.8
@@ -132,14 +132,14 @@ static func _base_features(high: bool) -> Dictionary:
 		"shadows": high,
 		"shadow_atlas_size": 4096 if high else 2048,
 		"shadow_max_distance": 80.0 if high else 40.0,
-		# Real-scale sun shadows (TASK-201a, ADR 0030; `true` VisualScale preset only): the far end
+		# Real-scale sun shadows (TASK-201a, ADR 0030): the far end
 		# of the last cascade in metres (MapScale converts it; 80 units = 11.5 km at 250 m hexes)
 		# and the three PSSM split fractions, tighter near the camera than Godot's 0.1 / 0.2 / 0.5
 		# so that the first cascade keeps trunk and tank detail. 0 = keep shadow_max_distance (LOW
 		# has no shadows at all).
 		"shadow_max_distance_true_m": 14000.0 if high else 0.0,
 		"shadow_splits_true": Vector3(0.04, 0.12, 0.35),
-		# Baked far sun shadow (TASK-234, ADR 0036 decision 4, ADR 0030 amendment; `true` preset,
+		# Baked far sun shadow (TASK-234, ADR 0036 decision 4, ADR 0030 amendment;
 		# a RenderingDevice): the relief and the forest beyond the real cascades are shadowed from
 		# a light-height map baked once per battle (FarSunShadow); the real cascades then reach
 		# only `shadow_near_distance_true_m`, handing over to the baked map over Godot's own
@@ -174,8 +174,8 @@ static func _base_features(high: bool) -> Dictionary:
 			# TASK-195a: LOD0 / LOD1 buildings (towers and stacks up to ~40 m, BuildingExtras).
 			&"buildings": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 45.0),
 		},
-		# Far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038; `true`
-		# preset, a RenderingDevice): per fine terrain chunk the ground material is baked on the
+		# Far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038; a
+		# RenderingDevice): per fine terrain chunk the ground material is baked on the
 		# GPU into a slot of `terrain_macro_texel_m` metres a texel (TerrainMacro), a strip of
 		# `terrain_macro_strip_texels` rows a frame; beyond the hand-over band (metres from the
 		# camera, shifted per pixel by `terrain_macro_phase` x its width) the ground reads it
@@ -192,7 +192,7 @@ static func _base_features(high: bool) -> Dictionary:
 		"terrain_macro_band_m": Vector2(450.0, 600.0),
 		"terrain_macro_phase": 0.6,
 		"terrain_macro_vram_mb": 128.0,
-		# Lake bed (TASK-242, `true` preset; TerrainGround.set_cheap_ground): a ground pixel more
+		# Lake bed (TASK-242; TerrainGround.set_cheap_ground): a ground pixel more
 		# than this many metres inside a lake's outline (beyond the shoreline blend; the water
 		# paint covers 94 % of it) reads the macro texture or a two-read bed material instead of
 		# the layer blend. < 0: off (LOW).
@@ -207,24 +207,23 @@ static func _base_features(high: bool) -> Dictionary:
 		# Unit portraits (PortraitRenderer) render once into their own SubViewport: temporal AA
 		# has no history there, so they keep 4x MSAA whatever the battle's AA mode.
 		"portrait_msaa": Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED,
-		"grass_density": 1.0 if high else 0.0,
 		"decals_max": 64 if high else 16,
 		"particles": high,
 		"wind": high,
 		# Moving cloud shadows (TASK-201b): a noise lookup per pixel in the world shaders.
 		"clouds": high,
 		"backdrop_scatter": high,
-		# GPU-placed shrubs (TASK-217a, `true` VisualScale preset only): how far shrubs are drawn
+		# GPU-placed shrubs (TASK-217a): how far shrubs are drawn
 		# (metres; LookPreset.vegetation() shrub_impostor_range_m caps it). LOW keeps them close.
 		"shrub_range_m": 600.0 if high else 150.0,
-		# GPU-placed near grass (TASK-217b, `true` VisualScale preset only): the clump layer within
+		# GPU-placed near grass (TASK-217b): the clump layer within
 		# LookPreset.vegetation() grass_range_m of the camera. LOW builds none (there is no MEDIUM
 		# level); the terrain shader's far grass tone stays on every level.
 		"gpu_grass": high,
 		# The far band of the GPU grass (TASK-224): coarser, wider clumps out to the top of the
 		# picture. HIGH only.
 		"gpu_grass_far": high,
-		# GPU-placed standing crops (TASK-217d, `true` VisualScale preset only): row segments of
+		# GPU-placed standing crops (TASK-217d): row segments of
 		# plants within LookPreset.vegetation() crop_range_m of the camera, and the terrain's
 		# tramline strips that go with them. LOW keeps the shader rows alone.
 		"gpu_crops": high,
@@ -296,7 +295,7 @@ static func apply_environment(env: Environment, feature_set: Dictionary) -> void
 
 
 ## The sun's shadow setup. `far_baked` (TASK-234): the baked far shadow is live (FarSunShadow), so
-## under `true` the real cascades cover only the near range in two splits.
+## the real cascades cover only the near range in two splits.
 static func apply_sun(sun: DirectionalLight3D, feature_set: Dictionary, far_baked := false) -> void:
 	sun.shadow_enabled = feature_set["shadows"]
 	var true_distance_m: float = feature_set["shadow_max_distance_true_m"]
@@ -306,7 +305,7 @@ static func apply_sun(sun: DirectionalLight3D, feature_set: Dictionary, far_bake
 		sun.remove_meta(FAR_BAKED_META)
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.directional_shadow_fade_start = DEFAULT_SHADOW_FADE_START
-	if VisualScale.is_true_size() and far_baked and feature_set["far_shadow"]:
+	if far_baked and feature_set["far_shadow"]:
 		sun.set_meta(FAR_BAKED_META, true)
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_fade_start = feature_set["shadow_near_fade_start_true"]
@@ -316,7 +315,7 @@ static func apply_sun(sun: DirectionalLight3D, feature_set: Dictionary, far_bake
 		splits = Vector3(
 			feature_set["shadow_near_split_true"], DEFAULT_SHADOW_SPLITS.y, DEFAULT_SHADOW_SPLITS.z
 		)
-	elif VisualScale.is_true_size() and true_distance_m > 0.0:
+	elif true_distance_m > 0.0:
 		sun.directional_shadow_max_distance = MapScale.to_units(true_distance_m)
 		splits = feature_set["shadow_splits_true"]
 	else:

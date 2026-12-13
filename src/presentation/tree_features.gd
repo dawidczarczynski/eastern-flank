@@ -1,6 +1,6 @@
 class_name TreeFeatures
 extends RefCounted
-## Real tree features in the open country (TASK-199b), only under the `true` VisualScale preset:
+## Real tree features in the open country (TASK-199b):
 ## the OSM single trees, tree rows, orchards and farmyard orchards (TreeFeatureSet, TASK-199a) and,
 ## where OSM knows nothing, rule fill – roadside tree lines, solitary field trees near parcel
 ## edges, copses on hills and marsh. Everything is a pure function of the map and the seed (integer
@@ -65,7 +65,7 @@ const _OPEN_TERRAIN: Array[int] = [Terrain.Type.PLAINS, Terrain.Type.FIELDS, Ter
 const _WET_TERRAIN: Array[int] = [Terrain.Type.HILLS, Terrain.Type.MARSH]
 
 
-## The trees of the rectangle `rect` (world units, end exclusive) on the `true` preset (an empty
+## The trees of the rectangle `rect` (world units, end exclusive) (an empty
 ## list on every other one): `features` (OSM, may be null) and the rule fill. `parcels` / `look`
 ## may be null. `rows` false: without the OSM tree rows and the roadside lines (TASK-253b: the
 ## GPU tree lines, TreeLines, plant them).
@@ -80,8 +80,6 @@ static func plan(
 	rows := true
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if not VisualScale.is_true_size():
-		return out
 	var ctx := _Context.new(grid, surface, seed_value, rect, parcels, look)
 	if features != null:
 		_plan_osm(ctx, features, out, rows)

@@ -18,7 +18,6 @@ static func _luma(c: Color) -> float:
 
 
 static func _v() -> Dictionary:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	return LookPreset.vegetation()
 
 

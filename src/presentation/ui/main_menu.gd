@@ -42,7 +42,6 @@ var _terrain_button: Button  # devtools: the bare staff map; a click on a hex sh
 ## Devtools switches (toggle rows): graphics quality (Auto / LOW / HIGH, lit when forced), true
 ## unit size, look preset (lit when not the default) and the FPS overlay.
 var _quality_row: StaffMapWindow.ToggleRow
-var _scale_row: StaffMapWindow.ToggleRow
 var _look_row: StaffMapWindow.ToggleRow
 var _fps_row: StaffMapWindow.ToggleRow
 var _water_row: StaffMapWindow.ToggleRow
@@ -377,7 +376,6 @@ func _build_devtools(column: VBoxContainer) -> void:
 	_switches_caption = MenuStyle.caption("Switches")
 	column.add_child(_switches_caption)
 	_quality_row = _add_switch(column, "Graphics quality", _on_quality_pressed)
-	_scale_row = _add_switch(column, "True unit size", _on_scale_pressed)
 	_look_row = _add_switch(column, "Look preset", _on_look_pressed)
 	_fps_row = _add_switch(column, "FPS overlay", _on_fps_pressed)
 	_water_row = _add_switch(column, "Water errors", _on_water_pressed)
@@ -389,14 +387,6 @@ func _build_devtools(column: VBoxContainer) -> void:
 func _on_quality_pressed() -> void:
 	var dev := _dev_tunables()
 	dev.quality_choice = (int(dev.quality_choice) + 1) % 3
-	_refresh_devtools_switches()
-
-
-func _on_scale_pressed() -> void:
-	var dev := _dev_tunables()
-	dev.true_size = not dev.true_size
-	dev.battle_overrides = true
-	dev.apply_look()
 	_refresh_devtools_switches()
 
 
@@ -426,7 +416,6 @@ func _refresh_devtools_switches() -> void:
 	var quality_names := ["AUTO", "LOW", "HIGH"]
 	var quality := int(dev.quality_choice)
 	_quality_row.set_value(quality != 0, quality_names[quality])  # 0 = DevTunables.QualityChoice.AUTO
-	_scale_row.set_on(dev.true_size)
 	var default_look: StringName = (load(LOOK_PRESET_SCRIPT) as GDScript).get("DEFAULT_PRESET")
 	_look_row.set_value(dev.look_name != default_look, String(dev.look_name).to_upper())
 	_fps_row.set_on(dev.fps_overlay)

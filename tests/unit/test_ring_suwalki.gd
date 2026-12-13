@@ -10,7 +10,6 @@ static var _grid: HexGrid
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_grid = ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
 	_view = MapView.new()
 	_view._ready()
@@ -208,9 +207,6 @@ func test_one_ring_height_raster() -> void:
 ## measured from the clamped camera target (inside the hexes), no impostor chunk lies beyond it, and
 ## every ring forest point beyond it is farther from any clamped target than the shell's fade-in.
 func test_ring_trees_are_the_gpu_forest_over_the_tree_band() -> void:
-	assert_eq(_view.trees().backdrop_count(), 0, "no ScatterPlanner ring trees")
-	assert_false(_view._tiles_root.has_node("BackdropBushes"), "no ring bushes")
-	assert_false(_view._tiles_root.has_node("BackdropCanopy"), "the ring shell replaces it")
 	var forest := _view._vegetation.forest
 	var band := forest.fill().area
 	var lattice := _view._lattice.rect()

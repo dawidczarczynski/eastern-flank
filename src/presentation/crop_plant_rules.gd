@@ -1,7 +1,7 @@
 class_name CropPlantRules
 extends RefCounted
-## Where the standing crops of the real-scale farmland grow (TASK-217d, ADR 0033; `true`
-## VisualScale preset only): the GDScript reference of the GPU-placed row segments
+## Where the standing crops of the real-scale farmland grow (TASK-217d, ADR 0033): the
+## GDScript reference of the GPU-placed row segments
 ## (CropPlantField, assets/shaders/crop_plant_rules.gdshaderinc is the GLSL twin). A plant is a pure
 ## function of its grid cell (VegetationHash) and the map textures, nothing is planned on the CPU.
 ##

@@ -12,7 +12,6 @@ static var _target := Vector2.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_view = MapView.new()
 	_view._ready()
 	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
@@ -93,7 +92,6 @@ func test_the_ring_is_the_look_value_and_no_chunk_lies_beyond_it() -> void:
 
 
 func test_100_chunks_build_without_worker_plans_within_the_instant_budget() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var source := _view.vegetation().shrubs
 	var field := GpuGrassField.new()
 	var features := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
@@ -117,7 +115,6 @@ func test_100_chunks_build_without_worker_plans_within_the_instant_budget() -> v
 
 
 func test_low_quality_builds_no_grass_layer_but_high_does() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var source := _view.vegetation().shrubs
 	var low := GpuGrassField.new()
 	var low_features := GraphicsQuality.features(GraphicsQuality.Level.LOW)
@@ -135,23 +132,6 @@ func test_low_quality_builds_no_grass_layer_but_high_does() -> void:
 	var ground := ShaderMaterial.new()
 	TerrainGround.set_grass_tone(ground)
 	assert_true(ground.get_shader_parameter(&"grass_tone_on"), "tone on under true")
-
-
-func test_the_cpu_grass_plans_nothing_under_true_and_the_terrain_tone_is_off_under_balanced(
-) -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
-	assert_eq(_view.grass().instance_count(), 0, "no CPU grass instance")
-	assert_false(_view.grass().is_active())
-	assert_eq(_view.grass().plan_chunk(Vector2i(0, 0)), {}, "no CPU plan")
-	VisualScale.reset()
-	var ground := ShaderMaterial.new()
-	TerrainGround.set_grass_tone(ground)
-	assert_false(ground.get_shader_parameter(&"grass_tone_on"), "tone off under balanced")
-	var view := Fixtures.map_view(_grid(), GraphicsQuality.features(GraphicsQuality.Level.HIGH))
-	assert_true(view.vegetation().chunks.layer(GpuGrassField.LAYER) == null, "no GPU layer")
-	assert_false(view.vegetation().grass.is_built())
-	assert_true(view.grass().is_active(), "the CPU grass as before")
-	view.free()
 
 
 func test_the_terrain_shader_carries_the_tone_uniforms_off_by_default() -> void:
@@ -428,7 +408,6 @@ func test_every_gpu_vegetation_layer_builds_wider_than_it_draws() -> void:
 ## each small camera step (the build ring is wider than the draw range, so the lazy rescan is never
 ## outrun).
 func test_panning_leaves_no_gap_inside_the_draw_ranges() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var vegetation := _view.vegetation()
 	var grass := vegetation.grass
 	var step := MapScale.to_units(1.5)

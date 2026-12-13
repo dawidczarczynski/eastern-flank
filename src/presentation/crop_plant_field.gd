@@ -1,7 +1,7 @@
 class_name CropPlantField
 extends Node3D
-## The GPU-placed standing crops of the real-scale farmland (TASK-217d, ADR 0033; only under the
-## `true` VisualScale preset and the HIGH quality): within the ring of `crop_range_m`
+## The GPU-placed standing crops of the real-scale farmland (TASK-217d, ADR 0033; HIGH quality
+## only): within the ring of `crop_range_m`
 ## (LookPreset.vegetation(), 60 m) of the camera every row of a crop parcel carries 1.5 m row
 ## segments (CropStripMesh: a vertical strip card, a slanted one and the canopy card) that stand in
 ## the rows the terrain shader draws. Over the ring's outer band (TASK-249, VegetationRing) every

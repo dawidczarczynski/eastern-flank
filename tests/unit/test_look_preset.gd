@@ -11,12 +11,14 @@ func test_default_is_muted_summer() -> void:
 
 
 func test_current_preset_changes_nothing() -> void:
-	VisualScale.reset()  # the grade differs under true size, which devtools tests may leave applied
 	LookPreset.apply(&"current")
 	assert_eq(LookPreset.layer_tints(TerrainGround.LAYER_TINTS), TerrainGround.LAYER_TINTS)
-	assert_eq(LookPreset.leaf_color(&"pine", Color.RED), Color.RED)
+	# The real-size leaf colours and grade hold for every look.
+	assert_eq(LookPreset.leaf_color(&"pine", Color.RED), LookPreset.REAL_SIZE_LEAF_COLORS[&"pine"])
 	assert_eq(LookPreset.share(&"pine", 0.6), 0.6)
-	assert_eq(LookPreset.grade(ColorGrade.DEFAULT), ColorGrade.DEFAULT)
+	var grade := ColorGrade.DEFAULT.duplicate()
+	grade.merge(LookPreset.REAL_SIZE_GRADE, true)
+	assert_eq(LookPreset.grade(ColorGrade.DEFAULT), grade)
 	assert_true(LookPreset.water_params().is_empty())
 
 
@@ -106,51 +108,18 @@ func test_early_autumn_meadow_overrides() -> void:
 func test_every_preset_has_all_sun_fields() -> void:
 	for preset_name: StringName in LookPreset.PRESETS:
 		LookPreset.apply(preset_name)
-		for scale: StringName in [&"balanced", VisualScale.TRUE_PRESET]:
-			VisualScale.apply(scale)
-			var sun := LookPreset.sun()
-			for key: String in LookPreset.SUN_DEFAULT:
-				assert_true(sun.has(key), "%s / %s lacks sun.%s" % [preset_name, scale, key])
-				assert_eq(typeof(sun[key]), typeof(LookPreset.SUN_DEFAULT[key]), key)
-	VisualScale.reset()
+		var sun := LookPreset.sun()
+		for key: String in LookPreset.SUN_DEFAULT:
+			assert_true(sun.has(key), "%s lacks sun.%s" % [preset_name, key])
+			assert_eq(typeof(sun[key]), typeof(LookPreset.SUN_DEFAULT[key]), key)
+	LookPreset.reset()
 
 
-## Outside `true` the sun is the battle scene's Sun node and its environment's ambient energy.
-func test_balanced_sun_is_the_battle_scene_sun() -> void:
-	var battle := (load("res://scenes/battle/battle.tscn") as PackedScene).instantiate()
-	var scene_sun := battle.get_node("Sun") as DirectionalLight3D
-	var env := (battle.get_node("WorldEnvironment") as WorldEnvironment).environment
-	var sun := LookPreset.sun()
-	var toward := scene_sun.transform.basis.z
-	assert_true(absf(rad_to_deg(asin(toward.y)) - sun["elevation_deg"]) < 0.05, "elevation")
-	var azimuth := rad_to_deg(atan2(toward.x, -toward.z))
-	assert_true(absf(wrapf(azimuth - sun["azimuth_deg"], -180.0, 180.0)) < 0.05, "azimuth")
-	assert_true((sun["color"] as Color).is_equal_approx(scene_sun.light_color))
-	assert_true(is_equal_approx(sun["energy"], scene_sun.light_energy))
-	assert_true(is_equal_approx(sun["angular_distance"], scene_sun.light_angular_distance))
-	assert_true(is_equal_approx(sun["shadow_blur"], scene_sun.shadow_blur))
-	assert_true(is_equal_approx(sun["shadow_bias"], scene_sun.shadow_bias))
-	assert_true(is_equal_approx(sun["shadow_normal_bias"], scene_sun.shadow_normal_bias))
-	assert_true(is_equal_approx(sun["ambient_energy"], env.ambient_light_energy))
-	# Applying it changes nothing on the scene's light.
-	var light := DirectionalLight3D.new()
-	var light_env := Environment.new()
-	LookPreset.apply_to_sun(light, light_env)
-	assert_true(light.transform.basis.z.distance_to(toward) < 0.001)
-	assert_true(light.transform.basis.x.distance_to(scene_sun.transform.basis.x) < 0.001)
-	assert_true(is_equal_approx(light.light_energy, scene_sun.light_energy))
-	assert_true(is_equal_approx(light_env.ambient_light_energy, env.ambient_light_energy))
-	light.free()
-	battle.free()
-
-
-## The `true` sun stands lower and warmer (slopes away from it darker), with an ambient floor so
-## the shadows are not crushed.
+## The real-scale sun stands lower and warmer than SUN_DEFAULT (slopes away from it darker), with
+## an ambient floor so the shadows are not crushed.
 func test_true_sun_is_lower_and_warmer_with_an_ambient_floor() -> void:
-	var balanced := LookPreset.sun()
-	VisualScale.apply(VisualScale.TRUE_PRESET)
+	var balanced := LookPreset.SUN_DEFAULT
 	var real := LookPreset.sun()
-	VisualScale.reset()
 	assert_true(real["elevation_deg"] < balanced["elevation_deg"])
 	assert_true(real["elevation_deg"] > 10.0)
 	assert_true(real["ambient_energy"] > 0.0)

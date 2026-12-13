@@ -1,7 +1,7 @@
 class_name TreeLineField
 extends Node3D
 ## The tree lines and hedgerows of the real-scale countryside drawn on the GPU (TASK-253b, ADR
-## 0041; `true` VisualScale preset only). TreeLines (the reference, built once per map from the
+## 0041). TreeLines (the reference, built once per map from the
 ## hedge balks, the OSM rows and the roadside lines) gives the lines; nothing is planned per tree:
 ##
 ## - full trees: a second compute pass of the forest's full-tree layer (CompactedScatterLayer

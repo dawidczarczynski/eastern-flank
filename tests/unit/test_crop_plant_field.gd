@@ -11,7 +11,6 @@ static var _target := Vector2.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_view = MapView.new()
 	_view._ready()
 	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
@@ -150,7 +149,6 @@ func test_the_compute_pass_declares_the_block_the_field_packs() -> void:
 
 ## TASK-249: the plants blend into the terrain's own crop colours and canopy tones.
 func test_the_plants_blend_into_the_terrain_tables() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var material := _view.vegetation().crops.material()
 	var tables := TerrainGround.crop_tables()
 	assert_eq(material.get_shader_parameter(&"ground_plant"), tables["plant"])
@@ -187,7 +185,6 @@ func test_the_reference_finds_segments_around_the_camera() -> void:
 
 
 func test_low_quality_builds_no_crop_layer_but_high_does() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var source := _view.vegetation().shrubs
 	var parcels := _view._parcels
 	var low_features := GraphicsQuality.features(GraphicsQuality.Level.LOW)
@@ -205,17 +202,7 @@ func test_low_quality_builds_no_crop_layer_but_high_does() -> void:
 	high.free()
 
 
-func test_balanced_builds_no_crop_layer() -> void:
-	var view := Fixtures.map_view(
-		_fields_grid(), GraphicsQuality.features(GraphicsQuality.Level.HIGH)
-	)
-	assert_true(view.vegetation().chunks.layer(CropPlantField.LAYER) == null, "no GPU layer")
-	assert_false(view.vegetation().crops.is_built())
-	view.free()
-
-
 func test_the_terrain_darkens_tramlines_on_high_only() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var parcels := _view._parcels
 	var high := ShaderMaterial.new()
 	high.shader = TerrainGround.SHADER
@@ -230,20 +217,11 @@ func test_the_terrain_darkens_tramlines_on_high_only() -> void:
 	TerrainGround.set_parcels(low, parcels, GraphicsQuality.features(GraphicsQuality.Level.LOW))
 	for t in low.get_shader_parameter(&"crop_tram") as PackedFloat32Array:
 		assert_eq(t, 0.0, "LOW draws no tramline")
-	VisualScale.reset()
-	var balanced := ShaderMaterial.new()
-	balanced.shader = TerrainGround.SHADER
-	TerrainGround.set_parcels(
-		balanced, parcels, GraphicsQuality.features(GraphicsQuality.Level.HIGH)
-	)
-	for t in balanced.get_shader_parameter(&"crop_tram") as PackedFloat32Array:
-		assert_eq(t, 0.0, "balanced draws no tramline")
 
 
 ## TASK-249: the ground under the crops takes the canopy tone of the catalog (data, not code), near
 ## the camera beyond the plants' whole ring, on HIGH under `true` only.
 func test_the_terrain_takes_the_canopy_tone_near_the_camera_on_high_only() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var parcels := _view._parcels
 	var high_features := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
 	var high := ShaderMaterial.new()

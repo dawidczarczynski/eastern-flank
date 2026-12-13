@@ -19,7 +19,6 @@ static var _camera := Vector3.ZERO
 
 
 func before_all() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	_grid = _cut()
 	_view = MapView.new()
 	_view._ready()

@@ -1,8 +1,7 @@
 extends TestCase
-## Crops are shader-only (TASK-217c): no plant of any layer on a crop parcel under `true`, decided
-## by the crop keep-off mask (ParcelMap.crop_mask_on) with no per-plant kind lookup and no
-## grass_keep; row spacing in real metres from the CropCatalog; row fade and the LOW cap; and that
-## `balanced` (mask off) is the old per-point path.
+## Crops are shader-only (TASK-217c): no plant of any layer on a crop parcel, decided by the crop
+## keep-off mask (ParcelMap.blocks_standing); row spacing in real metres from
+## the CropCatalog; row fade and the LOW cap.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const ShrubRulesTest := preload("res://tests/unit/test_shrub_rules.gd")
@@ -33,26 +32,19 @@ func _fields_grid() -> HexGrid:
 	return grid
 
 
-func _spy(grid: HexGrid, mask_on: bool) -> SpyParcelMap:
+func _spy(grid: HexGrid) -> SpyParcelMap:
 	var baked := FieldParcels.bake(grid, TerrainField.HEX_SIZE, Rect2(-1.0, -1.0, 6.0, 6.0))
 	var spy := SpyParcelMap.new()
 	spy.image = baked.image
 	spy.origin_m = baked.origin_m
 	spy.metres_per_pixel = baked.metres_per_pixel
-	spy.crop_mask_on = mask_on
 	return spy
 
 
 func test_no_plant_of_any_layer_stands_on_a_crop_parcel_interior() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _fields_grid()
-	var parcels := _spy(grid, true)
+	var parcels := _spy(grid)
 	var surface := TerrainSurface.new(grid)
-	var clumps := GrassPlanner.plan_chunk(Vector2i.ZERO, grid, surface, SEED, 1.0, {}, parcels)
-	assert_true(clumps.size() > 10, "grass on the open ground: %d" % clumps.size())
-	for g: Dictionary in clumps:
-		var p: Vector3 = g["position"]
-		assert_false(parcels.blocks_tall_grass(p.x, p.z), "no clump on a crop pixel")
 	var plan := ScatterPlanner.plan(grid, surface, SEED, parcels)
 	for key: String in plan:
 		for item: Dictionary in plan[key]:
@@ -69,24 +61,10 @@ func test_no_plant_of_any_layer_stands_on_a_crop_parcel_interior() -> void:
 	assert_true(material.get_shader_parameter(&"crop_row") != null)
 
 
-func test_the_planners_make_no_per_plant_kind_lookup_under_the_mask() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
-	var grid := _fields_grid()
-	var surface := TerrainSurface.new(grid)
-	var parcels := _spy(grid, true)
-	GrassPlanner.plan_chunk(Vector2i.ZERO, grid, surface, SEED, 1.0, {}, parcels)
-	GrassPlanner.plan_flowers(Vector2i.ZERO, grid, surface, SEED, 1.0, {}, parcels)
-	assert_eq(parcels.kind_lookups, 0, "0 kind lookups with the mask")
-	var legacy := _spy(grid, false)
-	GrassPlanner.plan_chunk(Vector2i.ZERO, grid, surface, SEED, 1.0, {}, legacy)
-	assert_true(legacy.kind_lookups > 0, "balanced still looks the kind up per clump")
-
-
 func test_the_scatter_plan_asks_the_exact_kind_and_bakes_no_mask_block() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var grid := _fields_grid()
 	var surface := TerrainSurface.new(grid)
-	var parcels := _spy(grid, true)
+	var parcels := _spy(grid)
 	var plan := ScatterPlanner.plan(grid, surface, SEED, parcels)
 	assert_true(parcels._mask_blocks.is_empty(), "no 64x64 mask block baked by a plan")
 	for key: String in plan:
@@ -100,48 +78,8 @@ func test_the_scatter_plan_asks_the_exact_kind_and_bakes_no_mask_block() -> void
 		assert_eq(parcels.blocks_standing_exact(x, z), parcels.blocks_standing(x, z), "at %d" % i)
 
 
-func test_grass_does_not_read_grass_keep_under_the_mask() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
-	var grid := _fields_grid()
-	var parcels := _spy(grid, true)
-	var keeps := GrassPlanner.parcel_keeps(parcels)
-	for k in keeps.size():
-		assert_eq(keeps[k], 1.0, "kind %d keep ignored" % k)
-	# Even a look that would keep grass on every crop: the mask still rules.
-	var surface := TerrainSurface.new(grid)
-	for g: Dictionary in GrassPlanner.plan_chunk(
-		Vector2i.ZERO, grid, surface, SEED, 1.0, {}, parcels
-	):
-		var p: Vector3 = g["position"]
-		assert_false(parcels.blocks_tall_grass(p.x, p.z))
-
-
-func test_balanced_reads_grass_keep_and_the_old_kinds_per_point() -> void:
-	var grid := _fields_grid()
-	var parcels := _spy(grid, false)
-	var keeps := GrassPlanner.parcel_keeps(parcels)
-	assert_eq(keeps[FieldParcels.Kind.MEADOW], 1.0)
-	assert_eq(keeps[FieldParcels.Kind.WHEAT], 0.0)
-	# The mask agrees with the per-point kinds away from pixel edges (pixel centres).
-	var on := _spy(grid, true)
-	for i in 40:
-		var x := -0.8 + i * 0.14
-		var z := 0.3 + i * 0.09
-		var m := MapScale.metres_per_unit
-		var px := floorf((x * m - on.origin_m.x) / on.metres_per_pixel) + 0.5
-		var pz := floorf((z * m - on.origin_m.y) / on.metres_per_pixel) + 0.5
-		var cx := (on.origin_m.x + px * on.metres_per_pixel) / m
-		var cz := (on.origin_m.y + pz * on.metres_per_pixel) / m
-		var kind := parcels.kind_at(cx, cz)
-		assert_eq(on.blocks_standing(cx, cz), kind != 0 and kind != 8, "standing at %d" % i)
-		assert_eq(
-			on.blocks_tall_grass(cx, cz), kind != 0 and kind != 8 and kind != 7, "grass at %d" % i
-		)
-
-
 func test_row_spacing_is_real_metres_from_the_catalog_at_any_map_scale() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
-	var parcels := _spy(_fields_grid(), true)
+	var parcels := _spy(_fields_grid())
 	var catalog := CropCatalog.load_default()
 	var tables: Array[PackedVector2Array] = []
 	for scale_m: float in [144.34, 60.0]:
@@ -164,9 +102,8 @@ func test_row_spacing_is_real_metres_from_the_catalog_at_any_map_scale() -> void
 
 
 func test_every_kind_has_a_harvest_tone_and_a_row_direction_per_parcel() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var look := LookPreset.fields()
-	var parcels := _spy(_fields_grid(), true)
+	var parcels := _spy(_fields_grid())
 	var material := ShaderMaterial.new()
 	material.shader = TerrainGround.SHADER
 	TerrainGround.set_parcels(material, parcels)
@@ -185,7 +122,6 @@ func test_every_kind_has_a_harvest_tone_and_a_row_direction_per_parcel() -> void
 
 
 func test_rows_are_gone_at_150_m_and_600_m_and_the_fade_is_tunable() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var look := LookPreset.fields()
 	assert_eq(CropLook.row_strength(150.0, look), 0.0)
 	assert_eq(CropLook.row_strength(600.0, look), 0.0)
@@ -200,7 +136,6 @@ func test_rows_are_gone_at_150_m_and_600_m_and_the_fade_is_tunable() -> void:
 
 
 func test_low_quality_draws_no_rows_beyond_50_m_and_high_follows_the_preset() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var look := LookPreset.fields()
 	var low := GraphicsQuality.features(GraphicsQuality.Level.LOW)
 	var high := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
@@ -213,7 +148,7 @@ func test_low_quality_draws_no_rows_beyond_50_m_and_high_follows_the_preset() ->
 		CropLook.row_distances(look, float(high["crop_rows_max_m"])),
 		Vector2(look["row_full_m"], look["row_zero_m"])
 	)
-	var parcels := _spy(_fields_grid(), true)
+	var parcels := _spy(_fields_grid())
 	var material := ShaderMaterial.new()
 	material.shader = TerrainGround.SHADER
 	TerrainGround.set_parcels(material, parcels, low)

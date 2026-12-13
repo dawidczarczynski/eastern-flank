@@ -80,13 +80,13 @@ func test_terrain_vertices_carry_weights_summing_to_one() -> void:
 			return
 
 
-func test_off_map_margin_is_darkened() -> void:
+func test_off_map_margin_keeps_the_maps_look() -> void:
 	var arrays := _surface_mesh("Terrain").surface_get_arrays(0)
 	var tints: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	# Vertex 0 is the corner of the first chunk, the mesh corner (off the map); the map centre is
 	# on it.
-	assert_true(is_equal_approx(tints[0].x, MapView.OFF_MAP_VALUE))
+	assert_true(is_equal_approx(tints[0].x, MapView.TRUE_BACKDROP_VALUE))
 	var centre := 0
 	for i in vertices.size():
 		if (
@@ -185,7 +185,7 @@ func test_terrain_has_tangents_perpendicular_to_normals() -> void:
 
 
 func test_foliage_is_built_by_default() -> void:
-	assert_true(_view._tiles_root.has_node("Bushes"))
+	assert_true(_view._tiles_root.has_node("Rocks"))
 	assert_true(_view.trees().get_child_count() > 0, "tree chunk nodes")
 
 
@@ -203,7 +203,7 @@ func test_scrub_is_drawn_by_the_tree_field_and_undergrowth_casts_no_shadow() -> 
 
 func test_low_quality_builds_no_foliage() -> void:
 	_build_low()
-	assert_false(_view._tiles_root.has_node("Bushes"))
+	assert_false(_view._tiles_root.has_node("Rocks"))
 	assert_eq(_view.trees().get_child_count(), 0, "no tree nodes")
 	assert_eq(_view.trees().planned_count(), 0)
 	assert_true(_view._tiles_root.has_node("Terrain"))

@@ -1,6 +1,6 @@
 class_name ForestShell
 extends RefCounted
-## The canopy shell of the real-scale forest (TASK-135, ADR 0026; `true` VisualScale preset only):
+## The canopy shell of the real-scale forest (TASK-135, ADR 0026):
 ## beyond the tree impostors' range a forest tile is one surface lifted to the crown tops, painted
 ## as closed crowns by assets/shaders/canopy.gdshader (as BackdropCanopy is for the backdrop) and
 ## faded in crown by crown with the camera distance where the impostors end (`near_fade`), so a

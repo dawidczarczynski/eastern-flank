@@ -112,7 +112,7 @@ func test_trunk_and_rock_shapes() -> void:
 func test_bark_maps_are_mipmapped_and_shared_by_kind() -> void:
 	var maps := {}
 	for species in [&"oak", &"alder", &"pine", &"spruce", &"birch"]:
-		var material := TreeField.new_material(species, TreeField.Lod.NEAR)
+		var material := TreeField.new_material(species)
 		var texture: ImageTexture = material.get_shader_parameter(&"bark_texture")
 		assert_true(texture != null, "%s has a bark map" % species)
 		assert_true(texture.get_image().has_mipmaps(), "%s mipmapped" % species)

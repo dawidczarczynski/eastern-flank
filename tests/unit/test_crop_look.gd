@@ -19,7 +19,6 @@ func after_each() -> void:
 
 
 func _true_look() -> Dictionary:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	return LookPreset.fields()
 
 
@@ -111,19 +110,6 @@ func test_satellite_tint_shifts_the_hue_towards_the_layer() -> void:
 	assert_true(absf(SatelliteColour.luma(tinted) - SatelliteColour.luma(crop)) < 0.01)
 	var none := CropLook.tinted(crop, red, 0.0)
 	assert_true(absf(none.r - crop.r) < 1e-6)
-
-
-func test_balanced_keeps_the_old_look() -> void:
-	for i in 12:
-		assert_eq(FieldParcels.kind(i * 913.7 - 3000.0, i * 1371.3 + 211.0), BALANCED_KINDS[i])
-	var look := LookPreset.fields()
-	assert_false(look.has("distinct_neighbours"))
-	assert_eq(look["crops"][&"maize"]["share"], 0.10)
-	assert_eq(look["crops"][&"rape"]["share"], 0.0)
-	var material := ShaderMaterial.new()
-	material.shader = TerrainGround.SHADER
-	TerrainGround.set_parcels(material, _fields_map())
-	assert_false(material.get_shader_parameter(&"crop_true"))
 
 
 func test_true_look_keeps_the_measured_palette_and_is_mottled_by_soil_patches() -> void:

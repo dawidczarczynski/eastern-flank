@@ -436,7 +436,6 @@ func test_the_terrain_material_gets_the_catalog_materials() -> void:
 		names.append(String(entry["name"]))
 	for uniform_name in ["crop_surface", "crop_relief", "crop_grain", "variant_gain"]:
 		assert_true(names.has(uniform_name), "the shader compiles with %s" % uniform_name)
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	TerrainGround.set_parcels(material, _fields_map(), quality)
 	assert_eq(material.get_shader_parameter(&"crop_material_on"), true)
 	var surfaces: PackedVector4Array = material.get_shader_parameter(&"crop_surface")
@@ -454,13 +453,6 @@ func test_the_terrain_material_gets_the_catalog_materials() -> void:
 	assert_eq(surfaces[FieldParcels.Kind.MEADOW].x, -1.0, "the meadow has no scan")
 	assert_eq(surfaces[FieldParcels.Kind.BALK].x, -1.0, "the balk has no material")
 	assert_eq(material.get_shader_parameter(&"crop_surface_fade_m"), _catalog.surface_fade_m)
-
-
-func test_balanced_keeps_the_crop_materials_off() -> void:
-	var material := ShaderMaterial.new()
-	material.shader = TerrainGround.SHADER
-	TerrainGround.set_parcels(material, _fields_map())
-	assert_true(material.get_shader_parameter(&"crop_material_on") != true)
 
 
 func _assert_close(actual: Array, expected: Array) -> void:

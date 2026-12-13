@@ -3,8 +3,8 @@ extends RefCounted
 ## The satellite colour layer of a battle (TASK-192b, ADR 0031) as the terrain and canopy shaders
 ## read it (assets/shaders/satellite_colour.gdshaderinc): one sRGB texture over the battle's world
 ## rectangle, cut from the imported map's ColourRaster or the tactical layer's colour windows.
-## Only under the `true` VisualScale preset and only for maps with a layer (`for_map` returns null
-## otherwise, and `apply` turns the shader flag off): the `balanced` look is unchanged. The blend
+## Only for maps with a layer (`for_map` returns null otherwise, and `apply` turns the shader flag
+## off). The blend
 ## values are LookPreset.satellite() (metres, converted through MapScale). The static weight / tint
 ## functions are the GDScript twins of the shader include (tested).
 
@@ -17,9 +17,9 @@ var _texture: ImageTexture
 
 
 ## The layer of a battle's map (BattleSetup.map_id / map_region) with `margin` world units around
-## a tactical layer's cut; null when the map has none or the `true` VisualScale preset is off.
+## a tactical layer's cut; null when the map has none.
 static func for_map(map_id: StringName, region: Rect2i, margin: float) -> SatelliteColour:
-	if not VisualScale.is_true_size() or map_id == BattleSetup.MAP_GENERATED_RIVER:
+	if map_id == BattleSetup.MAP_GENERATED_RIVER:
 		return null
 	var layer := TacticalLayer.find(map_id)
 	if layer != null:
@@ -120,10 +120,10 @@ func gpu_bytes() -> int:
 
 
 ## Turns the satellite blend of a terrain or canopy material on with `colour` and the values of
-## LookPreset.satellite() (metres through MapScale), or off for null / outside the `true`
-## VisualScale preset (the shader then renders exactly as without the layer).
+## LookPreset.satellite() (metres through MapScale), or off for null (the shader then renders
+## exactly as without the layer).
 static func apply(material: ShaderMaterial, colour: SatelliteColour) -> void:
-	var on := colour != null and VisualScale.is_true_size()
+	var on := colour != null
 	material.set_shader_parameter(&"satellite_on", on)
 	if not on:
 		return

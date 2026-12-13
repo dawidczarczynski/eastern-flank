@@ -20,7 +20,6 @@ static func _flat(_x: float, _z: float) -> float:
 
 ## A 602.65 m hedge (two segments) and a 200 m OSM row, in metres.
 static func _fixture() -> TreeLines:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var lines := TreeLines.new(SEED, _flat)
 	var hedge: Array[PackedVector2Array] = [
 		PackedVector2Array([Vector2(0, 0), Vector2(300, 40), Vector2(600, 40)])
@@ -171,7 +170,6 @@ func test_five_fixed_slots_keep_their_trees_and_the_seed_decides() -> void:
 
 
 func test_no_tree_stands_on_water() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var wet := func(_x: float, _z: float) -> float: return 0.0
 	var lines := TreeLines.new(SEED, wet)
 	var run: Array[PackedVector2Array] = [PackedVector2Array([Vector2(0, 0), Vector2(100, 0)])]
@@ -262,31 +260,9 @@ func test_the_full_tree_lists_are_sized_from_the_lines() -> void:
 	assert_true(shares[0] == 0.0 and shares[1] == 0.0, "no conifer in a line")
 
 
-func test_the_balanced_preset_keeps_its_cpu_hedges_and_rows() -> void:
-	var grid := Fixtures.plains_grid(4)
-	var surface := TerrainSurface.new(grid)
-	var parcels := FieldParcels.bake(grid, 1.0, Rect2(-8.0, -8.0, 16.0, 16.0))
-	var features := TreeFeatureSet.make(
-		PackedVector2Array(), [PackedVector2Array([Vector2(0, 0), Vector2(400, 0)])], [], []
-	)
-	for preset in [&"balanced", VisualScale.TRUE_PRESET]:
-		VisualScale.apply(preset)
-		var built := TreeLines.build(
-			grid, surface, SEED, Rect2(-8, -8, 16, 16), null, null, features, _flat
-		)
-		assert_eq(built == null, preset == &"balanced", "line layer on %s" % preset)
-	VisualScale.apply(&"balanced")
-	var before := ScatterPlanner.plan_hedges(grid, surface, parcels)
-	var gated := ScatterPlanner.plan_hedges(grid, surface, parcels, Rect2(), true)
-	assert_eq(before, gated, "balanced plans its hedges as before")
-	var none := ScatterPlanner.plan_hedges(grid, surface, parcels, Rect2(), false)
-	assert_true((none["trees"] as Array).size() <= (before["trees"] as Array).size())
-
-
 ## The shrubs paint the line runs as hedge habitat (VegetationMasks extra hedges): at least one
 ## bush per 3 m of line under the trees.
 func test_bushes_grow_under_a_tree_line() -> void:
-	VisualScale.apply(VisualScale.TRUE_PRESET)
 	var shrubs := preload("res://tests/unit/test_shrub_rules.gd") as GDScript
 	var area: Rect2 = shrubs.rect_u(Rect2(0.0, 0.0, 2000.0, 2000.0))
 	var inputs: Dictionary = shrubs.fixture_inputs(area)
@@ -310,10 +286,9 @@ func test_bushes_grow_under_a_tree_line() -> void:
 	assert_true(count * 3.0 >= length, "%d bushes along %.0f m" % [count, length])
 
 
-## A plains map with a road across and a forest hex: on `true` the road's tree lines get one
-## compacted impostor list (room for every slot) and both passes' blocks; `balanced` draws no line
-## layer.
-func test_the_map_view_draws_the_lines_on_the_true_preset_only() -> void:
+## A plains map with a road across and a forest hex: the road's tree lines get one
+## compacted impostor list (room for every slot) and both passes' blocks.
+func test_the_map_view_draws_the_lines() -> void:
 	var grid := Fixtures.plains_grid(4)
 	for q in range(-3, 4):
 		grid.set_road_links(Vector2i(q, 0), 0b001001)
@@ -321,29 +296,22 @@ func test_the_map_view_draws_the_lines_on_the_true_preset_only() -> void:
 	grid.set_road_links(Vector2i(4, 0), 0b001000)
 	grid.set_terrain(Vector2i(0, 2), Terrain.Type.FOREST)
 	var quality := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
-	for preset in [&"balanced", VisualScale.TRUE_PRESET]:
-		VisualScale.apply(preset)
-		var view := Fixtures.map_view(grid, quality)
-		var field := view.vegetation().lines
-		var node := view.find_child(TreeLineField.NODE + "*", true, false) as MultiMeshInstance3D
-		if preset == &"balanced":
-			assert_true(node == null, "balanced: no line layer")
-			assert_true(view.vegetation().tree_lines == null)
-		else:
-			assert_true(node != null, "true: the line impostors")
-			var lines := view.vegetation().tree_lines
-			assert_true(lines.piece_count() > 0, "the road's lines")
-			assert_eq(field.impostor_node(), node, "one compacted list")
-			var slots := 0
-			for entry in lines.pieces:
-				slots += int(entry.w)
-			assert_true(node.multimesh.instance_count >= slots, "room for every slot")
-			assert_false(node.visible, "nothing drawn without a GPU pass")
-			var far := field.block(true)
-			assert_eq(far.size(), TreeLineField.block_layout().size)
-			var at := TreeLineField.block_layout().offset(&"impostor_pass")
-			assert_eq(far.decode_u32(at), 1, "the impostor pass")
-			assert_eq(field.block().decode_u32(at), 0, "the full-tree pass")
-			assert_eq(view.vegetation().line_hedges().size(), lines.runs.size())
-		view.free()
-		VisualScale.reset()
+	var view := Fixtures.map_view(grid, quality)
+	var field := view.vegetation().lines
+	var node := view.find_child(TreeLineField.NODE + "*", true, false) as MultiMeshInstance3D
+	assert_true(node != null, "the line impostors")
+	var lines := view.vegetation().tree_lines
+	assert_true(lines.piece_count() > 0, "the road's lines")
+	assert_eq(field.impostor_node(), node, "one compacted list")
+	var slots := 0
+	for entry in lines.pieces:
+		slots += int(entry.w)
+	assert_true(node.multimesh.instance_count >= slots, "room for every slot")
+	assert_false(node.visible, "nothing drawn without a GPU pass")
+	var far := field.block(true)
+	assert_eq(far.size(), TreeLineField.block_layout().size)
+	var at := TreeLineField.block_layout().offset(&"impostor_pass")
+	assert_eq(far.decode_u32(at), 1, "the impostor pass")
+	assert_eq(field.block().decode_u32(at), 0, "the full-tree pass")
+	assert_eq(view.vegetation().line_hedges().size(), lines.runs.size())
+	view.free()
