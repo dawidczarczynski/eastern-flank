@@ -50,11 +50,16 @@ const GATE_LONG_SHARE := 0.75
 const DOOR_GAP_M := 0.1
 
 ## The layout block of building_facade.gdshaderinc (inputs: wall_len, eaves, floors, blank, door,
-## facade_a, facade_b, facade_c and the BUILDING_* constants; straight-line float code, so a test
-## can evaluate it line by line).
+## facade_seed, facade_a, facade_b, facade_c, facade_e and the BUILDING_* constants; straight-line
+## float code, so a test can evaluate it line by line). The window size jitters per building
+## (playtest 1): `jitter` gives the two numbers from the building's seed (0 gives 0.5, 0.5: none).
 const SHADER_LAYOUT := """	float floor_h = facade_a.x;
-	float win_w = facade_a.y;
-	float win_h = facade_a.z;
+	float jit_w = facade_seed * 7.37 + 0.5;
+	jit_w = jit_w - floor(jit_w);
+	float jit_h = facade_seed * 11.13 + 0.5;
+	jit_h = jit_h - floor(jit_h);
+	float win_w = facade_a.y * (1.0 + facade_e.x * (2.0 * jit_w - 1.0));
+	float win_h = facade_a.z * (1.0 + facade_e.y * (2.0 * jit_h - 1.0));
 	float sill = facade_a.w;
 	float spacing = facade_b.x;
 	float strip = facade_b.z;
@@ -75,21 +80,40 @@ const SHADER_LAYOUT := """	float floor_h = facade_a.x;
 """
 
 
+## The window size jitter of a building (`seed`: its CUSTOM0.w hand-over phase, 0..1): two
+## numbers in 0..1, 0.5 = the style's size (the first lines of SHADER_LAYOUT).
+static func jitter(seed: float) -> Vector2:
+	var w := seed * 7.37 + 0.5
+	var h := seed * 11.13 + 0.5
+	return Vector2(w - floorf(w), h - floorf(h))
+
+
 ## The layout of one wall: {count, first_x, pitch, width, rows, sill, floor_h, win_h, share,
-## strip, door_on, door_x, door_w, door_h} (metres; the twin of SHADER_LAYOUT).
+## strip, door_on, door_x, door_w, door_h} (metres; the twin of SHADER_LAYOUT) of a building with
+## the seed `seed` (window size jitter; 0 = none).
 static func layout(
-	wall_len: float, eaves: float, floors: int, role: int, style: int, data: BuildingStyleData
+	wall_len: float,
+	eaves: float,
+	floors: int,
+	role: int,
+	style: int,
+	data: BuildingStyleData,
+	seed := 0.0
 ) -> Dictionary:
 	var rows_a := style_rows(data)
 	var a: Vector4 = rows_a["a"][style]
 	var b: Vector4 = rows_a["b"][style]
 	var c: Vector4 = rows_a["c"][style]
+	var e: Vector4 = rows_a["e"][style]
+	var jit := jitter(seed)
+	var win_w := a.y * (1.0 + e.x * (2.0 * jit.x - 1.0))
+	var win_h := a.z * (1.0 + e.y * (2.0 * jit.y - 1.0))
 	var blank := 1.0 if role == ROLE_BLANK else 0.0
 	var door := 1.0 if role == ROLE_DOOR else 0.0
 	var open := 1.0 - blank
 	var bays := floorf(wall_len / b.x + 0.0001) * open
 	var strip := b.z
-	var strip_n := clampf(floorf(wall_len - 2.0 * STRIP_END_M - a.y) + 1.0, 0.0, 1.0) * open
+	var strip_n := clampf(floorf(wall_len - 2.0 * STRIP_END_M - win_w) + 1.0, 0.0, 1.0) * open
 	var first_x := 0.5 * (wall_len - (bays - 1.0) * b.x)
 	first_x += strip * (0.5 * wall_len - first_x)
 	var door_on := (
@@ -101,11 +125,12 @@ static func layout(
 		"count": bays + strip * (strip_n - bays),
 		"first_x": first_x,
 		"pitch": b.x,
-		"width": a.y + strip * (wall_len - 2.0 * STRIP_END_M - a.y),
-		"rows": clampf(floorf((eaves - a.w - a.z - EAVES_GAP_M) / a.x + 0.0001) + 1.0, 0.0, floors),
+		"width": win_w + strip * (wall_len - 2.0 * STRIP_END_M - win_w),
+		"rows":
+		clampf(floorf((eaves - a.w - win_h - EAVES_GAP_M) / a.x + 0.0001) + 1.0, 0.0, floors),
 		"sill": a.w,
 		"floor_h": a.x,
-		"win_h": a.z,
+		"win_h": win_h,
 		"share": b.y,
 		"strip": strip,
 		"door_on": door_on,
@@ -154,13 +179,18 @@ static func windows(lay: Dictionary) -> Array[Rect2]:
 
 ## The facade uniform rows of every style (type * ERAS + era, MAX_STYLES entries): `a` (floor
 ## height, window width, window height, sill), `b` (spacing, share, strip, plinth), `c` (door
-## width, door height, 0, 0), `d` (door colour, linear), plus per era `frames` (frame colour,
-## linear) and `weather` (plinth darkening, stain, roof moss, new plaster), `stain_m` (min, max).
+## width, door height, 0, 0), `d` (door colour, linear), `e` (window width / height jitter,
+## plinth jitter, shutter share), plus `frames` (FRAME_VARIANTS frame colours per era, linear),
+## per era `weather` (plinth darkening, stain, roof moss, new plaster) and `variety` (curtain,
+## transom, painted plinth, surround share), `palettes` (curtains, shutters, plinths, glass;
+## PALETTE_N linear colours each), `stain_m` (min, max), `wall_variety` (wall tint, macro).
 static func style_rows(data: BuildingStyleData) -> Dictionary:
 	var a := PackedVector4Array()
 	var b := PackedVector4Array()
 	var c := PackedVector4Array()
 	var d := PackedVector4Array()
+	var e := PackedVector4Array()
+	e.resize(MAX_STYLES)
 	a.resize(MAX_STYLES)
 	b.resize(MAX_STYLES)
 	c.resize(MAX_STYLES)
@@ -184,11 +214,32 @@ static func style_rows(data: BuildingStyleData) -> Dictionary:
 			)
 			c[k] = Vector4(data.facade_door_w_m[t], data.facade_door_h_m[t], 0.0, 0.0)
 			d[k] = Vector4(door.r, door.g, door.b, 0.0)
-	var frames := PackedVector4Array()
+			e[k] = Vector4(
+				data.facade_window_jitter[t],
+				data.facade_window_h_jitter[t],
+				data.facade_plinth_jitter_m[t],
+				data.facade_shutter_share[k]
+			)
+	var frames := _linear(data.facade_frame_colours)
+	var palettes := PackedVector4Array()
+	for palette in [
+		data.facade_curtain_colours,
+		data.facade_shutter_colours,
+		data.facade_plinth_colours,
+		data.facade_glass_colours
+	]:
+		palettes.append_array(_linear(palette))
 	var weather := PackedVector4Array()
+	var variety := PackedVector4Array()
 	for era in eras:
-		var f := data.facade_frame_colours[era].srgb_to_linear()
-		frames.append(Vector4(f.r, f.g, f.b, 0.0))
+		variety.append(
+			Vector4(
+				data.facade_curtain_share[era],
+				data.facade_transom_share[era],
+				data.facade_plinth_paint_share[era],
+				data.facade_surround_share[era]
+			)
+		)
 		weather.append(
 			Vector4(
 				data.weather_plinth_dark[era],
@@ -202,10 +253,22 @@ static func style_rows(data: BuildingStyleData) -> Dictionary:
 		"b": b,
 		"c": c,
 		"d": d,
+		"e": e,
 		"frames": frames,
 		"weather": weather,
+		"variety": variety,
+		"palettes": palettes,
 		"stain_m": Vector2(data.weather_stain_min_m, data.weather_stain_max_m),
+		"wall_variety": Vector2(data.weather_wall_tint, data.weather_wall_macro),
 	}
+
+
+static func _linear(colours: PackedColorArray) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for colour in colours:
+		var c := colour.srgb_to_linear()
+		out.append(Vector4(c.r, c.g, c.b, 0.0))
+	return out
 
 
 ## The walls of a BuildingMass `wall_info` (4 floats per vertex: id, azimuth, length, floors):

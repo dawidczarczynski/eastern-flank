@@ -9,6 +9,24 @@
 // doors, plinth, weathering; LOD1 and the silhouette keep the material only). The including shader
 // defines BUILDING_LOD (0, 1, 2) and, for LOD0 / LOD1, BUILDING_CASTS; a building another LOD
 // draws collapses to a point here.
+
+float building_facade_hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float building_value_noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = building_facade_hash(i);
+	float b = building_facade_hash(i + vec2(1.0, 0.0));
+	float c = building_facade_hash(i + vec2(0.0, 1.0));
+	float d = building_facade_hash(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/building_lod.gdshaderinc"
@@ -31,11 +49,20 @@ uniform float building_roughness = 0.9;
 uniform sampler2DArray building_albedo_rough : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray building_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float building_layer_metres[16];
+// The pattern cells of each layer (BuildingStyleData.layer_lattice: x across, y down, 0 = any
+// shift; z the shift of a cell row per row down, share of a cell).
+uniform vec3 building_layer_lattice[16];
 // World units per metre (BuildingSet.units_per_m).
 uniform float building_units_per_m = 0.0069;
 // The material detail fades between these two camera distances (metres; BuildingStyle.FADE_START_M /
 // FADE_END_M, a test compares): full detail below the first, the average colour beyond the second.
-const vec2 BUILDING_DETAIL_FADE_M = vec2(60.0, 120.0);
+const vec2 BUILDING_DETAIL_FADE_M = vec2(100.0, 200.0);
+// The relief (normal map, roughness texture) fades out nearer, between these two distances: once the
+// relief is smaller than a pixel it only darkens the wall on average (playtest 1: the detail moved
+// out to 200 m must not make the walls darker).
+const vec2 BUILDING_RELIEF_FADE_M = vec2(30.0, 90.0);
+// Share of the texture contrast gone at the end of the fade.
+const float BUILDING_FAR_CONTRAST_CUT = 0.4;
 // Mip bias at the end of the fade (the texture blurs to its average before it is blended out).
 const float BUILDING_FADE_MIP_BIAS = 4.0;
 const float BUILDING_NO_LAYER = 15.5;
@@ -44,15 +71,33 @@ const float BUILDING_RIDGE_M = 0.18;
 const float BUILDING_NORMAL_STRENGTH = 0.85;
 // Lift of a pitched roof on the sun side.
 const float BUILDING_SUN_SIDE_LIFT = 0.1;
+// Anti-tiling (TASK-196b playtest 1, after Inigo Quilez's "texture repetition", technique 3): a
+// value noise over the surface (BUILDING_TILE_NOISE cycles per repeat) picks one of
+// BUILDING_TILE_LEVELS levels; each level shifts the texture by a hashed whole number of the
+// layer's pattern cells (bricks, courses, boards, ribs: joints stay continuous), neighbouring
+// levels cross-fade over the middle BUILDING_TILE_BLEND of a level.
+const float BUILDING_TILE_NOISE = 0.3;
+const float BUILDING_TILE_LEVELS = 6.0;
+const float BUILDING_TILE_BLEND = 0.4;
 
 varying vec3 v_world;
 varying flat float v_top;
 varying flat float v_layer;
 varying vec2 v_uv;
+varying flat float v_seed;
 #if BUILDING_LOD == 0
 varying flat vec4 v_facade;
-varying flat float v_seed;
 #endif
+
+// The texture shift of anti-tiling level `level` of a layer with the pattern cells `lattice`
+// (repeats; whole cells on a patterned axis, any shift on the others).
+vec2 building_tile_shift(float level, vec3 lattice) {
+	vec2 h = vec2(building_facade_hash(vec2(level, 3.7)), building_facade_hash(vec2(level, 11.3)));
+	vec2 cells = max(lattice.xy, vec2(1.0));
+	vec2 whole = floor(h * cells);
+	vec2 shift = vec2((whole.x + lattice.z * whole.y) / cells.x, whole.y / cells.y);
+	return mix(h, shift, step(vec2(0.5), lattice.xy));
+}
 
 int building_mask_at(vec2 p) {
 	ivec2 size = textureSize(building_mask, 0);
@@ -82,31 +127,59 @@ void vertex() {
 	v_top = UV2.y;
 	v_layer = COLOR.a * 255.0;
 	v_uv = UV;
+	v_seed = CUSTOM0.w;
 #if BUILDING_LOD == 0
 	v_facade = CUSTOM1;
-	v_seed = CUSTOM0.w;
 #endif
 }
 
 void fragment() {
 	vec3 albedo = COLOR.rgb;
 	float roughness = building_roughness;
+#if BUILDING_LOD < 2
+	// The surface derivatives in metres (outside the branches: derivatives need uniform flow); the
+	// anti-tiling shifts would break the implicit ones at a level change.
+	vec2 uv_dx = dFdx(v_uv);
+	vec2 uv_dy = dFdy(v_uv);
+#endif
 #if BUILDING_LOD == 0
-	// The pixel's footprint in wall metres (outside the branches: derivatives need uniform flow).
-	vec2 uv_fw = max(fwidth(v_uv), vec2(1e-4));
+	// The pixel's footprint in wall metres.
+	vec2 uv_fw = max(abs(uv_dx) + abs(uv_dy), vec2(1e-4));
 #endif
 #if BUILDING_LOD < 2
 	float layer = floor(v_layer + 0.5);
 	float dist_m = length(VERTEX) / building_units_per_m;
 	float fade = 1.0 - smoothstep(BUILDING_DETAIL_FADE_M.x, BUILDING_DETAIL_FADE_M.y, dist_m);
 	if (layer < BUILDING_NO_LAYER && fade > 0.0) {
-		vec2 uv = v_uv / building_layer_metres[int(layer)];
-		vec4 sampled = texture(building_albedo_rough, vec3(uv, layer), (1.0 - fade) * BUILDING_FADE_MIP_BIAS);
+		int li = int(layer);
+		float repeat_m = building_layer_metres[li];
+		vec2 uv = v_uv / repeat_m;
+		// The fade's mip bias through the gradients (textureGrad: one mip for both shifts).
+		float grad_scale = exp2((1.0 - fade) * BUILDING_FADE_MIP_BIAS) / repeat_m;
+		vec2 gx = uv_dx * grad_scale;
+		vec2 gy = uv_dy * grad_scale;
+		float level = building_value_noise(uv * BUILDING_TILE_NOISE + v_seed * vec2(57.0, 23.0))
+				* BUILDING_TILE_LEVELS;
+		float level_i = floor(level);
+		float to_next = smoothstep(0.5 - 0.5 * BUILDING_TILE_BLEND, 0.5 + 0.5 * BUILDING_TILE_BLEND,
+				fract(level));
+		vec3 lattice = building_layer_lattice[li];
+		vec2 uv_a = uv + building_tile_shift(level_i, lattice);
+		vec2 uv_b = uv + building_tile_shift(level_i + 1.0, lattice);
+		vec4 sampled = textureGrad(building_albedo_rough, vec3(uv_a, layer), gx, gy);
+		if (to_next > 0.0) {
+			sampled = mix(sampled, textureGrad(building_albedo_rough, vec3(uv_b, layer), gx, gy),
+					to_next);
+		}
 		// The detail is the texture over its own average: the vertex colour stays the colour.
 		vec3 average = textureLod(building_albedo_rough, vec3(0.5, 0.5, layer), 10.0).rgb;
 		vec3 detail = clamp(sampled.rgb / max(average, vec3(0.04)), 0.0, 3.0);
-		albedo *= mix(vec3(1.0), detail, fade);
-		roughness = mix(building_roughness, sampled.a, fade);
+		// Past the relief the texture contrast eases off (no blotchy walls in the distance).
+		float contrast = 1.0 - BUILDING_FAR_CONTRAST_CUT
+				* smoothstep(BUILDING_RELIEF_FADE_M.x, BUILDING_DETAIL_FADE_M.y, dist_m);
+		albedo *= mix(vec3(1.0), detail, fade * contrast);
+		float relief = fade * (1.0 - smoothstep(BUILDING_RELIEF_FADE_M.x, BUILDING_RELIEF_FADE_M.y, dist_m));
+		roughness = mix(building_roughness, sampled.a, relief);
 		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		if (world_normal.y > 0.2) {
 			// Roofs: a darker ridge band under the top of a pitched roof, a lighter sun side.
@@ -120,15 +193,20 @@ void fragment() {
 #if BUILDING_LOD == 0
 		float facade_flat = 0.0;
 		building_facade(v_facade, v_uv, uv_fw, layer, v_seed, fade, albedo, roughness, facade_flat);
-		vec2 packed_normal = texture(building_normal, vec3(uv, layer), (1.0 - fade) * BUILDING_FADE_MIP_BIAS).rg * 2.0 - 1.0;
+		vec2 packed_normal = textureGrad(building_normal, vec3(uv_a, layer), gx, gy).rg;
+		if (to_next > 0.0) {
+			packed_normal = mix(packed_normal,
+					textureGrad(building_normal, vec3(uv_b, layer), gx, gy).rg, to_next);
+		}
+		packed_normal = packed_normal * 2.0 - 1.0;
 		vec3 map = vec3(packed_normal, sqrt(max(1.0 - dot(packed_normal, packed_normal), 0.0)));
 		map = normalize(mix(vec3(0.0, 0.0, 1.0), map,
-				fade * BUILDING_NORMAL_STRENGTH * (1.0 - facade_flat)));
+				relief * BUILDING_NORMAL_STRENGTH * (1.0 - facade_flat)));
 		// Tangent frame from the screen derivatives (the meshes carry no tangents).
 		vec3 dp1 = dFdx(VERTEX);
 		vec3 dp2 = dFdy(VERTEX);
-		vec2 duv1 = dFdx(uv);
-		vec2 duv2 = dFdy(uv);
+		vec2 duv1 = uv_dx / repeat_m;
+		vec2 duv2 = uv_dy / repeat_m;
 		vec3 dp2perp = cross(dp2, NORMAL);
 		vec3 dp1perp = cross(NORMAL, dp1);
 		vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;

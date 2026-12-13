@@ -149,7 +149,11 @@ func test_params_carry_the_metre_scale_of_the_layer() -> void:
 		var p := BuildingStyle.pick({"type": "house"}, id)
 		assert_eq(p["wall_repeat_m"], data.layer_repeat_m[p["wall_layer"]])
 		assert_eq(p["roof_repeat_m"], data.layer_repeat_m[p["roof_layer"]])
-	assert_eq(data.layer_repeat_m[data.layer_names.find("brick")], 1.0)
+	# Brick courses at a real scale: 16 courses per brick repeat, 24 per old brick repeat (the
+	# textures' own counts), 6.5-8 cm each (a 6.5 cm brick and its joint).
+	for entry: Array in [["brick", 16.0], ["brick_old", 24.0]]:
+		var course: float = data.layer_repeat_m[data.layer_names.find(entry[0])] / entry[1]
+		assert_true(course >= 0.065 and course <= 0.08, "%s course %.3f m" % [entry[0], course])
 	# One clay-tile repeat holds 8 tiles of 0.4 m along the slope.
 	assert_true(is_equal_approx(data.layer_repeat_m[data.layer_names.find("clay_tile")] / 8.0, 0.4))
 
@@ -159,3 +163,15 @@ func test_a_flat_roof_gets_a_flat_roof_kind() -> void:
 	for id in 300:
 		var p := BuildingStyle.pick({"type": "apartments", "flat_roof": true}, id * 17 + 3)
 		assert_true(p["roof_kind"] in data.flat_roof_kinds, p["roof_kind"])
+
+
+## Anti-tiling (TASK-196b playtest 1): every layer has a pattern lattice; the patterned layers
+## shift by whole cells, the brick ones with a running bond.
+func test_every_layer_has_its_pattern_lattice() -> void:
+	var data := _data()
+	assert_eq(data.layer_lattice.size(), data.layer_names.size())
+	for cells in data.layer_lattice:
+		assert_true(cells.x >= 0.0 and cells.y >= 0.0 and cells.z >= 0.0 and cells.z < 1.0)
+	assert_eq(data.layer_lattice[data.layer_names.find("plaster")], Vector3.ZERO)
+	var brick := data.layer_lattice[data.layer_names.find("brick")]
+	assert_true(brick.x > 0.0 and brick.y > 0.0 and brick.z == 0.5)

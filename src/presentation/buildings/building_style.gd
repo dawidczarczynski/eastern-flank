@@ -22,8 +22,8 @@ extends RefCounted
 ## colour beyond FADE_END_M. building_body.gdshaderinc holds the same two numbers; a test compares.
 
 ## Material detail fade (metres of camera distance).
-const FADE_START_M := 60.0
-const FADE_END_M := 120.0
+const FADE_START_M := 100.0
+const FADE_END_M := 200.0
 ## Vertex alpha of a vertex without a style layer (flat palette colour; 8-bit unorm 1.0).
 const NO_LAYER := 255
 ## Hash salts (BuildingMass.hash01; 20 / 30-32 are taken by BuildingLod / BuildingPalette).

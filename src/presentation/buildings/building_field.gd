@@ -125,6 +125,9 @@ func _set_material_layers(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"building_albedo_rough", BuildingTextures.albedo_rough())
 	material.set_shader_parameter(&"building_normal", BuildingTextures.normal())
 	material.set_shader_parameter(&"building_layer_metres", metres)
+	var lattice := PackedVector3Array(style.layer_lattice)
+	lattice.resize(BuildingTextures.MAX_LAYERS)
+	material.set_shader_parameter(&"building_layer_lattice", lattice)
 	material.set_shader_parameter(&"building_units_per_m", _set.units_per_m)
 
 
@@ -138,9 +141,13 @@ static func _set_facade(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"building_facade_b", rows["b"])
 	material.set_shader_parameter(&"building_facade_c", rows["c"])
 	material.set_shader_parameter(&"building_facade_d", rows["d"])
+	material.set_shader_parameter(&"building_facade_e", rows["e"])
 	material.set_shader_parameter(&"building_frame_colours", rows["frames"])
 	material.set_shader_parameter(&"building_weathering", rows["weather"])
+	material.set_shader_parameter(&"building_era_variety", rows["variety"])
+	material.set_shader_parameter(&"building_palettes", rows["palettes"])
 	material.set_shader_parameter(&"building_stain_m", rows["stain_m"])
+	material.set_shader_parameter(&"building_wall_variety", rows["wall_variety"])
 	material.set_shader_parameter(
 		&"building_plaster_layer", float(style.layer_names.find("plaster"))
 	)

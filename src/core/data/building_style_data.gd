@@ -20,6 +20,15 @@ extends Resource
 ## walls stay blank and whether the windows are one continuous strip; per era the weathering
 ## strengths (`weather_*`) and the window frame colour. Floors of the grammar are
 ## `type_floor_heights_m` high.
+##
+## Variety per building (TASK-196b playtest 1; hashed in the shader from the building's seed, no
+## per-building data): the window size jitters within `facade_window_jitter` /
+## `facade_window_h_jitter` (share, +-; mirrored by BuildingFacadeLayout), the plinth height within
+## `facade_plinth_jitter_m`; the frame colour is one of FRAME_VARIANTS per era, the glass one of
+## PALETTE_N tints; windows get curtains, old houses shutters and lighter surrounds, plinths a
+## paint colour, each by a per-era / per-style share; walls a small tint and a macro noise around
+## their colour (mean 1: nothing darker on average). `layer_lattice` is the cell grid of each
+## texture layer the shader's anti-tiling may shift a repeat by without breaking its pattern.
 
 const PATH := "res://data/buildings/building_styles.tres"
 const ERAS := 3
@@ -31,6 +40,9 @@ const ERA_MODERN := 2
 const DOOR_NONE := 0
 const DOOR_STREET := 1
 const DOOR_GATE := 2
+## Frame colours per era and colours per variety palette (curtains, shutters, plinths, glass).
+const FRAME_VARIANTS := 4
+const PALETTE_N := 4
 
 static var _shipped: BuildingStyleData
 static var _load_mutex := Mutex.new()
@@ -38,6 +50,10 @@ static var _load_mutex := Mutex.new()
 ## Texture array layers: folder name, real size of one repeat (metres).
 @export var layer_names: PackedStringArray
 @export var layer_repeat_m: PackedFloat32Array
+## Per layer: the pattern cells of one repeat (x across, y down; 0 = no pattern on that axis, any
+## shift) and the shift of a row of cells per row down (share of a cell: 0.5 = running bond). The
+## anti-tiling of the shader shifts each patch of a wall by whole cells only.
+@export var layer_lattice: PackedVector3Array
 
 ## Wall kinds, the layers of each (Array of PackedInt32Array) and its target colours
 ## (Array of PackedColorArray; plaster: the regional palette).
@@ -89,6 +105,13 @@ static var _load_mutex := Mutex.new()
 @export var facade_sill_m: PackedFloat32Array
 @export var facade_window_share: PackedFloat32Array
 @export var facade_plinth_m: PackedFloat32Array
+## Share of the buildings of a type and era with shutters beside their windows.
+@export var facade_shutter_share: PackedFloat32Array
+## Per type: the per-building jitter of the window width / height (share, +-) and of the plinth
+## height (metres, +-).
+@export var facade_window_jitter: PackedFloat32Array
+@export var facade_window_h_jitter: PackedFloat32Array
+@export var facade_plinth_jitter_m: PackedFloat32Array
 ## Per type: door rule (DOOR_*), door or gate width / height (metres) and its sRGB colour; 1 when
 ## the gable walls (the ends of the long axis) carry no window; 1 when the windows of a wall are
 ## one continuous strip (window height and sill of the facade arrays).
@@ -98,14 +121,28 @@ static var _load_mutex := Mutex.new()
 @export var facade_door_colours: PackedColorArray
 @export var facade_gable_blank: PackedInt32Array
 @export var facade_strip: PackedInt32Array
-## Per era: the sRGB window frame colour; how much the plinth darkens (share of the albedo), the
-## strength of the stains under the sills, of the moss / dirt on the roofs and the lift of new
-## plaster (share of the albedo).
+## Per era: FRAME_VARIANTS sRGB window frame colours (era major, one per building); how much
+## the plinth darkens (share of the albedo), the strength of the stains under the sills, of the
+## moss / dirt on the roofs and the lift of new plaster (share of the albedo).
 @export var facade_frame_colours: PackedColorArray
 @export var weather_plinth_dark: PackedFloat32Array
 @export var weather_stain: PackedFloat32Array
 @export var weather_roof_moss: PackedFloat32Array
 @export var weather_new_plaster: PackedFloat32Array
+## Per era: the share of the windows with a curtain, of the buildings whose windows have a
+## transom, whose plinth is painted and whose windows have a lighter surround.
+@export var facade_curtain_share: PackedFloat32Array
+@export var facade_transom_share: PackedFloat32Array
+@export var facade_plinth_paint_share: PackedFloat32Array
+@export var facade_surround_share: PackedFloat32Array
+## PALETTE_N sRGB colours each: curtains, shutters, painted plinths, glass.
+@export var facade_curtain_colours: PackedColorArray
+@export var facade_shutter_colours: PackedColorArray
+@export var facade_plinth_colours: PackedColorArray
+@export var facade_glass_colours: PackedColorArray
+## Per wall tint and macro noise of the walls (share of the albedo, +-, mean 1).
+@export var weather_wall_tint := 0.05
+@export var weather_wall_macro := 0.08
 ## Length range of a stain under a sill (metres; hashed per window).
 @export var weather_stain_min_m := 0.5
 @export var weather_stain_max_m := 1.5
@@ -223,7 +260,11 @@ func era_weights(table: Array, type_index: int, era: int, kinds: int) -> PackedF
 
 ## "" when the tables are well formed, else what is wrong.
 func problem() -> String:
-	if layer_names.is_empty() or layer_names.size() != layer_repeat_m.size():
+	if (
+		layer_names.is_empty()
+		or layer_names.size() != layer_repeat_m.size()
+		or layer_names.size() != layer_lattice.size()
+	):
 		return "layer arrays differ in length"
 	var kinds := _kind_problem(wall_kinds, wall_kind_layers, wall_kind_colours)
 	if kinds == "":
@@ -286,6 +327,7 @@ func _facade_problem(n: int) -> String:
 		facade_sill_m,
 		facade_window_share,
 		facade_plinth_m,
+		facade_shutter_share,
 	]
 	for values in per_era:
 		if values.size() != n * ERAS:
@@ -297,25 +339,65 @@ func _facade_problem(n: int) -> String:
 		facade_door_colours.size(),
 		facade_gable_blank.size(),
 		facade_strip.size(),
+		facade_window_jitter.size(),
+		facade_window_h_jitter.size(),
+		facade_plinth_jitter_m.size(),
 	]
 	if per_type.any(func(size: int) -> bool: return size != n):
 		return "facade type arrays differ in length"
 	var eras := [
-		facade_frame_colours.size(),
 		weather_plinth_dark.size(),
 		weather_stain.size(),
 		weather_roof_moss.size(),
 		weather_new_plaster.size(),
+		facade_curtain_share.size(),
+		facade_transom_share.size(),
+		facade_plinth_paint_share.size(),
+		facade_surround_share.size(),
 	]
 	if eras.any(func(size: int) -> bool: return size != ERAS):
 		return "weathering arrays need %d entries (era)" % ERAS
-	for k in n * ERAS:
-		if facade_spacing_m[k] <= 0.0 or facade_window_w_m[k] <= 0.0:
-			return "%s: facade spacing and window width must be positive" % type_names[k / ERAS]
+	var variety := _variety_problem(n)
+	if variety != "":
+		return variety
 	if type_floor_heights_m.size() == n:
 		for t in n:
 			if type_floor_heights_m[t] <= 0.0:
 				return "%s: floor height must be positive" % type_names[t]
+	return ""
+
+
+## The per-building variety data (TASK-196b playtest 1): palette sizes and the window / plinth
+## jitter within the sizes; "" when well formed.
+func _variety_problem(n: int) -> String:
+	if facade_frame_colours.size() != ERAS * FRAME_VARIANTS:
+		return "frame colours need %d entries (era x variant)" % (ERAS * FRAME_VARIANTS)
+	for palette in [
+		facade_curtain_colours, facade_shutter_colours, facade_plinth_colours, facade_glass_colours
+	]:
+		if (palette as PackedColorArray).size() != PALETTE_N:
+			return "variety palettes need %d colours" % PALETTE_N
+	for k in n * ERAS:
+		var size := _window_problem(k)
+		if size != "":
+			return size
+	return ""
+
+
+## The window size and plinth jitter of style `k` (type x era); "" when they fit.
+func _window_problem(k: int) -> String:
+	@warning_ignore("integer_division")
+	var t := k / ERAS
+	if facade_spacing_m[k] <= 0.0 or facade_window_w_m[k] <= 0.0:
+		return "%s: facade spacing and window width must be positive" % type_names[t]
+	var jitter_w := facade_window_jitter[t]
+	var jitter_h := facade_window_h_jitter[t]
+	if jitter_w < 0.0 or jitter_w > 0.3 or jitter_h < 0.0 or jitter_h > 0.3:
+		return "%s: window jitter must be within 0..0.3" % type_names[t]
+	if facade_strip[t] == 0 and facade_window_w_m[k] * (1.0 + jitter_w) >= facade_spacing_m[k]:
+		return "%s: the widest jittered window must fit its bay" % type_names[t]
+	if facade_plinth_m[k] - facade_plinth_jitter_m[t] < 0.0:
+		return "%s: the plinth jitter is larger than the plinth" % type_names[t]
 	return ""
 
 

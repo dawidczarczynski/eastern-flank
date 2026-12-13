@@ -271,6 +271,7 @@ func test_the_shader_layout_matches_the_twin_on_100_random_walls() -> void:
 		var floors := rng.randi_range(1, 11)
 		var eaves := rng.randf_range(2.0, 35.0)
 		var role := rng.randi_range(0, 2)
+		var seed := rng.randf()
 		var inputs := consts.duplicate()
 		inputs["wall_len"] = wall_len
 		inputs["eaves"] = eaves
@@ -280,19 +281,21 @@ func test_the_shader_layout_matches_the_twin_on_100_random_walls() -> void:
 		inputs["facade_a"] = rows["a"][style]
 		inputs["facade_b"] = rows["b"][style]
 		inputs["facade_c"] = rows["c"][style]
+		inputs["facade_e"] = rows["e"][style]
+		inputs["facade_seed"] = seed
 		var shader := _evaluate(BuildingFacadeLayout.SHADER_LAYOUT, inputs)
-		var twin := BuildingFacadeLayout.layout(wall_len, eaves, floors, role, style, data)
+		var twin := BuildingFacadeLayout.layout(wall_len, eaves, floors, role, style, data, seed)
 		var label := (
-			"wall %d: style %d, %.2f m, eaves %.2f, %d floors, role %d"
-			% [n, style, wall_len, eaves, floors, role]
+			"wall %d: style %d, %.2f m, eaves %.2f, %d floors, role %d, seed %.3f"
+			% [n, style, wall_len, eaves, floors, role, seed]
 		)
 		for key in ["count", "rows", "door_on"]:
 			assert_eq(int(shader[key]), int(twin[key]), "%s %s" % [label, key])
-		for key in ["first_x", "width", "door_x"]:
+		for key in ["first_x", "width", "door_x", "win_h"]:
 			_near(float(shader[key]), float(twin[key]), 0.01, "%s %s" % [label, key])
 		# The rectangles the shader's values give are the twin's.
 		var from_shader := twin.duplicate()
-		for key in ["count", "rows", "door_on", "first_x", "width", "door_x"]:
+		for key in ["count", "rows", "door_on", "first_x", "width", "door_x", "win_h"]:
 			from_shader[key] = shader[key]
 		var a := BuildingFacadeLayout.windows(from_shader)
 		var b := BuildingFacadeLayout.windows(twin)
@@ -300,6 +303,56 @@ func test_the_shader_layout_matches_the_twin_on_100_random_walls() -> void:
 		for k in mini(a.size(), b.size()):
 			assert_true(a[k].position.distance_to(b[k].position) <= 0.01, label)
 			assert_true(a[k].size.distance_to(b[k].size) <= 0.01, label)
+
+
+## The window size jitters per building within the style's ranges (playtest 1): a seed of 0 keeps
+## the style's size, the seeds spread over the whole range, a jittered window fits its bay.
+func test_the_window_size_jitters_per_building_within_the_data_range() -> void:
+	var data := _data()
+	var house := _type("house")
+	var style := house * ERAS
+	var plain := BuildingFacadeLayout.layout(12.0, 3.0, 1, 0, style, data)
+	_near(plain["width"], data.facade_window_w_m[style], 1e-4, "seed 0")
+	_near(plain["win_h"], data.facade_window_h_m[style], 1e-4, "seed 0")
+	var jw := data.facade_window_jitter[house]
+	var jh := data.facade_window_h_jitter[house]
+	var lo := INF
+	var hi := -INF
+	for n in 200:
+		var lay := BuildingFacadeLayout.layout(12.0, 3.0, 1, 0, style, data, n / 200.0)
+		var w: float = lay["width"]
+		lo = minf(lo, w)
+		hi = maxf(hi, w)
+		assert_true(w <= data.facade_window_w_m[style] * (1.0 + jw) + 1e-4)
+		assert_true(w < data.facade_spacing_m[style])
+		var h: float = lay["win_h"]
+		assert_true(absf(h / data.facade_window_h_m[style] - 1.0) <= jh + 1e-4)
+	# The seeds use most of the range on both sides.
+	assert_true(lo < data.facade_window_w_m[style] * (1.0 - 0.7 * jw), "narrow %.3f" % lo)
+	assert_true(hi > data.facade_window_w_m[style] * (1.0 + 0.7 * jw), "wide %.3f" % hi)
+
+
+func test_the_variety_data_reaches_the_uniform_rows() -> void:
+	var data := _data()
+	var rows := BuildingFacadeLayout.style_rows(data)
+	var n := BuildingStyleData.FRAME_VARIANTS
+	assert_eq((rows["frames"] as PackedVector4Array).size(), ERAS * n)
+	assert_eq((rows["palettes"] as PackedVector4Array).size(), 4 * BuildingStyleData.PALETTE_N)
+	assert_eq((rows["variety"] as PackedVector4Array).size(), ERAS)
+	var include := FileAccess.get_file_as_string(FACADE)
+	assert_true(include.contains("uniform vec4 building_frame_colours[%d];" % (ERAS * n)))
+	assert_true(include.contains("uniform vec4 building_palettes[%d];" % (4 * n)))
+	var house := _type("house")
+	var e: Vector4 = rows["e"][house * ERAS]
+	assert_eq(e.x, data.facade_window_jitter[house])
+	assert_eq(e.w, data.facade_shutter_share[house * ERAS])
+	# Old houses get shutters, curtains and surrounds more often than new ones.
+	assert_true(
+		data.facade_shutter_share[house * ERAS] > data.facade_shutter_share[house * ERAS + 2]
+	)
+	assert_true(data.facade_surround_share[0] > data.facade_surround_share[2])
+	# Mean-1 wall variety: small enough not to read as dirt.
+	assert_true(data.weather_wall_tint <= 0.1 and data.weather_wall_macro <= 0.12)
 
 
 ## `const float NAME = value;` lines of a shader text.

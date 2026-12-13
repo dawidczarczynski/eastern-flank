@@ -9,14 +9,14 @@ func _body() -> String:
 	return FileAccess.get_file_as_string(BODY)
 
 
-func test_the_shader_fades_the_detail_between_60_and_120_m() -> void:
+func test_the_shader_fades_the_detail_between_100_and_200_m() -> void:
 	var expected := (
 		"const vec2 BUILDING_DETAIL_FADE_M = vec2(%.1f, %.1f);"
 		% [BuildingStyle.FADE_START_M, BuildingStyle.FADE_END_M]
 	)
 	assert_true(_body().contains(expected), "shader constant differs from BuildingStyle")
-	assert_eq(BuildingStyle.FADE_START_M, 60.0)
-	assert_eq(BuildingStyle.FADE_END_M, 120.0)
+	assert_eq(BuildingStyle.FADE_START_M, 100.0)
+	assert_eq(BuildingStyle.FADE_END_M, 200.0)
 
 
 func test_the_fade_mips_blur_before_the_detail_is_gone() -> void:
@@ -39,7 +39,14 @@ func test_the_layer_alpha_round_trips_and_no_layer_is_beyond_the_layers() -> voi
 
 func test_the_body_reads_the_material_layers_by_metres() -> void:
 	var body := _body()
-	for needle in ["building_albedo_rough", "building_normal", "building_layer_metres", "v_uv / "]:
+	for needle in [
+		"building_albedo_rough",
+		"building_normal",
+		"building_layer_metres",
+		"building_layer_lattice",
+		"v_uv / ",
+		"textureGrad",
+	]:
 		assert_true(body.contains(needle), needle)
 
 
