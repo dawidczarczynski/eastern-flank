@@ -26,13 +26,13 @@ static func for_battle(
 
 ## The real land beyond the battle's map (TASK-204, TheatreMargin: the theatre layer's DEM, land
 ## cover and colour around it, MARGIN wide; MapView.build continues its rasters with it on a
-## worker); null on generated maps and where no layer holds the map.
+## worker); null on maps no layer holds.
 ## Kept per map and region.
 static func theatre_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> TheatreMargin:
 	var where := battle_map(setup, scenario_name, seed_value)
-	if where[0] == BattleSetup.MAP_GENERATED_RIVER:
+	if String(where[0]) == "":
 		return null
 	var key := "%s %s" % [where[0], where[1]]
 	if not _theatres.has(key):
@@ -54,12 +54,12 @@ static func colour_for_battle(
 
 
 ## The real field parcels (TASK-215b, RealParcels) of the battle's imported map; null when the map
-## has no parcel polygons (generated maps, tactical layers).
+## has no parcel polygons (tactical layers).
 static func parcels_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> RealParcels:
 	var where := battle_map(setup, scenario_name, seed_value)
-	if where[0] == BattleSetup.MAP_GENERATED_RIVER:
+	if String(where[0]) == "":
 		return null
 	if TacticalLayer.find(where[0]) != null:
 		return null
@@ -72,7 +72,7 @@ static func tree_features_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> TreeFeatureSet:
 	var where := battle_map(setup, scenario_name, seed_value)
-	if where[0] == BattleSetup.MAP_GENERATED_RIVER:
+	if String(where[0]) == "":
 		return null
 	if TacticalLayer.find(where[0]) != null:
 		return null
@@ -81,7 +81,7 @@ static func tree_features_for_battle(
 
 ## [map id (StringName), map region (Rect2i)] of the battle of `setup` or of the scenario.
 static func battle_map(setup: BattleSetup, scenario_name: String, seed_value: int) -> Array:
-	var map_id := BattleSetup.MAP_GENERATED_RIVER
+	var map_id := &""
 	var region := Rect2i()
 	if setup != null:
 		map_id = setup.map_id

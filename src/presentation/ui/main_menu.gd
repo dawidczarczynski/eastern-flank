@@ -343,7 +343,7 @@ func _build_scenarios(column: VBoxContainer) -> void:
 	column.add_child(buttons)
 	_scenario_back = _add_button(buttons, show_page.bind("main"))
 	_begin = _add_button(buttons, _on_begin_pressed)
-	if not BattleOptions.LABELS.has(_scenario_name):  # e.g. `--scenario=default_battle`
+	if not BattleOptions.LABELS.has(_scenario_name):  # e.g. a dev scenario from `--scenario=`
 		_scenario_name = BattleOptions.LABELS.keys()[0]
 	_select_scenario(_scenario_name)
 
@@ -535,10 +535,7 @@ func _select_scenario(scenario_name: String) -> void:
 
 func _on_begin_pressed() -> void:
 	BattleOptions.menu_choice = _scenario_name
-	var operation := Scenario.OPERATION_NAME
-	if _scenario_name == "suwalki_battle":
-		operation = Scenario.SUWALKI_OPERATION_NAME
-	SceneLoader.open(get_tree(), BATTLE_SCENE, operation)
+	SceneLoader.open(get_tree(), BATTLE_SCENE, Scenario.SUWALKI_OPERATION_NAME)
 
 
 func _on_language_pressed() -> void:

@@ -195,7 +195,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-266](TASK-266-road-ribbon-build-time.md) | Real-scale look: Road ribbon build time on dense road nets (town battle loads ~200 s, 148 s in `FeatureRibbons.add_to`) | 🟢 ready | – |
 | [TASK-267](TASK-267-zoom-indicator.md) | Battle HUD: zoom indicator – altimeter tape in metres at the left edge (`hud_v3/zoom_indicator.html` variant A) | 🟣 to playtest | – |
 | [TASK-268](TASK-268-remove-old-battle-scale.md) | Real-scale look: remove the old battle scale – `true` VisualScale only, presets / scale switches / legacy-only layers deleted | 🟣 to playtest | – |
-| [TASK-269](TASK-269-remove-iron-shore.md) | Remove the Iron Shore scenario (`default_battle`) and the noise map generator – battles only on real maps | 🔴 blocked | TASK-268 |
+| [TASK-269](TASK-269-remove-iron-shore.md) | Remove the Iron Shore scenario (`default_battle`) and the noise map generator – battles only on real maps | 🟣 to playtest | TASK-268 |
 | [TASK-196a](TASK-196a-building-style-materials.md) | Real-scale look: Building style rules and wall / roof materials (style data + pure pick, CC0 PBR texture array, roof patterns) | 🔵 done | TASK-194a, TASK-194b, TASK-195a |
 | [TASK-196b](TASK-196b-building-facade-grammar.md) | Real-scale look: Building facade grammar (procedural windows / doors / plinths) and weathering by era | 🔵 done | TASK-196a (soft: TASK-195b) |
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |

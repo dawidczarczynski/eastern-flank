@@ -9,14 +9,14 @@ func _grid() -> HexGrid:
 	var grid := HexGrid.new()
 	for row in 3:
 		for col in 3:
-			var c := MapGenerator.offset_to_axial(col, row)
+			var c := MapTiles.offset_to_axial(col, row)
 			grid.set_terrain(c, Terrain.Type.PLAINS)
 			grid.set_elevation_m(c, 10.0 * col + 100.0 * row)
 	return grid
 
 
 func _centre(col: int, row: int) -> Vector2:
-	var w := Hex.to_world(MapGenerator.offset_to_axial(col, row), TerrainField.HEX_SIZE)
+	var w := Hex.to_world(MapTiles.offset_to_axial(col, row), Hex.SIZE)
 	return Vector2(w.x, w.z) * M
 
 

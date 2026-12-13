@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the replay regression fixture tests/fixtures/replays/default_battle_12345.json from a
+# Regenerates the replay regression fixture tests/fixtures/replays/suwalki_battle_12345.json from a
 # full AI-vs-AI match (seed 12345, stops at game_over or after turn 30).
 # Run it only after an intended rule change, then review and commit the new fixture.
 # Usage: tools/make_replay_fixture.sh   (the Godot path can be overridden with GODOT)

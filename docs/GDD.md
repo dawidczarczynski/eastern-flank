@@ -34,12 +34,12 @@ Taken by the human while reviewing VISION.md; tasks in the backlog section "Two-
 
 1. On their turn, the player gives orders to units (move, attack).
 2. They end the turn; the opponent (AI) takes theirs.
-3. The battle ends by its own objectives (`BattleObjectives`, TASK-088, ADR 0016): an optional turn limit and a list of victory conditions per player – `eliminate` (no enemy units left → immediate win), `take_hexes` (own units on all listed hexes at the end of an own turn → immediate win), `hold_hexes` (owns all listed hexes when the turn limit ends the battle; exactly one qualifying player wins, otherwise a **draw**), `destroy_share` (the enemy lost ≥ X % of its starting total HP → immediate win). An objective hex is owned by the last side that **ended a move** on it (passing through does not capture; initial owner from the data). The turn limit ends the battle after the last player's turn of turn `turn_limit`. The default battle keeps "eliminate for both, no turn limit"; the objective test battle is `data/scenarios/objective_battle.tres` (see Open questions: Victory condition).
+3. The battle ends by its own objectives (`BattleObjectives`, TASK-088, ADR 0016): an optional turn limit and a list of victory conditions per player – `eliminate` (no enemy units left → immediate win), `take_hexes` (own units on all listed hexes at the end of an own turn → immediate win), `hold_hexes` (owns all listed hexes when the turn limit ends the battle; exactly one qualifying player wins, otherwise a **draw**), `destroy_share` (the enemy lost ≥ X % of its starting total HP → immediate win). An objective hex is owned by the last side that **ended a move** on it (passing through does not capture; initial owner from the data). The turn limit ends the battle after the last player's turn of turn `turn_limit`. The Suwałki battle keeps "eliminate for both, no turn limit"; the objective test battle is `data/scenarios/objective_battle.tres` (see Open questions: Victory condition).
 
 ## Map
 
 - Hexes, procedural rectangular map from a seed (12×10 in the prototype battle) **[ASSUMPTION]**.
-- **Hex size: 250 m** between neighbouring hex centres (a company frontage) on every tactical map – real-terrain maps (ADR 0018) and generated maps alike (decided 2026-10-31); one world unit (centre to corner) = 250 / √3 ≈ 144.3 m. The battle scene is drawn at real size on this scale (see "Visual direction").
+- **Hex size: 250 m** between neighbouring hex centres (a company frontage) on every tactical map – every map is real terrain (ADR 0018; decided 2026-10-31); one world unit (centre to corner) = 250 / √3 ≈ 144.3 m. The battle scene is drawn at real size on this scale (see "Visual direction").
 - Terrain:
 
   | Terrain | Move cost | Defense bonus | Status |
@@ -75,18 +75,8 @@ Taken by the human while reviewing VISION.md; tasks in the backlog section "Two-
 
   Terrain numbers (move cost, impassable, defense bonus) and look (colour, height) live in `data/terrain/*.tres` (`TerrainDefinition`), the source of truth; see ADR 0002.
 
-- **Terrain generation** (TASK-016a, implemented): terrain is derived from a deterministic per-hex **elevation** and **moisture** (fbm/ridged value noise ported from the visual design, `TerrainNoise`; the map seed only picks a world-space offset). Elevation = base + rolling hills + ridged mountains (inside a large-scale mask) + fine detail − lakes (a separate noise; there is no sea edge). Classification: elevation below `water_level` → water; above `hills_level` → hills, or forest when moisture > `highland_forest_moisture`; otherwise forest when moisture > `forest_moisture`, else plains. Spawn tiles are forced to plains with their elevation clamped into the land band (`MapGenerator.force_terrain`). The same height field, corrected around forced tiles, is exposed as a continuous surface (`TerrainSurface.height_at` / `ground_height`) for the 3D view. Elevation has **no rule effect** yet (see Open questions).
-- Generator numbers live in `data/map/terrain_generation.tres` (`TerrainGenerationSettings`), hex size 1.0. Current values (the design's starting values; no tuning was needed):
-
-  | group | values |
-  |---|---|
-  | height | base 0.2; hills freq 0.11, gain 2.4, weight 0.85; mountain mask freq 0.05, from 0.62, to 0.85; mountain freq 0.17, gain 2.1; lake freq 0.09, from 0.6, to 0.75, depth 1.0; detail freq 0.7, amplitude 0.07 |
-  | moisture | freq 0.13 |
-  | classification | water level 0.02, hills level 0.7, forest moisture 0.61, highland forest moisture 0.66 |
-  | forcing bands | land [0.12, 0.7], hills [0.71, 2.2], water [−0.75, −0.05] |
-
-  Resulting mix on 12×10 maps over seeds 1–50: water ≈ 11 %, forest ≈ 18 %, hills ≈ 5.5 %, plains ≈ 66 %; in 46 of 50 maps ≥ 90 % of the land is one connected region. Hills sit at the low end of the tested 5–25 % band – a candidate for tuning once elevation affects rules.
-- Tiles without generated elevation (hand-made maps, tests) use a per-type default from `data/terrain/*.tres` (`default_elevation`: plains 0.2, forest 0.25, hills 0.9, water −0.3).
+- **Terrain generation** (TASK-016a) was removed with the generated Iron Shore map (TASK-269, 2026-12-13): every battle is fought on a map from real geography (ADR 0018). A tile forced to another terrain (a spawn or objective tile on water) has its elevation clamped into the bands of `data/map/elevation_bands.tres` (`ElevationBands`: land [0.12, 0.7], hills [0.71, 2.2], water [−0.75, −0.2]) when it changes between land and water.
+- Tiles without authored elevation (hand-made test grids) use a per-type default from `data/terrain/*.tres` (`default_elevation`: plains 0.2, forest 0.25, hills 0.9, water −0.3).
 
 ## Visual direction
 
@@ -117,7 +107,7 @@ Target look of the battle screen: `docs/design/` (mock-up made in Claude Design,
 
 Source of truth for the numbers: `data/units/*.tres`; how they are derived: "Stat derivation rules" below (TASK-039a).
 
-Starting armies (default battle, `Scenario.default_battle` from each faction's `default_force`): Poland 2 × Mechanised Infantry Squad, 1 × M1A2 SEPv3 Abrams, 1 × Homar-K; Russia 2 × Motor Rifle Squad, 2 × T-72B3, 1 × 9K57 Uragan – on opposite map edges, direct-fire units in front, rocket artillery behind; spawn tiles are always plains. See "Balance of the default battle".
+Starting armies (`Scenario.suwalki_battle`, from each faction's `default_force`): Poland 2 × Mechanised Infantry Squad, 1 × M1A2 SEPv3 Abrams, 1 × Homar-K; Russia 2 × Motor Rifle Squad, 2 × T-72B3, 1 × 9K57 Uragan – on opposite sides of the map, direct-fire units in front, rocket artillery behind, on open plains or fields tiles. See "Balance of the default battle".
 
 The former generic units (Infantry 10/3/4/3/1, Cavalry 8/5/5/2/1, Rocket Artillery 6/3/5/1/5) are gone from the game data; they remain the **calibration points** of the derivation rules.
 
@@ -253,6 +243,8 @@ The carrier (Rosomak / BMP / BTR) is not modelled: both squads are class `infant
 Consequences to watch: tanks dominate infantry (infantry deals the minimum 1 to every tank); an Abrams reaching an MLRS destroys it in one attack (since TASK-089a only 63 % of the time on plains); Homar-K out-ranges the Uragan (6 vs 5) and can hit it without a counter; 1 Abrams ≈ 2 T-72B3 by HP × damage (10 × 3 vs 8 × 2).
 
 ### Balance of the default battle
+
+The measurements below were taken on the generated Iron Shore battle (`default_battle`), removed by TASK-269 (2026-12-13); `tools/simulate.sh` now plays `suwalki_battle` by default, which has not been re-measured.
 
 - **Composition by faction** (quality vs. mass): Poland 2 × Mechanised Infantry Squad, 1 × M1A2 SEPv3, 1 × Homar-K (4 units, 36 HP); Russia 2 × Motor Rifle Squad, 2 × T-72B3, 1 × 9K57 Uragan (5 units, 42 HP) until TASK-131a; since then 4 × Motor Rifle Squad, 1 × T-72B3, 1 × 9K57 Uragan (6 units, 54 HP; tuning ladder, see Measured below). The second T-72B3 compensates the Abrams; nothing compensates the Homar-K's range on purpose (it is the guided-rocket advantage) – the simulation decides whether that needs more Russian units.
 - The composition is balance data: an ordered `default_force` list in each faction's `.tres`, not code. Spawn slots: direct-fire units fill the front column, indirect-fire units (artillery) the back column, in list order (exact slots in TASK-039a; since TASK-131a by fire mode instead of range 1 – the same split). With the real ranges no enemy pair starts within the 8-hex effective range of the tank guns (front columns 9+ hexes apart on the default battle, more on suwalki_battle; `test_spawn_distance.gd`).
@@ -868,4 +860,4 @@ Seen in the mock-up (`docs/design/v1/game_screen.scene.js`), **not** part of the
 - **Rocket artillery (MLRS)**: indirect fire at range 3–6, cannot fire after moving, cannot enter mountains, forest costs 3, 6 HP, 2 ammo.
 - **Modern-military setting** with factions "Northern Alliance" (`#5b93d6`) and "Eastern Pact" (`#d76a52`), units as tank / mechanised infantry / MLRS – would answer the "Setting" question and rename the roster.
 - **Unit identity**: names ("Platoon 'Lynx'"), formation designations ("3rd Mech. Battalion · 1st platoon"), portraits rendered from the 3D model.
-- **Scenario flavour**: operation name and a loading screen ("Operation Iron Shore"), city labels on the map.
+- **Scenario flavour**: operation name and a loading screen ("Operation Szurpily Lakes"), city labels on the map.

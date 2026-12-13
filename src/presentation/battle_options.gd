@@ -4,9 +4,8 @@ extends RefCounted
 ## `tools/run.sh --scenario=suwalki_battle` (TASK-088). Pure parsing, no scene access.
 
 const SCENARIO_PREFIX := "--scenario="
-const DEFAULT_SCENARIO := "default_battle"
-## Scenarios the main menu offers, with their label (translation key); the other Scenario.NAMES
-## are for the dev tools only.
+const DEFAULT_SCENARIO := "suwalki_battle"
+## Scenarios the main menu offers, with their label (translation key).
 const LABELS := {
 	"suwalki_battle": "Szurpily Lakes",
 }

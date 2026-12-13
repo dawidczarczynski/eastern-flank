@@ -32,7 +32,7 @@ var _captions: Array[Label] = []
 ## Untranslated facts about hex `c` (pure, tested): name, hex ("col·row", 1-based), elevation
 ## ("143 m"), road and river flags, `country` (ISO code or "", from ImportedMap.country_at).
 static func info(grid: HexGrid, c: Vector2i, country := "") -> Dictionary:
-	var offset := MapGenerator.axial_to_offset(c)
+	var offset := MapTiles.axial_to_offset(c)
 	var metres := grid.elevation_m(c) if grid.has_elevation_m(c) else grid.elevation(c) * 1000.0
 	return {
 		"name": Terrain.definition(grid.get_terrain(c)).display_name,

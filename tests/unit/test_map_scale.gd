@@ -23,9 +23,9 @@ func test_suwalki_battle_is_144_34_m_per_unit() -> void:
 	assert_true(absf(metres - 144.34) < 0.01, "suwalki %f" % metres)
 
 
-func test_generated_map_is_the_250_m_hex() -> void:
-	var metres := MapScale.for_map_id(BattleSetup.MAP_GENERATED_RIVER)
-	assert_true(absf(metres - 250.0 / sqrt(3.0)) < 1e-4, "generated %f" % metres)
+func test_an_unknown_map_is_the_250_m_hex() -> void:
+	var metres := MapScale.for_map_id(&"")
+	assert_true(absf(metres - 250.0 / sqrt(3.0)) < 1e-4, "default %f" % metres)
 
 
 func test_apply_map_id_sets_the_scale() -> void:

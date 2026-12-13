@@ -770,7 +770,7 @@ func _apply_battle_start() -> String:
 		var parts := terrain.split(":")
 		if parts.size() != 2:
 			return "invalid SCREENSHOT_TERRAIN '%s' (<col>:<row>)" % terrain
-		var hex := MapGenerator.offset_to_axial(parts[0].to_int(), parts[1].to_int())
+		var hex := MapTiles.offset_to_axial(parts[0].to_int(), parts[1].to_int())
 		_battle.set("setup", TerrainViewSetup.build(StaffMap.DEFAULT_MAP, hex))
 	var contact := OS.get_environment("SCREENSHOT_CONTACT")
 	if contact != "":
@@ -791,8 +791,8 @@ func _contact_setup(spec: String) -> BattleSetup:
 	var state := Operation.build(&"suwalki_gap", 1)
 	var preview := StaffMapContactPreview.new(state, ImportedMap.find(state.map_id))
 	var picked := preview.pick_pair(
-		MapGenerator.offset_to_axial(parts[0].to_int(), parts[1].to_int()),
-		MapGenerator.offset_to_axial(parts[2].to_int(), parts[3].to_int())
+		MapTiles.offset_to_axial(parts[0].to_int(), parts[1].to_int()),
+		MapTiles.offset_to_axial(parts[2].to_int(), parts[3].to_int())
 	)
 	print("Contact map: ", " | ".join(preview.lines()))
 	return preview.setup if picked else null
@@ -804,7 +804,7 @@ func _occupy(map: StaffMap, parts: PackedStringArray) -> void:
 		printerr("ERROR: invalid SCREENSHOT_STAFF_MAP token occupy")
 		return
 	var state := map.simulation().state
-	var centre := MapGenerator.offset_to_axial(parts[2].to_int(), parts[3].to_int())
+	var centre := MapTiles.offset_to_axial(parts[2].to_int(), parts[3].to_int())
 	var radius := parts[4].to_int() if parts.size() > 4 else 0
 	for hex: Vector2i in state.hex_initial.keys():
 		if Hex.distance(centre, hex) <= radius:
@@ -851,7 +851,7 @@ func _apply_staff_map_state(spec: String) -> void:
 				if parts.size() != 3 or not parts[1].is_valid_int() or not parts[2].is_valid_int():
 					printerr("ERROR: invalid SCREENSHOT_STAFF_MAP token '%s'" % token)
 					continue
-				var axial := MapGenerator.offset_to_axial(parts[1].to_int(), parts[2].to_int())
+				var axial := MapTiles.offset_to_axial(parts[1].to_int(), parts[2].to_int())
 				if parts[0] == "focus":
 					var w := Hex.to_world(axial, 1.0)
 					centre = Vector2(w.x, w.z)
@@ -862,7 +862,7 @@ func _apply_staff_map_state(spec: String) -> void:
 				if parts.size() != 3 or not parts[1].is_valid_int() or not parts[2].is_valid_int():
 					printerr("ERROR: invalid SCREENSHOT_STAFF_MAP token '%s'" % token)
 					continue
-				route_hex = MapGenerator.offset_to_axial(parts[1].to_int(), parts[2].to_int())
+				route_hex = MapTiles.offset_to_axial(parts[1].to_int(), parts[2].to_int())
 				show_route = true
 			"posture":
 				route_posture = parts[1].to_int() if parts.size() > 1 else 0
@@ -1016,7 +1016,7 @@ func _apply_staff_map_state(spec: String) -> void:
 	for order in orders:
 		map.select_formation(StringName(order[1]))
 		map.issue_order(
-			MapGenerator.offset_to_axial(order[2].to_int(), order[3].to_int()),
+			MapTiles.offset_to_axial(order[2].to_int(), order[3].to_int()),
 			StaffMapRoute.posture_for_key(order[4].to_int())
 		)
 	for join in joins:
@@ -1052,7 +1052,7 @@ func _apply_staff_map_state(spec: String) -> void:
 		map.route_preview().rebuild()
 		map.view().highlight(route_hex)
 	if not ring.is_empty():
-		var ring_hex := MapGenerator.offset_to_axial(ring[1].to_int(), ring[2].to_int())
+		var ring_hex := MapTiles.offset_to_axial(ring[1].to_int(), ring[2].to_int())
 		map.right_click_at(map.hex_screen_position(ring_hex))
 		if ring.size() > 3:
 			map.order_ring().ring().hovered = ring[3].to_int() - 1
@@ -1062,8 +1062,8 @@ func _apply_staff_map_state(spec: String) -> void:
 		var debug := map.contact_debug()
 		debug.toggle(Vector2(16, 130))
 		debug.pick_pair(
-			MapGenerator.offset_to_axial(contact_map[1].to_int(), contact_map[2].to_int()),
-			MapGenerator.offset_to_axial(contact_map[3].to_int(), contact_map[4].to_int())
+			MapTiles.offset_to_axial(contact_map[1].to_int(), contact_map[2].to_int()),
+			MapTiles.offset_to_axial(contact_map[3].to_int(), contact_map[4].to_int())
 		)
 		print("Contact map: ", " | ".join(debug.preview().lines()))
 	if hover_counter != &"" and map.counters() != null:

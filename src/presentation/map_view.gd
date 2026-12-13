@@ -15,11 +15,8 @@ extends Node3D
 
 ## The terrain mesh covers the map bounds plus this margin (world units) on every side.
 const EXTENT := 6.0
-## Terrain mesh vertices per world unit. The design uses 6 and the task suggests 5, but
-## TerrainField.height costs ~75 µs per call in GDScript, so 5 took ~3.5 s for the 12×10
-## map. TASK-027 measured the default map: 3 -> ~0.95 s, 4 -> ~1.6 s, 5 -> ~2.5 s, 6 -> ~3.7 s
-## (excluding ~0.3 s once for the detail textures); 4 is the compromise, the normal map
-## supplies the fine detail (TerrainLattice.RESOLUTION).
+## Terrain mesh vertices per world unit (TASK-027: 4 was the compromise between build time and
+## detail; the normal map supplies the fine detail, TerrainLattice.RESOLUTION).
 const RESOLUTION := 4.0
 ## Farmland parcels (TASK-108f) reach this far beyond the playable mesh into the backdrop ring.
 const PARCEL_MARGIN := 2.0

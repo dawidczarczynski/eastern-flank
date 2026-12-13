@@ -244,7 +244,7 @@ func plan_trees(chunk: Vector2i) -> Dictionary:
 func is_forest(position: Vector3) -> bool:
 	if _look != null:
 		return _look.is_forest(position.x, position.z)
-	var coord := Hex.from_world(position, TerrainField.HEX_SIZE)
+	var coord := Hex.from_world(position, Hex.SIZE)
 	return _grid.has_tile(coord) and _grid.get_terrain(coord) == Terrain.Type.FOREST
 
 

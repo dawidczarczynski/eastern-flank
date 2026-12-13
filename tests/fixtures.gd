@@ -7,6 +7,9 @@ extends RefCounted
 const VILLAGE_FOCUS := Vector2(41.5, 3.0)
 const VILLAGE_HALF_M := 300.0
 
+## The Suwalki rules grid auto_setup deploys on (built once).
+static var _suwalki_grid: HexGrid
+
 
 ## Hexagonal all-plains map with radius `radius` around (0, 0).
 static func plains_grid(radius: int) -> HexGrid:
@@ -16,6 +19,31 @@ static func plains_grid(radius: int) -> HexGrid:
 			var c := Vector2i(q, r)
 			if Hex.distance(Vector2i.ZERO, c) <= radius:
 				grid.set_terrain(c, Terrain.Type.PLAINS)
+	return grid
+
+
+## A hand-built 12 x 10 map with plains, forest, hills and water (offset layout) and flat per-tile
+## elevations in the land / hills / water bands: what tests used the removed noise generator for
+## (TASK-269). Deterministic per `seed_value` (a position hash).
+static func mixed_map(seed_value := 1, width := 12, height := 10) -> HexGrid:
+	var grid := HexGrid.new()
+	for row in height:
+		for col in width:
+			var c := MapTiles.offset_to_axial(col, row)
+			var h := absi(hash(Vector3i(col, row, seed_value))) % 100
+			var t := Terrain.Type.PLAINS
+			var e := 0.2 + 0.004 * h
+			if h < 10:
+				t = Terrain.Type.WATER
+				e = -0.3
+			elif h < 30:
+				t = Terrain.Type.FOREST
+				e = 0.3 + 0.003 * h
+			elif h < 38:
+				t = Terrain.Type.HILLS
+				e = 0.8 + 0.01 * h
+			grid.set_terrain(c, t)
+			grid.set_elevation(c, e)
 	return grid
 
 
@@ -224,7 +252,9 @@ static func _fieldable(state: OperationalState, formation: Formation) -> bool:
 
 ## A battle setup for the auto-resolve tests (TASK-120). `rows` = [player, unit type, strength];
 ## `postures` = [[posture, position bonus], ...] per player; attacker 0, plains, no turn limit,
-## command points 0 unless the caller changes them. Company i has ref "t/<i>".
+## command points 0 unless the caller changes them. Company i has ref "t/<i>". On the Suwalki map,
+## each company on the nearest free open tile of its side's front column (as the Suwalki battle
+## deploys), so Scenario.from_setup can play it.
 static func auto_setup(
 	factions: Array[StringName],
 	rows: Array,
@@ -237,13 +267,23 @@ static func auto_setup(
 	setup.factions = factions
 	setup.attacker = 0
 	setup.terrain = terrain
+	setup.map_id = Scenario.SUWALKI_MAP_ID
+	var map := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
+	if _suwalki_grid == null:
+		_suwalki_grid = map.to_grid()
+	var taken := {}
 	for i in rows.size():
 		var company := BattleSetup.Company.new()
 		company.player = rows[i][0]
 		company.unit_type = rows[i][1]
 		company.strength = rows[i][2]
 		company.ref = "t/%d" % i
-		company.coord = Vector2i(i, 0)
+		var column := Scenario.SUWALKI_FRONT_COLUMN
+		if company.player == 1:
+			column = map.width - 1 - column
+		var tiles := Scenario.deployment_tiles(_suwalki_grid, map.width, map.height, column, taken)
+		company.coord = tiles[0]
+		taken[tiles[0]] = true
 		setup.companies.append(company)
 	for posture: Array in postures:
 		var side := BattleSetup.Conditions.new()

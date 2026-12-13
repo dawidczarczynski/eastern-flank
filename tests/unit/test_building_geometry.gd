@@ -220,7 +220,7 @@ func test_a_cut_is_in_its_own_frame_and_keeps_only_what_it_touches() -> void:
 	assert_eq(
 		ids, [1008], "only the barn on the chunk border lies in columns 12 .. 19, rows 0 .. 5"
 	)
-	var corner3 := Hex.to_world(MapGenerator.offset_to_axial(12, 0), TerrainField.HEX_SIZE)
+	var corner3 := Hex.to_world(MapTiles.offset_to_axial(12, 0), Hex.SIZE)
 	var corner := Vector2(corner3.x, corner3.z) * layer.metres_per_world_unit()
 	assert_true(cut.anchor(0).distance_to(same.anchor(0) - corner) < 0.01)
 	assert_eq(RegionBuildings.cut(layer, region, 0.0).points, cut.points, "deterministic")

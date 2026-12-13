@@ -81,7 +81,7 @@ func test_adjacent_hexes_always_see_each_other() -> void:
 
 
 func test_visibility_is_symmetric_on_a_generated_map() -> void:
-	var map := Scenario.default_battle(7).grid
+	var map := Scenario.suwalki_battle(7).grid
 	var coords := map.coords()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 131

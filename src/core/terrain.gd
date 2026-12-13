@@ -4,7 +4,7 @@ extends RefCounted
 ## which is the source of truth for move cost, defense bonus and look.
 
 ## New types are appended so stored int values (replays, saves) keep their meaning. FIELDS, URBAN
-## and MARSH come only from imported real-terrain maps (TASK-108); MapGenerator never makes them.
+## and MARSH come only from imported real-terrain maps (TASK-108); MapTiles never makes them.
 enum Type { PLAINS, FOREST, HILLS, WATER, FIELDS, URBAN, MARSH }
 
 const IMPASSABLE := -1

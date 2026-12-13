@@ -213,7 +213,7 @@ func _print_tiles(area: Rect2) -> void:
 	for c in _grid.coords():
 		var w := Hex.to_world(c, 1.0) * m
 		var p := Vector2(w.x, w.z)
-		var o := MapGenerator.axial_to_offset(c)
+		var o := MapTiles.axial_to_offset(c)
 		var text := "(%d, %d)" % [o.x, o.y]
 		if area.has_point(p):
 			village.append(text)

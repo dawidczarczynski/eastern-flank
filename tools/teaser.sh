@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records the Homar-K salvo teaser video (one-off promo tool; what it shows and how: the header of
-# tools/teaser.gd): the Homar-K fires a salvo at the T-72B3 in the default battle and destroys it,
+# tools/teaser.gd): the Homar-K fires a salvo at the T-72B3 in the Suwalki battle and destroys it,
 # filmed by a scripted cinematic camera, then the game logo. Godot renders it in Movie Maker mode at
 # a fixed frame rate, so the video is smooth however slow the render is (1080p60: ~1000 frames,
 # ~2 min on a Radeon RX 580). Under WSL it renders with the Windows Godot console build (GPU,

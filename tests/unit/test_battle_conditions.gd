@@ -110,7 +110,7 @@ func test_contact_battle_gets_conditions_from_installations() -> void:
 
 
 func test_scenario_battles_keep_defaults() -> void:
-	var setup := Scenario.default_battle_setup(1)
+	var setup := Scenario.suwalki_battle_setup(1)
 	for conditions in setup.conditions:
 		assert_eq(conditions.command_points, 0)
 		assert_eq(conditions.fire_support, 0)

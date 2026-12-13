@@ -32,7 +32,7 @@ static func _small_layer() -> TacticalLayer:
 	var grid := HexGrid.new()
 	for row in 8:
 		for col in 8:
-			grid.set_terrain(MapGenerator.offset_to_axial(col, row), Terrain.Type.PLAINS)
+			grid.set_terrain(MapTiles.offset_to_axial(col, row), Terrain.Type.PLAINS)
 	return TacticalLayer.from_grid(grid, 8, 8)
 
 
@@ -163,7 +163,7 @@ static func _land_neighbour(c: Vector2i) -> Vector2i:
 ## A land hex near the theatre's centre with no formation on it.
 static func _empty_land_hex() -> Vector2i:
 	for row in range(30, 60):
-		var c := MapGenerator.offset_to_axial(20, row)
+		var c := MapTiles.offset_to_axial(20, row)
 		if (
 			_state.grid.has_tile(c)
 			and _state.grid.get_terrain(c) != Terrain.Type.WATER

@@ -8,7 +8,7 @@ static func _json_round_trip(d: Dictionary) -> Dictionary:
 
 
 func _sample_setup() -> BattleSetup:
-	var setup := Scenario.default_battle_setup(777)
+	var setup := Scenario.suwalki_battle_setup(777)
 	setup.map_region = Rect2i(3, 4, 20, 16)
 	setup.companies[0].strength = 3
 	setup.companies[0].ref = "pl_15bde/2"
@@ -53,13 +53,13 @@ func test_malformed_setup_is_rejected() -> void:
 	assert_true(BattleSetup.from_dict(negative) == null, "negative region")
 
 
-func test_default_battle_is_its_setup() -> void:
+func test_suwalki_battle_is_its_setup() -> void:
 	for seed_value: int in [12345, 7]:
 		var setup := BattleSetup.from_dict(
-			_json_round_trip(Scenario.default_battle_setup(seed_value).to_dict())
+			_json_round_trip(Scenario.suwalki_battle_setup(seed_value).to_dict())
 		)
 		var from_setup := Scenario.from_setup(setup)
-		var direct := Scenario.default_battle(seed_value)
+		var direct := Scenario.suwalki_battle(seed_value)
 		assert_eq(from_setup.snapshot(), direct.snapshot())
 		assert_eq(from_setup.operation_name, direct.operation_name)
 		assert_eq(from_setup.player_factions, direct.player_factions)
@@ -68,7 +68,7 @@ func test_default_battle_is_its_setup() -> void:
 
 
 func test_default_setup_has_full_strength_scenario_companies() -> void:
-	var setup := Scenario.default_battle_setup(12345)
+	var setup := Scenario.suwalki_battle_setup(12345)
 	assert_eq(setup.companies.size(), 10)
 	assert_eq(setup.conditions.size(), 2)
 	assert_eq(setup.objectives.to_dict(), BattleObjectives.default_objectives().to_dict())
@@ -79,7 +79,7 @@ func test_default_setup_has_full_strength_scenario_companies() -> void:
 
 
 func test_company_strength_sets_starting_hp() -> void:
-	var setup := Scenario.default_battle_setup(12345)
+	var setup := Scenario.suwalki_battle_setup(12345)
 	setup.companies[2].strength = 2
 	var state := Scenario.from_setup(setup)
 	assert_eq(state.get_unit(3).hp, 2)
@@ -88,16 +88,16 @@ func test_company_strength_sets_starting_hp() -> void:
 
 func test_setup_that_cannot_be_placed_gives_no_state() -> void:
 	# Expected engine output: push_error for each rejected setup.
-	var foreign := Scenario.default_battle_setup(1)
+	var foreign := Scenario.suwalki_battle_setup(1)
 	foreign.companies[0].player = 1  # a Polish unit type for Russia
 	assert_true(Scenario.from_setup(foreign) == null)
-	var weak := Scenario.default_battle_setup(1)
+	var weak := Scenario.suwalki_battle_setup(1)
 	weak.companies[0].strength = 0
 	assert_true(Scenario.from_setup(weak) == null)
-	var stacked := Scenario.default_battle_setup(1)
+	var stacked := Scenario.suwalki_battle_setup(1)
 	stacked.companies[1].coord = stacked.companies[0].coord
 	assert_true(Scenario.from_setup(stacked) == null)
-	var unknown_map := Scenario.default_battle_setup(1)
+	var unknown_map := Scenario.suwalki_battle_setup(1)
 	unknown_map.map_id = &"atlantis"
 	assert_true(Scenario.from_setup(unknown_map) == null)
 
@@ -123,7 +123,7 @@ func test_result_reports_losses_per_company() -> void:
 
 
 func test_running_battle_has_no_winner_or_reason() -> void:
-	var setup := Scenario.default_battle_setup(3)
+	var setup := Scenario.suwalki_battle_setup(3)
 	var result := BattleResult.from_battle(setup, Scenario.from_setup(setup))
 	assert_eq(result.winner, -1)
 	assert_eq(result.reason, &"")
@@ -142,7 +142,7 @@ func test_result_survives_a_json_round_trip() -> void:
 
 
 func test_malformed_result_is_rejected() -> void:
-	var setup := Scenario.default_battle_setup(3)
+	var setup := Scenario.suwalki_battle_setup(3)
 	var good := _json_round_trip(
 		BattleResult.from_battle(setup, Scenario.from_setup(setup)).to_dict()
 	)

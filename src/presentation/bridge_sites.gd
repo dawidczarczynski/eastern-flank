@@ -46,7 +46,7 @@ static func find(grid: HexGrid) -> Array[Dictionary]:
 					continue
 				var at: Vector2 = hit
 				# A crossing belongs to the tile it lies in (neighbours list the same segments).
-				var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), TerrainField.HEX_SIZE)
+				var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), Hex.SIZE)
 				if tile != coord:
 					continue
 				var direction := (rb - ra).normalized()

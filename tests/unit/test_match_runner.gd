@@ -8,7 +8,7 @@ func test_harness_limit_after_one_turn() -> void:
 	assert_eq(r["winner"], -1)
 	assert_eq(r["turns"], 1)
 	assert_eq(r["reason"], "")
-	assert_eq(r["scenario"], "default_battle")
+	assert_eq(r["scenario"], "suwalki_battle")
 
 
 func test_play_is_deterministic() -> void:

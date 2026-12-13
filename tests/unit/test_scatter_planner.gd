@@ -1,5 +1,7 @@
 extends TestCase
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const SEED := 777
 const MIN_CLEARING := 0.3
 const MAX_TREE_RADIUS := 0.95
@@ -8,9 +10,7 @@ const EPSILON := 1e-5
 
 
 func _generate(map_seed: int) -> HexGrid:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = map_seed
-	return MapGenerator.generate(12, 10, rng)
+	return Fixtures.mixed_map(map_seed)
 
 
 ## Isolated single-terrain tiles far apart (flat per tile, no field).
@@ -24,7 +24,7 @@ func _grid(tiles: Dictionary, elevations: Dictionary = {}) -> HexGrid:
 
 
 func _dist(p: Vector3, c: Vector2i) -> float:
-	var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var center := Hex.to_world(c, Hex.SIZE)
 	return Vector2(p.x - center.x, p.z - center.z).length()
 
 
@@ -253,8 +253,8 @@ func _edge_grid(water_dir: int = -1) -> HexGrid:
 
 
 func _angle_to(p: Vector3, from: Vector2i, to: Vector2i) -> float:
-	var a := Hex.to_world(from, TerrainField.HEX_SIZE)
-	var b := Hex.to_world(to, TerrainField.HEX_SIZE)
+	var a := Hex.to_world(from, Hex.SIZE)
+	var b := Hex.to_world(to, Hex.SIZE)
 	var u := Vector2(p.x - a.x, p.z - a.z)
 	var v := Vector2(b.x - a.x, b.z - a.z)
 	return absf(u.angle_to(v))

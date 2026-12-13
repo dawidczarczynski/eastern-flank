@@ -14,7 +14,7 @@ func after_all() -> void:
 
 
 func test_the_cut_is_centred_on_the_hex_and_has_no_units() -> void:
-	var hex := MapGenerator.offset_to_axial(20, 40)
+	var hex := MapTiles.offset_to_axial(20, 40)
 	var setup := TerrainViewSetup.build(_state.map_id, hex)
 	assert_true(setup != null)
 	var settings := ContactSettings.shipped()
@@ -28,6 +28,6 @@ func test_the_cut_is_centred_on_the_hex_and_has_no_units() -> void:
 
 
 func test_the_cut_follows_the_hex() -> void:
-	var west := TerrainViewSetup.build(_state.map_id, MapGenerator.offset_to_axial(10, 40))
-	var east := TerrainViewSetup.build(_state.map_id, MapGenerator.offset_to_axial(30, 40))
+	var west := TerrainViewSetup.build(_state.map_id, MapTiles.offset_to_axial(10, 40))
+	var east := TerrainViewSetup.build(_state.map_id, MapTiles.offset_to_axial(30, 40))
 	assert_true(east.map_region.position.x > west.map_region.position.x)

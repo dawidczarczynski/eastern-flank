@@ -63,7 +63,7 @@ static func idle_alpha(idle_seconds: float) -> float:
 
 ## One hex across (flat to flat) in metres for a map of `metres_per_unit`.
 static func hex_metres(metres_per_unit: float) -> float:
-	return sqrt(3.0) * TerrainField.HEX_SIZE * metres_per_unit
+	return sqrt(3.0) * Hex.SIZE * metres_per_unit
 
 
 static func _label(metres: float) -> String:

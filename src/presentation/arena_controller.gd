@@ -56,11 +56,12 @@ var _switch_boxes := {}  # &"grid" / &"fps" / &"camera" -> CheckBox
 ## Flat plains of ARENA_WIDTH x ARENA_HEIGHT tiles, two sides, no units, no victory conditions.
 func _initial_state() -> GameState:
 	scenario_name = ""
-	var rng := RandomNumberGenerator.new()
-	rng.seed = MAP_SEED
-	var grid := MapGenerator.generate(ARENA_WIDTH, ARENA_HEIGHT, rng)
-	for c in grid.coords():
-		MapGenerator.force_terrain(grid, c, Terrain.Type.PLAINS)
+	var grid := HexGrid.new()
+	for row in ARENA_HEIGHT:
+		for col in ARENA_WIDTH:
+			var c := MapTiles.offset_to_axial(col, row)
+			grid.set_terrain(c, Terrain.Type.PLAINS)
+			grid.set_elevation(c, MapTiles.DEFAULT_BANDS.land_min)
 	var state := GameState.new(grid, 2, MAP_SEED)
 	state.player_factions = ARENA_FACTIONS.duplicate()
 	state.operation_name = "Arena"
@@ -189,7 +190,7 @@ func debug_place(owner: int, unit_type: String, col: int, row: int) -> void:
 		return
 	var side := _side
 	_side = owner
-	_place_at(MapGenerator.offset_to_axial(col, row), definition)
+	_place_at(MapTiles.offset_to_axial(col, row), definition)
 	_side = side
 	_sync_panel()
 

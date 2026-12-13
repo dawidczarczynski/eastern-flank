@@ -13,9 +13,7 @@ static var _eager: Dictionary
 
 
 func before_all() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4242
-	_grid = MapGenerator.generate(12, 10, rng)
+	_grid = Fixtures.mixed_map(4242)
 	_surface = TerrainSurface.new(_grid)
 	_eager = ScatterPlanner.plan(_grid, _surface, SEED)
 

@@ -5,8 +5,8 @@ const Fixtures := preload("res://tests/fixtures.gd")
 
 
 func test_from_setup_reads_command_points_and_default_is_unlimited() -> void:
-	assert_eq(Scenario.default_battle(3).command_points_per_turn, [0, 0] as Array[int])
-	var setup := Scenario.default_battle_setup(3)
+	assert_eq(Scenario.suwalki_battle(3).command_points_per_turn, [0, 0] as Array[int])
+	var setup := Scenario.suwalki_battle_setup(3)
 	setup.conditions[1].command_points = 4
 	var game := Scenario.from_setup(setup)
 	assert_eq(game.command_points_per_turn, [0, 4] as Array[int])
@@ -14,7 +14,7 @@ func test_from_setup_reads_command_points_and_default_is_unlimited() -> void:
 
 
 func test_from_setup_rejects_negative_command_points() -> void:
-	var setup := Scenario.default_battle_setup(3)
+	var setup := Scenario.suwalki_battle_setup(3)
 	setup.conditions[0].command_points = -1
 	assert_true(Scenario.from_setup(setup) == null)
 

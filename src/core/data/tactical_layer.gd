@@ -125,7 +125,7 @@ static func from_grid(
 			widths.resize(n)
 			for r in h:
 				for c in w:
-					var axial := MapGenerator.offset_to_axial(cx + c, cy + r)
+					var axial := MapTiles.offset_to_axial(cx + c, cy + r)
 					var i := r * w + c
 					var t := Terrain.Type.WATER
 					var metres := 0.0
@@ -154,7 +154,7 @@ static func from_grid(
 	return layer
 
 
-## Metres of one world unit (TerrainField.HEX_SIZE).
+## Metres of one world unit (Hex.SIZE).
 func metres_per_world_unit() -> float:
 	return hex_spacing_m / Hex.SQRT3
 
@@ -163,12 +163,12 @@ func metres_per_world_unit() -> float:
 func projected_to_offset(p_easting: float, p_northing: float) -> Vector2i:
 	var m := metres_per_world_unit()
 	var world := Vector3((p_easting - origin_easting) / m, 0.0, (origin_northing - p_northing) / m)
-	return MapGenerator.axial_to_offset(Hex.from_world(world, TerrainField.HEX_SIZE))
+	return MapTiles.axial_to_offset(Hex.from_world(world, Hex.SIZE))
 
 
 ## Projected (easting, northing) of the centre of offset tile (column, row).
 func offset_to_projected(tile: Vector2i) -> Vector2:
-	var world := Hex.to_world(MapGenerator.offset_to_axial(tile.x, tile.y), TerrainField.HEX_SIZE)
+	var world := Hex.to_world(MapTiles.offset_to_axial(tile.x, tile.y), Hex.SIZE)
 	var m := metres_per_world_unit()
 	return Vector2(origin_easting + world.x * m, origin_northing - world.z * m)
 
@@ -245,7 +245,7 @@ func region_grid(region: Rect2i) -> HexGrid:
 				return null
 			var n := _chunk_area(tile)
 			var i := _index_in_chunk(tile)
-			var local := MapGenerator.offset_to_axial(c, r)
+			var local := MapTiles.offset_to_axial(c, r)
 			var t := planes[i] as Terrain.Type
 			grid.set_terrain(local, t)
 			if planes[n + i] != 0:
@@ -396,7 +396,7 @@ func region_land_cover(region: Rect2i, margin: float = 0.0) -> LandCover:
 	var m := metres_per_world_unit()
 	var c := land_cover_cell_m
 	var corner := Hex.to_world(
-		MapGenerator.offset_to_axial(region.position.x, region.position.y), TerrainField.HEX_SIZE
+		MapTiles.offset_to_axial(region.position.x, region.position.y), Hex.SIZE
 	)
 	var corner_e := origin_easting + corner.x * m
 	var corner_n := origin_northing - corner.z * m

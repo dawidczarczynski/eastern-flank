@@ -1,14 +1,14 @@
 extends TestCase
 
 const SEED := 12345
-const FIXTURE_PATH := "res://tests/fixtures/replays/default_battle_12345.json"
+const FIXTURE_PATH := "res://tests/fixtures/replays/suwalki_battle_12345.json"
 const REGENERATE := "tools/make_replay_fixture.sh"
 const FACTIONS := '["poland", "russia"]'
 
 
 ## Simulation on seed 12345 after: move unit 1 by one tile, end_turn, end_turn.
 func _three_command_sim() -> GameSimulation:
-	var sim := GameSimulation.new(Scenario.default_battle(SEED))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED))
 	var unit := sim.state.get_unit(1)
 	var reach := sim.state.grid.reachable(unit.coord, unit.moves_left, sim.state.occupied())
 	var step := Vector2i.ZERO
@@ -36,7 +36,7 @@ func test_record_defaults() -> void:
 	var record := MatchRecord.new()
 	assert_eq(MatchRecord.VERSION, 2, "bumped by TASK-039a (ADR-0009)")
 	assert_eq(record.version, MatchRecord.VERSION)
-	assert_eq(record.scenario, "default_battle")
+	assert_eq(record.scenario, "suwalki_battle")
 	assert_eq(record.commands.size(), 0)
 
 
@@ -53,7 +53,7 @@ func test_json_round_trip() -> void:
 	var loaded := MatchRecord.from_json(record.to_json())
 	assert_true(loaded != null)
 	assert_eq(loaded.version, MatchRecord.VERSION)
-	assert_eq(loaded.scenario, "default_battle")
+	assert_eq(loaded.scenario, "suwalki_battle")
 	assert_eq(loaded.seed, SEED)
 	assert_eq(loaded.commands.size(), 3)
 
@@ -67,7 +67,7 @@ func test_from_json_rejects_invalid_json() -> void:
 ## An empty record of format `version`.
 func _versioned(version: int) -> String:
 	return (
-		'{"version": %d, "scenario": "default_battle", "seed": 1, "factions": %s, "commands": []}'
+		'{"version": %d, "scenario": "suwalki_battle", "seed": 1, "factions": %s, "commands": []}'
 		% [version, FACTIONS]
 	)
 
@@ -76,7 +76,7 @@ func test_from_json_rejects_other_versions() -> void:
 	assert_eq(MatchRecord.from_json(_versioned(3)), null)
 	assert_eq(
 		MatchRecord.from_json(
-			'{"scenario": "default_battle", "seed": 1, "factions": %s, "commands": []}' % FACTIONS
+			'{"scenario": "suwalki_battle", "seed": 1, "factions": %s, "commands": []}' % FACTIONS
 		),
 		null
 	)
@@ -107,7 +107,7 @@ func test_parse_json_reports_every_failure_readably() -> void:
 
 
 func test_from_json_rejects_malformed_fields() -> void:
-	var base := '{"version": 2, "scenario": "default_battle", "factions": %s, ' % FACTIONS
+	var base := '{"version": 2, "scenario": "suwalki_battle", "factions": %s, ' % FACTIONS
 	var bad_seed := base + '"seed": 1.5, "commands": []}'
 	var bad_commands := base + '"seed": 1, "commands": {}}'
 	var bad_entry := base + '"seed": 1, "commands": [3]}'
@@ -157,7 +157,7 @@ func test_two_replays_give_equal_snapshots() -> void:
 
 
 func test_snapshot_contents() -> void:
-	var state := Scenario.default_battle(SEED)
+	var state := Scenario.suwalki_battle(SEED)
 	state.get_unit(5).hp = 0
 	var snap := state.snapshot()
 	assert_eq(snap["turn"], 1)
@@ -185,7 +185,7 @@ func test_snapshot_contents() -> void:
 
 
 func test_snapshot_survives_json_round_trip() -> void:
-	var state := Scenario.default_battle(SEED)
+	var state := Scenario.suwalki_battle(SEED)
 	state.rng.randi()  # rng.state is a full 64-bit value now
 	var snap := state.snapshot()
 	var parsed: Variant = JSON.parse_string(JSON.stringify(snap))
@@ -255,8 +255,8 @@ func _array_difference(expected: Array, actual: Array, path: String) -> String:
 
 
 func test_from_simulation_stores_the_scenario_name() -> void:
-	var sim := GameSimulation.new(Scenario.default_battle(SEED))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED))
 	sim.execute(EndTurnCommand.new())
-	assert_eq(MatchRecord.from_simulation(sim, SEED).scenario, "default_battle")
+	assert_eq(MatchRecord.from_simulation(sim, SEED).scenario, "suwalki_battle")
 	var record := MatchRecord.from_simulation(sim, SEED, "suwalki_battle")
 	assert_eq(MatchRecord.from_json(record.to_json()).scenario, "suwalki_battle")

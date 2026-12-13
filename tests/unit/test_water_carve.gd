@@ -60,7 +60,7 @@ func _inside_map(q: Vector2, margin: float) -> bool:
 		Vector2(0.0, -margin)
 	]:
 		var w: Vector2 = q + offset
-		if not _grid.has_tile(Hex.from_world(Vector3(w.x, 0.0, w.y), TerrainField.HEX_SIZE)):
+		if not _grid.has_tile(Hex.from_world(Vector3(w.x, 0.0, w.y), Hex.SIZE)):
 			return false
 	return true
 
@@ -212,7 +212,7 @@ func test_tile_centres_rarely_lie_in_a_carved_strip() -> void:
 	var count := 0
 	var floating := 0.0
 	for c in _grid.coords():
-		var w := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var w := Hex.to_world(c, Hex.SIZE)
 		var cut := (
 			(_surface.height_at(w.x, w.z) - _surface.drawn_height_at(w.x, w.z, TerrainNear.STEP))
 			/ _water.vertical.x

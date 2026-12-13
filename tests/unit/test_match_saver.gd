@@ -11,7 +11,7 @@ func after_each() -> void:
 
 
 func test_save_creates_folders_and_writes_loadable_record() -> void:
-	var sim := GameSimulation.new(Scenario.default_battle(7))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(7))
 	sim.execute(EndTurnCommand.new())
 	var record := MatchRecord.from_simulation(sim, 7)
 	assert_eq(MatchSaver.save(record, PATH), OK)
@@ -29,7 +29,7 @@ func test_default_path() -> void:
 
 
 func test_saved_record_keeps_the_factions() -> void:
-	var sim := GameSimulation.new(Scenario.default_battle(7, [&"russia", &"poland"]))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(7, [&"russia", &"poland"]))
 	assert_eq(MatchSaver.save(MatchRecord.from_simulation(sim, 7), PATH), OK)
 	var loaded := MatchRecord.from_json(FileAccess.get_file_as_string(PATH))
 	assert_true(loaded != null, "saved file parses back")

@@ -61,7 +61,7 @@ func test_settle() -> void:
 
 
 func test_played_battle_settles_like_the_helper() -> void:
-	var setup := Scenario.default_battle_setup(3)
+	var setup := Scenario.suwalki_battle_setup(3)
 	var state := Scenario.from_setup(setup)
 	state.winner = 1
 	state.end_reason = &"eliminated"

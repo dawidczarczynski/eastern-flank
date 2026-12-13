@@ -5,16 +5,14 @@ const Fixtures := preload("res://tests/fixtures.gd")
 
 func _grid_with(t: Terrain.Type, elevation: float, offset := Vector2i(2, 4)) -> HexGrid:
 	var grid := Fixtures.plains_grid(0)
-	var c := MapGenerator.offset_to_axial(offset.x, offset.y)
+	var c := MapTiles.offset_to_axial(offset.x, offset.y)
 	grid.set_terrain(c, t)
 	grid.set_elevation(c, elevation)
 	return grid
 
 
 func _build(grid: HexGrid, offset := Vector2i(2, 4), cost := -1, left := 0) -> Dictionary:
-	return TerrainPanelModel.build(
-		grid, MapGenerator.offset_to_axial(offset.x, offset.y), cost, left
-	)
+	return TerrainPanelModel.build(grid, MapTiles.offset_to_axial(offset.x, offset.y), cost, left)
 
 
 func test_hex_is_one_based_zero_padded() -> void:
@@ -43,7 +41,7 @@ func test_names_come_from_definitions() -> void:
 
 func test_forest_values_from_data() -> void:
 	var grid := _grid_with(Terrain.Type.FOREST, 0.0)
-	var c := MapGenerator.offset_to_axial(2, 4)
+	var c := MapTiles.offset_to_axial(2, 4)
 	var m := _build(grid)
 	assert_eq(m["move"], str(grid.move_cost(c)))
 	assert_eq(m["defense"], "+%d" % grid.defense_bonus(c))
@@ -58,7 +56,7 @@ func test_water_is_impassable() -> void:
 
 func test_real_terrain_shows_the_real_metres() -> void:
 	var grid := _grid_with(Terrain.Type.PLAINS, 0.2)
-	grid.set_elevation_m(MapGenerator.offset_to_axial(2, 4), 183.6)
+	grid.set_elevation_m(MapTiles.offset_to_axial(2, 4), 183.6)
 	assert_eq(_build(grid)["elevation"], "184 m")
 
 
@@ -87,7 +85,7 @@ func test_city_name_is_empty_without_a_city() -> void:
 
 func test_city_name_is_passed_through() -> void:
 	var grid := _grid_with(Terrain.Type.PLAINS, 0.0)
-	var c := MapGenerator.offset_to_axial(2, 4)
+	var c := MapTiles.offset_to_axial(2, 4)
 	assert_eq(TerrainPanelModel.build(grid, c, -1, 0, "Gdańsk")["city"], "Gdańsk")
 
 
@@ -112,7 +110,7 @@ func test_urban_and_marsh_values() -> void:
 
 func test_road_and_river_tags() -> void:
 	var grid := _grid_with(Terrain.Type.FOREST, 0.2)
-	var c := MapGenerator.offset_to_axial(2, 4)
+	var c := MapTiles.offset_to_axial(2, 4)
 	assert_eq(_build(grid)["tags"], PackedStringArray())
 	grid.set_road_links(c, 1 << 2)
 	assert_eq(_build(grid)["tags"], PackedStringArray(["Road"]))

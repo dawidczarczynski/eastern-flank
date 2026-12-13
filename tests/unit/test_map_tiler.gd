@@ -10,7 +10,7 @@ func _source() -> HexGrid:
 	grid.authored_elevation = true
 	for row in HEIGHT:
 		for col in WIDTH:
-			var c := MapGenerator.offset_to_axial(col, row)
+			var c := MapTiles.offset_to_axial(col, row)
 			var terrain := Terrain.Type.PLAINS if (col + row) % 2 == 0 else Terrain.Type.FOREST
 			grid.set_terrain(c, terrain)
 			grid.set_elevation(c, float(col * 7 + row * 3) * 0.01)
@@ -19,7 +19,7 @@ func _source() -> HexGrid:
 
 
 func _at(col: int, row: int) -> Vector2i:
-	return MapGenerator.offset_to_axial(col, row)
+	return MapTiles.offset_to_axial(col, row)
 
 
 func test_tile_counts_follow_the_scale() -> void:

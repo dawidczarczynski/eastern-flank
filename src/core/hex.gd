@@ -3,6 +3,8 @@ extends RefCounted
 ## Hex grid utilities: axial coordinates (q, r) as Vector2i, "pointy-top" layout.
 ## Reference: https://www.redblobgames.com/grids/hexagons/
 
+## Hex size (centre to corner) in world units of every map: one world unit is the hex size.
+const SIZE := 1.0
 const SQRT3 := 1.7320508075688772
 const DIRECTIONS: Array[Vector2i] = [
 	Vector2i(1, 0),

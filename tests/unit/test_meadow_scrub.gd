@@ -7,9 +7,7 @@ const EPSILON := 1e-5
 
 
 func _generate(map_seed: int) -> HexGrid:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = map_seed
-	return MapGenerator.generate(12, 10, rng)
+	return Fixtures.mixed_map(map_seed)
 
 
 func _grid(tiles: Dictionary, elevations: Dictionary = {}) -> HexGrid:
@@ -22,7 +20,7 @@ func _grid(tiles: Dictionary, elevations: Dictionary = {}) -> HexGrid:
 
 
 func _dist(p: Vector3, c: Vector2i) -> float:
-	var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var center := Hex.to_world(c, Hex.SIZE)
 	return Vector2(p.x - center.x, p.z - center.z).length()
 
 
@@ -120,7 +118,7 @@ func _share_with_clump(terrain: Terrain.Type, elevation: float) -> float:
 	var tiles := {}
 	for item: Dictionary in plan["meadow_scrub"]:
 		var p: Vector3 = item["position"]
-		tiles[Hex.from_world(p, TerrainField.HEX_SIZE)] = true
+		tiles[Hex.from_world(p, Hex.SIZE)] = true
 	return float(tiles.size()) / grid.coords().size()
 
 

@@ -107,9 +107,9 @@ func test_notice_strings_have_polish_translations() -> void:
 
 func test_loading_screen_uses_the_operation_name_and_frees_itself() -> void:
 	var loading := LoadingScreen.new()
-	loading.set_operation("Iron Shore")
+	loading.set_operation("Szurpily Lakes")
 	loading.set_status("BUILDING THE BATTLEFIELD")
-	assert_eq(loading.operation_text(), _t("Iron Shore").to_upper())
+	assert_eq(loading.operation_text(), _t("Szurpily Lakes").to_upper())
 	assert_eq(loading.status_text(), _t("BUILDING THE BATTLEFIELD").to_upper())
 	loading.set_operation("")
 	assert_eq(loading.operation_text(), "EASTERN FLANK")

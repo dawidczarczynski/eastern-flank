@@ -56,10 +56,10 @@ class RegistryTest(unittest.TestCase):
         command = registry.find("simulate")
         params = registry.validate(command, {"count": "50", "seed": 7, "max_turns": "", "player0": "russia", "player1": "poland"})
         self.assertEqual(command["argv"](params),
-                         ["tools/simulate.sh", "50", "--factions=russia,poland", "--scenario=default_battle", "--seed=7"])
+                         ["tools/simulate.sh", "50", "--factions=russia,poland", "--scenario=suwalki_battle", "--seed=7"])
 
     def test_scenarios_are_the_names_scenario_build_accepts(self) -> None:
-        self.assertEqual(registry.scenarios(), ["default_battle", "suwalki_battle"])
+        self.assertEqual(registry.scenarios(), ["suwalki_battle"])
 
     def test_validation_rejects_anything_outside_the_template(self) -> None:
         test = registry.find("test")

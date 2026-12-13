@@ -185,7 +185,7 @@ func dem_m(p: Vector2) -> float:
 		return _sampler.call(p)
 	if _size.x <= 0:
 		return 0.0
-	var size := TerrainField.HEX_SIZE
+	var size := Hex.SIZE
 	var x := p.x / _metres_per_unit
 	var z := p.y / _metres_per_unit
 	var q := (Hex.SQRT3 / 3.0 * x - z / 3.0) / size
@@ -219,7 +219,7 @@ func _read_dem(grid: HexGrid) -> void:
 	var high := Vector2i(-(1 << 30), -(1 << 30))
 	for c in grid.coords():
 		if grid.has_elevation_m(c):
-			var o := MapGenerator.axial_to_offset(c)
+			var o := MapTiles.axial_to_offset(c)
 			low = Vector2i(mini(low.x, o.x), mini(low.y, o.y))
 			high = Vector2i(maxi(high.x, o.x), maxi(high.y, o.y))
 	if low.x > high.x:
@@ -229,14 +229,14 @@ func _read_dem(grid: HexGrid) -> void:
 	_dem.resize(_size.x * _size.y)
 	for k in 4:
 		var o := low + Vector2i((_size.x - 1) * (k % 2), (_size.y - 1) * int(k >= 2))
-		var w := Hex.to_world(MapGenerator.offset_to_axial(o.x, o.y), TerrainField.HEX_SIZE)
+		var w := Hex.to_world(MapTiles.offset_to_axial(o.x, o.y), Hex.SIZE)
 		var at := Vector2(w.x, w.z) * _metres_per_unit
 		_bounds = Rect2(at, Vector2.ZERO) if k == 0 else _bounds.expand(at)
 	var known := PackedByteArray()
 	known.resize(_dem.size())
 	for c in grid.coords():
 		if grid.has_elevation_m(c):
-			var o := MapGenerator.axial_to_offset(c) - low
+			var o := MapTiles.axial_to_offset(c) - low
 			_dem[o.y * _size.x + o.x] = grid.elevation_m(c)
 			known[o.y * _size.x + o.x] = 1
 	# A missing tile (a ragged grid) takes the nearest known tile of its row, else the row above.
@@ -281,8 +281,8 @@ func _block(origin: Vector2i, dims: Vector2i) -> PackedFloat32Array:
 func _sample_tiles(grid: PackedFloat32Array, origin: Vector2i, dims: Vector2i) -> void:
 	var i0 := origin.x
 	var j0 := origin.y
-	var to_q := Hex.SQRT3 / 3.0 / (TerrainField.HEX_SIZE * _metres_per_unit)
-	var to_r := 2.0 / 3.0 / (TerrainField.HEX_SIZE * _metres_per_unit)
+	var to_q := Hex.SQRT3 / 3.0 / (Hex.SIZE * _metres_per_unit)
+	var to_r := 2.0 / 3.0 / (Hex.SIZE * _metres_per_unit)
 	var width := _size.x
 	var last_col := _size.x - 1
 	var last_row := _size.y - 1

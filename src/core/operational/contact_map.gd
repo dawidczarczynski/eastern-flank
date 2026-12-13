@@ -87,7 +87,7 @@ static func build_with(
 static func centre_tile(
 	attacker_hex: Vector2i, defender_hex: Vector2i, theatre: ImportedMap, layer: TacticalLayer
 ) -> Vector2i:
-	var size := TerrainField.HEX_SIZE
+	var size := Hex.SIZE
 	var mid := (Hex.to_world(attacker_hex, size) + Hex.to_world(defender_hex, size)) * 0.5
 	return layer.projected_to_offset(theatre.easting(mid), theatre.northing(mid))
 
@@ -108,8 +108,8 @@ static func region_around(centre: Vector2i, layer_size: Vector2i, cut: Vector2i)
 
 ## Unit vector (world x, z) from the attacker's operational hex towards the defender's.
 static func attack_direction(attacker_hex: Vector2i, defender_hex: Vector2i) -> Vector2:
-	var a := Hex.to_world(attacker_hex, TerrainField.HEX_SIZE)
-	var b := Hex.to_world(defender_hex, TerrainField.HEX_SIZE)
+	var a := Hex.to_world(attacker_hex, Hex.SIZE)
+	var b := Hex.to_world(defender_hex, Hex.SIZE)
 	var d := Vector2(b.x - a.x, b.z - a.z)
 	return Vector2.RIGHT if d.is_zero_approx() else d.normalized()
 
@@ -118,12 +118,12 @@ static func attack_direction(attacker_hex: Vector2i, defender_hex: Vector2i) -> 
 ## row, then column) the centre tile (cut.x / 2, cut.y / 2).
 static func objective_hex(grid: HexGrid, cut: Vector2i) -> Vector2i:
 	@warning_ignore("integer_division")
-	var centre := MapGenerator.offset_to_axial(cut.x / 2, cut.y / 2)
+	var centre := MapTiles.offset_to_axial(cut.x / 2, cut.y / 2)
 	var best := centre
 	var best_key: Array = []
 	for r in cut.y:
 		for c in cut.x:
-			var tile := MapGenerator.offset_to_axial(c, r)
+			var tile := MapTiles.offset_to_axial(c, r)
 			if not _passable(grid, tile):
 				continue
 			var key := [Hex.distance(tile, centre), r, c]
@@ -167,12 +167,12 @@ static func deploy(
 	radius: int = 3
 ) -> Array[Vector2i]:
 	@warning_ignore("integer_division")
-	var centre := _xz(MapGenerator.offset_to_axial(cut.x / 2, cut.y / 2))
+	var centre := _xz(MapTiles.offset_to_axial(cut.x / 2, cut.y / 2))
 	var low := INF
 	var high := -INF
 	for r in cut.y:
 		for c in cut.x:
-			var p := (_xz(MapGenerator.offset_to_axial(c, r)) - centre).dot(direction)
+			var p := (_xz(MapTiles.offset_to_axial(c, r)) - centre).dot(direction)
 			low = minf(low, p)
 			high = maxf(high, p)
 	var third := (high - low) / 3.0
@@ -224,7 +224,7 @@ static func _defender_ranking(grid: HexGrid, cut: Vector2i, objective: Vector2i)
 	var entries: Array = []
 	for r in cut.y:
 		for c in cut.x:
-			var tile := MapGenerator.offset_to_axial(c, r)
+			var tile := MapTiles.offset_to_axial(c, r)
 			if tile == objective or not _passable(grid, tile):
 				continue
 			var bonus := Terrain.definition(grid.get_terrain(tile)).defense_bonus
@@ -277,7 +277,7 @@ static func _candidates(
 	var anywhere: Array = []
 	for r in cut.y:
 		for c in cut.x:
-			var tile := MapGenerator.offset_to_axial(c, r)
+			var tile := MapTiles.offset_to_axial(c, r)
 			if tile == objective or not _passable(grid, tile):
 				continue
 			var world := _xz(tile)
@@ -317,5 +317,5 @@ static func _passable(grid: HexGrid, tile: Vector2i) -> bool:
 
 
 static func _xz(tile: Vector2i) -> Vector2:
-	var w := Hex.to_world(tile, TerrainField.HEX_SIZE)
+	var w := Hex.to_world(tile, Hex.SIZE)
 	return Vector2(w.x, w.z)

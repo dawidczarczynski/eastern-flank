@@ -15,7 +15,7 @@ const _ELEVATION_SCALE_M := 420.0
 static func build(
 	grid: HexGrid, coord: Vector2i, path_cost: int, moves_left: int, city_name := ""
 ) -> Dictionary:
-	var offset := MapGenerator.axial_to_offset(coord)
+	var offset := MapTiles.axial_to_offset(coord)
 	var terrain := grid.get_terrain(coord)
 	var impassable := grid.move_cost(coord) == Terrain.IMPASSABLE
 	var tags := PackedStringArray()
@@ -27,7 +27,7 @@ static func build(
 		tags.append("Road")
 	if grid.is_river(coord):
 		tags.append("River +1")
-	# Real terrain shows its DEM metres; generated maps an illustrative height from the elevation.
+	# Real terrain shows its DEM metres; hand-made grids an illustrative height from the elevation.
 	var metres := roundi(maxf(grid.elevation(coord), 0.0) * _ELEVATION_SCALE_M + _ELEVATION_BASE_M)
 	if grid.has_elevation_m(coord):
 		metres = roundi(grid.elevation_m(coord))

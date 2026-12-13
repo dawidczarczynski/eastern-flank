@@ -162,7 +162,7 @@ func test_the_committed_layer_chunks_carry_roads_with_start_indices() -> void:
 
 
 func _tile_x(layer: TacticalLayer, column: int, row: int) -> Vector2:
-	var world := Hex.to_world(MapGenerator.offset_to_axial(column, row), TerrainField.HEX_SIZE)
+	var world := Hex.to_world(MapTiles.offset_to_axial(column, row), Hex.SIZE)
 	return Vector2(world.x, world.z) * layer.metres_per_world_unit()
 
 
@@ -172,7 +172,7 @@ func _layer_with_a_way() -> TacticalLayer:
 	var grid := HexGrid.new()
 	for r in 12:
 		for c in 12:
-			grid.set_terrain(MapGenerator.offset_to_axial(c, r), Terrain.Type.PLAINS)
+			grid.set_terrain(MapTiles.offset_to_axial(c, r), Terrain.Type.PLAINS)
 	var layer := TacticalLayer.from_grid(grid, 12, 12, 250.0, 0.0, 0.0, 8)
 	var points: Array[Vector2] = []
 	for c in range(2, 10):
@@ -241,7 +241,7 @@ func test_a_layer_without_roads_cuts_to_nothing() -> void:
 	var grid := HexGrid.new()
 	for r in 12:
 		for c in 12:
-			grid.set_terrain(MapGenerator.offset_to_axial(c, r), Terrain.Type.PLAINS)
+			grid.set_terrain(MapTiles.offset_to_axial(c, r), Terrain.Type.PLAINS)
 	var layer := TacticalLayer.from_grid(grid, 12, 12, 250.0, 0.0, 0.0, 8)
 	assert_false(RegionRoads.cut(layer, Rect2i(0, 0, 12, 12), 100.0).has_data())
 	assert_false(RegionRoads.cut(null, Rect2i(0, 0, 12, 12), 100.0).has_data())

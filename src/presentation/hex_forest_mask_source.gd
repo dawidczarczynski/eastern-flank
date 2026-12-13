@@ -27,7 +27,7 @@ func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
 	var forest := Image.create(size.x, size.y, false, Image.FORMAT_L8)
 	var keep_off := PackedByteArray()
 	keep_off.resize(size.x * size.y)
-	var r := TerrainField.HEX_SIZE
+	var r := Hex.SIZE
 	for c in grid.coords():
 		if grid.get_terrain(c) != Terrain.Type.FOREST:
 			continue
@@ -212,7 +212,7 @@ static func _segment(
 
 ## Whether the tile at `p` or a neighbour is forest (only there the ribbons matter).
 static func _near_forest(grid: HexGrid, p: Vector2) -> bool:
-	var coord := Hex.from_world(Vector3(p.x, 0.0, p.y), TerrainField.HEX_SIZE)
+	var coord := Hex.from_world(Vector3(p.x, 0.0, p.y), Hex.SIZE)
 	if grid.has_tile(coord) and grid.get_terrain(coord) == Terrain.Type.FOREST:
 		return true
 	for n in Hex.neighbors(coord):

@@ -186,7 +186,7 @@ static func _map_countries(map: ImportedMap) -> Dictionary:
 		by_iso[code] = country.id
 	for row in map.height:
 		for col in map.width:
-			var coord := MapGenerator.offset_to_axial(col, row)
+			var coord := MapTiles.offset_to_axial(col, row)
 			var code := map.country_at(coord)
 			if code != "":
 				result[coord] = by_iso[code]

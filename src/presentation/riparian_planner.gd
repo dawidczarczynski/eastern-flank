@@ -5,7 +5,7 @@ extends RefCounted
 ## no GameState) in the formats of ScatterPlanner (`edge_shrubs`, `trees`), so the existing
 ## scatter chunks draw them. Distances are metres converted with MapScale. Nothing grows on the
 ## ribbon, its 3 m clearance, roads and bridges, on URBAN tiles, on forest (already wooded) or in
-## water. Maps without rivers plan nothing (the generated default battle is unchanged).
+## water. Maps without rivers plan nothing.
 
 const SAMPLE_STEP_M := 5.0
 ## Shrubs stand from SHRUB_NEAR_M to SHRUB_FAR_M beyond the ribbon's outer edge (the water edge
@@ -172,7 +172,7 @@ static func _item(
 		or edge > MapScale.to_units(MAX_REACH_M)
 	):
 		return {}
-	var coord := Hex.from_world(Vector3(q.x, 0.0, q.y), TerrainField.HEX_SIZE)
+	var coord := Hex.from_world(Vector3(q.x, 0.0, q.y), Hex.SIZE)
 	if not grid.has_tile(coord):
 		return {}
 	var terrain: int = look.terrain_at(q.x, q.y) if look != null else grid.get_terrain(coord)

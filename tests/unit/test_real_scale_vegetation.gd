@@ -52,11 +52,11 @@ func test_a_forest_hex_holds_about_2000_trees_derived_from_the_map_scale() -> vo
 	var grid := _forest_grid(3)
 	var surface := BackdropSurface.new(grid, _flat)
 	var c := Vector2i(0, 0)
-	var centre := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var centre := Hex.to_world(c, Hex.SIZE)
 	var rect := Rect2(Vector2(centre.x, centre.z) - Vector2.ONE * 1.2, Vector2.ONE * 2.4)
 	var count := 0
 	for tree in ForestFill.new(grid, _flat, SEED, rect).plan_rect(rect):
-		if Hex.from_world(tree["position"], TerrainField.HEX_SIZE) == c:
+		if Hex.from_world(tree["position"], Hex.SIZE) == c:
 			count += 1
 	var planned: Array = (
 		ScatterPlanner.plan(grid, surface, SEED, null, [c] as Array[Vector2i])["trees"]

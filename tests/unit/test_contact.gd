@@ -277,7 +277,7 @@ func test_setup_fields_survive_json() -> void:
 
 
 func test_scenario_battle_has_no_contact_fields() -> void:
-	var setup := Scenario.default_battle_setup(3)
+	var setup := Scenario.suwalki_battle_setup(3)
 	assert_eq(setup.attacker, -1)
 	assert_eq(setup.terrain, &"")
 	assert_eq(setup.conditions[0].posture, &"")

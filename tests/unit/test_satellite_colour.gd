@@ -129,7 +129,7 @@ func test_no_layer_leaves_the_flag_off() -> void:
 
 func test_for_map_only_on_a_map_with_a_layer() -> void:
 	assert_true(SatelliteColour.for_map(&"suwalki", Rect2i(), 0.0) != null, "the Suwalki layer")
-	assert_true(SatelliteColour.for_map(BattleSetup.MAP_GENERATED_RIVER, Rect2i(), 0.0) == null)
+	assert_true(SatelliteColour.for_map(&"no_such_map", Rect2i(), 0.0) == null)
 
 
 func test_true_preset_sets_the_parameters_in_world_units() -> void:

@@ -14,7 +14,7 @@ static func cut(layer: TacticalLayer, region: Rect2i, margin_m: float) -> RoadGe
 		return out
 	var m := layer.metres_per_world_unit()
 	var corner3 := Hex.to_world(
-		MapGenerator.offset_to_axial(region.position.x, region.position.y), TerrainField.HEX_SIZE
+		MapTiles.offset_to_axial(region.position.x, region.position.y), Hex.SIZE
 	)
 	var corner := Vector2(corner3.x, corner3.z) * m
 	var half := Hex.SQRT3 * 0.5

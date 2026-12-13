@@ -6,7 +6,7 @@ const SEED := 12345
 
 ## Simulation on seed 12345 after: end_turn, end_turn.
 func _two_turn_sim() -> GameSimulation:
-	var sim := GameSimulation.new(Scenario.default_battle(SEED))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	return sim
@@ -24,13 +24,13 @@ func test_record_defaults_to_the_default_factions() -> void:
 
 
 func test_from_simulation_takes_factions_from_the_state() -> void:
-	var sim := GameSimulation.new(Scenario.default_battle(SEED, [&"russia", &"poland"]))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED, [&"russia", &"poland"]))
 	var record := MatchRecord.from_simulation(sim, SEED)
 	assert_eq(record.factions, [&"russia", &"poland"] as Array[StringName])
 
 
 func test_factions_round_trip_through_json() -> void:
-	var sim := GameSimulation.new(Scenario.default_battle(SEED, [&"russia", &"poland"]))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED, [&"russia", &"poland"]))
 	var record := MatchRecord.from_simulation(sim, SEED)
 	assert_eq(record.to_dict()["factions"], ["russia", "poland"])
 	var loaded := MatchRecord.from_json(record.to_json())
@@ -50,7 +50,7 @@ func test_record_without_factions_is_rejected() -> void:
 
 
 func test_from_json_rejects_malformed_factions() -> void:
-	var base := '{"version": 2, "scenario": "default_battle", "seed": 1, "commands": [], '
+	var base := '{"version": 2, "scenario": "suwalki_battle", "seed": 1, "commands": [], '
 	assert_eq(MatchRecord.from_json(base + '"factions": "poland"}'), null)
 	assert_eq(MatchRecord.from_json(base + '"factions": ["poland", 3]}'), null)
 

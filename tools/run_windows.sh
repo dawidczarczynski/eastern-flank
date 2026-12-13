@@ -5,7 +5,7 @@
 #   --quality  force the graphics quality (default: auto-detected, HIGH on the GPU); passed as a user argument
 #   --aa       HIGH antialiasing / upscaling candidate (TASK-231): msaa4, taa, fsr2_quality (default),
 #              fsr2_balanced, msaa2_fxaa; --dynres the optional dynamic resolution; user arguments
-#   --scenario start the battle with that scenario (default_battle, suwalki_battle); a user argument
+#   --scenario start the battle with that scenario (suwalki_battle); a user argument
 #   --scene   open a scene directly: staff_map, battle, menu, arena (as in run.sh)
 #   --side    the side the staff map is viewed as: nato (default) or russia; a user argument
 #   --terrain-viewer  with --scene=staff_map: the bare map; click a hex to view its terrain, no units / HUD; a user argument

@@ -53,7 +53,7 @@ static func name_anchors(map: ImportedMap, size: float = 1.0) -> Dictionary:
 	var centres := {}
 	for row in map.height:
 		for col in map.width:
-			var coord := MapGenerator.offset_to_axial(col, row)
+			var coord := MapTiles.offset_to_axial(col, row)
 			var iso := map.country_at(coord)
 			if iso == "":
 				continue

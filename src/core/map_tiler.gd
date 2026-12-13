@@ -22,10 +22,8 @@ static func tile(source: HexGrid, width: int, height: int, tiles_x: int, tiles_y
 				var src_row := height - 1 - row if tile_y % 2 == 1 else row
 				for col in width:
 					var src_col := width - 1 - col if tile_x % 2 == 1 else col
-					var from := MapGenerator.offset_to_axial(src_col, src_row)
-					var to := MapGenerator.offset_to_axial(
-						tile_x * width + col, tile_y * height + row
-					)
+					var from := MapTiles.offset_to_axial(src_col, src_row)
+					var to := MapTiles.offset_to_axial(tile_x * width + col, tile_y * height + row)
 					grid.set_terrain(to, source.get_terrain(from))
 					grid.set_elevation(to, source.elevation(from))
 					if source.has_elevation_m(from):

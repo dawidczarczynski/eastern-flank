@@ -65,7 +65,7 @@ static func build_arrays(
 			elif look != null:
 				cover[j * row + i] = look.forest_k(p.x, p.z)
 			else:
-				var c := Hex.from_world(p, TerrainField.HEX_SIZE)
+				var c := Hex.from_world(p, Hex.SIZE)
 				if grid.has_tile(c) and grid.get_terrain(c) == Terrain.Type.FOREST:
 					cover[j * row + i] = 1.0
 			any = any or cover[j * row + i] > 0.0

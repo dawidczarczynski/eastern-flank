@@ -9,7 +9,7 @@ static func _cut_grid(overrides: Dictionary = {}) -> HexGrid:
 	var grid := HexGrid.new()
 	for row in CUT.y:
 		for col in CUT.x:
-			var c := MapGenerator.offset_to_axial(col, row)
+			var c := MapTiles.offset_to_axial(col, row)
 			grid.set_terrain(c, overrides.get(Vector2i(col, row), Terrain.Type.PLAINS))
 	return grid
 
@@ -61,24 +61,24 @@ func test_defenders_cluster_within_the_radius_spaced() -> void:
 
 func test_defenders_prefer_defence_bonus_over_distance() -> void:
 	var objective := _objective()
-	var oo := MapGenerator.axial_to_offset(objective)
+	var oo := MapTiles.axial_to_offset(objective)
 	var hills := Vector2i(oo.x + 3, oo.y)
 	var forest := Vector2i(oo.x - 2, oo.y)
 	var grid := _cut_grid({hills: Terrain.Type.HILLS, forest: Terrain.Type.FOREST})
 	var coords := _deploy(grid, 0, 2)
-	assert_eq(Hex.distance(objective, MapGenerator.offset_to_axial(hills.x, hills.y)), 3)
-	assert_eq(coords[0], MapGenerator.offset_to_axial(hills.x, hills.y), "hills first")
-	assert_eq(coords[1], MapGenerator.offset_to_axial(forest.x, forest.y), "then forest")
+	assert_eq(Hex.distance(objective, MapTiles.offset_to_axial(hills.x, hills.y)), 3)
+	assert_eq(coords[0], MapTiles.offset_to_axial(hills.x, hills.y), "hills first")
+	assert_eq(coords[1], MapTiles.offset_to_axial(forest.x, forest.y), "then forest")
 
 
 func test_defender_spacing_relaxes_inside_the_radius() -> void:
 	var objective := _objective()
-	var oo := MapGenerator.axial_to_offset(objective)
+	var oo := MapTiles.axial_to_offset(objective)
 	var overrides := {}
 	for row in CUT.y:
 		for col in CUT.x:
 			var t := Vector2i(col, row)
-			var d := Hex.distance(MapGenerator.offset_to_axial(col, row), objective)
+			var d := Hex.distance(MapTiles.offset_to_axial(col, row), objective)
 			if d >= 1 and d <= 3 and not (row == oo.y and col >= oo.x + 1 and col <= oo.x + 3):
 				overrides[t] = Terrain.Type.WATER
 	var coords := _deploy(_cut_grid(overrides), 0, 3)
@@ -93,10 +93,10 @@ func test_defender_radius_widens_when_the_zone_is_full() -> void:
 	var overrides := {}
 	for row in CUT.y:
 		for col in CUT.x:
-			var d := Hex.distance(MapGenerator.offset_to_axial(col, row), objective)
+			var d := Hex.distance(MapTiles.offset_to_axial(col, row), objective)
 			if d >= 1 and d <= 3:
 				if open.size() < 2 and d == 3:
-					open.append(MapGenerator.offset_to_axial(col, row))
+					open.append(MapTiles.offset_to_axial(col, row))
 				else:
 					overrides[Vector2i(col, row)] = Terrain.Type.WATER
 	var coords := _deploy(_cut_grid(overrides), 0, 4)

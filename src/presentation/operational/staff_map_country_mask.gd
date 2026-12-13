@@ -29,7 +29,7 @@ static func build(map: ImportedMap, world_rect: Rect2, water: Image) -> StaffMap
 	var by_coord := {}
 	for row in map.height:
 		for col in map.width:
-			var coord := MapGenerator.offset_to_axial(col, row)
+			var coord := MapTiles.offset_to_axial(col, row)
 			var k := map.countries.find(map.country_at(coord))
 			if k >= 0:
 				by_coord[coord] = k

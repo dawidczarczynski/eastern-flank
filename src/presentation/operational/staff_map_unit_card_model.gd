@@ -108,7 +108,7 @@ static func order_text(formation: Formation, place_text := Callable()) -> String
 	var coord: Vector2i = formation.order.destination
 	var named := StaffMapPlaceName.named(place_text, coord) if place_text.is_valid() else ""
 	if named == "":
-		var offset := MapGenerator.axial_to_offset(coord)
+		var offset := MapTiles.axial_to_offset(coord)
 		named = "%02d·%02d" % [offset.x + 1, offset.y + 1]
 	return "→ " + upper(named)
 

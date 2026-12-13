@@ -69,9 +69,7 @@ static func around(
 	var result := TheatreMargin.new()
 	result.layer = found
 	result.region = cut
-	var corner := Hex.to_world(
-		MapGenerator.offset_to_axial(cut.position.x, cut.position.y), TerrainField.HEX_SIZE
-	)
+	var corner := Hex.to_world(MapTiles.offset_to_axial(cut.position.x, cut.position.y), Hex.SIZE)
 	result.shift = Vector2(
 		(found.origin_easting - origin.x) / m + corner.x,
 		(origin.y - found.origin_northing) / m + corner.z
@@ -162,7 +160,7 @@ func layer_colour() -> SatelliteColour:
 		return null
 	var m := layer.metres_per_world_unit()
 	var corner := Hex.to_world(
-		MapGenerator.offset_to_axial(region.position.x, region.position.y), TerrainField.HEX_SIZE
+		MapTiles.offset_to_axial(region.position.x, region.position.y), Hex.SIZE
 	)
 	var world := Rect2(
 		-Hex.SQRT3 * 0.5, -1.0, Hex.SQRT3 * (region.size.x + 0.5), 1.5 * (region.size.y - 1) + 2.0

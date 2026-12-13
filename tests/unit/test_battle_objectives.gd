@@ -451,7 +451,7 @@ func test_malformed_objectives_are_rejected() -> void:
 
 
 func test_setup_objectives_round_trip_and_default() -> void:
-	var setup := Scenario.default_battle_setup(5)
+	var setup := Scenario.suwalki_battle_setup(5)
 	assert_eq(setup.objectives.to_dict(), BattleObjectives.default_objectives().to_dict())
 	setup.objectives = _sample()
 	var loaded := BattleSetup.from_dict(_json(setup.to_dict()))
@@ -471,7 +471,7 @@ func test_setup_objectives_round_trip_and_default() -> void:
 
 
 func test_from_setup_copies_objectives_and_starting_hp() -> void:
-	var setup := Scenario.default_battle_setup(5)
+	var setup := Scenario.suwalki_battle_setup(5)
 	var spawn := setup.companies[0].coord
 	setup.objectives = Fixtures.objectives(
 		4, [spawn], [1], [Fixtures.condition(VictoryCondition.Kind.ELIMINATE, -1)]
@@ -486,22 +486,28 @@ func test_from_setup_copies_objectives_and_starting_hp() -> void:
 
 
 func test_from_setup_forces_water_objectives_to_plains() -> void:
-	var setup := Scenario.default_battle_setup(5)
-	var ford_free_river := MapGenerator.offset_to_axial(Scenario.RIVER_COLUMNS[0], 0)
-	setup.objectives = Fixtures.objectives(0, [ford_free_river], [-1], [])
+	var setup := Scenario.suwalki_battle_setup(5)
+	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
+	var water := Vector2i.ZERO
+	for c in grid.coords():
+		if grid.get_terrain(c) == Terrain.Type.WATER:
+			water = c
+			break
+	assert_eq(grid.get_terrain(water), Terrain.Type.WATER, "the map has a water tile")
+	setup.objectives = Fixtures.objectives(0, [water], [-1], [])
 	var s := Scenario.from_setup(setup)
-	assert_eq(s.grid.get_terrain(ford_free_river), Terrain.Type.PLAINS)
+	assert_eq(s.grid.get_terrain(water), Terrain.Type.PLAINS)
 
 
 func test_from_setup_rejects_bad_objectives() -> void:
 	# Expected engine output: push_error for each rejected setup.
-	var off_map := Scenario.default_battle_setup(5)
+	var off_map := Scenario.suwalki_battle_setup(5)
 	off_map.objectives = Fixtures.objectives(0, [Vector2i(99, 99)], [-1], [])
 	assert_true(Scenario.from_setup(off_map) == null)
-	var bad_owner := Scenario.default_battle_setup(5)
+	var bad_owner := Scenario.suwalki_battle_setup(5)
 	bad_owner.objectives = Fixtures.objectives(0, [Vector2i(3, 3)], [2], [])
 	assert_true(Scenario.from_setup(bad_owner) == null)
-	var bad_player := Scenario.default_battle_setup(5)
+	var bad_player := Scenario.suwalki_battle_setup(5)
 	bad_player.objectives = Fixtures.objectives(
 		0, [], [], [Fixtures.condition(VictoryCondition.Kind.ELIMINATE, 2)]
 	)
@@ -509,7 +515,7 @@ func test_from_setup_rejects_bad_objectives() -> void:
 
 
 func test_battle_result_reports_the_end_reason() -> void:
-	var setup := Scenario.default_battle_setup(5)
+	var setup := Scenario.suwalki_battle_setup(5)
 	var s := Scenario.from_setup(setup)
 	s.finish(-1, &"turn_limit")
 	var result := BattleResult.from_battle(setup, s)

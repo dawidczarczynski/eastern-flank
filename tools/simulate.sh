@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Plays N headless AI-vs-AI matches and prints win rates and average match length (TASK-012).
 # Usage: tools/simulate.sh N [--seed=S] [--max-turns=T] [--factions=P0,P1]
-#                          [--scenario=default_battle|suwalki_battle|contact_battle] [--verbose]
+#                          [--scenario=suwalki_battle|contact_battle] [--verbose]
 #   seeds S..S+N-1 (default S=1), harness turn limit T (default 50; a match still running then
 #   counts as "Harness limit reached"), faction ids of player 0 and 1 (default poland,russia),
-#   scenario (default default_battle); --verbose prints one line per match.
+#   scenario (default suwalki_battle); --verbose prints one line per match.
 #   "Draws (rules)" are battles the rules ended without a winner (e.g. the battle's turn limit).
 # Operation mode (TASK-103a): tools/simulate.sh N --mode=operation [--seed=S] [--max-rounds=R]
 #                             [--scenario=<operation id, default suwalki_gap>] [--battles=auto|played]

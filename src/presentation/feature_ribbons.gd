@@ -60,7 +60,7 @@ static func add_to(
 
 ## The ribbon of `kind` as one flat mesh; `drape` is Callable(points: PackedVector2Array,
 ## lift: float) -> PackedVector3Array (MapView._drape, the terrain mesh height). Null when the
-## grid has no links of `kind` (generated maps).
+## grid has no links of `kind`.
 static func build(
 	grid: HexGrid,
 	kind: FeatureRibbonPlanner.Kind,

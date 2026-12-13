@@ -2,7 +2,7 @@ class_name MatchRecord
 extends RefCounted
 ## A whole match as scenario + seed + executed commands (their `to_dict()` form).
 ## The state is never stored: Replay rebuilds it from the scenario and replays the commands.
-## JSON format: {"version": 2, "scenario": "default_battle", "seed": 12345,
+## JSON format: {"version": 2, "scenario": "suwalki_battle", "seed": 12345,
 ##               "factions": ["poland", "russia"], "commands": [...]}.
 ## "factions" (one id per player) is required. Records of another version are rejected: version 1
 ## (before TASK-039a) spawned the generic infantry / cavalry / rocket artillery, which no longer
@@ -13,7 +13,7 @@ extends RefCounted
 const VERSION := 2
 
 var version: int = VERSION
-var scenario: String = "default_battle"
+var scenario: String = "suwalki_battle"
 var seed: int
 var factions: Array[StringName] = FactionRegistry.DEFAULT_IDS.duplicate()
 var commands: Array[Dictionary] = []
@@ -22,7 +22,7 @@ var commands: Array[Dictionary] = []
 ## Record of every command the simulation has executed so far (`sim.history`); `scenario` is the
 ## name the state was built from (Scenario.NAMES).
 static func from_simulation(
-	sim: GameSimulation, seed_value: int, scenario_name: String = "default_battle"
+	sim: GameSimulation, seed_value: int, scenario_name: String = "suwalki_battle"
 ) -> MatchRecord:
 	var record := MatchRecord.new()
 	record.scenario = scenario_name

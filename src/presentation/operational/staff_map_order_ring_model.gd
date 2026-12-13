@@ -183,7 +183,7 @@ static func _summary(formation: Formation, hex: Vector2i) -> Dictionary:
 	var detail := _detail(
 		0, formation.definition.display_name, TranslationServer.translate("ORDER_RING_CHOOSE")
 	)
-	var offset := MapGenerator.axial_to_offset(hex)
+	var offset := MapTiles.axial_to_offset(hex)
 	detail["effects"] = [
 		{"label": "HEX", "value": "%02d·%02d" % [offset.x + 1, offset.y + 1]},
 		{"label": "POSTURE", "value": caption(formation.posture).to_upper()},

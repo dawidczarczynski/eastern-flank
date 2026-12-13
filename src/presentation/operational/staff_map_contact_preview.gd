@@ -270,5 +270,5 @@ func _formation_text(formation: Formation, stand_in: bool) -> String:
 
 
 static func _offset(c: Vector2i) -> String:
-	var o := MapGenerator.axial_to_offset(c)
+	var o := MapTiles.axial_to_offset(c)
 	return "%d:%d" % [o.x, o.y]

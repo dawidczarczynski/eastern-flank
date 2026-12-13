@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ElevationBands" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/elevation_bands.gd" id="1_bands"]
+
+[resource]
+script = ExtResource("1_bands")
+land_min = 0.12
+land_max = 0.7
+hills_min = 0.71
+hills_max = 2.2
+water_min = -0.75
+water_max = -0.2

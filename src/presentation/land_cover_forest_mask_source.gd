@@ -30,7 +30,7 @@ func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
 	keep_off.resize(size.x * size.y)
 	if clearing > 0.0:
 		for c in grid.coords():
-			var w := Hex.to_world(c, TerrainField.HEX_SIZE)
+			var w := Hex.to_world(c, Hex.SIZE)
 			if _look.forest_weight(w.x, w.z) > 0.0:
 				HexForestMaskSource._disc(
 					keep_off, size, Vector2(w.x, w.z), clearing, area, per_unit

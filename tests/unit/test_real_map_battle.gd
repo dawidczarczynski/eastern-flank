@@ -42,7 +42,7 @@ func test_default_forces_on_distinct_plains_tiles_in_their_halves() -> void:
 		assert_true(_open_ground(_state.grid.get_terrain(unit.coord)), str(unit.coord))
 		assert_false(seen.has(unit.coord))
 		seen[unit.coord] = true
-		var col := MapGenerator.axial_to_offset(unit.coord).x
+		var col := MapTiles.axial_to_offset(unit.coord).x
 		if unit.owner_id == 0:
 			assert_true(col < map.width / 2.0, "player 0 in the west: %s" % unit.coord)
 		else:

@@ -102,26 +102,21 @@ func _offset_grid() -> HexGrid:
 	var grid := HexGrid.new()
 	for r in 12:
 		for c in 12:
-			grid.set_terrain(MapGenerator.offset_to_axial(c, r), Terrain.Type.PLAINS)
+			grid.set_terrain(MapTiles.offset_to_axial(c, r), Terrain.Type.PLAINS)
 	for c in range(2, 9):
-		_link(
-			grid,
-			KIND_RIVER,
-			MapGenerator.offset_to_axial(c, 4),
-			MapGenerator.offset_to_axial(c + 1, 4)
-		)
+		_link(grid, KIND_RIVER, MapTiles.offset_to_axial(c, 4), MapTiles.offset_to_axial(c + 1, 4))
 	return grid
 
 
 func test_tactical_layer_keeps_widths_through_a_cut() -> void:
 	var grid := _offset_grid()
-	grid.set_river_width_m(MapGenerator.offset_to_axial(5, 4), 17.0)
+	grid.set_river_width_m(MapTiles.offset_to_axial(5, 4), 17.0)
 	var layer := TacticalLayer.from_grid(grid, 12, 12, 250.0, 0.0, 0.0, 8)
 	assert_eq(layer.river_width_at(Vector2i(5, 4)), 17)
 	assert_eq(layer.river_width_at(Vector2i(5, 6)), 0)
 	var cut := layer.region_grid(Rect2i(0, 0, 12, 12))
-	assert_eq(cut.river_width_m(MapGenerator.offset_to_axial(5, 4)), 17.0)
-	assert_eq(cut.river_width_m(MapGenerator.offset_to_axial(4, 4)), 8.0, "unset: default")
+	assert_eq(cut.river_width_m(MapTiles.offset_to_axial(5, 4)), 17.0)
+	assert_eq(cut.river_width_m(MapTiles.offset_to_axial(4, 4)), 8.0, "unset: default")
 
 
 func test_layer_without_width_data_reads_eight_metres() -> void:

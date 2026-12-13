@@ -114,7 +114,7 @@ func test_homar_fires_even_when_no_hex_is_out_of_reach() -> void:
 
 ## AI vs AI on the default battle, every event logged; 20 turns at most.
 func _event_log(seed_value: int) -> Array[Dictionary]:
-	var game := GameSimulation.new(Scenario.default_battle(seed_value))
+	var game := GameSimulation.new(Scenario.suwalki_battle(seed_value))
 	var events_log: Array[Dictionary] = []
 	game.event_emitted.connect(func(e: Dictionary) -> void: events_log.append(e))
 	var ai := AiPlayer.new()

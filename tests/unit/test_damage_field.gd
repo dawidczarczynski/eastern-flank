@@ -2,15 +2,17 @@ extends TestCase
 ## TASK-238: the damage field's stamps, its GDScript reference, the per-item vegetation thresholds,
 ## the GLSL twins' constants and the rebuild of a battle's damage from its event history.
 
-const REPLAY_PATH := "res://tests/fixtures/replays/default_battle_12345.json"
+const REPLAY_PATH := "res://tests/fixtures/replays/suwalki_battle_12345.json"
 ## A small fixture field: 4 x 4 world units, 0.05 units a texel (80 x 80 texels).
 const RECT := Rect2(0.0, 0.0, 4.0, 4.0)
 const TEXEL := 0.05
+## The world rectangle around the fixture match's marks (the Suwalki battle, TASK-269).
+const FIXTURE_AREA := Rect2(20.0, 10.0, 24.0, 12.0)
 ## The golden rebuild of the fixture match (test_rebuild_...): its marks and field picture hash.
-const GOLDEN_MARKS := 35
-const GOLDEN_PICTURE := "87c471d0f28cd2e7"
+const GOLDEN_MARKS := 37
+const GOLDEN_PICTURE := "e815d3ff8332afd6"
 ## The same at the real scale (test_the_rebuild_at_the_real_scale_...).
-const GOLDEN_PICTURE_REAL := "38b548c27aeadab5"
+const GOLDEN_PICTURE_REAL := "31ea9086256de6ec"
 
 var _stamp_constants := {
 	"EDGE_A": DamageStamp.EDGE_A,
@@ -262,7 +264,7 @@ func test_rebuild_from_the_event_history_gives_the_same_picture() -> void:
 	assert_true(marks.size() > 0, "the fixture match leaves marks")
 	var again := DamageHistory.rebuild(record, 1.0)
 	assert_eq(again, marks, "deterministic")
-	var area := Rect2(-2.0, -2.0, 40.0, 30.0)
+	var area := FIXTURE_AREA
 	var field := DamageField.new(area, 0.05)
 	field.add_marks(marks)
 	var rect := field.touched_rect()
@@ -313,7 +315,7 @@ func test_the_rebuild_at_the_real_scale_gives_the_same_picture() -> void:
 	MapScale.reset()
 	var record := MatchRecord.from_json(FileAccess.get_file_as_string(REPLAY_PATH))
 	var marks := DamageHistory.rebuild(record, 1.0)
-	var field := DamageField.new(Rect2(-2.0, -2.0, 40.0, 30.0))
+	var field := DamageField.new(FIXTURE_AREA)
 	assert_true(is_equal_approx(field.texel, MapScale.to_units(DamageField.TEXEL_M)))
 	field.add_marks(marks)
 	var bytes := PackedByteArray()

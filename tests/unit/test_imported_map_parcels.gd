@@ -57,7 +57,7 @@ func test_parcels_lie_on_the_fields_and_cover_the_farmland() -> void:
 			centre += p
 		centre /= ring.size()
 		var world := centre / map.metres_per_world_unit()
-		var tile := Hex.from_world(Vector3(world.x, 0.0, world.y), TerrainField.HEX_SIZE)
+		var tile := Hex.from_world(Vector3(world.x, 0.0, world.y), Hex.SIZE)
 		if grid.has_tile(tile):
 			on_map += 1
 			if grid.get_terrain(tile) == Terrain.Type.FIELDS:

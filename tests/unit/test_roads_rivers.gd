@@ -246,16 +246,3 @@ func test_ai_takes_the_road_through_the_forest() -> void:
 	sim.execute(EndTurnCommand.new())
 	AiPlayer.new().take_turn(sim)
 	assert_eq(tank.coord, Vector2i(-1, 0))
-
-
-# --- generated maps ---
-
-
-func test_generated_maps_have_no_roads_or_rivers() -> void:
-	for seed_value in range(1, 21):
-		var rng := RandomNumberGenerator.new()
-		rng.seed = seed_value
-		var g := MapGenerator.generate(12, 10, rng)
-		for c in g.coords():
-			assert_eq(g.road_links(c), 0, "seed %d %s" % [seed_value, c])
-			assert_eq(g.river_links(c), 0, "seed %d %s" % [seed_value, c])

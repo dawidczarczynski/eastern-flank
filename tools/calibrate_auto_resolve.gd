@@ -97,20 +97,8 @@ func _case(kind: String, seed_value: int) -> BattleSetup:
 func _build(
 	factions: Array[StringName], rows: Array, postures: Array, terrain: StringName, seed_value: int
 ) -> BattleSetup:
-	var setup := Fixtures.auto_setup(factions, rows, postures, terrain, seed_value)
-	var used := [0, 0]
-	for company in setup.companies:
-		var slots: Array = Scenario.FRONT_SLOTS[company.player]
-		var column: int = slots[0]
-		var row_list: Array = slots[1]
-		var n: int = used[company.player]
-		used[company.player] += 1
-		# More than five companies: the next column behind the front.
-		var step := 1 if company.player == 0 else -1
-		company.coord = MapGenerator.offset_to_axial(
-			column - step * (n / row_list.size()), row_list[n % row_list.size()]
-		)
-	return setup
+	# Played on the Suwalki map (Fixtures.auto_setup deploys there).
+	return Fixtures.auto_setup(factions, rows, postures, terrain, seed_value)
 
 
 func _tally() -> Dictionary:
@@ -133,7 +121,7 @@ func _add_played(tally: Dictionary, setup: BattleSetup, max_turns: int) -> void:
 	if setup.terrain == &"hills":
 		for unit in state.units.values():
 			if unit.owner_id != setup.attacker:
-				MapGenerator.force_terrain(state.grid, unit.coord, Terrain.Type.HILLS)
+				MapTiles.force_terrain(state.grid, unit.coord, Terrain.Type.HILLS)
 	var sim := GameSimulation.new(state)
 	MatchRunner.run(sim, max_turns)
 	if state.winner < 0:

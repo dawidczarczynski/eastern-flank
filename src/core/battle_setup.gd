@@ -1,7 +1,7 @@
 class_name BattleSetup
 extends RefCounted
 ## Everything a tactical battle starts from – the only channel from the operational layer into a
-## battle (ADR 0015). A scenario battle is a BattleSetup too (`Scenario.default_battle_setup`);
+## battle (ADR 0015). A scenario battle is a BattleSetup too (`Scenario.suwalki_battle_setup`);
 ## `Scenario.from_setup` builds the battle's GameState from it.
 ## JSON form (`to_dict`): {"seed", "map_id", "map_region": [x, y, w, h], "operation_name",
 ## "factions": [ids], "companies": [Company], "conditions": [Conditions per player],
@@ -9,9 +9,6 @@ extends RefCounted
 ## `from_dict` returns null on anything malformed (incl. a negative region size,
 ## not one `conditions` entry per faction or inconsistent objectives);
 ## "objectives": {} reads as BattleObjectives.default_objectives().
-
-## Map built by MapGenerator from `seed` with the default battle's river (Scenario).
-const MAP_GENERATED_RIVER := &"generated_river"
 
 
 ## One company entering the battle. Company i becomes unit id i + 1 (spawn order).
@@ -154,13 +151,13 @@ class Mission:
 		return mission
 
 
-## Seed of the battle: map generation (generated maps) and GameState.rng. In a campaign it is
+## Seed of the battle: GameState.rng. In a campaign it is
 ## drawn from the operational RNG at contact (ADR 0015). Within +-2^53 to survive JSON.
 var seed: int
-## MAP_GENERATED_RIVER, the id of a map imported from real terrain (data/maps/<id>.tres) or of a
+## The id of a map imported from real terrain (data/maps/<id>.tres) or of a
 ## theatre's tactical layer (data/maps/<id>/layer.tres, TacticalLayer – cut by `map_region`). A
 ## pending contact battle carries the operational map's id until ContactMap.build (TASK-094b).
-var map_id: StringName = MAP_GENERATED_RIVER
+var map_id: StringName = &""
 ## Cut of a tactical layer (offset columns / rows, even start row; ContactMap, TASK-094b); not read
 ## for an imported map, where an empty rect = the whole map.
 var map_region := Rect2i()

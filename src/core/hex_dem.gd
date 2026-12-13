@@ -20,14 +20,14 @@ func _init(grid: HexGrid, metres_per_unit: float) -> void:
 	_metres_per_unit = metres_per_unit
 	for c in grid.coords():
 		if grid.has_elevation_m(c):
-			var o := MapGenerator.axial_to_offset(c)
+			var o := MapTiles.axial_to_offset(c)
 			_low = Vector2i(mini(_low.x, o.x), mini(_low.y, o.y))
 			_high = Vector2i(maxi(_high.x, o.x), maxi(_high.y, o.y))
 
 
 ## Height in metres at `p` (metres).
 func height_at(p: Vector2) -> float:
-	var size := TerrainField.HEX_SIZE
+	var size := Hex.SIZE
 	var w := p / _metres_per_unit
 	var c := Hex.from_world(Vector3(w.x, 0.0, w.y), size)
 	var h0 := _height(c, NAN)
@@ -66,8 +66,8 @@ func height_at(p: Vector2) -> float:
 func _edge_height(c: Vector2i) -> float:
 	if _low.x > _high.x:
 		return 0.0
-	var o := MapGenerator.axial_to_offset(c).clamp(_low, _high)
-	return _height(MapGenerator.offset_to_axial(o.x, o.y), 0.0)
+	var o := MapTiles.axial_to_offset(c).clamp(_low, _high)
+	return _height(MapTiles.offset_to_axial(o.x, o.y), 0.0)
 
 
 func _height(c: Vector2i, fallback: float) -> float:

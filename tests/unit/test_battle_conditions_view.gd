@@ -100,9 +100,9 @@ func test_report_mentions_missions_used() -> void:
 
 
 func test_setup_fire_support_gives_both_sides_missions() -> void:
-	var setup := Scenario.default_battle_setup(3)
+	var setup := Scenario.suwalki_battle_setup(3)
 	for side in setup.conditions:
 		side.fire_support = 2
 	assert_eq(Scenario.from_setup(setup).fire_support_left, [2, 2] as Array[int])
-	var plain := Scenario.default_battle(3)
+	var plain := Scenario.suwalki_battle(3)
 	assert_eq(plain.fire_support_left, [0, 0] as Array[int], "no missions by default")

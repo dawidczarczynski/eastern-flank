@@ -523,7 +523,7 @@ func test_the_validator_reads_the_network() -> void:
 ## The cut of the Suwalki theatre the devtools terrain viewer shows at operational hex 47, 45
 ## (as tools/water_report.sh --map=suwalki_theatre --region=47:45).
 func test_suwalki_theatre_cut_has_no_surface_errors_and_builds_in_budget() -> void:
-	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapGenerator.offset_to_axial(47, 45))
+	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(47, 45))
 	var layer := TacticalLayer.find(setup.map_id)
 	var grid := layer.region_grid(setup.map_region)
 	var water := RegionWater.cut(layer, setup.map_region, 500.0)

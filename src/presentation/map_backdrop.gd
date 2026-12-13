@@ -75,7 +75,7 @@ static func _ground_instance(
 
 ## The one ring height function (TASK-204; BackdropMesh evaluates it once per ring vertex, on the
 ## worker threads): the drawn surface continued past the map (RingSurface: the real DEM, else the
-## border tiles; a generated map: its field), plus BackdropHeights.true_noise where it is not a real
+## border tiles), plus BackdropHeights.true_noise where it is not a real
 ## DEM. `distance` from the playable mesh.
 func ring_height(x: float, z: float, distance: float) -> float:
 	var h := _surface.height_at(x, z)
@@ -109,7 +109,7 @@ static func band_grow(quality: Dictionary) -> float:
 
 ## The land beyond the map (TASK-204), made on a worker: {"cover", "colour"} continued by the
 ## theatre layer (`theatre`, null: the given ones) and "surface", the RingSurface of an authored
-## `grid` over the off-map tiles within `outer` (null on a generated map).
+## `grid` over the off-map tiles within `outer`.
 static func land_beyond_job(
 	theatre: TheatreMargin,
 	inner_cover: LandCover,
@@ -118,7 +118,6 @@ static func land_beyond_job(
 	outer: Rect2,
 	threads: bool
 ) -> WorkerJob:
-	var authored := grid.field == null
 	return WorkerJob.start(
 		func() -> Dictionary:
 			var made := (
@@ -126,7 +125,7 @@ static func land_beyond_job(
 				if theatre != null
 				else {"cover": inner_cover, "colour": inner_colour}
 			)
-			made["surface"] = RingSurface.of_map(grid, outer, theatre) if authored else null
+			made["surface"] = RingSurface.of_map(grid, outer, theatre)
 			return made,
 		threads,
 		"Land beyond the map"

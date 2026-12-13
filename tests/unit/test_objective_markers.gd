@@ -36,7 +36,7 @@ func test_capture_recolours_the_hex() -> void:
 
 
 func test_debug_result_states_are_ended() -> void:
-	var setup := Scenario.default_battle_setup(7)
+	var setup := Scenario.suwalki_battle_setup(7)
 	var hexes: Array[Vector2i] = [Vector2i(6, 2), Vector2i(4, 7)]
 	var conditions: Array[VictoryCondition] = [
 		Fixtures.condition(VictoryCondition.Kind.TAKE_HEXES, 0, hexes),
@@ -44,9 +44,9 @@ func test_debug_result_states_are_ended() -> void:
 		Fixtures.condition(VictoryCondition.Kind.ELIMINATE, -1),
 	]
 	setup.objectives = Fixtures.objectives(8, hexes, [1, 1] as Array[int], conditions)
-	var draw := DebugResult.ended_state("default_battle", 7, "draw", setup)
+	var draw := DebugResult.ended_state("suwalki_battle", 7, "draw", setup)
 	assert_true(draw.is_over())
 	assert_eq(HudModel.result_banner(draw, 0), "DRAW")
 	assert_eq(draw.turn, 8)
-	var victory := DebugResult.ended_state("default_battle", 7, "victory")
+	var victory := DebugResult.ended_state("suwalki_battle", 7, "victory")
 	assert_eq(HudModel.result_reason(victory, 0), "OBJECTIVES TAKEN")

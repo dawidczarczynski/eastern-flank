@@ -137,7 +137,7 @@ static func odds_text(attacker: int, defender: int) -> String:
 
 ## Offset hex text "06·01" of an axial coordinate (same as the formation panel).
 static func hex_text(c: Vector2i) -> String:
-	var offset := MapGenerator.axial_to_offset(c)
+	var offset := MapTiles.axial_to_offset(c)
 	return "%02d·%02d" % [offset.x + 1, offset.y + 1]
 
 

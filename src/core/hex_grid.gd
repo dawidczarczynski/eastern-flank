@@ -7,12 +7,10 @@ const _INF := 1 << 30
 ## River water width in metres where a map stores none (a lowland river, TASK-108c).
 const RIVER_WIDTH_DEFAULT_M := 8.0
 
-## Continuous height field the map was generated from; null for hand-made/test grids.
-var field: TerrainField
 ## True when tile elevations are authored data – a map imported from real terrain (ImportedMap,
-## ADR 0018) – rather than generated: TerrainSurface (with field == null) then interpolates smoothly
-## between tile centres instead of drawing flat tiles, and MapGenerator.force_terrain keeps a land
-## tile's elevation when it stays land (the generator's elevation bands don't apply).
+## ADR 0018) – rather than hand-made: TerrainSurface then interpolates smoothly between tile
+## centres instead of drawing flat tiles, and MapTiles.force_terrain keeps a land tile's elevation
+## when it stays land (the elevation bands don't apply).
 var authored_elevation := false
 
 var _terrain: Dictionary = {}  # Vector2i -> Terrain.Type
@@ -251,7 +249,7 @@ func step_cost(from: Vector2i, to: Vector2i) -> int:
 	var cost := move_cost(to)
 	if cost == Terrain.IMPASSABLE:
 		return cost
-	# Perf shortcut: same result as below on a grid without road/river links (generated maps).
+	# Perf shortcut: same result as below on a grid without road/river links.
 	if not has_links():
 		return cost
 	if has_road(from, to):

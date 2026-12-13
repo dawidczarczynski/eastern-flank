@@ -10,7 +10,7 @@ extends RefCounted
 ## read the nearest edge cell. Built from an imported map (ImportedMap.land_cover) or a tactical
 ## layer cut (TacticalLayer.region_land_cover); `for_map` picks the source of a battle.
 ##
-## Maps without a raster (the generated map, old data) get a fallback that expands the hex
+## Maps without a raster (hand-made test grids, old data) get a fallback that expands the hex
 ## types: every point reads the kind of the hex it lies in (`kind_of_terrain`), with hard edges
 ## on the hex borders – the look such maps always had. `has_raster` tells the two apart.
 ##
@@ -98,17 +98,16 @@ static func from_grid(grid: HexGrid) -> LandCover:
 static func for_map(
 	map_id: StringName, region: Rect2i, grid: HexGrid, margin: float = 0.0
 ) -> LandCover:
-	if map_id != BattleSetup.MAP_GENERATED_RIVER:
-		var layer := TacticalLayer.find(map_id)
-		if layer != null:
-			var cut := layer.region_land_cover(region, margin)
-			if cut != null:
-				return cut
-		else:
-			var imported := ImportedMap.find(map_id)
-			var whole := from_imported(imported) if imported != null else null
-			if whole != null:
-				return whole
+	var layer := TacticalLayer.find(map_id)
+	if layer != null:
+		var cut := layer.region_land_cover(region, margin)
+		if cut != null:
+			return cut
+	else:
+		var imported := ImportedMap.find(map_id)
+		var whole := from_imported(imported) if imported != null else null
+		if whole != null:
+			return whole
 	return from_grid(grid)
 
 
@@ -151,7 +150,7 @@ func world_rect() -> Rect2:
 ## the kind of the hex under it on the fallback (OPEN off the grid).
 func class_at(x: float, z: float) -> Kind:
 	if not has_raster():
-		var c := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
+		var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 		return kind_of_terrain(_grid.get_terrain(c)) if _grid.has_tile(c) else Kind.OPEN
 	var i := clampi(floori((x - origin.x) / cell_size + 0.5), 0, width - 1)
 	var j := clampi(floori((z - origin.y) / cell_size + 0.5), 0, height - 1)

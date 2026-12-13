@@ -28,7 +28,7 @@ enum Kind { ROAD, RIVER }
 const _KINDS: Array[Kind] = [Kind.ROAD, Kind.RIVER]
 const _NO_ENTRY: Array = []
 ## Centre to side midpoint: half the distance between neighbouring centres (√3/2 · HEX_SIZE).
-const HALF_SEGMENT := Hex.SQRT3 / 2.0 * TerrainField.HEX_SIZE
+const HALF_SEGMENT := Hex.SQRT3 / 2.0 * Hex.SIZE
 ## Road look in metres (TASK-108b), converted with MapScale: a 5 m carriageway with a 2.5 m worn
 ## verge on each side is a 10 m ribbon.
 const ROAD_CARRIAGEWAY_M := 5.0
@@ -334,7 +334,7 @@ static func river_segments(grid: HexGrid, coord: Vector2i) -> Array[Dictionary]:
 		if a == b:
 			continue
 		var mid := (a + b) * 0.5
-		if Hex.from_world(Vector3(mid.x, 0.0, mid.y), TerrainField.HEX_SIZE) == coord:
+		if Hex.from_world(Vector3(mid.x, 0.0, mid.y), Hex.SIZE) == coord:
 			result.append({"a": a, "b": b, "half": halves[i]})
 	return result
 
@@ -370,7 +370,7 @@ static func is_clear(grid: HexGrid, x: float, z: float) -> bool:
 	# Called per grass candidate: the edge_distance(kind) < clearance(kind) rule with one index
 	# and tile lookup, the segment distance inlined, squared, and an early exit.
 	var index := clearance_index(grid)
-	var coord := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
+	var coord := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	for kind: Kind in _KINDS:
 		var entry: Array = (index[kind] as Dictionary).get(coord, _NO_ENTRY)
 		if entry.is_empty():
@@ -413,7 +413,7 @@ static func _nearest(grid: HexGrid, kind: Kind, x: float, z: float, to_edge: boo
 	if not has_features(grid):
 		return INF
 	var tiles: Dictionary = clearance_index(grid)[kind]
-	var coord := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
+	var coord := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	if not tiles.has(coord):
 		return INF
 	var entry: Array = tiles[coord]
@@ -470,7 +470,7 @@ static func clearance_index(grid: HexGrid) -> Dictionary:
 
 static func _register(tiles: Dictionary, a: Vector2, b: Vector2, half: float, water: float) -> void:
 	var mid := (a + b) * 0.5
-	var coord := Hex.from_world(Vector3(mid.x, 0.0, mid.y), TerrainField.HEX_SIZE)
+	var coord := Hex.from_world(Vector3(mid.x, 0.0, mid.y), Hex.SIZE)
 	for t: Vector2i in [coord] + Hex.neighbors(coord):
 		# Packed arrays are values: modify copies and store them back.
 		var entry: Array = tiles.get_or_add(
@@ -928,7 +928,7 @@ static func hex_margin_loose(p: Vector2, tile: Vector2i) -> float:
 
 
 static func _centre(c: Vector2i) -> Vector2:
-	var w := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var w := Hex.to_world(c, Hex.SIZE)
 	return Vector2(w.x, w.z)
 
 
@@ -938,7 +938,7 @@ static func _port(c: Vector2i, dir: int) -> Vector2:
 
 ## Unit world-XZ direction towards neighbour `dir`.
 static func _unit(dir: int) -> Vector2:
-	var w := Hex.to_world(Hex.DIRECTIONS[dir], TerrainField.HEX_SIZE)
+	var w := Hex.to_world(Hex.DIRECTIONS[dir], Hex.SIZE)
 	return Vector2(w.x, w.z).normalized()
 
 

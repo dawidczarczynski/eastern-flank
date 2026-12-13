@@ -12,7 +12,7 @@
 #   SCREENSHOT_RESOLUTION=<W>x<H> window and PNG size (default 1280x720)
 #   SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN=<col>:<row> renders the devtools terrain viewer at that operational hex (no units, no HUD)
 #   SCREENSHOT_MENU_PAGE=devtools (with SCREENSHOT_SCENE=menu) opens that page of the main menu
-#   SCREENSHOT_SCENARIO=suwalki_battle starts that scenario (Scenario.NAMES) instead of the default battle
+#   SCREENSHOT_SCENARIO=suwalki_battle starts that scenario (Scenario.NAMES) instead of the default one (BattleOptions.DEFAULT_SCENARIO)
 #   SCREENSHOT_CONTACT=<col>:<row>:<col>:<row> starts the contact battle of that attacker / defender hex pair (TASK-094b debug preview) instead of a scenario
 #   EF_AA=msaa4|taa|fsr2_quality|fsr2_balanced|msaa2_fxaa picks the HIGH antialiasing / upscaling candidate (TASK-231; also tools/perf.sh --suite); EF_DYNRES=1 the optional dynamic resolution
 #   SCREENSHOT_MIN_DISTANCE=<0.05-7> lets SCREENSHOT_CAMERA / SCREENSHOT_FOCUS zoom closer than the game allows (below 0.18)
@@ -21,7 +21,7 @@
 #             124 timeout (60 s for the render, not counting the import / mirror sync before it;
 #             SCREENSHOT_TIME_LIMIT=<seconds> raises it, e.g. 180 for the Suwalki battle with
 #             SCREENSHOT_MEASURE_FRAMES), 127 Godot not found.
-# Speed (~20 s for the default battle under WSL, was ~75 s): `godot --import` (~12 s) runs only when a
+# Speed (~20 s for a battle under WSL, was ~75 s): `godot --import` (~12 s) runs only when a
 #   class_name or an asset changed since the last one (SCREENSHOT_IMPORT=1 forces it), and the Windows
 #   Godot runs on a Windows-local mirror of the project (%LOCALAPPDATA%\eastern-flank-mirror, synced
 #   incrementally in well under a second; the first sync copies everything, ~1-2 min; WINDOWS_MIRROR=0

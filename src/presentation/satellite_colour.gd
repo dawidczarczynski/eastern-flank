@@ -19,8 +19,6 @@ var _texture: ImageTexture
 ## The layer of a battle's map (BattleSetup.map_id / map_region) with `margin` world units around
 ## a tactical layer's cut; null when the map has none.
 static func for_map(map_id: StringName, region: Rect2i, margin: float) -> SatelliteColour:
-	if map_id == BattleSetup.MAP_GENERATED_RIVER:
-		return null
 	var layer := TacticalLayer.find(map_id)
 	if layer != null:
 		return from_layer(layer, region, margin)
@@ -50,7 +48,7 @@ static func from_layer(layer: TacticalLayer, region: Rect2i, margin: float) -> S
 	var m := layer.metres_per_world_unit()
 	var c := layer.colour_cell_m
 	var corner := Hex.to_world(
-		MapGenerator.offset_to_axial(region.position.x, region.position.y), TerrainField.HEX_SIZE
+		MapTiles.offset_to_axial(region.position.x, region.position.y), Hex.SIZE
 	)
 	var half := Hex.SQRT3 * 0.5
 	var world := Rect2(

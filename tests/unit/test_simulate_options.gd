@@ -59,8 +59,8 @@ func test_bad_factions_are_usage_errors() -> void:
 		)
 
 
-func test_scenario_defaults_to_the_default_battle() -> void:
-	assert_eq(SimulateOptions.parse(PackedStringArray(["10"]))["scenario"], "default_battle")
+func test_scenario_defaults_to_the_suwalki_battle() -> void:
+	assert_eq(SimulateOptions.parse(PackedStringArray(["10"]))["scenario"], "suwalki_battle")
 
 
 func test_scenario_option() -> void:

@@ -319,8 +319,7 @@ static func boundary_label(parcels: ParcelMap, x_m: float, z_m: float) -> Vector
 			roundi(pixel.r * 255.0) + 1, roundi(pixel.g * 255.0), roundi(pixel.b * 255.0)
 		)
 	var c := Hex.from_world(
-		Vector3(x_m / MapScale.metres_per_unit, 0.0, z_m / MapScale.metres_per_unit),
-		TerrainField.HEX_SIZE
+		Vector3(x_m / MapScale.metres_per_unit, 0.0, z_m / MapScale.metres_per_unit), Hex.SIZE
 	)
 	return Vector3i(0, c.x, c.y)
 
@@ -399,14 +398,14 @@ static func _plan_roadside(ctx: _Context, out: Array[Dictionary]) -> void:
 
 static func _plan_solitary(ctx: _Context, out: Array[Dictionary]) -> void:
 	var seed_value := ctx.seed_value
-	for c in ScatterPlanner.coords_near(ctx.grid, ctx.rect.grow(TerrainField.HEX_SIZE)):
+	for c in ScatterPlanner.coords_near(ctx.grid, ctx.rect.grow(Hex.SIZE)):
 		if ctx.grid.get_terrain(c) not in _OPEN_TERRAIN:
 			continue
 		var roll := _unit(seed_value, c.x, c.y, SALT_SOLITARY)
 		var count := 0
 		while count < SOLITARY_CUMULATIVE.size() and roll >= SOLITARY_CUMULATIVE[count]:
 			count += 1
-		var centre := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var centre := Hex.to_world(c, Hex.SIZE)
 		for n in count:
 			for attempt in SOLITARY_TRIES:
 				var h := (n * SOLITARY_TRIES + attempt) * 4 + 1
@@ -414,7 +413,7 @@ static func _plan_solitary(ctx: _Context, out: Array[Dictionary]) -> void:
 				var r := sqrt(_unit(seed_value, c.x, c.y * 64 + h + 1, SALT_SOLITARY))
 				var p := (
 					Vector2(centre.x, centre.z)
-					+ Vector2(cos(angle), sin(angle)) * (r * SOLITARY_REACH * TerrainField.HEX_SIZE)
+					+ Vector2(cos(angle), sin(angle)) * (r * SOLITARY_REACH * Hex.SIZE)
 				)
 				var p_m := p * ctx.metres
 				if not near_boundary(ctx.parcels, p_m.x, p_m.y):
@@ -430,12 +429,12 @@ static func _plan_solitary(ctx: _Context, out: Array[Dictionary]) -> void:
 
 static func _plan_copses(ctx: _Context, out: Array[Dictionary]) -> void:
 	var seed_value := ctx.seed_value
-	for c in ScatterPlanner.coords_near(ctx.grid, ctx.rect.grow(TerrainField.HEX_SIZE)):
+	for c in ScatterPlanner.coords_near(ctx.grid, ctx.rect.grow(Hex.SIZE)):
 		if ctx.grid.get_terrain(c) not in _WET_TERRAIN:
 			continue
 		if _unit(seed_value, c.x, c.y, SALT_COPSE) >= COPSE_CHANCE:
 			continue
-		var centre := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var centre := Hex.to_world(c, Hex.SIZE)
 		var angle := _unit(seed_value, c.x, c.y, SALT_COPSE + 1) * TAU
 		var reach := sqrt(_unit(seed_value, c.x, c.y, SALT_COPSE + 2)) * COPSE_REACH
 		var middle := (
@@ -513,7 +512,7 @@ static func _make(
 static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool) -> float:
 	var x := p_m.x / ctx.metres
 	var z := p_m.y / ctx.metres
-	var c := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
+	var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	if not ctx.grid.has_tile(c):
 		return NAN
 	var terrain := ctx.look.terrain_at(x, z) if ctx.look != null else ctx.grid.get_terrain(c)

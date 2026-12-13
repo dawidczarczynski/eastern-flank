@@ -117,7 +117,7 @@ static func plan(
 	var meadow_rng := RandomNumberGenerator.new()
 	var meadow := LookPreset.meadow()
 	for c in coords if not coords.is_empty() else grid.coords():
-		var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var center := Hex.to_world(c, Hex.SIZE)
 		rng.seed = tile_seed(seed_value, c, TREE_SEED_SALT)
 		bush_rng.seed = tile_seed(seed_value, c, BUSH_SEED_SALT)
 		edge_rng.seed = tile_seed(seed_value, c, EDGE_SEED_SALT)
@@ -224,7 +224,7 @@ static func in_rect(p: Vector3, rect: Rect2) -> bool:
 ## The grid's tiles whose centre lies in `rect` (XZ, end exclusive), in (r, q) order.
 static func coords_near(grid: HexGrid, rect: Rect2) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	var size := TerrainField.HEX_SIZE
+	var size := Hex.SIZE
 	var r0 := floori(rect.position.y / (1.5 * size))
 	var r1 := ceili(rect.end.y / (1.5 * size))
 	for r in range(r0, r1 + 1):
@@ -289,7 +289,7 @@ static func plan_tile_meadow(
 		threshold = meadow["scrub_chance_hills"]
 	if chance >= threshold:
 		return
-	var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var center := Hex.to_world(c, Hex.SIZE)
 	var radius: Vector2 = meadow["scrub_radius"]
 	var r := radius.x + sqrt(u) * (radius.y - radius.x)
 	var s0 := shrub_scale.x + scale_k * (shrub_scale.y - shrub_scale.x)
@@ -323,7 +323,7 @@ static func plan_tile_edges(
 	var terrain := grid.get_terrain(c)
 	if terrain == Terrain.Type.WATER:
 		return
-	var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var center := Hex.to_world(c, Hex.SIZE)
 	var is_forest := terrain == Terrain.Type.FOREST
 	_plan_ground_cover(
 		ground_cover, surface, rng, center, GROUND_COVER_FOREST if is_forest else GROUND_COVER_OPEN
@@ -339,7 +339,7 @@ static func plan_tile_edges(
 ## sides"); from any other land tile, forest neighbours ("forest sides").
 static func _edge_directions(grid: HexGrid, c: Vector2i, is_forest: bool) -> Array[float]:
 	var result: Array[float] = []
-	var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var center := Hex.to_world(c, Hex.SIZE)
 	for dir in Hex.DIRECTIONS:
 		var n := c + dir
 		if not grid.has_tile(n):
@@ -348,7 +348,7 @@ static func _edge_directions(grid: HexGrid, c: Vector2i, is_forest: bool) -> Arr
 		if t == Terrain.Type.WATER:
 			continue
 		if (t != Terrain.Type.FOREST) == is_forest:
-			var w := Hex.to_world(n, TerrainField.HEX_SIZE) - center
+			var w := Hex.to_world(n, Hex.SIZE) - center
 			result.append(atan2(w.z, w.x))
 	return result
 
@@ -569,7 +569,7 @@ static func _plan_cover(
 	var rng := RandomNumberGenerator.new()
 	var meadow := LookPreset.meadow()
 	for c in coords if not coords.is_empty() else grid.coords():
-		var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var center := Hex.to_world(c, Hex.SIZE)
 		rng.seed = tile_seed(seed_value, c, TREE_SEED_SALT)
 		_plan_trees_cover(plan["trees"], surface, rng, center, look)
 		rng.seed = tile_seed(seed_value, c, BUSH_SEED_SALT)

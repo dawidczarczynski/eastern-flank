@@ -21,18 +21,18 @@ const KINDS := {
 ## (the test fails if a waived check no longer fails). Empty since TASK-039b removed the generic
 ## models; kept for future models that land with a known violation.
 const WAIVERS := {}
-## Limits are specified at the `current` unit scale and follow VisualScale.unit_model_scale().
-const CURRENT_SCALE := 1.3
-const MAX_LENGTH := 1.15
-const MAX_WIDTH := 0.8
+## Limits in real metres (the models are drawn at real size, TASK-268): the longest real vehicle
+## with its gun forward (K9 / 2S19 ~12 m) and the widest one.
+const MAX_LENGTH_M := 13.0
+const MAX_WIDTH_M := 4.0
 const MAX_TRIANGLES_VEHICLE := 40000
 const MAX_TRIANGLES_SQUAD := 40000
 const MAX_BODY_MESH_INSTANCES := 24
 ## Cold build (empty mesh cache) of one model, in ms: the real cost of detail is GDScript mesh
 ## generation when a unit type first appears, not the GPU (ADR 0010).
 const MAX_BUILD_MSEC := 500.0
-const GROUND_TOLERANCE := 0.005
-const CENTRE_TOLERANCE := 0.05
+const GROUND_TOLERANCE_M := 0.05
+const CENTRE_TOLERANCE_M := 0.5
 const Gear := preload("res://src/presentation/models/parts/tracked_running_gear.gd")
 const Frame := preload("res://src/presentation/models/parts/vehicle_frame.gd")
 
@@ -126,15 +126,16 @@ func test_every_model_meets_the_contract_for_every_faction() -> void:
 			)
 			var max_triangles := MAX_TRIANGLES_SQUAD if kind == &"squad" else MAX_TRIANGLES_VEHICLE
 			var violated: Array[String] = []
-			if absf(box.position.y) > GROUND_TOLERANCE:
+			var m := MapScale.metres_per_unit
+			if absf(box.position.y) * m > GROUND_TOLERANCE_M:
 				violated.append("ground")
-			if absf(box.get_center().x) > CENTRE_TOLERANCE:
+			if absf(box.get_center().x) * m > CENTRE_TOLERANCE_M:
 				violated.append("centre_x")
-			if absf(box.get_center().z) > CENTRE_TOLERANCE:
+			if absf(box.get_center().z) * m > CENTRE_TOLERANCE_M:
 				violated.append("centre_z")
-			if box.size.x > MAX_LENGTH * _scale_factor():
+			if box.size.x * m > MAX_LENGTH_M:
 				violated.append("length")
-			if box.size.z > MAX_WIDTH * _scale_factor():
+			if box.size.z * m > MAX_WIDTH_M:
 				violated.append("width")
 			if triangles > max_triangles:
 				violated.append("triangles")
@@ -483,7 +484,3 @@ func test_every_model_builds_cold_within_the_time_budget() -> void:
 		assert_true(
 			msec <= MAX_BUILD_MSEC, "%s builds in %.1f ms (max %.0f)" % [id, msec, MAX_BUILD_MSEC]
 		)
-
-
-func _scale_factor() -> float:
-	return VisualScale.unit_model_scale() / CURRENT_SCALE

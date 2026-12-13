@@ -39,7 +39,7 @@ static func build_with(
 	setup.seed = SEED
 	setup.map_id = layer.id
 	setup.map_region = region
-	var offset := MapGenerator.axial_to_offset(hex)
+	var offset := MapTiles.axial_to_offset(hex)
 	setup.operation_name = "Terrain %d, %d" % [offset.x, offset.y]
 	setup.factions = FactionRegistry.DEFAULT_IDS.duplicate()
 	setup.conditions = [BattleSetup.Conditions.new(), BattleSetup.Conditions.new()]

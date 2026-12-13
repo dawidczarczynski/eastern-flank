@@ -9,7 +9,7 @@ Usage:
                       [--countries=<ISO>:<lat,lon>[,<ISO>:<lat,lon>...]]
 
 The map is a rectangle of `--size` columns x rows of pointy-top hexes (offset layout, odd rows shifted east, like
-MapGenerator) whose neighbouring centres are `--hex` metres apart, centred on `--center` (or the bbox centre; without
+MapTiles) whose neighbouring centres are `--hex` metres apart, centred on `--center` (or the bbox centre; without
 `--size` the bbox extent decides it). It lies in the UTM zone of its centre (34N for the Suwalki Gap).
 
 Inputs (downloaded once into the cache, outside git; the game never goes online):
@@ -151,7 +151,7 @@ USER_AGENT = "eastern-flank-map-import/1 (offline game map builder; one-off down
 SQRT3 = math.sqrt(3.0)
 SAMPLE_M = 25.0  # lattice step of the sample points (the DEM has ~30 m pixels)
 OSM_MARGIN_M = 500.0  # land cover fetched around the map, so polygons crossing the edge are complete
-# Game elevation bands (data/map/terrain_generation.tres): land starts at land_min, the camera ray starts at 3.0.
+# Game elevation bands (data/map/elevation_bands.tres): land starts at land_min, the camera ray starts at 3.0.
 LAND_MIN = 0.12
 TOP_ELEVATION = 2.2
 WATER_ELEVATION = -0.4
@@ -1017,7 +1017,7 @@ def drawn_lines(layout: "HexLayout", ways: Dict[int, tuple], kind: str) -> Tuple
 
 class HexLayout:
     """Pointy-top hexes, offset layout (odd rows shifted east), `spacing` metres between neighbouring centres.
-    Game world units (TerrainField.HEX_SIZE = 1, centre to corner) are `metres_per_unit` = spacing / sqrt(3);
+    Game world units (Hex.SIZE = 1, centre to corner) are `metres_per_unit` = spacing / sqrt(3);
     world x grows east, world z grows south: E = origin_e + x * m, N = origin_n - z * m."""
 
     def __init__(self, width: int, height: int, spacing: float, origin_e: float, origin_n: float) -> None:

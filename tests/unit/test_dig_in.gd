@@ -204,7 +204,7 @@ func test_codec_round_trip() -> void:
 func test_replay_with_dig_in_is_deterministic() -> void:
 	var record := MatchRecord.new()
 	record.seed = 12345
-	var probe := Scenario.default_battle(12345)
+	var probe := Scenario.suwalki_battle(12345)
 	var digger: Unit = null
 	for u in probe.units_of(0):
 		if OrderRules.orders_for(u).has(&"dig_in"):

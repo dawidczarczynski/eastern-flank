@@ -106,7 +106,7 @@ func test_the_fallback_expands_the_hex_types() -> void:
 	assert_false(cover.has_raster())
 	assert_eq(cover.cells().size(), 0)
 	for c in grid.coords():
-		var p := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var p := Hex.to_world(c, Hex.SIZE)
 		var kind := LandCover.kind_of_terrain(grid.get_terrain(c))
 		assert_eq(cover.class_at(p.x + 0.2, p.z - 0.2), kind, str(c))
 		assert_eq(cover.weight(kind, p.x, p.z), 1.0, "hard inside the hex")
@@ -122,7 +122,7 @@ func test_the_fallback_expands_the_hex_types() -> void:
 
 func test_maps_without_a_raster_get_the_fallback() -> void:
 	var grid := _grid()
-	var generated := LandCover.for_map(BattleSetup.MAP_GENERATED_RIVER, Rect2i(), grid)
+	var generated := LandCover.for_map(&"", Rect2i(), grid)
 	assert_false(generated.has_raster())
 	assert_eq(generated.class_at(0.0, 0.0), F)
 	assert_false(LandCover.for_map(&"no_such_map", Rect2i(), grid).has_raster())
@@ -140,12 +140,12 @@ func test_the_imported_sample_map_has_a_raster_aligned_with_its_hexes() -> void:
 	var grid := map.to_grid()
 	var rect := cover.world_rect()
 	for c in grid.coords():
-		var p := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var p := Hex.to_world(c, Hex.SIZE)
 		assert_true(rect.has_point(Vector2(p.x, p.z)), "the raster covers hex %s" % c)
 	# Forest hexes are mostly forest cells, the others mostly not (alignment of the frames).
 	var agree := 0
 	for c in grid.coords():
-		var p := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var p := Hex.to_world(c, Hex.SIZE)
 		var forest := cover.share_in(Rect2(p.x - 0.6, p.z - 0.6, 1.2, 1.2), F)
 		if (forest > 0.5) == (grid.get_terrain(c) == Terrain.Type.FOREST):
 			agree += 1
@@ -165,7 +165,7 @@ func _layer_with_raster() -> TacticalLayer:
 	var grid := HexGrid.new()
 	for r in 8:
 		for c in 8:
-			grid.set_terrain(MapGenerator.offset_to_axial(c, r), Terrain.Type.PLAINS)
+			grid.set_terrain(MapTiles.offset_to_axial(c, r), Terrain.Type.PLAINS)
 	var layer := TacticalLayer.from_grid(grid, 8, 8, 250.0, 0.0, 0.0, 4)
 	layer.land_cover_cell_m = 50.0
 	layer.land_cover_width = 45
@@ -203,7 +203,7 @@ func test_a_layer_cut_gathers_its_cells_from_the_chunk_windows() -> void:
 	var checked := 0
 	for r in region.size.y:
 		for c in region.size.x:
-			var local := Hex.to_world(MapGenerator.offset_to_axial(c, r), TerrainField.HEX_SIZE)
+			var local := Hex.to_world(MapTiles.offset_to_axial(c, r), Hex.SIZE)
 			for offset: Vector2 in [Vector2.ZERO, Vector2(0.37, -0.21), Vector2(-0.6, 0.45)]:
 				var x := local.x + offset.x
 				var z := local.z + offset.y
@@ -226,7 +226,7 @@ func test_a_layer_cut_gathers_its_cells_from_the_chunk_windows() -> void:
 func _forest_agreement(cover: LandCover, grid: HexGrid) -> float:
 	var agree := 0
 	for c in grid.coords():
-		var p := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var p := Hex.to_world(c, Hex.SIZE)
 		var forest := cover.share_in(Rect2(p.x - 0.6, p.z - 0.6, 1.2, 1.2), F)
 		if (forest > 0.5) == (grid.get_terrain(c) == Terrain.Type.FOREST):
 			agree += 1

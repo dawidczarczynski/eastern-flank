@@ -85,7 +85,6 @@ func test_grid_has_every_tile_with_its_terrain_and_elevation() -> void:
 	var map := _sample()
 	var grid := map.to_grid()
 	assert_eq(grid.coords().size(), 30)
-	assert_true(grid.field == null, "authored elevation, no generated field")
 	assert_true(grid.authored_elevation)
 	var types := {
 		"P": Terrain.Type.PLAINS,
@@ -98,13 +97,13 @@ func test_grid_has_every_tile_with_its_terrain_and_elevation() -> void:
 	}
 	for row in 5:
 		for col in 6:
-			var c := MapGenerator.offset_to_axial(col, row)
+			var c := MapTiles.offset_to_axial(col, row)
 			assert_true(grid.has_tile(c), str(c))
 			assert_eq(grid.get_terrain(c), types[SAMPLE_TERRAIN[row][col]], str(c))
 			_near(grid.elevation(c), map.elevation[row * 6 + col], str(c))
 			assert_true(grid.has_elevation_m(c))
 			_near(grid.elevation_m(c), map.elevation_m[row * 6 + col], str(c), 0.01)
-	assert_false(grid.has_tile(MapGenerator.offset_to_axial(6, 0)))
+	assert_false(grid.has_tile(MapTiles.offset_to_axial(6, 0)))
 
 
 func test_water_below_and_land_above_the_water_surface() -> void:
@@ -128,10 +127,10 @@ func test_tile_centres_follow_the_hex_layout_in_projected_metres() -> void:
 	_near(map.easting(origin), map.origin_easting)
 	_near(map.northing(origin), map.origin_northing)
 	# East neighbour: one spacing east; row 1 (south): half a spacing east, 0.75 hex height south.
-	var east := Hex.to_world(MapGenerator.offset_to_axial(1, 0), 1.0)
+	var east := Hex.to_world(MapTiles.offset_to_axial(1, 0), 1.0)
 	_near(map.easting(east) - map.origin_easting, 250.0)
 	_near(map.northing(east) - map.origin_northing, 0.0)
-	var south := Hex.to_world(MapGenerator.offset_to_axial(0, 1), 1.0)
+	var south := Hex.to_world(MapTiles.offset_to_axial(0, 1), 1.0)
 	_near(map.easting(south) - map.origin_easting, 125.0)
 	_near(map.northing(south) - map.origin_northing, -250.0 * Hex.SQRT3 / 2.0)
 
@@ -181,7 +180,7 @@ func test_surface_passes_through_tile_centres() -> void:
 	var grid := _sample().to_grid()
 	var surface := TerrainSurface.new(grid)
 	for c in grid.coords():
-		var p := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var p := Hex.to_world(c, Hex.SIZE)
 		_near(surface.height_at(p.x, p.z), grid.elevation(c), str(c))
 
 
@@ -190,11 +189,11 @@ func test_surface_is_continuous_across_hex_edges() -> void:
 	var surface := TerrainSurface.new(grid)
 	var max_step := 0.0
 	for c in grid.coords():
-		var a := Hex.to_world(c, TerrainField.HEX_SIZE)
+		var a := Hex.to_world(c, Hex.SIZE)
 		for n in Hex.neighbors(c):
 			if not grid.has_tile(n):
 				continue
-			var b := Hex.to_world(n, TerrainField.HEX_SIZE)
+			var b := Hex.to_world(n, Hex.SIZE)
 			var prev := surface.height_at(a.x, a.z)
 			for i in range(1, 101):
 				var p := a.lerp(b, i / 100.0)
@@ -222,8 +221,8 @@ func test_surface_lies_between_the_surrounding_tile_elevations() -> void:
 func test_lake_dips_below_the_water_surface_between_water_tiles() -> void:
 	var grid := _sample().to_grid()
 	var surface := TerrainSurface.new(grid)
-	var a := Hex.to_world(MapGenerator.offset_to_axial(0, 3), 1.0)
-	var b := Hex.to_world(MapGenerator.offset_to_axial(1, 3), 1.0)
+	var a := Hex.to_world(MapTiles.offset_to_axial(0, 3), 1.0)
+	var b := Hex.to_world(MapTiles.offset_to_axial(1, 3), 1.0)
 	var mid := (a + b) * 0.5
 	assert_true(surface.height_at(mid.x, mid.z) < TerrainSurface.WATER_SURFACE)
 	assert_eq(surface.ground_height(mid.x, mid.z), TerrainSurface.WATER_SURFACE)
@@ -247,19 +246,19 @@ func test_hand_made_grids_stay_flat_per_tile() -> void:
 
 func test_forcing_land_to_plains_keeps_the_real_elevation() -> void:
 	var grid := _sample().to_grid()
-	var hill := MapGenerator.offset_to_axial(5, 0)
+	var hill := MapTiles.offset_to_axial(5, 0)
 	assert_eq(grid.get_terrain(hill), Terrain.Type.HILLS)
 	grid.set_elevation(hill, 1.5)  # above the generator's land band (land_max 0.7)
-	MapGenerator.force_terrain(grid, hill, Terrain.Type.PLAINS)
+	MapTiles.force_terrain(grid, hill, Terrain.Type.PLAINS)
 	assert_eq(grid.get_terrain(hill), Terrain.Type.PLAINS)
 	assert_eq(grid.elevation(hill), 1.5)
 
 
 func test_forcing_water_to_land_still_lifts_it_into_the_band() -> void:
 	var grid := _sample().to_grid()
-	var lake := MapGenerator.offset_to_axial(0, 4)
-	MapGenerator.force_terrain(grid, lake, Terrain.Type.PLAINS)
-	assert_eq(grid.elevation(lake), MapGenerator.DEFAULT_SETTINGS.land_min)
+	var lake := MapTiles.offset_to_axial(0, 4)
+	MapTiles.force_terrain(grid, lake, Terrain.Type.PLAINS)
+	assert_eq(grid.elevation(lake), MapTiles.DEFAULT_BANDS.land_min)
 
 
 # --- TASK-108: real-terrain types, road and river links ---
@@ -332,7 +331,7 @@ func test_maps_without_links_are_valid() -> void:
 
 func test_sample_map_has_its_road_and_river() -> void:
 	var grid := _sample().to_grid()
-	var road := MapGenerator.offset_to_axial(0, 2)
+	var road := MapTiles.offset_to_axial(0, 2)
 	assert_true(grid.road_links(road) != 0, "the road crosses row 2")
 	var river := 0
 	for c in grid.coords():
@@ -380,23 +379,23 @@ func _country_map() -> ImportedMap:
 func test_country_at_reads_the_iso_code_of_an_axial_tile() -> void:
 	var map := _country_map()
 	assert_eq(map.problem(), "")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(0, 0)), "PL")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(2, 0)), "LT")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(0, 1)), "PL")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(1, 1)), "PL")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(2, 1)), "LT")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(0, 0)), "PL")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(2, 0)), "LT")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(0, 1)), "PL")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(1, 1)), "PL")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(2, 1)), "LT")
 
 
 func test_country_at_is_empty_for_water_off_the_map_and_maps_without_countries() -> void:
 	var map := _country_map()
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(1, 0)), "", "water")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(3, 0)), "", "off the map (east)")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(0, 2)), "", "off the map (south)")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(1, 0)), "", "water")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(3, 0)), "", "off the map (east)")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(0, 2)), "", "off the map (south)")
 	assert_eq(map.country_at(Vector2i(-5, -5)), "", "off the map (north-west)")
 	map.countries = PackedStringArray()
 	map.country_rows = PackedStringArray()
 	assert_eq(map.problem(), "")
-	assert_eq(map.country_at(MapGenerator.offset_to_axial(0, 0)), "", "no country rows")
+	assert_eq(map.country_at(MapTiles.offset_to_axial(0, 0)), "", "no country rows")
 
 
 func test_problem_reports_malformed_countries() -> void:

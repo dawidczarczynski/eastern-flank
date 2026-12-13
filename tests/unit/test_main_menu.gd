@@ -82,7 +82,7 @@ func test_the_menu_offers_only_the_suwalki_battle_and_start_stores_the_choice() 
 	_menu.scenario_button("suwalki_battle").pressed.emit()
 	assert_eq(_menu.selected_scenario(), "suwalki_battle")
 	assert_eq(_menu.preview().scenario(), "suwalki_battle")
-	assert_eq(BattleOptions.chosen(PackedStringArray()), "default_battle")
+	assert_eq(BattleOptions.chosen(PackedStringArray()), "suwalki_battle")
 	BattleOptions.menu_choice = "suwalki_battle"
 	assert_eq(BattleOptions.chosen(PackedStringArray()), "suwalki_battle")
 	BattleOptions.menu_choice = ""

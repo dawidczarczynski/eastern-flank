@@ -101,7 +101,7 @@ static func _to_utm34(lat_deg: float, lon_deg: float) -> Array[float]:
 ## Offset tile (column, row) of a WGS84 point on the theatre map.
 func _tile_of(lat: float, lon: float) -> Vector2i:
 	var utm := _to_utm34(lat, lon)
-	return MapGenerator.axial_to_offset(_map.projected_to_tile(utm[0], utm[1]))
+	return MapTiles.axial_to_offset(_map.projected_to_tile(utm[0], utm[1]))
 
 
 func _terrain_at(offset: Vector2i) -> String:
@@ -140,10 +140,10 @@ func test_places_lie_at_least_two_hexes_inside_the_edges() -> void:
 
 func test_the_tactical_sample_lies_on_land_inside_the_theatre() -> void:
 	var tactical := ImportedMap.find(&"suwalki")
-	var middle := MapGenerator.offset_to_axial(tactical.width / 2, tactical.height / 2)
-	var world := Hex.to_world(middle, TerrainField.HEX_SIZE)
+	var middle := MapTiles.offset_to_axial(tactical.width / 2, tactical.height / 2)
+	var world := Hex.to_world(middle, Hex.SIZE)
 	var axial := _map.projected_to_tile(tactical.easting(world), tactical.northing(world))
-	var tile := MapGenerator.axial_to_offset(axial)
+	var tile := MapTiles.axial_to_offset(axial)
 	assert_true(tile.x >= 0 and tile.x < WIDTH and tile.y >= 0 and tile.y < HEIGHT, str(tile))
 	assert_true(_terrain_at(tile) != "W", "tile %s is %s" % [tile, _terrain_at(tile)])
 
@@ -209,7 +209,7 @@ func test_the_land_is_one_connected_region() -> void:
 func _axial_of(place_name: String) -> Vector2i:
 	var place := _place(place_name)
 	var tile := _tile_of(place[1], place[2])
-	return MapGenerator.offset_to_axial(tile.x, tile.y)
+	return MapTiles.offset_to_axial(tile.x, tile.y)
 
 
 func _hexes_of(code: String) -> Array[Vector2i]:

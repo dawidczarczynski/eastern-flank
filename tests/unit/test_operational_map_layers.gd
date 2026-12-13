@@ -26,7 +26,7 @@ func after_all() -> void:
 ## Offset tile (column, row) of a WGS84 point on the theatre map.
 func _tile_of(lat: float, lon: float) -> Vector2i:
 	var utm := MapData._to_utm34(lat, lon)
-	return MapGenerator.axial_to_offset(_map.projected_to_tile(utm[0], utm[1]))
+	return MapTiles.axial_to_offset(_map.projected_to_tile(utm[0], utm[1]))
 
 
 func _terrain_at(offset: Vector2i) -> String:

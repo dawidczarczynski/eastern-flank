@@ -1,22 +1,10 @@
 class_name Scenario
 extends RefCounted
-## Battle setups built headless from a seed (shared by the game, replays and AI simulations).
+## Battle setups built headless (shared by the game, replays and AI simulations).
 
-const MAP_WIDTH := 12
-const MAP_HEIGHT := 10
-## Spawn slots per player, as offset [column, rows in fill order]: direct-fire units take the
-## front slots, indirect-fire units (artillery) the back slots.
-const FRONT_SLOTS := [[1, [3, 5, 7, 1, 9]], [MAP_WIDTH - 2, [2, 4, 6, 8, 0]]]
-const BACK_SLOTS := [[0, [5, 3, 7]], [MAP_WIDTH - 1, [4, 2, 6]]]
-## A river between the armies: its offset column for each row (north to south, consecutive
-## tiles adjacent). Water is impassable, so the rows in RIVER_FORDS are plains crossings.
-const RIVER_COLUMNS := [6, 5, 5, 5, 6, 6, 6, 5, 5, 5]
-const RIVER_FORDS := [2, 7]
-const OPERATION_NAME := "Iron Shore"
-## Scenario names the battle scene and a MatchRecord can name (Scenario.build). The main menu
-## offers only those with a BattleOptions.LABELS entry; default_battle (the generated river map)
-## stays for the dev tools, AI simulations, replays and tests.
-const NAMES: Array[String] = ["default_battle", "suwalki_battle"]
+## Scenario names the battle scene and a MatchRecord can name (Scenario.build); the main menu
+## offers those with a BattleOptions.LABELS entry. Every battle is on a map from real geography.
+const NAMES: Array[String] = ["suwalki_battle"]
 ## Headless-only scenarios (AI-vs-AI simulation, tools/simulate.sh), not offered in the menu.
 const SIMULATION_NAMES: Array[String] = ["contact_battle"]
 ## The default contact battle (TASK-170b): each faction's battalion (CONTACT_FORMATIONS) meets
@@ -44,8 +32,6 @@ const SUWALKI_BACK_COLUMN := 7
 ## Starting state of the scenario `scenario_name` (NAMES); null for an unknown name.
 static func build(scenario_name: String, seed_value: int, factions: Array[StringName]) -> GameState:
 	match scenario_name:
-		"default_battle":
-			return default_battle(seed_value, factions)
 		"suwalki_battle":
 			return suwalki_battle(seed_value, factions)
 		"contact_battle":
@@ -82,14 +68,6 @@ static func contact_battle_setup(
 	return ContactMap.build(setup, CONTACT_ATTACKER_HEX, CONTACT_DEFENDER_HEX)
 
 
-## Default 2-player battle on a generated 12x10 map with a river (RIVER_COLUMNS) between the
-## armies: `from_setup(default_battle_setup(seed_value, factions))`.
-static func default_battle(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> GameState:
-	return from_setup(default_battle_setup(seed_value, factions))
-
-
 ## Real-terrain sample battle: `from_setup(suwalki_battle_setup(seed_value, factions))`.
 static func suwalki_battle(
 	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
@@ -98,7 +76,7 @@ static func suwalki_battle(
 
 
 ## The default forces on the imported Suwalki map (SUWALKI_MAP_ID): player 0 deploys in the west,
-## player 1 in the east, each company on a real plains or fields tile (`_deployment_tiles`);
+## player 1 in the east, each company on a real plains or fields tile (`deployment_tiles`);
 ## direct-fire units near the front column, indirect-fire units near the back column. Objectives =
 ## default_objectives(); the seed only seeds GameState.rng (the map is fixed). Units that find no
 ## tile are skipped with push_error.
@@ -126,7 +104,7 @@ static func suwalki_battle_setup(
 			var column := SUWALKI_BACK_COLUMN if definition.is_indirect() else SUWALKI_FRONT_COLUMN
 			if player == 1:
 				column = map.width - 1 - column
-			var tiles := _deployment_tiles(grid, map.width, map.height, column, taken)
+			var tiles := deployment_tiles(grid, map.width, map.height, column, taken)
 			if tiles.is_empty():
 				push_error("Scenario: no tile for '%s' of player %d" % [definition.id, player])
 				continue
@@ -143,15 +121,15 @@ static func suwalki_battle_setup(
 ## Free plains or fields tiles (open ground: cost 1, no defense bonus) of an imported map
 ## nearest to (`column`, middle row), nearest first: by hex distance, then column distance, then
 ## row, then column – deterministic.
-static func _deployment_tiles(
+static func deployment_tiles(
 	grid: HexGrid, width: int, height: int, column: int, taken: Dictionary
 ) -> Array[Vector2i]:
 	@warning_ignore("integer_division")
-	var anchor := MapGenerator.offset_to_axial(column, height / 2)
+	var anchor := MapTiles.offset_to_axial(column, height / 2)
 	var keyed: Array = []
 	for row in height:
 		for col in width:
-			var c := MapGenerator.offset_to_axial(col, row)
+			var c := MapTiles.offset_to_axial(col, row)
 			var t := grid.get_terrain(c)
 			if (t != Terrain.Type.PLAINS and t != Terrain.Type.FIELDS) or taken.has(c):
 				continue
@@ -163,55 +141,8 @@ static func _deployment_tiles(
 	return result
 
 
-## The default battle as a BattleSetup (ADR 0015); objectives = default_objectives().
-## `factions` = faction id of player 0 and player 1 (FactionRegistry). Each player gets their
-## faction's `default_force` in list order (unit ids follow it); factions don't change the map.
-## Direct-fire units take FRONT_SLOTS, indirect-fire units BACK_SLOTS. A unit not in its owner's
-## roster, or one beyond the free slots, is skipped with push_error (its slot stays used; since
-## TASK-086 the tile of a roster-skipped unit is no longer forced to plains).
-static func default_battle_setup(
-	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
-) -> BattleSetup:
-	var setup := BattleSetup.new()
-	setup.seed = seed_value
-	setup.map_id = BattleSetup.MAP_GENERATED_RIVER
-	setup.operation_name = OPERATION_NAME
-	setup.factions = factions.duplicate()
-	for player in factions.size():
-		setup.conditions.append(BattleSetup.Conditions.new())
-		var faction := FactionRegistry.get_faction(factions[player])
-		if faction == null:
-			push_error("Scenario: player %d has an unknown faction" % player)
-			continue
-		var used := {true: 0, false: 0}  # front? -> slots taken
-		for definition: UnitDefinition in faction.default_force:
-			var front := not definition.is_indirect()
-			var slots: Array = (FRONT_SLOTS if front else BACK_SLOTS)[player]
-			var rows: Array = slots[1]
-			if used[front] >= rows.size():
-				push_error("Scenario: no free slot for '%s' of player %d" % [definition.id, player])
-				continue
-			var coord := MapGenerator.offset_to_axial(slots[0], rows[used[front]])
-			used[front] += 1
-			if not faction.has_unit(definition):
-				push_error(
-					(
-						"Scenario: '%s' is not in player %d's roster – skipped"
-						% [definition.id, player]
-					)
-				)
-				continue
-			var company := BattleSetup.Company.new()
-			company.player = player
-			company.unit_type = definition.id
-			company.coord = coord
-			company.strength = definition.max_hp
-			setup.companies.append(company)
-	return setup
-
-
-## Starting GameState of `setup`: its map from `map_id`, `map_region` and `seed`, spawn tiles
-## forced to plains (`_forces_spawn_terrain`),
+## Starting GameState of `setup`: its map from `map_id` and `map_region`, spawn tiles on water or
+## impassable ground forced to plains (`_forces_spawn_terrain`),
 ## company i as unit id i + 1 with HP = its strength, `GameState.rng` seeded with `seed`.
 ## null (with push_error) for an unknown map id or a company that cannot be placed: unknown
 ## player or faction, unit type not in the roster, strength outside 1 … max_hp, a taken or
@@ -221,10 +152,9 @@ static func default_battle_setup(
 ## `conditions[i].command_points` becomes `GameState.command_points_per_turn[i]` (a negative value
 ## is an error → null; the first player starts with their points) and
 ## `conditions[i].position_bonus` `GameState.position_bonus_per_player[i]`; the other conditions
-## are not read yet (TASK-099). `map_region` cuts a tactical layer (TASK-094b); spawn tiles of an
-## imported map keep their terrain unless it is water or impassable.
+## are not read yet (TASK-099). `map_region` cuts a tactical layer (TASK-094b).
 static func from_setup(setup: BattleSetup) -> GameState:
-	var grid := _build_map(setup.map_id, setup.seed, setup.map_region)
+	var grid := _build_map(setup.map_id, setup.map_region)
 	if grid == null:
 		push_error("Scenario: unknown map '%s'" % setup.map_id)
 		return null
@@ -247,8 +177,8 @@ static func from_setup(setup: BattleSetup) -> GameState:
 		if not grid.has_tile(company.coord) or state.unit_at(company.coord) != null:
 			push_error("Scenario: tile %s is missing or taken" % company.coord)
 			return null
-		if _forces_spawn_terrain(setup, grid, company.coord):
-			MapGenerator.force_terrain(grid, company.coord, Terrain.Type.PLAINS)
+		if _forces_spawn_terrain(grid, company.coord):
+			MapTiles.force_terrain(grid, company.coord, Terrain.Type.PLAINS)
 		state.add_unit(company.player, definition, company.coord).hp = company.strength
 	var problem := setup.objectives.problem(state.player_count)
 	if problem != "":
@@ -259,7 +189,7 @@ static func from_setup(setup: BattleSetup) -> GameState:
 			push_error("Scenario: objective hex %s is off the map" % c)
 			return null
 		if grid.get_terrain(c) == Terrain.Type.WATER:
-			MapGenerator.force_terrain(grid, c, Terrain.Type.PLAINS)
+			MapTiles.force_terrain(grid, c, Terrain.Type.PLAINS)
 	state.set_objectives(setup.objectives)
 	var points: Array[int] = []
 	for side in setup.conditions:
@@ -275,28 +205,17 @@ static func from_setup(setup: BattleSetup) -> GameState:
 	return state
 
 
-## Whether a spawn tile is turned into plains: always on the generated map except fields (open
-## ground with the plains rules, TASK-108); on an imported map or a tactical-layer cut only a
-## water or impassable tile (the real terrain under a company stays, TASK-094b).
-static func _forces_spawn_terrain(setup: BattleSetup, grid: HexGrid, c: Vector2i) -> bool:
+## Whether a spawn tile is turned into plains: only a water or impassable tile (the real terrain
+## under a company stays, TASK-094b).
+static func _forces_spawn_terrain(grid: HexGrid, c: Vector2i) -> bool:
 	var t := grid.get_terrain(c)
-	if t == Terrain.Type.FIELDS:
-		return false
-	if setup.map_id == BattleSetup.MAP_GENERATED_RIVER:
-		return true
 	return t == Terrain.Type.WATER or Terrain.move_cost(t) == Terrain.IMPASSABLE
 
 
-## Map of a BattleSetup: the generated river map, the cut `region` of a theatre's tactical layer
+## Map of a BattleSetup: the cut `region` of a theatre's tactical layer
 ## data/maps/<map_id>/layer.tres (TacticalLayer, TASK-094b; an empty region is an error), or an
 ## imported map data/maps/<map_id>.tres (ImportedMap); null for an unknown id or a bad region.
-static func _build_map(map_id: StringName, seed_value: int, region := Rect2i()) -> HexGrid:
-	if map_id == BattleSetup.MAP_GENERATED_RIVER:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = seed_value
-		var grid := MapGenerator.generate(MAP_WIDTH, MAP_HEIGHT, rng)
-		_add_river(grid)
-		return grid
+static func _build_map(map_id: StringName, region := Rect2i()) -> HexGrid:
 	var layer := TacticalLayer.find(map_id)
 	if layer != null:
 		var cut := layer.region_grid(region)
@@ -314,10 +233,3 @@ static func _build_map(map_id: StringName, seed_value: int, region := Rect2i()) 
 		return cut
 	var imported := ImportedMap.find(map_id)
 	return imported.to_grid() if imported != null else null
-
-
-static func _add_river(grid: HexGrid) -> void:
-	for row in RIVER_COLUMNS.size():
-		var coord := MapGenerator.offset_to_axial(RIVER_COLUMNS[row], row)
-		var t := Terrain.Type.PLAINS if row in RIVER_FORDS else Terrain.Type.WATER
-		MapGenerator.force_terrain(grid, coord, t)

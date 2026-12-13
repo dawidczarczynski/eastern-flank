@@ -281,7 +281,7 @@ func _cover_codes(cover: LandCover, grid: HexGrid) -> PackedByteArray:
 		return base.get_data()
 	if grid == null:
 		return bytes
-	var r := TerrainField.HEX_SIZE
+	var r := Hex.SIZE
 	for c in grid.coords():
 		var code := 0
 		match grid.get_terrain(c):

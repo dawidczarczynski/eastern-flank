@@ -49,7 +49,7 @@ def scenarios(root: Path = REPO_ROOT) -> List[str]:
     """Scenario.NAMES from src/core/scenario.gd – the battle scenarios Scenario.build accepts."""
     source = (root / "src" / "core" / "scenario.gd").read_text(encoding="utf-8")
     match = re.search(r"^const NAMES: Array\[String\] = \[(.*?)\]", source, re.M | re.S)
-    return re.findall(r'"([^"]+)"', match.group(1)) if match else ["default_battle"]
+    return re.findall(r'"([^"]+)"', match.group(1)) if match else ["suwalki_battle"]
 
 
 def units(root: Path = REPO_ROOT) -> List[str]:
@@ -129,7 +129,7 @@ COMMANDS: List[Dict[str, Any]] = [
         "params": [_param("count", "int", "matches", 20, min=1, max=1000),
                    _param("player0", "choice", "player 0", "poland", choices=factions),
                    _param("player1", "choice", "player 1", "russia", choices=factions),
-                   _param("scenario", "choice", "scenario", "default_battle", choices=scenarios),
+                   _param("scenario", "choice", "scenario", "suwalki_battle", choices=scenarios),
                    _param("seed", "int", "seed", "", min=0, max=2**31 - 1, optional=True),
                    _param("max_turns", "int", "max turns", "", min=1, max=1000, optional=True)],
         "argv": _simulate,
@@ -168,7 +168,7 @@ COMMANDS: List[Dict[str, Any]] = [
         "id": "play", "group": "Game", "label": "Play", "script": "tools/run_windows.sh / tools/run.sh", "description": "Start the game window",
         "exclusive": False,
         "params": [BUILD,
-                   _param("scenario", "choice", "scenario", "default_battle", choices=scenarios),
+                   _param("scenario", "choice", "scenario", "suwalki_battle", choices=scenarios),
                    _param("quality", "choice", "quality", "auto", choices=lambda: ["auto", "high", "low"])],
         "argv": _game(editor=False),
     },

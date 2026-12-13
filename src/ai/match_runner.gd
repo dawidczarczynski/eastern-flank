@@ -23,7 +23,7 @@ static func play(
 	seed_value: int,
 	max_turns: int,
 	factions: Array[StringName] = FactionRegistry.DEFAULT_IDS,
-	scenario: String = "default_battle"
+	scenario: String = "suwalki_battle"
 ) -> Dictionary:
 	var result := {
 		"seed": seed_value,

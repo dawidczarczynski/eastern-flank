@@ -3,12 +3,12 @@ class_name ImportedMap
 extends Resource
 ## A map imported from real geography by tools/import_map.py (TASK-087, ADR 0018):
 ## data/maps/<id>.tres – a tactical battle map (250 m hexes) or the operational theatre map
-## (5 km hexes, `--profile=operational`, TASK-092a). Rectangular offset layout like MapGenerator
+## (5 km hexes, `--profile=operational`, TASK-092a). Rectangular offset layout like MapTiles
 ## (row 0 north, odd rows shifted east), one character per tile in `terrain_rows`, elevation per
 ## tile in game units. The importer writes these files; nothing in the game edits them.
 ##
 ## Geo-reference: tile centres lie `hex_spacing_m` apart in the projected CRS `crs` (UTM), so one
-## world unit (TerrainField.HEX_SIZE, centre to corner) is hex_spacing_m / sqrt(3) metres; world x
+## world unit (Hex.SIZE, centre to corner) is hex_spacing_m / sqrt(3) metres; world x
 ## grows east, world z grows south, and world (0, 0) – the centre of tile (0, 0) – is at
 ## (`origin_easting`, `origin_northing`).
 
@@ -58,7 +58,7 @@ const PARCEL_LANDUSES: Array[StringName] = [&"farmland", &"meadow", &"orchard"]
 
 @export var id: StringName
 @export var display_name: String
-## Columns and rows (offset layout; tile (col, row) = MapGenerator.offset_to_axial(col, row)).
+## Columns and rows (offset layout; tile (col, row) = MapTiles.offset_to_axial(col, row)).
 @export var width: int
 @export var height: int
 ## Distance between neighbouring tile centres in metres (tactical 250 m, operational 5000 m).
@@ -414,7 +414,7 @@ func _places_problem() -> String:
 func country_at(coord: Vector2i) -> String:
 	if country_rows.is_empty():
 		return ""
-	var offset := MapGenerator.axial_to_offset(coord)
+	var offset := MapTiles.axial_to_offset(coord)
 	if offset.x < 0 or offset.x >= width or offset.y < 0 or offset.y >= height:
 		return ""
 	if offset.y >= country_rows.size() or offset.x >= country_rows[offset.y].length():
@@ -480,12 +480,12 @@ func _decode(rows: PackedStringArray) -> Dictionary:
 	for row in height:
 		var line := rows[row]
 		for col in width:
-			masks[MapGenerator.offset_to_axial(col, row)] = LINK_CHARS.find(line[col])
+			masks[MapTiles.offset_to_axial(col, row)] = LINK_CHARS.find(line[col])
 	return masks
 
 
 func _is_water(c: Vector2i) -> bool:
-	var offset := MapGenerator.axial_to_offset(c)
+	var offset := MapTiles.axial_to_offset(c)
 	return TERRAIN_CHARS[terrain_rows[offset.y][offset.x]] == Terrain.Type.WATER
 
 
@@ -501,7 +501,7 @@ func to_grid() -> HexGrid:
 	for row in height:
 		var line := terrain_rows[row]
 		for col in width:
-			var c := MapGenerator.offset_to_axial(col, row)
+			var c := MapTiles.offset_to_axial(col, row)
 			grid.set_terrain(c, TERRAIN_CHARS[line[col]])
 			grid.set_elevation(c, elevation[row * width + col])
 			if elevation_m.size() == width * height:
@@ -647,7 +647,7 @@ func layer_world_rect(kind: StringName = LAYER_WATER) -> Rect2:
 	return Rect2(corner, Vector2(layer_size(kind)) * layer_pixel_world_size(kind))
 
 
-## Metres of one world unit (TerrainField.HEX_SIZE).
+## Metres of one world unit (Hex.SIZE).
 func metres_per_world_unit() -> float:
 	return hex_spacing_m / Hex.SQRT3
 
@@ -667,7 +667,7 @@ func northing(p: Vector3) -> float:
 func projected_to_tile(p_easting: float, p_northing: float) -> Vector2i:
 	var m := metres_per_world_unit()
 	var world := Vector3((p_easting - origin_easting) / m, 0.0, (origin_northing - p_northing) / m)
-	return Hex.from_world(world, TerrainField.HEX_SIZE)
+	return Hex.from_world(world, Hex.SIZE)
 
 
 ## True when the map has a satellite colour layer (TASK-192a).

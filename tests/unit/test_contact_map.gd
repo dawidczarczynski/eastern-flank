@@ -20,7 +20,7 @@ static func _grid(overrides: Dictionary = {}) -> HexGrid:
 	var grid := HexGrid.new()
 	for row in ROWS:
 		for col in COLS:
-			var c := MapGenerator.offset_to_axial(col, row)
+			var c := MapTiles.offset_to_axial(col, row)
 			var tile := Vector2i(col, row)
 			grid.set_terrain(c, overrides.get(tile, Terrain.Type.PLAINS))
 			grid.set_elevation_m(c, 100.0 + col)
@@ -153,31 +153,31 @@ func test_the_draft_setup_is_not_changed() -> void:
 func test_region_grid_keeps_the_layer_tiles_in_local_coordinates() -> void:
 	var road_tile := Vector2i(25, 22)
 	var grid := _grid({Vector2i(24, 20): Terrain.Type.FOREST, Vector2i(26, 21): Terrain.Type.WATER})
-	grid.set_road_links(MapGenerator.offset_to_axial(road_tile.x, road_tile.y), 0b001001)
-	grid.set_river_links(MapGenerator.offset_to_axial(24, 20), 0b000100)
+	grid.set_road_links(MapTiles.offset_to_axial(road_tile.x, road_tile.y), 0b001001)
+	grid.set_river_links(MapTiles.offset_to_axial(24, 20), 0b000100)
 	# small chunks: the cut spans several of them
 	var layer := TacticalLayer.from_grid(grid, COLS, ROWS, 250.0, 0.0, 0.0, 16)
 	var region := Rect2i(12, 8, 40, 30)
 	var cut := layer.region_grid(region)
 	assert_eq(cut.coords().size(), 1200)
 	assert_true(cut.authored_elevation)
-	assert_eq(cut.get_terrain(MapGenerator.offset_to_axial(12, 12)), Terrain.Type.FOREST)
-	assert_eq(cut.get_terrain(MapGenerator.offset_to_axial(14, 13)), Terrain.Type.WATER)
-	assert_eq(cut.road_links(MapGenerator.offset_to_axial(13, 14)), 0b001001)
-	assert_eq(cut.river_links(MapGenerator.offset_to_axial(12, 12)), 0b000100)
-	assert_eq(cut.elevation_m(MapGenerator.offset_to_axial(0, 0)), 112.0)
+	assert_eq(cut.get_terrain(MapTiles.offset_to_axial(12, 12)), Terrain.Type.FOREST)
+	assert_eq(cut.get_terrain(MapTiles.offset_to_axial(14, 13)), Terrain.Type.WATER)
+	assert_eq(cut.road_links(MapTiles.offset_to_axial(13, 14)), 0b001001)
+	assert_eq(cut.river_links(MapTiles.offset_to_axial(12, 12)), 0b000100)
+	assert_eq(cut.elevation_m(MapTiles.offset_to_axial(0, 0)), 112.0)
 	assert_eq(layer.loaded_chunks(), 12)
 
 
 func test_region_grid_scales_the_elevation_over_the_cut() -> void:
 	var layer := _layer({Vector2i(30, 20): Terrain.Type.WATER})
 	var cut := layer.region_grid(Rect2i(10, 10, 40, 30))
-	var west := MapGenerator.offset_to_axial(0, 0)  # 110 m, the lowest land of the cut
-	var east := MapGenerator.offset_to_axial(39, 0)  # 149 m
+	var west := MapTiles.offset_to_axial(0, 0)  # 110 m, the lowest land of the cut
+	var east := MapTiles.offset_to_axial(39, 0)  # 149 m
 	assert_true(absf(cut.elevation(west) - layer.land_min) < 0.0001)
 	var scale := layer.exaggeration / layer.metres_per_world_unit()
 	assert_true(absf(cut.elevation(east) - (layer.land_min + 39.0 * scale)) < 0.0001)
-	assert_eq(cut.elevation(MapGenerator.offset_to_axial(20, 10)), layer.water_elevation)
+	assert_eq(cut.elevation(MapTiles.offset_to_axial(20, 10)), layer.water_elevation)
 
 
 func test_region_grid_rejects_a_bad_region() -> void:
@@ -223,13 +223,13 @@ func test_the_attacker_deploys_in_the_third_nearest_its_hex() -> void:
 	# a north -> south contact (two hexes straight above each other) deploys along the rows
 	var north_south := _build(_layer(), _setup(3, 3), Vector2i(0, -1), Vector2i(-1, 1))
 	for company in north_south.companies:
-		var row := MapGenerator.axial_to_offset(company.coord).y
+		var row := MapTiles.axial_to_offset(company.coord).y
 		# the defender clusters around the objective (TASK-163), the attacker keeps its edge
 		assert_true(row < 10 if company.player == 0 else row >= 10 and row < 20, "row %d" % row)
 
 
 func _world_x(c: Vector2i) -> float:
-	return Hex.to_world(c, TerrainField.HEX_SIZE).x
+	return Hex.to_world(c, Hex.SIZE).x
 
 
 func _max_x(setup: BattleSetup, player: int) -> float:
@@ -290,7 +290,7 @@ func test_objective_is_the_centre_hex_held_by_the_defender() -> void:
 	var objectives := built.objectives
 	assert_eq(objectives.problem(2), "")
 	assert_eq(objectives.turn_limit, 12)
-	assert_eq(objectives.hexes, [MapGenerator.offset_to_axial(20, 15)] as Array[Vector2i])
+	assert_eq(objectives.hexes, [MapTiles.offset_to_axial(20, 15)] as Array[Vector2i])
 	assert_eq(objectives.initial_owners, [0] as Array[int], "player 0 defends")
 	assert_eq(objectives.conditions_for(1, VictoryCondition.Kind.TAKE_HEXES).size(), 1)
 	assert_eq(objectives.conditions_for(0, VictoryCondition.Kind.TAKE_HEXES).size(), 0)
@@ -304,7 +304,7 @@ func test_objective_moves_off_water_to_the_nearest_passable_hex() -> void:
 	var centre := region.position + Vector2i(20, 15)
 	var built := _build(_layer({centre: Terrain.Type.WATER}), _setup(1, 1))
 	var hex := built.objectives.hexes[0]
-	assert_eq(Hex.distance(hex, MapGenerator.offset_to_axial(20, 15)), 1)
+	assert_eq(Hex.distance(hex, MapTiles.offset_to_axial(20, 15)), 1)
 
 
 ## Plays the contact objectives on a small plains state: attacker 0 at `attacker_at`, defender 1

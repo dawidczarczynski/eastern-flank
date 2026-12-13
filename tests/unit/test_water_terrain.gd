@@ -156,18 +156,18 @@ func test_the_heightfield_of_a_grid_is_smooth_not_tile_shaped() -> void:
 	var grid := HexGrid.new()
 	for row in 12:
 		for col in 12:
-			var c := MapGenerator.offset_to_axial(col, row)
-			var w := Hex.to_world(c, TerrainField.HEX_SIZE)
+			var c := MapTiles.offset_to_axial(col, row)
+			var w := Hex.to_world(c, Hex.SIZE)
 			grid.set_terrain(c, Terrain.Type.PLAINS)
 			grid.set_elevation_m(c, 100.0 + 0.02 * w.x * m)
 	var field := RenderHeightfield.new(grid, m)
 	field.prime(field.bounds())
-	var centre3 := Hex.to_world(MapGenerator.offset_to_axial(6, 6), TerrainField.HEX_SIZE) * m
+	var centre3 := Hex.to_world(MapTiles.offset_to_axial(6, 6), Hex.SIZE) * m
 	var centre := Vector2(centre3.x, centre3.z)
 	var rise := field.height_m(centre + Vector2(20, 0)) - field.height_m(centre - Vector2(20, 0))
 	_assert_near(rise, 0.02 * 40.0, 0.02)
 	# A lone 10 m tile is rounded off, not a flat-topped hexagon.
-	grid.set_elevation_m(MapGenerator.offset_to_axial(6, 6), 130.0 + 0.02 * centre.x)
+	grid.set_elevation_m(MapTiles.offset_to_axial(6, 6), 130.0 + 0.02 * centre.x)
 	var peak := RenderHeightfield.new(grid, m)
 	peak.prime(peak.bounds())
 	var top := peak.height_m(centre) - field.height_m(centre)
@@ -409,7 +409,7 @@ func test_terrain_surface_reads_the_water_terrain_and_units_stand_on_the_water()
 	var reach := surface.water.network.reaches[0]
 	for i in reach.points.size():
 		var w := reach.points[i] / mpu
-		if not grid.has_tile(Hex.from_world(Vector3(w.x, 0.0, w.y), TerrainField.HEX_SIZE)):
+		if not grid.has_tile(Hex.from_world(Vector3(w.x, 0.0, w.y), Hex.SIZE)):
 			continue
 		var level := surface.water.to_world_y(reach.surface[i])
 		_assert_near(surface.height_at(w.x, w.y), surface.water.height_at(w.x, w.y), 1e-5)
@@ -452,7 +452,7 @@ func test_suwalki_battle_map_has_no_ground_errors_and_builds_in_budget() -> void
 ## The cut of the theatre the terrain viewer shows at operational hex 47, 45, built as the battle
 ## builds its map (Scenario: the water gathered 500 m around the cut on first use).
 func test_suwalki_theatre_cut_has_no_ground_errors_and_builds_in_budget() -> void:
-	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapGenerator.offset_to_axial(47, 45))
+	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(47, 45))
 	var grid := Scenario.from_setup(setup).grid
 	var layer := TacticalLayer.find(setup.map_id)
 	assert_true(grid.water() != null and grid.water().reach_count() > 0)

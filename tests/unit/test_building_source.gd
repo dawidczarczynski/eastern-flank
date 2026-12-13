@@ -24,10 +24,11 @@ func test_a_set_source_is_called_once_on_the_first_ask() -> void:
 	assert_true(grid.buildings() == null, "set replaces the source")
 
 
-func test_the_generated_map_has_no_buildings() -> void:
-	var state := Scenario.default_battle(1)
-	assert_true(state.grid.buildings() == null)
-	assert_false(state.grid.may_have_buildings())
+func test_a_hand_made_grid_has_no_buildings() -> void:
+	var grid := HexGrid.new()
+	grid.set_terrain(Vector2i.ZERO, Terrain.Type.PLAINS)
+	assert_true(grid.buildings() == null)
+	assert_false(grid.may_have_buildings())
 
 
 func test_a_theatre_cut_gathers_the_cut_with_the_water_margin() -> void:

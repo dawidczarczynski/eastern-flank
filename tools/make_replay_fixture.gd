@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays a full AI-vs-AI match of the default battle and writes the replay regression fixture
+## Plays a full AI-vs-AI match of the Suwalki battle and writes the replay regression fixture
 ## (MatchRecord + "expected_final" snapshot). Run via tools/make_replay_fixture.sh. Manually:
 ##   godot --headless --path . --script res://tools/make_replay_fixture.gd
 ## Regenerating is a deliberate step after an intended rule change – commit the new fixture.
@@ -7,11 +7,11 @@ extends SceneTree
 
 const SEED := 12345
 const MAX_TURN := 30
-const OUTPUT := "res://tests/fixtures/replays/default_battle_12345.json"
+const OUTPUT := "res://tests/fixtures/replays/suwalki_battle_12345.json"
 
 
 func _initialize() -> void:
-	var sim := GameSimulation.new(Scenario.default_battle(SEED))
+	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED))
 	var players: Array[AiPlayer] = [AiPlayer.new(), AiPlayer.new()]
 	while not sim.state.is_over() and sim.state.turn <= MAX_TURN:
 		var before := sim.history.size()

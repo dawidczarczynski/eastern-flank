@@ -33,7 +33,7 @@ func _fields_grid() -> HexGrid:
 
 
 func _spy(grid: HexGrid) -> SpyParcelMap:
-	var baked := FieldParcels.bake(grid, TerrainField.HEX_SIZE, Rect2(-1.0, -1.0, 6.0, 6.0))
+	var baked := FieldParcels.bake(grid, Hex.SIZE, Rect2(-1.0, -1.0, 6.0, 6.0))
 	var spy := SpyParcelMap.new()
 	spy.image = baked.image
 	spy.origin_m = baked.origin_m

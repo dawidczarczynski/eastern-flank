@@ -42,7 +42,7 @@ static func edge_clamp(grid: HexGrid, rect: Rect2) -> Dictionary:
 	var low := Vector2i(1 << 30, 1 << 30)
 	var high := -low
 	for c in grid.coords():
-		var o := MapGenerator.axial_to_offset(c)
+		var o := MapTiles.axial_to_offset(c)
 		low = low.min(o)
 		high = high.max(o)
 	var span := high - low + Vector2i.ONE
@@ -50,8 +50,8 @@ static func edge_clamp(grid: HexGrid, rect: Rect2) -> Dictionary:
 	for c in off_map_tiles(grid, rect):
 		var nearest := c
 		if rectangular:
-			var o := MapGenerator.axial_to_offset(c).clamp(low, high)
-			nearest = MapGenerator.offset_to_axial(o.x, o.y)
+			var o := MapTiles.axial_to_offset(c).clamp(low, high)
+			nearest = MapTiles.offset_to_axial(o.x, o.y)
 		else:
 			nearest = nearest_tile(grid, c)
 		result[c] = grid.elevation(nearest)
@@ -67,7 +67,7 @@ static func of_map(grid: HexGrid, outer: Rect2, theatre: TheatreMargin) -> RingS
 	if theatre != null and WaterTerrain._has_metres(grid):
 		var vertical := WaterTerrain.vertical_of(grid, MapScale.metres_per_unit)
 		for c: Vector2i in virtual:
-			var w := Hex.to_world(c, TerrainField.HEX_SIZE)
+			var w := Hex.to_world(c, Hex.SIZE)
 			var metres := theatre.metres_at(w.x, w.z)
 			if not is_nan(metres):
 				virtual[c] = metres * vertical.x + vertical.y
@@ -175,7 +175,7 @@ func tile_elevation(c: Vector2i) -> float:
 ## to 1 on the edge towards an off-map tile and off the map: the largest barycentric weight of an
 ## off-map corner over the weight of the point's own tile (equal on the cell's edge).
 func edge_ramp(x: float, z: float) -> float:
-	var own := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
+	var own := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	if not _grid.has_tile(own):
 		return 1.0
 	if not _border.has(own):
@@ -194,8 +194,8 @@ func edge_ramp(x: float, z: float) -> float:
 ## neighbour centres the point lies between).
 static func corners(x: float, z: float) -> Array:
 	_fill_neighbour_offsets()
-	var c := Hex.from_world(Vector3(x, 0.0, z), TerrainField.HEX_SIZE)
-	var center := Hex.to_world(c, TerrainField.HEX_SIZE)
+	var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
+	var center := Hex.to_world(c, Hex.SIZE)
 	var p := Vector2(x - center.x, z - center.z)
 	for k in 6:
 		var a := _neighbour_offsets[k]

@@ -27,7 +27,7 @@ func _plan(
 
 
 func _hex_of(tree: Dictionary) -> Vector2i:
-	return Hex.from_world(tree["position"], TerrainField.HEX_SIZE)
+	return Hex.from_world(tree["position"], Hex.SIZE)
 
 
 func _square(origin: Vector2, size: Vector2) -> Array[PackedVector2Array]:

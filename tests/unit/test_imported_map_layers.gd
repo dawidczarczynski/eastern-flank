@@ -95,8 +95,8 @@ func test_the_layers_cover_every_hex_centre() -> void:
 	assert_true(relief.encloses(rect), "the relief texels end half a coarse pixel outside")
 	for row in map.height:
 		for col in map.width:
-			var axial := MapGenerator.offset_to_axial(col, row)
-			var centre := Hex.to_world(axial, TerrainField.HEX_SIZE)
+			var axial := MapTiles.offset_to_axial(col, row)
+			var centre := Hex.to_world(axial, Hex.SIZE)
 			assert_true(rect.has_point(Vector2(centre.x, centre.z)), "hex %d,%d" % [col, row])
 
 

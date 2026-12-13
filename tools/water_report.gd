@@ -88,5 +88,5 @@ func _setup(map_id: StringName, region: String) -> BattleSetup:
 	if parts.size() != 2:
 		return null
 	return TerrainViewSetup.build(
-		map_id, MapGenerator.offset_to_axial(parts[0].to_int(), parts[1].to_int())
+		map_id, MapTiles.offset_to_axial(parts[0].to_int(), parts[1].to_int())
 	)

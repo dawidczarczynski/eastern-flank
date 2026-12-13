@@ -197,9 +197,9 @@ func test_the_hex_mask_source_fills_forest_tiles_at_the_requested_resolution() -
 	for tree in trees:
 		var p: Vector3 = tree["position"]
 		var texel_reach := Vector2.ONE.length() / ForestFill.MASK_PER_UNIT
-		if Hex.from_world(p, TerrainField.HEX_SIZE) != Vector2i(0, 0):
+		if Hex.from_world(p, Hex.SIZE) != Vector2i(0, 0):
 			var inward := p * (1.0 - texel_reach / maxf(p.length(), 1.0e-6))
-			assert_eq(Hex.from_world(inward, TerrainField.HEX_SIZE), Vector2i(0, 0), "%s" % p)
+			assert_eq(Hex.from_world(inward, Hex.SIZE), Vector2i(0, 0), "%s" % p)
 		assert_true(Vector2(p.x, p.z).length() > 0.1 - texel_reach, "off the clearing")
 
 

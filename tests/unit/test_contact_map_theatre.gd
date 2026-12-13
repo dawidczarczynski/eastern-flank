@@ -80,7 +80,7 @@ static func _contacts() -> Array:
 ## The first land hex of offset column 0 (north to south) with a land neighbour.
 static func _west_edge_pair() -> Array[Vector2i]:
 	for row in 64:
-		var c := MapGenerator.offset_to_axial(0, row)
+		var c := MapTiles.offset_to_axial(0, row)
 		if _state.grid.get_terrain(c) == Terrain.Type.WATER:
 			continue
 		for n in Hex.neighbors(c):

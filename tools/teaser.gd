@@ -1,6 +1,6 @@
 extends SceneTree
 ## One-off promo tool: records a ~16 s teaser video of the Homar-K firing a salvo at the T-72B3 in
-## the default battle, with a scripted cinematic camera. Run it through tools/teaser.sh, which
+## the Suwalki battle, with a scripted cinematic camera. Run it through tools/teaser.sh, which
 ## starts Godot in Movie Maker mode (--write-movie, --fixed-fps): every frame advances the game by
 ## exactly 1 / fps seconds, so the video is smooth however slow the render is.
 ## Manually: godot --path . --resolution 1920x1080 --write-movie out.avi --fixed-fps 60
@@ -31,9 +31,10 @@ extends SceneTree
 ## BattleController._on_unit_died for the target. Nothing goes through GameSimulation: no command,
 ## no game state change. The HUD and the faction rings under the units are hidden.
 ##
-## The camera path (KEYS) is hand-tuned for the default scenario's Homar-K (4) and T-72B3 (6): the
-## angles are relative to the launcher -> target line, but they were chosen around the trees near
-## these two units and the timing follows the Homar-K's salvo. Other pairs work (--attacker,
+## The camera path (KEYS) was hand-tuned on the former generated map (Iron Shore, removed by
+## TASK-269) for the Homar-K (4) and the T-72B3 (6): the angles are relative to the launcher ->
+## target line and the timing follows the Homar-K's salvo; on the Suwalki battle it needs a new
+## path. Other pairs work (--attacker,
 ## --target; the attacker must be a rocket launcher) but need a new path; --spin is the location
 ## scout for that: one full camera turn around the launcher (blend 0) or the target (blend 1) over
 ## --seconds, without a salvo and without the overlay (render at --fps=1 and look at the frames).

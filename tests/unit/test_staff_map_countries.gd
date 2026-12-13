@@ -52,8 +52,8 @@ func test_name_anchor_lies_on_a_hex_of_the_country() -> void:
 	map.country_rows = PackedStringArray(["001", "001"])
 	var anchors := StaffMapCountries.name_anchors(map, 1.0)
 	assert_eq(anchors.keys().size(), 2)
-	var lt := Hex.to_world(MapGenerator.offset_to_axial(2, 0), 1.0)
-	var lt_two := Hex.to_world(MapGenerator.offset_to_axial(2, 1), 1.0)
+	var lt := Hex.to_world(MapTiles.offset_to_axial(2, 0), 1.0)
+	var lt_two := Hex.to_world(MapTiles.offset_to_axial(2, 1), 1.0)
 	var at: Vector2 = anchors["LT"]
 	assert_true(
 		at.is_equal_approx(Vector2(lt.x, lt.z)) or at.is_equal_approx(Vector2(lt_two.x, lt_two.z))

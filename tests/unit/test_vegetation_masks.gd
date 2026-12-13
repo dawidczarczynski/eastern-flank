@@ -46,9 +46,9 @@ func test_rebuilding_gives_identical_bytes() -> void:
 	var d := VegetationMasks.from_map(grid, rect, fill, LandCover.from_grid(grid), null)
 	assert_eq(c.habitat_image().get_data(), d.habitat_image().get_data())
 	assert_eq(c.forest_image().get_data(), d.forest_image().get_data())
-	var urban := Hex.to_world(Vector2i(-1, 0), TerrainField.HEX_SIZE)
+	var urban := Hex.to_world(Vector2i(-1, 0), Hex.SIZE)
 	assert_eq(c.habitat_at(urban.x, urban.z), VegetationMasks.Habitat.KEEP_OFF, "urban tile")
-	var forest := Hex.to_world(Vector2i(1, 0), TerrainField.HEX_SIZE)
+	var forest := Hex.to_world(Vector2i(1, 0), Hex.SIZE)
 	assert_true(c.forest_at(forest.x + 0.4, forest.z) > 200, "inside the forest tile")
 
 

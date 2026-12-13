@@ -23,7 +23,7 @@ static func apply(grid: HexGrid, cover: LandCover) -> int:
 	for c in grid.coords():
 		if grid.river_links(c) == 0:
 			continue
-		var measured := measure_m(cover, Hex.to_world(c, TerrainField.HEX_SIZE))
+		var measured := measure_m(cover, Hex.to_world(c, Hex.SIZE))
 		if measured > grid.river_width_m(c):
 			grid.set_river_width_m(c, measured)
 			widened += 1

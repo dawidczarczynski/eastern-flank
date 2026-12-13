@@ -87,7 +87,7 @@ static func _road_sites(grid: HexGrid, net: WaterNetwork, mpu: float) -> Array[D
 					if hit == null:
 						continue
 					var at: Vector2 = hit
-					var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), TerrainField.HEX_SIZE)
+					var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), Hex.SIZE)
 					if tile != coord:
 						continue
 					var direction := (rb - ra).normalized()

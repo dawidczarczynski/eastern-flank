@@ -94,7 +94,7 @@ func test_flat_river_flows_from_its_dead_end_source() -> void:
 	var chains := FeatureRibbonPlanner.lines(grid, KIND_RIVER)
 	assert_eq(chains.size(), 1)
 	var line := chains[0]
-	var source_end := Hex.to_world(Vector2i(3, 0), TerrainField.HEX_SIZE)
+	var source_end := Hex.to_world(Vector2i(3, 0), Hex.SIZE)
 	var a := FeatureRibbonPlanner.flows(grid)[0]
 	assert_eq(a[0], 0.0)
 	assert_true(line[0].distance_to(Vector2(source_end.x, source_end.z)) < 1.0, "source first")
@@ -222,7 +222,7 @@ func test_suwalki_has_bridges_near_its_rivers() -> void:
 	var merge := MapScale.to_units(10.0)
 	for i in sites.size():
 		var p: Vector2 = sites[i]["position"]
-		var tile := Hex.from_world(Vector3(p.x, 0.0, p.y), TerrainField.HEX_SIZE)
+		var tile := Hex.from_world(Vector3(p.x, 0.0, p.y), Hex.SIZE)
 		var near_river := false
 		for t: Vector2i in [tile] + Hex.neighbors(tile):
 			near_river = near_river or grid.river_links(t) != 0

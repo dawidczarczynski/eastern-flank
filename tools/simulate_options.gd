@@ -5,7 +5,7 @@ extends RefCounted
 ## -> {"count", "seed", "max_turns", "factions", "scenario", "verbose", "error"}; "error" is "" on
 ## success. "--factions=<p0>,<p1>" takes exactly two known faction ids (FactionRegistry);
 ## "--scenario=<name>" one of Scenario.NAMES or Scenario.SIMULATION_NAMES (default
-## "default_battle").
+## "suwalki_battle").
 ## TASK-103a: "--mode=tactical|operation" (default tactical). Operation mode adds "--max-rounds=R"
 ## (int >= 1; result "max_rounds", 0 = the operation's own cap), "--battles=auto|played" and
 ## "--out=<path>"; "--scenario" is then an operation id (default "suwalki_gap", checked at run
@@ -25,7 +25,7 @@ static func parse(args: PackedStringArray) -> Dictionary:
 		"seed": DEFAULT_SEED,
 		"max_turns": DEFAULT_MAX_TURNS,
 		"factions": FactionRegistry.DEFAULT_IDS.duplicate(),
-		"scenario": "default_battle",
+		"scenario": "suwalki_battle",
 		"verbose": false,
 		"mode": "tactical",
 		"max_rounds": 0,
