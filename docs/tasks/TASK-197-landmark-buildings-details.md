@@ -14,7 +14,8 @@ The buildings a player recognises – churches, silos and grain elevators, water
 ## Acceptance criteria (testable)
 
 - [ ] Templates (pure mesh builders on the same API as TASK-194) for: church (nave + tower + steep roof, tower spire / onion by region), grain silo cluster, water tower, factory hall with chimney and ventilators, chimney / cooling tower, barn with ramp, kiosk / shed, petrol station canopy; OSM tags (`building=church`, `man_made=silo|water_tower|chimney`, `amenity=place_of_worship`, `shop`, `railway=station`) choose the template, with footprint fitting rules.
-- [ ] Close detail by rule at LOD0 only: window frames and sills as geometry, door steps, gutters and downpipes, chimney caps, roof ridge tiles, satellite dishes on blocks (hashed), fences are TASK-198.
+- [ ] Close detail by rule at LOD0 only: window frames and sills as geometry, door steps, gutters and downpipes, chimney caps, roof ridge tiles, satellite dishes on blocks (hashed), TV antennas / masts on some house roofs (hashed, "sometimes", not on every house), other small roof / wall clutter that adds realism; fences are TASK-198.
+- [ ] Close detail exists only for buildings near the camera **and in the frame** (human, 2026-12-13): nothing is built or drawn for buildings outside the view or beyond the LOD0 range; it fades / hands over with the LOD0 detail, no popping.
 - [ ] Per template a reference sheet (real photos' proportions from the research, recorded in the task) and a screenshot at 0.4 / 1.2 distance; the agent compares them and states deviations.
 - [ ] Triangle budgets per template recorded; LOD1 provided; frame time over the densest village unchanged within 0.5 ms.
 - [ ] Tests: each template builds for its sample footprints within bounds; tag selection picks the template; defaults when the tag is missing.
@@ -26,6 +27,11 @@ The buildings a player recognises – churches, silos and grain elevators, water
 ## Player manual
 
 None.
+
+## Notes for refinement
+
+- Human, 2026-12-13: close up the houses need gutters, sometimes antennas and similar small things for realism, only on close-ups of buildings that are in the frame. Consider splitting at /refine-task: landmark templates vs ordinary-building close-up detail (the latter may be GPU-placed per the performance rules, docs/GPU_SCATTER_PATTERNS.md).
+- Follows the building look review after TASK-196b (TASK-196a playtest notes: flat close-ups, too many dark facades).
 
 ## Out of scope
 
