@@ -98,7 +98,7 @@ Replaces the bottom-left stack, the bottom-right end-turn block and the floating
 - Loading: centered `OPERACJA` amber / `ŻELAZNY BRZEG` 34px / 220×6 hatch / status mono.
 
 ### 08 Zoom indicator (accepted 2026-12-13, TASK-267; `zoom_indicator.html`, variant A "altimeter tape")
-Display-only (no input), screen-space, `mouse_filter = IGNORE`. Shows the camera distance to its look-at point in metres: `CameraRig.distance() × MapScale.metres_per_unit` (26 m … 6.64 km on the default map), on a **logarithmic** tape (one wheel notch = the same shift).
+Display-only (no input), screen-space, `mouse_filter = IGNORE`. Shows the camera distance to its look-at point in metres: `CameraRig.distance() × MapScale.metres_per_unit` (25 m … 6.5 km, `CameraMath.MIN_DISTANCE_M` / `MAX_DISTANCE_M`), on a **logarithmic** tape (one wheel notch = the same shift).
 - Placement: left 18 px, vertically centred on the play area above the bottom bar (centre y = (H − 76) / 2).
 - `ZOOM` header tab (amber, §Shapes) above a framed panel 58×302 (outer `--line`, inner `--panel` 56×300, chamfer 10 tr+bl).
 - Tape: 150 px per decade, the current value at the tape centre. Ticks on the right edge: 12 px at 25 / 50 / 100 / 250 / 500 / 1k / 2.5k / 5k m (labelled: `25`…`500`, `1k`, `2.5k`, `5k`; JetBrains Mono 9.5 `--muted`, right edge 15 px left of the tape edge), 6 px at the other 1–9 × 10ⁿ; stroke amber .5. Outside the range (below the minimum, above the maximum) a thin hatch in `--line`. Top / bottom 40 px fade out. A 9 px hex outline in `--amber` at 250 m (one hex across), at x 5.5.

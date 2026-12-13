@@ -121,7 +121,7 @@ func test_hover_fill_only_inside_reach() -> void:
 func test_grid_mode_cycles_and_alpha_follows_camera() -> void:
 	_use_plains(1)
 	var material := _view._grid_material
-	_view.set_camera_distance(26.5)
+	_view.set_camera_distance((CameraMath.CLOSE_RANGE_DISTANCE + CameraMath.MAX_DISTANCE) * 0.5)
 	assert_true(_view._grid_lines.visible)
 	assert_true(absf(GroundOverlay.color_of(material).a - 0.105) < 0.001)
 	_view.show_reach(_ring(), COLOR, Vector2i.ZERO)

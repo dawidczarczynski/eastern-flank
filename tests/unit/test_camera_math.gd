@@ -27,7 +27,7 @@ func test_pitch_for_distance_is_clamped_outside_the_zoom_range() -> void:
 func test_pitch_for_distance_is_monotonic() -> void:
 	var previous := CameraMath.pitch_for_distance(7.0)
 	var d := 7.25
-	while d <= 46.0:
+	while d <= CameraMath.MAX_DISTANCE:
 		var p := CameraMath.pitch_for_distance(d)
 		assert_true(p > previous, "pitch must grow with distance (d %s)" % d)
 		previous = p
@@ -85,14 +85,14 @@ func test_camera_offset_quarter_turn() -> void:
 func test_zoom() -> void:
 	_near(CameraMath.zoom(24.0, 1.0), 30.0)
 	_near(CameraMath.zoom(24.0, -1.0), 19.2)
-	_near(CameraMath.zoom(45.0, 1.0), 46.0)
+	_near(CameraMath.zoom(45.0, 1.0), CameraMath.MAX_DISTANCE)
 	_near(CameraMath.zoom(0.2, -1.0), CameraMath.MIN_DISTANCE)
 	_near(CameraMath.zoom(24.0, 0.0), 24.0)
 
 
 func test_zoom_range_and_hooks() -> void:
-	assert_eq(CameraMath.MIN_DISTANCE, 0.18)
-	assert_eq(CameraMath.MAX_DISTANCE, 46.0)
+	_near(CameraMath.MIN_DISTANCE * MapScale.DEFAULT_METRES_PER_UNIT, 25.0)
+	_near(CameraMath.MAX_DISTANCE * MapScale.DEFAULT_METRES_PER_UNIT, 6500.0)
 	assert_eq(CameraMath.GROUP_DRAW_DISTANCE, 3.0)
 	assert_true(CameraMath.draws_group(2.9))
 	assert_false(CameraMath.draws_group(3.0))

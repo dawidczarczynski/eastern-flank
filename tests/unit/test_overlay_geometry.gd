@@ -129,8 +129,10 @@ func test_edge_ribbons_triangle_count() -> void:
 
 func test_grid_alpha_fades_with_distance() -> void:
 	assert_true(absf(OverlayGeometry.grid_alpha(7.0, false) - 0.16) < TOL)
-	assert_true(absf(OverlayGeometry.grid_alpha(46.0, false) - 0.05) < TOL)
-	assert_true(absf(OverlayGeometry.grid_alpha(26.5, false) - 0.105) < TOL)
+	var far := CameraMath.MAX_DISTANCE
+	var mid := (CameraMath.CLOSE_RANGE_DISTANCE + far) * 0.5
+	assert_true(absf(OverlayGeometry.grid_alpha(far, false) - 0.05) < TOL)
+	assert_true(absf(OverlayGeometry.grid_alpha(mid, false) - 0.105) < TOL)
 	assert_true(absf(OverlayGeometry.grid_alpha(100.0, false) - 0.05) < TOL)
 	assert_true(absf(OverlayGeometry.grid_alpha(3.0, false) - 0.16) < TOL)
 

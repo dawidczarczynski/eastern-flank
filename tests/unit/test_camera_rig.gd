@@ -131,4 +131,4 @@ func test_wheel_zooms_in_from_the_default_to_the_minimum() -> void:
 		_wheel(MOUSE_BUTTON_WHEEL_UP, false)
 		notches += 1
 	assert_eq(_rig.distance(), CameraMath.MIN_DISTANCE)
-	assert_true(notches <= 22, "%d notches from the default" % notches)
+	assert_true(notches <= 23, "%d notches from the default" % notches)  # 24 -> 25 m

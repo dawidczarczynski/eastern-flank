@@ -301,7 +301,7 @@ func _apply() -> void:
 	if _shake > 0.0:  # translation only: the rig target, the pitch and the aim stay untouched
 		var t := _shake_clock
 		# In the close range the offset shrinks with the distance (the same angular shake), so a
-		# 26 m close-up neither jumps 4 m nor dips under the ground clearance.
+		# 25 m close-up neither jumps 4 m nor dips under the ground clearance.
 		var amplitude := _shake * minf(_distance / CameraMath.CLOSE_RANGE_DISTANCE, 1.0)
 		_camera.position += Vector3(sin(t * 91.0), sin(t * 77.0 + 1.3), cos(t * 63.0)) * amplitude
 

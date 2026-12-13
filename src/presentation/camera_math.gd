@@ -2,10 +2,13 @@ class_name CameraMath
 extends RefCounted
 ## Pure camera formulas (no nodes), shared by CameraRig and tested in tests/unit/.
 
-## Zoom range (TASK-111): MIN_DISTANCE 0.18 units is ~26 m at the 250 m hex scale, close enough
-## to look at a real-size vehicle (TASK-110 zoom study); MAX_DISTANCE shows the whole map.
-const MIN_DISTANCE := 0.18
-const MAX_DISTANCE := 46.0
+## Zoom range (TASK-111; round metres since TASK-267): MIN_DISTANCE is 25 m at the 250 m hex
+## scale, close enough to look at a real-size vehicle (TASK-110 zoom study); MAX_DISTANCE (6.5 km)
+## shows the whole map. In world units of the default scale (0.173 and 45.03).
+const MIN_DISTANCE_M := 25.0
+const MAX_DISTANCE_M := 6500.0
+const MIN_DISTANCE := MIN_DISTANCE_M / MapScale.DEFAULT_METRES_PER_UNIT
+const MAX_DISTANCE := MAX_DISTANCE_M / MapScale.DEFAULT_METRES_PER_UNIT
 ## Closer than this the camera is in its close range: it looks at the ground under the target
 ## (look_height), its ground clearance shrinks with the square of the distance (clearance) and the
 ## pitch stays at PITCH_CLOSE. It was the closest zoom before TASK-111.
@@ -15,7 +18,7 @@ const CLOSE_RANGE_DISTANCE := 7.0
 ## UnitView.distance_to_camera.
 const GROUP_DRAW_DISTANCE := 3.0
 ## Every wheel notch multiplies (out) or divides (in) the distance by this factor, so the zoom feels
-## the same at every distance: 46 -> 0.18 in 25 notches.
+## the same at every distance: 6.5 km -> 25 m in 25 notches.
 const ZOOM_STEP_FACTOR := 1.25
 ## The camera never goes lower than this many metres above the drawn ground (MapScale converts).
 const MIN_HEIGHT_METRES := 2.0
@@ -135,7 +138,7 @@ static func look_height(d: float, ground: float, base: float) -> float:
 	return lerpf(close, base, t)
 
 
-## Near clip plane (world units) at camera distance `d`: small enough close up for a 26 m view,
+## Near clip plane (world units) at camera distance `d`: small enough close up for a 25 m view,
 ## the scene's 0.1 from the default zoom out (depth precision far away).
 static func near_plane(d: float) -> float:
 	return clampf(d * NEAR_PLANE_PER_DISTANCE, NEAR_PLANE_MIN, NEAR_PLANE_MAX)
