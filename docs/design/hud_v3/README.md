@@ -97,6 +97,16 @@ Replaces the bottom-left stack, the bottom-right end-turn block and the floating
 - Turn banner (top 36%, 1.5s): full-width horizontal fade band rgba(8,11,8,.88), wide hatch bars 420px above/below, `TURA 03 // RUCH`, faction name 40px in faction color.
 - Loading: centered `OPERACJA` amber / `ŻELAZNY BRZEG` 34px / 220×6 hatch / status mono.
 
+### 08 Zoom indicator (accepted 2026-12-13, TASK-267; `zoom_indicator.html`, variant A "altimeter tape")
+Display-only (no input), screen-space, `mouse_filter = IGNORE`. Shows the camera distance to its look-at point in metres: `CameraRig.distance() × MapScale.metres_per_unit` (26 m … 6.64 km on the default map), on a **logarithmic** tape (one wheel notch = the same shift).
+- Placement: left 18 px, vertically centred on the play area above the bottom bar (centre y = (H − 76) / 2).
+- `ZOOM` header tab (amber, §Shapes) above a framed panel 58×302 (outer `--line`, inner `--panel` 56×300, chamfer 10 tr+bl).
+- Tape: 150 px per decade, the current value at the tape centre. Ticks on the right edge: 12 px at 25 / 50 / 100 / 250 / 500 / 1k / 2.5k / 5k m (labelled: `25`…`500`, `1k`, `2.5k`, `5k`; JetBrains Mono 9.5 `--muted`, right edge 15 px left of the tape edge), 6 px at the other 1–9 × 10ⁿ; stroke amber .5. Outside the range (below the minimum, above the maximum) a thin hatch in `--line`. Top / bottom 40 px fade out. A 9 px hex outline in `--amber` at 250 m (one hex across), at x 5.5.
+- Pointer: 1 px amber line across the tape at its centre + 8×12 amber caret just right of the frame pointing in; readout chip 10 px right of the frame, framed chamfer 8 (tr+bl), JetBrains Mono 15 bold `--text` (amber while zooming) + unit 10 px `--muted`: `< 1 km` → `480 m`, otherwise `3.46 km` (2 decimals below 10 km).
+- At the limit: amber `MIN` / `MAX` tag (ink text, mono 9.5) in the chip.
+- Under the panel: `ALT 1.84 km` (camera height above the look-at point), mono 9.5 `--muted` ls .12em.
+- Timing: the tape eases to the new value in 0.12 s; 1.5 s after the last zoom change the whole indicator fades to 55 % opacity in 0.3 s; any zoom change restores 100 % at once.
+
 ### Screen-level decoration
 Vignette `radial-gradient(ellipse 110% 85% at 50% 50%, transparent 62%, rgba(0,0,0,.42))` + scanlines `repeating-linear-gradient(transparent 0 3px, rgba(0,0,0,.05) 3px 4px)` over the map; 22px corner brackets (1.5px line) at 10px inset in all four screen corners. All overlays pointer-events:none.
 

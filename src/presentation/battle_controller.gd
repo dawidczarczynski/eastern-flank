@@ -214,6 +214,7 @@ func _ready() -> void:
 	_refresh_selection_ui()
 	loading.finish()
 	is_built = true
+	_update_zoom_indicator()
 	if campaign:
 		_briefing.present(setup, human_player, _battle_name()["lines"])
 		_place_briefing()
@@ -395,11 +396,23 @@ func _setup_graphics_quality() -> void:
 	_map_view.quality = quality
 
 
+func _update_zoom_indicator() -> void:
+	var mpu := MapScale.metres_per_unit
+	_hud.set_zoom(
+		_camera_rig.distance() * mpu,
+		_camera_rig.height_above_target() * mpu,
+		DevTunables.camera_min_distance() * mpu,
+		DevTunables.camera_max_distance() * mpu,
+		ZoomScale.hex_metres(mpu)
+	)
+
+
 ## The camera can move under a still cursor (keys, wheel) – re-pick the hovered tile then.
 func _process(_delta: float) -> void:
 	if not is_built:
 		return
 	_update_target_tag()
+	_update_zoom_indicator()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_map_view.set_camera_target(_camera_rig.target())
 	_layout_markers()
@@ -569,6 +582,7 @@ func debug_min_camera_distance(distance: float) -> void:
 ## point (XZ), e.g. the middle of a forest for the frame-time probe.
 func debug_focus_point(target: Vector2, yaw: float, distance: float) -> void:
 	_camera_rig.set_view(target, yaw, distance)
+	_update_zoom_indicator()
 	for view: UnitView in _unit_views.values():
 		view.refresh_label()  # _process is disabled in the screenshot tool
 	_layout_markers()
@@ -594,6 +608,7 @@ func debug_pan(progress: float, yaw: float, distance: float) -> void:
 ## finish_chunks, unlike debug_focus_point).
 func debug_move_camera(target: Vector2, yaw: float, distance: float) -> void:
 	_camera_rig.set_view(target, yaw, distance)
+	_update_zoom_indicator()
 	_map_view.process_mode = Node.PROCESS_MODE_ALWAYS
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_map_view.set_camera_target(_camera_rig.target())

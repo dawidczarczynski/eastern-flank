@@ -40,6 +40,7 @@ var _shake := 0.0  # current shake amplitude (world units)
 ## Study override (TASK-110, screenshot tool only): set_view clamps to this instead of
 ## CameraMath.MIN_DISTANCE.
 var _min_distance_override := 0.0
+var _height_above_target := 0.0
 var _shake_clock := 0.0
 
 @onready var _camera: Camera3D = $Camera3D
@@ -67,6 +68,11 @@ func distance() -> float:
 
 
 ## Player tilt offset in radians (0 = the automatic pitch curve).
+## Camera height above its look-at point (world units, without shake) – the zoom tape's ALT.
+func height_above_target() -> float:
+	return _height_above_target
+
+
 func pitch_offset() -> float:
 	return _pitch_offset
 
@@ -289,6 +295,7 @@ func _apply() -> void:
 	var look_at_point := Vector3.UP * _look_height()
 	_camera.near = CameraMath.near_plane(_distance)
 	_camera.position = look_at_point + _clear_offset(look_at_point)
+	_height_above_target = _camera.position.y - look_at_point.y
 	# The rig only translates, so aiming in its local space equals look_at() (and works headless).
 	_camera.basis = Basis.looking_at(look_at_point - _camera.position, Vector3.UP)
 	if _shake > 0.0:  # translation only: the rig target, the pitch and the aim stay untouched

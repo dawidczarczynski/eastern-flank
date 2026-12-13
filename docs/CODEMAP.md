@@ -594,3 +594,5 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `UiPalette` – HUD colours from docs/design/README.md – the single place for UI colours. (`ui_palette.gd`)
 - `unit_catalog` – In-game unit catalog (TASK-084): browse every unit, orbit and zoom around its model and p… (`unit_catalog.gd`)
 - `UnitPopup` – HUD v3 unit hover card (TASK-078, docs/design/hud_v3/README.md "02 Unit card"), built in… (`unit_popup.gd`)
+- `ZoomIndicator` – The battle HUD zoom tape (TASK-267, docs/design/hud_v3/README.md "08 Zoom indicator", (`zoom_indicator.gd`)
+- `ZoomScale` – Pure maths of the battle HUD zoom tape (TASK-267, docs/design/hud_v3/README.md "08 Zoom (`zoom_scale.gd`)

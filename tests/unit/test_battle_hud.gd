@@ -260,3 +260,18 @@ func test_hud_mission_line_click_emits() -> void:
 	hud._on_mission_input(click)
 	assert_true(fired[0])
 	hud.free()
+
+
+func test_zoom_tape_follows_the_camera_and_dims_when_idle() -> void:
+	var zoom := _hud.zoom_indicator()
+	assert_eq(zoom.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	_hud.set_zoom(3460.0, 1800.0, 26.0, 6640.0, 250.0)
+	assert_true(absf(zoom.shown_metres() - 3460.0) < 1.0, "first value is shown at once")
+	_hud.set_zoom(2768.0, 1500.0, 26.0, 6640.0, 250.0)
+	zoom._process(0.016)
+	assert_eq(zoom.content_alpha(), 1.0, "full opacity while zooming")
+	assert_true(zoom.shown_metres() < 3460.0 and zoom.shown_metres() > 2768.0, "eases")
+	zoom._process(0.5)
+	assert_true(absf(zoom.shown_metres() - 2768.0) < 1.0, "settles")
+	zoom._process(2.0)
+	assert_true(absf(zoom.content_alpha() - ZoomScale.IDLE_ALPHA) < 0.001, "dims when idle")

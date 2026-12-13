@@ -44,8 +44,8 @@
 4
 ],
 "test_auto_resolve.gd": [
-2539,
-2539
+1164,
+1164
 ],
 "test_auto_resolve_conditions.gd": [
 577,
@@ -140,8 +140,8 @@
 5
 ],
 "test_building_extras.gd": [
-2604,
-2604
+1076,
+1076
 ],
 "test_building_facade_layout.gd": [
 164,
@@ -336,8 +336,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-8416,
-8416
+16913,
+16913
 ],
 "test_crop_plant_rules.gd": [
 8663,
@@ -420,16 +420,16 @@
 3591
 ],
 "test_field_scatter.gd": [
-9663,
-954
+14190,
+5481
 ],
 "test_fire_support_command.gd": [
 27,
 27
 ],
 "test_flower_planner.gd": [
-2151,
-2151
+4903,
+4903
 ],
 "test_foliage_meshes.gd": [
 205,
@@ -444,8 +444,8 @@
 6314
 ],
 "test_forest_full_trees.gd": [
-22785,
-22785
+9478,
+9478
 ],
 "test_forest_mantle.gd": [
 708,
@@ -636,8 +636,8 @@
 2842
 ],
 "test_look_preset.gd": [
-50,
-50
+1953,
+1953
 ],
 "test_look_stats.gd": [
 6060,
@@ -916,8 +916,8 @@
 1017
 ],
 "test_riparian_planner.gd": [
-1736,
-1736
+3888,
+3888
 ],
 "test_river_shape.gd": [
 325,
@@ -976,16 +976,16 @@
 1
 ],
 "test_salvo_fx.gd": [
-1956,
-1956
+506,
+506
 ],
 "test_salvo_fx_helpers.gd": [
 0,
 0
 ],
 "test_salvo_playback.gd": [
-3590,
-3590
+182,
+182
 ],
 "test_salvo_timing.gd": [
 71,
@@ -1036,8 +1036,8 @@
 1677
 ],
 "test_shrub_field.gd": [
-32353,
-3105
+36118,
+6870
 ],
 "test_shrub_rules.gd": [
 26321,
@@ -1096,8 +1096,8 @@
 5615
 ],
 "test_staff_map_air_defence.gd": [
-3043,
-3043
+9454,
+9454
 ],
 "test_staff_map_air_defence_view.gd": [
 7643,
@@ -1436,16 +1436,16 @@
 3052
 ],
 "test_tree_lines.gd": [
-10569,
-1354
+12091,
+2876
 ],
 "test_tree_meshes.gd": [
 113,
 113
 ],
 "test_tree_species.gd": [
-698,
-698
+1750,
+1750
 ],
 "test_turret_aim.gd": [
 19,
@@ -1472,8 +1472,8 @@
 1119
 ],
 "test_unit_model_contract.gd": [
-9625,
-212
+14089,
+4676
 ],
 "test_unit_models.gd": [
 1608,
@@ -1594,5 +1594,9 @@
 "test_wreck_view.gd": [
 121,
 121
+],
+"test_zoom_scale.gd": [
+0,
+0
 ]
 }
