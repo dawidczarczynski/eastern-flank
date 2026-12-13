@@ -3,7 +3,8 @@ extends RefCounted
 ## The meshes of the building tiles (TASK-195a, BuildingField), planned on the worker threads.
 ## Every vertex is tile-local (the node sits at the tile's corner: no float32 loss tens of km from
 ## the origin) and carries its building's data for building_body.gdshaderinc: COLOR the flat
-## colour (BuildingPalette, linear), CUSTOM0 (anchor x, base y, anchor z, phase), UV2 (small, top
+## colour (BuildingStyle target colour, linear; alpha the material layer, TASK-196a; BuildingPalette
+## without style data), CUSTOM0 (anchor x, base y, anchor z, phase), UV2 (small, top
 ## height), UV the BuildingMass uvs (TASK-196). LOD0 / LOD1 meshes of a building are cached per
 ## building id (MeshCache, least recently used dropped beyond CACHE_ENTRIES), so a tile built again
 ## after a free costs no BuildingMass.build. The silhouette is the building's box with a flat top
@@ -67,6 +68,11 @@ var _builds_lock := Mutex.new()
 var _caches: Array[MeshCache] = [MeshCache.new(CACHE_ENTRIES), MeshCache.new(CACHE_ENTRIES)]
 var _defaults := BuildingDefaults.shipped()
 var _palette := BuildingPalette.shipped()
+## The style rules (BuildingStyle); null without them: the palette colours alone.
+var _style := BuildingStyleData.shipped()
+var _type_names := _canonical(BuildingTags.shipped().types)
+var _material_names := _canonical(BuildingTags.shipped().materials)
+var _roof_material_names := _canonical(BuildingTags.shipped().roof_materials)
 
 
 func _init(buildings: BuildingSet, fit: BuildingGround) -> void:
@@ -137,16 +143,9 @@ func mesh_of(i: int, lod: int, corner: Vector2) -> Dictionary:
 	var out := Arrays.new()
 	var plan: Dictionary = mass["plan"]
 	var data := _vertex_data(i, fit, corner)
-	var wall := BuildingPalette.linear(_palette.wall(id))
-	var flat: bool = plan.get("roof_name", "flat") == "flat"
-	var material := BuildingTags.name_in(
-		BuildingTags.shipped().roof_materials, int(bset.geometry.roof_materials[i])
-	)
-	var roof := BuildingPalette.linear(
-		_palette.roof(id, bset.geometry.roof_colours[i], material, flat)
-	)
-	out.add_surface(mass["walls"], wall, data, corner, fit.x, u)
-	out.add_surface(mass["roof"], roof, data, corner, fit.x, u)
+	var colours := _colours(i)
+	out.add_surface(mass["walls"], colours["wall"], data, corner, fit.x, u)
+	out.add_surface(mass["roof"], colours["roof"], data, corner, fit.x, u)
 	out.add_surface(
 		mass["details"], BuildingPalette.linear(_palette.details), data, corner, fit.x, u
 	)
@@ -175,14 +174,9 @@ func silhouette_of(i: int, corner: Vector2) -> Dictionary:
 	var data := _vertex_data(i, fit, corner)
 	var id := bset.geometry.ids[i]
 	var out := Arrays.new()
-	var flat := bset.mean_m[i] >= bset.top_m[i] - 0.01
-	var material := BuildingTags.name_in(
-		BuildingTags.shipped().roof_materials, int(bset.geometry.roof_materials[i])
-	)
-	var wall := BuildingPalette.linear(_palette.wall(id))
-	var roof := BuildingPalette.linear(
-		_palette.roof(id, bset.geometry.roof_colours[i], material, flat)
-	)
+	var colours := _colours(i, true)
+	var wall: Color = colours["wall"]
+	var roof: Color = colours["roof"]
 	var centre := Vector3.ZERO
 	for p in local:
 		centre += Vector3(p.x, 0.0, p.y) / 4.0
@@ -202,6 +196,62 @@ func silhouette_of(i: int, corner: Vector2) -> Dictionary:
 	Arrays.tri(indices, verts, 4, 6, 7, Vector3.UP)
 	out.add_raw(verts, indices, wall, data, false, roof)
 	return out.to_dict()
+
+
+## The vertex colours of building `i`: {"wall", "roof"} (linear). RGB is the style's target colour
+## (what the building reads as from afar: the far silhouette uses it as is), alpha the texture
+## layer of the material (`BuildingStyle.NO_LAYER`, 255, = flat: no style, the palette colour, or
+## `flat_only` for the silhouette).
+func _colours(i: int, flat_only := false) -> Dictionary:
+	var id := bset.geometry.ids[i]
+	var flat_roof := bset.mean_m[i] >= bset.top_m[i] - 0.01
+	if _style != null:
+		var pair := _style_colours(i, flat_roof, flat_only)
+		return {"wall": pair[0], "roof": pair[1]}
+	var roof_material := BuildingTags.name_in(
+		BuildingTags.shipped().roof_materials, int(bset.geometry.roof_materials[i])
+	)
+	return {
+		"wall": BuildingPalette.linear(_palette.wall(id)),
+		"roof":
+		BuildingPalette.linear(
+			_palette.roof(id, bset.geometry.roof_colours[i], roof_material, flat_roof)
+		),
+	}
+
+
+## [wall, roof] vertex colours of building `i` from BuildingStyle (canonical tag names from tables
+## built once, no per-building Dictionary).
+func _style_colours(i: int, flat_roof: bool, flat_only: bool) -> PackedColorArray:
+	var geometry := bset.geometry
+	var type_id := int(geometry.types[i])
+	var cls := _defaults.class_of_type(type_id)
+	if cls < 0:
+		var half := bset.box_half[i]
+		cls = _defaults.classify(bset.area_m2[i], half.x / maxf(half.y, 0.01), 2.0 * half.y)
+	return BuildingStyle.vertex_colours(
+		_names(_type_names, type_id),
+		_defaults.class_names[cls],
+		_names(_material_names, int(geometry.materials[i])),
+		_names(_roof_material_names, int(geometry.roof_materials[i])),
+		geometry.roof_colours[i],
+		flat_roof,
+		BuildingStyle.cell_of(bset.box_centre[i], _style),
+		geometry.ids[i],
+		_style,
+		flat_only
+	)
+
+
+static func _canonical(table: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	for id in table.size():
+		out.append(BuildingTags.name_in(table, id))
+	return out
+
+
+static func _names(table: PackedStringArray, id: int) -> String:
+	return table[id] if id > 0 and id < table.size() else ""
 
 
 ## The point (world) every LOD of building `i` measures the camera distance to: its anchor on the

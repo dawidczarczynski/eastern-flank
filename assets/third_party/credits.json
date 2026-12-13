@@ -433,5 +433,215 @@
 			"textures/ground/asphalt/height.jpg"
 		],
 		"notes": "TASK-202 asphalt road surface. 1k JPG, 4 x 4 m. Renamed from asphalt_04_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "building_plaster",
+		"kind": "textures",
+		"title": "Plaster 001",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Plaster001",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/plaster/albedo.jpg",
+			"textures/buildings/plaster/normal_gl.jpg",
+			"textures/buildings/plaster/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'plaster' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Plaster001_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_brick",
+		"kind": "textures",
+		"title": "Bricks 059",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Bricks059",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/brick/albedo.jpg",
+			"textures/buildings/brick/normal_gl.jpg",
+			"textures/buildings/brick/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'brick' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Bricks059_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_wood",
+		"kind": "textures",
+		"title": "Wood Siding 008",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=WoodSiding008",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/wood/albedo.jpg",
+			"textures/buildings/wood/normal_gl.jpg",
+			"textures/buildings/wood/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'wood' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from WoodSiding008_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_concrete_panel",
+		"kind": "textures",
+		"title": "Concrete 034",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Concrete034",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/concrete_panel/albedo.jpg",
+			"textures/buildings/concrete_panel/normal_gl.jpg",
+			"textures/buildings/concrete_panel/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'concrete_panel' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Concrete034_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_sheet_metal",
+		"kind": "textures",
+		"title": "Corrugated Steel 005",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=CorrugatedSteel005",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/sheet_metal/albedo.jpg",
+			"textures/buildings/sheet_metal/normal_gl.jpg",
+			"textures/buildings/sheet_metal/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'sheet_metal' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from CorrugatedSteel005_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_clay_tile",
+		"kind": "textures",
+		"title": "Roofing Tiles 006",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=RoofingTiles006",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/clay_tile/albedo.jpg",
+			"textures/buildings/clay_tile/normal_gl.jpg",
+			"textures/buildings/clay_tile/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'clay_tile' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from RoofingTiles006_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_cement_tile",
+		"kind": "textures",
+		"title": "Roofing Tiles 003",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=RoofingTiles003",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/cement_tile/albedo.jpg",
+			"textures/buildings/cement_tile/normal_gl.jpg",
+			"textures/buildings/cement_tile/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'cement_tile' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from RoofingTiles003_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_bitumen",
+		"kind": "textures",
+		"title": "Asphalt 033",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Asphalt033",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/bitumen/albedo.jpg",
+			"textures/buildings/bitumen/normal_gl.jpg",
+			"textures/buildings/bitumen/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'bitumen' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Asphalt033_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_asbestos_cement",
+		"kind": "textures",
+		"title": "Corrugated Steel 007 A",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=CorrugatedSteel007A",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/asbestos_cement/albedo.jpg",
+			"textures/buildings/asbestos_cement/normal_gl.jpg",
+			"textures/buildings/asbestos_cement/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'asbestos_cement' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from CorrugatedSteel007A_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_roof_sheet",
+		"kind": "textures",
+		"title": "Corrugated Steel 002",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=CorrugatedSteel002",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/roof_sheet/albedo.jpg",
+			"textures/buildings/roof_sheet/normal_gl.jpg",
+			"textures/buildings/roof_sheet/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'roof_sheet' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from CorrugatedSteel002_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_brick_old",
+		"kind": "textures",
+		"title": "Bricks 101",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Bricks101",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/brick_old/albedo.jpg",
+			"textures/buildings/brick_old/normal_gl.jpg",
+			"textures/buildings/brick_old/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'brick_old' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Bricks101_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_planks",
+		"kind": "textures",
+		"title": "Planks 037 A",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Planks037A",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/planks/albedo.jpg",
+			"textures/buildings/planks/normal_gl.jpg",
+			"textures/buildings/planks/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'planks' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Planks037A_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_clay_tile_2",
+		"kind": "textures",
+		"title": "Roofing Tiles 013 A",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=RoofingTiles013A",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/clay_tile_2/albedo.jpg",
+			"textures/buildings/clay_tile_2/normal_gl.jpg",
+			"textures/buildings/clay_tile_2/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'clay_tile_2' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from RoofingTiles013A_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "building_concrete_slab",
+		"kind": "textures",
+		"title": "Concrete 031",
+		"author": "Lennart Demes and contributors (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Concrete031",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-12",
+		"files": [
+			"textures/buildings/concrete_slab/albedo.jpg",
+			"textures/buildings/concrete_slab/normal_gl.jpg",
+			"textures/buildings/concrete_slab/roughness.jpg"
+		],
+		"notes": "TASK-196a building style layer 'concrete_slab' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Concrete031_1K-JPG_{Color,NormalGL,Roughness}.jpg."
 	}
 ]

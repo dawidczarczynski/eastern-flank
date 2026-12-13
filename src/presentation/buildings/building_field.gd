@@ -99,12 +99,30 @@ func setup(
 		material.shader = SHADERS[lod]
 		material.set_shader_parameter(&"building_lod_ranges", _ranges)
 		material.set_shader_parameter(&"building_band_share", BuildingLod.BAND_SHARE)
+		if lod < 2:
+			_set_material_layers(material)
 		material.set_shader_parameter(&"building_mask", _mask_texture)
 		material.set_shader_parameter(
 			&"building_mask_rect", Vector3(corner.x, corner.y, 1.0 / BuildingLod.TILE_UNITS)
 		)
 		_materials.append(material)
 	return true
+
+
+## The style material layers of a LOD0 / LOD1 material (TASK-196a): the texture arrays, the metres
+## of one repeat of each layer, the scale of the world. Without the shipped textures the vertex
+## colours (flat style colours) draw alone.
+func _set_material_layers(material: ShaderMaterial) -> void:
+	var style := BuildingStyleData.shipped()
+	var textures := BuildingTextures.shipped()
+	if style == null or textures == null:
+		return
+	var metres := PackedFloat32Array(style.layer_repeat_m)
+	metres.resize(BuildingTextures.MAX_LAYERS)
+	material.set_shader_parameter(&"building_albedo_rough", BuildingTextures.albedo_rough())
+	material.set_shader_parameter(&"building_normal", BuildingTextures.normal())
+	material.set_shader_parameter(&"building_layer_metres", metres)
+	material.set_shader_parameter(&"building_units_per_m", _set.units_per_m)
 
 
 ## The mask's rasterising workers finish before the field goes (MapView stops its windows).

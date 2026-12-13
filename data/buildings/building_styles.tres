@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BuildingStyleData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/building_style_data.gd" id="1_bstyle"]
+
+[resource]
+script = ExtResource("1_bstyle")
+layer_names = PackedStringArray("plaster", "brick", "wood", "concrete_panel", "sheet_metal", "clay_tile", "cement_tile", "bitumen", "asbestos_cement", "roof_sheet", "brick_old", "planks", "clay_tile_2", "concrete_slab")
+layer_repeat_m = PackedFloat32Array(2.0, 1.0, 1.0, 2.0, 1.0, 3.2, 2.0, 2.5, 1.0, 1.0, 1.0, 1.0, 2.9, 2.0)
+wall_kinds = PackedStringArray("plaster", "brick", "wood", "concrete_panel", "sheet_metal")
+wall_kind_layers = [PackedInt32Array(0), PackedInt32Array(1, 10), PackedInt32Array(2, 11), PackedInt32Array(3, 13), PackedInt32Array(4)]
+wall_kind_colours = [PackedColorArray(0.89, 0.827, 0.678, 1, 0.902, 0.89, 0.839, 1, 0.91, 0.8, 0.522, 1, 0.702, 0.78, 0.651, 1, 0.769, 0.796, 0.816, 1, 0.859, 0.647, 0.549, 1, 0.659, 0.651, 0.616, 1), PackedColorArray(0.549, 0.271, 0.2, 1, 0.62, 0.329, 0.224, 1, 0.451, 0.239, 0.188, 1, 0.78, 0.698, 0.502, 1), PackedColorArray(0.451, 0.322, 0.2, 1, 0.349, 0.251, 0.161, 1, 0.549, 0.42, 0.278, 1, 0.502, 0.502, 0.451, 1), PackedColorArray(0.659, 0.651, 0.62, 1, 0.722, 0.71, 0.659, 1), PackedColorArray(0.549, 0.569, 0.58, 1, 0.4, 0.478, 0.451, 1, 0.502, 0.286, 0.239, 1)]
+wall_aliases = PackedStringArray("brick=brick|silicate_brick|masonry", "wood=wood|timber_framing", "concrete_panel=concrete|panel|block|reinforced_concrete", "sheet_metal=metal", "plaster=plaster|stone|sandstone|limestone|mud")
+roof_kinds = PackedStringArray("clay_tile", "cement_tile", "bitumen", "asbestos_cement", "sheet_metal")
+roof_kind_layers = [PackedInt32Array(5, 12), PackedInt32Array(6), PackedInt32Array(7), PackedInt32Array(8), PackedInt32Array(9)]
+roof_kind_colours = [PackedColorArray(0.604, 0.259, 0.169, 1, 0.522, 0.22, 0.122, 1, 0.659, 0.322, 0.2, 1), PackedColorArray(0.38, 0.38, 0.38, 1, 0.302, 0.278, 0.271, 1, 0.42, 0.302, 0.239, 1), PackedColorArray(0.18, 0.18, 0.18, 1, 0.251, 0.247, 0.239, 1), PackedColorArray(0.549, 0.549, 0.529, 1, 0.451, 0.459, 0.439, 1), PackedColorArray(0.502, 0.522, 0.529, 1, 0.38, 0.2, 0.161, 1, 0.251, 0.361, 0.302, 1, 0.302, 0.302, 0.322, 1)]
+roof_aliases = PackedStringArray("clay_tile=roof_tiles|slate", "sheet_metal=metal|zinc|copper", "asbestos_cement=asbestos", "bitumen=tar_paper|asphalt_shingle|gravel|concrete")
+flat_roof_kinds = PackedStringArray("bitumen", "sheet_metal")
+era_starts = PackedInt32Array(1960, 1990)
+cell_m = 500.0
+cell_era_boost = 10.0
+type_names = PackedStringArray("house", "farm", "barn", "apartments", "industrial", "silo", "shed")
+type_osm = PackedStringArray("house|detached|semidetached_house|terrace|residential|bungalow|cabin|manor|presbytery", "farm|farm_auxiliary", "barn|cowshed|stable|sty|agricultural", "apartments|dormitory|hotel|barracks", "industrial|warehouse|hangar|service|commercial|retail|supermarket|power|pumping_station", "silo|storage_tank|slurry_tank|digester|tower|water_tower|chimney", "shed|garage|garages|carport|hut|kiosk|greenhouse|garbage_shed")
+type_classes = PackedStringArray("house|cottage|church|commercial", "", "barn", "apartments", "hall", "tower|tank", "shed|low|greenhouse")
+fallback_type = "house"
+type_floor_heights_m = PackedFloat32Array(3.0, 3.0, 4.0, 3.0, 4.5, 5.0, 2.6)
+type_colour_jitter = PackedFloat32Array(0.08, 0.1, 0.12, 0.06, 0.08, 0.08, 0.12)
+type_era_weights = [PackedFloat32Array(0.4, 0.35, 0.25), PackedFloat32Array(0.6, 0.3, 0.1), PackedFloat32Array(0.5, 0.35, 0.15), PackedFloat32Array(0.15, 0.65, 0.2), PackedFloat32Array(0.1, 0.5, 0.4), PackedFloat32Array(0.2, 0.5, 0.3), PackedFloat32Array(0.4, 0.35, 0.25)]
+type_wall_weights = [PackedFloat32Array(0.55, 0.25, 0.17, 0, 0.03, 0.45, 0.4, 0.05, 0.07, 0.03, 0.62, 0.28, 0.04, 0.03, 0.03), PackedFloat32Array(0.45, 0.3, 0.22, 0, 0.03, 0.4, 0.4, 0.1, 0.05, 0.05, 0.45, 0.3, 0.1, 0.05, 0.1), PackedFloat32Array(0.25, 0.25, 0.45, 0, 0.05, 0.15, 0.3, 0.25, 0.1, 0.2, 0.1, 0.15, 0.1, 0.15, 0.5), PackedFloat32Array(0.55, 0.35, 0.0, 0.05, 0.05, 0.15, 0.15, 0, 0.7, 0, 0.5, 0.1, 0, 0.4, 0), PackedFloat32Array(0.25, 0.45, 0, 0.2, 0.1, 0.1, 0.2, 0, 0.45, 0.25, 0.1, 0.05, 0, 0.35, 0.5), PackedFloat32Array(0.2, 0.2, 0, 0.5, 0.1, 0.05, 0.1, 0, 0.65, 0.2, 0.05, 0.05, 0, 0.4, 0.5), PackedFloat32Array(0.2, 0.2, 0.45, 0.05, 0.1, 0.1, 0.2, 0.2, 0.2, 0.3, 0.15, 0.15, 0.15, 0.1, 0.45)]
+type_roof_weights = [PackedFloat32Array(0.5, 0.12, 0.05, 0.13, 0.2, 0.2, 0.25, 0.12, 0.33, 0.1, 0.35, 0.4, 0.05, 0, 0.2), PackedFloat32Array(0.4, 0.1, 0.05, 0.3, 0.15, 0.15, 0.15, 0.1, 0.45, 0.15, 0.2, 0.35, 0.1, 0.1, 0.25), PackedFloat32Array(0.2, 0.05, 0.05, 0.4, 0.3, 0.05, 0.05, 0.1, 0.55, 0.25, 0.05, 0.1, 0.1, 0.15, 0.6), PackedFloat32Array(0.4, 0.2, 0.3, 0.05, 0.05, 0.05, 0.25, 0.45, 0.2, 0.05, 0.1, 0.35, 0.35, 0, 0.2), PackedFloat32Array(0.15, 0.1, 0.35, 0.2, 0.2, 0.0, 0.05, 0.45, 0.3, 0.2, 0.0, 0.05, 0.35, 0.05, 0.55), PackedFloat32Array(0.05, 0.05, 0.3, 0.15, 0.45, 0, 0, 0.4, 0.2, 0.4, 0, 0.05, 0.25, 0, 0.7), PackedFloat32Array(0.2, 0.05, 0.15, 0.25, 0.35, 0.05, 0.05, 0.3, 0.35, 0.25, 0.05, 0.1, 0.2, 0.05, 0.6)]

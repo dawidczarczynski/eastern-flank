@@ -1,6 +1,8 @@
-// The buildings of the chunked world (TASK-195a, BuildingField): flat colour masses until the
-// facades of TASK-196. A tile of one LOD is one mesh whose vertices carry their building's data:
-// COLOR.rgb the wall / roof colour, CUSTOM0.xyz the building's anchor (its centroid at its base,
+// The buildings of the chunked world (TASK-195a, BuildingField): masses in their style colours
+// with the wall / roof material of TASK-196a on top near the camera. A tile of one LOD is one mesh
+// whose vertices carry their building's data: COLOR.rgb the wall / roof target (average) colour,
+// COLOR.a the texture array layer of its material (BuildingStyle.NO_LAYER = 255: flat, details and
+// the plates), UV metres on the surface (walls: along x height; roofs: in the roof plane), CUSTOM0.xyz the building's anchor (its centroid at its base,
 // tile-local, kept inside its LOD0 tile) and CUSTOM0.w its hand-over phase, UV2.x 1 for a small
 // footprint (BuildingLod.SMALL_AREA_M2), UV2.y the height of its top (world units, for the far
 // shadow). The including shader defines BUILDING_LOD (0, 1, 2) and, for LOD0 / LOD1,
@@ -19,8 +21,29 @@ uniform sampler2D building_mask : filter_nearest, repeat_disable;
 uniform vec3 building_mask_rect = vec3(0.0, 0.0, 1.0);
 uniform float building_roughness = 0.9;
 
+// The material layers (BuildingTextures): RGB albedo + roughness in A, RG of the normal map; the
+// real size of one repeat of each layer (BuildingStyleData.layer_repeat_m, padded to 16).
+uniform sampler2DArray building_albedo_rough : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray building_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float building_layer_metres[16];
+// World units per metre (BuildingSet.units_per_m).
+uniform float building_units_per_m = 0.0069;
+// The material detail fades between these two camera distances (metres; BuildingStyle.FADE_START_M /
+// FADE_END_M, a test compares): full detail below the first, the average colour beyond the second.
+const vec2 BUILDING_DETAIL_FADE_M = vec2(60.0, 120.0);
+// Mip bias at the end of the fade (the texture blurs to its average before it is blended out).
+const float BUILDING_FADE_MIP_BIAS = 4.0;
+const float BUILDING_NO_LAYER = 15.5;
+// The ridge band of a pitched roof (metres below its top) and how much it darkens.
+const float BUILDING_RIDGE_M = 0.18;
+const float BUILDING_NORMAL_STRENGTH = 0.85;
+// Lift of a pitched roof on the sun side.
+const float BUILDING_SUN_SIDE_LIFT = 0.1;
+
 varying vec3 v_world;
 varying flat float v_top;
+varying flat float v_layer;
+varying vec2 v_uv;
 
 int building_mask_at(vec2 p) {
 	ivec2 size = textureSize(building_mask, 0);
@@ -48,20 +71,64 @@ void vertex() {
 	}
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_top = UV2.y;
+	v_layer = COLOR.a * 255.0;
+	v_uv = UV;
 }
 
 void fragment() {
-	vec3 albedo = COLOR.rgb * cloud_shadow_factor(v_world.xz);
+	vec3 albedo = COLOR.rgb;
+	float roughness = building_roughness;
+#if BUILDING_LOD < 2
+	float layer = floor(v_layer + 0.5);
+	float dist_m = length(VERTEX) / building_units_per_m;
+	float fade = 1.0 - smoothstep(BUILDING_DETAIL_FADE_M.x, BUILDING_DETAIL_FADE_M.y, dist_m);
+	if (layer < BUILDING_NO_LAYER && fade > 0.0) {
+		vec2 uv = v_uv / building_layer_metres[int(layer)];
+		vec4 sampled = texture(building_albedo_rough, vec3(uv, layer), (1.0 - fade) * BUILDING_FADE_MIP_BIAS);
+		// The detail is the texture over its own average: the vertex colour stays the colour.
+		vec3 average = textureLod(building_albedo_rough, vec3(0.5, 0.5, layer), 10.0).rgb;
+		vec3 detail = clamp(sampled.rgb / max(average, vec3(0.04)), 0.0, 3.0);
+		albedo *= mix(vec3(1.0), detail, fade);
+		roughness = mix(building_roughness, sampled.a, fade);
+		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		if (world_normal.y > 0.2) {
+			// Roofs: a darker ridge band under the top of a pitched roof, a lighter sun side.
+			float pitched = 1.0 - step(0.985, world_normal.y);
+			float ridge = pitched * (1.0 - smoothstep(0.5 * BUILDING_RIDGE_M, BUILDING_RIDGE_M,
+					(v_top - v_world.y) / building_units_per_m));
+			float sun_side = pitched * max(dot(world_normal, far_shadow_sun_dir), 0.0);
+			albedo *= mix(1.0, 1.0 + BUILDING_SUN_SIDE_LIFT * sun_side, fade);
+			albedo *= 1.0 - 0.25 * ridge * fade;
+		}
+#if BUILDING_LOD == 0
+		vec2 packed_normal = texture(building_normal, vec3(uv, layer), (1.0 - fade) * BUILDING_FADE_MIP_BIAS).rg * 2.0 - 1.0;
+		vec3 map = vec3(packed_normal, sqrt(max(1.0 - dot(packed_normal, packed_normal), 0.0)));
+		map = normalize(mix(vec3(0.0, 0.0, 1.0), map, fade * BUILDING_NORMAL_STRENGTH));
+		// Tangent frame from the screen derivatives (the meshes carry no tangents).
+		vec3 dp1 = dFdx(VERTEX);
+		vec3 dp2 = dFdy(VERTEX);
+		vec2 duv1 = dFdx(uv);
+		vec2 duv2 = dFdy(uv);
+		vec3 dp2perp = cross(dp2, NORMAL);
+		vec3 dp1perp = cross(NORMAL, dp1);
+		vec3 tangent = dp2perp * duv1.x + dp1perp * duv2.x;
+		vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
+		float inv_max = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1e-20));
+		NORMAL = normalize(mat3(tangent * inv_max, bitangent * inv_max, NORMAL) * map);
+#endif
+	}
+#endif
+	albedo *= cloud_shadow_factor(v_world.xz);
 #if BUILDING_LOD == 2
 	// The silhouette shares its corners between faces: flat normals from the derivatives.
 	vec3 flat_normal = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	NORMAL = dot(flat_normal, VIEW) < 0.0 ? -flat_normal : flat_normal;
 #endif
 	ALBEDO = albedo;
-	ROUGHNESS = building_roughness;
+	ROUGHNESS = roughness;
 	// Baked far sun shadow beyond the real cascades (TASK-234): a building is in it when its top is.
 	vec3 receiver = vec3(v_world.x, max(v_world.y, v_top), v_world.z);
 	float far_amount = far_shadow_amount(receiver, -VERTEX.z);
 	EMISSION = far_shadow_emission(
-			far_amount, albedo, NORMAL, VIEW, VIEW_MATRIX, building_roughness, vec3(0.0));
+			far_amount, albedo, NORMAL, VIEW, VIEW_MATRIX, roughness, vec3(0.0));
 }

@@ -78,6 +78,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BuildingDefaults` – Defaults of the building masses (TASK-194a, ADR 0043 decision 6): what a building from th… (`building_defaults.gd`)
 - `BuildingFootprints` – Where the real buildings stand on the ground (TASK-195b, ADR 0043): a read-only footprint… (`building_footprints.gd`)
 - `BuildingGeometry` – Real buildings of one tactical layer chunk or of a cut (TASK-193, ADR 0043), written by (`building_geometry.gd`)
+- `BuildingStyleData` – The style rules of the real buildings (TASK-196a, ADR 0043 decision 6): which wall and ro… (`building_style_data.gd`)
 - `BuildingTags` – The tag tables of the real buildings (TASK-193, ADR 0043): data/map/building_tags.tres. A (`building_tags.gd`)
 - `ColourRaster` – A decoded satellite colour image (TASK-192a, ADR 0031 "Satellite colour layer"): sRGB pix… (`colour_raster.gd`)
 - `ContactSettings` – How a contact battle's map is cut and set up (TASK-094b, GDD "Battle hand-off and (`contact_settings.gd`)
@@ -390,6 +391,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BuildingPalette` – Flat colours of the buildings until the facades of TASK-196 (TASK-195a): walls from a has… (`building_palette.gd`)
 - `BuildingSet` – The buildings of one battle as the chunk layers read them (TASK-195a, BuildingField): the… (`building_set.gd`)
 - `BuildingSheet` – Sample sheet of the building masses (TASK-194b): 12 fixed buildings side by side on a flat (`building_sheet.gd`)
+- `BuildingStyle` – Which wall and roof material a real building gets (TASK-196a, ADR 0043 decision 6): a pure (`building_style.gd`)
+- `BuildingTextures` – The two texture arrays of the building style layers (TASK-196a): `albedo_rough` (RGB albe… (`building_textures.gd`)
 
 ## src/presentation/catalog/
 
