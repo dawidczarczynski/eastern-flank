@@ -45,3 +45,39 @@ None.
 ## Implementation notes
 
 _Filled in by the agent when done._
+
+### Measurement 2026-12-15: the terrain viewer at Vilnius (theatre hex 64:17) never finished loading
+
+The human clicked Vilnius in the terrain viewer and the game sat on the loading screen for > 50 min
+(one core busy, "not responding"). Reproduced headless (MapView.build of the same cut, stage prints
+in a scratch copy). The cut has **35 640 road runs / 139 249 vertices** (Suwalki battle area 47:45:
+13 551 / 56 940).
+
+Fixed already (quadratic, not the ribbon build itself):
+
+- `RoadGeometry.run_polyline(i)` summed `run_sizes[0..i]` on every call, so every "for each run"
+  loop was O(runs²): one pass over the Vilnius runs took **30 s** (47:45: 4 s), and loading makes
+  several (RoadCurves.smooth_runs 35 s, RoadRibbons._nodes 37 s, ...). Now the first-vertex offsets
+  are kept (rebuilt when the counts change or `run_sizes` is set; mutex, runs are read on workers).
+  Test `test_reading_every_run_of_a_city_is_fast` (40 000 runs: 35.7 s before, < 0.5 s budget).
+- `WaterBridges._road_sites` walked every point of each reach near a road segment (the Neris has
+  thousands): 51 s. Now it takes only the indexed segments (`WaterNetwork.segments_in`): 12 s.
+
+Still open – the real work of this task. With the fixes, at Vilnius:
+
+| Stage | Time |
+|---|---|
+| `WaterTerrain.for_grid` | 2.1 s |
+| `FeatureRibbonPlanner.is_clear` (clearance index) | 8.6 s |
+| `TerrainChunks.new` | 12.7 s |
+| `_build_buildings` | 3.9 s |
+| `WaterBridges.sites` | 11.8 s |
+| `RoadRibbons.mesh` | **72–86 s**: runs 36 s, junction patches 31 s, `RoadJunctions.build` arms 11 s |
+| road drape (`MapView._ribbon_drape` over the mesh points) | **> 8 min, not finished** |
+
+The ribbon mesh of the cut has **12.1 M points** (a cross section every `MAX_STEP_M` = 4 m on
+every run, footways included), and the drape is a GDScript height query per point. Building and
+draping the whole cut up front cannot scale to a city. Directions: build the ribbons per chunk
+around the camera (ChunkManager layer) with a coarser step far away, and/or drape in the vertex
+shader from the terrain height texture – the flat 2D ribbon mesh then no longer depends on the
+terrain and could be baked once per layer chunk at import.

@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## Real road geometry (TASK-202): the RoadGeometry sub-resource of ImportedMap / TacticalChunk as
 ## the importer writes it, the cut of a TacticalLayer (RegionRoads) and the RoadStyles lookups.
@@ -313,3 +314,37 @@ func test_ruts_and_the_grassy_centre_hash() -> void:
 				grassy += 1
 	var share := float(grassy) / float(total)
 	assert_true(share > 0.3 and share < 0.5, "about 40 %% of stretches, got %f" % share)
+
+
+func test_run_polylines_follow_runs_appended_after_a_read() -> void:
+	var roads := RoadGeometry.new()
+	roads.run_sizes = PackedInt32Array([2, 3])
+	roads.run_points = PackedVector2Array(
+		[Vector2(0, 0), Vector2(1, 0), Vector2(5, 5), Vector2(6, 5), Vector2(7, 5)]
+	)
+	assert_eq(
+		roads.run_polyline(1), PackedVector2Array([Vector2(5, 5), Vector2(6, 5), Vector2(7, 5)])
+	)
+	roads.run_sizes.append(2)
+	roads.run_points.append_array(PackedVector2Array([Vector2(9, 9), Vector2(9, 8)]))
+	assert_eq(roads.run_polyline(2), PackedVector2Array([Vector2(9, 9), Vector2(9, 8)]))
+	roads.run_sizes = PackedInt32Array([1, 4, 2])
+	assert_eq(
+		roads.run_polyline(1),
+		PackedVector2Array([Vector2(1, 0), Vector2(5, 5), Vector2(6, 5), Vector2(7, 5)])
+	)
+
+
+## A city cut has ~36 000 runs (Vilnius): reading every run once must be linear, not quadratic
+## (it took 30 s when each read summed the sizes before it).
+func test_reading_every_run_of_a_city_is_fast() -> void:
+	var roads := RoadGeometry.new()
+	var runs := 40000
+	roads.run_sizes.resize(runs)
+	roads.run_sizes.fill(4)
+	roads.run_points.resize(runs * 4)
+	var started := Time.get_ticks_msec()
+	for i in runs:
+		roads.run_polyline(i)
+	var elapsed := Time.get_ticks_msec() - started
+	assert_true(elapsed < 500, "reading %d runs took %d ms" % [runs, elapsed])

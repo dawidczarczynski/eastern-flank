@@ -45,7 +45,12 @@ const PACKED_FIELDS: Array[StringName] = [
 
 @export var run_way_ids: PackedInt64Array
 @export var run_starts: PackedInt32Array
-@export var run_sizes: PackedInt32Array
+@export var run_sizes: PackedInt32Array:
+	set(value):
+		run_sizes = value
+		_first_lock.lock()
+		_first = PackedInt32Array()
+		_first_lock.unlock()
 @export var run_classes: PackedInt32Array
 @export var run_surfaces: PackedInt32Array
 @export var run_widths: PackedFloat32Array
@@ -58,6 +63,9 @@ const PACKED_FIELDS: Array[StringName] = [
 	set(value):
 		packed = value
 		_unpack(value)
+
+var _first := PackedInt32Array()
+var _first_lock := Mutex.new()
 
 
 ## With `packed` set, the arrays it fills are not saved again (a binary .res of the chunk would
@@ -77,8 +85,25 @@ func run_count() -> int:
 
 ## Vertices of run `index`.
 func run_polyline(index: int) -> PackedVector2Array:
-	var first := _sum(run_sizes, index)
+	var first := _first_vertices()[index]
 	return run_points.slice(first, first + run_sizes[index])
+
+
+## Index in `run_points` of each run's first vertex, plus the total at the end. Kept between reads
+## (summing the sizes before a run on every read made a loop over a city's ~36 000 runs take
+## 30 s); rebuilt when the run or vertex count changed. Runs are read from worker threads too.
+func _first_vertices() -> PackedInt32Array:
+	_first_lock.lock()
+	if _first.size() != run_sizes.size() + 1 or _first[-1] != run_points.size():
+		_first.resize(run_sizes.size() + 1)
+		var total := 0
+		for i in run_sizes.size():
+			_first[i] = total
+			total += run_sizes[i]
+		_first[-1] = total
+	var result := _first
+	_first_lock.unlock()
+	return result
 
 
 ## Style byte (RoadStyles.make_style) of run `index`: class id and the tagged surface id.

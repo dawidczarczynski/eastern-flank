@@ -78,34 +78,35 @@ static func _road_sites(grid: HexGrid, net: WaterNetwork, mpu: float) -> Array[D
 			if ra == rb:
 				continue
 			var box := Rect2(ra * mpu, Vector2.ZERO).expand(rb * mpu).grow(30.0)
-			for r in net.reaches_in(box):
-				var reach := net.reaches[r]
-				for s in reach.points.size() - 1:
-					var wa := reach.points[s] / mpu
-					var wb := reach.points[s + 1] / mpu
-					var hit: Variant = Geometry2D.segment_intersects_segment(ra, rb, wa, wb)
-					if hit == null:
-						continue
-					var at: Vector2 = hit
-					var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), Hex.SIZE)
-					if tile != coord:
-						continue
-					var direction := (rb - ra).normalized()
-					var sin_angle := absf(direction.cross((wb - wa).normalized()))
-					var water_m := lerpf(reach.width[s], reach.width[s + 1], 0.5)
-					(
-						found
-						. append(
-							{
-								"position": at,
-								"direction": direction,
-								"span_m": BridgeSites.span_m(water_m, sin_angle),
-								"water_m": water_m,
-								"width_m": FeatureRibbonPlanner.BRIDGE_WIDTH_M,
-								"sin": sin_angle,
-							}
-						)
+			var segments := net.segments_in(box)
+			for k in range(0, segments.size(), 2):
+				var reach := net.reaches[segments[k]]
+				var s := segments[k + 1]
+				var wa := reach.points[s] / mpu
+				var wb := reach.points[s + 1] / mpu
+				var hit: Variant = Geometry2D.segment_intersects_segment(ra, rb, wa, wb)
+				if hit == null:
+					continue
+				var at: Vector2 = hit
+				var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), Hex.SIZE)
+				if tile != coord:
+					continue
+				var direction := (rb - ra).normalized()
+				var sin_angle := absf(direction.cross((wb - wa).normalized()))
+				var water_m := lerpf(reach.width[s], reach.width[s + 1], 0.5)
+				(
+					found
+					. append(
+						{
+							"position": at,
+							"direction": direction,
+							"span_m": BridgeSites.span_m(water_m, sin_angle),
+							"water_m": water_m,
+							"width_m": FeatureRibbonPlanner.BRIDGE_WIDTH_M,
+							"sin": sin_angle,
+						}
 					)
+				)
 	found.sort_custom(
 		func(a: Dictionary, b: Dictionary) -> bool:
 			if not is_equal_approx(a["sin"], b["sin"]):

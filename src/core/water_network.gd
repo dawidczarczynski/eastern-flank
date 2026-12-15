@@ -483,6 +483,27 @@ func reaches_in(box: Rect2) -> PackedInt32Array:
 	return out
 
 
+## The reach segments indexed in the cells `box` covers, as pairs (reach, segment) in reach then
+## segment order, each once: what a test of one short line against the water needs, without
+## walking whole reaches (a city river has thousands of points).
+func segments_in(box: Rect2) -> PackedInt32Array:
+	var found := {}
+	var c0 := _cell(box.position, CELL_M)
+	var c1 := _cell(box.end, CELL_M)
+	for cy in range(c0.y, c1.y + 1):
+		for cx in range(c0.x, c1.x + 1):
+			var list: PackedInt32Array = _segments.get(Vector2i(cx, cy), PackedInt32Array())
+			for k in range(0, list.size(), 2):
+				found[Vector2i(list[k], list[k + 1])] = true
+	var keys: Array = found.keys()
+	keys.sort()
+	var out := PackedInt32Array()
+	for key: Vector2i in keys:
+		out.append(key.x)
+		out.append(key.y)
+	return out
+
+
 ## The water of segment `i` of a reach: the quad between the vertex cross-sections (each along the
 ## mean normal of its segments), so neighbouring quads share an edge.
 func _channel_quad(reach: Reach, i: int) -> PackedVector2Array:

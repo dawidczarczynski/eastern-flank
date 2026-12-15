@@ -560,3 +560,24 @@ func test_suwalki_battle_map_has_no_surface_errors() -> void:
 	var counts := _surface_violations(net, map.metres_per_world_unit())
 	for rule: StringName in counts:
 		assert_eq(counts[rule], 0, rule)
+
+
+func test_segments_in_a_box_come_from_the_index_not_whole_reaches() -> void:
+	var water := _water()
+	_add_reach(water, _line(Vector2(0, 0), Vector2(2000, 0), 10.0))
+	_add_reach(water, _line(Vector2(0, 900), Vector2(2000, 900), 10.0))
+	var net := WaterNetwork.build(water, func(_p: Vector2) -> float: return 100.0)
+	var box := Rect2(Vector2(1000, -20), Vector2(30, 40))
+	var pairs := net.segments_in(box)
+	var found := {}
+	for k in range(0, pairs.size(), 2):
+		assert_eq(pairs[k], 0, "only the reach through the box")
+		found[pairs[k + 1]] = true
+	assert_eq(found.size(), pairs.size() / 2, "each segment once")
+	assert_true(
+		found.size() < 40, "%d segments: a cell neighbourhood, not the reach" % found.size()
+	)
+	var points := net.reaches[0].points
+	for s in points.size() - 1:
+		if Rect2(points[s], Vector2.ZERO).expand(points[s + 1]).intersects(box, true):
+			assert_true(found.has(s), "segment %d crosses the box" % s)
