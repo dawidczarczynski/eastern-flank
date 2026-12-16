@@ -1,6 +1,6 @@
 # TASK-198: Villages and towns as places – plots, fences, yards and gardens, garden and street trees
 
-- **Status**: ready
+- **Status**: idea
 - **Layers**: presentation (new pure `SettlementPlots` planner, fence / hedge `ScatterPolyline` layer, yard / garden ground mask layer, garden / street tree rules) + data (`data/visuals/settlement_rules.tres`)
 - **Depends on**: TASK-195a, TASK-195b, TASK-108g, TASK-199b, TASK-215b, TASK-236, TASK-218a (all done)
 - **Sections**: ARCHITECTURE "Chunked world", "Trees", "Terrain rendering"; ADR 0043 (decisions 4, 7), ADR 0042, ADR 0036; docs/GPU_SCATTER_PATTERNS.md §3, §6, §8, §9; look reference (TASK-190, `docs/design/look_references.md`); Implementation notes of TASK-199b, 195b, 218a; code (grep CODEMAP): `BuildingFootprints`, `BuildingMask`, `ScatterPolyline`, `TreeFeatures`, `LandCover`, `RoadFurniturePlanner`, `RoadFurnitureField`
@@ -74,4 +74,4 @@ None.
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**Withdrawn 2026-12-16 (human):** implemented once and reverted – "it simply looks bad"; village-style plots and fences are the wrong model for towns ("the town looks as if it was built in mud"). Superseded by TASK-274a (town zones and ground classes), TASK-274b (paving: sidewalks, cycle paths, parking, squares), TASK-274c (urban green and wasteland), TASK-274d (street furniture, urban fences, infrastructure). Kept as `idea` only as history; do not implement this spec. Whether villages still need anything from it is an open question of TASK-274a.
