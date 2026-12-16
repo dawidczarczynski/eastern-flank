@@ -64,6 +64,18 @@ func test_drape_with_uses_the_given_height_function() -> void:
 	assert_true(draped[1].distance_to(Vector3(-3, -2.45, 0.5)) < TOL, "got %s" % draped[1])
 
 
+## The road ribbons of a town cut have millions of points: drape_threaded splits them into blocks on
+## worker threads and gives exactly what drape_with gives, in order (a partial last block too).
+func test_drape_threaded_equals_drape_with() -> void:
+	var flat := PackedVector2Array()
+	for i in OverlayGeometry.DRAPE_BLOCK * 2 + 37:
+		flat.append(Vector2(i * 0.37, sin(i * 0.11) * 20.0))
+	var height := func(x: float, z: float) -> float: return sin(x) * 3.0 + z * 0.25
+	var expected := OverlayGeometry.drape_with(flat, height, 0.05)
+	assert_eq(OverlayGeometry.drape_threaded(flat, height, 0.05), expected)
+	assert_eq(OverlayGeometry.drape_threaded(PackedVector2Array(), height, 0.05).size(), 0)
+
+
 func test_curve_points_are_equally_spaced() -> void:
 	var centers := PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(4, 0)])
 	var pts := OverlayGeometry.curve_points(centers, 10)

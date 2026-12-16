@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## The render heightfield and the ground shaped by the water (TASK-223d, ADR 0034 decisions 2, 3):
 ## RenderHeightfield (25 m, chunked, smoothed DEM, not tied to hexes) and WaterTerrain (bed under
@@ -386,6 +387,67 @@ func test_a_lake_island_is_land() -> void:
 	assert_true(t.height_m(Vector2(250, 0)) < 90.0, "water between shore and island")
 	assert_true(t.height_m(Vector2(0, 0)) > 90.0, "the island is dry")
 	assert_true(t.height_m(Vector2(95, 0)) > 90.0, "the island's beach is dry")
+
+
+# --- the water level --------------------------------------------------------------------------
+
+
+## A lake with an island, a river through it and a river beside it, as the level queries see them.
+func _lake_and_rivers() -> WaterTerrain:
+	var water := WaterGeometry.new()
+	water.polygon_ids.append(1)
+	water.polygon_kinds.append(WaterGeometry.PolygonKind.STILL)
+	water.polygon_levels.append(90.0)
+	water.polygon_level_sources.append(WaterGeometry.LevelSource.TAG)
+	water.polygon_ring_counts.append(2)
+	for ring in [_square(Vector2(-500, 0), 300.0), _square(Vector2(-500, 0), 60.0)]:
+		water.ring_sizes.append(ring.size())
+		water.ring_points.append_array(ring)
+	_add_reach(water, _line(Vector2(-1200, 500), Vector2(1200, 500), 15.0), 24.0)
+	_add_reach(water, _arc(700.0), 8.0)
+	return _terrain(water, func(p: Vector2) -> float: return 100.0 + p.x * 0.004)
+
+
+## Far from all water `water_level_at` answers from the shore and reach indices: everywhere it
+## is exactly the network's surface (NAN on land), in the lake, on the island, in and beside the
+## rivers and off the indexed area.
+func test_the_water_level_is_the_networks_surface_everywhere() -> void:
+	var t := _lake_and_rivers()
+	var wet := 0
+	for z in range(-1700, 1700, 9):
+		for x in range(-1700, 1700, 9):
+			var p := Vector2(x + 0.37, z + 0.61)
+			var expected := t.network.surface_at(p)
+			var level := t.water_level_at(p.x, p.y)
+			if is_nan(expected):
+				assert_true(is_nan(level), "dry at %s: %f" % [p, level])
+				if is_nan(level):
+					continue
+				return
+			wet += 1
+			assert_eq(level, t.to_world_y(expected), "at %s" % p)
+	assert_true(wet > 1000, "wet samples %d" % wet)
+
+
+## The road drape asks the water level of every ribbon point (millions in a town cut): on land
+## away from the water it must not walk a lake's shore.
+func test_the_water_level_on_dry_land_beside_a_big_lake_is_cheap() -> void:
+	var water := WaterGeometry.new()
+	# A long diagonal lake with a detailed shore: its box covers dry land on both sides.
+	var ring := _line(Vector2(-1000, -1000), Vector2(1000, 1000), 0.2)
+	ring.append_array(_line(Vector2(1000, 1060), Vector2(-1000, -940), 0.2))
+	_add_lake(water, ring, 90.0)
+	var t := _terrain(water, _flat)
+	var points := PackedVector2Array()
+	for z in range(-1000, 1000, 20):
+		for x in range(-1000, 1000, 20):
+			if absf(x - z) > 300.0:
+				points.append(Vector2(x, z))
+	var started := Time.get_ticks_usec()
+	for p in points:
+		assert_true(is_nan(t.water_level_at(p.x, p.y)))
+	var us := float(Time.get_ticks_usec() - started) / points.size()
+	assert_true(us < 10.0, "%.1f us per point over %d points" % [us, points.size()])
 
 
 # --- the surface and determinism --------------------------------------------------------------

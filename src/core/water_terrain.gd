@@ -39,6 +39,8 @@ const PULL_STRIDE := 2
 ## Beside a river a lake's lower bank never goes below the river's water within RIVER_FLOOR_M.x
 ## metres of it, fading out by RIVER_FLOOR_M.y (TASK-247; the validator probes 1.5 m out).
 const RIVER_FLOOR_M := Vector2(2.0, 10.0)
+## `water_level_at` leaves a point this close to a channel's edge to the network (metres).
+const DRY_MARGIN_M := 0.05
 
 var network: WaterNetwork
 var heightfield: RenderHeightfield
@@ -226,8 +228,41 @@ func drawn_height_at(x: float, z: float, step_units: float) -> float:
 
 ## Drawn height of the water surface at world (x, z), NAN off the water.
 func water_level_at(x: float, z: float) -> float:
-	var s := network.surface_at(Vector2(x, z) * metres_per_unit)
+	var p := Vector2(x, z) * metres_per_unit
+	if _dry(p):
+		return NAN
+	var s := network.surface_at(p)
 	return s if is_nan(s) else to_world_y(s)
+
+
+## True when `p` (metres) lies in no water, read from the indices alone: its shore cell is not
+## inside a lake, pond or river area and `p` lies on the land side of every shore edge indexed
+## there, and no reach segment of its reach cell has `p` within its half width (with DRY_MARGIN_M to
+## spare: the network decides the borderline). The road drape asks this of millions of points;
+## the network's own query walks whole shores (WaterNetwork.body_at). False (ask the network) off
+## the indexed area.
+func _dry(p: Vector2) -> bool:
+	var shore := _cell_index(p, _shore_cell, _shore_dims)
+	var cell := _cell_index(p, settings.index_cell_m, _seg_dims)
+	if shore < 0 or cell < 0:
+		return false
+	if _inside[shore] != 0:
+		return false
+	# A body that holds `p` has a shore edge within the band of `p` (else the cell's centre would
+	# lie in it too), so its nearest edge here says on which side `p` is.
+	if _edge_start[shore] != _edge_start[shore + 1]:
+		for d: float in _shore_distances(p).values():
+			if d <= DRY_MARGIN_M:
+				return false
+	for k in range(_seg_start[cell], _seg_start[cell + 1]):
+		var o := _seg_list[k] * STRIDE
+		var a := Vector2(_seg[o], _seg[o + 1])
+		var b := Vector2(_seg[o + 2], _seg[o + 3])
+		var t := WaterGeom.project(p, a, b)
+		var hw := lerpf(_seg[o + 5], _seg[o + 5 + _END], t)
+		if a.lerp(b, t).distance_to(p) <= hw + DRY_MARGIN_M:
+			return false
+	return true
 
 
 ## Share 0..1 of wet shore at world (x, z): 1 under the water, fading up the bank to 0 at its top.

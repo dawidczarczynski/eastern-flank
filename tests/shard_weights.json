@@ -140,8 +140,8 @@
 164
 ],
 "test_building_field.gd": [
-191060,
-191060
+90596,
+90596
 ],
 "test_building_footprints.gd": [
 1116,
@@ -308,8 +308,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-12245,
-12245
+4910,
+4910
 ],
 "test_crop_far_rules.gd": [
 2344,
@@ -328,8 +328,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-16913,
-16913
+6372,
+6372
 ],
 "test_crop_plant_rules.gd": [
 8663,
@@ -408,12 +408,12 @@
 1265
 ],
 "test_field_parcels.gd": [
-7783,
-7783
+12375,
+3766
 ],
 "test_field_scatter.gd": [
-2602,
-2602
+8447,
+349
 ],
 "test_fire_support_command.gd": [
 27,
@@ -432,8 +432,8 @@
 6314
 ],
 "test_forest_full_trees.gd": [
-9342,
-9342
+27537,
+27537
 ],
 "test_forest_mantle.gd": [
 708,
@@ -480,8 +480,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-9452,
-9452
+19694,
+19694
 ],
 "test_graphics_quality.gd": [
 22,
@@ -548,8 +548,8 @@
 33
 ],
 "test_hud_notices.gd": [
-2412,
-2412
+218,
+218
 ],
 "test_hud_shapes.gd": [
 5,
@@ -1080,8 +1080,8 @@
 3620
 ],
 "test_staff_map_allies.gd": [
-5690,
-5690
+2833,
+2833
 ],
 "test_staff_map_borders.gd": [
 13,
@@ -1112,8 +1112,8 @@
 9488
 ],
 "test_staff_map_end_model.gd": [
-826,
-826
+4084,
+4084
 ],
 "test_staff_map_escalation.gd": [
 6011,
@@ -1144,8 +1144,8 @@
 11
 ],
 "test_staff_map_left_dock.gd": [
-3048,
-3048
+5142,
+5142
 ],
 "test_staff_map_menu.gd": [
 28082,
@@ -1332,8 +1332,8 @@
 287
 ],
 "test_surface_wear.gd": [
-1126,
-1126
+27,
+27
 ],
 "test_tactical_layer_files.gd": [
 5,
@@ -1408,8 +1408,8 @@
 4104
 ],
 "test_tree_lines.gd": [
-3219,
-3219
+4881,
+4881
 ],
 "test_tree_meshes.gd": [
 113,
@@ -1420,12 +1420,12 @@
 4452
 ],
 "test_turret_aim.gd": [
-2583,
-2583
+13,
+13
 ],
 "test_unit_catalog.gd": [
-1803,
-1803
+4275,
+4275
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1440,12 +1440,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-805,
-805
+3794,
+3794
 ],
 "test_unit_model_contract.gd": [
-3330,
-3330
+5937,
+5937
 ],
 "test_unit_models.gd": [
 2617,
@@ -1528,8 +1528,8 @@
 1642
 ],
 "test_water_surfaces.gd": [
-22291,
-8749
+17246,
+3704
 ],
 "test_water_terrain.gd": [
 14936,

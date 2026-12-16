@@ -10,6 +10,8 @@ const SKIPPED_POINTS := 2
 const GRID_ALPHA_NEAR := 0.16
 const GRID_ALPHA_FAR := 0.05
 const GRID_SELECTED_FACTOR := 1.5
+## Points per worker task of drape_threaded.
+const DRAPE_BLOCK := 16384
 
 
 static func _corner_dir(i: int) -> Vector2:
@@ -72,6 +74,28 @@ static func drape_with(
 	for i in points.size():
 		var p := points[i]
 		out[i] = Vector3(p.x, float(height.call(p.x, p.y)) + lift, p.y)
+	return out
+
+
+## drape_with on worker threads, in blocks of DRAPE_BLOCK points: for the road ribbons of a cut
+## (millions of points, one GDScript height query each). `height` must be safe to call from
+## several threads at once (TerrainSurface.ground_height after `prime`). Same result, same order.
+static func drape_threaded(
+	points: PackedVector2Array, height: Callable, lift: float
+) -> PackedVector3Array:
+	var blocks := ceili(points.size() / float(DRAPE_BLOCK))
+	if blocks <= 1:
+		return drape_with(points, height, lift)
+	var parts: Array[PackedVector3Array] = []
+	parts.resize(blocks)
+	var fill := func(b: int) -> void:
+		var from := b * DRAPE_BLOCK
+		parts[b] = drape_with(points.slice(from, from + DRAPE_BLOCK), height, lift)
+	var id := WorkerThreadPool.add_group_task(fill, blocks, -1, true, "Drape")
+	WorkerThreadPool.wait_for_group_task_completion(id)
+	var out := PackedVector3Array()
+	for part in parts:
+		out.append_array(part)
 	return out
 
 

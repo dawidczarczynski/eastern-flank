@@ -909,6 +909,9 @@ func _tile_shape(c: Vector2i, shape: Vector2) -> PackedVector3Array:
 ## close up; the coarse mesh seen from afar can rise above it, so the ribbon shaders pull the
 ## ribbon towards the camera in depth instead of lifting the geometry.
 func _ribbon_drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:
+	# The road ribbons of a cut have millions of points (5.4 M at Suwalki 47:45): on all cores.
+	if threads:
+		return OverlayGeometry.drape_threaded(points, _surface.ground_height, lift)
 	return OverlayGeometry.drape_with(points, _surface.ground_height, lift)
 
 

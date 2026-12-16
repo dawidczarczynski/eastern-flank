@@ -81,3 +81,20 @@ draping the whole cut up front cannot scale to a city. Directions: build the rib
 around the camera (ChunkManager layer) with a coarser step far away, and/or drape in the vertex
 shader from the terrain height texture – the flat 2D ribbon mesh then no longer depends on the
 terrain and could be baked once per layer chunk at import.
+
+### Fix 2026-12-16: the terrain viewer hung on every hex, not only in cities
+
+Since TASK-268 the real road ribbons are always built (before: only on the `true` preset), so every
+cut paid for them. At Suwalki 47:45 `MapView.build` took **600 s**: road mesh 29 s (5.4 M points),
+**road drape 533 s** (`TerrainSurface.ground_height` ~108 us per point, 75 us of it in
+`WaterTerrain.water_level_at` -> `WaterNetwork.body_at`, a point-in-polygon over a whole lake shore).
+
+- `WaterTerrain.water_level_at` answers dry points from its own shore and reach indices (`_dry`):
+  exactly the network's surface (400 000 random points of the 47:45 cut, 0 mismatches), 67 -> 17 us
+  on average. Tests `test_the_water_level_is_the_networks_surface_everywhere`,
+  `test_the_water_level_on_dry_land_beside_a_big_lake_is_cheap` (timing).
+- The ribbon drape runs on worker threads (`OverlayGeometry.drape_threaded`, same result).
+
+After: `MapView.build` at 47:45 113 s headless (4 cores); the terrain viewer reaches "scene built"
+in 197 s (Windows, RX 580; was > 400 s, timed out). Still too slow – the structural work of this
+task (per-chunk ribbons, shader drape) and TASK-270 (fewer town ribbons) remain.
