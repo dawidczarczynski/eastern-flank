@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: tooling (importer / bake), presentation (`RoadRibbons`, `road.gdshader`, ground classes of TASK-274a), data (`data/visuals/*.tres` rules)
-- **Depends on**: TASK-274a (soft: TASK-270, TASK-218a, TASK-202, TASK-272b)
+- **Depends on**: TASK-274a (soft: TASK-270, TASK-218a, TASK-202)
 - **Sections**: ARCHITECTURE "Terrain rendering"; Implementation notes of TASK-202, TASK-218a, TASK-266
 - **Model**: opus
 - **Topic**: Real-scale look
@@ -32,7 +32,7 @@ Added 2026-12-16:
 - Cycle paths: red asphalt or red pavers, separated from the carriageway by a green strip; OSM `cycleway` where present.
 - Parking: estate lots between blocks (asphalt or grass-grid slabs, `amenity=parking`), big lots at supermarkets with markings and lamps, parking bays along streets; garage rows (`building=garages`, `landuse=garages`).
 - Squares and pedestrian areas from `place=square`, `highway=pedestrian` areas, with OSM `surface` where tagged.
-- Baked at import (TASK-272a principle).
+- ~~Baked at import (TASK-272a principle).~~ Mesh bake withdrawn 2026-12-17 (ADR 0044): semantic data from the importer, geometry built cheaply at runtime.
 
 ## Open questions (for /refine-task)
 

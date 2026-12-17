@@ -43,4 +43,6 @@ None.
 
 ## Implementation notes
 
+**Withdrawn 2026-12-17 (human):** the map bake is not done – TASK-272a / ADR 0044 measured ~14.3 GB for the campaign area (paid Git LFS, ~2 h full rebake) for only −5 s on the Suwałki battle and −21 s on the town cut. Load-time savings come from the runtime build instead (TASK-275). Kept as `idea` only as history; do not implement this spec.
+
 _Idea only._

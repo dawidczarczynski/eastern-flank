@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: tooling (importer, photo catalogue, feature extraction), core data (`.tres` distributions), presentation (facade grammar)
-- **Depends on**: TASK-272c (soft: TASK-197, TASK-196b)
+- **Depends on**: – (soft: TASK-197, TASK-196b)
 - **Sections**: ADR 0043; ADR 0039 (open licence assets); Implementation notes of TASK-196a, TASK-196b
 - **Model**: opus
 - **Topic**: Real-scale look
@@ -16,7 +16,7 @@ Towns read as real Polish / Lithuanian towns, not as rows of identical Soviet bl
 
 - Human, 2026-12-16: "cities look like Soviet behemoths, nothing stands out, there are no shops". Idea: collect a few dozen photos per building category and extract a feature list applied to buildings of that category.
 - Today: only 7 style types (`data/buildings/building_styles.tres`: house, farm, barn, apartments, industrial, silo, shed); `commercial` / `retail` / `supermarket` fall into `industrial`, `hotel` / `dormitory` into `apartments`. The importer (`tools/import_map_buildings.py`) reads `building=*` and `man_made` only – `shop=*` / `amenity=*` (often a node inside the building) are lost. No commercial ground floor in `BuildingFacadeLayout`.
-- Variation is deterministic from the OSM id hash (`BuildingStyle.pick`); with TASK-272c the picks are baked at import.
+- Variation is deterministic from the OSM id hash (`BuildingStyle.pick`) (TASK-272c bake withdrawn 2026-12-17: picks stay runtime).
 - Overlap: TASK-197 (landmark templates: church, silo, station, kiosk, petrol station) – this task is about ordinary buildings of each category.
 
 ## Decisions so far
@@ -24,8 +24,8 @@ Towns read as real Polish / Lithuanian towns, not as rows of identical Soviet bl
 - 2026-12-16, human: in scope – (1) new categories + import of `shop` / `amenity`, (2) photo catalogue + feature extraction into distributions, (3) commercial ground floor in the facade grammar (shop windows, sign band, awnings), (4) signs with names / logos.
 - 2026-12-16: a fixed feature schema comes before collecting photos; features must be ones the generator can draw.
 - 2026-12-16: photos are reference material (Mapillary / Wikimedia Commons, CC-BY / CC-BY-SA, ideally the Suwałki region), kept with links and licences in `docs/design/buildings/<category>/`, not game assets.
-- 2026-12-16: an OSM tag (e.g. `shop=bakery`) wins over the hashed pick; picks are deterministic and baked (TASK-272a principle).
-- Placed after TASK-272 (bake), next to TASK-197.
+- 2026-12-16: an OSM tag (e.g. `shop=bakery`) wins over the hashed pick; picks are deterministic (baking withdrawn 2026-12-17, ADR 0044).
+- Placed next to TASK-197 (originally after the TASK-272 bake, withdrawn 2026-12-17).
 
 ## Open questions (for /refine-task)
 
