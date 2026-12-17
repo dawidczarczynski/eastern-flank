@@ -3168,6 +3168,25 @@
     "output": 117433
    }
   },
+  "TASK-196b": {
+   "active_hours": 6.16,
+   "cost": 56.5291,
+   "first": "2026-12-13T10:54:12.456Z",
+   "last": "2026-12-13T17:04:00.016Z",
+   "main_cost": 3.593,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 84784744,
+    "cache_write": 1209886,
+    "input": 902,
+    "output": 278720
+   }
+  },
   "TASK-199a": {
    "active_hours": 0.41,
    "cost": 4.8957,
