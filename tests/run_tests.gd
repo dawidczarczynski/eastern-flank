@@ -102,6 +102,9 @@ static func _reset_globals() -> void:
 	MapScale.reset()
 	LookPreset.reset()
 	DevTunables.reset_all()
+	# A MapView build (BuildingField.setup) leaves its mask active: later files' planners and
+	# GDScript twins would read another test's buildings.
+	BuildingMask.active = null
 
 
 ## least loaded shard (weights: [all, without slow tests] ms per file in

@@ -336,7 +336,15 @@ func build(grid: HexGrid) -> void:
 	_tiles_root.add_child(_edge.build_ground(_terrain_material()))
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
 	_bridge_sites = FeatureRibbons.add_to(
-		_tiles_root, _grid, _ribbon_drape, _terrain_material(), quality, false, _surface.water
+		_tiles_root,
+		_grid,
+		_ribbon_drape,
+		_terrain_material(),
+		quality,
+		false,
+		_surface.water,
+		_road_drape,
+		threads
 	)
 	if bake_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(bake_task)
@@ -909,10 +917,20 @@ func _tile_shape(c: Vector2i, shape: Vector2) -> PackedVector3Array:
 ## close up; the coarse mesh seen from afar can rise above it, so the ribbon shaders pull the
 ## ribbon towards the camera in depth instead of lifting the geometry.
 func _ribbon_drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:
-	# The road ribbons of a cut have millions of points (5.4 M at Suwalki 47:45): on all cores.
+	# Bridges and the hex ribbons (the real roads take _road_drape): large hex maps on all cores.
 	if threads:
 		return OverlayGeometry.drape_threaded(points, _surface.ground_height, lift)
 	return OverlayGeometry.drape_with(points, _surface.ground_height, lift)
+
+
+## The real-road ribbon's points (TASK-266: ~2 M in a town cut) on the near mesh's triangles over
+## the exact ground (LatticeDrape): each near-mesh vertex under a road is queried once, and the
+## ribbon follows the near lattice's triangle split (the exact ground, not the river-carved
+## drawn heights).
+func _road_drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:
+	return LatticeDrape.drape(
+		points, _surface.ground_height, _lattice.origin, TerrainNear.STEP, lift, threads
+	)
 
 
 ## Overlay points follow the drawn mesh (_mesh_ground_height), not TerrainSurface.ground_height:

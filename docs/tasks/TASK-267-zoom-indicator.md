@@ -1,6 +1,6 @@
 # TASK-267: Battle HUD zoom indicator (altimeter tape in metres)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: –
 - **Sections**: docs/design/hud_v3/README.md "08 Zoom indicator" (mockup `docs/design/hud_v3/zoom_indicator.html`, variant A, accepted 2026-12-13)

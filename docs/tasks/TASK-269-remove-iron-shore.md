@@ -1,6 +1,6 @@
 # TASK-269: Remove the Iron Shore scenario and the generated map
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: core, ai, presentation, tools
 - **Depends on**: TASK-268
 - **Sections**: ARCHITECTURE "Scenario" (BattleSetup, ADR 0015)

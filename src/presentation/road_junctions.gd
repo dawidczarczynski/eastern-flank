@@ -46,6 +46,8 @@ const ROOM_SHARE := 0.45
 const FREE_END_SHARE := 0.9
 ## Shortest cut of a minor arm, metres.
 const MIN_CUT_M := 0.5
+## Junction nodes per worker block of `build`.
+const NODE_BLOCK := 512
 
 
 ## `courses`: RoadCurves courses (metres), `info`: per run arrays "half" (carriageway half width m),
@@ -57,7 +59,10 @@ const MIN_CUT_M := 0.5
 ## "half": PackedFloat32Array, "trim": PackedByteArray (1 = the edge from this point to the next
 ## meets an arm's cut: across -half .. +half), "chains": [{"points", "half", "verge"}] outer
 ## edges with a verge, "surface": int, "rank": int (lift rank of the patch)}.
-static func build(courses: Array[PackedVector2Array], info: Dictionary) -> Dictionary:
+## `threads` (TASK-266): the junctions are built in blocks on the WorkerThreadPool.
+static func build(
+	courses: Array[PackedVector2Array], info: Dictionary, threads := false
+) -> Dictionary:
 	var skip: PackedByteArray = info["skip"]
 	var counts := {}
 	for run in courses.size():
@@ -74,13 +79,31 @@ static func build(courses: Array[PackedVector2Array], info: Dictionary) -> Dicti
 		if skip[run] != 0 or course.size() < 2:
 			continue
 		_collect_arms(course, run, counts, nodes)
+	var keys := nodes.keys()
+	keys.sort()
+	# TASK-266: the junctions in blocks on the WorkerThreadPool (a junction writes only its own
+	# arms' cuts, tangents and patches), joined in node order: the same result as one pass.
+	var parts := WorkerBlocks.run(
+		ceili(keys.size() / float(NODE_BLOCK)),
+		func(b: int) -> Array:
+			var cuts := {}
+			var tangents := {}
+			var patches: Array[Dictionary] = []
+			for k in range(b * NODE_BLOCK, mini(keys.size(), (b + 1) * NODE_BLOCK)):
+				_junction(nodes[keys[k]], info, cuts, tangents, patches)
+			return [cuts, tangents, patches],
+		threads,
+		"Road junctions"
+	)
 	var cuts := {}
 	var tangents := {}
 	var patches: Array[Dictionary] = []
-	var keys := nodes.keys()
-	keys.sort()
-	for key: Vector2i in keys:
-		_junction(nodes[key], info, cuts, tangents, patches)
+	for part: Array in parts:
+		var part_cuts: Dictionary = part[0]
+		for run: int in part_cuts:
+			(cuts.get_or_add(run, []) as Array).append_array(part_cuts[run])
+		tangents.merge(part[1])
+		patches.append_array(part[2])
 	return {"cuts": cuts, "tangents": tangents, "patches": patches}
 
 

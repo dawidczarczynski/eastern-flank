@@ -154,7 +154,11 @@ func _ready() -> void:
 	for unit: Unit in state.units.values():
 		model_ids[unit.definition.id] = true
 	UnitModels.request_scripts(model_ids.keys())
+	var map_started := Time.get_ticks_msec()
 	_map_view.build(state.grid)
+	print(
+		"Map build: %d ms; ribbons %s" % [Time.get_ticks_msec() - map_started, FeatureRibbons.stats]
+	)
 	var buildings := _map_view.buildings()
 	var far_shadow := _far_shadow.start_for(
 		_map_view.terrain().lattice,

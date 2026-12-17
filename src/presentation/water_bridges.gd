@@ -6,10 +6,13 @@ extends RefCounted
 ## crosses a reach without one (span = the water along the road + abutments, as BridgeSites).
 ## A fixed deck clearance above the reach's surface is Bridges' job. Pure and static.
 
+## Road tiles of the clearance index per worker block of `_road_sites`.
+const TILE_BLOCK := 64
+
 
 ## Site dictionaries as BridgeSites.find: {position (world XZ), direction (unit, along the road),
-## span_m, water_m, width_m}.
-static func sites(grid: HexGrid, water: WaterTerrain) -> Array[Dictionary]:
+## span_m, water_m, width_m}. `threads`: the road crossings are searched on the WorkerThreadPool.
+static func sites(grid: HexGrid, water: WaterTerrain, threads := false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if water == null:
 		return result
@@ -22,7 +25,7 @@ static func sites(grid: HexGrid, water: WaterTerrain) -> Array[Dictionary]:
 		var site := _data_site(net, crossing, mpu)
 		if not site.is_empty() and not BridgeSites.overlaps(result, site):
 			result.append(site)
-	for site in _road_sites(grid, net, mpu):
+	for site in _road_sites(grid, net, mpu, threads):
 		if not BridgeSites.overlaps(result, site):
 			result.append(site)
 	if real_roads:
@@ -61,8 +64,12 @@ static func _data_site(
 	}
 
 
-## Drawn road centrelines crossing a reach's centre line, steepest crossings first.
-static func _road_sites(grid: HexGrid, net: WaterNetwork, mpu: float) -> Array[Dictionary]:
+## Drawn road centrelines crossing a reach's centre line, steepest crossings first. The road tiles
+## are tested in blocks on the WorkerThreadPool (TASK-266: a town cut has ~0.5 M indexed road
+## segments), joined in tile order: the same sites as one pass.
+static func _road_sites(
+	grid: HexGrid, net: WaterNetwork, mpu: float, threads := false
+) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	if not FeatureRibbonPlanner.has_features(grid):
 		return found
@@ -70,43 +77,19 @@ static func _road_sites(grid: HexGrid, net: WaterNetwork, mpu: float) -> Array[D
 	var roads: Dictionary = index[FeatureRibbonPlanner.Kind.ROAD]
 	var tiles: Array = roads.keys()
 	tiles.sort()
-	for coord: Vector2i in tiles:
-		var pairs: PackedVector2Array = (roads[coord] as Array)[0]
-		for i in pairs.size() / 2:
-			var ra := pairs[2 * i]
-			var rb := pairs[2 * i + 1]
-			if ra == rb:
-				continue
-			var box := Rect2(ra * mpu, Vector2.ZERO).expand(rb * mpu).grow(30.0)
-			var segments := net.segments_in(box)
-			for k in range(0, segments.size(), 2):
-				var reach := net.reaches[segments[k]]
-				var s := segments[k + 1]
-				var wa := reach.points[s] / mpu
-				var wb := reach.points[s + 1] / mpu
-				var hit: Variant = Geometry2D.segment_intersects_segment(ra, rb, wa, wb)
-				if hit == null:
-					continue
-				var at: Vector2 = hit
-				var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), Hex.SIZE)
-				if tile != coord:
-					continue
-				var direction := (rb - ra).normalized()
-				var sin_angle := absf(direction.cross((wb - wa).normalized()))
-				var water_m := lerpf(reach.width[s], reach.width[s + 1], 0.5)
-				(
-					found
-					. append(
-						{
-							"position": at,
-							"direction": direction,
-							"span_m": BridgeSites.span_m(water_m, sin_angle),
-							"water_m": water_m,
-							"width_m": FeatureRibbonPlanner.BRIDGE_WIDTH_M,
-							"sin": sin_angle,
-						}
-					)
-				)
+	var blocks := ceili(tiles.size() / float(TILE_BLOCK))
+	var parts := WorkerBlocks.run(
+		blocks,
+		func(b: int) -> Array[Dictionary]:
+			var part: Array[Dictionary] = []
+			for k in range(b * TILE_BLOCK, mini(tiles.size(), (b + 1) * TILE_BLOCK)):
+				_tile_sites(tiles[k], roads[tiles[k]], net, mpu, part)
+			return part,
+		threads,
+		"Bridge sites"
+	)
+	for part: Array[Dictionary] in parts:
+		found.append_array(part)
 	found.sort_custom(
 		func(a: Dictionary, b: Dictionary) -> bool:
 			if not is_equal_approx(a["sin"], b["sin"]):
@@ -118,3 +101,46 @@ static func _road_sites(grid: HexGrid, net: WaterNetwork, mpu: float) -> Array[D
 	for site in found:
 		site.erase("sin")
 	return found
+
+
+## The crossings of the road segments indexed in tile `coord` (`entry`: the clearance index entry)
+## with the reaches, appended to `found` (only those that lie in the tile itself).
+static func _tile_sites(
+	coord: Vector2i, entry: Array, net: WaterNetwork, mpu: float, found: Array[Dictionary]
+) -> void:
+	var pairs: PackedVector2Array = entry[0]
+	for i in pairs.size() / 2:
+		var ra := pairs[2 * i]
+		var rb := pairs[2 * i + 1]
+		if ra == rb:
+			continue
+		var box := Rect2(ra * mpu, Vector2.ZERO).expand(rb * mpu).grow(30.0)
+		var segments := net.segments_in(box)
+		for k in range(0, segments.size(), 2):
+			var reach := net.reaches[segments[k]]
+			var s := segments[k + 1]
+			var wa := reach.points[s] / mpu
+			var wb := reach.points[s + 1] / mpu
+			var hit: Variant = Geometry2D.segment_intersects_segment(ra, rb, wa, wb)
+			if hit == null:
+				continue
+			var at: Vector2 = hit
+			var tile := Hex.from_world(Vector3(at.x, 0.0, at.y), Hex.SIZE)
+			if tile != coord:
+				continue
+			var direction := (rb - ra).normalized()
+			var sin_angle := absf(direction.cross((wb - wa).normalized()))
+			var water_m := lerpf(reach.width[s], reach.width[s + 1], 0.5)
+			(
+				found
+				. append(
+					{
+						"position": at,
+						"direction": direction,
+						"span_m": BridgeSites.span_m(water_m, sin_angle),
+						"water_m": water_m,
+						"width_m": FeatureRibbonPlanner.BRIDGE_WIDTH_M,
+						"sin": sin_angle,
+					}
+				)
+			)

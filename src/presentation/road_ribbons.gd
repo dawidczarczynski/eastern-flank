@@ -39,6 +39,9 @@ const RANK_BIT := 32
 ## Solid line along each edge besides the class's own centre marking (RoadFurnitureRules).
 const EDGE_LINES_BIT := 256
 const LANES := 3
+## Runs and junction patches per worker block of `mesh`.
+const RUN_BLOCK := 256
+const PATCH_BLOCK := 256
 
 
 ## The mesh arrays being built: members of an object are appended to in place (a Dictionary of
@@ -189,8 +192,11 @@ static func plan(grid: HexGrid) -> Dictionary:
 ## The ribbon mesh arrays (see the class comment): points (world XZ), indices (clockwise from
 ## above), uv, dirs, custom0, custom1 (float, 4 per vertex), lift (world units, per vertex).
 ## `bridge_sites` = Bridges sites ({position, span_m}); bridge runs are left out under them.
-static func mesh(grid: HexGrid, bridge_sites: Array[Dictionary] = []) -> Dictionary:
-	var out := _Mesh.new()
+## `threads` (TASK-266): the strips and patches are built in blocks on the WorkerThreadPool and
+## joined in order – the same arrays as without.
+static func mesh(
+	grid: HexGrid, bridge_sites: Array[Dictionary] = [], threads := false
+) -> Dictionary:
 	var roads := grid.roads()
 	var mpu := MapScale.metres_per_unit
 	var order: Array[int] = []
@@ -206,16 +212,61 @@ static func mesh(grid: HexGrid, bridge_sites: Array[Dictionary] = []) -> Diction
 	var nodes := _nodes(roads, order)
 	var sites := _site_circles(bridge_sites, mpu)
 	var course := courses(grid)
-	var joins := junctions(grid)
-	for i in order:
-		_append_run(out, roads, i, course[i], nodes, sites, joins, mpu)
-	for patch: Dictionary in joins["patches"]:
-		_append_patch(out, patch, mpu)
-	return out.to_dictionary()
+	var joins := junctions(grid, threads)
+	var patches: Array = joins["patches"]
+	# The lazily loaded rules, before any worker reads them.
+	styles()
+	if _furniture == null:
+		_furniture = RoadFurnitureRules.load_default()
+	var run_blocks := ceili(order.size() / float(RUN_BLOCK))
+	var patch_blocks := ceili(patches.size() / float(PATCH_BLOCK))
+	var build_block := func(b: int) -> _Mesh:
+		var part := _Mesh.new()
+		if b < run_blocks:
+			for k in range(b * RUN_BLOCK, mini(order.size(), (b + 1) * RUN_BLOCK)):
+				var i := order[k]
+				_append_run(part, roads, i, course[i], nodes, sites, joins, mpu)
+		else:
+			var p := b - run_blocks
+			for k in range(p * PATCH_BLOCK, mini(patches.size(), (p + 1) * PATCH_BLOCK)):
+				_append_patch(part, patches[k], mpu)
+		return part
+	var parts := WorkerBlocks.run(run_blocks + patch_blocks, build_block, threads, "Road ribbon")
+	return _joined(parts, threads).to_dictionary()
 
 
-## RoadJunctions of the courses (cuts, through-road tangents, patches), metres.
-static func junctions(grid: HexGrid) -> Dictionary:
+## The block meshes `parts` as one, in order (their indices moved past the vertices before them).
+static func _joined(parts: Array, threads: bool) -> _Mesh:
+	var bases := PackedInt32Array()
+	var base := 0
+	for part: _Mesh in parts:
+		bases.append(base)
+		base += part.points.size()
+	var shift := func(b: int) -> bool:
+		var part: _Mesh = parts[b]
+		var by := bases[b]
+		if by != 0:
+			var indices := part.indices
+			for k in indices.size():
+				indices[k] += by
+			part.indices = indices
+		return true
+	WorkerBlocks.run(parts.size(), shift, threads, "Road ribbon indices")
+	var out := _Mesh.new()
+	for part: _Mesh in parts:
+		out.points.append_array(part.points)
+		out.indices.append_array(part.indices)
+		out.uv.append_array(part.uv)
+		out.dirs.append_array(part.dirs)
+		out.custom0.append_array(part.custom0)
+		out.custom1.append_array(part.custom1)
+		out.lift.append_array(part.lift)
+	return out
+
+
+## RoadJunctions of the courses (cuts, through-road tangents, patches), metres; `threads`: built
+## on the WorkerThreadPool (the same result).
+static func junctions(grid: HexGrid, threads := false) -> Dictionary:
 	var roads := grid.roads()
 	var half := PackedFloat32Array()
 	var verge := PackedFloat32Array()
@@ -239,7 +290,7 @@ static func junctions(grid: HexGrid) -> Dictionary:
 		"surface": surface,
 		"skip": skip
 	}
-	return RoadJunctions.build(courses(grid), info)
+	return RoadJunctions.build(courses(grid), info, threads)
 
 
 # --- junction nodes ---
@@ -651,24 +702,41 @@ static func _append_section(
 	mpu: float
 ) -> void:
 	var normal := Vector2(-tangent.y, tangent.x)
+	# Packed arrays are references: appending to these locals appends to `out`'s (and skips the
+	# member lookups and temporary arrays, TASK-266).
+	var points := out.points
+	var uv := out.uv
+	var dirs := out.dirs
+	var custom0 := out.custom0
+	var custom1 := out.custom1
+	var lifts := out.lift
 	for off: float in offsets:
-		out.points.append((centre + normal * off * miter) / mpu)
-		out.uv.append(Vector2(along_m, off))
+		points.append((centre + normal * off * miter) / mpu)
+		uv.append(Vector2(along_m, off))
 		var outward := normal if off > 0.0 else -normal
-		out.dirs.append(outward)
-		out.custom0.append_array(PackedFloat32Array([outward.x, outward.y, grass, end_fade]))
-		out.custom1.append_array(PackedFloat32Array([half, verge, float(code), 0.0]))
-		out.lift.append(lift)
+		dirs.append(outward)
+		custom0.append(outward.x)
+		custom0.append(outward.y)
+		custom0.append(grass)
+		custom0.append(end_fade)
+		custom1.append(half)
+		custom1.append(verge)
+		custom1.append(float(code))
+		custom1.append(0.0)
+		lifts.append(lift)
 
 
 ## Triangle (a, b, c) wound clockwise seen from +Y (XZ, +Z south) whatever its order.
 static func _triangle(
 	points: PackedVector2Array, indices: PackedInt32Array, a: int, b: int, c: int
 ) -> void:
+	indices.append(a)
 	if (points[b] - points[a]).cross(points[c] - points[a]) < 0.0:
-		indices.append_array(PackedInt32Array([a, c, b]))
+		indices.append(c)
+		indices.append(b)
 	else:
-		indices.append_array(PackedInt32Array([a, b, c]))
+		indices.append(b)
+		indices.append(c)
 
 
 # --- junction patches (RoadJunctions) ---
@@ -676,6 +744,8 @@ static func _triangle(
 
 ## One junction patch: a fan of triangles from its centre over its boundary, then a verge band
 ## along each outer chain. CUSTOM1.w = 1 marks junction surface (no wheel paths in the shader).
+## The fan shares its vertices (TASK-266): the centre once, each boundary point once, plus a
+## second vertex where an edge meets an arm's cut (`trim`: across -half .. +half on that edge).
 static func _append_patch(out: _Mesh, patch: Dictionary, mpu: float) -> void:
 	var surface: int = patch["surface"]
 	var rank_value: int = patch["rank"]
@@ -692,14 +762,17 @@ static func _append_patch(out: _Mesh, patch: Dictionary, mpu: float) -> void:
 	var verge := 1.0
 	if not chains.is_empty():
 		verge = (chains[0]["verge"] as PackedFloat32Array)[0]
-	for k in count:
-		var n := (k + 1) % count
-		var a_across := -across[k] if trim[k] == 1 else across[k]
+	if count > 0:
 		var base := out.points.size()
 		_patch_vertex(out, centre, 0.0, centre_half, verge, code, lift, mpu)
-		_patch_vertex(out, pts[k], a_across, halves[k], verge, code, lift, mpu)
-		_patch_vertex(out, pts[n], across[n], halves[n], verge, code, lift, mpu)
-		_triangle(out.points, out.indices, base, base + 1, base + 2)
+		for k in count:
+			_patch_vertex(out, pts[k], across[k], halves[k], verge, code, lift, mpu)
+		for k in count:
+			var a := base + 1 + k
+			if trim[k] == 1:
+				a = out.points.size()
+				_patch_vertex(out, pts[k], -across[k], halves[k], verge, code, lift, mpu)
+			_triangle(out.points, out.indices, base, a, base + 1 + (k + 1) % count)
 	for chain: Dictionary in chains:
 		_append_band(out, chain, code, lift, mpu)
 
@@ -717,8 +790,16 @@ static func _patch_vertex(
 	out.points.append(p / mpu)
 	out.uv.append(Vector2(0.0, across))
 	out.dirs.append(Vector2.ZERO)
-	out.custom0.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 1.0]))
-	out.custom1.append_array(PackedFloat32Array([half, verge, code, 1.0]))
+	var custom0 := out.custom0
+	custom0.append(0.0)
+	custom0.append(0.0)
+	custom0.append(0.0)
+	custom0.append(1.0)
+	var custom1 := out.custom1
+	custom1.append(half)
+	custom1.append(verge)
+	custom1.append(code)
+	custom1.append(1.0)
 	out.lift.append(lift)
 
 
@@ -748,8 +829,16 @@ static func _append_band(
 			out.points.append(p / mpu)
 			out.uv.append(Vector2(0.0, h + v * side))
 			out.dirs.append(outward)
-			out.custom0.append_array(PackedFloat32Array([outward.x, outward.y, 0.0, 1.0]))
-			out.custom1.append_array(PackedFloat32Array([h, v, code, 1.0]))
+			var custom0 := out.custom0
+			custom0.append(outward.x)
+			custom0.append(outward.y)
+			custom0.append(0.0)
+			custom0.append(1.0)
+			var custom1 := out.custom1
+			custom1.append(h)
+			custom1.append(v)
+			custom1.append(code)
+			custom1.append(1.0)
 			out.lift.append(lift)
 	for s in count - 1:
 		var a := base + 2 * s

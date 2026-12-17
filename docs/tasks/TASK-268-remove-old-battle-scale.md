@@ -1,6 +1,6 @@
 # TASK-268: Remove the old battle scale (real scale only)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation, tools
 - **Depends on**: –
 - **Sections**: ADR 0021 (real scale), ADR 0026 / 0033 (real-scale vegetation)

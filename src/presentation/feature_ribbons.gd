@@ -20,6 +20,11 @@ const RIVER_FLOW_SPEED_M := 0.4
 ## Draw order: the river (transparent) below the road ribbon.
 const RIVER_RENDER_PRIORITY := -1
 
+## Milliseconds of the last `add_to` per step (TASK-266 load-time breakdown): "sites",
+## "road_plan", "road_drape", "road_mesh" (real roads), "roads", "rivers", "water", "bridges";
+## and "road_points".
+static var stats: Dictionary = {}
+
 
 ## Adds the road and river ribbons and the bridges of `grid` to `parent` (nothing on maps without
 ## links); `quality` is GraphicsQuality.features (river_flow, shadows).
@@ -30,6 +35,9 @@ const RIVER_RENDER_PRIORITY := -1
 ## and the bridges come from the
 ## water data and the roads that cross it (WaterBridges). Returns the bridge sites (the road
 ## furniture keeps clear of the decks, TASK-218a).
+## TASK-266: `road_drape` (default `drape`) drapes the real-road ribbon, whose millions of points
+## MapView lays on the near mesh's lattice (LatticeDrape) instead of querying each one; `threads`
+## builds that ribbon and the bridge sites in blocks on the WorkerThreadPool (the same result).
 static func add_to(
 	parent: Node3D,
 	grid: HexGrid,
@@ -37,25 +45,69 @@ static func add_to(
 	ground: ShaderMaterial,
 	quality: Dictionary,
 	crest := true,
-	water: WaterTerrain = null
+	water: WaterTerrain = null,
+	road_drape := Callable(),
+	threads := false
 ) -> Array[Dictionary]:
+	stats = {}
+	var started := Time.get_ticks_usec()
 	var sites := (
-		WaterBridges.sites(grid, water) if water != null else FeatureRibbonPlanner.bridges(grid)
+		WaterBridges.sites(grid, water, threads)
+		if water != null
+		else FeatureRibbonPlanner.bridges(grid)
 	)
+	started = _lap("sites", started)
 	for kind: FeatureRibbonPlanner.Kind in FeatureRibbonPlanner.Kind.values():
 		if water != null and kind == FeatureRibbonPlanner.Kind.RIVER:
 			continue
-		var ribbon := build(
-			grid, kind, drape, ground, quality.get("river_flow", true), crest, sites
-		)
+		var ribbon: MeshInstance3D = null
+		if kind == FeatureRibbonPlanner.Kind.ROAD and RoadRibbons.active(grid):
+			var data := real_road_arrays(
+				grid, road_drape if road_drape.is_valid() else drape, sites, threads
+			)
+			ribbon = _real_roads_node(data, ground)
+		else:
+			ribbon = build(grid, kind, drape, ground, quality.get("river_flow", true), crest, sites)
 		if ribbon != null:
 			parent.add_child(ribbon)
+		started = _lap("roads" if kind == FeatureRibbonPlanner.Kind.ROAD else "rivers", started)
 	if water != null:
 		parent.add_child(WaterSurfaces.build(water, quality))
+		started = _lap("water", started)
 	var bridges := Bridges.build(sites, drape, quality.get("shadows", true))
 	if bridges != null:
 		parent.add_child(bridges)
+	_lap("bridges", started)
 	return sites
+
+
+## RoadRibbons.mesh of `grid` (`threads`: in blocks on the WorkerThreadPool) with its points draped
+## by `drape` and each vertex's class lift added, as "vertices" (absent without points); the
+## plan and drape times in `stats`.
+static func real_road_arrays(
+	grid: HexGrid, drape: Callable, bridge_sites: Array[Dictionary], threads := false
+) -> Dictionary:
+	var started := Time.get_ticks_usec()
+	var data := RoadRibbons.mesh(grid, bridge_sites, threads)
+	var points: PackedVector2Array = data["points"]
+	started = _lap("road_plan", started)
+	stats["road_points"] = points.size()
+	if points.is_empty():
+		return data
+	var vertices: PackedVector3Array = drape.call(points, 0.0)
+	var lifts: PackedFloat32Array = data["lift"]
+	for i in vertices.size():
+		vertices[i].y += lifts[i]
+	data["vertices"] = vertices
+	_lap("road_drape", started)
+	return data
+
+
+## Records the milliseconds since `started` under `key` in `stats`; returns now.
+static func _lap(key: String, started: int) -> int:
+	var now := Time.get_ticks_usec()
+	stats[key] = (now - started) / 1000.0
+	return now
 
 
 ## The ribbon of `kind` as one flat mesh; `drape` is Callable(points: PackedVector2Array,
@@ -142,17 +194,18 @@ static func build(
 static func _build_real_roads(
 	grid: HexGrid, drape: Callable, ground: ShaderMaterial, bridge_sites: Array[Dictionary]
 ) -> MeshInstance3D:
-	var data := RoadRibbons.mesh(grid, bridge_sites)
-	var points: PackedVector2Array = data["points"]
-	if points.is_empty():
+	return _real_roads_node(real_road_arrays(grid, drape, bridge_sites), ground)
+
+
+## The `Roads` node of RoadRibbons.mesh arrays `data` with their draped "vertices".
+static func _real_roads_node(data: Dictionary, ground: ShaderMaterial) -> MeshInstance3D:
+	if not data.has("vertices"):
 		return null
-	var vertices: PackedVector3Array = drape.call(points, 0.0)
-	var lifts: PackedFloat32Array = data["lift"]
+	var started := Time.get_ticks_usec()
+	var vertices: PackedVector3Array = data["vertices"]
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
 	normals.fill(Vector3.UP)
-	for i in vertices.size():
-		vertices[i].y += lifts[i]
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -175,6 +228,7 @@ static func _build_real_roads(
 	instance.name = "Roads"
 	instance.mesh = mesh
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lap("road_mesh", started)
 	return instance
 
 
