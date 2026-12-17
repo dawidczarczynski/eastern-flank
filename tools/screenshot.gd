@@ -114,6 +114,8 @@ func _initialize() -> void:
 		or scene_path == TERRAIN_VIEW_SCENE_PATH
 	)
 	_is_staff_map = scene_path == STAFF_MAP_SCENE_PATH
+	# The load timeline (TASK-275a) starts here, as SceneLoader starts it in the game.
+	LoadTimeline.start().begin(LoadTimeline.SCENE_LOAD)
 	var scene: PackedScene = load(scene_path)
 	if scene == null:
 		_fail("could not load %s" % scene_path, 1)
@@ -654,7 +656,9 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_SCENE=buildings renders the building sample sheet (TASK-194b: 12 labelled masses on a
 ## ground plate, one fixed camera; SCREENSHOT_SHEET_CLOSE=<0-11> a close-up of one of them).
 ## SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN=<col>:<row> renders the devtools terrain
-## viewer at that operational hex; SCREENSHOT_SCENE=staff_map SCREENSHOT_TERRAIN=1 its picker.
+## viewer at that operational hex (`town`: the contact battle cut at Suwalki town, TASK-275a);
+## SCREENSHOT_SCENE=staff_map SCREENSHOT_TERRAIN=1 its picker. Every battle-scene run prints the
+## `Load timeline:` line (LOAD_TIMELINE_BLOCK=1 adds the per-stage table; tools/load_time.sh).
 ## SCREENSHOT_SCENE=menu SCREENSHOT_MENU_PAGE=<page> opens that menu page (devtools: a debug menu).
 ## SCREENSHOT_SCENE=<battle|menu|catalog|staff_map> renders another scene (default battle);
 ## SCREENSHOT_LOCALE=<pl|en> switches the language first.
@@ -766,6 +770,8 @@ func _apply_battle_start() -> String:
 	var terrain := OS.get_environment("SCREENSHOT_TERRAIN")
 	if terrain != "" and _is_staff_map:
 		_battle.set("terrain_viewer", true)  # the bare map of the terrain viewer's picker
+	elif terrain == "town" and _battle is TerrainViewController:
+		_battle.set("setup", _town_terrain_setup())
 	elif terrain != "" and _battle is TerrainViewController:
 		var parts := terrain.split(":")
 		if parts.size() != 2:
@@ -779,6 +785,17 @@ func _apply_battle_start() -> String:
 			return "invalid SCREENSHOT_CONTACT '%s' (<col>:<row>:<col>:<row>)" % contact
 		_battle.set("setup", setup)
 	return ""
+
+
+## SCREENSHOT_TERRAIN=town (terrain viewer, TASK-275a): the cut of the default contact battle at
+## Suwalki town (the frame suite's `suwalki_town` group) as the viewer draws it: no companies, no
+## objectives.
+func _town_terrain_setup() -> BattleSetup:
+	var setup := Scenario.contact_battle_setup(TerrainViewSetup.SEED)
+	setup.companies.clear()
+	setup.objectives = BattleObjectives.new()
+	setup.operation_name = "Terrain Suwalki town"
+	return setup
 
 
 ## SCREENSHOT_CONTACT=<col>:<row>:<col>:<row> (battle scene, TASK-094b): the contact battle of

@@ -259,6 +259,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `LandCoverForestMaskSource` – The ForestMaskSource of a map with a land-cover raster (TASK-108g, ADR 0028; replaces the (`land_cover_forest_mask_source.gd`)
 - `LatticeDrape` – Drapes many points onto a height function sampled on a regular lattice (TASK-266): every… (`lattice_drape.gd`)
 - `LeafTexture` – Procedural alpha cards for the real-size tree crowns (TASK-060, TASK-135: a card is metres (`leaf_texture.gd`)
+- `LoadTimeline` – Where the load of a battle scene goes (TASK-275a): nested stages with their start, durati… (`load_timeline.gd`)
 - `Locomotion` – Pure math for unit locomotion (TASK-025): marching bob and leg swing of infantry, wheel s… (`locomotion.gd`)
 - `LookPreset` – Colour look of the battlefield (TASK-071): ground tints, tree leaf colours, species mix, (`look_preset.gd`)
 - `MapBackdrop` – The non-playable scenery ring around MapView's playable mesh (TASK-052, TASK-204): the gr… (`map_backdrop.gd`)

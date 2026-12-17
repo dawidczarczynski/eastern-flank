@@ -8,14 +8,21 @@ extends RefCounted
 
 var _id := -1
 var _result: Variant = null
+var _description := ""
+## Worker start / end of the work (usec ticks): a worker stage of the load timeline (TASK-275a).
+var _span: Array[int] = [0, 0]
 
 
 static func start(work: Callable, threaded := true, description := "Load job") -> WorkerJob:
 	var job := WorkerJob.new()
+	job._description = description
 	if threaded:
-		job._id = WorkerThreadPool.add_task(
-			func() -> void: job._result = work.call(), true, description
-		)
+		var span := job._span
+		var run := func() -> void:
+			span[0] = Time.get_ticks_usec()
+			job._result = work.call()
+			span[1] = Time.get_ticks_usec()
+		job._id = WorkerThreadPool.add_task(run, true, description)
 	else:
 		job._result = work.call()
 	return job
@@ -27,6 +34,7 @@ func wait() -> void:
 	if _id >= 0:
 		WorkerThreadPool.wait_for_task_completion(_id)
 		_id = -1
+		LoadTimeline.span(_description, _span[0], _span[1], LoadTimeline.Lane.WORKER)
 
 
 ## Waits for the work (the first call) and returns its result.

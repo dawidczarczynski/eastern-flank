@@ -121,12 +121,17 @@ func _ready() -> void:
 	# A simulation scenario (contact_battle) only when set by a tool (the frame suite's town view).
 	if setup == null and scenario_name not in Scenario.NAMES + Scenario.SIMULATION_NAMES:
 		scenario_name = BattleOptions.chosen(OS.get_cmdline_user_args())
+	var timeline := _start_timeline()
+	LoadTimeline.stage("initial_state")
 	var state := _initial_state()
+	LoadTimeline.done("initial_state")
 	if state == null:
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
+	timeline.title = state.operation_name
 	# The loading screen must actually be presented before the heavy build below blocks the loop:
 	# process_frame fires before the first draw, so wait for a frame to finish drawing.
+	LoadTimeline.stage("loading_screen")
 	var loading := LoadingScreen.new()
 	loading.set_operation(state.operation_name)
 	loading.set_status("BUILDING THE BATTLEFIELD")
@@ -134,6 +139,8 @@ func _ready() -> void:
 	loading.set_progress(LoadingScreen.SCENE_LOAD_SHARE)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	LoadTimeline.done("loading_screen")
+	LoadTimeline.stage("simulation_and_hud")
 	_sim = GameSimulation.new(state)
 	_sim.event_emitted.connect(_on_event)
 	_sim.command_rejected.connect(_on_command_rejected)
@@ -144,21 +151,20 @@ func _ready() -> void:
 	loading.set_progress(LOAD_AFTER_HUD)
 	loading.set_status("BUILDING THE TERRAIN")
 	await _next_frame()
-	_map_view.land_cover = BattleCover.for_battle(setup, scenario_name, MAP_SEED, state.grid)
-	RiverWidths.apply(state.grid, _map_view.land_cover)
-	_map_view.satellite = BattleCover.colour_for_battle(setup, scenario_name, MAP_SEED)
-	_map_view.theatre = BattleCover.theatre_for_battle(setup, scenario_name, MAP_SEED)
-	_map_view.real_parcels = BattleCover.parcels_for_battle(setup, scenario_name, MAP_SEED)
-	_map_view.tree_features = BattleCover.tree_features_for_battle(setup, scenario_name, MAP_SEED)
+	LoadTimeline.done("simulation_and_hud")
+	_load_cover(state)
 	var model_ids: Dictionary = {}
 	for unit: Unit in state.units.values():
 		model_ids[unit.definition.id] = true
 	UnitModels.request_scripts(model_ids.keys())
 	var map_started := Time.get_ticks_msec()
+	LoadTimeline.stage("map_build")
 	_map_view.build(state.grid)
+	LoadTimeline.done("map_build")
 	print(
 		"Map build: %d ms; ribbons %s" % [Time.get_ticks_msec() - map_started, FeatureRibbons.stats]
 	)
+	LoadTimeline.stage("far_shadow")
 	var buildings := _map_view.buildings()
 	var far_shadow := _far_shadow.start_for(
 		_map_view.terrain().lattice,
@@ -176,6 +182,8 @@ func _ready() -> void:
 	await _next_frame()
 	if far_shadow:
 		await _finish_far_shadow()
+	LoadTimeline.done("far_shadow")
+	LoadTimeline.stage("scene_setup")
 	_objective_markers.name = "ObjectiveMarkers"
 	add_child(_objective_markers)
 	_objective_markers.build(state, _map_view.hex_size, _map_view.mesh_height_at, _hud_root)
@@ -197,24 +205,35 @@ func _ready() -> void:
 	_camera_rig.clicked.connect(_on_camera_clicked)
 	# The chunks plan on worker threads: start them first, so the unit views (main thread only) are
 	# built while the workers plan.
+	LoadTimeline.done("scene_setup")
+	# The chunk prebuild runs beside the unit views; its own stage starts and ends in the coroutine.
+	LoadTimeline.stage("chunk_prebuild")
 	_prebuild_done = false
 	_prebuild_chunks.call(loading)  # a coroutine: runs on in the background, sets _prebuild_done
 	loading.set_status("DEPLOYING UNITS")
+	LoadTimeline.stage("unit_views")
 	for unit: Unit in state.units.values():
 		_create_unit_view(unit)
 	await _next_frame()
 	_prerender_portraits(state)
 	await _next_frame()
+	LoadTimeline.done("unit_views")
 	loading.set_status("PLACING FORESTS FIELDS AND BUILDINGS")
 	while not _prebuild_done:
 		await _next_frame()
+	LoadTimeline.done("chunk_prebuild")
+	LoadTimeline.stage("terrain_macro", LoadTimeline.Gate.DEFERRABLE)
 	await _finish_terrain_macro()
+	LoadTimeline.done("terrain_macro")
 	loading.set_progress(LOAD_AFTER_CHUNKS)
 	loading.set_status("WARMING UP THE RENDERER")
+	LoadTimeline.stage("warm_up")
 	await _warm_up(loading)
+	LoadTimeline.done("warm_up")
 	_refresh_hud()
 	_refresh_selection_ui()
 	loading.finish()
+	_finish_timeline(timeline)
 	is_built = true
 	_update_zoom_indicator()
 	if campaign:
@@ -235,6 +254,48 @@ func _place_briefing() -> void:
 	_briefing.reset_size()
 	var screen := get_viewport().get_visible_rect().size
 	_briefing.position = ((screen - _briefing.size) / 2.0).floor()
+
+
+## The load timeline of this scene (TASK-275a): continues the one SceneLoader / a tool started
+## when the scene load is still open in it (that stage ends here), else starts a new one now.
+func _start_timeline() -> LoadTimeline:
+	var timeline := LoadTimeline.active
+	if timeline != null and timeline.is_open(LoadTimeline.SCENE_LOAD):
+		timeline.end(LoadTimeline.SCENE_LOAD)
+		return timeline
+	return LoadTimeline.start()
+
+
+## The loading screen is gone ("scene built"): the timeline ends and prints its line (and with
+## LOAD_TIMELINE_BLOCK=1 the per-stage table).
+func _finish_timeline(timeline: LoadTimeline) -> void:
+	timeline.finish()
+	print(timeline.line())
+	if OS.get_environment("LOAD_TIMELINE_BLOCK") == "1":
+		print(timeline.block())
+
+
+## The land cover, colour, theatre margin, parcels and tree features of the battle (MapView
+## reads them in build), each a stage of the load timeline.
+func _load_cover(state: GameState) -> void:
+	LoadTimeline.stage("cover")
+	LoadTimeline.stage("land_cover")
+	_map_view.land_cover = BattleCover.for_battle(setup, scenario_name, MAP_SEED, state.grid)
+	RiverWidths.apply(state.grid, _map_view.land_cover)
+	LoadTimeline.done("land_cover")
+	LoadTimeline.stage("colour")
+	_map_view.satellite = BattleCover.colour_for_battle(setup, scenario_name, MAP_SEED)
+	LoadTimeline.done("colour")
+	LoadTimeline.stage("theatre")
+	_map_view.theatre = BattleCover.theatre_for_battle(setup, scenario_name, MAP_SEED)
+	LoadTimeline.done("theatre")
+	LoadTimeline.stage("parcels")
+	_map_view.real_parcels = BattleCover.parcels_for_battle(setup, scenario_name, MAP_SEED)
+	LoadTimeline.done("parcels")
+	LoadTimeline.stage("tree_features")
+	_map_view.tree_features = BattleCover.tree_features_for_battle(setup, scenario_name, MAP_SEED)
+	LoadTimeline.done("tree_features")
+	LoadTimeline.done("cover")
 
 
 ## The battle to play: Scenario.from_setup of `setup` when set (scenario_name is then ""), else
@@ -314,19 +375,53 @@ func _prebuild_chunks(loading: LoadingScreen) -> void:
 	chunks.budget_usec = PREBUILD_CHUNK_BUDGET_USEC
 	chunks.loading = true
 	var started := Time.get_ticks_msec()
+	var first_usec := Time.get_ticks_usec()
+	var process_usec := 0  # main thread inside ChunkManager.process
+	var frames := 0
+	var wait_usec := 0  # main thread waiting for drawn frames (the workers plan meanwhile)
 	var most := 1  # the most jobs seen waiting: the scan may add more, so the total grows
 	while not chunks.is_settled():
+		var step := Time.get_ticks_usec()
 		chunks.process()
+		process_usec += Time.get_ticks_usec() - step
 		most = maxi(most, chunks.remaining())
 		var done := 1.0 - float(chunks.remaining()) / most
 		loading.set_progress(lerpf(LOAD_AFTER_MAP, LOAD_AFTER_CHUNKS, done))
+		var waited := Time.get_ticks_usec()
 		await _next_frame()
+		wait_usec += Time.get_ticks_usec() - waited
+		frames += 1
 		if not is_inside_tree():
 			return  # the scene was left mid-load (this coroutine runs un-awaited)
 	chunks.loading = false
 	chunks.budget_usec = budget
 	print("Chunk prebuild: %d ms; per layer %s" % [Time.get_ticks_msec() - started, chunks.stats()])
+	_record_prebuild(chunks.stats(), first_usec, process_usec, [frames, wait_usec])
 	_prebuild_done = true
+
+
+## The chunk prebuild in the load timeline (TASK-275a), under the open "chunk_prebuild" stage:
+## the main thread's summed ChunkManager.process time with each layer's main-thread prepare and
+## build inside it, the drawn frames it waited for (`frames` = [count, usec]: loading screen
+## frames while the workers plan; other coroutines of the scene run in them too) and each
+## layer's summed worker plan time.
+func _record_prebuild(stats: Dictionary, from: int, process_usec: int, frames: Array) -> void:
+	var timeline := LoadTimeline.active
+	if timeline == null:
+		return
+	var main := timeline.record("chunk_process (main)", from, from + process_usec)
+	for id: StringName in stats:
+		var layer: Dictionary = stats[id]
+		for key: String in ["prepare_ms", "build_ms"]:
+			var usec := int(float(layer.get(key, 0.0)) * 1000.0)
+			if usec >= 1000:
+				timeline.record_in(main, "%s %s" % [key.trim_suffix("_ms"), id], from, from + usec)
+	for id: StringName in stats:
+		var plan := int(float(stats[id]["plan_ms"]) * 1000.0)
+		if plan >= 1000:
+			timeline.record("plan %s" % id, from, from + plan, LoadTimeline.Lane.WORKER)
+	var wait := int(frames[1])
+	timeline.record("frame waits (%d frames)" % frames[0], from, from + wait)
 
 
 ## The first frames of the finished scene are slow (shader pipelines, texture uploads). They are

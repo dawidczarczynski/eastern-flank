@@ -472,13 +472,18 @@ static func _register(tiles: Dictionary, a: Vector2, b: Vector2, half: float, wa
 	var mid := (a + b) * 0.5
 	var coord := Hex.from_world(Vector3(mid.x, 0.0, mid.y), Hex.SIZE)
 	for t: Vector2i in [coord] + Hex.neighbors(coord):
-		# Packed arrays are values: modify copies and store them back.
+		# Packed arrays are values: take them out, append and store them back. The entry's slots
+		# are emptied first, so the append grows the only reference in place instead of copying
+		# the whole array (quadratic in a tile's segments: 4.7 s at Suwalki 47:45, TASK-275a).
 		var entry: Array = tiles.get_or_add(
 			t, [PackedVector2Array(), PackedFloat32Array(), PackedFloat32Array()]
 		)
 		var pairs: PackedVector2Array = entry[0]
 		var halves: PackedFloat32Array = entry[1]
 		var waters: PackedFloat32Array = entry[2]
+		entry[0] = null
+		entry[1] = null
+		entry[2] = null
 		pairs.append(a)
 		pairs.append(b)
 		halves.append(half)

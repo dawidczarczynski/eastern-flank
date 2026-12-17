@@ -115,6 +115,10 @@ var ring_stats: Dictionary = {}
 ## Chunk plans and the coarse terrain run on the worker threads; off: on the caller's thread,
 ## same result.
 var threads := true
+## The crop catalog, held for the whole build (TASK-275a): every CropCatalog.load_default() of the
+## build is then a cache hit. A main-thread load() while the worker pool is busy with the build's
+## jobs waited up to 5 s for a worker.
+var _crop_catalog: CropCatalog
 var _look: CoverLook
 var _grid: HexGrid
 var _surface: TerrainSurface
@@ -234,6 +238,7 @@ func _process(_delta: float) -> void:
 
 
 func build(grid: HexGrid) -> void:
+	LoadTimeline.stage("reset")
 	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
 	FarSunShadow.register_off()
@@ -258,6 +263,9 @@ func build(grid: HexGrid) -> void:
 	var playable := CameraMath.map_bounds(centers, hex_size)
 	var rect := playable.grow(EXTENT)
 	ring_stats = {}
+	LoadTimeline.done("reset")
+	LoadTimeline.stage("start_jobs")
+	_crop_catalog = CropCatalog.load_default()  # before the jobs below fill the worker pool
 	# TASK-204: the land beyond the map (the theatre layer's land cover, colour and DEM) is made on
 	# a worker while the main thread shapes the water; joined before anything reads the look. A
 	# rebuild continues the rasters it was given, not the ones it made last time.
@@ -274,24 +282,38 @@ func build(grid: HexGrid) -> void:
 	# Packs the ground textures on worker threads while the mesh is built.
 	TerrainTextures.request(TerrainGround.texture_size(quality))
 	_ground_material = null
+	LoadTimeline.done("start_jobs")
 	# The planners read the surface, rivers and ribbon index from worker threads: fill the caches.
 	var shaped := Time.get_ticks_usec()
+	LoadTimeline.stage("water_terrain")
 	var water := WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
+	# The ground's water field is stamped on two worker threads meanwhile; the ground material
+	# (TerrainGround.set_water) joins it (TASK-275a).
+	WaterField.prepare(water)
+	LoadTimeline.done("water_terrain")
+	LoadTimeline.stage("ribbon_clearance")
 	FeatureRibbonPlanner.is_clear(_grid, 0.0, 0.0)
+	LoadTimeline.done("ribbon_clearance")
 	ring_stats["water"] = (Time.get_ticks_usec() - shaped) / 1000.0
+	LoadTimeline.stage("surface")
 	_surface = TerrainSurface.new(grid)
+	LoadTimeline.done("surface")
 	if ring_job != null:
 		var started := Time.get_ticks_usec()
+		LoadTimeline.stage("theatre_wait")
 		var made: Dictionary = ring_job.result()
+		LoadTimeline.done("theatre_wait")
 		ring_stats["theatre_wait"] = (Time.get_ticks_usec() - started) / 1000.0
 		_given = [made["cover"], inner_cover, made["colour"], inner_colour]
 		land_cover = made["cover"]
 		satellite = made["colour"]
 		if made["surface"] != null:
 			_surface = made["surface"]
+	LoadTimeline.stage("surface_prime")
 	_look = CoverLook.make(land_cover)
 	_surface.prime()
 	_surface.water = water
+	LoadTimeline.done("surface_prime")
 	# Farmland parcels (TASK-108f) over the mesh and the near backdrop; null without fields. Baked
 	# on a worker thread while the terrain and the backdrop are built (it reads the grid only).
 	_parcels = null
@@ -299,28 +321,42 @@ func build(grid: HexGrid) -> void:
 	var baked: Array = [null]
 	var real := real_parcels
 	var look := _look
+	var bake_span: Array[int] = [0, 0]  # worker start / end (usec ticks; an Array: shared)
 	var bake := func() -> void:
+		bake_span[0] = Time.get_ticks_usec()
 		var mpp := FieldParcels.DEFAULT_METRES_PER_PIXEL
 		baked[0] = FieldParcels.bake(grid, hex_size, bake_rect, mpp, {}, look, real)
+		bake_span[1] = Time.get_ticks_usec()
 	var bake_task := -1
 	if threads:
 		bake_task = WorkerThreadPool.add_task(bake, true, "Farmland parcels")
 	else:
 		bake.call()
+	LoadTimeline.stage("lattice")
 	_lattice = TerrainLattice.new(rect, _surface)
+	LoadTimeline.done("lattice")
 	var band := MapBackdrop.forest_band(_lattice.rect(), quality)
+	LoadTimeline.stage("vegetation_prepare")
 	_damage = DamageField.replace(_damage, _lattice.rect())  # TASK-238, keeps the stamps
 	_vegetation.set_damage(_damage)
 	_vegetation.prepare(grid, _lattice, _look, threads, band)
+	LoadTimeline.done("vegetation_prepare")
 	_mesh_origin = _lattice.origin
 	_mesh_step = Vector2.ONE * TerrainLattice.STEP
 	_mesh_cells = _lattice.cells
+	LoadTimeline.stage("terrain_chunks")
 	_terrain = TerrainChunks.new(grid, hex_size, _lattice, _terrain_material(), _look)
 	_tiles_root.add_child(_terrain.coarse_root)
 	_tiles_root.add_child(_terrain.fine_root)
+	LoadTimeline.done("terrain_chunks")
+	LoadTimeline.stage("terrain_coarse")
 	_terrain.build_all_coarse(threads)
 	_chunks.register(_terrain.chunk_layer())
+	LoadTimeline.done("terrain_coarse")
+	LoadTimeline.stage("terrain_macro_attach")
 	_macro = TerrainMacro.attach(_terrain, _terrain_material(), quality, _chunks, _tiles_root)
+	LoadTimeline.done("terrain_macro_attach")
+	LoadTimeline.stage("terrain_near")
 	_near = null
 	if quality.get("terrain_lod", true):
 		_near = TerrainNear.new(_terrain, _surface)
@@ -328,13 +364,19 @@ func build(grid: HexGrid) -> void:
 		_chunks.register(_near.chunk_layer())
 		_near_on = TerrainNear.wanted(_camera_distance, false)
 		_chunks.set_enabled(TerrainNear.LAYER, _near_on)
+	LoadTimeline.done("terrain_near")
+	LoadTimeline.stage("buildings")
 	_build_buildings(buildings_job)
+	LoadTimeline.done("buildings")
 	var started := Time.get_ticks_usec()
+	LoadTimeline.stage("backdrop")
 	_edge = MapBackdrop.new(grid, hex_size, _lattice, _surface, _look, threads)
 	_backdrop = _edge.mesh
 	_backdrop_types = _edge.types
 	_tiles_root.add_child(_edge.build_ground(_terrain_material()))
+	LoadTimeline.done("backdrop")
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
+	LoadTimeline.stage("ribbons")
 	_bridge_sites = FeatureRibbons.add_to(
 		_tiles_root,
 		_grid,
@@ -346,11 +388,18 @@ func build(grid: HexGrid) -> void:
 		_road_drape,
 		threads
 	)
+	LoadTimeline.done("ribbons")
+	LoadTimeline.stage("parcels_wait")
 	if bake_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(bake_task)
+	LoadTimeline.done("parcels_wait")
+	LoadTimeline.span("parcel_bake", bake_span[0], bake_span[1], LoadTimeline.Lane.WORKER)
+	LoadTimeline.stage("parcels_apply")
 	_parcels = baked[0]
 	_vegetation.clip_parcels(_parcels, _terrain_material())
 	TerrainGround.set_parcels(_terrain_material(), _parcels, quality)
+	LoadTimeline.done("parcels_apply")
+	LoadTimeline.stage("vegetation")
 	_trees.clear()
 	_foliage = null
 	if quality.get("foliage", true):
@@ -370,13 +419,18 @@ func build(grid: HexGrid) -> void:
 			started = Time.get_ticks_usec()
 			ground = ForestGround.extended(_lattice, _backdrop.mesh_height_at, band, threads)
 			ring_stats["forest_ground"] = (Time.get_ticks_usec() - started) / 1000.0
+			LoadTimeline.span("forest_ground", started, Time.get_ticks_usec())
 		# The tree lines (TASK-253b): hedges, OSM rows and roadside lines, cut once.
+		LoadTimeline.stage("tree_lines")
 		ring_stats["tree_lines"] = _vegetation.build_lines(
 			grid, _surface, SCATTER_SEED, _lattice, _parcels, _look, tree_features, threads
 		)
+		LoadTimeline.done("tree_lines")
+		LoadTimeline.stage("forest")
 		var shell := _vegetation.build_forest(
 			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)
+		LoadTimeline.done("forest")
 		if shell != null:
 			SatelliteColour.apply(shell.mesh.surface_get_material(0) as ShaderMaterial, satellite)
 			_tiles_root.add_child(shell)
@@ -384,13 +438,22 @@ func build(grid: HexGrid) -> void:
 			started = Time.get_ticks_usec()
 			var ring_shell := _edge.build_shell(shell, satellite, _vegetation.forest)
 			ring_stats["ring_shell"] = (Time.get_ticks_usec() - started) / 1000.0
+			LoadTimeline.span("ring_shell", started, Time.get_ticks_usec())
 			if ring_shell != null:
 				_tiles_root.add_child(ring_shell)
 		WaterSurfaces.bind_forest_of(_tiles_root, _vegetation.forest.fill(), quality)
+	LoadTimeline.done("vegetation")
+	LoadTimeline.stage("water_plane")
 	_tiles_root.add_child(WaterPlane.build(rect, DETAIL_SIZE))
 	Wind.setup(quality.get("wind", true))
+	LoadTimeline.done("water_plane")
+	LoadTimeline.stage("grass")
 	_vegetation.build_grass(SCATTER_SEED, _parcels, satellite)
+	LoadTimeline.done("grass")
+	LoadTimeline.stage("crops")
 	_vegetation.build_crops(SCATTER_SEED, _parcels, _terrain_material())
+	LoadTimeline.done("crops")
+	LoadTimeline.stage("grid_and_furniture")
 	_grid_lines = _build_grid_lines()
 	_tiles_root.add_child(_grid_lines)
 	_chunks.register(
@@ -405,6 +468,7 @@ func build(grid: HexGrid) -> void:
 	)
 	_build_road_furniture()
 	_update_grid()
+	LoadTimeline.done("grid_and_furniture")
 
 
 ## The real buildings of the real scale (TASK-195a): three chunk layers (BuildingField).
@@ -639,12 +703,22 @@ static func _splat(type: int, normal_y: float, v: Vector3, noise: Vector2) -> Pa
 ## The ground material shared by the playable terrain and the backdrop (TerrainGround).
 func _terrain_material() -> ShaderMaterial:
 	if _ground_material == null:
+		LoadTimeline.stage("ground_material")
+		LoadTimeline.stage("material")
 		_ground_material = TerrainGround.material(quality)
+		LoadTimeline.done("material")
+		LoadTimeline.stage("set_parcels")
 		TerrainGround.set_parcels(_ground_material, _parcels, quality)
+		LoadTimeline.done("set_parcels")
+		LoadTimeline.stage("satellite")
 		SatelliteColour.apply(_ground_material, satellite)
+		LoadTimeline.done("satellite")
 		TerrainGround.set_grass_tone(_ground_material)
+		LoadTimeline.stage("set_water")
 		TerrainGround.set_water(_ground_material, _surface.water)
+		LoadTimeline.done("set_water")
 		TerrainGround.set_cheap_ground(_ground_material, quality)
+		LoadTimeline.done("ground_material")
 	return _ground_material
 
 

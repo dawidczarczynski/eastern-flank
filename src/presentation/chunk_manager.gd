@@ -83,6 +83,7 @@ var _plan_cost: Array[float] = []
 ## Totals per layer (usec): plan time (worker or main thread) and build time (main thread).
 var _plan_usec: Array[int] = []
 var _build_usec: Array[int] = []
+var _prepare_usec: Array[int] = []  # main-thread `prepare` per layer (TASK-275a load timeline)
 var _batch_usec: Array[int] = []
 var _target := Vector2.ZERO
 var _has_target := false
@@ -107,6 +108,7 @@ func register(layer: ChunkLayer) -> void:
 	_plan_cost.append(0.0)
 	_plan_usec.append(0)
 	_build_usec.append(0)
+	_prepare_usec.append(0)
 	_scan_needed = true
 
 
@@ -196,6 +198,7 @@ func stats() -> Dictionary:
 			"live": _live[i].size(),
 			"plan_ms": _plan_usec[i] / 1000.0,
 			"build_ms": _build_usec[i] / 1000.0,
+			"prepare_ms": _prepare_usec[i] / 1000.0,
 			"build_avg_ms": _build_cost[i] / 1000.0,
 		}
 		if _layers[i].extra_stats.is_valid():
@@ -349,6 +352,7 @@ func reset() -> void:
 	_plan_cost = []
 	_plan_usec = []
 	_build_usec = []
+	_prepare_usec = []
 	_has_target = false
 	_disabled.clear()
 
@@ -475,7 +479,7 @@ func _plan_now(count: int) -> void:
 		var job: Vector3i = _pending.pop_back()
 		var l := _layers[job.x]
 		if not prepared.has(job.x) and l.prepare.is_valid():
-			l.prepare.call()
+			_prepare(job.x)
 			prepared[job.x] = true
 		var started := Time.get_ticks_usec()
 		var plan: Variant = l.plan(Vector2i(job.y, job.z))
@@ -508,7 +512,7 @@ func _start_batch(all_threads: bool, unlimited := false) -> void:
 		var job := _batch[k]
 		var l := _layers[job.x]
 		if not prepared.has(job.x) and l.prepare.is_valid():
-			l.prepare.call()
+			_prepare(job.x)
 			prepared[job.x] = true
 		var count := l.part_count(Vector2i(job.y, job.z))
 		for part in count:
@@ -594,6 +598,13 @@ func _collect_batch(wait: bool) -> void:
 	_batch = []
 	_batch_plans = []
 	_work_assembled = []
+
+
+## Runs layer `index`'s main-thread `prepare` (fills the caches its planners read), timed.
+func _prepare(index: int) -> void:
+	var started := Time.get_ticks_usec()
+	_layers[index].prepare.call()
+	_prepare_usec[index] += Time.get_ticks_usec() - started
 
 
 ## Builds a chunk of an instant layer on this thread (plan included).

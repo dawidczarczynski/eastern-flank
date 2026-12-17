@@ -98,8 +98,11 @@ static func texture_size(quality: Dictionary) -> int:
 ## `quality` (GraphicsQuality.features).
 static func material(quality: Dictionary) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
+	var started := Time.get_ticks_usec()
 	material.shader = SHADER
+	LoadTimeline.span("ground_shader", started, Time.get_ticks_usec())
 	var maps := TerrainTextures.arrays(texture_size(quality))
+	started = Time.get_ticks_usec()
 	material.set_shader_parameter(&"albedo_height", maps["albedo_height"])
 	material.set_shader_parameter(&"normal_rough_ao", maps["normal_rough_ao"])
 	material.set_shader_parameter(&"layer_repeat", layer_repeats())
@@ -121,9 +124,12 @@ static func material(quality: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter(&"ground_variants", anti_tiling)
 	material.set_shader_parameter(&"variant_repeat", variant_repeats())
 	material.set_shader_parameter(&"variant_repeat_far", variant_repeats(FAR_PATTERN_FACTOR))
+	LoadTimeline.span("ground_parameters", started, Time.get_ticks_usec())
+	started = Time.get_ticks_usec()
 	CropMaterial.bind_variants(material, CropCatalog.load_default(), maps["average_colors"])
 	material.set_shader_parameter(&"triplanar", quality.get("terrain_triplanar", true))
 	material.set_shader_parameter(&"water_level", TerrainSurface.WATER_SURFACE)
+	LoadTimeline.span("crop_variants", started, Time.get_ticks_usec())
 	return material
 
 

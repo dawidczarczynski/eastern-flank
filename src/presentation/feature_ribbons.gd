@@ -104,9 +104,13 @@ static func real_road_arrays(
 
 
 ## Records the milliseconds since `started` under `key` in `stats`; returns now.
+## Also a stage of the active LoadTimeline (TASK-275a), except "roads": its real-road steps
+## ("road_plan", "road_drape", "road_mesh") are recorded on their own.
 static func _lap(key: String, started: int) -> int:
 	var now := Time.get_ticks_usec()
 	stats[key] = (now - started) / 1000.0
+	if key != "roads":
+		LoadTimeline.span(key, started, now)
 	return now
 
 

@@ -117,6 +117,7 @@ static func arrays(size: int) -> Dictionary:
 		return _cache[size]
 	request(size)
 	var job: _Job = _jobs[size]
+	var started := Time.get_ticks_usec()
 	if job.reading:
 		WorkerThreadPool.wait_for_task_completion(job.task_id)
 		if job.failed:  # a damaged cache file: pack after all
@@ -127,6 +128,11 @@ static func arrays(size: int) -> Dictionary:
 		if job.key != "":
 			job.write_cache(cache_path(size))
 	last_source = "cache" if job.reading else "packed"
+	var waited := Time.get_ticks_usec()
+	LoadTimeline.span("ground_textures_wait (%s)" % last_source, started, waited)
+	if job.reading:
+		var lane := LoadTimeline.Lane.WORKER
+		LoadTimeline.span("ground_textures_read", job.read_usec[0], job.read_usec[1], lane)
 	_jobs.erase(size)
 	var result := {"average_colors": job.averages}
 	for key: String in PACKED_MAPS:
@@ -137,6 +143,7 @@ static func arrays(size: int) -> Dictionary:
 		array.create_from_images(images)
 		result[key] = array
 	_cache[size] = result
+	LoadTimeline.span("ground_texture_arrays", waited, Time.get_ticks_usec())
 	return result
 
 
@@ -226,6 +233,8 @@ class _Job:
 	var images: Array = []
 	## Per layer: the mean albedo (linear) times TerrainGround.LAYER_TINTS (what the shader shows).
 	var averages: Array[Color] = []
+	## Worker start / end of read_cache (usec ticks; TASK-275a load timeline).
+	var read_usec := PackedInt64Array([0, 0])
 	var _mutex := Mutex.new()
 
 	func _init(texture_size: int) -> void:
@@ -265,6 +274,11 @@ class _Job:
 
 	## Reads the images and averages write_cache() stored (runs on a worker thread).
 	func read_cache(path: String) -> void:
+		read_usec[0] = Time.get_ticks_usec()
+		_read(path)
+		read_usec[1] = Time.get_ticks_usec()
+
+	func _read(path: String) -> void:
 		var file := FileAccess.open(path, FileAccess.READ)
 		if file == null or file.get_pascal_string() != key:
 			failed = true

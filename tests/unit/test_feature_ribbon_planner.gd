@@ -375,3 +375,48 @@ func test_map_view_builds_one_ribbon_mesh_per_kind_only_with_links() -> void:
 	assert_true(view.find_child("Rivers", true, false) == null, "still no river mesh")
 	assert_eq(roads.mesh.get_surface_count(), 1, "one draw call")
 	view.free()
+
+
+## TASK-275a: the clearance index grows each tile's packed arrays in place; the result is the
+## naive one (every segment appended to its tile and the six around it, in order).
+func test_the_clearance_index_lists_every_segment_in_order() -> void:
+	var grid := Fixtures.plains_grid(4)
+	_link_path(grid, KIND_RIVER, _zigzag())
+	for q in range(-4, 4):
+		_link(grid, KIND_ROAD, Vector2i(q, 0), Vector2i(q + 1, 0))
+	_link(grid, KIND_ROAD, Vector2i(0, 0), Vector2i(0, 1))
+	var index := FeatureRibbonPlanner.clearance_index(grid)
+	for kind: FeatureRibbonPlanner.Kind in [KIND_ROAD, KIND_RIVER]:
+		var want := {}
+		var lines := FeatureRibbonPlanner.lines(grid, kind)
+		var widths := FeatureRibbonPlanner.half_widths(grid, kind)
+		var water: Array[PackedFloat32Array] = FeatureRibbonPlanner._plan(grid, kind)["water"]
+		for li in lines.size():
+			var w := widths[li]
+			for i in lines[li].size() - 1:
+				var wet := 0.0
+				if kind == KIND_RIVER and not water[li].is_empty():
+					wet = maxf(water[li][i], water[li][i + 1])
+				_naive_register(want, lines[li][i], lines[li][i + 1], maxf(w[i], w[i + 1]), wet)
+		for disc in FeatureRibbonPlanner.discs(grid, kind):
+			_naive_register(want, Vector2(disc.x, disc.y), Vector2(disc.x, disc.y), disc.z, 0.0)
+		var got: Dictionary = index[kind]
+		assert_eq(got.size(), want.size(), "tiles of kind %d" % kind)
+		for tile: Vector2i in want:
+			var entry: Array = got.get(tile, [])
+			assert_eq(entry.size(), 3, "tile %s" % tile)
+			assert_eq(entry[0], PackedVector2Array(want[tile][0]), "pairs of %s" % tile)
+			assert_eq(entry[1], PackedFloat32Array(want[tile][1]), "halves of %s" % tile)
+			assert_eq(entry[2], PackedFloat32Array(want[tile][2]), "waters of %s" % tile)
+
+
+static func _naive_register(
+	tiles: Dictionary, a: Vector2, b: Vector2, half: float, water: float
+) -> void:
+	var mid := (a + b) * 0.5
+	var coord := Hex.from_world(Vector3(mid.x, 0.0, mid.y), Hex.SIZE)
+	for t: Vector2i in [coord] + Hex.neighbors(coord):
+		var entry: Array = tiles.get_or_add(t, [[], [], []])
+		(entry[0] as Array).append_array([a, b])
+		(entry[1] as Array).append(half)
+		(entry[2] as Array).append(water)

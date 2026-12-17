@@ -32,6 +32,8 @@ var _blocks: Dictionary = {}
 var _computing: Dictionary = {}
 ## Group task of warm_blocks_async, -1 when none.
 var _warm_task := -1
+## warm_blocks_async's first start, last end and summed block time (usec; TASK-275a load timeline).
+var _warm_usec: Array[int] = [0, 0, 0]
 ## Vector2i chunk -> height queries answered without its block.
 var _misses: Dictionary = {}
 
@@ -135,7 +137,17 @@ func warm_blocks_async() -> void:
 	if _warm_task >= 0:
 		return
 	var counts := chunk_counts()
-	var compute := func(index: int) -> void: block(Vector2i(index % counts.x, index / counts.x))
+	var spans := _warm_usec
+	spans.fill(0)
+	var compute := func(index: int) -> void:
+		var started := Time.get_ticks_usec()
+		block(Vector2i(index % counts.x, index / counts.x))
+		var ended := Time.get_ticks_usec()
+		_mutex.lock()
+		spans[0] = started if spans[0] == 0 else mini(spans[0], started)
+		spans[1] = maxi(spans[1], ended)
+		spans[2] += ended - started
+		_mutex.unlock()
 	_warm_task = WorkerThreadPool.add_group_task(
 		compute, counts.x * counts.y, -1, false, "Terrain lattice blocks"
 	)
@@ -147,6 +159,10 @@ func wait_blocks() -> void:
 	if _warm_task >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(_warm_task)
 		_warm_task = -1
+		var lane := LoadTimeline.Lane.WORKER
+		var from := _warm_usec[0]
+		LoadTimeline.span("lattice blocks (low priority)", from, _warm_usec[1], lane)
+		LoadTimeline.span("lattice blocks (summed)", from, from + _warm_usec[2], lane)
 
 
 ## Waits for `warm_blocks_async`; afterwards every block is cached.

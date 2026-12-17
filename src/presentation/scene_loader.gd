@@ -18,6 +18,8 @@ var _path := ""
 var _operation_name := ""
 var _screen: LoadingScreen
 var _linger := -1  # frames left before the loader frees itself; -1 while loading
+## The load timeline (TASK-275a) this loader started: the scene's _ready continues it.
+var _timeline: LoadTimeline
 
 
 ## Starts loading `path` and covers `tree`'s window with the loading screen; null without a
@@ -42,6 +44,8 @@ func start(path: String, operation_name := "") -> void:
 	_screen.set_operation(operation_name)
 	_screen.set_status(STATUS)
 	add_child(_screen)
+	_timeline = LoadTimeline.start(operation_name)
+	_timeline.begin(LoadTimeline.SCENE_LOAD)
 	if ResourceLoader.load_threaded_request(path) != OK:
 		push_warning("SceneLoader: no threaded load of %s, loading it directly" % path)
 
@@ -85,6 +89,9 @@ func _process(_delta: float) -> void:
 	_linger -= 1
 	if _linger < 0:
 		set_process(false)
+		# A scene without a load timeline of its own (not a battle) leaves it open: drop it.
+		if LoadTimeline.active == _timeline and _timeline.is_open(LoadTimeline.SCENE_LOAD):
+			LoadTimeline.active = null
 		queue_free()
 
 

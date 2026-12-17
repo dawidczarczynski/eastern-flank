@@ -38,6 +38,12 @@ const FAR := 255
 const LEVEL_TEXEL_M := 8.0
 const LEVEL_OUT_M := 12.0
 const NO_LEVEL := 1.0e6
+## Rows of the river plane / the level raster per worker block (TASK-275a).
+const BAND_ROWS := 128
+const LEVEL_BAND_ROWS := 32
+## Pool threads `prepare` stamps on: the rest stay free for the build's other jobs (a group task
+## waits until every thread it asked for is free; TASK-275a).
+const PREPARE_THREADS := 2
 
 ## The field of the last WaterTerrain asked for, with its textures (the ground and the lake
 ## meshes read the same one).
@@ -45,6 +51,9 @@ static var _shared_for: WaterTerrain
 static var _shared: WaterField
 ## [river R8, lake R8, levels RF, mouths RGBA8].
 static var _shared_textures: Array[ImageTexture] = []
+## The field `prepare` is stamping (TASK-275a): its WaterTerrain and the _start job ({}: none).
+static var _pending_for: WaterTerrain
+static var _pending: Dictionary = {}
 
 var rect_m := Rect2()
 var texel_m := TEXEL_M
@@ -60,8 +69,15 @@ var _level_dist := PackedFloat32Array()
 ## The field of `water` (built once, shared by the ground and the water meshes); its textures are
 ## `shared_textures()`.
 static func shared(water: WaterTerrain) -> WaterField:
+	if not _pending.is_empty() and water != _pending_for:
+		_finish(_pending)  # a stale prepare for another water: join its group task, drop the field
 	if _shared_for != water or _shared == null:
-		_shared = build(water.network, water.area)
+		var started := Time.get_ticks_usec()
+		if water == _pending_for:
+			_shared = _finish(_pending)
+		else:
+			_shared = build(water.network, water.area, TEXEL_M, true)
+		LoadTimeline.span("water_field", started, Time.get_ticks_usec())
 		_shared_for = water
 		_shared_textures = [
 			ImageTexture.create_from_image(_shared.river_image()),
@@ -76,21 +92,87 @@ static func shared_textures() -> Array[ImageTexture]:
 	return _shared_textures
 
 
-## The field of `net` over `rect_m` (metres).
-static func build(net: WaterNetwork, area_m: Rect2, texel := TEXEL_M) -> WaterField:
+## The field of `net` over `rect_m` (metres). `threads` (TASK-275a): the reaches are stamped in
+## bands of rows on the WorkerThreadPool – the same planes as one pass, since every texel sees the
+## same segments in the same order.
+static func build(
+	net: WaterNetwork, area_m: Rect2, texel := TEXEL_M, threads := false
+) -> WaterField:
+	return _finish(_start(net, area_m, texel, -1 if threads else 0))
+
+
+## Starts stamping the field of `water` on PREPARE_THREADS worker threads (TASK-275a: MapView.build
+## calls it before the ribbon index, which keeps the main thread busy meanwhile); `shared(water)`
+## joins it. Nothing when that field is already shared or being made.
+static func prepare(water: WaterTerrain) -> void:
+	if water == null or water == _pending_for or (water == _shared_for and _shared != null):
+		return
+	if not _pending.is_empty():
+		_finish(_pending)  # an older one: its group task must be joined; its field is discarded
+	_pending_for = water
+	_pending = _start(water.network, water.area, TEXEL_M, PREPARE_THREADS)
+
+
+## The reach bands of a field over `area_m` queued on `threads` pool threads (-1: all, 0: run them
+## here now): {"field", "net", "parts", "rivers" (river band count), "task" (-1: done)}.
+static func _start(net: WaterNetwork, area_m: Rect2, texel: float, threads: int) -> Dictionary:
 	var field := WaterField.new()
 	field.texel_m = texel
 	field.rect_m = area_m
 	field.size = Vector2i(ceili(area_m.size.x / texel), ceili(area_m.size.y / texel))
-	field.river.resize(field.size.x * field.size.y)
-	field.river.fill(FAR)
 	field.level_size = Vector2i(
 		ceili(area_m.size.x / LEVEL_TEXEL_M), ceili(area_m.size.y / LEVEL_TEXEL_M)
 	)
-	field.levels.resize(field.level_size.x * field.level_size.y)
-	field.levels.fill(NO_LEVEL)
-	field._level_dist.resize(field.levels.size())
-	field._level_dist.fill(INF)
+	var seg := _segments(net, area_m)
+	var rivers := ceili(float(field.size.y) / BAND_ROWS)
+	var count := rivers + ceili(float(field.level_size.y) / LEVEL_BAND_ROWS)
+	var parts := []
+	parts.resize(count)
+	var work := func(k: int) -> void:
+		if k < rivers:
+			parts[k] = field._river_band(seg, k * BAND_ROWS)
+		else:
+			parts[k] = field._level_band(seg, (k - rivers) * LEVEL_BAND_ROWS)
+	var task := -1
+	if threads == 0:
+		for k in count:
+			work.call(k)
+	else:
+		task = WorkerThreadPool.add_group_task(work, count, threads, true, "Water field")
+	return {"field": field, "net": net, "parts": parts, "rivers": rivers, "task": task}
+
+
+## Joins the bands of `job` (from _start), then adds the lakes and the mouths (main thread).
+static func _finish(job: Dictionary) -> WaterField:
+	if job["task"] >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(job["task"])
+	var field: WaterField = job["field"]
+	var parts: Array = job["parts"]
+	for k in parts.size():
+		if k < job["rivers"]:
+			field.river.append_array(parts[k])
+		else:
+			field.levels.append_array(parts[k][0])
+			field._level_dist.append_array(parts[k][1])
+	field._stamp_lakes(job["net"])
+	field._stamp_mouths(job["net"])
+	if is_same(job, _pending):
+		_pending = {}
+		_pending_for = null
+	return field
+
+
+## Every plan segment of the reaches, in stamping order (reach by reach, along each): "a", "b"
+## (PackedVector2Array, metres), "hw_a", "hw_b" (stamped half widths), "half" (the level half
+## width), "level_a", "level_b" (PackedFloat32Array).
+static func _segments(net: WaterNetwork, area_m: Rect2) -> Dictionary:
+	var a := PackedVector2Array()
+	var b := PackedVector2Array()
+	var hw_a := PackedFloat32Array()
+	var hw_b := PackedFloat32Array()
+	var half := PackedFloat32Array()
+	var level_a := PackedFloat32Array()
+	var level_b := PackedFloat32Array()
 	var settings := WaterBankSettings.shipped()
 	for r in net.reaches.size():
 		var reach := net.reaches[r]
@@ -104,13 +186,102 @@ static func build(net: WaterNetwork, area_m: Rect2, texel := TEXEL_M) -> WaterFi
 		var widths: PackedFloat32Array = plan["width"]
 		var surface: PackedFloat32Array = plan["surface"]
 		for i in pts.size() - 1:
-			field._stamp_reach(
-				pts[i], pts[i + 1], _stamp_half(widths[i] * 0.5), _stamp_half(widths[i + 1] * 0.5)
-			)
-			field._stamp_level(pts[i], pts[i + 1], widths[i] * 0.5, surface[i], surface[i + 1])
-	field._stamp_lakes(net)
-	field._stamp_mouths(net)
-	return field
+			a.append(pts[i])
+			b.append(pts[i + 1])
+			hw_a.append(_stamp_half(widths[i] * 0.5))
+			hw_b.append(_stamp_half(widths[i + 1] * 0.5))
+			half.append(widths[i] * 0.5)
+			level_a.append(surface[i])
+			level_b.append(surface[i + 1])
+	return {
+		"a": a,
+		"b": b,
+		"hw_a": hw_a,
+		"hw_b": hw_b,
+		"half": half,
+		"level_a": level_a,
+		"level_b": level_b,
+	}
+
+
+## The river plane's rows `y0` .. y0 + BAND_ROWS - 1 (clipped to the field) with every segment of
+## `seg` stamped: a texel keeps the smallest code of the distance to a segment's edge (signed,
+## negative inside); pure, safe on a worker.
+func _river_band(seg: Dictionary, y0: int) -> PackedByteArray:
+	var y1 := mini(y0 + BAND_ROWS, size.y) - 1
+	var band := PackedByteArray()
+	band.resize((y1 - y0 + 1) * size.x)
+	band.fill(FAR)
+	var a_list: PackedVector2Array = seg["a"]
+	var b_list: PackedVector2Array = seg["b"]
+	var hw_a_list: PackedFloat32Array = seg["hw_a"]
+	var hw_b_list: PackedFloat32Array = seg["hw_b"]
+	for s in a_list.size():
+		var a := a_list[s]
+		var b := b_list[s]
+		var hw_a := hw_a_list[s]
+		var hw_b := hw_b_list[s]
+		var grow := maxf(hw_a, hw_b) + OUT_M
+		var r := _range(
+			Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow),
+			Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow)
+		)
+		var ab := b - a
+		var len2 := maxf(ab.length_squared(), 1e-6)
+		for y in range(maxi(r.y, y0), mini(r.w, y1) + 1):
+			for x in range(r.x, r.z + 1):
+				var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
+				var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+				var d := p.distance_to(a + ab * t) - lerpf(hw_a, hw_b, t)
+				var code := encode(d)
+				var at := (y - y0) * size.x + x
+				if code < band[at]:
+					band[at] = code
+	return band
+
+
+## The level raster's rows `y0` .. y0 + LEVEL_BAND_ROWS - 1 with every segment of `seg` stamped
+## within the half width + LEVEL_OUT_M: [levels, nearest distances] – a texel keeps the level of the
+## nearest segment (the first of equals); pure, safe on a worker.
+func _level_band(seg: Dictionary, y0: int) -> Array:
+	var y1 := mini(y0 + LEVEL_BAND_ROWS, level_size.y) - 1
+	var count := (y1 - y0 + 1) * level_size.x
+	var band := PackedFloat32Array()
+	band.resize(count)
+	band.fill(NO_LEVEL)
+	var dist := PackedFloat32Array()
+	dist.resize(count)
+	dist.fill(INF)
+	var a_list: PackedVector2Array = seg["a"]
+	var b_list: PackedVector2Array = seg["b"]
+	var half_list: PackedFloat32Array = seg["half"]
+	var level_a_list: PackedFloat32Array = seg["level_a"]
+	var level_b_list: PackedFloat32Array = seg["level_b"]
+	for s in a_list.size():
+		var a := a_list[s]
+		var b := b_list[s]
+		var half := half_list[s]
+		var grow := half + LEVEL_OUT_M
+		var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow) - rect_m.position
+		var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow) - rect_m.position
+		var x0 := maxi(floori(lo.x / LEVEL_TEXEL_M), 0)
+		var x1 := mini(ceili(hi.x / LEVEL_TEXEL_M), level_size.x - 1)
+		var from := maxi(maxi(floori(lo.y / LEVEL_TEXEL_M), 0), y0)
+		var to := mini(mini(ceili(hi.y / LEVEL_TEXEL_M), level_size.y - 1), y1)
+		var ab := b - a
+		var len2 := maxf(ab.length_squared(), 1e-6)
+		for y in range(from, to + 1):
+			for x in range(x0, x1 + 1):
+				var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * LEVEL_TEXEL_M
+				var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+				var d := p.distance_to(a + ab * t)
+				if d > half + LEVEL_OUT_M:
+					continue
+				var at := (y - y0) * level_size.x + x
+				if d < dist[at]:
+					dist[at] = d
+					band[at] = lerpf(level_a_list[s], level_b_list[s], t)
+	return [band, dist]
 
 
 ## Half width a plan vertex of half width `half_m` is stamped at.
@@ -214,50 +385,6 @@ func _range(lo: Vector2, hi: Vector2) -> Vector4i:
 	)
 
 
-func _stamp_reach(a: Vector2, b: Vector2, hw_a: float, hw_b: float) -> void:
-	var grow := maxf(hw_a, hw_b) + OUT_M
-	var r := _range(
-		Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow),
-		Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow)
-	)
-	var ab := b - a
-	var len2 := maxf(ab.length_squared(), 1e-6)
-	for y in range(r.y, r.w + 1):
-		for x in range(r.x, r.z + 1):
-			var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
-			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
-			var d := p.distance_to(a + ab * t) - lerpf(hw_a, hw_b, t)
-			var code := encode(d)
-			var at := y * size.x + x
-			if code < river[at]:
-				river[at] = code
-
-
-## Stamps the surface of the segment a-b (levels `level_a`, `level_b`) into the level raster
-## within `half` + LEVEL_OUT_M: a texel keeps the level of the nearest segment.
-func _stamp_level(a: Vector2, b: Vector2, half: float, level_a: float, level_b: float) -> void:
-	var grow := half + LEVEL_OUT_M
-	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow) - rect_m.position
-	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow) - rect_m.position
-	var x0 := maxi(floori(lo.x / LEVEL_TEXEL_M), 0)
-	var y0 := maxi(floori(lo.y / LEVEL_TEXEL_M), 0)
-	var x1 := mini(ceili(hi.x / LEVEL_TEXEL_M), level_size.x - 1)
-	var y1 := mini(ceili(hi.y / LEVEL_TEXEL_M), level_size.y - 1)
-	var ab := b - a
-	var len2 := maxf(ab.length_squared(), 1e-6)
-	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * LEVEL_TEXEL_M
-			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
-			var d := p.distance_to(a + ab * t)
-			if d > half + LEVEL_OUT_M:
-				continue
-			var at := y * level_size.x + x
-			if d < _level_dist[at]:
-				_level_dist[at] = d
-				levels[at] = lerpf(level_a, level_b, t)
-
-
 ## Stamps the shores of every lake of `net` into the `lake` plane: first the inside of every
 ## outline (even-odd over the rings of a body, so islands stay land) as code 0 with whole-span image
 ## fills, then the distance to every shore edge within OUT_M on both sides, signed by that mask.
@@ -268,9 +395,19 @@ func _stamp_lakes(net: WaterNetwork) -> void:
 	_stamp_bodies(net, WaterGeometry.PolygonKind.RIVER)
 	var areas := lake
 	_stamp_bodies(net, WaterGeometry.PolygonKind.STILL)
-	for i in river.size():
-		if areas[i] < river[i]:
-			river[i] = areas[i]
+	# Only the texels a river area stamped (its box) can be below FAR: the rest is left alone
+	# (the whole raster took 1.2 s at Suwalki 47:45; TASK-275a).
+	for body in net.bodies:
+		if body.kind != WaterGeometry.PolygonKind.RIVER:
+			continue
+		var r := _range(
+			body.box.position - Vector2.ONE * (OUT_M + texel_m),
+			body.box.end + Vector2.ONE * (OUT_M + texel_m)
+		)
+		for y in range(r.y, r.w + 1):
+			for i in range(y * size.x + r.x, y * size.x + r.z + 1):
+				if areas[i] < river[i]:
+					river[i] = areas[i]
 
 
 ## Stamps the bodies of `kind` into the `lake` plane (see _stamp_lakes).

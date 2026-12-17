@@ -232,3 +232,159 @@ func test_the_drawn_ground_lies_at_the_water_where_the_river_is_painted() -> voi
 		)
 	)
 	assert_eq(over_near, 0, "4.5 m near mesh")
+
+
+## TASK-275a: the river areas are folded into the river plane only inside their boxes – exact,
+## since a river area stamps nothing (FAR) outside its box. Without reaches the river plane is the
+## river areas' plane alone.
+func test_the_river_plane_takes_every_river_area_texel() -> void:
+	var net := WaterNetwork.new()
+	var area := Rect2(0.0, 0.0, 400.0, 300.0)
+	for k in 2:
+		var body := WaterNetwork.Body.new()
+		body.kind = WaterGeometry.PolygonKind.RIVER if k == 0 else WaterGeometry.PolygonKind.STILL
+		var centre := Vector2(120.0 + 180.0 * k, 150.0)
+		var ring := PackedVector2Array()
+		for corner in 7:
+			ring.append(centre + Vector2.from_angle(TAU * corner / 7.0 + 0.3) * (40.0 + 9.0 * k))
+		body.rings = [ring]
+		body.box = Rect2(ring[0], Vector2.ZERO)
+		for p in ring:
+			body.box = body.box.expand(p)
+		net.bodies.append(body)
+	var field := WaterField.build(net, area)
+	var probe := WaterField.new()
+	probe.texel_m = field.texel_m
+	probe.rect_m = area
+	probe.size = field.size
+	probe._stamp_bodies(net, WaterGeometry.PolygonKind.RIVER)
+	assert_true(probe.lake.count(WaterField.FAR) < probe.lake.size(), "the river area stamps")
+	assert_true(field.river == probe.lake, "the river plane is the river area plane")
+
+
+## TASK-275a: the reaches stamped in bands of rows on worker threads give the one-pass field.
+func test_a_threaded_build_is_the_one_pass_build() -> void:
+	var threaded := WaterField.build(_water.network, _water.area, WaterField.TEXEL_M, true)
+	assert_eq(threaded.size, _field.size)
+	assert_true(threaded.river == _field.river, "river plane")
+	assert_true(threaded.lake == _field.lake, "lake plane")
+	assert_true(threaded.levels == _field.levels, "levels")
+	assert_true(threaded.mouths == _field.mouths, "mouths")
+
+
+## TASK-275a: the banded stamping is the former one-pass stamping (a reference copy of it here),
+## on a window of the Suwalki map around the middle of its first reach.
+func test_the_banded_reaches_are_the_one_pass_stamp() -> void:
+	var reach := _water.network.reaches[0]
+	var centre := reach.points[reach.points.size() / 2]
+	var area := Rect2(centre - Vector2(300.0, 300.0), Vector2(600.0, 600.0))
+	var field := WaterField.build(_water.network, area, WaterField.TEXEL_M, true)
+	var want := PackedByteArray()
+	want.resize(field.size.x * field.size.y)
+	want.fill(WaterField.FAR)
+	var levels := PackedFloat32Array()
+	levels.resize(field.level_size.x * field.level_size.y)
+	levels.fill(WaterField.NO_LEVEL)
+	var dist := PackedFloat32Array()
+	dist.resize(levels.size())
+	dist.fill(INF)
+	var seg := WaterField._segments(_water.network, area)
+	var stamped := 0
+	for s in (seg["a"] as PackedVector2Array).size():
+		var a: Vector2 = seg["a"][s]
+		var b: Vector2 = seg["b"][s]
+		stamped += _old_stamp_reach(field, want, a, b, seg["hw_a"][s], seg["hw_b"][s])
+		_old_stamp_level(
+			field, levels, dist, a, b, seg["half"][s], seg["level_a"][s], seg["level_b"][s]
+		)
+	assert_true(stamped > 100, "the window holds water (%d texels)" % stamped)
+	# The river areas fold into the river plane afterwards (the smaller code wins).
+	var probe := WaterField.new()
+	probe.texel_m = field.texel_m
+	probe.rect_m = area
+	probe.size = field.size
+	probe._stamp_bodies(_water.network, WaterGeometry.PolygonKind.RIVER)
+	for i in want.size():
+		want[i] = mini(want[i], probe.lake[i])
+	assert_true(field.river == want, "river plane")
+	assert_true(field.levels == levels, "levels")
+
+
+static func _old_stamp_reach(
+	f: WaterField, river: PackedByteArray, a: Vector2, b: Vector2, hw_a: float, hw_b: float
+) -> int:
+	var grow := maxf(hw_a, hw_b) + WaterField.OUT_M
+	var r := f._range(
+		Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow),
+		Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow)
+	)
+	var ab := b - a
+	var len2 := maxf(ab.length_squared(), 1e-6)
+	var count := 0
+	for y in range(r.y, r.w + 1):
+		for x in range(r.x, r.z + 1):
+			var p := f.rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * f.texel_m
+			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+			var d := p.distance_to(a + ab * t) - lerpf(hw_a, hw_b, t)
+			var code := WaterField.encode(d)
+			var at := y * f.size.x + x
+			if code < river[at]:
+				river[at] = code
+				count += 1
+	return count
+
+
+static func _old_stamp_level(
+	f: WaterField,
+	levels: PackedFloat32Array,
+	dist: PackedFloat32Array,
+	a: Vector2,
+	b: Vector2,
+	half: float,
+	level_a: float,
+	level_b: float
+) -> void:
+	var step := WaterField.LEVEL_TEXEL_M
+	var grow := half + WaterField.LEVEL_OUT_M
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow) - f.rect_m.position
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow) - f.rect_m.position
+	var x0 := maxi(floori(lo.x / step), 0)
+	var y0 := maxi(floori(lo.y / step), 0)
+	var x1 := mini(ceili(hi.x / step), f.level_size.x - 1)
+	var y1 := mini(ceili(hi.y / step), f.level_size.y - 1)
+	var ab := b - a
+	var len2 := maxf(ab.length_squared(), 1e-6)
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var p := f.rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * step
+			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+			var d := p.distance_to(a + ab * t)
+			if d > grow:
+				continue
+			var at := y * f.level_size.x + x
+			if d < dist[at]:
+				dist[at] = d
+				levels[at] = lerpf(level_a, level_b, t)
+
+
+## TASK-275a: the field stamped ahead on two worker threads (prepare, joined by shared) is the one
+## build makes.
+func test_a_prepared_field_is_the_built_one() -> void:
+	WaterField.prepare(_water)
+	var shared := WaterField.shared(_water)
+	assert_eq(shared.size, _field.size)
+	assert_true(shared.river == _field.river, "river plane")
+	assert_true(shared.lake == _field.lake, "lake plane")
+	assert_true(shared.levels == _field.levels, "levels")
+	assert_true(shared.mouths == _field.mouths, "mouths")
+
+
+func test_a_stale_prepare_for_another_water_is_joined_and_dropped() -> void:
+	var other := WaterTerrain.new()
+	other.network = _water.network
+	other.area = _water.area
+	WaterField.prepare(other)
+	var shared := WaterField.shared(_water)
+	assert_true(WaterField._pending.is_empty(), "the stale job is joined")
+	assert_eq(WaterField._pending_for, null)
+	assert_true(shared.river == _field.river, "river plane of the asked water")
