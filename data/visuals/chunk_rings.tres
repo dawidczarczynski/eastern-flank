@@ -11,7 +11,7 @@ reach_m = {
 &"forest": 1300.0,
 &"grid": 4040.0,
 &"marks": 4040.0,
-&"road_ribbons": 4400.0,
+&"road_ribbons": 8500.0,
 &"scatter": 4040.0,
 &"terrain": 4040.0,
 &"terrain_near": 433.0,

@@ -41,6 +41,10 @@ var _height_range := Vector2(-INF, INF)
 var _nodes := {}
 ## MeshInstance3D -> fade 0..1 while it fades in.
 var _fading := {}
+## MeshInstance3D -> fade 1..0 while it fades out before it is freed; Vector2i chunk ->
+## Array[MeshInstance3D] of a freed chunk's nodes still fading out (built again: they fade back in).
+var _fading_out := {}
+var _dying := {}
 ## When this layer first streamed after the loading screen's prebuild (usec ticks, 0: not yet):
 ## the first processed frame after it (in the game the frames of the terrain macro wait, in a
 ## screenshot run the first frame of the scene).
@@ -123,6 +127,15 @@ func plan_part(chunk: Vector2i, part: int, count: int) -> ArrayMesh:
 
 ## Adds the chunk's part nodes (main thread); in play they fade in, built at once they show at once.
 func build_chunk(chunk: Vector2i, meshes: Variant) -> void:
+	if _dying.has(chunk):
+		# Built again while it fades out (the camera came back): the same meshes fade back in.
+		var kept: Array[MeshInstance3D] = _dying[chunk]
+		_dying.erase(chunk)
+		for node in kept:
+			_fading[node] = float(_fading_out.get(node, 1.0))
+			_fading_out.erase(node)
+		_nodes[chunk] = kept
+		return
 	var nodes: Array[MeshInstance3D] = []
 	for mesh: ArrayMesh in meshes as Array:
 		if mesh == null:
@@ -140,11 +153,23 @@ func build_chunk(chunk: Vector2i, meshes: Variant) -> void:
 		_nodes[chunk] = nodes
 
 
+## Frees the chunk's nodes: in play they fade out over FADE_SECONDS first (a road never vanishes
+## at once); at once when the manager builds at once (a rebuild, finish_chunks) or is gone.
 func free_chunk(chunk: Vector2i) -> void:
-	for node: MeshInstance3D in _nodes.get(chunk, []):
-		_fading.erase(node)
-		node.queue_free()
+	var nodes: Array[MeshInstance3D] = []
+	nodes.assign(_nodes.get(chunk, []))
 	_nodes.erase(chunk)
+	if nodes.is_empty():
+		return
+	if _manager == null or _manager.building_at_once():
+		for node in nodes:
+			_fading.erase(node)
+			node.queue_free()
+		return
+	for node in nodes:
+		_fading_out[node] = float(_fading.get(node, 1.0))
+		_fading.erase(node)
+	_dying[chunk] = nodes
 
 
 ## Whether `chunk` lies in the view of the viewport's camera (the start camera behind the loading
@@ -182,9 +207,14 @@ func chunk_nodes() -> Array[MeshInstance3D]:
 	return result
 
 
-## The fade 0..1 of `chunk`: its least faded part (1 when nothing fades); -1 when it is not built
-## or has no road.
+## The fade 0..1 of `chunk`: its least faded part (1 when nothing fades); a freed chunk still
+## fading out: its fade (down to 0); -1 when it is not built or has no road.
 func fade_of(chunk: Vector2i) -> float:
+	if _dying.has(chunk):
+		var out := 0.0
+		for node: MeshInstance3D in _dying[chunk]:
+			out = maxf(out, float(_fading_out.get(node, 0.0)))
+		return out
 	if not _nodes.has(chunk):
 		return -1.0
 	var fade := 1.0
@@ -209,7 +239,8 @@ func _process(delta: float) -> void:
 	_watch_ring()
 
 
-## Moves every fading node on by `delta` seconds (monotonic, 1 after FADE_SECONDS).
+## Moves every fading node on by `delta` seconds (monotonic: in to 1, out to 0 and freed, within
+## FADE_SECONDS).
 func advance_fades(delta: float) -> void:
 	for node: MeshInstance3D in _fading.keys():
 		var fade := minf(float(_fading[node]) + delta / FADE_SECONDS, 1.0)
@@ -218,6 +249,20 @@ func advance_fades(delta: float) -> void:
 			_fading.erase(node)
 		else:
 			_fading[node] = fade
+	for node: MeshInstance3D in _fading_out.keys():
+		var fade := maxf(float(_fading_out[node]) - delta / FADE_SECONDS, 0.0)
+		node.transparency = 1.0 - fade
+		if fade > 0.0:
+			_fading_out[node] = fade
+			continue
+		_fading_out.erase(node)
+		node.queue_free()
+	for chunk: Vector2i in _dying.keys():
+		var alive := false
+		for node: MeshInstance3D in _dying[chunk]:
+			alive = alive or _fading_out.has(node)
+		if not alive:
+			_dying.erase(chunk)
 
 
 ## Prints once each how long after streaming began (see _streaming_since) the chunks within the

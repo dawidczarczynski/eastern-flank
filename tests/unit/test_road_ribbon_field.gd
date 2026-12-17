@@ -165,3 +165,78 @@ func test_the_start_radius_and_camera_are_data_and_close() -> void:
 		CameraRig.START_DISTANCE > TerrainNear.ENABLE_DISTANCE,
 		"the near terrain is not built behind the loading screen"
 	)
+
+
+func test_a_freed_chunk_fades_out_before_it_goes_and_fades_back_in_if_built_again() -> void:
+	var made := _setup(12.0)
+	var manager: ChunkManager = made[0]
+	var field: RoadRibbonField = made[1]
+	var mesh := field.plan_part(Vector2i(-1, -1), 0, 1)
+	var chunk := Vector2i(7, 7)
+	field.build_chunk(chunk, [mesh])
+	field.advance_fades(1.0)
+	assert_eq(field.fade_of(chunk), 1.0, "faded in")
+	var node: MeshInstance3D = field.chunk_nodes()[0]
+	field.free_chunk(chunk)
+	assert_true(is_instance_valid(node) and not node.is_queued_for_deletion(), "still drawn")
+	assert_eq(node.transparency, 0.0, "no jump when freed")
+	var last := 1.0
+	var elapsed := 0.0
+	while field.fade_of(chunk) > 0.0 and elapsed < 2.0:
+		field.advance_fades(1.0 / 60.0)
+		elapsed += 1.0 / 60.0
+		assert_true(field.fade_of(chunk) <= last, "monotonic")
+		last = field.fade_of(chunk)
+	assert_true(elapsed <= 1.0, "faded out after %.2f s" % elapsed)
+	assert_true(node.is_queued_for_deletion(), "then freed")
+	assert_eq(field.fade_of(chunk), -1.0)
+	# Freed and built again halfway through the fade-out: the same node fades back in.
+	field.build_chunk(chunk, [mesh])
+	field.advance_fades(1.0)
+	var again: MeshInstance3D = field.chunk_nodes()[0]
+	field.free_chunk(chunk)
+	field.advance_fades(RoadRibbonField.FADE_SECONDS * 0.5)
+	var half := field.fade_of(chunk)
+	field.build_chunk(chunk, [mesh])
+	assert_eq(field.chunk_nodes().size(), 1, "no second copy")
+	assert_eq(field.chunk_nodes()[0], again, "the fading node is kept")
+	assert_true(
+		absf(field.fade_of(chunk) - half) < 1e-6,
+		"from where it was: %f %f" % [field.fade_of(chunk), half]
+	)
+	field.advance_fades(1.0)
+	assert_eq(again.transparency, 0.0)
+	manager.clear()
+	field.free()
+
+
+## At the farthest zoom and the flattest tilt the camera never sees a road chunk beyond the
+## layer's build ring (before TASK-275b every road of the cut always existed).
+func test_no_chunk_in_view_at_the_farthest_zoom_lies_beyond_the_build_ring() -> void:
+	var rings := ChunkRings.load_default()
+	var build := MapScale.to_units(float(rings.reach_m[RoadRibbonField.LAYER])) * rings.build_factor
+	var target := Vector3(0.0, 0.0, 0.0)
+	var size := RoadRibbonField.CHUNK_UNITS
+	var seen := 0
+	for yaw: float in [0.0, PI / 5.0, PI / 2.0]:
+		var offset := CameraMath.camera_offset(
+			yaw, CameraMath.MAX_DISTANCE, 0.0, -CameraMath.PITCH_OFFSET_LIMIT
+		)
+		var transform := Transform3D(Basis(), target + offset).looking_at(target)
+		# A wide 21:9 window, the battle camera's fov and far plane.
+		var projection := Projection.create_perspective(40.0, 21.0 / 9.0, 0.1, 220.0)
+		var planes: Array[Plane] = []
+		for k in 6:
+			planes.append(transform * projection.get_projection_plane(k))
+		for x in range(-16, 16):
+			for z in range(-16, 16):
+				var rect := Rect2(Vector2(x, z) * size, Vector2.ONE * size)
+				if not RoadRibbonField.box_in_frustum(rect, Vector2(-1.0, 1.0), planes):
+					continue
+				seen += 1
+				var near := Vector2.ZERO.clamp(rect.position, rect.end)
+				assert_true(
+					near.length() <= build,
+					"chunk %s seen at %.1f > %.1f" % [Vector2i(x, z), near.length(), build]
+				)
+	assert_true(seen > 10, "%d chunks in view" % seen)

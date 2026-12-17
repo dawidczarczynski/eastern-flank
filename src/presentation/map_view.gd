@@ -502,7 +502,11 @@ func _build_road_ribbons() -> void:
 	):
 		_road_ribbons = field
 		_tiles_root.add_child(field)
-		_chunks.register(field.chunk_layer())
+		var layer := field.chunk_layer()
+		# The rings file's reach without the LOW factor: roads cover what the farthest zoom shows
+		# on every quality (before TASK-275b the whole cut's roads always existed).
+		layer.reach_m = float(ChunkRings.load_default().reach_m.get(RoadRibbonField.LAYER, 0.0))
+		_chunks.register(layer)
 	else:
 		field.free()
 

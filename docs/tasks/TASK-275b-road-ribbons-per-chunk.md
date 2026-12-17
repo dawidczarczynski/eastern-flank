@@ -161,7 +161,8 @@ Updated (2026-12-17, decision 7): the "Zoom" row of the battle controls says a b
   sampled terrain height band) AND ChunkRings `start_reach_m` `road_ribbons` = 1000 m (data;
   decision 9, first 3000 m). 1000 m (6.9 units) fits the 16-unit grid: the chunk under the target
   and the neighbours whose nearest point is within 6.9 units: 1 to 2 x 2 chunks. The
-  ring reach is 4400 m (`reach_m`), freed beyond 1.2 x the build ring like every layer.
+  ring reach is 8500 m (`reach_m`; first 4400 m, see the playtest finding below), freed beyond
+  1.2 x the build ring like every layer.
 - Tools: `tools/perf_suite.gd` waits 3 untimed frames after setting a view's camera before timing
   it (not for `stress` / `first_fight`), so the uploads of the chunks built at once for the view
   are not in its hitch window (decision 6); `tools/perf_views.json`: new view `start` (no focus:
@@ -250,6 +251,27 @@ monotonic within 1 s, loaded chunks at once, loading filter, start radius, unloa
 frustum box test, no layer without real roads, start radius / camera data),
 `test_road_ribbon_drape.gd` (every chunk vertex = the whole-cut LatticeDrape height + lift,
 triangle count). The whole-cut identity test takes > 8 s and runs with `--full`.
+
+**Playtest finding (human, 2026-12-17)**: zooming out and back in, roads "disappear and come
+back, but not smoothly". Cause: (1) with reach 4400 m (build ring 45.7 units) the farthest zoom
+(`CameraMath.MAX_DISTANCE` 45 units, tilt up to `PITCH_OFFSET_LIMIT` toward the horizon) shows
+ground up to ~82 units from the target, so road chunks at the edge of the view were never built
+or were freed while visible – a regression against the whole-cut ribbon, which was always there;
+(2) a freed chunk vanished at once (`queue_free`). Fix: the layer's reach is 8500 m (build ring
+88 units, free ring 106 units) and MapView passes it as the layer's own `reach_m`, so LOW does
+not shrink it (it is what the camera can show, not a look value); on the reference cuts
+(77 x 52 units) the whole cut is built in the background and never freed while panning in it,
+as before TASK-275b (memory as before). A freed chunk now fades out over the same 0.6 s and is
+freed after it; built again meanwhile, its nodes fade back in from where they were (no second
+copy). New chunks fade in unless built at once (loading screen, `finish_chunks`). Tests:
+`test_a_freed_chunk_fades_out_before_it_goes_and_fades_back_in_if_built_again`,
+`test_no_chunk_in_view_at_the_farthest_zoom_lies_beyond_the_build_ring` (max zoom, flattest
+tilt, three yaws, a 21:9 window: every chunk the frustum touches lies inside the build ring; at
+7500 m it failed at 80-82 units). Frame suite after the fix: `--compare` exit 0 (avg within
++-0.2 ms, draws +0 .. +3), recorded. Load time after the fix (`tools/load_time.sh --runs=1`): 47:45 scene built 58.3 s, Vilnius
+144.1 s (16.4 s of it the terrain macro cap, TASK-275d; ~127.7 s without), chunk_prebuild 67.9 s
+(66.5 s before the fix): the start radius and the loading screen are unchanged; the background
+fills the whole cut (view ring done 57.1 s / 116.4 s after the first frame).
 
 **Known limitations**: the start-radius target (above); behind the loading screen the start
 frustum of a 16-unit chunk grid still covers a large part of a 77 x 52-unit cut; the frame
