@@ -126,6 +126,8 @@ var _surface: TerrainSurface
 ## overlays and the backdrop seam).
 var _lattice: TerrainLattice
 var _furniture: RoadFurnitureField
+## The real-road ribbon chunk layer (TASK-275b), null without real roads.
+var _road_ribbons: RoadRibbonField
 ## The real buildings (TASK-195a; null: a map without buildings).
 var _buildings: BuildingField
 ## The bridge sites of the last build (the road furniture keeps clear of the decks).
@@ -386,8 +388,12 @@ func build(grid: HexGrid) -> void:
 		false,
 		_surface.water,
 		_road_drape,
-		threads
+		threads,
+		true
 	)
+	LoadTimeline.stage("road_index")
+	_build_road_ribbons()
+	LoadTimeline.done("road_index")
 	LoadTimeline.done("ribbons")
 	LoadTimeline.stage("parcels_wait")
 	if bake_task >= 0:
@@ -469,6 +475,41 @@ func build(grid: HexGrid) -> void:
 	_build_road_furniture()
 	_update_grid()
 	LoadTimeline.done("grid_and_furniture")
+
+
+## The real-road ribbon (TASK-275b): a chunk layer over the whole-cut road index, draped on the
+## near mesh's lattice over the exact ground on the planning workers.
+func _build_road_ribbons() -> void:
+	_road_ribbons = null
+	var field := RoadRibbonField.new()
+	field.name = "RoadRibbons"
+	var surface := _surface
+	var origin := _lattice.origin
+	var drape := func(points: PackedVector2Array) -> PackedVector3Array:
+		return LatticeDrape.drape(
+			points, surface.ground_height, origin, TerrainNear.STEP, 0.0, false
+		)
+	if field.setup(
+		_grid,
+		_bridge_sites,
+		drape,
+		FeatureRibbons.real_road_material(_terrain_material()),
+		_lattice.rect(),
+		Vector2.ZERO,
+		mesh_height_at,
+		_chunks,
+		threads
+	):
+		_road_ribbons = field
+		_tiles_root.add_child(field)
+		_chunks.register(field.chunk_layer())
+	else:
+		field.free()
+
+
+## The real-road ribbon layer (null: no real roads), for tests and statistics.
+func road_ribbons() -> RoadRibbonField:
+	return _road_ribbons
 
 
 ## The real buildings of the real scale (TASK-195a): three chunk layers (BuildingField).
@@ -562,6 +603,9 @@ func finish_chunks(target: Variant = null) -> void:
 		_chunks.update(target)
 	_follow_viewport_camera()
 	_chunks.finish_all()
+	# Meshes made on the planning workers (the road ribbons, TASK-275b) are uploaded with the next
+	# frame; flush them now, while the caller waits anyway (screenshots, the frame suite's views).
+	RenderingServer.force_sync()
 	_vegetation.finish()
 	_update_buildings()
 

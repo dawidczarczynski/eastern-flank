@@ -17,6 +17,10 @@ const PATH := "res://data/visuals/chunk_rings.tres"
 @export var free_factor := 1.2
 ## LOW quality: every reach x this.
 @export var low_quality_factor := 0.66
+## Layer id -> metres (TASK-275b): behind the loading screen only this layer's chunks within this
+## distance of the camera target are built (and those its loading_filter accepts); the rest of its
+## ring follows in play. Absent: no such limit.
+@export var start_reach_m: Dictionary = {}
 
 
 ## The rings of data/visuals/chunk_rings.tres.
@@ -28,6 +32,11 @@ static func load_default() -> ChunkRings:
 func reach(layer: StringName, low_quality := false) -> float:
 	var metres: float = reach_m.get(layer, 0.0)
 	return MapScale.to_units(metres) * (low_quality_factor if low_quality else 1.0)
+
+
+## The loading-screen radius of `layer` in world units (0: none), see start_reach_m.
+func start_radius(layer: StringName) -> float:
+	return MapScale.to_units(float(start_reach_m.get(layer, 0.0)))
 
 
 ## Chunks of `layer` whose nearest point lies within this distance (world units) of the camera

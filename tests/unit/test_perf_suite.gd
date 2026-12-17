@@ -92,6 +92,7 @@ func test_the_real_views_file_orders_the_suwalki_views() -> void:
 		names,
 		(
 			[
+				"start",
 				"overview",
 				"mid",
 				"shore",

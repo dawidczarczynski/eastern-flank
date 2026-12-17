@@ -1,6 +1,6 @@
 # TASK-275b: Terrain load time (2a/n) – road ribbons per chunk around the camera, background chunks fade in
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: presentation (`FeatureRibbons`, `RoadRibbons`, `RoadJunctions`, `LatticeDrape`, `ChunkManager`, new road ribbon `ChunkLayer`, `road.gdshader`)
 - **Depends on**: TASK-275a (done; soft: TASK-270 – it changes the input of the same code, see "Boundary")
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering" (bullets "Roads and rivers", "River water and bridges"); Implementation notes of TASK-266 and TASK-275a
@@ -35,6 +35,21 @@ Today (TASK-266): `MapView.build` calls `FeatureRibbons.add_to` once: `WaterBrid
 3. **Targets**: ribbons stage minus `sites` <= 3 s per hex before the first frame; every road chunk visible from the start camera complete on the first frame; the **view ring** (everything the start camera's view range shows) complete <= 10 s after the first frame; chunks beyond stream in the background and on camera movement like terrain / buildings (the whole Vilnius cut may take longer – accepted, its roads alone are ~61 s of 4-core work); 60 FPS holds while they build.
 4. **Split (human, 2026-12-17)**: bridge sites and bridges per chunk are TASK-275h. Here the sites are still found whole-cut before the first frame and passed to the layer (so roads are cut at decks as today).
 5. **Roads only**: rivers (hex-line ribbon), rail, `WaterSurfaces` stay as they are.
+6. **Overview hitch (human, 2026-12-17, after the first measurements)**: the frame suite's
+   one-frame hitch on `suwalki / overview` came from the screenshot tool building the start view's
+   remaining chunks at once right before timing it (their GPU upload landed in the first timed
+   frame). Fix the harness (the suite waits a few frames before its first view), the human checks
+   real-play hitches in the playtest (fast pan over Vilnius).
+7. **First frame (human, 2026-12-17)**: a closer start camera (~12 units / ~1.7 km instead of
+   `CameraRig.DEFAULT_DISTANCE` 24) for the battle and the terrain viewer; the loading filter is the
+   start frustum AND a radius of ~3 km around the camera target, a data value (ChunkRings
+   `start_reach_m`). Farther roads come in the background with the fade.
+8. **Ring target (human, 2026-12-17)**: everything within that radius (~1 km since decision 9)
+   complete <= 10 s after the first frame on all three hexes; beyond it the background builds
+   without a time limit. A cheaper per-km plan / drape is TASK-275i (idea).
+9. **Start radius ~1 km (human, 2026-12-17, after the 3 km measurement missed the 10 s target:
+   26 / 13 / 71 s)**: ChunkRings `start_reach_m` `road_ribbons` = 1000 m, still intersected with
+   the start frustum.
 
 ## Assumptions (designer's call – the agent may deviate with a reason in Implementation notes)
 
@@ -53,8 +68,8 @@ At the first frame: the ribbons stage minus `sites` shrinks to <= 3 s (-25 s / -
 
 Load time (`tools/load_time.sh --runs=3`, Windows RX 580, `Load timeline:` line, medians; before / after table in Implementation notes):
 - [ ] `map_build/ribbons` minus its `sites` child <= 3 000 ms on each of Suwalki 47:45, Suwalki town, Vilnius 64:17 (now 25 273 / 12 682 / 63 285 ms); it contains the whole-cut pre-pass and the near ring.
-- [ ] Every road chunk whose rectangle the start camera's view frustum touches is built before the first frame (test: after `finish_loading` the layer's built set is a superset of those chunks).
-- [ ] The view ring (all road chunks within the layer's `ChunkRings` reach of the start camera) is complete <= 10 s after the first frame on each hex (timeline marker `road_ribbons_ring_done` or empty ring queue in `ChunkManager.stats()`; recorded per hex).
+- [ ] Every road chunk whose rectangle the start camera's view frustum touches **and that lies within the start radius (ChunkRings `start_reach_m`, ~1 km, decision 7)** is built before the first frame (test: after loading the layer's built set is those chunks; the start camera is the closer `CameraRig.START_DISTANCE`).
+- [ ] **Every road chunk within the start radius** is complete <= 10 s after the first frame on each hex (`Road ribbons: start radius done … ms` line; recorded per hex); the rest of the view ring (the layer's `ChunkRings` reach) streams in the background without a time limit (its time recorded too) (decision 8).
 - [ ] "Scene built" is not slower than after 275a on any hex (75.5 s / 46.7 s / 161.9 s); the number is in Implementation notes.
 - [ ] Timeline rows for the layer (`plan road_ribbons [w]`, `build road_ribbons` in the prebuild rows) so 275a's table stays comparable.
 
@@ -91,7 +106,7 @@ Frame behaviour and cost:
 
 ## Player manual
 
-None (load time and internal chunking only; the look is unchanged except a short fade-in of far roads).
+Updated (2026-12-17, decision 7): the "Zoom" row of the battle controls says a battle opens at about 1.9 km and that roads beyond about 1 km of the start view fade in during the first seconds.
 
 ## Out of scope
 
@@ -102,4 +117,141 @@ None (load time and internal chunking only; the look is unchanged except a short
 
 ## Implementation notes
 
-_Filled in by the agent when done: what was done, decisions, known limitations; the before / after load-timeline table per hex, the frame-suite rows._
+### Result 2026-12-17: roads per chunk; scene built 75.5 -> 63.7 s / 46.7 -> 37.5 s / 161.9 -> 149.7 s; the start-radius target (<= 10 s) is NOT met
+
+**What changed**
+
+- `RoadRibbonChunks` (new, pure): a cheap whole-cut index (run boxes in 512 m buckets, drawing
+  order by a native sort, junction inputs, bridge circles, road length per 256 m cell; 0.2-0.9 s,
+  `road_index`) and `plan(origin, size, cell)` – the ribbon arrays of one grid cell on any thread.
+  The union of all cells is the whole-cut `RoadRibbons.mesh` triangle for triangle (street grid
+  test at two cell sizes; real data at Suwalki 47:45 with 8-unit cells: 0 differences in 4.7 M
+  triangles). The whole-cut mesh is byte-identical to before (hash of every array at 47:45).
+- **Whole-cut pre-pass made lazy** (spec warning): the junction table alone was 7.3 s threaded on
+  Vilnius (courses 1.15 s, but they are already cached by `ribbon_clearance`), so
+  `RoadJunctions.build_near` builds only the junctions within `NODE_MARGIN_M` (108 m) of a cell,
+  counting arms `COUNT_REACH_M` (93 m) further: a junction farther along an arm than
+  `MAX_CUT_M / ROOM_SHARE` leaves the cut at `MAX_CUT_M`, so every built junction is the whole-cut
+  one (same cuts, tangents, patches, in node order). Patches carry their `node`.
+- `RoadRibbons.append_run` takes an `Owner` (keep callable + clip): only the sections near the
+  cell are computed (exact: a section needs only its neighbour points) and only the owned
+  intervals appended. **Deviation from the ownership assumption**: an interval whose centreline
+  midpoint is within 48 m (`OWN_RADIUS_M`) of a junction node belongs to the node's cell (nearest
+  node, ties by x then z), else to the cell of its midpoint – the road shader is transparent and
+  the junction patches must draw after the through road's verge in the same mesh, else a verge
+  stripe shows across a mouth at a chunk border. Shared cross sections are computed from the whole
+  run in both cells: bit-identical.
+- `RoadRibbonField` (new, Node3D): ChunkLayer `road_ribbons`, 16-unit chunks (one draw per part:
+  8-unit chunks were +15 % draws), sliced into n x n parts by road length (`PART_LENGTH_M` 50 km;
+  smaller parts cost more: a dense Vilnius chunk 5.8 s as 1 part, 6.0 s as 4, 7.2 s as 16), each
+  part's plan + exact `LatticeDrape` (`threads` off on the worker) + its ArrayMesh on the worker;
+  the main thread only adds the `Roads_<x>_<z>_<k>` nodes (build_avg 0.05-1.9 ms). In play a node
+  fades in (`transparency` 1 -> 0 over 0.6 s; no shader change, compiles +0); built at once
+  (loading screen, finish_chunks) it shows at once. `FeatureRibbons.add_to(..., chunked)` no
+  longer makes the whole-cut `Roads` node; `real_road_mesh` is shared.
+- `ChunkManager`: `loading` setter (rescans; `loading_ended_usec`), `building_at_once()`,
+  `queued_count(id, within)`, `start_radius(id)`; `ChunkLayer.loading_filter`; held-back chunks
+  (beyond the start radius or rejected by the filter) are not queued while loading; a play batch
+  takes at least one job per thread (a road chunk plans for seconds). `MapView.finish_chunks` ends
+  with `RenderingServer.force_sync()` (the worker-made meshes upload while the caller waits).
+- Decisions 6-8: `CameraRig.START_DISTANCE` = **13** units (~1.9 km; BattleController and the
+  terrain viewer start there). **Deviation**: 13, not 12 – `TerrainNear.ENABLE_DISTANCE` is 12, at
+  12 the near terrain and the LOD0 buildings would be built behind the loading screen. The road
+  layer's loading filter = start frustum (the viewport camera's planes against the chunk over the
+  sampled terrain height band) AND ChunkRings `start_reach_m` `road_ribbons` = 1000 m (data;
+  decision 9, first 3000 m). 1000 m (6.9 units) fits the 16-unit grid: the chunk under the target
+  and the neighbours whose nearest point is within 6.9 units: 1 to 2 x 2 chunks. The
+  ring reach is 4400 m (`reach_m`), freed beyond 1.2 x the build ring like every layer.
+- Tools: `tools/perf_suite.gd` waits 3 untimed frames after setting a view's camera before timing
+  it (not for `stress` / `first_fight`), so the uploads of the chunks built at once for the view
+  are not in its hitch window (decision 6); `tools/perf_views.json`: new view `start` (no focus:
+  the new start camera) and `overview` pinned to the former start camera (focus 25.55, 17.25, 0,
+  24) – both got new view hashes (no earlier rows). `SCREENSHOT_ROAD_RING=1` (screenshot.gd) keeps
+  the map view streaming after the load until the road ring is complete; `tools/load_time.sh`
+  prints the `Road ribbons: start radius done … / view ring done … ms after streaming began`
+  lines (in a screenshot run streaming begins with the first frame).
+- TASK-275i (idea): a cheaper road plan / drape per km.
+
+**Load time** (`tools/load_time.sh --runs=3`, Windows RX 580, medians; "after 275a" from
+TASK-275a's table; start radius 1 km):
+
+| ms | 47:45 after 275a | 47:45 now | town after 275a | town now | 64:17 after 275a | 64:17 now |
+|---|---|---|---|---|---|---|
+| **scene built** | 75 520 | **60 420** | 46 690 | **37 420** | 161 940 | **125 520** |
+| runs (s) | | 79.96¹ / 60.42 / 60.02 | | 36.54 / 40.22 / 37.42 | | 150.99¹ / 123.63 / 125.52 |
+| map_build | 51 959 | 32 269 | 29 935 | 19 742 | 106 309 | 53 002 |
+| · ribbons | 28 460 | 3 888 | 13 983 | 1 875 | 70 123 | 8 202 |
+| · · sites | 3 187 | 3 149 | 1 301 | 1 335 | 6 838 | 6 723 |
+| · · **ribbons minus sites** (<= 3 000) | 25 273 | **739** | 12 682 | **540** | 63 285 | **1 479** |
+| chunk_prebuild | 18 138 | 22 666 | 11 544 | 12 549 | 49 690 | 66 450 |
+| · plan road_ribbons [w] | – | 16 424 | – | 3 228 | – | 77 601 |
+| terrain_macro | 1 364 | 1 362 | 1 377 | 1 378 | 1 363 | 1 364 |
+| **start radius complete after the first frame** (<= 10 000) | | **0** | | **0** | | **0** |
+| view ring complete after the first frame (no limit) | | 56 710 | | 33 460 | | 117 230 |
+
+¹ The terrain macro wait hit its 240-frame cap (16.6 s, TASK-275d). The start radius is complete
+at 0 ms on every run: with 16-unit chunks the 1 km radius around the target is only the chunks
+the start frustum already covers, so they are all built behind the loading screen (none waits for
+the first frame). The rest of the view ring streams on the 2 play threads (cores - 2) at ~35 ms
+of CPU per km of road (headless Linux; Windows ~1.3x) – slower than with 3 km, because less of it
+was built behind the loading screen. History: with the 3 km radius (decision 7) scene built was
+63.7 / 37.5 / 149.7 s, the radius complete 26.3 / 13.3 / 71.2 s and the ring 40.1 / 28.5 / 98.2 s
+after the first frame (target missed, hence decision 9).
+
+**Look**: `.screenshots/compare/TASK-275b_*.png` (left before = TASK-266 after-shots at the same
+fixed cameras, frozen clouds; the start camera change does not affect them): `TASK-275b_town_street.png`
+(`at:60.5;34.5;30;0.25` on `contact_battle`), `_town_overview` (`;1.2`), `_village_road` /
+`_village_mid` (`at:41.5;3.0;30;0.25` / `;1.2` on `suwalki_battle`). `tools/tile_compare.sh` max
+tile difference: town street 0.13 %, town overview 0.60 % (a HUD corner tile), village road 1.48 %,
+village mid 0.96 % (crops and grass sway, as in TASK-266: 1.02 % / 0.20 %); all `ok`, no visible
+road difference. No before shot of the terrain viewer start views: the start camera moved, so
+those views differ by design. README shot refreshed (`docs/images/gameplay.png`, fixed framing,
+unchanged look).
+
+**Frame suite** (RX 580, 1920x1061, HIGH/fsr2_quality, warm; recorded with `--record`,
+12e3228+dirty; start radius 1 km – the 3 km configuration's rows were recorded just before):
+
+| group / view | avg ms | max ms | GPU ms | CPU ms | draws | k tris | hitch ms | hitches | compiles |
+|---|---|---|---|---|---|---|---|---|---|
+| suwalki / start | 9.91 | 10.25 | 9.28 | 1.55 | 532 | 1473 | 11.41 | 0 | 0 |
+| suwalki / overview | 8.41 | 8.80 | 7.80 | 1.42 | 448 | 592 | 8.81 | 0 | 2 |
+| suwalki / mid | 13.26 | 14.27 | 12.62 | 1.84 | 724 | 2445 | 14.27 | 0 | 25 |
+| suwalki / shore | 12.32 | 12.62 | 11.73 | 1.79 | 713 | 2491 | 12.62 | 0 | 0 |
+| suwalki / in_forest | 13.91 | 15.79 | 13.19 | 1.70 | 666 | 4319 | 15.79 | 0 | 0 |
+| suwalki / crop_field | 12.67 | 13.31 | 12.07 | 1.68 | 548 | 1834 | 14.90 | 0 | 0 |
+| suwalki / village | 11.79 | 12.27 | 10.99 | 1.45 | 513 | 1674 | 12.33 | 0 | 0 |
+| suwalki / first_fight | 13.79 | 16.35 | 13.00 | 1.81 | 691 | 2463 | 17.88 | 0 | 8 |
+| suwalki / stress | 15.98 | 16.33 | 15.22 | 2.18 | 896 | 3759 | 86.79 | 2 | 2 |
+| suwalki_town / town | 9.82 | 10.41 | 9.12 | 1.77 | 619 | 2377 | 16.54 | 0 | 32 |
+
+With 1 km, `--compare` against the 3 km rows recorded minutes before exited 3 twice on hitch
+only: avg +-0.4 ms, draws +-0 everywhere, but mid 17.4, first_fight 27.6 / 30.5, town 16.0 /
+16.1 ms against 13.6 / 18.4 / 10.5 ms. Those are focus views, built by `finish_chunks` whatever
+the start radius (it only acts on the loading screen's prebuild), and the 3 km configuration
+itself measured first_fight 30.7 and town 11.2 ms in its other run: run-to-run noise against a
+low baseline. The 1 km run above was recorded so later tasks compare against the shipped value.
+**Human, 2026-12-17: accepted as noise** (the frame-suite criterion is met by this decision, not
+by an exit 0); fast panning over Vilnius is checked in the playtest.
+
+Against the last recorded rows (53e09fe+dirty): avg -0.1 .. -0.95 ms, draws +2 .. +17 (+0 .. +3 %).
+The hitch numbers of the focus views fell from 40-58 ms to 11-15 ms because of the three untimed
+lead frames: those hitches were the first frames after the camera jump (the parent commit
+measured the same way before the harness change: in_forest 46.3, village 53.3, town 50.3 ms).
+Before the fix the start view's hitch was 25-35 ms with streaming (one frame: the upload of the
+chunks the screenshot tool builds at once right before timing; building everything behind the
+loading screen gave 8.9 ms), the ring print's `ChunkManager.stats()` call alone was a frame of
+work (removed). Real-play hitches while roads stream are for the playtest (fast pan over
+Vilnius).
+
+**Tests**: `test_road_ribbon_chunks.gd` (identity at two cell sizes, border seam bit-identical
+and area, a 4-arm junction in 4 cells, determinism any order / threaded, empty cell, 1- and
+2-point runs, a run on a cell border line, bridge-deck cuts), `test_road_ribbon_field.gd` (fade-in
+monotonic within 1 s, loaded chunks at once, loading filter, start radius, unload and back, the
+frustum box test, no layer without real roads, start radius / camera data),
+`test_road_ribbon_drape.gd` (every chunk vertex = the whole-cut LatticeDrape height + lift,
+triangle count). The whole-cut identity test takes > 8 s and runs with `--full`.
+
+**Known limitations**: the start-radius target (above); behind the loading screen the start
+frustum of a 16-unit chunk grid still covers a large part of a 77 x 52-unit cut; the frame
+suite's screenshot runs do not process the scene, so streaming hitches in play are not measured
+by it.

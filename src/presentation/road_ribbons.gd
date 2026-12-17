@@ -45,8 +45,8 @@ const PATCH_BLOCK := 256
 
 
 ## The mesh arrays being built: members of an object are appended to in place (a Dictionary of
-## packed arrays would copy each array on every write).
-class _Mesh:
+## packed arrays would copy each array on every write). Also the road ribbon chunks' (TASK-275b).
+class MeshArrays:
 	extends RefCounted
 	var points := PackedVector2Array()
 	var indices := PackedInt32Array()
@@ -66,6 +66,20 @@ class _Mesh:
 			"custom1": custom1,
 			"lift": lift,
 		}
+
+
+## Which intervals of a strip a road ribbon chunk draws (TASK-275b, RoadRibbonChunks): `keep`
+## = Callable(centres: PackedVector2Array of section centres, metres) -> PackedByteArray, 1 per
+## interval between two sections that is drawn; only sections within `clip` (metres) and their
+## neighbours are computed (every interval `keep` may keep lies inside it).
+class Owner:
+	extends RefCounted
+	var keep := Callable()
+	var clip := Rect2()
+
+	func _init(keep_fn: Callable, clip_rect: Rect2) -> void:
+		keep = keep_fn
+		clip = clip_rect
 
 
 static var _styles: RoadStyles
@@ -199,51 +213,61 @@ static func mesh(
 ) -> Dictionary:
 	var roads := grid.roads()
 	var mpu := MapScale.metres_per_unit
-	var order: Array[int] = []
-	for i in roads.run_count():
-		if roads.run_sizes[i] >= 2 and not roads.run_has_flag(i, RoadGeometry.FLAG_TUNNEL):
-			order.append(i)
-	order.sort_custom(
-		func(a: int, b: int) -> bool:
-			var ra := rank(roads.run_classes[a])
-			var rb := rank(roads.run_classes[b])
-			return ra < rb or (ra == rb and a < b)
-	)
-	var nodes := _nodes(roads, order)
-	var sites := _site_circles(bridge_sites, mpu)
+	var order := drawn_runs(roads)
+	var nodes := end_nodes(roads, order)
+	var sites := site_circles(bridge_sites, mpu)
 	var course := courses(grid)
 	var joins := junctions(grid, threads)
 	var patches: Array = joins["patches"]
-	# The lazily loaded rules, before any worker reads them.
-	styles()
-	if _furniture == null:
-		_furniture = RoadFurnitureRules.load_default()
+	load_rules()
 	var run_blocks := ceili(order.size() / float(RUN_BLOCK))
 	var patch_blocks := ceili(patches.size() / float(PATCH_BLOCK))
-	var build_block := func(b: int) -> _Mesh:
-		var part := _Mesh.new()
+	var build_block := func(b: int) -> MeshArrays:
+		var part := MeshArrays.new()
 		if b < run_blocks:
 			for k in range(b * RUN_BLOCK, mini(order.size(), (b + 1) * RUN_BLOCK)):
 				var i := order[k]
-				_append_run(part, roads, i, course[i], nodes, sites, joins, mpu)
+				append_run(part, roads, i, course[i], nodes, sites, joins, mpu)
 		else:
 			var p := b - run_blocks
 			for k in range(p * PATCH_BLOCK, mini(patches.size(), (p + 1) * PATCH_BLOCK)):
-				_append_patch(part, patches[k], mpu)
+				append_patch(part, patches[k], mpu)
 		return part
 	var parts := WorkerBlocks.run(run_blocks + patch_blocks, build_block, threads, "Road ribbon")
 	return _joined(parts, threads).to_dictionary()
 
 
+## The drawn runs of `roads` (two points or more, no tunnel) in drawing order: lowest rank first,
+## then by run index.
+static func drawn_runs(roads: RoadGeometry) -> Array[int]:
+	# One native sort of (rank, run) keys instead of a GDScript comparator over every run.
+	var keys := PackedInt64Array()
+	for i in roads.run_count():
+		if roads.run_sizes[i] >= 2 and not roads.run_has_flag(i, RoadGeometry.FLAG_TUNNEL):
+			keys.append((rank(roads.run_classes[i]) << 32) | i)
+	keys.sort()
+	var order: Array[int] = []
+	for key in keys:
+		order.append(key & 0xFFFFFFFF)
+	return order
+
+
+## Loads the lazily loaded style and furniture rules (main thread, before workers read them).
+static func load_rules() -> void:
+	styles()
+	if _furniture == null:
+		_furniture = RoadFurnitureRules.load_default()
+
+
 ## The block meshes `parts` as one, in order (their indices moved past the vertices before them).
-static func _joined(parts: Array, threads: bool) -> _Mesh:
+static func _joined(parts: Array, threads: bool) -> MeshArrays:
 	var bases := PackedInt32Array()
 	var base := 0
-	for part: _Mesh in parts:
+	for part: MeshArrays in parts:
 		bases.append(base)
 		base += part.points.size()
 	var shift := func(b: int) -> bool:
-		var part: _Mesh = parts[b]
+		var part: MeshArrays = parts[b]
 		var by := bases[b]
 		if by != 0:
 			var indices := part.indices
@@ -252,8 +276,8 @@ static func _joined(parts: Array, threads: bool) -> _Mesh:
 			part.indices = indices
 		return true
 	WorkerBlocks.run(parts.size(), shift, threads, "Road ribbon indices")
-	var out := _Mesh.new()
-	for part: _Mesh in parts:
+	var out := MeshArrays.new()
+	for part: MeshArrays in parts:
 		out.points.append_array(part.points)
 		out.indices.append_array(part.indices)
 		out.uv.append_array(part.uv)
@@ -267,6 +291,11 @@ static func _joined(parts: Array, threads: bool) -> _Mesh:
 ## RoadJunctions of the courses (cuts, through-road tangents, patches), metres; `threads`: built
 ## on the WorkerThreadPool (the same result).
 static func junctions(grid: HexGrid, threads := false) -> Dictionary:
+	return RoadJunctions.build(courses(grid), junction_info(grid), threads)
+
+
+## The per-run arrays RoadJunctions reads ("half", "verge", "rank", "corner", "surface", "skip").
+static func junction_info(grid: HexGrid) -> Dictionary:
 	var roads := grid.roads()
 	var half := PackedFloat32Array()
 	var verge := PackedFloat32Array()
@@ -282,7 +311,7 @@ static func junctions(grid: HexGrid, threads := false) -> Dictionary:
 		corner.append(styles().corner_radius_m(style))
 		surface.append(styles().surface(style) & 3)
 		skip.append(1 if roads.run_has_flag(i, RoadGeometry.FLAG_TUNNEL) else 0)
-	var info := {
+	return {
 		"half": half,
 		"verge": verge,
 		"rank": ranks,
@@ -290,7 +319,6 @@ static func junctions(grid: HexGrid, threads := false) -> Dictionary:
 		"surface": surface,
 		"skip": skip
 	}
-	return RoadJunctions.build(courses(grid), info, threads)
 
 
 # --- junction nodes ---
@@ -301,8 +329,8 @@ static func _key(p: Vector2) -> Vector2i:
 
 
 ## {"touch": node key -> run ids touching it with any vertex, "ends": node key -> [{run, last,
-## out}] of the run ends there (out = unit direction pointing out of the run)}.
-static func _nodes(roads: RoadGeometry, order: Array[int]) -> Dictionary:
+## out}] of the run ends there (out = unit direction pointing out of the run)} of the runs `order`.
+static func end_nodes(roads: RoadGeometry, order: Array[int]) -> Dictionary:
 	var touch := {}
 	var ends := {}
 	for i in order:
@@ -358,7 +386,8 @@ static func _is_dead_end(nodes: Dictionary, run: int, at: Vector2, loop: bool) -
 # --- bridges ---
 
 
-static func _site_circles(sites: Array[Dictionary], mpu: float) -> Array[Vector3]:
+## The bridge sites as circles (x, z, radius; metres): bridge runs are cut inside them.
+static func site_circles(sites: Array[Dictionary], mpu: float) -> Array[Vector3]:
 	var circles: Array[Vector3] = []
 	for site in sites:
 		var at: Vector2 = site["position"]
@@ -465,15 +494,18 @@ static func _tangent(points: PackedVector2Array, k: int) -> Vector2:
 	return b if b != Vector2.ZERO else (a if a != Vector2.ZERO else Vector2.RIGHT)
 
 
-static func _append_run(
-	out: _Mesh,
+## Appends the strip of run `run` to `out`. `owner` (TASK-275b, a road ribbon chunk): only the
+## intervals it keeps and their sections are appended (null: all of them, the whole-cut mesh).
+static func append_run(
+	out: MeshArrays,
 	roads: RoadGeometry,
 	run: int,
 	course: PackedVector2Array,
 	nodes: Dictionary,
 	circles: Array[Vector3],
 	joins: Dictionary,
-	mpu: float
+	mpu: float,
+	owner: Owner = null
 ) -> void:
 	var poly := roads.run_polyline(run)
 	var dense := _densify(course)
@@ -504,7 +536,7 @@ static func _append_run(
 			var last := Vector2i(run, course.size() - 1)
 			if tangents.has(last):
 				end_mode["tangent"] = tangents[last]
-		_append_strip(out, roads, run, piece, mpu, start_mode, end_mode)
+		_append_strip(out, roads, run, piece, mpu, start_mode, end_mode, owner)
 
 
 ## The parts of the densified run outside the along `spans` (Vector2(from, to), metres; junction
@@ -573,13 +605,14 @@ static func _end_mode(
 
 
 static func _append_strip(
-	out: _Mesh,
+	out: MeshArrays,
 	roads: RoadGeometry,
 	run: int,
 	piece: Dictionary,
 	mpu: float,
 	start_mode: Dictionary,
-	end_mode: Dictionary
+	end_mode: Dictionary,
+	owner: Owner
 ) -> void:
 	var style := roads.run_style(run)
 	var class_style := styles().class_style(style)
@@ -600,30 +633,41 @@ static func _append_strip(
 	var offsets := [-(half + verge), -half, half, half + verge]
 	var lift := lift_m(rank_value) / mpu
 	var count := points.size()
-	var base := out.points.size()
-	var sections := 0
+	# The points whose sections are computed: all, or those within the owner's clip and their
+	# neighbours (a section needs only its neighbour points).
+	var lo := 0
+	var hi := count - 1
+	if owner != null:
+		lo = count
+		hi = -1
+		for k in count:
+			if owner.clip.has_point(points[k]):
+				lo = mini(lo, k)
+				hi = k
+		if hi < 0:
+			return
+		lo = maxi(lo - 1, 0)
+		hi = mini(hi + 1, count - 1)
+	# The cross sections first (centre, tangent, mitre, along, grassy centre, end fade), then the
+	# drawn ones (all, or those of the intervals `owner` keeps) and their quads.
+	var centres := PackedVector2Array()
+	var tangents := PackedVector2Array()
+	var miters := PackedFloat64Array()
+	var alongs := PackedFloat64Array()
+	var grasses := PackedFloat64Array()
+	var fades := PackedFloat64Array()
 	# Dead-end caps: one extra section a verge beyond the end, fading to nothing.
-	var first_cap: bool = not start_mode.is_empty() and start_mode["cap"]
-	var last_cap: bool = not end_mode.is_empty() and end_mode["cap"]
+	var first_cap: bool = lo == 0 and not start_mode.is_empty() and start_mode["cap"]
+	var last_cap: bool = hi == count - 1 and not end_mode.is_empty() and end_mode["cap"]
 	if first_cap:
 		var t := _tangent(points, 0)
-		_append_section(
-			out,
-			points[0] - t * verge,
-			t,
-			1.0,
-			offsets,
-			along[0] - verge,
-			half,
-			verge,
-			code,
-			0.0,
-			0.0,
-			lift,
-			mpu
-		)
-		sections += 1
-	for k in count:
+		centres.append(points[0] - t * verge)
+		tangents.append(t)
+		miters.append(1.0)
+		alongs.append(along[0] - verge)
+		grasses.append(0.0)
+		fades.append(0.0)
+	for k in range(lo, hi + 1):
 		var t := _tangent(points, k)
 		var miter := 1.0
 		if k == 0 and not start_mode.is_empty() and start_mode["tangent"] != Vector2.ZERO:
@@ -645,33 +689,57 @@ static func _append_strip(
 			)
 			else 0.0
 		)
-		_append_section(
-			out, points[k], t, miter, offsets, along[k], half, verge, code, grass, 1.0, lift, mpu
-		)
-		sections += 1
+		centres.append(points[k])
+		tangents.append(t)
+		miters.append(miter)
+		alongs.append(along[k])
+		grasses.append(grass)
+		fades.append(1.0)
 	if last_cap:
 		var t := _tangent(points, count - 1)
+		centres.append(points[count - 1] + t * verge)
+		tangents.append(t)
+		miters.append(1.0)
+		alongs.append(along[count - 1] + verge)
+		grasses.append(0.0)
+		fades.append(0.0)
+	var sections := centres.size()
+	var keep := PackedByteArray()
+	if owner != null:
+		keep = owner.keep.call(centres)
+	var bases := PackedInt32Array()
+	bases.resize(sections)
+	for s in sections:
+		bases[s] = -1
+		if (
+			not keep.is_empty()
+			and not (s > 0 and keep[s - 1] == 1)
+			and not (s < sections - 1 and keep[s] == 1)
+		):
+			continue
+		bases[s] = out.points.size()
 		_append_section(
 			out,
-			points[count - 1] + t * verge,
-			t,
-			1.0,
+			centres[s],
+			tangents[s],
+			miters[s],
 			offsets,
-			along[count - 1] + verge,
+			alongs[s],
 			half,
 			verge,
 			code,
-			0.0,
-			0.0,
+			grasses[s],
+			fades[s],
 			lift,
 			mpu
 		)
-		sections += 1
 	for s in sections - 1:
+		if not keep.is_empty() and keep[s] == 0:
+			continue
 		for lane in LANES:
-			var a := base + 4 * s + lane
+			var a := bases[s] + lane
 			var b := a + 1
-			var c := a + 4
+			var c := bases[s + 1] + lane
 			var d := c + 1
 			_triangle(out.points, out.indices, a, b, c)
 			_triangle(out.points, out.indices, b, d, c)
@@ -687,7 +755,7 @@ static func _has_ruts(style: int) -> bool:
 
 
 static func _append_section(
-	out: _Mesh,
+	out: MeshArrays,
 	centre: Vector2,
 	tangent: Vector2,
 	miter: float,
@@ -746,7 +814,7 @@ static func _triangle(
 ## along each outer chain. CUSTOM1.w = 1 marks junction surface (no wheel paths in the shader).
 ## The fan shares its vertices (TASK-266): the centre once, each boundary point once, plus a
 ## second vertex where an edge meets an arm's cut (`trim`: across -half .. +half on that edge).
-static func _append_patch(out: _Mesh, patch: Dictionary, mpu: float) -> void:
+static func append_patch(out: MeshArrays, patch: Dictionary, mpu: float) -> void:
 	var surface: int = patch["surface"]
 	var rank_value: int = patch["rank"]
 	var code := float(surface + RANK_BIT * rank_value)
@@ -778,7 +846,7 @@ static func _append_patch(out: _Mesh, patch: Dictionary, mpu: float) -> void:
 
 
 static func _patch_vertex(
-	out: _Mesh,
+	out: MeshArrays,
 	p: Vector2,
 	across: float,
 	half: float,
@@ -806,7 +874,7 @@ static func _patch_vertex(
 ## The verge band of a patch's outer chain: inner edge on the chain (across = half), outer edge a
 ## verge further out (to the right of the chain's direction, away from the patch).
 static func _append_band(
-	out: _Mesh, chain: Dictionary, code: float, lift: float, mpu: float
+	out: MeshArrays, chain: Dictionary, code: float, lift: float, mpu: float
 ) -> void:
 	var pts: PackedVector2Array = chain["points"]
 	var halves: PackedFloat32Array = chain["half"]

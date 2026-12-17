@@ -48,6 +48,10 @@ const FREE_END_SHARE := 0.9
 const MIN_CUT_M := 0.5
 ## Junction nodes per worker block of `build`.
 const NODE_BLOCK := 512
+## How far (metres) around a node `build_near` must count arms for that node's junction to be the
+## whole-cut one: a junction farther along an arm than MAX_CUT_M / ROOM_SHARE leaves the cut at
+## MAX_CUT_M (plus a margin for the node key rounding).
+const COUNT_REACH_M := MAX_CUT_M / ROOM_SHARE + 4.0
 
 
 ## `courses`: RoadCurves courses (metres), `info`: per run arrays "half" (carriageway half width m),
@@ -58,7 +62,8 @@ const NODE_BLOCK := 512
 ## order), "across": PackedFloat32Array (0 = carriageway inside, else the half width there),
 ## "half": PackedFloat32Array, "trim": PackedByteArray (1 = the edge from this point to the next
 ## meets an arm's cut: across -half .. +half), "chains": [{"points", "half", "verge"}] outer
-## edges with a verge, "surface": int, "rank": int (lift rank of the patch)}.
+## edges with a verge, "surface": int, "rank": int (lift rank of the patch), "node": Vector2 (the
+## junction's node, metres)}.
 ## `threads` (TASK-266): the junctions are built in blocks on the WorkerThreadPool.
 static func build(
 	courses: Array[PackedVector2Array], info: Dictionary, threads := false
@@ -79,6 +84,46 @@ static func build(
 		if skip[run] != 0 or course.size() < 2:
 			continue
 		_collect_arms(course, run, counts, nodes)
+	return _built(nodes, info, threads)
+
+
+## `build` for the junctions whose node lies in `node_rect` only (TASK-275b: one road ribbon chunk),
+## from the runs `runs` (ascending; every run with a course vertex in `count_rect` must be one of
+## them). Arms are counted only at vertices in `count_rect`: a node's cuts depend on the junctions
+## along its arms up to MAX_CUT_M / ROOM_SHARE metres away (a farther one leaves the cut at
+## MAX_CUT_M), so with `count_rect` = `node_rect` grown by COUNT_REACH_M every junction of
+## `node_rect` is the whole-cut one (its cuts, tangents and patches, in the same order).
+static func build_near(
+	courses: Array[PackedVector2Array],
+	info: Dictionary,
+	runs: PackedInt32Array,
+	count_rect: Rect2,
+	node_rect: Rect2
+) -> Dictionary:
+	var skip: PackedByteArray = info["skip"]
+	var counts := {}
+	for run in runs:
+		var course := courses[run]
+		if skip[run] != 0 or course.size() < 2:
+			continue
+		var last := course.size() - 1
+		for k in course.size():
+			var p := course[k]
+			if not count_rect.has_point(p):
+				continue
+			var key := RoadCurves.key(p)
+			counts[key] = int(counts.get(key, 0)) + (1 if k == 0 or k == last else 2)
+	var nodes := {}
+	for run in runs:
+		var course := courses[run]
+		if skip[run] != 0 or course.size() < 2:
+			continue
+		_collect_arms(course, run, counts, nodes, node_rect)
+	return _built(nodes, info, false)
+
+
+## The junctions of `nodes` (key -> arms) in key order (`threads`: in blocks on the pool).
+static func _built(nodes: Dictionary, info: Dictionary, threads: bool) -> Dictionary:
 	var keys := nodes.keys()
 	keys.sort()
 	# TASK-266: the junctions in blocks on the WorkerThreadPool (a junction writes only its own
@@ -110,19 +155,26 @@ static func build(
 # --- arms ---
 
 
+## The arms of `run` at its marked nodes (`within`: only at nodes in that rectangle, metres).
 static func _collect_arms(
-	course: PackedVector2Array, run: int, counts: Dictionary, nodes: Dictionary
+	course: PackedVector2Array, run: int, counts: Dictionary, nodes: Dictionary, within := Rect2()
 ) -> void:
-	var along := PackedFloat32Array([0.0])
-	for k in range(1, course.size()):
-		along.append(along[k - 1] + course[k - 1].distance_to(course[k]))
 	var marks := PackedInt32Array()
+	var wanted := not within.has_area()
 	for k in course.size():
 		if int(counts.get(RoadCurves.key(course[k]), 0)) >= 3:
 			marks.append(k)
+			wanted = wanted or within.has_point(course[k])
+	if not wanted:
+		return
+	var along := PackedFloat32Array([0.0])
+	for k in range(1, course.size()):
+		along.append(along[k - 1] + course[k - 1].distance_to(course[k]))
 	var last := course.size() - 1
 	for m in marks.size():
 		var k := marks[m]
+		if within.has_area() and not within.has_point(course[k]):
+			continue
 		var node: Array = nodes.get_or_add(RoadCurves.key(course[k]), [])
 		if k < last:
 			var stop := marks[m + 1] if m + 1 < marks.size() else last
@@ -194,7 +246,7 @@ static func _junction(
 		var top := 0
 		for arm: Dictionary in arms:
 			top = maxi(top, arm["rank"])
-		patches.append(_pad(arms, centre, top, cuts).to_dictionary())
+		patches.append(_pad(arms, centre, top, cuts).to_dictionary(centre))
 		return
 	var a: Dictionary = arms[through[0]]
 	var b: Dictionary = arms[through[1]]
@@ -212,7 +264,9 @@ static func _junction(
 			minors.append(arms[i])
 			i = (i + 1) % count
 		if not minors.is_empty():
-			patches.append(_mouth(arms[first], minors, arms[last], centre, cuts).to_dictionary())
+			patches.append(
+				_mouth(arms[first], minors, arms[last], centre, cuts).to_dictionary(centre)
+			)
 
 
 ## Rule 7: arms that leave the node along the same line (within SAME_ARM_DEG; a way drawn twice
@@ -357,8 +411,10 @@ class _Patch:
 	var surface := 0
 	var rank := 0
 
-	func to_dictionary() -> Dictionary:
+	## `node`: the junction's OSM node (its owner among the road ribbon chunks, TASK-275b).
+	func to_dictionary(node: Vector2) -> Dictionary:
 		return {
+			"node": node,
 			"centre": centre,
 			"points": points,
 			"across": across,

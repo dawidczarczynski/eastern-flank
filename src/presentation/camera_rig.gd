@@ -11,6 +11,11 @@ signal clicked(screen_position: Vector2, button: MouseButton)
 
 const TARGET_HEIGHT := 0.4
 const DEFAULT_DISTANCE := 24.0
+## Distance of the camera when a battle (or the terrain viewer) opens (TASK-275b, ~1.9 km): close
+## enough that the start view shows a few kilometres of map, not the horizon, so less is built
+## before the first frame; just beyond TerrainNear.ENABLE_DISTANCE (the near terrain comes with
+## the first zoom in, not behind the loading screen).
+const START_DISTANCE := 13.0
 const CLAMP_MARGIN := 2.0
 const KEY_PAN_SPEED := 0.9  # units/s per unit of distance
 const KEY_ROTATE_SPEED := 1.2  # rad/s

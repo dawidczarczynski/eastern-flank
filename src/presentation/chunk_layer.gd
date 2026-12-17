@@ -51,6 +51,10 @@ var plan_part := Callable()
 ## finishes the last part (pure, like plan_chunk); build_chunk then gets its result instead of the
 ## Array of part plans (a merged mesh built off the main thread).
 var assemble := Callable()
+## Optional Callable(chunk) -> bool (TASK-275b): while the manager is `loading` (behind the loading
+## screen) only the chunks it accepts are built – the ones the start camera sees; the rest of the
+## ring is queued when loading ends and built in the background.
+var loading_filter := Callable()
 
 
 func _init(

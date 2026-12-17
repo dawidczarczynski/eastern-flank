@@ -41,7 +41,15 @@ var budget_usec := DEFAULT_BUDGET_USEC
 ## Behind a loading screen: process() plans the whole queue as one batch on every core, so the
 ## workers never wait for the frame loop (the play batches are small and polled once per frame –
 ## with ~270 ms grass plans that kept one or two cores busy and made the prebuild ~2x slower).
-var loading := false
+## A layer's `loading_filter` applies while this is on; switching it off queues the rest.
+var loading := false:
+	set(value):
+		if value != loading:
+			loading = value
+			_scan_needed = true
+			loading_ended_usec = 0 if value else Time.get_ticks_usec()
+## When `loading` was last switched off (usec ticks; 0: never, or loading now).
+var loading_ended_usec := 0
 ## Main-thread time for instant-layer builds per scan and per process() (the nearest always runs).
 var instant_budget_usec := DEFAULT_INSTANT_BUDGET_USEC
 
@@ -93,6 +101,8 @@ var _built_total := 0
 var _freed_total := 0
 ## Layer ids switched off (set_enabled): nothing built, everything built freed.
 var _disabled: Dictionary = {}
+## Inside finish_all (every chunk built at once, nothing streams in).
+var _finishing := false
 
 
 func _init(rings: ChunkRings = null, low_quality := false) -> void:
@@ -214,6 +224,31 @@ func target() -> Vector2:
 	return _target
 
 
+## Whether chunks are built at once now (behind the loading screen or by finish_all): a layer that
+## fades its new chunks in shows these at once (TASK-275b).
+func building_at_once() -> bool:
+	return loading or _finishing
+
+
+## The start radius of layer `id` (ChunkRings.start_reach_m, world units; 0: none).
+func start_radius(id: StringName) -> float:
+	return _rings.start_radius(id)
+
+
+## Jobs of layer `id` still queued, planning or planned (only chunks within `within` world units
+## of the target), plus 1 while a rescan is due (0: that part of its ring is complete).
+func queued_count(id: StringName, within := INF) -> int:
+	var index := -1
+	for i in _layers.size():
+		if _layers[i].id == id:
+			index = i
+	var count := 1 if _scan_needed or not _has_target else 0
+	for job: Vector3i in _queued:
+		if job.x == index and (within == INF or _job_distance(job) <= within):
+			count += 1
+	return count
+
+
 ## True when every chunk the rings ask for around the current target is built.
 func is_settled() -> bool:
 	return (
@@ -279,6 +314,7 @@ func process() -> void:
 func finish_all() -> void:
 	if not _has_target:
 		return
+	_finishing = true
 	while not is_settled():
 		if _scan_needed:
 			_scan()
@@ -292,6 +328,7 @@ func finish_all() -> void:
 			_plan_now(_pending.size())
 		while not _ready.is_empty():
 			_finish_one()
+	_finishing = false
 
 
 ## Frees the chunks of layer `id` that touch `rect` and queues them again (their content changed,
@@ -398,6 +435,7 @@ func _scan() -> void:
 				if (
 					l.distance_to(chunk, _target) > build
 					or not l.chunk_rect(chunk).intersects(l.area)
+					or _held_back(l, chunk)
 				):
 					continue
 				_queued[job] = true
@@ -419,7 +457,7 @@ func _ordered(jobs: Array[Vector3i], frees: Array[float]) -> Array[Vector3i]:
 	var kept: Array[Vector3i] = []
 	for job in jobs:
 		var distance := _job_distance(job)
-		if distance > frees[job.x]:
+		if distance > frees[job.x] or _held_back(_layers[job.x], Vector2i(job.y, job.z)):
 			_queued.erase(job)
 			_stale.erase(job)
 			continue
@@ -436,6 +474,17 @@ func _ordered(jobs: Array[Vector3i], frees: Array[float]) -> Array[Vector3i]:
 	for k in keys.size():
 		ordered[keys.size() - 1 - k] = kept[keys[k] & 0xFFFFF]
 	return ordered
+
+
+## Whether `chunk` of layer `l` waits for the end of loading: beyond the layer's start radius
+## (ChunkRings.start_reach_m) or rejected by its `loading_filter`.
+func _held_back(l: ChunkLayer, chunk: Vector2i) -> bool:
+	if not loading:
+		return false
+	var radius := _rings.start_radius(l.id)
+	if radius > 0.0 and l.distance_to(chunk, _target) > radius:
+		return true
+	return l.loading_filter.is_valid() and not l.loading_filter.call(chunk)
 
 
 ## Builds queued instant-layer chunks, nearest first, for up to instant_budget_usec (0: all).
@@ -500,7 +549,9 @@ func _start_batch(all_threads: bool, unlimited := false) -> void:
 	while not _pending.is_empty() and (unlimited or _batch.size() < BATCH_SIZE):
 		var next: Vector3i = _pending.back()
 		var cost := _plan_cost[next.x]
-		if not unlimited and not _batch.is_empty() and estimate + cost > budget:
+		# At least one job per thread (TASK-275b: road ribbon chunks plan for seconds each; one a
+		# batch left a play thread idle and doubled the time to fill the ring).
+		if not unlimited and _batch.size() >= threads_used and estimate + cost > budget:
 			break
 		estimate += cost
 		_batch.append(_pending.pop_back())

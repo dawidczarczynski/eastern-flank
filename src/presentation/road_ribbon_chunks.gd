@@ -1,0 +1,269 @@
+class_name RoadRibbonChunks
+extends RefCounted
+## The real-road ribbon (RoadRibbons) planned per cell of a regular grid (TASK-275b): the union of
+## all cells' arrays is the whole-cut `RoadRibbons.mesh` as a multiset of triangles, every triangle
+## in exactly one cell, so the road ribbon can be a ChunkLayer (RoadRibbonField) built near the
+## camera first instead of for the whole cut before the first frame.
+##
+## The whole-cut part is cheap and made once (`_init`): the run boxes in buckets, the drawing
+## order, the junction inputs and the bridge circles (the courses are RoadRibbons' cache). A cell's
+## plan (`plan`, pure, any thread) finds the runs near it and builds only what it needs:
+## - the junctions (RoadJunctions.build_near) of the nodes within NODE_MARGIN_M of the cell, with
+##   their arms counted within COUNT_REACH_M more – each is the whole-cut junction;
+## - every run near the cell with RoadRibbons.append_run on its whole course, keeping only the
+##   intervals between two cross sections the cell owns: an interval whose centreline midpoint
+##   lies within OWN_RADIUS_M of a junction node belongs to the cell of the nearest such node (it
+##   is drawn with the junction's patches, which cover its verge: one mesh keeps their order),
+##   else to the cell of its midpoint. A cross section shared by two cells is computed from the
+##   whole run in both, so both copies are bit-identical (no gap, no overlap);
+## - the patches of the junctions whose node lies in the cell.
+## Arrays as RoadRibbons.mesh: runs in drawing order, then patches in node order.
+
+## An interval within this many metres of a junction node (its centreline midpoint) is drawn by
+## the node's cell: the junction patches cover the arms' verges up to their cuts.
+const OWN_RADIUS_M := 48.0
+## Runs within this of a cell may own an interval of it (OWN_RADIUS_M, a section step, a cap).
+const STRIP_MARGIN_M := OWN_RADIUS_M + 2.0 * RoadRibbons.MAX_STEP_M + 8.0
+## Junction nodes within this of a cell are built: every cut that shapes a section the cell draws
+## (MAX_CUT_M from its node, three section steps for the neighbours of a piece end, sections up to
+## OWN_RADIUS_M outside the cell) and every node that may claim an interval near the cell
+## (2 x OWN_RADIUS_M), with a margin.
+const NODE_MARGIN_M := OWN_RADIUS_M + RoadJunctions.MAX_CUT_M + 3.0 * RoadRibbons.MAX_STEP_M + 12.0
+## Side of a bucket of the run index, metres.
+const BUCKET_M := 512.0
+## Side of a cell of the road length map (`length_in`), metres.
+const LENGTH_CELL_M := 256.0
+## Runs per worker block of the index.
+const INDEX_BLOCK := 2048
+
+var _roads: RoadGeometry
+var _courses: Array[PackedVector2Array] = []
+var _info: Dictionary = {}
+var _circles: Array[Vector3] = []
+var _mpu := 1.0
+## Run -> its index in the drawing order (RoadRibbons.drawn_runs), -1 = not drawn.
+var _position := PackedInt32Array()
+var _order: Array[int] = []
+## Per run its box (course and raw polyline, metres).
+var _boxes: Array[Rect2] = []
+## Vector2i bucket -> Array of the runs whose box touches it (ascending).
+var _buckets := {}
+## Vector2i length cell -> metres of course whose segment midpoint lies in it.
+var _length := {}
+
+
+## The index of `grid`'s real roads; `bridge_sites` as RoadRibbons.mesh (bridge runs are cut
+## under their decks); `threads`: the run boxes in blocks on the pool (the same index). Main thread
+## (loads the style rules).
+func _init(grid: HexGrid, bridge_sites: Array[Dictionary] = [], threads := false) -> void:
+	_roads = grid.roads()
+	_mpu = MapScale.metres_per_unit
+	RoadRibbons.load_rules()
+	_courses = RoadRibbons.courses(grid)
+	_info = RoadRibbons.junction_info(grid)
+	_circles = RoadRibbons.site_circles(bridge_sites, _mpu)
+	_order = RoadRibbons.drawn_runs(_roads)
+	_position.resize(_roads.run_count())
+	_position.fill(-1)
+	for k in _order.size():
+		_position[_order[k]] = k
+	# Boxes and road lengths in blocks of runs (on the pool with `threads`), joined in order.
+	var parts := WorkerBlocks.run(
+		ceili(_roads.run_count() / float(INDEX_BLOCK)), _index_block, threads, "Road index"
+	)
+	for part: Array in parts:
+		_boxes.append_array(part[0])
+		var lengths: Dictionary = part[1]
+		for cell: Vector2i in lengths:
+			_length[cell] = float(_length.get(cell, 0.0)) + float(lengths[cell])
+	for run in _boxes.size():
+		var box := _boxes[run]
+		var first := Vector2i((box.position / BUCKET_M).floor())
+		var last := Vector2i((box.end / BUCKET_M).floor())
+		for x in range(first.x, last.x + 1):
+			for y in range(first.y, last.y + 1):
+				(_buckets.get_or_add(Vector2i(x, y), []) as Array).append(run)
+
+
+## Block `b` of the runs: [their boxes, Vector2i length cell -> metres of drawn course].
+func _index_block(b: int) -> Array:
+	var boxes: Array[Rect2] = []
+	var lengths := {}
+	for run in range(b * INDEX_BLOCK, mini(_roads.run_count(), (b + 1) * INDEX_BLOCK)):
+		var course := _courses[run]
+		var lo := Vector2.INF
+		var hi := -Vector2.INF
+		for p in course:
+			lo = lo.min(p)
+			hi = hi.max(p)
+		for p in _roads.run_polyline(run):
+			lo = lo.min(p)
+			hi = hi.max(p)
+		boxes.append(Rect2(lo, hi - lo) if lo.x <= hi.x else Rect2())
+		if _position[run] < 0:
+			continue
+		for k in range(1, course.size()):
+			var cell := Vector2i(((course[k - 1] + course[k]) * (0.5 / LENGTH_CELL_M)).floor())
+			lengths[cell] = float(lengths.get(cell, 0.0)) + course[k - 1].distance_to(course[k])
+	return [boxes, lengths]
+
+
+## Whether there is no drawn run.
+func is_empty() -> bool:
+	return _order.is_empty()
+
+
+## Metres of drawn road course in `rect` (world units; LENGTH_CELL_M cells by their centre):
+## the plan cost estimate (RoadRibbonField slices a chunk by it).
+func length_in(rect: Rect2) -> float:
+	var metres := Rect2(rect.position * _mpu, rect.size * _mpu)
+	var first := Vector2i((metres.position / LENGTH_CELL_M).floor())
+	var last := Vector2i((metres.end / LENGTH_CELL_M).ceil())
+	var total := 0.0
+	for x in range(first.x, last.x):
+		for y in range(first.y, last.y):
+			var centre := (Vector2(x, y) + Vector2.ONE * 0.5) * LENGTH_CELL_M
+			if metres.has_point(centre):
+				total += float(_length.get(Vector2i(x, y), 0.0))
+	return total
+
+
+## The ribbon arrays of grid cell `cell` (world units: the square `origin` + `cell` * `size`,
+## side `size`), as RoadRibbons.mesh ("points" world XZ before the drape, "indices", "uv", "dirs",
+## "custom0", "custom1", "lift"). Pure: the same for the same cell, on any thread, in any order.
+func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
+	var out := RoadRibbons.MeshArrays.new()
+	var rect := Rect2((origin + Vector2(cell) * size) * _mpu, Vector2.ONE * size * _mpu)
+	var node_rect := rect.grow(NODE_MARGIN_M)
+	var count_rect := node_rect.grow(RoadJunctions.COUNT_REACH_M)
+	var near := runs_in(count_rect)
+	if near.is_empty():
+		return out.to_dictionary()
+	var joins := RoadJunctions.build_near(_courses, _info, near, count_rect, node_rect)
+	var strip_rect := rect.grow(STRIP_MARGIN_M)
+	var positions := PackedInt32Array()
+	for run in near:
+		if _position[run] >= 0 and _boxes[run].intersects(strip_rect, true):
+			positions.append(_position[run])
+	positions.sort()
+	var strips: Array[int] = []
+	for k in positions:
+		strips.append(_order[k])
+	var nodes := RoadRibbons.end_nodes(_roads, strips)
+	var claims := Claims.new(joins["patches"], rect.grow(OWN_RADIUS_M + 1.0))
+	var owner := RoadRibbons.Owner.new(
+		func(centres: PackedVector2Array) -> PackedByteArray:
+			return _owned(centres, claims, [origin, size, cell]),
+		strip_rect
+	)
+	for run in strips:
+		RoadRibbons.append_run(out, _roads, run, _courses[run], nodes, _circles, joins, _mpu, owner)
+	for patch: Dictionary in joins["patches"]:
+		if _cell_of(patch["node"], origin, size) == cell:
+			RoadRibbons.append_patch(out, patch, _mpu)
+	return out.to_dictionary()
+
+
+## The runs whose box touches `rect` (metres), ascending.
+func runs_in(rect: Rect2) -> PackedInt32Array:
+	var first := Vector2i((rect.position / BUCKET_M).floor())
+	var last := Vector2i((rect.end / BUCKET_M).floor())
+	var seen := {}
+	var result := PackedInt32Array()
+	for x in range(first.x, last.x + 1):
+		for y in range(first.y, last.y + 1):
+			for run: int in _buckets.get(Vector2i(x, y), []):
+				if seen.has(run) or not _boxes[run].intersects(rect, true):
+					continue
+				seen[run] = true
+				result.append(run)
+	result.sort()
+	return result
+
+
+## The grid cell (world units, `origin`, side `size`) of point `p` in metres.
+func _cell_of(p: Vector2, origin: Vector2, size: float) -> Vector2i:
+	var at := p / _mpu
+	return Vector2i(floori((at.x - origin.x) / size), floori((at.y - origin.y) / size))
+
+
+## Per interval between the sections `centres` (metres): 1 when the cell `grid` ([origin, size,
+## cell]) draws it: the cell of the nearest junction node within OWN_RADIUS_M of its midpoint, else
+## of its midpoint.
+func _owned(centres: PackedVector2Array, claims: Claims, grid: Array) -> PackedByteArray:
+	var origin: Vector2 = grid[0]
+	var size: float = grid[1]
+	var cell: Vector2i = grid[2]
+	var keep := PackedByteArray()
+	keep.resize(maxi(centres.size() - 1, 0))
+	for s in keep.size():
+		var mid := (centres[s] + centres[s + 1]) * 0.5
+		var at := claims.owner(mid)
+		if at.x != INF:
+			keep[s] = 1 if _cell_of(at, origin, size) == cell else 0
+	return keep
+
+
+## The junction nodes that claim the intervals near them (OWN_RADIUS_M), rasterised over the
+## cell grown by OWN_RADIUS_M (`area`, metres; a midpoint outside it is never the cell's).
+class Claims:
+	extends RefCounted
+	## Raster pixel side, metres.
+	const PIXEL_M := 16.0
+	var _area := Rect2()
+	var _width := 0
+	var _height := 0
+	## Per pixel the index of its node list in _lists, -1 = no node within reach.
+	var _pixels := PackedInt32Array()
+	var _lists: Array[PackedVector2Array] = []
+
+	func _init(patches: Array, area: Rect2) -> void:
+		_area = area
+		_width = ceili(area.size.x / PIXEL_M)
+		_height = ceili(area.size.y / PIXEL_M)
+		_pixels.resize(_width * _height)
+		_pixels.fill(-1)
+		var seen := {}
+		var reach := RoadRibbonChunks.OWN_RADIUS_M + PIXEL_M
+		for patch: Dictionary in patches:
+			var node: Vector2 = patch["node"]
+			if seen.has(node):
+				continue
+			seen[node] = true
+			var lo := Vector2i(((node - Vector2.ONE * reach - area.position) / PIXEL_M).floor())
+			var hi := Vector2i(((node + Vector2.ONE * reach - area.position) / PIXEL_M).floor())
+			for y in range(maxi(lo.y, 0), mini(hi.y, _height - 1) + 1):
+				for x in range(maxi(lo.x, 0), mini(hi.x, _width - 1) + 1):
+					var i := y * _width + x
+					if _pixels[i] < 0:
+						_pixels[i] = _lists.size()
+						_lists.append(PackedVector2Array())
+					_lists[_pixels[i]].append(node)
+
+	## The point whose cell draws the interval with midpoint `mid`: the nearest node within
+	## OWN_RADIUS_M (ties: lower x, then z), else `mid`; Vector2.INF when `mid` is outside the area.
+	func owner(mid: Vector2) -> Vector2:
+		var f := (mid - _area.position) / PIXEL_M
+		var x := floori(f.x)
+		var y := floori(f.y)
+		if x < 0 or y < 0 or x >= _width or y >= _height:
+			return Vector2.INF
+		var list := _pixels[y * _width + x]
+		if list < 0:
+			return mid
+		var reach := RoadRibbonChunks.OWN_RADIUS_M * RoadRibbonChunks.OWN_RADIUS_M
+		var best := Vector2.INF
+		var best_d := INF
+		for node in _lists[list]:
+			var d := mid.distance_squared_to(node)
+			if d <= reach and RoadRibbonChunks._closer(d, node, best_d, best):
+				best_d = d
+				best = node
+		return best if best_d < INF else mid
+
+
+## Whether a node at squared distance `d` beats the best so far (ties: the lower x, then z).
+static func _closer(d: float, node: Vector2, best_d: float, best: Vector2) -> bool:
+	if d != best_d:
+		return d < best_d
+	return node.x < best.x or (node.x == best.x and node.y < best.y)

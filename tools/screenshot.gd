@@ -17,6 +17,10 @@ const MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
 const CATALOG_SCENE_PATH := "res://scenes/ui/unit_catalog.tscn"
 const STAFF_MAP_SCENE_PATH := "res://scenes/operational/staff_map.tscn"
 const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
+## SCREENSHOT_ROAD_RING=1 (TASK-275b, tools/load_time.sh): after the load the map view streams as in
+## play until the road ribbon layer's view ring is complete (its `Road ribbons: view ring done`
+## line), at most this long (ms); then the shot is taken as usual.
+const ROAD_RING_MAX_MS := 180000
 const DEFAULT_RESOLUTION := "1280x720"  # SCREENSHOT_RESOLUTION (tools/screenshot.sh) overrides it
 const GALLERY_SETTLE_FRAMES := 4
 ## view:/pan: shots (TASK-231): frames after the camera jumped to a suite view (chunks, LOD fades,
@@ -37,6 +41,8 @@ var _first_frame := true
 ## built, for the "Timing:" line printed with the screenshot.
 var _script_ms := 0
 var _built_ms := 0
+## SCREENSHOT_ROAD_RING (ROAD_RING_MAX_MS): until this tick the map view streams.
+var _road_ring_until := 0
 var _finished := false  # capture started or run failed – quit() only takes effect after this frame
 ## Frame-time probe (SCREENSHOT_MEASURE_FRAMES): frames still to time after the warm-up, and the
 ## frame durations measured so far (microseconds between _process calls).
@@ -161,6 +167,9 @@ func _process(_delta: float) -> bool:
 			_apply_catalog_state(_catalog_spec)
 	if _first_frame and _is_battle:
 		_first_frame = false
+		if OS.get_environment("SCREENSHOT_ROAD_RING") != "":
+			_road_ring_until = Time.get_ticks_msec() + ROAD_RING_MAX_MS
+			(_battle.get("_map_view") as Node).process_mode = Node.PROCESS_MODE_ALWAYS
 		TerrainMacroDebug.start(_battle)
 		if OS.get_environment("SCREENSHOT_FREEZE_CLOUDS") != "":
 			# Strict before / after compares: the cloud shadows stop where they are.
@@ -192,7 +201,8 @@ func _process(_delta: float) -> bool:
 			_battle.call("debug_move", move[0].to_int(), move[1].to_int(), move[2].to_int())
 		elif OS.get_environment("SCREENSHOT_MOVE") != "":
 			printerr("ERROR: invalid SCREENSHOT_MOVE (expected <unit id>,<direction 0-5>,<tiles>)")
-	_frames_left -= 1
+	if _road_ring_until == 0 or _road_ring_done():
+		_frames_left -= 1
 	if _frames_left == 3 and _is_battle:
 		# Decals need a few frames in the renderer's cluster before they show.
 		var marks_unit := OS.get_environment("SCREENSHOT_MARKS")
@@ -1151,3 +1161,18 @@ func _apply_catalog_state(spec: String) -> void:
 				deg_to_rad(orbit[1].to_float()),
 				orbit[2].to_float()
 			)
+
+
+## SCREENSHOT_ROAD_RING: whether the road ribbon view ring is complete (or the wait timed out); then
+## the map view stops processing again.
+func _road_ring_done() -> bool:
+	var map: MapView = _battle.get("_map_view")
+	var field := map.road_ribbons()
+	var done := field == null or float(field.stats()["ring_done_ms"]) >= 0.0
+	if not done and Time.get_ticks_msec() < _road_ring_until:
+		return false
+	if not done:
+		print("Road ribbons: view ring NOT done after %d ms" % ROAD_RING_MAX_MS)
+	_road_ring_until = 0
+	map.process_mode = Node.PROCESS_MODE_DISABLED
+	return true

@@ -201,7 +201,8 @@ func _ready() -> void:
 	_infantry_fire = InfantryFire.create(self, quality, _salvo_fx_pool)
 	_camera_rig.set_ground_query(_map_view.camera_ground_height)
 	var center := _map_view.center()
-	_camera_rig.set_target(Vector2(center.x, center.z))
+	_camera_rig.set_view(Vector2(center.x, center.z), 0.0, CameraRig.START_DISTANCE)
+	_map_view.set_camera_distance(_camera_rig.distance())
 	_camera_rig.clicked.connect(_on_camera_clicked)
 	# The chunks plan on worker threads: start them first, so the unit views (main thread only) are
 	# built while the workers plan.

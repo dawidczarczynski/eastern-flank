@@ -1,13 +1,14 @@
 {
 	"budget_ms": 16.6,
 	"hitch_ms": 25,
-	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). Coordinates are on the Suwalki map (1 world unit = 144 m); the `suwalki_town` group is the contact battle cut of the theatre layer at Suwalki town (TASK-195a: the town centre is not on the Suwalki battle map).",
+	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with – `start`; TASK-275b moved it closer, CameraRig.START_DISTANCE, so `overview` keeps the former start camera as an explicit focus); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). Coordinates are on the Suwalki map (1 world unit = 144 m); the `suwalki_town` group is the contact battle cut of the theatre layer at Suwalki town (TASK-195a: the town centre is not on the Suwalki battle map).",
 	"groups": [
 		{
 			"name": "suwalki",
 			"scenario": "suwalki_battle",
 			"views": [
-				{"name": "overview"},
+				{"name": "start"},
+				{"name": "overview", "focus": [25.55, 17.25, 0.0, 24.0]},
 				{"name": "mid", "focus": [28.0, 1.72, 180.0, 0.6]},
 				{"name": "shore", "focus": [28.0, 1.72, 180.0, 0.13]},
 				{"name": "in_forest", "focus": [8.08, 20.97, 0.0, 0.15]},

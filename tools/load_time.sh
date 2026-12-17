@@ -10,8 +10,9 @@
 #            Suwalki theatre, or `town` (the contact battle cut at Suwalki town, the frame suite's
 #            suwalki_town group). Default: the three reference hexes of TASK-275.
 #   --out    directory for the logs and screenshots (default .screenshots/load_time)
-# Prints per hex: every run's "scene built" seconds, the median and the median run's per-stage
-# table (LOAD_TIMELINE_BLOCK=1). Exit 1 when a run failed (no timeline line).
+# Prints per hex: every run's "scene built" seconds (and, TASK-275b, when the road ribbon layer's
+# view ring was complete after the load: SCREENSHOT_ROAD_RING), the median and the median run's
+# per-stage table (LOAD_TIMELINE_BLOCK=1). Exit 1 when a run failed (no timeline line).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -42,7 +43,7 @@ for hex in "${hex_list[@]}"; do
 	declare -a totals=()
 	for ((run = 1; run <= runs; run++)); do
 		log="$out/${tag}_run${run}.log"
-		SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN="$hex" LOAD_TIMELINE_BLOCK=1 \
+		SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN="$hex" LOAD_TIMELINE_BLOCK=1 SCREENSHOT_ROAD_RING=1 \
 			SCREENSHOT_FREEZE_CLOUDS=1 SCREENSHOT_TIME_LIMIT="${SCREENSHOT_TIME_LIMIT:-1500}" \
 			tools/screenshot.sh "$out/${tag}_run${run}.png" >"$log" 2>&1
 		line="$(grep -m1 '^Load timeline:' "$log")"
@@ -54,6 +55,8 @@ for hex in "${hex_list[@]}"; do
 		seconds="$(sed -E 's/.*; scene built ([0-9.]+) s;.*/\1/' <<<"$line")"
 		totals+=("$seconds $run")
 		echo "$hex run $run: scene built $seconds s  ($(grep -m1 '^Timing:' "$log"))"
+		ring="$(grep "^Road ribbons: \(start radius\|view ring\)" "$log" | sed -E "s/;.*//" | paste -sd ";" -)"
+		[[ -n "$ring" ]] && echo "  $ring"
 	done
 	if ((${#totals[@]} == 0)); then
 		continue

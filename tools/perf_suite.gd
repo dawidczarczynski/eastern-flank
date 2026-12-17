@@ -10,6 +10,11 @@ const VIEWS_PATH := "res://tools/perf_views.json"
 const SETTLE_FRAMES := 40
 const SAMPLE_FRAMES := 150
 
+## Frames drawn after a view's camera is set and before it is timed (not for `stress` and
+## `first_fight`, whose first frames count): uploads of the chunks built at once for the view land
+## in them (TASK-275b; the compile counter still covers them).
+const LEAD_FRAMES := 3
+
 ## "" or why the group could not be read.
 var error := ""
 
@@ -17,6 +22,7 @@ var _root: Window
 var _battle: Node
 var _group: Dictionary = {}
 var _views: Array = []
+var _lead := 0
 var _index := -1  # the view being timed
 var _frame := 0
 var _last_usec := 0
@@ -195,6 +201,13 @@ static func build_stress(battle: Node, view: Dictionary) -> String:
 ## view's content is built, so a stress build or the first effects count.
 func step() -> bool:
 	var now := Time.get_ticks_usec()
+	if _lead > 0:
+		# TASK-275b: the chunks built at once for this view (finish_chunks: the screenshot tool's
+		# for the start view, a focus jump's) are uploaded to the GPU in the next frames (the road
+		# ribbons' meshes are made on workers): those frames belong to no view.
+		_lead -= 1
+		_last_usec = Time.get_ticks_usec()
+		return false
 	if _index < 0 or _frame >= SETTLE_FRAMES + SAMPLE_FRAMES:
 		if _index >= 0:
 			_print_view(_views[_index])
@@ -203,6 +216,10 @@ func step() -> bool:
 		if _index >= _views.size():
 			return true
 		_begin_view(_views[_index])
+		var view: Dictionary = _views[_index]
+		# A stress build and the first fight's effects are meant to count from their first frame.
+		if not view.has("stress") and not view.has("first_fight"):
+			_lead = LEAD_FRAMES
 		_last_usec = Time.get_ticks_usec()
 		return false
 	_frame += 1

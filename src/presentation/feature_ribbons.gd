@@ -38,6 +38,8 @@ static var stats: Dictionary = {}
 ## TASK-266: `road_drape` (default `drape`) drapes the real-road ribbon, whose millions of points
 ## MapView lays on the near mesh's lattice (LatticeDrape) instead of querying each one; `threads`
 ## builds that ribbon and the bridge sites in blocks on the WorkerThreadPool (the same result).
+## TASK-275b: `chunked` – the real-road ribbon is a chunk layer (RoadRibbonField, MapView), so no
+## whole-cut `Roads` node is made here (the bridge sites still are).
 static func add_to(
 	parent: Node3D,
 	grid: HexGrid,
@@ -47,7 +49,8 @@ static func add_to(
 	crest := true,
 	water: WaterTerrain = null,
 	road_drape := Callable(),
-	threads := false
+	threads := false,
+	chunked := false
 ) -> Array[Dictionary]:
 	stats = {}
 	var started := Time.get_ticks_usec()
@@ -62,10 +65,11 @@ static func add_to(
 			continue
 		var ribbon: MeshInstance3D = null
 		if kind == FeatureRibbonPlanner.Kind.ROAD and RoadRibbons.active(grid):
-			var data := real_road_arrays(
-				grid, road_drape if road_drape.is_valid() else drape, sites, threads
-			)
-			ribbon = _real_roads_node(data, ground)
+			if not chunked:  # chunked: RoadRibbonField streams the roads per chunk
+				var data := real_road_arrays(
+					grid, road_drape if road_drape.is_valid() else drape, sites, threads
+				)
+				ribbon = _real_roads_node(data, ground)
 		else:
 			ribbon = build(grid, kind, drape, ground, quality.get("river_flow", true), crest, sites)
 		if ribbon != null:
@@ -206,6 +210,20 @@ static func _real_roads_node(data: Dictionary, ground: ShaderMaterial) -> MeshIn
 	if not data.has("vertices"):
 		return null
 	var started := Time.get_ticks_usec()
+	var instance := MeshInstance3D.new()
+	instance.name = "Roads"
+	instance.mesh = real_road_mesh(
+		data,
+		real_road_material(ground) if ground != null else material(FeatureRibbonPlanner.Kind.ROAD)
+	)
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lap("road_mesh", started)
+	return instance
+
+
+## The ArrayMesh of RoadRibbons.mesh arrays `data` with their draped "vertices" (any thread: the
+## road ribbon chunks build theirs on a worker, TASK-275b).
+static func real_road_mesh(data: Dictionary, road_material: Material) -> ArrayMesh:
 	var vertices: PackedVector3Array = data["vertices"]
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
@@ -224,16 +242,8 @@ static func _real_roads_node(data: Dictionary, ground: ShaderMaterial) -> MeshIn
 	)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
-	mesh.surface_set_material(
-		0,
-		real_road_material(ground) if ground != null else material(FeatureRibbonPlanner.Kind.ROAD)
-	)
-	var instance := MeshInstance3D.new()
-	instance.name = "Roads"
-	instance.mesh = mesh
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_lap("road_mesh", started)
-	return instance
+	mesh.surface_set_material(0, road_material)
+	return mesh
 
 
 ## The road shader in its real-road mode (RoadRibbons data): ground textures as `road_material`,
