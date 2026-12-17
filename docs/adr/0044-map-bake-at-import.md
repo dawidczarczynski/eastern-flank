@@ -1,6 +1,6 @@
 # ADR 0044: Map bake at import – baked meshes and rasters per layer chunk, streamed, hash-guarded
 
-- **Status**: accepted as a study (2026-12-17); **the bake is not implemented** – the human withdrew TASK-272b / 272c on 2026-12-17 because ~14.3 GB buys only −5 s (battle) / −21 s (town). The measurements stay the reference for load-time work (TASK-275).
+- **Status**: accepted as a study (2026-12-17); **the bake is not implemented** – the human withdrew TASK-272b / 272c on 2026-12-17 because ~14.3 GB buys only −5 s (battle) / −21 s (town). The measurements stay the reference for load-time work (TASK-275a).
 - **Date**: 2026-12-17
 - **Task**: TASK-272a (study, measurements, spike). TASK-272b and TASK-272c were withdrawn.
 

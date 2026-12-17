@@ -17,7 +17,7 @@ A town reads as a town: the ground around buildings is laid out (paving, lawns, 
 - Human, 2026-12-16: "towns must be done differently. A town should have its own features – sidewalks, parking lots, green areas – flower beds, squares … Around buildings in a town the ground is strictly laid out; now it looks as if the town was built in mud. The further toward the suburbs, the more wasteland overgrown with shrubs and single trees."
 - TASK-198 (village-style plots, fences, yards) was implemented, reverted ("looks simply bad") and is withdrawn; this task series replaces it.
 - Today the importer reads `landuse` / `natural` only into coarse land-cover classes (`tools/import_map.py`: grass, brownfield, scrub, cemetery …); no parking, park, playground, pitch, allotment or square polygons reach the battle visuals; road `surface` is read (`import_map_roads.py`).
-- Principle (2026-12-16): bake everything possible at import (TASK-272a) – zones and ground classes are baked data, not runtime planning. **Revised 2026-12-17:** the mesh bake is withdrawn (ADR 0044: ~14 GB for −5 / −21 s); semantic data from the importer stays, geometry is built at runtime and must stay cheap (TASK-275).
+- Principle (2026-12-16): bake everything possible at import (TASK-272a) – zones and ground classes are baked data, not runtime planning. **Revised 2026-12-17:** the mesh bake is withdrawn (ADR 0044: ~14 GB for −5 / −21 s); semantic data from the importer stays, geometry is built at runtime and must stay cheap (TASK-275a).
 - Siblings: TASK-274b (paving), TASK-274c (green and wasteland), TASK-274d (furniture, fences, infrastructure) all draw on the zones of this task.
 
 ## Decisions so far
