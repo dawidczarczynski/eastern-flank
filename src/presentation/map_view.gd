@@ -145,6 +145,8 @@ var _damage: DamageField
 ## Whether the near terrain layer is on (camera close enough, TerrainNear.wanted).
 var _near_on := false
 var _chunks := ChunkManager.new()
+## Whether _watch_rings printed its line for this build.
+var _rings_done_reported := false
 ## Real-scale forest and near grass, and the camera-centred chunk manager (TASK-135).
 var _vegetation := RealScaleVegetation.new()
 var _foliage: FoliageChunks
@@ -231,6 +233,7 @@ func _notification(what: int) -> void:
 ## target are built within the frame budget (ChunkManager.process).
 func _process(_delta: float) -> void:
 	_chunks.process()
+	_watch_rings()
 	_follow_viewport_camera()
 	_vegetation.process()
 	_update_buildings()
@@ -238,6 +241,21 @@ func _process(_delta: float) -> void:
 		var color := GroundOverlay.color_of(_hover_ring_material)
 		color.a = OverlayGeometry.hover_alpha(Time.get_ticks_msec())
 		GroundOverlay.set_color(_hover_ring_material, color)
+
+
+## Prints once how long after the loading screen's prebuild (ChunkManager.loading_ended_usec) the
+## rings of every layer but the road ribbons were complete (TASK-275m: the start view first, the
+## rest streams in; tools/load_time.sh shows the line).
+func _watch_rings() -> void:
+	if _rings_done_reported or _chunks.loading_ended_usec == 0 or not _chunks.shared_settled():
+		return
+	_rings_done_reported = true
+	print(
+		(
+			"Chunk rings: every layer but the road ribbons complete %.0f ms after loading ended"
+			% ((Time.get_ticks_usec() - _chunks.loading_ended_usec) / 1000.0)
+		)
+	)
 
 
 func build(grid: HexGrid) -> void:
@@ -250,6 +268,7 @@ func build(grid: HexGrid) -> void:
 	BuildingGround.register_off()
 	BuildingMask.register_off()
 	_chunks.reset()
+	_rings_done_reported = false
 	if _macro != null:
 		_macro.free_all()
 		_macro = null
@@ -499,7 +518,6 @@ func _build_road_ribbons() -> void:
 		FeatureRibbons.real_road_material(_terrain_material()),
 		_lattice.rect(),
 		Vector2.ZERO,
-		mesh_height_at,
 		_chunks,
 		threads
 	):
@@ -615,6 +633,18 @@ func finish_chunks(target: Variant = null) -> void:
 	RenderingServer.force_sync()
 	_vegetation.finish()
 	_update_buildings()
+
+
+## The start view of the chunk layers' start rules (TASK-275m, ChunkManager.set_start_view): the
+## frustum of `camera` over the height band of the drawn ground; null clears it (no stale planes:
+## every chunk within a start radius counts as seen).
+func set_start_view(camera: Camera3D) -> void:
+	if camera == null:
+		_chunks.set_start_view([] as Array[Plane])
+		return
+	_chunks.set_start_view(
+		ChunkManager.frustum_of(camera), ChunkManager.height_band(_lattice.rect(), mesh_height_at)
+	)
 
 
 ## True when every chunk around the camera target (and the camera) is built.

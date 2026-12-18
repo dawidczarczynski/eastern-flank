@@ -17,6 +17,8 @@ const MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
 const CATALOG_SCENE_PATH := "res://scenes/ui/unit_catalog.tscn"
 const STAFF_MAP_SCENE_PATH := "res://scenes/operational/staff_map.tscn"
 const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
+## SCREENSHOT_STREAM=1 (TASK-275m): the map view keeps processing from the first frame on, its
+## chunks streaming as in play (no wait, unlike SCREENSHOT_ROAD_RING).
 ## SCREENSHOT_ROAD_RING=1 (TASK-275b, tools/load_time.sh): after the load the map view streams as in
 ## play until the road ribbon layer's view ring is complete (its `Road ribbons: view ring done`
 ## line), at most this long (ms); then the shot is taken as usual.
@@ -167,6 +169,10 @@ func _process(_delta: float) -> bool:
 			_apply_catalog_state(_catalog_spec)
 	if _first_frame and _is_battle:
 		_first_frame = false
+		if OS.get_environment("SCREENSHOT_STREAM") != "":
+			# TASK-275m: the map view streams as in play from the first frame on (with LOAD_FULL=0
+			# and SCREENSHOT_MEASURE_FRAMES: the frame cost while the rest of the rings fill in).
+			(_battle.get("_map_view") as Node).process_mode = Node.PROCESS_MODE_ALWAYS
 		if OS.get_environment("SCREENSHOT_ROAD_RING") != "":
 			_road_ring_until = Time.get_ticks_msec() + ROAD_RING_MAX_MS
 			(_battle.get("_map_view") as Node).process_mode = Node.PROCESS_MODE_ALWAYS

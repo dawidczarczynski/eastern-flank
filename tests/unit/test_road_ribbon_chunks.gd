@@ -267,3 +267,25 @@ func test_bridge_runs_are_cut_at_the_decks_as_in_the_whole_cut() -> void:
 		var p := points[i] * mpu
 		if absf(p.y - 30.0) < 1.0 and custom1[4 * i + 3] == 0.0 and absf(uv[i].y) < 4.0:
 			assert_true(absf(p.x - 700.0) >= 11.9, "a bridge section under the deck at %s" % p)
+
+
+## TASK-275m: the road chunks are 8 units; the ribbon of the four 8-unit chunks of a 16-unit chunk
+## is the 16-unit chunk's triangle for triangle (within 0.05 m: here bit for bit), with a junction
+## lying on two of the 8-unit borders – no gap, no doubled ribbon.
+func test_eight_unit_chunks_draw_the_sixteen_unit_ribbon_at_borders_and_junctions() -> void:
+	var mpu := MapScale.metres_per_unit
+	# The crossing at (19, 19) x 60 m lies exactly on the inner borders of the 16-unit chunk (0, 0).
+	var node := Vector2(19.0, 19.0) * Threads.GAP_M / mpu
+	var origin := node - Vector2.ONE * RoadRibbonField.CHUNK_UNITS
+	assert_eq(RoadRibbonField.CHUNK_UNITS, 8.0)
+	var big := _triangles(_chunks.plan(origin, 16.0, Vector2i.ZERO))
+	var small := {}
+	var drawn := 0
+	for cell: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		var data := _chunks.plan(origin, 8.0, cell)
+		if (data["indices"] as PackedInt32Array).size() > 0:
+			drawn += 1
+		_triangles(data, small)
+	assert_eq(drawn, 4, "the street grid crosses every 8-unit chunk")
+	assert_true(big.size() > 1000, "%d triangles" % big.size())
+	assert_eq(small, big, "8-unit chunks = the 16-unit chunk, triangle for triangle")

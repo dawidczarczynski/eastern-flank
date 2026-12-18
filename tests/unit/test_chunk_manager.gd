@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## ChunkManager (TASK-072b): rings, hysteresis, the layer interface, threaded planning, budget.
 
@@ -469,3 +470,253 @@ func test_a_sliced_layer_assembles_its_parts_once_on_a_worker() -> void:
 			for k in 1 + absi(chunk.y) % 4:
 				expected.append(chunk.x * 100 + k)
 			assert_eq(plan["parts"], expected, "parts of %s in order" % chunk)
+
+
+## A camera at `eye` looking at the origin (a 30° perspective out to 400 units): its frustum
+## planes, as Camera3D.get_frustum gives them.
+static func _frustum(eye: Vector3) -> Array[Plane]:
+	var transform := Transform3D(Basis(), eye).looking_at(Vector3.ZERO)
+	var projection := Projection.create_perspective(30.0, 16.0 / 9.0, 0.1, 400.0)
+	var planes: Array[Plane] = []
+	for k in 6:
+		planes.append(transform * projection.get_projection_plane(k))
+	return planes
+
+
+## A manager whose stub layer has the start rule `rule` (metres, VIEW or FULL) and a start margin
+## of one unit, seen by a camera south of the origin looking north.
+func _start_manager(stub: Stub, rule: Variant) -> ChunkManager:
+	var rings := _rings(20.0)
+	rings.start_reach_m = {&"stub": rule}
+	rings.start_margin_m = MapScale.metres_per_unit
+	var manager := ChunkManager.new(rings)
+	manager.threads = false
+	manager.register(ChunkLayer.new(&"stub", SIZE, AREA, stub.build, stub.free_chunk, stub.plan))
+	manager.set_start_view(_frustum(Vector3(0.0, 6.0, 30.0)), Vector2(-1.0, 1.0))
+	return manager
+
+
+## The chunks of `layer` within `radius` of `target` whose rectangle touches `planes` over
+## heights -1 .. 1.
+func _expected_view(
+	layer: ChunkLayer, target: Vector2, radius: float, planes: Array[Plane]
+) -> Dictionary:
+	var result := {}
+	var heights := Vector2(-1.0, 1.0)
+	for chunk: Vector2i in _expected(layer, target, radius):
+		if ChunkManager.box_in_frustum(layer.chunk_rect(chunk), heights, planes):
+			result[chunk] = true
+	return result
+
+
+func test_a_view_layer_builds_its_start_view_without_the_build_factor_and_the_rest_in_play(
+) -> void:
+	var stub := Stub.new()
+	var manager := _start_manager(stub, ChunkRings.VIEW)
+	var layer := manager.layer(&"stub")
+	manager.update(Vector2.ZERO)
+	manager.loading = true
+	manager.finish_all()
+	var wanted := _expected_view(layer, Vector2.ZERO, 21.0, _frustum(Vector3(0, 6, 30)))
+	assert_eq(stub.live, wanted, "start view: frustum within reach 20 + margin 1")
+	assert_eq(manager.start_radius(&"stub"), 21.0)
+	var ring := _expected(layer, Vector2.ZERO, 30.0)
+	assert_true(ring.size() > wanted.size() + 10, "the build ring (x 1.5) is much more")
+	var behind := false
+	for chunk: Vector2i in _expected(layer, Vector2.ZERO, 21.0):
+		behind = behind or not wanted.has(chunk)
+	assert_true(behind, "chunks within the radius but out of view wait")
+	manager.loading = false
+	manager.finish_all()
+	assert_eq(stub.live, ring, "in play the whole build ring, build factor 1.5")
+
+
+func test_a_metres_rule_caps_the_start_radius_below_the_draw_reach() -> void:
+	var stub := Stub.new()
+	var manager := _start_manager(stub, 6.0 * MapScale.metres_per_unit)
+	var layer := manager.layer(&"stub")
+	manager.update(Vector2.ZERO)
+	manager.loading = true
+	manager.finish_all()
+	assert_eq(manager.start_radius(&"stub"), 7.0, "min(20, 6) + margin 1")
+	assert_eq(stub.live, _expected_view(layer, Vector2.ZERO, 7.0, _frustum(Vector3(0, 6, 30))))
+
+
+func test_a_full_layer_builds_its_whole_ring_behind_the_loading_screen() -> void:
+	var stub := Stub.new()
+	var manager := _start_manager(stub, ChunkRings.FULL)
+	manager.update(Vector2.ZERO)
+	manager.loading = true
+	manager.finish_all()
+	assert_eq(manager.start_radius(&"stub"), 0.0)
+	assert_eq(stub.live, _expected(manager.layer(&"stub"), Vector2.ZERO, 30.0), "as before")
+
+
+func test_without_limit_start_every_layer_builds_its_whole_ring_behind_the_loading_screen() -> void:
+	# LOAD_FULL (the screenshot / perf / readme tools): the first frame has every whole ring.
+	var stub := Stub.new()
+	var manager := _start_manager(stub, ChunkRings.VIEW)
+	manager.limit_start = false
+	manager.update(Vector2.ZERO)
+	manager.loading = true
+	manager.finish_all()
+	assert_eq(stub.live, _expected(manager.layer(&"stub"), Vector2.ZERO, 30.0))
+
+
+func test_a_start_view_chunk_is_measured_to_its_nearest_point() -> void:
+	var stub := Stub.new()
+	var manager := _start_manager(stub, 6.0 * MapScale.metres_per_unit)
+	manager.set_start_view([] as Array[Plane])
+	var layer := manager.layer(&"stub")
+	manager.update(Vector2(1.0, 1.0))
+	manager.loading = true
+	manager.finish_all()
+	# Chunk (0, 0) is 0..8: (1, 1) lies inside it; chunk (1, 0) starts 7 units east (nearest point
+	# x = 8): within 7; chunk (2, 0) starts at x = 16: 15 units away, out.
+	assert_true(stub.live.has(Vector2i(0, 0)))
+	assert_true(stub.live.has(Vector2i(1, 0)), "nearest point 7 units away: in")
+	assert_false(stub.live.has(Vector2i(2, 0)), "nearest point 15 units away: out")
+	assert_true(layer.distance_to(Vector2i(1, 0), Vector2(1.0, 1.0)) <= 7.0)
+
+
+## A stub whose plans take `plan_usec` on the worker.
+class SlowStub:
+	extends Stub
+	var plan_usec := 0
+
+	func plan(chunk: Vector2i) -> Variant:
+		OS.delay_usec(plan_usec)
+		return super.plan(chunk)
+
+
+func test_an_own_batch_layer_never_holds_back_the_shared_lane() -> void:
+	# The road ribbons (TASK-275m): seconds per chunk plan in a batch of their own; the trees, grid
+	# and furniture after the first frame do not queue behind them.
+	var fast := Stub.new()
+	var slow := SlowStub.new()
+	slow.plan_usec = 30000
+	var rings := ChunkRings.new()
+	rings.reach_m = {
+		&"fast": 20.0 * MapScale.metres_per_unit, &"slow": 20.0 * MapScale.metres_per_unit
+	}
+	var manager := ChunkManager.new(rings)
+	manager.threads = true
+	manager.register(ChunkLayer.new(&"fast", SIZE, AREA, fast.build, fast.free_chunk, fast.plan))
+	var slow_layer := ChunkLayer.new(&"slow", SIZE, AREA, slow.build, slow.free_chunk, slow.plan)
+	slow_layer.own_batch = true
+	slow_layer.priority = 1  # even ahead of the shared lane in the order
+	manager.register(slow_layer)
+	manager.update(Vector2.ZERO)
+	var started := Time.get_ticks_msec()
+	while manager.queued_count(&"fast") > 0 and Time.get_ticks_msec() - started < 10000:
+		manager.process()
+		OS.delay_usec(2000)
+	assert_eq(manager.queued_count(&"fast"), 0, "the fast ring is complete")
+	assert_true(Time.get_ticks_msec() - started < 10000, "within 10 s")
+	assert_true(manager.queued_count(&"slow") > 0, "while the slow layer is still planning")
+	assert_true(manager.shared_settled(), "everything but the own-batch layer is built")
+	manager.clear()
+
+
+func test_after_a_pan_the_unbuilt_chunk_nearest_the_target_is_built_first() -> void:
+	var stub := OrderStub.new()
+	var manager := ChunkManager.new(_rings(20.0))
+	manager.threads = false
+	manager.budget_usec = 1
+	manager.register(ChunkLayer.new(&"stub", SIZE, AREA, stub.build, stub.free_chunk, stub.plan))
+	manager.update(Vector2.ZERO)
+	manager.finish_all()
+	stub.order.clear()
+	var target := Vector2(37.0, -5.0)
+	manager.update(target)
+	var layer := manager.layer(&"stub")
+	var unbuilt := _expected(layer, target, 30.0)
+	for chunk: Vector2i in stub.live:
+		unbuilt.erase(chunk)
+	var nearest := INF
+	for chunk: Vector2i in unbuilt:
+		nearest = minf(nearest, layer.distance_to(chunk, target))
+	for frame in 3:
+		manager.process()
+	assert_eq(stub.order.size(), 3, "one chunk a frame on this budget")
+	var last := 0.0
+	for chunk in stub.order:
+		var distance := layer.distance_to(chunk, target)
+		assert_true(distance >= last, "nearest first")
+		last = distance
+	assert_eq(layer.distance_to(stub.order[0], target), nearest, "the nearest unbuilt one first")
+	manager.clear()
+
+
+## A stub that records its build order.
+class OrderStub:
+	extends Stub
+	var order: Array[Vector2i] = []
+
+	func build(chunk: Vector2i, plan_value: Variant) -> void:
+		super.build(chunk, plan_value)
+		order.append(chunk)
+
+
+func test_in_play_the_own_batch_lane_plans_one_job_a_batch_and_the_shared_lane_gives_way() -> void:
+	# A road chunk plans for seconds: with no plan cost known yet a full batch of 24 would keep
+	# wait() / clear() blocked for all of them; and the two lanes together keep the spared cores.
+	var slow := SlowStub.new()
+	slow.plan_usec = 20000
+	var rings := ChunkRings.new()
+	rings.reach_m = {&"slow": 20.0 * MapScale.metres_per_unit}
+	var manager := ChunkManager.new(rings)
+	manager.threads = true
+	var layer := ChunkLayer.new(&"slow", SIZE, AREA, slow.build, slow.free_chunk, slow.plan)
+	layer.own_batch = true
+	manager.register(layer)
+	var cores := OS.get_processor_count()
+	assert_eq(manager.play_workers(0), maxi(1, cores - ChunkManager.PLAY_THREADS_SPARED))
+	manager.update(Vector2.ZERO)
+	manager.process()
+	assert_eq(manager.batch_size(1), ChunkManager.OWN_BATCH_PLAY_THREADS, "one job a thread")
+	assert_eq(
+		manager.play_workers(0),
+		maxi(1, cores - ChunkManager.PLAY_THREADS_SPARED - ChunkManager.OWN_BATCH_PLAY_THREADS),
+		"the shared lane gives the road lane's thread back while it plans"
+	)
+	manager.clear()
+
+
+func test_a_start_radius_beyond_the_build_ring_is_clamped_to_it() -> void:
+	var stub := Stub.new()
+	var rings := _rings(2.0)
+	rings.start_reach_m = {&"stub": ChunkRings.VIEW}
+	rings.start_margin_m = 2.0 * MapScale.metres_per_unit
+	var manager := ChunkManager.new(rings)
+	manager.register(ChunkLayer.new(&"stub", SIZE, AREA, stub.build, stub.free_chunk, stub.plan))
+	assert_eq(manager.start_radius(&"stub"), 3.0, "reach 2 + margin 2 > build ring 3")
+
+
+func test_the_start_view_of_a_real_camera_selects_the_chunks_at_its_target() -> void:
+	var camera := Camera3D.new()  # outside a world: the test runner's root has none
+	camera.look_at_from_position(Vector3(0.0, 6.0, 30.0), Vector3.ZERO)
+	camera.fov = 30.0
+	var stub := Stub.new()
+	var manager := _start_manager(stub, ChunkRings.VIEW)
+	var layer := manager.layer(&"stub")
+	manager.set_start_view(ChunkManager.frustum_of(camera), Vector2(-1.0, 1.0))
+	assert_true(manager.has_start_view())
+	manager.update(Vector2.ZERO)
+	manager.loading = true
+	manager.finish_all()
+	var seen := _expected_view(layer, Vector2.ZERO, 21.0, ChunkManager.frustum_of(camera))
+	var radius := _expected(layer, Vector2.ZERO, 21.0)
+	assert_eq(stub.live, seen)
+	for chunk: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+		assert_true(stub.live.has(chunk), "%s at the camera target" % chunk)
+	assert_true(seen.size() < radius.size(), "the frustum leaves chunks of the radius out")
+	# No camera: the start view is cleared, no stale planes – the whole radius counts as seen.
+	manager.clear()
+	manager.set_start_view([] as Array[Plane])
+	assert_false(manager.has_start_view())
+	manager.update(Vector2.ZERO)
+	manager.finish_all()
+	assert_eq(stub.live, radius)
+	manager.clear()
+	camera.free()

@@ -153,3 +153,24 @@ func test_the_static_helpers_need_an_active_timeline() -> void:
 	assert_true(LoadTimeline.active == null)
 	assert_eq(t.stages().size(), 2)
 	assert_eq(t.stages()[1]["parent"], 0)
+
+
+## TASK-275m: the terrain macro wait runs after the loading screen; it is recorded after the
+## marker and printed in its own line, never counted into the load.
+func test_deferred_stages_after_the_marker_have_their_own_line() -> void:
+	var t := _timeline()
+	t.begin("chunk_prebuild")
+	_advance(40)
+	t.end("chunk_prebuild")
+	t.finish()
+	var line := t.line()
+	var from := _now
+	_advance(1400)
+	t.record_after("terrain_macro", from, _now)
+	assert_eq(t.line(), line, "the load line is unchanged")
+	assert_eq(t.total_ms(), 40.0)
+	assert_eq(t.stages().size(), 1)
+	assert_eq(
+		t.deferred_line(),
+		"Load deferred: Terrain 47, 45; after scene built 0.04 s; terrain_macro@40+1400/d"
+	)

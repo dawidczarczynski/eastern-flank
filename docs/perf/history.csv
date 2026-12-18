@@ -266,3 +266,13 @@ date,commit,device,viewport,quality,group,view,view_hash,avg_ms,max_ms,gpu_ms,cp
 2026-12-18,5d2e192+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,13.04,15.8,12.27,1.49,585,1687,17.13,0,8,warm
 2026-12-18,5d2e192+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,14.94,15.37,14.2,2.01,778,2986,86.28,1,2,warm
 2026-12-18,5d2e192+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki_town,town,5e540b21,9.7,10.3,9.08,1.6,589,2357,10.3,0,25,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,start,89d1af3e,9.54,11.23,9.03,1.37,484,1171,11.23,0,0,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,overview,4dfed5df,8.25,10.28,7.77,1.36,460,552,10.86,0,2,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,mid,5dfa5202,12.58,13.77,12.05,1.67,670,1935,14.39,0,25,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,shore,1e001396,11.87,13.64,11.32,1.64,650,1980,13.64,0,0,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,in_forest,adc6cafd,13.21,13.84,12.49,1.45,556,3412,13.84,0,0,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,crop_field,c1009aed,12.32,12.73,11.73,1.37,487,1420,12.88,0,0,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,village,07c667f4,11.31,11.92,10.56,1.26,455,1319,11.93,0,0,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,13.17,15.38,12.46,1.5,593,1645,17.1,0,8,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,14.87,15.39,14.16,2.02,786,2944,84.11,2,2,warm
+2026-12-18,b5d876a+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki_town,town,5e540b21,9.62,11.41,9.04,1.67,605,2335,11.41,0,25,warm

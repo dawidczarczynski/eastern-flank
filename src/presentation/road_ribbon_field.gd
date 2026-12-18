@@ -4,9 +4,11 @@ extends Node3D
 ## the whole cut built before the first frame, `Roads_<x>_<z>_<k>` MeshInstance3Ds per chunk, one
 ## per part with roads (a dense chunk is planned in parts). A part is planned on a worker
 ## (RoadRibbonChunks.plan of a sub-cell, the exact LatticeDrape of its points, its ArrayMesh), so
-## the main thread only adds the nodes. Behind the loading screen only the chunks the start camera
-## sees within the start radius are built (`loading_filter`, ChunkRings.start_reach_m); the rest of
-## the ring follows in play (the usual cores - 2 planning threads) and fades in
+## the main thread only adds the nodes. Behind the loading screen only the chunks that touch the
+## start view within the start radius are built (ChunkManager start rules, ChunkRings
+## start_reach_m, measured to a chunk's nearest point); the rest of the ring follows in play in a
+## worker batch of its own (`own_batch`: its multi-second plans never hold back the trees, grid or
+## furniture) and fades in
 ## (GeometryInstance3D.transparency 1 -> 0 over FADE_SECONDS: the road shader is in the
 ## transparent pass already, so no new pipeline); chunks built at once (loading screen,
 ## finish_chunks) show at once. Far chunks are freed like every other layer's (ChunkRings
@@ -14,8 +16,9 @@ extends Node3D
 ## (RoadRibbonChunks).
 
 const LAYER := &"road_ribbons"
-## Chunk side in world units (two tree chunks, ~2.3 km): one draw per chunk.
-const CHUNK_UNITS := 16.0
+## Chunk side in world units (one tree chunk, ~1.15 km; TASK-275m: the 2.3 km chunks made the
+## Vilnius start view four multi-km road plans): one draw per chunk part.
+const CHUNK_UNITS := 8.0
 ## A chunk is planned in n x n parts (n = 1, 2, 4), each at most this much road course (metres):
 ## a dense town part stays a worker job of a few seconds (smaller parts cost more: each plans the
 ## junctions around it).
@@ -23,11 +26,6 @@ const PART_LENGTH_M := 50000.0
 const MAX_PART_SIDE := 4
 ## Fade-in of a chunk built in the background, seconds.
 const FADE_SECONDS := 0.6
-## Height band (world units) around the sampled terrain heights in which the start camera's
-## frustum is tested.
-const VIEW_HEIGHT_MARGIN := 1.0
-## Step (world units) of the terrain height sample for that band.
-const HEIGHT_SAMPLE_STEP := 2.0
 
 var _planner: RoadRibbonChunks
 ## Callable(points: PackedVector2Array) -> PackedVector3Array: the exact drape (thread-safe).
@@ -36,7 +34,6 @@ var _material: Material
 var _area := Rect2()
 var _origin := Vector2.ZERO
 var _manager: ChunkManager
-var _height_range := Vector2(-INF, INF)
 ## Vector2i chunk -> Array[MeshInstance3D] of its parts with roads.
 var _nodes := {}
 ## MeshInstance3D -> fade 0..1 while it fades in.
@@ -56,9 +53,8 @@ var _ring_done_ms := -1.0
 
 ## Sets the layer up for `grid`'s real roads; `bridge_sites` cut the bridge runs (as the whole-cut
 ## ribbon), `drape` as above, `road_material` the real-road material, `area` / `origin` the
-## chunked area and the chunk grid origin (world units), `height` = Callable(x, z) -> float of the
-## drawn ground (the start view's frustum test), `manager` the ChunkManager it registers with.
-## False when there is nothing to draw.
+## chunked area and the chunk grid origin (world units), `manager` the ChunkManager it registers
+## with. False when there is nothing to draw.
 func setup(
 	grid: HexGrid,
 	bridge_sites: Array[Dictionary],
@@ -66,7 +62,6 @@ func setup(
 	road_material: Material,
 	area: Rect2,
 	origin: Vector2,
-	height: Callable,
 	manager: ChunkManager,
 	threads := false
 ) -> bool:
@@ -80,8 +75,6 @@ func setup(
 	_area = area
 	_origin = origin
 	_manager = manager
-	if height.is_valid():
-		_height_range = _heights(area, height)
 	return true
 
 
@@ -91,7 +84,7 @@ func chunk_layer() -> ChunkLayer:
 	)
 	layer.parts = parts
 	layer.plan_part = plan_part
-	layer.loading_filter = in_start_view
+	layer.own_batch = true
 	layer.extra_stats = stats
 	return layer
 
@@ -170,33 +163,6 @@ func free_chunk(chunk: Vector2i) -> void:
 		_fading_out[node] = float(_fading.get(node, 1.0))
 		_fading.erase(node)
 	_dying[chunk] = nodes
-
-
-## Whether `chunk` lies in the view of the viewport's camera (the start camera behind the loading
-## screen): its rectangle over the terrain's height band touches the frustum. True without a camera.
-func in_start_view(chunk: Vector2i) -> bool:
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera == null:
-		return true
-	var rect := Rect2(_origin + Vector2(chunk) * CHUNK_UNITS, Vector2.ONE * CHUNK_UNITS)
-	return box_in_frustum(rect, _height_range, camera.get_frustum())
-
-
-## Whether the box over `rect` (XZ) from y = `heights`.x to .y touches the frustum `planes`
-## (Camera3D.get_frustum: normals point out of the frustum); no planes: true.
-static func box_in_frustum(rect: Rect2, heights: Vector2, planes: Array[Plane]) -> bool:
-	if planes.size() < 6:
-		return true
-	for plane in planes:
-		# The box corner farthest inside the plane (against its normal).
-		var corner := Vector3(
-			rect.position.x if plane.normal.x > 0.0 else rect.end.x,
-			heights.x if plane.normal.y > 0.0 else heights.y,
-			rect.position.y if plane.normal.z > 0.0 else rect.end.y
-		)
-		if plane.distance_to(corner) > 0.0:
-			return false
-	return true
 
 
 ## The road chunk nodes (tests, statistics).
@@ -295,21 +261,3 @@ func _watch_ring() -> void:
 			% [since, _nodes.size()]
 		)
 	)
-
-
-## The terrain's height band over `area` (sampled every HEIGHT_SAMPLE_STEP), with a margin.
-static func _heights(area: Rect2, height: Callable) -> Vector2:
-	var lo := INF
-	var hi := -INF
-	var x := area.position.x
-	while x <= area.end.x:
-		var z := area.position.y
-		while z <= area.end.y:
-			var h: float = height.call(x, z)
-			lo = minf(lo, h)
-			hi = maxf(hi, h)
-			z += HEIGHT_SAMPLE_STEP
-		x += HEIGHT_SAMPLE_STEP
-	if lo > hi:
-		return Vector2(-INF, INF)
-	return Vector2(lo - VIEW_HEIGHT_MARGIN, hi + VIEW_HEIGHT_MARGIN)

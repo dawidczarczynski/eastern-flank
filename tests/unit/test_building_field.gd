@@ -249,7 +249,7 @@ func test_lod1_and_silhouette_jobs_are_planned_before_lod0() -> void:
 	for layer in _field.layers():
 		manager.register(layer)
 	manager.update(_town)
-	var pending: Array[Vector3i] = manager._pending
+	var pending: Array[Vector3i] = manager._pending[0]  # the shared lane (TASK-275m)
 	assert_true(pending.size() > 10, "%d jobs" % pending.size())
 	var near_index := -1
 	for k in manager.layers().size():

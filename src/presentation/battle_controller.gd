@@ -36,6 +36,16 @@ const LOAD_AFTER_MAP := 0.2
 const LOAD_AFTER_CHUNKS := 0.88
 ## The most frames the loading screen waits for the terrain macro bakes (TASK-235).
 const TERRAIN_MACRO_FRAMES := 240
+## The terrain macro wait's class in the load timeline (TASK-275m): it runs after the loading screen
+## (a far chunk not baked yet draws the full material meanwhile), unless LOAD_FULL.
+const TERRAIN_MACRO_GATE := LoadTimeline.Gate.DEFERRABLE
+## Frames the deferred terrain macro is watched for its first settle (~60 s at 60 FPS).
+const TERRAIN_MACRO_WATCH_FRAMES := 3600
+## LOAD_FULL=1 (tools/screenshot.sh, perf.sh, readme_screenshot.sh default; TASK-275m): the
+## loading screen builds every chunk layer's whole ring and waits for the terrain macro bakes, as
+## before the start rules, so tool shots and timings stay deterministic. Off (the game,
+## tools/load_time.sh): only the start view, the rest streams in after the first frame.
+const LOAD_FULL_ENV := "LOAD_FULL"
 ## Command.validate() reasons a click can hit -> toast (translation key).
 const REJECT_TOASTS := {
 	"unreachable": "CANNOT REACH THAT TILE",
@@ -223,9 +233,11 @@ func _ready() -> void:
 	while not _prebuild_done:
 		await _next_frame()
 	LoadTimeline.done("chunk_prebuild")
-	LoadTimeline.stage("terrain_macro", LoadTimeline.Gate.DEFERRABLE)
-	await _finish_terrain_macro()
-	LoadTimeline.done("terrain_macro")
+	var full := load_full()
+	if not defers_terrain_macro(full):
+		LoadTimeline.stage("terrain_macro", TERRAIN_MACRO_GATE)
+		await _finish_terrain_macro()
+		LoadTimeline.done("terrain_macro")
 	loading.set_progress(LOAD_AFTER_CHUNKS)
 	loading.set_status("WARMING UP THE RENDERER")
 	LoadTimeline.stage("warm_up")
@@ -235,6 +247,8 @@ func _ready() -> void:
 	_refresh_selection_ui()
 	loading.finish()
 	_finish_timeline(timeline)
+	if defers_terrain_macro(full):
+		_finish_terrain_macro_after(timeline)  # a coroutine: runs on after the loading screen
 	is_built = true
 	_update_zoom_indicator()
 	if campaign:
@@ -336,6 +350,44 @@ func _finish_far_shadow() -> void:
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Whether this load builds everything behind the loading screen (LOAD_FULL_ENV = "1").
+static func load_full() -> bool:
+	return OS.get_environment(LOAD_FULL_ENV) == "1"
+
+
+## Whether the terrain macro wait runs after the loading screen (TASK-275m): always, unless
+## `full` (LOAD_FULL).
+static func defers_terrain_macro(full: bool) -> bool:
+	return not full
+
+
+## The terrain macro after the loading screen (TASK-275m): it bakes with its play settings
+## (PLAY_PAIRS, only while the camera target stands still), not held in its loading mode while the
+## player plays; when it first settles (at most TERRAIN_MACRO_WATCH_FRAMES frames are watched) the
+## time is recorded in `timeline` as a deferred stage after its marker and printed as its
+## "Load deferred:" line, plus the macro's "Terrain macro:" numbers.
+func _finish_terrain_macro_after(timeline: LoadTimeline) -> void:
+	var macro := _map_view.terrain_macro()
+	if macro == null:
+		return
+	macro.end_loading()
+	var from := Time.get_ticks_usec()
+	var frames := 0
+	while not macro.is_settled() and frames < TERRAIN_MACRO_WATCH_FRAMES:
+		await _next_frame()
+		frames += 1
+		if not is_inside_tree():
+			return  # the scene was left while it baked
+	timeline.record_after("terrain_macro", from, Time.get_ticks_usec())
+	print(timeline.deferred_line())
+	print(
+		(
+			"Terrain macro: %s after the loading screen, %d frames; %s"
+			% ["settled" if macro.is_settled() else "NOT settled", frames, macro.stats()]
+		)
+	)
+
+
 ## Lets the far macro texture of the ground (TASK-235) bake the chunks around the start camera
 ## behind the loading screen (LOAD_PAIRS a frame, at most TERRAIN_MACRO_FRAMES frames), then drops
 ## the extra bake viewports and prints its numbers. A chunk not baked by then runs the full
@@ -366,14 +418,18 @@ func _next_frame() -> void:
 	await RenderingServer.frame_post_draw
 
 
-## Builds the world around the start camera (terrain, scatter, trees, grass, ... – the chunks the
+## Builds the world around the start camera (terrain, trees, buildings, roads, ... – the chunks the
 ## rings ask for, TASK-072b) behind the loading screen: planned on worker threads, built within a
-## generous budget per frame, so the first seconds of the battle are not spent building it.
+## generous budget per frame, so the first seconds of the battle are not spent building it. Each
+## layer follows its start rule (TASK-275m, ChunkRings.start_reach_m: a limited layer only the
+## start view, the rest streams in after the first frame), unless LOAD_FULL.
 func _prebuild_chunks(loading: LoadingScreen) -> void:
 	_map_view.set_camera_target(_camera_rig.target())
 	var chunks := _map_view.chunks()
 	var budget := chunks.budget_usec
 	chunks.budget_usec = PREBUILD_CHUNK_BUDGET_USEC
+	chunks.limit_start = not load_full()
+	_map_view.set_start_view(get_viewport().get_camera_3d())
 	chunks.loading = true
 	var started := Time.get_ticks_msec()
 	var first_usec := Time.get_ticks_usec()

@@ -33,6 +33,9 @@ var _stages: Array[Dictionary] = []
 var _open: Array[int] = []
 ## Stage index (-1: top level) -> the indices of its children, in order.
 var _kids: Dictionary = {}
+## Deferred stages recorded after the marker (record_after): {name, start, end} in usec since the
+## origin; never part of line(), block() or the sums.
+var _after: Array[Dictionary] = []
 
 
 ## `clock` () -> int: microsecond ticks (default Time.get_ticks_usec); the origin is now.
@@ -105,6 +108,26 @@ func record_in(
 ) -> int:
 	_add(stage_name, from - _origin, maxi(to, from) - _origin, lane, gate, parent)
 	return _stages.size() - 1
+
+
+## A deferred stage that ran after the marker (TASK-275m: the terrain macro wait after the loading
+## screen), `from` / `to` in the clock's ticks; shown by deferred_line() only.
+func record_after(stage_name: String, from: int, to: int) -> void:
+	_after.append({"name": stage_name, "start": from - _origin, "end": maxi(to, from) - _origin})
+
+
+## The deferred stages after the marker: "Load deferred: <title>; after <marker> <s>;
+## <stage>@<start ms>+<duration ms>/d ..." (start from the origin, as in line()).
+func deferred_line() -> String:
+	var parts: PackedStringArray = []
+	for s in _after:
+		var start: int = s["start"]
+		var end: int = s["end"]
+		parts.append("%s@%d+%d/d" % [s["name"], start / 1000, (end - start) / 1000])
+	return (
+		"Load deferred: %s; after %s %.2f s; %s"
+		% [title, marker if marker != "" else "running", total_ms() / 1000.0, " ".join(parts)]
+	)
 
 
 ## True while a stage of that name is open.

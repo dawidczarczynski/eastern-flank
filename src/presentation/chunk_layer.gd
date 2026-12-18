@@ -51,6 +51,10 @@ var plan_part := Callable()
 ## finishes the last part (pure, like plan_chunk); build_chunk then gets its result instead of the
 ## Array of part plans (a merged mesh built off the main thread).
 var assemble := Callable()
+## Planned in a worker batch of its own (TASK-275m: the road ribbon chunks plan for seconds each):
+## a running batch of this layer never holds back the jobs of the other layers, which go on in
+## the shared batch (and the other way round).
+var own_batch := false
 ## Optional Callable(chunk) -> bool (TASK-275b): while the manager is `loading` (behind the loading
 ## screen) only the chunks it accepts are built – the ones the start camera sees; the rest of the
 ## ring is queued when loading ends and built in the background.

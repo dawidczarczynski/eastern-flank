@@ -9,7 +9,7 @@ extends RefCounted
 ## degrees, distance) -> {"target": Vector2, "yaw_degrees": float, "distance": float, "error"};
 ## "error" is "none" for an empty spec, "invalid_focus" if malformed.
 ## ScreenshotOptions.parse_measure_frames("120") (SCREENSHOT_MEASURE_FRAMES) -> frames to time
-## after the warm-up (0 = no measurement, capped at MAX_FRAMES).
+## after the warm-up (0 = no measurement, capped at MAX_MEASURE_FRAMES).
 ## ScreenshotOptions.parse_min_distance("1.5") (SCREENSHOT_MIN_DISTANCE, TASK-110) -> the closest
 ## camera distance the debug camera may use (world units, MIN_DISTANCE_FLOOR..CameraMath
 ## CLOSE_RANGE_DISTANCE; only values below CameraMath.MIN_DISTANCE go past the game's zoom limit),
@@ -18,6 +18,8 @@ extends RefCounted
 const DEFAULT_FRAMES := 10
 const MIN_FRAMES := 1
 const MAX_FRAMES := 600
+## Timed frames at most (TASK-275m: a minute of streaming after a LOAD_FULL=0 load).
+const MAX_MEASURE_FRAMES := 6000
 const FRAMES_PREFIX := "--frames="
 const QUALITY_PREFIX := "--quality="
 const MIN_DISTANCE_FLOOR := 0.05
@@ -89,7 +91,7 @@ static func parse_measure_frames(spec: String) -> int:
 	var text := spec.strip_edges()
 	if not text.is_valid_int() or text.to_int() <= 0:
 		return 0
-	return mini(text.to_int(), MAX_FRAMES)
+	return mini(text.to_int(), MAX_MEASURE_FRAMES)
 
 
 static func parse_min_distance(spec: String) -> float:

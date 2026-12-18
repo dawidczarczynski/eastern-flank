@@ -124,7 +124,9 @@ func test_measure_frames_spec() -> void:
 	assert_eq(ScreenshotOptions.parse_measure_frames("120"), 120)
 	assert_eq(ScreenshotOptions.parse_measure_frames("x"), 0)
 	assert_eq(ScreenshotOptions.parse_measure_frames("-5"), 0)
-	assert_eq(ScreenshotOptions.parse_measure_frames("100000"), ScreenshotOptions.MAX_FRAMES)
+	assert_eq(
+		ScreenshotOptions.parse_measure_frames("100000"), ScreenshotOptions.MAX_MEASURE_FRAMES
+	)
 
 
 func test_min_distance_spec() -> void:

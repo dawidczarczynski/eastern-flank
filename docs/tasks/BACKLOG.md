@@ -202,7 +202,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275k](TASK-275k-gpu-area-trees.md) | Real-scale look: Terrain load time (3a/n) – open-land trees, young edge trees and forest ground cover placed on the GPU by area | 🟣 to playtest | TASK-275j (soft: TASK-275b) |
 | [TASK-275l](TASK-275l-gpu-line-trees.md) | Real-scale look: Terrain load time (3b/n) – hedge trees and riparian alders placed on the GPU as line placement | 🔴 blocked | TASK-275k |
 | [TASK-275d](TASK-275d-near-first-far-fade-in.md) | Real-scale look: Terrain load time (4a/n) – near-first start rules for every chunk layer, deferred macro and far shadow | 🔵 done (superseded by TASK-275m / TASK-275n) | TASK-275j (soft: TASK-275k, TASK-275l, TASK-275b) |
-| [TASK-275m](TASK-275m-road-chunks-near-first.md) | Real-scale look: Terrain load time (4b/n) – road chunks of 8 units with a nearest-point start radius | 🟢 ready | – (soft: TASK-275b, TASK-275i) |
+| [TASK-275m](TASK-275m-road-chunks-near-first.md) | Real-scale look: Terrain load time (4b/n) – road chunks of 8 units with a nearest-point start radius | 🟣 to playtest | – (soft: TASK-275b, TASK-275i) |
 | [TASK-275n](TASK-275n-terrain-buildings-fade-near-first.md) | Real-scale look: Terrain load time (4c/n) – terrain and buildings fade in and go near-first | 🔴 blocked | TASK-275m |
 | [TASK-275e](TASK-275e-map-build-serial-stages.md) | Real-scale look: Terrain load time (5/n) – the single-threaded stages of the map build | 💡 idea | TASK-275a |
 | [TASK-275f](TASK-275f-city-building-chunk-plans.md) | Real-scale look: Terrain load time (6/n) – building chunk plans in cities | 💡 idea | TASK-275a |
