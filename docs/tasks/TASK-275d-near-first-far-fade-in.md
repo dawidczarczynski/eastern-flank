@@ -1,56 +1,65 @@
-# TASK-275d: Terrain load time (4/n) – near terrain first, far rings and bakes fade in after the loading screen
+# TASK-275d: Terrain load time (4/n) – every chunk layer (roads too) builds only the start view behind the loading screen, the rest fades in
 
 - **Status**: idea
-- **Layers**: presentation (`BattleController` loading, `ChunkManager`, `ChunkRings`, `TerrainMacro`, `FarSunShadow`, the chunk layers' materials)
-- **Depends on**: TASK-275a
-- **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; Implementation notes of TASK-275a
+- **Layers**: presentation (`BattleController` loading, `ChunkManager`, `ChunkRings`, every chunk layer's `loading_filter` and fade, `RoadRibbonField`, `TerrainMacro`, `FarSunShadow`)
+- **Depends on**: TASK-275j (done) (soft: TASK-275c, TASK-275b)
+- **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; TASK-275j Implementation notes §1, §3, §4; TASK-275b (road `loading_filter`, fade)
 - **Model**: opus
 - **Topic**: Real-scale look
 - **Tags**: battle-look, perf-scale
 
 ## Goal
 
-The loading screen goes as soon as the near terrain around the start camera is complete; the far rings (terrain, buildings, foliage chunks), the terrain macro bakes and the far shadow finish in the background and fade in within a few seconds instead of popping (the human's decision of 2026-12-17 for TASK-275).
+The loading screen goes as soon as the start view is complete. Every chunk layer builds only "start frustum ∩ draw reach" behind it. The rest of the rings, the macro bakes and the far shadow build after the first frame and fade in. This brings "scene built" toward ≤ 30 s on all three reference hexes, Vilnius included.
 
 ## Context
 
-Measured by the TASK-275a load timeline (Windows, RX 580, i5-2500K 4 cores, median of 3 runs). Everything the rings ask for is built behind the loading screen today (`BattleController._prebuild_chunks`, `ChunkManager.loading`: one unlimited batch on all cores), then the terrain macro bakes run (up to 240 frames) and the renderer warms up:
+TASK-275j measured this on Windows with the RX 580 and the 4-core i5-2500K (single runs, ±2 s):
 
-| ms | Suwalki 47:45 | Suwalki town | Vilnius 64:17 |
-|---|---|---|---|
-| chunk_prebuild (wall; worker-bound) | 18 194 | 11 466 | 48 189 |
-| · of it plan buildings + buildings_far (worker, summed) | 9 277 | 5 262 | 46 864 |
-| · plan terrain (worker, summed) | 12 758 | 9 340 | 15 466 |
-| terrain_macro (deferrable) | 1 364 | 1 393 | 1 364 |
-| far_shadow | 1 463 | 1 191 | 1 829 |
-| warm_up | 132 | 132 | 132 |
+- **The loading ring is 4040 m × 1.5.** Today every layer's prebuild covers practically the whole cut. The prebuild wall time is about (summed worker plan time) / 4.
+- **Upper bound:** switching off every layer except terrain saves −18.4 s at 47:45, −10.1 s in the town and −61.0 s at Vilnius. Limiting the terrain layer too saves about 3 s more. Expected −14 / −8 / −50 s once the near part is still built. This overlaps TASK-275c on the foliage share.
+- **Roads:** the road layer already filters (TASK-275b: start frustum within 1 km, fade-in, `road_ribbon_field.gd:94`). But the 1 km radius pulls in whole 16-unit (2.3 km) chunks. The Vilnius start chunk alone is 77 s of worker time (`road_ribbons` upper bound −18.1 s at Vilnius).
+- **Terrain macro:** it hits its 240-frame cap in some runs, which adds +10–16 s. That wait must not block the loading screen.
+- **Projection with 275c and change 3:** 47:45 ~19–25 s, town ~12–18 s, Vilnius ~20–30 s. Vilnius is borderline without the road part.
 
-`terrain_macro` hit its 240-frame cap in 6 of 35 runs (16.4–16.6 s instead of 1.4 s, with a 1.8 s `warm_up`): a frame stall during the bakes; it never changes the picture (an unbaked chunk draws the full ground material).
+Siblings:
+- TASK-275c (GPU foliage) comes before this task.
+- TASK-275g is change 3 (vegetation masks).
+- TASK-275i is the cheaper road plan / drape, an alternative route for the roads.
+- TASK-275h is bridges per chunk.
 
-## Expected saving
+## Decisions so far (2026-12-18)
 
-The far part of the prebuild (most chunks of every ring lie beyond the start view) plus the macro bakes: −10 s / −6 s / −35 s, more with TASK-275c. Can move behind the first frame: that is the task.
+- Generalise TASK-275d to **every chunk layer**: terrain, terrain_near, buildings, buildings_far, foliage, roads. Each builds only "start frustum ∩ draw reach", without the 1.5 factor. Everything else fades in after the first frame. The fade-in decision for TASK-275 is from 2026-12-17.
+- **Roads are included.** Pick smaller road chunks or measure the start radius to the chunk's nearest part, so Vilnius does not build 2.3 km road chunks behind the loading screen.
+- **Upper-bound check first:** before implementing, skip the far part and time the whole load with `tools/load_time.sh`.
+- Order: after TASK-275c, so the bound is measured on the cheaper foliage plan.
+
+## Open questions (for /refine-task)
+
+1. Is "start view" the exact frustum of the start camera (13 units, ~1.9 km) intersected with each layer's draw reach? Or a radius plus a margin, so that a first pan does not show empty ground?
+2. Is the terrain layer near-first too, or does all terrain stay behind the loading screen (+~3 s) so the ground is never missing? Is far ground shown as coarse terrain until the fine chunk fades in?
+3. Roads: road chunks of 8 units, or the start radius measured to the chunk's nearest part, or a split of a road chunk's build into sub-parts? Is TASK-275i then still needed?
+4. How fast must the rest stream in after the first frame? Proposed: the view ring within ≤ 10 s, as in 275b, while holding 60 FPS. Does it use the spared-cores batches as in play?
+5. Fade for layers that do not fade yet (terrain, buildings): dither or alpha, ~0.6 s like 275b? Does it cost shader variants or pipeline compiles (frame-suite gate)?
+6. Terrain macro bakes and the far shadow: do they move after "scene built"? How does the load timeline show the deferred stages?
+7. What if the player pans or zooms before the background build finishes? Should the camera reach be prioritised, as the ChunkManager does in play?
+8. Load target per hex for the acceptance criteria. Proposed: after 275c, 47:45 ≤ 35 s, town ≤ 22 s, Vilnius ≤ 45 s. The ≤ 30 s goal also needs change 3.
+9. Does the menu battle backdrop or the screenshot / perf tooling rely on a full prebuild (e.g. `tools/readme_screenshot.sh`, the frame suite)? They may need a "wait for everything" switch.
 
 ## Acceptance criteria (testable)
 
-- [ ] (to be refined) The loading screen goes when the chunks within the start camera's view are built; the load timeline shows the far rings / macro bakes as stages after the "scene built" marker (or as deferrable stages).
-- [ ] Far chunks appear by a fade (dither / alpha over ~0.5 s), never a pop; near terrain is complete on the first frame.
-- [ ] The 240-frame macro wait no longer blocks the loading screen.
-- [ ] (Only if the task changes what the battle scene draws – keep this line, add the layer's own budget in ms above it) Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
-
-## Playtest (for the human)
-
-1. Open the terrain viewer at the three reference hexes.
-2. Expect the picture much sooner, the near terrain complete at once, the far distance filling in within a few seconds by a gentle fade.
+To be written in /refine-task.
 
 ## Player manual
 
-None (load time only).
+None (load time only; far scenery fades in after the loading screen).
 
 ## Out of scope
 
-- Making the plans themselves cheaper (TASK-275c, TASK-275e).
+- Making the plans themselves cheaper (TASK-275c, TASK-275e, TASK-275i).
+- The vegetation mask jobs (TASK-275g).
 
 ## Implementation notes
 
-_Filled in by the agent when done: what was done, decisions, known limitations._
+_Idea only._

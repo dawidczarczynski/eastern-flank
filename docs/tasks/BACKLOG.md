@@ -199,8 +199,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275h](TASK-275h-bridges-per-chunk.md) | Real-scale look: Terrain load time (2b/n) – bridge sites and bridges per chunk | 🔴 blocked | TASK-275b |
 | [TASK-275i](TASK-275i-cheaper-road-plan-drape.md) | Real-scale look: Terrain load time – a cheaper road ribbon plan and drape per km | 💡 idea | TASK-275b |
 | [TASK-275j](TASK-275j-load-upper-bounds-study.md) | Real-scale look: Terrain load time – upper bound of each stage (study: what limits the load, four changes to <= 30 s) | 🔵 done | TASK-275a, TASK-275b |
-| [TASK-275c](TASK-275c-foliage-chunk-plans.md) | Real-scale look: Terrain load time (3/n) – the scatter and tree chunk plans off the CPU | 💡 idea | TASK-275a |
-| [TASK-275d](TASK-275d-near-first-far-fade-in.md) | Real-scale look: Terrain load time (4/n) – near terrain first, far rings and bakes fade in after the loading screen | 💡 idea | TASK-275a |
+| [TASK-275c](TASK-275c-foliage-chunk-plans.md) | Real-scale look: Terrain load time (3/n) – the generated trees and ground cover placed on the GPU by area, the foliage chunk plan shrinks to rocks and OSM trees | 💡 idea | TASK-275j (soft: TASK-275b) |
+| [TASK-275d](TASK-275d-near-first-far-fade-in.md) | Real-scale look: Terrain load time (4/n) – every chunk layer (roads too) builds only the start view behind the loading screen, the rest fades in | 💡 idea | TASK-275j (soft: TASK-275c, TASK-275b) |
 | [TASK-275e](TASK-275e-map-build-serial-stages.md) | Real-scale look: Terrain load time (5/n) – the single-threaded stages of the map build | 💡 idea | TASK-275a |
 | [TASK-275f](TASK-275f-city-building-chunk-plans.md) | Real-scale look: Terrain load time (6/n) – building chunk plans in cities | 💡 idea | TASK-275a |
 | [TASK-275g](TASK-275g-vegetation-mask-jobs.md) | Real-scale look: Terrain load time (7/n) – the vegetation mask jobs that fill the worker pool during the map build | 💡 idea | TASK-275a |
