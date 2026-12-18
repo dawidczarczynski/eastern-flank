@@ -1,6 +1,6 @@
 # TASK-275d: Terrain load time (4a/n) – near-first start rules for every chunk layer, deferred terrain macro and far shadow
 
-- **Status**: ready
+- **Status**: done (superseded by TASK-275m / TASK-275n)
 - **Layers**: presentation (`BattleController` loading, `ChunkManager`, `ChunkRings`, chunk layers' `loading_filter`, `TerrainMacro`, `FarSunShadow`, `LoadTimeline`)
 - **Depends on**: TASK-275j (done) (soft: TASK-275k, TASK-275l, TASK-275b)
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; docs/GPU_SCATTER_PATTERNS.md §4-§5; TASK-275j Implementation notes §1, §3, §4; TASK-275b (road `loading_filter`, fade)
@@ -86,4 +86,20 @@ None (load time only; far scenery fades in after the loading screen).
 
 ## Implementation notes
 
-_Filled in by the agent when done: bound re-measurement, per-layer start-rule table, load numbers, frame suite rows._
+**1. Upper bound re-measured (2026-12-18, after TASK-275k, commit 23e213e; stopped here – the bound is below half of the 275j share).**
+
+Throwaway switch `LOAD_BOUND_SKIP=1` (not committed): while `ChunkManager.loading`, every chunk of the layers this task limits (`trees`, `forest`, `grid`, `marks`, `furniture`) is held back (stronger than "skip the far part": the near part is skipped too), and the far-shadow wait and the terrain macro wait run un-awaited after the loading screen. Terrain, buildings and roads unchanged (275n / 275m). `tools/load_time.sh`, RX 580 / i5-2500K, "scene built" (s), logs in `.screenshots/load_time/275d_bound`:
+
+| hex | base (275k, median of 3) | switch runs | median | bound | 275j share of these layers (trees + scatter + macro) | half |
+|---|---|---|---|---|---|---|
+| 47:45 | 49.1 | 45.89 / 45.42 / 45.59 | 45.59 | **-3.5** | -10.7 - 0.5 = -11.2 | 5.6 |
+| town | 30.4 | 27.59 / 27.67 / 30.42 | 27.67 | **-2.7** | -7.3 (275k re-measure) | 3.7 |
+| Vilnius 64:17 | 95.8 | 91.79 / 91.51 / 90.91 | 91.51 | **-4.3** | -27.7 (275k: -31.6) | 13.9 |
+
+Where the remaining load goes (bound runs, median run):
+- The limited layers' summed worker plan time is now small: `trees` 3.4 / 2.7 / 5.9 s, `furniture` 1.7 / 1.4 / 3.7 s, `grid` 0.4-0.5 s, `forest` / `marks` < 0.1 s (275k_after logs) – about 1.4 / 1.1 / 2.5 s of prebuild wall on 4 cores. TASK-275k already took the foliage share the 275j bound was made of.
+- The terrain macro wait (1.4 s, 85 frames) is the rest of the gain.
+- **The far shadow does not move by skipping its wait:** `far_shadow` stays 1.45 / 1.21 / 1.88 s with the wait un-awaited, so the cost is the main-thread `FarSunShadow.start_for` itself. Deferring it would need start_for split over frames (or onto a worker), otherwise it is a 1.2-1.9 s freeze after the first frame. Even counted in full the bound would be ~-4.9 / -3.9 / -6.2 s.
+- The prebuild is now terrain + buildings + roads: worker plan 13.3 + 9.3 + 15.8 s at 47:45, 9.6 + 5.4 + 3.2 s town, 17.1 + 42.3 + 79.1 s Vilnius (4 road chunks of 2.3 km: the long pole, prebuild wall 35 s). The near-first saving that is left lives in TASK-275m (road chunks) and TASK-275n (terrain and buildings near-first).
+
+**2. Decision (human, 2026-12-18): folded into TASK-275m / TASK-275n.** No code was changed in this task. Its mechanism – the per-layer start-rule table, the start set (frustum ∩ reach + 300 m, no build factor while loading), streaming after the first frame, the deferred terrain macro wait, `LoadTimeline` deferred stages and `LOAD_FULL` tooling – moves to TASK-275m, where it lands together with the road chunks that carry the gain; TASK-275n applies it to terrain and buildings. The far-shadow deferral needs `FarSunShadow.start_for` split over frames (or onto a worker) and is left out (gain ~1.2-1.9 s).
