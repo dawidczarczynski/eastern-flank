@@ -1,6 +1,6 @@
 # TASK-275m: Terrain load time (4b/n) – road chunks of 8 units with a nearest-point start radius
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`RoadRibbonField`, `ChunkRings`, road chunk grid; from TASK-275d: `ChunkManager`, chunk layers' `loading_filter`, `BattleController` loading, `TerrainMacro`, `LoadTimeline`, screenshot / perf / load-time tooling)
 - **Depends on**: – (soft: TASK-275b, TASK-275i)
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; docs/GPU_SCATTER_PATTERNS.md §4-§5; TASK-275d (folded in: Decisions, Implementation notes §1); TASK-275b (road `loading_filter`, fade, ribbons per chunk); TASK-275j Implementation notes §1, §3

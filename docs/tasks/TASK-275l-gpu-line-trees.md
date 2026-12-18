@@ -1,6 +1,6 @@
 # TASK-275l: Terrain load time (3b/n) – hedge trees and riparian alders placed on the GPU as line placement
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`FoliageChunks`, `ScatterPlanner`, `TreeField`, `BurntGround`, `TreeLineField` style line field), shaders
 - **Depends on**: TASK-275k
 - **Sections**: docs/GPU_SCATTER_PATTERNS.md (§1-§9, line placement in §8); ARCHITECTURE "Chunked world", "Terrain rendering"; TASK-275j Implementation notes §2-§4; TASK-275k Implementation notes

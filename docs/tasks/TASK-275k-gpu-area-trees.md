@@ -1,6 +1,6 @@
 # TASK-275k: Terrain load time (3a/n) – open-land trees, young edge trees and forest ground cover placed on the GPU by area
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`FoliageChunks`, `ScatterPlanner`, `TreeField`, `BurntGround`, GPU field next to `ForestFill` / `ShrubField`), shaders
 - **Depends on**: TASK-275j (done) (soft: TASK-275b)
 - **Sections**: docs/GPU_SCATTER_PATTERNS.md (§1-§9, read before building the layer); ARCHITECTURE "Chunked world", "Terrain rendering"; TASK-275j Implementation notes §2-§4
