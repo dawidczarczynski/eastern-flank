@@ -178,6 +178,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 ## src/presentation/
 
+- `AreaTreeField` – The scattered trees of the real-scale countryside drawn on the GPU (TASK-275k): the odd t… (`area_tree_field.gd`)
+- `AreaTreeRules` – Where the scattered trees of the real-scale countryside stand (TASK-275k): the GDScript r… (`area_tree_rules.gd`)
 - `ArenaController` – Dev arena (devtools, not part of the game): an empty flat battlefield where the human pla… (`arena_controller.gd`)
 - `BackdropCanopy` – The crown material of the forest canopy shells (assets/shaders/canopy.gdshader, ForestShe… (`backdrop_canopy.gd`)
 - `BackdropHeights` – Helpers of the non-playable scenery ring around the map (TASK-052, TASK-204): the nearest (`backdrop_heights.gd`)
@@ -227,7 +229,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `FireLightPool` – At most `capacity` OmniLight3D for all fire and death-flash glows of a battle (TASK-233, (`fire_light_pool.gd`)
 - `FireSupportModel` – Pure view model of the fire-support button (TASK-099b): the counter, why the button is of… (`fire_support_model.gd`)
 - `FlashFx` – A short, bright flash (TASK-074): an additive, unshaded ball that expands and fades over… (`flash_fx.gd`)
-- `FoliageChunks` – The planted scenery of a MapView as two chunk layers (TASK-072b): "scatter" – rocks (`foliage_chunks.gd`)
+- `FoliageChunks` – The planted scenery of a MapView as one chunk layer (TASK-072b; TASK-275k: one layer, one… (`foliage_chunks.gd`)
 - `FoliageMeshes` – Pure procedural foliage geometry (TASK-028): lumpy lobed deciduous crowns, jagged tiered (`foliage_meshes.gd`)
 - `ForestField` – The dense real-scale forest (TASK-135, ADR 0026): the (`forest_field.gd`)
 - `ForestFill` – The dense trees of the real-scale forest (TASK-135, ADR 0026; GPU placement TASK-189, ADR (`forest_fill.gd`)
@@ -253,6 +255,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `GroundNoise` – Pure low-frequency noises the terrain view derives its ground look from (ported from the (`ground_noise.gd`)
 - `GroundOverlay` – The material of every ground overlay draped on the terrain (unit marker rings and fills, (`ground_overlay.gd`)
 - `HeavyMove` – Timeline of a tracked / wheeled vehicle driving a path: it never turns while rolling. At… (`heavy_move.gd`)
+- `HedgePlanner` – The hedgerows of the CPU foliage plan (TASK-108f, TASK-215b; moved out of ScatterPlanner… (`hedge_planner.gd`)
 - `HexForestMaskSource` – The transitional ForestMaskSource (TASK-189): forest where the hex tile is FOREST (so for… (`hex_forest_mask_source.gd`)
 - `HudModel` – Pure HUD data derived from the game state (no scene access). Status strings are untransla… (`hud_model.gd`)
 - `InfantryFire` – Playback of an infantry squad's fire (TASK-188b), reused for every infantry attack of the… (`infantry_fire.gd`)

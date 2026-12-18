@@ -1,20 +1,21 @@
 class_name FoliageChunks
 extends RefCounted
-## The planted scenery of a MapView as two chunk layers (TASK-072b): "scatter" – rocks
-## (ScatterChunks nodes under "Rocks") – and "trees" (TreeField chunks: trees, young trees, ground
-## cover, hedge, riparian and OSM trees). A chunk's content is the ScatterPlanner plan of the map
+## The planted scenery of a MapView as one chunk layer (TASK-072b; TASK-275k: one layer, one plan
+## job per chunk): "trees" – the rocks (ScatterChunks nodes under "Rocks") and the TreeField chunks
+## (hedge, riparian and OSM trees). A chunk's content is the ScatterPlanner plan of the map
 ## restricted to the chunk – the same items an eager plan of the whole map has there, whatever the
-## build order. Every shrub is drawn by the GPU shrubs (TASK-217a, ShrubField) and every tree row
-## by the GPU tree lines (TASK-253b, TreeLineField), so neither is planned here. Both layers read
-## one cached plan per chunk (planned once, on a worker thread). Burnt ground (BurntGround) is
-## remembered and applied to chunks built later.
+## build order. Every shrub and the forest ground cover are drawn by the GPU shrubs (TASK-217a,
+## ShrubField), every tree row by the GPU tree lines (TASK-253b, TreeLineField), and the open-land,
+## forest and young edge trees by the GPU area trees (TASK-275k, AreaTreeField), so none of them is
+## planned here; without the area trees' compute pass (no RenderingDevice: `gpu_area_trees` false)
+## the plan keeps those trees (ScatterPlanner's `trees` and `young_trees`, the fallback).
+## Burnt ground (BurntGround) is remembered and applied to chunks built later.
 
 const SCATTER_NODES: Array[String] = ["Rocks"]
-const LAYER_COUNT := 2
-## How long a layer waits for the other layer's plan of a chunk before planning it itself.
-const SOURCE_WAIT_MS := 60000
-## The ScatterPlanner plan keys of the shrub sources the GPU shrubs replace.
-const SHRUB_KEYS: Array[String] = ["bushes", "edge_shrubs", "meadow_scrub"]
+## The ScatterPlanner kinds the plan asks for: with the GPU area trees only the rocks; without
+## them also the trees they would draw.
+const GPU_KINDS: Array[String] = ["rocks"]
+const CPU_KINDS: Array[String] = ["rocks", "trees", "young_trees"]
 
 ## Real scale (TASK-135): Callable(x, z) -> the drawn near surface height the map trees stand on
 ## (unset: their planned height).
@@ -22,6 +23,9 @@ var ground := Callable()
 ## Real tree features (TASK-199b, TreeFeatureSet, BattleCover.tree_features_for_battle): the OSM
 ## trees of the map, or null; the rule fill of TreeFeatures needs none. Set before the first plan.
 var tree_features: TreeFeatureSet
+## Whether the GPU area trees (AreaTreeField) draw the open-land, forest and young edge trees (set
+## before the first plan; false: ScatterPlanner plans them here).
+var gpu_area_trees := false
 
 var _grid: HexGrid
 var _surface: TerrainSurface
@@ -35,12 +39,7 @@ var _trees: TreeField
 var _look: CoverLook
 var _parents: Dictionary = {}
 var _rock_material: StandardMaterial3D
-var _mutex := Mutex.new()
-## Vector2i chunk -> {"plan": ScatterPlanner plan, "taken": {layer: true}}.
-var _cache: Dictionary = {}
-## Vector2i chunks whose plan a job is computing right now.
-var _planning: Dictionary = {}
-## Vector2i chunk -> Array[MultiMeshInstance3D] of the scatter layer.
+## Vector2i chunk -> Array[MultiMeshInstance3D] of the rocks.
 var _scatter_nodes: Dictionary = {}
 ## Burnt circles: Vector3(x, radius, z).
 var _burns: Array[Vector3] = []
@@ -85,14 +84,7 @@ func area() -> Rect2:
 	return _inner
 
 
-func scatter_layer() -> ChunkLayer:
-	var result := ChunkLayer.new(
-		&"scatter", TreeField.CHUNK_SIZE, area(), build_scatter, free_scatter, plan_scatter
-	)
-	result.prepare = prepare
-	return result
-
-
+## The layer: one plan job per chunk (plan_trees) gives its rocks and trees.
 func tree_layer() -> ChunkLayer:
 	var result := ChunkLayer.new(
 		&"trees", TreeField.CHUNK_SIZE, area(), build_trees, free_trees, plan_trees
@@ -118,55 +110,14 @@ func burn(center: Vector2, radius: float) -> void:
 	BurntGround.burn_instances(nodes, center, radius)
 
 
-## The plan of `chunk` for layer `consumer`, planned once for both layers.
-func source(chunk: Vector2i, consumer: StringName) -> Dictionary:
-	# One job computes a chunk's plan; the other layer's job for it waits for the result instead
-	# of planning the same chunk again (TASK-222: both layers' jobs start together, so nearly
-	# every chunk used to be planned twice).
-	var plan: Dictionary
-	var mine := false
-	_mutex.lock()
-	var entry: Variant = _cache.get(chunk)
-	if entry == null and not _planning.has(chunk):
-		_planning[chunk] = true
-		mine = true
-	_mutex.unlock()
-	if mine:
-		plan = _plan_source(chunk)
-		_mutex.lock()
-		_cache[chunk] = {"plan": plan, "taken": {}}
-		_planning.erase(chunk)
-		_mutex.unlock()
-	else:
-		var deadline := Time.get_ticks_msec() + SOURCE_WAIT_MS
-		while entry == null:
-			OS.delay_usec(500)
-			_mutex.lock()
-			entry = _cache.get(chunk)
-			var owner_gone := not _planning.has(chunk)
-			_mutex.unlock()
-			if entry == null and (owner_gone or Time.get_ticks_msec() > deadline):
-				# The owner never stored a plan (it failed) or takes too long: plan it here.
-				plan = _plan_source(chunk)
-				_mutex.lock()
-				if not _cache.has(chunk):
-					_cache[chunk] = {"plan": plan, "taken": {}}
-				entry = _cache[chunk]
-				_mutex.unlock()
-	_mutex.lock()
-	var stored: Dictionary = _cache[chunk]
-	(stored["taken"] as Dictionary)[consumer] = true
-	plan = stored["plan"]
-	if (stored["taken"] as Dictionary).size() >= LAYER_COUNT:
-		_cache.erase(chunk)
-	_mutex.unlock()
-	return plan
-
-
+## The ScatterPlanner plan of `chunk` (its rocks, and its trees without the GPU area trees) with
+## the hedge, riparian and OSM trees; "stats": ScatterPlanner's counts (generated, filtered).
 func _plan_source(chunk: Vector2i) -> Dictionary:
 	var rect := Rect2(Vector2(chunk) * TreeField.CHUNK_SIZE, Vector2.ONE * TreeField.CHUNK_SIZE)
-	var map := ScatterPlanner.plan_rect(_grid, _surface, _seed, rect, _parcels, _look)
-	_drop_shrubs(map)
+	var stats := {}
+	var kinds := GPU_KINDS if gpu_area_trees else CPU_KINDS
+	var map := ScatterPlanner.plan_rect(_grid, _surface, _seed, rect, _parcels, _look, kinds, stats)
+	map["stats"] = stats
 	var hedges := ScatterPlanner.plan_hedges(_grid, _surface, _parcels, rect, false)
 	(map["trees"] as Array).append_array(hedges["trees"])
 	# Riparian belt of alders along rivers (empty on maps without rivers; its shrubs are GPU ones).
@@ -179,16 +130,8 @@ func _plan_source(chunk: Vector2i) -> Dictionary:
 	return map
 
 
-## Empties the shrub lists of a ScatterPlanner plan (the GPU shrubs stand there instead).
-static func _drop_shrubs(plan: Dictionary) -> void:
-	for key: String in SHRUB_KEYS:
-		if plan.has(key):
-			plan[key] = []
-
-
-## Rock instances of `chunk` per node name: {name: [Array[Transform3D], colours]}.
-func plan_scatter(chunk: Vector2i) -> Dictionary:
-	var plan := source(chunk, &"scatter")
+## Rock instances of a chunk's plan per node name: {name: [Array[Transform3D], colours]}.
+static func rock_instances(plan: Dictionary) -> Dictionary:
 	var rock_transforms: Array[Transform3D] = []
 	var rock_colors := PackedColorArray()
 	for r: Dictionary in plan["rocks"]:
@@ -206,8 +149,8 @@ func plan_scatter(chunk: Vector2i) -> Dictionary:
 	return {"Rocks": [rock_transforms, rock_colors]}
 
 
-func build_scatter(chunk: Vector2i, plan: Dictionary) -> void:
-	free_scatter(chunk)
+func _build_rocks(chunk: Vector2i, plan: Dictionary) -> void:
+	_free_rocks(chunk)
 	var nodes: Array[MultiMeshInstance3D] = []
 	for node_name: String in plan:
 		if not _parents.has(node_name):
@@ -223,20 +166,26 @@ func build_scatter(chunk: Vector2i, plan: Dictionary) -> void:
 	_apply_burns(nodes)
 
 
-func free_scatter(chunk: Vector2i) -> void:
+func _free_rocks(chunk: Vector2i) -> void:
 	for node: MultiMeshInstance3D in _scatter_nodes.get(chunk, []):
 		node.get_parent().remove_child(node)
 		node.queue_free()
 	_scatter_nodes.erase(chunk)
 
 
-## The TreeField plan of `chunk` (map trees, young trees and the forest ground cover).
+## The plan of `chunk` (worker thread, one job per chunk): {"rocks": rock_instances, "trees": the
+## TreeField plan (hedge, riparian and OSM trees; without the GPU area trees also the open-land,
+## forest and young trees), "stats": ScatterPlanner's counts}.
 func plan_trees(chunk: Vector2i) -> Dictionary:
-	var plan := source(chunk, &"trees")
+	var plan := _plan_source(chunk)
 	var trees: Array = []
-	for key: String in ["trees", "young_trees", "ground_cover"]:
+	for key: String in ["trees", "young_trees"]:
 		trees.append_array(plan[key])
-	return TreeField.plan_chunk(chunk, trees, ground, is_forest)
+	return {
+		"rocks": rock_instances(plan),
+		"trees": TreeField.plan_chunk(chunk, trees, ground, is_forest),
+		"stats": plan["stats"],
+	}
 
 
 ## Whether `position` lies on a forest tile of the map, or on the forest cover with a land-cover
@@ -249,11 +198,13 @@ func is_forest(position: Vector3) -> bool:
 
 
 func build_trees(chunk: Vector2i, plan: Dictionary) -> void:
-	_trees.build_chunk(chunk, plan)
+	_build_rocks(chunk, plan["rocks"])
+	_trees.build_chunk(chunk, plan["trees"])
 	_apply_burns(_trees.chunk_nodes(chunk))
 
 
 func free_trees(chunk: Vector2i) -> void:
+	_free_rocks(chunk)
 	_trees.free_chunk(chunk)
 
 

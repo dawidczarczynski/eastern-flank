@@ -27,6 +27,7 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer GrassRules {
 	float near_chunk;
 	float min_ground;
 	float metres_per_unit;
+	vec2 cover_chance;
 	float habitat_chance[11];
 	vec4 kind_shares[11];
 	vec2 tree_shares[11];

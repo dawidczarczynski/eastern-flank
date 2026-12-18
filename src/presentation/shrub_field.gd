@@ -48,6 +48,7 @@ const RULES_FIELDS: Array = [
 	[&"near_chunk", "float"],
 	[&"min_ground", "float"],
 	[&"metres_per_unit", "float"],
+	[&"cover_chance", "vec2"],
 	[&"habitat_chance", "float", 11],
 	[&"kind_shares", "vec4", 11],
 	[&"tree_shares", "vec2", 11],

@@ -65,6 +65,15 @@ const HEDGE_TREE_CHANCE := 0.3
 const PLAN_KEYS: Array[String] = [
 	"trees", "rocks", "bushes", "edge_shrubs", "young_trees", "ground_cover", "meadow_scrub"
 ]
+## Bits of the PLAN_KEYS (same order) a plan generates (plan's `kinds`, wanted()).
+const WANT_TREES := 1
+const WANT_ROCKS := 2
+const WANT_BUSHES := 4
+const WANT_EDGE_SHRUBS := 8
+const WANT_YOUNG := 16
+const WANT_COVER := 32
+const WANT_MEADOW := 64
+const WANT_ALL := 127
 const SHRUB := &"shrub"
 const UNDERGROWTH := &"undergrowth"
 const TREE_SEED_SALT := 0x7EE5
@@ -94,16 +103,25 @@ const COVER_ROCK_SLOPE := 0.45
 ## `coords` limits the plan to those tiles (default: every tile of the grid, in grid order).
 ## `look` (TASK-108g): the land-cover raster decides what stands where (`_plan_cover`) instead of
 ## the hex types.
+## `kinds` (TASK-275k; default: all of PLAN_KEYS) limits the plan to those keys: the others stay
+## empty and none of their candidates is generated or filtered (the streams are drawn all the same,
+## so the planned kinds do not change). `stats` (optional) receives {"generated": {key: candidates
+## that reached the filters}, "filtered": the filters' calls}.
 static func plan(
 	grid: HexGrid,
 	surface: TerrainSurface,
 	seed_value: int,
 	parcels: ParcelMap = null,
 	coords: Array[Vector2i] = [],
-	look: CoverLook = null
+	look: CoverLook = null,
+	kinds: Array[String] = [],
+	stats: Dictionary = {}
 ) -> Dictionary:
+	var want := wanted(kinds)
 	if look != null:
-		return _filtered(_plan_cover(grid, surface, seed_value, coords, look), grid, parcels)
+		return _filtered(
+			_plan_cover(grid, surface, seed_value, coords, look, want), grid, parcels, stats
+		)
 	var rng := RandomNumberGenerator.new()
 	var trees: Array[Dictionary] = []
 	var rocks: Array[Dictionary] = []
@@ -122,31 +140,32 @@ static func plan(
 		bush_rng.seed = tile_seed(seed_value, c, BUSH_SEED_SALT)
 		edge_rng.seed = tile_seed(seed_value, c, EDGE_SEED_SALT)
 		meadow_rng.seed = tile_seed(seed_value, c, MEADOW_SEED_SALT)
-		plan_tile_meadow(grid, surface, meadow_rng, c, meadow_scrub, meadow)
+		if want & WANT_MEADOW:
+			plan_tile_meadow(grid, surface, meadow_rng, c, meadow_scrub, meadow)
+		var bush_count := 0
 		match grid.get_terrain(c):
 			Terrain.Type.FOREST:
-				_plan_trees(trees, surface, rng, center, FOREST_TREES)
-				_plan_bushes(bushes, surface, bush_rng, center, BUSHES_FOREST)
-				plan_tile_edges(grid, surface, edge_rng, c, edge_shrubs, young_trees, ground_cover)
-			Terrain.Type.PLAINS:
-				_plan_bushes(bushes, surface, bush_rng, center, BUSHES_PLAINS)
-				plan_tile_edges(grid, surface, edge_rng, c, edge_shrubs, young_trees, ground_cover)
+				if want & WANT_TREES:
+					_plan_trees(trees, surface, rng, center, FOREST_TREES)
+				bush_count = BUSHES_FOREST
+			Terrain.Type.PLAINS, Terrain.Type.FIELDS, Terrain.Type.MARSH:
+				# Real-terrain types (TASK-108, basic look): fields and marsh as open plains.
+				bush_count = BUSHES_PLAINS
 				var n := PLAINS_TREES if rng.randf() < PLAINS_TREE_CHANCE else 0
-				_plan_trees(trees, surface, rng, center, n)
+				if want & WANT_TREES:
+					_plan_trees(trees, surface, rng, center, n)
 			Terrain.Type.HILLS:
 				var n := ROCKS_MOUNTAIN if grid.elevation(c) > MOUNTAIN_ELEVATION else ROCKS_HILLS
-				_plan_rocks(rocks, surface, rng, center, n)
-				plan_tile_edges(grid, surface, edge_rng, c, edge_shrubs, young_trees, ground_cover)
-			# Real-terrain types (TASK-108, basic look): fields and marsh as open plains, a village
-			# without trees or rocks (houses come with TASK-108b).
-			Terrain.Type.FIELDS, Terrain.Type.MARSH:
-				_plan_bushes(bushes, surface, bush_rng, center, BUSHES_PLAINS)
-				plan_tile_edges(grid, surface, edge_rng, c, edge_shrubs, young_trees, ground_cover)
-				var n := PLAINS_TREES if rng.randf() < PLAINS_TREE_CHANCE else 0
-				_plan_trees(trees, surface, rng, center, n)
+				if want & WANT_ROCKS:
+					_plan_rocks(rocks, surface, rng, center, n)
+			# A village without trees or rocks (houses come with TASK-108b).
 			Terrain.Type.URBAN:
-				_plan_bushes(bushes, surface, bush_rng, center, BUSHES_PLAINS)
-				plan_tile_edges(grid, surface, edge_rng, c, edge_shrubs, young_trees, ground_cover)
+				bush_count = BUSHES_PLAINS
+			_:
+				continue
+		if bush_count > 0 and want & WANT_BUSHES:
+			_plan_bushes(bushes, surface, bush_rng, center, bush_count)
+		plan_tile_edges(grid, surface, edge_rng, c, edge_shrubs, young_trees, ground_cover, want)
 	var plan := {
 		"trees": trees,
 		"rocks": rocks,
@@ -156,11 +175,38 @@ static func plan(
 		"ground_cover": ground_cover,
 		"meadow_scrub": meadow_scrub,
 	}
-	return _filtered(plan, grid, parcels)
+	return _filtered(plan, grid, parcels, stats)
 
 
-## `plan` without the items on farmland parcels, roads, rivers and buildings.
-static func _filtered(plan: Dictionary, grid: HexGrid, parcels: ParcelMap) -> Dictionary:
+## The WANT_* bits of the plan keys `kinds` (empty: all).
+static func wanted(kinds: Array[String]) -> int:
+	if kinds.is_empty():
+		return WANT_ALL
+	var result := 0
+	for k in PLAN_KEYS.size():
+		if kinds.has(PLAN_KEYS[k]):
+			result |= 1 << k
+	return result
+
+
+## Draws `count` numbers of `rng` (a skipped candidate keeps the stream of the planned ones).
+static func _skip(rng: RandomNumberGenerator, count: int) -> void:
+	for i in count:
+		rng.randf()
+
+
+## `plan` without the items on farmland parcels, roads, rivers and buildings; `stats` receives the
+## candidates per key and the filter calls.
+static func _filtered(
+	plan: Dictionary, grid: HexGrid, parcels: ParcelMap, stats: Dictionary = {}
+) -> Dictionary:
+	var generated := {}
+	var calls := 0
+	for key: String in plan:
+		generated[key] = (plan[key] as Array).size()
+		calls += (plan[key] as Array).size()
+	stats["generated"] = generated
+	stats["filtered"] = calls
 	# Nothing stands on a building's footprint + 1 m (TASK-195b; filtered afterwards, so the
 	# streams above are unchanged).
 	if BuildingMask.active != null:
@@ -202,15 +248,19 @@ static func plan_rect(
 	seed_value: int,
 	rect: Rect2,
 	parcels: ParcelMap = null,
-	look: CoverLook = null
+	look: CoverLook = null,
+	kinds: Array[String] = [],
+	stats: Dictionary = {}
 ) -> Dictionary:
 	var coords := coords_near(grid, rect)
 	if coords.is_empty():
 		var result := {}
 		for key: String in PLAN_KEYS:
 			result[key] = [] as Array[Dictionary]
+		stats["generated"] = {}
+		stats["filtered"] = 0
 		return result
-	return plan(grid, surface, seed_value, parcels, coords, look)
+	return plan(grid, surface, seed_value, parcels, coords, look, kinds, stats)
 
 
 ## Whether world point `p` lies in `rect` (XZ), the end edges excluded (so every point belongs to
@@ -310,7 +360,8 @@ static func plan_tile_meadow(
 
 ## Edge plants and undergrowth of one land tile, appended to the output arrays: a forest tile gets
 ## ground cover plus shrubs and young trees on each open side, any other tile gets a little ground
-## cover and shrubs on each forest side. Water tiles get nothing.
+## cover and shrubs on each forest side. Water tiles get nothing. `want` (WANT_* bits) skips the
+## kinds not asked for (their numbers are drawn all the same).
 static func plan_tile_edges(
 	grid: HexGrid,
 	surface: TerrainSurface,
@@ -318,20 +369,29 @@ static func plan_tile_edges(
 	c: Vector2i,
 	edge_shrubs: Array[Dictionary],
 	young_trees: Array[Dictionary],
-	ground_cover: Array[Dictionary]
+	ground_cover: Array[Dictionary],
+	want := WANT_ALL
 ) -> void:
 	var terrain := grid.get_terrain(c)
-	if terrain == Terrain.Type.WATER:
+	if terrain == Terrain.Type.WATER or want & (WANT_EDGE_SHRUBS | WANT_YOUNG | WANT_COVER) == 0:
 		return
 	var center := Hex.to_world(c, Hex.SIZE)
 	var is_forest := terrain == Terrain.Type.FOREST
-	_plan_ground_cover(
-		ground_cover, surface, rng, center, GROUND_COVER_FOREST if is_forest else GROUND_COVER_OPEN
-	)
+	var cover_count := GROUND_COVER_FOREST if is_forest else GROUND_COVER_OPEN
+	if want & WANT_COVER:
+		_plan_ground_cover(ground_cover, surface, rng, center, cover_count)
+	else:
+		_skip(rng, cover_count * 4)
 	for d in _edge_directions(grid, c, is_forest):
-		_plan_edge_shrubs(edge_shrubs, surface, rng, center, d, is_forest)
+		if want & WANT_EDGE_SHRUBS:
+			_plan_edge_shrubs(edge_shrubs, surface, rng, center, d, is_forest)
+		else:
+			_skip(rng, (EDGE_FOREST_SHRUBS if is_forest else EDGE_OPEN_SHRUBS) * 4)
 		if is_forest:
-			_plan_young_trees(young_trees, surface, rng, center, d)
+			if want & WANT_YOUNG:
+				_plan_young_trees(young_trees, surface, rng, center, d)
+			else:
+				_skip(rng, EDGE_FOREST_TREES * 5)
 
 
 ## World angle (radians, atan2(z, x)) of each neighbour direction of `c` that borders a forest
@@ -561,23 +621,29 @@ static func _plan_cover(
 	surface: TerrainSurface,
 	seed_value: int,
 	coords: Array[Vector2i],
-	look: CoverLook
+	look: CoverLook,
+	want := WANT_ALL
 ) -> Dictionary:
 	var plan := {}
 	for key: String in PLAN_KEYS:
 		plan[key] = [] as Array[Dictionary]
 	var rng := RandomNumberGenerator.new()
 	var meadow := LookPreset.meadow()
+	var edges := want & (WANT_EDGE_SHRUBS | WANT_YOUNG | WANT_COVER)
 	for c in coords if not coords.is_empty() else grid.coords():
 		var center := Hex.to_world(c, Hex.SIZE)
-		rng.seed = tile_seed(seed_value, c, TREE_SEED_SALT)
-		_plan_trees_cover(plan["trees"], surface, rng, center, look)
-		rng.seed = tile_seed(seed_value, c, BUSH_SEED_SALT)
-		_plan_bushes_cover(plan["bushes"], plan["rocks"], surface, rng, center, look)
-		rng.seed = tile_seed(seed_value, c, EDGE_SEED_SALT)
-		_plan_edges_cover(plan, surface, rng, center, look)
-		rng.seed = tile_seed(seed_value, c, MEADOW_SEED_SALT)
-		_plan_meadow_cover(plan["meadow_scrub"], surface, rng, center, meadow, look)
+		if want & WANT_TREES:
+			rng.seed = tile_seed(seed_value, c, TREE_SEED_SALT)
+			_plan_trees_cover(plan["trees"], surface, rng, center, look)
+		if want & (WANT_BUSHES | WANT_ROCKS):
+			rng.seed = tile_seed(seed_value, c, BUSH_SEED_SALT)
+			_plan_bushes_cover(plan["bushes"], plan["rocks"], surface, rng, center, look, want)
+		if edges:
+			rng.seed = tile_seed(seed_value, c, EDGE_SEED_SALT)
+			_plan_edges_cover(plan, surface, rng, center, look, want)
+		if want & WANT_MEADOW:
+			rng.seed = tile_seed(seed_value, c, MEADOW_SEED_SALT)
+			_plan_meadow_cover(plan["meadow_scrub"], surface, rng, center, meadow, look)
 	return plan
 
 
@@ -634,16 +700,22 @@ static func _plan_trees_cover(
 
 
 ## Bushes of one tile (all on forest, a share on open land) and rocks where the ground is steep.
-## Five draws per bush candidate and four per rock candidate, always.
+## Five draws per bush candidate and four per rock candidate, always (`want`: WANT_* bits).
 static func _plan_bushes_cover(
 	bushes: Array[Dictionary],
 	rocks: Array[Dictionary],
 	surface: TerrainSurface,
 	rng: RandomNumberGenerator,
 	center: Vector3,
-	look: CoverLook
+	look: CoverLook,
+	want := WANT_ALL
 ) -> void:
 	var open_keep := float(BUSHES_PLAINS) / BUSHES_FOREST
+	if not want & WANT_BUSHES:
+		_skip(rng, (BUSHES_FOREST + 2) * 5)
+		if want & WANT_ROCKS:
+			_plan_rocks_cover(rocks, surface, rng, center, look)
+		return
 	for i in BUSHES_FOREST + 2:
 		var p := _hex_point_cover(rng, center)
 		var s := BUSH_SCALE_MIN + rng.randf() * BUSH_SCALE_RANGE
@@ -669,6 +741,18 @@ static func _plan_bushes_cover(
 				}
 			)
 		)
+	if want & WANT_ROCKS:
+		_plan_rocks_cover(rocks, surface, rng, center, look)
+
+
+## Rocks of one tile where the ground is steep (four draws per candidate, always).
+static func _plan_rocks_cover(
+	rocks: Array[Dictionary],
+	surface: TerrainSurface,
+	rng: RandomNumberGenerator,
+	center: Vector3,
+	look: CoverLook
+) -> void:
 	for i in ROCKS_MOUNTAIN:
 		var p := _hex_point_cover(rng, center)
 		var s := 0.5 + rng.randf() * 1.2
@@ -690,16 +774,22 @@ static func _plan_bushes_cover(
 
 ## Ground cover over the tile (dense on forest, sparse on open land) and the forest edge: shrubs
 ## on both sides of the forest outline (a candidate is on the edge when the forest test differs
-## COVER_EDGE_REACH away), young trees on its forest side. Fixed draws per candidate.
+## COVER_EDGE_REACH away), young trees on its forest side. Fixed draws per candidate; `want`
+## (WANT_* bits) skips the kinds not asked for.
 static func _plan_edges_cover(
 	plan: Dictionary,
 	surface: TerrainSurface,
 	rng: RandomNumberGenerator,
 	center: Vector3,
-	look: CoverLook
+	look: CoverLook,
+	want := WANT_ALL
 ) -> void:
 	var cover_keep := float(GROUND_COVER_OPEN) / GROUND_COVER_FOREST
-	for i in GROUND_COVER_FOREST + 3:
+	var cover_draws := GROUND_COVER_FOREST + 3
+	if not want & WANT_COVER:
+		_skip(rng, cover_draws * 4)
+		cover_draws = 0
+	for i in cover_draws:
 		var p := _hex_point_cover(rng, center)
 		var s := GROUND_COVER_SCALE.x + rng.randf() * (GROUND_COVER_SCALE.y - GROUND_COVER_SCALE.x)
 		var k := rng.randf()
@@ -709,12 +799,18 @@ static func _plan_edges_cover(
 		if terrain == Terrain.Type.WATER or (terrain != Terrain.Type.FOREST and k >= cover_keep):
 			continue
 		_append_scrub(plan["ground_cover"], surface, _at(p), 0.0, 0.0, s, k, UNDERGROWTH)
+	if not want & (WANT_EDGE_SHRUBS | WANT_YOUNG):
+		return
 	for i in COVER_EDGE_DRAWS:
 		var p := _hex_point_cover(rng, center)
 		var s_roll := rng.randf()
 		var k := rng.randf()
 		var tree_roll := rng.randf()
 		if p == Vector2.INF:
+			continue
+		# Only a young tree can come of it, and none is asked for (or the reverse): no cover test.
+		var may_be_tree := tree_roll < COVER_EDGE_TREE_SHARE
+		if not want & WANT_EDGE_SHRUBS and not may_be_tree:
 			continue
 		var forest := look.is_forest(p.x, p.y)
 		var r := COVER_EDGE_REACH
@@ -727,7 +823,9 @@ static func _plan_edges_cover(
 			continue
 		if not forest and look.terrain_at(p.x, p.y) == Terrain.Type.WATER:
 			continue
-		if forest and tree_roll < COVER_EDGE_TREE_SHARE:
+		if forest and may_be_tree:
+			if not want & WANT_YOUNG:
+				continue
 			var s := EDGE_TREE_SCALE.x + s_roll * (EDGE_TREE_SCALE.y - EDGE_TREE_SCALE.x)
 			var y := surface.ground_height(p.x, p.y)
 			if y < MIN_TREE_GROUND:
@@ -746,6 +844,8 @@ static func _plan_edges_cover(
 					}
 				)
 			)
+			continue
+		if not want & WANT_EDGE_SHRUBS:
 			continue
 		var scales := EDGE_FOREST_SHRUB_SCALE if forest else EDGE_OPEN_SHRUB_SCALE
 		var s := scales.x + s_roll * (scales.y - scales.x)
@@ -803,82 +903,8 @@ static func _at(p: Vector2) -> Vector3:
 	return Vector3(p.x, 0.0, p.y)
 
 
-## Tree lines along the real parcels' hedges (TASK-215b, ParcelMap.hedge_lines): an item every
-## RealParcelLook.hedge_step_m on the hedge balk (none where the land cover masks it), by hash of
-## the line and step; appended to `trees` / `shrubs` in plan_hedges' format.
-static func _plan_parcel_hedges(
-	surface: TerrainSurface,
-	parcels: ParcelMap,
-	area: Rect2,
-	within: Rect2,
-	trees: Array[Dictionary],
-	shrubs: Array[Dictionary]
-) -> void:
-	var lines := parcels.hedge_lines()
-	if lines.is_empty():
-		return
-	var settings := RealParcelLook.load_default()
-	var scale_m := MapScale.metres_per_unit
-	var limited := within.has_area()
-	var reach := area.grow(FieldParcels.BALK_M)
-	for j in lines.size():
-		var line := lines[j]
-		for k in line.size() - 1:
-			var a := line[k]
-			var b := line[k + 1]
-			if not reach.intersects(Rect2(a, Vector2.ZERO).expand(b)):
-				continue
-			var length := a.distance_to(b)
-			var dir := (b - a) / maxf(length, 1e-6)
-			var side := Vector2(-dir.y, dir.x)
-			var steps := floori(length / settings.hedge_step_m)
-			for i in steps:
-				var h1 := FieldParcels.unit_hash(j, k, i, 21)
-				var h2 := FieldParcels.unit_hash(j, k, i, 22)
-				var h3 := FieldParcels.unit_hash(j, k, i, 23)
-				if h3 < settings.hedge_gap_chance:
-					continue
-				var p := (
-					a
-					+ dir * (i + 0.3 + 0.4 * h1) * settings.hedge_step_m
-					+ side * (h2 - 0.5) * 0.4 * FieldParcels.BALK_M
-				)
-				if not area.has_point(p):
-					continue
-				if parcels.kind_at_metres(p.x, p.y) != FieldParcels.Kind.BALK:
-					continue
-				var x := p.x / scale_m
-				var z := p.y / scale_m
-				if limited and not in_rect(Vector3(x, 0.0, z), within):
-					continue
-				var y := surface.ground_height(x, z)
-				if y < MIN_TREE_GROUND:
-					continue
-				var h4 := FieldParcels.unit_hash(j, k, i, 24)
-				var is_tree := h4 < settings.hedge_tree_chance
-				var s := (0.55 + 0.4 * h1) if is_tree else (0.8 + 0.5 * h2)
-				var item := {
-					"position": Vector3(x, y - TREE_SINK, z),
-					"scale": s,
-					"height_scale": s * (0.9 + h2 * 0.3),
-					"yaw": h1 * 6.0,
-					"conifer": false,
-					"k": h4,
-				}
-				if is_tree:
-					trees.append(item)
-				else:
-					item["species"] = SHRUB
-					shrubs.append(item)
-
-
-## Hedgerow trees and shrubs on the balks of some farmland strips (TASK-108f) and, with
-## `real_hedges` (off where the GPU tree lines draw them, TASK-253b), on the real parcels' hedge
-## balks (_plan_parcel_hedges), by position hash
-## (no RNG stream): {"trees": [...], "edge_shrubs": [...]} in the formats of plan(), for the
-## playable map only (the planned ring around it has no parcels of its own).
-## `within` (world units, optional) keeps only the items in that rectangle (in_rect) and visits only
-## the parcels that touch it: the chunked world's share of the eager result.
+## Hedgerow trees and shrubs (HedgePlanner.plan, moved there with TASK-275k): {"trees": [...],
+## "edge_shrubs": [...]} in the formats of plan().
 static func plan_hedges(
 	grid: HexGrid,
 	surface: TerrainSurface,
@@ -886,83 +912,4 @@ static func plan_hedges(
 	within := Rect2(),
 	real_hedges := true
 ) -> Dictionary:
-	var trees: Array[Dictionary] = []
-	var shrubs: Array[Dictionary] = []
-	if parcels == null:
-		return {"trees": trees, "edge_shrubs": shrubs}
-	var scale_m := MapScale.metres_per_unit
-	var size_m := Vector2(parcels.size_px()) * parcels.metres_per_pixel
-	var area := Rect2(parcels.origin_m, size_m)
-	var limited := within.has_area()
-	if limited:
-		var within_m := Rect2(within.position * scale_m, within.size * scale_m)
-		if not area.intersects(within_m):
-			return {"trees": trees, "edge_shrubs": shrubs}
-		area = area.intersection(within_m)
-	var first := Vector2i((area.position / FieldParcels.BLOCK_M).floor())
-	var last := Vector2i((area.end / FieldParcels.BLOCK_M).floor())
-	for bx in range(first.x, last.x + 1):
-		for bz in range(first.y, last.y + 1):
-			for parcel: Dictionary in FieldParcels.parcels_of_block(bx, bz):
-				var key: int = parcel["key"]
-				var rect: Rect2 = parcel["rect"]
-				if (
-					not rect.intersects(area)
-					or FieldParcels.unit_hash(key, 11, 0, 0) >= HEDGE_CHANCE
-				):
-					continue
-				var along_x: bool = parcel["along_x"]
-				var v0 := rect.position.x if along_x else rect.position.y
-				var v1 := rect.end.x if along_x else rect.end.y
-				var line := (
-					(rect.position.y if along_x else rect.position.x) + 0.5 * FieldParcels.BALK_M
-				)
-				var steps := floori((v1 - v0) / HEDGE_STEP_M)
-				for i in steps:
-					var h1 := FieldParcels.unit_hash(key, 12, i, 1)
-					var h2 := FieldParcels.unit_hash(key, 12, i, 2)
-					var h3 := FieldParcels.unit_hash(key, 12, i, 3)
-					var h4 := FieldParcels.unit_hash(key, 12, i, 4)
-					if h3 < HEDGE_GAP_CHANCE:
-						continue
-					var along := v0 + (i + 0.3 + 0.4 * h1) * HEDGE_STEP_M
-					var across := line + (h2 - 0.5) * 0.6 * FieldParcels.BALK_M
-					var x_m := along if along_x else across
-					var z_m := across if along_x else along
-					if (
-						parcels.kind_at_metres(x_m, z_m) != FieldParcels.Kind.BALK
-						or parcels.is_real_at_metres(x_m, z_m)
-					):
-						# Only a strip's balk (a real parcel's hedge balk is TASK-199's).
-						continue
-					var x := x_m / scale_m
-					var z := z_m / scale_m
-					if limited and not in_rect(Vector3(x, 0.0, z), within):
-						continue
-					var y := surface.ground_height(x, z)
-					if y < MIN_TREE_GROUND:
-						continue
-					var is_tree := h4 < HEDGE_TREE_CHANCE
-					var s := (0.5 + 0.4 * h1) if is_tree else (0.8 + 0.5 * h2)
-					var tree := {
-						"position": Vector3(x, y - TREE_SINK, z),
-						"scale": s,
-						"height_scale": s * (0.9 + h2 * 0.3),
-						"yaw": h1 * 6.0,
-						"conifer": false,
-						"k": h4,
-					}
-					if is_tree:
-						trees.append(tree)
-					else:
-						tree["species"] = SHRUB
-						shrubs.append(tree)
-	if real_hedges:
-		_plan_parcel_hedges(surface, parcels, area, within, trees, shrubs)
-	if FeatureRibbonPlanner.has_features(grid):
-		var kept_trees: Array[Dictionary] = []
-		kept_trees.assign(FeatureRibbonPlanner.without_ribbons(grid, trees))
-		var kept_shrubs: Array[Dictionary] = []
-		kept_shrubs.assign(FeatureRibbonPlanner.without_ribbons(grid, shrubs))
-		return {"trees": kept_trees, "edge_shrubs": kept_shrubs}
-	return {"trees": trees, "edge_shrubs": shrubs}
+	return HedgePlanner.plan(grid, surface, parcels, within, real_hedges)

@@ -19,6 +19,11 @@ extends RefCounted
 ## - the riparian belt along real water (VegetationMasks RIPARIAN_* codes, RiparianBelt): three
 ##   zones from the water outwards, a willow-and-reed zone, an alder-and-willow zone and a
 ##   hazel-scrub-and-alder zone.
+## - the ground cover (TASK-275k; until then planned per hex by ScatterPlanner): a cell without a
+##   shrub – also deep inside the forest (FOREST_FLOOR) – holds a low bush of COVER_HEIGHT_MIN_M to
+##   COVER_HEIGHT_MAX_M with the chance of ScatterPlanner's density, COVER_DRAWS per hex bounding
+##   box on the forest (the blurred stand at least FRONT_BELOW), COVER_OPEN_KEEP of that on open
+##   land.
 ##
 ## No random number generator, no GameState.rng: the same cell gives the same shrub in any order
 ## and at any MapScale (heights and the grid are metres). Cosmetic only.
@@ -38,8 +43,12 @@ enum Habitat {
 	RIPARIAN_MID,
 	RIPARIAN_NEAR,
 	## Alder carr (TASK-223k): flat, wet land within 30 m of a lake (ShoreField.is_carr).
-	RIPARIAN_CARR
+	RIPARIAN_CARR,
 }
+
+## ground_at's code deep inside the forest (TASK-275k; no Habitat, habitat_at gives NONE there): no
+## shrub, only the ground cover.
+const FOREST_FLOOR := 11
 
 const KIND_COUNT := 6
 const HABITAT_COUNT := 11
@@ -60,6 +69,15 @@ const PART_PHASE := 7
 ## The impostors' size floor roll (TASK-253b, SpeckLook.size_floor: a shrub too small to show far
 ## away grows to the floor and stays when this roll is under the keep share).
 const PART_SPECK := 8
+## The ground cover's roll (TASK-275k).
+const PART_COVER := 9
+## Ground cover (TASK-275k): ScatterPlanner's candidates per hex bounding box (sqrt(3) x 2 world
+## units) on the forest, the share of them kept on open land, the height range (metres: the
+## undergrowth model's 0.8 m x the old scale range).
+const COVER_DRAWS := 13.0
+const COVER_OPEN_KEEP := 0.3
+const COVER_HEIGHT_MIN_M := 0.5
+const COVER_HEIGHT_MAX_M := 1.2
 const JITTER := 0.8
 ## Groups (TASK-246): a second, finer value noise (wavelength = CLUMP_WAVELENGTH_SHARE x the scrub
 ## noise, ~12 m) gathers the open-land shrubs (heath, meadow, field and forest edge) into small
@@ -175,6 +193,8 @@ const VALUE_MAX := 1.1
 ## Grid spacing (world units).
 var spacing := 1.0
 var masks: VegetationMasks
+## The chance of a cell to hold ground cover on the forest (x) and on open land (y).
+var cover_chance := Vector2.ZERO
 
 var _lattice := Callable()
 var _seed := 0
@@ -207,6 +227,7 @@ func _init(
 	_noise_wavelength = MapScale.to_units(NOISE_WAVELENGTH_M)
 	_strip = MapScale.to_units(PARCEL_STRIP_M)
 	_near_chunk = near_chunk
+	cover_chance = cover_chance_of(spacing)
 	if parcels != null:
 		_parcel_bytes = parcels.image.get_data()
 		_parcel_size = parcels.size_px()
@@ -240,8 +261,23 @@ func plan_rect(rect: Rect2) -> Array[Dictionary]:
 	return result
 
 
-## The habitat at world point `p` (Habitat.NONE where nothing may stand).
+## The ground cover's chance per cell of `cell_spacing` world units on the forest (x) and on open
+## land (y): COVER_DRAWS per hex bounding box.
+static func cover_chance_of(cell_spacing: float) -> Vector2:
+	var forest := COVER_DRAWS * cell_spacing * cell_spacing / (Hex.SQRT3 * 2.0)
+	return Vector2(forest, forest * COVER_OPEN_KEEP)
+
+
+## The habitat of the shrubs at world point `p` (Habitat.NONE where nothing may stand, deep inside
+## the forest too).
 func habitat_at(p: Vector2) -> Habitat:
+	var ground := ground_at(p)
+	return Habitat.NONE if ground == FOREST_FLOOR else ground as Habitat
+
+
+## The habitat at world point `p` as the ground cover sees it: habitat_at, but FOREST_FLOOR deep
+## inside the forest.
+func ground_at(p: Vector2) -> int:
 	var code := masks.habitat_at(p.x, p.y)
 	if code == VegetationMasks.Habitat.KEEP_OFF:
 		return Habitat.NONE
@@ -250,7 +286,7 @@ func habitat_at(p: Vector2) -> Habitat:
 		return Habitat.NONE
 	var forest := masks.forest_at(p.x, p.y)
 	if forest >= EDGE_TO:
-		return Habitat.NONE
+		return FOREST_FLOOR
 	if forest >= EDGE_FROM:
 		return Habitat.FOREST_EDGE
 	# The open marsh round a mouth (BANK, TASK-229) carries reeds, not carr.
@@ -353,31 +389,43 @@ func _clump_density(p: Vector2) -> float:
 
 
 ## The shrub of a grid cell, {} when it holds none: {cell, position (world, y: lattice height),
-## habitat, kind, height_m, width_m, height, width (world units), yaw, source (TreeMeshes
-## species), variant, hue, value, phase}. Thread-safe.
+## habitat, kind, cover (ground cover, TASK-275k), height_m, width_m, height, width (world units),
+## yaw, source (TreeMeshes species), variant, hue, value, phase}. Thread-safe.
 func cell_shrub(cell: Vector2i) -> Dictionary:
 	var p := point(cell)
 	if not masks.area.has_point(p):
 		return {}
-	var habitat := habitat_at(p)
-	if habitat == Habitat.NONE:
+	var ground := ground_at(p)
+	if ground == Habitat.NONE:
 		return {}
+	var habitat := Habitat.NONE if ground == FOREST_FLOOR else ground as Habitat
 	var h := VegetationHash.cell_hash(_seed, cell, VALUE_SALT)
-	if VegetationHash.unit(h, PART_CHANCE) >= chance(habitat, p):
-		return {}
+	var cover := false
+	if ground == FOREST_FLOOR or VegetationHash.unit(h, PART_CHANCE) >= chance(habitat, p):
+		# No shrub: the ground cover's own roll (TASK-275k).
+		var forest := masks.forest_at(p.x, p.y) >= FRONT_BELOW
+		if VegetationHash.unit(h, PART_COVER) >= (cover_chance.x if forest else cover_chance.y):
+			return {}
+		cover = true
 	# Off the buildings (TASK-195b): before the lattice and the shape.
 	if BuildingMask.blocks(p.x, p.y):
 		return {}
 	var y: float = _lattice.call(p.x, p.y)
 	if y < ScatterPlanner.MIN_TREE_GROUND:
 		return {}
-	var kind := pick_kind(habitat, VegetationHash.unit(h, PART_KIND))
-	var range_m: Vector2 = KIND_HEIGHT_M[kind]
-	var grown := (
-		pow(VegetationHash.unit(h, PART_HEIGHT), HEIGHT_SKEW)
-		* lerpf(CLUMP_SIZE_MIN, CLUMP_SIZE_MAX, clump_noise(p))
-	)
-	var height_m := lerpf(range_m.x, range_m.y, clampf(grown, 0.0, 1.0))
+	var kind := Kind.LOW_BUSH if cover else pick_kind(habitat, VegetationHash.unit(h, PART_KIND))
+	var height_m := 0.0
+	if cover:
+		height_m = lerpf(
+			COVER_HEIGHT_MIN_M, COVER_HEIGHT_MAX_M, VegetationHash.unit(h, PART_HEIGHT)
+		)
+	else:
+		var range_m: Vector2 = KIND_HEIGHT_M[kind]
+		var grown := (
+			pow(VegetationHash.unit(h, PART_HEIGHT), HEIGHT_SKEW)
+			* lerpf(CLUMP_SIZE_MIN, CLUMP_SIZE_MAX, clump_noise(p))
+		)
+		height_m = lerpf(range_m.x, range_m.y, clampf(grown, 0.0, 1.0))
 	var width_m := (
 		height_m
 		* KIND_WIDTH_SHARE[kind]
@@ -388,6 +436,7 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 		"position": Vector3(p.x, y, p.y),
 		"habitat": habitat,
 		"kind": kind,
+		"cover": cover,
 		"height_m": height_m,
 		"width_m": width_m,
 		"height": MapScale.to_units(height_m),
@@ -447,6 +496,7 @@ func bind(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"near_chunk", _near_chunk)
 	material.set_shader_parameter(&"min_ground", ScatterPlanner.MIN_TREE_GROUND)
 	material.set_shader_parameter(&"metres_per_unit", MapScale.metres_per_unit)
+	material.set_shader_parameter(&"cover_chance", cover_chance)
 	var chances := PackedFloat32Array(HABITAT_CHANCE)
 	material.set_shader_parameter(&"habitat_chance", chances)
 	var shares := PackedVector4Array()

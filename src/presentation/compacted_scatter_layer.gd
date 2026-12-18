@@ -65,6 +65,9 @@ const TEXTURE_BINDING := 4
 ## source: scatter_compute.gdshaderinc declares them, building_mask.gdshaderinc reads them.
 const MASK_BINDING := 16
 
+## Half size (world units) of the warm-up nodes' bounds: bigger than any map.
+const WARM_UP_BOUNDS := 10000.0
+
 ## Name of the nodes: "<prefix>_<model name>".
 var name_prefix := "Scatter"
 var cast_shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -78,6 +81,8 @@ var inspect := Callable()
 
 var _shader_path := ""
 var _nodes: Array[MultiMeshInstance3D] = []
+## add_warm_up's nodes, until end_warm_up.
+var _warm: Array[MultiMeshInstance3D] = []
 var _multimeshes: Array[MultiMesh] = []
 var _capacity := PackedInt32Array()
 var _first := PackedInt32Array()
@@ -226,6 +231,40 @@ func add_source(shader_path: String, block_bytes: int, textures_of: Callable) ->
 
 func source_count() -> int:
 	return _sources.size()
+
+
+## One collapsed item (a zero basis: nothing is drawn) per model under `parent`, always in view and
+## casting shadows, so every model's pipelines compile while the battle loads (behind the loading
+## screen), not when the camera first comes close (TASK-275k; GpuGrassField's warm-up). Freed by
+## end_warm_up (RealScaleVegetation after WARM_UP_FRAMES drawn frames) or free_all. Needs the
+## GPU side.
+func add_warm_up(parent: Node3D) -> void:
+	if not _gpu:
+		return
+	for node in _nodes:
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_custom_data = true
+		multi.mesh = node.multimesh.mesh
+		multi.instance_count = 1
+		multi.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		var warm := MultiMeshInstance3D.new()
+		warm.name = "%sWarmUp_%d" % [name_prefix, _warm.size()]
+		warm.multimesh = multi
+		warm.material_override = node.material_override
+		warm.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
+		warm.cast_shadow = cast_shadow
+		warm.layers = layers
+		parent.add_child(warm)
+		_warm.append(warm)
+
+
+## Frees add_warm_up's nodes.
+func end_warm_up() -> void:
+	for node in _warm:
+		if is_instance_valid(node):
+			node.queue_free()
+	_warm.clear()
 
 
 ## Whether the GPU draws the layer (else the owner's fallback).
@@ -654,6 +693,7 @@ func _dummy() -> ImageTexture:
 ## (a new generation) and the nodes, which own the MultiMesh buffers the passes copy into, are
 ## freed only after the render thread released the layer.
 func free_all() -> void:
+	end_warm_up()
 	_generation += 1
 	var nodes: Array[MultiMeshInstance3D] = []
 	for node in _nodes:

@@ -217,6 +217,8 @@ func setup(
 	_layer.verify = _verify
 	_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_layer.setup(parent, SHADER_PATH, models, PARAMS_BYTES, _textures)
+	# Every model's pipelines compile behind the loading screen (end_warm_up after it, TASK-275k).
+	_layer.add_warm_up(parent)
 
 
 func _extra(list: int) -> int:
@@ -455,6 +457,12 @@ func _dummy(format: Image.Format) -> ImageTexture:
 	var texture := ImageTexture.create_from_image(Image.create(1, 1, false, format))
 	_dummy_textures.append(texture)
 	return texture
+
+
+## Frees the warm-up nodes (the loading screen's warm-up frames are over).
+func end_warm_up() -> void:
+	if _layer != null:
+		_layer.end_warm_up()
 
 
 ## Frees the nodes and the GPU resources.

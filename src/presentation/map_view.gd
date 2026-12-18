@@ -195,6 +195,7 @@ func _ready() -> void:
 	add_child(_vegetation.crops)
 	add_child(_vegetation.shrubs)
 	add_child(_vegetation.lines)
+	add_child(_vegetation.areas)
 	for overlay in [
 		_reach_line,
 		_dim,
@@ -415,7 +416,6 @@ func build(grid: HexGrid) -> void:
 		_foliage.tree_features = tree_features
 		for parent in _foliage.parents():
 			_tiles_root.add_child(parent)
-		_chunks.register(_foliage.scatter_layer())
 		_chunks.register(_foliage.tree_layer())
 	if _foliage != null:
 		# Real scale (TASK-135): the map trees on the drawn near surface, the dense forest.
@@ -437,6 +437,9 @@ func build(grid: HexGrid) -> void:
 			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)
 		LoadTimeline.done("forest")
+		# The GPU area trees (TASK-275k) draw the open-land, forest and young edge trees; without
+		# their compute pass the foliage plan keeps them (set before the first chunk plan).
+		_foliage.gpu_area_trees = _vegetation.areas.gpu()
 		if shell != null:
 			SatelliteColour.apply(shell.mesh.surface_get_material(0) as ShaderMaterial, satellite)
 			_tiles_root.add_child(shell)

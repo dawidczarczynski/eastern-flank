@@ -20,6 +20,9 @@ const LAYER_ON := 2.0
 ## the camera moved or turned, and at least every this many frames (the drawn near heights fill in
 ## while the camera stands).
 const COMPACTED_REFRESH_FRAMES := 15
+## Drawn frames the warm-up nodes stay (TASK-275k): their pipelines compile on the first one; the
+## rest covers the loading screen's frames, so no MapView.build caller keeps them.
+const WARM_UP_FRAMES := 60
 
 var forest := ForestField.new()
 ## GPU-placed shrubs (TASK-217a, ADR 0033): two instant layers on the camera manager.
@@ -32,6 +35,9 @@ var crops := CropPlantField.new()
 ## GPU-placed tree lines and hedgerows (TASK-253b, ADR 0041): impostors of every line slot, the
 ## full trees through the forest's compute pass.
 var lines := TreeLineField.new()
+## GPU-placed scattered trees (TASK-275k): the open-land, forest and young edge trees (impostors of
+## their own, the full trees through the forest's compute pass).
+var areas := AreaTreeField.new()
 ## The tree lines of the map (build_lines, before build_forest; null: none).
 var tree_lines: TreeLines
 var chunks := ChunkManager.new()
@@ -59,6 +65,8 @@ var _shrub_base: WorkerJob
 var _shrub_masks: WorkerJob
 var _shore: WorkerJob
 var _warm_lattice: TerrainLattice
+## Drawn frames left before the warm-up nodes go (_on_frame_drawn; 0: none counting).
+var _warm_frames_left := 0
 ## GraphicsQuality features of the build (the shrubs' range).
 var _quality: Dictionary = {}
 ## The view the compacted layers' last pass ran for (set_view) and the frames since.
@@ -76,12 +84,14 @@ func _init() -> void:
 	crops.name = "Crops"
 	shrubs.name = "Shrubs"
 	lines.name = "TreeLines"
+	areas.name = "AreaTrees"
 
 
 ## A new build: a fresh camera manager (same rings and threading as `main`); nothing is active
 ## until build_forest / build_grass.
 func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) -> void:
 	wait()
+	end_warm_up()
 	_quality = quality
 	chunks.reset()
 	chunks = ChunkManager.new(ChunkRings.load_default(), low_quality)
@@ -99,6 +109,7 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	crops.clear()
 	shrubs.clear()
 	lines.clear()
+	areas.clear()
 	tree_lines = null
 	_shrubs_on = false
 	_grass_on = false
@@ -237,8 +248,9 @@ func build_forest(
 	var area := forest_rect if forest_rect.has_area() else rect
 	# The tree band (TASK-204): the mask over the band (null without the worker job: made here).
 	var area_stand: Image = made.get("band")
-	forest.line_capacity = (
-		TreeLineField.capacities(tree_lines) if tree_lines != null else PackedInt32Array()
+	forest.line_capacity = _sum_capacities(
+		TreeLineField.capacities(tree_lines) if tree_lines != null else PackedInt32Array(),
+		AreaTreeField.capacities()
 	)
 	forest.setup(grid, seed_value, area, lattice, parcels, look, area_stand, ground)
 	forest.use_near_heights(_near_window(lattice))
@@ -249,6 +261,13 @@ func build_forest(
 	build_shrubs(
 		grid, lattice, seed_value, rect, parcels, look.cover if look != null else null, _quality
 	)
+	# The scattered trees (TASK-275k) over the shrubs' masks, as far as the old trees layer reached.
+	areas.damage = damage
+	areas.setup(
+		shrubs, forest, seed_value, parcels, ChunkRings.load_default().build_radius(&"trees")
+	)
+	areas.use_near_heights(_near_window(lattice))
+	_start_warm_up()
 	var arrays: Variant = _shell_arrays.result() if _shell_arrays != null else null
 	var shell := ForestShell.build(
 		grid, rect, lattice.mesh_height_at, look, arrays if arrays is Array else null
@@ -261,6 +280,15 @@ func build_forest(
 	if shell != null:
 		forest.bind_shell(shell.mesh.surface_get_material(0) as ShaderMaterial)
 	return shell
+
+
+## The element-wise sum of two list capacity arrays (the longer one's length).
+static func _sum_capacities(a: PackedInt32Array, b: PackedInt32Array) -> PackedInt32Array:
+	var result := a.duplicate() if a.size() >= b.size() else b.duplicate()
+	var other := b if a.size() >= b.size() else a
+	for i in other.size():
+		result[i] += other[i]
+	return result
 
 
 ## Cuts the tree lines of the map once (TreeLines.build over `lattice`'s rect, on the worker
@@ -394,6 +422,7 @@ func set_view(camera: Camera3D, size: Vector2) -> void:
 		)
 		forest.set_full_range(view_distance)
 		lines.sync_cap()
+		areas.sync_cap()
 		if _grass_on:
 			grass.set_view_distance(view_distance)
 		var moved := camera.global_transform != _view_transform
@@ -411,6 +440,7 @@ func _update_compacted() -> void:
 		return
 	forest.update_full(camera_position, _view_planes, _toward_sun)
 	lines.update(camera_position, _view_planes, _toward_sun)
+	areas.update(camera_position, _view_planes, _toward_sun)
 	if _shrubs_on:
 		shrubs.update_compacted(camera_position, _view_planes, _toward_sun)
 	if _grass_on:
@@ -506,6 +536,34 @@ func is_settled() -> bool:
 	return camera_position == Vector3.INF or chunks.is_settled()
 
 
+## The warm-up is over: frees the full trees' and the area trees' warm-up nodes (their pipelines
+## compiled behind the loading screen, TASK-275k). Called by _on_frame_drawn after
+## WARM_UP_FRAMES drawn frames, whoever built the map.
+func end_warm_up() -> void:
+	if RenderingServer.frame_post_draw.is_connected(_on_frame_drawn):
+		RenderingServer.frame_post_draw.disconnect(_on_frame_drawn)
+	_warm_frames_left = 0
+	var full := forest.full_trees_field()
+	if full != null:
+		full.end_warm_up()
+	areas.end_warm_up()
+
+
+## Starts counting the drawn frames of the warm-up (build_forest, after the warm-up nodes exist).
+func _start_warm_up() -> void:
+	_warm_frames_left = WARM_UP_FRAMES
+	if not RenderingServer.frame_post_draw.is_connected(_on_frame_drawn):
+		RenderingServer.frame_post_draw.connect(_on_frame_drawn)
+
+
+## RenderingServer.frame_post_draw (drawn frames count even where the scene does not process,
+## e.g. screenshot runs): ends the warm-up after WARM_UP_FRAMES.
+func _on_frame_drawn() -> void:
+	_warm_frames_left -= 1
+	if _warm_frames_left <= 0:
+		end_warm_up()
+
+
 ## The damage field (TASK-238) the layers read: the spatial shaders through its globals, the
 ## compute passes (compacted shrubs, full trees) through their blocks and a texture binding, the
 ## CPU references (the forest's full trees, the near heights) through its reference. Set before
@@ -515,6 +573,7 @@ func set_damage(field: DamageField) -> void:
 	forest.damage = field
 	shrubs.damage = field
 	lines.damage = field
+	areas.damage = field
 	if _near_heights != null:
 		_near_heights.damage = field
 

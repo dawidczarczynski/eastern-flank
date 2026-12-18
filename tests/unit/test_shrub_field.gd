@@ -176,6 +176,6 @@ func test_the_cpu_shrub_sources_plan_nothing() -> void:
 	for node in foliage.scatter_nodes():
 		assert_false(node.name.begins_with("Bushes"), "%s: no CPU bush node" % node.name)
 	for chunk: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
-		var plan := foliage._plan_source(chunk)
-		for key in FoliageChunks.SHRUB_KEYS:
-			assert_eq((plan.get(key, []) as Array).size(), 0, "no CPU-planned %s" % key)
+		var generated: Dictionary = foliage._plan_source(chunk)["stats"]["generated"]
+		for key: String in ["bushes", "edge_shrubs", "meadow_scrub", "ground_cover"]:
+			assert_eq(int(generated.get(key, 0)), 0, "no CPU-planned %s" % key)

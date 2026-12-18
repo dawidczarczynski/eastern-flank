@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cs14ngpestit3"
+path="res://.godot/imported/area_tree_cells.glsl-d57327f2b00ae9836840a80214013a41.res"
+
+[deps]
+
+source_file="res://assets/shaders/area_tree_cells.glsl"
+dest_files=["res://.godot/imported/area_tree_cells.glsl-d57327f2b00ae9836840a80214013a41.res"]
+
+[params]
+

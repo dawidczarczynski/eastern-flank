@@ -1,6 +1,6 @@
 # TASK-275k: Terrain load time (3a/n) – open-land trees, young edge trees and forest ground cover placed on the GPU by area
 
-- **Status**: ready
+- **Status**: to playtest
 - **Layers**: presentation (`FoliageChunks`, `ScatterPlanner`, `TreeField`, `BurntGround`, GPU field next to `ForestFill` / `ShrubField`), shaders
 - **Depends on**: TASK-275j (done) (soft: TASK-275b)
 - **Sections**: docs/GPU_SCATTER_PATTERNS.md (§1-§9, read before building the layer); ARCHITECTURE "Chunked world", "Terrain rendering"; TASK-275j Implementation notes §2-§4
@@ -62,4 +62,57 @@ None (load time only; the look stays in character).
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**1. Upper bound** (throwaway switch skipping the `scatter` + `trees` layers, not committed; RX 580 / i5-2500K, "scene built", median of 3 `tools/load_time.sh` runs): 47:45 base 58.70 s, skipped 47.99 s → **-10.7 s**; town 36.04 → 28.79 s → **-7.3 s**; Vilnius 64:17 124.4 s (one base run; the base Vilnius run spends ~12 min after the build planning foliage, the other two were stopped) → 92.81 s → **-31.6 s**. All above half of the 275j values: proceeded.
+
+**2. What changed**
+- `AreaTreeRules` (src/presentation/area_tree_rules.gd, reference) / `area_trees.gdshaderinc` (twin): ScatterPlanner's former `trees` (on the forest and the odd open-land tree) and `young_trees` (forest outline) as one candidate per cell of a jittered grid (spacing sqrt(2√3/72) ≈ 0.219 units ≈ 32 m: 40 tree + 32 edge candidates per hex box, as the CPU draws), forest = blurred stand ≥ 128, open-land keep 4/30 × 0.5, no tree within 0.3 units of a hex centre, young trees with share 0.25 where the stand test differs 0.12 units away (a keep-off neighbour counts as forest: no outline along the ribbons cut through a stand), none on keep-off texels, crop / meadow parcels, buildings (`building_blocked`) or below the shore; conifer by height, species by LookPreset shares, size / height / yaw / colour as TreeSpecies.
+- `AreaTreeField` (src/presentation/area_tree_field.gd, `RealScaleVegetation.areas`): `area_tree_cells.glsl` runs as a **source of the forest's full-tree pass** (`ForestFullTrees.add_source`, ADR 0041: same 15 + 5 lists, models, lite lists and hand-over; capacities grow by `AreaTreeField.capacities()`) and as its **own CompactedScatterLayer of impostor quads** (`AreaTreeImpostors_all`, `tree_line_impostor.gdshader`, the tree lines' look) from each tree's point of the band around the forest's `full_cap` (one shared expression) to its far end (canopy-shell start on the forest, vanish range elsewhere, at most the old `trees` ring). Damage field read in both passes (burnt / removed per tree).
+- Forest ground cover: a `ShrubRules` cover roll (`PART_COVER`, `cover_chance` = 13 draws per hex box on the forest side, 0.3 of that elsewhere, low bush 0.5-1.2 m); deep in the forest the new ground code `ShrubRules.FOREST_FLOOR` (not a Habitat: `habitat_at` and the grass still see NONE). `cover_chance` added to every block from `ShrubField.RULES_FIELDS` (shrub, crop, crop far, grass far passes).
+- `FoliageChunks`: one layer (`trees`), one plan job per chunk, no shared cache / `OS.delay_usec` wait / `_drop_shrubs`; the plan asks `ScatterPlanner` only for `rocks` (with the GPU field) or `rocks`, `trees`, `young_trees` (no RenderingDevice: the CPU fallback). `ScatterPlanner.plan` / `plan_rect` take `kinds` (unrequested kinds skip their candidates but draw their numbers, so the rest is unchanged) and fill `stats` (generated per key, filter calls). The hedge planning moved to `HedgePlanner` (ScatterPlanner was over gdlint's 1000 lines; `ScatterPlanner.plan_hedges` delegates). `tests/unit/test_foliage_source_once.gd` removed (its cache is gone).
+- `tools/perf_profile.gd`: row `area tree impostors`.
+- No ADR: the field reuses ADR 0041 (extra source) and ADR 0033 / 0036 machinery; ARCHITECTURE "Chunked world" and the real-scale vegetation paragraph updated.
+
+**3. Counts** (instrumented throwaway runs on the terrain viewer, 24 × 24 unit window at the centre of the cut; CPU plan before → reference after; fixed in `test_area_trees.gd` REFERENCE_COUNTS):
+
+| hex | forest | open | young | ground cover |
+|---|---|---|---|---|
+| 47:45 | 1310 → 1338 | 83 → 79 | 87 → 78 | 663 → 560 |
+| town | 822 → 844 | 182 → 169 | 37 → 48 | 603 → 537 |
+| 64:17 | 564 → 493 | 17 → 32 | 40 → 31 | 366 → 178 |
+| sum | -0.8 % | -0.7 % | -4.3 % | **-21.9 %** |
+
+Species shares per kind and hex within 5 pp (largest: 47:45 forest birch +3.5 pp). Rocks left in the CPU plan: 20 at 47:45 (85 chunks), 0 town, 15 Vilnius. Checker fixture test (no roads): forest 2972 → 2905, open 1536 → 1533, young 386 → 352. **Deviation:** the per-hex open / young counts are a few dozen trees per window (too few for ±10 % per hex; the test checks the sum over the three hexes, as the task's assumption says "averaged"); the **ground cover is 22 % lower** in sum (Vilnius -51 %): built-up land, roads' clearance and water are keep-off in the vegetation masks and get no ground cover (the CPU plan put undergrowth on URBAN land cover and filtered buildings only). The test accepts >= 75 % kept (`COVER_KEPT_MIN`). If the human wants yard undergrowth back, it needs an urban code in the habitat mask.
+
+**4. Load** (median of 3 `tools/load_time.sh` runs, "scene built"; targets 52.4 / 32.6 / 106.4 s):
+- 47:45: first series 48.69 / 53.33 / 53.18 → 53.18 s; second series 58.36 / 49.00 / 49.05 → **49.05 s** (runs ≥ 53 s show +3-4 s in `map_build` and a 3.8-6.2 s `terrain_macro` – outside load on the machine; the clean runs are 48.7-49.1 s; median of all six 51.1 s). Base 58.70 s.
+- town: 30.69 / 30.42 / 30.24 → **30.42 s** (base 36.04 s).
+- Vilnius 64:17: 95.83 / 94.27 / 132.15 → **95.83 s** (base 124.4 s).
+- `plan scatter`: gone (layer removed). `plan trees` (worker ms): 47:45 3348-3808 (275j 26 945 → 13 %), town 2 699 (16 015 → 17 %), Vilnius 5 890 (66 5xx → 9 %).
+
+**5. Frame suite** (`tools/perf.sh --suite`, RX 580, HIGH/fsr2_quality, 1920x1061, warm):
+- First `--compare` run: every view faster with fewer draws, but `mid` +6 compiles (the area trees bring full-tree models into the forest's lists that the dense fill near `mid` had not drawn). Fix: `CompactedScatterLayer.add_warm_up` – one collapsed item per model (forest full trees, area tree impostors), in view and casting shadows, so the pipelines compile behind the loading screen; `RealScaleVegetation` frees them itself after `WARM_UP_FRAMES` (60) drawn frames (`RenderingServer.frame_post_draw`), so every `MapView.build` caller (battle, arena, large-map bench) gets rid of them. Town compiles 32 → 25.
+- The next runs exited 3 on one-frame hitches only, on a different view each run (`village` 19.1 vs 13.5 ms; ~85 ms spikes on `mid` / `town` in another), avg / draws / compiles always better or equal. **Accepted by the human on 2026-12-18 as hitch noise (as TASK-275b).**
+- After the review fixes: `--compare` exited 0 (all views better: avg -0.02 to -1.24 ms, draws -1 to -17 %, compiles equal or fewer); then `--record` (rows below, the recorded run, commit 5d2e192+dirty).
+
+| group | view | avg ms | max ms | GPU ms | CPU ms | draws | k tris | hitch ms | hitches | compiles |
+|---|---|---|---|---|---|---|---|---|---|---|
+| suwalki | start | 9.55 | 9.93 | 9.00 | 1.34 | 473 | 1221 | 10.39 | 0 | 0 |
+| suwalki | overview | 8.33 | 8.60 | 7.78 | 1.29 | 442 | 578 | 8.60 | 0 | 2 |
+| suwalki | mid | 12.61 | 13.27 | 12.06 | 1.60 | 656 | 1974 | 13.36 | 0 | 25 |
+| suwalki | shore | 11.77 | 12.18 | 11.29 | 1.60 | 636 | 2020 | 12.26 | 0 | 0 |
+| suwalki | in_forest | 12.97 | 13.52 | 12.28 | 1.40 | 550 | 3445 | 13.53 | 0 | 0 |
+| suwalki | crop_field | 12.56 | 17.70 | 11.83 | 1.37 | 479 | 1441 | 17.70 | 0 | 0 |
+| suwalki | village | 11.33 | 13.85 | 10.55 | 1.27 | 453 | 1338 | 13.85 | 0 | 0 |
+| suwalki | first_fight | 13.04 | 15.80 | 12.27 | 1.49 | 585 | 1687 | 17.13 | 0 | 8 |
+| suwalki | stress | 14.94 | 15.37 | 14.20 | 2.01 | 778 | 2986 | 86.28 | 1 | 2 |
+| suwalki_town | town | 9.70 | 10.30 | 9.08 | 1.60 | 589 | 2357 | 10.30 | 0 | 25 |
+
+**Accepted deviations (human, 2026-12-18):** the ground cover is 22 % below the CPU plan (no undergrowth on built-up land, road clearance or water); the frame-suite hitch noise above. **The 47:45 load target is met by the second series (median 49.05 s); the first series (53.18 s) was disturbed by outside load** (+3-4 s in `map_build`, a slow `terrain_macro`).
+
+**Review follow-up:** both passes take the hand-over distance from one per-frame value (`AreaTreeField.sync_cap`, the forest's full range); `in_impostor_band` is the impostor pass's reference and the hand-over test checks both passes' shader text and that every tree of the checker map is drawn by exactly one pass around three ranges; the unused `scatter` ring left `data/visuals/chunk_rings.tres`.
+
+**Other deviations:** the burn criterion names a `MAX_BURNS` array that no longer exists (the DamageField replaced it): the test stamps a BURNT circle into a `DamageField` and checks the trees (`AreaTreeField.damage_state`, what the compute pass's `damage_item_at` reads) and the ground cover. The "reference and shader agree on 100 fixed cells" criterion cannot run headless (no RenderingDevice): the 100 cells are checked on the reference (keep-off and buildings empty them), the twin by its constants, formulas and block text, and the compute shader compiles in a test.
+
+**6. Before / after** (left before, right after; `SCREENSHOT_FREEZE_CLOUDS=1 SCREENSHOT_FREEZE_WIND=1`): `.screenshots/compare/275k_{start,in_forest,village,crop_field,shore,town}.png`. Same character: the odd field and forest-edge trees stand elsewhere, density and species mix as before; in_forest near-identical (the dense fill dominates). README shot refreshed (`docs/images/gameplay.png`, unchanged framing).
+
+**7. Checks:** `tools/check.sh --full` green (4112+ tests). New tests: `tests/unit/test_area_trees.gd` (16); updated `test_shrub_rules` (shrub densities exclude the ground cover), `test_shrub_field`, `test_map_view_chunks`, `test_vegetation_hash` (new shrub include constants); `test_foliage_source_once.gd` removed.

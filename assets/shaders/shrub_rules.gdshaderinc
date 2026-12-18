@@ -35,6 +35,10 @@ const int SHRUB_PART_HUE = 5;
 const int SHRUB_PART_VALUE = 6;
 const int SHRUB_PART_PHASE = 7;
 const int SHRUB_PART_SPECK = 8;
+// ShrubRules.PART_COVER / COVER_HEIGHT_M (TASK-275k: the ground cover).
+const int SHRUB_PART_COVER = 9;
+const float SHRUB_COVER_HEIGHT_MIN_M = 0.5;
+const float SHRUB_COVER_HEIGHT_MAX_M = 1.2;
 const float SHRUB_JITTER = 0.8;
 const int SHRUB_EDGE_FROM = 8;
 const int SHRUB_EDGE_TO = 247;
@@ -81,6 +85,7 @@ const int SHRUB_RIPARIAN_OUTER = 7;
 const int SHRUB_RIPARIAN_MID = 8;
 const int SHRUB_RIPARIAN_NEAR = 9;
 const int SHRUB_RIPARIAN_CARR = 10;
+const int SHRUB_FOREST_FLOOR = 11;
 // ShoreField (TASK-223k): the depth code range and the carr rule.
 const float SHORE_DEPTH_RANGE_M = 4.0;
 const float SHORE_CARR_ABOVE_M = 2.5;
@@ -97,6 +102,8 @@ uniform float parcel_strip;
 uniform float near_chunk;
 uniform float min_ground;
 uniform float metres_per_unit;
+// The ground cover's chance per cell on the forest (x) and on open land (y) (TASK-275k).
+uniform vec2 cover_chance;
 uniform float habitat_chance[11];
 uniform vec4 kind_shares[11];
 // The shares of the alder and the tall willow per habitat (ShrubRules.TREE_SHARES).
@@ -247,8 +254,8 @@ int shrub_crop(vec2 p) {
 	return kind == SHRUB_PARCEL_BALK ? SHRUB_CROP_BALK : SHRUB_CROP_FIELD;
 }
 
-// ShrubRules.habitat_at
-int shrub_habitat(vec2 p) {
+// ShrubRules.ground_at: shrub_habitat, but SHRUB_FOREST_FLOOR deep inside the forest.
+int shrub_ground(vec2 p) {
 	ivec2 t = shrub_texel(p);
 	if (t.x < 0) {
 		return SHRUB_NONE;
@@ -278,7 +285,7 @@ int shrub_habitat(vec2 p) {
 	}
 	int forest = int(round(texelFetch(forest_edge, t, 0).r * 255.0));
 	if (forest >= SHRUB_EDGE_TO) {
-		return SHRUB_NONE;
+		return SHRUB_FOREST_FLOOR;
 	}
 	if (forest >= SHRUB_EDGE_FROM) {
 		return SHRUB_FOREST_EDGE;
@@ -303,6 +310,12 @@ int shrub_habitat(vec2 p) {
 		return SHRUB_FIELD_EDGE;
 	}
 	return SHRUB_MEADOW;
+}
+
+// ShrubRules.habitat_at
+int shrub_habitat(vec2 p) {
+	int ground_habitat = shrub_ground(p);
+	return ground_habitat == SHRUB_FOREST_FLOOR ? SHRUB_NONE : ground_habitat;
 }
 
 // ShrubRules.clump_noise
@@ -392,13 +405,19 @@ bool shrub_at(
 	if (p.x < mask_area.x || p.y < mask_area.y || p.x >= mask_area.z || p.y >= mask_area.w) {
 		return false;
 	}
-	int kind_of_habitat = shrub_habitat(p);
+	int kind_of_habitat = shrub_ground(p);
 	if (kind_of_habitat == SHRUB_NONE) {
 		return false;
 	}
 	uint h = veg_cell_hash(shrub_seed, cell, SHRUB_VALUE_SALT);
-	if (veg_unit(h, SHRUB_PART_CHANCE) >= shrub_chance(kind_of_habitat, p)) {
-		return false;
+	bool cover = false;
+	if (kind_of_habitat == SHRUB_FOREST_FLOOR || veg_unit(h, SHRUB_PART_CHANCE) >= shrub_chance(kind_of_habitat, p)) {
+		// No shrub: the ground cover's own roll (TASK-275k).
+		int forest = int(round(texelFetch(forest_edge, shrub_texel(p), 0).r * 255.0));
+		if (veg_unit(h, SHRUB_PART_COVER) >= (forest >= SHRUB_FRONT_BELOW ? cover_chance.x : cover_chance.y)) {
+			return false;
+		}
+		cover = true;
 	}
 	// Off the buildings (TASK-195b): before the lattice and the shape.
 	if (building_blocked(p)) {
@@ -408,11 +427,16 @@ bool shrub_at(
 	if (ground < min_ground) {
 		return false;
 	}
-	kind = shrub_pick_kind(kind_of_habitat, veg_unit(h, SHRUB_PART_KIND));
-	vec2 range = kind_heights[kind];
-	float grown = pow(veg_unit(h, SHRUB_PART_HEIGHT), SHRUB_HEIGHT_SKEW)
-		* mix(SHRUB_CLUMP_SIZE_MIN, SHRUB_CLUMP_SIZE_MAX, shrub_clump_noise(p));
-	height = mix(range.x, range.y, clamp(grown, 0.0, 1.0));
+	if (cover) {
+		kind = 0;
+		height = mix(SHRUB_COVER_HEIGHT_MIN_M, SHRUB_COVER_HEIGHT_MAX_M, veg_unit(h, SHRUB_PART_HEIGHT)) / metres_per_unit;
+	} else {
+		kind = shrub_pick_kind(kind_of_habitat, veg_unit(h, SHRUB_PART_KIND));
+		vec2 range = kind_heights[kind];
+		float grown = pow(veg_unit(h, SHRUB_PART_HEIGHT), SHRUB_HEIGHT_SKEW)
+			* mix(SHRUB_CLUMP_SIZE_MIN, SHRUB_CLUMP_SIZE_MAX, shrub_clump_noise(p));
+		height = mix(range.x, range.y, clamp(grown, 0.0, 1.0));
+	}
 	width = height * kind_width_share[kind] * (SHRUB_WIDTH_MIN + SHRUB_WIDTH_SPAN * veg_unit(h, SHRUB_PART_WIDTH));
 	yaw = veg_unit(h, SHRUB_PART_YAW) * 6.2831853;
 	hue = (veg_unit(h, SHRUB_PART_HUE) * 2.0 - 1.0) * SHRUB_HUE_SHIFT;

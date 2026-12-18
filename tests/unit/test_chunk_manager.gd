@@ -229,7 +229,7 @@ func test_invalidate_rebuilds_the_chunks_it_touches() -> void:
 func test_ring_radii_come_from_the_data_in_metres() -> void:
 	var rings := ChunkRings.load_default()
 	assert_true(rings != null)
-	for layer: StringName in [&"terrain", &"scatter", &"trees", &"marks", &"grid"]:
+	for layer: StringName in [&"terrain", &"trees", &"marks", &"grid"]:
 		assert_true(rings.reach(layer) > 0.0, "%s has a reach" % layer)
 		assert_eq(rings.free_radius(layer), rings.build_radius(layer) * 1.2)
 		assert_eq(rings.build_radius(layer), rings.reach(layer) * 1.5)

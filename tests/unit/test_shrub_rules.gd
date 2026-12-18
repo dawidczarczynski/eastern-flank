@@ -122,8 +122,13 @@ static func fixture_parcels() -> ParcelMap:
 
 
 ## Shrubs whose point lies in `metres` (a rectangle in metres).
+## The shrubs (not the ground cover, TASK-275k: test_area_trees) of a rectangle in metres.
 static func shrubs_in(rules: ShrubRules, metres: Rect2) -> Array[Dictionary]:
-	return rules.plan_rect(rect_u(metres))
+	var result: Array[Dictionary] = []
+	for shrub in rules.plan_rect(rect_u(metres)):
+		if not shrub["cover"]:
+			result.append(shrub)
+	return result
 
 
 static func per_ha(count: int, metres: Rect2) -> float:

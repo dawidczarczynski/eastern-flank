@@ -11,7 +11,7 @@
 // ShrubRules.cell_shrub (ShrubField.chunk_shrubs).
 // Godot imports a .glsl again only when its own text changes, not an include's: after a change of
 // shrub_rules.gdshaderinc, touch this header (TASK-246: the group noise on open land and forest edges, the size spread;
-// TASK-253b: the impostors' size floor).
+// TASK-253b: the impostors' size floor; TASK-275k: the ground cover).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 #include "res://assets/shaders/building_mask.gdshaderinc"
@@ -26,6 +26,7 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer ShrubRules {
 	float near_chunk;
 	float min_ground;
 	float metres_per_unit;
+	vec2 cover_chance;
 	float habitat_chance[11];
 	vec4 kind_shares[11];
 	vec2 tree_shares[11];

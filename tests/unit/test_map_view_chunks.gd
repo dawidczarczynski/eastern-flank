@@ -117,7 +117,7 @@ func test_layers_follow_the_camera_target() -> void:
 			assert_false(view.chunks().is_live(&"trees", chunk), "freed: %s" % chunk)
 			freed += 1
 	assert_true(freed > 0, "the western chunks beyond the free ring went")
-	for id: StringName in [&"terrain", &"scatter", &"trees", &"grid"]:
+	for id: StringName in [&"terrain", &"trees", &"grid"]:
 		var l := view.chunks().layer(id)
 		for chunk in view.chunks().live_chunks(id):
 			assert_true(

@@ -52,6 +52,7 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_add_hide_prefixed("reeds (lake reeds + impostors)", ["LakeReeds_", "ReedImpostors_"])
 	# The tree-line impostors (TASK-253b; their near trees are in the forest full-tree lists).
 	_add_hide_prefixed("tree line impostors", ["TreeLineImpostors"])
+	_add_hide_prefixed("area tree impostors", ["AreaTreeImpostors"])
 	_add_hide("wrecks + smoke + fire", ["Wrecks"])
 	_add_hide("ground marks (decals)", ["GroundMarks"])
 	_cases.append({"name": "unit labels", "apply": _hide_unit_labels})
