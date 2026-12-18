@@ -47,7 +47,7 @@ None (load time only).
 
 ## Out of scope
 
-- The chunk plans of scatter / trees (TASK-275c).
+- The chunk plans of scatter / trees (TASK-275k/275l).
 
 ## Implementation notes
 
