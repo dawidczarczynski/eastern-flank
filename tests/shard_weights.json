@@ -64,8 +64,8 @@
 4
 ],
 "test_auto_resolve_record.gd": [
-2930,
-2930
+6141,
+6141
 ],
 "test_backdrop_types.gd": [
 1,
@@ -96,8 +96,8 @@
 144
 ],
 "test_battle_look.gd": [
-55,
-55
+3861,
+3861
 ],
 "test_battle_menu.gd": [
 41,
@@ -232,8 +232,8 @@
 0
 ],
 "test_close_camera.gd": [
-20041,
-20041
+33937,
+33937
 ],
 "test_cloud_shadows.gd": [
 246,
@@ -320,8 +320,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-2703,
-2703
+11891,
+11891
 ],
 "test_crop_far_rules.gd": [
 2330,
@@ -340,8 +340,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-5594,
-5594
+23186,
+23186
 ],
 "test_crop_plant_rules.gd": [
 6622,
@@ -472,8 +472,8 @@
 0
 ],
 "test_fx_pools.gd": [
-1750,
-1750
+155,
+155
 ],
 "test_game_settings.gd": [
 2,
@@ -520,8 +520,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-8072,
-31
+10464,
+2423
 ],
 "test_heavy_move.gd": [
 1,
@@ -556,8 +556,8 @@
 33
 ],
 "test_hud_notices.gd": [
-1278,
-1278
+76,
+76
 ],
 "test_hud_shapes.gd": [
 5,
@@ -604,12 +604,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-1461,
-1461
+20,
+20
 ],
 "test_launcher_pose.gd": [
-119,
-119
+3278,
+3278
 ],
 "test_leaf_texture.gd": [
 106,
@@ -1004,12 +1004,12 @@
 0
 ],
 "test_salvo_playback.gd": [
-233,
-233
+2255,
+2255
 ],
 "test_salvo_timing.gd": [
-72,
-72
+1203,
+1203
 ],
 "test_satellite_colour.gd": [
 515,
@@ -1032,8 +1032,8 @@
 985
 ],
 "test_scene_loader.gd": [
-11,
-11
+1206,
+1206
 ],
 "test_screenshot_image.gd": [
 1,
@@ -1484,12 +1484,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-3186,
-3186
+70,
+70
 ],
 "test_unit_model_contract.gd": [
-10791,
-141
+13387,
+2737
 ],
 "test_unit_models.gd": [
 711,
