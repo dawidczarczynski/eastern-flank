@@ -24,7 +24,7 @@ Opening the tactical battle took about 37 s for the default battle (120 hexes) a
 4. **The grass stands on the drawn mesh.** `GrassField` gets a `BackdropSurface` over `MapView.mesh_height_at` (a lookup in the mesh's height grid) instead of the `TerrainSurface`: cheaper per clump and read-only for the threads.
 5. **Packed ground textures are cached on disk** (`TerrainTextures`, `user://cache/terrain_textures_<size>.bin`, ~90 MB at 1024): keyed by the cache version, the look's layer tints and every source file's modification time; read on a worker thread; a stale or damaged file is packed again. Off in the test runner and when the sources are not on disk (exported build).
 6. **Warm-up ends when the frame time is steady** (`WarmUp`: a frame is calm when it is fast or within 20 % of the previous one; 8 calm frames), not only when it is under a fixed threshold.
-7. **`tools/run_windows.sh --local`** mirrors the game files to `%LOCALAPPDATA%\eastern-flank\run-copy` (a manifest makes repeat starts copy only changed files) and runs from there. Opt-in; the editor always uses the repository.
+7. **`tools/run_windows.sh --local`** mirrors the game files to `%LOCALAPPDATA%\eastern-flank\run-copy` (a manifest makes repeat starts copy only changed files) and runs from there. Opt-in; the editor always uses the repository. **Update 2026-12-19:** the default for every game start (`tools/run_windows.sh`, devtools Play / Arena), through the shared `sync_windows_mirror` into `%LOCALAPPDATA%\eastern-flank-run`; `--wsl-path` opts out. Measured: `battle.tscn` cold load 42 s from `\\wsl.localhost` vs 11 s from the mirror.
 
 ## Consequences
 

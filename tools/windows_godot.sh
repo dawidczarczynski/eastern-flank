@@ -111,19 +111,23 @@ print_with_wsl_paths() {
 # (.godot/shader_cache, D3D12 pipelines) are left out. Output paths stay WSL paths (wslpath -w), so
 # the PNGs land in the project as before. user:// (settings, caches) is the same in both cases.
 
-# Prints the WSL path of the mirror, or nothing when it is turned off.
+# Prints the WSL path of the mirror, or nothing when it is turned off: windows_mirror_dir [name].
+# The render tools use the default `eastern-flank-mirror` (WINDOWS_MIRROR=<WSL path> overrides it);
+# the game (tools/run_windows.sh) has its own, `eastern-flank-run`, so a tool's sync never rewrites
+# files under a running game. WINDOWS_MIRROR=0 turns every mirror off.
 windows_mirror_dir() {
+	local name="${1:-eastern-flank-mirror}"
 	if [[ "${WINDOWS_MIRROR:-}" == "0" ]]; then
 		return 0
 	fi
-	if [[ -n "${WINDOWS_MIRROR:-}" ]]; then
+	if [[ -n "${WINDOWS_MIRROR:-}" && "$name" == "eastern-flank-mirror" ]]; then
 		echo "$WINDOWS_MIRROR"
 		return 0
 	fi
 	local local_app
 	local_app="$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')"
 	[[ -n "$local_app" && "$local_app" != *%* ]] || return 1
-	echo "$(wslpath -u "$local_app")/eastern-flank-mirror"
+	echo "$(wslpath -u "$local_app")/$name"
 }
 
 # Lists the project files the mirror gets (relative, sorted), from the current directory.
@@ -137,7 +141,9 @@ _mirror_file_list() {
 # Concurrent runs (parallel agents) are serialised with flock. Prints "Mirror: ..." to stderr.
 sync_windows_mirror() {
 	local project="$1" mirror="$2"
+	# One sync state per mirror (the default one keeps its old place: import_needed reads it).
 	local state="$project/.screenshots/.mirror"
+	[[ "$(basename "$mirror")" == "eastern-flank-mirror" ]] || state="$state-$(basename "$mirror")"
 	mkdir -p "$state" "$mirror" || return 1
 	(
 		flock 9
