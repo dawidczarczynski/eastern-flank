@@ -503,7 +503,7 @@ func test_rings_are_data() -> void:
 func test_buildings_are_far_shadow_casters() -> void:
 	var bset := _field.buildings()
 	var started := Time.get_ticks_usec()
-	var roofs := _field.far_shadow_roofs(4.0)
+	var roofs: Dictionary = _field.far_shadow_roofs(4.0).result()
 	var took := (Time.get_ticks_usec() - started) / 1000.0
 	print("  far shadow roofs of %d buildings: %.1f ms" % [bset.count(), took])
 	var map := FarShadowMap.new()
@@ -522,6 +522,23 @@ func test_buildings_are_far_shadow_casters() -> void:
 		if t == FarShadowMap.NONE:
 			empty += 1
 	assert_true(empty > 0, "open ground casts no roof")
+
+
+## TASK-275e: the map build makes the roof raster on a worker; it equals the one made here, also
+## from another thread.
+func test_the_roofs_made_on_a_worker_equal_the_ones_made_here() -> void:
+	var want: Dictionary = _field.far_shadow_roofs(4.0).result()
+	var pooled: Dictionary = _field.far_shadow_roofs(4.0, true).result()
+	var thread := Thread.new()
+	var bset := _field.buildings()
+	var ground := _field.ground()
+	var area: Rect2 = _field._area
+	thread.start(func() -> Dictionary: return BuildingField._roofs_of(bset, ground, area, 4.0))
+	var off_main: Dictionary = thread.wait_to_finish()
+	for got: Dictionary in [pooled, off_main]:
+		assert_eq((got["image"] as Image).get_data(), (want["image"] as Image).get_data())
+		assert_eq(got["origin"], want["origin"])
+		assert_eq(got["per_unit"], want["per_unit"])
 
 
 ## TASK-195b: a tile's buildings are in the footprint mask before the tile draws them - the tile's

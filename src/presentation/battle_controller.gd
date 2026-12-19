@@ -186,22 +186,26 @@ func _ready() -> void:
 	)
 	LoadTimeline.stage("far_shadow")
 	var buildings := _map_view.buildings()
-	var far_shadow := _far_shadow.start_for(
-		_map_view.terrain().lattice,
-		_map_view.vegetation().forest,
-		quality,
-		(
-			buildings.far_shadow_roofs(float(quality.get("far_shadow_texel_m", 4.0)))
-			if buildings and quality.get("far_shadow", false)
-			else {}
-		)
+	LoadTimeline.stage("roofs")
+	var roofs: Dictionary = (
+		_map_view.far_shadow_roofs(float(quality.get("far_shadow_texel_m", 4.0)))
+		if buildings and quality.get("far_shadow", false)
+		else {}
 	)
+	LoadTimeline.done("roofs")
+	LoadTimeline.stage("bake_start")
+	var far_shadow := _far_shadow.start_for(
+		_map_view.terrain().lattice, _map_view.vegetation().forest, quality, roofs
+	)
+	LoadTimeline.done("bake_start")
 	if DevTunables.water_errors:
 		WaterErrorOverlay.create(self, $HUD, state.grid, _map_view.surface())
 	loading.set_progress(LOAD_AFTER_MAP)
 	await _next_frame()
 	if far_shadow:
+		LoadTimeline.stage("bake_wait")
 		await _finish_far_shadow()
+		LoadTimeline.done("bake_wait")
 	LoadTimeline.done("far_shadow")
 	LoadTimeline.stage("scene_setup")
 	_objective_markers.name = "ObjectiveMarkers"
@@ -314,9 +318,6 @@ func _load_cover(state: GameState) -> void:
 	_map_view.land_cover = BattleCover.for_battle(setup, scenario_name, MAP_SEED, state.grid)
 	RiverWidths.apply(state.grid, _map_view.land_cover)
 	LoadTimeline.done("land_cover")
-	LoadTimeline.stage("colour")
-	_map_view.satellite = BattleCover.colour_for_battle(setup, scenario_name, MAP_SEED)
-	LoadTimeline.done("colour")
 	LoadTimeline.stage("theatre")
 	_map_view.theatre = BattleCover.theatre_for_battle(setup, scenario_name, MAP_SEED)
 	LoadTimeline.done("theatre")
@@ -326,6 +327,13 @@ func _load_cover(state: GameState) -> void:
 	LoadTimeline.stage("tree_features")
 	_map_view.tree_features = BattleCover.tree_features_for_battle(setup, scenario_name, MAP_SEED)
 	LoadTimeline.done("tree_features")
+	# Last (TASK-275e): the colour's pixels are read from the tactical layer on a worker while the
+	# map build shapes the water; nothing else reads the layer until MapView.build joins it.
+	LoadTimeline.stage("colour")
+	_map_view.satellite_job = BattleCover.colour_job(
+		setup, scenario_name, MAP_SEED, state.grid, _map_view.threads
+	)
+	LoadTimeline.done("colour")
 	LoadTimeline.done("cover")
 
 

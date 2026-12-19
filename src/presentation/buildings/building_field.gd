@@ -234,21 +234,38 @@ func assemble(lod: int, parts: Array, tile := Vector2i(1 << 30, 0)) -> Dictionar
 
 ## The buildings as casters of the baked far sun shadow (TASK-234, FarSunShadow.start_for): each
 ## building's box at its top (lattice ground at the box centre + its top height) in an RF image of
-## `texel_m` texels over the field's area, max per texel ({"image", "origin", "per_unit"}).
-func far_shadow_roofs(texel_m: float) -> Dictionary:
-	var u := _set.units_per_m
+## `texel_m` texels over the field's area, max per texel ({"image", "origin", "per_unit"}), as a
+## WorkerJob (TASK-275e: the map build makes it on a worker while it sets up the grass and crops;
+## `threads` false: made at once, `.result()`). Nothing it reads changes until the job is joined.
+func far_shadow_roofs(texel_m: float, threads := false) -> WorkerJob:
+	var buildings := _set
+	var ground := _ground
+	var area := _area
+	return WorkerJob.start(
+		func() -> Dictionary: return _roofs_of(buildings, ground, area, texel_m),
+		threads,
+		"Far shadow roofs"
+	)
+
+
+## far_shadow_roofs of `buildings` standing on `ground` over `area` (pure: reads the set and the
+## ground's lattice heights only, so the map build makes it on a worker, TASK-275e).
+static func _roofs_of(
+	buildings: BuildingSet, ground: BuildingGround, area: Rect2, texel_m: float
+) -> Dictionary:
+	var u := buildings.units_per_m
 	var corners := PackedVector2Array()
 	var tops := PackedFloat32Array()
-	for i in _set.count():
-		if _set.drawable[i] == 0:
+	for i in buildings.count():
+		if buildings.drawable[i] == 0:
 			continue
-		for p in _set.box_corners(i):
+		for p in buildings.box_corners(i):
 			corners.append(p * u)
-		var c := _set.box_centre[i] * u
-		tops.append(_ground.lattice_height(c.x, c.y) + _set.top_m[i] * u)
+		var c := buildings.box_centre[i] * u
+		tops.append(ground.lattice_height(c.x, c.y) + buildings.top_m[i] * u)
 	var texel := texel_m * u
-	var image := FarShadowMap.roof_image(_area, texel, corners, tops)
-	return {"image": image, "origin": _area.position, "per_unit": 1.0 / texel}
+	var image := FarShadowMap.roof_image(area, texel, corners, tops)
+	return {"image": image, "origin": area.position, "per_unit": 1.0 / texel}
 
 
 func buildings() -> BuildingSet:

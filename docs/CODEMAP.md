@@ -374,6 +374,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `Wind` – Global wind shader parameters (TASK-057), shared by grass and later trees / undergrowth (`wind.gd`)
 - `WorkerBlocks` – Runs `count` independent pieces of pure CPU work on the WorkerThreadPool and returns their (`worker_blocks.gd`)
 - `WorkerJob` – One piece of pure CPU work run on the WorkerThreadPool while the main thread does somethi… (`worker_job.gd`)
+- `WorkerParts` – `count` independent pieces of pure CPU work started on the WorkerThreadPool without waiti… (`worker_parts.gd`)
 - `WreckField` – Owner of all wrecks of a battle (TASK-065), a child of the Units node (same space as the… (`wreck_field.gd`)
 - `WreckLife` – Lifecycle bookkeeping of one wreck (TASK-065), no nodes: the smoke thins after the first (`wreck_life.gd`)
 - `WreckPlan` – Pure numbers of a destroyed vehicle's death playback and wreck (TASK-065): which units le… (`wreck_plan.gd`)

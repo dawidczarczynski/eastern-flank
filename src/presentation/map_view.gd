@@ -20,6 +20,8 @@ const EXTENT := 6.0
 const RESOLUTION := 4.0
 ## Farmland parcels (TASK-108f) reach this far beyond the playable mesh into the backdrop ring.
 const PARCEL_MARGIN := 2.0
+## How long a join (_join) sleeps between two looks at the workers it waits for.
+const JOIN_POLL_USEC := 500
 ## Scenery ring around the playable terrain mesh (TASK-052): width in world units (vertices at
 ## half the playable mesh density).
 const BACKDROP_WIDTH := 14.0
@@ -110,6 +112,9 @@ var land_cover: LandCover
 ## The satellite colour layer of the map (TASK-192b, BattleCover.colour_for_battle), set before
 ## build(); null (no layer): the textured look only.
 var satellite: SatelliteColour
+## The satellite colour still being made on a worker (TASK-275e, BattleCover.colour_job), or null:
+## build() joins it into `satellite` after shaping the water, before the land beyond the map.
+var satellite_job: WorkerJob
 ## The real field parcels of the map (TASK-215b, BattleCover.parcels_for_battle), set before
 ## build(); null (no polygons): the procedural strips only.
 var real_parcels: RealParcels
@@ -171,6 +176,10 @@ var _backdrop: BackdropMesh
 var _edge: MapBackdrop
 ## [land_cover made, land_cover given, satellite made, satellite given] of the last build.
 var _given: Array = [null, null, null, null]
+## [land_cover, satellite] the ring job of the running build continues (_start_ring_job).
+var _ring_inputs: Array = [null, null]
+## [texel_m, WorkerJob] of the far shadow roofs the build started (_start_roofs), or empty.
+var _roofs: Array = []
 ## The ground ShaderMaterial shared by the terrain and the backdrop (one per build).
 var _ground_material: ShaderMaterial
 ## The baked farmland parcels of this build (FieldParcels), or null on a map without fields.
@@ -239,6 +248,14 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		_chunks.wait()
 		_vegetation.wait()
+		# TASK-275e: no worker job of a build outlives the view (unread roofs, an unjoined colour).
+		_discard_roofs()
+		if satellite_job != null:
+			satellite_job.discard()
+		if _terrain != null:
+			_terrain.wait()
+		if _grid != null:
+			FeatureRibbonPlanner.discard_index(_grid)
 		if _macro != null:
 			_macro.free_all()
 		if _damage != null:
@@ -321,25 +338,24 @@ func build(grid: HexGrid) -> void:
 	await _pause()
 	LoadTimeline.stage("start_jobs")
 	_crop_catalog = CropCatalog.load_default()  # before the jobs below fill the worker pool
-	# TASK-204: the land beyond the map (the theatre layer's land cover, colour and DEM) is made on
-	# a worker while the main thread shapes the water; joined before anything reads the look. A
-	# rebuild continues the rasters it was given, not the ones it made last time.
-	var inner_cover: LandCover = _given[1] if land_cover == _given[0] else land_cover
-	var inner_colour: SatelliteColour = _given[3] if satellite == _given[2] else satellite
 	var outer := rect.grow(BACKDROP_WIDTH + 1.0)
-	var ring_job := MapBackdrop.land_beyond_job(
-		theatre, inner_cover, inner_colour, grid, outer, threads
-	)
-	# The real buildings are gathered on a worker meanwhile (TASK-195a: decoding ~0.2 s).
-	var buildings_job: WorkerJob = (
-		BuildingField.gather(grid, threads) if BuildingField.active(grid) else null
-	)
+	# TASK-204: the land beyond the map (the theatre layer's land cover, colour and DEM) is made on
+	# a worker while the main thread shapes the water; joined before anything reads the look. It
+	# reads the colour layer, so a colour still made on a worker (satellite_job) is joined first.
+	var ring_job: WorkerJob = null
+	if satellite_job == null:
+		ring_job = _start_ring_job(grid, outer)
+	# The real buildings are gathered on a worker meanwhile (TASK-195a: decoding ~0.2 s); with a
+	# colour job running, after it and the land beyond the map (all three read the layer).
+	var buildings_job: WorkerJob = null
+	if satellite_job == null and BuildingField.active(grid):
+		buildings_job = BuildingField.gather(grid, threads)
 	# Packs the ground textures on worker threads while the mesh is built.
 	TerrainTextures.request(TerrainGround.texture_size(quality))
 	_ground_material = null
 	LoadTimeline.done("start_jobs")
 	await _pause()
-	# The planners read the surface, rivers and ribbon index from worker threads: fill the caches.
+	# The planners read the surface, rivers and ribbon plans from worker threads: fill the caches.
 	var shaped := Time.get_ticks_usec()
 	LoadTimeline.stage("water_terrain")
 	var water := WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
@@ -347,22 +363,34 @@ func build(grid: HexGrid) -> void:
 	# (TerrainGround.set_water) joins it (TASK-275a).
 	WaterField.prepare(water)
 	LoadTimeline.done("water_terrain")
-	LoadTimeline.stage("ribbon_clearance")
-	FeatureRibbonPlanner.is_clear(_grid, 0.0, 0.0)
-	LoadTimeline.done("ribbon_clearance")
 	await _pause()
+	# TASK-275e: the road and river plans (the masks below read them on workers); the clearance
+	# index's segment registrations follow on the pool once the masks are queued.
+	LoadTimeline.stage("ribbon_plans")
+	FeatureRibbonPlanner.prime_plans(_grid)
+	LoadTimeline.done("ribbon_plans")
+	await _pause()
+	if satellite_job != null:
+		LoadTimeline.stage("colour_wait")
+		await _join(satellite_job.done)
+		satellite = satellite_job.result()
+		satellite_job = null
+		LoadTimeline.done("colour_wait")
+		ring_job = _start_ring_job(grid, outer)
 	ring_stats["water"] = (Time.get_ticks_usec() - shaped) / 1000.0
 	LoadTimeline.stage("surface")
 	_surface = TerrainSurface.new(grid)
 	LoadTimeline.done("surface")
-	await _pause()
 	if ring_job != null:
 		var started := Time.get_ticks_usec()
 		LoadTimeline.stage("theatre_wait")
 		var made: Dictionary = ring_job.result()
 		LoadTimeline.done("theatre_wait")
 		ring_stats["theatre_wait"] = (Time.get_ticks_usec() - started) / 1000.0
-		_given = [made["cover"], inner_cover, made["colour"], inner_colour]
+		_given = [made["cover"], _ring_inputs[0], made["colour"], _ring_inputs[1]]
+		# The buildings decode layer chunks too: gathered once no other job reads the layer.
+		if buildings_job == null and BuildingField.active(grid):
+			buildings_job = BuildingField.gather(grid, threads)
 		land_cover = made["cover"]
 		satellite = made["colour"]
 		if made["surface"] != null:
@@ -398,22 +426,34 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("lattice")
 	await _pause()
 	var band := MapBackdrop.forest_band(_lattice.rect(), quality)
+	# TASK-275e: the background masks start here, before the clearance index (they read only the
+	# plans), so the long shrub mask is done before the parcels need it.
 	LoadTimeline.stage("vegetation_prepare")
 	_damage = DamageField.replace(_damage, _lattice.rect())  # TASK-238, keeps the stamps
 	_vegetation.set_damage(_damage)
-	_vegetation.prepare(grid, _lattice, _look, threads, band)
+	# The coarse terrain's plans are queued right after the base shrub masks, before the other
+	# masks: the main thread waits for them next (its material is set in terrain_chunks).
+	_terrain = TerrainChunks.new(grid, hex_size, _lattice, null, _look)
+	var coarse_plans := func() -> void: _terrain.start_coarse(threads)
+	_vegetation.prepare(grid, _lattice, _look, threads, band, coarse_plans)
+	_terrain.start_coarse(threads)
 	LoadTimeline.done("vegetation_prepare")
+	LoadTimeline.stage("ribbon_clearance_start")
+	FeatureRibbonPlanner.start_index(_grid, threads)
+	LoadTimeline.done("ribbon_clearance_start")
 	await _pause()
 	_mesh_origin = _lattice.origin
 	_mesh_step = Vector2.ONE * TerrainLattice.STEP
 	_mesh_cells = _lattice.cells
 	LoadTimeline.stage("terrain_chunks")
-	_terrain = TerrainChunks.new(grid, hex_size, _lattice, _terrain_material(), _look)
+	_terrain.use_material(_terrain_material())
 	_terrain.at_once = _chunks.building_at_once  # fine / near chunks built in play fade in
 	_tiles_root.add_child(_terrain.coarse_root)
 	_tiles_root.add_child(_terrain.fine_root)
 	LoadTimeline.done("terrain_chunks")
 	LoadTimeline.stage("terrain_coarse")
+	_terrain.start_coarse(threads)
+	await _join(_terrain.coarse_planned)  # the pool also runs the masks: frames meanwhile
 	_terrain.build_all_coarse(threads)
 	_chunks.register(_terrain.chunk_layer())
 	LoadTimeline.done("terrain_coarse")
@@ -445,6 +485,11 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("backdrop")
 	await _pause()
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
+	# The clearance index (started on the pool after the masks): the bridge sites read it.
+	LoadTimeline.stage("ribbon_clearance")
+	await _join(func() -> bool: return FeatureRibbonPlanner.index_done())
+	FeatureRibbonPlanner.clearance_index(_grid)
+	LoadTimeline.done("ribbon_clearance")
 	LoadTimeline.stage("ribbons")
 	_bridge_sites = FeatureRibbons.add_to(
 		_tiles_root,
@@ -463,7 +508,15 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("road_index")
 	LoadTimeline.done("ribbons")
 	await _pause()
+	# The parcel bake and the base shrub masks (clip_parcels) on the workers; frames meanwhile.
 	LoadTimeline.stage("parcels_wait")
+	await _join(
+		func() -> bool:
+			return (
+				(bake_task < 0 or WorkerThreadPool.is_task_completed(bake_task))
+				and _vegetation.clip_ready()
+			)
+	)
 	if bake_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(bake_task)
 	LoadTimeline.done("parcels_wait")
@@ -523,6 +576,8 @@ func build(grid: HexGrid) -> void:
 		WaterSurfaces.bind_forest_of(_tiles_root, _vegetation.forest.fill(), quality)
 	LoadTimeline.done("vegetation")
 	await _pause()
+	# TASK-275e: the far shadow's roof raster (read after the build) on a worker meanwhile.
+	_start_roofs()
 	LoadTimeline.stage("water_plane")
 	_tiles_root.add_child(WaterPlane.build(rect, DETAIL_SIZE))
 	Wind.setup(quality.get("wind", true))
@@ -555,6 +610,35 @@ func build(grid: HexGrid) -> void:
 	_in_build = false
 
 
+## The buildings' roof raster of the far sun shadow at `texel_m` (BuildingField.far_shadow_roofs):
+## the one the build started on a worker when it is for this texel, else made here; {} without
+## buildings.
+func far_shadow_roofs(texel_m: float) -> Dictionary:
+	var started: Array = _roofs
+	_roofs = []
+	var made: Variant = (started[1] as WorkerJob).result() if not started.is_empty() else null
+	if made is Dictionary and is_equal_approx(float(started[0]), texel_m):
+		return made
+	return _buildings.far_shadow_roofs(texel_m, false).result() if _buildings != null else {}
+
+
+## Starts far_shadow_roofs on a worker (quality "far_shadow" with buildings): it reads only the
+## buildings' set and ground, which nothing changes while the build finishes.
+func _start_roofs() -> void:
+	_discard_roofs()
+	if _buildings == null or not quality.get("far_shadow", false):
+		return
+	var texel := float(quality.get("far_shadow_texel_m", 4.0))
+	_roofs = [texel, _buildings.far_shadow_roofs(texel, threads)]
+
+
+## Joins and drops the roof job of _start_roofs (nothing without one).
+func _discard_roofs() -> void:
+	if not _roofs.is_empty():
+		(_roofs[1] as WorkerJob).discard()
+	_roofs = []
+
+
 ## True while build() runs (it may be suspended at a `build_pause` frame).
 func is_building() -> bool:
 	return _in_build
@@ -568,6 +652,30 @@ func _pause() -> void:
 		return
 	await build_pause
 	_paused_at = Time.get_ticks_usec()
+
+
+## Waits until `finished` (a Callable -> bool: worker jobs are done) holds. With `build_pause` set
+## (TASK-275e) it yields a frame whenever `build_pause_usec` has passed since the last one, so the
+## loading screen and the load log keep drawing while the main thread waits for the workers, and
+## sleeps briefly in between; without it returns at once and the caller's join blocks.
+func _join(finished: Callable) -> void:
+	if build_pause.is_null():
+		return
+	while not finished.call():
+		if Time.get_ticks_usec() - _paused_at >= build_pause_usec:
+			await build_pause
+			_paused_at = Time.get_ticks_usec()
+		else:
+			OS.delay_usec(JOIN_POLL_USEC)
+
+
+## The worker job of the land beyond the map (TASK-204) for this build; remembers the inputs it
+## continues (a rebuild continues the rasters it was given, not the ones it made last time).
+func _start_ring_job(grid: HexGrid, outer: Rect2) -> WorkerJob:
+	var inner_cover: LandCover = _given[1] if land_cover == _given[0] else land_cover
+	var inner_colour: SatelliteColour = _given[3] if satellite == _given[2] else satellite
+	_ring_inputs = [inner_cover, inner_colour]
+	return MapBackdrop.land_beyond_job(theatre, inner_cover, inner_colour, grid, outer, threads)
 
 
 ## The real-road ribbon (TASK-275b): a chunk layer over the whole-cut road index, draped on the

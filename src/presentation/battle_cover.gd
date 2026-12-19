@@ -53,6 +53,30 @@ static func colour_for_battle(
 	return SatelliteColour.for_map(where[0], where[1], MARGIN)
 
 
+## colour_for_battle made on a worker (TASK-275e; `threads` false: at once). A tactical layer's
+## pixels are read on the worker, which must then be the only reader of that layer (its chunk
+## caches take no lock) until the job is joined: the lazy layer reads of the battle's `grid` – its
+## water and roads – are made here first on the calling thread, and MapView.build joins the job
+## before the land beyond the map reads the layer and gathers the buildings only after that. An
+## imported map's whole raster needs no worker.
+static func colour_job(
+	setup: BattleSetup, scenario_name: String, seed_value: int, grid: HexGrid, threads: bool
+) -> WorkerJob:
+	var where := battle_map(setup, scenario_name, seed_value)
+	var layer := TacticalLayer.find(where[0])
+	if layer == null:
+		var made := SatelliteColour.for_map(where[0], where[1], MARGIN)
+		return WorkerJob.start(func() -> SatelliteColour: return made, false, "Colour")
+	grid.water()
+	grid.roads()
+	var region: Rect2i = where[1]
+	return WorkerJob.start(
+		func() -> SatelliteColour: return SatelliteColour.from_layer(layer, region, MARGIN),
+		threads,
+		"Colour"
+	)
+
+
 ## The real field parcels (TASK-215b, RealParcels) of the battle's imported map; null when the map
 ## has no parcel polygons (tactical layers).
 static func parcels_for_battle(

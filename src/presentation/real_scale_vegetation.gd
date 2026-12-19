@@ -144,8 +144,15 @@ func wait() -> void:
 ## `forest_rect` (TASK-204): the tree band the forest covers beyond the playable mesh (the lattice
 ## grown by whole mask texels): one stand mask over the band, the shrubs get its crop to the
 ## lattice; empty: the playable mesh only.
+## `between` (TASK-275e) runs right after the longest job, the base shrub masks, is queued and
+## before the others: the caller queues its own urgent work there (the pool is FIFO).
 func prepare(
-	grid: HexGrid, lattice: TerrainLattice, look: CoverLook, threads: bool, forest_rect := Rect2()
+	grid: HexGrid,
+	lattice: TerrainLattice,
+	look: CoverLook,
+	threads: bool,
+	forest_rect := Rect2(),
+	between := Callable()
 ) -> void:
 	wait()
 	if not threads or not _active:
@@ -157,6 +164,17 @@ func prepare(
 	var rect := lattice.rect()
 	var source := ForestField.mask_source(look, lattice.water())
 	var area := forest_rect if forest_rect.has_area() else rect
+	var cover: LandCover = look.cover if look != null else null
+	var water: WaterTerrain = lattice.water()
+	var network: WaterNetwork = water.network if water != null else null
+	# The longest job first (TASK-275e): the parcels wait for it (clip_parcels).
+	_shrub_base = WorkerJob.start(
+		func() -> VegetationMasks: return VegetationMasks.make_base(grid, rect, cover, network),
+		true,
+		"Shrub masks"
+	)
+	if between.is_valid():
+		between.call()
 	_forest_masks = WorkerJob.start(
 		func() -> Dictionary:
 			var band := ForestFill.stand_mask_of(source.build(grid, area, ForestFill.MASK_PER_UNIT))
@@ -169,25 +187,22 @@ func prepare(
 		true,
 		"Forest mask"
 	)
+	# The shell and the shores are read only by build_forest, long after: low priority (TASK-275e),
+	# so they run one after another beside the lattice warm-up and leave a thread free for the
+	# terrain, buildings and ribbon work the main thread waits for meanwhile.
 	var lift := ForestShell.lift_units()
 	var height_fn := lattice.mesh_height_at
 	_shell_arrays = WorkerJob.start(
 		func() -> Array: return ForestShell.build_arrays(grid, rect, height_fn, lift, look),
 		true,
-		"Forest shell"
+		"Forest shell",
+		false
 	)
-	var cover: LandCover = look.cover if look != null else null
-	var water: WaterTerrain = lattice.water()
-	var network: WaterNetwork = water.network if water != null else null
 	_shore = WorkerJob.start(
 		func() -> ShoreField: return ShoreField.build(water, cover) if water != null else null,
 		true,
-		"Lake shores"
-	)
-	_shrub_base = WorkerJob.start(
-		func() -> VegetationMasks: return VegetationMasks.make_base(grid, rect, cover, network),
-		true,
-		"Shrub masks"
+		"Lake shores",
+		false
 	)
 
 
@@ -199,6 +214,12 @@ static func crop_mask(mask: Image, area: Rect2, rect: Rect2) -> Image:
 	var offset := Vector2i(((rect.position - area.position) * ForestFill.MASK_PER_UNIT).round())
 	var size := ForestMaskSource.mask_size(rect, ForestFill.MASK_PER_UNIT)
 	return mask.get_region(Rect2i(offset, size))
+
+
+## Whether the base shrub masks clip_parcels waits for are made (or none were started): a caller
+## that may yield frames polls this before clip_parcels (TASK-275e).
+func clip_ready() -> bool:
+	return _shrub_base == null or _shrub_base.done()
 
 
 ## Fields end at the riparian belt (TASK-223g): erases `parcels` under the belt the shrub masks
@@ -252,26 +273,36 @@ func build_forest(
 		TreeLineField.capacities(tree_lines) if tree_lines != null else PackedInt32Array(),
 		AreaTreeField.capacities()
 	)
+	LoadTimeline.stage("forest_setup")
 	forest.setup(grid, seed_value, area, lattice, parcels, look, area_stand, ground)
+	LoadTimeline.done("forest_setup")
 	forest.use_near_heights(_near_window(lattice))
 	lines.damage = damage
+	LoadTimeline.stage("lines_setup")
 	lines.setup(tree_lines, forest)
+	LoadTimeline.done("lines_setup")
 	lines.use_near_heights(_near_window(lattice))
 	_main.register(forest.impostor_layer())
+	LoadTimeline.stage("shrubs")
 	build_shrubs(
 		grid, lattice, seed_value, rect, parcels, look.cover if look != null else null, _quality
 	)
+	LoadTimeline.done("shrubs")
 	# The scattered trees (TASK-275k) over the shrubs' masks, as far as the old trees layer reached.
 	areas.damage = damage
+	LoadTimeline.stage("area_trees")
 	areas.setup(
 		shrubs, forest, seed_value, parcels, ChunkRings.load_default().build_radius(&"trees")
 	)
+	LoadTimeline.done("area_trees")
 	areas.use_near_heights(_near_window(lattice))
 	_start_warm_up()
 	var arrays: Variant = _shell_arrays.result() if _shell_arrays != null else null
+	LoadTimeline.stage("shell")
 	var shell := ForestShell.build(
 		grid, rect, lattice.mesh_height_at, look, arrays if arrays is Array else null
 	)
+	LoadTimeline.done("shell")
 	_forest_masks = null
 	_shell_arrays = null
 	_shrub_base = null

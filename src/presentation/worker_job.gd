@@ -13,7 +13,12 @@ var _description := ""
 var _span: Array[int] = [0, 0]
 
 
-static func start(work: Callable, threaded := true, description := "Load job") -> WorkerJob:
+## `high_priority` false (TASK-275e): a background job the caller needs only much later; the pool
+## runs such jobs on its few low-priority threads, one after another, so they leave threads free
+## for the work the main thread waits for.
+static func start(
+	work: Callable, threaded := true, description := "Load job", high_priority := true
+) -> WorkerJob:
 	var job := WorkerJob.new()
 	job._description = description
 	if threaded:
@@ -22,10 +27,18 @@ static func start(work: Callable, threaded := true, description := "Load job") -
 			span[0] = Time.get_ticks_usec()
 			job._result = work.call()
 			span[1] = Time.get_ticks_usec()
-		job._id = WorkerThreadPool.add_task(LoadJobs.wrap(run, description), true, description)
+		job._id = WorkerThreadPool.add_task(
+			LoadJobs.wrap(run, description), high_priority, description
+		)
 	else:
 		job._result = LoadJobs.wrap(work, description).call()
 	return job
+
+
+## Whether the work has finished (result() then does not block; TASK-275e: a caller that may
+## yield frames polls this instead of blocking).
+func done() -> bool:
+	return _id < 0 or WorkerThreadPool.is_task_completed(_id)
 
 
 ## Waits for the work to finish (nothing when it already has) and drops the result: for a job whose

@@ -61,6 +61,9 @@ var _coarse: Dictionary = {}
 var _fine_plans: Dictionary = {}
 ## Vector2i chunk -> {block index: true}: the blocks a near chunk (TerrainNear) draws instead.
 var _holes: Dictionary = {}
+## [chunks, plans] of the coarse plans start_coarse queued (empty: none) and their group task.
+var _coarse_queued: Array = []
+var _coarse_task := -1
 
 
 func _init(
@@ -92,6 +95,12 @@ func chunk_layer() -> ChunkLayer:
 	)
 
 
+## Sets the material of the meshes built from now on (TASK-275e: the map build makes the object,
+## and queues its coarse plans, before the ground material exists).
+func use_material(material: Material) -> void:
+	_material = material
+
+
 ## Every chunk of the lattice.
 func all_chunks() -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
@@ -103,24 +112,16 @@ func all_chunks() -> Array[Vector2i]:
 
 
 ## Plans the coarse meshes of every chunk (on the worker threads when `threads`) and adds their
-## group nodes. The coarse triangles of a chunk with a fine one built stay out.
+## group nodes. The coarse triangles of a chunk with a fine one built stay out. Joins the plans
+## start_coarse queued (TASK-275e), else plans them here.
 func build_all_coarse(threads: bool) -> void:
-	var chunks := all_chunks()
-	var plans: Array = []
-	plans.resize(chunks.size())
-	var task := func(k: int) -> void: plans[k] = plan(chunks[k], COARSE_STRIDE)
-	if threads:
-		var id := WorkerThreadPool.add_group_task(
-			LoadJobs.wrap_group(task, chunks.size(), "Coarse terrain"),
-			chunks.size(),
-			-1,
-			true,
-			"Coarse terrain"
-		)
-		WorkerThreadPool.wait_for_group_task_completion(id)
-	else:
-		for k in chunks.size():
-			task.call(k)
+	start_coarse(threads)
+	if _coarse_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_coarse_task)
+		_coarse_task = -1
+	var chunks: Array[Vector2i] = _coarse_queued[0]
+	var plans: Array = _coarse_queued[1]
+	_coarse_queued = []
 	var by_group: Dictionary = {}
 	for k in chunks.size():
 		(by_group.get_or_add(group_of(chunks[k]), []) as Array).append(k)
@@ -128,6 +129,44 @@ func build_all_coarse(threads: bool) -> void:
 	groups.sort()
 	for group: Vector2i in groups:
 		_build_group(group, by_group[group], chunks, plans)
+
+
+## Queues the coarse plans of every chunk on the worker threads (TASK-275e: the map build yields
+## frames until `coarse_planned`; without `threads` they are made here); build_all_coarse joins
+## them. Nothing when they are queued already.
+func start_coarse(threads: bool) -> void:
+	if not _coarse_queued.is_empty():
+		return
+	var chunks := all_chunks()
+	var plans: Array = []
+	plans.resize(chunks.size())
+	_coarse_queued = [chunks, plans]
+	var task := func(k: int) -> void: plans[k] = plan(chunks[k], COARSE_STRIDE)
+	if threads:
+		_coarse_task = WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(task, chunks.size(), "Coarse terrain"),
+			chunks.size(),
+			-1,
+			true,
+			"Coarse terrain"
+		)
+	else:
+		for k in chunks.size():
+			task.call(k)
+
+
+## Joins the coarse plans start_coarse queued and drops them (an owner freed before
+## build_all_coarse); nothing when none are queued.
+func wait() -> void:
+	if _coarse_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_coarse_task)
+		_coarse_task = -1
+	_coarse_queued = []
+
+
+## Whether the coarse plans start_coarse queued are made (build_all_coarse then does not wait).
+func coarse_planned() -> bool:
+	return _coarse_task < 0 or WorkerThreadPool.is_group_task_completed(_coarse_task)
 
 
 ## The coarse group of `chunk`.

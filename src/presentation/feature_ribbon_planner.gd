@@ -112,6 +112,10 @@ static var _features_roads := -1
 static var _features_has := false
 static var _features_real := false
 static var _index: Dictionary = {}
+## Segments per part of the clearance index (TASK-275e; tests make the parts small).
+static var index_part_segments := 20000
+## The index build start_index started, joined by clearance_index (main thread only).
+static var _index_job: IndexBuild = null
 
 
 ## Whether the map has any road or river to draw or keep clear of: hex links, or
@@ -430,42 +434,175 @@ static func _nearest(grid: HexGrid, kind: Kind, x: float, z: float, to_edge: boo
 ## Kind -> {tile -> [segment pairs, half width per segment]}: every centreline piece and disc
 ## (as a zero-length segment) registered in the tile of its midpoint and that tile's neighbours
 ## (a point within reach of a piece is always in one of them); cached per grid and links_version.
+## A build started by `start_index` is joined here (main thread); otherwise the parts are
+## registered one after the other on the calling thread.
 static func clearance_index(grid: HexGrid) -> Dictionary:
 	_refresh_features(grid)
-	if (
+	if _index_current(grid):
+		return _index
+	var pending := _index_job
+	_index_job = null
+	# A started build is always joined (its workers read the plans); kept when it is this one.
+	var made: Dictionary = pending.result() if pending != null else {}
+	if pending == null or pending.grid != grid or pending.key != _index_key(grid):
+		made = IndexBuild.new(grid, _index_key(grid), false).result()
+	_publish_index(grid, made)
+	return _index
+
+
+## Starts the clearance index of `grid` on the worker threads (TASK-275e): the plans are made here
+## (main thread, they fill the plan cache the workers then only read), the segment registrations
+## run as independent parts on the pool and `clearance_index` joins and merges them in part order,
+## so the index is the serial one whatever the thread count or completion order. Nothing when the
+## index is current. Until it is joined only `clearance_index` / `index_started` may touch it.
+static func start_index(grid: HexGrid, threads: bool) -> void:
+	_refresh_features(grid)
+	if _index_current(grid):
+		return
+	prime_plans(grid)
+	_index_job = IndexBuild.new(grid, _index_key(grid), threads)
+
+
+## Joins and drops a started index build of `grid` (a view freed before its build joined it), so
+## no worker outlives it; nothing for another grid's build or without one.
+static func discard_index(grid: HexGrid) -> void:
+	if _index_job != null and _index_job.grid == grid:
+		_index_job.made.results()
+		_index_job = null
+
+
+## Whether a started index build waits to be joined (`index_done` tells whether it finished).
+static func index_started() -> bool:
+	return _index_job != null
+
+
+## Whether the started index build (if any) has finished: joining it then does not block.
+static func index_done() -> bool:
+	return _index_job == null or _index_job.done()
+
+
+## Makes the road and river plans of `grid` (the plan cache): after this the planner's lines,
+## widths and discs of the grid are only read, so worker jobs may ask for them.
+static func prime_plans(grid: HexGrid) -> void:
+	_refresh_features(grid)
+	for kind: Kind in Kind.values():
+		_plan(grid, kind)
+
+
+static func _index_current(grid: HexGrid) -> bool:
+	return (
 		grid.get_instance_id() == _index_grid
 		and grid.links_version() == _index_version
 		and MapScale.metres_per_unit == _index_scale
 		and _features_real == _index_real_roads
-	):
-		return _index
-	_index = {}
+	)
+
+
+static func _index_key(grid: HexGrid) -> String:
+	return (
+		"%d_%d_%f_%d"
+		% [
+			grid.get_instance_id(),
+			grid.links_version(),
+			MapScale.metres_per_unit,
+			int(_features_real)
+		]
+	)
+
+
+static func _publish_index(grid: HexGrid, index: Dictionary) -> void:
+	_index = index
 	_index_real_roads = _features_real
 	_index_scale = MapScale.metres_per_unit
 	_index_grid = grid.get_instance_id()
 	_index_version = grid.links_version()
+
+
+## The parts of the clearance index of `grid`: [kind, first line, end line, with discs], each
+## about index_part_segments segments, in the order the serial index registers them (lines, then
+## the kind's discs). Depends on the plans only, never on the thread count. Reads the plan cache.
+static func index_parts(grid: HexGrid) -> Array:
+	var parts: Array = []
 	for kind: Kind in Kind.values():
-		var tiles: Dictionary = {}
 		var all_lines := lines(grid, kind)
-		var widths := half_widths(grid, kind)
-		var plan_water: Array[PackedFloat32Array] = _plan(grid, kind)["water"]
+		var first := 0
+		var segments := 0
 		for li in all_lines.size():
-			var line := all_lines[li]
-			var w := widths[li]
-			var water: PackedFloat32Array = (
-				plan_water[li] if kind == Kind.RIVER else PackedFloat32Array()
+			segments += maxi(all_lines[li].size() - 1, 0)
+			if segments >= index_part_segments:
+				parts.append([kind, first, li + 1, false])
+				first = li + 1
+				segments = 0
+		parts.append([kind, first, all_lines.size(), true])
+	return parts
+
+
+## The road and river plans of `grid` (by Kind), taken from the plan cache on the calling thread
+## (main): the index parts read these dictionaries, never the static cache.
+static func index_plans(grid: HexGrid) -> Array:
+	var plans: Array = []
+	for kind: Kind in Kind.values():
+		plans.append(_plan(grid, kind))
+	return plans
+
+
+## {tile -> [pairs, halves, waters]} of one part of `index_parts` from `plans` (index_plans).
+## Pure: reads only the given plan dictionaries, safe on any thread.
+static func index_part(plans: Array, part: Array) -> Dictionary:
+	var kind: Kind = part[0]
+	var plan: Dictionary = plans[kind]
+	var tiles: Dictionary = {}
+	var all_lines: Array[PackedVector2Array] = plan["lines"]
+	var widths: Array[PackedFloat32Array] = plan["half_widths"]
+	var plan_water: Array[PackedFloat32Array] = plan["water"]
+	for li in range(int(part[1]), int(part[2])):
+		var line := all_lines[li]
+		var w := widths[li]
+		var water: PackedFloat32Array = (
+			plan_water[li] if kind == Kind.RIVER else PackedFloat32Array()
+		)
+		if water.is_empty():
+			water.resize(line.size())
+		for i in line.size() - 1:
+			_register(
+				tiles, line[i], line[i + 1], maxf(w[i], w[i + 1]), maxf(water[i], water[i + 1])
 			)
-			if water.is_empty():
-				water.resize(line.size())
-			for i in line.size() - 1:
-				_register(
-					tiles, line[i], line[i + 1], maxf(w[i], w[i + 1]), maxf(water[i], water[i + 1])
-				)
-		for disc in discs(grid, kind):
+	if part[3]:
+		for disc: Vector3 in plan["discs"] as PackedVector3Array:
 			var c := Vector2(disc.x, disc.y)
 			_register(tiles, c, c, disc.z, 0.0)
-		_index[kind] = tiles
-	return _index
+	return tiles
+
+
+## The index (kind -> tiles) of `parts` from their results in part order: a tile's segments are
+## those of the parts one after the other and a tile is listed where its first part lists it, so
+## the merge equals registering every segment in order on one thread.
+static func _merge_index(parts: Array, results: Array) -> Dictionary:
+	var index: Dictionary = {}
+	for kind: Kind in Kind.values():
+		index[kind] = {}
+	for n in parts.size():
+		var tiles: Dictionary = index[parts[n][0]]
+		var part: Dictionary = results[n]
+		for tile: Vector2i in part:
+			var add: Array = part[tile]
+			var entry: Array = tiles.get(tile, _NO_ENTRY)
+			if entry.is_empty():
+				tiles[tile] = add
+				continue
+			# Grow the only reference in place (see _register).
+			for slot in 3:
+				if slot == 0:
+					var pairs: PackedVector2Array = entry[0]
+					entry[0] = null
+					pairs.append_array(add[0])
+					entry[0] = pairs
+				else:
+					var values: PackedFloat32Array = entry[slot]
+					entry[slot] = null
+					values.append_array(add[slot])
+					entry[slot] = values
+	return index
 
 
 static func _register(tiles: Dictionary, a: Vector2, b: Vector2, half: float, water: float) -> void:
@@ -491,6 +628,38 @@ static func _register(tiles: Dictionary, a: Vector2, b: Vector2, half: float, wa
 		entry[0] = pairs
 		entry[1] = halves
 		entry[2] = waters
+
+
+## A clearance index build (start_index, or the serial one of clearance_index): its grid and
+## cache key, the parts and their registrations (on the pool with `threads`, else made at once).
+class IndexBuild:
+	extends RefCounted
+	var grid: HexGrid
+	var key: String
+	var parts: Array
+	var made: WorkerParts
+
+	func _init(of: HexGrid, cache_key: String, threads: bool) -> void:
+		grid = of
+		key = cache_key
+		parts = FeatureRibbonPlanner.index_parts(of)
+		var list := parts
+		var plans := FeatureRibbonPlanner.index_plans(of)  # main thread: the workers get these
+		# The merge runs on the thread that registers the last part (not on the main thread).
+		made = WorkerParts.start(
+			list.size(),
+			func(n: int) -> Dictionary: return FeatureRibbonPlanner.index_part(plans, list[n]),
+			threads,
+			"Ribbon clearance",
+			func(results: Array) -> Dictionary:
+				return FeatureRibbonPlanner._merge_index(list, results)
+		)
+
+	func done() -> bool:
+		return made.done()
+
+	func result() -> Dictionary:
+		return made.final()
 
 
 # --- plan: pieces, chains, curves ---
