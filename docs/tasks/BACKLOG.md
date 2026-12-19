@@ -208,6 +208,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275f](TASK-275f-city-building-chunk-plans.md) | Real-scale look: Terrain load time (6/n) – building chunk plans in cities | 💡 idea | TASK-275a |
 | [TASK-275g](TASK-275g-vegetation-mask-jobs.md) | Real-scale look: Terrain load time (7/n) – the vegetation mask jobs that fill the worker pool during the map build | 💡 idea | TASK-275a |
 | [TASK-276](TASK-276-terrain-viewer-load-log.md) | Devtools: terrain viewer – live load log on the loading screen (stage log, per-thread jobs, chunk layer progress) | 🟣 to playtest | – |
+| [TASK-277](TASK-277-map-build-yields-frames.md) | Loading screen: the map build yields a frame after each stage (no 30 s window freeze) | 🟣 to playtest | – (soft: TASK-276) |
 | [TASK-272b](TASK-272b-map-bake-ribbons.md) | Real-scale look: Map bake at import (2/3): road / river / rail ribbons, water surfaces, bridges and drape baked – **withdrawn 2026-12-17: bake not worth it (ADR 0044), see TASK-275a** | 💡 idea | TASK-272a (soft: TASK-266, TASK-270) |
 | [TASK-272c](TASK-272c-map-bake-buildings.md) | Real-scale look: Map bake at import (3/3): building masses, ground under buildings, masks and style picks baked – **withdrawn 2026-12-17: bake not worth it (ADR 0044), see TASK-275a** | 💡 idea | TASK-272a, TASK-272b |
 | [TASK-267](TASK-267-zoom-indicator.md) | Battle HUD: zoom indicator – altimeter tape in metres at the left edge (`hud_v3/zoom_indicator.html` variant A) | 🔵 done | – |

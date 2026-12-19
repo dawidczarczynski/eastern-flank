@@ -170,7 +170,16 @@ func _ready() -> void:
 	UnitModels.request_scripts(model_ids.keys())
 	var map_started := Time.get_ticks_msec()
 	LoadTimeline.stage("map_build")
-	_map_view.build(state.grid)
+	# A frame is drawn after every map stage (TASK-277): the window and the loading screen do not
+	# freeze for the whole build.
+	# The world is hidden behind the opaque loading screen meanwhile: draw no 3D in those frames.
+	var viewport := get_viewport()
+	var had_3d := viewport.disable_3d
+	viewport.disable_3d = true
+	_map_view.build_pause = RenderingServer.frame_post_draw
+	await _map_view.build(state.grid)
+	_map_view.build_pause = Signal()
+	viewport.disable_3d = had_3d
 	LoadTimeline.done("map_build")
 	print(
 		"Map build: %d ms; ribbons %s" % [Time.get_ticks_msec() - map_started, FeatureRibbons.stats]

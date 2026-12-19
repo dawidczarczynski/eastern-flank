@@ -98,6 +98,12 @@ const CAMERA_SETTLE_USEC := 500000
 
 ## Graphics quality switches (GraphicsQuality.features), set by BattleController before use.
 var quality: Dictionary = {}
+## Awaited after each build() stage when set (BattleController: RenderingServer.frame_post_draw),
+## so the loading screen keeps drawing; unset, build() never suspends.
+var build_pause := Signal()
+## build() skips a pause when less than this has passed since the last one (short stages do not
+## each cost a frame; the terrain viewer's load log refreshes every 250 ms anyway).
+var build_pause_usec := 250_000
 ## The land cover of the map (TASK-108g, LandCover.for_map), set before build(); null or without a
 ## raster: the look follows the hex types. `_look` is its CoverLook for this build.
 var land_cover: LandCover
@@ -123,6 +129,9 @@ var threads := true
 ## build is then a cache hit. A main-thread load() while the worker pool is busy with the build's
 ## jobs waited up to 5 s for a worker.
 var _crop_catalog: CropCatalog
+## True while build() runs, also while it is suspended at a build_pause (TASK-277).
+var _in_build := false
+var _paused_at := 0
 var _look: CoverLook
 var _grid: HexGrid
 var _surface: TerrainSurface
@@ -239,6 +248,8 @@ func _notification(what: int) -> void:
 ## The hover ring pulses; geometry is only rebuilt in set_hover(). Chunks around the camera
 ## target are built within the frame budget (ChunkManager.process).
 func _process(delta: float) -> void:
+	if _in_build:
+		return
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera != null:
 		note_camera(camera.global_transform, Time.get_ticks_usec())
@@ -272,7 +283,14 @@ func _watch_rings() -> void:
 	)
 
 
+## Builds the whole map for `grid`. With `build_pause` set (the battle's loading screen) it awaits
+## that signal after each stage, so the window draws (loading screen, terrain viewer load log) and
+## does not freeze for the whole build; without it (tests, tools) it never suspends and returns
+## built. `_process` does nothing while a build runs, so a frame in between never reads a
+## half-built map.
 func build(grid: HexGrid) -> void:
+	_in_build = true
+	_paused_at = Time.get_ticks_usec()
 	LoadTimeline.stage("reset")
 	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
@@ -300,6 +318,7 @@ func build(grid: HexGrid) -> void:
 	var rect := playable.grow(EXTENT)
 	ring_stats = {}
 	LoadTimeline.done("reset")
+	await _pause()
 	LoadTimeline.stage("start_jobs")
 	_crop_catalog = CropCatalog.load_default()  # before the jobs below fill the worker pool
 	# TASK-204: the land beyond the map (the theatre layer's land cover, colour and DEM) is made on
@@ -319,6 +338,7 @@ func build(grid: HexGrid) -> void:
 	TerrainTextures.request(TerrainGround.texture_size(quality))
 	_ground_material = null
 	LoadTimeline.done("start_jobs")
+	await _pause()
 	# The planners read the surface, rivers and ribbon index from worker threads: fill the caches.
 	var shaped := Time.get_ticks_usec()
 	LoadTimeline.stage("water_terrain")
@@ -330,10 +350,12 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("ribbon_clearance")
 	FeatureRibbonPlanner.is_clear(_grid, 0.0, 0.0)
 	LoadTimeline.done("ribbon_clearance")
+	await _pause()
 	ring_stats["water"] = (Time.get_ticks_usec() - shaped) / 1000.0
 	LoadTimeline.stage("surface")
 	_surface = TerrainSurface.new(grid)
 	LoadTimeline.done("surface")
+	await _pause()
 	if ring_job != null:
 		var started := Time.get_ticks_usec()
 		LoadTimeline.stage("theatre_wait")
@@ -350,6 +372,7 @@ func build(grid: HexGrid) -> void:
 	_surface.prime()
 	_surface.water = water
 	LoadTimeline.done("surface_prime")
+	await _pause()
 	# Farmland parcels (TASK-108f) over the mesh and the near backdrop; null without fields. Baked
 	# on a worker thread while the terrain and the backdrop are built (it reads the grid only).
 	_parcels = null
@@ -373,12 +396,14 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("lattice")
 	_lattice = TerrainLattice.new(rect, _surface)
 	LoadTimeline.done("lattice")
+	await _pause()
 	var band := MapBackdrop.forest_band(_lattice.rect(), quality)
 	LoadTimeline.stage("vegetation_prepare")
 	_damage = DamageField.replace(_damage, _lattice.rect())  # TASK-238, keeps the stamps
 	_vegetation.set_damage(_damage)
 	_vegetation.prepare(grid, _lattice, _look, threads, band)
 	LoadTimeline.done("vegetation_prepare")
+	await _pause()
 	_mesh_origin = _lattice.origin
 	_mesh_step = Vector2.ONE * TerrainLattice.STEP
 	_mesh_cells = _lattice.cells
@@ -392,9 +417,11 @@ func build(grid: HexGrid) -> void:
 	_terrain.build_all_coarse(threads)
 	_chunks.register(_terrain.chunk_layer())
 	LoadTimeline.done("terrain_coarse")
+	await _pause()
 	LoadTimeline.stage("terrain_macro_attach")
 	_macro = TerrainMacro.attach(_terrain, _terrain_material(), quality, _chunks, _tiles_root)
 	LoadTimeline.done("terrain_macro_attach")
+	await _pause()
 	LoadTimeline.stage("terrain_near")
 	_near = null
 	if quality.get("terrain_lod", true):
@@ -404,9 +431,11 @@ func build(grid: HexGrid) -> void:
 		_near_on = TerrainNear.wanted(_camera_distance, false)
 		_chunks.set_enabled(TerrainNear.LAYER, _near_on)
 	LoadTimeline.done("terrain_near")
+	await _pause()
 	LoadTimeline.stage("buildings")
 	_build_buildings(buildings_job)
 	LoadTimeline.done("buildings")
+	await _pause()
 	var started := Time.get_ticks_usec()
 	LoadTimeline.stage("backdrop")
 	_edge = MapBackdrop.new(grid, hex_size, _lattice, _surface, _look, threads)
@@ -414,6 +443,7 @@ func build(grid: HexGrid) -> void:
 	_backdrop_types = _edge.types
 	_tiles_root.add_child(_edge.build_ground(_terrain_material()))
 	LoadTimeline.done("backdrop")
+	await _pause()
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
 	LoadTimeline.stage("ribbons")
 	_bridge_sites = FeatureRibbons.add_to(
@@ -432,6 +462,7 @@ func build(grid: HexGrid) -> void:
 	_build_road_ribbons()
 	LoadTimeline.done("road_index")
 	LoadTimeline.done("ribbons")
+	await _pause()
 	LoadTimeline.stage("parcels_wait")
 	if bake_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(bake_task)
@@ -442,6 +473,7 @@ func build(grid: HexGrid) -> void:
 	_vegetation.clip_parcels(_parcels, _terrain_material())
 	TerrainGround.set_parcels(_terrain_material(), _parcels, quality)
 	LoadTimeline.done("parcels_apply")
+	await _pause()
 	LoadTimeline.stage("vegetation")
 	_trees.clear()
 	_foliage = null
@@ -468,11 +500,13 @@ func build(grid: HexGrid) -> void:
 			grid, _surface, SCATTER_SEED, _lattice, _parcels, _look, tree_features, threads
 		)
 		LoadTimeline.done("tree_lines")
+		await _pause()
 		LoadTimeline.stage("forest")
 		var shell := _vegetation.build_forest(
 			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)
 		LoadTimeline.done("forest")
+		await _pause()
 		# The GPU area trees (TASK-275k) draw the open-land, forest and young edge trees; without
 		# their compute pass the foliage plan keeps them (set before the first chunk plan).
 		_foliage.gpu_area_trees = _vegetation.areas.gpu()
@@ -488,16 +522,20 @@ func build(grid: HexGrid) -> void:
 				_tiles_root.add_child(ring_shell)
 		WaterSurfaces.bind_forest_of(_tiles_root, _vegetation.forest.fill(), quality)
 	LoadTimeline.done("vegetation")
+	await _pause()
 	LoadTimeline.stage("water_plane")
 	_tiles_root.add_child(WaterPlane.build(rect, DETAIL_SIZE))
 	Wind.setup(quality.get("wind", true))
 	LoadTimeline.done("water_plane")
+	await _pause()
 	LoadTimeline.stage("grass")
 	_vegetation.build_grass(SCATTER_SEED, _parcels, satellite)
 	LoadTimeline.done("grass")
+	await _pause()
 	LoadTimeline.stage("crops")
 	_vegetation.build_crops(SCATTER_SEED, _parcels, _terrain_material())
 	LoadTimeline.done("crops")
+	await _pause()
 	LoadTimeline.stage("grid_and_furniture")
 	_grid_lines = _build_grid_lines()
 	_tiles_root.add_child(_grid_lines)
@@ -514,6 +552,22 @@ func build(grid: HexGrid) -> void:
 	_build_road_furniture()
 	_update_grid()
 	LoadTimeline.done("grid_and_furniture")
+	_in_build = false
+
+
+## True while build() runs (it may be suspended at a `build_pause` frame).
+func is_building() -> bool:
+	return _in_build
+
+
+func _pause() -> void:
+	if build_pause.is_null():
+		return
+	var now := Time.get_ticks_usec()
+	if now - _paused_at < build_pause_usec:
+		return
+	await build_pause
+	_paused_at = Time.get_ticks_usec()
 
 
 ## The real-road ribbon (TASK-275b): a chunk layer over the whole-cut road index, draped on the
