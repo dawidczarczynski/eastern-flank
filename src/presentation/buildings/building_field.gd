@@ -14,6 +14,10 @@ extends Node3D
 ## The footprint mask the vegetation keeps off (TASK-195b): BuildingMask, its tiles rasterised by
 ## the tile plans (LOD1: the far level of its buildings, LOD0: the near level) before the tile is
 ## built, its windows following the camera (with a RenderingDevice only).
+## A tile built after the first frame fades in (TASK-275n, ChunkFade): what is left of its fade is
+## in the tile mask (G / B / A for LOD0 / LOD1 / silhouette), and the shaders let a building that
+## no coarser LOD drew rise from its base over the fade (one a coarser LOD drew hands over at once,
+## as at a LOD change).
 
 const NEAR_LAYER := &"buildings_near"
 const MID_LAYER := &"buildings"
@@ -29,6 +33,10 @@ const MID_PRIORITY := 1
 const NEAR_PRIORITY := 0
 ## Mask texels around the layer area.
 const MASK_MARGIN := 2
+
+## Whether tiles are built at once now (ChunkManager.building_at_once: loading screen,
+## finish_chunks): then a new tile shows solid at once. Not set: never fades (tests, tools).
+var at_once := Callable()
 
 var _set: BuildingSet
 var _ground: BuildingGround
@@ -46,6 +54,8 @@ var _mask_first := Vector2i.ZERO
 var _mask_dirty := false
 var _terrain_near: TerrainNear
 var _building_mask: BuildingMask
+## Per LOD (0, 1, 2): Vector2i tile -> its fade 0..1 while it fades in.
+var _fading: Array[Dictionary] = [{}, {}, {}]
 
 
 ## Whether a battle on `grid` draws buildings: a map with buildings.
@@ -92,7 +102,7 @@ func setup(
 	var first := _set.tile_at(area.position) - Vector2i.ONE * MASK_MARGIN
 	var last := _set.tile_at(area.end) + Vector2i.ONE * MASK_MARGIN
 	_mask_first = first
-	_mask = Image.create(last.x - first.x + 1, last.y - first.y + 1, false, Image.FORMAT_R8)
+	_mask = Image.create(last.x - first.x + 1, last.y - first.y + 1, false, Image.FORMAT_RGBA8)
 	_mask_texture = ImageTexture.create_from_image(_mask)
 	var corner := _set.origin + Vector2(first) * BuildingLod.TILE_UNITS
 	for lod in 3:
@@ -353,12 +363,50 @@ func _finer_built(lod: int, tile: Vector2i) -> bool:
 	return true
 
 
+## Whether tiles built now fade in (built in play, not behind the loading screen).
+func fades_in() -> bool:
+	return at_once.is_valid() and not bool(at_once.call())
+
+
+## The fade 0..1 of tile `tile` of `lod` (1: solid or never faded; -1: not built).
+func fade_of(lod: int, tile: Vector2i) -> float:
+	if not _nodes[lod].has(tile) and not _fading[lod].has(tile):
+		return -1.0
+	return float(_fading[lod].get(tile, 1.0))
+
+
+## What is left of the fade-in of `lod`'s tile at LOD0 tile `tile` as the shaders read it (0..1).
+func mask_fade_at(lod: int, tile: Vector2i) -> float:
+	var t := tile - _mask_first
+	if t.x < 0 or t.y < 0 or t.x >= _mask.get_width() or t.y >= _mask.get_height():
+		return 0.0
+	var texel := _mask.get_pixel(t.x, t.y)
+	return [texel.g, texel.b, texel.a][lod]
+
+
+## Moves the fading tiles on by `delta` seconds (MapView, once a frame).
+func advance_fades(delta: float) -> void:
+	for lod in 3:
+		if _fading[lod].is_empty():
+			continue
+		for tile: Vector2i in _fading[lod].keys():
+			var fade := minf(float(_fading[lod][tile]) + delta / ChunkFade.SECONDS, 1.0)
+			if fade >= 1.0:
+				_fading[lod].erase(tile)
+			else:
+				_fading[lod][tile] = fade
+			_set_mask_fade(lod, tile, 1.0 - fade)
+
+
 func _build(lod: int, tile: Vector2i, plan: Variant) -> void:
 	_free(lod, tile)
 	var tile_plan: Dictionary = plan if plan is Dictionary else assemble(lod, plan, tile)
 	if lod == 0:
 		_ground.add_tile(tile, tile_plan["patches"])
 	_set_mask(lod, tile, true)
+	if fades_in():
+		_fading[lod][tile] = 0.0
+		_set_mask_fade(lod, tile, 1.0)
 	var mesh: ArrayMesh = tile_plan["mesh"]
 	if mesh == null:
 		return
@@ -378,8 +426,10 @@ func _build(lod: int, tile: Vector2i, plan: Variant) -> void:
 
 
 func _free(lod: int, tile: Vector2i) -> void:
-	if lod < 2:
-		_set_mask(lod, tile, false)
+	_set_mask(lod, tile, false)
+	if _fading[lod].has(tile):
+		_fading[lod].erase(tile)
+		_set_mask_fade(lod, tile, 0.0)
 	if lod == 0:
 		_ground.remove_tile(tile)
 	var node: MeshInstance3D = _nodes[lod].get(tile)
@@ -390,18 +440,33 @@ func _free(lod: int, tile: Vector2i) -> void:
 
 
 func _set_mask(lod: int, tile: Vector2i, on: bool) -> void:
-	if lod == 2:
-		return
-	var bit := BuildingLod.MASK_NEAR if lod == 0 else BuildingLod.MASK_MID
+	var bit: int = [BuildingLod.MASK_NEAR, BuildingLod.MASK_MID, BuildingLod.MASK_FAR][lod]
 	var per := roundi(BuildingLod.tile_units(lod) / BuildingLod.TILE_UNITS)
 	for z in per:
 		for x in per:
 			var t := tile * per + Vector2i(x, z) - _mask_first
 			if t.x < 0 or t.y < 0 or t.x >= _mask.get_width() or t.y >= _mask.get_height():
 				continue
-			var value := roundi(_mask.get_pixel(t.x, t.y).r * 255.0)
+			var texel := _mask.get_pixel(t.x, t.y)
+			var value := roundi(texel.r * 255.0)
 			value = (value | bit) if on else (value & ~bit)
-			_mask.set_pixel(t.x, t.y, Color(value / 255.0, 0.0, 0.0))
+			texel.r = value / 255.0
+			_mask.set_pixel(t.x, t.y, texel)
+	_mask_dirty = true
+
+
+## Writes what is left of the fade of `lod`'s tile `tile` (0 solid .. 1 just built) into the mask
+## texels of its LOD0 tiles (G / B / A).
+func _set_mask_fade(lod: int, tile: Vector2i, left: float) -> void:
+	var per := roundi(BuildingLod.tile_units(lod) / BuildingLod.TILE_UNITS)
+	for z in per:
+		for x in per:
+			var t := tile * per + Vector2i(x, z) - _mask_first
+			if t.x < 0 or t.y < 0 or t.x >= _mask.get_width() or t.y >= _mask.get_height():
+				continue
+			var texel := _mask.get_pixel(t.x, t.y)
+			texel[lod + 1] = left
+			_mask.set_pixel(t.x, t.y, texel)
 	_mask_dirty = true
 
 

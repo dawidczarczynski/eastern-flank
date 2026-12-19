@@ -27,8 +27,9 @@ const BACKDROP_WIDTH := 14.0
 ## 1; the haze of TASK-190 makes the distance), no blend at the seam.
 const TRUE_BACKDROP_VALUE := 1.0
 const TRUE_BACKDROP_SATURATION := 1.0
-## Terrain mesh UVs: world (x, z) / DETAIL_TILE (the shader samples in world space; the UVs
-## only define the tangent frame). DETAIL_SIZE is the procedural water normal map size.
+## Coarse terrain mesh UVs: world (x, z) / DETAIL_TILE (the shader samples in world space and
+## reads no UV; fine and near chunks carry their fade-in morph source there instead, TASK-275n).
+## DETAIL_SIZE is the procedural water normal map size.
 const DETAIL_TILE := 1.45
 const DETAIL_SIZE := 256
 const GRID_LINE_COLOR := Color("#e9eddc")
@@ -87,6 +88,9 @@ const TERRAIN_VISUAL_LAYER := 2
 const TERRAIN_LAYER_MASK := 1 << (TERRAIN_VISUAL_LAYER - 1)
 const GRASS_VISUAL_LAYER := 3
 const GRASS_LAYER_MASK := 1 << (GRASS_VISUAL_LAYER - 1)
+## How long the camera must stand still before the chunk rings plan at high pool priority
+## (TASK-275n, note_camera).
+const CAMERA_SETTLE_USEC := 500000
 
 ## Generated once per run: the water normal texture.
 
@@ -147,6 +151,9 @@ var _near_on := false
 var _chunks := ChunkManager.new()
 ## Whether _watch_rings printed its line for this build.
 var _rings_done_reported := false
+## The camera transform note_camera last saw change, and when (usec ticks; 0: never).
+var _camera_transform := Transform3D()
+var _camera_moved_usec := 0
 ## Real-scale forest and near grass, and the camera-centred chunk manager (TASK-135).
 var _vegetation := RealScaleVegetation.new()
 var _foliage: FoliageChunks
@@ -231,8 +238,15 @@ func _notification(what: int) -> void:
 
 ## The hover ring pulses; geometry is only rebuilt in set_hover(). Chunks around the camera
 ## target are built within the frame budget (ChunkManager.process).
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera != null:
+		note_camera(camera.global_transform, Time.get_ticks_usec())
 	_chunks.process()
+	if _terrain != null:
+		_terrain.fades.advance(delta)
+	if _buildings != null:
+		_buildings.advance_fades(delta)
 	_watch_rings()
 	_follow_viewport_camera()
 	_vegetation.process()
@@ -368,6 +382,7 @@ func build(grid: HexGrid) -> void:
 	_mesh_cells = _lattice.cells
 	LoadTimeline.stage("terrain_chunks")
 	_terrain = TerrainChunks.new(grid, hex_size, _lattice, _terrain_material(), _look)
+	_terrain.at_once = _chunks.building_at_once  # fine / near chunks built in play fade in
 	_tiles_root.add_child(_terrain.coarse_root)
 	_tiles_root.add_child(_terrain.fine_root)
 	LoadTimeline.done("terrain_chunks")
@@ -554,6 +569,7 @@ func _build_buildings(job: WorkerJob) -> void:
 	var roads := _grid.roads() if _grid != null else null
 	if field.setup(geometry, area, _lattice.origin, mesh_height_at, low, _near, threads, roads):
 		_buildings = field
+		field.at_once = _chunks.building_at_once  # tiles built in play fade in
 		_tiles_root.add_child(field)
 		for layer in field.layers():
 			_chunks.register(layer)
@@ -661,6 +677,16 @@ func set_camera_position(position: Vector3) -> void:
 	if _lattice == null:
 		return
 	_vegetation.set_camera(position, position.y - visible_ground_height(position.x, position.z))
+
+
+## Tells the chunk manager whether the camera has stood still for CAMERA_SETTLE_USEC (pan, zoom
+## and tilt all move its transform): the rings then plan at high pool priority (TASK-275n,
+## ChunkManager.camera_still). `now_usec`: Time.get_ticks_usec().
+func note_camera(transform: Transform3D, now_usec: int) -> void:
+	if not transform.is_equal_approx(_camera_transform) or _camera_moved_usec == 0:
+		_camera_transform = transform
+		_camera_moved_usec = now_usec
+	_chunks.camera_still = now_usec - _camera_moved_usec >= CAMERA_SETTLE_USEC
 
 
 func _follow_viewport_camera() -> void:

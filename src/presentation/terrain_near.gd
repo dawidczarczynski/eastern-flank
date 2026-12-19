@@ -4,7 +4,9 @@ extends RefCounted
 ## drawn at SUBDIVISION x the lattice resolution (1/32 unit = 4.5 m instead of 36 m), in chunks of
 ## one TerrainChunks block (4 x 4 lattice cells = 1 world unit), a ChunkLayer ("terrain_near") the
 ## ChunkManager builds and frees like the others. A built near chunk punches its block out of the
-## fine chunk under it (TerrainChunks.set_hole), so the two never overlap.
+## fine chunk under it (TerrainChunks.set_hole), so the two never overlap; built in play it morphs
+## from the fine surface it replaces to its own (TASK-275n, ChunkFade; its UV holds the fine
+## height and normal under each vertex).
 ##
 ## Heights: inside a chunk every vertex samples the TerrainSurface (the function the core tile
 ## heights come from), so a unit standing at a tile centre touches the drawn ground. An edge has
@@ -155,7 +157,6 @@ func plan(chunk: Vector2i) -> Dictionary:
 			if gj0 + b <= 0 or gj0 + b >= max_j:
 				dz *= 2.0
 			normals[k] = Vector3(-dx, 1.0, -dz).normalized()
-			uvs[k] = Vector2(x, z) / MapView.DETAIL_TILE
 			# The fine triangle the vertex lies on and its barycentric weights there.
 			var ci := mini(a / SUBDIVISION, LATTICE_CELLS - 1)
 			var cj := mini(b / SUBDIVISION, LATTICE_CELLS - 1)
@@ -185,6 +186,8 @@ func plan(chunk: Vector2i) -> Dictionary:
 					weights[k * layers + layer] += fine_weights[corner * layers + layer] * f
 			fine_y[k] = y
 			fine_n[k] = nf.normalized()
+			# The UV is free in the terrain shader: the morph source of the fade-in (TASK-275n).
+			uvs[k] = Vector2(y, ChunkFade.pack_normal(fine_n[k]))
 			tints[k] = tint
 	var edges: Array[Dictionary] = []
 	for e in 4:
@@ -235,6 +238,8 @@ func plan(chunk: Vector2i) -> Dictionary:
 	TerrainChunks.add_skirt(
 		n, n, vertices, normals, tangents, uvs, tints, weights, indices, SKIRT_DEPTH
 	)
+	for k in range(count, uvs.size()):
+		uvs[k].x -= SKIRT_DEPTH
 	var packed := TerrainGround.pack_weights(weights)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -267,6 +272,8 @@ func build_chunk(chunk: Vector2i, chunk_plan: Variant) -> void:
 		if raw[e]:
 			_set_edge(chunk + NEIGHBOURS[e], e ^ 1, true)
 	var at := TerrainChunks.block_of(chunk)
+	if _terrain.fades_in():
+		_terrain.fades.start(node)  # built in play (TASK-275n): morphs from the fine surface
 	_terrain.set_hole(at[0], at[1], true)
 
 
@@ -275,6 +282,7 @@ func free_chunk(chunk: Vector2i) -> void:
 	if entry.is_empty():
 		return
 	var node: MeshInstance3D = entry["node"]
+	_terrain.fades.cancel(node)
 	root.remove_child(node)
 	node.queue_free()
 	_built.erase(chunk)
@@ -291,6 +299,11 @@ func nodes() -> Array[MeshInstance3D]:
 	for entry: Dictionary in _built.values():
 		result.append(entry["node"])
 	return result
+
+
+## The node of built near chunk `chunk` (null: not built).
+func node_of(chunk: Vector2i) -> MeshInstance3D:
+	return (_built.get(chunk, {}) as Dictionary).get("node")
 
 
 func built_chunks() -> Array[Vector2i]:

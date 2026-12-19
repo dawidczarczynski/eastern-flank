@@ -18,7 +18,8 @@ const CATALOG_SCENE_PATH := "res://scenes/ui/unit_catalog.tscn"
 const STAFF_MAP_SCENE_PATH := "res://scenes/operational/staff_map.tscn"
 const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
 ## SCREENSHOT_STREAM=1 (TASK-275m): the map view keeps processing from the first frame on, its
-## chunks streaming as in play (no wait, unlike SCREENSHOT_ROAD_RING).
+## chunks streaming as in play (no wait, unlike SCREENSHOT_ROAD_RING; TASK-275n: and nothing built
+## at once before the shot or the frame probe).
 ## SCREENSHOT_ROAD_RING=1 (TASK-275b, tools/load_time.sh): after the load the map view streams as in
 ## play until the road ribbon layer's view ring is complete (its `Road ribbons: view ring done`
 ## line), at most this long (ms); then the shot is taken as usual.
@@ -725,7 +726,10 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_SELECT_UNIT=<unit id> selects that unit (reach wash) and hovers a
 ## tile two columns right of it (path dots). Runs once the scene's _ready has finished.
 func _apply_debug_selection() -> void:
-	_battle.call("debug_build_grass")
+	# SCREENSHOT_STREAM (TASK-275n fix): the probe times the frames while the rings fill in, so
+	# nothing is built at once here (finish_chunks blocked ~80 s at Vilnius before the probe began).
+	if OS.get_environment("SCREENSHOT_STREAM") == "":
+		_battle.call("debug_build_grass")
 	var min_distance := ScreenshotOptions.parse_min_distance(
 		OS.get_environment("SCREENSHOT_MIN_DISTANCE")
 	)

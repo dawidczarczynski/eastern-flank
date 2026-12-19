@@ -20,16 +20,16 @@ build_factor = 1.5
 free_factor = 1.2
 low_quality_factor = 0.66
 start_reach_m = {
-&"buildings": &"full",
-&"buildings_far": &"full",
-&"buildings_near": &"full",
+&"buildings": &"view",
+&"buildings_far": &"view",
+&"buildings_near": &"view",
 &"forest": &"view",
 &"furniture": &"view",
 &"grid": &"view",
 &"marks": &"view",
 &"road_ribbons": 1000.0,
-&"terrain": &"full",
-&"terrain_near": &"full",
+&"terrain": &"view",
+&"terrain_near": &"view",
 &"trees": &"view"
 }
 start_margin_m = 300.0

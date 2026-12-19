@@ -72,6 +72,12 @@ var instant_budget_usec := DEFAULT_INSTANT_BUDGET_USEC
 ## Whether `loading` applies the layers' start rules (off: LOAD_FULL, every layer builds its whole
 ## ring behind the loading screen, as before TASK-275m).
 var limit_start := true
+## Whether the camera has stood still for a moment (MapView.note_camera, TASK-275n). In play the
+## shared lane then plans at high pool priority on every play worker and the own_batch lane waits
+## while the shared one has work, so the rings that stream after the loading screen fill fast;
+## while the camera moves the shared lane stays at low priority (high-priority plans during a pan
+## starved the pool tasks the main thread waits on: a 1.9 s frame in the pan probe).
+var camera_still := false
 
 var _rings: ChunkRings
 var _low_quality := false
@@ -698,14 +704,22 @@ func _plan_now(count: int) -> void:
 ## (four busy workers starved the main and render threads into 80–140 ms frames while panning): the
 ## own_batch lane plans OWN_BATCH_PLAY_THREADS at high pool priority, one job per thread a batch
 ## (its jobs take seconds: a bigger batch would keep wait() / clear() blocked that long), and the
-## shared lane, at normal priority, gets the rest (at least one) while it runs.
+## shared lane, at low priority, gets the rest (at least one) while it runs – at high priority, with
+## the own_batch lane waiting for it, while the camera stands still (`camera_still`, TASK-275n).
 func _start_batch(lane: int, all_threads: bool, unlimited := false) -> void:
 	var batch := _batches[lane]
 	var pending: Array = _pending[lane]
 	if batch.task >= 0 or not batch.jobs.is_empty() or pending.is_empty():
 		return
+	var boost := camera_still and not all_threads
+	# The own lane waits while the camera stands still and the shared lane has work, and also
+	# while a high-priority shared batch still runs after the camera began to move (three busy
+	# workers then kept the renderer's own pool tasks waiting: a 239 ms frame in the pan probe).
+	if lane == 1 and not all_threads:
+		if (boost and _shared_busy()) or (_batches[0].task >= 0 and _batches[0].high):
+			return
 	var workers := -1 if all_threads else play_workers(lane)
-	var high := all_threads or lane == 1
+	var high := all_threads or lane == 1 or boost
 	var most := BATCH_SIZE if all_threads or lane == 0 else OWN_BATCH_PLAY_THREADS
 	var threads_used := OS.get_processor_count() if workers < 0 else workers
 	var budget := float(BATCH_USEC_PER_WORKER * threads_used)
@@ -742,6 +756,16 @@ func play_workers(lane: int) -> int:
 		return OWN_BATCH_PLAY_THREADS
 	var own := OWN_BATCH_PLAY_THREADS if _batches[1].task >= 0 else 0
 	return maxi(1, OS.get_processor_count() - PLAY_THREADS_SPARED - own)
+
+
+## Whether the shared lane has work (a running batch or pending jobs).
+func _shared_busy() -> bool:
+	return _batches[0].task >= 0 or not (_pending[0] as Array).is_empty()
+
+
+## Whether the running batch of `lane` was started at high pool priority.
+func batch_high(lane: int) -> bool:
+	return _batches[lane].high
 
 
 ## Jobs in the running (or finished, not yet collected) batch of `lane`.
@@ -852,12 +876,15 @@ class Batch:
 	var mutex := Mutex.new()
 	## The WorkerThreadPool group task (-1: none running).
 	var task := -1
+	## Started at high pool priority.
+	var high := false
 	var _layers: Array[ChunkLayer] = []
 
 	## Starts the worker jobs (work_job filled) on the pool: `max_tasks` threads (-1: all), at high
 	## pool priority with `high`.
 	func start(layers: Array[ChunkLayer], max_tasks: int, high: bool) -> void:
 		_layers = layers
+		self.high = high
 		plans = []
 		plans.resize(work_job.size())
 		usec = []

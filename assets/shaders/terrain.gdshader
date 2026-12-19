@@ -18,6 +18,13 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://assets/shaders/terrain_material.gdshaderinc"
 #include "res://assets/shaders/damage_field.gdshaderinc"
 #include "res://assets/shaders/building_flatten.gdshaderinc"
+#include "res://assets/shaders/chunk_fade.gdshaderinc"
+
+// Fade-in of a fine / near chunk built after the first frame (TASK-275n, ChunkFade,
+// chunk_fade.gdshaderinc): below 1 its vertices morph from the coarser surface it replaces – UV.x
+// that surface's height, UV.y its packed normal (TerrainChunks.morph_uv; negative: keep the
+// normal) – to their own; 1 (the default) draws the mesh as it is.
+instance uniform float chunk_fade = 1.0;
 
 // Damage field (TASK-238, damage_field.gdshaderinc): scorch darkens the ground to char, a crater
 // shows fresh earth and tilts the normal by the slope of its bowl; it is read after the far macro
@@ -114,6 +121,13 @@ varying vec3 weights_b;
 varying vec2 vertex_tint;
 
 void vertex() {
+	if (chunk_fade < 1.0) {
+		float f = chunk_fade_ease(chunk_fade);
+		VERTEX.y = mix(UV.x, VERTEX.y, f);
+		if (UV.y >= 0.0) {
+			NORMAL = normalize(mix(chunk_fade_normal(UV.y), NORMAL, f));
+		}
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (damage_sink > 0.5) {
 		// The ground under the buildings (TASK-195a): only the near mesh is flattened.

@@ -15,6 +15,11 @@ extends RefCounted
 ## slivers where a fine chunk meets a coarse one or the backdrop ring.
 ## The plans (`plan`) are pure and run on the worker threads; the nodes are made on the main
 ## thread (`build_fine`, `build_coarse`).
+## A fine chunk built after the first frame fades in (TASK-275n, ChunkFade): its coarse triangles
+## leave the group at once and the fine mesh morphs from exactly their surface to its own (each
+## vertex's UV holds the coarse height and normal under it, `morph_uv`), so the ground never has a
+## hole and the two never overlap (no z-fight); the near terrain (TerrainNear) morphs from the fine
+## surface the same way.
 
 const COARSE_STRIDE := 4
 const COARSE_GROUP := 4
@@ -36,6 +41,11 @@ var coarse_root := Node3D.new()
 var bake_border := 0
 var on_fine_built := Callable()
 var on_fine_freed := Callable()
+## The fades of the fine and the near chunks (MapView advances them once a frame).
+var fades := ChunkFade.new()
+## Whether chunks are built at once now (ChunkManager.building_at_once: loading screen,
+## finish_chunks): then a new chunk shows solid at once. Not set: never fades (tests, tools).
+var at_once := Callable()
 
 var _grid: HexGrid
 var _hex_size := 1.0
@@ -182,8 +192,11 @@ func _refresh_group(group: Vector2i) -> void:
 
 
 func build_fine(chunk: Vector2i, chunk_plan: Variant) -> void:
+	free_fine(chunk, false)
 	var node := chunk_instance(chunk_plan, "%s_%d_%d" % [FINE_NODE, chunk.x, chunk.y], true)
 	fine_root.add_child(node)
+	if fades_in():
+		fades.start(node)
 	_fine[chunk] = node
 	_fine_plans[chunk] = chunk_plan
 	if _holes.has(chunk):
@@ -193,16 +206,25 @@ func build_fine(chunk: Vector2i, chunk_plan: Variant) -> void:
 		on_fine_built.call(chunk, chunk_plan["bake"])
 
 
-func free_fine(chunk: Vector2i) -> void:
+## Frees fine chunk `chunk` (its coarse triangles come back); `notify` false: no on_fine_freed
+## (a rebuild).
+func free_fine(chunk: Vector2i, notify := true) -> void:
 	var node: MeshInstance3D = _fine.get(chunk)
-	if node != null:
-		fine_root.remove_child(node)
-		node.queue_free()
+	if node == null:
+		return
+	fades.cancel(node)
+	fine_root.remove_child(node)
+	node.queue_free()
 	_fine.erase(chunk)
 	_fine_plans.erase(chunk)
 	_refresh_group(group_of(chunk))
-	if on_fine_freed.is_valid():
+	if notify and on_fine_freed.is_valid():
 		on_fine_freed.call(chunk)
+
+
+## Whether a chunk built now fades in (built in play, not behind the loading screen).
+func fades_in() -> bool:
+	return at_once.is_valid() and not bool(at_once.call())
 
 
 ## Leaves block `block` (row-major index of the BLOCK_CELLS blocks) of fine chunk `chunk` out of
@@ -260,6 +282,11 @@ func _refresh_fine(chunk: Vector2i) -> void:
 ## Whether the coarse mesh of `chunk` is drawn (no fine chunk built there).
 func coarse_shows(chunk: Vector2i) -> bool:
 	return not _fine.has(chunk)
+
+
+## The node of fine chunk `chunk` (null: not built).
+func fine_node(chunk: Vector2i) -> MeshInstance3D:
+	return _fine.get(chunk)
 
 
 func fine_nodes() -> Array[MeshInstance3D]:
@@ -512,17 +539,64 @@ func plan(chunk: Vector2i, stride: int) -> Dictionary:
 	var tints: PackedVector2Array = surface["tints"]
 	var weights: PackedFloat32Array = surface["weights"]
 	var count := vertices.size()
+	if stride == 1:
+		# The UV is free in the terrain shader: the morph source of the chunk's fade-in.
+		uvs = morph_uv(vertices, normals, nx, nz)
 	var indices := grid_indices(nx, nz)
 	var owners := PackedInt32Array()
 	add_skirt(
 		nx, nz, vertices, normals, tangents, uvs, tints, weights, indices, SKIRT_DEPTH, owners
 	)
+	if stride == 1:
+		for k in range(count, uvs.size()):
+			uvs[k].x -= SKIRT_DEPTH  # a skirt vertex morphs SKIRT_DEPTH below its edge vertex
 	var arrays := _arrays(vertices, normals, tangents, uvs, tints, weights, indices)
 	var result := {"arrays": arrays, "vertices": count}
 	if stride == 1:
 		result["blocks"] = _blocks_of(nx, nz, indices, owners)
 	if not bake.is_empty():
 		result["bake"] = bake
+	return result
+
+
+## The morph source of a full-resolution chunk's (nx + 1) x (nz + 1) surface vertices (TASK-275n,
+## ChunkFade): per vertex (height, packed normal) of the coarse mesh under it – the coarse cell's
+## triangle (every COARSE_STRIDE-th vertex, split along the b–c diagonal as grid_indices does)
+## interpolated barycentrically, its normals likewise (a lattice vertex's attributes do not depend
+## on the stride). At morph 0 the fine chunk is the coarse one, triangle for triangle.
+static func morph_uv(
+	vertices: PackedVector3Array, normals: PackedVector3Array, nx: int, nz: int
+) -> PackedVector2Array:
+	var row := nx + 1
+	var cx := maxi(nx / COARSE_STRIDE, 1)
+	var cz := maxi(nz / COARSE_STRIDE, 1)
+	var result := PackedVector2Array()
+	result.resize(row * (nz + 1))
+	for b in nz + 1:
+		var cj := mini(b / COARSE_STRIDE, cz - 1)
+		var v := clampf(float(b - cj * COARSE_STRIDE) / COARSE_STRIDE, 0.0, 1.0)
+		for a in row:
+			var ci := mini(a / COARSE_STRIDE, cx - 1)
+			var u := clampf(float(a - ci * COARSE_STRIDE) / COARSE_STRIDE, 0.0, 1.0)
+			var a0 := ci * COARSE_STRIDE
+			var a1 := mini(a0 + COARSE_STRIDE, nx)
+			var b0 := cj * COARSE_STRIDE
+			var b1 := mini(b0 + COARSE_STRIDE, nz)
+			var ka := b0 * row + a0
+			var kb := b0 * row + a1
+			var kc := b1 * row + a0
+			var kd := b1 * row + a1
+			var y: float
+			var n: Vector3
+			if u + v <= 1.0:
+				y = vertices[ka].y + u * (vertices[kb].y - vertices[ka].y)
+				y += v * (vertices[kc].y - vertices[ka].y)
+				n = normals[ka] * (1.0 - u - v) + normals[kb] * u + normals[kc] * v
+			else:
+				y = vertices[kd].y + (1.0 - u) * (vertices[kc].y - vertices[kd].y)
+				y += (1.0 - v) * (vertices[kb].y - vertices[kd].y)
+				n = normals[kd] * (u + v - 1.0) + normals[kc] * (1.0 - u) + normals[kb] * (1.0 - v)
+			result[b * row + a] = Vector2(y, ChunkFade.pack_normal(n.normalized()))
 	return result
 
 

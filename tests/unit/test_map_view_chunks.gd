@@ -205,3 +205,27 @@ func test_types_without_noise_give_the_same_weights_for_any_noise() -> void:
 	assert_true(TerrainSplat.uses_noise(Terrain.Type.PLAINS))
 	assert_true(TerrainSplat.uses_noise(-1), "the off-map margin")
 	assert_false(TerrainSplat.uses_noise(Terrain.Type.FOREST))
+
+
+func test_the_rings_plan_at_high_priority_only_once_the_camera_stands_still() -> void:
+	# TASK-275n: pan, zoom and tilt all move the camera transform; CAMERA_SETTLE_USEC after the
+	# last move the chunk manager may plan at high pool priority.
+	var view := MapView.new()
+	var settle := MapView.CAMERA_SETTLE_USEC
+	var t := Transform3D(Basis(), Vector3(1.0, 5.0, 2.0))
+	view.note_camera(t, 1000)
+	assert_false(view.chunks().camera_still, "just seen")
+	view.note_camera(t, 1000 + settle - 1)
+	assert_false(view.chunks().camera_still, "not settled yet")
+	view.note_camera(t, 1000 + settle)
+	assert_true(view.chunks().camera_still, "still for the settle time")
+	# A pan (position), a tilt or zoom (basis) moves it at once.
+	var panned := Transform3D(t.basis, t.origin + Vector3(0.3, 0.0, 0.0))
+	view.note_camera(panned, 2000 + settle)
+	assert_false(view.chunks().camera_still, "panning")
+	view.note_camera(panned, 2000 + 2 * settle)
+	assert_true(view.chunks().camera_still)
+	var tilted := Transform3D(panned.basis.rotated(Vector3.RIGHT, 0.05), panned.origin)
+	view.note_camera(tilted, 2001 + 2 * settle)
+	assert_false(view.chunks().camera_still, "tilting")
+	view.free()

@@ -40,13 +40,21 @@ func _surface_mesh(node_name: String) -> ArrayMesh:
 	return instance.mesh as ArrayMesh
 
 
-func test_terrain_mesh_has_uvs_scaled_by_detail_tile() -> void:
+func test_fine_terrain_uvs_hold_the_coarse_surface_it_morphs_from() -> void:
+	# TASK-275n: the UV is free in the terrain shader; a fine chunk's UV is (coarse height, packed
+	# coarse normal) under each vertex, the source of its fade-in morph.
 	var arrays := _surface_mesh("Terrain").surface_get_arrays(0)
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	assert_true(uvs.size() > 0 and uvs.size() == vertices.size(), "one UV per vertex")
-	var v := vertices[7]
-	assert_true(uvs[7].is_equal_approx(Vector2(v.x, v.z) / MapView.DETAIL_TILE))
+	var stride := TerrainChunks.COARSE_STRIDE
+	# On a coarse vertex the source is the vertex itself; between two on row 0 the coarse edge.
+	assert_true(absf(uvs[0].x - vertices[0].y) < 1e-5)
+	assert_true(absf(uvs[stride].x - vertices[stride].y) < 1e-5)
+	assert_true(ChunkFade.unpack_normal(uvs[stride].y).distance_to(normals[stride]) < 0.01)
+	var mid := lerpf(vertices[stride].y, vertices[2 * stride].y, 0.75)
+	assert_true(absf(uvs[stride + 3].x - mid) < 1e-5, "3/4 of the way along the coarse edge")
 
 
 func test_terrain_material_is_the_splat_shader_with_its_layer_arrays() -> void:

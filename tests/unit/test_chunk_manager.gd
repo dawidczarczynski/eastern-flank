@@ -683,6 +683,63 @@ func test_in_play_the_own_batch_lane_plans_one_job_a_batch_and_the_shared_lane_g
 	manager.clear()
 
 
+func test_a_still_camera_plans_the_rings_at_high_priority_and_the_own_lane_waits() -> void:
+	# TASK-275n: after the loading screen the terrain and building rings stream in the shared lane;
+	# while the camera stands still it plans at high pool priority (every play worker) and the far
+	# road chunks wait for it; a moving camera keeps it at low priority beside the road lane.
+	var fast := SlowStub.new()
+	fast.plan_usec = 50000
+	var slow := SlowStub.new()
+	slow.plan_usec = 20000
+	var rings := ChunkRings.new()
+	rings.reach_m = {
+		&"fast": 20.0 * MapScale.metres_per_unit, &"slow": 20.0 * MapScale.metres_per_unit
+	}
+	var manager := ChunkManager.new(rings)
+	manager.threads = true
+	manager.register(ChunkLayer.new(&"fast", SIZE, AREA, fast.build, fast.free_chunk, fast.plan))
+	var slow_layer := ChunkLayer.new(&"slow", SIZE, AREA, slow.build, slow.free_chunk, slow.plan)
+	slow_layer.own_batch = true
+	manager.register(slow_layer)
+	# Moving: low priority, both lanes side by side.
+	manager.update(Vector2.ZERO)
+	manager.process()
+	assert_true(manager.batch_size(0) > 0 and manager.batch_size(1) > 0, "both lanes plan")
+	assert_false(manager.batch_high(0), "the shared lane at low priority while moving")
+	manager.clear()
+	# Still: the shared lane at high priority, the own lane waits until it is idle.
+	manager.camera_still = true
+	manager.update(Vector2(1.0, 0.0))
+	manager.process()
+	assert_true(manager.batch_size(0) > 0, "the shared lane plans")
+	assert_true(manager.batch_high(0), "at high priority")
+	assert_eq(manager.batch_size(1), 0, "the own lane waits")
+	# The camera moves while that batch runs: the own lane still waits for it to end.
+	manager.camera_still = false
+	manager.process()
+	assert_eq(manager.batch_size(1), 0, "no road job beside a running high-priority batch")
+	manager.camera_still = true
+	var started := Time.get_ticks_msec()
+	while manager.queued_count(&"fast") > 0 and Time.get_ticks_msec() - started < 10000:
+		manager.process()
+		assert_true(
+			manager.queued_count(&"fast") == 0 or manager.batch_size(1) == 0,
+			"no road job while the shared ring fills"
+		)
+		OS.delay_usec(1000)
+	assert_eq(manager.queued_count(&"fast"), 0)
+	manager.process()
+	manager.process()
+	assert_eq(manager.batch_size(1), ChunkManager.OWN_BATCH_PLAY_THREADS, "then the own lane plans")
+	# Behind the loading screen the lanes plan side by side on every core, still or not.
+	manager.clear()
+	manager.update(Vector2(2.0, 0.0))
+	manager.loading = true
+	manager.process()
+	assert_true(manager.batch_size(0) > 0 and manager.batch_size(1) > 0, "both lanes while loading")
+	manager.clear()
+
+
 func test_a_start_radius_beyond_the_build_ring_is_clamped_to_it() -> void:
 	var stub := Stub.new()
 	var rings := _rings(2.0)

@@ -30,6 +30,7 @@ float building_value_noise(vec2 p) {
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/building_lod.gdshaderinc"
+#include "res://assets/shaders/chunk_fade.gdshaderinc"
 #if BUILDING_LOD == 0
 #include "res://assets/shaders/building_facade.gdshaderinc"
 #endif
@@ -38,7 +39,9 @@ float building_value_noise(vec2 p) {
 #include "res://assets/shaders/shadow_caster.gdshaderinc"
 #endif
 
-// The tile mask (BuildingField): one R8 texel per LOD0 tile, BuildingLod.MASK_* bits.
+// The tile mask (BuildingField): one RGBA8 texel per LOD0 tile, R the BuildingLod.MASK_* bits, G /
+// B / A what is left of the fade-in of its LOD0 / LOD1 / silhouette tile (TASK-275n, ChunkFade:
+// 0 done, 1 just built).
 uniform sampler2D building_mask : filter_nearest, repeat_disable;
 // x, z of the mask's first tile corner, tiles per world unit.
 uniform vec3 building_mask_rect = vec3(0.0, 0.0, 1.0);
@@ -99,21 +102,36 @@ vec2 building_tile_shift(float level, vec3 lattice) {
 	return mix(h, shift, step(vec2(0.5), lattice.xy));
 }
 
-int building_mask_at(vec2 p) {
+vec4 building_mask_at(vec2 p) {
 	ivec2 size = textureSize(building_mask, 0);
 	ivec2 t = ivec2(floor((p - building_mask_rect.xy) * building_mask_rect.z));
 	if (t.x < 0 || t.y < 0 || t.x >= size.x || t.y >= size.y) {
-		return 0;
+		return vec4(0.0);
 	}
-	return int(texelFetch(building_mask, t, 0).r * 255.0 + 0.5);
+	return texelFetch(building_mask, t, 0);
 }
 
 void vertex() {
 	vec3 anchor = (MODEL_MATRIX * vec4(CUSTOM0.xyz, 1.0)).xyz;
 	// The viewport's camera also in the shadow passes (CAMERA_POSITION_WORLD is the light there).
 	float d = distance(anchor, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-	int mask = building_mask_at(anchor.xz);
-	bool skip = building_lod_drawn(d, CUSTOM0.w, mask, UV2.x > 0.5) != BUILDING_LOD;
+	vec4 texel = building_mask_at(anchor.xz);
+	int mask = int(texel.r * 255.0 + 0.5);
+	bool small = UV2.x > 0.5;
+	int lod = building_lod_drawn(d, CUSTOM0.w, mask, small);
+	bool skip = lod != BUILDING_LOD;
+	// The fade-in of a tile built after the first frame (TASK-275n, chunk_fade.gdshaderinc): a
+	// building no coarser LOD drew before (the next coarser LOD without this tile's bit; the
+	// silhouette only where its tile is built) rises from its base; one a coarser LOD drew hands
+	// over at once, as at a LOD change.
+	float left = lod == 0 ? texel.g : (lod == 1 ? texel.b : texel.a);
+	if (!skip && left > 0.0) {
+		int before = lod == 2 ? 3 : building_lod_drawn(d, CUSTOM0.w, mask & (lod == 0 ? ~1 : ~2), small);
+		bool drawn_before = before == 1 || (before == 2 && (mask & 4) != 0);
+		if (!drawn_before) {
+			VERTEX.y = CUSTOM0.y + (VERTEX.y - CUSTOM0.y) * chunk_fade_ease(1.0 - left);
+		}
+	}
 #ifdef BUILDING_CASTS
 	if (!skip) {
 		skip = shadow_caster_skipped(

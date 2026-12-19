@@ -262,3 +262,116 @@ func test_the_layer_follows_the_camera_distance_with_hysteresis() -> void:
 	assert_false(TerrainNear.wanted(TerrainNear.DISABLE_DISTANCE + 0.1, true))
 	assert_true(TerrainNear.ENABLE_DISTANCE >= 7.0, "on at the default minimum distance")
 	assert_true(TerrainNear.ENABLE_DISTANCE < CameraRig.DEFAULT_DISTANCE, "off at the default")
+
+
+## Every half unit of the cut lies on a chunk whose coarse or fine mesh is drawn.
+func _assert_ground_covered(terrain: TerrainChunks, when: String) -> void:
+	var rect := terrain.lattice.rect()
+	var x := rect.position.x + 0.25
+	while x < rect.end.x:
+		var z := rect.position.y + 0.25
+		while z < rect.end.y:
+			var chunk := Vector2i(
+				floori((x - terrain.lattice.origin.x) / TerrainLattice.CHUNK_SIZE),
+				floori((z - terrain.lattice.origin.y) / TerrainLattice.CHUNK_SIZE)
+			)
+			if not terrain.coarse_shows(chunk) and terrain.fine_node(chunk) == null:
+				assert_true(false, "%s: no ground at (%.2f, %.2f)" % [when, x, z])
+				return
+			z += 0.5
+		x += 0.5
+
+
+func test_a_fine_chunk_built_in_play_morphs_from_its_coarse_ground() -> void:
+	var terrain := _view.terrain()
+	assert_false(_view.chunks().building_at_once(), "in play")
+	# Built behind the loading screen / by finish_chunks: no fade.
+	assert_eq(terrain.fades.count(), 0, "chunks built at once do not fade")
+	_assert_ground_covered(terrain, "first frame")
+	var chunk: Vector2i = _view.chunks().live_chunks(&"terrain")[0]
+	terrain.free_fine(chunk)
+	assert_true(terrain.coarse_shows(chunk), "freed: the coarse ground is back")
+	var plan := terrain.plan(chunk, 1)
+	terrain.build_fine(chunk, plan)
+	var node := terrain.fine_node(chunk)
+	assert_true(terrain.fades.is_fading(node), "built in play: fades in")
+	assert_eq(terrain.fades.fade_of(node), 0.0)
+	assert_false(terrain.coarse_shows(chunk), "the coarse triangles leave at once (no z-fight)")
+	# At fade 0 every surface vertex lies on the coarse mesh (no hole, no step).
+	var coarse: Array = terrain.plan(chunk, TerrainChunks.COARSE_STRIDE)["arrays"]
+	var arrays: Array = plan["arrays"]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var worst := 0.0
+	for k in int(plan["vertices"]):
+		var v := vertices[k]
+		worst = maxf(worst, absf(uvs[k].x - _coarse_height(coarse, v.x, v.z)))
+	assert_true(worst < 1e-4, "morph start on the coarse surface (worst %.6f)" % worst)
+	var last := 0.0
+	var elapsed := 0.0
+	while terrain.fades.count() > 0 and elapsed < 2.0:
+		terrain.fades.advance(1.0 / 60.0)
+		elapsed += 1.0 / 60.0
+		var fade := terrain.fades.fade_of(node)
+		assert_true(fade >= last, "monotonic")
+		last = fade
+		_assert_ground_covered(terrain, "fade %.2f" % fade)
+	assert_true(elapsed <= 1.0, "done after %.2f s" % elapsed)
+	# Freed while it fades: the coarse ground is back at once.
+	terrain.free_fine(chunk)
+	terrain.build_fine(chunk, terrain.plan(chunk, 1))
+	terrain.fades.advance(0.2)
+	terrain.free_fine(chunk)
+	assert_true(terrain.coarse_shows(chunk))
+	assert_eq(terrain.fades.count(), 0)
+	terrain.build_fine(chunk, terrain.plan(chunk, 1))
+	terrain.fades.advance(1.0)
+	assert_eq(terrain.fades.count(), 0)
+
+
+## The height of the coarse chunk mesh `arrays` (its surface grid, split along the b–c diagonal)
+## at (x, z).
+func _coarse_height(arrays: Array, x: float, z: float) -> float:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n := TerrainLattice.CELLS_PER_CHUNK / TerrainChunks.COARSE_STRIDE
+	var row := n + 1
+	var x0 := vertices[0].x
+	var z0 := vertices[0].z
+	var step := vertices[1].x - x0
+	var fx := clampf((x - x0) / step, 0.0, n)
+	var fz := clampf((z - z0) / step, 0.0, n)
+	var i := mini(floori(fx), n - 1)
+	var j := mini(floori(fz), n - 1)
+	var u := fx - i
+	var v := fz - j
+	var ha := vertices[j * row + i].y
+	var hb := vertices[j * row + i + 1].y
+	var hc := vertices[(j + 1) * row + i].y
+	var hd := vertices[(j + 1) * row + i + 1].y
+	if u + v <= 1.0:
+		return ha + u * (hb - ha) + v * (hc - ha)
+	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
+
+
+func test_a_near_chunk_built_in_play_morphs_from_the_fine_ground() -> void:
+	var near := _near()
+	var terrain := _view.terrain()
+	var chunk: Vector2i = near.built_chunks()[0]
+	var at := TerrainChunks.block_of(chunk)
+	near.free_chunk(chunk)
+	assert_false(terrain.holes(at[0]).has(at[1]), "the fine block is back")
+	var plan := near.plan(chunk)
+	near.build_chunk(chunk, plan)
+	var node := near.node_of(chunk)
+	assert_true(terrain.fades.is_fading(node), "built in play: fades in")
+	assert_eq(terrain.fades.fade_of(node), 0.0)
+	assert_true(terrain.holes(at[0]).has(at[1]), "the block leaves the fine mesh at once")
+	# The morph starts on the fine surface: the edge "fine" variant is exactly that.
+	var uvs: PackedVector2Array = (plan["arrays"] as Array)[Mesh.ARRAY_TEX_UV]
+	for edge: Dictionary in plan["edges"]:
+		var ys: PackedFloat32Array = edge["fine_y"]
+		var on_edge: PackedInt32Array = edge["indices"]
+		for s in on_edge.size():
+			assert_true(absf(uvs[on_edge[s]].x - ys[s]) < 1e-6)
+	terrain.fades.advance(1.0)
+	assert_false(terrain.fades.is_fading(node))

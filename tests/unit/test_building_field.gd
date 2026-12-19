@@ -118,9 +118,8 @@ func test_the_three_shaders_share_the_lod_expression() -> void:
 	assert_true(include.contains(BuildingLod.SHADER_FUNCTIONS), "the include is the reference text")
 	var body := FileAccess.get_file_as_string("res://assets/shaders/building_body.gdshaderinc")
 	assert_true(body.contains('#include "res://assets/shaders/building_lod.gdshaderinc"'))
-	assert_true(
-		body.contains("building_lod_drawn(d, CUSTOM0.w, mask, UV2.x > 0.5) != BUILDING_LOD")
-	)
+	assert_true(body.contains("int lod = building_lod_drawn(d, CUSTOM0.w, mask, small);"))
+	assert_true(body.contains("bool skip = lod != BUILDING_LOD;"))
 	var paths := ["building_lod0", "building_lod1", "building_far"]
 	for lod in 3:
 		var text := FileAccess.get_file_as_string("res://assets/shaders/%s.gdshader" % paths[lod])
@@ -635,3 +634,90 @@ func test_lod0_carries_the_facade_and_each_house_one_door() -> void:
 			with_street += 1
 	assert_true(houses >= 5, "%d houses" % houses)
 	assert_true(with_street * 2 > houses, "%d of %d houses near a road" % [with_street, houses])
+
+
+func test_a_tile_built_in_play_fades_in_through_the_tile_mask() -> void:
+	var layer: ChunkLayer
+	for l in _field.layers():
+		if l.id == BuildingField.MID_LAYER:
+			layer = l
+	var tile: Vector2i = _field.built(1)[0]
+	var lod0 := tile * 2
+	assert_eq(_field.fade_of(1, tile), 1.0, "built by finish_chunks: solid")
+	assert_eq(_field.mask_fade_at(1, lod0), 0.0)
+	# A tile built in play (the field's at_once says so) starts at fade 0 in the mask.
+	var was: Callable = _field.at_once
+	_field.at_once = func() -> bool: return false
+	var plan: Variant = layer.assemble.call(tile, [layer.plan_part.call(tile, 0, 1)])
+	layer.build_chunk.call(tile, plan)
+	assert_eq(_field.fade_of(1, tile), 0.0, "starts invisible")
+	assert_eq(_field.mask_fade_at(1, lod0), 1.0, "the shaders read the whole fade left")
+	assert_eq(_field.mask_at(lod0) & BuildingLod.MASK_MID, BuildingLod.MASK_MID, "built bit set")
+	# The shaders let a building rise only where no coarser LOD drew it: the silhouette's bit.
+	var far := Vector2i(floori(tile.x / 2.0), floori(tile.y / 2.0))
+	assert_true(_field.built(2).has(far), "the silhouette tile over it is built")
+	assert_eq(_field.mask_at(lod0) & BuildingLod.MASK_FAR, BuildingLod.MASK_FAR, "far bit set")
+	var last := 0.0
+	var elapsed := 0.0
+	while _field.fade_of(1, tile) < 1.0 and elapsed < 2.0:
+		_field.advance_fades(1.0 / 60.0)
+		elapsed += 1.0 / 60.0
+		assert_true(_field.fade_of(1, tile) >= last, "monotonic")
+		last = _field.fade_of(1, tile)
+		assert_true(absf(_field.mask_fade_at(1, lod0 + Vector2i.ONE) - (1.0 - last)) < 0.01)
+	assert_true(elapsed <= 1.0, "solid after %.2f s" % elapsed)
+	assert_eq(_field.mask_fade_at(1, lod0), 0.0)
+	_field.at_once = was
+	_field.update(_town, _camera)
+
+
+func test_terrain_and_buildings_build_only_their_start_view_behind_the_loading_screen() -> void:
+	var chunks := _view.chunks()
+	var camera := Camera3D.new()  # outside a world: the test runner's root has none
+	var c := _at(_town, 0.0)
+	camera.look_at_from_position(c + Vector3(3.0, 4.0, 9.0), c)
+	chunks.clear()
+	chunks.loading = true
+	_view.set_start_view(camera)
+	_view.finish_chunks(_town)
+	var ids: Array[StringName] = [
+		&"terrain",
+		TerrainNear.LAYER,
+		BuildingField.NEAR_LAYER,
+		BuildingField.MID_LAYER,
+		BuildingField.FAR_LAYER
+	]
+	var left_out := 0
+	for layer in chunks.layers():
+		if not layer.id in ids or chunks.build_radius(layer.id) <= 0.0:
+			continue
+		var radius := chunks.start_radius(layer.id)
+		assert_true(radius > 0.0, "%s is limited behind the loading screen" % layer.id)
+		var built := {}
+		for chunk in chunks.live_chunks(layer.id):
+			built[chunk] = true
+		var build := chunks.build_radius(layer.id)
+		var first := layer.chunk_at(_town.x - build, _town.y - build) - Vector2i.ONE
+		var last := layer.chunk_at(_town.x + build, _town.y + build)
+		for x in range(first.x, last.x + 1):
+			for z in range(first.y, last.y + 1):
+				var chunk := Vector2i(x, z)
+				if not layer.chunk_rect(chunk).intersects(layer.area):
+					continue
+				var d := layer.distance_to(chunk, _town)
+				var wanted := d <= radius and d <= build and chunks.in_start_view(layer, chunk)
+				if not wanted and d <= build:
+					left_out += 1
+				# A tile without buildings may build nothing visible but is still a live chunk.
+				assert_eq(built.has(chunk), wanted, "%s chunk %s (d %.1f)" % [layer.id, chunk, d])
+	assert_true(left_out > 0, "the start view leaves part of the rings for later")
+	# Play builds the rest; LOAD_FULL (limit_start off) builds every whole ring at once.
+	chunks.loading = false
+	_view.set_start_view(null)
+	_view.finish_chunks(_town)
+	chunks.limit_start = false
+	for id in ids:
+		assert_eq(chunks.start_radius(id), 0.0, "LOAD_FULL waits for %s too" % id)
+	chunks.limit_start = true
+	camera.free()
+	_field.update(_town, _camera)

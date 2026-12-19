@@ -159,7 +159,11 @@ func test_behind_the_loading_screen_only_the_start_radius_is_built() -> void:
 func test_the_start_radius_and_camera_are_data_and_close() -> void:
 	var rings := ChunkRings.load_default()
 	assert_true(rings.start_radius(RoadRibbonField.LAYER, 60.0) > 0.0, "road start radius in data")
-	assert_true(rings.start_radius(&"terrain", 30.0) == 0.0, "the terrain builds in full")
+	assert_eq(
+		rings.start_radius(&"terrain", 30.0),
+		30.0 + MapScale.to_units(rings.start_margin_m),
+		"the terrain builds its start view (TASK-275n)"
+	)
 	assert_true(CameraRig.START_DISTANCE < CameraRig.DEFAULT_DISTANCE)
 	assert_true(
 		CameraRig.START_DISTANCE > TerrainNear.ENABLE_DISTANCE,

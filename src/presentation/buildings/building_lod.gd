@@ -35,6 +35,9 @@ const FAR_TILE_UNITS := 12.0
 ## Mask bits of a LOD0-sized tile: its LOD0 / LOD1 tile is built.
 const MASK_NEAR := 1
 const MASK_MID := 2
+## Its silhouette tile is built (TASK-275n: a tile fading in lets a building rise only where no
+## coarser LOD drew it).
+const MASK_FAR := 4
 ## No LOD draws the building.
 const NONE := 3
 

@@ -1,7 +1,7 @@
 extends TestCase
 ## The start rules of the chunk layers (TASK-275m, ChunkRings.start_reach_m): every layer that
 ## registers with the battle's chunk manager has a row – what it builds behind the loading screen –
-## and the rows are the ones the task fixed (terrain and buildings in full until TASK-275n).
+## and the rows are the ones the tasks fixed (TASK-275n: terrain and buildings too, by the view).
 
 const Fixtures := preload("res://tests/fixtures.gd")
 
@@ -53,21 +53,21 @@ func test_every_battle_layer_has_a_start_rule() -> void:
 	view.free()
 
 
-func test_terrain_and_buildings_build_in_full_and_the_rest_only_the_start_view() -> void:
+func test_every_layer_but_the_roads_builds_only_its_start_view() -> void:
 	var rings := ChunkRings.load_default()
 	for id: StringName in [
 		&"terrain",
 		TerrainNear.LAYER,
 		BuildingField.NEAR_LAYER,
 		BuildingField.MID_LAYER,
-		BuildingField.FAR_LAYER
+		BuildingField.FAR_LAYER,
+		&"trees",
+		ForestField.IMPOSTOR_LAYER,
+		&"grid",
+		RoadFurnitureField.LAYER,
+		&"marks"
 	]:
-		assert_false(rings.start_limited(id), "%s builds its whole ring (TASK-275n)" % id)
-		assert_eq(rings.start_radius(id, 10.0), 0.0)
-	for id: StringName in [
-		&"trees", ForestField.IMPOSTOR_LAYER, &"grid", RoadFurnitureField.LAYER, &"marks"
-	]:
-		assert_true(rings.start_limited(id), "%s builds only its start view" % id)
+		assert_true(rings.start_limited(id), "%s builds only its start view (TASK-275n)" % id)
 		assert_eq(rings.start_reach_m[id], ChunkRings.VIEW)
 	var road_m := float(rings.start_reach_m[RoadRibbonField.LAYER])
 	assert_eq(road_m, 1000.0, "the road start radius (TASK-275b decision 9)")
