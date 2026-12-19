@@ -1,6 +1,6 @@
 # TASK-275l: Terrain load time (3b/n) – hedge trees and riparian alders placed on the GPU as line placement
 
-- **Status**: ready
+- **Status**: done (dropped: upper bound below the stop rule)
 - **Layers**: presentation (`FoliageChunks`, `ScatterPlanner`, `TreeField`, `BurntGround`, `TreeLineField` style line field), shaders
 - **Depends on**: TASK-275k
 - **Sections**: docs/GPU_SCATTER_PATTERNS.md (§1-§9, line placement in §8); ARCHITECTURE "Chunked world", "Terrain rendering"; TASK-275j Implementation notes §2-§4; TASK-275k Implementation notes
@@ -25,7 +25,7 @@ Second half of TASK-275c (a: TASK-275k, area kinds). Hedge trees and riparian al
 
 ## Acceptance criteria (testable)
 
-- [ ] Upper bound first: before implementing, skip the remaining `trees` plan with a throwaway switch (not committed), time the whole load with `tools/load_time.sh` on 47:45, town, Vilnius from the state after 275k, record it in Implementation notes; stop and ask the human if a bound is < half of what 275k's notes leave (the share of the 275j bound not yet taken).
+- [x] Upper bound first: before implementing, skip the remaining `trees` plan with a throwaway switch (not committed), time the whole load with `tools/load_time.sh` on 47:45, town, Vilnius from the state after 275k, record it in Implementation notes; stop and ask the human if a bound is < half of what 275k's notes leave (the share of the 275j bound not yet taken).
 - [ ] GDScript reference of the line placement and the shader twin share constants and expressions (test compares fixed slots of a test polyline).
 - [ ] Hedge-tree and alder counts on the three reference hexes (47:45, town, Vilnius 64:17) are within +-10 % of the old plan (numbers fixed in the test from the pre-change run); species mix unchanged within +-5 percentage points.
 - [ ] Keep-outs: on a test map with a hedge crossing a road and a building and an alder line crossing a bridge, the reference places 0 trees on a road ribbon, a building footprint or water.
@@ -57,4 +57,16 @@ None (load time only; the look stays in character).
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**1. Upper bound** (2026-12-18; throwaway switch in `FoliageChunks._plan_source` that skipped `HedgePlanner` / `RiparianPlanner`, so the `trees` plan kept only rocks and the OSM / rule trees; removed again, never committed; RX 580 / i5-2500K, `tools/load_time.sh`, LOAD_FULL=0, "scene built", 3 runs each):
+
+| hex | base (same day) | median | skip switch | median | Δ wall |
+|---|---|---|---|---|---|
+| 47:45 | 49.97 / 44.80 / 44.91 | **44.91 s** | 49.62 / 53.21 / 50.51 | 50.51 s | +5.6 (noise) |
+| town | 30.74 / 28.08 / 28.36 | **28.36 s** | 30.72 / 30.49 / 34.77 | 30.72 s | +2.4 (noise) |
+| 64:17 | 86.74 / 85.56 / 85.58 | **85.58 s** | 93.15 / 99.76 / 88.40 | 93.15 s | +7.6 (noise) |
+
+The skip runs were slower in stages the switch does not touch (`map_build` +2-5 s, `tree_lines` +0.3-3 s, `chunk_prebuild` +1-3 s: outside load on the machine during that series), so the wall-clock bound is below the noise. The stage the switch does touch, `plan trees` (summed worker ms): 47:45 1110-1286 → 893-1011 (**about -0.2 s of worker time**), town 865-873 → 576-643 (**-0.25 s**), Vilnius 1946-2012 → 1507-1642 (**-0.4 s**). Spread over the prebuild's worker threads that is ~0.05-0.1 s of wall time per hex.
+
+**Stop rule:** the 275j bound for `scatter` + `trees` was -10.7 / ~-6 / -27.7 s; TASK-275k took -9.6 / -5.6 / -28.6 s (58.7 → 49.1, 36.0 → 30.4, 124.4 → 95.8), which leaves ~1.1 / ~0.4 / 0 s; half of that is 0.55 / 0.2 / 0 s. The measured bound (≤ 0.1 s wall, ≤ 0.4 s worker) is below half at 47:45 and town: **stopped before implementing, as the criterion says.** The load targets (≤ 51 / 32 / 104 s) are already met. Note also that moving the lines to `TreeLines.build` would put map-wide line cutting into the `tree_lines` stage, which the main thread already waits 4.2 / 1.4 / 5.6 s for, so the change could well make the load slower, not faster.
+
+**Decision (human, 2026-12-19): dropped.** The bound is below the stop rule at 47:45 and town, the load targets are already met, and GPU line placement would move map-wide hedge / bank cutting into the `tree_lines` stage the main thread waits on. Hedge trees and riparian alders stay a small CPU plan in `FoliageChunks` (~0.2–0.4 s of worker time). No code changed.
