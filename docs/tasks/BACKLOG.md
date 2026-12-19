@@ -204,7 +204,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275d](TASK-275d-near-first-far-fade-in.md) | Real-scale look: Terrain load time (4a/n) – near-first start rules for every chunk layer, deferred macro and far shadow | 🔵 done (superseded by TASK-275m / TASK-275n) | TASK-275j (soft: TASK-275k, TASK-275l, TASK-275b) |
 | [TASK-275m](TASK-275m-road-chunks-near-first.md) | Real-scale look: Terrain load time (4b/n) – road chunks of 8 units with a nearest-point start radius | 🔵 done | – (soft: TASK-275b, TASK-275i) |
 | [TASK-275n](TASK-275n-terrain-buildings-fade-near-first.md) | Real-scale look: Terrain load time (4c/n) – terrain and buildings fade in and go near-first | 🟣 to playtest | TASK-275m |
-| [TASK-275e](TASK-275e-map-build-serial-stages.md) | Real-scale look: Terrain load time (5/n) – the single-threaded stages of the map build | 💡 idea | TASK-275a |
+| [TASK-275e](TASK-275e-map-build-serial-stages.md) | Real-scale look: Terrain load time (5/n) – overlap the single-threaded stages of the map build | 🟢 ready | TASK-275a |
+| [TASK-275o](TASK-275o-map-build-cheaper-loops.md) | Real-scale look: Terrain load time (5b/n) – cheaper or tiled long loops of the map build | 🔴 blocked | TASK-275e |
 | [TASK-275f](TASK-275f-city-building-chunk-plans.md) | Real-scale look: Terrain load time (6/n) – building chunk plans in cities | 💡 idea | TASK-275a |
 | [TASK-275g](TASK-275g-vegetation-mask-jobs.md) | Real-scale look: Terrain load time (7/n) – the vegetation mask jobs that fill the worker pool during the map build | 💡 idea | TASK-275a |
 | [TASK-276](TASK-276-terrain-viewer-load-log.md) | Devtools: terrain viewer – live load log on the loading screen (stage log, per-thread jobs, chunk layer progress) | 🟣 to playtest | – |
