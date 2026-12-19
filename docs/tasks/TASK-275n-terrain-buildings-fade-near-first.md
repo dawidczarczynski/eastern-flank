@@ -1,6 +1,6 @@
 # TASK-275n: Terrain load time (4c/n) – terrain and buildings fade in and go near-first
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (terrain / terrain_near / buildings / buildings_far chunk layers, `ChunkRings`, fade)
 - **Depends on**: TASK-275m
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; TASK-275b (fade); TASK-275j Implementation notes §1, §3

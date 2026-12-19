@@ -1,6 +1,6 @@
 # TASK-275b: Terrain load time (2a/n) – road ribbons per chunk around the camera, background chunks fade in
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`FeatureRibbons`, `RoadRibbons`, `RoadJunctions`, `LatticeDrape`, `ChunkManager`, new road ribbon `ChunkLayer`, `road.gdshader`)
 - **Depends on**: TASK-275a (done; soft: TASK-270 – it changes the input of the same code, see "Boundary")
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering" (bullets "Roads and rivers", "River water and bridges"); Implementation notes of TASK-266 and TASK-275a

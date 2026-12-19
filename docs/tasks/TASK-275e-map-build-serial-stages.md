@@ -1,6 +1,6 @@
 # TASK-275e: Terrain load time (5/n) – overlap the single-threaded stages of the map build
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`MapView.build` order, `FeatureRibbonPlanner`, `TreeLines`, `RealScaleVegetation`, `SatelliteColour`, `WaterTerrain`, `FieldParcels`, `FarShadow`, `WorkerJob` / `WorkerBlocks`)
 - **Depends on**: TASK-275a
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; Implementation notes of TASK-275a, TASK-275j §1, TASK-276, TASK-277

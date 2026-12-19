@@ -1,6 +1,6 @@
 # TASK-276: Terrain viewer: live load log on the loading screen (stages, per-thread jobs, chunk layer progress)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`LoadTimeline`, `WorkerJob`, `WorkerBlocks`, `ChunkManager`, `LoadingScreen`, `TerrainViewController`), devtools
 - **Depends on**: –
 - **Sections**: ARCHITECTURE "Chunked world"; TASK-275a Implementation notes (LoadTimeline); docs/TOOLS.md (terrain viewer)

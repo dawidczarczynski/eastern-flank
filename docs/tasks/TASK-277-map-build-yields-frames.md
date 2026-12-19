@@ -1,6 +1,6 @@
 # TASK-277: Loading screen: the map build yields a frame after each stage (no 30 s window freeze)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`MapView.build`, `BattleController`)
 - **Depends on**: – (soft: TASK-276)
 - **Model**: opus
