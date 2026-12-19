@@ -15,6 +15,8 @@
 # "scene built", its "Load deferred:" line), the median and the median run's per-stage table
 # (LOAD_TIMELINE_BLOCK=1). Loads as the game does (LOAD_FULL=0: only the start view behind the
 # loading screen). Exit 1 when a run failed (no timeline line).
+# The terrain viewer's live load log (TASK-276) is off in these runs (LOAD_LOG=0); LOAD_LOG=1
+# tools/load_time.sh measures with it on.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -45,7 +47,7 @@ for hex in "${hex_list[@]}"; do
 	declare -a totals=()
 	for ((run = 1; run <= runs; run++)); do
 		log="$out/${tag}_run${run}.log"
-		LOAD_FULL=0 SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN="$hex" LOAD_TIMELINE_BLOCK=1 SCREENSHOT_ROAD_RING=1 \
+		LOAD_LOG="${LOAD_LOG:-0}" LOAD_FULL=0 SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN="$hex" LOAD_TIMELINE_BLOCK=1 SCREENSHOT_ROAD_RING=1 \
 			SCREENSHOT_FREEZE_CLOUDS=1 SCREENSHOT_TIME_LIMIT="${SCREENSHOT_TIME_LIMIT:-1500}" \
 			tools/screenshot.sh "$out/${tag}_run${run}.png" >"$log" 2>&1
 		line="$(grep -m1 '^Load timeline:' "$log")"

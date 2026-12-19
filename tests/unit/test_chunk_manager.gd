@@ -777,3 +777,34 @@ func test_the_start_view_of_a_real_camera_selects_the_chunks_at_its_target() -> 
 	assert_eq(stub.live, radius)
 	manager.clear()
 	camera.free()
+
+
+func test_progress_counts_built_planned_and_total_per_layer() -> void:
+	var stub := Stub.new()
+	var manager := _manager(stub)
+	manager.update(Vector2.ZERO)
+	var before: Dictionary = manager.progress()[&"stub"]
+	assert_eq(before["built"], 0)
+	assert_eq(before["planned"], 0)
+	assert_true(int(before["total"]) > 0)
+	manager.finish_all()
+	var after: Dictionary = manager.progress()[&"stub"]
+	assert_eq(after["built"], before["total"])
+	assert_eq(after["planned"], after["built"])
+	assert_eq(after["total"], after["built"])
+	assert_true(float(after["build_ms"]) >= 0.0)
+
+
+func test_threaded_plans_report_into_an_active_load_job_registry() -> void:
+	var jobs := LoadJobs.start()
+	var stub := Stub.new()
+	var manager := _manager(stub, 20.0, true)
+	manager.update(Vector2.ZERO)
+	manager.finish_all()
+	LoadJobs.stop(jobs)
+	var done := 0
+	for row in jobs.rows():
+		done += int(row["done"])
+	assert_eq(done, manager.progress()[&"stub"]["built"])
+	assert_eq(jobs.running(), 0)
+	assert_eq(jobs.queued(), 0)

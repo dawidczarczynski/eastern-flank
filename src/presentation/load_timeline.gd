@@ -155,7 +155,7 @@ func total_ms() -> float:
 
 
 ## Copies of the stages in the order they began: name, parent (index, -1 = top), depth,
-## start_ms, duration_ms, lane, gate.
+## start_ms, duration_ms (an open stage: so far), lane, gate, open (still running).
 func stages() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for s in _stages:
@@ -170,6 +170,7 @@ func stages() -> Array[Dictionary]:
 					"duration_ms": _duration(s) / 1000.0,
 					"lane": s["lane"],
 					"gate": s["gate"],
+					"open": int(s["end"]) < 0,
 				}
 			)
 		)

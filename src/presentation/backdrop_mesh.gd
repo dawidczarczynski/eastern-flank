@@ -78,7 +78,13 @@ func _fill_ring(ring_height: Callable, threads: bool) -> void:
 				)
 		rows[b] = out
 	if threads:
-		var id := WorkerThreadPool.add_group_task(fill_row, _cells.y + 1, -1, true, "Ring heights")
+		var id := WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(fill_row, _cells.y + 1, "Ring heights"),
+			_cells.y + 1,
+			-1,
+			true,
+			"Ring heights"
+		)
 		WorkerThreadPool.wait_for_group_task_completion(id)
 	else:
 		for b in _cells.y + 1:

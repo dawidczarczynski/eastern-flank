@@ -51,7 +51,13 @@ static func extended(
 			out[i] = ring_height.call(origin.x + i * step, origin.y + j * step)
 		rows[j] = out
 	if threads:
-		var id := WorkerThreadPool.add_group_task(fill_row, size.y, -1, true, "Forest ground")
+		var id := WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(fill_row, size.y, "Forest ground"),
+			size.y,
+			-1,
+			true,
+			"Forest ground"
+		)
 		WorkerThreadPool.wait_for_group_task_completion(id)
 	else:
 		for j in size.y:

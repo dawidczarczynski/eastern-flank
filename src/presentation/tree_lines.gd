@@ -166,7 +166,13 @@ static func build(
 		var step := maxf(SAMPLE_M, lines.spacing[kinds[n]] * m)
 		cut[n] = runs_of(sources[n], hedge_ok if kinds[n] == Kind.HEDGE else open_ok, step)
 	if threads and sources.size() > 1:
-		var id := WorkerThreadPool.add_group_task(cut_one, sources.size(), -1, true, "Tree lines")
+		var id := WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(cut_one, sources.size(), "Tree lines"),
+			sources.size(),
+			-1,
+			true,
+			"Tree lines"
+		)
 		WorkerThreadPool.wait_for_group_task_completion(id)
 	else:
 		for n in sources.size():

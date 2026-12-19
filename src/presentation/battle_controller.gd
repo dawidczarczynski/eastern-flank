@@ -146,6 +146,7 @@ func _ready() -> void:
 	loading.set_operation(state.operation_name)
 	loading.set_status("BUILDING THE BATTLEFIELD")
 	$HUD.add_child(loading)
+	_loading_screen_shown(loading)
 	loading.set_progress(LoadingScreen.SCENE_LOAD_SHARE)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -256,6 +257,12 @@ func _ready() -> void:
 		_place_briefing()
 	else:
 		_start_play()
+
+
+## The loading screen is up, before the build starts: the battle adds nothing to it (the terrain
+## viewer adds its live load log, TASK-276).
+func _loading_screen_shown(_loading: LoadingScreen) -> void:
+	pass
 
 
 ## The briefing is closed (or there was none): the AI moves first when it is its turn.

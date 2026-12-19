@@ -583,7 +583,11 @@ func _request(level: int, first: Vector2i) -> void:
 	for tile in missing:
 		_tasks.append(
 			WorkerThreadPool.add_task(
-				func() -> void: _store(level, tile, raster(level, tile)), false, "Building mask"
+				LoadJobs.wrap(
+					func() -> void: _store(level, tile, raster(level, tile)), "Building mask"
+				),
+				false,
+				"Building mask"
 			)
 		)
 

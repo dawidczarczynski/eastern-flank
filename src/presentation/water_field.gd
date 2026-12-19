@@ -138,7 +138,9 @@ static func _start(net: WaterNetwork, area_m: Rect2, texel: float, threads: int)
 		for k in count:
 			work.call(k)
 	else:
-		task = WorkerThreadPool.add_group_task(work, count, threads, true, "Water field")
+		task = WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(work, count, "Water field"), count, threads, true, "Water field"
+		)
 	return {"field": field, "net": net, "parts": parts, "rivers": rivers, "task": task}
 
 

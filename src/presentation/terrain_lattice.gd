@@ -149,7 +149,11 @@ func warm_blocks_async() -> void:
 		spans[2] += ended - started
 		_mutex.unlock()
 	_warm_task = WorkerThreadPool.add_group_task(
-		compute, counts.x * counts.y, -1, false, "Terrain lattice blocks"
+		LoadJobs.wrap_group(compute, counts.x * counts.y, "Terrain lattice blocks"),
+		counts.x * counts.y,
+		-1,
+		false,
+		"Terrain lattice blocks"
 	)
 
 

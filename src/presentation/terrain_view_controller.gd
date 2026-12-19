@@ -7,6 +7,8 @@ extends BattleController
 ## The setup comes from BattleOptions.pending_setup, set by the picker (StaffMap --terrain-viewer).
 
 const STAFF_MAP_SCENE := "res://scenes/operational/staff_map.tscn"
+## LOAD_LOG=0 turns the live load log off (tools/load_time.sh does: its timings stay comparable).
+const LOAD_LOG_ENV := "LOAD_LOG"
 const HINT := "TERRAIN VIEWER  ·  %s  ·  G grid  ·  Esc back to the map"
 
 
@@ -33,6 +35,19 @@ func _ready() -> void:
 	label.add_theme_constant_override(&"shadow_offset_y", 1)
 	$HUD.add_child(label)
 	$HUD.add_child(FpsOverlay.new())  # shown when the DEVTOOLS FPS OVERLAY switch is on
+
+
+## The live load log (TASK-276) on the loading screen: the stages, the jobs every thread runs
+## (a LoadJobs registry, on only while the panel is up) and the chunk layers' progress. It goes
+## away with the loading screen. Off with LOAD_LOG=0.
+func _loading_screen_shown(loading: LoadingScreen) -> void:
+	if OS.get_environment(LOAD_LOG_ENV) == "0":
+		return
+	loading.add_child(LoadLogPanel.new(LoadJobs.start(), _chunk_progress))
+
+
+func _chunk_progress() -> Dictionary:
+	return _map_view.chunks().progress() if _map_view != null else {}
 
 
 func _unhandled_input(event: InputEvent) -> void:

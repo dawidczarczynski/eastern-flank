@@ -110,7 +110,13 @@ func build_all_coarse(threads: bool) -> void:
 	plans.resize(chunks.size())
 	var task := func(k: int) -> void: plans[k] = plan(chunks[k], COARSE_STRIDE)
 	if threads:
-		var id := WorkerThreadPool.add_group_task(task, chunks.size(), -1, true, "Coarse terrain")
+		var id := WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(task, chunks.size(), "Coarse terrain"),
+			chunks.size(),
+			-1,
+			true,
+			"Coarse terrain"
+		)
 		WorkerThreadPool.wait_for_group_task_completion(id)
 	else:
 		for k in chunks.size():

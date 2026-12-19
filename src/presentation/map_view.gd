@@ -365,7 +365,9 @@ func build(grid: HexGrid) -> void:
 		bake_span[1] = Time.get_ticks_usec()
 	var bake_task := -1
 	if threads:
-		bake_task = WorkerThreadPool.add_task(bake, true, "Farmland parcels")
+		bake_task = WorkerThreadPool.add_task(
+			LoadJobs.wrap(bake, "Farmland parcels"), true, "Farmland parcels"
+		)
 	else:
 		bake.call()
 	LoadTimeline.stage("lattice")

@@ -40,6 +40,10 @@ var _catalog_spec := ""  # SCREENSHOT_CATALOG, applied once the scene is ready
 var _is_battle := true  # false for the menu, catalog and staff map scenes (SCREENSHOT_SCENE)
 var _is_staff_map := false
 var _first_frame := true
+## SCREENSHOT_LOADING_STAGE: when its stage was first seen running (msec, -1: not yet) and whether
+## the loading screen was saved.
+var _loading_seen := -1
+var _loading_grabbed := false
 ## Engine time (ms since start) when the scripts were compiled (_initialize) and the scene was
 ## built, for the "Timing:" line printed with the screenshot.
 var _script_ms := 0
@@ -155,6 +159,7 @@ func _process(_delta: float) -> bool:
 	if _finished:
 		return false
 	if (_is_battle or _is_staff_map) and not bool(_battle.get("is_built")):
+		_capture_loading()
 		return false  # these scenes show a loading screen for a frame before building
 	if _first_frame:
 		_built_ms = Time.get_ticks_msec()
@@ -305,6 +310,27 @@ func _pan_step() -> void:
 		deg_to_rad(spec[0].to_float()),
 		spec[1].to_float()
 	)
+
+
+## SCREENSHOT_LOADING_STAGE=<stage>[:<ms>] (TASK-276) saves the loading screen instead of the
+## built scene, <ms> (default 0) after that load timeline stage began running (e.g. chunk_prebuild:
+## 3000 in the terrain viewer, whose loading screen shows the live load log), and quits.
+func _capture_loading() -> void:
+	var spec := OS.get_environment("SCREENSHOT_LOADING_STAGE").split(":")
+	var timeline := LoadTimeline.active
+	if spec[0] == "" or _loading_grabbed or timeline == null or not timeline.is_open(spec[0]):
+		return
+	var now := Time.get_ticks_msec()
+	if _loading_seen < 0:
+		_loading_seen = now
+	if spec.size() > 1 and now - _loading_seen < spec[1].to_int():
+		return
+	_loading_grabbed = true
+	var panel := _battle.find_child("LoadLogPanel", true, false)
+	if panel != null:
+		panel.call("refresh")  # the scene does not process in a screenshot run
+	if await _grab_and_save(_output):
+		quit(0)
 
 
 func _capture() -> void:
@@ -645,6 +671,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_HOVER_UNIT=<unit id> hovers that unit's tile (the target tag over a valid target of
 ## the selected unit; there is no hover card since TASK-089b – the card shows via the ring's INFO).
 ## SCREENSHOT_NOTICE=<toast|targeting|banner|loading> shows that HUD notice (TASK-080).
+## SCREENSHOT_LOADING_STAGE=<stage>[:<ms>] (TASK-276) saves the loading screen <ms> after that load
+## timeline stage began instead of the built scene (the terrain viewer: its live load log).
 ## SCREENSHOT_SHOTS=<state>[:<unit id>],... captures several HUD states in one run (one PNG each,
 ## <out>_<state>.png): hover:<id>, select:<id>, toast, targeting, banner,
 ## result:<victory|defeat|draw> (the held result banner with its reason line), briefing and

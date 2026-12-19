@@ -22,9 +22,9 @@ static func start(work: Callable, threaded := true, description := "Load job") -
 			span[0] = Time.get_ticks_usec()
 			job._result = work.call()
 			span[1] = Time.get_ticks_usec()
-		job._id = WorkerThreadPool.add_task(run, true, description)
+		job._id = WorkerThreadPool.add_task(LoadJobs.wrap(run, description), true, description)
 	else:
-		job._result = work.call()
+		job._result = LoadJobs.wrap(work, description).call()
 	return job
 
 

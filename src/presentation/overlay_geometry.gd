@@ -91,7 +91,9 @@ static func drape_threaded(
 	var fill := func(b: int) -> void:
 		var from := b * DRAPE_BLOCK
 		parts[b] = drape_with(points.slice(from, from + DRAPE_BLOCK), height, lift)
-	var id := WorkerThreadPool.add_group_task(fill, blocks, -1, true, "Drape")
+	var id := WorkerThreadPool.add_group_task(
+		LoadJobs.wrap_group(fill, blocks, "Drape"), blocks, -1, true, "Drape"
+	)
 	WorkerThreadPool.wait_for_group_task_completion(id)
 	var out := PackedVector3Array()
 	for part in parts:

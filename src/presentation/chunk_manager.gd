@@ -244,6 +244,31 @@ func stats() -> Dictionary:
 	return result
 
 
+## Per layer id, how far its current ring is (TASK-276, the terrain viewer's load log): {"built":
+## built chunks, "planned": built + planned waiting for their build, "total": built + every job
+## still queued, planning or planned, "plan_ms", "build_ms": summed so far}. Main thread only.
+func progress() -> Dictionary:
+	var queued := PackedInt32Array()
+	queued.resize(_layers.size())
+	var ready := PackedInt32Array()
+	ready.resize(_layers.size())
+	for job: Vector3i in _queued:
+		queued[job.x] += 1
+	for entry: Array in _ready:
+		ready[(entry[0] as Vector3i).x] += 1
+	var result := {}
+	for i in _layers.size():
+		var built := _live[i].size()
+		result[_layers[i].id] = {
+			"built": built,
+			"planned": built + ready[i],
+			"total": built + queued[i],
+			"plan_ms": _plan_usec[i] / 1000.0,
+			"build_ms": _build_usec[i] / 1000.0,
+		}
+	return result
+
+
 func has_target() -> bool:
 	return _has_target
 
@@ -879,11 +904,16 @@ class Batch:
 	## Started at high pool priority.
 	var high := false
 	var _layers: Array[ChunkLayer] = []
+	## The load job registry this batch reports into (TASK-276; null: off).
+	var _jobs: LoadJobs = null
 
 	## Starts the worker jobs (work_job filled) on the pool: `max_tasks` threads (-1: all), at high
 	## pool priority with `high`.
 	func start(layers: Array[ChunkLayer], max_tasks: int, high: bool) -> void:
 		_layers = layers
+		_jobs = LoadJobs.active
+		if _jobs != null:
+			_jobs.submit(work_job.size())
 		self.high = high
 		plans = []
 		plans.resize(work_job.size())
@@ -905,6 +935,14 @@ class Batch:
 		var job := jobs[work_job[index]]
 		var l := _layers[job.x]
 		var chunk := Vector2i(job.y, job.z)
+		var registry := _jobs
+		if registry != null:
+			var part := (
+				" part %d/%d" % [work_part[index] + 1, work_count[index]]
+				if work_count[index] > 1
+				else ""
+			)
+			registry.begin("plan %s %d,%d%s" % [l.id, chunk.x, chunk.y, part])
 		var started := Time.get_ticks_usec()
 		if l.plan_part.is_valid():
 			plans[index] = l.plan_part.call(chunk, work_part[index], work_count[index])
@@ -923,6 +961,8 @@ class Batch:
 				var count := work_count[index]
 				assembled[k] = l.assemble.call(chunk, plans.slice(first, first + count))
 		usec[index] = Time.get_ticks_usec() - started
+		if registry != null:
+			registry.end()
 
 	## Forgets the finished batch.
 	func reset() -> void:

@@ -11,7 +11,9 @@ static func run(count: int, work: Callable, threads := true, description := "Blo
 	results.resize(count)
 	var fill := func(b: int) -> void: results[b] = work.call(b)
 	if threads and count > 1:
-		var id := WorkerThreadPool.add_group_task(fill, count, -1, true, description)
+		var id := WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(fill, count, description), count, -1, true, description
+		)
 		WorkerThreadPool.wait_for_group_task_completion(id)
 	else:
 		for b in count:
