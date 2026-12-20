@@ -205,7 +205,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275m](TASK-275m-road-chunks-near-first.md) | Real-scale look: Terrain load time (4b/n) – road chunks of 8 units with a nearest-point start radius | 🔵 done | – (soft: TASK-275b, TASK-275i) |
 | [TASK-275n](TASK-275n-terrain-buildings-fade-near-first.md) | Real-scale look: Terrain load time (4c/n) – terrain and buildings fade in and go near-first | 🔵 done | TASK-275m |
 | [TASK-275e](TASK-275e-map-build-serial-stages.md) | Real-scale look: Terrain load time (5/n) – overlap the single-threaded stages of the map build | 🔵 done | TASK-275a |
-| [TASK-275o](TASK-275o-map-build-cheaper-loops.md) | Real-scale look: Terrain load time (5b/n) – cheaper or tiled long loops of the map build | 🟡 in progress | TASK-275e |
+| [TASK-275o](TASK-275o-map-build-cheaper-loops.md) | Real-scale look: Terrain load time (5b/n) – cheaper or tiled long loops of the map build | 🟣 to playtest | TASK-275e |
 | [TASK-275f](TASK-275f-city-building-chunk-plans.md) | Real-scale look: Terrain load time (6/n) – cheaper building chunk plans in cities | 🟢 ready | TASK-275a (soft: TASK-275n) |
 | [TASK-275g](TASK-275g-vegetation-mask-jobs.md) | Real-scale look: Terrain load time (7/n) – the vegetation mask jobs on the GPU (byte-identical, study per job first) | 🔵 done | TASK-275a, TASK-275e |
 | [TASK-275p](TASK-275p-first-fight-hitch-gpu-masks.md) | Real-scale look: Terrain load time (7b/n) – the ~30 ms first_fight frame with the GPU mask device alive | 🟢 ready | TASK-275g |

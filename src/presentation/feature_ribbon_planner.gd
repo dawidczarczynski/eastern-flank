@@ -548,13 +548,26 @@ static func index_plans(grid: HexGrid) -> Array:
 
 ## {tile -> [pairs, halves, waters]} of one part of `index_parts` from `plans` (index_plans).
 ## Pure: reads only the given plan dictionaries, safe on any thread.
+##
+## TASK-275o: the same dictionary as registering every segment one by one in the tile of its
+## midpoint and that tile's six neighbours (the reference in test_map_build_overlap.gd), made
+## with one tile lookup per segment instead of seven: the segments are listed flat in part order
+## and grouped by midpoint tile (a group = its contiguous id ranges); a tile's list is the ranges of
+## its own and its neighbours' groups in segment order, copied as slices. The tiles appear in the
+## order the one-by-one registration creates them: a tile is created by the first segment whose
+## midpoint tile is it or a neighbour – the first segment of that group – so walking the groups in
+## the order of their first segments and adding each group's tile and its neighbours when new gives
+## the same key order.
 static func index_part(plans: Array, part: Array) -> Dictionary:
 	var kind: Kind = part[0]
 	var plan: Dictionary = plans[kind]
-	var tiles: Dictionary = {}
 	var all_lines: Array[PackedVector2Array] = plan["lines"]
 	var widths: Array[PackedFloat32Array] = plan["half_widths"]
 	var plan_water: Array[PackedFloat32Array] = plan["water"]
+	# Every segment of the part in registration order: ends (2 a segment), half, water.
+	var pairs := PackedVector2Array()
+	var halves := PackedFloat32Array()
+	var waters := PackedFloat32Array()
 	for li in range(int(part[1]), int(part[2])):
 		var line := all_lines[li]
 		var w := widths[li]
@@ -564,13 +577,59 @@ static func index_part(plans: Array, part: Array) -> Dictionary:
 		if water.is_empty():
 			water.resize(line.size())
 		for i in line.size() - 1:
-			_register(
-				tiles, line[i], line[i + 1], maxf(w[i], w[i + 1]), maxf(water[i], water[i + 1])
-			)
+			pairs.append(line[i])
+			pairs.append(line[i + 1])
+			halves.append(maxf(w[i], w[i + 1]))
+			waters.append(maxf(water[i], water[i + 1]))
 	if part[3]:
 		for disc: Vector3 in plan["discs"] as PackedVector3Array:
 			var c := Vector2(disc.x, disc.y)
-			_register(tiles, c, c, disc.z, 0.0)
+			pairs.append(c)
+			pairs.append(c)
+			halves.append(disc.z)
+			waters.append(0.0)
+	# Midpoint tile -> its id ranges [first, end, first, end, ...] (ascending), the tiles in the
+	# order of their groups' first segments (the dictionary's insertion order).
+	var groups: Dictionary = {}
+	var no_tile := Vector2i(0x7FFFFFFF, 0)
+	var last_tile := no_tile
+	var last_ranges := PackedInt32Array()
+	for n in halves.size():
+		var mid := (pairs[2 * n] + pairs[2 * n + 1]) * 0.5
+		var tile := Hex.from_world(Vector3(mid.x, 0.0, mid.y), Hex.SIZE)
+		if tile == last_tile:
+			last_ranges[last_ranges.size() - 1] = n + 1
+			continue
+		if last_tile != no_tile:
+			groups[last_tile] = last_ranges
+		last_tile = tile
+		# Taken out (the key keeps its place), so the appends grow the only reference in place.
+		last_ranges = groups.get(tile, PackedInt32Array())
+		groups[tile] = PackedInt32Array()
+		last_ranges.append(n)
+		last_ranges.append(n + 1)
+	if last_tile != no_tile:
+		groups[last_tile] = last_ranges
+	var tiles: Dictionary = {}
+	for group: Vector2i in groups:
+		for t: Vector2i in [group] + Hex.neighbors(group):
+			if tiles.has(t):
+				continue
+			# The ranges of every group within one step of t, in segment order.
+			var ranges: Array[Vector2i] = []
+			for g: Vector2i in [t] + Hex.neighbors(t):
+				var own: PackedInt32Array = groups.get(g, PackedInt32Array())
+				for r in range(0, own.size(), 2):
+					ranges.append(Vector2i(own[r], own[r + 1]))
+			ranges.sort()
+			var entry_pairs := PackedVector2Array()
+			var entry_halves := PackedFloat32Array()
+			var entry_waters := PackedFloat32Array()
+			for r in ranges:
+				entry_pairs.append_array(pairs.slice(2 * r.x, 2 * r.y))
+				entry_halves.append_array(halves.slice(r.x, r.y))
+				entry_waters.append_array(waters.slice(r.x, r.y))
+			tiles[t] = [entry_pairs, entry_halves, entry_waters]
 	return tiles
 
 
@@ -590,7 +649,7 @@ static func _merge_index(parts: Array, results: Array) -> Dictionary:
 			if entry.is_empty():
 				tiles[tile] = add
 				continue
-			# Grow the only reference in place (see _register).
+			# Grow the only reference in place: emptied slots, then append (no copy of the array).
 			for slot in 3:
 				if slot == 0:
 					var pairs: PackedVector2Array = entry[0]
@@ -603,31 +662,6 @@ static func _merge_index(parts: Array, results: Array) -> Dictionary:
 					values.append_array(add[slot])
 					entry[slot] = values
 	return index
-
-
-static func _register(tiles: Dictionary, a: Vector2, b: Vector2, half: float, water: float) -> void:
-	var mid := (a + b) * 0.5
-	var coord := Hex.from_world(Vector3(mid.x, 0.0, mid.y), Hex.SIZE)
-	for t: Vector2i in [coord] + Hex.neighbors(coord):
-		# Packed arrays are values: take them out, append and store them back. The entry's slots
-		# are emptied first, so the append grows the only reference in place instead of copying
-		# the whole array (quadratic in a tile's segments: 4.7 s at Suwalki 47:45, TASK-275a).
-		var entry: Array = tiles.get_or_add(
-			t, [PackedVector2Array(), PackedFloat32Array(), PackedFloat32Array()]
-		)
-		var pairs: PackedVector2Array = entry[0]
-		var halves: PackedFloat32Array = entry[1]
-		var waters: PackedFloat32Array = entry[2]
-		entry[0] = null
-		entry[1] = null
-		entry[2] = null
-		pairs.append(a)
-		pairs.append(b)
-		halves.append(half)
-		waters.append(water)
-		entry[0] = pairs
-		entry[1] = halves
-		entry[2] = waters
 
 
 ## A clearance index build (start_index, or the serial one of clearance_index): its grid and

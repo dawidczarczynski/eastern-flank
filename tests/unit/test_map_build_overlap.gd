@@ -118,6 +118,23 @@ func test_the_index_in_parts_equals_the_serial_registration_before_the_task() ->
 		assert_eq(_bytes(_index(grid, segments, false)), want, "%d segments a part" % segments)
 
 
+## TASK-275o: the grouped registration (one tile lookup a segment, slices per tile) on real roads –
+## a street grid whose lines leave tiles and come back, a weaving road, hex river links – equals the
+## one-by-one registration, tile order included, in parts of any size.
+func test_the_grouped_registration_of_real_roads_equals_the_serial_one() -> void:
+	var grid: HexGrid = preload("res://tests/unit/test_bridge_site_lookup.gd")._streets()
+	var river: Array[Vector2i] = [Vector2i(-2, 1)]
+	for i in 3:
+		river.append(river[-1] + Hex.DIRECTIONS[0 if i % 2 == 0 else 1])
+	for i in river.size() - 1:
+		_link(grid, KIND_RIVER, river[i], river[i + 1])
+	assert_true(RoadRibbons.active(grid), "real roads")
+	var want := _bytes(_reference(grid))
+	for segments in [5, 40, 1_000_000]:
+		assert_eq(_bytes(_index(grid, segments, false)), want, "%d segments a part" % segments)
+	assert_eq(_bytes(_index(grid, 40, true)), want, "parts on the pool")
+
+
 ## The 1-thread vs 4-thread criterion: the serial path runs every part and the merge on the calling
 ## thread, the pool path spreads them over the worker threads (4 on the target).
 func test_one_thread_the_pool_and_any_completion_order_give_the_same_index() -> void:

@@ -91,16 +91,36 @@ static func plan(
 
 
 ## What one plan() call shares between its parts, over `rect` (world units): TreeLines (TASK-253b)
-## asks it whether a tree may stand at a point (stands_at).
+## asks it whether a tree may stand at a point (stands_at). `cells` (TASK-275o, main thread): the
+## ribbon questions go through RibbonNearCells (`near_cells`) – the same answers, faster for a pass
+## that asks many; `use_cells` sets them later.
 static func context(
 	grid: HexGrid,
 	surface: TerrainSurface,
 	seed_value: int,
 	rect: Rect2,
 	parcels: ParcelMap,
-	look: CoverLook
+	look: CoverLook,
+	cells := false
 ) -> RefCounted:
-	return _Context.new(grid, surface, seed_value, rect, parcels, look)
+	var ctx := _Context.new(grid, surface, seed_value, rect, parcels, look)
+	if cells:
+		ctx.near = near_cells(grid)
+	return ctx
+
+
+## Makes `ctx` (context()) ask the ribbon questions through `cells` (of its grid; null: the index).
+static func use_cells(ctx: RefCounted, cells: RibbonNearCells) -> void:
+	(ctx as _Context).near = cells
+
+
+## The RibbonNearCells of `grid` for the stand test: every limit _ground_at asks with fits.
+## `plans`: FeatureRibbonPlanner.index_plans(grid) taken on the main thread (then any thread).
+static func near_cells(grid: HexGrid, plans: Array = []) -> RibbonNearCells:
+	var reach_m := maxf(
+		maxf(ROAD_CROWN_MIN_M, ROAD_MARGIN_M), FeatureRibbonPlanner.ROAD_CLEARANCE_M
+	)
+	return RibbonNearCells.new(grid, reach_m / MapScale.metres_per_unit, plans)
 
 
 ## Whether a tree may stand at `p_m` (metres) by the rules of _make (`clear`: with the full
@@ -519,9 +539,13 @@ static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool) -> float:
 	if terrain in [Terrain.Type.FOREST, Terrain.Type.WATER, Terrain.Type.URBAN]:
 		return NAN
 	if clear:
-		if not FeatureRibbonPlanner.is_clear(ctx.grid, x, z):
+		if not (
+			ctx.near.is_clear(x, z)
+			if ctx.near != null
+			else FeatureRibbonPlanner.is_clear(ctx.grid, x, z)
+		):
 			return NAN
-	elif not _off_ribbons(ctx.grid, x, z):
+	elif not _off_ribbons(ctx.grid, x, z, ctx.near):
 		return NAN
 	var y := ctx.surface.ground_height(x, z)
 	if y < ScatterPlanner.MIN_TREE_GROUND:
@@ -538,22 +562,36 @@ static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool) -> float:
 
 ## Whether (x, z) lies off the carriageway of a road and off a river (a margin of 0.4 m): roadside
 ## trees may stand on the worn verge of the 10 m road ribbon, 3 m and more from its centre line.
-static func _off_ribbons(grid: HexGrid, x: float, z: float) -> bool:
+## `near` (optional, of `grid`): asks its cells instead of the whole index lists (same answers).
+static func _off_ribbons(grid: HexGrid, x: float, z: float, near: RibbonNearCells = null) -> bool:
 	if not FeatureRibbonPlanner.has_features(grid):
 		return true
 	var margin := ROAD_MARGIN_M / MapScale.metres_per_unit
 	var verge := FeatureRibbonPlanner.ROAD_VERGE_M / MapScale.metres_per_unit
+	var road := FeatureRibbonPlanner.Kind.ROAD
+	var river := FeatureRibbonPlanner.Kind.RIVER
 	if RoadRibbons.active(grid):
 		# Real roads: no trunk within a crown radius of the ribbon (carriageway + verge).
 		var crown := ROAD_CROWN_MIN_M / MapScale.metres_per_unit
-		if FeatureRibbonPlanner.edge_distance(grid, FeatureRibbonPlanner.Kind.ROAD, x, z) < crown:
+		if _edge_within(grid, near, road, x, z, crown):
 			return false
-	elif (
-		FeatureRibbonPlanner.edge_distance(grid, FeatureRibbonPlanner.Kind.ROAD, x, z)
-		< margin - verge
-	):
+	elif _edge_within(grid, near, road, x, z, margin - verge):
 		return false
-	return FeatureRibbonPlanner.edge_distance(grid, FeatureRibbonPlanner.Kind.RIVER, x, z) >= margin
+	return not _edge_within(grid, near, river, x, z, margin)
+
+
+## Whether FeatureRibbonPlanner.edge_distance(grid, kind, x, z) < limit (through `near` if set).
+static func _edge_within(
+	grid: HexGrid,
+	near: RibbonNearCells,
+	kind: FeatureRibbonPlanner.Kind,
+	x: float,
+	z: float,
+	limit: float
+) -> bool:
+	if near != null:
+		return near.edge_within(kind, x, z, limit)
+	return FeatureRibbonPlanner.edge_distance(grid, kind, x, z) < limit
 
 
 static func _unit(a: int, b: int, c: int, salt: int) -> float:
@@ -602,6 +640,7 @@ class _Context:
 	var parcels: ParcelMap
 	var look: CoverLook
 	var metres: float
+	var near: RibbonNearCells = null
 
 	func _init(
 		p_grid: HexGrid,

@@ -112,8 +112,13 @@ func _init(seed_in: int = 0, lattice: Callable = Callable(), v: Dictionary = {})
 ## rows of `features` (may be null) and the roadside lines of `grid`'s roads, cut to the runs where
 ## a tree may stand inside `rect` (world units). `lattice`: Callable(x, z) -> the drawn lattice
 ## height. `threads`: the source lines are cut on the worker threads (the planners' caches must be
-## filled, as MapView.build does before; the result is the same in any order). Measured on
+## filled, as MapView.build does before; the result is the same in any order). `cells`
+## (TASK-275o): the stand test asks the ribbon questions through RibbonNearCells – the same answers
+## as the clearance index's whole tile lists (false: the reference path of the tests); at Suwalki
+## 47:45 those scans were ~85 % of the cut (~8 of 9.4 s single-threaded). Measured on
 ## suwalki_battle: ~1660 hedge lines, 3.3 km of OSM rows and the roads, ~1500 pieces.
+## `Cut.new(...)` with the same arguments starts the same work and lets the caller wait without
+## blocking (MapView yields frames meanwhile).
 static func build(
 	grid: HexGrid,
 	surface: TerrainSurface,
@@ -123,63 +128,175 @@ static func build(
 	look: CoverLook,
 	features: TreeFeatureSet,
 	lattice: Callable,
-	threads := false
+	threads := false,
+	cells := true
 ) -> TreeLines:
-	var lines := TreeLines.new(seed_in, lattice)
-	var ctx := TreeFeatures.context(grid, surface, seed_in, rect, parcels, look)
-	var m := MapScale.metres_per_unit
-	var area_m := Rect2(rect.position * m, rect.size * m)
-	var hedge_ok := func(p: Vector2) -> bool:
+	return (
+		Cut
+		. new(grid, surface, seed_in, rect, parcels, look, features, lattice, threads, cells)
+		. result()
+	)
+
+
+## One cut of the tree lines (TreeLines.build): started at once, on the pool with `threads`, in two
+## steps – the ribbon cells beside the roadside lines of every road, then the source lines – so
+## `poll` (main thread) can start the second step and tell when all is done without blocking.
+## `result` waits for whatever is left and lists the runs in source order.
+class Cut:
+	extends RefCounted
+	var lines: TreeLines
+	var _threads: bool
+	var _ctx: RefCounted
+	var _m: float
+	var _grid: HexGrid
+	var _area_m: Rect2
+	var _parcels: ParcelMap
+	var _sources: Array[PackedVector2Array] = []
+	var _kinds := PackedInt32Array()
+	var _roads: Array[PackedVector2Array] = []
+	var _roadside: Array = []
+	var _near: Array = [null]
+	var _cut: Array = []
+	var _cells_task := -1
+	var _side_group := -1
+	var _cut_group := -1
+	var _step := 0
+	var _done := false
+
+	func _init(
+		grid: HexGrid,
+		surface: TerrainSurface,
+		seed_in: int,
+		rect: Rect2,
+		parcels: ParcelMap,
+		look: CoverLook,
+		features: TreeFeatureSet,
+		lattice: Callable,
+		threads: bool,
+		cells: bool
+	) -> void:
+		lines = TreeLines.new(seed_in, lattice)
+		_threads = threads
+		_grid = grid
+		_parcels = parcels
+		_ctx = TreeFeatures.context(grid, surface, seed_in, rect, parcels, look)
+		_m = MapScale.metres_per_unit
+		_area_m = Rect2(rect.position * _m, rect.size * _m)
+		# Every source line (metres) with its kind, in a fixed order: hedges, rows, roadsides.
+		if parcels != null:
+			for line in parcels.hedge_lines():
+				_sources.append(line)
+				_kinds.append(Kind.HEDGE)
+		if features != null:
+			for i in features.rows.size():
+				if features.row_bounds[i].grow(SAMPLE_M).intersects(_area_m):
+					_sources.append(features.rows[i])
+					_kinds.append(Kind.ROW)
+		var near := _near
+		var make_cells := func() -> void: pass
+		if FeatureRibbonPlanner.has_features(grid):
+			# The plans are taken here (main thread): the workers only read them.
+			_roads = FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.ROAD)
+			if cells:
+				var plans := FeatureRibbonPlanner.index_plans(grid)
+				make_cells = func() -> void: near[0] = TreeFeatures.near_cells(grid, plans)
+		_roadside.resize(_roads.size())
+		if not threads:
+			make_cells.call()
+			for j in _roads.size():
+				_roadside_of(j)
+			_start_cut()
+			return
+		_cells_task = WorkerThreadPool.add_task(
+			LoadJobs.wrap(make_cells, "Tree lines cells"), true, "Tree lines"
+		)
+		if _roads.size() > 0:
+			_side_group = WorkerThreadPool.add_group_task(
+				LoadJobs.wrap_group(_roadside_of, _roads.size(), "Tree lines roadside"),
+				_roads.size(),
+				-1,
+				true,
+				"Tree lines"
+			)
+		_step = 1
+
+	## True when the cut is done (main thread; starts the second step once the first is done).
+	func poll() -> bool:
+		if _step == 1:
+			if not WorkerThreadPool.is_task_completed(_cells_task):
+				return false
+			if _side_group >= 0 and not WorkerThreadPool.is_group_task_completed(_side_group):
+				return false
+			_finish_first()
+		if _step == 2:
+			return WorkerThreadPool.is_group_task_completed(_cut_group)
+		return true
+
+	## The lines (waits for the cut; the runs are listed once).
+	func result() -> TreeLines:
+		if _step == 1:
+			_finish_first()
+		if _step == 2:
+			WorkerThreadPool.wait_for_group_task_completion(_cut_group)
+			_step = 0
+		if not _done:
+			_done = true
+			for n in _sources.size():
+				lines.add_runs(_cut[n], _kinds[n] as Kind)
+		return lines
+
+	func _finish_first() -> void:
+		WorkerThreadPool.wait_for_task_completion(_cells_task)
+		if _side_group >= 0:
+			WorkerThreadPool.wait_for_group_task_completion(_side_group)
+		_step = 0
+		_start_cut()
+
+	func _roadside_of(j: int) -> void:
+		var to_m := Transform2D.IDENTITY.scaled(Vector2(_m, _m))
+		_roadside[j] = (
+			TreeFeatures.roadside_lines(
+				to_m * _roads[j], j, TreeFeatures.roadside_extra_m(_grid, j)
+			)
+			if TreeFeatures.roadside_allowed(_grid, j)
+			else []
+		)
+
+	## The roadside lines in road order after the other sources, then the cut of every source.
+	func _start_cut() -> void:
+		TreeFeatures.use_cells(_ctx, _near[0])
+		for j in _roads.size():
+			for piece: PackedVector2Array in _roadside[j]:
+				_sources.append(piece)
+				_kinds.append(Kind.ROAD)
+		_cut.resize(_sources.size())
+		if _threads and _sources.size() > 1:
+			_cut_group = WorkerThreadPool.add_group_task(
+				LoadJobs.wrap_group(_cut_one, _sources.size(), "Tree lines"),
+				_sources.size(),
+				-1,
+				true,
+				"Tree lines"
+			)
+			_step = 2
+		else:
+			for n in _sources.size():
+				_cut_one(n)
+
+	func _cut_one(n: int) -> void:
+		var step := maxf(SAMPLE_M, lines.spacing[_kinds[n]] * _m)
+		var allowed := _hedge_ok if _kinds[n] == Kind.HEDGE else _open_ok
+		_cut[n] = TreeLines.runs_of(_sources[n], allowed, step)
+
+	func _hedge_ok(p: Vector2) -> bool:
 		return (
-			area_m.has_point(p)
-			and parcels.kind_at_metres(p.x, p.y) == FieldParcels.Kind.BALK
-			and TreeFeatures.stands_at(ctx, p, true)
+			_area_m.has_point(p)
+			and _parcels.kind_at_metres(p.x, p.y) == FieldParcels.Kind.BALK
+			and TreeFeatures.stands_at(_ctx, p, true)
 		)
-	var open_ok := func(p: Vector2) -> bool:
-		return area_m.has_point(p) and TreeFeatures.stands_at(ctx, p, false)
-	# Every source line (metres) with its kind, in a fixed order.
-	var sources: Array[PackedVector2Array] = []
-	var kinds := PackedInt32Array()
-	if parcels != null:
-		for line in parcels.hedge_lines():
-			sources.append(line)
-			kinds.append(Kind.HEDGE)
-	if features != null:
-		for i in features.rows.size():
-			if features.row_bounds[i].grow(SAMPLE_M).intersects(area_m):
-				sources.append(features.rows[i])
-				kinds.append(Kind.ROW)
-	if FeatureRibbonPlanner.has_features(grid):
-		var roads := FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.ROAD)
-		var to_m := Transform2D.IDENTITY.scaled(Vector2(m, m))
-		for j in roads.size():
-			if not TreeFeatures.roadside_allowed(grid, j):
-				continue
-			for piece in TreeFeatures.roadside_lines(
-				to_m * roads[j], j, TreeFeatures.roadside_extra_m(grid, j)
-			):
-				sources.append(piece)
-				kinds.append(Kind.ROAD)
-	var cut: Array = []
-	cut.resize(sources.size())
-	var cut_one := func(n: int) -> void:
-		var step := maxf(SAMPLE_M, lines.spacing[kinds[n]] * m)
-		cut[n] = runs_of(sources[n], hedge_ok if kinds[n] == Kind.HEDGE else open_ok, step)
-	if threads and sources.size() > 1:
-		var id := WorkerThreadPool.add_group_task(
-			LoadJobs.wrap_group(cut_one, sources.size(), "Tree lines"),
-			sources.size(),
-			-1,
-			true,
-			"Tree lines"
-		)
-		WorkerThreadPool.wait_for_group_task_completion(id)
-	else:
-		for n in sources.size():
-			cut_one.call(n)
-	for n in sources.size():
-		lines.add_runs(cut[n], kinds[n] as Kind)
-	return lines
+
+	func _open_ok(p: Vector2) -> bool:
+		return _area_m.has_point(p) and TreeFeatures.stands_at(_ctx, p, false)
 
 
 ## The runs of `line` (metres) where `allowed` (Callable(Vector2 metres) -> bool) holds at every

@@ -38,7 +38,7 @@ var lines := TreeLineField.new()
 ## GPU-placed scattered trees (TASK-275k): the open-land, forest and young edge trees (impostors of
 ## their own, the full trees through the forest's compute pass).
 var areas := AreaTreeField.new()
-## The tree lines of the map (build_lines, before build_forest; null: none).
+## The tree lines of the map (MapView cuts them with TreeLines.Cut before build_forest; null: none).
 var tree_lines: TreeLines
 var chunks := ChunkManager.new()
 ## The last camera position (INF: none yet).
@@ -326,33 +326,6 @@ static func _sum_capacities(a: PackedInt32Array, b: PackedInt32Array) -> PackedI
 	for i in other.size():
 		result[i] += other[i]
 	return result
-
-
-## Cuts the tree lines of the map once (TreeLines.build over `lattice`'s rect, on the worker
-## threads when `threads`; MapView calls it before build_forest); returns the milliseconds.
-func build_lines(
-	grid: HexGrid,
-	surface: TerrainSurface,
-	seed_value: int,
-	lattice: TerrainLattice,
-	parcels: ParcelMap,
-	look: CoverLook,
-	features: TreeFeatureSet,
-	threads: bool
-) -> float:
-	var started := Time.get_ticks_usec()
-	tree_lines = TreeLines.build(
-		grid,
-		surface,
-		seed_value,
-		lattice.rect(),
-		parcels,
-		look,
-		features,
-		lattice.mesh_height_at,
-		threads
-	)
-	return (Time.get_ticks_usec() - started) / 1000.0
 
 
 ## The tree lines' runs (world units) the shrub masks paint as hedges (TASK-253b: bushes under

@@ -185,6 +185,8 @@ var _given: Array = [null, null, null, null]
 var _ring_inputs: Array = [null, null]
 ## [texel_m, WorkerJob] of the far shadow roofs the build started (_start_roofs), or empty.
 var _roofs: Array = []
+## The tree line cut of the running build (TASK-275o; null: none): joined when the view goes.
+var _lines_cut: TreeLines.Cut
 ## The ground ShaderMaterial shared by the terrain and the backdrop (one per build).
 var _ground_material: ShaderMaterial
 ## The baked farmland parcels of this build (FieldParcels), or null on a map without fields.
@@ -257,6 +259,8 @@ func _notification(what: int) -> void:
 		_discard_roofs()
 		if satellite_job != null:
 			satellite_job.discard()
+		if _lines_cut != null:
+			_lines_cut.result()
 		if _terrain != null:
 			_terrain.wait()
 		if _grid != null:
@@ -571,9 +575,24 @@ func build(grid: HexGrid) -> void:
 			LoadTimeline.span("forest_ground", started, Time.get_ticks_usec())
 		# The tree lines (TASK-253b): hedges, OSM rows and roadside lines, cut once.
 		LoadTimeline.stage("tree_lines")
-		ring_stats["tree_lines"] = _vegetation.build_lines(
-			grid, _surface, SCATTER_SEED, _lattice, _parcels, _look, tree_features, threads
+		started = Time.get_ticks_usec()
+		# TASK-275o: cut on the pool while the build yields frames (_join), joined in predelete.
+		_lines_cut = TreeLines.Cut.new(
+			grid,
+			_surface,
+			SCATTER_SEED,
+			_lattice.rect(),
+			_parcels,
+			_look,
+			tree_features,
+			_lattice.mesh_height_at,
+			threads,
+			true
 		)
+		await _join(_lines_cut.poll)
+		_vegetation.tree_lines = _lines_cut.result()
+		_lines_cut = null
+		ring_stats["tree_lines"] = (Time.get_ticks_usec() - started) / 1000.0
 		LoadTimeline.done("tree_lines")
 		await _pause()
 		LoadTimeline.stage("forest")
