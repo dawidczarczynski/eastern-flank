@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ciclvt2ugad4o"
+path="res://.godot/imported/mask_resolve.glsl-6cd32de1576e40b160ea68a4f20c96a0.res"
+
+[deps]
+
+source_file="res://assets/shaders/mask_resolve.glsl"
+dest_files=["res://.godot/imported/mask_resolve.glsl-6cd32de1576e40b160ea68a4f20c96a0.res"]
+
+[params]
+

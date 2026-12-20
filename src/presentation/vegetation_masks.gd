@@ -154,9 +154,10 @@ static func make_base(
 	rect: Rect2,
 	land_cover: LandCover,
 	water: WaterNetwork = null,
-	shore_field: ShoreField = null
+	shore_field: ShoreField = null,
+	gpu := false
 ) -> VegetationMasks:
-	var inputs := {"grid": grid, "cover": land_cover}
+	var inputs := {"grid": grid, "cover": land_cover, "gpu": gpu}
 	if water != null:
 		inputs["water"] = water
 	if shore_field != null:
@@ -216,6 +217,28 @@ func _paint_base(rect: Rect2, inputs: Dictionary) -> void:
 	)
 	var roadside := MapScale.to_units(ROADSIDE_M)
 	var bank := MapScale.to_units(BANK_M)
+	var water: WaterNetwork = inputs.get("water")
+	if inputs.get("gpu", false):
+		# TASK-275g: the ribbons in one compute pass (MaskSegmentPainter: the same bytes).
+		var painter := MaskSegmentPainter.new(area, per_unit, size)
+		for entry: Array in inputs.get("roads", []):
+			painter.add_line(
+				entry[0],
+				entry[1],
+				clearance,
+				Habitat.KEEP_OFF,
+				clearance + roadside,
+				Habitat.FIELD_EDGE
+			)
+		if water == null:
+			for entry: Array in inputs.get("rivers", []):
+				painter.add_line(
+					entry[0], entry[1], clearance, Habitat.KEEP_OFF, clearance + bank, Habitat.BANK
+				)
+		_habitat = painter.paint(_habitat)
+		if water != null:
+			_paint_water(water)
+		return
 	for entry: Array in inputs.get("roads", []):
 		_paint_line(
 			entry[0],
@@ -225,7 +248,6 @@ func _paint_base(rect: Rect2, inputs: Dictionary) -> void:
 			clearance + roadside,
 			Habitat.FIELD_EDGE
 		)
-	var water: WaterNetwork = inputs.get("water")
 	if water != null:
 		_paint_water(water)
 	else:

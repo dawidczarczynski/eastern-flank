@@ -167,9 +167,15 @@ func prepare(
 	var cover: LandCover = look.cover if look != null else null
 	var water: WaterTerrain = lattice.water()
 	var network: WaterNetwork = water.network if water != null else null
+	# TASK-275g: the ribbons of the shrub and forest masks in a compute pass where one can run (the
+	# same bytes); decided here, on the main thread, where the shaders load.
+	var gpu := MaskSegmentPainter.available()
+	if source is LandCoverForestMaskSource:
+		(source as LandCoverForestMaskSource).gpu = gpu
 	# The longest job first (TASK-275e): the parcels wait for it (clip_parcels).
 	_shrub_base = WorkerJob.start(
-		func() -> VegetationMasks: return VegetationMasks.make_base(grid, rect, cover, network),
+		func() -> VegetationMasks:
+			return VegetationMasks.make_base(grid, rect, cover, network, null, gpu),
 		true,
 		"Shrub masks"
 	)

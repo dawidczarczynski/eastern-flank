@@ -113,6 +113,43 @@ func kind_weight(kind: int, x: float, z: float) -> float:
 	return w
 
 
+## The raster as kind_weight reads it (TASK-275g, the GPU forest filter of MaskSegmentPainter):
+## cells, width, height, origin, inverse_cell, rect.
+func raster() -> Dictionary:
+	return {
+		"cells": _cells,
+		"width": _width,
+		"height": _height,
+		"origin": _origin,
+		"inverse_cell": _inverse_cell,
+		"rect": _rect,
+	}
+
+
+## Whether forest_weight(x, z) > 0, without summing the weights (TASK-275g, the forest mask's
+## ribbon filter): the cell (i, j) always weighs (1 - fu > 0), (i2, j) only when fu > 0, (i, j2)
+## when fv > 0, (i2, j2) when both; the same u, v as kind_weight.
+func has_forest_weight(x: float, z: float) -> bool:
+	if not _rect.has_point(Vector2(x, z)):
+		return false
+	var u := clampf((x - _origin.x) * _inverse_cell, 0.0, _width - 1)
+	var v := clampf((z - _origin.y) * _inverse_cell, 0.0, _height - 1)
+	var i := mini(floori(u), _width - 1)
+	var j := mini(floori(v), _height - 1)
+	var forest := LandCover.Kind.FOREST
+	if _cells[j * _width + i] == forest:
+		return true
+	var fu := u - i
+	var fv := v - j
+	var i2 := mini(i + 1, _width - 1)
+	var j2 := mini(j + 1, _height - 1)
+	if fu > 0.0 and _cells[j * _width + i2] == forest:
+		return true
+	if fv > 0.0 and _cells[j2 * _width + i] == forest:
+		return true
+	return fu > 0.0 and fv > 0.0 and _cells[j2 * _width + i2] == forest
+
+
 ## Bilinear weight (0..1) of the cover Kinds whose bits are set in `mask` (1 << Kind) at world
 ## (x, z), as kind_weight; beyond the raster the OPEN bit decides.
 func kinds_weight(mask: int, x: float, z: float) -> float:

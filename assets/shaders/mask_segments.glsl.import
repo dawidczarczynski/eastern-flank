@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://btthe1xc2anf1"
+path="res://.godot/imported/mask_segments.glsl-290bfee4cb4a8d54ebc53de169ac305f.res"
+
+[deps]
+
+source_file="res://assets/shaders/mask_segments.glsl"
+dest_files=["res://.godot/imported/mask_segments.glsl-290bfee4cb4a8d54ebc53de169ac305f.res"]
+
+[params]
+
