@@ -1,6 +1,6 @@
 # TASK-275g: Terrain load time (7/n) – the vegetation mask jobs that fill the worker pool during the map build
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`RealScaleVegetation.prepare` jobs: forest mask, shrub / habitat masks, forest shell, lake shores; `VegetationMasks`, `LandCoverForestMaskSource`; optionally `TerrainLattice.warm_blocks_async`)
 - **Depends on**: TASK-275a (done), TASK-275e (done: masks already start early, at ~4.2 s at 47:45)
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; docs/GPU_SCATTER_PATTERNS.md; Implementation notes of TASK-275a, TASK-275e, TASK-275j (change 3 + stage table)
