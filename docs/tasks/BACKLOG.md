@@ -196,7 +196,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-272a](TASK-272a-map-bake-study.md) | Real-scale look: Map bake at import (1/3): study, ADR and measurement – semantic data + baked meshes for the whole campaign area, lean runtime | 🔵 done | – (soft: TASK-266, TASK-270) |
 | [TASK-275a](TASK-275a-terrain-load-time.md) | Real-scale look: Terrain load time (1/n): measure every stage of the terrain viewer load and cut the biggest ones (no map bake) | 🔵 done | – (soft: TASK-270) |
 | [TASK-275b](TASK-275b-road-ribbons-per-chunk.md) | Real-scale look: Terrain load time (2a/n) – road ribbons per chunk around the camera, background chunks fade in | 🔵 done | TASK-275a (done; soft: TASK-270 – it changes the input of the same code, see "Boundary") |
-| [TASK-275h](TASK-275h-bridges-per-chunk.md) | Real-scale look: Terrain load time (2b/n) – bridge sites and bridges per chunk | 🟣 to playtest | TASK-275b |
+| [TASK-275h](TASK-275h-bridges-per-chunk.md) | Real-scale look: Terrain load time (2b/n) – bridge sites and bridges per chunk | 🔵 done | TASK-275b |
 | [TASK-275i](TASK-275i-cheaper-road-plan-drape.md) | Real-scale look: Terrain load time – a cheaper road ribbon plan and drape per km | 💡 idea | TASK-275b |
 | [TASK-275j](TASK-275j-load-upper-bounds-study.md) | Real-scale look: Terrain load time – upper bound of each stage (study: what limits the load, four changes to <= 30 s) | 🔵 done | TASK-275a, TASK-275b |
 | [TASK-275k](TASK-275k-gpu-area-trees.md) | Real-scale look: Terrain load time (3a/n) – open-land trees, young edge trees and forest ground cover placed on the GPU by area | 🔵 done | TASK-275j (soft: TASK-275b) |
@@ -205,7 +205,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275m](TASK-275m-road-chunks-near-first.md) | Real-scale look: Terrain load time (4b/n) – road chunks of 8 units with a nearest-point start radius | 🔵 done | – (soft: TASK-275b, TASK-275i) |
 | [TASK-275n](TASK-275n-terrain-buildings-fade-near-first.md) | Real-scale look: Terrain load time (4c/n) – terrain and buildings fade in and go near-first | 🔵 done | TASK-275m |
 | [TASK-275e](TASK-275e-map-build-serial-stages.md) | Real-scale look: Terrain load time (5/n) – overlap the single-threaded stages of the map build | 🔵 done | TASK-275a |
-| [TASK-275o](TASK-275o-map-build-cheaper-loops.md) | Real-scale look: Terrain load time (5b/n) – cheaper or tiled long loops of the map build | 🟢 ready | TASK-275e |
+| [TASK-275o](TASK-275o-map-build-cheaper-loops.md) | Real-scale look: Terrain load time (5b/n) – cheaper or tiled long loops of the map build | 🟡 in progress | TASK-275e |
 | [TASK-275f](TASK-275f-city-building-chunk-plans.md) | Real-scale look: Terrain load time (6/n) – building chunk plans in cities | 💡 idea | TASK-275a |
 | [TASK-275g](TASK-275g-vegetation-mask-jobs.md) | Real-scale look: Terrain load time (7/n) – the vegetation mask jobs on the GPU (byte-identical, study per job first) | 🔵 done | TASK-275a, TASK-275e |
 | [TASK-275p](TASK-275p-first-fight-hitch-gpu-masks.md) | Real-scale look: Terrain load time (7b/n) – the ~30 ms first_fight frame with the GPU mask device alive | 💡 idea | TASK-275g |

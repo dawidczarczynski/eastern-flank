@@ -1,6 +1,6 @@
 # TASK-275h: Terrain load time (2b/n) – bridge sites and bridges per chunk
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`WaterBridges`, `Bridges`, `FeatureRibbons`, `RoadFurnitureField`, the road ribbon layer of TASK-275b)
 - **Depends on**: TASK-275b
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering" (bullet "River water and bridges"); Implementation notes of TASK-275b and TASK-275a
