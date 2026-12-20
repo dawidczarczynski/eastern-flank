@@ -67,7 +67,7 @@ static func find(grid: HexGrid) -> Array[Dictionary]:
 				)
 	# Steepest crossings first (a river that weaves across a road gives several shallow ones
 	# near a clean one); a candidate whose deck would overlap one already kept is dropped.
-	candidates.sort_custom(_steeper_first)
+	candidates.sort_custom(steeper_first)
 	for site in candidates:
 		if not overlaps(result, site):
 			site.erase("sin")
@@ -86,7 +86,9 @@ static func span_m(water_m: float, sin_angle: float) -> float:
 	)
 
 
-static func _steeper_first(a: Dictionary, b: Dictionary) -> bool:
+## The order of the greedy merge: the steeper crossing (larger "sin") first, then the smaller
+## position (x, then z).
+static func steeper_first(a: Dictionary, b: Dictionary) -> bool:
 	if not is_equal_approx(a["sin"], b["sin"]):
 		return a["sin"] > b["sin"]
 	var pa: Vector2 = a["position"]

@@ -152,8 +152,9 @@ var _furniture: RoadFurnitureField
 var _road_ribbons: RoadRibbonField
 ## The real buildings (TASK-195a; null: a map without buildings).
 var _buildings: BuildingField
-## The bridge sites of the last build (the road furniture keeps clear of the decks).
-var _bridge_sites: Array[Dictionary] = []
+## The bridge sites of the last build (the road furniture keeps clear of the decks; TASK-275h:
+## searched per chunk with real water and real roads).
+var _bridge_sites: BridgeSiteLookup = BridgeSiteLookup.fixed([])
 var _mesh_origin := Vector2.ZERO
 var _mesh_step := Vector2.ONE
 var _mesh_cells := Vector2i.ZERO
@@ -503,7 +504,7 @@ func build(grid: HexGrid) -> void:
 	FeatureRibbonPlanner.clearance_index(_grid)
 	LoadTimeline.done("ribbon_clearance")
 	LoadTimeline.stage("ribbons")
-	_bridge_sites = FeatureRibbons.add_to(
+	var whole_sites := FeatureRibbons.add_to(
 		_tiles_root,
 		_grid,
 		_ribbon_drape,
@@ -515,6 +516,13 @@ func build(grid: HexGrid) -> void:
 		threads,
 		true
 	)
+	LoadTimeline.stage("bridge_index")
+	_bridge_sites = (
+		BridgeSiteLookup.of_water(_grid, _surface.water)
+		if FeatureRibbons.bridges_per_chunk(_grid, _surface.water, true)
+		else BridgeSiteLookup.fixed(whole_sites)
+	)
+	LoadTimeline.done("bridge_index")
 	LoadTimeline.stage("road_index")
 	_build_road_ribbons()
 	LoadTimeline.done("road_index")
@@ -715,7 +723,9 @@ func _build_road_ribbons() -> void:
 		_lattice.rect(),
 		Vector2.ZERO,
 		_chunks,
-		threads
+		threads,
+		_bridge_drape(),
+		quality.get("shadows", true)
 	):
 		_road_ribbons = field
 		_tiles_root.add_child(field)
@@ -726,6 +736,21 @@ func _build_road_ribbons() -> void:
 		_chunks.register(layer)
 	else:
 		field.free()
+		if _bridge_sites.per_chunk():
+			# No drawn road to chunk (data bridges only): their decks as one node, as before.
+			var bridges := Bridges.build(
+				_bridge_sites.all_sites(), _ribbon_drape, quality.get("shadows", true)
+			)
+			if bridges != null:
+				_tiles_root.add_child(bridges)
+
+
+## The exact drape of the bridge decks (MapView._ribbon_drape's ground, one thread: the road
+## ribbon workers call it, TASK-275h).
+func _bridge_drape() -> Callable:
+	var surface := _surface
+	return func(points: PackedVector2Array, lift: float) -> PackedVector3Array:
+		return OverlayGeometry.drape_with(points, surface.ground_height, lift)
 
 
 ## The real-road ribbon layer (null: no real roads), for tests and statistics.

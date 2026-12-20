@@ -19,12 +19,7 @@ static func sites(grid: HexGrid, water: WaterTerrain, threads := false) -> Array
 	var net := water.network
 	var mpu := water.metres_per_unit
 	var real_roads := RoadRibbons.active(grid)
-	for crossing in net.crossings:
-		if crossing.kind != WaterNetwork.CrossingKind.BRIDGE:
-			continue
-		var site := _data_site(net, crossing, mpu)
-		if not site.is_empty() and not BridgeSites.overlaps(result, site):
-			result.append(site)
+	result = data_sites(net, mpu)
 	for site in _road_sites(grid, net, mpu, threads):
 		if not BridgeSites.overlaps(result, site):
 			result.append(site)
@@ -32,6 +27,19 @@ static func sites(grid: HexGrid, water: WaterTerrain, threads := false) -> Array
 		# The deck ends meet the real-road ribbon height (RoadRibbons), not the hex ribbon's.
 		for site in result:
 			site["road_lift_m"] = RoadRibbons.BASE_LIFT_M
+	return result
+
+
+## The sites of the data bridges (WaterNetwork crossings), in crossing order, a deck that would
+## overlap one kept before dropped (the first step of `sites`; BridgeSiteLookup keeps them whole).
+static func data_sites(net: WaterNetwork, mpu: float) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for crossing in net.crossings:
+		if crossing.kind != WaterNetwork.CrossingKind.BRIDGE:
+			continue
+		var site := _data_site(net, crossing, mpu)
+		if not site.is_empty() and not BridgeSites.overlaps(result, site):
+			result.append(site)
 	return result
 
 
@@ -83,29 +91,24 @@ static func _road_sites(
 		func(b: int) -> Array[Dictionary]:
 			var part: Array[Dictionary] = []
 			for k in range(b * TILE_BLOCK, mini(tiles.size(), (b + 1) * TILE_BLOCK)):
-				_tile_sites(tiles[k], roads[tiles[k]], net, mpu, part)
+				tile_sites(tiles[k], roads[tiles[k]], net, mpu, part)
 			return part,
 		threads,
 		"Bridge sites"
 	)
 	for part: Array[Dictionary] in parts:
 		found.append_array(part)
-	found.sort_custom(
-		func(a: Dictionary, b: Dictionary) -> bool:
-			if not is_equal_approx(a["sin"], b["sin"]):
-				return a["sin"] > b["sin"]
-			var pa: Vector2 = a["position"]
-			var pb: Vector2 = b["position"]
-			return pa.x < pb.x or (pa.x == pb.x and pa.y < pb.y)
-	)
+	found.sort_custom(BridgeSites.steeper_first)
 	for site in found:
 		site.erase("sin")
 	return found
 
 
 ## The crossings of the road segments indexed in tile `coord` (`entry`: the clearance index entry)
-## with the reaches, appended to `found` (only those that lie in the tile itself).
-static func _tile_sites(
+## with the reaches, appended to `found` (only those that lie in the tile itself), each with its
+## "sin" (the order key of BridgeSites.steeper_first). Pure: BridgeSiteLookup calls it per tile on
+## the chunk workers (TASK-275h).
+static func tile_sites(
 	coord: Vector2i, entry: Array, net: WaterNetwork, mpu: float, found: Array[Dictionary]
 ) -> void:
 	var pairs: PackedVector2Array = entry[0]

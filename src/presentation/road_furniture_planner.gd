@@ -49,10 +49,15 @@ const KEY_MIX := 7919
 const PARALLEL_DOT := 0.8
 const GROUND_PROBE_M := 1.0
 
+## TASK-275h: Callable(area: Rect2, metres) -> the bridge sites near a plan (as `bridges`; any
+## thread, BridgeSiteLookup) instead of the whole-cut list `bridges`; invalid: that list.
+var bridge_source := Callable()
 var _rules: RoadFurnitureRules
 var _runs: Array[Dictionary]
 var _boxes: Array[Rect2] = []
 var _bridges: Array[Dictionary]
+## Metres beyond a plan's rectangle in which a bridge site may still change a slot of it.
+var _bridge_reach := 0.0
 var _height: Callable
 var _built_up: Callable
 var _building: Callable
@@ -94,12 +99,14 @@ func _init(
 	_water = world.get("water", Callable())
 	for i in rules.rows.size():
 		var row := rules.rows[i]
+		_bridge_reach = maxf(_bridge_reach, row.jitter_m)
 		if row.mode == RoadFurnitureRule.Mode.NONE:
 			continue
 		if not _by_class.has(row.road_class):
 			_by_class[row.road_class] = []
 		(_by_class[row.road_class] as Array).append(i)
 	_reach = _neighbourhood()
+	_bridge_reach += 2.0 * _reach + rules.bridge_approach_m + rules.bridge_gap_m + BRIDGE_SNAP_M
 	for id in runs.size():
 		var line: PackedVector2Array = runs[id]["line"]
 		var box := Rect2(line[0], Vector2.ZERO) if line.size() > 0 else Rect2()
@@ -159,12 +166,14 @@ func plan_rect(rect: Rect2) -> Array[Dictionary]:
 	g.ids.sort()
 	if g.ids.is_empty():
 		return slices
+	g.bridges.assign(
+		bridge_source.call(rect.grow(_bridge_reach)) if bridge_source.is_valid() else _bridges
+	)
 	_gather(g, area)
 	for id in g.ids:
 		var rows: Array = _by_class[_runs[id]["class"]]
 		for row_index: int in rows:
 			_plan_row(slices, g, id, row_index, _rules.rows[row_index], rect, area)
-			var key := "%d_%d" % [_rules.rows[row_index].kind, _rules.rows[row_index].mode]
 	return slices
 
 
@@ -196,6 +205,7 @@ class _Gather:
 	var gaps := {}
 	## Number of class-1 roads in the neighbourhood.
 	var class1 := 0
+	var bridges: Array[Dictionary] = []
 
 
 func _neighbourhood() -> float:
@@ -228,7 +238,7 @@ func _gather(g: _Gather, area: Rect2) -> void:
 			(nodes[key] as Array).append(
 				{"run": id, "s": packed[v].z, "end": v == 0 or v == last, "last": v == last}
 			)
-		g.spans[id] = _spans(id, packed)
+		g.spans[id] = _spans(id, packed, g.bridges)
 	var keys := nodes.keys()
 	keys.sort()
 	for key: Vector2i in keys:
@@ -295,12 +305,12 @@ func _index_segments(id: int, line: PackedVector2Array) -> void:
 
 ## The stretches of road `id` that are a bridge deck: the whole run (a bridge run) or the span of a
 ## bridge site the road passes through.
-func _spans(id: int, packed: PackedVector4Array) -> Array[Vector2]:
+func _spans(id: int, packed: PackedVector4Array, bridges: Array[Dictionary]) -> Array[Vector2]:
 	var result: Array[Vector2] = []
 	var total := packed[packed.size() - 1].z
 	if _runs[id].get("bridge", false):
 		result.append(Vector2(0.0, total))
-	for site in _bridges:
+	for site in bridges:
 		var at: Vector2 = site["position"]
 		var best := INF
 		var best_s := 0.0

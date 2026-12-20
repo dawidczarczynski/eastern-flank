@@ -56,8 +56,9 @@ static func active(grid: HexGrid) -> bool:
 ## Builds the layer for `grid`. `ground` = Callable(x, z world units) -> float (thread-safe, the
 ## drawn ground: the items' heights), `coarse` the same for the planner's slope test (the
 ## lattice: cheaper, and a steep slope is a feature of the lattice's scale), `cover` the land
-## cover (settlement), `water` the water terrain (null: none), `bridges` the bridge sites
-## ({position: world XZ, span_m}). Returns false when there is nothing to draw (no rules, no
+## cover (settlement), `water` the water terrain (null: none), `bridges` the bridge sites (null:
+## none; TASK-275h: a plan asks the lookup for the sites near its chunk, pure and cached, so the
+## whole-cut list is never needed). Returns false when there is nothing to draw (no rules, no
 ## roads).
 func setup(
 	grid: HexGrid,
@@ -66,7 +67,7 @@ func setup(
 	coarse: Callable,
 	cover: LandCover,
 	water: WaterTerrain,
-	bridges: Array[Dictionary],
+	bridges: BridgeSiteLookup,
 	seed_value: int
 ) -> bool:
 	clear()
@@ -84,15 +85,22 @@ func setup(
 		"built_up": func(p: Vector2) -> bool: return _is_urban(cover, p),
 		"water": func(p: Vector2) -> bool: return _is_water(water, p),
 	}
-	var sites: Array[Dictionary] = []
-	for site in bridges:
-		sites.append({"position": (site["position"] as Vector2) * mpu, "span_m": site["span_m"]})
-	_planner = RoadFurniturePlanner.new(
-		rules, RoadFurnitureRuns.runs_of(grid), world, seed_value, sites
-	)
+	_planner = RoadFurniturePlanner.new(rules, RoadFurnitureRuns.runs_of(grid), world, seed_value)
+	if bridges != null:
+		_planner.bridge_source = func(area_m: Rect2) -> Array[Dictionary]:
+			return metre_sites(bridges.sites_near(Rect2(area_m.position / mpu, area_m.size / mpu)))
 	_atlas = RoadSignAtlas.texture()
 	_make_kinds()
 	return true
+
+
+## Bridge sites in world units as the planner takes them: {position (metres), span_m}.
+static func metre_sites(sites: Array[Dictionary]) -> Array[Dictionary]:
+	var mpu := MapScale.metres_per_unit
+	var result: Array[Dictionary] = []
+	for site in sites:
+		result.append({"position": (site["position"] as Vector2) * mpu, "span_m": site["span_m"]})
+	return result
 
 
 ## One collapsed instance per kind (slice_count 0), always in view, so the shader's pipeline

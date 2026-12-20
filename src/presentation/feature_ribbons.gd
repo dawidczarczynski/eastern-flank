@@ -39,7 +39,9 @@ static var stats: Dictionary = {}
 ## MapView lays on the near mesh's lattice (LatticeDrape) instead of querying each one; `threads`
 ## builds that ribbon and the bridge sites in blocks on the WorkerThreadPool (the same result).
 ## TASK-275b: `chunked` – the real-road ribbon is a chunk layer (RoadRibbonField, MapView), so no
-## whole-cut `Roads` node is made here (the bridge sites still are).
+## whole-cut `Roads` node is made here. TASK-275h: with real water as well (`bridges_per_chunk`)
+## neither the bridge sites nor the `Bridges` node are made here – RoadRibbonField builds the
+## decks per chunk from a BridgeSiteLookup – and the returned list is empty.
 static func add_to(
 	parent: Node3D,
 	grid: HexGrid,
@@ -54,11 +56,12 @@ static func add_to(
 ) -> Array[Dictionary]:
 	stats = {}
 	var started := Time.get_ticks_usec()
-	var sites := (
-		WaterBridges.sites(grid, water, threads)
-		if water != null
-		else FeatureRibbonPlanner.bridges(grid)
-	)
+	var per_chunk := bridges_per_chunk(grid, water, chunked)
+	var sites: Array[Dictionary] = []
+	if water == null:
+		sites = FeatureRibbonPlanner.bridges(grid)
+	elif not per_chunk:
+		sites = WaterBridges.sites(grid, water, threads)
 	started = _lap("sites", started)
 	for kind: FeatureRibbonPlanner.Kind in FeatureRibbonPlanner.Kind.values():
 		if water != null and kind == FeatureRibbonPlanner.Kind.RIVER:
@@ -83,6 +86,12 @@ static func add_to(
 		parent.add_child(bridges)
 	_lap("bridges", started)
 	return sites
+
+
+## Whether the bridges of `grid` come per road ribbon chunk (TASK-275h): real water, real roads
+## and the chunked road ribbon.
+static func bridges_per_chunk(grid: HexGrid, water: WaterTerrain, chunked: bool) -> bool:
+	return chunked and water != null and RoadRibbons.active(grid)
 
 
 ## RoadRibbons.mesh of `grid` (`threads`: in blocks on the WorkerThreadPool) with its points draped

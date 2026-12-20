@@ -267,6 +267,27 @@ func test_bridge_sites_span_the_water_with_abutments() -> void:
 		)
 
 
+## TASK-275h: the sites asked for per cell (BridgeSiteLookup, 4-unit cells, as the road chunks
+## and the furniture do) are the whole-cut sites, field for field, on the real data.
+func test_the_sites_per_cell_are_the_whole_cut_sites_on_suwalki() -> void:
+	var whole := WaterBridges.sites(_grid, _water)
+	var lookup := BridgeSiteLookup.of_water(_grid, _water)
+	var box := Rect2()
+	for site in whole:
+		box = box.expand(site["position"])
+	var expected := {}
+	for site in whole:
+		expected[var_to_str(site)] = int(expected.get(var_to_str(site), 0)) + 1
+	var union := {}
+	var size := 4.0
+	for x in range(floori(box.position.x / size) - 1, floori(box.end.x / size) + 2):
+		for z in range(floori(box.position.y / size) - 1, floori(box.end.y / size) + 2):
+			for site in lookup.sites_in(Rect2(Vector2(x, z) * size, Vector2.ONE * size)):
+				union[var_to_str(site)] = int(union.get(var_to_str(site), 0)) + 1
+	assert_true(whole.size() >= 1)
+	assert_eq(union, expected)
+
+
 func test_the_deck_stands_above_the_water_surface() -> void:
 	var sites := WaterBridges.sites(_grid, _water)
 	var surface := TerrainSurface.new(_grid)

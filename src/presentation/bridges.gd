@@ -1,10 +1,11 @@
 class_name Bridges
 extends RefCounted
 ## The small bridges where a road crosses a river (TASK-108c): one merged ArrayMesh `Bridges` for
-## the whole map (one draw call) from FeatureRibbonPlanner.bridges sites. Per site: a deck (two
-## sloping halves meeting at mid-span, so both ends meet the road ribbon and the middle stands
-## DECK_CLEARANCE_M above the water), two railings and two abutment blocks, at most
-## MAX_TRIANGLES triangles. Look values, not balance data.
+## the whole map (one draw call) from FeatureRibbonPlanner.bridges sites; with real water and real
+## roads one `Bridges_<x>_<z>` per road ribbon chunk instead (TASK-275h, RoadRibbonField). Per
+## site: a deck (two sloping halves meeting at mid-span, so both ends meet the road ribbon and
+## the middle stands DECK_CLEARANCE_M above the water), two railings and two abutment blocks, at
+## most MAX_TRIANGLES triangles. Look values, not balance data.
 
 const DECK_THICKNESS_M := 0.6
 const DECK_CLEARANCE_M := 1.5
@@ -22,6 +23,17 @@ const ROUGHNESS := 0.9
 ## Callable(points: PackedVector2Array, lift: float) -> PackedVector3Array (MapView._drape).
 ## Null without sites. `shadows`: the bridges cast shadows (GraphicsQuality `shadows`).
 static func build(sites: Array[Dictionary], drape: Callable, shadows := true) -> MeshInstance3D:
+	var made := mesh(sites, drape, material())
+	if made == null:
+		return null
+	var instance := node(made, shadows)
+	instance.name = "Bridges"
+	return instance
+
+
+## The merged deck mesh of `sites` with `surface` as its material (any thread: the road ribbon
+## chunks make theirs on a worker, TASK-275h); null without sites.
+static func mesh(sites: Array[Dictionary], drape: Callable, surface: Material) -> ArrayMesh:
 	if sites.is_empty():
 		return null
 	var vertices := PackedVector3Array()
@@ -32,12 +44,16 @@ static func build(sites: Array[Dictionary], drape: Callable, shadows := true) ->
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, material())
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	result.surface_set_material(0, surface)
+	return result
+
+
+## A MeshInstance3D of a deck `mesh`; `shadows` as `build` (main thread).
+static func node(deck_mesh: ArrayMesh, shadows := true) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
-	instance.name = "Bridges"
-	instance.mesh = mesh
+	instance.mesh = deck_mesh
 	instance.cast_shadow = (
 		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		if shadows

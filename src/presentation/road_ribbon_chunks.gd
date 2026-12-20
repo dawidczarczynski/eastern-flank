@@ -39,7 +39,8 @@ const INDEX_BLOCK := 2048
 var _roads: RoadGeometry
 var _courses: Array[PackedVector2Array] = []
 var _info: Dictionary = {}
-var _circles: Array[Vector3] = []
+## The bridge sites (TASK-275h: per chunk; a fixed list for tests and the hex-ribbon maps).
+var _sites: BridgeSiteLookup
 var _mpu := 1.0
 ## Run -> its index in the drawing order (RoadRibbons.drawn_runs), -1 = not drawn.
 var _position := PackedInt32Array()
@@ -53,15 +54,21 @@ var _length := {}
 
 
 ## The index of `grid`'s real roads; `bridge_sites` as RoadRibbons.mesh (bridge runs are cut
-## under their decks); `threads`: the run boxes in blocks on the pool (the same index). Main thread
-## (loads the style rules).
-func _init(grid: HexGrid, bridge_sites: Array[Dictionary] = [], threads := false) -> void:
+## under their decks), or `lookup` (TASK-275h: the sites near a cell are asked for when it is
+## planned); `threads`: the run boxes in blocks on the pool (the same index). Main thread (loads
+## the style rules).
+func _init(
+	grid: HexGrid,
+	bridge_sites: Array[Dictionary] = [],
+	threads := false,
+	lookup: BridgeSiteLookup = null
+) -> void:
 	_roads = grid.roads()
 	_mpu = MapScale.metres_per_unit
 	RoadRibbons.load_rules()
 	_courses = RoadRibbons.courses(grid)
 	_info = RoadRibbons.junction_info(grid)
-	_circles = RoadRibbons.site_circles(bridge_sites, _mpu)
+	_sites = lookup if lookup != null else BridgeSiteLookup.fixed(bridge_sites)
 	_order = RoadRibbons.drawn_runs(_roads)
 	_position.resize(_roads.run_count())
 	_position.fill(-1)
@@ -113,6 +120,17 @@ func is_empty() -> bool:
 	return _order.is_empty()
 
 
+## The bridge sites whose point lies in `rect` (world units, half-open; BridgeSiteLookup.sites_in):
+## pure, cached, any thread (the decks of a chunk, the road furniture).
+func sites_in(rect: Rect2) -> Array[Dictionary]:
+	return _sites.sites_in(rect)
+
+
+## The bridge site lookup.
+func site_lookup() -> BridgeSiteLookup:
+	return _sites
+
+
 ## Metres of drawn road course in `rect` (world units; LENGTH_CELL_M cells by their centre):
 ## the plan cost estimate (RoadRibbonField slices a chunk by it).
 func length_in(rect: Rect2) -> float:
@@ -157,11 +175,23 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 		strip_rect
 	)
 	for run in strips:
-		RoadRibbons.append_run(out, _roads, run, _courses[run], nodes, _circles, joins, _mpu, owner)
+		var circles := _circles_of(run)
+		RoadRibbons.append_run(out, _roads, run, _courses[run], nodes, circles, joins, _mpu, owner)
 	for patch: Dictionary in joins["patches"]:
 		if _cell_of(patch["node"], origin, size) == cell:
 			RoadRibbons.append_patch(out, patch, _mpu)
 	return out.to_dictionary()
+
+
+## The deck circles (RoadRibbons.site_circles) that may cut run `run`: none for a run that is not
+## a bridge, else every site whose deck may reach the run's box (a cut depends only on the circles
+## covering the run's points, so these give the whole-cut cut).
+func _circles_of(run: int) -> Array[Vector3]:
+	if not _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE):
+		return []
+	var box := _boxes[run]
+	var units := Rect2(box.position / _mpu, box.size / _mpu)
+	return RoadRibbons.site_circles(_sites.sites_near(units), _mpu)
 
 
 ## The runs whose box touches `rect` (metres), ascending.

@@ -34,7 +34,7 @@ static func _setup(reach: float, start_reach := 0.0) -> Array:
 	var field := RoadRibbonField.new()
 	var grid := Threads._street_grid()
 	var area := Rect2(-40.0, -40.0, 80.0, 80.0)
-	var ok := field.setup(grid, [], _flat, null, area, ORIGIN, manager)
+	var ok := field.setup(grid, null, _flat, null, area, ORIGIN, manager)
 	if ok:
 		manager.register(field.chunk_layer())
 	return [manager, field]
@@ -54,10 +54,10 @@ func test_a_background_chunk_fades_in_and_a_loaded_one_does_not() -> void:
 		assert_eq(node.transparency, 0.0, "%s appears at once" % node.name)
 	manager.loading = false
 	# A chunk built in play starts invisible and fades in monotonically within a second.
-	var mesh := field.plan_part(Vector2i(-1, -1), 0, 1)
-	assert_true(mesh != null, "the street grid has roads in chunk (-1, -1)")
+	var plan := field.plan_part(Vector2i(-1, -1), 0, 1)
+	assert_true(plan[0] != null, "the street grid has roads in chunk (-1, -1)")
 	var chunk := Vector2i(7, 7)
-	field.build_chunk(chunk, [mesh])
+	field.build_chunk(chunk, [plan])
 	assert_eq(field.fade_of(chunk), 0.0, "starts invisible")
 	var last := 0.0
 	var elapsed := 0.0
@@ -129,7 +129,7 @@ func test_the_start_view_test_uses_the_camera_frustum() -> void:
 func test_no_layer_without_real_roads() -> void:
 	var field := RoadRibbonField.new()
 	var grid := Fixtures.plains_grid(2)
-	assert_false(field.setup(grid, [], _flat, null, Rect2(0, 0, 8, 8), Vector2.ZERO, null))
+	assert_false(field.setup(grid, null, _flat, null, Rect2(0, 0, 8, 8), Vector2.ZERO, null))
 	field.free()
 
 
@@ -175,9 +175,9 @@ func test_a_freed_chunk_fades_out_before_it_goes_and_fades_back_in_if_built_agai
 	var made := _setup(12.0)
 	var manager: ChunkManager = made[0]
 	var field: RoadRibbonField = made[1]
-	var mesh := field.plan_part(Vector2i(-1, -1), 0, 1)
+	var plan := field.plan_part(Vector2i(-1, -1), 0, 1)
 	var chunk := Vector2i(7, 7)
-	field.build_chunk(chunk, [mesh])
+	field.build_chunk(chunk, [plan])
 	field.advance_fades(1.0)
 	assert_eq(field.fade_of(chunk), 1.0, "faded in")
 	var node: MeshInstance3D = field.chunk_nodes()[0]
@@ -195,13 +195,13 @@ func test_a_freed_chunk_fades_out_before_it_goes_and_fades_back_in_if_built_agai
 	assert_true(node.is_queued_for_deletion(), "then freed")
 	assert_eq(field.fade_of(chunk), -1.0)
 	# Freed and built again halfway through the fade-out: the same node fades back in.
-	field.build_chunk(chunk, [mesh])
+	field.build_chunk(chunk, [plan])
 	field.advance_fades(1.0)
 	var again: MeshInstance3D = field.chunk_nodes()[0]
 	field.free_chunk(chunk)
 	field.advance_fades(RoadRibbonField.FADE_SECONDS * 0.5)
 	var half := field.fade_of(chunk)
-	field.build_chunk(chunk, [mesh])
+	field.build_chunk(chunk, [plan])
 	assert_eq(field.chunk_nodes().size(), 1, "no second copy")
 	assert_eq(field.chunk_nodes()[0], again, "the fading node is kept")
 	assert_true(

@@ -189,6 +189,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BattleController` – Battle scene: connects the simulation (GameSimulation) with the 3D view and player input. (`battle_controller.gd`)
 - `BattleCover` – The land cover (TASK-108g, LandCover) under a battle the view is about to build: the batt… (`battle_cover.gd`)
 - `BattleOptions` – Debug options of the battle scene read from the user command line (after `--`), e.g. (`battle_options.gd`)
+- `BridgeSiteLookup` – The bridge sites of a rectangle (TASK-275h): the road ribbon chunks (RoadRibbonField: the… (`bridge_site_lookup.gd`)
 - `BridgeSites` – Where bridges stand (TASK-108c), split out of FeatureRibbonPlanner: every crossing of a d… (`bridge_sites.gd`)
 - `Bridges` – The small bridges where a road crosses a river (TASK-108c): one merged ArrayMesh `Bridges… (`bridges.gd`)
 - `BurntGround` – Scorched ground around a wreck: the planted scatter (bushes, trees, undergrowth, twigs) i… (`burnt_ground.gd`)

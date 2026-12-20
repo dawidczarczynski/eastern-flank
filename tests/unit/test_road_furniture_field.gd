@@ -127,7 +127,7 @@ func test_field_exists_only_with_roads() -> void:
 	assert_false(RoadFurnitureField.active(Fixtures.plains_grid(2)), "no roads")
 	var field := RoadFurnitureField.new()
 	assert_false(
-		field.setup(Fixtures.plains_grid(2), Rect2(), Callable(), Callable(), null, null, [], 1)
+		field.setup(Fixtures.plains_grid(2), Rect2(), Callable(), Callable(), null, null, null, 1)
 	)
 	field.free()
 
@@ -137,7 +137,7 @@ func test_chunk_layer_builds_nodes_and_reports_counts_in_the_manager_stats() -> 
 	var field := RoadFurnitureField.new()
 	var area := Rect2(-10, -10, 20, 20)
 	var ground := func(_x: float, _z: float) -> float: return 0.0
-	assert_true(field.setup(grid, area, ground, ground, null, null, [], 7))
+	assert_true(field.setup(grid, area, ground, ground, null, null, null, 7))
 	var layer := field.chunk_layer()
 	var plan: Variant = layer.plan(Vector2i(0, 0))
 	assert_true(

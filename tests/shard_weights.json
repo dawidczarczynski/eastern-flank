@@ -96,8 +96,8 @@
 144
 ],
 "test_battle_look.gd": [
-1346,
-1346
+52,
+52
 ],
 "test_battle_menu.gd": [
 41,
@@ -130,6 +130,10 @@
 "test_borders_movement.gd": [
 603,
 603
+],
+"test_bridge_site_lookup.gd": [
+3330,
+3330
 ],
 "test_bridges.gd": [
 5,
@@ -324,8 +328,8 @@
 2812
 ],
 "test_crop_far_rules.gd": [
-1405,
-1405
+2667,
+2667
 ],
 "test_crop_look.gd": [
 1593,
@@ -340,8 +344,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-4483,
-4483
+4976,
+4976
 ],
 "test_crop_plant_rules.gd": [
 11561,
@@ -440,8 +444,8 @@
 3983
 ],
 "test_forest_full_trees.gd": [
-20933,
-20933
+19161,
+19161
 ],
 "test_forest_mantle.gd": [
 847,
@@ -608,8 +612,8 @@
 1397
 ],
 "test_launcher_pose.gd": [
-58,
-58
+4299,
+4299
 ],
 "test_leaf_texture.gd": [
 106,
@@ -656,8 +660,8 @@
 768
 ],
 "test_map_build_overlap.gd": [
-5635,
-5635
+15638,
+3243
 ],
 "test_map_build_status.gd": [
 25,
@@ -728,8 +732,8 @@
 2772
 ],
 "test_model_merge.gd": [
-4596,
-4596
+4259,
+4259
 ],
 "test_model_size_floor.gd": [
 1,
@@ -876,8 +880,8 @@
 0
 ],
 "test_range_overlay_model.gd": [
-1893,
-1893
+9084,
+55
 ],
 "test_real_map_battle.gd": [
 599,
@@ -888,8 +892,8 @@
 6126
 ],
 "test_real_scale_suwalki.gd": [
-64536,
-64536
+31756,
+31756
 ],
 "test_real_scale_vegetation.gd": [
 12605,
@@ -1016,12 +1020,12 @@
 0
 ],
 "test_salvo_playback.gd": [
-1828,
-1828
+168,
+168
 ],
 "test_salvo_timing.gd": [
-1982,
-1982
+79,
+79
 ],
 "test_satellite_colour.gd": [
 515,
@@ -1120,16 +1124,16 @@
 44
 ],
 "test_squad_carry.gd": [
-2325,
-2325
+31,
+31
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
 5615
 ],
 "test_staff_map_air_defence.gd": [
-5488,
-5488
+1693,
+1693
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1164,8 +1168,8 @@
 13
 ],
 "test_staff_map_decisions.gd": [
-26656,
-26656
+11596,
+11596
 ],
 "test_staff_map_end_model.gd": [
 1115,
@@ -1208,8 +1212,8 @@
 31074
 ],
 "test_staff_map_objectives.gd": [
-5374,
-5374
+2615,
+2615
 ],
 "test_staff_map_objectives_layer.gd": [
 4795,
@@ -1396,8 +1400,8 @@
 5
 ],
 "test_tank_models.gd": [
-3219,
-3219
+1495,
+1495
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1448,8 +1452,8 @@
 194
 ],
 "test_third_party_assets.gd": [
-5266,
-5266
+2618,
+2618
 ],
 "test_tile_compare.gd": [
 69,
@@ -1476,12 +1480,12 @@
 6844
 ],
 "test_turret_aim.gd": [
-12,
-12
+1339,
+1339
 ],
 "test_unit_catalog.gd": [
-5103,
-5103
+999,
+999
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1496,16 +1500,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-3095,
-3095
+1154,
+1154
 ],
 "test_unit_model_contract.gd": [
-9510,
-954
+11709,
+3153
 ],
 "test_unit_models.gd": [
-5609,
-5609
+1752,
+1752
 ],
 "test_unit_popup.gd": [
 28,

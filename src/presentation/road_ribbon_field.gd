@@ -14,6 +14,9 @@ extends Node3D
 ## finish_chunks) show at once. Far chunks are freed like every other layer's (ChunkRings
 ## `road_ribbons`). The union of the chunks is the whole-cut ribbon triangle for triangle
 ## (RoadRibbonChunks).
+## TASK-275h: with real water the bridge sites come per chunk too (BridgeSiteLookup): the first
+## part of a chunk also makes the deck mesh of the sites whose point lies in the chunk, added as
+## `Bridges_<x>_<z>` next to the chunk's roads, fading in and out with them.
 
 const LAYER := &"road_ribbons"
 ## Chunk side in world units (one tree chunk, ~1.15 km; TASK-275m: the 2.3 km chunks made the
@@ -31,6 +34,11 @@ var _planner: RoadRibbonChunks
 ## Callable(points: PackedVector2Array) -> PackedVector3Array: the exact drape (thread-safe).
 var _drape := Callable()
 var _material: Material
+## The bridge decks of the chunks (TASK-275h; invalid: the whole-cut `Bridges` node stays).
+## Callable(points: PackedVector2Array, lift: float) -> PackedVector3Array, the exact drape.
+var _bridge_drape := Callable()
+var _bridge_material: Material
+var _bridge_shadows := true
 var _area := Rect2()
 var _origin := Vector2.ZERO
 var _manager: ChunkManager
@@ -51,27 +59,36 @@ var _radius_done_ms := -1.0
 var _ring_done_ms := -1.0
 
 
-## Sets the layer up for `grid`'s real roads; `bridge_sites` cut the bridge runs (as the whole-cut
-## ribbon), `drape` as above, `road_material` the real-road material, `area` / `origin` the
-## chunked area and the chunk grid origin (world units), `manager` the ChunkManager it registers
-## with. False when there is nothing to draw.
+## Sets the layer up for `grid`'s real roads; `sites` cut the bridge runs (as the whole-cut
+## ribbon; null: none), `drape` as above, `road_material` the real-road material, `area` /
+## `origin` the chunked area and the chunk grid origin (world units), `manager` the ChunkManager
+## it registers with. `bridge_drape` (TASK-275h, thread-safe, as Bridges.build's): when valid and
+## the sites are searched per chunk (`sites.per_chunk()`), each chunk gets the decks of its sites
+## (`bridge_shadows`: they cast shadows). False when there is nothing to draw.
 func setup(
 	grid: HexGrid,
-	bridge_sites: Array[Dictionary],
+	sites: BridgeSiteLookup,
 	drape: Callable,
 	road_material: Material,
 	area: Rect2,
 	origin: Vector2,
 	manager: ChunkManager,
-	threads := false
+	threads := false,
+	bridge_drape := Callable(),
+	bridge_shadows := true
 ) -> bool:
 	if not RoadRibbons.active(grid):
 		return false
-	_planner = RoadRibbonChunks.new(grid, bridge_sites, threads)
+	var lookup := sites if sites != null else BridgeSiteLookup.fixed([])
+	_planner = RoadRibbonChunks.new(grid, [], threads, lookup)
 	if _planner.is_empty():
 		return false
 	_drape = drape
 	_material = road_material
+	if bridge_drape.is_valid() and lookup.per_chunk():
+		_bridge_drape = bridge_drape
+		_bridge_material = Bridges.material()
+		_bridge_shadows = bridge_shadows
 	_area = area
 	_origin = origin
 	_manager = manager
@@ -99,9 +116,33 @@ func parts(chunk: Vector2i) -> int:
 	return side * side
 
 
-## Part `part` of `count` of `chunk` (worker): the ArrayMesh of its ribbon, draped (the class lift
-## added); null without road.
-func plan_part(chunk: Vector2i, part: int, count: int) -> ArrayMesh:
+## The planner (tests: its bridge sites).
+func planner() -> RoadRibbonChunks:
+	return _planner
+
+
+## Part `part` of `count` of `chunk` (worker): [the ArrayMesh of its ribbon, draped (the class
+## lift added; null without road), the deck ArrayMesh of the chunk's bridge sites (part 0 only;
+## null without)].
+func plan_part(chunk: Vector2i, part: int, count: int) -> Array:
+	var bridges: ArrayMesh = null
+	if part == 0 and _bridge_drape.is_valid():
+		bridges = Bridges.mesh(chunk_sites(chunk), _bridge_drape, _bridge_material)
+	return [_road_part(chunk, part, count), bridges]
+
+
+## The bridge sites whose point lies in `chunk` (by its cell index: every site in one chunk).
+func chunk_sites(chunk: Vector2i) -> Array[Dictionary]:
+	var rect := Rect2(_origin + Vector2(chunk) * CHUNK_UNITS, Vector2.ONE * CHUNK_UNITS)
+	var result: Array[Dictionary] = []
+	for site in _planner.sites_in(rect.grow(1e-3)):
+		var at: Vector2 = site["position"]
+		if Vector2i(((at - _origin) / CHUNK_UNITS).floor()) == chunk:
+			result.append(site)
+	return result
+
+
+func _road_part(chunk: Vector2i, part: int, count: int) -> ArrayMesh:
 	var side := roundi(sqrt(count))
 	var cell := chunk * side + Vector2i(part % side, part / side)
 	var data := _planner.plan(_origin, CHUNK_UNITS / side, cell)
@@ -130,20 +171,32 @@ func build_chunk(chunk: Vector2i, meshes: Variant) -> void:
 		_nodes[chunk] = kept
 		return
 	var nodes: Array[MeshInstance3D] = []
-	for mesh: ArrayMesh in meshes as Array:
-		if mesh == null:
-			continue
-		var node := MeshInstance3D.new()
-		node.name = "Roads_%d_%d_%d" % [chunk.x, chunk.y, nodes.size()]
-		node.mesh = mesh
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if _manager != null and not _manager.building_at_once():
-			node.transparency = 1.0
-			_fading[node] = 0.0
-		add_child(node)
-		nodes.append(node)
+	var fade := _manager != null and not _manager.building_at_once()
+	var roads := 0
+	for plan: Array in meshes as Array:
+		var mesh: ArrayMesh = plan[0]
+		if mesh != null:
+			var node := MeshInstance3D.new()
+			node.name = "Roads_%d_%d_%d" % [chunk.x, chunk.y, roads]
+			node.mesh = mesh
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_add_node(node, nodes, fade)
+			roads += 1
+		var decks: ArrayMesh = plan[1]
+		if decks != null:
+			var node := Bridges.node(decks, _bridge_shadows)
+			node.name = "Bridges_%d_%d" % [chunk.x, chunk.y]
+			_add_node(node, nodes, fade)
 	if not nodes.is_empty():
 		_nodes[chunk] = nodes
+
+
+func _add_node(node: MeshInstance3D, nodes: Array[MeshInstance3D], fade: bool) -> void:
+	if fade:
+		node.transparency = 1.0
+		_fading[node] = 0.0
+	add_child(node)
+	nodes.append(node)
 
 
 ## Frees the chunk's nodes: in play they fade out over FADE_SECONDS first (a road never vanishes
@@ -170,6 +223,15 @@ func chunk_nodes() -> Array[MeshInstance3D]:
 	var result: Array[MeshInstance3D] = []
 	for nodes: Array[MeshInstance3D] in _nodes.values():
 		result.append_array(nodes)
+	return result
+
+
+## The `Bridges_<x>_<z>` deck nodes of the built chunks (tests).
+func bridge_nodes() -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	for node in chunk_nodes():
+		if String(node.name).begins_with("Bridges_"):
+			result.append(node)
 	return result
 
 
