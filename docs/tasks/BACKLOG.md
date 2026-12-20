@@ -197,7 +197,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275a](TASK-275a-terrain-load-time.md) | Real-scale look: Terrain load time (1/n): measure every stage of the terrain viewer load and cut the biggest ones (no map bake) | 🔵 done | – (soft: TASK-270) |
 | [TASK-275b](TASK-275b-road-ribbons-per-chunk.md) | Real-scale look: Terrain load time (2a/n) – road ribbons per chunk around the camera, background chunks fade in | 🔵 done | TASK-275a (done; soft: TASK-270 – it changes the input of the same code, see "Boundary") |
 | [TASK-275h](TASK-275h-bridges-per-chunk.md) | Real-scale look: Terrain load time (2b/n) – bridge sites and bridges per chunk | 🔵 done | TASK-275b |
-| [TASK-275i](TASK-275i-cheaper-road-plan-drape.md) | Real-scale look: Terrain load time – a cheaper road ribbon plan and drape per km | 🟢 ready | TASK-275b (soft: TASK-275h, TASK-275m) |
+| [TASK-275i](TASK-275i-cheaper-road-plan-drape.md) | Real-scale look: Terrain load time – a cheaper road ribbon plan and drape per km | 🟡 in progress | TASK-275b (soft: TASK-275h, TASK-275m) |
 | [TASK-275j](TASK-275j-load-upper-bounds-study.md) | Real-scale look: Terrain load time – upper bound of each stage (study: what limits the load, four changes to <= 30 s) | 🔵 done | TASK-275a, TASK-275b |
 | [TASK-275k](TASK-275k-gpu-area-trees.md) | Real-scale look: Terrain load time (3a/n) – open-land trees, young edge trees and forest ground cover placed on the GPU by area | 🔵 done | TASK-275j (soft: TASK-275b) |
 | [TASK-275l](TASK-275l-gpu-line-trees.md) | Real-scale look: Terrain load time (3b/n) – hedge trees and riparian alders placed on the GPU as line placement | 🔵 done (dropped: upper bound below the stop rule) | TASK-275k |

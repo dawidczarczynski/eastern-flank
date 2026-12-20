@@ -1,6 +1,6 @@
 # TASK-275i: Terrain load time – a cheaper road ribbon plan and drape per km
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation (`RoadRibbonChunks`, `RoadRibbons`, `RoadJunctions`, `LatticeDrape`, `RoadRibbonField`)
 - **Depends on**: TASK-275b (done); soft: TASK-275h, TASK-275m (done; their numbers are the base)
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering" (bullet "Roads and rivers"); Implementation notes of TASK-275b, TASK-275h (ring times)
@@ -65,4 +65,87 @@ None (load time only).
 
 ## Implementation notes
 
-_Filled in by the agent when done: what was done, decisions, known limitations._
+### 2026-12-20: stopped at the measurement gate – the achievable saving is below half the target; nothing implemented
+
+**Stop rule hit** (criterion 1: "if the achievable saving is < half of the 40 % target, stop and ask
+the human"). The road ring is ~40-50 % exact drape, and the drape is ~85 % `TerrainSurface.ground_height`
+(src/core, `WaterTerrain._shape` + `_dry`), which the presentation layer cannot make cheaper without
+an approximation (forbidden) or a core change (outside this task's layers). The part the task's
+layers own – the plan and the mesh – is only 31-38 % of the ring, so even an optimistic -40 % on it
+plus the drape's bookkeeping gives ~-16..-18 % of the ring, below the 20 % stop line and far below
+the 40 % gate. No code was changed (only the measurement tool, below). **Human decision needed**
+(see "Options").
+
+**Measurement setup**: `tools/load_time.sh --runs=3` on the Windows Godot (RX 580, i5-2500K),
+HEAD f4fbbb9 (after TASK-275o), same session, `SCREENSHOT_ROAD_RING=600000`: the ring wait's cap
+raised from 180 s to 600 s (new: `SCREENSHOT_ROAD_RING=<ms>` sets the cap, `tools/screenshot.gd` /
+`tools/load_time.sh`), so every Vilnius run is a real "done" (176.6-178.8 s, none at the cap). Each
+run's mirror copy of the switched file was checked with `cmp` against the working tree (the bound
+code really ran; the file was restored and touched afterwards). Logs:
+`.screenshots/load_time/275i_{base,bound_drape,bound_all}` (+ `.txt` summaries).
+
+**Ring done after streaming began** (ms, median of 3; runs in brackets):
+
+| | 47:45 | town | Vilnius 64:17 |
+|---|---|---|---|
+| base (today) | **80 156** (80 348 / 80 156 / 79 587) | **45 893** (45 853 / 46 068 / 45 893) | **177 404** (176 618 / 178 806 / 177 404) |
+| target (-40 %) | <= 48 094 | <= 27 536 | <= 106 442 |
+| bound A: drape skipped (flat heights; throwaway in `RoadRibbonField._road_part`) | 47 617 (47 659 / 47 521 / 47 617) | 28 186 (28 186 / 28 212 / 28 179) | 90 305 (89 459 / 90 305 / 91 389) |
+| bound B: plan + drape skipped (`_road_part` returns null) | 17 245 (17 245 / 17 235 / 17 326) | 11 544 (11 636 / 11 544 / 11 543) | 34 681 (34 489 / 34 681 / 36 101) |
+| → drape share (base - A) | 32.5 s (41 %) | 17.7 s (39 %) | 87.1 s (49 %) |
+| → plan + mesh share (A - B) | 30.4 s (38 %) | 16.6 s (36 %) | 55.6 s (31 %) |
+| → floor (B: bridge site search + decks, scheduling) | 17.2 s (21 %) | 11.5 s (25 %) | 34.7 s (20 %) |
+| scene built (base / A / B, s) | 25.34 / 23.62 / 23.01 | 18.20 / 17.62 / 17.56 | 46.18 / 39.53 / 34.03 |
+
+Even the plan + mesh removed entirely (bound B against A) misses -40 % at the town (-36 %) and
+Vilnius (-31 %): the target needs the drape. Start radius done at 0 ms in every run.
+
+**Per stage** (headless Linux, serial, every chunk part of the cut planned as `RoadRibbonField`
+does; one-off script `.screenshots/prof_roads.gd`, not committed; ms and ms/km of drawn road):
+
+| stage | 47:45 (1 424 km) | town (819 km) | Vilnius (2 662 km) |
+|---|---|---|---|
+| runs_in + strip select | 0.2 s · 0.1 | 0.1 s · 0.1 | 0.3 s · 0.1 |
+| junctions (`build_near`, incl. patch building) | 7.2 s · 5.1 | 4.1 s · 5.0 | 17.3 s · 6.5 |
+| end nodes | 0.3 s · 0.2 | 0.1 s · 0.2 | 0.6 s · 0.2 |
+| claims raster | 0.5 s · 0.4 | 0.3 s · 0.3 | 1.2 s · 0.4 |
+| strips (`append_run`, incl. ownership) | 13.4 s · 9.4 | 7.1 s · 8.7 | 27.6 s · 10.4 |
+| · of which ownership (`_owned`) | 3.0 s · 2.1 | 1.8 s · 2.2 | 6.5 s · 2.5 |
+| · of which densify + junction-cut pieces | 1.1 s · 0.8 | – | – |
+| patches (`append_patch`) | 6.1 s · 4.3 | 3.4 s · 4.1 | 14.3 s · 5.4 |
+| **plan total** | **27.7 s · 19.5** | **15.1 s · 18.4** | **61.3 s · 23.0** |
+| drape (`LatticeDrape`) | 31.7 s · 22.3 | 15.7 s · 19.2 | 92.2 s · 34.6 |
+| · ground_height calls | 26.7 s · 18.7 (84 %) | 12.9 s · 15.8 (82 %) | 81.9 s · 30.8 (89 %) |
+| · lattice bookkeeping (cells, corners, per point) | 4.6 s · 3.3 | 2.6 s · 3.2 | 9.7 s · 3.6 |
+| all parts | 61.9 s · 43.5 | 32.3 s · 39.4 | 158.8 s · 59.7 |
+
+(The mesh creation `FeatureRibbons.real_road_mesh` is not in the headless profile; it is in
+the Windows "plan + mesh" share.) Lattice vertices sampled per part: 872 628 at 47:45, of which
+859 422 distinct – a cross-part height cache would save 1.5 %. The section densify of whole runs
+(the "per-run section cache" idea) is 1.1 s of 13.4 s: runs are not re-densified much
+(849 k dense points for 1 424 km).
+
+**ground_height at 47:45** (168 k road lattice vertices, 99.96 % dry): 27.4 us = `height_at` 19.0
+(`WaterTerrain.height_at` → `_shape` 18.6: DEM 2.0, shore distances 2.9, the rest the reach
+segment loop and the lake bank) + `water_level_at` 6.8 (`_dry` 6.1, which repeats the shore
+distances and the segment loop `_shape` just did). All of it is src/core.
+
+**Achievable estimate in the task's layers**: plan + mesh -40 % (optimistic for GDScript: the
+per-vertex appends of strips and patches are most of it; junctions shared between neighbouring
+parts would save their 30-90 % margin overlap of the junction stage only) = -12.2 / -6.6 / -22.2 s,
+plus half the drape's bookkeeping (-2.3 / -1.2 / -6 s scaled to Windows) = **~-18 % / -17 % / -16 %
+of the ring** – below the 20 % stop line, and the 40 % / 70 %-of-bound gate is out of reach.
+
+**Options for the human** (not done; pick one):
+1. A core task (gameplay-engineer, `src/core/water_terrain.gd` / `terrain_surface.gd`): one exact
+   `ground_height` pass that computes the shore distances and the reach segments once for `_shape`
+   and `_dry` (they are computed twice today), and a dry fast path for cells with no bank or water
+   within reach (the DEM there, bit for bit). With `ground_height` 3x cheaper the drape share falls
+   by ~2/3 (-27 % / -26 % / -33 % of the ring); together with this task's plan work the 40 % is
+   reachable. Then re-open this task on top of it.
+2. Accept a smaller gate for this task (plan + mesh only, ~-16..-18 % expected) and implement it.
+3. Drop the target: the ring streams in the background and the start view is complete at 0 ms.
+
+**Tool change kept (uncommitted)**: `SCREENSHOT_ROAD_RING=<ms>` (a value above 1) sets the ring
+wait's cap in `tools/screenshot.gd`; `tools/load_time.sh` passes it through (default 1 = 180 s as
+before). No game code changed, no test added; `tools/check.sh` green (4 154 tests, 0 failed).

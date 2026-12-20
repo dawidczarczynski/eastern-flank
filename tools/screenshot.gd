@@ -22,7 +22,8 @@ const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
 ## at once before the shot or the frame probe).
 ## SCREENSHOT_ROAD_RING=1 (TASK-275b, tools/load_time.sh): after the load the map view streams as in
 ## play until the road ribbon layer's view ring is complete (its `Road ribbons: view ring done`
-## line), at most this long (ms); then the shot is taken as usual.
+## line), at most this long (ms; a value above 1, e.g. SCREENSHOT_ROAD_RING=600000, is the cap
+## instead – TASK-275i: Vilnius needs more than the default); then the shot is taken as usual.
 const ROAD_RING_MAX_MS := 180000
 const DEFAULT_RESOLUTION := "1280x720"  # SCREENSHOT_RESOLUTION (tools/screenshot.sh) overrides it
 const GALLERY_SETTLE_FRAMES := 4
@@ -50,6 +51,7 @@ var _script_ms := 0
 var _built_ms := 0
 ## SCREENSHOT_ROAD_RING (ROAD_RING_MAX_MS): until this tick the map view streams.
 var _road_ring_until := 0
+var _road_ring_cap := ROAD_RING_MAX_MS
 var _finished := false  # capture started or run failed – quit() only takes effect after this frame
 ## Frame-time probe (SCREENSHOT_MEASURE_FRAMES): frames still to time after the warm-up, and the
 ## frame durations measured so far (microseconds between _process calls).
@@ -180,7 +182,9 @@ func _process(_delta: float) -> bool:
 			# and SCREENSHOT_MEASURE_FRAMES: the frame cost while the rest of the rings fill in).
 			(_battle.get("_map_view") as Node).process_mode = Node.PROCESS_MODE_ALWAYS
 		if OS.get_environment("SCREENSHOT_ROAD_RING") != "":
-			_road_ring_until = Time.get_ticks_msec() + ROAD_RING_MAX_MS
+			_road_ring_cap = OS.get_environment("SCREENSHOT_ROAD_RING").to_int()
+			_road_ring_cap = _road_ring_cap if _road_ring_cap > 1 else ROAD_RING_MAX_MS
+			_road_ring_until = Time.get_ticks_msec() + _road_ring_cap
 			(_battle.get("_map_view") as Node).process_mode = Node.PROCESS_MODE_ALWAYS
 		TerrainMacroDebug.start(_battle)
 		if OS.get_environment("SCREENSHOT_FREEZE_CLOUDS") != "":
@@ -1210,7 +1214,7 @@ func _road_ring_done() -> bool:
 	if not done and Time.get_ticks_msec() < _road_ring_until:
 		return false
 	if not done:
-		print("Road ribbons: view ring NOT done after %d ms" % ROAD_RING_MAX_MS)
+		print("Road ribbons: view ring NOT done after %d ms" % _road_ring_cap)
 	_road_ring_until = 0
 	map.process_mode = Node.PROCESS_MODE_DISABLED
 	return true
