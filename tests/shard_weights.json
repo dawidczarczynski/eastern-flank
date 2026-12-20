@@ -96,8 +96,8 @@
 144
 ],
 "test_battle_look.gd": [
-103,
-103
+1346,
+1346
 ],
 "test_battle_menu.gd": [
 41,
@@ -312,20 +312,20 @@
 8
 ],
 "test_country_rules.gd": [
-1521,
-1521
+507,
+507
 ],
 "test_cover_look.gd": [
 686,
 686
 ],
 "test_crop_far_band.gd": [
-16535,
-16535
+2812,
+2812
 ],
 "test_crop_far_rules.gd": [
-3548,
-3548
+1405,
+1405
 ],
 "test_crop_look.gd": [
 1593,
@@ -340,8 +340,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-9039,
-9039
+4483,
+4483
 ],
 "test_crop_plant_rules.gd": [
 11561,
@@ -412,8 +412,8 @@
 1476
 ],
 "test_feature_ribbon_river.gd": [
-2688,
-2688
+1276,
+1276
 ],
 "test_feature_ribbon_shapes.gd": [
 1265,
@@ -520,8 +520,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-122,
-122
+7858,
+7858
 ],
 "test_heavy_move.gd": [
 1,
@@ -659,6 +659,10 @@
 5635,
 5635
 ],
+"test_map_build_status.gd": [
+25,
+25
+],
 "test_map_scale.gd": [
 32,
 32
@@ -716,8 +720,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-2904,
-2904
+770,
+770
 ],
 "test_mlrs_models.gd": [
 2772,
@@ -872,8 +876,8 @@
 0
 ],
 "test_range_overlay_model.gd": [
-4241,
-4241
+1893,
+1893
 ],
 "test_real_map_battle.gd": [
 599,
@@ -916,8 +920,8 @@
 4877
 ],
 "test_ring_surface.gd": [
-3099,
-3099
+1413,
+1413
 ],
 "test_ring_suwalki.gd": [
 38981,
@@ -1012,8 +1016,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-182,
-182
+1828,
+1828
 ],
 "test_salvo_timing.gd": [
 1982,
@@ -1116,16 +1120,16 @@
 44
 ],
 "test_squad_carry.gd": [
-33,
-33
+2325,
+2325
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
 5615
 ],
 "test_staff_map_air_defence.gd": [
-1588,
-1588
+5488,
+5488
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1472,8 +1476,8 @@
 6844
 ],
 "test_turret_aim.gd": [
-2001,
-2001
+12,
+12
 ],
 "test_unit_catalog.gd": [
 5103,
@@ -1492,16 +1496,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-1419,
-1419
+3095,
+3095
 ],
 "test_unit_model_contract.gd": [
-12728,
-4172
+9510,
+954
 ],
 "test_unit_models.gd": [
-2270,
-2270
+5609,
+5609
 ],
 "test_unit_popup.gd": [
 28,

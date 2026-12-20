@@ -177,7 +177,10 @@ func _ready() -> void:
 	var had_3d := viewport.disable_3d
 	viewport.disable_3d = true
 	_map_view.build_pause = RenderingServer.frame_post_draw
+	var on_stage := _show_build_stage.bind(loading)
+	_map_view.build_stage.connect(on_stage)
 	await _map_view.build(state.grid)
+	_map_view.build_stage.disconnect(on_stage)
 	_map_view.build_pause = Signal()
 	viewport.disable_3d = had_3d
 	LoadTimeline.done("map_build")
@@ -203,6 +206,7 @@ func _ready() -> void:
 	loading.set_progress(LOAD_AFTER_MAP)
 	await _next_frame()
 	if far_shadow:
+		loading.set_status(MapBuildStatus.FAR_SHADOW)
 		LoadTimeline.stage("bake_wait")
 		await _finish_far_shadow()
 		LoadTimeline.done("bake_wait")
@@ -440,6 +444,15 @@ func _finish_terrain_macro() -> void:
 func _next_frame() -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+
+
+## The loading screen's status line and bar for a MapView build stage (MapBuildStatus).
+func _show_build_stage(stage: StringName, loading: LoadingScreen) -> void:
+	var status := MapBuildStatus.status_of(stage)
+	if status == "":
+		return
+	loading.set_status(status)
+	loading.set_progress(MapBuildStatus.progress_of(stage, LOAD_AFTER_HUD, LOAD_AFTER_MAP))
 
 
 ## Builds the world around the start camera (terrain, trees, buildings, roads, ... – the chunks the

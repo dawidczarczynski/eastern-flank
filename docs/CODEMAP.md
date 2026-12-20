@@ -269,6 +269,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `Locomotion` – Pure math for unit locomotion (TASK-025): marching bob and leg swing of infantry, wheel s… (`locomotion.gd`)
 - `LookPreset` – Colour look of the battlefield (TASK-071): ground tints, tree leaf colours, species mix, (`look_preset.gd`)
 - `MapBackdrop` – The non-playable scenery ring around MapView's playable mesh (TASK-052, TASK-204): the gr… (`map_backdrop.gd`)
+- `MapBuildStatus` – The loading screen's status line during MapView.build: MapView emits `build_stage` with a (`map_build_status.gd`)
 - `MapScale` – Real-world scale of the map (TASK-108e; TASK-108b/110 reuse it): how many metres one world (`map_scale.gd`)
 - `MapView` – Map view: builds the terrain (heights from TerrainSurface, per-vertex ground layer weight… (`map_view.gd`)
 - `MaskSegmentPainter` – The segment rule of the vegetation masks on the GPU (TASK-275g): the road and river ribbo… (`mask_segment_painter.gd`)

@@ -13,6 +13,10 @@ extends Node3D
 ## finish_chunks() builds everything at once (loading screen, tests, screenshots).
 ## Real scale (TASK-135): RealScaleVegetation (dense forest, near grass, camera-centred chunks).
 
+## Emitted at the start of each group of build() stages (MapBuildStatus.STAGES ids): the
+## loading screen's status line.
+signal build_stage(stage: StringName)
+
 ## The terrain mesh covers the map bounds plus this margin (world units) on every side.
 const EXTENT := 6.0
 ## Terrain mesh vertices per world unit (TASK-027: 4 was the compromise between build time and
@@ -336,6 +340,7 @@ func build(grid: HexGrid) -> void:
 	ring_stats = {}
 	LoadTimeline.done("reset")
 	await _pause()
+	build_stage.emit(&"start_jobs")
 	LoadTimeline.stage("start_jobs")
 	_crop_catalog = CropCatalog.load_default()  # before the jobs below fill the worker pool
 	var outer := rect.grow(BACKDROP_WIDTH + 1.0)
@@ -357,6 +362,7 @@ func build(grid: HexGrid) -> void:
 	await _pause()
 	# The planners read the surface, rivers and ribbon plans from worker threads: fill the caches.
 	var shaped := Time.get_ticks_usec()
+	build_stage.emit(&"water_terrain")
 	LoadTimeline.stage("water_terrain")
 	var water := WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
 	# The ground's water field is stamped on two worker threads meanwhile; the ground material
@@ -366,6 +372,7 @@ func build(grid: HexGrid) -> void:
 	await _pause()
 	# TASK-275e: the road and river plans (the masks below read them on workers); the clearance
 	# index's segment registrations follow on the pool once the masks are queued.
+	build_stage.emit(&"surface")
 	LoadTimeline.stage("ribbon_plans")
 	FeatureRibbonPlanner.prime_plans(_grid)
 	LoadTimeline.done("ribbon_plans")
@@ -421,6 +428,7 @@ func build(grid: HexGrid) -> void:
 		)
 	else:
 		bake.call()
+	build_stage.emit(&"lattice")
 	LoadTimeline.stage("lattice")
 	_lattice = TerrainLattice.new(rect, _surface)
 	LoadTimeline.done("lattice")
@@ -445,6 +453,7 @@ func build(grid: HexGrid) -> void:
 	_mesh_origin = _lattice.origin
 	_mesh_step = Vector2.ONE * TerrainLattice.STEP
 	_mesh_cells = _lattice.cells
+	build_stage.emit(&"terrain_mesh")
 	LoadTimeline.stage("terrain_chunks")
 	_terrain.use_material(_terrain_material())
 	_terrain.at_once = _chunks.building_at_once  # fine / near chunks built in play fade in
@@ -472,11 +481,13 @@ func build(grid: HexGrid) -> void:
 		_chunks.set_enabled(TerrainNear.LAYER, _near_on)
 	LoadTimeline.done("terrain_near")
 	await _pause()
+	build_stage.emit(&"buildings")
 	LoadTimeline.stage("buildings")
 	_build_buildings(buildings_job)
 	LoadTimeline.done("buildings")
 	await _pause()
 	var started := Time.get_ticks_usec()
+	build_stage.emit(&"backdrop")
 	LoadTimeline.stage("backdrop")
 	_edge = MapBackdrop.new(grid, hex_size, _lattice, _surface, _look, threads)
 	_backdrop = _edge.mesh
@@ -486,6 +497,7 @@ func build(grid: HexGrid) -> void:
 	await _pause()
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
 	# The clearance index (started on the pool after the masks): the bridge sites read it.
+	build_stage.emit(&"ribbons")
 	LoadTimeline.stage("ribbon_clearance")
 	await _join(func() -> bool: return FeatureRibbonPlanner.index_done())
 	FeatureRibbonPlanner.clearance_index(_grid)
@@ -509,6 +521,7 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("ribbons")
 	await _pause()
 	# The parcel bake and the base shrub masks (clip_parcels) on the workers; frames meanwhile.
+	build_stage.emit(&"parcels")
 	LoadTimeline.stage("parcels_wait")
 	await _join(
 		func() -> bool:
@@ -527,6 +540,7 @@ func build(grid: HexGrid) -> void:
 	TerrainGround.set_parcels(_terrain_material(), _parcels, quality)
 	LoadTimeline.done("parcels_apply")
 	await _pause()
+	build_stage.emit(&"vegetation")
 	LoadTimeline.stage("vegetation")
 	_trees.clear()
 	_foliage = null
@@ -578,11 +592,13 @@ func build(grid: HexGrid) -> void:
 	await _pause()
 	# TASK-275e: the far shadow's roof raster (read after the build) on a worker meanwhile.
 	_start_roofs()
+	build_stage.emit(&"water_plane")
 	LoadTimeline.stage("water_plane")
 	_tiles_root.add_child(WaterPlane.build(rect, DETAIL_SIZE))
 	Wind.setup(quality.get("wind", true))
 	LoadTimeline.done("water_plane")
 	await _pause()
+	build_stage.emit(&"grass")
 	LoadTimeline.stage("grass")
 	_vegetation.build_grass(SCATTER_SEED, _parcels, satellite)
 	LoadTimeline.done("grass")
@@ -591,6 +607,7 @@ func build(grid: HexGrid) -> void:
 	_vegetation.build_crops(SCATTER_SEED, _parcels, _terrain_material())
 	LoadTimeline.done("crops")
 	await _pause()
+	build_stage.emit(&"grid")
 	LoadTimeline.stage("grid_and_furniture")
 	_grid_lines = _build_grid_lines()
 	_tiles_root.add_child(_grid_lines)
