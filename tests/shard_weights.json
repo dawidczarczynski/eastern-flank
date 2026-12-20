@@ -24,16 +24,16 @@
 48
 ],
 "test_area_trees.gd": [
-57154,
-37163
+27260,
+27260
 ],
 "test_arena.gd": [
 38,
 38
 ],
 "test_at_launcher.gd": [
-3497,
-3497
+1681,
+1681
 ],
 "test_attack.gd": [
 11,
@@ -48,8 +48,8 @@
 4
 ],
 "test_auto_resolve.gd": [
-19142,
-19142
+9127,
+9127
 ],
 "test_auto_resolve_conditions.gd": [
 29348,
@@ -324,8 +324,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-3570,
-3570
+11737,
+11737
 ],
 "test_crop_far_rules.gd": [
 2667,
@@ -344,8 +344,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-12370,
-12370
+4137,
+4137
 ],
 "test_crop_plant_rules.gd": [
 4962,
@@ -428,8 +428,8 @@
 3585
 ],
 "test_field_scatter.gd": [
-1889,
-1889
+3342,
+3342
 ],
 "test_fire_support_command.gd": [
 27,
@@ -492,8 +492,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-7147,
-7147
+18057,
+18057
 ],
 "test_graphics_quality.gd": [
 22,
@@ -524,8 +524,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-3658,
-3658
+41,
+41
 ],
 "test_heavy_move.gd": [
 1,
@@ -612,8 +612,8 @@
 1397
 ],
 "test_launcher_pose.gd": [
-89,
-89
+3570,
+3570
 ],
 "test_leaf_texture.gd": [
 106,
@@ -660,8 +660,8 @@
 731
 ],
 "test_map_build_overlap.gd": [
-3533,
-3533
+5804,
+5804
 ],
 "test_map_build_status.gd": [
 25,
@@ -676,8 +676,8 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-8816,
-8816
+1400,
+1400
 ],
 "test_map_view_build_pause.gd": [
 8980,
@@ -744,8 +744,8 @@
 0
 ],
 "test_motion_fx.gd": [
-52,
-52
+2325,
+2325
 ],
 "test_move_animation.gd": [
 0,
@@ -780,8 +780,8 @@
 0
 ],
 "test_operation_match_runner.gd": [
-58139,
-3429
+60722,
+6012
 ],
 "test_operation_victory.gd": [
 4566,
@@ -1136,8 +1136,8 @@
 5615
 ],
 "test_staff_map_air_defence.gd": [
-5511,
-5511
+1553,
+1553
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1508,8 +1508,8 @@
 3974
 ],
 "test_unit_model_contract.gd": [
-8684,
-128
+11767,
+3211
 ],
 "test_unit_models.gd": [
 793,

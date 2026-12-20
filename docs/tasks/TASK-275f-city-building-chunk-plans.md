@@ -1,6 +1,6 @@
 # TASK-275f: Terrain load time (6/n) – cheaper building chunk plans in cities
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation (`BuildingMeshes` plan_tile / plan_far / mesh_of / silhouette_of, `BuildingField` layers `buildings` / `buildings_far`, `BuildingMass`, `BuildingMask`, `BuildingFacadeLayout`, `BuildingExtras`)
 - **Depends on**: TASK-275a (done); soft: TASK-275n (done; its numbers are the base)
 - **Sections**: ARCHITECTURE "Chunked world"; Implementation notes of TASK-195a, TASK-275a, TASK-275e (table with the `buildings` stage), TASK-275n (ring fill); ADR 0044 appendix (the LOD1 spike)
@@ -71,4 +71,97 @@ Not run: nothing the battle scene draws changes (the output is bit-identical), s
 
 ## Implementation notes
 
-_Filled in by the agent when done: what was done, decisions, known limitations._
+### 2026-12-21: stopped at the measurement gate – the load gate is out of reach even at the upper bound; nothing implemented
+
+**Why stopped.** Half of the plan time is the ground fit (`BuildingGround.fit`), and ~82 % of the fit
+is `TerrainNear.raw_height` → `RingSurface.drawn_height_at` → `WaterTerrain` (src/core), i.e. the same
+exact `ground_height` cost that stopped TASK-275i. With **every other stage skipped** (throwaway
+bound A: no mass, no arrays, no colours, no mask, no silhouettes – only the fit and the far tiles'
+lattice heights left) Vilnius still sums **20.7 s**, above the gate's limit of **19.6 s** (50 % of
+today's base 39.2 s). So the -50 % gate cannot be met in this task's layers, whatever is optimised;
+an optimistic estimate of what is achievable bit-identically is ~-9.5 s (~24 %), also below the
+25 % line of the stop rule. The literal stop rule ("bound < 25 % of the base") is not hit (bound A
+is 47 %), but the gate is provably unreachable, so implementing could only end in a failed gate:
+**human decision needed** (options below). No game code changed (only the measurement line below).
+
+**Measurement setup.** `SCREENSHOT_ROAD_RING=70000 tools/load_time.sh --runs=3` (base; the bound runs
+`40000`, Vilnius only) on the Windows Godot (RX 580, i5-2500K), HEAD cf18af5, camera still. New
+measurement output (kept, uncommitted): the `Chunk rings:` line (`MapView._watch_rings`) now also
+prints the summed worker plan time of `buildings` and `buildings_far` over the whole ring (start
+view + ring fill, `ChunkManager.stats()` when the rings are complete) – the task's metric; before,
+only the prebuild part was printed. Each bound run's mirror copy of the switched files was checked
+with `cmp` against the working tree (`MIRROR_OK` in the `.txt` summaries); the files were restored
+afterwards (git clean). Logs: `.screenshots/load_time/275f_{base,bound_a,bound_m,bound_f}` (+ `.txt`).
+
+**Base (today, median of 3)** – `plan buildings` + `plan buildings_far` (ms), ring fill (`Chunk
+rings:`), "scene built":
+
+| hex | plan sum (runs) | **median** | of which LOD1 / far | ring fill ms | scene built s |
+|---|---|---|---|---|---|
+| 47:45 | 8 943 / 8 863 / 9 010 | **8 943** | 7 113 / 1 830 | 12 187 | 25.72 |
+| town | 5 124 / 5 189 / 5 167 | **5 167** | 3 583 / 1 584 | 8 401 | 18.22 |
+| Vilnius 64:17 | 39 159 / 39 417 / 38 884 | **39 159** | 35 114 / 4 045 | 25 993 | 46.32 |
+
+Gate limit at Vilnius: <= 19 580 ms. (The 275n "~27 s" was the ring part only; the summed total
+over the whole ring, start view included, is the measurable number.)
+
+**Upper bounds at Vilnius (throwaway switches, not committed; median of 3):**
+
+| switch | plan sum (runs) | **median** | saving | ring fill ms | scene built s |
+|---|---|---|---|---|---|
+| A: everything but the fit skipped (`mesh_of` returns empty arrays right after `ground.fit`, `silhouette_of` after its lattice heights, `assemble` skips `ensure_buildings`) | 20 714 / 20 463 / 21 010 | **20 714** | -18.4 s (47 %) | 19 235 | 44.19 |
+| M: mask only skipped (`assemble` without `ensure_buildings`) | 31 110 / 31 767 / 31 662 | **31 662** | -7.5 s (19 %) | 22 569 | 45.23 |
+| F: fit only skipped (constant fit in `mesh_of`) | 20 873 / 21 060 / 20 593 | **20 873** | -18.3 s (47 %) | 19 347 | 45.09 |
+
+So in the game at Vilnius: fit ~18.3 s, FAR mask raster ~7.5 s, the rest of LOD1 (mass, arrays,
+colours, merge, ArrayMesh) ~8.1 s, the far silhouettes ~2.8 s above their lattice-height floor
+(~1.3 s). Bound A + F do not add up to more than the base because the fit is in both.
+
+**Per-stage profile** (headless Linux, serial, every LOD1 tile of the cut planned cold as the layer
+does: `plan_tile` parts + `assemble`; one-off script `.screenshots/prof_buildings.gd`, not
+committed; the mesh_of stages replicated with timers, ms):
+
+| stage | 47:45 (111 tiles, 12 358 buildings) | Vilnius (138 tiles, 27 615 buildings) |
+|---|---|---|
+| fit (`BuildingGround.fit`) | 6 694 | 22 148 |
+| mass (`BuildingMass.build`, LOD1) | 2 922 | 7 679 |
+| · rings decode / clean / min_rect / decompose | 111 / 179 / 305 / 247 | 258 / 479 / 755 / 955 |
+| add_surface (walls, roof, details) | 749 | 1 826 |
+| colours (`BuildingStyle.vertex_colours`) | 479 | 1 077 |
+| vertex data (anchor lattice height) | 172 | 390 |
+| merge + to_mesh_arrays | 116 | 263 |
+| mask (`ensure_buildings`, FAR level, cold) | 4 953 | 12 977 |
+| LOD1 total (plan parts + assemble) | 11 258 + 5 031 | 33 972 + 13 281 |
+| far total (plan parts + assemble) | 1 379 + 20 | 3 089 + 50 |
+
+(In the game the mask share is lower than cold-headless: the GPU window rasterises some FAR tiles
+first on its own workers.) The ADR 0044 spike's ~1 ms per LOD1 building matches (Vilnius
+1.7 ms with the cold mask).
+
+**The fit in detail** (Vilnius, headless): 535 412 `raw_height` calls (near-terrain vertices, memo
+per building), 472 148 distinct over the whole cut (a cut-wide shared cache would save 11.8 %);
+one `raw_height` = 33 us (`RingSurface.drawn_height_at` → `WaterTerrain.drawn_height_at`, core) =
+~82 % of the fit; `footprint_points` 0.6 s, lattice heights 1.2 s (224 k calls), memo / interpolation
+~2 s. At 47:45: 16 us per `raw_height`, 235 858 calls, 207 615 distinct.
+
+**Achievable estimate in this task's layers** (optimistic, bit-identical): fit -3 s (shared vertex
+cache + less memo overhead), mask raster -3 s (~-40 %), LOD1 mass / arrays -2.7 s (~-30 %), far
+-0.8 s = **~-9.5 s (~24 %)** → ~29.7 s against the 19.6 s limit. Even bound A (all of it free)
+leaves 20.7 s.
+
+**Options for the human** (not done; pick one):
+1. The core task proposed in TASK-275i (gameplay-engineer, `src/core/water_terrain.gd` /
+   `terrain_surface.gd`): one exact ground-height pass (shore distances and reach segments once
+   for `_shape` and `_dry`) and a dry fast path. It cuts this task's fit (~47 % of the base) and the
+   road drape at once; with `raw_height` ~3x cheaper the fit falls by ~12 s, and together with the
+   estimate above the -50 % is reachable. Then re-open this task on top of it.
+2. Accept a smaller gate for this task (e.g. -20 %: mask raster, fit sharing, mass / arrays) and
+   implement it.
+3. Drop the target: the building ring streams after the first frame (start view complete at 0 ms),
+   Vilnius ring fill 26 s with a still camera.
+
+**Prepared for a later implementation**: per-tile md5 of today's plans (parts + assembled mesh
+arrays) of every LOD1 / far tile, `.screenshots/275f/base_{47_45,64_17}.lod{1,2}` (made by
+`PROF_HASH_OUT` of the profile script) – the bit-identity reference of the real tiles.
+
+**Not done**: no planner change, no test, no frame suite (nothing drawn changes), no README shot.

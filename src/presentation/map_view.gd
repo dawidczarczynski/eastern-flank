@@ -301,10 +301,17 @@ func _watch_rings() -> void:
 	if _rings_done_reported or _chunks.loading_ended_usec == 0 or not _chunks.shared_settled():
 		return
 	_rings_done_reported = true
+	# TASK-275f: the summed worker plan time of the building layers over the whole ring (start view
+	# + the rest), the task's load metric.
+	var stats := _chunks.stats()
+	var plans := ""
+	for id: StringName in [&"buildings", &"buildings_far"]:
+		if stats.has(id):
+			plans += "; plan %s %.0f ms" % [id, float(stats[id]["plan_ms"])]
 	print(
 		(
-			"Chunk rings: every layer but the road ribbons complete %.0f ms after loading ended"
-			% ((Time.get_ticks_usec() - _chunks.loading_ended_usec) / 1000.0)
+			"Chunk rings: every layer but the road ribbons complete %.0f ms after loading ended%s"
+			% [(Time.get_ticks_usec() - _chunks.loading_ended_usec) / 1000.0, plans]
 		)
 	)
 
