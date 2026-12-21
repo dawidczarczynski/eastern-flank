@@ -136,3 +136,33 @@ static func point_along(points: PackedVector2Array, along: PackedFloat32Array, s
 	var span := along[i + 1] - along[i]
 	var t := 0.0 if span <= 0.0 else (s - along[i]) / span
 	return points[i].lerp(points[i + 1], t)
+
+
+## `ring` without the vertices closer than `step` to the last one kept (at least a triangle).
+static func coarse_ring(ring: PackedVector2Array, step: float) -> PackedVector2Array:
+	var out := PackedVector2Array([ring[0]])
+	for i in range(1, ring.size()):
+		if ring[i].distance_to(out[out.size() - 1]) >= step:
+			out.append(ring[i])
+	return out if out.size() >= 3 else ring
+
+
+## `ring` wound so that the water lies to the left of each edge (cross(edge, p - a) > 0): an outer
+## ring with a positive area, an island (hole) with a negative one.
+static func oriented(ring: PackedVector2Array, outer: bool) -> PackedVector2Array:
+	var area2 := 0.0
+	var n := ring.size()
+	for i in n:
+		area2 += ring[i].cross(ring[(i + 1) % n])
+	if (area2 > 0.0) == outer:
+		return ring
+	var out := ring.duplicate()
+	out.reverse()
+	return out
+
+
+## Unit normal towards the water (WaterTerrain's shore edges) of edge `a` -> `b` (ZERO for a
+## degenerate edge).
+static func water_normal(a: Vector2, b: Vector2) -> Vector2:
+	var ab := b - a
+	return Vector2(-ab.y, ab.x).normalized()

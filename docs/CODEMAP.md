@@ -42,6 +42,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TerrainSurface` – Pure "height at any world point" query over a HexGrid (hex size Hex.SIZE). Hand-made grids (`terrain_surface.gd`)
 - `Unit` – State of a single unit on the map. (`unit.gd`)
 - `WaterBanks` – Bed depth, banks and current of every WaterNetwork reach once its surface is solved (TASK… (`water_banks.gd`)
+- `WaterCells` – Grid-cell helpers of WaterTerrain's indices (pure, build time only): the compressed cell… (`water_cells.gd`)
 - `WaterGeom` – Small pure 2D geometry helpers of WaterNetwork (TASK-223c): projection onto a segment, the (`water_geom.gd`)
 - `WaterJoins` – How rivers meet lakes in a WaterNetwork (TASK-223h, ADR 0034 decisions 1, 2), before the… (`water_joins.gd`)
 - `WaterMouths` – Mouths of the reaches at the lakes (TASK-229, ADR 0034 addendum): where a reach enters or… (`water_mouths.gd`)

@@ -6,8 +6,12 @@ extends TestCase
 ## at their own level), TerrainSurface reading it, and WaterValidator's ground rules at zero on the
 ## Suwalki data. Replaces the tests of the stop-gap RiverChannel.
 
+const Fixtures := preload("res://tests/fixtures.gd")
 const GROUND_RULES: Array[StringName] = [&"dry_bed", &"flooded_bank", &"shallow"]
 const BOUNDS := Rect2(-1500.0, -1500.0, 3000.0, 3000.0)
+
+## The TASK-275q fixture's terrain, built once per run.
+static var _shared: WaterTerrain
 
 
 func _settings(smoothing_m: float = 0.0) -> WaterTerrainSettings:
@@ -507,6 +511,7 @@ func test_suwalki_battle_map_has_no_ground_errors_and_builds_in_budget() -> void
 		)
 	)
 	assert_true(ms < 1500.0, "build %.0f ms" % ms)
+	assert_eq(_zones_hold(t), "")
 	for rule in GROUND_RULES:
 		assert_eq(counts[rule], 0, rule)
 
@@ -528,6 +533,284 @@ func test_suwalki_theatre_cut_has_no_ground_errors_and_builds_in_budget() -> voi
 			% [ms, t.heightfield.chunk_count(), t.memory_bytes() / 1048576.0, counts]
 		)
 	)
-	assert_true(ms < 1500.0, "build %.0f ms" % ms)
+	# TASK-275q: + ~0.25 s for the dry raster and the tight segment index (cap 1 s at Vilnius).
+	assert_true(ms < 1700.0, "build %.0f ms" % ms)
 	for rule in GROUND_RULES:
 		assert_eq(counts[rule], 0, rule)
+
+
+# --- the dry fast path (TASK-275q) -------------------------------------------------------------
+
+
+func _fixture() -> WaterTerrain:
+	if _shared == null:
+		_shared = Fixtures.lake_and_rivers_water()
+	return _shared
+
+
+## The same terrain without the dry raster (every query takes the full path).
+func _without_raster() -> WaterTerrain:
+	var t := Fixtures.lake_and_rivers_water()
+	t._dry_dims = Vector2i.ZERO
+	return t
+
+
+## Points where the answers change: a jittered 45 m lattice over the indexed area and beyond it,
+## plus points just inside and outside every segment's zone and half width (with DRY_MARGIN_M) and
+## the shore band of every shore edge.
+func _probe_points(t: WaterTerrain) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2751
+	var box := t.area.grow(60.0)
+	for j in ceili(box.size.y / 45.0):
+		for i in ceili(box.size.x / 45.0):
+			pts.append(box.position + Vector2(i + rng.randf(), j + rng.randf()) * 45.0)
+	var stride := WaterTerrain.STRIDE
+	# The live segments: the last `_segment_count` of `_seg` (all of them since TASK-275q).
+	for s in range(t._seg.size() / stride - _segment_count(t), t._seg.size() / stride, 3):
+		var o := s * stride
+		var a := Vector2(t._seg[o], t._seg[o + 1])
+		var b := Vector2(t._seg[o + 2], t._seg[o + 3])
+		var n := (b - a).orthogonal().normalized()
+		var mid := (a + b) * 0.5
+		var hw := (t._seg[o + 5] + t._seg[o + 5 + WaterTerrain._END]) * 0.5
+		for d: float in [t._seg[o + stride - 1], hw + WaterTerrain.DRY_MARGIN_M, hw]:
+			for e: float in [-0.02, 0.0, 0.02]:
+				pts.append(mid + n * (d + e))
+				pts.append(mid - n * (d + e))
+	for e in range(0, t._edges.size() / WaterTerrain._EDGE, 2):
+		var o := e * WaterTerrain._EDGE
+		var a := Vector2(t._edges[o], t._edges[o + 1])
+		var b := Vector2(t._edges[o + 2], t._edges[o + 3])
+		var n := (b - a).orthogonal().normalized()
+		var mid := (a + b) * 0.5
+		for d: float in [t._band, WaterTerrain.DRY_MARGIN_M, 0.0]:
+			for k: float in [-0.02, 0.02]:
+				pts.append(mid + n * (d + k))
+				pts.append(mid - n * (d + k))
+	return pts
+
+
+## Segments of the network's reaches (what `_index_reaches` indexes).
+static func _segment_count(t: WaterTerrain) -> int:
+	var count := 0
+	for reach in t.network.reaches:
+		count += reach.points.size() - 1
+	return count
+
+
+## Every segment's zone lies beyond its widest half width plus DRY_MARGIN_M: `_shape` and `_dry`
+## skip a segment at d >= zone before the dryness test (the old `_dry` tested every segment).
+static func _zones_hold(t: WaterTerrain) -> String:
+	var stride := WaterTerrain.STRIDE
+	for s in t._seg.size() / stride:
+		var o := s * stride
+		var hw := maxf(t._seg[o + 5], t._seg[o + 5 + WaterTerrain._END])
+		if not t._seg[o + stride - 1] > hw + WaterTerrain.DRY_MARGIN_M:
+			return "segment %d: zone %f, half width %f" % [s, t._seg[o + stride - 1], hw]
+	return ""
+
+
+## Whether point `p` lies within segment `s`'s zone.
+static func _reaches(t: WaterTerrain, s: int, p: Vector2) -> bool:
+	var o := s * WaterTerrain.STRIDE
+	var a := Vector2(t._seg[o], t._seg[o + 1])
+	var b := Vector2(t._seg[o + 2], t._seg[o + 3])
+	var q := a.lerp(b, WaterGeom.project(p, a, b))
+	return q.distance_to(p) < t._seg[o + WaterTerrain.STRIDE - 1]
+
+
+static func _same(a: float, b: float) -> bool:
+	return a == b or (is_nan(a) and is_nan(b))
+
+
+## Recorded from the shaping before TASK-275q (Dictionary shore distances, one index): the fixture's
+## height, shore share, water level and drawn height at a 40 m lattice, bit for bit. Re-record only
+## when the ground's shape is changed on purpose.
+func test_the_fixtures_ground_is_bit_identical_to_the_recorded_values() -> void:
+	var t := _fixture()
+	var values := PackedFloat64Array()
+	for j in 75:
+		for i in 75:
+			var p := Vector2(-1500.0 + i * 40.0 + 0.37, -1500.0 + j * 40.0 + 0.61)
+			values.append(t.height_at(p.x, p.y))
+			values.append(t.shore_at(p.x, p.y))
+			var level := t.water_level_at(p.x, p.y)
+			values.append(-1e30 if is_nan(level) else level)
+			values.append(t.drawn_height_at(p.x, p.y, 4.5))
+	assert_eq(values.to_byte_array().hex_encode().md5_text(), "a795ae62f96ea0ba7c33850f717b8b76")
+
+
+## Recorded from the code before TASK-275q (git 1b02caa) at `_probe_points` – around every
+## zone, half width, DRY_MARGIN_M and shore band: height, water level and shore share, bit for bit.
+func test_the_ground_at_the_probe_points_is_bit_identical_to_the_recorded_values() -> void:
+	var t := _fixture()
+	var values := PackedFloat64Array()
+	for p in _probe_points(t):
+		values.append(t.height_at(p.x, p.y))
+		var level := t.water_level_at(p.x, p.y)
+		values.append(-1e30 if is_nan(level) else level)
+		values.append(t.shore_at(p.x, p.y))
+	assert_eq(values.to_byte_array().hex_encode().md5_text(), "3750a625ec890db0cb7ffbafc035b4d4")
+
+
+func test_every_zone_lies_beyond_the_half_width_and_the_dry_margin() -> void:
+	assert_eq(_zones_hold(_fixture()), "")
+
+
+## The reaches are indexed twice when a pond pulls the heightfield: `_seg` holds one copy.
+func test_the_segments_are_indexed_once_after_a_pull() -> void:
+	var t := _fixture()
+	var pulled := false
+	for fade in t._fades:
+		pulled = pulled or fade > t.settings.fade_m
+	assert_true(pulled, "the fixture's pond pulls the ground")
+	assert_eq(t._seg.size(), _segment_count(t) * WaterTerrain.STRIDE)
+
+
+## A: the dry raster changes no answer: with it and without it every query gives the same value,
+## bit for bit, at points around every zone, half width, DRY_MARGIN_M and shore band.
+func test_the_dry_raster_changes_no_value() -> void:
+	var fast := _fixture()
+	var slow := _without_raster()
+	var pts := _probe_points(fast)
+	var hits := 0
+	for p in pts:
+		var x := p.x
+		var z := p.y
+		assert_true(_same(fast.height_at(x, z), slow.height_at(x, z)), "height at %s" % p)
+		assert_true(_same(fast.water_level_at(x, z), slow.water_level_at(x, z)), "level at %s" % p)
+		var g := fast.height_and_dry(p)
+		assert_eq(g, Vector2(slow.height_m(p), 1.0 if slow._dry(p) else 0.0), "fused at %s" % p)
+		if fast._dry_cell(p) == WaterTerrain.DEM_CELL:
+			hits += 1
+	assert_true(hits > pts.size() / 3, "%d of %d points in dry cells" % [hits, pts.size()])
+
+
+## B: the fused pass's dryness is `_dry` exactly, also without the raster.
+func test_the_fused_pass_is_dry_exactly_where_dry_is() -> void:
+	var slow := _without_raster()
+	var wet := 0
+	for p in _probe_points(slow):
+		var dry := slow._dry(p)
+		assert_eq(slow.height_and_dry(p).y, 1.0 if dry else 0.0, "at %s" % p)
+		wet += 0 if dry else 1
+	assert_true(wet > 100, "%d wet points" % wet)
+
+
+## A: a DEM cell lies beyond every segment's zone and every shore band, with no water body, and a
+## dry cell holds no water: dense samples of every such cell beside a lower one say so.
+func test_the_dry_raster_is_conservative() -> void:
+	var t := _fixture()
+	var size := WaterTerrain.DRY_CELL_M
+	var dims := t._dry_dims
+	var checked := [0, 0]
+	for j in range(1, dims.y - 1):
+		for i in range(1, dims.x - 1):
+			var v := t._dry_cells[j * dims.x + i]
+			var edge := false
+			for n: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				edge = edge or t._dry_cells[(j + n.y) * dims.x + i + n.x] < v
+			if v == 0 or not edge:
+				continue
+			for f: Vector2 in [
+				Vector2(0, 0),
+				Vector2(0.999, 0),
+				Vector2(0, 0.999),
+				Vector2(0.999, 0.999),
+				Vector2(0.5, 0.5)
+			]:
+				var p := t.area.position + (Vector2(i, j) + f) * size
+				checked[v - 1] += 1
+				assert_true(t._dry(p), "wet point %s in a dry cell" % p)
+				if v != WaterTerrain.DEM_CELL:
+					continue
+				var shore := t._cell_index(p, t._shore_cell, t._shore_dims)
+				assert_eq(t._inside[shore], 0, "in a body at %s" % p)
+				assert_eq(t._edge_start[shore], t._edge_start[shore + 1], "shore edges at %s" % p)
+				var cell := t._cell_index(p, t.settings.index_cell_m, t._seg_dims)
+				for k in range(t._seg_start[cell], t._seg_start[cell + 1]):
+					assert_false(_reaches(t, t._seg_list[k], p), "in reach at %s" % p)
+	assert_true(checked[0] > 500 and checked[1] > 500, "samples %s" % [checked])
+
+
+## C: the tight segment index lists every segment whose zone reaches a point of its cell, in the
+## order of the full index.
+func test_the_tight_segment_index_keeps_every_segment_in_reach() -> void:
+	var t := _fixture()
+	var listed := 0
+	for p in _probe_points(t):
+		var cell := t._cell_index(p, t.settings.index_cell_m, t._seg_dims)
+		if cell < 0:
+			continue
+		var tight := t._zone_list.slice(t._zone_start[cell], t._zone_start[cell + 1])
+		var order := -1
+		for k in range(t._seg_start[cell], t._seg_start[cell + 1]):
+			var s := t._seg_list[k]
+			var at := tight.find(s)
+			if at >= 0:
+				assert_true(at > order, "order at %s" % p)
+				order = at
+			elif _reaches(t, s, p):
+				_fail("segment %d reaches %s but is not listed" % [s, p])
+				return
+		listed += tight.size()
+	assert_true(listed > 0)
+
+
+## A dry-cell hit is the DEM (rounded as the full path rounds it) with no water level; a point off
+## the indexed area takes the full path.
+func test_a_dry_cell_is_the_dem_and_off_the_area_is_the_full_path() -> void:
+	var t := _fixture()
+	var slow := _without_raster()
+	var p := Vector2(1100.0, -1100.0)
+	assert_eq(t._dry_cell(p), WaterTerrain.DEM_CELL)
+	var dem := Vector2(t.heightfield.height_m(p), 0.0).x
+	assert_eq(t.height_and_dry(p), Vector2(dem, 1.0))
+	assert_eq(t.height_at(p.x, p.y), t.to_world_y(dem))
+	assert_true(is_nan(t.water_level_at(p.x, p.y)))
+	for off: Vector2 in [t.area.end + Vector2(5, 5), t.area.position - Vector2(3, 1)]:
+		assert_true(t._cell_index(off, t.settings.index_cell_m, t._seg_dims) < 0)
+		assert_eq(t._dry_cell(off), 0)
+		assert_eq(t.height_and_dry(off), Vector2(slow.height_m(off), 0.0))
+		assert_true(_same(t.water_level_at(off.x, off.y), slow.water_level_at(off.x, off.y)))
+
+
+func test_the_dry_raster_is_deterministic() -> void:
+	var a := _fixture()
+	var b := Fixtures.lake_and_rivers_water()
+	assert_true(a._dry_cells.size() > 0)
+	assert_eq(a._dry_cells, b._dry_cells)
+	assert_eq(a._zone_list, b._zone_list)
+
+
+## Read-only after the build: threads get the main thread's values.
+func test_threads_read_the_same_ground() -> void:
+	var t := _fixture()
+	var pts := _probe_points(t).slice(0, 3000)
+	var expected := PackedFloat64Array()
+	for p in pts:
+		expected.append(t.height_at(p.x, p.y))
+		var level := t.water_level_at(p.x, p.y)
+		expected.append(-1.0 if is_nan(level) else level)
+	var results: Array[PackedFloat64Array] = [
+		PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()
+	]
+	var threads: Array[Thread] = []
+	for i in results.size():
+		var thread := Thread.new()
+		thread.start(
+			func() -> void:
+				var out := PackedFloat64Array()
+				for p in pts:
+					out.append(t.height_at(p.x, p.y))
+					var level := t.water_level_at(p.x, p.y)
+					out.append(-1.0 if is_nan(level) else level)
+				results[i] = out
+		)
+		threads.append(thread)
+	for thread in threads:
+		thread.wait_to_finish()
+	for r in results:
+		assert_eq(r, expected)

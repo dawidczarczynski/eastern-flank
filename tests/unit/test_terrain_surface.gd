@@ -161,3 +161,38 @@ func test_prime_fills_neighbour_offsets_and_threaded_queries_match() -> void:
 		t.wait_to_finish()
 	for r in results:
 		assert_eq(r, expected)
+
+
+## TASK-275q: `ground_height` over real water takes the height and the dryness from one pass (and
+## the dry raster): bit for bit the surface height capped by the water surface and the water level,
+## on and off the map; a map without water keeps its tile surface.
+func test_ground_height_over_water_is_the_height_and_the_level() -> void:
+	var grid := Fixtures.plains_grid(3)
+	grid.authored_elevation = true
+	for c in grid.coords():
+		grid.set_elevation(c, 0.2 + 0.1 * Hex.to_world(c, 1.0).x)
+	var plain := TerrainSurface.new(grid)
+	var surface := TerrainSurface.new(grid)
+	surface.water = Fixtures.lake_and_rivers_water(100.0)
+	surface.prime()
+	var slow := Fixtures.lake_and_rivers_water(100.0)
+	slow._dry_dims = Vector2i.ZERO
+	var wet := 0
+	for j in 41:
+		for i in 41:
+			var x := -8.0 + i * 0.4 + 0.011
+			var z := -8.0 + j * 0.4 + 0.017
+			var on := grid.has_tile(Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE))
+			var height := slow.height_at(x, z) if on else plain.base_height_at(x, z)
+			var level := slow.water_level_at(x, z)
+			var ground := maxf(height, TerrainSurface.WATER_SURFACE)
+			ground = ground if is_nan(level) else maxf(ground, level)
+			wet += 0 if is_nan(level) else 1
+			assert_eq(surface.height_at(x, z), height, "height at %f, %f" % [x, z])
+			assert_eq(surface.ground_height(x, z), ground, "ground at %f, %f" % [x, z])
+			assert_eq(
+				plain.ground_height(x, z),
+				maxf(plain.height_at(x, z), TerrainSurface.WATER_SURFACE),
+				"no water at %f, %f" % [x, z]
+			)
+	assert_true(wet > 20, "%d wet points" % wet)

@@ -63,6 +63,11 @@ func base_height_at(x: float, z: float) -> float:
 	var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	if not _grid.has_tile(c):
 		return 0.0
+	return _tile_height(c, x, z)
+
+
+## `base_height_at` (x, z) inside map tile `c`.
+func _tile_height(c: Vector2i, x: float, z: float) -> float:
 	if _grid.authored_elevation:
 		return _authored_height(c, x, z)
 	return _grid.elevation(c)
@@ -86,11 +91,33 @@ func prime() -> void:
 ## Height that units, overlays and picking sit on: never below the water surface (the water plane,
 ## and the river or lake surface of the real water).
 func ground_height(x: float, z: float) -> float:
-	var h := maxf(height_at(x, z), WATER_SURFACE)
 	if water == null:
-		return h
-	var level := water.water_level_at(x, z)
+		return maxf(height_at(x, z), WATER_SURFACE)
+	var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
+	var h: float
+	var level: float
+	if _grid.has_tile(c):
+		# The height and the dryness in one pass (TASK-275q): only a wet point asks the network.
+		var p := Vector2(x, z) * water.metres_per_unit
+		var shaped := water.height_and_dry(p)
+		h = maxf(_water_height(c, x, z, water.to_world_y(shaped.x)), WATER_SURFACE)
+		if shaped.y > 0.0:
+			return h
+		level = water.network_level(p)
+	else:
+		h = maxf(_off_map_height(c, x, z), WATER_SURFACE)
+		level = water.water_level_at(x, z)
 	return h if is_nan(level) else maxf(h, level)
+
+
+## `height_at` (x, z) on map tile `c` from the water's ground height `h` there.
+func _water_height(_c: Vector2i, _x: float, _z: float, h: float) -> float:
+	return h
+
+
+## `base_height_at` (x, z) off the map, `c` its hex.
+func _off_map_height(_c: Vector2i, _x: float, _z: float) -> float:
+	return 0.0
 
 
 ## First point where the ray from `origin` along `direction` (need not be normalised)

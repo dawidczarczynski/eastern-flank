@@ -41,6 +41,13 @@ const PULL_STRIDE := 2
 const RIVER_FLOOR_M := Vector2(2.0, 10.0)
 ## `water_level_at` leaves a point this close to a channel's edge to the network (metres).
 const DRY_MARGIN_M := 0.05
+## Cell of the dry raster (`_dry_cells`, TASK-275q), metres.
+const DRY_CELL_M := 10.0
+## Values of `_dry_cells`.
+const DRY_CELL := 1
+const DEM_CELL := 2
+## Slack of the dry raster and the tight segment index against float rounding, metres.
+const _INDEX_SLACK_M := 0.25
 
 var network: WaterNetwork
 var heightfield: RenderHeightfield
@@ -56,6 +63,11 @@ var _seg := PackedFloat32Array()
 var _seg_start := PackedInt32Array()
 var _seg_list := PackedInt32Array()
 var _seg_dims := Vector2i.ZERO
+## The tight segment index (TASK-275q): per reach cell only the segments whose zone reaches into
+## the cell, in `_seg_list`'s order – all `_shape` and `_dry` walk. `_seg_list` (every cell the
+## zone's box touches) stays for `drawn_height_at` and `_nearest_surface`.
+var _zone_start := PackedInt32Array()
+var _zone_list := PackedInt32Array()
 ## Shore edges (`_edges`): ax, az, bx, bz, body, then the unit water-side normals of the edge
 ## before and the edge after (at the shared vertices).
 var _edges := PackedFloat32Array()
@@ -73,6 +85,12 @@ var _bands := PackedFloat32Array()
 ## River areas: the surface of the nearest reach at the shore cell corners ((dims + 1)^2, NAN where
 ## no river area is near), bilinear in between.
 var _area_levels := PackedFloat32Array()
+## The dry raster (TASK-275q), per cell of DRY_CELL_M over `area`: DEM_CELL where no reach
+## segment's zone, shore band or water body reaches the cell (the ground is the DEM and `_dry` is
+## true: the queries skip the shaping), DRY_CELL where only the zones do (`_dry` is true: no water
+## level), 0 elsewhere. Built with the indices, read-only afterwards.
+var _dry_cells := PackedByteArray()
+var _dry_dims := Vector2i.ZERO
 
 
 ## The conditioned terrain of `grid` (tiles with `elevation_m`, `HexGrid.water()`); null when the
@@ -130,6 +148,8 @@ static func from_field(
 		t.network = WaterNetwork.build(water, field.height_m, net_settings)
 		t._index_reaches()
 	t._index_shores()
+	t._dry_dims = WaterCells.grid_dims(t.area, DRY_CELL_M)
+	t._dry_cells = WaterCells.dry_raster(t, _INDEX_SLACK_M)
 	return t
 
 
@@ -175,6 +195,15 @@ func to_metres(y: float) -> float:
 ## Drawn ground height at world (x, z).
 func height_at(x: float, z: float) -> float:
 	return to_world_y(height_m(Vector2(x, z) * metres_per_unit))
+
+
+## The conditioned ground height in metres at `p` (metres, x) and whether `p` lies in no water
+## (y = 1, as `_dry`; else 0), in one pass – what `ground_height` asks of every point.
+func height_and_dry(p: Vector2) -> Vector2:
+	if _dry_cell(p) == DEM_CELL:
+		return Vector2(heightfield.height_m(p), 1.0)
+	var s := _shape(p)
+	return Vector2(s.x, s.z)
 
 
 ## Height of a vertex of the near terrain mesh at world (x, z) whose neighbours are `step_units`
@@ -229,8 +258,14 @@ func drawn_height_at(x: float, z: float, step_units: float) -> float:
 ## Drawn height of the water surface at world (x, z), NAN off the water.
 func water_level_at(x: float, z: float) -> float:
 	var p := Vector2(x, z) * metres_per_unit
-	if _dry(p):
+	if _dry_cell(p) != 0 or _dry(p):
 		return NAN
+	return network_level(p)
+
+
+## Drawn height of the network's water surface at `p` (metres; NAN off the water), what
+## `water_level_at` gives where `_dry` is false.
+func network_level(p: Vector2) -> float:
 	var s := network.surface_at(p)
 	return s if is_nan(s) else to_world_y(s)
 
@@ -251,11 +286,12 @@ func _dry(p: Vector2) -> bool:
 	# A body that holds `p` has a shore edge within the band of `p` (else the cell's centre would
 	# lie in it too), so its nearest edge here says on which side `p` is.
 	if _edge_start[shore] != _edge_start[shore + 1]:
-		for d: float in _shore_distances(p).values():
-			if d <= DRY_MARGIN_M:
+		var nearest := _shore_distances_at(shore, p)
+		for i in range(1, nearest.size(), 2):
+			if nearest[i] <= DRY_MARGIN_M:
 				return false
-	for k in range(_seg_start[cell], _seg_start[cell + 1]):
-		var o := _seg_list[k] * STRIDE
+	for k in range(_zone_start[cell], _zone_start[cell + 1]):
+		var o := _zone_list[k] * STRIDE
 		var a := Vector2(_seg[o], _seg[o + 1])
 		var b := Vector2(_seg[o + 2], _seg[o + 3])
 		var t := WaterGeom.project(p, a, b)
@@ -277,7 +313,19 @@ func base_m(p: Vector2) -> float:
 
 ## The conditioned ground height in metres at `p` (metres).
 func height_m(p: Vector2) -> float:
+	if _dry_cell(p) == DEM_CELL:
+		# Rounded as the shaping's result is (a Vector2 / Vector3 component).
+		return Vector2(heightfield.height_m(p), 0.0).x
 	return _shape(p).x
+
+
+## The dry raster's value at `p` (metres; 0 off it).
+func _dry_cell(p: Vector2) -> int:
+	var i := floori((p.x - area.position.x) / DRY_CELL_M)
+	var j := floori((p.y - area.position.y) / DRY_CELL_M)
+	if i < 0 or j < 0 or i >= _dry_dims.x or j >= _dry_dims.y:
+		return 0
+	return _dry_cells[j * _dry_dims.x + i]
 
 
 ## The network as WaterValidator reads it, over this ground.
@@ -305,6 +353,7 @@ func validate(clip: Rect2 = Rect2()) -> Array[Dictionary]:
 func memory_bytes() -> int:
 	var total := heightfield.memory_bytes() + _seg.size() * 4 + _edges.size() * 4
 	total += (_inside.size() + _seg_start.size() + _seg_list.size()) * 4
+	total += (_zone_start.size() + _zone_list.size()) * 4 + _dry_cells.size()
 	total += (_edge_start.size() + _edge_list.size() + _area_levels.size()) * 4
 	return total
 
@@ -312,36 +361,77 @@ func memory_bytes() -> int:
 # --- shaping ----------------------------------------------------------------------------------
 
 
-## Vector2(height, shore share) at `p`: the water beds, else the bank of the nearest water edge,
-## else the DEM (pulled towards the rim of a lake far off it, `_pull`).
-func _shape(p: Vector2) -> Vector2:
-	var nearest := _shore_distances(p)
+## Vector3(height, shore share, dry) at `p`: the water beds, else the bank of the nearest water
+## edge, else the DEM (pulled towards the rim of a lake far off it, `_pull`); dry is 1 where `_dry`
+## is true, else 0 (the same shore distances and segments decide it).
+func _shape(p: Vector2) -> Vector3:
 	var base := heightfield.height_m(p)
 	var water := INF
 	var land := base
 	var land_run := INF
 	var shore := 0.0
 	var land_seg := -1
+	var shore_cell := _cell_index(p, _shore_cell, _shore_dims)
 	var cell := _cell_index(p, settings.index_cell_m, _seg_dims)
+	var dry := shore_cell >= 0 and cell >= 0 and _inside[shore_cell] == 0
+	var nearest := PackedFloat64Array()
+	if (
+		shore_cell >= 0
+		and (_inside[shore_cell] != 0 or _edge_start[shore_cell] != _edge_start[shore_cell + 1])
+	):
+		nearest = _shore_distances_at(shore_cell, p)
+		for i in range(1, nearest.size(), 2):
+			if nearest[i] <= DRY_MARGIN_M:
+				dry = false
 	if cell >= 0:
-		for k in range(_seg_start[cell], _seg_start[cell + 1]):
-			var r := _river(_seg_list[k], p, base)
-			if r.x > 0.5:
-				water = minf(water, r.y)
-			elif r.z < land_run:
-				land_run = r.z
-				land = r.y
-				shore = r.w
-				land_seg = _seg_list[k]
-	var lake := _lake(p, base, nearest)
-	if lake.x > 0.5:
-		water = minf(water, lake.y)
-	elif lake.z < INF:
-		land = _lake_and_river(lake, land, land_run, land_seg, p)
-		shore = lake.w if land_run == INF else maxf(shore, lake.w)
+		# On land only the segment with the shortest run (the first of equal ones) shapes the
+		# ground: the others are measured, and only that one's bank is computed.
+		var best_o := -1
+		var best_t := 0.0
+		var best_q := Vector2.ZERO
+		var best_d := 0.0
+		var best_hw := 0.0
+		for k in range(_zone_start[cell], _zone_start[cell + 1]):
+			var s := _zone_list[k]
+			var o := s * STRIDE
+			var a := Vector2(_seg[o], _seg[o + 1])
+			var b := Vector2(_seg[o + 2], _seg[o + 3])
+			var t := WaterGeom.project(p, a, b)
+			var q := a.lerp(b, t)
+			var d := q.distance_to(p)
+			if d >= _seg[o + STRIDE - 1]:
+				continue
+			var hw := lerpf(_seg[o + 5], _seg[o + 5 + _END], t)
+			if d <= hw + DRY_MARGIN_M:
+				dry = false
+			if d <= hw:
+				water = minf(water, _river(o, p, base, t, q, d, hw).y)
+				continue
+			# The run as `_river`'s Vector4 holds it.
+			var run := Vector2(d - hw, 0.0).x
+			if run < land_run:
+				land_run = run
+				land_seg = s
+				best_o = o
+				best_t = t
+				best_q = q
+				best_d = d
+				best_hw = hw
+		if best_o >= 0:
+			var r := _river(best_o, p, base, best_t, best_q, best_d, best_hw)
+			land = r.y
+			shore = r.w
+	if not nearest.is_empty():
+		var lake := _lake(p, base, nearest)
+		if lake.x > 0.5:
+			water = minf(water, lake.y)
+		elif lake.z < INF:
+			land = _lake_and_river(lake, land, land_run, land_seg, p)
+			shore = lake.w if land_run == INF else maxf(shore, lake.w)
+	var flag := 1.0 if dry else 0.0
 	if water < INF:
-		return Vector2(water, 1.0)
-	return Vector2(land, shore)
+		return Vector3(water, 1.0, flag)
+	return Vector3(land, shore, flag)
 
 
 ## The land where a lake's bank (`lake` from `_lake`, on land within its band) and the nearest
@@ -370,25 +460,17 @@ func _lake_and_river(
 	return (wl * lake.y + wr * river_land) / (wl + wr)
 
 
-## Segment `s` at `p`: Vector4(in water 1 / 0, height, run past the water edge (INF beyond the
-## segment's reach), shore share).
-func _river(s: int, p: Vector2, base: float) -> Vector4:
-	var o := s * STRIDE
-	var a := Vector2(_seg[o], _seg[o + 1])
-	var b := Vector2(_seg[o + 2], _seg[o + 3])
-	var t := WaterGeom.project(p, a, b)
-	var q := a.lerp(b, t)
-	var d := q.distance_to(p)
-	if d >= _seg[o + STRIDE - 1]:
-		return Vector4(0.0, base, INF, 0.0)
+## The segment at `_seg` offset `o` at `p`, within its zone: `d` metres from its line at `t`
+## (`q` the nearest point), `hw` its half width there. Vector4(in water 1 / 0, height, run past
+## the water edge, shore share).
+func _river(o: int, p: Vector2, base: float, t: float, q: Vector2, d: float, hw: float) -> Vector4:
 	var e := o + 4
 	var surface := lerpf(_seg[e], _seg[e + _END], t)
-	var hw := lerpf(_seg[e + 1], _seg[e + 1 + _END], t)
 	if d <= hw:
 		var bed := surface - lerpf(_seg[e + 2], _seg[e + 2 + _END], t)
 		var rise := _smooth(hw * settings.bed_flat_share, hw, d)
 		return Vector4(1.0, lerpf(bed, surface, rise), d - hw, 1.0)
-	var along := b - a
+	var along := Vector2(_seg[o + 2], _seg[o + 3]) - Vector2(_seg[o], _seg[o + 1])
 	var normal := Vector2(along.y, -along.x)  # left of the flow (WaterGeom.vertex_normal)
 	var left := normal.dot(p - q) > 0.0
 	var k := 3 if left else 5
@@ -420,10 +502,15 @@ func _surface_of(s: int, p: Vector2) -> float:
 
 
 ## Signed distance from `p` to the shoreline of each lake, pond and river area whose band reaches
-## it (body index -> metres, negative inside the water; empty when none does).
-func _shore_distances(p: Vector2) -> Dictionary:
-	var nearest := {}
-	var cell := _cell_index(p, _shore_cell, _shore_dims)
+## it: pairs (body index, metres – negative inside the water), in the order the bodies are first
+## met; empty when none does.
+func _shore_distances(p: Vector2) -> PackedFloat64Array:
+	return _shore_distances_at(_cell_index(p, _shore_cell, _shore_dims), p)
+
+
+## `_shore_distances` of `p` in shore cell `cell` (-1: none).
+func _shore_distances_at(cell: int, p: Vector2) -> PackedFloat64Array:
+	var nearest := PackedFloat64Array()
 	if cell < 0:
 		return nearest
 	# The sign of a body's nearest edge says whether `p` lies in that body; an edge of another body
@@ -431,15 +518,27 @@ func _shore_distances(p: Vector2) -> Dictionary:
 	for k in range(_edge_start[cell], _edge_start[cell + 1]):
 		var e := _edge_list[k]
 		var r := _edge_distance(e, p)
-		var b := int(_edges[e * _EDGE + 4])
-		if absf(r) < absf(float(nearest.get(b, INF))):
-			nearest[b] = r
+		var at := _pair_of(nearest, _edges[e * _EDGE + 4])
+		if at < 0:
+			nearest.append(_edges[e * _EDGE + 4])
+			nearest.append(r)
+		elif absf(r) < absf(nearest[at + 1]):
+			nearest[at + 1] = r
 	# The body this cell lies in has no edge within the band of the cell when `p` is deep inside it
 	# (the edges here are another body's, or none): it counts all the same.
 	var inner := _inside[cell] - 1
-	if inner >= 0 and not nearest.has(inner):
-		nearest[inner] = -_band
+	if inner >= 0 and _pair_of(nearest, inner) < 0:
+		nearest.append(inner)
+		nearest.append(-_band)
 	return nearest
+
+
+## Index of body `body`'s pair in `nearest` (`_shore_distances`), -1 when it has none.
+static func _pair_of(nearest: PackedFloat64Array, body: float) -> int:
+	for i in range(0, nearest.size(), 2):
+		if nearest[i] == body:
+			return i
+	return -1
 
 
 ## Pulls the render heightfield towards the rim of each lake far off it (`_pull`), at its lattice
@@ -483,17 +582,18 @@ func _pull_heightfield() -> bool:
 ## fade is longer than `fade_m` (a level far off the smoothed DEM, `_fit_fades`, TASK-247): fully
 ## within the bank top, less out to the end of the body's fade. Overlapping pulls are averaged by
 ## inverse squared shore distance, so the result is continuous and each shore is met exactly.
-func _pull(nearest: Dictionary, dem: float, p: Vector2) -> float:
+func _pull(nearest: PackedFloat64Array, dem: float, p: Vector2) -> float:
 	if nearest.is_empty():
 		return dem
 	var top := settings.lake_bank_m / settings.lake_bank_slope
 	var sum := 0.0
 	var weights := 0.0
-	for b: int in nearest:
+	for i in range(0, nearest.size(), 2):
+		var b := int(nearest[i])
 		var fade := _fades[b]
 		if fade <= settings.fade_m:
 			continue
-		var r := maxf(float(nearest[b]), 0.0)
+		var r := maxf(nearest[i + 1], 0.0)
 		var a := 1.0 - _smooth(top, top + fade, r)
 		if a <= 0.0:
 			continue
@@ -514,7 +614,7 @@ func _pull(nearest: Dictionary, dem: float, p: Vector2) -> float:
 ## bank, back on `base` by the end of `fade_m`; several are averaged by inverse squared distance,
 ## fading out towards the band's edge, so the ground has no step where the nearest shore changes
 ## (TASK-247) and meets each shoreline exactly.
-func _lake(p: Vector2, base: float, nearest: Dictionary) -> Vector4:
+func _lake(p: Vector2, base: float, nearest: PackedFloat64Array) -> Vector4:
 	var wet := Vector4(0.0, INF, INF, 0.0)
 	var top := settings.lake_bank_m / settings.lake_bank_slope
 	var fade_end := top + settings.fade_m
@@ -522,8 +622,9 @@ func _lake(p: Vector2, base: float, nearest: Dictionary) -> Vector4:
 	var share := 0.0
 	var sum := 0.0
 	var weights := 0.0
-	for b: int in nearest:
-		var r: float = nearest[b]
+	for i in range(0, nearest.size(), 2):
+		var b := int(nearest[i])
+		var r := nearest[i + 1]
 		if r < 0.0:
 			var bed := _lake_bed(b, p, r)
 			if bed.y < wet.y:
@@ -662,49 +763,12 @@ func _cell_index(p: Vector2, size: float, dims: Vector2i) -> int:
 	return cz * dims.x + cx
 
 
-static func _dims(box: Rect2, size: float) -> Vector2i:
-	return Vector2i(maxi(ceili(box.size.x / size), 1), maxi(ceili(box.size.y / size), 1))
-
-
-## Appends (cell, `value`) to `pairs` for every cell (of `size` over `area`) touching `box`.
-func _register(
-	pairs: PackedInt32Array, dims: Vector2i, size: float, box: Rect2, value: int
-) -> void:
-	var c0 := Vector2i(
-		floori((box.position.x - area.position.x) / size),
-		floori((box.position.y - area.position.y) / size)
-	)
-	var c1 := Vector2i(
-		floori((box.end.x - area.position.x) / size), floori((box.end.y - area.position.y) / size)
-	)
-	for cz in range(maxi(c0.y, 0), mini(c1.y, dims.y - 1) + 1):
-		for cx in range(maxi(c0.x, 0), mini(c1.x, dims.x - 1) + 1):
-			pairs.append(cz * dims.x + cx)
-			pairs.append(value)
-
-
-## (cell, value) `pairs` as a compressed index: [starts (count + 1), values], values of a cell in
-## the order they were registered.
-static func _compress(pairs: PackedInt32Array, count: int) -> Array[PackedInt32Array]:
-	var starts := PackedInt32Array()
-	starts.resize(count + 1)
-	for k in range(0, pairs.size(), 2):
-		starts[pairs[k] + 1] += 1
-	for c in count:
-		starts[c + 1] += starts[c]
-	var fill := starts.duplicate()
-	var values := PackedInt32Array()
-	values.resize(pairs.size() / 2)
-	for k in range(0, pairs.size(), 2):
-		values[fill[pairs[k]]] = pairs[k + 1]
-		fill[pairs[k]] += 1
-	return [starts, values]
-
-
 func _index_reaches() -> void:
 	var s := settings
-	_seg_dims = _dims(area, s.index_cell_m)
+	_seg = PackedFloat32Array()
+	_seg_dims = WaterCells.grid_dims(area, s.index_cell_m)
 	var pairs := PackedInt32Array()
+	var tight := PackedInt32Array()
 	for reach in network.reaches:
 		for i in reach.points.size() - 1:
 			var number := _seg.size() / STRIDE
@@ -714,10 +778,16 @@ func _index_reaches() -> void:
 			var zone := maxf(_append_end(reach, i), _append_end(reach, i + 1))
 			_seg.append(zone)
 			var box := Rect2(a, Vector2.ZERO).expand(b).grow(zone)
-			_register(pairs, _seg_dims, s.index_cell_m, box, number)
-	var index := _compress(pairs, _seg_dims.x * _seg_dims.y)
+			WaterCells.register(pairs, area.position, _seg_dims, s.index_cell_m, box, number)
+			WaterCells.register_capsule(
+				tight, a, b, zone + _INDEX_SLACK_M, area.position, s.index_cell_m, _seg_dims, number
+			)
+	var index := WaterCells.compress(pairs, _seg_dims.x * _seg_dims.y)
 	_seg_start = index[0]
 	_seg_list = index[1]
+	index = WaterCells.compress(tight, _seg_dims.x * _seg_dims.y)
+	_zone_start = index[0]
+	_zone_list = index[1]
 
 
 ## Appends the cross-section numbers of vertex `v`; returns its reach from the line.
@@ -764,7 +834,7 @@ func _index_shores(wide := false) -> void:
 	var s := settings
 	_edges = PackedFloat32Array()
 	_shore_cell = s.cell_m * (PULL_STRIDE if wide else 1)
-	_shore_dims = _dims(area, _shore_cell)
+	_shore_dims = WaterCells.grid_dims(area, _shore_cell)
 	var count := _shore_dims.x * _shore_dims.y
 	var pairs := PackedInt32Array()
 	_inside = PackedInt32Array()
@@ -783,19 +853,19 @@ func _index_shores(wide := false) -> void:
 		if not body.box.grow(band).intersects(area):
 			continue
 		for ri in body.rings.size():
-			var ring := _oriented(body.rings[ri], ri == 0)
+			var ring := WaterGeom.oriented(body.rings[ri], ri == 0)
 			if wide:
 				# The pull fades over a hundred metres and more: a shore a fifth of the band coarse
 				# is fine enough, and far fewer edges are indexed and measured.
-				ring = _coarse_ring(ring, band * 0.2)
+				ring = WaterGeom.coarse_ring(ring, band * 0.2)
 			var n := ring.size()
 			for i in n:
 				var a := ring[i]
 				var b := ring[(i + 1) % n]
 				if a.distance_squared_to(b) < 1e-8:
 					continue
-				var before := _normal(ring[(i - 1 + n) % n], a)
-				var after := _normal(b, ring[(i + 2) % n])
+				var before := WaterGeom.water_normal(ring[(i - 1 + n) % n], a)
+				var after := WaterGeom.water_normal(b, ring[(i + 2) % n])
 				var number := _edges.size() / _EDGE
 				_edges.append_array(
 					PackedFloat32Array(
@@ -803,22 +873,13 @@ func _index_shores(wide := false) -> void:
 					)
 				)
 				var box := Rect2(a, Vector2.ZERO).expand(b).grow(band)
-				_register(pairs, _shore_dims, _shore_cell, box, number)
+				WaterCells.register(pairs, area.position, _shore_dims, _shore_cell, box, number)
 		_fill_inside(bi)
-	var index := _compress(pairs, count)
+	var index := WaterCells.compress(pairs, count)
 	_edge_start = index[0]
 	_edge_list = index[1]
 	if not wide:
 		_fill_area_levels()
-
-
-## `ring` without the vertices closer than `step` to the last one kept (at least a triangle).
-static func _coarse_ring(ring: PackedVector2Array, step: float) -> PackedVector2Array:
-	var out := PackedVector2Array([ring[0]])
-	for i in range(1, ring.size()):
-		if ring[i].distance_to(out[out.size() - 1]) >= step:
-			out.append(ring[i])
-	return out if out.size() >= 3 else ring
 
 
 ## Each body's fade (`_fades`) and band (`_bands`, how far its edges are indexed). A lake whose
@@ -899,23 +960,3 @@ func _fill_inside(bi: int) -> void:
 			for c in range(c0, c1 + 1):
 				if _inside[line + c] == 0:
 					_inside[line + c] = bi + 1
-
-
-## `ring` wound so that the water lies to the left of each edge (cross(edge, p - a) > 0): an outer
-## ring with a positive area, an island (hole) with a negative one.
-static func _oriented(ring: PackedVector2Array, outer: bool) -> PackedVector2Array:
-	var area2 := 0.0
-	var n := ring.size()
-	for i in n:
-		area2 += ring[i].cross(ring[(i + 1) % n])
-	if (area2 > 0.0) == outer:
-		return ring
-	var out := ring.duplicate()
-	out.reverse()
-	return out
-
-
-## Unit normal towards the water of edge `a` -> `b` (ZERO for a degenerate edge).
-static func _normal(a: Vector2, b: Vector2) -> Vector2:
-	var ab := b - a
-	return Vector2(-ab.y, ab.x).normalized()

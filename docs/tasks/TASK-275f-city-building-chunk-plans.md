@@ -1,8 +1,8 @@
 # TASK-275f: Terrain load time (6/n) – cheaper building chunk plans in cities
 
-- **Status**: in progress
+- **Status**: ready
 - **Layers**: presentation (`BuildingMeshes` plan_tile / plan_far / mesh_of / silhouette_of, `BuildingField` layers `buildings` / `buildings_far`, `BuildingMass`, `BuildingMask`, `BuildingFacadeLayout`, `BuildingExtras`)
-- **Depends on**: TASK-275a (done); soft: TASK-275n (done; its numbers are the base)
+- **Depends on**: TASK-275q (a cheaper exact `ground_height`; ~82 % of the ground fit is that query, see the 2026-12-21 notes), TASK-275a (done); soft: TASK-275n (done; its numbers are the base)
 - **Sections**: ARCHITECTURE "Chunked world"; Implementation notes of TASK-195a, TASK-275a, TASK-275e (table with the `buildings` stage), TASK-275n (ring fill); ADR 0044 appendix (the LOD1 spike)
 - **Model**: opus
 - **Topic**: Real-scale look

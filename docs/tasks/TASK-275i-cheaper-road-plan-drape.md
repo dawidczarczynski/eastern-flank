@@ -1,8 +1,8 @@
 # TASK-275i: Terrain load time – a cheaper road ribbon plan and drape per km
 
-- **Status**: in progress
+- **Status**: ready
 - **Layers**: presentation (`RoadRibbonChunks`, `RoadRibbons`, `RoadJunctions`, `LatticeDrape`, `RoadRibbonField`)
-- **Depends on**: TASK-275b (done); soft: TASK-275h, TASK-275m (done; their numbers are the base)
+- **Depends on**: TASK-275q (a cheaper exact `ground_height`; the drape is 82–89 % that query, see the 2026-12-21 notes), TASK-275b (done); soft: TASK-275h, TASK-275m (done; their numbers are the base)
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering" (bullet "Roads and rivers"); Implementation notes of TASK-275b, TASK-275h (ring times)
 - **Model**: opus
 - **Topic**: Real-scale look

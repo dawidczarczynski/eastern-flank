@@ -10,6 +10,13 @@ extends TerrainSurface
 ## (`edge_ramp`), off the map it is the DEM field: continuous everywhere, and the map's interior
 ## (rivers, lakes, TASK-223d) is untouched. View-only: no rule reads TerrainSurface.
 
+## Per triangle k around a tile centre (the neighbour offsets k and k + 1 of `corners`): a.x, a.y,
+## b.x, b.y and their determinant, as `corners` computes them.
+static var _wedges: PackedFloat64Array = _wedge_table()
+## The angle (atan2(z, x)) of the neighbour offset 0 and the turn (+1 / -1) from one to the next.
+static var _wedge_start := atan2(_wedges[1], _wedges[0])
+static var _wedge_turn := signf(angle_difference(_wedge_start, atan2(_wedges[6], _wedges[5])))
+
 ## Off-map axial tile -> game elevation, and the subset that comes from a real DEM.
 var _virtual: Dictionary = {}
 var _real: Dictionary = {}
@@ -17,6 +24,9 @@ var _real: Dictionary = {}
 var _border: Dictionary = {}
 ## Metres -> game elevation of the map (WaterTerrain.vertical_of), x = 0 when it has no metres.
 var _vertical := Vector2.ZERO
+## Every tile of the DEM field (map and virtual) -> its `tile_elevation`, filled once (TASK-275q:
+## one lookup per corner).
+var _elevations: Dictionary = {}
 
 
 ## `virtual`: off-map axial tile -> game elevation; `real`: the tiles of it that come from a DEM.
@@ -31,6 +41,10 @@ func _init(grid: HexGrid, virtual: Dictionary, real: Dictionary = {}) -> void:
 				break
 	if WaterTerrain._has_metres(grid):
 		_vertical = WaterTerrain.vertical_of(grid, MapScale.metres_per_unit)
+	for c in grid.coords():
+		_elevations[c] = _elevation_of(c)
+	for c: Vector2i in virtual:
+		_elevations[c] = _elevation_of(c)
 
 
 ## The off-map tiles (axial) whose centres lie within `rect` grown by two hexes, each with the
@@ -120,48 +134,129 @@ func is_real(x: float, z: float) -> bool:
 	return true
 
 
+# The own hex of a point is found once per query and the corner weights are computed in place
+# (TASK-275q): an interior tile (no off-map neighbour) is the map's own surface, a border tile and
+# an off-map point read the DEM field without the `corners` Array. Same values as through it.
+
+
 func height_at(x: float, z: float) -> float:
-	if water != null and _on_map(x, z):
-		return _blend(x, z, water.height_at(x, z))
+	if water != null:
+		var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
+		if _grid.has_tile(c):
+			return _water_height(c, x, z, water.height_at(x, z))
 	return base_height_at(x, z)
 
 
 func drawn_height_at(x: float, z: float, step: float) -> float:
-	if water != null and _on_map(x, z):
-		return _blend(x, z, water.drawn_height_at(x, z, step))
+	if water != null:
+		var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
+		if _grid.has_tile(c):
+			return _water_height(c, x, z, water.drawn_height_at(x, z, step))
 	return base_height_at(x, z)
 
 
 func base_height_at(x: float, z: float) -> float:
-	var r := edge_ramp(x, z)
+	var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
+	if not _grid.has_tile(c):
+		return _dem_in(c, x, z)
+	if not _border.has(c):
+		return _tile_height(c, x, z)
+	var r := _ramp_in(c, x, z)
 	if r >= 1.0:
-		return dem_height(x, z)
+		return _dem_in(c, x, z)
 	if r <= 0.0:
-		return super.base_height_at(x, z)
-	return lerpf(super.base_height_at(x, z), dem_height(x, z), _smoothstep(r))
+		return _tile_height(c, x, z)
+	return lerpf(_tile_height(c, x, z), _dem_in(c, x, z), _smoothstep(r))
 
 
-func _blend(x: float, z: float, h: float) -> float:
-	var r := edge_ramp(x, z)
+func _off_map_height(c: Vector2i, x: float, z: float) -> float:
+	return _dem_in(c, x, z)
+
+
+## The water's ground height `h` on map tile `c`, blended into the DEM field towards an off-map
+## neighbour on a border tile.
+func _water_height(c: Vector2i, x: float, z: float, h: float) -> float:
+	if not _border.has(c):
+		return h
+	var r := _ramp_in(c, x, z)
 	if r <= 0.0:
 		return h
 	if r >= 1.0:
-		return dem_height(x, z)
-	return lerpf(h, dem_height(x, z), _smoothstep(r))
+		return _dem_in(c, x, z)
+	return lerpf(h, _dem_in(c, x, z), _smoothstep(r))
 
 
 ## The DEM field at (x, z): tile elevations linear between the three centres around the point.
 func dem_height(x: float, z: float) -> float:
-	var corners := corners(x, z)
-	var total := 0.0
-	for k in 3:
-		total += tile_elevation(corners[k]) * float(corners[k + 3])
-	return total
+	return _dem_in(Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE), x, z)
+
+
+## `dem_height` at (x, z) in its own hex `c` (the weights as `corners` gives them, computed in
+## place: no Array).
+func _dem_in(c: Vector2i, x: float, z: float) -> float:
+	# Hex.to_world(c), rounded as its Vector3 rounds it.
+	var center := Vector2(Hex.SIZE * Hex.SQRT3 * (c.x + c.y / 2.0), Hex.SIZE * 1.5 * c.y)
+	var p := Vector2(x - center.x, z - center.y)
+	var k := _wedge(p)
+	if k >= 0:
+		var o := k * 5
+		var det := _wedges[o + 4]
+		var u := maxf((p.x * _wedges[o + 3] - p.y * _wedges[o + 2]) / det, 0.0)
+		var v := maxf((_wedges[o] * p.y - _wedges[o + 1] * p.x) / det, 0.0)
+		# Deliberate: summed from 0.0 in this order, as `dem_height` summed over the `corners`
+		# Array – bit for bit; do not simplify.
+		var total := 0.0
+		total += float(_elevations.get(c, 0.0)) * maxf(1.0 - u - v, 0.0)
+		total += float(_elevations.get(c + Hex.DIRECTIONS[k], 0.0)) * u
+		total += float(_elevations.get(c + Hex.DIRECTIONS[(k + 1) % 6], 0.0)) * v
+		return total
+	# No triangle (as `corners`): the own tile alone. The `* 0.0` terms and the order are
+	# deliberate (bit-mimicry of the sum over `corners`' fallback [c, c, c, 1, 0, 0]); do not
+	# simplify.
+	var own := float(_elevations.get(c, 0.0))
+	return 0.0 + own * 1.0 + own * 0.0 + own * 0.0
+
+
+## The triangle `corners` picks for the offset `p` from the own tile's centre: the first k whose
+## weights u, v are both >= -1e-9; -1 for none. Found from the angle of `p`; a point near the centre
+## or within 1/1000 of a triangle's angle of its side (where the weights' tolerance could let two
+## triangles hold it) tests every k in order, as `corners` does.
+static func _wedge(p: Vector2) -> int:
+	if absf(p.x) + absf(p.y) >= 1e-3:
+		var f := (atan2(p.y, p.x) - _wedge_start) * _wedge_turn / (PI / 3.0)
+		f = fposmod(f, 6.0)
+		var k := floori(f)
+		var frac := f - k
+		if k <= 5 and frac > 1e-3 and frac < 1.0 - 1e-3:
+			return k
+	for k in 6:
+		var o := k * 5
+		var det := _wedges[o + 4]
+		var u := (p.x * _wedges[o + 3] - p.y * _wedges[o + 2]) / det
+		var v := (_wedges[o] * p.y - _wedges[o + 1] * p.x) / det
+		if u >= -1e-9 and v >= -1e-9:
+			return k
+	return -1
+
+
+static func _wedge_table() -> PackedFloat64Array:
+	var table := PackedFloat64Array()
+	for k in 6:
+		var wa := Hex.to_world(Hex.DIRECTIONS[k], Hex.SIZE)
+		var wb := Hex.to_world(Hex.DIRECTIONS[(k + 1) % 6], Hex.SIZE)
+		var a := Vector2(wa.x, wa.z)
+		var b := Vector2(wb.x, wb.z)
+		table.append_array([a.x, a.y, b.x, b.y, a.x * b.y - a.y * b.x])
+	return table
 
 
 ## Elevation of tile `c` in the DEM field: the virtual tile's off the map, the real metres on it
 ## (lakes at their level, like the drawn water), else the game elevation.
 func tile_elevation(c: Vector2i) -> float:
+	return _elevations.get(c, 0.0)
+
+
+func _elevation_of(c: Vector2i) -> float:
 	if _virtual.has(c):
 		return _virtual[c]
 	if not _grid.has_tile(c):
@@ -180,13 +275,29 @@ func edge_ramp(x: float, z: float) -> float:
 		return 1.0
 	if not _border.has(own):
 		return 0.0
-	var corners := corners(x, z)
-	var off := 0.0
-	for k in range(1, 3):
-		if not _grid.has_tile(corners[k]):
-			off = maxf(off, corners[k + 3])
-	var mine: float = corners[3]
-	return 1.0 if mine <= off else off / mine
+	return _ramp_in(own, x, z)
+
+
+## `edge_ramp` at (x, z) in its own hex `c`, a border tile (the weights as `corners` gives them,
+## computed in place as in `_dem_in`).
+func _ramp_in(c: Vector2i, x: float, z: float) -> float:
+	var center := Vector2(Hex.SIZE * Hex.SQRT3 * (c.x + c.y / 2.0), Hex.SIZE * 1.5 * c.y)
+	var p := Vector2(x - center.x, z - center.y)
+	var k := _wedge(p)
+	if k >= 0:
+		var o := k * 5
+		var det := _wedges[o + 4]
+		var u := maxf((p.x * _wedges[o + 3] - p.y * _wedges[o + 2]) / det, 0.0)
+		var v := maxf((_wedges[o] * p.y - _wedges[o + 1] * p.x) / det, 0.0)
+		var off := 0.0
+		if not _grid.has_tile(c + Hex.DIRECTIONS[k]):
+			off = maxf(off, u)
+		if not _grid.has_tile(c + Hex.DIRECTIONS[(k + 1) % 6]):
+			off = maxf(off, v)
+		var mine := maxf(1.0 - u - v, 0.0)
+		return 1.0 if mine <= off else off / mine
+	# No triangle (as `corners`): the own tile alone, on the map.
+	return 0.0
 
 
 ## The three tile centres around (x, z) and their barycentric weights: [own tile, neighbour a,

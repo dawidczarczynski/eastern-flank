@@ -452,3 +452,61 @@ static func suwalki_village_m() -> Rect2:
 	var m := ImportedMap.find(Scenario.SUWALKI_MAP_ID).metres_per_world_unit()
 	var centre := VILLAGE_FOCUS * m
 	return Rect2(centre - Vector2.ONE * VILLAGE_HALF_M, Vector2.ONE * VILLAGE_HALF_M * 2.0)
+
+
+## Synthetic real water over a tilted DEM (TASK-275q), metres = world units * `metres_per_unit`:
+## a lake with an island at (-500, 0), a straight river along z = 500, an arc of a stream around
+## the origin and a pond on a hill far above the DEM (it pulls the ground towards its rim, so the
+## reaches are indexed twice). Bounds -1500..1500 m.
+static func lake_and_rivers_water(metres_per_unit := 1.0) -> WaterTerrain:
+	var water := WaterGeometry.new()
+	_water_polygon(
+		water,
+		[
+			rect_ring(Vector2(-800, -300), Vector2(-200, 300)),
+			rect_ring(Vector2(-560, -60), Vector2(-440, 60), true)
+		],
+		90.0
+	)
+	_water_polygon(water, [rect_ring(Vector2(560, -660), Vector2(640, -580))], 130.0)
+	var straight := PackedVector2Array()
+	for i in 161:
+		straight.append(Vector2(-1200.0 + i * 15.0, 500.0))
+	_water_reach(water, straight, 24.0)
+	var arc := PackedVector2Array()
+	for i in 41:
+		var a := -1.0 + i * 0.05
+		arc.append(Vector2(cos(a), sin(a)) * 700.0)
+	_water_reach(water, arc, 8.0)
+	var s := WaterTerrainSettings.shipped().duplicate() as WaterTerrainSettings
+	s.smoothing_m = 0.0
+	var field := RenderHeightfield.from_dem(
+		func(p: Vector2) -> float: return 100.0 + p.x * 0.004,
+		Rect2(-1500.0, -1500.0, 3000.0, 3000.0),
+		s
+	)
+	return WaterTerrain.from_field(field, water, metres_per_unit, Vector2(0.01, 0.0), s)
+
+
+static func _water_polygon(water: WaterGeometry, rings: Array, level: float) -> void:
+	water.polygon_ids.append(water.polygon_count() + 1)
+	water.polygon_kinds.append(WaterGeometry.PolygonKind.STILL)
+	water.polygon_levels.append(level)
+	water.polygon_level_sources.append(WaterGeometry.LevelSource.TAG)
+	water.polygon_ring_counts.append(rings.size())
+	for ring: PackedVector2Array in rings:
+		water.ring_sizes.append(ring.size())
+		water.ring_points.append_array(ring)
+
+
+static func _water_reach(water: WaterGeometry, points: PackedVector2Array, width: float) -> void:
+	water.reach_ids.append(water.reach_count() + 1)
+	water.reach_starts.append(0)
+	water.reach_sizes.append(points.size())
+	water.reach_classes.append(WaterGeometry.ReachClass.RIVER)
+	water.reach_flags.append(0)
+	water.reach_names.append("")
+	for p in points:
+		water.reach_points.append(p)
+		water.reach_widths.append(width)
+		water.reach_width_sources.append(WaterGeometry.WidthSource.TAG)

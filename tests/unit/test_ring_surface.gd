@@ -172,3 +172,158 @@ func test_types_fall_back_to_the_border_copy_beyond_the_raster() -> void:
 	var kept := types.backdrop_vertex(-9.0, 0.0, 0.4, 1.0, 0.5, 0, 12)
 	assert_eq(kept[layers], MapView.TRUE_BACKDROP_VALUE)
 	assert_eq(kept[layers + 1], MapView.TRUE_BACKDROP_SATURATION)
+
+
+## TASK-275q: over real water the ring's own hex is found once per query, interior tiles skip
+## the corner weights and the DEM field is read without the `corners` Array; every value stays bit
+## for bit what the code before (copied below, `_old_*`, on `corners`) gives, at interior, border
+## and off-map points and at tile centres.
+func test_ring_over_water_keeps_every_value() -> void:
+	var grid := _tilted()
+	var ring := RingSurface.new(grid, _dem(grid))
+	ring.water = Fixtures.lake_and_rivers_water(100.0)
+	ring.prime()
+	var slow := Fixtures.lake_and_rivers_water(100.0)
+	slow._dry_dims = Vector2i.ZERO
+	var own := TerrainSurface.new(grid)
+	var kinds := {"interior": 0, "border": 0, "off": 0}
+	var pts := PackedVector2Array()
+	for j in 61:
+		for i in 61:
+			pts.append(Vector2(-9.0 + i * 0.3 + 0.013, -9.0 + j * 0.3 + 0.007))
+	for c in RingSurface.off_map_tiles(grid, Rect2(-8.0, -8.0, 16.0, 16.0)) + grid.coords():
+		var w := Hex.to_world(c, Hex.SIZE)
+		pts.append(Vector2(w.x, w.z))
+	for p in pts:
+		var x := p.x
+		var z := p.y
+		var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
+		var on := grid.has_tile(c)
+		kinds["off" if not on else ("border" if ring._border.has(c) else "interior")] += 1
+		var base := _old_base(ring, own, x, z)
+		var height := _old_blend(ring, x, z, slow.height_at(x, z)) if on else base
+		var drawn := _old_blend(ring, x, z, slow.drawn_height_at(x, z, 0.05)) if on else base
+		var level := slow.water_level_at(x, z)
+		var ground := maxf(height, TerrainSurface.WATER_SURFACE)
+		ground = ground if is_nan(level) else maxf(ground, level)
+		var at := "(%f, %f)" % [x, z]
+		assert_eq(ring.dem_height(x, z), _old_dem(ring, x, z), "dem " + at)
+		assert_eq(ring.edge_ramp(x, z), _old_ramp(ring, x, z), "ramp " + at)
+		assert_eq(ring.base_height_at(x, z), base, "base " + at)
+		assert_eq(ring.height_at(x, z), height, "height " + at)
+		assert_eq(ring.drawn_height_at(x, z, 0.05), drawn, "drawn " + at)
+		assert_eq(ring.ground_height(x, z), ground, "ground " + at)
+	for k: String in kinds:
+		assert_true(kinds[k] > 100, "%s points: %d" % [k, kinds[k]])
+
+
+## The ring's `ground_height` read from several threads after `prime()` gives the main thread's
+## values.
+func test_ring_ground_height_is_the_same_on_threads() -> void:
+	var grid := _tilted()
+	var ring := RingSurface.new(grid, _dem(grid))
+	ring.water = Fixtures.lake_and_rivers_water(100.0)
+	ring.prime()
+	var pts := PackedVector2Array()
+	for j in 40:
+		for i in 40:
+			pts.append(Vector2(-9.0 + i * 0.45 + 0.011, -9.0 + j * 0.45 + 0.005))
+	var expected := PackedFloat64Array()
+	for p in pts:
+		expected.append(ring.ground_height(p.x, p.y))
+	var results: Array[PackedFloat64Array] = [
+		PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()
+	]
+	var threads: Array[Thread] = []
+	for i in results.size():
+		var thread := Thread.new()
+		thread.start(
+			func() -> void:
+				var out := PackedFloat64Array()
+				for p in pts:
+					out.append(ring.ground_height(p.x, p.y))
+				results[i] = out
+		)
+		threads.append(thread)
+	for thread in threads:
+		thread.wait_to_finish()
+	for r in results:
+		assert_eq(r, expected)
+
+
+# The ring's queries before TASK-275q (git 1b02caa), on `corners`, as references.
+
+
+static func _old_tile(ring: RingSurface, c: Vector2i) -> float:
+	if ring._virtual.has(c):
+		return ring._virtual[c]
+	if not ring._grid.has_tile(c):
+		return 0.0
+	if ring._vertical.x != 0.0 and ring._grid.has_elevation_m(c):
+		return ring._grid.elevation_m(c) * ring._vertical.x + ring._vertical.y
+	return ring._grid.elevation(c)
+
+
+static func _old_dem(ring: RingSurface, x: float, z: float) -> float:
+	var corners := RingSurface.corners(x, z)
+	var total := 0.0
+	for k in 3:
+		total += _old_tile(ring, corners[k]) * float(corners[k + 3])
+	return total
+
+
+static func _old_ramp(ring: RingSurface, x: float, z: float) -> float:
+	var own := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
+	if not ring._grid.has_tile(own):
+		return 1.0
+	if not ring._border.has(own):
+		return 0.0
+	var corners := RingSurface.corners(x, z)
+	var off := 0.0
+	for k in range(1, 3):
+		if not ring._grid.has_tile(corners[k]):
+			off = maxf(off, corners[k + 3])
+	var mine: float = corners[3]
+	return 1.0 if mine <= off else off / mine
+
+
+static func _old_blend(ring: RingSurface, x: float, z: float, h: float) -> float:
+	var r := _old_ramp(ring, x, z)
+	if r <= 0.0:
+		return h
+	if r >= 1.0:
+		return _old_dem(ring, x, z)
+	return lerpf(h, _old_dem(ring, x, z), TerrainSurface._smoothstep(r))
+
+
+static func _old_base(ring: RingSurface, own: TerrainSurface, x: float, z: float) -> float:
+	var r := _old_ramp(ring, x, z)
+	if r >= 1.0:
+		return _old_dem(ring, x, z)
+	if r <= 0.0:
+		return own.base_height_at(x, z)
+	return lerpf(own.base_height_at(x, z), _old_dem(ring, x, z), TerrainSurface._smoothstep(r))
+
+
+## TASK-275q: the triangle found from a point's angle is the first one `corners` accepts, also on
+## and beside the triangles' sides and around the centre.
+func test_the_triangle_from_the_angle_is_the_one_corners_picks() -> void:
+	var pts := PackedVector2Array()
+	for k in 720:
+		var angle := TAU * k / 720.0
+		for r: float in [0.0, 1e-9, 1e-4, 2e-3, 0.3, 0.8, 0.99]:
+			pts.append(Vector2(cos(angle), sin(angle)) * r)
+	for k in 6:
+		var o := k * 5
+		var a := Vector2(RingSurface._wedges[o], RingSurface._wedges[o + 1])
+		var side := a.orthogonal().normalized()
+		for e: float in [-1e-6, -1e-9, 0.0, 1e-9, 1e-6, 1e-4]:
+			for r: float in [0.01, 0.5]:
+				pts.append(a.normalized() * r + side * e)
+	for p in pts:
+		var corners := RingSurface.corners(p.x, p.y)
+		var c: Vector2i = corners[0]
+		var w := Hex.to_world(c, Hex.SIZE)
+		var k := RingSurface._wedge(Vector2(p.x - w.x, p.y - w.z))
+		assert_eq(c + Hex.DIRECTIONS[k], corners[1], "triangle at %s" % p)
+		assert_eq(c + Hex.DIRECTIONS[(k + 1) % 6], corners[2], "triangle at %s" % p)
