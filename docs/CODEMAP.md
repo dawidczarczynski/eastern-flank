@@ -309,6 +309,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RoadFurnitureRuns` – The roads of a grid as the furniture planner reads them (TASK-218a). (`road_furniture_runs.gd`)
 - `RoadFurnitureTexture` – The stretches of one chunk and kind as the float texture road_furniture.gdshader reads (`road_furniture_texture.gd`)
 - `RoadJunctions` – Junction rules of the real roads (TASK-202 follow-up): how the ribbons of the roads that… (`road_junctions.gd`)
+- `RoadPatchMesh` – The mesh of the junction patches of the real roads (RoadJunctions; split from RoadRibbons, (`road_patch_mesh.gd`)
 - `RoadRibbonChunks` – The real-road ribbon (RoadRibbons) planned per cell of a regular grid (TASK-275b): the un… (`road_ribbon_chunks.gd`)
 - `RoadRibbonField` – The real-road ribbon as a ChunkLayer "road_ribbons" (TASK-275b): instead of one `Roads` m… (`road_ribbon_field.gd`)
 - `RoadRibbons` – Roads drawn from their real OSM polylines (TASK-202, presentation half), the road twin of… (`road_ribbons.gd`)

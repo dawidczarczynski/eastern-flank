@@ -112,12 +112,33 @@ static func tile_sites(
 	coord: Vector2i, entry: Array, net: WaterNetwork, mpu: float, found: Array[Dictionary]
 ) -> void:
 	var pairs: PackedVector2Array = entry[0]
+	if pairs.is_empty():
+		return
+	# TASK-275i: the water segments near the tile's roads, once (the cells of the roads' box, grown
+	# a metre more than a road segment's, hold the cells of every road segment's query): none, no
+	# crossing; a road segment whose query box meets none of their boxes (grown a metre) crosses
+	# none, so its own query is skipped. The same crossings in the same order.
+	var near := net.segments_in(_pairs_box(pairs, mpu).grow(31.0))
+	if near.is_empty():
+		return
+	var water_boxes: Array[Rect2] = []
+	for k in range(0, near.size(), 2):
+		var points := net.reaches[near[k]].points
+		var s := near[k + 1]
+		water_boxes.append(Rect2(points[s], Vector2.ZERO).expand(points[s + 1]).grow(1.0))
 	for i in pairs.size() / 2:
 		var ra := pairs[2 * i]
 		var rb := pairs[2 * i + 1]
 		if ra == rb:
 			continue
 		var box := Rect2(ra * mpu, Vector2.ZERO).expand(rb * mpu).grow(30.0)
+		var close := false
+		for water_box in water_boxes:
+			if water_box.intersects(box, true):
+				close = true
+				break
+		if not close:
+			continue
 		var segments := net.segments_in(box)
 		for k in range(0, segments.size(), 2):
 			var reach := net.reaches[segments[k]]
@@ -147,3 +168,13 @@ static func tile_sites(
 					}
 				)
 			)
+
+
+## The box of the road segment ends `pairs` (world units) in metres.
+static func _pairs_box(pairs: PackedVector2Array, mpu: float) -> Rect2:
+	var lo := pairs[0]
+	var hi := pairs[0]
+	for p in pairs:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	return Rect2(lo * mpu, Vector2.ZERO).expand(hi * mpu)

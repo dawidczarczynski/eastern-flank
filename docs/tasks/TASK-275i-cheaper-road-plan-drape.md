@@ -1,6 +1,6 @@
 # TASK-275i: Terrain load time – a cheaper road ribbon plan and drape per km
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: presentation (`RoadRibbonChunks`, `RoadRibbons`, `RoadJunctions`, `LatticeDrape`, `RoadRibbonField`)
 - **Depends on**: TASK-275q (a cheaper exact `ground_height`; the drape is 82–89 % that query, see the 2026-12-21 notes), TASK-275b (done); soft: TASK-275h, TASK-275m (done; their numbers are the base)
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering" (bullet "Roads and rivers"); Implementation notes of TASK-275b, TASK-275h (ring times)
@@ -149,3 +149,119 @@ of the ring** – below the 20 % stop line, and the 40 % / 70 %-of-bound gate is
 **Tool change kept (uncommitted)**: `SCREENSHOT_ROAD_RING=<ms>` (a value above 1) sets the ring
 wait's cap in `tools/screenshot.gd`; `tools/load_time.sh` passes it through (default 1 = 180 s as
 before). No game code changed, no test added; `tools/check.sh` green (4 154 tests, 0 failed).
+
+### 2026-12-21: implemented on top of TASK-275q – absolute ring targets met at all three hexes; ~49 % of the in-layer bound (70 % not reached)
+
+**Human decision (2026-12-21)**: "Accept, mark done" – the met absolute ring targets are the gate;
+the ">= 70 % of the measured bound" clause is waived. The options for more (below) stay as notes.
+
+**Result**: ring done -28 % / -25 % / -24 % against the same-day base; every absolute target is met
+(47:45 45.0 s <= 48.6, town 27.4 s <= 28.0, Vilnius 98.5 s <= 107). The ">= 70 % of the measured
+bound" clause is **not** met: ~49 % of the bound this task's layers own (plan + mesh + bridge
+sites), ~32 % of the full bound that also removes the exact drape (core `ground_height`, unchanged
+by design). Output is bit-identical (hashes below). Start radius done at 0 ms in every run;
+scene built is not slower (23.72 / 16.94 / 37.29 s against 24.03 / 17.18 / 40.51 s).
+
+**Ring done after streaming began** (Windows Godot, RX 580 / i5-2500K, `tools/load_time.sh --runs=3`,
+`SCREENSHOT_ROAD_RING=600000`, ms, median of 3; logs `.screenshots/load_time/275i2_*`):
+
+| | 47:45 | town | Vilnius 64:17 |
+|---|---|---|---|
+| base c0d9a8b (same day) | 62 371 (62 093 / 62 471 / 62 371) | 36 664 | 130 240 (135 977 / 129 440 / 130 240) |
+| v1: junction memo, strip/patch inline, ownership inline | 50 270 | 30 150 | 107 540 |
+| v2: + lazy sections with quads, strip-style cache, `RoadPatchMesh` | 49 770 (48 800 / 51 800 / 49 770) | 29 740 | 107 320 |
+| **v3 (final)**: + bridge tile pre-filter | **44 993** (45 016 / 44 993 / 44 955) | **27 408** (27 408 / 27 463 / 27 361) | **98 465** (98 618 / 98 465 / 98 374) |
+| target | <= 48 600 | <= 28 000 | <= 107 000 |
+| bound A (v3, drape skipped: flat heights) | 28 563 | 18 639 | 56 196 |
+| bound B (v3, plan + drape + mesh skipped: `_road_part` returns null) | 11 013 | 8 762 | 22 894 |
+| drape share (v3 - A, unchanged) | 16.4 s | 8.8 s | 42.3 s |
+| in-layer bound (base - B - drape share) | 34.9 s | 19.1 s | 65.1 s |
+| saved / in-layer bound | 17.4 s = **50 %** | 9.3 s = **48 %** | 31.8 s = **49 %** |
+| saved / full bound (base - B) | 34 % | 33 % | 30 % |
+
+Bound switches were throwaway edits in `RoadRibbonField._road_part` (never committed); each run's
+mirror copy was checked with `cmp`, the file restored afterwards and `git diff` was clean. Bound B
+already includes the cheaper bridge site search, so the bridge saving (~3 s headless at 47:45)
+counts in "saved" and in the in-layer bound.
+
+**Per stage** (headless Linux, serial, every chunk part of the cut; ms/km of drawn road, before = c0d9a8b):
+
+| stage | 47:45 before → after | town before → after | Vilnius before → after |
+|---|---|---|---|
+| junctions (`build_near` incl. patch building) | 5.1 → 3.3 | 5.0 → 3.0 | 6.6 → 4.5 |
+| strips incl. ownership | 9.5 → 5.6 | 8.6 → 5.2 | 10.7 → 6.4 |
+| · ownership | 2.1 → 1.4 | 2.1 → 1.4 | 2.6 → 1.7 |
+| patches | 4.3 → 2.2 | 4.1 → 2.1 | 5.5 → 2.8 |
+| end nodes / claims / runs_in + select | 0.7 → 0.7 | 0.6 → 0.6 | 0.8 → 1.0 |
+| **plan total** | 19.5 → 11.8 (27.7 → 16.8 s) | 18.4 → 10.8 | 23.6 → 14.7 |
+| drape (unchanged code) | 11.9 → 12.0 | 10.2 → 10.2 | 17.8 → 17.8 |
+| all parts | 33.3 → 25.8 | 30.4 → 22.9 | 43.4 → 34.8 |
+| bridge site search, all 88 chunks (s) | 4.38 → 1.13 | 2.30 → 0.82 | 9.6 → 2.8 |
+
+**What changed** (all presentation, planners stay Node-free):
+- `RoadJunctions.Memo` (road_junctions.gd): a junction node built for one chunk part is shared
+  with the other parts that need it (two generations, 8 192 entries each, mutex). Only nodes whose key
+  lies `MEMO_INSET_M` (0.1 m, one node-key step) inside the part's node rect are shared: a node on
+  the rect edge can have partial arms, and sharing it changed the town hash at chunk (6,3,0). Merging
+  is in key order, so the result does not depend on the build order. Also: `_chain` hoists its
+  lookups, and `_Patch.push_points` uses bulk slices.
+- `RoadRibbons._append_strip`: the sections (tangent, mitre, along, grass, fade) are computed only
+  for kept sections. Positions and quads are written inline with the same winding as `_triangle`
+  (kept as the documented reference), and the per-run custom1 / lift blocks are appended in bulk.
+  `_keep` inlines the span test. `StripStyles` caches a run's strip numbers across parts.
+- `RoadPatchMesh` (new file, split out of road_ribbons.gd for the 1 000-line lint limit): the
+  junction patch fan and band are written inline with bulk custom0 / dir / lift arrays.
+- `RoadRibbonChunks`: ownership inlines `Claims.owner` and `_cell_of`. `Claims.nearest` keeps the
+  `_closer` tie rule.
+- `WaterBridges.tile_sites` (**deviation**: a file outside the task's listed layers, but it is the
+  per-chunk bridge site search inside bound B's floor): one `segments_in` query per tile over the
+  box of all its road pairs. The tile returns early with no water, and a pair whose box meets no
+  water segment box is skipped without its own query. The sites are hash-equal at all three hexes.
+
+**Identity** (the drape is untouched, so the exact-drape criterion holds trivially; lattice_drape.gd
+equals HEAD): plan arrays + drape over every part, HEAD = new, at 47:45
+`ed86ce4f29417f5fed342fa855b5fc7f`, town `d1e18f229bf44bfeabe3d87380809d4e`, Vilnius
+`70c7a056366451bf1de094bba2387b45`. Bridge sites: 47:45 `e976163d…`, town `284cf1d9…`, Vilnius
+`f6c6b1d4…`, the same before and after. `tools/readme_screenshot.sh` was re-rendered and looks
+like before. No pixel diff tool is available, and the committed image predates TASK-275q, so the
+road-mesh hashes above are the evidence. The image was not replaced.
+
+**Identity evidence by hex**: 47:45 is covered by tests (real cells without and with bridge sites,
+below). Town and Vilnius identity is **offline evidence only**: the HEAD = new hashes listed above
+come from the one-off profile script, not from a committed test.
+
+**Review fixes**: `Claims.owner` was removed, and the ownership loop moved into `Claims.keep_mask`,
+so no `Claims` private member is read from outside; the hashes are unchanged.
+
+**Tests**: `tests/unit/test_road_ribbon_plan_identity.gd` (10 tests). The 10th test checks eight
+neighbouring real 47:45 cells with the real water's bridge sites (`BridgeSiteLookup.of_water`, 19
+sites, one planner, so the memo is shared across real cells) against a c0d9a8b golden. Goldens were recorded from the
+c0d9a8b code:
+- the fixture street grid's cell plans, whole mesh, junction table and `build_near`;
+- four real 47:45 chunk parts;
+- memo cold / warm / reverse order;
+- the pool at 1 and 4 threads (planner off the main thread);
+- an edge node is not shared;
+- memo generations;
+- every road tile's bridge crossings against the old per-segment search.
+
+The TASK-275b identity and TASK-275h bridge tests stay green.
+
+**Tried and reverted** (no gain or not bit-identical):
+- a dense-grid drape and a last-key cache in `LatticeDrape`;
+- a serial single-pass drape;
+- pixel classification and a distance filter in `Claims`;
+- skipping arm collection for memo hits;
+- wet-cell buckets for bridge sites.
+
+**Options to reach 70 % of the bound** (not done):
+1. The remaining plan is GDScript per-vertex work (~11-15 ms/km). Further gains need native code (a
+   GDExtension for strip / patch emission) or fewer vertices (a look change, out of scope).
+2. ~7.5-10 s of every ring is the own_batch lane waiting while the camera is still and the shared
+   lane has work (TASK-275n). Letting the road ring run during that wait is a ChunkManager change,
+   not a plan cost.
+3. Accept the absolute targets as the gate (met) – human decision.
+
+**Check**: `tools/check.sh --full` green (4 224 tests, 0 failed). The memo cold / warm / order test
+takes over 8 s and is now on the slow list (it runs with `--full`). `tests/shard_weights.json` /
+`tests/slow_tests.txt` / `docs/CODEMAP.md` were updated by the run.

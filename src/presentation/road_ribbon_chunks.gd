@@ -51,6 +51,10 @@ var _boxes: Array[Rect2] = []
 var _buckets := {}
 ## Vector2i length cell -> metres of course whose segment midpoint lies in it.
 var _length := {}
+## The junctions the cells built (TASK-275i: neighbouring cells share most of theirs).
+var _memo := RoadJunctions.Memo.new()
+## The runs' strip numbers (TASK-275i: a run crosses many cells).
+var _strip_styles := RoadRibbons.StripStyles.new()
 
 
 ## The index of `grid`'s real roads; `bridge_sites` as RoadRibbons.mesh (bridge runs are cut
@@ -157,7 +161,7 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 	var near := runs_in(count_rect)
 	if near.is_empty():
 		return out.to_dictionary()
-	var joins := RoadJunctions.build_near(_courses, _info, near, count_rect, node_rect)
+	var joins := RoadJunctions.build_near(_courses, _info, near, count_rect, node_rect, _memo)
 	var strip_rect := rect.grow(STRIP_MARGIN_M)
 	var positions := PackedInt32Array()
 	for run in near:
@@ -172,14 +176,15 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 	var owner := RoadRibbons.Owner.new(
 		func(centres: PackedVector2Array) -> PackedByteArray:
 			return _owned(centres, claims, [origin, size, cell]),
-		strip_rect
+		strip_rect,
+		_strip_styles
 	)
 	for run in strips:
 		var circles := _circles_of(run)
 		RoadRibbons.append_run(out, _roads, run, _courses[run], nodes, circles, joins, _mpu, owner)
 	for patch: Dictionary in joins["patches"]:
 		if _cell_of(patch["node"], origin, size) == cell:
-			RoadRibbons.append_patch(out, patch, _mpu)
+			RoadPatchMesh.append(out, patch, _mpu)
 	return out.to_dictionary()
 
 
@@ -218,20 +223,9 @@ func _cell_of(p: Vector2, origin: Vector2, size: float) -> Vector2i:
 
 
 ## Per interval between the sections `centres` (metres): 1 when the cell `grid` ([origin, size,
-## cell]) draws it: the cell of the nearest junction node within OWN_RADIUS_M of its midpoint, else
-## of its midpoint.
+## cell]) draws it (`Claims.keep_mask`).
 func _owned(centres: PackedVector2Array, claims: Claims, grid: Array) -> PackedByteArray:
-	var origin: Vector2 = grid[0]
-	var size: float = grid[1]
-	var cell: Vector2i = grid[2]
-	var keep := PackedByteArray()
-	keep.resize(maxi(centres.size() - 1, 0))
-	for s in keep.size():
-		var mid := (centres[s] + centres[s + 1]) * 0.5
-		var at := claims.owner(mid)
-		if at.x != INF:
-			keep[s] = 1 if _cell_of(at, origin, size) == cell else 0
-	return keep
+	return claims.keep_mask(centres, grid[0], grid[1], grid[2], _mpu)
 
 
 ## The junction nodes that claim the intervals near them (OWN_RADIUS_M), rasterised over the
@@ -270,30 +264,53 @@ class Claims:
 						_lists.append(PackedVector2Array())
 					_lists[_pixels[i]].append(node)
 
-	## The point whose cell draws the interval with midpoint `mid`: the nearest node within
-	## OWN_RADIUS_M (ties: lower x, then z), else `mid`; Vector2.INF when `mid` is outside the area.
-	func owner(mid: Vector2) -> Vector2:
-		var f := (mid - _area.position) / PIXEL_M
-		var x := floori(f.x)
-		var y := floori(f.y)
-		if x < 0 or y < 0 or x >= _width or y >= _height:
-			return Vector2.INF
-		var list := _pixels[y * _width + x]
-		if list < 0:
-			return mid
+	## Per interval between the sections `centres` (metres): 1 when the cell `cell` of the grid
+	## (`origin`, `size`, units; `mpu` metres per unit) draws it: the cell of the nearest node within
+	## OWN_RADIUS_M of its midpoint (ties: lower x, then z), else of its midpoint; 0 when the
+	## midpoint is outside the area. One loop, no call per interval (TASK-275i).
+	func keep_mask(
+		centres: PackedVector2Array, origin: Vector2, size: float, cell: Vector2i, mpu: float
+	) -> PackedByteArray:
+		var keep := PackedByteArray()
+		keep.resize(maxi(centres.size() - 1, 0))
+		var corner := _area.position
+		for s in keep.size():
+			var mid := (centres[s] + centres[s + 1]) * 0.5
+			var f := (mid - corner) / PIXEL_M
+			var x := floori(f.x)
+			var y := floori(f.y)
+			if x < 0 or y < 0 or x >= _width or y >= _height:
+				keep[s] = 0
+				continue
+			var list := _pixels[y * _width + x]
+			var at := mid if list < 0 else _nearest(list, mid)
+			var c := at / mpu
+			keep[s] = (
+				1
+				if (
+					floori((c.x - origin.x) / size) == cell.x
+					and floori((c.y - origin.y) / size) == cell.y
+				)
+				else 0
+			)
+		return keep
+
+	## The nearest node of node list `list` within OWN_RADIUS_M of `mid` (ties: lower x, then
+	## z), else `mid`.
+	func _nearest(list: int, mid: Vector2) -> Vector2:
 		var reach := RoadRibbonChunks.OWN_RADIUS_M * RoadRibbonChunks.OWN_RADIUS_M
 		var best := Vector2.INF
 		var best_d := INF
 		for node in _lists[list]:
 			var d := mid.distance_squared_to(node)
-			if d <= reach and RoadRibbonChunks._closer(d, node, best_d, best):
+			# Nearer, or as near with the lower x, then z.
+			if (
+				d <= reach
+				and (
+					d < best_d
+					or (d == best_d and (node.x < best.x or (node.x == best.x and node.y < best.y)))
+				)
+			):
 				best_d = d
 				best = node
 		return best if best_d < INF else mid
-
-
-## Whether a node at squared distance `d` beats the best so far (ties: the lower x, then z).
-static func _closer(d: float, node: Vector2, best_d: float, best: Vector2) -> bool:
-	if d != best_d:
-		return d < best_d
-	return node.x < best.x or (node.x == best.x and node.y < best.y)

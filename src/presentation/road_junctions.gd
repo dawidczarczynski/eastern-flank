@@ -52,6 +52,9 @@ const NODE_BLOCK := 512
 ## whole-cut one: a junction farther along an arm than MAX_CUT_M / ROOM_SHARE leaves the cut at
 ## MAX_CUT_M (plus a margin for the node key rounding).
 const COUNT_REACH_M := MAX_CUT_M / ROOM_SHARE + 4.0
+## The vertices of one node key lie within 0.5 / RoadCurves.NODE_KEY_SCALE (per axis) of the key's
+## point; a node this far (metres) inside `build_near`'s node rectangle has all of them inside.
+const MEMO_INSET_M := 1.0 / RoadCurves.NODE_KEY_SCALE
 
 
 ## `courses`: RoadCurves courses (metres), `info`: per run arrays "half" (carriageway half width m),
@@ -93,12 +96,15 @@ static func build(
 ## along its arms up to MAX_CUT_M / ROOM_SHARE metres away (a farther one leaves the cut at
 ## MAX_CUT_M), so with `count_rect` = `node_rect` grown by COUNT_REACH_M every junction of
 ## `node_rect` is the whole-cut one (its cuts, tangents and patches, in the same order).
+## `memo` (TASK-275i): the junctions built before (by any chunk, any thread) are taken from it and
+## the new ones stored – each is the whole-cut junction, so the result is the same with or without.
 static func build_near(
 	courses: Array[PackedVector2Array],
 	info: Dictionary,
 	runs: PackedInt32Array,
 	count_rect: Rect2,
-	node_rect: Rect2
+	node_rect: Rect2,
+	memo: Memo = null
 ) -> Dictionary:
 	var skip: PackedByteArray = info["skip"]
 	var counts := {}
@@ -119,7 +125,84 @@ static func build_near(
 		if skip[run] != 0 or course.size() < 2:
 			continue
 		_collect_arms(course, run, counts, nodes, node_rect)
+	if memo != null:
+		return _remembered(nodes, info, memo, node_rect)
 	return _built(nodes, info, false)
+
+
+## `_built` without threads, each junction taken from `memo` or built and stored there: the same
+## cuts (per run in node order), tangents and patches (node order). Only a node whose key lies
+## MEMO_INSET_M inside `node_rect` is looked up or stored: every vertex of its key is then in
+## the rectangle, so it has all its arms (a node on the rectangle's edge may have only the arms of
+## the vertices inside: built as before, never shared).
+static func _remembered(
+	nodes: Dictionary, info: Dictionary, memo: Memo, node_rect: Rect2
+) -> Dictionary:
+	var keys := nodes.keys()
+	keys.sort()
+	var inner := node_rect.grow(-MEMO_INSET_M)
+	var cuts := {}
+	var tangents := {}
+	var patches: Array[Dictionary] = []
+	for key: Vector2i in keys:
+		var shared := inner.has_point(Vector2(key) / RoadCurves.NODE_KEY_SCALE)
+		var built: Array = memo.lookup(key) if shared else []
+		if built.is_empty():
+			var node_cuts := {}
+			var node_tangents := {}
+			var node_patches: Array[Dictionary] = []
+			_junction(nodes[key], info, node_cuts, node_tangents, node_patches)
+			built = [node_cuts, node_tangents, node_patches]
+			if shared:
+				memo.store(key, built)
+		var node_cuts: Dictionary = built[0]
+		for run: int in node_cuts:
+			(cuts.get_or_add(run, []) as Array).append_array(node_cuts[run])
+		tangents.merge(built[1])
+		patches.append_array(built[2])
+	return {"cuts": cuts, "tangents": tangents, "patches": patches}
+
+
+## The junctions built so far, by node key (TASK-275i: the road ribbon chunks build the junctions
+## within a margin of their cell, so neighbouring chunks and parts share most of them). Thread-safe;
+## the entries are read only. Two generations of up to GENERATION nodes: a lookup in the older
+## one moves the node to the newer one, and a full newer generation replaces the older one, so
+## the memory stays bounded while the ring is planned outwards. What is kept changes only the
+## time, never a result.
+class Memo:
+	extends RefCounted
+	const GENERATION := 8192
+	## Lookups and hits (statistics, tests).
+	var lookups := 0
+	var hits := 0
+	var _mutex := Mutex.new()
+	var _new := {}
+	var _old := {}
+
+	## [cuts, tangents, patches] of the node `key` as `_junction` writes them, or [] when not kept.
+	func lookup(key: Vector2i) -> Array:
+		_mutex.lock()
+		lookups += 1
+		var found: Array = _new.get(key, [])
+		if found.is_empty():
+			found = _old.get(key, [])
+			if not found.is_empty():
+				_put(key, found)
+		if not found.is_empty():
+			hits += 1
+		_mutex.unlock()
+		return found
+
+	func store(key: Vector2i, built: Array) -> void:
+		_mutex.lock()
+		_put(key, built)
+		_mutex.unlock()
+
+	func _put(key: Vector2i, built: Array) -> void:
+		if _new.size() >= GENERATION:
+			_old = _new
+			_new = {}
+		_new[key] = built
 
 
 ## The junctions of `nodes` (key -> arms) in key order (`threads`: in blocks on the pool).
@@ -411,6 +494,27 @@ class _Patch:
 	var surface := 0
 	var rank := 0
 
+	## Boundary points `pts[from..stop)` with their `halves` as across and half, no trim; with
+	## `last_on_through` the last one's across is 0 (as one `_push` each, TASK-275i).
+	func push_points(
+		pts: PackedVector2Array,
+		halves: PackedFloat32Array,
+		from: int,
+		stop: int,
+		last_on_through: bool
+	) -> void:
+		if stop <= from:
+			return
+		points.append_array(pts.slice(from, stop))
+		across.append_array(halves.slice(from, stop))
+		if last_on_through:
+			across[across.size() - 1] = 0.0
+		half.append_array(halves.slice(from, stop))
+		var zeros := PackedByteArray()
+		zeros.resize(stop - from)
+		zeros.fill(0)
+		trim.append_array(zeros)
+
 	## `node`: the junction's OSM node (its owner among the road ribbon chunks, TASK-275b).
 	func to_dictionary(node: Vector2) -> Dictionary:
 		return {
@@ -442,18 +546,28 @@ static func _push(patch: _Patch, p: Vector2, across: float, half: float, trim: b
 ## A verge chain from arm `i`'s side to arm `j`'s along `points` (verge and half go over from one
 ## arm's to the other's along the chain).
 static func _chain(points: PackedVector2Array, i: Dictionary, j: Dictionary) -> Dictionary:
+	var count := points.size()
 	var halves := PackedFloat32Array()
+	halves.resize(count)
 	var verges := PackedFloat32Array()
+	verges.resize(count)
+	var hi: float = i["h"]
+	var hj: float = j["h"]
+	var vi: float = i["v"]
+	var vj: float = j["v"]
+	var steps := PackedFloat64Array()
+	steps.resize(count)
 	var total := 0.0
-	for k in range(1, points.size()):
-		total += points[k - 1].distance_to(points[k])
+	for k in range(1, count):
+		steps[k] = points[k - 1].distance_to(points[k])
+		total += steps[k]
 	var run := 0.0
-	for k in points.size():
+	for k in count:
 		if k > 0:
-			run += points[k - 1].distance_to(points[k])
+			run += steps[k]
 		var f := run / total if total > 0.0 else 0.5
-		halves.append(lerpf(i["h"], j["h"], f))
-		verges.append(lerpf(i["v"], j["v"], f))
+		halves[k] = lerpf(hi, hj, f)
+		verges[k] = lerpf(vi, vj, f)
 	return {"points": points, "half": halves, "verge": verges}
 
 
@@ -500,9 +614,7 @@ static func _pad(arms: Array, centre: Vector2, top: int, cuts: Dictionary) -> _P
 		var chain_data := _chain(_dedup(chain), arm, next)
 		patch.chains.append(chain_data)
 		var pts: PackedVector2Array = chain_data["points"]
-		var halves: PackedFloat32Array = chain_data["half"]
-		for k in pts.size() - 1:
-			_push(patch, pts[k], halves[k], halves[k], false)
+		patch.push_points(pts, chain_data["half"], 0, pts.size() - 1, false)
 	return patch
 
 
@@ -578,16 +690,19 @@ static func _mouth(
 ## next arm's cut corner), or with `tail` all of them, the last on the through edge (across 0).
 static func _push_chain(patch: _Patch, chain: Dictionary, from: int, tail: bool) -> void:
 	var pts: PackedVector2Array = chain["points"]
-	var halves: PackedFloat32Array = chain["half"]
 	var stop := pts.size() if tail else pts.size() - 1
-	for k in range(from, stop):
-		var on_through := tail and k == pts.size() - 1
-		_push(patch, pts[k], 0.0 if on_through else halves[k], halves[k], false)
+	patch.push_points(pts, chain["half"], from, stop, tail)
 
 
 static func _dedup(points: PackedVector2Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for p in points:
-		if out.is_empty() or out[out.size() - 1].distance_to(p) > 0.01:
+	if points.is_empty():
+		return out
+	var last := points[0]
+	out.append(last)
+	for k in range(1, points.size()):
+		var p := points[k]
+		if last.distance_to(p) > 0.01:
 			out.append(p)
+			last = p
 	return out
