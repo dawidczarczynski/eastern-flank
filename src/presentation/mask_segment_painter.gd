@@ -14,9 +14,10 @@ extends RefCounted
 ## `paint` paints on the CPU with the reference rule (same bytes) and `used_gpu` stays false:
 ## silently when available() never started the GPU thread (headless tests run this batched path),
 ## with a warning naming the cause when a started GPU pass fails.
-## The passes run on one local RenderingDevice owned by one GPU thread for the whole session
-## (started by available(), stopped when the scene tree goes away): its shaders and pipelines are
-## made once, never a device made or freed during a load, and it never touches the frame's device.
+## The passes run on one local RenderingDevice owned by one GPU thread for one map build (started
+## by available(), freed by release() once the build's masks are made – TASK-275p – or when the
+## scene tree goes away): its shaders and pipelines are made once per build, never a device per
+## pass, and it never touches the frame's device.
 ## A pass waits for its one readback (load time only). Every request gets its answer (a result,
 ## empty on a failure, or empty when the thread stops), so a caller never waits for a gone thread.
 
@@ -110,6 +111,23 @@ static func _start_thread() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and tree.root != null and not tree.root.tree_exiting.is_connected(_stop_thread):
 		tree.root.tree_exiting.connect(_stop_thread, CONNECT_ONE_SHOT)
+
+
+## Frees the GPU mask device once the map build no longer paints (TASK-275p): stops the thread
+## (requests queued before are answered, later passes paint on the CPU with the same bytes), so no
+## second device stays alive while the battle plays. The next load's available() starts a new one.
+## Main thread.
+static func release() -> void:
+	var had := _gpu_started()
+	var start := Time.get_ticks_usec()
+	_stop_thread()
+	if had and OS.get_environment("MASK_GPU_VERIFY") == "1":
+		print(
+			(
+				"Mask GPU device released: thread joined, device freed in %.1f ms"
+				% ((Time.get_ticks_usec() - start) / 1000.0)
+			)
+		)
 
 
 ## Stops the GPU thread: requests queued before the quit are answered (passes still run, later

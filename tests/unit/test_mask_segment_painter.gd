@@ -291,3 +291,24 @@ func test_stopped_gpu_thread_never_blocks_a_pass() -> void:
 	assert_true(late.fail_reason != "", "with a reason")
 	var again := _segment_case(true)
 	assert_eq(again["painted"], made["expected"], "CPU after the stop")
+
+
+## TASK-275p: release() after the map build answers a pass queued before it (no hang), stops the
+## thread, and a pass after it paints on the CPU with the reference bytes (no warning path).
+func test_release_answers_queued_passes_and_later_ones_paint_on_the_cpu() -> void:
+	# In a GPU run the thread of an earlier test runs: release it first (the real device free).
+	MaskSegmentPainter.release()
+	var made := _segment_case(false)
+	MaskSegmentPainter._start_thread()
+	var queued := MaskSegmentPainter.new(Rect2(0, 0, 1, 1), 4.0, Vector2i(4, 4))
+	queued.add_segment(Vector2.ZERO, Vector2.ONE, 0.1, 255, 0.1, 0)
+	var request := {"painter": queued, "bytes": PackedByteArray(), "done": Semaphore.new()}
+	assert_true(MaskSegmentPainter._post(request), "queued before the release")
+	MaskSegmentPainter.release()
+	# Answered (a result, or empty with a reason): the semaphore was posted, so this returns.
+	(request["done"] as Semaphore).wait()
+	assert_true(request.has("result") or queued.fail_reason != "", "the queued pass got its answer")
+	assert_false(MaskSegmentPainter._gpu_started(), "the thread is stopped")
+	MaskSegmentPainter.release()  # a second release is a no-op
+	var after := _segment_case(true)
+	assert_eq(after["painted"], made["expected"], "CPU bytes after the release")

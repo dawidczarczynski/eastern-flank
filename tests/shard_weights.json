@@ -48,8 +48,8 @@
 4
 ],
 "test_auto_resolve.gd": [
-9127,
-9127
+15146,
+15146
 ],
 "test_auto_resolve_conditions.gd": [
 29348,
@@ -328,8 +328,8 @@
 11737
 ],
 "test_crop_far_rules.gd": [
-2667,
-2667
+1281,
+1281
 ],
 "test_crop_look.gd": [
 1593,
@@ -344,8 +344,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-4137,
-4137
+13136,
+13136
 ],
 "test_crop_plant_rules.gd": [
 4962,
@@ -492,8 +492,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-18057,
-18057
+7876,
+7876
 ],
 "test_graphics_quality.gd": [
 22,
@@ -524,8 +524,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-41,
-41
+5551,
+5551
 ],
 "test_heavy_move.gd": [
 1,
@@ -612,8 +612,8 @@
 1397
 ],
 "test_launcher_pose.gd": [
-3570,
-3570
+80,
+80
 ],
 "test_leaf_texture.gd": [
 106,
@@ -732,8 +732,8 @@
 2772
 ],
 "test_model_merge.gd": [
-4259,
-4259
+1414,
+1414
 ],
 "test_model_size_floor.gd": [
 1,
@@ -744,8 +744,8 @@
 0
 ],
 "test_motion_fx.gd": [
-2325,
-2325
+41,
+41
 ],
 "test_move_animation.gd": [
 0,
@@ -1128,8 +1128,8 @@
 44
 ],
 "test_squad_carry.gd": [
-1068,
-1068
+31,
+31
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
@@ -1292,8 +1292,8 @@
 4324
 ],
 "test_staff_map_slide.gd": [
-11966,
-11966
+5747,
+5747
 ],
 "test_staff_map_start_view.gd": [
 6594,
@@ -1404,8 +1404,8 @@
 5
 ],
 "test_tank_models.gd": [
-1495,
-1495
+3655,
+3655
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1484,8 +1484,8 @@
 6844
 ],
 "test_turret_aim.gd": [
-1339,
-1339
+11,
+11
 ],
 "test_unit_catalog.gd": [
 1590,
@@ -1508,12 +1508,12 @@
 3974
 ],
 "test_unit_model_contract.gd": [
-11767,
-3211
+9823,
+1267
 ],
 "test_unit_models.gd": [
-793,
-793
+2061,
+2061
 ],
 "test_unit_popup.gd": [
 28,

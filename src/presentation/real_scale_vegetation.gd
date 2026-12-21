@@ -272,6 +272,11 @@ func build_forest(
 			true,
 			"Shrub masks"
 		)
+	# TASK-275p: every GPU mask pass of this build is answered by now: free the mask device (a
+	# second D3D12 device alive in play; a later pass, if any, paints the same bytes on the CPU).
+	if _shrub_base != null:
+		_shrub_base.wait()
+	MaskSegmentPainter.release()
 	var area := forest_rect if forest_rect.has_area() else rect
 	# The tree band (TASK-204): the mask over the band (null without the worker job: made here).
 	var area_stand: Image = made.get("band")
