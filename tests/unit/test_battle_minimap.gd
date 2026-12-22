@@ -170,6 +170,25 @@ func test_the_whole_amber_header_tab_hides_the_map() -> void:
 	assert_eq(_map._item_at(Vector2(_map.WIDTH - 4.0, 4.0)), &"", "the meta text is not a button")
 
 
+func test_clickable_parts_show_the_pointing_hand() -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = _map.hide_rect().get_center()
+	_map._gui_input(motion)
+	assert_eq(_map.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND, "header tab")
+	motion.position = _map._map_box().get_center()
+	_map._gui_input(motion)
+	assert_eq(_map.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND, "map")
+	motion.position = Vector2(BattleMinimap.WIDTH - 4.0, 4.0)
+	_map._gui_input(motion)
+	assert_eq(
+		_map.mouse_default_cursor_shape, Control.CURSOR_ARROW, "the meta text is not clickable"
+	)
+
+
+func test_handle_label_is_translated() -> void:
+	assert_eq(_map.handle_label(), tr("MAP").to_upper())
+
+
 func test_camera_feed_builds_a_four_corner_footprint() -> void:
 	_map.set_camera(_bounds.get_center(), 0.3, 12.0, 0.9, 40.0, 0.4, 1.6)
 	assert_eq(_map.footprint_world().size(), 4)
