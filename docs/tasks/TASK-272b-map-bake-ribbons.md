@@ -1,6 +1,6 @@
 # TASK-272b: Map bake at import (2/3) – road, river and rail ribbons, water surfaces, bridges and terrain drape baked
 
-- **Status**: idea
+- **Status**: done (dropped: map bake withdrawn 2026-12-17, ADR 0044)
 - **Layers**: tooling (importer bake), presentation (loading baked meshes)
 - **Depends on**: TASK-272a (soft: TASK-266, TASK-270)
 - **Sections**: ARCHITECTURE "Terrain rendering", "Chunked world"; ADR from TASK-272a; Implementation notes of TASK-266
@@ -45,3 +45,7 @@ None.
 **Withdrawn 2026-12-17 (human):** the map bake is not done – TASK-272a / ADR 0044 measured ~14.3 GB for the campaign area (paid Git LFS, ~2 h full rebake) for only −5 s on the Suwałki battle and −21 s on the town cut. Load-time savings come from the runtime build instead (TASK-275a). Kept as `idea` only as history; do not implement this spec.
 
 _Idea only._
+
+### Closed 2026-12-22 (human): dropped
+
+The map bake was withdrawn on 2026-12-17 (ADR 0044: not worth it). The runtime load was cut instead in the TASK-275 series (275a–275q, 275f) and TASK-278. Nothing implemented.
