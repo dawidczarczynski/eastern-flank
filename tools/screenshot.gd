@@ -7,6 +7,7 @@ extends SceneTree
 
 const ScreenshotOptions := preload("res://tools/screenshot_options.gd")
 const ScreenshotImage := preload("res://tools/screenshot_image.gd")
+const BorderSeam := preload("res://tools/border_seam.gd")
 const PerfProfile := preload("res://tools/perf_profile.gd")
 const TerrainMacroDebug := preload("res://tools/terrain_macro_debug.gd")
 const SCENE_PATH := "res://scenes/battle/battle.tscn"
@@ -556,6 +557,8 @@ func _grab_and_save(path: String) -> bool:
 	if error != OK:
 		_fail("could not save '%s' (%s)" % [path, error_string(error)], 1)
 		return false
+	if OS.get_environment("SCREENSHOT_BORDER") == "1":
+		_write_border(path, image.get_size())
 	print("Screenshot saved: ", path)
 	print(
 		(
@@ -567,6 +570,55 @@ func _grab_and_save(path: String) -> bool:
 
 
 ## A timing run (frame probe, breakdown or suite): the PNG is a by-product.
+## SCREENSHOT_BORDER=1 (TASK-228): next to every PNG writes `<name>.border.json`, the outer hex
+## edges
+## of the map projected with the render camera (image pixels, chained into loops, "o" = the unit
+## pixel direction of the outside); `tools/border_seam.sh --measure <png>` compares the luminance of
+## 32 px strips on both sides of it.
+func _write_border(path: String, image_size: Vector2i) -> void:
+	var camera := root.get_camera_3d()
+	var map: Object = _battle.get("_map_view")
+	var sim: Object = _battle.get("_sim")
+	if camera == null or map == null or sim == null:
+		printerr("SCREENSHOT_BORDER: no camera, map view or simulation")
+		return
+	var size := float(map.get("hex_size"))
+	var coords: Array[Vector2i] = []
+	coords.assign(sim.get("state").grid.coords())
+	var scale := Vector2(image_size) / Vector2(root.get_visible_rect().size)
+	var loops := BorderSeam.project_loops(
+		BorderSeam.boundary_loops(coords, size),
+		camera,
+		func(x: float, z: float) -> float: return float(map.call("visible_ground_height", x, z)),
+		scale
+	)
+	var out: Array = []
+	for loop: Array in loops:
+		var edges: Array = []
+		for e: Variant in loop:
+			if e == null:
+				edges.append(null)
+			else:
+				(
+					edges
+					. append(
+						{
+							"a": [(e["a"] as Vector2).x, (e["a"] as Vector2).y],
+							"b": [(e["b"] as Vector2).x, (e["b"] as Vector2).y],
+							"o": [(e["o"] as Vector2).x, (e["o"] as Vector2).y],
+						}
+					)
+				)
+		out.append(edges)
+	var json_path := path.get_basename() + ".border.json"
+	var file := FileAccess.open(json_path, FileAccess.WRITE)
+	if file == null:
+		printerr("SCREENSHOT_BORDER: could not write ", json_path)
+		return
+	file.store_string(JSON.stringify({"size": [image_size.x, image_size.y], "loops": out}))
+	print("Border saved: ", json_path)
+
+
 ## SCREENSHOT_PICK=<px>;<py>,... (TASK-245): prints the world point (x, z) under those pixels of the
 ## capture (the ray against the drawn ground), to turn a spot in a screenshot into an at: shot.
 func _print_picks() -> void:
