@@ -420,6 +420,38 @@ func test_shared_fit_memos_and_style_colours_change_nothing() -> void:
 		assert_eq([got["wall"], got["roof"]], [layered[0], layered[1]], "layered %d" % i)
 
 
+## TASK-278: the fit, its near vertices read as one batch into the memo, equals the fit read one
+## vertex at a time without a memo (TerrainNear.surface_height_at per point), plates included.
+func test_the_batched_fit_equals_the_one_by_one_reference() -> void:
+	var bset := _field.buildings()
+	var ground := _fresh_ground()
+	var near: TerrainNear = ground._near
+	assert_true(near != null, "the cut has near terrain")
+	var indices := Array(bset.in_tile(_tile_with(1, 40, 120), 1))
+	var plates := 0
+	for tile: Vector2i in bset.index[1]:
+		for i in bset.in_tile(tile, 1):
+			if ground.has_plate(i) and plates < 40:
+				indices.append(i)
+				plates += 1
+	assert_true(plates > 5, "%d plates" % plates)
+	var memo := {}
+	for i: int in indices:
+		var u := bset.units_per_m
+		var high := -INF
+		var low := INF
+		for p in bset.footprint_points(i):
+			var h := near.surface_height_at(p.x * u, p.y * u)
+			high = maxf(high, h)
+			low = minf(low, minf(h, ground.lattice_height(p.x * u, p.y * u)))
+		if ground.has_plate(i):
+			for p in bset.box_corners(i, BuildingGround.PLATE_GROW_M):
+				var h := near.surface_height_at(p.x * u, p.y * u)
+				low = minf(low, minf(h, ground.lattice_height(p.x * u, p.y * u)))
+		var expected := Vector2(high, low - BuildingGround.SKIRT_BELOW_M * u)
+		assert_eq(ground.fit(i, memo), expected, "fit of %d" % i)
+
+
 ## A LOD `lod` tile of the cut with `low`..`high` buildings, nearest to the town.
 func _tile_with(lod: int, low: int, high: int) -> Vector2i:
 	var bset := _field.buildings()

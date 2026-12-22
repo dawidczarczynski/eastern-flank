@@ -107,19 +107,27 @@ func fit(i: int, memo: Dictionary = {}) -> Vector2:
 	if known != null:
 		return known
 	var u := _set.units_per_m
+	var points := _set.footprint_points(i)
+	var plate := has_plate(i)
+	var corners := _set.box_corners(i, PLATE_GROW_M) if plate else PackedVector2Array()
+	var near := PackedFloat64Array()
+	if _near != null:
+		# The near surface at every point, its vertices read as one batch (TASK-278): the same
+		# heights as surface_height_memo one point at a time.
+		near = _near.surface_heights_memo(points + corners, u, memo)
 	var high := -INF
 	var low := INF
-	for p in _set.footprint_points(i):
-		var x := p.x * u
-		var z := p.y * u
-		var h := near_height(x, z, memo)
+	for k in points.size():
+		var x := points[k].x * u
+		var z := points[k].y * u
+		var h: float = near[k] if _near != null else _lattice_ground.call(x, z)
 		high = maxf(high, h)
 		low = minf(low, minf(h, _lattice_ground.call(x, z)))
-	if has_plate(i):
-		for p in _set.box_corners(i, PLATE_GROW_M):
-			var x := p.x * u
-			var z := p.y * u
-			low = minf(low, minf(near_height(x, z, memo), _lattice_ground.call(x, z)))
+	for k in corners.size():
+		var x := corners[k].x * u
+		var z := corners[k].y * u
+		var h: float = near[points.size() + k] if _near != null else _lattice_ground.call(x, z)
+		low = minf(low, minf(h, _lattice_ground.call(x, z)))
 	var result := Vector2(high, low - SKIRT_BELOW_M * u)
 	_fits_lock.lock()
 	_fits[i] = result

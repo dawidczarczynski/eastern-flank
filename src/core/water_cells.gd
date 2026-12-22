@@ -179,6 +179,43 @@ static func dry_raster(t: WaterTerrain, slack: float) -> PackedByteArray:
 	return cells
 
 
+## The carve raster of `t` (TASK-278), on the dry raster's cells: 1 where no reach segment's widest
+## half width plus `reach` (+ `slack`) meets the cell, so a carve fade up to `reach` lowers and
+## lifts nothing there (`WaterTerrain.drawn_height_at`), else 0. Up to ZONE_RUN consecutive
+## segments of a reach count as one capsule around their chord, grown as in `dry_raster` (a
+## superset of their capsules).
+static func carve_raster(t: WaterTerrain, reach: float, slack: float) -> PackedByteArray:
+	var dims := grid_dims(t.area, WaterTerrain.DRY_CELL_M)
+	var cells := PackedByteArray()
+	cells.resize(dims.x * dims.y)
+	cells.fill(1)
+	var seg := t._seg
+	var stride := WaterTerrain.STRIDE
+	var end := WaterTerrain._END
+	var count := seg.size() / stride
+	var s := 0
+	while s < count:
+		var a := Vector2(seg[s * stride], seg[s * stride + 1])
+		var last := s
+		while (
+			last + 1 < count
+			and last - s + 1 < ZONE_RUN
+			and seg[(last + 1) * stride] == seg[last * stride + 2]
+			and seg[(last + 1) * stride + 1] == seg[last * stride + 3]
+		):
+			last += 1
+		var b := Vector2(seg[last * stride + 2], seg[last * stride + 3])
+		var hw := 0.0
+		var off := 0.0
+		for k in range(s, last + 1):
+			hw = maxf(hw, maxf(seg[k * stride + 5], seg[k * stride + 5 + end]))
+			var v := Vector2(seg[k * stride + 2], seg[k * stride + 3])
+			off = maxf(off, a.lerp(b, WaterGeom.project(v, a, b)).distance_to(v))
+		_fill_capsule(cells, a, b, hw + off + reach + slack, t.area.position, dims, 0)
+		s = last + 1
+	return cells
+
+
 ## Sets the cells of the raster (DRY_CELL_M, `dims`, from `origin`) that the capsule of radius `r`
 ## around `a`-`b` meets to `value`.
 static func _fill_capsule(

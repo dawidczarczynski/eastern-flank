@@ -46,6 +46,37 @@ func drawn_height_at(x: float, z: float, step: float) -> float:
 	return base_height_at(x, z)
 
 
+## `drawn_height_at(xs[k], zs[k], step)` at every point, bit for bit, in one call (TASK-278): the
+## points on the map are one WaterTerrain.drawn_heights batch. A point's value does not depend on
+## the others. Pure, thread-safe.
+func drawn_heights_at(
+	xs: PackedFloat64Array, zs: PackedFloat64Array, step: float
+) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(xs.size())
+	if water == null:
+		for k in xs.size():
+			out[k] = drawn_height_at(xs[k], zs[k], step)
+		return out
+	var wx := PackedFloat64Array()
+	var wz := PackedFloat64Array()
+	var at := PackedInt32Array()
+	var tiles: Array[Vector2i] = []
+	for k in xs.size():
+		var c := Hex.from_world(Vector3(xs[k], 0.0, zs[k]), Hex.SIZE)
+		if _grid.has_tile(c):
+			wx.append(xs[k])
+			wz.append(zs[k])
+			at.append(k)
+			tiles.append(c)
+		else:
+			out[k] = _off_map_height(c, xs[k], zs[k])
+	var heights := water.drawn_heights(wx, wz, step)
+	for m in at.size():
+		out[at[m]] = _water_height(tiles[m], wx[m], wz[m], heights[m])
+	return out
+
+
 ## Share 0..1 of wet shore at (x, z) (WaterTerrain.shore_at); 0 without real water.
 func shore_at(x: float, z: float) -> float:
 	if water == null or not _on_map(x, z):

@@ -375,3 +375,74 @@ func test_a_near_chunk_built_in_play_morphs_from_the_fine_ground() -> void:
 			assert_true(absf(uvs[on_edge[s]].x - ys[s]) < 1e-6)
 	terrain.fades.advance(1.0)
 	assert_false(terrain.fades.is_fading(node))
+
+
+## TASK-278: `raw_heights` equals one `raw_height` per vertex (inside, on the lattice's border and
+## its corners, clamped beyond it), in any order and batch size.
+func test_raw_heights_equal_single_calls_in_any_order() -> void:
+	var near := _near()
+	var last := near._lattice.cells * TerrainNear.SUBDIVISION
+	var gis := PackedInt32Array()
+	var gjs := PackedInt32Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 278
+	for k in 400:
+		gis.append(rng.randi_range(-3, last.x + 3))
+		gjs.append(rng.randi_range(-3, last.y + 3))
+	for k in range(0, last.x + 1, 4):
+		for gj: int in [0, last.y, -1, last.y + 2]:
+			gis.append(k)
+			gjs.append(gj)
+	for k in range(0, last.y + 1, 4):
+		for gi: int in [0, last.x]:
+			gis.append(gi)
+			gjs.append(k)
+	var whole := near.raw_heights(gis, gjs)
+	for k in gis.size():
+		assert_eq(whole[k], near.raw_height(gis[k], gjs[k]), "(%d, %d)" % [gis[k], gjs[k]])
+	var n := gis.size()
+	for size: int in [1, 3, 50]:
+		var start := 0
+		while start < n:
+			var bi := PackedInt32Array()
+			var bj := PackedInt32Array()
+			# Reversed and split.
+			for k in range(start, mini(start + size, n)):
+				bi.append(gis[n - 1 - k])
+				bj.append(gjs[n - 1 - k])
+			var part := near.raw_heights(bi, bj)
+			for k in bi.size():
+				assert_eq(part[k], whole[n - 1 - (start + k)], "size %d" % size)
+			start += size
+	assert_eq(near.raw_heights(PackedInt32Array(), PackedInt32Array()).size(), 0)
+
+
+## TASK-278: `surface_heights_memo` gives `surface_height_memo` per point (and the unmemoised
+## surface), and keeps exactly the vertex heights that reads, with the same values.
+func test_surface_heights_memo_equals_the_one_by_one_memo() -> void:
+	var near := _near()
+	var points := PackedVector2Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2781
+	for k in 300:
+		points.append(_target + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0)))
+	var scale := 1.0
+	var filled := {Vector2i(-7, -7): 123.0}
+	var batch := near.surface_heights_memo(points, scale, filled)
+	assert_eq(filled[Vector2i(-7, -7)], 123.0, "known vertices are kept")
+	filled.erase(Vector2i(-7, -7))
+	var read := {}
+	for k in points.size():
+		var p := points[k]
+		var h := near.surface_height_memo(p.x * scale, p.y * scale, read)
+		assert_eq(h, near.surface_height_at(p.x * scale, p.y * scale))
+		assert_eq(batch[k], h, "point %d" % k)
+	assert_eq(filled.size(), read.size())
+	for key: Vector2i in read:
+		assert_eq(filled.get(key), read[key], "vertex %s" % key)
+	# Split over two calls sharing the memo: the same values.
+	var shared := {}
+	var first := near.surface_heights_memo(points.slice(0, 150), scale, shared)
+	var second := near.surface_heights_memo(points.slice(150), scale, shared)
+	first.append_array(second)
+	assert_eq(first, batch)

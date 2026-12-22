@@ -178,6 +178,35 @@ func height_m(p: Vector2) -> float:
 	return lerpf(top, bottom, v)
 
 
+## `height_m` at every point of `ps`, bit for bit, in one call (TASK-278: consecutive points of
+## one chunk share its lookup).
+func heights_m(ps: PackedVector2Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(ps.size())
+	var side := chunk_cells + 1
+	var last := Vector2i(1 << 30, 1 << 30)
+	var heights := PackedFloat32Array()
+	for k in ps.size():
+		var p := ps[k]
+		var fx := p.x / cell_m
+		var fz := p.y / cell_m
+		var i := floori(fx)
+		var j := floori(fz)
+		var key := Vector2i(floori(float(i) / chunk_cells), floori(float(j) / chunk_cells))
+		if key != last:
+			last = key
+			heights = _chunks.get(key, PackedFloat32Array())
+		if heights.is_empty():
+			out[k] = dem_m(p)
+			continue
+		var o := (j - key.y * chunk_cells) * side + i - key.x * chunk_cells
+		var u := fx - i
+		var top := lerpf(heights[o], heights[o + 1], u)
+		var bottom := lerpf(heights[o + side], heights[o + side + 1], u)
+		out[k] = lerpf(top, bottom, fz - j)
+	return out
+
+
 ## The unsmoothed DEM at `p` (metres): linear over the triangle of the three nearest tile centres
 ## (as HexDem), the nearest edge tile off the grid.
 func dem_m(p: Vector2) -> float:

@@ -46,6 +46,8 @@ const DRY_CELL_M := 10.0
 ## Values of `_dry_cells`.
 const DRY_CELL := 1
 const DEM_CELL := 2
+## A carve fade up to this (metres; the near mesh's is 9 m) reads the carve raster (TASK-278).
+const CARVE_FREE_M := 10.0
 ## Slack of the dry raster and the tight segment index against float rounding, metres.
 const _INDEX_SLACK_M := 0.25
 
@@ -91,6 +93,11 @@ var _area_levels := PackedFloat32Array()
 ## level), 0 elsewhere. Built with the indices, read-only afterwards.
 var _dry_cells := PackedByteArray()
 var _dry_dims := Vector2i.ZERO
+## The smallest zone reach of any segment beyond its widest half width (metres): a carve fade up
+## to it never reaches a DEM cell (TASK-278, `drawn_height_at`).
+var _carve_margin := INF
+## The carve raster (WaterCells.carve_raster for CARVE_FREE_M) on the dry raster's cells.
+var _carve_cells := PackedByteArray()
 
 
 ## The conditioned terrain of `grid` (tiles with `elevation_m`, `HexGrid.water()`); null when the
@@ -150,6 +157,7 @@ static func from_field(
 	t._index_shores()
 	t._dry_dims = WaterCells.grid_dims(t.area, DRY_CELL_M)
 	t._dry_cells = WaterCells.dry_raster(t, _INDEX_SLACK_M)
+	t._carve_cells = WaterCells.carve_raster(t, CARVE_FREE_M, _INDEX_SLACK_M)
 	return t
 
 
@@ -219,40 +227,33 @@ func height_and_dry(p: Vector2) -> Vector2:
 ## picking and the ground heights of the core are never carved.
 func drawn_height_at(x: float, z: float, step_units: float) -> float:
 	var p := Vector2(x, z) * metres_per_unit
-	var h := height_m(p)
-	var cell := _cell_index(p, settings.index_cell_m, _seg_dims)
-	if cell < 0:
+	var fade := settings.carve_fade_steps * (step_units * metres_per_unit)
+	var i := floori((p.x - area.position.x) / DRY_CELL_M)
+	var j := floori((p.y - area.position.y) / DRY_CELL_M)
+	var inside := i >= 0 and j >= 0 and i < _dry_dims.x and j < _dry_dims.y
+	var cell := j * _dry_dims.x + i if inside else -1
+	var h: float
+	if cell >= 0 and _dry_cells[cell] == DEM_CELL:
+		# Rounded as the shaping's result is (height_m). No segment's zone reaches a DEM cell, and
+		# every zone reaches `_carve_margin` past the water: with the fade within it no segment
+		# carves or lifts here (TASK-278), so the drawn height is the DEM.
+		h = Vector2(heightfield.height_m(p), 0.0).x
+		if fade <= _carve_margin:
+			return to_world_y(h)
+	else:
+		h = _shape(p).x
+	# A carve-free cell (no half width + CARVE_FREE_M reaches it): nothing is carved or lifted.
+	if fade <= CARVE_FREE_M and cell >= 0 and _carve_cells[cell] == 1:
 		return to_world_y(h)
-	var step_m := step_units * metres_per_unit
-	var full := settings.carve_full_steps * step_m
-	var fade := settings.carve_fade_steps * step_m
-	var narrow := settings.bed_min_steps * step_m
-	var lowered := h
-	var lifted := -INF
-	for k in range(_seg_start[cell], _seg_start[cell + 1]):
-		var o := _seg_list[k] * STRIDE
-		var a := Vector2(_seg[o], _seg[o + 1])
-		var b := Vector2(_seg[o + 2], _seg[o + 3])
-		var t := WaterGeom.project(p, a, b)
-		var d := a.lerp(b, t).distance_to(p)
-		var e := o + 4
-		var hw := lerpf(_seg[e + 1], _seg[e + 1 + _END], t)
-		var run := d - hw
-		if run >= fade:
-			continue
-		var surface := lerpf(_seg[e], _seg[e + _END], t)
-		if h <= surface:
-			if run < 0.0 and 2.0 * hw < narrow:
-				lifted = maxf(lifted, surface)
-			continue
-		var cut := minf(h - surface, settings.carve_max_m)
-		lowered = minf(lowered, h - cut * (1.0 - _smooth(full, fade, run)))
-	if lifted > -INF:
-		# In a mouth's bay (WaterMouths) the water is the lake's: never lifted above its level.
-		var still := network.body_at(p, true)
-		if still >= 0:
-			lifted = minf(lifted, network.bodies[still].level)
-	return to_world_y(maxf(lowered, lifted))
+	return WaterDrawn.carved(self, p, h, step_units)
+
+
+## The drawn heights at the world points (xs[k], zs[k]), each `drawn_height_at(xs[k], zs[k],
+## step_units)` bit for bit, in one call (TASK-278, WaterDrawn.heights). Pure, thread-safe.
+func drawn_heights(
+	xs: PackedFloat64Array, zs: PackedFloat64Array, step_units: float
+) -> PackedFloat64Array:
+	return WaterDrawn.heights(self, xs, zs, step_units)
 
 
 ## Drawn height of the water surface at world (x, z), NAN off the water.
@@ -396,7 +397,10 @@ func _shape(p: Vector2) -> Vector3:
 			var o := s * STRIDE
 			var a := Vector2(_seg[o], _seg[o + 1])
 			var b := Vector2(_seg[o + 2], _seg[o + 3])
-			var t := WaterGeom.project(p, a, b)
+			# WaterGeom.project inline (TASK-278: the hottest loop of the ground), bit for bit.
+			var ab := b - a
+			var len2 := ab.length_squared()
+			var t := 0.0 if len2 < 1e-12 else clampf((p - a).dot(ab) / len2, 0.0, 1.0)
 			var q := a.lerp(b, t)
 			var d := q.distance_to(p)
 			if d >= _seg[o + STRIDE - 1]:
@@ -766,6 +770,7 @@ func _cell_index(p: Vector2, size: float, dims: Vector2i) -> int:
 func _index_reaches() -> void:
 	var s := settings
 	_seg = PackedFloat32Array()
+	_carve_margin = INF
 	_seg_dims = WaterCells.grid_dims(area, s.index_cell_m)
 	var pairs := PackedInt32Array()
 	var tight := PackedInt32Array()
@@ -777,6 +782,10 @@ func _index_reaches() -> void:
 			_seg.append_array(PackedFloat32Array([a.x, a.y, b.x, b.y]))
 			var zone := maxf(_append_end(reach, i), _append_end(reach, i + 1))
 			_seg.append(zone)
+			# The zone as stored (float32) beyond the widest stored half width.
+			var o := number * STRIDE
+			var hw := maxf(_seg[o + 5], _seg[o + 5 + _END])
+			_carve_margin = minf(_carve_margin, _seg[o + STRIDE - 1] - hw)
 			var box := Rect2(a, Vector2.ZERO).expand(b).grow(zone)
 			WaterCells.register(pairs, area.position, _seg_dims, s.index_cell_m, box, number)
 			WaterCells.register_capsule(

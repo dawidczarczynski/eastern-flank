@@ -9,6 +9,9 @@ extends TestCase
 const Fixtures := preload("res://tests/fixtures.gd")
 const GROUND_RULES: Array[StringName] = [&"dry_bed", &"flooded_bank", &"shallow"]
 const BOUNDS := Rect2(-1500.0, -1500.0, 3000.0, 3000.0)
+## Mesh steps of the drawn-height tests (TASK-278; world units, 1 m a unit in the fixture): a fine
+## one, the near mesh's 4.5 m and one wider than the narrowest channel (the lifted branch).
+const DRAWN_STEPS: Array[float] = [0.05, 4.5, 10.0]
 
 ## The TASK-275q fixture's terrain, built once per run.
 static var _shared: WaterTerrain
@@ -814,3 +817,156 @@ func test_threads_read_the_same_ground() -> void:
 		thread.wait_to_finish()
 	for r in results:
 		assert_eq(r, expected)
+
+
+# --- the drawn height, single and batched (TASK-278) --------------------------------------------
+
+
+## The probe points plus points off the indexed area (the full path) as two coordinate arrays.
+func _probe_xz(t: WaterTerrain) -> Array[PackedFloat64Array]:
+	var xs := PackedFloat64Array()
+	var zs := PackedFloat64Array()
+	for p in _probe_points(t):
+		xs.append(p.x)
+		zs.append(p.y)
+	for off: Vector2 in [t.area.end + Vector2(5, 5), t.area.position - Vector2(3, 1)]:
+		xs.append(off.x)
+		zs.append(off.y)
+	return [xs, zs]
+
+
+## A dry (DEM) cell needs no carving: every segment's zone reaches further than the carve fade,
+## so `drawn_height_at` there is the DEM, the same with and without the raster, bit for bit, at
+## points around every zone, half width and shore band, for every mesh step.
+func test_the_drawn_height_is_the_same_with_and_without_the_raster() -> void:
+	var fast := _fixture()
+	var slow := _without_raster()
+	var hits := 0
+	for p in _probe_points(fast):
+		for step in DRAWN_STEPS:
+			var a := fast.drawn_height_at(p.x, p.y, step)
+			var b := slow.drawn_height_at(p.x, p.y, step)
+			assert_true(_same(a, b), "drawn at %s step %s: %f vs %f" % [p, step, a, b])
+		if fast._dry_cell(p) == WaterTerrain.DEM_CELL:
+			hits += 1
+	assert_true(hits > 1000, "%d points in dry cells" % hits)
+
+
+## A carve fade wider than a zone's margin (a coarse mesh) must not take the dry-cell shortcut:
+## the values stay the full path's.
+func test_a_carve_wider_than_the_zones_takes_the_full_path() -> void:
+	var fast := _fixture()
+	var slow := _without_raster()
+	var step := fast._carve_margin / fast.settings.carve_fade_steps + 5.0
+	var carved := 0
+	for p in _probe_points(fast):
+		var a := fast.drawn_height_at(p.x, p.y, step)
+		assert_true(_same(a, slow.drawn_height_at(p.x, p.y, step)), "drawn at %s" % p)
+		if fast._dry_cell(p) == WaterTerrain.DEM_CELL and a != fast.height_at(p.x, p.y):
+			carved += 1
+	assert_true(carved > 0, "a coarse mesh carves some points of dry cells")
+
+
+## The batch equals one `drawn_height_at` per point (and the path without the raster) at shore,
+## river, lake, island, dry and off-area points, for every mesh step.
+func test_a_batch_of_drawn_heights_equals_single_calls() -> void:
+	var t := _fixture()
+	var slow := _without_raster()
+	var xz := _probe_xz(t)
+	for step in DRAWN_STEPS:
+		var batch := t.drawn_heights(xz[0], xz[1], step)
+		assert_eq(batch.size(), xz[0].size())
+		for k in xz[0].size():
+			var single := t.drawn_height_at(xz[0][k], xz[1][k], step)
+			var at := "(%f, %f) step %s" % [xz[0][k], xz[1][k], step]
+			assert_true(_same(batch[k], single), "batch at " + at)
+			assert_true(_same(batch[k], slow.drawn_height_at(xz[0][k], xz[1][k], step)), at)
+
+
+## A point's batched height does not depend on its neighbours in the batch: shuffled and split
+## batches give the same value per point.
+func test_drawn_heights_do_not_depend_on_order_or_batch_size() -> void:
+	var t := _fixture()
+	var xz := _probe_xz(t)
+	var n := xz[0].size()
+	var whole := t.drawn_heights(xz[0], xz[1], 4.5)
+	var order := range(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 278
+	for k in range(n - 1, 0, -1):
+		var j := rng.randi_range(0, k)
+		var swap: int = order[k]
+		order[k] = order[j]
+		order[j] = swap
+	for size: int in [1, 7, 333, n]:
+		var start := 0
+		while start < n:
+			var xs := PackedFloat64Array()
+			var zs := PackedFloat64Array()
+			for k in range(start, mini(start + size, n)):
+				xs.append(xz[0][order[k]])
+				zs.append(xz[1][order[k]])
+			var part := t.drawn_heights(xs, zs, 4.5)
+			for k in xs.size():
+				assert_true(
+					_same(part[k], whole[order[start + k]]), "size %d, point %d" % [size, k]
+				)
+			start += size
+	assert_eq(t.drawn_heights(PackedFloat64Array(), PackedFloat64Array(), 4.5).size(), 0)
+
+
+## The carve raster is conservative: wherever it says carve-free, the carve loop with a fade of
+## CARVE_FREE_M lowers and lifts nothing (points across every segment's half width + the reach).
+func test_the_carve_raster_is_conservative() -> void:
+	var t := _fixture()
+	assert_eq(t._carve_cells.size(), t._dry_cells.size())
+	var step := WaterTerrain.CARVE_FREE_M / t.settings.carve_fade_steps / t.metres_per_unit
+	var stride := WaterTerrain.STRIDE
+	var pts := _probe_points(t)
+	for s in range(0, t._seg.size() / stride, 2):
+		var o := s * stride
+		var a := Vector2(t._seg[o], t._seg[o + 1])
+		var b := Vector2(t._seg[o + 2], t._seg[o + 3])
+		var n := (b - a).orthogonal().normalized()
+		var hw := maxf(t._seg[o + 5], t._seg[o + 5 + WaterTerrain._END])
+		for f: float in [0.0, 0.3, 0.7]:
+			for e: float in [-0.3, 0.0, 0.1, 0.26, 0.5, 2.0, 6.0]:
+				var q := a.lerp(b, f)
+				pts.append(q + n * (hw + WaterTerrain.CARVE_FREE_M + e))
+				pts.append(q - n * (hw + WaterTerrain.CARVE_FREE_M + e))
+	var free := 0
+	var near := 0
+	for p in pts:
+		var i := floori((p.x - t.area.position.x) / WaterTerrain.DRY_CELL_M)
+		var j := floori((p.y - t.area.position.y) / WaterTerrain.DRY_CELL_M)
+		if i < 0 or j < 0 or i >= t._dry_dims.x or j >= t._dry_dims.y:
+			continue
+		if t._carve_cells[j * t._dry_dims.x + i] != 1:
+			continue
+		free += 1
+		var h := t.height_m(p)
+		assert_eq(WaterDrawn.carved(t, p, h, step), t.to_world_y(h), "carved at %s" % p)
+		if t._dry_cell(p) != WaterTerrain.DEM_CELL:
+			near += 1
+	assert_true(near > 100, "%d carve-free points outside DEM cells (%d in all)" % [near, free])
+
+
+## A fade wider than CARVE_FREE_M (but within every zone's margin) does not read the carve raster:
+## the values stay the full path's, and some points of non-DEM cells are carved.
+func test_a_fade_beyond_the_carve_raster_takes_the_full_path() -> void:
+	var fast := _fixture()
+	var slow := _without_raster()
+	var fade := (WaterTerrain.CARVE_FREE_M + fast._carve_margin) * 0.5
+	assert_true(fade > WaterTerrain.CARVE_FREE_M + 5.0, "margin %f" % fast._carve_margin)
+	var step := fade / fast.settings.carve_fade_steps
+	var carved := 0
+	for p in _probe_points(fast):
+		var a := fast.drawn_height_at(p.x, p.y, step)
+		assert_true(_same(a, slow.drawn_height_at(p.x, p.y, step)), "drawn at %s" % p)
+		if fast._dry_cell(p) != WaterTerrain.DEM_CELL and a != fast.height_at(p.x, p.y):
+			carved += 1
+	assert_true(carved > 0, "the wide fade carves some points")
+
+
+func test_the_carve_raster_is_deterministic() -> void:
+	assert_eq(_fixture()._carve_cells, Fixtures.lake_and_rivers_water()._carve_cells)

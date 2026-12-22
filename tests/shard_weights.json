@@ -412,8 +412,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-11934,
-1021
+4342,
+4342
 ],
 "test_feature_ribbon_river.gd": [
 1276,
@@ -444,8 +444,8 @@
 6275
 ],
 "test_forest_full_trees.gd": [
-17756,
-17756
+8335,
+8335
 ],
 "test_forest_mantle.gd": [
 847,
@@ -516,8 +516,8 @@
 3
 ],
 "test_ground_marks_view.gd": [
-11872,
-614
+2599,
+2599
 ],
 "test_ground_noise.gd": [
 1,
@@ -608,8 +608,8 @@
 209
 ],
 "test_launcher_aim.gd": [
-1170,
-1170
+19,
+19
 ],
 "test_launcher_pose.gd": [
 80,
@@ -696,8 +696,8 @@
 6141
 ],
 "test_map_view_rivers.gd": [
-12863,
-4472
+5047,
+5047
 ],
 "test_mask_segment_painter.gd": [
 731,
@@ -780,8 +780,8 @@
 0
 ],
 "test_operation_match_runner.gd": [
-59329,
-4619
+49612,
+7275
 ],
 "test_operation_victory.gd": [
 4566,
@@ -928,8 +928,8 @@
 6128
 ],
 "test_ring_surface.gd": [
-2657,
-2657
+4230,
+4230
 ],
 "test_ring_suwalki.gd": [
 38981,
@@ -984,8 +984,8 @@
 3258
 ],
 "test_road_ribbon_drape.gd": [
-2021,
-2021
+3132,
+3132
 ],
 "test_road_ribbon_field.gd": [
 6010,
@@ -1492,8 +1492,8 @@
 923
 ],
 "test_unit_catalog.gd": [
-6084,
-6084
+2590,
+2590
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1512,8 +1512,8 @@
 2217
 ],
 "test_unit_model_contract.gd": [
-11647,
-2658
+4623,
+71
 ],
 "test_unit_models.gd": [
 819,
@@ -1560,8 +1560,8 @@
 1
 ],
 "test_water_carve.gd": [
-22912,
-3795
+10719,
+2252
 ],
 "test_water_fades.gd": [
 2026,
@@ -1600,8 +1600,8 @@
 4373
 ],
 "test_water_terrain.gd": [
-18803,
-8267
+26941,
+16405
 ],
 "test_water_validator.gd": [
 20,

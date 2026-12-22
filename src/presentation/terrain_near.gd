@@ -101,6 +101,33 @@ func raw_height(gi: int, gj: int) -> float:
 	return _surface.drawn_height_at(x_of(gi), z_of(gj), STEP)
 
 
+## `raw_height(gis[k], gjs[k])` of every vertex, bit for bit, in one call (TASK-278: one
+## TerrainSurface.drawn_heights_at batch). Pure, thread-safe.
+func raw_heights(gis: PackedInt32Array, gjs: PackedInt32Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(gis.size())
+	var last_i := _lattice.cells.x * SUBDIVISION
+	var last_j := _lattice.cells.y * SUBDIVISION
+	var xs := PackedFloat64Array()
+	var zs := PackedFloat64Array()
+	var at := PackedInt32Array()
+	for k in gis.size():
+		var gi := clampi(gis[k], 0, last_i)
+		var gj := clampi(gjs[k], 0, last_j)
+		var border := gi == 0 or gj == 0 or gi == last_i or gj == last_j
+		if border and gi % SUBDIVISION == 0 and gj % SUBDIVISION == 0:
+			out[k] = _lattice.height(gi / SUBDIVISION, gj / SUBDIVISION)
+		else:
+			# x_of / z_of inline.
+			xs.append(_lattice.origin.x + gi * STEP)
+			zs.append(_lattice.origin.y + gj * STEP)
+			at.append(k)
+	var heights := _surface.drawn_heights_at(xs, zs, STEP)
+	for m in at.size():
+		out[at[m]] = heights[m]
+	return out
+
+
 ## The mesh of `chunk` with every edge in its "fine" variant, plus both variants of each edge:
 ## {"arrays", "vertices": surface vertex count, "edges": per edge {"indices": surface vertex
 ## indices along it, "raw_y", "raw_n", "fine_y", "fine_n"}}. Pure (worker threads).
@@ -417,6 +444,56 @@ func surface_height_memo(x: float, z: float, memo: Dictionary) -> float:
 		return ha + u * (hb - ha) + v * (hc - ha)
 	var hd := _memo_height(gi + 1, gj + 1, memo)
 	return hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
+
+
+## `surface_height_memo(p.x * scale, p.y * scale, memo)` at every point of `points`, bit for bit:
+## the vertex heights not in `memo` yet are read first as one `raw_heights` batch and kept in it
+## (TASK-278). Pure; `memo` is the caller's own (one thread).
+func surface_heights_memo(
+	points: PackedVector2Array, scale: float, memo: Dictionary
+) -> PackedFloat64Array:
+	var gis := PackedInt32Array()
+	var gjs := PackedInt32Array()
+	var keys: Array[Vector2i] = []
+	var ox := _lattice.origin.x
+	var oz := _lattice.origin.y
+	for p in points:
+		var fx := (p.x * scale - ox) / STEP
+		var fz := (p.y * scale - oz) / STEP
+		var gi := floori(fx)
+		var gj := floori(fz)
+		# The vertices surface_height_memo reads: the fourth only past the diagonal. A new key
+		# holds 0.0 until the batch below fills it.
+		var corners := 4 if (fx - gi) + (fz - gj) > 1.0 else 3
+		for c in corners:
+			var key := Vector2i(gi + (c & 1), gj + (c >> 1))
+			if not memo.has(key):
+				memo[key] = 0.0
+				keys.append(key)
+				gis.append(key.x)
+				gjs.append(key.y)
+	if not keys.is_empty():
+		var heights := raw_heights(gis, gjs)
+		for k in keys.size():
+			memo[keys[k]] = heights[k]
+	var out := PackedFloat64Array()
+	out.resize(points.size())
+	for k in points.size():
+		var fx := (points[k].x * scale - ox) / STEP
+		var fz := (points[k].y * scale - oz) / STEP
+		var gi := floori(fx)
+		var gj := floori(fz)
+		var u := fx - gi
+		var v := fz - gj
+		var ha: float = memo[Vector2i(gi, gj)]
+		var hb: float = memo[Vector2i(gi + 1, gj)]
+		var hc: float = memo[Vector2i(gi, gj + 1)]
+		if u + v <= 1.0:
+			out[k] = ha + u * (hb - ha) + v * (hc - ha)
+		else:
+			var hd: float = memo[Vector2i(gi + 1, gj + 1)]
+			out[k] = hd + (1.0 - u) * (hc - hd) + (1.0 - v) * (hb - hd)
+	return out
 
 
 func _memo_height(gi: int, gj: int, memo: Dictionary) -> float:

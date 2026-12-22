@@ -327,3 +327,58 @@ func test_the_triangle_from_the_angle_is_the_one_corners_picks() -> void:
 		var k := RingSurface._wedge(Vector2(p.x - w.x, p.y - w.z))
 		assert_eq(c + Hex.DIRECTIONS[k], corners[1], "triangle at %s" % p)
 		assert_eq(c + Hex.DIRECTIONS[(k + 1) % 6], corners[2], "triangle at %s" % p)
+
+
+## TASK-278: `drawn_heights_at` equals one `drawn_height_at` per point at interior, border and
+## off-map points, with and without water, for a near-mesh step and a coarse one (beyond the
+## carve raster), in any order and batch size.
+func test_drawn_heights_at_equals_single_calls_in_any_order() -> void:
+	var grid := _tilted()
+	var wet := RingSurface.new(grid, _dem(grid))
+	wet.water = Fixtures.lake_and_rivers_water(100.0)
+	wet.prime()
+	var dry := RingSurface.new(grid, _dem(grid))
+	dry.prime()
+	var xs := PackedFloat64Array()
+	var zs := PackedFloat64Array()
+	var kinds := {"interior": 0, "border": 0, "off": 0}
+	for j in 61:
+		for i in 61:
+			xs.append(-9.0 + i * 0.3 + 0.013)
+			zs.append(-9.0 + j * 0.3 + 0.007)
+	for c in RingSurface.off_map_tiles(grid, Rect2(-8.0, -8.0, 16.0, 16.0)) + grid.coords():
+		var w := Hex.to_world(c, Hex.SIZE)
+		xs.append(w.x)
+		zs.append(w.z)
+	for k in xs.size():
+		var c := Hex.from_world(Vector3(xs[k], 0.0, zs[k]), Hex.SIZE)
+		var kind := "interior" if not wet._border.has(c) else "border"
+		kinds["off" if not grid.has_tile(c) else kind] += 1
+	for k: String in kinds:
+		assert_true(kinds[k] > 100, "%s points: %d" % [k, kinds[k]])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2780
+	var order := range(xs.size())
+	for k in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, k)
+		var swap: int = order[k]
+		order[k] = order[j]
+		order[j] = swap
+	for surface: RingSurface in [wet, dry]:
+		for step: float in [0.05, 0.4]:
+			var whole := surface.drawn_heights_at(xs, zs, step)
+			for k in xs.size():
+				var at := "(%f, %f) step %s" % [xs[k], zs[k], step]
+				assert_eq(whole[k], surface.drawn_height_at(xs[k], zs[k], step), at)
+			for size: int in [1, 5, 97]:
+				var start := 0
+				while start < order.size():
+					var bx := PackedFloat64Array()
+					var bz := PackedFloat64Array()
+					for k in range(start, mini(start + size, order.size())):
+						bx.append(xs[order[k]])
+						bz.append(zs[order[k]])
+					var part := surface.drawn_heights_at(bx, bz, step)
+					for k in bx.size():
+						assert_eq(part[k], whole[order[start + k]], "size %d" % size)
+					start += size

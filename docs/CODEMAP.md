@@ -43,6 +43,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `Unit` – State of a single unit on the map. (`unit.gd`)
 - `WaterBanks` – Bed depth, banks and current of every WaterNetwork reach once its surface is solved (TASK… (`water_banks.gd`)
 - `WaterCells` – Grid-cell helpers of WaterTerrain's indices (pure, build time only): the compressed cell… (`water_cells.gd`)
+- `WaterDrawn` – The drawn ground of WaterTerrain beside its single query (TASK-278): the carving of a nea… (`water_drawn.gd`)
 - `WaterGeom` – Small pure 2D geometry helpers of WaterNetwork (TASK-223c): projection onto a segment, the (`water_geom.gd`)
 - `WaterJoins` – How rivers meet lakes in a WaterNetwork (TASK-223h, ADR 0034 decisions 1, 2), before the… (`water_joins.gd`)
 - `WaterMouths` – Mouths of the reaches at the lakes (TASK-229, ADR 0034 addendum): where a reach enters or… (`water_mouths.gd`)
