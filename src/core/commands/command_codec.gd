@@ -8,6 +8,8 @@ extends RefCounted
 ##   DigInCommand    → {"type": "order_dig_in", "unit_id": 3}
 ##   SmokeCommand    → {"type": "order_smoke", "unit_id": 3, "target": [q, r]}
 ##   BlindFireCommand → {"type": "order_blind_fire", "unit_id": 3, "target": [q, r]}
+##   AmbushCommand   → {"type": "order_ambush", "unit_id": 3}
+##   ScootCommand    → {"type": "order_scoot", "unit_id": 3, "target": [q, r]}
 ##   EndTurnCommand  → {"type": "end_turn"}
 ## Validation is strict: unknown "type", missing fields or non-numeric values give null.
 ## Numbers may be ints or integral floats (JSON parses every number as a float); anything else
@@ -30,6 +32,10 @@ static func from_dict(d: Dictionary) -> Command:
 			return _fire_support(d)
 		"order_dig_in":
 			return _dig_in(d)
+		"order_ambush":
+			return _ambush(d)
+		"order_scoot":
+			return _scoot(d)
 		"order_smoke":
 			return _targeted_order(d, true)
 		"order_blind_fire":
@@ -86,6 +92,20 @@ static func _dig_in(d: Dictionary) -> Command:
 	if unit_id == null:
 		return null
 	return DigInCommand.new(unit_id)
+
+
+static func _ambush(d: Dictionary) -> Command:
+	var unit_id: Variant = to_int_or_null(d.get("unit_id"))
+	if unit_id == null:
+		return null
+	return AmbushCommand.new(unit_id)
+
+
+static func _scoot(d: Dictionary) -> Command:
+	var move := _move(d)
+	if move == null:
+		return null
+	return ScootCommand.new((move as MoveUnitCommand).unit_id, (move as MoveUnitCommand).target)
 
 
 ## `value` as an int when it is an int or an integral, exactly representable float; else null.

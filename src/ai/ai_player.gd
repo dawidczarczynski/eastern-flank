@@ -22,6 +22,10 @@ extends RefCounted
 ## range, never inside its minimum range and at least ARTILLERY_STANDOFF hexes farther from the
 ## enemy than the front-most own direct-fire company; with no such tile it closes up to that
 ## limit, or falls back to it.
+## Orders (TASK-081c, GDD "Unit orders" / "AI use"): rocket artillery that fired from inside an
+## enemy's maximum range Scoots away (_scoot); after all units acted, units on held objective
+## hexes Dig in, and dug infantry there Ambushes (_objective_orders). No Smoke or Blind fire;
+## the orders never touch the rng.
 ## Acts only through commands – the same rules as for the player.
 
 const _INF := 1 << 30
@@ -65,9 +69,53 @@ func take_turn(sim: GameSimulation) -> void:
 		# With a point per order (vehicle-level battles) the attack is paid separately.
 		if target != null and state.can_activate(unit):
 			sim.execute(AttackCommand.new(unit.id, target.id))
+			_scoot(sim, unit)
+	_objective_orders(sim, goals)
 	if state.is_over():
 		return
 	sim.execute(EndTurnCommand.new())
+
+
+## Scoot (TASK-081c): rocket artillery that fired from a hex within an enemy's maximum range
+## moves to the hex within the order's move budget farthest from the nearest enemy (ties lowest
+## (y, x)); it stays when no hex there is farther than where it stands.
+func _scoot(sim: GameSimulation, unit: Unit) -> void:
+	var state := sim.state
+	if not unit.is_alive() or not OrderRules.orders_for(unit).has(OrderRules.SCOOT):
+		return
+	var enemies := _enemies(state, unit)
+	var threatened := enemies.any(
+		func(e: Unit) -> bool: return Hex.distance(e.coord, unit.coord) <= e.definition.max_hexes()
+	)
+	if not threatened or ScootCommand.new(unit.id, unit.coord).unit_problem(state) != "":
+		return
+	var budget := OrderRules.definition(OrderRules.SCOOT).move_budget
+	var best := unit.coord
+	var best_key := [_nearest_distance(unit.coord, enemies), 0, 0]
+	for c: Vector2i in state.grid.reachable(unit.coord, budget, state.occupied()).keys():
+		var key := [_nearest_distance(c, enemies), -c.y, -c.x]
+		if _key_greater(key, best_key):
+			best = c
+			best_key = key
+	if best != unit.coord:
+		sim.execute(ScootCommand.new(unit.id, best))
+
+
+## Dig in and Ambush (TASK-081c), after every unit has moved and fired, so the orders only use
+## command points left over: infantry or a tank on an objective hex its side holds that has not
+## attacked digs in; infantry already dug there with its action slot free ambushes. By id.
+func _objective_orders(sim: GameSimulation, goals: Array[Vector2i]) -> void:
+	var state := sim.state
+	for unit in state.units_of(state.current_player):
+		if state.is_over():
+			return
+		if not goals.has(unit.coord) or state.objective_owners.get(unit.coord, -1) != unit.owner_id:
+			continue
+		if not unit.dug:
+			if DigInCommand.new(unit.id).validate(state) == "":
+				sim.execute(DigInCommand.new(unit.id))
+		elif AmbushCommand.new(unit.id).validate(state) == "":
+			sim.execute(AmbushCommand.new(unit.id))
 
 
 ## The current player's units in the order they act: by id; when the player has limited command

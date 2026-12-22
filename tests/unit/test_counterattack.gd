@@ -27,6 +27,7 @@ func _attacked(a: Unit, t: Unit, shots: int, damage: int, hp: int, counter: bool
 		"target_hp": hp,
 		"counter": counter,
 		"blind": false,
+		"reaction": false,
 	}
 
 

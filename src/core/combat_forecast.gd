@@ -41,6 +41,9 @@ var counter_expected: float
 ## 10th / 90th percentile of the counter damage mixture (0 when no counter).
 var counter_low: int
 var counter_high: int
+## A roll <= counter_hit_on of the defender's die hits in the counter (Ambush +1 included; 0
+## without counter).
+var counter_hit_on: int
 ## P(the counter destroys the attacker).
 var attacker_loss_chance: float
 
@@ -69,7 +72,11 @@ static func compute_at(
 	f.counter_possible = (
 		AttackCommand.fire_problem(state, defender.definition, defender.coord, from) == ""
 	)
-	var counter := _counter_damage(state, attacker, defender, damage, f)
+	if f.counter_possible:
+		f.counter_hit_on = AttackCommand.hit_on_at(
+			state, defender, attacker, f.distance, OrderRules.counter_modifier(defender)
+		)
+	var counter := _counter_damage(attacker, defender, damage, f)
 	f.counter_expected = mean(counter)
 	f.counter_low = percentile(counter, LOW_QUANTILE)
 	f.counter_high = percentile(counter, HIGH_QUANTILE)
@@ -133,7 +140,7 @@ static func _capped(distribution: PackedFloat64Array, cap: int) -> PackedFloat64
 ## Counter damage to the attacker (0 … attacker hp) mixed over the first strike's `damage`
 ## distribution: the defender rolls the HP it has left; a destroyed defender doesn't counter.
 static func _counter_damage(
-	state: GameState, attacker: Unit, defender: Unit, damage: PackedFloat64Array, f: CombatForecast
+	attacker: Unit, defender: Unit, damage: PackedFloat64Array, f: CombatForecast
 ) -> PackedFloat64Array:
 	var result := PackedFloat64Array()
 	result.resize(attacker.hp + 1)
@@ -141,7 +148,7 @@ static func _counter_damage(
 	if not f.counter_possible:
 		result[0] = 1.0
 		return result
-	var hit := AttackCommand.hit_on_at(state, defender, attacker, f.distance)
+	var hit := f.counter_hit_on
 	var p := float(hit) / defender.definition.max_hp
 	for k in damage.size():
 		var left := defender.hp - k

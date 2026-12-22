@@ -6,6 +6,8 @@ extends RefCounted
 const DIG_IN := &"dig_in"
 const SMOKE := &"smoke"
 const BLIND_FIRE := &"blind_fire"
+const AMBUSH := &"ambush"
+const SCOOT := &"scoot"
 ## All order ids of the radial menu, in menu order (Move is a plain command and not listed).
 const ALL_IDS: Array[StringName] = [
 	&"blind_fire", &"smoke", &"ambush", &"scoot", &"resupply", &"dig_in", &"camouflage"
@@ -41,6 +43,14 @@ static func defence_bonus(unit: Unit) -> int:
 	return 0
 
 
+## Attack added to the unit's counterattacks by its orders (Ambush +1 while ambushing).
+static func counter_modifier(unit: Unit) -> int:
+	if unit.ambush:
+		var def := definition(AMBUSH)
+		return def.attack_modifier if def != null else 0
+	return 0
+
+
 ## {enabled, reason}: whether `order_id` can be given by the unit now; `reason` is the code of
 ## the command's validate() ("" when enabled). Orders not built yet: order_not_available.
 static func availability(state: GameState, unit_id: int, order_id: StringName) -> Dictionary:
@@ -51,13 +61,16 @@ static func availability(state: GameState, unit_id: int, order_id: StringName) -
 		reason = SmokeCommand.new(unit_id, Vector2i.ZERO).unit_problem(state)
 	elif order_id == BLIND_FIRE:
 		reason = BlindFireCommand.new(unit_id, Vector2i.ZERO).unit_problem(state)
+	elif order_id == AMBUSH:
+		reason = AmbushCommand.new(unit_id).validate(state)
+	elif order_id == SCOOT:
+		reason = ScootCommand.new(unit_id, Vector2i.ZERO).unit_problem(state)
 	return {"enabled": reason == "", "reason": reason}
 
 
-## Common checks of the targeted orders (Smoke, Blind fire) on the unit alone, in the order of
-## the GDD: game_over, unit_not_found, not_your_unit, no_command_points, order_not_available,
-## already_acted. "" when the unit may give `order_id` (target not checked).
-static func slot_problem(state: GameState, unit_id: int, order_id: StringName) -> String:
+## The checks every order shares, before its own rules, in the order of the GDD: game_over,
+## unit_not_found, not_your_unit, no_command_points, order_not_available. "" when they pass.
+static func common_problem(state: GameState, unit_id: int, order_id: StringName) -> String:
 	if state.is_over():
 		return "game_over"
 	var unit := state.get_unit(unit_id)
@@ -69,6 +82,17 @@ static func slot_problem(state: GameState, unit_id: int, order_id: StringName) -
 		return "no_command_points"
 	if not orders_for(unit).has(order_id):
 		return "order_not_available"
+	return ""
+
+
+## Common checks of the targeted orders (Smoke, Blind fire) on the unit alone, in the order of
+## the GDD: game_over, unit_not_found, not_your_unit, no_command_points, order_not_available,
+## already_acted. "" when the unit may give `order_id` (target not checked).
+static func slot_problem(state: GameState, unit_id: int, order_id: StringName) -> String:
+	var problem := common_problem(state, unit_id, order_id)
+	if problem != "":
+		return problem
+	var unit := state.get_unit(unit_id)
 	if unit.has_attacked or unit.slot_order != &"":
 		return "already_acted"
 	return ""

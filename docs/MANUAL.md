@@ -161,6 +161,14 @@ If the defender **survives** and the attacker is **within the defender's own rea
 - A counterattack is shot at the same reduced hit chance as an attack from that distance. Infantry and tanks can't hit back at artillery that fires from beyond their maximum range or from a hex they can't see.
 - Artillery (rocket or howitzer) can't counterattack a target closer than 3 hexes (its minimum range); anything that attacks it from 3 or more hexes away is answered, sight or no sight.
 
+### Unit orders
+
+Besides moving and attacking, a unit can be given an **order**. The rules below are in the game, but you can't give orders from the screen yet (the orders menu comes later); the opponent already uses some of them (see The opponent). An order counts as the unit's action of the turn, exactly like an attack: after an order the unit can't attack, after an attack it can't give an order, and it can't move any more that turn (it may move first and then give the order). It costs a command point like an attack.
+
+- **Dig in** (infantry and tanks): the unit entrenches on its hex for **+2 Defense**, on top of the terrain bonus, until it moves.
+- **Ambush** (infantry only): the squad lies in wait. While it waits, its **counterattacks get +1 Attack** (a squad with Attack 4 hits back as if it had Attack 5; the attack tag shows this). And the first enemy unit that **ends its move** on a hex next to it is hit at once by a **free strike**: a normal attack with the squad's HP, without a counterattack. The strike is the ambush's only shot – after it the ambush is over. An enemy that only passes by, through a neighbouring hex, is not hit. If several of your squads wait next to the hex where the enemy stops, each one strikes in turn; once the enemy is destroyed the rest keep waiting. A free strike costs no command point and does not use the squad's action. The ambush ends when the squad strikes, when it moves, or at the start of your next turn, so it covers the enemy's turn only. A dug-in squad stays dug in while it waits in ambush.
+- **Scoot** (rocket artillery only): after the launcher **has fired** this turn (an attack or a blind shot), it can relocate along a path that costs at most **2 movement points** – two hexes of open ground, or one forest or hills hex – to a free hex, once per turn. This costs no second action and no command point; afterwards the launcher can't move again that turn. It counts as a move: it ends a Dig in, it takes an objective hex it stops on, and it can run into an enemy ambush.
+
 ### Worked examples
 
 Your Abrams (Attack 7, Defense 4, on plains) attacks an enemy T-72B3 (Attack 6, Defense 4) on **plains** (+0).
@@ -246,6 +254,8 @@ Russia is played by a simple computer opponent that follows the same rules as yo
 In a battle with objective hexes it also minds them: a unit standing on one stays there (it still attacks whatever it can reach), and a unit whose nearest objective hex without a Russian unit on it is no farther away than your nearest unit heads for that hex instead of for you.
 
 In a battle with command points it spends its points on its most valuable actions first: attacks (above all ones whose average damage would destroy a unit) before moves.
+
+It also gives orders (see Unit orders). An infantry squad or tank standing on an objective hex that Russia holds, which has not attacked this turn, **digs in**; a squad that is already dug in there lies in **ambush** every turn it doesn't attack – so be careful about stopping next to a Russian squad on an objective. A rocket launcher that has fired from a hex within the maximum range of one of your units **scoots** to the hex within 2 movement points farthest from your nearest unit. These orders are given after all its units have moved and fired, so with command points they only use the points left over. It doesn't use the other orders.
 
 ## 10. Screen
 

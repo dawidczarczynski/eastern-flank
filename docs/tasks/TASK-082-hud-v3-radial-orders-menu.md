@@ -1,6 +1,6 @@
 # TASK-082: HUD v3 – radial orders menu (RMB on own unit)
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (new `OrdersMenu` control + detail card, `BattleController` input routing, `CameraRig` RMB drag vs. click), `HudModel`/new pure `OrdersMenuModel`, localisation, tests, docs. Role: **presentation-engineer**.
 - **Depends on**: **TASK-076**, **TASK-081c** (the last orders to offer; soft: TASK-080 targeting bar + toast, TASK-078 popup suppression, TASK-081 umbrella)
 - **Tags**: tactical-rules

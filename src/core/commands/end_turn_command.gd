@@ -29,8 +29,22 @@ func apply(state: GameState) -> Array[Dictionary]:
 		unit.activated = false
 		unit.slot_order = &""
 		unit.scoot_used = false
-		unit.ambush = false
 	events.append({"type": &"turn_started", "player": state.current_player, "turn": state.turn})
+	# An ambush lasts through the enemy's turn and ends as the owner's next turn starts.
+	for unit in state.units_of(state.current_player):
+		if unit.ambush:
+			unit.ambush = false
+			(
+				events
+				. append(
+					{
+						"type": &"unit_order_cleared",
+						"unit_id": unit.id,
+						"order": OrderRules.AMBUSH,
+						"reason": &"turn_started",
+					}
+				)
+			)
 	# The owner's smoke lasts through the enemy's turn and ends as the owner's next turn starts.
 	for i in range(state.smoke_hexes.size() - 1, -1, -1):
 		var smoke := state.smoke_hexes[i]
