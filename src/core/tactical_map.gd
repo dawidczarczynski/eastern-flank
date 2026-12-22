@@ -1,0 +1,171 @@
+class_name TacticalMap
+extends RefCounted
+## The battle map queried at any metre point (TASK-205, ADR 0029): terrain, height, land cover,
+## roads and rivers. Added beside HexGrid (nothing uses it yet); the battle switches to it in
+## TASK-208.
+##
+## Points are in TacticalSpace's metre frame (metres east / south of tile (0, 0)'s centre).
+## Terrain rules still come from the hex that contains the point (ADR 0028: the hex type is
+## derived from the land cover); the land cover itself is the sub-hex raster (16 m on imported
+## maps) or the hex-type fallback. A road / river link of a hex is a strip from the hex centre to
+## the midpoint of its edge towards the linked neighbour: roads TerrainFeatures.road_half_width_m
+## to each side, rivers half the hex's river water width.
+##
+## Every query is defined off the map: terrain WATER, cost IMPASSABLE, height 0, cover WATER,
+## no road, no river. Pure and read-only; no randomness.
+
+## Metres of one world unit (Hex.SIZE).
+var metres_per_unit := TacticalSpace.DEFAULT_METRES_PER_UNIT
+## Rectangle (metres) around every hex of the map, corner to corner; empty for an empty grid.
+var bounds_m := Rect2()
+## Size of `bounds_m` in metres.
+var size_m := Vector2.ZERO
+
+var _grid: HexGrid
+var _cover: LandCover
+var _surface: TerrainSurface
+
+
+## A map over `grid` with land cover `cover` (the hex-type fallback when null), `metres_per_unit`
+## and the height surface `surface` (a plain TerrainSurface over the grid when null).
+static func from_grid(
+	grid: HexGrid,
+	cover: LandCover = null,
+	metres_per_unit := TacticalSpace.DEFAULT_METRES_PER_UNIT,
+	surface: TerrainSurface = null
+) -> TacticalMap:
+	var map := TacticalMap.new()
+	map._grid = grid
+	map._cover = cover if cover != null else LandCover.from_grid(grid)
+	map._surface = surface if surface != null else TerrainSurface.new(grid)
+	map.metres_per_unit = metres_per_unit
+	map._compute_bounds()
+	return map
+
+
+## A map of an imported map: its grid, land-cover raster (fallback without one) and scale; null
+## when the map data is malformed (ImportedMap.to_grid). The surface is the tile blend, without
+## the river channels of the WaterNetwork.
+static func from_imported(imported: ImportedMap) -> TacticalMap:
+	var grid := imported.to_grid()
+	if grid == null:
+		return null
+	return from_grid(grid, LandCover.from_imported(imported), imported.metres_per_world_unit())
+
+
+## The rules grid under the map.
+func grid() -> HexGrid:
+	return _grid
+
+
+## Metre position of the centre of hex `c`.
+func hex_centre(c: Vector2i) -> Vector2:
+	var w := Hex.to_world(c, Hex.SIZE)
+	return Vector2(w.x, w.z) * metres_per_unit
+
+
+## Hex containing metre point `p` (whether or not it is on the map).
+func hex_at(p: Vector2) -> Vector2i:
+	return Hex.from_world(Vector3(p.x, 0.0, p.y) / metres_per_unit, Hex.SIZE)
+
+
+## Whether `p` lies in a hex of the map.
+func in_bounds(p: Vector2) -> bool:
+	return _grid.has_tile(hex_at(p))
+
+
+## Terrain type of the hex containing `p`; WATER off the map.
+func terrain_at(p: Vector2) -> Terrain.Type:
+	var c := hex_at(p)
+	return _grid.get_terrain(c) if _grid.has_tile(c) else Terrain.Type.WATER
+
+
+## Bare terrain movement cost of the hex containing `p` (HexGrid.move_cost); IMPASSABLE off the
+## map.
+func move_cost_at(p: Vector2) -> int:
+	return _grid.move_cost(hex_at(p))
+
+
+func passable_at(p: Vector2) -> bool:
+	return move_cost_at(p) != Terrain.IMPASSABLE
+
+
+## Ground height at `p` in game elevation units (TerrainSurface.height_at); 0 off the map.
+func height_at(p: Vector2) -> float:
+	if not in_bounds(p):
+		return 0.0
+	return _surface.height_at(p.x / metres_per_unit, p.y / metres_per_unit)
+
+
+## Land-cover kind at `p` (LandCover.class_at); WATER off the map.
+func cover_at(p: Vector2) -> LandCover.Kind:
+	if not in_bounds(p):
+		return LandCover.Kind.WATER
+	return _cover.class_at(p.x / metres_per_unit, p.y / metres_per_unit)
+
+
+## Whether `p` lies on a road strip (see the class comment); false off the map.
+func road_at(p: Vector2) -> bool:
+	if not in_bounds(p):
+		return false
+	return _on_strip(p, true)
+
+
+## Whether `p` lies on a river strip (see the class comment); false off the map.
+func river_at(p: Vector2) -> bool:
+	if not in_bounds(p):
+		return false
+	return _on_strip(p, false)
+
+
+## Whether `p` is within the strip of a road / river link of its own hex, or of a neighbour's
+## link pointing back at it (the strip of such a link ends on the shared edge, so it can reach
+## a few metres into this hex).
+func _on_strip(p: Vector2, road: bool) -> bool:
+	var c := hex_at(p)
+	var mask := _links(c, road)
+	for d in 6:
+		if mask & (1 << d) != 0 and _near_link(p, c, d, _half_width(c, road)):
+			return true
+	for d in 6:
+		var n := c + Hex.DIRECTIONS[d]
+		var back := (d + 3) % 6
+		if _links(n, road) & (1 << back) != 0 and _near_link(p, n, back, _half_width(n, road)):
+			return true
+	return false
+
+
+func _links(c: Vector2i, road: bool) -> int:
+	return _grid.road_links(c) if road else _grid.river_links(c)
+
+
+func _half_width(c: Vector2i, road: bool) -> float:
+	if road:
+		return Terrain.features().road_half_width_m
+	return _grid.river_width_m(c) * 0.5
+
+
+## Whether `p` is within `half_width` metres of the segment from the centre of `c` to the
+## midpoint of its edge towards direction `d`.
+func _near_link(p: Vector2, c: Vector2i, d: int, half_width: float) -> bool:
+	var a := hex_centre(c)
+	var b := (a + hex_centre(c + Hex.DIRECTIONS[d])) * 0.5
+	return Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) <= half_width
+
+
+func _compute_bounds() -> void:
+	var coords := _grid.coords()
+	if coords.is_empty():
+		bounds_m = Rect2()
+		size_m = Vector2.ZERO
+		return
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for c in coords:
+		var w := Hex.to_world(c, Hex.SIZE)
+		lo = lo.min(Vector2(w.x, w.z))
+		hi = hi.max(Vector2(w.x, w.z))
+	# Pointy-top hex: half a column (sqrt(3) / 2) to each side, one size to the corners.
+	var half := Vector2(Hex.SQRT3 * 0.5, 1.0) * Hex.SIZE
+	bounds_m = Rect2((lo - half) * metres_per_unit, (hi - lo + half * 2.0) * metres_per_unit)
+	size_m = bounds_m.size

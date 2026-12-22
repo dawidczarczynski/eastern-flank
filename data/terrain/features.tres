@@ -6,3 +6,4 @@
 script = ExtResource("1_feat")
 road_move_cost = 1
 river_extra_cost = 1
+road_half_width_m = 6.0
