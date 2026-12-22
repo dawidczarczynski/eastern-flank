@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="NavigationSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/navigation_settings.gd" id="1_nav"]
+
+[resource]
+script = ExtResource("1_nav")
+cell_size_m = 8.0
+river_crossing_m = 250.0

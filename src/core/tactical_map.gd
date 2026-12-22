@@ -118,6 +118,25 @@ func river_at(p: Vector2) -> bool:
 	return _on_strip(p, false)
 
 
+## Every road (`road` true) or river link strip of the map (TASK-206, NavGrid rasterises them),
+## each as [start: Vector2, end: Vector2, half_width: float]: the segment from a hex centre to
+## the midpoint of its edge towards the linked neighbour; road_at / river_at are true exactly
+## within half_width of one of them (on the map). Hexes in HexGrid.coords() order, directions in
+## Hex.DIRECTIONS order.
+func link_strips(road: bool) -> Array[Array]:
+	var strips: Array[Array] = []
+	for c in _grid.coords():
+		var mask := _links(c, road)
+		if mask == 0:
+			continue
+		var a := hex_centre(c)
+		for d in 6:
+			if mask & (1 << d) != 0:
+				var b := (a + hex_centre(c + Hex.DIRECTIONS[d])) * 0.5
+				strips.append([a, b, _half_width(c, road)])
+	return strips
+
+
 ## Whether `p` is within the strip of a road / river link of its own hex, or of a neighbour's
 ## link pointing back at it (the strip of such a link ends on the shared edge, so it can reach
 ## a few metres into this hex).
