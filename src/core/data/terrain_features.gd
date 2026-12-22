@@ -10,3 +10,6 @@ extends Resource
 ## Added to the terrain cost when entering a river hex (a tile with a river link), unless the
 ## step follows a road link (a bridge). Leaving a river hex costs nothing extra.
 @export var river_extra_cost: int = 1
+## Half the width (metres) of a road strip in the continuous battle map (TASK-205, TacticalMap):
+## a road link covers the points within this distance of its centre line.
+@export var road_half_width_m: float = 6.0

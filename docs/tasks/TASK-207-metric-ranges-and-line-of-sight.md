@@ -1,6 +1,6 @@
 # TASK-207: Continuous tactical space (3/9): ranges in metres, line of sight by ray
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core, data
 - **Depends on**: TASK-205
 - **Sections**: ADR 0029 (decision 4); GDD "Combat" (find with `tools/doc.py gdd`)

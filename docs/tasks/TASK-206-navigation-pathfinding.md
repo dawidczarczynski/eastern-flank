@@ -1,6 +1,6 @@
 # TASK-206: Continuous tactical space (2/9): navigation grid, pathfinding, reachable area
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core
 - **Depends on**: TASK-205
 - **Sections**: ADR 0029 (decisions 3, 5)
