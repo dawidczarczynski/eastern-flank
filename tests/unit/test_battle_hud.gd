@@ -92,7 +92,7 @@ func test_disabling_the_end_button_dims_it() -> void:
 	assert_eq(button.focus_mode, Control.FOCUS_NONE)
 
 
-func test_only_the_end_button_takes_the_mouse() -> void:
+func test_only_the_end_button_and_the_minimap_take_the_mouse() -> void:
 	_hud.refresh(_state)
 	var offenders: Array[String] = []
 	_collect_mouse_takers(_hud, offenders)
@@ -103,7 +103,7 @@ func test_only_the_end_button_takes_the_mouse() -> void:
 	offenders.erase("ActionBar")
 	for name in ["grid", "reset_view", "deselect", "save", "fire_support", "objectives"]:
 		offenders.erase(name)
-	assert_eq(offenders, ["EndTurnButton"])
+	assert_eq(offenders, ["EndTurnButton", "BattleMinimap"])
 
 
 func test_no_key_hint_panel() -> void:
@@ -262,16 +262,20 @@ func test_hud_mission_line_click_emits() -> void:
 	hud.free()
 
 
-func test_zoom_tape_follows_the_camera_and_dims_when_idle() -> void:
-	var zoom := _hud.zoom_indicator()
-	assert_eq(zoom.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+func test_zoom_strip_follows_the_camera_and_dims_when_idle() -> void:
+	var minimap := _hud.minimap()
+	assert_eq(minimap.mouse_filter, Control.MOUSE_FILTER_STOP)
 	_hud.set_zoom(3460.0, 1800.0, 26.0, 6640.0, 250.0)
-	assert_true(absf(zoom.shown_metres() - 3460.0) < 1.0, "first value is shown at once")
+	assert_true(absf(minimap.strip().shown_metres() - 3460.0) < 1.0, "first value is shown at once")
 	_hud.set_zoom(2768.0, 1500.0, 26.0, 6640.0, 250.0)
-	zoom._process(0.016)
-	assert_eq(zoom.content_alpha(), 1.0, "full opacity while zooming")
-	assert_true(zoom.shown_metres() < 3460.0 and zoom.shown_metres() > 2768.0, "eases")
-	zoom._process(0.5)
-	assert_true(absf(zoom.shown_metres() - 2768.0) < 1.0, "settles")
-	zoom._process(2.0)
-	assert_true(absf(zoom.content_alpha() - ZoomScale.IDLE_ALPHA) < 0.001, "dims when idle")
+	minimap.strip()._process(0.016)
+	assert_eq(minimap.strip().content_alpha(), 1.0, "full opacity while zooming")
+	assert_true(
+		minimap.strip().shown_metres() < 3460.0 and minimap.strip().shown_metres() > 2768.0, "eases"
+	)
+	minimap.strip()._process(0.5)
+	assert_true(absf(minimap.strip().shown_metres() - 2768.0) < 1.0, "settles")
+	minimap.strip()._process(2.0)
+	assert_true(
+		absf(minimap.strip().content_alpha() - ZoomScale.IDLE_ALPHA) < 0.001, "dims when idle"
+	)

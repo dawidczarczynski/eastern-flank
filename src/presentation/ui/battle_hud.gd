@@ -23,7 +23,6 @@ const ACTION_OBJECTIVES := &"objectives"
 const SHADE_HEIGHT := 120
 const TOAST_BOTTOM := ActionBar.HEIGHT + ActionBar.NOTICE_GAP
 const TARGETING_TOP := 118
-const ZOOM_LEFT := 18.0  # zoom tape (TASK-267), px from the left edge
 const SIDE_WIDTH := 236
 ## Side flag + faction flag per player (TASK-130); the second is hidden when it repeats the first.
 const FLAGS_PER_SIDE := 2
@@ -52,7 +51,7 @@ var _end_button: EndTurnButton
 var _banner: TurnBanner
 var _toast: Toast
 var _targeting: TargetingBar
-var _zoom: ZoomIndicator
+var _minimap: BattleMinimap
 var _result_shown := false
 var _prev_turn := -1
 var _prev_player := -1
@@ -551,18 +550,19 @@ func _build_notices() -> void:
 
 
 func _build_zoom() -> void:
-	_zoom = ZoomIndicator.new()
-	_zoom.place(ZOOM_LEFT, ActionBar.HEIGHT)
-	add_child(_zoom)
+	_minimap = BattleMinimap.new()
+	add_child(_minimap)
 
 
-## Feeds the zoom tape (TASK-267): camera distance and height, zoom range and one hex, in metres.
+## Feeds the zoom strip (TASK-267 / TASK-280): camera distance and height, zoom range and one hex,
+## in metres.
 func set_zoom(distance_m: float, height_m: float, min_m: float, max_m: float, hex_m: float) -> void:
-	_zoom.set_view(distance_m, height_m, min_m, max_m, hex_m)
+	_minimap.set_zoom_view(distance_m, height_m, min_m, max_m, hex_m)
 
 
-func zoom_indicator() -> ZoomIndicator:
-	return _zoom
+## The minimap with its zoom strip (bottom-right corner).
+func minimap() -> BattleMinimap:
+	return _minimap
 
 
 func _build_report_button() -> void:

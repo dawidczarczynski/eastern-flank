@@ -76,3 +76,9 @@ func test_idle_alpha_fades_after_the_hold() -> void:
 
 func test_hex_across_is_250_m_on_the_default_map() -> void:
 	assert_true(_near(ZoomScale.hex_metres(MapScale.DEFAULT_METRES_PER_UNIT), 250.0))
+
+
+func test_strip_x_is_horizontal_log_scale() -> void:
+	assert_true(_near(ZoomScale.x_of(3460.0, 3460.0, 150.0), 150.0))
+	assert_true(_near(ZoomScale.x_of(1000.0, 100.0, 0.0), ZoomScale.STRIP_PX_PER_DECADE))
+	assert_true(ZoomScale.x_of(10.0, 100.0, 0.0) < 0.0)
