@@ -109,18 +109,57 @@ func test_only_the_frame_takes_the_mouse() -> void:
 	assert_eq(_map.mouse_filter, Control.MOUSE_FILTER_STOP)
 	assert_true(_map._has_point(_map._map_box().get_center()))
 	assert_false(_map._has_point(Vector2(5, 3)), "the header row beside the tab passes through")
+	assert_false(_map._has_point(Vector2(BattleMinimap.WIDTH * 0.5, 3)))
 	assert_false(_map._has_point(Vector2(BattleMinimap.WIDTH + 5.0, 100.0)))
 	for child in _map.get_children():
 		assert_eq((child as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
-func test_collapse_folds_to_the_header() -> void:
-	var full := _map.block_size().y
+func test_collapse_slides_the_block_out_to_the_right() -> void:
+	var full := _map.block_size()
+	assert_eq(_map.slide_progress(), 0.0)
 	_map.toggle_collapsed()
 	assert_true(_map.collapsed)
-	assert_true(_map.block_size().y < full * 0.2)
+	assert_eq(_map.block_size(), full, "the block keeps its size, it only moves")
+	_map.advance_slide(BattleMinimap.SLIDE_SECONDS * 0.5)
+	var half := _map.slide_progress()
+	assert_true(half > 0.5 and half < 1.0, "ease out: more than half way after half the time")
+	_map.advance_slide(1.0)
+	assert_eq(_map.slide_progress(), 1.0)
+	assert_true(_map.offset_left >= 0.0, "fully past the right screen edge")
 	_map.toggle_collapsed()
-	assert_eq(_map.block_size().y, full)
+	_map.advance_slide(1.0)
+	assert_eq(_map.slide_progress(), 0.0)
+	assert_eq(_map.offset_right, -BattleMinimap.RIGHT)
+
+
+func test_handle_takes_the_mouse_only_when_collapsed() -> void:
+	var inside := _map.handle_rect().get_center()
+	assert_false(_map._has_point(inside), "no handle while the block is out")
+	_map.toggle_collapsed()
+	_map.advance_slide(1.0)
+	assert_true(_map._has_point(inside))
+	assert_false(_map._has_point(_map._map_box().get_center()), "the hidden block takes nothing")
+	assert_false(_map._has_point(inside + Vector2(-60, 0)))
+	assert_eq(_map._item_at(inside), &"handle")
+
+
+func test_handle_geometry_is_a_narrow_tab_at_the_edge_mid_height() -> void:
+	var rect := _map.handle_rect()
+	assert_eq(rect.size, BattleMinimap.HANDLE_SIZE)
+	assert_eq(rect.end.x, 0.0, "the handle sits against the block's left side = the screen edge")
+	assert_true(absf(rect.get_center().y - _map.block_size().y * 0.5) < 1.0)
+
+
+func test_clicking_the_handle_or_hide_button_toggles() -> void:
+	var hide := _map.hide_rect().get_center()
+	assert_true(_map._has_point(hide), "the header's hide button takes the mouse")
+	assert_eq(_map._item_at(hide), &"hide")
+	_map._press(hide)
+	assert_true(_map.collapsed)
+	_map.advance_slide(1.0)
+	_map._press(_map.handle_rect().get_center())
+	assert_false(_map.collapsed)
 
 
 func test_camera_feed_builds_a_four_corner_footprint() -> void:

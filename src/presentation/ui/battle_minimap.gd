@@ -26,6 +26,14 @@ const ROUND_INSET := 13.0
 const RIGHT := 18.0
 const BOTTOM := 98.0
 const NAV_SECONDS := 0.25
+## M / the handle slide the whole block out to the right screen edge in this time (ease out).
+const SLIDE_SECONDS := 0.2
+## The narrow tab that stays at the right screen edge while the block is out.
+const HANDLE_SIZE := Vector2(22, 80)
+const HANDLE_CHAMFER := 6.0
+const HANDLE_FONT_SIZE := 11
+const HANDLE_HOT := 0.18  # lightening of the amber on hover
+const HIDE_WIDTH := 18.0
 const PULSE_SECONDS := 1.5
 const OWN_HALF := 3.0
 const ENEMY_HALF := 4.0
@@ -55,7 +63,10 @@ const COVER_COLORS: Array[Color] = [
 ]
 const _SHADER := preload("res://assets/shaders/minimap_cover.gdshader")
 
+## True while the block is slid out (or sliding out) to the right; M and the handle toggle it.
 var collapsed := false
+
+var _slide_t := 0.0  # 0 = shown, 1 = slid out; linear in time, eased by slide_progress()
 
 var _bounds := Rect2()
 var _area := Rect2()  # the letterboxed map inside MAP_SIZE (box-local px)
@@ -162,14 +173,15 @@ func strip() -> MinimapStrip:
 
 ## Size of the whole block (header included); the owner may read it to avoid it.
 func block_size() -> Vector2:
-	return Vector2(WIDTH, _header_height() + (0.0 if collapsed else FRAME_H))
+	return Vector2(WIDTH, _header_height() + FRAME_H)
 
 
 func _layout() -> void:
 	var size_px := block_size()
 	custom_minimum_size = size_px
-	offset_right = -RIGHT
-	offset_left = -RIGHT - size_px.x
+	var shift := slide_progress() * (WIDTH + RIGHT)
+	offset_right = -RIGHT + shift
+	offset_left = -RIGHT - size_px.x + shift
 	offset_bottom = -BOTTOM
 	offset_top = -BOTTOM - size_px.y
 	var top := _map_box().position
@@ -181,7 +193,7 @@ func _layout() -> void:
 	_roads_rect.size = _area.size
 	_strip.position = Vector2(1.0, _strip_y())
 	for child: Control in [_raster, _roads_rect, _strip, _overlay]:
-		child.visible = not collapsed
+		child.visible = _slide_t < 1.0
 	queue_redraw()
 	_overlay.queue_redraw()
 
@@ -428,9 +440,35 @@ func set_hover_hex(coord: Variant) -> void:
 func toggle_collapsed() -> void:
 	collapsed = not collapsed
 	_dragging = false
+	_pressed_item = &""
 	_hover_item = &""
 	_sync_strip()
 	_layout()
+
+
+## 0 = block shown, 1 = fully slid out to the right (ease out over SLIDE_SECONDS).
+func slide_progress() -> float:
+	return 1.0 - pow(1.0 - _slide_t, 3.0)
+
+
+## Moves the slide towards its target by `delta` seconds.
+func advance_slide(delta: float) -> void:
+	var target := 1.0 if collapsed else 0.0
+	if is_equal_approx(_slide_t, target):
+		return
+	_slide_t = move_toward(_slide_t, target, delta / SLIDE_SECONDS)
+	_layout()
+
+
+## The handle tab in this control's coordinates: left of the block, centred on its height. After
+## the slide it is the only thing on screen, against the right edge.
+func handle_rect() -> Rect2:
+	return Rect2(Vector2(-HANDLE_SIZE.x, (block_size().y - HANDLE_SIZE.y) * 0.5), HANDLE_SIZE)
+
+
+## The `▸` button at the right end of the header row.
+func hide_rect() -> Rect2:
+	return Rect2(Vector2(WIDTH - HIDE_WIDTH, 0), Vector2(HIDE_WIDTH, _header_height()))
 
 
 ## Distance currently drawn at the strip's pointer (metres).
@@ -465,6 +503,7 @@ func area() -> Rect2:
 
 
 func _process(delta: float) -> void:
+	advance_slide(delta)
 	_poll_roads()
 	if not _pulses.is_empty():
 		for pulse in _pulses:
@@ -510,13 +549,15 @@ func _hex_text() -> String:
 
 func _has_point(point: Vector2) -> bool:
 	if collapsed:
-		return Rect2(Vector2.ZERO, Vector2(_tab_width(), _header_height())).has_point(point)
-	return _frame_rect().has_point(point)
+		return handle_rect().has_point(point)
+	return _frame_rect().has_point(point) or hide_rect().has_point(point)
 
 
 func _item_at(point: Vector2) -> StringName:
 	if collapsed:
-		return &"tab"
+		return &"handle" if handle_rect().has_point(point) else &""
+	if hide_rect().has_point(point):
+		return &"hide"
 	var box := _map_box()
 	if box.has_point(point):
 		return _map_item(point - box.position)
@@ -582,7 +623,7 @@ func _press(point: Vector2) -> void:
 	queue_redraw()
 	_overlay.queue_redraw()
 	match item:
-		&"tab":
+		&"handle", &"hide":
 			toggle_collapsed()
 		&"north":
 			north_pressed.emit()
@@ -619,28 +660,24 @@ func _clamp_to_area(local: Vector2) -> Vector2:
 
 func _get_tooltip(_at_position: Vector2) -> String:
 	var item := _hover_item
-	if item == &"plus" or item == &"minus" or item == &"home" or item == &"north":
+	if item in [&"plus", &"minus", &"home", &"north", &"handle", &"hide"]:
 		return String(item)
 	return ""
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
-	match for_text:
-		"plus":
-			return ActionTooltip.new(
-				tr("ZOOM IN").to_upper(), tr("WHEEL ↑").to_upper(), tr("TIP_MINIMAP_ZOOM_IN")
-			)
-		"minus":
-			return ActionTooltip.new(
-				tr("ZOOM OUT").to_upper(), tr("WHEEL ↓").to_upper(), tr("TIP_MINIMAP_ZOOM_OUT")
-			)
-		"home":
-			return ActionTooltip.new(
-				tr("RESET VIEW").to_upper(), tr("HOME").to_upper(), tr("TIP_MINIMAP_RESET")
-			)
-		"north":
-			return ActionTooltip.new(tr("FACE NORTH").to_upper(), "", tr("TIP_MINIMAP_NORTH"))
-	return null
+	var texts: Dictionary = {
+		"handle": [tr("SHOW MAP"), "M", "TIP_MINIMAP_SHOW"],
+		"hide": [tr("HIDE MAP"), "M", "TIP_MINIMAP_HIDE"],
+		"plus": [tr("ZOOM IN"), tr("WHEEL ↑"), "TIP_MINIMAP_ZOOM_IN"],
+		"minus": [tr("ZOOM OUT"), tr("WHEEL ↓"), "TIP_MINIMAP_ZOOM_OUT"],
+		"home": [tr("RESET VIEW"), tr("HOME"), "TIP_MINIMAP_RESET"],
+		"north": [tr("FACE NORTH"), "", "TIP_MINIMAP_NORTH"],
+	}
+	if not texts.has(for_text):
+		return null
+	var entry: Array = texts[for_text]
+	return ActionTooltip.new(String(entry[0]).to_upper(), String(entry[1]).to_upper(), tr(entry[2]))
 
 
 # --- drawing: header, frame, strip --------------------------------------------------------------
@@ -658,8 +695,7 @@ func _tab_width() -> float:
 
 func _draw() -> void:
 	_draw_header()
-	if collapsed:
-		return
+	_draw_handle()
 	var frame := _frame_rect()
 	var line := HOVER_FRAME if _block_hover else UiPalette.LINE
 	var box := frame.size
@@ -691,18 +727,69 @@ func _draw_header() -> void:
 	)
 	var meta_font := HudTheme.mono(400, 1)
 	var meta := _extent_text()
-	if collapsed:
-		meta += "   ▸ M"
 	var w := meta_font.get_string_size(meta, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	draw_string(
 		meta_font,
-		Vector2(WIDTH - w, tab.y - 5.0),
+		Vector2(WIDTH - HIDE_WIDTH - w, tab.y - 5.0),
 		meta,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		10,
 		UiPalette.HUD_MUTED
 	)
+	var hot := _hover_item == &"hide"
+	draw_string(
+		meta_font,
+		Vector2(WIDTH - HIDE_WIDTH + 4.0, tab.y - 5.0),
+		"▸",
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		10,
+		UiPalette.AMBER if hot else UiPalette.HUD_MUTED
+	)
+
+
+## The vertical `◂ MAP` tab (HUD v3 tab look, chamfered on its left corners); it fades in while
+## the block slides out and takes the mouse only once `collapsed`.
+func _draw_handle() -> void:
+	var fade := slide_progress()
+	if fade <= 0.0:
+		return
+	var rect := handle_rect()
+	var fill := UiPalette.AMBER
+	if _hover_item == &"handle":
+		fill = fill.lightened(HANDLE_HOT)
+	var shape := HudShapes.chamfer(rect.size, HANDLE_CHAMFER, 0, 0, HANDLE_CHAMFER)
+	for i in shape.size():
+		shape[i] += rect.position
+	var ink := UiPalette.INK
+	ink.a = fade
+	fill.a = fade
+	var outline := UiPalette.LINE
+	outline.a = fade
+	draw_colored_polygon(shape, fill)
+	var closed := shape.duplicate()
+	closed.append(shape[0])
+	draw_polyline(closed, outline, 1.0)
+	var font := HudTheme.mono(600, FramedPanel.TAB_SPACING)
+	var step := ceilf(font.get_height(HANDLE_FONT_SIZE)) - 1.0
+	var glyphs := ["◂", "M", "A", "P"]
+	var top := rect.position.y + (rect.size.y - step * glyphs.size()) * 0.5
+	for i in glyphs.size():
+		var glyph: String = glyphs[i]
+		var gw := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, HANDLE_FONT_SIZE).x
+		draw_string(
+			font,
+			Vector2(
+				rect.position.x + (rect.size.x - gw) * 0.5,
+				top + step * i + font.get_ascent(HANDLE_FONT_SIZE)
+			),
+			glyph,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			HANDLE_FONT_SIZE,
+			ink
+		)
 
 
 ## `N ↑ · 7.5 × 5.2 KM`: the map's extent.

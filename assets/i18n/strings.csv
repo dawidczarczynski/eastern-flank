@@ -917,5 +917,9 @@ WHEEL ↓,WHEEL ↓,KÓŁKO ↓
 TIP_MINIMAP_ZOOM_IN,Camera closer by one notch.,Kamera bliżej o jeden stopień.
 TIP_MINIMAP_ZOOM_OUT,Camera farther by one notch.,Kamera dalej o jeden stopień.
 TIP_MINIMAP_NORTH,Turns the camera so that north is up.,"Obraca kamerę tak, by północ była u góry."
+SHOW MAP,SHOW MAP,POKAŻ MAPĘ
+HIDE MAP,HIDE MAP,SCHOWAJ MAPĘ
+TIP_MINIMAP_SHOW,Slides the minimap back in.,Wsuwa minimapę z powrotem.
+TIP_MINIMAP_HIDE,Slides the minimap out to the right edge.,Wysuwa minimapę za prawą krawędź.
 TIP_MINIMAP_RESET,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
 HOME,HOME,HOME
