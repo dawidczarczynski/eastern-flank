@@ -106,6 +106,20 @@ Display-only (no input), screen-space, `mouse_filter = IGNORE`. Shows the camera
 - At the limit: amber `MIN` / `MAX` tag (ink text, mono 9.5) in the chip.
 - Under the panel: `ALT 1.84 km` (camera height above the look-at point), mono 9.5 `--muted` ls .12em.
 - Timing: the tape eases to the new value in 0.12 s; 1.5 s after the last zoom change the whole indicator fades to 55 % opacity in 0.3 s; any zoom change restores 100 % at once.
+- **Superseded in placement and orientation by §09 (2026-12-22)**: the tape becomes the horizontal zoom strip of the minimap; the scale maths, ticks, readout format, MIN / MAX and timing above still apply.
+
+### 09 Minimap with zoom strip (accepted 2026-12-22, TASK-280; `battle_minimap.html`, variant B, buttons B1 "end caps")
+One framed block in the bottom-right corner: a north-up overview of the whole battle map that navigates the camera, with the zoom tape (§08) docked under it as a horizontal strip.
+- Placement: right 18 px, bottom 98 px (18 px above the bottom bar's hatch); never over the End-turn zone or the toast row.
+- Header: tab `MAP · ZOOM` (amber, §Shapes) + right meta `N ↑ · 7.5 × 5.2 KM` (map extent, mono 9.5 `--muted`). No buttons in the header.
+- Frame: framed panel 306 px wide, chamfer 12 (tr+bl), outer `--line` (hover over the block: amber .7), inner `--panel`, 6 px padding.
+- Map rect 292 × 202 (letterboxed to the map's aspect): flat raster baked once at load – open `#627c33` at 70 % darkened 25 % by ink, forest `#2f4a26`, water `#17323b`, built-up `#86837b`, roads `#a29c8f` 1 px, rail dashed `--muted`; no hex grid. Units: own 6×6 squares `--fa`, enemy 7 px diamonds `--fb`, both 1 px ink outline; selected unit = 4 amber corner brackets 12 px. New enemy contact: red ring (r 9, 1.5 px) pulses 3× in 1.5 s.
+- Camera footprint: the view frustum cut with the ground, a trapezoid (far edge wide), 1.5 px `--amber`, fill amber .08 (dragging: .22); 3 px amber dot at the camera target; 1 px dashed amber line from the near edge to the camera position. Turns with yaw, scales with distance.
+- Map controls (round, 22 px, fill `--panel` .7, 1 px `--line`; hover border `--amber`): top-left north arrow (amber N arrow + `--muted` yaw tick; click = face north), top-right reset `⌂` (= Home).
+- Zoom strip under the map, 1 px `--line` above: `−` end cap left, `+` end cap right (27 × 53, the strip's full height, 1 px `--line` divider; 14 px line icons 1.5 px, amber .75, hover `--amber` + cell fill amber .12, pressed .2, disabled `rgba(223,229,214,.3)` at MAX / MIN). Between them a 28 px horizontal log tape (120 px per decade, ticks hanging from the top edge 12 / 6 px, labels under them mono 9.5 `--muted`, hex mark at 250 m, amber caret + 1 px line at the centre, side ends fade 30 px), then a 24 px row: `HEX 07·04` under the cursor left, readout (mono 14 bold, amber while zooming, `MIN` / `MAX` tag as §08) centre, `ALT 1.90` right.
+- Tooltips on the buttons: bottom-bar tooltip (title Chakra 13 + key cap, description Chakra 12 `--desc`, 240 px, chamfer 8 tl/br) after 0.4 s – `ZOOM IN [Wheel ↑]`, `ZOOM OUT [Wheel ↓]`, `RESET VIEW [Home]`.
+- Input: LMB click on the map → the camera target eases there in 0.25 s (yaw and zoom kept); LMB drag → the footprint follows the cursor live; wheel over the block → zoom by one notch; RMB does nothing; `M` collapses the block to its header (and back).
+- Idle: only the tape strip dims to 55 % (§08 timing); the map never dims.
 
 ### Screen-level decoration
 Vignette `radial-gradient(ellipse 110% 85% at 50% 50%, transparent 62%, rgba(0,0,0,.42))` + scanlines `repeating-linear-gradient(transparent 0 3px, rgba(0,0,0,.05) 3px 4px)` over the map; 22px corner brackets (1.5px line) at 10px inset in all four screen corners. All overlays pointer-events:none.

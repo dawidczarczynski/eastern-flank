@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Battle minimap</title>
+<style>
+@font-face{font-family:'Chakra Petch';font-weight:600;src:url(../../../assets/fonts/chakra_petch/ChakraPetch-SemiBold.ttf)}
+@font-face{font-family:'Chakra Petch';font-weight:700;src:url(../../../assets/fonts/chakra_petch/ChakraPetch-Bold.ttf)}
+@font-face{font-family:'Chakra Petch';font-weight:400;src:url(../../../assets/fonts/chakra_petch/ChakraPetch-Regular.ttf)}
+@font-face{font-family:'JetBrains Mono';src:url(../../../assets/fonts/jetbrains_mono/JetBrainsMono.ttf)}
+:root{--bg-app:#0a0c09;--panel:rgba(8,11,8,.86);--panel-solid:rgba(8,11,8,.93);--line:rgba(232,176,74,.34);--amber:#e8b04a;
+--text:#dfe5d6;--muted:#8d9585;--desc:#b7bfae;--err:#e07c5e;--ink:#0a0c09;--note-bg:rgba(232,176,74,.1);--note-text:#f0c66e;
+--fa:#5b93d6;--fb:#d76a52}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg-app);color:var(--text);font:400 13px/1.5 'Chakra Petch',sans-serif;padding:0 0 60px}
+.banner{background:repeating-linear-gradient(135deg,var(--amber) 0 6px,#000 6px 9px);padding:4px 0}
+.banner div{background:var(--ink);color:var(--amber);font:600 12px 'JetBrains Mono',monospace;letter-spacing:.14em;padding:8px 24px}
+main{max-width:1400px;margin:0 auto;padding:0 24px}
+h1{font:700 26px/1.1 'Chakra Petch';text-transform:uppercase;letter-spacing:.06em;margin:24px 0 6px}
+h2{font:700 19px/1.1 'Chakra Petch';text-transform:uppercase;letter-spacing:.06em;margin:40px 0 4px;color:var(--amber)}
+h2 small{color:var(--muted);font-weight:400;font-size:13px;letter-spacing:.02em;text-transform:none;margin-left:10px}
+p,li{color:var(--desc);max-width:1040px}
+code{font-family:'JetBrains Mono',monospace;font-size:11.5px}
+table{border-collapse:collapse;margin:10px 0;font-size:12px;max-width:1150px}
+td,th{border-bottom:1px solid var(--line);padding:4px 12px 4px 0;text-align:left;vertical-align:top}
+th{color:var(--muted);font:600 10px 'JetBrains Mono';letter-spacing:.14em;text-transform:uppercase}
+.godot{border-left:3px solid var(--amber);background:var(--note-bg);color:var(--note-text);padding:6px 12px;font-size:12px;max-width:1150px;margin-top:8px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.crop{position:relative;width:470px;height:360px;overflow:hidden;border:1px solid var(--line)}
+.cap{font:600 10px 'JetBrains Mono';letter-spacing:.16em;color:var(--muted);margin:6px 0 0;text-transform:uppercase}
+.map{position:absolute;inset:0;background:
+ radial-gradient(ellipse 30% 22% at 30% 40%,rgba(23,50,59,.9),transparent 70%),
+ radial-gradient(ellipse 60% 40% at 25% 75%,rgba(47,74,38,.9),transparent 70%),
+ radial-gradient(ellipse 50% 30% at 80% 20%,rgba(63,90,45,.8),transparent 70%),
+ linear-gradient(170deg,#627c33,#4f6a2c 50%,#837b50)}
+.map:after{content:'';position:absolute;inset:0;background:
+ radial-gradient(ellipse 110% 85% at 50% 50%,transparent 62%,rgba(0,0,0,.42)),
+ repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.05) 3px 4px)}
+.full{position:absolute;left:0;top:0;width:1440px;height:900px;transform:scale(.5);transform-origin:0 0}
+.fullwrap{position:relative;width:722px;height:452px;overflow:hidden;border:1px solid var(--line)}
+.turnbar{position:absolute;left:50%;top:0;width:640px;margin-left:-320px;height:84px;background:var(--panel);clip-path:polygon(0 0,100% 0,calc(100% - 26px) 100%,26px 100%)}
+.bbar{position:absolute;left:0;right:0;bottom:0;height:76px;background:var(--panel-solid);border-top:1px solid var(--line)}
+.bbar:before{content:'';position:absolute;left:0;right:0;top:-5px;height:4px;background:repeating-linear-gradient(135deg,var(--line) 0 2px,transparent 2px 6px)}
+.endturn{position:absolute;right:14px;bottom:12px;width:220px;height:52px;background:var(--fa);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);
+ color:var(--ink);font:700 15px/52px 'Chakra Petch';letter-spacing:.14em;text-align:center}
+.ready{position:absolute;right:250px;bottom:20px;font:600 10px 'JetBrains Mono';letter-spacing:.14em;color:var(--muted)}
+.ghost{position:absolute;left:18px;top:268px;width:58px;height:302px;border:1px dashed rgba(224,124,94,.6);color:var(--err);font:600 10px 'JetBrains Mono';
+ writing-mode:vertical-rl;text-align:center;letter-spacing:.2em;padding:0 18px}
+.tab{display:inline-block;background:var(--amber);color:var(--ink);font:600 10.5px 'JetBrains Mono';letter-spacing:.12em;padding:3px 16px 3px 8px;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 100%,0 100%);white-space:nowrap}
+.frame{padding:1px;background:var(--line)}
+.hot>.frame,.hot.frame{background:rgba(232,176,74,.7)}
+.ch12{clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+.ch10{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+.ch8{clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px))}
+.ch10tl{clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px)}
+.inner{background:var(--panel);width:100%;height:100%;position:relative}
+.chip{font:700 15px/1 'JetBrains Mono';color:var(--text);padding:6px 9px 6px 8px;white-space:nowrap}
+.chip u{text-decoration:none;font-size:10px;font-weight:400;color:var(--muted);margin-left:3px;letter-spacing:.08em}
+.zooming .chip{color:var(--amber)}
+.sub{font:400 9.5px 'JetBrains Mono';color:var(--muted);letter-spacing:.12em;white-space:nowrap}
+.idle{opacity:.55}
+.btn{width:24px;height:24px;border:1px solid var(--line);color:var(--amber);font:600 13px/22px 'JetBrains Mono';text-align:center;background:rgba(8,11,8,.6)}
+.btn.on{background:rgba(232,176,74,.2)}
+.btns{display:flex;gap:4px}
+.hdr{display:flex;align-items:flex-end;justify-content:space-between}
+.hdr .r{font:400 9.5px 'JetBrains Mono';color:var(--muted);letter-spacing:.12em;padding:0 2px 3px 0}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:4px 8px 5px;font:400 9.5px 'JetBrains Mono';color:var(--muted);letter-spacing:.12em;border-top:1px solid var(--line)}
+.foot b{color:var(--text);font-weight:600}
+.key{border:1px solid var(--line);color:var(--amber);font:10px 'JetBrains Mono';padding:0 4px}
+.abs{position:absolute}
+svg text{font-family:'JetBrains Mono',monospace}
+</style>
+</head>
+<body>
+<div class="banner"><div>ACCEPTED 2026-12-22 · VARIANT B WITH BUTTONS B1 (END CAPS) · BATTLE HUD · MINIMAP + ZOOM · TASK-280 · A, C and B2 kept for reference only</div></div>
+<main>
+<h1>Minimap with navigation – battle HUD</h1>
+<p><b>Need.</b> A north-up overview of the whole battle map in the <b>bottom-right corner</b> that also navigates: the player sees where the camera is looking and jumps or drags the view there. The accepted zoom tape (§08, now at the left edge) moves next to the minimap so the two read as one navigation instrument and the left margin is free again.</p>
+<p><b>Data.</b> Map extent (Suwałki: 30 × 24 hexes, 250 m → ≈ 7.5 × 5.2 km); terrain as a flat staff-map-style raster (water, forest, built-up, roads, rail) baked once at load; own units (blue squares) and <b>spotted</b> enemy units only (red diamonds – shape carries the side, not only colour); the selected unit (amber brackets); the <b>camera footprint</b> = the view frustum cut with the ground, a trapezoid that turns with the camera yaw (Q/E) and grows with the zoom; a north arrow; camera distance (zoom tape) and ALT.</p>
+<p><b>Navigation.</b> LMB click on the minimap → the camera target eases there (0.25 s), yaw and zoom kept. LMB drag → the footprint follows the cursor live. Wheel over the minimap or the tape → zoom (same notches as the map). <span class="key">⌂</span> = reset view (same as Home), <span class="key">N</span>-arrow click = turn the camera to north. <span class="key">M</span> = collapse / expand. RMB on the minimap does nothing (no orders from the minimap).</p>
+<p><b>States.</b> <i>Idle</i> · <i>Hover</i> (frame line brighter, crosshair + hex readout under the cursor) · <i>Drag / zooming</i> (footprint filled amber, zoom readout amber, tape full opacity) · <i>Contact</i> (newly spotted enemy: red ring pulses 3× for 1.5 s) · <i>Collapsed</i> (tab only). The minimap is the only part that takes mouse input (<code>mouse_filter = STOP</code> on its map rect); the tape stays display-only except the wheel. It must not cover the End-turn block in the bottom bar or the toast row (18 px above the bar, centre).</p>
+
+<h2>Context <small>all three at 1440×900, 50 %; the dashed red box is where the zoom tape stands today (removed)</small></h2>
+<div class="row" id="ctx"></div>
+
+<h2>A · Instrument cluster <small>recommended – the accepted tape unchanged in look, only shorter and mirrored, beside a framed map panel</small></h2>
+<div class="row" id="rowA"></div>
+<table>
+<tr><th>Part</th><th>Value</th></tr>
+<tr><td>Placement</td><td>Cluster right-aligned 18 px from the right edge, bottom 18 px above the bottom bar's hatch (bottom = 76 + 4 + 18 = 98 px). Toasts stay centred, no overlap.</td></tr>
+<tr><td>Map panel</td><td>Tab <code>MAP</code> (amber) + right meta <code>N ↑ · 7.5 × 5.2 KM</code> (mono 9.5 <code>--muted</code>); framed panel chamfer 12 (tr+bl), outer <code>--line</code> (hover: amber .7), inner <code>--panel</code>; map rect 280 × 194 px (aspect of the map, letterboxed with thin hatch <code>--line</code>), 6 px inset; footer 22 px: <code>HEX 07·04</code> under the cursor (mono 9.5, value <code>--text</code> 600) left, 1 km scale bar right.</td></tr>
+<tr><td>Buttons</td><td>In the tab row right of the meta: <code>−</code> <code>+</code> <code>⌂</code> 24 × 24, 1 px <code>--line</code>, amber mono 13 – bottom-bar icon-button states (hover amber .12, pressed .2). Tooltips as the bottom bar's.</td></tr>
+<tr><td>Map content</td><td>Water <code>#17323b</code>, forest <code>#2f4a26</code>, open <code>#627c33</code> at 70 %, built-up <code>#86837b</code>, roads <code>#a29c8f</code> 1 px, rail dashed <code>--muted</code>; hex grid off. Units: own 6 × 6 squares <code>--fa</code>, enemy 7 px diamonds <code>--fb</code>, both with 1 px ink outline; selected = 4 amber corner brackets 12 px.</td></tr>
+<tr><td>Footprint</td><td>Trapezoid, 1.5 px <code>--amber</code>, fill amber .08 (drag: .22); a 3 px amber dot at the camera target; a 1 px dashed amber line from the near edge to the camera position.</td></tr>
+<tr><td>North arrow</td><td>Top-left of the map rect: 18 px circle 1 px <code>--line</code>, amber <code>N</code> arrow pointing to map north and a thin <code>--muted</code> tick showing camera yaw; click = face north.</td></tr>
+<tr><td>Zoom tape</td><td>§08 look, shortened to 56 × 222 (= map panel height), 8 px left of the panel; ticks and caret mirrored to the <b>left</b> edge, readout chip 10 px left of the tape; <code>ZOOM</code> tab on top level with <code>MAP</code>; <code>ALT</code> under the chip. Idle fade as §08.</td></tr>
+<tr><td>Collapsed (M)</td><td>Only the two tabs remain + <code>▸ M</code> keycap; tape chip stays visible next to them.</td></tr>
+</table>
+<div class="godot">Godot: new <code>BattleMinimap</code> (Control) beside <code>ZoomIndicator</code> in <code>BattleHud</code>; <code>ZoomIndicator</code> gains a <code>mirrored</code> flag and a <code>tape_height</code>; frame / tab / chamfer from <code>HudShapes</code>, colours from <code>UiPalette</code>. Map raster = one <code>ImageTexture</code> baked from map data at load (no per-frame work); units and footprint drawn in <code>_draw()</code>; clicks go to <code>CameraRig.set_target()</code>.</div>
+
+<h2>B · Map with zoom strip <small>one framed block: a horizontal zoom tape docked under the map</small></h2>
+<div class="row" id="rowB"></div>
+<table>
+<tr><th>Part</th><th>Value</th></tr>
+<tr><td>Placement</td><td>Right 18 px, bottom 98 px; one panel 304 px wide.</td></tr>
+<tr><td>Map</td><td>As A, map rect 292 × 202; tab <code>MAP · ZOOM</code> + meta <code>N ↑ · 7.5 × 5.2 KM</code> only – no buttons in the tab row (revised 2026-12-22, see "B · Buttons" below).</td></tr>
+<tr><td>Zoom strip</td><td>Below the map, inside the same frame, divided by 1 px <code>--line</code>: a 28 px horizontal log tape (120 px per decade, ticks hanging from the top edge 12 / 6 px, labels under them, mono 9.5 <code>--muted</code>, amber caret at the centre), then a 24 px row: <code>HEX</code> left, readout chip centre (mono 14 bold), <code>ALT</code> right. Side ends fade 30 px. The hex glyph at 250 m kept.</td></tr>
+<tr><td>Trade-off</td><td>Reads as one instrument and keeps the left side of the map free, but the tape turns horizontal – a new orientation of an accepted component, and its idle fade must not dim the map.</td></tr>
+</table>
+<div class="godot">Godot: <code>BattleMinimap</code> owns a horizontal tape drawn with <code>ZoomScale</code> maths; <code>ZoomIndicator</code> either gains an orientation or is replaced inside this block.</div>
+
+<h2>B · Buttons <small>revision – the 24 px key-cap buttons over the frame did not belong; the controls move into the instrument</small></h2>
+<p>The old buttons floated outside the frame as separate boxes, a shape nothing else in HUD v3 uses. Both options below keep every control <b>inside the one frame</b>, separated by the same 1 px <code>--line</code> dividers as the zoom strip, use the bottom bar's 1.5 px line icons instead of text glyphs, and the bottom bar's hover / tooltip.</p>
+<div class="row" id="rowBtn"></div>
+<table>
+<tr><th>Part</th><th>B1 · end caps (recommended)</th><th>B2 · side rail</th></tr>
+<tr><td>Zoom − / +</td><td>The two ends of the zoom strip: 27 × 53 cells (the strip's full height), 1 px <code>--line</code> divider to the tape; − left, + right (see the note under the table). They read as the tape's own end stops.</td><td>Top of a 29 px rail on the left edge of the frame: + then −, 30 px cells, 1 px <code>--line</code> under each.</td></tr>
+<tr><td>Reset ⌂</td><td>Round 22 px map control in the map's top-right corner, the twin of the north arrow in the top-left: fill <code>--panel</code> .7, 1 px <code>--line</code>.</td><td>Bottom cell of the rail; the space between is a thin <code>--line</code> hatch (as the HUD's hatch stripes).</td></tr>
+<tr><td>Icons</td><td colspan="2">14 px, 1.5 px stroke; amber .75 normal, <code>--amber</code> on hover, <code>rgba(223,229,214,.3)</code> disabled (− at MAX, + at MIN).</td></tr>
+<tr><td>States</td><td colspan="2">Hover: cell fill amber .12 (round control: border <code>--amber</code>); pressed: amber .2; tooltip after 0.4 s – bottom bar's (title Chakra 13 + key cap, description Chakra 12 <code>--desc</code>, 240 px, chamfer 8 tl/br), placed above the strip (B1) or left of the panel (B2).</td></tr>
+<tr><td>Trade-off</td><td>Keeps the map at full width; the controls sit exactly where the eye already is (on the tape for zoom, on the map for the view). Readout row narrower by 54 px.</td><td>One tidy column of all controls, but it takes 29 px off the map width and is a new shape next to the tape.</td></tr>
+</table>
+<p style="font-size:12px">Note on direction: the tape grows to the right (larger distance = right), so <b>−</b> (zoom out) could also sit on the right. Shown: − left / + right, as on every map's zoom control; the alternative is a one-line swap.</p>
+
+<h2>C · Bar-mounted, compact <small>minimal – the minimap rises out of the bottom bar above End turn, slim zoom gauge inside its frame</small></h2>
+<div class="row" id="rowC"></div>
+<table>
+<tr><th>Part</th><th>Value</th></tr>
+<tr><td>Placement</td><td>Attached to the bottom bar's top edge, right-aligned with the End-turn zone (right 14 px), 248 px wide; the bar's hatch runs under it. No gap = it belongs to the bar.</td></tr>
+<tr><td>Panel</td><td>Chamfer 10 top-left only (as the ready counter), fill <code>--panel-solid</code>, 1 px <code>--line</code> top/left; map rect 214 × 148; tab <code>MAP</code> in the top-left; no footer (hex readout appears as a chip by the cursor on hover).</td></tr>
+<tr><td>Zoom gauge</td><td>Inside the frame on the left: 22 px wide vertical log gauge, ticks only (no labels), amber caret; readout chip floats left of the panel (mono 15) and fades out entirely 1.5 s after the last zoom (0 %, not 55 %).</td></tr>
+<tr><td>Buttons</td><td>None in the panel; <code>⌂</code> stays in the bottom bar (RESET Home already there).</td></tr>
+<tr><td>Trade-off</td><td>Smallest and tidiest, but small units (6 px) crowd on a 214 px map and the zoom loses its scale labels.</td></tr>
+</table>
+<div class="godot">Godot: child of <code>BottomBar</code>'s right zone, anchored to its top edge; gauge drawn by <code>BattleMinimap</code> with <code>ZoomScale</code>; <code>ZoomIndicator</code> removed.</div>
+
+<h2>Open questions</h2>
+<ul>
+<li>Fog of war: show only enemies spotted now, or also last-known positions (hollow diamond, fades over a turn)?</li>
+<li>Should the minimap show hex grid at all (A/B could draw it at 8 % when hovered)?</li>
+<li>Shown on the staff map too? (Out of scope here – staff map is itself a map.)</li>
+</ul>
+</main>
+<script>
+const MW=7500,MH=5200;
+function lg(x){return Math.log10(x)}
+function terrain(w,h){
+ const s=w/MW,X=v=>(v*s).toFixed(1),Y=v=>(v*s).toFixed(1);
+ let g=`<rect width="${w}" height="${h}" fill="#627c33" opacity=".7"/><rect width="${w}" height="${h}" fill="#0a0c09" opacity=".25"/>`;
+ const forest=[[900,700,900,520],[5600,1100,1300,700],[3300,3900,1500,800],[6600,4100,900,600],[1600,3600,800,700]];
+ forest.forEach(f=>g+=`<ellipse cx="${X(f[0])}" cy="${Y(f[1])}" rx="${X(f[2])}" ry="${Y(f[3])}" fill="#2f4a26"/>`);
+ const lakes=[[2300,1900,700,330,-20],[4600,2700,380,820,25],[6900,2300,300,200,0],[1200,4600,420,180,10]];
+ lakes.forEach(l=>g+=`<ellipse cx="${X(l[0])}" cy="${Y(l[1])}" rx="${X(l[2])}" ry="${Y(l[3])}" transform="rotate(${l[4]} ${X(l[0])} ${Y(l[1])})" fill="#17323b"/>`);
+ g+=`<path d="M0 ${Y(3100)} C${X(1800)} ${Y(2900)} ${X(3100)} ${Y(3400)} ${X(4100)} ${Y(3200)} S${X(6400)} ${Y(2900)} ${X(7500)} ${Y(3300)}" stroke="#a29c8f" stroke-width="1.2" fill="none"/>`;
+ g+=`<path d="M${X(3500)} 0 C${X(3400)} ${Y(1500)} ${X(3900)} ${Y(2500)} ${X(4100)} ${Y(3200)} S${X(3700)} ${Y(4500)} ${X(3900)} ${Y(5200)}" stroke="#a29c8f" stroke-width="1" fill="none"/>`;
+ g+=`<path d="M0 ${Y(1200)} L${X(7500)} ${Y(800)}" stroke="#8d9585" stroke-width="1" stroke-dasharray="3 2" fill="none"/>`;
+ [[4100,3200,260],[1500,2950,170],[6200,3000,190],[3500,900,150]].forEach(v=>g+=`<rect x="${X(v[0]-v[2]/2)}" y="${Y(v[1]-v[2]/2)}" width="${X(v[2])}" height="${Y(v[2]*.8)}" fill="#86837b"/>`);
+ return g;
+}
+function units(w,o){
+ const s=w/MW;let g='';
+ const own=[[2900,3300],[3150,3450],[2700,3550],[3400,3150],[2500,3200]],en=[[4900,2050],[5200,2350],[4400,1700]];
+ own.forEach((u,i)=>{const x=u[0]*s,y=u[1]*s;g+=`<rect x="${x-3}" y="${y-3}" width="6" height="6" fill="#5b93d6" stroke="#0a0c09"/>`;
+  if(i==0){const b=6,l=4;g+=`<path d="M${x-b} ${y-b+l}V${y-b}H${x-b+l}M${x+b-l} ${y-b}H${x+b}V${y-b+l}M${x+b} ${y+b-l}V${y+b}H${x+b-l}M${x-b+l} ${y+b}H${x-b}V${y+b-l}" stroke="#e8b04a" stroke-width="1.5" fill="none"/>`}});
+ en.forEach((u,i)=>{const x=u[0]*s,y=u[1]*s;g+=`<path d="M${x} ${y-4}L${x+4} ${y}L${x} ${y+4}L${x-4} ${y}Z" fill="#d76a52" stroke="#0a0c09"/>`;
+  if(o.contact&&i==2)g+=`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#d76a52" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="14" fill="none" stroke="#d76a52" stroke-width="1" opacity=".45"/>`});
+ return g;
+}
+function footprint(w,o){
+ const s=w/MW,d=o.dist,cx=o.tx*s,cy=o.ty*s,yaw=o.yaw*Math.PI/180;
+ const pts=[[-.95*d,-.75*d],[.95*d,-.75*d],[.45*d,.35*d],[-.45*d,.35*d]];
+ const rot=p=>[cx+(p[0]*Math.cos(yaw)-p[1]*Math.sin(yaw))*s,cy+(p[0]*Math.sin(yaw)+p[1]*Math.cos(yaw))*s];
+ const P=pts.map(rot),cam=rot([0,1.1*d]),near=rot([0,.35*d]);
+ return `<line x1="${near[0]}" y1="${near[1]}" x2="${cam[0]}" y2="${cam[1]}" stroke="#e8b04a" stroke-dasharray="2 2" opacity=".7"/>
+ <polygon points="${P.map(p=>p.join(',')).join(' ')}" fill="#e8b04a" fill-opacity="${o.drag?.22:.08}" stroke="#e8b04a" stroke-width="1.5"/>
+ <circle cx="${cx}" cy="${cy}" r="1.8" fill="#e8b04a"/>`;
+}
+function minimap(w,h,o){
+ let g=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">`+terrain(w,h)+units(w,o)+footprint(w,o);
+ if(o.compass!==false){const yaw=o.yaw*Math.PI/180;g+=`<g transform="translate(14,14)"><circle r="10" fill="rgba(8,11,8,.7)" stroke="rgba(232,176,74,.34)"/><path d="M0 -8L3 1L0 -1L-3 1Z" fill="#e8b04a"/>
+ <line x1="0" y1="0" x2="${(Math.sin(yaw)*9).toFixed(1)}" y2="${(-Math.cos(yaw)*9).toFixed(1)}" stroke="#8d9585"/><text y="8" font-size="6.5" fill="#e8b04a" text-anchor="middle">N</text></g>`}
+ if(o.hover){const x=o.hover[0],y=o.hover[1];g+=`<g stroke="#dfe5d6" stroke-width="1" opacity=".85"><line x1="${x-8}" y1="${y}" x2="${x-3}" y2="${y}"/><line x1="${x+3}" y1="${y}" x2="${x+8}" y2="${y}"/><line x1="${x}" y1="${y-8}" x2="${x}" y2="${y-3}"/><line x1="${x}" y1="${y+3}" x2="${x}" y2="${y+8}"/></g>`;
+  if(o.hoverChip)g+=`<g transform="translate(${x+68>w?x-68:x+10},${y-18})"><rect width="58" height="14" fill="rgba(8,11,8,.93)" stroke="rgba(232,176,74,.34)"/><text x="5" y="10" font-size="9" fill="#dfe5d6">HEX 07·04</text></g>`}
+ return g+'</svg>';
+}
+// zoom tape, vertical; mirrored = ticks on the left edge
+const TICKS=[25,50,100,250,500,1000,2500,5000],LBL={25:'25',50:'50',100:'100',250:'250',500:'500',1000:'1k',2500:'2.5k',5000:'5k'};
+function minors(){const a=[];for(let e=1;e<=4;e++)for(let k=1;k<10;k++){const v=k*10**e;if(v>=20&&v<=7000&&!TICKS.includes(v))a.push(v)}return a}
+function tapeV(h,val,mir,ppd){
+ const w=56,c=h/2,y=v=>c-(lg(v)-lg(val))*ppd;let g=`<svg width="${w}" height="${h}" style="display:block"><defs><linearGradient id="fv${h}${mir}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#080b08"/><stop offset=".15" stop-color="#080b08" stop-opacity="0"/><stop offset=".85" stop-color="#080b08" stop-opacity="0"/><stop offset="1" stop-color="#080b08"/></linearGradient></defs>`;
+ const ex=mir?0:w;const dir=mir?1:-1;
+ minors().forEach(v=>{const yy=y(v);if(yy>0&&yy<h)g+=`<line x1="${ex}" y1="${yy}" x2="${ex+dir*6}" y2="${yy}" stroke="rgba(232,176,74,.5)"/>`});
+ TICKS.forEach(v=>{const yy=y(v);if(yy>-10&&yy<h+10){g+=`<line x1="${ex}" y1="${yy}" x2="${ex+dir*12}" y2="${yy}" stroke="rgba(232,176,74,.5)"/><text x="${mir?w-6:w-15}" y="${yy+3}" font-size="9.5" fill="#8d9585" text-anchor="${mir?'end':'end'}" ${mir?'':''}>${LBL[v]}</text>`;
+  if(v==250)g+=`<polygon points="${[0,1,2,3,4,5].map(i=>{const a=Math.PI/3*i;const hx=mir?w-5.5:5.5;return (hx+4.5*Math.cos(a)).toFixed(1)+','+(yy+4.5*Math.sin(a)).toFixed(1)}).join(' ')}" fill="none" stroke="#e8b04a"/>`}});
+ if(mir)g=g.replace(/text-anchor="end"/g,'text-anchor="end"');
+ g+=`<rect width="${w}" height="${h}" fill="url(#fv${h}${mir})"/><line x1="0" y1="${c}" x2="${w}" y2="${c}" stroke="#e8b04a"/></svg>`;
+ return g;
+}
+function tapeH(w,val,ppd){
+ const h=28,c=w/2,x=v=>c+(lg(v)-lg(val))*ppd;let g=`<svg width="${w}" height="${h}" style="display:block"><defs><linearGradient id="fh${w}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#080b08"/><stop offset=".12" stop-color="#080b08" stop-opacity="0"/><stop offset=".88" stop-color="#080b08" stop-opacity="0"/><stop offset="1" stop-color="#080b08"/></linearGradient></defs>`;
+ minors().forEach(v=>{const xx=x(v);if(xx>0&&xx<w)g+=`<line x1="${xx}" y1="0" x2="${xx}" y2="6" stroke="rgba(232,176,74,.5)"/>`});
+ TICKS.forEach(v=>{const xx=x(v);if(xx>-10&&xx<w+10)g+=`<line x1="${xx}" y1="0" x2="${xx}" y2="12" stroke="rgba(232,176,74,.5)"/><text x="${xx}" y="22" font-size="9.5" fill="#8d9585" text-anchor="middle">${LBL[v]}</text>`});
+ g+=`<rect width="${w}" height="${h}" fill="url(#fh${w})"/><path d="M${c-6} 0L${c+6} 0L${c} 8Z" fill="#e8b04a"/><line x1="${c}" y1="0" x2="${c}" y2="${h}" stroke="#e8b04a" opacity=".6"/></svg>`;
+ return g;
+}
+function fmt(m){return m<1000?[Math.round(m),'m']:[(m/1000).toFixed(2),'km']}
+function chip(m){const f=fmt(m);return `<div class="frame ch8"><div class="inner ch8" style="background:var(--panel-solid)"><div class="chip">${f[0]}<u>${f[1]}</u></div></div></div>`}
+const S={idle:{dist:1400,tx:3000,ty:3300,yaw:-20,zoom:3460},
+ hover:{dist:1400,tx:3000,ty:3300,yaw:-20,zoom:3460,hover:[200,90],hot:1},
+ drag:{dist:900,tx:4300,ty:2500,yaw:35,zoom:1240,drag:1,zooming:1,hot:1},
+ contact:{dist:1400,tx:3000,ty:3300,yaw:-20,zoom:3460,contact:1}};
+const CAP={idle:'Idle – tape dimmed 55 %',hover:'Hover – crosshair, hex in footer, brighter frame',drag:'Drag + zooming – footprint filled, readout amber',contact:'Contact – new enemy ring pulses'};
+
+function clusterA(o,collapsed){
+ const z=fmt(o.zoom);
+ const tape=`<div class="${o.zooming?'zooming':'idle'}" style="display:flex;gap:10px;align-items:flex-start">
+  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-top:${collapsed?0:112}px">${chip(o.zoom)}<div class="sub">ALT ${(o.zoom*0.55/1000).toFixed(2)} km</div></div>
+  ${collapsed?'':`<div><div style="text-align:right"><span class="tab">ZOOM</span></div><div class="frame ch10" style="width:58px;height:224px;position:relative"><div class="inner ch10">${tapeV(222,o.zoom,true,150)}</div>
+  <svg class="abs" style="left:-9px;top:106px" width="8" height="12"><path d="M0 0L8 6L0 12Z" fill="#e8b04a"/></svg></div></div>`}</div>`;
+ const panel=`<div class="${o.hot?'hot':''}"><div class="hdr"><span class="tab">MAP</span><span style="display:flex;align-items:flex-end;gap:8px"><span class="r">N ↑ · 7.5 × 5.2 KM</span>${collapsed?'<span class="key" style="margin-bottom:3px">▸ M</span>':'<span class="btns" style="margin-bottom:3px"><span class="btn">−</span><span class="btn">+</span><span class="btn">⌂</span></span>'}</span></div>
+ ${collapsed?'':`<div class="frame ch12" style="width:294px"><div class="inner ch12" style="padding:6px 6px 0">${minimap(280,194,o)}
+ <div class="foot" style="margin:6px -6px 0"><span>HEX <b>${o.hover?'07·04':'—'}</b></span><span style="display:flex;align-items:center;gap:6px"><svg width="37" height="6"><path d="M0.5 0V5.5H36.5V0" stroke="#8d9585" fill="none"/></svg>1 KM</span></div></div></div>`}</div>`;
+ return `<div style="display:flex;gap:8px;align-items:flex-end">${tape}${panel}</div>`;
+}
+const ICON={'+':'M7 2V12M2 7H12','−':'M2 7H12','⌂':'M1.5 7.5L7 2.5L12.5 7.5M3.5 6V12H10.5V6M6 12V9H8V12'};
+function icon(k,c){return `<svg width="14" height="14" style="display:block"><path d="${ICON[k]}" stroke="${c}" stroke-width="1.5" fill="none"/></svg>`}
+function cap(k,o,css){const h=o.btn==k,dis=o.btnOff==k;return `<div style="display:flex;align-items:center;justify-content:center;${css};background:${h?'rgba(232,176,74,.12)':'transparent'}">${icon(k,dis?'rgba(223,229,214,.3)':h?'#e8b04a':'rgba(232,176,74,.75)')}</div>`}
+const TIP={'+':['Zoom in','Wheel ↑','Camera closer by one notch.'],'−':['Zoom out','Wheel ↓','Camera farther by one notch.'],'⌂':['Reset view','Home','Back to the start view of the battle.']};
+function tip(k,css){const t=TIP[k];return `<div class="abs" style="${css};width:240px;z-index:2"><div class="frame" style="clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)"><div class="inner" style="background:var(--panel-solid);padding:6px 10px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)">
+ <div style="display:flex;justify-content:space-between;align-items:center;font:600 13px 'Chakra Petch';text-transform:uppercase;letter-spacing:.06em">${t[0]}<span class="key">${t[1]}</span></div><div style="font:400 12px/1.4 'Chakra Petch';color:var(--desc)">${t[2]}</div></div></div></div>`}
+// B1: − / + end caps on the zoom strip, ⌂ as a round map control top-right (twin of the north arrow)
+// B2: button rail on the left edge inside the frame
+function clusterB(o,mode){
+ mode=mode||'B1';
+ const home=mode=='B1'?`<div class="abs" style="right:13px;top:13px;width:22px;height:22px;border-radius:50%;border:1px solid ${o.btn=='⌂'?'#e8b04a':'rgba(232,176,74,.34)'};background:${o.btn=='⌂'?'rgba(58,46,20,.9)':'rgba(8,11,8,.7)'};display:flex;align-items:center;justify-content:center">${icon('⌂',o.btn=='⌂'?'#e8b04a':'rgba(232,176,74,.75)')}</div>`:'';
+ const tw=mode=='B1'?250:304-29;
+ const tape=`<div class="${o.zooming?'':'idle'}">${tapeH(tw,o.zoom,120)}</div>
+ <div style="display:flex;justify-content:space-between;align-items:center;padding:0 8px 4px;border-top:1px solid var(--line)"><span class="sub">HEX ${o.hover?'07·04':'—'}</span><div class="chip" style="font-size:14px;padding:3px 6px">${fmt(o.zoom)[0]}<u>${fmt(o.zoom)[1]}</u></div><span class="sub">ALT ${(o.zoom*0.55/1000).toFixed(2)}</span></div>`;
+ let body;
+ if(mode=='B1')body=`<div style="position:relative">${minimap(292,202,o)}${home}</div>
+ <div class="${o.zooming?'zooming':''}" style="display:flex;margin:6px -6px -6px;border-top:1px solid var(--line)">${cap('−',o,'width:27px;border-right:1px solid var(--line)')}<div style="width:250px">${tape}</div>${cap('+',o,'width:27px;border-left:1px solid var(--line)')}</div>`;
+ else body=`<div style="display:flex;margin:-6px -6px -6px -6px"><div style="width:29px;border-right:1px solid var(--line);display:flex;flex-direction:column">${cap('+',o,'height:30px;border-bottom:1px solid var(--line)')}${cap('−',o,'height:30px;border-bottom:1px solid var(--line)')}<div style="flex:1;background:repeating-linear-gradient(135deg,rgba(232,176,74,.18) 0 2px,transparent 2px 6px)"></div>${cap('⌂',o,'height:30px;border-top:1px solid var(--line)')}</div>
+ <div style="width:${tw}px"><div style="padding:6px 6px 0">${minimap(tw-12,190,o)}</div><div class="${o.zooming?'zooming':''}" style="margin-top:6px;border-top:1px solid var(--line)">${tape}</div></div></div>`;
+ const tp=!o.btn?'':mode=='B1'?(o.btn=='⌂'?tip('⌂','right:8px;top:58px'):tip(o.btn,o.btn=='+'?'right:0;bottom:62px':'left:0;bottom:62px')):tip(o.btn,'right:318px;top:'+(o.btn=='⌂'?200:30)+'px');
+ return `<div class="${o.hot?'hot':''}" style="position:relative">${tp}<div class="hdr"><span class="tab">MAP · ZOOM</span><span class="r">N ↑ · 7.5 × 5.2 KM</span></div>
+ <div class="frame ch12" style="width:306px"><div class="inner ch12" style="padding:6px">${body}</div></div></div>`;
+}
+function clusterC(o){
+ const oc=Object.assign({},o,{hoverChip:true,compass:true});
+ return `<div style="display:flex;align-items:flex-start;gap:10px"><div class="${o.zooming?'zooming':''}" style="margin-top:70px;opacity:${o.zooming?1:0}">${chip(o.zoom)}</div>
+ <div class="${o.hot?'hot':''}" style="position:relative"><span class="tab abs" style="left:0;top:-20px">MAP</span><div class="frame ch10tl" style="padding:1px 0 0 1px"><div class="inner ch10tl" style="background:var(--panel-solid);padding:7px 7px 7px 4px;display:flex;gap:4px;width:247px">
+ <div style="width:22px;height:148px;position:relative">${tapeV(148,o.zoom,false,90).replace(/<text[^>]*>[^<]*<\/text>/g,'').replace('width="56"','width="22"').replace(/x1="56"/g,'x1="22"').replace(/x2="44"/g,'x2="10"').replace(/x2="50"/g,'x2="16"').replace(/x2="56"/g,'x2="22"')}</div>
+ ${minimap(214,148,oc)}</div></div></div></div>`;
+}
+// context frames
+function ctx(v){
+ const pos=v=='C'?'right:14px;bottom:76px':'right:18px;bottom:98px';
+ const body=v=='A'?clusterA(S.idle):v=='B'?clusterB(S.idle):clusterC(S.idle);
+ return `<div><div class="fullwrap"><div class="full"><div class="map"></div><div class="turnbar"></div><div class="ghost">ZOOM WAS HERE</div>
+ <div class="bbar"><div class="ready">READY 2 / 3</div><div class="endturn">END TURN ↵</div></div><div class="abs" style="${pos}">${body}</div></div></div><div class="cap">Variant ${v}</div></div>`;
+}
+document.getElementById('ctx').innerHTML=ctx('A')+ctx('B')+ctx('C');
+function row(id,fn,pos,extra){let h='';for(const k in S)h+=`<div><div class="crop"><div class="map"></div><div class="bbar" style="height:30px"></div><div class="abs" style="${pos}">${fn(S[k])}</div></div><div class="cap">${CAP[k]}</div></div>`;
+ document.getElementById(id).innerHTML=h+(extra||'')}
+row('rowA',clusterA,'right:12px;bottom:48px',`<div><div class="crop" style="height:120px"><div class="map"></div><div class="bbar" style="height:30px"></div><div class="abs" style="right:12px;bottom:48px">${clusterA(S.idle,true)}</div></div><div class="cap">Collapsed (M)</div></div>`);
+row('rowB',clusterB,'right:12px;bottom:40px');
+row('rowC',clusterC,'right:12px;bottom:30px');
+(function(){const it=[['B1',{},'B1 · idle'],['B1',{btn:'+',hot:1},'B1 · hover + (tooltip)'],['B1',{btn:'⌂',hot:1},'B1 · hover reset'],['B2',{},'B2 · idle'],['B2',{btn:'⌂',hot:1},'B2 · hover reset (tooltip)']];
+ let h='';it.forEach(x=>{const o=Object.assign({},S.idle,x[1]);h+=`<div><div class="crop" style="width:${x[0]=='B2'&&o.btn?610:470}px"><div class="map"></div><div class="bbar" style="height:30px"></div><div class="abs" style="right:12px;bottom:40px">${clusterB(o,x[0])}</div></div><div class="cap">${x[2]}</div></div>`});
+ document.getElementById('rowBtn').innerHTML=h})();
+</script>
+</body>
+</html>
