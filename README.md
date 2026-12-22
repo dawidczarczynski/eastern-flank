@@ -70,7 +70,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/CODEMAP.md](docs/CO
 | `tools/test.sh [filter]` | headless tests only |
 | `tools/simulate.sh N` | headless AI-vs-AI matches for balancing |
 | `tools/screenshot.sh`, `tools/readme_screenshot.sh` | render the battle / staff map to PNG |
-| `tools/devtools.sh` | local hub: backlog viewer, unit catalog, tool runner, Claude chat |
+| `tools/devtools.sh` | local hub: backlog viewer and unit catalog as tabs |
 | `tools/import_map.py` | build hex maps from OSM + Copernicus data |
 | `tools/render_unit.sh`, `tools/unit_catalog.sh` | unit model rendering and the real-unit catalog |
 | `tools/teaser.sh` | the promo video |

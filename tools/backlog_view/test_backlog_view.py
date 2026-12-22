@@ -204,8 +204,7 @@ class ServerTest(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp())
         (self.dir / "BACKLOG.md").write_text(BACKLOG, encoding="utf-8")
         (self.dir / "TASK-002-b.md").write_text(TASK_002, encoding="utf-8")
-        handler = type("TestHandler", (server.Handler,), {"tasks_dir": self.dir, "limits_file": self.dir / "limits.json",
-                                                          "projects_dir": self.dir / "no-projects"})  # fmt: skip
+        handler = type("TestHandler", (server.Handler,), {"tasks_dir": self.dir})
         self.httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
@@ -235,33 +234,17 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.get("/api/task/..%2FBACKLOG.md")[0], 404)
         self.assertEqual(self.get("/fonts/..%2F..%2FREADME.md")[0], 404)
 
-    def test_usage_column_data_and_cost_refresh(self) -> None:
+    def test_version_follows_task_files_and_the_view_is_read_only(self) -> None:
         data = json.loads(self.get("/api/backlog")[1])
-        self.assertEqual(data["usage"]["calibration"]["five_hour"], {"percent_per_cost": None, "sessions": 0})
-        self.assertIsNone(data["usage"]["costs_scanned"])
-        self.assertTrue(all(r["usage"] is None for r in data["rows"]), "no costs yet")
-        projects = self.dir / "projects"
-        projects.mkdir()
-        lines = [{"type": "user", "timestamp": "2026-10-01T10:00:00Z", "message": {"content": "<command-name>/implement-task</command-name>\n<command-args>1</command-args>"}},
-                 {"type": "assistant", "timestamp": "2026-10-01T10:01:00Z", "message": {"id": "a", "model": "claude-sonnet-5-5", "usage": {"output_tokens": 100000}}}]
-        (projects / "s.jsonl").write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
-        self.httpd.RequestHandlerClass.projects_dir = projects
+        self.assertNotIn("usage", data)
+        self.assertTrue(all("usage" not in r for r in data["rows"]))
         before = self.get("/api/version")[1]
-        self.assertEqual(self.post("/api/costs/refresh", "text/plain")[0], 415)
-        self.assertEqual(self.post("/api/costs/refresh"), (200, {"tasks": 1}))
-        self.assertNotEqual(self.get("/api/version")[1], before, "the costs file is followed")
-        rows = {r["id"]: r for r in json.loads(self.get("/api/backlog")[1])["rows"]}
-        self.assertEqual((rows["TASK-001"]["usage"]["kind"], rows["TASK-001"]["usage"]["cost"]), ("actual", 1.5))
-        self.assertEqual(rows["TASK-002"]["usage"]["kind"], "forecast")
-        self.assertTrue(rows["TASK-002"]["usage"]["low_confidence"])
-
-    def post(self, path: str, ctype: str = "application/json"):
-        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
-        conn.request("POST", path, body="{}", headers={"Content-Type": ctype})
-        res = conn.getresponse()
-        body = json.loads(res.read())
+        (self.dir / "TASK-003-c.md").write_text("# TASK-003: c\n", encoding="utf-8")
+        self.assertNotEqual(self.get("/api/version")[1], before)
+        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=5)
+        conn.request("POST", "/api/costs/refresh", body="{}", headers={"Content-Type": "application/json"})
+        self.assertEqual(conn.getresponse().status, 501)
         conn.close()
-        return res.status, body
 
     def test_static_files(self) -> None:
         for path in ("/", "/app.js", "/style.css", "/theme.css", "/fonts/JetBrainsMono.ttf"):

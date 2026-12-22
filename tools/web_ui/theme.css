@@ -1,4 +1,4 @@
-/* Shared look of the local dev web tools (tools/devtools, tools/backlog_view): tokens + base components.
+/* Shared look of the local dev web tools (tools/devtools, tools/backlog_view, tools/unit_catalog): tokens + base components.
    Served by each tool at /theme.css; fonts at /fonts/<file>.ttf. */
 @font-face { font-family: "Chakra Petch"; font-weight: 600; src: url("/fonts/ChakraPetch-SemiBold.ttf"); }
 @font-face { font-family: "JetBrains Mono"; font-weight: 100 800; src: url("/fonts/JetBrainsMono.ttf"); }

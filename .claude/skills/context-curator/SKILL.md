@@ -9,7 +9,7 @@ Goal: finish the work with the fewest tokens in context. Apply these rules for t
 
 - Search first (Grep/Glob), then Read only the needed range (`offset`/`limit`). Never Read a whole large file "to get oriented": docs/GDD.md, docs/ARCHITECTURE.md, docs/design/*, `.tscn`/`.tres` maps, `tools/*.py` big files – open the section by heading or line range.
 - Don't re-read a file already in context or one you just edited (Edit/Write errors if it failed).
-- Skip generated or bulky paths: `.godot/`, `.test.log`, `.screenshots/`, `data/maps/*.tres`, `tools/import_map_fixtures/`, `docs/tasks/*.jsonl`, `docs/tasks/task_costs.json`.
+- Skip generated or bulky paths: `.godot/`, `.test.log`, `.screenshots/`, `data/maps/*.tres`, `tools/import_map_fixtures/`.
 - Images (screenshots) are expensive: render and Read one only when the visual result is the thing being checked; use the multi-state `SCREENSHOT_SHOTS` run instead of several runs.
 
 ## Big docs

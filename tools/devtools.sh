@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Devtools hub: one page for every dev tool – starts the web tools (backlog viewer, unit catalog) and runs
-# the command-line tools (check, tests, simulation, screenshots, unit render, game) from the browser.
+# Devtools hub: one page with the web tools as tabs – starts (or reuses) the backlog viewer and the unit catalog.
 # Usage: tools/devtools.sh [--port=8760]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,7 +16,7 @@ url="http://localhost:${port}"
 (
 	# open the browser only once the hub answers
 	for _ in $(seq 1 80); do
-		if python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${port}/api/commands', timeout=1)" >/dev/null 2>&1; then
+		if python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${port}/api/services', timeout=1)" >/dev/null 2>&1; then
 			if command -v wslview >/dev/null 2>&1; then
 				wslview "$url" >/dev/null 2>&1 || true
 			elif command -v explorer.exe >/dev/null 2>&1; then

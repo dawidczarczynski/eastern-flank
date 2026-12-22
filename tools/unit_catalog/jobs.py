@@ -483,7 +483,7 @@ class JobManager:
         result: Optional[Dict[str, Any]] = None
         for line in proc.stdout:
             for entry in parse_stream_line(line):
-                if entry["kind"] in ("usage", "limits"):  # state for the devtools chat, not log lines
+                if entry["kind"] in ("usage", "limits"):  # state, not log lines
                     continue
                 with self._lock:
                     if entry.get("session_id"):

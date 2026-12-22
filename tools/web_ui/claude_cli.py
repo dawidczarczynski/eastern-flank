@@ -1,7 +1,6 @@
 """Shared helpers of the dev web tools that run the Claude Code CLI headless (`claude -p`, stream-json).
 
-Python 3.8, stdlib only. Used by the unit catalog jobs (tools/unit_catalog/jobs.py) and the devtools chat
-(tools/devtools/chat.py).
+Python 3.8, stdlib only. Used by the unit catalog jobs (tools/unit_catalog/jobs.py).
 """
 from __future__ import annotations
 
@@ -99,7 +98,7 @@ def parse_stream_line(line: str, detail: bool = False) -> List[Dict[str, Any]]:
     kinds that are state, not log: `usage` (`context_tokens` of the main agent after one API call) and `limits`
     (the subscription's usage windows: `{"status", "windows": {"five_hour": {"utilization", "resets_at"}, ...}}`).
 
-    With `detail` (the devtools chat): tool entries carry their `id` and (clipped) `input`, every tool result is a
+    With `detail` (no caller since the devtools chat was removed): tool entries carry their `id` and (clipped) `input`, every tool result is a
     `tool_result` entry, CLI notices (slash command output, compaction, interrupts) become `info`, subagent and
     background task events are `task` entries (`event`, `msg`), and the control protocol comes through as `control`
     entries (`msg`)."""

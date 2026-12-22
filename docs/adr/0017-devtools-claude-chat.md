@@ -1,6 +1,6 @@
 # ADR 0017: The devtools hub hosts a Claude Code chat; a backlog task starts `/implement-task` from a button
 
-- **Status**: accepted
+- **Status**: superseded 2026-12-22 – the Claude chat and the task sessions in devtools were removed (human decision: it did not work out). The hub keeps only the Backlog and Unit catalog tabs; the backlog view lost the Implement / Design buttons and the Usage column (`tools/task_cost.py`, `tools/usage_forecast.py` deleted). The unit catalog's Claude jobs (ADR 0008) stay.
 - **Date**: 2026-10-30
 
 ## Context

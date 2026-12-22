@@ -13,7 +13,7 @@ Vision: docs/VISION.md · Game design: docs/GDD.md · Player manual: docs/MANUAL
 - `tools/screenshot.sh [out.png]` – render the battle scene to `.screenshots/battle.png` (~20 s; several states of one scene in one run: `SCREENSHOT_SHOTS`); Read it to check visual changes
 - `tools/readme_screenshot.sh` – re-render `docs/images/gameplay.png`
 - `tools/simulate.sh N [--seed=S] [--scenario=…]` – headless AI-vs-AI matches (balancing)
-- Other tools (devtools hub, backlog view, task_cost, run/run_windows, render_unit, teaser, import_map, unit_catalog) and all options: **docs/TOOLS.md** – read it before using one of them.
+- Other tools (devtools hub, backlog view, run/run_windows, render_unit, teaser, import_map, unit_catalog) and all options: **docs/TOOLS.md** – read it before using one of them.
 
 ## Hard architecture rules
 
