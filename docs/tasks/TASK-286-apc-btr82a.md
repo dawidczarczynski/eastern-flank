@@ -18,6 +18,7 @@ The Russian motor rifle squads get their BTR-82A as a separate battle unit.
 - [ ] `data/units/btr82a.tres`: class `ifv`, wheeled, element HP 2, move 4, attack 5, defense 2, 1500 / 3000 m, shots 2, `move_minus_1`, footprint 5 m; short name `BTR`.
 - [ ] Russian motor rifle TO&E pairs each squad with a BTR-82A (+ command BTR at k = 1); expansion test: default battle Russia 24 motor rifle units = 12 squads + 12 BTR-82A.
 - [ ] Procedural model `src/presentation/models/btr82a.gd` via `/model-unit`; contract test passes (≤ 8 draws, `wheels`).
+- [ ] Losses back of an expanded motor-rifle company counts the APCs (end-to-end test with real APCs data matches the GDD worked examples, "Losses back"; until now TASK-281 counts only the fielded squads).
 
 ## Playtest (for the human)
 

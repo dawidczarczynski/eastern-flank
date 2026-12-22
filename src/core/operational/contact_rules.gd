@@ -172,6 +172,8 @@ static func _build_setup(
 	setup.operation_name = state.operation_name
 	setup.factions = state.player_factions.duplicate()
 	setup.attacker = attacker.owner_id
+	if setup.vehicle_level:
+		setup.unit_cap = ExpansionRules.shipped().contact_unit_cap
 	setup.terrain = Terrain.definition(state.grid.get_terrain(defender.coord)).id
 	setup.objectives = BattleObjectives.default_objectives()
 	var sides: Array[Formation] = [null, null]

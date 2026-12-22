@@ -51,6 +51,7 @@ static func build_with(
 	if result == null or setup.attacker < 0 or setup.attacker > 1:
 		push_error("ContactMap: the setup has no valid attacker")
 		return null
+	result.unit_cap = setup.unit_cap  # not in the JSON while the vehicle-level flag is off
 	var cut := Vector2i(settings.width, settings.height)
 	var centre := centre_tile(attacker_hex, defender_hex, theatre, layer)
 	var region := region_around(centre, Vector2i(layer.width, layer.height), cut)

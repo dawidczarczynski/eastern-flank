@@ -45,6 +45,8 @@ var _quality_row: StaffMapWindow.ToggleRow
 var _look_row: StaffMapWindow.ToggleRow
 var _fps_row: StaffMapWindow.ToggleRow
 var _water_row: StaffMapWindow.ToggleRow
+## Vehicle-level battles (TASK-281): companies expand into vehicles / squads in battles built later.
+var _vehicle_row: StaffMapWindow.ToggleRow
 var _tools_caption: Label
 var _switches_caption: Label
 var _devtools_back: Button
@@ -379,6 +381,7 @@ func _build_devtools(column: VBoxContainer) -> void:
 	_look_row = _add_switch(column, "Look preset", _on_look_pressed)
 	_fps_row = _add_switch(column, "FPS overlay", _on_fps_pressed)
 	_water_row = _add_switch(column, "Water errors", _on_water_pressed)
+	_vehicle_row = _add_switch(column, "Vehicle-level units", _on_vehicle_pressed)
 	add_child((load(FPS_OVERLAY_SCRIPT) as GDScript).new() as Label)
 	column.add_child(_spacer(10.0))
 	_devtools_back = _add_button(column, show_page.bind("main"))
@@ -411,6 +414,12 @@ func _on_water_pressed() -> void:
 	_refresh_devtools_switches()
 
 
+func _on_vehicle_pressed() -> void:
+	var dev := _dev_tunables()
+	dev.call("set_vehicle_units", not dev.call("vehicle_units"))
+	_refresh_devtools_switches()
+
+
 func _refresh_devtools_switches() -> void:
 	var dev := _dev_tunables()
 	var quality_names := ["AUTO", "LOW", "HIGH"]
@@ -420,6 +429,7 @@ func _refresh_devtools_switches() -> void:
 	_look_row.set_value(dev.look_name != default_look, String(dev.look_name).to_upper())
 	_fps_row.set_on(dev.fps_overlay)
 	_water_row.set_on(dev.water_errors)
+	_vehicle_row.set_on(dev.call("vehicle_units"))
 
 
 ## DevTunables, LookPreset and FpsOverlay are only needed on the DEVTOOLS page. They are loaded by

@@ -21,6 +21,12 @@ func _sample_setup() -> BattleSetup:
 	return setup
 
 
+func test_vehicle_level_dev_flag_is_off() -> void:
+	# Guard: a test that switches BattleSetup.vehicle_level_default must reset it (TASK-281).
+	assert_false(BattleSetup.vehicle_level_default)
+	assert_false(BattleSetup.new().vehicle_level)
+
+
 func test_setup_survives_a_json_round_trip() -> void:
 	var setup := _sample_setup()
 	var loaded := BattleSetup.from_dict(_json_round_trip(setup.to_dict()))

@@ -19,6 +19,12 @@ var dug: bool = false
 var ambush: bool = false
 var scoot_used: bool = false
 var slot_order: StringName = &""
+## Vehicle-level battles (TASK-281, ADR 0046): the BattleSetup company the unit expanded from
+## (setup index, -1 = a company-level unit), its key (`ref`, or `s<player>c<n>` in scenario
+## battles) and its platoon id (`<company key>/p<n>`); empty with the flag off.
+var company_index: int = -1
+var company_key := ""
+var platoon := ""
 
 
 func _init(p_id: int, p_owner_id: int, p_definition: UnitDefinition, p_coord: Vector2i) -> void:

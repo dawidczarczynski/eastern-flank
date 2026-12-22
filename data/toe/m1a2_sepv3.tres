@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CompanyToe" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/company_toe.gd" id="1_toe"]
+[ext_resource type="Script" path="res://src/core/data/toe_part.gd" id="2_part"]
+
+[sub_resource type="Resource" id="Resource_part1"]
+script = ExtResource("2_part")
+unit = &"m1a2_sepv3"
+count = 14
+pair_with = &""
+
+[resource]
+script = ExtResource("1_toe")
+company_unit = &"m1a2_sepv3"
+parts = Array[ExtResource("2_part")]([SubResource("Resource_part1")])
+platoon_size = 4
+command_unit = &""

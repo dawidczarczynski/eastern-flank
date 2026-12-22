@@ -77,9 +77,11 @@ var retreat: int = -1
 var companies: Array[Company] = []
 
 
-## Result of the battle `state` that `Scenario.from_setup(setup)` started: company i of the
-## setup is unit id i + 1.
+## Result of the battle `state` that `Scenario.from_setup(setup)` started; the company strengths
+## come from `company_strengths` (company i = unit id i + 1, or its units' losses back with the
+## vehicle-level flag).
 static func from_battle(setup: BattleSetup, state: GameState) -> BattleResult:
+	var strengths := company_strengths(setup, state)
 	var result := BattleResult.new()
 	result.winner = state.winner
 	result.reason = state.end_reason
@@ -87,16 +89,41 @@ static func from_battle(setup: BattleSetup, state: GameState) -> BattleResult:
 	result.resolution = PLAYED
 	for i in setup.companies.size():
 		var planned := setup.companies[i]
-		var unit := state.get_unit(i + 1)
 		var company := Company.new()
 		company.player = planned.player
 		company.unit_type = planned.unit_type
 		company.ref = planned.ref
 		company.strength_start = planned.strength
-		company.strength_end = maxi(unit.hp, 0) if unit != null else 0
+		company.strength_end = strengths[i]
 		result.companies.append(company)
 	result.settle(setup)
 	return result
+
+
+## Current strength of every setup company in `state` (setup order): the HP of unit id i + 1, or
+## with `setup.vehicle_level` the losses-back strength of the units company i expanded into
+## (CompanyExpansion.strength_back, TASK-281); 0 = destroyed.
+static func company_strengths(setup: BattleSetup, state: GameState) -> PackedInt32Array:
+	var strengths := PackedInt32Array()
+	if not setup.vehicle_level:
+		for i in setup.companies.size():
+			var unit := state.get_unit(i + 1)
+			strengths.append(maxi(unit.hp, 0) if unit != null else 0)
+		return strengths
+	var groups: Array = []
+	for i in setup.companies.size():
+		groups.append([] as Array[Unit])
+	var ids: Array = state.units.keys()
+	ids.sort()
+	for id: int in ids:
+		var unit: Unit = state.units[id]
+		if unit.company_index >= 0 and unit.company_index < groups.size():
+			(groups[unit.company_index] as Array[Unit]).append(unit)
+	for i in setup.companies.size():
+		strengths.append(
+			CompanyExpansion.strength_back(setup.companies[i].strength, groups[i] as Array[Unit])
+		)
+	return strengths
 
 
 ## Fills `field_holder` and `retreat` from `winner`, the companies' `strength_end` and the

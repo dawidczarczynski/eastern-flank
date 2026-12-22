@@ -1,6 +1,6 @@
 # TASK-288: Command points per platoon
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core, ai
 - **Depends on**: TASK-281
 - **Sections**: GDD "Unit orders" → "Command points per platoon (TASK-254, built in TASK-288)"

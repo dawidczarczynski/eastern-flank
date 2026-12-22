@@ -256,4 +256,8 @@ func _unit_snapshot(u: Unit) -> Dictionary:
 		d["scoot_used"] = true
 	if u.slot_order != &"":
 		d["slot_order"] = String(u.slot_order)
+	# Company and platoon only for expanded (vehicle-level) units, TASK-281.
+	if u.platoon != "":
+		d["company"] = u.company_key
+		d["platoon"] = u.platoon
 	return d

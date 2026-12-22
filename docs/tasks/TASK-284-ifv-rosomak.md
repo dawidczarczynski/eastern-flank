@@ -19,6 +19,7 @@ The Polish mechanised squads get their Rosomak as a separate battle unit.
 - [ ] New class `ifv` with a translated class label (`CLASS_IFV`, pl "BWP") and short name `ROSOM`.
 - [ ] Polish mechanised TO&E pairs each squad with a Rosomak (+ command Rosomak at k = 1); expansion test: default battle Poland 20 mech units = 10 squads + 10 Rosomak.
 - [ ] Procedural model `src/presentation/models/rosomak.gd` built by `/model-unit`; contract test passes (≤ 8 draws, `wheels` mechanism, turret aim like `turret_traverse`).
+- [ ] Losses back of an expanded mechanised company counts the IFVs (end-to-end test with real IFVs data matches the GDD worked examples, "Losses back"; until now TASK-281 counts only the fielded squads).
 
 ## Playtest (for the human)
 

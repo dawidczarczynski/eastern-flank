@@ -5,7 +5,10 @@ extends RefCounted
 ## `Scenario.from_setup` builds the battle's GameState from it.
 ## JSON form (`to_dict`): {"seed", "map_id", "map_region": [x, y, w, h], "operation_name",
 ## "factions": [ids], "companies": [Company], "conditions": [Conditions per player],
-## "objectives": BattleObjectives, "attacker", "terrain", "missions": [Mission]}.
+## "objectives": BattleObjectives, "attacker", "terrain", "missions": [Mission]}; with the
+## vehicle-level flag on also "vehicle_level": true and "unit_cap" (>= 1; left out when 0 = the
+## rules' cap; both left out when the flag is off, so setups and
+## records of company-level battles keep their JSON).
 ## `from_dict` returns null on anything malformed (incl. a negative region size,
 ## not one `conditions` entry per faction or inconsistent objectives);
 ## "objectives": {} reads as BattleObjectives.default_objectives().
@@ -151,6 +154,11 @@ class Mission:
 		return mission
 
 
+## Dev flag of the vehicle-level rollout (ADR 0046; switched by the devtools, DevTunables): the
+## `vehicle_level` of every setup built afterwards. Off by default; recorded in each setup, so a
+## battle replays the same whatever the flag is later.
+static var vehicle_level_default := false
+
 ## Seed of the battle: GameState.rng. In a campaign it is
 ## drawn from the operational RNG at contact (ADR 0015). Within +-2^53 to survive JSON.
 var seed: int
@@ -176,6 +184,15 @@ var attacker: int = -1
 var terrain: StringName = &""
 ## One Mission per player (index = player id); empty in scenario battles.
 var missions: Array[Mission] = []
+## Vehicle-level battle (TASK-281, ADR 0046): every company expands into its vehicles and squads
+## (CompanyExpansion) and reports its strength back by the losses-back formula. Starts from
+## `vehicle_level_default`; off = today's company-level battle.
+var vehicle_level: bool = vehicle_level_default
+## Most units per side after the expansion; 0 = the rules' scenario cap
+## (ExpansionRules.scenario_unit_cap 32, resolved by `effective_unit_cap` only when a battle
+## expands); contact setups with the flag on set ExpansionRules.contact_unit_cap. Read only with
+## `vehicle_level`.
+var unit_cap: int = 0
 
 
 func to_dict() -> Dictionary:
@@ -191,7 +208,7 @@ func to_dict() -> Dictionary:
 	var mission_list: Array[Dictionary] = []
 	for mission in missions:
 		mission_list.append(mission.to_dict())
-	return {
+	var d := {
 		"attacker": attacker,
 		"terrain": String(terrain),
 		"missions": mission_list,
@@ -205,6 +222,11 @@ func to_dict() -> Dictionary:
 		"conditions": condition_list,
 		"objectives": objectives.to_dict(),
 	}
+	if vehicle_level:
+		d["vehicle_level"] = true
+		if unit_cap > 0:
+			d["unit_cap"] = unit_cap
+	return d
 
 
 ## null when a field is missing or has the wrong type (JSON floats are accepted when integral).
@@ -220,6 +242,12 @@ static func from_dict(d: Dictionary) -> BattleSetup:
 	var attacker_value: Variant = CommandCodec.to_int_or_null(d.get("attacker"))
 	var terrain_value: Variant = d.get("terrain")
 	var mission_list: Variant = d.get("missions")
+	var vehicle_value: Variant = d.get("vehicle_level", false)
+	var cap_value: Variant = CommandCodec.to_int_or_null(d.get("unit_cap", 0))
+	if not vehicle_value is bool or cap_value == null:
+		return null
+	if d.has("unit_cap") and cap_value < 1:
+		return null
 	if attacker_value == null or not terrain_value is String or not mission_list is Array:
 		return null
 	if seed_value == null or not map_value is String or not name_value is String:
@@ -230,6 +258,8 @@ static func from_dict(d: Dictionary) -> BattleSetup:
 		return null
 	var setup := BattleSetup.new()
 	setup.seed = seed_value
+	setup.vehicle_level = vehicle_value
+	setup.unit_cap = cap_value
 	setup.map_id = StringName(map_value)
 	setup.operation_name = name_value
 	var objectives := BattleObjectives.from_dict(objective_value)
@@ -269,6 +299,11 @@ static func from_dict(d: Dictionary) -> BattleSetup:
 	if not setup.missions.is_empty() and setup.missions.size() != setup.factions.size():
 		return null
 	return setup
+
+
+## The unit cap the expansion uses: `unit_cap`, or the scenario cap of `rules` when it is 0.
+func effective_unit_cap(rules: ExpansionRules) -> int:
+	return unit_cap if unit_cap > 0 else rules.scenario_unit_cap
 
 
 ## Vector2i from a JSON pair [x, y] of integral numbers; null otherwise.

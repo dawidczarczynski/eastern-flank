@@ -52,6 +52,8 @@ static func contact_battle_setup(
 	setup.operation_name = CONTACT_OPERATION_NAME
 	setup.factions = factions.duplicate()
 	setup.attacker = 0
+	if setup.vehicle_level:
+		setup.unit_cap = ExpansionRules.shipped().contact_unit_cap
 	for player in factions.size():
 		setup.conditions.append(BattleSetup.Conditions.new())
 		var formation: FormationDefinition = CONTACT_FORMATIONS.get(factions[player])
@@ -153,6 +155,8 @@ static func deployment_tiles(
 ## is an error → null; the first player starts with their points) and
 ## `conditions[i].position_bonus` `GameState.position_bonus_per_player[i]`; the other conditions
 ## are not read yet (TASK-099). `map_region` cuts a tactical layer (TASK-094b).
+## With `setup.vehicle_level` (TASK-281) every company instead expands into its vehicles and squads
+## at full HP (`_spawn_expanded`); null when the expansion fails or the map has no room.
 static func from_setup(setup: BattleSetup) -> GameState:
 	var grid := _build_map(setup.map_id, setup.map_region)
 	if grid == null:
@@ -161,6 +165,7 @@ static func from_setup(setup: BattleSetup) -> GameState:
 	var state := GameState.new(grid, setup.factions.size(), setup.seed)
 	state.player_factions = setup.factions.duplicate()
 	state.operation_name = setup.operation_name
+	var anchors := {}
 	for company in setup.companies:
 		var faction := state.faction_of(company.player)
 		var definition := faction.find_unit(company.unit_type) if faction != null else null
@@ -174,12 +179,16 @@ static func from_setup(setup: BattleSetup) -> GameState:
 				"Scenario: strength %d of '%s' out of range" % [company.strength, company.unit_type]
 			)
 			return null
-		if not grid.has_tile(company.coord) or state.unit_at(company.coord) != null:
+		if not grid.has_tile(company.coord) or anchors.has(company.coord):
 			push_error("Scenario: tile %s is missing or taken" % company.coord)
 			return null
+		anchors[company.coord] = true
 		if _forces_spawn_terrain(grid, company.coord):
 			MapTiles.force_terrain(grid, company.coord, Terrain.Type.PLAINS)
-		state.add_unit(company.player, definition, company.coord).hp = company.strength
+		if not setup.vehicle_level:
+			state.add_unit(company.player, definition, company.coord).hp = company.strength
+	if setup.vehicle_level and not _spawn_expanded(setup, state):
+		return null
 	var problem := setup.objectives.problem(state.player_count)
 	if problem != "":
 		push_error("Scenario: objectives – %s" % problem)
@@ -203,6 +212,33 @@ static func from_setup(setup: BattleSetup) -> GameState:
 		state.fire_support_left[player] = maxi(setup.conditions[player].fire_support, 0)
 	state.record_starting_hp()
 	return state
+
+
+## Spawns the vehicle-level units of `setup` (CompanyExpansion: plan, fieldable parts, one unit
+## per hex around each company's tile) in plan order; false (push_error) on a plan error or when
+## the map has no room for every unit.
+static func _spawn_expanded(setup: BattleSetup, state: GameState) -> bool:
+	var plan := CompanyExpansion.plan(setup)
+	if plan.error != "":
+		push_error("Scenario: expansion – %s" % plan.error)
+		return false
+	var elements := CompanyExpansion.fieldable(plan.elements)
+	var coords := CompanyExpansion.deploy(state.grid, setup, elements)
+	if coords.size() != elements.size():
+		push_error(
+			(
+				"Scenario: no room on the map for the expanded units (placed %d of %d)"
+				% [coords.size(), elements.size()]
+			)
+		)
+		return false
+	for i in elements.size():
+		var element := elements[i]
+		var unit := state.add_unit(element.player, element.definition, coords[i])
+		unit.company_index = element.company_index
+		unit.company_key = element.company_key
+		unit.platoon = element.platoon
+	return true
 
 
 ## Whether a spawn tile is turned into plains: only a water or impassable tile (the real terrain
