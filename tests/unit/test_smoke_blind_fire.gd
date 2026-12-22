@@ -59,9 +59,9 @@ func test_order_data_and_class_lists() -> void:
 	assert_eq(blind.range_for(&"tank"), Vector2i(1, 2))
 	assert_eq(blind.range_for(&"mlrs"), Vector2i(3, 6))
 	assert_eq(OrderRules.orders_for(_tank(Vector2i(0, 0))), [&"blind_fire", &"smoke", &"dig_in"])
-	assert_eq(OrderRules.orders_for(_inf(Vector2i(0, 1))), [&"blind_fire", &"dig_in"])
+	assert_eq(OrderRules.orders_for(_inf(Vector2i(0, 1))), [&"blind_fire", &"ambush", &"dig_in"])
 	var mlrs := state.add_unit(0, _typed(Fixtures.infantry(), &"mlrs"), Vector2i(0, 2))
-	assert_eq(OrderRules.orders_for(mlrs), [&"blind_fire"])
+	assert_eq(OrderRules.orders_for(mlrs), [&"blind_fire", &"scoot"])
 
 
 # --- smoke --------------------------------------------------------------------------------

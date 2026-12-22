@@ -15,6 +15,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 ## src/core/
 
+- `AmbushRules` – Reaction strikes of the Ambush order (TASK-081c, GDD "Unit orders"): when a unit ends a m… (`ambush_rules.gd`)
 - `AutoResolve` – Battle auto-resolve (TASK-120, GDD "Battle hand-off and auto-resolve"): the BattleResult… (`auto_resolve.gd`)
 - `BattleReplay` – Tactical side of a campaign record (TASK-094d): a played battle as its BattleSetup + tact… (`battle_replay.gd`)
 - `BattleResult` – What a finished battle hands back to the operational layer – the only channel from a batt… (`battle_result.gd`)
@@ -63,6 +64,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 ## src/core/commands/
 
+- `AmbushCommand` – Order Ambush (TASK-081c): an infantry unit waits for the enemy – +1 attack on its (`ambush_command.gd`)
 - `AttackCommand` – Attack on an enemy within range. Per-element rolls (TASK-089a, GDD "Combat"): each streng… (`attack_command.gd`)
 - `BlindFireCommand` – Order Blind fire (TASK-081b): a strike on the enemy standing in a hex without a line-of-s… (`blind_fire_command.gd`)
 - `Command` – Base command. The only way to change GameState – regardless of whether it is issued by (`command.gd`)
@@ -71,6 +73,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `EndTurnCommand` – Ends the current player's turn. BattleRules.at_turn_end may end the battle first (take he… (`end_turn_command.gd`)
 - `FireSupportCommand` – A fire-support mission (TASK-099a, GDD "Battle conditions"): an off-map shooter (artiller… (`fire_support_command.gd`)
 - `MoveUnitCommand` (`move_unit_command.gd`)
+- `ScootCommand` – Order Scoot (TASK-081c): rocket artillery that fired this turn (an attack or Blind fire) (`scoot_command.gd`)
 - `SmokeCommand` – Order Smoke screen (TASK-081b): a tank lays smoke on a hex 1-2 hexes away. The hex blocks (`smoke_command.gd`)
 
 ## src/core/data/

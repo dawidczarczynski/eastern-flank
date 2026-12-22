@@ -40,20 +40,38 @@ func apply(state: GameState) -> Array[Dictionary]:
 	var events: Array[Dictionary] = [
 		{"type": &"unit_moved", "unit_id": unit_id, "from": from, "to": target, "path": path},
 	]
-	if unit.dug:
-		unit.dug = false
-		events.append(
-			{
-				"type": &"unit_order_cleared",
-				"unit_id": unit_id,
-				"order": &"dig_in",
-				"reason": &"moved"
-			}
-		)
+	events.append_array(MoveUnitCommand.clear_on_move(unit))
 	# command_points_changed (first activation of a limited player) follows unit_moved directly.
 	events.append_array(state.activate(unit))
-	events.append_array(BattleRules.capture(state, unit))
+	events.append_array(MoveUnitCommand.after_arrival(state, unit))
 	return events
+
+
+## Moving (a move or a Scoot) ends Dig in and Ambush: clears them and returns their
+## `unit_order_cleared {reason: moved}` events (Dig in first).
+static func clear_on_move(unit: Unit) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if unit.dug:
+		unit.dug = false
+		events.append(_cleared(unit, OrderRules.DIG_IN))
+	if unit.ambush:
+		unit.ambush = false
+		events.append(_cleared(unit, OrderRules.AMBUSH))
+	return events
+
+
+## What follows the arrival of `unit` on its new hex (after unit_moved): enemy ambush reaction
+## strikes (AmbushRules.react), then – when the unit survived and the battle goes on – the
+## capture of an objective hex.
+static func after_arrival(state: GameState, unit: Unit) -> Array[Dictionary]:
+	var events := AmbushRules.react(state, unit)
+	if unit.is_alive() and not state.is_over():
+		events.append_array(BattleRules.capture(state, unit))
+	return events
+
+
+static func _cleared(unit: Unit, order: StringName) -> Dictionary:
+	return {"type": &"unit_order_cleared", "unit_id": unit.id, "order": order, "reason": &"moved"}
 
 
 func _reach(state: GameState, unit: Unit) -> Dictionary:

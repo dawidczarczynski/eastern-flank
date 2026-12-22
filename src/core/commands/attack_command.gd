@@ -191,12 +191,21 @@ static func counter(state: GameState, attacker: Unit, target: Unit) -> Array[Dic
 
 ## One strike: rolls (roll_hits), applies the damage and returns unit_attacked (+ unit_died,
 ## + game_over when BattleRules ends the battle).
-## `blind` = a Blind fire strike (attack modifier of the order, event flag).
+## `blind` = a Blind fire strike (attack modifier of the order, event flag); `reaction` = an
+## Ambush reaction strike (AmbushRules, event flag). A counter adds the striker's
+## OrderRules.counter_modifier (Ambush +1).
 static func strike(
-	state: GameState, striker: Unit, victim: Unit, is_counter: bool, blind: bool = false
+	state: GameState,
+	striker: Unit,
+	victim: Unit,
+	is_counter: bool,
+	blind: bool = false,
+	reaction: bool = false
 ) -> Array[Dictionary]:
 	var shots := striker.hp
 	var modifier := OrderRules.definition(OrderRules.BLIND_FIRE).attack_modifier if blind else 0
+	if is_counter:
+		modifier += OrderRules.counter_modifier(striker)
 	var damage := AttackCommand.roll_hits(state, striker, victim, modifier)
 	victim.hp = maxi(0, victim.hp - damage)
 	var events: Array[Dictionary] = [
@@ -209,6 +218,7 @@ static func strike(
 			"target_hp": victim.hp,
 			"counter": is_counter,
 			"blind": blind,
+			"reaction": reaction,
 		},
 	]
 	var died := not victim.is_alive()

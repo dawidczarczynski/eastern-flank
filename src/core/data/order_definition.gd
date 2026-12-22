@@ -11,11 +11,13 @@ extends Resource
 ## Range in hexes for ordered fire (Blind fire, Smoke); 0 = not used.
 @export var min_range: int = 0
 @export var max_range: int = 0
-## Attack modifier of the order (Blind fire -1).
+## Attack modifier of the order (Blind fire -1; Ambush +1, on counterattacks only).
 @export var attack_modifier: int = 0
 ## Per-class override of min_range / max_range: unit class -> Vector2i(min, max) (Blind fire of
 ## the MLRS reaches 3-6).
 @export var class_ranges: Dictionary = {}
+## Movement points of the move the order makes (Scoot 2); 0 = the order does not move the unit.
+@export var move_budget: int = 0
 
 
 ## {min, max} range of the order for a unit class: the class override or min_range / max_range.
