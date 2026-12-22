@@ -18,7 +18,6 @@ const DEFAULT_DISTANCE := 24.0
 ## the first zoom in, not behind the loading screen).
 const START_DISTANCE := 13.0
 const CLAMP_MARGIN := 2.0
-const KEY_PAN_SPEED := 0.9  # units/s per unit of distance
 const KEY_ROTATE_SPEED := 1.2  # rad/s
 const MOUSE_ROTATE_SPEED := 0.005  # rad/px
 ## Impact shake (TASK-075): a decaying offset of the camera node only. Largest offset (world
@@ -287,7 +286,7 @@ func _process(delta: float) -> void:
 		input.x += 1.0
 	if input != Vector2.ZERO:
 		_ease_left = 0.0
-		_target += CameraMath.key_pan(input, _yaw) * KEY_PAN_SPEED * _distance * delta
+		_target += CameraMath.key_pan(input, _yaw) * CameraMath.key_pan_speed(_distance) * delta
 		changed = true
 
 	var rotation_input := 0.0

@@ -27,6 +27,11 @@ const MIN_HEIGHT_METRES := 2.0
 const NEAR_PLANE_PER_DISTANCE := 0.05
 const NEAR_PLANE_MIN := 0.005
 const NEAR_PLANE_MAX := 0.1
+## Distance (world units, the ~3.46 km start view) from which outwards key panning keeps the
+## linear speed; closer in it slows down by (d / ref) ^ KEY_PAN_CLOSE_EXPONENT.
+const KEY_PAN_REF_DISTANCE := 24.0
+const KEY_PAN_CLOSE_EXPONENT := 0.25
+const KEY_PAN_SPEED := 0.9  # units/s per unit of distance
 const PAN_PER_PIXEL := 0.0016  # world units per pixel per unit of distance
 const DRAG_THRESHOLD := 4.0  # pixels
 
@@ -152,6 +157,20 @@ static func draws_group(distance_to_camera: float) -> bool:
 ## XZ change of the target for a screen drag (grab semantics: the ground follows the cursor).
 static func pan_delta(drag: Vector2, yaw: float, d: float) -> Vector2:
 	return -(_right(yaw) * drag.x + _toward_camera(yaw) * drag.y) * d * PAN_PER_PIXEL
+
+
+## Multiplier of the linear key-pan speed: 1 at KEY_PAN_REF_DISTANCE and farther, smaller
+## (about 0.29 at 25 m) when closer, so panning stays controllable at close zoom. Mouse drag
+## is a "grab the ground" gesture and is not scaled by it.
+static func key_pan_factor(distance: float) -> float:
+	if distance >= KEY_PAN_REF_DISTANCE:
+		return 1.0
+	return pow(maxf(distance, 0.0) / KEY_PAN_REF_DISTANCE, KEY_PAN_CLOSE_EXPONENT)
+
+
+## Key-pan speed in world units per second at the camera `distance`.
+static func key_pan_speed(distance: float) -> float:
+	return KEY_PAN_SPEED * distance * key_pan_factor(distance)
 
 
 ## Unit XZ direction for key panning; input x = camera right, y = away from the camera.
