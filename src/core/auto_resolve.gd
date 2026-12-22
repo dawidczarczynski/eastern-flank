@@ -17,7 +17,8 @@ static func resolve(setup: BattleSetup, rules: AutoResolveRules = null) -> Battl
 
 ## The result of finishing the unfinished battle `state` (started from `setup` with
 ## `Scenario.from_setup`) by auto-resolve: the fight goes on from the companies' current strengths
-## (a destroyed one stays destroyed), for the turns the limit still allows (at least one round),
+## (BattleResult.company_strengths – losses back with the vehicle-level flag; a destroyed one stays
+## destroyed), for the turns the limit still allows (at least one round),
 ## and a side's break share counts from its strength at the start of the battle. Used when the
 ## player leaves a campaign battle. The dice are seeded from the setup seed and the turn reached,
 ## never from `state.rng`. Resolution `concluded`; a battle that is already over gives its played
@@ -27,10 +28,7 @@ static func resolve_from(
 ) -> BattleResult:
 	if state.is_over():
 		return BattleResult.from_battle(setup, state)
-	var current := PackedInt32Array()
-	for i in setup.companies.size():
-		var unit := state.get_unit(i + 1)
-		current.append(maxi(unit.hp, 0) if unit != null else 0)
+	var current := BattleResult.company_strengths(setup, state)
 	var missions := PackedInt32Array()
 	for player in setup.factions.size():
 		missions.append(state.fire_support_left[player] if player < state.player_count else 0)

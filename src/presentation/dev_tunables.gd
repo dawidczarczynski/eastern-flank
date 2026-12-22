@@ -94,6 +94,17 @@ static var _overrides := {}
 static var _slow_motion := 1.0
 
 
+## Vehicle-level battles (TASK-281, ADR 0046) – unlike the arena switches it counts everywhere:
+## every battle setup built afterwards (Suwalki battle, operation contacts) expands its companies
+## into vehicles and squads. Kept in core as BattleSetup.vehicle_level_default; off by default.
+static func vehicle_units() -> bool:
+	return BattleSetup.vehicle_level_default
+
+
+static func set_vehicle_units(on: bool) -> void:
+	BattleSetup.vehicle_level_default = on
+
+
 ## GraphicsQuality.Level forced by the switch while active, -1 = Auto (command line or detection).
 static func quality_override() -> int:
 	if not active:

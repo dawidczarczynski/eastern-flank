@@ -1,6 +1,6 @@
 # TASK-281: Company -> vehicles / squads expansion, platoon data, losses back (hexes, behind a dev flag)
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: core, data
 - **Depends on**: TASK-254 (design accepted by the human)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (TO&E, cap rule, losses back), "Formations", "Battle hand-off and auto-resolve"; ADR 0046
@@ -32,7 +32,9 @@ With the dev flag on, every company of a battle setup becomes its real vehicles 
 
 ## Playtest (for the human)
 
-1. Turn the dev flag on, start the Suwałki battle: Poland about 31 units, Russia about 29 (squads only until the IFV tasks land).
+Turning the flag on: run the game with `--debug` (`tools/run_windows.sh --debug`), main menu → **DEVTOOLS** → switch **Vehicle-level units** on (lit). It holds for the session and applies to every battle built afterwards (scenario and operation contacts); a battle already built keeps its setting.
+
+1. Turn the flag on, start the Suwałki battle: Poland 21 units on the map, Russia 17 (planned 31 v 29; the Rosomak / BTR-82A carriers are skipped until TASK-284 / 286 land, so only squads, tanks and launchers appear).
 2. Play a few turns, leave the battle from an operation contact: the company strengths on the staff map match the survivors.
 
 ## Player manual
@@ -45,4 +47,13 @@ None while behind the flag (TASK-296 writes the manual entry: companies split in
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+- **Dev flag**: `BattleSetup.vehicle_level` (off by default). New setups take it from the static `BattleSetup.vehicle_level_default` (core, false); core may not read `DevTunables` (presentation), so `DevTunables.vehicle_units()` / `set_vehicle_units(on)` wrap the core flag and the main menu's DEVTOOLS page (`--debug`) has a **Vehicle-level units** switch. Every test that flips the static resets it in `after_each`; `test_battle_setup.gd` has a guard test. The flag is recorded in every setup (`to_dict` writes `vehicle_level` / `unit_cap` only when on), so setups, campaign records and replays of company-level battles keep their exact JSON. Limitation: a `MatchRecord` (scenario name + seed) does not store the flag, so a scenario match recorded with the flag on only replays with the flag on.
+- **Data**: `CompanyToe` + `ToePart` (`src/core/data/`), one `data/toe/<company unit id>.tres` per unit type (mech / motor rifle 9 squads paired with `rosomak` / `btr82a` + command carrier = 19, Abrams 14 / platoon 4, T-72B3 10 / 3, Homar-K, Uragan, K9, 2S19 6 / 3). `ExpansionRules` (`data/battle/expansion.tres`): `k_mode` `per_side` (default) / `per_battle`, `scenario_unit_cap` 32, `contact_unit_cap` 60, weights squad 2 / IFV 1 / other 1 (by `unit_class` `infantry` / `ifv`). `BattleSetup.unit_cap` defaults to 0 = "the rules' scenario cap", resolved only at expansion (`effective_unit_cap(rules)`), so a flag-off game never loads `expansion.tres`; `ContactRules._build_setup` and `Scenario.contact_battle_setup` set the contact cap only with the flag on (`ContactMap.build_with` carries it over). JSON: `unit_cap` only with the flag on and when > 0; `from_dict` rejects a `unit_cap` < 1.
+- **Expansion**: `CompanyExpansion.plan(setup, rules)` (pure, no RNG) → `Plan` (`elements` in spawn order, `k` per player, `error`). Fit check of the −0.01 loop counts full-strength units (strength only lowers counts); k steps are `start − 0.01 × i` (no float drift); `round_half_up` = `floor(x + 0.5 + 1e-9)`, the strength scaling is integer-exact. Pairs: squad then its carrier, both in the same platoon; the command carrier is alone in the last platoon. Scenario company key `s<player>c<n>` with n = the company's place among that player's companies, **from 1** (spec left the base open).
+- **IFVs skipped**: `CompanyExpansion.fieldable()` drops elements whose unit is not in the faction roster (Rosomak, BTR-82A until TASK-284 … 286) with one `push_warning` per type; k and the worked counts still include them (Suwałki with the flag: Poland 21 units on the map, Russia 17; contact battle 39 v 40). **Deviation from the GDD (until TASK-284 / 286):** losses back runs over the fielded units only, so a mechanised / motor-rifle company is weighed by its squads alone – e.g. the GDD example "mech company entering at s_in 5 with 3 pairs, one squad destroyed" gives 5 × 4 / 6 = 3.33 → **3** today instead of the GDD's 5 × 7 / 9 = 3.89 → **4**. TASK-284 and TASK-286 got an acceptance line to check this end to end with real IFV / APC data.
+- **Deployment** (hexes, until TASK-291): companies keep today's deployment (`coord` from the setup builders / ContactMap); the first unit of a company stands on that tile, the others on the nearest free passable hex (ring by ring, then row, column), every company tile reserved for its own company. No room → `Scenario.from_setup` push_errors "no room on the map for the expanded units" and returns null.
+- **Losses back**: `CompanyExpansion.strength_back(s_in, units)`; `BattleResult.company_strengths(setup, state)` (unit i + 1 with the flag off, losses back per `Unit.company_index` with it) is used by `BattleResult.from_battle` and `AutoResolve.resolve_from`.
+- `Unit` gained `company_index`, `company_key`, `platoon`; `snapshot()` adds `company` / `platoon` only when set. No new commands or events.
+- Tests: `tests/unit/test_company_expansion.gd` (16: data, worked results per side / per battle, cap loop, command unit, below strength, platoons, determinism), `tests/unit/test_losses_back.gd` (12: formula examples, zero-loss round trip, expanded Suwałki / contact start, JSON, too-small map, result / resolve_from).
+
+[NIGHT DECISION] 2026-12-22: status done (the logic is complete; the vehicle-level flag is off by default and the DEVTOOLS switch is for a later playtest). check.sh: 4279 tests, 8 wall-clock budget failures in unrelated code (building_*, water_terrain, unit_model_contract, operational_*) under load from parallel sessions; the same set fails on other branches.

@@ -18,6 +18,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	BattleSetup.vehicle_level_default = false
 	_menu.free()
 	TranslationServer.set_locale(_previous_locale)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
@@ -160,4 +161,18 @@ func test_devtools_page_exists_only_in_a_debug_run() -> void:
 	assert_eq(debug_menu.terrain_button().text, "TERRAIN VIEWER")
 	debug_menu.devtools_back_button().pressed.emit()
 	assert_eq(debug_menu.page(), "main")
+	debug_menu.free()
+
+
+func test_vehicle_level_switch_sets_the_dev_flag() -> void:
+	var debug_menu: Control = Menu.new()
+	debug_menu.settings_path = TEMP
+	debug_menu.debug = true
+	debug_menu._ready()
+	assert_false(BattleSetup.vehicle_level_default)
+	debug_menu._on_vehicle_pressed()
+	assert_true(BattleSetup.vehicle_level_default)
+	assert_true(Scenario.suwalki_battle_setup(1).vehicle_level)
+	debug_menu._on_vehicle_pressed()
+	assert_false(BattleSetup.vehicle_level_default)
 	debug_menu.free()

@@ -1,6 +1,6 @@
 # TASK-283: Single-unit stats in the unit data (element HP, shots, damage effect, footprint)
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: data, core (`UnitDefinition` fields)
 - **Depends on**: TASK-281
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Single-unit stats), "Stat derivation rules" → "Single-unit rules"
