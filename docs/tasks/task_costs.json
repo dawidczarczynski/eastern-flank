@@ -3786,6 +3786,139 @@
     "input": 316,
     "output": 108929
    }
+  },
+  "TASK-266": {
+   "active_hours": 2.41,
+   "cost": 23.6627,
+   "first": "2026-12-17T07:30:22.961Z",
+   "last": "2026-12-17T09:55:12.658Z",
+   "main_cost": 2.2255,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 33978373,
+    "cache_write": 499421,
+    "input": 402,
+    "output": 159842
+   }
+  },
+  "TASK-275e": {
+   "active_hours": 3.51,
+   "cost": 39.9489,
+   "first": "2026-12-19T16:17:46.509Z",
+   "last": "2026-12-19T19:48:38.720Z",
+   "main_cost": 1.5379,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 59330343,
+    "cache_write": 996172,
+    "input": 620,
+    "output": 180271
+   }
+  },
+  "TASK-275f": {
+   "active_hours": 0.68,
+   "cost": 8.3942,
+   "first": "2026-12-22T07:05:35.424Z",
+   "last": "2026-12-22T07:46:29.927Z",
+   "main_cost": 0.2423,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "sonnet",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 11178099,
+    "cache_write": 236997,
+    "input": 180,
+    "output": 59383
+   }
+  },
+  "TASK-275h": {
+   "active_hours": 2.01,
+   "cost": 20.2058,
+   "first": "2026-12-20T16:01:48.243Z",
+   "last": "2026-12-20T18:02:31.280Z",
+   "main_cost": 0.884,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 30249515,
+    "cache_write": 437854,
+    "input": 322,
+    "output": 111410
+   }
+  },
+  "TASK-275i": {
+   "active_hours": 3.68,
+   "cost": 35.0858,
+   "first": "2026-12-21T11:32:50.808Z",
+   "last": "2026-12-21T15:13:36.699Z",
+   "main_cost": 2.5175,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 48663264,
+    "cache_write": 894126,
+    "input": 530,
+    "output": 234791
+   }
+  },
+  "TASK-275o": {
+   "active_hours": 6.23,
+   "cost": 45.8864,
+   "first": "2026-12-20T18:58:05.737Z",
+   "last": "2026-12-21T01:11:41.444Z",
+   "main_cost": 6.7926,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 58833157,
+    "cache_write": 1798699,
+    "input": 950,
+    "output": 270093
+   }
+  },
+  "TASK-275q": {
+   "active_hours": 3.99,
+   "cost": 36.0553,
+   "first": "2026-12-21T07:33:28.672Z",
+   "last": "2026-12-21T11:32:38.470Z",
+   "main_cost": 3.4724,
+   "models": [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+   ],
+   "orchestrator": "opus",
+   "sessions": 1,
+   "tokens": {
+    "cache_read": 47179033,
+    "cache_write": 1071047,
+    "input": 516,
+    "output": 251930
+   }
   }
  },
  "unit": "API-equivalent US$ (tokens x WEIGHTS)",
