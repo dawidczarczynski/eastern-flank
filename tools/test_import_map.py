@@ -26,6 +26,7 @@ from typing import Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map  # noqa: E402
 import import_map_buildings as buildings  # noqa: E402
+import import_map_rail as rail  # noqa: E402
 import import_map_roads as roads  # noqa: E402
 import import_map_water as water  # noqa: E402
 import osm_pbf  # noqa: E402
@@ -4074,6 +4075,201 @@ class OsmPbfTest(unittest.TestCase):
                                                     buildings.read_tag_tables())  # fmt: skip
             collector.add(block)
             self.assertEqual([len(b["rings"]) for b in collector.build()["buildings"]], [2])
+
+
+class RailClassTest(unittest.TestCase):
+    """`import_map_rail.classify` (TASK-219a): OSM tags -> class and flags."""
+
+    def _class(self, **tags: str) -> int:
+        return rail.style_class(rail.style_byte(*rail.classify(tags)))
+
+    def test_classes_follow_the_table(self) -> None:
+        self.assertEqual(self._class(railway="rail"), 1)
+        self.assertEqual(self._class(railway="rail", usage="main"), 1)
+        self.assertEqual(self._class(railway="rail", usage="branch"), 1)
+        for usage in ("industrial", "military", "tourism"):
+            self.assertEqual(self._class(railway="rail", usage=usage), 2, usage)
+        for tags in ({"railway": "siding"}, {"railway": "yard"}, {"railway": "spur"},
+                     {"railway": "rail", "service": "siding"}):  # fmt: skip
+            self.assertEqual(self._class(**tags), 3, str(tags))
+        self.assertEqual(self._class(railway="light_rail"), 4)
+        self.assertEqual(self._class(railway="tram"), 4)
+        self.assertEqual(self._class(railway="narrow_gauge"), 5)
+        self.assertEqual(self._class(railway="abandoned"), 7)
+        self.assertEqual(self._class(railway="disused"), 7)
+
+    def test_unknown_proposed_and_construction_are_ignored(self) -> None:
+        for value in ("proposed", "construction", "platform", "subway", "funicular", "station", ""):
+            self.assertIsNone(rail.classify({"railway": value}), value)
+        self.assertIsNone(rail.classify({"highway": "residential"}))
+        self.assertIsNone(rail.classify({"railway": "rail", "area": "yes"}))
+
+    def test_flags(self) -> None:
+        def flags(**tags: str) -> int:
+            return rail.classify(dict(railway="rail", **tags))[1]
+
+        self.assertEqual(flags(), 0)
+        self.assertEqual(flags(electrified="contact_line"), rail.FLAG_ELECTRIFIED)
+        self.assertEqual(flags(electrified="no"), 0)
+        self.assertEqual(flags(tracks="2"), rail.FLAG_DOUBLE)
+        self.assertEqual(flags(tracks="junk"), 0)
+        shift = rail.STRUCTURE_SHIFT
+        self.assertEqual(flags(bridge="yes") >> shift, rail.STRUCTURE_BRIDGE)
+        self.assertEqual(flags(tunnel="yes") >> shift, rail.STRUCTURE_TUNNEL)
+        self.assertEqual(flags(embankment="yes") >> shift, rail.STRUCTURE_EARTHWORK)
+        self.assertEqual(flags(cutting="yes") >> shift, rail.STRUCTURE_EARTHWORK)
+        self.assertEqual(flags(bridge="yes", tunnel="yes") >> shift, rail.STRUCTURE_BRIDGE, "mutually exclusive")
+        self.assertEqual(flags(bridge="no") >> shift, 0)
+        self.assertEqual(rail.classify({"railway": "abandoned", "electrified": "yes"})[1] & rail.FLAG_ELECTRIFIED, 0)
+
+    def test_landuse_railway_still_paints_built_up(self) -> None:
+        self.assertEqual(import_map.cover_class({"landuse": "railway"}), "U")
+        self.assertEqual(import_map.cover_class({"landuse": "railway"}, import_map._OP_TAG_CLASSES), "U")
+
+
+class RailBuildTest(unittest.TestCase):
+    """`import_map_rail.build`: links, style, double tracks and points on a plain layout."""
+
+    def setUp(self) -> None:
+        self.layout = import_map.HexLayout(12, 8, 250.0, 600000.0, 6000000.0)
+
+    def _build(self, ways: list, points: list = ()) -> dict:
+        layout = self.layout
+        return rail.build(layout, ways, list(points), lambda line: import_map.line_links(layout, line),
+                          lambda links: import_map.store_links(layout, links, []))  # fmt: skip
+
+    def _row(self, row: int, c0: int, c1: int, dn: float = 0.0) -> list:
+        (e0, n0), (e1, n1) = self.layout.centre(c0, row), self.layout.centre(c1, row)
+        return [(e0, n0 + dn), (e1, n1 + dn)]
+
+    def test_a_line_gets_links_and_a_style_on_every_hex(self) -> None:
+        out = self._build([(1, {"railway": "rail", "electrified": "yes"}, self._row(2, 1, 4))])
+        self.assertEqual(out["links"][(2, 2)], (1 << 0) | (1 << 3))
+        self.assertEqual(sorted(out["style"]), [(1, 2), (2, 2), (3, 2), (4, 2)])
+        self.assertEqual(out["style"][(2, 2)], rail.style_byte(1, rail.FLAG_ELECTRIFIED))
+
+    def test_best_class_wins_on_a_shared_hex(self) -> None:
+        out = self._build([(1, {"railway": "siding"}, self._row(2, 1, 3)),
+                           (2, {"railway": "rail"}, self._row(2, 2, 5))])  # fmt: skip
+        self.assertEqual(rail.style_class(out["style"][(2, 2)]), 1)
+        self.assertEqual(rail.style_class(out["style"][(1, 2)]), 3)
+        dismantled = self._build([(1, {"railway": "abandoned"}, self._row(2, 1, 3)),
+                                  (2, {"railway": "siding"}, self._row(2, 1, 3))])  # fmt: skip
+        self.assertEqual(rail.style_class(dismantled["style"][(2, 2)]), 3)
+
+    def test_two_close_parallel_ways_are_one_link_with_the_double_flag(self) -> None:
+        near = self._build([(1, {"railway": "rail"}, self._row(2, 1, 4)),
+                            (2, {"railway": "rail"}, self._row(2, 1, 4, dn=10.0))])  # fmt: skip
+        single = self._build([(1, {"railway": "rail"}, self._row(2, 1, 4))])
+        self.assertEqual(near["links"], single["links"])
+        for tile in near["style"]:
+            self.assertTrue(rail.style_flags(near["style"][tile]) & rail.FLAG_DOUBLE, str(tile))
+        self.assertFalse(any(rail.style_flags(b) & rail.FLAG_DOUBLE for b in single["style"].values()))
+
+    def test_far_apart_ways_are_two_separate_links(self) -> None:
+        out = self._build([(1, {"railway": "rail"}, self._row(2, 1, 4)),
+                           (2, {"railway": "rail"}, self._row(4, 1, 4))])  # fmt: skip
+        self.assertIn((2, 2), out["links"])
+        self.assertIn((2, 4), out["links"])
+        self.assertFalse(any(rail.style_flags(b) & rail.FLAG_DOUBLE for b in out["style"].values()))
+        wide = self._build([(1, {"railway": "rail"}, self._row(2, 1, 4)),
+                            (2, {"railway": "rail"}, self._row(2, 1, 4, dn=40.0))])  # fmt: skip
+        self.assertFalse(any(rail.style_flags(b) & rail.FLAG_DOUBLE for b in wide["style"].values()), "40 m apart")
+
+    def test_a_siding_next_to_the_main_line_is_not_a_double_track(self) -> None:
+        out = self._build([(1, {"railway": "rail"}, self._row(2, 1, 4)),
+                           (2, {"railway": "siding"}, self._row(2, 1, 4, dn=8.0))])  # fmt: skip
+        self.assertFalse(any(rail.style_flags(b) & rail.FLAG_DOUBLE for b in out["style"].values()))
+
+    def test_points_keep_kind_name_and_drop_far_nodes(self) -> None:
+        e, n = self.layout.centre(2, 2)
+        way = (1, {"railway": "rail"}, self._row(2, 1, 4))
+        points = [(30, rail.KIND_CROSSING, "", e + 60.0, n + 40.0),
+                  (10, rail.KIND_STATION, "Suwalki", e, n + 90.0),
+                  (20, rail.KIND_HALT, "Far", e, n + 400.0)]  # fmt: skip
+        out = self._build([way], points)
+        self.assertEqual([(p["kind"], p["name"]) for p in out["points"]],
+                         [(rail.KIND_STATION, "Suwalki"), (rail.KIND_CROSSING, "")])  # fmt: skip
+        self.assertAlmostEqual(out["points"][0]["x"], e - self.layout.origin_e, places=3)
+        self.assertAlmostEqual(out["points"][0]["z"], self.layout.origin_n - (n + 90.0), places=3)
+
+    def test_same_input_in_any_order_gives_identical_output(self) -> None:
+        ways = [(1, {"railway": "rail"}, self._row(2, 1, 4)), (2, {"railway": "rail", "bridge": "yes"},
+                                                              self._row(2, 1, 4, dn=9.0)),
+                (3, {"railway": "tram"}, self._row(5, 2, 6))]  # fmt: skip
+        e, n = self.layout.centre(2, 2)
+        points = [(1, rail.KIND_HALT, "B", e, n), (2, rail.KIND_STATION, "A", e + 10.0, n)]
+        first = self._build(ways, points)
+        self.assertEqual(first, self._build(ways, points))
+        self.assertEqual(first, self._build(list(reversed(ways)), list(reversed(points))))
+
+    def test_water_hexes_keep_no_rail(self) -> None:
+        layout = self.layout
+        out = rail.build(layout, [(1, {"railway": "rail"}, self._row(2, 1, 4))], [],
+                         lambda line: import_map.line_links(layout, line),
+                         lambda links: import_map.store_links(layout, links, [(3, 2)]))  # fmt: skip
+        self.assertNotIn((3, 2), out["links"])
+        self.assertNotIn((3, 2), out["style"])
+
+
+class RailImportTest(unittest.TestCase):
+    """The rail tiles reach the map file and the layer chunks (TASK-219a)."""
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _answer(self) -> Path:
+        # Sample map centre 54.2 N 22.9 E: a line due east through the centre, a station on it.
+        nodes = [{"type": "node", "id": 100 + k, "lat": 54.2, "lon": 22.88 + 0.01 * k} for k in range(5)]
+        nodes.append({"type": "node", "id": 200, "lat": 54.2002, "lon": 22.9, "tags": {"railway": "station",
+                                                                                      "name": "Test"}})
+        way = {"type": "way", "id": 1, "nodes": [100 + k for k in range(5)],
+               "tags": {"railway": "rail", "electrified": "yes"}}  # fmt: skip
+        path = self.dir / "rail.json"
+        path.write_text(json.dumps({"elements": nodes + [way]}), encoding="utf-8")
+        return path
+
+    def _import(self, name: str, *extra: str) -> str:
+        out = self.dir / name
+        import_map.run(SAMPLE_ARGS + ["--offline", "--dem=%s" % DEM_FIXTURE, "--osm=%s" % OSM_FIXTURE,
+                                      "--out=%s" % out, *extra])  # fmt: skip
+        return out.read_text(encoding="utf-8")
+
+    def test_without_rail_the_map_has_no_rail_fields(self) -> None:
+        self.assertNotIn("rail_", self._import("a.tres"))
+
+    def test_map_rail_reads_a_tile_answer(self) -> None:
+        layout = import_map.HexLayout.centred(6, 5, 250.0, *import_map.to_utm(54.2, 22.9, 34))
+        data = import_map.map_rail(layout, 34, [self._answer()], [])
+        self.assertTrue(data["links"])
+        self.assertTrue(all(rail.style_class(b) == 1 and rail.style_flags(b) & 1 for b in data["style"].values()))
+        self.assertEqual([p["name"] for p in data["points"]], ["Test"])
+
+    def test_write_tres_stores_rail_rows_style_and_points(self) -> None:
+        layout = import_map.HexLayout.centred(6, 5, 250.0, *import_map.to_utm(54.2, 22.9, 34))
+        data = import_map.map_rail(layout, 34, [self._answer()], [])
+        tiles = {(c, r): {"terrain": "plains", "cover": ".", "metres": 0.0, "elevation": 0.0, "rail":
+                          data["links"].get((c, r), 0), "rail_style": data["style"].get((c, r), 0)}
+                 for r in range(5) for c in range(6)}  # fmt: skip
+        out = self.dir / "m.tres"
+        import_map.write_tres(out, "m", "M", layout, 34, {"tiles": tiles, "reference_m": 0.0, "vertical_scale": 1.0,
+                                                          "rail": data}, (0, 0, 0, 0))  # fmt: skip
+        text = out.read_text(encoding="utf-8")
+        for key in ("rail_rows = ", "rail_style = PackedByteArray(", 'rail_point_names = PackedStringArray("Test")',
+                    "rail_point_kinds = PackedInt32Array(1)"):  # fmt: skip
+            self.assertIn(key, text)
+
+    def test_chunk_lines_hold_only_the_points_of_the_chunk(self) -> None:
+        layout = import_map.HexLayout(32, 8, 250.0, 600000.0, 6000000.0)
+        points = [{"kind": 1, "name": "W", "x": 0.0, "z": 0.0}, {"kind": 2, "name": "E", "x": 250.0 * 20, "z": 0.0}]
+        west = import_map.rail_chunk_lines(layout, points, 0, 0, 16, 8)
+        east = import_map.rail_chunk_lines(layout, points, 16, 0, 16, 8)
+        self.assertIn('("W")', "".join(west))
+        self.assertIn('("E")', "".join(east))
+        self.assertEqual(import_map.rail_chunk_lines(layout, points[:1], 16, 0, 16, 8), [])
 
 
 if __name__ == "__main__":

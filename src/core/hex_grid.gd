@@ -20,9 +20,15 @@ var _elevation_m: Dictionary = {}  # Vector2i -> float, real height in metres (i
 ## maps have them; a missing entry is 0.
 var _road_links: Dictionary = {}  # Vector2i -> int
 var _river_links: Dictionary = {}  # Vector2i -> int
+## Rail link masks (same encoding) and style bytes (RailStyle) per tile, and the station / halt /
+## level-crossing points of the map (TASK-219a). No game rule reads them yet; a missing entry is 0.
+var _rail_links: Dictionary = {}  # Vector2i -> int
+var _rail_style: Dictionary = {}  # Vector2i -> int
+var _rail_points: Array[RailPoint] = []
 ## River water width in metres per river tile (TASK-216); a tile without an entry has the default.
 var _river_widths: Dictionary = {}  # Vector2i -> float
 var _links_version := 0
+var _rail_version := 0
 ## Real water geometry of the map (TASK-223d, ADR 0034): set, or built on first use by a source.
 var _water: WaterGeometry
 var _water_source := Callable()
@@ -206,6 +212,53 @@ func road_links(c: Vector2i) -> int:
 func has_road(a: Vector2i, b: Vector2i) -> bool:
 	var dir := Hex.DIRECTIONS.find(b - a)
 	return dir >= 0 and (road_links(a) & (1 << dir)) != 0
+
+
+## Rail links of the tile (same encoding and storage rule as road links, TASK-219a). Changes bump
+## `rail_version`, never `links_version`; `has_links` and the step cost ignore them.
+func set_rail_links(c: Vector2i, mask: int) -> void:
+	_rail_version += 1
+	if mask == 0:
+		_rail_links.erase(c)
+	else:
+		_rail_links[c] = mask
+
+
+func rail_links(c: Vector2i) -> int:
+	return _rail_links.get(c, 0)
+
+
+## Rail style byte of the tile (RailStyle: class and flags); 0 = none.
+func set_rail_style(c: Vector2i, style: int) -> void:
+	_rail_version += 1
+	if style == 0:
+		_rail_style.erase(c)
+	else:
+		_rail_style[c] = style
+
+
+func rail_style(c: Vector2i) -> int:
+	return _rail_style.get(c, 0)
+
+
+## Whether any tile has a rail link.
+func has_rail() -> bool:
+	return not _rail_links.is_empty()
+
+
+## Grows with every rail setter call (not `links_version`, so road / river caches stay valid).
+func rail_version() -> int:
+	return _rail_version
+
+
+func set_rail_points(points: Array[RailPoint]) -> void:
+	_rail_version += 1
+	_rail_points = points
+
+
+## Stations, halts and level crossings of the map, in the importer's deterministic order.
+func rail_points() -> Array[RailPoint]:
+	return _rail_points
 
 
 ## River links of the tile (same encoding as road links).

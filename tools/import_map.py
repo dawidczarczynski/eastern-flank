@@ -139,6 +139,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map_buildings as buildings  # noqa: E402
 import import_map_colour as colour  # noqa: E402
 import import_map_parcels as parcels  # noqa: E402
+import import_map_rail as rail  # noqa: E402
 import import_map_roads as roads  # noqa: E402
 import import_map_trees as trees  # noqa: E402
 import import_map_water as water  # noqa: E402
@@ -1750,7 +1751,7 @@ def _load_osm(source: object) -> dict:
 
 
 def build_map(layout: HexLayout, zone: int, dem: Dem, osm: object, settings: Optional[Settings] = None,
-              borders: object = None, places: object = None) -> dict:  # fmt: skip
+              borders: object = None, places: object = None, rail_sources: Sequence[object] = ()) -> dict:  # fmt: skip
     """Per-hex terrain, cover and elevation of the layout (see the module docstring). `osm` is one Overpass
     answer (dict or path) or a list of them (OSM tiles, loaded one at a time; areas and lines that appear in several
     tiles give the same result again, `_scanline_fill` and link masks are idempotent). `borders` is a list of
@@ -1907,6 +1908,11 @@ def build_map(layout: HexLayout, zone: int, dem: Dem, osm: object, settings: Opt
         t["river"] = masks[RIVER].get(tile, 0)
     for tile, width in tile_river_widths(layout, link_widths, masks[RIVER]).items():
         tiles[tile]["river_width"] = width
+    rail_data = map_rail(layout, zone, rail_sources, water) if rail_sources else None
+    if rail_data:
+        for tile, t in tiles.items():
+            t["rail"] = rail_data["links"].get(tile, 0)
+            t["rail_style"] = rail_data["style"].get(tile, 0)
     land = [t["metres"] for t in tiles.values() if t["terrain"] != "water"]
     low = min(land) if land else 0.0
     high = max(land) if land else 0.0
@@ -1934,7 +1940,7 @@ def build_map(layout: HexLayout, zone: int, dem: Dem, osm: object, settings: Opt
     return {"tiles": tiles, "reference_m": low, "drawn_lines": lines_out, "vertical_scale": scale, "sea_points": sea_points,
             "land_cover": land_cover,
             "countries": [iso for iso, _, _ in country_seeds], "border_lines": drawn, "layers": layers,
-            "places": select_places(found_places, layout, zone)}  # fmt: skip
+            "places": select_places(found_places, layout, zone), "rail": rail_data}  # fmt: skip
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1992,7 +1998,7 @@ def _scanline_fill_fast(grid: List[bytearray], value: int, rings: List[List[Tupl
 
 
 def build_layer(layout: HexLayout, zone: int, dem: Dem, osm: object, settings: Settings,
-                landuse: Sequence[object] = ()) -> dict:  # fmt: skip
+                landuse: Sequence[object] = (), rail_sources: Sequence[object] = ()) -> dict:  # fmt: skip
     """Per-hex terrain, road / river links and DEM height (metres) of a theatre-wide tactical layout, as flat
     row-major arrays (`terrain` LAYER_TERRAIN_CODES, `road`, `river` link masks, `metres`), plus the land-cover
     raster (`cover`: the lattice of `settings.cover_m` cells, south row first, LAND_COVER codes; `cover_min_e`,
@@ -2096,7 +2102,18 @@ def build_layer(layout: HexLayout, zone: int, dem: Dem, osm: object, settings: S
             col, row = layout.offset(*end)
             if layout.on_map(col, row) and masks[RIVER][row * width + col]:
                 river_width[row * width + col] = max(river_width[row * width + col], metres_wide)
+    rail_data = None
+    rail_mask = rail_style = None
+    if rail_sources:
+        water_tiles = [(i % width, i // width) for i in range(width * height) if terrain[i] == water]
+        rail_data = map_rail(layout, zone, rail_sources, water_tiles)
+        rail_mask, rail_style = bytearray(width * height), bytearray(width * height)
+        for (col, row), mask in rail_data["links"].items():
+            if layout.on_map(col, row):
+                rail_mask[row * width + col] = mask
+                rail_style[row * width + col] = rail_data["style"].get((col, row), 0)
     return {"terrain": terrain, "road": masks[ROAD], "river": masks[RIVER], "river_width": river_width,
+            "rail": rail_data, "rail_mask": rail_mask, "rail_style": rail_style,
             "metres": metres, "relief": reliefs, "sea_points": sea_points,
             "cover": cover if settings.cover_m > 0.0 else None, "cover_min_e": min_e, "cover_min_n": min_n,
             "cover_step": step}  # fmt: skip
@@ -2136,19 +2153,24 @@ def _fill_sea_coarse(cover: List[bytearray], coastlines: Sequence[Sequence[Tuple
 def layer_chunk_bytes(result: dict, width: int, x0: int, y0: int, w: int, h: int) -> bytes:
     """One chunk (columns x0 .. x0 + w - 1, rows y0 .. y0 + h - 1), zlib level 9 of the planes: terrain codes,
     road masks, river masks, then the heights as uint16 (LAYER_ELEVATION_OFFSET_M / _STEP_M) low bytes, high
-    bytes; each plane row-major, row 0 north (TacticalChunk)."""
+    bytes, then (layers with railways, TASK-219a) the rail link masks and rail style bytes; each plane row-major, row 0
+    north (TacticalChunk)."""
     terrain, road, river = bytearray(), bytearray(), bytearray()
+    rail_mask, rail_style = bytearray(), bytearray()
     low, high = bytearray(), bytearray()
     for row in range(y0, y0 + h):
         a, b = row * width + x0, row * width + x0 + w
         terrain += result["terrain"][a:b]
         road += result["road"][a:b]
         river += result["river"][a:b]
+        if result.get("rail_mask") is not None:
+            rail_mask += result["rail_mask"][a:b]
+            rail_style += result["rail_style"][a:b]
         for m in result["metres"][a:b]:
             v = min(65535, max(0, int(round((m + LAYER_ELEVATION_OFFSET_M) / LAYER_ELEVATION_STEP_M))))
             low.append(v & 0xFF)
             high.append(v >> 8)
-    return zlib.compress(bytes(terrain + road + river + low + high), 9)
+    return zlib.compress(bytes(terrain + road + river + low + high + rail_mask + rail_style), 9)
 
 
 def cover_windows(layout: HexLayout, result: dict) -> Tuple[List[int], List[int]]:
@@ -2198,6 +2220,28 @@ def chunk_rect(layout: HexLayout, cx: int, cy: int, w: int, h: int) -> Tuple[flo
     xs = [e - layout.origin_e for e, _ in centres]
     zs = [layout.origin_n - n for _, n in centres]
     return (min(xs) - layout.spacing, min(zs) - layout.spacing, max(xs) + layout.spacing, max(zs) + layout.spacing)
+
+
+def rail_chunk_lines(layout: HexLayout, points: Sequence[dict], cx: int, cy: int, w: int, h: int) -> List[str]:
+    """The `rail_point_*` properties of the layer chunk whose first hex is (cx, cy) and size w x h: the rail points
+    (`import_map_rail`) whose hex lies in it, in the layer's frame; empty when there is none."""
+    mine = []
+    for p in points:
+        col, row = layout.offset(*layout.axial_at(layout.origin_e + p["x"], layout.origin_n - p["z"]))
+        if cx <= col < cx + w and cy <= row < cy + h:
+            mine.append(p)
+    return rail_point_lines(mine) if mine else []
+
+
+def rail_point_lines(points: Sequence[dict]) -> List[str]:
+    """`rail_point_kinds`, `rail_point_names` and `rail_point_positions` lines of a resource (ImportedMap or
+    TacticalChunk)."""
+    return [
+        "rail_point_kinds = PackedInt32Array(%s)" % ", ".join(str(p["kind"]) for p in points),
+        "rail_point_names = PackedStringArray(%s)" % ", ".join(_string(p["name"]) for p in points),
+        "rail_point_positions = PackedVector2Array(%s)" % ", ".join("%s, %s" % (_f(p["x"], 1), _f(p["z"], 1))
+                                                                    for p in points),  # fmt: skip
+    ]
 
 
 def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, zone: int, result: dict,
@@ -2274,6 +2318,8 @@ def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, 
                 'data = PackedByteArray("%s")' % base64.b64encode(data).decode("ascii"),
                 "",
             ]
+            if result.get("rail"):
+                chunk[-1:-1] = rail_chunk_lines(layout, result["rail"]["points"], cx, cy, w, h)
             widths = bytearray()
             for row in range(cy, cy + h):
                 widths += result["river_width"][row * layout.width + cx:row * layout.width + cx + w]
@@ -2394,6 +2440,18 @@ def write_tres(path: Path, name: str, display_name: str, layout: HexLayout, zone
                     for line in drawn_key[0])),
                 "%s_line_classes = PackedInt32Array(%s)" % (key, ", ".join(str(c) for c in drawn_key[1])),
             ]  # fmt: skip
+    if result.get("rail") and result["rail"]["links"]:
+        at = lines.index("elevation_m = PackedFloat32Array(%s)" % ", ".join(metres))
+        style = bytearray(tiles[(c, row)].get("rail_style", 0) for row in range(layout.height)
+                          for c in range(layout.width))  # fmt: skip
+        lines[at:at] = [
+            "rail_rows = PackedStringArray(%s)" % ", ".join(
+                _string("".join(LINK_CHARS[tiles[(c, row)].get("rail", 0)] for c in range(layout.width)))
+                for row in range(layout.height)),
+            'rail_style = PackedByteArray("%s")' % base64.b64encode(bytes(style)).decode("ascii"),
+        ]  # fmt: skip
+        if result["rail"]["points"]:
+            lines[at + 2:at + 2] = rail_point_lines(result["rail"]["points"])
     if result.get("places"):
         at = lines.index("elevation_m = PackedFloat32Array(%s)" % ", ".join(metres))
         places = result["places"]
@@ -2915,6 +2973,39 @@ def roads_tile_paths(cache: Path, south: float, west: float, north: float, east:
                          "OSM roads", ROADS_PAUSE_S)  # fmt: skip
 
 
+def map_rail(layout: HexLayout, zone: int, sources: Sequence[object], water: Sequence[Tuple[int, int]]) -> dict:
+    """The railways of the map (TASK-219a, `import_map_rail.build`) from rail tile answers (`rail.rail_query`): the
+    per-hex link masks and style bytes (water hexes keep none), and the station / halt / crossing points. A way or
+    node that appears in several tiles counts once."""
+    ways: Dict[int, tuple] = {}
+    points: Dict[int, tuple] = {}
+    for source in sources:
+        data = _load_osm(source)
+        for way_id, tags, line in rail.osm_rail_ways(data):
+            ways[way_id] = (way_id, tags, [to_utm(lat, lon, zone) for lat, lon in line])
+        for node_id, kind, name, lat, lon in rail.osm_rail_points(data):
+            points[node_id] = (node_id, kind, name, *to_utm(lat, lon, zone))
+        del data
+    return rail.build(layout, list(ways.values()), list(points.values()),
+                      lambda line: line_links(layout, line, LINE_STEP_M),
+                      lambda links: store_links(layout, links, water))  # fmt: skip
+
+
+def rail_tile_path(cache: Path, lat: float, lon: float, deg: float) -> Path:
+    return cache / "osm" / ("%s_%.4f_%.4f_%.4f.json" % (rail.QUERY_VERSION, lat, lon, deg))
+
+
+def _fetch_rail_tile(path: Path, lat: float, lon: float, deg: float) -> None:
+    _fetch_answer(path, rail.rail_query(lat, lon, lat + deg, lon + deg))
+
+
+def rail_tile_paths(cache: Path, south: float, west: float, north: float, east: float, offline: bool,
+                    deg: float = OSM_TILE_DEG) -> List[Path]:  # fmt: skip
+    """The cached rail tiles (`rail.rail_query`) of the bbox, same tiling as `osm_tile_paths`."""
+    return _cached_tiles(cache, south, west, north, east, offline, deg, rail_tile_path, _fetch_rail_tile,
+                         "OSM railways", rail.PAUSE_S)  # fmt: skip
+
+
 def parse_countries(values: Sequence[str]) -> List[Tuple[str, float, float]]:
     """`ISO:lat,lon[,ISO:lat,lon...]` (the option is repeatable) -> [(ISO, lat, lon)] in the given order."""
     result = []
@@ -3010,6 +3101,9 @@ def run(argv: Sequence[str]) -> Path:
     parser.add_argument("--tree-osm", help="Overpass JSON of the tree features instead of the cache")
     parser.add_argument("--water", action="store_true",
                         help="add the real water geometry: river reaches, water polygons, bridges, fords (TASK-223b)")
+    parser.add_argument("--railways", action="store_true",
+                        help="add the railways: per-hex rail links and style, station / halt / crossing points "
+                             "(tactical and layer profiles, TASK-219a; own tiles ra1_*.json)")
     parser.add_argument("--buildings", action="store_true",
                         help="add the real building footprints and tags per chunk (layer only, TASK-193, ADR 0043)")
     parser.add_argument("--buildings-png", help="with --buildings: also write a debug PNG of the built-up area")
@@ -3019,6 +3113,8 @@ def run(argv: Sequence[str]) -> Path:
         parser.error("--buildings needs --profile=layer")
     if args.colour and profile is OPERATIONAL:
         parser.error("--colour needs --profile=tactical or layer")
+    if args.railways and profile is OPERATIONAL:
+        parser.error("--railways needs --profile=tactical or layer")
     if args.parcels and profile is not TACTICAL:
         parser.error("--parcels needs --profile=tactical")
     if args.trees and profile is not TACTICAL:
@@ -3085,6 +3181,9 @@ def run(argv: Sequence[str]) -> Path:
             road_files = roads_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
     else:
         osm = osm_path(cache, south, west, north, east, args.offline)
+    rail_files: List[Path] = []
+    if args.railways:
+        rail_files = rail_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
     building_files: List[Path] = []
     if args.buildings:
         building_files = buildings_tile_paths(cache, south, west, north, east, args.offline, args.tile_deg)
@@ -3117,13 +3216,15 @@ def run(argv: Sequence[str]) -> Path:
         colour_input = colour_scenes(args, cache, map_bbox, zone)
     colour_cell = args.colour_cell or (colour.COLOUR_CELL_LAYER_M if profile is LAYER else colour.COLOUR_CELL_TACTICAL_M)
     if profile is LAYER:
-        layer = build_layer(layout, zone, Dem(dem_files), osm, settings, landuse_files)
+        layer = build_layer(layout, zone, Dem(dem_files), osm, settings, landuse_files, rail_files)
         if colour_input:
             layer["colour"] = colour_raster(layout, zone, colour_cell, colour_input[1], colour_input[0], args.offline)
             layer["colour"]["quality"] = args.colour_quality
         if args.water:
             layer["water"] = map_water(layout, zone, osm, Dem(dem_files), water.SIMPLIFY_M, water.LAYER_MIN_AREA_M2)
             print(water.water_stats(layer["water"]))
+        if layer.get("rail"):
+            print(rail.rail_stats(layer["rail"]))
         layer["roads"] = map_roads(layout, zone, (osm if isinstance(osm, list) else [osm]) + road_files, profile,
                                    roads.LAYER_SIMPLIFY_M)  # fmt: skip
         print(roads.road_stats(layer["roads"]))
@@ -3139,7 +3240,9 @@ def run(argv: Sequence[str]) -> Path:
                   sum(1 for m in layer["road"] if m), sum(1 for m in layer["river"] if m), size / 1e6,
                   layer["sea_points"], downloaded - started, time.time() - downloaded))  # fmt: skip
         return out
-    result = build_map(layout, zone, Dem(dem_files), osm, settings, border_files, place_files)
+    result = build_map(layout, zone, Dem(dem_files), osm, settings, border_files, place_files, rail_files)
+    if result.get("rail"):
+        print(rail.rail_stats(result["rail"]))
     if colour_input:
         raster = colour_raster(layout, zone, colour_cell, colour_input[1], colour_input[0], args.offline)
         raster["jpg"] = colour.jpeg_rgb(raster["width"], raster["height"],

@@ -110,6 +110,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `OperationalMovement` – Movement costs of the operational layer (TASK-092c, GDD "Movement costs"), kept in (`operational_movement.gd`)
 - `OperationalPosture` – A posture of a formation on the operational map (TASK-092d, GDD "Orders and postures"): h… (`operational_posture.gd`)
 - `OrderDefinition` – Numbers and class availability of one unit order (TASK-081a, GDD "Unit orders"), kept in (`order_definition.gd`)
+- `RailPoint` – A railway point of a map (TASK-219a): a station, a halt or a level crossing. `position` i… (`rail_point.gd`)
+- `RailStyle` – Rail style byte of one tile (TASK-219a, `HexGrid.rail_style`): low 4 bits = class, high 4… (`rail_style.gd`)
 - `RealParcelLook` – The look numbers of the real field parcels (TASK-215b, ADR 0032; RealParcels, ParcelFill, (`real_parcel_look.gd`)
 - `RegionBuildings` – The real buildings (TASK-193, ADR 0043) of a TacticalLayer cut: one BuildingGeometry in t… (`region_buildings.gd`)
 - `RegionRoads` – The real roads (TASK-202) of a TacticalLayer cut: one RoadGeometry in the frame of the cut (`region_roads.gd`)

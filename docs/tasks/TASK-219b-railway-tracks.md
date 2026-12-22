@@ -1,6 +1,6 @@
 # TASK-219b: Railways (2/3) – track bed, sleepers, rails, embankments, bridges, tunnels
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`RailwayPlanner` next to `FeatureRibbonPlanner`, `Railways` drawer, `assets/shaders/rail.gdshader`) + data (`data/` Resource with widths per class)
 - **Depends on**: TASK-219a, TASK-134 (terrain LOD, exact surface), TASK-108c (bridge machinery); soft: TASK-202
 - **Sections**: ARCHITECTURE "Terrain rendering" (ribbons), "River water and bridges"; code (grep CODEMAP): `FeatureRibbonPlanner`, `FeatureRibbons`, `bridge_sites.gd`, `bridges.gd`, `MapScale`
