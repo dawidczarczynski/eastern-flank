@@ -29,7 +29,7 @@ const NAV_SECONDS := 0.25
 ## M / the handle slide the whole block out to the right screen edge in this time (ease out).
 const SLIDE_SECONDS := 0.2
 ## The narrow tab that stays at the right screen edge while the block is out.
-const HANDLE_SIZE := Vector2(22, 80)
+const HANDLE_SIZE := Vector2(22, 92)
 const HANDLE_CHAMFER := 6.0
 const HANDLE_FONT_SIZE := 11
 const HANDLE_HOT := 0.18  # lightening of the amber on hover
@@ -585,6 +585,9 @@ func _gui_input(event: InputEvent) -> void:
 		var item := _item_at(motion.position)
 		if item != _hover_item:
 			_hover_item = item
+			mouse_default_cursor_shape = (
+				Control.CURSOR_ARROW if item == &"" else Control.CURSOR_POINTING_HAND
+			)
 			_sync_strip()
 			queue_redraw()
 			_overlay.queue_redraw()
@@ -783,10 +786,23 @@ func _draw_handle() -> void:
 	draw_polyline(closed, outline, 1.0)
 	var font := HudTheme.mono(600, FramedPanel.TAB_SPACING)
 	var step := ceilf(font.get_height(HANDLE_FONT_SIZE)) - 1.0
-	var glyphs := ["◂", "M", "A", "P"]
-	var top := rect.position.y + (rect.size.y - step * glyphs.size()) * 0.5
-	for i in glyphs.size():
-		var glyph: String = glyphs[i]
+	var label := handle_label()
+	var column := ARROW_SIZE.y + ARROW_GAP + step * label.length()
+	var top := rect.position.y + (rect.size.y - column) * 0.5
+	var cx := rect.position.x + rect.size.x * 0.5
+	draw_colored_polygon(
+		PackedVector2Array(
+			[
+				Vector2(cx + ARROW_SIZE.x * 0.5, top),
+				Vector2(cx - ARROW_SIZE.x * 0.5, top + ARROW_SIZE.y * 0.5),
+				Vector2(cx + ARROW_SIZE.x * 0.5, top + ARROW_SIZE.y),
+			]
+		),
+		ink
+	)
+	top += ARROW_SIZE.y + ARROW_GAP
+	for i in label.length():
+		var glyph := label[i]
 		var gw := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, HANDLE_FONT_SIZE).x
 		draw_string(
 			font,
@@ -800,6 +816,11 @@ func _draw_handle() -> void:
 			HANDLE_FONT_SIZE,
 			ink
 		)
+
+
+## The handle's vertical label (`MAP` / `MAPA`), one glyph per row under the `◂` triangle.
+func handle_label() -> String:
+	return tr("MAP").to_upper()
 
 
 ## `N ↑ · 7.5 × 5.2 KM`: the map's extent.
