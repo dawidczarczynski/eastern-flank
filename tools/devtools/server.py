@@ -76,6 +76,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path.startswith("/api/services/") and path.endswith("/log"):
             service = self.services.get(path[len("/api/services/") : -len("/log")])
             self._json({"log": service.log_tail()} if service else {"error": "unknown service"}, 200 if service else 404)
+        elif path == "/logo.png":
+            self._send(200, static.LOGO.read_bytes(), "image/png")
         elif path == "/theme.css":
             self._send(200, static.THEME.read_bytes(), "text/css; charset=utf-8")
         elif path.startswith("/fonts/") and static.font(path[len("/fonts/") :]):

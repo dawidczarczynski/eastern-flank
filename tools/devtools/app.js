@@ -15,22 +15,24 @@ let tab = "";
 
 const toolUrl = (s) => location.protocol + "//" + location.hostname + ":" + s.port + "/";
 
+function stateText(s) {
+  if (s.up) return s.managed ? "running · started by the hub" : "running · started elsewhere";
+  return s.exit_code !== undefined ? "stopped (exit " + s.exit_code + ")" : "not running";
+}
+
 function renderNav() {
-  $("#nav").innerHTML = services.map((s, i) => {
-    const activeTab = s.id === tab;
-    const state = s.up ? (s.managed ? "started by the hub" : "already running – not managed here") : (s.exit_code !== undefined ? "stopped (exit " + s.exit_code + ")" : "not running");
-    let html = '<a class="nav-item' + (activeTab ? " active" : "") + '" data-tab="' + s.id + '" title="' + esc(s.description) + " (" + (i + 1) + ')">' +
-      '<span class="icon"><span class="dot' + (s.up ? " up" : "") + '"></span></span>' + esc(s.label) + '<span class="sub">:' + s.port + "</span></a>";
-    if (activeTab || !s.up) {
-      html += '<div class="svc-state">' + state + "</div>";
-      html += '<div class="svc-tools">' + (s.up
-        ? '<a class="btn ghost sm" href="' + toolUrl(s) + '" target="_blank" rel="noopener">↗ New tab</a>' +
-          (s.managed ? '<button class="btn ghost sm" data-service="' + s.id + '" data-action="restart">↻ Restart</button>' +
-            '<button class="btn ghost sm" data-service="' + s.id + '" data-action="stop">■ Stop</button>' : "")
-        : '<button class="btn sm" data-service="' + s.id + '" data-action="start">▶ Start</button>') + "</div>";
-    }
-    return html;
-  }).join("");
+  $("#tabs").innerHTML = services.map((s, i) =>
+    '<a class="tab' + (s.id === tab ? " active" : "") + '" data-tab="' + s.id + '" href="#' + s.id + '" title="' + esc(s.description) + '">' +
+      '<span class="dot' + (s.up ? " up" : "") + '"></span>' + esc(s.label) + "<kbd>" + (i + 1) + "</kbd></a>"
+  ).join("");
+  const s = services.find((x) => x.id === tab);
+  if (!s) { $("#status").innerHTML = ""; return; }
+  const actions = s.up
+    ? '<a class="btn ghost sm" href="' + toolUrl(s) + '" target="_blank" rel="noopener">↗ New tab</a>' +
+      (s.managed ? '<button class="btn ghost sm" data-service="' + s.id + '" data-action="restart">↻ Restart</button>' +
+        '<button class="btn ghost sm" data-service="' + s.id + '" data-action="stop">■ Stop</button>' : "")
+    : '<button class="btn sm" data-service="' + s.id + '" data-action="start">▶ Start</button>';
+  $("#status").innerHTML = '<span class="state">' + stateText(s) + '</span><span class="port">:' + s.port + '</span><span class="actions">' + actions + "</span>";
 }
 
 function frameFor(service) {
@@ -46,7 +48,7 @@ function frameFor(service) {
   if (service.up && !hasFrame) {
     box.innerHTML = '<iframe src="' + toolUrl(service) + '" title="' + esc(service.label) + '"></iframe>';
   } else if (!service.up && (hasFrame || !box.innerHTML)) {
-    box.innerHTML = '<div class="down"><h1>' + esc(service.label) + " is not running</h1><p>" + esc(service.description) +
+    box.innerHTML = '<div class="down"><div class="eyebrow">Port ' + service.port + '</div><h1>' + esc(service.label) + " is not running</h1><p>" + esc(service.description) +
       '</p><p><button type="button" class="btn primary" data-service="' + service.id + '" data-action="start">▶ Start ' + esc(service.label) +
       '</button></p><div class="eyebrow">Last log lines</div><pre class="log-tail">…</pre></div>';
     api("/api/services/" + service.id + "/log").then((d) => {

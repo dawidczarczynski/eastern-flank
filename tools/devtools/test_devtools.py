@@ -82,7 +82,7 @@ class ServerTest(unittest.TestCase):
         return res.status, data
 
     def test_static_and_services(self) -> None:
-        for path in ("/", "/app.js", "/style.css", "/theme.css", "/fonts/JetBrainsMono.ttf"):
+        for path in ("/", "/app.js", "/style.css", "/theme.css", "/fonts/JetBrainsMono.ttf", "/logo.png"):
             self.assertEqual(self.request("GET", path)[0], 200, path)
         status, body = self.request("GET", "/api/services")
         self.assertEqual(status, 200)

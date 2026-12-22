@@ -4,24 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Devtools – Eastern Flank</title>
+<link rel="icon" href="/logo.png">
 <link rel="stylesheet" href="/theme.css">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<aside class="sidebar">
-  <div class="brand">
-    <span class="logo">EF</span>
-    <span><b>Eastern Flank</b><small>devtools</small></span>
-  </div>
-  <nav id="nav"></nav>
-  <div class="side-foot">
-    <span class="eyebrow">Shortcuts</span>
-    <span><kbd>1</kbd>–<kbd>2</kbd> switch tool</span>
-  </div>
-</aside>
-<main>
-  <div id="frames"></div>
-</main>
+<header class="topbar">
+  <a class="brand" href="#" title="Eastern Flank devtools">
+    <img class="logo" src="/logo.png" alt="Eastern Flank">
+    <span class="brand-tag">devtools</span>
+  </a>
+  <nav id="tabs" class="tabs" aria-label="Tools"></nav>
+  <div id="status" class="status"></div>
+</header>
+<div class="stripe" aria-hidden="true"></div>
+<main id="frames"></main>
 <div id="toasts" class="toasts"></div>
 <script src="/app.js"></script>
 </body>

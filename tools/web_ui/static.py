@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 THEME = HERE / "theme.css"
 FONTS_ROOT = HERE.parent.parent / "assets" / "fonts"
 FONT_NAME = re.compile(r"^[A-Za-z0-9_-]+\.ttf$")
+LOGO = HERE.parent.parent / "assets" / "branding" / "logo_light.png"  # the game logo for dark pages
 
 
 def font(name: str) -> Optional[Path]:
