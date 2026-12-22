@@ -1,6 +1,6 @@
 # TASK-240: Warm up battle effects behind the loading screen – no shader-compile hitch at the first fight
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (+ tools)
 - **Depends on**: TASK-239 (done) (soft: TASK-233, TASK-231, TASK-275p)
 - **Sections**: ADR 0036, TASK-239 (metrics), TASK-233 (effect pools)
