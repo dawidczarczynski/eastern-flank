@@ -235,6 +235,7 @@ static func _spawn_expanded(setup: BattleSetup, state: GameState) -> bool:
 	for i in elements.size():
 		var element := elements[i]
 		var unit := state.add_unit(element.player, element.definition, coords[i])
+		unit.hp = element.definition.element_hp
 		unit.company_index = element.company_index
 		unit.company_key = element.company_key
 		unit.platoon = element.platoon

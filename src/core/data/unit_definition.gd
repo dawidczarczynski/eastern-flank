@@ -6,6 +6,9 @@ extends Resource
 const HEX_METRES := 250
 const FIRE_DIRECT := &"direct"
 const FIRE_INDIRECT := &"indirect"
+## Damage-state effects (`damaged_effect`) of a vehicle-level unit at HP <= half its element HP.
+const EFFECT_SHOTS_HALVED := &"shots_halved"
+const EFFECT_MOVE_MINUS_1 := &"move_minus_1"
 
 @export var id: StringName
 @export var display_name: String
@@ -17,6 +20,15 @@ const FIRE_INDIRECT := &"indirect"
 ## How the unit moves (catalog `mobility`): foot, wheeled or tracked.
 @export var mobility: StringName = &"foot"
 @export var max_hp: int = 10
+## Single-unit values of the vehicle-level battle (TASK-283, GDD "Single-unit stats"); the company
+## fields above stay for the operational layer. Element HP is round_half_up(0.4 x max_hp), 2 - 4.
+@export var element_hp: int = 3
+## Shots per attack of one unit.
+@export var element_shots: int = 2
+## Cost of the damaged state (HP <= half element HP): EFFECT_SHOTS_HALVED or EFFECT_MOVE_MINUS_1.
+@export var damaged_effect: StringName = EFFECT_SHOTS_HALVED
+## Radius in metres of the ground the unit covers (vehicle length / squad spread).
+@export var footprint_radius_m: int = 6
 @export var move_points: int = 3
 @export var attack: int = 4
 @export var defense: int = 2

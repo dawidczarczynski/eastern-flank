@@ -14,6 +14,7 @@ static func _definition(unit_class: StringName, max_hp: int) -> UnitDefinition:
 	definition.id = StringName("test_%s" % unit_class)
 	definition.unit_class = unit_class
 	definition.max_hp = max_hp
+	definition.element_hp = max_hp
 	return definition
 
 
@@ -98,7 +99,7 @@ func test_flag_on_expands_the_default_battle_without_carriers() -> void:
 		assert_true(unit.platoon.begins_with(unit.company_key + "/p"), unit.platoon)
 		assert_true(unit.company_index >= 0)
 		assert_eq(unit.company_key, CompanyExpansion.company_key(setup, unit.company_index))
-		assert_eq(unit.hp, unit.definition.max_hp)
+		assert_eq(unit.hp, unit.definition.element_hp)
 		assert_false(tiles.has(unit.coord), "one unit per hex")
 		tiles[unit.coord] = true
 		assert_true(state.grid.has_tile(unit.coord))

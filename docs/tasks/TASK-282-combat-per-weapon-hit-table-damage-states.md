@@ -1,6 +1,6 @@
 # TASK-282: Combat per weapon: shots, hit-chance table, damage states
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core, data, ai (forecast)
 - **Depends on**: TASK-283
 - **Sections**: GDD "Stat derivation rules" → "Single-unit rules", "Combat" → "Per-element rolls", "Units" → "Vehicle-level battle units" (Damage states, Worked matchups)
