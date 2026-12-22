@@ -132,3 +132,18 @@ func test_wheel_zooms_in_from_the_default_to_the_minimum() -> void:
 		notches += 1
 	assert_eq(_rig.distance(), CameraMath.MIN_DISTANCE)
 	assert_true(notches <= 23, "%d notches from the default" % notches)  # 24 -> 25 m
+
+
+# TASK-227: the camera position stays within the backdrop ring, even at the widest zoom looking
+# inwards from a corner and with the tilt at the horizon.
+func test_camera_position_stays_over_the_ring_at_the_widest_zoom() -> void:
+	var bounds := Rect2(0, 0, 50, 36)
+	_rig.set_bounds(bounds)
+	var grown := bounds.grow(CameraRig.POSITION_REACH + 0.01)
+	_rig.set_pitch_offset(-0.3)
+	for i in 8:
+		var yaw := TAU * float(i) / 8.0
+		_rig.set_view(Vector2(50, 36), yaw, CameraMath.MAX_DISTANCE)
+		var offset := _rig._clear_offset(Vector3.UP * CameraRig.TARGET_HEIGHT)
+		var cam := _rig.target() + Vector2(offset.x, offset.z)
+		assert_true(grown.has_point(cam), "camera %s outside %s at yaw %s" % [cam, grown, yaw])
