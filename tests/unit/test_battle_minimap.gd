@@ -108,7 +108,7 @@ func test_round_controls_emit_their_signals() -> void:
 func test_only_the_frame_takes_the_mouse() -> void:
 	assert_eq(_map.mouse_filter, Control.MOUSE_FILTER_STOP)
 	assert_true(_map._has_point(_map._map_box().get_center()))
-	assert_false(_map._has_point(Vector2(5, 3)), "the header row beside the tab passes through")
+	assert_true(_map._has_point(Vector2(5, 3)), "the amber header tab is the hide button")
 	assert_false(_map._has_point(Vector2(BattleMinimap.WIDTH * 0.5, 3)))
 	assert_false(_map._has_point(Vector2(BattleMinimap.WIDTH + 5.0, 100.0)))
 	for child in _map.get_children():
@@ -160,6 +160,14 @@ func test_clicking_the_handle_or_hide_button_toggles() -> void:
 	_map.advance_slide(1.0)
 	_map._press(_map.handle_rect().get_center())
 	assert_false(_map.collapsed)
+
+
+func test_the_whole_amber_header_tab_hides_the_map() -> void:
+	var rect := _map.hide_rect()
+	assert_eq(rect.position, Vector2.ZERO, "the hide target starts at the tab's left edge")
+	assert_true(rect.size.x > 80.0, "the whole MAP · ZOOM tab is the target, not a tiny glyph")
+	assert_eq(_map._item_at(Vector2(4, rect.size.y * 0.5)), &"hide", "the tab's left end hides too")
+	assert_eq(_map._item_at(Vector2(_map.WIDTH - 4.0, 4.0)), &"", "the meta text is not a button")
 
 
 func test_camera_feed_builds_a_four_corner_footprint() -> void:
