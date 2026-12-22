@@ -551,9 +551,10 @@ func is_settled() -> bool:
 	return camera_position == Vector3.INF or chunks.is_settled()
 
 
-## The warm-up is over: frees the full trees' and the area trees' warm-up nodes (their pipelines
-## compiled behind the loading screen, TASK-275k). Called by _on_frame_drawn after
-## WARM_UP_FRAMES drawn frames, whoever built the map.
+## The warm-up is over: frees the full trees', the area trees', the shrubs' and the reeds'
+## warm-up nodes (their pipelines compiled behind the loading screen, TASK-275k, TASK-240b).
+## Called by _on_frame_drawn after WARM_UP_FRAMES drawn frames, whoever built the map, or earlier
+## by MapView.end_warm_up (the battle's loading screen is done).
 func end_warm_up() -> void:
 	if RenderingServer.frame_post_draw.is_connected(_on_frame_drawn):
 		RenderingServer.frame_post_draw.disconnect(_on_frame_drawn)
@@ -562,6 +563,8 @@ func end_warm_up() -> void:
 	if full != null:
 		full.end_warm_up()
 	areas.end_warm_up()
+	shrubs.end_warm_up()
+	grass.end_warm_up()
 
 
 ## Starts counting the drawn frames of the warm-up (build_forest, after the warm-up nodes exist).

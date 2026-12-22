@@ -12,6 +12,8 @@
 #           last recorded row of each view and exits 3 if one got > 0.5 ms avg or > 10 % more draws
 #           worse, one more pipeline compile, or a worst frame (hitch ms) > 10 ms and > 20 % worse
 #           (TASK-239; per view: hitch ms, hitches over 25 ms and compiles, all incl. the settle frames).
+#           TASK-240b: in a warm run any view with a blocking (DRAW) compile fails --compare; other
+#           kinds (SPECIALIZATION, SURFACE, ...) are only reported; --cold runs are not gated on it.
 #           Absolute budget (TASK-248): every --suite run (with or without --compare) exits 3 when a
 #           view's avg is over `budget_ms` of tools/perf_views.json (16.6 ms; a view may override
 #           it) and names the view, its avg and the budget – on the device / quality the history

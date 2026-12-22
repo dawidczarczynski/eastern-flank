@@ -400,6 +400,11 @@ func _setup_compacted() -> void:
 	_compacted_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_compacted_far.verify = verify
 	_compacted_far.setup(self, SHADER_CELLS, [impostor], rules_block().size, _compacted_textures)
+	# TASK-240b: every list's pipelines (colour, depth, the near lists' shadow) compile behind the
+	# loading screen, not at the first look at a shrub field (they were the `mid` / `town` views'
+	# 6 DRAW compiles); end_warm_up frees the nodes (RealScaleVegetation.end_warm_up).
+	_compacted.add_warm_up(self)
+	_compacted_far.add_warm_up(self)
 
 
 ## SHRUB_VERIFY, render thread: the drawn near shrubs' heights and widths (metres) per kind, read
@@ -621,6 +626,14 @@ func chunk_shrubs(layer: GpuVegetationLayer, chunk: Vector2i) -> Array[Dictionar
 			if not shrub.is_empty():
 				result.append(shrub)
 	return result
+
+
+## Frees the compacted lists' warm-up nodes (the loading screen's warm-up frames are over).
+func end_warm_up() -> void:
+	if _compacted != null:
+		_compacted.end_warm_up()
+	if _compacted_far != null:
+		_compacted_far.end_warm_up()
 
 
 func clear() -> void:

@@ -939,6 +939,12 @@ func vegetation_ground_height(x: float, z: float, point := false) -> float:
 	return _lattice.mesh_height_at(x, z)
 
 
+## The loading screen's warm-up is over (TASK-240b): the layers' warm-up nodes go now, not after
+## RealScaleVegetation's own frame count, so none is left in play.
+func end_warm_up() -> void:
+	_vegetation.end_warm_up()
+
+
 ## The terrain chunks (fine and coarse nodes), for tests and statistics.
 func terrain() -> TerrainChunks:
 	return _terrain

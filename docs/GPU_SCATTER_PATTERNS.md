@@ -114,6 +114,12 @@ data). What the layer does and what the owner gives it:
 12. **Bound a compacted layer's nodes from setup** when it appears after loading: the layer sets
    `custom_aabb` on its first pass, and a node outside every view until then compiles its
    pipelines in the first frames of play (the suite counts them as `compiles`).
+13. **Give every camera-centred layer a warm-up node** (TASK-240b): at the start distance its lists
+   are empty, so its pipelines would compile at the first zoom-in (the shrubs and the lake reeds
+   were the `mid` / `town` views' blocking DRAW compiles). `CompactedScatterLayer.add_warm_up` (a
+   collapsed instance per list, world bounds, the list's shadow setting) or
+   `CropStripMesh.warm_up_node` for a chunked band; free it in `RealScaleVegetation.end_warm_up`.
+   The frame suite's `--compare` fails a warm run with any DRAW compile.
 
 ## 4. LOD hand-over: exactly one of two draws every item
 

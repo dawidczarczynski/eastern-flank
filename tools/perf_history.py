@@ -19,7 +19,14 @@ unusable: not exposed, or a cold run with zero compiles everywhere). A blank old
 gated against. `compile_kinds` (TASK-240) splits the compiles into the five monitors as
 "canvas/mesh/surface/draw/specialization" (a 13th SUITE_ROW field; older 9- and 12-field rows and
 older history files without the column read as blank): only DRAW compiles block a frame in Godot
-4.4+, SPECIALIZATION ones compile in the background. Informational, not gated.
+4.4+, SPECIALIZATION ones compile in the background.
+
+Blocking-compile gate (TASK-240b): in a warm run, `--compare` flags every view whose kinds show one
+or more DRAW compiles (the kind that blocks a frame; the map layers and effects are warmed behind
+the loading screen, so a warm run should have none) and exits 3. SPECIALIZATION, SURFACE, MESH and
+CANVAS compiles are only reported: for a row with kinds the relative "one more compile" rule of
+TASK-239 is replaced by this absolute one in warm runs. A row without kinds (an older log) keeps the
+relative rule; `--mode cold` runs are never gated on DRAW compiles (everything compiles there).
 
 Absolute budget (TASK-248): `budget_ms` at the top of perf_views.json (16.6 ms = 60 FPS) and an
 optional per-view `budget_ms` override. Every `report` (a plain --suite run as well as --compare)
@@ -124,6 +131,17 @@ def parse_log(text):
 
 
 KIND_NAMES = ("canvas", "mesh", "surface", "draw", "specialization")
+# The kinds that block a frame (TASK-240b gate): only DRAW compiles in Godot 4.4+.
+BLOCKING_KINDS = ("draw",)
+
+
+def blocking_compiles(row):
+	"""The blocking (DRAW) compiles of a row; None when the row has no compile kinds."""
+	kinds = row.get("compile_kinds")
+	if not kinds:
+		return None
+	values = [int(value) for value in str(kinds).split("/")]
+	return sum(values[KIND_NAMES.index(kind)] for kind in BLOCKING_KINDS)
 
 
 def _kinds(text):
@@ -261,15 +279,21 @@ def _number(value):
 
 
 def compare(run, history):
-	"""[(row, previous row or None, flagged, text)] for every row of `run`."""
+	"""[(row, previous row or None, flagged, text)] for every row of `run`. In a warm run a row with
+	blocking (DRAW) compiles is flagged even without an earlier row (TASK-240b)."""
 	previous = {}
 	for old in history:  # the last row of a key wins
 		previous[tuple((old.get(column) or "warm") if column == "mode" else old[column] for column in KEY)] = old
+	warm = (run.get("mode") or "warm") == "warm"
 	result = []
 	for row in run["rows"]:
+		blocking = blocking_compiles(row) if warm else None
+		blocked = blocking is not None and blocking > 0
+		blocked_text = ", BLOCKING compiles %d (DRAW)" % blocking if blocked else ""
 		old = previous.get(_key_of(run, row))
 		if old is None:
-			result.append((row, None, False, "no earlier row for this device / viewport / quality / view definition"))
+			text = "no earlier row for this device / viewport / quality / view definition"
+			result.append((row, None, blocked, text + blocked_text))
 			continue
 		delta_ms = row["avg_ms"] - float(old["avg_ms"])
 		old_draws = int(old["draws"])
@@ -285,7 +309,11 @@ def compare(run, history):
 		old_compiles = _number(old.get("compiles"))
 		if row.get("compiles") is not None and old_compiles is not None:
 			text += ", compiles %+d (was %d)" % (row["compiles"] - old_compiles, old_compiles)
-			flagged = flagged or row["compiles"] - old_compiles >= 1
+			# A warm row with kinds is gated on its blocking compiles below, not on the total.
+			if blocking is None:
+				flagged = flagged or row["compiles"] - old_compiles >= 1
+		flagged = flagged or blocked
+		text += blocked_text
 		old_hitch = _number(old.get("hitch_ms"))
 		if row.get("hitch_ms") is not None and old_hitch is not None:
 			text += ", hitch %.1f ms (was %.1f)" % (row["hitch_ms"], old_hitch)

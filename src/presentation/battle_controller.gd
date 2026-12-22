@@ -262,9 +262,12 @@ func _ready() -> void:
 	loading.set_progress(LOAD_AFTER_CHUNKS)
 	loading.set_status("WARMING UP THE RENDERER")
 	LoadTimeline.stage("warm_up")
+	await _warm_up_map_poses()
 	_begin_effect_warm_up()
 	await _warm_up(loading)
 	_end_effect_warm_up()
+	# The map layers' warm-up nodes go before the loading screen (TASK-240b): nothing is left.
+	_map_view.end_warm_up()
 	LoadTimeline.done("warm_up")
 	_refresh_hud()
 	_refresh_selection_ui()
@@ -536,6 +539,38 @@ func _warm_up(loading: LoadingScreen) -> void:
 		loading.set_progress(lerpf(LOAD_AFTER_CHUNKS, 1.0, minf(elapsed, 1.0) * 0.9))
 	# The camera-centred layers (full trees, shrubs, grass) are built by the frames above.
 	print("Camera chunk layers: %s" % _map_view.vegetation().chunks.stats())
+
+
+## The start camera visits MapWarmUp's poses under the loading screen (TASK-240b): the map layers
+## a closer or a farther look draws compile their pipelines now, not at the player's first look at
+## a forest, lake or shore. The map view does not process meanwhile, and the camera returns to the
+## start view; the line printed says whether the chunk state is unchanged.
+func _warm_up_map_poses() -> void:
+	var warm := MapWarmUp.new()
+	var managers: Array[ChunkManager] = [_map_view.chunks(), _map_view.vegetation().chunks]
+	var before := MapWarmUp.chunk_state(managers)
+	var started := Time.get_ticks_msec()
+	if not warm.begin(_camera_rig, _map_view):
+		return
+	# The pose frames run at the focused cap even in a background window (FramePacing's 5 FPS would
+	# make them ~2.8 s instead of ~0.23 s); the cap of the window's state comes back afterwards.
+	Engine.max_fps = FramePacing.max_fps(true)
+	await _next_frame()
+	while warm.step():
+		await _next_frame()
+	warm.end()
+	Engine.max_fps = FramePacing.max_fps(get_window().has_focus())
+	print(
+		(
+			"Map warm-up: %d poses, %d frames, %d ms; chunks unchanged: %s"
+			% [
+				MapWarmUp.poses(0.0).size(),
+				warm.frames_drawn,
+				Time.get_ticks_msec() - started,
+				MapWarmUp.chunk_state(managers) == before,
+			]
+		)
+	)
 
 
 ## Every combat effect shows a speck of each of its pieces in front of the start camera while the

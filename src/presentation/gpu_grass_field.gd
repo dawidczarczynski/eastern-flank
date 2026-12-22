@@ -186,6 +186,8 @@ var _values: Dictionary = {}
 var _ring_m := 0.0
 ## The far band's current draw range (world units, follows the view).
 var _far_reach := 0.0
+## The reed bands' warm-up nodes (TASK-240b), freed by end_warm_up.
+var _reed_warm: Array[Node] = []
 
 
 ## Prepares the grass over the maps of `shrubs` (a set-up ShrubField: masks, lattice heights, the
@@ -224,6 +226,12 @@ func setup(
 			)
 			_reeds = _build_band(true, seed_value, parcels, ground_colours, satellite, meadow, true)
 			reed_layers = [_lake.layer, _reeds.layer]
+			# TASK-240b: the reed bands' pipelines compile behind the loading screen, not at the
+			# first look at a lake shore (3 DRAW compiles of `mid` / `town`); end_warm_up frees them.
+			for band: Band in [_lake, _reeds]:
+				var warm := CropStripMesh.warm_up_node(band.multimesh.mesh, null, "ReedWarmUp")
+				add_child(warm)
+				_reed_warm.append(warm)
 			_lake_reach = MapScale.to_units(_ring_m)
 			# The lake reeds are the reed bands' (a far tuft of reeds would read as a sparse belt).
 			for m in _near.materials + _far.materials:
@@ -808,10 +816,20 @@ func chunk_clumps(chunk: Vector2i) -> Array[Dictionary]:
 	return result
 
 
+## Frees the reed bands' warm-up nodes (the loading screen's warm-up frames are over).
+func end_warm_up() -> void:
+	for node in _reed_warm:
+		if is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	_reed_warm.clear()
+
+
 func clear() -> void:
 	for child in get_children():
 		remove_child(child)
 		child.free()
+	_reed_warm.clear()
 	if _compacted != null:
 		_compacted.free_all()
 		_compacted = null

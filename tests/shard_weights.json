@@ -96,8 +96,8 @@
 144
 ],
 "test_battle_look.gd": [
-119,
-119
+48,
+48
 ],
 "test_battle_menu.gd": [
 41,
@@ -324,8 +324,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-13027,
-13027
+10849,
+10849
 ],
 "test_crop_far_rules.gd": [
 1281,
@@ -344,16 +344,16 @@
 6
 ],
 "test_crop_plant_field.gd": [
-14478,
-14478
+4872,
+4872
 ],
 "test_crop_plant_rules.gd": [
 7580,
 7580
 ],
 "test_crop_shader_only.gd": [
-2174,
-2174
+3656,
+3656
 ],
 "test_damage_field.gd": [
 1602,
@@ -416,8 +416,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-4342,
-4342
+10870,
+934
 ],
 "test_feature_ribbon_river.gd": [
 1276,
@@ -448,8 +448,8 @@
 6275
 ],
 "test_forest_full_trees.gd": [
-8335,
-8335
+8433,
+8433
 ],
 "test_forest_mantle.gd": [
 847,
@@ -520,8 +520,8 @@
 3
 ],
 "test_ground_marks_view.gd": [
-2599,
-2599
+12328,
+489
 ],
 "test_ground_noise.gd": [
 1,
@@ -564,8 +564,8 @@
 33
 ],
 "test_hud_notices.gd": [
-1132,
-1132
+129,
+129
 ],
 "test_hud_shapes.gd": [
 5,
@@ -612,12 +612,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-19,
-19
+1321,
+1321
 ],
 "test_launcher_pose.gd": [
-2694,
-2694
+47,
+47
 ],
 "test_leaf_texture.gd": [
 106,
@@ -644,16 +644,16 @@
 140
 ],
 "test_locomotion.gd": [
-1190,
-1190
+2406,
+2406
 ],
 "test_look_preset.gd": [
 55,
 55
 ],
 "test_look_stats.gd": [
-5046,
-5046
+7997,
+7997
 ],
 "test_lt_by_factions.gd": [
 52,
@@ -664,8 +664,8 @@
 731
 ],
 "test_map_build_overlap.gd": [
-10441,
-2101
+12009,
+3669
 ],
 "test_map_build_status.gd": [
 25,
@@ -703,9 +703,13 @@
 11949,
 11949
 ],
+"test_map_warm_up.gd": [
+1,
+1
+],
 "test_mask_segment_painter.gd": [
-2148,
-2148
+998,
+998
 ],
 "test_match_runner.gd": [
 49754,
@@ -732,12 +736,12 @@
 770
 ],
 "test_mlrs_models.gd": [
-2772,
-2772
+4402,
+4402
 ],
 "test_model_merge.gd": [
-1883,
-1883
+6904,
+6904
 ],
 "test_model_size_floor.gd": [
 1,
@@ -988,8 +992,8 @@
 3258
 ],
 "test_road_ribbon_drape.gd": [
-4924,
-4924
+2195,
+2195
 ],
 "test_road_ribbon_field.gd": [
 6010,
@@ -1024,8 +1028,8 @@
 1
 ],
 "test_salvo_fx.gd": [
-506,
-506
+459,
+459
 ],
 "test_salvo_fx_helpers.gd": [
 0,
@@ -1036,8 +1040,8 @@
 1079
 ],
 "test_salvo_timing.gd": [
-66,
-66
+78,
+78
 ],
 "test_satellite_colour.gd": [
 515,
@@ -1056,8 +1060,8 @@
 756
 ],
 "test_scenario.gd": [
-738,
-738
+1899,
+1899
 ],
 "test_scene_loader.gd": [
 12,
@@ -1144,8 +1148,8 @@
 5615
 ],
 "test_staff_map_air_defence.gd": [
-2024,
-2024
+6269,
+6269
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1411,9 +1415,17 @@
 5,
 5
 ],
+"test_tactical_map.gd": [
+39,
+39
+],
+"test_tactical_space.gd": [
+2,
+2
+],
 "test_tank_models.gd": [
-3956,
-3956
+1450,
+1450
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1512,16 +1524,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-61,
-61
+112,
+112
 ],
 "test_unit_model_contract.gd": [
-7311,
-2759
+10523,
+5971
 ],
 "test_unit_models.gd": [
-2275,
-2275
+1524,
+1524
 ],
 "test_unit_popup.gd": [
 28,
@@ -1564,8 +1576,8 @@
 1
 ],
 "test_water_carve.gd": [
-10719,
-2252
+11850,
+3383
 ],
 "test_water_fades.gd": [
 2026,

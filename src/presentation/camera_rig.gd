@@ -72,6 +72,11 @@ func distance() -> float:
 	return _distance
 
 
+## The heading (radians) set_view and the rotate keys / drag use.
+func yaw() -> float:
+	return _yaw
+
+
 ## Player tilt offset in radians (0 = the automatic pitch curve).
 ## Camera height above its look-at point (world units, without shake) – the zoom tape's ALT.
 func height_above_target() -> float:

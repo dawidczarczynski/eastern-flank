@@ -92,13 +92,72 @@ class CompileKindsTest(unittest.TestCase):
 		perf_history.mark_unusable_compiles(run)
 		self.assertTrue(all(row["compile_kinds"] is None for row in run["rows"]))
 
-	def test_kinds_are_not_gated(self):
+	def test_non_blocking_kinds_are_not_gated(self):
 		with tempfile.TemporaryDirectory() as tmp:
 			path = Path(tmp) / "history.csv"
 			perf_history.append_history(path, perf_history.parse_log(log13()), "old", "2026-12-01")
 			new = perf_history.parse_log(log13(kinds_mid="0/0/0/0/8"))
 			flags = [f for _r, _o, f, _t in perf_history.compare(new, perf_history.history_rows(path))]
 			self.assertEqual(flags, [False, False])
+
+
+class BlockingCompileGateTest(unittest.TestCase):
+	"""TASK-240b: a warm run with a blocking (DRAW) compile in any view fails --compare."""
+
+	def setUp(self):
+		self.dir = tempfile.TemporaryDirectory()
+		self.path = Path(self.dir.name) / "history.csv"
+
+	def tearDown(self):
+		self.dir.cleanup()
+
+	def _compare(self, new_log, old_log=None, mode=None):
+		if old_log is not None:
+			perf_history.append_history(self.path, perf_history.parse_log(old_log), "old", "2026-12-01")
+		new = perf_history.parse_log(new_log)
+		new["mode"] = mode
+		return perf_history.compare(new, perf_history.history_rows(self.path))
+
+	def test_blocking_compiles_of_a_row(self):
+		rows = perf_history.parse_log(log13(kinds_mid="0/0/6/9/10"))["rows"]
+		self.assertEqual(perf_history.blocking_compiles(rows[0]), 9)
+		self.assertEqual(perf_history.blocking_compiles(rows[1]), 0)
+		self.assertIsNone(perf_history.blocking_compiles(perf_history.parse_log(log12())["rows"][0]))
+
+	def test_a_draw_compile_is_flagged_against_an_equal_old_row(self):
+		same = log13(kinds_mid="0/0/0/1/1", kinds_stress="0/0/0/0/0")
+		result = self._compare(same, old_log=same)
+		self.assertEqual([flagged for _r, _o, flagged, _t in result], [True, False])
+		self.assertIn("BLOCKING compiles 1 (DRAW)", result[0][3])
+
+	def test_a_draw_compile_is_flagged_without_an_earlier_row(self):
+		result = self._compare(log13(kinds_mid="0/0/0/2/0", kinds_stress="0/0/0/0/0"))
+		self.assertIsNone(result[0][1])
+		self.assertEqual([flagged for _r, _o, flagged, _t in result], [True, False])
+
+	def test_only_specialization_compiles_pass_and_are_reported(self):
+		old = log13(kinds_mid="0/0/0/0/0", kinds_stress="0/0/0/0/0").replace(" 8 0/0/0/0/0", " 0 0/0/0/0/0")
+		new = log13(kinds_mid="0/0/0/0/8", kinds_stress="0/0/3/0/0")
+		result = self._compare(new, old_log=old)
+		self.assertEqual([flagged for _r, _o, flagged, _t in result], [False, False])
+		self.assertIn("compiles +8", result[0][3])
+
+	def test_a_cold_run_is_not_gated_on_draw_compiles(self):
+		result = self._compare(log13(kinds_mid="0/0/0/40/40", kinds_stress="0/0/0/5/5"), mode="cold")
+		self.assertEqual([flagged for _r, _o, flagged, _t in result], [False, False])
+
+	def test_an_old_row_without_kinds_keeps_the_relative_rule(self):
+		self.assertEqual(
+			[f for _r, _o, f, _t in self._compare(log12(mid=(23.03, 33.93, 5.0, 2, 2)), old_log=log12())],
+			[True, False],
+		)
+		self.assertEqual([f for _r, _o, f, _t in self._compare(log12())], [False, False])
+
+	def test_old_history_rows_without_kinds_still_compare(self):
+		self.path.write_text(OLD_HEADER + "\n" + OLD_ROW % "" + "\n")
+		result = self._compare(log13(kinds_mid="0/0/0/0/2", kinds_stress="0/0/0/0/0"))
+		self.assertIsNotNone(result[0][1])
+		self.assertFalse(result[0][2])
 
 
 class WholeViewRowTest(unittest.TestCase):
@@ -384,6 +443,15 @@ class ModeReportTest(ReportTest):
 		self.assertEqual(self._main([log12()], "--record"), 0)
 		self.assertEqual(self._main([log12(mid=(23.03, 33.93, 5.0, 2, 2))], "--compare"), 3)
 		self.assertEqual(self._main([log12()], "--compare"), 0)
+
+	def test_compare_exits_3_on_a_warm_blocking_compile_only(self):
+		clean = log13(kinds_mid="0/0/0/0/8", kinds_stress="0/0/0/0/2")
+		self.assertEqual(self._main([clean], "--record"), 0)
+		self.assertEqual(self._main([clean], "--compare"), 0)
+		blocked = log13(kinds_mid="0/0/0/1/7", kinds_stress="0/0/0/0/2")
+		self.assertEqual(self._main([blocked], "--compare"), 3)
+		self.assertEqual(self._main([blocked]), 0)  # the gate belongs to --compare
+		self.assertEqual(self._main([blocked], "--compare", "--mode", "cold"), 0)
 
 
 BUDGET_VIEWS = """{"budget_ms": 16.6, "groups": [{"name": "suwalki", "scenario": "suwalki_battle",

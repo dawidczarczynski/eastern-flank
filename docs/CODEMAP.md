@@ -277,6 +277,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `MapBuildStatus` – The loading screen's status line during MapView.build: MapView emits `build_stage` with a (`map_build_status.gd`)
 - `MapScale` – Real-world scale of the map (TASK-108e; TASK-108b/110 reuse it): how many metres one world (`map_scale.gd`)
 - `MapView` – Map view: builds the terrain (heights from TerrainSurface, per-vertex ground layer weight… (`map_view.gd`)
+- `MapWarmUp` – Camera poses under the loading screen (TASK-240b): the start camera visits a few distance… (`map_warm_up.gd`)
 - `MaskSegmentPainter` – The segment rule of the vegetation masks on the GPU (TASK-275g): the road and river ribbo… (`mask_segment_painter.gd`)
 - `MatchSaver` – Writes a MatchRecord as JSON to disk (F5 and the automatic save on game_over). (`match_saver.gd`)
 - `ModelSizeFloor` – Screen-size floor of unit models (ADR 0040, human 2026-12-05): close up a model is 1:1, (`model_size_floor.gd`)
