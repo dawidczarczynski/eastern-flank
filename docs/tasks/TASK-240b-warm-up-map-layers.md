@@ -1,6 +1,6 @@
 # TASK-240b: Warm up map layers behind the loading screen – no shader-compile hitch at the first look at a forest, lake or shore
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (+ tools)
 - **Depends on**: TASK-240 (soft: TASK-239 done)
 - **Sections**: ADR 0036, TASK-239 (metrics), TASK-240 (compile-kind split, per-effect warm_up), docs/GPU_SCATTER_PATTERNS.md
