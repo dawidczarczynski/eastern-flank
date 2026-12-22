@@ -29,6 +29,7 @@ A river that crosses the map border keeps flowing past it and an off-map lake is
 
 ## Acceptance criteria (testable)
 
+- [ ] **Verify first (2026-12-22, human):** this task was written before the TASK-275 load series (275a–275q, 275f) and TASK-278 rebuilt the ring, chunk and ground-height paths. Before any change, re-check the problem and its numbers against today's code (re-measure / re-shoot as the criteria below describe) and update this task's Context and numbers; if the problem is gone or changed, stop and report to the human instead of implementing.
 - [ ] `WaterNetwork` / `WaterTerrain` / `RenderHeightfield` are built over map + ring (14 units + 1) from `RegionWater.cut` with that margin; off-map heights come from the real DEM (same source as `RingSurface` / `TheatreMargin`), not the clamped edge tile (test: |field − layer DEM| over the ring away from water ≤ 0.06, as TASK-204).
 - [ ] Rivers wholly outside the playable rect and not crossing it get no reach in the network (assumption 5).
 - [ ] Water inside the playable map is unchanged by the enlargement: for a fixed cut, reach levels, widths, bed depths and `height_at` / `water_level_at` / `shore_at` on a sample grid over the map rect differ from the pre-change network by ≤ ε (ε stated in the test, e.g. 0.01 m; golden values recorded before the change). If a deliberate difference appears near the border, document its extent.

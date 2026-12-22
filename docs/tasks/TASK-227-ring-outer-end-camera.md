@@ -13,6 +13,7 @@ At the widest zoom the landscape fades into the haze in every direction; the pla
 
 ## Acceptance criteria (testable)
 
+- [ ] **Verify first (2026-12-22, human):** this task was written before the TASK-275 load series (275a–275q, 275f) and TASK-278 rebuilt the ring, chunk and ground-height paths. Before any change, re-check the problem and its numbers against today's code (re-measure / re-shoot as the criteria below describe) and update this task's Context and numbers; if the problem is gone or changed, stop and report to the human instead of implementing.
 - [ ] At zoom 24 over a corner and at the widest zoom (46) looking outwards over the NE / SW corners: no soft rectangular edge of the ring – a cheap far landscape (low-poly terrain + colour, no vegetation) or haze reaches the horizon. Screenshots vs TASK-204 `after_*`.
 - [ ] At 46 looking inwards over the SE corner (`after_inward_46.png` case): the camera *position* stays over landscape (clamp the position to the ring, or the far landscape covers it); no V-shaped ring corner, no hazed water plane in the foreground. Test in `CameraMath` for the position clamp at all yaws.
 - [ ] The white dotted outlines beyond the ring at 46 (pre-existing, `before_ne_46.png`) found and removed or hidden.
