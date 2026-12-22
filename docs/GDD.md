@@ -86,7 +86,7 @@ Target look of the battle screen: `docs/design/` (mock-up made in Claude Design,
 
 **Visual direction: realism (requested 2026-10-20, TASK-049 … TASK-066):** the battle scene moves from the stylised tabletop look toward a realistic one, as a **Steel Division / Combat Mission-like compromise**: realistic terrain, light, vegetation and weathered vehicles, but a clean, minimal UI and units that stay easy to find and click. Principles: overlays outline areas instead of painting tiles (TASK-049); light and haze of an overcast-to-partly-cloudy Eastern European day, muted olive palette, AgX tonemapping (TASK-051, TASK-054); a camera that sees the horizon when zoomed in and looks down when zoomed out, and **no depth-of-field / tilt-shift** (it makes the scene look like a miniature) (TASK-052); events leave visual traces – tracks, craters, wrecks – with no rule effect (TASK-058, TASK-065). Every effect degrades on a LOW quality preset (TASK-050). CC0 assets are allowed (decided 2026-10-22: textures, HDRI skies, vegetation models; unit models stay procedural – TASK-053). **Unit/tree scale (decided 2026-10-22, TASK-059): preset `balanced`** – units × 1.1 (was 1.3), trees × 1.8, bushes × 1.4, rocks × 1.0 (`VisualScale`); forests read as forests, units in a forest are found mostly by their label. **Open ground (TASK-070)**: a late-summer Central-Eastern European meadow – short and tall grass patches, dry stalks where the ground is dry, nettle along forest edges, sparse single-species flower clusters (white, yellow, violet, rare blue; no poppies), isolated thorn thickets on tile borders; vegetation never taller than ≈ 1/3 of a standing soldier and kept out of tile centres, purely cosmetic. Open decision: performance budget (see Open questions).
 
-**Realistic scale (decided by the human 2026-10-31):** everything in the battle scene is drawn at its **real size**, true to the real hex (250 m between hex centres; one world unit = 144.3 m) – unit models, buildings, roads, rivers, field strips, trees, bushes, grass, textures and effects. This supersedes the TASK-059 unit/tree scale for the long term. Today units are ~12× and trees ~3–4× too large for the map, and ground textures repeat as if a unit were 7.7 m. Units stay readable through **fixed-pixel on-screen unit markers** (icon + label) and a **much closer minimum camera distance** for looking at the real-size models – no enlarged units (decided 2026-10-31). **TASK-110** (study first) measures what real scale means (a real tank is ~3 px at the default zoom), sets the marker and camera targets, decides from screenshots how a company is shown (one vehicle or a small group) and whether the relief stays 1.5×, covers terrain detail and performance, and splits the work; **TASK-111** implements the markers and the closer camera. New look work gives sizes in metres through one constant, `MapScale.metres_per_unit` (real maps: from the import; generated maps: the same 250 m hex, decided 2026-10-31), so it is right at any scale. Limits: the terrain mesh has a vertex every 36 m, so per-vertex ground weights can't show anything under ~70 m (smaller features need per-pixel textures or geometry); on screen 1 px ≈ 1.0 / 3.5 / 6.7 m at the closest / default / farthest zoom, so thin lines (roads, rivers) get a 1.5 px minimum on-screen width.
+**Realistic scale (decided by the human 2026-10-31):** everything in the battle scene is drawn at its **real size**, true to the real hex (250 m between hex centres; one world unit = 144.3 m) – unit models, buildings, roads, rivers, field strips, trees, bushes, grass, textures and effects. This supersedes the TASK-059 unit/tree scale for the long term. Today units are ~12× and trees ~3–4× too large for the map, and ground textures repeat as if a unit were 7.7 m. Units stay readable through **fixed-pixel on-screen unit markers** (icon + label) and a **much closer minimum camera distance** for looking at the real-size models – no enlarged units (decided 2026-10-31). **TASK-110** (study first) measures what real scale means (a real tank is ~3 px at the default zoom), sets the marker and camera targets, decides from screenshots how a company is shown (one vehicle or a small group – superseded 2026-12-05: every vehicle and squad is its own unit with its own real-size model and marker, "Units" → "Vehicle-level battle units"; a destroyed vehicle leaves a wreck, a squad casualty figures, TASK-293) and whether the relief stays 1.5×, covers terrain detail and performance, and splits the work; **TASK-111** implements the markers and the closer camera. New look work gives sizes in metres through one constant, `MapScale.metres_per_unit` (real maps: from the import; generated maps: the same 250 m hex, decided 2026-10-31), so it is right at any scale. Limits: the terrain mesh has a vertex every 36 m, so per-vertex ground weights can't show anything under ~70 m (smaller features need per-pixel textures or geometry); on screen 1 px ≈ 1.0 / 3.5 / 6.7 m at the closest / default / farthest zoom, so thin lines (roads, rivers) get a 1.5 px minimum on-screen width.
 
 **Real-terrain look v2 (specified 2026-10-31, TASK-108b … TASK-108e; real-terrain maps only, purely visual; after the operational core loop):** on top of TASK-108's basic look, all at real size. *Ground* (108b): two more CC0 ground layers – harvested stubble and ploughed soil; field hexes become a patchwork of real **20–50 m** strips in 300 m blocks (stubble 45 %, soil 30 %, green crop 25 %, from position hashes, drawn per pixel from a baked parcel texture), villages show farmyard soil, roads are **5 m** gravel carriageways with ruts and **2.5 m** verges inside the road ribbon. *Rivers* (108c): an **8 m** water ribbon (± 25 %) with **3 m** mud banks, ripples drifting downhill (static on LOW), and a real-size concrete bridge (7 m wide, ≤ 40 m span, ≤ 60 triangles) wherever a drawn road crosses a drawn river – it marks the no-penalty crossing of the river rule. *Villages* (108d): procedural farmsteads – house **10–12 × 7–9 m**, barn 15–24 × 9–12 m, shed 4–7 × 3–5 m – along the village road on urban hexes; the hex centre and the six centre-to-side lines units move along stay clear (clearance from the unit scale, so it shrinks once units are real-size); buildings stay on LOW (they mark the +2 villages) without shadows. *Reeds* (108e): a `REED` grass kind on marshes (60–75 % of clumps, density × 1.3) and within 10 m of river banks; their size follows the grass scale (2–2.5 m once grass is real-size); none on LOW. Each task has a "don't make it worse" frame budget (≤ +0.3 … +0.5 ms on Suwałki, default battle unchanged).
 
@@ -113,13 +113,13 @@ The former generic units (Infantry 10/3/4/3/1, Cavalry 8/5/5/2/1, Rocket Artille
 
 ### Vehicle-level battle units (decided 2026-12-05)
 
-Decided by the human (interview, [TASK-254](tasks/TASK-254-vehicle-level-battle-units.md)); reverses "a tactical unit is a company" (2026-10-30 / Option A). The numbers in the tables above are **company-level** and stay the operational layer's values until the follow-up tasks land; the single-unit stat tables are the output of TASK-254.
+Decided by the human (interview, [TASK-254](tasks/TASK-254-vehicle-level-battle-units.md)); reverses "a tactical unit is a company" (2026-10-30 / Option A); [ADR 0046](adr/0046-tactical-unit-vehicle-or-squad.md). The numbers in the table at the top of "Units" are **company-level**: they stay the operational layer's and auto-resolve's values (company strength = `max_hp`). The single-unit numbers below are the design output of TASK-254 (2026-12-22, **proposed – awaiting the human's review**); they are built by TASK-281 … TASK-296 behind a dev flag first.
 
 - **Unit**: in battle every **vehicle and every squad is its own unit**. A company of the operational layer **expands** into them when a battle starts. Platoons exist as data from the expansion (the group for orders and command points).
 - **Expansion**: real TO&E (tank company about 10-14 tanks, mechanised company about 10 IFVs + 9-10 squads, battery 4-6 launchers), **capped at about 40-60 units per side**; the cap scales every company of a side by the same factor. Scenario battles (default battle, Suwałki) use the same rule; the default battle gets about 25-35 units per side.
 - **IFVs are units**: each squad has its IFV / APC as a separate unit (Rosomak for Poland, BMP-3 / BTR-82A for Russia) with its own data, catalog entry and model. Mounting and dismounting are a later task.
-- **Small HP + damage states**: vehicle HP 2-4 (e.g. tank 3, IFV 2, launcher 2), squad HP in groups (e.g. 3). Per-element rolls stay, but shots come from the unit's weapons, not its HP. A damaged vehicle loses move or firepower. All stats are re-derived and re-balanced.
-- **Losses flow back**: company strength = max_hp x the surviving share of its units (a damaged unit counts partly), rounded half up; the company is destroyed when no unit survives.
+- **Small HP + damage states**: vehicle HP 2-4 (e.g. tank 3, IFV 2, launcher 2), squad HP in groups (e.g. 3; the study sets 4, see below). Per-element rolls stay, but shots come from the unit's weapons, not its HP. A damaged vehicle loses move or firepower. All stats are re-derived and re-balanced.
+- **Losses flow back**: company strength = max_hp x the surviving share of its units (a damaged unit counts partly), rounded half up; the company is destroyed when no unit survives. (The study uses the strength the company **entered** with instead of `max_hp`, so a company that enters at 5 / 10 and loses nothing comes back at 5 – formula under "Losses back" below.)
 - **Control**: drag-box and shift-click multi-select; one order moves the selection to a point keeping its relative layout, or attacks a target with every unit that can. Platoon hotkeys, saved Ctrl groups and follow-the-leader are not part of this decision.
 - **Command points**: when a setup sets command points, one point = one order to a platoon or to a single unit; an order to a multi-selection costs one point per platoon touched **[ASSUMPTION]**.
 - **Auto-resolve stays company-level**: company rounds, recalibrated so expected losses match played vehicle battles; consequences read only strengths (TASK-095 contract unchanged).
@@ -127,6 +127,99 @@ Decided by the human (interview, [TASK-254](tasks/TASK-254-vehicle-level-battle-
 - **Placement** **[ASSUMPTION]**: a unit never stands in a tree trunk, water or a building; deployment uses formation offsets per platoon; the "one unit per hex" rule is replaced by footprint radii (continuous space, TASK-208). A destroyed vehicle leaves a wreck where it stood, a squad leaves casualty figures.
 - **Performance** **[ASSUMPTION]**: frame time <= 16.7 ms avg on the RX 580 at the named suite views with the expanded armies.
 - **Rollout**: expansion and stats in core first, on hexes, behind a flag / dev tunable; selection UI, footprints / placement and AI after TASK-208 / 209 / 210.
+
+#### Single-unit stats (TASK-254)
+
+Rules: "Stat derivation rules" → "Single-unit rules". Move, attack, defense and range keep today's company values (same bands); new are element HP, shots, the damage-state effect and the footprint. Data: new fields on `UnitDefinition` (proposed names `element_hp`, `element_shots`, `damaged_effect`, `footprint_radius_m`; TASK-283), the company fields stay for the operational layer.
+
+| Unit (id) | Class | HP | Move | Attack | Defense | Range eff. / max (m) | Shots | Damaged (HP ≤ max/2) | Footprint r (m) |
+|---|---|---|---|---|---|---|---|---|---|
+| M1A2 SEPv3 Abrams (`m1a2_sepv3`) | tank | 3 +1 = **4** | 5 | 7 | 4 | 2000 / 3500 | 2 | HP ≤ 2: shots 1 | 6 |
+| T-72B3 (`t72b3`) | tank | **3** | 5 | 6 | 4 | 2000 / 3000 | 2 | HP ≤ 1: shots 1 | 6 |
+| Homar-K (`homar_k`) | mlrs | **2** | 3 | 6 | 1 | 70 / 80 km, min 750 | 2 | HP ≤ 1: shots 1 | 7 (?) |
+| 9K57 Uragan (`bm27_uragan`) | mlrs | **2** | 3 | 6 | 1 | 30 / 35 km, min 750 | 2 | HP ≤ 1: shots 1 | 6 |
+| K9 Thunder (`k9_thunder`) | sp_artillery | **3** | 3 | 6 | 2 | 35 / 40 km, min 750 | 2 | HP ≤ 1: shots 1 | 7 |
+| 2S19 Msta-S (`2s19_msta_s`) | sp_artillery | **3** | 3 | 6 | 2 | 21.6 / 24.7 km, min 750 | 2 | HP ≤ 1: shots 1 | 7 |
+| KTO Rosomak (`rosomak`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
+| BMP-3 (`bmp3`, new) | ifv | **2** | **5** | **6** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
+| BTR-82A (`btr82a`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
+| Mechanised Infantry Squad (`pl_mech_infantry`) | infantry | **4** | 3 | 4 | 3 | 500 / 750 | 2 | HP ≤ 2: shots 1 | 15 **[ASSUMPTION]** |
+| Motor Rifle Squad (`ru_motor_rifle`) | infantry | **4** | 3 | 4 | 3 | 500 / 750 | 2 | HP ≤ 2: shots 1 | 15 **[ASSUMPTION]** |
+
+IFV facts (to confirm in the catalog, TASK-284 … 286): Rosomak 8×8 ≈ 22 t (?), 30 mm Mk44 in the Hitfist-30P turret, no ATGM on the standard variant, 7.7 m long; BMP-3 tracked 18.7 t, 500 hp (26.7 hp/t), 100 mm 2A70 firing the Arkan ATGM + 30 mm 2A72, 7.1 m; BTR-82A 8×8 15.4 t, 30 mm 2A72, no ATGM, 7.65 m. One weapon profile per unit as today: the BMP-3's 5.5 km ATGM reach is not modelled.
+
+#### Expansion: TO&E, platoons and the cap (TASK-254)
+
+**TO&E per company type** (data per company unit type, proposed `data/toe/<company unit id>.tres`, TASK-281). A mechanised company pairs every squad with one IFV; the command IFV (HQ platoon) exists only at k = 1 and full strength.
+
+| Company type (company unit) | Real parts | Real total | Platoon size | Platoons at k = 1 (ids p1 …) | Source note |
+|---|---|---|---|---|---|
+| Polish mechanised company (`pl_mech_infantry`) | 9 squads + 9 Rosomak (pairs) + 1 command Rosomak | 19 | 3 pairs | p1–p3 (3 squads + 3 Rosomak each), p4 = command Rosomak | Polish KTO Rosomak company: 3 platoons × 3 vehicles + commander's vehicle (?) |
+| Russian motor rifle company (`ru_motor_rifle`) | 9 squads + 9 BTR-82A + 1 command BTR-82A | 19 | 3 pairs | as above | Russian BTR company: 3 platoons × 3 BTR + 1 HQ; BMP-3 companies have the same structure – a later TO&E variant |
+| Abrams tank company (`m1a2_sepv3`) | 14 Abrams | 14 | 4 | 4, 4, 3, 3 | US-pattern company 3 × 4 + 2 HQ tanks, used by the Polish Abrams battalions (?) |
+| T-72B3 tank company (`t72b3`) | 10 T-72B3 | 10 | 3 | 3, 3, 2, 2 | Russian tank company 3 × 3 + commander's tank |
+| Homar-K battery (`homar_k`) | 6 launchers | 6 | 3 | 3, 3 | Polish Homar-K firing battery (?) |
+| Uragan battery (`bm27_uragan`) | 6 launchers | 6 | 3 | 3, 3 | Russian MLRS battery 6 (some sources 4 – open question) |
+| K9 battery (`k9_thunder`) | 6 guns | 6 | 3 | 3, 3 | Polish K9PL battery (?) |
+| 2S19 battery (`2s19_msta_s`) | 6 guns | 6 | 3 | 3, 3 | Russian SP battery 6 guns |
+
+- **Platoons**: `p = ceil(slots / platoon size)` platoons per company part, units spread evenly in order, earlier platoons one larger (a pair is one slot) **[ASSUMPTION – even spread instead of the real 4-4-4-2; equal platoons keep command points fair]**. Platoon id = `<company key>/p<n>`, company key = `BattleSetup.Company.ref` (`pl_mech_battalion/1`), in scenario battles `s<player>c<index>`.
+- **Cap rule** (per side): `k = min(1, unit_cap / Σ real totals of the side's companies)`; units per company part `n = max(1, round_half_up(real × k))` (squads and IFVs: one n for the pairs); command IFV only at k = 1. If the total still exceeds the cap, lower k by 0.01 and recompute until it fits (deterministic; stops when every part is at 1). `unit_cap` is setup data (`BattleSetup.unit_cap`): **60** for operation / contact battles, **32** for scenario battles (default battle, Suwałki).
+- **Company below full strength**: `n_s = max(1, round_half_up(n × strength / max_hp))`, every unit at full HP.
+
+Worked results (per-side k):
+
+| Battle (cap) | Side | Real total | k | Units |
+|---|---|---|---|---|
+| Default battle (32) | Poland: 2 mech, 1 Abrams, 1 Homar-K | 2×19 + 14 + 6 = 58 | 0.552 | squads 9 × 0.552 = 4.97 → 5 (+5 Rosomak) ×2 = 20; Abrams 7.72 → 8; Homar 3.31 → 3 → **31** |
+| Default battle (32) | Russia: 4 motor rifle, 1 T-72B3, 1 Uragan | 4×19 + 10 + 6 = 92 | 0.348 | squads 3.13 → 3 (+3 BTR) ×4 = 24; T-72B3 3.48 → 3; Uragan 2.09 → 2 → **29** |
+| Contact (60) | `pl_mech_battalion` 4 mech, 2 Abrams, Homar | 76 + 28 + 6 = 110 | 0.545 | (5+5)×4 = 40; 7.64 → 8 ×2 = 16; 3.27 → 3 → **59** |
+| Contact (60) | `ru_motor_rifle_battalion` 3 motor rifle, 3 T-72B3, Uragan | 57 + 30 + 6 = 93 | 0.645 | (6+6)×3 = 36; 6.45 → 6 ×3 = 18; 3.87 → 4 → **58** |
+| Contact (60) | `pl_tank_battalion` 4 Abrams, 1 mech, K9, Homar | 56 + 19 + 6 + 6 = 87 | 0.690 | 9.66 → 10 ×4 = 40; 6.21 → 6 pairs = 12; K9 4; Homar 4 → **60** |
+| Contact (60) | `ru_tank_battalion` 4 T-72B3, 2 motor rifle, 2S19 | 40 + 38 + 6 = 84 | 0.714 | 7.14 → 7 ×4 = 28; 6.43 → 6 pairs ×2 = 24; 2S19 4.29 → 4 → **56** |
+
+Below strength: the default battle's Abrams company (n = 8) at strength 5 / 10 → 4 Abrams (one platoon of 4); its mechanised company (5 pairs) at 5 / 10 → 2.5 → 3 pairs; at 1 / 10 → 0.5 → 1 pair; a T-72B3 company (n = 3) at 3 / 8 → 1.125 → 1 tank.
+
+**Per-side k flattens mass** (designer's warning): in the default battle Russia's 6 companies become 29 units against Poland's 4 companies as 31 – Russia's numerical edge, which today's balance relies on, disappears, and Poland fields 8 Abrams against 3 T-72B3. A per-battle k (one `k = cap / max(side totals)`) keeps the ratio: default battle k = 0.348 for both → Poland 3 pairs ×2 + 5 Abrams + 2 Homar = 19 v Russia 29 (Poland below the 25–35 target); contact `pl_mech` v `ru_motor_rifle` k = 0.545 → 59 v 48. The balance pass (TASK-295) decides; open question.
+
+#### Damage states (TASK-254)
+
+- **Threshold**: a unit is *damaged* (crippled) when `hp ≤ max_hp / 2` (Abrams and squads HP ≤ 2; every 2- and 3-HP unit at HP 1). It lasts for the battle (no repair) **[ASSUMPTION]**.
+- **Effect**: tanks, MLRS, SP guns and squads fire **1 shot instead of 2** (halved, rounded up); IFVs keep 2 shots and lose **1 move (minimum 1)**. A squad's lost HP are casualties (the model shows fewer soldiers). A damaged unit is not forced back; the AI may pull it out (TASK-292).
+- **Destroyed** (HP 0): `unit_died` as today, removed from the rules. A vehicle leaves a wreck where it stood, a squad casualty figures and no wreck (TASK-293); wrecks have **no rule effect** (no blocking, no line-of-sight effect) until footprints exist **[ASSUMPTION]**; whether a wreck blocks a footprint is TASK-291's open point.
+
+#### Worked matchups (plains, full strength, hit table in "Single-unit rules")
+
+| Attack | Shots × p | Expected hits (10–90 %) | Destroy | Expected counter |
+|---|---|---|---|---|
+| Abrams → T-72B3 (margin 3) | 2 × 55 % | 1.10 (0–2) of 3 | 0 % | 0.68 (T-72B3 at 3 / 2 HP 2 × 40 %, at 1 HP 1 × 40 %: 0.6975 × 0.8 + 0.3025 × 0.4) |
+| T-72B3 → Abrams (2) | 2 × 40 % | 0.80 (0–2) of 4 | 0 % | 1.01 (0.84 × 1.10 + 0.16 × 0.55) |
+| Squad → T-72B3 (0) | 2 × 19 % | 0.38 (0–1) of 3 | 0 % | 1.08 (0.9639 × 1.10 + 0.0361 × 0.55) |
+| Abrams → squad (4) | 2 × 75 % | 1.50 (1–2) of 4 | 0 % | 0.27 (0.4375 × 0.38 + 0.5625 × 0.19) |
+| Squad → squad (1) | 2 × 20 % | 0.40 (0–1) of 4 | 0 % | 0.39 (0.96 × 0.40 + 0.04 × 0.20) |
+| T-72B3 → Rosomak (4) | 2 × 75 % | 1.50 (1–2) of 2 | 56 % | 0.175 (Rosomak 5 v D4 = margin 1: 0.4375 × 2 × 20 %; a damaged IFV keeps 2 shots) |
+| Homar-K → Uragan (5) | 2 × 85 % | 1.70 (1–2) of 2 | 72 % | 0.26 (0.0225 × 1.70 + 0.255 × 0.85) |
+| Launcher v column: 2 Uragan on a Rosomak platoon in column, one launcher per vehicle (4) | 4 × 75 % | 3.0 | 0.56 per vehicle → 1.13 kills | 0 (out of the Rosomak's 3 km) |
+| Platoon v platoon: 4 Abrams on 3 T-72B3, 2 + 2 on two tanks (3) | 8 × 55 % | 4.4 (3–6) | 39.1 % per tank (≥ 3 of 4: 4 × 0.55³ × 0.45 + 0.55⁴) → 0.78 kills | each surviving T-72B3 counters every attack it survives |
+
+Consequence: one tank never destroys a full-HP tank in one attack (≥ 2 attacks needed) – platoons have to focus fire. Platoon spread: Bin(8, 0.55) has P(≤ 2) = 8.8 %, P(≤ 5) = 78.0 %, P(≤ 6) = 93.7 %.
+
+#### Losses back (TASK-254)
+
+`strength_out = max(1, round_half_up(s_in × Σ (hp_i / max_hp_i) / n_in))` while any of the company's units lives, 0 when none does; `s_in` = the strength it entered with, `n_in` = the units it entered with (squads and IFVs count the same – open question). Zero losses return `s_in` (`Σ = n_in`). Examples: Abrams company, s_in 10, 8 units: 5 full, 1 at 1 / 4 HP, 2 destroyed → 10 × 5.25 / 8 = 6.56 → **7** (the brief's "1 at 1/3" for a 3-HP unit: 10 × 5.33 / 8 = 6.67 → 7); T-72B3 company s_in 8, 3 units: 1 full, 1 at 1 / 3, 1 destroyed → 8 × 1.33 / 3 = 3.56 → **4**. Used by the played battle's `BattleResult` and by *Leave battle* (`AutoResolve.resolve_from` reads company strengths computed this way).
+
+#### Placement and deployment (TASK-254, built in TASK-291)
+
+- A unit's **centre + footprint radius** stays clear of tree trunks (solitary trees / tree lines TASK-199b, forest trees TASK-221 – through the GDScript reference of their GPU hash), water (TASK-223e water network), buildings (TASK-195b footprint query) and other units' footprints; navigation uses the same circles (TASK-206).
+- **Deployment slots per platoon** (offsets from the platoon's anchor, facing the enemy) **[ASSUMPTION]**: tanks *wedge* – leader at 0, others ±50 m abreast and 30 m back; IFV + squad pairs *line* – IFVs 60 m apart, each squad 20 m behind its IFV; MLRS / SP guns *column* – 40 m apart along the facing, behind the line. Platoon anchors 200 m apart inside a company.
+- **No free slot**: search outward from the slot in rings of 10 m up to 100 m (fixed angle order), then the nearest free point of the side's deployment zone (spiral); a zone without any free point is a setup error `no_deploy_slot` (test fails). Deterministic, no rng.
+
+#### AI, performance and auto-resolve targets (TASK-254; measured by follow-ups)
+
+- **AI** (TASK-292): ≤ 2 s per AI turn headless at 60 units per side; plan per platoon goal (≈ 25 % of the budget), then per unit slot / position (≈ 60 %), then targets (≈ 15 %) **[ASSUMPTION]**; measured by a timing test (`tests/timing_tests.txt`) and the max AI turn time of `tools/simulate.sh 20 --scenario=contact_battle` with the expansion on.
+- **Frame budget** (TASK-294): ≤ 16.7 ms avg on the RX 580 at the suite views of `tools/perf_views.json` (Suwałki `start`, `overview`, `mid`, `village`, `first_fight`, `stress`; the default battle map is gone since TASK-269) with the expanded armies; unit draws no worse than TASK-232's stress figure (169 visible unit draws for ~150 units ≈ 1.1 per unit), ≤ 8 per model (`UnitRenderRules.max_draws`).
+- **Auto-resolve** stays company-level and is recalibrated (TASK-287): "Battle hand-off and auto-resolve".
+- **Balance plan** (TASK-295): `tools/simulate.sh 200` with the expansion on, `--factions=poland,russia` and `russia,poland` (plus the mirrors for side bias), for the default battle and `--scenario=contact_battle`; target Poland 40–60 % of decided matches over both runs, draws ≤ 15 % per run, 0 errors. Run once with per-side k and once with per-battle k; keep per-side unless it misses the band or the mirrors drift > 10 points further from 50 % than per-battle k – then the human decides. Tuning ladder as in "Balance of the default battle": composition first (`default_force`, formation companies), stats only by a rule change.
 
 ## Factions and units (decided 2026-10-18)
 
@@ -242,6 +335,48 @@ The carrier (Rosomak / BMP / BTR) is not modelled: both squads are class `infant
 
 Consequences to watch: tanks dominate infantry (infantry deals the minimum 1 to every tank); an Abrams reaching an MLRS destroys it in one attack (since TASK-089a only 63 % of the time on plains); Homar-K out-ranges the Uragan (6 vs 5) and can hit it without a counter; 1 Abrams ≈ 2 T-72B3 by HP × damage (10 × 3 vs 8 × 2).
 
+### Single-unit rules (TASK-254, proposed 2026-12-22)
+
+For battle units that are one vehicle or one squad ("Units" → "Vehicle-level battle units"). The company tables above stay the calibration points and the operational / auto-resolve values.
+
+**Element HP** (small integers 2–4; cross-check: `round_half_up(0.4 × company HP)` gives the same value for every existing unit)
+
+| Base | HP |
+|---|---|
+| Foot squad | 4 |
+| Armoured vehicle ≥ 40 t (MBT, SP gun) | 3 |
+| Light armoured vehicle (IFV, APC) | 2 |
+| Unarmoured wheeled vehicle (MLRS truck) | 2 |
+
+Modifier: +1 ammunition isolated from the crew with blow-out panels (Abrams → 4). The company rule's "+1 at ≥ 60 t" is dropped: one HP step is 25–33 % at this scale, and two modifiers would push the Abrams out of 2–4. Squad 4 instead of the brief's 3: with 3 the Abrams → squad share would be 0.50 (today 0.40, +25 %) and T-72B3 → squad 0.37 (today 0.30, +22 %), outside ± 10 % (open question).
+
+**Shots**: every unit has one weapon profile (as today) with **2 shots** at full strength, 1 when damaged (tanks, MLRS, SP guns, squads); IFVs keep 2 and lose 1 move. Class differences come from the hit chance, not the shot count, so one table calibrates all. A second weapon profile (e.g. a vehicle ATGM with its own shots) is a later extension.
+
+**Hit chance per shot** – replaces "one die with `max_hp` faces"; `margin = attack − (defense + defense bonus of the defender's tile + other defence bonuses such as Dig in)`, Blind fire −1 and Ambush +1 shift the margin as today:
+
+| Margin | ≤ 0 | 1 | 2 | 3 | 4 | ≥ 5 |
+|---|---|---|---|---|---|---|
+| Hit chance | 19 % | 20 % | 40 % | 55 % | 75 % | 85 % |
+
+- Each hit takes **1 HP**. Range: the hit chance is multiplied by today's range factor (full to the effective range, falling linearly to 50 % at the maximum), rounded half up to whole percent → `hit_on`.
+- **Determinism**: per attack the attacker draws exactly `shots` times `GameState.rng.randi_range(1, 100)` (a draw ≤ `hit_on` hits), in a fixed order, even after the target died; then – only if the counter happens – the defender draws exactly its current `shots` (its damage state after the hit). `validate()` and the forecast never use the rng.
+- **How the table was set**: `p(margin) ≈ today's share × target HP / 2` over the reference cells with that margin (≤ 0: squad → T-72B3 18.75, squad → Abrams 20; 1: squad → squad 20; 2: T-72B3 → Abrams 40, T-72B3 → T-72B3 37.5; 3: Abrams → T-72B3 56.25, Abrams → Abrams 60, T-72B3 → squad 60, squad → MLRS 50; 4: Abrams → squad 80, set to 75 so a full IFV survives a tank's attack 44 % of the time; ≥ 5: MLRS → MLRS 83.3, T-72B3 → MLRS 80.7, Abrams → MLRS 90).
+- **Fire support** (`FireSupportCommand`, played battles) in expanded battles: **1 shot** at attack 4 on one unit **[ASSUMPTION]** (share v T-72B3 6.3 % vs 7.5 % today, v MLRS 27.5 % vs 30 %); alternative: one shot per unit of a platoon. TASK-282 sets it in `data/battle/conditions.tres`.
+
+**Calibration** – expected damage as a share of the target's strength, new / today (today = the implemented per-element roll, capped at the target's HP), plains, full strength:
+
+| Attacker \ defender | Squad (D3, 4 HP) | Abrams (D4, 4 HP) | T-72B3 (D4, 3 HP) | MLRS (D1, 2 HP) |
+|---|---|---|---|---|
+| Squad (A4) | 0.10 / 0.10 (0 %) | 0.095 / 0.10 (−5 %) | **0.127 / 0.125 (+1 %)** | 0.55 / 0.50 (+10 %; 0.498 with the cap, +10.4 %) |
+| Abrams (A7) | 0.375 / 0.40 (−6 %) | 0.275 / 0.30 (−8 %) | **0.367 / 0.375 (−2 %)** | 0.85 / 0.90 (−6 %; destroy 72 % vs 63 %) |
+| T-72B3, MLRS, SP gun (A6) | 0.275 / 0.30 (−8 %) | **0.20 / 0.20 (0 %)** | 0.267 / 0.25 (+7 %) | **0.85 / 0.833** (MLRS, +2 %; T-72B3 0.807, +5 %) |
+
+The four calibration matchups (bold: Abrams → T-72B3, T-72B3 → Abrams, squad → T-72B3, MLRS → MLRS) are within ± 2 %; every other cell within ± 10 % except squad → MLRS, which sits on the edge (+10 % against the table value 3 / 6, +10.4 % against the capped roll).
+
+**IFV derivation** (new class `ifv`, carrier of a squad): HP light armoured 2; **attack** base 5 for a 20–40 mm autocannon (the existing "generic cavalry / light armour" band), +1 vehicle-mounted ATGM (BMP-3 Arkan → 6; Rosomak, BTR-82A 5); **defense** light armour 2; **move** wheeled 4, tracked 4 +1 at ≥ 20 hp/t (BMP-3 26.7 hp/t → 5); range 1500 / 3000 m **[ASSUMPTION]** (6 / 12 hexes); damaged: move −1.
+
+**Footprint radius** (m): vehicles `ceil(hull length / 2 + 1)` (a circle the vehicle can turn in, 1 m clearance; lengths from the catalog, (?) to confirm): Abrams 9.8 m → 6, T-72B3 9.5 → 6, Homar-K ≈ 11 (?) → 7, Uragan 9.6 → 6, K9 12.0 → 7, 2S19 11.9 → 7, Rosomak 7.7 → 5, BMP-3 7.1 → 5, BTR-82A 7.65 → 5; squads **15 m** (8–10 soldiers at ~5 m spacing) **[ASSUMPTION]**.
+
 ### Balance of the default battle
 
 The measurements below were taken on the generated Iron Shore battle (`default_battle`), removed by TASK-269 (2026-12-13); `tools/simulate.sh` now plays `suwalki_battle` by default, which has not been re-measured.
@@ -300,6 +435,7 @@ Implemented in TASK-001 and TASK-002 (`AttackCommand`):
 - **Once per turn**: each unit attacks at most once per turn. Attacking sets the attacker's remaining movement to 0 – a unit can move then attack, but not attack then move. Both are reset at the start of the owner's turn.
 - **Damage** = `max(1, attack − (defense + defense bonus of the defender's tile))` (`AttackCommand.compute_damage`; the attacker's tile doesn't matter) – since TASK-089a this is the **average** damage of a full-strength attacker, rolled per element (see "Per-element rolls" below). Matchups on plains: see "Resulting matchups on plains" under "Stat derivation rules".
 - **Death**: a unit whose HP drops to 0 dies (`unit_died`), is removed from the map and no longer blocks its tile.
+- **Vehicle-level battles** (TASK-254, behind a flag until TASK-296): a unit is one vehicle or squad with 2–4 HP; per shot hit chance by margin, damage states and wrecks: "Units" → "Vehicle-level battle units" and "Per-element rolls" below.
 - **Victory**: when exactly one player has living units left, that player wins (`game_over`, `GameState.winner`); after that every command is rejected with `game_over` **[ASSUMPTION]**.
 
 Implemented in TASK-010 and TASK-011:
@@ -321,6 +457,7 @@ Implemented in [TASK-089a](tasks/TASK-089a-company-combat-rolls.md) (core, forec
 - **AI**: picks the target with the highest `expected damage + 2 × destroy chance − expected counter` (ties: lowest HP, lowest id).
 - **Determinism**: per attack the attacker rolls exactly `hp` times (even after the target is dead), then – only if the counter happens – the defender rolls exactly its remaining `hp` times; `validate()` and the forecast never use the rng. The replay fixture is regenerated.
 - **Check**: `tools/simulate.sh 200` before/after with `--factions=poland,russia`, `russia,poland` and the mirrors `poland,poland` / `russia,russia` (side bias); target Poland 40–60 % of decided matches, draws ≤ 15 %.
+- **Vehicle-level battles (TASK-254, built in TASK-282)**: with the expansion on, **shots come from the unit's weapons, not its HP** – `shots` = the weapon profile's 2 (1 when damaged), each shot hits with the margin's percentage from the hit-chance table ("Stat derivation rules" → "Single-unit rules"), one `randi_range(1, 100)` per shot, 1 HP per hit. The forecast (expected damage, 10–90 % range, destroy chance, expected counter) and the AI score keep their form on the binomial of `shots` and `p`. Company-level rolls (above) stay for auto-resolve and while the flag is off.
 
 ## Unit orders
 
@@ -337,6 +474,16 @@ Decided 2026-11-10 (interview with the human; design task [TASK-081](tasks/TASK-
 - **Events** (added to the ARCHITECTURE table by the tasks): `unit_order_issued {unit_id, order, target}` (first event of an accepted order; `target` = the unit's own hex for orders without a target), `unit_order_cleared {unit_id, order, reason}` (`moved`, `turn_started`, `spent`), `smoke_cleared {coord, owner}`; `unit_attacked` gets two flags, `blind` and `reaction` (false everywhere else).
 - **Rejection codes shared by all orders**: `game_over`, `unit_not_found`, `not_your_unit`, `no_command_points`, `order_not_available` (the unit's class does not have it, or it is not built yet), `already_acted` (the slot is used – by an attack or an order). An attack after an order is rejected with the existing `already_attacked`.
 - **Fog of war** (TASK-007, idea): none exists, so no order depends on it. Blind fire is already defined against a *hex*, so it keeps working when targets can be unseen; Ambush is the natural counter to hidden units; Camouflage waits for fog.
+
+### Command points per platoon (TASK-254, built in TASK-288)
+
+With the vehicle-level expansion on, command points (TASK-091) activate **platoons**, not units:
+
+- **One point per platoon touched**: the first move, attack or order of any unit of a not-yet-activated platoon costs 1 point and activates the whole platoon; later orders to its units that turn are free **[ASSUMPTION]**. A unit without a platoon is its own platoon. Counterattacks, Ambush reactions and fire support cost nothing (as today).
+- **Group commands** (TASK-289: move a selection keeping its layout, attack with every unit that can): cost = the number of not-yet-activated platoons among the selected units. Not enough points → the whole command is rejected with the existing `no_command_points`, nothing moves (atomic) **[ASSUMPTION]**.
+- **Example**: 2 points left, a selection with units of platoons p1, p2, p3, none activated → cost 3 > 2 → `no_command_points`. If p1 already acted this turn → cost 2 → accepted, 0 left; then an order to any unit of p1–p3 is free, a unit of p4 is rejected.
+- **N per turn**: a setup's company-level N becomes `round_half_up(N × platoons / companies)` of the side **[ASSUMPTION]**, so the same share of the force can act (default battle Poland: 7 platoons / 4 companies, N 2 → 4). TASK-099a's mapping (orders per turn from C2 integrity, operation level) is untouched; contact battles keep 0 = unlimited; auto-resolve keeps its company-level cap ("lowest attack sits out").
+- **State**: activated platoons replace `Unit.activated` in the snapshot (a unit is activated when its platoon is); `command_points_changed` unchanged.
 
 ### Per-order table
 
@@ -459,6 +606,7 @@ Decided by the human 2026-11-01: **both sides are playable** and they are **bloc
 - A **formation** is the operational counter: a **battalion-sized** group of companies **[ASSUMPTION]**; the brigade is only a label (`parent`, e.g. "15th Mechanised Brigade") until a rule needs it (command, supply).
 - A formation **type** is data (`data/formations/<id>.tres`): faction, echelon, class (mechanised / armoured – read by TASK-093's map symbols; `artillery` stays a legal value but no shipped type uses it since TASK-170a), operational move points and an ordered list of companies (unit types from the faction roster). **One formation = one battle force** (TASK-170, decided 2026-11-17): the company list is a fixed **combined-arms template** of **7 companies** – tanks, infantry (which already carries the anti-tank weapons) and one organic rocket-artillery company that is deployed on the tactical map like any other company; there is no separate artillery formation and no separate template layer. An operation (`data/operations/<id>.tres`) places named formations of these types on its map.
 - Each company has a **strength** (its battle HP, 1 … the unit's `max_hp`) and a ref `<formation id>/<n>` (n from 1), the `BattleSetup.Company.ref` it fights under. Formations start at full strength. A formation's strength = the sum of its companies.
+- **In battle a company expands** into its vehicles and squads by its TO&E (with the vehicle-level flag on; TASK-281): platoons `<ref>/p<n>`, unit counts scaled by the side's cap factor `k` and by strength / `max_hp`; after the battle the strength comes back by the losses-back formula ("Units" → "Vehicle-level battle units"). The operational layer still only sees company strengths.
 - **First types and order of battle** of the Suwałki Gap operation (id `suwalki_gap`, played on the `suwalki_theatre` map) **[ASSUMPTION]** (quality vs. mass, like the default battle; Russia ≈ 1.2× Poland's strength until TASK-170b, ≈ 1.05× from TASK-170b; ≈ 1.07× since the 2S19 Msta-S replaced the Uragan in the Russian tank battalion: 420 / 392 = 1.071 **[ASSUMPTION – balance]**):
 
   | Type (id) | Faction | Class | Companies | Strength |
@@ -543,6 +691,7 @@ Specified in [TASK-120](tasks/TASK-120-battle-auto-resolve.md) (auto-resolve, sh
   - **Orders per turn (operation)** – `BattleConditionsRules.orders_per_turn(installations, player)`: a side may issue at most that many orders (`IssueOrderCommand`; re-aiming an order given this turn is free, replacing an earlier turn's order costs one) per operational turn, from the current integrity of its command posts (a side with none is not penalised: 4). Changing the posture is free; cancelling an order given this turn refunds it. The count resets when the side's turn starts; a further order is rejected with `no_orders_left`. The operational AI plans within the limit. The turn bar shows `ORDERS LEFT n / N`.
   - **Fire support in a played battle**: command `FireSupportCommand` – pick an enemy company the side knows of (tied to the fog of war, not to line of sight; until the fog exists, TASK-100, every enemy is known); it takes one normal per-element attack roll (fixed attack value and shot count from data, `GameState.rng`) from an off-map shooter, no counter-fire. Missions per battle = the side's `fire_support`; at most 1 per turn per side; it spends no command point. Rejected when none is left, already used this turn, not the side's turn, or the target is unseen, dead or friendly.
   - **Auto-resolve**: command points (when a setup sets them; contact battles do not) cap the companies firing per round – the ones with the lowest attack value sit out first (this replaces "first N in setup order"); 0 = no cap. Each fire-support mission adds one free volley (fixed shots and attack value) in rounds 1, 2, … (one per round), at the best-hit-chance enemy company, simultaneous with the round's fire. Determinism and the `auto_mismatch` re-computation are unchanged.
+- **Vehicle-level battles and auto-resolve** (TASK-254; measured and tuned by TASK-287): auto-resolve stays **company-level** (the rounds above, company stats), and the result contract is unchanged – a played expanded battle reports per-company strengths by the losses-back formula, TASK-095 reads only strengths. **Recalibration target**: for the default battle, the Suwałki contact battle (`contact_battle`) and 3 mixed company pairs – (a) 1 Abrams company v 2 T-72B3 companies, (b) 2 mechanised v 2 motor rifle companies, (c) 1 Abrams company + 1 Homar-K battery v 2 motor rifle companies + 1 Uragan battery – 200 seeds each, auto-resolve vs expanded played battles (AI v AI, headless): mean company strength loss per side within ± 10 % relative and winner share within ± 5 points. Tunables: `default_rounds` and `break_share` in `data/battle/auto_resolve.tres` first; a new `loss_scale` only if both together cannot reach the band. No measured numbers yet.
 - **Leaving a played battle** (human 2026-11-12): the battle menu's *Leave battle* finishes the fight by `AutoResolve.resolve_from(setup, state)` – the same rounds, from the companies' current strengths (destroyed stay destroyed), for the turns the limit still allows (at least one round), the break share counted from the strength at the start of the battle; dice seeded from `hash([setup.seed, turn])`. `resolution` `&"concluded"`; the record entry keeps the commands played so far and replays them, then recomputes the rest (`BattleReplay.problem`). Consequences read it like any result.
 - **Contact deployment** ([TASK-163](tasks/TASK-163-defender-deployment-near-objective.md), decided 2026-11-17): in a contact battle the **defender** (1 − attacker) starts in a cluster within hex distance 1..3 of the objective hex (`defender_radius` in `data/operational/contact.tres`, **[ASSUMPTION]**), the objective tile itself excluded; candidates are ranked by the terrain's `defense_bonus` (higher first), then distance to the objective, row, column, with `deploy_spacing` kept (relaxed to 1, then the radius widens ring by ring when the zone is too small). The **attacker** keeps the edge third facing its approach. Scenario battles (no attacker) keep their opposite-edge deployment. Pure, no RNG. Since TASK-170a each side brings up to **7 companies** (one battalion), the rocket-artillery company among them; it must fit the 40 × 30 map with `deploy_spacing` kept (artillery placed behind the line is TASK-170b's AI matter, not a deployment rule).
 - **Tactical AI in contact battles** (TASK-170b): rocket artillery ignores objectives and plays from behind the line – with an enemy in range it fires from where it stands (it moves first only when an enemy can fire back there and a firing tile out of every enemy's reach is reachable); otherwise it moves only to the nearest tile that puts an enemy in range, never inside its minimum range and at least 2 hexes farther from the enemy than its side's front-most direct-fire company (with no such tile it closes up to that line, or falls back to it). A side that only defends (HOLD_HEXES, no TAKE_HEXES – the contact defender) waits for the enemy: a company that cannot reach a firing tile closes on its objective instead of marching out; the attacker's companies keep heading for the objective and the enemy.
@@ -792,11 +941,19 @@ Each question lists the tasks that depend on the answer.
 - ~~**Frame rate on large real-terrain maps**~~ – decided 2026-10-31 by the human: the real-terrain look tasks (TASK-108b … 108e) only have "don't make it worse" budgets; no quality trade now. TASK-110 (realistic scale) re-measures performance. Original question: the Suwałki battle (720 hexes) renders at 23.8 ms (~42 FPS) at the default camera on the RX 580, HIGH, against the 60 FPS rule – the rest is content (much more LOD0 forest near the camera than in the default battle). TASK-108b … TASK-108e only promise not to make it worse beyond their small budgets. Reaching 60 needs a quality trade the human must choose; measured options (TASK-108 notes): MSAA 4x → 2x ≈ −2 ms, 2 shadow splits ≈ −1.5 ms, LOD1 tree shadows off ≈ −0.7 ms, shorter LOD0 tree range ≈ −0.5 ms (together ≈ −4.7 ms → ~19 ms, still above 16.7 ms), or TASK-072's distance budgets. Also open: is the RX 580 the minimum target, and does a MEDIUM preset make sense (see "Performance budget"). → a follow-up performance task, TASK-072.
 - **Realistic scale** (decided 2026-10-31: everything at real size relative to the real hex – see "Visual direction"; replaces the tree-scale house proposal). Sub-decisions (the human, 2026-10-31, "use recommended options"):
   - *Readability* – **decided**: unit models at real size (no enlarged-unit compromise); units are found through **on-screen unit markers** (icon + label at a fixed pixel size, always readable) and the camera gets a **much closer minimum distance** to see the real models. → TASK-110 (marker / camera targets in the study), TASK-111 (implementation).
-  - *A unit is a company* – decided 2026-11-10 (Option A), **reversed 2026-12-05 (human)**: in battle the player controls **each vehicle and each squad** as its own unit; a company of the operational layer expands into them when a battle starts. Decided rules: "Units" → "Vehicle-level battle units (decided 2026-12-05)" (real TO&E capped at 40–60 units per side, IFV as a unit, small HP + damage states, losses back as a share of survivors, multi-select, command point per platoon, auto-resolve stays company-level, AI ≤ 2 s). Stat tables, matchups and the task split are the output of the design study [TASK-254](tasks/TASK-254-vehicle-level-battle-units.md).
+  - *A unit is a company* – decided 2026-11-10 (Option A), **reversed 2026-12-05 (human)**: in battle the player controls **each vehicle and each squad** as its own unit; a company of the operational layer expands into them when a battle starts. Decided rules: "Units" → "Vehicle-level battle units (decided 2026-12-05)" (real TO&E capped at 40–60 units per side, IFV as a unit, small HP + damage states, losses back as a share of survivors, multi-select, command point per platoon, auto-resolve stays company-level, AI ≤ 2 s). Stat tables, matchups and the task split are the output of the design study [TASK-254](tasks/TASK-254-vehicle-level-battle-units.md) – **closed 2026-12-22** by the study (numbers in "Units" → "Vehicle-level battle units" and "Stat derivation rules" → "Single-unit rules", ADR 0046, follow-ups TASK-281 … TASK-296). Still open for the human:
+    1. *Squad HP 4 vs the brief's 3*: 3 puts tank → squad damage 22–25 % above today's calibration; 4 keeps every cell within ± 10 %.
+    2. *Per-side vs per-battle cap factor k*: per side (the decision's wording) gives the default battle Poland 31 v Russia 29 units and erases Russia's mass (6 companies v 4, 3 T-72B3 v 8 Abrams); per battle keeps the ratio but gives Poland 19 (below 25–35). TASK-295 measures both.
+    3. *Squads and IFVs equal weight in losses back?* A mechanised company that loses all IFVs but keeps its squads comes back at half strength. Alternative: weight squads 2 : IFV 1.
+    4. *Uragan battery 6 or 4 launchers* (sources differ; 4 gives Russia 1 launcher fewer per battalion at k 0.645).
+    5. *Russian IFV*: BTR-82A for the motor rifle company now (BTR brigades of the Western Military District), BMP-3 as a later TO&E variant – or BMP-3 now.
+    6. *Fire support* in expanded battles: 1 shot on one unit, or one shot per unit of a platoon.
+    7. *Markers*: 30–60 units per side make 60–120 fixed-pixel markers; a platoon marker when zoomed out is a candidate for TASK-290.
+    8. *Command points per platoon* (N scaled by platoons / companies; atomic rejection of a group command; later orders to an activated platoon free) – all **[ASSUMPTION]**.
   - *Thin features* – **decided**: roads and rivers keep a 1.5 px minimum on-screen width (TASK-108b/108c) so they don't flicker or vanish when zoomed out; true width whenever wider.
   - *Generated maps' hex size* – **decided**: 250 m, the same tactical hex as real maps (`MapScale.DEFAULT_METRES_PER_UNIT` = 250 / √3 m per world unit).
   - *Vertical scale* – **decided 2026-11-10 (human)**: keep the **1.5×** relief of real maps (ADR 0018); strictly real 1.0× makes Suwałki look flat at 144 m / unit.
-  - ~~*How a company is drawn*~~ – superseded 2026-12-05 by the vehicle-level decision above (TASK-136 dropped). Was: **decided 2026-11-10 (human, Option A)**: a tactical unit stays a **company** (mechanics, HP = strength, no rule / AI / balance change). It is DRAWN as a small group of 3–4 real-size vehicles or squads spread around the hex centre (~50–80 m apart); the number of visible models follows the company's strength (e.g. HP 10 → 4 models, HP 5 → 2); destroyed ones leave wrecks. The group is drawn only below ~3 units camera distance; above it the TASK-111 fixed-pixel marker carries readability.
+  - ~~*How a company is drawn*~~ – superseded 2026-12-05 by the vehicle-level decision above (TASK-136 dropped; closed by TASK-254 / ADR 0046). Was: **decided 2026-11-10 (human, Option A)**: a tactical unit stays a **company** (mechanics, HP = strength, no rule / AI / balance change). It is DRAWN as a small group of 3–4 real-size vehicles or squads spread around the hex centre (~50–80 m apart); the number of visible models follows the company's strength (e.g. HP 10 → 4 models, HP 5 → 2); destroyed ones leave wrecks. The group is drawn only below ~3 units camera distance; above it the TASK-111 fixed-pixel marker carries readability.
   - ~~*Option B*~~ – superseded 2026-12-05 (the human went one level further, to the single vehicle / squad). Was: the platoon as the tactical unit, a company expanding into 3–4 platoons in battle (~3–4× more units; changes BattleSetup / AI / balance and would supersede the 2026-10-30 "tactical unit = company" decision). **Not adopted**; revisit if battles feel too small after Option A.
   - *Minimum camera distance / close-range pitch (TASK-111)* – **decided 2026-11-10 (human)**: minimum distance **~1.0 world units (≈ 144 m)** (screenshots: tank ≥ 40 px at 1.2, ~95 px at 0.6); at close range the pitch, ground clearance and look-at height scale with the distance as in the prototype (clearance ∝ (d / 7)², look-at on the ground). Marker look: class icon next to today's fixed-pixel tag, anchored to the unit's ground point instead of 90 m above it.
   - *Performance* – plan decided 2026-11-10 ([ADR 0021](adr/0021-real-scale-visuals.md)): real forest density (~2 000 trees per hex) through impostors / canopy shells with distance budgets (TASK-135, relates to TASK-072) and a terrain LOD near the camera (TASK-134); measured frame times in the ADR.

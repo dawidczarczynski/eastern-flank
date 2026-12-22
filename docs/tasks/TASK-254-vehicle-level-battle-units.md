@@ -1,6 +1,6 @@
 # TASK-254: Battle unit = one vehicle or squad (design study)
 
-- **Status**: ready
+- **Status**: to playtest
 - **Layers**: design (GDD, ADR, follow-up tasks); later core / ai / presentation
 - **Depends on**: – (soft: TASK-208 continuous positions, TASK-209 tactical AI positions, TASK-210 view selection)
 - **Sections**: GDD "Units" (incl. "Vehicle-level battle units"), "Stat derivation rules", "Combat" + "Per-element rolls", "Unit orders", "Formations", "Battle hand-off and auto-resolve", "Open questions" (Realistic scale)
@@ -81,4 +81,11 @@ None until the follow-up tasks land (then: units, platoons, damage states, multi
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+Design study written 2026-12-22 (no code). Where each criterion lives:
+
+- **GDD**: "Units" → "Vehicle-level battle units" (single-unit stat table, TO&E table, cap rule + worked results, damage states, worked matchups, losses back, placement, AI / frame / balance targets); "Stat derivation rules" → new "Single-unit rules" (HP table, shots, hit-chance table with how it was set, calibration table, IFV derivation, footprint rule, fire support); "Combat" (pointer) + "Per-element rolls" (shots = weapons); "Unit orders" → new "Command points per platoon"; "Formations" (expansion bullet); "Battle hand-off and auto-resolve" (recalibration target, tunables); "Visual direction" unit-scale line; "Open questions" → Realistic scale bullet closed, 8 open points listed.
+- **ADR**: [0046](../adr/0046-tactical-unit-vehicle-or-squad.md) (0040–0045 were taken; the criterion's "ADR 0040" is this one), status *proposed* until the human reviews.
+- **Follow-ups**: TASK-281 … TASK-296 (IDs 255–268 of the proposed split were already used). Mapping: 255 → 281, 256 → 282, 257 → 283 (stats before combat: combat tests need the element HP), 258a/b/c → 284 / 285 / 286, 259 → 287, 260 → 288, 261 → 289, 262 → 290, 263 → 291, 264 → 292, 265 → 293, 266 → 294, 267 → 295, 268 → 296. TASK-281 depends on this study being accepted.
+- **Key numbers**: HP squad 4, Abrams 4, T-72B3 / K9 / 2S19 3, MLRS / IFVs 2; 2 shots each; hit chance by margin ≤ 0 … ≥ 5: 19 / 20 / 40 / 55 / 75 / 85 %. The four calibration matchups within ± 2 % of today, all twelve plains cells within ± 10 % except squad → MLRS on the edge (+10 % vs the table, +10.4 % vs the capped roll). Margin 1 is 20 % (an earlier draft had 21 %, which put squad → squad at +5 %; 20 % is exact). Default battle per-side k: Poland 31, Russia 29; contact battalions 59 / 58 / 60 / 56 at cap 60.
+- **Measured criteria not measured here** (no runs in a design study): auto-resolve 200-seed comparison → TASK-287; AI ≤ 2 s → TASK-292; frame budget → TASK-294 (the brief's view "Suwalki 46 / 24 / 7 / 1.0" and the default battle map no longer exist – the current `tools/perf_views.json` views are named instead; unit draws ≤ 1.15 per unit since TASK-232 already measured ≈ 1.1, not ≤ 1); balance → TASK-295. Targets and methods are written, no numbers invented.
+- **Designer findings for the human**: per-side k erases Russia's mass in the default battle (8 Abrams v 3 T-72B3); squad HP 4 instead of 3 (calibration); squads and IFVs counted equally in losses back; Uragan battery 6 or 4; BTR-82A now with BMP-3 as a variant; fire support 1 shot; markers for 120 units; the command-point details are assumptions. All in GDD "Open questions" → Realistic scale.
