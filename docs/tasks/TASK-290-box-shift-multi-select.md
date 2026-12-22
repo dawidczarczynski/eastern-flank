@@ -19,7 +19,7 @@ The player selects several units at once and gives them one order.
 - [ ] The selection shows the units' rings and a count; the C2 cost of the next order ("costs 2 C2") when points are limited.
 - [ ] View-only: the selection lives in the view, never in the state; tests on the selection helper (box → ids, shift toggle).
 - [ ] Look follows the HUD mockups (`docs/design/`); no mockup for the box → `/design-ui` first.
-- [ ] Decide with the human whether zoomed-out views show one marker per platoon (GDD open question 7).
+- [ ] This task owns the zoomed-out marker decision (human 2026-12-22: "decide later"): offer the human one marker per platoon vs every unit's marker (`/design-ui` variants), record the answer in GDD "Open questions" → Realistic scale point 7, build only the chosen variant.
 
 ## Playtest (for the human)
 

@@ -280,7 +280,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-293](TASK-293-wrecks-and-squad-casualties.md) | Vehicle-level units: wreck per vehicle, casualty figures per squad, damaged look | 🔴 blocked | TASK-281, TASK-282 (soft: TASK-065) |
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (≤ 16.7 ms) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 |
 | [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-287, TASK-292 |
-| [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295 |
+| [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297 |
+| [TASK-297](TASK-297-area-fire-support.md) | Vehicle-level units: area fire support – salvo on every unit within 100 m (tube) / 150 m (MLRS) of the aimed enemy, own units too | 🔴 blocked | TASK-282, TASK-208 |
 | [TASK-162](TASK-162-airfield-click-through-window.md) | Strike panel covers eastern targets (Lida airfield): count it in the HUD clear zone | 🔵 done | TASK-150 |
 | [TASK-163](TASK-163-defender-deployment-near-objective.md) | Contact battle deployment: defender placed around the objective | 🔵 done | – |
 | [TASK-164](TASK-164-operation-end-conditions.md) | Operation ends at once when one side is annihilated | 🔵 done | – |

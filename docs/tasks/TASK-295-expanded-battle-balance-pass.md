@@ -16,7 +16,9 @@ Expanded battles are as even as today's company battles, and the per-side vs per
 
 - [ ] `tools/simulate.sh 200` with the flag on, `poland,russia` + `russia,poland` (+ mirrors), default battle and `--scenario=contact_battle`, once with per-side and once with per-battle k; tables in Implementation notes.
 - [ ] Target: Poland 40–60 % of decided matches over both runs, draws ≤ 15 % per run, 0 errors.
-- [ ] Keep per-side k unless it misses the band or the mirrors drift > 10 points further from 50 % than per-battle k; then stop and ask the human.
+- [ ] This task decides per-side vs per-battle k (human 2026-12-22: "the simulation decides"), by the GDD criterion: only one variant in the band → it; both → per-side unless its mirrors' P0 share is > 10 points further from 50 % than per-battle's; neither → tuning ladder with each, then again; still neither → the closer to 50 %, reported to the human.
+- [ ] The chosen `k_mode` is set in data; GDD "Expansion" records the decision and the losing variant's numbers; ADR 0046 open point closed.
+- [ ] If a setup sets command points, the draw share with N scaled per platoon (no free orders) is reported; if fire support (TASK-297) has landed, it is on in the runs.
 - [ ] Tuning by composition first (`default_force`, formation companies, TO&E counts as data), never by bending one unit's stats; GDD "Balance" updated with the measured rows.
 
 ## Playtest (for the human)

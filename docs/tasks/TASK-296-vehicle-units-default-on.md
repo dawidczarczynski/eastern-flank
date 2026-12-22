@@ -2,7 +2,7 @@
 
 - **Status**: blocked
 - **Layers**: core, presentation, docs
-- **Depends on**: TASK-290, TASK-294, TASK-295
+- **Depends on**: TASK-290, TASK-294, TASK-295, TASK-297
 - **Sections**: GDD "Units" → "Vehicle-level battle units"; ADR 0046
 - **Model**: sonnet
 - **Topic**: Tactical rules
@@ -18,7 +18,7 @@ Every battle is fought with single vehicles and squads; the company-unit battle 
 - [ ] Company-level combat rolls remain only in auto-resolve; dead battle code and tests removed or rewritten.
 - [ ] Replay fixtures regenerated; `MatchRecord` / `CampaignRecord` version bumped if old records no longer replay (documented).
 - [ ] `tools/readme_screenshot.sh` re-run, `docs/images/gameplay.png` checked.
-- [ ] ADR 0046 status → accepted; GDD "Vehicle-level battle units" marked implemented.
+- [ ] ADR 0046 (accepted 2026-12-22) gets an "Implemented" note; GDD "Vehicle-level battle units" marked implemented.
 
 ## Playtest (for the human)
 
@@ -27,7 +27,7 @@ Every battle is fought with single vehicles and squads; the company-unit battle 
 
 ## Player manual
 
-Rewrite the battle chapters in docs/MANUAL.md (by `game-designer`): companies split into vehicles / squads and platoons, the single-unit stat table, hit chance per shot, damage states, wrecks, multi-select and group orders, command points per platoon, how losses return to the operation.
+Rewrite the battle chapters in docs/MANUAL.md (by `game-designer`): companies split into vehicles / squads and platoons, the single-unit stat table, hit chance per shot, damage states, wrecks, multi-select and group orders, command points per platoon (every order costs, no free follow-ups), area fire support (radius, own units hit too), how losses return to the operation (a squad counts twice its carrier).
 
 ## Out of scope
 
