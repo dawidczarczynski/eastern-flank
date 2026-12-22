@@ -209,7 +209,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-275o](TASK-275o-map-build-cheaper-loops.md) | Real-scale look: Terrain load time (5b/n) – cheaper or tiled long loops of the map build | 🔵 done | TASK-275e |
 | [TASK-275f](TASK-275f-city-building-chunk-plans.md) | Real-scale look: Terrain load time (6/n) – cheaper building chunk plans in cities | 🟢 ready | TASK-275q, TASK-275a (soft: TASK-275n) |
 | [TASK-275g](TASK-275g-vegetation-mask-jobs.md) | Real-scale look: Terrain load time (7/n) – the vegetation mask jobs on the GPU (byte-identical, study per job first) | 🔵 done | TASK-275a, TASK-275e |
-| [TASK-275p](TASK-275p-first-fight-hitch-gpu-masks.md) | Real-scale look: Terrain load time (7b/n) – the ~30 ms first_fight frame with the GPU mask device alive | 🟡 in progress | TASK-275g |
+| [TASK-275p](TASK-275p-first-fight-hitch-gpu-masks.md) | Real-scale look: Terrain load time (7b/n) – the ~30 ms first_fight frame with the GPU mask device alive | 🔵 done | TASK-275g |
 | [TASK-276](TASK-276-terrain-viewer-load-log.md) | Devtools: terrain viewer – live load log on the loading screen (stage log, per-thread jobs, chunk layer progress) | 🔵 done | – |
 | [TASK-277](TASK-277-map-build-yields-frames.md) | Loading screen: the map build yields a frame after each stage (no 30 s window freeze) | 🔵 done | – (soft: TASK-276) |
 | [TASK-272b](TASK-272b-map-bake-ribbons.md) | Real-scale look: Map bake at import (2/3): road / river / rail ribbons, water surfaces, bridges and drape baked – **withdrawn 2026-12-17: bake not worth it (ADR 0044), see TASK-275a** | 💡 idea | TASK-272a (soft: TASK-266, TASK-270) |
@@ -264,7 +264,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-163](TASK-163-defender-deployment-near-objective.md) | Contact battle deployment: defender placed around the objective | 🔵 done | – |
 | [TASK-164](TASK-164-operation-end-conditions.md) | Operation ends at once when one side is annihilated | 🔵 done | – |
 | [TASK-165](TASK-165-objective-rules-readability.md) | Operation objectives: make the scoring rule readable and announce flips | 🔵 done | TASK-164 |
-| [TASK-240](TASK-240-warm-up-battle-effects.md) | Warm up battle effects and map layers behind the loading screen: no blocking shader compile in play (`mid` 51, `first_fight` 8); suite reports compile kinds, gate on blocking ones | 💡 idea | TASK-239 (soft: TASK-233, TASK-231) |
+| [TASK-240](TASK-240-warm-up-battle-effects.md) | Warm up battle effects and map layers behind the loading screen: no blocking shader compile in play (`mid` 51, `first_fight` 8); suite reports compile kinds, gate on blocking ones | 💡 idea | TASK-239 (soft: TASK-233, TASK-231, TASK-275p) |
 | [TASK-242](TASK-242-terrain-mid-view-cost.md) | Terrain cost at `mid`: lake bed under water, coarser far texels so every chunk is baked, cheaper sub-pixel near detail (−0.25 ms terrain row; target lowered) | 🔵 done | TASK-235 |
 | [TASK-168](TASK-168-immersive-battle-names.md) | More immersive battle names (e.g. 'Contact with the enemy 5 km east of Suwałki') | 🔵 done | – |
 | [TASK-133](TASK-133-road-classes.md) | Road classes in the movement rules (reworked 2026-12-04): the road class of the road geometry (TASK-202 polylines) changes the movement cost along the road in the continuous `NavGrid` (TASK-206); per-class staff-map line styles. The importer and the per-class look moved to TASK-202 | 💡 idea | TASK-202, TASK-206 (soft: TASK-208, TASK-209) |

@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: presentation
-- **Depends on**: TASK-239 (soft: TASK-233, TASK-231)
+- **Depends on**: TASK-239 (soft: TASK-233, TASK-231, TASK-275p)
 - **Sections**: ADR 0036, TASK-239 (metrics), TASK-233 (effect pools)
 - **Model**: sonnet
 - **Topic**: Frame budget for a dense battlefield (ADR 0036)
@@ -24,6 +24,7 @@ Measured 2026-12-04 (frame suite baseline at faa6e7d, warm run, RX 580): `mid` 5
 - **Not every compile is a hitch** (to verify on Godot 4.5.1 / D3D12): the suite sums the five `PIPELINE_COMPILATIONS_*` monitors, but in Godot 4.4+ only some kinds block the frame (mainly `DRAW`; `SPECIALIZATION` compiles in the background while the ubershader draws). First step: report the kinds separately in the suite (table + history) and see which of `mid`'s 51 are blocking; the gate is then on the blocking kinds only.
 - **Finding the source** at `mid`: the breakdown method of `tools/perf_profile.gd` – keep one layer hidden on the first approach to the view and see which compiles disappear (likely candidates: water, impostor shadows, shrubs).
 - **Warm-up technique** for map layers: under the loading screen render one frame from each of a few camera poses (e.g. the views of `tools/perf_views.json`, or a ring of poses around the start), or show every layer's material once in a small off-screen viewport.
+- **Evidence from TASK-275p (2026-12-21, RX 580, warm, 20 suite runs):** `first_fight` compiles 8 pipelines in **every** warm run (the D3D12 driver prints "PSO caching is not implemented", so they compile at run time on each launch), and its worst frame falls into two clusters, ~17 ms or ~32–39 ms (8 of 10 runs in the slow cluster, with or without the GPU mask pass). The recorded `first_fight` hitch row came from the fast cluster, so `--compare` flags `first_fight` in most runs of any task: this hitch makes the frame suite's hitch gate unreliable for every task. Acceptance for the effects part: over 5 + 5 warm runs (before / after) the `first_fight` worst frame stays in the fast cluster (< 25 ms) in every run and its compiles drop to 0; then re-record the baseline. Per-run table in TASK-275p's notes.
 - Moved here from TASK-248 (2026-12-04, human): the map-layer compiles at `mid` and the warm compile gate ("a warm run with blocking compiles > 0 fails `--compare`").
 
 ## Decisions so far
