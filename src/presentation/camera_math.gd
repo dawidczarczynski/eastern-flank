@@ -216,6 +216,28 @@ static func clamp_target(target: Vector2, bounds: Rect2, margin: float) -> Vecto
 	)
 
 
+## Smallest pitch at which the camera, `d` from the look-at point at `yaw`, still stands within
+## `reach` of the map rectangle (TASK-227: the backdrop ring ends there; beyond it the camera would
+## look over bare water). Raising the pitch shortens the horizontal offset; 0.0 = no floor needed.
+static func min_pitch_for_position(
+	target: Vector2, yaw: float, d: float, bounds: Rect2, reach: float
+) -> float:
+	var grown := bounds.grow(reach)
+	var dir := Vector2(sin(yaw), cos(yaw))
+	var allowed := INF
+	if dir.x > 1e-6:
+		allowed = minf(allowed, (grown.end.x - target.x) / dir.x)
+	elif dir.x < -1e-6:
+		allowed = minf(allowed, (grown.position.x - target.x) / dir.x)
+	if dir.y > 1e-6:
+		allowed = minf(allowed, (grown.end.y - target.y) / dir.y)
+	elif dir.y < -1e-6:
+		allowed = minf(allowed, (grown.position.y - target.y) / dir.y)
+	if allowed >= d:
+		return 0.0
+	return acos(clampf(maxf(allowed, 0.0) / d, 0.0, 1.0))
+
+
 ## Smallest pitch >= the offset curve at which the camera is at least GROUND_CLEARANCE above
 ## `ground_fn(x, z) -> float`. Raising the pitch moves the camera towards the target, so the ground
 ## is re-sampled until it settles; if it does not settle (steep terrain) the camera goes straight

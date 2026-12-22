@@ -18,6 +18,10 @@ const DEFAULT_DISTANCE := 24.0
 ## the first zoom in, not behind the loading screen).
 const START_DISTANCE := 13.0
 const CLAMP_MARGIN := 2.0
+## How far outside the map rectangle the camera position may be (TASK-227): the playable mesh and
+## the backdrop ring reach EXTENT + BACKDROP_WIDTH, less a 4-unit margin so the ring's far edge
+## stays out of view behind the camera.
+const POSITION_REACH := MapView.EXTENT + MapView.BACKDROP_WIDTH - 4.0
 const KEY_ROTATE_SPEED := 1.2  # rad/s
 const MOUSE_ROTATE_SPEED := 0.005  # rad/px
 ## Impact shake (TASK-075): a decaying offset of the camera node only. Largest offset (world
@@ -423,8 +427,13 @@ func _apply() -> void:
 
 ## Camera offset with the pitch raised where needed so the camera stays above the ground under it.
 func _clear_offset(look_at_point: Vector3) -> Vector3:
+	var floor_pitch := 0.0
+	if _has_bounds:
+		floor_pitch = CameraMath.min_pitch_for_position(
+			_target, _yaw, _distance, _bounds, POSITION_REACH
+		)
 	if not _ground_height.is_valid():
-		return CameraMath.camera_offset(_yaw, _distance, 0.0, _pitch_offset)
+		return CameraMath.camera_offset(_yaw, _distance, floor_pitch, _pitch_offset)
 	var pitch := CameraMath.clear_pitch(
 		_ground_height,
 		_target,
@@ -434,4 +443,4 @@ func _clear_offset(look_at_point: Vector3) -> Vector3:
 		_pitch_offset,
 		CameraMath.clearance(_distance)
 	)
-	return CameraMath.camera_offset_at_pitch(_yaw, _distance, pitch)
+	return CameraMath.camera_offset_at_pitch(_yaw, _distance, maxf(pitch, floor_pitch))
