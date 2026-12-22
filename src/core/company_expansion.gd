@@ -151,7 +151,8 @@ static func company_key(setup: BattleSetup, index: int) -> String:
 
 
 ## Company strength after the battle from `units`, the units it entered with (destroyed ones
-## included): `max(1, round_half_up(s_in × Σ w·hp/max_hp / Σ w))`, 0 when none lives;
+## included): `max(1, round_half_up(s_in × Σ w·hp/element_hp / Σ w))`, 0 when none lives;
+## hp is the vehicle-level unit's HP against its `element_hp` (TASK-283);
 ## w = ExpansionRules.weight_of (squad 2, IFV / APC 1, other 1). No losses -> exactly `s_in`.
 static func strength_back(s_in: int, units: Array[Unit], rules: ExpansionRules = null) -> int:
 	if rules == null:
@@ -161,9 +162,9 @@ static func strength_back(s_in: int, units: Array[Unit], rules: ExpansionRules =
 	var alive := false
 	for unit in units:
 		var weight := rules.weight_of(unit.definition)
-		var hp := clampi(unit.hp, 0, unit.definition.max_hp)
+		var hp := clampi(unit.hp, 0, unit.definition.element_hp)
 		total_weight += weight
-		share += weight * float(hp) / float(unit.definition.max_hp)
+		share += weight * float(hp) / float(unit.definition.element_hp)
 		alive = alive or hp > 0
 	if not alive:
 		return 0

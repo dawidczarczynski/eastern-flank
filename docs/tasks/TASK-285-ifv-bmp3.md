@@ -1,6 +1,6 @@
 # TASK-285: IFV unit: BMP-3 (data, catalog entry, procedural model; later TO&E variant)
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: data, presentation (model), docs (unit catalog)
 - **Depends on**: TASK-283 (soft: TASK-284 – class `ifv` first)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Single-unit stats, TO&E), "Stat derivation rules" → "Single-unit rules" (IFV derivation)

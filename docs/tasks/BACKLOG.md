@@ -269,11 +269,11 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-160](TASK-160-lithuanian-belarusian-flags.md) | Lithuanian and Belarusian factions (identity only) with national flags | 🔵 done | – |
 | [TASK-254](TASK-254-vehicle-level-battle-units.md) | Battle unit = one vehicle or squad (design study, human decision 2026-12-05, replaces TASK-136): company → vehicles / squads expansion, stats, multi-select / group orders, AI, placement clear of trees / water / buildings, 60 FPS with the larger armies; GDD + ADR + follow-up tasks | 🔵 done | – (soft: TASK-208, TASK-209, TASK-210) |
 | [TASK-281](TASK-281-company-expansion-platoons-losses-back.md) | Vehicle-level units (1): company → vehicles / squads expansion by TO&E and cap, platoon data, losses back (hexes, behind a dev flag) | 🔵 done | TASK-254 |
-| [TASK-282](TASK-282-combat-per-weapon-hit-table-damage-states.md) | Vehicle-level units (3): combat per weapon – 2 shots, hit-chance table by margin, 1 HP per hit, damage states | 🔴 blocked | TASK-283 |
-| [TASK-283](TASK-283-single-unit-stats-data.md) | Vehicle-level units (2): single-unit stats in the unit data (element HP, shots, damage effect, footprint) | 🟢 ready | TASK-281 |
-| [TASK-284](TASK-284-ifv-rosomak.md) | Vehicle-level units: IFV KTO Rosomak (data, catalog, model, class `ifv`) | 🔴 blocked | TASK-283 |
-| [TASK-285](TASK-285-ifv-bmp3.md) | Vehicle-level units: IFV BMP-3 (data, catalog, model; later Russian TO&E variant) | 🔴 blocked | TASK-283 (soft: TASK-284) |
-| [TASK-286](TASK-286-apc-btr82a.md) | Vehicle-level units: BTR-82A for the motor rifle company (data, catalog, model) | 🔴 blocked | TASK-283 (soft: TASK-284) |
+| [TASK-282](TASK-282-combat-per-weapon-hit-table-damage-states.md) | Vehicle-level units (3): combat per weapon – 2 shots, hit-chance table by margin, 1 HP per hit, damage states | 🟢 ready | TASK-283 |
+| [TASK-283](TASK-283-single-unit-stats-data.md) | Vehicle-level units (2): single-unit stats in the unit data (element HP, shots, damage effect, footprint) | 🔵 done | TASK-281 |
+| [TASK-284](TASK-284-ifv-rosomak.md) | Vehicle-level units: IFV KTO Rosomak (data, catalog, model, class `ifv`) | 🟢 ready | TASK-283 |
+| [TASK-285](TASK-285-ifv-bmp3.md) | Vehicle-level units: IFV BMP-3 (data, catalog, model; later Russian TO&E variant) | 🟢 ready | TASK-283 (soft: TASK-284) |
+| [TASK-286](TASK-286-apc-btr82a.md) | Vehicle-level units: BTR-82A for the motor rifle company (data, catalog, model) | 🟢 ready | TASK-283 (soft: TASK-284) |
 | [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286 |
 | [TASK-288](TASK-288-command-points-per-platoon.md) | Vehicle-level units: command points per platoon | 🟢 ready | TASK-281 |
 | [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🔴 blocked | TASK-281, TASK-288, TASK-208 |
