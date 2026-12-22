@@ -130,9 +130,10 @@ windows_mirror_dir() {
 	echo "$(wslpath -u "$local_app")/$name"
 }
 
-# Lists the project files the mirror gets (relative, sorted), from the current directory.
+# Lists the project files the mirror gets (relative, sorted), from the current directory. Agent
+# worktrees (.claude/worktrees, whole copies of the project) never go in.
 _mirror_file_list() {
-	find . \( -path ./.git -o -path ./.screenshots -o -path ./.godot/shader_cache \
+	find . \( -path ./.git -o -path ./.claude -o -path ./.screenshots -o -path ./.godot/shader_cache \
 		-o -path ./.godot/editor -o -name __pycache__ -o -name node_modules \) -prune \
 		-o -type f ! -name .test.log ! -name .lint-cache "$@" -print | LC_ALL=C sort
 }
