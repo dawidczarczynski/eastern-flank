@@ -230,6 +230,11 @@ static func _build_map(map_id: StringName, region := Rect2i()) -> HexGrid:
 				func() -> BuildingGeometry:
 					return RegionBuildings.cut(layer, region, WATER_MARGIN_M)
 			)
+			cut.set_ring_source(
+				func() -> MapRing:
+					var margin := WaterTerrainSettings.shipped().ring_margin_units
+					return MapRing.for_cut(layer, region, margin)
+			)
 		return cut
 	var imported := ImportedMap.find(map_id)
 	return imported.to_grid() if imported != null else null

@@ -28,6 +28,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `HexDem` – Real ground height in metres at any point of a HexGrid with real metres per tile (`hex_dem.gd`)
 - `HexGrid` – Map: a set of hex tiles with a terrain type and an elevation. (`hex_grid.gd`)
 - `LineOfSight` – Line of sight of direct fire (TASK-131a, GDD "Combat"). Pure and static. (`line_of_sight.gd`)
+- `MapRing` – The real land and water around an authored map (TASK-226a, ADR 0034, ADR 0035): the theat… (`map_ring.gd`)
 - `MapTiler` – Tiles a map grid into a larger one for the large-map benchmark (TASK-072a): every second… (`map_tiler.gd`)
 - `MapTiles` – Tile helpers of a rectangular hex map: offset (column, row) <-> axial coordinates and for… (`map_tiles.gd`)
 - `MatchRecord` – A whole match as scenario + seed + executed commands (their `to_dict()` form). (`match_record.gd`)

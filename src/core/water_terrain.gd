@@ -114,6 +114,25 @@ static func for_grid(
 	return build(grid, water, metres_per_unit, settings, net_settings)
 
 
+## The terrain of `grid` over the map and its ring (TASK-226a, ADR 0034 / 0035): with a MapRing
+## (`grid.ring()`) the heightfield reads the layer's real DEM past the map and the network is built
+## from the ring's water; without one, `for_grid`. Thread safety: the first `grid.ring()` reads the
+## theatre layer (no lock) – make it on the main thread first, or use `for_ring` on a worker.
+static func for_grid_ring(grid: HexGrid, metres_per_unit: float) -> WaterTerrain:
+	return for_ring(grid, grid.ring() if grid != null else null, metres_per_unit)
+
+
+## `for_grid_ring` with the ring made beforehand on the main thread: reads no layer (a worker may
+## run it). A null ring gives `for_grid`.
+static func for_ring(grid: HexGrid, ring: MapRing, metres_per_unit: float) -> WaterTerrain:
+	var usable := ring != null and ring.water != null and ring.water.problem() == ""
+	if grid == null or not usable or not _has_metres(grid):
+		return for_grid(grid, metres_per_unit)
+	var s := WaterTerrainSettings.shipped()
+	var field := RenderHeightfield.new(grid, metres_per_unit, s, ring.heights)
+	return from_field(field, ring.water, metres_per_unit, vertical_of(grid, metres_per_unit), s)
+
+
 static func build(
 	grid: HexGrid,
 	water: WaterGeometry,

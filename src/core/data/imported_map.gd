@@ -514,6 +514,14 @@ func to_grid() -> HexGrid:
 		func() -> BuildingGeometry:
 			return RegionBuildings.for_imported(map, Scenario.WATER_MARGIN_M)
 	)
+	# The real land and water around the map (TASK-226a) from the same theatre layer, on first ask.
+	# The grid is held weakly (the source lives in the grid: a strong reference would be a cycle).
+	var owner: WeakRef = weakref(grid)
+	grid.set_ring_source(
+		func() -> MapRing:
+			var margin := WaterTerrainSettings.shipped().ring_margin_units
+			return MapRing.for_imported(map, margin, owner.get_ref() as HexGrid)
+	)
 	if not road_rows.is_empty():
 		var roads := _decode(road_rows)
 		for c: Vector2i in roads:

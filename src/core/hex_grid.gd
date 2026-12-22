@@ -35,6 +35,10 @@ var _roads_version := 0
 ## Null = none: the views draw no building.
 var _buildings: BuildingGeometry
 var _buildings_source := Callable()
+## The real land and water around the map (TASK-226a, MapRing), built on first use by a source.
+## Null = none (generated maps): the water model covers the map only.
+var _ring: MapRing
+var _ring_source := Callable()
 
 
 func set_terrain(c: Vector2i, t: Terrain.Type) -> void:
@@ -80,6 +84,27 @@ func set_water(water: WaterGeometry) -> void:
 func set_water_source(source: Callable) -> void:
 	_water = null
 	_water_source = source
+
+
+## The real land and water around the map (MapRing), null without. A source set by
+## `set_ring_source` is called once, on the first ask; it reads the theatre layer, so ask before a
+## worker starts reading the same layer (its chunk caches take no lock).
+func ring() -> MapRing:
+	if _ring == null and _ring_source.is_valid():
+		_ring = _ring_source.call()
+		_ring_source = Callable()
+	return _ring
+
+
+## `source` = Callable() -> MapRing (null when no theatre layer holds the map and its ring).
+func set_ring_source(source: Callable) -> void:
+	_ring = null
+	_ring_source = source
+
+
+## Whether the map may have a ring (without building it).
+func may_have_ring() -> bool:
+	return _ring != null or _ring_source.is_valid()
 
 
 ## The real roads of the map (RoadGeometry, metres in this grid's world frame), null without. A

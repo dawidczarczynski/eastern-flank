@@ -32,8 +32,12 @@ var _sampler := Callable()
 var _bounds := Rect2()
 
 
-## The field of `grid` (whose tiles carry `elevation_m`) with one world unit = `metres_per_unit`.
-func _init(grid: HexGrid, metres_per_unit: float, settings: WaterTerrainSettings = null) -> void:
+## The field of `grid` (whose tiles carry `elevation_m`) with one world unit = `metres_per_unit`;
+## `ring` (off-map axial tile -> metres, MapRing.heights, TASK-226a) continues the DEM past the
+## map with real heights instead of the nearest edge tile.
+func _init(
+	grid: HexGrid, metres_per_unit: float, settings: WaterTerrainSettings = null, ring := {}
+) -> void:
 	var s := settings if settings != null else WaterTerrainSettings.shipped()
 	cell_m = s.cell_m
 	chunk_cells = s.chunk_cells
@@ -41,7 +45,7 @@ func _init(grid: HexGrid, metres_per_unit: float, settings: WaterTerrainSettings
 	_radius = roundi(s.smoothing_m / s.cell_m)
 	_passes = s.smoothing_passes if _radius > 0 else 0
 	if grid != null:
-		_read_dem(grid)
+		_read_dem(grid, ring)
 
 
 ## A field over any DEM: `dem` = Callable(p: Vector2) -> metres, `bounds` the rectangle (metres)
@@ -243,7 +247,7 @@ func _tile(q: int, r: int) -> float:
 	return _dem[row * _size.x + col]
 
 
-func _read_dem(grid: HexGrid) -> void:
+func _read_dem(grid: HexGrid, ring: Dictionary) -> void:
 	var low := Vector2i(1 << 30, 1 << 30)
 	var high := Vector2i(-(1 << 30), -(1 << 30))
 	for c in grid.coords():
@@ -253,6 +257,10 @@ func _read_dem(grid: HexGrid) -> void:
 			high = Vector2i(maxi(high.x, o.x), maxi(high.y, o.y))
 	if low.x > high.x:
 		return
+	for c: Vector2i in ring:
+		var o := MapTiles.axial_to_offset(c)
+		low = Vector2i(mini(low.x, o.x), mini(low.y, o.y))
+		high = Vector2i(maxi(high.x, o.x), maxi(high.y, o.y))
 	_low = low
 	_size = high - low + Vector2i.ONE
 	_dem.resize(_size.x * _size.y)
@@ -268,6 +276,12 @@ func _read_dem(grid: HexGrid) -> void:
 			var o := MapTiles.axial_to_offset(c) - low
 			_dem[o.y * _size.x + o.x] = grid.elevation_m(c)
 			known[o.y * _size.x + o.x] = 1
+	for c: Vector2i in ring:
+		if grid.has_tile(c):
+			continue
+		var o := MapTiles.axial_to_offset(c) - low
+		_dem[o.y * _size.x + o.x] = ring[c]
+		known[o.y * _size.x + o.x] = 1
 	# A missing tile (a ragged grid) takes the nearest known tile of its row, else the row above.
 	for row in _size.y:
 		for col in _size.x:

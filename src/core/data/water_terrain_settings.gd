@@ -54,6 +54,10 @@ static var _shipped: WaterTerrainSettings
 @export var bed_min_steps := 2.0
 ## Side of a cell of the reach segment index, metres.
 @export var index_cell_m := 100.0
+## The water model of an authored map covers the map and this many world units around it
+## (TASK-226a, MapRing): the view's whole ring – the off-map margin of the playable mesh
+## (MapView.EXTENT 6) and the backdrop ring (MapView.BACKDROP_WIDTH 14) – plus one unit.
+@export var ring_margin_units := 21.0
 
 
 static func shipped() -> WaterTerrainSettings:
@@ -83,6 +87,7 @@ func problem() -> String:
 			"lattice numbers must be positive"
 		],
 		[smoothing_m >= 0.0 and smoothing_passes >= 0, "smoothing must not be negative"],
+		[ring_margin_units >= 0.0, "ring_margin_units must not be negative"],
 		[
 			(
 				carve_full_steps >= 0.0

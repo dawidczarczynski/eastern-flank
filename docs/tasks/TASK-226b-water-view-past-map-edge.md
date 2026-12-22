@@ -1,6 +1,6 @@
 # TASK-226b: Water past the map edge (2/2, view): off-map river and lake surfaces and banks over the ring
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`WaterSurfaces`, `WaterField`, `WaterBankLook`, `RingSurface`, `MapView`) – presentation-engineer
 - **Depends on**: TASK-226a
 - **Sections**: ADR 0034 (water network), ADR 0035 (continuous map edge); ARCHITECTURE "The `true` ring"; TASK-204 "Implementation notes" (water); docs/GPU_SCATTER_PATTERNS.md not needed
@@ -30,6 +30,8 @@ A river that crosses the map border keeps flowing past it and an off-map lake is
 
 ## Acceptance criteria (testable)
 
+- [ ] (From TASK-226a, [NIGHT DECISION] 2026-12-22) Load time: `WaterTerrain.for_grid_ring` costs ≈ 2 s more than `for_grid` on Suwałki (TASK-226a only allowed +0.3 s). Build it on a worker behind the loading screen, or make the lake pull in the ring coarser or the margin smaller, so that battle load time grows by ≤ 0.3 s, measured with the load stage timings. Call `grid.ring()` on the main thread before any worker reads the theatre layer, because its caches take no lock.
+- [ ] (From TASK-226a) The ring ground reads `WaterTerrain` off the map, so off-map water does not float above it. `TheatreMargin` / `RingSurface.corners` delegate to `MapRing`, so the drawn ring and the water use one DEM.
 - [ ] Every river of the layer that crosses the playable rect continues as a water surface over the whole ring (14 units); polygon continuous across the border and width ratio across it ≤ 1.1 (test on a shipped Suwałki cut with a river at the edge).
 - [ ] Off-map lakes of the layer are water surfaces at the layer's lake level with the shoreline cut from the ring height (test: lake level ≥ ring height inside the polygon edge, bed below level).
 - [ ] The ring ground is shaped by the off-map water like the map (banks, no water on bank slopes – TASK-223e playtest 2 rules): `RingSurface` and `WaterTerrain` heights agree at the border, |Δh| ≤ 0.01 (test along the border incl. a river crossing).
