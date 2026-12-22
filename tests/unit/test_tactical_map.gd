@@ -193,6 +193,14 @@ func test_strip_with_a_hand_made_link() -> void:
 	assert_true(map.road_at(map.hex_centre(b)), "road at b")
 	assert_true(map.road_at((map.hex_centre(a) + map.hex_centre(b)) * 0.5), "road at the edge")
 	assert_false(map.road_at(_strip_point(map, a, 2, 0.5, 0.0)), "no road towards direction 2")
+	# link_strips (TASK-206): one strip per link bit, centre to edge midpoint, road half width.
+	var strips := map.link_strips(true)
+	assert_eq(strips.size(), 2, "two link bits")
+	var mid := (map.hex_centre(a) + map.hex_centre(b)) * 0.5
+	assert_eq(strips[0][0], map.hex_centre(a), "strip of a starts at its centre")
+	assert_true((strips[0][1] as Vector2).distance_to(mid) < 1e-3, "and ends at the edge")
+	assert_eq(strips[0][2], Terrain.features().road_half_width_m, "road half width")
+	assert_true(map.link_strips(false).is_empty(), "no rivers")
 
 
 func test_every_query_is_defined_off_the_map() -> void:
