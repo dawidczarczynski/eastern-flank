@@ -370,6 +370,112 @@ func test_a_10_km_jump_fills_lod1_within_1_km_within_2_s() -> void:
 	_view.finish_chunks(_town)
 
 
+## TASK-275f: the LOD1 and silhouette plans are the same whatever plans first and wherever: cold
+## caches each run, the jobs in order on the main thread, in reverse order (silhouettes first) on
+## one worker thread, and spread over 4 worker threads (the planners touch no node, scene tree or
+## RenderingServer).
+func test_plans_are_the_same_in_any_order_and_on_any_thread() -> void:
+	var bset := _field.buildings()
+	var tile := _tile_with(1, 40, 120)
+	var far := bset.tile_at(bset.tile_rect(tile, 1).get_center(), 2)
+	var jobs: Array[Vector4i] = []
+	var count := _field.meshes().parts_of(tile, 1)
+	for part in count:
+		jobs.append(Vector4i(1, part, count, 0))
+	jobs.append(Vector4i(2, 0, _field.meshes().parts_of(far, 2), 0))
+	var tiles := {1: tile, 2: far}
+	var expected := _plan_hashes(jobs, tiles, range(jobs.size()), 0)
+	var reverse := range(jobs.size())
+	reverse.reverse()
+	assert_eq(_plan_hashes(jobs, tiles, reverse, 1), expected, "reverse, one worker")
+	assert_eq(_plan_hashes(jobs, tiles, range(jobs.size()), 4), expected, "4 workers")
+	assert_true(expected.size() >= 2 and not expected[0].is_empty())
+
+
+## TASK-275f: a fit memo shared by a part's buildings gives every building the fit of its own memo,
+## and the shared style colours give the LOD1 colours and the silhouette's flat ones
+## (BuildingStyle.vertex_colours' flat_only) whichever is asked first.
+func test_shared_fit_memos_and_style_colours_change_nothing() -> void:
+	var bset := _field.buildings()
+	var ground := _field.ground()
+	var indices := bset.in_tile(_tile_with(1, 40, 120), 1)
+	var own := _fresh_ground()
+	var shared := _fresh_ground()
+	var memo := {}
+	for i in indices:
+		assert_eq(shared.fit(i, memo), own.fit(i), "fit of %d" % i)
+	assert_true(memo.size() > indices.size(), "%d shared vertices" % memo.size())
+	var meshes := BuildingMeshes.new(bset, ground)
+	for k in indices.size():
+		var i := indices[k]
+		var flat_roof := bset.mean_m[i] >= bset.top_m[i] - 0.01
+		var flat := meshes._style_colours(i, flat_roof, true)
+		var layered := meshes._style_colours(i, flat_roof, false)
+		var first_flat := k % 2 == 0
+		var a := meshes._colours(i, first_flat)
+		var b := meshes._colours(i, not first_flat)
+		var got_flat: Dictionary = a if first_flat else b
+		var got: Dictionary = b if first_flat else a
+		assert_eq([got_flat["wall"], got_flat["roof"]], [flat[0], flat[1]], "flat %d" % i)
+		assert_eq([got["wall"], got["roof"]], [layered[0], layered[1]], "layered %d" % i)
+
+
+## A LOD `lod` tile of the cut with `low`..`high` buildings, nearest to the town.
+func _tile_with(lod: int, low: int, high: int) -> Vector2i:
+	var bset := _field.buildings()
+	var best := Vector2i.ZERO
+	var best_d := INF
+	for tile: Vector2i in bset.index[lod]:
+		var n := bset.in_tile(tile, lod).size()
+		var d := bset.tile_rect(tile, lod).get_center().distance_to(_town)
+		if n >= low and n <= high and d < best_d:
+			best = tile
+			best_d = d
+	return best
+
+
+## A BuildingGround of the field's set and surfaces with nothing cached.
+func _fresh_ground() -> BuildingGround:
+	var ground := _field.ground()
+	return BuildingGround.new(
+		_field.buildings(), ground._near, ground._lattice_ground, ground._origin
+	)
+
+
+## md5 of each plan of `jobs` (lod, part, count; tiles[lod] the tile) planned cold in `order`: on
+## the main thread (`workers` 0), or on `workers` worker threads.
+func _plan_hashes(jobs: Array[Vector4i], tiles: Dictionary, order: Array, workers: int) -> Array:
+	var meshes := BuildingMeshes.new(_field.buildings(), _fresh_ground())
+	var hashes: Array = []
+	hashes.resize(jobs.size())
+	var lock := Mutex.new()
+	var plan := func(k: int) -> void:
+		var job: Vector4i = jobs[order[k]]
+		var tile: Vector2i = tiles[job.x]
+		var result: Dictionary = (
+			meshes.plan_far(tile, job.y, job.z)
+			if job.x == 2
+			else meshes.plan_tile(tile, job.x, job.y, job.z)
+		)
+		var md5 := var_to_bytes(result).hex_encode().md5_text()
+		lock.lock()
+		hashes[order[k]] = md5
+		lock.unlock()
+	if workers == 0:
+		for k in jobs.size():
+			plan.call(k)
+	elif workers == 1:
+		var serial := func() -> void:
+			for k in jobs.size():
+				plan.call(k)
+		WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(serial))
+	else:
+		WorkerThreadPool.wait_for_group_task_completion(
+			WorkerThreadPool.add_group_task(plan, jobs.size(), workers)
+		)
+	return hashes
+
+
 ## The base is the highest drawn near ground under the footprint, the skirt reaches below the
 ## lowest drawn and lattice ground (village and town).
 func test_buildings_neither_float_nor_sink() -> void:

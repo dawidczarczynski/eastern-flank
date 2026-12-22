@@ -75,11 +75,17 @@ var _style := BuildingStyleData.shipped()
 var _type_names := _canonical(BuildingTags.shipped().types)
 var _material_names := _canonical(BuildingTags.shipped().materials)
 var _roof_material_names := _canonical(BuildingTags.shipped().roof_materials)
+## Per building: its style colours (_style_pair) at 2 i, 2 i + 1, once _pairs_known[i] is 1.
+var _pairs := PackedColorArray()
+var _pairs_known := PackedByteArray()
+var _pairs_lock := Mutex.new()
 
 
 func _init(buildings: BuildingSet, fit: BuildingGround) -> void:
 	bset = buildings
 	ground = fit
+	_pairs.resize(2 * bset.count())
+	_pairs_known.resize(bset.count())
 
 
 func cache_size(lod: int) -> int:
@@ -110,8 +116,10 @@ func plan_tile(tile: Vector2i, lod: int, part: int, count: int) -> Dictionary:
 	var indices := part_of(bset.in_tile(tile, lod), part, count)
 	var corner := bset.tile_rect(tile, lod).position
 	var merged := Arrays.new()
+	# The part's neighbouring buildings share near vertices: one height memo for their fits.
+	var memo := {}
 	for i in indices:
-		merged.add(mesh_of(i, lod, corner))
+		merged.add(mesh_of(i, lod, corner, memo))
 	var result := {"arrays": merged.to_mesh_arrays(), "buildings": indices.size()}
 	if lod == 0:
 		result["patch"] = ground.patch_of(indices)
@@ -129,13 +137,14 @@ func plan_far(tile: Vector2i, part: int, count: int) -> Dictionary:
 
 
 ## The LOD0 / LOD1 arrays of building `i` relative to `corner` (cached per building id; a building
-## is always in the same tile, so the cached arrays are its tile's).
-func mesh_of(i: int, lod: int, corner: Vector2) -> Dictionary:
+## is always in the same tile, so the cached arrays are its tile's); `memo` the near vertex heights
+## shared with the caller's other fits (BuildingGround.fit).
+func mesh_of(i: int, lod: int, corner: Vector2, memo: Dictionary = {}) -> Dictionary:
 	var id := bset.geometry.ids[i]
 	var cached: Variant = _caches[lod].take(id)
 	if cached != null:
 		return cached
-	var fit := ground.fit(i)
+	var fit := ground.fit(i, memo)
 	var u := bset.units_per_m
 	var skirt_m := (fit.x - fit.y) / u
 	var mass := BuildingMass.build(bset.geometry, i, _defaults, lod, skirt_m)
@@ -234,8 +243,14 @@ func _colours(i: int, flat_only := false) -> Dictionary:
 	var id := bset.geometry.ids[i]
 	var flat_roof := bset.mean_m[i] >= bset.top_m[i] - 0.01
 	if _style != null:
-		var pair := _style_colours(i, flat_roof, flat_only)
-		return {"wall": pair[0], "roof": pair[1]}
+		var pair := _style_pair(i, flat_roof)
+		var wall := pair[0]
+		var roof := pair[1]
+		if flat_only:
+			# BuildingStyle.vertex_colours' flat_only: the same RGB, alpha left at 1 (NO_LAYER).
+			wall.a = 1.0
+			roof.a = 1.0
+		return {"wall": wall, "roof": roof}
 	var roof_material := BuildingTags.name_in(
 		BuildingTags.shipped().roof_materials, int(bset.geometry.roof_materials[i])
 	)
@@ -246,6 +261,27 @@ func _colours(i: int, flat_only := false) -> Dictionary:
 			_palette.roof(id, bset.geometry.roof_colours[i], roof_material, flat_roof)
 		),
 	}
+
+
+## The [wall, roof] style colours of building `i` (layer alphas), resolved once per building and
+## shared by its LOD1, LOD0 and silhouette plans (TASK-275f). Thread-safe.
+func _style_pair(i: int, flat_roof: bool) -> PackedColorArray:
+	_pairs_lock.lock()
+	var known := _pairs_known[i] == 1
+	var pair := PackedColorArray()
+	if known:
+		pair.append(_pairs[2 * i])
+		pair.append(_pairs[2 * i + 1])
+	_pairs_lock.unlock()
+	if known:
+		return pair
+	pair = _style_colours(i, flat_roof, false)
+	_pairs_lock.lock()
+	_pairs[2 * i] = pair[0]
+	_pairs[2 * i + 1] = pair[1]
+	_pairs_known[i] = 1
+	_pairs_lock.unlock()
+	return pair
 
 
 ## [wall, roof] vertex colours of building `i` from BuildingStyle (canonical tag names from tables

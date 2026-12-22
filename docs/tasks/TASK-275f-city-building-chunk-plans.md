@@ -1,6 +1,6 @@
 # TASK-275f: Terrain load time (6/n) – cheaper building chunk plans in cities
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: presentation (`BuildingMeshes` plan_tile / plan_far / mesh_of / silhouette_of, `BuildingField` layers `buildings` / `buildings_far`, `BuildingMass`, `BuildingMask`, `BuildingFacadeLayout`, `BuildingExtras`)
 - **Depends on**: TASK-275q (a cheaper exact `ground_height`; ~82 % of the ground fit is that query, see the 2026-12-21 notes), TASK-275a (done); soft: TASK-275n (done; its numbers are the base)
 - **Sections**: ARCHITECTURE "Chunked world"; Implementation notes of TASK-195a, TASK-275a, TASK-275e (table with the `buildings` stage), TASK-275n (ring fill); ADR 0044 appendix (the LOD1 spike)
@@ -70,6 +70,108 @@ Not run: nothing the battle scene draws changes (the output is bit-identical), s
 - Road, terrain and vegetation plans (TASK-275i, 275g, 275o).
 
 ## Implementation notes
+
+### 2026-12-22: re-opened after TASK-275q – three bit-identical savings, the load gate still missed (-18.6 % of -50 %); human decision needed
+
+**Result.** Vilnius summed `plan buildings` + `plan buildings_far` **32 532 -> 26 482 ms (-18.6 %)**
+against a gate of <= 16 266 ms (-50 %); 6.05 s of the bound's 18.94 s (**32 %**, gate: >= 70 %). Every
+plan, mask tile and colour is bit-identical (hashes below); 47:45, the town and Vilnius are faster
+in plan time, ring fill and "scene built". The gate is missed, so the status stays `in progress`.
+
+**Why the gate is out of reach.** Bound A (every stage but the ground fit skipped, the switch of the
+2026-12-21 notes, re-run today) leaves **13 593 ms**: the fit alone is ~12.3 s of the 16.3 s budget
+(+ ~1.3 s of far lattice heights), so meeting the gate needs the other 18.9 s of LOD1 mass / arrays /
+colours / mask / silhouette work cut by **~86 %** with the fit untouched. The fit itself has a hard
+floor in this layer: 535 k `raw_height` calls at ~20 us (headless), 472 k of them distinct over the
+whole cut, so even a perfect cut-wide cache and no memo overhead leave ~78 % of it (TASK-275q made
+`raw_height` 33 -> 20 us; the fit is still 14.4 s headless at Vilnius). `BuildingMass.build` (LOD1,
+7.6 s headless) is already hand-inlined geometry code; a bit-identical -86 % of it in GDScript is
+not plausible. Options below.
+
+**Measurement setup.** `SCREENSHOT_ROAD_RING=70000 tools/load_time.sh --runs=3` (all three hexes;
+bound A: Vilnius only) on the Windows Godot (RX 580, i5-2500K), camera still, nothing else on the
+CPU; the mirror copies of the changed files were `cmp`-checked against the working tree after each
+batch (`MIRROR_OK`). Logs: `.screenshots/load_time/275f_{base2,bound_a2,after,after_4745b}` (+ `.txt`).
+
+**Base re-measured (HEAD 16b96af, median of 3)** and **after (median of 3)**:
+
+| hex | plan sum base (runs) | **base** | plan sum after (runs) | **after** | change | ring fill base -> after ms | scene built base -> after s |
+|---|---|---|---|---|---|---|---|
+| 47:45 | 7 882 / 7 905 / 7 795 | **7 882** | 6 829 / 6 826 / 6 861 (¹) | **6 829** | -13.4 % | 9 613 -> 9 012 | 23.65 -> 23.30 (¹) |
+| town | 4 731 / 4 738 / 4 736 | **4 736** | 4 241 / 4 242 / 4 252 | **4 242** | -10.4 % | 7 509 -> 7 214 | 16.90 -> 16.84 |
+| Vilnius 64:17 | 32 532 / 32 342 / 32 607 | **32 532** | 26 495 / 26 282 / 26 482 | **26 482** | **-18.6 %** | 20 552 -> 17 658 | 37.22 -> 36.16 |
+
+LOD1 / far at Vilnius: 28 498 / 4 034 -> 22 496 / 3 963 ms. (¹) A second batch of 3 at 47:45; the
+first one (6 875 / 7 267 / 6 927 ms, scene built 23.74 / 26.33 / 23.69 s, ring fill 9 302 ms) had one
+disturbed run (26.3 s) and a median 0.09 s above the base, inside the run-to-run spread; the
+repeat is 23.26-23.38 s, all below the base.
+
+**Bound A at Vilnius (throwaway switch, `.screenshots/275f/bound_a_*.gd`, not committed; restored,
+git clean):** 13 595 / 13 561 / 13 593 -> **13 593 ms** (saving 18.94 s, 58 % of the base: the stop
+rule's 25 % line is not hit), ring fill 13 554 ms, scene built 34.95 s. Gate limit 16 266 ms: reachable
+at the bound only with ~86 % of everything but the fit removed (see above).
+
+**Per-stage profile today (headless Linux, serial, cold, `.screenshots/prof_buildings.gd`; Vilnius
+138 LOD1 tiles / 27 615 buildings):**
+
+| stage | base ms | after ms |
+|---|---|---|
+| fit (`BuildingGround.fit`) | 14 434 (TASK-275q: was 22 148) | part memo, see below |
+| mass (`BuildingMass.build`, LOD1) | 7 564 | unchanged |
+| add_surface / colours / vertex data / merge | 1 809 / 1 051 / 391 / 264 | colours shared with the silhouettes |
+| LOD1 plan parts (all of the above) | 26 076 | 25 081 |
+| mask FAR raster (`assemble` -> `ensure_buildings`, cold) | 13 261 (assemble) | 6 607 (assemble) |
+| far plan parts (silhouettes) | 3 072 | 2 217 |
+| **total** | **42 459** | **33 955 (-20 %)** |
+
+Mask alone (`.screenshots/275f/mask_hash.gd`, every FAR tile any LOD1 building touches + NEAR tiles
+of the first 12 LOD1 tiles): Vilnius FAR 1 215 tiles 12 961 -> 6 710 ms, NEAR 112 tiles 3 509 -> 1 468
+ms; 47:45 FAR 777 tiles 4 957 -> 3 084 ms, NEAR 116 tiles 3 152 -> 2 351 ms. 47:45 plans: LOD1
+9 001 + 2 898 ms, far 990 + 20 ms after.
+
+**What changed (presentation only):**
+- `BuildingMask._polygon_rows`: each edge is tested only on the rows its capsule can reach (its z
+  span + reach + ROW_SLACK_M = 1 cm, a superset: the exact tests decide as before) instead of every
+  edge on every row of the footprint; the crossings are gathered per row and sorted as before.
+  `raster` merges each row's spans (grown by the dilation, clipped, sorted by one packed key) before
+  painting, instead of painting every edge's span (x3 rows at FAR): the paint is an OR, so the union
+  paints the same bits. Biggest share of the saving (the FAR mask is half of the old `assemble`).
+- `BuildingMeshes`: the style colours of a building are resolved once (`_style_pair`, under a mutex)
+  and shared by its LOD1, LOD0 and silhouette plans; the silhouette's flat colours are the same RGB
+  with alpha 1, exactly what `BuildingStyle.vertex_colours(..., flat_only)` returned.
+- `BuildingGround.fit(i, memo)` / `BuildingMeshes.mesh_of(..., memo)`: one near-vertex height memo
+  for the buildings of a plan part (lock-free: the memo is the job's own; a vertex height does not
+  depend on who asks). Its share is within run noise (headless LOD1 plan parts 26 076 -> 26 110 ms
+  with the memo alone); kept because the game numbers above were measured with it. A cut-wide shared
+  cache would save at most ~12 % of the `raw_height` calls (472 k of 535 k distinct) for a lock on
+  every lookup and ~50 MB; not done.
+- No change to tiles, parts, cache sizes, ring order or what is drawn.
+
+**Bit-identity / determinism:**
+- Per-tile md5 of every LOD1 / far plan (parts + assembled mesh arrays) equals the 2026-12-21
+  reference `.screenshots/275f/base_{47_45,64_17}.lod{1,2}` at 47:45 and Vilnius (138 + 35 and
+  111 + 34 tiles), before and after the change. How: `PROF_HEX=64:17 PROF_HASH_OUT=<f> godot
+  --headless -s .screenshots/prof_buildings.gd`, then `cmp <f>.lod1 .screenshots/275f/base_64_17.lod1`.
+- Per-tile md5 of every mask tile (FAR: all 1 215 / 777, NEAR: 112 / 116) equals the reference taken
+  before the change, `.screenshots/275f/mask_base_{47_45,64_17}.txt` (`PROF_MASK_OUT=<f>
+  godot --headless -s .screenshots/275f/mask_hash.gd`, then `cmp`).
+- Tests: `test_building_mask.gd::test_the_raster_equals_the_every_edge_every_row_reference` (the old
+  algorithm kept in the test as the reference; synthetic shapes incl. a courtyard, near-horizontal
+  edges, a 40-gon, buildings across tile borders and points, plus two village tiles, both levels; a
+  mutation of ROW_SLACK_M to -0.6 m fails it);
+  `test_building_field.gd::test_plans_are_the_same_in_any_order_and_on_any_thread` (LOD1 parts + a
+  far part, cold, in order on the main thread = reverse order on one worker thread = 4 worker
+  threads); `test_building_field.gd::test_shared_fit_memos_and_style_colours_change_nothing`.
+- Nothing drawn changes, so no frame suite and no README shot (the plan / mask hashes are equal).
+
+**Options for the human** (the gate cannot be met in this task's layers):
+1. Accept the -18.6 % (6 s less worker time at Vilnius, ring fill -2.9 s) and close the task with a
+   relaxed gate.
+2. Further cuts of the fit belong in core (`raw_height` -> `WaterTerrain.drawn_height_at`, still
+   ~20 us a vertex after TASK-275q: ~10 s of the 26.5 s); a core task (gameplay-engineer) for a
+   cheaper drawn height or a batched per-block query would be the only way to a -50 % here.
+3. Keep the task open for a LOD1 mass rewrite (`BuildingMass.build`, 7.6 s headless): a large
+   bit-identical refactor for at most ~-3 s in the game.
 
 ### 2026-12-21: stopped at the measurement gate – the load gate is out of reach even at the upper bound; nothing implemented
 
@@ -165,3 +267,14 @@ arrays) of every LOD1 / far tile, `.screenshots/275f/base_{47_45,64_17}.lod{1,2}
 `PROF_HASH_OUT` of the profile script) – the bit-identity reference of the real tiles.
 
 **Not done**: no planner change, no test, no frame suite (nothing drawn changes), no README shot.
+
+### Closed 2026-12-22: the human's decision – -18.6 % accepted, the rest goes to core (TASK-278)
+
+- **Decision (human, 2026-12-22):** the -50 % gate (and the >= 70 %-of-bound clause) is waived;
+  TASK-275f closes at Vilnius 32 532 -> 26 482 ms (-18.6 %), 47:45 -13 %, town -10 %, ring fill
+  Vilnius 20.6 -> 17.7 s, bit-identical. The remaining limit is the exact ground fit (~12 s, core
+  `raw_height` ~20 us a vertex) – that work is TASK-278 (core, a cheaper or batched exact
+  `raw_height`, also for the road drape).
+- Review (reviewer agent): no bit-identity, thread-safety or convention problem. Fixed after it: the
+  doc comment of `test_buildings_neither_float_nor_sink` moved back onto it; a guard test that every
+  `BuildingMask.TILE_CELLS` entry fits the span merge key (`MERGE_SHIFT` bits).

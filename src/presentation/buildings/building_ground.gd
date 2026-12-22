@@ -97,8 +97,10 @@ static func _global(param: StringName, type_id: int, value: Variant) -> void:
 
 ## (base, bottom) of building `i` in world units: the highest drawn ground under its footprint and
 ## the lowest drawn or lattice ground under it (and under its plate) less SKIRT_BELOW_M. Cached per
-## building; thread-safe.
-func fit(i: int) -> Vector2:
+## building; thread-safe. `memo` (Vector2i -> float) keeps the near vertex heights across the fits
+## of one caller (a tile part's neighbouring buildings share vertices, TASK-275f); a vertex height
+## does not depend on who asks, so the fit is the same with or without it.
+func fit(i: int, memo: Dictionary = {}) -> Vector2:
 	_fits_lock.lock()
 	var known: Variant = _fits.get(i)
 	_fits_lock.unlock()
@@ -107,7 +109,6 @@ func fit(i: int) -> Vector2:
 	var u := _set.units_per_m
 	var high := -INF
 	var low := INF
-	var memo := {}
 	for p in _set.footprint_points(i):
 		var x := p.x * u
 		var z := p.y * u

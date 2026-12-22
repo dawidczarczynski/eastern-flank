@@ -48,6 +48,12 @@ const WINDOW_TILES: Array[int] = [4, 12]
 const DILATE: Array[int] = [0, 1]
 ## Bytes a texel row of a window texture.
 const WIDTH := 256
+## Span sort key of `_merge_spans`: start << MERGE_SHIFT | end (a tile's cells stay below 1 << it:
+## every TILE_CELLS entry must be <= 1 << MERGE_SHIFT, checked in test_building_mask.gd).
+const MERGE_SHIFT := 10
+const MERGE_MASK := (1 << MERGE_SHIFT) - 1
+## Metres the rows an edge is tested on reach past its capsule (`_polygon_rows`).
+const ROW_SLACK_M := 0.01
 const INCLUDE := "res://assets/shaders/building_mask.gdshaderinc"
 ## Global uniform names.
 const MAPS: Array[StringName] = [&"building_mask_near", &"building_mask_far"]
@@ -344,20 +350,57 @@ func raster(level: int, tile: Vector2i) -> PackedByteArray:
 	var row_bytes := n / 8
 	bytes.resize(row_bytes * n)
 	var any := false
+	# Each row's spans grown by the dilation, clipped to the tile and merged (TASK-275f: the
+	# footprints' edges give many overlapping spans a row; painting is an OR, so the union paints
+	# the same bits).
+	var merged: Array[PackedInt32Array] = []
+	merged.resize(rows.size())
+	for r in rows.size():
+		merged[r] = _merge_spans(rows[r], apron, n)
 	for j in n:
 		var offset := j * row_bytes
 		for dj in range(-apron, apron + 1):
-			var spans := rows[j + dj + apron]
+			var spans := merged[j + dj + apron]
 			for k in range(0, spans.size(), 2):
-				var a := clampi(spans[k] - apron, 0, n - 1)
-				var b := clampi(spans[k + 1] + apron, 0, n - 1)
-				if spans[k + 1] + apron < 0 or spans[k] - apron > n - 1:
-					continue
-				_paint(bytes, offset, a, b)
+				_paint(bytes, offset, spans[k], spans[k + 1])
 				any = true
 	if not any:
 		return PackedByteArray()
 	return bytes
+
+
+## The union of the cell intervals `spans` (pairs a, b) each grown by `apron` cells and clipped to
+## [0, n - 1] (an interval wholly outside dropped), as sorted disjoint pairs.
+static func _merge_spans(spans: PackedInt32Array, apron: int, n: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if spans.is_empty():
+		return out
+	# One key a span: clipped start << MERGE_SHIFT | clipped end, sorted natively.
+	var keys := PackedInt32Array()
+	for k in range(0, spans.size(), 2):
+		if spans[k + 1] + apron < 0 or spans[k] - apron > n - 1:
+			continue
+		var a := clampi(spans[k] - apron, 0, n - 1)
+		var b := clampi(spans[k + 1] + apron, 0, n - 1)
+		keys.append(a << MERGE_SHIFT | b)
+	if keys.is_empty():
+		return out
+	keys.sort()
+	var lo := keys[0] >> MERGE_SHIFT
+	var hi := keys[0] & MERGE_MASK
+	for k in range(1, keys.size()):
+		var a := keys[k] >> MERGE_SHIFT
+		var b := keys[k] & MERGE_MASK
+		if a > hi + 1:
+			out.append(lo)
+			out.append(hi)
+			lo = a
+			hi = b
+		elif b > hi:
+			hi = b
+	out.append(lo)
+	out.append(hi)
+	return out
 
 
 ## Cell interval of centres x0 + (i + 0.5) * cell within [lo, hi] (tile-local metres) appended to
@@ -421,20 +464,35 @@ static func _polygon_rows(
 			bottom = maxf(bottom, a.y)
 	var j0 := maxi(ceili((top - reach) / cell - 0.5), lo_cell)
 	var j1 := mini(floori((bottom + reach) / cell - 0.5), hi_cell)
+	if j1 < j0:
+		return
 	var edges := ax.size()
 	var r2 := reach * reach
-	var xs := PackedFloat32Array()
-	for j in range(j0, j1 + 1):
-		var zc := (j + 0.5) * cell
-		var spans := rows[j - lo_cell]
-		xs.clear()
-		for e in edges:
-			var x_a := ax[e]
-			var z_a := az[e]
-			var x_b := bx[e]
-			var z_b := bz[e]
+	# Per row of [j0, j1]: the even-odd crossings of the rings (TASK-275f: edge by edge, each over
+	# the rows its capsule can reach, not every edge on every row).
+	var crossings: Array[PackedFloat32Array] = []
+	crossings.resize(j1 - j0 + 1)
+	for k in crossings.size():
+		crossings[k] = PackedFloat32Array()
+	for e in edges:
+		var x_a := ax[e]
+		var z_a := az[e]
+		var x_b := bx[e]
+		var z_b := bz[e]
+		var dx := x_b - x_a
+		var dzz := z_b - z_a
+		var l2 := dx * dx + dzz * dzz
+		var band := reach * sqrt(l2)
+		# The rows the edge's capsule can reach, grown by ROW_SLACK_M (a superset: a row beyond it
+		# misses the capsule by more than any rounding); the exact tests below decide, as they
+		# did on every row.
+		var e0 := maxi(ceili((minf(z_a, z_b) - reach - ROW_SLACK_M) / cell - 0.5), j0)
+		var e1 := mini(floori((maxf(z_a, z_b) + reach + ROW_SLACK_M) / cell - 0.5), j1)
+		for j in range(e0, e1 + 1):
+			var zc := (j + 0.5) * cell
 			# The interior: even-odd crossings of the row.
 			if (z_a <= zc) != (z_b <= zc):
+				var xs := crossings[j - j0]
 				xs.append(x_a + (zc - z_a) * (x_b - x_a) / (z_b - z_a))
 			# The capsule: discs at both ends and the slab along the edge (one convex piece, so
 			# the union of the three pieces' intervals is their hull).
@@ -450,9 +508,6 @@ static func _polygon_rows(
 				var h := sqrt(r2 - dz * dz)
 				lo = minf(lo, x_b - h)
 				hi = maxf(hi, x_b + h)
-			var dx := x_b - x_a
-			var dzz := z_b - z_a
-			var l2 := dx * dx + dzz * dzz
 			if l2 > 0.0:
 				var s_lo := -INF
 				var s_hi := INF
@@ -467,7 +522,6 @@ static func _polygon_rows(
 					s_lo = INF
 				# |dx (zc - z_a) - dzz (x - x_a)| <= reach * |d|
 				var cross := dx * (zc - z_a)
-				var band := reach * sqrt(l2)
 				if dzz != 0.0:
 					var u0 := x_a + (cross - band) / dzz
 					var u1 := x_a + (cross + band) / dzz
@@ -479,11 +533,13 @@ static func _polygon_rows(
 					lo = minf(lo, s_lo)
 					hi = maxf(hi, s_hi)
 			if lo <= hi:
-				_push(spans, lo, hi, cell, lo_cell, hi_cell)
+				_push(rows[j - lo_cell], lo, hi, cell, lo_cell, hi_cell)
+	for j in range(j0, j1 + 1):
+		var xs := crossings[j - j0]
 		if xs.size() >= 2:
 			xs.sort()
 			for k in range(0, xs.size() - 1, 2):
-				_push(spans, xs[k], xs[k + 1], cell, lo_cell, hi_cell)
+				_push(rows[j - lo_cell], xs[k], xs[k + 1], cell, lo_cell, hi_cell)
 
 
 ## Sets bits a..b of the row at byte `offset`.

@@ -29,6 +29,12 @@ static func _of(buildings: Array) -> BuildingMask:
 	return BuildingMask.new(BuildingFootprints.new(Fixtures.building_geometry(buildings)), 1.0)
 
 
+## The span merge packs a clipped cell index into MERGE_SHIFT bits: every tile must fit.
+func test_every_tile_fits_the_span_merge_key() -> void:
+	for cells: int in BuildingMask.TILE_CELLS:
+		assert_true(cells <= 1 << BuildingMask.MERGE_SHIFT, "tile of %d cells" % cells)
+
+
 func test_a_box_is_blocked_with_its_margin_and_free_beyond_2_m() -> void:
 	var mask := _of([[Fixtures.rect_ring(Vector2(0.0, 0.0), Vector2(10.0, 8.0))]])
 	assert_true(mask.blocked(5.0, 4.0), "centre")
@@ -239,3 +245,216 @@ func test_window_updates_stay_within_1_ms_a_frame() -> void:
 	)
 	mask.stop()
 	assert_true(worst <= 1000, "worst update %.3f ms" % (worst / 1000.0))
+
+
+## TASK-275f: the raster (each edge tested on the rows its capsule reaches, each row's spans
+## merged before painting) is bit-identical to the reference it replaced (every edge tested on
+## every row of its footprint, every span painted) – on synthetic shapes (rotated boxes, an L, a
+## courtyard, near-horizontal and vertical edges, a 40-gon, buildings across tile borders, points)
+## and on the village's tiles, both levels.
+func test_the_raster_equals_the_every_edge_every_row_reference() -> void:
+	var shapes: Array = [
+		[Fixtures.rect_ring(Vector2(3.3, 4.1), Vector2(17.9, 12.25))],
+		[
+			Fixtures.rect_ring(Vector2(30.0, 30.0), Vector2(70.0, 70.0)),
+			Fixtures.rect_ring(Vector2(40.0, 40.0), Vector2(60.0, 60.0), true)
+		],
+		[
+			PackedVector2Array(
+				[
+					Vector2(100.0, 10.0),
+					Vector2(100.0, 40.0),
+					Vector2(130.0, 40.0),
+					Vector2(130.0, 31.0),
+					Vector2(109.0, 31.0),
+					Vector2(109.0, 10.0)
+				]
+			)
+		],
+		[
+			PackedVector2Array(
+				[
+					Vector2(150.0, 20.0),
+					Vector2(151.0, 50.0000001),
+					Vector2(190.0, 50.0),
+					Vector2(189.5, 19.9999)
+				]
+			)
+		],
+		[_polygon(Vector2(220.0, 60.0), 17.3, 40, 0.3)],
+		[_polygon(Vector2(255.0, 255.0), 9.0, 5, 0.1)],
+		[Fixtures.rect_ring(Vector2(-6.0, 250.0), Vector2(5.0, 262.5))],
+		[_polygon(Vector2(256.0, 120.0), 12.0, 4, 0.7)],
+		Vector2(100.0, 100.0),
+		Vector2(255.5, 1.0),
+	]
+	var mask := _of(shapes)
+	var checked := 0
+	for level in 2:
+		for tz in range(-1, 2):
+			for tx in range(-1, 2):
+				var tile := Vector2i(tx, tz)
+				var bits := mask.raster(level, tile)
+				assert_eq(
+					_md5(bits), _md5(_reference_raster(mask, level, tile)), "%d %s" % [level, tile]
+				)
+				checked += int(not bits.is_empty())
+	assert_true(checked >= 6, "%d non-empty tiles" % checked)
+	var centre := BuildingMask.tile_of(_village.get_center())
+	for level in 2:
+		for tile: Vector2i in [centre, centre + Vector2i(1, 0)]:
+			var bits := _mask.raster(level, tile)
+			assert_false(bits.is_empty() and level == 0 and tile == centre, "village bits")
+			var reference := _reference_raster(_mask, level, tile)
+			assert_eq(_md5(bits), _md5(reference), "village %d %s" % [level, tile])
+
+
+static func _md5(bytes: PackedByteArray) -> String:
+	return "%d:%s" % [bytes.size(), bytes.hex_encode().md5_text()]
+
+
+## A `count`-gon of radius `r` around `c`, turned by `turn` radians, counter-clockwise.
+static func _polygon(c: Vector2, r: float, count: int, turn: float) -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for k in count:
+		ring.append(c + Vector2.from_angle(turn - k * TAU / count) * r)
+	return ring
+
+
+## BuildingMask.raster as it was before TASK-275f.
+static func _reference_raster(mask: BuildingMask, level: int, tile: Vector2i) -> PackedByteArray:
+	var cell := BuildingMask.CELL_M[level]
+	var n := BuildingMask.TILE_CELLS[level]
+	var apron := BuildingMask.DILATE[level]
+	var reach := BuildingMask.reach_m(level)
+	var x0 := tile.x * BuildingMask.TILE_M
+	var z0 := tile.y * BuildingMask.TILE_M
+	var area := Rect2(
+		x0 - apron * cell, z0 - apron * cell, (n + 2 * apron) * cell, (n + 2 * apron) * cell
+	)
+	var footprints := mask.footprints
+	var found := footprints.candidates(area.grow(reach))
+	if found.is_empty():
+		return PackedByteArray()
+	var rows: Array[PackedInt32Array] = []
+	rows.resize(n + 2 * apron)
+	for r in rows.size():
+		rows[r] = PackedInt32Array()
+	for i in found:
+		if footprints.is_point(i):
+			BuildingMask._disc_rows(
+				rows,
+				footprints.anchor(i) - Vector2(x0, z0),
+				footprints.point_radius_m(i) + reach,
+				cell,
+				-apron,
+				n - 1 + apron
+			)
+		else:
+			_reference_rows(
+				rows, footprints.rings(i), Vector2(x0, z0), reach, cell, -apron, n - 1 + apron
+			)
+	var bytes := PackedByteArray()
+	@warning_ignore("integer_division")
+	var row_bytes := n / 8
+	bytes.resize(row_bytes * n)
+	var any := false
+	for j in n:
+		for dj in range(-apron, apron + 1):
+			var spans := rows[j + dj + apron]
+			for k in range(0, spans.size(), 2):
+				if spans[k + 1] + apron < 0 or spans[k] - apron > n - 1:
+					continue
+				var a := clampi(spans[k] - apron, 0, n - 1)
+				var b := clampi(spans[k + 1] + apron, 0, n - 1)
+				BuildingMask._paint(bytes, j * row_bytes, a, b)
+				any = true
+	return bytes if any else PackedByteArray()
+
+
+## BuildingMask._polygon_rows as it was before TASK-275f: every edge on every row.
+static func _reference_rows(
+	rows: Array[PackedInt32Array],
+	rings: Array[PackedVector2Array],
+	origin: Vector2,
+	reach: float,
+	cell: float,
+	lo_cell: int,
+	hi_cell: int
+) -> void:
+	var ax := PackedFloat32Array()
+	var az := PackedFloat32Array()
+	var bx := PackedFloat32Array()
+	var bz := PackedFloat32Array()
+	var top := INF
+	var bottom := -INF
+	for ring in rings:
+		var m := ring.size()
+		for k in m:
+			var a := ring[k] - origin
+			var b := ring[(k + 1) % m] - origin
+			ax.append(a.x)
+			az.append(a.y)
+			bx.append(b.x)
+			bz.append(b.y)
+			top = minf(top, a.y)
+			bottom = maxf(bottom, a.y)
+	var j0 := maxi(ceili((top - reach) / cell - 0.5), lo_cell)
+	var j1 := mini(floori((bottom + reach) / cell - 0.5), hi_cell)
+	var r2 := reach * reach
+	var xs := PackedFloat32Array()
+	for j in range(j0, j1 + 1):
+		var zc := (j + 0.5) * cell
+		var spans := rows[j - lo_cell]
+		xs.clear()
+		for e in ax.size():
+			var x_a := ax[e]
+			var z_a := az[e]
+			var x_b := bx[e]
+			var z_b := bz[e]
+			if (z_a <= zc) != (z_b <= zc):
+				xs.append(x_a + (zc - z_a) * (x_b - x_a) / (z_b - z_a))
+			var lo := INF
+			var hi := -INF
+			var dz := zc - z_a
+			if dz * dz <= r2:
+				var h := sqrt(r2 - dz * dz)
+				lo = x_a - h
+				hi = x_a + h
+			dz = zc - z_b
+			if dz * dz <= r2:
+				var h := sqrt(r2 - dz * dz)
+				lo = minf(lo, x_b - h)
+				hi = maxf(hi, x_b + h)
+			var dx := x_b - x_a
+			var dzz := z_b - z_a
+			var l2 := dx * dx + dzz * dzz
+			if l2 > 0.0:
+				var s_lo := -INF
+				var s_hi := INF
+				var w := (zc - z_a) * dzz
+				if dx != 0.0:
+					var t0 := x_a - w / dx
+					var t1 := x_a + (l2 - w) / dx
+					s_lo = minf(t0, t1)
+					s_hi = maxf(t0, t1)
+				elif w < 0.0 or w > l2:
+					s_lo = INF
+				var cross := dx * (zc - z_a)
+				var band := reach * sqrt(l2)
+				if dzz != 0.0:
+					var u0 := x_a + (cross - band) / dzz
+					var u1 := x_a + (cross + band) / dzz
+					s_lo = maxf(s_lo, minf(u0, u1))
+					s_hi = minf(s_hi, maxf(u0, u1))
+				elif absf(cross) > band:
+					s_lo = INF
+				if s_lo <= s_hi:
+					lo = minf(lo, s_lo)
+					hi = maxf(hi, s_hi)
+			if lo <= hi:
+				BuildingMask._push(spans, lo, hi, cell, lo_cell, hi_cell)
+		if xs.size() >= 2:
+			xs.sort()
+			for k in range(0, xs.size() - 1, 2):
+				BuildingMask._push(spans, xs[k], xs[k + 1], cell, lo_cell, hi_cell)
