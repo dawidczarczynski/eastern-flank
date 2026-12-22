@@ -1,6 +1,6 @@
 # TASK-063: Unit markings – national markings per faction and tactical numbers on vehicles
 
-- **Status**: ready (one open question with a proposed default, see below)
+- **Status**: merged – dropped 2026-12-22: the human keeps the coloured stripes as the unit markings; no national markings or tactical numbers on the models
 - **Layers**: core data (`FactionDefinition` Presentation group + `data/factions/*.tres`), presentation (`MarkingTextures`, `UnitModels` applies markings at anchors), model files (`Marking*` anchors), tests. Roles: **presentation-engineer** (system), **unit-modeler** (anchors in each vehicle model, render check).
 - **Depends on**: TASK-038 (factions as data, done), TASK-036 (model pipeline + contract test, done); soft **TASK-062** (markings sit on the worn paint), soft TASK-043 (model metadata conventions)
 - **Model**: sonnet
