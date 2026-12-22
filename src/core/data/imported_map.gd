@@ -88,6 +88,16 @@ const PARCEL_LANDUSES: Array[StringName] = [&"farmland", &"meadow", &"orchard"]
 ## character per tile like `river_rows` ("." = none); empty = no data, every river is
 ## HexGrid.RIVER_WIDTH_DEFAULT_M wide (older maps).
 @export var river_width_rows: PackedStringArray
+## Railways (TASK-219a, tactical maps imported with `--railways`): `rail_rows` are link masks like
+## `road_rows` (same encoding and storage rule); `rail_style` is one RailStyle byte per tile,
+## row-major (`width` x `height`); `rail_point_*` are parallel arrays of the stations, halts and
+## level crossings (RailPoint kind, name, metres east / south of tile (0, 0)'s centre). Empty = no
+## railways (older maps and the operational map).
+@export var rail_rows: PackedStringArray
+@export var rail_style: PackedByteArray
+@export var rail_point_kinds: PackedInt32Array
+@export var rail_point_names: PackedStringArray
+@export var rail_point_positions: PackedVector2Array
 ## ISO 3166 alpha-2 codes of the countries of an operational map (TASK-113), in the importer's
 ## `--countries` order; empty = no countries (tactical maps, old maps).
 @export var countries: PackedStringArray
@@ -251,7 +261,9 @@ func problem() -> String:
 		var links_problem := _links_problem(kind, road_rows if kind == "road" else river_rows)
 		if links_problem != "":
 			return links_problem
-	var extra_problem := _river_widths_problem()
+	var extra_problem := _rail_problem()
+	if extra_problem == "":
+		extra_problem = _river_widths_problem()
 	if extra_problem == "":
 		extra_problem = _countries_problem()
 	if extra_problem != "":
@@ -440,6 +452,23 @@ func _links_problem(kind: String, rows: PackedStringArray) -> String:
 	return _links_storage_problem(kind, _decode(rows))
 
 
+## Shape of the rail data (all empty is fine): link rows like the roads, one style byte per tile,
+## equal point arrays.
+func _rail_problem() -> String:
+	if not rail_rows.is_empty():
+		var links_problem := _links_problem("rail", rail_rows)
+		if links_problem != "":
+			return links_problem
+	if not rail_style.is_empty() and rail_style.size() != width * height:
+		return "%d rail style bytes, expected %d" % [rail_style.size(), width * height]
+	if (
+		rail_point_kinds.size() != rail_point_names.size()
+		or rail_point_kinds.size() != rail_point_positions.size()
+	):
+		return "rail point arrays differ in length"
+	return ""
+
+
 ## Shape of `river_width_rows` (empty is fine): one row per tile row, only LINK_CHARS characters.
 func _river_widths_problem() -> String:
 	if river_width_rows.is_empty():
@@ -518,6 +547,20 @@ func to_grid() -> HexGrid:
 		var roads := _decode(road_rows)
 		for c: Vector2i in roads:
 			grid.set_road_links(c, roads[c])
+	if not rail_rows.is_empty():
+		var rails := _decode(rail_rows)
+		for c: Vector2i in rails:
+			grid.set_rail_links(c, rails[c])
+		if rail_style.size() == width * height:
+			for row in height:
+				for col in width:
+					var style := rail_style[row * width + col]
+					if style != 0:
+						grid.set_rail_style(MapTiles.offset_to_axial(col, row), style)
+	if not rail_point_kinds.is_empty():
+		grid.set_rail_points(
+			RailPoint.from_arrays(rail_point_kinds, rail_point_names, rail_point_positions)
+		)
 	if not river_rows.is_empty():
 		var rivers := _decode(river_rows)
 		for c: Vector2i in rivers:

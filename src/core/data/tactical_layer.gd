@@ -96,7 +96,8 @@ static func from_folder(folder: String) -> TacticalLayer:
 
 ## A layer held in memory (tests, hand-made grids): the tiles (col, row) of `grid` in offset
 ## layout, `columns` x `rows`; missing tiles read as water. Elevation metres from
-## `grid.elevation_m` when set, else 0. `chunk` is the chunk side (even).
+## `grid.elevation_m` when set, else 0. `chunk` is the chunk side (even). Rail links and style
+## are copied; `grid.rail_points()` are not (points live in chunk resources: use `add_cover_chunk`).
 static func from_grid(
 	grid: HexGrid,
 	columns: int,
@@ -145,6 +146,8 @@ static func from_grid(
 					)
 					planes[3 * n + i] = stored & 0xFF
 					planes[4 * n + i] = stored >> 8
+					planes[5 * n + i] = grid.rail_links(axial)
+					planes[6 * n + i] = grid.rail_style(axial)
 			@warning_ignore("integer_division")
 			var key := Vector2i(cx / chunk, cy / chunk)
 			if widths.count(0) != n:
@@ -250,6 +253,10 @@ func region_grid(region: Rect2i) -> HexGrid:
 			grid.set_terrain(local, t)
 			if planes[n + i] != 0:
 				grid.set_road_links(local, planes[n + i])
+			if planes[5 * n + i] != 0:
+				grid.set_rail_links(local, planes[5 * n + i])
+			if planes[6 * n + i] != 0:
+				grid.set_rail_style(local, planes[6 * n + i])
 			if planes[2 * n + i] != 0:
 				grid.set_river_links(local, planes[2 * n + i])
 				var metres_wide := river_width_at(tile)
@@ -261,7 +268,37 @@ func region_grid(region: Rect2i) -> HexGrid:
 			if t != Terrain.Type.WATER:
 				land_metres.append(metres)
 	_set_game_elevation(grid, land_metres)
+	grid.set_rail_points(_region_rail_points(region))
 	return grid
+
+
+## The rail points whose tile is in `region`, in the cut's frame (metres from the centre of the
+## cut's local tile (0, 0)).
+func _region_rail_points(region: Rect2i) -> Array[RailPoint]:
+	var out: Array[RailPoint] = []
+	var m := metres_per_world_unit()
+	var corner := Hex.to_world(
+		MapTiles.offset_to_axial(region.position.x, region.position.y), Hex.SIZE
+	)
+	var shift := Vector2(corner.x, corner.z) * m
+	var first := _chunk_key(region.position)
+	var last := _chunk_key(region.end - Vector2i.ONE)
+	for cy in range(first.y, last.y + 1):
+		for cx in range(first.x, last.x + 1):
+			_planes_at(Vector2i(cx * chunk_size, cy * chunk_size))
+			var chunk: TacticalChunk = _chunks.get(Vector2i(cx, cy))
+			if chunk == null or chunk.rail_point_kinds.is_empty():
+				continue
+			for point in chunk.rail_points():
+				var world := point.position / m
+				var tile := MapTiles.axial_to_offset(
+					Hex.from_world(Vector3(world.x, 0.0, world.y), Hex.SIZE)
+				)
+				if region.has_point(tile):
+					out.append(
+						RailPoint.make(point.kind, point.display_name, point.position - shift)
+					)
+	return out
 
 
 ## Game elevation of every tile of a cut (see `land_min`).

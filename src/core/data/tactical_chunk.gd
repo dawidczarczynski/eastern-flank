@@ -28,8 +28,9 @@ extends Resource
 ## packed; a building on a chunk border is in each chunk with the same id); null in layers imported
 ## without `--buildings` and in chunks without buildings.
 
-## Planes in `data` (decoded).
-const PLANES := 5
+## Planes of the decoded data; a chunk stored with `BASE_PLANES` gets the rest as zeros.
+const PLANES := 7
+const BASE_PLANES := 5
 
 ## First column and row of the chunk in the layer (offset layout).
 @export var column: int
@@ -51,6 +52,9 @@ const PLANES := 5
 @export var water: WaterGeometry
 @export var roads: RoadGeometry
 @export var buildings: BuildingGeometry
+@export var rail_point_kinds: PackedInt32Array
+@export var rail_point_names: PackedStringArray
+@export var rail_point_positions: PackedVector2Array
 
 
 ## "" when the sub-resources are consistent, else what is wrong (the hex planes are checked by
@@ -65,13 +69,21 @@ func problem() -> String:
 	return ""
 
 
-## The decoded planes (PLANES * width * height bytes); empty when `data` is malformed.
+## The decoded planes (PLANES * width * height bytes, the rail planes zero in a chunk stored
+## without them); empty when `data` is malformed.
 func decode() -> PackedByteArray:
-	var size := PLANES * width * height
-	if size <= 0 or data.is_empty():
+	var area := width * height
+	if area <= 0 or data.is_empty():
 		return PackedByteArray()
-	var planes := data.decompress(size, FileAccess.COMPRESSION_DEFLATE)
-	return planes if planes.size() == size else PackedByteArray()
+	var planes := data.decompress_dynamic(PLANES * area, FileAccess.COMPRESSION_DEFLATE)
+	if planes.size() == BASE_PLANES * area:
+		planes.resize(PLANES * area)  # the new bytes are zero
+	return planes if planes.size() == PLANES * area else PackedByteArray()
+
+
+## The rail points of this chunk (empty when it has none or the arrays disagree).
+func rail_points() -> Array[RailPoint]:
+	return RailPoint.from_arrays(rail_point_kinds, rail_point_names, rail_point_positions)
 
 
 ## The decoded river width plane (width * height bytes, metres); empty when there is none or it is
