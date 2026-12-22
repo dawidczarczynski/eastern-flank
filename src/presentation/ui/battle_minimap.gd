@@ -636,7 +636,7 @@ func _make_custom_tooltip(for_text: String) -> Object:
 			)
 		"home":
 			return ActionTooltip.new(
-				tr("RESET TILT").to_upper(), tr("HOME").to_upper(), tr("TIP_MINIMAP_RESET")
+				tr("RESET VIEW").to_upper(), tr("HOME").to_upper(), tr("TIP_MINIMAP_RESET")
 			)
 		"north":
 			return ActionTooltip.new(tr("FACE NORTH").to_upper(), "", tr("TIP_MINIMAP_NORTH"))

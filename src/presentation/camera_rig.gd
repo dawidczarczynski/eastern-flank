@@ -4,7 +4,7 @@ extends Node3D
 ## Strategy camera. WASD/arrows – pan, Q/E – rotate, wheel – zoom, LMB drag – grab pan,
 ## RMB drag – rotate. Tilt (a pitch offset on top of the distance curve, kept for the match):
 ## Ctrl+wheel (up = towards the horizon), R/F held (R = towards the horizon), vertical MMB drag
-## (down = towards top-down), Home – smooth reset. All formulas live in CameraMath.
+## (down = towards top-down), Home – glides back to the start view.
 ## TODO: move the keys to the Input Map (project.godot) once there's a settings screen.
 
 ## A LMB/RMB release that never became a drag (the owner decides what a click means).
@@ -56,6 +56,15 @@ var _ease_to := Vector2.ZERO
 var _ease_yaw_from := 0.0
 var _ease_yaw_to := 0.0
 var _ease_turns := false  # the glide also turns the camera
+## reset_view: the same glide also eases distance and tilt offset to the remembered start pose.
+var _ease_view := false
+var _ease_dist_from := 0.0
+var _ease_pitch_from := 0.0
+var _has_start := false
+var _start_target := Vector2.ZERO
+var _start_yaw := 0.0
+var _start_distance := DEFAULT_DISTANCE
+var _start_pitch := 0.0
 
 @onready var _camera: Camera3D = $Camera3D
 
@@ -103,6 +112,7 @@ func look_height() -> float:
 
 ## One zoom step like a wheel notch: positive zooms out, negative in (the distance is clamped).
 func zoom_step(notches: float) -> void:
+	_ease_view = false
 	_distance = CameraMath.zoom(_distance, notches)
 	_apply()
 
@@ -117,6 +127,30 @@ func ease_to(target: Vector2, yaw := NAN, seconds := 0.25) -> void:
 	_ease_yaw_to = _yaw + wrapf(yaw - _yaw, -PI, PI) if _ease_turns else _yaw
 	_ease_span = maxf(seconds, 0.001)
 	_ease_left = _ease_span
+	_ease_view = false
+
+
+## Remembers the current pose (target, yaw, distance, tilt offset) as the start view reset_view
+## glides back to; the battle controller calls it once after placing the initial view.
+func remember_start_view() -> void:
+	_has_start = true
+	_start_target = _target
+	_start_yaw = _yaw
+	_start_distance = _distance
+	_start_pitch = _pitch_offset
+
+
+## Glides back to the remembered start view (target, yaw by the shortest turn, distance, tilt
+## offset) in 0.25 s; without a remembered view only the tilt eases back (Home, ⌂, RESET VIEW).
+func reset_view() -> void:
+	if not _has_start:
+		reset_tilt()
+		return
+	_resetting_tilt = false
+	ease_to(_start_target, _start_yaw)
+	_ease_view = true
+	_ease_dist_from = _distance
+	_ease_pitch_from = _pitch_offset
 
 
 ## True while an ease_to glide runs.
@@ -137,6 +171,7 @@ func pitch_offset() -> float:
 ## Screenshot tool: sets the tilt offset directly (clamped).
 func set_pitch_offset(offset: float) -> void:
 	_pitch_offset = CameraMath.clamp_pitch_offset(offset)
+	_ease_view = false
 	_resetting_tilt = false
 	_apply()
 
@@ -231,6 +266,9 @@ func _process(delta: float) -> void:
 		_target = _ease_from.lerp(_ease_to, k)
 		if _ease_turns:
 			_yaw = lerpf(_ease_yaw_from, _ease_yaw_to, k)
+		if _ease_view:
+			_distance = lerpf(_ease_dist_from, _start_distance, k)
+			_pitch_offset = lerpf(_ease_pitch_from, _start_pitch, k)
 		changed = true
 	if _shake > 0.0:
 		_shake_clock += delta
@@ -268,6 +306,7 @@ func _process(delta: float) -> void:
 		if Input.is_physical_key_pressed(KEY_F):
 			tilt_input -= 1.0
 	if tilt_input != 0.0:
+		_ease_view = false
 		_resetting_tilt = false
 		_pitch_offset = CameraMath.tilt_toward_horizon(
 			_pitch_offset, tilt_input * CameraMath.TILT_KEY_SPEED * delta
@@ -291,7 +330,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null:
 		if key.pressed and not key.echo and key.keycode == KEY_HOME:
-			_resetting_tilt = true
+			reset_view()
 		return
 	var button := event as InputEventMouseButton
 	if button != null:
@@ -303,6 +342,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _tilt_dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
 		_tilt_dragging = false  # the release was eaten elsewhere (e.g. a HUD control)
 	if _tilt_dragging:
+		_ease_view = false
 		_resetting_tilt = false
 		_pitch_offset = CameraMath.tilt_toward_horizon(
 			_pitch_offset, -motion.relative.y * CameraMath.TILT_MOUSE_SPEED
@@ -320,11 +360,13 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 				if event.ctrl_pressed:  # Ctrl+wheel tilts instead of zooming; up = to the horizon
 					if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 						notches = -notches
+					_ease_view = false
 					_resetting_tilt = false
 					_pitch_offset = CameraMath.tilt_step(_pitch_offset, notches)
 				else:
 					if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 						notches = -notches
+					_ease_view = false
 					_distance = CameraMath.zoom(_distance, notches)
 				_apply()
 		MOUSE_BUTTON_MIDDLE:

@@ -54,3 +54,4 @@ Battle HUD: minimap in the bottom-right corner (click / drag to move the camera,
 - Deviations from the mockup: no rail layer (no rail geometry in `HexGrid` yet); all real roads drawn 1 px at ~0.8 alpha (mockup: two stylised roads); open ground blended 85 % (spec 70 % made it as dark as forest); hex mark sits left of the `250` label; ALT shows its unit; a footprint whose far corners miss the ground is drawn open, clipped to the map rect (a "V" at shallow views); north-arrow tick shows the true camera facing.
 - Known for the playtest: water and forest are low-contrast against open ground on the minimap; the footprint is a wide "V" when the view reaches the horizon.
 - HUD-only: no frame suite run. `tools/check.sh` green (4231 tests). README shot refreshed (`docs/images/gameplay.png`).
+- Human 2026-12-22: ⌂ / Home / RESET restore the full start view (CameraRig.reset_view; remembered by BattleController after the initial set_view). Tooltip is RESET VIEW again.

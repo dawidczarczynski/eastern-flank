@@ -69,3 +69,50 @@ func test_zoom_step_is_clamped() -> void:
 	assert_eq(_rig.distance(), DevTunables.camera_min_distance())
 	_rig.zoom_step(1000.0)
 	assert_eq(_rig.distance(), DevTunables.camera_max_distance())
+
+
+func test_reset_view_restores_the_start_pose() -> void:
+	_rig.remember_start_view()
+	_rig.set_view(Vector2(40, -30), 6.0, 40.0)  # 6.0 rad: the shortest way back turns up
+	_rig.set_pitch_offset(0.2)
+	_rig.reset_view()
+	assert_true(_rig.is_easing())
+	_run(0.1)
+	assert_true(_rig.distance() < 40.0 and _rig.distance() > 10.0, "distance glides")
+	_run(0.35)
+	assert_true(_rig.target().distance_to(Vector2.ZERO) < 0.001)
+	assert_true(absf(wrapf(_rig.yaw() - 0.7, -PI, PI)) < 0.001)
+	assert_true(absf(_rig.distance() - 10.0) < 0.001)
+	assert_true(absf(_rig.pitch_offset()) < 0.001)
+	assert_false(_rig.is_easing())
+
+
+func test_reset_view_without_a_start_view_only_resets_the_tilt() -> void:
+	_rig.set_pitch_offset(0.2)
+	_rig.set_view(Vector2(5, 5), 1.0, 20.0)
+	_rig.reset_view()
+	_run(1.5)
+	assert_eq(_rig.pitch_offset(), 0.0)
+	assert_eq(_rig.distance(), 20.0)
+
+
+func test_zoom_cancels_the_distance_part_of_reset_view() -> void:
+	_rig.remember_start_view()
+	_rig.set_view(Vector2(40, 0), 0.7, 40.0)
+	_rig.reset_view()
+	_rig.zoom_step(1.0)
+	var zoomed := _rig.distance()
+	_run(0.35)
+	assert_eq(_rig.distance(), zoomed)
+
+
+func test_home_key_resets_the_view() -> void:
+	_rig.remember_start_view()
+	_rig.set_view(Vector2(40, 0), 0.7, 40.0)
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_HOME
+	ev.pressed = true
+	_rig._unhandled_input(ev)
+	_run(0.35)
+	assert_true(absf(_rig.distance() - 10.0) < 0.001)
+	assert_true(_rig.target().distance_to(Vector2.ZERO) < 0.001)
