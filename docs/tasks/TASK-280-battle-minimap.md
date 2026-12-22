@@ -56,3 +56,5 @@ Battle HUD: minimap in the bottom-right corner (click / drag to move the camera,
 - Known for the playtest: water and forest are low-contrast against open ground on the minimap; the footprint is a wide "V" when the view reaches the horizon.
 - HUD-only: no frame suite run. `tools/check.sh` green (4231 tests). README shot refreshed (`docs/images/gameplay.png`).
 - Human 2026-12-22: ⌂ / Home / RESET restore the full start view (CameraRig.reset_view; remembered by BattleController after the initial set_view). Tooltip is RESET VIEW again.
+
+Follow-up 2026-12-22 (human: the small ▸ at the row end was too hard to find): the whole amber `MAP · ZOOM ▸` header tab is now the hide button, with an ink triangle in the tab and a lighter tab on hover; the extent meta moved to the row end. Test `test_the_whole_amber_header_tab_hides_the_map`.

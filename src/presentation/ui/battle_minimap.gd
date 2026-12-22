@@ -33,7 +33,9 @@ const HANDLE_SIZE := Vector2(22, 80)
 const HANDLE_CHAMFER := 6.0
 const HANDLE_FONT_SIZE := 11
 const HANDLE_HOT := 0.18  # lightening of the amber on hover
-const HIDE_WIDTH := 18.0
+## The `▸` triangle drawn in the amber header tab after `MAP · ZOOM`: gap before it, its size.
+const ARROW_GAP := 9.0
+const ARROW_SIZE := Vector2(7, 9)
 const PULSE_SECONDS := 1.5
 const OWN_HALF := 3.0
 const ENEMY_HALF := 4.0
@@ -466,9 +468,9 @@ func handle_rect() -> Rect2:
 	return Rect2(Vector2(-HANDLE_SIZE.x, (block_size().y - HANDLE_SIZE.y) * 0.5), HANDLE_SIZE)
 
 
-## The `▸` button at the right end of the header row.
+## The whole amber `MAP · ZOOM ▸` header tab: clicking anywhere on it slides the block out.
 func hide_rect() -> Rect2:
-	return Rect2(Vector2(WIDTH - HIDE_WIDTH, 0), Vector2(HIDE_WIDTH, _header_height()))
+	return Rect2(Vector2.ZERO, Vector2(_tab_width(), _header_height()))
 
 
 ## Distance currently drawn at the strip's pointer (metres).
@@ -689,6 +691,8 @@ func _tab_width() -> float:
 	return (
 		FramedPanel.TAB_PADDING.x
 		+ font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FramedPanel.TAB_FONT_SIZE).x
+		+ ARROW_GAP
+		+ ARROW_SIZE.x
 		+ FramedPanel.TAB_RIGHT_PADDING
 	)
 
@@ -715,7 +719,23 @@ func _draw_header() -> void:
 	var text := tr("MAP · ZOOM").to_upper()
 	var size_px := FramedPanel.TAB_FONT_SIZE
 	var tab := Vector2(_tab_width(), _header_height())
-	draw_colored_polygon(HudShapes.header_tab(tab), UiPalette.AMBER)
+	var fill := UiPalette.AMBER
+	if _hover_item == &"hide":
+		fill = fill.lightened(HANDLE_HOT)
+	draw_colored_polygon(HudShapes.header_tab(tab), fill)
+	var text_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	var ax := FramedPanel.TAB_PADDING.x + text_w + ARROW_GAP
+	var ay := tab.y * 0.5
+	draw_colored_polygon(
+		PackedVector2Array(
+			[
+				Vector2(ax, ay - ARROW_SIZE.y * 0.5),
+				Vector2(ax + ARROW_SIZE.x, ay),
+				Vector2(ax, ay + ARROW_SIZE.y * 0.5),
+			]
+		),
+		UiPalette.INK
+	)
 	draw_string(
 		font,
 		Vector2(FramedPanel.TAB_PADDING.x, FramedPanel.TAB_PADDING.y + font.get_ascent(size_px)),
@@ -730,22 +750,12 @@ func _draw_header() -> void:
 	var w := meta_font.get_string_size(meta, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	draw_string(
 		meta_font,
-		Vector2(WIDTH - HIDE_WIDTH - w, tab.y - 5.0),
+		Vector2(WIDTH - w, tab.y - 5.0),
 		meta,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		10,
 		UiPalette.HUD_MUTED
-	)
-	var hot := _hover_item == &"hide"
-	draw_string(
-		meta_font,
-		Vector2(WIDTH - HIDE_WIDTH + 4.0, tab.y - 5.0),
-		"▸",
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		10,
-		UiPalette.AMBER if hot else UiPalette.HUD_MUTED
 	)
 
 
