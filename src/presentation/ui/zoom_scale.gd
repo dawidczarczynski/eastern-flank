@@ -10,6 +10,8 @@ const HOLD_SECONDS := 1.5  # full opacity this long after the last zoom change
 const FADE_SECONDS := 0.3
 const IDLE_ALPHA := 0.55
 const LIMIT_EPSILON := 0.001  # relative
+## Pixels per decade of the horizontal zoom strip of the minimap (TASK-280).
+const STRIP_PX_PER_DECADE := 120.0
 
 
 ## Screen y of `metres` on a tape whose centre value `centre_metres` is drawn at `centre_y`;
@@ -77,3 +79,9 @@ static func _label(metres: float) -> String:
 
 static func _log10(v: float) -> float:
 	return log(maxf(v, 0.001)) / log(10.0)
+
+
+## Screen x of `metres` on the horizontal strip whose centre value `centre_metres` is drawn at
+## `centre_x`; larger values are to the right.
+static func x_of(metres: float, centre_metres: float, centre_x: float) -> float:
+	return centre_x + (_log10(metres) - _log10(centre_metres)) * STRIP_PX_PER_DECADE

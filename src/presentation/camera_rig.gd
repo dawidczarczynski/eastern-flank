@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name CameraRig
 extends Node3D
 ## Strategy camera. WASD/arrows – pan, Q/E – rotate, wheel – zoom, LMB drag – grab pan,
@@ -47,6 +48,14 @@ var _shake := 0.0  # current shake amplitude (world units)
 var _min_distance_override := 0.0
 var _height_above_target := 0.0
 var _shake_clock := 0.0
+## Eased move of the target and yaw (minimap click, north arrow): seconds left and the span.
+var _ease_left := 0.0
+var _ease_span := 0.0
+var _ease_from := Vector2.ZERO
+var _ease_to := Vector2.ZERO
+var _ease_yaw_from := 0.0
+var _ease_yaw_to := 0.0
+var _ease_turns := false  # the glide also turns the camera
 
 @onready var _camera: Camera3D = $Camera3D
 
@@ -75,6 +84,44 @@ func distance() -> float:
 ## The heading (radians) set_view and the rotate keys / drag use.
 func yaw() -> float:
 	return _yaw
+
+
+## Pitch of the camera above the ground plane, radians (the curve + tilt offset + ground clearance).
+func pitch() -> float:
+	return asin(clampf(_height_above_target / maxf(_distance, 0.0001), -1.0, 1.0))
+
+
+## Vertical field of view of the camera, degrees (0 before the scene is ready).
+func fov_degrees() -> float:
+	return _camera.fov if _camera != null else 0.0
+
+
+## Height of the point the camera looks at (the plane the minimap footprint is cut with).
+func look_height() -> float:
+	return _look_height()
+
+
+## One zoom step like a wheel notch: positive zooms out, negative in (the distance is clamped).
+func zoom_step(notches: float) -> void:
+	_distance = CameraMath.zoom(_distance, notches)
+	_apply()
+
+
+## Glides the target to `target` (and the yaw to `yaw`, by the shortest turn, unless NAN) in
+## `seconds`; distance and tilt stay. A new call, a pan or a drag replaces a running glide.
+func ease_to(target: Vector2, yaw := NAN, seconds := 0.25) -> void:
+	_ease_from = _target
+	_ease_to = CameraMath.clamp_target(target, _bounds, CLAMP_MARGIN) if _has_bounds else target
+	_ease_yaw_from = _yaw
+	_ease_turns = not is_nan(yaw)
+	_ease_yaw_to = _yaw + wrapf(yaw - _yaw, -PI, PI) if _ease_turns else _yaw
+	_ease_span = maxf(seconds, 0.001)
+	_ease_left = _ease_span
+
+
+## True while an ease_to glide runs.
+func is_easing() -> bool:
+	return _ease_left > 0.0
 
 
 ## Player tilt offset in radians (0 = the automatic pitch curve).
@@ -123,6 +170,7 @@ func set_ground_query(query: Callable) -> void:
 
 
 func set_target(target: Vector2) -> void:
+	_ease_left = 0.0
 	_target = target
 	_apply()
 
@@ -176,6 +224,14 @@ func shake() -> float:
 
 func _process(delta: float) -> void:
 	var changed := false
+	if _ease_left > 0.0:
+		_ease_left = maxf(0.0, _ease_left - delta)
+		var t := 1.0 - _ease_left / _ease_span
+		var k := t * t * (3.0 - 2.0 * t)  # smoothstep
+		_target = _ease_from.lerp(_ease_to, k)
+		if _ease_turns:
+			_yaw = lerpf(_ease_yaw_from, _ease_yaw_to, k)
+		changed = true
 	if _shake > 0.0:
 		_shake_clock += delta
 		_shake = maxf(0.0, _shake - shake_max() / SHAKE_DECAY * delta)
@@ -192,6 +248,7 @@ func _process(delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
 		input.x += 1.0
 	if input != Vector2.ZERO:
+		_ease_left = 0.0
 		_target += CameraMath.key_pan(input, _yaw) * KEY_PAN_SPEED * _distance * delta
 		changed = true
 
@@ -201,7 +258,7 @@ func _process(delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_E):
 		rotation_input -= 1.0
 	if rotation_input != 0.0:
-		_yaw += rotation_input * KEY_ROTATE_SPEED * delta
+		_rotate_by_key(rotation_input, delta)
 		changed = true
 
 	var tilt_input := 0.0  # + = towards the horizon
@@ -222,6 +279,12 @@ func _process(delta: float) -> void:
 		changed = true
 	if changed:
 		_apply()
+
+
+## Q / E turn: the player's rotation wins over the yaw part of a running glide.
+func _rotate_by_key(direction: float, delta: float) -> void:
+	_ease_turns = false
+	_yaw += direction * KEY_ROTATE_SPEED * delta
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -289,6 +352,7 @@ func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 		_dragging = true
 	if not _dragging:
 		return
+	_ease_left = 0.0
 	if _press_button == MOUSE_BUTTON_LEFT:
 		_target += CameraMath.pan_delta(event.relative, _yaw, _distance)
 	else:

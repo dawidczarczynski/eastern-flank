@@ -227,6 +227,7 @@ func _ready() -> void:
 	_wrecks.quality = quality
 	_units_root.add_child(_wrecks)
 	_camera_rig.set_bounds(_map_bounds())
+	_setup_minimap(state)
 	_salvo_fx_pool = SalvoFxPool.create(self, quality, _map_bounds(), _camera_rig)
 	_muzzle_flash = MuzzleFlash.create(self, quality)
 	_infantry_fire = InfantryFire.create(self, quality, _salvo_fx_pool)
@@ -664,7 +665,41 @@ func _setup_graphics_quality() -> void:
 	_map_view.quality = quality
 
 
+## The minimap (TASK-280): terrain from the map's land cover, clicks move the camera.
+func _setup_minimap(state: GameState) -> void:
+	var minimap := _hud.minimap()
+	minimap.setup_map(
+		state.grid, _map_view.land_cover, _camera_rig.bounds(), _map_view.hex_size, human_player
+	)
+	minimap.navigate.connect(
+		func(world: Vector2, live: bool) -> void:
+			if live:
+				_camera_rig.set_target(world)
+			else:
+				_camera_rig.ease_to(world)
+	)
+	minimap.north_pressed.connect(func() -> void: _camera_rig.ease_to(_camera_rig.target(), 0.0))
+	minimap.reset_pressed.connect(func() -> void: _camera_rig.reset_tilt())
+	minimap.zoom_notch.connect(func(notches: float) -> void: _camera_rig.zoom_step(notches))
+	_update_minimap_units()
+
+
+func _update_minimap_units() -> void:
+	if _hud != null:
+		_hud.minimap().set_units(_sim.state, _selected_unit_id)
+
+
 func _update_zoom_indicator() -> void:
+	var viewport := get_viewport().get_visible_rect().size
+	_hud.minimap().set_camera(
+		_camera_rig.target(),
+		_camera_rig.yaw(),
+		_camera_rig.distance(),
+		_camera_rig.pitch(),
+		_camera_rig.fov_degrees(),
+		_camera_rig.look_height(),
+		viewport.x / maxf(viewport.y, 1.0)
+	)
 	var mpu := MapScale.metres_per_unit
 	_hud.set_zoom(
 		_camera_rig.distance() * mpu,
@@ -703,12 +738,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key.keycode == KEY_F5:  # saving only reads the history, so it works at any time
 		_save_match()
 		return
-	if (
-		key.keycode == KEY_G
-		and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed)
-		and not (is_inside_tree() and get_viewport().gui_get_focus_owner() is LineEdit)
-	):  # view setting, like camera keys
-		_toggle_grid()
+	if _view_key(key):  # view settings (grid, minimap), like the camera keys
 		return
 	if _campaign_key(key.keycode) or _menu_key(key):
 		return
@@ -721,6 +751,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select(-1)
 	elif key.keycode == KEY_F and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
 		toggle_fire_support()
+
+
+## G toggles the hex grid, M folds the minimap; true when the key was one of them.
+func _view_key(key: InputEventKey) -> bool:
+	var plain := not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed)
+	if not plain or (is_inside_tree() and get_viewport().gui_get_focus_owner() is LineEdit):
+		return false
+	if key.keycode == KEY_G:
+		_toggle_grid()
+	elif key.keycode == KEY_M:
+		_hud.minimap().toggle_collapsed()
+	else:
+		return false
+	return true
 
 
 ## Esc closes the menu (or its question), then deselects; with nothing left to close it opens the
@@ -1065,6 +1109,8 @@ func _set_hovered_hex(coord: Variant) -> void:
 	if typeof(coord) == typeof(_hovered_hex) and coord == _hovered_hex:
 		return
 	_hovered_hex = coord
+	if _hud != null:
+		_hud.minimap().set_hover_hex(coord)
 	_map_view.set_hover(coord)
 	_refresh_hovered_unit()
 	_refresh_path_preview()
@@ -1204,6 +1250,7 @@ func _select(unit_id: int) -> void:
 ## Everything that depends on the selected unit: move highlights, the info panel and the path
 ## preview (it hides itself without a valid target, e.g. after a move, turn end or game over).
 func _refresh_selection_ui() -> void:
+	_update_minimap_units()
 	_refresh_unit_markers()
 	_refresh_path_preview()
 	_refresh_highlights()
@@ -2088,6 +2135,7 @@ func _on_command_rejected(command: Command, reason: String) -> void:
 
 
 func _refresh_hud() -> void:
+	_update_minimap_units()
 	_hud.refresh(_sim.state)
 	_hud.set_end_enabled(_input_allowed())
 
