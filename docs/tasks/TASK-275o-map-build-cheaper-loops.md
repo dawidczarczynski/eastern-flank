@@ -1,6 +1,6 @@
 # TASK-275o: Terrain load time (5b/n) – cheaper or tiled long loops of the map build
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`FeatureRibbonPlanner.clearance_index`, `TreeLines`, `SatelliteColour.from_layer`, `RealScaleVegetation`, whatever is still long after TASK-275e)
 - **Depends on**: TASK-275e
 - **Sections**: ARCHITECTURE "Chunked world", "Terrain rendering"; Implementation notes of TASK-275a, TASK-275e, TASK-276, TASK-277
