@@ -1,0 +1,36 @@
+# TASK-295: Balance pass of the default battle and Suwałki contact battle with vehicle-level units
+
+- **Status**: blocked
+- **Layers**: data
+- **Depends on**: TASK-283, TASK-284, TASK-286, TASK-287, TASK-292
+- **Sections**: GDD "Units" → "Vehicle-level battle units" (Expansion, Balance plan), "Balance of the default battle"
+- **Model**: sonnet
+- **Topic**: Tactical rules
+- **Tags**: units, tactical-rules
+
+## Goal
+
+Expanded battles are as even as today's company battles, and the per-side vs per-battle cap question is answered by measurement.
+
+## Acceptance criteria (testable)
+
+- [ ] `tools/simulate.sh 200` with the flag on, `poland,russia` + `russia,poland` (+ mirrors), default battle and `--scenario=contact_battle`, once with per-side and once with per-battle k; tables in Implementation notes.
+- [ ] Target: Poland 40–60 % of decided matches over both runs, draws ≤ 15 % per run, 0 errors.
+- [ ] Keep per-side k unless it misses the band or the mirrors drift > 10 points further from 50 % than per-battle k; then stop and ask the human.
+- [ ] Tuning by composition first (`default_force`, formation companies, TO&E counts as data), never by bending one unit's stats; GDD "Balance" updated with the measured rows.
+
+## Playtest (for the human)
+
+None – simulation; the human plays one Suwałki battle with the flag on and reports the feel.
+
+## Player manual
+
+Update the starting armies paragraph if `default_force` changes.
+
+## Out of scope
+
+- Operation-level balance (TASK-103b re-run only if contact results shift).
+
+## Implementation notes
+
+_Filled in by the agent when done._

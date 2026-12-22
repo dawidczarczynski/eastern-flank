@@ -263,7 +263,23 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-158](TASK-158-posture-badge-switcher.md) | Staff map posture badge on every own counter + mouse-first posture switcher strip (variant A of posture_badge_switcher.html): click MARCH / ADVANCE / DEFEND for a selected formation or an issued order, keys 1–3 optional | 🔵 done | TASK-153, TASK-154 |
 | [TASK-214](TASK-214-continuous-operational-layer.md) | Operational layer without hexes: design decision (one world in metres for both scales) – to refine with the human before any code | 💡 idea | TASK-213 |
 | [TASK-160](TASK-160-lithuanian-belarusian-flags.md) | Lithuanian and Belarusian factions (identity only) with national flags | 🔵 done | – |
-| [TASK-254](TASK-254-vehicle-level-battle-units.md) | Battle unit = one vehicle or squad (design study, human decision 2026-12-05, replaces TASK-136): company → vehicles / squads expansion, stats, multi-select / group orders, AI, placement clear of trees / water / buildings, 60 FPS with the larger armies; GDD + ADR + follow-up tasks | 🟢 ready | – (soft: TASK-208, TASK-209, TASK-210) |
+| [TASK-254](TASK-254-vehicle-level-battle-units.md) | Battle unit = one vehicle or squad (design study, human decision 2026-12-05, replaces TASK-136): company → vehicles / squads expansion, stats, multi-select / group orders, AI, placement clear of trees / water / buildings, 60 FPS with the larger armies; GDD + ADR + follow-up tasks | 🟣 to playtest | – (soft: TASK-208, TASK-209, TASK-210) |
+| [TASK-281](TASK-281-company-expansion-platoons-losses-back.md) | Vehicle-level units (1): company → vehicles / squads expansion by TO&E and cap, platoon data, losses back (hexes, behind a dev flag) | 🔴 blocked | TASK-254 |
+| [TASK-282](TASK-282-combat-per-weapon-hit-table-damage-states.md) | Vehicle-level units (3): combat per weapon – 2 shots, hit-chance table by margin, 1 HP per hit, damage states | 🔴 blocked | TASK-283 |
+| [TASK-283](TASK-283-single-unit-stats-data.md) | Vehicle-level units (2): single-unit stats in the unit data (element HP, shots, damage effect, footprint) | 🔴 blocked | TASK-281 |
+| [TASK-284](TASK-284-ifv-rosomak.md) | Vehicle-level units: IFV KTO Rosomak (data, catalog, model, class `ifv`) | 🔴 blocked | TASK-283 |
+| [TASK-285](TASK-285-ifv-bmp3.md) | Vehicle-level units: IFV BMP-3 (data, catalog, model; later Russian TO&E variant) | 🔴 blocked | TASK-283 (soft: TASK-284) |
+| [TASK-286](TASK-286-apc-btr82a.md) | Vehicle-level units: BTR-82A for the motor rifle company (data, catalog, model) | 🔴 blocked | TASK-283 (soft: TASK-284) |
+| [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286 |
+| [TASK-288](TASK-288-command-points-per-platoon.md) | Vehicle-level units: command points per platoon | 🔴 blocked | TASK-281 |
+| [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🔴 blocked | TASK-281, TASK-288, TASK-208 |
+| [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🔴 blocked | TASK-289, TASK-210 |
+| [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔴 blocked | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
+| [TASK-292](TASK-292-tactical-ai-platoon-then-unit.md) | Vehicle-level units: tactical AI per platoon, then per unit (≤ 2 s per turn) | 🔴 blocked | TASK-209, TASK-281, TASK-282 |
+| [TASK-293](TASK-293-wrecks-and-squad-casualties.md) | Vehicle-level units: wreck per vehicle, casualty figures per squad, damaged look | 🔴 blocked | TASK-281, TASK-282 (soft: TASK-065) |
+| [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (≤ 16.7 ms) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 |
+| [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-287, TASK-292 |
+| [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295 |
 | [TASK-162](TASK-162-airfield-click-through-window.md) | Strike panel covers eastern targets (Lida airfield): count it in the HUD clear zone | 🔵 done | TASK-150 |
 | [TASK-163](TASK-163-defender-deployment-near-objective.md) | Contact battle deployment: defender placed around the objective | 🔵 done | – |
 | [TASK-164](TASK-164-operation-end-conditions.md) | Operation ends at once when one side is annihilated | 🔵 done | – |
