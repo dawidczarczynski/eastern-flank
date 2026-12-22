@@ -36,6 +36,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `NavArea` – The area a unit can reach (TASK-206, ADR 0029 decision 3): every navigation cell whose op… (`nav_area.gd`)
 - `NavGrid` – The hidden fine navigation grid of the continuous battle map (TASK-206, ADR 0029 decision… (`nav_grid.gd`)
 - `OrderRules` – Unit orders (TASK-081a, GDD "Unit orders"): which orders a unit has and whether one can be (`order_rules.gd`)
+- `PlatoonPoints` – Command points per platoon (TASK-288, GDD "Command points per platoon"): the scaling of a (`platoon_points.gd`)
 - `RenderHeightfield` – The render heightfield (TASK-223d, ADR 0034 decision 3): the real ground height in metres… (`render_heightfield.gd`)
 - `Replay` – Rebuilds a match from a MatchRecord: the scenario's starting state from the seed, then ev… (`replay.gd`)
 - `RiverWidths` – Real river widths from the land-cover raster (TASK-216 follow-up): OSM draws a big river… (`river_widths.gd`)

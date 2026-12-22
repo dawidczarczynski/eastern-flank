@@ -206,6 +206,9 @@ static func from_setup(setup: BattleSetup) -> GameState:
 			push_error("Scenario: negative command points")
 			return null
 		points.append(side.command_points)
+	if setup.vehicle_level:
+		points = PlatoonPoints.scaled_for_state(state, setup, points)
+		state.per_order_points = true
 	state.set_command_points_per_turn(points)
 	for player in mini(setup.conditions.size(), state.player_count):
 		state.position_bonus_per_player[player] = setup.conditions[player].position_bonus
