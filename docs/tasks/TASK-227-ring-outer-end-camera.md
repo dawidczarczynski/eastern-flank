@@ -5,6 +5,7 @@
 - **Depends on**: TASK-204
 - **Sections**: ADR 0035; TASK-204 "Implementation notes" (outer end, camera clamp); TASK-052 (backdrop ring)
 - **Model**: sonnet
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

@@ -5,6 +5,7 @@
 - **Depends on**: TASK-111, TASK-134, TASK-135 (TASK-136 / TASK-137 no longer block it – re-scoped 2026-12-05, see below; TASK-136 was then dropped for TASK-254)
 - **Sections**: GDD "Open questions" (Realistic scale); ADR 0021
 - **Model**: sonnet
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

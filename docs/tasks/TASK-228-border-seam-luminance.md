@@ -5,6 +5,7 @@
 - **Depends on**: TASK-204
 - **Sections**: TASK-204 acceptance criteria (luminance strip); docs/TOOLS.md (screenshot)
 - **Model**: sonnet
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

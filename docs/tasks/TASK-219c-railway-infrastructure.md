@@ -5,6 +5,7 @@
 - **Depends on**: TASK-219b, TASK-218a (planner / drawer pattern, sign atlas, rule resource pattern); soft: TASK-198
 - **Sections**: ARCHITECTURE "Terrain rendering"; code (grep CODEMAP): `RailwayPlanner` (219b), `RoadFurniturePlanner` (218a), `bridge_sites.gd`, building templates used by settlements (TASK-194 … 198)
 - **Model**: sonnet
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

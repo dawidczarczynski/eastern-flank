@@ -5,6 +5,7 @@
 - **Depends on**: TASK-205
 - **Sections**: ADR 0029 (decisions 3, 5)
 - **Model**: opus
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

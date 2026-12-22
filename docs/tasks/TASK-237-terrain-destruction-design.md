@@ -5,6 +5,7 @@
 - **Depends on**: –
 - **Sections**: GDD "Combat" and "Terrain" sections (game-designer picks), ADR 0029 (continuous tactical space), ADR 0036 (decision 7)
 - **Model**: opus (game-designer)
+- **Topic**: Real-scale look
 - **Tags**: battle-look, perf-scale
 
 ## Goal

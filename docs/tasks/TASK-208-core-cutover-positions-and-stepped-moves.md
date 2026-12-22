@@ -5,6 +5,7 @@
 - **Depends on**: TASK-205, TASK-206, TASK-207
 - **Sections**: ADR 0029 (decisions 1, 5, 6); ARCHITECTURE "Flow of a single action", "Events"; GDD "Unit orders"
 - **Model**: opus
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

@@ -5,6 +5,7 @@
 - **Depends on**: TASK-195a, TASK-195b, TASK-108g, TASK-199b, TASK-215b, TASK-236, TASK-218a (all done)
 - **Sections**: ARCHITECTURE "Chunked world", "Trees", "Terrain rendering"; ADR 0043 (decisions 4, 7), ADR 0042, ADR 0036; docs/GPU_SCATTER_PATTERNS.md §3, §6, §8, §9; look reference (TASK-190, `docs/design/look_references.md`); Implementation notes of TASK-199b, 195b, 218a; code (grep CODEMAP): `BuildingFootprints`, `BuildingMask`, `ScatterPolyline`, `TreeFeatures`, `LandCover`, `RoadFurniturePlanner`, `RoadFurnitureField`
 - **Model**: opus (rule-derived plot geometry, GPU twins of several hashes, determinism)
+- **Topic**: Real-scale look
 - **Tags**: battle-look, perf-scale
 
 ## Goal

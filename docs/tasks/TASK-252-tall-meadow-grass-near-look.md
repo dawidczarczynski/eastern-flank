@@ -5,6 +5,7 @@
 - **Depends on**: TASK-217b (soft: TASK-249)
 - **Sections**: look targets per camera height docs/design/look_references.md (human references 2026-12-05); TASK-217b / TASK-244 notes; code: `GpuGrassField`, `GrassRules`, `GrassTexture`, `GrassMesh`, `Wind`
 - **Model**: opus
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

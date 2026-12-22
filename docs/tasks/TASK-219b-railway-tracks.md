@@ -5,6 +5,7 @@
 - **Depends on**: TASK-219a, TASK-134 (terrain LOD, exact surface), TASK-108c (bridge machinery); soft: TASK-202
 - **Sections**: ARCHITECTURE "Terrain rendering" (ribbons), "River water and bridges"; code (grep CODEMAP): `FeatureRibbonPlanner`, `FeatureRibbons`, `bridge_sites.gd`, `bridges.gd`, `MapScale`
 - **Model**: opus (smoothed gradient profile, cut / embankment geometry)
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

@@ -5,6 +5,7 @@
 - **Depends on**: TASK-208, TASK-210
 - **Sections**: ADR 0029; docs/design/ mockups (battle HUD, range overlay)
 - **Model**: sonnet
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

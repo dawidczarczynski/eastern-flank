@@ -5,6 +5,7 @@
 - **Depends on**: TASK-208
 - **Sections**: ADR 0029; GDD "AI" (find with `tools/doc.py gdd`)
 - **Model**: opus
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

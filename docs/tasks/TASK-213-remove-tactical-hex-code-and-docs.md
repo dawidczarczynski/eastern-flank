@@ -5,6 +5,7 @@
 - **Depends on**: TASK-209, TASK-210, TASK-211, TASK-212
 - **Sections**: ADR 0029; ARCHITECTURE "Coordinates", "Events"; GDD (tactical sections)
 - **Model**: sonnet
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

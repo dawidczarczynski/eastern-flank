@@ -5,6 +5,7 @@
 - **Depends on**: – (soft: TASK-208 continuous positions, TASK-209 tactical AI positions, TASK-210 view selection)
 - **Sections**: GDD "Units" (incl. "Vehicle-level battle units"), "Stat derivation rules", "Combat" + "Per-element rolls", "Unit orders", "Formations", "Battle hand-off and auto-resolve", "Open questions" (Realistic scale)
 - **Model**: opus (game-designer)
+- **Topic**: Tactical rules
 - **Tags**: units, tactical-rules, battle-look
 
 ## Goal

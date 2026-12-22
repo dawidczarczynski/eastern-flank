@@ -5,6 +5,7 @@
 - **Depends on**: –
 - **Sections**: ADR 0029; ARCHITECTURE "Coordinates"
 - **Model**: opus
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

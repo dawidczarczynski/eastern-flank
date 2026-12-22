@@ -5,6 +5,7 @@
 - **Depends on**: TASK-208
 - **Sections**: ADR 0028, ADR 0029; ARCHITECTURE "Chunked world", "Terrain rendering"
 - **Model**: sonnet
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space, battle-look
 
 ## Goal

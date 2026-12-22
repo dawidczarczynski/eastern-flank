@@ -5,6 +5,7 @@
 - **Depends on**: TASK-204
 - **Sections**: TASK-204 "Implementation notes" (frame rows, paired breakdown); ADR 0035; docs/GPU_SCATTER_PATTERNS.md (read first); CLAUDE.md performance budget
 - **Model**: sonnet
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

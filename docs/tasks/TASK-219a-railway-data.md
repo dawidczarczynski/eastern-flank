@@ -5,6 +5,7 @@
 - **Depends on**: – (soft: TASK-202 – same importer walk and loaders; whichever lands second takes the next chunk plane index)
 - **Sections**: ARCHITECTURE "Two layers" (tactical layer planes), "Terrain rendering"; code (grep CODEMAP): `imported_map.gd`, `tactical_layer.gd`, `tactical_chunk.gd`, `hex_grid.gd` (road / river link masks)
 - **Model**: sonnet
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

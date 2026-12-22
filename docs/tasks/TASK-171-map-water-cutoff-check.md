@@ -5,7 +5,7 @@
 - **Depends on**: – (soft: TASK-206 – connectivity is a `NavGrid` reachability query after the continuous cutover)
 - **Sections**: to be filled when specified
 - **Model**: sonnet
-- **Topic**: Two-layer game
+- **Topic**: Tactical rules
 - **Tags**: tactical-rules
 
 ## Goal

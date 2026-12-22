@@ -5,6 +5,7 @@
 - **Depends on**: TASK-108c (soft: TASK-219a railway data, TASK-218b overpasses, TASK-216 river widths)
 - **Tags**: battle-look
 - **Model**: opus
+- **Topic**: Real-scale look
 
 ## Goal
 

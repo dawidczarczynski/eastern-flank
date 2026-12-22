@@ -5,6 +5,7 @@
 - **Depends on**: TASK-208
 - **Sections**: ADR 0029; ARCHITECTURE "Unit visuals"; docs/design/ mockups (battle HUD)
 - **Model**: opus
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

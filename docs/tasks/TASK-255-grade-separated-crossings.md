@@ -5,6 +5,7 @@
 - **Depends on**: TASK-202 (road polylines, junction rules), TASK-108c (bridges: deck builder, `WaterBridges`) (soft: TASK-219a railway data, TASK-218a guardrails / parapets, TASK-134 drape)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet); code (grep CODEMAP): `road_ribbons.gd`, `road_junctions.gd`, `road_curves.gd`, `water_bridges.gd`, `bridges.gd`, `bridge_sites.gd`, `feature_ribbons.gd`, `road_geometry.gd`
 - **Model**: opus (graph height solver, new geometry matched to the terrain)
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal
@@ -25,6 +26,7 @@ Where OSM says one road passes over another, it really does in the battle: the o
 - The road ribbon (`RoadRibbons`) is lifted by the profile instead of draped on the terrain; markings, junction patches and kerb returns stay as in TASK-202. The road below is unchanged.
 - No trees, shrubs or grass on decks or embankment tops: the plant clearance reads the raised stretches. The embankment slopes may carry grass.
 - Visual only: movement rules are untouched. TASK-133 / TASK-206 must treat a grade-separated crossing as no connection; this is noted there, not implemented here.
+- **Road pipeline since this task was written (2026-12-22):** road ribbons are planned and built per chunk around the camera (TASK-275b, 8-unit road chunks with a nearest-point start radius TASK-275m), the plan and drape are cheaper and shared (TASK-275i, junction memo, `Claims` ownership), bridges are planned per chunk (TASK-275h). Read those tasks' Implementation notes before planning; new geometry must fit the per-chunk plan, stay bit-identical where it does not change the look, and keep the road ring load numbers of TASK-275i.
 
 ## Acceptance criteria (testable)
 

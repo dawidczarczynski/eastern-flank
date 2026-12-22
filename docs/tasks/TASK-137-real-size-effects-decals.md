@@ -5,6 +5,7 @@
 - **Depends on**: TASK-111 (soft: TASK-134, TASK-254; TASK-136 dropped 2026-12-05 – the real-size models already exist since TASK-111)
 - **Sections**: GDD "Visual direction"; ADR 0021; TASK-110 notes "Inventory: scatter, effects, HUD anchors"
 - **Model**: sonnet
+- **Topic**: Real-scale look
 - **Tags**: units, battle-look
 
 ## Goal

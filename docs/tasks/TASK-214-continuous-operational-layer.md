@@ -5,6 +5,7 @@
 - **Depends on**: TASK-213
 - **Sections**: ADR 0029 (decision 8), ADR 0018; GDD "Operational map", "Operational map view"
 - **Model**: opus
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

@@ -1,11 +1,12 @@
 # TASK-279: Tooling: archive done and merged backlog rows in BACKLOG_DONE.md (BACKLOG.md keeps only open tasks)
 
 - **Status**: ready
-- **Layers**: tools (`tools/backlog.py`, `tools/backlog_view/backlog_data.py`, `tools/devtools/chat.py`), docs (CLAUDE.md, skills / agents that mention BACKLOG.md)
+- **Layers**: tools (`tools/backlog.py`, `tools/backlog_view/backlog_data.py`), docs (CLAUDE.md, skills / agents that mention BACKLOG.md)
 - **Depends on**: –
 - **Sections**: none (tooling only); read `tools/backlog.py` and `tools/backlog_view/backlog_data.py`
 - **Model**: sonnet
 - **Topic**: Tooling
+- **Tags**: tooling
 
 ## Goal
 
@@ -13,7 +14,7 @@ BACKLOG.md has grown to ~122 KB (374 rows, 302 of them `done` or `merged`), more
 
 ## Context
 
-- Readers of BACKLOG.md: `tools/backlog.py` (dependency resolution needs the done rows: a hard dependency on a done task must still resolve), `tools/backlog_view/backlog_data.py` (backlog viewer, `tools/backlog_view.sh`, shows all rows incl. done), `tools/devtools/chat.py` (`{id, title, status}` of a row), `tools/devtools/registry.py` (description only), `tools/night_run.py` (prompt text), skills `.claude/skills/{idea,refine-task,implement-task,context-curator}/SKILL.md`, agents `.claude/agents/{game-designer,reviewer}.md`, CLAUDE.md.
+- Readers of BACKLOG.md: `tools/backlog.py` (dependency resolution needs the done rows: a hard dependency on a done task must still resolve), `tools/backlog_view/backlog_data.py` (backlog viewer, `tools/backlog_view.sh`, shows all rows incl. done; the devtools hub embeds it), `tools/devtools/registry.py` (description only), skills `.claude/skills/{idea,refine-task,implement-task,context-curator}/SKILL.md`, agents `.claude/agents/{game-designer,reviewer}.md`, CLAUDE.md. (The devtools Claude chat and `tools/night_run.py` were removed 2026-12-22.)
 - The tag lines (`Tag \`battle-look\` – …: TASK-…`) at the end of BACKLOG.md list done tasks too; they stay in BACKLOG.md (the viewer and agents use them) unless the implementer finds a cleaner split.
 - Decided 2026-12-22 (human): archive the done rows; written up as this small task first because tools must read both files.
 
@@ -23,7 +24,6 @@ BACKLOG.md has grown to ~122 KB (374 rows, 302 of them `done` or `merged`), more
 - [ ] `tools/backlog.py` (check, `--fix`, `--ready`) reads both files: dependencies on archived tasks resolve as done, so no open task changes `blocked` / `ready` because of the move (test: statuses identical before and after `--archive` on a fixture and on the real backlog).
 - [ ] `--fix` after a task becomes `done` leaves the row in BACKLOG.md (archiving is an explicit `--archive`, run by `tools/check.sh` or by hand – implementer picks and documents one); a status-line / row mismatch is still reported for rows in either file.
 - [ ] Backlog viewer (`tools/backlog_view/backlog_data.py`) shows archived rows as before (its tests in `tools/backlog_view/test_backlog_view.py` pass and cover a row from BACKLOG_DONE.md); its change-detection hash includes BACKLOG_DONE.md.
-- [ ] `tools/devtools/chat.py` finds a task in either file (`tools/devtools/test_chat.py` covers an archived id).
 - [ ] CLAUDE.md, the skills and agents above name BACKLOG_DONE.md where they describe finding a task's row or reading done tasks; the "~50 KB" note matches the new size.
 - [ ] After running `--archive` on the real backlog: BACKLOG.md holds only open rows plus the tag lines (expected < 40 KB), `tools/backlog.py` reports no error, `tools/check.sh` passes.
 

@@ -5,6 +5,7 @@
 - **Depends on**: TASK-205
 - **Sections**: ADR 0029 (decision 4); GDD "Combat" (find with `tools/doc.py gdd`)
 - **Model**: sonnet
+- **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
 ## Goal

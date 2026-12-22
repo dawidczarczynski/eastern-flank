@@ -5,6 +5,7 @@
 - **Depends on**: TASK-194a, TASK-194b, TASK-196b
 - **Sections**: ADR for buildings (TASK-193); `/model-unit` habit for reference images
 - **Model**: opus
+- **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal

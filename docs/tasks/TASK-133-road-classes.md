@@ -6,6 +6,7 @@
 - **Tags**: tactical-rules
 - **Sections**: GDD "Map" (bullet "Road classes"), "Open questions" (bullet "Road classes"); `docs/tasks/TASK-108-terrain-types-from-real-data.md` (link encoding, "Road classes"); ADR 0011 (CC0 textures), ADR 0019
 - **Model**: split – see "Suggested split" (133a opus, 133b sonnet, 133c sonnet)
+- **Topic**: Tactical rules
 
 Decision of the human, 2026-11-10: roads are told apart by class, each class **looks different and changes the rules** (speed, hence movement cost). Status stays `idea` until the open questions are answered; then split into 133a-c and mark `ready`.
 
