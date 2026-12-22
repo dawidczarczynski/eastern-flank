@@ -457,7 +457,7 @@ DEF. MOD,Def. mod,Mod. obr.
 RESET,Reset,Reset
 TIP_GRID_BATTLE,Shows or hides the hex grid over the battlefield.,Pokazuje lub ukrywa siatkę hexów na polu bitwy.
 TIP_GRID_MAP,Shows or hides a thin helper hex grid over the map.,Pokazuje lub ukrywa cienką pomocniczą siatkę hexów na mapie.
-TIP_RESET_VIEW,Eases the camera tilt back to the default.,Płynnie przywraca domyślne nachylenie kamery.
+TIP_RESET_VIEW,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
 TIP_DESELECT,Deselects the unit and closes the unit ring.,Odznacza jednostkę i zamyka menu jednostki.
 TIP_SAVE_MATCH,Saves a record of the match so far (for bug reports).,Zapisuje zapis dotychczasowego meczu (do zgłaszania błędów).
 TIP_SAVE_OPERATION,Saves the operation; Continue in the main menu loads it.,Zapisuje operację; „Kontynuuj” w menu głównym ją wczytuje.
@@ -917,6 +917,5 @@ WHEEL ↓,WHEEL ↓,KÓŁKO ↓
 TIP_MINIMAP_ZOOM_IN,Camera closer by one notch.,Kamera bliżej o jeden stopień.
 TIP_MINIMAP_ZOOM_OUT,Camera farther by one notch.,Kamera dalej o jeden stopień.
 TIP_MINIMAP_NORTH,Turns the camera so that north is up.,"Obraca kamerę tak, by północ była u góry."
-TIP_MINIMAP_RESET,Back to the default camera tilt.,Powrót do domyślnego nachylenia kamery.
-RESET TILT,RESET TILT,RESET NACHYLENIA
+TIP_MINIMAP_RESET,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
 HOME,HOME,HOME

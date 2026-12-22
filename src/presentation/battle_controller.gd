@@ -234,6 +234,7 @@ func _ready() -> void:
 	_camera_rig.set_ground_query(_map_view.camera_ground_height)
 	var center := _map_view.center()
 	_camera_rig.set_view(Vector2(center.x, center.z), 0.0, CameraRig.START_DISTANCE)
+	_camera_rig.remember_start_view()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_camera_rig.clicked.connect(_on_camera_clicked)
 	# The chunks plan on worker threads: start them first, so the unit views (main thread only) are
@@ -679,7 +680,7 @@ func _setup_minimap(state: GameState) -> void:
 				_camera_rig.ease_to(world)
 	)
 	minimap.north_pressed.connect(func() -> void: _camera_rig.ease_to(_camera_rig.target(), 0.0))
-	minimap.reset_pressed.connect(func() -> void: _camera_rig.reset_tilt())
+	minimap.reset_pressed.connect(func() -> void: _camera_rig.reset_view())
 	minimap.zoom_notch.connect(func(notches: float) -> void: _camera_rig.zoom_step(notches))
 	_update_minimap_units()
 
@@ -2152,7 +2153,7 @@ func _on_action_pressed(id: StringName) -> void:
 		BattleHud.ACTION_GRID:
 			_toggle_grid()
 		BattleHud.ACTION_RESET_VIEW:
-			_camera_rig.reset_tilt()
+			_camera_rig.reset_view()
 		BattleHud.ACTION_DESELECT:
 			if _input_allowed() and not cancel_fire_support():
 				_select(-1)

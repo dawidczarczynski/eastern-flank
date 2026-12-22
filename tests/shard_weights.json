@@ -96,8 +96,8 @@
 144
 ],
 "test_battle_look.gd": [
-48,
-48
+1593,
+1593
 ],
 "test_battle_menu.gd": [
 41,
@@ -352,8 +352,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-13288,
-13288
+4367,
+4367
 ],
 "test_crop_plant_rules.gd": [
 7580,
@@ -456,8 +456,8 @@
 6275
 ],
 "test_forest_full_trees.gd": [
-8433,
-8433
+19655,
+19655
 ],
 "test_forest_mantle.gd": [
 847,
@@ -572,8 +572,8 @@
 33
 ],
 "test_hud_notices.gd": [
-1323,
-1323
+115,
+115
 ],
 "test_hud_shapes.gd": [
 5,
@@ -704,12 +704,12 @@
 8296
 ],
 "test_map_view_overlays.gd": [
-6731,
-6731
+13688,
+13688
 ],
 "test_map_view_rivers.gd": [
-11949,
-11949
+5742,
+5742
 ],
 "test_map_warm_up.gd": [
 1,
@@ -752,8 +752,8 @@
 1731
 ],
 "test_model_merge.gd": [
-2111,
-2111
+4982,
+4982
 ],
 "test_model_size_floor.gd": [
 1,
@@ -764,8 +764,8 @@
 0
 ],
 "test_motion_fx.gd": [
-34,
-34
+1047,
+1047
 ],
 "test_move_animation.gd": [
 0,
@@ -1160,8 +1160,8 @@
 5615
 ],
 "test_staff_map_air_defence.gd": [
-1551,
-1551
+6845,
+6845
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1520,8 +1520,8 @@
 923
 ],
 "test_unit_catalog.gd": [
-2590,
-2590
+7277,
+7277
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1536,12 +1536,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-112,
-112
+2681,
+2681
 ],
 "test_unit_model_contract.gd": [
-10523,
-5971
+4778,
+226
 ],
 "test_unit_models.gd": [
 1524,
