@@ -1,6 +1,6 @@
 # TASK-254: Battle unit = one vehicle or squad (design study)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: design (GDD, ADR, follow-up tasks); later core / ai / presentation
 - **Depends on**: – (soft: TASK-208 continuous positions, TASK-209 tactical AI positions, TASK-210 view selection)
 - **Sections**: GDD "Units" (incl. "Vehicle-level battle units"), "Stat derivation rules", "Combat" + "Per-element rolls", "Unit orders", "Formations", "Battle hand-off and auto-resolve", "Open questions" (Realistic scale)

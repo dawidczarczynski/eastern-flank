@@ -1,6 +1,6 @@
 # TASK-281: Company -> vehicles / squads expansion, platoon data, losses back (hexes, behind a dev flag)
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core, data
 - **Depends on**: TASK-254 (design accepted by the human)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (TO&E, cap rule, losses back), "Formations", "Battle hand-off and auto-resolve"; ADR 0046
