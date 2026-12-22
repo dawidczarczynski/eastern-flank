@@ -35,6 +35,7 @@ var _columns: Array[int] = []  # wrecks that may show a billboard column (in vie
 var _since_select := 1.0e9
 var _multimesh: MultiMesh
 var _dirty := true
+var _warming := false
 
 
 ## `count` emitters; wrecks closer than `near_range` (and in view) may get one, those closer than
@@ -55,6 +56,38 @@ func setup(count: int, near_range: float, far_range: float, columns := 24) -> vo
 		_slot_share.append(0.0)
 	_build_billboards(billboard_max * 2)  # room for the columns that fade out
 	set_process(true)
+
+
+## Shows the first emitter and one billboard column at world `at` – while the loading screen
+## covers the view – so their pipelines compile behind the loading screen, not at the first
+## wreck (TASK-240); end_warm_up() returns them idle (the emitter's puffs are cleared). Outside
+## the tree, or before any wreck could use them, it does nothing.
+func warm_up(at: Vector3) -> void:
+	if not is_inside_tree() or _warming or _emitters.is_empty() or _slot_wreck[0] >= 0:
+		return
+	_warming = true
+	var emitter := _emitters[0]
+	_put(emitter, at)
+	emitter.amount_ratio = 1.0
+	emitter.emitting = true
+	if _multimesh != null and _multimesh.instance_count > 0:
+		_multimesh.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.01), at))
+		_multimesh.set_instance_color(0, Color(PUFF_COLOR[0], 0.01))
+		_multimesh.visible_instance_count = 1
+
+
+## Ends warm_up(): the emitter stops with its puffs cleared, the column goes.
+func end_warm_up() -> void:
+	if not _warming:
+		return
+	_warming = false
+	if _slot_wreck[0] < 0:
+		var emitter := _emitters[0]
+		emitter.restart()
+		emitter.emitting = false
+		emitter.amount_ratio = 0.0
+	_dirty = true
+	_write_billboards()
 
 
 func register(wreck: WreckView) -> void:

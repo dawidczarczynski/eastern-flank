@@ -47,6 +47,60 @@ def log12(mid=(23.03, 33.93, 5.0, 2, 1), stress=(30.10, 41.00, 8.0, 3, 4)):
 	)
 
 
+def log13(kinds_mid="0/0/0/6/2", kinds_stress="0/1/0/0/1"):
+	"""A 13-field suite log (TASK-240): log12 plus the compile kinds c/m/s/draw/spec."""
+	lines = []
+	for line in log12(mid=(23.03, 33.93, 5.0, 2, 8), stress=(30.10, 41.00, 8.0, 3, 2)).splitlines():
+		if line.startswith("SUITE_ROW suwalki mid"):
+			line += " " + kinds_mid
+		elif line.startswith("SUITE_ROW suwalki stress"):
+			line += " " + kinds_stress
+		lines.append(line)
+	return "\n".join(lines) + "\n"
+
+
+class CompileKindsTest(unittest.TestCase):
+	def test_a_13_field_row_has_the_kinds(self):
+		rows = perf_history.parse_log(log13())["rows"]
+		self.assertEqual(rows[0]["compiles"], 8)
+		self.assertEqual(rows[0]["compile_kinds"], "0/0/0/6/2")
+		self.assertEqual(rows[1]["compile_kinds"], "0/1/0/0/1")
+
+	def test_old_rows_have_no_kinds(self):
+		self.assertIsNone(perf_history.parse_log(LOG)["rows"][0]["compile_kinds"])
+		self.assertIsNone(perf_history.parse_log(log12())["rows"][0]["compile_kinds"])
+
+	def test_n_a_kinds(self):
+		self.assertIsNone(perf_history.parse_log(log13(kinds_mid="n/a"))["rows"][0]["compile_kinds"])
+
+	def test_bad_kinds_fail(self):
+		for bad in ("1/2/3", "a/0/0/0/0", "1/2/3/4/5/6", "-1/0/0/0/0"):
+			with self.assertRaises(ValueError, msg=bad):
+				perf_history.parse_log(log13(kinds_mid=bad))
+
+	def test_the_table_shows_the_kinds(self):
+		table = perf_history.format_table(perf_history.parse_log(log13()))
+		self.assertIn("c/m/s/draw/spec", table)
+		self.assertIn("0/0/0/6/2", table)
+		self.assertIn("n/a", perf_history.format_table(perf_history.parse_log(log12())))
+
+	def test_unusable_compiles_clear_the_kinds(self):
+		run = perf_history.parse_log(log13(kinds_mid="0/0/0/0/0", kinds_stress="0/0/0/0/0"))
+		for row in run["rows"]:
+			row["compiles"] = 0
+		run["mode"] = "cold"
+		perf_history.mark_unusable_compiles(run)
+		self.assertTrue(all(row["compile_kinds"] is None for row in run["rows"]))
+
+	def test_kinds_are_not_gated(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			path = Path(tmp) / "history.csv"
+			perf_history.append_history(path, perf_history.parse_log(log13()), "old", "2026-12-01")
+			new = perf_history.parse_log(log13(kinds_mid="0/0/0/0/8"))
+			flags = [f for _r, _o, f, _t in perf_history.compare(new, perf_history.history_rows(path))]
+			self.assertEqual(flags, [False, False])
+
+
 class WholeViewRowTest(unittest.TestCase):
 	def test_a_12_field_row_is_read(self):
 		run = perf_history.parse_log(log12())
@@ -210,8 +264,25 @@ class GateTest(unittest.TestCase):
 		self.assertEqual(history[6]["compiles"], "1")
 
 	def test_columns_end_with_the_new_ones(self):
-		self.assertEqual(perf_history.COLUMNS[-4:], ["hitch_ms", "hitches", "compiles", "mode"])
-		self.assertEqual(len(perf_history.COLUMNS), 18)
+		self.assertEqual(perf_history.COLUMNS[-5:], ["hitch_ms", "hitches", "compiles", "mode", "compile_kinds"])
+		self.assertEqual(len(perf_history.COLUMNS), 19)
+
+	def test_a_file_without_compile_kinds_still_reads_and_migrates(self):
+		header18 = ",".join(perf_history.COLUMNS[:18])
+		row18 = OLD_ROW % "h0" + ",5.0,0,8,warm"
+		self.path.write_text(header18 + "\n" + row18 + "\n")
+		history = perf_history.history_rows(self.path)
+		self.assertEqual(history[0]["compiles"], "8")
+		self.assertIsNone(history[0].get("compile_kinds"))
+		run = perf_history.parse_log(log13())
+		for row in run["rows"]:
+			row["view_hash"] = "new"
+		perf_history.append_history(self.path, run, "abc", "2026-12-22")
+		history = perf_history.history_rows(self.path)
+		self.assertEqual(len(history), 3)
+		self.assertEqual(history[0]["compile_kinds"], "")
+		self.assertEqual(history[0]["compiles"], "8")
+		self.assertEqual(history[1]["compile_kinds"], "0/0/0/6/2")
 
 
 class UnusableCompilesTest(unittest.TestCase):

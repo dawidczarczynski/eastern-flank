@@ -10,9 +10,10 @@ const VIEWS_PATH := "res://tools/perf_views.json"
 const SETTLE_FRAMES := 40
 const SAMPLE_FRAMES := 150
 
-## Frames drawn after a view's camera is set and before it is timed (not for `stress` and
-## `first_fight`, whose first frames count): uploads of the chunks built at once for the view land
-## in them (TASK-275b; the compile counter still covers them).
+## Frames drawn after a view's camera is set and before it is timed (not for `stress`, whose build
+## counts from its first frame): uploads of the chunks built at once for the view land in them
+## (TASK-275b; the compile counter still covers them). `first_fight` plays its fight after them
+## (TASK-240), so its first timed frame shows the first effects, not the camera jump.
 const LEAD_FRAMES := 3
 
 ## "" or why the group could not be read.
@@ -23,6 +24,7 @@ var _battle: Node
 var _group: Dictionary = {}
 var _views: Array = []
 var _lead := 0
+var _fight_pending := false  # the first_fight view plays its fight when its lead frames are over
 var _index := -1  # the view being timed
 var _frame := 0
 var _last_usec := 0
@@ -198,7 +200,7 @@ static func build_stress(battle: Node, view: Dictionary) -> String:
 
 ## Advances the suite by one rendered frame; true once every view is timed and printed. Every
 ## frame of a view (settle + sampled) goes to FrameHitches; the compile counter is read before the
-## view's content is built, so a stress build or the first effects count.
+## view's content is built, so a stress build, a focus jump's chunks or the first effects count.
 func step() -> bool:
 	var now := Time.get_ticks_usec()
 	if _lead > 0:
@@ -206,6 +208,9 @@ func step() -> bool:
 		# for the start view, a focus jump's) are uploaded to the GPU in the next frames (the road
 		# ribbons' meshes are made on workers): those frames belong to no view.
 		_lead -= 1
+		if _lead == 0 and _fight_pending:
+			_fight_pending = false
+			_notes.append(String(_battle.call("debug_first_fight")))
 		_last_usec = Time.get_ticks_usec()
 		return false
 	if _index < 0 or _frame >= SETTLE_FRAMES + SAMPLE_FRAMES:
@@ -217,8 +222,8 @@ func step() -> bool:
 			return true
 		_begin_view(_views[_index])
 		var view: Dictionary = _views[_index]
-		# A stress build and the first fight's effects are meant to count from their first frame.
-		if not view.has("stress") and not view.has("first_fight"):
+		# A stress build is meant to count from its first frame.
+		if not view.has("stress"):
 			_lead = LEAD_FRAMES
 		_last_usec = Time.get_ticks_usec()
 		return false
@@ -233,7 +238,7 @@ func step() -> bool:
 
 
 func _begin_view(view: Dictionary) -> void:
-	_hitches.begin(FrameHitches.counter_sum())
+	_hitches.begin(FrameHitches.counter_sum(), FrameHitches.counter_kinds())
 	_gpu_ms = 0.0
 	_cpu_ms = 0.0
 	_notes.clear()
@@ -247,18 +252,17 @@ func _begin_view(view: Dictionary) -> void:
 			deg_to_rad(float(focus[2])),
 			float(focus[3])
 		)
-		if view.has("first_fight"):
-			_notes.append(String(_battle.call("debug_first_fight")))
+		_fight_pending = view.has("first_fight")
 
 
 func _print_view(view: Dictionary) -> void:
-	var compiles := _hitches.finish(FrameHitches.counter_sum())
+	var compiles := _hitches.finish(FrameHitches.counter_sum(), FrameHitches.counter_kinds())
 	var count := maxi(_hitches.sample_count(), 1)
 	var draws := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000
 	print(
 		(
-			"SUITE_ROW %s %s %.2f %.2f %.2f %.2f %d %d %.2f %d %d"
+			"SUITE_ROW %s %s %.2f %.2f %.2f %.2f %d %d %.2f %d %d %s"
 			% [
 				_group["name"],
 				view["name"],
@@ -271,6 +275,7 @@ func _print_view(view: Dictionary) -> void:
 				_hitches.hitch_ms(),
 				_hitches.hitches(),
 				compiles,
+				_hitches.kinds_text(),
 			]
 		)
 	)

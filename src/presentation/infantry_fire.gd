@@ -34,8 +34,8 @@ const BLAST_SIZE := 0.9
 const BLAST_TIME := 0.32
 const BLAST_LIGHT_ENERGY := 8.0
 const BLAST_LIGHT_RANGE := 3.0
-## The off-map spot where warm_up() shows everything for a frame.
-const PARK := Vector3(0.0, -50.0, 0.0)
+## Scale of every piece while warm_up() shows it (a speck behind the loading screen).
+const WARM_UP_SCALE := 0.01
 
 var _muzzle_fx: Array[FlashFx] = []
 var _puff_fx: Array[FlashFx] = []
@@ -115,6 +115,36 @@ func _streak() -> MeshInstance3D:
 	streak.visible = false
 	add_child(streak)
 	return streak
+
+
+## Shows a speck of every pooled piece – flashes, a tracer streak, the rocket body and (on HIGH) a
+## faint light – at world `at`, a point in front of the camera while the loading screen covers the
+## view, so their pipelines compile behind it, not at the first infantry attack (TASK-240);
+## end_warm_up() hides them again. Outside the tree it does nothing.
+func warm_up(at: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	var local := to_local(at)
+	for fx: FlashFx in [_muzzle_fx[0], _puff_fx[0], _rocket_flash, _blast_flash]:
+		fx.position = local
+		fx.pose(0.0)
+		fx.scale *= WARM_UP_SCALE
+	for streak: MeshInstance3D in [_streaks[0], _rocket_body]:
+		streak.transform = Transform3D(Basis.from_scale(Vector3.ONE * WARM_UP_SCALE), local)
+		streak.visible = true
+	for light: OmniLight3D in [_light, _blast_light]:
+		if light != null:
+			light.position = local
+			light.light_energy = 0.01
+			light.visible = true
+
+
+## Hides everything warm_up() showed (idle, as after an attack).
+func end_warm_up() -> void:
+	_end()
+	for fx: FlashFx in [_muzzle_fx[0], _puff_fx[0], _rocket_flash]:
+		fx.pose(-1.0)
+	_streaks[0].visible = false
 
 
 ## Rocket description for append_to(): {from (muzzle), to, t0, flight}.

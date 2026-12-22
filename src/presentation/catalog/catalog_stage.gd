@@ -394,7 +394,7 @@ func _salvo_pool() -> SalvoFxPool:
 		_salvo_fx = SalvoFxPool.new(FX_BOUNDS)
 		add_child(_salvo_fx)
 		_salvo_fx.set_sun(_sun.transform.basis.z, _sun.light_color)
-		_salvo_fx.warm_up(Vector2.ZERO, quality.get("fx_lights", false))
+		_salvo_fx.with_lights = quality.get("fx_lights", false)
 	return _salvo_fx
 
 

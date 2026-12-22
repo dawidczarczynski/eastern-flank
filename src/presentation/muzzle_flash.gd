@@ -11,8 +11,8 @@ const LIGHT_RANGE := 2.0
 ## Flash diameter in world units at the nominal model scale (times VisualScale.unit_model_scale()).
 const BASE_SIZE := 0.2
 const FLASH_TIME := 0.12
-## Where warm_up() shows the flash for one frame (far below the map).
-const WARM_UP_POSITION := Vector3(0.0, -50.0, 0.0)
+## Scale of the flash while warm_up() shows it (a speck in view, behind the loading screen).
+const WARM_UP_SCALE := 0.01
 
 var flash_size := BASE_SIZE
 
@@ -20,12 +20,12 @@ var _ball: FlashFx
 var _light: OmniLight3D
 
 
-## A flash added to `parent` and warmed up; the light only when `quality["fx_lights"]`.
+## A flash added to `parent`; the light only when `quality["fx_lights"]`. The battle warms it up
+## behind the loading screen (warm_up / end_warm_up, TASK-240).
 static func create(parent: Node, quality: Dictionary) -> MuzzleFlash:
 	var flash := MuzzleFlash.new().setup(quality.get("fx_lights", false))
 	flash.name = "MuzzleFlash"
 	parent.add_child(flash)
-	flash.warm_up()
 	return flash
 
 
@@ -45,17 +45,23 @@ func setup(with_light: bool) -> MuzzleFlash:
 	return self
 
 
-## Shows the flash (and light) for one frame far below the map, so the material and the light
-## variant compile at battle start, not at the first shot. Outside the tree (headless tests, a
-## stage not shown yet) there is nothing to render, so it does nothing.
-func warm_up() -> void:
+## Shows a speck of the flash (and a faint light) at world `at` – a point in front of the camera
+## while the loading screen covers the view – so its pipelines compile behind the loading screen,
+## not at the first shot (TASK-240); end_warm_up() hides it again. Outside the tree (headless
+## tests, a stage not shown yet) there is nothing to render, so it does nothing.
+func warm_up(at: Vector3) -> void:
 	if not is_inside_tree():
 		return
-	position = WARM_UP_POSITION
+	global_position = at
 	pose(0.0)
+	_ball.scale *= WARM_UP_SCALE
 	if _light != null:
 		_light.light_energy = 0.01
-	get_tree().process_frame.connect(pose.bind(-1.0), CONNECT_ONE_SHOT)
+
+
+## Hides the flash shown by warm_up() (idle, as before it).
+func end_warm_up() -> void:
+	pose(-1.0)
 
 
 ## Places the flash just in front of the muzzle at world `muzzle`, along the world bore direction.

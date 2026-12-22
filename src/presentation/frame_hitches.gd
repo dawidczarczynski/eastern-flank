@@ -3,7 +3,18 @@ extends RefCounted
 ## Hitch bookkeeping of one view of the frame suite (TASK-239, tools/perf_suite.gd). Every frame of
 ## the whole view (settle + sampled) feeds the worst frame and the number of frames over the
 ## threshold; avg and max cover only the sampled frames after the settle frames (history stays
-## comparable). `compiles` is the rise of the summed PIPELINE_COMPILATIONS_* monitors.
+## comparable). `compiles` is the rise of the summed PIPELINE_COMPILATIONS_* monitors;
+## `compile_kinds` the rise of each one (canvas / mesh / surface / draw / specialization, TASK-240:
+## in Godot 4.4+ mainly DRAW blocks a frame, SPECIALIZATION compiles in the background).
+
+## The monitors in the order of `compile_kinds()` / `kinds_text()`.
+const KINDS: Array[Performance.Monitor] = [
+	Performance.PIPELINE_COMPILATIONS_CANVAS,
+	Performance.PIPELINE_COMPILATIONS_MESH,
+	Performance.PIPELINE_COMPILATIONS_SURFACE,
+	Performance.PIPELINE_COMPILATIONS_DRAW,
+	Performance.PIPELINE_COMPILATIONS_SPECIALIZATION,
+]
 
 var _threshold_usec: int
 var _settle: int
@@ -16,6 +27,8 @@ var _sample_worst_usec := 0
 var _sample_count := 0
 var _counter_at_begin := 0
 var _compiles := 0
+var _kinds_at_begin := PackedInt32Array()
+var _kinds := PackedInt32Array()
 
 
 func _init(threshold_ms: float, settle_frames: int, sample_frames: int) -> void:
@@ -36,8 +49,19 @@ static func counter_sum() -> int:
 	)
 
 
-## Starts a view; `counter` is the counter sum before anything of the view was built.
-func begin(counter: int) -> void:
+## The pipeline compilation counters of the renderer since the process started, one per KINDS.
+static func counter_kinds() -> PackedInt32Array:
+	var kinds := PackedInt32Array()
+	for monitor in KINDS:
+		kinds.append(int(Performance.get_monitor(monitor)))
+	return kinds
+
+
+## Starts a view; `counter` is the counter sum before anything of the view was built, `kinds`
+## the counters per kind then (counter_kinds(); empty = the kinds are not reported).
+func begin(counter: int, kinds := PackedInt32Array()) -> void:
+	_kinds_at_begin = kinds
+	_kinds = PackedInt32Array()
 	_frames = 0
 	_worst_usec = 0
 	_hitches = 0
@@ -63,9 +87,29 @@ func add_frame(usec: int) -> void:
 
 
 ## Ends the view with the counter sum now; returns (and keeps) the compiles of the view.
-func finish(counter: int) -> int:
+## `kinds` = the counters per kind now (left out = the kinds are not reported).
+func finish(counter: int, kinds := PackedInt32Array()) -> int:
 	_compiles = maxi(counter - _counter_at_begin, 0)
+	_kinds = PackedInt32Array()
+	if kinds.size() == KINDS.size() and _kinds_at_begin.size() == KINDS.size():
+		for i in KINDS.size():
+			_kinds.append(maxi(kinds[i] - _kinds_at_begin[i], 0))
 	return _compiles
+
+
+## The compiles of the view per kind (KINDS order); empty when they were not reported.
+func compile_kinds() -> PackedInt32Array:
+	return _kinds
+
+
+## The kinds as one SUITE_ROW field "canvas/mesh/surface/draw/specialization", "n/a" when unknown.
+func kinds_text() -> String:
+	if _kinds.is_empty():
+		return "n/a"
+	var parts := PackedStringArray()
+	for value in _kinds:
+		parts.append(str(value))
+	return "/".join(parts)
 
 
 func hitch_ms() -> float:

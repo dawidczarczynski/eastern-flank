@@ -30,6 +30,8 @@ const SLOT_PADDING_TOP := 9
 ## bar's centre zone does not shift when the strip replaces the terrain strip.
 const SLOT_WIDTH_SLACK := 12
 const WARM_UP_MAX_MS := 4000
+## How far in front of the start camera the effects show their warm-up specks (world units).
+const EFFECT_WARM_UP_DISTANCE := 0.05
 ## Loading bar checkpoints (share of the bar; the scene load takes LoadingScreen.SCENE_LOAD_SHARE).
 const LOAD_AFTER_HUD := 0.11
 const LOAD_AFTER_MAP := 0.2
@@ -81,6 +83,7 @@ var _briefing: BattleBriefing
 var _menu: BattleMenu  # hamburger: Save, Leave battle / Exit to main menu
 var _sim: GameSimulation
 var _salvo_fx_pool: SalvoFxPool  # TASK-075; null on LOW (no particles)
+var _warm_volley: RocketVolley  # TASK-240: the warm-up speck of a salvo while the screen loads
 var _muzzle_flash: MuzzleFlash  # TASK-048; one for every tank shot of the battle
 var _infantry_fire: InfantryFire  # TASK-188b; tracers and the anti-tank rocket of infantry attacks
 var _audio: AudioDirector  # TASK-123: sound at the same playback moments as the animations
@@ -259,7 +262,9 @@ func _ready() -> void:
 	loading.set_progress(LOAD_AFTER_CHUNKS)
 	loading.set_status("WARMING UP THE RENDERER")
 	LoadTimeline.stage("warm_up")
+	_begin_effect_warm_up()
 	await _warm_up(loading)
+	_end_effect_warm_up()
 	LoadTimeline.done("warm_up")
 	_refresh_hud()
 	_refresh_selection_ui()
@@ -531,6 +536,44 @@ func _warm_up(loading: LoadingScreen) -> void:
 		loading.set_progress(lerpf(LOAD_AFTER_CHUNKS, 1.0, minf(elapsed, 1.0) * 0.9))
 	# The camera-centred layers (full trees, shrubs, grass) are built by the frames above.
 	print("Camera chunk layers: %s" % _map_view.vegetation().chunks.stats())
+
+
+## Every combat effect shows a speck of each of its pieces in front of the start camera while the
+## loading screen covers the view (TASK-240): their materials and pipelines compile behind the
+## loading screen, not as a hitch at the first shot, salvo or wreck smoke. Only what the current
+## quality level uses exists here (a pool missing on LOW is skipped). _end_effect_warm_up()
+## returns them idle.
+func _begin_effect_warm_up() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var at := (
+		camera.global_position
+		- camera.global_basis.z * maxf(camera.near * 4.0, EFFECT_WARM_UP_DISTANCE)
+	)
+	if _muzzle_flash != null:
+		_muzzle_flash.warm_up(at)
+	if _salvo_fx_pool != null:
+		_salvo_fx_pool.warm_up(at)
+	if _infantry_fire != null:
+		_infantry_fire.warm_up(at)
+	_warm_volley = RocketVolley.warm_up(self, at)
+	if _wrecks.smoke_pool() != null:
+		_wrecks.smoke_pool().warm_up(at)
+
+
+func _end_effect_warm_up() -> void:
+	if _muzzle_flash != null:
+		_muzzle_flash.end_warm_up()
+	if _salvo_fx_pool != null:
+		_salvo_fx_pool.end_warm_up()
+	if _infantry_fire != null:
+		_infantry_fire.end_warm_up()
+	if _warm_volley != null:
+		_warm_volley.end_warm_up()
+		_warm_volley = null
+	if _wrecks.smoke_pool() != null:
+		_wrecks.smoke_pool().end_warm_up()
 
 
 ## Throttles the frame rate while the window is in the background; frees the baked far shadow.

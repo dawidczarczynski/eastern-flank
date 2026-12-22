@@ -77,6 +77,8 @@ static var _plume_material: ShaderMaterial
 
 ## The camera that shakes at every impact (set by the battle; null = no shake).
 var camera_rig: CameraRig
+## Whether the battle's volleys light up (quality "fx_lights"): warm_up() shows the light variant.
+var with_lights := false
 ## Particles emitted per layer since creation, and trail points laid under &"trail" (tests).
 var emitted: Dictionary = {}
 
@@ -85,6 +87,7 @@ var _trails: Array[SalvoTrail] = []
 var _columns: Array[Dictionary] = []  # lingering columns: {position, age, carry}
 var _rng := RandomNumberGenerator.new()
 var _wind := Vector3.ZERO  # horizontal drift of smoke (world units / s)
+var _warm: Node3D  # the nodes warm_up() shows, freed by end_warm_up()
 
 
 ## `bounds`: the map rectangle in XZ (the particles' and trails' culling box).
@@ -104,10 +107,6 @@ func _init(bounds := Rect2(-60.0, -60.0, 120.0, 120.0)) -> void:
 		add_child(particles)
 		_layers[layer] = particles
 		emitted[layer] = 0
-		# Warm-up: one particle 50 units below the map (never seen) compiles the layer's shaders
-		# now, not at the first salvo.
-		_emit(layer, Vector3(0.0, -50.0, 0.0), Vector3.ZERO, Color.WHITE, 1.0, 0.1)
-		emitted[layer] = 0
 	for i in TRAILS:
 		var trail := SalvoTrail.new(aabb)
 		add_child(trail)
@@ -126,7 +125,7 @@ static func create(parent: Node, quality: Dictionary, bounds: Rect2, rig: Camera
 	var sun := parent.get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		pool.set_sun(sun.global_transform.basis.z, sun.light_color)
-	pool.warm_up(bounds.get_center(), quality.get("fx_lights", false))
+	pool.with_lights = quality.get("fx_lights", false)
 	return pool
 
 
@@ -139,27 +138,43 @@ func set_sun(towards_sun: Vector3, color: Color) -> void:
 			material.set_shader_parameter("lit_color", color.lerp(Color.WHITE, 0.4))
 
 
-## Shows one tiny instance of every per-volley node type (flame cone, trail, light) for a moment
-## at `centre` (XZ), so their shaders and the light variant compile at battle start, not as a
-## hitch at the first salvo. The nodes stay but are invisible.
-func warm_up(centre: Vector2, with_lights: bool) -> void:
-	var warm := Node3D.new()
-	warm.name = "WarmUp"
-	warm.position = Vector3(centre.x, 0.0, centre.y)
+## Shows a speck of every layer and per-volley node type at world `at` – a point in front of
+## the camera while the loading screen covers the view (TASK-240): one tiny puff per particle
+## layer, a flame cone, a trail and (with `with_lights`) a faint light, so their pipelines compile
+## behind the loading screen, not as a hitch at the first salvo. end_warm_up() returns the pooled
+## trail idle and frees the rest. Outside the tree it does nothing.
+func warm_up(at: Vector3) -> void:
+	if not is_inside_tree() or _warm != null:
+		return
+	_warm = Node3D.new()
+	_warm.name = "WarmUp"
+	add_child(_warm)
+	_warm.global_position = at
 	var plume := make_plume()
 	plume.visible = true
-	plume.scale = Vector3.ONE * 0.001
-	warm.add_child(plume)
+	plume.scale = Vector3.ONE * 0.01
+	_warm.add_child(plume)
 	if with_lights:
 		var light := SalvoLight.new().setup(LAUNCH_LIGHT, 0.01, 1.0, 0.1)
 		light.light_energy = 0.01
-		warm.add_child(light)
-	add_child(warm)
-	var below := Vector3(centre.x, -50.0, centre.y)
-	_trails[0].start(below)
-	_trails[0].extend([below + Vector3.UP * 0.1] as Array[Vector3], below + Vector3.UP * 0.2)
-	_trails[0].stop()
+		_warm.add_child(light)
+	for layer: StringName in _layers:
+		_emit(layer, at, Vector3.ZERO, Color.WHITE, 0.01, 0.1)
+		emitted[layer] = 0
+	_trails[0].start(at)
+	_trails[0].extend([at + Vector3.UP * 0.005] as Array[Vector3], at + Vector3.UP * 0.01)
 	emitted[&"trail"] = 0
+
+
+## Ends warm_up(): the trail is idle again, the shown nodes are freed (the specks of puffs die
+## out on their own).
+func end_warm_up() -> void:
+	if _warm == null:
+		return
+	_trails[0].stop()
+	_trails[0].visible = false  # idle at once, not fading out in front of the start camera
+	_warm.queue_free()
+	_warm = null
 
 
 ## The effects object for a volley: the pool's implementation when the pool exists and `quality`

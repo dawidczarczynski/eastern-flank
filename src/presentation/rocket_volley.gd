@@ -48,6 +48,8 @@ const SHELL_GLOW_SIZE := 0.04
 ## Pod recoil per launch (elevation offset, rad) and the time it eases back.
 const JOLT := 0.012
 const JOLT_TIME := 0.12
+## Scale of the warm-up rocket (a speck behind the loading screen).
+const WARM_UP_SCALE := 0.01
 
 ## The salvo's effect hooks; the base class does nothing. Assign before setup().
 var effects: SalvoEffects = SalvoEffects.new()
@@ -75,6 +77,37 @@ var _gunner: UnitView  # recoils per shot in a barrage
 var _jolt := 0.0  # pod offset last applied
 var _begun := false
 var _ended := false
+
+
+## A one-rocket volley added to `parent` that shows a speck of every piece at once – body, nose,
+## tail glow, launch and impact flash – at world `at`, a point in front of the camera while the
+## loading screen covers the view, so their pipelines compile behind it, not at the first salvo
+## (TASK-240; the volleys of the battle make the same materials, so they reuse the pipelines).
+## Free it with end_warm_up(). Null (nothing added) when `parent` is outside the tree.
+static func warm_up(parent: Node, at: Vector3) -> RocketVolley:
+	if parent == null or not parent.is_inside_tree():
+		return null
+	var volley := RocketVolley.new()
+	volley.name = "RocketVolleyWarmUp"
+	parent.add_child(volley)
+	volley.setup(
+		[at] as Array[Vector3], [Vector3.UP] as Array[Vector3], [at] as Array[Vector3], 1.0, 1.0
+	)
+	var rocket := volley._rockets[0]
+	rocket.position = at
+	rocket.scale = Vector3.ONE * WARM_UP_SCALE
+	rocket.visible = true
+	for part in rocket.get_children():
+		(part as Node3D).visible = true
+	for flash: FlashFx in [volley._launch_flashes[0], volley._impact_flashes[0]]:
+		flash.pose(0.0)
+		flash.scale *= WARM_UP_SCALE
+	return volley
+
+
+## Ends warm_up(): the warm-up volley goes.
+func end_warm_up() -> void:
+	queue_free()
 
 
 ## Apex height for a shot over world distance `distance` (longer shots fly higher).

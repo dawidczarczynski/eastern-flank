@@ -16,7 +16,10 @@ history row without a `mode` counts as warm. Per view the whole-view metrics are
 frame incl. the settle frames), `hitches` (frames over the threshold of perf_views.json) and
 `compiles` (pipeline compilations since the view began; `n/a` / blank when the counters are
 unusable: not exposed, or a cold run with zero compiles everywhere). A blank old value is never
-gated against.
+gated against. `compile_kinds` (TASK-240) splits the compiles into the five monitors as
+"canvas/mesh/surface/draw/specialization" (a 13th SUITE_ROW field; older 9- and 12-field rows and
+older history files without the column read as blank): only DRAW compiles block a frame in Godot
+4.4+, SPECIALIZATION ones compile in the background. Informational, not gated.
 
 Absolute budget (TASK-248): `budget_ms` at the top of perf_views.json (16.6 ms = 60 FPS) and an
 optional per-view `budget_ms` override. Every `report` (a plain --suite run as well as --compare)
@@ -58,6 +61,7 @@ COLUMNS = [
 	"hitches",
 	"compiles",
 	"mode",
+	"compile_kinds",
 ]
 # A view whose camera or stress settings change gets a new view_hash, so it is never compared
 # with numbers of another camera; a cold run is never compared with a warm one.
@@ -93,14 +97,15 @@ def parse_log(text):
 			run["notes"].append(line[len("SUITE_NOTE "):])
 		elif line.startswith("SUITE_ROW "):
 			parts = line.split()
-			if len(parts) not in (9, 12):
+			if len(parts) not in (9, 12, 13):
 				raise ValueError("bad SUITE_ROW: " + line)
-			new = {"hitch_ms": None, "hitches": None, "compiles": None}
-			if len(parts) == 12:
+			new = {"hitch_ms": None, "hitches": None, "compiles": None, "compile_kinds": None}
+			if len(parts) >= 12:
 				new = {
 					"hitch_ms": float(parts[9]),
 					"hitches": int(parts[10]),
 					"compiles": None if parts[11] == "n/a" else int(parts[11]),
+					"compile_kinds": _kinds(parts[12]) if len(parts) == 13 else None,
 				}
 			run["rows"].append(
 				{
@@ -116,6 +121,19 @@ def parse_log(text):
 				}
 			)
 	return run
+
+
+KIND_NAMES = ("canvas", "mesh", "surface", "draw", "specialization")
+
+
+def _kinds(text):
+	"""The "c/m/s/d/sp" field of a SUITE_ROW as that string; None for "n/a"; ValueError otherwise."""
+	if text == "n/a":
+		return None
+	values = text.split("/")
+	if len(values) != len(KIND_NAMES) or not all(value.isdigit() for value in values):
+		raise ValueError("bad compile kinds: " + text)
+	return "/".join(str(int(value)) for value in values)
 
 
 def view_hashes(views_text):
@@ -292,6 +310,7 @@ def mark_unusable_compiles(run):
 		return
 	for row in run["rows"]:
 		row["compiles"] = None
+		row["compile_kinds"] = None
 	run["notes"].append("compiles: n/a (%s)" % why)
 
 
@@ -299,7 +318,7 @@ def format_table(run):
 	lines = [
 		"%s, viewport %s, quality %s, mode %s"
 		% (run["device"], run["viewport"], run["quality"], run.get("mode") or "warm"),
-		"%-15s %-11s %9s %9s %8s %8s %6s %7s %8s %7s %8s"
+		"%-15s %-11s %9s %9s %8s %8s %6s %7s %8s %7s %8s  %s"
 		% (
 			"group",
 			"view",
@@ -312,14 +331,16 @@ def format_table(run):
 			"hitch ms",
 			"hitches",
 			"compiles",
+			"c/m/s/draw/spec",
 		),
 	]
 	for row in run["rows"]:
 		hitch = "%8.2f" % row["hitch_ms"] if row.get("hitch_ms") is not None else "%8s" % "n/a"
 		hitches = "%7d" % row["hitches"] if row.get("hitches") is not None else "%7s" % "n/a"
 		compiles = "%8d" % row["compiles"] if row.get("compiles") is not None else "%8s" % "n/a"
+		kinds = row.get("compile_kinds") or "n/a"
 		lines.append(
-			"%-15s %-11s %9.2f %9.2f %8.2f %8.2f %6d %7d %s %s %s"
+			"%-15s %-11s %9.2f %9.2f %8.2f %8.2f %6d %7d %s %s %s  %s"
 			% (
 				row["group"],
 				row["view"],
@@ -332,6 +353,7 @@ def format_table(run):
 				hitch,
 				hitches,
 				compiles,
+				kinds,
 			)
 		)
 	for note in run["notes"]:

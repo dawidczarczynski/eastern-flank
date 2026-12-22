@@ -65,3 +65,23 @@ func test_begin_resets_the_view() -> void:
 
 func test_counter_sum_reads_without_error() -> void:
 	assert_true(FrameHitches.counter_sum() >= 0)
+
+
+func test_compile_kinds_are_the_rise_of_each_counter() -> void:
+	var h := _hitches()
+	h.begin(10, PackedInt32Array([1, 2, 3, 4, 5]))
+	h.finish(19, PackedInt32Array([1, 2, 3, 10, 8]))
+	assert_eq(h.compile_kinds(), PackedInt32Array([0, 0, 0, 6, 3]))
+	assert_eq(h.kinds_text(), "0/0/0/6/3")
+
+
+func test_compile_kinds_are_n_a_when_not_given() -> void:
+	var h := _hitches()
+	h.begin(0)
+	h.finish(2)
+	assert_true(h.compile_kinds().is_empty())
+	assert_eq(h.kinds_text(), "n/a")
+
+
+func test_counter_kinds_has_one_value_per_kind() -> void:
+	assert_eq(FrameHitches.counter_kinds().size(), FrameHitches.KINDS.size())
