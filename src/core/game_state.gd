@@ -35,6 +35,10 @@ var starting_hp: Array[int] = []
 ## Command points N each player gets at the start of their turn (index = player id); 0 =
 ## unlimited (TASK-091). Static per match (Scenario.from_setup), so not part of snapshot().
 var command_points_per_turn: Array[int] = []
+## Vehicle-level battles (TASK-288): every order of a limited player costs one point, also a
+## second one of the same unit or platoon. Static per match (Scenario.from_setup, off by default),
+## so not part of snapshot().
+var per_order_points: bool = false
 ## Defence bonus of each player's position (BattleSetup.Conditions.position_bonus: defend +1,
 ## march -1; index = player id), added to their units' defense in AttackCommand.compute_damage.
 ## Static per match (Scenario.from_setup), so not part of snapshot(); 0 by default.
@@ -109,17 +113,22 @@ func is_command_limited(player: int) -> bool:
 	)
 
 
-## Whether `unit` may move or attack as far as command points go: already activated this turn,
-## its owner unlimited, or a point left. (Other rules are checked by the commands.)
+## Whether `unit` may move or attack as far as command points go: already activated this turn
+## (not with `per_order_points`), its owner unlimited, or a point left. (Other rules are checked
+## by the commands.)
 func can_activate(unit: Unit) -> bool:
-	return unit.activated or not is_command_limited(unit.owner_id) or command_points > 0
+	return (
+		(unit.activated and not per_order_points)
+		or not is_command_limited(unit.owner_id)
+		or command_points > 0
+	)
 
 
 ## Marks `unit` activated. For a limited player the first activation of a turn costs a point:
 ## returns the `command_points_changed` event then, otherwise (already activated, unlimited) [].
 func activate(unit: Unit) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
-	if unit.activated:
+	if unit.activated and not per_order_points:
 		return events
 	unit.activated = true
 	if is_command_limited(unit.owner_id):
@@ -131,6 +140,39 @@ func activate(unit: Unit) -> Array[Dictionary]:
 				"remaining": command_points
 			}
 		)
+	return events
+
+
+## Number of distinct platoons among the units `unit_ids` (a unit without a platoon is its own
+## platoon); independent of earlier orders (TASK-288). Unknown ids are ignored.
+func platoon_cost(unit_ids: Array[int]) -> int:
+	var keys := {}
+	for id in unit_ids:
+		var unit := get_unit(id)
+		if unit == null:
+			continue
+		keys[unit.platoon if unit.platoon != "" else "unit:%d" % id] = true
+	return keys.size()
+
+
+## "no_command_points" when the current player is limited and cannot pay `platoon_cost(unit_ids)`
+## for a group command, else "". The caller rejects the whole command then (atomic).
+func group_problem(unit_ids: Array[int]) -> String:
+	if is_command_limited(current_player) and platoon_cost(unit_ids) > command_points:
+		return "no_command_points"
+	return ""
+
+
+## Pays `platoon_cost(unit_ids)` for a group command (call only after `group_problem` was ""):
+## returns the `command_points_changed` event (none while unlimited).
+func spend_group(unit_ids: Array[int]) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if not is_command_limited(current_player):
+		return events
+	command_points -= platoon_cost(unit_ids)
+	events.append(
+		{"type": &"command_points_changed", "player": current_player, "remaining": command_points}
+	)
 	return events
 
 

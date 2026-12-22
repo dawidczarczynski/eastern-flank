@@ -62,7 +62,8 @@ func take_turn(sim: GameSimulation) -> void:
 		if best != unit.coord:
 			sim.execute(MoveUnitCommand.new(unit.id, best))
 		var target := _best_target(state, unit)
-		if target != null:
+		# With a point per order (vehicle-level battles) the attack is paid separately.
+		if target != null and state.can_activate(unit):
 			sim.execute(AttackCommand.new(unit.id, target.id))
 	if state.is_over():
 		return

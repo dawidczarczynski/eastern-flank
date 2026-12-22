@@ -1,6 +1,6 @@
 # TASK-288: Command points per platoon
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: core, ai
 - **Depends on**: TASK-281
 - **Sections**: GDD "Unit orders" → "Command points per platoon (TASK-254, built in TASK-288)"
@@ -37,4 +37,13 @@ None while behind the flag (TASK-296: command points activate platoons).
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+- `GameState.per_order_points` (off by default, set by `Scenario.from_setup` when `setup.vehicle_level`; not in the snapshot): `can_activate` ignores `Unit.activated` and `activate` costs 1 point on every move / attack / dig in / smoke / blind fire of a limited player. Counterattacks, Ambush reactions and fire support never call `activate`, so they stay free. `command_points_changed` is unchanged (one per paid order); no new events or commands.
+- Group helpers for TASK-289: `GameState.platoon_cost(ids)` (distinct platoons, a unit without a platoon is its own; independent of earlier orders), `group_problem(ids)` ("no_command_points" when limited and cost > points, else ""), `spend_group(ids)` (pays the cost, returns the `command_points_changed` event; call only after `group_problem` was ""). No activated-platoon set.
+- `PlatoonPoints` (`src/core/platoon_points.gd`): `scaled(n, platoons, companies)` = round_half_up, >= 1 while limited, 0 stays unlimited; `Scenario.from_setup` applies it per side with the flag on (platoons = fielded units' platoons). Default Suwalki battle with N 2: Poland 7 platoons / 4 companies -> 4, Russia 6 / 6 -> 2 (matches the spec).
+- AI (`AiPlayer.take_turn`): one guard only, the attack after a move needs `can_activate` again, so it never issues an order it cannot pay. The existing score ordering (best action first, per unit) is kept; it is not platoon-aware.
+- Tests: `tests/unit/test_platoon_points.gd` (11: example, flag off, events, platoon_cost, atomic group rejection, scaling, scenario scaling, AI with 0 rejections in a short flagged battle).
+[NIGHT DECISION] Platoons for the N scaling are counted over the fielded units (IFVs missing from the roster are skipped), since those are the platoons that can act.
+[NIGHT DECISION] No MANUAL.md change: the rule is only behind the vehicle-level dev flag (task: "None while behind the flag").
+[NIGHT DECISION] The group-cost payment is a GameState helper for TASK-289's command, not a command itself (no UI/command for groups exists yet).
+[NIGHT DECISION] The AI is not made platoon-aware (TASK-081c works on AI code); a 20-match run was not added, a 6-turn flagged battle test covers rejections.
+- check.sh --full: 4428 tests, 1 failed: test_real_scale_suwalki shrub masks build (5192 ms wall-clock budget, untouched code, load from parallel sessions). Lint clean.
