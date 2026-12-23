@@ -95,3 +95,5 @@ Note (TASK-120 follow-up): `BattleSetup.Conditions.position_bonus` is read by bo
 ## Calibration (TASK-128)
 
 Auto-resolve numbers were tuned against played AI-vs-AI battles of the same setups (`tools/calibrate_auto_resolve.sh`, 150 seeds): `default_rounds` 12, `break_share` 90 % (played battles run almost to the last company). The earlier "fortress" gap was largely a measurement artefact: played setups forced the defender's tiles to plains, while auto-resolve counted hills; with real hills under the defender the two agree. Win shares now differ by ≤ 15 points in every case (crush, mirror, fortress, siege 2:1 vs hills, defender caught on the march).
+
+**Amendment (TASK-287, 2026-12-23):** a vehicle-level setup scales the damage of each auto-resolve round by `vehicle_loss_scale` (200 %); company-level battles do not read it. Against played expanded battles only the contact battle is within the target (± 10 % losses, ± 5 points winner share); the default battle and the three company pairs are not, see TASK-287.
