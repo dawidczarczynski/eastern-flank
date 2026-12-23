@@ -43,6 +43,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RiverWidths` – Real river widths from the land-cover raster (TASK-216 follow-up): OSM draws a big river… (`river_widths.gd`)
 - `Scenario` – Battle setups built headless (shared by the game, replays and AI simulations). (`scenario.gd`)
 - `StaffMapLayers` – Pure map -> draw data for the staff map (TASK-093a, TASK-125). Everything is in "hex unit… (`staff_map_layers.gd`)
+- `TacticalLineOfSight` – Line of sight of direct fire on the continuous battle map (TASK-207, ADR 0029 decision 4): (`tactical_line_of_sight.gd`)
 - `TacticalMap` – The battle map queried at any metre point (TASK-205, ADR 0029): terrain, height, land cov… (`tactical_map.gd`)
 - `TacticalSpace` – Continuous positions on the battle map (TASK-205, ADR 0029): pure static helpers. (`tactical_space.gd`)
 - `Terrain` – Terrain types. Each enum value maps to a TerrainDefinition in data/terrain/*.tres, (`terrain.gd`)
@@ -457,11 +458,14 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 - `2s19_msta_s` – 2S19 Msta-S: Soviet / Russian 152 mm / 47 cal. self-propelled howitzer on a T-80-family (`2s19_msta_s.gd`)
 - `bm27_uragan` – 9K57 Uragan, 9P140 combat vehicle: 16 x 220 mm rocket launcher on the ZIL-135LM 8x8 chass… (`bm27_uragan.gd`)
+- `bmp_3` – BMP-3: the Russian motor rifle troops' amphibious tracked IFV with the 100 mm 2A70 and th… (`bmp_3.gd`)
+- `btr_82a` – BTR-82A: the Russian motor rifle troops' amphibious 8x8 with the 30 mm BPPU turret. Bluep… (`btr_82a.gd`)
 - `homar_k` – Homar-K (K239PL): Polish 8x8 rocket launcher – Korean K239 Chunmoo launcher module (two c… (`homar_k.gd`)
 - `k9_thunder` – K9 Thunder (Polish K9PL): South Korean 155 mm / 52 cal. self-propelled howitzer. Blueprin… (`k9_thunder.gd`)
 - `m1a2_sepv3` – M1A2 SEPv3 Abrams (M1A2C): the Polish Army's main battle tank. Blueprint: (`m1a2_sepv3.gd`)
 - `ModelParts` – Shared building blocks of the unit models (src/presentation/models/<unit_id>.gd): primiti… (`model_parts.gd`)
 - `pl_mech_infantry` – Polish mechanised infantry squad (12th Mechanized Brigade dismounts, current kit): five (`pl_mech_infantry.gd`)
+- `rosomak` – KTO Rosomak with the Hitfist-30P turret: the Polish Army's 8x8 infantry fighting vehicle (`rosomak.gd`)
 - `ru_motor_rifle` – Russian motor rifle squad (BMP dismounts in Ratnik kit): five soldiers in EMR (faction un… (`ru_motor_rifle.gd`)
 - `t72b3` – T-72B3 obr. 2011: the Russian Army's main battle tank. Blueprint: (`t72b3.gd`)
 

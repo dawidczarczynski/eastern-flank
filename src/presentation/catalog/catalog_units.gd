@@ -7,6 +7,9 @@ extends RefCounted
 const PATHS: Array[String] = [
 	"res://data/units/pl_mech_infantry.tres",
 	"res://data/units/ru_motor_rifle.tres",
+	"res://data/units/rosomak.tres",
+	"res://data/units/btr_82a.tres",
+	"res://data/units/bmp_3.tres",
 	"res://data/units/m1a2_sepv3.tres",
 	"res://data/units/t72b3.tres",
 	"res://data/units/homar_k.tres",
@@ -15,7 +18,7 @@ const PATHS: Array[String] = [
 	"res://data/units/2s19_msta_s.tres",
 ]
 ## Class order in the list.
-const CLASS_ORDER: Array[StringName] = [&"infantry", &"tank", &"mlrs", &"sp_artillery"]
+const CLASS_ORDER: Array[StringName] = [&"infantry", &"ifv", &"tank", &"mlrs", &"sp_artillery"]
 
 
 ## All unit definitions, in PATHS order.

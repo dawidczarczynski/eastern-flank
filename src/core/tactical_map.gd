@@ -24,6 +24,9 @@ var size_m := Vector2.ZERO
 var _grid: HexGrid
 var _cover: LandCover
 var _surface: TerrainSurface
+## The height surface in metres (ground_m_at), built on first use: a copy of the grid whose
+## elevations are LineOfSight.ground_m, under a plain TerrainSurface (same blend as _surface).
+var _surface_m: TerrainSurface
 
 
 ## A map over `grid` with land cover `cover` (the hex-type fallback when null), `metres_per_unit`
@@ -95,6 +98,47 @@ func height_at(p: Vector2) -> float:
 	if not in_bounds(p):
 		return 0.0
 	return _surface.height_at(p.x / metres_per_unit, p.y / metres_per_unit)
+
+
+## Builds the metre surface ground_m_at otherwise builds on its first call. Call it once before
+## querying the map from several threads; the grid must not change afterwards (edits need a new
+## TacticalMap).
+func prime() -> void:
+	if _surface_m != null:
+		return
+	var copy := HexGrid.new()
+	copy.authored_elevation = _grid.authored_elevation
+	for c in _grid.coords():
+		copy.set_terrain(c, _grid.get_terrain(c))
+		copy.set_elevation(c, LineOfSight.ground_m(_grid, c))
+	var surface := TerrainSurface.new(copy)
+	surface.prime()
+	_surface_m = surface
+
+
+## Ground height at `p` in metres (TASK-207, line of sight): the metre height of each hex
+## (LineOfSight.ground_m: HexGrid.elevation_m, or elevation x ELEVATION_METRES) blended between
+## hex centres like height_at (TerrainSurface: flat per hex on hand-made grids, the smoothstep
+## blend on authored-elevation maps), without the river channels; equals LineOfSight.ground_m at
+## every hex centre. 0 off the map. The first call builds the surface (see prime).
+func ground_m_at(p: Vector2) -> float:
+	if not in_bounds(p):
+		return 0.0
+	if _surface_m == null:
+		prime()
+	return _surface_m.base_height_at(p.x / metres_per_unit, p.y / metres_per_unit)
+
+
+## Height in metres of the trees or buildings standing at `p` (TASK-207): the los_obstacle_m of
+## the terrain matching the land-cover class there (FOREST -> forest, URBAN -> urban; every
+## other class 0), so a wood of the sub-hex raster blocks inside a plains hex. 0 off the map.
+func obstacle_m_at(p: Vector2) -> float:
+	var kind := LandCover.PARENT[cover_at(p)]
+	if kind == LandCover.Kind.FOREST:
+		return Terrain.definition(Terrain.Type.FOREST).los_obstacle_m
+	if kind == LandCover.Kind.URBAN:
+		return Terrain.definition(Terrain.Type.URBAN).los_obstacle_m
+	return 0.0
 
 
 ## Land-cover kind at `p` (LandCover.class_at); WATER off the map.

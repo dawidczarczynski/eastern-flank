@@ -77,6 +77,23 @@ func test_wheeled_trucks_raise_smaller_clouds_than_tanks() -> void:
 	assert_true(MotionEffects.exhaust_rate(&"mlrs", 1.0) < MotionEffects.exhaust_rate(&"tank", 1.0))
 
 
+func test_ifv_raises_dust_and_exhaust_between_a_truck_and_a_tank() -> void:
+	assert_true(MotionEffects.emits(&"ifv"))
+	var full := MotionEffects.FULL_SPEED
+	var values := func(id: StringName) -> Array[float]:
+		return [
+			MotionEffects.dust_rate(id, full),
+			MotionEffects.exhaust_rate(id, 1.0),
+			MotionEffects.cloud_size(id),
+		]
+	var truck: Array[float] = values.call(&"mlrs")
+	var ifv: Array[float] = values.call(&"ifv")
+	var tank: Array[float] = values.call(&"tank")
+	for i in ifv.size():
+		assert_true(truck[i] < ifv[i] and ifv[i] < tank[i], "value %d: %s" % [i, ifv[i]])
+	assert_true(MotionEffects.exhaust_rate(&"ifv", 0.0) > 0.0, "a thin stream while cruising")
+
+
 func test_dust_on_real_terrain_types() -> void:
 	assert_eq(MotionEffects.dust_color(Terrain.Type.FIELDS), MotionEffects.DUST_PLAINS)
 	assert_eq(MotionEffects.dust_color(Terrain.Type.URBAN), MotionEffects.DUST_PLAINS)

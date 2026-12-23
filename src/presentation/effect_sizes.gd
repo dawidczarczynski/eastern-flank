@@ -37,6 +37,48 @@ const TANK_TRACK_M := 3.7
 const MLRS_TRACK_M := 2.9
 ## Rocket body, metres (4-8 m long).
 const ROCKET_LENGTH_M := 6.0
+## Rocket / shell impact (TASK-302), one puff's diameter at birth and end of life; the clouds are
+## a little wider (SalvoFxPool throws the puffs apart): fireball ~20 m, smoke 30-50 m.
+const FIRE_START_M := 4.0
+const FIRE_END_M := 14.0
+const IMPACT_SMOKE_START_M := 5.0
+const IMPACT_SMOKE_END_M := 26.0
+const DEBRIS_START_M := 1.0
+const DEBRIS_END_M := 5.0
+const DUST_RING_START_M := 2.5
+const DUST_RING_END_M := 12.0
+## Cloud behind a launching rocket (or in front of a firing gun).
+const BACKBLAST_START_M := 3.0
+const BACKBLAST_END_M := 22.0
+## Flame of a rocket's motor as it leaves the tube.
+const PLUME_LENGTH_M := 12.0
+const PLUME_WIDTH_M := 1.5
+## Reach of the light pulses.
+const LAUNCH_LIGHT_RANGE_M := 50.0
+const IMPACT_LIGHT_RANGE_M := 80.0
+## Glow at a rocket's tail while its motor burns, and of a gun shell in flight.
+const ROCKET_GLOW_M := 2.5
+const SHELL_GLOW_M := 1.5
+## Infantry fire: a rifle's muzzle flash, a bullet's puff, a tracer streak, and the anti-tank
+## rocket (its launch flash, body, blast; its impact and back-blast particles are this fraction
+## of an artillery rocket's).
+const RIFLE_FLASH_M := 0.8
+const BULLET_PUFF_M := 0.8
+const TRACER_LENGTH_M := 7.0
+const TRACER_WIDTH_M := 0.15
+const TRACER_LIGHT_RANGE_M := 12.0
+const AT_LAUNCH_FLASH_M := 3.0
+const AT_ROCKET_LENGTH_M := 1.2
+const AT_ROCKET_WIDTH_M := 0.3
+const AT_BLAST_M := 6.0
+const AT_LIGHT_RANGE_M := 40.0
+const AT_IMPACT_SCALE := 0.4
+## Pixel floors of a glow (diameter), a tracer streak's width, and impact smoke (a smoke puff
+## stays readable as a column from the default camera distance).
+const GLOW_MIN_PIXELS := 3.0
+const TRACER_MIN_PIXELS := 1.5
+const SMOKE_MIN_PIXELS := 12.0
+const DEBRIS_MIN_PIXELS := 2.0
 ## Smallest projected size (px) of a flash before it is grown, and the largest growth.
 const FLASH_MIN_PIXELS := 6.0
 const MAX_GROWTH := 40.0
@@ -66,8 +108,11 @@ static func pixel_floor(
 
 
 ## pixel_floor() for `camera` looking at an effect at `at`; `size` without a camera.
-static func pixel_floor_for(camera: Camera3D, at: Vector3, size: float) -> float:
+static func pixel_floor_for(
+	camera: Camera3D, at: Vector3, size: float, min_pixels := FLASH_MIN_PIXELS
+) -> float:
 	if camera == null or not camera.is_inside_tree():
 		return size
 	var height := camera.get_viewport().get_visible_rect().size.y
-	return pixel_floor(size, camera.global_position.distance_to(at), camera.fov, height)
+	var distance := camera.global_position.distance_to(at)
+	return pixel_floor(size, distance, camera.fov, height, min_pixels)

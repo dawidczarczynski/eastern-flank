@@ -117,7 +117,7 @@ Decided by the human (interview, [TASK-254](tasks/TASK-254-vehicle-level-battle-
 
 - **Unit**: in battle every **vehicle and every squad is its own unit**. A company of the operational layer **expands** into them when a battle starts. Platoons exist as data from the expansion (the group for orders and command points).
 - **Expansion**: real TO&E (tank company about 10-14 tanks, mechanised company about 10 IFVs + 9-10 squads, battery 4-6 launchers), **capped at about 40-60 units per side**; the cap scales every company of a side by the same factor. Scenario battles (default battle, Suwałki) use the same rule; the default battle gets about 25-35 units per side.
-- **IFVs are units**: each squad has its IFV / APC as a separate unit (Rosomak for Poland; BTR-82A for the Russian motor rifle company now, BMP-3 later as a separate TO&E variant – human 2026-12-22) with its own data, catalog entry and model. Mounting and dismounting are a later task.
+- **IFVs are units**: each squad has its IFV / APC as a separate unit (Rosomak for Poland; BTR-82A for the Russian motor rifle company now, BMP-3 as a separate TO&E variant a formation chooses, TASK-285 – human 2026-12-22) with its own data, catalog entry and model. Mounting and dismounting are a later task.
 - **Small HP + damage states**: vehicle HP 2-4 (e.g. tank 3, IFV 2, launcher 2), squad HP **4** (the brief's 3 raised by the study for calibration, confirmed by the human 2026-12-22). Per-element rolls stay, but shots come from the unit's weapons, not its HP. A damaged vehicle loses move or firepower. All stats are re-derived and re-balanced.
 - **Losses flow back**: company strength = the strength it entered with x the surviving weighted share of its units (a damaged unit counts partly; a squad weighs 2, its IFV / APC 1, every other unit 1 – human 2026-12-22), rounded half up; the company is destroyed when no unit survives. (The interview said `max_hp`; the study uses the strength the company **entered** with, so a company that enters at 5 / 10 and loses nothing comes back at 5 – formula under "Losses back" below.)
 - **Control**: drag-box and shift-click multi-select; one order moves the selection to a point keeping its relative layout, or attacks a target with every unit that can. Platoon hotkeys, saved Ctrl groups and follow-the-leader are not part of this decision.
@@ -141,8 +141,8 @@ Rules: "Stat derivation rules" → "Single-unit rules". Move, attack, defense an
 | K9 Thunder (`k9_thunder`) | sp_artillery | **3** | 3 | 6 | 2 | 35 / 40 km, min 750 | 2 | HP ≤ 1: shots 1 | 7 |
 | 2S19 Msta-S (`2s19_msta_s`) | sp_artillery | **3** | 3 | 6 | 2 | 21.6 / 24.7 km, min 750 | 2 | HP ≤ 1: shots 1 | 7 |
 | KTO Rosomak (`rosomak`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
-| BMP-3 (`bmp3`, new) | ifv | **2** | **5** | **6** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
-| BTR-82A (`btr82a`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
+| BMP-3 (`bmp_3`, new) | ifv | **2** | **5** | **6** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
+| BTR-82A (`btr_82a`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
 | Mechanised Infantry Squad (`pl_mech_infantry`) | infantry | **4** | 3 | 4 | 3 | 500 / 750 | 2 | HP ≤ 2: shots 1 | 15 **[ASSUMPTION]** |
 | Motor Rifle Squad (`ru_motor_rifle`) | infantry | **4** | 3 | 4 | 3 | 500 / 750 | 2 | HP ≤ 2: shots 1 | 15 **[ASSUMPTION]** |
 
@@ -155,7 +155,8 @@ IFV facts (to confirm in the catalog, TASK-284 … 286): Rosomak 8×8 ≈ 22 t (
 | Company type (company unit) | Real parts | Real total | Platoon size | Platoons at k = 1 (ids p1 …) | Source note |
 |---|---|---|---|---|---|
 | Polish mechanised company (`pl_mech_infantry`) | 9 squads + 9 Rosomak (pairs) + 1 command Rosomak | 19 | 3 pairs | p1–p3 (3 squads + 3 Rosomak each), p4 = command Rosomak | Polish KTO Rosomak company: 3 platoons × 3 vehicles + commander's vehicle (?) |
-| Russian motor rifle company (`ru_motor_rifle`) | 9 squads + 9 BTR-82A + 1 command BTR-82A | 19 | 3 pairs | as above | Russian BTR company: 3 platoons × 3 BTR + 1 HQ; BMP-3 companies have the same structure – a later, separate TO&E variant (TASK-285; human 2026-12-22) |
+| Russian motor rifle company (`ru_motor_rifle`) | 9 squads + 9 BTR-82A + 1 command BTR-82A | 19 | 3 pairs | as above | Russian BTR company: 3 platoons × 3 BTR + 1 HQ; the default |
+| Russian motor rifle company on BMP-3 (`ru_motor_rifle`, TO&E variant `ru_motor_rifle_bmp_3`) | 9 squads + 9 BMP-3 + 1 command BMP-3 | 19 | 3 pairs | as above | Same structure as the BTR company (human 2026-12-22); a formation of an operation chooses it (TASK-285), no shipped formation does yet |
 | Abrams tank company (`m1a2_sepv3`) | 14 Abrams | 14 | 4 | 4, 4, 3, 3 | US-pattern company 3 × 4 + 2 HQ tanks, used by the Polish Abrams battalions (?) |
 | T-72B3 tank company (`t72b3`) | 10 T-72B3 | 10 | 3 | 3, 3, 2, 2 | Russian tank company 3 × 3 + commander's tank |
 | Homar-K battery (`homar_k`) | 6 launchers | 6 | 3 | 3, 3 | Polish Homar-K firing battery (?) |

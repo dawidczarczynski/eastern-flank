@@ -13,6 +13,9 @@ const TABLE := {
 	&"2s19_msta_s": [3, 2, &"shots_halved", 7],
 	&"pl_mech_infantry": [4, 2, &"shots_halved", 15],
 	&"ru_motor_rifle": [4, 2, &"shots_halved", 15],
+	&"rosomak": [2, 2, &"move_minus_1", 5],
+	&"btr_82a": [2, 2, &"move_minus_1", 5],
+	&"bmp_3": [2, 2, &"move_minus_1", 5],
 }
 
 
@@ -39,8 +42,12 @@ func test_element_hp_follows_the_rule() -> void:
 		if not file.ends_with(".tres"):
 			continue
 		var d := load(UNITS_DIR.path_join(file)) as UnitDefinition
-		assert_eq(d.element_hp, CompanyExpansion.round_half_up(0.4 * d.max_hp), "%s HP rule" % d.id)
 		assert_true(d.element_hp >= 2 and d.element_hp <= 4, "%s HP 2-4" % d.id)
+		if d.unit_class == &"ifv":
+			# Never a company type (TASK-284): light armoured vehicle HP 2, company max_hp = 2.
+			assert_eq([d.element_hp, d.max_hp], [2, 2], "%s IFV HP" % d.id)
+			continue
+		assert_eq(d.element_hp, CompanyExpansion.round_half_up(0.4 * d.max_hp), "%s HP rule" % d.id)
 
 
 func test_company_fields_unchanged() -> void:

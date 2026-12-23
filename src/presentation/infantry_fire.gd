@@ -8,32 +8,28 @@ extends Node3D
 ## The rocket's hit is the caller's (the same shell-hit effect as a tank), see append_to().
 
 const MAX_SHOTS := 16
+## Height of the aim point over the target's ground: the middle of a vehicle.
+const AIM_HEIGHT_M := 1.5
 const MUZZLE_COLOR := Color("ffd28a")
-const MUZZLE_SIZE := 0.1
 const MUZZLE_TIME := 0.08
 const PUFF_COLOR := Color("b9a98a")
-const PUFF_SIZE := 0.1
 const PUFF_TIME := 0.22
 ## Red, thin and long: reads as a laser beam like the tracers in conflict footage.
 const TRACER_COLOR := Color("ff2418")
-const TRACER_LENGTH := 0.7
-const TRACER_WIDTH := 0.016
 const ROCKET_COLOR := Color("fff0c0")
-const ROCKET_LENGTH := 0.22
-const ROCKET_WIDTH := 0.05
-const LAUNCH_FLASH_SIZE := 0.4
 const LAUNCH_FLASH_TIME := 0.18
 const LIGHT_COLOR := Color("ff3a28")
-const LIGHT_ENERGY := 5.0
-const LIGHT_RANGE := 2.0
-const BACKBLAST_BACK := 0.1
+const LIGHT_ENERGY := 0.06
+## Distance of the back-blast behind the launcher's muzzle.
+const BACKBLAST_BACK_M := 1.0
 ## The rocket's explosion on the target: a big fireball flash, a light pulse and the impact
 ## particles of SalvoFxPool (fire, smoke, debris, dust ring).
 const BLAST_COLOR := Color("ffb060")
-const BLAST_SIZE := 0.9
 const BLAST_TIME := 0.32
-const BLAST_LIGHT_ENERGY := 8.0
-const BLAST_LIGHT_RANGE := 3.0
+const BLAST_LIGHT_ENERGY := 0.5
+## Height of the blast flash and of its light over the hit point.
+const BLAST_LIFT_M := 1.0
+const BLAST_LIGHT_LIFT_M := 4.0
 ## Scale of every piece while warm_up() shows it (a speck behind the loading screen).
 const WARM_UP_SCALE := 0.01
 
@@ -51,7 +47,6 @@ var _rocket := {}
 var _trail: SalvoTrail
 var _trail_carry := 0.0
 var _trail_last := Vector3.ZERO
-var _scale := 1.0
 var _streak_mesh: BoxMesh
 var _streak_material: StandardMaterial3D
 
@@ -68,41 +63,40 @@ static func create(parent: Node, quality: Dictionary, pool: SalvoFxPool) -> Infa
 
 func setup(with_light: bool, pool: SalvoFxPool) -> void:
 	_pool = pool
-	_scale = VisualScale.unit_model_scale()
 	_streak_mesh = BoxMesh.new()
 	_streak_material = StandardMaterial3D.new()
 	_streak_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_streak_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_streak_material.albedo_color = TRACER_COLOR
 	for i in MAX_SHOTS:
-		_muzzle_fx.append(_flash(MUZZLE_COLOR, MUZZLE_SIZE, MUZZLE_TIME))
-		_puff_fx.append(_flash(PUFF_COLOR, PUFF_SIZE, PUFF_TIME))
+		_muzzle_fx.append(_flash(MUZZLE_COLOR, EffectSizes.RIFLE_FLASH_M, MUZZLE_TIME))
+		_puff_fx.append(_flash(PUFF_COLOR, EffectSizes.BULLET_PUFF_M, PUFF_TIME))
 		_streaks.append(_streak())
-	_rocket_flash = _flash(MUZZLE_COLOR, LAUNCH_FLASH_SIZE, LAUNCH_FLASH_TIME)
+	_rocket_flash = _flash(MUZZLE_COLOR, EffectSizes.AT_LAUNCH_FLASH_M, LAUNCH_FLASH_TIME)
 	_rocket_body = _streak()
 	var body_material := _streak_material.duplicate() as StandardMaterial3D
 	body_material.albedo_color = ROCKET_COLOR
 	_rocket_body.material_override = body_material
-	_blast_flash = _flash(BLAST_COLOR, BLAST_SIZE, BLAST_TIME)
+	_blast_flash = _flash(BLAST_COLOR, EffectSizes.AT_BLAST_M, BLAST_TIME)
 	if with_light:
 		_blast_light = OmniLight3D.new()
 		_blast_light.name = "BlastLight"
 		_blast_light.light_color = BLAST_COLOR
-		_blast_light.omni_range = BLAST_LIGHT_RANGE
+		_blast_light.omni_range = EffectSizes.units(EffectSizes.AT_LIGHT_RANGE_M)
 		_blast_light.shadow_enabled = false
 		_blast_light.visible = false
 		add_child(_blast_light)
 		_light = OmniLight3D.new()
 		_light.name = "Light"
 		_light.light_color = LIGHT_COLOR
-		_light.omni_range = LIGHT_RANGE
+		_light.omni_range = EffectSizes.units(EffectSizes.TRACER_LIGHT_RANGE_M)
 		_light.shadow_enabled = false
 		_light.visible = false
 		add_child(_light)
 
 
-func _flash(color: Color, size: float, life: float) -> FlashFx:
-	var fx := FlashFx.new().setup(color, size * _scale, life)
+func _flash(color: Color, size_m: float, life: float) -> FlashFx:
+	var fx := FlashFx.new().setup(color, EffectSizes.units(size_m), life)
 	add_child(fx)
 	return fx
 
@@ -204,7 +198,7 @@ func _begin(shots: Array[Dictionary], rocket: Dictionary) -> void:
 		_puff_fx[i].position = shot["to"]
 	if not rocket.is_empty():
 		_rocket_flash.position = rocket["from"]
-		_blast_flash.position = (rocket["to"] as Vector3) + Vector3(0.0, 0.05, 0.0)
+		_blast_flash.position = (rocket["to"] as Vector3) + _up(BLAST_LIFT_M)
 	pose(-1.0)
 
 
@@ -217,7 +211,8 @@ func _launch_rocket() -> void:
 	_trail.start(from)
 	_trail_carry = 0.0
 	_trail_last = from
-	_pool.emit_backblast(from - dir * BACKBLAST_BACK * _scale, dir, from.y, Color(0, 0, 0, 0))
+	var rear := from - dir * EffectSizes.units(BACKBLAST_BACK_M)
+	_pool.emit_backblast(rear, dir, from.y, Color(0, 0, 0, 0), EffectSizes.AT_IMPACT_SCALE)
 
 
 ## The rocket arrives: the impact particles (none on LOW) and the camera shake; the flash and the
@@ -226,7 +221,8 @@ func _explode() -> void:
 	if _rocket.is_empty() or _pool == null:
 		return
 	var to: Vector3 = _rocket["to"]
-	_pool.emit_impact(to, MotionEffects.dust_color(Terrain.Type.PLAINS))
+	var dust := MotionEffects.dust_color(Terrain.Type.PLAINS)
+	_pool.emit_impact(to, dust, EffectSizes.AT_IMPACT_SCALE)
 	_pool.shake_at(to)
 
 
@@ -244,7 +240,12 @@ func pose(age: float) -> void:
 		_streaks[i].visible = live
 		if live:
 			_place_streak(
-				_streaks[i], shot["from"], shot["to"], local / flight, TRACER_LENGTH, TRACER_WIDTH
+				_streaks[i],
+				shot["from"],
+				shot["to"],
+				local / flight,
+				EffectSizes.TRACER_LENGTH_M,
+				EffectSizes.TRACER_WIDTH_M
 			)
 		if shot["tracer"] and local >= 0.0 and local < MUZZLE_TIME and local < pulse_age:
 			pulse = i
@@ -267,7 +268,7 @@ func _pose_rocket(age: float) -> void:
 		var live := blast_age >= 0.0 and blast_age < BLAST_TIME
 		_blast_light.visible = live
 		if live:
-			_blast_light.position = _blast_flash.position + Vector3(0.0, 0.2, 0.0)
+			_blast_light.position = _blast_flash.position + _up(BLAST_LIGHT_LIFT_M)
 			_blast_light.light_energy = BLAST_LIGHT_ENERGY * (1.0 - blast_age / BLAST_TIME)
 	_rocket_flash.pose(local)
 	var flying := local >= 0.0 and local < flight
@@ -277,7 +278,9 @@ func _pose_rocket(age: float) -> void:
 	var from: Vector3 = _rocket["from"]
 	var to: Vector3 = _rocket["to"]
 	var f := local / flight
-	_place_streak(_rocket_body, from, to, f, ROCKET_LENGTH, ROCKET_WIDTH)
+	_place_streak(
+		_rocket_body, from, to, f, EffectSizes.AT_ROCKET_LENGTH_M, EffectSizes.AT_ROCKET_WIDTH_M
+	)
 	if _trail != null:
 		var head := from.lerp(to, f)
 		var laid := SalvoFxPool.trail_points(
@@ -304,17 +307,29 @@ func _end() -> void:
 		_light.visible = false
 
 
-## A streak of `length` x `width` (times the model scale) whose head is at fraction `f` of
-## from -> to; the tail is clipped to the start while it has not travelled `length` yet.
+## `metres` straight up, in world units.
+static func _up(metres: float) -> Vector3:
+	return Vector3.UP * EffectSizes.units(metres)
+
+
+## A streak of `length_m` x `width_m` metres (each at least its pixel floor, EffectSizes) whose
+## head is at fraction `f` of from -> to; the tail is clipped to the start while it has not
+## travelled its length yet.
 func _place_streak(
-	streak: MeshInstance3D, from: Vector3, to: Vector3, f: float, length: float, width: float
+	streak: MeshInstance3D, from: Vector3, to: Vector3, f: float, length_m: float, width_m: float
 ) -> void:
 	var path := to - from
 	var head := from + path * f
-	var shown := minf(length * _scale, path.length() * f)
+	var width := EffectSizes.units(width_m)
+	var length := EffectSizes.units(length_m)
+	if is_inside_tree():
+		var camera := get_viewport().get_camera_3d()
+		width = EffectSizes.pixel_floor_for(camera, head, width, EffectSizes.TRACER_MIN_PIXELS)
+		length = EffectSizes.pixel_floor_for(camera, head, length)
+	var shown := minf(length, path.length() * f)
 	var dir := _direction(from, to)
 	var basis := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
-	basis = basis * Basis.from_scale(Vector3(width * _scale, width * _scale, maxf(shown, 0.001)))
+	basis = basis * Basis.from_scale(Vector3(width, width, maxf(shown, 0.001)))
 	streak.transform = Transform3D(basis, head - dir * shown * 0.5)
 
 

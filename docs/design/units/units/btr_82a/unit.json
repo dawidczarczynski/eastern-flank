@@ -18,6 +18,8 @@
   "protection": "Welded steel hull against small arms and shell splinters, multi-layer anti-fragmentation liner inside, reinforced multi-layer floor against mines/IEDs, energy-absorbing seats, overpressure NBC system",
   "speed_road_kmh": 80,
   "range_km": 700,
+  "effective_range_m": 1500,
+  "max_range_m": 3000,
   "notes": "Carries 7 dismounts besides the crew of 3. Fully amphibious (water-jet, about 9 km/h afloat). KAMAZ-740.14-300 diesel, 300 hp. 8×8, front two axles steer.",
   "dimensions": {
     "hull_length": 7.58,
@@ -153,6 +155,14 @@
       "source": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg (VPK manufacturer datasheet board): road range",
       "verified": true
     },
+    "effective_range_m": {
+      "source": "docs/GDD.md, TASK-254 [ASSUMPTION]: design value, not checked against a source",
+      "verified": false
+    },
+    "max_range_m": {
+      "source": "docs/GDD.md, TASK-254 [ASSUMPTION]: design value, not checked against a source",
+      "verified": false
+    },
     "notes": {
       "source": "https://www.kolesa.ru/article/perezhivet-li-btr82a-amerikanskogo-strajkera-2015-06-18",
       "verified": true
@@ -194,7 +204,7 @@
       "verified": true
     }
   },
-  "status": "ready_for_model",
+  "status": "modeled",
   "updated": "2026-12-23",
-  "revision": 10
+  "revision": 11
 }

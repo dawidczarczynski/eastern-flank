@@ -104,8 +104,8 @@
 144
 ],
 "test_battle_look.gd": [
-2267,
-2267
+81,
+81
 ],
 "test_battle_menu.gd": [
 41,
@@ -130,6 +130,10 @@
 "test_battle_options.gd": [
 0,
 0
+],
+"test_battle_orders_arbitration.gd": [
+1211,
+1211
 ],
 "test_battle_setup.gd": [
 1185,
@@ -180,8 +184,8 @@
 62
 ],
 "test_building_mask.gd": [
-16134,
-2778
+12910,
+1067
 ],
 "test_building_mask_layers.gd": [
 9462,
@@ -247,6 +251,14 @@
 9106,
 9106
 ],
+"test_casualties_view.gd": [
+2450,
+2450
+],
+"test_casualty_plan.gd": [
+1,
+1
+],
 "test_catalog_animations.gd": [
 5020,
 5020
@@ -260,12 +272,12 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-8762,
-1
+13357,
+0
 ],
 "test_close_camera.gd": [
-32041,
-32041
+14861,
+14861
 ],
 "test_cloud_shadows.gd": [
 246,
@@ -286,6 +298,10 @@
 "test_combat_forecast.gd": [
 6,
 6
+],
+"test_combat_metres.gd": [
+2019,
+2019
 ],
 "test_combat_rolls.gd": [
 55,
@@ -332,8 +348,8 @@
 377
 ],
 "test_contact_map.gd": [
-1153,
-1153
+3271,
+3271
 ],
 "test_contact_map_theatre.gd": [
 9720,
@@ -356,8 +372,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-2680,
-2680
+5710,
+5710
 ],
 "test_crop_far_rules.gd": [
 1281,
@@ -376,16 +392,16 @@
 6
 ],
 "test_crop_plant_field.gd": [
-9119,
-9119
+4242,
+4242
 ],
 "test_crop_plant_rules.gd": [
 4881,
 4881
 ],
 "test_crop_shader_only.gd": [
-2713,
-2713
+1311,
+1311
 ],
 "test_damage_field.gd": [
 1416,
@@ -418,6 +434,10 @@
 "test_dynamic_resolution.gd": [
 0,
 0
+],
+"test_effect_sizes.gd": [
+2,
+2
 ],
 "test_effect_warm_up.gd": [
 95,
@@ -460,8 +480,8 @@
 1265
 ],
 "test_field_parcels.gd": [
-10948,
-2620
+10682,
+4290
 ],
 "test_field_scatter.gd": [
 2279,
@@ -492,8 +512,8 @@
 4491
 ],
 "test_formation_orders.gd": [
-1297,
-1297
+2331,
+2331
 ],
 "test_frame_hitches.gd": [
 1,
@@ -528,8 +548,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-22709,
-14445
+7982,
+3660
 ],
 "test_graphics_quality.gd": [
 22,
@@ -552,16 +572,16 @@
 3
 ],
 "test_ground_marks_view.gd": [
-12328,
-489
+3534,
+3534
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_gun_recoil.gd": [
-10938,
-64
+53,
+53
 ],
 "test_heavy_move.gd": [
 1,
@@ -596,8 +616,8 @@
 33
 ],
 "test_hud_notices.gd": [
-115,
-115
+1292,
+1292
 ],
 "test_hud_shapes.gd": [
 5,
@@ -648,8 +668,8 @@
 1177
 ],
 "test_launcher_pose.gd": [
-1301,
-1301
+3617,
+3617
 ],
 "test_leaf_texture.gd": [
 106,
@@ -700,8 +720,8 @@
 802
 ],
 "test_map_build_overlap.gd": [
-12009,
-3669
+3487,
+3487
 ],
 "test_map_build_status.gd": [
 25,
@@ -720,28 +740,28 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-1298,
-1298
+9417,
+9417
 ],
 "test_map_view_build_pause.gd": [
-12874,
-3594
+7348,
+7348
 ],
 "test_map_view_chunks.gd": [
 158941,
 13395
 ],
 "test_map_view_detail.gd": [
-15888,
-7215
+7866,
+3613
 ],
 "test_map_view_overlays.gd": [
 6734,
 6734
 ],
 "test_map_view_rivers.gd": [
-15314,
-5775
+5762,
+5762
 ],
 "test_map_warm_up.gd": [
 1,
@@ -772,8 +792,12 @@
 73
 ],
 "test_mesh_lods.gd": [
-770,
-770
+1990,
+1990
+],
+"test_metric_ranges.gd": [
+9,
+9
 ],
 "test_minimap_math.gd": [
 0,
@@ -784,8 +808,8 @@
 4128
 ],
 "test_model_merge.gd": [
-4689,
-4689
+2217,
+2217
 ],
 "test_model_size_floor.gd": [
 1,
@@ -836,8 +860,8 @@
 0
 ],
 "test_operation_match_runner.gd": [
-49612,
-7275
+65957,
+3417
 ],
 "test_operation_victory.gd": [
 4566,
@@ -891,6 +915,18 @@
 8012,
 2241
 ],
+"test_order_icons.gd": [
+17,
+17
+],
+"test_orders_menu_controller.gd": [
+6723,
+6723
+],
+"test_orders_menu_model.gd": [
+5406,
+5406
+],
 "test_orders_per_turn.gd": [
 851,
 851
@@ -920,16 +956,16 @@
 1536
 ],
 "test_political_decisions.gd": [
-2542,
-2542
+1183,
+1183
 ],
 "test_political_log.gd": [
 61,
 61
 ],
 "test_politics_screen.gd": [
-38069,
-4334
+17511,
+17511
 ],
 "test_portrait_renderer.gd": [
 0,
@@ -992,12 +1028,16 @@
 6128
 ],
 "test_ring_surface.gd": [
-3601,
-3601
+6631,
+6631
 ],
 "test_ring_suwalki.gd": [
 38981,
 28467
+],
+"test_ring_water_view.gd": [
+10916,
+10916
 ],
 "test_riparian_belt.gd": [
 63911,
@@ -1064,8 +1104,8 @@
 5999
 ],
 "test_road_ribbon_plan_identity.gd": [
-17461,
-6970
+33789,
+8368
 ],
 "test_road_ribbon_width.gd": [
 7,
@@ -1208,16 +1248,16 @@
 44
 ],
 "test_squad_carry.gd": [
-2432,
-2432
+17,
+17
 ],
 "test_staff_map_ai_turn.gd": [
 5615,
 5615
 ],
 "test_staff_map_air_defence.gd": [
-6402,
-6402
+1536,
+1536
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1483,6 +1523,10 @@
 5,
 5
 ],
+"test_tactical_line_of_sight.gd": [
+4407,
+4407
+],
 "test_tactical_map.gd": [
 39,
 39
@@ -1492,8 +1536,8 @@
 2
 ],
 "test_tank_models.gd": [
-3113,
-3113
+1358,
+1358
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1596,16 +1640,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-1773,
-1773
+50,
+50
 ],
 "test_unit_model_contract.gd": [
-6217,
-1665
+4762,
+82
 ],
 "test_unit_models.gd": [
-1524,
-1524
+3189,
+3189
 ],
 "test_unit_popup.gd": [
 28,
@@ -1638,6 +1682,14 @@
 "test_vegetation_ring.gd": [
 236,
 236
+],
+"test_vehicle_combat.gd": [
+2761,
+2761
+],
+"test_vehicle_combat_resolution.gd": [
+119,
+119
 ],
 "test_visual_scale.gd": [
 49,

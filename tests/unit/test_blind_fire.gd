@@ -195,6 +195,19 @@ func test_self_propelled_artillery_blind_fires_at_3_to_6() -> void:
 	assert_true(sim.execute(BlindFireCommand.new(spa.id, Vector2i(0, 0))))
 
 
+## GDD "Per-order table": every class may blind fire, an IFV at 1-2 like tanks (TASK-284).
+func test_ifv_blind_fires_at_1_to_2() -> void:
+	var definition := load("res://data/units/rosomak.tres") as UnitDefinition
+	assert_eq(OrderRules.definition(&"blind_fire").range_for(&"ifv"), Vector2i(1, 2))
+	var ifv := state.add_unit(0, definition, Vector2i(-3, 0))
+	assert_eq(OrderRules.orders_for(ifv), [&"blind_fire"])
+	_inf(Vector2i(-1, 0), 1)
+	_inf(Vector2i(0, 0), 1)
+	assert_false(sim.execute(BlindFireCommand.new(ifv.id, Vector2i(0, 0))))
+	assert_eq(rejections, ["out_of_range"])
+	assert_true(sim.execute(BlindFireCommand.new(ifv.id, Vector2i(-1, 0))))
+
+
 func test_blind_fire_needs_command_points() -> void:
 	state.set_command_points_per_turn([1, 1])
 	state.command_points = 0
