@@ -54,7 +54,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔴 blocked | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
 | [TASK-292](TASK-292-tactical-ai-platoon-then-unit.md) | Vehicle-level units: tactical AI per platoon, then per unit (≤ 2 s per turn) | 🔴 blocked | TASK-209, TASK-281, TASK-282 |
 | [TASK-293](TASK-293-wrecks-and-squad-casualties.md) | Vehicle-level units: wreck per vehicle, casualty figures per squad, damaged look | 🔵 done | TASK-281, TASK-282 (soft: TASK-065) |
-| [TASK-304](TASK-304-ready-bar-many-units.md) | Bottom bar with many units: the READY segments push END TURN off the screen (vehicle-level flag on) | 🟢 ready | TASK-281 |
+| [TASK-304](TASK-304-ready-bar-many-units.md) | Bottom bar with many units: the READY segments push END TURN off the screen (vehicle-level flag on) | 🔵 done | TASK-281 |
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (≤ 16.7 ms) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 |
 | [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-287, TASK-292 |
 | [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297 |
