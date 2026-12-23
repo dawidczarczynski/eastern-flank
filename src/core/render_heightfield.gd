@@ -12,6 +12,9 @@ extends RefCounted
 ## is read-only and safe to query from worker threads. A point in no built chunk reads the
 ## unsmoothed DEM (`dem_m`).
 
+## Rows of the lattice sampled and lines blurred per part of a WorkSplit.
+const _BAND := 64
+
 var cell_m := 25.0
 var chunk_cells := 64
 
@@ -60,7 +63,8 @@ static func from_dem(
 
 
 ## Builds every chunk touching `rect` (metres). Not thread-safe: call before the field is shared.
-func prime(rect: Rect2) -> void:
+## `split` (TASK-303) shares the rows between threads; the heights are the same bit for bit.
+func prime(rect: Rect2, split: WorkSplit = null) -> void:
 	var span := cell_m * chunk_cells
 	var k0 := Vector2i(floori(rect.position.x / span), floori(rect.position.y / span))
 	var k1 := Vector2i(floori(rect.end.x / span), floori(rect.end.y / span))
@@ -75,21 +79,49 @@ func prime(rect: Rect2) -> void:
 	var apron := _radius * _passes
 	var origin := k0 * chunk_cells - Vector2i(apron, apron)
 	var dims := (k1 - k0 + Vector2i.ONE) * chunk_cells + Vector2i.ONE * (1 + 2 * apron)
-	var block := _block(origin, dims)
+	var parts := split if split != null else WorkSplit.new()
+	var block := _block(origin, dims, parts)
+	# The blur leaves the block column by column.
+	var by_columns := _passes > 0
+	var first := k0
+	var made: Array = parts.bands(
+		func(from: int, to: int) -> Array:
+			var row: Array[PackedFloat32Array] = []
+			for ky in range(from, to):
+				for kx in k1.x - k0.x + 1:
+					var at := Vector2i(kx, ky) * chunk_cells + Vector2i(apron, apron)
+					row.append(_cut_chunk(block, dims, at, by_columns))
+			return row,
+		k1.y - k0.y + 1,
+		1
+	)
+	for ky in made.size():
+		for kx in k1.x - k0.x + 1:
+			var key := first + Vector2i(kx, ky)
+			if not _chunks.has(key):
+				_chunks[key] = made[ky][kx]
+
+
+## The chunk of `block` (`dims` lattice points, stored row by row or `by_columns`) from its point
+## `at`, row-major.
+func _cut_chunk(
+	block: PackedFloat32Array, dims: Vector2i, at: Vector2i, by_columns: bool
+) -> PackedFloat32Array:
 	var inner := chunk_cells + 1
-	for ky in range(k0.y, k1.y + 1):
-		for kx in range(k0.x, k1.x + 1):
-			var key := Vector2i(kx, ky)
-			if _chunks.has(key):
-				continue
-			var at := (key - k0) * chunk_cells + Vector2i(apron, apron)
-			var out := PackedFloat32Array()
-			out.resize(inner * inner)
-			for j in inner:
-				var row := (at.y + j) * dims.x + at.x
-				for i in inner:
-					out[j * inner + i] = block[row + i]
-			_chunks[key] = out
+	var out := PackedFloat32Array()
+	if not by_columns:
+		for j in inner:
+			var row := (at.y + j) * dims.x + at.x
+			out.append_array(block.slice(row, row + inner))
+		return out
+	out.resize(inner * inner)
+	for i in inner:
+		var from := (at.x + i) * dims.y + at.y
+		var to := i
+		for o in range(from, from + inner):
+			out[to] = block[o]
+			to += inner
+	return out
 
 
 func chunk_count() -> int:
@@ -104,12 +136,39 @@ func chunk(key: Vector2i) -> PackedFloat32Array:
 ## Adds to every built lattice point the offset grid `offsets` (`dims` values row-major, `step`
 ## metres apart from `origin`, bilinear in between; points off the grid get nothing). Not
 ## thread-safe: call before the field is shared (WaterTerrain pulls the ground towards a lake's rim
-## with it, TASK-247).
-func add_offsets(origin: Vector2, step: float, dims: Vector2i, offsets: PackedFloat32Array) -> void:
+## with it, TASK-247). `split` (TASK-303) shares the chunks between threads.
+func add_offsets(
+	origin: Vector2,
+	step: float,
+	dims: Vector2i,
+	offsets: PackedFloat32Array,
+	split: WorkSplit = null
+) -> void:
+	var parts := split if split != null else WorkSplit.new()
+	var keys: Array = _chunks.keys()
+	var made: Array = parts.bands(
+		_offset_chunks.bind(keys, origin, step, dims, offsets), keys.size(), 8
+	)
+	for part: Dictionary in made:
+		_chunks.merge(part, true)
+
+
+## The chunks among `keys[from .. to - 1]` that `add_offsets` changes, with their new heights.
+func _offset_chunks(
+	from: int,
+	to: int,
+	keys: Array,
+	origin: Vector2,
+	step: float,
+	dims: Vector2i,
+	offsets: PackedFloat32Array
+) -> Dictionary:
+	var result := {}
 	var side := chunk_cells + 1
 	var end := origin + Vector2(dims - Vector2i.ONE) * step
 	var span := chunk_cells * cell_m
-	for key: Vector2i in _chunks:
+	for k in range(from, to):
+		var key: Vector2i = keys[k]
 		# Skip a chunk whose part of the grid is all zero (most of the map).
 		var lo := ((Vector2(key) * span - origin) / step).floor()
 		var hi := ((Vector2(key + Vector2i.ONE) * span - origin) / step).ceil()
@@ -153,7 +212,8 @@ func add_offsets(origin: Vector2, step: float, dims: Vector2i, offsets: PackedFl
 				heights[b * side + a] += lerpf(lerpf(o00, o10, u), lerpf(o01, o11, u), v)
 				changed = true
 		if changed:
-			_chunks[key] = heights
+			result[key] = heights
+	return result
 
 
 ## Bytes held by the built chunks.
@@ -301,21 +361,36 @@ func _read_dem(grid: HexGrid, ring: Dictionary) -> void:
 			_dem[i] = _dem[best] if best >= 0 else 0.0
 
 
-## The smoothed heights of the `dims` lattice points from `origin` (row-major); only the points
-## at least the blur apron from the border are exact.
-func _block(origin: Vector2i, dims: Vector2i) -> PackedFloat32Array:
+## The smoothed heights of the `dims` lattice points from `origin`; only the points at least the
+## blur apron from the border are exact. Row-major without a blur pass, else column-major (each
+## `_blur` leaves its lines one after the other).
+func _block(origin: Vector2i, dims: Vector2i, split: WorkSplit) -> PackedFloat32Array:
+	var grid := _joined(split.bands(_sample_rows.bind(origin, dims), dims.y, _BAND))
+	for k in _passes:
+		grid = _blur(grid, dims.x, dims.y, k == 0, split)
+		grid = _blur(grid, dims.y, dims.x, false, split)
+	return grid
+
+
+static func _joined(parts: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for part: PackedFloat32Array in parts:
+		out.append_array(part)
+	return out
+
+
+## The unsmoothed DEM at the rows `from` .. `to` - 1 of the `dims` lattice points from `origin`.
+func _sample_rows(from: int, to: int, origin: Vector2i, dims: Vector2i) -> PackedFloat32Array:
 	var grid := PackedFloat32Array()
-	grid.resize(dims.x * dims.y)
+	grid.resize(dims.x * (to - from))
+	var start := origin + Vector2i(0, from)
 	if _sampler.is_valid() or _size.x <= 0:
-		for j in dims.y:
-			var z := (origin.y + j) * cell_m
+		for j in to - from:
+			var z := (start.y + j) * cell_m
 			for i in dims.x:
-				grid[j * dims.x + i] = dem_m(Vector2((origin.x + i) * cell_m, z))
+				grid[j * dims.x + i] = dem_m(Vector2((start.x + i) * cell_m, z))
 	else:
-		_sample_tiles(grid, origin, dims)
-	for _pass in _passes:
-		grid = _blur(grid, dims.x, dims.y, 1, dims.x)
-		grid = _blur(grid, dims.y, dims.x, dims.x, 1)
+		_sample_tiles(grid, start, Vector2i(dims.x, to - from))
 	return grid
 
 
@@ -354,24 +429,36 @@ func _sample_tiles(grid: PackedFloat32Array, origin: Vector2i, dims: Vector2i) -
 				grid[row + i] = (fq + fr - 1.0) * h11 + (1.0 - fr) * h10 + (1.0 - fq) * h01
 
 
-## One box blur of radius `_radius` along `step` (1 = along rows, the row length = along columns)
-## of `lines` lines of `length` values, lines `line_step` apart: a running sum in 64-bit floats
-## (stored as 32-bit, so the block a point is built in leaves at most a rounding step); the border
-## reads are clamped (the apron absorbs them).
+## One box blur of radius `_radius` along `lines` lines of `length` values, stored one after the
+## other in `values` (`in_lines`) or across it (value n of every line together); the result holds
+## the lines one after the other. A running sum in 64-bit floats (stored as 32-bit, so the block a
+## point is built in leaves at most a rounding step); the border reads are clamped (the apron
+## absorbs them).
 func _blur(
-	values: PackedFloat32Array, length: int, lines: int, step: int, line_step: int
+	values: PackedFloat32Array, length: int, lines: int, in_lines: bool, split: WorkSplit
 ) -> PackedFloat32Array:
+	return _joined(split.bands(_blur_lines.bind(values, length, lines, in_lines), lines, _BAND))
+
+
+## Lines `from` .. `to` - 1 of `_blur`.
+func _blur_lines(
+	from: int, to: int, values: PackedFloat32Array, length: int, lines: int, in_lines: bool
+) -> PackedFloat32Array:
+	var step := 1 if in_lines else lines
+	var line_step := length if in_lines else 1
 	var out := PackedFloat32Array()
-	out.resize(values.size())
+	out.resize((to - from) * length)
 	var inv := 1.0 / (2 * _radius + 1)
 	var last := length - 1
-	for line in lines:
+	var at := 0
+	for line in range(from, to):
 		var base := line * line_step
 		var sum := 0.0
 		for k in range(-_radius, _radius + 1):
 			sum += values[base + clampi(k, 0, last) * step]
 		for n in length:
-			out[base + n * step] = sum * inv
+			out[at] = sum * inv
+			at += 1
 			sum += values[base + mini(n + _radius + 1, last) * step]
 			sum -= values[base + maxi(n - _radius, 0) * step]
 	return out

@@ -279,10 +279,7 @@ func paint(map: ParcelMap, shares: Dictionary, look: CoverLook = null) -> void:
 		for i in range(c * chunk, mini(pieces.size(), (c + 1) * chunk)):
 			spans[i] = _spans(pieces[i]["rings"], origin, mpp, width, height)
 	var chunks := ceili(float(pieces.size()) / chunk)
-	var group := WorkerThreadPool.add_group_task(
-		LoadJobs.wrap_group(task, chunks, "Parcel spans"), chunks, -1, true, "Parcel spans"
-	)
-	WorkerThreadPool.wait_for_group_task_completion(group)
+	WorkerCrew.spread(task, chunks, "Parcel spans")
 	for i in pieces.size():
 		var own := spans[i]
 		for s in range(0, own.size(), 3):
@@ -562,10 +559,7 @@ func edge_image(
 				edge_mpp
 			)
 		results[band] = data
-	var group := WorkerThreadPool.add_group_task(
-		LoadJobs.wrap_group(task, bands, "Parcel edges"), bands, -1, true, "Parcel edges"
-	)
-	WorkerThreadPool.wait_for_group_task_completion(group)
+	WorkerCrew.spread(task, bands, "Parcel edges")
 	var data := PackedByteArray()
 	for band in bands:
 		data.append_array(results[band])

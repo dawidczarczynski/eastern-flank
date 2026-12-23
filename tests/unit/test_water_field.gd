@@ -367,7 +367,7 @@ static func _old_stamp_level(
 				levels[at] = lerpf(level_a, level_b, t)
 
 
-## TASK-275a: the field stamped ahead on two worker threads (prepare, joined by shared) is the one
+## TASK-275a: the field stamped ahead on a worker thread (prepare, joined by shared) is the one
 ## build makes.
 func test_a_prepared_field_is_the_built_one() -> void:
 	WaterField.prepare(_water)
@@ -385,6 +385,6 @@ func test_a_stale_prepare_for_another_water_is_joined_and_dropped() -> void:
 	other.area = _water.area
 	WaterField.prepare(other)
 	var shared := WaterField.shared(_water)
-	assert_true(WaterField._pending.is_empty(), "the stale job is joined")
+	assert_eq(WaterField._pending, null, "the stale job is joined")
 	assert_eq(WaterField._pending_for, null)
 	assert_true(shared.river == _field.river, "river plane of the asked water")

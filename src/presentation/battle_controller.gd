@@ -337,6 +337,7 @@ func _finish_timeline(timeline: LoadTimeline) -> void:
 ## The land cover, colour, theatre margin, parcels and tree features of the battle (MapView
 ## reads them in build), each a stage of the load timeline.
 func _load_cover(state: GameState) -> void:
+	_map_view.join_ring()  # its worker reads the theatre layer until then (TASK-303)
 	LoadTimeline.stage("cover")
 	LoadTimeline.stage("land_cover")
 	_map_view.land_cover = BattleCover.for_battle(setup, scenario_name, MAP_SEED, state.grid)

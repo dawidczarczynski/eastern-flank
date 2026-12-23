@@ -79,7 +79,9 @@ static func request(size: int) -> void:
 	job.key = cache_key(size)
 	if job.key != "" and _stored_key(size) == job.key:
 		job.reading = true
-		job.task_id = WorkerThreadPool.add_task(job.read_cache.bind(cache_path(size)))
+		# High priority (TASK-303): the build waits for it early, and the long jobs queued after it
+		# would keep every thread from a low-priority task for seconds.
+		job.task_id = WorkerThreadPool.add_task(job.read_cache.bind(cache_path(size)), true)
 	else:
 		job.task_id = WorkerThreadPool.add_group_task(job.pack_layer, FOLDERS.size())
 	_jobs[size] = job

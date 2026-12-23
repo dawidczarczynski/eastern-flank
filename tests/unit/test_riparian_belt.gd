@@ -307,8 +307,8 @@ func test_the_texture_is_deterministic() -> void:
 # --- fields stop at the belt ----------------------------------------------------------------------
 
 
-func test_parcels_are_erased_by_the_belt_margin_at_pixel_resolution() -> void:
-	var masks := _masks()
+## A parcel map of the whole fixture, all of it one crop, 2 m a pixel.
+func _all_fields() -> ParcelMap:
 	var parcels := ParcelMap.new()
 	parcels.metres_per_pixel = 2.0
 	parcels.origin_m = Vector2.ZERO
@@ -316,10 +316,29 @@ func test_parcels_are_erased_by_the_belt_margin_at_pixel_resolution() -> void:
 	var bytes := PackedByteArray()
 	bytes.resize(n * n * 2)
 	for i in n * n:
-		bytes[i * 2] = 1
+		bytes[i * 2] = 0 if i % 97 == 0 else 1
+		bytes[i * 2 + 1] = 7
 	parcels.image = Image.create_from_data(n, n, false, Image.FORMAT_RG8, bytes)
+	return parcels
+
+
+func test_parcels_are_erased_by_the_belt_margin_at_pixel_resolution() -> void:
+	var masks := _masks()
+	var parcels := _all_fields()
+	var n := parcels.size_px().x
 	var cleared := masks.clear_parcels(parcels)
 	assert_true(cleared > 1000, "%d pixels cleared" % cleared)
+	# A pixel without a parcel is blanked too (both bytes; every 97th carries only the second).
+	for i in range(0, n * n, 97):
+		var p := Vector2i(i % n, i / n)
+		var world := (Vector2(p) + Vector2(0.5, 0.5)) * 2.0 / MapScale.metres_per_unit
+		var margin := masks.margin_at(world)
+		if margin < -2.0 and margin > -VegetationMasks.MARGIN_RANGE_M + 0.01:
+			assert_eq(parcels.image.get_pixelv(p).g8, 0, str(p))
+	# TASK-303: shared between threads the same pixels go.
+	var shared := _all_fields()
+	assert_eq(masks.clear_parcels(shared, WorkerCrew.new("Parcel belt")), cleared)
+	assert_true(shared.image.get_data() == parcels.image.get_data(), "the same image")
 	var inside := 0
 	var outside := 0
 	for py in range(0, n, 3):
@@ -333,7 +352,11 @@ func test_parcels_are_erased_by_the_belt_margin_at_pixel_resolution() -> void:
 				assert_eq(kind, 0, "belt or water at %s: margin %.2f" % [at, margin])
 				inside += 1
 			elif margin >= 0.0:
-				assert_eq(kind, 1, "field beyond the belt at %s: margin %.2f" % [at, margin])
+				assert_eq(
+					kind,
+					0 if (py * n + px) % 97 == 0 else 1,
+					"field beyond the belt at %s: margin %.2f" % [at, margin]
+				)
 				outside += 1
 	assert_true(inside > 500 and outside > 1000, "%d inside, %d outside" % [inside, outside])
 	# The belt texels themselves (the zones the shrubs read) are all inside the margin.

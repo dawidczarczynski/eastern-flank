@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name TerrainChunks
 extends RefCounted
 ## MapView's chunked terrain ground (TASK-072b): the playable terrain rectangle split into
@@ -63,7 +64,7 @@ var _fine_plans: Dictionary = {}
 var _holes: Dictionary = {}
 ## [chunks, plans] of the coarse plans start_coarse queued (empty: none) and their group task.
 var _coarse_queued: Array = []
-var _coarse_task := -1
+var _coarse_batch: WorkerCrew.Batch
 
 
 func _init(
@@ -116,9 +117,9 @@ func all_chunks() -> Array[Vector2i]:
 ## start_coarse queued (TASK-275e), else plans them here.
 func build_all_coarse(threads: bool) -> void:
 	start_coarse(threads)
-	if _coarse_task >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_coarse_task)
-		_coarse_task = -1
+	if _coarse_batch != null:
+		_coarse_batch.finish()
+		_coarse_batch = null
 	var chunks: Array[Vector2i] = _coarse_queued[0]
 	var plans: Array = _coarse_queued[1]
 	_coarse_queued = []
@@ -143,13 +144,7 @@ func start_coarse(threads: bool) -> void:
 	_coarse_queued = [chunks, plans]
 	var task := func(k: int) -> void: plans[k] = plan(chunks[k], COARSE_STRIDE)
 	if threads:
-		_coarse_task = WorkerThreadPool.add_group_task(
-			LoadJobs.wrap_group(task, chunks.size(), "Coarse terrain"),
-			chunks.size(),
-			-1,
-			true,
-			"Coarse terrain"
-		)
+		_coarse_batch = WorkerCrew.start(task, chunks.size(), "Coarse terrain")
 	else:
 		for k in chunks.size():
 			task.call(k)
@@ -158,15 +153,21 @@ func start_coarse(threads: bool) -> void:
 ## Joins the coarse plans start_coarse queued and drops them (an owner freed before
 ## build_all_coarse); nothing when none are queued.
 func wait() -> void:
-	if _coarse_task >= 0:
-		WorkerThreadPool.wait_for_group_task_completion(_coarse_task)
-		_coarse_task = -1
+	if _coarse_batch != null:
+		_coarse_batch.finish()
+		_coarse_batch = null
 	_coarse_queued = []
 
 
 ## Whether the coarse plans start_coarse queued are made (build_all_coarse then does not wait).
 func coarse_planned() -> bool:
-	return _coarse_task < 0 or WorkerThreadPool.is_group_task_completed(_coarse_task)
+	return _coarse_batch == null or _coarse_batch.done()
+
+
+## Makes one queued coarse plan on this thread (TASK-303: the main thread needs them next while
+## long jobs may hold every worker); false when none is left to take.
+func help_coarse() -> bool:
+	return _coarse_batch != null and _coarse_batch.help_one()
 
 
 ## The coarse group of `chunk`.

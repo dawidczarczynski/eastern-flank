@@ -583,17 +583,40 @@ func _fill_body(body: WaterNetwork.Body, mpu: float) -> void:
 ## cuts the rest of the way along the jittered line (RiparianBelt.cuts_field, never inside the
 ## belt's edge), so no stair step of pixels or texels is left. Only blocks that hold
 ## belt or water texels are visited. Call once after the parcels are baked, before they are drawn.
-func clear_parcels(parcels: ParcelMap) -> int:
+## `split` (TASK-303) shares the blocks between threads: the parts find the pixels, this thread
+## erases them. Returns how many held a parcel.
+func clear_parcels(parcels: ParcelMap, split: WorkSplit = null) -> int:
 	if parcels == null or _belt_blocks.is_empty():
 		return 0
-	var scale_m := MapScale.metres_per_unit
-	var mpp := parcels.metres_per_pixel
-	var whole := Rect2i(Vector2i.ZERO, parcels.size_px())
-	var origin := parcels.origin_m
+	var parts := split if split != null else WorkSplit.new()
+	var image := parcels.image
+	var width := parcels.size_px().x
 	var cleared := 0
+	for part: PackedInt32Array in parts.bands(
+		_belt_pixels.bind(parcels.origin_m, parcels.metres_per_pixel, parcels.size_px()),
+		_belt_blocks.size(),
+		_belt_stride
+	):
+		for i in part:
+			var px := i % width
+			var py := i / width
+			if image.get_pixel(px, py).r > 0.0:
+				cleared += 1
+			image.set_pixel(px, py, Color(0.0, 0.0, 0.0))
+	return cleared
+
+
+## The pixels (y * width + x) of a parcel image (`origin` metres, `mpp` metres a pixel, `size_px`)
+## that lie inside the belt in the blocks `from` .. `to` - 1; reads only. Blocks overlap by a pixel.
+func _belt_pixels(
+	from: int, to: int, origin: Vector2, mpp: float, size_px: Vector2i
+) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	var scale_m := MapScale.metres_per_unit
+	var whole := Rect2i(Vector2i.ZERO, size_px)
 	var block_units := float(BELT_BLOCK) / per_unit
 	var slack := -CLEAR_PIXEL_DIAGONAL * mpp * 0.5
-	for block in _belt_blocks.size():
+	for block in range(from, to):
 		if _belt_blocks[block] == 0:
 			continue
 		var corner := (
@@ -612,10 +635,8 @@ func clear_parcels(parcels: ParcelMap) -> int:
 			for px in range(rect.position.x, rect.end.x):
 				var at := (origin + (Vector2(px, py) + Vector2(0.5, 0.5)) * mpp) / scale_m
 				if margin_at(at) < slack:
-					if parcels.image.get_pixel(px, py).r > 0.0:
-						cleared += 1
-					parcels.image.set_pixel(px, py, Color(0.0, 0.0, 0.0))
-	return cleared
+					found.append(py * size_px.x + px)
+	return found
 
 
 ## The belt margin in metres at world (x, z) units: negative inside the belt and the water,
