@@ -151,6 +151,16 @@ static func solve(
 	return solver
 
 
+## Ready-made profiles (`run` = their index) in this form, for RoadStructures: the decks of the
+## railways (TASK-219b). No crossings, nothing is solved.
+static func of_profiles(profiles: Array[Profile]) -> RoadElevation:
+	var made := RoadElevation.new()
+	for prof in profiles:
+		made._profiles[prof.run] = prof
+		made._raised[prof.run] = prof
+	return made
+
+
 ## Steepest ramp of a road class.
 static func grade_of(class_id: int) -> float:
 	return GRADE_MAIN if class_id == 1 or class_id == 2 else GRADE_OTHER

@@ -577,6 +577,8 @@ static func _off_ribbons(grid: HexGrid, x: float, z: float, near: RibbonNearCell
 			return false
 	elif _edge_within(grid, near, road, x, z, margin - verge):
 		return false
+	if _edge_within(grid, near, FeatureRibbonPlanner.Kind.RAIL, x, z, margin):
+		return false
 	return not _edge_within(grid, near, river, x, z, margin)
 
 

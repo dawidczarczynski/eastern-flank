@@ -70,6 +70,8 @@ var hold_loading := false
 
 var _terrain: TerrainChunks
 var _material: ShaderMaterial
+## Other materials that read the baked ground (macro_ground.gdshaderinc): bound with _material.
+var _followers: Array[ShaderMaterial] = []
 var _bake_material: ShaderMaterial
 var _bake_names: Array[StringName] = []
 var _slots: TerrainMacroSlots
@@ -625,6 +627,31 @@ func _draw_strip(pair: Dictionary) -> void:
 	pair["frame"] = Engine.get_frames_drawn()
 
 
+## `material` (macro_ground.gdshaderinc) reads the baked ground too, from now or once it is bound.
+func follow(material: ShaderMaterial) -> void:
+	_followers.append(material)
+	if _bound:
+		for name in [
+			&"macro_albedo",
+			&"macro_layout",
+			&"macro_albedo_far",
+			&"macro_layout_far",
+			&"macro_far_first",
+			&"macro_slots",
+			&"macro_frame",
+			&"macro_band",
+			&"metres_per_unit",
+			&"macro_on",
+		]:
+			material.set_shader_parameter(name, _material.get_shader_parameter(name))
+
+
+func _set_parameter(name: StringName, value: Variant) -> void:
+	_material.set_shader_parameter(name, value)
+	for follower in _followers:
+		follower.set_shader_parameter(name, value)
+
+
 ## Main thread, once the arrays exist: the ground material reads them.
 func _bind() -> void:
 	_bound = true
@@ -641,24 +668,22 @@ func _bind() -> void:
 				wrapper = Texture2DArrayRD.new()
 				wrapper.texture_rd_rid = rid
 				_wrappers.append(wrapper)
-			_material.set_shader_parameter(names[t][k], wrapper)
-		_material.set_shader_parameter(
-			names[t][2], Vector4(BORDER_TEXELS, _inner[t], 1.0 / _size[t], 0.0)
-		)
+			_set_parameter(names[t][k], wrapper)
+		_set_parameter(names[t][2], Vector4(BORDER_TEXELS, _inner[t], 1.0 / _size[t], 0.0))
 	var origin := _terrain.lattice.origin
 	# Slots from this number on are the far tier's (TerrainMacroSlots: tier 0's slots first).
 	var far_first := _slots.tier_capacity[0] if _size.size() > 1 else TerrainMacroSlots.MAX_SLOTS
-	_material.set_shader_parameter(&"macro_far_first", far_first)
-	_material.set_shader_parameter(&"macro_slots", _table)
-	_material.set_shader_parameter(
+	_set_parameter(&"macro_far_first", far_first)
+	_set_parameter(&"macro_slots", _table)
+	_set_parameter(
 		&"macro_frame", Vector4(origin.x, origin.y, 1.0 / TerrainLattice.CHUNK_SIZE, 0.0)
 	)
-	_material.set_shader_parameter(
+	_set_parameter(
 		&"macro_band",
 		Vector4(_band_m.x, _band_m.y, _phase, MapScale.metres_per_unit / PHASE_CELL_M)
 	)
-	_material.set_shader_parameter(&"metres_per_unit", MapScale.metres_per_unit)
-	_material.set_shader_parameter(&"macro_on", true)
+	_set_parameter(&"metres_per_unit", MapScale.metres_per_unit)
+	_set_parameter(&"macro_on", true)
 
 
 ## Render thread: the two slot arrays and the mipmap pipeline. `_gpu_ok` before `_gpu_done`.
@@ -807,9 +832,9 @@ func free_all() -> void:
 	if _tree() != null and _tree().process_frame.is_connected(_on_frame):
 		_tree().process_frame.disconnect(_on_frame)
 	if _material != null:
-		_material.set_shader_parameter(&"macro_on", false)
+		_set_parameter(&"macro_on", false)
 		for name in [&"macro_albedo", &"macro_normal", &"macro_albedo_far", &"macro_normal_far"]:
-			_material.set_shader_parameter(name, null)
+			_set_parameter(name, null)
 	if _terrain != null:
 		_terrain.bake_border = 0
 		_terrain.on_fine_built = Callable()

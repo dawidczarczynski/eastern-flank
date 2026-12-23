@@ -144,20 +144,38 @@ static func bank_material() -> StandardMaterial3D:
 	return _bank_material
 
 
+## The mean linear colour of bank_material's texture (after bank_material).
+static func grass_mean() -> Color:
+	return _grass_mean
+
+
 ## The linear vertex colour of an embankment vertex whose ground has the sRGB satellite colour
 ## `srgb` (alpha 0: none): the texture times it is the grass layer with its look tint, taken
 ## `near_tint` of the way to the satellite hue as the terrain near the camera takes it
-## (SatelliteColour.ground at distance 0).
-static func bank_colour(srgb: Color) -> Color:
+## (SatelliteColour.ground at distance 0); `share` >= 0 takes it that far instead.
+static func bank_colour(srgb: Color, share := -1.0) -> Color:
 	var mean := _grass_mean
 	var tint := _grass_tint
 	var target := Color(mean.r * tint.x, mean.g * tint.y, mean.b * tint.z)
 	if srgb.a > 0.0:
 		var layer := srgb.srgb_to_linear() * _satellite_gain
-		target = target.lerp(SatelliteColour.hue(target, layer), _near_tint)
+		target = target.lerp(
+			SatelliteColour.hue(target, layer), share if share >= 0.0 else _near_tint
+		)
 	return Color(
 		target.r / maxf(mean.r, 1e-3), target.g / maxf(mean.g, 1e-3), target.b / maxf(mean.b, 1e-3)
 	)
+
+
+## One quad of earth (corners in order, world units; the embankment's texture coordinates) facing
+## `outward`, appended to [vertices, normals, uvs]: the railway embankments (RailwayMesh).
+static func append_earth(bank: Array, corners: Array, outward: Vector3, mpu: float) -> void:
+	_quad_uv(bank[0], bank[1], bank[2], corners, outward, mpu)
+
+
+## One quad of concrete facing `outward`, appended to [vertices, normals].
+static func append_concrete(concrete: Array, corners: Array, outward: Vector3) -> void:
+	_quad(concrete[0], concrete[1], corners, outward)
 
 
 static func _append_run(

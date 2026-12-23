@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="RailStyles" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/rail_styles.gd" id="1_styles"]
+[ext_resource type="Script" path="res://src/core/data/rail_class_style.gd" id="2_class"]
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("2_class")
+kind = 1
+display_name = "Main line"
+gauge_m = 1.435
+sleeper_length_m = 2.6
+ballast_m = 4.2
+shoulder_m = 6.0
+surface = 0
+max_grade = 0.025
+may_double = true
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("2_class")
+kind = 2
+display_name = "Secondary line"
+gauge_m = 1.435
+sleeper_length_m = 2.6
+ballast_m = 4.2
+shoulder_m = 5.0
+surface = 0
+max_grade = 0.04
+may_double = true
+
+[sub_resource type="Resource" id="Resource_3"]
+script = ExtResource("2_class")
+kind = 3
+display_name = "Siding / yard / spur"
+gauge_m = 1.435
+sleeper_length_m = 2.6
+ballast_m = 4.2
+shoulder_m = 4.2
+surface = 0
+max_grade = 0.04
+may_double = false
+
+[sub_resource type="Resource" id="Resource_4"]
+script = ExtResource("2_class")
+kind = 4
+display_name = "Light rail / tram"
+gauge_m = 1.435
+sleeper_length_m = 2.2
+ballast_m = 3.0
+shoulder_m = 3.0
+surface = 1
+max_grade = 0.04
+may_double = true
+
+[sub_resource type="Resource" id="Resource_5"]
+script = ExtResource("2_class")
+kind = 5
+display_name = "Narrow gauge"
+gauge_m = 0.75
+sleeper_length_m = 1.5
+ballast_m = 2.6
+shoulder_m = 3.0
+surface = 0
+max_grade = 0.04
+may_double = true
+
+[sub_resource type="Resource" id="Resource_7"]
+script = ExtResource("2_class")
+kind = 7
+display_name = "Dismantled"
+gauge_m = 1.435
+sleeper_length_m = 2.6
+ballast_m = 4.2
+shoulder_m = 4.2
+surface = 2
+max_grade = 0.04
+may_double = false
+
+[resource]
+script = ExtResource("1_styles")
+classes = Array[ExtResource("2_class")]([SubResource("Resource_1"), SubResource("Resource_2"), SubResource("Resource_3"), SubResource("Resource_4"), SubResource("Resource_5"), SubResource("Resource_7")])
+track_spacing_m = 4.2
+sleeper_pitch_m = 0.6

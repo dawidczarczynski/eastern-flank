@@ -164,6 +164,8 @@ var _furniture: RoadFurnitureField
 var _junction_props: RoadJunctionProps
 ## The real-road ribbon chunk layer (TASK-275b), null without real roads.
 var _road_ribbons: RoadRibbonField
+## The railway chunk layer (TASK-219b), null without rail.
+var _railways: Railways
 ## The real buildings (TASK-195a; null: a map without buildings).
 var _buildings: BuildingField
 ## The bridge sites of the last build (the road furniture keeps clear of the decks; TASK-275h:
@@ -584,6 +586,9 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("road_index")
 	_build_road_ribbons()
 	LoadTimeline.done("road_index")
+	LoadTimeline.stage("railways")
+	_build_railways()
+	LoadTimeline.done("railways")
 	LoadTimeline.done("ribbons")
 	await _pause()
 	# The parcel bake and the base shrub masks (clip_parcels) on the workers; frames meanwhile.
@@ -874,6 +879,45 @@ func _build_road_ribbons() -> void:
 			)
 			if bridges != null:
 				_tiles_root.add_child(bridges)
+
+
+## The railways (TASK-219b): a chunk layer on the ground of the road ribbons; the roads they cross
+## come from the road ribbons' index.
+func _build_railways() -> void:
+	_railways = null
+	if not _grid.has_rail():
+		return
+	var field := Railways.new()
+	field.name = "Railways"
+	# The exact ground at each point: the samples lie metres apart, a lattice drape would ask for
+	# three or four heights each.
+	var surface := _surface
+	var drape := func(points: PackedVector2Array) -> PackedVector3Array:
+		return OverlayGeometry.drape_with(points, surface.ground_height, 0.0)
+	if not field.setup(
+		_grid,
+		drape,
+		_surface.water,
+		_road_ribbons.planner().runs_in if _road_ribbons != null else Callable(),
+		_terrain_material(),
+		_ground_colour(),
+		_lattice.rect(),
+		_chunks,
+		quality.get("shadows", true)
+	):
+		field.free()
+		return
+	_railways = field
+	if _macro != null:
+		for material in field.ground_readers():
+			_macro.follow(material)
+	_tiles_root.add_child(field)
+	_chunks.register(field.chunk_layer())
+
+
+## The railway layer (null: no railway on the map), for tests and statistics.
+func railways() -> Railways:
+	return _railways
 
 
 ## The satellite colour at a world point (TASK-255: the embankments take the ground's hue);

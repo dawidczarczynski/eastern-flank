@@ -19,6 +19,7 @@ const BATTLE_LAYERS: Array[StringName] = [
 	RoadFurnitureField.LAYER,
 	RoadJunctionProps.LAYER,
 	RoadRibbonField.LAYER,
+	Railways.LAYER,
 	&"marks",
 ]
 
@@ -67,6 +68,7 @@ func test_every_layer_but_the_roads_builds_only_its_start_view() -> void:
 		&"grid",
 		RoadFurnitureField.LAYER,
 		RoadJunctionProps.LAYER,
+		Railways.LAYER,
 		&"marks"
 	]:
 		assert_true(rings.start_limited(id), "%s builds only its start view (TASK-275n)" % id)

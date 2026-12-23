@@ -51,7 +51,9 @@ func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
 			# The GPU tests every segment against the forest itself (the same rule).
 			painter.set_forest_filter(_look, _near_forest_cover.bind(blocks))
 		for kind: FeatureRibbonPlanner.Kind in [
-			FeatureRibbonPlanner.Kind.ROAD, FeatureRibbonPlanner.Kind.RIVER
+			FeatureRibbonPlanner.Kind.ROAD,
+			FeatureRibbonPlanner.Kind.RIVER,
+			FeatureRibbonPlanner.Kind.RAIL
 		]:
 			var lines := FeatureRibbonPlanner.lines(grid, kind)
 			var halves := FeatureRibbonPlanner.half_widths(grid, kind)
