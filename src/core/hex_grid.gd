@@ -37,6 +37,10 @@ var _water_source := Callable()
 var _roads: RoadGeometry
 var _roads_source := Callable()
 var _roads_version := 0
+## Real railway lines of the map (TASK-305), set, or built on first use by a source. Null = none:
+## RailLines rebuilds the course from the hex rail links.
+var _rails: RailGeometry
+var _rails_source := Callable()
 ## Real buildings of the map (TASK-195a, ADR 0043), set, or gathered on first use by a source.
 ## Null = none: the views draw no building.
 var _buildings: BuildingGeometry
@@ -289,6 +293,28 @@ func set_rail_points(points: Array[RailPoint]) -> void:
 ## Stations, halts and level crossings of the map, in the importer's deterministic order.
 func rail_points() -> Array[RailPoint]:
 	return _rail_points
+
+
+## The real railway lines of the map (RailGeometry, metres in this grid's world frame), null
+## without: only for drawing, no rule reads them. A source is called once, on the first ask.
+func rails() -> RailGeometry:
+	if _rails == null and _rails_source.is_valid():
+		_rails = _rails_source.call()
+		_rails_source = Callable()
+	return _rails
+
+
+func set_rails(rails: RailGeometry) -> void:
+	_rail_version += 1
+	_rails = rails
+	_rails_source = Callable()
+
+
+## `source` = Callable() -> RailGeometry, for lines that are costly to gather (a theatre cut).
+func set_rails_source(source: Callable) -> void:
+	_rail_version += 1
+	_rails = null
+	_rails_source = source
 
 
 ## River links of the tile (same encoding as road links).

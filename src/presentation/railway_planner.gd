@@ -6,6 +6,9 @@ extends RefCounted
 ## of RailStyles.
 ##
 ## The works of a line, by priority:
+## - bridges of a real line (RailLines.Line.exact, TASK-305): a deck exactly as long as in the data
+##   (longer only where the drawn water is wider); over a road or another railway the track passes
+##   `road_clearance_m` above the ground;
 ## - tunnel (style flag): nothing is drawn between its two portals;
 ## - water crossed (WaterNetwork): a deck over it with the clearance and abutments of the river
 ##   bridges (Bridges / BridgeSites), whatever the tile's flag says (a railway has no fords);
@@ -15,7 +18,8 @@ extends RefCounted
 ## - every other road crossed: at grade, the track lies on the terrain there and the road ribbon,
 ##   drawn later and lifted higher, over it.
 ## A line that meets one placed before it (a turnout, a crossing of two railways, a parallel
-## track) takes that line's height there.
+## track) takes that line's height there, unless one of them is on a bridge. Real tracks side by
+## side also share one bed: no slope between them, their edges meet in the middle (`_join_beds`).
 ##
 ## The whole-map part (`solve`) runs once, on the first worker that asks (guarded by a mutex);
 ## `plan` only reads it and is safe on any thread.
@@ -32,6 +36,31 @@ const WATER_STEP_M := 1.0
 const WATER_MERGE_M := 15.0
 ## A line this close to one placed before it lies at the same height.
 const SHARE_M := 5.0
+## Real tracks: beds this close (metres between their edges) lie at one height, and those closer
+## than the second number are one surface. The bed never gets narrower than its ballast.
+const SHARE_GAP_M := 2.5
+const JOIN_GAP_M := 2.0
+## Real tracks whose middles are closer than this run into each other (a turnout): not side by side.
+const MERGED_M := 1.0
+## A sample of another track counts as beside a point at most this far ahead of or behind it.
+const ALONGSIDE_M := 6.0
+## Cells that tell quickly that no other track is near (`_busy`).
+const BUSY_CELL_M := 40.0
+## Samples per bounding box of a track (Track.blocks).
+const TRACK_BLOCK := 16
+const EDGE_CELL_M := 100.0
+## `_thin`: the longest interval it makes, and what a dropped sample may be off (metres).
+const THIN_LENGTH_M := 40.0
+const THIN_M := 0.05
+const THIN_GROUND_M := 0.1
+## Steepest climb from a level crossing (or a crossed track) up to a real bridge near it.
+const BRIDGE_GRADE := 0.05
+## Bridges up to this length are level (`_level_decks`), with a level run of the second before them.
+const LEVEL_DECK_M := 80.0
+const DECK_RUN_M := 25.0
+## Under a real bridge a service road or farm track and a footpath (RoadStyles class ids) need less
+## headroom than a road, metres.
+const LOW_CLEARANCE_M := {5: 4.5, 6: 3.5}
 ## Samples per box test of the water and road searches.
 const BLOCK := 12
 const LENGTH_CELL_M := 100.0
@@ -53,7 +82,11 @@ class Track:
 	var kinds := PackedByteArray()
 	var offset := PackedFloat32Array()
 	var half := PackedFloat32Array()
+	## Per sample whether another bed adjoins on the left (1) and the right (2).
+	var beside := PackedByteArray()
 	var box := Rect2()
+	## Bounds of the samples n * TRACK_BLOCK .. (n + 1) * TRACK_BLOCK (both included).
+	var blocks: Array[Rect2] = []
 	## Decks and undrawn stretches (tunnels, the gap of a dismantled line over water) as [from, to]
 	## metres along; the samples include their ends.
 	var decks: Array[Vector2] = []
@@ -97,8 +130,14 @@ var _solved := false
 var _mutex := Mutex.new()
 ## Vector2i cell -> Array[Vector2i(track, sample)] of the placed tracks.
 var _placed := {}
+## Vector2i cell of BUSY_CELL_M within a step of a placed track -> true.
+var _busy := {}
+## Vector2i cell of EDGE_CELL_M -> whether it lies on the map, a tile away from its edge.
+var _inland := {}
 ## The decks as RoadStructures reads them.
 var _elevation: RoadElevation
+## Bounds of the lines (`_box_of`).
+var _boxes: Array[Rect2] = []
 var _deck_half := PackedFloat32Array()
 var _deck_verge := PackedFloat32Array()
 
@@ -165,6 +204,9 @@ func solve() -> void:
 		for line in _lines:
 			_place(line)
 		_make_decks()
+		for track in tracks:
+			if track.line.exact:
+				_thin(track)
 		_solved = true
 		stats["solve_ms"] = (Time.get_ticks_usec() - started) / 1000.0
 		print("Railways: %s" % stats)
@@ -175,8 +217,10 @@ func _place(line: RailLines.Line) -> void:
 	var track := Track.new()
 	track.line = line
 	_find_tunnels(track)
+	_find_bridges(track)
 	_find_water(track)
 	var roads := _road_crossings(line)
+	_find_rails_below(track, roads)
 	_find_overbridges(track, roads)
 	_sample(track)
 	var band := _bands(track, roads)
@@ -190,14 +234,84 @@ func _place(line: RailLines.Line) -> void:
 	for k in track.points.size():
 		var cell := Vector2i((track.points[k] / RailLines.STEP_M).floor())
 		(_placed.get_or_add(cell, []) as Array).append(Vector2i(tracks.size(), k))
+		if line.exact:
+			for out_by: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+				var near := track.points[k] + out_by * 2.0 * RailLines.STEP_M
+				_busy[Vector2i((near / BUSY_CELL_M).floor())] = true
 	tracks.append(track)
 
 
 # --- works ---
 
 
+## The bridges of a real line; a dismantled one is a gap.
+func _find_bridges(track: Track) -> void:
+	var line := track.line
+	for span in line.spans:
+		if int(span.z) == RailStyle.Structure.BRIDGE:
+			var gone := _kind_at(line, (span.x + span.y) * 0.5) == RailStyle.Kind.DISMANTLED
+			(track.gaps if gone else track.decks).append(Vector2(span.x, span.y))
+
+
+## The other railways a bridge of a real line passes over, as roads to clear (`_road_crossings`).
+func _find_rails_below(track: Track, roads: Array) -> void:
+	var line := track.line
+	if track.decks.is_empty() or not line.exact:
+		return
+	for deck in track.decks:
+		var first := clampi(line.along.bsearch(deck.x, false) - 1, 0, line.points.size() - 2)
+		var last := clampi(line.along.bsearch(deck.y), first + 1, line.points.size() - 1)
+		var box := Rect2(line.points[first], Vector2.ZERO)
+		for k in range(first, last + 1):
+			box = box.expand(line.points[k])
+		for n in _lines.size():
+			var other := _lines[n]
+			if other == line or not _box_of(n).intersects(box, true):
+				continue
+			for j in range(1, other.points.size()):
+				var a := other.points[j - 1]
+				var b := other.points[j]
+				if not box.intersects(Rect2(a, Vector2.ZERO).expand(b), true):
+					continue
+				for k in range(first, last):
+					var hit: Variant = Geometry2D.segment_intersects_segment(
+						line.points[k], line.points[k + 1], a, b
+					)
+					if hit == null:
+						continue
+					var s := line.along[k] + line.points[k].distance_to(hit)
+					var there := other.along[j - 1] + a.distance_to(hit)
+					if s > deck.x and s < deck.y and not _on_bridge(other, there):
+						var half := styles.half_bed_m(other.kinds[j], other.double[j])
+						roads.append([s, half, false, styles.road_clearance_m, false])
+	roads.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+
+
+static func _on_bridge(line: RailLines.Line, s: float) -> bool:
+	for span in line.spans:
+		if int(span.z) == RailStyle.Structure.BRIDGE and s >= span.x and s <= span.y:
+			return true
+	return false
+
+
+func _box_of(n: int) -> Rect2:
+	while _boxes.size() <= n:
+		var points := _lines[_boxes.size()].points
+		var box := Rect2(points[0], Vector2.ZERO)
+		for p in points:
+			box = box.expand(p)
+		_boxes.append(box)
+	return _boxes[n]
+
+
 func _find_tunnels(track: Track) -> void:
 	var line := track.line
+	if line.exact:
+		for span in line.spans:
+			if int(span.z) == RailStyle.Structure.TUNNEL and span.y - span.x > RailLines.STEP_M:
+				track.gaps.append(Vector2(span.x, span.y))
+				track.tunnels.append(Vector2(span.x, span.y))
+		return
 	var from := -1
 	for k in line.points.size() + 1:
 		var under := k < line.points.size() and line.structures[k] == RailStyle.Structure.TUNNEL
@@ -242,6 +356,16 @@ func _find_water(track: Track) -> void:
 	for span in spans:
 		if span.y - span.x < WATER_MIN_M or track.inside(track.tunnels, (span.x + span.y) * 0.5):
 			continue
+		var wider := false
+		for spans_at: Array[Vector2] in [track.decks, track.gaps]:
+			for i in spans_at.size():
+				if span.x < spans_at[i].y and span.y > spans_at[i].x and line.exact:
+					# The water under a real bridge: the deck is only as long as it must be.
+					spans_at[i].x = minf(spans_at[i].x, span.x)
+					spans_at[i].y = maxf(spans_at[i].y, span.y)
+					wider = true
+		if wider:
+			continue
 		var deck := Vector2(
 			maxf(span.x - FeatureRibbonPlanner.BRIDGE_ABUTMENT_M, 0.0),
 			minf(span.y + FeatureRibbonPlanner.BRIDGE_ABUTMENT_M, line.along[-1])
@@ -264,7 +388,8 @@ static func _kind_at(line: RailLines.Line, s: float) -> int:
 
 
 ## The drawn roads the line crosses: [[along, half length of the crossing, level: on record or
-## road bridge (true) or unknown (false)]], ascending.
+## road bridge (true) or unknown (false), the track's height over it on a bridge, whether the track
+## passes over it (`_find_overbridges`)]], ascending.
 func _road_crossings(line: RailLines.Line) -> Array:
 	var result := []
 	if _roads == null:
@@ -297,7 +422,10 @@ func _road_crossings(line: RailLines.Line) -> Array:
 					var level := _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE)
 					for at in line.level:
 						level = level or absf(at - s) < LEVEL_NEAR_M
-					result.append([s, width / maxf(absf(dir.cross(side)), 0.3), level])
+					var room := styles.road_clearance_m
+					if line.exact:
+						room = LOW_CLEARANCE_M.get(_roads.run_classes[run], room)
+					result.append([s, width / maxf(absf(dir.cross(side)), 0.3), level, room, false])
 	result.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	return result
 
@@ -315,16 +443,23 @@ func _find_overbridges(track: Track, roads: Array) -> void:
 			or track.inside(track.gaps, s)
 		):
 			continue
-		var room := styles.road_clearance_m
+		if line.exact and not track.inside(track.decks, s):
+			continue
+		var room: float = road[3]
 		var grade := styles.class_style(line.kinds[k]).max_grade
+		if line.exact:
+			grade = maxf(grade, BRIDGE_GRADE)
 		for other: Array in roads:
 			if other[2]:
 				room = minf(room, absf(float(other[0]) - s) * grade)
-		if room < OVERBRIDGE_MIN_M:
+		if room < minf(OVERBRIDGE_MIN_M, road[3]):
+			continue
+		road[3] = room
+		road[4] = true
+		if line.exact:
 			continue
 		var reach := float(road[1]) + DECK_MARGIN_M
 		var deck := Vector2(maxf(s - reach, 0.0), minf(s + reach, line.along[-1]))
-		road.append(room)
 		_add_deck(track, deck)
 
 
@@ -345,12 +480,7 @@ static func _add_deck(track: Track, deck: Vector2) -> void:
 func _underpasses(track: Track, roads: Array) -> void:
 	for road: Array in roads:
 		var s: float = road[0]
-		if (
-			road.size() > 3
-			or road[2]
-			or track.inside(track.decks, s)
-			or track.inside(track.gaps, s)
-		):
+		if road[4] or road[2] or track.inside(track.decks, s) or track.inside(track.gaps, s):
 			continue
 		var k := clampi(track.along.bsearch(s), 0, track.points.size() - 1)
 		if track.height[k] - track.ground[k] < OVERBRIDGE_MIN_M:
@@ -390,8 +520,80 @@ func _sample(track: Track) -> void:
 		track.box = track.box.expand(track.points[k])
 		var dir := (track.points[mini(k + 1, n - 1)] - track.points[maxi(k - 1, 0)]).normalized()
 		track.normals.append(Vector2(-dir.y, dir.x))
+	_make_blocks(track)
 	track.ground = _ground.call(track.points)
 	_end_at_the_map(track)
+
+
+static func _make_blocks(track: Track) -> void:
+	track.blocks.clear()
+	for k in track.points.size():
+		if k > 0:
+			track.blocks[-1] = track.blocks[-1].expand(track.points[k])
+		if k % TRACK_BLOCK == 0 and k + 1 < track.points.size():
+			track.blocks.append(Rect2(track.points[k], Vector2.ZERO))
+
+
+## Drops the samples of a placed track that the straight line between their neighbours replaces: on
+## even ground a yard's kilometres of track need a third of the triangles.
+func _thin(track: Track) -> void:
+	var n := track.points.size()
+	var stops := {}
+	for spans: Array[Vector2] in [track.decks, track.gaps]:
+		for span in spans:
+			for s: float in [span.x, span.y]:
+				var at := track.along.bsearch(s - 0.02)
+				for k in range(maxi(at - 1, 0), mini(at + 2, n)):
+					stops[k] = true
+	var kept := PackedInt32Array([0])
+	for k in range(1, n - 1):
+		if (
+			stops.has(k)
+			or track.along[k + 1] - track.along[kept[-1]] > THIN_LENGTH_M
+			or not _is_straight(track, kept[-1], k + 1)
+		):
+			kept.append(k)
+	if n > 1:
+		kept.append(n - 1)
+	if kept.size() == n:
+		return
+	for name: StringName in [
+		&"points",
+		&"along",
+		&"normals",
+		&"ground",
+		&"height",
+		&"kinds",
+		&"offset",
+		&"half",
+		&"beside"
+	]:
+		var values: Variant = track.get(name)
+		for i in kept.size():
+			values[i] = values[kept[i]]
+		values.resize(kept.size())
+		track.set(name, values)
+	_make_blocks(track)
+
+
+## Whether the samples between `a` and `b` lie on the straight line from one to the other in place,
+## height and ground, with the same bed.
+static func _is_straight(track: Track, a: int, b: int) -> bool:
+	for k in range(a + 1, b):
+		var t := inverse_lerp(track.along[a], track.along[b], track.along[k])
+		if (
+			track.beside[k] != track.beside[a]
+			or track.beside[k] != track.beside[b]
+			or track.kinds[k] != track.kinds[a]
+			or track.kinds[k] != track.kinds[b]
+			or absf(track.height[k] - lerpf(track.height[a], track.height[b], t)) > THIN_M
+			or absf(track.ground[k] - lerpf(track.ground[a], track.ground[b], t)) > THIN_GROUND_M
+			or absf(track.half[k] - lerpf(track.half[a], track.half[b], t)) > THIN_M
+			or absf(track.offset[k] - lerpf(track.offset[a], track.offset[b], t)) > THIN_M
+			or track.points[k].distance_to(track.points[a].lerp(track.points[b], t)) > THIN_M
+		):
+			return false
+	return true
 
 
 ## Off the map the terrain answers 0 m: such samples take the height of the nearest one on it and
@@ -401,6 +603,9 @@ func _end_at_the_map(track: Track) -> void:
 	var on := PackedByteArray()
 	on.resize(n)
 	for k in n:
+		if _is_inland(track.points[k]):
+			on[k] = 1
+			continue
 		var out_by := track.normals[k].orthogonal() * MAP_EDGE_M
 		on[k] = int(_on_map(track.points[k] + out_by) and _on_map(track.points[k] - out_by))
 	if on.find(0) < 0 or on.find(1) < 0:
@@ -417,6 +622,19 @@ func _end_at_the_map(track: Track) -> void:
 			first = -1
 
 
+## Whether `p` is on the map and clear of its edge, by cells; false needs a closer look.
+func _is_inland(p: Vector2) -> bool:
+	var cell := Vector2i((p / EDGE_CELL_M).floor())
+	if not _inland.has(cell):
+		var middle := (Vector2(cell) + Vector2.ONE * 0.5) * EDGE_CELL_M / _mpu
+		var tile := Hex.from_world(Vector3(middle.x, 0.0, middle.y), Hex.SIZE)
+		var inland := _grid.has_tile(tile) and EDGE_CELL_M < Hex.SIZE * _mpu
+		for dir in Hex.DIRECTIONS:
+			inland = inland and _grid.has_tile(tile + dir)
+		_inland[cell] = inland
+	return _inland[cell]
+
+
 func _on_map(p: Vector2) -> bool:
 	return _grid.has_tile(Hex.from_world(Vector3(p.x, 0.0, p.y) / _mpu, Hex.SIZE))
 
@@ -427,6 +645,7 @@ func _append_sample(track: Track, line: RailLines.Line, k: int, p: Vector2, s: f
 	track.kinds.append(line.kinds[k])
 	track.offset.append(styles.track_offset_m(line.kinds[k], line.double[k]))
 	track.half.append(styles.half_bed_m(line.kinds[k], line.double[k]))
+	track.beside.append(0)
 
 
 ## The lowest and highest height per sample: the terrain -/+ `max_earthwork_m`, pinned at level
@@ -439,7 +658,7 @@ func _bands(track: Track, roads: Array) -> Array:
 		hi.append(g + styles.max_earthwork_m)
 	var high: Array[Vector2] = []
 	for road: Array in roads:
-		if road.size() > 3:
+		if road[4]:
 			high.append(Vector2(road[0], road[3]))
 	for road: Array in roads:
 		var s: float = road[0]
@@ -447,10 +666,11 @@ func _bands(track: Track, roads: Array) -> Array:
 		var on_ramp := false
 		for bridge in high:
 			on_ramp = on_ramp or absf(bridge.x - s) < bridge.y / 0.02
-		if road.size() > 3 or (on_ramp and not road[2]):
+		if road[4] or (on_ramp and not road[2]):
 			continue
-		for k in track.points.size():
-			if absf(track.along[k] - s) <= maxf(reach, RailLines.STEP_M * 0.5):
+		reach = maxf(reach, RailLines.STEP_M * 0.5)
+		for k in range(track.along.bsearch(s - reach), track.along.bsearch(s + reach, false)):
+			if absf(track.along[k] - s) <= reach:
 				lo[k] = track.ground[k]
 				hi[k] = track.ground[k]
 	for bridge in high:
@@ -460,12 +680,45 @@ func _bands(track: Track, roads: Array) -> Array:
 				hi[k] = maxf(hi[k], lo[k])
 	if _water != null:
 		_water_bands(track, lo, hi)
+	if track.line.exact:
+		_level_decks(track, lo, hi)
+		_join_beds(track, lo, hi)
+		return [lo, hi]
 	for k in track.points.size():
 		var shared := _placed_height(track.points[k])
 		if not is_nan(shared):
 			lo[k] = shared
 			hi[k] = shared
 	return [lo, hi]
+
+
+## A short real bridge is level and the line reaches its height DECK_RUN_M before it, so the climb
+## is rounded beside the deck and not a hump on it; a level crossing that near keeps its height.
+func _level_decks(track: Track, lo: PackedFloat32Array, hi: PackedFloat32Array) -> void:
+	for deck in track.decks:
+		if deck.y - deck.x > LEVEL_DECK_M:
+			continue
+		var top := -INF
+		var first := track.along.bsearch(deck.x - 0.02)
+		var last := mini(track.along.bsearch(deck.y - 0.02), track.points.size() - 1)
+		for k in range(first, last + 1):
+			if lo[k] > track.ground[k] - styles.max_earthwork_m + 0.01:
+				top = maxf(top, lo[k])
+		if top == -INF:
+			continue
+		for way: int in [-1, 1]:
+			var k := first if way < 0 else last
+			while k >= 0 and k < track.points.size():
+				var s := track.along[k]
+				if s < deck.x - DECK_RUN_M or s > deck.y + DECK_RUN_M:
+					break
+				var pinned := hi[k] - lo[k] < 0.01 and (s < deck.x or s > deck.y)
+				if pinned and hi[k] < top:
+					break
+				lo[k] = maxf(lo[k], top)
+				k += way
+		for k in range(first, last + 1):
+			lo[k] = maxf(lo[k], top)
 
 
 ## A deck over water clears its surface by Bridges.DECK_CLEARANCE_M.
@@ -486,6 +739,82 @@ func _water_bands(track: Track, lo: PackedFloat32Array, hi: PackedFloat32Array) 
 		for k in range(first, last + 1):
 			lo[k] = maxf(lo[k], least)
 			hi[k] = maxf(lo[k], minf(hi[k], least + styles.max_earthwork_m))
+
+
+## A real track beside ones placed before (turnouts, yards): the height of the nearest one, and with
+## the nearest on each side a common bed. A track on a bridge and one that is not have nothing in
+## common. Per sample of the others: the point's place in the frame of the track there.
+func _join_beds(track: Track, lo: PackedFloat32Array, hi: PackedFloat32Array) -> void:
+	for k in track.points.size():
+		var p := track.points[k]
+		if not _busy.has(Vector2i((p / BUSY_CELL_M).floor())):
+			continue
+		var cell := Vector2i((p / RailLines.STEP_M).floor())
+		var on_deck := track.inside(track.decks, track.along[k])
+		var normal := track.normals[k]
+		var nearest := INF
+		var sides := [INF, INF]
+		var picked := [-1, -1]
+		var found: Array[Vector2i] = []
+		for x in range(cell.x - 1, cell.x + 2):
+			for y in range(cell.y - 1, cell.y + 2):
+				for entry: Vector2i in _placed.get(Vector2i(x, y), []):
+					var other := tracks[entry.x]
+					var j := entry.y
+					var from := p - other.points[j]
+					var across := other.normals[j]
+					var ahead := from.x * across.y - from.y * across.x
+					if absf(ahead) > ALONGSIDE_M:
+						continue
+					var d := absf(from.dot(across))
+					if d > track.half[k] + other.half[j] + SHARE_GAP_M:
+						continue
+					if on_deck != other.inside(other.decks, other.along[j]):
+						continue
+					found.append(entry)
+					if d < nearest:
+						nearest = d
+						lo[k] = _height_beside(other, j, ahead)
+						hi[k] = lo[k]
+					var side := 0 if from.dot(normal) > 0.0 else 1
+					if d < sides[side]:
+						sides[side] = d
+						picked[side] = entry.x
+		for entry in found:
+			var from := p - tracks[entry.x].points[entry.y]
+			var side := 0 if from.dot(normal) > 0.0 else 1
+			if entry.x == picked[side]:
+				_join_bed(track, k, side, from, entry)
+
+
+## The height of a placed track `ahead` metres past its sample `j`.
+static func _height_beside(other: Track, j: int, ahead: float) -> float:
+	var to := clampi(j + (1 if ahead > 0.0 else -1), 0, other.points.size() - 1)
+	var step := absf(other.along[to] - other.along[j])
+	if step < 0.01:
+		return other.height[j]
+	return lerpf(other.height[j], other.height[to], minf(absf(ahead) / step, 1.0))
+
+
+## Track sample `k` and sample `at` = (track, sample) of another one, on its `side`, `from` there.
+func _join_bed(track: Track, k: int, side: int, from: Vector2, at: Vector2i) -> void:
+	var other := tracks[at.x]
+	var j := at.y
+	var apart := absf(from.dot(other.normals[j]))
+	var gap := apart - track.half[k] - other.half[j]
+	if gap > JOIN_GAP_M or apart < MERGED_M:
+		return
+	track.beside[k] |= 1 << side
+	other.beside[j] |= 2 if from.dot(other.normals[j]) > 0.0 else 1
+	var least := styles.class_style(track.kinds[k]).ballast_m * 0.5 + track.offset[k]
+	least = minf(least, track.half[k])
+	var others := styles.class_style(other.kinds[j]).ballast_m * 0.5 + other.offset[j]
+	others = minf(others, other.half[j])
+	# Half of the gap or overlap each; what one's ballast does not allow the other gives up.
+	var width := track.half[k] + other.half[j] + gap
+	track.half[k] = maxf(track.half[k] + gap * 0.5, least)
+	other.half[j] = maxf(minf(other.half[j] + gap * 0.5, width - track.half[k]), others)
+	track.half[k] = maxf(minf(track.half[k], width - other.half[j]), least)
 
 
 ## The height of a line placed before at `p` (within SHARE_M), NAN without one.

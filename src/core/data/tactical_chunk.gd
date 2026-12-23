@@ -21,6 +21,8 @@ extends Resource
 ## `roads` (TASK-202) is the real road geometry that touches this chunk (RoadGeometry: runs of
 ## OSM way points with class, surface, width and flags, each with its start index in the whole
 ## way); null in layers imported before roads and in chunks without roads.
+## `rails` (TASK-305) is the real railway lines that touch this chunk (RailGeometry); null in layers
+## imported before them and in chunks without railways. The hex planes above keep the rail links.
 ## `water` (TASK-223b, ADR 0034) is the real water geometry that touches this chunk (WaterGeometry:
 ## reach runs, polygons, and the bridges and fords inside it); null in layers imported without
 ## `--water` and in chunks without water.
@@ -51,6 +53,7 @@ const BASE_PLANES := 5
 @export var colour_jpg: PackedByteArray
 @export var water: WaterGeometry
 @export var roads: RoadGeometry
+@export var rails: RailGeometry
 @export var buildings: BuildingGeometry
 @export var rail_point_kinds: PackedInt32Array
 @export var rail_point_names: PackedStringArray
@@ -64,6 +67,8 @@ func problem() -> String:
 		return "buildings: " + buildings.problem()
 	if roads != null and roads.problem() != "":
 		return "roads: " + roads.problem()
+	if rails != null and rails.problem() != "":
+		return "rails: " + rails.problem()
 	if water != null and water.problem() != "":
 		return "water: " + water.problem()
 	return ""

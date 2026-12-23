@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode cull_back, shadows_disabled;
 // Railway track (TASK-219b, RailwayMesh / Railways): one ribbon per chunk with the ballast bed,
-// sleepers and rails painted in metres, the slopes of cuttings and the dark of tunnel portals.
+// sleepers and rails painted in metres, the slopes of cuttings, and the dark and (in a cutting) the wall of
+// tunnel portals.
 // Per vertex UV = (metres along, metres across), CUSTOM0 = (unit vector across x, z, depth under
 // the terrain in metres, distance of each track from the centre line), CUSTOM1 = (left and right
 // edge of the cutting, half bed width, code = class + 8 * part), COLOR = earth colour of a slope, alpha =
@@ -40,6 +41,7 @@ uniform vec3 rail_side_colour : source_color = vec3(0.3);
 uniform vec3 rail_head_colour : source_color = vec3(0.75);
 uniform vec3 paved_colour : source_color = vec3(0.4);
 uniform vec3 grass_colour : source_color = vec3(0.4);
+uniform vec3 concrete_colour : source_color = vec3(0.6);
 uniform float min_px = 1.5;
 // Depth pull towards the camera as road.gdshader, a little less: a road lies over the rails.
 uniform float pull_base = 0.0025;
@@ -139,6 +141,9 @@ void fragment() {
 	float shine = 0.0;
 	if (part == 2) {
 		colour = vec3(0.012);
+	} else if (part == 3) {
+		// The front of a tunnel in a cutting.
+		colour = concrete_colour * (0.85 + 0.3 * vnoise(vec2(track_m.y, world_pos.y / units_per_m) * 1.4));
 	} else if (part == 1) {
 		colour = texture(earth_albedo, xz / units_per_m / earth_tile_m).rgb * COLOR.rgb;
 		// Less sky reaches the foot of a slope.

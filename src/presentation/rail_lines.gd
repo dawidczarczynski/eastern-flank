@@ -1,8 +1,14 @@
 class_name RailLines
 extends RefCounted
-## The course of the railways (TASK-219b), rebuilt from the per-tile rail data (TASK-219a stores
-## link masks, one style byte a tile and the station / crossing points, no polylines). Pure,
-## deterministic, metres (x east, y = world z south, the frame of RoadGeometry and RailPoint).
+## The course of the railways (TASK-219b). Pure, deterministic, metres (x east, y = world z south,
+## the frame of RoadGeometry and RailPoint).
+##
+## A map with real lines (HexGrid.rails, RailGeometry, TASK-305) gets exactly those: `_real_lines`
+## rounds their vertices (at most ROUND_M beside them) and samples them, the flags of every bridge
+## and tunnel ending where the data has them.
+##
+## A map without them (imported before, or hand-made) gets a course rebuilt from the per-tile data
+## (link masks, one style byte a tile and the station / crossing points):
 ##
 ## 1. Chains: at every tile the links are paired, straightest pair of the same class first; a link
 ##    left over is a branch that runs into the pair's straighter arm (a turnout), a lone link a
@@ -15,7 +21,7 @@ extends RefCounted
 ## 3. A cubic spline through the gates, sampled every STEP_M.
 ##
 ## The true line lies in the same tiles but anywhere inside them: see `Line.level` for the places
-## that are exact. When the data gets real polylines only this class changes.
+## that are exact.
 
 ## Spacing of the samples of a line, metres.
 const STEP_M := 10.0
@@ -42,6 +48,13 @@ const CURL_M := 50.0
 const CURL_TURN := 0.55
 const CURL_TOTAL := 1.9
 const CURL_RANKS: Array[int] = [2, 3, 99]
+## Real lines: how far a rounded vertex may leave the data, the most of a segment it may use, the
+## turn (radians) below which it stays, and the distance of a crossing's node from its line.
+const ROUND_M := 0.4
+const ROUND_SHARE := 0.45
+const ROUND_TURN := 0.01
+const LEVEL_REACH_M := 6.0
+const LEVEL_CELL_M := 25.0
 const _SOLVES := 3
 const _ACTIVE_PASSES := 12
 
@@ -59,6 +72,10 @@ class Line:
 	var structures := PackedByteArray()
 	## Metres along the line of its level crossings (real positions).
 	var level := PackedFloat32Array()
+	## Whether it is a real line of the data, and then its bridges and tunnels as (from, to, metres
+	## along; RailStyle.Structure), ascending.
+	var exact := false
+	var spans := PackedVector3Array()
 	## Whether the line starts / ends on another line (a turnout).
 	var joins_first := false
 	var joins_last := false
@@ -143,6 +160,9 @@ static func build(grid: HexGrid) -> Array[Line]:
 	var solver := RailLines.new()
 	solver._grid = grid
 	solver._mpu = MapScale.metres_per_unit
+	var rails := grid.rails()
+	if rails != null and rails.has_data() and rails.problem() == "":
+		return solver._real_lines(rails)
 	for chain in solver._solved():
 		var line := solver._line(chain)
 		if line.points.size() >= 2:
@@ -153,6 +173,164 @@ static func build(grid: HexGrid) -> Array[Line]:
 ## Order of the classes: the main line first, a dismantled one last.
 static func rank_of(kind: int) -> int:
 	return 99 if kind == RailStyle.Kind.DISMANTLED or kind == RailStyle.Kind.NONE else kind
+
+
+# --- the real lines ---
+
+
+## The lines of the data, the main lines first, then the longest.
+func _real_lines(rails: RailGeometry) -> Array[Line]:
+	var crossings := {}
+	for point in _grid.rail_points():
+		if point.kind == RailPoint.Kind.LEVEL_CROSSING:
+			var cell := Vector2i((point.position / LEVEL_CELL_M).floor())
+			(crossings.get_or_add(cell, []) as Array).append(point.position)
+	var lines: Array[Line] = []
+	var keys: Array[Vector3i] = []
+	var first := 0
+	var run := 0
+	while run < rails.run_count():
+		# The runs of one line follow each other and share a vertex.
+		var points := rails.run_points.slice(first, first + rails.run_sizes[run])
+		var runs := PackedInt32Array()
+		runs.resize(points.size() - 1)
+		runs.fill(run)
+		first += rails.run_sizes[run]
+		var next := run + 1
+		while (
+			next < rails.run_count()
+			and rails.run_ids[next] == rails.run_ids[run]
+			and rails.run_starts[next] == rails.run_starts[next - 1] + rails.run_sizes[next - 1] - 1
+			and rails.run_points[first] == points[-1]
+		):
+			points.append_array(rails.run_points.slice(first + 1, first + rails.run_sizes[next]))
+			while runs.size() < points.size() - 1:
+				runs.append(next)
+			first += rails.run_sizes[next]
+			next += 1
+		var line := _real_line(rails, points, runs)
+		_find_level(line, crossings)
+		var rank := 99
+		for kind in line.kinds:
+			rank = mini(rank, rank_of(kind))
+		keys.append(Vector3i(rank, -roundi(line.along[-1]), lines.size()))
+		lines.append(line)
+		run = next
+	keys.sort()
+	var result: Array[Line] = []
+	for key in keys:
+		result.append(lines[key.z])
+	return result
+
+
+## The samples of a line with the vertices `points`; `runs`: the run of every segment. A bend is
+## rounded by a parabola between its two segments; where the run changes its middle is the border.
+static func _real_line(
+	rails: RailGeometry, points: PackedVector2Array, runs: PackedInt32Array
+) -> Line:
+	var line := Line.new()
+	line.exact = true
+	var double := PackedFloat32Array()
+	_add(line, double, rails, points[0], runs[0], runs[0])
+	var starts := PackedVector2Array([Vector2(0.0, runs[0])])  # metres along, run
+	for k in range(1, points.size()):
+		var run := runs[k - 1]
+		if k == points.size() - 1:
+			_add_to(line, double, rails, points[k], run, run)
+			break
+		var after := runs[k]
+		var p := points[k]
+		var a := points[k - 1] - p
+		var b := points[k + 1] - p
+		var turn := absf((-a).angle_to(b))
+		if turn < ROUND_TURN:
+			_add_to(line, double, rails, p, run, after)
+			if run != after:
+				starts.append(Vector2(line.along[-1], after))
+			continue
+		# A parabola with arms of length t leaves its corner by t * sin(turn / 2) / 2.
+		var t := minf(a.length(), b.length()) * ROUND_SHARE
+		t = minf(t, 2.0 * ROUND_M / sin(turn * 0.5))
+		var from := p + a.normalized() * t
+		var to := p + b.normalized() * t
+		_add_to(line, double, rails, from, run, run)
+		var half := ceili(t / STEP_M)
+		for i in range(1, 2 * half + 1):
+			var u := i / (2.0 * half)
+			var at := from.lerp(p, u).lerp(p.lerp(to, u), u)
+			_add(line, double, rails, at, run if i <= half else after, after if i >= half else run)
+			if i == half and run != after:
+				starts.append(Vector2(line.along[-1], after))
+	for k in starts.size():
+		var kind := _structure(rails, int(starts[k].y))
+		if kind != RailStyle.Structure.NONE:
+			var end := line.along[-1] if k + 1 == starts.size() else starts[k + 1].x
+			var last := line.spans.size() - 1
+			if last >= 0 and int(line.spans[last].z) == kind and line.spans[last].y == starts[k].x:
+				line.spans[last].y = end  # one bridge over a change of class or layer
+			else:
+				line.spans.append(Vector3(starts[k].x, end, kind))
+	line.double = _eased(double) if double.has(0.0) and double.has(1.0) else double
+	return line
+
+
+## Samples from the last point of `line` straight to `p`, at most STEP_M apart.
+static func _add_to(
+	line: Line, double: PackedFloat32Array, rails: RailGeometry, p: Vector2, run: int, after: int
+) -> void:
+	var from := line.points[-1]
+	var parts := ceili(from.distance_to(p) / STEP_M)
+	for i in range(1, parts):
+		_add(line, double, rails, from.lerp(p, float(i) / parts), run, run)
+	_add(line, double, rails, p, run, after)
+
+
+## One sample between a segment of run `run` and one of run `after`.
+static func _add(
+	line: Line, double: PackedFloat32Array, rails: RailGeometry, p: Vector2, run: int, after: int
+) -> void:
+	var s := 0.0
+	if not line.points.is_empty():
+		var step := line.points[-1].distance_to(p)
+		if step < 0.01:
+			return
+		s = line.along[-1] + step
+	line.points.append(p)
+	line.along.append(s)
+	line.kinds.append(rails.run_classes[after])
+	double.append(1.0 if rails.run_tracks[after] == 2 else 0.0)
+	# A border belongs to the bridge or tunnel that starts or ends there.
+	line.structures.append(maxi(_structure(rails, run), _structure(rails, after)))
+
+
+static func _structure(rails: RailGeometry, run: int) -> int:
+	var flags := rails.run_flags[run]
+	if flags & RailGeometry.FLAG_BRIDGE:
+		return RailStyle.Structure.BRIDGE
+	if flags & RailGeometry.FLAG_TUNNEL:
+		return RailStyle.Structure.TUNNEL
+	return RailStyle.Structure.NONE
+
+
+## The level crossings whose node lies on `line` (beside it on a double track).
+static func _find_level(line: Line, crossings: Dictionary) -> void:
+	if crossings.is_empty():
+		return
+	for k in range(1, line.points.size()):
+		var a := line.points[k - 1]
+		var b := line.points[k]
+		var middle := (a + b) * 0.5
+		var low := Vector2i(((middle - Vector2.ONE * STEP_M * 1.2) / LEVEL_CELL_M).floor())
+		var high := Vector2i(((middle + Vector2.ONE * STEP_M * 1.2) / LEVEL_CELL_M).floor())
+		for x in range(low.x, high.x + 1):
+			for y in range(low.y, high.y + 1):
+				for p: Vector2 in crossings.get(Vector2i(x, y), []):
+					var on := Geometry2D.get_closest_point_to_segment(p, a, b)
+					var s := line.along[k - 1] + a.distance_to(on)
+					if on.distance_to(p) > LEVEL_REACH_M:
+						continue
+					if line.level.is_empty() or s - line.level[-1] > LEVEL_REACH_M:
+						line.level.append(s)
 
 
 # --- chains ---

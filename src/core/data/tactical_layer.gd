@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name TacticalLayer
 extends Resource
 ## The tactical (250 m hex) terrain of a whole theatre, imported once and cut on demand for a
@@ -390,6 +391,17 @@ func roads_chunk(key: Vector2i) -> RoadGeometry:
 	_planes_at(Vector2i(key.x * chunk_size, key.y * chunk_size))
 	var chunk: TacticalChunk = _chunks.get(key)
 	return chunk.roads if chunk != null else null
+
+
+## The real railway lines (TASK-305) of chunk `key` (loaded on first use), in the layer's frame;
+## null for a chunk without railways, an old layer or an unknown key. `RegionRails.cut` gathers a
+## cut's.
+func rails_chunk(key: Vector2i) -> RailGeometry:
+	if chunk_size <= 0:
+		return null
+	_planes_at(Vector2i(key.x * chunk_size, key.y * chunk_size))
+	var chunk: TacticalChunk = _chunks.get(key)
+	return chunk.rails if chunk != null else null
 
 
 ## The real buildings (TASK-193) of chunk `key` (loaded on first use), in the layer's frame (metres

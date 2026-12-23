@@ -199,6 +199,11 @@ meadows, grass, grassland, heath, scrub - for the fields terrain). Imported 2026
   machine no longer has, and a fresh download would also change the roads and rivers.
   Rail: 28680 hexes (class 1: 14739, class 2: 78, class 3: 2044, class 4: 158, class 5: 832, class 7:
   10829); 178 stations, 256 halts, 5500 level crossings; 98 of 121 chunks carry rail; 113.07 -> 113.32 MB of .res.
+  (rail lines, TASK-305, 2026-12-23): the same 72 "ra1_*" tiles, no download; reproduce with
+  python3 tools/import_map.py --profile=layer --rail-lines-only --name=suwalki_tactical \
+    --out=data/maps/suwalki_tactical --offline && tools/layer_to_res.sh data/maps/suwalki_tactical
+  (changes only the rail lines of the chunks). 6214 lines, 8302 runs, 88158 vertices; 738 bridges
+  (25.8 km), 14 tunnels (2.4 km); 99 chunks carry lines; 113.32 -> 113.78 MB of .res.
   Map data (c) OpenStreetMap contributors, ODbL 1.0.)
   (the committed layer was built with --offline added, after the lu1 tiles were downloaded;
   a re-download gets today's OpenStreetMap, so the result may differ from the committed files)
