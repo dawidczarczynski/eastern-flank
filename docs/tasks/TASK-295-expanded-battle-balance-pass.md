@@ -2,7 +2,7 @@
 
 - **Status**: blocked
 - **Layers**: data
-- **Depends on**: TASK-283, TASK-284, TASK-286, TASK-287, TASK-292
+- **Depends on**: TASK-283, TASK-284, TASK-286, TASK-292
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Expansion, Balance plan), "Balance of the default battle"
 - **Model**: sonnet
 - **Topic**: Tactical rules
@@ -36,3 +36,7 @@ Update the starting armies paragraph if `default_force` changes.
 ## Implementation notes
 
 _Filled in by the agent when done._
+
+### Input from TASK-287 (2026-12-23)
+
+Played expanded battles, AI v AI, 200 fresh seeds each (10001-10200), wins Poland / Russia: default battle 100 / 0, `contact_battle` 100 / 0, Abrams v 2 T-72B3 100 / 0, 2 mech v 2 motor rifle 66 / 34, Abrams + Homar-K v 2 motor rifle + Uragan 100 / 0. The target is 40-60 %. The cause was not isolated (unit stats, hit table, ranges, cap factor or AI). Harness: `tools/calibrate_auto_resolve.sh --expanded` (docs/TOOLS.md).

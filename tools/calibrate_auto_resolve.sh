@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 # Compares AutoResolve with played AI-vs-AI battles (TASK-128). Usage: tools/calibrate_auto_resolve.sh [--seeds=50] [--max-turns=60] [--case=fortress] [--rules=ROUNDS:BREAK,...]
+# With vehicle-level battles (TASK-287): tools/calibrate_auto_resolve.sh --expanded [--seeds=200] [--seed=1] [--max-turns=50]
+#   [--case=default_battle,contact_battle,abrams_v_t72,mech_v_motor,combined_pair] [--rules=ROUNDS:BREAK[:LOSS_SCALE],...]
+#   [--out=file.csv]            append every played battle; seeds already in the file are not played again (resume)
+#   [--from=a.csv,b.csv]        play nothing, report on recorded battles (seeds S..S+N-1)
+# Relative paths start at the project folder. The Godot path can be overridden with GODOT.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
