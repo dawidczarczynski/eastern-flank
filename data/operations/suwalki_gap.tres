@@ -124,6 +124,7 @@ parent = "1st Guards Tank Army"
 player = 1
 definition = ExtResource("9_ru_motor_rifle_battalion")
 coord = Vector2i(24, 45)
+toe = &"ru_motor_rifle_bmp_3"
 
 [sub_resource type="Resource" id="Resource_ru_mr_5"]
 script = ExtResource("2_placement")
@@ -133,6 +134,7 @@ parent = "1st Guards Tank Army"
 player = 1
 definition = ExtResource("9_ru_motor_rifle_battalion")
 coord = Vector2i(29, 46)
+toe = &"ru_motor_rifle_bmp_3"
 
 [sub_resource type="Resource" id="Resource_ru_tank_2"]
 script = ExtResource("2_placement")
