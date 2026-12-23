@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="RoadFurnitureRules" load_steps=26 format=3]
+[gd_resource type="Resource" script_class="RoadFurnitureRules" load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/road_furniture_rules.gd" id="1_rules"]
 [ext_resource type="Script" path="res://src/core/data/road_furniture_rule.gd" id="2_rule"]
+[ext_resource type="Script" path="res://src/core/data/junction_rule.gd" id="3_junction"]
 
 [sub_resource type="Resource" id="Rule_0"]
 script = ExtResource("2_rule")
@@ -236,8 +237,30 @@ offset_m = 2.0
 distance_m = 18.0
 with_sign = 7
 
+[sub_resource type="Resource" id="Junction_0"]
+script = ExtResource("3_junction")
+type = 0
+min_links = 4
+max_class = 3
+best_class_min = 3
+best_class_max = 3
+island_radius_m = 8.0
+ring_width_m = 5.0
+sign_count = 4
+
+[sub_resource type="Resource" id="Junction_1"]
+script = ExtResource("3_junction")
+type = 1
+min_links = 4
+max_class = 3
+best_class_min = 2
+best_class_max = 2
+pole_height_m = 4.5
+signal_distance_m = 9.0
+
 [resource]
 script = ExtResource("1_rules")
 rows = Array[ExtResource("2_rule")]([SubResource("Rule_0"), SubResource("Rule_1"), SubResource("Rule_2"), SubResource("Rule_3"), SubResource("Rule_4"), SubResource("Rule_5"), SubResource("Rule_6"), SubResource("Rule_7"), SubResource("Rule_8"), SubResource("Rule_9"), SubResource("Rule_10"), SubResource("Rule_11"), SubResource("Rule_12"), SubResource("Rule_13"), SubResource("Rule_14"), SubResource("Rule_15"), SubResource("Rule_16"), SubResource("Rule_17"), SubResource("Rule_18"), SubResource("Rule_19"), SubResource("Rule_20"), SubResource("Rule_21"), SubResource("Rule_22")])
+junction_rows = Array[ExtResource("3_junction")]([SubResource("Junction_0"), SubResource("Junction_1")])
 edge_line_classes = PackedInt32Array(1, 2, 3)
 visibility_m = PackedFloat32Array(400, 400, 600, 250, 250, 250, 250)
