@@ -24,9 +24,11 @@ extends RefCounted
 ## MapView drapes the triangles on the terrain mesh, one mesh per kind; scatter keeps clear of
 ## the same centrelines (`is_clear`). Look values, not balance data.
 
+## EARTHWORK (TASK-301): the ground under embankments, given by whoever builds them
+## (`set_footprints`), only to keep plants off.
 ## RAIL (TASK-219b): only the lines and widths to keep clear of (RailLines); Railways draws them.
-enum Kind { ROAD, RIVER, RAIL }
-const _KINDS: Array[Kind] = [Kind.ROAD, Kind.RIVER, Kind.RAIL]
+enum Kind { ROAD, RIVER, RAIL, EARTHWORK }
+const _KINDS: Array[Kind] = [Kind.ROAD, Kind.RIVER, Kind.RAIL, Kind.EARTHWORK]
 const _NO_ENTRY: Array = []
 const _NO_TILES: Dictionary = {}
 ## Centre to side midpoint: half the distance between neighbouring centres (√3/2 · HEX_SIZE).
@@ -37,6 +39,8 @@ const ROAD_CARRIAGEWAY_M := 5.0
 const ROAD_VERGE_M := 2.5
 ## Scatter keeps this far (metres) from a road ribbon's edge.
 const ROAD_CLEARANCE_M := 3.0
+## ... and this far from the foot of an embankment.
+const EARTHWORK_CLEARANCE_M := 0.5
 ## River look in metres (TASK-108c), converted with MapScale: 8 m of water (one width for every
 ## rule river, the importer stores no class) and a 3 m muddy bank band on each side; the ribbon is
 ## water + 2 banks wide and `across` 0 / ±1 runs from the centreline to the bank's outer edge.
@@ -116,6 +120,10 @@ static var _features_rail := -1
 static var _features_has := false
 static var _features_real := false
 static var _index: Dictionary = {}
+## The footprints of `set_footprints`: the grid, source -> plan, and all sources as one plan.
+static var _footprint_grid := 0
+static var _footprint_sources: Dictionary = {}
+static var _footprint_plan: Dictionary = _empty_plan()
 ## Segments per part of the clearance index (TASK-275e; tests make the parts small).
 static var index_part_segments := 20000
 ## The index build start_index started, joined by clearance_index (main thread only).
@@ -149,6 +157,8 @@ static func _refresh_features(grid: HexGrid) -> void:
 
 
 static func links(grid: HexGrid, c: Vector2i, kind: Kind) -> int:
+	if kind == Kind.EARTHWORK:
+		return 0
 	if kind == Kind.RAIL:
 		return grid.rail_links(c)
 	return grid.road_links(c) if kind == Kind.ROAD else grid.river_links(c)
@@ -188,8 +198,62 @@ static func carriageway_across() -> float:
 
 
 ## Space scatter keeps beyond the edge of a ribbon of `kind`, in world units.
-static func clearance(_kind: Kind) -> float:
-	return MapScale.to_units(ROAD_CLEARANCE_M)
+static func clearance(kind: Kind) -> float:
+	return MapScale.to_units(EARTHWORK_CLEARANCE_M if kind == Kind.EARTHWORK else ROAD_CLEARANCE_M)
+
+
+## The ground the embankments of `source` (&"roads"; the railways may add theirs) cover on `grid`,
+## as a ribbon plan in world units: {lines, half_widths, discs}; {} takes them back. From then on
+## `lines` / `half_widths` of EARTHWORK give all sources together and every "is it clear" question
+## knows them. They need the terrain's heights and the solved height profiles, so they come after
+## the plans and the clearance index (which stay as they are). Main thread.
+static func set_footprints(grid: HexGrid, source: StringName, plan: Dictionary) -> void:
+	if _footprint_grid != grid.get_instance_id():
+		_footprint_grid = grid.get_instance_id()
+		_footprint_sources = {}
+	var known := _footprint_sources.has(source)
+	_footprint_sources.erase(source)
+	if not plan.is_empty() and not (plan["lines"] as Array).is_empty():
+		_footprint_sources[source] = plan
+	elif not known:
+		return
+	var all := _empty_plan()
+	for each: Dictionary in _footprint_sources.values():
+		(all["lines"] as Array).append_array(each["lines"])
+		(all["half_widths"] as Array).append_array(each["half_widths"])
+		(all["discs"] as PackedVector3Array).append_array(each["discs"])
+	_footprint_plan = all
+	if _index_current(grid):
+		_index = _with_footprints(grid, _index)
+
+
+## The footprints of `grid` from every source as one ribbon plan (world units; no lines: none).
+static func footprints(grid: HexGrid) -> Dictionary:
+	return _plan(grid, Kind.EARTHWORK)
+
+
+## Forgets every footprint of `grid` (a map built again).
+static func clear_footprints(grid: HexGrid) -> void:
+	if _footprint_grid != grid.get_instance_id():
+		return
+	for source: StringName in _footprint_sources.keys():
+		set_footprints(grid, source, {})
+
+
+static func _empty_plan() -> Dictionary:
+	var no_lines: Array[PackedVector2Array] = []
+	var no_widths: Array[PackedFloat32Array] = []
+	return {"lines": no_lines, "half_widths": no_widths, "discs": PackedVector3Array()}
+
+
+## `index` with the footprints of `grid` (a copy: a worker may still read the old one).
+static func _with_footprints(grid: HexGrid, index: Dictionary) -> Dictionary:
+	var result := index.duplicate()
+	result.erase(Kind.EARTHWORK)
+	var count := (_plan(grid, Kind.EARTHWORK)["lines"] as Array).size()
+	if count > 0:
+		result[Kind.EARTHWORK] = index_part(index_plans(grid), [Kind.EARTHWORK, 0, count, true])
+	return result
 
 
 static func meander_limit() -> float:
@@ -521,7 +585,7 @@ static func _index_key(grid: HexGrid) -> String:
 
 
 static func _publish_index(grid: HexGrid, index: Dictionary) -> void:
-	_index = index
+	_index = _with_footprints(grid, index)
 	_index_real_roads = _features_real
 	_index_scale = MapScale.metres_per_unit
 	_index_grid = grid.get_instance_id()
@@ -531,12 +595,13 @@ static func _publish_index(grid: HexGrid, index: Dictionary) -> void:
 
 ## The parts of the clearance index of `grid`: [kind, first line, end line, with discs], each
 ## about index_part_segments segments, in the order the serial index registers them (lines, then
-## the kind's discs); none of RAIL on a map without a railway. Depends on the plans only, never on
+## the kind's discs); none of RAIL on a map without a railway, none of EARTHWORK (they come later,
+## `set_footprints`). Depends on the plans only, never on
 ## the thread count. Reads the plan cache.
 static func index_parts(grid: HexGrid) -> Array:
 	var parts: Array = []
 	for kind: Kind in Kind.values():
-		if kind == Kind.RAIL and not grid.has_rail():
+		if kind == Kind.EARTHWORK or (kind == Kind.RAIL and not grid.has_rail()):
 			continue
 		var all_lines := lines(grid, kind)
 		var first := 0
@@ -717,6 +782,8 @@ class IndexBuild:
 
 ## {lines, half_widths, discs} of `kind`, cached per grid instance and links_version.
 static func _plan(grid: HexGrid, kind: Kind) -> Dictionary:
+	if kind == Kind.EARTHWORK:
+		return _footprint_plan if _footprint_grid == grid.get_instance_id() else _empty_plan()
 	var key := (
 		"%d_%d_%d_%f_%d"
 		% [

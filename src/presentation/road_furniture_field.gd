@@ -32,6 +32,8 @@ const PITCHED: Array[int] = [
 ]
 
 var rules: RoadFurnitureRules
+## The earth under the raised roads (TASK-301; null: none), set before `setup`.
+var earthworks: RoadEarthworks
 
 var _planner: RoadFurniturePlanner
 var _mpu := 1.0
@@ -85,7 +87,12 @@ func setup(
 		"built_up": func(p: Vector2) -> bool: return _is_urban(cover, p),
 		"water": func(p: Vector2) -> bool: return _is_water(water, p),
 	}
-	_planner = RoadFurniturePlanner.new(rules, RoadFurnitureRuns.runs_of(grid), world, seed_value)
+	var runs := RoadFurnitureRuns.runs_of(grid)
+	if earthworks != null:
+		for run in earthworks.runs():
+			runs[run]["decks"] = earthworks.deck_spans(run)
+	_planner = RoadFurniturePlanner.new(rules, runs, world, seed_value)
+	_planner.earthworks = earthworks
 	if bridges != null:
 		_planner.bridge_source = func(area_m: Rect2) -> Array[Dictionary]:
 			return metre_sites(bridges.sites_near(Rect2(area_m.position / mpu, area_m.size / mpu)))
@@ -189,7 +196,7 @@ func plan_chunk(chunk: Vector2i) -> Variant:
 		return {}
 	var packs := []
 	for kind in RoadFurnitureRules.KIND_COUNT:
-		packs.append(RoadFurnitureTexture.pack(slices, kind, rules, _mpu, _ground))
+		packs.append(RoadFurnitureTexture.pack(slices, kind, rules, _mpu, _ground, earthworks))
 	return {"packs": packs, "counts": RoadFurniturePlanner.counts(slices)}
 
 

@@ -560,8 +560,9 @@ static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool) -> float:
 	return y
 
 
-## Whether (x, z) lies off the carriageway of a road and off a river (a margin of 0.4 m): roadside
-## trees may stand on the worn verge of the 10 m road ribbon, 3 m and more from its centre line.
+## Whether (x, z) lies off the carriageway of a road, a river and an embankment (a margin of
+## 0.4 m): roadside trees may stand on the worn verge of the 10 m road ribbon, 3 m and more from its
+## centre line.
 ## `near` (optional, of `grid`): asks its cells instead of the whole index lists (same answers).
 static func _off_ribbons(grid: HexGrid, x: float, z: float, near: RibbonNearCells = null) -> bool:
 	if not FeatureRibbonPlanner.has_features(grid):
@@ -578,6 +579,10 @@ static func _off_ribbons(grid: HexGrid, x: float, z: float, near: RibbonNearCell
 	elif _edge_within(grid, near, road, x, z, margin - verge):
 		return false
 	if _edge_within(grid, near, FeatureRibbonPlanner.Kind.RAIL, x, z, margin):
+		return false
+	# No roadside row on the slope of an embankment (TASK-301).
+	var earth := FeatureRibbonPlanner.Kind.EARTHWORK
+	if _edge_within(grid, near, earth, x, z, FeatureRibbonPlanner.clearance(earth)):
 		return false
 	return not _edge_within(grid, near, river, x, z, margin)
 

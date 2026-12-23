@@ -325,6 +325,32 @@ static func stand_mask_of(masks: Dictionary) -> Image:
 	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, bytes)
 
 
+## `stand` (a stand mask over `area`) without the ground under embankments (TASK-301; `footprints`:
+## FeatureRibbonPlanner.footprints), a new image; `stand` itself when there are none. Pure.
+static func clear_footprints(stand: Image, area: Rect2, footprints: Dictionary) -> Image:
+	var lines: Array = footprints.get("lines", [])
+	if lines.is_empty():
+		return stand
+	var size := stand.get_size()
+	var under := PackedByteArray()
+	under.resize(size.x * size.y)
+	var room := FeatureRibbonPlanner.clearance(FeatureRibbonPlanner.Kind.EARTHWORK)
+	for n in lines.size():
+		var line: PackedVector2Array = lines[n]
+		var halves: PackedFloat32Array = footprints["half_widths"][n]
+		for k in line.size() - 1:
+			var reach := maxf(halves[k], halves[k + 1]) + room
+			HexForestMaskSource._segment(
+				under, size, line[k], line[k + 1], reach, area, MASK_PER_UNIT
+			)
+	var bytes := stand.get_data()
+	var at := under.find(255)
+	while at >= 0:
+		bytes[at] = 0
+		at = under.find(255, at + 1)
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, bytes)
+
+
 ## The shader inputs of the fill (forest_impostor.gdshader): seed, spacing, clearing, species
 ## shares, the forest tiles, the keep-off mask, the parcels. Main thread.
 func bind(material: ShaderMaterial) -> void:

@@ -109,10 +109,10 @@ func ground_readers() -> Array[ShaderMaterial]:
 
 
 ## The embankments' shader (rail_bank.gdshader) with the look values of the terrain material
-## `ground` (null in tests).
-static func bank_material(ground: ShaderMaterial) -> ShaderMaterial:
+## `ground` (null in tests); `shader`: the road's twin of it (RoadRibbonField).
+static func bank_material(ground: ShaderMaterial, shader: Shader = BANK_SHADER) -> ShaderMaterial:
 	var result := ShaderMaterial.new()
-	result.shader = BANK_SHADER
+	result.shader = shader
 	_set_earth(result, ground)
 	return result
 

@@ -184,7 +184,7 @@ func test_structures_stand_on_the_ground_in_two_meshes() -> void:
 		var p := Vector2(v.x, v.z) * mpu
 		var g: float = (ground.call(PackedVector2Array([p])) as PackedFloat32Array)[0]
 		assert_true(
-			v.y * mpu >= g - RoadStructures.FOOT_SINK_M - 0.01, "no vertex deep underground"
+			v.y * mpu >= g - RoadEarthworks.FOOT_SINK_M - 0.01, "no vertex deep underground"
 		)
 		if v.y * mpu < g:
 			below += 1

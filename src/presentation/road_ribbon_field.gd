@@ -29,10 +29,13 @@ const PART_LENGTH_M := 50000.0
 const MAX_PART_SIDE := 4
 ## Fade-in of a chunk built in the background, seconds.
 const FADE_SECONDS := 0.6
+const BANK_SHADER := preload("res://assets/shaders/road_bank.gdshader")
 
 ## Callable(x, z world units) -> sRGB Color of the satellite layer (TASK-255 embankments; invalid:
 ## none), set before `setup`. Thread-safe.
 var ground_colour := Callable()
+## The terrain material (null in tests), set before `setup`: the embankments take its colours.
+var ground_material: ShaderMaterial
 var _planner: RoadRibbonChunks
 ## Callable(points: PackedVector2Array) -> PackedVector3Array: the exact drape (thread-safe).
 var _drape := Callable()
@@ -42,6 +45,8 @@ var _material: Material
 var _bridge_drape := Callable()
 var _bridge_material: Material
 var _bridge_shadows := true
+## The embankments (Railways.bank_material: the colour of the ground they stand on).
+var _bank_material: ShaderMaterial
 var _area := Rect2()
 var _origin := Vector2.ZERO
 var _manager: ChunkManager
@@ -83,15 +88,14 @@ func setup(
 	if not RoadRibbons.active(grid):
 		return false
 	var lookup := sites if sites != null else BridgeSiteLookup.fixed([])
-	_planner = RoadRibbonChunks.new(grid, [], threads, lookup, drape)
+	var exact := bridge_drape.bind(0.0) if bridge_drape.is_valid() else Callable()
+	_planner = RoadRibbonChunks.new(grid, [], threads, lookup, drape, exact)
 	if _planner.is_empty():
 		return false
 	_drape = drape
 	_material = road_material
-	if _planner.elevation() != null:
-		# The structure materials are shared: made here, on the main thread (TASK-255).
-		RoadStructures.concrete_material()
-		RoadStructures.bank_material()
+	if not threads:
+		finish_elevation()
 	if bridge_drape.is_valid() and lookup.per_chunk():
 		_bridge_drape = bridge_drape
 		_bridge_material = Bridges.material()
@@ -100,6 +104,28 @@ func setup(
 	_origin = origin
 	_manager = manager
 	return true
+
+
+## Takes over the height profile solved on a worker (`setup` with threads); before the first chunk
+## is planned. Main thread: makes the structures' materials.
+func finish_elevation() -> void:
+	_planner.finish_elevation()
+	if _planner.elevation() != null and _bank_material == null:
+		RoadStructures.concrete_material()
+		_bank_material = Railways.bank_material(ground_material, BANK_SHADER)
+
+
+## The materials that take the colour of the baked ground (TerrainMacro.follow).
+func ground_readers() -> Array[ShaderMaterial]:
+	var result: Array[ShaderMaterial] = []
+	if _bank_material != null:
+		result.append(_bank_material)
+	return result
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _planner != null:
+		_planner.discard_elevation()
 
 
 func chunk_layer() -> ChunkLayer:
@@ -164,11 +190,18 @@ func _structures(chunk: Vector2i) -> Array:
 			out[k] = draped[k].y * mpu
 		return out
 	var made := RoadStructures.build(
-		elevation, metres, ground, _planner.half_widths(), _planner.verges(), mpu, ground_colour
+		elevation,
+		metres,
+		ground,
+		_planner.half_widths(),
+		_planner.verges(),
+		mpu,
+		ground_colour,
+		_planner.earthworks()
 	)
 	return [
 		RoadStructures.mesh(made["concrete"], RoadStructures.concrete_material()),
-		RoadStructures.mesh(made["bank"], RoadStructures.bank_material()),
+		RoadStructures.mesh(made["bank"], _bank_material),
 	]
 
 
