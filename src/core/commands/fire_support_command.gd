@@ -5,7 +5,9 @@ extends Command
 ## roll like AttackCommand's – `fire_support_shots` rolls of a `fire_support_die` die against the
 ## target's defence incl. terrain, position bonus and Dig in – drawn from GameState.rng. No
 ## counter-fire and no command point. A side has `GameState.fire_support_left` missions per battle
-## and may call at most one per turn.
+## and may call at most one per turn. In a vehicle-level battle (TASK-282, interim until the area
+## salvo of TASK-297) the mission fires fire_support_unit_shots d100 shots on the hit table at the
+## aimed unit only.
 
 var player: int
 var target_id: int
@@ -17,17 +19,35 @@ func _init(p_player: int, p_target_id: int) -> void:
 
 
 ## A roll of the volley's die at or below this value hits `target`:
-## min(max(1, fire_support_attack - defence), fire_support_die).
+## min(max(1, fire_support_attack - defence), fire_support_die); in a vehicle-level battle the
+## hit table's percent at margin fire_support_attack - defence (no range factor).
 static func hit_on(state: GameState, target: Unit, rules: BattleConditionsRules = null) -> int:
 	if rules == null:
 		rules = BattleConditionsRules.shipped()
-	var defence := (
-		target.definition.defense
-		+ state.position_bonus_per_player[target.owner_id]
-		+ state.grid.defense_bonus(target.coord)
-		+ OrderRules.defence_bonus(target)
-	)
+	var defence := AttackCommand.defence(state, target)
+	if state.vehicle_level:
+		return HitTable.shipped().chance(rules.fire_support_attack - defence)
 	return mini(maxi(1, rules.fire_support_attack - defence), rules.fire_support_die)
+
+
+## Shots of one mission: fire_support_shots, or fire_support_unit_shots on the aimed unit in a
+## vehicle-level battle (interim until the area salvo of TASK-297).
+static func shots(state: GameState, rules: BattleConditionsRules = null) -> int:
+	if rules == null:
+		rules = BattleConditionsRules.shipped()
+	return rules.fire_support_unit_shots if state.vehicle_level else rules.fire_support_shots
+
+
+## Faces of each shot's roll: fire_support_die, or VehicleCombat.DIE in a vehicle-level battle.
+static func die(state: GameState, rules: BattleConditionsRules = null) -> int:
+	if rules == null:
+		rules = BattleConditionsRules.shipped()
+	return VehicleCombat.DIE if state.vehicle_level else rules.fire_support_die
+
+
+## Expected hits of one mission on `target` (pure): shots x hit_on / die.
+static func expected_hits(state: GameState, target: Unit) -> float:
+	return shots(state) * float(hit_on(state, target)) / die(state)
 
 
 ## Whether `player` knows what stands on `coord`. Fire support is tied to the fog of war, not to
@@ -75,8 +95,9 @@ func apply(state: GameState) -> Array[Dictionary]:
 	state.fire_support_used_turn[player] = true
 	var needed := FireSupportCommand.hit_on(state, target, rules)
 	var hits := 0
-	for i in rules.fire_support_shots:
-		if state.rng.randi_range(1, rules.fire_support_die) <= needed:
+	var faces := FireSupportCommand.die(state, rules)
+	for i in FireSupportCommand.shots(state, rules):
+		if state.rng.randi_range(1, faces) <= needed:
 			hits += 1
 	target.hp = maxi(0, target.hp - hits)
 	var events: Array[Dictionary] = [
@@ -89,6 +110,8 @@ func apply(state: GameState) -> Array[Dictionary]:
 			"remaining": state.fire_support_left[player],
 		},
 	]
+	if state.vehicle_level:
+		events[0]["target_damaged"] = VehicleCombat.is_damaged(target)
 	var died := not target.is_alive()
 	if died:
 		events.append({"type": &"unit_died", "unit_id": target_id})

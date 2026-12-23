@@ -24,7 +24,7 @@ func apply(state: GameState) -> Array[Dictionary]:
 		state.turn += 1
 	state.fire_support_used_turn[state.current_player] = false
 	for unit in state.units_of(state.current_player):
-		unit.moves_left = unit.definition.move_points
+		unit.moves_left = VehicleCombat.move_points(state, unit)
 		unit.has_attacked = false
 		unit.activated = false
 		unit.slot_order = &""

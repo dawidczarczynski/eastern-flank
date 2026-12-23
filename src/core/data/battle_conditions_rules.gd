@@ -24,6 +24,9 @@ static var _default: BattleConditionsRules
 @export var fire_support_shots: int = 6
 ## Faces of the die of one shot (a roll at or below the hit value hits).
 @export var fire_support_die: int = 10
+## Vehicle-level battles (TASK-282, interim until the area salvo of TASK-297): shots of one
+## mission on the aimed unit, each on the hit table (HitTable) at fire_support_attack.
+@export var fire_support_unit_shots: int = 2
 
 
 ## The shipped data/battle/conditions.tres, loaded once.

@@ -1,6 +1,9 @@
 class_name AttackCommand
 extends Command
-## Attack on an enemy within range. Per-element rolls (TASK-089a, GDD "Combat"): each strength
+## Attack on an enemy within range. Vehicle-level battles (GameState.vehicle_level, TASK-282):
+## the striker fires its element shots (VehicleCombat) on a d100 against the hit table instead of
+## the company rolls below; everything else (range, counter, determinism) is the same.
+## Per-element rolls (TASK-089a, GDD "Combat"): each strength
 ## point (HP) of the striker rolls a die with max_hp faces on GameState.rng and hits on a roll
 ## <= hit_on(); damage = the number of hits (0 is possible). Range (TASK-131a): a shot is legal
 ## at min_hexes <= distance <= max_hexes and, for direct fire, with LineOfSight (fire_problem);
@@ -86,13 +89,32 @@ static func range_factor(definition: UnitDefinition, distance: int) -> float:
 static func compute_damage(
 	state: GameState, attacker: Unit, defender: Unit, modifier: int = 0
 ) -> int:
-	var defense := (
+	return maxi(1, attacker.definition.attack + modifier - AttackCommand.defence(state, defender))
+
+
+## The defender's defence against a strike: defense + its side's position bonus + the terrain
+## defense bonus of its tile + order bonuses (Dig in).
+static func defence(state: GameState, defender: Unit) -> int:
+	return (
 		defender.definition.defense
 		+ state.position_bonus_per_player[defender.owner_id]
 		+ state.grid.defense_bonus(defender.coord)
 		+ OrderRules.defence_bonus(defender)
 	)
-	return maxi(1, attacker.definition.attack + modifier - defense)
+
+
+## Shots of `striker` per strike when it has `hp` HP: hp (company per-element rolls) or, in a
+## vehicle-level battle, its element shots by damage state (VehicleCombat.shots_at).
+static func shots_at(state: GameState, striker: Unit, hp: int) -> int:
+	if state.vehicle_level:
+		return VehicleCombat.shots_at(striker.definition, hp)
+	return hp
+
+
+## Faces of each shot's roll: the striker's max_hp, or VehicleCombat.DIE (100) in a
+## vehicle-level battle.
+static func die(state: GameState, striker: Unit) -> int:
+	return VehicleCombat.DIE if state.vehicle_level else striker.definition.max_hp
 
 
 ## A roll of the striker's d(max_hp) at or below this value hits the victim at their current
@@ -107,6 +129,12 @@ static func hit_on_at(
 	state: GameState, striker: Unit, victim: Unit, distance: int, modifier: int = 0
 ) -> int:
 	var definition := striker.definition
+	if state.vehicle_level:
+		return VehicleCombat.hit_on(
+			HitTable.shipped().chance(VehicleCombat.margin(state, striker, victim, modifier)),
+			definition.max_hexes() - definition.effective_hexes(),
+			maxi(0, distance - definition.effective_hexes())
+		)
 	return hit_faces(
 		AttackCommand.compute_damage(state, striker, victim, modifier),
 		definition.max_hp,
@@ -115,16 +143,16 @@ static func hit_on_at(
 	)
 
 
-## Rolls one strike: exactly striker.hp calls of state.rng.randi_range(1, striker max_hp), all of
-## them whatever the results; returns the number of hits (before clamping the victim's HP).
+## Rolls one strike: exactly shots_at(striker.hp) calls of state.rng.randi_range(1, die()), all
+## of them whatever the results; returns the number of hits (before clamping the victim's HP).
 static func roll_hits(state: GameState, striker: Unit, victim: Unit, modifier: int = 0) -> int:
-	var die := striker.definition.max_hp
+	var faces := AttackCommand.die(state, striker)
 	var target := AttackCommand.hit_on_at(
 		state, striker, victim, Hex.distance(striker.coord, victim.coord), modifier
 	)
 	var hits := 0
-	for i in striker.hp:
-		if state.rng.randi_range(1, die) <= target:
+	for i in AttackCommand.shots_at(state, striker, striker.hp):
+		if state.rng.randi_range(1, faces) <= target:
 			hits += 1
 	return hits
 
@@ -190,7 +218,8 @@ static func counter(state: GameState, attacker: Unit, target: Unit) -> Array[Dic
 
 
 ## One strike: rolls (roll_hits), applies the damage and returns unit_attacked (+ unit_died,
-## + game_over when BattleRules ends the battle).
+## + game_over when BattleRules ends the battle). In a vehicle-level battle unit_attacked also
+## carries `target_damaged` (the victim's damage state after the hit).
 ## `blind` = a Blind fire strike (attack modifier of the order, event flag); `reaction` = an
 ## Ambush reaction strike (AmbushRules, event flag). A counter adds the striker's
 ## OrderRules.counter_modifier (Ambush +1).
@@ -202,7 +231,7 @@ static func strike(
 	blind: bool = false,
 	reaction: bool = false
 ) -> Array[Dictionary]:
-	var shots := striker.hp
+	var shots := AttackCommand.shots_at(state, striker, striker.hp)
 	var modifier := OrderRules.definition(OrderRules.BLIND_FIRE).attack_modifier if blind else 0
 	if is_counter:
 		modifier += OrderRules.counter_modifier(striker)
@@ -221,6 +250,8 @@ static func strike(
 			"reaction": reaction,
 		},
 	]
+	if state.vehicle_level:
+		events[0]["target_damaged"] = VehicleCombat.is_damaged(victim)
 	var died := not victim.is_alive()
 	if died:
 		events.append({"type": &"unit_died", "unit_id": victim.id})

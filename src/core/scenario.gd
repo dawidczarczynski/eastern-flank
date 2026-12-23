@@ -209,6 +209,10 @@ static func from_setup(setup: BattleSetup) -> GameState:
 	if setup.vehicle_level:
 		points = PlatoonPoints.scaled_for_state(state, setup, points)
 		state.per_order_points = true
+		state.vehicle_level = true
+		# Unit._init gave every unit its definition's move; a damaged IFV starts with one less.
+		for unit: Unit in state.units.values():
+			unit.moves_left = VehicleCombat.move_points(state, unit)
 	state.set_command_points_per_turn(points)
 	for player in mini(setup.conditions.size(), state.player_count):
 		state.position_bonus_per_player[player] = setup.conditions[player].position_bonus

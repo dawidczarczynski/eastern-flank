@@ -49,6 +49,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TerrainNoise` – Deterministic 2D noise, an exact port of the visual design's helpers (`terrain_noise.gd`)
 - `TerrainSurface` – Pure "height at any world point" query over a HexGrid (hex size Hex.SIZE). Hand-made grids (`terrain_surface.gd`)
 - `Unit` – State of a single unit on the map. (`unit.gd`)
+- `VehicleCombat` – Combat numbers of a vehicle-level battle (TASK-282, ADR 0046, GDD "Single-unit rules" and (`vehicle_combat.gd`)
 - `WaterBanks` – Bed depth, banks and current of every WaterNetwork reach once its surface is solved (TASK… (`water_banks.gd`)
 - `WaterCells` – Grid-cell helpers of WaterTerrain's indices (pure, build time only): the compressed cell… (`water_cells.gd`)
 - `WaterDrawn` – The drawn ground of WaterTerrain beside its single query (TASK-278): the carving of a nea… (`water_drawn.gd`)
@@ -67,7 +68,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 ## src/core/commands/
 
 - `AmbushCommand` – Order Ambush (TASK-081c): an infantry unit waits for the enemy – +1 attack on its (`ambush_command.gd`)
-- `AttackCommand` – Attack on an enemy within range. Per-element rolls (TASK-089a, GDD "Combat"): each streng… (`attack_command.gd`)
+- `AttackCommand` – Attack on an enemy within range. Vehicle-level battles (GameState.vehicle_level, TASK-282… (`attack_command.gd`)
 - `BlindFireCommand` – Order Blind fire (TASK-081b): a strike on the enemy standing in a hex without a line-of-s… (`blind_fire_command.gd`)
 - `Command` – Base command. The only way to change GameState – regardless of whether it is issued by (`command.gd`)
 - `CommandCodec` – Rebuilds commands from their `to_dict()` form (also after a JSON round trip). (`command_codec.gd`)
@@ -105,6 +106,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `FactionDefinition` – Static data for a faction (a country). Instances are kept as .tres files in data/factions/ (`faction_definition.gd`)
 - `FormationDefinition` – A formation type of the operational layer (TASK-092b, GDD "Formations"): a battalion-sized (`formation_definition.gd`)
 - `FormationPlacement` – One named formation of an operation at its start hex (a sub-resource of OperationDefiniti… (`formation_placement.gd`)
+- `HitTable` – Hit chance per shot of a vehicle-level battle (TASK-282, GDD "Stat derivation rules" → (`hit_table.gd`)
 - `ImportedMap` – A map imported from real geography by tools/import_map.py (TASK-087, ADR 0018): (`imported_map.gd`)
 - `InstallationPlacement` – One installation of an operation at its hex (a sub-resource of OperationDefinition, TASK-… (`installation_placement.gd`)
 - `LandCover` – The land cover under a battle map at sub-hex resolution (TASK-108g, ADR 0028 "Sub-hex land (`land_cover.gd`)
