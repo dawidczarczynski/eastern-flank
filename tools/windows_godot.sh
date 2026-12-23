@@ -114,7 +114,9 @@ print_with_wsl_paths() {
 # Prints the WSL path of the mirror, or nothing when it is turned off: windows_mirror_dir [name].
 # The render tools use the default `eastern-flank-mirror` (WINDOWS_MIRROR=<WSL path> overrides it);
 # the game (tools/run_windows.sh) has its own, `eastern-flank-run`, so a tool's sync never rewrites
-# files under a running game. WINDOWS_MIRROR=0 turns every mirror off.
+# files under a running game. A git worktree uses `eastern-flank-mirror-<worktree folder>` (~0.7 GB,
+# delete it together with the worktree). WINDOWS_MIRROR=0 turns every mirror off. Call it from the
+# project folder.
 windows_mirror_dir() {
 	local name="${1:-eastern-flank-mirror}"
 	if [[ "${WINDOWS_MIRROR:-}" == "0" ]]; then
@@ -123,6 +125,11 @@ windows_mirror_dir() {
 	if [[ -n "${WINDOWS_MIRROR:-}" && "$name" == "eastern-flank-mirror" ]]; then
 		echo "$WINDOWS_MIRROR"
 		return 0
+	fi
+	# A git worktree (.git is a file there) gets a mirror of its own: the sync copies only what changed
+	# in *this* tree since *its* last sync, so two trees in one mirror end up as a mix of both.
+	if [[ -f .git && "$name" == "eastern-flank-mirror" ]]; then
+		name="$name-$(basename "$PWD")"
 	fi
 	local local_app
 	local_app="$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')"
@@ -161,7 +168,8 @@ sync_windows_mirror() {
 		else
 			echo "Mirror: first sync to $mirror (copies the whole project, ~2 min)" >&2
 			cp "$state/files.new" "$copy"
-			: >"$removed"
+			# Leftovers of an earlier use of this mirror would be compiled with the project.
+			(cd "$mirror" && _mirror_file_list) | LC_ALL=C comm -13 "$state/files.new" - >"$removed"
 		fi
 		if [[ -s "$copy" ]]; then
 			tar -cf - --no-recursion -T "$copy" | tar -xf - -C "$mirror" || exit 1
@@ -226,11 +234,14 @@ _class_signature() {
 # Parallel sessions share this checkout and one GPU: two Godot renders (plus their imports) at once
 # each run slower than two in a row, and imports racing on .godot/ can break each other. The render
 # tools therefore queue on one lock: acquire_render_lock <project dir> blocks until no other render
-# tool runs (flock on .screenshots/.render.lock, released when the calling script exits, also on a
+# tool runs (flock on the main checkout's .screenshots/.render.lock, released when the calling script exits, also on a
 # crash or Ctrl+C), printing who it waits for. RENDER_QUEUE_TIMEOUT=<s> (default 900) bounds the
 # wait; returns 124 after it. The wait does not count against the tools' own time limits.
 acquire_render_lock() {
-	local dir="$1/.screenshots"
+	local dir="$1/.screenshots" common
+	# One queue for every worktree of the repository: they share one GPU.
+	common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
+	[[ "$(basename "$common")" == ".git" ]] && dir="$(dirname "$common")/.screenshots"
 	mkdir -p "$dir"
 	exec 8>>"$dir/.render.lock" || return 1
 	if ! flock -n 8; then
