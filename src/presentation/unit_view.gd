@@ -44,6 +44,9 @@ var quality: Dictionary = {}
 ## view owns its own light / emitters, as the tests and the catalog do).
 var light_pool: FireLightPool
 var motion_pool: MotionFxPool
+## Vehicle-level battle (TASK-293, set by BattleController before setup; null = company level): the
+## damage look of the unit, see UnitCondition.
+var condition: UnitCondition
 ## (x: float, z: float) -> Terrain.Type under a point, set by BattleController (dust colour).
 var terrain_at: Callable
 var unit_id: int
@@ -110,7 +113,7 @@ func setup(
 	position = world_position
 	_ground_height = ground_height
 	_owner_color = UiPalette.color_of(faction)
-	_max_hp = unit.definition.max_hp
+	_max_hp = unit.definition.element_hp if condition != null else unit.definition.max_hp
 	_hp = unit.hp
 
 	_pivot = Node3D.new()
@@ -148,6 +151,10 @@ func setup(
 	)
 	_refresh_markers()
 	_update_label()
+	if condition != null:
+		var c := _model_box.get_center()
+		var top := Vector3(c.x, _model_box.end.y, c.z) if _model_box.has_volume() else Vector3.INF
+		condition.setup(self, _model, unit, _owner_color, top, unit.hp)
 
 
 func _process(_delta: float) -> void:
@@ -529,6 +536,8 @@ func set_shown_hp(hp: int, max_hp := -1) -> void:
 	if max_hp >= 0:
 		_max_hp = max_hp
 	_label.set_hp(hp, _max_hp)
+	if condition != null:
+		condition.show(hp, true)
 
 
 ## Short "got hit" reaction: sideways shake of the model plus a white flash, then the new HP.
@@ -539,6 +548,8 @@ func play_hit(hp: int) -> Tween:
 	_reset_hit()
 	_hp = hp
 	_label.set_hp(hp, _max_hp)
+	if condition != null:
+		condition.show(hp, true)
 	var flash := _get_flash_material()
 	_set_overlay(flash)
 	_set_alpha(flash, 0.0)
@@ -562,6 +573,8 @@ func play_death(on_wreck := Callable()) -> Tween:
 	if _dying:
 		return null
 	_begin_death()
+	if condition != null:
+		condition.die()  # the squad falls (no wreck); a wreck's own smoke takes over
 	if on_wreck.is_valid() and _is_vehicle:
 		return _play_wreck_death(on_wreck)
 	_death_material = StandardMaterial3D.new()

@@ -1,5 +1,5 @@
 class_name WreckView
-extends Node3D
+extends SmokeSource
 ## The burnt-out hulk a destroyed vehicle leaves behind (TASK-065): the unit's body (already
 ## charred, turret askew) plus a smoke column and, during the first turn, a flickering fire.
 ## Pure scenery: no collision, never picked, not in the units dictionary. WreckLife decides when

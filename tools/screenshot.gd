@@ -203,6 +203,10 @@ func _process(_delta: float) -> bool:
 				_battle.call(
 					"debug_place", parts[0].to_int(), parts[1], parts[2].to_int(), parts[3].to_int()
 				)
+		for spec in OS.get_environment("SCREENSHOT_HURT").split(",", false):
+			var hurt := spec.split(":")  # <unit id>:<hp> (TASK-293, hp 0 = dies)
+			if hurt.size() == 2 and hurt[0].is_valid_int() and hurt[1].is_valid_int():
+				_battle.call("debug_hurt", hurt[0].to_int(), hurt[1].to_int())
 		var salvo := OS.get_environment("SCREENSHOT_SALVO").split(",")
 		if salvo.size() == 2 and salvo[0].is_valid_int() and salvo[1].is_valid_int():
 			_battle.call("debug_salvo", salvo[0].to_int(), salvo[1].to_int())
@@ -718,6 +722,10 @@ func _fail(message: String, exit_code: int) -> void:
 ## unit's tile (TASK-058), without animation.
 ## SCREENSHOT_WRECK=<unit id> destroys that unit's view on the first frame (TASK-065: burnt hulk,
 ## turret askew, smoke; use --frames=200 or more to see the column).
+## SCREENSHOT_HURT=<unit id>:<hp>,... (TASK-293) shows those units with the vehicle-level damage
+## look, view-only: a squad shows soldiers per HP (the fallen lie on the ground), a vehicle at or
+## below half its element HP smokes lightly; hp 0 = the unit dies (vehicle: wreck, squad: lies
+## down). Needs the units to exist, so use it with SCREENSHOT_ARENA.
 ## SCREENSHOT_SCENE=arena SCREENSHOT_ARENA=<owner>:<unit type id>:<col>:<row>,... places units on
 ## the dev arena (unit ids 1, 2, ... in that order), e.g. SCREENSHOT_SCENE=arena
 ## SCREENSHOT_ARENA=0:k9_thunder:3:5,1:2s19_msta_s:9:5 SCREENSHOT_SALVO=1,2.
