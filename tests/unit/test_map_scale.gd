@@ -32,3 +32,17 @@ func test_apply_map_id_sets_the_scale() -> void:
 	MapScale.metres_per_unit = 10.0
 	MapScale.apply_map_id(Scenario.SUWALKI_MAP_ID)
 	assert_true(absf(MapScale.metres_per_unit - 144.34) < 0.01)
+
+
+func test_apply_map_id_of_a_generated_map_is_the_default_scale() -> void:
+	MapScale.metres_per_unit = 10.0
+	MapScale.apply_map_id(&"")
+	assert_true(absf(MapScale.metres_per_unit - 144.34) < 0.01)
+	MapScale.metres_per_unit = 10.0
+	MapScale.apply_map_id(Scenario.suwalki_battle_setup(1).map_id)
+	assert_true(absf(MapScale.metres_per_unit - 144.34) < 0.01)
+
+
+func test_the_battle_controller_applies_the_map_scale_on_start() -> void:
+	var src := FileAccess.get_file_as_string("res://src/presentation/battle_controller.gd")
+	assert_true(src.contains("MapScale.apply_map_id("), "battle start applies MapScale")

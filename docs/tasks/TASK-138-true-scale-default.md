@@ -1,6 +1,6 @@
 # TASK-138: Wire MapScale into the battle and make `true` the default scale preset
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: presentation (`MapScale.apply_map_id`, `VisualScale` default, `DevTunables`, tests)
 - **Depends on**: TASK-111, TASK-134, TASK-135 (TASK-136 / TASK-137 no longer block it – re-scoped 2026-12-05, see below; TASK-136 was then dropped for TASK-254)
 - **Sections**: GDD "Open questions" (Realistic scale); ADR 0021
@@ -39,4 +39,21 @@ The battle scene uses real scale by default on every map: `MapScale.apply_map_id
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**Finding.** TASK-268 (2026-12-13) already removed the presets: `VisualScale` is real size only, computed from `MapScale`, with no `DEFAULT_PRESET`, `balanced`, `current` or `DevTunables.true_size` left (ADR 0021 amendment records that `balanced` / `current` are gone, which supersedes the "dev-only presets" criterion). The only thing still missing was the wiring: nothing in `src/` called `MapScale.apply_map_id`, so a battle always ran at `DEFAULT_METRES_PER_UNIT` (144.34, correct for Suwalki and generated maps, wrong for any map of another scale).
+
+**Changed.**
+- `src/presentation/battle_controller.gd`: `_ready` calls `MapScale.apply_map_id(setup.map_id)` right after the initial state is built (empty id for scenario-named battles -> default), before the map, trees, units are sized.
+- `tests/unit/test_map_scale.gd`: generated map (`&""`) and `suwalki_battle` give 144.34 through `apply_map_id`; a source check that the controller applies the scale at start.
+
+**`true`-only inventory.** `grep TRUE_PRESET|is_true|true_size` in `src/`, `scenes/`, `tools/`, `tests/` finds nothing (all collapsed by TASK-268); only the stale comment in `tests/unit/test_infantry_fire.gd` mentions `DevTunables.true_size`.
+
+**Screenshot.** Default battle (`tools/screenshot.sh`) Read: renders normally, unchanged look (no visual change, so README screenshot not re-run).
+
+[NIGHT DECISION] Criteria about `DEFAULT_PRESET` / `balanced` selectable in devtools are void (removed by TASK-268, human-approved); not reintroduced.
+[NIGHT DECISION] No ADR added; the TASK-268 amendment already covers it.
+[NIGHT DECISION] README screenshot skipped: no visible change.
+
+**Frame suite** (`--compare` exit 0, then `--record`; deltas vs last row, draws +0 everywhere, 0 compiles): start 9.36 ms (+0.00), overview 8.20 (+0.00), mid 12.30 (-0.10), shore 11.45 (-0.07), in_forest 12.87 (+0.07), crop_field 12.11 (-0.03), village 11.36 (+0.00), first_fight 12.99 (+0.19), stress 14.51 (-0.08), town 9.60 (-0.03). Expected: the scale value is unchanged (144.34).
+
+**Playtest.** 1. Start the default battle and Suwalki: look unchanged. 2. Start a generated-map battle: same sizes of units and trees as before.
+

@@ -142,6 +142,9 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
 	timeline.title = state.operation_name
+	# The battle's map gives the real-world scale (144.34 m / unit for Suwalki and generated maps)
+	# before anything is sized from it (TASK-138).
+	MapScale.apply_map_id(setup.map_id if setup != null else &"")
 	# The loading screen must actually be presented before the heavy build below blocks the loop:
 	# process_frame fires before the first draw, so wait for a frame to finish drawing.
 	LoadTimeline.stage("loading_screen")

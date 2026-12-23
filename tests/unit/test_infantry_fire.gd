@@ -15,7 +15,7 @@ func after_each() -> void:
 	_nodes.clear()
 	DevTunables.reset_all()
 	DevTunables.deactivate()
-	# deactivate() applies the true-size scale (DevTunables.true_size is on by default): leave the
+	# deactivate() applies the real-size scale: leave the
 	# default scale and look for the tests after this one.
 	VisualScale.reset()
 	LookPreset.reset()
