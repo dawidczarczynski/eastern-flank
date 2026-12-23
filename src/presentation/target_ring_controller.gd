@@ -4,7 +4,8 @@ extends Node
 ## - the target tag + crosshair cursor while the hovered enemy is a valid target of the selected
 ##   unit;
 ## - the unit ring: RMB click on a unit opens the HUD v3 radial ring on it (TargetRingModel: an
-##   enemy gets 1 ATTACK + 2 INFO, an own unit 2 INFO), with the hovered action's detail card
+##   enemy gets 1 ATTACK + 2 INFO, an own unit 2 INFO – in the battle the orders menu,
+##   OrdersMenuController, takes the RMB on own units first), with the hovered action's detail card
 ##   beside it, or the unit's card once INFO is triggered (the only place the card shows).
 ##   It follows the unit every frame and closes on Esc, a click elsewhere, the end of the turn or
 ##   when input stops being allowed. ATTACK issues AttackCommand through GameSimulation.execute().

@@ -3,8 +3,9 @@ extends FramedPanel
 ## The 272 px detail card beside the radial ring (docs/design/hud_v3/README.md §04): tab (accent,
 ## #e07c5e when disabled) + `[n]`, title, description, an optional forecast block (big expected
 ## damage, 10–90 % range bar), `▸` effect rows and the footer (COST / value, or UNAVAILABLE /
-## reason in red). Filled from a detail dictionary of TargetRingModel (keys are translated here);
-## the orders ring (TASK-082) can use the same format. Ignores the mouse.
+## reason in red). Filled from a detail dictionary of TargetRingModel or OrdersMenuModel (TASK-082:
+## effect rows without a value are plain `▸` sentences); keys are translated here. Ignores the
+## mouse.
 
 const WIDTH := 272
 const INNER := WIDTH - 2 - 24  # frame + side padding
@@ -92,19 +93,35 @@ func show_detail(detail: Dictionary, accent: Color) -> void:
 	tab_right_text = "[%d]" % key if key > 0 else ""
 	_title.text = tr(String(detail.get("title", ""))).to_upper()
 	_title.visible = _title.text != ""
-	_description.text = tr(String(detail.get("description", "")))
+	var description := tr(String(detail.get("description", "")))
+	var description_args: Array = detail.get("description_args", [])
+	if not description_args.is_empty():
+		description = description % description_args
+	_description.text = description
 	_description.visible = _description.text != ""
 	_fill_forecast(detail.get("forecast", {}), accent)
 	_fill_effects(detail.get("effects", []))
 	var footer_label := String(detail.get("footer_label", ""))
 	_footer.visible = footer_label != ""
 	_footer_label.text = tr(footer_label).to_upper()
-	_footer_value.text = tr(String(detail.get("footer_value", ""))).to_upper()
+	_footer_value.text = tr(String(detail.get("footer_value", "")))
+	if not detail.get("footer_mixed_case", false):  # the orders menu keeps README §04's case
+		_footer_value.text = _footer_value.text.to_upper()
 	_footer_value.add_theme_color_override(
 		&"font_color", UiPalette.DISABLED if disabled else UiPalette.HUD_TEXT
 	)
 	reset_size()
 	show()
+
+
+## The footer value as drawn (tests).
+func footer_text() -> String:
+	return _footer_value.text
+
+
+## The description as drawn (tests).
+func description_text() -> String:
+	return _description.text
 
 
 ## Real card size for placement (layout is deferred, so ask the minimum).
@@ -138,15 +155,31 @@ func _fill_effects(effects: Array) -> void:
 		var bullet := _label(HudTheme.mono(500), 11, UiPalette.AMBER)
 		bullet.text = "▸"
 		var caption := _label(HudTheme.mono(500), 11, UiPalette.HUD_TEXT)
-		caption.text = tr(String(line["label"])).to_upper()
+		caption.text = effect_text(line)
 		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var value := _label(HudTheme.mono(600), 12, UiPalette.HUD_TEXT)
-		value.text = line["value"]
 		row.add_child(bullet)
 		row.add_child(caption)
-		row.add_child(value)
+		if String(line.get("value", "")) == "":
+			# A plain bullet (the orders menu): the sentence as written, wrapped.
+			caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			caption.custom_minimum_size.x = INNER - 18
+			bullet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # on the first line
+		else:
+			var value := _label(HudTheme.mono(600), 12, UiPalette.HUD_TEXT)
+			value.text = line["value"]
+			row.add_child(value)
 		_effects.add_child(row)
 	_effects.visible = not effects.is_empty()
+
+
+## The caption of an effect row: a labelled value row ({label, value}) shows its label
+## upper-cased; a bullet ({label, args, value ""}) its translated sentence with `args` filled in.
+func effect_text(line: Dictionary) -> String:
+	var text := tr(String(line.get("label", "")))
+	var args: Array = line.get("args", [])
+	if not args.is_empty():
+		text = text % args
+	return text.to_upper() if String(line.get("value", "")) != "" else text
 
 
 func _build_forecast() -> Control:

@@ -94,6 +94,7 @@ var _hovered_unit_id := -1
 var _hud_root: Control
 var _portraits: PortraitRenderer
 var _target_ring := TargetRingController.new()  # TASK-089b: target tag, crosshair, target ring
+var _orders := OrdersMenuController.new()  # TASK-082: radial orders menu on own units
 var _hud: BattleHud
 var _terrain_panel: TerrainPanel
 var _unit_strip: StaffMapUnitStrip  # a unit in the terrain strip's slot (as on the staff map)
@@ -757,7 +758,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _campaign_key(key.keycode) or _menu_key(key):
 		return
-	if not _input_allowed() or _target_ring.handle_key(key.keycode):
+	if (
+		not _input_allowed()
+		or _orders.handle_key(key.keycode)
+		or _target_ring.handle_key(key.keycode)
+	):
 		return
 	if key.keycode == KEY_ENTER:
 		_end_human_turn()
@@ -789,6 +794,8 @@ func _menu_key(key: InputEventKey) -> bool:
 		return false
 	if _menu.close_topmost():
 		return true
+	if _orders.is_open() or _orders.is_targeting():
+		return false  # Esc closes the orders menu / its targeting mode first
 	if _selected_unit_id >= 0:
 		return false
 	if _target_ring.handle_key(key.keycode):
@@ -886,6 +893,37 @@ func debug_place_next_to(attacker_id: int, target_id: int) -> void:
 	view.refresh_label()
 
 
+## Screenshot hook (order_target shot, TASK-082), debug only: when the unit has no Blind fire
+## target, moves the nearest enemy onto the first free hex of the order's range.
+func debug_enemy_in_blind_range(unit_id: int) -> void:
+	var state := _sim.state
+	var unit := state.get_unit(unit_id)
+	if (
+		unit == null
+		or not OrdersMenuModel.targets(state, unit_id, OrderRules.BLIND_FIRE).is_empty()
+	):
+		return
+	var nearest: Unit = null
+	for other: Unit in state.units.values():
+		if other.is_alive() and other.owner_id != unit.owner_id:
+			if (
+				nearest == null
+				or (Hex.distance(other.coord, unit.coord) < Hex.distance(nearest.coord, unit.coord))
+			):
+				nearest = other
+	if nearest == null:
+		return
+	var reach := OrderRules.definition(OrderRules.BLIND_FIRE).range_for(unit.definition.unit_class)
+	for coord in state.grid.coords():
+		var distance := Hex.distance(coord, unit.coord)
+		if distance >= reach.x and distance <= reach.y and state.unit_at(coord) == null:
+			nearest.coord = coord
+			var view: UnitView = _unit_views[nearest.id]
+			view.position = _map_view.tile_top_position(coord)
+			view.refresh_label()
+			return
+
+
 ## Screenshot debug hook (tools/screenshot.gd): points the camera at a unit's tile.
 func debug_focus_camera(
 	unit_id: int, yaw: float, distance: float, pitch_offset: float = 0.0
@@ -948,7 +986,7 @@ func debug_notice(kind: String) -> void:
 		"toast":
 			_hud.show_toast(REJECT_TOASTS["out_of_range"])
 		"targeting":
-			_hud.show_targeting("BLIND FIRE", "TANK #2", "Select a hex in range")
+			_hud.show_targeting("Blind fire", "TANK #2", "Select an enemy in range")
 		"banner":
 			_hud.on_turn_started(_sim.state, _sim.state.turn + 1, 1)
 		"loading":
@@ -1016,8 +1054,9 @@ func _save_match() -> void:
 		print("Match saved (%d commands): %s" % [record.commands.size(), path])
 
 
-## A click that never became a camera drag: the unit ring first (RMB on a unit opens it, any
-## click closes it), then LMB selects/moves/attacks and RMB on the ground deselects.
+## A click that never became a camera drag: the orders menu first (TASK-082: RMB on an own unit
+## opens it, its targeting mode takes the clicks), then the unit ring (RMB on an enemy opens it,
+## any click closes it), then LMB selects/moves/attacks and RMB on the ground deselects.
 func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 	if _menu != null and _menu.close():  # a click on the map closes the menu, like the staff map
 		return
@@ -1032,6 +1071,9 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 			cancel_fire_support()
 		elif coord != null:
 			fire_support_click(coord)
+		return
+	if _orders.handle_click(button, coord):
+		_target_ring.close()
 		return
 	if _target_ring.handle_click(button, coord, _selected_unit_id):
 		return
@@ -1159,6 +1201,7 @@ func _draw_path_preview() -> int:
 		or not unit.is_alive()
 		or unit.owner_id != human_player
 		or not _input_allowed()
+		or _orders.is_targeting()
 	):
 		_map_view.clear_path()
 		return -1
@@ -1203,6 +1246,7 @@ func toggle_fire_support() -> void:
 		return
 	_fire_support_mode = true
 	_target_ring.close()
+	_orders.reset()
 	var coords: Array[Vector2i] = []
 	for id in FireSupportModel.targets(_sim.state, human_player):
 		coords.append(_sim.state.get_unit(id).coord)
@@ -1246,6 +1290,7 @@ func fire_support_click(coord: Vector2i) -> bool:
 func _end_human_turn() -> void:
 	cancel_fire_support()
 	_target_ring.close()
+	_orders.reset()
 	_sim.execute(EndTurnCommand.new())
 	_run_ai_turns()
 
@@ -1433,6 +1478,65 @@ func _build_bottom_left_stack() -> void:
 	_target_ring.setup(_sim, human_player, _hud_root, _unit_views, _portrait_of, _input_allowed)
 	add_child(_target_ring)
 	_target_ring.attack_ordered.connect(_audio.play_ui.bind(&"attack_order"))
+	_setup_orders_menu()
+
+
+## The radial orders menu (TASK-082) on own units: it projects through the target ring's unit
+## views; its targeting mode drives the map highlight and the targeting bar.
+func _setup_orders_menu() -> void:
+	_orders.setup(
+		_sim,
+		human_player,
+		_hud_root,
+		_target_ring.screen_position,
+		func() -> Vector2: return get_viewport().get_visible_rect().size,
+		_input_allowed,
+		_portrait_of
+	)
+	add_child(_orders)
+	_orders.opened.connect(_on_orders_opened)
+	_orders.move_requested.connect(_on_orders_move)
+	_orders.targeting_changed.connect(_on_orders_targeting)
+	_orders.order_issued.connect(_on_order_issued)
+	_orders.rejected.connect(_on_orders_rejected)
+
+
+func _on_orders_opened(unit_id: int) -> void:
+	if unit_id != _selected_unit_id:
+		_audio.play_ui(&"select_unit")
+		_select(unit_id)
+
+
+## Move from the menu: the unit is selected, so its reach and the path preview take the next LMB.
+func _on_orders_move(unit_id: int) -> void:
+	_select(unit_id)
+
+
+## The orders targeting mode: the legal targets in #e2c069 instead of the reach, the targeting bar
+## (its keycaps say LMB / RMB · ESC); leaving it restores the selection's highlights.
+func _on_orders_targeting(
+	targets: Array[Vector2i], title: String, unit_text: String, hint: String
+) -> void:
+	if title == "":
+		_map_view.show_order_targets([] as Array[Vector2i])
+		_hud.hide_targeting()
+		_refresh_selection_ui()
+		return
+	_map_view.clear_highlights()
+	_map_view.clear_path()
+	_map_view.show_order_targets(targets)
+	_hud.show_targeting(title, unit_text, hint)
+
+
+func _on_order_issued(order: StringName) -> void:
+	var cue := &"move_order" if order == OrderRules.SCOOT else &"attack_order"
+	_audio.play_ui(cue)
+
+
+func _on_orders_rejected(reason: String) -> void:
+	_audio.play_ui(&"rejected")
+	if reason != "":
+		_hud.show_toast(reason)
 
 
 ## The target tag over a valid target of the selected unit (TASK-089b), hidden during a camera
@@ -1441,7 +1545,13 @@ func _build_bottom_left_stack() -> void:
 func _update_target_tag() -> void:
 	var state := _sim.state
 	var unit: Unit = null
-	var hidden := state.is_over() or _camera_rig.is_dragging() or _is_playing_events()
+	var hidden := (
+		state.is_over()
+		or _camera_rig.is_dragging()
+		or _is_playing_events()
+		or _orders.is_open()
+		or _orders.is_targeting()
+	)
 	if _hovered_hex != null and not hidden:
 		unit = state.unit_at(_hovered_hex)
 	var mouse := get_viewport().get_mouse_position()

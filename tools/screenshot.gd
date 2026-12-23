@@ -376,6 +376,8 @@ func _capture() -> void:
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
 		else:
+			if state == "orders" or state == "order_target":
+				suffix = "%s_%s" % [state, argument]  # several menus per run
 			for _i in GALLERY_SETTLE_FRAMES:
 				await process_frame
 		if not await _grab_and_save("%s_%s.png" % [base, suffix]):
@@ -399,6 +401,8 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			minimap.advance_slide(1.0)
 		"tag", "ring", "ring_attack", "ring_info", "ring_blocked", "ring_own":
 			return _apply_target_state(state, argument)
+		"orders", "order_target":
+			return _apply_orders_state(state, argument)
 		"result":
 			_battle.call("debug_result", argument if argument != "" else "victory")
 		"briefing":
@@ -530,6 +534,36 @@ func _apply_target_state(state: String, argument: String) -> bool:
 		ring.call("close")
 	else:
 		ring.call("debug_open", attacker, target, slots[state])
+	return true
+
+
+## Orders menu states (TASK-082, <out>_<state>_<argument>.png), argument "<unit id>[-<slot 1-6>]":
+## the camera centres on the unit, then orders opens the radial
+## orders menu on that own unit (the slot hovered, none without one); order_target enters the
+## targeting mode of the slot's order (default 2, Blind fire) – its legal targets highlighted and
+## the targeting bar shown. A Blind fire shot first moves the nearest enemy next to the unit (a
+## debug-only state change, debug_place_next_to), so there is a target.
+func _apply_orders_state(state: String, argument: String) -> bool:
+	var parts := argument.split("-")
+	if argument == "" or not parts[0].is_valid_int():
+		printerr("ERROR: SCREENSHOT_SHOTS %s needs <unit id>[-<slot 1-6>]" % state)
+		return false
+	var unit_id := parts[0].to_int()
+	var default_slot := 2 if state == "order_target" else 0
+	var slot := parts[1].to_int() if parts.size() > 1 else default_slot
+	var orders := _battle.find_child("OrdersMenu", true, false)
+	if orders == null:
+		printerr("ERROR: the battle has no OrdersMenu")
+		return false
+	var rig := _battle.get("_camera_rig") as CameraRig
+	_battle.call("debug_focus_camera", unit_id, rig.yaw(), rig.distance(), rig.pitch_offset())
+	if state == "order_target":
+		if slot == 2:
+			_battle.call("debug_enemy_in_blind_range", unit_id)
+		orders.call("debug_target", unit_id, slot - 1)
+	else:
+		_battle.call("debug_select_and_hover", unit_id)
+		orders.call("debug_open", unit_id, slot - 1)
 	return true
 
 
@@ -747,7 +781,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## report:<victory|defeat|draw> (TASK-094c campaign battle: the commander's briefing on a demo
 ## mission, the mission line, the end screen as a report with Report to staff),
 ## tag:<attacker>-<target>, ring:…, ring_attack:…, ring_info:…, ring_blocked:…, ring_own:…
-## (TASK-089b target tag and unit ring, see _apply_target_state) – e.g.
+## (TASK-089b target tag and unit ring, see _apply_target_state), orders:<unit>[-<slot 1-6>] and
+## order_target:<unit>[-<slot>] (TASK-082 radial orders menu, see _apply_orders_state) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that
 ## view of tools/perf_views.json (group of SCREENSHOT_SCENARIO first) and lets it settle; pan:<name>
