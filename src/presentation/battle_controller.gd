@@ -1961,7 +1961,7 @@ func _play_infantry_fire(
 	shooter: UnitView, target: UnitView, target_hp: int, event: Dictionary
 ) -> Tween:
 	var rocket: bool = event.get(EventQueue.VIEW_FX_KEY) == EventQueue.FX_INFANTRY_AT
-	var aim := target.global_position + Vector3(0.0, 0.15, 0.0)
+	var aim := target.global_position + Vector3.UP * EffectSizes.units(InfantryFire.AIM_HEIGHT_M)
 	var shots := TracerPlan.rifle_shots(
 		shooter.squad_muzzles(shooter.at_slot() if rocket else -1),
 		aim,
@@ -2114,6 +2114,8 @@ func _add_impact_marks(event: Dictionary, _target: UnitView, _shooter: UnitView)
 func debug_salvo(attacker_id: int, target_id: int) -> void:
 	var target := _sim.state.get_unit(target_id)
 	var fires := _fires_volley(attacker_id) or _fires_barrage(attacker_id)
+	var attacker := _sim.state.get_unit(attacker_id)
+	fires = fires or (attacker != null and attacker.definition.unit_class == &"infantry")
 	if target == null or not fires or not _unit_views.has(target_id):
 		push_error("debug_salvo: %d cannot fire a volley at %d" % [attacker_id, target_id])
 		return

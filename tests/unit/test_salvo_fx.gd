@@ -201,7 +201,7 @@ func test_plume_burns_only_at_the_launch() -> void:
 func test_plume_shape_over_time() -> void:
 	assert_eq(SalvoFxPool.plume_at(-0.01)["length"], 0.0)
 	assert_eq(SalvoFxPool.plume_at(SalvoFxPool.PLUME_TIME)["length"], 0.0)
-	assert_true(SalvoFxPool.plume_at(0.04)["length"] > SalvoFxPool.PLUME_LENGTH * 0.7)
+	assert_true(SalvoFxPool.plume_at(0.04)["length"] > SalvoFxPool.plume_length() * 0.7)
 	var last := 2.0
 	for i in 32:
 		var intensity: float = SalvoFxPool.plume_at(i * SalvoFxPool.PLUME_TIME / 32.0)["intensity"]
