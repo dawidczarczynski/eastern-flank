@@ -18,6 +18,11 @@ extends RefCounted
 ## and at most MAX_STEP_M apart), so the ribbon reads the profile at its own sections. Solved once
 ## per map / cut (only the neighbourhood of the crossings is visited: the cost scales with the
 ## raised stretches, not the road network).
+##
+## The solve works on heights above the ground (TASK-301): a ramp loses its grade per metre of road
+## whatever the terrain does and roads that share a node share its ground, so spreading needs no
+## ground at all. The ground is asked twice, each time for everything at once: under the crossings
+## and bridges before the spreading, under the raised stretches after it.
 
 ## Clearance over the lower road and deck thickness, metres.
 const CLEARANCE_M := 5.5
@@ -39,8 +44,9 @@ const MIN_SIN := 0.3
 const MAX_PASSES := 3
 ## Smallest raise that counts, metres.
 const EPS_M := 1e-3
-## Samples per ground query of a profile.
-const GROUND_BLOCK := 16
+## The ground under a profile is asked at most this far apart along it, metres; between two answers
+## it is linear (a few centimetres at most: the terrain's own lattice is 36 m).
+const GROUND_STEP_M := 8.0
 ## Bucket side of `count_flat_crossings`, metres.
 const FLAT_BUCKET_M := 64.0
 
@@ -53,6 +59,7 @@ class Profile:
 	var along := PackedFloat32Array()
 	## Course vertex -> its sample.
 	var vertex_sample := PackedInt32Array()
+	## Ground height, NAN where the solver never needed it.
 	var ground := PackedFloat32Array()
 	## Absolute height of the road surface, NONE where not raised (a sample just past a ramp's
 	## foot keeps the ramp's value below the ground, so a section between them interpolates
@@ -61,11 +68,10 @@ class Profile:
 	## 1 = the sample is on a deck (bridge run, or over a lower road), else an embankment.
 	var deck := PackedByteArray()
 	var grade := GRADE_OTHER
-	## Per block of GROUND_BLOCK samples: 1 when its ground heights are known (the solver asks
-	## for the ground only where a ramp reaches; NAN elsewhere).
-	var filled := PackedByteArray()
-	## Sample -> course vertex (the vertices only).
-	var sample_vertex := {}
+	## Solver: height above the ground (NONE: no ramp reaches the sample) and, per course vertex, the
+	## value last shared with the other roads at its node.
+	var above := PackedFloat32Array()
+	var shared := PackedFloat32Array()
 
 	## Height at `s` metres along the course (linear between samples), NONE where not raised.
 	func height_at(s: float) -> float:
@@ -116,13 +122,17 @@ var _profiles := {}
 var _raised := {}
 ## Run ids that are the lower road of a crossing and never the upper (never raised).
 var _pinned := {}
-## Run -> {node key: its first course vertex} (made on demand).
-var _keys := {}
+## Node key -> [run, its first course vertex there, ...] of the drawn runs near a raised one (read
+## only once solved: the chunk workers ask height_near).
+var _nodes := {}
+## Runs whose vertices are in `_nodes`, and runs whose neighbours are.
+var _indexed := {}
+var _surrounded := {}
+var _course_boxes := {}
+## Run -> the answer of `_skip`.
+var _skips := {}
 ## Run boxes when no `near` lookup is given.
 var _boxes: Array[Rect2] = []
-## The heap of the propagation: heights and (run, sample) pairs.
-var _heap_h := PackedFloat64Array()
-var _heap_at: Array[Vector2i] = []
 
 
 ## Solves the profile. `courses`: the RoadCurves courses (metres), `ground`: Callable(points:
@@ -271,12 +281,12 @@ func crossings_of(run: int) -> Array[Dictionary]:
 ## vertex): the profile of the raised run touching the node whose course passes nearest to the
 ## point, NONE when no raised run touches the node.
 func height_near(point: Vector2, node: Vector2) -> float:
-	var key := RoadCurves.key(node)
+	var at_node: PackedInt32Array = _nodes.get(RoadCurves.key(node), PackedInt32Array())
 	var best := INF
 	var height := NONE
-	for run in _runs_near(Rect2(node, Vector2.ZERO).grow(1.0)):
-		var prof: Profile = _raised.get(run)
-		if prof == null or _vertex_of(run, key) < 0:
+	for n in range(0, at_node.size(), 2):
+		var prof: Profile = _raised.get(at_node[n])
+		if prof == null:
 			continue
 		# The nearest point of the sampled course, its height interpolated along the segment.
 		for k in range(1, prof.points.size()):
@@ -289,6 +299,19 @@ func height_near(point: Vector2, node: Vector2) -> float:
 				best = d
 				height = prof.height_at(lerpf(prof.along[k - 1], prof.along[k], t))
 	return height
+
+
+## Whether another raised run than `except` is a deck at the node `node`.
+func deck_at(node: Vector2, except: int) -> bool:
+	var at_node: PackedInt32Array = _nodes.get(RoadCurves.key(node), PackedInt32Array())
+	for n in range(0, at_node.size(), 2):
+		var prof: Profile = _raised.get(at_node[n])
+		if prof == null or prof.run == except:
+			continue
+		var k := prof.vertex_sample[at_node[n + 1]]
+		if prof.deck[k] == 1 and prof.raised(k):
+			return true
+	return false
 
 
 ## Build statistics: grade-separated crossings, flat crossings, raised runs, metres of deck and
@@ -327,7 +350,11 @@ func _drawn(run: int) -> bool:
 
 
 func _skipped(run: int) -> bool:
-	return _skip.is_valid() and bool(_skip.call(run))
+	if not _skip.is_valid():
+		return false
+	if not _skips.has(run):
+		_skips[run] = bool(_skip.call(run))
+	return _skips[run]
 
 
 func _run() -> void:
@@ -350,8 +377,7 @@ func _run() -> void:
 	for c in crossings:
 		if not uppers.has(c["lower"]):
 			_pinned[c["lower"]] = true
-	for c in crossings:
-		c["base"] = _ground_at(c["point"])
+	_ask_first(candidates)
 	for _pass in MAX_PASSES:
 		_propagate_all()
 		var changed := false
@@ -359,43 +385,47 @@ func _run() -> void:
 			var lower: Profile = _profiles.get(c["lower"])
 			if lower == null:
 				continue
-			var h := lower.height_at(c["lower_along"])
-			if h > float(c["base"]) + 0.01:
-				c["base"] = h
+			var above := _above_at(lower, c["lower_along"])
+			if above > 0.0 and float(c["ground"]) + above > float(c["base"]) + 0.01:
+				c["base"] = float(c["ground"]) + above
 				changed = true
 		if not changed:
 			break
+	_ease_ends()
+	_ask_raised()
 	for u in candidates:
 		if _roads.run_has_flag(u, RoadGeometry.FLAG_BRIDGE) and not _skipped(u):
 			_viaduct(u)
 	for run: int in _profiles:
 		var prof: Profile = _profiles[run]
-		_fill_used(prof)
 		if prof.any_raised():
 			_raised[run] = prof
-			# The node keys height_near reads on the chunk workers: made here, read only there.
-			_vertex_of(run, Vector2i.ZERO)
+			_surround(run)
 
 
 ## The grade-separated (and flat) crossings of candidate run `u` with the runs near it; a pair of
 ## two candidates is handled by the lower run index.
 func _find_crossings(u: int, is_candidate: Dictionary) -> void:
 	var course_u := _courses[u]
-	var box := _box(course_u)
+	var box := _course_box(u)
 	var keys_u := {}
-	for p in course_u:
-		keys_u[RoadCurves.key(p)] = true
 	for v in _runs_near(box.grow(0.5)):
 		if v == u or not _drawn(v) or (is_candidate.has(v) and v < u):
 			continue
 		var course_v := _courses[v]
-		if not _box(course_v).intersects(box.grow(0.5), true):
+		if not _course_box(v).intersects(box.grow(0.5), true):
 			continue
+		var hits := _intersections(course_u, course_v)
+		if hits.is_empty():
+			continue
+		if keys_u.is_empty():
+			for p in course_u:
+				keys_u[RoadCurves.key(p)] = true
 		var shared := PackedVector2Array()
 		for p in course_v:
 			if keys_u.has(RoadCurves.key(p)):
 				shared.append(p)
-		for hit in _intersections(course_u, course_v):
+		for hit: Array in hits:
 			var at: Vector2 = hit[0]
 			var at_node := false
 			for p in shared:
@@ -410,6 +440,23 @@ func _find_crossings(u: int, is_candidate: Dictionary) -> void:
 ## The crossing points of two courses: [point, along a, along b, sine of the angle].
 func _intersections(a: PackedVector2Array, b: PackedVector2Array) -> Array:
 	var hits := []
+	# Only the segments of each that touch the other's box can cross.
+	var near_b := PackedInt32Array()
+	var starts_b := PackedFloat32Array()
+	var box_a := _box(a).grow(0.01)
+	var total := 0.0
+	for j in range(1, b.size()):
+		if (
+			maxf(b[j - 1].x, b[j].x) >= box_a.position.x
+			and minf(b[j - 1].x, b[j].x) <= box_a.end.x
+			and maxf(b[j - 1].y, b[j].y) >= box_a.position.y
+			and minf(b[j - 1].y, b[j].y) <= box_a.end.y
+		):
+			near_b.append(j)
+			starts_b.append(total)
+		total += b[j - 1].distance_to(b[j])
+	if near_b.is_empty():
+		return hits
 	var along_a := 0.0
 	for i in range(1, a.size()):
 		var p := a[i - 1]
@@ -417,8 +464,9 @@ func _intersections(a: PackedVector2Array, b: PackedVector2Array) -> Array:
 		var len_a := r.length()
 		var lo := p.min(a[i])
 		var hi := p.max(a[i])
-		var along_b := 0.0
-		for j in range(1, b.size()):
+		for n in near_b.size():
+			var j := near_b[n]
+			var along_b := starts_b[n]
 			var q := b[j - 1]
 			var s := b[j] - q
 			var len_b := s.length()
@@ -428,7 +476,6 @@ func _intersections(a: PackedVector2Array, b: PackedVector2Array) -> Array:
 				or maxf(q.y, b[j].y) < lo.y
 				or minf(q.y, b[j].y) > hi.y
 			):
-				along_b += len_b
 				continue
 			var denom := r.cross(s)
 			if absf(denom) > 1e-9:
@@ -438,7 +485,6 @@ func _intersections(a: PackedVector2Array, b: PackedVector2Array) -> Array:
 				if t >= 0.0 and t < 1.0 and w >= 0.0 and w < 1.0:
 					var sine := absf(denom) / (len_a * len_b)
 					hits.append([p + r * t, along_a + len_a * t, along_b + len_b * w, sine])
-			along_b += len_b
 		along_a += len_a
 	return hits
 
@@ -474,42 +520,124 @@ func _add_crossing(u: int, v: int, hit: Array) -> void:
 	)
 
 
-## The ground height (metres) of sample `k` of `prof`, its block asked for on first use.
-func _g(prof: Profile, k: int) -> float:
-	var block := k / GROUND_BLOCK
-	if prof.filled[block] == 0:
-		_fill_block(prof, block)
-	return prof.ground[k]
+## The ground (metres) under samples `first` .. `last` of `prof` still unknown: the points to ask,
+## at most GROUND_STEP_M apart, appended to `points`, and [prof, the samples asked] to
+## `spans` for `_fill`.
+static func _want(
+	prof: Profile, first: int, last: int, points: PackedVector2Array, spans: Array
+) -> void:
+	var asked := PackedInt32Array()
+	var along := prof.along
+	var from := -INF
+	for k in range(first, last + 1):
+		if k == last or along[k + 1] - from > GROUND_STEP_M:
+			asked.append(k)
+			points.append(prof.points[k])
+			from = along[k]
+	spans.append([prof, asked])
 
 
-func _fill_block(prof: Profile, block: int) -> void:
-	var lo := block * GROUND_BLOCK
-	var hi := mini(lo + GROUND_BLOCK, prof.points.size())
-	var heights: PackedFloat32Array = _ground.call(prof.points.slice(lo, hi))
-	for k in range(lo, hi):
-		prof.ground[k] = heights[k - lo]
-	prof.filled[block] = 1
+## Fills the ground of `spans` (`_want`) from `heights`, theirs from index `next` on.
+static func _fill(heights: PackedFloat32Array, next: int, spans: Array) -> void:
+	for span: Array in spans:
+		var prof: Profile = span[0]
+		var asked: PackedInt32Array = span[1]
+		var ground := prof.ground
+		var along := prof.along
+		for i in asked.size():
+			var b := asked[i]
+			ground[b] = heights[next + i]
+			if i == 0:
+				continue
+			var a := asked[i - 1]
+			var length := along[b] - along[a]
+			for k in range(a + 1, b):
+				ground[k] = lerpf(ground[a], ground[b], (along[k] - along[a]) / length)
+		prof.ground = ground
+		next += asked.size()
 
 
-## Fills the ground of every block of `prof` that holds a height or touches one that does (the
-## structures read the ground next to the raised samples).
-func _fill_used(prof: Profile) -> void:
-	var blocks := prof.filled.size()
-	for b in blocks:
-		var used := false
-		var lo := maxi(b * GROUND_BLOCK - 2, 0)
-		var hi := mini((b + 1) * GROUND_BLOCK + 2, prof.points.size())
-		for k in range(lo, hi):
-			if prof.height[k] > NONE:
-				used = true
-				break
-		if used and prof.filled[b] == 0:
-			_fill_block(prof, b)
+## The first ground query: under every crossing, every deck of a layer-only upper run and every
+## bridge run (its deck is level, or it may span a valley).
+func _ask_first(candidates: PackedInt32Array) -> void:
+	var points := PackedVector2Array()
+	for c in crossings:
+		points.append(c["point"])
+	var spans := []
+	for u in candidates:
+		if _roads.run_has_flag(u, RoadGeometry.FLAG_BRIDGE) and not _skipped(u):
+			var prof := _profile_of(u)
+			_want(prof, 0, prof.points.size() - 1, points, spans)
+	for c in crossings:
+		if not _roads.run_has_flag(c["upper"], RoadGeometry.FLAG_BRIDGE):
+			var prof := _profile_of(c["upper"])
+			var span := _deck_span(prof, c)
+			_want(prof, span.x, span.y, points, spans)
+	if points.is_empty():
+		return
+	var heights: PackedFloat32Array = _ground.call(points)
+	for i in crossings.size():
+		crossings[i]["ground"] = heights[i]
+		crossings[i]["base"] = heights[i]
+	_fill(heights, crossings.size(), spans)
 
 
-func _ground_at(p: Vector2) -> float:
-	var heights: PackedFloat32Array = _ground.call(PackedVector2Array([p]))
-	return heights[0]
+## The second ground query: under every stretch a ramp reached and two samples beyond it (the
+## structures read the ground next to the raised samples), then the absolute heights.
+func _ask_raised() -> void:
+	var points := PackedVector2Array()
+	var spans := []
+	for run: int in _profiles:
+		var prof: Profile = _profiles[run]
+		if _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE) and not is_nan(prof.ground[0]):
+			continue  # asked before the spreading, whole
+		var above := prof.above
+		var n := above.size()
+		var k := 0
+		while k < n:
+			if above[k] <= NONE:
+				k += 1
+				continue
+			var first := maxi(k - 2, 0)
+			var last := k
+			while k < n and k <= last + 4:
+				if above[k] > NONE:
+					last = k
+				k += 1
+			last = mini(last + 2, n - 1)
+			k = last + 1
+			_want(prof, first, last, points, spans)
+	if not points.is_empty():
+		_fill(_ground.call(points), 0, spans)
+	for run: int in _profiles:
+		var prof: Profile = _profiles[run]
+		var bridge := _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE)
+		var above := prof.above
+		var ground := prof.ground
+		var height := prof.height
+		for k in above.size():
+			if above[k] <= NONE:
+				continue
+			height[k] = ground[k] + above[k]
+			# A bridge run a ramp reached is a deck where it is raised.
+			if bridge and above[k] > RAISED_MIN_M:
+				prof.deck[k] = 1
+		prof.height = height
+
+
+## The samples of `prof` (a layer-only upper run) that are deck at crossing `c`: over the lower
+## road, its verge and DECK_MARGIN_M, at least the nearest one.
+func _deck_span(prof: Profile, c: Dictionary) -> Vector2i:
+	var lower: int = c["lower"]
+	var reach := (_half[lower] + _verge[lower] + DECK_MARGIN_M) / maxf(float(c["sin"]), MIN_SIN)
+	var at: float = c["upper_along"]
+	var nearest := clampi(prof.along.bsearch(at), 0, prof.points.size() - 1)
+	var span := Vector2i(nearest, nearest)
+	while span.x > 0 and prof.along[span.x - 1] >= at - reach:
+		span.x -= 1
+	while span.y < prof.points.size() - 1 and prof.along[span.y + 1] <= at + reach:
+		span.y += 1
+	return span
 
 
 func _profile_of(run: int) -> Profile:
@@ -522,131 +650,190 @@ func _profile_of(run: int) -> Profile:
 	prof.points = made[0]
 	prof.along = made[1]
 	prof.vertex_sample = made[2]
-	for v in prof.vertex_sample.size():
-		prof.sample_vertex[prof.vertex_sample[v]] = v
-	prof.ground.resize(prof.points.size())
+	var n := prof.points.size()
+	prof.ground.resize(n)
 	prof.ground.fill(NAN)
-	prof.filled.resize(ceili(prof.points.size() / float(GROUND_BLOCK)))
-	prof.filled.fill(0)
-	prof.height.resize(prof.points.size())
+	prof.height.resize(n)
 	prof.height.fill(NONE)
-	prof.deck.resize(prof.points.size())
-	prof.deck.fill(0)
+	prof.above.resize(n)
+	prof.above.fill(NONE)
+	prof.shared.resize(prof.vertex_sample.size())
+	prof.deck.resize(n)
 	prof.grade = grade_of(_roads.run_classes[run])
 	_profiles[run] = prof
 	return prof
 
 
-## Sets the deck sources of every crossing (on fresh heights) and spreads them.
+## Sets the decks of every crossing (on fresh heights) and spreads them.
 func _propagate_all() -> void:
 	for run: int in _profiles:
 		var prof: Profile = _profiles[run]
-		prof.height.fill(NONE)
+		prof.above.fill(NONE)
+		prof.shared.fill(0.0)
 		prof.deck.fill(0)
-	_heap_h.clear()
-	_heap_at.clear()
-	var by_upper := {}
+	var tops := {}
 	for c in crossings:
-		(by_upper.get_or_add(c["upper"], []) as Array).append(c)
-	var uppers := by_upper.keys()
-	uppers.sort()
-	for upper: int in uppers:
-		var prof := _profile_of(upper)
-		var list: Array = by_upper[upper]
-		if _roads.run_has_flag(upper, RoadGeometry.FLAG_BRIDGE):
+		var top := float(c["base"]) + CLEARANCE_M + DECK_M
+		tops[c["upper"]] = maxf(tops.get(c["upper"], NONE), top)
+	var sources := tops.keys()
+	sources.sort()
+	for c in crossings:
+		var prof := _profile_of(c["upper"])
+		var top := float(c["base"]) + CLEARANCE_M + DECK_M
+		var span := Vector2i(0, prof.points.size() - 1)
+		if _roads.run_has_flag(prof.run, RoadGeometry.FLAG_BRIDGE):
 			# The whole bridge run is one flat deck at its highest crossing.
-			var top := NONE
-			for c: Dictionary in list:
-				top = maxf(top, float(c["base"]) + CLEARANCE_M + DECK_M)
-			for k in prof.points.size():
-				_raise(prof, k, top)
-				prof.deck[k] = 1
-			continue
-		for c: Dictionary in list:
-			var top := float(c["base"]) + CLEARANCE_M + DECK_M
-			var lower: int = c["lower"]
-			var reach := (
-				(_half[lower] + _verge[lower] + DECK_MARGIN_M) / maxf(float(c["sin"]), MIN_SIN)
-			)
-			var at: float = c["upper_along"]
-			for k in prof.points.size():
-				if absf(prof.along[k] - at) <= reach:
-					_raise(prof, k, top)
-					prof.deck[k] = 1
-			# The nearest sample always carries the deck (a long segment over the lower road).
-			var nearest := clampi(prof.along.bsearch(at), 0, prof.points.size() - 1)
-			_raise(prof, nearest, top)
-			prof.deck[nearest] = 1
-	_spread()
-	# Bridge runs reached by a ramp are decks where they are raised.
+			top = tops[prof.run]
+		else:
+			span = _deck_span(prof, c)
+		for k in range(span.x, span.y + 1):
+			prof.above[k] = maxf(prof.above[k], top - prof.ground[k])
+			prof.deck[k] = 1
+	_spread(sources)
+
+
+## The propagation over the runs of `queue`: along a run the height over the ground drops by its
+## grade per metre (the ramp follows the terrain's own slope plus at most the grade, so a ramp is as
+## long as an overpass is high, wherever the road runs down a hill), at a node it is shared with
+## the other roads there. A run raised at a node is swept again: the result is the highest value any
+## way through the network gives, in whatever order the runs are visited.
+func _spread(queue: Array) -> void:
+	var waiting := {}
+	for run: int in queue:
+		waiting[run] = true
+	var head := 0
+	while head < queue.size():
+		var run: int = queue[head]
+		head += 1
+		waiting.erase(run)
+		var prof: Profile = _profiles[run]
+		_surround(run)
+		_sweep(prof)
+		for v in prof.vertex_sample.size():
+			var k := prof.vertex_sample[v]
+			var above := prof.above[k]
+			# A raise smaller than EPS_M is none (float32 copies would go round forever).
+			if above <= prof.shared[v] + EPS_M:
+				continue
+			prof.shared[v] = above
+			var at_node: PackedInt32Array = _nodes[RoadCurves.key(prof.points[k])]
+			for n in range(0, at_node.size(), 2):
+				var other := at_node[n]
+				if _pinned.has(other) or (other != run and _skipped(other)):
+					continue
+				var oprof := _profile_of(other)
+				var ok := oprof.vertex_sample[at_node[n + 1]]
+				if above <= oprof.above[ok] + EPS_M:
+					continue
+				oprof.above[ok] = above
+				if not waiting.has(other):
+					waiting[other] = true
+					queue.append(other)
+
+
+## Spreads the heights of `prof` along it, forwards and back.
+static func _sweep(prof: Profile) -> void:
+	var above := prof.above
+	var along := prof.along
+	var n := above.size()
+	for k in range(1, n):
+		if above[k - 1] > 0.0:
+			above[k] = maxf(above[k], above[k - 1] - prof.grade * (along[k] - along[k - 1]))
+	for k in range(n - 2, -1, -1):
+		if above[k + 1] > 0.0:
+			above[k] = maxf(above[k], above[k + 1] - prof.grade * (along[k + 1] - along[k]))
+	prof.above = above
+
+
+## A slip road too short for its grade would end above the lower road it joins (a barrier: never
+## raised). There it comes down evenly instead, from its last deck sample or node with another
+## raised road to the ground at the barrier's node, however steep that is.
+func _ease_ends() -> void:
 	for run: int in _profiles:
-		if not _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE):
+		if _pinned.has(run):
 			continue
 		var prof: Profile = _profiles[run]
-		for k in prof.points.size():
-			if prof.raised(k):
-				prof.deck[k] = 1
+		for v in prof.vertex_sample.size():
+			var k := prof.vertex_sample[v]
+			if prof.above[k] <= RAISED_MIN_M or prof.deck[k] == 1 or not _at_barrier(prof, k):
+				continue
+			for step: int in [-1, 1]:
+				_ease(prof, k, step)
+			prof.above[k] = 0.0
 
 
-## Raises sample `k` of `prof` to `h` when higher, queued for spreading when above the ground.
-func _raise(prof: Profile, k: int, h: float) -> void:
-	# The heights are float32: a raise smaller than EPS_M is none (else a float64 height a hair
-	# above its stored copy would be queued again forever).
-	if h <= prof.height[k] + EPS_M:
+## Lowers the samples of `prof` from sample `k` on in direction `step` to the straight line from
+## the ground at `k` to the first fixed sample.
+func _ease(prof: Profile, k: int, step: int) -> void:
+	var fixed := k + step
+	while fixed >= 0 and fixed < prof.points.size():
+		if prof.deck[fixed] == 1 or prof.above[fixed] <= 0.0 or _joins_raised(prof, fixed):
+			break
+		fixed += step
+	fixed = clampi(fixed, 0, prof.points.size() - 1)
+	var length := absf(prof.along[fixed] - prof.along[k])
+	if length <= 0.0 or prof.above[fixed] <= 0.0:
 		return
-	prof.height[k] = h
-	var g := _g(prof, k)
-	if h > g:
-		_push(h - g, Vector2i(prof.run, k))
+	var i := k + step
+	while i != fixed:
+		var share := absf(prof.along[i] - prof.along[k]) / length
+		prof.above[i] = minf(prof.above[i], prof.above[fixed] * share)
+		i += step
 
 
-## The propagation: the sample highest over the ground first; its height over the ground drops
-## by its run's grade per metre to its neighbours (the ramp follows the terrain's own slope
-## plus at most the grade, so a ramp is as long as an overpass is high, wherever the road runs
-## down a hill), and it shares its height with the runs at its node.
-func _spread() -> void:
-	while not _heap_h.is_empty():
-		var popped := _pop()
-		var above: float = popped[0]
-		var at: Vector2i = popped[1]
-		var prof: Profile = _profiles[at.x]
-		var k := at.y
-		var h := prof.height[k]
-		var g := _g(prof, k)
-		if above < h - g - EPS_M:
+## Whether sample `k` of `prof` is a node of a lower road that is never raised.
+func _at_barrier(prof: Profile, k: int) -> bool:
+	var at_node: PackedInt32Array = _nodes.get(RoadCurves.key(prof.points[k]), PackedInt32Array())
+	for n in range(0, at_node.size(), 2):
+		if _pinned.has(at_node[n]):
+			return true
+	return false
+
+
+## Whether another raised road meets `prof` at sample `k`.
+func _joins_raised(prof: Profile, k: int) -> bool:
+	var v := prof.vertex_sample.bsearch(k)
+	if v >= prof.vertex_sample.size() or prof.vertex_sample[v] != k:
+		return false
+	var at_node: PackedInt32Array = _nodes.get(RoadCurves.key(prof.points[k]), PackedInt32Array())
+	for n in range(0, at_node.size(), 2):
+		if at_node[n] != prof.run and _profiles.has(at_node[n]):
+			return true
+	return false
+
+
+## Height above the ground of `prof` at `s` metres along it, NONE where no ramp reaches.
+static func _above_at(prof: Profile, s: float) -> float:
+	var k := clampi(prof.along.bsearch(s), 1, prof.points.size() - 1)
+	var a := prof.above[k - 1]
+	var b := prof.above[k]
+	if a <= NONE or b <= NONE:
+		return maxf(a, b)
+	var length := prof.along[k] - prof.along[k - 1]
+	return lerpf(a, b, clampf((s - prof.along[k - 1]) / maxf(length, 1e-6), 0.0, 1.0))
+
+
+## Puts the vertices of the drawn runs near `run` into `_nodes`.
+func _surround(run: int) -> void:
+	if _surrounded.has(run):
+		return
+	_surrounded[run] = true
+	for other in _runs_near(_course_box(run).grow(1.0)):
+		if _indexed.has(other):
 			continue
-		for nb in [k - 1, k + 1]:
-			if nb < 0 or nb >= prof.points.size():
-				continue
-			var drop := prof.grade * absf(prof.along[nb] - prof.along[k])
-			_raise(prof, nb, _g(prof, nb) + (h - g) - drop)
-		if not prof.sample_vertex.has(k):
+		_indexed[other] = true
+		if not _drawn(other):
 			continue
-		var point := prof.points[k]
-		var key := RoadCurves.key(point)
-		for other in _runs_near(Rect2(point, Vector2.ZERO).grow(1.0)):
-			if other == at.x or _pinned.has(other) or not _drawn(other) or _skipped(other):
+		var course := _courses[other]
+		for v in course.size():
+			var key := RoadCurves.key(course[v])
+			var at_node: PackedInt32Array = _nodes.get(key, PackedInt32Array())
+			var n := at_node.size()
+			if n > 0 and at_node[n - 2] == other:
 				continue
-			var ov := _vertex_of(other, key)
-			if ov < 0:
-				continue
-			var oprof := _profile_of(other)
-			_raise(oprof, oprof.vertex_sample[ov], h)
-		# The same run through the node again (a loop: its first vertex there shares the height).
-		var first := _vertex_of(at.x, key)
-		if first >= 0 and prof.vertex_sample[first] != k:
-			_raise(prof, prof.vertex_sample[first], h)
-
-
-## Course vertex of `run` at node `key`, -1 when none (the first; keys cached per run).
-func _vertex_of(run: int, key: Vector2i) -> int:
-	var keys: Dictionary = _keys.get(run, {})
-	if keys.is_empty():
-		var course := _courses[run]
-		for v in range(course.size() - 1, -1, -1):
-			keys[RoadCurves.key(course[v])] = v
-		_keys[run] = keys
-	return keys.get(key, -1)
+			at_node.append(other)
+			at_node.append(v)
+			_nodes[key] = at_node
 
 
 ## A bridge run no ramp reached: a straight deck between its end heights over a valley.
@@ -659,9 +846,6 @@ func _viaduct(run: int) -> void:
 	var total := prof.along[n - 1]
 	if total <= 0.0:
 		return
-	for b in prof.filled.size():
-		if prof.filled[b] == 0:
-			_fill_block(prof, b)
 	var a := prof.ground[0]
 	var b := prof.ground[n - 1]
 	var dip := 0.0
@@ -690,6 +874,13 @@ func _runs_near(rect: Rect2) -> PackedInt32Array:
 	return result
 
 
+## The box of the course of `run` (kept).
+func _course_box(run: int) -> Rect2:
+	if not _course_boxes.has(run):
+		_course_boxes[run] = _box(_courses[run])
+	return _course_boxes[run]
+
+
 static func _box(course: PackedVector2Array) -> Rect2:
 	var lo := Vector2.INF
 	var hi := -Vector2.INF
@@ -697,57 +888,3 @@ static func _box(course: PackedVector2Array) -> Rect2:
 		lo = lo.min(p)
 		hi = hi.max(p)
 	return Rect2(lo, hi - lo) if lo.x <= hi.x else Rect2()
-
-
-# --- heap (max on height over the ground, ties by run then sample: deterministic) ---
-
-
-func _push(h: float, at: Vector2i) -> void:
-	_heap_h.append(h)
-	_heap_at.append(at)
-	var i := _heap_h.size() - 1
-	while i > 0:
-		var parent := (i - 1) >> 1
-		if not _above(i, parent):
-			break
-		_swap(i, parent)
-		i = parent
-
-
-func _pop() -> Array:
-	var top := [_heap_h[0], _heap_at[0]]
-	var last := _heap_h.size() - 1
-	_swap(0, last)
-	_heap_h.resize(last)
-	_heap_at.resize(last)
-	var i := 0
-	while true:
-		var l := 2 * i + 1
-		var r := l + 1
-		var best := i
-		if l < last and _above(l, best):
-			best = l
-		if r < last and _above(r, best):
-			best = r
-		if best == i:
-			break
-		_swap(i, best)
-		i = best
-	return top
-
-
-func _above(i: int, j: int) -> bool:
-	if _heap_h[i] != _heap_h[j]:
-		return _heap_h[i] > _heap_h[j]
-	if _heap_at[i].x != _heap_at[j].x:
-		return _heap_at[i].x < _heap_at[j].x
-	return _heap_at[i].y < _heap_at[j].y
-
-
-func _swap(i: int, j: int) -> void:
-	var h := _heap_h[i]
-	_heap_h[i] = _heap_h[j]
-	_heap_h[j] = h
-	var at := _heap_at[i]
-	_heap_at[i] = _heap_at[j]
-	_heap_at[j] = at

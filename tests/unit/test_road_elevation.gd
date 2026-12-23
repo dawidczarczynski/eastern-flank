@@ -232,3 +232,39 @@ func test_patch_height_near_a_raised_node() -> void:
 	var h := elevation.height_near(Vector2(0.5, 21.0), Vector2(0, 20))
 	assert_true(absf(h - deck.height[deck.points.size() - 1]) < 0.3, "the node's height")
 	assert_eq(elevation.height_near(Vector2(200, 0), Vector2(400, 0)), RoadElevation.NONE)
+
+
+func test_a_short_slip_road_comes_down_to_the_lower_road() -> void:
+	# 60 m from the deck's end to the expressway: too short for 5 %.
+	var roads := RoadGeometry.new()
+	add_run(roads, PackedVector2Array([Vector2(-400, 0), Vector2(60, 0), Vector2(400, 0)]), 1)
+	add_run(
+		roads, PackedVector2Array([Vector2(0, -20), Vector2(0, 20)]), 4, RoadGeometry.FLAG_BRIDGE, 1
+	)
+	add_run(roads, PackedVector2Array([Vector2(0, 20), Vector2(0, 300)]), 4)
+	add_run(roads, PackedVector2Array([Vector2(0, 20), Vector2(60, 0)]), 2)
+	var elevation := solve(roads, slope)
+	var slip := elevation.profile(3)
+	var last := slip.points.size() - 1
+	assert_true(absf(slip.height[last] - slip.ground[last]) < 0.01, "no step at the lower road")
+	assert_true(
+		absf(slip.height[0] - elevation.profile(1).height[0]) < 0.01, "the deck's height at the top"
+	)
+	for k in range(1, last + 1):
+		var fall := slip.height[k - 1] - slip.height[k]
+		assert_true(fall > 0.0 and fall < 0.6, "even: %.2f m at sample %d" % [fall, k])
+	assert_true(elevation.profile(0) == null, "the lower road stays down")
+
+
+func test_the_ground_is_asked_twice() -> void:
+	var asked := [0, 0]
+	var ground := func(points: PackedVector2Array) -> PackedFloat32Array:
+		asked[0] += 1
+		asked[1] += points.size()
+		return slope(points)
+	var elevation := solve(overpass_roads(), ground)
+	assert_eq(asked[0], 2, "queries")
+	var samples := 0
+	for run in elevation.raised_runs():
+		samples += elevation.profile(run).points.size()
+	assert_true(asked[1] < samples, "%d points for %d samples" % [asked[1], samples])

@@ -340,6 +340,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RiverShape` – The shape of a river ribbon (TASK-108c), split from FeatureRibbonPlanner: the cross-secti… (`river_shape.gd`)
 - `RoadAsphalt` – The asphalt albedo of the real-scale roads (TASK-202; Poly Haven asphalt_04, CC0, credite… (`road_asphalt.gd`)
 - `RoadCurves` – Smooth courses of the real roads (TASK-202 follow-up): the OSM polylines bend only at the… (`road_curves.gd`)
+- `RoadEarthworks` – The earth under the raised roads (TASK-301) from their height profile (RoadElevation): per (`road_earthworks.gd`)
 - `RoadElevation` – The height profile of the grade-separated road crossings of the real roads (TASK-255): wh… (`road_elevation.gd`)
 - `RoadFurnitureField` – The road furniture of the real scale (TASK-218a, ADR 0042): a ChunkLayer ("furniture") (`road_furniture_field.gd`)
 - `RoadFurnitureItems` – The GDScript reference of the road furniture the GPU places (TASK-218a, ADR 0042): the tw… (`road_furniture_items.gd`)

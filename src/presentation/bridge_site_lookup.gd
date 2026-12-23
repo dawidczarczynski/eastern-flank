@@ -134,6 +134,20 @@ func sites_near(rect: Rect2) -> Array[Dictionary]:
 	return sites_in(rect.grow(_max_half + 1e-4))
 
 
+## Whether `sites_near(rect)` can hold a site at all: false (exact) where no data site and no water
+## lies near, without searching the roads' crossings (TASK-301: RoadElevation asks for every bridge
+## of a cut, most of them over roads).
+func may_reach(rect: Rect2) -> bool:
+	var area := rect.grow(_max_half + 1e-4)
+	for site in _sites:
+		if area.has_point(site["position"]):
+			return true
+	if _roads.is_empty():
+		return false
+	var metres := Rect2(area.position * _mpu, area.size * _mpu)
+	return not _net.segments_in(metres.grow(1.0)).is_empty()
+
+
 ## Every site (the whole-cut list, as a set).
 func all_sites() -> Array[Dictionary]:
 	return sites_in(_bounds.grow(TILE_REACH + 1.0))

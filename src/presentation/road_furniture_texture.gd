@@ -17,9 +17,15 @@ const HEADER_TEXELS := 4
 
 ## {"data": PackedFloat32Array (RGBA texels), "height": rows, "slices": count, "instances": total,
 ## "bounds": AABB in world units} for the slices of `kind` in `slices`; empty "instances" = none.
-## `ground` = Callable(Vector2 world units) -> float (world units).
+## `ground` = Callable(Vector2 world units) -> float (world units); `earthworks`: beside a raised
+## road the items stand on its embankment (TASK-301; null: none).
 static func pack(
-	slices: Array[Dictionary], kind: int, rules: RoadFurnitureRules, mpu: float, ground: Callable
+	slices: Array[Dictionary],
+	kind: int,
+	rules: RoadFurnitureRules,
+	mpu: float,
+	ground: Callable,
+	earthworks: RoadEarthworks = null
 ) -> Dictionary:
 	var headers := PackedFloat32Array()
 	var verts := PackedFloat32Array()
@@ -32,6 +38,13 @@ static func pack(
 		if slice["kind"] != kind:
 			continue
 		var line := _dense(slice["verts"], rules.vertex_step_m, mpu, ground)
+		if earthworks != null:
+			for k in line.size():
+				var height := earthworks.height_at(
+					slice["run"], line[k].z, slice["side"], slice["offset_m"]
+				)
+				if height > RoadElevation.NONE:
+					line[k].w = height / mpu
 		for v in line:
 			verts.append_array(PackedFloat32Array([v.x, v.y, v.z, v.w]))
 			box_lo = box_lo.min(Vector3(v.x, v.w, v.y))

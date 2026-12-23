@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name RoadFurniturePlanner
 extends RefCounted
 ## What road furniture stands where (TASK-218a, ADR 0042): the rules of data/visuals/
@@ -15,8 +16,13 @@ extends RefCounted
 ## `world` has optional Callables: height(Vector2) -> float, built_up(Vector2) -> bool,
 ## building(Vector2) -> bool (a footprint covers the point; without it built-up land stands in for
 ## the buildings of a noise screen, TASK-193 has no building data yet), water(Vector2) -> bool.
+## Beside a raised road (`earthworks`, TASK-301) an item stands on the embankment: the ground under
+## it does not matter, a high one counts as an embankment for the rails; decks (`decks` of a run,
+## metres along it) have parapets instead; nothing stands where another road's embankment buries it.
 ## A plan covers the roads in a rectangle: an item belongs to the rectangle its position is in, so
 ## chunks plan alone and give the same stretches in any order.
+
+enum Stand { GROUND, EARTH, NOWHERE }
 
 ## Cell of the index of road segments, metres (a query looks at the 3 x 3 cells around a point).
 ## Modes whose items stand on the slot grid of the road.
@@ -48,10 +54,14 @@ const KEY_MIX := 7919
 ## Lines of two carriageways count as parallel above this dot product of their directions.
 const PARALLEL_DOT := 0.8
 const GROUND_PROBE_M := 1.0
+## Earth of another road's embankment this deep (metres) over its foot buries an item.
+const BURIED_M := 0.3
 
 ## TASK-275h: Callable(area: Rect2, metres) -> the bridge sites near a plan (as `bridges`; any
 ## thread, BridgeSiteLookup) instead of the whole-cut list `bridges`; invalid: that list.
 var bridge_source := Callable()
+## The earth under the raised roads (null: none), set before the first plan.
+var earthworks: RoadEarthworks
 var _rules: RoadFurnitureRules
 var _runs: Array[Dictionary]
 var _boxes: Array[Rect2] = []
@@ -310,6 +320,7 @@ func _spans(id: int, packed: PackedVector4Array, bridges: Array[Dictionary]) -> 
 	var total := packed[packed.size() - 1].z
 	if _runs[id].get("bridge", false):
 		result.append(Vector2(0.0, total))
+	result.append_array(_runs[id].get("decks", []) as Array)
 	for site in bridges:
 		var at: Vector2 = site["position"]
 		var best := INF
@@ -499,8 +510,12 @@ func _plan_slots(
 		for i in range(count + 1):
 			var stands := false
 			if i < count and raw[i] == 1 and valid[i] == 1 and rect.has_point(positions[i]):
-				var phase := posmod(k0 + i, every)
-				stands = _placeable_sampled(id, positions, valid, cache, i, phase, every)
+				match _on_earth(id, positions[i], ss[i], side, edge):
+					Stand.GROUND:
+						var phase := posmod(k0 + i, every)
+						stands = _placeable_sampled(id, positions, valid, cache, i, phase, every)
+					Stand.EARTH:
+						stands = _clear_of_roads(id, positions[i])
 			if stands and first < 0:
 				first = i
 			elif not stands and first >= 0:
@@ -547,6 +562,7 @@ func _mode_stands(
 				_near_bridge(g, id, s)
 				or _bend_at(g.packed[id], s)
 				or _embankment(road, tangent, side, _runs[id]["half_m"])
+				or (earthworks != null and earthworks.raise_at(id, s) > _rules.embankment_drop_m)
 			)
 		RoadFurnitureRule.Mode.PARALLEL:
 			return _parallel_side(g, id, road, tangent) == side
@@ -717,10 +733,33 @@ func _placeable_sampled(
 	return true
 
 
-## Whether an item may stand at `pos`: not on water, not in a building, on a slope of at most
-## max_slope, and outside the carriageway and verge (and clearance) of every other road.
-func _placeable(id: int, pos: Vector2) -> bool:
-	return _ground_ok(pos) and _clear_of_roads(id, pos)
+## Whether an item at `s` metres along road `id`, `offset` metres to `side`, may stand at `pos`: not
+## on water, not in a building, on a slope of at most max_slope (or on the road's embankment), and
+## outside the carriageway and verge (and clearance) of every other road.
+func _placeable(id: int, pos: Vector2, s: float, side: int, offset: float) -> bool:
+	var on := _on_earth(id, pos, s, side, offset)
+	if on == Stand.NOWHERE or (on == Stand.GROUND and not _ground_ok(pos)):
+		return false
+	return _clear_of_roads(id, pos)
+
+
+## What carries an item at `pos` (as `_placeable`): the terrain, the embankment of its road, or
+## nothing (its road is a deck there, a building stands there or another embankment buries it).
+func _on_earth(id: int, pos: Vector2, s: float, side: int, offset: float) -> Stand:
+	if earthworks == null:
+		return Stand.GROUND
+	var other := earthworks.cover(pos, id)
+	if earthworks.raise_at(id, s) <= RoadElevation.RAISED_MIN_M:
+		return Stand.NOWHERE if other.y > BURIED_M else Stand.GROUND
+	for span: Vector2 in _runs[id].get("decks", []):
+		if s >= span.x and s <= span.y:
+			return Stand.NOWHERE
+	if _building.is_valid() and _building.call(pos):
+		return Stand.NOWHERE
+	var own := earthworks.height_at(id, s, side, offset)
+	if own <= RoadElevation.NONE:
+		return Stand.NOWHERE if other.y > BURIED_M else Stand.GROUND
+	return Stand.NOWHERE if other.x > own + BURIED_M else Stand.EARTH
 
 
 ## Not on water, not in a building, on a slope of at most max_slope.
@@ -801,7 +840,7 @@ func _point(
 	if row.kind == RoadFurnitureRules.Kind.ZEBRA:
 		item["position"] = road
 	var pos: Vector2 = item["position"]
-	if not rect.has_point(pos) or not _placeable(id, pos):
+	if not rect.has_point(pos) or not _placeable(id, pos, s, side, slice["offset_m"]):
 		return
 	var param := 0
 	if row.kind == RoadFurnitureRules.Kind.SIGN:
@@ -829,7 +868,7 @@ func _point(
 			sign_slice, packed, 0, _seed, _salt(RoadFurnitureRules.Kind.SIGN)
 		)
 		var sign_pos: Vector2 = sign_item["position"]
-		if rect.has_point(sign_pos) and _placeable(id, sign_pos):
+		if rect.has_point(sign_pos) and _placeable(id, sign_pos, s, side, sign_edge):
 			spec["offset"] = sign_edge
 			spec["param"] = 1 << row.with_sign
 			_add_slice(slices, packed, id, sign_row, spec)

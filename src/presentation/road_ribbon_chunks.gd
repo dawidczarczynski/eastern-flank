@@ -55,8 +55,12 @@ var _length := {}
 var _memo := RoadJunctions.Memo.new()
 ## The runs' strip numbers (TASK-275i: a run crosses many cells).
 var _strip_styles := RoadRibbons.StripStyles.new()
-## The height profile of the grade-separated crossings (TASK-255; null: everything draped).
+## The height profile of the grade-separated crossings (TASK-255; null: everything draped) and the
+## earth under it (TASK-301), both there after `finish_elevation`.
 var _elevation: RoadElevation
+var _earthworks := RoadEarthworks.new()
+## The worker job that makes them: [RoadElevation or null, RoadEarthworks, ms, ms].
+var _solving: WorkerJob
 
 
 ## The index of `grid`'s real roads; `bridge_sites` as RoadRibbons.mesh (bridge runs are cut
@@ -64,13 +68,17 @@ var _elevation: RoadElevation
 ## planned); `threads`: the run boxes in blocks on the pool (the same index). `drape` (TASK-255):
 ## Callable(points: PackedVector2Array world units) -> PackedVector3Array, the ribbon's exact
 ## drape; when valid the grade-separated crossings are solved (RoadElevation) on that ground and
-## the raised runs' vertices carry their heights (`raise`). Main thread (loads the style rules).
+## the raised runs' vertices carry their heights (`raise`). `exact` (as `drape`, optional): the
+## ground asked for the profile and the embankments, whose points lie metres apart (a lattice drape
+## asks for up to four heights each). With `threads` they are made on a worker and
+## `finish_elevation` must be called before the first `plan`. Main thread (loads the style rules).
 func _init(
 	grid: HexGrid,
 	bridge_sites: Array[Dictionary] = [],
 	threads := false,
 	lookup: BridgeSiteLookup = null,
-	drape := Callable()
+	drape := Callable(),
+	exact := Callable()
 ) -> void:
 	_roads = grid.roads()
 	_mpu = MapScale.metres_per_unit
@@ -100,20 +108,43 @@ func _init(
 			for y in range(first.y, last.y + 1):
 				(_buckets.get_or_add(Vector2i(x, y), []) as Array).append(run)
 	if drape.is_valid():
-		var started := Time.get_ticks_usec()
-		_elevation = _solve_elevation(drape)
-		if _elevation != null:
-			print(
-				(
-					"Road elevation: %.0f ms, %s"
-					% [(Time.get_ticks_usec() - started) / 1000.0, _elevation.stats()]
-				)
-			)
+		var ground := exact if exact.is_valid() else drape
+		_solving = WorkerJob.start(_solve_elevation.bind(ground), threads, "Road elevation")
+		if not threads:
+			finish_elevation()
+
+
+## Whether `finish_elevation` would not wait.
+func elevation_done() -> bool:
+	return _solving == null or _solving.done()
+
+
+## Takes over the height profile and the embankments from the worker. Main thread.
+func finish_elevation() -> void:
+	if _solving == null:
+		return
+	var made: Variant = _solving.result()
+	_solving = null
+	if not made is Array or made[0] == null:
+		return
+	_elevation = made[0]
+	_earthworks = made[1]
+	print(
+		"Road elevation: %.0f ms, embankments %.0f ms, %s" % [made[2], made[3], _elevation.stats()]
+	)
+
+
+## Drops the worker job (the owner goes away before it was taken over).
+func discard_elevation() -> void:
+	if _solving != null:
+		_solving.discard()
+		_solving = null
 
 
 ## The grade-separated crossings on the ground of `drape` (metres in and out); river bridge runs
-## (a bridge site covers them) are left to the bridges.
-func _solve_elevation(drape: Callable) -> RoadElevation:
+## (a bridge site covers them) are left to the bridges. As `_solving` gives it. Any thread.
+func _solve_elevation(drape: Callable) -> Array:
+	var started := Time.get_ticks_usec()
 	var mpu := _mpu
 	var ground := func(points: PackedVector2Array) -> PackedFloat32Array:
 		var units := PackedVector2Array()
@@ -130,12 +161,22 @@ func _solve_elevation(drape: Callable) -> RoadElevation:
 	var solved := RoadElevation.solve(
 		_roads, _courses, ground, _info["half"], _info["verge"], runs_in, skip
 	)
-	return null if solved.is_empty() else solved
+	var spent := (Time.get_ticks_usec() - started) / 1000.0
+	if solved.is_empty():
+		return [null, null, spent, 0.0]
+	started = Time.get_ticks_usec()
+	var earth := RoadEarthworks.of(solved, ground, _info["half"], _info["verge"])
+	return [solved, earth, spent, (Time.get_ticks_usec() - started) / 1000.0]
 
 
 ## The raised roads' profile (TASK-255; null: none).
 func elevation() -> RoadElevation:
 	return _elevation
+
+
+## The earth under the raised roads (empty: none).
+func earthworks() -> RoadEarthworks:
+	return _earthworks
 
 
 ## Per run the carriageway half width, metres (RoadRibbons.junction_info).
@@ -263,6 +304,8 @@ func _circles_of(run: int) -> Array[Vector3]:
 		return []
 	var box := _boxes[run]
 	var units := Rect2(box.position / _mpu, box.size / _mpu)
+	if not _sites.may_reach(units):
+		return []
 	return RoadRibbons.site_circles(_sites.sites_near(units), _mpu)
 
 

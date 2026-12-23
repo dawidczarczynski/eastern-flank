@@ -113,24 +113,29 @@ static func from_map(
 		inputs["forest_area"] = fill.area
 	inputs.merge(_ribbon_inputs(grid))
 	inputs["hedges"] = _hedges(parcels, rect, extra_hedges)
+	if grid != null:
+		inputs["footprints"] = FeatureRibbonPlanner.footprints(grid)
 	return build(rect, inputs)
 
 
 ## The masks of from_map when a worker thread painted the land cover and ribbons (`base`, make_base
 ## of the same grid, rect and cover) and the forest stand mask is known (`stand`, with `blurred`:
 ## blur_forest of it over `rect`): adds the hedges of `parcels` (and `extra_hedges`, world units:
-## the tree lines of TASK-253b) and the forest. Painting is order-independent, so the bytes are
-## those of from_map. Pure: safe on a worker thread. **Mutates `base` and returns that same
-## object.**
+## the tree lines of TASK-253b), the forest and the `footprints` of the embankments (TASK-301,
+## FeatureRibbonPlanner.footprints: known only after the base was started). Painting is
+## order-independent, so the bytes are those of from_map. Pure: safe on a worker thread.
+## **Mutates `base` and returns that same object.**
 static func complete(
 	base: VegetationMasks,
 	rect: Rect2,
 	parcels: ParcelMap,
 	stand: Image,
 	blurred: Image,
-	extra_hedges: Array[PackedVector2Array] = []
+	extra_hedges: Array[PackedVector2Array] = [],
+	footprints := {}
 ) -> VegetationMasks:
 	var inputs := {"forest": stand, "forest_area": rect, "forest_blurred": blurred}
+	inputs["footprints"] = footprints
 	inputs["hedges"] = _hedges(parcels, rect, extra_hedges)
 	base._finish(inputs)
 	return base
@@ -195,6 +200,7 @@ static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
 ##   "roads", "rivers": Array of [PackedVector2Array line, PackedFloat32Array half widths]
 ##            (world units, FeatureRibbonPlanner.lines / half_widths);
 ##   "hedges": Array[PackedVector2Array] (world units);
+##   "footprints": {"lines", "half_widths"} (world units): keep-off under embankments;
 ##   "clearance": world units kept off beyond a ribbon's half width (FeatureRibbonPlanner);
 ##   "water": a WaterNetwork (metres): its water is keep-off, the riparian belt (RiparianBelt) is
 ##            painted along it and the hex-line "rivers" are dropped;
@@ -275,6 +281,18 @@ func _finish(inputs: Dictionary) -> void:
 		var widths := PackedFloat32Array()
 		widths.resize(line.size())
 		_paint_line(moved, widths, half_texel, Habitat.HEDGE, 0.0, Habitat.MEADOW)
+	var footprints: Dictionary = inputs.get("footprints", {})
+	if not footprints.is_empty():
+		var room := FeatureRibbonPlanner.clearance(FeatureRibbonPlanner.Kind.EARTHWORK)
+		for n in (footprints["lines"] as Array).size():
+			_paint_line(
+				footprints["lines"][n],
+				footprints["half_widths"][n],
+				room,
+				Habitat.KEEP_OFF,
+				room,
+				Habitat.KEEP_OFF
+			)
 	_habitat_image = Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, _habitat)
 	_forest_image = inputs.get("forest_blurred")
 	if _forest_image == null:

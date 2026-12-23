@@ -64,6 +64,9 @@ var _crops_on := false
 var _near_heights: NearHeightCache
 ## Worker jobs of prepare(), joined (and dropped) by build_forest.
 var _forest_masks: WorkerJob
+## The forest masks without the ground under embankments (keep_off).
+var _forest_cleared: WorkerJob
+var _footprints := {}
 var _shell_arrays: WorkerJob
 var _shrub_base: WorkerJob
 var _shrub_masks: WorkerJob
@@ -115,6 +118,7 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	lines.clear()
 	areas.clear()
 	tree_lines = null
+	_footprints = {}
 	_shrubs_on = false
 	_grass_on = false
 	_crops_on = false
@@ -125,9 +129,12 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 ## camera chunk planners) and drops the jobs; a view being rebuilt or freed calls it, so no task
 ## outlives what it reads.
 func wait() -> void:
-	for job: WorkerJob in [_forest_masks, _shell_arrays, _shrub_base, _shrub_masks, _shore]:
+	for job: WorkerJob in [
+		_forest_cleared, _forest_masks, _shell_arrays, _shrub_base, _shrub_masks, _shore
+	]:
 		if job != null:
 			job.discard()
+	_forest_cleared = null
 	_forest_masks = null
 	_shell_arrays = null
 	_shrub_base = null
@@ -220,6 +227,39 @@ func prepare(
 	)
 
 
+## No plants under embankments (TASK-301): `footprints` (FeatureRibbonPlanner.footprints) are cut
+## out of the forest masks on a worker and painted into the shrub masks. After `prepare` (which
+## starts before they are known), before `build_forest`; nothing without footprints. `lattice`,
+## `forest_rect` as `prepare`'s.
+func keep_off(footprints: Dictionary, lattice: TerrainLattice, forest_rect := Rect2()) -> void:
+	_footprints = footprints
+	if _forest_masks == null or (footprints.get("lines", []) as Array).is_empty():
+		return
+	var made: Variant = _forest_masks.result()
+	if not made is Dictionary:
+		return
+	var rect := lattice.rect()
+	var area := forest_rect if forest_rect.has_area() else rect
+	_forest_cleared = WorkerJob.start(
+		func() -> Dictionary: return _cleared_masks(made["band"], area, rect, footprints),
+		true,
+		"Forest footprints"
+	)
+
+
+## The forest masks as `prepare` makes them from the band's stand mask without `footprints`.
+static func _cleared_masks(
+	band: Image, area: Rect2, rect: Rect2, footprints: Dictionary
+) -> Dictionary:
+	var cleared := ForestFill.clear_footprints(band, area, footprints)
+	var stand := crop_mask(cleared, area, rect)
+	return {
+		"stand": stand,
+		"band": cleared,
+		"blurred": VegetationMasks.blur_forest(rect, stand, rect),
+	}
+
+
 ## The part of `mask` (MASK_PER_UNIT texels over `area`) over `rect` (inside `area`, its edges
 ## whole texels from area's); `mask` itself when the two are the same.
 static func crop_mask(mask: Image, area: Rect2, rect: Rect2) -> Image:
@@ -266,6 +306,8 @@ func build_forest(
 	if not _active:
 		return null
 	var made: Variant = _forest_masks.result() if _forest_masks != null else null
+	if _forest_cleared != null:
+		made = _forest_cleared.result()
 	if not made is Dictionary:
 		made = {}  # no job, or it failed: the field plans the mask itself
 	var stand: Image = made.get("stand")
@@ -274,9 +316,12 @@ func build_forest(
 		var base: VegetationMasks = _shrub_base.result()
 		var blurred: Image = made["blurred"]
 		var hedges := line_hedges()
+		var footprints := _footprints
 		_shrub_masks = WorkerJob.start(
 			func() -> VegetationMasks:
-				return VegetationMasks.complete(base, rect, parcels, stand, blurred, hedges),
+				return VegetationMasks.complete(
+					base, rect, parcels, stand, blurred, hedges, footprints
+				),
 			true,
 			"Shrub masks"
 		)
@@ -288,6 +333,13 @@ func build_forest(
 	var area := forest_rect if forest_rect.has_area() else rect
 	# The tree band (TASK-204): the mask over the band (null without the worker job: made here).
 	var area_stand: Image = made.get("band")
+	if area_stand == null and not (_footprints.get("lines", []) as Array).is_empty():
+		var source := ForestField.mask_source(look, lattice.water())
+		area_stand = ForestFill.clear_footprints(
+			ForestFill.stand_mask_of(source.build(grid, area, ForestFill.MASK_PER_UNIT)),
+			area,
+			_footprints
+		)
 	forest.line_capacity = _sum_capacities(
 		TreeLineField.capacities(tree_lines) if tree_lines != null else PackedInt32Array(),
 		AreaTreeField.capacities()
@@ -323,6 +375,7 @@ func build_forest(
 	)
 	LoadTimeline.done("shell")
 	_forest_masks = null
+	_forest_cleared = null
 	_shell_arrays = null
 	_shrub_base = null
 	_shrub_masks = null

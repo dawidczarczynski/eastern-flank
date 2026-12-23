@@ -362,6 +362,7 @@ func build(grid: HexGrid) -> void:
 	_chunks.threads = threads
 	_vegetation.reset(_chunks, quality.get("small_chunk_rings", false), threads, quality)
 	_grid = grid
+	FeatureRibbonPlanner.clear_footprints(grid)
 	_shape_cache.clear()
 	_clear_children(_tiles_root)
 	_grid_chunks.clear()
@@ -610,6 +611,11 @@ func build(grid: HexGrid) -> void:
 	_vegetation.clip_parcels(_parcels, _terrain_material())
 	TerrainGround.set_parcels(_terrain_material(), _parcels, quality)
 	LoadTimeline.done("parcels_apply")
+	LoadTimeline.stage("road_elevation")
+	if _road_ribbons != null:
+		await _join(_road_ribbons.planner().elevation_done)
+		_finish_road_elevation(band)
+	LoadTimeline.done("road_elevation")
 	await _pause()
 	build_stage.emit(&"vegetation")
 	LoadTimeline.stage("vegetation")
@@ -845,6 +851,7 @@ func _build_road_ribbons() -> void:
 	var field := RoadRibbonField.new()
 	field.name = "RoadRibbons"
 	field.ground_colour = _ground_colour()
+	field.ground_material = _terrain_material()
 	var surface := _surface
 	var origin := _lattice.origin
 	var drape := func(points: PackedVector2Array) -> PackedVector3Array:
@@ -879,6 +886,28 @@ func _build_road_ribbons() -> void:
 			)
 			if bridges != null:
 				_tiles_root.add_child(bridges)
+
+
+## The height profile of the raised roads, solved on a worker since `_build_road_ribbons`
+## (TASK-301): their embankments take the colour of the baked ground and keep the plants off
+## (`band`: the tree band). Before the first plant and road chunk is planned.
+func _finish_road_elevation(band: Rect2) -> void:
+	_road_ribbons.finish_elevation()
+	if _macro != null:
+		for material in _road_ribbons.ground_readers():
+			_macro.follow(material)
+	var earth := _road_ribbons.planner().earthworks()
+	if earth.is_empty():
+		return
+	FeatureRibbonPlanner.set_footprints(_grid, &"roads", earth.footprints(MapScale.metres_per_unit))
+	_vegetation.keep_off(FeatureRibbonPlanner.footprints(_grid), _lattice, band)
+
+
+## The earth under the raised roads (null: none on this map).
+func _road_earthworks() -> RoadEarthworks:
+	if _road_ribbons == null or _road_ribbons.planner().elevation() == null:
+		return null
+	return _road_ribbons.planner().earthworks()
 
 
 ## The railways (TASK-219b): a chunk layer on the ground of the road ribbons; the roads they cross
@@ -1000,6 +1029,7 @@ func _build_road_furniture() -> void:
 		return
 	var field := RoadFurnitureField.new()
 	field.name = "RoadFurniture"
+	field.earthworks = _road_earthworks()
 	var area := _lattice.rect()
 	if field.setup(
 		_grid,
@@ -1023,9 +1053,15 @@ func _build_road_furniture() -> void:
 func _build_junction_props(rules: RoadFurnitureRules, area: Rect2) -> void:
 	var props := RoadJunctionProps.new()
 	props.name = "RoadJunctionProps"
-	if props.setup(
-		_grid, area, vegetation_ground_height, land_cover, _surface.water, SCATTER_SEED, rules
-	):
+	var ground := vegetation_ground_height
+	var earth := _road_earthworks()
+	if earth != null:
+		var mpu := MapScale.metres_per_unit
+		ground = func(x: float, z: float) -> float:
+			return maxf(
+				vegetation_ground_height(x, z), earth.height_over(Vector2(x, z) * mpu) / mpu
+			)
+	if props.setup(_grid, area, ground, land_cover, _surface.water, SCATTER_SEED, rules):
 		_junction_props = props
 		_tiles_root.add_child(props)
 		_chunks.register(props.chunk_layer())

@@ -3,8 +3,9 @@ extends RefCounted
 ## The structures of the raised roads (TASK-255) from their height profile (RoadElevation), per
 ## rectangle (a road ribbon chunk, RoadRibbonField): two merged meshes, one concrete (decks with
 ## parapets, piers, abutments) and one embankment (the earth body under a raised road that is no
-## deck: a flat top under the ribbon and 1 : SLOPE side slopes down to the terrain). An interval
-## between two samples belongs to the rectangle of its midpoint, a pier or an abutment to the
+## deck: a flat top under the ribbon and the side slopes of RoadEarthworks, closed by a concrete
+## wing wall where a deck begins). An interval between two samples belongs to the rectangle of its
+## midpoint, a pier or an abutment to the
 ## rectangle of its point, so neighbouring chunks share nothing. Pure (the ground is a callable),
 ## deterministic, any thread. Look values, not balance data.
 
@@ -23,11 +24,12 @@ const PIER_MIN_M := 0.5
 ## Abutment wall thickness (along the road) and depth below the ground, metres.
 const ABUTMENT_M := 1.5
 const ABUTMENT_FOOT_M := 0.5
-## Embankment side slope: horizontal metres per metre of height.
-const SLOPE := 1.5
-## The embankment top lies this far under the ribbon; its foot this far under the ground.
-const TOP_SINK_M := 0.03
-const FOOT_SINK_M := 0.3
+## Wing walls reach this far under the ground, and a lower embankment needs none, metres.
+const WING_FOOT_M := 0.5
+const WING_MIN_M := 0.3
+## UV of an embankment vertex that does not fade into the terrain (rail_bank.gdshader: metres up the
+## slope from its foot, length of the slope).
+const FULL := Vector2(10.0, 10.0)
 ## A pier stays this far (metres) beyond a lower road's verge.
 const PIER_ROAD_CLEAR_M := 1.5
 ## Texture tile of the embankment grass, metres.
@@ -54,7 +56,7 @@ static var _near_tint := 0.25
 ## "piers": int} with vertices in world units. `ground`: Callable(points: PackedVector2Array
 ## metres) -> PackedFloat32Array metres; `half` / `verge`: per run carriageway half width and
 ## verge (m); `colour`: Callable(x, z world units) -> sRGB Color of the satellite layer (invalid:
-## none, see bank_colour).
+## none, see bank_colour); `earthworks`: the slopes of `elevation` (null: made here when needed).
 static func build(
 	elevation: RoadElevation,
 	rect: Rect2,
@@ -62,7 +64,8 @@ static func build(
 	half: PackedFloat32Array,
 	verge: PackedFloat32Array,
 	mpu: float,
-	colour := Callable()
+	colour := Callable(),
+	earthworks: RoadEarthworks = null
 ) -> Dictionary:
 	var out := {
 		"concrete": [PackedVector3Array(), PackedVector3Array()],
@@ -72,11 +75,17 @@ static func build(
 	}
 	if elevation == null:
 		return out
+	var earth := earthworks
+	if earth == null:
+		earth = RoadEarthworks.of(elevation, ground, half, verge)
 	for run in elevation.raised_runs():
 		var prof := elevation.profile(run)
 		if not _box(prof.points).grow(1.0).intersects(rect.grow(PIER_SPAN_M), true):
 			continue
 		_append_run(out, elevation, prof, rect, ground, half, verge, mpu)
+		var bank_of := earth.bank(run)
+		if bank_of != null:
+			_append_bank(out, elevation, bank_of, rect, mpu)
 	var bank: Array = out["bank"]
 	var vertices: PackedVector3Array = bank[0]
 	var colours: PackedColorArray = bank[3]
@@ -193,84 +202,95 @@ static func _append_run(
 	var h_c := half[run]
 	# The ribbon's verge must not overhang the deck (seen from below as a seam).
 	var deck_w := h_c + maxf(DECK_SHOULDER_M, verge[run] + PARAPET_WIDTH_M)
-	var bank_w := h_c + verge[run]
-	var normals := PackedVector2Array()
-	normals.resize(n)
-	for k in n:
-		var a := prof.points[maxi(k - 1, 0)]
-		var b := prof.points[mini(k + 1, n - 1)]
-		var t := (b - a).normalized()
-		normals[k] = Vector2(-t.y, t.x)
-	# The heights the road surface really has (never under the ground).
-	var top := PackedFloat32Array()
-	top.resize(n)
-	for k in n:
-		top[k] = maxf(prof.height[k], prof.ground[k])
-	# The embankment edges and feet of the intervals this rectangle owns.
-	var owned := PackedByteArray()
-	owned.resize(maxi(n - 1, 0))
-	var need := PackedByteArray()
-	need.resize(n)
+	var normals := RoadEarthworks.normals_of(prof.points)
+	var top := RoadEarthworks.tops_of(prof)
+	var concrete: Array = out["concrete"]
 	for k in range(1, n):
+		if prof.deck[k - 1] == 0 or prof.deck[k] == 0:
+			continue
 		var mid := (prof.points[k - 1] + prof.points[k]) * 0.5
 		if (prof.raised(k - 1) or prof.raised(k)) and rect.has_point(mid):
-			owned[k - 1] = 1
-			need[k - 1] = 1
-			need[k] = 1
-	var feet := _feet(prof, normals, top, need, bank_w, ground)
-	var concrete: Array = out["concrete"]
-	var bank: Array = out["bank"]
-	for k in range(1, n):
-		if owned[k - 1] == 0:
-			continue
-		if prof.deck[k - 1] == 1 and prof.deck[k] == 1:
 			_deck_interval(concrete, prof, normals, top, k, deck_w, mpu)
-		else:
-			_bank_interval(bank, prof, normals, top, feet, k, bank_w, mpu)
 	_abutments(concrete, prof, normals, top, rect, deck_w, mpu)
 	out["piers"] = (
 		int(out["piers"]) + _piers(concrete, elevation, prof, rect, ground, half, verge, mpu)
 	)
 
 
-## Per needed sample the embankment foot on each side: [left foot (x, y metres, z), right foot]
-## as Vector3 (x, height, z) in metres, the foot SLOPE x the height beyond the edge.
-static func _feet(
-	prof: RoadElevation.Profile,
-	normals: PackedVector2Array,
-	top: PackedFloat32Array,
-	need: PackedByteArray,
-	bank_w: float,
-	ground: Callable
-) -> Dictionary:
-	var at := PackedInt32Array()
-	var edges := PackedVector2Array()
-	for k in prof.points.size():
-		if need[k] == 0:
+## The embankment of a run in `rect`: per interval the top and both slopes, and wing walls at the
+## samples where a deck begins.
+static func _append_bank(
+	out: Dictionary, elevation: RoadElevation, earth: RoadEarthworks.Bank, rect: Rect2, mpu: float
+) -> void:
+	var points := earth.profile.points
+	var n := points.size()
+	for k in range(1, n):
+		if not earth.is_bank(k):
 			continue
-		at.append(k)
-		edges.append(prof.points[k] - normals[k] * bank_w)
-		edges.append(prof.points[k] + normals[k] * bank_w)
-	var result := {}
-	if at.is_empty():
-		return result
-	var edge_ground: PackedFloat32Array = ground.call(edges)
-	var toes := PackedVector2Array()
-	for i in at.size():
-		var k := at[i]
+		if rect.has_point((points[k - 1] + points[k]) * 0.5):
+			_bank_interval(out["bank"], earth, k, mpu)
+		for end: int in [k - 1, k]:
+			var next := end + 1 if end == k else end - 1
+			var to_deck := (
+				elevation.deck_at(points[end], earth.profile.run)
+				if next < 0 or next >= n
+				else not earth.is_bank(maxi(end, next)) and earth.profile.raised(end)
+			)
+			if to_deck and rect.has_point(points[end]):
+				_wings(out["concrete"], earth, end, 1.0 if end == k else -1.0, mpu)
+
+
+static func _bank_interval(bank: Array, earth: RoadEarthworks.Bank, k: int, mpu: float) -> void:
+	var sides: Array[Vector3] = []  # left edge and foot, right edge and foot of both samples
+	for i: int in [k - 1, k]:
 		for side in 2:
-			var drop := maxf(top[k] - edge_ground[2 * i + side], 0.0)
-			var sign := -1.0 if side == 0 else 1.0
-			toes.append(prof.points[k] + normals[k] * sign * (bank_w + SLOPE * drop))
-	var toe_ground: PackedFloat32Array = ground.call(toes)
-	for i in at.size():
-		var k := at[i]
-		var feet: Array[Vector3] = []
-		for side in 2:
-			var p := toes[2 * i + side]
-			feet.append(Vector3(p.x, toe_ground[2 * i + side] - FOOT_SINK_M, p.y))
-		result[k] = feet
-	return result
+			sides.append(_edge(earth, i, side, RoadEarthworks.TOP_SINK_M) / mpu)
+			sides.append(earth.feet[2 * i + side] / mpu)
+	_slope_quad(
+		bank, [sides[0], sides[2], sides[6], sides[4]], Vector3.UP, [FULL, FULL, FULL, FULL]
+	)
+	var across := earth.normals[k - 1] + earth.normals[k]
+	for side in 2:
+		var uvs := [FULL, FULL, FULL, FULL]
+		var corners := [
+			sides[2 * side], sides[4 + 2 * side], sides[5 + 2 * side], sides[1 + 2 * side]
+		]
+		for i in 2:
+			if earth.shared[2 * (k - 1 + i) + side] == 1:
+				continue
+			# Fades out at its foot on the terrain.
+			var length := sides[4 * i + 2 * side].distance_to(sides[4 * i + 2 * side + 1]) * mpu
+			uvs[i] = Vector2(length, length)
+			uvs[3 - i] = Vector2(0.0, length)
+		var outward := Vector3(across.x, 0.0, across.y).normalized() * (-1.0 if side == 0 else 1.0)
+		_slope_quad(bank, corners, (outward + Vector3.UP).normalized(), uvs)
+
+
+## The edge of the embankment's top at sample `k` (metres), `sink` under the road.
+static func _edge(earth: RoadEarthworks.Bank, k: int, side: int, sink := 0.0) -> Vector3:
+	var p := earth.profile.points[k] + earth.normals[k] * earth.half * (-1.0 if side == 0 else 1.0)
+	return Vector3(p.x, earth.top[k] - sink, p.y)
+
+
+## Concrete wing walls closing the open end of an embankment at sample `k`, from the edge of its
+## top to the foot on both sides; `towards`: 1 when the deck lies ahead, -1 behind.
+static func _wings(
+	concrete: Array, earth: RoadEarthworks.Bank, k: int, towards: float, mpu: float
+) -> void:
+	if earth.top[k] - earth.profile.ground[k] < WING_MIN_M:
+		return
+	var facing := Vector3(earth.normals[k].y, 0.0, -earth.normals[k].x) * towards
+	for side in 2:
+		var edge := _edge(earth, k, side)
+		var foot := earth.feet[2 * k + side]
+		var base := minf(earth.profile.ground[k] - WING_FOOT_M, foot.y)
+		var corners := [
+			edge / mpu,
+			foot / mpu,
+			Vector3(foot.x, base, foot.z) / mpu,
+			Vector3(edge.x, base, edge.z) / mpu
+		]
+		_quad(concrete[0], concrete[1], corners, facing)
 
 
 static func _v(p: Vector2, y: float, mpu: float) -> Vector3:
@@ -351,50 +371,6 @@ static func _deck_interval(
 			[_v(inner0, t0, mpu), _v(inner0, up0, mpu), _v(inner1, up1, mpu), _v(inner1, t1, mpu)],
 			-side * sign
 		)
-
-
-static func _bank_interval(
-	bank: Array,
-	prof: RoadElevation.Profile,
-	normals: PackedVector2Array,
-	top: PackedFloat32Array,
-	feet: Dictionary,
-	k: int,
-	bank_w: float,
-	mpu: float
-) -> void:
-	var vs: PackedVector3Array = bank[0]
-	var ns: PackedVector3Array = bank[1]
-	var uvs: PackedVector2Array = bank[2]
-	var p0 := prof.points[k - 1]
-	var p1 := prof.points[k]
-	var n0 := normals[k - 1]
-	var n1 := normals[k]
-	var t0 := top[k - 1] - TOP_SINK_M
-	var t1 := top[k] - TOP_SINK_M
-	var f0: Array = feet[k - 1]
-	var f1: Array = feet[k]
-	var side := Vector3(n0.x + n1.x, 0.0, n0.y + n1.y).normalized()
-	_quad_uv(
-		vs,
-		ns,
-		uvs,
-		[
-			_v(p0 - n0 * bank_w, t0, mpu),
-			_v(p0 + n0 * bank_w, t0, mpu),
-			_v(p1 + n1 * bank_w, t1, mpu),
-			_v(p1 - n1 * bank_w, t1, mpu)
-		],
-		Vector3.UP,
-		mpu
-	)
-	for s in 2:
-		var sign := -1.0 if s == 0 else 1.0
-		var e0 := _v(p0 + n0 * bank_w * sign, t0, mpu)
-		var e1 := _v(p1 + n1 * bank_w * sign, t1, mpu)
-		var foot0: Vector3 = f0[s] / mpu
-		var foot1: Vector3 = f1[s] / mpu
-		_quad_uv(vs, ns, uvs, [e0, e1, foot1, foot0], (side * sign + Vector3.UP).normalized(), mpu)
 
 
 ## An abutment wall at each end of a deck stretch whose deck stands off the ground: from the
@@ -613,6 +589,16 @@ static func _quad(
 		for v: Vector3 in tri:
 			vertices.append(v)
 			normals.append(normal)
+
+
+## `_quad` with a UV per corner, appended to [vertices, normals, uvs].
+static func _slope_quad(bank: Array, corners: Array, outward: Vector3, corner_uvs: Array) -> void:
+	var vertices: PackedVector3Array = bank[0]
+	var uvs: PackedVector2Array = bank[2]
+	var start := vertices.size()
+	_quad(vertices, bank[1], corners, outward)
+	for k in range(start, vertices.size()):
+		uvs.append(corner_uvs[corners.find(vertices[k])])
 
 
 ## `_quad` with planar UVs (world metres / GRASS_TILE_M).

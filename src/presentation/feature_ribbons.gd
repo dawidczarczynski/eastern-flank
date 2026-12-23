@@ -66,8 +66,8 @@ static func add_to(
 	for kind: FeatureRibbonPlanner.Kind in FeatureRibbonPlanner.Kind.values():
 		if water != null and kind == FeatureRibbonPlanner.Kind.RIVER:
 			continue
-		if kind == FeatureRibbonPlanner.Kind.RAIL:
-			continue  # Railways draws them
+		if kind == FeatureRibbonPlanner.Kind.RAIL or kind == FeatureRibbonPlanner.Kind.EARTHWORK:
+			continue  # Railways and RoadStructures draw them
 		var ribbon: MeshInstance3D = null
 		if kind == FeatureRibbonPlanner.Kind.ROAD and RoadRibbons.active(grid):
 			if not chunked:  # chunked: RoadRibbonField streams the roads per chunk
