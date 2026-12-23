@@ -9,15 +9,18 @@ extends RefCounted
 
 const DUST_LIFETIME := 2.4
 const DUST_MAX := 40
-## Puff size at birth and at the end of its life (world units, tank at the reference scale):
-## small puffs kicked up behind the tracks / wheels that grow into a low, narrow trail.
-const DUST_SIZE_START := 0.05
-const DUST_SIZE_END := 0.38
+## Puff sizes are real (TASK-137, EffectSizes: dust 5 m growing to 15 m, exhaust 1.5 m to 6 m):
+## small puffs kicked up behind the tracks / wheels that grow into a low, narrow trail. Their
+## speeds below are metres per second, turned into world units through MapScale.
 const DUST_ALPHA := 0.5
+const DUST_SPEED_MPS := Vector2(6.0, 18.0)
+const DUST_RISE_MPS := 3.0
+const DUST_JITTER_M := 2.0
 const EXHAUST_LIFETIME := 2.0
 const EXHAUST_MAX := 120
-const EXHAUST_SIZE_START := 0.03
-const EXHAUST_SIZE_END := 0.26
+const EXHAUST_SPEED_MPS := Vector2(4.0, 9.0)
+const EXHAUST_RISE_MPS := 8.0
+const EXHAUST_JITTER_M := 0.8
 ## Exhaust colour: dark puffs at full engine load (the pull-away blast), thin grey when cruising.
 const EXHAUST_BLACK := Color("1c1b19", 0.75)
 const EXHAUST_GREY := Color("77756f", 0.3)
@@ -42,8 +45,6 @@ const EXHAUST_RAMP := [
 	1.0,
 	Color(1, 1, 1, 0.0)
 ]
-## Sizes are specified at the `current` unit scale preset.
-const REFERENCE_UNIT_SCALE := 1.3
 ## Fallback placement from the model bounds: rear of the hull, wheels / tracks at ±40 % width,
 ## the engine deck at 60 % of the height.
 const DUST_SIDE := 0.4
@@ -81,11 +82,7 @@ func setup(
 	_root = root
 	var bounds := model_bounds(model)
 	var model_scale := model.scale.x
-	var size_factor := (
-		VisualScale.unit_model_scale()
-		/ REFERENCE_UNIT_SCALE
-		* MotionEffects.cloud_size(unit_class_id)
-	)
+	var size_factor := MotionEffects.cloud_size(unit_class_id)
 	var rear := bounds.position.x
 	var side_offset := bounds.size.z * DUST_SIDE
 	var configs := configs_for(size_factor, wind)
@@ -117,24 +114,31 @@ func setup(
 
 
 ## The dust and exhaust emitter configs (ParticleFx.puff_emitter) of a vehicle: `size_factor`
-## scales the puffs, `wind` is the world drift (XZ).
+## scales the real-size puffs (1 for a tank, less for a wheeled launcher), `wind` is the world
+## drift (XZ).
 static func configs_for(size_factor: float, wind: Vector2) -> Dictionary:
+	var dust_speed := Vector2(
+		EffectSizes.units(DUST_SPEED_MPS.x), EffectSizes.units(DUST_SPEED_MPS.y)
+	)
+	var exhaust_speed := Vector2(
+		EffectSizes.units(EXHAUST_SPEED_MPS.x), EffectSizes.units(EXHAUST_SPEED_MPS.y)
+	)
 	var wind_push := Vector3(wind.x, 0.0, wind.y) * 0.1
 	var dust_config := {
 		"amount": DUST_MAX,
 		"lifetime": DUST_LIFETIME,
 		"drag": 1.8,
-		"rise": 0.08,
+		"rise": EffectSizes.units(DUST_RISE_MPS),
 		"wind": wind_push,
-		"size_start": DUST_SIZE_START * size_factor,
-		"size_end": DUST_SIZE_END * size_factor,
+		"size_start": EffectSizes.units(EffectSizes.DUST_START_M) * size_factor,
+		"size_end": EffectSizes.units(EffectSizes.DUST_END_M) * size_factor,
 		"grow": 2.0,
 		"ramp": DUST_RAMP,
 		"look": "vehicle_dust",
 		"direction": Vector3(-1.0, 0.8, 0.0),
 		"spread": 35.0,
-		"speed": Vector2(0.15, 0.45),
-		"jitter": 0.03 * size_factor,
+		"speed": dust_speed * size_factor,
+		"jitter": EffectSizes.units(DUST_JITTER_M) * size_factor,
 		"size": Vector2(0.8, 1.2),
 		"life": Vector2(0.7, 1.0),
 		"tint": Color(MotionEffects.DUST_PLAINS, DUST_ALPHA),
@@ -143,17 +147,17 @@ static func configs_for(size_factor: float, wind: Vector2) -> Dictionary:
 		"amount": EXHAUST_MAX,
 		"lifetime": EXHAUST_LIFETIME,
 		"drag": 2.2,
-		"rise": 0.3,
+		"rise": EffectSizes.units(EXHAUST_RISE_MPS),
 		"wind": wind_push,
-		"size_start": EXHAUST_SIZE_START * size_factor,
-		"size_end": EXHAUST_SIZE_END * size_factor,
+		"size_start": EffectSizes.units(EffectSizes.EXHAUST_START_M) * size_factor,
+		"size_end": EffectSizes.units(EffectSizes.EXHAUST_END_M) * size_factor,
 		"grow": 2.0,
 		"ramp": EXHAUST_RAMP,
 		"look": "vehicle_exhaust",
 		"direction": Vector3(-0.6, 1.0, 0.0),
 		"spread": 12.0,
-		"speed": Vector2(0.5, 1.1),
-		"jitter": 0.01 * size_factor,
+		"speed": exhaust_speed * size_factor,
+		"jitter": EffectSizes.units(EXHAUST_JITTER_M) * size_factor,
 		"size": Vector2(0.8, 1.2),
 		"life": Vector2(0.7, 1.0),
 		"tint": EXHAUST_GREY,

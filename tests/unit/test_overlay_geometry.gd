@@ -151,3 +151,20 @@ func test_grid_alpha_fades_with_distance() -> void:
 
 func test_grid_alpha_is_stronger_while_selected() -> void:
 	assert_true(absf(OverlayGeometry.grid_alpha(7.0, true) - 0.24) < TOL)
+
+
+func test_ring_band_keeps_its_full_width_from_three_units_away() -> void:
+	assert_eq(OverlayGeometry.ring_band_scale(3.0, 45.0, 1080.0, 0.12), 1.0)
+	assert_eq(OverlayGeometry.ring_band_scale(24.0, 45.0, 1080.0, 0.12), 1.0)
+	assert_eq(OverlayGeometry.ring_band_scale(5.0, 0.0, 1080.0, 0.12), 1.0, "no camera data")
+
+
+func test_ring_band_thins_close_up_but_stays_two_pixels_wide() -> void:
+	var near := OverlayGeometry.ring_band_scale(1.2, 45.0, 1080.0, 0.12)
+	assert_true(near < 0.6 and near > 0.0, "thinner than at 3 units: %f" % near)
+	for distance: float in [2.0, 1.2, 0.6, 0.2]:
+		var scale := OverlayGeometry.ring_band_scale(distance, 45.0, 1080.0, 0.12)
+		var px_per_unit: float = 1080.0 / (2.0 * distance * tan(deg_to_rad(22.5)))
+		assert_true(0.12 * scale * px_per_unit >= 2.0, "at %s units" % distance)
+	var steps := OverlayGeometry.ring_band_scale(1.7, 45.0, 1080.0, 0.12) * 8.0
+	assert_true(absf(steps - roundf(steps)) < 0.0001, "quantised so the ring is rebuilt rarely")

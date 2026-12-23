@@ -40,7 +40,11 @@ func pose(age: float) -> void:
 	visible = v >= 0.0 and v < 1.0
 	if not visible:
 		return
-	scale = Vector3.ONE * size * lerpf(START_SCALE, 1.0, v)
+	var shown := size
+	if is_inside_tree():
+		# Real-size flashes project below a pixel from afar: keep a pixel floor (TASK-137).
+		shown = EffectSizes.pixel_floor_for(get_viewport().get_camera_3d(), global_position, size)
+	scale = Vector3.ONE * shown * lerpf(START_SCALE, 1.0, v)
 	var fade := 1.0 - v
 	_material.albedo_color = Color(_color.r * fade, _color.g * fade, _color.b * fade, fade)
 

@@ -15,10 +15,8 @@ const KIND_SCORCH := &"scorch"
 ## The wide black burnt ground a destroyed vehicle stands on.
 const KIND_BURNT := &"burnt"
 
-## Mark widths in world units at the `current` unit scale preset (VisualScale 1.3).
-const TANK_WIDTH := 0.42
-const MLRS_WIDTH := 0.34
-const REFERENCE_UNIT_SCALE := 1.3
+## The sizes of the marks are real (TASK-137): EffectSizes in metres, in world units through
+## MapScale by the functions below. The track overlap and the reveal offset stay hex-sized.
 ## Track marks overlap their neighbour a little so a turning path leaves no gap.
 const TRACK_OVERLAP := 0.06
 ## How far behind the vehicle's position the visible end of a track mark sits (world units):
@@ -28,22 +26,36 @@ const CRATER_MIN := 2
 const CRATER_MAX := 3
 ## Craters lie within this distance of the target tile centre; radius range.
 const CRATER_SPREAD := 0.35
-const CRATER_RADIUS_MIN := 0.10
-const CRATER_RADIUS_MAX := 0.16
-const IMPACT_SCORCH_RADIUS := 0.25
-const DEATH_SCORCH_RADIUS := 0.35
-const WRECK_BURNT_RADIUS := 0.95
 ## Minimum attack range and target distance (tiles) of fire that craters the ground.
 const INDIRECT_RANGE := 2
 const INDIRECT_DISTANCE := 2
 const _EVENT_SALT := 58027
 
 
-## Marks for walking `path_world` (tile centres including the start), one per segment.
-## `unit_scale` is VisualScale.unit_model_scale(); the widths follow it relative to the
-## `current` preset. Infantry and unknown classes leave nothing.
+static func crater_radius_min() -> float:
+	return EffectSizes.units(EffectSizes.CRATER_MIN_M) * 0.5
+
+
+static func crater_radius_max() -> float:
+	return EffectSizes.units(EffectSizes.CRATER_MAX_M) * 0.5
+
+
+static func impact_scorch_radius() -> float:
+	return EffectSizes.units(EffectSizes.IMPACT_SCORCH_M) * 0.5
+
+
+static func death_scorch_radius() -> float:
+	return EffectSizes.units(EffectSizes.DEATH_SCORCH_M) * 0.5
+
+
+static func wreck_burnt_radius() -> float:
+	return EffectSizes.units(EffectSizes.WRECK_BURNT_M) * 0.5
+
+
+## Marks for walking `path_world` (tile centres including the start), one per segment, as wide as
+## the real tracks / tyres. Infantry and unknown classes leave nothing.
 static func track_segments(
-	path_world: PackedVector3Array, unit_class: StringName, unit_scale := REFERENCE_UNIT_SCALE
+	path_world: PackedVector3Array, unit_class: StringName
 ) -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
 	var kind: StringName
@@ -51,13 +63,12 @@ static func track_segments(
 	match unit_class:
 		&"tank", &"sp_artillery":
 			kind = KIND_TRACK
-			width = TANK_WIDTH
+			width = EffectSizes.units(EffectSizes.TANK_TRACK_M)
 		&"mlrs":
 			kind = KIND_TYRE
-			width = MLRS_WIDTH
+			width = EffectSizes.units(EffectSizes.MLRS_TRACK_M)
 		_:
 			return marks
-	width *= unit_scale / REFERENCE_UNIT_SCALE
 	for i in range(path_world.size() - 1):
 		var from := path_world[i]
 		var to := path_world[i + 1]
@@ -98,7 +109,7 @@ static func craters(
 		var offset := Vector3(cos(angle), 0.0, sin(angle)) * radius
 		marks.append(
 			_round_mark(
-				KIND_CRATER, target_center + offset, rng, CRATER_RADIUS_MIN, CRATER_RADIUS_MAX
+				KIND_CRATER, target_center + offset, rng, crater_radius_min(), crater_radius_max()
 			)
 		)
 	return marks
@@ -111,24 +122,21 @@ static func impact_scorch(
 	var marks: Array[Dictionary] = []
 	if is_indirect(attacker_range, distance, counter):
 		var rng := _rng(event_index, 2)
-		marks.append(
-			_round_mark(KIND_SCORCH, target_center, rng, IMPACT_SCORCH_RADIUS, IMPACT_SCORCH_RADIUS)
-		)
+		var radius := impact_scorch_radius()
+		marks.append(_round_mark(KIND_SCORCH, target_center, rng, radius, radius))
 	return marks
 
 
 ## The scorched patch a destroyed unit leaves on its tile.
 static func death_scorch(event_index: int, center: Vector3) -> Dictionary:
-	return _round_mark(
-		KIND_SCORCH, center, _rng(event_index, 3), DEATH_SCORCH_RADIUS, DEATH_SCORCH_RADIUS
-	)
+	var radius := death_scorch_radius()
+	return _round_mark(KIND_SCORCH, center, _rng(event_index, 3), radius, radius)
 
 
 ## The burnt ground around a destroyed vehicle: wider than its hull, solid black near it.
 static func wreck_burnt(event_index: int, center: Vector3) -> Dictionary:
-	return _round_mark(
-		KIND_BURNT, center, _rng(event_index, 4), WRECK_BURNT_RADIUS, WRECK_BURNT_RADIUS
-	)
+	var radius := wreck_burnt_radius()
+	return _round_mark(KIND_BURNT, center, _rng(event_index, 4), radius, radius)
 
 
 ## Revealed share (0..1) of every path segment's track mark when the unit has walked

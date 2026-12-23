@@ -1865,7 +1865,7 @@ func _burn_ground(serial: int, position: Vector3, animate: bool) -> void:
 ## burnt ground instead).
 func _clear_wreck_ground(position: Vector3) -> void:
 	var center := Vector2(position.x, position.z)
-	_map_view.burn_ground(center, GroundMarks.WRECK_BURNT_RADIUS)
+	_map_view.burn_ground(center, GroundMarks.wreck_burnt_radius())
 
 
 ## Stamps the damage marks an event brought (derived when it was emitted: DamageHistory.attach),
@@ -1925,9 +1925,7 @@ func _play_track_marks(unit_id: int, points: PackedVector3Array, start_yaw: floa
 	var unit := _sim.state.get_unit(unit_id)
 	if unit == null or not _marks.is_active():
 		return
-	var segments := GroundMarks.track_segments(
-		points, unit.definition.unit_class, VisualScale.unit_model_scale()
-	)
+	var segments := GroundMarks.track_segments(points, unit.definition.unit_class)
 	if segments.is_empty():
 		return
 	var decals := _marks.add_growing_tracks(segments)

@@ -10,15 +10,9 @@ extends Node3D
 
 const SMOKE_LIFETIME := 4.0
 const SMOKE_MAX := 24
-const SMOKE_SIZE_START := 0.25
-const SMOKE_SIZE_END := 0.8
 const SMOKE_ALPHA := 0.55
 const SMOKE_DARK := Color("2b2a28")
 const SMOKE_LIGHT := Color("6b6965")
-## Smoke rises this fast (units/s) and drifts with the wind.
-const SMOKE_RISE_MIN := 0.55
-const SMOKE_RISE_MAX := 0.7
-const SMOKE_WIND_PUSH := 0.25
 const FIRE_DURATION := 6.0
 const FIRE_ENERGY := 0.8
 const FIRE_FLICKER := 0.4
@@ -151,9 +145,20 @@ func _publish_fire(energy: float) -> void:
 		)
 
 
-## The emitter of one pooled smoke column: same look as the per-wreck emitter it replaces.
+## World size of a smoke puff at the end of its life (EffectSizes.SMOKE_END_M, 20 m).
+static func smoke_size_end() -> float:
+	return EffectSizes.units(EffectSizes.SMOKE_END_M)
+
+
+## The emitter of one pooled smoke column: same look as the per-wreck emitter it replaces. The
+## smoke is real-size (TASK-137): puffs of 5 m growing to 20 m in a column of 60-100 m that
+## drifts with the wind.
 static func make_smoke_emitter() -> GPUParticles3D:
-	var drift := Wind.DIRECTION.normalized() * Wind.strength() * SMOKE_WIND_PUSH
+	var drift := (
+		Wind.DIRECTION.normalized()
+		* Wind.strength()
+		* EffectSizes.units(EffectSizes.SMOKE_WIND_MPS)
+	)
 	var smoke := (
 		ParticleFx
 		. emitter(
@@ -162,12 +167,12 @@ static func make_smoke_emitter() -> GPUParticles3D:
 				"max_particles": SMOKE_MAX,
 				"direction": Vector3.UP,
 				"spread": 8.0,
-				"velocity_min": SMOKE_RISE_MIN,
-				"velocity_max": SMOKE_RISE_MAX,
+				"velocity_min": EffectSizes.units(EffectSizes.SMOKE_RISE_MIN_MPS),
+				"velocity_max": EffectSizes.units(EffectSizes.SMOKE_RISE_MAX_MPS),
 				"gravity": Vector3(drift.x, 0.0, drift.y),
 				"damping": 0.0,
-				"size_start": SMOKE_SIZE_START,
-				"size_end": SMOKE_SIZE_END,
+				"size_start": EffectSizes.units(EffectSizes.SMOKE_START_M),
+				"size_end": smoke_size_end(),
 				"alpha": SMOKE_ALPHA,
 				"tint": Color.WHITE,
 			}

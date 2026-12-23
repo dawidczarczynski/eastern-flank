@@ -8,13 +8,13 @@ const FLASH_COLOR := Color("ffd28a")
 const LIGHT_COLOR := Color("ffb060")
 const LIGHT_ENERGY := 4.0
 const LIGHT_RANGE := 2.0
-## Flash diameter in world units at the nominal model scale (times VisualScale.unit_model_scale()).
-const BASE_SIZE := 0.2
 const FLASH_TIME := 0.12
 ## Scale of the flash while warm_up() shows it (a speck in view, behind the loading screen).
 const WARM_UP_SCALE := 0.01
 
-var flash_size := BASE_SIZE
+## Real flash diameter, world units (EffectSizes.FLASH_M); FlashFx grows it when it would project
+## below a few pixels.
+var flash_size := 0.0
 
 var _ball: FlashFx
 var _light: OmniLight3D
@@ -31,7 +31,7 @@ static func create(parent: Node, quality: Dictionary) -> MuzzleFlash:
 
 ## Builds the ball (and the light when `with_light`), hidden. Returns self.
 func setup(with_light: bool) -> MuzzleFlash:
-	flash_size = BASE_SIZE * VisualScale.unit_model_scale()
+	flash_size = EffectSizes.units(EffectSizes.FLASH_M)
 	_ball = FlashFx.new().setup(FLASH_COLOR, flash_size, FLASH_TIME)
 	add_child(_ball)
 	if with_light:
