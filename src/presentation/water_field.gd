@@ -103,19 +103,27 @@ static func build(
 
 ## Starts stamping the field of `water` on PREPARE_THREADS worker threads (TASK-275a: MapView.build
 ## calls it before the ribbon index, which keeps the main thread busy meanwhile); `shared(water)`
-## joins it. Nothing when that field is already shared or being made.
-static func prepare(water: WaterTerrain) -> void:
+## joins it. Nothing when that field is already shared or being made. `clip_m` (metres, optional;
+## TASK-226b): the field covers only this part of the water's area (the drawn map and ring of a
+## water built over the ring, whose area reaches farther). The lakes and the mouths are stamped on
+## two more workers meanwhile (TASK-226b: on the main thread they cost ~1.4 s with the ring's
+## lakes).
+static func prepare(water: WaterTerrain, clip_m := Rect2()) -> void:
 	if water == null or water == _pending_for or (water == _shared_for and _shared != null):
 		return
 	if not _pending.is_empty():
 		_finish(_pending)  # an older one: its group task must be joined; its field is discarded
 	_pending_for = water
-	_pending = _start(water.network, water.area, TEXEL_M, PREPARE_THREADS)
+	var area := water.area.intersection(clip_m) if clip_m.has_area() else water.area
+	_pending = _start(water.network, area, TEXEL_M, PREPARE_THREADS, true)
 
 
 ## The reach bands of a field over `area_m` queued on `threads` pool threads (-1: all, 0: run them
-## here now): {"field", "net", "parts", "rivers" (river band count), "task" (-1: done)}.
-static func _start(net: WaterNetwork, area_m: Rect2, texel: float, threads: int) -> Dictionary:
+## here now): {"field", "net", "parts", "rivers" (river band count), "task" (-1: done)}, with
+## `side_jobs` also "lakes" and "mouths" (WorkerJobs of _lake_planes and _stamp_mouths).
+static func _start(
+	net: WaterNetwork, area_m: Rect2, texel: float, threads: int, side_jobs := false
+) -> Dictionary:
 	var field := WaterField.new()
 	field.texel_m = texel
 	field.rect_m = area_m
@@ -134,6 +142,19 @@ static func _start(net: WaterNetwork, area_m: Rect2, texel: float, threads: int)
 		else:
 			parts[k] = field._level_band(seg, (k - rivers) * LEVEL_BAND_ROWS)
 	var task := -1
+	var job := {"field": field, "net": net, "parts": parts, "rivers": rivers}
+	if threads != 0 and side_jobs:
+		# Each writes only its own plane (`lake`, `mouths`) and reads the network.
+		job["lakes"] = WorkerJob.start(
+			func() -> PackedByteArray: return field._lake_planes(net), true, "Water field lakes"
+		)
+		job["mouths"] = WorkerJob.start(
+			func() -> bool:
+				field._stamp_mouths(net)
+				return true,
+			true,
+			"Water field mouths"
+		)
 	if threads == 0:
 		for k in count:
 			work.call(k)
@@ -141,10 +162,12 @@ static func _start(net: WaterNetwork, area_m: Rect2, texel: float, threads: int)
 		task = WorkerThreadPool.add_group_task(
 			LoadJobs.wrap_group(work, count, "Water field"), count, threads, true, "Water field"
 		)
-	return {"field": field, "net": net, "parts": parts, "rivers": rivers, "task": task}
+	job["task"] = task
+	return job
 
 
-## Joins the bands of `job` (from _start), then adds the lakes and the mouths (main thread).
+## Joins the bands of `job` (from _start), then adds the lakes and the mouths (main thread, or
+## joins their side jobs).
 static func _finish(job: Dictionary) -> WaterField:
 	if job["task"] >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(job["task"])
@@ -156,8 +179,12 @@ static func _finish(job: Dictionary) -> WaterField:
 		else:
 			field.levels.append_array(parts[k][0])
 			field._level_dist.append_array(parts[k][1])
-	field._stamp_lakes(job["net"])
-	field._stamp_mouths(job["net"])
+	if job.has("lakes"):
+		field._merge_areas(job["net"], (job["lakes"] as WorkerJob).result())
+		(job["mouths"] as WorkerJob).result()
+	else:
+		field._stamp_lakes(job["net"])
+		field._stamp_mouths(job["net"])
 	if is_same(job, _pending):
 		_pending = {}
 		_pending_for = null
@@ -391,12 +418,24 @@ func _range(lo: Vector2, hi: Vector2) -> Vector4i:
 ## outline (even-odd over the rings of a body, so islands stay land) as code 0 with whole-span image
 ## fills, then the distance to every shore edge within OUT_M on both sides, signed by that mask.
 func _stamp_lakes(net: WaterNetwork) -> void:
+	_merge_areas(net, _lake_planes(net))
+
+
+## The lake plane of `net` (`lake`, the still water) and, returned, the plane of its river areas
+## (_stamp_lakes' first half; it reads and writes only `lake`, so a worker may run it beside the
+## reach bands, TASK-226b).
+func _lake_planes(net: WaterNetwork) -> PackedByteArray:
 	# The river areas of the data (a wide river drawn as a polygon) are river water as a whole:
 	# their ground is the river's bed even where the reach's line runs off their middle, so the
 	# ground paints their water (no bare bed beside the reach's strip).
 	_stamp_bodies(net, WaterGeometry.PolygonKind.RIVER)
 	var areas := lake
 	_stamp_bodies(net, WaterGeometry.PolygonKind.STILL)
+	return areas
+
+
+## The river areas' plane `areas` (from _lake_planes) merged into the river plane.
+func _merge_areas(net: WaterNetwork, areas: PackedByteArray) -> void:
 	# Only the texels a river area stamped (its box) can be below FAR: the rest is left alone
 	# (the whole raster took 1.2 s at Suwalki 47:45; TASK-275a).
 	for body in net.bodies:

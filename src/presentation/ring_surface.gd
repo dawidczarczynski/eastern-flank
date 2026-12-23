@@ -8,7 +8,10 @@ extends TerrainSurface
 ## nearest map tile where the layer has none). Inside a border tile the surface blends from the
 ## map's own surface at its centre to the DEM field at its edge towards the off-map tiles
 ## (`edge_ramp`), off the map it is the DEM field: continuous everywhere, and the map's interior
-## (rivers, lakes, TASK-223d) is untouched. View-only: no rule reads TerrainSurface.
+## (rivers, lakes, TASK-223d) is untouched. With water built over the map and its ring
+## (TASK-226b, `use_ring_water`) the ground is that water's terrain on and off the map instead –
+## the real DEM carved by the off-map rivers and lakes, one surface across the border; the DEM
+## field stays beyond it. View-only: no rule reads TerrainSurface.
 
 ## Per triangle k around a tile centre (the neighbour offsets k and k + 1 of `corners`): a.x, a.y,
 ## b.x, b.y and their determinant, as `corners` computes them.
@@ -27,6 +30,12 @@ var _vertical := Vector2.ZERO
 ## Every tile of the DEM field (map and virtual) -> its `tile_elevation`, filled once (TASK-275q:
 ## one lookup per corner).
 var _elevations: Dictionary = {}
+## World rectangle over which `water` was built with the map's ring (TASK-226b,
+## WaterTerrain.for_ring: its heightfield reads the real DEM past the map and its network holds
+## the off-map water): there the ground is the water's terrain on and off the map, with no blend
+## into the DEM field at the border (one surface by construction). Empty (`use_ring_water` not
+## called): the map's own water only, blended into the DEM field on the border tiles (TASK-204).
+var _water_ring := Rect2()
 
 
 ## `virtual`: off-map axial tile -> game elevation; `real`: the tiles of it that come from a DEM.
@@ -72,17 +81,29 @@ static func edge_clamp(grid: HexGrid, rect: Rect2) -> Dictionary:
 	return result
 
 
-## The ring surface of `grid` over the off-map tiles within `outer`: the theatre layer's real DEM
-## (`theatre`, on maps with real metres) where it has one, the nearest map tile elsewhere. Pure (a
-## worker thread may make it while nothing else reads the theatre's layer).
-static func of_map(grid: HexGrid, outer: Rect2, theatre: TheatreMargin) -> RingSurface:
+## The ring surface of `grid` over the off-map tiles within `outer`: the real DEM where one is
+## known – the MapRing's (`ring`, TASK-226b: its tile heights, the same DEM the water's ring
+## reads), else the theatre layer's (`theatre`), on maps with real metres – the nearest map tile
+## elsewhere. Pure (a worker thread may make it while nothing else reads the theatre's layer; a
+## made MapRing reads no layer).
+static func of_map(
+	grid: HexGrid, outer: Rect2, theatre: TheatreMargin, ring: MapRing = null
+) -> RingSurface:
 	var virtual := edge_clamp(grid, outer)
 	var real := {}
-	if theatre != null and WaterTerrain._has_metres(grid):
+	if (theatre != null or ring != null) and WaterTerrain._has_metres(grid):
 		var vertical := WaterTerrain.vertical_of(grid, MapScale.metres_per_unit)
 		for c: Vector2i in virtual:
-			var w := Hex.to_world(c, Hex.SIZE)
-			var metres := theatre.metres_at(w.x, w.z)
+			var metres := NAN
+			if ring != null:
+				if ring.heights.has(c):
+					metres = ring.heights[c]
+				else:
+					var at := Hex.to_world(c, Hex.SIZE)
+					metres = ring.metres_at(at.x, at.z)
+			if is_nan(metres) and theatre != null:
+				var w := Hex.to_world(c, Hex.SIZE)
+				metres = theatre.metres_at(w.x, w.z)
 			if not is_nan(metres):
 				virtual[c] = metres * vertical.x + vertical.y
 				real[c] = true
@@ -139,8 +160,26 @@ func is_real(x: float, z: float) -> bool:
 # an off-map point read the DEM field without the `corners` Array. Same values as through it.
 
 
+## Makes `water` (set first; built over the map and its ring by WaterTerrain.for_ring) the ground
+## wherever its heightfield has the real DEM (TASK-226b): the ring ground is then carved by the
+## off-map rivers and lakes like the map, and agrees with the water at the border exactly. Call
+## before the surface is shared with worker threads.
+func use_ring_water() -> void:
+	if water == null or water.heightfield == null:
+		return
+	var b := water.heightfield.bounds()
+	_water_ring = Rect2(b.position / water.metres_per_unit, b.size / water.metres_per_unit)
+
+
+## Whether the ground at (x, z) is the ring water's terrain (`use_ring_water`).
+func ring_water_at(x: float, z: float) -> bool:
+	return _water_ring.has_point(Vector2(x, z))
+
+
 func height_at(x: float, z: float) -> float:
 	if water != null:
+		if _water_ring.has_point(Vector2(x, z)):
+			return water.height_at(x, z)
 		var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 		if _grid.has_tile(c):
 			return _water_height(c, x, z, water.height_at(x, z))
@@ -149,10 +188,42 @@ func height_at(x: float, z: float) -> float:
 
 func drawn_height_at(x: float, z: float, step: float) -> float:
 	if water != null:
+		if _water_ring.has_point(Vector2(x, z)):
+			return water.drawn_height_at(x, z, step)
 		var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 		if _grid.has_tile(c):
 			return _water_height(c, x, z, water.drawn_height_at(x, z, step))
 	return base_height_at(x, z)
+
+
+func drawn_heights_at(
+	xs: PackedFloat64Array, zs: PackedFloat64Array, step: float
+) -> PackedFloat64Array:
+	if water == null or not _water_ring.has_area():
+		return super(xs, zs, step)
+	# With the ring water every point it covers is one WaterTerrain batch (as drawn_height_at).
+	var out := PackedFloat64Array()
+	out.resize(xs.size())
+	var wx := PackedFloat64Array()
+	var wz := PackedFloat64Array()
+	var at := PackedInt32Array()
+	for k in xs.size():
+		if _water_ring.has_point(Vector2(xs[k], zs[k])):
+			wx.append(xs[k])
+			wz.append(zs[k])
+			at.append(k)
+		else:
+			out[k] = drawn_height_at(xs[k], zs[k], step)
+	var heights := water.drawn_heights(wx, wz, step)
+	for m in at.size():
+		out[at[m]] = heights[m]
+	return out
+
+
+func shore_at(x: float, z: float) -> float:
+	if water != null and _water_ring.has_point(Vector2(x, z)):
+		return water.shore_at(x, z)
+	return super(x, z)
 
 
 func base_height_at(x: float, z: float) -> float:
@@ -170,13 +241,15 @@ func base_height_at(x: float, z: float) -> float:
 
 
 func _off_map_height(c: Vector2i, x: float, z: float) -> float:
+	if water != null and _water_ring.has_point(Vector2(x, z)):
+		return water.height_at(x, z)
 	return _dem_in(c, x, z)
 
 
 ## The water's ground height `h` on map tile `c`, blended into the DEM field towards an off-map
 ## neighbour on a border tile.
 func _water_height(c: Vector2i, x: float, z: float, h: float) -> float:
-	if not _border.has(c):
+	if not _border.has(c) or _water_ring.has_point(Vector2(x, z)):
 		return h
 	var r := _ramp_in(c, x, z)
 	if r <= 0.0:
@@ -302,23 +375,7 @@ func _ramp_in(c: Vector2i, x: float, z: float) -> float:
 
 ## The three tile centres around (x, z) and their barycentric weights: [own tile, neighbour a,
 ## neighbour b, weight own, weight a, weight b] (the triangle of the own tile's centre and the two
-## neighbour centres the point lies between).
+## neighbour centres the point lies between). MapRing.corners (TASK-226b: one triangulation for
+## the drawn ring and the water's ring).
 static func corners(x: float, z: float) -> Array:
-	_fill_neighbour_offsets()
-	var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
-	var center := Hex.to_world(c, Hex.SIZE)
-	var p := Vector2(x - center.x, z - center.z)
-	for k in 6:
-		var a := _neighbour_offsets[k]
-		var b := _neighbour_offsets[(k + 1) % 6]
-		var det := a.x * b.y - a.y * b.x
-		var u := (p.x * b.y - p.y * b.x) / det
-		var v := (a.x * p.y - a.y * p.x) / det
-		if u < -1e-9 or v < -1e-9:
-			continue
-		u = maxf(u, 0.0)
-		v = maxf(v, 0.0)
-		return [
-			c, c + Hex.DIRECTIONS[k], c + Hex.DIRECTIONS[(k + 1) % 6], maxf(1.0 - u - v, 0.0), u, v
-		]
-	return [c, c, c, 1.0, 0.0, 0.0]
+	return MapRing.corners(x, z)

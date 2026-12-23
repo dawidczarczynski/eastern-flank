@@ -197,6 +197,10 @@ static func _base_features(high: bool) -> Dictionary:
 		# paint covers 94 % of it) reads the macro texture or a two-read bed material instead of
 		# the layer blend. < 0: off (LOW).
 		"terrain_bed_inset_m": 2.0 if high else -1.0,
+		# Water past the map edge (TASK-226b): the water terrain is built over the map and its
+		# ring (WaterTerrain.for_ring), so off-map rivers and lakes are real water on a carved ring
+		# ground. LOW keeps the map's own water (the old view, no extra load).
+		"ring_water": high,
 		# MSAA, temporal AA, FXAA, 3D scaling mode and render scale come from aa_settings (HIGH:
 		# FSR2 quality by default; project.godot keeps 4x MSAA for scenes without a preset);
 		# LOW has no MSAA and half resolution.

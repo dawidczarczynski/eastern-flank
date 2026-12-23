@@ -124,6 +124,21 @@ static func around(
 	return result
 
 
+## A ring that only reads the DEM of the cut `region` of `found` with the frame shift `shift`
+## (TASK-226b: TheatreMargin.metres_at delegates to it, so the drawn ring and the water read one
+## DEM sum): no heights, no water. Reads the layer once, here.
+static func over_cut(found: TacticalLayer, region: Rect2i, shift: Vector2) -> MapRing:
+	var result := MapRing.new()
+	result.layer = found
+	result.region = region
+	result.shift = shift
+	result.metres_per_unit = found.metres_per_world_unit()
+	result._cut = found.region_grid(region)
+	if result._cut == null:
+		result._cut = HexGrid.new()
+	return result
+
+
 ## The rectangle (metres, the map's frame) the hexes of `grid` cover.
 static func playable_rect(grid: HexGrid, metres_per_unit: float) -> Rect2:
 	var box := Rect2()
