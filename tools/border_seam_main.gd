@@ -30,6 +30,14 @@ func _initialize() -> void:
 		var result := BorderSeam.measure(image, loops)
 		_overlay(image, loops, path.get_basename() + ".overlay.png")
 		print("%s: %s" % [path.get_file(), describe(result)])
+		var natural := _natural_contrast(image, loops)
+		if natural >= 0.0:
+			print(
+				(
+					"    natural contrast (border shifted 64/128 px each way): median %.1f %%"
+					% (natural * 100.0)
+				)
+			)
 		if bool(result["measured"]) and not bool(result["pass"]):
 			failed = true
 	quit(1 if failed else 0)
@@ -46,6 +54,31 @@ static func _loops(data: Dictionary) -> Array:
 				edges.append({"a": _v(e["a"]), "b": _v(e["b"]), "o": _v(e["o"])})
 		loops.append(edges)
 	return loops
+
+
+## Median luminance difference when the border polyline is moved 64 / 128 px towards each side:
+## what plain landscape content (fields, forest patches, shadows) gives with no border there. -1
+## when no shifted border could be measured. Diagnostic only: it does not gate.
+static func _natural_contrast(image: Image, loops: Array) -> float:
+	var diffs: Array[float] = []
+	for k: float in [-128.0, -64.0, 64.0, 128.0]:
+		var shifted: Array = []
+		for loop: Array in loops:
+			var edges: Array = []
+			for e: Variant in loop:
+				if e == null:
+					edges.append(null)
+				else:
+					var o: Vector2 = e["o"]
+					edges.append({"a": e["a"] + o * k, "b": e["b"] + o * k, "o": o})
+			shifted.append(edges)
+		var result := BorderSeam.measure(image, shifted)
+		if bool(result["measured"]):
+			diffs.append(float(result["luma_diff"]))
+	if diffs.is_empty():
+		return -1.0
+	diffs.sort()
+	return diffs[diffs.size() / 2]
 
 
 static func _v(pair: Array) -> Vector2:
@@ -68,17 +101,22 @@ static func describe(result: Dictionary) -> String:
 				int(result["length_px"])
 			]
 		)
-	return (
+	var text := (
 		"%s  luma in %.3f out %.3f diff %.1f %%  hue diff %.1f deg  over %d px; "
+		% [
+			"PASS" if bool(result["pass"]) else "FAIL",
+			result["in_luma"],
+			result["out_luma"],
+			float(result["luma_diff"]) * 100.0,
+			result["hue_diff_deg"],
+			int(result["length_px"]),
+		]
+	)
+	return (
+		text
 		+ (
 			"worst window at (%d, %d) %d px: in %.3f out %.3f diff %.1f %%"
 			% [
-				"PASS" if bool(result["pass"]) else "FAIL",
-				result["in_luma"],
-				result["out_luma"],
-				float(result["luma_diff"]) * 100.0,
-				result["hue_diff_deg"],
-				int(result["length_px"]),
 				int(worst["at"].x),
 				int(worst["at"].y),
 				int(worst["length"]),

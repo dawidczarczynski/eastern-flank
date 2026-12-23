@@ -111,7 +111,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-081](TASK-081-unit-orders-rules.md) | Unit orders as rules – umbrella/design: GDD "Unit orders" (dig in, smoke, blind fire, ambush, scoot; resupply and camouflage specified only), split into 081a–c | 🔵 done | – (soft: TASK-039b) |
 | [TASK-279](TASK-279-backlog-archive-done-rows.md) | Tooling: archive done and merged backlog rows in BACKLOG_DONE.md (BACKLOG.md keeps only open tasks; tools read both) | 🟢 ready | – |
 | [TASK-228](TASK-228-border-seam-luminance.md) | Measure the map border seam: border projected into screenshots, 32 px luminance strip comparison (TASK-204 criterion) | 🔵 done | TASK-204 |
-| [TASK-300](TASK-300-border-seam-east-close.md) | Map border seam too visible close up on the east edge (11.3 % luminance vs the 10 % limit; south 5 / corner 12 marginal) | 🟢 ready | TASK-228 |
+| [TASK-300](TASK-300-border-seam-east-close.md) | Map border seam too visible close up on the east edge (11.3 % luminance vs the 10 % limit; south 5 / corner 12 marginal) | 🟣 to playtest | TASK-228 |
 | [TASK-199a](TASK-199a-tree-features-data.md) | Real-scale look: OSM trees, tree rows, orchards and farmyards – importer `--trees`, committed data, loaders (no visual change) | 🔵 done | TASK-215a |
 | [TASK-199b](TASK-199b-tree-features-draw.md) | Real-scale look: Solitary trees, tree lines, copses and orchards in the open country (OSM + rules, `true` preset only; hedges stay in TASK-215b) | 🔵 done | TASK-199a, TASK-135, TASK-108g (soft: TASK-215b, TASK-195b) |
 | [TASK-200](TASK-200-field-parcels-crops.md) | Real-scale look: Field parcels as distinct crops: strong crop colours, rows in real metres, balks and headlands | 🔵 done | TASK-192b, TASK-190, TASK-108g |
