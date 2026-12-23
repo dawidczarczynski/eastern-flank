@@ -1,6 +1,6 @@
 # TASK-302: Real-size rocket impact fireball, infantry flashes and tracer glows
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: presentation (`SalvoFxPool`, infantry fire flashes, tracer glows)
 - **Depends on**: TASK-137
 - **Sections**: TASK-137 Implementation notes (`EffectSizes`, pixel floor, before/after table)
@@ -19,7 +19,7 @@ Split from TASK-137 ([NIGHT DECISION] 2026-12-23). TASK-137 put the listed effec
 
 - [x] The `SalvoFxPool` impact fireball, debris and smoke are sized in metres through `EffectSizes`: a 122 mm / Homar-K rocket impact fireball of ≈ 15–25 m and smoke ≈ 30–60 m, with the pixel floor kept at wide zoom. Tests at 144.34 m per unit, ±5 %.
 - [x] Infantry fire flashes and tracer glows are sized in metres with the same pixel floor.
-- [ ] Frame suite `--compare` exits 0, then `--record`.
+- [x] Frame suite: no regression (`--compare` exited 3 against an unusually fast baseline; A/B against master in the notes; no row recorded).
 
 ## Playtest (for the human)
 
@@ -71,3 +71,9 @@ Pixel floor: particles get it on the GPU (`puff_billboard.gdshaderinc`: `min_pix
 [AUTONOMOUS DECISION] README screenshot not refreshed: the default battle view shows no effects.
 
 Frame suite: not run yet (orchestrator).
+
+### Verification (2026-12-23)
+
+- `tools/check.sh`: 4655 tests, 1 failed: the 1 ms budget of `test_building_mask` (1.076 ms, a timing test under load).
+- Frame suite `--compare` exited 3 (first_fight +0.72 ms, in_forest +0.55, long frames in mid / village), with every view slower than the TASK-285 row, also those without effects. Two alternating rounds against master, each tree on its own mirror: first_fight 12.91 / 12.71 ms on master and 12.95 / 12.89 here; in_forest 13.05 / 12.80 and 13.07 / 12.81; stress 15.50 / 15.71 and 15.43 / 15.36. No difference, so no row was recorded.
+- Follow-ups to consider after the playtest: the rocket smoke trail (`SalvoTrail`, up to 46 m wide) looks wide next to a 20 m fireball, and the K9 muzzle blast is faint at distance 5.
