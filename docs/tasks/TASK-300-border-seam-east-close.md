@@ -1,6 +1,6 @@
 # TASK-300: Map border seam too visible close up on the east edge (11.3 % luminance, TASK-204 limit 10 %)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (ring / margin ground shading at the playable border)
 - **Depends on**: TASK-228
 - **Sections**: TASK-228 Implementation notes (tool, views, measurements); TASK-204 notes (border criterion)
@@ -68,3 +68,5 @@ East 5 still reads 11.3 % (limit 10 %); south 5, corner 12 not worse (7.2 / 9.8 
 Zoom to distance ~5 on the east edge of Suwalki (z 17..27) and look along the border: the parcels and forest should continue across it. A light/dark change there is a field or forest boundary, not a band following the hex border.
 
 [NIGHT DECISION] 2026-12-23 (orchestrator): to playtest – no renderer cause found; the human judges east 5 by eye. If it reads as no seam, the gate should become the excess over the natural contrast (or an average of several focus points per edge).
+
+Playtest 2026-12-23 (human): no band visible at east 5 → the gate changed instead of the look. `tools/border_seam.sh` now passes a view when its strip step is ≤ 10 % **or** at most 6 % above the natural contrast (`BorderSeam.passes`, `MAX_EXCESS_OVER_NATURAL`); east 5 (11.3 % vs natural 6.2 %) passes. Tests in `tests/unit/test_border_seam.gd`.

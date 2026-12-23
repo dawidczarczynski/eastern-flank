@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The map-border seam as a number (TASK-228, TASK-204 criterion): mean luminance / hue of 32 px
 # strips on each side of the playable border in battle shots, per window of ~160 px of visible
-# border and per view. PASS = the strips' mean luminance differs by <= 10 %.
+# border and per view. PASS = the strips' mean luminance differs by <= 10 %, or by at most 6 % more than the
+# landscape's natural contrast next to the border (TASK-300).
 # Usage: tools/border_seam.sh [--out=DIR] [--views=east_5,south_12,...]   render + measure (Suwalki)
 #        tools/border_seam.sh --measure <shot.png> [...]                   measure existing shots
 #   Render mode: one tools/screenshot.sh run (SCREENSHOT_SHOTS=at:..., SCREENSHOT_BORDER=1,
@@ -76,7 +77,7 @@ if ((status != 0)); then
 	echo "ERROR: tools/screenshot.sh failed ($status)" >&2
 	exit "$status"
 fi
-echo "--- seam (strip $((32)) px, pass = luminance diff <= 10 %) ---"
+echo "--- seam (strip $((32)) px, pass = diff <= 10 % or <= natural + 6 %) ---"
 for i in "${!files[@]}"; do
 	printf '%s: ' "${list[$i]}"
 	measure "${files[$i]}" | sed 's/^[^:]*: //'

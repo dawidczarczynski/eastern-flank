@@ -17,11 +17,23 @@ const WINDOW_PX := 160
 const MIN_WINDOW_PX := 48
 ## TASK-204: the mean luminance of the two strips differs by at most this share.
 const MAX_LUMA_DIFF := 0.10
+## TASK-300: a view above MAX_LUMA_DIFF still passes when its step exceeds the landscape's own
+## contrast (the same strips with the border moved 64 / 128 px each way) by at most this share:
+## a bright field on one side and dark forest on the other is not a seam.
+const MAX_EXCESS_OVER_NATURAL := 0.06
 ## HUD bars of a 1280 x 720 battle shot (as LookStats): strips never reach into them.
 const HUD_TOP := 64
 const HUD_BOTTOM := 80
 ## The minimap panel (with its MAP . ZOOM tab) of a 1280 x 720 battle shot, bottom right.
 const MINIMAP_RECT := Rect2(950, 325, 330, 300)
+
+
+## The gate of one view: the step is small, or it is no larger than the natural contrast of the
+## landscape next to the border plus MAX_EXCESS_OVER_NATURAL. `natural` < 0 = not measured.
+static func passes(luma_diff: float, natural: float) -> bool:
+	if luma_diff <= MAX_LUMA_DIFF:
+		return true
+	return natural >= 0.0 and luma_diff - natural <= MAX_EXCESS_OVER_NATURAL
 
 
 ## The outer hex edges of the map as chains: an Array of loops, each an Array of

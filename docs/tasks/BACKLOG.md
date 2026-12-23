@@ -11,7 +11,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
 | [TASK-279](TASK-279-backlog-archive-done-rows.md) | Tooling: archive done and merged backlog rows in BACKLOG_DONE.md (BACKLOG.md keeps only open tasks; tools read both) | 🔵 done | – |
-| [TASK-300](TASK-300-border-seam-east-close.md) | Map border seam too visible close up on the east edge (11.3 % luminance vs the 10 % limit; south 5 / corner 12 marginal) | 🟣 to playtest | TASK-228 |
+| [TASK-300](TASK-300-border-seam-east-close.md) | Map border seam too visible close up on the east edge (11.3 % luminance vs the 10 % limit; south 5 / corner 12 marginal) | 🔵 done | TASK-228 |
 | [TASK-227](TASK-227-ring-outer-end-camera.md) | No end of the world at wide zoom: far landscape past the ring, camera position clamped over land, dotted outlines beyond the ring removed | 🟣 to playtest | TASK-204 |
 | [TASK-226b](TASK-226b-water-view-past-map-edge.md) | Water past the map edge (2/2, view): off-map river and lake surfaces and banks over the ring, seamless at the border | 🟣 to playtest | TASK-226a |
 | [TASK-270](TASK-270-town-road-ribbon-cuts.md) | Town road cuts – no ribbons for footways and service roads in built-up areas, bridges only from data | 💡 idea | – (soft: TASK-198) |

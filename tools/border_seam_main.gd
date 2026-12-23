@@ -2,7 +2,8 @@ extends SceneTree
 ## tools/border_seam.sh: measures the border seam of each PNG given after "--" from its
 ## `<name>.border.json` (written by tools/screenshot.gd with SCREENSHOT_BORDER=1). Prints one line
 ## per shot and the worst window. Exit 0 = every measured shot passes, 1 = a shot fails the
-## TASK-204 criterion (strip luminance differs more than 10 %), 2 = bad arguments / unreadable file.
+## gate (strip luminance differs more than 10 % and more than 6 % over the landscape's natural
+## contrast, TASK-300), 2 = bad arguments / unreadable file.
 
 const BorderSeam := preload("res://tools/border_seam.gd")
 
@@ -29,8 +30,10 @@ func _initialize() -> void:
 		var loops := _loops(data as Dictionary)
 		var result := BorderSeam.measure(image, loops)
 		_overlay(image, loops, path.get_basename() + ".overlay.png")
-		print("%s: %s" % [path.get_file(), describe(result)])
 		var natural := _natural_contrast(image, loops)
+		if bool(result["measured"]):
+			result["pass"] = BorderSeam.passes(float(result["luma_diff"]), natural)
+		print("%s: %s" % [path.get_file(), describe(result)])
 		if natural >= 0.0:
 			print(
 				(
@@ -58,7 +61,7 @@ static func _loops(data: Dictionary) -> Array:
 
 ## Median luminance difference when the border polyline is moved 64 / 128 px towards each side:
 ## what plain landscape content (fields, forest patches, shadows) gives with no border there. -1
-## when no shifted border could be measured. Diagnostic only: it does not gate.
+## when no shifted border could be measured. Feeds BorderSeam.passes (TASK-300).
 static func _natural_contrast(image: Image, loops: Array) -> float:
 	var diffs: Array[float] = []
 	for k: float in [-128.0, -64.0, 64.0, 128.0]:

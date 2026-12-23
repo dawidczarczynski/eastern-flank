@@ -84,6 +84,17 @@ func test_nine_percent_passes_eleven_percent_fails() -> void:
 	assert_false(bool(bad["pass"]))
 
 
+func test_a_step_within_the_natural_contrast_passes() -> void:
+	# TASK-300 east 5: 11.3 % next to a landscape that differs 6.2 % on its own.
+	assert_true(BorderSeam.passes(0.113, 0.062))
+	assert_true(BorderSeam.passes(0.09, -1.0))
+
+
+func test_a_step_well_over_the_natural_contrast_fails() -> void:
+	assert_false(BorderSeam.passes(0.18, 0.05))
+	assert_false(BorderSeam.passes(0.113, -1.0))
+
+
 func test_hue_difference_is_measured() -> void:
 	var result := BorderSeam.measure(
 		_image(Color(0.6, 0.3, 0.1), Color(0.1, 0.3, 0.6)), _vertical_border()
