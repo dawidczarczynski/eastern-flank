@@ -32,7 +32,6 @@ const MODEL_UNITS_PER_METRE := 0.078
 const ROCKET_LENGTH_M := EffectSizes.ROCKET_LENGTH_M
 const ROCKET_DIAMETER_M := 0.4
 const NOSE_FRACTION := 0.18
-const GLOW_SIZE := 0.05
 const BODY_COLOR := Color("#c9c5b2")
 const NOSE_COLOR := Color("#3d3f3a")
 const FLAME := Color("#ffb347")
@@ -44,8 +43,8 @@ const LAUNCH_FLASH_TIME := 0.1
 const IMPACT_FLASH_COLOR := Color("#fff0b0")
 const IMPACT_FLASH_TIME := 0.12
 ## Barrage shells (barrel artillery, `shells`): no body at all, just a small glowing tracer for the
-## whole flight.
-const SHELL_GLOW_SIZE := 0.04
+## whole flight. The dev tunable's default: EffectSizes.SHELL_GLOW_M, 1.5 m at 144.34 m per unit.
+const SHELL_GLOW_SIZE := 0.0104
 ## Pod recoil per launch (elevation offset, rad) and the time it eases back.
 const JOLT := 0.012
 const JOLT_TIME := 0.12
@@ -281,7 +280,7 @@ func _build_meshes() -> void:
 		glow.mesh = glow_mesh
 		glow.material_override = flame_material
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var glow_size := DevTunables.get_value(DevTunables.TRACER_SIZE) if shells else GLOW_SIZE
+		var glow_size := _glow_size()
 		glow.scale = Vector3.ONE * glow_size
 		glow.position = Vector3(0.0, 0.0, length / 2.0 + glow_size * 0.3)
 		glow.visible = false
@@ -304,6 +303,13 @@ func _build_meshes() -> void:
 		impact_flash.position = _landings[i]
 		add_child(impact_flash)
 		_impact_flashes.append(impact_flash)
+
+
+## Real diameter of the glow in world units: a shell's tracer or a burning rocket motor.
+func _glow_size() -> float:
+	if shells:
+		return DevTunables.get_value(DevTunables.TRACER_SIZE)
+	return EffectSizes.units(EffectSizes.ROCKET_GLOW_M)
 
 
 static func _part(mesh: Mesh, material: Material, at: Vector3) -> MeshInstance3D:
@@ -364,6 +370,7 @@ func update(t: float) -> void:
 		_glows[i].visible = flying and (shells or s < SalvoTiming.MOTOR_BURN)
 		if flying:
 			_pose_rocket(i, s)
+			_scale_glow(i)
 		if forward and launch <= t and launch + flight > t0:
 			var to := rocket_position(i, t)
 			effects.on_flight(i, _last_positions[i], to, minf(s, 1.0), s < SalvoTiming.MOTOR_BURN)
@@ -375,6 +382,19 @@ func update(t: float) -> void:
 		rocket_impacted.emit(i, _landings[i])
 	_apply_jolt(t)
 	_apply_recoil(t)
+
+
+## Keeps rocket `index`'s glow at least GLOW_MIN_PIXELS across for the current camera.
+func _scale_glow(index: int) -> void:
+	if not is_inside_tree() or not _glows[index].visible:
+		return
+	var size := EffectSizes.pixel_floor_for(
+		get_viewport().get_camera_3d(),
+		_rockets[index].position,
+		_glow_size(),
+		EffectSizes.GLOW_MIN_PIXELS
+	)
+	_glows[index].scale = Vector3.ONE * size
 
 
 func _pose_rocket(index: int, s: float) -> void:

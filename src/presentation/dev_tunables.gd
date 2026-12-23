@@ -48,7 +48,8 @@ const SPECS := {
 	{"label": "Shell flight base", "def": 0.4, "min": 0.2, "max": 4.0, "step": 0.05},
 	&"barrage_flight_per_unit":
 	{"label": "Shell flight / distance", "def": 0.04, "min": 0.0, "max": 0.5, "step": 0.01},
-	&"tracer_size": {"label": "Tracer size", "def": 0.04, "min": 0.01, "max": 1.0, "step": 0.01},
+	&"tracer_size":
+	{"label": "Tracer size", "def": 0.0104, "min": 0.002, "max": 0.2, "step": 0.0004},
 	&"landing_radius":
 	{"label": "Landing disc radius", "def": 0.45, "min": 0.0, "max": 2.0, "step": 0.05},
 	&"salvo_count": {"label": "Rocket count", "def": 6.0, "min": 1.0, "max": 12.0, "step": 1.0},

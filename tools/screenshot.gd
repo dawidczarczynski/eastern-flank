@@ -364,10 +364,11 @@ func _capture() -> void:
 			if not await _apply_view_shot(state, argument):
 				return
 			suffix = "%s_%s" % [state, argument]
-		elif state == "at":
-			if not await _apply_at_shot(argument):
+		elif state == "at" or state == "salvo":
+			var apply := _apply_at_shot if state == "at" else _apply_salvo_shot
+			if not await apply.call(argument):
 				return
-			suffix = "at_%s" % argument.replace(";", "_")
+			suffix = "%s_%s" % [state, argument.replace(";", "_")]
 		elif state == "zoom":
 			if not await _zoom_shot(argument, base):
 				return
@@ -430,6 +431,23 @@ func _apply_at_shot(argument: String) -> bool:
 		"debug_focus_point", focus["target"], deg_to_rad(float(focus["yaw_degrees"])), distance
 	)
 	for _i in VIEW_SETTLE_FRAMES:
+		await process_frame
+	return true
+
+
+## salvo:<attacker id>-<target id>-<frames>[;<x>;<z>;<yaw degrees>;<distance>] (TASK-302): moves the
+## camera like at: (when given), then plays that attack view-only (debug_salvo) and captures it that
+## many frames later – the short effects of an infantry attack. False on a malformed argument.
+func _apply_salvo_shot(argument: String) -> bool:
+	var parts := argument.split(";")
+	var numbers := parts[0].split("-")
+	if numbers.size() != 3 or (parts.size() != 1 and parts.size() != 5):
+		_fail("SCREENSHOT_SHOTS salvo:%s (see the header)" % argument, 2)
+		return false
+	if parts.size() == 5 and not await _apply_at_shot(";".join(parts.slice(1))):
+		return false
+	_battle.call("debug_salvo", numbers[0].to_int(), numbers[1].to_int())
+	for _i in maxi(numbers[2].to_int(), 1):
 		await process_frame
 	return true
 
@@ -794,6 +812,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_SHOTS=view:overview,view:mid,view:shore,view:in_forest,pan:mid.
 ## zoom:<x>;<z>;<yaw>;<from>;<to>;<frames>;<captures> (TASK-245, <out>_zoom_<k>.png) zooms
 ## from one camera distance to another over that many frames and captures mid-move (_zoom_shot).
+## salvo:<attacker id>-<target id>-<frames>[;<x>;<z>;<yaw>;<distance>] (TASK-302) plays an attack
+## (like SCREENSHOT_SALVO, also an infantry squad's) and captures it that many frames later.
 ## SCREENSHOT_HIDE=<name prefix>,... hides those 3D nodes before every capture (which layer draws
 ## what, e.g. ForestShell, ForestImpostors_, ForestFull_, Trees, ShrubsNear_, ShrubImpostors_).
 ## at:<x>;<z>;<yaw degrees>;<distance> (TASK-234, <out>_at_<x>_<z>_<yaw>_<distance>.png) points the

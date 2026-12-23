@@ -88,6 +88,8 @@ static func billow_texture() -> ImageTexture:
 ## `config`: amount, lifetime (s), drag (1/s, towards the drift), rise (drift up, u/s), wind
 ## (Vector3 drift), size_start / size_end (world units), grow (ease-out exponent), ramp (flat
 ## [offset, Color, ...] over the puff's life, multiplies its tint); optional gravity, fire (bool),
+## soft (world units over which a puff fades into the ground), min_pixels (pixel floor of a grown
+## puff, EffectSizes),
 ## look (a name: emitters of the same look share one draw mesh) and, for puffs the node emits
 ## itself, direction (emitter space), spread (deg), speed / size / life (Vector2 ranges; size
 ## and life multiply size_* and lifetime), jitter (world units), tint (Color, alpha = opacity).
@@ -112,6 +114,12 @@ static func puff_emitter(config: Dictionary) -> GPUParticles3D:
 	material.shader = FIRE_SHADER if config.get("fire", false) else SMOKE_SHADER
 	material.set_shader_parameter("puff_texture", billow_texture())
 	material.set_shader_parameter("ramp", color_ramp(config["ramp"]))
+	if config.has("soft"):
+		material.set_shader_parameter("soft_distance", config["soft"])
+	if config.has("min_pixels"):
+		material.set_shader_parameter("min_pixels", config["min_pixels"])
+		material.set_shader_parameter("floor_size", config["size_end"])
+		material.set_shader_parameter("max_growth", EffectSizes.MAX_GROWTH)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.material = material

@@ -14,6 +14,9 @@ extends Node3D
 ## reused ribbons. The per-volley nodes (flame cones, two OmniLight3D) are children of the
 ## RocketVolley and are freed with it. Purely visual: own RNG, never GameState.rng.
 ##
+## Sizes, speeds and gravity are real (TASK-302): metres from EffectSizes and m/s here, turned into
+## world units when used; from afar the puffs keep a pixel floor (puff_billboard.gdshaderinc).
+##
 ## Usage: the battle creates one pool when `quality["particles"]` (SalvoFxPool.create) and
 ## assigns `SalvoFxPool.effects(pool, quality)` to each volley's `effects`.
 
@@ -39,21 +42,31 @@ const TRAIL_SPACING := 0.07
 const COLUMN_LINGER := 4.0
 const MAX_COLUMNS := 2
 const COLUMN_FEED_RATE := 5.0
-const COLUMN_SPREAD := 0.3
+const COLUMN_SPREAD_M := 6.0
 
-## Motor fire at launch: full length (world units) shortly after the launch, gone after
-## PLUME_TIME seconds – the motor's flame is only shown while the rocket leaves the tube.
-const PLUME_LENGTH := 1.0
-const PLUME_WIDTH := 0.11
+## Impact speeds, m/s: how fast the fireball's and the smoke's puffs fly apart (the drag stops them
+## after speed / drag metres) and rise, the thrown dirt, the dust rolling out along the ground.
+const FIREBALL_SPREAD_MPS := 10.0
+const FIREBALL_UP_MPS := Vector2(8.0, 24.0)
+const SMOKE_SPREAD_MPS := 7.0
+const SMOKE_UP_MPS := Vector2(10.0, 22.0)
+const DEBRIS_SPEED_MPS := Vector2(14.0, 26.0)
+const DUST_RING_MPS := Vector2(20.0, 34.0)
+## Size multipliers of the impact smoke's puffs.
+const SMOKE_SCALE := Vector2(1.0, 1.4)
+const GRAVITY_MPS2 := 9.81
+
+## Motor fire at launch: full length (EffectSizes.PLUME_LENGTH_M) shortly after the launch, gone
+## after PLUME_TIME seconds – the motor's flame is only shown while the rocket leaves the tube.
 const PLUME_TIME := 0.32
 const LAUNCH_LIGHT := Color("#ffb060")
-const LAUNCH_LIGHT_ENERGY := 4.0
+const LAUNCH_LIGHT_ENERGY := 0.4
 const LAUNCH_LIGHT_TIME := 0.25
-const LAUNCH_LIGHT_RANGE := 2.5
 const IMPACT_LIGHT := Color("#ffa050")
-const IMPACT_LIGHT_ENERGY := 8.0
+const IMPACT_LIGHT_ENERGY := 1.0
 const IMPACT_LIGHT_TIME := 0.25
-const IMPACT_LIGHT_RANGE := 3.0
+## Height of the impact light over the ground.
+const IMPACT_LIGHT_HEIGHT_M := 8.0
 const SPRAY := Color("#e8eef0")
 const BACKBLAST_SMOKE_COLOR := Color("#b3aea4")
 const IMPACT_SMOKE_COLOR := Color("#45413c")
@@ -96,7 +109,9 @@ func _init(bounds := Rect2(-60.0, -60.0, 120.0, 120.0)) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = SEED
 	var dir := Wind.DIRECTION.normalized()
-	_wind = Vector3(dir.x, 0.0, dir.y) * Wind.STRENGTH * 0.25
+	_wind = (
+		Vector3(dir.x, 0.0, dir.y) * Wind.STRENGTH * EffectSizes.units(EffectSizes.SMOKE_WIND_MPS)
+	)
 	var aabb := AABB(
 		Vector3(bounds.position.x - 4.0, -4.0, bounds.position.y - 4.0),
 		Vector3(bounds.size.x + 8.0, 14.0, bounds.size.y + 8.0)
@@ -265,6 +280,11 @@ static func trail_points(from: Vector3, to: Vector3, spacing: float, carry: floa
 	return {"points": points, "carry": length - last}
 
 
+## Full length of the motor fire in world units.
+static func plume_length() -> float:
+	return EffectSizes.units(EffectSizes.PLUME_LENGTH_M)
+
+
 ## Motor fire length (world units) and brightness `age` seconds after the launch: it flares up
 ## within a few hundredths of a second and is gone at PLUME_TIME. {"length", "intensity"}.
 static func plume_at(age: float) -> Dictionary:
@@ -272,7 +292,7 @@ static func plume_at(age: float) -> Dictionary:
 		return {"length": 0.0, "intensity": 0.0}
 	var left := 1.0 - age / PLUME_TIME
 	return {
-		"length": PLUME_LENGTH * smoothstep(0.0, 0.03, age) * pow(left, 0.6),
+		"length": plume_length() * smoothstep(0.0, 0.03, age) * pow(left, 0.6),
 		"intensity": pow(left, 1.2),
 	}
 
@@ -382,82 +402,100 @@ func _range(low: float, high: float) -> float:
 
 
 ## Launch: a flash of fire at the tube's rear, smoke billowing out behind it and dust blown off the
-## ground under it (`dust` alpha 0 = none, e.g. water).
-func emit_backblast(rear: Vector3, tube_dir: Vector3, ground_y: float, dust: Color) -> void:
+## ground under it (`dust` alpha 0 = none, e.g. water). `scale_by` = its size against an artillery
+## rocket's (EffectSizes.AT_IMPACT_SCALE for a shoulder-fired one).
+func emit_backblast(
+	rear: Vector3, tube_dir: Vector3, ground_y: float, dust: Color, scale_by := 1.0
+) -> void:
 	var back := backblast_dir(tube_dir)
+	var m := EffectSizes.units(scale_by)  # one metre of the effect
 	for i in BACKBLAST_FIRE:
-		var velocity := _cone(back, 20.0) * _range(1.5, 2.5)
-		var size := _range(0.9, 1.2)
-		_emit(&"fire", rear + _jitter(0.03), velocity, Color.WHITE, size, _range(0.35, 0.5))
+		var velocity := _cone(back, 20.0) * _range(20.0, 35.0) * m
+		var size := _range(0.35, 0.5) * scale_by
+		_emit(&"fire", rear + _jitter(0.5) * m, velocity, Color.WHITE, size, _range(0.35, 0.5))
 	for i in BACKBLAST_SMOKE:
-		var velocity := _cone(back, 35.0) * _range(1.2, 3.0)
+		var velocity := _cone(back, 35.0) * _range(20.0, 55.0) * m
 		var tint := Color(BACKBLAST_SMOKE_COLOR, _range(0.5, 0.7))
-		_emit(&"blast", rear + _jitter(0.06), velocity, tint, _range(0.8, 1.3), _range(0.65, 1.0))
+		var size := _range(0.8, 1.3) * scale_by
+		_emit(&"blast", rear + _jitter(1.0) * m, velocity, tint, size, _range(0.65, 1.0))
 	if dust.a <= 0.0:
 		return
 	var flat := Vector3(back.x, 0.0, back.z).normalized()
 	if flat == Vector3.ZERO:
 		flat = Vector3.FORWARD
-	var ground := Vector3(rear.x, ground_y + 0.08, rear.z) + flat * 0.2
+	var ground := Vector3(rear.x, ground_y + m, rear.z) + flat * 3.0 * m
 	for i in BACKBLAST_DUST:
 		var spread := flat.rotated(Vector3.UP, _range(-1.0, 1.0))
-		var velocity := spread * _range(1.2, 2.4) + Vector3.UP * _range(0.1, 0.3)
+		var velocity := (spread * _range(18.0, 36.0) + Vector3.UP * _range(1.0, 3.0)) * m
 		var tint := Color(dust, _range(0.45, 0.6))
-		var at := ground + _jitter(0.08) * Vector3(1, 0, 1)
-		_emit(&"dust", at, velocity, tint, _range(0.8, 1.2), _range(0.6, 1.0))
+		var at := ground + _jitter(1.5) * Vector3(1, 0, 1) * m
+		_emit(&"dust", at, velocity, tint, _range(0.8, 1.2) * scale_by, _range(0.6, 1.0))
 
 
 ## Impact at `point`: a fireball, dark smoke, dust thrown up and rolling out along the ground
-## (`dust`: its colour, alpha 0 = none).
-func emit_impact(point: Vector3, dust: Color) -> void:
+## (`dust`: its colour, alpha 0 = none). `scale_by` as in emit_backblast().
+func emit_impact(point: Vector3, dust: Color, scale_by := 1.0) -> void:
+	var m := EffectSizes.units(scale_by)  # one metre of the effect
 	for i in DevTunables.get_int(DevTunables.FIREBALL):
-		var velocity := Vector3(_range(-0.8, 0.8), _range(0.6, 1.6), _range(-0.8, 0.8))
-		var at := point + Vector3(0, 0.12, 0) + _jitter(0.06)
-		_emit(&"fire", at, velocity, Color.WHITE, _range(0.8, 1.2), _range(0.6, 1.0))
+		var velocity := _burst(FIREBALL_SPREAD_MPS, FIREBALL_UP_MPS) * m
+		var at := point + (Vector3(0, 4.0, 0) + _jitter(2.0)) * m
+		var size := _range(0.8, 1.2) * scale_by
+		_emit(&"fire", at, velocity, Color.WHITE, size, _range(0.6, 1.0))
 	for i in DevTunables.get_int(DevTunables.SMOKE):
-		var velocity := Vector3(_range(-0.4, 0.4), _range(0.8, 1.4), _range(-0.4, 0.4))
+		var velocity := _burst(SMOKE_SPREAD_MPS, SMOKE_UP_MPS) * m
 		var tint := Color(IMPACT_SMOKE_COLOR, _range(0.7, 0.9))
-		var at := point + Vector3(0, 0.15, 0) + _jitter(0.08)
-		_emit(&"smoke", at, velocity, tint, _range(1.0, 1.4), _range(0.55, 0.9))
+		var at := point + (Vector3(0, 5.0, 0) + _jitter(2.0)) * m
+		var size := _range(SMOKE_SCALE.x, SMOKE_SCALE.y) * scale_by
+		_emit(&"smoke", at, velocity, tint, size, _range(0.55, 0.9))
 	if dust.a <= 0.0:
 		return
 	for i in DevTunables.get_int(DevTunables.DEBRIS):
-		var velocity := _cone(Vector3.UP, 35.0) * _range(2.5, 4.0)
+		var velocity := _cone(Vector3.UP, 35.0) * _range(DEBRIS_SPEED_MPS.x, DEBRIS_SPEED_MPS.y) * m
 		var tint := Color(dust.darkened(0.25), _range(0.85, 1.0))
-		_emit(&"debris", point + _jitter(0.05), velocity, tint, _range(0.8, 1.2), _range(0.6, 1.0))
+		var at := point + (Vector3(0, 1.0, 0) + _jitter(1.0)) * m
+		_emit(&"debris", at, velocity, tint, _range(0.8, 1.2) * scale_by, _range(0.6, 1.0))
 	var ring := DevTunables.get_int(DevTunables.DUST_RING)
 	for i in ring:
 		var around := (float(i) + _rng.randf()) / ring * TAU
-		var velocity := Vector3(cos(around), 0.05, sin(around)) * _range(1.8, 2.8)
+		var speed := _range(DUST_RING_MPS.x, DUST_RING_MPS.y)
+		var velocity := Vector3(cos(around), 0.05, sin(around)) * speed * m
 		var tint := Color(dust.lightened(0.1), _range(0.6, 0.75))
-		var at := point + Vector3(0, 0.08, 0)
-		_emit(&"dust", at, velocity, tint, _range(0.9, 1.2), _range(0.6, 1.0))
+		var at := point + Vector3(0, 1.5, 0) * m
+		_emit(&"dust", at, velocity, tint, _range(0.9, 1.2) * scale_by, _range(0.6, 1.0))
+
+
+## Random velocity (m/s) up to `spread` along x and z, `up` (min, max) upwards.
+func _burst(spread: float, up: Vector2) -> Vector3:
+	return Vector3(_range(-spread, spread), _range(up.x, up.y), _range(-spread, spread))
 
 
 ## `count` large dark puffs of a smoke column at `position`.
 func emit_column(position: Vector3, count: int) -> void:
+	var m := EffectSizes.units(1.0)
 	for i in count:
-		var velocity := Vector3(_range(-0.1, 0.1), _range(0.5, 0.8), _range(-0.1, 0.1)) + _wind
-		var spread := Vector3(_range(-1, 1), 0.0, _range(-1, 1)) * COLUMN_SPREAD
+		var velocity := _burst(1.5, Vector2(8.0, 12.0)) * m + _wind
+		var spread := Vector3(_range(-1, 1), 0.0, _range(-1, 1)) * COLUMN_SPREAD_M
 		var tint := Color(COLUMN_COLOR, _range(0.55, 0.75))
-		var at := position + Vector3(0, 0.3, 0) + spread
+		var at := position + (Vector3(0, 6.0, 0) + spread) * m
 		_emit(&"smoke", at, velocity, tint, _range(1.2, 1.6), _range(0.8, 1.0))
 
 
 # --- layers ------------------------------------------------------------------------------
 
 
-## Physics, size and colour over life per layer. Ramps multiply the emitted tint.
-func _layer_config(layer: StringName) -> Dictionary:
+## Physics (world units), size and colour over life per layer. Ramps multiply the emitted tint.
+static func layer_config(layer: StringName) -> Dictionary:
 	match layer:
 		&"fire":
 			return {
 				"lifetime": 0.8,
 				"drag": 3.5,
-				"rise": 0.6,
-				"size_start": 0.15,
-				"size_end": 0.7,
+				"rise": EffectSizes.units(6.0),
+				"size_start": EffectSizes.units(EffectSizes.FIRE_START_M),
+				"size_end": EffectSizes.units(EffectSizes.FIRE_END_M),
 				"grow": 2.0,
+				"soft": EffectSizes.units(2.0),
+				"min_pixels": EffectSizes.FLASH_MIN_PIXELS,
 				"fire": true,
 				# White-hot -> orange -> deep red -> nothing (additive).
 				"ramp":
@@ -478,10 +516,12 @@ func _layer_config(layer: StringName) -> Dictionary:
 			return {
 				"lifetime": 7.0,
 				"drag": 1.8,
-				"rise": 0.28,
-				"size_start": 0.18,
-				"size_end": 1.3,
+				"rise": EffectSizes.units(6.0),
+				"size_start": EffectSizes.units(EffectSizes.IMPACT_SMOKE_START_M),
+				"size_end": EffectSizes.units(EffectSizes.IMPACT_SMOKE_END_M),
 				"grow": 2.5,
+				"soft": EffectSizes.units(5.0),
+				"min_pixels": EffectSizes.SMOKE_MIN_PIXELS,
 				# Hidden behind the fire for a moment, then dense, thinning and paling as it spreads.
 				"ramp":
 				[
@@ -499,10 +539,12 @@ func _layer_config(layer: StringName) -> Dictionary:
 			return {
 				"lifetime": 6.5,
 				"drag": 2.0,
-				"rise": 0.1,
-				"size_start": 0.2,
-				"size_end": 1.4,
+				"rise": EffectSizes.units(2.0),
+				"size_start": EffectSizes.units(EffectSizes.BACKBLAST_START_M),
+				"size_end": EffectSizes.units(EffectSizes.BACKBLAST_END_M),
 				"grow": 2.5,
+				"soft": EffectSizes.units(4.0),
+				"min_pixels": EffectSizes.FLASH_MIN_PIXELS,
 				"ramp":
 				[
 					0.0,
@@ -517,13 +559,15 @@ func _layer_config(layer: StringName) -> Dictionary:
 			}
 		&"debris":
 			return {
-				"lifetime": 2.2,
-				"drag": 1.3,
-				"rise": 0.0,
-				"gravity": 5.0,
-				"size_start": 0.06,
-				"size_end": 0.5,
+				"lifetime": 2.8,
+				"drag": 0.6,
+				"rise": EffectSizes.units(0.0),
+				"gravity": EffectSizes.units(GRAVITY_MPS2),
+				"size_start": EffectSizes.units(EffectSizes.DEBRIS_START_M),
+				"size_end": EffectSizes.units(EffectSizes.DEBRIS_END_M),
 				"grow": 1.5,
+				"soft": EffectSizes.units(1.0),
+				"min_pixels": EffectSizes.DEBRIS_MIN_PIXELS,
 				"ramp":
 				[
 					0.0,
@@ -540,10 +584,12 @@ func _layer_config(layer: StringName) -> Dictionary:
 			return {
 				"lifetime": 4.0,
 				"drag": 2.2,
-				"rise": 0.06,
-				"size_start": 0.12,
-				"size_end": 0.8,
+				"rise": EffectSizes.units(1.0),
+				"size_start": EffectSizes.units(EffectSizes.DUST_RING_START_M),
+				"size_end": EffectSizes.units(EffectSizes.DUST_RING_END_M),
 				"grow": 2.5,
+				"soft": EffectSizes.units(2.0),
+				"min_pixels": EffectSizes.FLASH_MIN_PIXELS,
 				"ramp":
 				[
 					0.0,
@@ -560,7 +606,7 @@ func _layer_config(layer: StringName) -> Dictionary:
 
 ## A resting world-space emitter of `layer` that only shows what emit_particle() adds.
 func _make_layer(layer: StringName) -> GPUParticles3D:
-	var config := _layer_config(layer)
+	var config := layer_config(layer)
 	config["amount"] = LAYER_AMOUNTS[layer]
 	config["wind"] = _wind
 	var particles := ParticleFx.puff_emitter(config)
@@ -594,7 +640,8 @@ static func make_plume() -> Node3D:
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Cylinder +Y (the cone's tip) onto +Z; the base sits at the plume origin.
 	flame.rotation.x = PI / 2.0
-	flame.scale = Vector3(PLUME_WIDTH, 1.0, PLUME_WIDTH)
+	var width := EffectSizes.units(EffectSizes.PLUME_WIDTH_M)
+	flame.scale = Vector3(width, 1.0, width)
 	flame.position = Vector3(0.0, 0.0, 0.5)
 	plume.add_child(flame)
 	return plume
@@ -650,13 +697,13 @@ class VolleyFx:
 				SalvoFxPool.LAUNCH_LIGHT,
 				SalvoFxPool.LAUNCH_LIGHT_ENERGY,
 				SalvoFxPool.LAUNCH_LIGHT_TIME,
-				SalvoFxPool.LAUNCH_LIGHT_RANGE
+				EffectSizes.units(EffectSizes.LAUNCH_LIGHT_RANGE_M)
 			)
 			_impact_light = SalvoLight.new().setup(
 				SalvoFxPool.IMPACT_LIGHT,
 				SalvoFxPool.IMPACT_LIGHT_ENERGY,
 				SalvoFxPool.IMPACT_LIGHT_TIME,
-				SalvoFxPool.IMPACT_LIGHT_RANGE
+				EffectSizes.units(EffectSizes.IMPACT_LIGHT_RANGE_M)
 			)
 			_volley.add_child(_launch_light)
 			_volley.add_child(_impact_light)
@@ -707,7 +754,9 @@ class VolleyFx:
 		_pool.emit_impact(point, _target_dust)
 		_pool.emit_column(_target_centre, SalvoFxPool.COLUMN_PER_IMPACT)
 		if _impact_light != null:
-			_impact_light.position = point + Vector3(0, 0.3, 0)
+			_impact_light.position = (
+				point + Vector3.UP * EffectSizes.units(SalvoFxPool.IMPACT_LIGHT_HEIGHT_M)
+			)
 			_impact_light.pulse()
 		_pool.shake_at(point)
 

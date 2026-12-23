@@ -76,7 +76,7 @@ func test_set_value_clamps_and_reset_restores_the_default() -> void:
 	assert_eq(DevTunables.set_value(DevTunables.SALVO_FLIGHT_BASE, 50.0), 4.0)
 	assert_eq(DevTunables.set_value(DevTunables.BARRAGE_ELEV_MIN, -5.0), 0.0)
 	assert_eq(DevTunables.set_value(DevTunables.BARRAGE_ELEV_MAX, 120.0), 85.0)
-	assert_eq(DevTunables.set_value(DevTunables.TRACER_SIZE, 0.0), 0.01)
+	assert_eq(DevTunables.set_value(DevTunables.TRACER_SIZE, 0.0), 0.002)
 	assert_eq(DevTunables.set_value(DevTunables.LANDING_RADIUS, 9.0), 2.0)
 	assert_eq(DevTunables.set_value(DevTunables.FIREBALL, 100.0), 30.0)
 	DevTunables.reset(DevTunables.BARRAGE_COUNT)
