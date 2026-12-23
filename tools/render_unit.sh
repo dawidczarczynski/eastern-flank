@@ -35,7 +35,8 @@
 # "Real: <L>x<W>x<H> m, diff: <L%>/<W%>/<H%>".
 # Exit codes: 0 saved, 1 blank image / script error / failure, 2 no display or invalid arguments
 #             (unknown unit without a model file, unknown faction, view or pose, missing id),
-#             124 timeout (60 s for the whole run), 127 Godot not found.
+#             124 timeout (60 s for the whole run, RENDER_TIME_LIMIT=<s> overrides – a busy machine or
+#             a fresh worktree import can need ~130 s), 127 Godot not found.
 # The Linux Godot path can be overridden with GODOT; GODOT_RENDERING_DRIVER (e.g. opengl3) is passed as --rendering-driver.
 set -uo pipefail
 SECONDS=0
@@ -101,6 +102,7 @@ SECONDS=0 # the time limit starts after the queue
 
 # Importing refreshes the class cache (class_name) – without it new classes are not visible in
 # --script mode. The Linux build does it for both (the cache is shared through the project folder).
+TIME_LIMIT="${RENDER_TIME_LIMIT:-$TIME_LIMIT}"
 timeout "$TIME_LIMIT" "$GODOT" --headless --path . --import >/dev/null 2>&1
 if [[ $? -eq 124 ]]; then
 	echo "ERROR: import timed out" >&2
