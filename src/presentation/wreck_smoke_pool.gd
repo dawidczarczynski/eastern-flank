@@ -90,12 +90,12 @@ func end_warm_up() -> void:
 	_write_billboards()
 
 
-func register(wreck: WreckView) -> void:
+func register(wreck: SmokeSource) -> void:
 	_wrecks[wreck.get_instance_id()] = {"wreck": wreck, "bb": 0.0}
 	_since_select = 1.0e9
 
 
-func unregister(wreck: WreckView) -> void:
+func unregister(wreck: SmokeSource) -> void:
 	var id := wreck.get_instance_id()
 	_wrecks.erase(id)
 	var slot := _slot_wreck.find(id)
@@ -105,7 +105,7 @@ func unregister(wreck: WreckView) -> void:
 
 
 ## The emitter currently lent to `wreck` (emitting or fading), or null.
-func emitter_of(wreck: WreckView) -> GPUParticles3D:
+func emitter_of(wreck: SmokeSource) -> GPUParticles3D:
 	var slot := _slot_wreck.find(wreck.get_instance_id())
 	return _emitters[slot] if slot >= 0 else null
 
@@ -153,8 +153,9 @@ func refresh(delta: float) -> void:
 func _select() -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var candidates: Array[Dictionary] = []
+	var lendable: Array[Dictionary] = []  # the ones that may get an emitter
 	for id: int in _wrecks:
-		var wreck := _wrecks[id]["wreck"] as WreckView
+		var wreck := _wrecks[id]["wreck"] as SmokeSource
 		var point := wreck.smoke_point()
 		var distance := 0.0
 		var in_view := true
@@ -163,8 +164,11 @@ func _select() -> void:
 			in_view = camera.is_position_in_frustum(point)
 		_wrecks[id]["distance"] = distance
 		if wreck.smoke_factor() > 0.0:
-			candidates.append({"id": id, "distance": distance, "in_view": in_view})
-	_picked = FxBudget.pick_nearest(candidates, emitter_count, emitter_range, _slot_wreck)
+			var entry := {"id": id, "distance": distance, "in_view": in_view}
+			candidates.append(entry)
+			if wreck.uses_emitter():
+				lendable.append(entry)
+	_picked = FxBudget.pick_nearest(lendable, emitter_count, emitter_range, _slot_wreck)
 	_columns = FxBudget.pick_nearest(
 		candidates, emitter_count + billboard_max, billboard_range, _columns
 	)
@@ -189,7 +193,7 @@ func _advance(delta: float) -> void:
 		_apply_emitter(slot)
 	for id: int in _wrecks:
 		var entry: Dictionary = _wrecks[id]
-		var wreck := entry["wreck"] as WreckView
+		var wreck := entry["wreck"] as SmokeSource
 		var slot := _slot_wreck.find(id)
 		var share := _slot_share[slot] if slot >= 0 else 0.0
 		var target := (1.0 - share) * wreck.smoke_factor() if _columns.has(id) else 0.0
@@ -215,7 +219,7 @@ func _lendable_slot() -> int:
 func _lend(slot: int, id: int) -> void:
 	_slot_wreck[slot] = id
 	_slot_share[slot] = 0.0
-	_put(_emitters[slot], (_wrecks[id]["wreck"] as WreckView).smoke_point())
+	_put(_emitters[slot], (_wrecks[id]["wreck"] as SmokeSource).smoke_point())
 	_dirty = true
 
 
@@ -235,7 +239,7 @@ func _apply_emitter(slot: int) -> void:
 	if entry == null:
 		_release(slot)
 		return
-	var wreck := entry["wreck"] as WreckView
+	var wreck := entry["wreck"] as SmokeSource
 	_put(emitter, wreck.smoke_point())
 	var rate := wreck.smoke_factor() * _slot_share[slot]
 	emitter.amount_ratio = maxf(rate, 0.01)
@@ -283,10 +287,13 @@ func _write_billboards() -> void:
 		var alpha: float = entry["bb"] * BILLBOARD_ALPHA
 		if alpha <= 0.002 or written >= limit:
 			continue
-		var base := (entry["wreck"] as WreckView).smoke_point()
+		var source := entry["wreck"] as SmokeSource
+		var base := source.smoke_point()
+		var scale := source.smoke_scale()
+		var rise := source.smoke_rise()
 		for puff in BILLBOARD_PUFFS:
-			var size := EffectSizes.units(PUFF_SIZE_M[puff])
-			var at := base + Vector3.UP * EffectSizes.units(PUFF_HEIGHT_M[puff])
+			var size := EffectSizes.units(PUFF_SIZE_M[puff] * scale)
+			var at := base + Vector3.UP * EffectSizes.units(PUFF_HEIGHT_M[puff] * rise)
 			var index := written * BILLBOARD_PUFFS + puff
 			_multimesh.set_instance_transform(
 				index, Transform3D(Basis.from_scale(Vector3.ONE * size), at)

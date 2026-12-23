@@ -107,6 +107,7 @@ var _playing := false  # an event animation is running
 var _burst_speed := 1.0  # fixed from _start_burst() until the queue drains
 var _event_speed := 1.0  # speed of the event playing now (EventQueue.playback_speed)
 
+var _debug_condition := false  # screenshot hook: vehicle-level look on a company-level state
 var _wrecks := WreckField.new()  # burnt-out hulks of destroyed vehicles (TASK-065)
 var _objective_markers := ObjectiveMarkers.new()  # TASK-088 placeholder hex markers
 var _marks := GroundMarksView.new()  # ground decals (TASK-058), fed while animations play
@@ -1054,6 +1055,8 @@ func _create_unit_view(unit: Unit) -> void:
 	view.quality = quality
 	view.light_pool = _wrecks.light_pool()
 	view.motion_pool = _wrecks.motion_pool()
+	if _sim.state.vehicle_level or _debug_condition:
+		view.condition = UnitCondition.new(_wrecks.casualties(), _wrecks.smoke_pool())
 	view.terrain_at = _terrain_at
 	view.setup(
 		unit,
@@ -1974,6 +1977,33 @@ func debug_salvo(attacker_id: int, target_id: int) -> void:
 	var tween := _play_event(queued)
 	if tween != null:
 		tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+
+
+## Screenshot hook (SCREENSHOT_HURT, TASK-293): shows unit `unit_id` at `hp` with the vehicle-level
+## look (squad figures, damaged smoke), view-only: the simulation is untouched. hp 0 = the unit
+## dies through the real death path (a vehicle leaves its wreck, a squad lies down).
+func debug_hurt(unit_id: int, hp: int) -> void:
+	var view: UnitView = _unit_views.get(unit_id)
+	var unit := _sim.state.get_unit(unit_id)
+	if view == null or unit == null:
+		push_error("debug_hurt: no unit %d" % unit_id)
+		return
+	if view.condition == null:  # rebuild the view with the vehicle-level look
+		_debug_condition = true
+		view.queue_free()
+		_create_unit_view(unit)
+		view = _unit_views[unit_id]
+	view.process_mode = Node.PROCESS_MODE_ALWAYS  # the screenshot tool pauses the scene
+	if hp > 0:
+		view.set_shown_hp(hp, unit.definition.element_hp)
+		_wrecks.settle()
+		return
+	if WreckPlan.leaves_wreck(unit.definition):
+		debug_wreck_demo(unit_id)
+		return
+	_unit_views.erase(unit_id)
+	var tween := view.play_death()
+	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 
 
 ## Frame-suite hook (view "first_fight", TASK-239): the first effects of a fight through the real
