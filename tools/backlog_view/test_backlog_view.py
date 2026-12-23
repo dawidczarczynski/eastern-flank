@@ -85,6 +85,19 @@ class BacklogDataTest(unittest.TestCase):
         self.assertEqual(data["tags"], {"extra": "", "mvp": "the first playable loop", "ui": ""})
         self.assertEqual(backlog_data.tag_lines(notes)["mvp"]["ids"], ["TASK-001", "TASK-003", "TASK-999"])
 
+    def test_archived_rows_from_backlog_done_are_shown(self) -> None:
+        (self.dir / "BACKLOG_DONE.md").write_text(
+            "# Done\n\n| ID | Title | Status | Depends on |\n|---|---|---|---|\n| TASK-000 | Archived | 🔵 done | – |\n", encoding="utf-8"
+        )
+        before = backlog_data.version(self.dir)
+        data = backlog_data.load(self.dir)
+        rows = {row["id"]: row for row in data["rows"]}
+        self.assertEqual(rows["TASK-000"]["status"], "done")
+        self.assertEqual(rows["TASK-000"]["title"], "Archived")
+        self.assertEqual(len(data["rows"]), 5)
+        (self.dir / "BACKLOG_DONE.md").write_text((self.dir / "BACKLOG_DONE.md").read_text() + "| TASK-009 | More | 🔵 done | – |\n", encoding="utf-8")
+        self.assertNotEqual(backlog_data.version(self.dir), before)
+
     def test_no_tags_without_tag_lines(self) -> None:
         data = backlog_data.load(self.dir)
         self.assertEqual(data["tags"], {})

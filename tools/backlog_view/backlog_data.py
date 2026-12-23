@@ -1,4 +1,4 @@
-"""Backlog data for the backlog viewer: the BACKLOG.md table as JSON rows plus task file metadata.
+"""Backlog data for the backlog viewer: the BACKLOG.md and BACKLOG_DONE.md tables as JSON rows plus task file metadata.
 
 The table is parsed by tools/backlog.py (one parser for the checker and the viewer).
 """
@@ -231,11 +231,14 @@ def _split_table(text: str) -> tuple:
 def load(tasks_dir: Optional[Path] = None) -> Dict[str, Any]:
     tasks_dir = tasks_dir or TASKS_DIR
     text = (tasks_dir / "BACKLOG.md").read_text(encoding="utf-8")
-    lines = text.splitlines()
+    done_path = tasks_dir / "BACKLOG_DONE.md"
+    done_text = done_path.read_text(encoding="utf-8") if done_path.is_file() else ""
     rows: List[Dict[str, Any]] = []
     explicit_topics: Dict[str, str] = {}
     tag_meta: Dict[str, str] = {}
-    for order, row in enumerate(backlog.parse_rows(text)):
+    parsed = [(row, done_text.splitlines()) for row in backlog.parse_rows(done_text)]
+    parsed += [(row, text.splitlines()) for row in backlog.parse_rows(text)]  # archived rows first
+    for order, (row, lines) in enumerate(parsed):
         cells = [cell.strip() for cell in lines[row["line"]].strip().strip("|").split("|")]
         deps_cell = cells[3]
         hard = row["deps"]
@@ -296,7 +299,7 @@ def load(tasks_dir: Optional[Path] = None) -> Dict[str, Any]:
 
 
 def version(tasks_dir: Optional[Path] = None) -> str:
-    """Changes whenever BACKLOG.md or a task file is added, removed or modified."""
+    """Changes whenever BACKLOG.md, BACKLOG_DONE.md or a task file is added, removed or modified."""
     tasks_dir = tasks_dir or TASKS_DIR
     stats = sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in tasks_dir.glob("*.md"))
     return hashlib.sha1(repr(stats).encode()).hexdigest()[:12]

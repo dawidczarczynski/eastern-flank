@@ -14,7 +14,7 @@ Goal: finish the work with the fewest tokens in context. Apply these rules for t
 
 ## Big docs
 
-`docs/GDD.md` (~120 KB), `docs/ARCHITECTURE.md` and `docs/tasks/BACKLOG.md` are never read whole: `tools/doc.py gdd|architecture ["<heading>"]` prints one section, `tools/backlog.py --ready` lists ready tasks. Pass subagents section headings, not pasted text.
+`docs/GDD.md` (~120 KB), `docs/ARCHITECTURE.md` and `docs/tasks/BACKLOG.md` (open tasks; done / merged rows are in `BACKLOG_DONE.md`) are never read whole: `tools/doc.py gdd|architecture ["<heading>"]` prints one section, `tools/backlog.py --ready` lists ready tasks. Pass subagents section headings, not pasted text.
 
 ## Command output
 
