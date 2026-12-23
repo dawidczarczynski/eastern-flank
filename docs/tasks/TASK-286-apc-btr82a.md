@@ -1,6 +1,6 @@
 # TASK-286: IFV unit: BTR-82A (data, catalog entry, procedural model)
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: data, presentation (model), docs (unit catalog)
 - **Depends on**: TASK-283 (soft: TASK-284 – class `ifv` first)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Single-unit stats, TO&E), "Stat derivation rules" → "Single-unit rules" (IFV derivation)
@@ -17,7 +17,7 @@ The Russian motor rifle squads get their BTR-82A as a separate battle unit.
 - [x] Catalog entry `btr_82a` (8×8, 16.0 t, 30 mm 2A72, no ATGM, 7.58 m, crew 3 + 7).
 - [x] `data/units/btr_82a.tres`: class `ifv`, wheeled, element HP 2, move 4, attack 5, defense 2, 1500 / 3000 m, shots 2, `move_minus_1`, footprint 5 m; short name `BTR`.
 - [x] Russian motor rifle TO&E pairs each squad with a BTR-82A (+ command BTR at k = 1); expansion test: default battle Russia 24 motor rifle units = 12 squads + 12 BTR-82A.
-- [ ] Procedural model `src/presentation/models/btr_82a.gd` via `/model-unit`; contract test passes (≤ 8 draws, `wheels`).
+- [x] Procedural model `src/presentation/models/btr_82a.gd` via `/model-unit`; contract test passes (≤ 8 draws, `wheels`).
 - [x] Losses back of an expanded motor-rifle company counts the APCs (end-to-end test with real APCs data matches the GDD worked examples, "Losses back"; until now TASK-281 counts only the fielded squads).
 
 ## Playtest (for the human)
@@ -59,3 +59,10 @@ None while behind the flag (TASK-296: BTR-82A stats).
   wheel arches open. Barrel measured on `side_1.jpg`: 2.72 m ahead of the trunnions, thickness rounded
   up. `gun_recoil` has its own `Turret/Gun/Barrel` pivot.
 - Not modelled: snorkels, mirrors, antenna, tow ropes, side stowage boxes.
+
+### Verification (2026-12-23)
+
+- `tools/check.sh --full`: 4676 tests, 12 failed, all wall-clock budgets listed in `tests/timing_tests.txt` (other agents were loading the machine). None concerns the BTR-82A.
+- Frame suite, flag off: `--compare` exit 0, all views within +0.34 ms, draws unchanged. An earlier run under load exited 3 on every Suwałki view with the same draws; it was repeated on a quieter machine.
+- Frame suite, flag on (60 units, not recorded): every view under 16.6 ms; first_fight 13.46 ms / 1113 draws, stress 16.11 ms / 1297 draws. Stress varies by about 0.6 ms between runs (TASK-284 measured 16.72), so its margin is not safe (TASK-294).
+- Seen in a flag-on battle render: the BTR-82A stands in the field with the IFV symbol and the label BTR; Russia has 29 units. Movement, firing and recoil were not seen in the game.
