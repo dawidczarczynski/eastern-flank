@@ -113,6 +113,11 @@ func may_have_ring() -> bool:
 	return _ring != null or _ring_source.is_valid()
 
 
+## Whether `ring()` is already made (asking it then reads no layer; TASK-226b).
+func ring_made() -> bool:
+	return not _ring_source.is_valid()
+
+
 ## The real roads of the map (RoadGeometry, metres in this grid's world frame), null without. A
 ## source set by `set_roads_source` is called once, on the first ask.
 func roads() -> RoadGeometry:

@@ -110,7 +110,8 @@ func test_no_raised_step_at_the_border() -> void:
 
 
 ## Within 2 units of the playable mesh the ring is the real DEM (the theatre layer's metres on
-## the map's relief scale), never the border height repeated.
+## the map's relief scale), never the border height repeated. Points where the off-map water
+## shapes the ground (TASK-226b: a lake bed or a river bank within a ring mesh cell) are skipped.
 func test_ring_follows_the_real_dem() -> void:
 	var vertical := WaterTerrain.vertical_of(_grid, MapScale.metres_per_unit)
 	var lattice := _view._lattice.rect()
@@ -121,12 +122,34 @@ func test_ring_follows_the_real_dem() -> void:
 		points.append(Vector2(lattice.end.x + 1.5, lerpf(lattice.position.y, lattice.end.y, t)))
 		points.append(Vector2(lerpf(outer.position.x, outer.end.x, t), outer.position.y + 6.0))
 	var worst := 0.0
+	var shaped := 0
 	for p in points:
 		var metres := _view.theatre.metres_at(p.x, p.y)
 		assert_false(is_nan(metres), "DEM at %s" % p)
+		if _water_shapes(p):
+			shaped += 1
+			continue
 		var dem := metres * vertical.x + vertical.y
 		worst = maxf(worst, absf(_view._backdrop.mesh_height_at(p.x, p.y) - dem))
+	assert_true(shaped <= points.size() / 4, "%d of %d points on water" % [shaped, points.size()])
 	assert_true(worst <= 0.1, "ring vs DEM: worst %.3f" % worst)
+
+
+## Whether the water shapes the ground within a ring mesh cell of world point `p`.
+func _water_shapes(p: Vector2) -> bool:
+	var water := _surface().water
+	var cell := _view._backdrop.step()
+	for d: Vector2 in [
+		Vector2.ZERO,
+		Vector2(cell.x, 0.0),
+		Vector2(-cell.x, 0.0),
+		Vector2(0.0, cell.y),
+		Vector2(0.0, -cell.y)
+	]:
+		var m := (p + d) * water.metres_per_unit
+		if absf(water.height_m(m) - water.base_m(m)) > 0.01:
+			return true
+	return false
 
 
 ## The height along the border hexes' edges follows the triangulated DEM (no hex plateaus).

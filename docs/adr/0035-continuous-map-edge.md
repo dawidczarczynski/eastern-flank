@@ -25,3 +25,12 @@ Under the `true` preset the end of the playable map showed: the border tiles sto
 - (−) The stand mask over the whole ring is larger (Suwałki: 2976 × 2464 L8, 7.3 MB instead of 2080 × 1568).
 - (−) Real water does not continue past the map: off-map lakes are flat ground at their DEM level with the satellite's water colour, rivers end at the border (WaterTerrain covers the map only; follow-up).
 - (−) Two DEM sources meet at the border (the map's 250 m tile means from GLO-30, the layer's from GLO-90): on Suwałki mean 0.4 m, RMS 3.8 m, worst 27 m (a lake) apart; the blend inside the border tiles hides it.
+
+## Addendum: water past the map edge (TASK-226b, 2026-12-23)
+
+- At HIGH (`GraphicsQuality` feature `ring_water`) on a map with a `MapRing` (TASK-226a) the battle's `WaterTerrain` is built over the map and its ring (`WaterTerrain.for_ring`, on a worker; the ring is made first on the main thread because it reads the theatre layer), and `RingSurface.use_ring_water` makes that water's terrain the ground on and off the map wherever its heightfield has the real DEM. The border blend of decision 1 is no longer needed there: one surface, carved by the off-map rivers and lakes, so off-map water neither floats nor sinks; the DEM field stays beyond the heightfield (outside the drawn ring).
+- `RingSurface.corners` and `TheatreMargin.metres_at` delegate to `MapRing` (one triangulation, one sum), and `RingSurface.of_map` reads the ring's tile heights, so the drawn ring and the water read one DEM by construction (bit-identical to the old theatre read).
+- Off-map lakes are water surfaces (`WaterSurfaces` lakes) over a carved bed; rivers that cross the border are stamped into the water field past it. The water field covers only the drawn map and ring (not the whole area the ring's water is shaped over); its lakes and mouths are stamped on workers.
+- Reeds, lilies and the riparian belt stay on the map's lakes (`ShoreField` clipped to the map's hexes plus `Scenario.WATER_MARGIN_M`).
+- LOW and maps without a theatre layer keep the map's own water (`for_grid`) and the border blend.
+- This replaces the consequence "Real water does not continue past the map". On Suwałki rivers still stop ~2 km past the map: the import trims reaches 2 km out (`TRIM_MARGIN_M`); a re-import with ≥ 3.1 km fixes it.

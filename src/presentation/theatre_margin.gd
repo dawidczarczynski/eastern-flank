@@ -19,8 +19,9 @@ var shift := Vector2.ZERO
 ## Whether `land_cover` / `colour` continue the map's rasters (an imported map; a tactical cut has
 ## its margin from its own layer already).
 var continues_rasters := true
-## The cut as a HexGrid (cut-local axial tiles, real metres), made on first use by `metres_at`.
-var _cut: HexGrid
+## The DEM of the cut (MapRing.over_cut), made on first use by `metres_at` (TASK-226b: the drawn
+## ring and the water read one MapRing sum).
+var _dem: MapRing
 
 
 ## The margin of `map` (an imported map) `margin` world units wide on every side, or null when no
@@ -195,17 +196,9 @@ static func feather_mask(size: Vector2i, feather: int) -> Image:
 
 
 ## Real height (metres) at map world (x, z) from the layer's DEM: the tile means interpolated
-## linearly between the three tile centres around the point (RingSurface.corners), NAN off the cut.
+## linearly between the three tile centres around the point (MapRing.metres_at, the same sum the
+## water's ring reads), NAN off the cut.
 func metres_at(x: float, z: float) -> float:
-	if _cut == null:
-		_cut = layer.region_grid(region)
-		if _cut == null:
-			_cut = HexGrid.new()
-	var corners := RingSurface.corners(x - shift.x, z - shift.y)
-	var total := 0.0
-	for k in 3:
-		var c: Vector2i = corners[k]
-		if not _cut.has_elevation_m(c):
-			return NAN
-		total += _cut.elevation_m(c) * float(corners[k + 3])
-	return total
+	if _dem == null:
+		_dem = MapRing.over_cut(layer, region, shift)
+	return _dem.metres_at(x, z)

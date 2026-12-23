@@ -43,6 +43,10 @@ var tree_lines: TreeLines
 var chunks := ChunkManager.new()
 ## The last camera position (INF: none yet).
 var camera_position := Vector3.INF
+## The lakes whose reeds and lilies the shore field holds (metres, ShoreField.build's clip; set
+## before `prepare`): empty, every lake of the water; MapView sets the map's hexes when the water
+## also holds the ring's lakes (TASK-226b: reeds off the map are out of scope).
+var shore_clip_m := Rect2()
 ## The damage field the layers read (set_damage).
 var damage: DamageField
 ## The camera height above the ground under it (set_camera).
@@ -204,11 +208,15 @@ func prepare(
 		"Forest shell",
 		false
 	)
+	var clip := shore_clip_m
 	_shore = WorkerJob.start(
-		func() -> ShoreField: return ShoreField.build(water, cover) if water != null else null,
+		func() -> ShoreField:
+			return (
+				ShoreField.build(water, cover, ShoreField.TEXEL_M, clip) if water != null else null
+			),
 		true,
 		"Lake shores",
-		false
+		true
 	)
 
 

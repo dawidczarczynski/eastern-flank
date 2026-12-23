@@ -146,6 +146,11 @@ func _ready() -> void:
 	# The battle's map gives the real-world scale (144.34 m / unit for Suwalki and generated maps)
 	# before anything is sized from it (TASK-138).
 	MapScale.apply_map_id(setup.map_id if setup != null else &"")
+	# TASK-226b: the water terrain (over the map's ring at HIGH) is shaped on a worker from here on,
+	# while the loading screen, the HUD and the cover are made; MapView.build takes it over.
+	LoadTimeline.stage("water_start")
+	_map_view.start_water(state.grid)
+	LoadTimeline.done("water_start")
 	# The loading screen must actually be presented before the heavy build below blocks the loop:
 	# process_frame fires before the first draw, so wait for a frame to finish drawing.
 	LoadTimeline.stage("loading_screen")
@@ -349,7 +354,12 @@ func _load_cover(state: GameState) -> void:
 	# map build shapes the water; nothing else reads the layer until MapView.build joins it.
 	LoadTimeline.stage("colour")
 	_map_view.satellite_job = BattleCover.colour_job(
-		setup, scenario_name, MAP_SEED, state.grid, _map_view.threads
+		setup,
+		scenario_name,
+		MAP_SEED,
+		state.grid,
+		_map_view.threads,
+		MapView.ring_water_on(_map_view.quality)
 	)
 	LoadTimeline.done("colour")
 	LoadTimeline.done("cover")

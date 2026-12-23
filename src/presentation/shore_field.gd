@@ -85,8 +85,12 @@ var _level := PackedFloat32Array()
 
 
 ## The field of the lakes of `terrain` over their bounds (a field of size 1 x 1 without lakes).
-## `cover` (optional) clears the texels of built-up land. Pure; worker-safe.
-static func build(terrain: WaterTerrain, cover: LandCover = null, texel := TEXEL_M) -> ShoreField:
+## `cover` (optional) clears the texels of built-up land. `clip_m` (metres, optional; TASK-226b):
+## only the lakes whose bounds touch it (the reeds and lilies stay on the map's lakes when the
+## water also holds the ring's). Pure; worker-safe.
+static func build(
+	terrain: WaterTerrain, cover: LandCover = null, texel := TEXEL_M, clip_m := Rect2()
+) -> ShoreField:
 	var field := ShoreField.new()
 	field.texel_m = texel
 	field.y_per_m = terrain.vertical.x
@@ -95,6 +99,8 @@ static func build(terrain: WaterTerrain, cover: LandCover = null, texel := TEXEL
 	var bounds := Rect2()
 	for body in net.bodies:
 		if body.kind != WaterGeometry.PolygonKind.STILL:
+			continue
+		if clip_m.has_area() and not body.box.intersects(clip_m, true):
 			continue
 		lakes.append(body)
 		bounds = body.box if lakes.size() == 1 else bounds.merge(body.box)
