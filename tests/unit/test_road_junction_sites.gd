@@ -140,7 +140,8 @@ func test_one_planner_shared_by_worker_threads_plans_like_a_serial_one() -> void
 		var counts: Array = []
 		counts.resize(rects.size() * 4)
 		# Four jobs per rectangle: threads hit the same roads' cache entries at the same time.
-		var job := func(i: int) -> void: counts[i] = shared.plan_rect(rects[i % rects.size()]).size()
+		var job := func(i: int) -> void:
+			counts[i] = shared.plan_rect(rects[i % rects.size()]).size()
 		var task := WorkerThreadPool.add_group_task(job, counts.size(), 8, true, "junction race")
 		WorkerThreadPool.wait_for_group_task_completion(task)
 		assert_eq(counts, serial + serial + serial + serial, "round %d" % round)
