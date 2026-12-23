@@ -2,7 +2,7 @@
 
 - **Status**: blocked
 - **Layers**: core, presentation, docs
-- **Depends on**: TASK-290, TASK-294, TASK-295, TASK-297
+- **Depends on**: TASK-290, TASK-294, TASK-295, TASK-297, TASK-287
 - **Sections**: GDD "Units" → "Vehicle-level battle units"; ADR 0046
 - **Model**: sonnet
 - **Topic**: Tactical rules
