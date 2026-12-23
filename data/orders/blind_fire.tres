@@ -13,3 +13,9 @@ class_ranges = {
 &"sp_artillery": Vector2i(3, 6)
 }
 attack_modifier = -1
+min_range_m = 250
+max_range_m = 500
+class_ranges_m = {
+&"mlrs": Vector2i(750, 1500),
+&"sp_artillery": Vector2i(750, 1500)
+}

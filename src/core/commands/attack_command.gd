@@ -15,6 +15,10 @@ extends Command
 ## HP it has left (see apply()) – unless the strike already ended the battle. Each strike is
 ## followed by BattleRules.after_strike. forecast() gives the exact odds without touching the rng.
 
+## Slack of the metre range rules in centimetres: positions snapped to 1 cm put hex centres up to
+## about 1 cm further apart (or closer) than whole tile pitches.
+const _RANGE_TOLERANCE_CM := 1
+
 var attacker_id: int
 var target_id: int
 
@@ -61,6 +65,24 @@ static func fire_problem(
 	return ""
 
 
+## fire_problem at a distance of `distance_m` metres (TASK-207; the hex version stays until
+## TASK-208): "out_of_range" (beyond max_range_m), "too_close" (within min_range_m), both compared
+## in whole centimetres with _RANGE_TOLERANCE_CM,
+## or "no_line_of_sight" (direct fire without `line_of_sight`); "" when it can fire. At
+## TacticalSpace.hexes_to_m(n) it gives fire_problem's verdict for n hexes.
+static func fire_problem_m(
+	definition: UnitDefinition, distance_m: float, line_of_sight: bool
+) -> String:
+	var cm := roundi(distance_m * 100.0)
+	if cm > definition.max_range_m * 100 + _RANGE_TOLERANCE_CM:
+		return "out_of_range"
+	if cm < definition.min_range_m * 100 - _RANGE_TOLERANCE_CM:
+		return "too_close"
+	if not definition.is_indirect() and not line_of_sight:
+		return "no_line_of_sight"
+	return ""
+
+
 ## Faces of a d(max_hp) that hit: the rolls with roll * 2 * span <= base * (2 * span - over),
 ## span = max_hexes - effective_hexes, over = max(0, distance - effective_hexes) (full chance
 ## up to the effective range, half at the maximum). span 0 = no falloff: rolls <= base.
@@ -80,6 +102,28 @@ static func range_factor(definition: UnitDefinition, distance: int) -> float:
 	if span <= 0 or over <= 0:
 		return 1.0
 	return float(2 * span - over) / (2 * span)
+
+
+## range_factor at `distance_m` metres (TASK-207): 1.0 up to effective_range_m, falling linearly
+## to 0.5 at max_range_m – continuous, so between ranges that are not whole hexes it differs from
+## the hex version (which floors both ranges to hexes); equal at whole-hex ranges.
+static func range_factor_m(definition: UnitDefinition, distance_m: float) -> float:
+	var span := _span_cm(definition)
+	var over := _over_cm(definition, distance_m)
+	if span <= 0 or over <= 0:
+		return 1.0
+	return float(2 * span - over) / (2 * span)
+
+
+## max_range_m - effective_range_m in centimetres: the falloff span of the metre overloads.
+static func _span_cm(definition: UnitDefinition) -> int:
+	return (definition.max_range_m - definition.effective_range_m) * 100
+
+
+## How far `distance_m` lies beyond the effective range, in whole centimetres (positions are
+## snapped to 1 cm, TacticalSpace.snap); 0 within it.
+static func _over_cm(definition: UnitDefinition, distance_m: float) -> int:
+	return maxi(0, roundi(distance_m * 100.0) - definition.effective_range_m * 100)
 
 
 ## Attack margin max(1, attack - (defense + defender's position bonus + terrain defense bonus of
@@ -140,6 +184,31 @@ static func hit_on_at(
 		definition.max_hp,
 		definition.max_hexes() - definition.effective_hexes(),
 		maxi(0, distance - definition.effective_hexes())
+	)
+
+
+## hit_on as if the two units stood `distance_m` metres apart (TASK-207; the hex hit_on_at
+## stays until TASK-208): the same integer maths on a falloff span and overshoot in centimetres
+## (range_factor_m), so at TacticalSpace.hexes_to_m(n) it equals hit_on_at(n) for ranges in
+## whole hexes.
+static func hit_on_at_m(
+	state: GameState, striker: Unit, victim: Unit, distance_m: float, modifier: int = 0
+) -> int:
+	var definition := striker.definition
+	var span := _span_cm(definition)
+	# Without the slack 1 cm of snapping noise would cost a face where the maths rounds down.
+	var over := maxi(0, _over_cm(definition, distance_m) - _RANGE_TOLERANCE_CM)
+	if state.vehicle_level:
+		return VehicleCombat.hit_on(
+			HitTable.shipped().chance(VehicleCombat.margin(state, striker, victim, modifier)),
+			span,
+			over
+		)
+	return hit_faces(
+		AttackCommand.compute_damage(state, striker, victim, modifier),
+		definition.max_hp,
+		span,
+		over
 	)
 
 
