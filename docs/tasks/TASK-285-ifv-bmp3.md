@@ -64,3 +64,4 @@ None while behind the flag (TASK-296: BMP-3 stats).
 - `StaffMapContactPreview.draft` carries the variant too (vehicle-level setups only).
 - Follow-up idea: `gun_recoil` is not declared in the catalog for the BMP-3 and the Rosomak, so their barrels do not recoil.
 - `tools/check.sh --full`: 4692 tests, 12 failed, all wall-clock budgets under load from parallel work. `test_battle_minimap.gd:test_bake_is_fast_and_sized_to_the_letterbox` (50 ms bake) was missing from `tests/timing_tests.txt`; it passes on a rerun and is now listed.
+- Frame suite, flag off: `--compare` exit 0, all averages 0.11–0.57 ms below the last row. A first run exited 3 on one long stress frame (115 ms, was 89) while other work ran; the repeat gave 91 ms. Row recorded.
