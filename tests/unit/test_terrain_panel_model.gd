@@ -1,6 +1,7 @@
 extends TestCase
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const _MPU := 250.0 / Hex.SQRT3
 
 
 func _grid_with(t: Terrain.Type, elevation: float, offset := Vector2i(2, 4)) -> HexGrid:
@@ -117,3 +118,114 @@ func test_road_and_river_tags() -> void:
 	grid.set_river_links(c, 1 << 5)
 	assert_eq(_build(grid)["tags"], PackedStringArray(["Road", "River +1"]))
 	assert_eq(_build(grid)["move"], "2", "the card shows the terrain cost")
+
+
+# --- TASK-299: railway line ---
+
+
+## Metres (x east, y south of tile (0, 0)'s centre) of the centre of an offset tile, plus a shift.
+func _metres(offset: Vector2i, shift := Vector2.ZERO) -> Vector2:
+	var world := Hex.to_world(MapTiles.offset_to_axial(offset.x, offset.y), Hex.SIZE)
+	return Vector2(world.x, world.z) * _MPU + shift
+
+
+func _rail_build(grid: HexGrid, offset := Vector2i(2, 4)) -> Dictionary:
+	return TerrainPanelModel.build(
+		grid, MapTiles.offset_to_axial(offset.x, offset.y), -1, 0, "", _MPU
+	)
+
+
+func _identity(text: String) -> String:
+	return text
+
+
+func test_no_rail_line_without_rail_links() -> void:
+	var grid := _grid_with(Terrain.Type.PLAINS, 0.0)
+	var c := MapTiles.offset_to_axial(2, 4)
+	assert_eq(_rail_build(grid)["rail"], "")
+	grid.set_rail_style(c, RailStyle.make(RailStyle.Kind.MAIN, 0))
+	assert_eq(_rail_build(grid)["rail"], "", "a style alone is no railway")
+	assert_eq(TerrainPanelModel.rail_text(_rail_build(grid), _identity), "")
+
+
+func test_rail_line_describes_the_style() -> void:
+	var grid := _grid_with(Terrain.Type.PLAINS, 0.0)
+	var c := MapTiles.offset_to_axial(2, 4)
+	var style := RailStyle.make(RailStyle.Kind.MAIN, RailStyle.FLAG_ELECTRIFIED)
+	grid.set_rail_links(c, 1 << 0 | 1 << 3)
+	grid.set_rail_style(c, style)
+	var m := _rail_build(grid)
+	assert_eq(m["rail"], RailStyle.describe(style))
+	assert_eq(m["rail"], "main line, electrified")
+	assert_eq(m["tags"], PackedStringArray(), "the rail line is no movement tag")
+	assert_eq(TerrainPanelModel.rail_text(m, _identity), "main line, electrified")
+
+
+func test_rail_points_of_the_hex_with_kind_and_name() -> void:
+	var grid := _grid_with(Terrain.Type.URBAN, 0.0)
+	var c := MapTiles.offset_to_axial(2, 4)
+	grid.set_rail_links(c, 1 << 0)
+	grid.set_rail_style(c, RailStyle.make(RailStyle.Kind.MAIN, RailStyle.FLAG_DOUBLE))
+	var points: Array[RailPoint] = [
+		RailPoint.make(
+			RailPoint.Kind.STATION, "Suwałki", _metres(Vector2i(2, 4), Vector2(30, -20))
+		),
+		RailPoint.make(
+			RailPoint.Kind.LEVEL_CROSSING, "", _metres(Vector2i(2, 4), Vector2(-40, 10))
+		),
+		RailPoint.make(RailPoint.Kind.LEVEL_CROSSING, "", _metres(Vector2i(2, 4), Vector2(50, 40))),
+		RailPoint.make(RailPoint.Kind.HALT, "Elsewhere", _metres(Vector2i(3, 4))),
+	]
+	grid.set_rail_points(points)
+	var m := _rail_build(grid)
+	assert_eq(
+		m["rail_points"],
+		[
+			{"kind": "Station", "name": "Suwałki", "count": 1},
+			{"kind": "Level crossing", "name": "", "count": 2},
+		]
+	)
+	assert_eq(
+		TerrainPanelModel.rail_text(m, _identity),
+		"main line, double track · Station Suwałki · Level crossing ×2"
+	)
+	var other := _rail_build(grid, Vector2i(3, 4))
+	assert_eq(other["rail"], "", "no links in the neighbour")
+	assert_eq(other["rail_points"], [{"kind": "Halt", "name": "Elsewhere", "count": 1}])
+	assert_eq(TerrainPanelModel.rail_text(other, _identity), "Halt Elsewhere")
+
+
+func test_rail_text_translates_every_word() -> void:
+	var grid := _grid_with(Terrain.Type.PLAINS, 0.0)
+	var c := MapTiles.offset_to_axial(2, 4)
+	grid.set_rail_links(c, 1)
+	grid.set_rail_style(
+		c,
+		RailStyle.make(
+			RailStyle.Kind.SIDING,
+			RailStyle.FLAG_ELECTRIFIED | RailStyle.Structure.BRIDGE << RailStyle.STRUCTURE_SHIFT
+		)
+	)
+	var points: Array[RailPoint] = [
+		RailPoint.make(RailPoint.Kind.HALT, "Binduga", _metres(Vector2i(2, 4)))
+	]
+	grid.set_rail_points(points)
+	var upper := func(text: String) -> String: return "<%s>" % text
+	assert_eq(
+		TerrainPanelModel.rail_text(_rail_build(grid), upper),
+		"<siding / yard>, <electrified>, <bridge> · <Halt> Binduga"
+	)
+
+
+func test_rail_words_are_translation_keys() -> void:
+	var keys := {}
+	var file := FileAccess.open("res://assets/i18n/strings.csv", FileAccess.READ)
+	while file != null and not file.eof_reached():
+		keys[file.get_csv_line()[0]] = true
+	var words: Array[String] = ["electrified", "double track"]
+	for word: StringName in RailStyle.KIND_NAMES.values() + RailStyle.STRUCTURE_NAMES.values():
+		words.append(String(word))
+	for word: String in TerrainPanelModel.RAIL_POINT_KINDS.values():
+		words.append(word)
+	for word in words:
+		assert_true(keys.has(word), "'%s' is not in strings.csv" % word)

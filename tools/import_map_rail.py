@@ -226,7 +226,7 @@ def build(layout, ways: Sequence[Tuple[int, Dict[str, str], List[Tuple[float, fl
             flags |= FLAG_DOUBLE
         flags |= structure_of[tile][1] << STRUCTURE_SHIFT if tile in structure_of else 0
         style[tile] = style_byte(best[tile][2], flags)
-    # Points: only those within POINT_RADIUS_M of an imported way.
+    # Points: only those on the map and within POINT_RADIUS_M of an imported way (the tiles reach far beyond it).
     segments: Dict[Tuple[int, int], list] = {}
     reach = POINT_RADIUS_M
     for way_id, tags, line in ordered:
@@ -240,7 +240,7 @@ def build(layout, ways: Sequence[Tuple[int, Dict[str, str], List[Tuple[float, fl
                     segments.setdefault((i, j), []).append((a, b))  # fmt: skip
     kept = []
     for point_id, kind, name, e, n in sorted(points):
-        if _near_any((e, n), segments, reach, reach):
+        if layout.on_map(*layout.offset(*layout.axial_at(e, n))) and _near_any((e, n), segments, reach, reach):
             kept.append({"kind": kind, "name": name, "x": e - layout.origin_e, "z": layout.origin_n - n})
     kept.sort(key=lambda p: (p["kind"], round(p["z"], 1), round(p["x"], 1), p["name"]))
     return {"links": masks, "style": style, "points": kept}

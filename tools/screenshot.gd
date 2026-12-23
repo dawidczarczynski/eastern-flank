@@ -393,6 +393,8 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			_battle.call("debug_hover_unit", argument.to_int())
 		"select":
 			_battle.call("debug_select_and_hover", argument.to_int())
+		"hex":  # hex:<col>-<row> or hex:rail – the terrain strip of a hovered tile (TASK-299)
+			_battle.call("debug_hover_hex", argument)
 		"toast", "targeting", "banner":
 			_battle.call("debug_notice", state)
 		"minimap_out":  # M: the minimap slid out, only its handle stays (TASK-280b)
@@ -776,7 +778,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_LOADING_STAGE=<stage>[:<ms>] (TASK-276) saves the loading screen <ms> after that load
 ## timeline stage began instead of the built scene (the terrain viewer: its live load log).
 ## SCREENSHOT_SHOTS=<state>[:<unit id>],... captures several HUD states in one run (one PNG each,
-## <out>_<state>.png): hover:<id>, select:<id>, toast, targeting, banner, minimap_out,
+## <out>_<state>.png): hover:<id>, select:<id>, hex:<col>-<row> / hex:rail (hovered tile: the
+## terrain strip; rail = a station or other railway hex), toast, targeting, banner, minimap_out,
 ## result:<victory|defeat|draw> (the held result banner with its reason line), briefing and
 ## report:<victory|defeat|draw> (TASK-094c campaign battle: the commander's briefing on a demo
 ## mission, the mission line, the end screen as a report with Report to staff),
