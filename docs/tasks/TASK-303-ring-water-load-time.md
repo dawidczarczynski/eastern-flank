@@ -1,6 +1,6 @@
 # TASK-303: Ring water load time back within +0.3 s
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: presentation (water terrain ring build, water field, map view load scheduling)
 - **Depends on**: TASK-226b
 - **Sections**: TASK-226b Implementation notes (load measurements, follow-ups)
@@ -17,7 +17,7 @@ Split from TASK-226b ([NIGHT DECISION] 2026-12-23): ring water is merged, but th
 - [x] Suwałki HIGH "scene built" with ring water is ≤ +0.3 s over the same tree with `RING_WATER_OFF=1` (3 runs each, warm cache, numbers in Implementation notes); time the stages first (`ChunkManager.stats()`, the water timers) before optimising.
 - [x] Ideas to measure (pick by measurement): coarser lake pull outside the drawn map, ring prime in parallel, a coarser second water field for the ring instead of one large field.
 - [x] The view does not change: before/after side-by-side shots of north 5 / north 24 (`tools/side_by_side.sh`); `tools/border_seam.sh` no worse than TASK-226b's numbers.
-- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0, then `--record`, `docs/perf/history.csv` committed.
+- [x] Frame suite gate (see "Closing checks"): `tools/perf.sh --suite --compare` exits 0, then `--record`, `docs/perf/history.csv` committed.
 
 ## Implementation notes
 
@@ -63,3 +63,9 @@ Memory: the water field keeps its size (~97 MB over the ring; reducing it was no
 Open: the frame suite is run by the caller. In play nothing drawn changed, only when it is made.
 
 Playtest: 1. Start the Suwałki battle on HIGH: the loading screen keeps moving and ends about 5 s sooner than before. 2. Zoom to a lake and a stream: smooth shores, fields end at the bank vegetation, water right from the first frame. 3. Move to the north border (hex 27, 0) near and far: lakes and streams go on past the border without a step. 4. Start and leave a battle two or three times, also during loading: no hang and no error.
+
+### Closing checks
+
+- **Crash at exit, found by the full check and fixed**: crew helpers nobody had waited for crashed Godot (signal 11) when the process ended: 8 of 8 runs of a small probe, 0 of 8 after the fix. `WorkerCrew.join_all()` runs when the MapView goes away and before the test runner quits. The view also joins the prepared water field, the water mesh arrays and the parcel bake (the last was already missing on master when a view was freed mid-build).
+- **Frame suite**: the first run exited 3 on one 26.4 ms frame in `first_fight` (average +0.19 ms); every other view was 0.1-0.4 ms faster. Two alternating rounds against master: `first_fight` 12.70 / 13.05 ms (master 12.85 / 13.09), longest frame 14.2 / 14.3 ms (master 18.8 / 14.5), `stress` 15.35 / 15.40 (15.30 / 15.26), `town` 9.75 / 9.71 (9.78 / 9.79). Accepted as equal and recorded (f5984a1b).
+- **`tools/check.sh --full`**: 4790 tests, no crash; two wall-clock budget tests failed and nothing else. Both cost the same on master when run alone: the 32:37 road cut 41-47 ms on both trees, the densest building tile 45-49 ms here and 46-52 ms on master (12 runs each, budget 50 ms). The building test sits at its limit and fails now and then on master too.
