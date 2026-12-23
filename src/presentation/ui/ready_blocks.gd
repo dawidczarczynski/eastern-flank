@@ -7,11 +7,12 @@ extends Control
 
 const BLOCK := Vector2(14, 8)
 const GAP := 3.0
-const MAX_BLOCKS := 10
+## Eight blocks: a wider strip pushes END TURN past the edge of a 1280 px window.
+const MAX_BLOCKS := 8
 const MAX_WIDTH := MAX_BLOCKS * (BLOCK.x + GAP) - GAP
 ## Shrunken blocks: at least this wide, this far apart (whole pixels, so every gap is drawn).
 const MIN_BLOCK := 3.0
-const SMALL_GAP := 2.0
+const SMALL_GAP := 1.0
 
 var ready_count := 0
 var total := 0
