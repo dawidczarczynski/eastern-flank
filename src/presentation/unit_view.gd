@@ -68,6 +68,7 @@ var _fill_material := _marker_material(false)
 var _ground_height: Callable
 var _marker_origin := Vector3.INF  # where the marker geometry was last built
 var _marker_selected := false  # selected state the ring geometry was built for
+var _ring_thin := 1.0  # share of the ring band's width kept close up (_thin_ring)
 var _owner_color := Color.WHITE
 var _selected := false
 var _hovered := false
@@ -813,10 +814,25 @@ func _update_label() -> void:
 
 ## Grows the model when it would project too small to see (ModelSizeFloor); 1:1 close up.
 func _apply_size_floor(camera: Camera3D) -> void:
+	_thin_ring(camera)
 	if _pivot == null or _pivot.get_parent() != self:
 		return
 	var length := ModelSizeFloor.length_of(_model_box)
 	_pivot.scale = Vector3.ONE * ModelSizeFloor.boost_for(camera, ground_point(), length)
+
+
+## Thins the hex ring's band when the camera is closer than 3 units (TASK-137,
+## OverlayGeometry.ring_band_scale): the ring stays hex-sized; rebuilt only when the step changes.
+func _thin_ring(camera: Camera3D) -> void:
+	if camera == null or _ring == null or not _ring.visible:
+		return
+	var height := camera.get_viewport().get_visible_rect().size.y
+	var distance := camera.global_position.distance_to(ground_point())
+	var band := RING_OUTER - RING_INNER
+	var thin := OverlayGeometry.ring_band_scale(distance, camera.fov, height, band)
+	if not is_equal_approx(thin, _ring_thin):
+		_ring_thin = thin
+		_rebuild_marker_geometry()
 
 
 ## Bounding box (in the Body pivot's space) of the model's meshes visible at setup.
@@ -931,6 +947,7 @@ func _rebuild_marker_geometry() -> void:
 	_marker_selected = _selected
 	var c2 := Vector2(center.x, center.z)
 	var outer := RING_OUTER_SELECTED if _selected else RING_OUTER
+	outer = RING_INNER + (outer - RING_INNER) * _ring_thin
 	_ring.mesh = _triangles_mesh(
 		_drape(OverlayGeometry.hex_ring(c2, RING_INNER, outer, RING_SEGMENTS), RING_LIFT)
 	)

@@ -67,7 +67,7 @@ func test_decal_box_follows_the_mark() -> void:
 	_view.setup(4)
 	_view.add_marks(_tracks(1), false)
 	var decal := _view.decals()[0]
-	assert_true(absf(decal.size.z - 0.42) < 0.0001, "width")
+	assert_true(absf(decal.size.z - EffectSizes.units(EffectSizes.TANK_TRACK_M)) < 0.0001, "width")
 	assert_true(decal.size.x > 1.7, "length plus overlap")
 	assert_true(absf(decal.size.y - GroundMarksView.BOX_HEIGHT) < 0.0001)
 

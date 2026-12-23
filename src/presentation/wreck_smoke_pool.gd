@@ -13,10 +13,10 @@ extends Node3D
 ## `smoke_factor()` (0 when its smoke stopped) and `is_hidden()`.
 
 const BILLBOARD_PUFFS := 3
-## Puff heights above the smoke point and sizes of a billboard column (world units): the column
-## the emitter would build, flattened.
-const PUFF_HEIGHT := [0.25, 0.75, 1.35]
-const PUFF_SIZE := [0.45, 0.65, 0.85]
+## Puff heights above the smoke point and sizes of a billboard column (metres, real size
+## TASK-137): the column the emitter would build, flattened.
+const PUFF_HEIGHT_M := [12.0, 40.0, 70.0]
+const PUFF_SIZE_M := [8.0, 13.0, 18.0]
 const PUFF_COLOR := [WreckView.SMOKE_DARK, WreckView.SMOKE_DARK, WreckView.SMOKE_LIGHT]
 const BILLBOARD_ALPHA := 0.4
 ## Selection runs this often (s); fades advance every frame.
@@ -285,8 +285,8 @@ func _write_billboards() -> void:
 			continue
 		var base := (entry["wreck"] as WreckView).smoke_point()
 		for puff in BILLBOARD_PUFFS:
-			var size: float = PUFF_SIZE[puff]
-			var at := base + Vector3.UP * float(PUFF_HEIGHT[puff])
+			var size := EffectSizes.units(PUFF_SIZE_M[puff])
+			var at := base + Vector3.UP * EffectSizes.units(PUFF_HEIGHT_M[puff])
 			var index := written * BILLBOARD_PUFFS + puff
 			_multimesh.set_instance_transform(
 				index, Transform3D(Basis.from_scale(Vector3.ONE * size), at)

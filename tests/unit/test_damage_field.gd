@@ -10,9 +10,9 @@ const TEXEL := 0.05
 const FIXTURE_AREA := Rect2(20.0, 10.0, 24.0, 12.0)
 ## The golden rebuild of the fixture match (test_rebuild_...): its marks and field picture hash.
 const GOLDEN_MARKS := 37
-const GOLDEN_PICTURE := "e815d3ff8332afd6"
+const GOLDEN_PICTURE := "57a6bff8fe015a73"
 ## The same at the real scale (test_the_rebuild_at_the_real_scale_...).
-const GOLDEN_PICTURE_REAL := "31ea9086256de6ec"
+const GOLDEN_PICTURE_REAL := "ce69d81e5ae73374"
 
 var _stamp_constants := {
 	"EDGE_A": DamageStamp.EDGE_A,

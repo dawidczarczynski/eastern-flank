@@ -80,7 +80,7 @@ static func from_mark(mark: Dictionary, depth_max: float) -> Dictionary:
 			var depth := CRATER_DEPTH_SHARE * radius
 			return make(Kind.CRATER, center, radius, depth / depth_max, seed)
 		GroundMarks.KIND_SCORCH:
-			var strong := radius >= GroundMarks.DEATH_SCORCH_RADIUS - 0.001
+			var strong := radius >= GroundMarks.death_scorch_radius() * 0.99
 			var strength := DEATH_SCORCH_STRENGTH if strong else IMPACT_SCORCH_STRENGTH
 			return make(Kind.SCORCH, center, radius, strength, seed)
 		GroundMarks.KIND_BURNT:

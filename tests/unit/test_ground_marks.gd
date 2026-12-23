@@ -22,7 +22,7 @@ func test_tank_path_gives_one_track_per_segment() -> void:
 		assert_true(absf(wrapf(mark["yaw"] - expected_yaw, -PI, PI)) < 0.01, "yaw along segment")
 		var flat := Vector2(to.x - from.x, to.z - from.z).length()
 		assert_true(absf(mark["length"] - flat) < 0.0001, "length")
-		assert_eq(mark["width"], 0.42)
+		assert_eq(mark["width"], EffectSizes.units(EffectSizes.TANK_TRACK_M))
 		assert_eq(mark["segment"], i)
 
 
@@ -35,14 +35,17 @@ func test_self_propelled_howitzer_leaves_tread_marks_like_a_tank() -> void:
 func test_mlrs_leaves_narrower_tyre_marks_and_infantry_nothing() -> void:
 	var tyres := GroundMarks.track_segments(_path(), &"mlrs")
 	assert_eq(tyres.size(), 3)
-	assert_eq(tyres[0]["width"], 0.34)
+	assert_eq(tyres[0]["width"], EffectSizes.units(EffectSizes.MLRS_TRACK_M))
 	assert_eq(tyres[0]["kind"], GroundMarks.KIND_TYRE)
 	assert_eq(GroundMarks.track_segments(_path(), &"infantry").size(), 0)
 
 
-func test_track_width_follows_the_unit_scale() -> void:
-	var marks := GroundMarks.track_segments(_path(), &"tank", 1.1)
-	assert_true(absf(marks[0]["width"] - 0.42 * 1.1 / 1.3) < 0.0001)
+func test_track_width_follows_the_map_scale() -> void:
+	var before: float = GroundMarks.track_segments(_path(), &"tank")[0]["width"]
+	MapScale.metres_per_unit = MapScale.DEFAULT_METRES_PER_UNIT * 2.0
+	var marks := GroundMarks.track_segments(_path(), &"tank")
+	MapScale.reset()
+	assert_true(absf(marks[0]["width"] - before * 0.5) < 0.0001)
 
 
 func test_track_pitch_follows_the_slope() -> void:
@@ -65,10 +68,16 @@ func test_indirect_fire_leaves_two_or_three_craters_near_the_target() -> void:
 			var offset: Vector3 = mark["center"] - centre
 			assert_true(Vector2(offset.x, offset.z).length() <= 0.35, "within 0.35")
 			var radius: float = mark["length"] * 0.5
-			assert_true(radius >= 0.10 - 0.0001 and radius <= 0.16 + 0.0001, "radius")
+			var lo := GroundMarks.crater_radius_min() - 0.0001
+			assert_true(
+				radius >= lo and radius <= GroundMarks.crater_radius_max() + 0.0001, "radius"
+			)
 		var scorch := GroundMarks.impact_scorch(event_index, centre, 5, 3, false)
 		assert_eq(scorch.size(), 1)
-		assert_true(absf(scorch[0]["length"] * 0.5 - 0.25) < 0.0001, "scorch radius")
+		assert_true(
+			absf(scorch[0]["length"] * 0.5 - GroundMarks.impact_scorch_radius()) < 0.0001,
+			"scorch radius"
+		)
 
 
 func test_direct_fire_and_counters_leave_nothing() -> void:
@@ -97,13 +106,13 @@ func test_craters_are_deterministic_per_event_index() -> void:
 func test_death_scorch_radius() -> void:
 	var mark := GroundMarks.death_scorch(3, Vector3(2, 0, 2))
 	assert_eq(mark["kind"], GroundMarks.KIND_SCORCH)
-	assert_true(absf(mark["length"] * 0.5 - 0.35) < 0.0001)
+	assert_true(absf(mark["length"] * 0.5 - GroundMarks.death_scorch_radius()) < 0.0001)
 
 
 func test_wreck_burnt_ground_is_wider_than_a_tile_patch() -> void:
 	var mark := GroundMarks.wreck_burnt(3, Vector3(2, 0, 2))
 	assert_eq(mark["kind"], GroundMarks.KIND_BURNT)
-	assert_true(mark["length"] * 0.5 > GroundMarks.DEATH_SCORCH_RADIUS * 1.5)
+	assert_true(mark["length"] * 0.5 > GroundMarks.death_scorch_radius() * 1.5)
 	assert_eq(mark, GroundMarks.wreck_burnt(3, Vector3(2, 0, 2)), "deterministic")
 
 

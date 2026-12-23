@@ -29,18 +29,19 @@ const FALLBACK_PITCH := PI / 4.0
 ## Rocket size in metres, at the launcher models' scale (model units per metre, see homar_k.gd K)
 ## times VisualScale.unit_model_scale(). Slightly fat (real ~0.22-0.24 m) to read at battle zoom.
 const MODEL_UNITS_PER_METRE := 0.078
-const ROCKET_LENGTH_M := 4.0
-const ROCKET_DIAMETER_M := 0.3
+const ROCKET_LENGTH_M := EffectSizes.ROCKET_LENGTH_M
+const ROCKET_DIAMETER_M := 0.4
 const NOSE_FRACTION := 0.18
 const GLOW_SIZE := 0.05
 const BODY_COLOR := Color("#c9c5b2")
 const NOSE_COLOR := Color("#3d3f3a")
 const FLAME := Color("#ffb347")
 const LAUNCH_FLASH_COLOR := Color("#fff4d6")
-const LAUNCH_FLASH_SIZE := 0.16
+## Launch flash diameter (the dev tunable's default): EffectSizes.LAUNCH_FLASH_M, 7 m at 144.34 m
+## per unit.
+const LAUNCH_FLASH_SIZE := 0.05
 const LAUNCH_FLASH_TIME := 0.1
 const IMPACT_FLASH_COLOR := Color("#fff0b0")
-const IMPACT_FLASH_SIZE := 0.5
 const IMPACT_FLASH_TIME := 0.12
 ## Barrage shells (barrel artillery, `shells`): no body at all, just a small glowing tracer for the
 ## whole flight.
@@ -298,7 +299,7 @@ func _build_meshes() -> void:
 		add_child(launch_flash)
 		_launch_flashes.append(launch_flash)
 		var impact_flash := FlashFx.new().setup(
-			IMPACT_FLASH_COLOR, IMPACT_FLASH_SIZE, IMPACT_FLASH_TIME
+			IMPACT_FLASH_COLOR, EffectSizes.units(EffectSizes.IMPACT_FLASH_M), IMPACT_FLASH_TIME
 		)
 		impact_flash.position = _landings[i]
 		add_child(impact_flash)

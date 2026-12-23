@@ -290,7 +290,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-163](TASK-163-defender-deployment-near-objective.md) | Contact battle deployment: defender placed around the objective | 🔵 done | – |
 | [TASK-164](TASK-164-operation-end-conditions.md) | Operation ends at once when one side is annihilated | 🔵 done | – |
 | [TASK-165](TASK-165-objective-rules-readability.md) | Operation objectives: make the scoring rule readable and announce flips | 🔵 done | TASK-164 |
-| [TASK-137](TASK-137-real-size-effects-decals.md) | Real scale follow-up (4/5): real-size effects, decals and tracks (flash ÷12, dust, smoke, craters, tracks ÷17) with pixel-size floors | 🟢 ready | TASK-111 (soft: TASK-134, TASK-254) |
+| [TASK-137](TASK-137-real-size-effects-decals.md) | Real scale follow-up (4/5): real-size effects, decals and tracks (flash ÷12, dust, smoke, craters, tracks ÷17) with pixel-size floors | 🟣 to playtest | TASK-111 (soft: TASK-134, TASK-254) |
+| [TASK-302](TASK-302-salvo-impact-real-size.md) | Real-size rocket impact fireball (still ~200 m), infantry flashes and tracer glows (left out of TASK-137) | 🔴 blocked | TASK-137 |
 | [TASK-063](TASK-063-unit-markings.md) | Unit markings: national markings per faction, tactical numbers – presentation + `unit-modeler` | ⚪ merged – dropped 2026-12-22: the human keeps the coloured stripes as the unit markings; no national markings or tactical numbers on the models | – |
 | [TASK-242](TASK-242-terrain-mid-view-cost.md) | Terrain cost at `mid`: lake bed under water, coarser far texels so every chunk is baked, cheaper sub-pixel near detail (−0.25 ms terrain row; target lowered) | 🔵 done | TASK-235 |
 | [TASK-168](TASK-168-immersive-battle-names.md) | More immersive battle names (e.g. 'Contact with the enemy 5 km east of Suwałki') | 🔵 done | – |

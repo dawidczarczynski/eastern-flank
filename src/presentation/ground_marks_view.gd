@@ -226,11 +226,9 @@ func debug_demo(unit: Unit, tile_top: Callable) -> void:
 	var points := PackedVector3Array()
 	for i in range(-2, 3):
 		points.append(tile_top.call(unit.coord + Vector2i(i - 1, 1)))
-	var marks := GroundMarks.track_segments(
-		points, unit.definition.unit_class, VisualScale.unit_model_scale()
-	)
+	var marks := GroundMarks.track_segments(points, unit.definition.unit_class)
 	if marks.is_empty():  # not a vehicle: show the tank marks anyway
-		marks = GroundMarks.track_segments(points, &"tank", VisualScale.unit_model_scale())
+		marks = GroundMarks.track_segments(points, &"tank")
 	# The last segment is only 60 % revealed, as in the middle of a move.
 	var growing := add_growing_tracks(marks)
 	for i in growing.size():

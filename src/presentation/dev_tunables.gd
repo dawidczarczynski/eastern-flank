@@ -66,7 +66,7 @@ const SPECS := {
 	&"impact_dust_ring":
 	{"label": "Dust ring particles", "def": 8.0, "min": 0.0, "max": 30.0, "step": 1.0},
 	&"muzzle_flash_size":
-	{"label": "Muzzle flash size", "def": 0.16, "min": 0.01, "max": 1.0, "step": 0.01},
+	{"label": "Muzzle flash size", "def": 0.05, "min": 0.005, "max": 0.5, "step": 0.005},
 	&"camera_shake": {"label": "Camera shake", "def": 0.03, "min": 0.0, "max": 0.3, "step": 0.005},
 	&"tracer_interval":
 	{"label": "Infantry tracer every", "def": 2.0, "min": 1.0, "max": 12.0, "step": 1.0},

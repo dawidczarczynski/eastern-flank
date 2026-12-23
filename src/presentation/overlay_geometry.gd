@@ -12,6 +12,12 @@ const GRID_ALPHA_FAR := 0.05
 const GRID_SELECTED_FACTOR := 1.5
 ## Points per worker task of drape_threaded.
 const DRAPE_BLOCK := 16384
+## Closer than this (world units) the unit ring's band no longer widens with the zoom.
+const RING_THIN_DISTANCE := 3.0
+## Steps of the thinned band's width (the ring is rebuilt when the step changes).
+const RING_THIN_STEPS := 8
+## Narrowest ring band on screen (px).
+const RING_MIN_PIXELS := 2.0
 
 
 static func _corner_dir(i: int) -> Vector2:
@@ -35,6 +41,25 @@ static func hex_patch(center: Vector2, scale: float, n: int) -> PackedVector2Arr
 					out.append(center + (b * (i + 1) + c * (j + 1)) / n)
 					out.append(center + (b * i + c * (j + 1)) / n)
 	return out
+
+
+## Share (0..1, in steps of 1 / RING_THIN_STEPS) of its width that a ring band of `band` world
+## units keeps for a camera `distance` units away (vertical field of view `fov_degrees`, viewport
+## `viewport_height` px): 1 from RING_THIN_DISTANCE on, closer it shrinks with the distance so the
+## band keeps the screen width it has at 3 units instead of ballooning, never below 2 px.
+## Rings stay hex-sized (TASK-137); only their band thins.
+static func ring_band_scale(
+	distance: float, fov_degrees: float, viewport_height: float, band: float
+) -> float:
+	if distance >= RING_THIN_DISTANCE or distance <= 0.0 or fov_degrees <= 0.0 or band <= 0.0:
+		return 1.0
+	if viewport_height <= 0.0:
+		return 1.0
+	var pixels_per_unit := viewport_height / (2.0 * distance * tan(deg_to_rad(fov_degrees) * 0.5))
+	var floor_share := RING_MIN_PIXELS / (band * pixels_per_unit)
+	var share := maxf(distance / RING_THIN_DISTANCE, floor_share)
+	var step := ceilf(minf(share, 1.0) * RING_THIN_STEPS) / RING_THIN_STEPS
+	return maxf(step, 1.0 / RING_THIN_STEPS)
 
 
 ## Hexagonal ring between radii r0 and r1 as a triangle list in XZ.

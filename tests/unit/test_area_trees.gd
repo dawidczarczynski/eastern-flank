@@ -458,7 +458,7 @@ func test_a_burnt_circle_scorches_the_trees_and_the_ground_cover_inside_it() -> 
 	var rules: AreaTreeRules = _fixture["rules"]
 	var field := DamageField.new(Rect2(-HALF, -HALF, 2.0 * HALF, 2.0 * HALF))
 	var centre := Vector2(-3.5, -3.5)
-	var radius := Shrub.u(GroundMarks.WRECK_BURNT_RADIUS * MapScale.metres_per_unit)
+	var radius := GroundMarks.wreck_burnt_radius()
 	radius = maxf(radius, 0.6)
 	field.add(DamageStamp.make(DamageStamp.Kind.BURNT, centre, radius, 1.0, 7))
 	var inside := 0
