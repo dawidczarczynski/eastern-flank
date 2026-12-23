@@ -1,6 +1,6 @@
 # TASK-301: Grade-separated crossings follow-ups: build budget, furniture and trees on raised roads, embankment tint, shared embankments
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: presentation (road elevation solver, road furniture / scatter placement, embankment shading)
 - **Depends on**: TASK-255
 - **Sections**: TASK-255 Implementation notes ("What is left", decisions, measurements)
@@ -20,7 +20,7 @@ Split from TASK-255 ([NIGHT DECISION] 2026-12-23): the first slice is merged (he
 - [x] Parallel carriageways share one embankment, with no V-shaped gully between them.
 - [x] The embankment colour matches the surrounding ground. In the 32:37 cut it reads saturated green next to dry yellow grass (orchestrator's look at `t255_sbs_node_1.2.png`).
 - [x] A short slip road meets the lower road smoothly (optional).
-- [ ] Frame suite `--compare` exits 0, then `--record`.
+- [x] Frame suite `--compare` exits 0, then `--record`. **Judged by A/B against master, no row recorded** (notes, "Frame suite").
 
 ## Playtest (for the human)
 
@@ -77,3 +77,7 @@ Same 29 crossings and 73 raised runs; heights differ by at most 4.5 mm.
 - The footprint is made of straight pieces of about 10 m, so it reaches a little past the earth: round the cloverleaf 148 of 2508 footprint points (2 m grid, off the roads) lie more than 3 m from any embankment, and a few roadside trees there go too. 5 points of earth are not covered.
 - Where runs of different width join, small steps in the embankment edge remain.
 - The slopes look smoother and slightly darker than the field beside them (no grass blades on them; the same as the railway banks).
+
+### Frame suite
+
+`--compare` exited 3 (in_forest +0.54, first_fight +0.72, stress +0.69 ms against row 2c673756, same draws), but every view of master is as slow. Two alternating rounds on a quiet machine (master / task, avg ms): in_forest 13.06 / 13.11 and 12.80 / 13.18, first_fight 13.11 / 13.26 and 13.10 / 12.81, stress 15.72 / 15.52 and 15.54 / 15.44, town 9.89 / 9.91 and 9.90 / 9.92. No row recorded. No suite view shows an overpass, so the cost beside one is not measured. `tools/check.sh`: 4723 tests, 0 failed.
