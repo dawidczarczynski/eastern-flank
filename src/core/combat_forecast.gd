@@ -20,11 +20,12 @@ var line_of_sight: bool
 ## Why the attack itself is illegal from where the attacker stands: AttackCommand.fire_problem
 ## ("" = it can fire; the same codes as AttackCommand.validate).
 var problem: String
-## Attacker strength rolling (its current HP).
+## Shots of the attacker's strike (AttackCommand.shots_at: its current HP, or its element shots
+## by damage state in a vehicle-level battle).
 var shots: int
 ## A roll <= hit_on hits.
 var hit_on: int
-## Faces of the attacker's die (its max_hp).
+## Faces of the attacker's die (its max_hp; 100 in a vehicle-level battle).
 var die: int
 ## E[min(hits, defender hp)].
 var expected_damage: float
@@ -61,8 +62,8 @@ static func compute_at(
 	f.range_factor = AttackCommand.range_factor(attacker.definition, f.distance)
 	f.line_of_sight = state.has_line_of_sight(from, defender.coord)
 	f.problem = AttackCommand.fire_problem(state, attacker.definition, from, defender.coord)
-	f.shots = attacker.hp
-	f.die = attacker.definition.max_hp
+	f.shots = AttackCommand.shots_at(state, attacker, attacker.hp)
+	f.die = AttackCommand.die(state, attacker)
 	f.hit_on = AttackCommand.hit_on_at(state, attacker, defender, f.distance)
 	var damage := _capped(binomial(f.shots, float(f.hit_on) / f.die), defender.hp)
 	f.expected_damage = mean(damage)
@@ -76,7 +77,7 @@ static func compute_at(
 		f.counter_hit_on = AttackCommand.hit_on_at(
 			state, defender, attacker, f.distance, OrderRules.counter_modifier(defender)
 		)
-	var counter := _counter_damage(attacker, defender, damage, f)
+	var counter := _counter_damage(state, attacker, defender, damage, f)
 	f.counter_expected = mean(counter)
 	f.counter_low = percentile(counter, LOW_QUANTILE)
 	f.counter_high = percentile(counter, HIGH_QUANTILE)
@@ -138,9 +139,10 @@ static func _capped(distribution: PackedFloat64Array, cap: int) -> PackedFloat64
 
 
 ## Counter damage to the attacker (0 … attacker hp) mixed over the first strike's `damage`
-## distribution: the defender rolls the HP it has left; a destroyed defender doesn't counter.
+## distribution: the defender fires the shots of the HP it has left (AttackCommand.shots_at); a
+## destroyed defender doesn't counter.
 static func _counter_damage(
-	attacker: Unit, defender: Unit, damage: PackedFloat64Array, f: CombatForecast
+	state: GameState, attacker: Unit, defender: Unit, damage: PackedFloat64Array, f: CombatForecast
 ) -> PackedFloat64Array:
 	var result := PackedFloat64Array()
 	result.resize(attacker.hp + 1)
@@ -149,13 +151,15 @@ static func _counter_damage(
 		result[0] = 1.0
 		return result
 	var hit := f.counter_hit_on
-	var p := float(hit) / defender.definition.max_hp
+	var p := float(hit) / AttackCommand.die(state, defender)
 	for k in damage.size():
 		var left := defender.hp - k
 		if left <= 0:
 			result[0] += damage[k]
 			continue
-		var counter := _capped(binomial(left, p), attacker.hp)
+		var counter := _capped(
+			binomial(AttackCommand.shots_at(state, defender, left), p), attacker.hp
+		)
 		for j in counter.size():
 			result[j] += damage[k] * counter[j]
 	return result

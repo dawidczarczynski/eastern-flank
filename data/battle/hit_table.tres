@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="HitTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/hit_table.gd" id="1_table"]
+
+[resource]
+script = ExtResource("1_table")
+chances = PackedInt32Array(19, 20, 40, 55, 75, 85)

@@ -39,6 +39,10 @@ var command_points_per_turn: Array[int] = []
 ## second one of the same unit or platoon. Static per match (Scenario.from_setup, off by default),
 ## so not part of snapshot().
 var per_order_points: bool = false
+## Vehicle-level combat (TASK-282, VehicleCombat): element shots, the hit table and damage states
+## instead of the company per-element rolls. Static per match (Scenario.from_setup with
+## BattleSetup.vehicle_level, off by default), so not part of snapshot().
+var vehicle_level: bool = false
 ## Defence bonus of each player's position (BattleSetup.Conditions.position_bonus: defend +1,
 ## march -1; index = player id), added to their units' defense in AttackCommand.compute_damage.
 ## Static per match (Scenario.from_setup), so not part of snapshot(); 0 by default.

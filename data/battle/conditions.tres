@@ -11,3 +11,4 @@ fire_support_floor = 0
 fire_support_attack = 4
 fire_support_shots = 6
 fire_support_die = 10
+fire_support_unit_shots = 2
