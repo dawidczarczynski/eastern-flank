@@ -582,4 +582,9 @@ static func _placement_problem(
 		if not faction.has_unit(unit):
 			var unit_id: StringName = unit.id if unit != null else &""
 			return "company '%s' not in the roster of '%s'" % [unit_id, type.faction]
+	if placement.toe != &"":
+		for unit in type.companies:
+			if CompanyToe.for_company(unit.id, placement.toe) != null:
+				return ""
+		return "TO&E '%s' fits no company" % placement.toe
 	return ""

@@ -13,6 +13,7 @@ const KINDS := {
 	&"t72b3": &"tank",
 	&"rosomak": &"ifv",
 	&"btr_82a": &"ifv",
+	&"bmp_3": &"ifv",
 	&"k9_thunder": &"sp_artillery",
 	&"2s19_msta_s": &"sp_artillery",
 	&"pl_mech_infantry": &"squad",

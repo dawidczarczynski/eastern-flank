@@ -9,7 +9,8 @@ extends RefCounted
 ## vehicle-level flag on also "vehicle_level": true and "unit_cap" (>= 1; left out when 0 = the
 ## rules' cap; both left out when the flag is off, so setups and
 ## records of company-level battles keep their JSON).
-## `from_dict` returns null on anything malformed (incl. a negative region size,
+## `from_dict` returns null on anything malformed (incl. a negative region size, a company's
+## "toe" that is unknown or made for another unit type,
 ## not one `conditions` entry per faction or inconsistent objectives);
 ## "objectives": {} reads as BattleObjectives.default_objectives().
 
@@ -27,15 +28,21 @@ class Company:
 	## Operational id of the company (e.g. "pl_15bde/2"), "" in scenario battles; BattleResult
 	## reports losses under it.
 	var ref: String = ""
+	## TO&E variant the company expands by (CompanyToe id, TASK-285); &"" = the default TO&E of its
+	## unit type. Read only with `vehicle_level`; in the JSON only when set.
+	var toe: StringName = &""
 
 	func to_dict() -> Dictionary:
-		return {
+		var d := {
 			"player": player,
 			"unit_type": String(unit_type),
 			"coord": [coord.x, coord.y],
 			"strength": strength,
 			"ref": ref,
 		}
+		if toe != &"":
+			d["toe"] = String(toe)
+		return d
 
 	static func from_dict(d: Variant) -> Company:
 		if not d is Dictionary:
@@ -55,6 +62,13 @@ class Company:
 		company.coord = coord_value
 		company.strength = strength_value
 		company.ref = ref_value
+		if d.has("toe"):
+			var toe_value: Variant = d["toe"]
+			if not toe_value is String or toe_value == "":
+				return null
+			company.toe = StringName(toe_value as String)
+			if CompanyToe.for_company(company.unit_type, company.toe) == null:
+				return null
 		return company
 
 
