@@ -2048,7 +2048,9 @@ func _play_track_marks(unit_id: int, points: PackedVector3Array, start_yaw: floa
 	var unit := _sim.state.get_unit(unit_id)
 	if unit == null or not _marks.is_active():
 		return
-	var segments := GroundMarks.track_segments(points, unit.definition.unit_class)
+	var segments := GroundMarks.track_segments(
+		points, unit.definition.unit_class, unit.definition.mobility
+	)
 	if segments.is_empty():
 		return
 	var decals := _marks.add_growing_tracks(segments)

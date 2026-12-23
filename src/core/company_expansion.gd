@@ -34,7 +34,7 @@ class Element:
 	var platoon: String
 	var unit_type: StringName
 	## The unit's definition from the player's faction roster; null while the unit has no data
-	## yet (the IFV / APC parts until TASK-284 … 286) – such an element is not fielded.
+	## yet (the BTR-82A / BMP-3 parts until TASK-285 / 286) – such an element is not fielded.
 	var definition: UnitDefinition
 
 	func to_dict() -> Dictionary:

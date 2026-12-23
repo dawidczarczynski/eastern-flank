@@ -3,10 +3,12 @@ Mechanised Infantry Squad,Mechanised Infantry Squad,Drużyna piechoty zmechanizo
 Motor Rifle Squad,Motor Rifle Squad,Drużyna zmotoryzowana
 INF,INF,PIECH
 TNK,TNK,CZOŁ
+ROSOM,ROSOM,ROSOM
 CLASS_INFANTRY,Infantry,Piechota
 CLASS_TANK,Tank,Czołg
 CLASS_MLRS,Rocket Artillery,Artyleria rakietowa
 CLASS_SP_ARTILLERY,Self-Propelled Howitzer,Haubica samobieżna
+CLASS_IFV,IFV,BWP
 ART,ART,ART
 TURN,TURN,TURA
 YOUR TURN,YOUR TURN,TWOJA TURA

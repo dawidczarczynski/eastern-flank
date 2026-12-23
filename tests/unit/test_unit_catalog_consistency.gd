@@ -105,4 +105,4 @@ func test_catalog_lists_the_msta() -> void:
 
 
 func test_class_order_lists_the_howitzer_after_the_rocket_artillery() -> void:
-	assert_eq(CatalogUnits.CLASS_ORDER, [&"infantry", &"tank", &"mlrs", &"sp_artillery"])
+	assert_eq(CatalogUnits.CLASS_ORDER, [&"infantry", &"ifv", &"tank", &"mlrs", &"sp_artillery"])

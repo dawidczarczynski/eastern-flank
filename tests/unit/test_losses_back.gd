@@ -1,7 +1,8 @@
 extends TestCase
 ## TASK-281 (ADR 0046, GDD "Losses back"): company strength from the units it entered with
 ## (CompanyExpansion.strength_back), the expanded battle start (Scenario.from_setup with the
-## vehicle-level flag: deployment one unit per hex, platoons in the snapshot, carriers skipped)
+## vehicle-level flag: deployment one unit per hex, platoons in the snapshot, Rosomak fielded since
+## TASK-284, BTR-82A skipped until TASK-286)
 ## and the strengths BattleResult / AutoResolve.resolve_from report with the flag on.
 
 
@@ -86,13 +87,13 @@ static func _expanded_suwalki(seed_value := 5) -> BattleSetup:
 	return setup
 
 
-func test_flag_on_expands_the_default_battle_without_carriers() -> void:
+func test_flag_on_expands_the_default_battle() -> void:
 	var setup := _expanded_suwalki()
 	var state := Scenario.from_setup(setup)
 	assert_true(state != null)
-	# Poland: 5 + 5 squads, 8 Abrams, 3 Homar-K; Russia: 4 x 3 squads, 3 T-72B3, 2 Uragan (the
-	# Rosomak / BTR-82A parts are skipped until their unit data exists).
-	assert_eq(state.units_of(0).size(), 21)
+	# Poland: 2 x (5 squads + 5 Rosomak), 8 Abrams, 3 Homar-K; Russia: 4 x 3 squads, 3 T-72B3,
+	# 2 Uragan (the BTR-82A parts are skipped until their unit data exists, TASK-286).
+	assert_eq(state.units_of(0).size(), 31)
 	assert_eq(state.units_of(1).size(), 17)
 	var tiles := {}
 	for unit: Unit in state.units.values():
@@ -178,17 +179,17 @@ func test_result_reports_losses_back_strengths() -> void:
 	var result := BattleResult.from_battle(setup, state)
 	for i in setup.companies.size():
 		assert_eq(result.companies[i].strength_end, setup.companies[i].strength)
-	# Company 0 (5 squads, weight 2 each): one squad lost -> 10 x 8 / 10 = 8. Company 1 (Abrams):
-	# all destroyed -> 0.
+	# Company 0 (5 squads of weight 2 + 5 Rosomak of weight 1): one squad lost -> 10 x 13 / 15 =
+	# 8.67 -> 9. Company 1 (Abrams): all destroyed -> 0.
 	var squads := _company_units(state, 0)
 	squads[0].hp = 0
 	for unit in _company_units(state, 1):
 		unit.hp = 0
 	result = BattleResult.from_battle(setup, state)
-	assert_eq(result.companies[0].strength_end, 8)
+	assert_eq(result.companies[0].strength_end, 9)
 	assert_eq(result.companies[1].strength_end, 0)
 	assert_eq(result.companies[2].strength_end, 10)
-	assert_eq(BattleResult.company_strengths(setup, state)[0], 8)
+	assert_eq(BattleResult.company_strengths(setup, state)[0], 9)
 
 
 func test_resolve_from_starts_from_losses_back_strengths() -> void:
@@ -224,8 +225,8 @@ func test_flag_default_expands_the_contact_battle() -> void:
 	assert_eq(setup.unit_cap, 60)
 	var state := Scenario.from_setup(setup)
 	assert_true(state != null)
-	# pl_mech_battalion: 4 x 5 squads, 2 x 8 Abrams, 3 Homar-K; ru_motor_rifle_battalion:
-	# 3 x 6 squads, 3 x 6 T-72B3, 4 Uragan (carriers skipped).
-	assert_eq(state.units_of(0).size(), 39)
+	# pl_mech_battalion: 4 x (5 squads + 5 Rosomak), 2 x 8 Abrams, 3 Homar-K;
+	# ru_motor_rifle_battalion: 3 x 6 squads, 3 x 6 T-72B3, 4 Uragan (BTR-82A skipped).
+	assert_eq(state.units_of(0).size(), 59)
 	assert_eq(state.units_of(1).size(), 40)
 	assert_false(BattleSetup.new().vehicle_level)

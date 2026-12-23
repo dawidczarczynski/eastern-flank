@@ -110,6 +110,10 @@ func test_every_unit_has_a_toe() -> void:
 		if not file.ends_with(".tres"):
 			continue
 		var definition := load("res://data/units/" + file) as UnitDefinition
+		if definition.unit_class == &"ifv":
+			# A carrier is part of its squads' company, never a company type (TASK-284).
+			assert_true(CompanyToe.find(definition.id) == null, "no TO&E of %s" % definition.id)
+			continue
 		assert_true(CompanyToe.find(definition.id) != null, "TO&E of %s" % definition.id)
 
 
@@ -328,5 +332,5 @@ func test_unknown_company_type_is_a_plan_error() -> void:
 func test_fieldable_marks_missing_carriers() -> void:
 	var plan := CompanyExpansion.plan(_default_battle())
 	for element in plan.elements:
-		var known := element.unit_type != &"rosomak" and element.unit_type != &"btr82a"
+		var known := element.unit_type != &"btr82a"
 		assert_eq(element.definition != null, known, String(element.unit_type))
