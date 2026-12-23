@@ -66,6 +66,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WaterTerrain` – The ground shaped by the water (TASK-223d, ADR 0034 decisions 2, 3): the render heightfie… (`water_terrain.gd`)
 - `WaterValidator` – The water ruleset of ADR 0034 decision 5 (TASK-223a): lists every error of the rivers, la… (`water_validator.gd`)
 - `WaterWidths` – The width of every WaterNetwork reach (TASK-223j, ADR 0034 decisions 1, 2, 4), after the… (`water_widths.gd`)
+- `WorkSplit` – How a long pure build runs its independent parts (TASK-303): here one after the other on… (`work_split.gd`)
 
 ## src/core/commands/
 
@@ -425,6 +426,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `WaterSurfaces` – The water meshes of a map with real water (TASK-223e, ADR 0034 decision 4): one flat surf… (`water_surfaces.gd`)
 - `Wind` – Global wind shader parameters (TASK-057), shared by grass and later trees / undergrowth (`wind.gd`)
 - `WorkerBlocks` – Runs `count` independent pieces of pure CPU work on the WorkerThreadPool and returns their (`worker_blocks.gd`)
+- `WorkerCrew` – Runs the independent parts of a pure build on the WorkerThreadPool (TASK-303). The parts… (`worker_crew.gd`)
 - `WorkerJob` – One piece of pure CPU work run on the WorkerThreadPool while the main thread does somethi… (`worker_job.gd`)
 - `WorkerParts` – `count` independent pieces of pure CPU work started on the WorkerThreadPool without waiti… (`worker_parts.gd`)
 - `WreckField` – Owner of all wrecks of a battle (TASK-065), a child of the Units node (same space as the… (`wreck_field.gd`)
