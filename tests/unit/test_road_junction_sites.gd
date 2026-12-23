@@ -123,6 +123,29 @@ func test_rows_drive_the_output_and_the_plan_is_deterministic_per_chunk() -> voi
 	assert_eq(_plan(runs).size(), 0)
 
 
+func test_one_planner_shared_by_worker_threads_plans_like_a_serial_one() -> void:
+	# Chunk plans call plan_rect of one planner from several WorkerThreadPool threads at once;
+	# the lazy packed-line cache must not race (script errors seen in the battle, 2026-12-23).
+	var runs: Array[Dictionary] = []
+	for i in 64:
+		runs.append_array(_cross(Vector2(i * 600.0, 0.0), 3, 3))
+	var rects: Array[Rect2] = []
+	for i in 64:
+		rects.append(Rect2(i * 600.0 - 100.0, -100.0, 200.0, 200.0))
+	var serial: Array = []
+	for rect in rects:
+		serial.append(_plan(runs, _town(), rect).size())
+	for round in 6:
+		var shared := RoadJunctionSites.new(_rules, runs, _town(), 3)
+		var counts: Array = []
+		counts.resize(rects.size() * 4)
+		# Four jobs per rectangle: threads hit the same roads' cache entries at the same time.
+		var job := func(i: int) -> void: counts[i] = shared.plan_rect(rects[i % rects.size()]).size()
+		var task := WorkerThreadPool.add_group_task(job, counts.size(), 8, true, "junction race")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+		assert_eq(counts, serial + serial + serial + serial, "round %d" % round)
+
+
 func test_roundabout_mesh_has_island_ring_and_four_signs_and_stays_inside_its_radius() -> void:
 	var site := _plan(_cross(Vector2.ZERO, 3, 3))[0] as Dictionary
 	var row := _rules.junction_rows[site["row"]]

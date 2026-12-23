@@ -93,3 +93,5 @@ Playtest (for the human)
 2. Towns elsewhere on the real map: roundabouts at four-way crossings of secondary roads, traffic lights on a main road crossing; none at T-junctions or in open land.
 3. Play `suwalki_battle`: nothing changes (no qualifying junction there).
 
+
+Fix 2026-12-23 (orchestrator, night): `RoadJunctionSites._packed_of` raced: chunk plans call one planner from several WorkerThreadPool threads and the lazy packed-line cache was an unguarded Dictionary (script errors "Out of bounds get index" in check logs). Guarded with a Mutex; test `test_one_planner_shared_by_worker_threads_plans_like_a_serial_one` fails without it.

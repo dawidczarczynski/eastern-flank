@@ -26,8 +26,10 @@ const REACH_SLACK_M := 20.0
 var _rules: RoadFurnitureRules
 var _runs: Array[Dictionary]
 var _boxes: Array[Rect2] = []
-## Run id -> ScatterPolyline.packed of its line (made when an arm is read).
+## Run id -> ScatterPolyline.packed of its line (made when an arm is read). Chunk plans run on
+## several WorkerThreadPool threads at once, so the cache is guarded by `_packed_lock`.
 var _packed := {}
+var _packed_lock := Mutex.new()
 ## Coarse cell -> PackedInt32Array of the roads of every class / of the roads that can be a link.
 var _cells := {}
 var _link_cells := {}
@@ -91,9 +93,16 @@ func _roads_in(index: Dictionary, area: Rect2) -> PackedInt32Array:
 
 
 func _packed_of(id: int) -> PackedVector4Array:
-	if not _packed.has(id):
-		_packed[id] = ScatterPolyline.packed(_runs[id]["line"])
-	return _packed[id]
+	_packed_lock.lock()
+	var packed: PackedVector4Array = _packed.get(id, PackedVector4Array())
+	_packed_lock.unlock()
+	if not packed.is_empty():
+		return packed
+	packed = ScatterPolyline.packed(_runs[id]["line"])
+	_packed_lock.lock()
+	_packed[id] = packed
+	_packed_lock.unlock()
+	return packed
 
 
 ## Radius of the cleared circle of a row (island + ring), metres.
