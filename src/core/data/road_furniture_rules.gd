@@ -32,6 +32,8 @@ const KIND_NAMES: Array[StringName] = [
 ]
 
 @export var rows: Array[RoadFurnitureRule] = []
+## TASK-218b: the junctions that get a roundabout or traffic lights.
+@export var junction_rows: Array[JunctionRule] = []
 ## Classes that get a solid line along each edge of the carriageway (besides their centre marking).
 @export var edge_line_classes: PackedInt32Array = PackedInt32Array()
 ## A tile (or its neighbour at this distance, metres) of built-up land makes a settlement.
@@ -102,6 +104,15 @@ func rows_for(kind: Kind, road_class: int) -> Array[RoadFurnitureRule]:
 			and row.road_class == road_class
 			and row.mode != RoadFurnitureRule.Mode.NONE
 		):
+			result.append(row)
+	return result
+
+
+## The junction rows of `type`.
+func junction_rows_of(type: JunctionRule.Type) -> Array[JunctionRule]:
+	var result: Array[JunctionRule] = []
+	for row in junction_rows:
+		if row.type == type:
 			result.append(row)
 	return result
 

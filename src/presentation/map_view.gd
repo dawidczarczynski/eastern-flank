@@ -148,6 +148,7 @@ var _surface: TerrainSurface
 ## overlays and the backdrop seam).
 var _lattice: TerrainLattice
 var _furniture: RoadFurnitureField
+var _junction_props: RoadJunctionProps
 ## The real-road ribbon chunk layer (TASK-275b), null without real roads.
 var _road_ribbons: RoadRibbonField
 ## The real buildings (TASK-195a; null: a map without buildings).
@@ -831,6 +832,10 @@ func _build_road_furniture() -> void:
 	if is_instance_valid(_furniture):
 		_furniture.clear()
 	_furniture = null
+	if is_instance_valid(_junction_props):
+		_junction_props.clear()
+		_junction_props.queue_free()
+	_junction_props = null
 	if not RoadFurnitureField.active(_grid):
 		return
 	var field := RoadFurnitureField.new()
@@ -849,8 +854,28 @@ func _build_road_furniture() -> void:
 		_furniture = field
 		_tiles_root.add_child(field)
 		_chunks.register(field.chunk_layer())
+		_build_junction_props(field.rules, area)
 	else:
 		field.free()
+
+
+## Roundabouts and traffic lights (TASK-218b), a chunk layer next to the furniture.
+func _build_junction_props(rules: RoadFurnitureRules, area: Rect2) -> void:
+	var props := RoadJunctionProps.new()
+	props.name = "RoadJunctionProps"
+	if props.setup(
+		_grid, area, vegetation_ground_height, land_cover, _surface.water, SCATTER_SEED, rules
+	):
+		_junction_props = props
+		_tiles_root.add_child(props)
+		_chunks.register(props.chunk_layer())
+	else:
+		props.free()
+
+
+## The roundabout / traffic light layer (null: none), for tests and statistics.
+func junction_props() -> RoadJunctionProps:
+	return _junction_props
 
 
 ## The road furniture layer (null: balanced preset or no real roads), for tests and statistics.
