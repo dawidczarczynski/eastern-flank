@@ -28,4 +28,5 @@ None.
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+- `ReadyBlocks`: up to 10 units unchanged (14 px blocks); 11-33 units share the width of ten (whole-pixel blocks of at least 3 px, 2 px apart); more units draw one bar filled to the ready share. Tests: `tests/unit/test_ready_blocks.gd` (the end-turn module keeps its width at 10 / 31 / 59 units).
+- [AUTONOMOUS DECISION] No new mockup: only the width cap is new, colours and height stay as in the HUD v3 bottom bar.
