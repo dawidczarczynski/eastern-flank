@@ -168,7 +168,8 @@ sync_windows_mirror() {
 		else
 			echo "Mirror: first sync to $mirror (copies the whole project, ~2 min)" >&2
 			cp "$state/files.new" "$copy"
-			: >"$removed"
+			# Leftovers of an earlier use of this mirror would be compiled with the project.
+			(cd "$mirror" && _mirror_file_list) | LC_ALL=C comm -13 "$state/files.new" - >"$removed"
 		fi
 		if [[ -s "$copy" ]]; then
 			tar -cf - --no-recursion -T "$copy" | tar -xf - -C "$mirror" || exit 1
