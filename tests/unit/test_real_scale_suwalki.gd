@@ -9,6 +9,7 @@ const NEAR_REACH := 3.0
 
 static var _view: MapView
 static var _target := Vector2.ZERO
+static var _ring_joined := false
 
 
 func before_all() -> void:
@@ -16,6 +17,12 @@ func before_all() -> void:
 	_view = MapView.new()
 	_view._ready()
 	_view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
+	# As the battle does (TASK-303): the ring is made on the water's worker, joined before the layer
+	# is read again.
+	_view.start_water(grid)
+	_view.join_ring()
+	_ring_joined = grid.ring_made() and _view._map_ring != null and _view._map_ring == grid.ring()
+	_view.join_ring()  # a second join returns at once
 	_view.build(grid)
 	# The forest tile nearest the map centre with forest all around it.
 	var centre := _view.center()
@@ -73,6 +80,22 @@ func _assert_on_surface(offsets: PackedFloat32Array, label: String, at_least: in
 ## A camera 3 m above the ground at `at`: the full trees stand within their range of it.
 func _low_camera(at: Vector2) -> Vector3:
 	return Vector3(at.x, _view.vegetation_ground_height(at.x, at.y) + MapScale.to_units(3.0), at.y)
+
+
+func test_the_ring_made_on_the_water_worker_is_joined_before_the_build() -> void:
+	assert_true(_ring_joined)
+	assert_true(_view.surface() is RingSurface)
+	assert_true(_view.surface().water.area.size.x > 0.0)
+
+
+## TASK-303: the water field is stamped on a worker while the map is built; the finished view has it
+## on the ground and on the lakes.
+func test_the_built_view_draws_the_water_field() -> void:
+	assert_eq(_view._terrain_material().get_shader_parameter(&"water_field_on"), true)
+	var lakes := _view.find_child("Lakes", true, false) as MeshInstance3D
+	var material := lakes.mesh.surface_get_material(0) as ShaderMaterial
+	assert_eq(material.get_shader_parameter(&"clip_to_outline"), true)
+	assert_true(material.get_shader_parameter(&"outline_field") is Texture2D)
 
 
 func test_full_dense_trees_stand_on_the_near_surface() -> void:

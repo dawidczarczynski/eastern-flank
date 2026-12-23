@@ -31,8 +31,40 @@ const NODE := "WaterSurfaces"
 ## Draw order: below the roads, above the terrain.
 const RENDER_PRIORITY := -1
 
+## The mesh arrays `prepare` started, for the next `build` of the same water: [water, WorkerParts].
+static var _prepared: Array = []
 
-## The container node: "Reaches" and "Lakes" meshes (either may be missing).
+
+## Starts making the mesh arrays of `water` on the worker pool (TASK-303: MapView calls it as soon
+## as the water is shaped); the next `build` of it joins them. A start no build took is dropped.
+static func prepare(water: WaterTerrain, threads: bool) -> void:
+	_take_prepared()
+	if water == null or not threads:
+		return
+	var settings := WaterBankSettings.shipped()
+	var look := WaterLookSettings.shipped()
+	var make := func(n: int) -> Array:
+		return reach_arrays(water, settings, look) if n == 0 else lake_arrays(water, settings, look)
+	_prepared = [water, WorkerParts.start(2, make, true, "Water meshes")]
+
+
+## Joins and drops the arrays no `build` took (the view goes away mid-build).
+static func discard_prepared() -> void:
+	_take_prepared()
+
+
+## Joins and forgets the prepared arrays: [water, [reach arrays, lake arrays]], empty without.
+static func _take_prepared() -> Array:
+	if _prepared.is_empty():
+		return []
+	var parts: WorkerParts = _prepared[1]
+	var taken := [_prepared[0], parts.results()]
+	_prepared = []
+	return taken
+
+
+## The container node: "Reaches" and "Lakes" meshes (either may be missing); `bind_field_of`
+## completes the lakes' material.
 static func build(water: WaterTerrain, quality: Dictionary = {}) -> Node3D:
 	var root := Node3D.new()
 	root.name = NODE
@@ -41,13 +73,50 @@ static func build(water: WaterTerrain, quality: Dictionary = {}) -> Node3D:
 	var settings := WaterBankSettings.shipped()
 	var look := WaterLookSettings.shipped()
 	var flow: bool = quality.get("river_flow", true)
-	var reaches := reach_arrays(water, settings, look)
+	var taken := _take_prepared()
+	var ready: Array = taken[1] if not taken.is_empty() and taken[0] == water else []
+	var reaches: Array = reach_arrays(water, settings, look) if ready.is_empty() else ready[0]
 	if not reaches.is_empty():
 		root.add_child(_instance("Reaches", reaches, water, settings, look, false, flow))
-	var lakes := lake_arrays(water, settings, look)
+	var lakes: Array = lake_arrays(water, settings, look) if ready.is_empty() else ready[1]
 	if not lakes.is_empty():
 		root.add_child(_instance("Lakes", lakes, water, settings, look, true, flow))
 	return root
+
+
+## Hands the water field (WaterField.shared, joined here) to the lake material under `parent`'s
+## WaterSurfaces node: MapView calls it once the build is done (TASK-303: the field is stamped on a
+## worker meanwhile). The lake mesh is clipped to the smooth outline of the field (the mesh is grown
+## past the shore so that the terrain cuts it; the outline is the shore).
+static func bind_field_of(parent: Node3D, water: WaterTerrain) -> void:
+	var lakes := parent.get_node_or_null(NodePath(NODE + "/Lakes")) as MeshInstance3D
+	if lakes == null or water == null:
+		return
+	var lake_material := lakes.mesh.surface_get_material(0) as ShaderMaterial
+	var field := WaterField.shared(water)
+	var mpu := water.metres_per_unit
+	lake_material.set_shader_parameter(&"outline_field", WaterField.shared_textures()[1])
+	lake_material.set_shader_parameter(
+		&"outline_rect",
+		Vector4(
+			field.rect_m.position.x / mpu,
+			field.rect_m.position.y / mpu,
+			field.size.x * field.texel_m / mpu,
+			field.size.y * field.texel_m / mpu
+		)
+	)
+	lake_material.set_shader_parameter(&"outline_range", WaterField.RANGE_M)
+	lake_material.set_shader_parameter(&"clip_to_outline", true)
+	lake_material.set_shader_parameter(&"mouth_field", WaterField.shared_textures()[3])
+	lake_material.set_shader_parameter(
+		&"mouth_rect",
+		Vector4(
+			field.rect_m.position.x / mpu,
+			field.rect_m.position.y / mpu,
+			field.level_size.x * WaterField.LEVEL_TEXEL_M / mpu,
+			field.level_size.y * WaterField.LEVEL_TEXEL_M / mpu
+		)
+	)
 
 
 ## bind_forest for the WaterSurfaces node under `parent` and the stand mask of `fill` (the tree line
@@ -425,7 +494,8 @@ static func _instance(
 	return instance
 
 
-## The shader material of the reach (`lake` false) or lake meshes.
+## The shader material of the reach (`lake` false) or lake meshes; the lakes' gets the water field
+## later (`bind_field_of`).
 static func material(
 	water: WaterTerrain,
 	settings: WaterBankSettings,
@@ -464,31 +534,4 @@ static func material(
 	result.set_shader_parameter(
 		&"ground_tol", Vector2(settings.ground_tol_m, settings.ground_tol_per_px_m)
 	)
-	if lake:
-		# The lake mesh is clipped to the smooth outline of the field (the mesh is grown past the
-		# shore so that the terrain cuts it; the outline is the shore).
-		var field := WaterField.shared(water)
-		var mpu := water.metres_per_unit
-		result.set_shader_parameter(&"outline_field", WaterField.shared_textures()[1])
-		result.set_shader_parameter(
-			&"outline_rect",
-			Vector4(
-				field.rect_m.position.x / mpu,
-				field.rect_m.position.y / mpu,
-				field.size.x * field.texel_m / mpu,
-				field.size.y * field.texel_m / mpu
-			)
-		)
-		result.set_shader_parameter(&"outline_range", WaterField.RANGE_M)
-		result.set_shader_parameter(&"clip_to_outline", true)
-		result.set_shader_parameter(&"mouth_field", WaterField.shared_textures()[3])
-		result.set_shader_parameter(
-			&"mouth_rect",
-			Vector4(
-				field.rect_m.position.x / mpu,
-				field.rect_m.position.y / mpu,
-				field.level_size.x * WaterField.LEVEL_TEXEL_M / mpu,
-				field.level_size.y * WaterField.LEVEL_TEXEL_M / mpu
-			)
-		)
 	return result

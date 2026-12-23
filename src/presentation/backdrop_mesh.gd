@@ -5,6 +5,9 @@ extends RefCounted
 ## the ring's inner edge uses the playable border heights, so the seam has no cracks. Heights
 ## beyond the border come from the one ring height function (TASK-204, MapBackdrop.ring_height).
 
+## Ring vertices whose values one worker part computes.
+const VERTEX_BLOCK := 256
+
 var _origin := Vector2.ZERO
 var _step := Vector2.ONE
 ## Lattice cells in x and z, and the ring width in cells.
@@ -78,14 +81,7 @@ func _fill_ring(ring_height: Callable, threads: bool) -> void:
 				)
 		rows[b] = out
 	if threads:
-		var id := WorkerThreadPool.add_group_task(
-			LoadJobs.wrap_group(fill_row, _cells.y + 1, "Ring heights"),
-			_cells.y + 1,
-			-1,
-			true,
-			"Ring heights"
-		)
-		WorkerThreadPool.wait_for_group_task_completion(id)
+		WorkerCrew.spread(fill_row, _cells.y + 1, "Ring heights")
 	else:
 		for b in _cells.y + 1:
 			fill_row.call(b)
@@ -244,7 +240,7 @@ func _vertex_data(vertex_fn: Callable, threads: bool) -> Dictionary:
 	# The per-vertex values, one slot per vertex.
 	var values: Array = []
 	values.resize(vertices.size())
-	var task := func(k: int) -> void:
+	var fill := func(k: int) -> void:
 		var idx := lattice[k]
 		var a := idx % row
 		var b := idx / row
@@ -258,11 +254,14 @@ func _vertex_data(vertex_fn: Callable, threads: bool) -> Dictionary:
 			clampi(b - _ring.y, 0, _inner.y)
 		)
 	if threads:
-		var id := WorkerThreadPool.add_group_task(task, vertices.size(), -1, true, "Backdrop")
-		WorkerThreadPool.wait_for_group_task_completion(id)
+		var blocks := ceili(float(vertices.size()) / VERTEX_BLOCK)
+		var fill_block := func(n: int) -> void:
+			for k in range(n * VERTEX_BLOCK, mini((n + 1) * VERTEX_BLOCK, vertices.size())):
+				fill.call(k)
+		WorkerCrew.spread(fill_block, blocks, "Backdrop")
 	else:
 		for k in vertices.size():
-			task.call(k)
+			fill.call(k)
 	var layers := TerrainSplat.LAYER_COUNT
 	var weights := PackedFloat32Array()
 	weights.resize(vertices.size() * layers)

@@ -285,10 +285,16 @@ func test_a_view_freed_mid_build_joins_its_worker_jobs() -> void:
 	view.build_pause_usec = 0
 	view.build(grid)
 	var pauses := 0
-	while view.is_building() and not FeatureRibbonPlanner.index_started() and pauses < 1000:
+	while view.is_building() and not FeatureRibbonPlanner.index_started() and pauses < 20000:
 		step.emit()
 		pauses += 1
+		OS.delay_usec(200)
 	assert_true(view.is_building(), "suspended mid-build")
 	assert_true(FeatureRibbonPlanner.index_started(), "the index build was queued")
 	view.free()
 	assert_false(FeatureRibbonPlanner.index_started(), "freeing the view joined the index build")
+	assert_true(WaterSurfaces._prepared.is_empty(), "the water mesh arrays")
+	assert_true(WaterField._pending == null, "the water field")
+	assert_eq(
+		WorkerCrew._helpers.size(), 0, "and every crew helper (left at exit they crash Godot)"
+	)

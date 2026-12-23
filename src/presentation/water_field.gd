@@ -41,9 +41,6 @@ const NO_LEVEL := 1.0e6
 ## Rows of the river plane / the level raster per worker block (TASK-275a).
 const BAND_ROWS := 128
 const LEVEL_BAND_ROWS := 32
-## Pool threads `prepare` stamps on: the rest stay free for the build's other jobs (a group task
-## waits until every thread it asked for is free; TASK-275a).
-const PREPARE_THREADS := 2
 
 ## The field of the last WaterTerrain asked for, with its textures (the ground and the lake
 ## meshes read the same one).
@@ -51,9 +48,9 @@ static var _shared_for: WaterTerrain
 static var _shared: WaterField
 ## [river R8, lake R8, levels RF, mouths RGBA8].
 static var _shared_textures: Array[ImageTexture] = []
-## The field `prepare` is stamping (TASK-275a): its WaterTerrain and the _start job ({}: none).
+## The field `prepare` is stamping (TASK-275a): its WaterTerrain and its job (null: none).
 static var _pending_for: WaterTerrain
-static var _pending: Dictionary = {}
+static var _pending: WorkerJob
 
 var rect_m := Rect2()
 var texel_m := TEXEL_M
@@ -69,12 +66,12 @@ var _level_dist := PackedFloat32Array()
 ## The field of `water` (built once, shared by the ground and the water meshes); its textures are
 ## `shared_textures()`.
 static func shared(water: WaterTerrain) -> WaterField:
-	if not _pending.is_empty() and water != _pending_for:
-		_finish(_pending)  # a stale prepare for another water: join its group task, drop the field
+	if water != _pending_for:
+		_take_pending()  # a stale prepare for another water: join its job, drop the field
 	if _shared_for != water or _shared == null:
 		var started := Time.get_ticks_usec()
 		if water == _pending_for:
-			_shared = _finish(_pending)
+			_shared = _take_pending()
 		else:
 			_shared = build(water.network, water.area, TEXEL_M, true)
 		LoadTimeline.span("water_field", started, Time.get_ticks_usec())
@@ -101,29 +98,41 @@ static func build(
 	return _finish(_start(net, area_m, texel, -1 if threads else 0))
 
 
-## Starts stamping the field of `water` on PREPARE_THREADS worker threads (TASK-275a: MapView.build
-## calls it before the ribbon index, which keeps the main thread busy meanwhile); `shared(water)`
-## joins it. Nothing when that field is already shared or being made. `clip_m` (metres, optional;
-## TASK-226b): the field covers only this part of the water's area (the drawn map and ring of a
-## water built over the ring, whose area reaches farther). The lakes and the mouths are stamped on
-## two more workers meanwhile (TASK-226b: on the main thread they cost ~1.4 s with the ring's
-## lakes).
+## Starts stamping the field of `water` on a worker (TASK-275a: MapView.build calls it as soon as
+## the water is shaped); `shared(water)` joins it. Nothing when that field is already shared or
+## being made. `clip_m` (metres, optional; TASK-226b): the field covers only this part of the
+## water's area (the drawn map and ring of a water built over the ring, whose area reaches farther).
+## One low-priority job (TASK-303): the build reads the field seconds later (MapView.build), and
+## must not wait for its own plans behind the stamping.
 static func prepare(water: WaterTerrain, clip_m := Rect2()) -> void:
 	if water == null or water == _pending_for or (water == _shared_for and _shared != null):
 		return
-	if not _pending.is_empty():
-		_finish(_pending)  # an older one: its group task must be joined; its field is discarded
+	_take_pending()  # an older one: joined, its field is discarded
 	_pending_for = water
 	var area := water.area.intersection(clip_m) if clip_m.has_area() else water.area
-	_pending = _start(water.network, area, TEXEL_M, PREPARE_THREADS, true)
+	var net := water.network
+	WaterBankSettings.shipped()  # the worker only reads it
+	_pending = WorkerJob.start(
+		func() -> WaterField: return build(net, area), true, "Water field", false
+	)
+
+
+## Joins and drops the field `prepare` is making, if nobody asked for it (the view goes away).
+static func discard_prepared() -> void:
+	_take_pending()
+
+
+## Joins the job of `prepare` and forgets it: its field, null without one.
+static func _take_pending() -> WaterField:
+	var field: WaterField = _pending.result() if _pending != null else null
+	_pending = null
+	_pending_for = null
+	return field
 
 
 ## The reach bands of a field over `area_m` queued on `threads` pool threads (-1: all, 0: run them
-## here now): {"field", "net", "parts", "rivers" (river band count), "task" (-1: done)}, with
-## `side_jobs` also "lakes" and "mouths" (WorkerJobs of _lake_planes and _stamp_mouths).
-static func _start(
-	net: WaterNetwork, area_m: Rect2, texel: float, threads: int, side_jobs := false
-) -> Dictionary:
+## here now): {"field", "net", "parts", "rivers" (river band count), "task" (-1: done)}.
+static func _start(net: WaterNetwork, area_m: Rect2, texel: float, threads: int) -> Dictionary:
 	var field := WaterField.new()
 	field.texel_m = texel
 	field.rect_m = area_m
@@ -132,29 +141,20 @@ static func _start(
 		ceili(area_m.size.x / LEVEL_TEXEL_M), ceili(area_m.size.y / LEVEL_TEXEL_M)
 	)
 	var seg := _segments(net, area_m)
+	var river_bands := field._segments_by_band(seg, false)
+	var level_bands := field._segments_by_band(seg, true)
 	var rivers := ceili(float(field.size.y) / BAND_ROWS)
 	var count := rivers + ceili(float(field.level_size.y) / LEVEL_BAND_ROWS)
 	var parts := []
 	parts.resize(count)
 	var work := func(k: int) -> void:
 		if k < rivers:
-			parts[k] = field._river_band(seg, k * BAND_ROWS)
+			parts[k] = field._river_band(seg, k * BAND_ROWS, river_bands[k])
 		else:
-			parts[k] = field._level_band(seg, (k - rivers) * LEVEL_BAND_ROWS)
+			var n := k - rivers
+			parts[k] = field._level_band(seg, n * LEVEL_BAND_ROWS, level_bands[n])
 	var task := -1
 	var job := {"field": field, "net": net, "parts": parts, "rivers": rivers}
-	if threads != 0 and side_jobs:
-		# Each writes only its own plane (`lake`, `mouths`) and reads the network.
-		job["lakes"] = WorkerJob.start(
-			func() -> PackedByteArray: return field._lake_planes(net), true, "Water field lakes"
-		)
-		job["mouths"] = WorkerJob.start(
-			func() -> bool:
-				field._stamp_mouths(net)
-				return true,
-			true,
-			"Water field mouths"
-		)
 	if threads == 0:
 		for k in count:
 			work.call(k)
@@ -166,8 +166,7 @@ static func _start(
 	return job
 
 
-## Joins the bands of `job` (from _start), then adds the lakes and the mouths (main thread, or
-## joins their side jobs).
+## Joins the bands of `job` (from _start), then adds the lakes and the mouths.
 static func _finish(job: Dictionary) -> WaterField:
 	if job["task"] >= 0:
 		WorkerThreadPool.wait_for_group_task_completion(job["task"])
@@ -179,15 +178,8 @@ static func _finish(job: Dictionary) -> WaterField:
 		else:
 			field.levels.append_array(parts[k][0])
 			field._level_dist.append_array(parts[k][1])
-	if job.has("lakes"):
-		field._merge_areas(job["net"], (job["lakes"] as WorkerJob).result())
-		(job["mouths"] as WorkerJob).result()
-	else:
-		field._stamp_lakes(job["net"])
-		field._stamp_mouths(job["net"])
-	if is_same(job, _pending):
-		_pending = {}
-		_pending_for = null
+	field._stamp_lakes(job["net"])
+	field._stamp_mouths(job["net"])
 	return field
 
 
@@ -233,10 +225,33 @@ static func _segments(net: WaterNetwork, area_m: Rect2) -> Dictionary:
 	}
 
 
-## The river plane's rows `y0` .. y0 + BAND_ROWS - 1 (clipped to the field) with every segment of
-## `seg` stamped: a texel keeps the smallest code of the distance to a segment's edge (signed,
-## negative inside); pure, safe on a worker.
-func _river_band(seg: Dictionary, y0: int) -> PackedByteArray:
+## The segments of `seg` whose stamp reaches each band of rows of the river plane (`level`: of the
+## level raster), in stamping order (TASK-303: a band walks only those); a row to spare each way.
+func _segments_by_band(seg: Dictionary, level: bool) -> Array[PackedInt32Array]:
+	var row_m := (LEVEL_TEXEL_M * LEVEL_BAND_ROWS) if level else (texel_m * BAND_ROWS)
+	var rows := float(level_size.y) / LEVEL_BAND_ROWS if level else float(size.y) / BAND_ROWS
+	var spare := LEVEL_OUT_M + 2.0 * LEVEL_TEXEL_M if level else OUT_M + 2.0 * texel_m
+	var bands: Array[PackedInt32Array] = []
+	bands.resize(ceili(rows))
+	var a_list: PackedVector2Array = seg["a"]
+	var b_list: PackedVector2Array = seg["b"]
+	var hw_a: PackedFloat32Array = seg["half" if level else "hw_a"]
+	var hw_b: PackedFloat32Array = seg["half" if level else "hw_b"]
+	for s in a_list.size():
+		var grow := maxf(hw_a[s], hw_b[s]) + spare
+		var from := minf(a_list[s].y, b_list[s].y) - grow - rect_m.position.y
+		var to := maxf(a_list[s].y, b_list[s].y) + grow - rect_m.position.y
+		for k in range(
+			maxi(floori(from / row_m), 0), mini(floori(to / row_m), bands.size() - 1) + 1
+		):
+			bands[k].append(s)
+	return bands
+
+
+## The river plane's rows `y0` .. y0 + BAND_ROWS - 1 (clipped to the field) with the segments
+## `among` (indices into `seg`) stamped: a texel keeps the smallest code of the distance to a
+## segment's edge (signed, negative inside); pure, safe on a worker.
+func _river_band(seg: Dictionary, y0: int, among: PackedInt32Array) -> PackedByteArray:
 	var y1 := mini(y0 + BAND_ROWS, size.y) - 1
 	var band := PackedByteArray()
 	band.resize((y1 - y0 + 1) * size.x)
@@ -245,7 +260,7 @@ func _river_band(seg: Dictionary, y0: int) -> PackedByteArray:
 	var b_list: PackedVector2Array = seg["b"]
 	var hw_a_list: PackedFloat32Array = seg["hw_a"]
 	var hw_b_list: PackedFloat32Array = seg["hw_b"]
-	for s in a_list.size():
+	for s in among:
 		var a := a_list[s]
 		var b := b_list[s]
 		var hw_a := hw_a_list[s]
@@ -269,10 +284,10 @@ func _river_band(seg: Dictionary, y0: int) -> PackedByteArray:
 	return band
 
 
-## The level raster's rows `y0` .. y0 + LEVEL_BAND_ROWS - 1 with every segment of `seg` stamped
-## within the half width + LEVEL_OUT_M: [levels, nearest distances] – a texel keeps the level of the
-## nearest segment (the first of equals); pure, safe on a worker.
-func _level_band(seg: Dictionary, y0: int) -> Array:
+## The level raster's rows `y0` .. y0 + LEVEL_BAND_ROWS - 1 with the segments `among` of `seg`
+## stamped within the half width + LEVEL_OUT_M: [levels, nearest distances] – a texel keeps the
+## level of the nearest segment (the first of equals); pure, safe on a worker.
+func _level_band(seg: Dictionary, y0: int, among: PackedInt32Array) -> Array:
 	var y1 := mini(y0 + LEVEL_BAND_ROWS, level_size.y) - 1
 	var count := (y1 - y0 + 1) * level_size.x
 	var band := PackedFloat32Array()
@@ -286,7 +301,7 @@ func _level_band(seg: Dictionary, y0: int) -> Array:
 	var half_list: PackedFloat32Array = seg["half"]
 	var level_a_list: PackedFloat32Array = seg["level_a"]
 	var level_b_list: PackedFloat32Array = seg["level_b"]
-	for s in a_list.size():
+	for s in among:
 		var a := a_list[s]
 		var b := b_list[s]
 		var half := half_list[s]
@@ -422,14 +437,17 @@ func _stamp_lakes(net: WaterNetwork) -> void:
 
 
 ## The lake plane of `net` (`lake`, the still water) and, returned, the plane of its river areas
-## (_stamp_lakes' first half; it reads and writes only `lake`, so a worker may run it beside the
-## reach bands, TASK-226b).
+## (empty without one).
 func _lake_planes(net: WaterNetwork) -> PackedByteArray:
 	# The river areas of the data (a wide river drawn as a polygon) are river water as a whole:
 	# their ground is the river's bed even where the reach's line runs off their middle, so the
 	# ground paints their water (no bare bed beside the reach's strip).
-	_stamp_bodies(net, WaterGeometry.PolygonKind.RIVER)
-	var areas := lake
+	var areas := PackedByteArray()
+	if net.bodies.any(
+		func(b: WaterNetwork.Body) -> bool: return b.kind == WaterGeometry.PolygonKind.RIVER
+	):
+		_stamp_bodies(net, WaterGeometry.PolygonKind.RIVER)
+		areas = lake
 	_stamp_bodies(net, WaterGeometry.PolygonKind.STILL)
 	return areas
 
@@ -565,6 +583,13 @@ func _stamp_mouths(net: WaterNetwork) -> void:
 		var from_shore := mouth.length_m + LEVEL_OUT_M * 2.0
 		var a_lo := 0.0 if mouth.at_start else maxf(total - from_shore, 0.0)
 		var a_hi := minf(from_shore, total) if mouth.at_start else total
+		# Its segments, and the box beyond which no texel lies within reach_m of it (TASK-303: a
+		# reach has hundreds of vertices, a funnel a few).
+		var stretch := _stretch(reach, a_lo, a_hi)
+		var near_box := Rect2(mouth.position, Vector2.ZERO)
+		for i in range(stretch.x, stretch.y + 2):
+			near_box = near_box.expand(reach.points[i])
+		near_box = near_box.grow(reach_m + 1.0)
 		for y in range(y0, y1 + 1):
 			for x in range(x0, x1 + 1):
 				var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * LEVEL_TEXEL_M
@@ -572,8 +597,10 @@ func _stamp_mouths(net: WaterNetwork) -> void:
 				var marsh := WaterMouths.marsh_of(mouth, p)
 				if marsh > 0.0:
 					mouths[at * 4 + 2] = maxi(mouths[at * 4 + 2], roundi(marsh * 255.0))
+				if not near_box.has_point(p):
+					continue
 				var past := (p - mouth.position).dot(mouth.direction)
-				var near := _nearest_along(reach, p, a_lo, a_hi)
+				var near := _nearest_along(reach, p, a_lo, a_hi, stretch)
 				var d: float = near.y
 				var share := WaterMouths.lake_share(mouth, near.x, total)
 				# Off the funnel's water (the lake beside it) the colour is the lake's: the share
@@ -592,13 +619,24 @@ func _stamp_mouths(net: WaterNetwork) -> void:
 				mouths[at * 4 + 1] = 255
 
 
+## The first and the last segment of `reach` that meet the stretch `a_lo` .. `a_hi` metres along it.
+static func _stretch(reach: WaterNetwork.Reach, a_lo: float, a_hi: float) -> Vector2i:
+	var first := 0
+	var last := reach.points.size() - 2
+	while first < last and reach.along[first + 1] < a_lo:
+		first += 1
+	while last > first and reach.along[last] > a_hi:
+		last -= 1
+	return Vector2i(first, last)
+
+
 ## Vector2(along, distance) of the point of `reach` nearest to `p` between `a_lo` and `a_hi` metres
-## along it.
+## along it, whose segments are `stretch` (`_stretch`).
 static func _nearest_along(
-	reach: WaterNetwork.Reach, p: Vector2, a_lo: float, a_hi: float
+	reach: WaterNetwork.Reach, p: Vector2, a_lo: float, a_hi: float, stretch: Vector2i
 ) -> Vector2:
 	var best := Vector2(a_lo, INF)
-	for i in reach.points.size() - 1:
+	for i in range(stretch.x, stretch.y + 1):
 		if reach.along[i + 1] < a_lo or reach.along[i] > a_hi:
 			continue
 		var a := reach.points[i]

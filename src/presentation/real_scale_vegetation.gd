@@ -283,7 +283,7 @@ func clip_ready() -> bool:
 func clip_parcels(parcels: ParcelMap, material: ShaderMaterial = null) -> void:
 	if _shrub_base != null and _shrub_base.result() is VegetationMasks:
 		var masks: VegetationMasks = _shrub_base.result()
-		masks.clear_parcels(parcels)
+		masks.clear_parcels(parcels, WorkerCrew.new("Parcel belt"))
 		if material != null:
 			masks.bind_belt(material)
 

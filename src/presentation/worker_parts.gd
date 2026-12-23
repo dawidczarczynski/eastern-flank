@@ -2,9 +2,10 @@ class_name WorkerParts
 extends RefCounted
 ## `count` independent pieces of pure CPU work started on the WorkerThreadPool without waiting
 ## (TASK-275e: the map build overlaps them with its main-thread stages); `results()` joins them
-## and returns their results in part order. Each part is a task of its own, not a group task: a
-## group completes only when every thread it asked for ran, so one long job elsewhere on the pool
-## would hold it, while single tasks are done by whichever threads are free. Without `threads`
+## and returns their results in part order. The parts are handed out by a WorkerCrew batch, not a
+## group task: a group completes only when every thread it asked for ran, so one long job elsewhere
+## on the pool would hold it. The joining thread runs the parts no worker has taken yet, so a full
+## pool does not hold it either (TASK-303). Without `threads`
 ## the parts run at once in `start`, one after the other: the same results either way. `work(n)`
 ## must only read data that is safe to read from several threads (the planners' rule).
 ## `finish(results)`, when given, runs once on the thread that completes the last part (the
@@ -14,7 +15,7 @@ extends RefCounted
 ## workers had finished them in any order); the results stay in part order.
 static var shuffle_seed := 0
 
-var _ids := PackedInt64Array()
+var _batch: WorkerCrew.Batch = null
 var _results: Array = []
 var _description := ""
 ## [start, end] usec ticks of every part (a worker stage of the load timeline).
@@ -45,11 +46,7 @@ static func start(
 			parts._final = finish.call(results)
 		spans[n] = [started, Time.get_ticks_usec()]
 	if threads and count > 0:
-		for n in count:
-			var run := one.bind(n)
-			parts._ids.append(
-				WorkerThreadPool.add_task(LoadJobs.wrap(run, description), true, description)
-			)
+		parts._batch = WorkerCrew.start(one, count, description)
 	else:
 		var order := range(count)
 		if shuffle_seed != 0:
@@ -69,19 +66,17 @@ static func start(
 
 ## Whether every part has finished (joining them then does not block).
 func done() -> bool:
-	for id in _ids:
-		if not WorkerThreadPool.is_task_completed(id):
-			return false
-	return true
+	return _batch == null or _batch.done()
 
 
-## Waits for every part (the first call) and returns their results in part order.
+## Helps with the parts, waits for every one (the first call) and returns their results in part
+## order.
 func results() -> Array:
 	if not _joined:
 		_joined = true
-		for id in _ids:
-			WorkerThreadPool.wait_for_task_completion(id)
-		_ids = PackedInt64Array()
+		if _batch != null:
+			_batch.finish()
+			_batch = null
 		var first := 0
 		var last := 0
 		var busy := 0

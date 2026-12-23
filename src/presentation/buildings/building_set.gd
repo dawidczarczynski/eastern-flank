@@ -64,10 +64,7 @@ static func make(
 		@warning_ignore("integer_division")
 		parts[k] = result._describe(count * k / JOBS, count * (k + 1) / JOBS)
 	if threads:
-		var task := WorkerThreadPool.add_group_task(
-			LoadJobs.wrap_group(job, JOBS, "Building boxes"), JOBS, -1, true, "Building boxes"
-		)
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		WorkerCrew.spread(job, JOBS, "Building boxes")
 	else:
 		for k in JOBS:
 			job.call(k)

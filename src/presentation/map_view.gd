@@ -151,8 +151,12 @@ var _in_build := false
 ## The map's ring this build shaped the water over (TASK-226b, `_start_water_job`); null: the map's
 ## own water (LOW, generated maps, no theatre layer).
 var _map_ring: MapRing
+## Posted once the worker of `start_water` has made the grid's ring; null when none is made there.
+var _ring_made: Semaphore
 ## [grid, WorkerJob] of `start_water` until `build` takes it over, else empty.
 var _early_water: Array = []
+## The pool task that bakes the parcels during a build, -1 when none runs.
+var _bake_task := -1
 var _paused_at := 0
 var _look: CoverLook
 var _grid: HexGrid
@@ -286,6 +290,10 @@ func _notification(what: int) -> void:
 			_terrain.wait()
 		if _grid != null:
 			FeatureRibbonPlanner.discard_index(_grid)
+		_join_bake()
+		WaterSurfaces.discard_prepared()
+		WaterField.discard_prepared()
+		WorkerCrew.join_all()
 		if _macro != null:
 			_macro.free_all()
 		if _damage != null:
@@ -388,6 +396,7 @@ func build(grid: HexGrid) -> void:
 	# A job `start_water` began for this grid before the build is taken over.
 	var water_job: WorkerJob = null
 	if not _early_water.is_empty() and _early_water[0] == grid:
+		join_ring()
 		water_job = _early_water[1]
 	else:
 		_discard_early_water()
@@ -427,27 +436,13 @@ func build(grid: HexGrid) -> void:
 		if water_job == null:
 			water_job = _start_water_job(grid)
 		ring_job = _start_ring_job(grid, outer)
-	LoadTimeline.stage("water_terrain")
-	await _join(water_job.done)
-	var water: WaterTerrain = water_job.result()
-	# The ground's water field is stamped on two worker threads meanwhile; the ground material
-	# (TerrainGround.set_water) joins it (TASK-275a). Over the ring (TASK-226b) it covers only the
-	# drawn map and ring, not the whole area the ring's water was shaped over.
-	var field_clip := Rect2()
-	if _map_ring != null:
-		var mpu := MapScale.metres_per_unit
-		field_clip = Rect2(outer.position * mpu, outer.size * mpu)
-	WaterField.prepare(water, field_clip)
-	LoadTimeline.done("water_terrain")
-	await _pause()
-	build_stage.emit(&"surface")
-	ring_stats["water"] = (Time.get_ticks_usec() - shaped) / 1000.0
-	LoadTimeline.stage("surface")
-	_surface = TerrainSurface.new(grid)
-	LoadTimeline.done("surface")
+	# The land beyond the map first (it is done before the water over the ring): the parcel bake, the
+	# longest job of the pool, reads its land cover and no water, so it starts here (TASK-303).
+	var ring_surface: RingSurface = null
 	if ring_job != null:
 		var started := Time.get_ticks_usec()
 		LoadTimeline.stage("theatre_wait")
+		await _join(ring_job.done)
 		var made: Dictionary = ring_job.result()
 		LoadTimeline.done("theatre_wait")
 		ring_stats["theatre_wait"] = (Time.get_ticks_usec() - started) / 1000.0
@@ -457,16 +452,8 @@ func build(grid: HexGrid) -> void:
 			buildings_job = BuildingField.gather(grid, threads)
 		land_cover = made["cover"]
 		satellite = made["colour"]
-		if made["surface"] != null:
-			_surface = made["surface"]
-	LoadTimeline.stage("surface_prime")
+		ring_surface = made["surface"]
 	_look = CoverLook.make(land_cover)
-	_surface.prime()
-	_surface.water = water
-	if _map_ring != null and water != null and _surface is RingSurface:
-		(_surface as RingSurface).use_ring_water()
-	LoadTimeline.done("surface_prime")
-	await _pause()
 	# Farmland parcels (TASK-108f) over the mesh and the near backdrop; null without fields. Baked
 	# on a worker thread while the terrain and the backdrop are built (it reads the grid only).
 	_parcels = null
@@ -480,13 +467,31 @@ func build(grid: HexGrid) -> void:
 		var mpp := FieldParcels.DEFAULT_METRES_PER_PIXEL
 		baked[0] = FieldParcels.bake(grid, hex_size, bake_rect, mpp, {}, look, real)
 		bake_span[1] = Time.get_ticks_usec()
-	var bake_task := -1
+	_bake_task = -1
 	if threads:
-		bake_task = WorkerThreadPool.add_task(
+		_bake_task = WorkerThreadPool.add_task(
 			LoadJobs.wrap(bake, "Farmland parcels"), true, "Farmland parcels"
 		)
 	else:
 		bake.call()
+	LoadTimeline.stage("water_terrain")
+	await _join(water_job.done)
+	var water: WaterTerrain = water_job.result()
+	WaterSurfaces.prepare(water, threads)  # the water meshes' arrays, for the ribbons stage
+	LoadTimeline.done("water_terrain")
+	await _pause()
+	build_stage.emit(&"surface")
+	ring_stats["water"] = (Time.get_ticks_usec() - shaped) / 1000.0
+	LoadTimeline.stage("surface")
+	_surface = ring_surface if ring_surface != null else TerrainSurface.new(grid)
+	LoadTimeline.done("surface")
+	LoadTimeline.stage("surface_prime")
+	_surface.prime()
+	_surface.water = water
+	if _map_ring != null and water != null and _surface is RingSurface:
+		(_surface as RingSurface).use_ring_water()
+	LoadTimeline.done("surface_prime")
+	await _pause()
 	build_stage.emit(&"lattice")
 	LoadTimeline.stage("lattice")
 	_lattice = TerrainLattice.new(rect, _surface)
@@ -501,12 +506,19 @@ func build(grid: HexGrid) -> void:
 	# The coarse terrain's plans are queued right after the base shrub masks, before the other
 	# masks: the main thread waits for them next (its material is set in terrain_chunks).
 	_terrain = TerrainChunks.new(grid, hex_size, _lattice, null, _look)
+	# The ground's water field (stamped on a worker beside the grass, joined at the end of the build:
+	# TASK-275a, TASK-303) covers over the ring (TASK-226b) only the drawn map and ring, not the
+	# whole area the ring's water was shaped over.
+	var field_clip := Rect2()
+	if _map_ring != null:
+		var mpu := MapScale.metres_per_unit
+		field_clip = Rect2(outer.position * mpu, outer.size * mpu)
 	var coarse_plans := func() -> void: _terrain.start_coarse(threads)
 	_vegetation.shore_clip_m = (
 		MapRing.playable_rect(grid, MapScale.metres_per_unit) if _map_ring != null else Rect2()
 	)
 	_vegetation.prepare(grid, _lattice, _look, threads, band, coarse_plans)
-	_terrain.start_coarse(threads)
+	coarse_plans.call()  # nothing where `prepare` ran it
 	LoadTimeline.done("vegetation_prepare")
 	LoadTimeline.stage("ribbon_clearance_start")
 	FeatureRibbonPlanner.start_index(_grid, threads)
@@ -524,7 +536,10 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("terrain_chunks")
 	LoadTimeline.stage("terrain_coarse")
 	_terrain.start_coarse(threads)
-	await _join(_terrain.coarse_planned)  # the pool also runs the masks: frames meanwhile
+	# The pool also runs the masks: this thread makes plans too, with frames in between (TASK-303).
+	while _terrain.help_coarse():
+		await _pause()
+	await _join(_terrain.coarse_planned)
 	_terrain.build_all_coarse(threads)
 	_chunks.register(_terrain.chunk_layer())
 	LoadTimeline.done("terrain_coarse")
@@ -558,10 +573,10 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("backdrop")
 	await _pause()
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
-	# The clearance index (started on the pool after the masks): the bridge sites read it.
+	# The clearance index (started on the pool after the masks): the bridge sites read it. Joining it
+	# makes the parts no worker has taken yet here (~50 ms in all, TASK-303).
 	build_stage.emit(&"ribbons")
 	LoadTimeline.stage("ribbon_clearance")
-	await _join(func() -> bool: return FeatureRibbonPlanner.index_done())
 	FeatureRibbonPlanner.clearance_index(_grid)
 	LoadTimeline.done("ribbon_clearance")
 	LoadTimeline.stage("ribbons")
@@ -598,12 +613,11 @@ func build(grid: HexGrid) -> void:
 	await _join(
 		func() -> bool:
 			return (
-				(bake_task < 0 or WorkerThreadPool.is_task_completed(bake_task))
+				(_bake_task < 0 or WorkerThreadPool.is_task_completed(_bake_task))
 				and _vegetation.clip_ready()
 			)
 	)
-	if bake_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(bake_task)
+	_join_bake()
 	LoadTimeline.done("parcels_wait")
 	LoadTimeline.span("parcel_bake", bake_span[0], bake_span[1], LoadTimeline.Lane.WORKER)
 	LoadTimeline.stage("parcels_apply")
@@ -665,6 +679,9 @@ func build(grid: HexGrid) -> void:
 			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)
 		LoadTimeline.done("forest")
+		# The ground's water field, in the shadow of the grass and crops: earlier it would take a core
+		# from the parcels and the tree lines the build waits for (TASK-303).
+		WaterField.prepare(water, field_clip)
 		await _pause()
 		# The GPU area trees (TASK-275k) draw the open-land, forest and young edge trees; without
 		# their compute pass the foliage plan keeps them (set before the first chunk plan).
@@ -716,6 +733,14 @@ func build(grid: HexGrid) -> void:
 	_build_road_furniture()
 	_update_grid()
 	LoadTimeline.done("grid_and_furniture")
+	# The water field, stamped on the pool beside the grass, is joined last: nothing drew or baked the
+	# ground or the lakes before (TASK-303). Started here where the build made no forest.
+	LoadTimeline.stage("set_water")
+	WaterField.prepare(water, field_clip)
+	TerrainGround.set_water(_terrain_material(), _surface.water)
+	WaterSurfaces.bind_field_of(_tiles_root, _surface.water)
+	LoadTimeline.done("set_water")
+	WorkerCrew.reap()
 	_in_build = false
 
 
@@ -796,7 +821,25 @@ func _start_ring_job(grid: HexGrid, outer: Rect2) -> WorkerJob:
 func start_water(grid: HexGrid) -> void:
 	_discard_early_water()
 	_map_ring = null
-	_early_water = [grid, _start_water_job(grid)]
+	_early_water = [grid, _start_water_job(grid, true)]
+
+
+## Waits until the MapRing `start_water` makes on the worker is there: until then no other thread
+## may read the theatre layer or the grid's ring (TASK-303). The battle calls it before it loads the
+## cover; nothing when no ring is being made.
+func join_ring() -> void:
+	if _ring_made == null:
+		return
+	_ring_made.wait()
+	_ring_made = null
+	_map_ring = (_early_water[0] as HexGrid).ring()
+
+
+## Waits for the parcel bake, if one runs.
+func _join_bake() -> void:
+	if _bake_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_bake_task)
+		_bake_task = -1
 
 
 ## Joins and drops a `start_water` job no build took over.
@@ -804,6 +847,7 @@ func _discard_early_water() -> void:
 	if not _early_water.is_empty():
 		(_early_water[1] as WorkerJob).discard()
 	_early_water = []
+	_ring_made = null
 
 
 ## Whether this build draws the water past the map edge (TASK-226b): quality "ring_water" on a map
@@ -824,21 +868,34 @@ static func ring_water_on(quality_features: Dictionary) -> bool:
 ## (WaterTerrain.for_ring, `_map_ring`) when `_wants_ring_water`, else the map's own
 ## (`for_grid`, the old view). The lazy reads the job would make – the grid's water, its ring (the
 ## theatre layer), the shipped settings and the static corner tables – are made here first, on
-## this thread, so the worker reads only.
-func _start_water_job(grid: HexGrid) -> WorkerJob:
+## this thread, so the worker reads only; with `ring_there` the worker makes the ring itself first
+## (~0.17 s, TASK-303) and `join_ring` hands it over. It shares its long loops with a WorkerCrew
+## (TASK-303: the build waits for this job while most of the pool is still idle).
+func _start_water_job(grid: HexGrid, ring_there := false) -> WorkerJob:
 	grid.water()
-	if _wants_ring_water(grid):
-		LoadTimeline.stage("water_ring")
-		_map_ring = grid.ring()
-		LoadTimeline.done("water_ring")
 	WaterTerrainSettings.shipped()
 	WaterNetworkSettings.shipped()
 	MapRing.corners(0.0, 0.0)
 	TerrainSurface.new(grid).prime()
-	var ring := _map_ring
+	var made: Semaphore = null
+	if _wants_ring_water(grid):
+		if ring_there and threads and not grid.ring_made():
+			made = Semaphore.new()
+			_ring_made = made
+		else:
+			LoadTimeline.stage("water_ring")
+			_map_ring = grid.ring()
+			LoadTimeline.done("water_ring")
+	var ready := _map_ring
 	var mpu := MapScale.metres_per_unit
+	var crew := WorkerCrew.new("Water terrain part") if threads else null
 	return WorkerJob.start(
-		func() -> WaterTerrain: return WaterTerrain.for_ring(grid, ring, mpu),
+		func() -> WaterTerrain:
+			var ring := ready
+			if made != null:
+				ring = grid.ring()
+				made.post()
+			return WaterTerrain.for_ring(grid, ring, mpu, crew),
 		threads,
 		"Water terrain"
 	)
@@ -1266,7 +1323,8 @@ static func _splat(type: int, normal_y: float, v: Vector3, noise: Vector2) -> Pa
 	)
 
 
-## The ground material shared by the playable terrain and the backdrop (TerrainGround).
+## The ground material shared by the playable terrain and the backdrop (TerrainGround); `build` adds
+## the water field to it later (TASK-303).
 func _terrain_material() -> ShaderMaterial:
 	if _ground_material == null:
 		LoadTimeline.stage("ground_material")
@@ -1280,9 +1338,6 @@ func _terrain_material() -> ShaderMaterial:
 		SatelliteColour.apply(_ground_material, satellite)
 		LoadTimeline.done("satellite")
 		TerrainGround.set_grass_tone(_ground_material)
-		LoadTimeline.stage("set_water")
-		TerrainGround.set_water(_ground_material, _surface.water)
-		LoadTimeline.done("set_water")
 		TerrainGround.set_cheap_ground(_ground_material, quality)
 		LoadTimeline.done("ground_material")
 	return _ground_material
