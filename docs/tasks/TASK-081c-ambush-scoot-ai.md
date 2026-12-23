@@ -72,3 +72,5 @@ HUD and visuals, Smoke / Blind fire AI use, Resupply, Camouflage, pass-through a
 
 
 [NIGHT DECISION] 2026-12-23 (orchestrator): closed as done. Open question for the human: the contact battle moves to 65 % Poland with the orders (56 % without); the default Suwałki battle stays at 51.5 %.
+
+Human decision 2026-12-23: the contact battle's 65 % Poland win rate with orders (56 % without; default battle 51.5 %) is accepted as is – the contact scenario may be uneven.
