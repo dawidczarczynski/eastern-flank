@@ -37,7 +37,9 @@ func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
 			_disc(keep_off, size, Vector2(w.x, w.z), clearing, area, per_unit)
 	if FeatureRibbonPlanner.has_features(grid):
 		for kind: FeatureRibbonPlanner.Kind in [
-			FeatureRibbonPlanner.Kind.ROAD, FeatureRibbonPlanner.Kind.RIVER
+			FeatureRibbonPlanner.Kind.ROAD,
+			FeatureRibbonPlanner.Kind.RIVER,
+			FeatureRibbonPlanner.Kind.RAIL
 		]:
 			var lines := FeatureRibbonPlanner.lines(grid, kind)
 			var halves := FeatureRibbonPlanner.half_widths(grid, kind)

@@ -180,6 +180,11 @@ static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
 			for n in lines.size():
 				list.append([lines[n], halves[n]])
 			inputs["roads" if kind == FeatureRibbonPlanner.Kind.ROAD else "rivers"] = list
+		# Railways keep plants off and have a herb verge like the roads (TASK-219b).
+		var rails := FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.RAIL)
+		var rail_halves := FeatureRibbonPlanner.half_widths(grid, FeatureRibbonPlanner.Kind.RAIL)
+		for n in rails.size():
+			(inputs["roads"] as Array).append([rails[n], rail_halves[n]])
 	return inputs
 
 

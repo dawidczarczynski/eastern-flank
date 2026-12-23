@@ -24,9 +24,11 @@ extends RefCounted
 ## MapView drapes the triangles on the terrain mesh, one mesh per kind; scatter keeps clear of
 ## the same centrelines (`is_clear`). Look values, not balance data.
 
-enum Kind { ROAD, RIVER }
-const _KINDS: Array[Kind] = [Kind.ROAD, Kind.RIVER]
+## RAIL (TASK-219b): only the lines and widths to keep clear of (RailLines); Railways draws them.
+enum Kind { ROAD, RIVER, RAIL }
+const _KINDS: Array[Kind] = [Kind.ROAD, Kind.RIVER, Kind.RAIL]
 const _NO_ENTRY: Array = []
+const _NO_TILES: Dictionary = {}
 ## Centre to side midpoint: half the distance between neighbouring centres (√3/2 · HEX_SIZE).
 const HALF_SEGMENT := Hex.SQRT3 / 2.0 * Hex.SIZE
 ## Road look in metres (TASK-108b), converted with MapScale: a 5 m carriageway with a 2.5 m worn
@@ -104,11 +106,13 @@ const WALL_MARGIN := 0.06
 static var _plan_cache: Dictionary = {}
 static var _index_grid := 0
 static var _index_version := -1
+static var _index_rail := -1
 static var _index_scale := 0.0
 static var _index_real_roads := false
 static var _features_grid := 0
 static var _features_links := -1
 static var _features_roads := -1
+static var _features_rail := -1
 static var _features_has := false
 static var _features_real := false
 static var _index: Dictionary = {}
@@ -133,16 +137,20 @@ static func _refresh_features(grid: HexGrid) -> void:
 		id == _features_grid
 		and grid.links_version() == _features_links
 		and grid.roads_version() == _features_roads
+		and grid.rail_version() == _features_rail
 	):
 		return
 	_features_grid = id
 	_features_links = grid.links_version()
 	_features_roads = grid.roads_version()
+	_features_rail = grid.rail_version()
 	_features_real = RoadRibbons.active(grid)
-	_features_has = grid.has_links() or _features_real
+	_features_has = grid.has_links() or _features_real or grid.has_rail()
 
 
 static func links(grid: HexGrid, c: Vector2i, kind: Kind) -> int:
+	if kind == Kind.RAIL:
+		return grid.rail_links(c)
 	return grid.road_links(c) if kind == Kind.ROAD else grid.river_links(c)
 
 
@@ -361,7 +369,7 @@ static func has_ribbons(grid: HexGrid, coord: Vector2i) -> bool:
 		return false
 	var index := clearance_index(grid)
 	for kind: Kind in _KINDS:
-		if (index[kind] as Dictionary).has(coord):
+		if (index.get(kind, _NO_TILES) as Dictionary).has(coord):
 			return true
 	return false
 
@@ -376,7 +384,7 @@ static func is_clear(grid: HexGrid, x: float, z: float) -> bool:
 	var index := clearance_index(grid)
 	var coord := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	for kind: Kind in _KINDS:
-		var entry: Array = (index[kind] as Dictionary).get(coord, _NO_ENTRY)
+		var entry: Array = (index.get(kind, _NO_TILES) as Dictionary).get(coord, _NO_ENTRY)
 		if entry.is_empty():
 			continue
 		var pairs: PackedVector2Array = entry[0]
@@ -416,7 +424,7 @@ static func without_ribbons(grid: HexGrid, items: Array) -> Array:
 static func _nearest(grid: HexGrid, kind: Kind, x: float, z: float, to_edge: bool) -> float:
 	if not has_features(grid):
 		return INF
-	var tiles: Dictionary = clearance_index(grid)[kind]
+	var tiles: Dictionary = clearance_index(grid).get(kind, _NO_TILES)
 	var coord := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	if not tiles.has(coord):
 		return INF
@@ -493,6 +501,7 @@ static func _index_current(grid: HexGrid) -> bool:
 	return (
 		grid.get_instance_id() == _index_grid
 		and grid.links_version() == _index_version
+		and grid.rail_version() == _index_rail
 		and MapScale.metres_per_unit == _index_scale
 		and _features_real == _index_real_roads
 	)
@@ -500,10 +509,11 @@ static func _index_current(grid: HexGrid) -> bool:
 
 static func _index_key(grid: HexGrid) -> String:
 	return (
-		"%d_%d_%f_%d"
+		"%d_%d_%d_%f_%d"
 		% [
 			grid.get_instance_id(),
 			grid.links_version(),
+			grid.rail_version(),
 			MapScale.metres_per_unit,
 			int(_features_real)
 		]
@@ -516,14 +526,18 @@ static func _publish_index(grid: HexGrid, index: Dictionary) -> void:
 	_index_scale = MapScale.metres_per_unit
 	_index_grid = grid.get_instance_id()
 	_index_version = grid.links_version()
+	_index_rail = grid.rail_version()
 
 
 ## The parts of the clearance index of `grid`: [kind, first line, end line, with discs], each
 ## about index_part_segments segments, in the order the serial index registers them (lines, then
-## the kind's discs). Depends on the plans only, never on the thread count. Reads the plan cache.
+## the kind's discs); none of RAIL on a map without a railway. Depends on the plans only, never on
+## the thread count. Reads the plan cache.
 static func index_parts(grid: HexGrid) -> Array:
 	var parts: Array = []
 	for kind: Kind in Kind.values():
+		if kind == Kind.RAIL and not grid.has_rail():
+			continue
 		var all_lines := lines(grid, kind)
 		var first := 0
 		var segments := 0
@@ -563,7 +577,8 @@ static func index_part(plans: Array, part: Array) -> Dictionary:
 	var plan: Dictionary = plans[kind]
 	var all_lines: Array[PackedVector2Array] = plan["lines"]
 	var widths: Array[PackedFloat32Array] = plan["half_widths"]
-	var plan_water: Array[PackedFloat32Array] = plan["water"]
+	var plan_water: Array[PackedFloat32Array] = []
+	plan_water.assign(plan.get("water", []))
 	# Every segment of the part in registration order: ends (2 a segment), half, water.
 	var pairs := PackedVector2Array()
 	var halves := PackedFloat32Array()
@@ -638,8 +653,9 @@ static func index_part(plans: Array, part: Array) -> Dictionary:
 ## the merge equals registering every segment in order on one thread.
 static func _merge_index(parts: Array, results: Array) -> Dictionary:
 	var index: Dictionary = {}
-	for kind: Kind in Kind.values():
-		index[kind] = {}
+	for part: Array in parts:
+		if not index.has(part[0]):
+			index[part[0]] = {}
 	for n in parts.size():
 		var tiles: Dictionary = index[parts[n][0]]
 		var part: Dictionary = results[n]
@@ -708,7 +724,11 @@ static func _plan(grid: HexGrid, kind: Kind) -> Dictionary:
 			grid.links_version(),
 			kind,
 			MapScale.metres_per_unit,
-			1 if kind == Kind.ROAD and RoadRibbons.active(grid) else 0
+			(
+				grid.rail_version()
+				if kind == Kind.RAIL
+				else (1 if kind == Kind.ROAD and RoadRibbons.active(grid) else 0)
+			)
 		]
 	)
 	if _plan_cache.has(key):
@@ -723,6 +743,8 @@ static func _plan(grid: HexGrid, kind: Kind) -> Dictionary:
 static func _build_plan(grid: HexGrid, kind: Kind) -> Dictionary:
 	if kind == Kind.ROAD and RoadRibbons.active(grid):
 		return RoadRibbons.plan(grid)
+	if kind == Kind.RAIL:
+		return RailLines.clear_plan(grid)
 	var result_lines: Array[PackedVector2Array] = []
 	var result_widths: Array[PackedFloat32Array] = []
 	var result_discs := PackedVector3Array()
