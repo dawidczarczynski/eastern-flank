@@ -1,6 +1,6 @@
 # TASK-285: IFV unit: BMP-3 (data, catalog entry, procedural model; later TO&E variant)
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: data, presentation (model), docs (unit catalog)
 - **Depends on**: TASK-283 (soft: TASK-284 – class `ifv` first)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Single-unit stats, TO&E), "Stat derivation rules" → "Single-unit rules" (IFV derivation)
@@ -57,3 +57,9 @@ None while behind the flag (TASK-296: BMP-3 stats).
 - Checked in renders: rear view, gun at −5° and +60° with the turret forward. Not checked: a battle screenshot and the frame suite.
 - Deviations: antenna bases with stubs instead of whips and a lowered searchlight, both to keep the catalog height of 2.45 m; hatches closed.
 - No recoil: the catalog entry declares no `gun_recoil`, so the model has no `Barrel` pivot. Needs the mechanism in `unit.json` first (as the BTR-82A has).
+
+### Verification (2026-12-23)
+
+- Seen in a flag-on battle render with the default Russian TO&E temporarily switched to BMP-3: the vehicle stands in the field with the IFV symbol and label; Russia has 29 units. Movement and firing were not seen in the game.
+- `StaffMapContactPreview.draft` carries the variant too (vehicle-level setups only).
+- Follow-up idea: `gun_recoil` is not declared in the catalog for the BMP-3 and the Rosomak, so their barrels do not recoil.

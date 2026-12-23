@@ -229,7 +229,7 @@ static func draft(
 			planned.unit_type = company.unit_type
 			planned.strength = company.strength
 			planned.ref = company.ref
-			if setup.vehicle_level:
+			if result.vehicle_level:
 				planned.toe = company.toe
 			result.companies.append(planned)
 	return result

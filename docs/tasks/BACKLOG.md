@@ -46,9 +46,9 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-213](TASK-213-remove-tactical-hex-code-and-docs.md) | Continuous tactical space (9/9): remove the tactical hex fields and code, update ARCHITECTURE / GDD / MANUAL | 🔴 blocked | TASK-209, TASK-210, TASK-211, TASK-212 |
 | [TASK-214](TASK-214-continuous-operational-layer.md) | Operational layer without hexes: design decision (one world in metres for both scales) – to refine with the human before any code | 💡 idea | TASK-213 |
 | [TASK-284](TASK-284-ifv-rosomak.md) | Vehicle-level units: IFV KTO Rosomak (data, catalog, model, class `ifv`) | 🔵 done | TASK-283 |
-| [TASK-285](TASK-285-ifv-bmp3.md) | Vehicle-level units: IFV BMP-3 (data, catalog, model; later Russian TO&E variant) | 🟡 in progress | TASK-283 (soft: TASK-284) |
-| [TASK-286](TASK-286-apc-btr82a.md) | Vehicle-level units: BTR-82A for the motor rifle company (data, catalog, model) | 🟡 in progress | TASK-283 (soft: TASK-284) |
-| [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286 |
+| [TASK-285](TASK-285-ifv-bmp3.md) | Vehicle-level units: IFV BMP-3 (data, catalog, model; later Russian TO&E variant) | 🔵 done | TASK-283 (soft: TASK-284) |
+| [TASK-286](TASK-286-apc-btr82a.md) | Vehicle-level units: BTR-82A for the motor rifle company (data, catalog, model) | 🔵 done | TASK-283 (soft: TASK-284) |
+| [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🟢 ready | TASK-282, TASK-284, TASK-286 |
 | [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🔴 blocked | TASK-281, TASK-288, TASK-208 |
 | [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🔴 blocked | TASK-289, TASK-210 |
 | [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔴 blocked | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |

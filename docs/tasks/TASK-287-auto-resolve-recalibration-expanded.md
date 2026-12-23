@@ -1,6 +1,6 @@
 # TASK-287: Auto-resolve recalibration against played vehicle-level battles
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core (simulation harness), data
 - **Depends on**: TASK-282, TASK-284, TASK-286
 - **Sections**: GDD "Battle hand-off and auto-resolve" (Vehicle-level battles and auto-resolve), "Units" → "Vehicle-level battle units"
