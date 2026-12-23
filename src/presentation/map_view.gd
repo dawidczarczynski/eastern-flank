@@ -736,6 +736,7 @@ func _build_road_ribbons() -> void:
 	_road_ribbons = null
 	var field := RoadRibbonField.new()
 	field.name = "RoadRibbons"
+	field.ground_colour = _ground_colour()
 	var surface := _surface
 	var origin := _lattice.origin
 	var drape := func(points: PackedVector2Array) -> PackedVector3Array:
@@ -770,6 +771,18 @@ func _build_road_ribbons() -> void:
 			)
 			if bridges != null:
 				_tiles_root.add_child(bridges)
+
+
+## The satellite colour at a world point (TASK-255: the embankments take the ground's hue);
+## invalid without a colour layer. Thread-safe (one raster, read only).
+func _ground_colour() -> Callable:
+	if satellite == null or satellite.image == null or satellite.image.get_width() == 0:
+		return Callable()
+	var cell := satellite.rect.size.x / satellite.image.get_width()
+	var raster := ColourRaster.from_image(
+		satellite.image, cell, satellite.rect.position + Vector2.ONE * cell * 0.5
+	)
+	return func(x: float, z: float) -> Color: return raster.sample(x, z)
 
 
 ## The exact drape of the bridge decks (MapView._ribbon_drape's ground, one thread: the road

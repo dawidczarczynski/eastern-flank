@@ -55,17 +55,22 @@ var _length := {}
 var _memo := RoadJunctions.Memo.new()
 ## The runs' strip numbers (TASK-275i: a run crosses many cells).
 var _strip_styles := RoadRibbons.StripStyles.new()
+## The height profile of the grade-separated crossings (TASK-255; null: everything draped).
+var _elevation: RoadElevation
 
 
 ## The index of `grid`'s real roads; `bridge_sites` as RoadRibbons.mesh (bridge runs are cut
 ## under their decks), or `lookup` (TASK-275h: the sites near a cell are asked for when it is
-## planned); `threads`: the run boxes in blocks on the pool (the same index). Main thread (loads
-## the style rules).
+## planned); `threads`: the run boxes in blocks on the pool (the same index). `drape` (TASK-255):
+## Callable(points: PackedVector2Array world units) -> PackedVector3Array, the ribbon's exact
+## drape; when valid the grade-separated crossings are solved (RoadElevation) on that ground and
+## the raised runs' vertices carry their heights (`raise`). Main thread (loads the style rules).
 func _init(
 	grid: HexGrid,
 	bridge_sites: Array[Dictionary] = [],
 	threads := false,
-	lookup: BridgeSiteLookup = null
+	lookup: BridgeSiteLookup = null,
+	drape := Callable()
 ) -> void:
 	_roads = grid.roads()
 	_mpu = MapScale.metres_per_unit
@@ -94,6 +99,53 @@ func _init(
 		for x in range(first.x, last.x + 1):
 			for y in range(first.y, last.y + 1):
 				(_buckets.get_or_add(Vector2i(x, y), []) as Array).append(run)
+	if drape.is_valid():
+		var started := Time.get_ticks_usec()
+		_elevation = _solve_elevation(drape)
+		if _elevation != null:
+			print(
+				(
+					"Road elevation: %.0f ms, %s"
+					% [(Time.get_ticks_usec() - started) / 1000.0, _elevation.stats()]
+				)
+			)
+
+
+## The grade-separated crossings on the ground of `drape` (metres in and out); river bridge runs
+## (a bridge site covers them) are left to the bridges.
+func _solve_elevation(drape: Callable) -> RoadElevation:
+	var mpu := _mpu
+	var ground := func(points: PackedVector2Array) -> PackedFloat32Array:
+		var units := PackedVector2Array()
+		units.resize(points.size())
+		for k in points.size():
+			units[k] = points[k] / mpu
+		var draped: PackedVector3Array = drape.call(units)
+		var out := PackedFloat32Array()
+		out.resize(draped.size())
+		for k in draped.size():
+			out[k] = draped[k].y * mpu
+		return out
+	var skip := func(run: int) -> bool: return not _circles_of(run).is_empty()
+	var solved := RoadElevation.solve(
+		_roads, _courses, ground, _info["half"], _info["verge"], runs_in, skip
+	)
+	return null if solved.is_empty() else solved
+
+
+## The raised roads' profile (TASK-255; null: none).
+func elevation() -> RoadElevation:
+	return _elevation
+
+
+## Per run the carriageway half width, metres (RoadRibbons.junction_info).
+func half_widths() -> PackedFloat32Array:
+	return _info["half"]
+
+
+## Per run the verge width, metres.
+func verges() -> PackedFloat32Array:
+	return _info["verge"]
 
 
 ## Block `b` of the runs: [their boxes, Vector2i length cell -> metres of drawn course].
@@ -177,15 +229,30 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 		func(centres: PackedVector2Array) -> PackedByteArray:
 			return _owned(centres, claims, [origin, size, cell]),
 		strip_rect,
-		_strip_styles
+		_strip_styles,
+		_elevation
 	)
 	for run in strips:
 		var circles := _circles_of(run)
 		RoadRibbons.append_run(out, _roads, run, _courses[run], nodes, circles, joins, _mpu, owner)
 	for patch: Dictionary in joins["patches"]:
 		if _cell_of(patch["node"], origin, size) == cell:
+			var base := out.points.size()
 			RoadPatchMesh.append(out, patch, _mpu)
+			if _elevation != null:
+				_raise_patch(out, base, patch["node"])
 	return out.to_dictionary()
+
+
+## TASK-255: the vertices of a junction patch from `base` on take the height of the raised run
+## nearest to each (RoadElevation.height_near), when a raised run touches the patch's node.
+func _raise_patch(out: RoadRibbons.MeshArrays, base: int, node: Vector2) -> void:
+	if _elevation.height_near(node, node) <= RoadElevation.NONE:
+		return
+	out.pad_raise()
+	for k in range(base, out.points.size()):
+		var height := _elevation.height_near(out.points[k] * _mpu, node)
+		out.raise[k] = height / _mpu if height > RoadElevation.NONE else RoadRibbons.RAISE_NONE
 
 
 ## The deck circles (RoadRibbons.site_circles) that may cut run `run`: none for a run that is not

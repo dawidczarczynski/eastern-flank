@@ -1,0 +1,613 @@
+class_name RoadStructures
+extends RefCounted
+## The structures of the raised roads (TASK-255) from their height profile (RoadElevation), per
+## rectangle (a road ribbon chunk, RoadRibbonField): two merged meshes, one concrete (decks with
+## parapets, piers, abutments) and one embankment (the earth body under a raised road that is no
+## deck: a flat top under the ribbon and 1 : SLOPE side slopes down to the terrain). An interval
+## between two samples belongs to the rectangle of its midpoint, a pier or an abutment to the
+## rectangle of its point, so neighbouring chunks share nothing. Pure (the ground is a callable),
+## deterministic, any thread. Look values, not balance data.
+
+## Deck: carriageway plus this on each side, metres.
+const DECK_SHOULDER_M := 1.5
+## Concrete parapet on each deck edge, metres.
+const PARAPET_WIDTH_M := 0.3
+const PARAPET_HEIGHT_M := 0.9
+## Longest span between two piers (or a pier and an abutment), metres.
+const PIER_SPAN_M := 30.0
+## Pier column side and how far it reaches below the ground, metres.
+const PIER_SIDE_M := 0.9
+const PIER_FOOT_M := 0.05
+## Shortest pier worth drawing (deck underside over the ground), metres.
+const PIER_MIN_M := 0.5
+## Abutment wall thickness (along the road) and depth below the ground, metres.
+const ABUTMENT_M := 1.5
+const ABUTMENT_FOOT_M := 0.5
+## Embankment side slope: horizontal metres per metre of height.
+const SLOPE := 1.5
+## The embankment top lies this far under the ribbon; its foot this far under the ground.
+const TOP_SINK_M := 0.03
+const FOOT_SINK_M := 0.3
+## A pier stays this far (metres) beyond a lower road's verge.
+const PIER_ROAD_CLEAR_M := 1.5
+## Texture tile of the embankment grass, metres.
+const GRASS_TILE_M := 6.0
+const CONCRETE_COLOR := Color("#8c8a83")
+## The terrain's grass layer (Poly Haven, CC0, credited with the ground textures) and its index
+## in TerrainTextures.LAYERS (its look tint is applied like the terrain's).
+const GRASS_PATH := "res://assets/third_party/textures/ground/grass/albedo.jpg"
+const GRASS_LAYER := 0
+## Side of the embankment texture, pixels.
+const GRASS_SIZE := 512
+
+static var _bank_material: StandardMaterial3D
+static var _concrete_material: StandardMaterial3D
+static var _grass_mean := Color(0.25, 0.25, 0.15)
+## The look values bank_colour reads (taken on the main thread with the material).
+static var _grass_tint := Vector3.ONE
+static var _satellite_gain := 1.0
+static var _near_tint := 0.25
+
+
+## The concrete (decks, parapets, piers, abutments) and embankment geometry of `rect` (metres,
+## half-open): {"concrete": [vertices, normals], "bank": [vertices, normals, uvs, colours],
+## "piers": int} with vertices in world units. `ground`: Callable(points: PackedVector2Array
+## metres) -> PackedFloat32Array metres; `half` / `verge`: per run carriageway half width and
+## verge (m); `colour`: Callable(x, z world units) -> sRGB Color of the satellite layer (invalid:
+## none, see bank_colour).
+static func build(
+	elevation: RoadElevation,
+	rect: Rect2,
+	ground: Callable,
+	half: PackedFloat32Array,
+	verge: PackedFloat32Array,
+	mpu: float,
+	colour := Callable()
+) -> Dictionary:
+	var out := {
+		"concrete": [PackedVector3Array(), PackedVector3Array()],
+		"bank":
+		[PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray()],
+		"piers": 0,
+	}
+	if elevation == null:
+		return out
+	for run in elevation.raised_runs():
+		var prof := elevation.profile(run)
+		if not _box(prof.points).grow(1.0).intersects(rect.grow(PIER_SPAN_M), true):
+			continue
+		_append_run(out, elevation, prof, rect, ground, half, verge, mpu)
+	var bank: Array = out["bank"]
+	var vertices: PackedVector3Array = bank[0]
+	var colours: PackedColorArray = bank[3]
+	colours.resize(vertices.size())
+	var none := bank_colour(Color(0, 0, 0, 0))
+	for k in vertices.size():
+		colours[k] = (
+			bank_colour(colour.call(vertices[k].x, vertices[k].z)) if colour.is_valid() else none
+		)
+	bank[3] = colours
+	return out
+
+
+## An ArrayMesh of `arrays` ([vertices, normals] or [vertices, normals, uvs]) with `material`;
+## null without triangles.
+static func mesh(arrays: Array, material: Material) -> ArrayMesh:
+	var vertices: PackedVector3Array = arrays[0]
+	if vertices.is_empty():
+		return null
+	var surface := []
+	surface.resize(Mesh.ARRAY_MAX)
+	surface[Mesh.ARRAY_VERTEX] = vertices
+	surface[Mesh.ARRAY_NORMAL] = arrays[1]
+	if arrays.size() > 2:
+		surface[Mesh.ARRAY_TEX_UV] = arrays[2]
+	if arrays.size() > 3:
+		surface[Mesh.ARRAY_COLOR] = arrays[3]
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
+	result.surface_set_material(0, material)
+	return result
+
+
+## The concrete material (shared).
+static func concrete_material() -> StandardMaterial3D:
+	if _concrete_material == null:
+		_concrete_material = StandardMaterial3D.new()
+		_concrete_material.albedo_color = CONCRETE_COLOR
+		_concrete_material.roughness = 0.9
+	return _concrete_material
+
+
+## The embankment material: the terrain's grass texture times the vertex colours (`bank_colour`).
+## Shared; made on the main thread (RoadRibbonField.setup).
+static func bank_material() -> StandardMaterial3D:
+	if _bank_material == null:
+		_bank_material = StandardMaterial3D.new()
+		_bank_material.vertex_color_use_as_albedo = true
+		_grass_tint = LookPreset.layer_tints(TerrainGround.LAYER_TINTS)[GRASS_LAYER]
+		var values := LookPreset.satellite()
+		_satellite_gain = float(values["gain"])
+		_near_tint = float(values["near_tint"])
+		_bank_material.roughness = 1.0
+		if FileAccess.file_exists(GRASS_PATH):
+			var image := Image.new()
+			if image.load_jpg_from_buffer(FileAccess.get_file_as_bytes(GRASS_PATH)) == OK:
+				image.convert(Image.FORMAT_RGB8)
+				if image.get_width() > GRASS_SIZE:
+					image.resize(GRASS_SIZE, GRASS_SIZE, Image.INTERPOLATE_BILINEAR)
+				var small := image.duplicate() as Image
+				small.resize(1, 1, Image.INTERPOLATE_BILINEAR)
+				_grass_mean = small.get_pixel(0, 0).srgb_to_linear()
+				image.generate_mipmaps()
+				_bank_material.albedo_texture = ImageTexture.create_from_image(image)
+	return _bank_material
+
+
+## The linear vertex colour of an embankment vertex whose ground has the sRGB satellite colour
+## `srgb` (alpha 0: none): the texture times it is the grass layer with its look tint, taken
+## `near_tint` of the way to the satellite hue as the terrain near the camera takes it
+## (SatelliteColour.ground at distance 0).
+static func bank_colour(srgb: Color) -> Color:
+	var mean := _grass_mean
+	var tint := _grass_tint
+	var target := Color(mean.r * tint.x, mean.g * tint.y, mean.b * tint.z)
+	if srgb.a > 0.0:
+		var layer := srgb.srgb_to_linear() * _satellite_gain
+		target = target.lerp(SatelliteColour.hue(target, layer), _near_tint)
+	return Color(
+		target.r / maxf(mean.r, 1e-3), target.g / maxf(mean.g, 1e-3), target.b / maxf(mean.b, 1e-3)
+	)
+
+
+static func _append_run(
+	out: Dictionary,
+	elevation: RoadElevation,
+	prof: RoadElevation.Profile,
+	rect: Rect2,
+	ground: Callable,
+	half: PackedFloat32Array,
+	verge: PackedFloat32Array,
+	mpu: float
+) -> void:
+	var n := prof.points.size()
+	var run := prof.run
+	var h_c := half[run]
+	# The ribbon's verge must not overhang the deck (seen from below as a seam).
+	var deck_w := h_c + maxf(DECK_SHOULDER_M, verge[run] + PARAPET_WIDTH_M)
+	var bank_w := h_c + verge[run]
+	var normals := PackedVector2Array()
+	normals.resize(n)
+	for k in n:
+		var a := prof.points[maxi(k - 1, 0)]
+		var b := prof.points[mini(k + 1, n - 1)]
+		var t := (b - a).normalized()
+		normals[k] = Vector2(-t.y, t.x)
+	# The heights the road surface really has (never under the ground).
+	var top := PackedFloat32Array()
+	top.resize(n)
+	for k in n:
+		top[k] = maxf(prof.height[k], prof.ground[k])
+	# The embankment edges and feet of the intervals this rectangle owns.
+	var owned := PackedByteArray()
+	owned.resize(maxi(n - 1, 0))
+	var need := PackedByteArray()
+	need.resize(n)
+	for k in range(1, n):
+		var mid := (prof.points[k - 1] + prof.points[k]) * 0.5
+		if (prof.raised(k - 1) or prof.raised(k)) and rect.has_point(mid):
+			owned[k - 1] = 1
+			need[k - 1] = 1
+			need[k] = 1
+	var feet := _feet(prof, normals, top, need, bank_w, ground)
+	var concrete: Array = out["concrete"]
+	var bank: Array = out["bank"]
+	for k in range(1, n):
+		if owned[k - 1] == 0:
+			continue
+		if prof.deck[k - 1] == 1 and prof.deck[k] == 1:
+			_deck_interval(concrete, prof, normals, top, k, deck_w, mpu)
+		else:
+			_bank_interval(bank, prof, normals, top, feet, k, bank_w, mpu)
+	_abutments(concrete, prof, normals, top, rect, deck_w, mpu)
+	out["piers"] = (
+		int(out["piers"]) + _piers(concrete, elevation, prof, rect, ground, half, verge, mpu)
+	)
+
+
+## Per needed sample the embankment foot on each side: [left foot (x, y metres, z), right foot]
+## as Vector3 (x, height, z) in metres, the foot SLOPE x the height beyond the edge.
+static func _feet(
+	prof: RoadElevation.Profile,
+	normals: PackedVector2Array,
+	top: PackedFloat32Array,
+	need: PackedByteArray,
+	bank_w: float,
+	ground: Callable
+) -> Dictionary:
+	var at := PackedInt32Array()
+	var edges := PackedVector2Array()
+	for k in prof.points.size():
+		if need[k] == 0:
+			continue
+		at.append(k)
+		edges.append(prof.points[k] - normals[k] * bank_w)
+		edges.append(prof.points[k] + normals[k] * bank_w)
+	var result := {}
+	if at.is_empty():
+		return result
+	var edge_ground: PackedFloat32Array = ground.call(edges)
+	var toes := PackedVector2Array()
+	for i in at.size():
+		var k := at[i]
+		for side in 2:
+			var drop := maxf(top[k] - edge_ground[2 * i + side], 0.0)
+			var sign := -1.0 if side == 0 else 1.0
+			toes.append(prof.points[k] + normals[k] * sign * (bank_w + SLOPE * drop))
+	var toe_ground: PackedFloat32Array = ground.call(toes)
+	for i in at.size():
+		var k := at[i]
+		var feet: Array[Vector3] = []
+		for side in 2:
+			var p := toes[2 * i + side]
+			feet.append(Vector3(p.x, toe_ground[2 * i + side] - FOOT_SINK_M, p.y))
+		result[k] = feet
+	return result
+
+
+static func _v(p: Vector2, y: float, mpu: float) -> Vector3:
+	return Vector3(p.x / mpu, y / mpu, p.y / mpu)
+
+
+static func _deck_interval(
+	concrete: Array,
+	prof: RoadElevation.Profile,
+	normals: PackedVector2Array,
+	top: PackedFloat32Array,
+	k: int,
+	deck_w: float,
+	mpu: float
+) -> void:
+	var vs: PackedVector3Array = concrete[0]
+	var ns: PackedVector3Array = concrete[1]
+	var p0 := prof.points[k - 1]
+	var p1 := prof.points[k]
+	var n0 := normals[k - 1]
+	var n1 := normals[k]
+	var t0 := top[k - 1]
+	var t1 := top[k]
+	var d0 := t0 - RoadElevation.DECK_M
+	var d1 := t1 - RoadElevation.DECK_M
+	var side := Vector3(n0.x + n1.x, 0.0, n0.y + n1.y).normalized()
+	# Slab: top (under the ribbon), underside, the two outer faces.
+	_quad(
+		vs,
+		ns,
+		[
+			_v(p0 - n0 * deck_w, t0, mpu),
+			_v(p0 + n0 * deck_w, t0, mpu),
+			_v(p1 + n1 * deck_w, t1, mpu),
+			_v(p1 - n1 * deck_w, t1, mpu)
+		],
+		Vector3.UP
+	)
+	_quad(
+		vs,
+		ns,
+		[
+			_v(p0 - n0 * deck_w, d0, mpu),
+			_v(p1 - n1 * deck_w, d1, mpu),
+			_v(p1 + n1 * deck_w, d1, mpu),
+			_v(p0 + n0 * deck_w, d0, mpu)
+		],
+		Vector3.DOWN
+	)
+	for sign: float in [-1.0, 1.0]:
+		var outer0 := p0 + n0 * deck_w * sign
+		var outer1 := p1 + n1 * deck_w * sign
+		var inner0 := p0 + n0 * (deck_w - PARAPET_WIDTH_M) * sign
+		var inner1 := p1 + n1 * (deck_w - PARAPET_WIDTH_M) * sign
+		var up0 := t0 + PARAPET_HEIGHT_M
+		var up1 := t1 + PARAPET_HEIGHT_M
+		# Outer face from the underside to the parapet top, the parapet top and inner face.
+		_quad(
+			vs,
+			ns,
+			[_v(outer0, d0, mpu), _v(outer1, d1, mpu), _v(outer1, up1, mpu), _v(outer0, up0, mpu)],
+			side * sign
+		)
+		_quad(
+			vs,
+			ns,
+			[
+				_v(outer0, up0, mpu),
+				_v(outer1, up1, mpu),
+				_v(inner1, up1, mpu),
+				_v(inner0, up0, mpu)
+			],
+			Vector3.UP
+		)
+		_quad(
+			vs,
+			ns,
+			[_v(inner0, t0, mpu), _v(inner0, up0, mpu), _v(inner1, up1, mpu), _v(inner1, t1, mpu)],
+			-side * sign
+		)
+
+
+static func _bank_interval(
+	bank: Array,
+	prof: RoadElevation.Profile,
+	normals: PackedVector2Array,
+	top: PackedFloat32Array,
+	feet: Dictionary,
+	k: int,
+	bank_w: float,
+	mpu: float
+) -> void:
+	var vs: PackedVector3Array = bank[0]
+	var ns: PackedVector3Array = bank[1]
+	var uvs: PackedVector2Array = bank[2]
+	var p0 := prof.points[k - 1]
+	var p1 := prof.points[k]
+	var n0 := normals[k - 1]
+	var n1 := normals[k]
+	var t0 := top[k - 1] - TOP_SINK_M
+	var t1 := top[k] - TOP_SINK_M
+	var f0: Array = feet[k - 1]
+	var f1: Array = feet[k]
+	var side := Vector3(n0.x + n1.x, 0.0, n0.y + n1.y).normalized()
+	_quad_uv(
+		vs,
+		ns,
+		uvs,
+		[
+			_v(p0 - n0 * bank_w, t0, mpu),
+			_v(p0 + n0 * bank_w, t0, mpu),
+			_v(p1 + n1 * bank_w, t1, mpu),
+			_v(p1 - n1 * bank_w, t1, mpu)
+		],
+		Vector3.UP,
+		mpu
+	)
+	for s in 2:
+		var sign := -1.0 if s == 0 else 1.0
+		var e0 := _v(p0 + n0 * bank_w * sign, t0, mpu)
+		var e1 := _v(p1 + n1 * bank_w * sign, t1, mpu)
+		var foot0: Vector3 = f0[s] / mpu
+		var foot1: Vector3 = f1[s] / mpu
+		_quad_uv(vs, ns, uvs, [e0, e1, foot1, foot0], (side * sign + Vector3.UP).normalized(), mpu)
+
+
+## An abutment wall at each end of a deck stretch whose deck stands off the ground: from the
+## deck's underside down below the ground, ABUTMENT_M thick away from the span.
+static func _abutments(
+	concrete: Array,
+	prof: RoadElevation.Profile,
+	normals: PackedVector2Array,
+	top: PackedFloat32Array,
+	rect: Rect2,
+	deck_w: float,
+	mpu: float
+) -> void:
+	var n := prof.points.size()
+	for k in n:
+		if prof.deck[k] == 0 or not prof.raised(k) or not rect.has_point(prof.points[k]):
+			continue
+		var starts := k == 0 or prof.deck[k - 1] == 0
+		var ends := k == n - 1 or prof.deck[k + 1] == 0
+		if not (starts or ends) or (starts and ends):
+			continue
+		var p := prof.points[k]
+		var span_dir := (prof.points[mini(k + 1, n - 1)] - prof.points[maxi(k - 1, 0)]).normalized()
+		var away := -span_dir if starts else span_dir
+		var nrm := normals[k]
+		# The deck's end face (underside to the road) and the parapets' end faces.
+		var vs: PackedVector3Array = concrete[0]
+		var ns: PackedVector3Array = concrete[1]
+		var facing := Vector3(away.x, 0.0, away.y)
+		var under := top[k] - RoadElevation.DECK_M
+		var over := top[k] + PARAPET_HEIGHT_M
+		_quad(
+			vs,
+			ns,
+			[
+				_v(p - nrm * deck_w, under, mpu),
+				_v(p + nrm * deck_w, under, mpu),
+				_v(p + nrm * deck_w, top[k], mpu),
+				_v(p - nrm * deck_w, top[k], mpu)
+			],
+			facing
+		)
+		for sign: float in [-1.0, 1.0]:
+			var outer := p + nrm * deck_w * sign
+			var inner := p + nrm * (deck_w - PARAPET_WIDTH_M) * sign
+			_quad(
+				vs,
+				ns,
+				[
+					_v(inner, top[k], mpu),
+					_v(outer, top[k], mpu),
+					_v(outer, over, mpu),
+					_v(inner, over, mpu)
+				],
+				facing
+			)
+		var hi := top[k] - RoadElevation.DECK_M
+		var lo := prof.ground[k] - ABUTMENT_FOOT_M
+		if hi <= lo:
+			continue
+		_box_y(
+			concrete,
+			p + away * (ABUTMENT_M * 0.5),
+			away,
+			nrm,
+			ABUTMENT_M,
+			deck_w * 2.0,
+			lo,
+			hi,
+			mpu
+		)
+
+
+## The piers of each deck stretch whose point lies in `rect`: n spans of at most PIER_SPAN_M
+## between the stretch ends, a pair of columns at each inner division, none within a lower
+## road's verge (PIER_ROAD_CLEAR_M). Returns the pairs drawn.
+static func _piers(
+	concrete: Array,
+	elevation: RoadElevation,
+	prof: RoadElevation.Profile,
+	rect: Rect2,
+	ground: Callable,
+	half: PackedFloat32Array,
+	verge: PackedFloat32Array,
+	mpu: float
+) -> int:
+	var spots := pier_spots(elevation, prof, half, verge)
+	var offset := maxf(half[prof.run] * 0.6, 1.2)
+	var drawn := 0
+	for spot: Array in spots:
+		var at: Vector2 = spot[0]
+		if not rect.has_point(at):
+			continue
+		var dir: Vector2 = spot[1]
+		var deck_top: float = spot[2]
+		var nrm := Vector2(-dir.y, dir.x)
+		var feet := PackedVector2Array([at - nrm * offset, at + nrm * offset])
+		# Each column's foot: its lowest corner's ground (a slope never shows a floating corner).
+		var corners := PackedVector2Array()
+		var half_side := PIER_SIDE_M * 0.5
+		for foot in feet:
+			for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				corners.append(foot + (dir * c.x + nrm * c.y) * half_side)
+		var grounds: PackedFloat32Array = ground.call(corners)
+		var hi := deck_top - RoadElevation.DECK_M
+		var made := false
+		for i in 2:
+			var low := minf(
+				minf(grounds[4 * i], grounds[4 * i + 1]),
+				minf(grounds[4 * i + 2], grounds[4 * i + 3])
+			)
+			var lo := low - PIER_FOOT_M
+			if hi - low < PIER_MIN_M:
+				continue
+			_box_y(concrete, feet[i], dir, nrm, PIER_SIDE_M, PIER_SIDE_M, lo, hi, mpu)
+			made = true
+		if made:
+			drawn += 1
+	return drawn
+
+
+## The pier positions of a raised profile: [point (m), unit direction along the road, deck top
+## (m)] per pier pair, in course order (tests read them).
+static func pier_spots(
+	elevation: RoadElevation,
+	prof: RoadElevation.Profile,
+	half: PackedFloat32Array,
+	verge: PackedFloat32Array
+) -> Array:
+	var spots := []
+	var n := prof.points.size()
+	var crossings := elevation.crossings_of(prof.run)
+	var k := 0
+	while k < n:
+		if prof.deck[k] == 0:
+			k += 1
+			continue
+		var first := k
+		while k + 1 < n and prof.deck[k + 1] == 1:
+			k += 1
+		var last := k
+		k += 1
+		var s0 := prof.along[first]
+		var length := prof.along[last] - s0
+		var spans := ceili(length / PIER_SPAN_M)
+		for i in range(1, spans):
+			var s := s0 + length * i / spans
+			var clear := true
+			for c: Dictionary in crossings:
+				var lower: int = c["lower"]
+				var reach := half[lower] + verge[lower] + PIER_ROAD_CLEAR_M + PIER_SIDE_M
+				if absf(s - float(c["upper_along"])) * maxf(float(c["sin"]), 0.3) < reach:
+					clear = false
+			if not clear:
+				continue
+			var j := clampi(prof.along.bsearch(s), 1, n - 1)
+			var t := inverse_lerp(prof.along[j - 1], prof.along[j], s)
+			var at := prof.points[j - 1].lerp(prof.points[j], t)
+			var dir := (prof.points[j] - prof.points[j - 1]).normalized()
+			spots.append([at, dir, prof.height_at(s)])
+	return spots
+
+
+## A vertical box centred on `at` (metres): `length` along `dir`, `width` along `nrm`, from `lo`
+## to `hi` (metres): four sides (no top or bottom: hidden under the deck and in the ground).
+static func _box_y(
+	concrete: Array,
+	at: Vector2,
+	dir: Vector2,
+	nrm: Vector2,
+	length: float,
+	width: float,
+	lo: float,
+	hi: float,
+	mpu: float
+) -> void:
+	var vs: PackedVector3Array = concrete[0]
+	var ns: PackedVector3Array = concrete[1]
+	var a := dir * length * 0.5
+	var b := nrm * width * 0.5
+	var corners: Array[Vector2] = [at - a - b, at + a - b, at + a + b, at - a + b]
+	for i in 4:
+		var c0 := corners[i]
+		var c1 := corners[(i + 1) % 4]
+		var mid := (c0 + c1) * 0.5 - at
+		_quad(
+			vs,
+			ns,
+			[_v(c0, lo, mpu), _v(c1, lo, mpu), _v(c1, hi, mpu), _v(c0, hi, mpu)],
+			Vector3(mid.x, 0.0, mid.y).normalized()
+		)
+
+
+static func _box(points: PackedVector2Array) -> Rect2:
+	var lo := Vector2.INF
+	var hi := -Vector2.INF
+	for p in points:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	return Rect2(lo, hi - lo)
+
+
+## The quad with corners `c` (in order around it) as two triangles facing `outward` (flat
+## normal, wound clockwise seen from outside like Godot's front faces; as Bridges._quad).
+static func _quad(
+	vertices: PackedVector3Array, normals: PackedVector3Array, c: Array, outward: Vector3
+) -> void:
+	var normal: Vector3 = (c[1] - c[0]).cross(c[3] - c[0]).normalized()
+	if normal == Vector3.ZERO:
+		normal = outward
+	if normal.dot(outward) < 0.0:
+		normal = -normal
+	for tri: Array in [[c[0], c[1], c[2]], [c[0], c[2], c[3]]]:
+		if (tri[1] - tri[0]).cross(tri[2] - tri[0]).dot(normal) > 0.0:
+			tri = [tri[0], tri[2], tri[1]]
+		for v: Vector3 in tri:
+			vertices.append(v)
+			normals.append(normal)
+
+
+## `_quad` with planar UVs (world metres / GRASS_TILE_M).
+static func _quad_uv(
+	vertices: PackedVector3Array,
+	normals: PackedVector3Array,
+	uvs: PackedVector2Array,
+	c: Array,
+	outward: Vector3,
+	mpu: float
+) -> void:
+	var start := vertices.size()
+	_quad(vertices, normals, c, outward)
+	for k in range(start, vertices.size()):
+		var v := vertices[k]
+		uvs.append(Vector2(v.x, v.z) * (mpu / GRASS_TILE_M))

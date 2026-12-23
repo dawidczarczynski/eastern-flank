@@ -30,6 +30,9 @@ const MAX_PART_SIDE := 4
 ## Fade-in of a chunk built in the background, seconds.
 const FADE_SECONDS := 0.6
 
+## Callable(x, z world units) -> sRGB Color of the satellite layer (TASK-255 embankments; invalid:
+## none), set before `setup`. Thread-safe.
+var ground_colour := Callable()
 var _planner: RoadRibbonChunks
 ## Callable(points: PackedVector2Array) -> PackedVector3Array: the exact drape (thread-safe).
 var _drape := Callable()
@@ -80,11 +83,15 @@ func setup(
 	if not RoadRibbons.active(grid):
 		return false
 	var lookup := sites if sites != null else BridgeSiteLookup.fixed([])
-	_planner = RoadRibbonChunks.new(grid, [], threads, lookup)
+	_planner = RoadRibbonChunks.new(grid, [], threads, lookup, drape)
 	if _planner.is_empty():
 		return false
 	_drape = drape
 	_material = road_material
+	if _planner.elevation() != null:
+		# The structure materials are shared: made here, on the main thread (TASK-255).
+		RoadStructures.concrete_material()
+		RoadStructures.bank_material()
 	if bridge_drape.is_valid() and lookup.per_chunk():
 		_bridge_drape = bridge_drape
 		_bridge_material = Bridges.material()
@@ -123,12 +130,46 @@ func planner() -> RoadRibbonChunks:
 
 ## Part `part` of `count` of `chunk` (worker): [the ArrayMesh of its ribbon, draped (the class
 ## lift added; null without road), the deck ArrayMesh of the chunk's bridge sites (part 0 only;
-## null without)].
+## null without), the concrete and the embankment ArrayMesh of the chunk's raised roads
+## (TASK-255, RoadStructures; part 0 only, null without)].
 func plan_part(chunk: Vector2i, part: int, count: int) -> Array:
 	var bridges: ArrayMesh = null
 	if part == 0 and _bridge_drape.is_valid():
 		bridges = Bridges.mesh(chunk_sites(chunk), _bridge_drape, _bridge_material)
-	return [_road_part(chunk, part, count), bridges]
+	var structures: Array = [null, null]
+	if part == 0:
+		structures = _structures(chunk)
+	return [_road_part(chunk, part, count), bridges, structures[0], structures[1]]
+
+
+## The raised roads' structures of `chunk` (TASK-255): [concrete ArrayMesh, embankment ArrayMesh],
+## null where there is none.
+func _structures(chunk: Vector2i) -> Array:
+	var elevation := _planner.elevation()
+	if elevation == null:
+		return [null, null]
+	var mpu := MapScale.metres_per_unit
+	var rect := Rect2(_origin + Vector2(chunk) * CHUNK_UNITS, Vector2.ONE * CHUNK_UNITS)
+	var metres := Rect2(rect.position * mpu, rect.size * mpu)
+	var drape := _drape
+	var ground := func(points: PackedVector2Array) -> PackedFloat32Array:
+		var units := PackedVector2Array()
+		units.resize(points.size())
+		for k in points.size():
+			units[k] = points[k] / mpu
+		var draped: PackedVector3Array = drape.call(units)
+		var out := PackedFloat32Array()
+		out.resize(draped.size())
+		for k in draped.size():
+			out[k] = draped[k].y * mpu
+		return out
+	var made := RoadStructures.build(
+		elevation, metres, ground, _planner.half_widths(), _planner.verges(), mpu, ground_colour
+	)
+	return [
+		RoadStructures.mesh(made["concrete"], RoadStructures.concrete_material()),
+		RoadStructures.mesh(made["bank"], RoadStructures.bank_material()),
+	]
 
 
 ## The bridge sites whose point lies in `chunk` (by its cell index: every site in one chunk).
@@ -151,6 +192,11 @@ func _road_part(chunk: Vector2i, part: int, count: int) -> ArrayMesh:
 		return null
 	var vertices: PackedVector3Array = _drape.call(points)
 	var lifts: PackedFloat32Array = data["lift"]
+	var raise: PackedFloat32Array = data.get("raise", PackedFloat32Array())
+	if raise.size() == vertices.size():
+		# TASK-255: a raised road lies on its deck / embankment, never under the ground.
+		for i in vertices.size():
+			vertices[i].y = maxf(vertices[i].y, raise[i])
 	for i in vertices.size():
 		vertices[i].y += lifts[i]
 	data["vertices"] = vertices
@@ -186,6 +232,16 @@ func build_chunk(chunk: Vector2i, meshes: Variant) -> void:
 		if decks != null:
 			var node := Bridges.node(decks, _bridge_shadows)
 			node.name = "Bridges_%d_%d" % [chunk.x, chunk.y]
+			_add_node(node, nodes, fade)
+		var concrete: ArrayMesh = plan[2] if plan.size() > 2 else null
+		if concrete != null:
+			var node := Bridges.node(concrete, _bridge_shadows)
+			node.name = "Overpasses_%d_%d" % [chunk.x, chunk.y]
+			_add_node(node, nodes, fade)
+		var bank: ArrayMesh = plan[3] if plan.size() > 3 else null
+		if bank != null:
+			var node := Bridges.node(bank, false)
+			node.name = "Embankments_%d_%d" % [chunk.x, chunk.y]
 			_add_node(node, nodes, fade)
 	if not nodes.is_empty():
 		_nodes[chunk] = nodes
