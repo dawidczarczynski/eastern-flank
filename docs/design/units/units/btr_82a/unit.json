@@ -1,0 +1,200 @@
+{
+  "id": "btr_82a",
+  "real_name": "BTR-82A",
+  "variant_note": "Russian Army BTR-82A with the 30 mm 2A72 turret",
+  "class": "apc",
+  "mobility": "wheeled",
+  "operators": [
+    "russia"
+  ],
+  "in_service": "2013-present",
+  "country_of_origin": "Russia",
+  "crew": 3,
+  "weight_t": 16.0,
+  "armament": {
+    "main": "30 mm 2A72 autocannon in the stabilised BPPU turret (300 rounds)",
+    "secondary": "7.62 mm PKTM coaxial machine gun (2,000 rounds); 2 × 3 81 mm smoke grenade launchers on the turret"
+  },
+  "protection": "Welded steel hull against small arms and shell splinters, multi-layer anti-fragmentation liner inside, reinforced multi-layer floor against mines/IEDs, energy-absorbing seats, overpressure NBC system",
+  "speed_road_kmh": 80,
+  "range_km": 700,
+  "notes": "Carries 7 dismounts besides the crew of 3. Fully amphibious (water-jet, about 9 km/h afloat). KAMAZ-740.14-300 diesel, 300 hp. 8×8, front two axles steer.",
+  "dimensions": {
+    "hull_length": 7.58,
+    "width": 2.985,
+    "height": 3.025,
+    "sources": [
+      "https://www.kolesa.ru/article/perezhivet-li-btr82a-amerikanskogo-strajkera-2015-06-18",
+      "https://www.zr.ru/content/articles/946454-na-smenu-btr-82a-chto-vnutri-u/"
+    ]
+  },
+  "silhouette_features": [
+    "8×8 wheeled amphibious hull (BTR-80 hull), 4 large road wheels per side",
+    "Side troop door/hatch between the 2nd and 3rd axle",
+    "Small one-man BPPU turret on the hull roof with a long thin 30 mm 2A72 barrel and a coaxial PKTM",
+    "Three forward-facing 81 mm smoke grenade launchers on each side of the turret",
+    "Water-jet propulsion for swimming (outlet at the hull rear)"
+  ],
+  "mechanisms": {
+    "wheels": {},
+    "turret_traverse": {
+      "traverse_deg": "full",
+      "elevation_deg": [
+        -7,
+        70
+      ]
+    },
+    "gun_recoil": {
+      "recoil_m": 0.5
+    }
+  },
+  "images": [
+    {
+      "file": "side_1.jpg",
+      "view": "side",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Arzamas_Machinery_Plant_(36).jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin, AMZ plant; clean left side"
+    },
+    {
+      "file": "three_quarter_1.jpg",
+      "view": "three_quarter",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Interpolitex2016part2-50.jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin, Interpolitex 2016; front left three-quarter"
+    },
+    {
+      "file": "three_quarter_2.jpg",
+      "view": "three_quarter",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Army2016demo-002.jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin, Army-2016; left side from the front, turret detail"
+    },
+    {
+      "file": "three_quarter_3.jpg",
+      "view": "three_quarter",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Arzamas_Machinery_Plant_(37).jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin, AMZ plant; rear right three-quarter"
+    },
+    {
+      "file": "rear_1.jpg",
+      "view": "rear",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Arzamas_Machinery_Plant_(38).jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin, AMZ plant; straight rear"
+    },
+    {
+      "file": "detail_1.jpg",
+      "view": "detail",
+      "source_url": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Manufacturer (VPK) datasheet board: dimensions source"
+    }
+  ],
+  "image_candidates": [
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/BTR-82A_30mm_2A72_autocannon_01.jpg",
+      "view": "detail",
+      "license": "CC BY 4.0",
+      "source_page": "https://commons.wikimedia.org/wiki/File:BTR-82A_30mm_2A72_autocannon_01.jpg",
+      "note": "BPPU turret with the 30 mm 2A72 and smoke launchers"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/BTR-82A_turret_-_June_2023.jpg",
+      "view": "detail",
+      "license": "CC BY 4.0",
+      "source_page": "https://commons.wikimedia.org/wiki/File:BTR-82A_turret_-_June_2023.jpg",
+      "note": "BTR-82A turret, Western Military District 2023 (mil.ru, CC BY 4.0)"
+    }
+  ],
+  "provenance": {
+    "variant_note": {
+      "source": "https://ru.wikipedia.org/wiki/%D0%91%D0%A2%D0%A0-82",
+      "verified": true
+    },
+    "in_service": {
+      "source": "https://ru.wikipedia.org/wiki/%D0%91%D0%A2%D0%A0-82",
+      "verified": true
+    },
+    "country_of_origin": {
+      "source": "https://ru.wikipedia.org/wiki/%D0%91%D0%A2%D0%A0-82",
+      "verified": true
+    },
+    "operators": {
+      "source": "https://www.army-technology.com/projects/btr-82a-armoured-personnel-carrier/",
+      "verified": true
+    },
+    "crew": {
+      "source": "https://ru.wikipedia.org/wiki/%D0%91%D0%A2%D0%A0-82",
+      "verified": true
+    },
+    "weight_t": {
+      "source": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg (VPK manufacturer datasheet board): full mass",
+      "verified": true
+    },
+    "armament.main": {
+      "source": "https://www.zr.ru/content/articles/946454-na-smenu-btr-82a-chto-vnutri-u/",
+      "verified": true
+    },
+    "armament.secondary": {
+      "source": "https://www.zr.ru/content/articles/946454-na-smenu-btr-82a-chto-vnutri-u/ ; smoke launchers: https://www.army-technology.com/projects/btr-82a-armoured-personnel-carrier/",
+      "verified": true
+    },
+    "protection": {
+      "source": "https://www.army-technology.com/projects/btr-82a-armoured-personnel-carrier/",
+      "verified": true
+    },
+    "speed_road_kmh": {
+      "source": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg (VPK manufacturer datasheet board)",
+      "verified": true
+    },
+    "range_km": {
+      "source": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg (VPK manufacturer datasheet board): road range",
+      "verified": true
+    },
+    "notes": {
+      "source": "https://www.kolesa.ru/article/perezhivet-li-btr82a-amerikanskogo-strajkera-2015-06-18",
+      "verified": true
+    },
+    "dimensions.hull_length": {
+      "source": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg (VPK manufacturer datasheet board)",
+      "verified": true
+    },
+    "dimensions.width": {
+      "source": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg (VPK manufacturer datasheet board)",
+      "verified": true
+    },
+    "dimensions.height": {
+      "source": "https://commons.wikimedia.org/wiki/File:BTR-82A_(7).jpg (VPK manufacturer datasheet board): height to the highest point at full mass",
+      "verified": true
+    },
+    "silhouette_features": {
+      "source": "https://en.wikipedia.org/wiki/BTR-80 ; https://www.army-technology.com/projects/btr-82a-armoured-personnel-carrier/",
+      "verified": true
+    },
+    "mechanisms.turret_traverse": {
+      "source": "https://www.army-technology.com/projects/btr-82a-armoured-personnel-carrier/ (turret with two-axis stabilisation)",
+      "verified": true
+    },
+    "mechanisms.turret_traverse.traverse_deg": {
+      "source": "default",
+      "verified": true
+    },
+    "mechanisms.turret_traverse.elevation_deg": {
+      "source": "https://www.army-technology.com/projects/btr-82a-armoured-personnel-carrier/",
+      "verified": true
+    },
+    "mechanisms.gun_recoil": {
+      "source": "https://en.wikipedia.org/wiki/2A72 (2A72 is long-recoil operated)",
+      "verified": true
+    },
+    "mechanisms.gun_recoil.recoil_m": {
+      "source": "default",
+      "verified": true
+    }
+  },
+  "status": "ready_for_model",
+  "updated": "2026-12-23",
+  "revision": 10
+}

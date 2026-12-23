@@ -1,0 +1,174 @@
+{
+  "id": "rosomak",
+  "real_name": "KTO Rosomak",
+  "variant_note": "KTO Rosomak IFV with the two-man Hitfist-30P turret (30 mm Mk 44, no ATGM) – the bulk of the Polish combat fleet; ZSSW-30 vehicles (Spike-LR) are newer and fewer",
+  "class": "ifv",
+  "mobility": "wheeled",
+  "operators": [
+    "poland"
+  ],
+  "in_service": "2004-present",
+  "country_of_origin": "Poland (licence-built Patria AMV, Finland)",
+  "crew": 3,
+  "weight_t": 22,
+  "armament": {
+    "main": "30 mm ATK Mk 44 Bushmaster II autocannon (30×173 mm, dual feed) in the two-man Hitfist-30P turret",
+    "secondary": "7.62 mm UKM-2000C coaxial machine gun; 6 × 81 mm smoke grenade launchers"
+  },
+  "protection": "Welded steel hull (8 mm inner plate + 6 mm outer plate 35 mm apart), front STANAG 4569 level IV, rest level III, aramid spall liner, mines up to 6 kg; Hitfist-30P turret 17–25 mm aluminium with ceramic add-on (front vs 12.7 mm, rest vs 7.62 mm); add-on armour kits (Afghanistan) raise it to level IV",
+  "speed_road_kmh": 100,
+  "range_km": 800,
+  "notes": "Amphibious: two water jets, up to 10 km/h in water. 8 dismounts in the Hitfist-30P version. Powered rear ramp with a small door. Fording 1.5 m, trench 2.1 m, step 0.5 m.",
+  "dimensions": {
+    "hull_length": 7.77,
+    "width": 2.83,
+    "height": 2.99,
+    "sources": [
+      "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "https://pl.wikipedia.org/wiki/KTO_Rosomak (infobox '2,36 m / 2,99 m', unlabelled; 2.99 m read as top of turret – hull 2.36 m + Hitfist-30P turret 0.595 m with periscopes retracted per https://en.wikipedia.org/wiki/KTO_Rosomak)"
+    ]
+  },
+  "silhouette_features": [
+    "long, flat-sided 8×8 hull with four large evenly sized wheels per side (run-flat tyres)",
+    "sloped boat-like nose (amphibious hull); driver hatch front left, power pack front right",
+    "compact two-man Hitfist-30P turret centred on the hull roof with a long thin 30 mm Mk 44 barrel",
+    "six 81 mm smoke grenade launchers on the turret",
+    "high flat roof over the rear troop compartment with roof hatches; powered rear ramp with a small door"
+  ],
+  "mechanisms": {
+    "wheels": {},
+    "turret_traverse": {
+      "traverse_deg": "full",
+      "elevation_deg": [
+        -10,
+        60
+      ]
+    }
+  },
+  "images": [
+    {
+      "file": "side_1.jpg",
+      "view": "side",
+      "source_url": "https://commons.wikimedia.org/wiki/File:August_15,_2013_military_parade_in_WarsawDSC_2490.JPG",
+      "license": "CC BY-SA 3.0",
+      "note": "Warsaw parade 2013; clean left side, Hitfist-30P turret"
+    },
+    {
+      "file": "side_2.jpg",
+      "view": "side",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Kto_rosomak.jpg",
+      "license": "CC BY-SA 3.0",
+      "note": "Warsaw parade 2006; right side, slightly from the front, Hitfist-30P"
+    },
+    {
+      "file": "three_quarter_1.jpg",
+      "view": "three_quarter",
+      "source_url": "https://commons.wikimedia.org/wiki/File:KTO_Rosomak.jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Kąkolewo air picnic; front right three-quarter, Hitfist-30P"
+    },
+    {
+      "file": "three_quarter_2.jpg",
+      "view": "three_quarter",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Polish_KTO_Rosomak.jpg",
+      "license": "Public domain",
+      "note": "US Army photo, Wędrzyn 2007; front left three-quarter"
+    },
+    {
+      "file": "rear_1.jpg",
+      "view": "rear",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Polish_Rosomak_Wheeled_Infantry_Fighting_Vehicle_During_Slovak_Shield_2016.jpg",
+      "license": "Public domain",
+      "note": "US Army photo, Slovak Shield 2016; rear right three-quarter, Hitfist-30P"
+    }
+  ],
+  "image_candidates": [
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/NATO_day_in_Poznan%2C_2016_%28Rosomak%29.jpg",
+      "view": "three_quarter",
+      "license": "CC BY-SA 4.0",
+      "source_page": "https://commons.wikimedia.org/wiki/File:NATO_day_in_Poznan,_2016_(Rosomak).jpg",
+      "note": "static display, Poznań 2016 (3105×2559); check it is the Hitfist IFV, not an APC"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c6/Ko%C5%82obrzeg_-_%C5%9Bwi%C4%99to_jednostki_-_Rosomak_-_UB-02787_-_14.06.2024_13-06-01.jpg",
+      "view": "three_quarter",
+      "license": "CC BY-SA 4.0",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Ko%C5%82obrzeg_-_%C5%9Bwi%C4%99to_jednostki_-_Rosomak_-_UB-02787_-_14.06.2024_13-06-01.jpg",
+      "note": "Kołobrzeg unit day 2024 (3008×2000), series of 4 shots of the same vehicle (13-06-05, 13-06-14 also available) – check variant/turret"
+    }
+  ],
+  "provenance": {
+    "variant_note": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "in_service": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "country_of_origin": {
+      "source": "https://en.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "crew": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "weight_t": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "armament.main": {
+      "source": "https://bumar.gliwice.pl/en/strefa-militarna/o/wieza-bojowa-hitfist-do-kto-rosomak",
+      "verified": true
+    },
+    "armament.secondary": {
+      "source": "https://bumar.gliwice.pl/en/strefa-militarna/o/wieza-bojowa-hitfist-do-kto-rosomak",
+      "verified": true
+    },
+    "protection": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "speed_road_kmh": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/wheeled-vehicles/rosomak-8x8-wheeled-armored-vehicle-ifv-apc-technical-data",
+      "verified": true
+    },
+    "range_km": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/wheeled-vehicles/rosomak-8x8-wheeled-armored-vehicle-ifv-apc-technical-data",
+      "verified": true
+    },
+    "notes": {
+      "source": "https://en.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "dimensions.hull_length": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "dimensions.width": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak",
+      "verified": true
+    },
+    "dimensions.height": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak (infobox '2,36 m / 2,99 m', unlabelled; 2.99 m read as top of turret – hull 2.36 m + Hitfist-30P turret 0.595 m with periscopes retracted per https://en.wikipedia.org/wiki/KTO_Rosomak)",
+      "verified": true
+    },
+    "silhouette_features": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/wheeled-vehicles/rosomak-8x8-wheeled-armored-vehicle-ifv-apc-technical-data",
+      "verified": true
+    },
+    "mechanisms.turret_traverse.traverse_deg": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak ('Wieża obraca się o 360°')",
+      "verified": true
+    },
+    "mechanisms.turret_traverse.elevation_deg": {
+      "source": "https://pl.wikipedia.org/wiki/KTO_Rosomak (Hitfist-30P: -10° to +60°; same in https://en.wikipedia.org/wiki/KTO_Rosomak)",
+      "verified": true
+    }
+  },
+  "status": "ready_for_model",
+  "updated": "2026-12-23",
+  "revision": 10
+}
