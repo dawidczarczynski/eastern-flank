@@ -1,0 +1,105 @@
+class_name TacticalLineOfSight
+extends RefCounted
+## Line of sight of direct fire on the continuous battle map (TASK-207, ADR 0029 decision 4):
+## a straight ray between two metre points, beside the hex LineOfSight (the battle switches in
+## TASK-208). Pure and static; no randomness.
+##
+## The sight line runs from ground(a) + eye_a_m to ground(b) + target_m (TacticalMap.ground_m_at,
+## metres). It is sampled every SAMPLE_STEP_M; a sample blocks when the ground there plus the
+## trees or buildings standing there (TacticalMap.obstacle_m_at, from the land cover) is above
+## the sight line. Samples within ENDPOINT_CLEAR_M of either end and off the map never block (a
+## unit at the edge of a wood or in a town sees out and is seen – LineOfSight's "the endpoints
+## never block"). Units never block [ASSUMPTION, as LineOfSight]. The ray is always traced from the
+## end with the lower (y, x), so swapping the ends (with their heights) gives the same answer.
+##
+## Smoke is circles (x, y, radius in metres): a ray that passes more than 1 cm inside a circle is
+## blocked at any height (a tangent ray, e.g. along the edge of a smoke hex, passes), unless one
+## end lies inside that circle (a unit standing in smoke still sees and is seen – the Smoke
+## screen rule).
+##
+## Differences from LineOfSight at hex centres (documented in TASK-207): the ray tests the real
+## straight path, so it can be blocked by a hex beside Hex.line that the path crosses (a corner)
+## and, where ground steps between hexes, by the part of a line hex nearer the lower end (the hex
+## rule tests one sight height per hex); smoke circles of radius 125 m cover the inscribed circle
+## of a hex, so a ray clipping a smoke hex's corner is not blocked, and one through the middle of
+## a smoke hex beside the hex line is.
+
+## Spacing of the samples along the ray in metres: the land-cover raster of imported maps.
+const SAMPLE_STEP_M := 16.0
+## Samples this close to either end never block [ASSUMPTION]: the circumradius of a 250 m hex
+## (TILE_PITCH_M / sqrt(3) = 144.34 m), so at a hex centre the observer's and the target's whole
+## own hex is clear, as in LineOfSight.
+const ENDPOINT_CLEAR_M := TacticalSpace.TILE_PITCH_M / Hex.SQRT3
+## Tolerance of the clearance and smoke tests (positions are snapped to 1 cm).
+const _EPSILON_M := 0.01
+
+
+## True when nothing between `a` and `b` blocks the sight line from `eye_a_m` metres above the
+## ground at `a` to `target_m` metres above the ground at `b`. `smoke_zones`: (x, y, radius)
+## circles in metres (smoke_circles turns GameState.smoke_hexes into them).
+static func visible(
+	map: TacticalMap,
+	a: Vector2,
+	b: Vector2,
+	eye_a_m: float,
+	target_m: float,
+	smoke_zones: PackedVector3Array
+) -> bool:
+	if b.y < a.y or (b.y == a.y and b.x < a.x):
+		return _trace(map, b, a, target_m, eye_a_m, smoke_zones)
+	return _trace(map, a, b, eye_a_m, target_m, smoke_zones)
+
+
+## `visible` from the canonical end `a` (lower y, then lower x).
+static func _trace(
+	map: TacticalMap,
+	a: Vector2,
+	b: Vector2,
+	eye_a_m: float,
+	target_m: float,
+	smoke_zones: PackedVector3Array
+) -> bool:
+	if _smoke_blocks(a, b, smoke_zones):
+		return false
+	var length := a.distance_to(b)
+	var clear := ENDPOINT_CLEAR_M + _EPSILON_M
+	if length <= 2.0 * clear:
+		return true
+	var start := map.ground_m_at(a) + eye_a_m
+	var end := map.ground_m_at(b) + target_m
+	var n := ceili(length / SAMPLE_STEP_M)
+	for k in range(1, n):
+		var t := float(k) / n
+		var along := t * length
+		if along <= clear or length - along <= clear:
+			continue
+		var p := a.lerp(b, t)
+		if not map.in_bounds(p):
+			continue
+		if map.ground_m_at(p) + map.obstacle_m_at(p) > lerpf(start, end, t):
+			return false
+	return true
+
+
+## GameState.smoke_hexes ({coord, owner}) as smoke circles: the hex centre and the Smoke
+## order's radius_m (data/orders/smoke.tres).
+static func smoke_circles(map: TacticalMap, smoke_hexes: Array[Dictionary]) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	var radius := float(OrderRules.definition(OrderRules.SMOKE).radius_m)
+	for s in smoke_hexes:
+		var centre := map.hex_centre(s["coord"])
+		result.append(Vector3(centre.x, centre.y, radius))
+	return result
+
+
+## Whether the segment a-b passes inside a circle that contains neither end; "inside" = more than
+## _EPSILON_M within the rim, so float noise never decides a tangent ray.
+static func _smoke_blocks(a: Vector2, b: Vector2, zones: PackedVector3Array) -> bool:
+	for z in zones:
+		var centre := Vector2(z.x, z.y)
+		var radius := z.z - _EPSILON_M
+		if a.distance_to(centre) < radius or b.distance_to(centre) < radius:
+			continue
+		if Geometry2D.get_closest_point_to_segment(centre, a, b).distance_to(centre) < radius:
+			return true
+	return false
