@@ -924,3 +924,70 @@ TIP_MINIMAP_SHOW,Slides the minimap back in.,Wsuwa minimapę z powrotem.
 TIP_MINIMAP_HIDE,Slides the minimap out to the right edge.,Wysuwa minimapę za prawą krawędź.
 TIP_MINIMAP_RESET,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
 HOME,HOME,HOME
+ORDER_LABEL_MOVE,MOVE,RUCH
+ORDER_LABEL_BLIND_FIRE,BLIND|FIRE,OSTRZAŁ|NA OŚLEP
+ORDER_LABEL_SMOKE,SMOKE|SCREEN,ZASŁONA|DYMNA
+ORDER_LABEL_AMBUSH,AMBUSH,ZASADZKA
+ORDER_LABEL_SCOOT,SCOOT,ZMIANA|STANOWISKA
+ORDER_LABEL_RESUPPLY,RESUPPLY,UZUPEŁ-|NIENIE
+ORDER_LABEL_DIG_IN,DIG IN,OKOPANIE
+ORDER_LABEL_CAMOUFLAGE,CAMO-|FLAGE,MASKO-|WANIE
+Move,Move,Ruch
+Blind fire,Blind fire,Ostrzał na oślep
+Smoke screen,Smoke screen,Zasłona dymna
+Ambush,Ambush,Zasadzka
+Scoot,Scoot,Zmiana stanowiska
+Resupply,Resupply,Uzupełnienie
+Dig in,Dig in,Okopanie
+Camouflage,Camouflage,Maskowanie
+Move the unit to a hex in its reach.,Move the unit to a hex in its reach.,Przesuń jednostkę na heks w jej zasięgu ruchu.
+Fire at a hex without seeing the target.,Fire at a hex without seeing the target.,Ogień w heks bez widoczności celu.
+Lay smoke on a hex up to %d hexes away.,Lay smoke on a hex up to %d hexes away.,Postaw zasłonę dymną na heksie oddalonym do %d heksów.
+Wait hidden for the enemy to come close.,Wait hidden for the enemy to come close.,Czekaj w ukryciu na zbliżającego się wroga.
+Fire and relocate: move up to %d after a shot.,Fire and relocate: move up to %d after a shot.,Strzel i zmień stanowisko: ruch do %d po strzale.
+Restock ammunition.,Restock ammunition.,Uzupełnij amunicję.
+Entrench the unit on its hex.,Entrench the unit on its hex.,Okop jednostkę na jej heksie.
+Hide the unit from enemy sight.,Hide the unit from enemy sight.,Ukryj jednostkę przed wzrokiem wroga.
+Select a hex in reach,Select a hex in reach,Wybierz heks w zasięgu ruchu
+Select an enemy in range,Select an enemy in range,Wybierz wroga w zasięgu
+Select a hex in range,Select a hex in range,Wybierz heks w zasięgu
+Select a free hex in reach,Select a free hex in reach,Wybierz wolny heks w zasięgu ruchu
+Already acted this turn.,Already acted this turn.,Jednostka już działała w tej turze.
+Already dug in.,Already dug in.,Już okopana.
+Already in ambush.,Already in ambush.,Już w zasadzce.
+Fire first.,Fire first.,Najpierw oddaj strzał.
+Already relocated.,Already relocated.,Stanowisko już zmienione.
+No enemy in that hex.,No enemy in that hex.,Na tym heksie nie ma wroga.
+Not a hex of the map.,Not a hex of the map.,To nie jest heks mapy.
+This unit cannot dig in.,This unit cannot dig in.,Ta jednostka nie może się okopać.
+Only tanks lay smoke.,Only tanks lay smoke.,Zasłonę dymną stawiają tylko czołgi.
+Only infantry lays an ambush.,Only infantry lays an ambush.,Zasadzkę urządza tylko piechota.
+Only rocket artillery can scoot.,Only rocket artillery can scoot.,Stanowisko zmienia tylko artyleria rakietowa.
+This unit cannot fire blind.,This unit cannot fire blind.,Ta jednostka nie może strzelać na oślep.
+No movement left.,No movement left.,Brak punktów ruchu.
+No free hex in reach.,No free hex in reach.,Brak wolnego heksu w zasięgu.
+No enemy in range.,No enemy in range.,Brak wroga w zasięgu.
+No hex in range.,No hex in range.,Brak heksu w zasięgu.
+Needs the ammunition rules (not in the game yet).,Needs the ammunition rules (not in the game yet).,Wymaga zasad amunicji (jeszcze nie ma ich w grze).
+Needs fog of war (not in the game yet).,Needs fog of war (not in the game yet).,Wymaga mgły wojny (jeszcze nie ma jej w grze).
+ACTION OF THE TURN,ACTION OF THE TURN,AKCJA TURY
+ACTION OF THE TURN · 1 CP,ACTION OF THE TURN · 1 CP,AKCJA TURY · 1 PD
+MOVEMENT POINTS,MOVEMENT POINTS,PUNKTY RUCHU
+MOVEMENT POINTS · 1 CP,MOVEMENT POINTS · 1 CP,PUNKTY RUCHU · 1 PD
+FREE AFTER FIRING,FREE AFTER FIRING,BEZ KOSZTU PO STRZALE
+MOVEMENT,MOVEMENT,RUCH
+%d of %d movement points left,%d of %d movement points left,Zostało %d z %d punktów ruchu
+Ends Dig in and Ambush,Ends Dig in and Ambush,Kończy okopanie i zasadzkę
+Range %d–%d hexes,Range %d–%d hexes,Zasięg %d–%d heksów
+No line of sight needed,No line of sight needed,Bez potrzeby widoczności celu
+Attack %s,Attack %s,Atak %s
+Blocks direct-fire sight through the hex,Blocks direct-fire sight through the hex,Zasłania widoczność ognia bezpośredniego przez heks
+Indirect fire is unaffected,Indirect fire is unaffected,Nie wpływa na ogień pośredni
+Lasts until your next turn,Lasts until your next turn,Trwa do twojej następnej tury
+%s attack on counterattacks,%s attack on counterattacks,%s ataku przy kontrataku
+Free strike on the first enemy that ends next to you,Free strike on the first enemy that ends next to you,"Darmowe uderzenie w pierwszego wroga, który stanie obok"
+Cannot move this turn,Cannot move this turn,Brak ruchu w tej turze
+Up to %d movement points of terrain,Up to %d movement points of terrain,Do %d punktów ruchu terenu
+"Once per turn, only after firing","Once per turn, only after firing","Raz na turę, tylko po strzale"
+%s defence while it stays,%s defence while it stays,%s obrony dopóki stoi
+Ends when the unit moves,Ends when the unit moves,Kończy się z ruchem jednostki

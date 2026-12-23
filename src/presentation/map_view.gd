@@ -63,6 +63,12 @@ const ATTACK_FILL_LIFT := 0.035
 const ATTACK_RING_SHAPE := Vector2(0.86, 0.98)
 const ATTACK_RING_ALPHA := 0.9
 const ATTACK_RING_LIFT := 0.04
+## Targets of a targeted order (TASK-082, README §04): #e2c069, fill .16, ring .6.
+const ORDER_TARGET_COLOR := Color("#e2c069")
+const ORDER_TARGET_FILL_ALPHA := 0.16
+const ORDER_TARGET_RING_ALPHA := 0.6
+## A wider band than the attack ring: the pale #e2c069 must read on sunlit fields at battle zoom.
+const ORDER_TARGET_RING_SHAPE := Vector2(0.76, 0.98)
 const HOVER_FILL_SHAPE := Vector2(0.92, 0.0)
 const HOVER_FILL_LIFT := 0.035
 const HOVER_RING_SHAPE := Vector2(0.9, 0.98)
@@ -215,6 +221,8 @@ var _grid_auto := true
 var _camera_distance := CameraRig.DEFAULT_DISTANCE
 var _attack_fill := MeshInstance3D.new()
 var _attack_ring := MeshInstance3D.new()
+var _order_fill := MeshInstance3D.new()
+var _order_ring := MeshInstance3D.new()
 var _range_fill := MeshInstance3D.new()
 var _range_line := MeshInstance3D.new()
 var _hover_fill := MeshInstance3D.new()
@@ -243,6 +251,8 @@ func _ready() -> void:
 		_dim,
 		_attack_fill,
 		_attack_ring,
+		_order_fill,
+		_order_ring,
 		_range_fill,
 		_range_line,
 		_hover_fill,
@@ -1322,6 +1332,25 @@ func show_attack_targets(coords: Array[Vector2i]) -> void:
 		coords,
 		ATTACK_RING_SHAPE,
 		Color(ATTACK_COLOR, ATTACK_RING_ALPHA),
+		ATTACK_RING_LIFT
+	)
+
+
+## Marks the legal targets of a targeted order (TASK-082 targeting mode): fill + ring in
+## ORDER_TARGET_COLOR. An empty list clears them.
+func show_order_targets(coords: Array[Vector2i]) -> void:
+	_set_overlay(
+		_order_fill,
+		coords,
+		ATTACK_FILL_SHAPE,
+		Color(ORDER_TARGET_COLOR, ORDER_TARGET_FILL_ALPHA),
+		ATTACK_FILL_LIFT
+	)
+	_set_overlay(
+		_order_ring,
+		coords,
+		ORDER_TARGET_RING_SHAPE,
+		Color(ORDER_TARGET_COLOR, ORDER_TARGET_RING_ALPHA),
 		ATTACK_RING_LIFT
 	)
 

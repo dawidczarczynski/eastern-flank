@@ -2,7 +2,8 @@ class_name RadialRing
 extends Control
 ## HUD v3 radial ring (docs/design/hud_v3/README.md "04 Radial orders menu"): six trapezoid
 ## segments around a unit, dashed inner hex, tick ring and key numbers, drawn in `_draw` from
-## RadialRingGeometry. Shared by the target ring (TASK-089b) and the orders ring (TASK-082).
+## RadialRingGeometry. Shared by the target ring (TASK-089b) and the orders ring (TASK-082, whose
+## icons come from OrderIcons).
 ## Slots come as dictionaries in the TargetRingModel "slots" format (label keys are translated
 ## here). Redraws only when the slots, the hover or the accent change; the owner moves it.
 ## Mouse: only the disc up to the outer radius takes input; hovering, clicking a slot and clicking
@@ -12,6 +13,8 @@ signal slot_hovered(slot: int)
 signal slot_pressed(slot: int)
 ## A click inside the ring that hit no usable slot (the hole, a gap, an empty slot) or any RMB.
 signal dismissed
+## LMB in the hole while `center_clickable` (the orders menu: the unit's card).
+signal center_pressed
 
 const NORMAL_FILL := Color(8 / 255.0, 11 / 255.0, 8 / 255.0, 0.88)
 const NORMAL_STROKE := Color(232 / 255.0, 176 / 255.0, 74 / 255.0, 0.4)
@@ -67,6 +70,8 @@ var center_text := "":
 	set(value):
 		center_text = value
 		queue_redraw()
+## When true a LMB inside the dashed inner hex emits center_pressed instead of dismissed.
+var center_clickable := false
 ## Slot drawn in the hover state, -1 = none.
 var hovered := -1:
 	set(value):
@@ -114,8 +119,11 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if button.button_index == MOUSE_BUTTON_LEFT:
 		var slot := _usable_slot_at(button.position)
+		var local := button.position - size * 0.5
 		if slot >= 0:
 			slot_pressed.emit(slot)
+		elif center_clickable and local.length() <= RadialRingGeometry.INNER_HEX_RADIUS:
+			center_pressed.emit()
 		else:
 			dismissed.emit()
 		accept_event()
@@ -208,15 +216,30 @@ func _draw_slot(slot: int) -> void:
 	var center := RadialRingGeometry.label_center(slot)
 	_draw_icon(data.get("icon", &""), center + Vector2(0, -12), ink)
 	var font := HudTheme.mono(600)
-	var lines: Array = data.get("label", [])
+	var lines := label_lines(data.get("label", []))
 	for i in lines.size():
-		var text := tr(String(lines[i])).to_upper()
 		var baseline := center + Vector2(0, 10.0 + LABEL_LINE * i)
-		_draw_text_at_baseline(font, text, baseline, LABEL_SIZE, ink)
+		_draw_text_at_baseline(font, lines[i], baseline, LABEL_SIZE, ink)
 
 
-## A stroke icon of ICON_LINES / ICON_CIRCLES centred on `center`.
+## The drawn label lines of a slot: each key translated and upper-cased; a translation may hold
+## its own line break as "|" (the orders menu: "OSTRZAŁ|NA OŚLEP").
+func label_lines(keys: Array) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for key: Variant in keys:
+		lines.append_array(tr(String(key)).to_upper().split("|"))
+	return lines
+
+
+## A stroke icon centred on `center`: an order icon of icons.svg (OrderIcons, tinted) or one of
+## ICON_LINES / ICON_CIRCLES / ICON_ARCS.
 func _draw_icon(icon: StringName, center: Vector2, color: Color) -> void:
+	if OrderIcons.has_icon(icon):
+		var texture := OrderIcons.texture(icon)
+		if texture != null:
+			var box := Vector2.ONE * ICON_BOX
+			draw_texture_rect(texture, Rect2((center - box * 0.5).round(), box), false, color)
+		return
 	var scale := ICON_BOX / 24.0
 	var origin := center - Vector2(12, 12) * scale
 	for line: Array in ICON_LINES.get(icon, []):

@@ -147,3 +147,37 @@ func test_camera_position_stays_over_the_ring_at_the_widest_zoom() -> void:
 		var offset := _rig._clear_offset(Vector3.UP * CameraRig.TARGET_HEIGHT)
 		var cam := _rig.target() + Vector2(offset.x, offset.z)
 		assert_true(grown.has_point(cam), "camera %s outside %s at yaw %s" % [cam, grown, yaw])
+
+
+func _mouse(button: MouseButton, pressed: bool, at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	event.position = at
+	_rig._unhandled_input(event)
+
+
+func _motion(at: Vector2, relative: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = at
+	event.relative = relative
+	_rig._unhandled_input(event)
+
+
+## TASK-082: a RMB press-release under the drag threshold is a click (the orders menu opens on
+## it); beyond the threshold it rotates the camera and no click follows.
+func test_rmb_click_versus_drag() -> void:
+	var clicks: Array[MouseButton] = []
+	_rig.clicked.connect(func(_at: Vector2, button: MouseButton) -> void: clicks.append(button))
+	var yaw := _rig.yaw()
+	_mouse(MOUSE_BUTTON_RIGHT, true, Vector2(400, 300))
+	_motion(Vector2(402, 301), Vector2(2, 1))  # within the threshold
+	_mouse(MOUSE_BUTTON_RIGHT, false, Vector2(402, 301))
+	assert_eq(clicks, [MOUSE_BUTTON_RIGHT] as Array[MouseButton])
+	assert_eq(_rig.yaw(), yaw)
+	_mouse(MOUSE_BUTTON_RIGHT, true, Vector2(400, 300))
+	_motion(Vector2(440, 300), Vector2(40, 0))  # a drag
+	assert_true(_rig.is_dragging())
+	_mouse(MOUSE_BUTTON_RIGHT, false, Vector2(440, 300))
+	assert_eq(clicks.size(), 1, "a drag is no click")
+	assert_true(_rig.yaw() != yaw, "the drag rotated the camera")
