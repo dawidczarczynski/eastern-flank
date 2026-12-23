@@ -9,6 +9,7 @@ const PATHS: Array[String] = [
 	"res://data/units/ru_motor_rifle.tres",
 	"res://data/units/rosomak.tres",
 	"res://data/units/btr_82a.tres",
+	"res://data/units/bmp_3.tres",
 	"res://data/units/m1a2_sepv3.tres",
 	"res://data/units/t72b3.tres",
 	"res://data/units/homar_k.tres",

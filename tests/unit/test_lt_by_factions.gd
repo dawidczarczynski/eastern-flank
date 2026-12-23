@@ -17,7 +17,7 @@ func test_rosters_match_the_reused_factions() -> void:
 		var own := FactionRegistry.get_faction(pair[0])
 		var base := FactionRegistry.get_faction(pair[1])
 		# The carriers stay with their catalog operators: Rosomak poland (TASK-284), BTR-82A russia
-		# (TASK-286).
+		# (TASK-286), BMP-3 russia (TASK-285).
 		var expected: Array[StringName] = []
 		for definition in base.roster:
 			if definition.unit_class != &"ifv":

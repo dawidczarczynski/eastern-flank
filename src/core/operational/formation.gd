@@ -14,6 +14,9 @@ class Company:
 	var max_strength: int
 	## "<formation id>/<n>", n from 1.
 	var ref: String
+	## TO&E variant of a vehicle-level battle (FormationPlacement.toe); &"" = the unit type's
+	## default. Static, not in the snapshot.
+	var toe: StringName = &""
 
 	func _init(p_unit_type: StringName, p_max: int, p_ref: String) -> void:
 		unit_type = p_unit_type
@@ -58,7 +61,10 @@ static func from_placement(
 	var n := 0
 	for unit in placement.definition.companies:
 		n += 1
-		f.companies.append(Company.new(unit.id, unit.max_hp, "%s/%d" % [placement.id, n]))
+		var company := Company.new(unit.id, unit.max_hp, "%s/%d" % [placement.id, n])
+		if placement.toe != &"" and CompanyToe.for_company(unit.id, placement.toe) != null:
+			company.toe = placement.toe
+		f.companies.append(company)
 	return f
 
 

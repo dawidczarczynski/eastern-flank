@@ -203,6 +203,8 @@ static func _build_setup(
 			planned.coord = Vector2i.ZERO
 			planned.strength = company.strength
 			planned.ref = company.ref
+			if setup.vehicle_level:
+				planned.toe = company.toe
 			setup.companies.append(planned)
 	return setup
 

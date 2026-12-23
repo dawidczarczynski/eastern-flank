@@ -9,6 +9,7 @@ extends RefCounted
 ## - Cap factor `k` (ExpansionRules.k_mode): per side `min(1, unit_cap / the side's real total)`,
 ##   per battle one `min(1, unit_cap / the larger side's real total)` for both. While a side still
 ##   has more units than the cap, k is lowered by 0.01 (stops when every part is at 1).
+## - The TO&E is the company's variant (`BattleSetup.Company.toe`) or its unit type's default.
 ## - Units per TO&E part `n = max(1, round_half_up(real × k))` (a squad + carrier pair is one
 ##   slot), below strength `max(1, round_half_up(n × strength / max_hp))`; the command unit only at
 ##   k = 1 and full strength.
@@ -77,9 +78,9 @@ static func plan(setup: BattleSetup, rules: ExpansionRules = null) -> Plan:
 		if definition == null:
 			result.error = ("player %d cannot field '%s'" % [company.player, company.unit_type])
 			return result
-		var toe := CompanyToe.find(company.unit_type)
-		if toe == null or toe.problem() != "":
-			result.error = "no valid TO&E for '%s'" % company.unit_type
+		var toe := CompanyToe.for_company(company.unit_type, company.toe)
+		if toe == null:
+			result.error = "no valid TO&E '%s' for '%s'" % [company.toe, company.unit_type]
 			return result
 		toes.append(toe)
 		max_hps.append(definition.max_hp)

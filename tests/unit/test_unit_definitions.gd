@@ -16,6 +16,7 @@ const TABLE := {
 	&"ru_motor_rifle": ["Motor Rifle Squad", "INF", &"infantry", &"foot", 10, 3, 4, 3],
 	&"rosomak": ["KTO Rosomak", "ROSOM", &"ifv", &"wheeled", 2, 4, 5, 2],
 	&"btr_82a": ["BTR-82A", "BTR", &"ifv", &"wheeled", 2, 4, 5, 2],
+	&"bmp_3": ["BMP-3", "BMP-3", &"ifv", &"tracked", 2, 5, 6, 2],
 }
 
 ## id -> [fire mode, effective m, max m, min m, effective hexes, max hexes, min hexes] (TASK-131a)
@@ -30,6 +31,7 @@ const RANGES := {
 	&"ru_motor_rifle": [&"direct", 500, 750, 0, 2, 3, 0],
 	&"rosomak": [&"direct", 1500, 3000, 0, 6, 12, 0],
 	&"btr_82a": [&"direct", 1500, 3000, 0, 6, 12, 0],
+	&"bmp_3": [&"direct", 1500, 3000, 0, 6, 12, 0],
 }
 
 

@@ -14,5 +14,9 @@ extends Resource
 ## Battle faction the formation fights under (identity: flag, colours); &"" = the side's lead
 ## faction. Must be one of the side's factions and field the same units as the type's faction.
 @export var faction: StringName = &""
+## TO&E variant (id of data/toe/<id>.tres) of the companies whose unit type it is made for, e.g.
+## &"ru_motor_rifle_bmp_3" = motor rifle companies on BMP-3 (TASK-285); &"" = every company's
+## default TO&E. Only vehicle-level battles read it. At least one company must match.
+@export var toe: StringName = &""
 ## Start hex, axial coordinates on the operation's map.
 @export var coord: Vector2i
