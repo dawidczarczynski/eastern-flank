@@ -14,6 +14,7 @@ const TABLE := {
 	&"pl_mech_infantry": [4, 2, &"shots_halved", 15],
 	&"ru_motor_rifle": [4, 2, &"shots_halved", 15],
 	&"rosomak": [2, 2, &"move_minus_1", 5],
+	&"btr_82a": [2, 2, &"move_minus_1", 5],
 }
 
 

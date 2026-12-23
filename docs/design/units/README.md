@@ -29,6 +29,8 @@ docs/design/units/
 
 Ids: lowercase `a-z0-9_` (`poland`, `leopard_2a4`, `t72b3`). The unit id is also the name of the stats file and the model file.
 
+`class` is the class of the **real vehicle**. The game groups some of them: a catalog `apc` with an autocannon (BTR-82A) has the game class `ifv` (`GAME_CLASS_OF_CATALOG_CLASS` in `tests/unit/test_unit_catalog_consistency.gd`).
+
 ## Mechanisms
 
 How a unit animates is a property of the **real vehicle**: the Homar-K and the 9K57 Uragan are both class `mlrs`, but one stows the launcher facing the rear and has full traverse, the other has limited traverse and blast shields. So the animations are declared **per unit** in `unit.json`; the entry is **authoritative**. `classes.json` only suggests defaults (`default_mechanisms`, e.g. `["wheels", "launcher", "stabilisers"]` for `mlrs`), which are pre-filled when a unit is created and then corrected from the real vehicle.

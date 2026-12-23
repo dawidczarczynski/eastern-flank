@@ -33,8 +33,8 @@ class Element:
 	## `<company key>/p<n>`.
 	var platoon: String
 	var unit_type: StringName
-	## The unit's definition from the player's faction roster; null while the unit has no data
-	## yet (the BTR-82A / BMP-3 parts until TASK-285 / 286) – such an element is not fielded.
+	## The unit's definition from the player's faction roster; null when the roster lacks it (the
+	## carriers of Lithuania and Belarus) – such an element is not fielded.
 	var definition: UnitDefinition
 
 	func to_dict() -> Dictionary:
@@ -103,7 +103,7 @@ static func fieldable(elements: Array[Element]) -> Array[Element]:
 			warned[element.unit_type] = true
 			push_warning(
 				(
-					"CompanyExpansion: no unit data for '%s' yet – that part is skipped"
+					"CompanyExpansion: '%s' is not in the faction's roster – that part is skipped"
 					% element.unit_type
 				)
 			)

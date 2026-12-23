@@ -4,6 +4,9 @@ extends TestCase
 
 const UNITS_DIR := "res://data/units"
 const CATALOG := "res://docs/design/units/units/%s/unit.json"
+## The catalog names the real vehicle's class; the game has one class for every squad carrier with
+## an autocannon (GDD "IFV derivation"), so an armoured personnel carrier plays as `ifv`.
+const GAME_CLASS_OF_CATALOG_CLASS := {"apc": "ifv"}
 
 
 func _catalog_entry(unit_id: StringName) -> Dictionary:
@@ -28,7 +31,12 @@ func test_every_unit_matches_its_catalog_entry() -> void:
 			continue
 		checked += 1
 		assert_eq(entry.get("real_name"), definition.display_name, "%s real_name" % definition.id)
-		assert_eq(entry.get("class"), String(definition.unit_class), "%s class" % definition.id)
+		var catalog_class := String(entry.get("class"))
+		assert_eq(
+			GAME_CLASS_OF_CATALOG_CLASS.get(catalog_class, catalog_class),
+			String(definition.unit_class),
+			"%s class" % definition.id
+		)
 		assert_eq(entry.get("mobility"), String(definition.mobility), "%s mobility" % definition.id)
 		var operators: Array = entry.get("operators", [])
 		for faction in FactionRegistry.all():

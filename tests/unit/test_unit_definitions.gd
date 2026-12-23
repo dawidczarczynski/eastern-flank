@@ -1,5 +1,6 @@
 extends TestCase
-## The real units of TASK-039a / TASK-176 / TASK-284 (GDD "Stat derivation rules", "First rosters").
+## The real units of TASK-039a / TASK-176 / TASK-284 / TASK-286 (GDD "Stat derivation
+## rules", "First rosters").
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const UNITS_DIR := "res://data/units"
@@ -14,6 +15,7 @@ const TABLE := {
 	&"pl_mech_infantry": ["Mechanised Infantry Squad", "INF", &"infantry", &"foot", 10, 3, 4, 3],
 	&"ru_motor_rifle": ["Motor Rifle Squad", "INF", &"infantry", &"foot", 10, 3, 4, 3],
 	&"rosomak": ["KTO Rosomak", "ROSOM", &"ifv", &"wheeled", 2, 4, 5, 2],
+	&"btr_82a": ["BTR-82A", "BTR", &"ifv", &"wheeled", 2, 4, 5, 2],
 }
 
 ## id -> [fire mode, effective m, max m, min m, effective hexes, max hexes, min hexes] (TASK-131a)
@@ -27,6 +29,7 @@ const RANGES := {
 	&"pl_mech_infantry": [&"direct", 500, 750, 0, 2, 3, 0],
 	&"ru_motor_rifle": [&"direct", 500, 750, 0, 2, 3, 0],
 	&"rosomak": [&"direct", 1500, 3000, 0, 6, 12, 0],
+	&"btr_82a": [&"direct", 1500, 3000, 0, 6, 12, 0],
 }
 
 
