@@ -436,3 +436,13 @@ date,commit,device,viewport,quality,group,view,view_hash,avg_ms,max_ms,gpu_ms,cp
 2026-12-23,2c673756,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,12.43,12.96,11.8,1.55,656,1655,12.96,0,0,warm,0/0/0/0/0
 2026-12-23,2c673756,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,15.05,15.8,14.44,2.08,852,2955,99.98,2,0,warm,0/0/0/0/0
 2026-12-23,2c673756,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki_town,town,5e540b21,9.56,10.06,8.99,1.8,691,2354,11.3,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,start,89d1af3e,9.68,10.25,9.12,1.43,547,1185,10.25,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,overview,4dfed5df,8.43,8.98,7.91,1.43,523,565,8.98,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,mid,5dfa5202,12.74,13.38,12.17,1.67,726,1947,13.38,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,shore,1e001396,11.78,12.23,11.27,1.64,703,1992,12.23,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,in_forest,adc6cafd,13.04,13.68,12.35,1.5,614,3424,13.68,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,crop_field,c1009aed,12.48,12.97,11.88,1.46,545,1430,13.21,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,village,07c667f4,11.63,12.11,10.88,1.34,519,1338,12.11,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,12.83,14.27,12.14,1.53,657,1655,14.27,0,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,15.65,18.36,14.91,2.1,846,2955,82.31,2,0,warm,0/0/0/0/0
+2026-12-23,a0caad9a,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki_town,town,5e540b21,9.97,10.77,9.32,1.79,707,2355,10.77,0,0,warm,0/0/0/0/0
