@@ -26,6 +26,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-303](TASK-303-ring-water-load-time.md) | Ring water load time back within +0.3 s (coarser off-map lake pull, parallel ring prime, coarser ring water field) | 🟢 ready | TASK-226b |
 | [TASK-305](TASK-305-rail-real-polylines.md) | Real railway lines from the importer instead of courses rebuilt from hex links | 🔵 done | TASK-219b |
 | [TASK-306](TASK-306-rail-footprint-masks.md) | Plants, crops and roads respect railway cuttings and embankments | 🟢 ready | TASK-219b |
+| [TASK-307](TASK-307-effects-readable-from-afar.md) | Gun flash (K9) and rocket impact smoke: real size up close, larger minimum size on the screen from far away | 🟢 ready | TASK-302 |
 | [TASK-220](TASK-220-bridges-study.md) | Real-scale look: bridges – study and specification: several road and railway bridge types, load capacity per bridge and unit weight classes, river-crossing mechanic; produces GDD section and follow-up tasks | 💡 idea | TASK-108c (soft: TASK-219a, TASK-218b, TASK-216) |
 | [TASK-274a](TASK-274a-town-zones-ground.md) | Real-scale look: Towns (1/4): town zones and ground classes – OSM area polygons + centre-to-outskirts gradient, no bare ground between town buildings (replaces TASK-198) | 💡 idea | – (soft: TASK-273, TASK-215b) |
 | [TASK-274b](TASK-274b-town-paving.md) | Real-scale look: Towns (2/4): paving – sidewalks (slabs, pavers, setts, asphalt) with kerbs, cycle paths, parking lots and bays, squares (absorbs TASK-271) | 💡 idea | TASK-274a (soft: TASK-270, TASK-218a, TASK-202) |
@@ -60,6 +61,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (≤ 16.7 ms) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 |
 | [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-292 |
 | [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297, TASK-287 |
+| [TASK-308](TASK-308-bmp-3-in-suwalki-gap.md) | Vehicle-level units: 4th and 5th Motor Rifle Battalion of Suwałki Gap with BMP-3 companies | 🟢 ready | TASK-285 |
 | [TASK-297](TASK-297-area-fire-support.md) | Vehicle-level units: area fire support – salvo on every unit within 100 m (tube) / 150 m (MLRS) of the aimed enemy, own units too | 🔴 blocked | TASK-282, TASK-208 |
 | [TASK-137](TASK-137-real-size-effects-decals.md) | Real scale follow-up (4/5): real-size effects, decals and tracks (flash ÷12, dust, smoke, craters, tracks ÷17) with pixel-size floors | 🔵 done | TASK-111 (soft: TASK-134, TASK-254) |
 | [TASK-302](TASK-302-salvo-impact-real-size.md) | Real-size rocket impact fireball (still ~200 m), infantry flashes and tracer glows (left out of TASK-137) | 🔵 done | TASK-137 |
