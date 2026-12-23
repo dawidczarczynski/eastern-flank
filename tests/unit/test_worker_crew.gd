@@ -69,3 +69,11 @@ func test_a_late_helper_outlives_the_owner_of_its_batch() -> void:
 		tries += 1
 	assert_eq(watch.get_ref(), null, "freed once they had their turn")
 	assert_eq(WorkerCrew._helpers.size(), 0, "and joined")
+
+
+func test_join_all_leaves_no_helper_behind() -> void:
+	for n in 10:
+		WorkerCrew.spread(func(_k: int) -> void: OS.delay_usec(20), 20, "Parts")
+	WorkerCrew.join_all()
+	assert_eq(WorkerCrew._helpers.size(), 0)
+	WorkerCrew.join_all()  # nothing left: returns at once

@@ -48,6 +48,11 @@ static func prepare(water: WaterTerrain, threads: bool) -> void:
 	_prepared = [water, WorkerParts.start(2, make, true, "Water meshes")]
 
 
+## Joins and drops the arrays no `build` took (the view goes away mid-build).
+static func discard_prepared() -> void:
+	_take_prepared()
+
+
 ## Joins and forgets the prepared arrays: [water, [reach arrays, lake arrays]], empty without.
 static func _take_prepared() -> Array:
 	if _prepared.is_empty():

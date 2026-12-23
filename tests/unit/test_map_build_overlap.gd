@@ -293,3 +293,8 @@ func test_a_view_freed_mid_build_joins_its_worker_jobs() -> void:
 	assert_true(FeatureRibbonPlanner.index_started(), "the index build was queued")
 	view.free()
 	assert_false(FeatureRibbonPlanner.index_started(), "freeing the view joined the index build")
+	assert_true(WaterSurfaces._prepared.is_empty(), "the water mesh arrays")
+	assert_true(WaterField._pending == null, "the water field")
+	assert_eq(
+		WorkerCrew._helpers.size(), 0, "and every crew helper (left at exit they crash Godot)"
+	)

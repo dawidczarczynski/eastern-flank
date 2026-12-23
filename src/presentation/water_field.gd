@@ -117,6 +117,11 @@ static func prepare(water: WaterTerrain, clip_m := Rect2()) -> void:
 	)
 
 
+## Joins and drops the field `prepare` is making, if nobody asked for it (the view goes away).
+static func discard_prepared() -> void:
+	_take_pending()
+
+
 ## Joins the job of `prepare` and forgets it: its field, null without one.
 static func _take_pending() -> WaterField:
 	var field: WaterField = _pending.result() if _pending != null else null

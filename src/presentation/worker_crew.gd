@@ -117,3 +117,15 @@ static func reap() -> void:
 			running.append(task)
 	_helpers = running
 	_lock.unlock()
+
+
+## Waits for every helper and joins it. MapView calls it when it goes away and the test runner
+## before it quits: Godot crashes at exit on a pool task nobody waited for. Call it once the batches
+## are finished; a helper then only has to get its thread.
+static func join_all() -> void:
+	_lock.lock()
+	var left := _helpers
+	_helpers = PackedInt64Array()
+	_lock.unlock()
+	for task in left:
+		WorkerThreadPool.wait_for_task_completion(task)

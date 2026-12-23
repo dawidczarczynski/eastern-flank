@@ -87,6 +87,7 @@ func _initialize() -> void:
 				_report("%s:after_all" % path.get_file(), suite.failures)
 				failed += 1
 
+	WorkerCrew.join_all()  # a pool task nobody waited for crashes Godot at exit
 	if skipped > 0:
 		print("SKIPPED_SLOW %d" % skipped)
 	print("\n%d tests, %d failed" % [total, failed])

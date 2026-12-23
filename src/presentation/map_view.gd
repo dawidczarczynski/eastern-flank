@@ -155,6 +155,8 @@ var _map_ring: MapRing
 var _ring_made: Semaphore
 ## [grid, WorkerJob] of `start_water` until `build` takes it over, else empty.
 var _early_water: Array = []
+## The pool task that bakes the parcels during a build, -1 when none runs.
+var _bake_task := -1
 var _paused_at := 0
 var _look: CoverLook
 var _grid: HexGrid
@@ -288,6 +290,10 @@ func _notification(what: int) -> void:
 			_terrain.wait()
 		if _grid != null:
 			FeatureRibbonPlanner.discard_index(_grid)
+		_join_bake()
+		WaterSurfaces.discard_prepared()
+		WaterField.discard_prepared()
+		WorkerCrew.join_all()
 		if _macro != null:
 			_macro.free_all()
 		if _damage != null:
@@ -461,9 +467,9 @@ func build(grid: HexGrid) -> void:
 		var mpp := FieldParcels.DEFAULT_METRES_PER_PIXEL
 		baked[0] = FieldParcels.bake(grid, hex_size, bake_rect, mpp, {}, look, real)
 		bake_span[1] = Time.get_ticks_usec()
-	var bake_task := -1
+	_bake_task = -1
 	if threads:
-		bake_task = WorkerThreadPool.add_task(
+		_bake_task = WorkerThreadPool.add_task(
 			LoadJobs.wrap(bake, "Farmland parcels"), true, "Farmland parcels"
 		)
 	else:
@@ -607,12 +613,11 @@ func build(grid: HexGrid) -> void:
 	await _join(
 		func() -> bool:
 			return (
-				(bake_task < 0 or WorkerThreadPool.is_task_completed(bake_task))
+				(_bake_task < 0 or WorkerThreadPool.is_task_completed(_bake_task))
 				and _vegetation.clip_ready()
 			)
 	)
-	if bake_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(bake_task)
+	_join_bake()
 	LoadTimeline.done("parcels_wait")
 	LoadTimeline.span("parcel_bake", bake_span[0], bake_span[1], LoadTimeline.Lane.WORKER)
 	LoadTimeline.stage("parcels_apply")
@@ -828,6 +833,13 @@ func join_ring() -> void:
 	_ring_made.wait()
 	_ring_made = null
 	_map_ring = (_early_water[0] as HexGrid).ring()
+
+
+## Waits for the parcel bake, if one runs.
+func _join_bake() -> void:
+	if _bake_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_bake_task)
+		_bake_task = -1
 
 
 ## Joins and drops a `start_water` job no build took over.
