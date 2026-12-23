@@ -4193,6 +4193,14 @@ class RailBuildTest(unittest.TestCase):
         self.assertAlmostEqual(out["points"][0]["x"], e - self.layout.origin_e, places=3)
         self.assertAlmostEqual(out["points"][0]["z"], self.layout.origin_n - (n + 90.0), places=3)
 
+    def test_points_off_the_map_are_dropped(self) -> None:
+        way = (1, {"railway": "rail"}, self._row(2, 9, 14))
+        inside, outside = self.layout.centre(10, 2), self.layout.centre(13, 2)
+        points = [(1, rail.KIND_STATION, "In", inside[0], inside[1] + 20.0),
+                  (2, rail.KIND_STATION, "Out", outside[0], outside[1] + 20.0)]  # fmt: skip
+        out = self._build([way], points)
+        self.assertEqual([p["name"] for p in out["points"]], ["In"])
+
     def test_same_input_in_any_order_gives_identical_output(self) -> None:
         ways = [(1, {"railway": "rail"}, self._row(2, 1, 4)), (2, {"railway": "rail", "bridge": "yes"},
                                                               self._row(2, 1, 4, dn=9.0)),

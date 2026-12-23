@@ -884,6 +884,33 @@ func debug_hover_unit(unit_id: int) -> void:
 	_update_target_tag()
 
 
+## Screenshot debug hook (tools/screenshot.gd `hex:` shots): hovers a tile for the terrain strip,
+## "<col>-<row>" (offset) or "rail" (a station hex of the railway, else any rail hex, TASK-299).
+func debug_hover_hex(spec: String) -> void:
+	var grid := _sim.state.grid
+	var coord: Variant = null
+	if spec == "rail":
+		for point in grid.rail_points():
+			var c := Hex.from_world(
+				Vector3(point.position.x, 0.0, point.position.y) / MapScale.metres_per_unit,
+				Hex.SIZE
+			)
+			if point.kind == RailPoint.Kind.STATION and grid.has_tile(c):
+				coord = c
+				break
+		if coord == null:
+			for c: Vector2i in grid.coords():
+				if grid.rail_links(c) != 0:
+					coord = c
+					break
+	else:
+		var parts := spec.split("-")
+		if parts.size() == 2:
+			coord = MapTiles.offset_to_axial(parts[0].to_int(), parts[1].to_int())
+	if coord != null:
+		_set_hovered_hex(coord)
+
+
 ## Screenshot hook (tag/ring shots), debug only: puts `target_id` next to `attacker_id` directly.
 func debug_place_next_to(attacker_id: int, target_id: int) -> void:
 	var coord := TargetRingController.debug_target_tile(_sim.state, attacker_id, target_id)

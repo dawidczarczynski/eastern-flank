@@ -166,12 +166,31 @@ func test_layer_from_grid_carries_rail_into_a_cut() -> void:
 	assert_true(RailStyle.is_double(cut.rail_style(MapTiles.offset_to_axial(0, 0))))
 
 
-func test_shipped_layer_without_rail_gives_no_rail() -> void:
+## The north-west corner of the shipped layer (Baltic Sea) has no railway.
+func test_a_shipped_cut_without_railways_gives_no_rail() -> void:
 	var layer := TacticalLayer.find(&"suwalki_tactical")
 	assert_true(layer != null)
 	var cut := layer.region_grid(Rect2i(0, 0, 8, 8))
 	assert_false(cut.has_rail())
 	assert_eq(cut.rail_points().size(), 0)
+
+
+## TASK-299: the shipped layer carries the railways of OSM (imported with --railways): the cut
+## around Suwałki station has rail links and the station itself.
+func test_shipped_layer_has_the_railway_at_suwalki() -> void:
+	var layer := TacticalLayer.find(&"suwalki_tactical")
+	var station := Vector2(175215.8, 149697.8)  # metres in the layer frame (chunk 5_5)
+	var axial := Hex.from_world(
+		Vector3(station.x, 0.0, station.y) / layer.metres_per_world_unit(), Hex.SIZE
+	)
+	var offset := MapTiles.axial_to_offset(axial)
+	var cut := layer.region_grid(Rect2i(offset.x - 4, (offset.y - 4) / 2 * 2, 8, 8))  # even row
+	assert_true(cut.has_rail())
+	var names: Array[String] = []
+	for point in cut.rail_points():
+		if point.kind == RailPoint.Kind.STATION:
+			names.append(point.display_name)
+	assert_true("Suwałki" in names, str(names))
 
 
 func _is_land(map: ImportedMap, col: int, row: int) -> bool:

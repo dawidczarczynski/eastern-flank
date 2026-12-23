@@ -11,8 +11,11 @@ const HIGH_QUANTILE := 0.90
 ## Tolerance of the percentile comparison (the cumulative sums are floats).
 const _EPSILON := 1e-9
 
-## Hex distance between the two units (TASK-131a).
+## Hex distance between the two units (TASK-131a); compute_at_m: the metre distance rounded
+## to hexes (TacticalSpace.TILE_PITCH_M).
 var distance: int
+## Distance in metres (compute_at_m; TacticalSpace.hexes_to_m(distance) for the hex versions).
+var distance_m: float
 ## Share of the attacker's full hit chance left at that distance (AttackCommand.range_factor).
 var range_factor: float
 ## The attacker sees the defender (LineOfSight; indirect fire doesn't need it).
@@ -59,17 +62,11 @@ static func compute_at(
 ) -> CombatForecast:
 	var f := CombatForecast.new()
 	f.distance = Hex.distance(from, defender.coord)
+	f.distance_m = float(TacticalSpace.hexes_to_m(f.distance))
 	f.range_factor = AttackCommand.range_factor(attacker.definition, f.distance)
 	f.line_of_sight = state.has_line_of_sight(from, defender.coord)
 	f.problem = AttackCommand.fire_problem(state, attacker.definition, from, defender.coord)
-	f.shots = AttackCommand.shots_at(state, attacker, attacker.hp)
-	f.die = AttackCommand.die(state, attacker)
 	f.hit_on = AttackCommand.hit_on_at(state, attacker, defender, f.distance)
-	var damage := _capped(binomial(f.shots, float(f.hit_on) / f.die), defender.hp)
-	f.expected_damage = mean(damage)
-	f.damage_low = percentile(damage, LOW_QUANTILE)
-	f.damage_high = percentile(damage, HIGH_QUANTILE)
-	f.kill_chance = damage[defender.hp]
 	f.counter_possible = (
 		AttackCommand.fire_problem(state, defender.definition, defender.coord, from) == ""
 	)
@@ -77,11 +74,49 @@ static func compute_at(
 		f.counter_hit_on = AttackCommand.hit_on_at(
 			state, defender, attacker, f.distance, OrderRules.counter_modifier(defender)
 		)
+	_fill_odds(state, attacker, defender, f)
+	return f
+
+
+## Fills the shots, die and both damage distributions of `f` from its hit_on, counter_possible and
+## counter_hit_on.
+static func _fill_odds(state: GameState, attacker: Unit, defender: Unit, f: CombatForecast) -> void:
+	f.shots = AttackCommand.shots_at(state, attacker, attacker.hp)
+	f.die = AttackCommand.die(state, attacker)
+	var damage := _capped(binomial(f.shots, float(f.hit_on) / f.die), defender.hp)
+	f.expected_damage = mean(damage)
+	f.damage_low = percentile(damage, LOW_QUANTILE)
+	f.damage_high = percentile(damage, HIGH_QUANTILE)
+	f.kill_chance = damage[defender.hp]
 	var counter := _counter_damage(state, attacker, defender, damage, f)
 	f.counter_expected = mean(counter)
 	f.counter_low = percentile(counter, LOW_QUANTILE)
 	f.counter_high = percentile(counter, HIGH_QUANTILE)
 	f.attacker_loss_chance = counter[attacker.hp] if f.counter_possible else 0.0
+
+
+## compute with the two units `distance_m` metres apart and the given line of sight (TASK-207;
+## the hex versions stay until TASK-208, when units get metre positions and the caller takes
+## the sight from TacticalLineOfSight). Line of sight is taken as mutual, like LineOfSight. At
+## TacticalSpace.hexes_to_m(n) and the hex line of sight it equals compute_at for n hexes.
+static func compute_at_m(
+	state: GameState, attacker: Unit, defender: Unit, distance_m: float, line_of_sight: bool
+) -> CombatForecast:
+	var f := CombatForecast.new()
+	f.distance_m = distance_m
+	f.distance = roundi(distance_m / TacticalSpace.TILE_PITCH_M)
+	f.range_factor = AttackCommand.range_factor_m(attacker.definition, distance_m)
+	f.line_of_sight = line_of_sight
+	f.problem = AttackCommand.fire_problem_m(attacker.definition, distance_m, line_of_sight)
+	f.counter_possible = (
+		AttackCommand.fire_problem_m(defender.definition, distance_m, line_of_sight) == ""
+	)
+	f.hit_on = AttackCommand.hit_on_at_m(state, attacker, defender, distance_m)
+	if f.counter_possible:
+		f.counter_hit_on = AttackCommand.hit_on_at_m(
+			state, defender, attacker, distance_m, OrderRules.counter_modifier(defender)
+		)
+	_fill_odds(state, attacker, defender, f)
 	return f
 
 

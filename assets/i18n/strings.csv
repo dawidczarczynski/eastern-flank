@@ -993,3 +993,17 @@ Up to %d movement points of terrain,Up to %d movement points of terrain,Do %d pu
 "Once per turn, only after firing","Once per turn, only after firing","Raz na turę, tylko po strzale"
 %s defence while it stays,%s defence while it stays,%s obrony dopóki stoi
 Ends when the unit moves,Ends when the unit moves,Kończy się z ruchem jednostki
+main line,main line,linia główna
+secondary line,secondary line,linia drugorzędna
+siding / yard,siding / yard,bocznica / tory stacyjne
+light rail / tram,light rail / tram,kolej lekka / tramwaj
+narrow gauge,narrow gauge,kolej wąskotorowa
+dismantled,dismantled,nieczynna
+electrified,electrified,zelektryfikowana
+double track,double track,dwutorowa
+bridge,bridge,most
+tunnel,tunnel,tunel
+embankment / cutting,embankment / cutting,nasyp / przekop
+Station,Station,Stacja
+Halt,Halt,Przystanek
+Level crossing,Level crossing,Przejazd kolejowy

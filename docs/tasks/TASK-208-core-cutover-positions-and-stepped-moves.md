@@ -1,6 +1,6 @@
 # TASK-208: Continuous tactical space (4/9): core cutover – unit positions, move and attack commands, stepped execution
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core
 - **Depends on**: TASK-205, TASK-206, TASK-207
 - **Sections**: ADR 0029 (decisions 1, 5, 6); ARCHITECTURE "Flow of a single action", "Events"; GDD "Unit orders"

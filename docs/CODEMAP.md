@@ -43,6 +43,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RiverWidths` – Real river widths from the land-cover raster (TASK-216 follow-up): OSM draws a big river… (`river_widths.gd`)
 - `Scenario` – Battle setups built headless (shared by the game, replays and AI simulations). (`scenario.gd`)
 - `StaffMapLayers` – Pure map -> draw data for the staff map (TASK-093a, TASK-125). Everything is in "hex unit… (`staff_map_layers.gd`)
+- `TacticalLineOfSight` – Line of sight of direct fire on the continuous battle map (TASK-207, ADR 0029 decision 4): (`tactical_line_of_sight.gd`)
 - `TacticalMap` – The battle map queried at any metre point (TASK-205, ADR 0029): terrain, height, land cov… (`tactical_map.gd`)
 - `TacticalSpace` – Continuous positions on the battle map (TASK-205, ADR 0029): pure static helpers. (`tactical_space.gd`)
 - `Terrain` – Terrain types. Each enum value maps to a TerrainDefinition in data/terrain/*.tres, (`terrain.gd`)
