@@ -63,3 +63,4 @@ None while behind the flag (TASK-296: BMP-3 stats).
 - Seen in a flag-on battle render with the default Russian TO&E temporarily switched to BMP-3: the vehicle stands in the field with the IFV symbol and label; Russia has 29 units. Movement and firing were not seen in the game.
 - `StaffMapContactPreview.draft` carries the variant too (vehicle-level setups only).
 - Follow-up idea: `gun_recoil` is not declared in the catalog for the BMP-3 and the Rosomak, so their barrels do not recoil.
+- `tools/check.sh --full`: 4692 tests, 12 failed, all wall-clock budgets under load from parallel work. `test_battle_minimap.gd:test_bake_is_fast_and_sized_to_the_letterbox` (50 ms bake) was missing from `tests/timing_tests.txt`; it passes on a rerun and is now listed.
