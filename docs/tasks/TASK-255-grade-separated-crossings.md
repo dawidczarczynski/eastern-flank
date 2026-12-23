@@ -1,6 +1,6 @@
 # TASK-255: Real-scale look: grade-separated crossings from OSM – overpasses, viaducts, raised slip roads
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (height profile of the road network, deck / pier / embankment geometry, raised road ribbon); importer untouched (data already in `RoadGeometry`)
 - **Depends on**: TASK-202 (road polylines, junction rules), TASK-108c (bridges: deck builder, `WaterBridges`) (soft: TASK-219a railway data, TASK-218a guardrails / parapets, TASK-134 drape)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet); code (grep CODEMAP): `road_ribbons.gd`, `road_junctions.gd`, `road_curves.gd`, `water_bridges.gd`, `bridges.gd`, `bridge_sites.gd`, `feature_ribbons.gd`, `road_geometry.gd`
@@ -137,3 +137,5 @@ First slice landed (night run 2026-12-23): height profile, raised ribbon, decks 
 4. Elsewhere and on the Suwalki battle map, roads look exactly as before.
 
 [NIGHT DECISION] 2026-12-23 (orchestrator): the first slice goes to playtest; the "What is left" items (50 ms budget, furniture and trees on raised roads, shared embankments, slip-road smoothing) plus the embankment tint (saturated green next to dry grass in the 32:37 cut) are TASK-301.
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

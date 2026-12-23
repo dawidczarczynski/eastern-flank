@@ -1,6 +1,6 @@
 # TASK-082: HUD v3 – radial orders menu (RMB on own unit)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (new `OrdersMenu` control + detail card, `BattleController` input routing, `CameraRig` RMB drag vs. click), `HudModel`/new pure `OrdersMenuModel`, localisation, tests, docs. Role: **presentation-engineer**.
 - **Depends on**: **TASK-076**, **TASK-081c** (the last orders to offer; soft: TASK-080 targeting bar + toast, TASK-078 popup suppression, TASK-081 umbrella)
 - **Tags**: tactical-rules
@@ -86,3 +86,5 @@ Built 2026-12-23 (overnight queue, presentation-engineer).
 6. Infantry: 3 = Ambush (immediate). Homar-K: 3 = Scoot disabled ("Fire first."); attack with it, reopen: Scoot enabled, gold hexes within 2 MP, click one → it relocates.
 7. Right-click an enemy: the target ring (ATTACK / INFO) as before; right-click the ground: deselect as before; 1 (Move) closes the menu and the next left-click moves the unit.
 8. Switch to Polish: labels `OSTRZAŁ / NA OŚLEP`, `UZUPEŁ- / NIENIE`, `MASKO- / WANIE`, card tab `ROZKAZ`, `KOSZT`, `NIEDOSTĘPNE`.
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

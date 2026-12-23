@@ -1,6 +1,6 @@
 # TASK-280: Battle HUD minimap with navigation and the zoom strip (bottom-right)
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: – (builds on TASK-267, done)
 - **Sections**: docs/design/hud_v3/README.md "09 Minimap with zoom strip" and "08 Zoom indicator" (mockup `docs/design/hud_v3/battle_minimap.html`, variant B with buttons B1 "end caps", accepted 2026-12-22)
@@ -58,3 +58,5 @@ Battle HUD: minimap in the bottom-right corner (click / drag to move the camera,
 - Human 2026-12-22: ⌂ / Home / RESET restore the full start view (CameraRig.reset_view; remembered by BattleController after the initial set_view). Tooltip is RESET VIEW again.
 
 Follow-up 2026-12-22 (human: the small ▸ at the row end was too hard to find): the whole amber `MAP · ZOOM ▸` header tab is now the hide button, with an ink triangle in the tab and a lighter tab on hover; the extent meta moved to the row end. Test `test_the_whole_amber_header_tab_hides_the_map`.
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

@@ -1,6 +1,6 @@
 # TASK-293: Wrecks per vehicle and casualty figures per squad
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-281, TASK-282 (soft: TASK-065)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Damage states), "Visual direction"
@@ -65,3 +65,5 @@ None while behind the flag (TASK-296: wrecks and damaged look).
 4. With the switch off nothing of this appears (company models never lose soldiers, no damage smoke).
 5. Dev check without a battle: `SCREENSHOT_SCENE=arena SCREENSHOT_ARENA=0:pl_mech_infantry:5:5 SCREENSHOT_HURT=1:1 SCREENSHOT_CAMERA=1,20,0.1 SCREENSHOT_MIN_DISTANCE=0.05 tools/screenshot.sh .screenshots/x.png`.
 
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

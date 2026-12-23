@@ -1,6 +1,6 @@
 # TASK-226b: Water past the map edge (2/2, view): off-map river and lake surfaces and banks over the ring
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`WaterSurfaces`, `WaterField`, `WaterBankLook`, `RingSurface`, `MapView`) – presentation-engineer
 - **Depends on**: TASK-226a
 - **Sections**: ADR 0034 (water network), ADR 0035 (continuous map edge); ARCHITECTURE "The `true` ring"; TASK-204 "Implementation notes" (water); docs/GPU_SCATTER_PATTERNS.md not needed
@@ -130,3 +130,5 @@ Playtest (human):
 Check: `tools/check.sh` (machine shared with other sessions): lint clean, 4509 tests, 1 failed – only the wall-clock budget `test_building_field:test_plan_jobs_of_the_densest_tile_stay_within_50_ms` (80.1 ms; tests/timing_tests.txt, code not touched by this task). Because the run was not green, `tests/shard_weights.json` / `tests/slow_tests.txt` were not updated (`test_ring_water_view.gd` takes ~15 s and should join slow_tests.txt on the next green run).
 
 [NIGHT DECISION] 2026-12-23 (orchestrator): merged with the load criterion unmet (+1.2 s vs ≤ +0.3 s) – the view criteria hold and the overnight rule is to merge with perf regressions; the load work is split into TASK-303.
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

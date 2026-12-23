@@ -1,6 +1,6 @@
 # TASK-303: Ring water load time back within +0.3 s
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (water terrain ring build, water field, map view load scheduling)
 - **Depends on**: TASK-226b
 - **Sections**: TASK-226b Implementation notes (load measurements, follow-ups)

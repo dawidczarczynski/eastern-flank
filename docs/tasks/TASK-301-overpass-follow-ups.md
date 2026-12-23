@@ -1,6 +1,6 @@
 # TASK-301: Grade-separated crossings follow-ups: build budget, furniture and trees on raised roads, embankment tint, shared embankments
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (road elevation solver, road furniture / scatter placement, embankment shading)
 - **Depends on**: TASK-255
 - **Sections**: TASK-255 Implementation notes ("What is left", decisions, measurements)

@@ -1,6 +1,6 @@
 # TASK-302: Real-size rocket impact fireball, infantry flashes and tracer glows
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (`SalvoFxPool`, infantry fire flashes, tracer glows)
 - **Depends on**: TASK-137
 - **Sections**: TASK-137 Implementation notes (`EffectSizes`, pixel floor, before/after table)

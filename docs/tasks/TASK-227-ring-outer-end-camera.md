@@ -1,6 +1,6 @@
 # TASK-227: No end of the world at wide zoom – the ring's outer edge and the camera outside the ring
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`MapBackdrop` outer ring / far plane, `CameraRig` / `CameraMath` position clamp, the dotted outlines beyond the ring)
 - **Depends on**: TASK-204
 - **Sections**: ADR 0035; TASK-204 "Implementation notes" (outer end, camera clamp); TASK-052 (backdrop ring)
@@ -59,3 +59,5 @@ none
 2. Expect: the camera never leaves the landscape; no hazed water plane or V-shaped ring corner in the foreground; near a corner the view steepens slightly. Outward views fade into haze.
 3. Click the minimap near an edge while zoomed out: the glide ends with the same clamped view.
 
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

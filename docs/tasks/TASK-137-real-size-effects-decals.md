@@ -1,6 +1,6 @@
 # TASK-137: Real-size effects, decals and tracks
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`MuzzleFlash`, `MotionFx`, `WreckView`, `GroundMarks`, `RocketVolley`, unit rings)
 - **Depends on**: TASK-111 (soft: TASK-134, TASK-254; TASK-136 dropped 2026-12-05 – the real-size models already exist since TASK-111)
 - **Sections**: GDD "Visual direction"; ADR 0021; TASK-110 notes "Inventory: scatter, effects, HUD anchors"
@@ -76,3 +76,5 @@ Playtest:
 4. Destroy a vehicle: wreck smoke puffs 5-20 m, a 60-100 m column, a 20 m black patch; shell craters 2-5 m. Rocket impacts still show the big old fireball (known, see decisions).
 
 [NIGHT DECISION] 2026-12-23 (orchestrator): the rocket impact fireball (SalvoFxPool, still ~200 m in fxs330.png), the infantry flashes and the tracer glows are TASK-302.
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

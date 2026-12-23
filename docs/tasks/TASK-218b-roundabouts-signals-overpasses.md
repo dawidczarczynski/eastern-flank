@@ -1,6 +1,6 @@
 # TASK-218b: Road furniture by road class (2/2) – roundabouts, traffic lights
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: data (rows in `RoadFurnitureRules`) + presentation (junction planner)
 - **Depends on**: TASK-218a (rule resource, planner, drawer, signs), TASK-202 (junctions, classes)
 - **Sections**: ARCHITECTURE "Terrain rendering" (road ribbon bullet); code (grep CODEMAP): `bridge_sites.gd`, `bridges.gd`, `FeatureRibbonPlanner`, `RoadFurniturePlanner` (218a)
@@ -95,3 +95,5 @@ Playtest (for the human)
 
 
 Fix 2026-12-23 (orchestrator, night): `RoadJunctionSites._packed_of` raced: chunk plans call one planner from several WorkerThreadPool threads and the lazy packed-line cache was an unguarded Dictionary (script errors "Out of bounds get index" in check logs). Guarded with a Mutex; test `test_one_planner_shared_by_worker_threads_plans_like_a_serial_one` fails without it.
+
+Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).

@@ -1,0 +1,190 @@
+{
+  "id": "bmp_3",
+  "real_name": "BMP-3",
+  "variant_note": "Russian Army serial BMP-3 (100 mm 2A70 + 30 mm 2A72), the variant in motor rifle units",
+  "class": "ifv",
+  "mobility": "tracked",
+  "operators": [
+    "russia"
+  ],
+  "in_service": "1987-present",
+  "country_of_origin": "Soviet Union / Russia (Kurganmashzavod)",
+  "crew": 3,
+  "weight_t": 18.7,
+  "armament": {
+    "main": "100 mm 2A70 rifled gun/ATGM launcher (9M117 missiles, 22 rounds in autoloader, 40 total) + coaxial 30 mm 2A72 autocannon",
+    "secondary": "3 × 7.62 mm PKT (1 coaxial, 2 bow MGs in the hull front); 2 × 3 smoke grenade dischargers on the turret front"
+  },
+  "protection": "Welded aluminium-alloy hull and turret, steel appliqué on the hull front and spaced armour over the turret front; resists small arms and shell splinters",
+  "speed_road_kmh": 70,
+  "speed_offroad_kmh": 45,
+  "range_km": 600,
+  "fire_range_km": 4.0,
+  "notes": "7 dismounts (3 + 7). Fully amphibious: two water jets at the hull rear, trim vane raised at the front before swimming (10 km/h afloat). Engine at the rear under the floor; troops exit through two rear doors and over the engine deck. Adjustable ground clearance 190-510 mm.",
+  "dimensions": {
+    "hull_length": 7.14,
+    "overall_length": 7.2,
+    "width": 3.15,
+    "height": 2.45,
+    "sources": [
+      "https://man.fas.org/dod-101/sys/land/row/bmp-3.htm",
+      "https://ru.wikipedia.org/wiki/%D0%91%D0%9C%D0%9F-3",
+      "https://www.army-technology.com/projects/bmp-3/"
+    ]
+  },
+  "silhouette_features": [
+    "low flat hull with a small two-man turret mounted centrally, short thick 100 mm barrel with the slim 30 mm cannon coaxial beside it",
+    "6 large dual road wheels per side, idler at the front, drive sprocket at the rear, 3 return rollers per side; external shock absorbers at stations 1, 2 and 6",
+    "steep sloped glacis with a folded trim vane and a dozer blade across the bow, bow MG ports left and right of the driver",
+    "turret front with spaced armour and 3 smoke grenade dischargers on each side",
+    "flat rear with two troop doors (left one with a firing port), engine deck above them and two water-jet outlets low at the rear"
+  ],
+  "mechanisms": {
+    "wheels": {},
+    "turret_traverse": {
+      "traverse_deg": "full",
+      "elevation_deg": [
+        -5,
+        60
+      ]
+    }
+  },
+  "images": [
+    {
+      "file": "side_1.jpg",
+      "view": "side",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Army2016demo-011.jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin, Army-2016; right side, slightly from the front"
+    },
+    {
+      "file": "three_quarter_1.jpg",
+      "view": "three_quarter",
+      "source_url": "https://commons.wikimedia.org/wiki/File:BMP-3_infantry_fighting_vehicle_at_Engineering_Technologies_2012_01.jpg",
+      "license": "CC BY-SA 3.0",
+      "note": "Mike1979 Russia; front right three-quarter, clean running gear"
+    },
+    {
+      "file": "three_quarter_2.jpg",
+      "view": "three_quarter",
+      "source_url": "https://commons.wikimedia.org/wiki/File:BMP-3_(2).jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin; front left three-quarter"
+    },
+    {
+      "file": "rear_1.jpg",
+      "view": "rear",
+      "source_url": "https://commons.wikimedia.org/wiki/File:BMP-3_(6).jpg",
+      "license": "CC BY-SA 4.0",
+      "note": "Vitaly Kuzmin; rear left, rear doors open"
+    }
+  ],
+  "image_candidates": [
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d9/BMP-3_%284%29.jpg",
+      "view": "front",
+      "license": "CC BY-SA 4.0",
+      "source_page": "https://commons.wikimedia.org/wiki/File:BMP-3_(4).jpg",
+      "note": "Vitaly Kuzmin, same 2008 exhibition vehicle; Commons category 'Front views of armored fighting vehicles'"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9a/BMP-3.jpg",
+      "view": "three_quarter",
+      "license": "CC BY 4.0",
+      "source_page": "https://commons.wikimedia.org/wiki/File:BMP-3.jpg",
+      "note": "Russian MoD 2018, BMP-3 of the 102nd Motorized Rifle Regiment (150th MRD) – current Russian serial vehicle; view label not checked visually"
+    },
+    {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b0/BMP-3_%281%29.jpg",
+      "view": "three_quarter",
+      "license": "CC BY-SA 4.0",
+      "source_page": "https://commons.wikimedia.org/wiki/File:BMP-3_(1).jpg",
+      "note": "Vitaly Kuzmin, 2008 exhibition walk-around (series BMP-3 (1)-(9) covers several angles; pick the side one from it); view label not checked visually"
+    }
+  ],
+  "provenance": {
+    "variant_note": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "in_service": {
+      "source": "https://en.wikipedia.org/wiki/BMP-3",
+      "verified": true
+    },
+    "country_of_origin": {
+      "source": "https://en.wikipedia.org/wiki/BMP-3",
+      "verified": true
+    },
+    "crew": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "weight_t": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "armament.main": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "armament.secondary": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "protection": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "speed_road_kmh": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "speed_offroad_kmh": {
+      "source": "https://man.fas.org/dod-101/sys/land/row/bmp-3.htm",
+      "verified": true
+    },
+    "range_km": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "fire_range_km": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "notes": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "dimensions.hull_length": {
+      "source": "https://ru.wikipedia.org/wiki/%D0%91%D0%9C%D0%9F-3 (hull 7.14 m; also en/de wiki, Army Recognition)",
+      "verified": true
+    },
+    "dimensions.overall_length": {
+      "source": "https://ru.wikipedia.org/wiki/%D0%91%D0%9C%D0%9F-3 (with gun forward)",
+      "verified": true
+    },
+    "dimensions.width": {
+      "source": "https://www.army-technology.com/projects/bmp-3/",
+      "verified": true
+    },
+    "dimensions.height": {
+      "source": "https://www.army-technology.com/projects/bmp-3/",
+      "verified": true
+    },
+    "silhouette_features": {
+      "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
+      "verified": true
+    },
+    "mechanisms.turret_traverse.traverse_deg": {
+      "source": "https://ru.wikipedia.org/wiki/%D0%91%D0%9C%D0%9F-3",
+      "verified": true
+    },
+    "mechanisms.turret_traverse.elevation_deg": {
+      "source": "https://man.fas.org/dod-101/sys/land/row/bmp-3.htm",
+      "verified": true
+    }
+  },
+  "status": "ready_for_model",
+  "updated": "2026-12-23",
+  "revision": 8
+}
