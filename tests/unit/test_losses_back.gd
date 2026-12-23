@@ -1,8 +1,8 @@
 extends TestCase
 ## TASK-281 (ADR 0046, GDD "Losses back"): company strength from the units it entered with
 ## (CompanyExpansion.strength_back), the expanded battle start (Scenario.from_setup with the
-## vehicle-level flag: deployment one unit per hex, platoons in the snapshot, Rosomak fielded since
-## TASK-284, BTR-82A skipped until TASK-286)
+## vehicle-level flag: deployment one unit per hex, platoons in the snapshot, the carriers
+## fielded since TASK-284 / TASK-286)
 ## and the strengths BattleResult / AutoResolve.resolve_from report with the flag on.
 
 
@@ -91,10 +91,10 @@ func test_flag_on_expands_the_default_battle() -> void:
 	var setup := _expanded_suwalki()
 	var state := Scenario.from_setup(setup)
 	assert_true(state != null)
-	# Poland: 2 x (5 squads + 5 Rosomak), 8 Abrams, 3 Homar-K; Russia: 4 x 3 squads, 3 T-72B3,
-	# 2 Uragan (the BTR-82A parts are skipped until their unit data exists, TASK-286).
+	# Poland: 2 x (5 squads + 5 Rosomak), 8 Abrams, 3 Homar-K; Russia: 4 x (3 squads +
+	# 3 BTR-82A), 3 T-72B3, 2 Uragan.
 	assert_eq(state.units_of(0).size(), 31)
-	assert_eq(state.units_of(1).size(), 17)
+	assert_eq(state.units_of(1).size(), 29)
 	var tiles := {}
 	for unit: Unit in state.units.values():
 		assert_true(unit.platoon.begins_with(unit.company_key + "/p"), unit.platoon)
@@ -226,7 +226,7 @@ func test_flag_default_expands_the_contact_battle() -> void:
 	var state := Scenario.from_setup(setup)
 	assert_true(state != null)
 	# pl_mech_battalion: 4 x (5 squads + 5 Rosomak), 2 x 8 Abrams, 3 Homar-K;
-	# ru_motor_rifle_battalion: 3 x 6 squads, 3 x 6 T-72B3, 4 Uragan (BTR-82A skipped).
+	# ru_motor_rifle_battalion: 3 x (6 squads + 6 BTR-82A), 3 x 6 T-72B3, 4 Uragan.
 	assert_eq(state.units_of(0).size(), 59)
-	assert_eq(state.units_of(1).size(), 40)
+	assert_eq(state.units_of(1).size(), 58)
 	assert_false(BattleSetup.new().vehicle_level)

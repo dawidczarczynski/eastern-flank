@@ -16,10 +16,11 @@ func test_rosters_match_the_reused_factions() -> void:
 	for pair in [[&"lithuania", &"poland"], [&"belarus", &"russia"]]:
 		var own := FactionRegistry.get_faction(pair[0])
 		var base := FactionRegistry.get_faction(pair[1])
-		# Lithuania does not operate the Rosomak (TASK-284; catalog operators: poland).
+		# The carriers stay with their catalog operators: Rosomak poland (TASK-284), BTR-82A russia
+		# (TASK-286).
 		var expected: Array[StringName] = []
 		for definition in base.roster:
-			if definition.id != &"rosomak":
+			if definition.unit_class != &"ifv":
 				expected.append(definition.id)
 		var ids: Array[StringName] = []
 		for definition in own.roster:

@@ -79,7 +79,7 @@ static func _types(elements: Array[CompanyExpansion.Element]) -> Dictionary:
 func test_toe_data_matches_the_gdd_table() -> void:
 	var expected := {
 		&"pl_mech_infantry": [19, 3, &"rosomak"],
-		&"ru_motor_rifle": [19, 3, &"btr82a"],
+		&"ru_motor_rifle": [19, 3, &"btr_82a"],
 		&"m1a2_sepv3": [14, 4, &""],
 		&"t72b3": [10, 3, &""],
 		&"homar_k": [6, 3, &""],
@@ -166,7 +166,7 @@ func test_default_battle_per_side() -> void:
 	assert_eq(_types(_company(plan, 2)), {&"pl_mech_infantry": 5, &"rosomak": 5})
 	assert_eq(_types(_company(plan, 3)), {&"homar_k": 3})
 	# Russia: 4 motor rifle companies of 3 + 3, 3 T-72B3, 2 Uragan.
-	assert_eq(_types(_company(plan, 4)), {&"ru_motor_rifle": 3, &"btr82a": 3})
+	assert_eq(_types(_company(plan, 4)), {&"ru_motor_rifle": 3, &"btr_82a": 3})
 	assert_eq(_types(_company(plan, 5)), {&"t72b3": 3})
 	assert_eq(_types(_company(plan, 9)), {&"bm27_uragan": 2})
 
@@ -175,7 +175,7 @@ func test_contact_battalions_per_side_at_cap_60() -> void:
 	var plan := CompanyExpansion.plan(_contact("pl_mech_battalion", "ru_motor_rifle_battalion"))
 	assert_eq(_count(plan, 0), 59)
 	assert_eq(_count(plan, 1), 58)
-	assert_eq(_types(_company(plan, 7)), {&"ru_motor_rifle": 6, &"btr82a": 6})
+	assert_eq(_types(_company(plan, 7)), {&"ru_motor_rifle": 6, &"btr_82a": 6})
 	assert_eq(_types(_company(plan, 13)), {&"bm27_uragan": 4})
 	plan = CompanyExpansion.plan(_contact("pl_tank_battalion", "ru_tank_battalion"))
 	assert_eq(_count(plan, 0), 60)
@@ -200,7 +200,7 @@ func test_per_battle_variant() -> void:
 	)
 	assert_eq(_count(plan, 0), 59)
 	assert_eq(_count(plan, 1), 48)
-	assert_eq(_types(_company(plan, 7)), {&"ru_motor_rifle": 5, &"btr82a": 5})
+	assert_eq(_types(_company(plan, 7)), {&"ru_motor_rifle": 5, &"btr_82a": 5})
 	assert_eq(_types(_company(plan, 10)), {&"t72b3": 5})
 	assert_eq(_types(_company(plan, 13)), {&"bm27_uragan": 3})
 
@@ -329,8 +329,15 @@ func test_unknown_company_type_is_a_plan_error() -> void:
 	assert_true(CompanyExpansion.plan(setup).error != "")
 
 
-func test_fieldable_marks_missing_carriers() -> void:
-	var plan := CompanyExpansion.plan(_default_battle())
+func test_fieldable_drops_carriers_missing_from_the_roster() -> void:
+	var setup := _default_battle()
+	for element in CompanyExpansion.plan(setup).elements:
+		assert_true(element.definition != null, String(element.unit_type))
+	# Lithuania and Belarus reuse the squads without the carriers of Poland / Russia.
+	setup.factions = [&"lithuania", &"belarus"] as Array[StringName]
+	var plan := CompanyExpansion.plan(setup)
 	for element in plan.elements:
-		var known := element.unit_type != &"btr82a"
-		assert_eq(element.definition != null, known, String(element.unit_type))
+		var carrier := element.unit_type in [&"rosomak", &"btr_82a"]
+		assert_eq(element.definition == null, carrier, String(element.unit_type))
+	assert_eq(plan.elements.size(), 60)
+	assert_eq(CompanyExpansion.fieldable(plan.elements).size(), 38)

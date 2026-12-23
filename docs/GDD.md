@@ -142,7 +142,7 @@ Rules: "Stat derivation rules" → "Single-unit rules". Move, attack, defense an
 | 2S19 Msta-S (`2s19_msta_s`) | sp_artillery | **3** | 3 | 6 | 2 | 21.6 / 24.7 km, min 750 | 2 | HP ≤ 1: shots 1 | 7 |
 | KTO Rosomak (`rosomak`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
 | BMP-3 (`bmp3`, new) | ifv | **2** | **5** | **6** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
-| BTR-82A (`btr82a`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
+| BTR-82A (`btr_82a`, new) | ifv | **2** | 4 | **5** | 2 | 1500 / 3000 **[ASSUMPTION]** | 2 | HP ≤ 1: move −1 | 5 |
 | Mechanised Infantry Squad (`pl_mech_infantry`) | infantry | **4** | 3 | 4 | 3 | 500 / 750 | 2 | HP ≤ 2: shots 1 | 15 **[ASSUMPTION]** |
 | Motor Rifle Squad (`ru_motor_rifle`) | infantry | **4** | 3 | 4 | 3 | 500 / 750 | 2 | HP ≤ 2: shots 1 | 15 **[ASSUMPTION]** |
 

@@ -7,11 +7,11 @@
 script = ExtResource("2_part")
 unit = &"ru_motor_rifle"
 count = 9
-pair_with = &"btr82a"
+pair_with = &"btr_82a"
 
 [resource]
 script = ExtResource("1_toe")
 company_unit = &"ru_motor_rifle"
 parts = Array[ExtResource("2_part")]([SubResource("Resource_part1")])
 platoon_size = 3
-command_unit = &"btr82a"
+command_unit = &"btr_82a"

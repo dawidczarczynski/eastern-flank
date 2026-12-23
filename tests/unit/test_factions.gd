@@ -100,7 +100,12 @@ func test_rosters_hold_the_real_units() -> void:
 	)
 	assert_eq(
 		_sorted(_ids(FactionRegistry.get_faction(&"russia").roster)),
-		_sorted([&"ru_motor_rifle", &"t72b3", &"bm27_uragan", &"2s19_msta_s"] as Array[StringName])
+		_sorted(
+			(
+				[&"ru_motor_rifle", &"t72b3", &"bm27_uragan", &"2s19_msta_s", &"btr_82a"]
+				as Array[StringName]
+			)
+		)
 	)
 	assert_eq(
 		_sorted(_ids(FactionRegistry.get_faction(&"belarus").roster)),

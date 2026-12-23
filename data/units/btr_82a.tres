@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/unit_definition.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"btr_82a"
+display_name = "BTR-82A"
+short_name = "BTR"
+unit_class = &"ifv"
+mobility = &"wheeled"
+max_hp = 2
+element_hp = 2
+element_shots = 2
+damaged_effect = &"move_minus_1"
+footprint_radius_m = 5
+move_points = 4
+attack = 5
+defense = 2
+effective_range_m = 1500
+max_range_m = 3000
+fire_mode = &"direct"
+fire_sound = &"tank_cannon"
+engine_sound = &"diesel_light"
+move_sound = &"wheels"
