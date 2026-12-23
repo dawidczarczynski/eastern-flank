@@ -68,7 +68,7 @@ changed_test_files() {
 tool_tests() {
 	local failed=0 suite
 	for suite in "tools/unit_catalog:test_*.py" "tools/backlog_view:test_*.py" "tools/devtools:test_*.py" \
-		"tools:test_perf_history.py" "tools:test_import_map.py" "tools:test_shard_weights.py"; do
+		"tools:test_backlog.py" "tools:test_perf_history.py" "tools:test_import_map.py" "tools:test_shard_weights.py"; do
 		if ! out=$(python3 -m unittest discover -s "${suite%%:*}" -p "${suite#*:}" 2>&1); then
 			echo "FAILED: tool tests ${suite%%:*} ${suite#*:}"
 			tail -30 <<<"$out"

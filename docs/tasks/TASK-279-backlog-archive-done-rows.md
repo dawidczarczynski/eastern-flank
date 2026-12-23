@@ -1,6 +1,6 @@
 # TASK-279: Tooling: archive done and merged backlog rows in BACKLOG_DONE.md (BACKLOG.md keeps only open tasks)
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: tools (`tools/backlog.py`, `tools/backlog_view/backlog_data.py`), docs (CLAUDE.md, skills / agents that mention BACKLOG.md)
 - **Depends on**: –
 - **Sections**: none (tooling only); read `tools/backlog.py` and `tools/backlog_view/backlog_data.py`
@@ -43,4 +43,11 @@ None.
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+- `tools/backlog.py --archive` moves the `done` / `merged` rows to `docs/tasks/BACKLOG_DONE.md` (same header, BACKLOG.md order). `main()` (check, `--fix`) reads both files via `read_all()` (archive first) and writes back only the files it changed; `--ready` reads BACKLOG.md only (ready rows are always open).
+- Real backlog: 400 rows before → 80 open in BACKLOG.md + 320 archived (TASK-279 stays open). Statuses of all 400 rows identical before/after, `--ready` output identical (md5), `tools/backlog.py` and `--fix` report nothing. BACKLOG.md 128 KB → 49 KB (the notes / tag lines are ~40 KB of that, so the "< 40 KB" estimate was not reachable without moving the notes; "~50 KB" in CLAUDE.md stays right).
+- Viewer: `load()` reads both files (archived rows first, then open), `version()` already hashed every `*.md` in docs/tasks, so BACKLOG_DONE.md is included. New test for an archived row; new `tools/test_backlog.py` (archive, idempotency, deps on archived rows, `--fix` keeps done rows, mismatch in the archive), registered in `tools/check.sh`.
+- Docs: CLAUDE.md, TOOLS.md, skills idea / refine-task / implement-task / context-curator, agents game-designer / reviewer name BACKLOG_DONE.md.
+- [NIGHT DECISION] `--archive` is run by hand, not by `tools/check.sh` (a check that rewrites tracked files would conflict between parallel worktrees); `--fix` never moves rows.
+- [NIGHT DECISION] Tag lines and topic notes stay in BACKLOG.md (task said so).
+- [NIGHT DECISION] Archived rows are listed before open rows in the viewer; the original interleaved priority order of done rows is not kept.
+- [NIGHT DECISION] The archive file starts with a short title and explanation above the table.

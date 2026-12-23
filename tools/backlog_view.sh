@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backlog viewer: docs/tasks/BACKLOG.md as a sortable, filterable page that follows file changes live.
+# Backlog viewer: docs/tasks/BACKLOG.md (+ BACKLOG_DONE.md) as a sortable, filterable page that follows file changes live.
 # Usage: tools/backlog_view.sh [--port=8766]
 set -euo pipefail
 cd "$(dirname "$0")/.."
