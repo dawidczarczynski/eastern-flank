@@ -19,6 +19,8 @@
   "speed_road_kmh": 70,
   "speed_offroad_kmh": 45,
   "range_km": 600,
+  "effective_range_m": 1500,
+  "max_range_m": 3000,
   "fire_range_km": 4.0,
   "notes": "7 dismounts (3 + 7). Fully amphibious: two water jets at the hull rear, trim vane raised at the front before swimming (10 km/h afloat). Engine at the rear under the floor; troops exit through two rear doors and over the engine deck. Adjustable ground clearance 190-510 mm.",
   "dimensions": {
@@ -147,6 +149,14 @@
       "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
       "verified": true
     },
+    "effective_range_m": {
+      "source": "docs/GDD.md, TASK-254 [ASSUMPTION]: design value, not checked against a source",
+      "verified": false
+    },
+    "max_range_m": {
+      "source": "docs/GDD.md, TASK-254 [ASSUMPTION]: design value, not checked against a source",
+      "verified": false
+    },
     "fire_range_km": {
       "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/tracked-vehicles/bmp-3-russia-uk",
       "verified": true
@@ -184,7 +194,7 @@
       "verified": true
     }
   },
-  "status": "ready_for_model",
+  "status": "modeled",
   "updated": "2026-12-23",
-  "revision": 8
+  "revision": 9
 }
