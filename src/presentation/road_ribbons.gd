@@ -42,6 +42,8 @@ const LANES := 3
 ## Runs and junction patches per worker block of `mesh`.
 const RUN_BLOCK := 256
 const PATCH_BLOCK := 256
+## A ribbon vertex that is not raised (MeshArrays.raise).
+const RAISE_NONE := -1.0e9
 
 
 ## The mesh arrays being built: members of an object are appended to in place (a Dictionary of
@@ -55,8 +57,24 @@ class MeshArrays:
 	var custom0 := PackedFloat32Array()
 	var custom1 := PackedFloat32Array()
 	var lift := PackedFloat32Array()
+	## TASK-255: per vertex the absolute height (world units) of a raised road (RoadElevation:
+	## decks, embankments), RAISE_NONE where the ribbon is draped; empty when nothing is raised.
+	var raise := PackedFloat32Array()
+
+	## Pads `raise` with RAISE_NONE up to the vertices written so far (before raised vertices are
+	## appended).
+	func pad_raise() -> void:
+		var missing := points.size() - raise.size()
+		if missing <= 0:
+			return
+		var at := raise.size()
+		raise.resize(points.size())
+		for k in range(at, raise.size()):
+			raise[k] = RoadRibbons.RAISE_NONE
 
 	func to_dictionary() -> Dictionary:
+		if not raise.is_empty():
+			pad_raise()
 		return {
 			"points": points,
 			"indices": indices,
@@ -65,6 +83,7 @@ class MeshArrays:
 			"custom0": custom0,
 			"custom1": custom1,
 			"lift": lift,
+			"raise": raise,
 		}
 
 
@@ -73,16 +92,24 @@ class MeshArrays:
 ## interval between two sections that is drawn; only sections within `clip` (metres) and their
 ## neighbours are computed (every interval `keep` may keep lies inside it).
 ## `strip_styles` (TASK-275i): the runs' strip numbers shared by the chunks (null: made per strip).
+## `elevation` (TASK-255): the raised roads' profile (null: everything draped).
 class Owner:
 	extends RefCounted
 	var keep := Callable()
 	var clip := Rect2()
 	var strip_styles: StripStyles
+	var elevation: RoadElevation
 
-	func _init(keep_fn: Callable, clip_rect: Rect2, styles_cache: StripStyles = null) -> void:
+	func _init(
+		keep_fn: Callable,
+		clip_rect: Rect2,
+		styles_cache: StripStyles = null,
+		raised: RoadElevation = null
+	) -> void:
 		keep = keep_fn
 		clip = clip_rect
 		strip_styles = styles_cache
+		elevation = raised
 
 
 ## The strip numbers of the runs (`strip_style`), made once per run and shared (TASK-275i: the
@@ -300,6 +327,10 @@ static func _joined(parts: Array, threads: bool) -> MeshArrays:
 	WorkerBlocks.run(parts.size(), shift, threads, "Road ribbon indices")
 	var out := MeshArrays.new()
 	for part: MeshArrays in parts:
+		if not part.raise.is_empty() or not out.raise.is_empty():
+			out.pad_raise()
+			part.pad_raise()
+			out.raise.append_array(part.raise)
 		out.points.append_array(part.points)
 		out.indices.append_array(part.indices)
 		out.uv.append_array(part.uv)
@@ -719,6 +750,12 @@ static func _append_strip(
 	var keep := PackedByteArray()
 	if owner != null:
 		keep = owner.keep.call(centres)
+	# TASK-255: the run's height profile when it is raised (per section, metres -> world units).
+	var profile: RoadElevation.Profile = (
+		owner.elevation.profile(run) if owner != null and owner.elevation != null else null
+	)
+	if profile != null:
+		out.pad_raise()
 	# TASK-275i: the sections and their quads written here (no call per section or triangle; the
 	# quads of an interval as soon as its second section is written, from the positions at hand),
 	# the run's constant attributes (custom1, lift) appended as one block per section: the same
@@ -836,6 +873,11 @@ static func _append_strip(
 		custom0.append(fade)
 		custom1.append_array(custom1_block)
 		lifts.append_array(lift_block)
+		if profile != null:
+			var height := profile.height_at(along_m)
+			var raised := height / mpu if height > RoadElevation.NONE else RAISE_NONE
+			for _v in 4:
+				out.raise.append(raised)
 		if s > 0 and (keep.is_empty() or keep[s - 1] == 1):
 			# The interval from section s - 1 (written last) to s, lane by lane.
 			indices.append(last)
