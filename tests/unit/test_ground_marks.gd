@@ -40,6 +40,20 @@ func test_mlrs_leaves_narrower_tyre_marks_and_infantry_nothing() -> void:
 	assert_eq(GroundMarks.track_segments(_path(), &"infantry").size(), 0)
 
 
+## An IFV may be wheeled (Rosomak) or tracked (BMP-3): its mobility picks the mark (TASK-284).
+func test_ifv_marks_follow_the_mobility() -> void:
+	var rosomak := load("res://data/units/rosomak.tres") as UnitDefinition
+	var tyres := GroundMarks.track_segments(_path(), rosomak.unit_class, rosomak.mobility)
+	assert_eq(tyres.size(), 3)
+	assert_eq(tyres[0]["kind"], GroundMarks.KIND_TYRE)
+	assert_eq(tyres[0]["width"], EffectSizes.units(EffectSizes.MLRS_TRACK_M))
+	assert_eq(GroundMarks.track_segments(_path(), &"ifv"), tyres, "wheeled without a mobility")
+	var tracks := GroundMarks.track_segments(_path(), &"ifv", &"tracked")
+	assert_eq(tracks.size(), 3)
+	assert_eq(tracks[0]["kind"], GroundMarks.KIND_TRACK)
+	assert_eq(tracks[0]["width"], EffectSizes.units(GroundMarks.IFV_TRACK_M))
+
+
 func test_track_width_follows_the_map_scale() -> void:
 	var before: float = GroundMarks.track_segments(_path(), &"tank")[0]["width"]
 	MapScale.metres_per_unit = MapScale.DEFAULT_METRES_PER_UNIT * 2.0

@@ -22,6 +22,9 @@ const TRACK_OVERLAP := 0.06
 ## How far behind the vehicle's position the visible end of a track mark sits (world units):
 ## under the rear of the hull, so the mark seems to be laid by the tracks.
 const TRACK_REAR_OFFSET := 0.2
+## Width in metres of the mark a tracked IFV leaves (BMP-3 hull about 3.15 m); a wheeled one has
+## the width of a launcher truck (Rosomak 2.83 m, EffectSizes.MLRS_TRACK_M).
+const IFV_TRACK_M := 3.15
 const CRATER_MIN := 2
 const CRATER_MAX := 3
 ## Craters lie within this distance of the target tile centre; radius range.
@@ -53,9 +56,10 @@ static func wreck_burnt_radius() -> float:
 
 
 ## Marks for walking `path_world` (tile centres including the start), one per segment, as wide as
-## the real tracks / tyres. Infantry and unknown classes leave nothing.
+## the real tracks / tyres. Infantry and unknown classes leave nothing. `mobility`
+## (UnitDefinition.mobility) picks tracks or tyres for an IFV, which may have either.
 static func track_segments(
-	path_world: PackedVector3Array, unit_class: StringName
+	path_world: PackedVector3Array, unit_class: StringName, mobility: StringName = &"wheeled"
 ) -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
 	var kind: StringName
@@ -67,6 +71,10 @@ static func track_segments(
 		&"mlrs":
 			kind = KIND_TYRE
 			width = EffectSizes.units(EffectSizes.MLRS_TRACK_M)
+		&"ifv":
+			var tracked := mobility == &"tracked"
+			kind = KIND_TRACK if tracked else KIND_TYRE
+			width = EffectSizes.units(IFV_TRACK_M if tracked else EffectSizes.MLRS_TRACK_M)
 		_:
 			return marks
 	for i in range(path_world.size() - 1):

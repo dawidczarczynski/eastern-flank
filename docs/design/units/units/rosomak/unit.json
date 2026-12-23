@@ -18,6 +18,8 @@
   "protection": "Welded steel hull (8 mm inner plate + 6 mm outer plate 35 mm apart), front STANAG 4569 level IV, rest level III, aramid spall liner, mines up to 6 kg; Hitfist-30P turret 17–25 mm aluminium with ceramic add-on (front vs 12.7 mm, rest vs 7.62 mm); add-on armour kits (Afghanistan) raise it to level IV",
   "speed_road_kmh": 100,
   "range_km": 800,
+  "effective_range_m": 1500,
+  "max_range_m": 3000,
   "notes": "Amphibious: two water jets, up to 10 km/h in water. 8 dismounts in the Hitfist-30P version. Powered rear ramp with a small door. Fording 1.5 m, trench 2.1 m, step 0.5 m.",
   "dimensions": {
     "hull_length": 7.77,
@@ -139,6 +141,14 @@
       "source": "https://armyrecognition.com/military-products/army/infantry-fighting-vehicles/wheeled-vehicles/rosomak-8x8-wheeled-armored-vehicle-ifv-apc-technical-data",
       "verified": true
     },
+    "effective_range_m": {
+      "source": "docs/GDD.md, TASK-254 [ASSUMPTION]: design value, not checked against a source",
+      "verified": false
+    },
+    "max_range_m": {
+      "source": "docs/GDD.md, TASK-254 [ASSUMPTION]: design value, not checked against a source",
+      "verified": false
+    },
     "notes": {
       "source": "https://en.wikipedia.org/wiki/KTO_Rosomak",
       "verified": true
@@ -168,7 +178,7 @@
       "verified": true
     }
   },
-  "status": "ready_for_model",
+  "status": "modeled",
   "updated": "2026-12-23",
-  "revision": 10
+  "revision": 11
 }

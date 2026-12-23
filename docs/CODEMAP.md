@@ -463,6 +463,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `m1a2_sepv3` – M1A2 SEPv3 Abrams (M1A2C): the Polish Army's main battle tank. Blueprint: (`m1a2_sepv3.gd`)
 - `ModelParts` – Shared building blocks of the unit models (src/presentation/models/<unit_id>.gd): primiti… (`model_parts.gd`)
 - `pl_mech_infantry` – Polish mechanised infantry squad (12th Mechanized Brigade dismounts, current kit): five (`pl_mech_infantry.gd`)
+- `rosomak` – KTO Rosomak with the Hitfist-30P turret: the Polish Army's 8x8 infantry fighting vehicle (`rosomak.gd`)
 - `ru_motor_rifle` – Russian motor rifle squad (BMP dismounts in Ratnik kit): five soldiers in EMR (faction un… (`ru_motor_rifle.gd`)
 - `t72b3` – T-72B3 obr. 2011: the Russian Army's main battle tank. Blueprint: (`t72b3.gd`)
 

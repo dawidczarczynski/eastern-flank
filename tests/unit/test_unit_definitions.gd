@@ -1,5 +1,5 @@
 extends TestCase
-## The eight real units of TASK-039a / TASK-176 (GDD "Stat derivation rules", "First rosters").
+## The real units of TASK-039a / TASK-176 / TASK-284 (GDD "Stat derivation rules", "First rosters").
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const UNITS_DIR := "res://data/units"
@@ -13,6 +13,7 @@ const TABLE := {
 	&"bm27_uragan": ["9K57 Uragan", "BM-27", &"mlrs", &"wheeled", 6, 3, 6, 1],
 	&"pl_mech_infantry": ["Mechanised Infantry Squad", "INF", &"infantry", &"foot", 10, 3, 4, 3],
 	&"ru_motor_rifle": ["Motor Rifle Squad", "INF", &"infantry", &"foot", 10, 3, 4, 3],
+	&"rosomak": ["KTO Rosomak", "ROSOM", &"ifv", &"wheeled", 2, 4, 5, 2],
 }
 
 ## id -> [fire mode, effective m, max m, min m, effective hexes, max hexes, min hexes] (TASK-131a)
@@ -25,6 +26,7 @@ const RANGES := {
 	&"bm27_uragan": [&"indirect", 30000, 35000, 750, 120, 140, 3],
 	&"pl_mech_infantry": [&"direct", 500, 750, 0, 2, 3, 0],
 	&"ru_motor_rifle": [&"direct", 500, 750, 0, 2, 3, 0],
+	&"rosomak": [&"direct", 1500, 3000, 0, 6, 12, 0],
 }
 
 
@@ -40,7 +42,7 @@ func _unit(id: StringName) -> UnitDefinition:
 	return load("%s/%s.tres" % [UNITS_DIR, id]) as UnitDefinition
 
 
-func test_exactly_the_eight_real_units_exist() -> void:
+func test_exactly_the_real_units_exist() -> void:
 	var ids: Array[StringName] = []
 	for definition in _definitions():
 		ids.append(definition.id)
@@ -125,7 +127,10 @@ func test_class_labels_translate() -> void:
 	assert_eq(String(TranslationServer.translate("CLASS_MLRS")), "Artyleria rakietowa")
 	assert_eq(String(TranslationServer.translate("CLASS_INFANTRY")), "Piechota")
 	assert_eq(String(TranslationServer.translate("CLASS_SP_ARTILLERY")), "Haubica samobieżna")
+	assert_eq(String(TranslationServer.translate("CLASS_IFV")), "BWP")
+	assert_eq(String(TranslationServer.translate("ROSOM")), "ROSOM")
 	TranslationServer.set_locale("en")
+	assert_eq(String(TranslationServer.translate("CLASS_IFV")), "IFV")
 	assert_eq(String(TranslationServer.translate("TNK")), "TNK")
 	assert_eq(String(TranslationServer.translate("CLASS_TANK")), "Tank")
 	TranslationServer.set_locale(previous)

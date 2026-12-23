@@ -16,9 +16,15 @@ func test_rosters_match_the_reused_factions() -> void:
 	for pair in [[&"lithuania", &"poland"], [&"belarus", &"russia"]]:
 		var own := FactionRegistry.get_faction(pair[0])
 		var base := FactionRegistry.get_faction(pair[1])
-		assert_eq(own.roster.size(), base.roster.size())
-		for i in own.roster.size():
-			assert_eq(own.roster[i].id, base.roster[i].id)
+		# Lithuania does not operate the Rosomak (TASK-284; catalog operators: poland).
+		var expected: Array[StringName] = []
+		for definition in base.roster:
+			if definition.id != &"rosomak":
+				expected.append(definition.id)
+		var ids: Array[StringName] = []
+		for definition in own.roster:
+			ids.append(definition.id)
+		assert_eq(ids, expected)
 
 
 func test_flags_share_the_ratio_of_the_others() -> void:
