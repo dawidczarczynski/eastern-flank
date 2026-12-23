@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map  # noqa: E402
 import import_map_buildings as buildings  # noqa: E402
 import import_map_rail as rail  # noqa: E402
+import import_map_rail_lines as rail_lines  # noqa: E402
 import import_map_roads as roads  # noqa: E402
 import import_map_water as water  # noqa: E402
 import osm_pbf  # noqa: E402
@@ -4278,6 +4279,194 @@ class RailImportTest(unittest.TestCase):
         self.assertIn('("W")', "".join(west))
         self.assertIn('("E")', "".join(east))
         self.assertEqual(import_map.rail_chunk_lines(layout, points[:1], 16, 0, 16, 8), [])
+
+
+def _rail_osm(ways: dict, tags: dict) -> dict:
+    """An Overpass answer from {way id: [(node id, x, z), ...]}; lat / lon hold z / x in metres."""
+    nodes = {n: (x, z) for line in ways.values() for n, x, z in line}
+    return {"elements": [{"type": "node", "id": n, "lat": z, "lon": x} for n, (x, z) in nodes.items()] + [
+        {"type": "way", "id": i, "nodes": [n for n, _, _ in line], "tags": dict({"railway": "rail"}, **tags.get(i, {}))}
+        for i, line in ways.items()]}  # fmt: skip
+
+
+RAIL_BODY_CRC = 3818907742
+
+
+class RailLinesTest(unittest.TestCase):
+    """`import_map_rail_lines` (TASK-305): OSM ways -> lines with class, track count and flags."""
+
+    def _runs(self, ways: dict, tags: dict = {}, **kwargs: object) -> list:
+        collector = rail_lines.RailCollector(lambda z, x: (x, z))
+        collector.add(_rail_osm(ways, tags))
+        return collector.build(**kwargs)["runs"]
+
+    @staticmethod
+    def _curve(first: int, offset: float, count: int = 60, radius: float = 600.0) -> list:
+        """A track `offset` metres outside an arc of `radius`, a node every ~20 m."""
+        return [(first + k, (radius + offset) * math.sin(k / 30.0), (radius + offset) * math.cos(k / 30.0))
+                for k in range(count)]  # fmt: skip
+
+    def test_ways_of_one_track_are_one_line_with_a_run_per_attribute(self) -> None:
+        runs = self._runs({7: [(1, 0, 0), (2, 100, 0)], 5: [(2, 100, 0), (3, 130, 0)], 9: [(3, 130, 0), (4, 400, 0)]},
+                          {5: {"bridge": "yes", "layer": "1"}})  # fmt: skip
+        self.assertEqual({r["id"] for r in runs}, {5 * rail_lines.ID_PARTS})
+        self.assertEqual([r["start"] for r in runs], [0, 1, 2])
+        self.assertEqual([r["flags"] for r in runs], [0, rail_lines.FLAG_BRIDGE, 0])
+        self.assertEqual([r["layer"] for r in runs], [0, 1, 0])
+        self.assertEqual(sorted(runs[1]["points"]), [(100.0, 0.0), (130.0, 0.0)], "the bridge ends where OSM has it")
+
+    def test_a_turnout_ends_on_the_through_track(self) -> None:
+        runs = self._runs({1: [(1, 0, 0), (2, 100, 0), (3, 200, 0)], 2: [(2, 100, 0), (4, 200, 12)]},
+                          {2: {"service": "siding"}})  # fmt: skip
+        self.assertEqual(len(runs), 2)
+        self.assertIn((100.0, 0.0), runs[0]["points"], "the turnout's vertex survives the simplification")
+        self.assertIn((100.0, 0.0), (runs[1]["points"][0], runs[1]["points"][-1]))
+        self.assertEqual((runs[0]["class"], runs[1]["class"]), (rail.CLASS_MAIN, rail.CLASS_SIDING))
+
+    def test_two_parallel_main_tracks_are_one_double_line_in_the_middle(self) -> None:
+        runs = self._runs({1: self._curve(1, 0.0), 2: self._curve(101, 4.6)[::-1]})
+        double = [r for r in runs if r["tracks"] == 2]
+        self.assertEqual(len(double), 1)
+        self.assertGreater(roads_length(double), 0.95 * roads_length(runs))
+        for x, z in double[0]["points"]:
+            self.assertAlmostEqual(math.hypot(x, z), 602.3, delta=0.4)
+
+    def test_a_double_track_that_parts_goes_on_as_two_lines_from_its_rails(self) -> None:
+        a = [(k, 20.0 * k, 0.0) for k in range(40)]
+        b = [(100 + k, 20.0 * k, 5.0 + max(0, k - 20) * 1.5) for k in range(40)]
+        runs = self._runs({1: a, 2: b})
+        double = [r for r in runs if r["tracks"] == 2]
+        single = [r for r in runs if r["tracks"] == 1]
+        self.assertEqual((len(double), len(single)), (1, 2))
+        end = max(double[0]["points"])
+        starts = sorted(min(r["points"]) for r in single)
+        self.assertEqual([round(z - end[1], 1) for _, z in sorted(starts, key=lambda p: p[1])], [-2.1, 2.1])
+        for x, _ in starts:
+            self.assertAlmostEqual(x, end[0], delta=0.6)
+
+    def test_tracks_that_do_not_pair(self) -> None:
+        def tracks(gap: float, **tags: str) -> list:
+            a = [(k, 20.0 * k, 0.0) for k in range(20)]
+            b = [(100 + k, 20.0 * k, gap) for k in range(20)]
+            return [r["tracks"] for r in self._runs({1: a, 2: b}, {2: tags})]
+
+        self.assertEqual(tracks(4.5), [2])
+        self.assertEqual(tracks(9.0), [1, 1], "beds of their own")
+        self.assertEqual(tracks(4.5, service="siding"), [1, 1], "a siding stays its own track")
+        self.assertEqual(self._runs({1: [(1, 0, 0), (2, 300, 0)]}, {1: {"tracks": "2"}})[0]["tracks"], 2)
+
+    def test_a_crossover_under_the_double_bed_is_left_out(self) -> None:
+        a = [(k, 20.0 * k, 0.0) for k in range(20)]
+        b = [(100 + k, 20.0 * k, 4.5) for k in range(20)]
+        runs = self._runs({1: a, 2: b, 3: [a[8], b[11]]}, {3: {"service": "crossover"}})
+        self.assertEqual([r["tracks"] for r in runs], [2])
+
+    def test_a_building_passage_is_no_tunnel(self) -> None:
+        flags = [self._runs({1: [(1, 0, 0), (2, 50, 0)]}, {1: {"tunnel": v}})[0]["flags"]
+                 for v in ("yes", "building_passage", "covered", "no")]  # fmt: skip
+        self.assertEqual(flags, [rail_lines.FLAG_TUNNEL, rail_lines.FLAG_PASSAGE, rail_lines.FLAG_PASSAGE, 0])
+
+    def test_the_drawn_tracks_stay_on_the_source_lines(self) -> None:
+        ways = {1: self._curve(1, 0.0), 2: self._curve(101, 4.8), 3: self._curve(201, 11.0)}
+        away = []
+        for run in self._runs(ways, {3: {"service": "yard"}}):
+            points = rail._densify(run["points"], 5.0)
+            for p, q in zip(points, points[1:]):
+                length = max(math.hypot(q[0] - p[0], q[1] - p[1]), 1e-9)
+                for side in ((-2.1, 2.1) if run["tracks"] == 2 else (0.0,)):
+                    at = (p[0] - (q[1] - p[1]) / length * side, p[1] + (q[0] - p[0]) / length * side)
+                    away.append(min(rail._segment_distance(at, a[1:], b[1:]) for line in ways.values()
+                                    for a, b in zip(line, line[1:])))  # fmt: skip
+        away.sort()
+        self.assertGreater(len(away), 400)
+        self.assertLess(away[int(0.99 * len(away))], 1.0)
+
+    def test_any_order_gives_the_same_runs(self) -> None:
+        ways = {1: self._curve(1, 0.0), 2: self._curve(101, 4.6), 3: [(20, *self._curve(1, 0.0)[19][1:]), (300, 0, 0)]}
+        osm = _rail_osm(ways, {3: {"service": "spur"}})
+        results = []
+        for elements in (osm["elements"], osm["elements"][::-1]):
+            collector = rail_lines.RailCollector(lambda z, x: (x, z))
+            half = len(elements) // 2
+            for part in (elements, elements[:half]):  # tiles repeat ways
+                nodes = [e for e in elements if e["type"] == "node"]
+                collector.add({"elements": nodes + [e for e in part if e["type"] == "way"]})
+            results.append(collector.build())
+        self.assertEqual(results[0], results[1])
+
+    def test_pack_round_trip_and_the_bytes_the_game_reads(self) -> None:
+        runs = [{"id": 5 * 256 + 1, "start": 3, "points": [(100.0, -20.5), (130.5, 0.0)], "class": 1, "tracks": 2,
+                 "flags": 9, "layer": -1},
+                {"id": 1 << 40, "start": 0, "points": [(0.0, 0.0), (-7.5, 1.0), (9.9, 2.0)], "class": 7, "tracks": 1,
+                 "flags": 0, "layer": 2}]  # fmt: skip
+        data = rail_lines.pack_runs(runs)
+        self.assertEqual(rail_lines.unpack_runs(data), runs)
+        with self.assertRaises(ValueError):
+            rail_lines.unpack_runs(b"RGZ1" + data[4:])
+        # tests/unit/test_rail_geometry.gd reads the same body.
+        self.assertEqual(zlib.crc32(zlib.decompress(data[8:])), RAIL_BODY_CRC)
+
+    def test_the_spacing_is_the_one_drawn(self) -> None:
+        text = (Path(__file__).parent.parent / "data/visuals/rail_styles.tres").read_text(encoding="utf-8")
+        self.assertIn("track_spacing_m = %s\n" % rail_lines.TRACK_SPACING_M, text)
+
+
+def roads_length(runs: list) -> float:
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for r in runs for a, b in zip(r["points"], r["points"][1:]))
+
+
+class RailLinesOnlyTest(unittest.TestCase):
+    """`--rail-lines-only`: the lines of an existing layer, from the cache alone, nothing else touched."""
+
+    LAYER = Path(__file__).parent.parent / "tests/fixtures/maps/sample_layer"
+
+    def setUp(self) -> None:
+        self.dir = Path(tempfile.mkdtemp())
+        self.folder = self.dir / "layer"
+        shutil.copytree(self.LAYER, self.folder)
+        self.layout, _, bbox, _ = import_map.layer_layout((self.folder / "layer.tres").read_text(encoding="utf-8"))
+        south, west, north, east = bbox
+        cache = self.dir / "cache/osm"
+        cache.mkdir(parents=True)
+        lat = (south + north) / 2
+        nodes = [{"type": "node", "id": k, "lat": lat, "lon": west - 0.05 + (east - west + 0.1) * k / 9} for k in range(10)]
+        way = {"type": "way", "id": 1, "nodes": list(range(10)), "tags": {"railway": "rail"}}
+        for tile in import_map.osm_tiles(south, west, north, east, import_map.OSM_TILE_DEG):
+            path = import_map.rail_tile_path(self.dir / "cache", *tile, import_map.OSM_TILE_DEG)
+            path.write_text(json.dumps({"elements": nodes + [way]}), encoding="utf-8")
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def _run(self) -> dict:
+        import_map.run(["--profile=layer", "--rail-lines-only", "--name=x", "--offline", "--out=%s" % self.folder,
+                        "--cache=%s" % (self.dir / "cache")])  # fmt: skip
+        return {p.name: p.read_bytes() for p in self.folder.iterdir()}
+
+    def test_it_writes_one_file_per_chunk_with_rail_and_is_reproducible(self) -> None:
+        before = {p.name: p.read_bytes() for p in self.folder.iterdir()}
+        after = self._run()
+        made = sorted(set(after) - set(before))
+        self.assertTrue(made and all(name.startswith("rails_") for name in made), str(made))
+        self.assertEqual({n: after[n] for n in before}, before, "the layer itself is not touched")
+        self.assertEqual(self._run(), after)
+
+    def test_a_missing_tile_fails_offline(self) -> None:
+        next((self.dir / "cache/osm").iterdir()).unlink()
+        with self.assertRaises(SystemExit):
+            self._run()
+
+    def test_a_chunk_file_carries_the_lines_as_a_sub_resource(self) -> None:
+        lines = ['[gd_resource type="Resource" script_class="TacticalChunk" load_steps=2 format=3]', "",
+                 '[ext_resource type="Script" path="res://src/core/data/tactical_chunk.gd" id="1_chunk"]', "",
+                 "[resource]", 'script = ExtResource("1_chunk")', ""]  # fmt: skip
+        plain = list(lines)
+        rail_lines.inject(lines, {"runs": []})
+        self.assertEqual(lines, plain)
+        rail_lines.inject(lines, {"runs": [{"id": 1, "start": 0, "points": [(0.0, 0.0), (9.0, 0.0)], "class": 1,
+                                            "tracks": 1, "flags": 0, "layer": 0}]})  # fmt: skip
+        self.assertIn("load_steps=4", lines[0])
+        self.assertIn('rails = SubResource("rails_1")', lines)
 
 
 if __name__ == "__main__":

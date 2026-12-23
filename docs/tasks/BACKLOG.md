@@ -24,7 +24,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-255](TASK-255-grade-separated-crossings.md) | Real-scale look: grade-separated crossings from OSM `bridge` / `layer` – overpass decks with piers and abutments, raised approaches and slip roads on embankments (height profile of the road network), road below untouched (`true` preset only) | 🔵 done | TASK-202, TASK-108c (soft: TASK-219a, TASK-218a, TASK-134) |
 | [TASK-301](TASK-301-overpass-follow-ups.md) | Grade-separated crossings follow-ups: 50 ms solve budget, furniture / trees on raised roads, embankment tint, shared embankments for parallel carriageways | 🟡 in progress | TASK-255 |
 | [TASK-303](TASK-303-ring-water-load-time.md) | Ring water load time back within +0.3 s (coarser off-map lake pull, parallel ring prime, coarser ring water field) | 🟢 ready | TASK-226b |
-| [TASK-305](TASK-305-rail-real-polylines.md) | Real railway lines from the importer instead of courses rebuilt from hex links | 🟢 ready | TASK-219b |
+| [TASK-305](TASK-305-rail-real-polylines.md) | Real railway lines from the importer instead of courses rebuilt from hex links | ✅ done | TASK-219b |
 | [TASK-306](TASK-306-rail-footprint-masks.md) | Plants, crops and roads respect railway cuttings and embankments | 🟢 ready | TASK-219b |
 | [TASK-220](TASK-220-bridges-study.md) | Real-scale look: bridges – study and specification: several road and railway bridge types, load capacity per bridge and unit weight classes, river-crossing mechanic; produces GDD section and follow-up tasks | 💡 idea | TASK-108c (soft: TASK-219a, TASK-218b, TASK-216) |
 | [TASK-274a](TASK-274a-town-zones-ground.md) | Real-scale look: Towns (1/4): town zones and ground classes – OSM area polygons + centre-to-outskirts gradient, no bare ground between town buildings (replaces TASK-198) | 💡 idea | – (soft: TASK-273, TASK-215b) |
@@ -50,7 +50,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-284](TASK-284-ifv-rosomak.md) | Vehicle-level units: IFV KTO Rosomak (data, catalog, model, class `ifv`) | 🔵 done | TASK-283 |
 | [TASK-285](TASK-285-ifv-bmp3.md) | Vehicle-level units: IFV BMP-3 (data, catalog, model; later Russian TO&E variant) | 🔵 done | TASK-283 (soft: TASK-284) |
 | [TASK-286](TASK-286-apc-btr82a.md) | Vehicle-level units: BTR-82A for the motor rifle company (data, catalog, model) | 🔵 done | TASK-283 (soft: TASK-284) |
-| [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🟢 ready | TASK-282, TASK-284, TASK-286 |
+| [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286, TASK-295 |
 | [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🔴 blocked | TASK-281, TASK-288, TASK-208 |
 | [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🔴 blocked | TASK-289, TASK-210 |
 | [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔴 blocked | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
@@ -58,8 +58,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-293](TASK-293-wrecks-and-squad-casualties.md) | Vehicle-level units: wreck per vehicle, casualty figures per squad, damaged look | 🔵 done | TASK-281, TASK-282 (soft: TASK-065) |
 | [TASK-304](TASK-304-ready-bar-many-units.md) | Bottom bar with many units: the READY segments push END TURN off the screen (vehicle-level flag on) | 🔵 done | TASK-281 |
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (≤ 16.7 ms) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 |
-| [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-287, TASK-292 |
-| [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297 |
+| [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-292 |
+| [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297, TASK-287 |
 | [TASK-297](TASK-297-area-fire-support.md) | Vehicle-level units: area fire support – salvo on every unit within 100 m (tube) / 150 m (MLRS) of the aimed enemy, own units too | 🔴 blocked | TASK-282, TASK-208 |
 | [TASK-137](TASK-137-real-size-effects-decals.md) | Real scale follow-up (4/5): real-size effects, decals and tracks (flash ÷12, dust, smoke, craters, tracks ÷17) with pixel-size floors | 🔵 done | TASK-111 (soft: TASK-134, TASK-254) |
 | [TASK-302](TASK-302-salvo-impact-real-size.md) | Real-size rocket impact fireball (still ~200 m), infantry flashes and tracer glows (left out of TASK-137) | 🔵 done | TASK-137 |

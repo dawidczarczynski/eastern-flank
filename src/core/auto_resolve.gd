@@ -5,7 +5,8 @@ extends RefCounted
 ## without loading a map. Pure and static: it changes no state and draws only from its own
 ## RandomNumberGenerator seeded with `setup.seed`, so the same setup always gives the same result.
 ## The companies fight in rounds; in each round every living company fires once at the living
-## enemy company it hits best, the damage lands after all of them fired.
+## enemy company it hits best, the damage lands after all of them fired. The damage of a
+## vehicle-level setup is scaled by `AutoResolveRules.vehicle_loss_scale` (TASK-287).
 
 
 ## The result of fighting `setup` out; null (push_error) when the setup cannot be fought.
@@ -122,6 +123,9 @@ static func _fight(
 				if rng.randi_range(1, support.fire_support_die) <= needed:
 					damage[target] += 1
 		for i in count:
+			if setup.vehicle_level:
+				@warning_ignore("integer_division")
+				damage[i] = (damage[i] * rules.vehicle_loss_scale + 50) / 100
 			strength[i] = maxi(strength[i] - damage[i], 0)
 		var ended := _end_of_round(owner, strength, side_start, rules)
 		if ended.x != -2:

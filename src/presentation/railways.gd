@@ -11,7 +11,7 @@ const LAYER := &"railways"
 const CHUNK_UNITS := 8.0
 const FADE_SECONDS := 0.6
 ## Metres of track planned in one worker job (a few milliseconds).
-const PART_LENGTH_M := 600.0
+const PART_LENGTH_M := 400.0
 ## Under the road ribbons (0): a road at a level crossing is drawn over the rails.
 const RENDER_PRIORITY := -1
 const SHADER := preload("res://assets/shaders/rail.gdshader")
@@ -133,7 +133,7 @@ func planner() -> RailwayPlanner:
 	return _planner
 
 
-## Worker jobs of `chunk`: a station's chunk is planned in quarters or sixteenths.
+## Worker jobs of `chunk`: a station's chunk is planned in 4, 16 or 64 squares.
 func parts(chunk: Vector2i) -> int:
 	var mpu := MapScale.metres_per_unit
 	var length := _planner.length_in(
@@ -141,7 +141,9 @@ func parts(chunk: Vector2i) -> int:
 	)
 	if length <= PART_LENGTH_M:
 		return 1
-	return 4 if length <= 4.0 * PART_LENGTH_M else 16
+	if length <= 4.0 * PART_LENGTH_M:
+		return 4
+	return 16 if length <= 8.0 * PART_LENGTH_M else 64
 
 
 ## The arrays of part `part` of `count` of `chunk` (worker, RailwayPlanner.plan).
@@ -202,6 +204,7 @@ static func material(styles: RailStyles, ground: ShaderMaterial) -> ShaderMateri
 			&"layer_repeat", ground.get_shader_parameter(&"layer_repeat_far")
 		)
 	_set_earth(result, ground)
+	result.set_shader_parameter(&"concrete_colour", RoadStructures.CONCRETE_COLOR)
 	var gauge := PackedFloat32Array()
 	var sleeper := PackedFloat32Array()
 	var ballast := PackedFloat32Array()

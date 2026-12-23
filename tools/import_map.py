@@ -107,6 +107,11 @@ Tree features (TASK-199a; tactical only, opt-in `--trees`): the real single tree
 (tools/import_map_trees.py; from `<cache>/osm/tr1_<bbox>.json` or `--tree-osm`), written as the `tree_*`,
 `orchard_*` and `farmyard_*` fields after the parcels. Without the flag the output is unchanged.
 
+Railways (TASK-219a, opt-in `--railways`): hex rail links, style bytes and points (tools/import_map_rail.py, tiles
+`<cache>/osm/ra1_<lat>_<lon>_<deg>.json`) and the real lines (TASK-305, tools/import_map_rail_lines.py) as a packed
+`RailGeometry` sub-resource `rails`, cut to the map or per layer chunk like the roads. `--rail-lines-only` makes just the
+lines of a layer that exists (layout and bbox from its layer.tres).
+
 Buildings (TASK-193, ADR 0043; layer only, opt-in `--buildings`): the real building footprints and their tags
 (tools/import_map_buildings.py; from the building tiles `<cache>/osm/bu1_<lat>_<lon>_<deg>.json`, same grid as the
 lu1 / rd1 tiles, `BUILDINGS_PAUSE_S` between downloads, `--offline` fails naming a missing one), one packed
@@ -122,6 +127,7 @@ import base64
 import json
 import math
 import os
+import re
 import struct
 import sys
 import urllib.parse
@@ -140,6 +146,7 @@ import import_map_buildings as buildings  # noqa: E402
 import import_map_colour as colour  # noqa: E402
 import import_map_parcels as parcels  # noqa: E402
 import import_map_rail as rail  # noqa: E402
+import import_map_rail_lines as rail_lines  # noqa: E402
 import import_map_roads as roads  # noqa: E402
 import import_map_trees as trees  # noqa: E402
 import import_map_water as water  # noqa: E402
@@ -2352,6 +2359,8 @@ def write_layer(out_dir: Path, name: str, display_name: str, layout: HexLayout, 
                 water.inject(chunk, chunk_water(layout, result["water"], cx, cy, w, h), packed=True)
             if result.get("roads"):
                 roads.inject(chunk, chunk_roads(layout, result["roads"], cx, cy, w, h), packed=True)
+            if result.get("rail_lines"):
+                rail_lines.inject(chunk, roads.chunk_features(result["rail_lines"], chunk_rect(layout, cx, cy, w, h)))
             if result.get("buildings_by_chunk") is not None:
                 buildings.inject(chunk, [buildings.decode_record(r) for r in result["buildings_by_chunk"].pop(
                     (cx // LAYER_CHUNK, cy // LAYER_CHUNK), [])])  # fmt: skip
@@ -2501,6 +2510,7 @@ def write_tres(path: Path, name: str, display_name: str, layout: HexLayout, zone
         ]  # fmt: skip
     water.inject(lines, result.get("water"))
     roads.inject(lines, result.get("roads"))
+    rail_lines.inject(lines, result.get("rail_lines"))
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as out:
         out.write("\n".join(lines))
@@ -2991,6 +3001,55 @@ def map_rail(layout: HexLayout, zone: int, sources: Sequence[object], water: Seq
                       lambda links: store_links(layout, links, water))  # fmt: skip
 
 
+def map_rail_lines(layout: HexLayout, zone: int, sources: Sequence[object]) -> dict:
+    """The railway lines of the map (TASK-305, `import_map_rail_lines.RailCollector`) from the same tile answers as
+    `map_rail`: runs in metres, x east and z south of tile (0, 0)'s centre, cut to the map."""
+    def project(lat: float, lon: float) -> Tuple[float, float]:
+        e, n = to_utm(lat, lon, zone)
+        return (e - layout.origin_e, layout.origin_n - n)
+
+    collector = rail_lines.RailCollector(project)
+    for source in sources:
+        collector.add(_load_osm(source))
+    return collector.build(chunk_rect(layout, 0, 0, layout.width, layout.height))
+
+
+def layer_layout(index: str) -> Tuple[HexLayout, int, Tuple[float, float, float, float], int]:
+    """(layout, UTM zone, bbox south / west / north / east, hexes per chunk side) of a tactical layer from the text of its `layer.tres`."""
+    def field(name: str) -> str:
+        found = re.search(r"^%s = (.*)$" % name, index, re.M)
+        if not found:
+            raise SystemExit("layer.tres has no '%s'" % name)
+        return found.group(1)
+
+    layout = HexLayout(int(field("width")), int(field("height")), float(field("hex_spacing_m")),
+                       float(field("origin_easting")), float(field("origin_northing")))  # fmt: skip
+    west, south, east, north = [float(v) for v in field("bbox_wgs84").split("(")[1].rstrip(")").split(",")]
+    return layout, int(re.sub(r"\D", "", field("crs"))[-2:]), (south, west, north, east), int(field("chunk_size"))
+
+
+def write_rail_lines(folder: Path, cache: Path, offline: bool, deg: float = OSM_TILE_DEG) -> int:
+    """`--rail-lines-only`: the railway lines of the existing layer in `folder`, one `rails_<cx>_<cy>.tres`
+    (RailGeometry) per chunk with railways, for tools/layer_to_res.sh to put into the chunks. Nothing else of the layer
+    is read or made. Returns the number of files."""
+    layout, zone, bbox, side = layer_layout((folder / "layer.tres").read_text(encoding="utf-8"))
+    features = map_rail_lines(layout, zone, rail_tile_paths(cache, *bbox, offline, deg))
+    print(rail_lines.line_stats(features))
+    for old in folder.glob("rails_*.tres"):
+        old.unlink()
+    count = 0
+    for cy in range(0, layout.height, side):
+        for cx in range(0, layout.width, side):
+            mine = roads.chunk_features(features, chunk_rect(
+                layout, cx, cy, min(side, layout.width - cx), min(side, layout.height - cy)))  # fmt: skip
+            if roads.has_features(mine):
+                path = folder / ("rails_%d_%d.tres" % (cx // side, cy // side))
+                with open(path, "w", encoding="utf-8", newline="\n") as out:
+                    out.write(rail_lines.resource_text(mine))
+                count += 1
+    return count
+
+
 def rail_tile_path(cache: Path, lat: float, lon: float, deg: float) -> Path:
     return cache / "osm" / ("%s_%.4f_%.4f_%.4f.json" % (rail.QUERY_VERSION, lat, lon, deg))
 
@@ -3107,8 +3166,17 @@ def run(argv: Sequence[str]) -> Path:
     parser.add_argument("--buildings", action="store_true",
                         help="add the real building footprints and tags per chunk (layer only, TASK-193, ADR 0043)")
     parser.add_argument("--buildings-png", help="with --buildings: also write a debug PNG of the built-up area")
+    parser.add_argument("--rail-lines-only", action="store_true",
+                        help="only the railway lines (TASK-305) of the existing layer folder --out, as rails_*.tres that "
+                             "tools/layer_to_res.sh puts into its chunks; everything else of the layer stays as it is")
     args = parser.parse_args(argv)
     profile = PROFILES[args.profile]
+    if args.rail_lines_only:
+        if profile is not LAYER:
+            parser.error("--rail-lines-only needs --profile=layer")
+        count = write_rail_lines(Path(args.out), Path(os.path.expanduser(args.cache)), args.offline, args.tile_deg)
+        print("Wrote %d rails_*.tres; now run tools/layer_to_res.sh %s" % (count, args.out))
+        return Path(args.out)
     if args.buildings and profile is not LAYER:
         parser.error("--buildings needs --profile=layer")
     if args.colour and profile is OPERATIONAL:
@@ -3225,6 +3293,8 @@ def run(argv: Sequence[str]) -> Path:
             print(water.water_stats(layer["water"]))
         if layer.get("rail"):
             print(rail.rail_stats(layer["rail"]))
+            layer["rail_lines"] = map_rail_lines(layout, zone, rail_files)
+            print(rail_lines.line_stats(layer["rail_lines"]))
         layer["roads"] = map_roads(layout, zone, (osm if isinstance(osm, list) else [osm]) + road_files, profile,
                                    roads.LAYER_SIMPLIFY_M)  # fmt: skip
         print(roads.road_stats(layer["roads"]))
@@ -3243,6 +3313,8 @@ def run(argv: Sequence[str]) -> Path:
     result = build_map(layout, zone, Dem(dem_files), osm, settings, border_files, place_files, rail_files)
     if result.get("rail"):
         print(rail.rail_stats(result["rail"]))
+        result["rail_lines"] = map_rail_lines(layout, zone, rail_files)
+        print(rail_lines.line_stats(result["rail_lines"]))
     if colour_input:
         raster = colour_raster(layout, zone, colour_cell, colour_input[1], colour_input[0], args.offline)
         raster["jpg"] = colour.jpeg_rgb(raster["width"], raster["height"],

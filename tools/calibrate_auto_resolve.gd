@@ -2,14 +2,20 @@ extends SceneTree
 ## Compares AutoResolve with played AI-vs-AI battles of the same setups (TASK-128). Run via
 ## tools/calibrate_auto_resolve.sh. Prints per case: wins P0 / P1 / draws and mean strength lost
 ## by each side, for auto-resolve and for the played battle, and the largest win-share gap.
+## `--expanded` (TASK-287) compares with vehicle-level battles instead (AutoResolveCalibration):
+## `--seed=S` first seed, `--out=file.csv` appends each played battle and skips the seeds already
+## in it, `--from=a.csv,b.csv` plays nothing and reports on the recorded battles. Auto-resolve is
+## always computed for exactly the seeds of the played battles.
 
-const Fixtures := preload("res://tests/fixtures.gd")
 const CASES := ["crush", "mirror", "fortress", "siege", "caught"]
 const POLAND_ROWS := [&"pl_mech_infantry", &"pl_mech_infantry", &"pl_mech_infantry", &"m1a2_sepv3"]
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args.has("--expanded"):
+		quit(_run_expanded(args))
+		return
 	var count := 50
 	var max_turns := 60
 	var only := ""
@@ -98,7 +104,10 @@ func _build(
 	factions: Array[StringName], rows: Array, postures: Array, terrain: StringName, seed_value: int
 ) -> BattleSetup:
 	# Played on the Suwalki map (Fixtures.auto_setup deploys there).
-	return Fixtures.auto_setup(factions, rows, postures, terrain, seed_value)
+	# Loaded here, not preloaded: a preload changes the class load order and breaks the typed
+	# formations of the contact battle in --script mode (--expanded).
+	var fixtures: GDScript = load("res://tests/fixtures.gd")
+	return fixtures.auto_setup(factions, rows, postures, terrain, seed_value)
 
 
 func _tally() -> Dictionary:
@@ -152,3 +161,154 @@ func _gap(a: Dictionary, b: Dictionary, count: int) -> float:
 	for p in 2:
 		worst = maxf(worst, absf(a["wins"][p] - b["wins"][p]) * 100.0 / count)
 	return worst
+
+
+func _run_expanded(args: PackedStringArray) -> int:
+	var count := 200
+	var first := 1
+	var max_turns := 50
+	var out := ""
+	var from := PackedStringArray()
+	var cases := AutoResolveCalibration.CASES.duplicate()
+	var variants: Array[AutoResolveRules] = [null]
+	for arg in args:
+		var value := arg.get_slice("=", 1)
+		if arg.begins_with("--seeds="):
+			count = int(value)
+		elif arg.begins_with("--seed="):
+			first = int(value)
+		elif arg.begins_with("--max-turns="):
+			max_turns = int(value)
+		elif arg.begins_with("--out="):
+			out = value
+		elif arg.begins_with("--from="):
+			from = value.split(",")
+		elif arg.begins_with("--case="):
+			cases.assign(Array(value.split(",")))
+		elif arg.begins_with("--rules="):
+			variants.clear()
+			for pair in value.split(","):
+				variants.append(_rules_of(pair))
+		elif arg != "--expanded":
+			printerr("Unknown option '%s'" % arg)
+			return 2
+	for kind in cases:
+		if not AutoResolveCalibration.CASES.has(kind):
+			printerr("Unknown case '%s' (known: %s)" % [kind, AutoResolveCalibration.CASES])
+			return 2
+	var known: Dictionary[String, Dictionary] = {}
+	for path in from:
+		if not FileAccess.file_exists(path):
+			printerr("Cannot read '%s'" % path)
+			return 1
+		_read_rows(path, known)
+	var file: FileAccess = null
+	if out != "" and from.is_empty():
+		if FileAccess.file_exists(out):
+			_read_rows(out, known)
+		else:
+			var created := FileAccess.open(out, FileAccess.WRITE)
+			if created != null:
+				created.store_line(AutoResolveCalibration.CSV_HEADER)
+				created.close()
+		file = FileAccess.open(out, FileAccess.READ_WRITE)
+		if file == null:
+			printerr("Cannot write '%s'" % out)
+			return 1
+		file.seek_end()
+		file.store_line("")  # ends a line an interrupted run left open
+	for kind in cases:
+		var battle := AutoResolveCalibration.setup(kind, first)
+		var rows: Array[Dictionary] = []
+		for i in count:
+			var key := "%s/%d" % [kind, first + i]
+			if not known.has(key):
+				if not from.is_empty():
+					continue
+				battle.seed = first + i
+				var played := AutoResolveCalibration.play(kind, battle, max_turns)
+				if played.is_empty():
+					printerr("Battle %s could not be played" % key)
+					return 1
+				known[key] = played
+				if file != null:
+					file.store_line(AutoResolveCalibration.to_csv(played))
+					file.flush()
+			rows.append(known[key])
+		_report_expanded(kind, battle, rows, variants)
+	return 0
+
+
+func _rules_of(pair: String) -> AutoResolveRules:
+	var rules := AutoResolveRules.new()
+	rules.default_rounds = int(pair.get_slice(":", 0))
+	rules.break_share = int(pair.get_slice(":", 1))
+	if pair.get_slice_count(":") > 2:
+		rules.vehicle_loss_scale = int(pair.get_slice(":", 2))
+	return rules
+
+
+func _read_rows(path: String, known: Dictionary[String, Dictionary]) -> void:
+	for line in FileAccess.get_file_as_string(path).split("\n"):
+		var r := AutoResolveCalibration.from_csv(line)
+		if not r.is_empty():
+			known["%s/%d" % [r["case"], r["seed"]]] = r
+
+
+func _report_expanded(
+	kind: String, battle: BattleSetup, rows: Array[Dictionary], variants: Array[AutoResolveRules]
+) -> void:
+	if rows.is_empty():
+		print("%-15s no battles" % kind)
+		return
+	var played := AutoResolveCalibration.summarize(rows)
+	print("%-15s played         %s" % [kind, _expanded_line(played)])
+	for rules in variants:
+		var autos: Array[Dictionary] = []
+		for r in rows:
+			battle.seed = r["seed"]
+			autos.append(AutoResolveCalibration.auto(kind, battle, rules))
+		var s := AutoResolveCalibration.summarize(autos)
+		var g := AutoResolveCalibration.gap(s, played)
+		var name := "shipped"
+		if rules != null:
+			name = (
+				"%d:%d:%d" % [rules.default_rounds, rules.break_share, rules.vehicle_loss_scale]
+			)
+		print(
+			(
+				"%-15s auto %-9s %s | loss gap %+.0f%% / %+.0f%%, share gap %.1f points%s"
+				% [
+					"",
+					name,
+					_expanded_line(s),
+					g["loss_pct"][0],
+					g["loss_pct"][1],
+					g["share_points"],
+					" OK" if g["ok"] else ""
+				]
+			)
+		)
+
+
+func _expanded_line(s: Dictionary) -> String:
+	return (
+		(
+			"n %d  lost %.2f+-%.2f of %.0f / %.2f+-%.2f of %.0f"
+			+ "  wins %.1f%% / %.1f%% draws %.1f%%  turns %.1f cut %d"
+		)
+		% [
+			s["n"],
+			s["lost"][0],
+			s["lost_error"][0],
+			s["start"][0],
+			s["lost"][1],
+			s["lost_error"][1],
+			s["start"][1],
+			s["share"][0],
+			s["share"][1],
+			s["draws"],
+			s["turns"],
+			s["cut"]
+		]
+	)
