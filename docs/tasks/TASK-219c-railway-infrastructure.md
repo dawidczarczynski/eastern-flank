@@ -1,6 +1,6 @@
 # TASK-219c: Railways (3/3) – catenary, signals, level crossings, stations, points
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: data (rows in a `RailwayFurnitureRules` resource) + presentation (`RailwayFurniturePlanner` + drawer, reuse the MultiMesh chunking of `RoadFurniture` from TASK-218a)
 - **Depends on**: TASK-219b, TASK-218a (planner / drawer pattern, sign atlas, rule resource pattern); soft: TASK-198
 - **Sections**: ARCHITECTURE "Terrain rendering"; code (grep CODEMAP): `RailwayPlanner` (219b), `RoadFurniturePlanner` (218a), `bridge_sites.gd`, building templates used by settlements (TASK-194 … 198)

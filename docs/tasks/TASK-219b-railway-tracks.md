@@ -1,6 +1,6 @@
 # TASK-219b: Railways (2/3) – track bed, sleepers, rails, embankments, bridges, tunnels
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: presentation (`RailwayPlanner` next to `FeatureRibbonPlanner`, `Railways` drawer, `assets/shaders/rail.gdshader`) + data (`data/` Resource with widths per class)
 - **Depends on**: TASK-219a, TASK-134 (terrain LOD, exact surface), TASK-108c (bridge machinery); soft: TASK-202
 - **Sections**: ARCHITECTURE "Terrain rendering" (ribbons), "River water and bridges"; code (grep CODEMAP): `FeatureRibbonPlanner`, `FeatureRibbons`, `bridge_sites.gd`, `bridges.gd`, `MapScale`
@@ -123,3 +123,10 @@ The gate has to be repeated on an idle PC, then `--record`.
 
 **Mirror.** All numbers and final screenshots come from this worktree's own Windows mirror (`WINDOWS_MIRROR=.../eastern-flank-mirror-task-219b`); the default mirror is shared by all worktrees and mixes their files.
 
+
+### Final verification (2026-12-23, after merging master)
+
+- `tools/check.sh`: 4690 tests, 2 failed, both on the timing list. The crop test after a camera jump (`test_real_scale_suwalki.gd`) was checked on its own: it also fails now and then on clean master and passed twice here.
+- Frame suite: `--compare` exits 3 only for single long frames in crop_field (16.1 ms, was 12.7) and first_fight (15.9, was 13.0), both on a map without rail; averages within +0.32 ms, town +0.25 ms and 15 more draws (706). Not recorded.
+- Five alternating rounds against master, each tree on its own mirror: stress 15.30 / 15.38 / 15.50 / 15.43 / 15.72 ms on master and 16.58 / 16.16 / 15.36 / 15.39 / 15.62 here (the first two were not repeated in the next three); first_fight 12.63-13.10 and 12.64-13.07; town (two rounds) 9.77 / 9.80 and 9.86 / 9.99.
+- Follow-ups: TASK-305 (real rail lines from the importer), TASK-306 (masks and roads at cuttings and embankments).
