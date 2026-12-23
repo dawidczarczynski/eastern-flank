@@ -217,6 +217,9 @@ const PARCEL_LANDUSES: Array[StringName] = [&"farmland", &"meadow", &"orchard"]
 ## and flags, in metres (see RoadGeometry). Null = none (maps imported before roads): the hex road
 ## ribbon is drawn.
 @export var roads: RoadGeometry
+## The real railway lines (TASK-305, maps imported with `--railways`), in metres (see RailGeometry).
+## Null = none: the track is drawn along the hex rail links.
+@export var rails: RailGeometry
 @export var orchard_rings: PackedInt32Array
 @export var orchard_ring_sizes: PackedInt32Array
 @export var orchard_points: PackedInt32Array
@@ -455,6 +458,8 @@ func _links_problem(kind: String, rows: PackedStringArray) -> String:
 ## Shape of the rail data (all empty is fine): link rows like the roads, one style byte per tile,
 ## equal point arrays.
 func _rail_problem() -> String:
+	if rails != null and rails.problem() != "":
+		return "rails: " + rails.problem()
 	if not rail_rows.is_empty():
 		var links_problem := _links_problem("rail", rail_rows)
 		if links_problem != "":
@@ -565,6 +570,8 @@ func to_grid() -> HexGrid:
 					var style := rail_style[row * width + col]
 					if style != 0:
 						grid.set_rail_style(MapTiles.offset_to_axial(col, row), style)
+	if rails != null:
+		grid.set_rails(rails)
 	if not rail_point_kinds.is_empty():
 		grid.set_rail_points(
 			RailPoint.from_arrays(rail_point_kinds, rail_point_names, rail_point_positions)

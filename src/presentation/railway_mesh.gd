@@ -15,7 +15,7 @@ extends RefCounted
 ## one, half bed width, code), COLOR = the earth colour of a slope, alpha = 0.5 + the ground's
 ## rise along the track. code = RailStyle.Kind + 8 * part (Part).
 
-enum Part { BED = 0, SLOPE = 1, DARK = 2 }
+enum Part { BED = 0, SLOPE = 1, DARK = 2, WALL = 3 }
 
 ## The ribbon lies this far over its embankment top, under the road ribbons (RoadRibbons.lift_m).
 const LIFT_M := 0.03
@@ -30,6 +30,10 @@ const EARTH_TINT := 0.7
 const PORTAL_CLEAR_M := 5.5
 const PORTAL_WALL_M := 1.2
 const PORTAL_DEPTH_M := 1.5
+## Longest and shortest slope of a real track's earthworks, shares of the slope on level ground: on
+## a hillside the foot would jump from section to section.
+const REACH_MOST := 2.0
+const REACH_LEAST := 0.5
 
 
 ## The arrays while they grow.
@@ -61,6 +65,8 @@ class Sections:
 	var reach := PackedFloat32Array()
 	## Height of the bed over the ground at the edge (negative: in a cutting).
 	var over := PackedFloat32Array()
+	## Whether another bed adjoins there: no slope, no edge of the cutting.
+	var beside := PackedByteArray()
 
 
 static func build(
@@ -131,36 +137,42 @@ static func _append_track(
 	out: Out, planner: RailwayPlanner, track: RailwayPlanner.Track, rect: Rect2, ground: Callable
 ) -> void:
 	var n := track.points.size()
-	# Per interval (by its last sample) 0 = not drawn here, 1 = on earth, 2 = on a deck.
-	var drawn := PackedByteArray()
-	drawn.resize(n + 1)
+	# The intervals drawn here (by their last sample), and per interval whether it is on a deck.
+	var drawn := PackedInt32Array()
+	var decked := PackedByteArray()
 	var need := PackedInt32Array()
-	for k in range(1, n):
-		if not rect.has_point((track.points[k - 1] + track.points[k]) * 0.5):
+	for b in track.blocks.size():
+		if not track.blocks[b].grow(1.0).intersects(rect, true):
 			continue
-		var s := (track.along[k - 1] + track.along[k]) * 0.5
-		if track.inside(track.gaps, s):
-			continue
-		drawn[k] = 2 if track.inside(track.decks, s) else 1
-		if need.is_empty() or need[-1] != k - 1:
-			need.append(k - 1)
-		need.append(k)
+		var first := b * RailwayPlanner.TRACK_BLOCK + 1
+		for k in range(first, mini(first + RailwayPlanner.TRACK_BLOCK, n)):
+			if not rect.has_point((track.points[k - 1] + track.points[k]) * 0.5):
+				continue
+			var s := (track.along[k - 1] + track.along[k]) * 0.5
+			if track.inside(track.gaps, s):
+				continue
+			drawn.append(k)
+			decked.append(int(track.inside(track.decks, s)))
+			if need.is_empty() or need[-1] != k - 1:
+				need.append(k - 1)
+			need.append(k)
+	for span in track.tunnels:
+		for last: bool in [false, true]:
+			_portal(out, planner, track, rect, span, last)
 	if need.is_empty():
 		return
 	var sections := _sections(track, need, planner.styles.slope, ground)
 	# Cutting slopes under the beds, so a bed is never covered by a neighbour's slope.
-	for k in range(1, n):
-		if drawn[k] == 1:
+	for i in drawn.size():
+		var k := drawn[i]
+		if decked[i] == 0:
 			_cut(out, track, sections, k)
 			_bank(out, track, sections, k)
 			if k > 1 and _on_deck(track, k - 1):
 				_wings(out, track, sections, k - 1, -1.0)
 			if k + 1 < n and _on_deck(track, k + 1):
 				_wings(out, track, sections, k, 1.0)
-	_beds(out, track, sections, drawn)
-	for span in track.tunnels:
-		for last: bool in [false, true]:
-			_portal(out, planner, track, rect, span, last)
+	_beds(out, track, sections, drawn, decked)
 
 
 ## Whether the interval ending at sample `k` lies on a deck.
@@ -191,9 +203,10 @@ static func _sections(
 		var k := need[i >> 1]
 		var over := track.height[k] - made.ground[i]
 		made.over.append(over)
+		made.beside.append((track.beside[k] >> (i & 1)) & 1)
 		made.reach[i] = track.half[k]
 		made.toe[i] = Vector3(made.edge[i].x, made.ground[i], made.edge[i].y)
-		if absf(over) > STEP_MIN_M:
+		if absf(over) > STEP_MIN_M and made.beside[i] == 0:
 			sides.append(i)
 			guesses.append(made.edge[i] + _outwards(track, k, i) * absf(over) * slope)
 	if sides.is_empty():
@@ -207,6 +220,8 @@ static func _sections(
 		# How much farther the slope runs because the ground falls away (rises: shorter).
 		var rest := (made.ground[i] - guessed[j]) * signf(over)
 		var reach := clampf(far * far / maxf(far - rest * slope, far * 0.25), 0.0, far * 4.0)
+		if track.line.exact:
+			reach = clampf(reach, far * REACH_LEAST, far * REACH_MOST)
 		made.reach[i] += reach
 		feet.append(made.edge[i] + _outwards(track, need[i >> 1], i) * reach)
 	var foot_ground: PackedFloat32Array = ground.call(feet)
@@ -222,25 +237,25 @@ static func _outwards(track: RailwayPlanner.Track, k: int, i: int) -> Vector2:
 ## The beds of the drawn intervals: two vertices a section, shared by the intervals on its sides
 ## unless the class changes there or a deck begins.
 static func _beds(
-	out: Out, track: RailwayPlanner.Track, sections: Sections, drawn: PackedByteArray
+	out: Out,
+	track: RailwayPlanner.Track,
+	sections: Sections,
+	drawn: PackedInt32Array,
+	decked: PackedByteArray
 ) -> void:
 	var before := -1
 	var before_code := -1
-	var before_state := 0
-	for k in range(1, track.points.size()):
-		var state := drawn[k]
-		if state == 0:
-			before_state = 0
-			continue
+	for i in drawn.size():
+		var k := drawn[i]
+		var goes_on := i > 0 and drawn[i - 1] == k - 1 and decked[i - 1] == decked[i]
 		var code := maxi(track.kinds[k - 1], track.kinds[k]) + 8 * Part.BED
-		if state != before_state or code != before_code:
-			before = _bed_section(out, track, sections, k - 1, code, state == 2)
-		var here := _bed_section(out, track, sections, k, code, state == 2)
+		if not goes_on or code != before_code:
+			before = _bed_section(out, track, sections, k - 1, code, decked[i] == 1)
+		var here := _bed_section(out, track, sections, k, code, decked[i] == 1)
 		# Clockwise seen from above.
 		out.indices.append_array([before, here, before + 1, before + 1, here, here + 1])
 		before = here
 		before_code = code
-		before_state = state
 
 
 static func _bed_section(
@@ -249,8 +264,8 @@ static func _bed_section(
 	var first := out.vertices.size()
 	var i := sections.slot[k]
 	var y := track.height[k] + LIFT_M
-	var left := -sections.reach[i] if sections.over[i] < -STEP_MIN_M else -NO_CUT
-	var right := sections.reach[i + 1] if sections.over[i + 1] < -STEP_MIN_M else NO_CUT
+	var left := -sections.reach[i] if _has_slope(sections, i) else -NO_CUT
+	var right := sections.reach[i + 1] if _has_slope(sections, i + 1) else NO_CUT
 	if on_deck:
 		left = -NO_CUT
 		right = NO_CUT
@@ -269,19 +284,28 @@ static func _bed_section(
 	return first
 
 
+## Whether a cutting's slope rises from side `i` of a section.
+static func _has_slope(sections: Sections, i: int) -> bool:
+	return sections.over[i] < -STEP_MIN_M and sections.beside[i] == 0
+
+
+static func _has_bank(sections: Sections, i: int) -> bool:
+	return sections.over[i] > STEP_MIN_M and sections.beside[i] == 0
+
+
 ## The slope of a cutting on each side: from the bed's edge up to the terrain.
 static func _cut(out: Out, track: RailwayPlanner.Track, sections: Sections, k: int) -> void:
 	for side in 2:
 		var a := sections.slot[k - 1] + side
 		var b := sections.slot[k] + side
-		if sections.over[a] >= -STEP_MIN_M and sections.over[b] >= -STEP_MIN_M:
+		if not _has_slope(sections, a) and not _has_slope(sections, b):
 			continue
 		var sign := 2.0 * side - 1.0
 		var start := out.vertices.size()
 		for j: int in [k - 1, k]:
 			var i := sections.slot[j]
-			var left := -sections.reach[i] if sections.over[i] < -STEP_MIN_M else -NO_CUT
-			var right := sections.reach[i + 1] if sections.over[i + 1] < -STEP_MIN_M else NO_CUT
+			var left := -sections.reach[i] if _has_slope(sections, i) else -NO_CUT
+			var right := sections.reach[i + 1] if _has_slope(sections, i + 1) else NO_CUT
 			var code := 8 * Part.SLOPE + track.kinds[j]
 			var below := maxf(-sections.over[i + side], 0.0)
 			var foot := sections.edge[i + side]
@@ -290,7 +314,7 @@ static func _cut(out: Out, track: RailwayPlanner.Track, sections: Sections, k: i
 				out, track, j, foot, track.height[j], half * sign, Vector4(below, left, right, code)
 			)
 			# A side that is no cutting here ends the slope at the bed's edge.
-			var cut := below > STEP_MIN_M
+			var cut := _has_slope(sections, i + side)
 			var toe := sections.toe[i + side]
 			_vertex(
 				out,
@@ -316,10 +340,12 @@ static func _bank(out: Out, track: RailwayPlanner.Track, sections: Sections, k: 
 		if sections.over[a] <= STEP_MIN_M and sections.over[b] <= STEP_MIN_M:
 			continue
 		used = true
+		if not _has_bank(sections, a) and not _has_bank(sections, b):
+			continue
 		var top_a := _bank_top(track, sections, k - 1, side)
 		var top_b := _bank_top(track, sections, k, side)
-		var toe_a := sections.toe[a] if sections.over[a] > STEP_MIN_M else top_a
-		var toe_b := sections.toe[b] if sections.over[b] > STEP_MIN_M else top_b
+		var toe_a := sections.toe[a] if _has_bank(sections, a) else top_a
+		var toe_b := sections.toe[b] if _has_bank(sections, b) else top_b
 		var outwards := track.normals[k] * (2.0 * side - 1.0)
 		var long_a := top_a.distance_to(toe_a)
 		var long_b := top_b.distance_to(toe_b)
@@ -344,17 +370,46 @@ static func _bank(out: Out, track: RailwayPlanner.Track, sections: Sections, k: 
 		_earth_quad(out, corners, Vector3.UP)
 
 
-## One quad of earth (RoadStructures.append_earth) with the UV rail_bank.gdshader reads: per corner
-## metres up the slope from its foot and the slope's length; FULL without a foot to fade.
+## One quad of earth facing `outward`, wound and lit as RoadStructures.append_earth does, with the
+## UV rail_bank.gdshader reads: per corner metres up the slope from its foot and the slope's length;
+## FULL without a foot to fade.
 static func _earth_quad(out: Out, corners: Array, outward: Vector3, feet: Array = []) -> void:
-	var start := (out.bank[0] as PackedVector3Array).size()
-	RoadStructures.append_earth(out.bank, corners, outward, out.mpu)
-	var vertices: PackedVector3Array = out.bank[0]
-	var uvs: PackedVector2Array = out.bank[2]
-	for k in range(start, vertices.size()):
-		var i := corners.find(vertices[k]) if not feet.is_empty() else -1
-		uvs[k] = feet[i] if i >= 0 else FULL
-	out.bank[2] = uvs
+	var a: Vector3 = corners[0]
+	var b: Vector3 = corners[1]
+	var c: Vector3 = corners[2]
+	var d: Vector3 = corners[3]
+	var normal := (b - a).cross(d - a).normalized()
+	if normal == Vector3.ZERO:
+		normal = outward
+	if normal.dot(outward) < 0.0:
+		normal = -normal
+	var first := (b - a).cross(c - a).dot(normal) > 0.0
+	var second := (c - a).cross(d - a).dot(normal) > 0.0
+	out.bank[0].append_array(
+		PackedVector3Array(
+			[a, c if first else b, b if first else c, a, d if second else c, c if second else d]
+		)
+	)
+	out.bank[1].append_array(PackedVector3Array([normal, normal, normal, normal, normal, normal]))
+	var at := PackedVector2Array([FULL, FULL, FULL, FULL])
+	if not feet.is_empty():
+		at = PackedVector2Array(feet)
+	(
+		out
+		. bank[2]
+		. append_array(
+			PackedVector2Array(
+				[
+					at[0],
+					at[2 if first else 1],
+					at[1 if first else 2],
+					at[0],
+					at[3 if second else 2],
+					at[2 if second else 3],
+				]
+			)
+		)
+	)
 
 
 ## Concrete wing walls where an embankment stops at a deck: they close its open end, from the top
@@ -366,7 +421,7 @@ static func _wings(
 	var facing := Vector3(track.normals[k].y, 0.0, -track.normals[k].x) * towards
 	for side in 2:
 		var i := sections.slot[k] + side
-		if sections.over[i] <= STEP_MIN_M:
+		if not _has_bank(sections, i):
 			continue
 		var top := _bank_top(track, sections, k, side)
 		var toe := sections.toe[i]
@@ -417,7 +472,21 @@ static func _portal(
 	var walls := [
 		[-outer, -inner, low, over], [inner, outer, low, over], [-inner, inner, top, over]
 	]
+	# In a cutting the front lies under the terrain, which is not carved: the track's shader shows it.
+	var sunk := track.ground[k] - track.height[k]
+	var open := NO_CUT if sunk <= STEP_MIN_M else inner + planner.styles.slope * sunk
+	var front := func(w: Array, depth: float, part: Part) -> void:
+		var start := out.vertices.size()
+		for y: float in [w[2], w[3]]:
+			for across: float in [w[0], w[1]]:
+				var q := p + nrm * across + into * depth
+				var below := maxf(track.ground[k] - y, 0.0) if sunk > STEP_MIN_M else 0.0
+				var info := Vector4(below, -open, open, track.kinds[k] + 8 * part)
+				_vertex(out, track, k, q, y, across, info)
+		_faces(out, start, facing)
 	for w: Array in walls:
+		if sunk > STEP_MIN_M:
+			front.call([w[0], w[1], maxf(w[2], track.height[k]), w[3]], 0.0, Part.WALL)
 		RoadStructures.append_concrete(
 			out.concrete,
 			[
@@ -451,13 +520,7 @@ static func _portal(
 			side * sign
 		)
 	# The dark inside, a little behind the wall's face.
-	var start := out.vertices.size()
-	var code := track.kinds[k] + 8 * Part.DARK
-	for y: float in [low, top]:
-		for sign: float in [-1.0, 1.0]:
-			var q := p + nrm * inner * sign + into * 0.4
-			_vertex(out, track, k, q, y, inner * sign, Vector4(0.0, -NO_CUT, NO_CUT, code))
-	_faces(out, start, facing)
+	front.call([-inner, inner, track.height[k] if sunk > STEP_MIN_M else low, top], 0.4, Part.DARK)
 	# The mound: a pyramid from the wall's top back down to the ground.
 	var rise := over - track.ground[k]
 	if rise < 0.5:
