@@ -13,6 +13,10 @@ uniform float soft_distance = 0.3;
 uniform float min_pixels = 0.0;
 uniform float floor_size = 1.0;
 uniform float max_growth = 40.0;
+// Height over the ground (world units) at which the layer's puffs start, when a floored puff grows
+// from the ground up: its start height and its rise since (smoke_particles.gdshader keeps the rise
+// in MODEL_MATRIX[1].x) are scaled with it, so a smoke column stays a column (TASK-307). < 0 = off.
+uniform float lift_from = -1.0;
 
 varying vec2 corner;
 varying float life_t;
@@ -24,13 +28,18 @@ void vertex() {
 	corner = c;
 	life_t = INSTANCE_CUSTOM.y;
 	float size = length(MODEL_MATRIX[0].xyz);
-	vec3 centre = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+	vec3 at = MODEL_MATRIX[3].xyz;
+	vec3 centre = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	growth = 1.0;
 	if (min_pixels > 0.0) {
 		float pixels_per_unit =
 				VIEWPORT_SIZE.y * 0.5 * abs(PROJECTION_MATRIX[1][1]) / max(-centre.z, 0.001);
 		growth = clamp(min_pixels / (pixels_per_unit * floor_size), 1.0, max_growth);
 		size *= growth;
+		if (lift_from >= 0.0) {
+			at.y += (growth - 1.0) * max(lift_from + MODEL_MATRIX[1].x, 0.0);
+			centre = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
+		}
 	}
 	VERTEX = centre + vec3(c * size, 0.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);

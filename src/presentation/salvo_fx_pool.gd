@@ -50,6 +50,8 @@ const FIREBALL_SPREAD_MPS := 10.0
 const FIREBALL_UP_MPS := Vector2(8.0, 24.0)
 const SMOKE_SPREAD_MPS := 7.0
 const SMOKE_UP_MPS := Vector2(10.0, 22.0)
+## Height over the ground at which the smoke puffs start.
+const SMOKE_FROM_M := 5.0
 const DEBRIS_SPEED_MPS := Vector2(14.0, 26.0)
 const DUST_RING_MPS := Vector2(20.0, 34.0)
 ## Size multipliers of the impact smoke's puffs.
@@ -444,7 +446,7 @@ func emit_impact(point: Vector3, dust: Color, scale_by := 1.0) -> void:
 	for i in DevTunables.get_int(DevTunables.SMOKE):
 		var velocity := _burst(SMOKE_SPREAD_MPS, SMOKE_UP_MPS) * m
 		var tint := Color(IMPACT_SMOKE_COLOR, _range(0.7, 0.9))
-		var at := point + (Vector3(0, 5.0, 0) + _jitter(2.0)) * m
+		var at := point + (Vector3(0, SMOKE_FROM_M, 0) + _jitter(2.0)) * m
 		var size := _range(SMOKE_SCALE.x, SMOKE_SCALE.y) * scale_by
 		_emit(&"smoke", at, velocity, tint, size, _range(0.55, 0.9))
 	if dust.a <= 0.0:
@@ -522,6 +524,7 @@ static func layer_config(layer: StringName) -> Dictionary:
 				"grow": 2.5,
 				"soft": EffectSizes.units(5.0),
 				"min_pixels": EffectSizes.SMOKE_MIN_PIXELS,
+				"lift_from": EffectSizes.units(SMOKE_FROM_M),
 				# Hidden behind the fire for a moment, then dense, thinning and paling as it spreads.
 				"ramp":
 				[

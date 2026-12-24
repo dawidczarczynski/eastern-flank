@@ -89,7 +89,8 @@ static func billow_texture() -> ImageTexture:
 ## (Vector3 drift), size_start / size_end (world units), grow (ease-out exponent), ramp (flat
 ## [offset, Color, ...] over the puff's life, multiplies its tint); optional gravity, fire (bool),
 ## soft (world units over which a puff fades into the ground), min_pixels (pixel floor of a grown
-## puff, EffectSizes),
+## puff, EffectSizes), lift_from (height over the ground at which the puffs start: a floored puff
+## also rises by the same factor),
 ## look (a name: emitters of the same look share one draw mesh) and, for puffs the node emits
 ## itself, direction (emitter space), spread (deg), speed / size / life (Vector2 ranges; size
 ## and life multiply size_* and lifetime), jitter (world units), tint (Color, alpha = opacity).
@@ -120,6 +121,8 @@ static func puff_emitter(config: Dictionary) -> GPUParticles3D:
 		material.set_shader_parameter("min_pixels", config["min_pixels"])
 		material.set_shader_parameter("floor_size", config["size_end"])
 		material.set_shader_parameter("max_growth", EffectSizes.MAX_GROWTH)
+		if config.has("lift_from"):
+			material.set_shader_parameter("lift_from", config["lift_from"])
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
 	quad.material = material

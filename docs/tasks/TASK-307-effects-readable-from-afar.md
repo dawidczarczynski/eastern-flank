@@ -1,6 +1,6 @@
 # TASK-307: Gun flash and rocket impact smoke readable from far away
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation (`EffectSizes`, muzzle flash, `SalvoFxPool`)
 - **Depends on**: TASK-302
 - **Sections**: TASK-302 and TASK-137 Implementation notes (`EffectSizes`, pixel floor)
@@ -35,4 +35,13 @@ None.
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**Gun shot** (`MuzzleFlash`): the 4 m flash ball and its light are unchanged. From afar a soft additive glow joins them (`FarGlow`, one camera-facing quad, visible only during a shot): at least 64 px across (`EffectSizes.GUN_GLOW_MIN_PIXELS`), 0.3 s long. It comes in smoothly with the distance: nothing while the flash is drawn at up to twice its real size (about 100 m), full strength from five times.
+
+- Only growing the ball was tried first and does not work: the ball is brightest while the shot's light washes out the ground round the gun, and gone with it after 0.12 s. A longer, brighter ball was visible but looked like a hard-edged lamp.
+- [AUTONOMOUS DECISION] The glow marks every gun shot, tanks included: they share the one `MuzzleFlash`.
+
+**Impact smoke** (`SalvoFxPool` layer `smoke`): pixel floor 12 -> 26 px (`SMOKE_MIN_PIXELS`), and a floored puff now also stands higher by the same factor (`lift_from` in `puff_billboard.gdshaderinc`; `smoke_particles.gdshader` keeps the puff's rise in the unused `TRANSFORM[1].x`). Without that the puffs grew but still rose only their real ~42 m, a blob from 3.5 km. The other layers do not lift. The floor starts at about 850 m at 1280x720, closer by nothing changes.
+
+[AUTONOMOUS DECISION] Every smoke column of the pool gets this, also a barrel-artillery impact, which uses the same layer.
+
+Tests in `tests/unit/test_impact_effect_sizes.gd`: sizes at 700 m and 3.5 km, real size close up, no jump through the threshold, only the smoke lifts. Pairs seen: K9 from about 100 and 700 m, a Homar-K impact from about 3.5 km; the close impact pair was captured before the rockets landed, so closeness there rests on the size test.

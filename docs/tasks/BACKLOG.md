@@ -26,7 +26,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-303](TASK-303-ring-water-load-time.md) | Ring water load time back within +0.3 s (coarser off-map lake pull, parallel ring prime, coarser ring water field) | 🔵 done | TASK-226b |
 | [TASK-305](TASK-305-rail-real-polylines.md) | Real railway lines from the importer instead of courses rebuilt from hex links | 🔵 done | TASK-219b |
 | [TASK-306](TASK-306-rail-footprint-masks.md) | Plants, crops and roads respect railway cuttings and embankments | 🟢 ready | TASK-219b |
-| [TASK-307](TASK-307-effects-readable-from-afar.md) | Gun flash (K9) and rocket impact smoke: real size up close, larger minimum size on the screen from far away | 🟢 ready | TASK-302 |
+| [TASK-307](TASK-307-effects-readable-from-afar.md) | Gun flash (K9) and rocket impact smoke: real size up close, larger minimum size on the screen from far away | 🟡 in progress | TASK-302 |
 | [TASK-220](TASK-220-bridges-study.md) | Real-scale look: bridges – study and specification: several road and railway bridge types, load capacity per bridge and unit weight classes, river-crossing mechanic; produces GDD section and follow-up tasks | 💡 idea | TASK-108c (soft: TASK-219a, TASK-218b, TASK-216) |
 | [TASK-274a](TASK-274a-town-zones-ground.md) | Real-scale look: Towns (1/4): town zones and ground classes – OSM area polygons + centre-to-outskirts gradient, no bare ground between town buildings (replaces TASK-198) | 💡 idea | – (soft: TASK-273, TASK-215b) |
 | [TASK-274b](TASK-274b-town-paving.md) | Real-scale look: Towns (2/4): paving – sidewalks (slabs, pavers, setts, asphalt) with kerbs, cycle paths, parking lots and bays, squares (absorbs TASK-271) | 💡 idea | TASK-274a (soft: TASK-270, TASK-218a, TASK-202) |
