@@ -183,14 +183,16 @@ uniform vec3 town_tint[9];
 uniform vec3 town_mix_tint[9];
 uniform vec4 town_scale[9];
 uniform vec3 town_shows[9];
-// Border width in metres: between two classes, between two soft (green) classes.
-uniform vec2 town_edge_m = vec2(1.0, 4.0);
+// Border width in metres: between two classes, two soft (green) ones, a green one and trodden ground;
+// w: how much more than its share trodden ground counts.
+uniform vec4 town_edge_m = vec4(1.0, 4.0, 1.6, 1.08);
 // The borders wander by x metres, y waves per metre.
 uniform vec2 town_warp = vec2(1.1, 0.167);
 const float TOWN_CELL_M = 4.0;
 const float TOWN_NEAR_CELLS = 8.0;
 const int TOWN_CLASSES = 9;
 const int TOWN_HARD_LAST = 4;
+const int TOWN_TRODDEN = 8;
 
 // Land-cover raster (TASK-108g, ADR 0028; CoverLook): with cover_on the crops show only inside the
 // noisy outline of the FIELD cover, the GLSL twin of CoverLook.has_kind(FIELD) (same integer
@@ -316,6 +318,8 @@ void town_lookup(vec2 xz, float foot_m, out ivec2 cls, out float share) {
 	}
 	vec2 f = g - floor(g);
 	vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+	// A trodden path is one cell wide: it counts more, so its line stays whole.
+	w *= mix(vec4(1.0), vec4(town_edge_m.w), vec4(equal(c, ivec4(TOWN_TRODDEN))));
 	vec4 sums = vec4(
 			dot(w, vec4(equal(c, c.xxxx))), dot(w, vec4(equal(c, c.yyyy))),
 			dot(w, vec4(equal(c, c.zzzz))), dot(w, vec4(equal(c, c.wwww))));
@@ -338,7 +342,8 @@ void town_lookup(vec2 xz, float foot_m, out ivec2 cls, out float share) {
 		return;
 	}
 	bool soft = cls.x > TOWN_HARD_LAST && cls.y > TOWN_HARD_LAST;
-	float width = min(max(soft ? town_edge_m.y : town_edge_m.x, foot_m), TOWN_CELL_M);
+	float border = soft ? (cls.x == TOWN_TRODDEN || cls.y == TOWN_TRODDEN ? town_edge_m.z : town_edge_m.y) : town_edge_m.x;
+	float width = min(max(border, foot_m), TOWN_CELL_M);
 	share = 0.5 + 0.5 * clamp((first - second) * TOWN_CELL_M / width, 0.0, 1.0);
 }
 

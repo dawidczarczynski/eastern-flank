@@ -30,7 +30,13 @@ static func _repeated(block: PackedFloat32Array, times: int) -> PackedFloat32Arr
 static func append(out: RoadRibbons.MeshArrays, patch: Dictionary, mpu: float) -> void:
 	var surface: int = patch["surface"]
 	var rank_value: int = patch["rank"]
-	var code := float(surface + RoadRibbons.RANK_BIT * rank_value)
+	var code := float(
+		(
+			surface
+			+ RoadRibbons.RANK_BIT * rank_value
+			+ TownPavingLook.EXT_UNIT * int(patch.get("ext", 0))
+		)
+	)
 	var lift := RoadRibbons.lift_m(rank_value) / mpu
 	var centre: Vector2 = patch["centre"]
 	var pts: PackedVector2Array = patch["points"]
@@ -100,7 +106,10 @@ static func append(out: RoadRibbons.MeshArrays, patch: Dictionary, mpu: float) -
 			for k in added:
 				custom0.append_array(_PATCH_CUSTOM0)
 	for chain: Dictionary in chains:
-		_append_band(out, chain, code, lift, mpu)
+		if chain.has("walk"):
+			TownPavingMesh.append_band(out, chain, code, lift, mpu)
+		else:
+			_append_band(out, chain, code, lift, mpu)
 
 
 ## The verge band of a patch's outer chain: inner edge on the chain (across = half), outer edge a

@@ -19,6 +19,9 @@ const WARP_SHIFT := Vector2(31.7, 11.3)
 var image: Image
 var origin := Vector2.ZERO
 var metres_per_unit := 1.0
+## Where it was read from (the zones and areas for TownPaving, TASK-274b); null for a map made of an
+## image.
+var ground: TownGround
 ## 255 per 32 m square with any town ground, else 0 (R8): read with a linear filter it is 0 only
 ## farther than half a square from every class, where the shader stops after this one fetch.
 var near: Image
@@ -64,9 +67,11 @@ static func of_ground(ground: TownGround, units_m: float) -> TownGroundMap:
 			Rect2i(Vector2i.ZERO, part.get_size()),
 			(block - bounds.position) * part.get_size()
 		)
-	return from_image(
+	var result := from_image(
 		classes, ground.block_rect(bounds.position).position / units_m, units_m, marks
 	)
+	result.ground = ground
+	return result
 
 
 ## `marks`: near_image of `classes` when the caller has it.
@@ -218,6 +223,8 @@ func lookup(p: Vector2, look: TownLookSettings, foot_m := 0.0) -> Vector3:
 	var c := _quad(Vector2i(g.floor()))
 	var f := g - g.floor()
 	var w := Vector4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y)
+	for k in 4:
+		w[k] *= look.trodden_weight if c[k] == TownLookSettings.TRODDEN else 1.0
 	var first := 0
 	var first_w := -1.0
 	var second := 0
@@ -291,7 +298,8 @@ static func apply(material: ShaderMaterial, map: TownGroundMap, averages: Array[
 	var tables := class_tables(look, averages)
 	for key: StringName in tables:
 		material.set_shader_parameter(key, tables[key])
-	material.set_shader_parameter(&"town_edge_m", Vector2(look.edge_m, look.soft_edge_m))
+	var edges := Vector4(look.edge_m, look.soft_edge_m, look.trodden_edge_m, look.trodden_weight)
+	material.set_shader_parameter(&"town_edge_m", edges)
 	material.set_shader_parameter(&"town_warp", Vector2(look.warp_m, 1.0 / look.warp_wave_m))
 
 

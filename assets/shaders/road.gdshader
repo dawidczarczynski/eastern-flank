@@ -52,6 +52,25 @@ uniform vec3 asphalt_mean = vec3(0.2);
 uniform vec2 asphalt_fade = vec2(2.5, 6.0);
 uniform sampler2D asphalt_roughness : hint_roughness_g, filter_linear_mipmap, repeat_enable;
 
+// Town paving (TASK-274b, TownPavingMesh): the code is + 512 * ext, ext = 1 clean edge + 2 * walk
+// surface + 8 kerb + 16 sidewalk + 32 * paint + 256 / 512 earth verge on the left / right side after
+// all. On a paved side CUSTOM0.z = where the sidewalk begins, CUSTOM1.y = where it ends (metres from
+// the carriageway), CUSTOM0.w = 1 + how far the kerb is lowered, CUSTOM1.w = - the bays' depth.
+// Per sidewalk surface: layer of `albedo_height`, metres per repeat, tint to its mean colour, kerb.
+uniform float walk_layer[4];
+uniform float walk_repeat_m[4];
+uniform vec3 walk_tint[4];
+uniform vec3 kerb_colour[4];
+uniform vec3 cycle_asphalt_colour = vec3(0.21, 0.07, 0.05);
+uniform vec3 cycle_pavers_tint = vec3(1.0);
+uniform vec3 town_gravel_colour = vec3(0.18, 0.16, 0.12);
+uniform float kerb_m = 0.15;
+uniform float street_bay_m = 6.0;
+uniform float parking_bay_m = 2.5;
+uniform float bay_line_m = 0.1;
+const float CLEAN_EDGE_M = 0.3;
+const int PAVERS = 2;
+
 varying vec4 road_a;
 varying vec4 road_b;
 varying float across_m;
@@ -79,7 +98,7 @@ void vertex() {
 		road_b = CUSTOM1;
 		across_m = UV.y;
 		along_m = UV.x;
-		extra_pull = floor(CUSTOM1.z / 32.0 + 0.5) * pull_per_rank;
+		extra_pull = floor(mod(CUSTOM1.z, 512.0) / 32.0 + 0.5) * pull_per_rank;
 	} else {
 		float widen = max(1.0, wanted / (half_width * carriageway));
 		VERTEX.xz += CUSTOM0.xy * abs(UV.y) * half_width * (widen - 1.0);
@@ -103,6 +122,11 @@ float stripe(float d, float w) {
 	return 1.0 - smoothstep(w - aa, w + aa, abs(d));
 }
 
+// Share of a pixel `px` metres wide at `d` that lies in [lo, hi] (a thin line fades, never flickers).
+float cover(float d, float lo, float hi, float px) {
+	return clamp((min(hi, d + 0.5 * px) - max(lo, d - 0.5 * px)) / px, 0.0, 1.0);
+}
+
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -118,27 +142,64 @@ float vnoise(vec2 p) {
 			mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// Colour (rgb) and opacity (a) of a real road at this fragment; `roughness` out.
-vec4 real_colour(float view_distance, out float roughness) {
+// Colour (rgb) and opacity (a) of a real road at this fragment; `roughness` out, `tilt` = how far the
+// normal leans towards the carriageway (the kerb's edge).
+vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 	vec2 xz = world_pos.xz;
 	vec2 m_xz = xz / units_per_m;
 	float half_m = road_b.x;
 	float verge_m = max(road_b.y, 0.05);
 	int code = int(floor(road_b.z + 0.5));
+	int ext = code / 512;
+	code = code % 512;
+	tilt = 0.0;
 	int surface = code % 4;
 	int marking = (code / 4) % 4;
 	bool ruts = ((code / 16) % 2) == 1;
 	bool edge_lines = ((code / 256) % 2) == 1;
 	bool paved = surface == 1;
 	float a = abs(across_m);
+	bool raw_side = ((ext / (across_m < 0.0 ? 256 : 512)) % 2) == 1;
+	bool clean = (ext % 2) == 1 && !raw_side;
+	bool kerbed = ((ext / 8) % 2) == 1 && !raw_side;
+	int walk = (ext / 2) % 4;
+	int paint_kind = (ext / 32) % 8;
+	// Beside the carriageway of a clean side: metres from its edge.
+	float d = a - half_m;
+	bool beside = clean && d > 0.0;
+	bool has_walk = ((ext / 16) % 2) == 1 && road_b.y > CLEAN_EDGE_M + 0.1;
+	bool walk_lane = beside && has_walk;
 	// Ragged edge: the distance from the centre is perturbed by noise (a little on asphalt, a lot
 	// on earth tracks, where grass creeps in).
 	float rag = paved ? 0.12 : 0.45;
 	float a_edge = a + (vnoise(m_xz * 1.3) * 0.65 + vnoise(m_xz * 4.1) * 0.35 - 0.5) * rag * verge_m * 2.0;
 	// Surface: the ground scans' grain over the class's own earth colour (no terrain tint).
-	float grain_gravel = dot(texture(albedo_height, vec3(xz / layer_repeat[GRAVEL], float(GRAVEL))).rgb, vec3(0.3333));
+	// One fetch: the gravel's grain, or the paving of a sidewalk or path, laid along the street.
+	bool pavers = paint_kind == 2 || paint_kind == 3;
+	int paved_as = walk_lane ? walk : PAVERS;
+	bool paving = walk_lane || pavers;
+	vec2 street = vec2(along_m, a) / walk_repeat_m[paved_as];
+	vec2 ground_uv = xz / layer_repeat[GRAVEL];
+	vec2 street_dx = dFdx(m_xz) / walk_repeat_m[paved_as];
+	vec2 street_dy = dFdy(m_xz) / walk_repeat_m[paved_as];
+	vec3 scan_a = textureGrad(albedo_height,
+			vec3(paving ? street : ground_uv, paving ? walk_layer[paved_as] : float(GRAVEL)),
+			paving ? street_dx : dFdx(ground_uv), paving ? street_dy : dFdy(ground_uv)).rgb;
+	float grain_gravel = dot(scan_a, vec3(0.3333));
+	float px = max(length(vec2(dFdx(across_m), dFdy(across_m))), 0.001);
 	float grain_dirt = dot(texture(albedo_height, vec3(xz / layer_repeat[DIRT], float(DIRT))).rgb, vec3(0.3333));
 	vec3 base = surface_colour[surface];
+	if (paint_kind == 1) {
+		base = cycle_asphalt_colour;
+		paved = true;
+	} else if (paint_kind == 7) {
+		base = surface_colour[1];
+		paved = true;
+	} else if (paint_kind == 4) {
+		base = town_gravel_colour;
+		paved = false;
+		surface = 2;
+	}
 	vec3 road;
 	roughness = 1.0;
 	if (paved) {
@@ -155,12 +216,12 @@ vec4 real_colour(float view_distance, out float roughness) {
 		float lane = half_m * 0.5;
 		float wheels = max(stripe(a - (lane - 0.75), 0.4), stripe(a - (lane + 0.75), 0.4));
 		// Junction patches (CUSTOM1.w = 1, RoadJunctions) have no wheel paths.
-		road *= 1.0 + 0.22 * wheels * (1.0 - road_b.w) * vnoise(vec2(along_m * 0.4, a * 2.0));
+		road *= 1.0 + 0.22 * wheels * (1.0 - max(road_b.w, 0.0)) * vnoise(vec2(along_m * 0.4, a * 2.0));
 		float patch_noise = smoothstep(0.66, 0.7, vnoise(m_xz * 0.17));
 		road *= 1.0 - 0.28 * patch_noise;
 	} else {
 		float grain = surface == 3 ? grain_dirt : grain_gravel;
-		road = base * clamp(grain / 0.35, 0.55, 1.6);
+		road = base * clamp(grain / 0.35, 0.55, 1.6) * (paint_kind == 4 ? 1.7 : 1.0);
 		road *= 0.9 + 0.2 * vnoise(m_xz * 2.3);
 	}
 	if (ruts) {
@@ -188,6 +249,73 @@ vec4 real_colour(float view_distance, out float roughness) {
 		}
 		road = mix(road, paint, m * 0.75 * (0.7 + 0.3 * vnoise(m_xz * 5.0)));
 	}
+	if (pavers) {
+		road = scan_a * (paint_kind == 2 ? cycle_pavers_tint : walk_tint[PAVERS]);
+		road *= 0.92 + 0.16 * vnoise(m_xz * 0.4);
+		roughness = 0.9;
+	}
+	if (paint_kind == 5) {
+		// The bays of a car park: a line between two bays and one along their heads.
+		float bay_px = max(fwidth(along_m), 0.001);
+		float beside_line = abs(mod(along_m + 0.5 * parking_bay_m, parking_bay_m) - 0.5 * parking_bay_m);
+		float lines = cover(beside_line, -bay_line_m * 0.5, bay_line_m * 0.5, bay_px);
+		lines = max(lines, cover(across_m, half_m - bay_line_m, half_m + 1.0, px));
+		vec3 line_colour = vec3(0.62, 0.62, 0.59) * (0.85 + 0.15 * vnoise(m_xz * 3.0));
+		return vec4(line_colour * cloud_shadow_factor(xz), lines * 0.75 * step(a, half_m));
+	}
+	if (paint_kind == 6) {
+		// The kerb round a square or a car park; the vertex shader keeps it wide enough to fade.
+		float line_px = max(length(vec2(length(dFdx(m_xz)), length(dFdy(m_xz)))), 0.001);
+		return vec4(kerb_colour[1] * 0.9 * cloud_shadow_factor(xz), step(a, half_m) * clamp(2.0 * half_m / line_px, 0.0, 1.0));
+	}
+	if (clean) {
+		float shown = min(road_a.w, 1.0);
+		if (!beside) {
+			// The gutter in front of the kerb is darker.
+			float gutter = kerbed ? cover(d, -0.14, 1.0, px) * clamp(2.0 - road_a.w, 0.0, 1.0) : 0.0;
+			return vec4(road * (1.0 - 0.4 * gutter) * cloud_shadow_factor(xz), shown);
+		}
+		if (!kerbed || (!has_walk && ((ext / 16) % 2) == 1)) {
+			// No kerb: the carriageway's edge crumbles into the ground.
+			float worn = d + (vnoise(m_xz * 2.1) - 0.5) * 0.24;
+			return vec4(road * cloud_shadow_factor(xz), shown * (1.0 - smoothstep(0.0, 0.7 * CLEAN_EDGE_M, worn)));
+		}
+		float low = clamp(road_a.w - 1.0, 0.0, 1.0);
+		float bay = max(-road_b.w, 0.0);
+		vec3 kerb = kerb_colour[walk] * (0.9 + 0.2 * vnoise(m_xz * 1.7));
+		// A lowered kerb is worn and lies flush: no bright edge.
+		kerb = mix(kerb, kerb * 0.72, low);
+		float on_bay = bay > 0.05 ? cover(d, -1.0, bay, px) : 0.0;
+		float on_kerb = cover(d, bay > 0.05 ? bay : -1.0, bay + kerb_m, px);
+		vec3 sum = kerb * on_kerb;
+		float total = on_kerb;
+		if (has_walk) {
+			float from = max(road_a.z, bay + kerb_m);
+			float on_walk = cover(d, from, road_b.y + 1.0, px);
+			vec3 slab = scan_a * walk_tint[walk] * (0.93 + 0.14 * vnoise(m_xz * 0.35));
+			// The edging stones along the green strip and the outer edge.
+			float edging = cover(d, road_b.y - 0.08, road_b.y + 1.0, px);
+			if (road_a.z > bay + kerb_m + 0.05) {
+				edging = max(edging, cover(d, from, from + 0.08, px));
+			}
+			slab = mix(slab, kerb_colour[walk] * 0.8, 0.6 * edging);
+			// Grime where the sidewalk meets the kerb.
+			slab *= 1.0 - 0.18 * cover(d, from, from + 0.05, px);
+			sum += slab * on_walk;
+			total += on_walk;
+		}
+		if (on_bay > 0.0) {
+			float bay_px = max(fwidth(along_m), 0.001);
+			float at = abs(mod(along_m + 0.5 * street_bay_m, street_bay_m) - 0.5 * street_bay_m);
+			float lines = cover(at, -bay_line_m * 0.5, bay_line_m * 0.5, bay_px);
+			lines = max(lines, cover(d, 0.0, bay_line_m, px));
+			sum += mix(road * 1.12, vec3(0.6), 0.7 * lines) * on_bay;
+			total += on_bay;
+		}
+		roughness = 0.9;
+		tilt = 0.6 * on_kerb * (1.0 - low);
+		return vec4(sum / max(total, 0.001) * cloud_shadow_factor(xz), shown * min(total, 1.0));
+	}
 	// Shoulder: gravel next to the carriageway, going over to grass; earth tracks go to grass at
 	// once. Opaque for the first part of the verge, then it breaks up into the terrain.
 	float t = clamp((a_edge - half_m) / verge_m, 0.0, 1.5);
@@ -198,14 +326,19 @@ vec4 real_colour(float view_distance, out float roughness) {
 	float fade_from = paved ? 0.55 : 0.25;
 	float alpha = 1.0 - smoothstep(fade_from, 1.0, t);
 	roughness = mix(roughness, 1.0, edge);
-	return vec4(mix(road, shoulder, edge) * cloud_shadow_factor(xz), alpha * road_a.w);
+	return vec4(mix(road, shoulder, edge) * cloud_shadow_factor(xz), alpha * min(road_a.w, 1.0));
 }
 
 void fragment() {
 	vec2 xz = world_pos.xz;
 	if (real_roads) {
 		float real_roughness;
-		vec4 real = real_colour(length(CAMERA_POSITION_WORLD - world_pos), real_roughness);
+		float tilt;
+		vec4 real = real_colour(length(CAMERA_POSITION_WORLD - world_pos), real_roughness, tilt);
+		if (tilt > 0.0) {
+			vec3 lean = normalize(vec3(-road_a.x * tilt, 1.0, -road_a.y * tilt));
+			NORMAL = normalize((VIEW_MATRIX * vec4(lean, 0.0)).xyz);
+		}
 		ALBEDO = real.rgb;
 		ROUGHNESS = real_roughness;
 		ALPHA = real.a;

@@ -112,7 +112,7 @@ static func from_map(
 	if fill != null:
 		inputs["forest"] = fill.mask_image()
 		inputs["forest_area"] = fill.area
-	inputs.merge(_ribbon_inputs(grid))
+	inputs.merge(_ribbon_inputs(grid, town))
 	inputs["hedges"] = _hedges(parcels, rect, extra_hedges)
 	if grid != null:
 		inputs["footprints"] = FeatureRibbonPlanner.footprints(grid)
@@ -169,13 +169,13 @@ static func make_base(
 		inputs["water"] = water
 	if shore_field != null:
 		inputs["shore"] = shore_field
-	inputs.merge(_ribbon_inputs(grid))
+	inputs.merge(_ribbon_inputs(grid, town))
 	var masks := VegetationMasks.new()
 	masks._paint_base(rect, inputs)
 	return masks
 
 
-static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
+static func _ribbon_inputs(grid: HexGrid, town: TownGroundMap = null) -> Dictionary:
 	var inputs := {}
 	if grid != null and FeatureRibbonPlanner.has_features(grid):
 		for kind: FeatureRibbonPlanner.Kind in [
@@ -183,9 +183,15 @@ static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
 		]:
 			var lines := FeatureRibbonPlanner.lines(grid, kind)
 			var halves := FeatureRibbonPlanner.half_widths(grid, kind)
+			var classes := PackedInt32Array()
+			if town != null and kind == FeatureRibbonPlanner.Kind.ROAD:
+				classes = FeatureRibbonPlanner.road_classes(grid)
 			var list: Array = []
 			for n in lines.size():
-				list.append([lines[n], halves[n]])
+				if classes.is_empty():
+					list.append([lines[n], halves[n]])
+				else:
+					list.append([lines[n], paved_halves(lines[n], halves[n], classes[n], town)])
 			inputs["roads" if kind == FeatureRibbonPlanner.Kind.ROAD else "rivers"] = list
 		# Railways keep plants off and have a herb verge like the roads (TASK-219b).
 		var rails := FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.RAIL)
@@ -193,6 +199,23 @@ static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
 		for n in rails.size():
 			(inputs["roads"] as Array).append([rails[n], rail_halves[n]])
 	return inputs
+
+
+## `halves` of a road of `class_id` grown by the sidewalk, green strip and bays it may have in the
+## town zone of each vertex of `line` (TASK-274b, TownPavingRules.reach_m): no plant grows on them.
+static func paved_halves(
+	line: PackedVector2Array, halves: PackedFloat32Array, class_id: int, town: TownGroundMap
+) -> PackedFloat32Array:
+	if town.ground == null or class_id < TownPavingRules.FIRST_CLASS:
+		return halves
+	if class_id > TownPavingRules.LAST_CLASS:
+		return halves
+	var rules := TownPavingRules.shipped()
+	var out := halves.duplicate()
+	for k in out.size():
+		var zone := town.ground.zone_at(line[k] * town.metres_per_unit)
+		out[k] += rules.reach_m(zone, class_id) / town.metres_per_unit
+	return out
 
 
 ## The masks over `rect` from raw inputs (all optional):

@@ -301,6 +301,15 @@ static func _junction(
 ) -> void:
 	if arms.size() < 3:
 		return
+	var paving: TownPaving = info.get("paving")
+	if paving != null:
+		# TASK-274b: foot ways that are not drawn have no arm; a road that only met one runs on.
+		arms = arms.filter(
+			func(arm: Dictionary) -> bool:
+				return not paving.dropped(arm["run"], arm["along"], arm["step"])
+		)
+		if arms.size() == 2:
+			_through_tangents(arms[0], arms[1], tangents)
 	arms = _distinct_arms(arms, info["rank"])
 	if arms.size() < 3:
 		return
@@ -323,6 +332,8 @@ static func _junction(
 		arm["r"] = corner[run]
 		arm["surface"] = surface[run]
 		arm["through"] = false
+		if paving != null:
+			_pave_arm(arm, paving)
 	var through := _through_pair(arms)
 	var centre: Vector2 = arms[0]["at"]
 	if through.is_empty():
@@ -350,6 +361,21 @@ static func _junction(
 			patches.append(
 				_mouth(arms[first], minors, arms[last], centre, cuts).to_dictionary(centre)
 			)
+
+
+## TASK-274b: what TownPaving draws along `arm` at the node: "look", its "ext" there and the half
+## width; none of them where the arm is drawn as in the open country.
+static func _pave_arm(arm: Dictionary, paving: TownPaving) -> void:
+	arm["paving"] = paving
+	var look := paving.look(arm["run"])
+	if look == null:
+		return
+	var interval := look.interval_at(float(arm["along"]) + 0.05 * arm["step"], arm["step"])
+	if look.ext[interval] & TownPavingLook.CLEAN == 0:
+		return
+	arm["look"] = look
+	arm["ext"] = look.ext[interval]
+	arm["h"] = look.half[interval]
 
 
 ## Rule 7: arms that leave the node along the same line (within SAME_ARM_DEG; a way drawn twice
@@ -493,6 +519,8 @@ class _Patch:
 	var chains: Array = []
 	var surface := 0
 	var rank := 0
+	## TASK-274b: TownPavingLook.ext of the patch's surface; 0 = as before.
+	var ext := 0
 
 	## Boundary points `pts[from..stop)` with their `halves` as across and half, no trim; with
 	## `last_on_through` the last one's across is 0 (as one `_push` each, TASK-275i).
@@ -517,7 +545,7 @@ class _Patch:
 
 	## `node`: the junction's OSM node (its owner among the road ribbon chunks, TASK-275b).
 	func to_dictionary(node: Vector2) -> Dictionary:
-		return {
+		var out := {
 			"node": node,
 			"centre": centre,
 			"points": points,
@@ -528,6 +556,9 @@ class _Patch:
 			"surface": surface,
 			"rank": rank,
 		}
+		if ext != 0:
+			out["ext"] = ext
+		return out
 
 
 static func _new_patch(centre: Vector2) -> _Patch:
@@ -568,7 +599,12 @@ static func _chain(points: PackedVector2Array, i: Dictionary, j: Dictionary) -> 
 		var f := run / total if total > 0.0 else 0.5
 		halves[k] = lerpf(hi, hj, f)
 		verges[k] = lerpf(vi, vj, f)
-	return {"points": points, "half": halves, "verge": verges}
+	var chain := {"points": points, "half": halves, "verge": verges}
+	if i.has("look") or j.has("look"):
+		var walk := TownPavingMesh.corner(points, i, j)
+		if not walk.is_empty():
+			chain["walk"] = walk
+	return chain
 
 
 ## The edge point of `arm` at distance `s` on its left (+1) or right (-1) side.
@@ -593,6 +629,7 @@ static func _pad(arms: Array, centre: Vector2, top: int, cuts: Dictionary) -> _P
 			best = arm
 	var patch := _new_patch(centre)
 	patch.surface = best["surface"]
+	patch.ext = TownPavingMesh.patch_ext(best)
 	patch.rank = top + 1
 	var dists := PackedFloat32Array()
 	for i in count:
@@ -624,6 +661,10 @@ static func _mouth(
 ) -> _Patch:
 	var ha: float = a["h"] - MOUTH_INSET_M
 	var hb: float = b["h"] - MOUTH_INSET_M
+	# TASK-274b: in a town the kerb returns start on the through road's own kerb line; only the
+	# middle of the patch reaches into its carriageway.
+	var ka: float = a["h"] if a.has("look") else ha
+	var kb: float = b["h"] if b.has("look") else hb
 	var corners: Array[Dictionary] = []
 	var seq: Array = [a]
 	seq.append_array(minors)
@@ -631,8 +672,8 @@ static func _mouth(
 	for i in seq.size() - 1:
 		var p: Dictionary = seq[i]
 		var q: Dictionary = seq[i + 1]
-		var hp: float = ha if i == 0 else p["h"]
-		var hq: float = hb if i + 1 == seq.size() - 1 else q["h"]
+		var hp: float = ka if i == 0 else p["h"]
+		var hq: float = kb if i + 1 == seq.size() - 1 else q["h"]
 		corners.append(_corner(centre, p, hp, q, hq, _lower_radius(p, q)))
 	var best: Dictionary = minors[0]
 	for arm: Dictionary in minors:
@@ -640,6 +681,7 @@ static func _mouth(
 			best = arm
 	var patch := _new_patch(centre)
 	patch.surface = best["surface"]
+	patch.ext = TownPavingMesh.patch_ext(best)
 	patch.rank = int(a["rank"]) + 1
 	# The corner of the two through edges on this side is the fan centre.
 	var meet: Dictionary = _corner(centre, a, ha, b, hb, 0.0)

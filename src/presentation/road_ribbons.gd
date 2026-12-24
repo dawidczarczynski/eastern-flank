@@ -52,6 +52,11 @@ class MeshArrays:
 	extends RefCounted
 	var points := PackedVector2Array()
 	var indices := PackedInt32Array()
+	## TASK-274b: triangles drawn before `indices` whatever their order here (the ribbon writes no
+	## depth, so the last triangle shows): the car parks' lines, then the sidewalks – no carriageway
+	## or junction patch is ever covered by one.
+	var base := PackedInt32Array()
+	var under := PackedInt32Array()
 	var uv := PackedVector2Array()
 	var dirs := PackedVector2Array()
 	var custom0 := PackedFloat32Array()
@@ -75,9 +80,12 @@ class MeshArrays:
 	func to_dictionary() -> Dictionary:
 		if not raise.is_empty():
 			pad_raise()
+		var all := indices
+		if not base.is_empty() or not under.is_empty():
+			all = base + under + indices
 		return {
 			"points": points,
-			"indices": indices,
+			"indices": all,
 			"uv": uv,
 			"dirs": dirs,
 			"custom0": custom0,
@@ -301,6 +309,13 @@ static func drawn_runs(roads: RoadGeometry) -> Array[int]:
 	return order
 
 
+## The furniture rules, loaded by `load_rules`.
+static func furniture_rules() -> RoadFurnitureRules:
+	if _furniture == null:
+		load_rules()
+	return _furniture
+
+
 ## Loads the lazily loaded style and furniture rules (main thread, before workers read them).
 static func load_rules() -> void:
 	styles()
@@ -319,10 +334,11 @@ static func _joined(parts: Array, threads: bool) -> MeshArrays:
 		var part: MeshArrays = parts[b]
 		var by := bases[b]
 		if by != 0:
-			var indices := part.indices
-			for k in indices.size():
-				indices[k] += by
-			part.indices = indices
+			for list: StringName in [&"base", &"under", &"indices"]:
+				var indices: PackedInt32Array = part.get(list)
+				for k in indices.size():
+					indices[k] += by
+				part.set(list, indices)
 		return true
 	WorkerBlocks.run(parts.size(), shift, threads, "Road ribbon indices")
 	var out := MeshArrays.new()
@@ -332,6 +348,8 @@ static func _joined(parts: Array, threads: bool) -> MeshArrays:
 			part.pad_raise()
 			out.raise.append_array(part.raise)
 		out.points.append_array(part.points)
+		out.base.append_array(part.base)
+		out.under.append_array(part.under)
 		out.indices.append_array(part.indices)
 		out.uv.append_array(part.uv)
 		out.dirs.append_array(part.dirs)

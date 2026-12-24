@@ -921,6 +921,7 @@ func _build_road_ribbons() -> void:
 	field.ground_colour = _ground_colour()
 	field.ground_material = _terrain_material()
 	field.rails = _plan_railways
+	field.paving = _town_paving()
 	var surface := _surface
 	var origin := _lattice.origin
 	var drape := func(points: PackedVector2Array) -> PackedVector3Array:
@@ -955,6 +956,29 @@ func _build_road_ribbons() -> void:
 			)
 			if bridges != null:
 				_tiles_root.add_child(bridges)
+
+
+## The sidewalks and markings of the towns (TASK-274b); null without town ground.
+## TOWN_PAVING_OFF=1: none (before / after shots and perf runs).
+func _town_paving() -> TownPaving:
+	if town_ground == null or OS.get_environment("TOWN_PAVING_OFF") == "1":
+		return null
+	var footprints := _buildings.mask().footprints if _buildings != null else null
+	var paving := TownPaving.of(town_ground.ground, footprints)
+	if paving == null:
+		return null
+	var mpu := MapScale.metres_per_unit
+	var water := _surface.water
+	if water != null:
+		paving.water = func(p: Vector2) -> bool:
+			return not is_nan(water.water_level_at(p.x / mpu, p.y / mpu))
+	var lines := FeatureRibbonPlanner.lines(_grid, FeatureRibbonPlanner.Kind.RAIL)
+	var halves := FeatureRibbonPlanner.half_widths(_grid, FeatureRibbonPlanner.Kind.RAIL)
+	for n in lines.size():
+		paving.add_rail(
+			Transform2D(0.0, Vector2(mpu, mpu), 0.0, Vector2.ZERO) * lines[n], halves[n][0] * mpu
+		)
+	return paving
 
 
 ## Waits for the heights of the raised roads and of the railways, solved on workers since

@@ -38,6 +38,8 @@ var ground_colour := Callable()
 var ground_material: ShaderMaterial
 ## The railways under the road bridges, as RoadRibbonChunks takes them (set before `setup`).
 var rails := Callable()
+## What is paved in the towns (TASK-274b; null: nothing), set before `setup`.
+var paving: TownPaving
 var _planner: RoadRibbonChunks
 ## Callable(points: PackedVector2Array) -> PackedVector3Array: the exact drape (thread-safe).
 var _drape := Callable()
@@ -94,6 +96,7 @@ func setup(
 	_planner = RoadRibbonChunks.new(grid, [], threads, lookup, drape, exact, rails)
 	if _planner.is_empty():
 		return false
+	_planner.paving = paving
 	_drape = drape
 	_material = road_material
 	if not threads:

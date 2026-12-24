@@ -7,6 +7,7 @@ extends Resource
 const PATH := "res://data/map/town_look.tres"
 ## Classes 1 .. HARD_LAST (setts, slabs, asphalt, gravel) are hard ground: no plant grows there.
 const HARD_LAST := TownGroundRules.Ground.GRAVEL
+const TRODDEN := TownGroundRules.Ground.TRODDEN
 
 static var _shipped: TownLookSettings
 
@@ -31,6 +32,10 @@ static var _shipped: TownLookSettings
 ## Width in metres of the soft border between two classes, and between two soft (green) classes.
 @export var edge_m := 1.0
 @export var soft_edge_m := 4.0
+## Trodden ground is a line one cell wide: its border to a green class, and how much more than its
+## share it counts, so that the line stays whole where the cells step sideways.
+@export var trodden_edge_m := 1.6
+@export var trodden_weight := 1.08
 ## The borders wander by at most this far, over waves of about `warp_wave_m` metres.
 @export var warp_m := 1.1
 @export var warp_wave_m := 6.0
@@ -49,6 +54,8 @@ static func is_hard(ground: int) -> bool:
 
 ## The width of the border between the classes `a` and `b`, metres.
 func border_m(a: int, b: int) -> float:
+	if a > HARD_LAST and b > HARD_LAST and TRODDEN in [a, b]:
+		return trodden_edge_m
 	return soft_edge_m if a > HARD_LAST and b > HARD_LAST else edge_m
 
 

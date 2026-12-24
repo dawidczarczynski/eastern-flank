@@ -257,6 +257,47 @@ static func real_road_mesh(data: Dictionary, road_material: Material) -> ArrayMe
 	return mesh
 
 
+## The tables of the town paving (TASK-274b, TownPavingRules): the ground texture layers of the
+## sidewalk surfaces, tinted to their mean colours. `ground`: the terrain material (its size).
+static func _set_paving(result: ShaderMaterial, ground: ShaderMaterial) -> void:
+	var rules := TownPavingRules.shipped()
+	var averages := TerrainGround.average_colors(ground)
+	var layers := PackedFloat32Array()
+	var tints := PackedVector3Array()
+	var kerbs := PackedVector3Array()
+	var pavers := Vector3.ONE
+	for k in TownPavingRules.Walk.size():
+		var layer := TerrainTextures.FOLDERS.find(rules.walk_layers[k])
+		var mean := averages[layer] if layer < averages.size() else Color(0.2, 0.2, 0.2)
+		layers.append(layer)
+		tints.append(_over(rules.walk_colours[k], mean))
+		var kerb := rules.kerb_colours[k].srgb_to_linear()
+		kerbs.append(Vector3(kerb.r, kerb.g, kerb.b))
+		if k == TownPavingRules.Walk.PAVERS:
+			pavers = _over(rules.cycle_pavers_colour, mean)
+	result.set_shader_parameter(&"walk_layer", layers)
+	result.set_shader_parameter(&"walk_repeat_m", rules.walk_repeat_m)
+	result.set_shader_parameter(&"walk_tint", tints)
+	result.set_shader_parameter(&"kerb_colour", kerbs)
+	result.set_shader_parameter(&"cycle_pavers_tint", pavers)
+	for entry: Array in [
+		[&"cycle_asphalt_colour", rules.cycle_asphalt_colour],
+		[&"town_gravel_colour", rules.gravel_colour]
+	]:
+		var c := (entry[1] as Color).srgb_to_linear()
+		result.set_shader_parameter(entry[0], Vector3(c.r, c.g, c.b))
+	result.set_shader_parameter(&"kerb_m", rules.kerb_m)
+	result.set_shader_parameter(&"street_bay_m", rules.bay_length_m)
+	result.set_shader_parameter(&"parking_bay_m", rules.parking_bay_m.x)
+	result.set_shader_parameter(&"bay_line_m", rules.bay_line_m)
+
+
+## The linear factor from the texture mean `mean` to the colour `wanted` (sRGB).
+static func _over(wanted: Color, mean: Color) -> Vector3:
+	var c := wanted.srgb_to_linear()
+	return Vector3(c.r / maxf(mean.r, 1e-4), c.g / maxf(mean.g, 1e-4), c.b / maxf(mean.b, 1e-4))
+
+
 ## The road shader in its real-road mode (RoadRibbons data): ground textures as `road_material`,
 ## surface colours, marking and rut numbers from data/visuals/road_styles.tres.
 static func real_road_material(ground: ShaderMaterial) -> ShaderMaterial:
@@ -273,6 +314,7 @@ static func real_road_material(ground: ShaderMaterial) -> ShaderMaterial:
 	result.set_shader_parameter(&"gap_m", styles.gap_m)
 	result.set_shader_parameter(&"rut_offset", styles.rut_offset)
 	result.set_shader_parameter(&"grassy_centre_m", styles.grassy_centre_m)
+	_set_paving(result, ground)
 	var asphalt := RoadAsphalt.texture()
 	if asphalt != null:
 		result.set_shader_parameter(&"asphalt_on", true)

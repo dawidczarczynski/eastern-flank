@@ -8,8 +8,8 @@ extends RefCounted
 ## The arrays hold `albedo_height` (RGB albedo, height in alpha) and `normal_rough_ao` (RG the x, y
 ## of the OpenGL normal map – the shader rebuilds z –, B roughness, A ambient occlusion; one array
 ## instead of two, so a ground sample costs two texture fetches, not three). At 1024 texels the
-## two arrays take 20 x 2 x 5.3 MB = ~215 MB of video memory (mipmaps included). Packing decodes
-## and merges 100 images, so `request(size)` starts it on the WorkerThreadPool (MapView calls it
+## two arrays take 21 x 2 x 5.3 MB = ~225 MB of video memory (mipmaps included). Packing decodes
+## and merges 105 images, so `request(size)` starts it on the WorkerThreadPool (MapView calls it
 ## before building the terrain mesh, which hides the cost) and `arrays(size)` waits for it and
 ## caches the result per size for the rest of the run. The packed images are also kept on disk
 ## (`cache_dir`, one file per size, keyed by the source files' modification times and the look's
@@ -53,6 +53,7 @@ const FOLDERS: Array[String] = [
 	"setts",
 	"slabs",
 	"asphalt",
+	"pavers",
 ]
 
 ## The maps of a layer folder (`<name>.jpg`).

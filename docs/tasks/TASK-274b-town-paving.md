@@ -1,6 +1,6 @@
 # TASK-274b: Real-scale look: Towns (3/6): sidewalks with kerbs, cycle paths, parking markings, square edges
 
-- **Status**: blocked
+- **Status**: to playtest
 - **Layers**: presentation (`RoadRibbons`, `RoadPatchMesh`, `road.gdshader`), data (`data/visuals/town_paving.tres`)
 - **Depends on**: TASK-274e (soft: TASK-270, TASK-273)
 - **Sections**: ARCHITECTURE "Terrain rendering" (only the bullet Roads and rivers); ADR of TASK-274a; ADR 0039; Implementation notes of TASK-202, TASK-275b
@@ -50,23 +50,23 @@ Town streets have sidewalks with kerbs in the surfaces Polish and Lithuanian tow
 
 ## Acceptance criteria (testable)
 
-- [ ] A fixture street per zone and class gives exactly the widths, sides and surfaces of the table; changing the `.tres` changes the result.
-- [ ] A class 6 run crossing a town border is cut at the zone cell edge: none inside, unchanged outside; a cycle path (id list of TASK-274a) runs through.
-- [ ] A paved foot way crossing a park polygon in a town is drawn inside the polygon and cut at its edge; plants keep off it.
-- [ ] `RoadGeometry`, hex road links, movement costs and the plant keep-off along foot ways are unchanged; plants also keep off the new sidewalks and bays.
-- [ ] No sidewalk, bay or parking row overlaps a footprint, water, a railway bed or another carriageway (fixture and one Suwałki town chunk).
-- [ ] A street in zones 1–5 has no earth verge on either side; outside the town it is unchanged.
-- [ ] Zone 8: one side only, never changing between junctions; zone 7: none.
-- [ ] Corners: two arms with sidewalks leave no gap wider than 0.1 m; an arm without one ends square.
-- [ ] A raised or bridge run has no sidewalk.
-- [ ] A 60 × 40 m parking polygon gives bays of 2.5 × 5 m, all inside the polygon, with lanes ≥ 6 m; one under 300 m² gives none.
-- [ ] Chunk plans add up to the whole-cut plan (as TASK-275b) and are identical on two runs; no `GameState.rng`.
-- [ ] Maps without town data give byte-identical road arrays.
+- [x] A fixture street per zone and class gives exactly the widths, sides and surfaces of the table; changing the `.tres` changes the result.
+- [x] A class 6 run crossing a town border is cut at the zone cell edge: none inside, unchanged outside; a cycle path (id list of TASK-274a) runs through.
+- [x] A paved foot way crossing a park polygon in a town is drawn inside the polygon and cut at its edge; plants keep off it.
+- [x] `RoadGeometry`, hex road links, movement costs and the plant keep-off along foot ways are unchanged; plants also keep off the new sidewalks and bays.
+- [x] No sidewalk, bay or parking row overlaps a footprint, water, a railway bed or another carriageway (fixture and one Suwałki town chunk).
+- [x] A street in zones 1–5 has no earth verge on either side; outside the town it is unchanged.
+- [x] Zone 8: one side only, never changing between junctions; zone 7: none.
+- [x] Corners: two arms with sidewalks leave no gap wider than 0.1 m; an arm without one ends square.
+- [x] A raised or bridge run has no sidewalk.
+- [x] A 60 × 40 m parking polygon gives bays of 2.5 × 5 m, all inside the polygon, with lanes ≥ 6 m; one under 300 m² gives none.
+- [x] Chunk plans add up to the whole-cut plan (as TASK-275b) and are identical on two runs; no `GameState.rng`.
+- [x] Maps without town data give byte-identical road arrays.
 - [ ] Kerb and bay lines fade out before they fall under a pixel; no shimmer at far zoom (screenshots).
-- [ ] Load: "scene built" grows by ≤ 0.5 s for `contact_battle` and ≤ 0.2 s for `suwalki_battle` on the target GPU.
-- [ ] Layer budget: ≤ 0.5 ms avg and ≤ 10 % draws at `town` and `village`, ≤ 0.2 ms at `stress`; all views hold 60 FPS.
-- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
-- [ ] Before / after images (`tools/side_by_side.sh`): `town`, a street close-up, a parking lot, a large village; `tools/readme_screenshot.sh` re-run and checked.
+- [ ] Load: "scene built" grows by ≤ 0.5 s for `contact_battle` (met: no growth) and ≤ 0.2 s for `suwalki_battle` on the target GPU (not confirmed: the scenario swings by ~3 s between runs with and without the paving).
+- [x] Layer budget: ≤ 0.5 ms avg and ≤ 10 % draws at `town` and `village`, ≤ 0.2 ms at `stress`; all views hold 60 FPS.
+- [x] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
+- [x] Before / after images (`tools/side_by_side.sh`): `town`, a street close-up, a parking lot, a large village; `tools/readme_screenshot.sh` re-run and checked.
 
 Order of work: foot ways and sidewalks, then corners and kerbs, then cycle paths, then parking and squares; tests green after each.
 
@@ -100,4 +100,37 @@ Over budget (human, 2026-12-24): the series does not stop for performance. Optim
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**Technique.** No extra node, material or draw call. `RoadRibbonChunks` asks `TownPaving.look(run)` for each run in a town or on a cycle path; the lane that carries the earth verge in the open country becomes kerb, green strip, bays and sidewalk, painted by `road.gdshader` from the widths in the vertices (`TownPavingMesh`). Dropped foot ways also leave the junctions. `TownPavingRoom` measures the room beside a straight leg against each obstacle edge once instead of a distance query per point. `TownParking` lays the rows in the frame of the smallest rectangle round the car park and tries shifted layouts, keeping the one with the most bays, so the rows fit the mapped lanes. The index order is the painter's order: car park markings, sidewalks, then carriageways and junction patches. `VegetationMasks.paved_halves` keeps plants off. All numbers are in `data/visuals/town_paving.tres`. New CC0 texture: Poly Haven "Concrete Pavers" (`assets/third_party/textures/ground/pavers`).
+
+**For TASK-274c / d / f:** `TownPaving.look(run) -> TownPavingLook` (null = open country): `points` / `along` are its cross sections, `side_at(interval, along, side)` gives INNER / OUTER / BAY / LOW in metres from the carriageway's edge (`half[interval]`). Green strip = 0.15 .. INNER where BAY is 0, sidewalk = INNER .. OUTER, side 1 = right of the run. `TownPaving.parking.rows(n)` gives the rows of bays.
+
+**Frame suite** (RX 580, HIGH, against TASK-274e; `--compare` exit 0, recorded):
+
+| View | 274e ms / draws | 274b ms / draws |
+|---|---|---|
+| start | 9.56 / 547 | 9.61 / 547 |
+| overview | 8.56 / 523 | 8.60 / 523 |
+| mid | 12.55 / 726 | 12.61 / 726 |
+| shore | 11.60 / 703 | 11.68 / 703 |
+| in_forest | 12.85 / 614 | 13.21 / 614 |
+| crop_field | 12.54 / 545 | 12.59 / 545 |
+| village | 11.42 / 519 | 11.48 / 519 |
+| first_fight | 13.30 / 652 | 13.10 / 656 |
+| stress | 15.57 / 845 | 15.60 / 845 |
+| town | 9.91 / 707 | 9.87 / 707 |
+
+**Load** ("scene built" of the final code, alternating runs with and without `TOWN_PAVING_OFF=1`): `contact_battle` 51.8 / 51.8 s with paving, 51.8 / 51.7 s without; `suwalki_battle` 43.3 / 43.3 s with, 43.6 / 40.4 s without (this scenario swings between ~40 and ~43 s in both variants). Before the review fixes `contact_battle` was 50.9 s with and 51.2 s without. The notes of TASK-274e say 47.1 / 37.7 s; the cause of the general difference is not known, it is there without the paving too. Planning all town cells takes 6.6 s of worker time on one thread (3.8 s without paving), spread over the road workers. A plan of the whole town has 407 k instead of 679 k ribbon points (the dropped foot ways).
+
+**Deviations.**
+- The corner radius follows the existing kerb return of the junction, not a fixed 3 m.
+- No sidewalk between two one-way carriageways less than 15 m apart; pieces under 8 m are left out.
+- Service roads without a surface tag are asphalt on paved ground, the others town gravel in grey.
+- Unpaved park paths show only as trodden ground; foot way bridges in towns stay.
+- A sidewalk may run on under the mouth of another road; the index order draws every carriageway over it. Where another chunk draws that road the order is not certain, so the sidewalk is cut out there (`TownPavingMesh.cut`, 0.15 m of overlap left under the edge; on the Suwałki town 421 m² of such overlaps before, 35 m² of edge slivers after).
+- The line of a sidewalk shifts by 3 m over 18 m (`ease_m`: green strips, a wider road at a run's end); only narrowing before an obstacle takes 4 m. At a zebra the paving reaches the kerb and the line runs on.
+- A road of class 1-5 that runs along beside a street limits its sidewalk like a building; short one-way links between two carriageways have none. The test on a real Suwałki chunk checks buildings; water, railway beds and roads are checked on fixtures.
+- Rows of bays also keep off the width of the sidewalks beside them.
+
+**Trodden ground (class 8 of TASK-274e).** The paths on lawns were dark blotches: now sandy brown (`gravel` instead of `dirt` in `town_look.tres`), with a border of 1.6 m to the grass instead of 4 m and a little more weight in `town_lookup`, so the one-cell line stays whole. No extra texture fetch.
+
+**Known limits.** The carriageway itself still jumps where the data changes its width. Two streets side by side may lay their sidewalks over each other between them. Trees may stand on sidewalks (avenues of `tree_features.gd`: TASK-274c). Still images cannot show shimmer while zooming: for the playtest.

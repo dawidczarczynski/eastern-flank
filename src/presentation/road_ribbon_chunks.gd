@@ -22,6 +22,10 @@ extends RefCounted
 ## An interval within this many metres of a junction node (its centreline midpoint) is drawn by
 ## the node's cell: the junction patches cover the arms' verges up to their cuts.
 const OWN_RADIUS_M := 48.0
+## Farthest a sidewalk's outer edge or a road's edge lies from its course; how far a sidewalk that
+## is cut at another cell's road runs on under its edge.
+const MAX_BESIDE_M := 16.0
+const EDGE_UNDER_M := 0.15
 ## Runs within this of a cell may own an interval of it (OWN_RADIUS_M, a section step, a cap).
 const STRIP_MARGIN_M := OWN_RADIUS_M + 2.0 * RoadRibbons.MAX_STEP_M + 8.0
 ## Junction nodes within this of a cell are built: every cut that shapes a section the cell draws
@@ -36,6 +40,8 @@ const LENGTH_CELL_M := 256.0
 ## Runs per worker block of the index.
 const INDEX_BLOCK := 2048
 
+## TASK-274b: what is paved in the towns (null: nothing), set before the first plan.
+var paving: TownPaving
 var _roads: RoadGeometry
 var _courses: Array[PackedVector2Array] = []
 var _info: Dictionary = {}
@@ -59,6 +65,8 @@ var _strip_styles := RoadRibbons.StripStyles.new()
 ## earth under it (TASK-301), both there after `finish_elevation`.
 var _elevation: RoadElevation
 var _earthworks := RoadEarthworks.new()
+var _paved := {}
+var _paved_mutex := Mutex.new()
 ## The worker job that makes them: [RoadElevation or null, RoadEarthworks, ms, ms].
 var _solving: WorkerJob
 
@@ -261,13 +269,18 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 	var node_rect := rect.grow(NODE_MARGIN_M)
 	var count_rect := node_rect.grow(RoadJunctions.COUNT_REACH_M)
 	var near := runs_in(count_rect)
+	var info := _paved_info()
+	if paving != null:
+		var owns := func(p: Vector2) -> bool: return _cell_of(p, origin, size) == cell
+		paving.parking.append(out, rect.grow(TownParking.PIECE_M), owns, _mpu)
 	if near.is_empty():
 		return out.to_dictionary()
-	var joins := RoadJunctions.build_near(_courses, _info, near, count_rect, node_rect, _memo)
+	var skip: PackedByteArray = info["skip"]
+	var joins := RoadJunctions.build_near(_courses, info, near, count_rect, node_rect, _memo)
 	var strip_rect := rect.grow(STRIP_MARGIN_M)
 	var positions := PackedInt32Array()
 	for run in near:
-		if _position[run] >= 0 and _boxes[run].intersects(strip_rect, true):
+		if _position[run] >= 0 and skip[run] == 0 and _boxes[run].intersects(strip_rect, true):
 			positions.append(_position[run])
 	positions.sort()
 	var strips: Array[int] = []
@@ -284,6 +297,13 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 	)
 	for run in strips:
 		var circles := _circles_of(run)
+		var look := paving.look(run) if paving != null else null
+		if look != null:
+			var last := _courses[run].size() - 1
+			TownPavingMesh.append_run(
+				out, _roads, run, look, last, nodes, circles, joins, _mpu, owner
+			)
+			continue
 		RoadRibbons.append_run(out, _roads, run, _courses[run], nodes, circles, joins, _mpu, owner)
 	for patch: Dictionary in joins["patches"]:
 		if _cell_of(patch["node"], origin, size) == cell:
@@ -291,7 +311,98 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 			RoadPatchMesh.append(out, patch, _mpu)
 			if _elevation != null:
 				_raise_patch(out, base, patch["node"])
+	if not out.under.is_empty() or not out.base.is_empty():
+		TownPavingMesh.cut(
+			out, _foreign_roads(strips, claims, joins["patches"], [origin, size, cell]), _mpu
+		)
 	return out.to_dictionary()
+
+
+## The carriageways (metres, convex pieces) near the cell `grid` ([origin, size, cell]) that other
+## cells draw: the order in one mesh keeps no sidewalk off them (TownPavingMesh.cut).
+func _foreign_roads(
+	strips: Array[int], claims: Claims, patches: Array, grid: Array
+) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var rect := Rect2((grid[0] + Vector2(grid[2]) * grid[1]) * _mpu, Vector2.ONE * grid[1] * _mpu)
+	var reach := rect.grow(OWN_RADIUS_M + MAX_BESIDE_M)
+	for run in strips:
+		var look := paving.look(run)
+		var points: PackedVector2Array
+		if look != null:
+			points = look.points
+		else:
+			points = RoadRibbons._densify(_courses[run])[0]
+		var first := points.size()
+		var last := -1
+		for k in points.size():
+			if reach.has_point(points[k]):
+				first = mini(first, k)
+				last = k
+		if last < 0:
+			continue
+		first = maxi(first - 1, 0)
+		points = points.slice(first, last + 2)
+		var keep := _owned(points, claims, grid)
+		# (a little narrower: the sidewalk runs on under the road's edge)
+		var narrow := -EDGE_UNDER_M + (0.0 if look != null else float(_info["half"][run]))
+		for i in keep.size():
+			# The neighbour of a foreign interval too: a junction may cut it short and pass it on.
+			# That an own road is cut out as well does not show.
+			if (
+				keep[i] != 0
+				and keep[maxi(i - 1, 0)] != 0
+				and keep[mini(i + 1, keep.size() - 1)] != 0
+			):
+				continue
+			if look != null and look.drawn[first + i] == 0:
+				continue
+			var half := narrow + (look.half[first + i] if look != null else 0.0)
+			var t := (points[i + 1] - points[i]).normalized()
+			var side := Vector2(-t.y, t.x) * half
+			var a := points[i]
+			var b := points[i + 1]
+			out.append(PackedVector2Array([a - side, b - side, b + side, a + side]))
+	for patch: Dictionary in patches:
+		var ring: PackedVector2Array = patch["points"]
+		if ring.size() >= 3 and _cell_of(patch["node"], grid[0], grid[1]) != grid[2]:
+			if reach.has_point(patch["node"]):
+				out.append(ring)
+	return out
+
+
+## The junction inputs, with the paving of the towns (made ready here on the first plan).
+func _paved_info() -> Dictionary:
+	if paving == null:
+		return _info
+	paving.prepare(self)
+	_paved_mutex.lock()
+	if _paved.is_empty():
+		_paved = paved_info(_info, paving)
+	var result := _paved
+	_paved_mutex.unlock()
+	return result
+
+
+## `info` (RoadRibbons.junction_info) as RoadJunctions reads it with `paving` (prepared).
+static func paved_info(info: Dictionary, paved: TownPaving) -> Dictionary:
+	var out := info.duplicate()
+	var skip: PackedByteArray = (info["skip"] as PackedByteArray).duplicate()
+	for run in skip.size():
+		if paved.skip[run] != 0:
+			skip[run] = 1
+	out["skip"] = skip
+	out["paving"] = paved
+	return out
+
+
+## The real roads and their courses (RoadRibbons.courses).
+func roads() -> RoadGeometry:
+	return _roads
+
+
+func courses() -> Array[PackedVector2Array]:
+	return _courses
 
 
 ## TASK-255: the vertices of a junction patch from `base` on take the height of the raised run

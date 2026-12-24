@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-48,
-48
+1525,
+1525
 ],
 "test_battle_menu.gd": [
 41,
@@ -268,8 +268,8 @@
 1
 ],
 "test_catalog_animations.gd": [
-5920,
-5920
+2629,
+2629
 ],
 "test_chunk_fade.gd": [
 1,
@@ -280,8 +280,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-9286,
-1
+9206,
+0
 ],
 "test_close_camera.gd": [
 17600,
@@ -400,8 +400,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-3882,
-3882
+3806,
+3806
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -476,8 +476,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-5069,
-5069
+10762,
+931
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -732,8 +732,8 @@
 4777
 ],
 "test_losses_back.gd": [
-1676,
-1676
+634,
+634
 ],
 "test_lt_by_factions.gd": [
 52,
@@ -784,8 +784,8 @@
 6418
 ],
 "test_map_view_rivers.gd": [
-4860,
-4860
+8431,
+8431
 ],
 "test_map_warm_up.gd": [
 1,
@@ -844,8 +844,8 @@
 0
 ],
 "test_motion_fx.gd": [
-22,
-22
+1996,
+1996
 ],
 "test_move_animation.gd": [
 0,
@@ -1328,8 +1328,8 @@
 2736
 ],
 "test_staff_map_air_defence.gd": [
-1462,
-1462
+1429,
+1429
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1368,8 +1368,8 @@
 10769
 ],
 "test_staff_map_end_model.gd": [
-960,
-960
+2939,
+2939
 ],
 "test_staff_map_escalation.gd": [
 4708,
@@ -1608,8 +1608,8 @@
 2
 ],
 "test_tank_models.gd": [
-1312,
-1312
+2406,
+2406
 ],
 "test_target_ring_model.gd": [
 20,
@@ -1680,8 +1680,20 @@
 189
 ],
 "test_town_ground_view.gd": [
-5755,
-5755
+2701,
+2701
+],
+"test_town_parking.gd": [
+1817,
+1817
+],
+"test_town_paving.gd": [
+196,
+196
+],
+"test_town_paving_edges.gd": [
+53,
+53
 ],
 "test_tree_features.gd": [
 1107,
@@ -1708,8 +1720,8 @@
 13
 ],
 "test_unit_catalog.gd": [
-6699,
-6699
+2863,
+2863
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1728,16 +1740,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-4341,
-4341
+3628,
+3628
 ],
 "test_unit_model_contract.gd": [
-6228,
-6228
+9209,
+91
 ],
 "test_unit_models.gd": [
-243,
-243
+2414,
+2414
 ],
 "test_unit_popup.gd": [
 28,

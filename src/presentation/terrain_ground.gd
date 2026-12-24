@@ -202,6 +202,16 @@ static func set_town_ground(
 	TownGroundMap.apply(material, map, averages)
 
 
+## The mean linear colour of every packed ground texture (TerrainTextures.FOLDERS) of the terrain
+## material `ground`; empty for a material without them.
+static func average_colors(ground: ShaderMaterial) -> Array[Color]:
+	var averages: Array[Color] = []
+	var maps := ground.get_shader_parameter(&"albedo_height") as Texture2DArray
+	if maps != null and maps.get_layers() == TerrainTextures.FOLDERS.size():
+		averages.assign(TerrainTextures.arrays(maps.get_width())["average_colors"])
+	return averages
+
+
 ## World units per texture repeat of each ground layer: its real size (x `factor`) through
 ## MapScale.
 static func layer_repeats(factor := 1.0) -> PackedFloat32Array:

@@ -677,5 +677,22 @@
 			"textures/ground/slabs/height.jpg"
 		],
 		"notes": "TASK-274e town ground: concrete paving slabs. 1k JPG, 1.8 x 1.8 m. Renamed from concrete_pavement_02_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_pavers",
+		"kind": "textures",
+		"title": "Concrete Pavers",
+		"author": "Amal Kumar (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/concrete_pavers",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-24",
+		"files": [
+			"textures/ground/pavers/albedo.jpg",
+			"textures/ground/pavers/normal_gl.jpg",
+			"textures/ground/pavers/roughness.jpg",
+			"textures/ground/pavers/ao.jpg",
+			"textures/ground/pavers/height.jpg"
+		],
+		"notes": "TASK-274b sidewalks, cycle and park paths: interlocking concrete pavers. 1k JPG, 1.92 x 1.92 m. Renamed from concrete_pavers_{diff,nor_gl,rough,ao,disp}_1k.jpg."
 	}
 ]

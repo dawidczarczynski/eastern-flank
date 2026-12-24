@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TownPavingRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/town_paving_rules.gd" id="1_paving"]
+
+[resource]
+script = ExtResource("1_paving")
+walk_class_2 = PackedFloat32Array(0, 3, 3, 3, 2.5, 1.5, 0, 0, 1.5)
+walk_class_3 = PackedFloat32Array(0, 2.5, 2.5, 2.5, 2, 1.5, 0, 0, 1.5)
+walk_class_4 = PackedFloat32Array(0, 2, 2, 2, 1.5, 0, 0, 0, 0)
+sides_by_zone = PackedByteArray(0, 2, 2, 2, 2, 2, 0, 0, 1)
+surface_by_zone = PackedByteArray(0, 0, 1, 1, 2, 3, 0, 0, 2)
+clean_edge_by_zone = PackedByteArray(0, 1, 1, 1, 1, 1, 0, 0, 0)
+drop_foot_ways_by_zone = PackedByteArray(0, 1, 1, 1, 1, 1, 1, 0, 0)
+strip_by_zone = PackedByteArray(0, 0, 0, 1, 1, 1, 0, 0, 0)
+bays_by_zone = PackedByteArray(0, 0, 1, 1, 0, 0, 0, 0, 0)
+cycle_asphalt_by_zone = PackedByteArray(0, 0, 0, 1, 1, 1, 1, 0, 0)
+park_tags = PackedStringArray("leisure=park", "leisure=garden")
+parking_tags = PackedStringArray("amenity=parking")
+kerb_line_tags = PackedStringArray("amenity=parking", "place=square")
+walk_layers = PackedStringArray("setts", "slabs", "pavers", "asphalt")
+walk_repeat_m = PackedFloat32Array(2.02, 1.8, 1.92, 4)
+walk_colours = PackedColorArray(0.51, 0.505, 0.49, 1, 0.56, 0.56, 0.54, 1, 0.55, 0.545, 0.53, 1, 0.41, 0.41, 0.41, 1)
+kerb_colours = PackedColorArray(0.6, 0.59, 0.58, 1, 0.68, 0.68, 0.66, 1, 0.68, 0.68, 0.66, 1, 0.66, 0.66, 0.64, 1)
+cycle_asphalt_colour = Color(0.44, 0.285, 0.25, 1)
+cycle_pavers_colour = Color(0.47, 0.315, 0.275, 1)
