@@ -1,6 +1,6 @@
 # TASK-306: Plants, crops and roads respect railway cuttings and embankments
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation (vegetation masks, crops, `RoadElevation`)
 - **Depends on**: TASK-219b
 - **Sections**: TASK-219b Implementation notes ("Decisions"), docs/GPU_SCATTER_PATTERNS.md

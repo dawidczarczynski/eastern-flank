@@ -34,6 +34,7 @@ const GROUND_PARAMETERS: Array[StringName] = [
 ]
 
 var _planner: RailwayPlanner
+var _solving: WorkerJob
 var _colour := Callable()
 var _material: ShaderMaterial
 var _bank_material: ShaderMaterial
@@ -47,25 +48,45 @@ var _nodes := {}
 var _fading := {}
 
 
-## False when the map has no railway. `drape`: Callable(points PackedVector2Array world units) ->
-## PackedVector3Array, the exact ground (thread-safe); `water`, `runs_in` as RailwayPlanner;
-## `ground`: the terrain material; `colour` as RoadRibbonField.ground_colour. Main thread.
-func setup(
+## The planner of the railways of `grid`, null without one. `drape`: Callable(points
+## PackedVector2Array world units) -> PackedVector3Array, the exact ground (thread-safe); `water`
+## as RailwayPlanner; `roads`: the index of the real roads (null: none); `buildings`: what the
+## slopes give way to (null: nothing). Main thread.
+static func planner_of(
 	grid: HexGrid,
 	drape: Callable,
 	water: WaterTerrain,
-	runs_in: Callable,
+	roads: RoadRibbonChunks,
+	buildings: BuildingFootprints = null
+) -> RailwayPlanner:
+	if grid == null or not grid.has_rail():
+		return null
+	var near := roads.runs_in if roads != null else Callable()
+	var rises := Callable()
+	if roads != null:
+		rises = func(run: int) -> bool: return not roads.is_river_bridge(run)
+	var made := RailwayPlanner.new(grid, metres_ground(drape), water, near, rises)
+	made.buildings = buildings
+	return null if made.is_empty() else made
+
+
+## False when the map has no railway (`railways` null). With `threads` the lines are placed on a
+## worker from now on (`finish`). `ground`: the terrain material; `colour` as
+## RoadRibbonField.ground_colour. Main thread.
+func setup(
+	railways: RailwayPlanner,
 	ground: ShaderMaterial,
 	colour: Callable,
 	area: Rect2,
 	manager: ChunkManager,
-	shadows := true
+	shadows := true,
+	threads := false
 ) -> bool:
-	if grid == null or not grid.has_rail():
+	if railways == null:
 		return false
-	_planner = RailwayPlanner.new(grid, metres_ground(drape), water, runs_in)
-	if _planner.is_empty():
-		return false
+	_planner = railways
+	if threads:
+		_solving = WorkerJob.start(func() -> bool: return _solved(railways), true, "Railways")
 	RoadStructures.concrete_material()
 	_material = material(_planner.styles, ground)
 	_bank_material = bank_material(ground)
@@ -74,6 +95,28 @@ func setup(
 	_manager = manager
 	_shadows = shadows
 	return true
+
+
+static func _solved(railways: RailwayPlanner) -> bool:
+	railways.solve()
+	return true
+
+
+## Whether the lines are placed (`finish` would not wait).
+func solved() -> bool:
+	return _solving == null or _solving.done()
+
+
+## Takes the worker job of `setup` over. Main thread.
+func finish() -> void:
+	if _solving != null:
+		_solving.result()
+		_solving = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and _solving != null:
+		_solving.discard()
 
 
 ## `drape` (world units) as a ground of metres in and out.

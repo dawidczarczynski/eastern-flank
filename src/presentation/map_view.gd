@@ -170,6 +170,7 @@ var _junction_props: RoadJunctionProps
 var _road_ribbons: RoadRibbonField
 ## The railway chunk layer (TASK-219b), null without rail.
 var _railways: Railways
+var _rail_planner: RailwayPlanner
 ## The real buildings (TASK-195a; null: a map without buildings).
 var _buildings: BuildingField
 ## The bridge sites of the last build (the road furniture keeps clear of the decks; TASK-275h:
@@ -626,9 +627,7 @@ func build(grid: HexGrid) -> void:
 	TerrainGround.set_parcels(_terrain_material(), _parcels, quality)
 	LoadTimeline.done("parcels_apply")
 	LoadTimeline.stage("road_elevation")
-	if _road_ribbons != null:
-		await _join(_road_ribbons.planner().elevation_done)
-		_finish_road_elevation(band)
+	await _finish_earthworks(band)
 	LoadTimeline.done("road_elevation")
 	await _pause()
 	build_stage.emit(&"vegetation")
@@ -905,10 +904,12 @@ func _start_water_job(grid: HexGrid, ring_there := false) -> WorkerJob:
 ## near mesh's lattice over the exact ground on the planning workers.
 func _build_road_ribbons() -> void:
 	_road_ribbons = null
+	_rail_planner = null
 	var field := RoadRibbonField.new()
 	field.name = "RoadRibbons"
 	field.ground_colour = _ground_colour()
 	field.ground_material = _terrain_material()
+	field.rails = _plan_railways
 	var surface := _surface
 	var origin := _lattice.origin
 	var drape := func(points: PackedVector2Array) -> PackedVector3Array:
@@ -945,19 +946,29 @@ func _build_road_ribbons() -> void:
 				_tiles_root.add_child(bridges)
 
 
-## The height profile of the raised roads, solved on a worker since `_build_road_ribbons`
-## (TASK-301): their embankments take the colour of the baked ground and keep the plants off
-## (`band`: the tree band). Before the first plant and road chunk is planned.
-func _finish_road_elevation(band: Rect2) -> void:
-	_road_ribbons.finish_elevation()
-	if _macro != null:
-		for material in _road_ribbons.ground_readers():
-			_macro.follow(material)
-	var earth := _road_ribbons.planner().earthworks()
-	if earth.is_empty():
-		return
-	FeatureRibbonPlanner.set_footprints(_grid, &"roads", earth.footprints(MapScale.metres_per_unit))
-	_vegetation.keep_off(FeatureRibbonPlanner.footprints(_grid), _lattice, band)
+## Waits for the heights of the raised roads and of the railways, solved on workers since
+## `_build_road_ribbons` and `_build_railways` (TASK-301, TASK-306): the roads' embankments take the
+## colour of the baked ground, and the plants keep off all earth (`band`: the tree band). Before the
+## first plant and road chunk is planned.
+func _finish_earthworks(band: Rect2) -> void:
+	if _road_ribbons != null:
+		await _join(_road_ribbons.planner().elevation_done)
+		_road_ribbons.finish_elevation()
+		if _macro != null:
+			for material in _road_ribbons.ground_readers():
+				_macro.follow(material)
+		var earth := _road_ribbons.planner().earthworks()
+		if not earth.is_empty():
+			FeatureRibbonPlanner.set_footprints(
+				_grid, &"roads", earth.footprints(MapScale.metres_per_unit)
+			)
+	if _railways != null:
+		await _join(_railways.solved)
+		_railways.finish()
+		FeatureRibbonPlanner.set_footprints(_grid, &"rail", _railways.planner().footprints())
+	var all := FeatureRibbonPlanner.footprints(_grid)
+	if not (all["lines"] as Array).is_empty():
+		_vegetation.keep_off(all, _lattice, band)
 
 
 ## The earth under the raised roads (null: none on this map).
@@ -967,29 +978,41 @@ func _road_earthworks() -> RoadEarthworks:
 	return _road_ribbons.planner().earthworks()
 
 
-## The railways (TASK-219b): a chunk layer on the ground of the road ribbons; the roads they cross
-## come from the road ribbons' index.
-func _build_railways() -> void:
-	_railways = null
-	if not _grid.has_rail():
-		return
-	var field := Railways.new()
-	field.name = "Railways"
+## The railways' planner over the road index `roads` (null: no real roads), kept in `_rail_planner`;
+## returns what RoadElevation asks for the rails under a road bridge (invalid: no railway). Called
+## by the road ribbons between their index and their heights (TASK-306).
+func _plan_railways(roads: RoadRibbonChunks) -> Callable:
 	# The exact ground at each point: the samples lie metres apart, a lattice drape would ask for
 	# three or four heights each.
 	var surface := _surface
 	var drape := func(points: PackedVector2Array) -> PackedVector3Array:
 		return OverlayGeometry.drape_with(points, surface.ground_height, 0.0)
+	var houses := _buildings.mask().footprints if _buildings != null else null
+	var planner := Railways.planner_of(_grid, drape, _surface.water, roads, houses)
+	_rail_planner = planner
+	if planner == null:
+		return Callable()
+	return func(course: PackedVector2Array) -> Array: return planner.under_course(course)
+
+
+## The railways (TASK-219b): a chunk layer on the ground of the road ribbons; the roads they cross
+## come from the road ribbons' index.
+func _build_railways() -> void:
+	_railways = null
+	if _rail_planner == null:
+		_plan_railways(null)
+	if _rail_planner == null:
+		return
+	var field := Railways.new()
+	field.name = "Railways"
 	if not field.setup(
-		_grid,
-		drape,
-		_surface.water,
-		_road_ribbons.planner().runs_in if _road_ribbons != null else Callable(),
+		_rail_planner,
 		_terrain_material(),
 		_ground_colour(),
 		_lattice.rect(),
 		_chunks,
-		quality.get("shadows", true)
+		quality.get("shadows", true),
+		threads
 	):
 		field.free()
 		return

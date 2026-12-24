@@ -32,6 +32,8 @@ const WING_MIN_M := 0.3
 const FULL := Vector2(10.0, 10.0)
 ## A pier stays this far (metres) beyond a lower road's verge.
 const PIER_ROAD_CLEAR_M := 1.5
+## Half width kept free of piers over a railway (a double track's bed).
+const RAIL_HALF_M := 5.1
 ## Texture tile of the embankment grass, metres.
 const GRASS_TILE_M := 6.0
 const CONCRETE_COLOR := Color("#8c8a83")
@@ -521,7 +523,10 @@ static func pier_spots(
 			var clear := true
 			for c: Dictionary in crossings:
 				var lower: int = c["lower"]
-				var reach := half[lower] + verge[lower] + PIER_ROAD_CLEAR_M + PIER_SIDE_M
+				var below := (
+					RAIL_HALF_M if lower == RoadElevation.RAIL else half[lower] + verge[lower]
+				)
+				var reach := below + PIER_ROAD_CLEAR_M + PIER_SIDE_M
 				if absf(s - float(c["upper_along"])) * maxf(float(c["sin"]), 0.3) < reach:
 					clear = false
 			if not clear:

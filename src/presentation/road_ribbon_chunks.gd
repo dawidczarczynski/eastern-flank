@@ -71,14 +71,18 @@ var _solving: WorkerJob
 ## the raised runs' vertices carry their heights (`raise`). `exact` (as `drape`, optional): the
 ## ground asked for the profile and the embankments, whose points lie metres apart (a lattice drape
 ## asks for up to four heights each). With `threads` they are made on a worker and
-## `finish_elevation` must be called before the first `plan`. Main thread (loads the style rules).
+## `finish_elevation` must be called before the first `plan`. `rails` (TASK-306): Callable(index:
+## RoadRibbonChunks) -> Callable(course), called once the index is made and before that worker
+## starts: the railways the road bridges pass over (RoadElevation.solve). Main thread (loads
+## the style rules).
 func _init(
 	grid: HexGrid,
 	bridge_sites: Array[Dictionary] = [],
 	threads := false,
 	lookup: BridgeSiteLookup = null,
 	drape := Callable(),
-	exact := Callable()
+	exact := Callable(),
+	rails := Callable()
 ) -> void:
 	_roads = grid.roads()
 	_mpu = MapScale.metres_per_unit
@@ -109,7 +113,8 @@ func _init(
 				(_buckets.get_or_add(Vector2i(x, y), []) as Array).append(run)
 	if drape.is_valid():
 		var ground := exact if exact.is_valid() else drape
-		_solving = WorkerJob.start(_solve_elevation.bind(ground), threads, "Road elevation")
+		var over: Callable = rails.call(self) if rails.is_valid() else Callable()
+		_solving = WorkerJob.start(_solve_elevation.bind(ground, over), threads, "Road elevation")
 		if not threads:
 			finish_elevation()
 
@@ -143,7 +148,7 @@ func discard_elevation() -> void:
 
 ## The grade-separated crossings on the ground of `drape` (metres in and out); river bridge runs
 ## (a bridge site covers them) are left to the bridges. As `_solving` gives it. Any thread.
-func _solve_elevation(drape: Callable) -> Array:
+func _solve_elevation(drape: Callable, rails: Callable) -> Array:
 	var started := Time.get_ticks_usec()
 	var mpu := _mpu
 	var ground := func(points: PackedVector2Array) -> PackedFloat32Array:
@@ -157,9 +162,8 @@ func _solve_elevation(drape: Callable) -> Array:
 		for k in draped.size():
 			out[k] = draped[k].y * mpu
 		return out
-	var skip := func(run: int) -> bool: return not _circles_of(run).is_empty()
 	var solved := RoadElevation.solve(
-		_roads, _courses, ground, _info["half"], _info["verge"], runs_in, skip
+		_roads, _courses, ground, _info["half"], _info["verge"], runs_in, is_river_bridge, rails
 	)
 	var spent := (Time.get_ticks_usec() - started) / 1000.0
 	if solved.is_empty():
@@ -167,6 +171,11 @@ func _solve_elevation(drape: Callable) -> Array:
 	started = Time.get_ticks_usec()
 	var earth := RoadEarthworks.of(solved, ground, _info["half"], _info["verge"])
 	return [solved, earth, spent, (Time.get_ticks_usec() - started) / 1000.0]
+
+
+## Whether a bridge site covers `run`: its deck is the river bridge's. Any thread.
+func is_river_bridge(run: int) -> bool:
+	return not _circles_of(run).is_empty()
 
 
 ## The raised roads' profile (TASK-255; null: none).
