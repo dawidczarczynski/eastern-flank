@@ -1,0 +1,17 @@
+# The native library of the game (TASK-298); run it through tools/build_native.sh.
+import os
+
+godot_cpp = ARGUMENTS["godot_cpp"]
+out = ARGUMENTS["out"]
+env = SConscript(os.path.join(godot_cpp, "SConstruct"))
+env.Append(CPPPATH=["src/"])
+objects = [
+    env.SharedObject(
+        target=os.path.join(ARGUMENTS["work"], env["platform"], os.path.basename(str(f)) + ".o"), source=f
+    )
+    for f in Glob("src/*.cpp")
+]
+library = env.SharedLibrary(
+    os.path.join(out, "libef_native.%s.x86_64%s" % (env["platform"], env["SHLIBSUFFIX"])), source=objects
+)
+Default(library)

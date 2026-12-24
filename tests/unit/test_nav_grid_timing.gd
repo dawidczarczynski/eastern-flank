@@ -1,8 +1,8 @@
 extends TestCase
 ## Wall-clock budgets of NavGrid on the Suwalki battle map (TASK-206; listed in
-## tests/timing_tests.txt, so they run alone). Loose bounds, several times the measured times
-## (see the task's Implementation notes): the GDScript search does not reach the task's 5 ms /
-## 20 ms targets at 8 m cells, which stays an open point of TASK-206.
+## tests/timing_tests.txt, so they run alone). With the native library (TASK-298) the targets hold:
+## an area within 20 ms, a path in it within 5 ms. Without it the GDScript search takes ~0.5 s and
+## only loose bounds apply.
 
 static var _map: TacticalMap
 static var _nav: NavGrid
@@ -37,11 +37,11 @@ func test_a_1250_m_reachable_area_and_paths_in_it_stay_within_budget() -> void:
 	var area := _nav.reachable_area(from, budget)
 	var area_ms := (Time.get_ticks_usec() - started) / 1000.0
 	assert_true(area.cells.size() > 20000, "%d cells" % area.cells.size())
-	assert_true(area_ms < 2000.0, "area %.1f ms" % area_ms)
+	assert_true(area_ms < (20.0 if NavGrid.has_native() else 2000.0), "area %.1f ms" % area_ms)
 	# Paths inside the area reuse its search tree.
 	var far := area.cells[area.cells.size() - 1]
 	started = Time.get_ticks_usec()
 	var result := _nav.find_path(from, _nav.cell_centre(far), budget)
 	var path_ms := (Time.get_ticks_usec() - started) / 1000.0
 	assert_false((result["path"] as PackedVector2Array).is_empty(), "the farthest cell")
-	assert_true(path_ms < 50.0, "path %.1f ms" % path_ms)
+	assert_true(path_ms < (5.0 if NavGrid.has_native() else 50.0), "path %.1f ms" % path_ms)

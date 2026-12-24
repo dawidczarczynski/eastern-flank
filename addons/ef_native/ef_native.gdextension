@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "ef_native_init"
+compatibility_minimum = "4.5"
+
+[libraries]
+
+linux.x86_64 = "res://addons/ef_native/bin/libef_native.linux.x86_64.so"
+windows.x86_64 = "res://addons/ef_native/bin/libef_native.windows.x86_64.dll"

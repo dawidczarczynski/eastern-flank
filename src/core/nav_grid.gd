@@ -45,6 +45,10 @@ const _PATH_CACHE_SIZE := 64
 ## Metres around a hex edge within which a cell's hex is decided by TacticalMap.hex_at.
 const _EDGE_EPS := 0.01
 const _INF := NavArea.UNREACHED
+const _NATIVE_CLASS := &"NativeNav"
+
+## The search runs in the native library when it is there (TASK-298); false: always in GDScript.
+static var use_native := true
 
 ## Side of one cell in metres.
 var cell_size_m := 8.0
@@ -67,6 +71,8 @@ var _crossing := 0
 var _min_cost := 1
 ## Index offsets of the 8 neighbours: E, W, S, N, SE, SW, NE, NW.
 var _offsets := PackedInt32Array()
+## NativeNav holding this grid, or null without the library (addons/ef_native).
+var _native: RefCounted
 var _areas := {}
 var _area_keys: Array = []
 var _paths := {}
@@ -90,7 +96,22 @@ static func build(map: TacticalMap, settings: NavigationSettings = null) -> NavG
 	var w := nav.width
 	nav._offsets = PackedInt32Array([1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1])
 	nav._build_cells()
+	nav._native = nav._make_native()
 	return nav
+
+
+## Whether the native library is loaded.
+static func has_native() -> bool:
+	return ClassDB.class_exists(_NATIVE_CLASS)
+
+
+func _make_native() -> RefCounted:
+	if not has_native():
+		return null
+	var native: RefCounted = ClassDB.instantiate(_NATIVE_CLASS)
+	var steps := PackedInt32Array([_straight, _diagonal, _crossing, _min_cost])
+	native.call(&"setup", Vector2i(width, height), cell_size_m, origin_m, steps, _cost, _river)
+	return native
 
 
 ## Cost units of `metres` of ground of terrain cost `terrain_cost` (a budget).
@@ -166,36 +187,60 @@ func reachable_area(from: Vector2, budget: int, obstacles := PackedVector3Array(
 	area.origin_m = origin_m
 	area.obstacles = obstacles
 	if is_open(s) and budget >= 0:
-		var search := _search(s, mini(budget, _INF - 1), _query_costs(s, obstacles))
-		var dist: PackedInt32Array = search["dist"]
-		var order: PackedInt32Array = search["order"]
-		area.cells = order
-		var costs := PackedInt32Array()
-		costs.resize(order.size())
-		for k in order.size():
-			costs[k] = dist[order[k]]
-		area.costs = costs
-		area.boundary = _outline(dist, order)
-		# Keep only the rows / columns the budget can reach (a step moves at most one cell and
-		# costs at least a straight step of the cheapest cell).
-		@warning_ignore("integer_division")
-		var r := mini(budget / (_straight * _min_cost) + 1, maxi(width, height))
-		@warning_ignore("integer_division")
-		var sy := s / width
-		var sx := s - sy * width
-		var x0 := maxi(0, sx - r)
-		var y0 := maxi(0, sy - r)
-		var x1 := mini(width - 1, sx + r)
-		var y1 := mini(height - 1, sy + r)
-		area.rect = Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
-		var parent: PackedInt32Array = search["parent"]
-		for y in range(y0, y1 + 1):
-			var a := y * width + x0
-			var b := y * width + x1 + 1
-			area.dist.append_array(dist.slice(a, b))
-			area.parent.append_array(parent.slice(a, b))
+		var found: Dictionary
+		var b := mini(budget, _INF - 1)
+		if use_native and _native != null:
+			found = _native.call(&"search_area", s, b, obstacles)
+		else:
+			found = _search_area(s, b, obstacles)
+		area.cells = found["cells"]
+		area.costs = found["costs"]
+		area.boundary.assign(found["boundary"])
+		area.rect = found["rect"]
+		area.dist = found["dist"]
+		area.parent = found["parent"]
 	_remember(_areas, _area_keys, _AREA_CACHE_SIZE, key, area)
 	return area
+
+
+## The search of reachable_area in GDScript: {"cells", "costs", "boundary", "rect", "dist",
+## "parent"} as in NavArea. NativeNav.search_area (native/src/native_nav.cpp) returns exactly the
+## same and is checked against this one; change both together.
+func _search_area(s: int, budget: int, obstacles: PackedVector3Array) -> Dictionary:
+	var search := _search(s, budget, _query_costs(s, obstacles))
+	var dist: PackedInt32Array = search["dist"]
+	var order: PackedInt32Array = search["order"]
+	var parent: PackedInt32Array = search["parent"]
+	var costs := PackedInt32Array()
+	costs.resize(order.size())
+	for k in order.size():
+		costs[k] = dist[order[k]]
+	# Keep only the rows / columns the budget can reach (a step moves at most one cell and
+	# costs at least a straight step of the cheapest cell).
+	@warning_ignore("integer_division")
+	var r := mini(budget / (_straight * _min_cost) + 1, maxi(width, height))
+	@warning_ignore("integer_division")
+	var sy := s / width
+	var sx := s - sy * width
+	var x0 := maxi(0, sx - r)
+	var y0 := maxi(0, sy - r)
+	var x1 := mini(width - 1, sx + r)
+	var y1 := mini(height - 1, sy + r)
+	var block_dist := PackedInt32Array()
+	var block_parent := PackedInt32Array()
+	for y in range(y0, y1 + 1):
+		var a := y * width + x0
+		var b := y * width + x1 + 1
+		block_dist.append_array(dist.slice(a, b))
+		block_parent.append_array(parent.slice(a, b))
+	return {
+		"cells": order,
+		"costs": costs,
+		"boundary": _outline(dist, order),
+		"rect": Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1),
+		"dist": block_dist,
+		"parent": block_parent,
+	}
 
 
 ## Path and cost to `to` from the search tree of the reachable area (so both always agree).
@@ -223,7 +268,11 @@ func _find_path(
 		g.append(area.cost_of_cell(c))
 	points[0] = from
 	points[points.size() - 1] = to
-	var path := _smooth(points, g, _query_costs(s, obstacles), obstacles)
+	var path: PackedVector2Array
+	if use_native and _native != null:
+		path = _native.call(&"smooth", points, g, s, obstacles)
+	else:
+		path = _smooth(points, g, _query_costs(s, obstacles), obstacles)
 	return {"path": path, "cost": g[g.size() - 1]}
 
 
