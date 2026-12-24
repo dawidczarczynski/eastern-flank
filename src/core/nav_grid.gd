@@ -204,8 +204,8 @@ func reachable_area(from: Vector2, budget: int, obstacles := PackedVector3Array(
 
 
 ## The search of reachable_area in GDScript: {"cells", "costs", "boundary", "rect", "dist",
-## "parent"} as in NavArea. The reference of NativeNav.search_area (native/src/native_nav.cpp), which returns
-## exactly the same; change both together.
+## "parent"} as in NavArea. NativeNav.search_area (native/src/native_nav.cpp) returns exactly the
+## same and is checked against this one; change both together.
 func _search_area(s: int, budget: int, obstacles: PackedVector3Array) -> Dictionary:
 	var search := _search(s, budget, _query_costs(s, obstacles))
 	var dist: PackedInt32Array = search["dist"]
@@ -268,7 +268,11 @@ func _find_path(
 		g.append(area.cost_of_cell(c))
 	points[0] = from
 	points[points.size() - 1] = to
-	var path := _smooth(points, g, _query_costs(s, obstacles), obstacles)
+	var path: PackedVector2Array
+	if use_native and _native != null:
+		path = _native.call(&"smooth", points, g, s, obstacles)
+	else:
+		path = _smooth(points, g, _query_costs(s, obstacles), obstacles)
 	return {"path": path, "cost": g[g.size() - 1]}
 
 

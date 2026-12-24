@@ -15,6 +15,7 @@ using namespace godot;
 namespace {
 
 constexpr int32_t UNREACHED = 1 << 30;
+constexpr double COST_PER_M = 100.0; // NavGrid.COST_PER_M
 
 struct Entry {
 	int32_t key;
@@ -35,6 +36,24 @@ int right_of(int dir, int cw) {
 	return 1;
 }
 
+// Geometry2D.get_closest_point_to_segment of the engine.
+Vector2 closest_on_segment(const Vector2 &p_point, const Vector2 &p_a, const Vector2 &p_b) {
+	const Vector2 p = p_point - p_a;
+	const Vector2 n = p_b - p_a;
+	const real_t l2 = n.length_squared();
+	if (l2 < real_t(1e-20)) {
+		return p_a;
+	}
+	const real_t d = n.dot(p) / l2;
+	if (d <= 0.0) {
+		return p_a;
+	}
+	if (d >= 1.0) {
+		return p_b;
+	}
+	return p_a + n * d;
+}
+
 PackedInt32Array packed(const std::vector<int32_t> &p_from) {
 	PackedInt32Array out;
 	out.resize(p_from.size());
@@ -51,6 +70,8 @@ void NativeNav::_bind_methods() {
 			&NativeNav::setup);
 	ClassDB::bind_method(
 			D_METHOD("search_area", "start", "budget", "obstacles"), &NativeNav::search_area);
+	ClassDB::bind_method(
+			D_METHOD("smooth", "points", "g", "start", "obstacles"), &NativeNav::smooth);
 }
 
 void NativeNav::setup(const Vector2i &p_size, double p_cell_size, const Vector2 &p_origin,
@@ -70,6 +91,51 @@ void NativeNav::setup(const Vector2i &p_size, double p_cell_size, const Vector2 
 	river = p_river;
 }
 
+NativeNav::Block NativeNav::block_of(int p_x0, int p_y0, int p_x1, int p_y1, int p_start,
+		const PackedVector3Array &p_obstacles) const {
+	Block made;
+	made.x0 = p_x0;
+	made.y0 = p_y0;
+	made.w = p_x1 - p_x0 + 1;
+	made.h = p_y1 - p_y0 + 1;
+	made.cost.resize(size_t(made.w) * made.h);
+	made.wet.resize(made.cost.size());
+	const int32_t *cost_from = cost.ptr();
+	const uint8_t *river_from = river.ptr();
+	for (int y = 0; y < made.h; y++) {
+		const size_t to = size_t(y) * made.w;
+		const size_t from = size_t(p_y0 + y) * width + p_x0;
+		memcpy(&made.cost[to], cost_from + from, made.w * sizeof(int32_t));
+		memcpy(&made.wet[to], river_from + from, made.w);
+	}
+	// Cells overlapping a circle are closed, the start stays open.
+	const Vector2 side(cell_size, cell_size);
+	for (int64_t k = 0; k < p_obstacles.size(); k++) {
+		const Vector3 circle = p_obstacles[k];
+		const Vector2 c(circle.x, circle.y);
+		const double r = circle.z;
+		const int x0 = MAX(p_x0, int(std::floor((double(c.x) - r - origin.x) / cell_size)));
+		const int x1 = MIN(p_x1, int(std::floor((double(c.x) + r - origin.x) / cell_size)));
+		const int y0 = MAX(p_y0, int(std::floor((double(c.y) - r - origin.y) / cell_size)));
+		const int y1 = MIN(p_y1, int(std::floor((double(c.y) + r - origin.y) / cell_size)));
+		for (int y = y0; y <= y1; y++) {
+			for (int x = x0; x <= x1; x++) {
+				const Vector2 lo = origin + Vector2(x, y) * real_t(cell_size);
+				const Vector2 nearest = c.clamp(lo, lo + side);
+				if (double(nearest.distance_to(c)) < r) {
+					made.cost[size_t(y - p_y0) * made.w + (x - p_x0)] = 0;
+				}
+			}
+		}
+	}
+	const int sx = p_start % width - p_x0;
+	const int sy = p_start / width - p_y0;
+	if (sx >= 0 && sy >= 0 && sx < made.w && sy < made.h) {
+		made.cost[size_t(sy) * made.w + sx] = cost_from[p_start];
+	}
+	return made;
+}
+
 Dictionary NativeNav::search_area(
 		int p_start, int p_budget, const PackedVector3Array &p_obstacles) const {
 	Dictionary result;
@@ -87,36 +153,10 @@ Dictionary NativeNav::search_area(
 	const size_t n = size_t(bw) * bh;
 	ERR_FAIL_COND_V(sx == 0 || sy == 0 || sx == width - 1 || sy == height - 1, result);
 
-	std::vector<int32_t> q(n);
-	std::vector<uint8_t> wet(n);
-	const int32_t *cost_from = cost.ptr();
-	const uint8_t *river_from = river.ptr();
-	for (int y = 0; y < bh; y++) {
-		memcpy(&q[size_t(y) * bw], cost_from + size_t(y0 + y) * width + x0, bw * sizeof(int32_t));
-		memcpy(&wet[size_t(y) * bw], river_from + size_t(y0 + y) * width + x0, bw);
-	}
+	const Block block = block_of(x0, y0, x0 + bw - 1, y0 + bh - 1, p_start, p_obstacles);
+	const std::vector<int32_t> &q = block.cost;
+	const std::vector<uint8_t> &wet = block.wet;
 	const int start = (sy - y0) * bw + (sx - x0);
-	// NavGrid._query_costs: cells overlapping a circle are closed, the start stays open.
-	for (int64_t k = 0; k < p_obstacles.size(); k++) {
-		const Vector3 circle = p_obstacles[k];
-		const Vector2 c(circle.x, circle.y);
-		const double cr = circle.z;
-		const int cx0 = MAX(x0, int(std::floor((double(c.x) - cr - origin.x) / cell_size)));
-		const int cx1 = MIN(x0 + bw - 1, int(std::floor((double(c.x) + cr - origin.x) / cell_size)));
-		const int cy0 = MAX(y0, int(std::floor((double(c.y) - cr - origin.y) / cell_size)));
-		const int cy1 = MIN(y0 + bh - 1, int(std::floor((double(c.y) + cr - origin.y) / cell_size)));
-		const Vector2 side(cell_size, cell_size);
-		for (int y = cy0; y <= cy1; y++) {
-			for (int x = cx0; x <= cx1; x++) {
-				const Vector2 lo = origin + Vector2(x, y) * real_t(cell_size);
-				const Vector2 nearest = c.clamp(lo, lo + side);
-				if (double(nearest.distance_to(c)) < cr) {
-					q[size_t(y - y0) * bw + (x - x0)] = 0;
-				}
-			}
-		}
-	}
-	q[start] = cost_from[p_start];
 
 	// NavGrid._search: Dijkstra with the same binary heap, so equal costs settle in the same order.
 	std::vector<int32_t> dist(n, UNREACHED);
@@ -290,4 +330,142 @@ Dictionary NativeNav::search_area(
 	result["parent"] = packed(parent);
 	result["boundary"] = loops;
 	return result;
+}
+
+// NavGrid._segment_cost, operation by operation (GDScript floats are doubles, Vector2 is single).
+int64_t NativeNav::segment_cost(const Vector2 &p_a, const Vector2 &p_b, const Block &p_q) const {
+	const Vector2 ua = (p_a - origin) / real_t(cell_size);
+	const Vector2 ub = (p_b - origin) / real_t(cell_size);
+	int x = int(std::floor(double(ua.x)));
+	int y = int(std::floor(double(ua.y)));
+	const int ex = int(std::floor(double(ub.x)));
+	const int ey = int(std::floor(double(ub.y)));
+	const double dx = double(ub.x) - double(ua.x);
+	const double dy = double(ub.y) - double(ua.y);
+	const double length = p_a.distance_to(p_b);
+	const int sx = dx > 0.0 ? 1 : -1;
+	const int sy = dy > 0.0 ? 1 : -1;
+	double t_max_x = INFINITY;
+	double t_max_y = INFINITY;
+	double t_dx = INFINITY;
+	double t_dy = INFINITY;
+	if (dx != 0.0) {
+		t_dx = std::fabs(1.0 / dx);
+		t_max_x = (double(x + (sx > 0 ? 1 : 0)) - double(ua.x)) / dx;
+	}
+	if (dy != 0.0) {
+		t_dy = std::fabs(1.0 / dy);
+		t_max_y = (double(y + (sy > 0 ? 1 : 0)) - double(ua.y)) / dy;
+	}
+	double t = 0.0;
+	int guard = std::abs(ex - x) + std::abs(ey - y) + 2;
+	double metres = 0.0;
+	int64_t crossings = 0;
+	int prev_river = -1;
+	while (true) {
+		if (x <= 0 || y <= 0 || x >= width - 1 || y >= height - 1) {
+			return -1; // The outer ring is closed.
+		}
+		const int lx = x - p_q.x0;
+		const int ly = y - p_q.y0;
+		ERR_FAIL_COND_V(lx < 1 || ly < 1 || lx >= p_q.w - 1 || ly >= p_q.h - 1, -1);
+		const size_t c = size_t(ly) * p_q.w + lx;
+		const double t_next = std::fmin(std::fmin(t_max_x, t_max_y), 1.0);
+		if (t_next > t) {
+			const int32_t cell = p_q.cost[c];
+			if (cell == 0) {
+				return -1;
+			}
+			metres += (t_next - t) * length * cell;
+			const int r = p_q.wet[c];
+			if (r == 1 && prev_river == 0) {
+				crossings++;
+			}
+			prev_river = r;
+		}
+		if (t_next >= 1.0 || (x == ex && y == ey) || guard <= 0) {
+			break;
+		}
+		guard--;
+		t = t_next;
+		if (std::fabs(t_max_x - t_max_y) <= 1e-9) {
+			// Exactly through a corner: both side cells must be open.
+			if (p_q.cost[c + sx] == 0 || p_q.cost[c + sy * p_q.w] == 0) {
+				return -1;
+			}
+			x += sx;
+			y += sy;
+			t_max_x += t_dx;
+			t_max_y += t_dy;
+			guard--;
+		} else if (t_max_x < t_max_y) {
+			x += sx;
+			t_max_x += t_dx;
+		} else {
+			y += sy;
+			t_max_y += t_dy;
+		}
+	}
+	return int64_t(std::round(metres * COST_PER_M)) + crossings * crossing;
+}
+
+PackedVector2Array NativeNav::smooth(const PackedVector2Array &p_points,
+		const PackedInt32Array &p_g, int p_start, const PackedVector3Array &p_obstacles) const {
+	PackedVector2Array out;
+	const int last = int(p_points.size()) - 1;
+	ERR_FAIL_COND_V(last < 0 || p_g.size() != p_points.size(), out);
+	const Vector2 *points = p_points.ptr();
+	const int32_t *g = p_g.ptr();
+	// Every shortcut stays in the box of the points; two cells around it for the corner checks.
+	Vector2 low = points[0];
+	Vector2 high = points[0];
+	for (int k = 1; k <= last; k++) {
+		low = low.min(points[k]);
+		high = high.max(points[k]);
+	}
+	const Block q = block_of(MAX(0, int(std::floor((double(low.x) - origin.x) / cell_size)) - 2),
+			MAX(0, int(std::floor((double(low.y) - origin.y) / cell_size)) - 2),
+			MIN(width - 1, int(std::floor((double(high.x) - origin.x) / cell_size)) + 2),
+			MIN(height - 1, int(std::floor((double(high.y) - origin.y) / cell_size)) + 2), p_start,
+			p_obstacles);
+	auto shortcut_ok = [&](int i, int j) {
+		for (int64_t k = 0; k < p_obstacles.size(); k++) {
+			const Vector3 circle = p_obstacles[k];
+			const Vector2 c(circle.x, circle.y);
+			if (double(closest_on_segment(c, points[i], points[j]).distance_to(c)) < double(circle.z)) {
+				return false;
+			}
+		}
+		const int64_t cost_of = segment_cost(points[i], points[j], q);
+		return cost_of >= 0 && cost_of <= g[j] - g[i];
+	};
+	out.append(points[0]);
+	int i = 0;
+	while (i < last) {
+		int lo = i + 1;
+		int hi = lo + 1;
+		int step = 1;
+		while (lo < last) {
+			const int cand = MIN(lo + step, last);
+			if (shortcut_ok(i, cand)) {
+				lo = cand;
+				hi = lo + 1;
+				step *= 2;
+			} else {
+				hi = cand;
+				break;
+			}
+		}
+		while (hi - lo > 1) {
+			const int mid = (lo + hi) / 2;
+			if (shortcut_ok(i, mid)) {
+				lo = mid;
+			} else {
+				hi = mid;
+			}
+		}
+		out.append(points[lo]);
+		i = lo;
+	}
+	return out;
 }

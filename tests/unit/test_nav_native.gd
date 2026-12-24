@@ -23,6 +23,8 @@ func _compare(nav: NavGrid, start: int, budget: int, obstacles: PackedVector3Arr
 
 func test_the_library_is_loaded() -> void:
 	# On a platform without a built library the game runs on the GDScript search.
+	if OS.get_name() not in ["Linux", "Windows"]:
+		return
 	assert_true(NavGrid.has_native(), "run tools/build_native.sh, then godot --import")
 
 
@@ -46,6 +48,33 @@ func test_random_queries_agree_on_random_maps() -> void:
 				obstacles.append(Vector3(at.x, at.y, rng.randf_range(3.0, 40.0)))
 			reached += _compare(nav, start, rng.randi_range(0, 60000), obstacles)
 	assert_true(reached > 2000, "%d cells" % reached)
+
+
+func test_random_paths_agree() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2980
+	var found := 0
+	var bent := 0
+	for map_seed in 3:
+		var map := TacticalMap.from_grid(Fixtures.mixed_map(map_seed + 5, 6, 5))
+		var navs: Array[NavGrid] = [NavGrid.build(map), NavGrid.build(map)]
+		for k in 25:
+			var from := (
+				map.bounds_m.position + map.bounds_m.size * Vector2(rng.randf(), rng.randf())
+			)
+			var to := map.bounds_m.position + map.bounds_m.size * Vector2(rng.randf(), rng.randf())
+			var obstacles := PackedVector3Array()
+			for i in k % 5:
+				var at := from.lerp(to, rng.randf())
+				obstacles.append(Vector3(at.x, at.y, rng.randf_range(3.0, 40.0)))
+			var results: Array[Dictionary] = []
+			for native: bool in [true, false]:
+				NavGrid.use_native = native
+				results.append(navs[int(native)].find_path(from, to, 400000, obstacles))
+			assert_eq(results[0], results[1], "%s to %s" % [from, to])
+			found += int(results[1]["cost"] > 0)
+			bent += int((results[1]["path"] as PackedVector2Array).size() > 2)
+	assert_true(found > 20 and bent > 10, "%d paths, %d with a corner" % [found, bent])
 
 
 func test_both_searches_give_the_same_area_and_path() -> void:

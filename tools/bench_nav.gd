@@ -39,6 +39,27 @@ func _initialize() -> void:
 						print("BENCH DIFFERENT %s at %s" % [key, hex])
 				if Array(found["boundary"]) != Array(script["boundary"]):
 					print("BENCH DIFFERENT boundary at %s" % hex)
+			var goal: int = (script["cells"] as PackedInt32Array)[-1]
+			for native: bool in [true, false]:
+				if native and not NavGrid.has_native():
+					continue
+				NavGrid.use_native = native
+				var fresh := NavGrid.build(map)
+				var a := nav.cell_centre(start)
+				var b := nav.cell_centre(goal)
+				from = Time.get_ticks_usec()
+				var path := fresh.find_path(a, b, budget)
+				var first := (Time.get_ticks_usec() - from) / 1000.0
+				from = Time.get_ticks_usec()
+				# The area is cached now, the path to a neighbour is not.
+				fresh.find_path(a, b + Vector2(0.5, 0.5), budget)
+				var second := (Time.get_ticks_usec() - from) / 1000.0
+				print(
+					(
+						"BENCH   path %s native %s: %d points, cold %.1f ms, in the area %.1f ms"
+						% [hex, native, (path["path"] as PackedVector2Array).size(), first, second]
+					)
+				)
 		print("BENCH %d m: cells %s" % [metres, cells])
 		print("BENCH   native   %s" % _line(native_ms))
 		print("BENCH   GDScript %s" % _line(script_ms))
