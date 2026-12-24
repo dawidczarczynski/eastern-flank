@@ -333,6 +333,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RailwayFurniturePlanner` – What stands along the railways (TASK-219c) by the numbers of RailwayFurnitureRules: caten… (`railway_furniture_planner.gd`)
 - `RailwayMesh` – The triangles of the railways in a rectangle (TASK-219b) from the placed tracks of a (`railway_mesh.gd`)
 - `RailwayPlanner` – The railways of a map as drawable geometry (TASK-219b), pure and in metres until the arra… (`railway_planner.gd`)
+- `RailwaySharedEarth` – Neighbouring real tracks in one cutting or on one embankment (TASK-309): where two beds s… (`railway_shared_earth.gd`)
 - `Railways` – Draws the railways (TASK-219b) as a ChunkLayer "railways" next to the road ribbons: per c… (`railways.gd`)
 - `RangeOverlayMesh` – Geometry of the range overlay (TASK-131b), kept out of MapView: each builder returns (`range_overlay_mesh.gd`)
 - `RangeOverlayModel` – Pure model of the range overlay of a selected unit (TASK-131b): which hexes it can fire a… (`range_overlay_model.gd`)

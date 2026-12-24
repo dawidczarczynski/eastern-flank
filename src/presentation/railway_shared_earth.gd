@@ -22,11 +22,13 @@ const FARTHEST_M := 40.0
 
 
 ## Fills `Track.meet` of the exact tracks of `planner`; `placed`: Vector2i cell of RailLines.STEP_M
-## -> Array[Vector2i(track, sample)].
-static func share(planner: RailwayPlanner, placed: Dictionary) -> void:
+## -> Array[Vector2i(track, sample)]; `merged`: [track, sample, trunk, its sample] where a
+## branch lies in the bed of its trunk.
+static func share(planner: RailwayPlanner, placed: Dictionary, merged: Array) -> void:
 	var at := PackedVector2Array()
 	var found := []  # [track, slot in `meet`, metres to the middle, height there, share of terrain]
-	_take_sides_of_trunks(planner, placed)
+	for pair: Array in merged:
+		_take_sides(pair[0], pair[1], pair[2], pair[3])
 	for t in planner.tracks.size():
 		var track := planner.tracks[t]
 		if not track.line.exact:
@@ -64,31 +66,10 @@ static func share(planner: RailwayPlanner, placed: Dictionary) -> void:
 
 ## A branch that still lies in the bed of the track it leaves has no slope on a side where that one
 ## has a neighbour: it would stand on the neighbour.
-static func _take_sides_of_trunks(planner: RailwayPlanner, placed: Dictionary) -> void:
-	for t in planner.tracks.size():
-		var track := planner.tracks[t]
-		if not track.line.exact:
-			continue
-		for k in track.points.size():
-			var p := track.points[k]
-			var cell := Vector2i((p / RailLines.STEP_M).floor())
-			for x in range(cell.x - 1, cell.x + 2):
-				for y in range(cell.y - 1, cell.y + 2):
-					for entry: Vector2i in placed.get(Vector2i(x, y), []):
-						if entry.x < t:
-							_take_sides(track, k, planner.tracks[entry.x], entry.y)
-
-
 static func _take_sides(
 	track: RailwayPlanner.Track, k: int, trunk: RailwayPlanner.Track, j: int
 ) -> void:
-	var from := track.points[k] - trunk.points[j]
-	var across := trunk.normals[j]
-	if absf(from.dot(across)) >= RailwayPlanner.MERGED_M:
-		return
-	if absf(from.cross(across)) > RailwayPlanner.ALONGSIDE_M:
-		return
-	var same := across.dot(track.normals[k])
+	var same := trunk.normals[j].dot(track.normals[k])
 	if absf(same) < PARALLEL:
 		return
 	for side in 2:
@@ -111,27 +92,40 @@ static func _neighbour(
 	var slope := planner.styles.slope
 	var most := minf(track.half[k] * 2.0 + PART_SHARE * 3.0 * absf(over) * slope + 2.0, FARTHEST_M)
 	var out := normal * (2.0 * side - 1.0)
-	var box := Rect2(p, Vector2.ZERO).expand(p + out * most).grow(RailwayPlanner.ALONGSIDE_M)
-	var low := Vector2i((box.position / RailLines.STEP_M).floor())
-	var high := Vector2i((box.end / RailLines.STEP_M).floor())
 	var nearest := most
 	var best := Vector2i(-1, -1)
-	for x in range(low.x, high.x + 1):
-		for y in range(low.y, high.y + 1):
-			for entry: Vector2i in placed.get(Vector2i(x, y), []):
-				if entry.x == t:
+	# Outwards step by step, no farther than the first one found; `near` reaches the corners of the
+	# strip halfway to the next step.
+	var near := Vector2(RailwayPlanner.ALONGSIDE_M, RailLines.STEP_M * 0.5).length()
+	near /= RailLines.STEP_M
+	var steps := ceili(most / RailLines.STEP_M) + 1
+	var from_cell := p / RailLines.STEP_M
+	for step in steps:
+		if (step - 1) * RailLines.STEP_M > nearest:
+			break
+		var at := from_cell + out * minf(step, most / RailLines.STEP_M)
+		var high := Vector2i((at + Vector2(near, near)).floor())
+		var low := Vector2i((at - Vector2(near, near)).floor())
+		for x in range(low.x, high.x + 1):
+			for y in range(low.y, high.y + 1):
+				var cell := Vector2i(x, y)
+				if not placed.has(cell):
 					continue
-				var other := planner.tracks[entry.x]
-				var from := p - other.points[entry.y]
-				var across := other.normals[entry.y]
-				if from.dot(out) > 0.0 or absf(across.dot(normal)) < PARALLEL:
-					continue
-				if absf(from.cross(across)) > RailwayPlanner.ALONGSIDE_M:
-					continue
-				var d := absf(from.dot(across))
-				if d < nearest:
-					nearest = d
-					best = entry
+				var entries: Array = placed[cell]
+				for entry: Vector2i in entries:
+					if entry.x == t:
+						continue
+					var other := planner.tracks[entry.x]
+					var from := p - other.points[entry.y]
+					if from.dot(out) > 0.0:
+						continue
+					var across := other.normals[entry.y]
+					var d := absf(from.dot(across))
+					if d >= nearest or absf(from.cross(across)) > RailwayPlanner.ALONGSIDE_M:
+						continue
+					if absf(across.dot(normal)) >= PARALLEL:
+						nearest = d
+						best = entry
 	if best.x < 0 or nearest < RailwayPlanner.MERGED_M:
 		return []
 	var other := planner.tracks[best.x]
