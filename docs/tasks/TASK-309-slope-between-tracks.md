@@ -1,6 +1,6 @@
 # TASK-309: No stray slope between neighbouring railway tracks
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation (`RailwayPlanner`, `RailwayMesh`)
 - **Depends on**: TASK-305
 - **Sections**: TASK-305 Implementation notes; ARCHITECTURE "Railways"

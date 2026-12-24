@@ -22,6 +22,8 @@ const LIFT_M := 0.03
 ## Smaller steps between the bed's edge and the terrain get no slope.
 const STEP_MIN_M := 0.1
 const NO_CUT := 1.0e4
+## The floors of two tracks in one cutting overlap by twice this, so no seam shows between them.
+const SHARED_LAP_M := 0.2
 ## UV of a bank vertex without a foot to fade.
 const FULL := Vector2(100.0, 100.0)
 ## Share of the land's hue in the colour of slopes.
@@ -67,6 +69,10 @@ class Sections:
 	var over := PackedFloat32Array()
 	## Whether another bed adjoins there: no slope, no edge of the cutting.
 	var beside := PackedByteArray()
+	## Whether the earth goes on to the next track there: `toe` is the middle between the beds.
+	var shared := PackedByteArray()
+	## Depth of `toe` under the terrain (0 but on a shared side in a cutting).
+	var sunk := PackedFloat32Array()
 
 
 static func build(
@@ -219,6 +225,15 @@ static func _sections(
 		made.beside.append((track.beside[k] >> (i & 1)) & 1)
 		made.reach[i] = track.half[k]
 		made.toe[i] = Vector3(made.edge[i].x, made.ground[i], made.edge[i].y)
+		made.sunk.append(0.0)
+		made.shared.append(int(made.beside[i] == 0 and track.meets(k, i & 1)))
+		if made.shared[i] == 1:
+			var meet := track.meet[2 * k + (i & 1)]
+			var at := made.edge[i] + _outwards(track, k, i) * (meet.x + SHARED_LAP_M)
+			made.reach[i] += meet.x + SHARED_LAP_M
+			made.toe[i] = Vector3(at.x, meet.y, at.y)
+			made.sunk[i] = maxf(meet.z - meet.y, 0.0)
+			continue
 		if absf(over) > STEP_MIN_M and made.beside[i] == 0:
 			sides.append(i)
 			guesses.append(made.edge[i] + _outwards(track, k, i) * absf(over) * slope)
@@ -302,11 +317,16 @@ static func _bed_section(
 
 ## Whether a cutting's slope rises from side `i` of a section.
 static func _has_slope(sections: Sections, i: int) -> bool:
-	return sections.over[i] < -STEP_MIN_M and sections.beside[i] == 0
+	return sections.over[i] < -STEP_MIN_M and sections.beside[i] == 0 and sections.shared[i] == 0
 
 
 static func _has_bank(sections: Sections, i: int) -> bool:
 	return sections.over[i] > STEP_MIN_M and sections.beside[i] == 0
+
+
+## Whether side `i` of a section is a cutting whose floor goes on to the next track.
+static func _has_floor(sections: Sections, i: int) -> bool:
+	return sections.over[i] < -STEP_MIN_M and sections.shared[i] == 1
 
 
 ## The slope of a cutting on each side: from the bed's edge up to the terrain.
@@ -314,8 +334,9 @@ static func _cut(out: Out, track: RailwayPlanner.Track, sections: Sections, k: i
 	for side in 2:
 		var a := sections.slot[k - 1] + side
 		var b := sections.slot[k] + side
-		if not _has_slope(sections, a) and not _has_slope(sections, b):
-			continue
+		if not (_has_slope(sections, a) or _has_slope(sections, b)):
+			if not (_has_floor(sections, a) or _has_floor(sections, b)):
+				continue
 		var sign := 2.0 * side - 1.0
 		var start := out.vertices.size()
 		for j: int in [k - 1, k]:
@@ -329,22 +350,30 @@ static func _cut(out: Out, track: RailwayPlanner.Track, sections: Sections, k: i
 			_vertex(
 				out, track, j, foot, track.height[j], half * sign, Vector4(below, left, right, code)
 			)
-			# A side that is no cutting here ends the slope at the bed's edge.
-			var cut := _has_slope(sections, i + side)
+			# A side that is no cutting here ends the slope at the bed's edge; beside another bed
+			# it stays down there, or its end would stand between the two like a wall.
+			var cut := _has_slope(sections, i + side) or _has_floor(sections, i + side)
+			var down := sections.beside[i + side] == 1
 			var toe := sections.toe[i + side]
 			_vertex(
 				out,
 				track,
 				j,
 				Vector2(toe.x, toe.z) if cut else foot,
-				toe.y if cut else track.height[j] + below,
+				toe.y if cut else track.height[j] + (0.0 if down else below),
 				(sections.reach[i + side] if cut else half) * sign,
-				Vector4(0.0, left, right, code)
+				Vector4(
+					sections.sunk[i + side] if cut else (below if down else 0.0), left, right, code
+				)
 			)
 		for i in 4:
 			out.tinted.append(start + i)
 		var inwards := -track.normals[k] * sign
-		_faces(out, start, Vector3(inwards.x, 1.5, inwards.y).normalized())
+		var up := Vector3(inwards.x, 1.5, inwards.y).normalized()
+		if sections.shared[a] == 1 or sections.shared[b] == 1:
+			var v := out.vertices
+			up = _lie_of(v[start], v[start + 3], v[start + 1], v[start + 2], up)
+		_faces(out, start, up)
 
 
 ## The embankment: its top under the ribbon and the slopes down to the terrain.
@@ -363,17 +392,21 @@ static func _bank(out: Out, track: RailwayPlanner.Track, sections: Sections, k: 
 		var toe_a := sections.toe[a] if _has_bank(sections, a) else top_a
 		var toe_b := sections.toe[b] if _has_bank(sections, b) else top_b
 		var outwards := track.normals[k] * (2.0 * side - 1.0)
+		var up := Vector3(outwards.x, 1.5, outwards.y).normalized()
+		if sections.shared[a] == 1 or sections.shared[b] == 1:
+			up = _lie_of(top_a, toe_b, toe_a, top_b, up)
 		var long_a := top_a.distance_to(toe_a)
 		var long_b := top_b.distance_to(toe_b)
 		_earth_quad(
 			out,
 			[top_a / out.mpu, top_b / out.mpu, toe_b / out.mpu, toe_a / out.mpu],
-			Vector3(outwards.x, 1.5, outwards.y).normalized(),
+			up,
 			[
-				Vector2(long_a, long_a),
-				Vector2(long_b, long_b),
-				Vector2(0.0, long_b),
-				Vector2(0.0, long_a),
+				# No foot to fade where the earth goes on to the next track.
+				FULL if sections.shared[a] == 1 else Vector2(long_a, long_a),
+				FULL if sections.shared[b] == 1 else Vector2(long_b, long_b),
+				FULL if sections.shared[b] == 1 else Vector2(0.0, long_b),
+				FULL if sections.shared[a] == 1 else Vector2(0.0, long_a),
 			]
 		)
 	if used:
@@ -592,6 +625,14 @@ static func _vertex(
 	var b := mini(k + 1, track.along.size() - 1)
 	var rise := (track.ground[b] - track.ground[a]) / maxf(track.along[b] - track.along[a], 0.01)
 	out.colours.append(Color(1.0, 1.0, 1.0, clampf(0.5 + rise, 0.0, 1.0)))
+
+
+## The normal of the quad with the diagonals a-b and c-d, upwards; `fallback` for one without area.
+static func _lie_of(a: Vector3, b: Vector3, c: Vector3, d: Vector3, fallback: Vector3) -> Vector3:
+	var n := (b - a).cross(d - c)
+	if n.length_squared() < 1e-20:
+		return fallback
+	return (n if n.y > 0.0 else -n).normalized()
 
 
 ## Two triangles over the last four vertices (a0, a1, b0, b1) from `start`, facing `up`.

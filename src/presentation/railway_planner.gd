@@ -22,7 +22,8 @@ extends RefCounted
 ##   drawn later and lifted higher, over it.
 ## A line that meets one placed before it (a turnout, a crossing of two railways, a parallel
 ## track) takes that line's height there, unless one of them is on a bridge. Real tracks side by
-## side also share one bed: no slope between them, their edges meet in the middle (`_join_beds`).
+## side also share one bed: no slope between them, their edges meet in the middle (`_join_beds`);
+## a little farther apart they share the floor of their cutting (RailwaySharedEarth).
 ##
 ## The whole-map part (`solve`) runs once, on the first worker that asks (guarded by a mutex);
 ## `plan` only reads it and is safe on any thread.
@@ -74,6 +75,7 @@ const MAP_EDGE_M := 1.0
 ## One line with its height: `points`, `along`, `ground`, `height` (track formation) per sample.
 class Track:
 	extends RefCounted
+	const NO_MEET := Vector3(INF, 0.0, 0.0)
 	var line: RailLines.Line
 	var points := PackedVector2Array()
 	var along := PackedFloat32Array()
@@ -99,8 +101,18 @@ class Track:
 	## Per sample the metres a slope may reach from the bed's edge on the left and on the right
 	## (RailwayEarthworks: buildings); empty: as far as it needs.
 	var room := PackedFloat32Array()
+	## Per sample and side (2 k + side) where its earth meets that of the next track
+	## (RailwaySharedEarth): (metres from the bed's edge, height there, terrain there), NO_MEET
+	## where it has its own slope; empty: nowhere.
+	var meet := PackedVector3Array()
 	## The roads that cross it, as `_road_crossings` gives them (without the bridges over it).
 	var roads := []
+
+	## Whether its earth goes on to the next track's on `side`, before any building in the way.
+	func meets(k: int, side: int) -> bool:
+		if meet.is_empty() or not is_finite(meet[2 * k + side].x):
+			return false
+		return meet[2 * k + side].x <= room_at(k, side)
 
 	func room_at(k: int, side: int) -> float:
 		return INF if room.is_empty() else room[2 * k + side]
@@ -236,6 +248,7 @@ func solve() -> void:
 		for line in _lines:
 			_place(line)
 		_make_decks()
+		RailwaySharedEarth.share(self, _placed)
 		for track in tracks:
 			if track.line.exact:
 				_thin(track)
@@ -690,6 +703,11 @@ func _thin(track: Track) -> void:
 			values[i] = values[kept[i]]
 		values.resize(kept.size())
 		track.set(name, values)
+	if not track.meet.is_empty():
+		var meet := PackedVector3Array()
+		for k in kept:
+			meet.append_array([track.meet[2 * k], track.meet[2 * k + 1]])
+		track.meet = meet
 	_make_blocks(track)
 
 
@@ -708,6 +726,7 @@ static func _is_straight(track: Track, a: int, b: int) -> bool:
 			or absf(track.half[k] - lerpf(track.half[a], track.half[b], t)) > THIN_M
 			or absf(track.offset[k] - lerpf(track.offset[a], track.offset[b], t)) > THIN_M
 			or track.points[k].distance_to(track.points[a].lerp(track.points[b], t)) > THIN_M
+			or not track.meet.is_empty()
 		):
 			return false
 	return true
