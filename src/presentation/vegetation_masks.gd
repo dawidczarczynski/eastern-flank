@@ -101,9 +101,10 @@ static func from_map(
 	parcels: ParcelMap,
 	water: WaterNetwork = null,
 	shore_field: ShoreField = null,
-	extra_hedges: Array[PackedVector2Array] = []
+	extra_hedges: Array[PackedVector2Array] = [],
+	town: TownGroundMap = null
 ) -> VegetationMasks:
-	var inputs := {"grid": grid, "cover": land_cover}
+	var inputs := {"grid": grid, "cover": land_cover, "town": town}
 	if water != null:
 		inputs["water"] = water
 	if shore_field != null:
@@ -160,9 +161,10 @@ static func make_base(
 	land_cover: LandCover,
 	water: WaterNetwork = null,
 	shore_field: ShoreField = null,
-	gpu := false
+	gpu := false,
+	town: TownGroundMap = null
 ) -> VegetationMasks:
-	var inputs := {"grid": grid, "cover": land_cover, "gpu": gpu}
+	var inputs := {"grid": grid, "cover": land_cover, "gpu": gpu, "town": town}
 	if water != null:
 		inputs["water"] = water
 	if shore_field != null:
@@ -204,7 +206,8 @@ static func _ribbon_inputs(grid: HexGrid) -> Dictionary:
 ##   "clearance": world units kept off beyond a ribbon's half width (FeatureRibbonPlanner);
 ##   "water": a WaterNetwork (metres): its water is keep-off, the riparian belt (RiparianBelt) is
 ##            painted along it and the hex-line "rivers" are dropped;
-##   "shore": a ShoreField (the lake shores for the reed, lily and carr rules; kept, bound).
+##   "shore": a ShoreField (the lake shores for the reed, lily and carr rules; kept, bound);
+##   "town": a TownGroundMap: its hard ground (setts, slabs, asphalt, gravel) is keep-off.
 static func build(rect: Rect2, inputs: Dictionary) -> VegetationMasks:
 	var masks := VegetationMasks.new()
 	masks._build(rect, inputs)
@@ -223,6 +226,7 @@ func _paint_base(rect: Rect2, inputs: Dictionary) -> void:
 	size = ForestMaskSource.mask_size(area, per_unit)
 	shore = inputs.get("shore")
 	_habitat = _cover_codes(inputs.get("cover"), inputs.get("grid"))
+	_paint_town(inputs.get("town"))
 	var clearance: float = inputs.get(
 		"clearance", FeatureRibbonPlanner.clearance(FeatureRibbonPlanner.Kind.ROAD)
 	)
@@ -338,6 +342,39 @@ func _cover_codes(cover: LandCover, grid: HexGrid) -> PackedByteArray:
 			var w := Hex.to_world(c, r)
 			_fill_hex(bytes, Vector2(w.x, w.z), r, code)
 	return bytes
+
+
+## Keep-off over every texel the hard ground of `town` touches (TASK-274e): eight cells at a time.
+func _paint_town(town: TownGroundMap) -> void:
+	if town == null:
+		return
+	# Cell (0, 0)'s corner in texels: a cell reaches over two texels each way unless they align.
+	var at := (town.origin - area.position) * per_unit
+	var first := Vector2i((at + Vector2.ONE * 0.01).floor())
+	var spread := Vector2i(1 if at.x - first.x > 0.01 else 0, 1 if at.y - first.y > 0.01 else 0)
+	var cells := town.bytes()
+	var town_size := town.size()
+	@warning_ignore("integer_division")
+	var words := town_size.x / 8
+	# Whole words only: up to 7 texels at the masks' west and east edges stay as they were.
+	var from := clampi(ceili(-first.x / 8.0), 0, words)
+	@warning_ignore("integer_division")
+	var to := clampi((size.x - first.x - 9) / 8 + 1, from, words)
+	for cz in range(maxi(-first.y - spread.y, 0), mini(town_size.y, size.y - first.y)):
+		var row := cz * town_size.x
+		var target := (first.y + cz) * size.x + first.x
+		for word in range(from, to):
+			var hard := TownGroundMap.hard_bytes(cells.decode_u64(row + word * 8))
+			if hard == 0:
+				continue
+			for dz in range(maxi(-first.y - cz, 0), mini(spread.y, size.y - 1 - first.y - cz) + 1):
+				for dx in spread.x + 1:
+					_pave(target + dz * size.x + word * 8 + dx, hard)
+
+
+## Keep-off on the texels `at` + k where byte k of `hard` is 1.
+func _pave(at: int, hard: int) -> void:
+	_habitat.encode_u64(at, _habitat.decode_u64(at) | (hard * 255))
 
 
 ## `code` painted over the texel byte `old`: KEEP_OFF wins, else the larger code, the flags kept.

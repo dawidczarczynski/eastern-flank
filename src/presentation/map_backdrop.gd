@@ -109,7 +109,8 @@ static func band_grow(quality: Dictionary) -> float:
 
 ## The land beyond the map (TASK-204), made on a worker: {"cover", "colour"} continued by the
 ## theatre layer (`theatre`, null: the given ones) and "surface", the RingSurface of an authored
-## `grid` over the off-map tiles within `outer` (its DEM from `ring` when given, TASK-226b).
+## `grid` over the off-map tiles within `outer` (its DEM from `ring` when given, TASK-226b), and
+## "town", the TownGroundMap of the map and its surroundings (TASK-274e; null without towns).
 static func land_beyond_job(
 	theatre: TheatreMargin,
 	inner_cover: LandCover,
@@ -127,6 +128,7 @@ static func land_beyond_job(
 				else {"cover": inner_cover, "colour": inner_colour}
 			)
 			made["surface"] = RingSurface.of_map(grid, outer, theatre, ring)
+			made["town"] = TownGroundMap.of_theatre(theatre)
 			return made,
 		threads,
 		"Land beyond the map"

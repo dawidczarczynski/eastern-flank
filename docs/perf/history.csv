@@ -456,3 +456,13 @@ date,commit,device,viewport,quality,group,view,view_hash,avg_ms,max_ms,gpu_ms,cp
 2026-12-23,f5984a1b,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,13.04,14.44,12.27,1.56,656,1655,14.44,0,0,warm,0/0/0/0/0
 2026-12-23,f5984a1b,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,15.57,16.38,14.75,2.09,845,2955,83.08,2,0,warm,0/0/0/0/0
 2026-12-23,f5984a1b,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki_town,town,5e540b21,9.72,10.17,9.06,1.81,707,2355,11.61,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,start,89d1af3e,9.56,9.76,8.98,1.36,547,1185,9.76,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,overview,4dfed5df,8.56,8.72,7.99,1.33,523,565,8.72,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,mid,5dfa5202,12.55,13.07,11.95,1.63,726,1947,13.5,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,shore,1e001396,11.6,11.81,11.04,1.6,703,1992,11.81,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,in_forest,adc6cafd,12.85,13.34,12.16,1.46,614,3424,15.72,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,crop_field,c1009aed,12.54,12.9,11.9,1.39,545,1430,13.72,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,village,07c667f4,11.42,11.82,10.56,1.29,519,1337,12.19,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,first_fight,bf0aa985,13.3,14.74,12.56,1.52,652,1655,14.74,0,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki,stress,f98aee28,15.57,16.16,14.8,2.07,845,2955,86.03,2,0,warm,0/0/0/0/0
+2026-12-24,ee04599c+dirty,AMD - Radeon RX 580 Series,1920x1061,HIGH/fsr2_quality,suwalki_town,town,5e540b21,9.91,10.34,9.23,1.75,707,2355,11.82,0,0,warm,0/0/0/0/0

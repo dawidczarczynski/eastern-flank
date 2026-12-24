@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TownLookSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/town_look_settings.gd" id="1_tlook"]
+
+[resource]
+script = ExtResource("1_tlook")
+layers = PackedStringArray("", "setts", "slabs", "asphalt", "gravel_2", "grass", "dry_grass", "dry_grass_2", "dirt")
+repeat_m = PackedFloat32Array(0, 2.02, 1.8, 4, 2, 1.4, 2, 2.5, 2)
+colours = PackedColorArray(0, 0, 0, 1, 0.455, 0.45, 0.435, 1, 0.49, 0.49, 0.47, 1, 0.34, 0.34, 0.34, 1, 0.46, 0.44, 0.39, 1, 0.37, 0.4, 0.205, 1, 0.425, 0.415, 0.25, 1, 0.42, 0.395, 0.26, 1, 0.43, 0.37, 0.29, 1)
+mix_layers = PackedStringArray("", "", "", "", "gravel", "dry_grass", "grass_2", "dirt_2", "dry_grass")
+mix_repeat_m = PackedFloat32Array(0, 0, 0, 0, 2, 2, 2, 3, 2)
+mix_colours = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0.43, 0.41, 0.36, 1, 0.42, 0.41, 0.25, 1, 0.37, 0.39, 0.215, 1, 0.38, 0.33, 0.25, 1, 0.4, 0.37, 0.25, 1)
+mix_share = PackedFloat32Array(0, 0, 0, 0, 0.4, 0.4, 0.4, 0.35, 0.3)
+mix_cell_m = PackedFloat32Array(0, 0, 0, 0, 7, 9, 8, 6, 5)
+mottle = PackedFloat32Array(0, 0.1, 0.1, 0.14, 0.12, 0.16, 0.16, 0.16, 0.14)
+detail = PackedFloat32Array(1, 0.2, 0.2, 0.2, 0.5, 0.6, 1, 1, 1)
+grass = PackedFloat32Array(0, 0, 0, 0, 0, 1, 1, 1, 0)
+edge_m = 1.0
+soft_edge_m = 4.0
+warp_m = 1.1
+warp_wave_m = 6.0

@@ -49,6 +49,8 @@ var camera_position := Vector3.INF
 var shore_clip_m := Rect2()
 ## The damage field the layers read (set_damage).
 var damage: DamageField
+## The town ground of the map (TASK-274e), set before `prepare`: no plant grows on its hard classes.
+var town: TownGroundMap
 ## The camera height above the ground under it (set_camera).
 var _gap := 0.0
 
@@ -181,12 +183,13 @@ func prepare(
 	# TASK-275g: the ribbons of the shrub and forest masks in a compute pass where one can run (the
 	# same bytes); decided here, on the main thread, where the shaders load.
 	var gpu := MaskSegmentPainter.available()
+	var paving := town
 	if source is LandCoverForestMaskSource:
 		(source as LandCoverForestMaskSource).gpu = gpu
 	# The longest job first (TASK-275e): the parcels wait for it (clip_parcels).
 	_shrub_base = WorkerJob.start(
 		func() -> VegetationMasks:
-			return VegetationMasks.make_base(grid, rect, cover, network, null, gpu),
+			return VegetationMasks.make_base(grid, rect, cover, network, null, gpu, paving),
 		true,
 		"Shrub masks"
 	)
@@ -426,6 +429,7 @@ func build_shrubs(
 	if _shore != null and _shore.result() is ShoreField:
 		shore = _shore.result()
 	shrubs.shore_input = shore
+	shrubs.town_input = town
 	shrubs.hedge_input = line_hedges()
 	shrubs.setup(
 		grid,

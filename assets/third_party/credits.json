@@ -432,7 +432,7 @@
 			"textures/ground/asphalt/ao.jpg",
 			"textures/ground/asphalt/height.jpg"
 		],
-		"notes": "TASK-202 asphalt road surface. 1k JPG, 4 x 4 m. Renamed from asphalt_04_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+		"notes": "TASK-202 asphalt road surface, TASK-274e asphalt town ground. 1k JPG, 4 x 4 m. Renamed from asphalt_04_{diff,nor_gl,rough,ao,disp}_1k.jpg."
 	},
 	{
 		"id": "building_plaster",
@@ -643,5 +643,39 @@
 			"textures/buildings/concrete_slab/roughness.jpg"
 		],
 		"notes": "TASK-196a building style layer 'concrete_slab' (packed into assets/textures/buildings/ by tools/build_building_textures.sh). 1K-JPG, renamed from Concrete031_1K-JPG_{Color,NormalGL,Roughness}.jpg."
+	},
+	{
+		"id": "ground_setts",
+		"kind": "textures",
+		"title": "Cobblestone 04",
+		"author": "Charlotte Baglioni (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/cobblestone_04",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-24",
+		"files": [
+			"textures/ground/setts/albedo.jpg",
+			"textures/ground/setts/normal_gl.jpg",
+			"textures/ground/setts/roughness.jpg",
+			"textures/ground/setts/ao.jpg",
+			"textures/ground/setts/height.jpg"
+		],
+		"notes": "TASK-274e town ground: granite setts. 1k JPG, 2.02 x 2.02 m. Renamed from cobblestone_04_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "ground_slabs",
+		"kind": "textures",
+		"title": "Concrete Pavement 02",
+		"author": "Charlotte Baglioni (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/concrete_pavement_02",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-24",
+		"files": [
+			"textures/ground/slabs/albedo.jpg",
+			"textures/ground/slabs/normal_gl.jpg",
+			"textures/ground/slabs/roughness.jpg",
+			"textures/ground/slabs/ao.jpg",
+			"textures/ground/slabs/height.jpg"
+		],
+		"notes": "TASK-274e town ground: concrete paving slabs. 1k JPG, 1.8 x 1.8 m. Renamed from concrete_pavement_02_{diff,nor_gl,rough,ao,disp}_1k.jpg."
 	}
 ]

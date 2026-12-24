@@ -102,6 +102,8 @@ var rules: ShrubRules
 var masks: VegetationMasks
 ## The lake shores (ShoreField) the next setup() gives the masks (set by RealScaleVegetation).
 var shore_input: ShoreField
+## The town ground (TASK-274e), set before `setup`: keep-off in the masks setup() makes itself.
+var town_input: TownGroundMap
 ## Further hedge lines (world units) the next setup() paints when it makes the masks itself: the
 ## tree lines (TASK-253b; set by RealScaleVegetation).
 var hedge_input: Array[PackedVector2Array] = []
@@ -157,7 +159,7 @@ func setup(
 	masks = ready_masks
 	if masks == null:
 		masks = VegetationMasks.from_map(
-			grid, area, fill, land_cover, parcels, water, shore_input, hedge_input
+			grid, area, fill, land_cover, parcels, water, shore_input, hedge_input, town_input
 		)
 	elif shore_input != null:
 		masks.shore = shore_input

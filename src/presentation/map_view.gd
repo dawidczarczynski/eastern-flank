@@ -136,6 +136,9 @@ var tree_features: TreeFeatureSet
 ## The real land beyond the map (TASK-204, BattleCover.theatre_for_battle: the theatre layer's DEM
 ## for the ring), set before build(); null: the ring continues the border tiles (edge clamp).
 var theatre: TheatreMargin
+## The ground of the towns and villages (TASK-274e, TownGroundMap): made in build() with the land
+## beyond the map; null without a theatre layer or without a settlement.
+var town_ground: TownGroundMap
 ## Build timings of the ring (TASK-204, ms: "theatre_wait", "backdrop", "forest_ground",
 ## "ring_shell") of the last build().
 var ring_stats: Dictionary = {}
@@ -441,6 +444,7 @@ func build(grid: HexGrid) -> void:
 	# The land beyond the map first (it is done before the water over the ring): the parcel bake, the
 	# longest job of the pool, reads its land cover and no water, so it starts here (TASK-303).
 	var ring_surface: RingSurface = null
+	town_ground = null
 	if ring_job != null:
 		var started := Time.get_ticks_usec()
 		LoadTimeline.stage("theatre_wait")
@@ -455,6 +459,7 @@ func build(grid: HexGrid) -> void:
 		land_cover = made["cover"]
 		satellite = made["colour"]
 		ring_surface = made["surface"]
+		town_ground = made["town"]
 	_look = CoverLook.make(land_cover)
 	# Farmland parcels (TASK-108f) over the mesh and the near backdrop; null without fields. Baked
 	# on a worker thread while the terrain and the backdrop are built (it reads the grid only).
@@ -463,11 +468,14 @@ func build(grid: HexGrid) -> void:
 	var baked: Array = [null]
 	var real := real_parcels
 	var look := _look
+	var paving := town_ground
 	var bake_span: Array[int] = [0, 0]  # worker start / end (usec ticks; an Array: shared)
 	var bake := func() -> void:
 		bake_span[0] = Time.get_ticks_usec()
 		var mpp := FieldParcels.DEFAULT_METRES_PER_PIXEL
 		baked[0] = FieldParcels.bake(grid, hex_size, bake_rect, mpp, {}, look, real)
+		if paving != null:  # with or without plants: the ground is drawn on every quality
+			paving.clear_parcels(baked[0])
 		bake_span[1] = Time.get_ticks_usec()
 	_bake_task = -1
 	if threads:
@@ -519,6 +527,7 @@ func build(grid: HexGrid) -> void:
 	_vegetation.shore_clip_m = (
 		MapRing.playable_rect(grid, MapScale.metres_per_unit) if _map_ring != null else Rect2()
 	)
+	_vegetation.town = town_ground
 	_vegetation.prepare(grid, _lattice, _look, threads, band, coarse_plans)
 	coarse_plans.call()  # nothing where `prepare` ran it
 	LoadTimeline.done("vegetation_prepare")
@@ -1388,6 +1397,7 @@ func _terrain_material() -> ShaderMaterial:
 		LoadTimeline.done("satellite")
 		TerrainGround.set_grass_tone(_ground_material)
 		TerrainGround.set_cheap_ground(_ground_material, quality)
+		TerrainGround.set_town_ground(_ground_material, town_ground, quality)
 		LoadTimeline.done("ground_material")
 	return _ground_material
 

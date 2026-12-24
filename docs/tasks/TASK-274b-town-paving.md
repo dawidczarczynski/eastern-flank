@@ -37,6 +37,7 @@ Town streets have sidewalks with kerbs in the surfaces Polish and Lithuanian tow
 - **One side** = the side with more buildings within 30 m, judged per stretch between two junctions, ties to the right; so the side changes only at a junction.
 - **Green strip** of 2 m between kerb and sidewalk: classes 2–3 in zones 3–5, where the next footprint is ≥ 8 m from the carriageway.
 - **Street bays**: 40 % of the class 4 stretches in zones 2–3 (hash) get parallel bays (2.5 × 6 m) between carriageway and sidewalk, where the room allows it.
+- **Earth verges**: in zones 1–5 a street (classes 2–5) has no orange-brown earth shoulder (it stands out against the clean ground since TASK-274e): with a sidewalk the kerb takes its place, without one the ground class of TASK-274e runs up to the carriageway. Zones 6–8 and the open country keep today's verge.
 - **Room**: a sidewalk narrows to 1.2 m before a footprint and stops where even that does not fit. Width changes run over 4 m.
 - **Junctions**: sidewalks of neighbouring arms join in a 3 m rounded corner; an arm without one ends square. The kerb is painted lowered at zebra crossings (TASK-218a) and where a class 5 road joins.
 - **Bridges and raised roads**: no sidewalk on the deck; it ends square before it.
@@ -54,6 +55,7 @@ Town streets have sidewalks with kerbs in the surfaces Polish and Lithuanian tow
 - [ ] A paved foot way crossing a park polygon in a town is drawn inside the polygon and cut at its edge; plants keep off it.
 - [ ] `RoadGeometry`, hex road links, movement costs and the plant keep-off along foot ways are unchanged; plants also keep off the new sidewalks and bays.
 - [ ] No sidewalk, bay or parking row overlaps a footprint, water, a railway bed or another carriageway (fixture and one Suwałki town chunk).
+- [ ] A street in zones 1–5 has no earth verge on either side; outside the town it is unchanged.
 - [ ] Zone 8: one side only, never changing between junctions; zone 7: none.
 - [ ] Corners: two arms with sidewalks leave no gap wider than 0.1 m; an arm without one ends square.
 - [ ] A raised or bridge run has no sidewalk.

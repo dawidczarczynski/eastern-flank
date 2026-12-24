@@ -191,6 +191,17 @@ static func set_cheap_ground(material: ShaderMaterial, quality: Dictionary) -> v
 	material.set_shader_parameter(&"bed_inset_m", inset)
 
 
+## The ground of the towns and villages (TASK-274e, TownGroundMap) of a terrain material at the
+## texture size of `quality`; off for null.
+static func set_town_ground(
+	material: ShaderMaterial, map: TownGroundMap, quality: Dictionary
+) -> void:
+	var averages: Array[Color] = []
+	if map != null:
+		averages.assign(TerrainTextures.arrays(texture_size(quality))["average_colors"])
+	TownGroundMap.apply(material, map, averages)
+
+
 ## World units per texture repeat of each ground layer: its real size (x `factor`) through
 ## MapScale.
 static func layer_repeats(factor := 1.0) -> PackedFloat32Array:

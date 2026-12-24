@@ -167,6 +167,31 @@ uniform float headland_margin_m = 1.2;
 uniform vec3 margin_colour = vec3(0.27, 0.3, 0.09);
 uniform vec3 entrance_colour = vec3(0.26, 0.19, 0.11);
 
+// Town ground (TASK-274e, ADR 0048, TownGroundMap): town_classes holds a TownGroundRules.Ground per
+// 4 m cell (R8, 0 = none) from the world corner town_origin on. Where a class shows it replaces the
+// splat layers. Per class (TownLookSettings, data/map/town_look.tres): the ground texture layer and
+// a second one (-1: none), their colour factors, town_scale = (repeats per metre of both, patches
+// of the second per metre, noise threshold of its patches), town_shows = (brightness swing, share
+// of the procedural detail, share of the far grass tone). Off on maps without town data.
+uniform bool town_on = false;
+uniform sampler2D town_classes : filter_nearest, repeat_disable, hint_default_black;
+// TownGroundMap.near: 0 only where no class lies within 16 m; NEAR_CELLS cells a texel.
+uniform sampler2D town_near : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 town_origin = vec2(0.0);
+uniform vec2 town_layers[9];
+uniform vec3 town_tint[9];
+uniform vec3 town_mix_tint[9];
+uniform vec4 town_scale[9];
+uniform vec3 town_shows[9];
+// Border width in metres: between two classes, between two soft (green) classes.
+uniform vec2 town_edge_m = vec2(1.0, 4.0);
+// The borders wander by x metres, y waves per metre.
+uniform vec2 town_warp = vec2(1.1, 0.167);
+const float TOWN_CELL_M = 4.0;
+const float TOWN_NEAR_CELLS = 8.0;
+const int TOWN_CLASSES = 9;
+const int TOWN_HARD_LAST = 4;
+
 // Land-cover raster (TASK-108g, ADR 0028; CoverLook): with cover_on the crops show only inside the
 // noisy outline of the FIELD cover, the GLSL twin of CoverLook.has_kind(FIELD) (same integer
 // hashes, ScatterPlanner.tile_seed via forest_hash.gdshaderinc). land_cover holds the raw Kind
@@ -252,6 +277,82 @@ float value_noise(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+ivec4 town_quad(ivec2 i, ivec2 size) {
+	// Outside the texture is no town ground (texelFetch there is undefined).
+	ivec2 j = i + 1;
+	bvec4 inside = bvec4(i.x >= 0, j.x < size.x, i.y >= 0, j.y < size.y);
+	int a = inside.x && inside.z ? int(texelFetch(town_classes, i, 0).r * 255.0 + 0.5) : 0;
+	int b = inside.y && inside.z ? int(texelFetch(town_classes, ivec2(j.x, i.y), 0).r * 255.0 + 0.5) : 0;
+	int c = inside.x && inside.w ? int(texelFetch(town_classes, ivec2(i.x, j.y), 0).r * 255.0 + 0.5) : 0;
+	int d = inside.y && inside.w ? int(texelFetch(town_classes, j, 0).r * 255.0 + 0.5) : 0;
+	return min(ivec4(a, b, c, d), ivec4(TOWN_CLASSES - 1));
+}
+
+// TownGroundMap.lookup: the class that shows at `xz` (cls.x), the class next to it (cls.y) and the
+// share of the first (0.5 .. 1), from the bilinear weights of the four nearest cells at a slightly
+// wandering point. (0, 0) and 1 off the towns.
+void town_lookup(vec2 xz, float foot_m, out ivec2 cls, out float share) {
+	cls = ivec2(0);
+	share = 1.0;
+	vec2 m = (xz - town_origin) * metres_per_unit;
+	vec2 g = m / TOWN_CELL_M;
+	ivec2 size = textureSize(town_classes, 0);
+	if (any(lessThan(g, vec2(0.0))) || any(greaterThan(g, vec2(size)))) {
+		return;
+	}
+	if (textureLod(town_near, g / (TOWN_NEAR_CELLS * vec2(textureSize(town_near, 0))), 0.0).r <= 0.0) {
+		return;
+	}
+	if (town_quad(ivec2(floor(g - 0.5)), size) == ivec4(0)) {
+		return;
+	}
+	vec2 q = m * town_warp.y;
+	vec2 wander = vec2(value_noise(q), value_noise(q + vec2(31.7, 11.3))) * 2.0 - 1.0;
+	g += wander * town_warp.x * 0.70710678 / TOWN_CELL_M - 0.5;
+	ivec4 c = town_quad(ivec2(floor(g)), size);
+	if (c.x == c.y && c.x == c.z && c.x == c.w) {
+		cls = c.xx;
+		return;
+	}
+	vec2 f = g - floor(g);
+	vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+	vec4 sums = vec4(
+			dot(w, vec4(equal(c, c.xxxx))), dot(w, vec4(equal(c, c.yyyy))),
+			dot(w, vec4(equal(c, c.zzzz))), dot(w, vec4(equal(c, c.wwww))));
+	float first = -1.0;
+	float second = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (sums[i] > first) {
+			first = sums[i];
+			cls.x = c[i];
+		}
+	}
+	cls.y = cls.x;
+	for (int i = 0; i < 4; i++) {
+		if (c[i] != cls.x && sums[i] > second) {
+			second = sums[i];
+			cls.y = c[i];
+		}
+	}
+	if (second <= 0.0) {
+		return;
+	}
+	bool soft = cls.x > TOWN_HARD_LAST && cls.y > TOWN_HARD_LAST;
+	float width = min(max(soft ? town_edge_m.y : town_edge_m.x, foot_m), TOWN_CELL_M);
+	share = 0.5 + 0.5 * clamp((first - second) * TOWN_CELL_M / width, 0.0, 1.0);
+}
+
+// The share of the procedural detail (ground_detail) at `xz`: the nearest cell's class.
+float town_detail(vec2 xz) {
+	ivec2 i = ivec2(floor((xz - town_origin) * metres_per_unit / TOWN_CELL_M));
+	ivec2 size = textureSize(town_classes, 0);
+	if (any(lessThan(i, ivec2(0))) || any(greaterThanEqual(i, size))) {
+		return 1.0;
+	}
+	int c = min(int(texelFetch(town_classes, i, 0).r * 255.0 + 0.5), TOWN_CLASSES - 1);
+	return c == 0 ? 1.0 : town_shows[c].y;
+}
+
 // Planar texture coordinates of one sample: the near scale, and with anti-tiling the larger,
 // rotated second one (far_rot rotates world (x, z) into its frame).
 // With ground_variants (TASK-250c) the second sample is the layer's second photoscan instead,
@@ -328,6 +429,38 @@ vec3 planar_detail(Planar c, float far_mix, mat2 far_rot, out vec2 ra) {
 		ra = mix(ra, ra2, far_mix);
 	}
 	return n;
+}
+
+// The flat ground of town class `c` (> 0) at `m` metres (derivatives `dx`, `dy`, metres): its texture
+// tinted to the class's colour, with patches of the second one; `patches` = the soft brightness
+// noise (-1 .. 1), height in ah.a.
+void town_surface(int c, vec2 m, vec2 dx, vec2 dy, mat2 far_rot, float patches, out vec4 ah, out vec3 n, out vec2 ra) {
+	vec4 scale = town_scale[c];
+	float mixed = 0.0;
+	if (town_layers[c].y >= 0.0) {
+		mixed = smoothstep(scale.w - 0.18, scale.w + 0.18, value_noise(m * scale.z) * 0.7 + value_noise(m * scale.z * 3.1) * 0.3);
+	}
+	ah = vec4(0.0);
+	n = vec3(0.0);
+	ra = vec2(0.0);
+	if (mixed < 1.0) {
+		vec3 uv = vec3(m * scale.x, town_layers[c].x);
+		ah = textureGrad(albedo_height, uv, dx * scale.x, dy * scale.x) * vec4(town_tint[c], 1.0);
+		n = unpack_normal(textureGrad(normal_rough_ao, uv, dx * scale.x, dy * scale.x), ra);
+	}
+	if (mixed > 0.0) {
+		// Rotated, so the two textures do not repeat on the same lines (normal: planar_detail).
+		vec3 uv = vec3(far_rot * m * scale.y, town_layers[c].y);
+		vec2 dx2 = far_rot * dx * scale.y;
+		vec2 dy2 = far_rot * dy * scale.y;
+		vec2 ra2;
+		vec3 n2 = unpack_normal(textureGrad(normal_rough_ao, uv, dx2, dy2), ra2);
+		n2.xy = far_rot * n2.xy;
+		ah = mix(ah, textureGrad(albedo_height, uv, dx2, dy2) * vec4(town_mix_tint[c], 1.0), mixed);
+		n = mix(n, n2, mixed);
+		ra = mix(ra, ra2, mixed);
+	}
+	ah.rgb *= 1.0 + town_shows[c].x * patches;
 }
 
 // Triplanar blend weights of the three projections (x, y, z) for the world normal `wn`.
@@ -422,6 +555,8 @@ struct GroundSurface {
 	vec2 rough_ao;
 	float crop_cover;
 	float parcel_keep;
+	// Share of ground_detail (less on the paving of a town, TASK-274e).
+	float detail;
 };
 
 // The rotation of the anti-tiling second sample (world x, z into its frame).
@@ -442,6 +577,15 @@ GroundSurface ground_surface(
 		vec4 satellite, mat4 view_matrix, vec3 tangent, vec3 binormal, vec3 normal_v) {
 	vec2 xz = pos.xz;
 	float w[7] = float[7](wa.r, wa.g, wa.b, wa.a, wb.x, wb.y, wb.z);
+	// The town ground (TASK-274e): inside a class the splat layers get no weight at all.
+	ivec2 town = ivec2(0);
+	float town_share = 1.0;
+	if (town_on) {
+		town_lookup(xz, max(length(dpx.xz), length(dpy.xz)) * metres_per_unit, town, town_share);
+	}
+	if (town.x > 0 && (town.y > 0 || town_share >= 1.0)) {
+		w = float[7](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+	}
 	float far_mix = 0.0;
 	if (anti_tiling) {
 		if (ground_variants) {
@@ -529,6 +673,46 @@ GroundSurface ground_surface(
 	total = max(total, 1e-5);
 	albedo /= total;
 	rough_ao /= total;
+	float detail_share = 1.0;
+	// How much the ground is paved: the far grass tone stays off it, as off the crops.
+	float paved = 0.0;
+	if (max(town.x, town.y) > 0) {
+		n /= total;
+		vec2 m = (xz - town_origin) * metres_per_unit;
+		vec2 dx = dpx.xz * metres_per_unit;
+		vec2 dy = dpy.xz * metres_per_unit;
+		float patches = value_noise(m * 0.045) * 1.2 + value_noise(m * 0.21) * 0.8 - 1.0;
+		vec4 ah1 = vec4(albedo, 0.5);
+		vec3 n1 = n;
+		vec2 ra1 = rough_ao;
+		vec3 shows1 = vec3(0.0, 1.0, 1.0);
+		if (town.x > 0) {
+			town_surface(town.x, m, dx, dy, far_rot, patches, ah1, n1, ra1);
+			shows1 = town_shows[town.x];
+		}
+		if (town_share < 1.0) {
+			vec4 ah2 = vec4(albedo, 0.5);
+			vec3 n2 = n;
+			vec2 ra2 = rough_ao;
+			vec3 shows2 = vec3(0.0, 1.0, 1.0);
+			if (town.y > 0) {
+				town_surface(town.y, m, dx, dy, far_rot, patches, ah2, n2, ra2);
+				shows2 = town_shows[town.y];
+			}
+			// The higher material pokes through along the border.
+			float k = 1.0 - town_share;
+			k = clamp(k + (ah2.a - ah1.a) * 2.0 * k * (1.0 - k), 0.0, 1.0);
+			ah1 = mix(ah1, ah2, k);
+			n1 = mix(n1, n2, k);
+			ra1 = mix(ra1, ra2, k);
+			shows1 = mix(shows1, shows2, k);
+		}
+		albedo = ah1.rgb;
+		n = n1;
+		rough_ao = ra1;
+		detail_share = shows1.y;
+		paved = 1.0 - shows1.z;
+	}
 	n = normalize(vec3(n.xy * normal_strength, max(n.z, 1e-3)));
 
 	// How much of the colour is a real parcel's own (parcel_satellite_hue applies there).
@@ -778,18 +962,19 @@ GroundSurface ground_surface(
 	ground.albedo = albedo;
 	ground.n = n;
 	ground.rough_ao = rough_ao;
-	ground.crop_cover = crop_cover;
+	ground.crop_cover = max(crop_cover, paved);
 	ground.parcel_keep = parcel_keep;
+	ground.detail = mix(detail_share, 1.0, crop_cover);
 	return ground;
 }
 
 // Ground detail close to the camera (explicit gradients: callable from a non-uniform branch):
-// brightens / darkens and dries `albedo` and tilts the tangent normal `n`.
-void ground_detail(vec2 xz, vec3 dpx, vec3 dpy, float view_distance, inout vec3 albedo, inout vec3 n) {
+// brightens / darkens and dries `albedo` and tilts the tangent normal `n`, by `share`.
+void ground_detail(vec2 xz, vec3 dpx, vec3 dpy, float view_distance, float share, inout vec3 albedo, inout vec3 n) {
 	if (!detail_on) {
 		return;
 	}
-	float detail = 1.0 - smoothstep(detail_fade.x, detail_fade.y, view_distance);
+	float detail = share * (1.0 - smoothstep(detail_fade.x, detail_fade.y, view_distance));
 	if (detail <= 0.0) {
 		return;
 	}

@@ -164,6 +164,7 @@ GroundSurface macro_surface(vec4 a, vec4 b) {
 	m.n = vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
 	m.rough_ao = b.ba;
 	m.parcel_keep = max(a.a - MACRO_COVER_MID, 0.0) / (1.0 - MACRO_COVER_MID);
+	m.detail = 1.0;
 	m.crop_cover = a.a >= MACRO_COVER_MID ? m.parcel_keep : (MACRO_COVER_MID - a.a) / MACRO_COVER_MID;
 	return m;
 }
@@ -193,6 +194,7 @@ GroundSurface bed_surface(vec4 wa, vec3 wb) {
 	g.rough_ao = textureLod(normal_rough_ao, c, 16.0).ba;
 	g.crop_cover = 0.0;
 	g.parcel_keep = 0.0;
+	g.detail = 1.0;
 	return g;
 }
 
@@ -258,6 +260,9 @@ void fragment() {
 	}
 	if (share > 0.0) {
 		GroundSurface baked = macro_read(macro_far, macro_uv, macro_dx, macro_dy);
+		if (town_on && detail_on && view_distance < detail_fade.y) {
+			baked.detail = town_detail(xz);  // not in the bake
+		}
 		if (share >= 1.0) {
 			ground = baked;
 		} else {
@@ -266,13 +271,14 @@ void fragment() {
 			ground.rough_ao = mix(ground.rough_ao, baked.rough_ao, share);
 			ground.crop_cover = mix(ground.crop_cover, baked.crop_cover, share);
 			ground.parcel_keep = mix(ground.parcel_keep, baked.parcel_keep, share);
+			ground.detail = mix(ground.detail, baked.detail, share);
 		}
 	}
 	vec3 albedo = ground.albedo;
 	vec3 n = ground.n;
 	vec2 rough_ao = ground.rough_ao;
 	if (!bed) {
-		ground_detail(xz, dpx, dpy, view_distance, albedo, n);
+		ground_detail(xz, dpx, dpy, view_distance, ground.detail, albedo, n);
 	}
 	// Satellite colour, then the far grass tone (pixel footprint = length(fwidth(xz)) in metres).
 	float foot_m = length(abs(dpx.xz) + abs(dpy.xz)) * metres_per_unit;

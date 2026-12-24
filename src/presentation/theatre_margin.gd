@@ -19,6 +19,10 @@ var shift := Vector2.ZERO
 ## Whether `land_cover` / `colour` continue the map's rasters (an imported map; a tactical cut has
 ## its margin from its own layer already).
 var continues_rasters := true
+## What the margin lies around: an imported map, or the cut (offset tiles) of `layer` itself.
+var imported: ImportedMap
+var inner_cut := Rect2i()
+var margin_m := 0.0
 ## The DEM of the cut (MapRing.over_cut), made on first use by `metres_at` (TASK-226b: the drawn
 ## ring and the water read one MapRing sum).
 var _dem: MapRing
@@ -39,6 +43,7 @@ static func for_imported(map: ImportedMap, margin: float) -> TheatreMargin:
 			margin
 		)
 		if result != null:
+			result.imported = map
 			return result
 	return null
 
@@ -50,6 +55,7 @@ static func for_cut(layer: TacticalLayer, cut: Rect2i, margin: float) -> Theatre
 	var result := around(layer, layer.offset_to_projected(cut.position), cut.size, margin)
 	if result != null:
 		result.continues_rasters = false
+		result.inner_cut = cut
 	return result
 
 
@@ -70,6 +76,7 @@ static func around(
 	var result := TheatreMargin.new()
 	result.layer = found
 	result.region = cut
+	result.margin_m = margin * m
 	var corner := Hex.to_world(MapTiles.offset_to_axial(cut.position.x, cut.position.y), Hex.SIZE)
 	result.shift = Vector2(
 		(found.origin_easting - origin.x) / m + corner.x,
@@ -84,6 +91,14 @@ func extend(inner_cover: LandCover, inner_colour: SatelliteColour) -> Dictionary
 	if not continues_rasters:
 		return {"cover": inner_cover, "colour": inner_colour}
 	return {"cover": land_cover(inner_cover), "colour": colour(inner_colour)}
+
+
+## The town ground (TASK-274a) of the map and this margin, in the map's own metres (exact, unlike
+## `shift`, whose projected origin is rounded to half a metre). Reads the layer.
+func town_ground() -> TownGround:
+	if imported != null:
+		return TownGround.for_imported(imported, margin_m)
+	return TownGround.cut(layer, inner_cut, margin_m)
 
 
 ## Every tactical layer of MAPS_DIR (folders with a layer index).

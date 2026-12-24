@@ -36,3 +36,10 @@ The land cover knows only "urban" for a whole built-up area, so town ground is a
 - A detached part of a town without its own place node is a village when it is under 100 ha.
 - A post-war block of four levels beside the old centre counts as block estate, because that rule comes before the inner city.
 - If the building or cover data is imported again, the bake must be run again after it.
+
+## Addendum: drawing the classes (TASK-274e, 2026-12-24)
+
+1. **One texture, read in the shared ground material.** The classes of the battle, its margin and the ring go into one R8 texture at 4 m (contact battle 4 544 x 3 648, 16.6 MB) read per pixel in `ground_surface`: no meshes, no draws, and the far macro bake shows the same ground. A paged or indirected texture would save about 10 MB for an extra fetch per pixel.
+2. **A coarse texture for the early exit.** One linear fetch at 32 m tells a pixel that no class is near. Without it the four class fetches cost 0.1–0.5 ms on views without a town.
+3. **Colour is data, the scan gives only the pattern.** Every class has a mean colour in `town_look.tres`; the scan is tinted to it. A new scan does not shift the palette.
+4. **Field parcels win over the green classes, hard ground wins over the parcels**: parcels are erased under classes 1–4 and drawn over 5–8.
