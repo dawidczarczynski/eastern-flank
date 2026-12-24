@@ -1,6 +1,6 @@
 # TASK-274e: Real-scale look: Towns (2/6): draw the town ground – flat textured classes instead of mud
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation (terrain material, textures, vegetation masks), data (look numbers in `.tres`)
 - **Depends on**: TASK-274a
 - **Sections**: ARCHITECTURE "Terrain rendering" (only the bullets Layers, Weights, Shader, Far macro texture, Satellite colour); ADR of TASK-274a, ADR 0031, ADR 0038, ADR 0039; docs/design/look_references.md §5

@@ -112,6 +112,13 @@ Railways (TASK-219a, opt-in `--railways`): hex rail links, style bytes and point
 `RailGeometry` sub-resource `rails`, cut to the map or per layer chunk like the roads. `--rail-lines-only` makes just the
 lines of a layer that exists (layout and bbox from its layer.tres).
 
+Town ground (TASK-274a, ADR 0048; layer only, `--town-ground-only`): ground classes, town zones, area polygons, cycle
+path ids and settlements of a layer that exists (tools/import_map_town.py), from its own committed chunks (dumped by
+tools/layer_dump.sh, or `--layer-dump=<dir>`) and the town area tiles `<cache>/osm/ta1_<lat>_<lon>_<deg>.json` that
+`tools/osm_pbf.py areas` makes; a missing tile always fails, nothing is downloaded. Written as one `town_<cx>_<cy>.tres`
+per chunk for tools/layer_to_res.sh. `--town-ground-png=<file>` with `--center=<lat,lon>` and `--size=<metres>x<metres>`
+draws the zones (left) and classes (right) of the layer's town ground instead.
+
 Buildings (TASK-193, ADR 0043; layer only, opt-in `--buildings`): the real building footprints and their tags
 (tools/import_map_buildings.py; from the building tiles `<cache>/osm/bu1_<lat>_<lon>_<deg>.json`, same grid as the
 lu1 / rd1 tiles, `BUILDINGS_PAUSE_S` between downloads, `--offline` fails naming a missing one), one packed
@@ -129,7 +136,9 @@ import math
 import os
 import re
 import struct
+import subprocess
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 import time
@@ -148,6 +157,7 @@ import import_map_parcels as parcels  # noqa: E402
 import import_map_rail as rail  # noqa: E402
 import import_map_rail_lines as rail_lines  # noqa: E402
 import import_map_roads as roads  # noqa: E402
+import import_map_town as town  # noqa: E402
 import import_map_trees as trees  # noqa: E402
 import import_map_water as water  # noqa: E402
 
@@ -3050,6 +3060,64 @@ def write_rail_lines(folder: Path, cache: Path, offline: bool, deg: float = OSM_
     return count
 
 
+def layer_grid(index: str, dump: Path) -> "town.Grid":
+    """The town ground's grid of a layer: its land-cover raster in the layer frame."""
+    layout = layer_layout(index)[0]
+
+    def field(name: str) -> float:
+        return float(re.search(r"^%s = (.*)$" % name, index, re.M).group(1))
+
+    cell = field("land_cover_cell_m")
+    if cell != town.COVER_M:
+        raise SystemExit("town ground needs a land cover of %g m cells, not %g m" % (town.COVER_M, cell))
+    return town.Grid(field("land_cover_origin_easting") - cell / 2 - layout.origin_e,
+                     layout.origin_n - field("land_cover_origin_northing") - cell / 2,
+                     int(field("land_cover_width")), int(field("land_cover_height")), town.read_dump(dump))  # fmt: skip
+
+
+def dump_layer(folder: Path, out: Path) -> None:
+    script = Path(__file__).resolve().parent / "layer_dump.sh"
+    if subprocess.run([str(script), str(folder), str(out)]).returncode != 0:
+        raise SystemExit("could not read the chunks of %s" % folder)
+
+
+def town_tile_paths(cache: Path, south: float, west: float, north: float, east: float,
+                    deg: float = OSM_TILE_DEG) -> List[Path]:  # fmt: skip
+    """The cached town area tiles of the bbox; they are only ever made by `tools/osm_pbf.py areas`."""
+    paths = [town.tile_path(cache, lat, lon, deg) for lat, lon in osm_tiles(south, west, north, east, deg)]
+    for path in paths:
+        if not path.exists():
+            raise SystemExit("missing town area tile %s (make it with tools/osm_pbf.py areas)" % path)
+    return paths
+
+
+def write_town_ground(folder: Path, cache: Path, dump: Path, deg: float = OSM_TILE_DEG, jobs: int = 1) -> int:
+    """`--town-ground-only`: the town ground of the existing layer in `folder`, one `town_<cx>_<cy>.tres` (TownData)
+    per chunk, for tools/layer_to_res.sh to put into the chunks. Returns the number of files."""
+    index = (folder / "layer.tres").read_text(encoding="utf-8")
+    layout, zone, bbox, side = layer_layout(index)
+    sources = town_tile_paths(cache, *bbox, deg)
+
+    def project(lat: float, lon: float) -> Tuple[float, float]:
+        e, n = to_utm(lat, lon, zone)
+        return e - layout.origin_e, n - layout.origin_n
+
+    def rect(key: Tuple[int, int]) -> Tuple[float, float, float, float]:
+        cx, cy = key[0] * side, key[1] * side
+        return chunk_rect(layout, cx, cy, min(side, layout.width - cx), min(side, layout.height - cy))
+
+    def write(key: Tuple[int, int], text: str) -> None:
+        with open(folder / ("town_%d_%d.tres" % key), "w", encoding="utf-8", newline="\n") as out:
+            out.write(text)
+
+    grid = layer_grid(index, dump)
+    for old in folder.glob("town_*.tres"):
+        old.unlink()
+    stats = town.bake(grid, dump, sources, project, rect, town.read_rules(), jobs, write)
+    print(town.stats_text(stats, town.road_way_ids(dump, list(grid.chunks))))
+    return stats["chunks"]
+
+
 def rail_tile_path(cache: Path, lat: float, lon: float, deg: float) -> Path:
     return cache / "osm" / ("%s_%.4f_%.4f_%.4f.json" % (rail.QUERY_VERSION, lat, lon, deg))
 
@@ -3169,8 +3237,39 @@ def run(argv: Sequence[str]) -> Path:
     parser.add_argument("--rail-lines-only", action="store_true",
                         help="only the railway lines (TASK-305) of the existing layer folder --out, as rails_*.tres that "
                              "tools/layer_to_res.sh puts into its chunks; everything else of the layer stays as it is")
+    parser.add_argument("--town-ground-only", action="store_true",
+                        help="only the town ground (TASK-274a, ADR 0048) of the existing layer folder --out, as "
+                             "town_*.tres that tools/layer_to_res.sh puts into its chunks")  # fmt: skip
+    parser.add_argument("--town-ground-png", help="draw the town ground of the layer folder --out around --center "
+                                                  "(lat,lon), --size metres wide x high, e.g. 4000x4000")  # fmt: skip
+    parser.add_argument("--layer-dump", help="with --town-ground-*: the chunks as tools/layer_dump.sh wrote them")
+    parser.add_argument("--jobs", type=int, default=max(1, os.cpu_count() or 1),
+                        help="worker processes of --town-ground-only (the output does not depend on it)")
     args = parser.parse_args(argv)
     profile = PROFILES[args.profile]
+    if args.town_ground_only or args.town_ground_png:
+        if profile is not LAYER:
+            parser.error("--town-ground-only and --town-ground-png need --profile=layer")
+        folder = Path(args.out)
+        with tempfile.TemporaryDirectory() as made:
+            dump = Path(args.layer_dump or made)
+            if not args.layer_dump:
+                dump_layer(folder, dump)
+            if args.town_ground_only:
+                count = write_town_ground(folder, Path(os.path.expanduser(args.cache)), dump, args.tile_deg, args.jobs)
+                print("Wrote %d town_*.tres; now run tools/layer_to_res.sh %s" % (count, args.out))
+            if args.town_ground_png:
+                if not (args.center and args.size):
+                    parser.error("--town-ground-png needs --center=<lat,lon> and --size=<metres>x<metres>")
+                index = (folder / "layer.tres").read_text(encoding="utf-8")
+                layout, zone = layer_layout(index)[:2]
+                e, n = to_utm(*_pair(args.center, ",", float), zone)
+                size = _pair(args.size.lower(), "x", int)
+                picture = town.picture(layer_grid(index, dump), dump, folder, e - layout.origin_e, layout.origin_n - n, *size)
+                Path(args.town_ground_png).parent.mkdir(parents=True, exist_ok=True)
+                Path(args.town_ground_png).write_bytes(picture)
+                print("Town ground picture: %s" % args.town_ground_png)
+        return folder
     if args.rail_lines_only:
         if profile is not LAYER:
             parser.error("--rail-lines-only needs --profile=layer")

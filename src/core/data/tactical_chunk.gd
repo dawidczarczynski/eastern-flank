@@ -29,6 +29,9 @@ extends Resource
 ## `buildings` (TASK-193, ADR 0043) is the real buildings that touch this chunk (BuildingGeometry,
 ## packed; a building on a chunk border is in each chunk with the same id); null in layers imported
 ## without `--buildings` and in chunks without buildings.
+## `town` (TASK-274a, ADR 0048) is the town ground of this chunk's blocks (TownData: ground classes,
+## zones, area polygons, cycle paths, settlements; look only); null in layers imported before it and
+## in chunks without a settlement.
 
 ## Planes of the decoded data; a chunk stored with `BASE_PLANES` gets the rest as zeros.
 const PLANES := 7
@@ -55,6 +58,7 @@ const BASE_PLANES := 5
 @export var roads: RoadGeometry
 @export var rails: RailGeometry
 @export var buildings: BuildingGeometry
+@export var town: TownData
 @export var rail_point_kinds: PackedInt32Array
 @export var rail_point_names: PackedStringArray
 @export var rail_point_positions: PackedVector2Array
@@ -71,6 +75,8 @@ func problem() -> String:
 		return "rails: " + rails.problem()
 	if water != null and water.problem() != "":
 		return "water: " + water.problem()
+	if town != null and town.problem() != "":
+		return "town: " + town.problem()
 	return ""
 
 

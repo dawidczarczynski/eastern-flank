@@ -417,6 +417,19 @@ func buildings_chunk(key: Vector2i) -> BuildingGeometry:
 	return chunk.buildings
 
 
+## The town ground (TASK-274a) of chunk `key` (loaded on first use, decoded only where it is read);
+## null for a chunk without settlements, an old layer, an unknown key or bad data. `TownGround.cut`
+## gathers a cut's.
+func town_chunk(key: Vector2i) -> TownData:
+	if chunk_size <= 0:
+		return null
+	_planes_at(Vector2i(key.x * chunk_size, key.y * chunk_size))
+	var chunk: TacticalChunk = _chunks.get(key)
+	if chunk == null or chunk.town == null or chunk.town.problem() != "":
+		return null
+	return chunk.town
+
+
 ## The buildings whose outer ring's bounds touch `region` (tiles, + `margin_m`), each once (by id),
 ## in the layer's frame; the same set as `RegionBuildings.cut` (tests and tools).
 func buildings_in(region: Rect2i, margin_m: float = 0.0) -> BuildingGeometry:

@@ -1,6 +1,6 @@
 # TASK-274a: Real-scale look: Towns (1/6): town zones and ground classes baked into the map data
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: tooling (importer, OSM extract reader), core data (packed raster and polygons, rules in `.tres`); no presentation
 - **Depends on**: –
 - **Sections**: ADR 0043 (packed block, "Research", footprints), ADR 0028; ADR 0044 only its status; `tools/import_map.py` docstring; `data/maps/CREDITS` "suwalki_tactical"
@@ -65,29 +65,29 @@ Polygon classes: parking and garages asphalt; square and pedestrian area slabs (
 ## Acceptance criteria (testable)
 
 Importer (Python tests in `tools/test_import_map.py`, synthetic extract and fixture layer):
-- [ ] `tools/osm_pbf.py` writes area tiles `ta1_<lat>_<lon>_<deg>.json` from the Geofabrik extracts: every polygon kind above, `place` nodes, and `path` / `footway` / `cycleway` ways with `surface` and `bicycle`; the `bu1` tiles it makes are byte-identical to before. No Overpass request is made.
-- [ ] `import_map.py --profile=layer --town-ground-only` adds the bake to the existing layer from its **committed** cover and buildings (a headless dump of the chunks; this machine no longer has the other OSM tiles) and the `ta1` tiles; `--offline` fails naming a missing tile.
-- [ ] Two runs give byte-identical output; only integer hashes of position, never `GameState.rng`.
-- [ ] After the re-import every other field of all 121 chunks equals the committed one.
-- [ ] A fixture town gives each of zones 1–6 at a named cell; a tall-block cell is 3 and a small-house cell is 4 at the same distance from the centre.
-- [ ] A `cycleway` and a `path` + `bicycle=designated` are in the cycle path list, a plain `footway` is not; the share of list ids missing from the committed roads is printed and recorded (the extract is newer than the roads).
-- [ ] A fixture village has only zone 7 (only 8 from 30 ha), no slabs, setts or asphalt outside polygons, and gravel or trodden earth only within 8 m of a footprint or on an unpaved OSM footpath.
-- [ ] The hard share (classes 1–4) falls strictly from zone 1 to 2 to 3 to 4, and is 0 in zone 6 without polygons.
-- [ ] Overlapping polygons: the smallest wins, ties by lower OSM id; a polygon beats the zone fill; a `surface=grass` parking is lawn.
-- [ ] Trodden earth in a town lies only on cells crossed by a `path` / `footway` with an unpaved `surface`, or a `path` without the tag.
-- [ ] Forest, water, marsh, field and orchard cover gives class 0, except inside a town area polygon (allotments); forest and water always win. Cells under footprints take the ground around them; roads are not in the raster (drawn on top).
-- [ ] No cell of a town settlement on open or URBAN cover has class 0.
+- [x] `tools/osm_pbf.py` writes area tiles `ta1_<lat>_<lon>_<deg>.json` from the Geofabrik extracts: every polygon kind above, `place` nodes, and `path` / `footway` / `cycleway` ways with `surface` and `bicycle`; the `bu1` tiles it makes are byte-identical to before. No Overpass request is made.
+- [x] `import_map.py --profile=layer --town-ground-only` adds the bake to the existing layer from its **committed** cover and buildings (a headless dump of the chunks; this machine no longer has the other OSM tiles) and the `ta1` tiles; `--offline` fails naming a missing tile.
+- [x] Two runs give byte-identical output; only integer hashes of position, never `GameState.rng`.
+- [x] After the re-import every other field of all 121 chunks equals the committed one.
+- [x] A fixture town gives each of zones 1–6 at a named cell; a tall-block cell is 3 and a small-house cell is 4 at the same distance from the centre.
+- [x] A `cycleway` and a `path` + `bicycle=designated` are in the cycle path list, a plain `footway` is not; the share of list ids missing from the committed roads is printed and recorded (the extract is newer than the roads).
+- [x] A fixture village has only zone 7 (only 8 from 30 ha), no slabs, setts or asphalt outside polygons, and gravel or trodden earth only within 8 m of a footprint or on an unpaved OSM footpath.
+- [x] The hard share (classes 1–4) falls strictly from zone 1 to 2 to 3 to 4, and is 0 in zone 6 without polygons.
+- [x] Overlapping polygons: the smallest wins, ties by lower OSM id; a polygon beats the zone fill; a `surface=grass` parking is lawn.
+- [x] Trodden earth in a town lies only on cells crossed by a `path` / `footway` with an unpaved `surface`, or a `path` without the tag.
+- [x] Forest, water, marsh, field and orchard cover gives class 0, except inside a town area polygon (allotments); forest and water always win. Cells under footprints take the ground around them; roads are not in the raster (drawn on top).
+- [x] No cell of a town settlement on open or URBAN cover has class 0.
 
 Core data (GDScript tests in `tests/unit/`):
-- [ ] `TacticalChunk` carries the packed raster, the cycle path ids, the settlement rows and the packed area polygons (every kind above with its own id, also the land-use areas that only feed zones; surface; rings simplified to 1 m); null in an old layer. Truncated data gives a `problem()` text and no ground, never a crash.
-- [ ] `TownGround` (pure) answers class and zone at a world point for a layer cut and for the imported Suwałki map, equal within one cell for the same real place, and equal on both sides of a chunk border; 0 off the settlements and on maps without data.
-- [ ] Loading a chunk does not decode the raster; the first read is thread-safe. Timing test: the Suwałki contact cut with its margin is read in ≤ 100 ms.
-- [ ] Hex terrain, movement cost, defence and line of sight are unchanged (existing tests and goldens untouched).
+- [x] `TacticalChunk` carries the packed raster, the cycle path ids, the settlement rows and the packed area polygons (every kind above with its own id, also the land-use areas that only feed zones; surface; rings simplified to 1 m); null in an old layer. Truncated data gives a `problem()` text and no ground, never a crash.
+- [x] `TownGround` (pure) answers class and zone at a world point for a layer cut and for the imported Suwałki map, equal within one cell for the same real place, and equal on both sides of a chunk border; 0 off the settlements and on maps without data.
+- [x] Loading a chunk does not decode the raster; the first read is thread-safe. Timing test: the Suwałki contact cut with its margin is read in ≤ 100 ms.
+- [x] Hex terrain, movement cost, defence and line of sight are unchanged (existing tests and goldens untouched).
 
 Output for the human:
-- [ ] `--town-ground-png=<file>` with a centre and size draws zones (left) and classes (right) with footprints and a legend; made for Suwałki town centre (4 × 4 km) and the village of the perf view `village` (2 × 2 km).
-- [ ] Added disk size recorded in the ADR; estimate 20–60 MB. No cap, but above 120 MB stop and ask the human before committing.
-- [ ] New ADR (next free number, 0048 today): format, zone rules, polygon precedence, source. `data/maps/CREDITS` gets the extract timestamp, counts and rebuild commands.
+- [x] `--town-ground-png=<file>` with a centre and size draws zones (left) and classes (right) with footprints and a legend; made for Suwałki town centre (4 × 4 km) and the village of the perf view `village` (2 × 2 km).
+- [x] Added disk size recorded in the ADR; estimate 20–60 MB. No cap, but above 120 MB stop and ask the human before committing.
+- [x] New ADR (next free number, 0048 today): format, zone rules, polygon precedence, source. `data/maps/CREDITS` gets the extract timestamp, counts and rebuild commands.
 
 ## Playtest (for the human)
 
@@ -106,4 +106,26 @@ None (map data only).
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**Done (2026-12-24).** Data only; the battle draws nothing new. Details and numbers: ADR 0048.
+
+- `tools/osm_pbf.py areas` makes the 72 `ta1_*` tiles from the Geofabrik extracts of 2026-12-23T21:21:27Z (319 MB, 7.3 min, 1.0 GB of memory). The `bu1` output was compared with the previous script on the whole Kaliningrad extract: identical. No Overpass request.
+- `tools/import_map_town.py` + `import_map.py --town-ground-only` / `--town-ground-png`; `tools/layer_dump.sh` reads cover, buildings and road ids back from the committed chunks; `tools/layer_to_res.sh` merges `town_*.tres`. Bake 7.6 min on 4 cores.
+- Core: `TownGroundRules` (`data/map/town_ground.tres`), `TownData` (`TacticalChunk.town`), `TownGround`, `TownArea`; `RegionBuildings.home_of` split out of `for_imported`.
+- **Size**: +43.5 MB (113.78 -> 157.32 MB). All 121 chunks equal git HEAD in every other field (separate comparison script, not the merge tool's own check).
+- **Content**: 10 cities, 317 towns, 3 308 large villages, 89 469 villages; 331 943 blocks; 309 216 stored polygons.
+- **Cycle paths**: 11 736 ways, 126 (1.1 %) missing from the committed roads.
+- **Reading** the Suwalki contact cut with its 500 m margin: about 23 ms (budget 100 ms).
+- **Debug images**: `.screenshots/274a/suwalki_town.png` and `village.png` (not committed).
+
+**No rule number was changed.** Choices where the spec was open or the bake differs from it:
+
+- Trodden paths replace soft ground only (lawn, rough grass, scrub); over slabs, setts or asphalt the hard ground stays.
+- Polygons with a bare-earth `surface` (ground, dirt, sand) are gravel, so trodden earth stays on footpaths and in village yards.
+- Underground, multi-storey and rooftop car parks are skipped.
+- The raster is compressed per 2 km segment instead of per chunk, so a cut decodes only what it touches.
+- Stored polygons are those that touch a settlement; scrub or parks far from any are left out.
+- `TacticalChunk.problem()` finds truncated rasters; damage inside a segment shows on its first read (no ground there) and in `check_all()`, which the merge tool runs.
+
+**Limits** (seen in the images): open land inside a town that is neither URBAN nor beside a building stays class 0 (river meadows in Suwalki); marsh, field and orchard cover cuts 16 m notches into village yards; detached parts of a town without a place node are villages when under 100 ha; four-storey blocks beside the old centre are block estate, not inner city; dense rows of houses within the inner radius become inner city patches.
+
+**Review (2026-12-24).** A place node outside the built-up cells could miss its settlement behind a lonely farm (`Settlements.nearest`): fixed with a test and re-baked; 7 of 121 chunks changed, the counts did not. After the final merge all 121 chunks again equal git HEAD outside `town`. Evidence without an automated test: the `bu1` comparison, `tools/layer_dump.sh` (the real bake) and the 1 m simplification. Seen in the Suwalki image: some dense rows of houses in the south-east and north-east become inner city; to be judged in TASK-274e.

@@ -1,4 +1,5 @@
-"""Building tiles from Geofabrik OpenStreetMap extracts (TASK-193, ADR 0043). Python 3.8, stdlib only.
+"""Building and town area tiles from Geofabrik OpenStreetMap extracts (TASK-193, ADR 0043; TASK-274a, ADR 0048).
+Python 3.8, stdlib only.
 
 overpass-api.de refuses this project's bulk downloads, so the building tiles `<cache>/osm/bu1_<lat>_<lon>_<deg>.json`
 that `tools/import_map.py --buildings` reads are made from the regional `.osm.pbf` extracts of
@@ -8,9 +9,15 @@ every `building=*` / `building:part=*` way and relation and every `man_made=silo
 water_tower` node, way and relation whose geometry box reaches the tile, with inline geometry (relations: each way
 member's geometry) and only the tags the importer and the coverage count read (`KEEP_KEYS`).
 
+The town area tiles `<cache>/osm/ta1_<lat>_<lon>_<deg>.json` (`TOWN_AREAS`, read by `tools/import_map.py
+--town-ground-only`) have the same shape: the area polygons of `area_tags` in data/map/town_ground.tres (closed ways
+and multipolygons), the `place=city|town|village|hamlet` nodes and the `highway=path|footway|cycleway` ways with
+`surface` and `bicycle`.
+
 Usage:
   python3 tools/osm_pbf.py download   [--cache=DIR]           the extracts into <cache>/pbf/ (resumable)
   python3 tools/osm_pbf.py tiles      [--cache=DIR] [--jobs=4] the 72 bu1 tiles of the theatre from them
+  python3 tools/osm_pbf.py areas      [--cache=DIR] [--jobs=4] the 72 ta1 tiles of the theatre from them
 
 The reader (`blobs`, `PrimitiveBlock`) decodes only what this needs: zlib blobs, the string table, dense nodes,
 ways and relations (no metadata, no lzma / zstd blobs). Memory stays bounded: one extract at a time, three passes
@@ -35,10 +42,11 @@ from bisect import bisect_left
 from itertools import accumulate
 from multiprocessing import get_context
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map_buildings as buildings  # noqa: E402
+import import_map_town as town  # noqa: E402
 
 DEFAULT_CACHE = Path(os.path.expanduser("~/.cache/eastern-flank/maps"))
 GEOFABRIK = "https://download.geofabrik.de/"
@@ -50,7 +58,29 @@ THEATRE = (52.88051, 20.23834, 55.46576, 25.64914)  # south, west, north, east o
 TILE_DEG = 0.5
 KEEP_KEYS = frozenset(("building", "building:part", "man_made", "building:levels", "height", "building:material",
                        "roof:shape", "roof:material", "roof:colour", "roof:color", "start_date", "type"))  # fmt: skip
-USER_AGENT = "eastern-flank-map-import/1 (offline game map builder; one-off download)"
+USER_AGENT = "osm-extract-reader/1 (one-off download)"
+
+
+def _wanted_building(kind: str, tags: Dict[str, str]) -> bool:
+    if kind == "node":
+        return tags.get("man_made", "") in buildings.MAN_MADE
+    return "building" in tags or "building:part" in tags or tags.get("man_made", "") in buildings.MAN_MADE
+
+
+class TileKind:
+    """What one kind of tiles takes from an extract: the tags kept, `wanted(element type, kept tags)` and the tile
+    file of (cache, lat, lon, deg)."""
+
+    def __init__(self, name: str, keep_keys: frozenset, wanted: Callable[[str, Dict[str, str]], bool],
+                 tile_path: Callable[[Path, float, float, float], Path]) -> None:  # fmt: skip
+        self.name = name
+        self.keep_keys = keep_keys
+        self.wanted = wanted
+        self.tile_path = tile_path
+
+
+BUILDINGS = TileKind(buildings.BUILDINGS_QUERY_VERSION, KEEP_KEYS, _wanted_building, buildings.buildings_tile_path)
+TOWN_AREAS = TileKind(town.TILE_VERSION, town.KEEP_KEYS, town.wanted_element, town.tile_path)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -210,11 +240,7 @@ class PrimitiveBlock:
 
     def tags(self, keys: Sequence[int], vals: Sequence[int]) -> Dict[str, str]:
         s = self.strings
-        return {s[k]: s[v] for k, v in zip(keys, vals) if s[k] in KEEP_KEYS}
-
-
-def _wanted(tags: Dict[str, str]) -> bool:
-    return "building" in tags or "building:part" in tags or tags.get("man_made", "") in buildings.MAN_MADE
+        return {s[k]: s[v] for k, v in zip(keys, vals) if s[k] in _KIND.keep_keys}
 
 
 def _entity(block: PrimitiveBlock, span: Tuple[int, int]) -> Dict[int, object]:
@@ -228,6 +254,7 @@ def _entity(block: PrimitiveBlock, span: Tuple[int, int]) -> Dict[int, object]:
 # ---------------------------------------------------------------------------------------------------------------
 # Passes (each runs on one blob in a worker process).
 
+_KIND: TileKind = BUILDINGS  # what the running passes look for (inherited by the worker processes)
 _NEEDED_WAYS: frozenset = frozenset()
 _NEEDED_NODES = array("q")
 
@@ -243,7 +270,7 @@ def _relations(job: Tuple[Path, int, int]) -> List[tuple]:
         keys = packed(block.data, e[2]) if 2 in e else []
         vals = packed(block.data, e[3]) if 3 in e else []
         tags = block.tags(keys, vals)
-        if not _wanted(tags):
+        if not _KIND.wanted("relation", tags):
             continue
         roles = packed(block.data, e[8]) if 8 in e else []
         ids = deltas(block.data, e[9]) if 9 in e else []
@@ -263,7 +290,7 @@ def _ways(job: Tuple[Path, int, int]) -> List[tuple]:
         keys = packed(block.data, e[2]) if 2 in e else []
         vals = packed(block.data, e[3]) if 3 in e else []
         tags = block.tags(keys, vals)
-        wanted = _wanted(tags)
+        wanted = _KIND.wanted("way", tags)
         if wanted or e[1] in _NEEDED_WAYS:
             out.append((e[1], tags if wanted else None, array("q", deltas(block.data, e[8]) if 8 in e else [])))
     return out
@@ -305,11 +332,11 @@ def _nodes(job: Tuple[Path, int, int]) -> Tuple[array, array, array, List[tuple]
                 while pos < len(kv) and k < len(ids):
                     tags = {}
                     while kv[pos] != 0:
-                        if s[kv[pos]] in KEEP_KEYS:
+                        if s[kv[pos]] in _KIND.keep_keys:
                             tags[s[kv[pos]]] = s[kv[pos + 1]]
                         pos += 2
                     pos += 1
-                    if tags.get("man_made", "") in buildings.MAN_MADE:
+                    if _KIND.wanted("node", tags):
                         if lat_raw is None:
                             lat_raw = deltas(block.data, parts[8])
                             lon_raw = deltas(block.data, parts[9])
@@ -328,7 +355,7 @@ def _nodes(job: Tuple[Path, int, int]) -> Tuple[array, array, array, List[tuple]
                 lons.append(lon)
             tags = block.tags(packed(block.data, node[2]) if 2 in node else [],
                               packed(block.data, node[3]) if 3 in node else [])  # fmt: skip
-            if tags.get("man_made", "") in buildings.MAN_MADE:
+            if _KIND.wanted("node", tags):
                 tagged.append((node_id, lat, lon, tags))
     return found, lats, lons, tagged
 
@@ -385,9 +412,10 @@ class TileWriter:
         self.files = {}
 
 
-def extract_to_lines(path: Path, writer: TileWriter, jobs: int) -> dict:
-    """Streams the building elements of one extract into `writer`; returns counts."""
-    global _NEEDED_WAYS, _NEEDED_NODES
+def extract_to_lines(path: Path, writer: TileWriter, jobs: int, kind_of: TileKind = BUILDINGS) -> dict:
+    """Streams the elements of one extract that `kind_of` wants into `writer`; returns counts."""
+    global _KIND, _NEEDED_WAYS, _NEEDED_NODES
+    _KIND = kind_of
     started = time.time()
     data_blobs = [(path, offset, size) for kind, offset, size in blobs(path) if kind == "OSMData"]
     ctx = get_context("fork")
@@ -424,7 +452,7 @@ def extract_to_lines(path: Path, writer: TileWriter, jobs: int) -> dict:
                 lon_of[at] = lon
                 have[at] = 1
             nodes.extend(tagged)
-    print("  %s: %d of the nodes found, %d man_made nodes (%.0f s)" % (path.name, sum(have), len(nodes),
+    print("  %s: %d of the nodes found, %d tagged nodes (%.0f s)" % (path.name, sum(have), len(nodes),
           time.time() - started), file=sys.stderr)  # fmt: skip
 
     def geometry(refs: Sequence[int]) -> Tuple[List[int], List[int]]:
@@ -465,8 +493,9 @@ def extract_to_lines(path: Path, writer: TileWriter, jobs: int) -> dict:
     return counts
 
 
-def merge_tiles(folder: Path, cache: Path, tiles: Sequence[Tuple[float, float]], deg: float, generator: str) -> List[Path]:
-    """Writes the bu1 tile files from the JSON lines: each element once (the first line of its type and id), sorted
+def merge_tiles(folder: Path, cache: Path, tiles: Sequence[Tuple[float, float]], deg: float, generator: str,
+                kind_of: TileKind = BUILDINGS) -> List[Path]:  # fmt: skip
+    """Writes the tile files of `kind_of` from the JSON lines: each element once (the first line of its type and id), sorted
     by type (node, way, relation) and id."""
     order = {"node": 0, "way": 1, "relation": 2}
     out = []
@@ -478,7 +507,7 @@ def merge_tiles(folder: Path, cache: Path, tiles: Sequence[Tuple[float, float]],
                 for line in f:
                     head = json.loads(line)
                     elements.setdefault((order[head["type"]], head["id"]), line.rstrip("\n"))
-        path = buildings.buildings_tile_path(cache, key[0], key[1], deg)
+        path = kind_of.tile_path(cache, key[0], key[1], deg)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".part")
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
@@ -535,7 +564,7 @@ def download(cache: Path, regions: Sequence[str] = REGIONS) -> List[Path]:
 
 def main(argv: Sequence[str]) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("command", choices=("download", "tiles"))
+    parser.add_argument("command", choices=("download", "tiles", "areas"))
     parser.add_argument("--cache", default=str(DEFAULT_CACHE))
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2)))
     args = parser.parse_args(argv)
@@ -544,7 +573,8 @@ def main(argv: Sequence[str]) -> None:
     if args.command == "download":
         return
     tiles = tile_grid(*THEATRE, TILE_DEG)
-    folder = cache / "pbf" / "bu1_lines"
+    kind_of = TOWN_AREAS if args.command == "areas" else BUILDINGS
+    folder = cache / "pbf" / (kind_of.name + "_lines")
     for old in folder.glob("*.jsonl") if folder.exists() else []:
         old.unlink()
     writer = TileWriter(folder, tiles, TILE_DEG)
@@ -552,10 +582,10 @@ def main(argv: Sequence[str]) -> None:
     for path in paths:
         stamp = header_timestamp(path)
         dates.append("%s %s" % (path.name, time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stamp)) if stamp else "?"))
-        extract_to_lines(path, writer, args.jobs)
+        extract_to_lines(path, writer, args.jobs, kind_of)
     writer.close()
     generator = "Geofabrik extracts (%s), tools/osm_pbf.py" % "; ".join(dates)
-    out = merge_tiles(folder, cache, tiles, TILE_DEG, generator)
+    out = merge_tiles(folder, cache, tiles, TILE_DEG, generator, kind_of)
     print("%d tiles, %.1f MB: %s" % (len(out), sum(p.stat().st_size for p in out) / 1e6, generator))
 
 

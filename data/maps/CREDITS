@@ -205,6 +205,17 @@ meadows, grass, grassland, heath, scrub - for the fields terrain). Imported 2026
   (changes only the rail lines of the chunks). 6214 lines, 8302 runs, 88158 vertices; 738 bridges
   (25.8 km), 14 tunnels (2.4 km); 99 chunks carry lines; 113.32 -> 113.78 MB of .res.
   Map data (c) OpenStreetMap contributors, ODbL 1.0.)
+  (town ground, TASK-274a, ADR 0048, 2026-12-24): ground classes, town zones, town area polygons, cycle
+  path ids and settlements from 72 OSM area tiles "ta1_*" of 0.5 x 0.5 degrees (same grid), cut from the
+  Geofabrik extracts of the same six regions as the buildings, replication timestamp 2026-12-23T21:21:27Z,
+  and from the committed land cover and buildings; reproduce with
+    python3 tools/osm_pbf.py areas --jobs=4
+    python3 tools/import_map.py --profile=layer --town-ground-only --name=suwalki_tactical \
+      --out=data/maps/suwalki_tactical --offline && tools/layer_to_res.sh data/maps/suwalki_tactical
+  (changes only the town ground of the chunks). 331943 blocks of 256 m in 120 chunks, 309216 polygons,
+  10 cities, 317 towns, 92777 villages, 11736 cycle path ways; 113.78 -> 157.32 MB of .res.
+  Map data (c) OpenStreetMap contributors, ODbL 1.0, via Geofabrik GmbH; a derivative database, available
+  under the ODbL 1.0 as well.)
   (the committed layer was built with --offline added, after the lu1 tiles were downloaded;
   a re-download gets today's OpenStreetMap, so the result may differ from the committed files)
 

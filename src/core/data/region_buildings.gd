@@ -20,8 +20,21 @@ static func cut(layer: TacticalLayer, region: Rect2i, margin_m: float) -> Buildi
 ## centre of its tile (0, 0)): gathered from the first layer under data/maps/ with the map's CRS and
 ## hex spacing that holds the map's origin; null when none does.
 static func for_imported(map: ImportedMap, margin_m: float) -> BuildingGeometry:
-	if map == null:
+	var home := home_of(map)
+	if home.is_empty():
 		return null
+	var layer: TacticalLayer = home["layer"]
+	var found := gather(layer, home["region"], margin_m, false)
+	found.points = Transform2D(0.0, home["shift"]) * found.points
+	return found
+
+
+## Where an imported map lies in a theatre layer: {"layer": TacticalLayer, "region": the tiles
+## around it, "shift": layer frame -> map frame (x east, z south from each one's tile (0, 0)
+## centre)}; empty when no layer holds it.
+static func home_of(map: ImportedMap) -> Dictionary:
+	if map == null:
+		return {}
 	for folder in DirAccess.get_directories_at(TacticalLayer.MAPS_DIR):
 		if not FileAccess.file_exists(
 			TacticalLayer.MAPS_DIR + folder + "/" + TacticalLayer.INDEX_FILE
@@ -38,14 +51,11 @@ static func for_imported(map: ImportedMap, margin_m: float) -> BuildingGeometry:
 		var region := Rect2i(first, Vector2i(map.width, map.height) + Vector2i(3, 4))
 		if layer.region_problem(region) != "":
 			continue
-		var found := gather(layer, region, margin_m, false)
-		# Layer frame -> map frame: x east, z south from each one's tile (0, 0) centre.
 		var shift := Vector2(
 			layer.origin_easting - map.origin_easting, map.origin_northing - layer.origin_northing
 		)
-		found.points = Transform2D(0.0, shift) * found.points
-		return found
-	return null
+		return {"layer": layer, "region": region, "shift": shift}
+	return {}
 
 
 ## The buildings of `region` (+ `margin_m`), in the layer's frame (`in_cut_frame` false) or the

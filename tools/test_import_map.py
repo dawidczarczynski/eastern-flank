@@ -12,8 +12,11 @@ it into tiles the way the Overpass API answers a bbox query (whole ways and rela
 op_dem.tif and the golden map tests/fixtures/maps/sample_op_map.tres.
 """
 import base64
+import contextlib
+import io
 import json
 import math
+import re
 import shutil
 import struct
 import sys
@@ -21,7 +24,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
-from typing import Optional
+from typing import Iterator, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_map  # noqa: E402
@@ -29,6 +32,7 @@ import import_map_buildings as buildings  # noqa: E402
 import import_map_rail as rail  # noqa: E402
 import import_map_rail_lines as rail_lines  # noqa: E402
 import import_map_roads as roads  # noqa: E402
+import import_map_town as town  # noqa: E402
 import import_map_water as water  # noqa: E402
 import osm_pbf  # noqa: E402
 
@@ -4076,6 +4080,396 @@ class OsmPbfTest(unittest.TestCase):
                                                     buildings.read_tag_tables())  # fmt: skip
             collector.add(block)
             self.assertEqual([len(b["rings"]) for b in collector.build()["buildings"]], [2])
+
+
+class OsmPbfTownAreasTest(unittest.TestCase):
+    """tools/osm_pbf.py areas: the `ta1` tiles."""
+
+    def test_areas_places_and_paths_become_tiles_and_nothing_else(self) -> None:
+        words = ["", "amenity", "parking", "surface", "grass", "place", "town", "locality", "highway", "path", "footway",
+                 "cycleway", "track", "bicycle", "designated", "area", "yes", "pedestrian", "landuse", "industrial",
+                 "forest", "type", "multipolygon", "outer", "building", "name"]  # fmt: skip
+        table = _pb(1, b"".join(_pb(1, t.encode()) for t in words))
+        s = {t: k for k, t in enumerate(words)}
+        coords = {1: (54.1, 22.6), 2: (54.1, 22.602), 3: (54.102, 22.602), 4: (54.102, 22.6), 5: (54.2, 22.7),
+                  6: (54.21, 22.7)}  # fmt: skip
+        ids = sorted(coords)
+        kv: list = []
+        for i in ids:
+            kv += {5: [s["place"], s["town"]], 6: [s["place"], s["locality"]]}.get(i, []) + [0]
+        dense = _pb(2, _pb(1, _pb_packed(ids, True)) + _pb(8, _pb_packed([round(coords[i][0] * 1e7) for i in ids], True))
+                    + _pb(9, _pb_packed([round(coords[i][1] * 1e7) for i in ids], True)) + _pb(10, _pb_packed(kv)))
+        ring = [1, 2, 3, 4, 1]
+
+        def way(i: int, refs: list, **tags: str) -> bytes:
+            return _pb(3, _pb(1, i) + _pb(2, _pb_packed([s[k] for k in tags])) + _pb(
+                3, _pb_packed([s[v] for v in tags.values()])) + _pb(8, _pb_packed(refs, True)))  # fmt: skip
+
+        ways = table + _pb(2, b"".join([
+            way(10, ring, amenity="parking", surface="grass", name="name"), way(11, [1, 2], highway="cycleway"),
+            way(12, [1, 2], highway="path", bicycle="designated"), way(13, [1, 2], highway="track"),
+            way(14, ring, highway="pedestrian", area="yes"), way(15, ring, highway="pedestrian"),
+            way(16, ring, landuse="forest"), way(17, ring, building="yes"), way(18, ring)]))  # fmt: skip
+        relation = _pb(4, _pb(1, 200) + _pb(2, _pb_packed([s["type"], s["landuse"]]))
+                       + _pb(3, _pb_packed([s["multipolygon"], s["industrial"]])) + _pb(8, _pb_packed([s["outer"]]))
+                       + _pb(9, _pb_packed([18], True)) + _pb(10, _pb_packed([1])))  # fmt: skip
+        with tempfile.TemporaryDirectory() as tmp:
+            pbf = Path(tmp) / "x.osm.pbf"
+            pbf.write_bytes(_pb_file([table + _pb(2, dense), ways, table + _pb(2, relation)]))
+            tiles = osm_pbf.tile_grid(54.0, 22.5, 54.4, 22.9, 0.5)
+            writer = osm_pbf.TileWriter(Path(tmp) / "lines", tiles, 0.5)
+            osm_pbf.extract_to_lines(pbf, writer, 1, osm_pbf.TOWN_AREAS)
+            writer.close()
+            osm_pbf.merge_tiles(Path(tmp) / "lines", Path(tmp), tiles, 0.5, "test", osm_pbf.TOWN_AREAS)
+            tile = json.loads((Path(tmp) / "osm/ta1_54.0000_22.5000_0.5000.json").read_text(encoding="utf-8"))
+        self.assertEqual([(e["type"], e["id"]) for e in tile["elements"]],
+                         [("node", 5), ("way", 10), ("way", 11), ("way", 12), ("way", 14), ("relation", 200)])  # fmt: skip
+        self.assertEqual(tile["elements"][1]["tags"], {"amenity": "parking", "surface": "grass"}, "no names")
+
+
+class TownFixture:
+    """A synthetic layer of 2 x 2 chunks with a town (centre `TOWN`), a village and a large village, as a layer dump
+    and `ta1` tiles. Positions are metres of the layer frame (x east, z south)."""
+
+    TOWN, VILLAGE, LARGE = (4000.0, 4000.0), (10000.0, 3000.0), (10000.0, 8000.0)
+    HEXES, COVER = (56, 48), (860, 640)
+    SPLIT = (251, 249)  # the chunk border runs through the town, off the 16 cell block grid
+    NW = (-133.0, -147.989)
+
+    def __init__(self, folder: Path, areas: bool = True) -> None:
+        self.folder, self.dump, self.cache = folder / "layer", folder / "dump", folder / "cache"
+        for path in (self.folder, self.dump, self.cache / "osm"):
+            path.mkdir(parents=True)
+        self.layout = import_map.HexLayout(*self.HEXES, 250.0, 620000.0, 6000000.0)
+        self.elements: list = []
+        self.buildings: list = []
+        self.cover = [bytearray(self.COVER[0]) for _ in range(self.COVER[1])]
+        self._town()
+        self._villages()
+        if areas:
+            self._areas()
+        self._write()
+
+    def disc(self, at: tuple, radius: float, code: int) -> None:
+        c0, r0 = [int((v - o - radius) // 16) for v, o in zip(at, self.NW)]
+        for r in range(max(0, r0), min(self.COVER[1], r0 + int(radius // 8) + 2)):
+            for c in range(max(0, c0), min(self.COVER[0], c0 + int(radius // 8) + 2)):
+                x, z = self.NW[0] + 16 * c + 8, self.NW[1] + 16 * r + 8
+                if math.hypot(x - at[0], z - at[1]) <= radius:
+                    self.cover[r][c] = code
+
+    def house(self, x: float, z: float, w: float, h: float, kind: int = 0, levels: int = 0) -> None:
+        x0, x1, z0, z1 = [int(round(10 * v)) for v in (x - w / 2, x + w / 2, z - h / 2, z + h / 2)]
+        self.buildings.append({"id": (len(self.buildings) + 1) * 1024, "type": kind, "flags": 0, "levels": levels,
+                               "height_dm": 0, "material": 0, "roof_shape": 0, "roof_material": 0, "roof_colour": 0,
+                               "rings": [[(x0, z0), (x0, z1), (x1, z1), (x1, z0)]]})  # fmt: skip
+
+    def _town(self) -> None:
+        apartments = buildings.read_tag_tables()["types"]["apartments"]
+        tx, tz = self.TOWN
+        self.disc(self.TOWN, 1400.0, 3)
+        for i in range(-43, 44):
+            for j in range(-43, 44):
+                x, z = i * 32.0, j * 32.0
+                d = math.hypot(x, z)
+                if d > 1390 or max(abs(x), abs(z)) < 50 or (z < -600 and abs(x) < 400) or (z > 600 and abs(x) < 400):
+                    continue  # the square, the wasteland in the north, the works in the south
+                if d <= 280:
+                    self.house(tx + x, tz + z, 20, 20)
+                elif d <= 720:
+                    self.house(tx + x, tz + z, 17, 17)
+                elif x > 0 and i % 2 == 0 and j % 2 == 0:
+                    self.house(tx + x, tz + z, 50, 12, apartments, 5)
+                elif x < 0:
+                    self.house(tx + x, tz + z, 10, 10)
+        self.house(tx, tz + 1000, 80, 40)
+        self.disc((tx + 900, tz - 700), 60.0, 4)  # a wood
+        self.disc((tx + 900, tz + 700), 60.0, 6)  # a pond
+
+    def _villages(self) -> None:
+        for at, radius in ((self.VILLAGE, 200.0), (self.LARGE, 340.0)):
+            self.disc(at, radius, 3)
+            for i in range(-3, 4):
+                self.house(at[0] + 45 * i, at[1] + 20, 12, 9)
+        # Two lonely farms without URBAN cover: two buildings are no settlement, three are.
+        for x, n in ((7000.0, 2), (7600.0, 3)):
+            for k in range(n):
+                self.house(x + 20 * k, 6000.0, 10, 10)
+
+    def way(self, way_id: int, points: list, **tags: str) -> None:
+        geometry = []
+        for x, z in points:
+            lat, lon = import_map.from_utm(self.layout.origin_e + x, self.layout.origin_n - z, 34)
+            geometry.append({"lat": lat, "lon": lon})
+        self.elements.append({"type": "way", "id": way_id, "geometry": geometry,
+                              "tags": {k.replace("__", ":"): v for k, v in tags.items()}})  # fmt: skip
+
+    def box(self, way_id: int, at: tuple, w: float, h: float, **tags: str) -> None:
+        x, z = at
+        self.way(way_id, [(x - w / 2, z - h / 2), (x + w / 2, z - h / 2), (x + w / 2, z + h / 2), (x - w / 2, z + h / 2),
+                          (x - w / 2, z - h / 2)], **tags)  # fmt: skip
+
+    def _areas(self) -> None:
+        tx, tz = self.TOWN
+        self.box(1, self.TOWN, 90, 90, place="square")
+        self.box(2, (tx, tz + 1000), 800, 700, landuse="industrial")
+        self.box(3, (tx - 900, tz), 100, 100, leisure="park")
+        self.box(4, (tx - 900, tz), 40, 40, amenity="parking")
+        self.box(5, (tx - 900, tz + 30), 12, 12, amenity="parking", surface="grass")
+        self.box(7, (tx - 700, tz + 300), 40, 40, landuse="construction")
+        self.box(6, (tx - 700, tz + 300), 40, 40, leisure="pitch")
+        self.box(8, (tx - 500, tz + 1000), 100, 100, landuse="allotments")
+        self.disc((tx - 500, tz + 1000), 30.0, 2)  # farmland on the allotments
+        self.disc((tx - 700, tz + 800), 40.0, 2)  # and with no polygon
+        self.box(9, (tx + 900, tz - 700), 200, 200, leisure="park")  # the wood lies in it
+        self.box(10, (self.VILLAGE[0], self.VILLAGE[1] - 100), 30, 30, amenity="parking")
+        self.box(11, (tx + 500, tz), 60, 60, highway="pedestrian", area="yes")
+        self.way(20, [(tx - 1100, tz - 100), (tx - 1100, tz + 100)], highway="path")
+        self.way(21, [(tx - 1000, tz - 100), (tx - 1000, tz + 100)], highway="footway")
+        self.way(22, [(tx - 1050, tz - 100), (tx - 1050, tz + 100)], highway="footway", surface="ground")
+        self.way(23, [(tx - 1150, tz - 100), (tx - 1150, tz + 100)], highway="cycleway", surface="asphalt")
+        self.way(24, [(tx - 1200, tz - 100), (tx - 1200, tz + 100)], highway="path", bicycle="designated", surface="asphalt")
+        self.way(25, [(self.VILLAGE[0] - 150, self.VILLAGE[1] - 60), (self.VILLAGE[0] + 150, self.VILLAGE[1] - 60)],
+                 highway="path")  # fmt: skip
+
+    def _write(self) -> None:
+        for k, (at, place) in enumerate(((self.TOWN, "town"), (self.VILLAGE, "village"), (self.LARGE, "village"))):
+            lat, lon = import_map.from_utm(self.layout.origin_e + at[0], self.layout.origin_n - at[1], 34)
+            self.elements.append({"type": "node", "id": 900 + k, "lat": lat, "lon": lon, "tags": {"place": place}})
+        bbox = (21.9, 53.9, 23.9, 54.3)
+        (self.folder / "layer.tres").write_text("\n".join([
+            "[resource]", "width = %d" % self.HEXES[0], "height = %d" % self.HEXES[1], "chunk_size = 32",
+            "hex_spacing_m = 250.0", 'crs = "EPSG:32634"', "origin_easting = 620000.0", "origin_northing = 6000000.0",
+            "bbox_wgs84 = PackedFloat64Array(%s, %s, %s, %s)" % bbox, "land_cover_cell_m = 16.0",
+            "land_cover_width = %d" % self.COVER[0], "land_cover_height = %d" % self.COVER[1],
+            "land_cover_origin_easting = 619875.000", "land_cover_origin_northing = 6000139.989", ""]))  # fmt: skip
+        for tile in import_map.osm_tiles(bbox[1], bbox[0], bbox[3], bbox[2], 2.0):
+            town.tile_path(self.cache, *tile, 2.0).write_text(json.dumps({"elements": self.elements}), encoding="utf-8")
+        index = []
+        columns, rows = (0, self.SPLIT[0], self.COVER[0]), (0, self.SPLIT[1], self.COVER[1])
+        for cy in range(2):
+            for cx in range(2):
+                c0, c1, r0, r1 = columns[cx], columns[cx + 1], rows[cy], rows[cy + 1]
+                index.append("%d %d %d %d %d %d" % (cx, cy, c0, r0, c1 - c0, r1 - r0))
+                name = "chunk_%d_%d" % (cx, cy)
+                cells = b"".join(bytes(row[c0:c1]) for row in self.cover[r0:r1])
+                (self.dump / (name + ".cover")).write_bytes(zlib.compress(cells))
+                x0, x1, z0, z1 = [10 * (self.NW[k // 2] + 16 * v) for k, v in enumerate((c0, c1, r0, r1))]
+                mine = [b for b in self.buildings if any(x0 <= x < x1 and z0 <= z < z1 for x, z in b["rings"][0])]
+                (self.dump / (name + ".buildings")).write_bytes(buildings.pack_buildings(mine))
+                (self.dump / (name + ".roads")).write_bytes(struct.pack("<2q", 21, 23))
+        (self.dump / "index.txt").write_text("\n".join(index) + "\n", encoding="utf-8")
+
+    def run(self, *more: str) -> str:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            import_map.run(["--profile=layer", "--town-ground-only", "--name=x", "--offline", "--jobs=1", "--tile-deg=2",
+                            "--out=%s" % self.folder, "--cache=%s" % self.cache, "--layer-dump=%s" % self.dump, *more])
+        return out.getvalue()
+
+
+class TownGroundTest(unittest.TestCase):
+    """`--town-ground-only` (TASK-274a, ADR 0048) on `TownFixture`."""
+
+    dir: Path
+    fixture: TownFixture
+    text: str
+    chunks: dict
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.dir = Path(tempfile.mkdtemp())
+        cls.fixture = TownFixture(cls.dir / "a")
+        cls.text = cls.fixture.run()
+        cls.chunks = cls._load(cls.fixture)
+        cls.cells = list(cls._cells(cls.chunks))
+        bare = TownFixture(cls.dir / "b", areas=False)
+        bare.run()
+        cls.bare_cells = list(cls._cells(cls._load(bare)))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    @staticmethod
+    def _load(fixture: TownFixture) -> dict:
+        out = {}
+        for path in sorted(fixture.folder.glob("town_*.tres")):
+            text = path.read_text(encoding="utf-8")
+            blob = {name: base64.b64decode(value) for name, value in
+                    re.findall(r'^(raster|areas) = PackedByteArray\("(.*)"\)$', text, re.M)}  # fmt: skip
+            cycle = re.search(r"^cycle_way_ids = PackedInt64Array\((.*)\)$", text, re.M)
+            kinds = re.search(r"^settlement_kinds = PackedByteArray\((.*)\)$", text, re.M)
+            out[path.name] = {"blocks": town.unpack_raster(blob["raster"]) if "raster" in blob else {},
+                              "areas": town.unpack_areas(blob["areas"]) if "areas" in blob else [],
+                              "cycle": [int(v) for v in cycle.group(1).split(",")] if cycle else [],
+                              "settlements": [int(v) for v in kinds.group(1).split(",")] if kinds else []}  # fmt: skip
+        return out
+
+    def _at(self, x: float, z: float, chunks: Optional[dict] = None) -> tuple:
+        """(zone, class) of a point of the layer frame, (0, 0) off the settlements."""
+        i, j = int((x - TownFixture.NW[0]) // 4), int((z - TownFixture.NW[1]) // 4)
+        found = [c["blocks"][(i >> 6, j >> 6)] for c in (chunks or self.chunks).values() if (i >> 6, j >> 6) in c["blocks"]]
+        self.assertLessEqual(len(found), 1, "a block is in one chunk")
+        if not found:
+            return 0, 0
+        classes, zones = found[0]
+        return zones[8 * ((j & 63) >> 3) + ((i & 63) >> 3)], classes[64 * (j & 63) + (i & 63)]
+
+    def _town(self, dx: float, dz: float) -> tuple:
+        return self._at(TownFixture.TOWN[0] + dx, TownFixture.TOWN[1] + dz)
+
+    @staticmethod
+    def _cells(chunks: dict) -> Iterator[tuple]:
+        """(x, z of the cell centre, zone, class) where either is set."""
+        for chunk in chunks.values():
+            for (bx, by), (classes, zones) in chunk["blocks"].items():
+                for j, i in ((j, i) for j in range(64) for i in range(64)):
+                    if zones[8 * (j >> 3) + (i >> 3)] or classes[64 * j + i]:
+                        yield (TownFixture.NW[0] + 256 * bx + 4 * i + 2, TownFixture.NW[1] + 256 * by + 4 * j + 2,
+                               zones[8 * (j >> 3) + (i >> 3)], classes[64 * j + i])  # fmt: skip
+
+    def test_every_zone_is_where_it_belongs(self) -> None:
+        self.assertEqual(self._town(0, 0), (town.OLD_TOWN, town.SETTS), "the square itself")
+        self.assertEqual(self._town(150, 0)[0], town.OLD_TOWN)
+        self.assertEqual(self._town(-500, 0)[0], town.INNER)
+        self.assertEqual(self._town(1000, 0)[0], town.ESTATE)
+        self.assertEqual(self._town(-1000, 0)[0], town.HOUSES, "the same distance from the centre")
+        self.assertEqual(self._town(0, 1000)[0], town.OUTSKIRTS)
+        self.assertEqual(self._town(0, -1000)[0], town.WASTE)
+        self.assertEqual(self._at(10000, 3000)[0], town.VILLAGE)
+        self.assertEqual(self._at(10000, 8000)[0], town.LARGE_VILLAGE)
+
+    def test_a_village_has_one_zone(self) -> None:
+        for at, zone in ((TownFixture.VILLAGE, town.VILLAGE), (TownFixture.LARGE, town.LARGE_VILLAGE)):
+            near = {z for x, y, z, _ in self.cells if math.hypot(x - at[0], y - at[1]) <= 700}
+            self.assertEqual(near - {0}, {zone})
+
+    def test_a_place_node_finds_its_settlement_past_a_lonely_farm(self) -> None:
+        found = town.Settlements([bytes([1] * 6 + [0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1])])
+        big, east = found.runs[0][0][2], found.runs[0][3][2]
+        self.assertEqual(found.nearest(9, 0, 15, {big: {}}), big, "over the farm in column 7")
+        self.assertEqual(found.nearest(9, 0, 15, {east: {}}), east, "over the farm in column 14")
+        self.assertEqual(found.nearest(9, 0, 15, {big: {}, east: {}}), big, "the nearer one")
+        self.assertIsNone(found.nearest(9, 0, 3, {big: {}}), "out of reach")
+
+    def test_settlement_rows_and_lonely_farms(self) -> None:
+        rows = sorted(k for c in self.chunks.values() for k in c["settlements"])
+        self.assertEqual(rows, [town.KIND_VILLAGE, town.KIND_VILLAGE, town.KIND_LARGE_VILLAGE, town.KIND_TOWN])
+        self.assertEqual(self._at(7000, 6000), (0, 0), "two buildings")
+        self.assertEqual(self._at(7600, 6000)[0], town.VILLAGE, "three buildings")
+
+    def test_two_runs_and_any_number_of_processes_give_the_same_bytes(self) -> None:
+        first = {p.name: p.read_bytes() for p in self.fixture.folder.iterdir()}
+        self.fixture.run("--jobs=3")
+        self.assertEqual({p.name: p.read_bytes() for p in self.fixture.folder.iterdir()}, first)
+
+    def test_a_missing_tile_fails_with_its_name(self) -> None:
+        with tempfile.TemporaryDirectory() as empty:
+            with self.assertRaisesRegex(SystemExit, "ta1_52.0000_20.0000_2.0000.json"):
+                self.fixture.run("--cache=%s" % empty)
+
+    def test_cycle_paths_and_their_share_in_the_roads(self) -> None:
+        self.assertEqual({i for c in self.chunks.values() for i in c["cycle"]}, {23, 24})
+        self.assertIn("cycle paths: 2 ways, 1 (50.0 %) not in the committed roads", self.text)
+
+    def test_a_village_is_grass_with_a_few_bare_patches_at_the_houses(self) -> None:
+        houses = [b["rings"][0] for b in self.fixture.buildings if b["rings"][0][0][0] > 65000]
+        seen = set()
+        for x, z, zone, ground in self.cells:
+            if zone not in (town.VILLAGE, town.LARGE_VILLAGE):
+                continue
+            if abs(x - 10000) <= 15 and abs(z - 2900) <= 15:
+                self.assertEqual(ground, town.ASPHALT, "the car park")
+                continue
+            self.assertNotIn(ground, (town.SETTS, town.SLABS, town.ASPHALT))
+            near = min(math.hypot(max(r[0][0] / 10 - x, x - r[2][0] / 10, 0), max(r[0][1] / 10 - z, z - r[2][1] / 10, 0))
+                       for r in houses)  # fmt: skip
+            path = abs(z - 2940) <= 4 and abs(x - 10000) <= 156
+            seen.add(ground)
+            if ground in (town.GRAVEL, town.TRODDEN) and not path:
+                self.assertLessEqual(near, 8.0)
+        self.assertEqual(seen, {town.GRAVEL, town.TRODDEN, town.LAWN})
+
+    def test_the_hard_share_falls_outwards(self) -> None:
+        counts: dict = {}
+        for _, _, zone, ground in self.bare_cells:
+            hard = counts.setdefault(zone, [0, 0])
+            hard[0] += town.SETTS <= ground <= town.GRAVEL
+            hard[1] += 1
+        share = [counts[z][0] / counts[z][1] for z in (town.OLD_TOWN, town.INNER, town.ESTATE, town.HOUSES)]
+        self.assertTrue(share[0] > share[1] > share[2] > share[3] > 0.0, str(share))
+        self.assertEqual(counts[town.WASTE][0], 0)
+
+    def test_the_smallest_polygon_wins_and_beats_the_zone(self) -> None:
+        self.assertEqual(self._town(-860, 40)[1], town.LAWN, "the park")
+        self.assertEqual(self._town(-900, 0)[1], town.ASPHALT, "the car park in it")
+        self.assertEqual(self._town(-900, 30)[1], town.LAWN, "a grass car park")
+        self.assertEqual(self._town(-700, 300)[1], town.LAWN, "equal areas: the lower id, the pitch")
+        self.assertEqual(self._town(500, 0)[1], town.SLABS, "a pedestrian area")
+
+    def test_trodden_earth_only_on_unpaved_paths(self) -> None:
+        tx, tz = TownFixture.TOWN
+        self.assertEqual(self._town(-1100, 5)[1], town.TRODDEN, "a path without a surface")
+        self.assertEqual(self._town(-1050, 16)[1], town.TRODDEN, "a footway on the ground")
+        self.assertEqual(self._town(-1050, 1)[1], town.SLABS, "but not over the slabs of a house")
+        for x, z, zone, ground in self.cells:
+            if ground == town.TRODDEN and zone not in (town.VILLAGE, town.LARGE_VILLAGE):
+                self.assertTrue(min(abs(x - tx + 1100), abs(x - tx + 1050)) <= 2.1 and abs(z - tz) <= 102.1, (x - tx, z - tz))
+
+    def test_land_cover_limits_the_ground(self) -> None:
+        self.assertEqual(self._town(-500, 1000)[1], town.ROUGH, "allotments on farmland")
+        self.assertEqual(self._town(-700, 800), (town.HOUSES, 0), "farmland without a polygon")
+        self.assertEqual(self._town(900, -700)[1], 0, "a wood, even in a park")
+        self.assertEqual(self._town(900, 700)[1], 0, "a pond")
+
+    def test_no_open_town_cell_is_without_a_ground(self) -> None:
+        for x, z, zone, ground in self.cells:
+            if zone and not ground:
+                code = self.fixture.cover[int((z - TownFixture.NW[1]) // 16)][int((x - TownFixture.NW[0]) // 16)]
+                self.assertNotIn(code, town.COVER_OPEN + (town.COVER_URBAN,))
+            self.assertTrue(zone or not ground, "ground only in a settlement")
+
+    def test_the_polygons_are_kept_with_kind_and_surface(self) -> None:
+        rules = town.read_rules()
+        found = {a["id"] // 1024: a for c in self.chunks.values() for a in c["areas"]}
+        self.assertEqual(sorted(found), list(range(1, 12)))
+        self.assertEqual(rules.area_tags[found[2]["kind"]], "landuse=industrial", "also the areas that only feed zones")
+        self.assertEqual((found[5]["kind"], rules.surfaces[found[5]["surface"]].split("|")[0]), (1, "grass"))
+        self.assertLess(buildings.signed_area_dm(found[3]["rings"][0]), 0.0)
+
+    def test_the_picture_shows_both_halves(self) -> None:
+        png = self.dir / "town.png"
+        import_map.run(["--profile=layer", "--name=x", "--out=%s" % self.fixture.folder, "--layer-dump=%s" % self.fixture.dump,
+                        "--town-ground-png=%s" % png, "--size=1000x800",
+                        "--center=%f,%f" % import_map.from_utm(624000.0, 5996000.0, 34)])  # fmt: skip
+        self.assertEqual(struct.unpack(">II", png.read_bytes()[16:24]), (2 * 1000 + 16, 800 + 40))
+
+
+class TownPackTest(unittest.TestCase):
+    """The packed formats of `TownData`; tests/unit/test_town_ground.gd reads the same bytes."""
+
+    AREAS = [
+        {"id": 1024, "kind": 1, "surface": 8, "rings": [[(0, 0), (0, 125), (125, 0)]]},
+        {"id": (1 << 40) + 256, "kind": 23, "surface": 0,
+         "rings": [[(0, 0), (0, 1000), (1000, 1000), (1000, 0)], [(200, 200), (300, 300), (300, 200)]]},
+    ]  # fmt: skip
+
+    @staticmethod
+    def raster() -> dict:
+        classes, zones = bytearray([5]) * 4096, bytearray([4]) * 64
+        classes[65], zones[8] = 3, 5
+        return {(-1, 9): (bytes(classes), bytes(zones))}
+
+    def test_round_trip(self) -> None:
+        self.assertEqual(town.unpack_areas(town.pack_areas(self.AREAS)), self.AREAS)
+        self.assertEqual(town.unpack_raster(town.pack_raster(self.raster())), self.raster())
+
+    def test_the_game_test_reads_the_same_bytes(self) -> None:
+        text = (Path(__file__).parent.parent / "tests/unit/test_town_ground.gd").read_text(encoding="utf-8")
+        for name, packed in (("AREAS", town.pack_areas(self.AREAS)), ("RASTER", town.pack_raster(self.raster()))):
+            body = re.search(r'const %s := \(?([^)]*?)\)?\n(?:const|\n)' % name, text).group(1)
+            self.assertEqual("".join(re.findall(r'"([^"]*)"', body)), base64.b64encode(packed).decode("ascii"))
 
 
 class RailClassTest(unittest.TestCase):
