@@ -31,7 +31,7 @@ enum Kind {
 	FENCE,
 }
 
-## Step of the items that follow the line (wires, fences, platforms), metres.
+## Step of the items that follow the line (fences, platforms), metres.
 const STEP_M := 10.0
 ## Crossings of one road nearer than this are one site.
 const SITE_M := 40.0
@@ -42,11 +42,20 @@ const GRADE_M := 1.2
 ## An end this near to another line is a turnout.
 const JOIN_M := 2.0
 const CELL_M := 32.0
+## As far as `_free` looks for beds and roads (half a wide road and the margin).
+const REACH_M := 12.0
+## No repeated item stands farther from its track (fences beyond the slopes of the earthworks).
+const NEAR_M := 32.0
+## Pieces of wire between two masts.
+const WIRE_PARTS := 4
+## A fence is not drawn between tracks: metres to the next bed.
+const FENCE_CLEAR_M := 5.0
 const NO_CUT := RailwayMesh.NO_CUT
 
 
 ## One item: its foot `at` (height `y`), `dir` its local x axis; `to` / `to_y` the far end of one
-## with a length (WIRE, FENCE, PLATFORM); `extent` its size as its kind needs it.
+## with a length (WIRE, FENCE, PLATFORM); `extent` its size as its kind needs it (WIRE: how far the
+## carrying wire is over the contact wire at both ends).
 class Item:
 	extends RefCounted
 	var kind := 0
@@ -79,6 +88,8 @@ class Frame:
 	var kind := 0
 	## Metres from the centre line to the feet of the slopes, left and right.
 	var reach := Vector2.ZERO
+	## Where the fence stands left and right (Vector2; false: nowhere; null: not looked at yet).
+	var posts := [null, null]
 
 
 var rules: RailwayFurnitureRules
@@ -94,9 +105,12 @@ var _sites: Array[Item] = []
 var _platforms := {}
 ## Vector2i cell -> Array[Vector2i(track, sample)] of the track intervals through it.
 var _cells := {}
-## Vector2i cell -> Array of [a, b, half width] of the road segments near it, made when asked for.
-var _road_cells := {}
-var _road_lock := Mutex.new()
+## Vector2i cell -> `_around` of it, made when asked for.
+var _near_cells := {}
+## Vector2i(track, block) -> the feet of its slopes (`_feet`).
+var _block_feet := {}
+## Of both.
+var _cache_lock := Mutex.new()
 
 
 func _init(
@@ -120,7 +134,7 @@ func plan_rect(rect: Rect2) -> Array[Item]:
 	for item in _sites:
 		if rect.has_point(item.at):
 			result.append(item)
-	var near := rect.grow(rules.fence_offset_m + 40.0)
+	var near := rect.grow(NEAR_M)
 	for t in _planner.tracks.size():
 		var track := _planner.tracks[t]
 		if not track.box.grow(1.0).intersects(near, true):
@@ -140,62 +154,62 @@ func plan_rect(rect: Rect2) -> Array[Item]:
 ## The repeated items of track `t` whose place along it lies in [from, to).
 func _repeat(out: Array[Item], rect: Rect2, t: int, from: float, to: float) -> void:
 	var track := _planner.tracks[t]
-	var n := ceili(from / STEP_M)
-	while n * STEP_M < to:
-		var a := n * STEP_M
-		n += 1
-		var frame := _frame(track, a)
-		var wired := _is_wired(track, a)
-		var lined := _is_line(frame.kind)
-		if not wired and not lined:
-			continue
-		var next := _frame(track, minf(a + STEP_M, track.along[-1]))
-		if next.s - a < 0.5:
-			continue
-		if wired and not track.inside(track.gaps, a) and not track.inside(track.gaps, next.s):
-			_wires(out, rect, frame, next)
-		if lined and _on_ground(track, a) and _on_ground(track, next.s):
-			_fence(out, rect, t, frame, next)
+	if _built_up.is_valid():
+		_fences(out, rect, t, from, to)
 	if track.line.electrified.has(1):
+		_each(from, to, rules.mast_spacing_m / WIRE_PARTS, _wires.bind(out, rect, track), 0)
 		_each(
 			from,
 			to,
 			rules.mast_spacing_m,
 			func(i: int, s: float) -> void:
-				if _is_wired(track, s) and _on_ground(track, s):
+				if _is_near(track, s, rect) and _is_wired(track, s) and _on_ground(track, s):
 					_masts(out, rect, _frame(track, s), i)
 		)
 	_each(
 		from,
 		to,
 		rules.boundary_spacing_m,
-		func(i: int, s: float) -> void: _boundary(out, rect, _frame(track, s), i)
+		func(i: int, s: float) -> void:
+			if _is_near(track, s, rect) and _on_ground(track, s):
+				_boundary(out, rect, _frame(track, s), i)
 	)
 
 
-static func _each(from: float, to: float, spacing: float, make: Callable) -> void:
-	var i := maxi(ceili(from / spacing), 1)
+## Cheap: whether an item at `s` along `track` can stand in `rect` (its slopes are not looked at).
+static func _is_near(track: RailwayPlanner.Track, s: float, rect: Rect2) -> bool:
+	var k := clampi(track.along.bsearch(s), 1, track.points.size() - 1)
+	var b := track.points[k]
+	var a := track.points[k - 1]
+	var t := inverse_lerp(track.along[k - 1], track.along[k], s)
+	return rect.grow(NEAR_M).has_point(a.lerp(b, t))
+
+
+static func _each(from: float, to: float, spacing: float, make: Callable, first := 1) -> void:
+	var i := maxi(ceili(from / spacing), first)
 	while i * spacing < to:
 		make.call(i, i * spacing)
 		i += 1
 
 
-func _wires(out: Array[Item], rect: Rect2, a: Frame, b: Frame) -> void:
+## The wires of one part of a span from `s`: one item a track.
+func _wires(_i: int, s: float, out: Array[Item], rect: Rect2, track: RailwayPlanner.Track) -> void:
+	var end := minf(s + rules.mast_spacing_m / WIRE_PARTS, track.along[-1])
+	if end - s < 0.5 or not _is_near(track, s, rect):
+		return
+	if not _is_wired(track, s) or track.inside(track.gaps, s) or track.inside(track.gaps, end):
+		return
+	var a := _frame(track, s)
+	var b := _frame(track, end)
 	if not rect.has_point((a.p + b.p) * 0.5):
 		return
 	for side: float in [-1.0, 1.0] if a.offset > 0.5 else [0.0]:
-		var ends: Array[Vector2] = [
-			a.p + a.right * a.offset * side, b.p + b.right * b.offset * side
-		]
-		var carrier := [_carrier(a), _carrier(b)]
-		var contact := [a.height + rules.contact_wire_m, b.height + rules.contact_wire_m]
-		for wire: Array in [contact, carrier, [contact[0], carrier[0]]]:
-			var item := _item(Kind.WIRE, a, a.offset * side)
-			var drop: bool = wire[0] == contact[0] and wire[1] == carrier[0]
-			item.y = wire[0]
-			item.to = ends[0] if drop else ends[1]
-			item.to_y = wire[1]
-			out.append(item)
+		var item := _item(Kind.WIRE, a, a.offset * side)
+		item.y = a.height + rules.contact_wire_m
+		item.to = b.p + b.right * b.offset * side
+		item.to_y = b.height + rules.contact_wire_m
+		item.extent = Vector3(_carrier(a) - item.y, _carrier(b) - item.to_y, 0.0)
+		out.append(item)
 
 
 ## Height of the carrying wire: it hangs between the masts.
@@ -207,56 +221,99 @@ func _carrier(frame: Frame) -> float:
 func _masts(out: Array[Item], rect: Rect2, frame: Frame, i: int) -> void:
 	var away := frame.offset + rules.mast_offset_m
 	var double := frame.offset > 0.5
-	var free := [_free(frame, -away, 0.2), _free(frame, away, 0.2)]
-	if double and i % rules.portal_every == 0 and free[0] and free[1]:
-		var portal := _item(Kind.PORTAL, frame, 0.0)
-		portal.dir = frame.right
-		portal.extent = Vector3(away, rules.mast_height_m, 0.0)
-		if rect.has_point(portal.at):
+	if double and i % rules.portal_every == 0 and _has_room(frame, away):
+		if rect.has_point(frame.p):
+			var portal := _item(Kind.PORTAL, frame, 0.0)
+			portal.dir = frame.right
+			portal.extent = Vector3(away, rules.mast_height_m, 0.0)
 			out.append(portal)
 		return
 	for side: int in [1, -1]:
-		if not free[(side + 1) / 2]:
+		if not _free(frame, away * side, 0.2):
 			continue
-		var mast := _item(Kind.MAST, frame, away * side)
-		# The arm reaches from the mast over the track.
-		mast.dir = -frame.right * side
-		mast.extent = Vector3(rules.mast_offset_m, rules.mast_height_m, 0.0)
-		if rect.has_point(mast.at):
+		if rect.has_point(frame.p + frame.right * away * side):
+			var mast := _item(Kind.MAST, frame, away * side)
+			# The arm reaches from the mast over the track.
+			mast.dir = -frame.right * side
+			mast.extent = Vector3(rules.mast_offset_m, rules.mast_height_m, 0.0)
 			out.append(mast)
 		if not double:
 			return  # one mast a place
 
 
+func _has_room(frame: Frame, away: float) -> bool:
+	return _free(frame, away, 0.2) and _free(frame, -away, 0.2)
+
+
+## The fences of track `t` in settlements between `from` and `to`.
+func _fences(out: Array[Item], rect: Rect2, t: int, from: float, to: float) -> void:
+	var track := _planner.tracks[t]
+	var fences: Array[Item] = []
+	var next: Frame = null
+	var n := ceili(from / STEP_M)
+	while n * STEP_M < to:
+		var a := n * STEP_M
+		n += 1
+		var k := clampi(track.along.bsearch(a), 1, track.points.size() - 1)
+		if not _is_line(track.kinds[k - 1]) or not _is_near(track, a, rect):
+			continue
+		if not _built_up.call(track.points[k]):
+			continue
+		var frame := next if next != null and next.s == a else _frame(track, a)
+		next = _frame(track, minf(a + STEP_M, track.along[-1]))
+		if next.s - a > 0.5 and _on_ground(track, a) and _on_ground(track, next.s):
+			_fence(fences, rect, t, frame, next)
+	_set_down(fences)
+	out.append_array(fences)
+
+
 func _fence(out: Array[Item], rect: Rect2, t: int, a: Frame, b: Frame) -> void:
-	if not (_built_up.is_valid() and _built_up.call(a.p)):
-		return
 	for span: Vector2 in _platforms.get(t, []):
 		if b.s > span.x - STEP_M and a.s < span.y + STEP_M:
 			return
 	for side: int in [-1, 1]:
-		var ends := []
-		for frame: Frame in [a, b]:
-			var foot := frame.reach.x if side < 0 else frame.reach.y
-			var away := maxf(frame.offset + rules.fence_offset_m, foot + 1.0) * side
-			if _free(frame, away, 1.0):
-				ends.append(frame.p + frame.right * away)
-		if ends.size() < 2 or not rect.has_point((ends[0] + ends[1]) * 0.5):
+		var from: Variant = _post(a, side, rect)
+		var to: Variant = null if from == null else _post(b, side, rect)
+		if to == null or not rect.has_point((from + to) * 0.5):
 			continue
-		var ground := _planner.ground_at(PackedVector2Array(ends))
-		var item := _item(Kind.FENCE, a, 0.0)
-		item.cut = Vector2(-NO_CUT, NO_CUT)
-		item.at = ends[0]
-		item.y = ground[0]
-		item.to = ends[1]
-		item.to_y = ground[1]
+		var item := Item.new()
+		item.kind = Kind.FENCE
+		item.dir = a.dir
+		item.at = from
+		item.to = to
 		# Where it starts along the line, so the posts go on from piece to piece.
 		item.extent = Vector3(a.s, rules.fence_height_m, 0.0)
 		out.append(item)
 
 
+## The place of the fence beside `frame`, or null: no room, or not near `rect`.
+func _post(frame: Frame, side: int, rect: Rect2) -> Variant:
+	var i := (side + 1) / 2
+	if frame.posts[i] == null:
+		var foot := frame.reach.x if side < 0 else frame.reach.y
+		var away := maxf(frame.offset + rules.fence_offset_m, foot + 1.0) * side
+		var place := frame.p + frame.right * away
+		var good := rect.grow(STEP_M).has_point(place) and _free(frame, away, 1.0, FENCE_CLEAR_M)
+		frame.posts[i] = place if good else false
+	return frame.posts[i] if frame.posts[i] is Vector2 else null
+
+
+## The ground under the ends of `fences`, asked for at once.
+func _set_down(fences: Array[Item]) -> void:
+	if fences.is_empty():
+		return
+	var ends := PackedVector2Array()
+	for item in fences:
+		ends.append(item.at)
+		ends.append(item.to)
+	var ground := _planner.ground_at(ends)
+	for i in fences.size():
+		fences[i].y = ground[2 * i]
+		fences[i].to_y = ground[2 * i + 1]
+
+
 func _boundary(out: Array[Item], rect: Rect2, frame: Frame, i: int) -> void:
-	if not _is_line(frame.kind) or not _on_ground(frame.track, frame.s):
+	if not _is_line(frame.kind) or not rect.grow(NEAR_M).has_point(frame.p):
 		return
 	if _built_up.is_valid() and _built_up.call(frame.p):
 		return
@@ -301,7 +358,10 @@ func _index_tracks() -> void:
 			for i in parts + 1:
 				seen[Vector2i((a.lerp(b, float(i) / parts) / CELL_M).floor())] = true
 			for cell: Vector2i in seen:
-				(_cells.get_or_add(cell, []) as Array).append(Vector2i(t, k))
+				if not _cells.has(cell):
+					var made: Array[Vector2i] = []
+					_cells[cell] = made
+				_cells[cell].append(Vector2i(t, k))
 
 
 ## Panels, barriers and cross signs where a road crosses at grade.
@@ -411,7 +471,7 @@ func _turnouts(before: Array) -> void:
 func _nearest_line(p: Vector2, except: int) -> Array:
 	var best := JOIN_M
 	var found := []
-	for entry: Vector2i in _near_tracks(p):
+	for entry: Vector2i in _around(p)[0]:
 		var track := _planner.tracks[entry.x]
 		if entry.x == except or not _is_line(track.kinds[entry.y]):
 			continue
@@ -437,22 +497,26 @@ func _stations(before: Array) -> void:
 			if not track.box.grow(rules.station_reach_m).has_point(point.position):
 				continue
 			var near := _project(track, point.position)
-			if near.x > rules.station_reach_m or not _is_line(_frame(track, near.y).kind):
+			var kind := _frame(track, near.y).kind
+			if near.x > rules.station_reach_m or kind == RailStyle.Kind.DISMANTLED:
 				continue
-			before[t].append(near.y)
+			# Between the tracks of a station there is often no room: then beside its outer sidings.
+			var siding := int(not _is_line(kind))
+			if siding == 0:
+				before[t].append(near.y)
 			var shift := 0.0
 			while shift <= rules.platform_shift_m:
 				for way: float in [1.0, -1.0] if shift > 0.0 else [1.0]:
 					var s := near.y + shift * way
 					for side: int in [1, -1]:
-						places.append([near.x + shift, places.size(), t, s, side])
+						places.append([siding, near.x + shift, places.size(), t, s, side])
 				shift += rules.platform_shift_m * 0.25
 		places.sort()
 		var built := 0
 		for place: Array in places:
 			if built == 2:
 				break
-			if _platform(place[2], place[3], place[4], taken):
+			if _platform(place[3], place[4], place[5], taken):
 				built += 1
 
 
@@ -470,7 +534,7 @@ func _platform(t: int, s: float, side: int, taken: PackedVector2Array) -> bool:
 		var frame := _frame(track, lerpf(from, to, float(i) / count))
 		var away := _platform_middle(frame) * side
 		if (
-			not _is_line(frame.kind)
+			frame.kind == RailStyle.Kind.DISMANTLED
 			or not _on_ground(track, frame.s)
 			or absf(frame.height - frame.ground) > GRADE_M
 			or not _free(frame, away, rules.platform_width_m * 0.5)
@@ -586,9 +650,31 @@ func _frame(track: RailwayPlanner.Track, s: float) -> Frame:
 	made.kind = track.kinds[k - 1]
 	made.reach = Vector2.ONE * made.half
 	if absf(made.height - made.ground) > RailwayMesh.STEP_MIN_M * 2.0:
-		var sections := RailwayMesh.sections_of(_planner, track, PackedInt32Array([k - 1, k]))
-		made.reach.x = lerpf(sections.reach[0], sections.reach[2], t)
-		made.reach.y = lerpf(sections.reach[1], sections.reach[3], t)
+		var block := (k - 1) / RailwayPlanner.TRACK_BLOCK
+		var feet := _feet(track, block)
+		var i := (k - 1) - block * RailwayPlanner.TRACK_BLOCK
+		made.reach = feet[i].lerp(feet[i + 1], t)
+	return made
+
+
+## The feet of the slopes (Frame.reach) at the samples of a block of `track`; found once.
+func _feet(track: RailwayPlanner.Track, block: int) -> PackedVector2Array:
+	var key := Vector2i(_planner.tracks.find(track), block)
+	_cache_lock.lock()
+	var known: Variant = _block_feet.get(key)
+	_cache_lock.unlock()
+	if known != null:
+		return known
+	var first := block * RailwayPlanner.TRACK_BLOCK
+	var last := mini(first + RailwayPlanner.TRACK_BLOCK, track.points.size() - 1)
+	var need := PackedInt32Array(range(first, last + 1))
+	var sections := RailwayMesh.sections_of(_planner, track, need)
+	var made := PackedVector2Array()
+	for i in need.size():
+		made.append(Vector2(sections.reach[2 * i], sections.reach[2 * i + 1]))
+	_cache_lock.lock()
+	_block_feet[key] = made
+	_cache_lock.unlock()
 	return made
 
 
@@ -626,10 +712,11 @@ static func _project(track: RailwayPlanner.Track, p: Vector2) -> Vector2:
 
 
 ## Whether the place `across` metres beside `frame` is at least `margin` metres clear of every other
-## bed, road, building and water.
-func _free(frame: Frame, across: float, margin: float) -> bool:
+## bed (`beds` metres, if that is more), road, building and water.
+func _free(frame: Frame, across: float, margin: float, beds := 0.0) -> bool:
 	var p := frame.p + frame.right * across
-	for entry in _near_tracks(p):
+	var around := _around(p)
+	for entry: Vector2i in around[0]:
 		var track := _planner.tracks[entry.x]
 		if track == frame.track:
 			continue
@@ -637,9 +724,9 @@ func _free(frame: Frame, across: float, margin: float) -> bool:
 			p, track.points[entry.y - 1], track.points[entry.y]
 		)
 		var ballast := _planner.styles.class_style(track.kinds[entry.y]).ballast_m * 0.5
-		if on.distance_to(p) < track.offset[entry.y] + ballast + margin:
+		if on.distance_to(p) < track.offset[entry.y] + ballast + maxf(margin, beds):
 			return false
-	for road: Array in _near_roads(p):
+	for road: Array in around[1]:
 		var on := Geometry2D.get_closest_point_to_segment(p, road[0], road[1])
 		if on.distance_to(p) < float(road[2]) + margin:
 			return false
@@ -648,35 +735,54 @@ func _free(frame: Frame, across: float, margin: float) -> bool:
 	return not (_water.is_valid() and _water.call(p))
 
 
-## The track intervals through the cell of `p` and those around it.
-func _near_tracks(p: Vector2) -> Array[Vector2i]:
+## What stands near the cell of `p`, found once: [track intervals as Vector2i(track, sample), road
+## segments as [a, b, half width]], each within REACH_M of it.
+func _around(p: Vector2) -> Array:
+	var cell := Vector2i((p / CELL_M).floor())
+	_cache_lock.lock()
+	var known: Variant = _near_cells.get(cell)
+	_cache_lock.unlock()
+	if known != null:
+		return known
+	var box := Rect2(Vector2(cell) * CELL_M, Vector2.ONE * CELL_M).grow(REACH_M)
+	var made := [_tracks_in(box), _roads_in(box)]
+	_cache_lock.lock()
+	_near_cells[cell] = made
+	_cache_lock.unlock()
+	return made
+
+
+func _tracks_in(box: Rect2) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	var low := Vector2i(((p - Vector2.ONE * 8.0) / CELL_M).floor())
-	var high := Vector2i(((p + Vector2.ONE * 8.0) / CELL_M).floor())
+	var seen := {}
+	var low := Vector2i((box.position / CELL_M).floor())
+	var high := Vector2i((box.end / CELL_M).floor())
 	for x in range(low.x, high.x + 1):
 		for y in range(low.y, high.y + 1):
 			for entry: Vector2i in _cells.get(Vector2i(x, y), []):
-				result.append(entry)
+				if seen.has(entry):
+					continue
+				seen[entry] = true
+				var track := _planner.tracks[entry.x]
+				if _touches(track.points[entry.y - 1], track.points[entry.y], box):
+					result.append(entry)
 	return result
 
 
-## The road segments that may come within a few metres of the cell of `p`.
-func _near_roads(p: Vector2) -> Array:
-	var cell := Vector2i((p / CELL_M).floor())
-	_road_lock.lock()
-	var known: Variant = _road_cells.get(cell)
-	_road_lock.unlock()
-	if known != null:
-		return known
-	var made := []
-	var box := Rect2(Vector2(cell) * CELL_M, Vector2.ONE * CELL_M).grow(20.0)
+func _roads_in(box: Rect2) -> Array:
+	var result := []
 	for road: Array in _planner.roads_near(box):
 		var course: PackedVector2Array = road[0]
 		for i in range(1, course.size()):
-			var piece := Rect2(course[i - 1], Vector2.ZERO).expand(course[i])
-			if piece.grow(0.01).intersects(box, true):
-				made.append([course[i - 1], course[i], road[1]])
-	_road_lock.lock()
-	_road_cells[cell] = made
-	_road_lock.unlock()
-	return made
+			if _touches(course[i - 1], course[i], box):
+				result.append([course[i - 1], course[i], road[1]])
+	return result
+
+
+static func _touches(a: Vector2, b: Vector2, box: Rect2) -> bool:
+	return (
+		minf(a.x, b.x) <= box.end.x
+		and maxf(a.x, b.x) >= box.position.x
+		and minf(a.y, b.y) <= box.end.y
+		and maxf(a.y, b.y) >= box.position.y
+	)

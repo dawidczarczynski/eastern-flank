@@ -7,10 +7,13 @@ extends Node3D
 
 const LAYER := &"railway_furniture"
 const CHUNK_UNITS := 4.0
+## Metres of track a worker job plans at most, about (`parts`).
+const PART_LENGTH_M := 500.0
 const SOLID_SHADER := preload("res://assets/shaders/railway_furniture.gdshader")
 const LINES_SHADER := preload("res://assets/shaders/railway_lines.gdshader")
 
 var _planner: RailwayFurniturePlanner
+var _railways: RailwayPlanner
 var _area := Rect2()
 var _mpu := 1.0
 var _solid: ShaderMaterial
@@ -40,6 +43,7 @@ func setup(
 	var wet := func(p: Vector2) -> bool:
 		return water != null and not is_nan(water.water_level_at(p.x / mpu, p.y / mpu))
 	_planner = RailwayFurniturePlanner.new(railways, rules, points, built_up, wet)
+	_railways = railways
 	BuildingGround.ensure_globals()
 	_solid = ShaderMaterial.new()
 	_solid.shader = SOLID_SHADER
@@ -59,6 +63,9 @@ func planner() -> RailwayFurniturePlanner:
 
 func chunk_layer() -> ChunkLayer:
 	var layer := ChunkLayer.new(LAYER, CHUNK_UNITS, _area, build_chunk, free_chunk, plan_chunk)
+	layer.parts = parts
+	layer.plan_part = plan_part
+	layer.assemble = assemble
 	layer.reach_m = _planner.rules.visibility_m
 	layer.extra_stats = func() -> Dictionary:
 		var items := 0
@@ -68,17 +75,51 @@ func chunk_layer() -> ChunkLayer:
 	return layer
 
 
-## Worker: [solid mesh or null, lines mesh or null, items, chunk origin].
 func plan_chunk(chunk: Vector2i) -> Variant:
+	return assemble(chunk, [plan_part(chunk, 0, 1)])
+
+
+## Worker jobs of `chunk`, a square number: a station has many tracks side by side.
+func parts(chunk: Vector2i) -> int:
 	var size := CHUNK_UNITS * _mpu
-	var rect := Rect2(Vector2(chunk) * size, Vector2.ONE * size)
-	var items := _planner.plan_rect(rect)
+	var length := _railways.length_in(Rect2(Vector2(chunk) * size, Vector2.ONE * size))
+	var side := 1
+	while side < 4 and length > PART_LENGTH_M * side * side:
+		side *= 2
+	return side * side
+
+
+## The arrays of part `part` of `count` of `chunk` (worker).
+func plan_part(chunk: Vector2i, part: int, count: int) -> Dictionary:
+	var side := roundi(sqrt(count))
+	var size := CHUNK_UNITS * _mpu / side
+	var at := chunk * side + Vector2i(part % side, part / side)
+	var items := _planner.plan_rect(Rect2(Vector2(at) * size, Vector2.ONE * size))
 	if items.is_empty():
 		return {}
-	var made := RailwayFurnitureMesh.build(items, rect.position, _mpu)
+	var made := RailwayFurnitureMesh.build(items, Vector2(chunk) * CHUNK_UNITS * _mpu, _mpu)
+	made["items"] = items.size()
+	return made
+
+
+## The meshes [solid, lines] (null: nothing) and the number of items of a chunk (worker).
+func assemble(_chunk: Vector2i, plans: Array) -> Dictionary:
+	var whole := {}
+	for plan: Dictionary in plans:
+		if plan.is_empty():
+			continue
+		if whole.is_empty():
+			whole = plan
+			continue
+		whole["items"] += plan["items"]
+		for name: String in ["solid", "lines"]:
+			for key: String in whole[name]:
+				whole[name][key].append_array(plan[name][key])
+	if whole.is_empty():
+		return {}
 	return {
-		"meshes": [mesh_of(made["solid"], _solid), mesh_of(made["lines"], _lines)],
-		"items": items.size(),
+		"meshes": [mesh_of(whole["solid"], _solid), mesh_of(whole["lines"], _lines)],
+		"items": whole["items"],
 	}
 
 

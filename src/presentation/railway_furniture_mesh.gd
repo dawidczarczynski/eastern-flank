@@ -28,6 +28,13 @@ const GLASS := Color(0.1, 0.13, 0.14)
 const BLUE := Color(0.02, 0.06, 0.3)
 ## Everything on the ground reaches this far into it.
 const FOOT_M := 0.6
+const NO_UV: PackedVector2Array = [
+	Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO
+]
+
+## [kind, extent] -> the arrays of such an item at the origin, in metres; shared by the workers.
+static var _templates := {}
+static var _lock := Mutex.new()
 
 var _out := {}
 var _mpu := 1.0
@@ -39,6 +46,22 @@ var _item: RailwayFurniturePlanner.Item
 static func build(
 	items: Array[RailwayFurniturePlanner.Item], origin: Vector2, mpu: float
 ) -> Dictionary:
+	var made := _begin(origin, mpu)
+	for item in items:
+		made._item = item
+		match item.kind:
+			RailwayFurniturePlanner.Kind.PLATFORM:
+				made._platform(item)
+			RailwayFurniturePlanner.Kind.WIRE:
+				made._wire(item)
+			RailwayFurniturePlanner.Kind.FENCE:
+				made._fence(item)
+			_:
+				made._copy(_template(item.kind, item.extent))
+	return made._out
+
+
+static func _begin(origin: Vector2, mpu: float) -> RailwayFurnitureMesh:
 	var made := RailwayFurnitureMesh.new()
 	made._origin = origin
 	made._mpu = mpu
@@ -51,13 +74,62 @@ static func build(
 			"custom0": PackedFloat32Array(),
 			"custom1": PackedFloat32Array(),
 		}
-	for item in items:
-		made._item = item
-		made._append(item)
-	return made._out
+	return made
 
 
-func _append(item: RailwayFurniturePlanner.Item) -> void:
+static func _template(kind: int, extent: Vector3) -> Dictionary:
+	var key := [kind, extent]
+	_lock.lock()
+	if not _templates.has(key):
+		var made := _begin(Vector2.ZERO, 1.0)
+		made._item = RailwayFurniturePlanner.Item.new()
+		made._item.kind = kind
+		made._item.extent = extent
+		made._shape(made._item)
+		_templates[key] = made._out["solid"]
+	var found: Dictionary = _templates[key]
+	_lock.unlock()
+	return found
+
+
+## The shape `from` at the place of the item.
+func _copy(from: Dictionary) -> void:
+	var d := _item.dir
+	var turn := Basis(Vector3(d.x, 0.0, d.y), Vector3.UP, Vector3(-d.y, 0.0, d.x))
+	var foot := Vector3(_item.at.x - _origin.x, _item.y, _item.at.y - _origin.y)
+	var place := Transform3D(turn, foot).scaled(Vector3.ONE / _mpu)
+	var out: Dictionary = _out["solid"]
+	var points: PackedVector3Array = place * (from["vertices"] as PackedVector3Array)
+	out["vertices"].append_array(points)
+	out["normals"].append_array(
+		Transform3D(turn, Vector3.ZERO) * (from["normals"] as PackedVector3Array)
+	)
+	out["colours"].append_array(from["colours"])
+	out["uv"].append_array(from["uv"])
+	_ground(out, points)
+
+
+## CUSTOM0 and CUSTOM1 of the new vertices `points` (world units).
+func _ground(out: Dictionary, points: PackedVector3Array) -> void:
+	var custom0 := PackedFloat32Array()
+	var custom1 := PackedFloat32Array()
+	custom0.resize(points.size() * 4)
+	custom1.resize(points.size() * 2)
+	if _item.cut.y < RailwayFurniturePlanner.NO_CUT:
+		for i in points.size():
+			var v := points[i] * _mpu
+			var beside := Vector2(v.x, v.z) + _origin - _item.at
+			custom0[4 * i] = _item.right.x
+			custom0[4 * i + 1] = _item.right.y
+			custom0[4 * i + 2] = maxf(_item.terrain - v.y, 0.0)
+			custom0[4 * i + 3] = _item.across + beside.dot(_item.right)
+			custom1[2 * i] = _item.cut.x
+			custom1[2 * i + 1] = _item.cut.y
+	out["custom0"].append_array(custom0)
+	out["custom1"].append_array(custom1)
+
+
+func _shape(item: RailwayFurniturePlanner.Item) -> void:
 	match item.kind:
 		RailwayFurniturePlanner.Kind.MAST:
 			_mast(item.extent)
@@ -72,8 +144,6 @@ func _append(item: RailwayFurniturePlanner.Item) -> void:
 			_barrier(item.extent.x)
 		RailwayFurniturePlanner.Kind.CROSS_SIGN:
 			_cross_sign(false)
-		RailwayFurniturePlanner.Kind.PLATFORM:
-			_platform(item)
 		RailwayFurniturePlanner.Kind.SHELTER:
 			_shelter()
 		RailwayFurniturePlanner.Kind.LAMP:
@@ -92,10 +162,6 @@ func _append(item: RailwayFurniturePlanner.Item) -> void:
 		RailwayFurniturePlanner.Kind.BOUNDARY:
 			_box(Vector3(0, 0.1, 0), Vector3(0.14, 0.8, 0.14), WHITE)
 			_box(Vector3(0, 0.52, 0), Vector3(0.145, 0.1, 0.145), RED)
-		RailwayFurniturePlanner.Kind.WIRE:
-			_wire(item)
-		RailwayFurniturePlanner.Kind.FENCE:
-			_fence(item)
 
 
 func _pole(x: float, height: float, wide: float) -> void:
@@ -223,14 +289,19 @@ func _shelter() -> void:
 	_box(Vector3(0.35, 0.45, 0), Vector3(0.4, 0.08, 4.0), EDGE)
 
 
+## The contact wire, the carrying wire over it and the dropper between them.
 func _wire(item: RailwayFurniturePlanner.Item) -> void:
 	var a := Vector3(item.at.x, item.y, item.at.y)
 	var b := Vector3(item.to.x, item.to_y, item.to.y)
-	var way := (b - a).normalized()
+	var up_a := a + Vector3.UP * item.extent.x
+	var up_b := b + Vector3.UP * item.extent.y
+	var low := Vector2(-1.0, 0.0)
+	var high := Vector2(1.0, 0.0)
+	var uv := PackedVector2Array([low, low, high, low, high, high])
 	var colour := Color(DARK, 0.0)
-	var corners := [[a, -1.0], [b, -1.0], [b, 1.0], [a, -1.0], [b, 1.0], [a, 1.0]]
-	for corner: Array in corners:
-		_vertex("lines", corner[0], way, colour, Vector2(corner[1], 0.0))
+	_strip([a, b, b, a, b, a], (b - a).normalized(), colour, uv)
+	_strip([up_a, up_b, up_b, up_a, up_b, up_a], (up_b - up_a).normalized(), colour, uv)
+	_strip([a, up_a, up_a, a, up_a, a], Vector3.UP, colour, uv)
 
 
 func _fence(item: RailwayFurniturePlanner.Item) -> void:
@@ -240,22 +311,15 @@ func _fence(item: RailwayFurniturePlanner.Item) -> void:
 	var from := item.extent.x
 	# As long as the line's own piece, so the next piece's posts fit on.
 	var to := from + RailwayFurniturePlanner.STEP_M
-	var corners := [
-		[a, from, 0.0],
-		[b, to, 0.0],
-		[b + up, to, 1.0],
-		[a, from, 0.0],
-		[b + up, to, 1.0],
-		[a + up, from, 1.0]
-	]
-	for corner: Array in corners:
-		_vertex(
-			"lines",
-			corner[0],
-			Vector3.UP,
-			Color(STEEL, 1.0),
-			Vector2(corner[1], corner[2] * item.extent.y)
-		)
+	var high := item.extent.y
+	var low_a := Vector2(from, 0.0)
+	var high_b := Vector2(to, high)
+	_strip(
+		[a, b, b + up, a, b + up, a + up],
+		Vector3.UP,
+		Color(STEEL, 1.0),
+		[low_a, Vector2(to, 0.0), high_b, low_a, high_b, Vector2(from, high)]
+	)
 
 
 # --- parts ---
@@ -313,22 +377,29 @@ func _turn(v: Vector3) -> Vector3:
 func _world_quad(
 	a: Vector3, b: Vector3, c: Vector3, d: Vector3, normal: Vector3, colour: Color
 ) -> void:
-	for v: Vector3 in [a, b, c, a, c, d]:
-		_vertex("solid", v, normal, colour, Vector2.ZERO)
+	_vertices("solid", [a, b, c, a, c, d], normal, colour, NO_UV)
 
 
-func _vertex(part: String, v: Vector3, normal: Vector3, colour: Color, uv: Vector2) -> void:
+func _strip(
+	corners: PackedVector3Array, normal: Vector3, colour: Color, uv: PackedVector2Array
+) -> void:
+	_vertices("lines", corners, normal, colour, uv)
+
+
+## The six corners of a quad, metres of the map.
+func _vertices(
+	part: String,
+	corners: PackedVector3Array,
+	normal: Vector3,
+	colour: Color,
+	uv: PackedVector2Array
+) -> void:
 	var out: Dictionary = _out[part]
-	out["vertices"].append(Vector3(v.x - _origin.x, v.y, v.z - _origin.y) / _mpu)
-	out["normals"].append(normal)
-	out["colours"].append(colour)
-	out["uv"].append(uv)
-	var below := 0.0
-	var across := 0.0
-	if _item.cut.y < RailwayFurniturePlanner.NO_CUT:
-		below = maxf(_item.terrain - v.y, 0.0)
-		across = _item.across + (Vector2(v.x, v.z) - _item.at).dot(_item.right)
-	for value: float in [_item.right.x, _item.right.y, below, across]:
-		out["custom0"].append(value)
-	for value: float in [_item.cut.x, _item.cut.y]:
-		out["custom1"].append(value)
+	var origin := Vector3(_origin.x, 0.0, _origin.y)
+	for i in corners.size():
+		corners[i] = (corners[i] - origin) / _mpu
+	out["vertices"].append_array(corners)
+	out["normals"].append_array([normal, normal, normal, normal, normal, normal])
+	out["colours"].append_array([colour, colour, colour, colour, colour, colour])
+	out["uv"].append_array(uv)
+	_ground(out, corners)

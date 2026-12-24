@@ -6,7 +6,7 @@ render_mode cull_disabled, shadows_disabled;
 #include "res://assets/shaders/building_flatten.gdshaderinc"
 #include "res://assets/shaders/railway_ground.gdshaderinc"
 
-uniform float panel_extra = 0.0035;
+uniform float panel_extra = 0.009;
 uniform float panel_extra_per_distance = 0.0008;
 varying vec3 world_pos;
 varying vec4 track;

@@ -6,7 +6,7 @@ render_mode cull_disabled, shadows_disabled, depth_draw_never, blend_mix;
 #include "res://assets/shaders/railway_ground.gdshaderinc"
 
 uniform float wire_radius_m = 0.012;
-uniform float min_px = 1.1;
+uniform float min_px = 1.3;
 uniform float post_pitch_m = 3.0;
 uniform float fade_from_m = 300.0;
 uniform float fade_to_m = 600.0;
@@ -25,10 +25,10 @@ void vertex() {
 		vec3 way = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		vec3 across = cross(way, normalize(view));
 		across /= max(length(across), 0.001);
-		float pixel = max(-view.z, 0.01) / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y * 0.5);
+		float pixel = max(-view.z, 0.01) / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5);
 		float real = wire_radius_m * units_per_m;
 		float wide = max(real, 0.5 * min_px * pixel);
-		strength = clamp(sqrt(real / wide), 0.0, 1.0);
+		strength = clamp(pow(real / wide, 0.35), 0.0, 1.0);
 		view += across * UV.x * wide;
 	}
 	vec3 to_camera = CAMERA_POSITION_WORLD - world_pos;

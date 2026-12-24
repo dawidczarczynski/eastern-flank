@@ -2,6 +2,7 @@ extends TestCase
 ## What stands along the railways (TASK-219c, RailwayFurniturePlanner / RailwayFurnitureMesh): every
 ## kind by the numbers of the rules, clear of roads, buildings and other tracks.
 
+const Earthworks := preload("res://tests/unit/test_railway_earthworks.gd")
 const Elevation := preload("res://tests/unit/test_road_elevation.gd")
 const Fixtures := preload("res://tests/fixtures.gd")
 const Geometry := preload("res://tests/unit/test_rail_geometry.gd")
@@ -190,6 +191,39 @@ func test_a_platform_keeps_off_roads_and_houses() -> void:
 		assert_true(high < 17.0 or low > 23.0, "%f..%f" % [low, high])
 
 
+func test_a_station_without_room_between_its_tracks_has_platforms_beside_the_outer_ones() -> void:
+	var station: Array[RailPoint] = [RailPoint.make(RailPoint.Kind.STATION, "", Vector2(20, 0))]
+	var runs := [_line(), _line(0, 1, SIDING, 5.0, 2), _line(0, 1, SIDING, -5.0, 3)]
+	var pieces := _of(_made(runs, null, station), Furniture.Kind.PLATFORM)
+	assert_true(pieces.size() > 0)
+	for piece in pieces:
+		assert_true(absf(piece.at.y) > 5.0 + 2.0, "%s" % piece.at)
+
+
+func test_nothing_stands_in_a_building_or_in_water() -> void:
+	var station: Array[RailPoint] = [RailPoint.make(RailPoint.Kind.STATION, "", Vector2(20, 5))]
+	var house := Rect2(-60, 3, 160, 20)
+	var inside := func(p: Vector2) -> bool: return house.has_point(p)
+	var grid := Lines.rail_grid(Lines.straight())
+	grid.set_rails(Geometry.rails([_line(WIRED)]))
+	var rules := RailwayFurnitureRules.load_default()
+	for by_house: bool in [true, false]:
+		var railways := RailwayPlanner.new(grid, Planner.flat)
+		if by_house:
+			railways.buildings = Earthworks._house(
+				PackedVector2Array(
+					[Vector2(-60, 3), Vector2(100, 3), Vector2(100, 23), Vector2(-60, 23)]
+				)
+			)
+		var planner := RailwayFurniturePlanner.new(
+			railways, rules, station, Callable(), Callable() if by_house else inside
+		)
+		assert_true(_of(planner, Furniture.Kind.PLATFORM).size() > 0)
+		for item in planner.plan_rect(ALL):
+			if item.kind != Furniture.Kind.WIRE:
+				assert_false(inside.call(item.at), "%d at %s" % [item.kind, item.at])
+
+
 func test_a_siding_that_leaves_a_line_has_a_lantern() -> void:
 	var branch := [2, 0, [Vector2(0, 0), Vector2(100, 8), Vector2(600, 60)], SIDING, 1, 0]
 	var lanterns := _of(_made([_line(), branch]), Furniture.Kind.LANTERN)
@@ -206,6 +240,9 @@ func test_fences_in_a_settlement_and_posts_outside() -> void:
 	for fence in fences:
 		assert_true(absf(fence.at.x - 20.0) > 3.0, "open at the road")
 	assert_eq(_of(town, Furniture.Kind.BOUNDARY).size(), 0)
+	var pair := _made([_line(), _line(0, 1, MAIN, 12.0, 2)], null, [], true)
+	for fence in _of(pair, Furniture.Kind.FENCE):
+		assert_true(fence.at.y < 0.0 or fence.at.y > 12.0, "not between tracks")
 	var land := _made([_line()])
 	assert_eq(_of(land, Furniture.Kind.FENCE).size(), 0)
 	assert_eq(_of(land, Furniture.Kind.BOUNDARY).size(), 17)
