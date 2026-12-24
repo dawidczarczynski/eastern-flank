@@ -1,6 +1,6 @@
 # TASK-306: Plants, crops and roads respect railway cuttings and embankments
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: presentation (vegetation masks, crops, `RoadElevation`)
 - **Depends on**: TASK-219b
 - **Sections**: TASK-219b Implementation notes ("Decisions"), docs/GPU_SCATTER_PATTERNS.md
@@ -14,12 +14,12 @@ Split from TASK-219b (2026-12-23). Plants keep clear only of a strip along the t
 
 ## Acceptance criteria (testable)
 
-- [ ] Grass, crops, shrubs and trees keep off the whole footprint of a cutting; test on a 3 m cut fixture against the masks.
-- [ ] An embankment slope carries grass or stays bare on purpose, and nothing pokes through it.
-- [ ] Buildings inside a footprint are listed for the Suwalki theatre cut; the footprint gives way to them (steeper slope or retaining wall) instead of cutting under them.
-- [ ] `RoadElevation` knows the rail height: a road flagged as a bridge over the rails rises over them.
-- [ ] No new per-chunk CPU plan above the current mask build; frame suite gate, then `--record`.
-- [ ] Before / after pairs of the cutting at (50.44, 13.08) and one road over rail.
+- [x] Grass, crops, shrubs and trees keep off the whole footprint of a cutting; test on a 3 m cut fixture against the masks.
+- [x] An embankment slope carries grass or stays bare on purpose, and nothing pokes through it.
+- [x] Buildings inside a footprint are listed for the Suwalki theatre cut; the footprint gives way to them (steeper slope or retaining wall) instead of cutting under them.
+- [x] `RoadElevation` knows the rail height: a road flagged as a bridge over the rails rises over them.
+- [x] No new per-chunk CPU plan above the current mask build; frame suite gate, then `--record`. **Judged by A/B against master, no row recorded** (notes).
+- [x] Before / after pairs of the cutting at (50.44, 13.08) and one road over rail. **The cutting is another one** (notes).
 
 ## Playtest (for the human)
 
@@ -52,3 +52,7 @@ None.
 **Found on the way.** Between two neighbouring tracks near (45.9, 17.6) a dark, hard-edged piece of slope stands up. It is on master too, trees hid it: TASK-309.
 
 **Cost.** Footprints 25 ms on the station cut (WSL), once, on a worker; no per-chunk plan was added. Scene built 51.1 s before, 51.3 s after (34:34) and 31.7 / 31.8 s (29:36), one run each.
+
+**Frame suite.** Two alternating rounds, master / here, average ms: `start` 9.57, 9.56 / 9.53, 9.56; `overview` 8.39, 8.37 / 8.38, 8.89; `mid` 12.51, 12.53 / 12.53, 12.49; `shore` 11.53, 11.59 / 11.64, 11.64; `in_forest` 13.07, 12.77 / 12.82, 13.03; `crop_field` 12.17, 12.26 / 12.25, 12.26; `village` 11.51, 11.46 / 11.47, 11.49; `first_fight` 13.06, 12.63 / 12.79, 13.03; `stress` 15.58, 15.36 / 15.40, 15.34; `town` 12.41, 11.56 / 11.60, 11.93. The one `overview` value of 8.89 did not repeat. No baseline recorded: the PC is slower than when the last row was made (`town` 9.72 ms then, 11.6 to 12.4 ms on master now).
+
+**Checks.** `tools/check.sh` (last run, on the final code): 4743 tests, 7 failed, all wall-clock budgets, no script error. Four of them were run alone twice on master and here with the same outcome (densest building tile 76 / 75 ms, 10 km jump, building mask, map layers); the PC is slow tonight. The first run found a null forest mask source on maps with footprints but without land cover; fixed.

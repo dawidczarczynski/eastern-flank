@@ -25,7 +25,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-301](TASK-301-overpass-follow-ups.md) | Grade-separated crossings follow-ups: 50 ms solve budget, furniture / trees on raised roads, embankment tint, shared embankments for parallel carriageways | 🔵 done | TASK-255 |
 | [TASK-303](TASK-303-ring-water-load-time.md) | Ring water load time back within +0.3 s (coarser off-map lake pull, parallel ring prime, coarser ring water field) | 🔵 done | TASK-226b |
 | [TASK-305](TASK-305-rail-real-polylines.md) | Real railway lines from the importer instead of courses rebuilt from hex links | 🔵 done | TASK-219b |
-| [TASK-306](TASK-306-rail-footprint-masks.md) | Plants, crops and roads respect railway cuttings and embankments | 🟡 in progress | TASK-219b |
+| [TASK-306](TASK-306-rail-footprint-masks.md) | Plants, crops and roads respect railway cuttings and embankments | 🔵 done | TASK-219b |
 | [TASK-309](TASK-309-slope-between-tracks.md) | No stray slope between neighbouring railway tracks | 🟢 ready | TASK-305 |
 | [TASK-307](TASK-307-effects-readable-from-afar.md) | Gun flash (K9) and rocket impact smoke: real size up close, larger minimum size on the screen from far away | 🔵 done | TASK-302 |
 | [TASK-220](TASK-220-bridges-study.md) | Real-scale look: bridges – study and specification: several road and railway bridge types, load capacity per bridge and unit weight classes, river-crossing mechanic; produces GDD section and follow-up tasks | 💡 idea | TASK-108c (soft: TASK-219a, TASK-218b, TASK-216) |
