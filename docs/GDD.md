@@ -187,7 +187,7 @@ Below strength: the default battle's Abrams company (n = 8) at strength 5 / 10 �
 
 - **Threshold**: a unit is *damaged* (crippled) when `hp ≤ max_hp / 2` (Abrams and squads HP ≤ 2; every 2- and 3-HP unit at HP 1). It lasts for the battle (no repair) **[ASSUMPTION]**.
 - **Effect**: tanks, MLRS, SP guns and squads fire **1 shot instead of 2** (halved, rounded up); IFVs keep 2 shots and lose **1 move (minimum 1)**. A squad's lost HP are casualties (the model shows fewer soldiers). A damaged unit is not forced back; the AI may pull it out (TASK-292).
-- **Destroyed** (HP 0): `unit_died` as today, removed from the rules. A vehicle leaves a wreck where it stood, a squad casualty figures and no wreck (TASK-293); wrecks have **no rule effect** (no blocking, no line-of-sight effect) until footprints exist **[ASSUMPTION]**; whether a wreck blocks a footprint is TASK-291's open point.
+- **Destroyed** (HP 0): `unit_died` as today, removed from the rules. A vehicle leaves a wreck where it stood; a squad leaves nothing (its lost soldiers vanish as its HP drops, no figures on the ground, no wreck – the human's review 2026-12-24, TASK-293); wrecks have **no rule effect** (no blocking, no line-of-sight effect) until footprints exist **[ASSUMPTION]**; whether a wreck blocks a footprint is TASK-291's open point.
 
 #### Worked matchups (plains, full strength, hit table in "Single-unit rules")
 

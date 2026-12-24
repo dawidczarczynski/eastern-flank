@@ -154,7 +154,7 @@ func setup(
 	if condition != null:
 		var c := _model_box.get_center()
 		var top := Vector3(c.x, _model_box.end.y, c.z) if _model_box.has_volume() else Vector3.INF
-		condition.setup(self, _model, unit, _owner_color, top, unit.hp)
+		condition.setup(self, _model, unit, top, unit.hp)
 
 
 func _process(_delta: float) -> void:
@@ -537,7 +537,7 @@ func set_shown_hp(hp: int, max_hp := -1) -> void:
 		_max_hp = max_hp
 	_label.set_hp(hp, _max_hp)
 	if condition != null:
-		condition.show(hp, true)
+		condition.show(hp)
 
 
 ## Short "got hit" reaction: sideways shake of the model plus a white flash, then the new HP.
@@ -549,7 +549,7 @@ func play_hit(hp: int) -> Tween:
 	_hp = hp
 	_label.set_hp(hp, _max_hp)
 	if condition != null:
-		condition.show(hp, true)
+		condition.show(hp)
 	var flash := _get_flash_material()
 	_set_overlay(flash)
 	_set_alpha(flash, 0.0)
@@ -574,7 +574,7 @@ func play_death(on_wreck := Callable()) -> Tween:
 		return null
 	_begin_death()
 	if condition != null:
-		condition.die()  # the squad falls (no wreck); a wreck's own smoke takes over
+		condition.die()  # damage smoke off; a wreck's own smoke takes over
 	if on_wreck.is_valid() and _is_vehicle:
 		return _play_wreck_death(on_wreck)
 	_death_material = StandardMaterial3D.new()

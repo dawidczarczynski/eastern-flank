@@ -225,7 +225,6 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `CameraMath` – Pure camera formulas (no nodes), shared by CameraRig and tested in tests/unit/. (`camera_math.gd`)
 - `CameraRig` – Strategy camera. WASD/arrows – pan, Q/E – rotate, wheel – zoom, LMB drag – grab pan, (`camera_rig.gd`)
 - `CampaignSaver` – Campaign saves on disk (TASK-094d, ADR 0015 §4): one CampaignRecord JSON per operation in (`campaign_saver.gd`)
-- `CasualtyField` – The fallen soldiers of a vehicle-level battle (TASK-293): every figure a squad loses stay… (`casualty_field.gd`)
 - `CasualtyPlan` – Pure numbers of the damage look of a vehicle-level battle (TASK-293, GDD "Damage states")… (`casualty_plan.gd`)
 - `ChunkFade` – The fade-in of chunks built after the first frame (TASK-275n): fine and near terrain chun… (`chunk_fade.gd`)
 - `ChunkLayer` – One layer of the chunked world (TASK-072b): what a system (terrain, scatter, trees, grass, (`chunk_layer.gd`)

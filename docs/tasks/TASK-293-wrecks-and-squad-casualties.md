@@ -1,6 +1,6 @@
-# TASK-293: Wrecks per vehicle and casualty figures per squad
+# TASK-293: Wrecks per vehicle and squad losses
 
-- **Status**: done
+- **Status**: to playtest
 - **Layers**: presentation
 - **Depends on**: TASK-281, TASK-282 (soft: TASK-065)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Damage states), "Visual direction"
@@ -10,11 +10,11 @@
 
 ## Goal
 
-Every destroyed vehicle leaves its wreck where it stood, a squad shows its losses, and a damaged unit looks damaged.
+Every destroyed vehicle leaves its wreck where it stood, a squad shows its losses (lost soldiers vanish, a dead squad leaves nothing behind), and a damaged unit looks damaged.
 
 ## Acceptance criteria (testable)
 
-- [ ] `unit_died` of a vehicle → a wreck at its position (TASK-065 look, one per vehicle); of a squad → casualty figures, no wreck.
+- [ ] `unit_died` of a vehicle → a wreck at its position (TASK-065 look, one per vehicle); of a squad → nothing stays on the map (no figures, no wreck; review 2026-12-24).
 - [ ] A squad shows soldiers in proportion to HP (4 HP → full squad, 1 HP → a quarter, at least 1 figure).
 - [ ] A damaged vehicle (HP ≤ half) smokes lightly (no rule effect).
 - [ ] Wrecks have no rule effect (test: line of sight and moves unchanged).
@@ -22,7 +22,7 @@ Every destroyed vehicle leaves its wreck where it stood, a squad shows its losse
 
 ## Playtest (for the human)
 
-1. Flag on: destroy a T-72B3 – its wreck stays; destroy a squad – figures lie on the ground; hit an Abrams twice – it smokes.
+1. Flag on: destroy a T-72B3 – its wreck stays; destroy a squad – it fades away and nothing stays on the ground; hit an Abrams twice – it smokes.
 
 ## Player manual
 
@@ -67,3 +67,7 @@ None while behind the flag (TASK-296: wrecks and damaged look).
 
 
 Closed as done 2026-12-23 on the human's instruction (autonomous run; the human reviews everything later – playtest steps above).
+
+**Review fix 2026-12-24.** The human's review: "Po zniszczeniu drużyny jej figurki leżą na ziemi – tylko pojazdy zostają na mapie, jeśli są zniszczone" (after a squad is destroyed its figures lie on the ground; only destroyed vehicles should stay on the map). Removed `CasualtyField` (the lying capsules) from `WreckField`; `UnitCondition` now only hides the lost `Soldier<slot>` pivots (no `drop`), and a dead squad fades away with its view like a company-level unit (no figures, no wreck). Vehicle wrecks and damage smoke are unchanged. Tests (`test_casualties_view.gd`): a hit hides soldiers and adds no node under the wreck field; a squad death adds no node and no wreck. GDD "Damage states" updated. The night decisions about fallen-soldier figures above are void. Back to `to playtest`.
+
+**Playtest (review fix).** As step 2 above, with the vehicle-level switch on: each lost HP removes soldiers from the squad and nothing lies where they stood; a destroyed squad darkens, shrinks away and leaves nothing on the ground. A destroyed vehicle still leaves its burning wreck.

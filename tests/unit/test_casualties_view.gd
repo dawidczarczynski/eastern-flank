@@ -1,6 +1,7 @@
 extends TestCase
-## TASK-293: squads show soldiers per HP and leave casualty figures, damaged vehicles smoke, wrecks
-## and figures are view-only. Headless; a company-level battle (flag off) looks as before.
+## TASK-293: squads show soldiers per HP (lost soldiers vanish, a dead squad leaves nothing behind –
+## only vehicles leave wrecks, the human's review 2026-12-24), damaged vehicles smoke, wrecks are
+## view-only. Headless; a company-level battle (flag off) looks as before.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const TANK := "res://data/units/m1a2_sepv3.tres"
@@ -33,7 +34,7 @@ func _view_of(path: String, hp: int, flag: bool) -> UnitView:
 	var view := UnitView.new()
 	view.quality = {"particles": true}
 	if flag:
-		view.condition = UnitCondition.new(_wrecks.casualties(), _wrecks.smoke_pool())
+		view.condition = UnitCondition.new(_wrecks.smoke_pool())
 	view.setup(unit, _state.faction_of(0), Vector3.ZERO, _hud, Callable())
 	_views.append(view)
 	return view
@@ -41,6 +42,11 @@ func _view_of(path: String, hp: int, flag: bool) -> UnitView:
 
 func _smoke(view: UnitView) -> DamageSmoke:
 	return view.condition.damage_smoke() if view.condition != null else null
+
+
+## Nodes under the wreck field and its children (what a battle leaves on the ground).
+func _ground_nodes() -> int:
+	return _wrecks.find_children("*", "", true, false).size()
 
 
 func _visible_soldiers(view: UnitView) -> int:
@@ -55,29 +61,27 @@ func _visible_soldiers(view: UnitView) -> int:
 func test_full_squad_shows_all_soldiers() -> void:
 	var view := _view_of(SQUAD, 4, true)
 	assert_eq(_visible_soldiers(view), 5)
-	assert_eq(_wrecks.casualties().figure_count(), 0)
 
 
-func test_a_hit_hides_soldiers_in_proportion_and_lays_them_down() -> void:
+func test_a_hit_hides_soldiers_in_proportion_and_leaves_nothing_on_the_ground() -> void:
 	var view := _view_of(SQUAD, 4, true)
+	var ground := _ground_nodes()
 	view.play_hit(1)
 	assert_eq(view.condition.shown_figures(), 1)
 	assert_eq(_visible_soldiers(view), 1)
-	assert_eq(_wrecks.casualties().figure_count(), 4)
-	view.play_hit(1)  # no change, no more figures
-	assert_eq(_wrecks.casualties().figure_count(), 4)
+	assert_eq(_ground_nodes(), ground)
 
 
-func test_squad_starting_hurt_shows_fewer_without_figures_on_the_ground() -> void:
+func test_squad_starting_hurt_shows_fewer_soldiers() -> void:
 	var view := _view_of(SQUAD, 2, true)
 	assert_eq(_visible_soldiers(view), 3)
-	assert_eq(_wrecks.casualties().figure_count(), 0)
 
 
-func test_squad_death_lays_down_the_rest_and_leaves_no_wreck() -> void:
+func test_squad_death_leaves_no_figures_and_no_wreck() -> void:
 	var view := _view_of(SQUAD, 2, true)
+	var ground := _ground_nodes()
 	view.play_death()
-	assert_eq(_wrecks.casualties().figure_count(), 3)
+	assert_eq(_ground_nodes(), ground)
 	assert_eq(_wrecks.wrecks().size(), 0)
 
 
@@ -85,7 +89,6 @@ func test_flag_off_squad_is_untouched_by_hp() -> void:
 	var view := _view_of(SQUAD, 10, false)
 	view.play_hit(2)
 	assert_eq(_visible_soldiers(view), 5)
-	assert_eq(_wrecks.casualties().figure_count(), 0)
 
 
 func test_damaged_vehicle_smokes_lightly_and_a_healthy_one_does_not() -> void:
@@ -109,7 +112,7 @@ func test_the_label_counts_against_element_hp_with_the_flag() -> void:
 	assert_eq(_view_of(SQUAD, 4, true).shown_hp(), 4)
 
 
-func test_tank_wreck_and_figures_change_no_game_state() -> void:
+func test_tank_wreck_and_squad_losses_change_no_game_state() -> void:
 	var tank := _view_of(TANK, 1, true)
 	var squad := _view_of(SQUAD, 4, true)
 	var before := _state.snapshot()
@@ -120,15 +123,6 @@ func test_tank_wreck_and_figures_change_no_game_state() -> void:
 	_wrecks.adopt(tank, Vector2i(1, 0))
 	assert_eq(_state.snapshot(), before)
 	assert_eq(_state.grid.coords().size(), reach_before)
-
-
-func test_casualty_field_keeps_its_capacity() -> void:
-	var field := CasualtyField.new()
-	field.capacity = 4
-	for i in 7:
-		field.add(Vector3(float(i), 0.0, 0.0), 0.0, Color.RED)
-	assert_eq(field.figure_count(), 4)
-	field.free()
 
 
 func test_damage_smoke_is_registered_with_the_pool_and_gone_with_the_view() -> void:

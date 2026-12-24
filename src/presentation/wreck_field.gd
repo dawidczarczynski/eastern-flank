@@ -10,7 +10,6 @@ var _wrecks: Array[WreckView] = []
 var _light_pool: FireLightPool
 var _smoke_pool: WreckSmokePool
 var _motion_pool: MotionFxPool
-var _casualties: CasualtyField
 
 
 func _ready() -> void:
@@ -21,14 +20,6 @@ func _ready() -> void:
 func light_pool() -> FireLightPool:
 	_ensure_pools()
 	return _light_pool
-
-
-## The fallen soldiers of squads (TASK-293, vehicle-level battles); created on first use.
-func casualties() -> CasualtyField:
-	if _casualties == null:
-		_casualties = CasualtyField.new()
-		add_child(_casualties)
-	return _casualties
 
 
 func smoke_pool() -> WreckSmokePool:

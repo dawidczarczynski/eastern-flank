@@ -1136,7 +1136,7 @@ func _create_unit_view(unit: Unit) -> void:
 	view.light_pool = _wrecks.light_pool()
 	view.motion_pool = _wrecks.motion_pool()
 	if _sim.state.vehicle_level or _debug_condition:
-		view.condition = UnitCondition.new(_wrecks.casualties(), _wrecks.smoke_pool())
+		view.condition = UnitCondition.new(_wrecks.smoke_pool())
 	view.terrain_at = _terrain_at
 	view.setup(
 		unit,
