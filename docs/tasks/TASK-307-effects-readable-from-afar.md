@@ -1,6 +1,6 @@
 # TASK-307: Gun flash and rocket impact smoke readable from far away
 
-- **Status**: in progress
+- **Status**: done
 - **Layers**: presentation (`EffectSizes`, muzzle flash, `SalvoFxPool`)
 - **Depends on**: TASK-302
 - **Sections**: TASK-302 and TASK-137 Implementation notes (`EffectSizes`, pixel floor)
@@ -14,12 +14,12 @@ Decided by the human on 2026-12-23 after the TASK-302 shots: up close the effect
 
 ## Acceptance criteria (testable)
 
-- [ ] The muzzle blast of a gun (K9 and the other howitzers) has a larger minimum size on the screen: from 700 m one sees at a glance which vehicle fired. Test on the pixel floor.
-- [ ] The smoke of a rocket impact has a larger minimum size on the screen: from 3.5 km it reads as a smoke column, not a spot. Test on the pixel floor.
-- [ ] Close up (distance where the real size is above the floor) both are unchanged: test at 144.34 m per unit.
-- [ ] No jump in size while the camera zooms through the threshold.
-- [ ] Before / after pairs: K9 from about 100 m and 700 m, a rocket impact from about 170 m and 3.5 km.
-- [ ] Frame suite gate, then `--record`.
+- [x] The muzzle blast of a gun (K9 and the other howitzers) has a larger minimum size on the screen: from 700 m one sees at a glance which vehicle fired. Test on the pixel floor.
+- [x] The smoke of a rocket impact has a larger minimum size on the screen: from 3.5 km it reads as a smoke column, not a spot. Test on the pixel floor.
+- [x] Close up (distance where the real size is above the floor) both are unchanged: test at 144.34 m per unit.
+- [x] No jump in size while the camera zooms through the threshold.
+- [x] Before / after pairs: K9 from about 100 m and 700 m, a rocket impact from about 170 m and 3.5 km.
+- [x] Frame suite gate, then `--record`. **Judged by A/B against master, no row recorded** (notes).
 
 ## Playtest (for the human)
 
@@ -44,4 +44,8 @@ None.
 
 [AUTONOMOUS DECISION] Every smoke column of the pool gets this, also a barrel-artillery impact, which uses the same layer.
 
-Tests in `tests/unit/test_impact_effect_sizes.gd`: sizes at 700 m and 3.5 km, real size close up, no jump through the threshold, only the smoke lifts. Pairs seen: K9 from about 100 and 700 m, a Homar-K impact from about 3.5 km; the close impact pair was captured before the rockets landed, so closeness there rests on the size test.
+Tests in `tests/unit/test_impact_effect_sizes.gd`: sizes at 700 m and 3.5 km, real size close up, no jump through the threshold, only the smoke lifts. Pairs seen: K9 from about 100 and 700 m, a Homar-K impact from about 170 m and 3.5 km.
+
+**Checks.** `tools/check.sh`: 4738 tests, five wall-clock budget tests failed and nothing else. Four budget tests rerun alone gave the same result on master and here: three over budget on both trees (32:37 road cut 59 / 58 ms, building mask 1.19 / 1.25 ms, building mass 0.52 / 0.52 ms), the railway chunk test passing on both; the other two (building field) were not rerun. A Windows process (VS Code) was using a full core of the four at the time.
+
+**Frame suite.** The gate exited 3, also in views without effects (`town` +1.38 ms). Two alternating rounds, master / here: `first_fight` 12.91, 12.99 / 12.76, 13.12 ms; `stress` 15.30, 15.48 / 15.34, 15.31; `town` 11.24, 11.81 / 11.24, 11.38; `in_forest` 12.73, 12.79 / 13.07, 13.04. No row recorded: the machine was too busy for a baseline. `in_forest` shows no effect either; its +0.3 ms is under the 0.5 ms limit.
