@@ -1,6 +1,6 @@
 # TASK-219c: Railways (3/3) – catenary, signals, level crossings, stations, points
 
-- **Status**: ready
+- **Status**: done
 - **Layers**: data (rows in a `RailwayFurnitureRules` resource) + presentation (`RailwayFurniturePlanner` + drawer, reuse the MultiMesh chunking of `RoadFurniture` from TASK-218a)
 - **Depends on**: TASK-219b, TASK-218a (planner / drawer pattern, sign atlas, rule resource pattern); soft: TASK-198
 - **Sections**: ARCHITECTURE "Terrain rendering"; code (grep CODEMAP): `RailwayPlanner` (219b), `RoadFurniturePlanner` (218a), `bridge_sites.gd`, building templates used by settlements (TASK-194 … 198)
@@ -64,4 +64,28 @@ No rule changes.
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+**What was built**: see "Railway furniture" in docs/ARCHITECTURE.md. Rules in `data/visuals/railway_furniture_rules.tres`; planner, mesh and field in `src/presentation/railway_furniture_*.gd`; tests `tests/unit/test_railway_furniture.gd`, timing in `test_railway_timing.gd`.
+
+**Decisions and deviations**
+- CPU plan, one mesh a chunk instead of MultiMesh / GPU placement: a few dozen items a chunk, each needing the solved track height, neighbouring tracks, roads and buildings. Fence posts and wires, which repeat closely, are painted or widened by the shader.
+- No generated station building: the real buildings from OSM are drawn already, a second one would stand in them.
+- Turnouts: since TASK-305 the real diverging rails are drawn, so only the lantern is added.
+- Culverts skipped: water of 1.5 m or more already gets a deck (TASK-219b).
+- Name signs carry a white bar, no text. Wires run on over bridges, masts do not.
+- Visibility 900 m (masts and other solids) and 600 m (wires, fences) instead of 300 / 600 m: the usual battle view looks farther than 300 m, so the masts would end in the middle of the picture (reasoned, 300 m was not tried).
+- Between the tracks of a big station there is mostly no room for a 3 m platform, so platforms then stand beside the outer sidings. A platform moves up to 160 m along the track to find room.
+- A crossing on a farm track (class 5-6) is furnished only where OSM records a level crossing.
+
+**Planning time** (this night the machine ran slower than usual; the existing railway job test took 20-26 ms on it as well): sites once per map about 90 ms (34:34) and 130 ms (44:48) on a worker; a job median 5 ms (34:34) and about 10 ms (44:48), the slowest 20.5-34 ms over several runs. The 20 ms limit is therefore **not shown to hold for the slowest job**; to be repeated on a quiet machine. Shape templates took mesh building from about 150 to 10 ms for a whole map.
+
+**Frames** (1920x1080, two alternating rounds): the views of the frame suite equal master within noise (`town` 11.64 / 11.76 -> 11.84 / 11.82 ms), but none of them shows a railway. Three temporary views at the electrified station Bruzgi (contact 44:48), the furniture on against off:
+
+| View | off, avg ms | on, avg ms | draws |
+|---|---|---|---|
+| station, 0.6 | 13.77 / 13.65 | 13.51 / 13.30 | 538 -> 543 |
+| station, 1.2 | 13.30 / 13.34 | 13.36 / 13.33 | 536 -> 542 |
+| line, 1.2 | 13.45 / 13.30 | 13.36 / 13.35 | 519 -> 525 |
+
+The first look at a station compiled a pipeline in play; two warm-up nodes now do that behind the loading screen (0 compiles in two runs). No row recorded in `docs/perf/history.csv`: the machine was slower than when the earlier rows were measured. `tools/perf.sh --suite --compare` itself was not run, for the same reason.
+
+**Check**: `tools/check.sh` 4760 tests, 9 failed: eight wall-clock limits (two of them railway jobs at 20.5 and 20.9 ms) and `test_a_camera_jump_shows_the_crops_within_the_range_in_the_first_frame`, which run alone failed once in two runs on this branch and once in two on master. The warm-up nodes came after that run; the railway furniture tests were repeated with them.

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RailwayFurnitureRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/railway_furniture_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+mast_spacing_m = 60.0
+mast_offset_m = 3.2
+mast_height_m = 7.0
+portal_every = 4
+contact_wire_m = 5.2
+carrier_wire_m = 6.4
+carrier_sag_m = 0.7
+signal_distance_m = 200.0
+signal_offset_m = 3.0
+signal_height_m = 4.6
+signal_apart_m = 250.0
+barrier_max_class = 4
+panel_margin_m = 0.9
+barrier_setback_m = 2.5
+barrier_offset_m = 0.7
+barrier_length_m = 4.0
+platform_length_m = 120.0
+platform_width_m = 3.0
+platform_height_m = 0.9
+platform_gap_m = 0.1
+platform_shift_m = 160.0
+station_reach_m = 120.0
+lamp_spacing_m = 30.0
+lantern_offset_m = 2.4
+fence_offset_m = 7.0
+fence_height_m = 1.5
+fence_post_m = 3.0
+boundary_spacing_m = 100.0
+visibility_m = 900.0
+line_visibility_m = 600.0

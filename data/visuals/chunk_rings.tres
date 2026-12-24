@@ -29,6 +29,7 @@ start_reach_m = {
 &"grid": &"view",
 &"junction_props": &"view",
 &"marks": &"view",
+&"railway_furniture": &"view",
 &"railways": &"view",
 &"road_ribbons": 1000.0,
 &"terrain": &"view",
