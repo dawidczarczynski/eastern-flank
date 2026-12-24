@@ -61,7 +61,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (≤ 16.7 ms) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 |
 | [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-292 |
 | [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297, TASK-287 |
-| [TASK-308](TASK-308-bmp-3-in-suwalki-gap.md) | Vehicle-level units: 4th and 5th Motor Rifle Battalion of Suwałki Gap with BMP-3 companies | 🟢 ready | TASK-285 |
+| [TASK-308](TASK-308-bmp-3-in-suwalki-gap.md) | Vehicle-level units: 4th and 5th Motor Rifle Battalion of Suwałki Gap with BMP-3 companies | 🔵 done | TASK-285 |
 | [TASK-297](TASK-297-area-fire-support.md) | Vehicle-level units: area fire support – salvo on every unit within 100 m (tube) / 150 m (MLRS) of the aimed enemy, own units too | 🔴 blocked | TASK-282, TASK-208 |
 | [TASK-137](TASK-137-real-size-effects-decals.md) | Real scale follow-up (4/5): real-size effects, decals and tracks (flash ÷12, dust, smoke, craters, tracks ÷17) with pixel-size floors | 🔵 done | TASK-111 (soft: TASK-134, TASK-254) |
 | [TASK-302](TASK-302-salvo-impact-real-size.md) | Real-size rocket impact fireball (still ~200 m), infantry flashes and tracer glows (left out of TASK-137) | 🔵 done | TASK-137 |

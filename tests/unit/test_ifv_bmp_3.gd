@@ -254,6 +254,41 @@ func test_contact_battle_without_the_flag_is_unchanged() -> void:
 	assert_eq(_contact_setup(VARIANT).to_dict(), _contact_setup(&"").to_dict())
 
 
+## TASK-308: in the shipped Suwalki Gap the 4th and 5th Motor Rifle Battalions ride the BMP-3, every
+## other formation keeps its default TO&E.
+func test_suwalki_gap_gives_the_bmp_3_to_two_battalions() -> void:
+	var state := Operation.build(&"suwalki_gap", 1)
+	var with_variant: Array[StringName] = []
+	for formation in state.formations:
+		for company in formation.companies:
+			if company.toe != &"" and not with_variant.has(formation.id):
+				with_variant.append(formation.id)
+				assert_eq(company.toe, VARIANT, String(formation.id))
+	with_variant.sort_custom(
+		func(a: StringName, b: StringName) -> bool: return a.naturalnocasecmp_to(b) < 0
+	)
+	assert_eq(with_variant, [&"ru_mr_4", &"ru_mr_5"] as Array[StringName])
+
+
+func test_contact_battles_of_the_two_battalions_field_the_bmp_3() -> void:
+	for flag: bool in [true, false]:
+		BattleSetup.vehicle_level_default = flag  # reset by after_each
+		for id: StringName in [&"ru_mr_3", &"ru_mr_4", &"ru_mr_5"]:
+			var state := Operation.build(&"suwalki_gap", 1)
+			var ru := state.get_formation(id)
+			var setup := ContactRules._build_setup(state, state.get_formation(&"pl_mech_4"), ru)
+			var rides_bmp := false
+			for company in setup.companies:
+				rides_bmp = rides_bmp or company.toe == VARIANT
+			assert_eq(rides_bmp, flag and id != &"ru_mr_3", "%s, flag %s" % [id, flag])
+			if flag:
+				var units := {}
+				for index in setup.companies.size():
+					units.merge(_types(CompanyExpansion.plan(setup), index))
+				assert_eq(units.has(&"bmp_3"), id != &"ru_mr_3", "%s on the field" % id)
+				assert_eq(units.has(&"btr_82a"), id == &"ru_mr_3", "%s keeps one kind" % id)
+
+
 # --- losses back -----------------------------------------------------------------------------
 
 
