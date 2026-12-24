@@ -22,7 +22,8 @@ extends RefCounted
 ##   drawn later and lifted higher, over it.
 ## A line that meets one placed before it (a turnout, a crossing of two railways, a parallel
 ## track) takes that line's height there, unless one of them is on a bridge. Real tracks side by
-## side also share one bed: no slope between them, their edges meet in the middle (`_join_beds`).
+## side also share one bed: no slope between them, their edges meet in the middle (`_join_beds`);
+## a little farther apart they share the floor of their cutting (RailwaySharedEarth).
 ##
 ## The whole-map part (`solve`) runs once, on the first worker that asks (guarded by a mutex);
 ## `plan` only reads it and is safe on any thread.
@@ -74,6 +75,7 @@ const MAP_EDGE_M := 1.0
 ## One line with its height: `points`, `along`, `ground`, `height` (track formation) per sample.
 class Track:
 	extends RefCounted
+	const NO_MEET := Vector3(INF, 0.0, 0.0)
 	var line: RailLines.Line
 	var points := PackedVector2Array()
 	var along := PackedFloat32Array()
@@ -99,8 +101,18 @@ class Track:
 	## Per sample the metres a slope may reach from the bed's edge on the left and on the right
 	## (RailwayEarthworks: buildings); empty: as far as it needs.
 	var room := PackedFloat32Array()
+	## Per sample and side (2 k + side) where its earth meets that of the next track
+	## (RailwaySharedEarth): (metres from the bed's edge, height there, terrain there), NO_MEET
+	## where it has its own slope; empty: nowhere.
+	var meet := PackedVector3Array()
 	## The roads that cross it, as `_road_crossings` gives them (without the bridges over it).
 	var roads := []
+
+	## Whether its earth goes on to the next track's on `side`, before any building in the way.
+	func meets(k: int, side: int) -> bool:
+		if meet.is_empty() or not is_finite(meet[2 * k + side].x):
+			return false
+		return meet[2 * k + side].x <= room_at(k, side)
 
 	func room_at(k: int, side: int) -> float:
 		return INF if room.is_empty() else room[2 * k + side]
@@ -155,6 +167,8 @@ var _solved := false
 var _mutex := Mutex.new()
 ## Vector2i cell -> Array[Vector2i(track, sample)] of the placed tracks.
 var _placed := {}
+## [track, sample, track placed before, its sample] where the first lies in the bed of the second.
+var _merged := []
 ## Vector2i cell of BUSY_CELL_M within a step of a placed track -> true.
 var _busy := {}
 ## Vector2i cell of EDGE_CELL_M -> whether it lies on the map, a tile away from its edge.
@@ -236,6 +250,10 @@ func solve() -> void:
 		for line in _lines:
 			_place(line)
 		_make_decks()
+		var before := Time.get_ticks_usec()
+		RailwaySharedEarth.share(self, _placed, _merged)
+		_merged.clear()
+		stats["shared_ms"] = (Time.get_ticks_usec() - before) / 1000.0
 		for track in tracks:
 			if track.line.exact:
 				_thin(track)
@@ -690,7 +708,27 @@ func _thin(track: Track) -> void:
 			values[i] = values[kept[i]]
 		values.resize(kept.size())
 		track.set(name, values)
+	if not track.meet.is_empty():
+		var meet := PackedVector3Array()
+		for k in kept:
+			meet.append_array([track.meet[2 * k], track.meet[2 * k + 1]])
+		track.meet = meet
 	_make_blocks(track)
+
+
+## Whether the shared earth of sample `k` lies between that of `a` and `b`, a share `t` on.
+static func _is_meet_straight(track: Track, a: int, k: int, b: int, t: float) -> bool:
+	if track.meet.is_empty():
+		return true
+	for side in 2:
+		var from := track.meet[2 * a + side]
+		var here := track.meet[2 * k + side]
+		var to := track.meet[2 * b + side]
+		if is_finite(from.x) != is_finite(here.x) or is_finite(to.x) != is_finite(here.x):
+			return false
+		if is_finite(here.x) and here.distance_to(from.lerp(to, t)) > THIN_M * 2.0:
+			return false
+	return true
 
 
 ## Whether the samples between `a` and `b` lie on the straight line from one to the other in place,
@@ -708,6 +746,7 @@ static func _is_straight(track: Track, a: int, b: int) -> bool:
 			or absf(track.half[k] - lerpf(track.half[a], track.half[b], t)) > THIN_M
 			or absf(track.offset[k] - lerpf(track.offset[a], track.offset[b], t)) > THIN_M
 			or track.points[k].distance_to(track.points[a].lerp(track.points[b], t)) > THIN_M
+			or not _is_meet_straight(track, a, k, b, t)
 		):
 			return false
 	return true
@@ -889,6 +928,8 @@ func _join_beds(track: Track, lo: PackedFloat32Array, hi: PackedFloat32Array) ->
 					if on_deck != other.inside(other.decks, other.along[j]):
 						continue
 					found.append(entry)
+					if d < MERGED_M:
+						_merged.append([track, k, other, j])
 					if d < nearest:
 						nearest = d
 						lo[k] = _height_beside(other, j, ahead)
