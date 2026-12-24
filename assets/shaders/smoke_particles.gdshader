@@ -4,6 +4,8 @@
 // by the node itself (`emitting`), then the emit_* uniforms pick those values at random. Air drag
 // pulls the velocity towards the drift (wind + a slow rise), so a fast puff billows out, stops and
 // then drifts; debris adds gravity. The puff grows fast first and slower later (ease-out).
+// TRANSFORM holds a uniform scale in its first column and, in the otherwise zero [1].x, how far the
+// puff has risen since its start (puff_billboard.gdshaderinc: lift_from).
 shader_type particles;
 render_mode disable_force;
 
@@ -90,7 +92,8 @@ void process() {
 	CUSTOM.x += spin * turn * DELTA / (1.0 + 3.0 * t);
 	float size = CUSTOM.z * mix(size_start, size_end, 1.0 - pow(1.0 - t, grow));
 	vec3 pos = TRANSFORM[3].xyz;
+	float risen = TRANSFORM[1].x + VELOCITY.y * DELTA;
 	TRANSFORM = mat4(
-		vec4(size, 0.0, 0.0, 0.0), vec4(0.0, size, 0.0, 0.0), vec4(0.0, 0.0, size, 0.0), vec4(pos, 1.0)
+		vec4(size, 0.0, 0.0, 0.0), vec4(risen, size, 0.0, 0.0), vec4(0.0, 0.0, size, 0.0), vec4(pos, 1.0)
 	);
 }

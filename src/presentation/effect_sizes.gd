@@ -74,13 +74,17 @@ const AT_BLAST_M := 6.0
 const AT_LIGHT_RANGE_M := 40.0
 const AT_IMPACT_SCALE := 0.4
 ## Pixel floors of a glow (diameter), a tracer streak's width, and impact smoke (a smoke puff
-## stays readable as a column from the default camera distance).
+## stays readable as a column from the default camera distance: one puff of this width, its height
+## over the ground grown by the same factor, TASK-307).
 const GLOW_MIN_PIXELS := 3.0
 const TRACER_MIN_PIXELS := 1.5
-const SMOKE_MIN_PIXELS := 12.0
+const SMOKE_MIN_PIXELS := 26.0
 const DEBRIS_MIN_PIXELS := 2.0
 ## Smallest projected size (px) of a flash before it is grown, and the largest growth.
 const FLASH_MIN_PIXELS := 6.0
+## Smallest projected size (px) of the soft glow that marks a gun's shot from afar (MuzzleFlash,
+## TASK-307): from 700 m it shows at a glance which vehicle fired.
+const GUN_GLOW_MIN_PIXELS := 64.0
 const MAX_GROWTH := 40.0
 
 

@@ -166,3 +166,70 @@ func test_infantry_flashes_and_tracers_have_real_sizes() -> void:
 func test_an_anti_tank_rocket_blast_is_smaller_than_an_artillery_rocket() -> void:
 	var fireball := _cloud_m(&"fire", SalvoFxPool.FIREBALL_SPREAD_MPS) * EffectSizes.AT_IMPACT_SCALE
 	assert_true(_in_range(fireball, 6.0, 12.0), "%.1f m" % fireball)
+
+
+## TASK-307: drawn sizes at the 700 m and 3.5 km views (camera units 5 and 24) and close up.
+func _pixels(metres: float, distance: float, min_pixels: float) -> float:
+	var size := EffectSizes.units(metres)
+	var shown := EffectSizes.pixel_floor(size, distance, 45.0, 1080.0, min_pixels)
+	return shown * 1080.0 / (2.0 * distance * tan(deg_to_rad(22.5)))
+
+
+func test_gun_shot_glows_from_700_m() -> void:
+	var real := _pixels(EffectSizes.FLASH_M, 5.0, 0.0)
+	var glow := _pixels(EffectSizes.FLASH_M, 5.0, EffectSizes.GUN_GLOW_MIN_PIXELS)
+	assert_true(glow >= 40.0, "%.1f px" % glow)
+	assert_eq(MuzzleFlash.glow_share(glow / real), 1.0, "fully there")
+	assert_true(MuzzleFlash.GLOW_TIME > 2.0 * MuzzleFlash.FLASH_TIME, "outlasts its light")
+	assert_true(MuzzleFlash.GLOW_TIME < EventQueue.ATTACK_DURATION, "gone before the shot ends")
+	assert_true(MuzzleFlash.GLOW_TIME < SalvoTiming.barrage_interval())
+	# Close up (100 m) the flash is real size: no glow at all, and it comes in from nothing.
+	var near := _pixels(EffectSizes.FLASH_M, 0.7, EffectSizes.GUN_GLOW_MIN_PIXELS)
+	assert_eq(MuzzleFlash.glow_share(near / _pixels(EffectSizes.FLASH_M, 0.7, 0.0)), 0.0)
+	assert_eq(MuzzleFlash.glow_share(MuzzleFlash.GLOW_FROM_GROWTH), 0.0)
+	assert_true(MuzzleFlash.glow_share(MuzzleFlash.GLOW_FROM_GROWTH + 0.02) < 0.01)
+
+
+func test_impact_smoke_reads_as_a_column_from_3_5_km() -> void:
+	var config := SalvoFxPool.layer_config(&"smoke")
+	var wide := _pixels(EffectSizes.IMPACT_SMOKE_END_M, 24.0, config["min_pixels"])
+	assert_true(wide >= 24.0, "a puff %.1f px wide" % wide)
+	# Its height over the ground grows by the same factor (lift_from), so it is taller than wide.
+	var growth := wide / _pixels(EffectSizes.IMPACT_SMOKE_END_M, 24.0, 0.0)
+	var rise := _m(config["rise"]) * float(config["lifetime"]) + SalvoFxPool.SMOKE_FROM_M
+	assert_true(_pixels(rise, 24.0, 0.0) * growth > wide * 1.3, "column taller than a puff")
+	var size := EffectSizes.units(EffectSizes.IMPACT_SMOKE_END_M)
+	for distance: float in [1.2, 5.0]:
+		assert_eq(
+			EffectSizes.pixel_floor(size, distance, 45.0, 1080.0, config["min_pixels"]),
+			size,
+			"real size at %.1f" % distance
+		)
+
+
+## No jump while the camera zooms through the threshold.
+func test_the_floor_starts_without_a_jump() -> void:
+	for pair: Array in [
+		[EffectSizes.FLASH_M, EffectSizes.GUN_GLOW_MIN_PIXELS],
+		[EffectSizes.IMPACT_SMOKE_END_M, EffectSizes.SMOKE_MIN_PIXELS]
+	]:
+		var size := EffectSizes.units(pair[0])
+		var before := size
+		var distance := 0.3
+		while distance < 30.0:
+			var shown := EffectSizes.pixel_floor(size, distance, 45.0, 1080.0, pair[1])
+			assert_true(shown >= before and shown <= before * 1.011, "at %.2f" % distance)
+			before = shown
+			distance *= 1.01
+
+
+func test_only_the_impact_smoke_rises_with_its_floor() -> void:
+	var pool := SalvoFxPool.new()
+	_nodes.append(pool)
+	for layer: GPUParticles3D in pool.find_children("*", "GPUParticles3D", true, false):
+		var draw := layer.draw_pass_1.surface_get_material(0) as ShaderMaterial
+		var lift: Variant = draw.get_shader_parameter("lift_from")
+		if layer.name == &"Smoke":
+			assert_eq(lift, EffectSizes.units(SalvoFxPool.SMOKE_FROM_M))
+		else:
+			assert_eq(lift, null, layer.name)
