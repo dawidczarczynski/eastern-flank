@@ -7,8 +7,10 @@ extends Node3D
 
 const LAYER := &"railway_furniture"
 const CHUNK_UNITS := 4.0
+## Half size of the warm-up nodes' bounds before their scale: the whole map.
+const WARM_UP_BOUNDS := 1.0e8
 ## Metres of track a worker job plans at most, about (`parts`).
-const PART_LENGTH_M := 500.0
+const PART_LENGTH_M := 300.0
 const SOLID_SHADER := preload("res://assets/shaders/railway_furniture.gdshader")
 const LINES_SHADER := preload("res://assets/shaders/railway_lines.gdshader")
 
@@ -21,6 +23,7 @@ var _lines: ShaderMaterial
 ## Vector2i chunk -> Array[MeshInstance3D]; chunk -> number of items.
 var _nodes := {}
 var _counts := {}
+var _warm: Array[MeshInstance3D] = []
 
 
 ## False without a railway (`railways` null) or rules. `cover`: the land cover (settlement), `water`
@@ -54,7 +57,36 @@ func setup(
 	_lines.set_shader_parameter(&"post_pitch_m", rules.fence_post_m)
 	_lines.set_shader_parameter(&"fade_from_m", rules.line_visibility_m * 0.5)
 	_lines.set_shader_parameter(&"fade_to_m", rules.line_visibility_m)
+	_add_warm_up()
 	return true
+
+
+## One item of each mesh, shrunk to a point and always in view: the pipelines compile behind the
+## loading screen, not at the first look at a railway (TASK-240b). Until end_warm_up().
+func _add_warm_up() -> void:
+	var items: Array[RailwayFurniturePlanner.Item] = []
+	for kind: int in [RailwayFurniturePlanner.Kind.LAMP, RailwayFurniturePlanner.Kind.FENCE]:
+		var item := RailwayFurniturePlanner.Item.new()
+		item.kind = kind
+		item.to = Vector2.RIGHT
+		item.extent = Vector3.UP
+		items.append(item)
+	var made := RailwayFurnitureMesh.build(items, Vector2.ZERO, _mpu)
+	for mesh: ArrayMesh in [mesh_of(made["solid"], _solid), mesh_of(made["lines"], _lines)]:
+		var node := MeshInstance3D.new()
+		node.name = "RailwayWarmUp%d" % _warm.size()
+		node.mesh = mesh
+		node.scale = Vector3.ONE * 0.0001
+		node.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		_warm.append(node)
+
+
+func end_warm_up() -> void:
+	for node in _warm:
+		node.queue_free()
+	_warm.clear()
 
 
 func planner() -> RailwayFurniturePlanner:

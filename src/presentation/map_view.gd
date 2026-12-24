@@ -1268,6 +1268,8 @@ func vegetation_ground_height(x: float, z: float, point := false) -> float:
 ## RealScaleVegetation's own frame count, so none is left in play.
 func end_warm_up() -> void:
 	_vegetation.end_warm_up()
+	if _railway_furniture != null:
+		_railway_furniture.end_warm_up()
 
 
 ## The terrain chunks (fine and coarse nodes), for tests and statistics.

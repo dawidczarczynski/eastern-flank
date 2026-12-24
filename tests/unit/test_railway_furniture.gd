@@ -269,6 +269,10 @@ func test_the_view_has_at_most_two_nodes_a_chunk_and_none_without_rail() -> void
 	view.chunks().finish_all()
 	var nodes := view.railway_furniture().chunk_nodes()
 	assert_true(nodes.size() > 0)
+	var field := view.railway_furniture()
+	assert_eq(field.get_child_count(), nodes.size() + 2, "and the warm-up nodes")
+	view.end_warm_up()
+	assert_eq(field._warm.size(), 0)
 	var per_chunk := {}
 	for node in nodes:
 		var chunk := String(node.name).split("_", true, 1)[1]
