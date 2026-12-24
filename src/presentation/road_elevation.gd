@@ -47,6 +47,8 @@ const EPS_M := 1e-3
 ## The ground under a profile is asked at most this far apart along it, metres; between two answers
 ## it is linear (a few centimetres at most: the terrain's own lattice is 36 m).
 const GROUND_STEP_M := 8.0
+## The lower "run" of a crossing over a railway (TASK-306).
+const RAIL := -1
 ## Bucket side of `count_flat_crossings`, metres.
 const FLAT_BUCKET_M := 64.0
 
@@ -105,7 +107,8 @@ class Profile:
 		return false
 
 
-## The grade-separated crossings: {upper, lower, point, upper_along, lower_along, sin, base}.
+## The grade-separated crossings: {upper, lower (RAIL: a railway), point, upper_along, lower_along,
+## sin, base}.
 var crossings: Array[Dictionary] = []
 ## Crossings of two runs with no shared node, no bridge flag and no layer difference.
 var flat_crossings := 0
@@ -114,6 +117,7 @@ var _courses: Array[PackedVector2Array] = []
 var _ground := Callable()
 var _near := Callable()
 var _skip := Callable()
+var _rails := Callable()
 var _half := PackedFloat32Array()
 var _verge := PackedFloat32Array()
 ## Run -> Profile (every run the solver touched; `profile` returns only raised ones).
@@ -139,7 +143,8 @@ var _boxes: Array[Rect2] = []
 ## PackedVector2Array metres) -> PackedFloat32Array of ground heights (metres), `half` / `verge`:
 ## per run carriageway half width and verge (metres), `near`: Callable(rect: Rect2 metres) ->
 ## PackedInt32Array of the runs whose box touches it (invalid: made here), `skip`: Callable(run:
-## int) -> bool, the runs left alone (river bridges; invalid: none).
+## int) -> bool, the runs left alone (river bridges; invalid: none), `rails`: Callable(course) ->
+## Array, the railways a bridge run passes over (RailwayPlanner.under_course; invalid: none).
 static func solve(
 	roads: RoadGeometry,
 	courses: Array[PackedVector2Array],
@@ -147,7 +152,8 @@ static func solve(
 	half: PackedFloat32Array,
 	verge: PackedFloat32Array,
 	near := Callable(),
-	skip := Callable()
+	skip := Callable(),
+	rails := Callable()
 ) -> RoadElevation:
 	var solver := RoadElevation.new()
 	solver._roads = roads
@@ -157,6 +163,7 @@ static func solve(
 	solver._verge = verge
 	solver._near = near
 	solver._skip = skip
+	solver._rails = rails
 	solver._run()
 	return solver
 
@@ -371,11 +378,12 @@ func _run() -> void:
 		is_candidate[run] = true
 	for u in candidates:
 		_find_crossings(u, is_candidate)
+		_find_rails(u)
 	var uppers := {}
 	for c in crossings:
 		uppers[c["upper"]] = true
 	for c in crossings:
-		if not uppers.has(c["lower"]):
+		if c["lower"] != RAIL and not uppers.has(c["lower"]):
 			_pinned[c["lower"]] = true
 	_ask_first(candidates)
 	for _pass in MAX_PASSES:
@@ -384,7 +392,7 @@ func _run() -> void:
 		for c in crossings:
 			var lower: Profile = _profiles.get(c["lower"])
 			if lower == null:
-				continue
+				continue  # flat, or a railway: it has its height
 			var above := _above_at(lower, c["lower_along"])
 			if above > 0.0 and float(c["ground"]) + above > float(c["base"]) + 0.01:
 				c["base"] = float(c["ground"]) + above
@@ -435,6 +443,29 @@ func _find_crossings(u: int, is_candidate: Dictionary) -> void:
 			if at_node:
 				continue
 			_add_crossing(u, v, hit)
+
+
+## The railways the bridge run `u` passes over: crossings with the track's height as their base.
+func _find_rails(u: int) -> void:
+	if not _rails.is_valid() or not _roads.run_has_flag(u, RoadGeometry.FLAG_BRIDGE):
+		return
+	if _skipped(u):
+		return
+	for hit: Array in _rails.call(_courses[u]):
+		(
+			crossings
+			. append(
+				{
+					"upper": u,
+					"lower": RAIL,
+					"point": hit[0],
+					"upper_along": hit[1],
+					"lower_along": 0.0,
+					"sin": hit[2],
+					"base": hit[3],
+				}
+			)
+		)
 
 
 ## The crossing points of two courses: [point, along a, along b, sine of the angle].
@@ -578,7 +609,8 @@ func _ask_first(candidates: PackedInt32Array) -> void:
 	var heights: PackedFloat32Array = _ground.call(points)
 	for i in crossings.size():
 		crossings[i]["ground"] = heights[i]
-		crossings[i]["base"] = heights[i]
+		if crossings[i]["lower"] != RAIL:
+			crossings[i]["base"] = heights[i]
 	_fill(heights, crossings.size(), spans)
 
 

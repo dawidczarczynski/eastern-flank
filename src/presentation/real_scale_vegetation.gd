@@ -335,6 +335,10 @@ func build_forest(
 	var area_stand: Image = made.get("band")
 	if area_stand == null and not (_footprints.get("lines", []) as Array).is_empty():
 		var source := ForestField.mask_source(look, lattice.water())
+		if source == null:
+			# As ForestFill makes it on a map without land cover and real water.
+			var values := VegetationRanges.values(LookPreset.vegetation())
+			source = HexForestMaskSource.new(MapScale.to_units(float(values["forest_clearing_m"])))
 		area_stand = ForestFill.clear_footprints(
 			ForestFill.stand_mask_of(source.build(grid, area, ForestFill.MASK_PER_UNIT)),
 			area,

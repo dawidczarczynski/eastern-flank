@@ -326,6 +326,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RadialRingGeometry` – Pure geometry of the HUD v3 radial ring (docs/design/hud_v3/README.md "04 Radial orders m… (`radial_ring_geometry.gd`)
 - `RailLines` – The course of the railways (TASK-219b). Pure, deterministic, metres (x east, y = world z… (`rail_lines.gd`)
 - `RailProfile` – The height profile of a railway line (TASK-219b), pure: the terrain along the line smooth… (`rail_profile.gd`)
+- `RailwayEarthworks` – The ground the cuttings and embankments of the railways take (TASK-306), once per map fro… (`railway_earthworks.gd`)
 - `RailwayMesh` – The triangles of the railways in a rectangle (TASK-219b) from the placed tracks of a (`railway_mesh.gd`)
 - `RailwayPlanner` – The railways of a map as drawable geometry (TASK-219b), pure and in metres until the arra… (`railway_planner.gd`)
 - `Railways` – Draws the railways (TASK-219b) as a ChunkLayer "railways" next to the road ribbons: per c… (`railways.gd`)

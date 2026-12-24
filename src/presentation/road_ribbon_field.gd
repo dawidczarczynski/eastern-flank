@@ -36,6 +36,8 @@ const BANK_SHADER := preload("res://assets/shaders/road_bank.gdshader")
 var ground_colour := Callable()
 ## The terrain material (null in tests), set before `setup`: the embankments take its colours.
 var ground_material: ShaderMaterial
+## The railways under the road bridges, as RoadRibbonChunks takes them (set before `setup`).
+var rails := Callable()
 var _planner: RoadRibbonChunks
 ## Callable(points: PackedVector2Array) -> PackedVector3Array: the exact drape (thread-safe).
 var _drape := Callable()
@@ -89,7 +91,7 @@ func setup(
 		return false
 	var lookup := sites if sites != null else BridgeSiteLookup.fixed([])
 	var exact := bridge_drape.bind(0.0) if bridge_drape.is_valid() else Callable()
-	_planner = RoadRibbonChunks.new(grid, [], threads, lookup, drape, exact)
+	_planner = RoadRibbonChunks.new(grid, [], threads, lookup, drape, exact, rails)
 	if _planner.is_empty():
 		return false
 	_drape = drape

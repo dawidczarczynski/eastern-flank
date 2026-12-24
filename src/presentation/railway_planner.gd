@@ -15,6 +15,8 @@ extends RefCounted
 ## - a road crossed in a tile flagged as a bridge with no level crossing on record there: the track
 ##   passes over it, `road_clearance_m` above the terrain (as far as the gradient from the nearest
 ##   level crossing allows, OVERBRIDGE_MIN_M at least), the road untouched;
+## - a road that is a bridge itself: it passes over the track (RoadElevation asks `under_course`),
+##   which keeps its height;
 ## - every other road crossed: at grade, the track lies on the terrain there and the road ribbon,
 ##   drawn later and lifted higher, over it.
 ## A line that meets one placed before it (a turnout, a crossing of two railways, a parallel
@@ -93,6 +95,18 @@ class Track:
 	var gaps: Array[Vector2] = []
 	## The gaps that are tunnels.
 	var tunnels: Array[Vector2] = []
+	## Per sample the metres a slope may reach from the bed's edge on the left and on the right
+	## (RailwayEarthworks: buildings); empty: as far as it needs.
+	var room := PackedFloat32Array()
+
+	func room_at(k: int, side: int) -> float:
+		return INF if room.is_empty() else room[2 * k + side]
+
+	func limit_room(k: int, side: int, metres: float) -> void:
+		if room.is_empty():
+			room.resize(2 * points.size())
+			room.fill(INF)
+		room[2 * k + side] = minf(room[2 * k + side], maxf(metres, 0.0))
 
 	## Its decks and tunnels: [middle (world units), length, height over the ground (metres)].
 	func works(mpu: float) -> Array:
@@ -114,6 +128,11 @@ var tracks: Array[Track] = []
 var styles: RailStyles
 ## How long `solve` took and what it found (statistics).
 var stats := {}
+## The buildings the slopes give way to (null: none), set before the solve, and after it the indices
+## of those that stood on a slope, ascending.
+var buildings: BuildingFootprints
+var in_the_way := PackedInt32Array()
+var _footprints := {}
 var _lines: Array[RailLines.Line] = []
 var _grid: HexGrid
 ## Callable(points: PackedVector2Array metres) -> PackedFloat32Array metres.
@@ -123,6 +142,9 @@ var _roads: RoadGeometry
 var _courses: Array[PackedVector2Array] = []
 ## Callable(rect metres) -> PackedInt32Array of road runs.
 var _runs_in := Callable()
+## Callable(run: int) -> bool: a road bridge that RoadElevation lifts over the rails
+## (`under_course`).
+var _rises := Callable()
 var _mpu := 1.0
 ## Vector2i cell of LENGTH_CELL_M -> metres of line (main thread, `length_in`).
 var _length := {}
@@ -145,9 +167,15 @@ var _deck_verge := PackedFloat32Array()
 ## Main thread (reads the grid, the road courses and the style resource). `ground`: Callable(points
 ## PackedVector2Array, metres) -> PackedFloat32Array (metres, the drawn frame), thread-safe;
 ## `water` the drawn water (null: none); `runs_in`: Callable(rect: Rect2 metres) ->
-## PackedInt32Array of the road runs near it (invalid: roads are not looked at).
+## PackedInt32Array of the road runs near it (invalid: roads are not looked at); `rises`:
+## Callable(run: int) -> bool, the road bridges that pass over the rails, which then keep their
+## height (invalid: such a road is crossed at grade).
 func _init(
-	grid: HexGrid, ground: Callable, water: WaterTerrain = null, runs_in := Callable()
+	grid: HexGrid,
+	ground: Callable,
+	water: WaterTerrain = null,
+	runs_in := Callable(),
+	rises := Callable()
 ) -> void:
 	styles = RailStyles.load_default()
 	_mpu = MapScale.metres_per_unit
@@ -160,6 +188,7 @@ func _init(
 		RoadRibbons.styles()
 		_courses = RoadRibbons.courses(grid)
 		_runs_in = runs_in
+		_rises = rises
 
 
 func is_empty() -> bool:
@@ -207,10 +236,61 @@ func solve() -> void:
 		for track in tracks:
 			if track.line.exact:
 				_thin(track)
+		var placed := Time.get_ticks_usec()
+		_footprints = RailwayEarthworks.make(self, _mpu)
+		stats["footprint_ms"] = (Time.get_ticks_usec() - placed) / 1000.0
+		stats["in_the_way"] = in_the_way.size()
 		_solved = true
 		stats["solve_ms"] = (Time.get_ticks_usec() - started) / 1000.0
 		print("Railways: %s" % stats)
 	_mutex.unlock()
+
+
+## The ground under the cuttings and embankments as FeatureRibbonPlanner.set_footprints takes it.
+func footprints() -> Dictionary:
+	solve()
+	return _footprints
+
+
+## Where a road course (metres) passes over the rails, for RoadElevation: [point, metres along the
+## course, sine of the angle, height of the track]. Not where the track is itself on a deck or in a
+## tunnel.
+func under_course(course: PackedVector2Array) -> Array:
+	solve()
+	var hits := []
+	if course.size() < 2:
+		return hits
+	var box := Rect2(course[0], Vector2.ZERO)
+	for p in course:
+		box = box.expand(p)
+	for track in tracks:
+		if not track.box.grow(0.5).intersects(box, true):
+			continue
+		for b in track.blocks.size():
+			if not track.blocks[b].grow(0.5).intersects(box, true):
+				continue
+			var first := b * TRACK_BLOCK + 1
+			for k in range(first, mini(first + TRACK_BLOCK, track.points.size())):
+				_cross(track, k, course, hits)
+	return hits
+
+
+static func _cross(track: Track, k: int, course: PackedVector2Array, hits: Array) -> void:
+	var a := track.points[k - 1]
+	var b := track.points[k]
+	var total := 0.0
+	for i in range(1, course.size()):
+		var hit: Variant = Geometry2D.segment_intersects_segment(a, b, course[i - 1], course[i])
+		if hit != null:
+			var t := a.distance_to(hit) / maxf(a.distance_to(b), 1e-6)
+			var s := lerpf(track.along[k - 1], track.along[k], t)
+			if not (track.inside(track.decks, s) or track.inside(track.gaps, s)):
+				var sine := absf(
+					(b - a).normalized().cross((course[i] - course[i - 1]).normalized())
+				)
+				var height := lerpf(track.height[k - 1], track.height[k], t)
+				hits.append([hit, total + course[i - 1].distance_to(hit), sine, height])
+		total += course[i - 1].distance_to(course[i])
 
 
 func _place(line: RailLines.Line) -> void:
@@ -420,6 +500,8 @@ func _road_crossings(line: RailLines.Line) -> Array:
 					)
 					var s := line.along[k] + line.points[k].distance_to(hit)
 					var level := _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE)
+					if level and _rises.is_valid() and _rises.call(run) and not _on_bridge(line, s):
+						continue
 					for at in line.level:
 						level = level or absf(at - s) < LEVEL_NEAR_M
 					var room := styles.road_clearance_m

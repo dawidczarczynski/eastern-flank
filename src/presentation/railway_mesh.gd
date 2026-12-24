@@ -180,10 +180,23 @@ static func _on_deck(track: RailwayPlanner.Track, k: int) -> bool:
 	return track.inside(track.decks, (track.along[k - 1] + track.along[k]) * 0.5)
 
 
+## The cross sections of `track` at the samples `need` (ascending) on the planner's own ground,
+## without the height of the slopes' feet.
+static func sections_of(
+	planner: RailwayPlanner, track: RailwayPlanner.Track, need: PackedInt32Array
+) -> Sections:
+	return _sections(track, need, planner.styles.slope, planner._ground, false)
+
+
 ## The cross sections of the samples `need`. The slope's foot is the crossing of the slope line
-## with the terrain (between the edge and a first guess), its height the terrain's there: no gap.
+## with the terrain (between the edge and a first guess), its height the terrain's there: no gap. A
+## building beside the line makes it steeper (`Track.room`).
 static func _sections(
-	track: RailwayPlanner.Track, need: PackedInt32Array, slope: float, ground: Callable
+	track: RailwayPlanner.Track,
+	need: PackedInt32Array,
+	slope: float,
+	ground: Callable,
+	with_feet := true
 ) -> Sections:
 	var made := Sections.new()
 	made.slot.resize(track.points.size())
@@ -222,8 +235,11 @@ static func _sections(
 		var reach := clampf(far * far / maxf(far - rest * slope, far * 0.25), 0.0, far * 4.0)
 		if track.line.exact:
 			reach = clampf(reach, far * REACH_LEAST, far * REACH_MOST)
+		reach = minf(reach, track.room_at(need[i >> 1], i & 1))
 		made.reach[i] += reach
 		feet.append(made.edge[i] + _outwards(track, need[i >> 1], i) * reach)
+	if not with_feet:
+		return made
 	var foot_ground: PackedFloat32Array = ground.call(feet)
 	for j in sides.size():
 		made.toe[sides[j]] = Vector3(feet[j].x, foot_ground[j], feet[j].y)
