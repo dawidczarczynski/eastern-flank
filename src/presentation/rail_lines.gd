@@ -70,6 +70,8 @@ class Line:
 	var kinds := PackedByteArray()
 	var double := PackedFloat32Array()
 	var structures := PackedByteArray()
+	## Per point 1 where the line is electrified.
+	var electrified := PackedByteArray()
 	## Metres along the line of its level crossings (real positions).
 	var level := PackedFloat32Array()
 	## Whether it is a real line of the data, and then its bridges and tunnels as (from, to, metres
@@ -301,6 +303,7 @@ static func _add(
 	double.append(1.0 if rails.run_tracks[after] == 2 else 0.0)
 	# A border belongs to the bridge or tunnel that starts or ends there.
 	line.structures.append(maxi(_structure(rails, run), _structure(rails, after)))
+	line.electrified.append(int(rails.run_flags[after] & RailGeometry.FLAG_ELECTRIFIED != 0))
 
 
 static func _structure(rails: RailGeometry, run: int) -> int:
@@ -826,6 +829,7 @@ func _line(chain: Chain) -> Line:
 	line.kinds.resize(line.points.size())
 	line.double.resize(line.points.size())
 	line.structures.resize(line.points.size())
+	line.electrified.resize(line.points.size())
 	var knot := from
 	for i in line.points.size():
 		var at := i + knot_sample[from]
@@ -838,6 +842,7 @@ func _line(chain: Chain) -> Line:
 		var tile := Hex.from_world(Vector3(p.x, 0.0, p.y), Hex.SIZE)
 		var structure := RailStyle.structure_of(_grid.rail_style(tile))
 		line.structures[i] = structure
+		line.electrified[i] = int(RailStyle.is_electrified(_grid.rail_style(tile)))
 	line.double = _eased(line.double)
 	return line
 

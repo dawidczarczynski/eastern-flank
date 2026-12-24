@@ -171,6 +171,7 @@ var _road_ribbons: RoadRibbonField
 ## The railway chunk layer (TASK-219b), null without rail.
 var _railways: Railways
 var _rail_planner: RailwayPlanner
+var _railway_furniture: RailwayFurnitureField
 ## The real buildings (TASK-195a; null: a map without buildings).
 var _buildings: BuildingField
 ## The bridge sites of the last build (the road furniture keeps clear of the decks; TASK-275h:
@@ -730,6 +731,7 @@ func build(grid: HexGrid) -> void:
 		)
 	)
 	_build_road_furniture()
+	_build_railway_furniture()
 	_update_grid()
 	LoadTimeline.done("grid_and_furniture")
 	# The water field, stamped on the pool beside the grass, is joined last: nothing drew or baked the
@@ -1022,6 +1024,28 @@ func _build_railways() -> void:
 			_macro.follow(material)
 	_tiles_root.add_child(field)
 	_chunks.register(field.chunk_layer())
+
+
+## What stands along the railways (TASK-219c): a chunk layer over their solved tracks.
+func _build_railway_furniture() -> void:
+	_railway_furniture = null
+	if _railways == null:
+		return
+	var field := RailwayFurnitureField.new()
+	field.name = "RailwayFurniture"
+	if not field.setup(
+		_railways.planner(), _grid.rail_points(), _lattice.rect(), land_cover, _surface.water
+	):
+		field.free()
+		return
+	_railway_furniture = field
+	_tiles_root.add_child(field)
+	_chunks.register(field.chunk_layer())
+
+
+## The layer of the masts, signals, crossings and platforms (null: no railway on the map).
+func railway_furniture() -> RailwayFurnitureField:
+	return _railway_furniture
 
 
 ## The railway layer (null: no railway on the map), for tests and statistics.

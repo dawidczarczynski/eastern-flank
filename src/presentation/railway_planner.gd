@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name RailwayPlanner
 extends RefCounted
 ## The railways of a map as drawable geometry (TASK-219b), pure and in metres until the arrays:
@@ -98,6 +99,8 @@ class Track:
 	## Per sample the metres a slope may reach from the bed's edge on the left and on the right
 	## (RailwayEarthworks: buildings); empty: as far as it needs.
 	var room := PackedFloat32Array()
+	## The roads that cross it, as `_road_crossings` gives them (without the bridges over it).
+	var roads := []
 
 	func room_at(k: int, side: int) -> float:
 		return INF if room.is_empty() else room[2 * k + side]
@@ -246,6 +249,36 @@ func solve() -> void:
 	_mutex.unlock()
 
 
+## Heights of the ground at `points` (metres), any thread.
+func ground_at(points: PackedVector2Array) -> PackedFloat32Array:
+	return _ground.call(points)
+
+
+## The road runs near `rect` as [course, carriageway half width with its verge] (metres).
+func roads_near(rect: Rect2) -> Array:
+	var result := []
+	if _roads == null:
+		return result
+	for run: int in _runs_in.call(rect):
+		if _roads.run_has_flag(run, RoadGeometry.FLAG_TUNNEL):
+			continue
+		var verge := RoadRibbons.verge_m(_roads.run_style(run))
+		result.append([_courses[run], road_half_m(run) + verge])
+	return result
+
+
+func road_half_m(run: int) -> float:
+	return _roads.run_width_m(run, RoadRibbons.styles()) * 0.5
+
+
+func road_class(run: int) -> int:
+	return _roads.run_classes[run]
+
+
+func road_is_bridge(run: int) -> bool:
+	return _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE)
+
+
 ## The ground under the cuttings and embankments as FeatureRibbonPlanner.set_footprints takes it.
 func footprints() -> Dictionary:
 	solve()
@@ -300,6 +333,7 @@ func _place(line: RailLines.Line) -> void:
 	_find_bridges(track)
 	_find_water(track)
 	var roads := _road_crossings(line)
+	track.roads = roads.duplicate()  # the entries are shared: they learn of the overbridges
 	_find_rails_below(track, roads)
 	_find_overbridges(track, roads)
 	_sample(track)
@@ -469,7 +503,7 @@ static func _kind_at(line: RailLines.Line, s: float) -> int:
 
 ## The drawn roads the line crosses: [[along, half length of the crossing, level: on record or
 ## road bridge (true) or unknown (false), the track's height over it on a bridge, whether the track
-## passes over it (`_find_overbridges`)]], ascending.
+## passes over it (`_find_overbridges`), road run, its direction there]], ascending.
 func _road_crossings(line: RailLines.Line) -> Array:
 	var result := []
 	if _roads == null:
@@ -507,7 +541,8 @@ func _road_crossings(line: RailLines.Line) -> Array:
 					var room := styles.road_clearance_m
 					if line.exact:
 						room = LOW_CLEARANCE_M.get(_roads.run_classes[run], room)
-					result.append([s, width / maxf(absf(dir.cross(side)), 0.3), level, room, false])
+					var reach := width / maxf(absf(dir.cross(side)), 0.3)
+					result.append([s, reach, level, room, false, run, side])
 	result.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	return result
 

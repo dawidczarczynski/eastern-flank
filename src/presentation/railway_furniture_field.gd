@@ -1,0 +1,143 @@
+class_name RailwayFurnitureField
+extends Node3D
+## Draws what stands along the railways (TASK-219c) as a ChunkLayer "railway_furniture": a chunk is
+## planned on a worker (RailwayFurniturePlanner, RailwayFurnitureMesh) and drawn as at most two
+## nodes, `Solid_<x>_<z>` and `Lines_<x>_<z>` (wires and fences), no shadows, each with its
+## visibility range. Only built on a map with a railway.
+
+const LAYER := &"railway_furniture"
+const CHUNK_UNITS := 4.0
+const SOLID_SHADER := preload("res://assets/shaders/railway_furniture.gdshader")
+const LINES_SHADER := preload("res://assets/shaders/railway_lines.gdshader")
+
+var _planner: RailwayFurniturePlanner
+var _area := Rect2()
+var _mpu := 1.0
+var _solid: ShaderMaterial
+var _lines: ShaderMaterial
+## Vector2i chunk -> Array[MeshInstance3D]; chunk -> number of items.
+var _nodes := {}
+var _counts := {}
+
+
+## False without a railway (`railways` null) or rules. `cover`: the land cover (settlement), `water`
+## the water terrain (null: none). Main thread.
+func setup(
+	railways: RailwayPlanner,
+	points: Array[RailPoint],
+	area: Rect2,
+	cover: LandCover,
+	water: WaterTerrain
+) -> bool:
+	var rules := RailwayFurnitureRules.load_default()
+	if railways == null or rules == null:
+		return false
+	_mpu = MapScale.metres_per_unit
+	_area = area
+	var mpu := _mpu
+	var built_up := func(p: Vector2) -> bool:
+		return cover != null and cover.class_at(p.x / mpu, p.y / mpu) == LandCover.Kind.URBAN
+	var wet := func(p: Vector2) -> bool:
+		return water != null and not is_nan(water.water_level_at(p.x / mpu, p.y / mpu))
+	_planner = RailwayFurniturePlanner.new(railways, rules, points, built_up, wet)
+	BuildingGround.ensure_globals()
+	_solid = ShaderMaterial.new()
+	_solid.shader = SOLID_SHADER
+	_lines = ShaderMaterial.new()
+	_lines.shader = LINES_SHADER
+	for material: ShaderMaterial in [_solid, _lines]:
+		material.set_shader_parameter(&"units_per_m", MapScale.to_units(1.0))
+	_lines.set_shader_parameter(&"post_pitch_m", rules.fence_post_m)
+	_lines.set_shader_parameter(&"fade_from_m", rules.line_visibility_m * 0.5)
+	_lines.set_shader_parameter(&"fade_to_m", rules.line_visibility_m)
+	return true
+
+
+func planner() -> RailwayFurniturePlanner:
+	return _planner
+
+
+func chunk_layer() -> ChunkLayer:
+	var layer := ChunkLayer.new(LAYER, CHUNK_UNITS, _area, build_chunk, free_chunk, plan_chunk)
+	layer.reach_m = _planner.rules.visibility_m
+	layer.extra_stats = func() -> Dictionary:
+		var items := 0
+		for count: int in _counts.values():
+			items += count
+		return {"items": items, "draws": chunk_nodes().size()}
+	return layer
+
+
+## Worker: [solid mesh or null, lines mesh or null, items, chunk origin].
+func plan_chunk(chunk: Vector2i) -> Variant:
+	var size := CHUNK_UNITS * _mpu
+	var rect := Rect2(Vector2(chunk) * size, Vector2.ONE * size)
+	var items := _planner.plan_rect(rect)
+	if items.is_empty():
+		return {}
+	var made := RailwayFurnitureMesh.build(items, rect.position, _mpu)
+	return {
+		"meshes": [mesh_of(made["solid"], _solid), mesh_of(made["lines"], _lines)],
+		"items": items.size(),
+	}
+
+
+static func mesh_of(data: Dictionary, material: Material) -> ArrayMesh:
+	if (data["vertices"] as PackedVector3Array).is_empty():
+		return null
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = data["vertices"]
+	arrays[Mesh.ARRAY_NORMAL] = data["normals"]
+	arrays[Mesh.ARRAY_COLOR] = data["colours"]
+	arrays[Mesh.ARRAY_TEX_UV] = data["uv"]
+	arrays[Mesh.ARRAY_CUSTOM0] = data["custom0"]
+	arrays[Mesh.ARRAY_CUSTOM1] = data["custom1"]
+	var format := (
+		(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		| (Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+func build_chunk(chunk: Vector2i, plan: Variant) -> void:
+	free_chunk(chunk)
+	var data: Dictionary = plan if plan is Dictionary else {}
+	if data.is_empty():
+		return
+	var nodes: Array[MeshInstance3D] = []
+	var rules := _planner.rules
+	for k in 2:
+		var mesh: ArrayMesh = data["meshes"][k]
+		if mesh == null:
+			continue
+		var node := MeshInstance3D.new()
+		node.name = "%s_%d_%d" % [["Solid", "Lines"][k], chunk.x, chunk.y]
+		node.mesh = mesh
+		node.position = Vector3(chunk.x, 0.0, chunk.y) * CHUNK_UNITS
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Measured to the middle of the chunk: its far corner is still seen at the range itself.
+		var range_m := rules.visibility_m if k == 0 else rules.line_visibility_m
+		node.visibility_range_end = MapScale.to_units(range_m) + CHUNK_UNITS * 0.71
+		add_child(node)
+		nodes.append(node)
+	_nodes[chunk] = nodes
+	_counts[chunk] = data["items"]
+
+
+func free_chunk(chunk: Vector2i) -> void:
+	for node: MeshInstance3D in _nodes.get(chunk, []):
+		remove_child(node)
+		node.queue_free()
+	_nodes.erase(chunk)
+	_counts.erase(chunk)
+
+
+func chunk_nodes() -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	for nodes: Array[MeshInstance3D] in _nodes.values():
+		result.append_array(nodes)
+	return result
