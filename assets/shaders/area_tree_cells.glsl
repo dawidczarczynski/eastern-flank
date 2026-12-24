@@ -15,8 +15,11 @@
 //   tree_line_impostor.gdshader): every tree from its own point of the band around the forest's
 //   range (full_cap) to its point of the band around its far end (the canopy shell's start on the
 //   forest, the vanish range elsewhere, at most far_reach), in view.
+// Both run a second time with town_pass set (TASK-274c): the trees of the towns on their own finer
+// grid (town_trees.gdshaderinc, the twin of TownTreeRules); the open country's pass leaves the
+// cells of the town ground to it.
 // Godot imports a .glsl again only when its own text changes, not an include's: after a change of
-// area_trees.gdshaderinc, touch this header (last: the edge test's keep-off neighbours).
+// area_trees.gdshaderinc, touch this header (last: gardens end at the fields, TASK-274c).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 #include "res://assets/shaders/building_mask.gdshaderinc"
@@ -61,6 +64,22 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer AreaTreeBlock {
 	float far_open[5];
 	float far_canopy[5];
 	vec4 tree_sizes[15];
+	bool town_on;
+	vec2 town_origin;
+	float town_per_unit;
+	int town_habitat_by_zone[27];
+	int town_habitat_by_place[7];
+	int town_open_by_zone[9];
+	float town_field_edge;
+	bool town_pass;
+	uint town_seed;
+	float town_tree_cell;
+	float town_clump_wave;
+	float town_tree_chance[6];
+	int town_tree_clumps[6];
+	vec2 town_tree_height[6];
+	vec4 town_tree_shares[6];
+	float town_species_m[5];
 };
 
 layout(set = 0, binding = 4) uniform sampler2D habitat;
@@ -69,6 +88,11 @@ layout(set = 0, binding = 6) uniform sampler2D parcels;
 layout(set = 0, binding = 7) uniform sampler2D heights;
 layout(set = 0, binding = 8) uniform sampler2D near_heights;
 layout(set = 0, binding = 9) uniform sampler2D damage_map;
+layout(set = 0, binding = 10) uniform sampler2D town_classes;
+layout(set = 0, binding = 11) uniform sampler2D town_zones;
+layout(set = 0, binding = 12) uniform sampler2D town_places;
+layout(set = 0, binding = 13) uniform sampler2D town_keep_map;
+layout(set = 0, binding = 14) uniform sampler2D town_houses;
 
 // Godot resolves no nested include in a .glsl: the includes' own includes, in order.
 #include "res://assets/shaders/forest_hash.gdshaderinc"
@@ -76,6 +100,23 @@ layout(set = 0, binding = 9) uniform sampler2D damage_map;
 #include "res://assets/shaders/damage_field.gdshaderinc"
 #include "res://assets/shaders/near_height.gdshaderinc"
 #include "res://assets/shaders/area_trees.gdshaderinc"
+#include "res://assets/shaders/town_green.gdshaderinc"
+#include "res://assets/shaders/town_trees.gdshaderinc"
+
+// The tree of a cell in this pass (AreaTreeRules.cell_tree or TownTreeRules.cell_tree).
+bool tree_at(
+	ivec2 cell, vec2 p, out float ground, out int kind, out int species, out int variant,
+	out float size, out float height, out float yaw, out vec4 custom
+) {
+	if (town_pass) {
+		return town_tree_at(cell, p, ground, kind, species, variant, size, height, yaw, custom);
+	}
+	ivec2 c = town_cell(p);
+	if (c.x >= 0 && (town_takes(c, town_class(c)) || town_keep(c) >= TOWN_KEEP_PAVED)) {
+		return false;
+	}
+	return area_tree_at(cell, p, ground, kind, species, variant, size, height, yaw, custom);
+}
 
 // The impostor pass: one quad of tree_line_impostor.gdshader per tree in its band and in view:
 // basis column x (quad width, quad height, yaw), y (atlas row, the lattice's rise over one height
@@ -93,7 +134,7 @@ void impostor(ivec2 cell, vec2 p, vec3 cam) {
 	float height;
 	float yaw;
 	vec4 custom;
-	if (!area_tree_at(cell, p, ground, kind, species, variant, size, height, yaw, custom)) {
+	if (!tree_at(cell, p, ground, kind, species, variant, size, height, yaw, custom)) {
 		return;
 	}
 	float phase = custom.w;
@@ -102,6 +143,8 @@ void impostor(ivec2 cell, vec2 p, vec3 cam) {
 	// tree_impostor_view.gdshaderinc impostor_in_band (the full trees' end is full_cap); the far end
 	// is the canopy shell's start on the forest, else where the tree is under the vanish angle.
 	float far_end = min(kind == AREA_OPEN ? far_open[species] : far_canopy[species], far_reach);
+	// A town tree is far smaller than its species' real height: it vanishes that much nearer.
+	far_end *= town_pass ? min(height, 1.0) : 1.0;
 	float lod_from = mix(full_cap * (1.0 - band), full_cap * (1.0 + band), phase);
 	float lod_to = mix(far_end * (1.0 - band), far_end * (1.0 + band), phase);
 	if (camera_distance < lod_from || camera_distance >= lod_to) {
@@ -132,7 +175,7 @@ void main() {
 		return;
 	}
 	vec3 cam = scatter_camera.xyz;
-	vec2 p = area_point(cell);
+	vec2 p = town_pass ? town_tree_point(cell) : area_point(cell);
 	if (impostor_pass) {
 		impostor(cell, p, cam);
 		return;
@@ -150,7 +193,7 @@ void main() {
 	float height;
 	float yaw;
 	vec4 custom;
-	if (!area_tree_at(cell, p, ground, kind, species, variant, size, height, yaw, custom)) {
+	if (!tree_at(cell, p, ground, kind, species, variant, size, height, yaw, custom)) {
 		return;
 	}
 	float phase = custom.w;

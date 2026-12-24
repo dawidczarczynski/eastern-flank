@@ -195,6 +195,8 @@ var spacing := 1.0
 var masks: VegetationMasks
 ## The chance of a cell to hold ground cover on the forest (x) and on open land (y).
 var cover_chance := Vector2.ZERO
+## The town green (TASK-274c; null: none): on its ground `town_shrub` decides, not the habitats.
+var green: TownGreenMap
 
 var _lattice := Callable()
 var _seed := 0
@@ -342,6 +344,10 @@ func _crop_at(p: Vector2) -> int:
 	return CROP_BALK if kind == PARCEL_BALK else CROP_FIELD
 
 
+func _on_crop(p: Vector2) -> bool:
+	return _crop_at(p) != CROP_NONE
+
+
 ## The habitat of open land (no forest edge) with mask `code`, `field_edge` on a parcel edge.
 static func _open_habitat(code: int, field_edge: bool) -> Habitat:
 	match code:
@@ -395,13 +401,16 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 	var p := point(cell)
 	if not masks.area.has_point(p):
 		return {}
-	var ground := ground_at(p)
-	if ground == Habitat.NONE:
+	var h := VegetationHash.cell_hash(_seed, cell, VALUE_SALT)
+	var town := town_shrub(p, VegetationHash.unit(h, PART_CHANCE))
+	var ground: int = Habitat.NONE if town >= 0 else ground_at(p)
+	if town <= 0 and ground == Habitat.NONE:
 		return {}
 	var habitat := Habitat.NONE if ground == FOREST_FLOOR else ground as Habitat
-	var h := VegetationHash.cell_hash(_seed, cell, VALUE_SALT)
 	var cover := false
-	if ground == FOREST_FLOOR or VegetationHash.unit(h, PART_CHANCE) >= chance(habitat, p):
+	if town > 0:
+		cover = false
+	elif ground == FOREST_FLOOR or VegetationHash.unit(h, PART_CHANCE) >= chance(habitat, p):
 		# No shrub: the ground cover's own roll (TASK-275k).
 		var forest := masks.forest_at(p.x, p.y) >= FRONT_BELOW
 		if VegetationHash.unit(h, PART_COVER) >= (cover_chance.x if forest else cover_chance.y):
@@ -413,7 +422,10 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 	var y: float = _lattice.call(p.x, p.y)
 	if y < ScatterPlanner.MIN_TREE_GROUND:
 		return {}
-	var kind := Kind.LOW_BUSH if cover else pick_kind(habitat, VegetationHash.unit(h, PART_KIND))
+	var pick := VegetationHash.unit(h, PART_KIND)
+	var kind := Kind.LOW_BUSH if cover else pick_kind(habitat, pick)
+	if town > 0:
+		kind = town_kind(green.rules.scrub_kinds_by_habitat[town], pick)
 	var height_m := 0.0
 	if cover:
 		height_m = lerpf(
@@ -421,6 +433,8 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 		)
 	else:
 		var range_m: Vector2 = KIND_HEIGHT_M[kind]
+		if town > 0 and kind == Kind.JUNIPER:
+			range_m = green.rules.thuja_height_m
 		var grown := (
 			pow(VegetationHash.unit(h, PART_HEIGHT), HEIGHT_SKEW)
 			* lerpf(CLUMP_SIZE_MIN, CLUMP_SIZE_MAX, clump_noise(p))
@@ -435,6 +449,7 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 		"cell": cell,
 		"position": Vector3(p.x, y, p.y),
 		"habitat": habitat,
+		"town": maxi(town, 0),
 		"kind": kind,
 		"cover": cover,
 		"height_m": height_m,
@@ -448,6 +463,65 @@ func cell_shrub(cell: Vector2i) -> Dictionary:
 		"value": lerpf(VALUE_MIN, VALUE_MAX, VegetationHash.unit(h, PART_VALUE)),
 		"phase": VegetationHash.unit(h, PART_PHASE),
 	}
+
+
+## The TownGreenRules.Habitat whose shrub stands at `p` for the cell's `roll`; 0: none here; -1:
+## the habitats of the open country decide (off the town ground and in the villages, not on a
+## sidewalk). Lawns carry the thujas of the gardens alone, close to a house and off the street;
+## no town shrub stands on a field parcel; scrub stands in groups (clump_noise).
+func town_shrub(p: Vector2, roll: float) -> int:
+	if green == null:
+		return -1
+	var at := green.cell_of(p)
+	if at < 0:
+		return -1
+	if _town_grows(at, p, roll):
+		var bare := green.ground_class(at) == 0 and ground_at(p) == Habitat.NONE
+		return -1 if bare else green.habitat(at)
+	return 0 if green.takes(at) or green.keep(at) >= TownGreenRules.Keep.PAVED else -1
+
+
+func _town_grows(at: int, p: Vector2, roll: float) -> bool:
+	var found := green.habitat(at)
+	var garden := found == TownGreenRules.Habitat.GARDEN
+	var lawn := green.ground_class(at) == TownGroundRules.Ground.LAWN
+	if found == 0 or (lawn and not garden):
+		return false
+	if garden and green.house(at) < TownGreenMap.BY_HOUSE:
+		return false
+	var wild := found in [TownGreenRules.Habitat.WASTE, TownGreenRules.Habitat.ROUGH]
+	var density := _clump_density(p) if wild else 1.0
+	var least := TownGreenRules.Keep.TREES if garden else TownGreenRules.Keep.PLANTS
+	return (
+		roll < green.rules.scrub_chance(found, spacing * MapScale.metres_per_unit) * density
+		and green.keep(at) < least
+		and not green.by_field(p, _on_crop)
+	)
+
+
+## The Kind for cumulative shares of low bushes, hazels and willow scrub; the rest thujas (the
+## juniper's model).
+static func town_kind(upto: Vector3, roll: float) -> Kind:
+	if roll < upto.x:
+		return Kind.LOW_BUSH
+	if roll < upto.y:
+		return Kind.HAZEL
+	return Kind.WILLOW if roll < upto.z else Kind.JUNIPER
+
+
+## The compute pass's values of the towns (ShrubField.RULES_FIELDS town_*).
+func town_values() -> Dictionary:
+	var out := TownGreenMap.block_values(green)
+	if green == null:
+		return out
+	var chances := PackedFloat32Array()
+	for k in TownGreenRules.Habitat.size():
+		chances.append(green.rules.scrub_chance(k, spacing * MapScale.metres_per_unit))
+	out[&"town_scrub_chance"] = chances
+	out[&"town_scrub_kinds"] = green.rules.scrub_kinds_by_habitat
+	var tall := green.rules.thuja_height_m
+	out[&"town_thuja_height"] = Vector2(MapScale.to_units(tall.x), MapScale.to_units(tall.y))
+	return out
 
 
 ## The size floor roll of the shrub of `cell` (PART_SPECK of its value hash).

@@ -68,6 +68,10 @@ const MASK_BINDING := 16
 ## Half size (world units) of the warm-up nodes' bounds: bigger than any map.
 const WARM_UP_BOUNDS := 10000.0
 
+## The compiled passes by shader path, shared by every layer and source (TASK-274c): making one
+## costs 0.3-0.9 s on D3D12 and a shader is often used by two layers or sources. Render thread only.
+static var _programs := {}
+
 ## Name of the nodes: "<prefix>_<model name>".
 var name_prefix := "Scatter"
 var cast_shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -99,8 +103,8 @@ var _shadow := Vector3.ZERO
 ## Render-thread resources (created on the first dispatch).
 var _rd_ready := false
 var _rd_failed := false
-var _shader := RID()
-var _pipeline := RID()
+var _program: _Program
+var _program_path := ""
 var _sampler := RID()
 var _uniform_set := RID()
 var _params_buffer := RID()
@@ -125,14 +129,21 @@ var _last_forward := Vector3.ZERO
 var _sources: Array[_Source] = []
 
 
+## A shader, its pipeline and how many layers and sources hold it.
+class _Program:
+	extends RefCounted
+	var shader := RID()
+	var pipeline := RID()
+	var users := 0
+
+
 ## A further compute shader that appends to the layer's lists (add_source).
 class _Source:
 	extends RefCounted
 	var shader_path := ""
 	var block_bytes := 16
 	var textures_of := Callable()
-	var shader := RID()
-	var pipeline := RID()
+	var program: _Program
 	var params_buffer := RID()
 	var block_buffer := RID()
 	var uniform_set := RID()
@@ -214,17 +225,19 @@ func setup(
 ## Adds a source: another compute shader (`shader_path`, including scatter_compute.gdshaderinc)
 ## whose items go to this layer's lists in the same pass, with its own block (binding 3,
 ## `block_bytes`) and textures (`textures_of`, bindings 4..; asked on the render thread when the
-## GPU side is created). Call after setup() and before the first dispatch; dispatch() runs it with
-## the window and block given there. Returns its index (-1: no GPU or the shader is missing).
+## GPU side is created). Call after setup(); dispatch() runs it with the window and block given
+## there. Returns its index (-1: no GPU or the shader is missing).
 func add_source(shader_path: String, block_bytes: int, textures_of: Callable) -> int:
 	if not _gpu or not available(shader_path):
 		return -1
-	assert(not _rd_ready, "CompactedScatterLayer: add sources before the first dispatch")
 	var source := _Source.new()
 	source.shader_path = shader_path
 	source.block_bytes = maxi(block_bytes, 16)
 	source.textures_of = textures_of
-	_sources.append(source)
+	# A new list: the render thread may be reading the old one.
+	var sources := _sources.duplicate()
+	sources.append(source)
+	_sources = sources
 	RenderingServer.call_on_render_thread(_compile_source.bind(source))
 	return _sources.size() - 1
 
@@ -463,14 +476,14 @@ func _run(
 	if (groups.x > 0 and groups.y > 0) or not runs.is_empty():
 		var list := rd.compute_list_begin()
 		if groups.x > 0 and groups.y > 0:
-			rd.compute_list_bind_compute_pipeline(list, _pipeline)
+			rd.compute_list_bind_compute_pipeline(list, _program.pipeline)
 			rd.compute_list_bind_uniform_set(list, _uniform_set, 0)
 			rd.compute_list_dispatch(list, groups.x, groups.y, 1)
 		# The sources append to the same lists (atomic counters): no barrier between them.
 		for run: Array in runs:
 			var source: _Source = run[0]
 			var source_groups: Vector2i = run[1]
-			rd.compute_list_bind_compute_pipeline(list, source.pipeline)
+			rd.compute_list_bind_compute_pipeline(list, source.program.pipeline)
 			rd.compute_list_bind_uniform_set(list, source.uniform_set, 0)
 			rd.compute_list_dispatch(list, source_groups.x, source_groups.y, 1)
 		rd.compute_list_end()
@@ -484,7 +497,7 @@ func _run(
 		)
 	rd.buffer_get_data_async(_counts_buffer, _got_counts.bind(generation, seq), 0, COUNTS_BYTES)
 	_frames += 1
-	if verify and ((_frames < 100 and inspect.is_valid()) or _frames == 20 or _frames % 240 == 0):
+	if verify and (_frames < 100 or _frames % 240 == 0):
 		_report(rd)
 
 
@@ -507,9 +520,11 @@ func _report(rd: RenderingDevice) -> void:
 	var counts := rd.buffer_get_data(_counts_buffer, 0, COUNTS_BYTES).to_int32_array()
 	var sum := 0
 	var overflow := 0
+	var fullest := 0.0
 	for m in _capacity.size():
 		sum += mini(counts[m], _capacity[m])
 		overflow += maxi(counts[m] - _capacity[m], 0)
+		fullest = maxf(fullest, counts[m] / float(maxi(_capacity[m], 1)))
 	# A MultiMesh with motion vectors on has a buffer of two halves (current, previous).
 	var halves := 0.0
 	if not _list_buffers.is_empty() and _list_buffers[0].is_valid():
@@ -517,10 +532,20 @@ func _report(rd: RenderingDevice) -> void:
 	print(
 		(
 			(
-				"%s (GPU): %d instances, %d over capacity, capacity %d, MultiMesh buffer x%.1f,"
-				+ " pass %d, %d jumps, counts known %s"
+				"%s (GPU): %d instances, %d over capacity, capacity %d, fullest list %.0f %%,"
+				+ " MultiMesh buffer x%.1f, pass %d, %d jumps, counts known %s"
 			)
-			% [name_prefix, sum, overflow, _total, halves, _seq, _jumps, not _counts.is_empty()]
+			% [
+				name_prefix,
+				sum,
+				overflow,
+				_total,
+				100.0 * fullest,
+				halves,
+				_seq,
+				_jumps,
+				not _counts.is_empty()
+			]
 		)
 	)
 	if inspect.is_valid():
@@ -540,24 +565,48 @@ func _report(rd: RenderingDevice) -> void:
 ## Render thread: the shader and the pipeline (once; setup asks for it so the driver's compile of
 ## the pass happens while the battle loads, not on the frame the layer first runs).
 func _compile(rd: RenderingDevice) -> bool:
-	if _pipeline.is_valid():
+	if _program != null:
 		return true
 	if rd == null or _rd_failed:
 		return false
-	var file := load(_shader_path) as RDShaderFile
-	if file == null:
-		return false
-	var spirv := file.get_spirv()
-	if spirv == null or spirv.compile_error_compute != "":
-		push_error(
-			"%s: %s" % [_shader_path, spirv.compile_error_compute if spirv else "not imported"]
-		)
-		return false
-	_shader = rd.shader_create_from_spirv(spirv)
-	if not _shader.is_valid():
-		return false
-	_pipeline = rd.compute_pipeline_create(_shader)
-	return _pipeline.is_valid()
+	_program = _take_program(rd, _shader_path)
+	_program_path = _shader_path
+	return _program != null
+
+
+## Render thread: the shared program of `path` for one more user, null when it does not compile.
+static func _take_program(rd: RenderingDevice, path: String) -> _Program:
+	var program: _Program = _programs.get(path)
+	if program == null:
+		var file := load(path) as RDShaderFile
+		var spirv := file.get_spirv() if file != null else null
+		if spirv == null or spirv.compile_error_compute != "":
+			push_error(
+				"%s: %s" % [path, spirv.compile_error_compute if spirv != null else "not imported"]
+			)
+			return null
+		program = _Program.new()
+		program.shader = rd.shader_create_from_spirv(spirv)
+		if program.shader.is_valid():
+			program.pipeline = rd.compute_pipeline_create(program.shader)
+		if not program.pipeline.is_valid():
+			if program.shader.is_valid():
+				rd.free_rid(program.shader)
+			return null
+		_programs[path] = program
+	program.users += 1
+	return program
+
+
+## Render thread: one user less; the last one frees the program (after its uniform sets).
+static func _drop_program(rd: RenderingDevice, path: String, program: _Program) -> void:
+	if program == null:
+		return
+	program.users -= 1
+	if program.users <= 0:
+		_programs.erase(path)
+		rd.free_rid(program.pipeline)
+		rd.free_rid(program.shader)
 
 
 func _compile_now() -> void:
@@ -569,23 +618,12 @@ func _compile_now() -> void:
 ## fails is left out of the passes (the layer's own items are still drawn).
 func _compile_source(source: _Source) -> void:
 	var rd := RenderingServer.get_rendering_device()
-	if rd == null or source.pipeline.is_valid() or source.failed:
+	if rd == null or source.program != null or source.failed:
 		return
-	var file := load(source.shader_path) as RDShaderFile
-	var spirv := file.get_spirv() if file != null else null
-	if spirv == null or spirv.compile_error_compute != "":
-		push_error(
-			(
-				"%s: %s"
-				% [source.shader_path, spirv.compile_error_compute if spirv else "not imported"]
-			)
-		)
-		source.failed = true
-		return
-	source.shader = rd.shader_create_from_spirv(spirv)
-	if source.shader.is_valid():
-		source.pipeline = rd.compute_pipeline_create(source.shader)
-	source.failed = not source.pipeline.is_valid()
+	source.program = _take_program(rd, source.shader_path)
+	source.failed = source.program == null
+	if _rd_ready:
+		_create_source(rd, source)  # the layer already runs
 
 
 ## Render thread: the shader, the buffers and the uniform set.
@@ -612,7 +650,7 @@ func _create(rd: RenderingDevice) -> bool:
 		u.add_id(buffers[n])
 		uniforms.append(u)
 	uniforms.append_array(_texture_uniforms(_textures_of))
-	_uniform_set = rd.uniform_set_create(uniforms, _shader, 0)
+	_uniform_set = rd.uniform_set_create(uniforms, _program.shader, 0)
 	_rd_ready = _uniform_set.is_valid()
 	for source in _sources:
 		_create_source(rd, source)
@@ -672,7 +710,7 @@ func _create_source(rd: RenderingDevice, source: _Source) -> void:
 		u.add_id(buffers[n])
 		uniforms.append(u)
 	uniforms.append_array(_texture_uniforms(source.textures_of))
-	source.uniform_set = rd.uniform_set_create(uniforms, source.shader, 0)
+	source.uniform_set = rd.uniform_set_create(uniforms, source.program.shader, 0)
 	if verify:
 		print(
 			(
@@ -734,32 +772,26 @@ static func _free_nodes(nodes: Array[MultiMeshInstance3D], deferred := false) ->
 func _release(nodes: Array[MultiMeshInstance3D], sources: Array[_Source] = []) -> void:
 	var rd := RenderingServer.get_rendering_device()
 	if rd != null:
+		# A uniform set goes by itself with the first of its textures (a view that is torn down).
 		for source in sources:
-			for rid in [
-				source.uniform_set,
-				source.pipeline,
-				source.shader,
-				source.params_buffer,
-				source.block_buffer
-			]:
-				if (rid as RID).is_valid():
+			if source.uniform_set.is_valid() and rd.uniform_set_is_valid(source.uniform_set):
+				rd.free_rid(source.uniform_set)
+			for rid: RID in [source.params_buffer, source.block_buffer]:
+				if rid.is_valid():
 					rd.free_rid(rid)
+		if _uniform_set.is_valid() and rd.uniform_set_is_valid(_uniform_set):
+			rd.free_rid(_uniform_set)
 		var rids: Array[RID] = [
-			_uniform_set,
-			_pipeline,
-			_shader,
-			_sampler,
-			_params_buffer,
-			_block_buffer,
-			_counts_buffer,
-			_out_buffer
+			_sampler, _params_buffer, _block_buffer, _counts_buffer, _out_buffer
 		]
 		for rid in rids:
 			if rid.is_valid():
 				rd.free_rid(rid)
+		for source in sources:
+			_drop_program(rd, source.shader_path, source.program)
+		_drop_program(rd, _program_path, _program)
+	_program = null
 	_uniform_set = RID()
-	_pipeline = RID()
-	_shader = RID()
 	_sampler = RID()
 	_params_buffer = RID()
 	_block_buffer = RID()

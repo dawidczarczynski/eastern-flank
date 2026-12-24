@@ -32,13 +32,13 @@ const SPECIES := 5
 const BLOCK_FIELDS: Array = [
 	[&"line_seed", "uint"],
 	[&"line_piece_count", "int"],
-	[&"line_spacing", "vec4"],
-	[&"line_width", "vec4"],
-	[&"line_size_min", "vec4"],
-	[&"line_size_max", "vec4"],
-	[&"line_birch", "vec4"],
-	[&"line_oak", "vec4"],
-	[&"line_jitter", "float"],
+	[&"line_spacing", "vec4", 2],
+	[&"line_width", "vec4", 2],
+	[&"line_size_min", "vec4", 2],
+	[&"line_size_max", "vec4", 2],
+	[&"line_birch", "vec4", 2],
+	[&"line_oak", "vec4", 2],
+	[&"line_jitter", "vec4", 2],
 	[&"line_noise_wavelength", "float"],
 	[&"line_noise_share", "float"],
 	[&"line_autumn", "float"],
@@ -181,7 +181,7 @@ func setup(tree_lines: TreeLines, forest: ForestField) -> void:
 		var leaf := TreeImpostors.leaf_color(species)
 		leaves.append(Vector3(leaf.r, leaf.g, leaf.b))
 	# The tallest line tree: the largest size share, the uneven top's swing and the tree's jitter.
-	var most := maxf(maxf(lines.size_max.x, lines.size_max.y), lines.size_max.z)
+	var most := TreeLines.largest(lines.size_max)
 	_top *= (
 		most
 		* (1.0 + lines.noise_share)
@@ -239,7 +239,7 @@ func _bounds() -> AABB:
 		lo = Vector2(minf(lo.x, v.x), minf(lo.y, v.y))
 		hi = Vector2(maxf(hi.x, v.x), maxf(hi.y, v.y))
 	var span := _forest.height_span(Rect2(lo, hi - lo))
-	var margin := _top + maxf(lines.width.x, maxf(lines.width.y, lines.width.z))
+	var margin := _top + TreeLines.largest(lines.width)
 	var bottom := span.x - _top
 	return AABB(
 		Vector3(lo.x - margin, bottom, lo.y - margin),
@@ -274,7 +274,7 @@ func use_near_heights(cache: NearHeightCache) -> void:
 ## The forest pass's extra dispatch (ForestFullTrees.add_source): every slot of every piece
 ## (x slot, y piece), this frame's block.
 func _pass(_camera: Vector3) -> Array:
-	var step := minf(lines.spacing.x, minf(lines.spacing.y, lines.spacing.z))
+	var step := lines.spacing[TreeLines.Kind.HEDGE]
 	return [Rect2i(0, 0, TreeLines.PIECE_SLOTS, lines.piece_count()), step, block()]
 
 

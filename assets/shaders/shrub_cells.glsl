@@ -11,7 +11,7 @@
 // ShrubRules.cell_shrub (ShrubField.chunk_shrubs).
 // Godot imports a .glsl again only when its own text changes, not an include's: after a change of
 // shrub_rules.gdshaderinc, touch this header (TASK-246: the group noise on open land and forest edges, the size spread;
-// TASK-253b: the impostors' size floor; TASK-275k: the ground cover).
+// TASK-253b: the impostors' size floor; TASK-275k: the ground cover; TASK-274c: the towns, gardens end at the fields).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 #include "res://assets/shaders/building_mask.gdshaderinc"
@@ -61,6 +61,16 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer ShrubRules {
 	float impostor_reach;
 	vec4 source_sizes[12];
 	float speck_min_angle;
+	bool town_on;
+	vec2 town_origin;
+	float town_per_unit;
+	int town_habitat_by_zone[27];
+	int town_habitat_by_place[7];
+	int town_open_by_zone[9];
+	float town_field_edge;
+	float town_scrub_chance[6];
+	vec3 town_scrub_kinds[6];
+	vec2 town_thuja_height;
 };
 
 layout(set = 0, binding = 4) uniform sampler2D habitat;
@@ -70,12 +80,19 @@ layout(set = 0, binding = 7) uniform sampler2D heights;
 layout(set = 0, binding = 8) uniform sampler2D shore_map;
 layout(set = 0, binding = 9) uniform sampler2D near_heights;
 layout(set = 0, binding = 10) uniform sampler2D damage_map;
+layout(set = 0, binding = 11) uniform sampler2D town_classes;
+layout(set = 0, binding = 12) uniform sampler2D town_zones;
+layout(set = 0, binding = 13) uniform sampler2D town_places;
+layout(set = 0, binding = 14) uniform sampler2D town_keep_map;
+layout(set = 0, binding = 15) uniform sampler2D town_houses;
 
 // Godot resolves no nested include in a .glsl: shrub_rules' own includes, in order.
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
 #include "res://assets/shaders/damage_field.gdshaderinc"
 #include "res://assets/shaders/near_height.gdshaderinc"
+#include "res://assets/shaders/town_green.gdshaderinc"
+#define TOWN_GREEN
 #include "res://assets/shaders/shrub_rules.gdshaderinc"
 #include "res://assets/shaders/speck_look.gdshaderinc"
 

@@ -264,9 +264,11 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 		return vec4(line_colour * cloud_shadow_factor(xz), lines * 0.75 * step(a, half_m));
 	}
 	if (paint_kind == 6) {
-		// The kerb round a square or a car park; the vertex shader keeps it wide enough to fade.
+		// The kerb round a square or a car park, or a white line of a pitch (CUSTOM1.y = 1); the
+		// vertex shader keeps it wide enough to fade.
+		vec3 line_rgb = mix(kerb_colour[1] * 0.9, vec3(0.8, 0.8, 0.76), clamp(road_b.y, 0.0, 1.0));
 		float line_px = max(length(vec2(length(dFdx(m_xz)), length(dFdy(m_xz)))), 0.001);
-		return vec4(kerb_colour[1] * 0.9 * cloud_shadow_factor(xz), step(a, half_m) * clamp(2.0 * half_m / line_px, 0.0, 1.0));
+		return vec4(line_rgb * cloud_shadow_factor(xz), step(a, half_m) * clamp(2.0 * half_m / line_px, 0.0, 1.0));
 	}
 	if (clean) {
 		float shown = min(road_a.w, 1.0);

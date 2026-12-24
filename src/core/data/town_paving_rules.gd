@@ -96,9 +96,11 @@ static var _load_mutex := Mutex.new()
 
 static func shipped() -> TownPavingRules:
 	if _shipped == null:
+		# Loaded outside the lock: a load on a worker may wait for the main thread.
+		var made := load(PATH) as TownPavingRules
 		_load_mutex.lock()
 		if _shipped == null:
-			_shipped = load(PATH) as TownPavingRules
+			_shipped = made
 		_load_mutex.unlock()
 	return _shipped
 

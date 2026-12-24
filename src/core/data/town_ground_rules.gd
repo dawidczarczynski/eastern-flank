@@ -88,9 +88,11 @@ static var _load_mutex := Mutex.new()
 ## The shipped rules; the first call may come from several worker threads at once.
 static func shipped() -> TownGroundRules:
 	if _shipped == null:
+		# Loaded outside the lock: a load on a worker may wait for the main thread.
+		var made := load(PATH) as TownGroundRules
 		_load_mutex.lock()
 		if _shipped == null:
-			_shipped = load(PATH) as TownGroundRules
+			_shipped = made
 		_load_mutex.unlock()
 	return _shipped
 

@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-1525,
-1525
+1786,
+1786
 ],
 "test_battle_menu.gd": [
 41,
@@ -260,16 +260,16 @@
 4514
 ],
 "test_casualties_view.gd": [
-975,
-975
+948,
+948
 ],
 "test_casualty_plan.gd": [
 1,
 1
 ],
 "test_catalog_animations.gd": [
-2629,
-2629
+4673,
+4673
 ],
 "test_chunk_fade.gd": [
 1,
@@ -280,8 +280,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-9206,
-0
+1137,
+1137
 ],
 "test_close_camera.gd": [
 17600,
@@ -380,8 +380,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-2476,
-2476
+2436,
+2436
 ],
 "test_crop_far_rules.gd": [
 1364,
@@ -400,8 +400,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-3806,
-3806
+15108,
+15108
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -476,8 +476,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-10762,
-931
+3284,
+3284
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -504,8 +504,8 @@
 205
 ],
 "test_forest_fill.gd": [
-3597,
-3597
+5544,
+5544
 ],
 "test_forest_full_trees.gd": [
 9811,
@@ -588,8 +588,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-3030,
-3030
+44,
+44
 ],
 "test_heavy_move.gd": [
 1,
@@ -692,8 +692,8 @@
 18
 ],
 "test_launcher_pose.gd": [
-1087,
-1087
+20,
+20
 ],
 "test_leaf_texture.gd": [
 106,
@@ -832,8 +832,8 @@
 1591
 ],
 "test_model_merge.gd": [
-1299,
-1299
+4473,
+4473
 ],
 "test_model_size_floor.gd": [
 1,
@@ -844,8 +844,8 @@
 0
 ],
 "test_motion_fx.gd": [
-1996,
-1996
+38,
+38
 ],
 "test_move_animation.gd": [
 0,
@@ -940,8 +940,8 @@
 1
 ],
 "test_order_execution.gd": [
-7736,
-2291
+6026,
+6026
 ],
 "test_order_icons.gd": [
 17,
@@ -1216,12 +1216,12 @@
 0
 ],
 "test_salvo_playback.gd": [
-150,
-150
+1346,
+1346
 ],
 "test_salvo_timing.gd": [
-72,
-72
+1184,
+1184
 ],
 "test_satellite_colour.gd": [
 515,
@@ -1328,8 +1328,8 @@
 2736
 ],
 "test_staff_map_air_defence.gd": [
-1429,
-1429
+4906,
+4906
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1368,8 +1368,8 @@
 10769
 ],
 "test_staff_map_end_model.gd": [
-2939,
-2939
+834,
+834
 ],
 "test_staff_map_escalation.gd": [
 4708,
@@ -1671,6 +1671,10 @@
 69,
 69
 ],
+"test_town_green.gd": [
+73,
+73
+],
 "test_town_ground.gd": [
 187,
 187
@@ -1694,6 +1698,22 @@
 "test_town_paving_edges.gd": [
 53,
 53
+],
+"test_town_places.gd": [
+1926,
+1926
+],
+"test_town_shrubs.gd": [
+6657,
+6657
+],
+"test_town_street_green.gd": [
+566,
+566
+],
+"test_town_trees.gd": [
+759,
+759
 ],
 "test_tree_features.gd": [
 1107,
@@ -1720,8 +1740,8 @@
 13
 ],
 "test_unit_catalog.gd": [
-2863,
-2863
+6897,
+6897
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1748,8 +1768,8 @@
 91
 ],
 "test_unit_models.gd": [
-2414,
-2414
+255,
+255
 ],
 "test_unit_popup.gd": [
 28,

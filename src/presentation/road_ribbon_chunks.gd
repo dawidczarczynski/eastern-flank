@@ -273,6 +273,7 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 	if paving != null:
 		var owns := func(p: Vector2) -> bool: return _cell_of(p, origin, size) == cell
 		paving.parking.append(out, rect.grow(TownParking.PIECE_M), owns, _mpu)
+		paving.pitches.append(out, rect.grow(TownParking.PIECE_M), owns, _mpu)
 	if near.is_empty():
 		return out.to_dictionary()
 	var skip: PackedByteArray = info["skip"]

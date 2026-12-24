@@ -20,9 +20,11 @@ extends RefCounted
 ## kind's width, and its species, size, uneven top (a value noise along the line), yaw and colour
 ## come from the slot's hash, as the forest fill's (ForestFill) do from a cell's.
 
-enum Kind { HEDGE, ROW, ROAD }
+## STREET and ORCHARD (TASK-274c, TownGreenRules): the trees on the green strips of the towns and
+## the fruit trees of the allotments (TownGreen.take_streets).
+enum Kind { HEDGE, ROW, ROAD, STREET, ORCHARD }
 
-const KIND_COUNT := 3
+const KIND_COUNT := 5
 const POINT_SALT := 0x7A01
 const VALUE_SALT := 0x7A02
 const NOISE_SALT := 0x7A03
@@ -47,6 +49,7 @@ const HEIGHT_JITTER_MIN := 0.9
 const HEIGHT_JITTER_SPAN := 0.2
 ## Slots per piece (a piece is one row of the compute window and PIECE_SLOTS impostor instances).
 const PIECE_SLOTS := 64
+const GONE_BITS := 16
 ## Sampling step (metres) of the stand test along a source line, and the shortest run kept.
 const SAMPLE_M := 2.0
 const MIN_RUN_M := 6.0
@@ -68,18 +71,22 @@ var pieces := PackedVector4Array()
 ## that holds every tree's foot (the vertices' reach, half the line width, the lattice heights'
 ## half range) and the lattice height midway (y of the centre).
 var bounds := PackedVector4Array()
+## Per piece the slots without a tree, a bit each, GONE_BITS a component (empty: none are missing).
+## TASK-274c: a tree on a sidewalk goes alone; cutting its line would number the pieces anew and so
+## roll every later tree of the map again.
+var gone := PackedVector4Array()
 ## The runs (world units) and their kinds: the shrub masks paint them as hedges.
 var runs: Array[PackedVector2Array] = []
 var run_kinds := PackedInt32Array()
-## Per Kind (x hedge, y row, z road): slot spacing and line width (world units), size range
+## Per Kind: slot spacing and line width (world units), size range
 ## (share of the species' real height), cumulative species shares (birch, birch + oak).
-var spacing := Vector3.ONE
-var width := Vector3.ZERO
-var size_min := Vector3.ONE
-var size_max := Vector3.ONE
-var birch := Vector3.ZERO
-var oak := Vector3.ZERO
-var jitter := 0.5
+var spacing := PackedFloat32Array()
+var width := PackedFloat32Array()
+var size_min := PackedFloat32Array()
+var size_max := PackedFloat32Array()
+var birch := PackedFloat32Array()
+var oak := PackedFloat32Array()
+var jitter := PackedFloat32Array()
 ## The uneven top: value noise wavelength (world units) and swing.
 var noise_wavelength := 1.0
 var noise_share := 0.0
@@ -96,16 +103,37 @@ func _init(seed_in: int = 0, lattice: Callable = Callable(), v: Dictionary = {})
 	_lattice = lattice
 	var values := v if not v.is_empty() else LookPreset.vegetation()
 	var m := MapScale.metres_per_unit
-	spacing = (values["tree_line_spacing_m"] as Vector3) / m
-	width = (values["tree_line_width_m"] as Vector3) / m
-	size_min = values["tree_line_size_min"]
-	size_max = values["tree_line_size_max"]
-	birch = values["tree_line_birch"]
-	oak = values["tree_line_oak"]
-	jitter = float(values["tree_line_jitter"])
+	var town := TownGreenRules.shipped()
+	var streets := town.street_shares
+	spacing = _table(
+		values["tree_line_spacing_m"], town.street_spacing_m, town.orchard_spacing_m, 1.0 / m
+	)
+	width = _table(values["tree_line_width_m"], 0.0, town.orchard_width_m, 1.0 / m)
+	size_min = _table(values["tree_line_size_min"], town.street_size.x, town.orchard_size.x)
+	size_max = _table(values["tree_line_size_max"], town.street_size.y, town.orchard_size.y)
+	birch = _table(values["tree_line_birch"], streets.x, 0.0)
+	oak = _table(values["tree_line_oak"], streets.y, 1.0)
+	var along := float(values["tree_line_jitter"])
+	jitter = _table(Vector3.ONE * along, town.street_jitter, town.orchard_jitter)
 	noise_wavelength = float(values["tree_line_noise_m"]) / m
 	noise_share = float(values["tree_line_noise_share"])
 	autumn = LookPreset.autumn_share()
+
+
+## A per-kind table: the three kinds of the open country (LookPreset), street and orchard.
+static func _table(
+	open: Vector3, street: float, orchard: float, factor := 1.0
+) -> PackedFloat32Array:
+	return PackedFloat32Array(
+		[open.x * factor, open.y * factor, open.z * factor, street * factor, orchard * factor]
+	)
+
+
+static func largest(table: PackedFloat32Array) -> float:
+	var most := table[0]
+	for value in table:
+		most = maxf(most, value)
+	return most
 
 
 ## The tree lines of a map (null on any other): the hedges of `parcels`, the
@@ -430,11 +458,11 @@ func piece_line(piece: int) -> PackedVector4Array:
 func slot_point(piece: int, slot: int) -> Vector3:
 	var entry := pieces[piece]
 	var kind := int(entry.z)
-	if slot >= int(entry.w):
+	if slot >= int(entry.w) or is_gone(piece, slot):
 		return Vector3(0.0, 0.0, -1.0)
 	var step: float = spacing[kind]
 	var h := VegetationHash.cell_hash(seed_value, Vector2i(slot, piece), POINT_SALT)
-	var s := (float(slot) + 0.5 + jitter * (VegetationHash.unit(h, PART_ALONG) - 0.5)) * step
+	var s := (float(slot) + 0.5 + jitter[kind] * (VegetationHash.unit(h, PART_ALONG) - 0.5)) * step
 	var line := piece_line(piece)
 	if s > line[line.size() - 1].z:
 		return Vector3(0.0, 0.0, -1.0)
@@ -511,6 +539,25 @@ func uneven_top(p: Vector2) -> float:
 	return 1.0 + noise_share * (2.0 * n - 1.0)
 
 
+## The `gone` entry of a piece: the slots whose tree stands where `blocked` (Callable(x, z) -> bool,
+## world units) holds. Any thread.
+func gone_of(piece: int, blocked: Callable) -> Vector4:
+	var out := Vector4.ZERO
+	for slot in int(pieces[piece].w):
+		var at := slot_point(piece, slot)
+		if at.z >= 0.0 and blocked.call(at.x, at.y):
+			@warning_ignore("integer_division")
+			out[slot / GONE_BITS] += float(1 << (slot % GONE_BITS))
+	return out
+
+
+func is_gone(piece: int, slot: int) -> bool:
+	if piece >= gone.size():
+		return false
+	@warning_ignore("integer_division")
+	return int(gone[piece][slot / GONE_BITS]) >> (slot % GONE_BITS) & 1 != 0
+
+
 ## Every tree of piece `piece` in slot order (tests, the CPU reference).
 func piece_trees(piece: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -549,10 +596,13 @@ func vertex_image() -> Image:
 
 
 ## The pieces as an RGBA float texture: texel n the piece (first vertex, vertex count, kind, slot
-## count), texel piece_count() + n its bounds.
+## count), texel piece_count() + n its bounds, texel 2 piece_count() + n its `gone`.
 func piece_image() -> Image:
 	var both := pieces.duplicate()
 	both.append_array(bounds)
+	var missing := gone.duplicate()
+	missing.resize(pieces.size())
+	both.append_array(missing)
 	return _image(both)
 
 
@@ -594,13 +644,13 @@ static func model_scale(species: StringName, variant: int, crown: float, lite :=
 func bind(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"line_seed", seed_value)
 	material.set_shader_parameter(&"line_piece_count", pieces.size())
-	material.set_shader_parameter(&"line_spacing", _vec4(spacing))
-	material.set_shader_parameter(&"line_width", _vec4(width))
-	material.set_shader_parameter(&"line_size_min", _vec4(size_min))
-	material.set_shader_parameter(&"line_size_max", _vec4(size_max))
-	material.set_shader_parameter(&"line_birch", _vec4(birch))
-	material.set_shader_parameter(&"line_oak", _vec4(oak))
-	material.set_shader_parameter(&"line_jitter", jitter)
+	material.set_shader_parameter(&"line_spacing", _rows(spacing))
+	material.set_shader_parameter(&"line_width", _rows(width))
+	material.set_shader_parameter(&"line_size_min", _rows(size_min))
+	material.set_shader_parameter(&"line_size_max", _rows(size_max))
+	material.set_shader_parameter(&"line_birch", _rows(birch))
+	material.set_shader_parameter(&"line_oak", _rows(oak))
+	material.set_shader_parameter(&"line_jitter", _rows(jitter))
 	material.set_shader_parameter(&"line_noise_wavelength", noise_wavelength)
 	material.set_shader_parameter(&"line_noise_share", noise_share)
 	material.set_shader_parameter(&"line_autumn", autumn)
@@ -609,5 +659,11 @@ func bind(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"line_pieces", ImageTexture.create_from_image(piece_image()))
 
 
-static func _vec4(v: Vector3) -> Vector4:
-	return Vector4(v.x, v.y, v.z, 0.0)
+## A per-kind table as the shader's two vec4.
+static func _rows(table: PackedFloat32Array) -> PackedVector4Array:
+	var out := PackedVector4Array([Vector4.ZERO, Vector4.ZERO])
+	for k in table.size():
+		var row := out[k >> 2]
+		row[k & 3] = table[k]
+		out[k >> 2] = row
+	return out

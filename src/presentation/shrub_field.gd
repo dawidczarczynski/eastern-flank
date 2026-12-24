@@ -83,6 +83,16 @@ const RULES_FIELDS: Array = [
 	[&"impostor_reach", "float"],
 	[&"source_sizes", "vec4", 12],
 	[&"speck_min_angle", "float"],
+	[&"town_on", "bool"],
+	[&"town_origin", "vec2"],
+	[&"town_per_unit", "float"],
+	[&"town_habitat_by_zone", "int", 27],
+	[&"town_habitat_by_place", "int", 7],
+	[&"town_open_by_zone", "int", 9],
+	[&"town_field_edge", "float"],
+	[&"town_scrub_chance", "float", 6],
+	[&"town_scrub_kinds", "vec3", 6],
+	[&"town_thuja_height", "vec2"],
 ]
 ## The textures of the compute pass (bindings 4..), by their uniform names; then the damage field
 ## (binding 10, DamageField.rd_texture).
@@ -104,6 +114,8 @@ var masks: VegetationMasks
 var shore_input: ShoreField
 ## The town ground (TASK-274e), set before `setup`: keep-off in the masks setup() makes itself.
 var town_input: TownGroundMap
+## The town green (TASK-274c), set before `setup` (null: none): read by the compute passes only.
+var green: TownGreenMap
 ## Further hedge lines (world units) the next setup() paints when it makes the masks itself: the
 ## tree lines (TASK-253b; set by RealScaleVegetation).
 var hedge_input: Array[PackedVector2Array] = []
@@ -178,6 +190,9 @@ func setup_with(
 	masks = vegetation_masks
 	_values = LookPreset.vegetation()
 	rules = ShrubRules.new(masks, lattice.mesh_height_at, seed_value, parcels, _values, NEAR_CHUNK)
+	rules.green = green
+	if green != null:
+		green.textures()  # made on this thread, read on the render thread
 	_band = float(_values["band_share"])
 	_range_m = minf(
 		float(_values["shrub_impostor_range_m"]),
@@ -528,6 +543,9 @@ func _compacted_textures() -> Array:
 		result.append(source.get_shader_parameter(name) as Texture2D)
 	var field := damage.rd_texture() if damage != null else RID()
 	result.append(field if field.is_valid() else null)
+	var town := green.textures() if green != null else {}
+	for name: StringName in TownGreenMap.TEXTURES:
+		result.append(town.get(name))
 	return result
 
 
@@ -542,6 +560,7 @@ func compacted_block(impostors := false) -> PackedByteArray:
 		&"speck_min_angle": _impostor_material.get_shader_parameter(&"speck_min_angle"),
 		&"damage_on": 0.0,
 	}
+	overrides.merge(rules.town_values())
 	if damage != null:
 		overrides.merge(damage.block_values(), true)
 	return rules_block().pack_material(_mesh_materials[0], overrides)

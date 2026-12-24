@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://6k7r121vq4ns"
+path="res://.godot/imported/town_places_cells.glsl-1f31970fcba245d3f2ddaeb6eca72ba0.res"
+
+[deps]
+
+source_file="res://assets/shaders/town_places_cells.glsl"
+dest_files=["res://.godot/imported/town_places_cells.glsl-1f31970fcba245d3f2ddaeb6eca72ba0.res"]
+
+[params]
+

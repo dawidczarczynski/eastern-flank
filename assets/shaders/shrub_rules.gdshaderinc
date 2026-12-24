@@ -387,6 +387,46 @@ int shrub_variant(ivec2 cell) {
 	return min(int(veg_unit(h, 0) * float(SHRUB_VARIANTS)), SHRUB_VARIANTS - 1);
 }
 
+#ifdef TOWN_GREEN
+// TownGreenMap.by_field
+bool shrub_by_field(vec2 p) {
+	const vec2 steps[5] = vec2[](vec2(0.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0));
+	for (int k = 0; k < 5; k++) {
+		if (shrub_crop(p + steps[k] * town_field_edge) != SHRUB_CROP_NONE) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// ShrubRules.town_shrub (TASK-274c; only the compute pass knows the towns): 1 a shrub of the town
+// habitat `found`, 0 none, -1 off the town ground (the rules of the open country decide).
+int shrub_in_town(vec2 p, float roll, out int found) {
+	ivec2 c = town_cell(p);
+	int cell_class = town_class(c);
+	found = town_habitat(c, cell_class);
+	if (c.x < 0) {
+		return -1;
+	}
+	int keep = town_keep(c);
+	int otherwise = town_takes(c, cell_class) || keep >= TOWN_KEEP_PAVED ? 0 : -1;
+	if (found == TOWN_NONE || (cell_class == TOWN_SOFT_FIRST && found != TOWN_GARDEN)) {
+		return otherwise;
+	}
+	if (found == TOWN_GARDEN && town_house(c) < TOWN_BY_HOUSE) {
+		return otherwise;
+	}
+	float density = found == TOWN_WASTE || found == TOWN_ROUGH ? shrub_clump_density(p) : 1.0;
+	if (roll >= town_scrub_chance[found] * density || keep >= (found == TOWN_GARDEN ? TOWN_KEEP_TREES : TOWN_KEEP_PLANTS)) {
+		return otherwise;
+	}
+	if (use_parcels && shrub_by_field(p)) {
+		return otherwise;
+	}
+	return cell_class == 0 && shrub_ground(p) == SHRUB_NONE ? -1 : 1;
+}
+#endif
+
 // ShrubRules.cell_shrub for a cell whose point `p` is known: false when the cell holds none.
 // `ground` is the lattice height; kind, height and width (world units), yaw, the hue shift,
 // value factor and the hand-over phase of the shrub.
@@ -405,13 +445,23 @@ bool shrub_at(
 	if (p.x < mask_area.x || p.y < mask_area.y || p.x >= mask_area.z || p.y >= mask_area.w) {
 		return false;
 	}
-	int kind_of_habitat = shrub_ground(p);
-	if (kind_of_habitat == SHRUB_NONE) {
+	uint h = veg_cell_hash(shrub_seed, cell, SHRUB_VALUE_SALT);
+	int town = -1;
+	int town_found = 0;
+#ifdef TOWN_GREEN
+	town = shrub_in_town(p, veg_unit(h, SHRUB_PART_CHANCE), town_found);
+	if (town == 0) {
 		return false;
 	}
-	uint h = veg_cell_hash(shrub_seed, cell, SHRUB_VALUE_SALT);
+#endif
+	int kind_of_habitat = town > 0 ? SHRUB_NONE : shrub_ground(p);
+	if (town < 0 && kind_of_habitat == SHRUB_NONE) {
+		return false;
+	}
 	bool cover = false;
-	if (kind_of_habitat == SHRUB_FOREST_FLOOR || veg_unit(h, SHRUB_PART_CHANCE) >= shrub_chance(kind_of_habitat, p)) {
+	if (town > 0) {
+		cover = false;
+	} else if (kind_of_habitat == SHRUB_FOREST_FLOOR || veg_unit(h, SHRUB_PART_CHANCE) >= shrub_chance(kind_of_habitat, p)) {
 		// No shrub: the ground cover's own roll (TASK-275k).
 		int forest = int(round(texelFetch(forest_edge, shrub_texel(p), 0).r * 255.0));
 		if (veg_unit(h, SHRUB_PART_COVER) >= (forest >= SHRUB_FRONT_BELOW ? cover_chance.x : cover_chance.y)) {
@@ -431,8 +481,16 @@ bool shrub_at(
 		kind = 0;
 		height = mix(SHRUB_COVER_HEIGHT_MIN_M, SHRUB_COVER_HEIGHT_MAX_M, veg_unit(h, SHRUB_PART_HEIGHT)) / metres_per_unit;
 	} else {
-		kind = shrub_pick_kind(kind_of_habitat, veg_unit(h, SHRUB_PART_KIND));
+		float pick = veg_unit(h, SHRUB_PART_KIND);
+		kind = shrub_pick_kind(kind_of_habitat, pick);
 		vec2 range = kind_heights[kind];
+#ifdef TOWN_GREEN
+		if (town > 0) {
+			vec3 upto = town_scrub_kinds[town_found];
+			kind = pick < upto.x ? 0 : (pick < upto.y ? 1 : (pick < upto.z ? 3 : 2));
+			range = kind == 2 ? town_thuja_height : kind_heights[kind];
+		}
+#endif
 		float grown = pow(veg_unit(h, SHRUB_PART_HEIGHT), SHRUB_HEIGHT_SKEW)
 			* mix(SHRUB_CLUMP_SIZE_MIN, SHRUB_CLUMP_SIZE_MAX, shrub_clump_noise(p));
 		height = mix(range.x, range.y, clamp(grown, 0.0, 1.0));

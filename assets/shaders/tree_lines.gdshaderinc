@@ -28,6 +28,7 @@ const int LINE_PART_SPECK = 11;
 const float LINE_HEIGHT_JITTER_MIN = 0.9;
 const float LINE_HEIGHT_JITTER_SPAN = 0.2;
 const int LINE_PIECE_SLOTS = 64;
+const int LINE_GONE_BITS = 16;
 const int LINE_TEXTURE_WIDTH = 1024;
 const int LINE_BIRCH = 2;
 const int LINE_OAK = 3;
@@ -45,16 +46,16 @@ const float LINE_AUTUMN_HUE_MAX = 0.07;
 #ifndef SCATTER_COMPUTE
 #include "res://assets/shaders/vegetation_hash.gdshaderinc"
 #include "res://assets/shaders/building_mask.gdshaderinc"
-// TreeLines.bind: the seed, the per-kind tables (x hedge, y row, z road), the textures.
+// TreeLines.bind: the seed, the per-kind tables (TreeLines.Kind, four a row), the textures.
 uniform uint line_seed;
 uniform int line_piece_count;
-uniform vec4 line_spacing;
-uniform vec4 line_width;
-uniform vec4 line_size_min;
-uniform vec4 line_size_max;
-uniform vec4 line_birch;
-uniform vec4 line_oak;
-uniform float line_jitter;
+uniform vec4 line_spacing[2];
+uniform vec4 line_width[2];
+uniform vec4 line_size_min[2];
+uniform vec4 line_size_max[2];
+uniform vec4 line_birch[2];
+uniform vec4 line_oak[2];
+uniform vec4 line_jitter[2];
 uniform float line_noise_wavelength;
 uniform float line_noise_share;
 uniform float line_autumn;
@@ -75,9 +76,9 @@ vec4 scatter_line_vertex(int n) {
 #include "res://assets/shaders/scatter_polyline.gdshaderinc"
 #endif
 
-// Component k (0..2) of a per-kind table.
-float line_pick(vec4 table, int k) {
-	return k == 0 ? table.x : (k == 1 ? table.y : table.z);
+// Entry k (TreeLines.Kind) of a per-kind table.
+float line_pick(vec4 table[2], int k) {
+	return table[k / 4][k % 4];
 }
 
 // TerrainLattice.mesh_height_at
@@ -134,10 +135,16 @@ vec3 tree_line_point(int piece, int slot) {
 	if (slot >= int(entry.w + 0.5)) {
 		return vec3(0.0, 0.0, -1.0);
 	}
+	// TreeLines.is_gone
+	int g = 2 * line_piece_count + piece;
+	vec4 gone = texelFetch(line_pieces, ivec2(g % LINE_TEXTURE_WIDTH, g / LINE_TEXTURE_WIDTH), 0);
+	if (((int(gone[slot / LINE_GONE_BITS] + 0.5) >> (slot % LINE_GONE_BITS)) & 1) != 0) {
+		return vec3(0.0, 0.0, -1.0);
+	}
 	int first = int(entry.x + 0.5);
 	int count = int(entry.y + 0.5);
 	uint h = veg_cell_hash(line_seed, ivec2(slot, piece), LINE_POINT_SALT);
-	float s = (float(slot) + 0.5 + line_jitter * (veg_unit(h, LINE_PART_ALONG) - 0.5))
+	float s = (float(slot) + 0.5 + line_pick(line_jitter, kind) * (veg_unit(h, LINE_PART_ALONG) - 0.5))
 		* line_pick(line_spacing, kind);
 	if (s > scatter_line_vertex(first + count - 1).z) {
 		return vec3(0.0, 0.0, -1.0);

@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name TownPaving
 extends RefCounted
 ## What is paved beside and on the real roads of the towns (TASK-274b): sidewalks with kerbs, green
@@ -21,6 +22,10 @@ const CUT_STEPS := 14
 ## Cosine of the angle within which another road runs along beside a street.
 const PARALLEL_DOT := 0.9
 const FOOT_CLASS := 6
+## Foot ways planned by one part of warm_foot_ways.
+const FOOT_WAYS_PER_PART := 64
+## A tree this near to a paved edge still stands on it (metres).
+const TRUNK_M := 0.3
 const SERVICE_CLASS := 5
 ## Cosine of the bend up to which one street carries another on at their common end.
 const JOINT_DOT := 0.85
@@ -40,6 +45,7 @@ var water := Callable()
 var skip := PackedByteArray()
 ## The markings of the car parks and squares (after `prepare`).
 var parking: TownParking
+var pitches: TownPitches
 
 var _roads: RoadGeometry
 var _courses: Array[PackedVector2Array] = []
@@ -55,6 +61,10 @@ var _looks := {}
 var _mutex := Mutex.new()
 var _ready_mutex := Mutex.new()
 var _prepared := false
+var _based := false
+var _tried := false
+## The foot ways that may be skipped (_may_skip).
+var _foot_ways := PackedInt32Array()
 ## Arms of the streets (class 1-4) and of all roads (1-5) per node key; ends of the streets.
 var _street_arms := {}
 var _road_arms := {}
@@ -101,24 +111,83 @@ func prepare_for(
 	runs_in: Callable,
 	elevation: RoadElevation = null
 ) -> void:
+	_base_once(_make_base.bind(roads, courses, half, runs_in, elevation))
+	if _prepared:
+		return
+	# Outside the lock: the looks are cached, two threads find the same.
+	var found := _find_skipped()
 	_ready_mutex.lock()
 	if not _prepared:
-		_roads = roads
-		_courses = courses
-		_half = half
-		_runs_in = runs_in
-		_elevation = elevation
-		_cycle = ground.cycle_ways()
-		var kinds := TownPavingRules.kinds_of(rules.park_tags)
-		for area in ground.areas():
-			if area.kind in kinds:
-				_parks.append(area)
-				_park_boxes.append(area.bounds())
-		parking = TownParking.new(self)
-		_count_arms()
-		_find_skipped()
+		skip = found
 		_prepared = true
 	_ready_mutex.unlock()
+
+
+## The first part of prepare: after it look() works, on any thread. The foot ways that may be
+## skipped are then planned on the whole pool (warm_foot_ways) and prepare finds their looks made.
+func prepare_base(index: RoadRibbonChunks) -> void:
+	if not _based:
+		_base_once(
+			_make_base.bind(
+				index.roads(),
+				index.courses(),
+				index.half_widths(),
+				index.runs_in,
+				index.elevation()
+			)
+		)
+
+
+## Runs `make` on the first thread that comes; the others wait for it. The lock only spans this one
+## call: a script error in `make` ends `make`, not this function, so the lock is always given back
+## (and the work is not tried again).
+func _base_once(make: Callable) -> void:
+	if _based:
+		return
+	_ready_mutex.lock()
+	if not _tried:
+		_tried = true
+		make.call()
+		_based = true
+	_ready_mutex.unlock()
+
+
+func _make_base(
+	roads: RoadGeometry,
+	courses: Array[PackedVector2Array],
+	half: PackedFloat32Array,
+	runs_in: Callable,
+	elevation: RoadElevation
+) -> void:
+	_roads = roads
+	_courses = courses
+	_half = half
+	_runs_in = runs_in
+	_elevation = elevation
+	_cycle = ground.cycle_ways()
+	var kinds := TownPavingRules.kinds_of(rules.park_tags)
+	for area in ground.areas():
+		if area.kind in kinds:
+			_parks.append(area)
+			_park_boxes.append(area.bounds())
+	parking = TownParking.new(self)
+	pitches = TownPitches.new(ground, TownGreenRules.shipped())
+	_count_arms()
+	for run in _roads.run_count():
+		if _may_skip(run):
+			_foot_ways.append(run)
+
+
+## The parts of warm_foot_ways.
+func foot_way_parts() -> int:
+	return ceili(_foot_ways.size() / float(FOOT_WAYS_PER_PART))
+
+
+## Plans the looks of part `n` of the foot ways that may be skipped (any thread; look() keeps them).
+func warm_foot_ways(n: int) -> void:
+	var first := n * FOOT_WAYS_PER_PART
+	for i in range(first, mini(first + FOOT_WAYS_PER_PART, _foot_ways.size())):
+		look(_foot_ways[i])
 
 
 func _count_arms() -> void:
@@ -141,24 +210,86 @@ func _count_arms() -> void:
 
 
 ## Foot ways no part of which is drawn: their junctions and ends count as if they did not exist.
-func _find_skipped() -> void:
-	skip.resize(_roads.run_count())
-	for run in _roads.run_count():
-		if (
-			_roads.run_classes[run] != FOOT_CLASS
-			or _courses[run].size() < 2
-			or _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE)
-			or _cycle.has(_roads.run_way_ids[run])
-		):
+func _find_skipped() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(_roads.run_count())
+	for run in _foot_ways:
+		if look(run).drawn.count(1) == 0:
+			out[run] = 1
+	return out
+
+
+## As `skip`, known before prepare has found them all.
+func skips(run: int) -> bool:
+	if _prepared:
+		return skip[run] != 0
+	return _may_skip(run) and look(run).drawn.count(1) == 0
+
+
+## Whether `p` (metres) is on a sidewalk, a street bay, a painted cycle or park path or a row of a
+## car park, as drawn. Any thread, after prepare_base.
+func paved_at(p: Vector2) -> bool:
+	for run: int in _runs_in.call(Rect2(p, Vector2.ZERO).grow(rules.widest_reach_m(2) + 12.0)):
+		var found := look(run)
+		if found == null:
 			continue
-		# Only a way that is in the town with all its vertices is worth a look.
-		var inside := true
-		for p in _courses[run]:
-			if rules.drop_foot_ways_by_zone[ground.zone_at(p)] == 0:
-				inside = false
-				break
-		if inside and look(run).drawn.count(1) == 0:
-			skip[run] = 1
+		var foot := _roads.run_classes[run] == FOOT_CLASS
+		# Beside the nearest stretch only: past the end of another the distance says nothing.
+		var nearest := -1
+		var least := INF
+		for i in found.intervals():
+			var off := p.distance_squared_to(
+				Geometry2D.get_closest_point_to_segment(p, found.points[i], found.points[i + 1])
+			)
+			if off < least:
+				least = off
+				nearest = i
+		if nearest >= 0 and found.drawn[nearest] != 0 and _on_paving(found, nearest, foot, p):
+			return true
+	var bay := rules.parking_bay_m
+	for n in parking.areas_in(Rect2(p, Vector2.ZERO)):
+		for row in parking.rows(n):
+			var from := p - row.start
+			var at := from.dot(row.along)
+			var across := absf(from.dot(row.heads))
+			if at >= 0.0 and at <= row.bays * bay.x and across <= bay.y * 0.5 + TRUNK_M:
+				return true
+	return false
+
+
+func _on_paving(found: TownPavingLook, i: int, foot: bool, p: Vector2) -> bool:
+	var a := found.points[i]
+	var b := found.points[i + 1]
+	var near := Geometry2D.get_closest_point_to_segment(p, a, b)
+	var off := near.distance_to(p)
+	if foot:
+		return (
+			off <= found.half[i] + TRUNK_M and found.ext[i] >> TownPavingLook.PAINT_SHIFT & 7 != 0
+		)
+	var side := 1 if (b - a).cross(p - a) >= 0.0 else 0
+	var lanes := found.side_at(i, found.along[i] + a.distance_to(near), side)
+	var beside := off - found.half[i]
+	if beside <= 0.0 or lanes[LANE.OUTER] <= 0.0:
+		return false
+	return (
+		beside <= lanes[LANE.BAY]
+		or (beside >= lanes[LANE.INNER] - TRUNK_M and beside <= lanes[LANE.OUTER] + TRUNK_M)
+	)
+
+
+## Whether `run` is a foot way in the town with all its vertices: only such a way is worth a look.
+func _may_skip(run: int) -> bool:
+	if (
+		_roads.run_classes[run] != FOOT_CLASS
+		or _courses[run].size() < 2
+		or _roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE)
+		or _cycle.has(_roads.run_way_ids[run])
+	):
+		return false
+	for p in _courses[run]:
+		if rules.drop_foot_ways_by_zone[ground.zone_at(p)] == 0:
+			return false
+	return true
 
 
 ## Whether `run` is a cycle path.
@@ -914,6 +1045,45 @@ func road_legs(box: Rect2) -> Array:
 			var b := line[k]
 			if Rect2(a.min(b), (b - a).abs()).grow(rail[1]).intersects(box, true):
 				out.append([PackedVector2Array([a, b]), rail[1]])
+	return out
+
+
+func roads() -> RoadGeometry:
+	return _roads
+
+
+func course(run: int) -> PackedVector2Array:
+	return _courses[run]
+
+
+func half_width(run: int) -> float:
+	return _half[run]
+
+
+## The legs of the ways a plant beside `run` keeps clear of near `box`: [a, b, half width with its
+## sidewalk] of every other road, cycle and park path; not the road that only carries `run` on.
+func legs_beside(run: int, box: Rect2) -> Array:
+	var out: Array = []
+	var own := _courses[run]
+	var ends: Array[Vector2i] = []
+	for tip in [own[0], own[own.size() - 1]]:
+		if int(_road_arms.get(RoadCurves.key(tip), 0)) == 2:
+			ends.append(RoadCurves.key(tip))
+	for other: int in _runs_in.call(box):
+		var line := _courses[other]
+		if other == run or line.size() < 2 or _roads.run_has_flag(other, RoadGeometry.FLAG_TUNNEL):
+			continue
+		if skips(other):
+			continue
+		if RoadCurves.key(line[0]) in ends or RoadCurves.key(line[line.size() - 1]) in ends:
+			continue
+		for k in range(1, line.size()):
+			var a := line[k - 1]
+			var b := line[k]
+			if not Rect2(a.min(b), (b - a).abs()).grow(_half[other] + 8.0).intersects(box, true):
+				continue
+			var zone := ground.zone_at((a + b) * 0.5)
+			out.append([a, b, _half[other] + rules.reach_m(zone, _roads.run_classes[other])])
 	return out
 
 

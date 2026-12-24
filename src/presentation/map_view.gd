@@ -212,6 +212,8 @@ var _ring_inputs: Array = [null, null]
 var _roofs: Array = []
 ## The tree line cut of the running build (TASK-275o; null: none): joined when the view goes.
 var _lines_cut: TreeLines.Cut
+## The plants of the towns (TASK-274c; null: no town ground).
+var _town_green: TownGreen
 ## The ground ShaderMaterial shared by the terrain and the backdrop (one per build).
 var _ground_material: ShaderMaterial
 ## The baked farmland parcels of this build (FieldParcels), or null on a map without fields.
@@ -257,6 +259,7 @@ func _ready() -> void:
 	add_child(_vegetation.shrubs)
 	add_child(_vegetation.lines)
 	add_child(_vegetation.areas)
+	add_child(_vegetation.places)
 	for overlay in [
 		_reach_line,
 		_dim,
@@ -291,6 +294,8 @@ func _notification(what: int) -> void:
 			satellite_job.discard()
 		if _lines_cut != null:
 			_lines_cut.result()
+		if _town_green != null:
+			_town_green.discard()
 		if _terrain != null:
 			_terrain.wait()
 		if _grid != null:
@@ -359,6 +364,7 @@ func build(grid: HexGrid) -> void:
 	_in_build = true
 	_paused_at = Time.get_ticks_usec()
 	LoadTimeline.stage("reset")
+	TownGreen.load_rules()  # before any worker of this build asks for one
 	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
 	FarSunShadow.register_off()
@@ -366,6 +372,10 @@ func build(grid: HexGrid) -> void:
 	DamageField.register_off()
 	BuildingGround.register_off()
 	BuildingMask.register_off()
+	if _town_green != null:
+		_town_green.discard()
+	_town_green = null
+	TownGreenMap.active = null
 	_chunks.reset()
 	_rings_done_reported = false
 	if _macro != null:
@@ -613,6 +623,14 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("road_index")
 	_build_road_ribbons()
 	LoadTimeline.done("road_index")
+	if quality.get("foliage", true):
+		_town_green = TownGreen.start(
+			town_ground,
+			_buildings.mask().footprints if _buildings != null else null,
+			_road_ribbons.paving if _road_ribbons != null else null,
+			_road_ribbons.planner() if _road_ribbons != null else null,
+			threads
+		)
 	LoadTimeline.stage("railways")
 	_build_railways()
 	LoadTimeline.done("railways")
@@ -639,6 +657,12 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("road_elevation")
 	await _finish_earthworks(band)
 	LoadTimeline.done("road_elevation")
+	if _town_green != null:
+		LoadTimeline.stage("town_green")
+		await _join(_town_green.map_ready)
+		_vegetation.green = _town_green.take_map()
+		_town_green.start_streets(SCATTER_SEED)
+		LoadTimeline.done("town_green")
 	await _pause()
 	build_stage.emit(&"vegetation")
 	LoadTimeline.stage("vegetation")
@@ -680,6 +704,9 @@ func build(grid: HexGrid) -> void:
 		await _join(_lines_cut.poll)
 		_vegetation.tree_lines = _lines_cut.result()
 		_lines_cut = null
+		if _town_green != null:
+			await _join(_town_green.capacity_ready)
+			_vegetation.town_capacity = _town_green.take_capacity(_vegetation.tree_lines)
 		ring_stats["tree_lines"] = (Time.get_ticks_usec() - started) / 1000.0
 		LoadTimeline.done("tree_lines")
 		await _pause()
@@ -743,6 +770,15 @@ func build(grid: HexGrid) -> void:
 	_build_railway_furniture()
 	_update_grid()
 	LoadTimeline.done("grid_and_furniture")
+	# The trees, hedges and places of the towns: their plans ran on the pool since the forest.
+	if _foliage != null:
+		LoadTimeline.stage("town_streets")
+		if _town_green != null:
+			await _join(_town_green.streets_ready)
+			_town_green.take_streets(_vegetation.tree_lines)
+			_vegetation.town_places = _town_green.places
+		LoadTimeline.done("town_streets")
+		_vegetation.finish_lines(_lattice)
 	# The water field, stamped on the pool beside the grass, is joined last: nothing drew or baked the
 	# ground or the lakes before (TASK-303). Started here where the build made no forest.
 	LoadTimeline.stage("set_water")
@@ -829,6 +865,7 @@ func _start_ring_job(grid: HexGrid, outer: Rect2) -> WorkerJob:
 ## `quality` are known, before any job reads the theatre layer, so the water's worker runs while the
 ## loading screen and the HUD are made.
 func start_water(grid: HexGrid) -> void:
+	TownGreen.load_rules()  # the worker decodes the towns of the ring
 	_discard_early_water()
 	_map_ring = null
 	_early_water = [grid, _start_water_job(grid, true)]

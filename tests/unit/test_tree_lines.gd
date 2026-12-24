@@ -169,6 +169,33 @@ func test_five_fixed_slots_keep_their_trees_and_the_seed_decides() -> void:
 	assert_true(lines.slot_tree(2, 63).is_empty())
 
 
+func test_a_missing_tree_changes_no_other() -> void:
+	var lines := TreeLines.new(7, func(_x: float, _z: float) -> float: return 1.0)
+	var run: Array[PackedVector2Array] = [PackedVector2Array([Vector2.ZERO, Vector2(900, 0)])]
+	lines.add_runs(run, TreeLines.Kind.HEDGE)
+	var before: Array[Dictionary] = []
+	for piece in lines.piece_count():
+		before.append_array(lines.piece_trees(piece))
+	var mpu := MapScale.metres_per_unit
+	var blocked := func(x: float, _z: float) -> bool: return x * mpu > 95.0 and x * mpu < 400.0
+	var gone := PackedVector4Array()
+	for piece in lines.piece_count():
+		gone.append(lines.gone_of(piece, blocked))
+	lines.gone = gone
+	var after: Array[Dictionary] = []
+	for piece in lines.piece_count():
+		after.append_array(lines.piece_trees(piece))
+	var kept := before.filter(
+		func(tree: Dictionary) -> bool: return not blocked.call(tree["position"].x, 0.0)
+	)
+	assert_true(kept.size() > 20 and kept.size() < before.size() - 20)
+	assert_eq(after, kept)
+	var image := lines.piece_image()
+	for piece in lines.piece_count():
+		var texel := image.get_pixel(2 * lines.piece_count() + piece, 0)
+		assert_eq(Vector4(texel.r, texel.g, texel.b, texel.a), gone[piece], "piece %d" % piece)
+
+
 func test_no_tree_stands_on_water() -> void:
 	var wet := func(_x: float, _z: float) -> float: return 0.0
 	var lines := TreeLines.new(SEED, wet)
@@ -200,6 +227,7 @@ func test_the_shader_include_carries_the_same_constants() -> void:
 		"LINE_HEIGHT_JITTER_MIN": TreeLines.HEIGHT_JITTER_MIN,
 		"LINE_HEIGHT_JITTER_SPAN": TreeLines.HEIGHT_JITTER_SPAN,
 		"LINE_PIECE_SLOTS": TreeLines.PIECE_SLOTS,
+		"LINE_GONE_BITS": TreeLines.GONE_BITS,
 		"LINE_TEXTURE_WIDTH": TreeLines.TEXTURE_WIDTH,
 		"LINE_BIRCH": TreeLines.BIRCH,
 		"LINE_OAK": TreeLines.OAK,
@@ -227,8 +255,10 @@ func test_the_shader_include_carries_the_same_constants() -> void:
 	assert_eq(found.size(), expected.size(), "every shared constant is checked")
 	# The reference's formulas, in the include's words.
 	for expression in [
-		"(float(slot) + 0.5 + line_jitter * (veg_unit(h, LINE_PART_ALONG) - 0.5))",
+		"(float(slot) + 0.5 + line_pick(line_jitter, kind) * (veg_unit(h, LINE_PART_ALONG) - 0.5))",
 		"1.0 + line_noise_share * (2.0 * n - 1.0)",
+		"int g = 2 * line_piece_count + piece;",
+		"((int(gone[slot / LINE_GONE_BITS] + 0.5) >> (slot % LINE_GONE_BITS)) & 1) != 0",
 		"LINE_HEIGHT_JITTER_MIN + LINE_HEIGHT_JITTER_SPAN * veg_unit(h, LINE_PART_HEIGHT)",
 	]:
 		assert_true(text.contains(expression), expression)

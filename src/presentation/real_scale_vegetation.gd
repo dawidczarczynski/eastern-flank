@@ -38,7 +38,15 @@ var lines := TreeLineField.new()
 ## GPU-placed scattered trees (TASK-275k): the open-land, forest and young edge trees (impostors of
 ## their own, the full trees through the forest's compute pass).
 var areas := AreaTreeField.new()
-## The tree lines of the map (MapView cuts them with TreeLines.Cut before build_forest; null: none).
+## The graves, hedges, sheds, playgrounds, flowers and weeds of the towns (TASK-274c).
+var places := TownPlacesField.new()
+## What `places` draws (MapView, before finish_lines; null: nothing).
+var town_places: TownPlaces
+## Room in the forest's lists for the trees the towns add to `tree_lines` between build_forest and
+## finish_lines (TownGreen.take_capacity).
+var town_capacity := PackedInt32Array()
+## The tree lines of the map (MapView cuts them with TreeLines.Cut before build_forest and adds
+## the towns' before finish_lines; null: none).
 var tree_lines: TreeLines
 var chunks := ChunkManager.new()
 ## The last camera position (INF: none yet).
@@ -51,6 +59,8 @@ var shore_clip_m := Rect2()
 var damage: DamageField
 ## The town ground of the map (TASK-274e), set before `prepare`: no plant grows on its hard classes.
 var town: TownGroundMap
+## The habitats of the towns (TASK-274c), set before `build_forest`; null: no town plants.
+var green: TownGreenMap
 ## The camera height above the ground under it (set_camera).
 var _gap := 0.0
 
@@ -94,6 +104,7 @@ func _init() -> void:
 	shrubs.name = "Shrubs"
 	lines.name = "TreeLines"
 	areas.name = "AreaTrees"
+	places.name = "TownPlaces"
 
 
 ## A new build: a fresh camera manager (same rings and threading as `main`); nothing is active
@@ -119,7 +130,11 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	shrubs.clear()
 	lines.clear()
 	areas.clear()
+	places.clear()
+	town_places = null
+	town_capacity = PackedInt32Array()
 	tree_lines = null
+	green = null
 	_footprints = {}
 	_shrubs_on = false
 	_grass_on = false
@@ -347,19 +362,15 @@ func build_forest(
 			area,
 			_footprints
 		)
-	forest.line_capacity = _sum_capacities(
+	forest.line_capacity = sum_capacities(
 		TreeLineField.capacities(tree_lines) if tree_lines != null else PackedInt32Array(),
-		AreaTreeField.capacities()
+		AreaTreeField.capacities({}, green.rules if green != null else null)
 	)
+	forest.line_capacity = sum_capacities(forest.line_capacity, town_capacity)
 	LoadTimeline.stage("forest_setup")
 	forest.setup(grid, seed_value, area, lattice, parcels, look, area_stand, ground)
 	LoadTimeline.done("forest_setup")
 	forest.use_near_heights(_near_window(lattice))
-	lines.damage = damage
-	LoadTimeline.stage("lines_setup")
-	lines.setup(tree_lines, forest)
-	LoadTimeline.done("lines_setup")
-	lines.use_near_heights(_near_window(lattice))
 	_main.register(forest.impostor_layer())
 	LoadTimeline.stage("shrubs")
 	build_shrubs(
@@ -368,6 +379,7 @@ func build_forest(
 	LoadTimeline.done("shrubs")
 	# The scattered trees (TASK-275k) over the shrubs' masks, as far as the old trees layer reached.
 	areas.damage = damage
+	areas.green = green
 	LoadTimeline.stage("area_trees")
 	areas.setup(
 		shrubs, forest, seed_value, parcels, ChunkRings.load_default().build_radius(&"trees")
@@ -392,8 +404,26 @@ func build_forest(
 	return shell
 
 
+## Sets up what needs the streets of the towns: the tree lines (`tree_lines`, now complete) and the
+## town places. After build_forest, at the end of the build, before the first pass.
+func finish_lines(lattice: TerrainLattice) -> void:
+	if not _active:
+		return
+	lines.damage = damage
+	LoadTimeline.stage("lines_setup")
+	lines.setup(tree_lines, forest)
+	LoadTimeline.done("lines_setup")
+	lines.use_near_heights(_near_window(lattice))
+	places.damage = damage
+	LoadTimeline.stage("town_places")
+	places.setup(town_places, forest)
+	LoadTimeline.done("town_places")
+	places.use_near_heights(_near_window(lattice))
+	_start_warm_up()  # counts anew: the places' warm-up nodes are made only now
+
+
 ## The element-wise sum of two list capacity arrays (the longer one's length).
-static func _sum_capacities(a: PackedInt32Array, b: PackedInt32Array) -> PackedInt32Array:
+static func sum_capacities(a: PackedInt32Array, b: PackedInt32Array) -> PackedInt32Array:
 	var result := a.duplicate() if a.size() >= b.size() else b.duplicate()
 	var other := b if a.size() >= b.size() else a
 	for i in other.size():
@@ -402,11 +432,13 @@ static func _sum_capacities(a: PackedInt32Array, b: PackedInt32Array) -> PackedI
 
 
 ## The tree lines' runs (world units) the shrub masks paint as hedges (TASK-253b: bushes under
-## every tree line); empty without lines.
+## every tree line of the open country, none under street and fruit trees); empty without lines.
 func line_hedges() -> Array[PackedVector2Array]:
 	var result: Array[PackedVector2Array] = []
 	if tree_lines != null:
-		result.append_array(tree_lines.runs)
+		for n in tree_lines.runs.size():
+			if tree_lines.run_kinds[n] < TreeLines.Kind.STREET:
+				result.append(tree_lines.runs[n])
 	return result
 
 
@@ -430,6 +462,7 @@ func build_shrubs(
 		shore = _shore.result()
 	shrubs.shore_input = shore
 	shrubs.town_input = town
+	shrubs.green = green
 	shrubs.hedge_input = line_hedges()
 	shrubs.setup(
 		grid,
@@ -525,6 +558,7 @@ func _update_compacted() -> void:
 	forest.update_full(camera_position, _view_planes, _toward_sun)
 	lines.update(camera_position, _view_planes, _toward_sun)
 	areas.update(camera_position, _view_planes, _toward_sun)
+	places.update(camera_position, _view_planes, _toward_sun)
 	if _shrubs_on:
 		shrubs.update_compacted(camera_position, _view_planes, _toward_sun)
 	if _grass_on:
@@ -559,6 +593,7 @@ func set_camera(position: Vector3, gap: float) -> void:
 	chunks.update(Vector2(position.x, position.z))
 	var ranges := forest.max_ranges()
 	_switch_full_trees(gap, ranges.x)
+	places.set_active(_hysteresis(TownPlacesField.LAYER, gap, places.reach()), position)
 	if _grass_on:
 		if grass.core_compacted():
 			grass.set_core_active(_hysteresis(GpuGrassField.LAYER, gap, grass.ring()))
@@ -632,6 +667,7 @@ func end_warm_up() -> void:
 	if full != null:
 		full.end_warm_up()
 	areas.end_warm_up()
+	places.end_warm_up()
 	shrubs.end_warm_up()
 	grass.end_warm_up()
 
@@ -661,6 +697,7 @@ func set_damage(field: DamageField) -> void:
 	shrubs.damage = field
 	lines.damage = field
 	areas.damage = field
+	places.damage = field
 	if _near_heights != null:
 		_near_heights.damage = field
 

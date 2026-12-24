@@ -19,6 +19,9 @@ extends Node3D
 ##   starts on the forest (VegetationRanges.impostor_range), where it is under the vanish angle
 ##   elsewhere (vanish_range), never beyond `far_reach` (the old trees layer's build ring).
 ##
+## The towns (TASK-274c): `green` adds a second pass of both kinds on a finer grid (TownTreeRules)
+## to the same lists, and the open country's passes leave the town ground to it.
+##
 ## Without a RenderingDevice (headless, Compatibility) there is no compute pass: gpu() is false and
 ## FoliageChunks keeps planning these trees on the CPU (ScatterPlanner, the fallback).
 
@@ -30,7 +33,7 @@ const SHADER_CELLS := "res://assets/shaders/area_tree_cells.glsl"
 const MODELS := 15
 const SPECIES := 5
 ## The fields of the compute pass's own block (area_tree_cells.glsl binding 3).
-const BLOCK_FIELDS: Array = [
+const OWN_FIELDS: Array = [
 	[&"area_seed", "uint"],
 	[&"area_spacing", "float"],
 	[&"area_shares", "vec4"],
@@ -64,6 +67,7 @@ const BLOCK_FIELDS: Array = [
 	[&"far_canopy", "float", 5],
 	[&"tree_sizes", "vec4", 15],
 ]
+const BLOCK_FIELDS: Array = OWN_FIELDS + TownGreenMap.BLOCK_FIELDS + TownTreeRules.FIELDS
 ## The most cells holding a tree: every tree candidate (on the forest) and every edge candidate
 ## that can be a young tree; the open-land share of the cells.
 const CELL_SHARE := (
@@ -80,6 +84,10 @@ var rules: AreaTreeRules
 ## The damage field the compute pass reads (RealScaleVegetation.set_damage; null: none).
 var damage: DamageField
 
+## The town green, set before `setup` (null: no town trees).
+var green: TownGreenMap
+var town_rules: TownTreeRules
+
 var _forest: ForestField
 var _material: ShaderMaterial
 ## The map's textures (the shrubs' masks, the parcels, the lattice heights) by uniform name.
@@ -90,6 +98,8 @@ var _aabb := AABB()
 var _near := ShaderMaterial.new()
 var _use_near := false
 var _source := -1
+## The town pass of the impostors (_far.add_source; -1: none).
+var _town_far := -1
 var _values: Dictionary = {}
 var _cap := -1.0
 var _dummy_textures: Array[ImageTexture] = []
@@ -105,7 +115,7 @@ static func block_layout() -> Std430Block:
 ## The extra capacity of each of the forest's full-tree lists (MODELS near lists, then SPECIES
 ## lite lists) for the area trees: the cells of a disk of the near / the lite range on the rules'
 ## grid, CELL_SHARE of them holding a tree, times the largest share of the list's species.
-static func capacities(values: Dictionary = {}) -> PackedInt32Array:
+static func capacities(values: Dictionary = {}, town: TownGreenRules = null) -> PackedInt32Array:
 	var v := values if not values.is_empty() else LookPreset.vegetation()
 	var band := float(v["band_share"])
 	var cap := MapScale.to_units(float(v["full_tree_range_m"]))
@@ -114,14 +124,22 @@ static func capacities(values: Dictionary = {}) -> PackedInt32Array:
 	var near := CompactedScatterLayer.disk_cells(minf(lite_from, cap) * (1.0 + band), spacing)
 	var far := CompactedScatterLayer.disk_cells(cap * (1.0 + band), spacing)
 	var shares := species_shares()
+	# In a town the denser of the two grids counts (a cell belongs to one of them).
+	var town_near := PackedFloat32Array([0, 0, 0, 0, 0])
+	var town_far := town_near.duplicate()
+	if town != null:
+		town_near = TownTreeRules.species_capacity(town, minf(lite_from, cap) * (1.0 + band))
+		town_far = TownTreeRules.species_capacity(town, cap * (1.0 + band))
 	var result := PackedInt32Array()
 	result.resize(MODELS + SPECIES)
 	for s in SPECIES:
 		for variant in TreeMeshes.VARIANTS:
 			result[s * TreeMeshes.VARIANTS + variant] = CompactedScatterLayer.list_capacity(
-				near, CELL_SHARE * shares[s] / TreeMeshes.VARIANTS
+				maxf(near * CELL_SHARE * shares[s], town_near[s]) / TreeMeshes.VARIANTS, 1.0
 			)
-		result[MODELS + s] = CompactedScatterLayer.list_capacity(far, CELL_SHARE * shares[s])
+		result[MODELS + s] = CompactedScatterLayer.list_capacity(
+			maxf(far * CELL_SHARE * shares[s], town_far[s]), 1.0
+		)
 	return result
 
 
@@ -149,13 +167,17 @@ static func available() -> bool:
 
 ## The capacity of the impostor list for a far reach `far_reach` (world units): the open-land trees
 ## of the whole disk and every tree of the disk of the largest canopy end.
-static func impostor_capacity(far_reach: float, canopy_end: float, band: float) -> int:
+static func impostor_capacity(
+	far_reach: float, canopy_end: float, band: float, town_trees := 0.0
+) -> int:
 	var spacing := AreaTreeRules.spacing_of()
 	var open := CompactedScatterLayer.disk_cells(far_reach * (1.0 + band), spacing)
 	var canopy := CompactedScatterLayer.disk_cells(
 		minf(canopy_end, far_reach) * (1.0 + band), spacing
 	)
-	return CompactedScatterLayer.list_capacity(open * OPEN_SHARE + canopy * CELL_SHARE, 1.0)
+	return CompactedScatterLayer.list_capacity(
+		open * OPEN_SHARE + canopy * CELL_SHARE + town_trees, 1.0
+	)
 
 
 ## Builds the field over the shrubs' masks (`shrubs` set up already: its masks and lattice heights)
@@ -170,6 +192,11 @@ func setup(
 		return
 	_forest = forest
 	rules = AreaTreeRules.new(shrubs.masks, shrubs.lattice().mesh_height_at, seed_value, parcels)
+	rules.green = green
+	town_rules = null
+	if green != null:
+		town_rules = TownTreeRules.new(green, rules, shrubs.lattice().mesh_height_at, seed_value)
+		green.textures()  # made on this thread, read on the render thread
 	shrubs.masks.bind(_map)
 	shrubs.bind_terrain(_map)
 	if parcels != null:
@@ -231,18 +258,25 @@ func setup(
 		&"tree_sizes": sizes,
 	}
 	_values.merge(rules.values(), true)
+	_values.merge(TownGreenMap.block_values(green), true)
+	var town_trees := 0.0
+	if town_rules != null:
+		_values.merge(town_rules.values(), true)
+		town_trees = town_rules.total_bound()
 	_far = CompactedScatterLayer.new()
 	_far.name_prefix = NODE
 	_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var impostors := {
 		"mesh": TreeImpostors.mesh(),
 		"material": _material,
-		"capacity": impostor_capacity(far_reach, canopy_end, band),
+		"capacity": impostor_capacity(far_reach, canopy_end, band, town_trees),
 		"name": "all",
 	}
 	_aabb = _bounds(shrubs, top)
 	_far.setup(self, SHADER_CELLS, [impostors], block_layout().size, _textures)
 	_far.set_active(true)
+	if town_rules != null:
+		_town_far = _far.add_source(SHADER_CELLS, block_layout().size, _textures)
 	_far.add_warm_up(self)
 	# In view from the start (the layer bounds its nodes on its first pass): the material's
 	# pipelines compile while the battle loads, not on the first frames of play.
@@ -251,6 +285,8 @@ func setup(
 	var full := forest.full_trees_field()
 	if full != null and full.gpu():
 		_source = full.add_source(SHADER_CELLS, block_layout().size, _textures, _pass)
+		if town_rules != null:
+			full.add_source(SHADER_CELLS, block_layout().size, _textures, _pass_town)
 	sync_cap()
 
 
@@ -269,7 +305,23 @@ func update(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) ->
 	var window := CompactedScatterLayer.window_around(
 		Vector2(camera.x, camera.z), reach, rules.spacing
 	)
-	_far.dispatch(camera, rules.spacing, window, block(true), _aabb)
+	var sources: Array = []
+	if _town_far >= 0:
+		var cells := _town_window(camera, reach)
+		if cells.has_area():
+			sources.append([_town_far, cells, town_rules.spacing, block(true, true)])
+	_far.dispatch(camera, rules.spacing, window, block(true), _aabb, sources)
+
+
+## The cells of the town grid within `reach` of `camera` and on the town ground.
+func _town_window(camera: Vector3, reach: float) -> Rect2i:
+	var step := town_rules.spacing
+	var box := Rect2(green.origin, Vector2(green.size) / green.per_unit)
+	var first := Vector2i((box.position / step).floor())
+	var whole := Rect2i(first, Vector2i((box.end / step).ceil()) - first)
+	return whole.intersection(
+		CompactedScatterLayer.window_around(Vector2(camera.x, camera.z), reach, step)
+	)
 
 
 ## World bounds of the masks' area, the lattice heights under it and the tallest tree.
@@ -311,9 +363,16 @@ func _pass(camera: Vector3) -> Array:
 	]
 
 
+## As _pass for the town trees; [] away from the towns.
+func _pass_town(camera: Vector3) -> Array:
+	var full := _forest.full_trees_field()
+	var cells := _town_window(camera, full.reach() if full != null else 0.0)
+	return [cells, town_rules.spacing, block(false, true)] if cells.has_area() else []
+
+
 ## The compute pass's block for now: the rules, the lattice, the forest's range, band, sinks and
 ## lite distance, the drawn near window, the damage field.
-func block(impostor := false) -> PackedByteArray:
+func block(impostor := false, town := false) -> PackedByteArray:
 	var full := _forest.full_trees_field()
 	var values := _values.duplicate()
 	values[&"use_near"] = _use_near
@@ -325,6 +384,7 @@ func block(impostor := false) -> PackedByteArray:
 	values[&"full_cap"] = maxf(_cap, 0.0)
 	values[&"lite_from"] = full.lite_from if full != null else 1.0e9
 	values[&"impostor_pass"] = impostor
+	values[&"town_pass"] = town
 	if damage != null:
 		values.merge(damage.block_values(), true)
 	return block_layout().pack(func(name: StringName) -> Variant: return values.get(name))
@@ -341,6 +401,9 @@ func _textures() -> Array:
 	result.append(near if near != null else _dummy(Image.FORMAT_RF))
 	var field := damage.rd_texture() if damage != null else RID()
 	result.append(field if field.is_valid() else null)
+	var town := green.textures() if green != null else {}
+	for name: StringName in TownGreenMap.TEXTURES:
+		result.append(town.get(name))
 	return result
 
 
@@ -428,6 +491,8 @@ func clear() -> void:
 	_far = null
 	_material = null
 	rules = null
+	town_rules = null
+	_town_far = -1
 	_forest = null
 	_source = -1
 	_cap = -1.0

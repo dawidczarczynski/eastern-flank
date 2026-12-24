@@ -161,7 +161,8 @@ func append(out: RoadRibbons.MeshArrays, rect: Rect2, owns: Callable, mpu: float
 					)
 
 
-## One quad along `a` - `b`; `numbers`: metres along at `a`, half width, paint.
+## One quad along `a` - `b`; `numbers`: metres along at `a`, half width, paint and, for a KERB_LINE,
+## 1 when it is white paint (the lines of a pitch).
 static func _piece(
 	out: RoadRibbons.MeshArrays,
 	a: Vector2,
@@ -175,6 +176,7 @@ static func _piece(
 		return
 	var half: float = numbers[1]
 	var bits := TownPavingLook.CLEAN | (int(numbers[2]) << TownPavingLook.PAINT_SHIFT)
+	var white: float = numbers[3] if numbers.size() > 3 else 0.0
 	var base := out.points.size()
 	for end in 2:
 		var centre := b if end == 1 else a
@@ -184,7 +186,7 @@ static func _piece(
 			out.uv.append(Vector2(at, half * s))
 			out.dirs.append(side * s)
 			out.custom0.append_array([side.x * s, side.y * s, 0.0, 1.0])
-			out.custom1.append_array([half, 0.0, float(TownPavingLook.EXT_UNIT * bits), 0.0])
+			out.custom1.append_array([half, white, float(TownPavingLook.EXT_UNIT * bits), 0.0])
 			out.lift.append(0.0)
 	TownPavingMesh.quad(out.points, out.base, base, base + 1, base + 2, base + 3)
 

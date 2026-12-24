@@ -1,0 +1,84 @@
+[gd_resource type="Resource" script_class="TownGreenRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/town_green_rules.gd" id="1_green"]
+
+[resource]
+script = ExtResource("1_green")
+habitat_by_zone = PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 5, 4, 3, 5, 4, 3, 5, 4, 4, 4, 4, 3, 3, 4, 3, 3, 4)
+open_by_zone = PackedByteArray(1, 0, 0, 0, 0, 0, 0, 1, 1)
+garden_house_m = 25.0
+thuja_house_m = 14.0
+field_edge_m = 8.0
+habitat_by_place = PackedInt32Array(-1, 2, 2, 0, 2, 0, 4)
+park_tags = PackedStringArray("leisure=park", "leisure=garden", "landuse=village_green")
+cemetery_tags = PackedStringArray("landuse=cemetery", "amenity=grave_yard")
+allotment_tags = PackedStringArray("landuse=allotments")
+square_tags = PackedStringArray("place=square")
+plain_tags = PackedStringArray("leisure=playground", "leisure=pitch")
+scrub_tags = PackedStringArray("natural=scrub", "landuse=brownfield")
+tree_cell_m = 10.0
+trees_by_habitat = PackedFloat32Array(0, 30, 50, 15, 20, 8)
+clumps_by_habitat = PackedByteArray(0, 0, 0, 0, 1, 1)
+clump_wave_m = 60.0
+tree_height_by_habitat = PackedVector2Array(1, 1, 12, 20, 12, 22, 4, 9, 5, 14, 4, 11)
+tree_shares_by_habitat = PackedVector4Array(0, 0, 0, 0, 0.35, 0.9, 1, 1, 0.2, 0.75, 0.85, 0.95, 0.15, 0.85, 0.9, 1, 0.65, 0.75, 1, 1, 0.6, 0.75, 1, 1)
+estate_footprint_m = 6.0
+footprint_m = 4.0
+paving_m = 3.0
+street_tree_by_zone = PackedByteArray(0, 0, 0, 1, 1, 1, 0, 0, 0)
+street_spacing_m = 10.0
+street_junction_m = 6.0
+street_size = Vector2(0.45, 0.65)
+street_shares = Vector2(0.1, 0.9)
+street_strip_m = 1.4
+street_jitter = 0.05
+orchard_spacing_m = 7.5
+orchard_width_m = 2.0
+orchard_jitter = 0.3
+orchard_size = Vector2(0.24, 0.36)
+hedge_by_zone = PackedByteArray(0, 0, 0, 1, 0, 0, 0, 0, 0)
+hedge_share = 0.2
+hedge_stretch_m = 24.0
+hedge_gap_m = 2.0
+hedge_size_m = Vector2(0.7, 1)
+hedge_off_m = 0.5
+hedge_house_m = 1.5
+scrub_by_habitat = PackedFloat32Array(0, 0, 0, 25, 200, 60)
+scrub_kinds_by_habitat = PackedVector3Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.25, 0.25, 0.25, 0.65, 1, 0.35, 0.75, 1)
+thuja_height_m = Vector2(1.5, 4.5)
+herb_per_m2 = 0.4
+herb_range_m = 120.0
+herb_share_by_habitat = PackedFloat32Array(0, 0, 0, 0.35, 1, 0.75)
+herb_patch_m = 18.0
+herb_goldenrod = 0.45
+herb_goldenrod_m = Vector2(0.8, 1.4)
+herb_weed_m = Vector2(0.4, 0.9)
+flower_per_m2 = 6.0
+flower_range_m = 100.0
+flower_height_m = Vector2(0.25, 0.5)
+bed_cell_m = 40.0
+bed_share = 0.5
+bed_size_m = Vector2(4.4, 2.2)
+planter_size_m = Vector3(2, 0.9, 0.5)
+bed_house_m = 3.0
+place_range_m = 250.0
+grave_lite_m = 110.0
+grave_row_m = 2.5
+grave_step_m = 1.5
+grave_share = 0.85
+grave_cross_share = 0.25
+grave_edge_m = 1.5
+grave_block = 18
+grave_aisle = 2
+plot_m = Vector2(15, 20)
+plot_lane_m = 3.0
+playground_min_m2 = 100.0
+playground_pieces = Vector2i(3, 5)
+playground_gap_m = 4.5
+playground_edge_m = 2.0
+pitch_tags = PackedStringArray("leisure=pitch")
+playground_tags = PackedStringArray("leisure=playground")
+pitch_min_m2 = 400.0
+pitch_edge_m = 1.0
+pitch_line_m = 0.2
+pitch_big_m = 60.0

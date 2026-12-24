@@ -127,6 +127,13 @@ func _plan_source(chunk: Vector2i) -> Dictionary:
 	(map["trees"] as Array).append_array(
 		TreeFeatures.plan(_grid, _surface, _seed, rect, _parcels, _look, tree_features, false)
 	)
+	if TownGreenMap.active != null:
+		# No tree on the sidewalks, paths and bays of a town (TASK-274b).
+		map["trees"] = (map["trees"] as Array).filter(
+			func(tree: Dictionary) -> bool:
+				var at: Vector3 = tree["position"]
+				return not TownGreenMap.paved(at.x, at.z)
+		)
 	return map
 
 

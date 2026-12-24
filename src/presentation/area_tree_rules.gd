@@ -78,6 +78,9 @@ var masks: VegetationMasks
 ## trees, w the autumn share.
 var shares := Vector4.ZERO
 
+## The town ground (TASK-274c; null: none): its cells belong to TownTreeRules.
+var green: TownGreenMap
+
 var _lattice := Callable()
 var _seed := 0
 var _parcels: ParcelMap
@@ -175,7 +178,7 @@ func parcel_blocks(p: Vector2) -> bool:
 ## The kind of tree a cell holds by the map (before the building, parcel and shore tests), and
 ## whether its point is forest.
 func kind_at(cell: Vector2i, p: Vector2) -> Kind:
-	if not masks.area.has_point(p) or masks.texel_byte(p.x, p.y) == KEEP_OFF:
+	if not masks.area.has_point(p) or masks.texel_byte(p.x, p.y) == KEEP_OFF or _on_town_ground(p):
 		return Kind.NONE
 	var h := VegetationHash.cell_hash(_seed, cell, VALUE_SALT)
 	var forest := is_forest(p)
@@ -195,6 +198,12 @@ func kind_at(cell: Vector2i, p: Vector2) -> Kind:
 		and _beyond_is_stand(p - Vector2(0.0, r))
 	)
 	return Kind.NONE if inside else Kind.YOUNG
+
+
+## Whether the towns' own trees decide at `p` (TownTreeRules) or a sidewalk is there.
+func _on_town_ground(p: Vector2) -> bool:
+	var at := green.cell_of(p) if green != null else -1
+	return at >= 0 and (green.takes(at) or green.keep(at) >= TownGreenRules.Keep.PAVED)
 
 
 ## The edge test's neighbour point: forest, or keep-off (a road or river ribbon cut through the
