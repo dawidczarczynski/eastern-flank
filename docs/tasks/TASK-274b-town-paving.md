@@ -16,6 +16,7 @@ Town streets have sidewalks with kerbs in the surfaces Polish and Lithuanian tow
 
 - 2026-12-15 / 16: sidewalks come from rules, not from the OSM footway net; several surfaces (setts, slabs, pavers, asphalt).
 - 2026-12-24: this task stops drawing OSM foot ways in towns (TASK-270 keeps service roads and bridges).
+- 2026-12-24: foot ways inside parks stay, paved ones too.
 - 2026-12-24: the kerb is painted in the road shader (concrete edge, shadow, normal), no real step.
 - 2026-12-24: cycle paths only from OSM, red asphalt or pavers. No parked cars, only markings and bays along streets.
 - 2026-12-24: a large village gets a sidewalk on one side, about 1.5 m, along its main road; a small village none. This is the one exception to "no paving in villages".
@@ -44,12 +45,13 @@ Town streets have sidewalks with kerbs in the surfaces Polish and Lithuanian tow
 - **Technique**: extra lanes and strips in the existing per-chunk road mesh, painted by the shader; no new node, material or draw call. Geometry along unique roads needs mesh building, so it stays on the road workers.
 - New CC0 texture only for pavers; setts and slabs come from TASK-274e.
 
-**What still shows of the class 6 ways**: in zones 1–6 only cycle paths are drawn as ribbons, and unpaved footpaths show as the trodden ground of TASK-274a; paved footways are gone, also in parks. In zone 8 a foot way within 8 m of the new sidewalk is dropped. Everywhere else class 6 is drawn as today.
+**What still shows of the class 6 ways**: in zones 1–6 only cycle paths and the paved foot ways inside park / garden polygons (TASK-274a) are drawn as ribbons, and unpaved footpaths show as the trodden ground of TASK-274a; paved footways outside parks are gone. A park path keeps its OSM course and `surface` (no tag: pavers **[ASSUMPTION]**), 2 m wide, without a kerb. In zone 8 a foot way within 8 m of the new sidewalk is dropped. Everywhere else class 6 is drawn as today.
 
 ## Acceptance criteria (testable)
 
 - [ ] A fixture street per zone and class gives exactly the widths, sides and surfaces of the table; changing the `.tres` changes the result.
 - [ ] A class 6 run crossing a town border is cut at the zone cell edge: none inside, unchanged outside; a cycle path (id list of TASK-274a) runs through.
+- [ ] A paved foot way crossing a park polygon in a town is drawn inside the polygon and cut at its edge; plants keep off it.
 - [ ] `RoadGeometry`, hex road links, movement costs and the plant keep-off along foot ways are unchanged; plants also keep off the new sidewalks and bays.
 - [ ] No sidewalk, bay or parking row overlaps a footprint, water, a railway bed or another carriageway (fixture and one Suwałki town chunk).
 - [ ] Zone 8: one side only, never changing between junctions; zone 7: none.
@@ -76,11 +78,11 @@ Each task has its own gate against the last recorded run. Rough estimates in ms,
 | `village` | 11.47 | ~12.4 | 14.0 |
 | `stress` | 15.57 | ~16.0 | 16.6 (0.2 ms per task) |
 
-If `stress` passes 16.3 ms or `town` / `village` 14 ms before the series is done, stop and ask the human: optimise first, or cut small plants and far ranges.
+Over budget (human, 2026-12-24): the series does not stop for performance. Optimise within the task first (at most two attempts); if a gate still fails, record the numbers in Implementation notes, add a separate optimisation task to the backlog (view, ms over, suspected cause) and go on with the next task. This applies to 274e, b, c, d and f.
 
 ## Playtest (for the human)
 
-1. `contact_battle`, Suwałki town: sidewalks on both sides of the streets, setts in the centre, slabs at estates, pavers at houses; the thin earth footpaths are gone.
+1. `contact_battle`, Suwałki town: sidewalks on both sides of the streets, setts in the centre, slabs at estates, pavers at houses; the thin earth footpaths are gone, but parks keep their paths.
 2. Zoom in on a junction: rounded corners, a visible kerb, lowered at the zebra crossing.
 3. Find a red cycle path, a marked parking lot and bays along an estate street.
 4. `suwalki_battle`: a small village has no sidewalk; a large village (if one is in view) has one side only. Forest and field paths look as before.
