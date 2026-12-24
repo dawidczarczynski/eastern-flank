@@ -46,3 +46,6 @@ docs/design/units/units/*/reference.glb
 
 # Green-tree stamp (tools/check.sh)
 .check-stamp
+
+# scons database of the native library (tools/build_native.sh)
+native/.sconsign.dblite

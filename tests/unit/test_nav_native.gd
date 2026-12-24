@@ -1,0 +1,68 @@
+extends TestCase
+## The native reachable-area search (TASK-298, native/src/native_nav.cpp) returns exactly what the
+## GDScript search returns: cells in the same order, costs, search tree and outline.
+
+const Fixtures := preload("res://tests/fixtures.gd")
+
+
+func after_each() -> void:
+	NavGrid.use_native = true
+
+
+## Compares both searches of `nav`; the number of reached cells.
+func _compare(nav: NavGrid, start: int, budget: int, obstacles: PackedVector3Array) -> int:
+	var native: Dictionary = nav._native.call(&"search_area", start, budget, obstacles)
+	var script := nav._search_area(start, budget, obstacles)
+	for key: String in ["cells", "costs", "rect", "dist", "parent"]:
+		assert_true(native[key] == script[key], "%s of cell %d, budget %d" % [key, start, budget])
+	var loops: Array[PackedVector2Array] = []
+	loops.assign(native["boundary"])
+	assert_true(loops == script["boundary"], "outline of cell %d, budget %d" % [start, budget])
+	return (script["cells"] as PackedInt32Array).size()
+
+
+func test_the_library_is_loaded() -> void:
+	# On a platform without a built library the game runs on the GDScript search.
+	assert_true(NavGrid.has_native(), "run tools/build_native.sh, then godot --import")
+
+
+func test_random_queries_agree_on_random_maps() -> void:
+	if not NavGrid.has_native():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 298
+	var reached := 0
+	for map_seed in 4:
+		var map := TacticalMap.from_grid(Fixtures.mixed_map(map_seed + 1, 6, 5))
+		var nav := NavGrid.build(map)
+		for k in 6:
+			var start := rng.randi_range(0, nav.cell_count() - 1)
+			while not nav.is_open(start):
+				start = rng.randi_range(0, nav.cell_count() - 1)
+			var obstacles := PackedVector3Array()
+			var centre := nav.cell_centre(start)
+			for i in k * 2:
+				var at := centre + Vector2(rng.randf_range(-150, 150), rng.randf_range(-150, 150))
+				obstacles.append(Vector3(at.x, at.y, rng.randf_range(3.0, 40.0)))
+			reached += _compare(nav, start, rng.randi_range(0, 60000), obstacles)
+	assert_true(reached > 2000, "%d cells" % reached)
+
+
+func test_both_searches_give_the_same_area_and_path() -> void:
+	var map := TacticalMap.from_grid(Fixtures.mixed_map(3, 6, 5))
+	var from := Vector2.ZERO
+	var areas: Array[NavArea] = []
+	var paths: Array[Dictionary] = []
+	for native: bool in [true, false]:
+		NavGrid.use_native = native
+		var nav := NavGrid.build(map)
+		var start := 0
+		while not nav.is_open(start):
+			start += 1
+		from = nav.cell_centre(start)
+		var area := nav.reachable_area(from, 50000)
+		areas.append(area)
+		paths.append(nav.find_path(from, nav.cell_centre(area.cells[-1]), 50000))
+	assert_eq(areas[0].cells, areas[1].cells)
+	assert_eq(areas[0].boundary, areas[1].boundary)
+	assert_eq(paths[0], paths[1])

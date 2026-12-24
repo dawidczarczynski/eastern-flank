@@ -1,6 +1,6 @@
 # TASK-298: Continuous tactical space: navigation search speed (path < 5 ms, reachable area < 20 ms)
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: core
 - **Depends on**: TASK-206
 - **Sections**: ADR 0029 (decisions 3, 5); TASK-206 Implementation notes (measurements)
