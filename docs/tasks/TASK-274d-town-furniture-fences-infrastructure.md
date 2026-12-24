@@ -1,51 +1,78 @@
-# TASK-274d: Towns (4/4) – street furniture, urban fences and town infrastructure
+# TASK-274d: Real-scale look: Towns (5/6): street furniture
 
-- **Status**: idea
-- **Layers**: tooling (importer / bake), presentation (GPU-placed furniture like ADR 0042, a few meshes), data (`.tres` rules)
-- **Depends on**: TASK-274a (soft: TASK-274b, TASK-218a, TASK-273)
-- **Sections**: ADR 0042 (GPU road furniture); docs/GPU_SCATTER_PATTERNS.md; ADR 0039; Implementation notes of TASK-218a
-- **Model**: opus
+- **Status**: blocked
+- **Layers**: presentation (`RoadFurniturePlanner`, `RoadFurnitureItems`, `RoadFurnitureMeshes`, `road_furniture.gdshader`), data (`data/visuals/road_furniture_rules.tres`)
+- **Depends on**: TASK-274b (sidewalk positions) (soft: TASK-274c, TASK-273)
+- **Sections**: ADR 0042; docs/GPU_SCATTER_PATTERNS.md §2, §8, §9; ADR 0039; ADR of TASK-274a; Implementation notes of TASK-218a
+- **Model**: sonnet
 - **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal
 
-Towns get the small things that make them recognisable – lamps, benches, bus shelters, carpet-beating frames, bin shelters – the fences towns really have, and visible infrastructure like overground heating pipes and transformer towers.
+Streets and estates get the small things that make them recognisable: lamps, benches, bins, bus shelters, carpet-beating frames and bin shelters.
 
-## Context
+## Decisions (human, 2026-12-24)
 
-- Human, 2026-12-16 asked the agent to add characteristic town features to the list; this task holds the furniture / fence / infrastructure part.
-- Road furniture by road class from rules already exists on the GPU (TASK-218a, ADR 0042) – the precedent for placement.
-- TASK-198's village fences were reverted; town fences follow the zone (TASK-274a), not plots.
-- Siblings: TASK-274a, TASK-274b, TASK-274c.
+- Fences, walls, heating pipes, transformers and power lines moved to TASK-274f. (The filename still names them, because other files link to it.)
+- Everything comes from rules by zone and street. No OSM points are used.
+- Villages get one bus shelter at their main road, nothing else from this task.
+- Look only.
 
-## Decisions so far
+## Defaults **[ASSUMPTION]** (rows and numbers in the rules file)
 
-Agent's list of 2026-12-16, accepted as the starting point:
-- Furniture: street lamps, benches, bins, bus shelters, bike racks, bollards, railings at crossings; at blocks carpet-beating frames ("trzepak") and bin shelters; recycling containers; advertising columns.
-- Urban fences by zone: blocks mostly unfenced; schools / kindergartens metal panel fences; tenement yards with walls and passage gates; houses clinker-brick low wall with panels or panel fences; industry the precast concrete-panel fence.
-- Infrastructure: overground district-heating pipes on supports, brick transformer towers, power poles with lines at the outskirts, heating-plant chimney.
+| Item | Where | Rule | Drawn to |
+|---|---|---|---|
+| Street lamp | as today (TASK-218a) | with a sidewalk: 0.5 m behind the kerb, every 40 m; modern pole, in zone 1 a lantern | 250 m |
+| Bench with bin | zones 1–3, parks, squares | every 60 m along sidewalks ≥ 2 m, at the outer edge | 150 m |
+| Single bin | zones 1–3 | every 80 m, not within 10 m of a bench | 150 m |
+| Bus shelter | class 2–3 streets, zones 2–5 | every 500 m, both sides, ≥ 25 m from a junction | 400 m |
+| Bus shelter, village | zones 7–8 | one per settlement, on the class 2–4 road point nearest its centre; none if that is > 300 m away | 400 m |
+| Bollards | zone 1 | every 2 m along 30 % of the sidewalk stretches (hash) | 150 m |
+| Advertising column | zones 1–2 | at 20 % of junctions | 250 m |
+| Bike rack | zones 1–3 | at 20 % of the bus shelters | 150 m |
+| Railing | zebra crossings on class 2 | 6 m on both sides of the crossing | 150 m |
+| Carpet-beating frame ("trzepak") | zone 3 | one per block building ≥ 400 m², 10–20 m behind it, on lawn | 250 m |
+| Bin shelter with recycling bins | zone 3 | one per 3 block buildings, ≤ 40 m away, beside a street or parking area | 250 m |
 
-## Open questions (for /refine-task)
-
-1. Which items are GPU-placed along streets / in zones and which are hand-placed meshes from OSM points (`highway=street_lamp`, `amenity=bench|waste_basket`, `highway=bus_stop`, `power=pole|line|tower`)?
-2. Heating pipes: OSM `man_made=pipeline` + `substance=hot_water` coverage in Suwałki, or rules?
-3. Fence placement without plots: along zone / landuse borders (school grounds `amenity=school`, industrial `landuse=industrial`) – rules?
-4. LOD: which items only near the camera; frame budget.
-5. Any rule effect (fences as obstacles for vehicles)? GDD change needed?
+- **Technique**: the existing path of ADR 0042: the CPU plans stretches per chunk, the GPU derives the items. Items at buildings are stretches of one item. "One per village" sites are found once per map from the settlement rows of TASK-274a, like the junction sites.
+- Bench, bin, bollard, rack and railing share one node per chunk, so few draws are added.
+- Meshes are simple boxes and tubes ≤ 300 triangles, as the present furniture; a CC0 / CC-BY model is used where one fits that size. Bus shelter glass is opaque grey, no transparency. No lights are switched on.
 
 ## Acceptance criteria (testable)
 
-To be written in /refine-task.
+- [ ] Each row above gives the stated spacing, side and zones on a fixture street; changing the `.tres` changes the plan.
+- [ ] Along streets without a sidewalk, and on maps without town data, the existing furniture is identical to before.
+- [ ] Lamps are moved, not doubled: the count per kilometre stays within ±5 %.
+- [ ] No item stands on a carriageway, cycle path, bay, footprint, railway bed or water, or within 1 m of another item of this layer or a street tree (TASK-274c).
+- [ ] At least 1.2 m of every sidewalk stays free beside an item.
+- [ ] A village with a class 2–4 road near its centre has exactly one bus shelter; two villages have two; the result does not depend on the chunk order.
+- [ ] Every block building ≥ 400 m² in zone 3 has at most one carpet-beating frame, on class 5 or 6 ground, on the side away from the street.
+- [ ] GDScript reference and shader give the same items (existing twin test extended to the new kinds); two runs are identical; no `GameState.rng`.
+- [ ] The chunk plan stays ≤ 20 ms on a worker for the densest Suwałki town chunk.
+- [ ] LOW draws bus shelters, lamps and bin shelters only.
+- [ ] New assets, if any, are credited in `credits.json`.
+- [ ] Load: "scene built" grows by ≤ 0.2 s for `contact_battle` and `suwalki_battle` on the target GPU.
+- [ ] Layer budget: ≤ 0.5 ms avg and ≤ 10 % draws at `town` and `village`, ≤ 0.2 ms at `stress` (series table in TASK-274b); all views hold 60 FPS.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
+- [ ] Before / after images (`tools/side_by_side.sh`): the old town, an estate, a village bus stop; `tools/readme_screenshot.sh` re-run and checked.
+
+## Playtest (for the human)
+
+1. `contact_battle`, Suwałki centre at close zoom: lanterns, benches with bins, bollards; nothing blocks the sidewalk.
+2. A block estate: a carpet-beating frame behind each block, bin shelters by the street.
+3. A main street: bus shelters facing the road.
+4. `suwalki_battle`: a village has one bus shelter at its main road.
+5. Zoom out slowly: small things disappear without a visible jump.
 
 ## Player manual
 
-None, unless fences become obstacles.
+None (look only).
 
 ## Out of scope
 
-- Village plot fences (withdrawn TASK-198); building signs (TASK-273).
+- Fences, walls, pipes, transformers, power lines (TASK-274f); building signs (TASK-273); night lighting; parked cars.
 
 ## Implementation notes
 
-_Idea only._
+_Filled in by the agent when done._

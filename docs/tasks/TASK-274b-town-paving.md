@@ -1,66 +1,99 @@
-# TASK-274b: Towns (2/4) – paving: sidewalks of several kinds, kerbs, cycle paths, parking lots, squares and pedestrian areas
+# TASK-274b: Real-scale look: Towns (3/6): sidewalks with kerbs, cycle paths, parking markings, square edges
 
-- **Status**: idea
-- **Layers**: tooling (importer / bake), presentation (`RoadRibbons`, `road.gdshader`, ground classes of TASK-274a), data (`data/visuals/*.tres` rules)
-- **Depends on**: TASK-274a (soft: TASK-270, TASK-218a, TASK-202)
-- **Sections**: ARCHITECTURE "Terrain rendering"; Implementation notes of TASK-202, TASK-218a, TASK-266
+- **Status**: blocked
+- **Layers**: presentation (`RoadRibbons`, `RoadPatchMesh`, `road.gdshader`), data (`data/visuals/town_paving.tres`)
+- **Depends on**: TASK-274e (soft: TASK-270, TASK-273)
+- **Sections**: ARCHITECTURE "Terrain rendering" (only the bullet Roads and rivers); ADR of TASK-274a; ADR 0039; Implementation notes of TASK-202, TASK-275b
 - **Model**: opus
 - **Topic**: Real-scale look
 - **Tags**: battle-look
 
 ## Goal
 
-Town streets have sidewalks with kerbs, cycle paths, parking bays and lots, and paved squares, in the surfaces real Polish / Lithuanian towns use, so built-up areas no longer look like roads through mud.
+Town streets have sidewalks with kerbs in the surfaces Polish and Lithuanian towns use, red cycle paths and marked parking, instead of thin earth footpaths beside the road.
 
-## Context
+## Decisions (human)
 
-- Human, 2026-12-16: "sidewalks of different types – paving blocks, concrete slabs, asphalt. Cycle paths."
-- TASK-271 (rule-based sidewalks, idea of 2026-12-15) is merged into this task (human, 2026-12-16); its decisions are kept below.
-- OSM footways are class 6 (path / footway / cycleway, TASK-202) and draw as thin earth paths – half of the road geometry in the Vilnius cut (1 426 of 2 694 km). TASK-270 stops drawing footway / service ribbons in built-up areas; the rule sidewalks replace them.
-- Siblings: TASK-274a (zones), TASK-274c, TASK-274d.
+- 2026-12-15 / 16: sidewalks come from rules, not from the OSM footway net; several surfaces (setts, slabs, pavers, asphalt).
+- 2026-12-24: this task stops drawing OSM foot ways in towns (TASK-270 keeps service roads and bridges).
+- 2026-12-24: the kerb is painted in the road shader (concrete edge, shadow, normal), no real step.
+- 2026-12-24: cycle paths only from OSM, red asphalt or pavers. No parked cars, only markings and bays along streets.
+- 2026-12-24: a large village gets a sidewalk on one side, about 1.5 m, along its main road; a small village none. This is the one exception to "no paving in villages".
 
-## Decisions so far
+## Defaults **[ASSUMPTION]** (all in `town_paving.tres`)
 
-From TASK-271 (agent's proposal, recorded by the human 2026-12-15; /refine-task confirms the numbers):
-- Sidewalks from rules, not from the OSM footway net. Classes 2–4 (primary, secondary / tertiary, residential) through built-up areas; not on rural roads, motorways / trunk or service roads.
-- Width and sides by road class and settlement size: town both sides, residential ~2 m, primary ~3 m; large village one side ~1.5 m; small village none.
-- Kerb ~12 cm with a concrete edge; optional green strip between carriageway and sidewalk on wide town streets.
-- Drawing: extra cross-section lanes of the existing road ribbon (same mesh and material, no new draw call); the shader paints kerb and paving by the across distance. Sidewalks break at junctions; zebra crossings come from TASK-218a.
+| Zone (TASK-274a) | Class 2 | Class 3 | Class 4 | Surface |
+|---|---|---|---|---|
+| 1 old town | 3 m, both sides | 2.5 m, both | 2 m, both | setts, granite kerb |
+| 2 inner city | 3 m, both | 2.5 m, both | 2 m, both | slabs |
+| 3 block estate | 3 m, both | 2.5 m, both | 2 m, both | slabs, worn |
+| 4 detached houses | 2.5 m, both | 2 m, both | 1.5 m, both | grey pavers |
+| 5 outskirts | 1.5 m, both | 1.5 m, both | – | asphalt |
+| 6 wasteland, 7 village | – | – | – | – |
+| 8 large village | 1.5 m, one side | 1.5 m, one side | – | grey pavers |
 
-Added 2026-12-16:
-- Surface kinds by zone (TASK-274a): concrete slabs 50×50 (socialist-era estates, cracked), concrete pavers grey / graphite (new), granite setts (old town, market square), asphalt (outskirts). Kerbs concrete or granite, lowered at driveways.
-- Cycle paths: red asphalt or red pavers, separated from the carriageway by a green strip; OSM `cycleway` where present.
-- Parking: estate lots between blocks (asphalt or grass-grid slabs, `amenity=parking`), big lots at supermarkets with markings and lamps, parking bays along streets; garage rows (`building=garages`, `landuse=garages`).
-- Squares and pedestrian areas from `place=square`, `highway=pedestrian` areas, with OSM `surface` where tagged.
-- ~~Baked at import (TASK-272a principle).~~ Mesh bake withdrawn 2026-12-17 (ADR 0044): semantic data from the importer, geometry built cheaply at runtime.
+- Classes 1, 5 and 6 never get a sidewalk. "Main road" of a village = its class 2–3 roads.
+- **One side** = the side with more buildings within 30 m, judged per stretch between two junctions, ties to the right; so the side changes only at a junction.
+- **Green strip** of 2 m between kerb and sidewalk: classes 2–3 in zones 3–5, where the next footprint is ≥ 8 m from the carriageway.
+- **Street bays**: 40 % of the class 4 stretches in zones 2–3 (hash) get parallel bays (2.5 × 6 m) between carriageway and sidewalk, where the room allows it.
+- **Room**: a sidewalk narrows to 1.2 m before a footprint and stops where even that does not fit. Width changes run over 4 m.
+- **Junctions**: sidewalks of neighbouring arms join in a 3 m rounded corner; an arm without one ends square. The kerb is painted lowered at zebra crossings (TASK-218a) and where a class 5 road joins.
+- **Bridges and raised roads**: no sidewalk on the deck; it ends square before it.
+- **Parking areas** (TASK-274a polygons ≥ 300 m²): rows of 2.5 × 5 m bays along the long axis with 6 m lanes. Squares and parking areas get a 0.3 m kerb line along the outline.
+- **Cycle path**: 2 m, red asphalt in zones 3–6, red pavers elsewhere; also in villages and open country.
+- **Technique**: extra lanes and strips in the existing per-chunk road mesh, painted by the shader; no new node, material or draw call. Geometry along unique roads needs mesh building, so it stays on the road workers.
+- New CC0 texture only for pavers; setts and slabs come from TASK-274e.
 
-## Open questions (for /refine-task)
-
-1. Built-up test and where a sidewalk starts / ends along a street entering a town (shared with TASK-270 / TASK-274a zones).
-2. Exact widths per class and zone; green strip rule (from which street width, trees on it – TASK-274c?).
-3. Which side for one-sided sidewalks (more buildings, settlement centre, hash).
-4. Kerb as real geometry (12 cm step) or painted (normal / AO); cost against the drape.
-5. Paving textures from open assets (ADR 0039): which sources, and the rule kind → zone.
-6. Cycle paths: only OSM `cycleway` (and `cycleway=*` on roads) or also rule-derived along main streets?
-7. Parking lots: drawn markings, parked cars as props (conflict with units?), lamps from TASK-274d.
-8. Junction shape: follow the TASK-202 junction patches with a rounded corner, or stop square.
-9. Bridges in towns: sidewalk on the deck?
-10. OSM `sidewalk=both|left|right|no` overrides (optional; the human prefers rules).
-11. Frame and load / bake budget: extra vertices per section, `suwalki_town` views.
-12. Does infantry movement or cover care about sidewalks / parking? (Probably not; GDD change needed?)
+**What still shows of the class 6 ways**: in zones 1–6 only cycle paths are drawn as ribbons, and unpaved footpaths show as the trodden ground of TASK-274a; paved footways are gone, also in parks. In zone 8 a foot way within 8 m of the new sidewalk is dropped. Everywhere else class 6 is drawn as today.
 
 ## Acceptance criteria (testable)
 
-To be written in /refine-task.
+- [ ] A fixture street per zone and class gives exactly the widths, sides and surfaces of the table; changing the `.tres` changes the result.
+- [ ] A class 6 run crossing a town border is cut at the zone cell edge: none inside, unchanged outside; a cycle path (id list of TASK-274a) runs through.
+- [ ] `RoadGeometry`, hex road links, movement costs and the plant keep-off along foot ways are unchanged; plants also keep off the new sidewalks and bays.
+- [ ] No sidewalk, bay or parking row overlaps a footprint, water, a railway bed or another carriageway (fixture and one Suwałki town chunk).
+- [ ] Zone 8: one side only, never changing between junctions; zone 7: none.
+- [ ] Corners: two arms with sidewalks leave no gap wider than 0.1 m; an arm without one ends square.
+- [ ] A raised or bridge run has no sidewalk.
+- [ ] A 60 × 40 m parking polygon gives bays of 2.5 × 5 m, all inside the polygon, with lanes ≥ 6 m; one under 300 m² gives none.
+- [ ] Chunk plans add up to the whole-cut plan (as TASK-275b) and are identical on two runs; no `GameState.rng`.
+- [ ] Maps without town data give byte-identical road arrays.
+- [ ] Kerb and bay lines fade out before they fall under a pixel; no shimmer at far zoom (screenshots).
+- [ ] Load: "scene built" grows by ≤ 0.5 s for `contact_battle` and ≤ 0.2 s for `suwalki_battle` on the target GPU.
+- [ ] Layer budget: ≤ 0.5 ms avg and ≤ 10 % draws at `town` and `village`, ≤ 0.2 ms at `stress`; all views hold 60 FPS.
+- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
+- [ ] Before / after images (`tools/side_by_side.sh`): `town`, a street close-up, a parking lot, a large village; `tools/readme_screenshot.sh` re-run and checked.
+
+Order of work: foot ways and sidewalks, then corners and kerbs, then cycle paths, then parking and squares; tests green after each.
+
+## Frame budget of the series (274e, b, c, d, f)
+
+Each task has its own gate against the last recorded run. Rough estimates in ms, not measured:
+
+| View | 2026-12-23 | Expected after the series | If every task uses its full budget |
+|---|---|---|---|
+| `town` | 9.72 | ~11.5 | 12.2 |
+| `village` | 11.47 | ~12.4 | 14.0 |
+| `stress` | 15.57 | ~16.0 | 16.6 (0.2 ms per task) |
+
+If `stress` passes 16.3 ms or `town` / `village` 14 ms before the series is done, stop and ask the human: optimise first, or cut small plants and far ranges.
+
+## Playtest (for the human)
+
+1. `contact_battle`, Suwałki town: sidewalks on both sides of the streets, setts in the centre, slabs at estates, pavers at houses; the thin earth footpaths are gone.
+2. Zoom in on a junction: rounded corners, a visible kerb, lowered at the zebra crossing.
+3. Find a red cycle path, a marked parking lot and bays along an estate street.
+4. `suwalki_battle`: a small village has no sidewalk; a large village (if one is in view) has one side only. Forest and field paths look as before.
 
 ## Player manual
 
-Probably a line in "Roads and rivers": town streets have sidewalks and cycle paths.
+"Maps from real terrain": one line – town streets are drawn with sidewalks, cycle paths and parking; they have no effect on movement or cover.
 
 ## Out of scope
 
-- Dropping OSM footway / service ribbons (TASK-270); ribbon build time (TASK-266).
+- Service road ribbons and bridges (TASK-270); parked cars; `cycleway=*` and `sidewalk=*` tags on roads.
+- Trees on the green strip (TASK-274c); lamps and bollards (TASK-274d).
 
 ## Implementation notes
 
-_Idea only._
+_Filled in by the agent when done._

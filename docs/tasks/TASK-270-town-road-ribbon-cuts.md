@@ -1,4 +1,4 @@
-# TASK-270: Town road cuts – no ribbons for footways and service roads in built-up areas, bridges only from data
+# TASK-270: Town road cuts – no ribbons for service roads in built-up areas, bridges only from data
 
 - **Status**: idea
 - **Layers**: presentation (`RoadRibbons`, `RoadJunctions`, `WaterBridges`, `FeatureRibbonPlanner`), maybe the importer
@@ -36,6 +36,7 @@ TASK-266 keeps the structural work: per-chunk ribbons, coarser steps far away, d
 - 2026-12-15: separate task from TASK-266, placed before it.
 - 2026-12-15: the road data stays in the map. Only drawing changes, so movement along roads (TASK-133) is unaffected.
 - 2026-12-15: accuracy may be traded for load time (memory: OSM fidelity compromises).
+- 2026-12-24 (human): dropping the footway ribbons (class 6) in towns moved to TASK-274b. This task keeps service roads (class 5) and bridges; "built-up" can use the zones of TASK-274a.
 
 ## Open questions (for /refine-task)
 
@@ -55,11 +56,11 @@ To be written in /refine-task.
 
 ## Player manual
 
-Probably a line in "Roads and rivers": in towns, footpaths and service roads are no longer drawn as separate paths.
+Probably a line in "Roads and rivers": in towns, service roads are no longer drawn as separate roads.
 
 ## Out of scope
 
-- Rule-based sidewalks (TASK-274b).
+- Rule-based sidewalks and the footway ribbons in towns (TASK-274b).
 - Per-chunk ribbons, shader drape, baking at import (TASK-266).
 - Movement rules on roads (TASK-133).
 
