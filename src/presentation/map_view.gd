@@ -795,6 +795,9 @@ func build(grid: HexGrid) -> void:
 			_vegetation.town_places = _town_green.places
 		LoadTimeline.done("town_streets")
 		_vegetation.finish_lines(_lattice)
+	LoadTimeline.stage("town_furniture")
+	_add_town_furniture()
+	LoadTimeline.done("town_furniture")
 	# The water field, stamped on the pool beside the grass, is joined last: nothing drew or baked the
 	# ground or the lakes before (TASK-303). Started here where the build made no forest.
 	LoadTimeline.stage("set_water")
@@ -1237,6 +1240,23 @@ func _build_road_furniture() -> void:
 		_build_junction_props(field.rules, area)
 	else:
 		field.free()
+
+
+## The street furniture of the towns (TASK-274d) for the road furniture layer: after the street
+## trees are planned, before any chunk. TOWN_FURNITURE_OFF=1: none (before / after shots, perf).
+func _add_town_furniture() -> void:
+	if _furniture == null or _road_ribbons == null or _road_ribbons.paving == null:
+		return
+	if OS.get_environment("TOWN_FURNITURE_OFF") == "1":
+		return
+	var buildings := _grid.buildings() if _buildings != null else null
+	var made := TownFurniture.make(_road_ribbons.paving, _road_ribbons.planner(), buildings)
+	if made == null:
+		return
+	if _foliage != null and _town_green != null:
+		made.avoid_sources(_vegetation.tree_lines, _town_green.places)
+	_furniture.small_things = quality.get("town_furniture_small", true)
+	_furniture.set_town(made)
 
 
 ## Roundabouts and traffic lights (TASK-218b), a chunk layer next to the furniture.

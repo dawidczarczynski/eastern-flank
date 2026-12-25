@@ -1094,6 +1094,11 @@ func road_legs(box: Rect2) -> Array:
 	return out
 
 
+## How many arms of roads of class 1-5 meet at `p` (a vertex of a course).
+func arms_at(p: Vector2) -> int:
+	return _road_arms.get(RoadCurves.key(p), 0)
+
+
 ## The runs near `box` (metres), ascending.
 func runs_near(box: Rect2) -> PackedInt32Array:
 	return _runs_in.call(box)

@@ -1,7 +1,7 @@
 extends TestCase
 ## Road furniture by road class (TASK-218a): the rule table, and the stretches the planner makes for
 ## the fixtures of the task's acceptance criteria (one straight expressway, a village road, ...).
-## The GPU draws what the planner says; tests/unit/test_road_furniture_gpu.gd covers the shader's
+## The GPU draws what the planner says; tests/unit/test_road_furniture_field.gd covers the shader's
 ## twin of RoadFurnitureItems.
 
 var _rules: RoadFurnitureRules
@@ -65,7 +65,7 @@ func _expressway() -> Array[Dictionary]:
 func test_rules_resource_has_every_kind_and_keeps_offsets_outside_the_verge() -> void:
 	assert_true(_rules != null)
 	assert_eq(_rules.problem(RoadStyles.load_default()), "")
-	for kind in RoadFurnitureRules.KIND_COUNT:
+	for kind in RoadFurnitureRules.ROW_KINDS:
 		var any := false
 		for row in _rules.rows:
 			any = any or row.kind == kind

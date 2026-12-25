@@ -38,7 +38,7 @@ static func pack(
 		if slice["kind"] != kind:
 			continue
 		var line := _dense(slice["verts"], rules.vertex_step_m, mpu, ground)
-		if earthworks != null:
+		if earthworks != null and not slice.get("free", false):
 			for k in line.size():
 				var height := earthworks.height_at(
 					slice["run"], line[k].z, slice["side"], slice["offset_m"]

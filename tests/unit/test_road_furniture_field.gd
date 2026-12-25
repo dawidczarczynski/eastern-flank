@@ -154,3 +154,25 @@ func test_chunk_layer_builds_nodes_and_reports_counts_in_the_manager_stats() -> 
 	layer.free_chunk.call(Vector2i(0, 0))
 	assert_eq(field.get_child_count(), RoadFurnitureRules.KIND_COUNT, "only the warm-ups stay")
 	field.free()
+
+
+func test_every_street_set_and_yard_variant_reaches_its_shape() -> void:
+	# road_furniture.gdshader keeps the vertices whose UV.x is the stretch's param (texel 2).
+	var rules := RoadFurnitureRules.load_default()
+	var code: String = RoadFurnitureField.SHADER.code
+	assert_true(code.contains("is_set && int(UV.x + 0.5) != int(h2.x)"), "the variant cut")
+	for item in TownFurniture.DRAWN.size():
+		var kind: int = TownFurniture.DRAWN[item][0]
+		if kind not in TownFurniture.SMALL_KINDS:
+			continue
+		var variant: int = TownFurniture.DRAWN[item][1]
+		var slice := TownFurniture.slice_of(
+			{"item": item, "position": Vector2(10, 20), "dir": Vector2.RIGHT, "lift": 0.0}
+		)
+		var packed := RoadFurnitureTexture.pack([slice], kind, rules, 1.0, Callable())
+		assert_eq(int(packed["data"][8]), variant, "param of item %d" % item)
+		var mesh := RoadFurnitureMeshes.mesh_of(kind, rules)
+		var drawn := 0
+		for uv: Vector2 in mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]:
+			drawn += 1 if int(uv.x + 0.5) == variant else 0
+		assert_true(drawn > 0, "item %d has no shape" % item)

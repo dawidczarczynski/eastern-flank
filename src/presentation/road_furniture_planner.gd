@@ -171,8 +171,9 @@ func seed_value() -> int:
 	return _seed
 
 
-## Slices of every road in `rect` (the items whose position lies in it).
-func plan_rect(rect: Rect2) -> Array[Dictionary]:
+## Slices of every road in `rect` (the items whose position lies in it); `kinds` (empty: all)
+## limits the rows.
+func plan_rect(rect: Rect2, kinds: Array = []) -> Array[Dictionary]:
 	var slices: Array[Dictionary] = []
 	var area := rect.grow(_reach)
 	var g := _Gather.new()
@@ -192,6 +193,8 @@ func plan_rect(rect: Rect2) -> Array[Dictionary]:
 	for id in g.ids:
 		var rows: Array = _by_class[_runs[id]["class"]]
 		for row_index: int in rows:
+			if not kinds.is_empty() and _rules.rows[row_index].kind not in kinds:
+				continue
 			_plan_row(slices, g, id, row_index, _rules.rows[row_index], rect, area)
 	return slices
 

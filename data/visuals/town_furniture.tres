@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="TownFurnitureRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/town_furniture_rules.gd" id="1_town"]
+
+[resource]
+script = ExtResource("1_town")
+walk_free_m = 1.2
+gap_m = 1.0
+margin_m = 16.0
+road_reach_m = 16.0
+lamp_behind_kerb_m = 0.5
+lamp_size_m = Vector2(0.2, 0.2)
+lantern_zones = PackedByteArray(1)
+lamp_shifts_m = PackedFloat32Array(0, 2, -2, 4, -4)
+bench_zones = PackedByteArray(1, 2, 3)
+bench_every_m = 60.0
+bench_walk_m = 2.0
+bench_size_m = Vector2(2.4, 0.6)
+square_tags = PackedStringArray("place=square")
+square_inset_m = 1.5
+path_bench_off_m = 0.3
+bin_zones = PackedByteArray(1, 2, 3)
+bin_every_m = 80.0
+bin_from_bench_m = 10.0
+bin_size_m = Vector2(0.5, 0.5)
+shelter_classes = PackedInt32Array(2, 3)
+shelter_zones = PackedByteArray(2, 3, 4, 5)
+shelter_every_m = 500.0
+shelter_junction_m = 25.0
+shelter_size_m = Vector2(3.4, 1.4)
+shelter_off_m = 1.5
+shelter_shifts_m = PackedFloat32Array(0, 15, -15, 30, -30)
+village_classes = PackedInt32Array(2, 3, 4)
+village_reach_m = 300.0
+village_shifts_m = PackedFloat32Array(0, 10, -10, 20, -20, 30, -30, 45, -45, 60)
+village_roads_tried = 4
+bollard_zones = PackedByteArray(1)
+bollard_every_m = 2.0
+bollard_share = 0.3
+bollard_stretch_m = 40.0
+bollard_off_kerb_m = 0.3
+bollard_junction_m = 6.0
+bollard_size_m = Vector2(0.14, 0.14)
+column_zones = PackedByteArray(1, 2)
+column_share = 0.2
+column_size_m = Vector2(1.3, 1.3)
+column_from_junction_m = 9.0
+column_far_factor = 1.6
+rack_zones = PackedByteArray(1, 2, 3)
+rack_share = 0.2
+rack_from_shelter_m = 4.0
+rack_size_m = Vector2(2.0, 0.6)
+railing_class = 2
+railing_size_m = Vector2(6, 0.1)
+railing_off_kerb_m = 0.3
+yard_zone = 3
+block_area_m2 = 400.0
+frame_ground = PackedByteArray(5, 6)
+frame_behind_m = Vector2(10, 20)
+frame_size_m = Vector2(3, 0.4)
+blocks_per_bin_shelter = 3
+bin_shelter_reach_m = 40.0
+bin_shelter_cell_m = 160.0
+bin_shelter_size_m = Vector2(4.4, 2.2)
+spot_every_m = 10.0
+bin_spots_tried = 16
+yard_street_m = 120.0
+frame_lateral_m = PackedFloat32Array(0, -7, 7, -14, 14)
+frame_depth_shares = PackedFloat32Array(0.5, 0.25, 0.75, 0.05, 0.95)
+yard_context_m = 45.0
+yard_reach_m = 150.0

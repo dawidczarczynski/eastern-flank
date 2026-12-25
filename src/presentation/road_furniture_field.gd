@@ -18,6 +18,7 @@ const SURFACE := {
 	RoadFurnitureRules.Kind.LIGHT: Vector2(0.5, 0.45),
 	RoadFurnitureRules.Kind.SIGN: Vector2(0.0, 0.35),
 	RoadFurnitureRules.Kind.ZEBRA: Vector2(0.0, 0.9),
+	RoadFurnitureRules.Kind.LANTERN: Vector2(0.4, 0.5),
 }
 const DEFAULT_SURFACE := Vector2(0.0, 0.8)
 const SHADER := preload("res://assets/shaders/road_furniture.gdshader")
@@ -34,6 +35,10 @@ const PITCHED: Array[int] = [
 var rules: RoadFurnitureRules
 ## The earth under the raised roads (TASK-301; null: none), set before `setup`.
 var earthworks: RoadEarthworks
+## Whether the town's small things are drawn (quality; LOW draws shelters and lamps only).
+var small_things := true
+## The town's furniture (TASK-274d; null: none), set once, whole (`set_town`).
+var town: TownFurniture
 
 var _planner: RoadFurniturePlanner
 var _mpu := 1.0
@@ -181,6 +186,10 @@ func _make_kinds() -> void:
 		m.set_shader_parameter(&"pitch", 1.0 if kind in PITCHED else 0.0)
 		m.set_shader_parameter(&"across_scaled", kind == RoadFurnitureRules.Kind.ZEBRA)
 		m.set_shader_parameter(&"is_sign", kind == RoadFurnitureRules.Kind.SIGN)
+		var is_set := (
+			kind == RoadFurnitureRules.Kind.STREET_SET or kind == RoadFurnitureRules.Kind.YARD
+		)
+		m.set_shader_parameter(&"is_set", is_set)
 		var surface: Vector2 = SURFACE.get(kind, DEFAULT_SURFACE)
 		m.set_shader_parameter(&"metallic_value", surface.x)
 		m.set_shader_parameter(&"roughness_value", surface.y)
@@ -191,13 +200,35 @@ func _make_kinds() -> void:
 ## Worker thread: the stretches of the chunk, packed per kind. Returns {} when the chunk has none.
 func plan_chunk(chunk: Vector2i) -> Variant:
 	var rect := Rect2(Vector2(chunk) * CHUNK_UNITS * _mpu, Vector2.ONE * CHUNK_UNITS * _mpu)
-	var slices := _planner.plan_rect(rect)
+	var made := town
+	var slices: Array[Dictionary]
+	if made == null:
+		slices = _planner.plan_rect(rect)
+	else:
+		slices = made.apply(_planner, rect)
+		if not small_things:
+			slices = slices.filter(
+				func(slice: Dictionary) -> bool:
+					return slice["kind"] not in TownFurniture.SMALL_KINDS
+			)
 	if slices.is_empty():
 		return {}
 	var packs := []
 	for kind in RoadFurnitureRules.KIND_COUNT:
 		packs.append(RoadFurnitureTexture.pack(slices, kind, rules, _mpu, _ground, earthworks))
 	return {"packs": packs, "counts": RoadFurniturePlanner.counts(slices)}
+
+
+## Adds the town's furniture to every chunk planned from now on. Main thread.
+func set_town(made: TownFurniture) -> void:
+	town = made
+
+
+## Every town item of `rect` (metres; TownFurniture.items_in), {} list without towns. Any thread.
+func items_in(rect: Rect2) -> Array[Dictionary]:
+	if town == null:
+		return []
+	return town.items_in(_planner, rect)
 
 
 func build_chunk(chunk: Vector2i, plan: Variant) -> void:
@@ -243,6 +274,7 @@ func clear() -> void:
 		remove_child(node)
 		node.queue_free()
 	_warm_ups.clear()
+	town = null
 	for chunk: Vector2i in _nodes.keys():
 		free_chunk(chunk)
 	_planner = null

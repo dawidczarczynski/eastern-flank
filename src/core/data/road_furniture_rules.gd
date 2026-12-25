@@ -6,7 +6,21 @@ extends Resource
 ## TASK-218b adds its rows (roundabouts, traffic lights, overpasses) to the same table. No number
 ## of the planner lives in code.
 
-enum Kind { GUARDRAIL, MEDIAN, SCREEN, SIGN, LIGHT, DELINEATOR, ZEBRA }
+enum Kind {
+	GUARDRAIL,
+	MEDIAN,
+	SCREEN,
+	SIGN,
+	LIGHT,
+	DELINEATOR,
+	ZEBRA,
+	## TASK-274d, the town furniture (TownFurniture): no rows here, data/visuals/town_furniture.tres.
+	LANTERN,
+	STREET_SET,
+	SHELTER,
+	BIN_SHELTER,
+	YARD,
+}
 
 ## Tile ids of the sign atlas (RoadSignAtlas draws them).
 enum SignType {
@@ -25,10 +39,23 @@ enum SignType {
 
 const DEFAULT_PATH := "res://data/visuals/road_furniture_rules.tres"
 
-const KIND_COUNT := 7
+const KIND_COUNT := 12
+## The kinds the rows of this table plan; the rest are the town's.
+const ROW_KINDS := 7
 ## Names of the kinds (stats keys, node names).
 const KIND_NAMES: Array[StringName] = [
-	&"guardrail", &"median", &"screen", &"sign", &"light", &"delineator", &"zebra"
+	&"guardrail",
+	&"median",
+	&"screen",
+	&"sign",
+	&"light",
+	&"delineator",
+	&"zebra",
+	&"lantern",
+	&"street_set",
+	&"bus_shelter",
+	&"bin_shelter",
+	&"yard",
 ]
 
 @export var rows: Array[RoadFurnitureRule] = []
@@ -136,7 +163,7 @@ func max_offset_m() -> float:
 ## "" when the table is usable, else what is wrong (every kind has a row, offsets lie outside the
 ## class's verge: `verge_m` is the verge of the class, RoadStyles).
 func problem(styles: RoadStyles) -> String:
-	for kind in KIND_COUNT:
+	for kind in ROW_KINDS:
 		var any := false
 		for row in rows:
 			any = any or row.kind == kind

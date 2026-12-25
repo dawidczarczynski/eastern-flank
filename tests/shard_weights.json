@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-1786,
-1786
+1481,
+1481
 ],
 "test_battle_menu.gd": [
 41,
@@ -144,8 +144,8 @@
 1034
 ],
 "test_battle_setup.gd": [
-2048,
-2048
+532,
+532
 ],
 "test_blind_fire.gd": [
 6,
@@ -280,8 +280,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-9512,
-1
+1168,
+1168
 ],
 "test_close_camera.gd": [
 17600,
@@ -384,8 +384,8 @@
 3712
 ],
 "test_crop_far_rules.gd": [
-2398,
-2398
+1095,
+1095
 ],
 "test_crop_look.gd": [
 1593,
@@ -400,8 +400,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-5384,
-5384
+12073,
+12073
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -476,8 +476,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-5594,
-5594
+3214,
+3214
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -588,8 +588,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-44,
-44
+42,
+42
 ],
 "test_heavy_move.gd": [
 1,
@@ -688,12 +688,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-1522,
-1522
+1854,
+1854
 ],
 "test_launcher_pose.gd": [
-36,
-36
+1154,
+1154
 ],
 "test_leaf_texture.gd": [
 106,
@@ -828,8 +828,8 @@
 0
 ],
 "test_mlrs_models.gd": [
-1591,
-1591
+3510,
+3510
 ],
 "test_model_merge.gd": [
 4473,
@@ -1336,8 +1336,8 @@
 2736
 ],
 "test_staff_map_air_defence.gd": [
-1409,
-1409
+1459,
+1459
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1683,6 +1683,10 @@
 45,
 45
 ],
+"test_town_furniture.gd": [
+4184,
+4184
+],
 "test_town_green.gd": [
 73,
 73
@@ -1696,8 +1700,8 @@
 189
 ],
 "test_town_ground_view.gd": [
-2701,
-2701
+2673,
+2673
 ],
 "test_town_parking.gd": [
 2995,
@@ -1748,8 +1752,8 @@
 6844
 ],
 "test_turret_aim.gd": [
-13,
-13
+1435,
+1435
 ],
 "test_unit_catalog.gd": [
 6897,
@@ -1776,8 +1780,8 @@
 2521
 ],
 "test_unit_model_contract.gd": [
-3960,
-3960
+4411,
+82
 ],
 "test_unit_models.gd": [
 255,

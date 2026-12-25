@@ -208,6 +208,9 @@ static func _base_features(high: bool) -> Dictionary:
 		# are most of the frame's triangles, so LOW drops them (forest shows by terrain colour) and
 		# renders 3D at half resolution.
 		"foliage": high,
+		# TASK-274d: the town's small street things (benches, bins, bollards, columns, frames);
+		# LOW keeps lamps, bus shelters and bin shelters.
+		"town_furniture_small": high,
 		# Unit portraits (PortraitRenderer) render once into their own SubViewport: temporal AA
 		# has no history there, so they keep 4x MSAA whatever the battle's AA mode.
 		"portrait_msaa": Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED,

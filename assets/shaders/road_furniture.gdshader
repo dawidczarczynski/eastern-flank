@@ -27,6 +27,9 @@ uniform float pitch = 0.0;
 // The zebra mesh spans -1..1 across the road: scaled by the stretch's param (half width, m).
 uniform bool across_scaled = false;
 uniform bool is_sign = false;
+// The mesh holds several things, UV.x names each vertex's: an item draws the one its stretch's
+// param names (TASK-274d).
+uniform bool is_set = false;
 uniform float roughness_value = 0.7;
 uniform float metallic_value = 0.0;
 uniform vec3 tint = vec3(1.0);
@@ -125,7 +128,7 @@ void vertex() {
 		}
 		vec3 origin = road + out_h * (h1.z * units_per_m) + vec3(0.0, h2.w * units_per_m, 0.0);
 		// Off the buildings (TASK-195b): an item by a wall is dropped.
-		VERTEX = building_blocked(origin.xz)
+		VERTEX = building_blocked(origin.xz) || (is_set && int(UV.x + 0.5) != int(h2.x))
 			? vec3(0.0, -1000.0, 0.0)
 			: origin + (x_axis * local.x + y_axis * local.y + out_h * local.z) * units_per_m;
 		NORMAL = normalize(x_axis * NORMAL.x + y_axis * NORMAL.y + out_h * NORMAL.z);
