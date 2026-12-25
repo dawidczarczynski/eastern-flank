@@ -748,6 +748,24 @@ func test_lod1_is_boxes_and_the_same_roof() -> void:
 	print("  LOD1 tris: %s" % counts)
 
 
+## An L-shaped plan keeps its walls at LOD1 (TASK-316): the same ids, azimuths, lengths and floors,
+## so its windows and door stay where they are at the hand-over.
+func test_an_l_house_has_the_same_walls_at_both_lods() -> void:
+	for roof: String in ["gabled", "hipped", "flat"]:
+		var spec := {"rings": [_ring(L_HOUSE)], "type": "house", "roof": roof}
+		var sets: Array = []
+		for lod in 2:
+			var info: PackedFloat32Array = _build(spec, lod)["walls"]["wall_info"]
+			var walls := {}
+			var ids := {}
+			for v in range(0, info.size(), 4):
+				walls[info.slice(v, v + 4)] = true
+				ids[info[v]] = true
+			assert_eq(ids.size(), 6, "%s LOD%d" % [roof, lod])
+			sets.append(walls.keys())
+		assert_eq(sets[1], sets[0], roof)
+
+
 ## TASK-195a regression (LOD1 boxes were wound the other way round: their walls faced inwards
 ## and were culled, a house showed only its two far walls from inside): at LOD0 and LOD1 every
 ## wall triangle is a front face whose outward side leaves the footprint, for every sample and a

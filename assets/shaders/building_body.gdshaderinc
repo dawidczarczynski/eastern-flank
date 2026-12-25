@@ -5,8 +5,9 @@
 // the plates), UV metres on the surface (walls: along x height; roofs: in the roof plane), CUSTOM0.xyz the building's anchor (its centroid at its base,
 // tile-local, kept inside its LOD0 tile) and CUSTOM0.w its hand-over phase, UV2.x 1 for a small
 // footprint (BuildingLod.SMALL_AREA_M2), UV2.y the height of its top (world units, for the far
-// shadow), at LOD0 CUSTOM1 the facade data of TASK-196b (building_facade.gdshaderinc: windows,
-// doors, plinth, weathering; LOD1 and the silhouette keep the material only). The including shader
+// shadow), at LOD0 and LOD1 CUSTOM1 the facade data of TASK-196b (building_facade.gdshaderinc:
+// windows, doors, plinth, at LOD0 also curtains, shutters and weathering; the silhouette's wall
+// colour holds their average tone, TASK-316). The including shader
 // defines BUILDING_LOD (0, 1, 2) and, for LOD0 / LOD1, BUILDING_CASTS; a building another LOD
 // draws collapses to a point here.
 
@@ -31,7 +32,7 @@ float building_value_noise(vec2 p) {
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/building_lod.gdshaderinc"
 #include "res://assets/shaders/chunk_fade.gdshaderinc"
-#if BUILDING_LOD == 0
+#if BUILDING_LOD < 2
 #include "res://assets/shaders/building_facade.gdshaderinc"
 #endif
 #ifdef BUILDING_CASTS
@@ -64,6 +65,12 @@ const vec2 BUILDING_DETAIL_FADE_M = vec2(100.0, 200.0);
 // relief is smaller than a pixel it only darkens the wall on average (playtest 1: the detail moved
 // out to 200 m must not make the walls darker).
 const vec2 BUILDING_RELIEF_FADE_M = vec2(30.0, 90.0);
+// The facade's own fades (TASK-316; BuildingStyle.FACADE_*, a test compares): what tells one window
+// from the next (curtains, shutters, sills) eases into its mean before the nearest LOD0 -> LOD1
+// hand-over; the window grid itself stays to the first of the second pair and is the even tone of
+// the window band beyond the second.
+const vec2 BUILDING_FACADE_SMALL_FADE_M = vec2(200.0, 340.0);
+const vec2 BUILDING_FACADE_FADE_M = vec2(600.0, 1000.0);
 // Share of the texture contrast gone at the end of the fade.
 const float BUILDING_FAR_CONTRAST_CUT = 0.4;
 // Mip bias at the end of the fade (the texture blurs to its average before it is blended out).
@@ -88,7 +95,7 @@ varying flat float v_top;
 varying flat float v_layer;
 varying vec2 v_uv;
 varying flat float v_seed;
-#if BUILDING_LOD == 0
+#if BUILDING_LOD < 2
 varying flat vec4 v_facade;
 #endif
 
@@ -146,7 +153,7 @@ void vertex() {
 	v_layer = COLOR.a * 255.0;
 	v_uv = UV;
 	v_seed = CUSTOM0.w;
-#if BUILDING_LOD == 0
+#if BUILDING_LOD < 2
 	v_facade = CUSTOM1;
 #endif
 }
@@ -159,8 +166,6 @@ void fragment() {
 	// anti-tiling shifts would break the implicit ones at a level change.
 	vec2 uv_dx = dFdx(v_uv);
 	vec2 uv_dy = dFdy(v_uv);
-#endif
-#if BUILDING_LOD == 0
 	// The pixel's footprint in wall metres.
 	vec2 uv_fw = max(abs(uv_dx) + abs(uv_dy), vec2(1e-4));
 #endif
@@ -168,22 +173,30 @@ void fragment() {
 	float layer = floor(v_layer + 0.5);
 	float dist_m = length(VERTEX) / building_units_per_m;
 	float fade = 1.0 - smoothstep(BUILDING_DETAIL_FADE_M.x, BUILDING_DETAIL_FADE_M.y, dist_m);
-	if (layer < BUILDING_NO_LAYER && fade > 0.0) {
+	bool textured = layer < BUILDING_NO_LAYER && fade > 0.0;
+	float relief = 0.0;
+	float repeat_m = 1.0;
+	float to_next = 0.0;
+	vec2 uv_a = vec2(0.0);
+	vec2 uv_b = vec2(0.0);
+	vec2 gx = vec2(0.0);
+	vec2 gy = vec2(0.0);
+	if (textured) {
 		int li = int(layer);
-		float repeat_m = building_layer_metres[li];
+		repeat_m = building_layer_metres[li];
 		vec2 uv = v_uv / repeat_m;
 		// The fade's mip bias through the gradients (textureGrad: one mip for both shifts).
 		float grad_scale = exp2((1.0 - fade) * BUILDING_FADE_MIP_BIAS) / repeat_m;
-		vec2 gx = uv_dx * grad_scale;
-		vec2 gy = uv_dy * grad_scale;
+		gx = uv_dx * grad_scale;
+		gy = uv_dy * grad_scale;
 		float level = building_value_noise(uv * BUILDING_TILE_NOISE + v_seed * vec2(57.0, 23.0))
 				* BUILDING_TILE_LEVELS;
 		float level_i = floor(level);
-		float to_next = smoothstep(0.5 - 0.5 * BUILDING_TILE_BLEND, 0.5 + 0.5 * BUILDING_TILE_BLEND,
+		to_next = smoothstep(0.5 - 0.5 * BUILDING_TILE_BLEND, 0.5 + 0.5 * BUILDING_TILE_BLEND,
 				fract(level));
 		vec3 lattice = building_layer_lattice[li];
-		vec2 uv_a = uv + building_tile_shift(level_i, lattice);
-		vec2 uv_b = uv + building_tile_shift(level_i + 1.0, lattice);
+		uv_a = uv + building_tile_shift(level_i, lattice);
+		uv_b = uv + building_tile_shift(level_i + 1.0, lattice);
 		vec4 sampled = textureGrad(building_albedo_rough, vec3(uv_a, layer), gx, gy);
 		if (to_next > 0.0) {
 			sampled = mix(sampled, textureGrad(building_albedo_rough, vec3(uv_b, layer), gx, gy),
@@ -196,7 +209,7 @@ void fragment() {
 		float contrast = 1.0 - BUILDING_FAR_CONTRAST_CUT
 				* smoothstep(BUILDING_RELIEF_FADE_M.x, BUILDING_DETAIL_FADE_M.y, dist_m);
 		albedo *= mix(vec3(1.0), detail, fade * contrast);
-		float relief = fade * (1.0 - smoothstep(BUILDING_RELIEF_FADE_M.x, BUILDING_RELIEF_FADE_M.y, dist_m));
+		relief = fade * (1.0 - smoothstep(BUILDING_RELIEF_FADE_M.x, BUILDING_RELIEF_FADE_M.y, dist_m));
 		roughness = mix(building_roughness, sampled.a, relief);
 		vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		if (world_normal.y > 0.2) {
@@ -208,9 +221,18 @@ void fragment() {
 			albedo *= mix(1.0, 1.0 + BUILDING_SUN_SIDE_LIFT * sun_side, fade);
 			albedo *= 1.0 - 0.25 * ridge * fade;
 		}
+	}
+	float facade_flat = 0.0;
+	if (layer < BUILDING_NO_LAYER) {
+		float small = 1.0 - smoothstep(
+				BUILDING_FACADE_SMALL_FADE_M.x, BUILDING_FACADE_SMALL_FADE_M.y, dist_m);
+		float pattern = 1.0 - smoothstep(BUILDING_FACADE_FADE_M.x, BUILDING_FACADE_FADE_M.y, dist_m);
+		building_facade(v_facade, v_uv, uv_fw, layer, v_seed, fade, small, pattern, albedo, roughness,
+				facade_flat);
+	}
 #if BUILDING_LOD == 0
-		float facade_flat = 0.0;
-		building_facade(v_facade, v_uv, uv_fw, layer, v_seed, fade, albedo, roughness, facade_flat);
+	// The relief (none beyond its fade: the normal stays the face's).
+	if (relief > 0.0) {
 		vec2 packed_normal = textureGrad(building_normal, vec3(uv_a, layer), gx, gy).rg;
 		if (to_next > 0.0) {
 			packed_normal = mix(packed_normal,
@@ -231,8 +253,8 @@ void fragment() {
 		vec3 bitangent = dp2perp * duv1.y + dp1perp * duv2.y;
 		float inv_max = inversesqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1e-20));
 		NORMAL = normalize(mat3(tangent * inv_max, bitangent * inv_max, NORMAL) * map);
-#endif
 	}
+#endif
 #endif
 	albedo *= cloud_shadow_factor(v_world.xz);
 #if BUILDING_LOD == 2

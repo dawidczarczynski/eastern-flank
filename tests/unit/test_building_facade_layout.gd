@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## The facade grammar (TASK-196b, BuildingFacadeLayout): bays, rows, doors, gates, blank gables and
 ## strips of the GDScript twin, the shader's layout block evaluated against it for random walls,
@@ -215,6 +216,26 @@ func test_the_vertex_data_round_trips() -> void:
 	assert_eq(BuildingFacadeLayout.decode(roof.b, roof.a)[0], BuildingFacadeLayout.ROLE_ROOF)
 
 
+## Without a road the door goes to the southern one of the longest walls, whatever the wall ids are
+## (TASK-316: LOD0 and LOD1 number the same walls differently, lengths differ by millimetres).
+func test_the_door_does_not_depend_on_the_wall_ids() -> void:
+	var house := _type("house")
+	for along: float in [10.0, 10.004, 9.996]:
+		# The ids of the north, west, south and east wall.
+		for ids: Array in [[0, 1, 2, 3], [2, 3, 0, 1], [1, 2, 3, 0], [3, 0, 1, 2], [2, 1, 0, 3]]:
+			var walls := [[0.0, along], [-PI / 2, 8.0], [PI, 10.0], [PI / 2, 8.0]]
+			var info := PackedFloat32Array()
+			for id in 4:
+				var wall: Array = walls[ids.find(id)]
+				info.append_array([id, wall[0], wall[1], 1])
+			var roles := BuildingFacadeLayout.wall_roles(
+				info, house, Vector2.RIGHT, Vector2.ZERO, _data()
+			)
+			var note := "%.3f m, ids %s" % [along, ids]
+			assert_eq(roles[ids[2]], BuildingFacadeLayout.ROLE_DOOR, note)
+			assert_eq(roles[ids[0]], BuildingFacadeLayout.ROLE_PLAIN, note)
+
+
 ## The facade style follows the material pick's type and era.
 func test_the_facade_style_is_the_picks_type_and_era() -> void:
 	var data := _data()
@@ -245,15 +266,217 @@ func test_the_include_holds_the_layout_block_and_the_constants() -> void:
 	)
 
 
-## Only LOD0 draws the grammar: the body includes it under BUILDING_LOD == 0.
-func test_only_lod0_draws_the_grammar() -> void:
+## LOD0 and LOD1 draw the grammar (TASK-316), not the silhouette; curtains, shutters and stains
+## are LOD0's alone.
+func test_lod0_and_lod1_draw_the_grammar() -> void:
 	var body := FileAccess.get_file_as_string(BODY)
 	var include := '#include "res://assets/shaders/building_facade.gdshaderinc"'
-	assert_true(body.contains("#if BUILDING_LOD == 0\n" + include), "included at LOD0 only")
+	assert_true(body.contains("#if BUILDING_LOD < 2\n" + include), "not in the silhouette")
 	assert_eq(body.count(include), 1)
-	var call := body.find("building_facade(v_facade")
-	assert_true(call > 0)
-	assert_true(body.rfind("#if BUILDING_LOD == 0", call) > body.rfind("#endif", call))
+	assert_eq(body.count("building_facade(v_facade"), 1)
+	var facade := FileAccess.get_file_as_string(FACADE)
+	var simple := facade.find("if (single <= 0.0) {")
+	assert_true(simple > 0)
+	var rest := facade.find("#if BUILDING_LOD == 0", simple)
+	assert_true(rest > facade.find("return;", simple))
+	for word: String in ["float shutter ", "float curtain ", "float stain "]:
+		assert_true(facade.find(word) > rest, word)
+	for word: String in ["float cover ", "float door_cov "]:
+		assert_true(facade.find(word) > 0 and facade.find(word) < simple, word)
+
+
+func test_the_include_holds_the_filtered_grid() -> void:
+	var text := FileAccess.get_file_as_string(FACADE)
+	assert_true(text.contains(BuildingFacadeLayout.SHADER_TRAIN))
+	for block: String in [
+		BuildingFacadeLayout.SHADER_COVER,
+		BuildingFacadeLayout.SHADER_GRID,
+		BuildingFacadeLayout.SHADER_LOST
+	]:
+		assert_true(text.contains(block), block)
+	var expected := {
+		"BUILDING_FRAME_M": BuildingFacadeLayout.FRAME_M,
+		"BUILDING_POST_M": BuildingFacadeLayout.POST_M,
+		"BUILDING_CURTAIN_SEEN": BuildingFacadeLayout.CURTAIN_SEEN,
+		"BUILDING_CURTAIN_MEAN": BuildingFacadeLayout.CURTAIN_MEAN,
+	}
+	var consts := _constants(text)
+	for name: String in expected:
+		_near(consts.get(name, -1.0), expected[name], 1e-6, name)
+
+
+## A pixel far smaller than a window sees the windows of the layout, door side included.
+func test_the_filtered_grid_is_the_window_list_up_close() -> void:
+	for wall: Array in _walls(40):
+		var lay: Dictionary = wall[0]
+		var windows := BuildingFacadeLayout.windows(lay)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 316
+		for k in 60:
+			var at := Vector2(rng.randf() * wall[1], rng.randf() * wall[2])
+			var inside := false
+			var edge := false
+			for w in windows:
+				inside = inside or w.has_point(at)
+				edge = edge or (w.grow(0.02).has_point(at) and not w.grow(-0.02).has_point(at))
+			if not edge:
+				var got := BuildingFacadeLayout.cover(lay, wall[1], at, Vector2(0.01, 0.01), 1.0)
+				_near(got, 1.0 if inside else 0.0, 1e-3, "%s at %s" % [lay, at])
+
+
+## The wall's share of window is the same at every pixel size and at the end of the fade: no jump
+## in brightness (TASK-316).
+func test_the_filtered_grid_keeps_the_window_area_at_any_distance() -> void:
+	for wall: Array in _walls(9):
+		var lay: Dictionary = wall[0]
+		var length: float = wall[1]
+		var area := 0.0
+		for w in BuildingFacadeLayout.windows(lay):
+			area += w.get_area()
+		for view: Array in [[0.8, 1.0], [2.5, 1.0], [0.8, 0.5], [0.8, 0.0]]:
+			var fw := Vector2(view[0], view[0])
+			var step := Vector2(length / 40.0, (wall[2] + 6.0) / 40.0)
+			var sum := 0.0
+			for x in 40:
+				for y in 40:
+					var at := Vector2((x + 0.5) * step.x, (y + 0.5) * step.y - 3.0)
+					sum += BuildingFacadeLayout.cover(lay, length, at, fw, view[1])
+			sum *= step.x * step.y
+			# The pixels of the last half footprint also see past the wall's ends.
+			_near(sum, area, 0.04 * area + 0.12 * fw.x * wall[2], "%s %s" % [lay, view])
+
+
+## At the end of the fade a door wall has one tone over its window band, no lighter stripe in the
+## floors the door reaches, and still the wall's window area; also on a wall of one bay.
+func test_a_far_door_wall_has_one_tone_and_its_window_area() -> void:
+	var data := _data()
+	var style := _type("house") * ERAS
+	for length: float in [3.0, 10.0, 20.0]:
+		for floors: int in [1, 2, 4]:
+			var eaves := 0.6 + 3.0 * floors
+			var lay := BuildingFacadeLayout.layout(
+				length, eaves, floors, BuildingFacadeLayout.ROLE_DOOR, style, data, 0.5
+			)
+			var note := "%.0f m, %d floors" % [length, floors]
+			assert_eq(lay["door_on"], 1.0, note)
+			var band: float = (lay["rows"] - 1.0) * lay["floor_h"] + lay["win_h"]
+			var area := 0.0
+			for w in BuildingFacadeLayout.windows(lay):
+				area += w.get_area()
+			var tone := area / (length * band)
+			var fw := Vector2(0.1, 0.1)
+			for k in 8:
+				var y: float = lay["sill"] + 0.05 + (band - 0.1) * k / 7.0
+				var at := Vector2(0.4 * length, y)
+				var share := BuildingFacadeLayout.cover(lay, length, at, fw, 0.0)
+				_near(share, tone, 1e-4, "%s at %.2f m" % [note, y])
+
+
+## The shader's filter, evaluated line by line, gives the twin's share for random pixels.
+func test_the_shader_filter_matches_the_twin() -> void:
+	var data := _data()
+	var rows := BuildingFacadeLayout.style_rows(data)
+	var consts := _constants(FileAccess.get_file_as_string(FACADE))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 317
+	for n in 60:
+		var style := rng.randi_range(0, data.type_names.size() * ERAS - 1)
+		var wall_len := rng.randf_range(2.0, 40.0)
+		var eaves := rng.randf_range(2.5, 20.0)
+		var floors := rng.randi_range(1, 6)
+		var role := rng.randi_range(0, 1)
+		var at := Vector2(rng.randf() * wall_len, rng.randf() * eaves)
+		var fw := Vector2(rng.randf_range(0.05, 5.0), rng.randf_range(0.05, 5.0))
+		var pattern := rng.randf()
+		var inputs := consts.duplicate()
+		(
+			inputs
+			. merge(
+				{
+					"wall_len": wall_len,
+					"eaves": eaves,
+					"floors": float(floors),
+					"blank": 0.0,
+					"door": float(role),
+					"facade_a": rows["a"][style],
+					"facade_b": rows["b"][style],
+					"facade_c": rows["c"][style],
+					"facade_e": rows["e"][style],
+					"facade_seed": 0.3,
+					"u": at.x,
+					"v": at.y,
+					"fw_x": fw.x,
+					"fw_y": fw.y,
+					"share": (rows["b"][style] as Vector4).y,
+					"pattern": pattern,
+				}
+			)
+		)
+		var code := (
+			BuildingFacadeLayout.SHADER_LAYOUT
+			+ "float band = (rows - 1.0) * floor_h + win_h;\n"
+			+ BuildingFacadeLayout.SHADER_COVER
+			+ BuildingFacadeLayout.SHADER_GRID
+			+ BuildingFacadeLayout.SHADER_LOST
+		)
+		var lay := BuildingFacadeLayout.layout(wall_len, eaves, floors, role, style, data, 0.3)
+		var twin := BuildingFacadeLayout.cover(lay, wall_len, at, fw, pattern)
+		# The shader skips the blocks for a wall without windows.
+		var seen: float = (
+			_evaluate(code, inputs)["cover"] if lay["count"] * lay["rows"] > 0.5 else 0.0
+		)
+		_near(seen, twin, 1e-3, "%d: %s" % [n, lay])
+
+
+## The function of the include for _evaluate: SHADER_TRAIN run as text.
+func building_train(
+	x: float, first: float, pitch: float, size: float, count: float, share: float
+) -> float:
+	var inputs := {
+		"x": x, "first": first, "pitch": pitch, "size": size, "count": count, "share": share
+	}
+	return _evaluate(BuildingFacadeLayout.SHADER_TRAIN, inputs)["metres"]
+
+
+## The silhouette's share of window equals the layouts' windows over its box walls.
+func test_the_silhouette_window_share_is_the_layouts() -> void:
+	var data := _data()
+	var rows := BuildingFacadeLayout.style_rows(data)
+	for style in data.type_names.size() * ERAS:
+		for size: Array in [[Vector2(12, 9), 3.2, 1], [Vector2(45, 12), 15.5, 5]]:
+			var sides: Vector2 = size[0]
+			var blank := data.facade_gable_blank[style / ERAS] != 0
+			var area := 0.0
+			for k in 2:
+				var role := BuildingFacadeLayout.ROLE_BLANK if blank and k == 1 else 0
+				var lay := BuildingFacadeLayout.layout(
+					sides[k], size[1], size[2], role, style, data
+				)
+				# The seed 0 has the style's own window size.
+				for w in BuildingFacadeLayout.windows(lay):
+					area += w.get_area()
+			var share := BuildingFacadeLayout.window_share(
+				sides, 20.0, size[1], size[2], rows["a"][style], rows["b"][style], blank
+			)
+			_near(share, area / (20.0 * (sides.x + sides.y)), 1e-3, "style %d" % style)
+
+
+## [layout, length, eaves] of `n` random walls of every kind, with and without a door.
+func _walls(n: int) -> Array:
+	var data := _data()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 315
+	var out := []
+	for k in n:
+		var style := k % (data.type_names.size() * ERAS)
+		var length := rng.randf_range(5.0, 30.0)
+		var floors := rng.randi_range(1, 4)
+		var eaves := 6.0 if floors == 1 else 0.6 + 3.2 * floors
+		var lay := BuildingFacadeLayout.layout(
+			length, eaves, floors, k % 2, style, data, rng.randf()
+		)
+		out.append([lay, length, eaves])
+	return out
 
 
 ## The shader's layout block, evaluated line by line, gives the twin's layout for 100 random walls
@@ -368,7 +591,7 @@ func _constants(text: String) -> Dictionary:
 ## Expression: the names of `inputs` and of every earlier line are bound.
 func _evaluate(code: String, inputs: Dictionary) -> Dictionary:
 	var values := inputs.duplicate()
-	var regex := RegEx.create_from_string("^\\s*(?:float\\s+)?(\\w+)\\s*=\\s*(.+);\\s*$")
+	var regex := RegEx.create_from_string("^\\s*(?:float\\s+)?(\\w+)\\s*([*+]?)=\\s*(.+);\\s*$")
 	for line in code.split("\n"):
 		if line.strip_edges() == "":
 			continue
@@ -378,9 +601,12 @@ func _evaluate(code: String, inputs: Dictionary) -> Dictionary:
 			continue
 		var expression := Expression.new()
 		var names := PackedStringArray(values.keys())
-		var error := expression.parse(found.get_string(2), names)
+		var text := found.get_string(3)
+		if found.get_string(2) != "":
+			text = "%s %s (%s)" % [found.get_string(1), found.get_string(2), text]
+		var error := expression.parse(text, names)
 		assert_eq(error, OK, "%s: %s" % [line, expression.get_error_text()])
-		var result: Variant = expression.execute(values.values())
+		var result: Variant = expression.execute(values.values(), self)
 		assert_false(expression.has_execute_failed(), line)
 		values[found.get_string(1)] = float(result)
 	return values

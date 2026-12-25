@@ -19,6 +19,25 @@ func test_the_shader_fades_the_detail_between_100_and_200_m() -> void:
 	assert_eq(BuildingStyle.FADE_END_M, 200.0)
 
 
+## TASK-316: the facade fades on its own, the material and relief fades stay as they were.
+func test_the_facade_has_its_own_fades() -> void:
+	var body := _body()
+	var small := Vector2(BuildingStyle.FACADE_SMALL_START_M, BuildingStyle.FACADE_SMALL_END_M)
+	var grid := Vector2(BuildingStyle.FACADE_FADE_START_M, BuildingStyle.FACADE_FADE_END_M)
+	for line: String in [
+		"BUILDING_DETAIL_FADE_M = vec2(100.0, 200.0);",
+		"BUILDING_RELIEF_FADE_M = vec2(30.0, 90.0);",
+		"BUILDING_FACADE_SMALL_FADE_M = vec2(%.1f, %.1f);" % [small.x, small.y],
+		"BUILDING_FACADE_FADE_M = vec2(%.1f, %.1f);" % [grid.x, grid.y],
+	]:
+		assert_true(body.contains("const vec2 " + line), line)
+	# LOD1 draws no curtains, shutters or sills: they are gone before the nearest hand-over; the
+	# windows are whole over all of LOD0.
+	assert_true(small.y <= BuildingLod.NEAR_M * (1.0 - BuildingLod.BAND_SHARE))
+	assert_true(grid.x >= BuildingLod.NEAR_M * (1.0 + BuildingLod.BAND_SHARE))
+	assert_true(grid.y <= BuildingLod.MID_M * (1.0 - BuildingLod.BAND_SHARE))
+
+
 func test_the_fade_mips_blur_before_the_detail_is_gone() -> void:
 	var regex := RegEx.create_from_string("BUILDING_FADE_MIP_BIAS = ([0-9.]+);")
 	var found := regex.search(_body())

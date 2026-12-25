@@ -16,7 +16,7 @@ Fences and power lines cost no single slow frame in a town and appear without de
 
 - Human, 2026-12-24: going over a budget does not stop the town series; the optimisation becomes its own task.
 - The recorded suite run of TASK-274f (2026-12-25) exits 3, on the worst single frame only: `town` 15.2 ms (12.3 before; 15.1 in the run before it, so it repeats) and `first_fight` 23.7 ms (15.6 before; 14.6 in the run before it, so it comes and goes, as TASK-314 already noted). The averages stay within the gate.
-- **That run is now the last recorded row**, so the gate compares with these worse worst frames. The values to get back to are those of commit `9cdb2d47+dirty` in `docs/perf/history.csv`: `town` 12.26 ms, `first_fight` 15.57 ms.
+- The next recorded run (TASK-316, same day) was better: `town` 13.1 ms, `first_fight` 14.9 ms. The values to get back to are those of commit `9cdb2d47+dirty` in `docs/perf/history.csv`: `town` 12.26 ms, `first_fight` 15.57 ms (reached again).
 - The layer itself costs 0.32-0.39 ms avg in `town` (budget 0.5).
 - Plan time on workers, cold: `contact_battle` 15.7 ms avg, worst 506, 230 of 1290 chunks over 20 ms. The first chunk that touches a border or a row of houses makes all of it; a walk step costs about 35 us in GDScript.
 

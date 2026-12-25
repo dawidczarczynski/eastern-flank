@@ -20,10 +20,18 @@ extends RefCounted
 ##
 ## The material detail fades in with distance (the shaders): full below FADE_START_M, the average
 ## colour beyond FADE_END_M. building_body.gdshaderinc holds the same two numbers; a test compares.
+## The facade grammar has its own distances (TASK-316, FACADE_*; the same test).
 
 ## Material detail fade (metres of camera distance).
 const FADE_START_M := 100.0
 const FADE_END_M := 200.0
+## What tells one window from the next (curtains, shutters, sills, glass tint) eases into its mean:
+## done before the nearest LOD0 -> LOD1 hand-over (LOD1 does not draw it).
+const FACADE_SMALL_START_M := 200.0
+const FACADE_SMALL_END_M := 340.0
+## The window grid is whole to the first distance and the even tone of its band beyond the second.
+const FACADE_FADE_START_M := 600.0
+const FACADE_FADE_END_M := 1000.0
 ## Vertex alpha of a vertex without a style layer (flat palette colour; 8-bit unorm 1.0).
 const NO_LAYER := 255
 ## Hash salts (BuildingMass.hash01; 20 / 30-32 are taken by BuildingLod / BuildingPalette).

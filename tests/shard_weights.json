@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-2907,
-2907
+1513,
+1513
 ],
 "test_battle_menu.gd": [
 41,
@@ -172,8 +172,8 @@
 1041
 ],
 "test_building_facade_layout.gd": [
-164,
-164
+1376,
+1376
 ],
 "test_building_field.gd": [
 50005,
@@ -260,8 +260,8 @@
 4514
 ],
 "test_casualties_view.gd": [
-3615,
-3615
+1760,
+1760
 ],
 "test_casualty_plan.gd": [
 1,
@@ -280,7 +280,7 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-11683,
+9676,
 0
 ],
 "test_close_camera.gd": [
@@ -476,8 +476,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-3214,
-3214
+3257,
+3257
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -508,8 +508,8 @@
 5544
 ],
 "test_forest_full_trees.gd": [
-16429,
-16429
+7394,
+7394
 ],
 "test_forest_mantle.gd": [
 999,
@@ -556,8 +556,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-8407,
-8407
+15424,
+15424
 ],
 "test_graphics_quality.gd": [
 22,
@@ -588,8 +588,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-4654,
-4654
+1913,
+1913
 ],
 "test_heavy_move.gd": [
 1,
@@ -688,8 +688,8 @@
 209
 ],
 "test_launcher_aim.gd": [
-1552,
-1552
+19,
+19
 ],
 "test_launcher_pose.gd": [
 21,
@@ -776,16 +776,16 @@
 18946
 ],
 "test_map_view_detail.gd": [
-6435,
-6435
+3150,
+3150
 ],
 "test_map_view_overlays.gd": [
 6418,
 6418
 ],
 "test_map_view_rivers.gd": [
-13008,
-4126
+5002,
+5002
 ],
 "test_map_warm_up.gd": [
 1,
@@ -816,8 +816,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-67,
-67
+1524,
+1524
 ],
 "test_metric_ranges.gd": [
 9,
@@ -832,8 +832,8 @@
 1656
 ],
 "test_model_merge.gd": [
-4512,
-4512
+1616,
+1616
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1132,8 +1132,8 @@
 21
 ],
 "test_road_drawn_widths_suwalki.gd": [
-4700,
-4700
+7389,
+7389
 ],
 "test_road_earthworks.gd": [
 76,
@@ -1328,16 +1328,16 @@
 44
 ],
 "test_squad_carry.gd": [
-19,
-19
+1715,
+1715
 ],
 "test_staff_map_ai_turn.gd": [
 2736,
 2736
 ],
 "test_staff_map_air_defence.gd": [
-1459,
-1459
+1479,
+1479
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1760,8 +1760,8 @@
 1435
 ],
 "test_unit_catalog.gd": [
-2203,
-2203
+6327,
+6327
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1780,16 +1780,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-89,
-89
+4073,
+4073
 ],
 "test_unit_model_contract.gd": [
-10340,
-82
+4429,
+74
 ],
 "test_unit_models.gd": [
-2275,
-2275
+3168,
+3168
 ],
 "test_unit_popup.gd": [
 28,

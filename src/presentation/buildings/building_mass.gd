@@ -362,10 +362,12 @@ static func build(
 	if not flat_polygon:
 		overhang = defaults.flat_overhang_m if shape == Roof.FLAT else defaults.overhangs_m[cls]
 
-	# LOD1: rectangle plans as boxes; a polygon plan extruded as it is when it is small, else
-	# its outer ring cut to LOD1_RING_VERTICES (bounds kept) without courtyards.
+	# LOD1: a rectangle plan whose outline has no more corners than its boxes keeps the outline (the
+	# walls, and so the facades of TASK-316, are LOD0's), others as boxes; a polygon plan extruded as
+	# it is when it is small, else its outer ring cut to LOD1_RING_VERTICES (bounds kept) without
+	# courtyards.
 	var wall_rings := rings
-	if lod > 0 and not polygon:
+	if lod > 0 and not polygon and outer.size() > 4 * wall_boxes.size():
 		wall_rings = []
 		for box in wall_boxes:
 			var box_ring := PackedVector2Array(
@@ -376,7 +378,7 @@ static func build(
 			if BuildingFootprint.signed_area(box_ring) > 0.0:
 				box_ring.reverse()
 			wall_rings.append(box_ring)
-	elif lod > 0:
+	elif lod > 0 and polygon:
 		var total := 0
 		for ring in rings:
 			total += ring.size()

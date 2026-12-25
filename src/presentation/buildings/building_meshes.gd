@@ -5,8 +5,9 @@ extends RefCounted
 ## the origin) and carries its building's data for building_body.gdshaderinc: COLOR the flat
 ## colour (BuildingStyle target colour, linear; alpha the material layer, TASK-196a; BuildingPalette
 ## without style data), CUSTOM0 (anchor x, base y, anchor z, phase), UV2 (small, top
-## height), UV the BuildingMass uvs (TASK-196), and at LOD0 CUSTOM1 the facade data of TASK-196b
-## (BuildingFacadeLayout.wall_custom: wall length, eaves, role and floors, style and wall id).
+## height), UV the BuildingMass uvs (TASK-196), and at LOD0 / LOD1 CUSTOM1 the facade data of
+## TASK-196b (BuildingFacadeLayout.wall_custom: wall length, eaves, role and floors, style and wall
+## id); the silhouette's wall colour holds the average tone of its windows (TASK-316, `far_wall`).
 ## LOD0 / LOD1 meshes of a building are cached per
 ## building id (MeshCache, least recently used dropped beyond CACHE_ENTRIES), so a tile built again
 ## after a free costs no BuildingMass.build. The silhouette is the building's box with a flat top
@@ -79,6 +80,12 @@ var _roof_material_names := _canonical(BuildingTags.shipped().roof_materials)
 var _pairs := PackedColorArray()
 var _pairs_known := PackedByteArray()
 var _pairs_lock := Mutex.new()
+## Per building: its facade style + 1 (0: not resolved yet).
+var _styles := PackedByteArray()
+var _styles_lock := Mutex.new()
+## The style's facade rows and mean window colours (the silhouettes' tone).
+var _facade_rows := {}
+var _window_tones := PackedColorArray()
 
 
 func _init(buildings: BuildingSet, fit: BuildingGround) -> void:
@@ -86,6 +93,10 @@ func _init(buildings: BuildingSet, fit: BuildingGround) -> void:
 	ground = fit
 	_pairs.resize(2 * bset.count())
 	_pairs_known.resize(bset.count())
+	_styles.resize(bset.count())
+	if _style != null:
+		_facade_rows = BuildingFacadeLayout.style_rows(_style)
+		_window_tones = BuildingFacadeLayout.window_tones(_style)
 
 
 func cache_size(lod: int) -> int:
@@ -156,7 +167,7 @@ func mesh_of(i: int, lod: int, corner: Vector2, memo: Dictionary = {}) -> Dictio
 	var data := _vertex_data(i, fit, corner)
 	var colours := _colours(i)
 	var walls: Dictionary = mass["walls"]
-	if lod == 0:
+	if _style != null:
 		out.with_facade = true
 		var style := _facade_style(i)
 		var info: PackedFloat32Array = walls.get("wall_info", PackedFloat32Array())
@@ -212,7 +223,7 @@ func silhouette_of(i: int, corner: Vector2) -> Dictionary:
 	var id := bset.geometry.ids[i]
 	var out := Arrays.new()
 	var colours := _colours(i, true)
-	var wall: Color = colours["wall"]
+	var wall := far_wall(i, colours["wall"])
 	var roof: Color = colours["roof"]
 	var centre := Vector3.ZERO
 	for p in local:
@@ -233,6 +244,27 @@ func silhouette_of(i: int, corner: Vector2) -> Dictionary:
 	Arrays.tri(indices, verts, 4, 6, 7, Vector3.UP)
 	out.add_raw(verts, indices, wall, data, false, roof)
 	return out.to_dict()
+
+
+## The silhouette's wall colour of building `i`: `wall` with the windows' share of their mean
+## colour, as LOD1 shows it beyond the facade's fade (no jump in brightness at the hand-over).
+func far_wall(i: int, wall: Color) -> Color:
+	if _style == null:
+		return wall
+	var style := _facade_style(i)
+	var half := bset.box_half[i]
+	var share := BuildingFacadeLayout.window_share(
+		Vector2(2.0 * half.x, 2.0 * half.y),
+		bset.mean_m[i],
+		2.0 * bset.mean_m[i] - bset.top_m[i],
+		int(bset.geometry.levels[i]),
+		_facade_rows["a"][style],
+		_facade_rows["b"][style],
+		_style.facade_gable_blank[style / BuildingStyleData.ERAS] != 0
+	)
+	var tone := wall.lerp(_window_tones[style], share)
+	tone.a = wall.a
+	return tone
 
 
 ## The vertex colours of building `i`: {"wall", "roof"} (linear). RGB is the style's target colour
@@ -307,11 +339,24 @@ func _style_colours(i: int, flat_roof: bool, flat_only: bool) -> PackedColorArra
 	)
 
 
-## The facade style (BuildingStyle.facade_style) of building `i`; without style data the house
-## of the pre-war era.
+## The facade style (BuildingStyle.facade_style) of building `i`, resolved once per building and
+## shared by its LODs; without style data the house of the pre-war era. Thread-safe.
 func _facade_style(i: int) -> int:
 	if _style == null:
 		return 0
+	_styles_lock.lock()
+	var known := _styles[i]
+	_styles_lock.unlock()
+	if known > 0:
+		return known - 1
+	var style := _resolve_facade_style(i)
+	_styles_lock.lock()
+	_styles[i] = style + 1
+	_styles_lock.unlock()
+	return style
+
+
+func _resolve_facade_style(i: int) -> int:
 	var geometry := bset.geometry
 	var type_id := int(geometry.types[i])
 	var cls := _defaults.class_of_type(type_id)
@@ -391,7 +436,7 @@ class Arrays:
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()
 	var custom := PackedFloat32Array()
-	## CUSTOM1 (LOD0 only, `with_facade`): the facade data of BuildingFacadeLayout.
+	## CUSTOM1 (LOD0 / LOD1, `with_facade`): the facade data of BuildingFacadeLayout.
 	var custom1 := PackedFloat32Array()
 	var with_facade := false
 	var uvs := PackedVector2Array()

@@ -112,7 +112,6 @@ func setup(
 		material.set_shader_parameter(&"building_band_share", BuildingLod.BAND_SHARE)
 		if lod < 2:
 			_set_material_layers(material)
-		if lod == 0:
 			_set_facade(material)
 		material.set_shader_parameter(&"building_mask", _mask_texture)
 		material.set_shader_parameter(
@@ -141,7 +140,7 @@ func _set_material_layers(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"building_units_per_m", _set.units_per_m)
 
 
-## The facade grammar of the LOD0 material (TASK-196b, BuildingFacadeLayout.style_rows).
+## The facade grammar of a LOD0 / LOD1 material (TASK-196b, BuildingFacadeLayout.style_rows).
 static func _set_facade(material: ShaderMaterial) -> void:
 	var style := BuildingStyleData.shipped()
 	if style == null:

@@ -392,6 +392,53 @@ func test_plans_are_the_same_in_any_order_and_on_any_thread() -> void:
 	assert_true(expected.size() >= 2 and not expected[0].is_empty())
 
 
+## TASK-316: a building whose LOD1 has LOD0's walls has the same doors and wall lengths there (no
+## window moves at the hand-over), and most buildings have them.
+func test_lod1_has_the_facades_of_lod0() -> void:
+	var meshes := _field.meshes()
+	var bset := _field.buildings()
+	var indices := bset.in_tile(bset.tile_at(_town))
+	var same := 0
+	for i in indices:
+		var walls: Array[Dictionary] = []
+		for lod in 2:
+			var arrays := meshes.mesh_of(i, lod, Vector2.ZERO)
+			var custom1: PackedFloat32Array = arrays["custom1"]
+			var normals: PackedVector3Array = arrays["normals"]
+			var found := {}
+			for v in normals.size():
+				var role := BuildingFacadeLayout.decode(custom1[4 * v + 2], custom1[4 * v + 3])[0]
+				if role < BuildingFacadeLayout.ROLE_ROOF:
+					var n := normals[v].snapped(Vector3.ONE * 0.01)
+					found["%s %.2f" % [n, custom1[4 * v]]] = role
+			walls.append(found)
+		if walls[0].size() != walls[1].size() or not walls[0].has_all(walls[1].keys()):
+			continue
+		same += 1
+		assert_eq(walls[1], walls[0], "building %d" % i)
+	assert_true(same * 4 > indices.size() * 3, "%d of %d" % [same, indices.size()])
+
+
+## TASK-316: the silhouette's walls hold the windows' share of their colour (no jump in brightness
+## where it takes over from LOD1), its roof keeps the style colour.
+func test_the_silhouette_walls_hold_the_window_tone() -> void:
+	var bset := _field.buildings()
+	var meshes := _field.meshes()
+	var darker := 0
+	var indices := bset.in_tile(bset.tile_at(_town))
+	for i in indices:
+		var plain := meshes._colours(i, true)
+		var wall: Color = plain["wall"]
+		var colours: PackedColorArray = meshes.silhouette_of(i, Vector2.ZERO)["colours"]
+		assert_eq(colours[4], plain["roof"], "roof")
+		assert_eq(colours[0].a, 1.0)
+		assert_eq(colours[0], meshes.far_wall(i, wall))
+		assert_true(colours[0].get_luminance() >= 0.55 * wall.get_luminance(), "building %d" % i)
+		if colours[0].get_luminance() < 0.97 * wall.get_luminance():
+			darker += 1
+	assert_true(darker * 2 > indices.size(), "%d of %d" % [darker, indices.size()])
+
+
 ## TASK-275f: a fit memo shared by a part's buildings gives every building the fit of its own memo,
 ## and the shared style colours give the LOD1 colours and the silhouette's flat ones
 ## (BuildingStyle.vertex_colours' flat_only) whichever is asked first.
@@ -759,8 +806,8 @@ func test_draped_lines_follow_the_flattened_ground() -> void:
 		assert_true(text.contains("VERTEX.y += building_flatten_delta("), shader)
 
 
-## TASK-196b: the LOD0 meshes carry the facade data (CUSTOM1), LOD1 none; every house has exactly
-## one door wall, most facing a real road.
+## TASK-196b, TASK-316: the LOD0 and LOD1 meshes carry the facade data (CUSTOM1) of one style; every
+## house has exactly one door wall, most facing a real road.
 func test_lod0_carries_the_facade_and_each_house_one_door() -> void:
 	var bset := _field.buildings()
 	var meshes: BuildingMeshes = _field._meshes
@@ -773,7 +820,10 @@ func test_lod0_carries_the_facade_and_each_house_one_door() -> void:
 		var lod0 := meshes.mesh_of(i, 0, corner)
 		var custom1: PackedFloat32Array = lod0.get("custom1", PackedFloat32Array())
 		assert_eq(custom1.size(), (lod0["vertices"] as PackedVector3Array).size() * 4, "custom1")
-		assert_false(meshes.mesh_of(i, 1, corner).has("custom1"), "LOD1 has no facade")
+		var lod1 := meshes.mesh_of(i, 1, corner)
+		var simple: PackedFloat32Array = lod1.get("custom1", PackedFloat32Array())
+		assert_eq(simple.size(), (lod1["vertices"] as PackedVector3Array).size() * 4, "LOD1")
+		assert_eq(int(simple[3]) % 32, int(custom1[3]) % 32, "one style at both LODs")
 		var door_walls := {}
 		var style := -1
 		for k in range(0, custom1.size(), 4):
