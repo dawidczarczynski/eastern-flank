@@ -1,0 +1,1370 @@
+[
+	{
+		"hue_deg": 95,
+		"image": "b_burza_zachod.png",
+		"kind": "ground",
+		"luminance": 0.087,
+		"mean": "#11190b",
+		"saturation": 0.537,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 53,
+		"image": "b_burza_zachod.png",
+		"kind": "wall_sun",
+		"luminance": 0.675,
+		"mean": "#b2ad8e",
+		"saturation": 0.203,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 186,
+		"image": "b_burza_zachod.png",
+		"kind": "wall_shade",
+		"luminance": 0.309,
+		"mean": "#3c5456",
+		"saturation": 0.302,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 90,
+		"image": "b_burza_zachod.png",
+		"kind": "vegetation",
+		"luminance": 0.075,
+		"mean": "#10150c",
+		"saturation": 0.421,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 153,
+		"image": "b_burza_zachod.png",
+		"kind": "far",
+		"luminance": 0.341,
+		"mean": "#4a5b53",
+		"saturation": 0.186,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 46,
+		"image": "a_miasto_z_gory.png",
+		"kind": "ground",
+		"luminance": 0.249,
+		"mean": "#4a401e",
+		"saturation": 0.59,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 340,
+		"image": "a_miasto_z_gory.png",
+		"kind": "wall_sun",
+		"luminance": 0.508,
+		"mean": "#878082",
+		"saturation": 0.055,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 222,
+		"image": "a_miasto_z_gory.png",
+		"kind": "wall_shade",
+		"luminance": 0.098,
+		"mean": "#161921",
+		"saturation": 0.349,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 51,
+		"image": "a_miasto_z_gory.png",
+		"kind": "vegetation",
+		"luminance": 0.226,
+		"mean": "#3f3a22",
+		"saturation": 0.456,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 205,
+		"image": "a_miasto_z_gory.png",
+		"kind": "far",
+		"luminance": 0.527,
+		"mean": "#7a8993",
+		"saturation": 0.175,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 32,
+		"image": "c_brazowy_zmierzch.png",
+		"kind": "ground",
+		"luminance": 0.147,
+		"mean": "#2e2418",
+		"saturation": 0.484,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 30,
+		"image": "c_brazowy_zmierzch.png",
+		"kind": "wall_sun",
+		"luminance": 0.464,
+		"mean": "#927253",
+		"saturation": 0.432,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 28,
+		"image": "c_brazowy_zmierzch.png",
+		"kind": "wall_shade",
+		"luminance": 0.185,
+		"mean": "#392e24",
+		"saturation": 0.375,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 27,
+		"image": "c_brazowy_zmierzch.png",
+		"kind": "vegetation",
+		"luminance": 0.096,
+		"mean": "#201710",
+		"saturation": 0.5,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 26,
+		"image": "c_brazowy_zmierzch.png",
+		"kind": "far",
+		"luminance": 0.326,
+		"mean": "#625043",
+		"saturation": 0.319,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 49,
+		"image": "d_osiedle_lagodne.png",
+		"kind": "ground",
+		"luminance": 0.289,
+		"mean": "#4f4a35",
+		"saturation": 0.336,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 24,
+		"image": "d_osiedle_lagodne.png",
+		"kind": "wall_sun",
+		"luminance": 0.447,
+		"mean": "#7e7066",
+		"saturation": 0.192,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 335,
+		"image": "d_osiedle_lagodne.png",
+		"kind": "wall_shade",
+		"luminance": 0.194,
+		"mean": "#3a2f34",
+		"saturation": 0.201,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 36,
+		"image": "d_osiedle_lagodne.png",
+		"kind": "vegetation",
+		"luminance": 0.207,
+		"mean": "#3d3427",
+		"saturation": 0.368,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 221,
+		"image": "d_osiedle_lagodne.png",
+		"kind": "far",
+		"luminance": 0.531,
+		"mean": "#7b88a4",
+		"saturation": 0.246,
+		"source": "stills"
+	},
+	{
+		"hue_deg": 39,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.725,
+		"mean": "#d3b785",
+		"saturation": 0.37,
+		"source": "present"
+	},
+	{
+		"hue_deg": 32,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.442,
+		"mean": "#986b36",
+		"saturation": 0.643,
+		"source": "present"
+	},
+	{
+		"hue_deg": 35,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.727,
+		"mean": "#dbb581",
+		"saturation": 0.411,
+		"source": "present"
+	},
+	{
+		"hue_deg": 49,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.709,
+		"mean": "#d0b849",
+		"saturation": 0.648,
+		"source": "present"
+	},
+	{
+		"hue_deg": 71,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.279,
+		"mean": "#424f0d",
+		"saturation": 0.837,
+		"source": "present"
+	},
+	{
+		"hue_deg": 48,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "lawn",
+		"luminance": 0.354,
+		"mean": "#695b25",
+		"saturation": 0.649,
+		"source": "present"
+	},
+	{
+		"hue_deg": 47,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.772,
+		"mean": "#cec5a6",
+		"saturation": 0.198,
+		"source": "present"
+	},
+	{
+		"hue_deg": 33,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.841,
+		"mean": "#e2d5c5",
+		"saturation": 0.128,
+		"source": "present"
+	},
+	{
+		"hue_deg": 37,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.201,
+		"mean": "#3d3220",
+		"saturation": 0.476,
+		"source": "present"
+	},
+	{
+		"hue_deg": 252,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.175,
+		"mean": "#2d2c2f",
+		"saturation": 0.06,
+		"source": "present"
+	},
+	{
+		"hue_deg": 85,
+		"image": "s_at_8.08_20.97_0_4.85.png",
+		"kind": "vegetation",
+		"luminance": 0.07,
+		"mean": "#0f1408",
+		"saturation": 0.58,
+		"source": "present"
+	},
+	{
+		"hue_deg": 82,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "vegetation",
+		"luminance": 0.066,
+		"mean": "#0f1209",
+		"saturation": 0.515,
+		"source": "present"
+	},
+	{
+		"hue_deg": 29,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "road",
+		"luminance": 0.437,
+		"mean": "#7a6e62",
+		"saturation": 0.201,
+		"source": "present"
+	},
+	{
+		"hue_deg": 196,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "far",
+		"luminance": 0.599,
+		"mean": "#929a9e",
+		"saturation": 0.075,
+		"source": "present"
+	},
+	{
+		"hue_deg": 190,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "far",
+		"luminance": 0.476,
+		"mean": "#717c7e",
+		"saturation": 0.103,
+		"source": "present"
+	},
+	{
+		"hue_deg": 37,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.476,
+		"mean": "#98763f",
+		"saturation": 0.586,
+		"source": "present"
+	},
+	{
+		"hue_deg": 36,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.434,
+		"mean": "#8c6b3b",
+		"saturation": 0.576,
+		"source": "present"
+	},
+	{
+		"hue_deg": 32,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.561,
+		"mean": "#998e81",
+		"saturation": 0.154,
+		"source": "present"
+	},
+	{
+		"hue_deg": 35,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.635,
+		"mean": "#bc9f77",
+		"saturation": 0.367,
+		"source": "present"
+	},
+	{
+		"hue_deg": 36,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.57,
+		"mean": "#a78f6a",
+		"saturation": 0.369,
+		"source": "present"
+	},
+	{
+		"hue_deg": 0,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.084,
+		"mean": "#4b0707",
+		"saturation": 0.906,
+		"source": "present"
+	},
+	{
+		"hue_deg": 2,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.076,
+		"mean": "#3b0907",
+		"saturation": 0.884,
+		"source": "present"
+	},
+	{
+		"hue_deg": 36,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.435,
+		"mean": "#836d4c",
+		"saturation": 0.417,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 31,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.279,
+		"mean": "#5e4428",
+		"saturation": 0.579,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 33,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.382,
+		"mean": "#785e3e",
+		"saturation": 0.481,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 48,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.365,
+		"mean": "#6a5e2f",
+		"saturation": 0.558,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 57,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.256,
+		"mean": "#45441d",
+		"saturation": 0.585,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 142,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "lawn",
+		"luminance": 0.043,
+		"mean": "#050d08",
+		"saturation": 0.608,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 40,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.747,
+		"mean": "#cebd9c",
+		"saturation": 0.242,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 33,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.788,
+		"mean": "#dac6af",
+		"saturation": 0.196,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 133,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.316,
+		"mean": "#48544a",
+		"saturation": 0.148,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 196,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.276,
+		"mean": "#374a51",
+		"saturation": 0.319,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 75,
+		"image": "s_at_8.08_20.97_0_4.85.png",
+		"kind": "vegetation",
+		"luminance": 0.087,
+		"mean": "#15180b",
+		"saturation": 0.517,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 65,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "vegetation",
+		"luminance": 0.095,
+		"mean": "#181a0b",
+		"saturation": 0.556,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 30,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "road",
+		"luminance": 0.367,
+		"mean": "#685c50",
+		"saturation": 0.227,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 171,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "far",
+		"luminance": 0.412,
+		"mean": "#606c6a",
+		"saturation": 0.105,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 160,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "far",
+		"luminance": 0.327,
+		"mean": "#4b5652",
+		"saturation": 0.122,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 62,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.241,
+		"mean": "#3f3f28",
+		"saturation": 0.372,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 35,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.405,
+		"mean": "#81643d",
+		"saturation": 0.525,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 78,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.361,
+		"mean": "#5b5d58",
+		"saturation": 0.048,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 33,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.565,
+		"mean": "#aa8c68",
+		"saturation": 0.391,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 120,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.287,
+		"mean": "#424c41",
+		"saturation": 0.142,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 15,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.127,
+		"mean": "#461809",
+		"saturation": 0.871,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 14,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.088,
+		"mean": "#2a120a",
+		"saturation": 0.754,
+		"source": "storm"
+	},
+	{
+		"hue_deg": 34,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.495,
+		"mean": "#8f7c63",
+		"saturation": 0.305,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 28,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.328,
+		"mean": "#67503c",
+		"saturation": 0.42,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 31,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.486,
+		"mean": "#91795f",
+		"saturation": 0.343,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 46,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.459,
+		"mean": "#83754b",
+		"saturation": 0.426,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 58,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.311,
+		"mean": "#525135",
+		"saturation": 0.356,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 45,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "lawn",
+		"luminance": 0.285,
+		"mean": "#52492e",
+		"saturation": 0.437,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 43,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.739,
+		"mean": "#c5bca7",
+		"saturation": 0.153,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 30,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.796,
+		"mean": "#d4c9bf",
+		"saturation": 0.101,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 26,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.418,
+		"mean": "#726962",
+		"saturation": 0.141,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 249,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.377,
+		"mean": "#615f68",
+		"saturation": 0.086,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 65,
+		"image": "s_at_8.08_20.97_0_4.85.png",
+		"kind": "vegetation",
+		"luminance": 0.145,
+		"mean": "#25261e",
+		"saturation": 0.206,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 50,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "vegetation",
+		"luminance": 0.132,
+		"mean": "#242219",
+		"saturation": 0.296,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 20,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "road",
+		"luminance": 0.445,
+		"mean": "#7a706b",
+		"saturation": 0.126,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 233,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "far",
+		"luminance": 0.574,
+		"mean": "#91929c",
+		"saturation": 0.071,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 230,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "far",
+		"luminance": 0.498,
+		"mean": "#7d7f88",
+		"saturation": 0.077,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 34,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.447,
+		"mean": "#866f51",
+		"saturation": 0.394,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 34,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.487,
+		"mean": "#92795a",
+		"saturation": 0.381,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 26,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.585,
+		"mean": "#9e948c",
+		"saturation": 0.111,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 33,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.648,
+		"mean": "#b8a388",
+		"saturation": 0.263,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 33,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.577,
+		"mean": "#a4917a",
+		"saturation": 0.254,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 11,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.197,
+		"mean": "#5a281d",
+		"saturation": 0.675,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 9,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.186,
+		"mean": "#502720",
+		"saturation": 0.603,
+		"source": "haze"
+	},
+	{
+		"hue_deg": 42,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.592,
+		"mean": "#a3977a",
+		"saturation": 0.251,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 34,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.407,
+		"mean": "#79654b",
+		"saturation": 0.38,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 37,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.611,
+		"mean": "#ad9a7b",
+		"saturation": 0.286,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 53,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.559,
+		"mean": "#98915b",
+		"saturation": 0.399,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 72,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.383,
+		"mean": "#5e673b",
+		"saturation": 0.422,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 55,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "lawn",
+		"luminance": 0.364,
+		"mean": "#625f3b",
+		"saturation": 0.4,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 62,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.734,
+		"mean": "#bcbda9",
+		"saturation": 0.107,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 45,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.795,
+		"mean": "#cdcbc4",
+		"saturation": 0.043,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 63,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.432,
+		"mean": "#6f6f61",
+		"saturation": 0.134,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 202,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.391,
+		"mean": "#5c656a",
+		"saturation": 0.134,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 83,
+		"image": "s_at_8.08_20.97_0_4.85.png",
+		"kind": "vegetation",
+		"luminance": 0.174,
+		"mean": "#282f1d",
+		"saturation": 0.388,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 76,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "vegetation",
+		"luminance": 0.131,
+		"mean": "#1f2316",
+		"saturation": 0.381,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 38,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "road",
+		"luminance": 0.544,
+		"mean": "#8e8a85",
+		"saturation": 0.064,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 196,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "far",
+		"luminance": 0.477,
+		"mean": "#6e7c81",
+		"saturation": 0.15,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 186,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "far",
+		"luminance": 0.397,
+		"mean": "#59686a",
+		"saturation": 0.159,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 42,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.492,
+		"mean": "#8e7d55",
+		"saturation": 0.401,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 41,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.433,
+		"mean": "#7c6e4e",
+		"saturation": 0.372,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 77,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.566,
+		"mean": "#90918d",
+		"saturation": 0.025,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 40,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.642,
+		"mean": "#b0a388",
+		"saturation": 0.23,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 48,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.499,
+		"mean": "#85806a",
+		"saturation": 0.2,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 12,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.167,
+		"mean": "#512115",
+		"saturation": 0.743,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 9,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.118,
+		"mean": "#351813",
+		"saturation": 0.636,
+		"source": "clear"
+	},
+	{
+		"hue_deg": 37,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.422,
+		"mean": "#7d6a4b",
+		"saturation": 0.397,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 30,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.253,
+		"mean": "#533d28",
+		"saturation": 0.517,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 34,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.431,
+		"mean": "#836b4c",
+		"saturation": 0.421,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 48,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.378,
+		"mean": "#6d6133",
+		"saturation": 0.529,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 63,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.242,
+		"mean": "#3f4020",
+		"saturation": 0.507,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 75,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "lawn",
+		"luminance": 0.106,
+		"mean": "#1a1c14",
+		"saturation": 0.307,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 43,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.758,
+		"mean": "#cdc1a2",
+		"saturation": 0.212,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 36,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.821,
+		"mean": "#ded0bb",
+		"saturation": 0.158,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 48,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.39,
+		"mean": "#676456",
+		"saturation": 0.17,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 202,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.349,
+		"mean": "#555a5d",
+		"saturation": 0.087,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 81,
+		"image": "s_at_8.08_20.97_0_4.85.png",
+		"kind": "vegetation",
+		"luminance": 0.122,
+		"mean": "#1d2116",
+		"saturation": 0.314,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 69,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "vegetation",
+		"luminance": 0.122,
+		"mean": "#1f2015",
+		"saturation": 0.367,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 31,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "road",
+		"luminance": 0.379,
+		"mean": "#685f57",
+		"saturation": 0.164,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 197,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "far",
+		"luminance": 0.539,
+		"mean": "#848b8d",
+		"saturation": 0.067,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 188,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "far",
+		"luminance": 0.446,
+		"mean": "#6c7374",
+		"saturation": 0.072,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 40,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.335,
+		"mean": "#635437",
+		"saturation": 0.45,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 35,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.476,
+		"mean": "#92764e",
+		"saturation": 0.467,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 35,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.485,
+		"mean": "#837b6f",
+		"saturation": 0.151,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 35,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.636,
+		"mean": "#b99f7b",
+		"saturation": 0.337,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 46,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.369,
+		"mean": "#635e4e",
+		"saturation": 0.217,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 15,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.186,
+		"mean": "#592615",
+		"saturation": 0.766,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 13,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.147,
+		"mean": "#421f15",
+		"saturation": 0.673,
+		"source": "rain"
+	},
+	{
+		"hue_deg": 33,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.398,
+		"mean": "#7a6245",
+		"saturation": 0.44,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 29,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "ground",
+		"luminance": 0.247,
+		"mean": "#553b23",
+		"saturation": 0.584,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 31,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.408,
+		"mean": "#806446",
+		"saturation": 0.453,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 40,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.329,
+		"mean": "#65532e",
+		"saturation": 0.547,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 45,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "ground",
+		"luminance": 0.218,
+		"mean": "#41381a",
+		"saturation": 0.602,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 35,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "lawn",
+		"luminance": 0.068,
+		"mean": "#171108",
+		"saturation": 0.629,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 37,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.723,
+		"mean": "#c9b79a",
+		"saturation": 0.235,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 33,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "wall_sun",
+		"luminance": 0.785,
+		"mean": "#d9c6af",
+		"saturation": 0.195,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 33,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.395,
+		"mean": "#76624a",
+		"saturation": 0.374,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 29,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_shade",
+		"luminance": 0.344,
+		"mean": "#635649",
+		"saturation": 0.265,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 37,
+		"image": "s_at_8.08_20.97_0_4.85.png",
+		"kind": "vegetation",
+		"luminance": 0.066,
+		"mean": "#151009",
+		"saturation": 0.567,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 36,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "vegetation",
+		"luminance": 0.096,
+		"mean": "#1f180c",
+		"saturation": 0.613,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 29,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "road",
+		"luminance": 0.336,
+		"mean": "#655342",
+		"saturation": 0.353,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 32,
+		"image": "s_at_14.66_28.18_30_4.85.png",
+		"kind": "far",
+		"luminance": 0.332,
+		"mean": "#605345",
+		"saturation": 0.28,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 34,
+		"image": "s_at_41.5_3_30_1.39.png",
+		"kind": "far",
+		"luminance": 0.276,
+		"mean": "#504537",
+		"saturation": 0.315,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 34,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.327,
+		"mean": "#6a5030",
+		"saturation": 0.549,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 33,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.475,
+		"mean": "#937552",
+		"saturation": 0.445,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 31,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.303,
+		"mean": "#584c3f",
+		"saturation": 0.277,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 32,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.629,
+		"mean": "#b99d7c",
+		"saturation": 0.328,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 34,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.379,
+		"mean": "#735e44",
+		"saturation": 0.405,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 17,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.181,
+		"mean": "#542613",
+		"saturation": 0.774,
+		"source": "dusk"
+	},
+	{
+		"hue_deg": 9,
+		"image": "t_at_60.5_34.5_30_1.39.png",
+		"kind": "wall_town",
+		"luminance": 0.069,
+		"mean": "#250d08",
+		"saturation": 0.781,
+		"source": "dusk"
+	}
+]

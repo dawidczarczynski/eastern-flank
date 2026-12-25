@@ -280,7 +280,7 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-9676,
+11120,
 0
 ],
 "test_close_camera.gd": [
@@ -400,8 +400,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-3939,
-3939
+4126,
+4126
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -476,8 +476,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-3257,
-3257
+3061,
+3061
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -508,8 +508,8 @@
 5544
 ],
 "test_forest_full_trees.gd": [
-7394,
-7394
+17465,
+17465
 ],
 "test_forest_mantle.gd": [
 999,
@@ -556,8 +556,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-15424,
-15424
+5932,
+5932
 ],
 "test_graphics_quality.gd": [
 22,
@@ -588,8 +588,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-1913,
-1913
+51,
+51
 ],
 "test_heavy_move.gd": [
 1,
@@ -688,8 +688,8 @@
 209
 ],
 "test_launcher_aim.gd": [
-19,
-19
+1249,
+1249
 ],
 "test_launcher_pose.gd": [
 21,
@@ -730,6 +730,10 @@
 "test_look_stats.gd": [
 4777,
 4777
+],
+"test_look_study.gd": [
+1103,
+1103
 ],
 "test_losses_back.gd": [
 634,
@@ -776,16 +780,16 @@
 18946
 ],
 "test_map_view_detail.gd": [
-3150,
-3150
+6785,
+6785
 ],
 "test_map_view_overlays.gd": [
 6418,
 6418
 ],
 "test_map_view_rivers.gd": [
-5002,
-5002
+7746,
+7746
 ],
 "test_map_warm_up.gd": [
 1,
@@ -832,8 +836,8 @@
 1656
 ],
 "test_model_merge.gd": [
-1616,
-1616
+4602,
+4602
 ],
 "test_model_size_floor.gd": [
 1,
@@ -980,8 +984,8 @@
 4
 ],
 "test_platoon_points.gd": [
-1783,
-1783
+2969,
+2969
 ],
 "test_political_decisions.gd": [
 1495,
@@ -1074,6 +1078,10 @@
 "test_render_unit_soldier.gd": [
 1,
 1
+],
+"test_repetition_score.gd": [
+7491,
+7491
 ],
 "test_replay.gd": [
 745,
@@ -1224,8 +1232,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-154,
-154
+164,
+164
 ],
 "test_salvo_timing.gd": [
 57,
@@ -1304,8 +1312,8 @@
 8
 ],
 "test_soldier_anatomy.gd": [
-2305,
-2305
+3540,
+3540
 ],
 "test_sound_bank.gd": [
 6,
@@ -1336,8 +1344,8 @@
 2736
 ],
 "test_staff_map_air_defence.gd": [
-1479,
-1479
+1383,
+1383
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1376,8 +1384,8 @@
 10769
 ],
 "test_staff_map_end_model.gd": [
-834,
-834
+876,
+876
 ],
 "test_staff_map_escalation.gd": [
 4708,
@@ -1756,8 +1764,8 @@
 6844
 ],
 "test_turret_aim.gd": [
-1435,
-1435
+5,
+5
 ],
 "test_unit_catalog.gd": [
 6327,
@@ -1780,16 +1788,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-4073,
-4073
+6822,
+6822
 ],
 "test_unit_model_contract.gd": [
-4429,
-74
+3509,
+3509
 ],
 "test_unit_models.gd": [
-3168,
-3168
+243,
+243
 ],
 "test_unit_popup.gd": [
 28,

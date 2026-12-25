@@ -10,6 +10,7 @@ const ScreenshotImage := preload("res://tools/screenshot_image.gd")
 const BorderSeam := preload("res://tools/border_seam.gd")
 const PerfProfile := preload("res://tools/perf_profile.gd")
 const TerrainMacroDebug := preload("res://tools/terrain_macro_debug.gd")
+const LookStudy := preload("res://tools/look_study.gd")
 const SCENE_PATH := "res://scenes/battle/battle.tscn"
 const ARENA_SCENE_PATH := "res://scenes/battle/arena.tscn"
 const TERRAIN_VIEW_SCENE_PATH := "res://scenes/battle/terrain_view.tscn"
@@ -98,6 +99,7 @@ func _initialize() -> void:
 	var look_preset := OS.get_environment("SCREENSHOT_LOOK")
 	if look_preset != "":
 		LookPreset.apply(StringName(look_preset))
+	LookStudy.apply_from_environment()
 	var scene_name := OS.get_environment("SCREENSHOT_SCENE")
 	var scene_path := SCENE_PATH
 	match scene_name:
@@ -178,6 +180,7 @@ func _process(_delta: float) -> bool:
 			_apply_catalog_state(_catalog_spec)
 	if _first_frame and _is_battle:
 		_first_frame = false
+		LookStudy.add_mist(_battle)
 		if OS.get_environment("SCREENSHOT_STREAM") != "":
 			# TASK-275m: the map view streams as in play from the first frame on (with LOAD_FULL=0
 			# and SCREENSHOT_MEASURE_FRAMES: the frame cost while the rest of the rings fill in).
@@ -590,6 +593,7 @@ func _apply_orders_state(state: String, argument: String) -> bool:
 ## Waits for the current frame to be drawn, then validates and saves it. Fails the run on error.
 func _grab_and_save(path: String) -> bool:
 	_hide_debug_layers()
+	_hide_screen_layers()
 	_print_picks()
 	if OS.get_environment("SCREENSHOT_HIDE") != "":
 		await process_frame
@@ -730,6 +734,34 @@ func _hide_debug_layers() -> void:
 					hidden.append(String(node.name))
 				break
 	print("SCREENSHOT_HIDE: hid %s" % [hidden])
+
+
+## SCREENSHOT_CLEAN=<hud|panels|decor|grid|units|markers>,... (TASK-317a): takes the whole HUD, its
+## panels (the screen decoration stays), the screen decoration (scanlines, vignette), the hex grid
+## or the units out of the capture.
+func _hide_screen_layers() -> void:
+	if not _is_battle:
+		return
+	for layer in OS.get_environment("SCREENSHOT_CLEAN").split(",", false):
+		match layer:
+			"hud":
+				(_battle.get("_hud_root") as Control).visible = false
+			"panels":
+				for panel: Node in (_battle.get("_hud_root") as Control).get_children():
+					if panel is Control and panel.name != &"ScreenDecor":
+						(panel as Control).visible = false
+			"decor":
+				(_battle.find_child("ScreenDecor", true, false) as Control).visible = false
+			"grid":
+				(_battle.find_child("GridLines", true, false) as Node3D).visible = false
+			"units":
+				for view: Node in _battle.find_children("*", "UnitView", true, false):
+					(view as Node3D).visible = false
+			"markers":
+				for view: Node in _battle.find_children("*", "UnitView", true, false):
+					(view as UnitView).hide_markers()
+			_:
+				printerr("ERROR: unknown SCREENSHOT_CLEAN layer '%s'" % layer)
 
 
 func _is_perf_run() -> bool:

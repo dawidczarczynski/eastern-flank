@@ -5,6 +5,7 @@ Photos of fields in NE Poland (Podlaskie, Suwalszczyzna; rapeseed and one ripe w
 - `regions.json`: the measured rectangle (fractions of the photo: x0, y0, x1, y1) and crop kind of each region.
 - `measured.json`: HSV percentiles per region and the per-kind ranges, written by `tools/reference_colours.sh` and read by `tests/unit/test_crop_palette.gd`.
 - Re-measure: `tools/reference_colours.sh <dir>` where `<dir>` holds the linked-only photos below under their `cache` names (without it their old values are kept); overlays with the rectangles go to `.screenshots/reference/`.
+- `look_regions.json`, `look_measured.json` (TASK-317a): hand-marked ground, wall (`wall_town`: fronts of seven ordinary town houses), vegetation, road and far-distance rectangles on the cinematic stills (`docs/design/look_references.md`, never committed) and on our renders, and the mean colour of each per look (`present`, `storm`, `haze`, `clear`, `rain`, `dusk`). Written by `tools/look_colours_main.gd`; no game code or test reads them.
 
 ## Committed photos (CC0 / CC BY; Commons thumbnails, 1920 px wide)
 

@@ -729,6 +729,11 @@ const PRESETS := {
 }
 
 static var _active: Dictionary = PRESETS[DEFAULT_PRESET]
+## Study overrides (TASK-317a, tools/look_study.gd), merged over everything below including the
+## REAL_SIZE_* values: {"sun" / "grade" / "clouds" / "air" / "leaf_colors" / "satellite" /
+## "vegetation" / "fields": Dictionary, "layer_tints": Array}. Empty in the game: only the dev
+## tools set it, reset() clears it.
+static var _study := {}
 
 
 ## The values of a preset (a copy); an unknown name warns and returns the default.
@@ -746,17 +751,33 @@ static func apply(preset_name: StringName) -> void:
 
 
 static func reset() -> void:
+	_study = {}
 	apply(DEFAULT_PRESET)
 
 
+## Sets the study overrides (a copy) and drops the baked grade.
+static func set_study(values: Dictionary) -> void:
+	_study = values.duplicate(true)
+	ColorGrade.reset_cache()
+
+
+## `merged` with the study's `key` entry merged in (nothing in the game).
+static func _with_study(merged: Dictionary, key: String) -> Dictionary:
+	if _study.has(key):
+		merged.merge((_study[key] as Dictionary).duplicate(true), true)
+	return merged
+
+
 static func layer_tints(base: Array[Vector3]) -> Array[Vector3]:
-	var tints: Array = _active.get("layer_tints", base)
+	var tints: Array = _study.get("layer_tints", _active.get("layer_tints", base))
 	var result: Array[Vector3] = []
 	result.assign(tints)
 	return result
 
 
 static func leaf_color(species: StringName, base: Color) -> Color:
+	if _study.has("leaf_colors"):
+		return (_study["leaf_colors"] as Dictionary).get(species, base)
 	if REAL_SIZE_LEAF_COLORS.has(species):
 		return REAL_SIZE_LEAF_COLORS[species]
 	return (_active.get("leaf_colors", {}) as Dictionary).get(species, base)
@@ -771,17 +792,23 @@ static func autumn_share() -> float:
 	return REAL_SIZE_AUTUMN_SHARE
 
 
+## Aerial perspective values (a copy): REAL_SIZE_AIR.
+static func air() -> Dictionary:
+	return _with_study(REAL_SIZE_AIR.duplicate(true), "air")
+
+
 static func _apply_real_size_air(env: Environment) -> void:
+	var values := air()
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_depth_begin = MapScale.to_units(REAL_SIZE_AIR["begin_m"])
-	env.fog_depth_end = MapScale.to_units(REAL_SIZE_AIR["end_m"])
-	env.fog_depth_curve = REAL_SIZE_AIR["curve"]
-	env.fog_light_color = REAL_SIZE_AIR["color"]
-	env.fog_light_energy = REAL_SIZE_AIR["energy"]
-	env.fog_sun_scatter = REAL_SIZE_AIR["sun_scatter"]
-	env.fog_aerial_perspective = REAL_SIZE_AIR["aerial_perspective"]
-	env.fog_sky_affect = REAL_SIZE_AIR["sky_affect"]
+	env.fog_depth_begin = MapScale.to_units(values["begin_m"])
+	env.fog_depth_end = MapScale.to_units(values["end_m"])
+	env.fog_depth_curve = values["curve"]
+	env.fog_light_color = values["color"]
+	env.fog_light_energy = values["energy"]
+	env.fog_sun_scatter = values["sun_scatter"]
+	env.fog_aerial_perspective = values["aerial_perspective"]
+	env.fog_sky_affect = values["sky_affect"]
 
 
 ## Open-ground vegetation values of the active preset (a copy): MEADOW_OFF with the preset's
@@ -797,7 +824,7 @@ static func meadow() -> Dictionary:
 static func vegetation() -> Dictionary:
 	var merged := VEGETATION_DEFAULT.duplicate(true)
 	merged.merge((_active.get("vegetation", {}) as Dictionary).duplicate(true), true)
-	return merged
+	return _with_study(merged, "vegetation")
 
 
 ## Sun and ambient values of the active preset (a copy): SUN_DEFAULT with the preset's "sun"
@@ -806,7 +833,7 @@ static func sun() -> Dictionary:
 	var merged := SUN_DEFAULT.duplicate(true)
 	merged.merge((_active.get("sun", {}) as Dictionary).duplicate(true), true)
 	merged.merge(REAL_SIZE_SUN.duplicate(true), true)
-	return merged
+	return _with_study(merged, "sun")
 
 
 ## The unit vector towards the sun of `values` (sun()).
@@ -839,7 +866,7 @@ static func fields() -> Dictionary:
 	merged.merge((_active.get("fields", {}) as Dictionary).duplicate(true), true)
 	merged.merge(REAL_SIZE_FIELDS.duplicate(true), true)
 	_merge_catalog(merged["crops"])
-	return merged
+	return _with_study(merged, "fields")
 
 
 ## The shares and colours of the CropCatalog over `crops`; the older kinds the catalog does not
@@ -868,7 +895,7 @@ static func _merge_catalog(crops: Dictionary) -> void:
 static func satellite() -> Dictionary:
 	var merged := SATELLITE_DEFAULT.duplicate(true)
 	merged.merge((_active.get("satellite", {}) as Dictionary).duplicate(true), true)
-	return merged
+	return _with_study(merged, "satellite")
 
 
 ## Cloud shadow values of the active preset (a copy): CLOUDS_DEFAULT with the preset's "clouds"
@@ -877,7 +904,7 @@ static func clouds() -> Dictionary:
 	var merged := CLOUDS_DEFAULT.duplicate(true)
 	merged.merge((_active.get("clouds", {}) as Dictionary).duplicate(true), true)
 	merged.merge(REAL_SIZE_CLOUDS.duplicate(true), true)
-	return merged
+	return _with_study(merged, "clouds")
 
 
 ## `base` with the active preset's overrides and REAL_SIZE_GRADE merged in.
@@ -885,7 +912,7 @@ static func grade(base: Dictionary) -> Dictionary:
 	var merged := base.duplicate()
 	merged.merge(_active.get("grade", {}), true)
 	merged.merge(REAL_SIZE_GRADE, true)
-	return merged
+	return _with_study(merged, "grade")
 
 
 ## Water shader parameters of the active preset (empty for `current`).
