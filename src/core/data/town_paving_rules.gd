@@ -69,8 +69,11 @@ static var _load_mutex := Mutex.new()
 @export var lowered_m := 2.5
 
 @export var cycle_m := 2.0
-## 1 per zone where a cycle path is red asphalt; red pavers elsewhere.
-@export var cycle_asphalt_by_zone: PackedByteArray
+## The bicycle painted on a cycle path: its size (across, along), the metres from one to the next
+## and the distance it keeps from a junction (TownCyclePaths).
+@export var cycle_symbol_m := Vector2(1.0, 1.7)
+@export var cycle_symbol_every_m := 40.0
+@export var cycle_symbol_junction_m := 5.0
 @export var park_path_m := 2.0
 ## TownGroundRules.area_tags of the parks that keep their foot ways.
 @export var park_tags: PackedStringArray
@@ -87,8 +90,8 @@ static var _load_mutex := Mutex.new()
 @export var walk_repeat_m: PackedFloat32Array
 @export var walk_colours: PackedColorArray
 @export var kerb_colours: PackedColorArray
-@export var cycle_asphalt_colour := Color(0.5, 0.29, 0.25)
-@export var cycle_pavers_colour := Color(0.52, 0.31, 0.27)
+## The asphalt of a cycle path, a little lighter than a carriageway's.
+@export var cycle_path_colour := Color(0.47, 0.475, 0.48)
 ## Unpaved service roads of a town.
 @export var gravel_colour := Color(0.46, 0.44, 0.39)
 @export var bay_line_m := 0.1
@@ -161,8 +164,7 @@ func problem() -> String:
 		&"clean_edge_by_zone",
 		&"drop_foot_ways_by_zone",
 		&"strip_by_zone",
-		&"bays_by_zone",
-		&"cycle_asphalt_by_zone"
+		&"bays_by_zone"
 	]:
 		if len(get(column)) != zones:
 			return "%s: %d rows for %d zones" % [column, len(get(column)), zones]
@@ -172,6 +174,8 @@ func problem() -> String:
 	for tags: PackedStringArray in [park_tags, parking_tags, kerb_line_tags]:
 		if tags.is_empty() or kinds_of(tags).size() != tags.size():
 			return "unknown area tag in %s" % [tags]
+	if cycle_symbol_every_m <= cycle_symbol_m.y or cycle_symbol_m.x > cycle_m:
+		return "the bicycle of a cycle path does not fit"
 	if walk_min_m <= kerb_m or change_m <= 0.0:
 		return "the narrowest sidewalk is no wider than its kerb"
 	return ""

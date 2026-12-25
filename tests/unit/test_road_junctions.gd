@@ -28,8 +28,14 @@ func _grid(runs: Array[Dictionary]) -> HexGrid:
 		roads.run_sizes.append(pts.size())
 		roads.run_classes.append(run.get("class", 3))
 		roads.run_surfaces.append(run.get("surface", 0))
-		roads.run_widths.append(0.0)
-		roads.run_width_sources.append(RoadGeometry.WidthSource.CLASS_DEFAULT)
+		roads.run_widths.append(run.get("width", 0.0))
+		roads.run_width_sources.append(
+			(
+				RoadGeometry.WidthSource.TAG
+				if run.has("width")
+				else RoadGeometry.WidthSource.CLASS_DEFAULT
+			)
+		)
 		roads.run_flags.append(run.get("flags", 0))
 		roads.run_layers.append(run.get("layer", 0))
 		roads.run_points.append_array(pts)
@@ -150,6 +156,26 @@ func test_a_slip_road_merges_in_a_taper_to_the_gore_nose() -> void:
 	assert_true(absf(span.y - span.x - nose) < 0.5, "ramp starts at %f m" % (span.y - span.x))
 	for chain: Dictionary in (joins["patches"][0] as Dictionary)["chains"]:
 		assert_true((chain["points"] as PackedVector2Array).size() <= 4, "straight taper, no arc")
+
+
+func test_a_minor_road_stays_off_the_through_road_when_its_next_junction_is_near() -> void:
+	# 14 m street, a service road from the side that crosses a path 10 m from the street's middle:
+	# its share of those 10 m is less than half the street.
+	var runs: Array[Dictionary] = [
+		_run([Vector2(0, 0), Vector2(100, 0), Vector2(200, 0)], 3, {"width": 14.0}),
+		_run([Vector2(100, 0), Vector2(100, 10), Vector2(100, 60)], 5),
+		_run([Vector2(60, 10), Vector2(100, 10), Vector2(140, 10)], 6),
+	]
+	var made := RoadRibbons.junctions(_grid(runs))
+	var span := Vector2(INF, 0.0)
+	for cut: Vector2 in made["cuts"][1]:
+		if cut.x < 0.01:
+			span = cut
+	assert_true(span.y >= 6.7 - 0.01 and span.y < 10.0, "cut %s" % span)
+	for patch: Dictionary in made["patches"]:
+		for p: Vector2 in patch["points"]:
+			var least := 7.0 - RoadJunctions.MOUTH_INSET_M - 0.01
+			assert_true(absf(p.y) >= least, "%s lies on the street" % p)
 
 
 func test_a_repeated_vertex_is_no_junction() -> void:

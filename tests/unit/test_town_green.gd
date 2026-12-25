@@ -38,7 +38,7 @@ static func green_of(
 		paving = {
 			"roads": grid.roads(),
 			"courses": RoadRibbons.courses(grid),
-			"half": RoadRibbons.junction_info(grid)["half"],
+			"widths": RoadDrawnWidths.of(grid),
 		}
 	var footprints := BuildingFootprints.new(Paving.buildings_of(houses))
 	return TownGreenMap.make(map, footprints, paving, false, true, table)

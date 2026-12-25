@@ -57,7 +57,7 @@ static func colour_for_battle(
 ## pixels are read on the worker, which must then be the only reader of that layer (its chunk
 ## caches take no lock) until the job is joined: the lazy layer reads of the battle's `grid` – its
 ## water and roads – are made here first on the calling thread, and MapView.build joins the job
-## before the land beyond the map reads the layer and gathers the buildings only after that. An
+## before the land beyond the map reads the layer; the buildings' source is opened here too. An
 ## imported map's whole raster needs no worker. `ring` (TASK-226b, the view draws the water past
 ## the map edge): the grid's MapRing is made here first too, so MapView.build can start the water
 ## terrain over the ring on a worker while the colour is read.
@@ -76,6 +76,7 @@ static func colour_job(
 		return WorkerJob.start(func() -> SatelliteColour: return made, false, "Colour")
 	grid.water()
 	grid.roads()
+	grid.open_buildings()  # they are gathered on another worker (RoadCourses.start)
 	if ring:
 		grid.ring()
 	var region: Rect2i = where[1]

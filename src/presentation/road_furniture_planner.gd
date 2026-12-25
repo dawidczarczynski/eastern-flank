@@ -11,7 +11,8 @@ extends RefCounted
 ## stands. Pure, deterministic and thread-safe (a plan keeps all its state in locals).
 ##
 ## Everything in metres, x east, z south, in the frame of RoadGeometry (grid frame). A road
-## (`runs`) is {line: PackedVector2Array, class: int, half_m: carriageway half width, verge_m,
+## (`runs`) is {line: PackedVector2Array, class: int, half_m: carriageway half width at its widest
+## place, stations: its half widths along a tapered road (RoadFurnitureRuns; optional), verge_m,
 ## bridge: bool (the run is a bridge deck)}; `bridges` are {position: Vector2, span_m: float};
 ## `world` has optional Callables: height(Vector2) -> float, built_up(Vector2) -> bool,
 ## building(Vector2) -> bool (a footprint covers the point; without it built-up land stands in for
@@ -24,7 +25,6 @@ extends RefCounted
 
 enum Stand { GROUND, EARTH, NOWHERE }
 
-## Cell of the index of road segments, metres (a query looks at the 3 x 3 cells around a point).
 ## Modes whose items stand on the slot grid of the road.
 const SLOT_MODES: Array[int] = [
 	RoadFurnitureRule.Mode.ALWAYS,
@@ -35,6 +35,7 @@ const SLOT_MODES: Array[int] = [
 	RoadFurnitureRule.Mode.PERIODIC,
 ]
 
+## Cell of the index of road segments, metres (a query looks at the 3 x 3 cells around a point).
 const INDEX_CELL_M := 32.0
 ## Cell of the index of road boxes, metres.
 const RUN_CELL_M := 256.0
@@ -141,6 +142,14 @@ func _init(
 				_clearance_m,
 				float(runs[id]["half_m"]) + float(runs[id]["verge_m"]) + rules.ribbon_clearance_m
 			)
+
+
+## Half width of the carriageway of `run` (an entry of `runs`), `s` metres along it.
+static func half_at(run: Dictionary, s: float) -> float:
+	var stations: PackedVector2Array = run.get("stations", PackedVector2Array())
+	if stations.is_empty():
+		return run["half_m"]
+	return RoadDrawnWidths.at_stations(stations, s)
 
 
 ## The cells of the road box index that `box` touches.
@@ -397,6 +406,9 @@ func _plan_slots(
 	var run := _runs[id]
 	var half: float = run["half_m"]
 	var edge := half + row.offset_m
+	var stations: PackedVector2Array = run.get("stations", PackedVector2Array())
+	# Along a taper the items keep off the edge in steps, not each by its own distance.
+	var taper_step := RoadRibbons.styles().taper_step_m
 	var spacing := maxf(row.spacing_m, 0.1)
 	var extra := 0
 	var probe_every := 1
@@ -501,34 +513,41 @@ func _plan_slots(
 			raw = _dilate(raw, extra + (probe_every - 1) / 2)
 		var positions := PackedVector2Array()
 		positions.resize(count)
+		var edges := PackedFloat32Array()
+		edges.resize(count)
+		edges.fill(edge)
 		for i in count:
 			var d := tangents[i]
-			positions[i] = roads[i] + Vector2(d.y, -d.x) * (float(side) * edge)
+			if not stations.is_empty():
+				# In steps, so that a stretch along a taper stays a few stretches.
+				var drawn := RoadDrawnWidths.at_stations(stations, ss[i])
+				edges[i] = ceilf(drawn / taper_step) * taper_step + row.offset_m
+			positions[i] = roads[i] + Vector2(d.y, -d.x) * (float(side) * edges[i])
 		var cache := PackedByteArray()
 		cache.resize(count)
 		var first := -1
 		for i in range(count + 1):
 			var stands := false
 			if i < count and raw[i] == 1 and valid[i] == 1 and rect.has_point(positions[i]):
-				match _on_earth(id, positions[i], ss[i], side, edge):
+				match _on_earth(id, positions[i], ss[i], side, edges[i]):
 					Stand.GROUND:
 						var phase := posmod(k0 + i, every)
 						stands = _placeable_sampled(id, positions, valid, cache, i, phase, every)
 					Stand.EARTH:
 						stands = _clear_of_roads(id, positions[i])
-			if stands and first < 0:
-				first = i
-			elif not stands and first >= 0:
+			if first >= 0 and (not stands or edges[i] != edges[first]):
 				var spec := {
 					"cell0": k0 + first,
 					"count": i - first,
 					"step": spacing,
 					"side": side,
-					"offset": edge,
+					"offset": edges[first],
 					"param": 0,
 				}
 				_add_slice(slices, packed, id, row, spec)
 				first = -1
+			if stands and first < 0:
+				first = i
 
 
 func _dilate(raw: PackedByteArray, extra: int) -> PackedByteArray:
@@ -824,8 +843,7 @@ func _point(
 	var road := Vector2(at.x, at.y)
 	if not _context_ok(row, road):
 		return
-	var half: float = _runs[id]["half_m"]
-	var edge := half + row.offset_m
+	var edge := half_at(_runs[id], s) + row.offset_m
 	var slice := {
 		"run": id,
 		"cell0": row_index * ROW_CELL_STRIDE + roundi(s * POINT_CELL_PER_M),
@@ -861,7 +879,7 @@ func _point(
 		var sign_row := RoadFurnitureRule.new()
 		sign_row.kind = RoadFurnitureRules.Kind.SIGN
 		sign_row.road_class = row.road_class
-		var sign_edge := half + row.offset_m
+		var sign_edge := edge
 		var sign_slice := slice.duplicate()
 		sign_slice["offset_m"] = sign_edge
 		var sign_item := RoadFurnitureItems.item(
@@ -1021,7 +1039,7 @@ func _add_slice(
 	}
 	if row.kind == RoadFurnitureRules.Kind.ZEBRA:
 		slice["param"] = 0
-		slice["half_m"] = run["half_m"]
+		slice["half_m"] = half_at(run, s_first)
 		slice["lift_m"] = RoadRibbons.lift_m(RoadRibbons.rank(int(run["class"])))
 	slices.append(slice)
 

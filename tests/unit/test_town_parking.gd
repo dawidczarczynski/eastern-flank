@@ -274,14 +274,18 @@ func test_a_sidewalk_ends_square_beside_an_arm_without_one() -> void:
 			assert_true(absf(p.y - node.y) <= 2.5 + 2.5 + 0.05, "bends into the lane at %s" % p)
 
 
-## A piece of the real town: no sidewalk or bay reaches into a building; two plans are the same.
+## A piece of the real town: no sidewalk, bay or widened carriageway reaches into a building.
 func test_a_chunk_of_suwalki_keeps_its_paving_off_the_buildings() -> void:
 	var layer := TacticalLayer.find(&"suwalki_tactical")
 	var region := Rect2i(694, 684, 6, 6)
 	MapScale.apply_map_id(&"suwalki_tactical")
 	var grid := HexGrid.new()
 	grid.set_roads(RegionRoads.cut(layer, region, 0.0))
-	var footprints := BuildingFootprints.new(layer.buildings_in(region))
+	# In the frame of the cut, as the roads and the town ground (`buildings_in` is in the layer's).
+	grid.set_buildings(RegionBuildings.cut(layer, region, 0.0))
+	var footprints := BuildingFootprints.new(grid.buildings())
+	var near := footprints.in_rect(Rect2(0, 0, 1400, 1200), 0.0).size()
+	assert_true(near > 200, "%d buildings beside the streets" % near)
 	var index := RoadRibbonChunks.new(grid)
 	var paving := TownPaving.of(TownGround.cut(layer, region, 0.0), footprints)
 	index.paving = paving
@@ -302,7 +306,8 @@ func test_a_chunk_of_suwalki_keeps_its_paving_off_the_buildings() -> void:
 					continue
 				walked += 1
 				var normal := Vector2(-t.y, t.x) * (1.0 if side == 1 else -1.0)
-				if footprints.contains(middle + normal * (look.half[i] + outer - 0.05), 0.0):
+				var half := look.half_at(i, at)
+				if footprints.contains(middle + normal * (half + outer - 0.05), 0.0):
 					inside += 1
 	assert_true(walked > 1000, "%d pieces of sidewalk" % walked)
 	assert_eq(inside, 0, "pieces in a building")

@@ -397,7 +397,10 @@ static func roadside_extra_m(grid: HexGrid, index: int) -> float:
 	var halves := FeatureRibbonPlanner.half_widths(grid, FeatureRibbonPlanner.Kind.ROAD)
 	if index >= halves.size() or halves[index].is_empty():
 		return 0.0
-	return halves[index][0] * MapScale.metres_per_unit + ROAD_CROWN_CLEAR_M - ROAD_OFFSET_M.x
+	var widest := halves[index][0]
+	for half in halves[index]:  # a taper (TASK-314): the line keeps one distance
+		widest = maxf(widest, half)
+	return widest * MapScale.metres_per_unit + ROAD_CROWN_CLEAR_M - ROAD_OFFSET_M.x
 
 
 static func _plan_roadside(ctx: _Context, out: Array[Dictionary]) -> void:

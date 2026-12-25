@@ -144,9 +144,6 @@ static var _furniture: RoadFurnitureRules
 static var _active_grid := 0
 static var _active_roads := -1
 static var _active_value := false
-static var _curves_grid := 0
-static var _curves_roads := -1
-static var _curves: Array[PackedVector2Array] = []
 
 
 ## Whether a road of `class_id` gets edge lines on top of its centre marking (the furniture rules).
@@ -180,20 +177,14 @@ static func active(grid: HexGrid) -> bool:
 	return value
 
 
-## The run polylines with their bends rounded (RoadCurves, radius per class from the data),
-## metres; cached per grid and its roads_version.
+## The run polylines with their bends rounded, metres (RoadCourses keeps them).
 static func courses(grid: HexGrid) -> Array[PackedVector2Array]:
-	var id := grid.get_instance_id()
-	if _curves_grid == id and _curves_roads == grid.roads_version():
-		return _curves
-	var roads := grid.roads()
-	var radii := PackedFloat32Array()
-	for i in roads.run_count():
-		radii.append(styles().curve_radius_m(roads.run_style(i)))
-	_curves = RoadCurves.smooth_runs(roads, radii)
-	_curves_grid = id
-	_curves_roads = grid.roads_version()
-	return _curves
+	return RoadCourses.of(grid).lines
+
+
+## How wide the roads of `grid` are drawn along their courses (TASK-314).
+static func widths(grid: HexGrid) -> RoadDrawnWidths:
+	return RoadCourses.of(grid).widths
 
 
 ## Importance of a road class: 6 motorway / trunk ... 1 path, 0 unknown. Higher is drawn on top.
@@ -225,17 +216,19 @@ static func plan(grid: HexGrid) -> Dictionary:
 	var classes := PackedInt32Array()
 	var roads := grid.roads()
 	var mpu := MapScale.metres_per_unit
-	var course := courses(grid)
+	var drawn := RoadDrawnWidths.of(grid)
 	for i in roads.run_count():
 		if roads.run_has_flag(i, RoadGeometry.FLAG_TUNNEL) or roads.run_sizes[i] < 2:
 			continue
-		var poly := course[i]
+		var outline := drawn.outline(i)
+		var poly: PackedVector2Array = outline[0]
+		var widths: PackedFloat32Array = outline[1]
 		var half := PackedFloat32Array()
-		var whole := roads.run_width_m(i, styles()) * 0.5 + verge_m(roads.run_style(i))
+		var verge := verge_m(roads.run_style(i))
 		var line := PackedVector2Array()
-		for p in poly:
-			line.append(p / mpu)
-			half.append(whole / mpu)
+		for k in poly.size():
+			line.append(poly[k] / mpu)
+			half.append((widths[k] + verge) / mpu)
 		lines.append(line)
 		halves.append(half)
 		classes.append(roads.run_classes[i])
@@ -273,7 +266,7 @@ static func mesh(
 	var order := drawn_runs(roads)
 	var nodes := end_nodes(roads, order)
 	var sites := site_circles(bridge_sites, mpu)
-	var course := courses(grid)
+	var widths := RoadDrawnWidths.of(grid)
 	var joins := junctions(grid, threads)
 	var patches: Array = joins["patches"]
 	load_rules()
@@ -284,7 +277,7 @@ static func mesh(
 		if b < run_blocks:
 			for k in range(b * RUN_BLOCK, mini(order.size(), (b + 1) * RUN_BLOCK)):
 				var i := order[k]
-				append_run(part, roads, i, course[i], nodes, sites, joins, mpu)
+				append_run(part, roads, i, widths, nodes, sites, joins, mpu)
 		else:
 			var p := b - run_blocks
 			for k in range(p * PATCH_BLOCK, mini(patches.size(), (p + 1) * PATCH_BLOCK)):
@@ -365,10 +358,11 @@ static func junctions(grid: HexGrid, threads := false) -> Dictionary:
 	return RoadJunctions.build(courses(grid), junction_info(grid), threads)
 
 
-## The per-run arrays RoadJunctions reads ("half", "verge", "rank", "corner", "surface", "skip").
+## The per-run arrays RoadJunctions reads ("half": the widest place, "verge", "rank", "corner",
+## "surface", "skip") and "widths", the RoadDrawnWidths.
 static func junction_info(grid: HexGrid) -> Dictionary:
 	var roads := grid.roads()
-	var half := PackedFloat32Array()
+	var widths := RoadDrawnWidths.of(grid)
 	var verge := PackedFloat32Array()
 	var ranks := PackedInt32Array()
 	var corner := PackedFloat32Array()
@@ -376,14 +370,14 @@ static func junction_info(grid: HexGrid) -> Dictionary:
 	var skip := PackedByteArray()
 	for i in roads.run_count():
 		var style := roads.run_style(i)
-		half.append(roads.run_width_m(i, styles()) * 0.5)
 		verge.append(verge_m(style))
 		ranks.append(rank(roads.run_classes[i]))
 		corner.append(styles().corner_radius_m(style))
 		surface.append(styles().surface(style) & 3)
 		skip.append(1 if roads.run_has_flag(i, RoadGeometry.FLAG_TUNNEL) else 0)
 	return {
-		"half": half,
+		"half": widths.halves(),
+		"widths": widths,
 		"verge": verge,
 		"rank": ranks,
 		"corner": corner,
@@ -565,13 +559,14 @@ static func _tangent(points: PackedVector2Array, k: int) -> Vector2:
 	return b if b != Vector2.ZERO else (a if a != Vector2.ZERO else Vector2.RIGHT)
 
 
-## Appends the strip of run `run` to `out`. `owner` (TASK-275b, a road ribbon chunk): only the
-## intervals it keeps and their sections are appended (null: all of them, the whole-cut mesh).
+## Appends the strip of run `run` to `out`, as wide as `widths` says. `owner` (TASK-275b, a road
+## ribbon chunk): only the intervals it keeps and their sections are appended (null: all of them,
+## the whole-cut mesh).
 static func append_run(
 	out: MeshArrays,
 	roads: RoadGeometry,
 	run: int,
-	course: PackedVector2Array,
+	widths: RoadDrawnWidths,
 	nodes: Dictionary,
 	circles: Array[Vector3],
 	joins: Dictionary,
@@ -579,7 +574,7 @@ static func append_run(
 	owner: Owner = null
 ) -> void:
 	var poly := roads.run_polyline(run)
-	var dense := _densify(course)
+	var dense := widths.sections(run)
 	var spans: Array = (joins["cuts"] as Dictionary).get(run, [])
 	var pieces := _keep(dense[0], dense[1], spans)
 	if roads.run_has_flag(run, RoadGeometry.FLAG_BRIDGE) and not circles.is_empty():
@@ -604,10 +599,10 @@ static func append_run(
 				start_mode["tangent"] = tangents[Vector2i(run, 0)]
 		if not piece["cut_end"]:
 			end_mode = _end_mode(nodes, run, true, poly[poly.size() - 1], loop)
-			var last := Vector2i(run, course.size() - 1)
+			var last := Vector2i(run, widths.last_vertex(run))
 			if tangents.has(last):
 				end_mode["tangent"] = tangents[last]
-		_append_strip(out, roads, run, piece, mpu, start_mode, end_mode, owner)
+		_append_strip(out, roads, run, widths, piece, mpu, start_mode, end_mode, owner)
 
 
 ## The parts of the densified run outside the along `spans` (Vector2(from, to), metres; junction
@@ -680,8 +675,8 @@ static func _end_mode(
 	}
 
 
-## The constant numbers of run `run`'s strip: [carriageway half width m, verge m, the shader's
-## style code (surface, marking, ruts, rank, edge lines), rank, 1 with wheel ruts else 0].
+## The constant numbers of run `run`'s strip: [verge m, the shader's style code (surface, marking,
+## ruts, rank, edge lines), rank, 1 with wheel ruts else 0].
 static func strip_style(roads: RoadGeometry, run: int) -> PackedFloat64Array:
 	var style := roads.run_style(run)
 	var class_style := styles().class_style(style)
@@ -695,13 +690,7 @@ static func strip_style(roads: RoadGeometry, run: int) -> PackedFloat64Array:
 		+ (EDGE_LINES_BIT if _edge_lines(roads.run_classes[run], class_style) else 0)
 	)
 	return PackedFloat64Array(
-		[
-			roads.run_width_m(run, styles()) * 0.5,
-			verge_m(style),
-			float(code),
-			float(rank_value),
-			1.0 if has_ruts else 0.0
-		]
+		[verge_m(style), float(code), float(rank_value), 1.0 if has_ruts else 0.0]
 	)
 
 
@@ -709,6 +698,7 @@ static func _append_strip(
 	out: MeshArrays,
 	roads: RoadGeometry,
 	run: int,
+	widths: RoadDrawnWidths,
 	piece: Dictionary,
 	mpu: float,
 	start_mode: Dictionary,
@@ -720,11 +710,12 @@ static func _append_strip(
 		if owner != null and owner.strip_styles != null
 		else strip_style(roads, run)
 	)
-	var half := numbers[0]
-	var verge := numbers[1]
-	var code := int(numbers[2])
-	var rank_value := int(numbers[3])
-	var has_ruts := numbers[4] != 0.0
+	var half := widths.level(run)
+	var tapered := widths.is_tapered(run)
+	var verge := numbers[0]
+	var code := int(numbers[1])
+	var rank_value := int(numbers[2])
+	var has_ruts := numbers[3] != 0.0
 	var points: PackedVector2Array = piece["points"]
 	var along: PackedFloat32Array = piece["along"]
 	var way_id := roads.run_way_ids[run]
@@ -852,6 +843,14 @@ static func _append_strip(
 				)
 			):
 				grass = 1.0
+		if tapered:
+			half = widths.half_at(run, along_m)
+			o0 = -(half + verge)
+			o1 = -half
+			o2 = half
+			o3 = half + verge
+			for v in 4:
+				custom1_block[4 * v] = half
 		var normal := Vector2(-tangent.y, tangent.x)
 		var p0 := (centre + normal * o0 * miter) / mpu
 		var w0 := normal if o0 > 0.0 else -normal

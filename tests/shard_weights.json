@@ -144,8 +144,8 @@
 1034
 ],
 "test_battle_setup.gd": [
-593,
-593
+2048,
+2048
 ],
 "test_blind_fire.gd": [
 6,
@@ -260,8 +260,8 @@
 4514
 ],
 "test_casualties_view.gd": [
-948,
-948
+3615,
+3615
 ],
 "test_casualty_plan.gd": [
 1,
@@ -280,8 +280,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-1137,
-1137
+9512,
+1
 ],
 "test_close_camera.gd": [
 17600,
@@ -380,12 +380,12 @@
 686
 ],
 "test_crop_far_band.gd": [
-2436,
-2436
+3712,
+3712
 ],
 "test_crop_far_rules.gd": [
-1364,
-1364
+2398,
+2398
 ],
 "test_crop_look.gd": [
 1593,
@@ -400,8 +400,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-15108,
-15108
+5384,
+5384
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -476,8 +476,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-3284,
-3284
+5594,
+5594
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -556,8 +556,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-5258,
-5258
+8407,
+8407
 ],
 "test_graphics_quality.gd": [
 22,
@@ -580,8 +580,8 @@
 3
 ],
 "test_ground_marks_view.gd": [
-1677,
-1677
+2768,
+2768
 ],
 "test_ground_noise.gd": [
 1,
@@ -688,12 +688,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-18,
-18
+1522,
+1522
 ],
 "test_launcher_pose.gd": [
-20,
-20
+36,
+36
 ],
 "test_leaf_texture.gd": [
 106,
@@ -720,8 +720,8 @@
 140
 ],
 "test_locomotion.gd": [
-1054,
-1054
+2198,
+2198
 ],
 "test_look_preset.gd": [
 55,
@@ -744,8 +744,8 @@
 1003
 ],
 "test_map_build_overlap.gd": [
-2919,
-2919
+2958,
+2958
 ],
 "test_map_build_status.gd": [
 25,
@@ -816,8 +816,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-66,
-66
+1247,
+1247
 ],
 "test_metric_ranges.gd": [
 9,
@@ -968,8 +968,8 @@
 5
 ],
 "test_parcel_variation.gd": [
-9724,
-9724
+4766,
+4766
 ],
 "test_path.gd": [
 33,
@@ -1127,6 +1127,14 @@
 1,
 1
 ],
+"test_road_drawn_widths.gd": [
+21,
+21
+],
+"test_road_drawn_widths_suwalki.gd": [
+4700,
+4700
+],
 "test_road_earthworks.gd": [
 76,
 76
@@ -1216,12 +1224,12 @@
 0
 ],
 "test_salvo_playback.gd": [
-1346,
-1346
+154,
+154
 ],
 "test_salvo_timing.gd": [
-1184,
-1184
+57,
+57
 ],
 "test_satellite_colour.gd": [
 515,
@@ -1328,8 +1336,8 @@
 2736
 ],
 "test_staff_map_air_defence.gd": [
-4906,
-4906
+1409,
+1409
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1671,6 +1679,10 @@
 69,
 69
 ],
+"test_town_cycle_paths.gd": [
+45,
+45
+],
 "test_town_green.gd": [
 73,
 73
@@ -1688,8 +1700,8 @@
 2701
 ],
 "test_town_parking.gd": [
-1817,
-1817
+2995,
+2995
 ],
 "test_town_paving.gd": [
 196,
@@ -1760,12 +1772,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-3628,
-3628
+2521,
+2521
 ],
 "test_unit_model_contract.gd": [
-9209,
-91
+3960,
+3960
 ],
 "test_unit_models.gd": [
 255,

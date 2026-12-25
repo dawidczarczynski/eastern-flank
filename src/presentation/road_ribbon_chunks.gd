@@ -45,6 +45,7 @@ var paving: TownPaving
 var _roads: RoadGeometry
 var _courses: Array[PackedVector2Array] = []
 var _info: Dictionary = {}
+var _widths: RoadDrawnWidths
 ## The bridge sites (TASK-275h: per chunk; a fixed list for tests and the hex-ribbon maps).
 var _sites: BridgeSiteLookup
 var _mpu := 1.0
@@ -97,6 +98,7 @@ func _init(
 	RoadRibbons.load_rules()
 	_courses = RoadRibbons.courses(grid)
 	_info = RoadRibbons.junction_info(grid)
+	_widths = _info["widths"]
 	_sites = lookup if lookup != null else BridgeSiteLookup.fixed(bridge_sites)
 	_order = RoadRibbons.drawn_runs(_roads)
 	_position.resize(_roads.run_count())
@@ -196,7 +198,12 @@ func earthworks() -> RoadEarthworks:
 	return _earthworks
 
 
-## Per run the carriageway half width, metres (RoadRibbons.junction_info).
+## How wide the roads are drawn along their courses.
+func widths() -> RoadDrawnWidths:
+	return _widths
+
+
+## Per run the carriageway half width at its widest place, metres.
 func half_widths() -> PackedFloat32Array:
 	return _info["half"]
 
@@ -305,7 +312,7 @@ func plan(origin: Vector2, size: float, cell: Vector2i) -> Dictionary:
 				out, _roads, run, look, last, nodes, circles, joins, _mpu, owner
 			)
 			continue
-		RoadRibbons.append_run(out, _roads, run, _courses[run], nodes, circles, joins, _mpu, owner)
+		RoadRibbons.append_run(out, _roads, run, _widths, nodes, circles, joins, _mpu, owner)
 	for patch: Dictionary in joins["patches"]:
 		if _cell_of(patch["node"], origin, size) == cell:
 			var base := out.points.size()
@@ -330,10 +337,13 @@ func _foreign_roads(
 	for run in strips:
 		var look := paving.look(run)
 		var points: PackedVector2Array
+		var along: PackedFloat32Array
 		if look != null:
 			points = look.points
 		else:
-			points = RoadRibbons._densify(_courses[run])[0]
+			var dense := _widths.sections(run)
+			points = dense[0]
+			along = dense[1]
 		var first := points.size()
 		var last := -1
 		for k in points.size():
@@ -346,7 +356,6 @@ func _foreign_roads(
 		points = points.slice(first, last + 2)
 		var keep := _owned(points, claims, grid)
 		# (a little narrower: the sidewalk runs on under the road's edge)
-		var narrow := -EDGE_UNDER_M + (0.0 if look != null else float(_info["half"][run]))
 		for i in keep.size():
 			# The neighbour of a foreign interval too: a junction may cut it short and pass it on.
 			# That an own road is cut out as well does not show.
@@ -358,7 +367,14 @@ func _foreign_roads(
 				continue
 			if look != null and look.drawn[first + i] == 0:
 				continue
-			var half := narrow + (look.half[first + i] if look != null else 0.0)
+			var half := -EDGE_UNDER_M
+			if look != null:
+				half += minf(look.half[first + i], look.half_to[first + i])
+			else:
+				half += minf(
+					_widths.half_at(run, along[first + i]),
+					_widths.half_at(run, along[first + i + 1])
+				)
 			var t := (points[i + 1] - points[i]).normalized()
 			var side := Vector2(-t.y, t.x) * half
 			var a := points[i]

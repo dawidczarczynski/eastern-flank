@@ -81,13 +81,17 @@ func test_the_village_side_counts_only_its_own_stretch() -> void:
 		assert_true(look.has_walk(i, 1 if x < 250.0 else 0), "x %.0f" % x)
 
 
-func test_the_sidewalk_line_runs_on_where_the_road_becomes_wider() -> void:
+func test_the_sidewalk_runs_on_where_the_road_becomes_wider() -> void:
 	var town := Paving.Town.new().fill(Rect2(0, 0, 512, 256), ZONE.BLOCK_ESTATE)
 	var made := paved(town, [street(2, 128.0, 250.0, 500.0), street(3, 128.0, 10.0, 250.0)])
 	var paving: TownPaving = made[0]
 	var wide := paving.look(0)
 	var narrow := paving.look(1)
-	assert_true(wide.half[0] > narrow.half[0] + 0.5)
+	# TASK-314: the wider road begins as wide as the other and its sidewalk follows the taper.
+	_close(wide.half[0], narrow.half_to[narrow.intervals() - 1], 0.001)
+	assert_true(wide.half_to[wide.intervals() - 1] > narrow.half[0] + 0.5)
+	for i in range(1, wide.intervals()):
+		_close(wide.half[i], wide.half_to[i - 1], 0.001, "no step")
 	var end := narrow.along[narrow.intervals()]
 	for side in 2:
 		var a := wide.side_at(0, 0.0, side)[LANE.INNER] + wide.half[0]

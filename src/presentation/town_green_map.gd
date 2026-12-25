@@ -61,7 +61,7 @@ var _index: RoadRibbonChunks
 
 
 ## The green of `town` with the polygons of its areas. `paving`: {"roads": RoadGeometry, "courses":
-## Array[PackedVector2Array] metres, "half": PackedFloat32Array metres, "rails": Array of [line,
+## Array[PackedVector2Array] metres, "widths": RoadDrawnWidths, "rails": Array of [line,
 ## half, box]} (empty: none); `footprints` null: none. `gpu`: whether MaskSegmentPainter may use its
 ## device; without it only the paved ground of the towns is painted (nothing else reads the levels
 ## then) unless `whole`. `houses` false: the caller adds the houses (make_houses, use_houses).
@@ -371,7 +371,7 @@ func _add(painter: MaskSegmentPainter, a: Vector2, b: Vector2, numbers: Array) -
 func _add_roads(painter: MaskSegmentPainter, paving: Dictionary, whole: bool) -> void:
 	var roads: RoadGeometry = paving["roads"]
 	var courses: Array[PackedVector2Array] = paving["courses"]
-	var halves: PackedFloat32Array = paving["half"]
+	var widths: RoadDrawnWidths = paving["widths"]
 	var town := ground.ground
 	var cycle := town.cycle_ways()
 	var walks := TownPavingRules.shipped()
@@ -379,6 +379,11 @@ func _add_roads(painter: MaskSegmentPainter, paving: Dictionary, whole: bool) ->
 		var course := courses[run]
 		if course.size() < 2 or roads.run_has_flag(run, RoadGeometry.FLAG_TUNNEL):
 			continue
+		var halves := PackedFloat32Array()
+		if widths.is_tapered(run):
+			var outline := widths.outline(run)
+			course = outline[0]
+			halves = outline[1]
 		var class_id := roads.run_classes[run]
 		var is_cycle := cycle.has(roads.run_way_ids[run])
 		var zone_a := town.zone_at(course[0])
@@ -390,7 +395,7 @@ func _add_roads(painter: MaskSegmentPainter, paving: Dictionary, whole: bool) ->
 			)
 			zone_a = zone_b
 			# The width a path is painted at in a town (TownPaving._foot_look).
-			var half := halves[run]
+			var half := widths.level(run) if halves.is_empty() else maxf(halves[k - 1], halves[k])
 			if in_town and is_cycle:
 				half = maxf(half, walks.cycle_m * 0.5)
 			elif in_town and class_id == TownPaving.FOOT_CLASS:

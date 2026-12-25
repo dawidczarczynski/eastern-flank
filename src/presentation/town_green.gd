@@ -56,7 +56,7 @@ static func start(
 	out._threads = threads
 	var inputs := {}
 	if index != null:
-		inputs = {"roads": index.roads(), "courses": index.courses(), "half": index.half_widths()}
+		inputs = {"roads": index.roads(), "courses": index.courses(), "widths": index.widths()}
 	if paving != null:
 		inputs["rails"] = paving.rails
 	# The rules load on the main thread; the GPU decides here too (MaskSegmentPainter.available).

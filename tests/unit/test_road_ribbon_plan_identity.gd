@@ -2,30 +2,32 @@ extends TestCase
 ## TASK-275i: the cheaper road ribbon plan – the junction memo shared by the cells
 ## (RoadJunctions.Memo), the strips' sections and quads, the junction patches and the cells'
 ## interval ownership written without a call per vertex – gives the arrays of the code before it
-## bit for bit. The md5s below were recorded with the code of c0d9a8b (before the change) on the
-## street grid fixture and on real cells of the terrain viewer's 47:45 cut; the plans are the same
-## with a cold or warm memo, in forward or reverse order and on 1 or 4 pool threads. The bridge
-## crossings of a road tile (WaterBridges.tile_sites, asked per chunk) skip the water queries of
-## road segments far from any water and are the crossings of the per-segment search.
+## bit for bit. The md5s below were first recorded with the code of c0d9a8b (before the change) and
+## anew for the tapers of TASK-314 (with every road at the width of its data that code still gave
+## the old ones) on the street grid fixture and on real cells of the terrain viewer's 47:45 cut; the
+## plans are the same with a cold or warm memo, in forward or reverse order and on 1 or 4 pool
+## threads. The bridge crossings of a road tile (WaterBridges.tile_sites, asked per chunk) skip the
+## water queries of road segments far from any water and are the crossings of the per-segment
+## search.
 
 const Chunks := preload("res://tests/unit/test_road_ribbon_chunks.gd")
 const Lookup := preload("res://tests/unit/test_bridge_site_lookup.gd")
 const ORIGIN := Vector2(-0.37, -0.61)
 ## Every 2-unit and 4-unit cell of the fixture, in `_cells` order (RoadRibbonChunks.plan).
-const GOLDEN_CELLS := "0c976ee4a334d3c41d7dbdb1e26f6bfd"
+const GOLDEN_CELLS := "7224b5a85a347f37d39950cffae6a576"
 ## RoadRibbons.mesh of the fixture with its bridge site (the whole-cut strips and patches).
-const GOLDEN_WHOLE := "9751b9ea3595f7365f13de35b3f7fcfa"
+const GOLDEN_WHOLE := "8201b5398a2469290a02198a44a0f4b2"
 ## RoadJunctions.build of the fixture (cuts, tangents, patches).
 const GOLDEN_JUNCTIONS := "9f6d89a75c47ed8d03b2234afc41680c"
 ## RoadJunctions.build_near of every 2-unit cell (the cell's margins as RoadRibbonChunks.plan).
 const GOLDEN_NEAR := "510f03f4932d775ea919bb57a6637587"
 ## The 47:45 cells REAL_CELLS (REAL_SIZE units, origin 0), no bridge sites.
-const GOLDEN_REAL := "cf15b88317c472430ea807306ae29122"
+const GOLDEN_REAL := "89322d7dcfc41d5c7663d6ef1d50876c"
 const REAL_SIZE := 2.0
 ## The 47:45 cells BRIDGED_CELLS (REAL_SIZE units, origin 0) with the real water's bridge sites
 ## (BridgeSiteLookup.of_water): each cell's sites and its plan, planned in order by one planner,
 ## so the junction memo is shared across neighbouring real cells.
-const GOLDEN_BRIDGED := "4d99d164dc32bfb64d7f1f7909ae7e78"
+const GOLDEN_BRIDGED := "68d73b32169e292b74e13aae9a8b6198"
 const BRIDGED_CELLS: Array[Vector2i] = [
 	Vector2i(-1, 0),
 	Vector2i(0, 0),
@@ -234,7 +236,7 @@ func test_real_cells_are_the_plans_before() -> void:
 		var data := chunks.plan(Vector2.ZERO, REAL_SIZE, cell)
 		drawn += (data["indices"] as PackedInt32Array).size()
 		_arrays_md5(data, ctx)
-	assert_eq(drawn, 243510, "the cells' indices")
+	assert_eq(drawn, 246825, "the cells' indices")
 	assert_eq(ctx.finish().hex_encode(), GOLDEN_REAL)
 
 
@@ -258,7 +260,7 @@ func test_real_cells_with_bridge_sites_are_the_plans_before() -> void:
 		drawn += (data["indices"] as PackedInt32Array).size()
 		_arrays_md5(data, ctx)
 	assert_eq(sites, 19, "the cells' bridge sites")
-	assert_eq(drawn, 474726, "the cells' indices")
+	assert_eq(drawn, 485943, "the cells' indices")
 	assert_eq(ctx.finish().hex_encode(), GOLDEN_BRIDGED)
 
 

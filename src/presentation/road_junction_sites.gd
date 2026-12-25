@@ -210,7 +210,7 @@ func _arm(id: int, v: int, forward: bool, node: Vector2) -> Dictionary:
 	return {
 		"dir": dir.normalized(),
 		"class": run["class"],
-		"half_m": run["half_m"],
+		"half_m": RoadFurniturePlanner.half_at(run, s),
 		"verge_m": run["verge_m"],
 		"run": id,
 	}

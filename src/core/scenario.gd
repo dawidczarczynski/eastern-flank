@@ -273,7 +273,8 @@ static func _build_map(map_id: StringName, region := Rect2i()) -> HexGrid:
 			cut.set_rails_source(func() -> RailGeometry: return RegionRails.cut(layer, region))
 			cut.set_buildings_source(
 				func() -> BuildingGeometry:
-					return RegionBuildings.cut(layer, region, WATER_MARGIN_M)
+					return RegionBuildings.cut(layer, region, WATER_MARGIN_M),
+				func() -> Callable: return RegionBuildings.opened(layer, region, WATER_MARGIN_M)
 			)
 			cut.set_ring_source(
 				func() -> MapRing:

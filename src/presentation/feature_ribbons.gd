@@ -265,7 +265,6 @@ static func _set_paving(result: ShaderMaterial, ground: ShaderMaterial) -> void:
 	var layers := PackedFloat32Array()
 	var tints := PackedVector3Array()
 	var kerbs := PackedVector3Array()
-	var pavers := Vector3.ONE
 	for k in TownPavingRules.Walk.size():
 		var layer := TerrainTextures.FOLDERS.find(rules.walk_layers[k])
 		var mean := averages[layer] if layer < averages.size() else Color(0.2, 0.2, 0.2)
@@ -273,15 +272,13 @@ static func _set_paving(result: ShaderMaterial, ground: ShaderMaterial) -> void:
 		tints.append(_over(rules.walk_colours[k], mean))
 		var kerb := rules.kerb_colours[k].srgb_to_linear()
 		kerbs.append(Vector3(kerb.r, kerb.g, kerb.b))
-		if k == TownPavingRules.Walk.PAVERS:
-			pavers = _over(rules.cycle_pavers_colour, mean)
 	result.set_shader_parameter(&"walk_layer", layers)
 	result.set_shader_parameter(&"walk_repeat_m", rules.walk_repeat_m)
 	result.set_shader_parameter(&"walk_tint", tints)
 	result.set_shader_parameter(&"kerb_colour", kerbs)
-	result.set_shader_parameter(&"cycle_pavers_tint", pavers)
+	result.set_shader_parameter(&"cycle_symbol_m", rules.cycle_symbol_m)
 	for entry: Array in [
-		[&"cycle_asphalt_colour", rules.cycle_asphalt_colour],
+		[&"cycle_path_colour", rules.cycle_path_colour],
 		[&"town_gravel_colour", rules.gravel_colour]
 	]:
 		var c := (entry[1] as Color).srgb_to_linear()

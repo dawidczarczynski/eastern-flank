@@ -155,6 +155,7 @@ var _ground := Callable()
 var _water: WaterTerrain
 var _roads: RoadGeometry
 var _courses: Array[PackedVector2Array] = []
+var _road_widths: RoadDrawnWidths
 ## Callable(rect metres) -> PackedInt32Array of road runs.
 var _runs_in := Callable()
 ## Callable(run: int) -> bool: a road bridge that RoadElevation lifts over the rails
@@ -204,6 +205,7 @@ func _init(
 		_roads = grid.roads()
 		RoadRibbons.styles()
 		_courses = RoadRibbons.courses(grid)
+		_road_widths = RoadDrawnWidths.of(grid)
 		_runs_in = runs_in
 		_rises = rises
 
@@ -286,7 +288,12 @@ func roads_near(rect: Rect2) -> Array:
 
 
 func road_half_m(run: int) -> float:
-	return _roads.run_width_m(run, RoadRibbons.styles()) * 0.5
+	return _road_widths.half(run)
+
+
+## The half width of road `run` as it is drawn beside `p` (metres).
+func road_half_beside_m(run: int, p: Vector2) -> float:
+	return _road_widths.half_beside(run, p)
 
 
 func road_class(run: int) -> int:
@@ -547,7 +554,7 @@ func _road_crossings(line: RailLines.Line) -> Array:
 					var dir := (line.points[k + 1] - line.points[k]).normalized()
 					var side := (course[i] - course[i - 1]).normalized()
 					var width := (
-						_roads.run_width_m(run, RoadRibbons.styles()) * 0.5
+						_road_widths.half_beside(run, hit)
 						+ RoadRibbons.verge_m(_roads.run_style(run))
 					)
 					var s := line.along[k] + line.points[k].distance_to(hit)

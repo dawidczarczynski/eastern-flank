@@ -8,12 +8,16 @@ extends RefCounted
 ## Per vertex, as RoadRibbons but on a paved side: CUSTOM0.z = where the sidewalk begins and
 ## CUSTOM1.y = where it ends (metres from the carriageway's edge, EDGE_M without one), CUSTOM0.w = 1
 ## + how far the kerb is lowered, CUSTOM1.w = - the depth of the street bays, CUSTOM1.z = the
-## old code + TownPavingLook.EXT_UNIT * ext. Paved lanes go into MeshArrays.under: every
+## old code + TownPavingLook.EXT_UNIT * ext. On a cycle path CUSTOM0.z = the metres along the path
+## from the painted bicycle and UV.y counts to the right of the path's direction, not the run's
+## (TASK-314). Paved lanes go into MeshArrays.under: every
 ## carriageway and junction patch is drawn over them, so a sidewalk runs on under a mouth and never
 ## covers another road.
 
 const EDGE_M := TownPavingLook.EDGE_M
 const LANE := TownPavingLook.Lane
+## Metres to the painted bicycle on a stretch of a cycle path without one.
+const NO_SYMBOL_M := 1000.0
 const PAINT_BITS := 7 << TownPavingLook.PAINT_SHIFT
 ## Share of a corner's radius its sidewalk may fill (no fold on the inside).
 const CORNER_SHARE := 0.95
@@ -62,7 +66,7 @@ class Strip:
 	func section(centre: Vector2, turn: Vector3, at: float, i: int, fade: float) -> int:
 		var base := out.points.size()
 		var normal := Vector2(-turn.y, turn.x)
-		var half := look.half[i]
+		var half := look.half_at(i, at)
 		var bits := look.ext[i]
 		var full := float(code + TownPavingLook.EXT_UNIT * bits)
 		if bits & TownPavingMesh.PAINT_BITS != 0:
@@ -78,6 +82,7 @@ class Strip:
 			)
 		):
 			grass = 1.0
+		var facing := -1.0 if look.symbols_against else 1.0
 		var raise := RoadRibbons.RAISE_NONE
 		if profile != null:
 			var height := profile.height_at(at)
@@ -92,6 +97,8 @@ class Strip:
 			if not look.is_raw(i, side):
 				wide = TownPavingMesh.EDGE_M
 				inner = 0.0
+				if not look.symbols.is_empty():
+					inner = clampf(at - look.symbols[i], -NO_SYMBOL_M, NO_SYMBOL_M) * facing
 				if bits & TownPavingLook.KERB != 0:
 					var lane := look.side_at(i, at, side)
 					wide = maxf(lane[LANE.OUTER], wide)
@@ -103,7 +110,7 @@ class Strip:
 				# Left: outer edge, carriageway edge; right: carriageway edge, outer edge.
 				var across := (half + (wide if n == side else 0.0)) * sign_of
 				out.points.append((centre + normal * across * turn.z) / mpu)
-				out.uv.append(Vector2(at, across))
+				out.uv.append(Vector2(at, across * facing))
 				out.dirs.append(outward)
 				out.custom0.append(outward.x)
 				out.custom0.append(outward.y)
@@ -168,10 +175,10 @@ static func append_run(
 		strip.out = out
 		strip.look = look
 		strip.way_id = roads.run_way_ids[run]
-		strip.verge = numbers[1]
-		strip.code = int(numbers[2])
-		strip.ruts = numbers[4] != 0.0
-		strip.lift = RoadRibbons.lift_m(int(numbers[3])) / mpu
+		strip.verge = numbers[0]
+		strip.code = int(numbers[1])
+		strip.ruts = numbers[3] != 0.0
+		strip.lift = RoadRibbons.lift_m(int(numbers[2])) / mpu
 		strip.mpu = mpu
 		if owner != null and owner.elevation != null:
 			strip.profile = owner.elevation.profile(run)

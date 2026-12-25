@@ -408,7 +408,7 @@ func _crossing(run: int, hits: Array, before: Array) -> void:
 		return
 	var first: Frame = hits[0][0]
 	var road_dir: Vector2 = (hits[0][1] as Array)[6]
-	var half := _planner.road_half_m(run)
+	var half := _planner.road_half_beside_m(run, first.p)
 	var extent := Vector2(INF, -INF)
 	for hit: Array in hits:
 		var frame: Frame = hit[0]

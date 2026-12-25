@@ -355,6 +355,7 @@ func _load_cover(state: GameState) -> void:
 	# Last (TASK-275e): the colour's pixels are read from the tactical layer on a worker while the
 	# map build shapes the water; nothing else reads the layer until MapView.build joins it.
 	LoadTimeline.stage("colour")
+	_map_view.roads_job = RoadCourses.start(state.grid, _map_view.threads)
 	_map_view.satellite_job = BattleCover.colour_job(
 		setup,
 		scenario_name,

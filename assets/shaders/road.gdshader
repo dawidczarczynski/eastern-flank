@@ -56,13 +56,16 @@ uniform sampler2D asphalt_roughness : hint_roughness_g, filter_linear_mipmap, re
 // surface + 8 kerb + 16 sidewalk + 32 * paint + 256 / 512 earth verge on the left / right side after
 // all. On a paved side CUSTOM0.z = where the sidewalk begins, CUSTOM1.y = where it ends (metres from
 // the carriageway), CUSTOM0.w = 1 + how far the kerb is lowered, CUSTOM1.w = - the bays' depth.
+// On a cycle path (paint 1) CUSTOM0.z = metres along from its painted bicycle (not on a junction
+// patch: 0 there).
 // Per sidewalk surface: layer of `albedo_height`, metres per repeat, tint to its mean colour, kerb.
 uniform float walk_layer[4];
 uniform float walk_repeat_m[4];
 uniform vec3 walk_tint[4];
 uniform vec3 kerb_colour[4];
-uniform vec3 cycle_asphalt_colour = vec3(0.21, 0.07, 0.05);
-uniform vec3 cycle_pavers_tint = vec3(1.0);
+uniform vec3 cycle_path_colour = vec3(0.19);
+// The bicycle painted on a cycle path (TASK-314): metres across and along.
+uniform vec2 cycle_symbol_m = vec2(1.0, 1.7);
 uniform vec3 town_gravel_colour = vec3(0.18, 0.16, 0.12);
 uniform float kerb_m = 0.15;
 uniform float street_bay_m = 6.0;
@@ -127,6 +130,42 @@ float cover(float d, float lo, float hi, float px) {
 	return clamp((min(hi, d + 0.5 * px) - max(lo, d - 0.5 * px)) / px, 0.0, 1.0);
 }
 
+// Distance from `p` to the line a - b.
+float to_line(vec2 p, vec2 a, vec2 b) {
+	vec2 along = b - a;
+	vec2 from = p - a;
+	return length(from - along * clamp(dot(from, along) / dot(along, along), 0.0, 1.0));
+}
+
+// Distance (metres, about) from `p` to the rim of an ellipse with the radii `r`.
+float to_rim(vec2 p, vec2 r) {
+	vec2 q = p / r;
+	float k = length(q);
+	return abs(k * (k - 1.0)) / max(length(q / r), 0.0001);
+}
+
+// Distance from `p` (metres from the middle: right, forward) to the strokes of a bicycle seen from
+// its right side, its wheels towards the rider who reads it: P-23 of the Polish road markings.
+float bicycle(vec2 p) {
+	vec2 u = p / cycle_symbol_m * vec2(1.0, 1.7);
+	const vec2 REAR = vec2(-0.26, -0.44);
+	const vec2 FRONT = vec2(0.26, -0.44);
+	const vec2 PEDALS = vec2(-0.03, -0.44);
+	const vec2 SEAT = vec2(-0.12, 0.3);
+	const vec2 HEAD = vec2(0.16, 0.36);
+	const vec2 RADII = vec2(0.19, 0.36);
+	float d = min(to_rim(u - REAR, RADII), to_rim(u - FRONT, RADII));
+	d = min(d, to_line(u, REAR, PEDALS));
+	d = min(d, to_line(u, REAR, SEAT));
+	d = min(d, to_line(u, PEDALS, vec2(-0.14, 0.5)));
+	d = min(d, to_line(u, PEDALS, HEAD));
+	d = min(d, to_line(u, SEAT, HEAD));
+	d = min(d, to_line(u, FRONT, vec2(0.13, 0.66)));
+	d = min(d, to_line(u, vec2(-0.23, 0.52), vec2(-0.04, 0.52)));
+	d = min(d, to_line(u, vec2(0.13, 0.66), vec2(0.27, 0.74)));
+	return d;
+}
+
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
@@ -175,7 +214,7 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 	float a_edge = a + (vnoise(m_xz * 1.3) * 0.65 + vnoise(m_xz * 4.1) * 0.35 - 0.5) * rag * verge_m * 2.0;
 	// Surface: the ground scans' grain over the class's own earth colour (no terrain tint).
 	// One fetch: the gravel's grain, or the paving of a sidewalk or path, laid along the street.
-	bool pavers = paint_kind == 2 || paint_kind == 3;
+	bool pavers = paint_kind == 2;
 	int paved_as = walk_lane ? walk : PAVERS;
 	bool paving = walk_lane || pavers;
 	vec2 street = vec2(along_m, a) / walk_repeat_m[paved_as];
@@ -190,12 +229,12 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 	float grain_dirt = dot(texture(albedo_height, vec3(xz / layer_repeat[DIRT], float(DIRT))).rgb, vec3(0.3333));
 	vec3 base = surface_colour[surface];
 	if (paint_kind == 1) {
-		base = cycle_asphalt_colour;
+		base = cycle_path_colour;
 		paved = true;
-	} else if (paint_kind == 7) {
+	} else if (paint_kind == 6) {
 		base = surface_colour[1];
 		paved = true;
-	} else if (paint_kind == 4) {
+	} else if (paint_kind == 3) {
 		base = town_gravel_colour;
 		paved = false;
 		surface = 2;
@@ -221,7 +260,7 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 		road *= 1.0 - 0.28 * patch_noise;
 	} else {
 		float grain = surface == 3 ? grain_dirt : grain_gravel;
-		road = base * clamp(grain / 0.35, 0.55, 1.6) * (paint_kind == 4 ? 1.7 : 1.0);
+		road = base * clamp(grain / 0.35, 0.55, 1.6) * (paint_kind == 3 ? 1.7 : 1.0);
 		road *= 0.9 + 0.2 * vnoise(m_xz * 2.3);
 	}
 	if (ruts) {
@@ -249,12 +288,20 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 		}
 		road = mix(road, paint, m * 0.75 * (0.7 + 0.3 * vnoise(m_xz * 5.0)));
 	}
+	if (paint_kind == 1 && road_b.w < 0.5 && abs(road_a.z) < 0.55 * cycle_symbol_m.y) {
+		// The bicycle fades out before its strokes are thinner than a pixel.
+		const float STROKE_M = 0.11;
+		float symbol_px = max(length(vec2(length(dFdx(m_xz)), length(dFdy(m_xz)))) * 0.7071, 0.001);
+		float shape = clamp((0.5 * STROKE_M - bicycle(vec2(across_m, road_a.z))) / symbol_px + 0.5, 0.0, 1.0);
+		shape *= 1.0 - smoothstep(0.65, 1.0, symbol_px / STROKE_M);
+		road = mix(road, vec3(0.8, 0.8, 0.77), shape * (0.85 + 0.15 * vnoise(m_xz * 5.0)));
+	}
 	if (pavers) {
-		road = scan_a * (paint_kind == 2 ? cycle_pavers_tint : walk_tint[PAVERS]);
+		road = scan_a * walk_tint[PAVERS];
 		road *= 0.92 + 0.16 * vnoise(m_xz * 0.4);
 		roughness = 0.9;
 	}
-	if (paint_kind == 5) {
+	if (paint_kind == 4) {
 		// The bays of a car park: a line between two bays and one along their heads.
 		float bay_px = max(fwidth(along_m), 0.001);
 		float beside_line = abs(mod(along_m + 0.5 * parking_bay_m, parking_bay_m) - 0.5 * parking_bay_m);
@@ -263,7 +310,7 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 		vec3 line_colour = vec3(0.62, 0.62, 0.59) * (0.85 + 0.15 * vnoise(m_xz * 3.0));
 		return vec4(line_colour * cloud_shadow_factor(xz), lines * 0.75 * step(a, half_m));
 	}
-	if (paint_kind == 6) {
+	if (paint_kind == 5) {
 		// The kerb round a square or a car park, or a white line of a pitch (CUSTOM1.y = 1); the
 		// vertex shader keeps it wide enough to fade.
 		vec3 line_rgb = mix(kerb_colour[1] * 0.9, vec3(0.8, 0.8, 0.76), clamp(road_b.y, 0.0, 1.0));
@@ -278,6 +325,10 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 			return vec4(road * (1.0 - 0.4 * gutter) * cloud_shadow_factor(xz), shown);
 		}
 		if (!kerbed || (!has_walk && ((ext / 16) % 2) == 1)) {
+			if (paint_kind == 1) {
+				// The asphalt of a cycle path is laid between edgings: a straight, sharp edge.
+				return vec4(road * cloud_shadow_factor(xz), shown * cover(d, -1.0, 0.0, px));
+			}
 			// No kerb: the carriageway's edge crumbles into the ground.
 			float worn = d + (vnoise(m_xz * 2.1) - 0.5) * 0.24;
 			return vec4(road * cloud_shadow_factor(xz), shown * (1.0 - smoothstep(0.0, 0.7 * CLEAN_EDGE_M, worn)));

@@ -408,13 +408,17 @@ func rails_chunk(key: Vector2i) -> RailGeometry:
 ## from the centre of tile (0, 0)); null for a chunk without buildings, an old layer, an unknown key
 ## or inconsistent data. `RegionBuildings.cut` gathers the buildings of a cut.
 func buildings_chunk(key: Vector2i) -> BuildingGeometry:
+	var found := raw_buildings_chunk(key)
+	return found if found != null and found.problem() == "" else null
+
+
+## `buildings_chunk` before its data is decoded and checked (BuildingGeometry.problem, any thread).
+func raw_buildings_chunk(key: Vector2i) -> BuildingGeometry:
 	if chunk_size <= 0:
 		return null
 	_planes_at(Vector2i(key.x * chunk_size, key.y * chunk_size))
 	var chunk: TacticalChunk = _chunks.get(key)
-	if chunk == null or chunk.buildings == null or chunk.buildings.problem() != "":
-		return null
-	return chunk.buildings
+	return chunk.buildings if chunk != null else null
 
 
 ## The town ground (TASK-274a) of chunk `key` (loaded on first use, decoded only where it is read);

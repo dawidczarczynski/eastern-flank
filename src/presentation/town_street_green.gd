@@ -214,12 +214,12 @@ func _plan_run(run: int) -> Array:
 			var hedge := Vector2.INF
 			if walk and _strip_holds(zone, run, lanes):
 				var middle := (_paving.rules.kerb_m + lanes[LANE.INNER]) * 0.5
-				tree = p + beside * (look.half[i] + middle)
+				tree = p + beside * (look.half_at(i, at) + middle)
 				if not _clear(tree, legs, _rules.street_junction_m):
 					tree = Vector2.INF
 			if walk and _hedge_here(run, side, at):
 				var off := _rules.hedge_off_m + _rules.hedge_size_m.x * 0.5
-				hedge = p + beside * (look.half[i] + lanes[LANE.OUTER] + off)
+				hedge = p + beside * (look.half_at(i, at) + lanes[LANE.OUTER] + off)
 				if not _hedge_holds(hedge, zone, legs):
 					hedge = Vector2.INF
 			_step(open, side, tree, tree_lines, TreeLines.MIN_RUN_M)
@@ -247,7 +247,7 @@ func _open_walks(look: TownPavingLook) -> Array:
 				continue
 			var lanes := look.side_at(i, look.along[i], side)
 			var out_of := (b - a).normalized().orthogonal() * (-1.0 if side == 1 else 1.0)
-			var middle := look.half[i] + (lanes[LANE.INNER] + lanes[LANE.OUTER]) * 0.5
+			var middle := look.half_most(i) + (lanes[LANE.INNER] + lanes[LANE.OUTER]) * 0.5
 			var half := (lanes[LANE.OUTER] - lanes[LANE.INNER]) * 0.5
 			out.append([a + out_of * middle, b + out_of * middle, half])
 	return out

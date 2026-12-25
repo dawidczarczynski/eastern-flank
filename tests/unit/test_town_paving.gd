@@ -256,7 +256,7 @@ func test_a_raised_road_has_no_sidewalk() -> void:
 	paving.prepare_for(
 		index.roads(),
 		index.courses(),
-		index.half_widths(),
+		index.widths(),
 		index.runs_in,
 		RoadElevation.of_profiles(profiles)
 	)
@@ -317,9 +317,9 @@ func test_a_foot_way_is_cut_at_the_town_and_a_cycle_path_runs_through() -> void:
 			assert_eq(look.ext[i], 0, "outside as before")
 	var ride := paving.look(1)
 	assert_eq(ride.drawn.count(0), 0, "a cycle path runs through")
-	assert_eq((ride.ext[0] >> TownPavingLook.PAINT_SHIFT) & 7, PAINT.CYCLE_ASPHALT)
+	assert_eq((ride.ext[0] >> TownPavingLook.PAINT_SHIFT) & 7, PAINT.CYCLE_PATH)
 	var last := ride.ext[ride.intervals() - 1]
-	assert_eq((last >> TownPavingLook.PAINT_SHIFT) & 7, PAINT.CYCLE_PAVERS)
+	assert_eq((last >> TownPavingLook.PAINT_SHIFT) & 7, PAINT.CYCLE_PATH)
 	_close(ride.half[0], 1.0, 0.001)
 	assert_eq(Array(paving.skip), [0, 0, 1, 0], "only the foot way wholly in the town")
 	assert_true(paving.look(3) == null, "a forest path")

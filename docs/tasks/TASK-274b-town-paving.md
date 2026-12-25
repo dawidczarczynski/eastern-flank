@@ -19,6 +19,7 @@ Town streets have sidewalks with kerbs in the surfaces Polish and Lithuanian tow
 - 2026-12-24: foot ways inside parks stay, paved ones too.
 - 2026-12-24: the kerb is painted in the road shader (concrete edge, shadow, normal), no real step.
 - 2026-12-24: cycle paths only from OSM, red asphalt or pavers. No parked cars, only markings and bays along streets.
+- 2026-12-24 (later): the red cycle paths are replaced in TASK-314: plain grey asphalt in every zone with a painted bicycle every 40 m.
 - 2026-12-24: a large village gets a sidewalk on one side, about 1.5 m, along its main road; a small village none. This is the one exception to "no paving in villages".
 
 ## Defaults **[ASSUMPTION]** (all in `town_paving.tres`)

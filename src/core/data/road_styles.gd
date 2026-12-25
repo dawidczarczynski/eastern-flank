@@ -31,6 +31,19 @@ const GRASSY_STRETCH_M := 80.0
 @export var dash_m: float = 3.0
 @export var gap_m: float = 6.0
 
+## Drawn width of a street (TASK-314, RoadDrawnWidths; look only). Runs that carry each other on
+## with a turn of at most `street_turn_deg` are one street. Widths less than `lane_m` apart are the
+## same; a piece shorter than `short_piece_m` takes its neighbours' unless it is `extra_lane_m`
+## wider.
+@export var street_turn_deg: float = 45.0
+@export var lane_m: float = 3.5
+@export var extra_lane_m: float = 3.0
+@export var short_piece_m: float = 40.0
+## A real change of width runs over `taper_m`, in cross sections at most `taper_step_m` (whole
+## width) apart.
+@export var taper_m: float = 30.0
+@export var taper_step_m: float = 0.15
+
 
 static func load_default() -> RoadStyles:
 	return load(DEFAULT_PATH) as RoadStyles

@@ -34,6 +34,19 @@ class Edges:
 				points.append(b)
 				pads.append(pad)
 
+	## A line whose thickness changes: `pads` at its points, `most` the largest of them.
+	func add_outline(
+		line: PackedVector2Array, line_pads: PackedFloat32Array, most: float, box: Rect2
+	) -> void:
+		var near := box.grow(most)
+		for k in range(1, line.size()):
+			var a := line[k - 1]
+			var b := line[k]
+			if Rect2(a.min(b), (b - a).abs()).intersects(near, true):
+				points.append(a)
+				points.append(b)
+				pads.append(maxf(line_pads[k - 1], line_pads[k]))
+
 
 ## [left, right] room per interval of the sections `points`, at most `reach` metres, for a
 ## carriageway `half` metres to each side. `gather`: Callable(box: Rect2) -> Edges.

@@ -12,8 +12,9 @@ extends RefCounted
 ##    if no second such pair disjoint from them exists. It is drawn on unbroken, markings and all;
 ##    every other arm is a minor arm. Two runs that end there as the through road meet on their
 ##    shared mitre (`tangents`).
-## 3. A minor arm stops where its kerb returns end (`cuts`): the corner between two neighbouring
-##    arms is an arc tangent to both edges with the lower class's `corner_radius_m`
+## 3. A minor arm stops where its kerb returns end, at the least where it has left the through
+##    road's carriageway (`cuts`): the corner between two neighbouring arms is an arc
+##    tangent to both edges with the lower class's `corner_radius_m`
 ##    (data/visuals/road_styles.tres), shrunk where the arm is too short for it. The mouth between
 ##    the minor arms of one side and the through road's carriageway edge is one patch of the
 ##    best minor arm's surface, lifted above the through road so it covers that road's verge there
@@ -57,7 +58,8 @@ const COUNT_REACH_M := MAX_CUT_M / ROOM_SHARE + 4.0
 const MEMO_INSET_M := 1.0 / RoadCurves.NODE_KEY_SCALE
 
 
-## `courses`: RoadCurves courses (metres), `info`: per run arrays "half" (carriageway half width m),
+## `courses`: RoadCurves courses (metres), `info`: per run arrays "half" (carriageway half width m;
+## with "widths", the RoadDrawnWidths, as wide as the arm is drawn at the node),
 ## "verge" (m), "rank", "corner" (corner radius m), "surface" (surface id), "skip" (1 = no arms).
 ## Returns {"cuts": run -> Array[Vector2] of (from, to) metres along the course to leave out,
 ## "tangents": Vector2i(run, vertex) -> travel tangent at that run end, "patches": [patch]} with
@@ -263,16 +265,21 @@ static func _collect_arms(
 			var stop := marks[m + 1] if m + 1 < marks.size() else last
 			var share := ROOM_SHARE if m + 1 < marks.size() else FREE_END_SHARE
 			var room := (along[stop] - along[k]) * share
-			node.append(_arm(course, run, k, 1, along[k], minf(room, MAX_CUT_M)))
+			node.append(
+				_arm(course, run, k, 1, along[k], minf(room, MAX_CUT_M), along[stop] - along[k])
+			)
 		if k > 0:
 			var stop := marks[m - 1] if m > 0 else 0
 			var share := ROOM_SHARE if m > 0 else FREE_END_SHARE
 			var room := (along[k] - along[stop]) * share
-			node.append(_arm(course, run, k, -1, along[k], minf(room, MAX_CUT_M)))
+			node.append(
+				_arm(course, run, k, -1, along[k], minf(room, MAX_CUT_M), along[k] - along[stop])
+			)
 
 
+## `room`: the longest cut that leaves the arm its share, `reach`: metres to its next junction.
 static func _arm(
-	course: PackedVector2Array, run: int, k: int, step: int, along: float, room: float
+	course: PackedVector2Array, run: int, k: int, step: int, along: float, room: float, reach: float
 ) -> Dictionary:
 	var at := course[k]
 	var j := k + step
@@ -289,6 +296,7 @@ static func _arm(
 		"u": u,
 		"along": along,
 		"room": maxf(room, 0.0),
+		"reach": minf(reach, MAX_CUT_M),
 		"angle": atan2(u.y, u.x),
 	}
 
@@ -324,9 +332,12 @@ static func _junction(
 				return a["angle"] < b["angle"]
 			return a["run"] < b["run"] or (a["run"] == b["run"] and a["step"] < b["step"])
 	)
+	var widths: RoadDrawnWidths = info.get("widths")
 	for arm: Dictionary in arms:
 		var run: int = arm["run"]
-		arm["h"] = half[run]
+		arm["h"] = widths.half_at(run, arm["along"]) if widths != null else half[run]
+		if widths != null and widths.is_tapered(run):
+			arm["widths"] = widths
 		arm["v"] = verge[run]
 		arm["rank"] = ranks[run]
 		arm["r"] = corner[run]
@@ -375,7 +386,9 @@ static func _pave_arm(arm: Dictionary, paving: TownPaving) -> void:
 		return
 	arm["look"] = look
 	arm["ext"] = look.ext[interval]
-	arm["h"] = look.half[interval]
+	arm["h"] = look.half_at(interval, arm["along"])
+	if look.ext[interval] & TownPavingMesh.PAINT_BITS != 0:
+		arm.erase("widths")
 
 
 ## Rule 7: arms that leave the node along the same line (within SAME_ARM_DEG; a way drawn twice
@@ -612,6 +625,15 @@ static func _edge(centre: Vector2, arm: Dictionary, s: float, side: float, h: fl
 	return centre + (arm["u"] as Vector2) * s + _rot(arm["u"]) * h * side
 
 
+## The half width of `arm` where it is cut, `d` metres from the node (TASK-314: it may lie in a
+## taper).
+static func _cut_half(arm: Dictionary, d: float) -> float:
+	var widths: RoadDrawnWidths = arm.get("widths")
+	if widths == null:
+		return arm["h"]
+	return widths.half_at(arm["run"], float(arm["along"]) + d * float(arm["step"]))
+
+
 # --- patches ---
 
 
@@ -643,11 +665,12 @@ static func _pad(arms: Array, centre: Vector2, top: int, cuts: Dictionary) -> _P
 	for i in count:
 		var arm: Dictionary = arms[i]
 		var next: Dictionary = arms[(i + 1) % count]
-		var h: float = arm["h"]
+		var h := _cut_half(arm, dists[i])
 		_push(patch, _edge(centre, arm, dists[i], -1.0, h), h, h, true)
 		var chain := PackedVector2Array([_edge(centre, arm, dists[i], 1.0, h)])
 		chain.append_array(corners[i]["arc"])
-		chain.append(_edge(centre, next, dists[(i + 1) % count], -1.0, next["h"]))
+		var to_next := dists[(i + 1) % count]
+		chain.append(_edge(centre, next, to_next, -1.0, _cut_half(next, to_next)))
 		var chain_data := _chain(_dedup(chain), arm, next)
 		patch.chains.append(chain_data)
 		var pts: PackedVector2Array = chain_data["points"]
@@ -694,7 +717,10 @@ static func _mouth(
 	for m in minors.size():
 		var arm: Dictionary = minors[m]
 		var d := maxf(maxf(corners[m]["sj"], corners[m + 1]["si"]), MIN_CUT_M)
-		d = minf(d, maxf(arm["room"], 0.0))
+		# Past its room the arm is cut up to the through road's edge: it never lies on that road,
+		# however near its next junction is (TASK-314).
+		var edge := _edge_m(arm, a, b)
+		d = minf(d, maxf(arm["room"], minf(edge, arm["reach"])))
 		dists.append(d)
 		_cut(arm, d, cuts)
 	var hm: float = best["h"]
@@ -705,12 +731,12 @@ static func _mouth(
 	for m in minors.size():
 		var arm: Dictionary = minors[m]
 		var prev: Dictionary = seq[m]
-		var h: float = arm["h"]
+		var h := _cut_half(arm, dists[m])
 		var chain := PackedVector2Array()
 		if m == 0:
 			chain.append_array(first_arc)
 		else:
-			chain.append(_edge(centre, prev, dists[m - 1], 1.0, prev["h"]))
+			chain.append(_edge(centre, prev, dists[m - 1], 1.0, _cut_half(prev, dists[m - 1])))
 			chain.append_array(corners[m]["arc"])
 		chain.append(_edge(centre, arm, dists[m], -1.0, h))
 		var chain_data := _chain(_dedup(chain), prev, arm)
@@ -718,14 +744,26 @@ static func _mouth(
 		_push_chain(patch, chain_data, 1 if m == 0 else 0, false)
 		_push(patch, _edge(centre, arm, dists[m], -1.0, h), h, h, true)
 	var arm_last: Dictionary = minors[minors.size() - 1]
+	var d_last := dists[minors.size() - 1]
 	var tail := PackedVector2Array(
-		[_edge(centre, arm_last, dists[minors.size() - 1], 1.0, arm_last["h"])]
+		[_edge(centre, arm_last, d_last, 1.0, _cut_half(arm_last, d_last))]
 	)
 	tail.append_array(corners[corners.size() - 1]["arc"])
 	var tail_data := _chain(_dedup(tail), arm_last, b)
 	patch.chains.append(tail_data)
 	_push_chain(patch, tail_data, 0, true)
 	return patch
+
+
+## How far along the minor arm `arm` its carriageway leaves that of the through arms `a` and `b`.
+static func _edge_m(arm: Dictionary, a: Dictionary, b: Dictionary) -> float:
+	var out := 0.0
+	for through: Dictionary in [a, b]:
+		var sine := absf((arm["u"] as Vector2).cross(through["u"]))
+		var cosine := absf((arm["u"] as Vector2).dot(through["u"]))
+		var half: float = float(through["h"]) + float(arm["h"]) * cosine
+		out = maxf(out, half / sine if sine > sin(deg_to_rad(TAPER_MAX_DEG)) else 0.0)
+	return out
 
 
 ## Boundary points of a chain from index `from`: all but the last (pushed by the caller as the

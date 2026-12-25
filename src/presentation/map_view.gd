@@ -127,6 +127,9 @@ var satellite: SatelliteColour
 ## The satellite colour still being made on a worker (TASK-275e, BattleCover.colour_job), or null:
 ## build() joins it into `satellite` after shaping the water, before the land beyond the map.
 var satellite_job: WorkerJob
+## The road courses still being made on a worker (TASK-314, RoadCourses.start), or null:
+## build() takes them over before its ribbon plans, or starts them itself.
+var roads_job: WorkerJob
 ## The real field parcels of the map (TASK-215b, BattleCover.parcels_for_battle), set before
 ## build(); null (no polygons): the procedural strips only.
 var real_parcels: RealParcels
@@ -292,6 +295,8 @@ func _notification(what: int) -> void:
 		_discard_early_water()
 		if satellite_job != null:
 			satellite_job.discard()
+		if roads_job != null:
+			roads_job.discard()
 		if _lines_cut != null:
 			_lines_cut.result()
 		if _town_green != null:
@@ -424,8 +429,11 @@ func build(grid: HexGrid) -> void:
 		ring_job = _start_ring_job(grid, outer)
 	# The real buildings are gathered on a worker meanwhile (TASK-195a: decoding ~0.2 s); with a
 	# colour job running, after it and the land beyond the map (all three read the layer).
+	# TASK-314: the job of the road courses gathers them where the map has real roads.
+	if roads_job == null and satellite_job == null:
+		roads_job = RoadCourses.start(grid, threads)
 	var buildings_job: WorkerJob = null
-	if satellite_job == null and BuildingField.active(grid):
+	if satellite_job == null and roads_job == null and BuildingField.active(grid):
 		buildings_job = BuildingField.gather(grid, threads)
 	# Packs the ground textures on worker threads while the mesh is built.
 	TerrainTextures.request(TerrainGround.texture_size(quality))
@@ -438,6 +446,14 @@ func build(grid: HexGrid) -> void:
 	# index's segment registrations follow on the pool once the masks are queued. They read no
 	# water terrain: made while the worker shapes it (TASK-226b).
 	build_stage.emit(&"water_terrain")
+	LoadTimeline.stage("road_courses_wait")
+	if roads_job != null:
+		await _join(roads_job.done)
+		RoadCourses.take(_grid, roads_job)
+		roads_job = null
+		if satellite_job == null and BuildingField.active(grid):
+			buildings_job = BuildingField.gather(grid, threads)
+	LoadTimeline.done("road_courses_wait")
 	LoadTimeline.stage("ribbon_plans")
 	FeatureRibbonPlanner.prime_plans(_grid)
 	LoadTimeline.done("ribbon_plans")

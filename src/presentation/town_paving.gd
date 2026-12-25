@@ -49,11 +49,12 @@ var pitches: TownPitches
 
 var _roads: RoadGeometry
 var _courses: Array[PackedVector2Array] = []
-var _half := PackedFloat32Array()
+var _widths: RoadDrawnWidths
 var _elevation: RoadElevation
 ## Callable(box: Rect2, metres) -> PackedInt32Array of the runs near it.
 var _runs_in := Callable()
 var _cycle := {}
+var _cycle_paths: TownCyclePaths
 var _parks: Array[TownArea] = []
 var _park_boxes: Array[Rect2] = []
 ## Run -> TownPavingLook or null.
@@ -99,19 +100,17 @@ func add_rail(line: PackedVector2Array, half: float) -> void:
 
 ## Reads the roads of `index` once, before its first plan (any thread; later calls return at once).
 func prepare(index: RoadRibbonChunks) -> void:
-	prepare_for(
-		index.roads(), index.courses(), index.half_widths(), index.runs_in, index.elevation()
-	)
+	prepare_for(index.roads(), index.courses(), index.widths(), index.runs_in, index.elevation())
 
 
 func prepare_for(
 	roads: RoadGeometry,
 	courses: Array[PackedVector2Array],
-	half: PackedFloat32Array,
+	widths: RoadDrawnWidths,
 	runs_in: Callable,
 	elevation: RoadElevation = null
 ) -> void:
-	_base_once(_make_base.bind(roads, courses, half, runs_in, elevation))
+	_base_once(_make_base.bind(roads, courses, widths, runs_in, elevation))
 	if _prepared:
 		return
 	# Outside the lock: the looks are cached, two threads find the same.
@@ -129,11 +128,7 @@ func prepare_base(index: RoadRibbonChunks) -> void:
 	if not _based:
 		_base_once(
 			_make_base.bind(
-				index.roads(),
-				index.courses(),
-				index.half_widths(),
-				index.runs_in,
-				index.elevation()
+				index.roads(), index.courses(), index.widths(), index.runs_in, index.elevation()
 			)
 		)
 
@@ -155,13 +150,13 @@ func _base_once(make: Callable) -> void:
 func _make_base(
 	roads: RoadGeometry,
 	courses: Array[PackedVector2Array],
-	half: PackedFloat32Array,
+	widths: RoadDrawnWidths,
 	runs_in: Callable,
 	elevation: RoadElevation
 ) -> void:
 	_roads = roads
 	_courses = courses
-	_half = half
+	_widths = widths
 	_runs_in = runs_in
 	_elevation = elevation
 	_cycle = ground.cycle_ways()
@@ -173,9 +168,14 @@ func _make_base(
 	parking = TownParking.new(self)
 	pitches = TownPitches.new(ground, TownGreenRules.shipped())
 	_count_arms()
+	var cycles := PackedInt32Array()
 	for run in _roads.run_count():
 		if _may_skip(run):
 			_foot_ways.append(run)
+		elif _roads.run_classes[run] == FOOT_CLASS and is_cycle(run) and _courses[run].size() > 1:
+			if not _roads.run_has_flag(run, RoadGeometry.FLAG_TUNNEL):
+				cycles.append(run)
+	_cycle_paths = TownCyclePaths.new(self, cycles)
 
 
 ## The parts of warm_foot_ways.
@@ -264,11 +264,13 @@ func _on_paving(found: TownPavingLook, i: int, foot: bool, p: Vector2) -> bool:
 	var off := near.distance_to(p)
 	if foot:
 		return (
-			off <= found.half[i] + TRUNK_M and found.ext[i] >> TownPavingLook.PAINT_SHIFT & 7 != 0
+			off <= found.half_most(i) + TRUNK_M
+			and found.ext[i] >> TownPavingLook.PAINT_SHIFT & 7 != 0
 		)
 	var side := 1 if (b - a).cross(p - a) >= 0.0 else 0
-	var lanes := found.side_at(i, found.along[i] + a.distance_to(near), side)
-	var beside := off - found.half[i]
+	var at := found.along[i] + a.distance_to(near)
+	var lanes := found.side_at(i, at, side)
+	var beside := off - found.half_at(i, at)
 	if beside <= 0.0 or lanes[LANE.OUTER] <= 0.0:
 		return false
 	return (
@@ -368,9 +370,8 @@ func _foot_look(run: int) -> TownPavingLook:
 	for i in states.size():
 		var zone := states[i] & 15
 		if cycle:
-			var asphalt := rules.cycle_asphalt_by_zone[zone] != 0
-			_paint(out, i, PAINT.CYCLE_ASPHALT if asphalt else PAINT.CYCLE_PAVERS)
-			out.half[i] = rules.cycle_m * 0.5
+			_paint(out, i, PAINT.CYCLE_PATH)
+			out.set_half(i, rules.cycle_m * 0.5)
 			changed = true
 		elif rules.drop_foot_ways_by_zone[zone] != 0:
 			var paved := surface == 0 or surface == RoadStyles.SURFACE_ASPHALT
@@ -378,7 +379,7 @@ func _foot_look(run: int) -> TownPavingLook:
 				continue  # as before, also in a town
 			if bridge or states[i] >= 16 and paved:
 				_paint(out, i, PAINT.PARK_PAVERS if surface == 0 else PAINT.ASPHALT)
-				out.half[i] = rules.park_path_m * 0.5
+				out.set_half(i, rules.park_path_m * 0.5)
 			else:
 				out.drawn[i] = 0
 			changed = true
@@ -386,7 +387,20 @@ func _foot_look(run: int) -> TownPavingLook:
 			if _beside_walk((out.points[i] + out.points[i + 1]) * 0.5):
 				out.drawn[i] = 0
 				changed = true
+	if cycle:
+		_mark_symbols(run, out)
 	return out if changed else null
+
+
+## Gives every interval the painted bicycle that reaches into it (TownCyclePaths).
+func _mark_symbols(run: int, out: TownPavingLook) -> void:
+	out.symbols.resize(out.intervals())
+	out.symbols.fill(INF)
+	out.symbols_against = _cycle_paths.runs_against(run)
+	var beside := rules.cycle_symbol_m.y * 0.5
+	for at in _cycle_paths.symbols(run):
+		for i in range(out.interval_at(at - beside), out.interval_at(at + beside, -1) + 1):
+			out.symbols[i] = at
 
 
 static func _paint(out: TownPavingLook, i: int, paint: TownPavingLook.Paint) -> void:
@@ -411,7 +425,10 @@ func _beside_walk(p: Vector2) -> bool:
 			var near := Geometry2D.get_closest_point_to_segment(p, a, b)
 			var side := 1 if (b - a).cross(p - a) >= 0.0 else 0
 			var outer := street.lanes[TownPavingLook.lane(i, side, 0) + LANE.OUTER]
-			if outer > 0.0 and near.distance_to(p) <= street.half[i] + outer + rules.village_drop_m:
+			if (
+				outer > 0.0
+				and near.distance_to(p) <= street.half_most(i) + outer + rules.village_drop_m
+			):
 				return true
 	return false
 
@@ -477,22 +494,17 @@ func _add_walks(
 	run: int, class_id: int, out: TownPavingLook, zones: PackedInt32Array, raised: PackedByteArray
 ) -> void:
 	var count := zones.size()
-	var half := out.half[0]
 	var reach := maxf(rules.strip_room_m, rules.widest_reach_m(class_id))
-	var room := TownPavingRoom.beside(out.points, half, reach, _obstacles)
+	var room := _room(out, reach, _obstacles)
 	# A road that runs along beside this one; a crossing one is a mouth, drawn over the sidewalk.
-	var parallel := TownPavingRoom.beside(
-		out.points, half, reach, _carriageways.bind(run, false), PARALLEL_DOT
-	)
+	var parallel := _room(out, reach, _carriageways.bind(run, false), PARALLEL_DOT)
 	for side in 2:
 		for i in count:
 			room[side][i] = minf(room[side][i], parallel[side][i])
 	var one_way := _roads.run_has_flag(run, RoadGeometry.FLAG_ONEWAY)
 	var median: Array[PackedFloat32Array] = []
 	if one_way:
-		median = TownPavingRoom.beside(
-			out.points, half, rules.median_m, _carriageways.bind(run, true), PARALLEL_DOT
-		)
+		median = _room(out, rules.median_m, _carriageways.bind(run, true), PARALLEL_DOT)
 	var bays := _bays(run, class_id, out, zones, room)
 	var crossings := _crossings(run, class_id, out.along[count])
 	var ones := {}
@@ -522,7 +534,7 @@ func _add_walks(
 					ones[i] = _village_side(run, out, i, ones)
 				if ones[i] != side:
 					continue
-			if water.is_valid() and _wet(out, i, side, half + width):
+			if water.is_valid() and _wet(out, i, side, out.half_most(i) + width):
 				continue
 			var free := room[side][i]
 			var first := 0.0
@@ -557,6 +569,25 @@ func _mark_walks(out: TownPavingLook, i: int, zone: int) -> void:
 			bits |= TownPavingLook.RAW_RIGHT
 	bits |= TownPavingLook.KERB | TownPavingLook.WALK
 	out.ext[i] = bits | (rules.surface_by_zone[zone] << TownPavingLook.SURFACE_SHIFT)
+
+
+## TownPavingRoom.beside for the carriageway of `out` as wide as it is drawn: measured from its
+## widest place, the metres it is narrower than that added.
+func _room(
+	out: TownPavingLook, reach: float, gather: Callable, parallel_dot := 0.0
+) -> Array[PackedFloat32Array]:
+	if not out.tapered:
+		var one := out.half[0] if out.intervals() > 0 else 0.0
+		return TownPavingRoom.beside(out.points, one, reach, gather, parallel_dot)
+	var most := 0.0
+	for i in out.intervals():
+		most = maxf(most, out.half_most(i))
+	var room := TownPavingRoom.beside(out.points, most, reach, gather, parallel_dot)
+	for side in 2:
+		for i in out.intervals():
+			if room[side][i] < reach:
+				room[side][i] = minf(room[side][i] + most - out.half_most(i), reach)
+	return room
 
 
 ## Takes away the pieces of a sidewalk shorter than `walk_shortest_m` that do not fill the run, or
@@ -623,8 +654,13 @@ func _joint_steps(run: int) -> Vector2:
 			var turn := away.dot(_direction(_courses[other.x], other.y))
 			if other.x != run and turn < straightest:
 				straightest = turn
-				steps[end] = maxf(_half[other.x] - _half[run], 0.0)
+				steps[end] = maxf(_tip_half(other.x, other.y) - _tip_half(run, tip), 0.0)
 	return steps
+
+
+## The half width of `run` at its end `tip` (a vertex of its course).
+func _tip_half(run: int, tip: int) -> float:
+	return _widths.half_at(run, 0.0 if tip == 0 else INF)
 
 
 ## Direction from the end `tip` of `course` into it.
@@ -774,9 +810,7 @@ func _bays(
 	if chosen.count(1) == 0:
 		return result
 	var need := rules.bay_depth_m + rules.walk_min_m
-	var roads := TownPavingRoom.beside(
-		out.points, out.half[0], need, _carriageways.bind(run, false)
-	)
+	var roads := _room(out, need, _carriageways.bind(run, false))
 	var stretch := 0
 	var fits: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
 	for i in count + 1:
@@ -917,7 +951,7 @@ func _built_side(stretch: Array, direction: int) -> int:
 	var nearest := {}
 	for part: Array in stretch:
 		var course := _courses[part[0]]
-		var half := _half[part[0]]
+		var half := _widths.half(part[0])
 		var total := 0.0
 		for k in range(1, course.size()):
 			var a := course[k - 1]
@@ -951,7 +985,7 @@ func _built_side(stretch: Array, direction: int) -> int:
 ## -> int) changes; per interval the state].
 func _sectioned(run: int, state: Callable) -> Array:
 	var out := TownPavingLook.new()
-	var dense := RoadRibbons._densify(_courses[run])
+	var dense := _widths.sections(run)
 	var points: PackedVector2Array = dense[0]
 	var along: PackedFloat32Array = dense[1]
 	var states := PackedInt32Array()
@@ -983,8 +1017,15 @@ func _sectioned(run: int, state: Callable) -> Array:
 	out.drawn.resize(count)
 	out.drawn.fill(1)
 	out.ext.resize(count)
-	out.half.resize(count)
-	out.half.fill(_half[run])
+	if _widths.is_tapered(run):
+		out.tapered = true
+		for i in count:
+			out.half.append(_widths.half_at(run, out.along[i]))
+			out.half_to.append(_widths.half_at(run, out.along[i + 1]))
+	else:
+		out.half.resize(count)
+		out.half.fill(_widths.level(run))
+		out.half_to = out.half.duplicate()
 	out.lanes.resize(count * 4 * LANE.COUNT)
 	return [out, states]
 
@@ -1017,7 +1058,11 @@ func _carriageways(box: Rect2, own: int, one_way: bool) -> TownPavingRoom.Edges:
 			continue
 		if one_way and (class_id > 4 or not _roads.run_has_flag(run, RoadGeometry.FLAG_ONEWAY)):
 			continue
-		edges.add_line(_courses[run], _half[run], box)
+		if not _widths.is_tapered(run):
+			edges.add_line(_courses[run], _widths.half(run), box)
+			continue
+		var outline := _widths.outline(run)
+		edges.add_outline(outline[0], outline[1], _widths.half(run), box)
 	return edges
 
 
@@ -1028,12 +1073,13 @@ func road_legs(box: Rect2) -> Array:
 		var class_id := _roads.run_classes[run]
 		if class_id < 1 or class_id > SERVICE_CLASS:
 			continue
-		var course := _courses[run]
+		var outline := _widths.outline(run)
+		var course: PackedVector2Array = outline[0]
 		for k in range(1, course.size()):
 			var a := course[k - 1]
 			var b := course[k]
 			var zone := ground.zone_at((a + b) * 0.5)
-			var half := _half[run] + rules.reach_m(zone, class_id)
+			var half := maxf(outline[1][k - 1], outline[1][k]) + rules.reach_m(zone, class_id)
 			if Rect2(a.min(b), (b - a).abs()).grow(half).intersects(box, true):
 				out.append([PackedVector2Array([a, b]), half])
 	for rail: Array in rails:
@@ -1048,6 +1094,11 @@ func road_legs(box: Rect2) -> Array:
 	return out
 
 
+## The runs near `box` (metres), ascending.
+func runs_near(box: Rect2) -> PackedInt32Array:
+	return _runs_in.call(box)
+
+
 func roads() -> RoadGeometry:
 	return _roads
 
@@ -1057,7 +1108,7 @@ func course(run: int) -> PackedVector2Array:
 
 
 func half_width(run: int) -> float:
-	return _half[run]
+	return _widths.half(run)
 
 
 ## The legs of the ways a plant beside `run` keeps clear of near `box`: [a, b, half width with its
@@ -1070,7 +1121,8 @@ func legs_beside(run: int, box: Rect2) -> Array:
 		if int(_road_arms.get(RoadCurves.key(tip), 0)) == 2:
 			ends.append(RoadCurves.key(tip))
 	for other: int in _runs_in.call(box):
-		var line := _courses[other]
+		var outline := _widths.outline(other)
+		var line: PackedVector2Array = outline[0]
 		if other == run or line.size() < 2 or _roads.run_has_flag(other, RoadGeometry.FLAG_TUNNEL):
 			continue
 		if skips(other):
@@ -1080,10 +1132,11 @@ func legs_beside(run: int, box: Rect2) -> Array:
 		for k in range(1, line.size()):
 			var a := line[k - 1]
 			var b := line[k]
-			if not Rect2(a.min(b), (b - a).abs()).grow(_half[other] + 8.0).intersects(box, true):
+			var half := maxf(outline[1][k - 1], outline[1][k])
+			if not Rect2(a.min(b), (b - a).abs()).grow(half + 8.0).intersects(box, true):
 				continue
 			var zone := ground.zone_at((a + b) * 0.5)
-			out.append([a, b, _half[other] + rules.reach_m(zone, _roads.run_classes[other])])
+			out.append([a, b, half + rules.reach_m(zone, _roads.run_classes[other])])
 	return out
 
 

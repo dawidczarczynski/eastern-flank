@@ -15,6 +15,13 @@ static func cut(layer: TacticalLayer, region: Rect2i, margin_m: float) -> Buildi
 	return gather(layer, region, margin_m, true)
 
 
+## `cut` as a Callable() -> BuildingGeometry that reads the layer no more: its chunks are looked up
+## here (the thread that owns the layer), their buildings decoded by the call (any thread).
+static func opened(layer: TacticalLayer, region: Rect2i, margin_m: float) -> Callable:
+	var chunks := _chunks_of(layer, region, margin_m)
+	return func() -> BuildingGeometry: return _gather(layer, region, margin_m, true, chunks)
+
+
 ## The buildings of an imported tactical map (TASK-195a: the Suwalki battle map is not a cut but
 ## lies inside the theatre layer) and `margin_m` around it, in the map's own frame (metres from the
 ## centre of its tile (0, 0)): gathered from the first layer under data/maps/ with the map's CRS and
@@ -63,8 +70,42 @@ static func home_of(map: ImportedMap) -> Dictionary:
 static func gather(
 	layer: TacticalLayer, region: Rect2i, margin_m: float, in_cut_frame: bool
 ) -> BuildingGeometry:
-	var out := BuildingGeometry.new()
+	return _gather(layer, region, margin_m, in_cut_frame, _chunks_of(layer, region, margin_m))
+
+
+## The buildings of the layer's chunks around `region` (not checked yet: `problem` decodes them).
+static func _chunks_of(
+	layer: TacticalLayer, region: Rect2i, margin_m: float
+) -> Array[BuildingGeometry]:
+	var out: Array[BuildingGeometry] = []
 	if layer == null or layer.region_problem(region) != "" or layer.chunk_size <= 0:
+		return out
+	var pad := ceili(margin_m / layer.hex_spacing_m) + 2
+	var first := (region.position - Vector2i(pad, pad)).clamp(Vector2i.ZERO, Vector2i.MAX)
+	var last := region.end + Vector2i(pad, pad)
+	@warning_ignore("integer_division")
+	for cy in range(
+		first.y / layer.chunk_size, mini(last.y, layer.height - 1) / layer.chunk_size + 1
+	):
+		@warning_ignore("integer_division")
+		for cx in range(
+			first.x / layer.chunk_size, mini(last.x, layer.width - 1) / layer.chunk_size + 1
+		):
+			var chunk := layer.raw_buildings_chunk(Vector2i(cx, cy))
+			if chunk != null:
+				out.append(chunk)
+	return out
+
+
+static func _gather(
+	layer: TacticalLayer,
+	region: Rect2i,
+	margin_m: float,
+	in_cut_frame: bool,
+	chunks: Array[BuildingGeometry]
+) -> BuildingGeometry:
+	var out := BuildingGeometry.new()
+	if chunks.is_empty():
 		return out
 	var m := layer.metres_per_world_unit()
 	var corner3 := Hex.to_world(
@@ -81,9 +122,6 @@ static func gather(
 	)
 	bounds.position += corner
 	var shift := Transform2D(0.0, -corner if in_cut_frame else Vector2.ZERO)
-	var pad := ceili(margin_m / layer.hex_spacing_m) + 2
-	var first := (region.position - Vector2i(pad, pad)).clamp(Vector2i.ZERO, Vector2i.MAX)
-	var last := region.end + Vector2i(pad, pad)
 	var seen := {}
 	var ids := PackedInt64Array()
 	var out_types := PackedByteArray()
@@ -97,54 +135,46 @@ static func gather(
 	var counts := PackedInt32Array()
 	var sizes := PackedInt32Array()
 	var points := PackedVector2Array()
-	@warning_ignore("integer_division")
-	for cy in range(
-		first.y / layer.chunk_size, mini(last.y, layer.height - 1) / layer.chunk_size + 1
-	):
-		@warning_ignore("integer_division")
-		for cx in range(
-			first.x / layer.chunk_size, mini(last.x, layer.width - 1) / layer.chunk_size + 1
-		):
-			var chunk := layer.buildings_chunk(Vector2i(cx, cy))
-			if chunk == null:
-				continue
-			var keep := _touching(chunk, bounds, seen)
-			var chunk_ids := chunk.ids
-			var chunk_types := chunk.types
-			var chunk_flags := chunk.flags
-			var chunk_levels := chunk.levels
-			var chunk_materials := chunk.materials
-			var chunk_roof_shapes := chunk.roof_shapes
-			var chunk_roof_materials := chunk.roof_materials
-			var chunk_heights := chunk.heights_dm
-			var chunk_colours := chunk.roof_colours
-			var chunk_counts := chunk.ring_counts
-			var chunk_sizes := chunk.ring_sizes
-			var chunk_points := chunk.points
-			var first_ring := 0
-			var first_point := 0
-			var next := 0
-			for i in chunk_ids.size():
-				var ring_count := chunk_counts[i]
-				var size := 0
-				for r in range(first_ring, first_ring + ring_count):
-					size += chunk_sizes[r]
-				if next < keep.size() and keep[next] == i:
-					next += 1
-					ids.append(chunk_ids[i])
-					out_types.append(chunk_types[i])
-					out_flags.append(chunk_flags[i])
-					out_levels.append(chunk_levels[i])
-					out_materials.append(chunk_materials[i])
-					out_roof_shapes.append(chunk_roof_shapes[i])
-					out_roof_materials.append(chunk_roof_materials[i])
-					heights.append(chunk_heights[i])
-					colours.append(chunk_colours[i])
-					counts.append(ring_count)
-					sizes.append_array(chunk_sizes.slice(first_ring, first_ring + ring_count))
-					points.append_array(shift * chunk_points.slice(first_point, first_point + size))
-				first_ring += ring_count
-				first_point += size
+	for chunk in chunks:
+		if chunk.problem() != "":
+			continue
+		var keep := _touching(chunk, bounds, seen)
+		var chunk_ids := chunk.ids
+		var chunk_types := chunk.types
+		var chunk_flags := chunk.flags
+		var chunk_levels := chunk.levels
+		var chunk_materials := chunk.materials
+		var chunk_roof_shapes := chunk.roof_shapes
+		var chunk_roof_materials := chunk.roof_materials
+		var chunk_heights := chunk.heights_dm
+		var chunk_colours := chunk.roof_colours
+		var chunk_counts := chunk.ring_counts
+		var chunk_sizes := chunk.ring_sizes
+		var chunk_points := chunk.points
+		var first_ring := 0
+		var first_point := 0
+		var next := 0
+		for i in chunk_ids.size():
+			var ring_count := chunk_counts[i]
+			var size := 0
+			for r in range(first_ring, first_ring + ring_count):
+				size += chunk_sizes[r]
+			if next < keep.size() and keep[next] == i:
+				next += 1
+				ids.append(chunk_ids[i])
+				out_types.append(chunk_types[i])
+				out_flags.append(chunk_flags[i])
+				out_levels.append(chunk_levels[i])
+				out_materials.append(chunk_materials[i])
+				out_roof_shapes.append(chunk_roof_shapes[i])
+				out_roof_materials.append(chunk_roof_materials[i])
+				heights.append(chunk_heights[i])
+				colours.append(chunk_colours[i])
+				counts.append(ring_count)
+				sizes.append_array(chunk_sizes.slice(first_ring, first_ring + ring_count))
+				points.append_array(shift * chunk_points.slice(first_point, first_point + size))
+			first_ring += ring_count
+			first_point += size
 	out.ids = ids
 	out.types = out_types
 	out.flags = out_flags

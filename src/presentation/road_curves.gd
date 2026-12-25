@@ -23,6 +23,10 @@ const SEGMENT_SHARE := 0.5
 const DUPLICATE_M := 0.01
 ## Distance, metres, within which two vertices count as one OSM node (RoadRibbons.NODE_KEY_SCALE).
 const NODE_KEY_SCALE := 10.0
+## The numbers of `visits` (smooth_runs).
+const VISITS_MASK := 255
+const CLASS_SHIFT := 8
+const CLASS_BITS := 5
 
 
 static func key(p: Vector2) -> Vector2i:
@@ -31,18 +35,24 @@ static func key(p: Vector2) -> Vector2i:
 
 ## Smoothed polyline of every run of `roads` (index = run index), metres; `radii[i]` = the curve
 ## radius of run i in metres (0 = keep the run as it is). Repeated vertices are dropped.
+## `nodes` takes the nodes found on the way (RoadDrawnWidths): "visits": key -> how many vertices
+## lie there (VISITS_MASK) and, from bit CLASS_SHIFT on, CLASS_BITS bits with their number per road
+## class; "ends": key -> [Vector2i(run, 0 at its start / 1 at its end)].
 static func smooth_runs(
-	roads: RoadGeometry, radii: PackedFloat32Array
+	roads: RoadGeometry, radii: PackedFloat32Array, nodes := {}
 ) -> Array[PackedVector2Array]:
 	var polys: Array[PackedVector2Array] = []
 	var visits := {}
 	var ends := {}
+	nodes["visits"] = visits
+	nodes["ends"] = ends
 	for i in roads.run_count():
 		var poly := _without_repeats(roads.run_polyline(i))
 		polys.append(poly)
+		var visit := 1 | (1 << (CLASS_SHIFT + CLASS_BITS * clampi(roads.run_classes[i], 0, 7)))
 		for p in poly:
 			var k := key(p)
-			visits[k] = int(visits.get(k, 0)) + 1
+			visits[k] = int(visits.get(k, 0)) + visit
 		if poly.size() >= 2:
 			(ends.get_or_add(key(poly[0]), []) as Array).append(Vector2i(i, 0))
 			(ends.get_or_add(key(poly[poly.size() - 1]), []) as Array).append(Vector2i(i, 1))
@@ -112,7 +122,7 @@ static func _smooth_run(
 	else:
 		out.append(poly[0])
 	for k in range(1, n - 1):
-		if int(visits.get(key(poly[k]), 0)) > 1:
+		if int(visits.get(key(poly[k]), 0)) & VISITS_MASK > 1:
 			out.append(poly[k])
 		else:
 			out.append_array(fillet(poly[k - 1], poly[k], poly[k + 1], radius))
@@ -139,7 +149,7 @@ static func _joint_arc(
 	var at := poly[poly.size() - 1] if last else poly[0]
 	var k := key(at)
 	var list: Array = ends.get(k, [])
-	if list.size() != 2 or int(visits.get(k, 0)) != 2:
+	if list.size() != 2 or int(visits.get(k, 0)) & VISITS_MASK != 2:
 		return PackedVector2Array()
 	var other: Vector2i = list[0] if (list[0] as Vector2i).x != run else list[1]
 	if other.x == run or radii[other.x] <= 0.0:

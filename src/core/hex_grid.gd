@@ -45,6 +45,7 @@ var _rails_source := Callable()
 ## Null = none: the views draw no building.
 var _buildings: BuildingGeometry
 var _buildings_source := Callable()
+var _buildings_opener := Callable()
 ## The real land and water around the map (TASK-226a, MapRing), built on first use by a source.
 ## Null = none (generated maps): the water model covers the map only.
 var _ring: MapRing
@@ -169,12 +170,23 @@ func buildings() -> BuildingGeometry:
 func set_buildings(buildings: BuildingGeometry) -> void:
 	_buildings = buildings
 	_buildings_source = Callable()
+	_buildings_opener = Callable()
 
 
 ## `source` = Callable() -> BuildingGeometry, for buildings that are costly to gather (a cut).
-func set_buildings_source(source: Callable) -> void:
+## `opener` (optional) = Callable() -> a source with the same result that reads no layer any more.
+func set_buildings_source(source: Callable, opener := Callable()) -> void:
 	_buildings = null
 	_buildings_source = source
+	_buildings_opener = opener
+
+
+## Looks up what the buildings' source reads (cheap), so that `buildings()` may then run on a worker
+## while another thread reads the layer. Main thread, while no worker reads the layer.
+func open_buildings() -> void:
+	if _buildings == null and _buildings_source.is_valid() and _buildings_opener.is_valid():
+		_buildings_source = _buildings_opener.call()
+	_buildings_opener = Callable()
 
 
 ## Whether the map may have real buildings (without gathering a source's): a set geometry with
