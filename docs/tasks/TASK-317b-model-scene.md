@@ -1,68 +1,88 @@
-# TASK-317b: Model scene – one place of the battle brought to the target quality in every layer
+# TASK-317b: Model scene (1/6) – ULTRA level, scene harness, light and air
 
-- **Status**: idea
+- **Status**: ready
 - **Layers**: presentation + tools
-- **Depends on**: TASK-317a, including the human's pick of its look (soft: TASK-320, TASK-316)
-- **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering", "Unit visuals", "Ground marks (decals)"
+- **Depends on**: TASK-317a (done) (soft: TASK-320, TASK-316)
+- **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering", "Unit visuals"
 - **Model**: opus
 - **Topic**: Visual realism
 - **Tags**: battle-look
 
 ## Goal
 
-One place of about 1 km² looks as good as the whole game should. The human judges the picture as a whole; what works is then carried over to all maps in small tasks.
+The battle gets an ULTRA quality level and one fixed place in Suwałki to polish to the maximum, starting with a storm-sunset light and air.
 
-## Context
+## The series (overview for TASK-317b … 317g)
 
-- Human, 2026-12-25: "it is not about the lighting but about the graphics as a whole". Asked for our own proposal, they accepted this one: a model scene instead of polishing the layers one by one over the whole map. Until now each layer was made and judged alone, so the whole does not fit together.
-- Replaces the former scope of this task (a study of buildings and forest only); those parts stay below.
-- References: `docs/design/look_references.md` "Cinematic references" (a, b, d for buildings; d, a for forest).
-- Page: a new part of `/home/dawid/eastern-flank-grafika/index.html`, reusing the switches, views and measures of TASK-317a.
-
-## Decisions so far (human, 2026-12-25)
-
-- The scene: a village by a lake, a forest edge, fields, a road, a tank platoon and one hit.
-- Everything in this table is in scope:
-
-| Area | Now | Wanted |
+| Part | Content | Hard dependency |
 |---|---|---|
-| Ground and fields | orange, evenly spaced blotches | large irregular transitions, ruts, wet spots, soft field edges (base colours: TASK-317a) |
-| Buildings | smooth blocks in strong colours | balconies, gutters, chimneys, plinths, worn roofs, muted and more varied colours, wall texture to at least 700 m, a few landmarks (church, silo) |
-| Forest and shrubs | nearly black inside, glowing trunks, shrubs like scattered balls | undergrowth, light between the trees, crown colour variation, uneven top and edge, shrubs in clumps, more species |
-| Units | good models that sink into the grass, no contact with the ground | track marks, flattened grass, dust, mud, stowage |
-| Water | one flat blue | bank reflections, dark depth, wind ripples, shallows and reeds |
-| Explosions and smoke | round puffs, too bright a flash | billowing smoke that stays, debris, thrown earth, fires, destroyed buildings |
-| HUD | heavy panels, large minimap | lighter panels, markers that change with distance (clean picture and grid: TASK-320) |
+| 317b | ULTRA level, scene harness, light and air | 317a |
+| 317c | Ground, streets, vegetation | 317b |
+| 317d | Buildings | 317c |
+| 317e | Lake shore, then **REVIEW 1** (landscape and buildings) | 317d |
+| 317f | Life and units | 317e + the human's review 1 answers |
+| 317g | Whole picture, moods, carry-over table, **REVIEW 2** | 317f |
 
-- Trees: new procedural species and open-licence ready-made (glTF) models are shown side by side with frame, memory and load cost; the 2026-10-22 rejection is reopened for this only.
-- Building variants to try: more colour variety, texture visible farther, wear and roof details. Forest variants: crown colours, uneven top, new trees.
-- Afterwards each part goes to the whole map as its own task, measured with the frame suite.
+### Shared decisions (human, 2026-12-25)
 
-## Open questions (for /refine-task)
+- "I want to start with the model scene, polished to the maximum; give it everything and squeeze everything out of Godot's capabilities."
+- A new quality level **ULTRA** for the uncompromised picture; whatever fits 60 FPS on the RX 580 also goes to HIGH. "ULTRA on my card must run at more than 30 frames, that is the minimum of smoothness": ULTRA has a hard limit of 33.3 ms, HIGH keeps 60 FPS.
+- Place: a real place on `contact_battle` (Suwałki town). Main scene: housing estate with blocks, towers, terraced houses, park, main street and forest edge around world (65, 6), good camera `at:65;6;30;4`. Second, small frame: the shore of the town lake with island and park around (61, 30.5), camera `at:61;30.5;20;3`.
+- Ready-made assets wherever they are better (scanned trees, shrubs, stones, wall and roof textures, building details), CC0 / CC-BY only, credited. Building masses still come from the map data; vehicles stay our own models.
+- Town without war: no destruction, fires, wrecks or smoke columns (TASK-326). HUD is a separate task (TASK-327); the scene is judged without HUD.
+- Main mood: storm at sunset (look `storm`); the other moods are checked too, but tuned second.
+- Ground: variant B, darker ground, lower contrast (TASK-317a).
+- The human judges twice: after landscape and buildings (317e), and at the very end (317g).
 
-1. Where is the scene: a real place on `suwalki_battle` or `contact_battle`, or an arena map?
-2. This is far more than one session. Proposed split: buildings; forest and shrubs; water and shore; units on the ground; effects and destruction; HUD. In what order, and does the human judge after each or at the end?
-3. Frame budget: the agreed +0.8 ms for all follow-ups will probably not cover this (`stress` is at ~15.8 of 16.6 ms). Which optimisations come first (TASK-313, 315, 318, 319), and may the scene itself go over 16.6 ms while it is a study?
-4. Destroyed buildings and fires: look only, or do they wait for TASK-237 (destruction design)? Do fires and smoke block sight?
-5. HUD: new layout through `/design-ui` first (deviation from the mock-ups)?
-6. What is taken over from TASK-197 (landmarks), 252 (tall meadow), 261 and 264 (stowage, dust), 273 (building features), and which of those rows close?
-7. Which downloaded assets (CC0 / CC-BY) are allowed for buildings: textures only, or models too?
-8. How is "good enough" decided: the human's OK per area on the page, plus the readability and cost measures of TASK-317a?
+### Shared limits
+
+- ULTRA, RX 580, 1920x1080: every suite view and scene view avg ≤ 28 ms and p95 ≤ 33.3 ms. The 33.3 ms limit is hard: the dearest technique is switched off.
+- Other limits: a part whose optimisation fails twice records the numbers, gets a new optimisation task and moves on (human's standing rule).
+- ULTRA budget, cumulative, as ULTRA avg − HIGH avg of the same view: 317b +6.0, 317c +9.0, 317d +10.5, 317e +11.5, 317f and 317g +12.0 ms (headroom today 28 − 15.8 at `stress`; HIGH avg `town` 10.9, `in_forest` 13.1) **[ASSUMPTION]**.
+- HIGH stays unchanged in picture and cost through the whole series; carry-over to HIGH happens in follow-ups from the 317g table. The earlier +0.8 ms limit of 317a applies to those follow-ups (and TASK-321 to 325), not to ULTRA **[ASSUMPTION]**.
+- Hitch: an ULTRA view has no frame over 50 ms where HIGH has none over 25 ms (25 ms cannot be the ULTRA threshold, its average may be 28) **[ASSUMPTION]**.
+- Load and memory on `contact_battle`: measure HIGH first; the whole series adds ≤ 5 s load and keeps video memory ≤ 6.4 GB (80 % of the RX 580's 8 GB) **[ASSUMPTION]**.
+- LOW is for WSL tests and is ignored.
+
+### Review plan
+
+Polish HTML page in `/home/dawid/eastern-flank-grafika/` (like the 317a `index.html`): before / after pairs from the same camera, sliders, OK / bad + note, copy button. Review 1 = `scena-1.html` (317b–e), review 2 = `scena-2.html` (317g).
+
+### Relation to other tasks
+
+The scene carries the results of TASK-321 to 325 on ULTRA first; those tasks then only carry them to HIGH on all maps. TASK-320 stays independent. No rows of TASK-197, 252, 261, 264 or 273 are closed by the series.
 
 ## Acceptance criteria (testable)
 
-To be written in /refine-task. Keep from the former spec: unit contrast ≥ 0.8 × present with ≥ 6 units at 0.2 / 0.7 / 1.5 km; suite cost per variant; the shipped look unchanged without a switch until the human picks; new assets CC0 / CC-BY and credited.
+- [ ] `GraphicsQuality.Level.ULTRA`: `--quality=ultra` (any case) selects it, `level_name` gives "ULTRA", `detect` never returns it, an unknown value still gives -1.
+- [ ] `features(ULTRA)` has every key of `features(HIGH)` with every HIGH effect on; `features(HIGH)` equals the parent commit's dictionary (pinned).
+- [ ] The dev "Quality" switch (`DevTunables`) offers ULTRA; there is no player-facing quality setting today and none is added.
+- [ ] Eight views in `tools/perf_views.json`, group `model_scene` (`contact_battle`), usable by screenshot and perf: `scene_estate_main` / `_200` / `_700` / `_1500` / `_street`, `scene_lake_main` / `_200` / `_700` (distances 1.39 / 4.85 / 10.4; street 0.25 **[ASSUMPTION]**); a test pins names and focus.
+- [ ] The suite reports and records p95 frame time and applies budgets per quality: HIGH avg 16.6 / hitch 25 ms as now, ULTRA avg 28 / p95 33.3 / hitch 50 ms; rows recorded earlier still compare.
+- [ ] The five moods are data (`data/**/*.tres`), ULTRA defaults to `storm` on every map until TASK-324, `EF_MOOD=<name>` picks another, unknown warns and gives the default; a test pins the storm values **[ASSUMPTION]**.
+- [ ] Every effect range is set in metres and converted with `MapScale` (1 unit = 144.34 m): a test checks that e.g. an ambient-occlusion radius of 1–5 m reaches the environment as that many units.
+- [ ] Each technique is tried on / off on ≥ 3 scene views and noted as kept or rejected with reason, ms and MB: SSAO, SSIL, SSR, SDFGI, volumetric fog / sun shafts, reflection probes, contact shadows, shadow filter / atlas / bias, sky clouds, antialiasing / upscaling.
+- [ ] Sky with real clouds, and ground cloud shadows moving with the same wind; sun shafts visible in `scene_estate_200` or `scene_lake_700`, or rejected with numbers.
+- [ ] Grade and haze (content of TASK-323): < 1 % of pixels per scene view are pure black, no white horizon band, the 1.5 km view is not washed to grey **[ASSUMPTION]**.
+- [ ] ULTRA within the shared limits: every suite and scene view avg ≤ 28 ms and p95 ≤ 33.3 ms (hard), no hitch worse than HIGH, ULTRA − HIGH ≤ 6.0 ms per view; load time and video memory measured on HIGH and ULTRA and noted.
+- [ ] HIGH picture unchanged: scene and suite views (`--aa=msaa4`, wind and clouds frozen) differ from the parent's render by no more than two parent renders do + 0.5/255.
+- [ ] A before (HIGH) / after (ULTRA) pair per scene view, same camera, HUD off; new assets CC0 / CC-BY and in `credits.json`.
+- [ ] Notes list honestly what still falls short of the reference stills (`/home/dawid/eastern-flank-grafika/wzorce/`, never committed or copied into the repo); an ADR records the ULTRA level.
+- [ ] Frame suite gate (HIGH budget of this part: 0 ms): `tools/perf.sh --suite --compare` exits 0 on the target GPU, is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes; the ULTRA run (`--quality=ultra`) is recorded separately the same way.
+
+## Playtest (for the human)
+
+1. Start the battle with `--quality=ultra`, open `contact_battle`, go to the estate and the lake shore.
+2. Zoom from street level to 1.5 km and rotate: storm-sunset light, clouds and their shadows, haze, soft shadows, no flicker or ghosting, movement smooth.
 
 ## Player manual
 
-None for the scene itself; HUD changes later.
+In the graphics section: name the ULTRA level (heaviest picture, at least 30 FPS on an RX 580, chosen with `--quality=ultra`, never automatically).
 
 ## Out of scope
 
-- Light, grade and ground colours (TASK-317a), the grid and screen lines (TASK-320), new unit models (TASK-256a and later), the staff map.
-- Rolling the result out to all maps.
-- LOW quality (only for test runs on WSL).
+- Ground, vegetation, buildings, water, life and units (317c–317f), destruction and effects (TASK-326), HUD (TASK-327), a mood per battle (TASK-324), any change of HIGH.
 
 ## Implementation notes
 
-_Idea only._
+_Filled in by the agent when done._

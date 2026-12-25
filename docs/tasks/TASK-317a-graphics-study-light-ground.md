@@ -1,6 +1,6 @@
 # TASK-317a: Battle graphics study (1/2) – light, colour and ground repetition
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation + tools (study switches, renders); the shipped look does not change
 - **Depends on**: – (soft: TASK-274f, TASK-316)
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering"
@@ -122,7 +122,7 @@ The pattern alone loses 56-62 % at 0.7 km and 25-53 % at 1.5 km, yet its R rises
 
 **Other finds.** The grade's contrast 1.3 clips everything under ~11.5 % to black. The shipped `ambient_energy` is a dead value: with sky contribution 1.0 Godot ignores it.
 
-**Readability** (unit contrast to surroundings against today, at 0.2 / 0.7 / 1.5 km; plain luminance difference in brackets): storm .81/.87/1.01 (.71/.68/.75), haze .68/.67/.63 (.71/.64/.62), clear .73/.77/.89 (.82/.83/.86), rain .74/.75/.90 (.75/.64/.73), dusk .77/.85/1.00 (.60/.59/.67). Dark olive units no longer stand out against glaring fields. **Criterion open**: only storm passes, and only relative to the surroundings.
+**Readability: INVALID, do not use** (found by the human, 2026-12-25). The added crowd kept the 8x size floor (ADR 0040) of the distant camera it was built under, because `debug_focus_point` refreshed only the units of the battle. Pictures and numbers of the units section therefore show units up to 8x too large. The hook is fixed (it refreshes every `UnitView`); the study was not measured again, TASK-317b checks readability at the right size. The old numbers (unit contrast to surroundings against today, at 0.2 / 0.7 / 1.5 km; plain luminance difference in brackets): storm .81/.87/1.01 (.71/.68/.75), haze .68/.67/.63 (.71/.64/.62), clear .73/.77/.89 (.82/.83/.86), rain .74/.75/.90 (.75/.64/.73), dusk .77/.85/1.00 (.60/.59/.67). Dark olive units no longer stand out against glaring fields. **Criterion open**: only storm passes, and only relative to the surroundings.
 
 **Cost** (avg ms, RX 580, HIGH, 1920x1061, nothing recorded):
 
@@ -142,4 +142,12 @@ Bold = over +0.8 ms or 16.6 ms. The wet surfaces cost ~1 ms and are hardly visib
 
 **Frame gate** (`tools/perf.sh --suite --compare`, no switch, not recorded; no shipped shader changed): exit 3, and the parent commit fails the same views the same evening: `first_fight` (hitch 27.1 ms parent, 22.5 ms this tree, 14.9 recorded) and `stress` (+0.86 ms = 16.63 ms, over the budget, parent; +0.58 ms = 16.35 ms this tree). Every view of the parent is 0.2-0.4 ms slower than the recorded row at equal draws. An earlier run of this tree failed `in_forest` alone (+0.61 ms); repeated it is +0.33 ms, parent +0.34 ms.
 
-**Open for the human**: pick the look, ground variant and moods on the page. Our advice: `storm` light or the rain look without wet surfaces, because at 1.5 km the change of colours and light does far more than the ground; ground A or B by eye (the numbers do not separate them) for the gain at 0.7 km; units lifted in the model scene (TASK-317b).
+**Result (human, 2026-12-25).** Every statement on the page was marked OK:
+
+- Ground variant B (`soft+streaks`), darker ground, lower contrast.
+- All looks are kept as moods: `suwalki_battle` morning after rain, the town fight brown dusk, operational battles by the time of day. No single favourite was named.
+- Wet surfaces stay wanted, against our advice; they need a cheaper way first (TASK-325).
+- The OK marks for unit visibility do not count: the pictures were wrong (see Readability).
+- The two open criteria stay unmet: R -30 % (raw contrast fell only at 0.7 km) and readability (not validly measured).
+
+Follow-ups: TASK-321 (colours), 322 (ground pattern), 323 (light, grade, haze), 324 (mood per battle), 325 (wet surfaces); TASK-320 and 317b as planned.

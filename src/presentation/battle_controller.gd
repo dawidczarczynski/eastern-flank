@@ -977,8 +977,10 @@ func debug_min_camera_distance(distance: float) -> void:
 func debug_focus_point(target: Vector2, yaw: float, distance: float) -> void:
 	_camera_rig.set_view(target, yaw, distance)
 	_update_zoom_indicator()
-	for view: UnitView in _unit_views.values():
-		view.refresh_label()  # _process is disabled in the screenshot tool
+	# _process is disabled in the screenshot tool. Every view, not only _unit_views: the crowd of
+	# debug_stress would keep the size floor (ModelSizeFloor) of the camera it was built under.
+	for view: UnitView in find_children("*", "UnitView", true, false):
+		view.refresh_label()
 	_layout_markers()
 	debug_build_grass()
 

@@ -1,0 +1,50 @@
+# TASK-324: Battle graphics: every battle gets its time of day and weather
+
+- **Status**: idea
+- **Layers**: data (scenario), presentation (`LookPreset`), operation-to-battle hand-over
+- **Depends on**: TASK-321, TASK-323
+- **Sections**: GDD "Visual direction", open question "Battle mood per scenario"
+- **Model**: opus
+- **Topic**: Visual realism
+- **Tags**: battle-look
+
+## Goal
+
+Battles differ in mood: storm at sunset, soft haze, clear day, morning after rain or brown dusk.
+
+## Context
+
+- The human accepted every look and statement on the TASK-317a study page on 2026-12-25 (`/home/dawid/eastern-flank-grafika/index.html`). Values and shader edits: `tools/look_study.gd`; render with `EF_LOOK_STUDY=<name> tools/screenshot.sh`; numbers in the TASK-317a notes.
+- Mood values: looks `storm`, `haze`, `clear`, `rain`, `dusk`. Only light, sky and haze change; the ground colours stay the same.
+- Only one mood runs at a time, so it should add no cost of its own. Purely visual, no rule effect.
+
+- The model scene carries the five moods on ULTRA first (TASK-317b and 317g); this task then only carries them to HIGH and picks the mood per battle.
+
+## Decisions so far (human, 2026-12-25)
+
+- All five moods are accepted.
+- `suwalki_battle`: morning after rain. The town fight `contact_battle`: brown dusk.
+- A battle from the operational map follows the time of day in the operation. Our proposal on the page: day turn - morning, clear day or haze; night turn - dusk or storm; picked from the battle number, so a loaded save keeps its weather.
+
+## Open questions (for /refine-task)
+
+1. How is the pick made deterministic without drawing from `GameState.rng` (which would change the simulation)?
+2. Where is the mood stored: scenario data, battle setup, save file?
+3. The morning mist has one height for the whole map; is it good enough on maps with lakes at different heights?
+4. Can the player choose the mood in the battle options?
+
+## Acceptance criteria (testable)
+
+To be written in /refine-task (incl. the frame suite gate and before / after pairs).
+
+## Player manual
+
+A short note that battles differ in time of day and weather, without effect on the rules.
+
+## Out of scope
+
+- Weather rules (visibility, movement), real night, changes of weather during a battle, wet surfaces (TASK-325).
+
+## Implementation notes
+
+_Idea only._
