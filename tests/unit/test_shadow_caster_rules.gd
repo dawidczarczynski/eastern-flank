@@ -12,6 +12,7 @@ const SHADERS := {
 	"res://assets/shaders/foliage.gdshader": &"shadow_caster_map_trees",
 	"res://assets/shaders/tree_impostor.gdshader": &"shadow_caster_map_trees",
 	"res://assets/shaders/building_body.gdshaderinc": &"shadow_caster_buildings",
+	"res://assets/shaders/town_wall.gdshader": &"shadow_caster_town_walls",
 }
 ## The battle camera's vertical field of view (CameraRig) is irrelevant to the ordering; a few.
 const FOVS: Array[float] = [30.0, 50.0, 70.0]

@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-1481,
-1481
+2907,
+2907
 ],
 "test_battle_menu.gd": [
 41,
@@ -280,8 +280,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-1168,
-1168
+11683,
+0
 ],
 "test_close_camera.gd": [
 17600,
@@ -400,8 +400,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-12073,
-12073
+3939,
+3939
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -492,8 +492,8 @@
 4290
 ],
 "test_field_scatter.gd": [
-1805,
-1805
+2955,
+2955
 ],
 "test_fire_support_command.gd": [
 27,
@@ -508,8 +508,8 @@
 5544
 ],
 "test_forest_full_trees.gd": [
-9811,
-9811
+16429,
+16429
 ],
 "test_forest_mantle.gd": [
 999,
@@ -588,8 +588,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-42,
-42
+4654,
+4654
 ],
 "test_heavy_move.gd": [
 1,
@@ -688,12 +688,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-1854,
-1854
+1552,
+1552
 ],
 "test_launcher_pose.gd": [
-1154,
-1154
+21,
+21
 ],
 "test_leaf_texture.gd": [
 106,
@@ -720,8 +720,8 @@
 140
 ],
 "test_locomotion.gd": [
-2198,
-2198
+981,
+981
 ],
 "test_look_preset.gd": [
 55,
@@ -744,8 +744,8 @@
 1003
 ],
 "test_map_build_overlap.gd": [
-2958,
-2958
+4635,
+4635
 ],
 "test_map_build_status.gd": [
 25,
@@ -784,8 +784,8 @@
 6418
 ],
 "test_map_view_rivers.gd": [
-8431,
-8431
+13008,
+4126
 ],
 "test_map_warm_up.gd": [
 1,
@@ -816,8 +816,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-1247,
-1247
+67,
+67
 ],
 "test_metric_ranges.gd": [
 9,
@@ -828,12 +828,12 @@
 0
 ],
 "test_mlrs_models.gd": [
-3510,
-3510
+1656,
+1656
 ],
 "test_model_merge.gd": [
-4473,
-4473
+4512,
+4512
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1683,6 +1683,10 @@
 45,
 45
 ],
+"test_town_fences.gd": [
+5521,
+5521
+],
 "test_town_furniture.gd": [
 4184,
 4184
@@ -1756,8 +1760,8 @@
 1435
 ],
 "test_unit_catalog.gd": [
-6897,
-6897
+2203,
+2203
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1776,16 +1780,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-2521,
-2521
+89,
+89
 ],
 "test_unit_model_contract.gd": [
-4411,
+10340,
 82
 ],
 "test_unit_models.gd": [
-255,
-255
+2275,
+2275
 ],
 "test_unit_popup.gd": [
 28,
@@ -1840,8 +1844,8 @@
 2074
 ],
 "test_water_fades.gd": [
-2026,
-2026
+990,
+990
 ],
 "test_water_field.gd": [
 5419,

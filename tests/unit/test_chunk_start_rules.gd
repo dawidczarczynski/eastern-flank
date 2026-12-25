@@ -21,6 +21,8 @@ const BATTLE_LAYERS: Array[StringName] = [
 	RoadRibbonField.LAYER,
 	Railways.LAYER,
 	&"marks",
+	TownFenceField.LAYER,
+	TownFenceField.SUPPLY_LAYER,
 ]
 
 
@@ -69,7 +71,9 @@ func test_every_layer_but_the_roads_builds_only_its_start_view() -> void:
 		RoadFurnitureField.LAYER,
 		RoadJunctionProps.LAYER,
 		Railways.LAYER,
-		&"marks"
+		&"marks",
+		TownFenceField.LAYER,
+		TownFenceField.SUPPLY_LAYER
 	]:
 		assert_true(rings.start_limited(id), "%s builds only its start view (TASK-275n)" % id)
 		assert_eq(rings.start_reach_m[id], ChunkRings.VIEW)

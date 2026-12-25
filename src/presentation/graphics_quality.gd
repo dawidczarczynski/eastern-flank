@@ -173,6 +173,8 @@ static func _base_features(high: bool) -> Dictionary:
 			&"map_trees": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 50.0),
 			# TASK-195a: LOD0 / LOD1 buildings (towers and stacks up to ~40 m, BuildingExtras).
 			&"buildings": Vector3(ShadowCasterRules.UNLIMITED, ShadowCasterRules.UNLIMITED, 45.0),
+			# TASK-274f: the walls of the towns, near only.
+			&"town_walls": Vector3(250.0, 0.0, 2.5),
 		},
 		# Far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038; a
 		# RenderingDevice): per fine terrain chunk the ground material is baked on the
@@ -211,6 +213,9 @@ static func _base_features(high: bool) -> Dictionary:
 		# TASK-274d: the town's small street things (benches, bins, bollards, columns, frames);
 		# LOW keeps lamps, bus shelters and bin shelters.
 		"town_furniture_small": high,
+		# TASK-274f: LOW keeps the walls, concrete panels and poles; the other fences, the pipes,
+		# transformer stations and wires are left out.
+		"town_fences_small": high,
 		# Unit portraits (PortraitRenderer) render once into their own SubViewport: temporal AA
 		# has no history there, so they keep 4x MSAA whatever the battle's AA mode.
 		"portrait_msaa": Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED,

@@ -74,6 +74,20 @@ func plan(found: Array[Dictionary]) -> Dictionary:
 	return {"items": _items, "lamps": lamps}
 
 
+## The items of a `plan` and, as items, the lamps that stay.
+func standing(made: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.append_array(made["items"])
+	for slice: Dictionary in made["lamps"]:
+		for pair: Array in _all_of(slice):
+			var lamp: Dictionary = pair[1]
+			var away: Vector2 = lamp["position"] - lamp["road"]
+			out.append(
+				_item(ITEM.LAMP, lamp["position"], away.normalized(), _rules.lamp_size_m, 0.0)
+			)
+	return out
+
+
 ## Whether anything of a town is near the rectangle.
 func touches_town() -> bool:
 	var ground := _paving.ground

@@ -34,6 +34,8 @@ start_reach_m = {
 &"road_ribbons": 1000.0,
 &"terrain": &"view",
 &"terrain_near": &"view",
+&"town_fences": &"view",
+&"town_supply": &"view",
 &"trees": &"view"
 }
 start_margin_m = 300.0

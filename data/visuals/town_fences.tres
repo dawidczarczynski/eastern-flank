@@ -1,0 +1,313 @@
+[gd_resource type="Resource" script_class="TownFenceRules" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/town_fence_rules.gd" id="1_rules"]
+[ext_resource type="Script" path="res://src/core/data/town_fence_style.gd" id="2_style"]
+
+[sub_resource type="Resource" id="Style_0"]
+script = ExtResource("2_style")
+name = "Concrete panels"
+pattern = 2
+height_m = 2.0
+bottom_m = 0.0
+thickness_m = 0.08
+panel_m = 2.5
+post_m = Vector2(0.16, 2.05)
+cap_m = 0.0
+colour = Color(0.6, 0.59, 0.55, 1)
+second_colour = Color(0.5, 0.49, 0.46, 1)
+post_colour = Color(0.55, 0.54, 0.51, 1)
+see_through = false
+small = false
+also = -1
+
+[sub_resource type="Resource" id="Style_1"]
+script = ExtResource("2_style")
+name = "School metal panels"
+pattern = 5
+height_m = 1.5
+bottom_m = 0.0
+thickness_m = 0.03
+panel_m = 2.5
+post_m = Vector2(0.07, 1.55)
+cap_m = 0.0
+bar_m = Vector2(0.11, 0.045)
+colour = Color(0.16, 0.3, 0.2, 1)
+second_colour = Color(0.16, 0.3, 0.2, 1)
+post_colour = Color(0.14, 0.26, 0.18, 1)
+see_through = true
+small = true
+also = -1
+
+[sub_resource type="Resource" id="Style_2"]
+script = ExtResource("2_style")
+name = "Wire mesh"
+pattern = 4
+height_m = 1.5
+bottom_m = 0.0
+thickness_m = 0.02
+panel_m = 3.0
+post_m = Vector2(0.06, 1.55)
+cap_m = 0.0
+bar_m = Vector2(0.085, 0.014)
+colour = Color(0.42, 0.44, 0.44, 1)
+second_colour = Color(0.42, 0.44, 0.44, 1)
+post_colour = Color(0.36, 0.38, 0.38, 1)
+see_through = true
+small = true
+also = -1
+
+[sub_resource type="Resource" id="Style_3"]
+script = ExtResource("2_style")
+name = "Plastered wall"
+pattern = 0
+height_m = 2.0
+bottom_m = 0.0
+thickness_m = 0.3
+panel_m = 4.0
+post_m = Vector2(0, 0)
+cap_m = 0.1
+colour = Color(0.74, 0.7, 0.61, 1)
+second_colour = Color(0.62, 0.58, 0.5, 1)
+post_colour = Color(0.7, 0.66, 0.58, 1)
+see_through = false
+small = false
+also = -1
+
+[sub_resource type="Resource" id="Style_4"]
+script = ExtResource("2_style")
+name = "Brick wall"
+pattern = 1
+height_m = 2.0
+bottom_m = 0.0
+thickness_m = 0.3
+panel_m = 4.0
+post_m = Vector2(0.42, 2.1)
+cap_m = 0.08
+colour = Color(0.46, 0.24, 0.17, 1)
+second_colour = Color(0.55, 0.5, 0.44, 1)
+post_colour = Color(0.46, 0.24, 0.17, 1)
+see_through = false
+small = false
+also = -1
+
+[sub_resource type="Resource" id="Style_5"]
+script = ExtResource("2_style")
+name = "Wooden pickets"
+pattern = 3
+height_m = 1.1
+bottom_m = 0.0
+thickness_m = 0.03
+panel_m = 2.5
+post_m = Vector2(0.1, 1.05)
+cap_m = 0.0
+bar_m = Vector2(0.15, 0.1)
+colour = Color(0.5, 0.38, 0.25, 1)
+second_colour = Color(0.4, 0.3, 0.2, 1)
+post_colour = Color(0.38, 0.29, 0.2, 1)
+see_through = true
+small = true
+also = -1
+
+[sub_resource type="Resource" id="Style_6"]
+script = ExtResource("2_style")
+name = "Village wire mesh"
+pattern = 4
+height_m = 1.3
+bottom_m = 0.0
+thickness_m = 0.02
+panel_m = 3.0
+post_m = Vector2(0.07, 1.35)
+cap_m = 0.0
+bar_m = Vector2(0.085, 0.014)
+colour = Color(0.42, 0.44, 0.42, 1)
+second_colour = Color(0.42, 0.44, 0.42, 1)
+post_colour = Color(0.5, 0.49, 0.46, 1)
+see_through = true
+small = true
+also = -1
+
+[sub_resource type="Resource" id="Style_7"]
+script = ExtResource("2_style")
+name = "Low hedge"
+pattern = 6
+height_m = 1.2
+bottom_m = 0.0
+thickness_m = 0.6
+panel_m = 2.0
+post_m = Vector2(0, 0)
+cap_m = 0.0
+colour = Color(0.13, 0.22, 0.07, 1)
+second_colour = Color(0.21, 0.31, 0.11, 1)
+post_colour = Color(0.1, 0.1, 0.1, 1)
+see_through = false
+small = true
+also = -1
+
+[sub_resource type="Resource" id="Style_8"]
+script = ExtResource("2_style")
+name = "Low clinker wall"
+pattern = 1
+height_m = 0.5
+bottom_m = 0.0
+thickness_m = 0.24
+panel_m = 2.5
+post_m = Vector2(0.32, 1.4)
+cap_m = 0.05
+colour = Color(0.4, 0.25, 0.2, 1)
+second_colour = Color(0.55, 0.5, 0.44, 1)
+post_colour = Color(0.4, 0.25, 0.2, 1)
+see_through = false
+small = false
+also = 9
+
+[sub_resource type="Resource" id="Style_9"]
+script = ExtResource("2_style")
+name = "Panels on the wall"
+pattern = 5
+height_m = 1.3
+bottom_m = 0.58
+thickness_m = 0.03
+panel_m = 2.5
+post_m = Vector2(0, 0)
+cap_m = 0.0
+bar_m = Vector2(0.12, 0.075)
+colour = Color(0.13, 0.13, 0.14, 1)
+second_colour = Color(0.13, 0.13, 0.14, 1)
+post_colour = Color(0.13, 0.13, 0.14, 1)
+see_through = true
+small = true
+also = -1
+
+[sub_resource type="Resource" id="Style_10"]
+script = ExtResource("2_style")
+name = "House metal panels"
+pattern = 5
+height_m = 1.3
+bottom_m = 0.0
+thickness_m = 0.03
+panel_m = 2.5
+post_m = Vector2(0.07, 1.35)
+cap_m = 0.0
+bar_m = Vector2(0.12, 0.075)
+colour = Color(0.22, 0.24, 0.26, 1)
+second_colour = Color(0.22, 0.24, 0.26, 1)
+post_colour = Color(0.2, 0.2, 0.22, 1)
+see_through = true
+small = true
+also = -1
+
+[resource]
+script = ExtResource("1_rules")
+styles = Array[ExtResource("2_style")]([SubResource("Style_0"), SubResource("Style_1"), SubResource("Style_2"), SubResource("Style_3"), SubResource("Style_4"), SubResource("Style_5"), SubResource("Style_6"), SubResource("Style_7"), SubResource("Style_8"), SubResource("Style_9"), SubResource("Style_10")])
+village_fences_enabled = true
+village_zones = PackedByteArray(7, 8)
+village_share = 0.6
+village_styles = PackedByteArray(5, 6, 7)
+town_zones = PackedByteArray(4)
+town_share = 0.8
+town_styles = PackedByteArray(8, 10)
+row_classes = PackedInt32Array(3, 4)
+house_reach_m = 30.0
+house_min_m2 = 40.0
+row_gap_m = 40.0
+row_off_m = 1.0
+row_end_m = 6.0
+house_gate_m = 3.5
+row_road_m = 0.6
+border_tags = PackedStringArray("landuse=industrial", "landuse=railway", "landuse=allotments", "leisure=pitch", "landuse=cemetery", "amenity=grave_yard")
+border_styles = PackedByteArray(0, 0, 2, 2, 3, 3)
+border_other_styles = PackedByteArray(0, 0, 2, 2, 4, 4)
+border_min_m2 = PackedFloat32Array(5000, 5000, 0, 0, 0, 0)
+border_shifts_m = PackedFloat32Array(0.3, 1.5, 3, 5, 7, 9, 12, 15)
+border_shift_share = 0.1
+border_simplify_m = 0.75
+border_short_side_m = 8.0
+road_side_m = 1.0
+gate_m = 5.0
+gate_reach_m = 80.0
+shared_m = 3.0
+school_types = PackedStringArray("school", "kindergarten")
+school_style = 1
+school_off_m = 15.0
+school_room_m = 3.0
+school_min_share = 0.4
+school_clear_share = 0.7
+yard_zones = PackedByteArray(2)
+yard_classes = PackedInt32Array(2, 3, 4, 5)
+yard_styles = PackedByteArray(3, 4)
+yard_gap_m = 8.0
+yard_passage_m = 3.0
+yard_front_m = 6.0
+yard_touch_m = 0.1
+yard_road_m = 0.3
+yard_piece_m = 0.5
+clear_m = 0.5
+min_piece_m = 1.5
+corner_deg = 20.0
+item_room_m = 0.3
+place_room_m = 1.8
+tree_room_m = 0.5
+grave_room_m = 1.0
+hedge_room_m = 0.8
+line_room_m = 1.0
+pipe_zones = PackedByteArray(5)
+pipe_estate_zone = 3
+pipe_estate_m = 300.0
+pipe_classes = PackedInt32Array(3, 4, 5)
+pipe_stretch_m = 250.0
+pipe_share = 0.15
+pipe_off_m = 6.0
+pipe_step_m = 6.0
+pipe_height_m = 0.8
+pipe_diameter_m = 0.5
+pipe_spread_m = 0.42
+pipe_min_m = 36.0
+portal_height_m = 5.0
+portal_longest_m = 26.0
+portal_frame_m = Vector2(0.55, 0.42)
+pipe_part_m = 2.0
+pipe_chamber_m = Vector3(1.6, 2.2, 0.55)
+transformer_zones = PackedByteArray(3, 4, 5, 7, 8)
+transformer_cell_m = 300.0
+transformer_apart_m = 300.0
+transformer_between_m = 150.0
+transformer_off_tags = PackedStringArray("landuse=allotments", "landuse=cemetery", "amenity=grave_yard", "leisure=pitch", "leisure=playground", "amenity=parking")
+transformer_types = PackedStringArray("transformer_tower")
+transformer_classes = PackedInt32Array(3, 4, 5)
+transformer_off_m = 1.5
+transformer_every_m = 15.0
+transformer_tries = 40
+kiosk_size_m = Vector3(3.2, 2.4, 2.2)
+tower_size_m = Vector3(2.8, 2.8, 8.5)
+supply_road_m = 0.3
+pole_solid_m = 1.0
+station_room_m = 1.0
+supply_line_m = 0.3
+pole_zones = PackedByteArray(5, 7, 8)
+pole_classes = PackedInt32Array(3, 4)
+pole_every_m = 40.0
+pole_off_m = 2.0
+pole_shifts_m = PackedFloat32Array(0, 3, -3, 6, -6, 9, -9)
+pole_out_m = PackedFloat32Array(0, 1, 2)
+pole_reach_m = 32.0
+pole_height_m = 9.0
+pole_radius_m = 0.2
+pole_apart_m = 3.0
+pole_street_m = 8.0
+wood_share = 0.35
+span_shortest_m = 8.0
+span_longest_m = 62.0
+wire_house_m = 0.6
+wire_height_m = 8.6
+wire_across_m = PackedFloat32Array(-0.9, -0.45, 0.45, 0.9)
+sag_m = 0.9
+sag_range_m = Vector2(0.5, 1.5)
+wire_over_road_m = 5.0
+wire_segments = 6
+fence_range_m = 300.0
+wall_range_m = 500.0
+supply_range_m = 500.0
+pole_range_m = 800.0
+supply_ring_m = 600.0
+wire_range_m = 400.0
+ground_step_m = 2.5

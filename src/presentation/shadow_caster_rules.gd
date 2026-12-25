@@ -20,6 +20,7 @@ const LAYERS := {
 	&"forest_impostors": &"shadow_caster_forest_impostors",
 	&"map_trees": &"shadow_caster_map_trees",
 	&"buildings": &"shadow_caster_buildings",
+	&"town_walls": &"shadow_caster_town_walls",
 }
 const CASCADE_GLOBAL := &"shadow_caster_cascade"
 ## SHADOW_CASTER_RULES_OFF=1 keeps the rules off (before / after screenshots and perf runs).

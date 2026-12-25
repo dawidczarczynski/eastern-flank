@@ -118,6 +118,12 @@ func rows(n: int) -> Array[Row]:
 	return made
 
 
+## The rings of area `n` when it is a car park with bays; none for a square.
+func bay_rings(n: int) -> Array[PackedVector2Array]:
+	var none: Array[PackedVector2Array] = []
+	return _areas[n].rings if _bays[n] != 0 else none
+
+
 ## Appends the markings whose pieces have their middle in `rect` (metres; `owns`: Callable(point)
 ## -> bool).
 func append(out: RoadRibbons.MeshArrays, rect: Rect2, owns: Callable, mpu: float) -> void:

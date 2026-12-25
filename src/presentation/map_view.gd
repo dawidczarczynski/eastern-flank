@@ -217,6 +217,10 @@ var _roofs: Array = []
 var _lines_cut: TreeLines.Cut
 ## The plants of the towns (TASK-274c; null: no town ground).
 var _town_green: TownGreen
+## The fences, pipes and power lines of the towns (TASK-274f; null: none), the job of their index.
+var _town_fences: TownFenceField
+var _fence_index: WorkerJob
+var _fence_rules: TownFenceRules
 ## The ground ShaderMaterial shared by the terrain and the backdrop (one per build).
 var _ground_material: ShaderMaterial
 ## The baked farmland parcels of this build (FieldParcels), or null on a map without fields.
@@ -301,6 +305,7 @@ func _notification(what: int) -> void:
 			_lines_cut.result()
 		if _town_green != null:
 			_town_green.discard()
+		_drop_fence_index()
 		if _terrain != null:
 			_terrain.wait()
 		if _grid != null:
@@ -370,6 +375,8 @@ func build(grid: HexGrid) -> void:
 	_paused_at = Time.get_ticks_usec()
 	LoadTimeline.stage("reset")
 	TownGreen.load_rules()  # before any worker of this build asks for one
+	_town_fences = null
+	_drop_fence_index()
 	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
 	FarSunShadow.register_off()
@@ -647,6 +654,7 @@ func build(grid: HexGrid) -> void:
 			_road_ribbons.planner() if _road_ribbons != null else null,
 			threads
 		)
+	_start_fence_index()
 	LoadTimeline.stage("railways")
 	_build_railways()
 	LoadTimeline.done("railways")
@@ -796,7 +804,7 @@ func build(grid: HexGrid) -> void:
 		LoadTimeline.done("town_streets")
 		_vegetation.finish_lines(_lattice)
 	LoadTimeline.stage("town_furniture")
-	_add_town_furniture()
+	await _add_town_furniture()
 	LoadTimeline.done("town_furniture")
 	# The water field, stamped on the pool beside the grass, is joined last: nothing drew or baked the
 	# ground or the lakes before (TASK-303). Started here where the build made no forest.
@@ -1247,16 +1255,88 @@ func _build_road_furniture() -> void:
 func _add_town_furniture() -> void:
 	if _furniture == null or _road_ribbons == null or _road_ribbons.paving == null:
 		return
-	if OS.get_environment("TOWN_FURNITURE_OFF") == "1":
-		return
 	var buildings := _grid.buildings() if _buildings != null else null
 	var made := TownFurniture.make(_road_ribbons.paving, _road_ribbons.planner(), buildings)
 	if made == null:
 		return
 	if _foliage != null and _town_green != null:
 		made.avoid_sources(_vegetation.tree_lines, _town_green.places)
-	_furniture.small_things = quality.get("town_furniture_small", true)
-	_furniture.set_town(made)
+	if OS.get_environment("TOWN_FURNITURE_OFF") != "1":
+		_furniture.small_things = quality.get("town_furniture_small", true)
+		_furniture.set_town(made)
+	await _add_town_fences(made)
+
+
+## Gathers what the town fences are planned from on a worker (TASK-274f), once the roads have their
+## index. TOWN_FENCES_OFF=1: none (before / after shots, perf); TOWN_VILLAGE_FENCES=0 / 1: without /
+## with the fences of the villages, whatever the rules say.
+func _start_fence_index() -> void:
+	_drop_fence_index()
+	if _road_ribbons == null or _road_ribbons.paving == null:
+		return
+	if OS.get_environment("TOWN_FENCES_OFF") == "1":
+		return
+	_fence_rules = TownFenceRules.shipped()
+	var villages := OS.get_environment("TOWN_VILLAGE_FENCES")
+	if villages != "":
+		_fence_rules = TownFenceRules.load_default()
+		_fence_rules.village_fences_enabled = villages == "1"
+	BuildingTags.shipped()
+	var paving := _road_ribbons.paving
+	var roads := _road_ribbons.planner()
+	var buildings := _grid.buildings() if _buildings != null else null
+	var table := _fence_rules
+	_fence_index = WorkerJob.start(
+		func() -> TownFenceIndex:
+			return TownFenceIndex.make(paving, roads, buildings, table, SCATTER_SEED & 0xFFFFFFFF),
+		threads,
+		"Town fences"
+	)
+
+
+func _drop_fence_index() -> void:
+	if _fence_index != null:
+		_fence_index.discard()
+	_fence_index = null
+
+
+## The fences and walls, pipes, transformers and power lines of the towns and villages (TASK-274f):
+## a chunk layer of its own that keeps off the street furniture `furniture`.
+func _add_town_fences(furniture: TownFurniture) -> void:
+	_town_fences = null
+	if _fence_index == null:
+		return
+	await _join(_fence_index.done)
+	var index: TownFenceIndex = _fence_index.result()
+	_fence_index = null
+	var fences := TownFences.make(furniture, _furniture.planner(), index, _fence_rules)
+	if fences == null:
+		return
+	furniture.keeps_standing = true
+	var mpu := MapScale.metres_per_unit
+	var ground := vegetation_ground_height
+	fences.ground = func(p: Vector2) -> float: return float(ground.call(p.x / mpu, p.y / mpu)) * mpu
+	if _town_green != null and _town_green.streets != null:
+		for hedge in _town_green.streets.hedges:
+			fences.hedges.append(TownFences.Line.new(hedge, 0, TownFences.Kind.HOUSE))
+	var field := TownFenceField.new()
+	field.name = "TownFences"
+	field.setup(
+		_lattice.rect(),
+		vegetation_ground_height,
+		_fence_rules,
+		quality.get("town_fences_small", true)
+	)
+	field.fences = fences
+	_town_fences = field
+	_tiles_root.add_child(field)
+	for layer in field.chunk_layers():
+		_chunks.register(layer)
+
+
+## The layer of the town fences (null: none), for tests and statistics.
+func town_fences() -> TownFenceField:
+	return _town_fences
 
 
 ## Roundabouts and traffic lights (TASK-218b), a chunk layer next to the furniture.

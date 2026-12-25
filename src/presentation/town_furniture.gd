@@ -53,6 +53,11 @@ var block_height_dm := 0
 ## Cell -> PackedVector2Array of the street trees / of the sheds, props and beds of TownPlaces.
 var trees := {}
 var places := {}
+## Cell -> PackedInt32Array of the rows of graves (pieces of `grave_places`) that come near.
+var grave_rows := {}
+var grave_places: TownPlaces
+## Whether `apply` keeps what stands in its rectangle for `standing` (the town fences ask for it).
+var keeps_standing := false
 ## Key -> what was made once: a run's road segments and junctions, village shelters, yard cells.
 var _cache := {}
 var _mutex := Mutex.new()
@@ -113,6 +118,7 @@ func ready_points() -> void:
 	_points_mutex.lock()
 	if _points_wanted:
 		avoid(street_trees(_lines), place_points(_town_places))
+		_note_graves(_town_places)
 		_points_wanted = false
 	if _squares_wanted:
 		var kinds := TownPavingRules.kinds_of(rules.square_tags)
@@ -122,6 +128,47 @@ func ready_points() -> void:
 				squares.append(area.rings[0])
 		_squares_wanted = false
 	_points_mutex.unlock()
+
+
+func _note_graves(made: TownPlaces) -> void:
+	grave_places = made
+	if made == null:
+		return
+	var mpu := MapScale.metres_per_unit
+	for piece in made.piece_count():
+		if int(made.pieces[piece].z) != TownPlaces.Kind.STONE:
+			continue
+		var ends := _row_ends(made, piece, mpu)
+		var box := Rect2(ends[0], Vector2.ZERO).expand(ends[1]).grow(2.0)
+		for key in TownFenceIndex._cells(box, POINT_CELL_M):
+			var list: PackedInt32Array = grave_rows.get(key, PackedInt32Array())
+			list.append(piece)
+			grave_rows[key] = list
+
+
+static func _row_ends(made: TownPlaces, piece: int, mpu: float) -> PackedVector2Array:
+	var first := int(made.pieces[piece].x)
+	var a := made.vertices[first]
+	var b := made.vertices[first + int(made.pieces[piece].y) - 1]
+	return PackedVector2Array([Vector2(a.x, a.y) * mpu, Vector2(b.x, b.y) * mpu])
+
+
+## Metres from `p` to the nearest grave, at most `most` (up to 2 m). After `ready_points`.
+func grave_distance(p: Vector2, most: float) -> float:
+	var out := most
+	for piece: int in grave_rows.get(Vector2i((p / POINT_CELL_M).floor()), PackedInt32Array()):
+		var ends := _row_ends(grave_places, piece, MapScale.metres_per_unit)
+		var near := Geometry2D.get_closest_point_to_segment(p, ends[0], ends[1])
+		if near.distance_to(p) >= out:
+			continue
+		var slots := int(grave_places.pieces[piece].w)
+		var share := ends[0].distance_to(near) / maxf(ends[0].distance_to(ends[1]), 0.001)
+		var slot := floori(share * slots)
+		for k in range(maxi(slot - 1, 0), mini(slot + 1, slots - 1) + 1):
+			var grave := grave_places.item(piece, k)
+			if not grave.is_empty():
+				out = minf(out, (grave["position"] as Vector2).distance_to(p))
+	return out
 
 
 ## The positions (metres) of the street trees among `lines` (null: none).
@@ -160,6 +207,28 @@ func items_in(planner: RoadFurniturePlanner, rect: Rect2) -> Array[Dictionary]:
 	return work.plan(planner.plan_rect(work.area(), kinds))["items"]
 
 
+## Everything of the street furniture that stands in `rect` (metres), the lamps the planner left
+## where they were among it (as LAMP items). Kept per rectangle, also by `apply`: a layer that asks
+## for the chunks of the furniture layer gets what that layer has planned already (TASK-274f). The
+## list is shared, not to be changed. Any thread.
+func standing(planner: RoadFurniturePlanner, rect: Rect2) -> Array[Dictionary]:
+	return _once(["standing", rect], _standing.bind(planner, rect))
+
+
+## `standing` where it is known already, else null. Any thread.
+func known_standing(rect: Rect2) -> Variant:
+	_mutex.lock()
+	var found: Variant = _cache.get(["standing", rect])
+	_mutex.unlock()
+	return found
+
+
+func _standing(planner: RoadFurniturePlanner, rect: Rect2) -> Array[Dictionary]:
+	var work := TownFurniturePlanner.new(self, planner, rect)
+	var kinds := [KIND.SIGN, KIND.LIGHT, KIND.ZEBRA]
+	return work.standing(work.plan(planner.plan_rect(work.area(), kinds)))
+
+
 ## Whether an item of this layer stands within `radius` metres of `p`. Any thread; a whole area is
 ## cheaper asked with one items_in.
 func stands_at(planner: RoadFurniturePlanner, p: Vector2, radius: float) -> bool:
@@ -186,6 +255,8 @@ func apply(planner: RoadFurniturePlanner, rect: Rect2) -> Array[Dictionary]:
 		return planner.plan_rect(rect)
 	var found := planner.plan_rect(work.area())
 	var made := work.plan(found)
+	if keeps_standing:
+		_once(["standing", rect], func() -> Array[Dictionary]: return work.standing(made))
 	var out: Array[Dictionary] = []
 	for slice in found:
 		if slice["kind"] != KIND.LIGHT:
