@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: presentation (`building_body.gdshaderinc`, `BuildingMeshes`)
-- **Depends on**: – (soft: TASK-316, TASK-317)
+- **Depends on**: – (soft: TASK-316, TASK-317b)
 - **Sections**: Implementation notes of TASK-316 ("Frame suite")
 - **Model**: opus
 - **Topic**: Real-scale look

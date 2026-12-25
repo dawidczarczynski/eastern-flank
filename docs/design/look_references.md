@@ -57,3 +57,44 @@ Common to every height:
 - Villages and industrial areas are readable blocks with roofs and parking lots.
 - Aerial perspective: from ~1 km, contrast drops and the hue shifts to teal-blue; distant ridges are lighter.
 - → TASK-253 (light, haze, tree lines, forest canopy texture).
+
+## Cinematic references (human, 2026-12-25)
+
+Four stills from military RTS games for a **cinematic** look (warm lights, cool shadows, mood per scenario). They revise the targets above where the two differ; until a variant is picked the game keeps the present look. They are third-party game images and are **not committed**; local copies are in `/home/dawid/eastern-flank-grafika/wzorce/`. Tasks: TASK-317a (light, colour, ground), TASK-317b (buildings, forest).
+
+Common to the stills:
+- **Ground is darker and less saturated than ours**; fields have no pure greens, yellows or oranges.
+- **Buildings carry the light and the variety**: the brightest and most detailed things in the picture.
+- **Vegetation is very dark in shade**, water is dark.
+- **Strong tinted aerial perspective.**
+- Fires, smoke columns and destroyed buildings are not targets.
+
+### a. Clear day, high oblique, ~1–2 km (`a_miasto_z_gory.png`)
+
+- Clear pale-blue sky; a large river, almost black; distance fades to blue-grey.
+- Pale grey-beige slab blocks with a few brown ones, each with a readable window grid and a crisp shadow.
+- Dark olive-brown forest whose single crowns read as fine texture.
+- Fields muted olive, brown and dull orange-brown, soft uneven tone inside each parcel, no visible repeat.
+- Roads and yards in grey asphalt. It is an editor view: ignore the coloured overlays.
+- → TASK-317a (variant, ground), TASK-317b (buildings, forest).
+
+### b. Storm sunset, low oblique, ~150 m (`b_burza_zachod.png`)
+
+- Low warm sun under a heavy teal-grey storm sky with a bright gap at the horizon.
+- Sunlit walls cream-orange, shaded walls steel blue; the strongest match to "warm lights, cool shadows".
+- Ground and trees very dark; orange roofs.
+- Wall panels, joints, balconies, windows and roof boxes are readable.
+- → TASK-317a (variant), TASK-317b (buildings).
+
+### c. Brown dusk, ~700 m (`c_brazowy_zmierzch.png`)
+
+- Dusk under overcast, nearly monochrome brown-sepia, low saturation, distance in brown haze.
+- Blocks catch the only light; bright HUD markers stay readable on the dark ground.
+- → TASK-317a (scenario mood option).
+
+### d. Soft hazy late day, ~150 m (`d_osiedle_lagodne.png`)
+
+- Lilac-grey sky, muted greens, long soft shadows across roads.
+- Orange-red brick and grey concrete blocks, worn sheet-metal roofs with vents and dishes.
+- Mixed conifers and round broadleaf trees of different heights and tones.
+- → TASK-317a (variant), TASK-317b (buildings, forest).
