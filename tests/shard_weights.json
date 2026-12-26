@@ -284,8 +284,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-1118,
-1118
+9470,
+1
 ],
 "test_close_camera.gd": [
 17600,
@@ -404,8 +404,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-3935,
-3935
+4291,
+4291
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -512,8 +512,8 @@
 5544
 ],
 "test_forest_full_trees.gd": [
-6702,
-6702
+17707,
+17707
 ],
 "test_forest_mantle.gd": [
 999,
@@ -596,8 +596,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-3646,
-3646
+2819,
+2819
 ],
 "test_heavy_move.gd": [
 1,
@@ -696,12 +696,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-18,
-18
+1103,
+1103
 ],
 "test_launcher_pose.gd": [
-1246,
-1246
+45,
+45
 ],
 "test_leaf_texture.gd": [
 106,
@@ -740,12 +740,12 @@
 4777
 ],
 "test_look_study.gd": [
-1103,
-1103
+3242,
+3242
 ],
 "test_losses_back.gd": [
-634,
-634
+1640,
+1640
 ],
 "test_lt_by_factions.gd": [
 52,
@@ -756,8 +756,8 @@
 1003
 ],
 "test_map_build_overlap.gd": [
-13051,
-1760
+2851,
+2851
 ],
 "test_map_build_status.gd": [
 25,
@@ -780,8 +780,8 @@
 1678
 ],
 "test_map_view_build_pause.gd": [
-4718,
-4718
+7331,
+7331
 ],
 "test_map_view_chunks.gd": [
 176214,
@@ -828,8 +828,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-1524,
-1524
+76,
+76
 ],
 "test_metric_ranges.gd": [
 9,
@@ -844,8 +844,8 @@
 1656
 ],
 "test_model_merge.gd": [
-1581,
-1581
+1022,
+1022
 ],
 "test_model_size_floor.gd": [
 1,
@@ -900,8 +900,8 @@
 0
 ],
 "test_operation_match_runner.gd": [
-51131,
-7450
+72215,
+12088
 ],
 "test_operation_victory.gd": [
 3519,
@@ -952,8 +952,8 @@
 1
 ],
 "test_order_execution.gd": [
-6026,
-6026
+12005,
+2385
 ],
 "test_order_icons.gd": [
 17,
@@ -1052,8 +1052,8 @@
 586
 ],
 "test_range_overlay_model.gd": [
-1635,
-1635
+2972,
+2972
 ],
 "test_ready_blocks.gd": [
 73,
@@ -1266,6 +1266,14 @@
 "test_scenario.gd": [
 833,
 833
+],
+"test_scene_buildings.gd": [
+2601,
+2601
+],
+"test_scene_buildings_cases.gd": [
+3920,
+3920
 ],
 "test_scene_loader.gd": [
 12,
@@ -1696,8 +1704,8 @@
 194
 ],
 "test_third_party_assets.gd": [
-4361,
-4361
+6567,
+6567
 ],
 "test_tile_compare.gd": [
 69,
@@ -1724,12 +1732,12 @@
 187
 ],
 "test_town_ground_map.gd": [
-189,
-189
+1330,
+1330
 ],
 "test_town_ground_view.gd": [
-5930,
-5930
+2672,
+2672
 ],
 "test_town_parking.gd": [
 2995,
@@ -1780,8 +1788,8 @@
 6844
 ],
 "test_turret_aim.gd": [
-5,
-5
+1459,
+1459
 ],
 "test_unit_catalog.gd": [
 2759,
@@ -1812,8 +1820,8 @@
 74
 ],
 "test_unit_models.gd": [
-1354,
-1354
+244,
+244
 ],
 "test_unit_popup.gd": [
 28,

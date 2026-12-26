@@ -28,8 +28,11 @@ static func apply(look: SceneLook) -> void:
 ## `shader` itself, or while the look is on its variant with SCENE_LOOK defined. For vertex shaders
 ## where even an untaken branch costs HIGH (the standing crops); others test scene_ground_tone.w.
 static func shader_of(shader: Shader) -> Shader:
-	if not _on:
-		return shader
+	return variant_of(shader) if _on else shader
+
+
+## `shader` compiled with SCENE_LOOK, made once.
+static func variant_of(shader: Shader) -> Shader:
 	if not _variants.has(shader):
 		var variant := Shader.new()
 		variant.code = DEFINE + shader.code

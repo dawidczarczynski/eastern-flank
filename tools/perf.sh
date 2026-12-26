@@ -49,6 +49,10 @@ done
 log="$(mktemp)"
 logs=()
 trap 'rm -f "$log" "${logs[@]}"' EXIT
+if [[ "${SCREENSHOT_NEAR:-}" == 1 && ${#record[@]} -gt 0 ]]; then
+	echo "ERROR: --record and --compare do not work with SCREENSHOT_NEAR=1: the recorded rows were measured without the near layers" >&2
+	exit 2
+fi
 if [[ "$mode" == cold && -z "$suite" ]]; then
 	echo "ERROR: --cold belongs to --suite" >&2
 	exit 2

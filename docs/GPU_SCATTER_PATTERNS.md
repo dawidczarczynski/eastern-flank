@@ -241,6 +241,9 @@ shader; justify any CPU plan above ~20 ms in the task file (CLAUDE.md performanc
 - **Leaves mirror the sky even with `specular_disabled`** (it only drops the lights' highlights): dark
   shaded crowns turned blue-grey. `SPECULAR` of the leaves is the global `scene_leaf_specular`; full
   trees, impostors and the canopy shell must read the same one.
+- **Several storeys in one instance (TASK-317d, `SceneParts.stack_mesh`)**: balconies of a column are
+  one instance of a six-storey mesh; storeys above the instance's count collapse in the vertex shader,
+  the storey height is instance data. Up to six times fewer instances, no per-storey plan.
 - **An untaken uniform branch is not free in a heavy vertex shader (TASK-317c).** The ULTRA ground
   colours behind `if (scene_ground_tone.w > 0.5)` cost HIGH 0.3 ms in a crop field (12.84 against
   12.55 ms, two runs each), and nothing measurable in the terrain and grass shaders. Compile a

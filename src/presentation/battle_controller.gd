@@ -79,6 +79,10 @@ var setup: BattleSetup = null
 var human_player := 0
 ## True in a campaign battle (Session): briefing, mission line, Report to staff.
 var campaign := false
+## debug_focus_point also switches the near terrain and the full buildings (LOD0) by the camera's
+## distance, as play does (SCREENSHOT_NEAR=1, TASK-317d). Off: the stills and the frame suite keep
+## what the start camera had, as every recorded row did.
+var debug_near_layers := false
 ## The baked far sun shadow of the battle (TASK-234), bound once the map is built.
 var _far_shadow := FarSunShadow.new()
 var _briefing: BattleBriefing
@@ -988,6 +992,8 @@ func debug_min_camera_distance(distance: float) -> void:
 func debug_focus_point(target: Vector2, yaw: float, distance: float) -> void:
 	_camera_rig.set_view(target, yaw, distance)
 	_update_zoom_indicator()
+	if debug_near_layers:
+		_map_view.set_camera_distance(_camera_rig.distance())
 	# _process is disabled in the screenshot tool. Every view, not only _unit_views: the crowd of
 	# debug_stress would keep the size floor (ModelSizeFloor) of the camera it was built under.
 	for view: UnitView in find_children("*", "UnitView", true, false):

@@ -138,6 +138,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RoadFurnitureRules` – Rules of the road furniture of the real scale (TASK-218a), (`road_furniture_rules.gd`)
 - `RoadGeometry` – Real road geometry of a map or of one tactical layer chunk (TASK-202), written by (`road_geometry.gd`)
 - `RoadStyles` – Look data of the road classes (TASK-202), kept as data/visuals/road_styles.tres. A "style… (`road_styles.gd`)
+- `SceneBuildings` – The buildings of the ULTRA quality level (TASK-317d): how the facades of Polish estates a… (`scene_buildings.gd`)
 - `SceneLook` – The ground and the plants of the ULTRA quality level (TASK-317c): what replaces the shipp… (`scene_look.gd`)
 - `SideDefinition` – A side of an operation (TASK-092b, GDD "Sides"): a player and a bloc. Instances are kept… (`side_definition.gd`)
 - `SoundBank` – Sound id -> audio files table and the sound tuning numbers (TASK-123, rule 5), kept in (`sound_bank.gd`)
@@ -517,6 +518,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BuildingStreets` – Which way the street is from a building (TASK-196b, BuildingFacadeLayout: the door goes o… (`building_streets.gd`)
 - `BuildingStyle` – Which wall and roof material a real building gets (TASK-196a, ADR 0043 decision 6): a pure (`building_style.gd`)
 - `BuildingTextures` – The two texture arrays of the building style layers (TASK-196a): `albedo_rough` (RGB albe… (`building_textures.gd`)
+- `SceneFacade` – Lays out the facades of the ULTRA buildings (TASK-317d, SceneBuildings): which pattern of (`scene_facade.gd`)
+- `SceneParts` – What stands on and in front of the ULTRA buildings (TASK-317d, SceneBuildings): parapets,… (`scene_parts.gd`)
 
 ## src/presentation/catalog/
 

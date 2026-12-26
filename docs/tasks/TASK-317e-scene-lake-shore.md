@@ -1,6 +1,6 @@
 # TASK-317e: Model scene (4/6) – lake shore and review 1
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation + tools + data
 - **Depends on**: TASK-317d
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering"

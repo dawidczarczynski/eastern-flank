@@ -24,6 +24,7 @@ start_reach_m = {
 &"buildings": &"view",
 &"buildings_far": &"view",
 &"buildings_near": &"view",
+&"building_parts": &"view",
 &"forest": &"view",
 &"furniture": &"view",
 &"grid": &"view",

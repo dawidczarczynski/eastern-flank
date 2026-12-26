@@ -140,6 +140,8 @@ func _initialize() -> void:
 		return
 	var locale := OS.get_environment("SCREENSHOT_LOCALE")
 	_battle = scene.instantiate()
+	if OS.get_environment("SCREENSHOT_NEAR") == "1" and &"debug_near_layers" in _battle:
+		_battle.set(&"debug_near_layers", true)
 	var battle_problem := _apply_battle_start()
 	if battle_problem != "":
 		_fail(battle_problem, 2)

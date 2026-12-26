@@ -59,6 +59,10 @@ const SALT_HIGH_SIDE := 3
 ## MIN_ANNEX_RISE_M for the annex).
 const ANNEX_STEP_M := 0.5
 const MIN_ANNEX_RISE_M := 0.3
+## Tagged roof materials that ULTRA takes for a pitched roof (`made_flat`).
+const PITCHED_MATERIALS: Array[String] = [
+	"roof_tiles", "metal", "slate", "thatch", "wood", "copper", "asphalt_shingle", "zinc"
+]
 
 
 ## One surface being built.
@@ -257,12 +261,17 @@ class Surface:
 
 
 ## The mass of building `index` of `geometry` at `lod` (0 full, 1 boxes + roof of the same plan).
+## `flat_from` > 0 (ULTRA, TASK-317d, `made_flat`): a building with that many storeys and no tagged
+## roof gets a flat roof at its full height (untagged towers would be long barns with a gable), and
+## the chimneys are only planned, not built (SceneParts builds them, visible farther). Flat-roofed
+## buildings keep their whole outline at LOD1.
 static func build(
 	geometry: BuildingGeometry,
 	index: int,
 	defaults: BuildingDefaults,
 	lod: int = 0,
-	skirt_m: float = 0.0
+	skirt_m: float = 0.0,
+	flat_from := 0
 ) -> Dictionary:
 	if index < 0 or index >= geometry.count():
 		return _empty()
@@ -290,6 +299,8 @@ static func build(
 		cls = defaults.classify(area, rect.half.x / maxf(rect.half.y, 0.01), 2.0 * rect.half.y)
 		type_id = defaults.class_type_id(cls)
 	var shape := _roof_shape(int(geometry.roof_shapes[index]), tags, defaults, cls, id)
+	if made_flat(geometry, index, defaults.class_names[cls], flat_from):
+		shape = Roof.FLAT
 	var pitch := 0.0
 	if shape != Roof.FLAT:
 		pitch = lerpf(
@@ -366,8 +377,11 @@ static func build(
 	# walls, and so the facades of TASK-316, are LOD0's), others as boxes; a polygon plan extruded as
 	# it is when it is small, else its outer ring cut to LOD1_RING_VERTICES (bounds kept) without
 	# courtyards.
+	# ULTRA keeps the outline of flat-roofed buildings: their facades and balconies follow it.
 	var wall_rings := rings
-	if lod > 0 and not polygon and outer.size() > 4 * wall_boxes.size():
+	if lod > 0 and flat_from > 0 and shape == Roof.FLAT:
+		pass
+	elif lod > 0 and not polygon and outer.size() > 4 * wall_boxes.size():
 		wall_rings = []
 		for box in wall_boxes:
 			var box_ring := PackedVector2Array(
@@ -411,7 +425,8 @@ static func build(
 		and _steps_down(shape)
 		and defaults.class_names[cls] in BuildingExtras.CHIMNEY_CLASSES
 	):
-		chimneys = BuildingExtras.chimneys(details, id, roof_boxes[0], shape, eaves, rises[0])
+		var built := details if flat_from == 0 else Surface.new(false)
+		chimneys = BuildingExtras.chimneys(built, id, roof_boxes[0], shape, eaves, rises[0])
 	if polygon_hip:
 		_hip_polygon(roof, wall_rings[0], apex, eaves, eaves + rises[0])
 	elif flat_polygon:
@@ -440,6 +455,36 @@ static func build(
 		"tris": walls.tris() + roof.tris() + details.tris(),
 		"plan": plan,
 	}
+
+
+## Whether ULTRA gives building `index` of class `cls` a flat roof: at least `flat_from` storeys (0:
+## never) and no roof shape, or material of a pitched roof, in its tags. The mass, its colours and
+## the silhouette all ask here.
+static func made_flat(geometry: BuildingGeometry, index: int, cls: String, flat_from: int) -> bool:
+	if (
+		flat_from <= 0
+		or int(geometry.levels[index]) < flat_from
+		or int(geometry.roof_shapes[index]) != 0
+		or cls == "church"
+	):
+		return false
+	var material := int(geometry.roof_materials[index])
+	return (
+		material == 0
+		or not PITCHED_MATERIALS.has(
+			BuildingTags.name_in(BuildingTags.shipped().roof_materials, material)
+		)
+	)
+
+
+## The height (metres) of the roof of a building without a pitch, as `build` gives it.
+static func flat_height(
+	geometry: BuildingGeometry, index: int, defaults: BuildingDefaults, cls: int, area: float
+) -> float:
+	var tagged := geometry.heights_dm[index] / 10.0
+	if tagged > 0.0:
+		return maxf(tagged, defaults.min_eaves_m)
+	return defaults.eaves_height(cls, int(geometry.levels[index]), area)
 
 
 ## A uniform value in [0, 1) from the building id and a salt (the only randomness of a building).

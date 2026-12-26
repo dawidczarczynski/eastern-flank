@@ -14,6 +14,11 @@ const CELL_M := TownData.CELL_M
 const NEAR_CELLS := 8
 ## The second noise of the wandering borders reads this far away (metres / wave).
 const WARP_SHIFT := Vector2(31.7, 11.3)
+## `lay_lawn_to_walls`: the zones whose houses stand on lawn, and the step from slabs to lawn.
+const LAWN_ZONES: Array[int] = [
+	TownGroundRules.Zone.BLOCK_ESTATE, TownGroundRules.Zone.DETACHED_HOUSES
+]
+const LAWN_STEP := TownGroundRules.Ground.LAWN - TownGroundRules.Ground.SLABS
 
 ## The classes (R8, TownGroundRules.Ground, row 0 north); its north-west corner in world units.
 var image: Image
@@ -28,6 +33,8 @@ var near: Image
 var _bytes := PackedByteArray()
 var _size := Vector2i.ZERO
 var _texture: ImageTexture
+## The classes the terrain draws where they differ from `image` (`lay_lawn_to_walls`), or null.
+var _drawn: Image
 var _near_texture: ImageTexture
 
 
@@ -277,6 +284,80 @@ func texture() -> ImageTexture:
 	return _texture
 
 
+## The ground of ULTRA (TASK-317d): the slabs the bake lays 4 m (2 m) wide around the buildings of
+## block estates and detached houses become lawn, because the paved strip along the walls
+## (SceneParts) is there instead. Paved squares and paths stay (their OSM polygons), other zones
+## too: their yards are paved. Only the picture of the terrain changes: every reader of the classes
+## (plants, fields, streets) and HIGH see `image`. Any thread, before `apply`; needs `ground`.
+func lay_lawn_to_walls() -> void:
+	if ground == null:
+		return
+	var classes := _bytes.duplicate()
+	var side := TownData.BLOCK_CELLS
+	var blocks := ground.blocks()
+	for block in blocks:
+		var zones := ground.block_zones(block)
+		var first := Vector2i(
+			(
+				(
+					(ground.block_rect(block).position / metres_per_unit - origin)
+					* metres_per_unit
+					/ CELL_M
+				)
+				. round()
+			)
+		)
+		for zy in TownData.BLOCK_ZONES:
+			for zx in TownData.BLOCK_ZONES:
+				var zone := int(zones[zy * TownData.BLOCK_ZONES + zx])
+				if not LAWN_ZONES.has(zone):
+					continue
+				for y in 8:
+					var at := (first.y + zy * 8 + y) * _size.x + first.x + zx * 8
+					var word := classes.decode_u64(at)
+					var other := word ^ (TownGroundRules.Ground.SLABS * 0x0101010101010101)
+					other |= other >> 2
+					other |= other >> 1
+					var slabs := ~other & 0x0101010101010101
+					if slabs != 0:
+						# 2 -> 5 in the bytes that are slabs.
+						classes.encode_u64(at, word + slabs * LAWN_STEP)
+	_keep_paved_areas(classes)
+	_drawn = Image.create_from_data(_size.x, _size.y, false, Image.FORMAT_R8, classes)
+
+
+## Gives the cells of `classes` inside the paved OSM polygons their slabs back.
+func _keep_paved_areas(classes: PackedByteArray) -> void:
+	var rules := TownGroundRules.shipped()
+	for area in ground.areas():
+		var ground_class := int(rules.area_classes[area.kind])
+		if ground_class != 0 and area.surface != 0:
+			ground_class = int(rules.surface_classes[area.surface])
+		if ground_class != TownGroundRules.Ground.SLABS:
+			continue
+		var box := area.bounds()
+		var corner := origin * metres_per_unit
+		var from := Vector2i(((box.position - corner) / CELL_M).floor()).max(Vector2i.ZERO)
+		var to := Vector2i(((box.end - corner) / CELL_M).ceil()).min(_size)
+		for y in range(from.y, to.y):
+			for x in range(from.x, to.x):
+				var at := y * _size.x + x
+				if classes[at] == _bytes[at]:
+					continue
+				var p := corner + (Vector2(x, y) + Vector2(0.5, 0.5)) * CELL_M
+				var inside := false
+				for ring in area.rings:
+					if Geometry2D.is_point_in_polygon(p, ring):
+						inside = not inside
+				if inside:
+					classes[at] = _bytes[at]
+
+
+## The classes as the terrain draws them: `image`, or lay_lawn_to_walls' picture.
+func drawn() -> Image:
+	return _drawn if _drawn != null else image
+
+
 func near_texture() -> ImageTexture:
 	if _near_texture == null:
 		_near_texture = ImageTexture.create_from_image(near)
@@ -299,7 +380,10 @@ static func apply(material: ShaderMaterial, map: TownGroundMap, averages: Array[
 	if map == null:
 		return
 	var look := TownLookSettings.shipped()
-	material.set_shader_parameter(&"town_classes", map.texture())
+	var classes := (
+		map.texture() if map._drawn == null else ImageTexture.create_from_image(map._drawn)
+	)
+	material.set_shader_parameter(&"town_classes", classes)
 	material.set_shader_parameter(&"town_near", map.near_texture())
 	material.set_shader_parameter(&"town_origin", map.origin)
 	material.set_shader_parameter(&"metres_per_unit", map.metres_per_unit)

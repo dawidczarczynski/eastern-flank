@@ -32,7 +32,7 @@ float building_value_noise(vec2 p) {
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/building_lod.gdshaderinc"
 #include "res://assets/shaders/chunk_fade.gdshaderinc"
-#if BUILDING_LOD < 2
+#if BUILDING_LOD < 2 && !defined(SCENE_LOOK)
 #include "res://assets/shaders/building_facade.gdshaderinc"
 #endif
 #ifdef BUILDING_CASTS
@@ -98,6 +98,10 @@ varying flat float v_seed;
 #if BUILDING_LOD < 2
 varying flat vec4 v_facade;
 #endif
+#ifdef SCENE_LOOK
+// The camera's distance to the building's anchor (world units).
+varying flat float v_camera;
+#endif
 
 // The texture shift of anti-tiling level `level` of a layer with the pattern cells `lattice`
 // (repeats; whole cells on a patterned axis, any shift on the others).
@@ -156,8 +160,15 @@ void vertex() {
 #if BUILDING_LOD < 2
 	v_facade = CUSTOM1;
 #endif
+#ifdef SCENE_LOOK
+	v_camera = d;
+#endif
 }
 
+#ifdef SCENE_LOOK
+// The ULTRA level draws its own walls and roofs (TASK-317d).
+#include "res://assets/shaders/building_scene.gdshaderinc"
+#else
 void fragment() {
 	vec3 albedo = COLOR.rgb;
 	float roughness = building_roughness;
@@ -270,3 +281,4 @@ void fragment() {
 	EMISSION = far_shadow_emission(
 			far_amount, albedo, NORMAL, VIEW, VIEW_MATRIX, roughness, vec3(0.0));
 }
+#endif

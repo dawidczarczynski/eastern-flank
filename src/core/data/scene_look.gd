@@ -47,9 +47,20 @@ const PATH := "res://data/visuals/scene_look.tres"
 ## The trees and shrubs of the towns (null: the shipped table).
 @export var town_green: TownGreenRules
 
+## Facades, roofs and their parts (TASK-317d).
+@export_group("Buildings")
+@export var buildings: SceneBuildings
+
 
 static func shipped() -> SceneLook:
 	return load(PATH) as SceneLook
+
+
+## `buildings` with its patterns listed (SceneBuildings.prepare).
+func facades() -> SceneBuildings:
+	if buildings != null and buildings.patterns.is_empty():
+		buildings.prepare()
+	return buildings
 
 
 ## The values that replace the shipped look's, beside BattleMood.look (LookPreset.set_mood).

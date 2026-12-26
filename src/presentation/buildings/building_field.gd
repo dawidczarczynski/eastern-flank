@@ -37,6 +37,11 @@ const MASK_MARGIN := 2
 ## Whether tiles are built at once now (ChunkManager.building_at_once: loading screen,
 ## finish_chunks): then a new tile shows solid at once. Not set: never fades (tests, tools).
 var at_once := Callable()
+## The look of the ULTRA level (TASK-317d), set before `setup`: its facades, colours and the parts
+## on roofs and walls (SceneParts). Null: HIGH and LOW.
+var scene: SceneBuildings
+## What stands on the ULTRA buildings (null on HIGH and LOW).
+var parts: SceneParts
 
 var _set: BuildingSet
 var _ground: BuildingGround
@@ -95,7 +100,7 @@ func setup(
 	BuildingMask.active = _building_mask
 	if RenderingServer.get_rendering_device() != null:
 		_building_mask.start_window()
-	_meshes = BuildingMeshes.new(_set, _ground)
+	_meshes = BuildingMeshes.new(_set, _ground, scene)
 	if near != null and not low:
 		near.flatten = _ground
 	_ranges = BuildingLod.ranges(low)
@@ -107,18 +112,35 @@ func setup(
 	var corner := _set.origin + Vector2(first) * BuildingLod.TILE_UNITS
 	for lod in 3:
 		var material := ShaderMaterial.new()
-		material.shader = SHADERS[lod]
+		material.shader = SHADERS[lod] if scene == null else SceneGround.variant_of(SHADERS[lod])
 		material.set_shader_parameter(&"building_lod_ranges", _ranges)
 		material.set_shader_parameter(&"building_band_share", BuildingLod.BAND_SHARE)
 		if lod < 2:
 			_set_material_layers(material)
 			_set_facade(material)
+			if scene != null:
+				_set_scene(material)
 		material.set_shader_parameter(&"building_mask", _mask_texture)
 		material.set_shader_parameter(
 			&"building_mask_rect", Vector3(corner.x, corner.y, 1.0 / BuildingLod.TILE_UNITS)
 		)
 		_materials.append(material)
+	if scene != null:
+		parts = SceneParts.new()
+		parts.name = "Parts"
+		parts.setup(scene, _meshes)
+		add_child(parts)
 	return true
+
+
+## The facades of the ULTRA level (building_scene.gdshaderinc).
+func _set_scene(material: ShaderMaterial) -> void:
+	var rows := SceneFacade.uniforms(scene)
+	for key: StringName in rows:
+		material.set_shader_parameter(key, rows[key])
+	material.set_shader_parameter(&"scene_wear_map", SceneParts.wear_map())
+	var style := BuildingStyleData.shipped()
+	material.set_shader_parameter(&"scene_plaster_layer", float(style.layer_names.find("plaster")))
 
 
 ## The style material layers of a LOD0 / LOD1 material (TASK-196a): the texture arrays, the metres
@@ -175,6 +197,8 @@ func layers() -> Array[ChunkLayer]:
 		result.append(_tile_layer(NEAR_LAYER, 0))
 	result.append(_tile_layer(MID_LAYER, 1))
 	result.append(_tile_layer(FAR_LAYER, 2))
+	if parts != null:
+		result.append(parts.layer(_area))
 	return result
 
 

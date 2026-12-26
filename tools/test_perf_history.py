@@ -1,5 +1,7 @@
 import contextlib
 import io
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -462,6 +464,23 @@ BUDGET_VIEWS = """{"budget_ms": 16.6, "groups": [{"name": "suwalki", "scenario":
 # mid at 23.03 ms is over the 16.6 ms budget, stress at 30.10 ms is under its own 40 ms.
 FAST_LOG = LOG.replace("23.03 33.93", "15.00 16.00")
 OTHER_DEVICE_LOG = LOG.replace("AMD - Radeon RX 580 Series", "NVIDIA GeForce RTX 4090")
+
+
+class NearLayersTest(unittest.TestCase):
+	"""tools/perf.sh never records or compares a run with the near layers on (TASK-317d)."""
+
+	def test_record_and_compare_are_refused(self):
+		script = Path(__file__).with_name("perf.sh")
+		for option in ("--record", "--compare"):
+			run = subprocess.run(
+				["bash", str(script), "--suite", option],
+				env={**os.environ, "SCREENSHOT_NEAR": "1"},
+				capture_output=True,
+				text=True,
+				timeout=20,
+			)
+			self.assertEqual(run.returncode, 2, run.stderr)
+			self.assertIn("SCREENSHOT_NEAR", run.stderr)
 
 
 class BudgetTest(unittest.TestCase):

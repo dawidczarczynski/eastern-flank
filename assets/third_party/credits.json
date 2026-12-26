@@ -837,5 +837,18 @@
 			"textures/leaf_cards/spruce.png"
 		],
 		"notes": "TASK-317c needle cards of the ULTRA trees: the twig maps (2k, colour and opacity) of the model set along procedural twigs by tools/make_leaf_cards.py, 512 px, nearly grey. The model itself (millions of triangles) is not used."
+	},
+	{
+		"id": "wall_wear",
+		"kind": "textures",
+		"title": "Leaking 001, Leaking 003, Leaking 008, Surface Imperfections 003",
+		"author": "Lennart Demes (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=Leaking001",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-26",
+		"files": [
+			"textures/wall_wear/wear.png"
+		],
+		"notes": "TASK-317d wear mask of the ULTRA buildings, packed by tools/make_wall_wear.py from the 1K-PNG opacity maps of four sets: R streaks Leaking001 and https://ambientcg.com/view?id=Leaking003, G splashed dirt https://ambientcg.com/view?id=Leaking008, B smears https://ambientcg.com/view?id=SurfaceImperfections003."
 	}
 ]

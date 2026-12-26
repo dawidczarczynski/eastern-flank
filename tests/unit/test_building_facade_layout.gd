@@ -271,7 +271,10 @@ func test_the_include_holds_the_layout_block_and_the_constants() -> void:
 func test_lod0_and_lod1_draw_the_grammar() -> void:
 	var body := FileAccess.get_file_as_string(BODY)
 	var include := '#include "res://assets/shaders/building_facade.gdshaderinc"'
-	assert_true(body.contains("#if BUILDING_LOD < 2\n" + include), "not in the silhouette")
+	assert_true(
+		body.contains("#if BUILDING_LOD < 2 && !defined(SCENE_LOOK)\n" + include),
+		"not in the silhouette"
+	)
 	assert_eq(body.count(include), 1)
 	assert_eq(body.count("building_facade(v_facade"), 1)
 	var facade := FileAccess.get_file_as_string(FACADE)

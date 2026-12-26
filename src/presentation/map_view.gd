@@ -919,7 +919,14 @@ func _start_ring_job(grid: HexGrid, outer: Rect2) -> WorkerJob:
 	var inner_colour: SatelliteColour = _given[3] if satellite == _given[2] else satellite
 	_ring_inputs = [inner_cover, inner_colour]
 	return MapBackdrop.land_beyond_job(
-		theatre, inner_cover, inner_colour, grid, outer, threads, _map_ring
+		theatre,
+		inner_cover,
+		inner_colour,
+		grid,
+		outer,
+		threads,
+		_map_ring,
+		quality.get("scene_look", false)
 	)
 
 
@@ -1224,6 +1231,8 @@ func _build_buildings(job: WorkerJob) -> void:
 	var field := BuildingField.new()
 	field.name = "Buildings"
 	var low: bool = quality.get("small_chunk_rings", false)
+	if quality.get("scene_look", false):
+		field.scene = SceneLook.shipped().facades()
 	var area := _lattice.rect()
 	var roads := _grid.roads() if _grid != null else null
 	if field.setup(geometry, area, _lattice.origin, mesh_height_at, low, _near, threads, roads):
@@ -1494,6 +1503,8 @@ func end_warm_up() -> void:
 		_railway_furniture.end_warm_up()
 	if is_instance_valid(_junction_props):
 		_junction_props.end_warm_up()
+	if _buildings != null and _buildings.parts != null:
+		_buildings.parts.end_warm_up()
 
 
 ## The terrain chunks (fine and coarse nodes), for tests and statistics.

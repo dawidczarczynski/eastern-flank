@@ -17,6 +17,8 @@ extends RefCounted
 ## Buildings per worker job: a dense town tile (~400 buildings at ~0.3 ms each; the draped-ground
 ## raw heights of TASK-195b add ~15 %) is sliced so a job stays within ~50 ms.
 const PART_BUILDINGS := 40
+## The same on ULTRA, whose facades cost more to plan (TASK-317d).
+const SCENE_PART_BUILDINGS := 24
 const FAR_PART_BUILDINGS := 400
 const CACHE_ENTRIES := 20000
 
@@ -86,11 +88,16 @@ var _styles_lock := Mutex.new()
 ## The style's facade rows and mean window colours (the silhouettes' tone).
 var _facade_rows := {}
 var _window_tones := PackedColorArray()
+## The look of the ULTRA level (TASK-317d); null: HIGH's facades and colours.
+var _scene: SceneBuildings
 
 
-func _init(buildings: BuildingSet, fit: BuildingGround) -> void:
+func _init(buildings: BuildingSet, fit: BuildingGround, scene: SceneBuildings = null) -> void:
 	bset = buildings
 	ground = fit
+	_scene = scene
+	if scene != null:
+		_style = scene.style(_style)
 	_pairs.resize(2 * bset.count())
 	_pairs_known.resize(bset.count())
 	_styles.resize(bset.count())
@@ -111,7 +118,9 @@ func clear_caches() -> void:
 
 
 func parts_of(tile: Vector2i, lod: int) -> int:
-	var per := FAR_PART_BUILDINGS if lod == 2 else PART_BUILDINGS
+	var per := PART_BUILDINGS if _scene == null else SCENE_PART_BUILDINGS
+	if lod == 2:
+		per = FAR_PART_BUILDINGS
 	return maxi(1, ceili(bset.in_tile(tile, lod).size() / float(per)))
 
 
@@ -158,7 +167,8 @@ func mesh_of(i: int, lod: int, corner: Vector2, memo: Dictionary = {}) -> Dictio
 	var fit := ground.fit(i, memo)
 	var u := bset.units_per_m
 	var skirt_m := (fit.x - fit.y) / u
-	var mass := BuildingMass.build(bset.geometry, i, _defaults, lod, skirt_m)
+	var flat_from := _scene.flat_from_storeys if _scene != null else 0
+	var mass := BuildingMass.build(bset.geometry, i, _defaults, lod, skirt_m, flat_from)
 	_builds_lock.lock()
 	mass_builds += 1
 	_builds_lock.unlock()
@@ -186,22 +196,86 @@ func mesh_of(i: int, lod: int, corner: Vector2, memo: Dictionary = {}) -> Dictio
 		data["none_facade"] = BuildingFacadeLayout.surface_custom(
 			BuildingFacadeLayout.ROLE_NONE, style
 		)
+		if _scene != null:
+			var plans := scene_plans(i, walls, roles, facade_set(i, plan))
+			data["wall_facade"] = SceneFacade.wall_custom(info, plans, roles, eaves, style)
+			data["roof_facade"] = SceneFacade.surface_custom(
+				BuildingFacadeLayout.ROLE_ROOF, bset.box_axis[i], style
+			)
+			data["none_facade"] = SceneFacade.surface_custom(
+				BuildingFacadeLayout.ROLE_NONE, Vector2.ZERO, style
+			)
 	out.add_surface(walls, colours["wall"], data, corner, fit.x, u, "wall_facade")
 	out.add_surface(mass["roof"], colours["roof"], data, corner, fit.x, u, "roof_facade")
-	out.add_surface(
-		mass["details"],
-		BuildingPalette.linear(_palette.details),
-		data,
-		corner,
-		fit.x,
-		u,
-		"none_facade"
-	)
-	if lod == 0 and ground.has_plate(i):
+	# The ridge cap: on ULTRA in the roof's own colour.
+	var ridge := BuildingPalette.linear(_palette.details)
+	if _scene != null:
+		ridge = (colours["roof"] as Color).darkened(0.2)
+		ridge.a = 1.0
+	out.add_surface(mass["details"], ridge, data, corner, fit.x, u, "none_facade")
+	# ULTRA has a paved strip along the walls instead (SceneParts).
+	if lod == 0 and _scene == null and ground.has_plate(i):
 		_add_plate(out, i, fit, data, corner)
 	var result := out.to_dict()
 	_caches[lod].put(id, result)
 	return result
+
+
+## The patterns of the walls (BuildingMass "walls") of building `i` of ULTRA: SceneFacade.plan,
+## with loggias where a balcony would reach into a neighbour. LOD0, LOD1 and SceneParts ask here,
+## so the painted wall and the built balconies agree.
+func scene_plans(i: int, walls: Dictionary, roles: Dictionary, set_name: StringName) -> Dictionary:
+	var info: PackedFloat32Array = walls["wall_info"]
+	var plans := SceneFacade.plan(
+		BuildingFacadeLayout.walls_of(info), roles, set_name, bset.geometry.ids[i], _scene
+	)
+	var near: Variant = null
+	var points: PackedVector3Array = walls["vertices"]
+	var seen := {}
+	for v in range(0, points.size() - 3, 4):
+		if points[v].y >= 0.0:
+			break  # the gable pieces stand on the eaves
+		var wall := int(info[4 * v])
+		var chosen: Vector2i = plans.get(wall, Vector2i.ZERO)
+		var recessed := int(_scene.patterns[chosen.x]["recessed"])
+		if recessed == 0 or seen.has(wall):
+			continue
+		seen[wall] = true
+		if near == null:
+			near = _neighbours(i)
+		var a := Vector2(points[v].x, points[v].z)
+		var b := Vector2(points[v + 1].x, points[v + 1].z)
+		if SceneFacade.balcony_hits(a, b, chosen, _scene, near):
+			plans[wall] = Vector2i(recessed, chosen.y)
+	return plans
+
+
+## The outlines (metres) of the buildings whose box comes within a balcony's reach of the box of
+## building `i`, those of the tiles around included.
+func _neighbours(i: int) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var reach := bset.box_half[i].length() + _scene.balcony_depth_m + 1.0
+	var own := bset.box_centre[i]
+	var tile := bset.tile_of(i)
+	for y in 3:
+		for x in 3:
+			for k in bset.in_tile(tile + Vector2i(x - 1, y - 1)):
+				var far := reach + bset.box_half[k].length()
+				if k != i and own.distance_squared_to(bset.box_centre[k]) < far * far:
+					out.append(bset.footprint_points(k))
+	return out
+
+
+## The SceneBuildings set of building `i` with the mass `plan`.
+func facade_set(i: int, plan: Dictionary) -> StringName:
+	if plan.get("round", false) or plan.is_empty():
+		return &""
+	return SceneFacade.set_of(
+		_names(_type_names, int(bset.geometry.types[i])),
+		plan["class"],
+		_style.type_names[_facade_style(i) / BuildingStyleData.ERAS],
+		int(plan["floors"])
+	)
 
 
 ## The silhouette of building `i` relative to `corner`: the box on the lattice ground.
@@ -218,7 +292,7 @@ func silhouette_of(i: int, corner: Vector2) -> Dictionary:
 		low = minf(low, h)
 		local.append(w - corner)
 	var fit := Vector2(high, low - BuildingGround.SKIRT_BELOW_M * u)
-	var top := high + bset.mean_m[i] * u
+	var top := high + silhouette_m(i) * u
 	var data := _vertex_data(i, fit, corner)
 	var id := bset.geometry.ids[i]
 	var out := Arrays.new()
@@ -246,12 +320,40 @@ func silhouette_of(i: int, corner: Vector2) -> Dictionary:
 	return out.to_dict()
 
 
+## Whether building `i` has a flat roof only on ULTRA (BuildingMass.made_flat).
+func made_flat(i: int) -> bool:
+	if _scene == null or int(bset.geometry.levels[i]) < _scene.flat_from_storeys:
+		return false
+	return BuildingMass.made_flat(
+		bset.geometry, i, _defaults.class_names[_class_of(i)], _scene.flat_from_storeys
+	)
+
+
+## Height of the silhouette's flat top above the base, metres: half way up a pitched roof, the roof
+## itself of a flat one.
+func silhouette_m(i: int) -> float:
+	if made_flat(i):
+		return BuildingMass.flat_height(bset.geometry, i, _defaults, _class_of(i), bset.area_m2[i])
+	return bset.mean_m[i]
+
+
+## The BuildingDefaults class of building `i`: its type's, else from its size.
+func _class_of(i: int) -> int:
+	var cls := _defaults.class_of_type(int(bset.geometry.types[i]))
+	if cls >= 0:
+		return cls
+	var half := bset.box_half[i]
+	return _defaults.classify(bset.area_m2[i], half.x / maxf(half.y, 0.01), 2.0 * half.y)
+
+
 ## The silhouette's wall colour of building `i`: `wall` with the windows' share of their mean
 ## colour, as LOD1 shows it beyond the facade's fade (no jump in brightness at the hand-over).
 func far_wall(i: int, wall: Color) -> Color:
 	if _style == null:
 		return wall
 	var style := _facade_style(i)
+	if _scene != null:
+		return _far_scene_wall(i, wall, style)
 	var half := bset.box_half[i]
 	var share := BuildingFacadeLayout.window_share(
 		Vector2(2.0 * half.x, 2.0 * half.y),
@@ -267,13 +369,42 @@ func far_wall(i: int, wall: Color) -> Color:
 	return tone
 
 
+## far_wall on ULTRA: the mean of the first front and side pattern of the building's set (the walls
+## are planned with the finer LODs only).
+func _far_scene_wall(i: int, wall: Color, style: int) -> Color:
+	var type_id := int(bset.geometry.types[i])
+	var cls := _class_of(i)
+	var half := bset.box_half[i]
+	var eaves := silhouette_m(i) if made_flat(i) else 2.0 * bset.mean_m[i] - bset.top_m[i]
+	var floors := int(bset.geometry.levels[i])
+	if floors <= 0:
+		floors = maxi(1, roundi(eaves / 3.0))
+	var set_name := SceneFacade.set_of(
+		_names(_type_names, type_id),
+		_defaults.class_names[cls],
+		_style.type_names[style / BuildingStyleData.ERAS],
+		floors
+	)
+	if set_name == &"":
+		return wall
+	var entry := _scene.sets[set_name]
+	var front := SceneFacade.mean_of(_scene.pattern_of(set_name, entry["front"][0]), 2.9, _scene)
+	var side := SceneFacade.mean_of(_scene.pattern_of(set_name, entry["side"][0]), 2.9, _scene)
+	var mean := front.lerp(side, half.y / maxf(half.x + half.y, 0.1))
+	var rail := _scene.rail_colours[0].srgb_to_linear()
+	var tone := wall * (1.0 - mean.x - mean.z) + Color(mean.y, mean.y, mean.y) * mean.x
+	tone += rail * mean.z
+	tone.a = wall.a
+	return tone
+
+
 ## The vertex colours of building `i`: {"wall", "roof"} (linear). RGB is the style's target colour
 ## (what the building reads as from afar: the far silhouette uses it as is), alpha the texture
 ## layer of the material (`BuildingStyle.NO_LAYER`, 255, = flat: no style, the palette colour, or
 ## `flat_only` for the silhouette).
 func _colours(i: int, flat_only := false) -> Dictionary:
 	var id := bset.geometry.ids[i]
-	var flat_roof := bset.mean_m[i] >= bset.top_m[i] - 0.01
+	var flat_roof := bset.mean_m[i] >= bset.top_m[i] - 0.01 or made_flat(i)
 	if _style != null:
 		var pair := _style_pair(i, flat_roof)
 		var wall := pair[0]
@@ -321,22 +452,31 @@ func _style_pair(i: int, flat_roof: bool) -> PackedColorArray:
 func _style_colours(i: int, flat_roof: bool, flat_only: bool) -> PackedColorArray:
 	var geometry := bset.geometry
 	var type_id := int(geometry.types[i])
-	var cls := _defaults.class_of_type(type_id)
-	if cls < 0:
-		var half := bset.box_half[i]
-		cls = _defaults.classify(bset.area_m2[i], half.x / maxf(half.y, 0.01), 2.0 * half.y)
+	var cls := _class_of(i)
+	var tagged := geometry.roof_colours[i]
+	if _scene != null:
+		tagged = muted(tagged, _scene.roof_limit)
 	return BuildingStyle.vertex_colours(
 		_names(_type_names, type_id),
 		_defaults.class_names[cls],
 		_names(_material_names, int(geometry.materials[i])),
 		_names(_roof_material_names, int(geometry.roof_materials[i])),
-		geometry.roof_colours[i],
+		tagged,
 		flat_roof,
 		BuildingStyle.cell_of(bset.box_centre[i], _style),
 		geometry.ids[i],
 		_style,
 		flat_only
 	)
+
+
+## The tagged colour 0xRRGGBB (0: none) with its HSV saturation and value held to `limit`.
+static func muted(colour: int, limit: Vector2) -> int:
+	if colour <= 0:
+		return colour
+	var c := Color.hex((colour << 8) | 0xFF)
+	c = Color.from_hsv(c.h, minf(c.s, limit.x), minf(c.v, limit.y))
+	return maxi(c.to_rgba32() >> 8, 1)
 
 
 ## The facade style (BuildingStyle.facade_style) of building `i`, resolved once per building and
@@ -359,10 +499,7 @@ func _facade_style(i: int) -> int:
 func _resolve_facade_style(i: int) -> int:
 	var geometry := bset.geometry
 	var type_id := int(geometry.types[i])
-	var cls := _defaults.class_of_type(type_id)
-	if cls < 0:
-		var half := bset.box_half[i]
-		cls = _defaults.classify(bset.area_m2[i], half.x / maxf(half.y, 0.01), 2.0 * half.y)
+	var cls := _class_of(i)
 	return BuildingStyle.facade_style(
 		_names(_type_names, type_id),
 		_defaults.class_names[cls],

@@ -276,3 +276,64 @@ func test_an_imported_map_shows_the_ground_of_its_layer() -> void:
 		points.append(at * Vector2(imported.width * Hex.SQRT3, imported.height * 1.5) * m)
 	var hits := _count_matches(map, ground, m, points)
 	assert_true(hits > 20, "%d points on town ground" % hits)
+
+
+## ULTRA (TASK-317d): the slabs around the houses of block estates and detached houses are drawn as
+## lawn, those of the inner city and of paved OSM areas stay; the classes themselves do not change.
+func test_lawn_reaches_the_walls_on_the_picture_of_ultra_alone() -> void:
+	var layer := TacticalLayer.find(&"suwalki_tactical")
+	var ground := TownGround.cut(layer, Rect2i(696, 678, 6, 6), 100.0)
+	var map := TownGroundMap.of_ground(ground, UNITS_M)
+	var before := map.bytes().duplicate()
+	assert_eq(map.drawn(), map.image, "HIGH draws the classes")
+	map.lay_lawn_to_walls()
+	assert_eq(map.bytes(), before)
+	assert_eq(map.image.get_data(), before)
+	var after := map.drawn().get_data()
+	var laid := 0
+	var kept := 0
+	for k in before.size():
+		var at := Vector2(k % map.size().x, k / map.size().x) + Vector2(0.5, 0.5)
+		if before[k] != TownGroundRules.Ground.SLABS:
+			if before[k] != after[k]:
+				assert_eq(before[k], after[k], "class of cell %s" % at)
+			continue
+		var zone := ground.zone_at(map.origin * UNITS_M + at * TownGroundMap.CELL_M)
+		if after[k] == TownGroundRules.Ground.LAWN:
+			laid += 1
+			assert_true(TownGroundMap.LAWN_ZONES.has(int(zone)), "zone %d" % zone)
+		else:
+			assert_eq(int(after[k]), TownGroundRules.Ground.SLABS)
+			kept += 1
+	assert_true(laid > 500, "%d cells of lawn" % laid)
+
+
+## A paved square of an estate stays paved.
+func test_a_paved_square_stays() -> void:
+	var layer := TacticalLayer.find(&"suwalki_tactical")
+	var ground := TownGround.cut(layer, Rect2i(690, 672, 20, 20), 100.0)
+	var map := TownGroundMap.of_ground(ground, UNITS_M)
+	map.lay_lawn_to_walls()
+	var rules := TownGroundRules.shipped()
+	var cells := 0
+	for area in ground.areas():
+		var made := int(rules.area_classes[area.kind])
+		if made != 0 and area.surface != 0:
+			made = int(rules.surface_classes[area.surface])
+		if made != TownGroundRules.Ground.SLABS:
+			continue
+		var middle := area.bounds().get_center()
+		if area.rings.size() > 1 or not Geometry2D.is_point_in_polygon(middle, area.rings[0]):
+			continue
+		var at := Vector2i(((middle - map.origin * UNITS_M) / TownGroundMap.CELL_M).floor())
+		if not Rect2i(Vector2i.ZERO, map.size()).has_point(at):
+			continue
+		var centre := (
+			map.origin * UNITS_M + (Vector2(at) + Vector2(0.5, 0.5)) * TownGroundMap.CELL_M
+		)
+		if not Geometry2D.is_point_in_polygon(centre, area.rings[0]):
+			continue
+		cells += 1
+		var index := at.y * map.size().x + at.x
+		assert_eq(map.drawn().get_data()[index], map.bytes()[index], "area %d" % area.id)
+	assert_true(cells > 0, "paved areas in the cut")
