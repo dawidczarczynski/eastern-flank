@@ -4,7 +4,7 @@ extends RefCounted
 ## (software rasteriser, Compatibility); HIGH is the look of project.godot and the environment.
 ## `features()` is the single place the realism features read their switches from. ULTRA (TASK-317b,
 ## ADR 0049) is HIGH plus the switches of `_ultra_features`: the heaviest picture, only ever picked
-## by hand (`--quality=ultra`, the dev switch), at least 30 FPS on the RX 580.
+## by hand (`--quality=ultra`, the menu's settings, the dev switch), at least 30 FPS on the RX 580.
 ## Usage: GraphicsQuality.features(GraphicsQuality.detect(method, adapter))
 
 enum Level { LOW, HIGH, ULTRA }
@@ -35,6 +35,11 @@ const SLOW_ADAPTERS: Array[String] = [
 	"llvmpipe", "softpipe", "swiftshader", "microsoft basic render"
 ]
 
+## The level the player picked in the menu's settings (GameSettings, set by MainMenu), -1 = Auto.
+## Scenes started without the menu (tests, screenshots, the frame suite) never see the stored
+## choice, so their quality depends on their arguments alone.
+static var player_choice := -1
+
 ## What apply_renderer set last ({}: nothing yet, the project's settings).
 static var _renderer_state: Dictionary = {}
 
@@ -63,6 +68,16 @@ static func parse_override(args: PackedStringArray) -> int:
 			"ultra":
 				return Level.ULTRA
 	return -1
+
+
+## The level a scene draws with: `--quality=` in `args`, else the player's choice, else detected.
+static func pick(args: PackedStringArray, rendering_method: String, adapter_name: String) -> Level:
+	var wanted := parse_override(args)
+	if wanted < 0:
+		wanted = player_choice
+	if wanted >= 0:
+		return wanted as Level
+	return detect(rendering_method, adapter_name)
 
 
 ## AA mode from a `--aa=<mode>` user argument, else from the EF_AA value `env`; "" = none given

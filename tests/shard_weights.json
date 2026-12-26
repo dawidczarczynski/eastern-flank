@@ -404,8 +404,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-4291,
-4291
+13756,
+13756
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -480,8 +480,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-3138,
-3138
+4720,
+4720
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -512,8 +512,8 @@
 5544
 ],
 "test_forest_full_trees.gd": [
-17707,
-17707
+7740,
+7740
 ],
 "test_forest_mantle.gd": [
 999,
@@ -740,8 +740,8 @@
 4777
 ],
 "test_look_study.gd": [
-3242,
-3242
+913,
+913
 ],
 "test_losses_back.gd": [
 1640,
@@ -856,8 +856,8 @@
 0
 ],
 "test_motion_fx.gd": [
-522,
-522
+1778,
+1778
 ],
 "test_move_animation.gd": [
 0,
@@ -1396,8 +1396,8 @@
 253
 ],
 "test_staff_map_contacts.gd": [
-3169,
-3169
+6331,
+6331
 ],
 "test_staff_map_countries.gd": [
 13,
@@ -1736,8 +1736,8 @@
 1330
 ],
 "test_town_ground_view.gd": [
-2672,
-2672
+6017,
+6017
 ],
 "test_town_parking.gd": [
 2995,
@@ -1792,8 +1792,8 @@
 1459
 ],
 "test_unit_catalog.gd": [
-2759,
-2759
+4409,
+4409
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1812,12 +1812,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-3753,
-3753
+121,
+121
 ],
 "test_unit_model_contract.gd": [
-4659,
-74
+7229,
+2644
 ],
 "test_unit_models.gd": [
 244,

@@ -1007,3 +1007,8 @@ embankment / cutting,embankment / cutting,nasyp / przekop
 Station,Station,Stacja
 Halt,Halt,Przystanek
 Level crossing,Level crossing,Przejazd kolejowy
+Graphics,Graphics,Grafika
+QUALITY_AUTO,Auto,Auto
+QUALITY_LOW,Low,Niska
+QUALITY_HIGH,High,Wysoka
+QUALITY_ULTRA,Ultra,Ultra

@@ -60,3 +60,34 @@ func test_apply_saved_restores_the_stored_locale() -> void:
 func test_apply_saved_without_a_file_keeps_the_locale() -> void:
 	TranslationServer.set_locale("en")
 	assert_eq(GameSettings.apply_saved(TEMP), "en")
+
+
+func test_quality_is_auto_until_one_is_stored() -> void:
+	assert_eq(GameSettings.load_quality(TEMP), GameSettings.QUALITY_AUTO)
+
+
+func test_quality_round_trips_and_keeps_the_other_settings() -> void:
+	GameSettings.save_locale("pl", TEMP)
+	for level: int in [GraphicsQuality.Level.HIGH, GraphicsQuality.Level.ULTRA, -1]:
+		assert_true(GameSettings.save_quality(level, TEMP))
+		assert_eq(GameSettings.load_quality(TEMP), level)
+	assert_eq(GameSettings.load_locale(TEMP), "pl")
+
+
+func test_low_or_an_unknown_quality_is_not_stored() -> void:
+	assert_false(GameSettings.save_quality(GraphicsQuality.Level.LOW, TEMP))
+	assert_false(GameSettings.save_quality(9, TEMP))
+	assert_eq(GameSettings.load_quality(TEMP), GameSettings.QUALITY_AUTO)
+
+
+func test_an_unknown_stored_quality_reads_as_auto() -> void:
+	var config := ConfigFile.new()
+	config.set_value("graphics", "quality", "insane")
+	config.save(TEMP)
+	assert_eq(GameSettings.load_quality(TEMP), GameSettings.QUALITY_AUTO)
+
+
+func test_next_quality_cycles_auto_high_ultra() -> void:
+	assert_eq(GameSettings.next_quality(-1), GraphicsQuality.Level.HIGH)
+	assert_eq(GameSettings.next_quality(GraphicsQuality.Level.HIGH), GraphicsQuality.Level.ULTRA)
+	assert_eq(GameSettings.next_quality(GraphicsQuality.Level.ULTRA), -1)

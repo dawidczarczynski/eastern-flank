@@ -644,22 +644,22 @@ func _notification(what: int) -> void:
 		MoodAir.release(self)
 
 
-## Picks LOW/HIGH/ULTRA (`--quality=` user argument, else detected from renderer and adapter) and
-## applies the environment, sun and viewport switches this scene owns.
+## Picks LOW/HIGH/ULTRA (`--quality=` user argument, else the menu's settings, else detected from
+## renderer and adapter) and applies the environment, sun and viewport switches this scene owns.
 func _setup_graphics_quality() -> void:
+	var args := OS.get_cmdline_user_args()
 	var override := DevTunables.quality_override()
-	if override < 0:
-		override = GraphicsQuality.parse_override(OS.get_cmdline_user_args())
 	var adapter := RenderingServer.get_video_adapter_name()
 	var level: GraphicsQuality.Level
-	var source: String
+	var source := "auto: %s" % adapter
 	if override >= 0:
 		level = override as GraphicsQuality.Level
-		source = "override"
 	else:
-		level = GraphicsQuality.detect(RenderingServer.get_current_rendering_method(), adapter)
-		source = "auto: %s" % adapter
-	var args := OS.get_cmdline_user_args()
+		level = GraphicsQuality.pick(args, RenderingServer.get_current_rendering_method(), adapter)
+	if override >= 0 or GraphicsQuality.parse_override(args) >= 0:
+		source = "override"
+	elif GraphicsQuality.player_choice >= 0:
+		source = "settings"
 	var aa := GraphicsQuality.parse_aa(args, OS.get_environment(GraphicsQuality.AA_ENV))
 	quality = GraphicsQuality.features(
 		level,

@@ -40,6 +40,7 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-274f](TASK-274f-town-fences-infrastructure.md) | Real-scale look: Towns (6/6): fences and walls, heating pipes, transformer towers, power poles and lines (village fences behind an image checkpoint) | 🟣 to playtest | TASK-274b (soft: TASK-274c, TASK-274d, TASK-273) |
 | [TASK-316](TASK-316-facades-visible-farther.md) | Real-scale look: Windows and doors of buildings visible from farther away (full to ~400 m, simplified to ~1 km) | 🟣 to playtest | TASK-196b (soft: TASK-274f) |
 | [TASK-317a](TASK-317a-graphics-study-light-ground.md) | Battle graphics quality: study (1/2) – texture repetition from afar, cinematic light, colours and mood per scenario; variants for the human on an HTML page | 🔵 done | – (soft: TASK-274f, TASK-316) |
+| [TASK-330](TASK-330-graphics-setting-in-menu.md) | Graphics quality (Auto / High / Ultra) in the menu's settings | 🔵 done | TASK-317b |
 | [TASK-317b](TASK-317b-model-scene.md) | Model scene (1/6): ULTRA quality level (> 30 FPS on the RX 580), fixed scene views in Suwałki, storm-sunset light, sky and air | 🔵 done | TASK-317a (soft: TASK-320, TASK-316) |
 | [TASK-317c](TASK-317c-scene-ground-vegetation.md) | Model scene (2/6): ground, streets, scanned trees and shrubs, forest edge | 🔵 done | TASK-317b |
 | [TASK-317d](TASK-317d-scene-buildings.md) | Model scene (3/6): buildings – balconies, window depth, roofs, wear, muted colours | 🔵 done | TASK-317c |

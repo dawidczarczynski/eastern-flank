@@ -190,3 +190,15 @@ func test_river_flow_switch_drives_the_river_material() -> void:
 		FeatureRibbons.river_material(ground, true).get_shader_parameter(&"flow_speed") > 0.0
 	)
 	assert_eq(FeatureRibbons.river_material(ground, false).get_shader_parameter(&"flow_speed"), 0.0)
+
+
+## TASK-330: the command line beats the player's choice in the settings, which beats detection.
+func test_pick_prefers_arguments_then_the_players_choice() -> void:
+	var none := PackedStringArray()
+	var args := PackedStringArray(["--quality=high"])
+	assert_eq(GraphicsQuality.pick(none, "forward_plus", "Radeon"), HIGH)
+	assert_eq(GraphicsQuality.pick(none, "forward_plus", "llvmpipe"), LOW)
+	GraphicsQuality.player_choice = GraphicsQuality.Level.ULTRA
+	assert_eq(GraphicsQuality.pick(none, "forward_plus", "Radeon"), GraphicsQuality.Level.ULTRA)
+	assert_eq(GraphicsQuality.pick(args, "forward_plus", "Radeon"), HIGH)
+	GraphicsQuality.player_choice = -1

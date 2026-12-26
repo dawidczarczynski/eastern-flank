@@ -66,6 +66,7 @@ var _language: Button
 var _settings_back: Button
 var _settings_title: Label
 var _sound: Dictionary = {}  # GameSettings.load_sound(): master, ambient, muted
+var _graphics: Button
 var _mute: Button
 var _master_label: Label
 var _master_slider: HSlider
@@ -78,6 +79,7 @@ func _ready() -> void:
 	GameSettings.apply_saved(settings_path)
 	_sound = GameSettings.load_sound(settings_path)
 	SoundMix.apply(_sound)
+	GraphicsQuality.player_choice = GameSettings.load_quality(settings_path)
 	StaffMapDefaults.terrain_viewer_session = false
 	Session.abandon()  # the menu is outside any campaign (TASK-094c); Continue loads a save
 	_build()
@@ -178,6 +180,10 @@ func selected_scenario() -> String:
 
 func language_button() -> Button:
 	return _language
+
+
+func graphics_button() -> Button:
+	return _graphics
 
 
 func mute_button() -> Button:
@@ -354,6 +360,7 @@ func _build_settings(column: VBoxContainer) -> void:
 	_settings_title = MenuStyle.label("", HudTheme.display(700, 4), 28, UiPalette.HUD_TEXT)
 	column.add_child(_settings_title)
 	_language = _add_button(column, _on_language_pressed)
+	_graphics = _add_button(column, _on_graphics_pressed)
 	_mute = _add_button(column, _on_mute_pressed)
 	_master_label = MenuStyle.label("", HudTheme.display(600, 2), 13, UiPalette.HUD_TEXT)
 	column.add_child(_master_label)
@@ -526,6 +533,7 @@ func refresh_texts() -> void:
 	var locale := GameSettings.normalize(TranslationServer.get_locale())
 	var native: String = GameSettings.LOCALE_NAMES.get(locale, locale)
 	_language.text = ("%s: %s" % [tr("Language"), native]).to_upper()
+	_graphics.text = _graphics_text().to_upper()
 	var state := tr("On") if not _sound["muted"] else tr("Off")
 	_mute.text = ("%s: %s" % [tr("Sound"), state]).to_upper()
 	_master_label.text = (
@@ -534,6 +542,20 @@ func refresh_texts() -> void:
 	_ambient_label.text = (
 		("%s: %d%%" % [tr("Ambient volume"), roundi(_sound["ambient"] * 100.0)]).to_upper()
 	)
+
+
+## "Graphics: Ultra", or "Graphics: Auto (High)" with the level the game picks by itself.
+func _graphics_text() -> String:
+	var choice := GraphicsQuality.player_choice
+	var level := GraphicsQuality.pick(
+		OS.get_cmdline_user_args() if choice < 0 else PackedStringArray(),
+		RenderingServer.get_current_rendering_method(),
+		RenderingServer.get_video_adapter_name()
+	)
+	var level_text := tr("QUALITY_" + GraphicsQuality.level_name(level))
+	if choice < 0:
+		level_text = "%s (%s)" % [tr("QUALITY_AUTO"), level_text]
+	return "%s: %s" % [tr("Graphics"), level_text]
 
 
 ## Selects `scenario_name` in the list and shows its preview.
@@ -637,6 +659,13 @@ func _on_side_chosen(side_id: StringName) -> void:
 
 func _on_catalog_pressed() -> void:
 	get_tree().change_scene_to_file(CATALOG_SCENE)
+
+
+## The next battle draws with the new level; nothing in the menu depends on it.
+func _on_graphics_pressed() -> void:
+	GraphicsQuality.player_choice = GameSettings.next_quality(GraphicsQuality.player_choice)
+	GameSettings.save_quality(GraphicsQuality.player_choice, settings_path)
+	refresh_texts()
 
 
 func _on_mute_pressed() -> void:

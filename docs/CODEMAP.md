@@ -290,7 +290,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `FrameHitches` – Hitch bookkeeping of one view of the frame suite (TASK-239, tools/perf_suite.gd). Every f… (`frame_hitches.gd`)
 - `FramePacing` – Frame-rate caps (TASK-073). A turn-based game must not burn the GPU/CPU: the focused wind… (`frame_pacing.gd`)
 - `FxBudget` – Pure selection rules of the pooled battle effects (TASK-233, ADR 0036 decision 3): which (`fx_budget.gd`)
-- `GameSettings` – User settings kept between runs in `user://settings.cfg` (TASK-084: the language). Only t… (`game_settings.gd`)
+- `GameSettings` – User settings kept between runs in `user://settings.cfg` (language, sound, graphics). Onl… (`game_settings.gd`)
 - `GpuGrassField` – The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; HIGH quality (`gpu_grass_field.gd`)
 - `GpuVegetationLayer` – One GPU-placed vegetation chunk layer (TASK-217a, ADR 0033; generalised from the forest (`gpu_vegetation_layer.gd`)
 - `GraphicsQuality` – Graphics quality presets (TASK-050). LOW switches the expensive effects off on slow rende… (`graphics_quality.gd`)

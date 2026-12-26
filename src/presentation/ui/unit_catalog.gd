@@ -103,15 +103,11 @@ func reset_camera() -> void:
 
 func _setup_quality() -> void:
 	if quality.is_empty():
-		var override := GraphicsQuality.parse_override(OS.get_cmdline_user_args())
-		var level: GraphicsQuality.Level
-		if override >= 0:
-			level = override as GraphicsQuality.Level
-		else:
-			level = GraphicsQuality.detect(
-				RenderingServer.get_current_rendering_method(),
-				RenderingServer.get_video_adapter_name()
-			)
+		var level := GraphicsQuality.pick(
+			OS.get_cmdline_user_args(),
+			RenderingServer.get_current_rendering_method(),
+			RenderingServer.get_video_adapter_name()
+		)
 		quality = GraphicsQuality.features(level)
 	var environment := _stage.world_environment().environment
 	GraphicsQuality.apply_environment(environment, quality)

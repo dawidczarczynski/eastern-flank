@@ -18,6 +18,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	GraphicsQuality.player_choice = -1
 	BattleSetup.vehicle_level_default = false
 	_menu.free()
 	TranslationServer.set_locale(_previous_locale)
@@ -64,6 +65,25 @@ func test_choice_is_stored_and_restored_on_the_next_start() -> void:
 	next._ready()
 	assert_eq(TranslationServer.get_locale(), "pl")
 	assert_eq(next.start_button().text, "ROZPOCZNIJ SCENARIUSZ")
+	next.free()
+
+
+func test_graphics_button_steps_through_the_levels_and_stores_them() -> void:
+	assert_true(_menu.graphics_button().text.begins_with("GRAPHICS: AUTO ("))
+	_menu.graphics_button().pressed.emit()
+	assert_eq(_menu.graphics_button().text, "GRAPHICS: HIGH")
+	_menu.graphics_button().pressed.emit()
+	assert_eq(_menu.graphics_button().text, "GRAPHICS: ULTRA")
+	assert_eq(GraphicsQuality.player_choice, GraphicsQuality.Level.ULTRA)
+	_menu.language_button().pressed.emit()
+	assert_eq(_menu.graphics_button().text, "GRAFIKA: ULTRA")
+	GraphicsQuality.player_choice = -1
+	var next: Control = Menu.new()
+	next.settings_path = TEMP
+	next._ready()
+	assert_eq(GraphicsQuality.player_choice, GraphicsQuality.Level.ULTRA, "kept for the next start")
+	next.graphics_button().pressed.emit()
+	assert_eq(GraphicsQuality.player_choice, -1)
 	next.free()
 
 
