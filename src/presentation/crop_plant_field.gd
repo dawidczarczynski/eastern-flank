@@ -174,7 +174,7 @@ func _setup_far(quality: Dictionary) -> void:
 
 func _make_material(shrubs: ShrubField, ground: ShaderMaterial) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = SHADER
+	m.shader = SceneGround.shader_of(SHADER)
 	m.set_shader_parameter(&"card", ImageTexture.create_from_image(CropTexture.atlas(ATLAS_SEED)))
 	shrubs.rules.bind(m)
 	shrubs.bind_terrain(m)
@@ -274,7 +274,7 @@ func _setup_compacted(mesh: Mesh) -> void:
 func _compacted_material() -> ShaderMaterial:
 	if _compacted_draw == null:
 		_compacted_draw = _material.duplicate() as ShaderMaterial
-		_compacted_draw.shader = SHADER_COMPACTED
+		_compacted_draw.shader = SceneGround.shader_of(SHADER_COMPACTED)
 	return _compacted_draw
 
 

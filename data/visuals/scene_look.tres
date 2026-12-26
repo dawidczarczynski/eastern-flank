@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="SceneLook" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/scene_look.gd" id="1_look"]
+[ext_resource type="Resource" path="res://data/visuals/town_green_ultra.tres" id="2_green"]
+
+[resource]
+script = ExtResource("1_look")
+ground_gain = 0.64
+ground_knee = 0.3
+ground_own_hue = 0.25
+ground_green = Color(0.29, 0.353, 0.188, 1)
+ground_earth = Color(0.361, 0.298, 0.212, 1)
+ground_swing = 0.3
+ground_specular = 0.1
+asphalt_gain = 0.8
+paving_gain = 0.5
+street_wear = 1.0
+kerb_dirt_m = 0.45
+paving_edge_m = 0.25
+path_width_m = Vector2(0.6, 1.5)
+path_reach_m = 60.0
+leaf_colours = Dictionary[StringName, Color]({
+&"alder": Color(0.304, 0.385, 0.183, 1),
+&"birch": Color(0.408, 0.483, 0.217, 1),
+&"oak": Color(0.328, 0.392, 0.176, 1),
+&"pine": Color(0.264, 0.347, 0.195, 1),
+&"shrub": Color(0.345, 0.415, 0.183, 1),
+&"spruce": Color(0.217, 0.295, 0.176, 1),
+&"undergrowth": Color(0.400, 0.467, 0.205, 1)
+})
+town_green = ExtResource("2_green")
+vegetation = Dictionary[String, Variant]({
+"mantle_band_m": 15.0,
+"mantle_birch": 0.3,
+"mantle_conifer_cut": 0.6,
+"mantle_jitter_m": 10.0,
+"mantle_scale": 0.7,
+"mantle_value": 1.1,
+"shrub_edge_k": 2.4,
+"shrub_value": 0.5,
+"speck_min_luma": 0.02
+})

@@ -29,12 +29,19 @@ var _drift := Vector2.ZERO
 
 ## Makes `mood` the look of everything built from now on (null: the shipped look).
 ## `battle` is the scene that will `release` it.
-static func prepare(mood: BattleMood, battle: Object = null) -> void:
+## `scene`: the ground and plants that go with it (TASK-317c, SceneLook; null: the shipped ones).
+static func prepare(mood: BattleMood, battle: Object = null, scene: SceneLook = null) -> void:
 	_owner = battle.get_instance_id() if battle != null else 0
+	SceneTrees.use(mood != null and scene != null)
+	SceneGround.apply(scene if mood != null else null)
+	TownGreenRules.use(scene.town_green if mood != null and scene != null else null)
 	if mood == null:
 		LookPreset.set_mood({})
 		return
-	LookPreset.set_mood(mood.look())
+	var values := mood.look()
+	if scene != null:
+		values.merge(scene.look())
+	LookPreset.set_mood(values)
 
 
 ## `battle` ends: the shipped look and the project's renderer settings come back for the menu, the

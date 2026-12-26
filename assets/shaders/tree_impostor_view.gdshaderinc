@@ -10,6 +10,8 @@
 // tilted with the ground by `slope_share`) and the fragment turns the baked normal into the view,
 // so the scene's sun, shadows and ambient light the picture as they light the full trees.
 
+#include "res://assets/shaders/scene_leaf.gdshaderinc"
+
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_atlas : filter_linear_mipmap, repeat_disable;
 // Elevation of the bake camera (radians, TreeImpostors.ELEVATION).

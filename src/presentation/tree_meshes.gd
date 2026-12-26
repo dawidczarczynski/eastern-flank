@@ -114,8 +114,18 @@ const PINE := {
 	"twigs": [14, 0.3, 0.014, 0.036],
 }
 
+## The fuller trees of ULTRA (TASK-317c, SceneTreeMeshes): every mesh comes from there while true.
+## Set by SceneTrees.use, which also drops what was made from the other set.
+static var rich := false
+
 static var _cache: Dictionary = {}
 static var _shapes: Dictionary = {}
+
+
+## Drops the cached meshes (the other tree set is wanted).
+static func reset() -> void:
+	_cache.clear()
+	_shapes.clear()
 
 
 static func species() -> Array[StringName]:
@@ -188,7 +198,7 @@ static func build_lite(mesh: ArrayMesh) -> ArrayMesh:
 			leaves.uvs.append(uvs[first + k])
 		for k in 6:
 			leaves.indices.append(indices[card * 6 + k] - first + base)
-	return _commit(bark, leaves)
+	return commit(bark, leaves)
 
 
 ## {crown_center: Vector3, trunk_top: Vector3 (centre of the trunk cap), cards: int} of a LOD0
@@ -243,7 +253,9 @@ static func build(species_id: StringName, variant: int, lite := false) -> ArrayM
 	var bark := Surface.new()
 	var leaves := Surface.new()
 	var result: Dictionary
-	if species_id == &"spruce":
+	if rich:
+		result = SceneTreeMeshes.build(species_id, variant, rng, bark, leaves, lite)
+	elif species_id == &"spruce":
 		result = _build_spruce(rng, bark, leaves, lite)
 	elif species_id == &"pine":
 		result = _build_pine(rng, bark, leaves, lite)
@@ -258,12 +270,12 @@ static func build(species_id: StringName, variant: int, lite := false) -> ArrayM
 	result["cards"] = leaves.indices.size() / 6
 	if not lite:
 		_shapes["%s%d" % [species_id, variant]] = result
-	return _commit(bark, leaves)
+	return commit(bark, leaves)
 
 
 ## One surface: the bark, then the leaves (indices shifted); the split points are kept as meta
 ## for `part_arrays`.
-static func _commit(bark: Surface, leaves: Surface) -> ArrayMesh:
+static func commit(bark: Surface, leaves: Surface) -> ArrayMesh:
 	var merged := Surface.new()
 	merged.vertices = bark.vertices + leaves.vertices
 	merged.normals = bark.normals + leaves.normals
@@ -328,13 +340,13 @@ static func _random_direction(rng: RandomNumberGenerator) -> Vector3:
 
 
 ## Trunk axis offset at height y (a slight lean that grows towards the top).
-static func _lean(lean: Vector3, y: float, top: float) -> Vector3:
+static func lean_at(lean: Vector3, y: float, top: float) -> Vector3:
 	var t := y / top
 	return lean * t * t
 
 
 ## Tapered lathe trunk from y = 0 to `top`; `capped` closes the top ring with a centre vertex.
-static func _add_trunk(
+static func add_trunk(
 	s: Surface,
 	top: float,
 	r0: float,
@@ -348,7 +360,7 @@ static func _add_trunk(
 	for seg in segments + 1:
 		var t := float(seg) / segments
 		var y := top * t
-		var c := _lean(lean, y, top) + Vector3(0, y, 0)
+		var c := lean_at(lean, y, top) + Vector3(0, y, 0)
 		var r := lerpf(r0, r1, t)
 		rings.append(s.vertices.size())
 		for side in sides + 1:
@@ -361,12 +373,13 @@ static func _add_trunk(
 			var a := rings[seg] + side
 			var b := rings[seg + 1] + side
 			var out := (
-				s.vertices[a] - (_lean(lean, s.vertices[a].y, top) + Vector3(0, s.vertices[a].y, 0))
+				s.vertices[a]
+				- (lean_at(lean, s.vertices[a].y, top) + Vector3(0, s.vertices[a].y, 0))
 			)
 			s.tri(a, b, b + 1, out)
 			s.tri(a, b + 1, a + 1, out)
 	if capped:
-		var c := _lean(lean, top, top) + Vector3(0, top, 0)
+		var c := lean_at(lean, top, top) + Vector3(0, top, 0)
 		var center := s.add(c, Vector3.UP, Color(0.6, 0.0, 0.0), Vector2(0.5, top * 12.0))
 		var ring := rings[segments]
 		for side in sides:
@@ -374,7 +387,7 @@ static func _add_trunk(
 
 
 ## Tapered branch rod from `from` to `to` closed with a tip vertex.
-static func _add_branch(s: Surface, from: Vector3, to: Vector3, r0: float, ao: float) -> void:
+static func add_branch(s: Surface, from: Vector3, to: Vector3, r0: float, ao: float) -> void:
 	var axis := (to - from).normalized()
 	var side := axis.cross(Vector3.UP)
 	if side.length() < 0.01:
@@ -427,7 +440,7 @@ static func _add_twigs(
 	var heading := rng.randf() * TAU
 	for i in count:
 		var y := lerpf(y_min, y_max, (i + rng.randf() * 0.7) / count)
-		var from := _lean(lean, y, top) + Vector3(0, y, 0)
+		var from := lean_at(lean, y, top) + Vector3(0, y, 0)
 		heading += TAU * (0.618034 + rng.randf() * 0.12)
 		var elevation := lerpf(-0.35, 0.25, rng.randf())
 		var length := lerpf(float(spec[2]), float(spec[3]), rng.randf())
@@ -468,7 +481,7 @@ static func _add_twig(s: Surface, from: Vector3, to: Vector3, radius: float) -> 
 
 ## One leaf card: centre, the card's outward face normal, the axis the texture's v runs against
 ## (from v = 1 to v = 0), size and the bent-normal source. Vertices in corner order.
-static func _add_card(
+static func add_card(
 	s: Surface,
 	center: Vector3,
 	face: Vector3,
@@ -509,7 +522,7 @@ static func _build_deciduous(
 	var top: float = trunk[0] * (0.95 + 0.1 * rng.randf())
 	var lean_angle := rng.randf() * TAU
 	var lean := Vector3(cos(lean_angle), 0.0, sin(lean_angle)) * float(trunk[3]) * rng.randf()
-	_add_trunk(
+	add_trunk(
 		bark,
 		top,
 		trunk[1],
@@ -528,7 +541,7 @@ static func _build_deciduous(
 	var start_angle := rng.randf() * TAU
 	for i in count:
 		var y := top * lerpf(br[1], br[2], (i + rng.randf() * 0.6) / count)
-		var from := _lean(lean, y, top) + Vector3(0, y, 0)
+		var from := lean_at(lean, y, top) + Vector3(0, y, 0)
 		var heading := start_angle + TAU * (i * 0.618034 + rng.randf() * 0.15)
 		var elevation := lerpf(br[3], br[4], rng.randf())
 		var length := lerpf(br[5], br[6], rng.randf())
@@ -537,10 +550,10 @@ static func _build_deciduous(
 		)
 		var tip := from + dir * length
 		var radius := lerpf(lb[0], lb[1], rng.randf())
-		_add_branch(bark, from, tip, float(trunk[1]) * 0.42, 0.55)
+		add_branch(bark, from, tip, float(trunk[1]) * 0.42, 0.55)
 		lobes.append([tip + dir * radius * 0.25, radius])
 	var top_lobe: Array = p["top"]
-	var top_center := _lean(lean, top, top) + Vector3(0, top + float(top_lobe[0]), 0)
+	var top_center := lean_at(lean, top, top) + Vector3(0, top + float(top_lobe[0]), 0)
 	lobes.append([top_center, float(top_lobe[1])])
 	# Crown centre: lobe centres weighted by the lobe area.
 	var crown_center := Vector3.ZERO
@@ -589,12 +602,12 @@ static func _build_deciduous(
 			if droop > 0.0:
 				up_axis = Vector3.UP.lerp(up_axis, 1.0 - droop * 0.6)
 			var size := lerpf(cards[1], cards[2], rng.randf())
-			_add_card(leaves, pos, face, up_axis, size, crown_center, 0.85, ao_of, rng.randf())
+			add_card(leaves, pos, face, up_axis, size, crown_center, 0.85, ao_of, rng.randf())
 		placed += n_cards
-	var bounds := _bounds(leaves.vertices)
+	var bounds := bounds_of(leaves.vertices)
 	return {
 		"crown_center": crown_center,
-		"trunk_top": _lean(lean, top, top) + Vector3(0, top, 0),
+		"trunk_top": lean_at(lean, top, top) + Vector3(0, top, 0),
 		"trunk_radius": float(trunk[1]),
 		"crown_min": bounds[0],
 		"crown_max": bounds[1],
@@ -608,7 +621,7 @@ static func _build_spruce(
 	var trunk: Array = SPRUCE["trunk"]
 	var height: float = SPRUCE["height"] * (0.95 + 0.08 * rng.randf())
 	var top := height * float(trunk[0]) / float(SPRUCE["height"])
-	_add_trunk(
+	add_trunk(
 		bark,
 		top,
 		trunk[1],
@@ -651,13 +664,13 @@ static func _build_spruce(
 				var reach := size * 0.5 + (radius - size) * (0.0 if layers == 1 else float(layer))
 				reach = maxf(reach, size * 0.5 + 0.004)
 				var center := Vector3(0, y, 0) + out * reach + tangent * (rng.randf() - 0.5) * 0.01
-				_add_card(leaves, center, face, out, size, crown_center, 0.4, ao_of, rng.randf())
+				add_card(leaves, center, face, out, size, crown_center, 0.4, ao_of, rng.randf())
 	# Leader: two crossed vertical cards on top.
 	for k in 2:
 		var a := spin + PI * 0.5 * k
 		var face := Vector3(cos(a), 0.0, sin(a))
 		var center := Vector3(0, height - sizes[0] * 0.5, 0)
-		_add_card(
+		add_card(
 			leaves,
 			center,
 			face,
@@ -668,7 +681,7 @@ static func _build_spruce(
 			ao_of,
 			rng.randf()
 		)
-	var bounds := _bounds(leaves.vertices)
+	var bounds := bounds_of(leaves.vertices)
 	return {
 		"crown_center": crown_center,
 		"trunk_top": Vector3(0, top, 0),
@@ -689,7 +702,7 @@ static func _build_pine(
 	var lean := (
 		Vector3(cos(lean_angle), 0.0, sin(lean_angle)) * float(trunk[3]) * (0.4 + 0.6 * rng.randf())
 	)
-	_add_trunk(
+	add_trunk(
 		bark,
 		top,
 		trunk[1],
@@ -707,7 +720,7 @@ static func _build_pine(
 	var start_angle := rng.randf() * TAU
 	for i in count:
 		var y := top * lerpf(br[1], br[2], (i + rng.randf() * 0.5) / count)
-		var from := _lean(lean, y, top) + Vector3(0, y, 0)
+		var from := lean_at(lean, y, top) + Vector3(0, y, 0)
 		var heading := start_angle + TAU * (i * 0.618034 + rng.randf() * 0.15)
 		var elevation := lerpf(br[3], br[4], rng.randf())
 		var length := lerpf(br[5], br[6], rng.randf())
@@ -715,11 +728,11 @@ static func _build_pine(
 			cos(heading) * cos(elevation), sin(elevation), sin(heading) * cos(elevation)
 		)
 		var tip := from + dir * length
-		_add_branch(bark, from, tip, float(trunk[1]) * 0.45, 0.6)
+		add_branch(bark, from, tip, float(trunk[1]) * 0.45, 0.6)
 		tufts.append([tip, lerpf(tf[0], tf[1], rng.randf())])
 	var top_tuft: Array = PINE["top"]
 	tufts.append(
-		[_lean(lean, top, top) + Vector3(0, top + float(top_tuft[0]), 0), float(top_tuft[1])]
+		[lean_at(lean, top, top) + Vector3(0, top + float(top_tuft[0]), 0), float(top_tuft[1])]
 	)
 	var crown_center := Vector3.ZERO
 	var weight := 0.0
@@ -763,21 +776,21 @@ static func _build_pine(
 			if out.length() < 0.1:
 				out = Vector3(cos(k), 0.0, sin(k))
 			var size := lerpf(cards[1], cards[2], rng.randf())
-			_add_card(
+			add_card(
 				leaves, pos, face, out.normalized(), size, crown_center, 0.5, ao_of, rng.randf()
 			)
 		placed += n_cards
-	var bounds := _bounds(leaves.vertices)
+	var bounds := bounds_of(leaves.vertices)
 	return {
 		"crown_center": crown_center,
-		"trunk_top": _lean(lean, top, top) + Vector3(0, top, 0),
+		"trunk_top": lean_at(lean, top, top) + Vector3(0, top, 0),
 		"trunk_radius": float(trunk[1]),
 		"crown_min": bounds[0],
 		"crown_max": bounds[1],
 	}
 
 
-static func _bounds(points: PackedVector3Array) -> Array[Vector3]:
+static func bounds_of(points: PackedVector3Array) -> Array[Vector3]:
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
 	for p in points:

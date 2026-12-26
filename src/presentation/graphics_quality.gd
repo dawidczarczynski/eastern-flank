@@ -138,6 +138,8 @@ static func _ultra_features() -> Dictionary:
 	return {
 		# Light, clouds, air and grade come from a BattleMood instead of the shipped look.
 		"mood": true,
+		# The ground, streets and plants of data/visuals/scene_look.tres (TASK-317c, SceneLook).
+		"scene_look": true,
 		# The river paint of the far ground (terrain.gdshader water_footprint_cap_m): without it the
 		# land beyond ~2 km is painted as water. HIGH still is.
 		"water_footprint_cap": 0.4,

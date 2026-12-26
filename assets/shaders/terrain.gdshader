@@ -13,6 +13,8 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
+#include "res://assets/shaders/worn_paths.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/terrain_material.gdshaderinc"
@@ -311,6 +313,14 @@ void fragment() {
 	float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
 	albedo = mix(vec3(lum), albedo, vertex_tint.y) * vertex_tint.x;
 	albedo *= mix(1.0, 1.0 - bed_darkening, smoothstep(0.0, bed_depth, water_level - world_pos.y));
+
+	// The trodden paths of the towns, on soft ground (TASK-317c, ULTRA).
+	if (worn_on && foot_m < 4.0 && town_is_soft(xz)) {
+		float worn = worn_share(xz * metres_per_unit, foot_m);
+		albedo = mix(albedo, worn_color * (0.6 + 0.8 * dot(albedo, vec3(1.0))), worn);
+	}
+	// ULTRA's ground colours (TASK-317c); off (as it is) on HIGH.
+	albedo = scene_ground(albedo, xz, foot_m);
 
 	float water_cover = 0.0;
 	vec3 water_sky = vec3(0.0);

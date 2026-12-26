@@ -19,6 +19,12 @@ const int PLACE_PART_TALL = 5;
 const int PLACE_PART_ALONG = 6;
 const int PLACE_PART_ACROSS = 7;
 // TownHerbs
+const uint LAWN_POINT_SALT = 32517u; // 0x7F05
+const uint LAWN_VALUE_SALT = 32518u; // 0x7F06
+const uint LAWN_BARE_SALT = 32519u; // 0x7F07
+const float LAWN_JITTER = 0.95;
+const float LAWN_BARE_M = 3.0;
+const float LAWN_BARE_KEEP = 0.45;
 const uint HERB_POINT_SALT = 32513u; // 0x7F01
 const uint HERB_VALUE_SALT = 32514u; // 0x7F02
 const uint HERB_PATCH_SALT = 32515u; // 0x7F03
@@ -99,6 +105,33 @@ bool place_item(
 		yaw = at.z;
 		custom.r = at.w;
 	}
+	return true;
+}
+
+// TownLawn.cell_tuft: `rough` 0 lawn, 1 rough grass; `tall` metres.
+bool lawn_at(ivec2 cell, vec2 p, out float rough, out float tall, out float yaw, out float tint) {
+	rough = 0.0;
+	tall = 0.0;
+	yaw = 0.0;
+	tint = 1.0;
+	ivec2 c = town_cell(p);
+	int ground = town_class(c);
+	if ((ground != 5 && ground != 6) || town_keep(c) >= TOWN_KEEP_PLANTS) {
+		return false;
+	}
+	uint h = veg_cell_hash(place_seed, cell, LAWN_VALUE_SALT);
+	float bare = veg_value_noise(place_seed, p, LAWN_BARE_M / metres_per_unit, LAWN_BARE_SALT);
+	if (veg_unit(h, 0) >= lawn_chance * mix(LAWN_BARE_KEEP, 1.0, bare)) {
+		return false;
+	}
+	if (worn_inside(p * metres_per_unit) > 0.0) {
+		return false;
+	}
+	rough = ground == 6 ? 1.0 : 0.0;
+	vec2 limits = ground == 6 ? lawn_heights.zw : lawn_heights.xy;
+	tall = mix(limits.x, limits.y, veg_unit(h, 1));
+	yaw = veg_unit(h, 2) * PLACE_TAU;
+	tint = mix(0.8, 1.2, veg_unit(h, 3));
 	return true;
 }
 

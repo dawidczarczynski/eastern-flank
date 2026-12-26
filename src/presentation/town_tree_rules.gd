@@ -32,6 +32,7 @@ const FIELDS: Array = [
 	[&"town_tree_height", "vec2", 6],
 	[&"town_tree_shares", "vec4", 6],
 	[&"town_species_m", "float", 5],
+	[&"town_tree_hard", "float"],
 ]
 
 var green: TownGreenMap
@@ -95,10 +96,29 @@ func _habitat_at(p: Vector2, h: int) -> int:
 		var wave := green.rules.clump_wave_m / green.ground.metres_per_unit
 		if VegetationHash.value_noise(_seed, p.x, p.y, wave, CLUMP_SALT) < CLUMP_FROM:
 			return 0
-	if ground == 0:
-		if _open.masks.texel_byte(p.x, p.y) == AreaTreeRules.KEEP_OFF or _open.is_forest(p):
-			return 0
-	return habitat
+	return 0 if _between_hard(p) or (ground == 0 and _taken(p)) else habitat
+
+
+## Whether the open country keeps `p` (off the town's ground classes): a mask or the forest.
+func _taken(p: Vector2) -> bool:
+	return _open.masks.texel_byte(p.x, p.y) == AreaTreeRules.KEEP_OFF or _open.is_forest(p)
+
+
+## Whether hard ground lies within TownGreenRules.tree_hard_m of `p` on two opposite sides.
+func _between_hard(p: Vector2) -> bool:
+	var reach := green.rules.tree_hard_m / green.ground.metres_per_unit
+	if reach <= 0.0:
+		return false
+	for way: Vector2 in [Vector2(1, 0), Vector2(0, 1), Vector2(0.7, 0.7), Vector2(0.7, -0.7)]:
+		if _hard(p + way * reach) and _hard(p - way * reach):
+			return true
+	return false
+
+
+func _hard(p: Vector2) -> bool:
+	var at := green.cell_of(p)
+	var ground := green.ground_class(at) if at >= 0 else 0
+	return ground >= TownGreenMap.HARD_FIRST and ground <= TownGreenMap.HARD_LAST
 
 
 ## The tree of a cell as AreaTreeRules.cell_tree gives it (kind OPEN, with "habitat"); {} without.
@@ -162,6 +182,7 @@ func values() -> Dictionary:
 		&"town_tree_height": rules.tree_height_by_habitat,
 		&"town_tree_shares": rules.tree_shares_by_habitat,
 		&"town_species_m": heights,
+		&"town_tree_hard": rules.tree_hard_m / green.ground.metres_per_unit,
 	}
 
 

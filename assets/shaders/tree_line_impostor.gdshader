@@ -115,6 +115,7 @@ void fragment() {
 		NORMAL = normal;
 		ROUGHNESS = 0.85;
 		BACKLIGHT = backlight;
+		SPECULAR = scene_leaf_specular;
 		// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
 		vec3 far_receiver = world + vec3(0.0, far_shadow_canopy_rise, 0.0);
 		float far_amount = far_shadow_amount(far_receiver, -VERTEX.z);

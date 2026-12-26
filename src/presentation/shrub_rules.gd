@@ -195,6 +195,8 @@ var spacing := 1.0
 var masks: VegetationMasks
 ## The chance of a cell to hold ground cover on the forest (x) and on open land (y).
 var cover_chance := Vector2.ZERO
+## HABITAT_CHANCE, on ULTRA with a denser forest edge (LookPreset vegetation `shrub_edge_k`).
+var habitat_chance := PackedFloat32Array(HABITAT_CHANCE)
 ## The town green (TASK-274c; null: none): on its ground `town_shrub` decides, not the habitats.
 var green: TownGreenMap
 
@@ -230,6 +232,7 @@ func _init(
 	_strip = MapScale.to_units(PARCEL_STRIP_M)
 	_near_chunk = near_chunk
 	cover_chance = cover_chance_of(spacing)
+	habitat_chance[Habitat.FOREST_EDGE] *= float(values.get("shrub_edge_k", 1.0))
 	if parcels != null:
 		_parcel_bytes = parcels.image.get_data()
 		_parcel_size = parcels.size_px()
@@ -369,7 +372,7 @@ static func _open_habitat(code: int, field_edge: bool) -> Habitat:
 
 ## The chance of a cell at `p` in `habitat` (the noise-driven ones vary over the map).
 func chance(habitat: Habitat, p: Vector2) -> float:
-	var base: float = HABITAT_CHANCE[habitat]
+	var base := habitat_chance[habitat]
 	if habitat == Habitat.HEATH or habitat == Habitat.MEADOW:
 		var n := VegetationHash.value_noise(_seed, p.x, p.y, _noise_wavelength, NOISE_SALT)
 		if habitat == Habitat.HEATH:
@@ -484,13 +487,15 @@ func town_shrub(p: Vector2, roll: float) -> int:
 func _town_grows(at: int, p: Vector2, roll: float) -> bool:
 	var found := green.habitat(at)
 	var garden := found == TownGreenRules.Habitat.GARDEN
-	var lawn := green.ground_class(at) == TownGroundRules.Ground.LAWN
-	if found == 0 or (lawn and not garden):
+	var lawn := green.ground_class(at) == TownGroundRules.Ground.LAWN and not garden
+	if found == 0 or (lawn and green.rules.lawn_scrub <= 0.0):
 		return false
 	if garden and green.house(at) < TownGreenMap.BY_HOUSE:
 		return false
 	var wild := found in [TownGreenRules.Habitat.WASTE, TownGreenRules.Habitat.ROUGH]
-	var density := _clump_density(p) if wild else 1.0
+	var density := _clump_density(p) if wild or lawn else 1.0
+	if lawn:
+		density *= green.rules.lawn_scrub
 	var least := TownGreenRules.Keep.TREES if garden else TownGreenRules.Keep.PLANTS
 	return (
 		roll < green.rules.scrub_chance(found, spacing * MapScale.metres_per_unit) * density
@@ -518,6 +523,7 @@ func town_values() -> Dictionary:
 	for k in TownGreenRules.Habitat.size():
 		chances.append(green.rules.scrub_chance(k, spacing * MapScale.metres_per_unit))
 	out[&"town_scrub_chance"] = chances
+	out[&"town_lawn_scrub"] = green.rules.lawn_scrub
 	out[&"town_scrub_kinds"] = green.rules.scrub_kinds_by_habitat
 	var tall := green.rules.thuja_height_m
 	out[&"town_thuja_height"] = Vector2(MapScale.to_units(tall.x), MapScale.to_units(tall.y))
@@ -571,8 +577,7 @@ func bind(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"min_ground", ScatterPlanner.MIN_TREE_GROUND)
 	material.set_shader_parameter(&"metres_per_unit", MapScale.metres_per_unit)
 	material.set_shader_parameter(&"cover_chance", cover_chance)
-	var chances := PackedFloat32Array(HABITAT_CHANCE)
-	material.set_shader_parameter(&"habitat_chance", chances)
+	material.set_shader_parameter(&"habitat_chance", habitat_chance)
 	var shares := PackedVector4Array()
 	for s in KIND_SHARES:
 		shares.append(s)
@@ -584,8 +589,9 @@ func bind(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"kind_heights", heights)
 	material.set_shader_parameter(&"kind_width_share", PackedFloat32Array(KIND_WIDTH_SHARE))
 	var colors := PackedVector3Array()
+	var value := float(LookPreset.vegetation()["shrub_value"])
 	for c in KIND_COLORS:
-		var linear := c.srgb_to_linear()
+		var linear := c.srgb_to_linear() * value
 		colors.append(Vector3(linear.r, linear.g, linear.b))
 	material.set_shader_parameter(&"kind_colors", colors)
 	var has_parcels := _parcels != null

@@ -13,6 +13,7 @@
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 #include "res://assets/shaders/wind.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
 
 uniform sampler2D card : source_color, filter_linear_mipmap, repeat_disable;
 uniform int mode = 0;
@@ -65,7 +66,7 @@ vec3 grass_ground_colour(vec2 p, float dry, float d_m) {
 		base = mix(base, satellite_hue(base, layer), satellite_near_tint * coverage);
 	}
 	float ramp = smoothstep(grass_tone_ramp_m.x, grass_tone_ramp_m.y, d_m);
-	return mix(base, base * grass_tone_colour, grass_tone_mix * ramp);
+	return scene_ground(mix(base, base * grass_tone_colour, grass_tone_mix * ramp), p, 1.0);
 }
 
 // The linear colour of a clump: the ground (grass towards dry by the dry share, per-clump tint,
@@ -85,7 +86,7 @@ vec3 grass_colour(vec2 p, int kind, float tint, float dry, bool wet) {
 	if (kind == GRASS_REED) {
 		target = mix(target, reed_dry, dry);
 	}
-	return mix(base, target, kind_mix[kind]);
+	return scene_ground(mix(base, target, kind_mix[kind]), p, 1.0);
 }
 
 void fragment() {

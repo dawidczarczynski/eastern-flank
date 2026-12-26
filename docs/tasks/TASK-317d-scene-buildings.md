@@ -1,6 +1,6 @@
 # TASK-317d: Model scene (3/6) – buildings
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation + data
 - **Depends on**: TASK-317c
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering"

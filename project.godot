@@ -31,6 +31,29 @@ window/size/viewport_height=900
 
 locale/translations=PackedStringArray("res://assets/i18n/strings.en.translation", "res://assets/i18n/strings.pl.translation")
 
+[shader_globals]
+
+scene_ground_tone={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+scene_ground_green={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+scene_ground_earth={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 144.34)
+}
+scene_street={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 0)
+}
+scene_leaf_specular={
+"type": "float",
+"value": 0.5
+}
+
 [rendering]
 
 rendering_device/driver.windows="d3d12"

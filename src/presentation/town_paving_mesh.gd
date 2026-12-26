@@ -28,6 +28,9 @@ const CUT_CELL_M := 16.0
 ## Longest side of a triangle of `cut`.
 const TRIANGLE_M := 9.0
 
+## Metres a way without a kerb takes to run out at an open end: longer on ULTRA (SceneGround).
+static var end_fade_m := EDGE_M
+
 
 ## What the sections of one strip share.
 class Strip:
@@ -265,7 +268,10 @@ static func _append_strip(
 
 
 static func _cap_m(strip: Strip, i: int) -> float:
-	return strip.verge if strip.look.ext[i] & TownPavingLook.CLEAN == 0 else EDGE_M
+	var ext := strip.look.ext[i]
+	if ext & TownPavingLook.CLEAN == 0:
+		return strip.verge
+	return EDGE_M if ext & TownPavingLook.KERB != 0 else end_fade_m
 
 
 ## Appends the quad a0 a1 / b0 b1 as two triangles, clockwise seen from above.

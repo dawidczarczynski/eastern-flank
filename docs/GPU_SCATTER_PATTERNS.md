@@ -226,3 +226,22 @@ shader; justify any CPU plan above ~20 ms in the task file (CLAUDE.md performanc
   import cache) before believing a compile result.
 - **GLSL reserves words that Godot's shading language does not** (`patch`, ...): an include that is
   shared with a compute pass needs GLSL-safe identifiers.
+- **An item that must match its stand-in needs the same tone rules, not a second shadow (TASK-317c).**
+  Impostors of the dark ULTRA trees came out 2.5x brighter than the full trees at the hand-over
+  because a floor meant for specks (`speck_min_luma`) lifted every dark leaf. Compare the linear
+  luminance of both sides of the hand-over before touching light or shadow terms.
+- **Segments near a point, from the GPU (TASK-317c, `WornPaths`)**: a cell grid texture (first
+  entry * 64 + count) and a list texture let the terrain, a compute pass and GDScript ask the same
+  question ("how far inside a path is this point") with one fetch where there is none.
+  Count what a full cell drops (`dropped`): at 7 a cell the paths ended at the cells' borders, unseen
+  by any test.
+- **Crossed cards show their cross from above (TASK-317c).** A lawn seen at 30 degrees and more was
+  strewn with pale stars. Short grass is single blades (a triangle each, `TownPlaceMeshes._blades`)
+  in the ground's own colour that sink into it for steep views.
+- **Leaves mirror the sky even with `specular_disabled`** (it only drops the lights' highlights): dark
+  shaded crowns turned blue-grey. `SPECULAR` of the leaves is the global `scene_leaf_specular`; full
+  trees, impostors and the canopy shell must read the same one.
+- **An untaken uniform branch is not free in a heavy vertex shader (TASK-317c).** The ULTRA ground
+  colours behind `if (scene_ground_tone.w > 0.5)` cost HIGH 0.3 ms in a crop field (12.84 against
+  12.55 ms, two runs each), and nothing measurable in the terrain and grass shaders. Compile a
+  variant with a define for the other level (`SceneGround.shader_of`).

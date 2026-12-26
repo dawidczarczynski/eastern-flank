@@ -84,7 +84,7 @@ func setup(near: CropPlantField, quality: Dictionary) -> bool:
 ## rules) on crop_far.gdshader with the band's values of `far_rules`.
 static func make_material(near_material: ShaderMaterial, far_rules: CropFarRules) -> ShaderMaterial:
 	var m := near_material.duplicate() as ShaderMaterial
-	m.shader = SHADER
+	m.shader = SceneGround.shader_of(SHADER)
 	m.set_shader_parameter(&"crop_far_cell", far_rules.cell_units)
 	m.set_shader_parameter(&"crop_far", far_rules.uniform())
 	m.set_shader_parameter(&"crop_far_card", far_rules.card_uniform())

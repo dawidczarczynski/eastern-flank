@@ -4,9 +4,9 @@
 // The places and small plants of the towns (TASK-274c; TownPlacesField, CompactedScatterLayer).
 // Without herb_pass one thread per slot of TownPlaces' pieces (window: x slot, y piece): graves,
 // clipped hedges, sheds, props, flowers. With it one thread per metre round the camera: goldenrod
-// and weeds. The rules are town_places.gdshaderinc (GDScript: TownPlaces.item, TownHerbs.cell_herb).
+// and weeds; with lawn_pass one per 0.35 m: short grass (ULTRA). The rules are town_places.gdshaderinc (GDScript: TownPlaces.item, TownHerbs.cell_herb).
 // Godot imports a .glsl again only when its own text changes: touch this header after a change of an
-// include (last: gardens near houses).
+// include (last: lawns off the streets).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 #include "res://assets/shaders/building_mask.gdshaderinc"
@@ -20,6 +20,7 @@ const int LIST_SHED = 4;
 const int LIST_PROP = 5;
 const int LIST_FLOWER = 6;
 const int LIST_HERB = 7;
+const int LIST_LAWN = 8;
 // The tallest item (a shed, a climbing frame), metres.
 const float TALLEST_M = 3.5;
 // The last share of a range over which small plants sink away.
@@ -46,6 +47,12 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer TownPlacesBlock {
 	float herb_patch;
 	float herb_goldenrod;
 	vec4 herb_heights;
+	bool lawn_pass;
+	float lawn_range;
+	float lawn_chance;
+	vec4 lawn_heights;
+	bool worn_on;
+	vec2 worn_corner_m;
 	vec2 height_origin;
 	float height_step;
 	ivec2 height_cells;
@@ -76,6 +83,8 @@ layout(set = 0, binding = 10) uniform sampler2D town_zones;
 layout(set = 0, binding = 11) uniform sampler2D town_places;
 layout(set = 0, binding = 12) uniform sampler2D town_keep_map;
 layout(set = 0, binding = 13) uniform sampler2D town_houses;
+layout(set = 0, binding = 14) uniform sampler2D worn_cells;
+layout(set = 0, binding = 15) uniform sampler2D worn_list;
 
 // Godot resolves no nested include in a .glsl.
 #include "res://assets/shaders/forest_hash.gdshaderinc"
@@ -89,6 +98,28 @@ vec4 scatter_line_vertex(int n) {
 }
 
 #include "res://assets/shaders/scatter_polyline.gdshaderinc"
+// WornPaths.inside (worn_paths.gdshaderinc without the noise of the edge).
+float worn_inside(vec2 m) {
+	float inside = -1e6;
+	if (!worn_on) {
+		return inside;
+	}
+	ivec2 cell = ivec2(floor((m - worn_corner_m) / 16.0));
+	if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, textureSize(worn_cells, 0)))) {
+		return inside;
+	}
+	int code = int(texelFetch(worn_cells, cell, 0).r + 0.5);
+	for (int k = 0; k < code % 64; k++) {
+		int at = (code / 64 + k) * 2;
+		vec4 e = texelFetch(worn_list, ivec2(at & 2047, at >> 11), 0);
+		float half_m = texelFetch(worn_list, ivec2((at + 1) & 2047, (at + 1) >> 11), 0).r;
+		vec2 d = e.zw - e.xy;
+		vec2 q = m - e.xy;
+		inside = max(inside, half_m - length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0)));
+	}
+	return inside;
+}
+
 #include "res://assets/shaders/town_places.gdshaderinc"
 
 // tree_lines.gdshaderinc tree_line_lattice: the drawn lattice under p.
@@ -147,12 +178,35 @@ void herb(ivec2 cell, vec3 cam) {
 	put(LIST_HERB, p, cell, yaw, vec3(tall * 1.1, tall, tall * 1.1), 0.0, tall, vec4(float(kind), tint, 0.0, yaw));
 }
 
+void lawn(ivec2 cell, vec3 cam) {
+	vec2 p = veg_point(veg_cell_hash(place_seed, cell, LAWN_POINT_SALT), cell, scatter_camera.w, LAWN_JITTER);
+	float d = distance(p, cam.xz);
+	if (d >= lawn_range) {
+		return;
+	}
+	float rough;
+	float tall;
+	float yaw;
+	float tint;
+	if (!lawn_at(cell, p, rough, tall, yaw, tint)) {
+		return;
+	}
+	float gone = smoothstep(lawn_range * 0.4, lawn_range, d);
+	float wide = 0.34 + tall;
+	tall *= 1.0 - 0.8 * gone;
+	put(LIST_LAWN, p, cell, yaw, vec3(wide, tall, wide), -0.01, tall, vec4(rough, tint, gone, yaw));
+}
+
 void main() {
 	ivec2 cell;
 	if (!scatter_cell(cell)) {
 		return;
 	}
 	vec3 cam = scatter_camera.xyz;
+	if (lawn_pass) {
+		lawn(cell, cam);
+		return;
+	}
 	if (herb_pass) {
 		herb(cell, cam);
 		return;

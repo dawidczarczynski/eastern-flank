@@ -35,8 +35,9 @@ const DEFAULT_RANGE_M := 600.0
 const SHADER_CELLS := "res://assets/shaders/shrub_cells.glsl"
 const SHADER_COMPACTED := preload("res://assets/shaders/shrub_compacted.gdshader")
 const SHADER_IMPOSTOR_COMPACTED := preload("res://assets/shaders/shrub_impostor_compacted.gdshader")
-## The most shrubs a cell of the impostor range holds on average, for the compacted impostor list's
-## capacity: the densest areal habitat (riparian carr, HABITAT_CHANCE 0.3) on every cell.
+## The share of the cells of the impostor range the compacted impostor list has slots for: that of
+## the densest habitat that covers whole areas (riparian carr, HABITAT_CHANCE 0.3). Hedges (0.78)
+## and ULTRA's forest edge (0.14 x `shrub_edge_k`) are denser, but only narrow strips of the disk.
 const IMPOSTOR_SHARE := 0.3
 ## The fields of the compute pass's own block (shrub_cells.glsl binding 3): the uniforms of
 ## shrub_rules.gdshaderinc / near_height.gdshaderinc by name, then the near layer's.
@@ -91,6 +92,7 @@ const RULES_FIELDS: Array = [
 	[&"town_open_by_zone", "int", 9],
 	[&"town_field_edge", "float"],
 	[&"town_scrub_chance", "float", 6],
+	[&"town_lawn_scrub", "float"],
 	[&"town_scrub_kinds", "vec3", 6],
 	[&"town_thuja_height", "vec2"],
 ]

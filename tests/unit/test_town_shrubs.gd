@@ -127,7 +127,9 @@ func test_a_scrub_polygon_in_the_open_adds_shrubs_and_moves_none() -> void:
 func test_the_shader_reads_as_the_reference() -> void:
 	var text := FileAccess.get_file_as_string("res://assets/shaders/shrub_rules.gdshaderinc")
 	for line in [
-		"found == TOWN_NONE || (cell_class == TOWN_SOFT_FIRST && found != TOWN_GARDEN)",
+		"bool lawn = cell_class == TOWN_SOFT_FIRST && found != TOWN_GARDEN;",
+		"found == TOWN_NONE || (lawn && town_lawn_scrub <= 0.0)",
+		"density = shrub_clump_density(p) * town_lawn_scrub;",
 		"found == TOWN_WASTE || found == TOWN_ROUGH ? shrub_clump_density(p) : 1.0",
 		"roll >= town_scrub_chance[found] * density",
 		"keep >= (found == TOWN_GARDEN ? TOWN_KEEP_TREES : TOWN_KEEP_PLANTS)",

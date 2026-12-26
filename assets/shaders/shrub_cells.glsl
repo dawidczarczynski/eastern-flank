@@ -69,6 +69,7 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer ShrubRules {
 	int town_open_by_zone[9];
 	float town_field_edge;
 	float town_scrub_chance[6];
+	float town_lawn_scrub;
 	vec3 town_scrub_kinds[6];
 	vec2 town_thuja_height;
 };

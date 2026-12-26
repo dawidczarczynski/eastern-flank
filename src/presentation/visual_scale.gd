@@ -76,6 +76,11 @@ static func grass_scale() -> float:
 	return _value("grass_scale")
 
 
+## Drops the cached tree heights (SceneTrees.use).
+static func reset_tree_heights() -> void:
+	_tree_heights.clear()
+
+
 ## Size multiplier of one planned tree of `species` / `variant` (TreeField.tree_transform): its
 ## model height becomes the species' real height (tree_scale() for a species without one).
 static func tree_size(species: StringName, variant: int) -> float:

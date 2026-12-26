@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 
-// The scattered trees of the real-scale countryside (TASK-275k; AreaTreeField): the open-land
+// The scattered trees of the real-scale countryside and the towns (TASK-275k; AreaTreeField): the open-land
 // trees, the planned trees of the forest and the young trees along its outline, a pure function of
 // their grid cell (area_trees.gdshaderinc, the twin of AreaTreeRules). Two passes of one shader:
 // - the full trees: a source of the forest's full-tree layer (CompactedScatterLayer.add_source,
@@ -80,6 +80,7 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer AreaTreeBlock {
 	vec2 town_tree_height[6];
 	vec4 town_tree_shares[6];
 	float town_species_m[5];
+	float town_tree_hard;
 };
 
 layout(set = 0, binding = 4) uniform sampler2D habitat;

@@ -18,6 +18,9 @@
 #include "res://assets/shaders/vegetation_ring.gdshaderinc"
 #include "res://assets/shaders/wind.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#ifdef SCENE_LOOK
+#include "res://assets/shaders/scene_ground.gdshaderinc"
+#endif
 #include "res://assets/shaders/parcel_variation.gdshaderinc"
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 
@@ -156,6 +159,14 @@ bool crop_card(
 	c.head = pv_apply_shift(head, shift, crop_saturation) * vary;
 	c.stem = pv_apply_shift(stem, shift, crop_saturation) * vary;
 	c.ground_blend = vec4(blend > 0.0 ? crop_ground_colour(kind, pid, position) : vec3(0.0), blend);
+#ifdef SCENE_LOOK
+	// ULTRA's ground colours (TASK-317c), compiled in only there (SceneGround.shader_of): behind a
+	// uniform branch this code cost HIGH 0.3 ms in a crop field.
+	float soft = scene_soft(c.world.xz, 1.0);
+	c.head = scene_ground_colour(c.head, soft);
+	c.stem = scene_ground_colour(c.stem, soft);
+	c.ground_blend.rgb = scene_ground_colour(c.ground_blend.rgb, soft);
+#endif
 	return true;
 }
 

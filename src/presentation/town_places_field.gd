@@ -7,15 +7,16 @@ extends Node3D
 ## (TownHerbs). One list per model; the merged prop model picks its part by INSTANCE_CUSTOM.r.
 ## Without a RenderingDevice nothing is drawn.
 
-enum List { STONE, CROSS, STONE_LITE, HEDGE, SHED, PROP, FLOWER, HERB }
+enum List { STONE, CROSS, STONE_LITE, HEDGE, SHED, PROP, FLOWER, HERB, LAWN }
 
 const SHADER_CELLS := "res://assets/shaders/town_places_cells.glsl"
 const SHADER_PROP := preload("res://assets/shaders/town_prop.gdshader")
 const SHADER_HERB := preload("res://assets/shaders/town_herb.gdshader")
+const SHADER_LAWN := preload("res://assets/shaders/town_lawn.gdshader")
 const NODE := "TownPlaces"
 const LAYER := &"town_places"
 const NAMES: Array[String] = [
-	"stone", "cross", "stone_lite", "hedge", "shed", "prop", "flower", "herb"
+	"stone", "cross", "stone_lite", "hedge", "shed", "prop", "flower", "herb", "lawn"
 ]
 const OWN_FIELDS: Array = [
 	[&"place_seed", "uint"],
@@ -37,6 +38,12 @@ const OWN_FIELDS: Array = [
 	[&"herb_patch", "float"],
 	[&"herb_goldenrod", "float"],
 	[&"herb_heights", "vec4"],
+	[&"lawn_pass", "bool"],
+	[&"lawn_range", "float"],
+	[&"lawn_chance", "float"],
+	[&"lawn_heights", "vec4"],
+	[&"worn_on", "bool"],
+	[&"worn_corner_m", "vec2"],
 	[&"height_origin", "vec2"],
 	[&"height_step", "float"],
 	[&"height_cells", "ivec2"],
@@ -57,8 +64,11 @@ static var _block: Std430Block
 
 var damage: DamageField
 var places: TownPlaces
+## The trodden paths the lawn keeps off (MapView, at the end of the build; null: none).
+var worn: WornPaths
 var _layer: CompactedScatterLayer
 var _source := -1
+var _lawn := -1
 var _forest: ForestField
 var _values := {}
 var _heights: Texture2D
@@ -92,7 +102,8 @@ func setup(made: TownPlaces, forest: ForestField) -> void:
 		return
 	var rules := made.rules
 	var herbs := TownHerbs.wanted(rules)
-	if made.piece_count() == 0 and not herbs:
+	var lawn := TownLawn.wanted(rules)
+	if made.piece_count() == 0 and not herbs and not lawn:
 		return
 	places = made
 	_forest = forest
@@ -115,13 +126,14 @@ func setup(made: TownPlaces, forest: ForestField) -> void:
 		card.shader = SHADER_HERB
 		card.set_shader_parameter(&"card", TownHerbTexture.texture())
 	var models: Array = []
-	for list in List.size() if card != null else List.FLOWER as int:
+	var count := List.LAWN if card != null else List.FLOWER
+	for list in List.size() if lawn else count as int:
 		(
 			models
 			. append(
 				{
 					"mesh": TownPlaceMeshes.mesh_of(list, rules),
-					"material": prop if list < List.FLOWER else card,
+					"material": _material_of(list, prop, card),
 					"capacity": caps[list],
 					"name": NAMES[list],
 				}
@@ -133,7 +145,22 @@ func setup(made: TownPlaces, forest: ForestField) -> void:
 			_layer.nodes()[list].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if herbs:
 		_source = _layer.add_source(SHADER_CELLS, block_layout().size, _textures)
+	if lawn:
+		_lawn = _layer.add_source(SHADER_CELLS, block_layout().size, _textures)
 	_layer.add_warm_up(self)
+
+
+func _material_of(list: int, prop: Material, card: Material) -> Material:
+	if list < List.FLOWER:
+		return prop
+	if list < List.LAWN:
+		return card
+	var material := ShaderMaterial.new()
+	material.shader = SHADER_LAWN
+	var look := TownLookSettings.shipped()
+	material.set_shader_parameter(&"lawn_color", look.colours[TownGroundRules.Ground.LAWN])
+	material.set_shader_parameter(&"rough_color", look.colours[TownGroundRules.Ground.ROUGH_GRASS])
+	return material
 
 
 ## The size of each list: the most slots within its range, the most weeds a disk may hold.
@@ -156,6 +183,9 @@ static func capacities(made: TownPlaces) -> PackedInt32Array:
 			densest = maxf(densest, chance)
 		var cells := CompactedScatterLayer.disk_cells(rules.herb_range_m, TownHerbs.CELL_M)
 		out[List.HERB] = CompactedScatterLayer.list_capacity(cells, densest * HERB_FULL)
+	if TownLawn.wanted(rules):
+		var tufts := CompactedScatterLayer.disk_cells(rules.lawn_range_m, TownLawn.CELL_M)
+		out[List.LAWN] = CompactedScatterLayer.list_capacity(tufts, TownLawn.chance(rules))
 	return out
 
 
@@ -189,6 +219,15 @@ func _fill_values(rules: TownGreenRules) -> void:
 					rules.herb_weed_m.x,
 					rules.herb_weed_m.y
 				),
+				&"lawn_range": MapScale.to_units(rules.lawn_range_m),
+				&"lawn_chance": TownLawn.chance(rules),
+				&"lawn_heights":
+				Vector4(
+					rules.lawn_height_m.x,
+					rules.lawn_height_m.y,
+					rules.lawn_rough_m.x,
+					rules.lawn_rough_m.y
+				),
 				&"water_surface": TerrainSurface.WATER_SURFACE,
 				&"min_ground": TownPlaces.MIN_GROUND,
 			}
@@ -202,9 +241,13 @@ func use_near_heights(cache: NearHeightCache) -> void:
 		cache.bind(_near)
 
 
-func block(herbs := false) -> PackedByteArray:
+func block(herbs := false, lawn := false) -> PackedByteArray:
+	var paths := worn != null and not worn.is_empty()
 	var now := {
 		&"herb_pass": herbs,
+		&"lawn_pass": lawn,
+		&"worn_on": paths,
+		&"worn_corner_m": worn.corner if paths else Vector2.ZERO,
 		&"use_near": _use_near,
 		&"near_origin": _near.get_shader_parameter(&"near_origin") if _use_near else Vector2.ZERO,
 		&"near_step": float(_near.get_shader_parameter(&"near_step")) if _use_near else 1.0,
@@ -244,6 +287,12 @@ func update(camera: Vector3, planes: PackedVector4Array, toward_sun: Vector3) ->
 			centre, MapScale.to_units(places.rules.herb_range_m), step
 		)
 		sources.append([_source, window, step, block(true)])
+	if _lawn >= 0:
+		var fine := MapScale.to_units(TownLawn.CELL_M)
+		var around := CompactedScatterLayer.window_around(
+			centre, MapScale.to_units(places.rules.lawn_range_m), fine
+		)
+		sources.append([_lawn, around, fine, block(false, true)])
 	var slots := Rect2i(0, 0, TownPlaces.PIECE_SLOTS, places.piece_count())
 	_layer.dispatch(camera, step, slots, block(), bounds, sources)
 
@@ -257,6 +306,7 @@ func _textures() -> Array:
 	var town := places.green.textures()
 	for name: StringName in TownGreenMap.TEXTURES:
 		out.append(town.get(name))
+	out.append_array(worn.textures() if worn != null else [null, null])
 	return out
 
 
@@ -274,6 +324,8 @@ func clear() -> void:
 		_layer.free_all()
 	_layer = null
 	_source = -1
+	_lawn = -1
+	worn = null
 	places = null
 	_forest = null
 	_values = {}

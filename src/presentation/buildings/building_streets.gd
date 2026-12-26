@@ -51,12 +51,20 @@ func _add(a: Vector2, b: Vector2) -> void:
 ## Unit vector from `p` (metres) to the nearest road point within REACH_M; ZERO when there is none
 ## (or the road runs through `p`).
 func direction(p: Vector2) -> Vector2:
-	if _a.is_empty():
+	var to := nearest(p) - p
+	if to.length_squared() < 1e-4:
 		return Vector2.ZERO
+	return to.normalized()
+
+
+## The nearest road point to `p` (metres) within REACH_M; `p` itself when there is none.
+func nearest(p: Vector2) -> Vector2:
+	if _a.is_empty():
+		return p
 	var lo := Vector2i(((p - Vector2(REACH_M, REACH_M)) / CELL_M).floor())
 	var hi := Vector2i(((p + Vector2(REACH_M, REACH_M)) / CELL_M).floor())
 	var best := REACH_M * REACH_M
-	var nearest := p
+	var found := p
 	for cx in range(lo.x, hi.x + 1):
 		for cz in range(lo.y, hi.y + 1):
 			var list: Variant = _cells.get(Vector2i(cx, cz))
@@ -70,8 +78,5 @@ func direction(p: Vector2) -> Vector2:
 				var d := q.distance_squared_to(p)
 				if d < best:
 					best = d
-					nearest = q
-	var to := nearest - p
-	if to.length_squared() < 1e-4:
-		return Vector2.ZERO
-	return to.normalized()
+					found = q
+	return found

@@ -347,6 +347,19 @@ void town_lookup(vec2 xz, float foot_m, out ivec2 cls, out float share) {
 	share = 0.5 + 0.5 * clamp((first - second) * TOWN_CELL_M / width, 0.0, 1.0);
 }
 
+// Whether the cell at `xz` is not paved: no class, lawn, rough grass or trodden earth.
+bool town_is_soft(vec2 xz) {
+	if (!town_on) {
+		return true;
+	}
+	ivec2 i = ivec2(floor((xz - town_origin) * metres_per_unit / TOWN_CELL_M));
+	if (any(lessThan(i, ivec2(0))) || any(greaterThanEqual(i, textureSize(town_classes, 0)))) {
+		return true;
+	}
+	int c = int(texelFetch(town_classes, i, 0).r * 255.0 + 0.5);
+	return c == 0 || c > TOWN_HARD_LAST;
+}
+
 // The share of the procedural detail (ground_detail) at `xz`: the nearest cell's class.
 float town_detail(vec2 xz) {
 	ivec2 i = ivec2(floor((xz - town_origin) * metres_per_unit / TOWN_CELL_M));

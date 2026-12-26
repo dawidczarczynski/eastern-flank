@@ -6,6 +6,8 @@ extends RefCounted
 ## ground, so a slope opens no gap. Vertex colour rgb linear, a the role (ROLE_* / 4, what
 ## town_prop.gdshader tints); UV2.x the Prop the vertex belongs to, -1 any.
 
+## Blades of a lawn tuft (ULTRA).
+const BLADES := 16
 const ROLE_PLAIN := 0
 const ROLE_STONE := 1
 const ROLE_SHED := 2
@@ -56,6 +58,8 @@ static func mesh_of(list: int, rules: TownGreenRules) -> ArrayMesh:
 			for prop in PROPS.COUNT:
 				b._tag = prop
 				b._prop(prop, rules)
+		LISTS.LAWN:
+			return _blades()
 		_:
 			return _cross_card()
 	return b._commit()
@@ -68,6 +72,33 @@ func _commit() -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = _normals
 	arrays[Mesh.ARRAY_COLOR] = _colours
 	arrays[Mesh.ARRAY_TEX_UV2] = _tags
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Short grass: BLADES single blades (a triangle each) spread over about 1 x 1 m, each leaning its
+## own way – no cards, whose crossing shows from above. UV.y 1 at the root, 0 at the tip.
+static func _blades() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 317
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	for k in BLADES:
+		# Golden angle: even over the disk, no rows.
+		var far := 0.62 * sqrt((k + 0.5) / BLADES)
+		var root := Vector3(cos(k * 2.39996), 0.0, sin(k * 2.39996)) * far
+		var turn := rng.randf() * TAU
+		var side := Vector3(cos(turn), 0.0, sin(turn)) * lerpf(0.014, 0.024, rng.randf())
+		var lean := rng.randf() * TAU
+		var tip := Vector3(cos(lean), 0.0, sin(lean)) * lerpf(0.03, 0.16, rng.randf())
+		tip.y = lerpf(0.55, 1.0, rng.randf())
+		points.append_array([root - side, root + side, root + tip])
+		uvs.append_array([Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 0)])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh

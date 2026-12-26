@@ -5,6 +5,7 @@
 // tint used where the ground has no baked colour.
 
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
 #include "res://assets/shaders/macro_ground.gdshaderinc"
 
 uniform sampler2D earth_albedo : source_color, filter_linear_mipmap, repeat_enable;
@@ -55,7 +56,7 @@ void fragment() {
 	// The light turns from the flat ground's to the slope's on the way up.
 	vec3 n = normalize(mix(vec3(0.0, 1.0, 0.0), world_normal, 0.25 + 0.75 * smoothstep(0.0, 2.0, up + 0.5 * UV.x / max(UV.y, 0.1))));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = ground * mix(1.0, grain, 0.6) * cloud_shadow_factor(xz);
+	ALBEDO = scene_ground(ground, xz, 10.0) * mix(1.0, grain, 0.6) * cloud_shadow_factor(xz);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

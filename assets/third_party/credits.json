@@ -759,5 +759,83 @@
 			"textures/ground/pavers/height.jpg"
 		],
 		"notes": "TASK-274b sidewalks, cycle and park paths: interlocking concrete pavers. 1k JPG, 1.92 x 1.92 m. Renamed from concrete_pavers_{diff,nor_gl,rough,ao,disp}_1k.jpg."
+	},
+	{
+		"id": "leaf_card_birch",
+		"kind": "textures",
+		"title": "Leaf Set 001",
+		"author": "Lennart Demes (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=LeafSet001",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-26",
+		"files": [
+			"textures/leaf_cards/birch.png"
+		],
+		"notes": "TASK-317c leaf cards of the ULTRA trees: single photographed leaves (1K PNG colour and opacity) set along procedural twigs by tools/make_leaf_cards.py, 512 px, nearly grey."
+	},
+	{
+		"id": "leaf_card_oak",
+		"kind": "textures",
+		"title": "Leaf Set 016",
+		"author": "Lennart Demes (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=LeafSet016",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-26",
+		"files": [
+			"textures/leaf_cards/oak.png"
+		],
+		"notes": "TASK-317c leaf cards of the ULTRA trees: single photographed leaves (1K PNG colour and opacity) set along procedural twigs by tools/make_leaf_cards.py, 512 px, nearly grey."
+	},
+	{
+		"id": "leaf_card_alder",
+		"kind": "textures",
+		"title": "Leaf Set 023",
+		"author": "Lennart Demes (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=LeafSet023",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-26",
+		"files": [
+			"textures/leaf_cards/alder.png"
+		],
+		"notes": "TASK-317c leaf cards of the ULTRA trees: single photographed leaves (1K PNG colour and opacity) set along procedural twigs by tools/make_leaf_cards.py, 512 px, nearly grey."
+	},
+	{
+		"id": "leaf_card_shrub",
+		"kind": "textures",
+		"title": "Leaf Set 024",
+		"author": "Lennart Demes (ambientCG)",
+		"source_url": "https://ambientcg.com/view?id=LeafSet024",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-26",
+		"files": [
+			"textures/leaf_cards/shrub.png"
+		],
+		"notes": "TASK-317c leaf cards of the ULTRA trees: single photographed leaves (1K PNG colour and opacity) set along procedural twigs by tools/make_leaf_cards.py, 512 px, nearly grey."
+	},
+	{
+		"id": "leaf_card_pine",
+		"kind": "textures",
+		"title": "Pine Tree 01",
+		"author": "Rico Cilliers, Rob Tuytel (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/pine_tree_01",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-26",
+		"files": [
+			"textures/leaf_cards/pine.png"
+		],
+		"notes": "TASK-317c needle cards of the ULTRA trees: the twig maps (2k, colour and opacity) of the model set along procedural twigs by tools/make_leaf_cards.py, 512 px, nearly grey. The model itself (millions of triangles) is not used."
+	},
+	{
+		"id": "leaf_card_spruce",
+		"kind": "textures",
+		"title": "Fir Tree 01",
+		"author": "Rico Cilliers, Rob Tuytel (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/fir_tree_01",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-26",
+		"files": [
+			"textures/leaf_cards/spruce.png"
+		],
+		"notes": "TASK-317c needle cards of the ULTRA trees: the twig maps (2k, colour and opacity) of the model set along procedural twigs by tools/make_leaf_cards.py, 512 px, nearly grey. The model itself (millions of triangles) is not used."
 	}
 ]

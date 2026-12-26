@@ -157,5 +157,6 @@ void fragment() {
 	ALBEDO = albedo * cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(impostor_world_normal(UV), 0.0)).xyz);
 	ROUGHNESS = 0.85;
+	SPECULAR = scene_leaf_specular;
 	BACKLIGHT = albedo * backlight_strength;
 }

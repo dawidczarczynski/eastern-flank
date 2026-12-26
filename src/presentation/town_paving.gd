@@ -166,7 +166,7 @@ func _make_base(
 			_parks.append(area)
 			_park_boxes.append(area.bounds())
 	parking = TownParking.new(self)
-	pitches = TownPitches.new(ground, TownGreenRules.shipped())
+	pitches = TownPitches.new(ground, TownGreenRules.active())
 	_count_arms()
 	var cycles := PackedInt32Array()
 	for run in _roads.run_count():

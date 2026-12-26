@@ -23,6 +23,27 @@ vec2 town_tree_point(ivec2 cell) {
 	);
 }
 
+// TownTreeRules._hard
+bool town_tree_hard_at(vec2 p) {
+	int cell_class = town_class(town_cell(p));
+	return cell_class >= 1 && cell_class < TOWN_SOFT_FIRST;
+}
+
+// TownTreeRules._between_hard
+bool town_tree_between_hard(vec2 p) {
+	if (town_tree_hard <= 0.0) {
+		return false;
+	}
+	const vec2 ways[4] = vec2[](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.7, 0.7), vec2(0.7, -0.7));
+	for (int k = 0; k < 4; k++) {
+		vec2 step_to = ways[k] * town_tree_hard;
+		if (town_tree_hard_at(p + step_to) && town_tree_hard_at(p - step_to)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // TownTreeRules._habitat_at
 int town_tree_habitat(vec2 p, uint h) {
 	ivec2 c = town_cell(p);
@@ -39,6 +60,9 @@ int town_tree_habitat(vec2 p, uint h) {
 	}
 	if (town_tree_clumps[found] != 0
 			&& veg_value_noise(town_seed, p, town_clump_wave, TOWN_TREE_CLUMP_SALT) < TOWN_TREE_CLUMP_FROM) {
+		return TOWN_NONE;
+	}
+	if (town_tree_between_hard(p)) {
 		return TOWN_NONE;
 	}
 	if (cell_class == 0 && (area_texel_byte(p) == AREA_KEEP_OFF || area_is_forest(p))) {

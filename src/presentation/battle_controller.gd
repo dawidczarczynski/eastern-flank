@@ -676,7 +676,8 @@ func _setup_graphics_quality() -> void:
 	if quality.get("mood", false):
 		mood = BattleMood.load_named(OS.get_environment(BattleMood.ENV))
 		print("Battle mood: %s" % mood.resource_path.get_file().get_basename())
-	MoodAir.prepare(mood, self)  # before anything reads the look (sun, clouds, grade)
+	var scene: SceneLook = SceneLook.shipped() if quality.get("scene_look", false) else null
+	MoodAir.prepare(mood, self, scene)  # before anything reads the look (sun, clouds, grade)
 	var world_env := $WorldEnvironment as WorldEnvironment
 	# Own copy: the resource is shared and cached, runtime switches must not leak into it.
 	world_env.environment = world_env.environment.duplicate() as Environment

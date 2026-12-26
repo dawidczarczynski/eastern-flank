@@ -62,6 +62,9 @@ const FLAT_NORMAL := Color(0.5, 0.75, 0.93, 1.0)
 const BAKE_VERSION := 1
 ## The baked atlas images are kept here between runs (the bake is ~5 s of the battle loading).
 const CACHE_PATH := "user://impostor_atlas.cache"
+## The same for the trees of ULTRA (TASK-317c); bump the version with their meshes or cards.
+const RICH_CACHE_PATH := "user://impostor_atlas_ultra.cache"
+const RICH_BAKE_VERSION := 4
 
 static var _atlas: ImageTexture
 static var _normal_atlas: ImageTexture
@@ -75,6 +78,14 @@ static var _mean: Dictionary = {}
 ## Species -> per variant [atlas row, quad width per unit of crown width].
 static var _rows: Dictionary = {}
 static var _mesh: ArrayMesh
+
+
+## Drops the baked atlas: the next prime() bakes or loads that of the tree set now in use
+## (SceneTrees.use).
+static func reset() -> void:
+	_atlas = null
+	_normal_atlas = null
+	_atlas_key = ""
 
 
 ## Bakes the atlas for the active look if it is not (main thread; the planners read the caches it
@@ -102,7 +113,7 @@ static func prime() -> void:
 	# Without a renderer the atlas is the flat silhouettes: never mixed up with a cached bake.
 	var cached: Array[Image] = []
 	if _can_render():
-		cached = _read_cache(CACHE_PATH, cache_key, size)
+		cached = _read_cache(_cache_path(), cache_key, size)
 	var atlas: Image
 	var normals: Image
 	if cached.size() == 2:
@@ -117,7 +128,7 @@ static func prime() -> void:
 		atlas = images[0]
 		normals = images[1]
 		if images[2]:
-			_write_cache(CACHE_PATH, cache_key, atlas, normals)
+			_write_cache(_cache_path(), cache_key, atlas, normals)
 	for species in SPECIES:
 		_mean[species] = _mean_color(atlas, SPECIES.find(species) * TreeMeshes.VARIANTS)
 	atlas.generate_mipmaps()
@@ -152,6 +163,10 @@ static func _bake_atlas(row_count: int, size: Vector2i) -> Array:
 	return [atlas, normals, baked]
 
 
+static func _cache_path() -> String:
+	return RICH_CACHE_PATH if TreeMeshes.rich else CACHE_PATH
+
+
 ## Everything the baked pictures depend on, hashed (see BAKE_VERSION): `leaf_key` is the look's
 ## leaf colours.
 static func _cache_key(leaf_key: String) -> String:
@@ -168,6 +183,8 @@ static func _cache_key(leaf_key: String) -> String:
 		leaf_key,
 		BAKE_SHADER.code,
 	]
+	if TreeMeshes.rich:
+		parts.append("rich %d" % RICH_BAKE_VERSION)
 	for species in SPECIES:
 		for variant in TreeMeshes.VARIANTS:
 			var mesh := TreeMeshes.lod0(species, variant)

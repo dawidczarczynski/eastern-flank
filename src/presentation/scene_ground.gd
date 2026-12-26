@@ -1,0 +1,52 @@
+class_name SceneGround
+extends RefCounted
+## Hands the ground and street colours of SceneLook to the shaders (TASK-317c, ULTRA):
+## assets/shaders/scene_ground.gdshaderinc. Its global uniforms are registered in project.godot, so
+## they exist before any shader is compiled; there they are switched off, which is HIGH and LOW.
+
+const TONE := &"scene_ground_tone"
+const GREEN := &"scene_ground_green"
+const EARTH := &"scene_ground_earth"
+const STREET := &"scene_street"
+const LEAF := &"scene_leaf_specular"
+## The preprocessor name a shader's ULTRA variant is compiled with (shader_of).
+const DEFINE := "#define SCENE_LOOK\n"
+
+static var _on := false
+static var _variants: Dictionary[Shader, Shader] = {}
+
+
+## Sets the colours of `look`; null switches them off.
+static func apply(look: SceneLook) -> void:
+	_on = look != null
+	TownPavingMesh.end_fade_m = look.end_fade_m if _on else TownPavingMesh.EDGE_M
+	var values := values_of(look)
+	for key: StringName in values:
+		RenderingServer.global_shader_parameter_set(key, values[key])
+
+
+## `shader` itself, or while the look is on its variant with SCENE_LOOK defined. For vertex shaders
+## where even an untaken branch costs HIGH (the standing crops); others test scene_ground_tone.w.
+static func shader_of(shader: Shader) -> Shader:
+	if not _on:
+		return shader
+	if not _variants.has(shader):
+		var variant := Shader.new()
+		variant.code = DEFINE + shader.code
+		_variants[shader] = variant
+	return _variants[shader]
+
+
+## The globals for `look` (null: off).
+static func values_of(look: SceneLook) -> Dictionary:
+	if look == null:
+		return {TONE: Vector4(1, 1, 1, 0), STREET: Vector4(1, 1, 0, 0), LEAF: 0.5}
+	var green := look.ground_green.srgb_to_linear()
+	var earth := look.ground_earth.srgb_to_linear()
+	return {
+		TONE: Vector4(look.ground_gain, look.ground_knee, look.ground_own_hue, 1.0),
+		GREEN: Vector4(green.r, green.g, green.b, look.ground_swing),
+		EARTH: Vector4(earth.r, earth.g, earth.b, MapScale.metres_per_unit),
+		STREET: Vector4(look.asphalt_gain, look.paving_gain, look.street_wear, look.kerb_dirt_m),
+		LEAF: look.leaf_specular,
+	}

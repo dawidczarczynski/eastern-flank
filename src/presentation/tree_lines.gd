@@ -103,7 +103,7 @@ func _init(seed_in: int = 0, lattice: Callable = Callable(), v: Dictionary = {})
 	_lattice = lattice
 	var values := v if not v.is_empty() else LookPreset.vegetation()
 	var m := MapScale.metres_per_unit
-	var town := TownGreenRules.shipped()
+	var town := TownGreenRules.active()
 	var streets := town.street_shares
 	spacing = _table(
 		values["tree_line_spacing_m"], town.street_spacing_m, town.orchard_spacing_m, 1.0 / m

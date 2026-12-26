@@ -350,6 +350,8 @@ func _capture() -> void:
 	var fps := _battle.find_child("FpsCounter", true, false) as Control
 	if fps != null:
 		fps.visible = false
+	# Before the first frame too: the anti-aliasing would keep a trace of what is hidden later.
+	_hide_screen_layers()
 	var shots := OS.get_environment("SCREENSHOT_SHOTS").strip_edges()
 	if shots == "":
 		if await _grab_and_save(_output):
@@ -753,7 +755,8 @@ func _hide_screen_layers() -> void:
 			"decor":
 				(_battle.find_child("ScreenDecor", true, false) as Control).visible = false
 			"grid":
-				(_battle.find_child("GridLines", true, false) as Node3D).visible = false
+				# Not the node's `visible`: every camera move would show it again.
+				(_battle.get("_map_view") as MapView).set_grid_auto(false)
 			"units":
 				for view: Node in _battle.find_children("*", "UnitView", true, false):
 					(view as Node3D).visible = false

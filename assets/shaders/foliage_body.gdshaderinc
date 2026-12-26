@@ -6,6 +6,7 @@
 // shift, g value factor, b saturation factor, a wind phase).
 
 #include "res://assets/shaders/wind.gdshaderinc"
+#include "res://assets/shaders/scene_leaf.gdshaderinc"
 #ifndef IMPOSTOR_BAKE
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #endif
@@ -54,6 +55,12 @@ uniform float lod_cap = 1.0e9;
 uniform bool bake_normal = false;
 #endif
 
+// Dead leaves under a crown (TASK-317c, SceneTreeMeshes.LITTER_MARK: leaf 0.75; no other mesh has it).
+const float LITTER_LEAF = 0.9;
+uniform vec3 litter_color : source_color = vec3(0.29, 0.21, 0.125);
+// World height of the litter over the foot of the tree: the trunk's sink and a little more.
+uniform float litter_lift = 0.0;
+
 varying vec3 tint;
 varying float ao;
 varying float leaf;
@@ -75,6 +82,7 @@ vec3 hsv_to_rgb(vec3 c) {
 void vertex() {
 	leaf = COLOR.b;
 	ao = COLOR.r;
+	bool litter = leaf > 0.5 && leaf < LITTER_LEAF;
 #ifdef PLACED_VEGETATION
 	// GPU-placed plants (TASK-217a, shrub_mesh.gdshader; TASK-221, forest_tree.gdshader): the
 	// including shader derives the plant of this instance's cell (placed_instance) – its variation
@@ -146,13 +154,16 @@ void vertex() {
 	hsv.y = clamp(hsv.y * INSTANCE_CUSTOM.b, 0.0, 1.0);
 	hsv.z *= INSTANCE_CUSTOM.g;
 #endif
-	tint = hsv_to_rgb(hsv);
+	tint = litter ? litter_color * INSTANCE_CUSTOM.g : hsv_to_rgb(hsv);
 	vec3 origin = MODEL_MATRIX[3].xyz;
+	if (litter) {
+		VERTEX.y += litter_lift / length(MODEL_MATRIX[1].xyz);
+	}
 	// The viewport's camera also in the shadow passes (CAMERA_POSITION_WORLD is the light there).
 	float camera_distance = distance(origin, MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
 	float h = clamp(VERTEX.y / tree_height, 0.0, 1.2);
 	float wind_mask = clamp((wind_distance - camera_distance) / wind_fade, 0.0, 1.0);
-	if (wind_mask > 0.0) {
+	if (wind_mask > 0.0 && !litter) {
 		vec3 offset = wind_offset(origin, h, INSTANCE_CUSTOM.a * 6.2831853);
 		offset += wind_flutter(origin, COLOR.g + INSTANCE_CUSTOM.a) * leaf;
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * offset * (wind_mask * tree_wind_scale);
@@ -163,6 +174,11 @@ void vertex() {
 		// Another LOD draws this tree: collapse it to a point (no pixels).
 		VERTEX = vec3(0.0);
 	}
+#ifdef IMPOSTOR_BAKE
+	if (litter) {
+		VERTEX = vec3(0.0);
+	}
+#endif
 	}
 #endif
 }
@@ -197,7 +213,8 @@ void fragment() {
 		ALPHA = texel.a;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
 		ROUGHNESS = 0.85;
-		BACKLIGHT = tint * backlight_strength * ao;
+		SPECULAR = scene_leaf_specular;
+		BACKLIGHT = tint * backlight_strength * ao * step(LITTER_LEAF, leaf);
 	} else {
 		ALBEDO = bark_albedo(UV) * ao;
 		ALPHA = 1.0;

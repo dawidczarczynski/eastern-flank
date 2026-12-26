@@ -38,7 +38,8 @@ func test_the_storm_values() -> void:
 	assert_eq(storm.haze_end_m, 30000.0)
 	assert_almost_eq(storm.cloud_shadow_strength, 0.8, 1e-4)
 	assert_almost_eq(storm.exposure, 1.25, 1e-4)
-	assert_almost_eq(storm.contrast, 1.08, 1e-4)
+	assert_almost_eq(storm.contrast, 1.01, 1e-4)
+	assert_almost_eq(storm.ambient_energy, 2.4, 1e-4)
 
 
 func test_a_mood_replaces_the_look_and_null_puts_it_back() -> void:

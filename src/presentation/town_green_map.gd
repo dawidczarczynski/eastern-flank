@@ -77,7 +77,7 @@ static func make(
 	if town == null or town.ground == null:
 		return null
 	var out := TownGreenMap.new()
-	out.rules = table if table != null else TownGreenRules.shipped()
+	out.rules = table if table != null else TownGreenRules.active()
 	out.ground = town
 	out.origin = town.origin
 	out.per_unit = town.metres_per_unit / CELL_M

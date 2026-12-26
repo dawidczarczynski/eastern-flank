@@ -28,7 +28,11 @@ static func ring(rect: Rect2) -> PackedVector2Array:
 ## The green of `town` (metres = `units_m` a world unit) with `runs` (Dictionary as
 ## test_town_paving.street) and houses (Rect2 metres).
 static func green_of(
-	town: TownGround, runs: Array = [], houses: Array = [], table: TownGreenRules = null
+	town: TownGround,
+	runs: Array = [],
+	houses: Array = [],
+	table: TownGreenRules = null,
+	rails: Array = []
 ) -> TownGreenMap:
 	var map := TownGroundMap.of_ground(town, MapScale.metres_per_unit)
 	var paving := {}
@@ -40,6 +44,8 @@ static func green_of(
 			"courses": RoadRibbons.courses(grid),
 			"widths": RoadDrawnWidths.of(grid),
 		}
+	if not rails.is_empty():
+		paving["rails"] = rails
 	var footprints := BuildingFootprints.new(Paving.buildings_of(houses))
 	return TownGreenMap.make(map, footprints, paving, false, true, table)
 

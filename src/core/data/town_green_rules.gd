@@ -22,6 +22,7 @@ const SOFT_COUNT := 3
 const BY_ZONE := -1
 
 static var _shipped: TownGreenRules
+static var _active: TownGreenRules
 static var _load_mutex := Mutex.new()
 
 ## Habitat per zone (rows, TownGroundRules.Zone) and soft class (three a row).
@@ -61,6 +62,9 @@ static var _load_mutex := Mutex.new()
 @export var estate_footprint_m := 6.0
 @export var footprint_m := 4.0
 @export var paving_m := 3.0
+## No tree on a strip with hard ground within this distance on two opposite sides: the lane between
+## two car parks (ULTRA only; 0: only off the hard ground itself).
+@export var tree_hard_m := 0.0
 ## Street trees on the green strip: zones, spacing, distance from other streets, height (share of
 ## the species' height), cumulative shares of birch and oak.
 @export var street_tree_by_zone: PackedByteArray
@@ -83,6 +87,8 @@ static var _load_mutex := Mutex.new()
 ## willow scrub; the rest are thujas.
 @export var scrub_by_habitat: PackedFloat32Array
 @export var scrub_kinds_by_habitat: PackedVector3Array
+## Share of `scrub_by_habitat` that grows on mown lawns too, in groups; 0: none there.
+@export var lawn_scrub := 0.0
 @export var thuja_height_m := Vector2(1.5, 4.5)
 
 @export_group("Hedges")
@@ -108,6 +114,14 @@ static var _load_mutex := Mutex.new()
 @export var herb_goldenrod := 0.45
 @export var herb_goldenrod_m := Vector2(0.8, 1.4)
 @export var herb_weed_m := Vector2(0.4, 0.9)
+
+@export_group("Lawns")
+## Short tufts on lawns and rough grass (ULTRA only): tufts per square metre and how far they are
+## drawn; 0 for either: none. Their heights (lowest, highest) on a lawn and on rough grass.
+@export var lawn_per_m2 := 0.0
+@export var lawn_range_m := 0.0
+@export var lawn_height_m := Vector2(0.06, 0.14)
+@export var lawn_rough_m := Vector2(0.14, 0.34)
 
 @export_group("Flower beds")
 ## Clumps of flowers per square metre of a bed and how far they are drawn (HIGH only); 0 for
@@ -161,6 +175,17 @@ static func shipped() -> TownGreenRules:
 			_shipped = made
 		_load_mutex.unlock()
 	return _shipped
+
+
+## The table the next towns are built from: the shipped one, or the one of the running battle's look
+## (SceneLook.town_green on ULTRA, TASK-317c).
+static func active() -> TownGreenRules:
+	return _active if _active != null else shipped()
+
+
+## Makes `table` the active one (null: the shipped one). Main thread, before a map is built.
+static func use(table: TownGreenRules) -> void:
+	_active = table
 
 
 ## Habitat of a cell of ground `ground` in `zone` under an area of `place`. Hard ground and trodden

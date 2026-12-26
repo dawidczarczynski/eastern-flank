@@ -14,6 +14,7 @@ render_mode cull_back, shadows_disabled;
 // is behind that edge and not drawn (`fragment`).
 
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
 #include "res://assets/shaders/building_flatten.gdshaderinc"
 #include "res://assets/shaders/macro_ground.gdshaderinc"
 
@@ -211,7 +212,7 @@ void fragment() {
 			alpha = 1.0 - smoothstep(edge - (paved ? 0.1 : 0.55), edge, a + ragged * (paved ? 0.0 : 0.7));
 		}
 	}
-	ALBEDO = colour * cloud_shadow_factor(xz);
+	ALBEDO = scene_ground(colour, xz, 10.0) * cloud_shadow_factor(xz);
 	ROUGHNESS = rough;
 	SPECULAR = 0.5 * shine;
 	ALPHA = alpha * lip_alpha;

@@ -13,6 +13,8 @@ render_mode specular_disabled;
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 #include "res://assets/shaders/far_shadow.gdshaderinc"
 #include "res://assets/shaders/forest_stand.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
+#include "res://assets/shaders/scene_leaf.gdshaderinc"
 
 uniform vec3 pine_color : source_color = vec3(0.25, 0.38, 0.25);
 uniform vec3 spruce_color : source_color = vec3(0.19, 0.31, 0.23);
@@ -73,6 +75,9 @@ uniform float stand_metres_per_unit = 1.0;
 // crowns take, at their own luminance (the dome shading and brightness stay).
 uniform float satellite_canopy_hue = 1.0;
 
+// ULTRA: size of the crowns against crown_cell.
+const float SCENE_CROWN = 0.62;
+
 varying vec2 world_xz;
 varying vec3 world_position;
 varying float cover;
@@ -119,7 +124,20 @@ void fragment() {
 	if (satellite_on) {
 		satellite = satellite_sample(world_xz);
 	}
-	vec2 p = world_xz / crown_cell;
+	float crown = crown_cell;
+	vec2 p = world_xz / crown;
+	// ULTRA (TASK-317c): crowns of uneven size and spacing in groups and gaps instead of rows, and
+	// tones that wander over the wood.
+	bool scene_on = scene_ground_tone.w > 0.5;
+	float group = 0.0;
+	float wide = 0.0;
+	if (scene_on) {
+		crown = crown_cell * SCENE_CROWN;
+		p = world_xz / crown;
+		group = scene_noise(rot * p / 3.7);
+		wide = scene_soft(world_xz * 0.6, 0.0);
+		p += vec2(scene_noise(p / 2.3), scene_noise(p / 2.3 + 19.7)) * 0.75;
+	}
 	vec2 base = floor(p);
 	float best = 8.0;
 	vec2 best_id = base;
@@ -159,7 +177,13 @@ void fragment() {
 	float share = smoothstep(0.05, 0.95, cover);
 	if (in_area) {
 		// The crown's own centre (a whole crown), the side's own point.
-		vec2 at = side ? world_xz : best_centre * crown_cell;
+		vec2 at = side ? world_xz : best_centre * crown;
+		if (scene_on && !side) {
+			// The stand's outline frays over 8 to 25 m.
+			vec2 m = world_xz * scene_ground_earth.w;
+			at += (vec2(scene_noise(m / 19.0), scene_noise(m / 19.0 + 31.7)) * 9.0
+				+ vec2(scene_noise(m / 6.0), scene_noise(m / 6.0 + 11.3)) * 4.0) / scene_ground_earth.w;
+		}
 		share = forest_stands_at(
 				at, stand_mask, stand_area, stand_per_unit, stand_parcels, stand_parcel_map,
 				stand_parcel_origin_m, stand_parcel_metres_per_pixel, stand_metres_per_unit)
@@ -221,9 +245,15 @@ void fragment() {
 	// Dome shading: bright crown top, dark gaps between crowns.
 	float dome = clamp(1.0 - best / 0.8, 0.0, 1.0);
 	float shade = mix(0.4, 0.85, sqrt(dome)) * (0.92 + 0.16 * h.x);
+	if (scene_on) {
+		// Gaps between the groups go dark, single tall crowns catch the light.
+		shade *= 1.0 + 0.3 * group + 0.28 * wide + 0.35 * (h.x - 0.5);
+		shade *= mix(0.55, 1.0, smoothstep(-0.7, -0.25, group));
+	}
 	vec3 albedo = color * shade * brightness * cloud_shadow_factor(world_xz);
 	ALBEDO = albedo;
 	ROUGHNESS = 0.9;
+	SPECULAR = scene_leaf_specular;
 	// Baked far sun shadow beyond the real cascades (TASK-234, far_shadow.gdshaderinc).
 	vec3 far_receiver = world_position + vec3(0.0, far_shadow_canopy_rise + below_canopy, 0.0);
 	float far_amount = far_shadow_amount(far_receiver, -VERTEX.z);

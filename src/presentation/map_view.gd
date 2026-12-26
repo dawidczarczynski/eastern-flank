@@ -161,6 +161,8 @@ var _map_ring: MapRing
 var _ring_made: Semaphore
 ## [grid, WorkerJob] of `start_water` until `build` takes it over, else empty.
 var _early_water: Array = []
+## The trodden paths being made (_start_worn_paths), null when none are.
+var _worn_job: WorkerJob
 ## The pool task that bakes the parcels during a build, -1 when none runs.
 var _bake_task := -1
 var _paused_at := 0
@@ -296,6 +298,7 @@ func _notification(what: int) -> void:
 		_vegetation.wait()
 		# TASK-275e: no worker job of a build outlives the view (unread roofs, an unjoined colour).
 		_discard_roofs()
+		_drop_worn_paths()
 		_discard_early_water()
 		if satellite_job != null:
 			satellite_job.discard()
@@ -605,6 +608,7 @@ func build(grid: HexGrid) -> void:
 	build_stage.emit(&"buildings")
 	LoadTimeline.stage("buildings")
 	_build_buildings(buildings_job)
+	_start_worn_paths()
 	LoadTimeline.done("buildings")
 	await _pause()
 	var started := Time.get_ticks_usec()
@@ -817,6 +821,11 @@ func build(grid: HexGrid) -> void:
 	TerrainGround.set_water(_terrain_material(), _surface.water)
 	WaterSurfaces.bind_field_of(_tiles_root, _surface.water)
 	LoadTimeline.done("set_water")
+	if _worn_job != null:
+		var worn: WornPaths = _worn_job.result()
+		WornPaths.apply(_terrain_material(), worn)
+		_vegetation.places.worn = worn
+		_worn_job = null
 	WorkerCrew.reap()
 	_in_build = false
 
@@ -841,6 +850,29 @@ func _start_roofs() -> void:
 		return
 	var texel := float(quality.get("far_shadow_texel_m", 4.0))
 	_roofs = [texel, _buildings.far_shadow_roofs(texel, threads)]
+
+
+## Starts the trodden paths of the towns (quality "scene_look", ULTRA) on a worker; the end of the
+## build hands them to the ground.
+func _start_worn_paths() -> void:
+	_drop_worn_paths()
+	if _buildings == null or not quality.get("scene_look", false):
+		return
+	var look := SceneLook.shipped()
+	var buildings := _buildings.buildings()
+	var roads := _grid.roads()
+	_worn_job = WorkerJob.start(
+		func() -> WornPaths:
+			return WornPaths.make(buildings, roads, look.path_width_m, look.path_reach_m, false),
+		threads,
+		"Worn paths"
+	)
+
+
+func _drop_worn_paths() -> void:
+	if _worn_job != null:
+		_worn_job.discard()
+	_worn_job = null
 
 
 ## Joins and drops the roof job of _start_roofs (nothing without one).
@@ -1581,6 +1613,9 @@ func _terrain_material() -> ShaderMaterial:
 		TerrainGround.set_grass_tone(_ground_material)
 		TerrainGround.set_cheap_ground(_ground_material, quality)
 		TerrainGround.set_town_ground(_ground_material, town_ground, quality)
+		if quality.get("scene_look", false):
+			TownGroundMap.set_edges(_ground_material, SceneLook.shipped().paving_edge_m)
+			_ground_material.set_shader_parameter(&"specular", SceneLook.shipped().ground_specular)
 		LoadTimeline.done("ground_material")
 	return _ground_material
 

@@ -70,7 +70,10 @@ func test_the_shell_and_the_trees_share_one_stand_test() -> void:
 	var canopy := FileAccess.get_file_as_string(CANOPY)
 	assert_true(canopy.contains('#include "res://assets/shaders/forest_stand.gdshaderinc"'))
 	# Per crown centre (a whole crown) over the fill area.
-	assert_true(canopy.contains("vec2 at = side ? world_xz : best_centre * crown_cell;"))
+	assert_true(canopy.contains("vec2 at = side ? world_xz : best_centre * crown;"))
+	# The crowns are only smaller on ULTRA (TASK-317c).
+	assert_true(canopy.contains("float crown = crown_cell;"))
+	assert_true(canopy.contains("crown = crown_cell * SCENE_CROWN;"))
 	assert_true(canopy.contains("share = forest_stands_at("))
 	# The slopes of the lifted shell read the far shadow at the canopy's height.
 	assert_true(canopy.contains("far_shadow_canopy_rise + below_canopy"))

@@ -283,6 +283,14 @@ func near_texture() -> ImageTexture:
 	return _near_texture
 
 
+## Makes the border between paving and grass `paving_m` metres wide instead (SceneLook).
+static func set_edges(material: ShaderMaterial, paving_m: float) -> void:
+	var edges: Variant = material.get_shader_parameter(&"town_edge_m")
+	if edges is Vector4:
+		var e: Vector4 = edges
+		material.set_shader_parameter(&"town_edge_m", Vector4(paving_m, e.y, e.z, e.w))
+
+
 ## Gives the terrain material the town ground `map` and the look of its classes, or switches it off
 ## (null: the shader skips it, the ground renders as before). `averages`: the mean linear colour of
 ## every packed ground texture (TerrainTextures.arrays "average_colors").

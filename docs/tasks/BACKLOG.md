@@ -41,8 +41,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-316](TASK-316-facades-visible-farther.md) | Real-scale look: Windows and doors of buildings visible from farther away (full to ~400 m, simplified to ~1 km) | 🟣 to playtest | TASK-196b (soft: TASK-274f) |
 | [TASK-317a](TASK-317a-graphics-study-light-ground.md) | Battle graphics quality: study (1/2) – texture repetition from afar, cinematic light, colours and mood per scenario; variants for the human on an HTML page | 🔵 done | – (soft: TASK-274f, TASK-316) |
 | [TASK-317b](TASK-317b-model-scene.md) | Model scene (1/6): ULTRA quality level (> 30 FPS on the RX 580), fixed scene views in Suwałki, storm-sunset light, sky and air | 🔵 done | TASK-317a (soft: TASK-320, TASK-316) |
-| [TASK-317c](TASK-317c-scene-ground-vegetation.md) | Model scene (2/6): ground, streets, scanned trees and shrubs, forest edge | 🟢 ready | TASK-317b |
-| [TASK-317d](TASK-317d-scene-buildings.md) | Model scene (3/6): buildings – balconies, window depth, roofs, wear, muted colours | 🔴 blocked | TASK-317c |
+| [TASK-317c](TASK-317c-scene-ground-vegetation.md) | Model scene (2/6): ground, streets, scanned trees and shrubs, forest edge | 🔵 done | TASK-317b |
+| [TASK-317d](TASK-317d-scene-buildings.md) | Model scene (3/6): buildings – balconies, window depth, roofs, wear, muted colours | 🟢 ready | TASK-317c |
 | [TASK-317e](TASK-317e-scene-lake-shore.md) | Model scene (4/6): lake shore – depth, reflections, reeds; then the first review page | 🔴 blocked | TASK-317d |
 | [TASK-317f](TASK-317f-scene-life-units.md) | Model scene (5/6): parked cars and small props, units with ground contact at real size | 🔴 blocked | TASK-317e |
 | [TASK-317g](TASK-317g-scene-whole-picture.md) | Model scene (6/6): whole picture, all moods, what goes to HIGH; final review page | 🔴 blocked | TASK-317f |

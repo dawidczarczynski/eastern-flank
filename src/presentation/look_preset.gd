@@ -280,6 +280,10 @@ const VEGETATION_DEFAULT := {
 	"shrub_mesh_range_m": 40.0,
 	"shrub_impostor_range_m": 600.0,
 	"shrub_sink_m": 0.1,
+	# Brightness factor of the shrubs' colours (ShrubRules.KIND_COLORS); ULTRA's are darker.
+	"shrub_value": 1.0,
+	# Factor on the chance of a shrub along the forest edges.
+	"shrub_edge_k": 1.0,
 	# Tree lines and hedgerows (TASK-253b, TreeLines, ADR 0041): trees hash-placed on the GPU along
 	# the hedge balks, the OSM tree rows and the roadside lines, one slot every
 	# tree_line_spacing_m (x hedge balk, y OSM row, z roadside) moved along the line by at most
@@ -741,8 +745,8 @@ static var _active: Dictionary = PRESETS[DEFAULT_PRESET]
 ## tools set it, reset() clears it.
 static var _study := {}
 ## The light and air of the running battle's BattleMood (ULTRA, TASK-317b), merged over the
-## REAL_SIZE_* values and under the study: "sun", "clouds", "air", "grade", "water_sky".
-## Empty on HIGH.
+## REAL_SIZE_* values and under the study: "sun", "clouds", "air", "grade", "water_sky";
+## with the ground and plants of SceneLook (TASK-317c): "leaf_colors", "vegetation". Empty on HIGH.
 static var _mood := {}
 
 
@@ -797,6 +801,10 @@ static func layer_tints(base: Array[Vector3]) -> Array[Vector3]:
 
 
 static func leaf_color(species: StringName, base: Color) -> Color:
+	if _mood.has("leaf_colors") and not _study.has("leaf_colors"):
+		var own: Dictionary = _mood["leaf_colors"]
+		if own.has(species):
+			return own[species]
 	if _study.has("leaf_colors"):
 		return (_study["leaf_colors"] as Dictionary).get(species, base)
 	if REAL_SIZE_LEAF_COLORS.has(species):

@@ -384,8 +384,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-13745,
-13745
+2310,
+2310
 ],
 "test_crop_far_rules.gd": [
 1095,
@@ -512,8 +512,8 @@
 5544
 ],
 "test_forest_full_trees.gd": [
-7989,
-7989
+6702,
+6702
 ],
 "test_forest_mantle.gd": [
 999,
@@ -596,8 +596,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-3701,
-3701
+3646,
+3646
 ],
 "test_heavy_move.gd": [
 1,
@@ -756,8 +756,8 @@
 1003
 ],
 "test_map_build_overlap.gd": [
-4635,
-4635
+13051,
+1760
 ],
 "test_map_build_status.gd": [
 25,
@@ -788,8 +788,8 @@
 18946
 ],
 "test_map_view_detail.gd": [
-9051,
-9051
+6257,
+6257
 ],
 "test_map_view_overlays.gd": [
 6418,
@@ -844,8 +844,8 @@
 1656
 ],
 "test_model_merge.gd": [
-4602,
-4602
+1581,
+1581
 ],
 "test_model_size_floor.gd": [
 1,
@@ -856,8 +856,8 @@
 0
 ],
 "test_motion_fx.gd": [
-38,
-38
+522,
+522
 ],
 "test_move_animation.gd": [
 0,
@@ -1270,6 +1270,14 @@
 "test_scene_loader.gd": [
 12,
 12
+],
+"test_scene_look.gd": [
+1222,
+1222
+],
+"test_scene_places.gd": [
+1398,
+1398
 ],
 "test_screenshot_image.gd": [
 1,
@@ -1720,8 +1728,8 @@
 189
 ],
 "test_town_ground_view.gd": [
-2673,
-2673
+5930,
+5930
 ],
 "test_town_parking.gd": [
 2995,
@@ -1776,8 +1784,8 @@
 5
 ],
 "test_unit_catalog.gd": [
-6047,
-6047
+2759,
+2759
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1796,16 +1804,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-78,
-78
+3753,
+3753
 ],
 "test_unit_model_contract.gd": [
-9762,
-89
+4659,
+74
 ],
 "test_unit_models.gd": [
-2417,
-2417
+1354,
+1354
 ],
 "test_unit_popup.gd": [
 28,

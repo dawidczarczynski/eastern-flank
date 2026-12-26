@@ -410,13 +410,18 @@ int shrub_in_town(vec2 p, float roll, out int found) {
 	}
 	int keep = town_keep(c);
 	int otherwise = town_takes(c, cell_class) || keep >= TOWN_KEEP_PAVED ? 0 : -1;
-	if (found == TOWN_NONE || (cell_class == TOWN_SOFT_FIRST && found != TOWN_GARDEN)) {
+	bool lawn = cell_class == TOWN_SOFT_FIRST && found != TOWN_GARDEN;
+	if (found == TOWN_NONE || (lawn && town_lawn_scrub <= 0.0)) {
 		return otherwise;
 	}
 	if (found == TOWN_GARDEN && town_house(c) < TOWN_BY_HOUSE) {
 		return otherwise;
 	}
 	float density = found == TOWN_WASTE || found == TOWN_ROUGH ? shrub_clump_density(p) : 1.0;
+	if (lawn) {
+		// Bushes in groups on a mown lawn (ULTRA's table only).
+		density = shrub_clump_density(p) * town_lawn_scrub;
+	}
 	if (roll >= town_scrub_chance[found] * density || keep >= (found == TOWN_GARDEN ? TOWN_KEEP_TREES : TOWN_KEEP_PLANTS)) {
 		return otherwise;
 	}

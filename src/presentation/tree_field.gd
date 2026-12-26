@@ -23,6 +23,8 @@ const RANGE_SLACK := 8.0
 const LEAF_TEXTURE_SIZE := 128
 ## Low ground cover: no shadow casting.
 const NO_SHADOW_SPECIES := [&"undergrowth"]
+## Height of the dead leaves under a crown over the ground (SceneTreeMeshes).
+const LITTER_OVER_M := 0.05
 ## The scrub species (sunk by scrub_sink_m, no LOD2-like impostor range on the canopy).
 const SCRUB_SPECIES: Array[StringName] = [&"shrub", &"undergrowth"]
 const CLUSTER_SEED := 11
@@ -246,6 +248,11 @@ static func prime_sizes() -> void:
 	TreeImpostors.prime()
 
 
+## Drops the cached model sizes (SceneTrees.use).
+static func reset_models() -> void:
+	_model_sizes.clear()
+
+
 ## Size of a species' LOD0 model (scale 1), cached (prime_sizes() fills it on the main thread).
 static func model_size(species: StringName, variant: int) -> Vector3:
 	var key := "%s:%d" % [species, variant]
@@ -424,7 +431,7 @@ func _material(species: StringName) -> ShaderMaterial:
 ## A new LOD0 material of a species (its true_bands).
 static func new_material(species: StringName) -> ShaderMaterial:
 	var conifer := TreeSpecies.is_conifer(species)
-	var texture := leaf_texture(conifer)
+	var texture := SceneTrees.card(species) if TreeMeshes.rich else leaf_texture(conifer)
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter(&"leaf_texture", texture)
@@ -436,6 +443,8 @@ static func new_material(species: StringName) -> ShaderMaterial:
 	material.set_shader_parameter(&"bark_texture", bark_texture(species))
 	material.set_shader_parameter(&"bark_texture_mean", bark_texture_mean(species))
 	material.set_shader_parameter(&"tree_height", TreeMeshes.TREE_HEIGHT)
+	var lift := sink(species, LookPreset.vegetation()) + MapScale.to_units(LITTER_OVER_M)
+	material.set_shader_parameter(&"litter_lift", lift)
 	var bands := true_bands(species)
 	material.set_shader_parameter(&"lod_in", bands["in"])
 	material.set_shader_parameter(&"lod_out", bands["out"])

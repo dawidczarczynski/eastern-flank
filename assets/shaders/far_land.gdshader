@@ -6,6 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_di
 
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
 
 // The rectangle the colours are mirrored in: x, z, width, depth (world units).
 uniform vec4 mirror_rect = vec4(0.0, 0.0, 1.0, 1.0);
@@ -29,6 +30,7 @@ void fragment() {
 		vec4 layer = satellite_sample(mirror_rect.xy + t * mirror_rect.zw);
 		land = mix(land, layer.rgb, layer.a);
 	}
+	land = scene_ground(land, world_pos.xz, 50.0);
 	float gone = smoothstep(melt.x, melt.y, length(world_pos.xz - CAMERA_POSITION_WORLD.xz));
 	ALBEDO = land * cloud_shadow_factor(world_pos.xz) * (1.0 - gone);
 	EMISSION = haze * gone;

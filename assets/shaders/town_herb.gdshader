@@ -6,6 +6,7 @@ render_mode world_vertex_coords, cull_disabled, specular_disabled;
 
 #include "res://assets/shaders/wind.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
 
 uniform sampler2D card : source_color, filter_linear_mipmap, repeat_disable;
 
@@ -31,7 +32,8 @@ void fragment() {
 	if (texel.a < 0.4) {
 		discard;
 	}
-	ALBEDO = texel.rgb * tint * mix(0.55, 1.0, root) * cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
+	vec2 xz = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz;
+	ALBEDO = scene_ground(texel.rgb * tint, xz, 50.0) * mix(0.55, 1.0, root) * cloud_shadow_factor((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xz);
 	ROUGHNESS = 0.9;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 }

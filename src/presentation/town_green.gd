@@ -33,7 +33,7 @@ var _footprints: BuildingFootprints
 static func load_rules() -> void:
 	TownGroundRules.shipped()
 	TownPavingRules.shipped()
-	TownGreenRules.shipped()
+	TownGreenRules.active()
 	TownLookSettings.shipped()
 	RoadRibbons.styles()
 
