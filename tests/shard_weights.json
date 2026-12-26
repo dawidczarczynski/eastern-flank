@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-1513,
-1513
+2044,
+2044
 ],
 "test_battle_menu.gd": [
 41,
@@ -122,6 +122,10 @@
 "test_battle_minimap.gd": [
 249,
 249
+],
+"test_battle_mood.gd": [
+128,
+128
 ],
 "test_battle_name.gd": [
 1,
@@ -280,8 +284,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-11120,
-0
+1118,
+1118
 ],
 "test_close_camera.gd": [
 17600,
@@ -380,8 +384,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-3712,
-3712
+13745,
+13745
 ],
 "test_crop_far_rules.gd": [
 1095,
@@ -400,8 +404,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-4126,
-4126
+3935,
+3935
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -476,8 +480,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-3061,
-3061
+3138,
+3138
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -508,8 +512,8 @@
 5544
 ],
 "test_forest_full_trees.gd": [
-17465,
-17465
+7989,
+7989
 ],
 "test_forest_mantle.gd": [
 999,
@@ -520,8 +524,8 @@
 2204
 ],
 "test_formation_orders.gd": [
-2331,
-2331
+1157,
+1157
 ],
 "test_frame_hitches.gd": [
 1,
@@ -567,6 +571,10 @@
 2,
 2
 ],
+"test_graphics_ultra.gd": [
+27,
+27
+],
 "test_grass_rules.gd": [
 16669,
 16669
@@ -588,8 +596,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-51,
-51
+3701,
+3701
 ],
 "test_heavy_move.gd": [
 1,
@@ -688,12 +696,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-1249,
-1249
+18,
+18
 ],
 "test_launcher_pose.gd": [
-21,
-21
+1246,
+1246
 ],
 "test_leaf_texture.gd": [
 106,
@@ -780,8 +788,8 @@
 18946
 ],
 "test_map_view_detail.gd": [
-6785,
-6785
+9051,
+9051
 ],
 "test_map_view_overlays.gd": [
 6418,
@@ -1336,16 +1344,16 @@
 44
 ],
 "test_squad_carry.gd": [
-1715,
-1715
+528,
+528
 ],
 "test_staff_map_ai_turn.gd": [
 2736,
 2736
 ],
 "test_staff_map_air_defence.gd": [
-1383,
-1383
+1520,
+1520
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1536,8 +1544,8 @@
 3716
 ],
 "test_staff_map_support.gd": [
-2533,
-2533
+1904,
+1904
 ],
 "test_staff_map_terrain.gd": [
 855,
@@ -1768,8 +1776,8 @@
 5
 ],
 "test_unit_catalog.gd": [
-6327,
-6327
+6047,
+6047
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1788,16 +1796,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-6822,
-6822
+78,
+78
 ],
 "test_unit_model_contract.gd": [
-3509,
-3509
+9762,
+89
 ],
 "test_unit_models.gd": [
-243,
-243
+2417,
+2417
 ],
 "test_unit_popup.gd": [
 28,

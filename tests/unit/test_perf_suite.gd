@@ -72,6 +72,35 @@ func test_the_hitch_threshold_is_read_from_the_file() -> void:
 		assert_true(String(PerfSuite.parse(bad, "a")["error"]).contains("hitch_ms"), bad)
 
 
+func test_a_quality_level_may_have_its_own_hitch_threshold() -> void:
+	var text := FileAccess.get_file_as_string(PerfSuite.VIEWS_PATH)
+	assert_eq(PerfSuite.parse(text, "suwalki", "HIGH")["hitch_ms"], 25.0)
+	assert_eq(PerfSuite.parse(text, "suwalki", "ULTRA")["hitch_ms"], 50.0)
+
+
+## The cameras of the model scene (TASK-317b): the later parts are measured and judged from them.
+func test_the_model_scene_views() -> void:
+	var text := FileAccess.get_file_as_string(PerfSuite.VIEWS_PATH)
+	var group: Dictionary = PerfSuite.parse(text, "model_scene")["group"]
+	assert_eq(group["scenario"], "contact_battle")
+	var focus := {}
+	for view: Dictionary in group["views"]:
+		focus[view["name"]] = view["focus"]
+	assert_eq(
+		focus,
+		{
+			"scene_estate_main": [65.0, 6.0, 30.0, 4.0],
+			"scene_estate_200": [65.0, 6.0, 30.0, 1.39],
+			"scene_estate_700": [65.0, 6.0, 30.0, 4.85],
+			"scene_estate_1500": [65.0, 6.0, 30.0, 10.4],
+			"scene_estate_street": [65.0, 6.0, 30.0, 0.25],
+			"scene_lake_main": [61.0, 30.5, 20.0, 3.0],
+			"scene_lake_200": [61.0, 30.5, 20.0, 1.39],
+			"scene_lake_700": [61.0, 30.5, 20.0, 4.85],
+		}
+	)
+
+
 func test_first_fight_order() -> void:
 	assert_eq(PerfSuite.parse(FILE, "g")["error"], "", "directly before stress")
 	assert_true(String(PerfSuite.parse(FILE, "h")["error"]) != "", "after stress")

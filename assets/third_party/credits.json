@@ -302,6 +302,71 @@
 		"notes": "TASK-054 battle sky, ambient and reflections. 2k HDR (2048 x 1024). Sun measured from the image: u = 0.600 (pixel column 1228 of 2048), elevation 37.9 deg. Horizon band (0-8 deg) average #abb1b5 (sRGB). Renamed from kloofendal_38d_partly_cloudy_puresky_2k.hdr."
 	},
 	{
+		"id": "sky_overcast_soil",
+		"kind": "hdri",
+		"title": "Overcast Soil (Pure Sky)",
+		"author": "Sergej Majboroda, sky edits by Jarod Guest (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/overcast_soil_puresky",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-25",
+		"files": [
+			"hdri/overcast_soil_puresky/sky_4k.hdr"
+		],
+		"notes": "TASK-317b cloud sky of the ULTRA mood 'storm' (data/visuals/moods), recoloured by mood_sky.gdshader. 4k HDR (4096 x 2048). Renamed from overcast_soil_puresky_4k.hdr."
+	},
+	{
+		"id": "sky_belfast_sunset",
+		"kind": "hdri",
+		"title": "Belfast Sunset (Pure Sky)",
+		"author": "Dimitrios Savva, processing by Greg Zaal, sky edits by Jarod Guest (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/belfast_sunset_puresky",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-25",
+		"files": [
+			"hdri/belfast_sunset_puresky/sky_4k.hdr"
+		],
+		"notes": "TASK-317b cloud sky of the ULTRA mood 'haze' (data/visuals/moods), recoloured by mood_sky.gdshader. 4k HDR (4096 x 2048). Renamed from belfast_sunset_puresky_4k.hdr."
+	},
+	{
+		"id": "sky_sunflowers",
+		"kind": "hdri",
+		"title": "Sunflowers (Pure Sky)",
+		"author": "Sergej Majboroda, sky edits by Jarod Guest (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/sunflowers_puresky",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-25",
+		"files": [
+			"hdri/sunflowers_puresky/sky_4k.hdr"
+		],
+		"notes": "TASK-317b cloud sky of the ULTRA mood 'clear' (data/visuals/moods), recoloured by mood_sky.gdshader. 4k HDR (4096 x 2048). Renamed from sunflowers_puresky_4k.hdr."
+	},
+	{
+		"id": "sky_kloppenheim_06",
+		"kind": "hdri",
+		"title": "Kloppenheim 06 (Pure Sky)",
+		"author": "Greg Zaal, sky edits by Jarod Guest (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/kloppenheim_06_puresky",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-25",
+		"files": [
+			"hdri/kloppenheim_06_puresky/sky_4k.hdr"
+		],
+		"notes": "TASK-317b cloud sky of the ULTRA mood 'rain' (data/visuals/moods), recoloured by mood_sky.gdshader. 4k HDR (4096 x 2048). Renamed from kloppenheim_06_puresky_4k.hdr."
+	},
+	{
+		"id": "sky_drackenstein_quarry",
+		"kind": "hdri",
+		"title": "Drackenstein Quarry (Pure Sky)",
+		"author": "Andreas Mischok, sky edits by Jarod Guest (Poly Haven)",
+		"source_url": "https://polyhaven.com/a/drackenstein_quarry_puresky",
+		"license": "CC0-1.0",
+		"downloaded": "2026-12-25",
+		"files": [
+			"hdri/drackenstein_quarry_puresky/sky_4k.hdr"
+		],
+		"notes": "TASK-317b cloud sky of the ULTRA mood 'dusk' (data/visuals/moods), recoloured by mood_sky.gdshader. 4k HDR (4096 x 2048). Renamed from drackenstein_quarry_puresky_4k.hdr."
+	},
+	{
 		"id": "audio_kenney_interface",
 		"kind": "audio",
 		"title": "Interface Sounds",

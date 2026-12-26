@@ -2,10 +2,12 @@ class_name GraphicsQuality
 extends RefCounted
 ## Graphics quality presets (TASK-050). LOW switches the expensive effects off on slow renderers
 ## (software rasteriser, Compatibility); HIGH is the look of project.godot and the environment.
-## `features()` is the single place the realism features read their switches from.
+## `features()` is the single place the realism features read their switches from. ULTRA (TASK-317b,
+## ADR 0049) is HIGH plus the switches of `_ultra_features`: the heaviest picture, only ever picked
+## by hand (`--quality=ultra`, the dev switch), at least 30 FPS on the RX 580.
 ## Usage: GraphicsQuality.features(GraphicsQuality.detect(method, adapter))
 
-enum Level { LOW, HIGH }
+enum Level { LOW, HIGH, ULTRA }
 
 const OPTION_PREFIX := "--quality="
 ## Godot's PSSM split defaults (a sun without the metre distance keeps them).
@@ -33,6 +35,9 @@ const SLOW_ADAPTERS: Array[String] = [
 	"llvmpipe", "softpipe", "swiftshader", "microsoft basic render"
 ]
 
+## What apply_renderer set last ({}: nothing yet, the project's settings).
+static var _renderer_state: Dictionary = {}
+
 
 ## LOW for the Compatibility renderer or a software adapter, otherwise HIGH.
 static func detect(rendering_method: String, adapter_name: String) -> Level:
@@ -45,7 +50,7 @@ static func detect(rendering_method: String, adapter_name: String) -> Level:
 	return Level.HIGH
 
 
-## Level from a `--quality=low|high` user argument (case-insensitive), -1 = no override.
+## Level from a `--quality=low|high|ultra` user argument (case-insensitive), -1 = no override.
 static func parse_override(args: PackedStringArray) -> int:
 	for arg in args:
 		if not arg.to_lower().begins_with(OPTION_PREFIX):
@@ -55,6 +60,8 @@ static func parse_override(args: PackedStringArray) -> int:
 				return Level.LOW
 			"high":
 				return Level.HIGH
+			"ultra":
+				return Level.ULTRA
 	return -1
 
 
@@ -101,15 +108,15 @@ static func aa_settings(mode: StringName) -> Dictionary:
 
 
 static func level_name(level: Level) -> String:
-	return "LOW" if level == Level.LOW else "HIGH"
+	return ["LOW", "HIGH", "ULTRA"][level]
 
 
-## The switches of `level`. `aa` (one of AA_MODES) and `dynamic_resolution` only change HIGH:
-## LOW keeps no MSAA, no temporal AA and its half-resolution bilinear 3D.
+## The switches of `level`. `aa` (one of AA_MODES) and `dynamic_resolution` do not change
+## LOW: it keeps no MSAA, no temporal AA and its half-resolution bilinear 3D.
 static func features(
 	level: Level, aa: StringName = AA_DEFAULT, dynamic_resolution: bool = false
 ) -> Dictionary:
-	var high := level == Level.HIGH
+	var high := level != Level.LOW
 	var result := _base_features(high)
 	# LOW starts from plain MSAA settings (bilinear scaling, no temporal AA) and turns MSAA off below.
 	var mode := (aa if AA_MODES.has(aa) else AA_DEFAULT) if high else AA_HISTORY_BASE
@@ -119,7 +126,41 @@ static func features(
 		result["msaa_3d"] = Viewport.MSAA_DISABLED
 		result["render_scale"] = 0.5
 	result["dynamic_resolution"] = high and dynamic_resolution
+	if level == Level.ULTRA:
+		result.merge(_ultra_features(), true)
 	return result
+
+
+## What ULTRA adds to HIGH or changes in it (TASK-317b): ranges in metres, MapScale converts them.
+## The later parts of the model scene (TASK-317c to 317f) add their switches here; a reader asks
+## with `quality.get(key, <the HIGH behaviour>)`, because HIGH's dictionary stays as it is.
+static func _ultra_features() -> Dictionary:
+	return {
+		# Light, clouds, air and grade come from a BattleMood instead of the shipped look.
+		"mood": true,
+		# The river paint of the far ground (terrain.gdshader water_footprint_cap_m): without it the
+		# land beyond ~2 km is painted as water. HIGH still is.
+		"water_footprint_cap": 0.4,
+		# Land to the horizon instead of the sea plane under the map (FarLand).
+		"far_land": true,
+		# Ambient occlusion and bounced light at the size of doors and balconies (the shipped radius
+		# of 1 world unit is 144 m, which only darkens the picture evenly).
+		"ssao_radius_m": 4.5,
+		"ssao_intensity": 3.0,
+		"ssao_quality": RenderingServer.ENV_SSAO_QUALITY_HIGH,
+		"ssil_radius_m": 15.0,
+		"ssil_intensity": 1.5,
+		"ssil_quality": RenderingServer.ENV_SSIL_QUALITY_LOW,
+		# Sun shadows: four cascades in the near range instead of two and more samples. An 8192 atlas
+		# looks the same with four cascades and costs 0.8 to 6 ms (alpha-tested trees in a forest).
+		# Soft ULTRA (5) breaks every material on D3D12 (Godot 4.5.1).
+		"shadow_filter_quality": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
+		"shadow_near_splits_true": Vector3(0.06, 0.18, 0.45),
+		# Sun shafts between the clouds: volumetric fog, its voxels (sides, depth) and its reach.
+		"air_shafts": true,
+		"air_shaft_voxels": Vector2i(96, 64),
+		"air_shaft_range_m": 9000.0,
+	}
 
 
 static func _base_features(high: bool) -> Dictionary:
@@ -294,6 +335,11 @@ static func apply_environment(env: Environment, feature_set: Dictionary) -> void
 	env.ssil_enabled = env.ssil_enabled and ssil
 	env.ssr_enabled = env.ssr_enabled and ssr
 	env.glow_enabled = env.glow_enabled and glow
+	if feature_set.has("ssao_radius_m"):
+		env.ssao_radius = MapScale.to_units(feature_set["ssao_radius_m"])
+		env.ssao_intensity = feature_set["ssao_intensity"]
+		env.ssil_radius = MapScale.to_units(feature_set["ssil_radius_m"])
+		env.ssil_intensity = feature_set["ssil_intensity"]
 	if env.sky != null:
 		# Own Sky: a shallow Environment.duplicate() shares the Sky resource with the cached .tres.
 		env.sky = env.sky.duplicate() as Sky
@@ -327,6 +373,9 @@ static func apply_sun(sun: DirectionalLight3D, feature_set: Dictionary, far_bake
 		splits = Vector3(
 			feature_set["shadow_near_split_true"], DEFAULT_SHADOW_SPLITS.y, DEFAULT_SHADOW_SPLITS.z
 		)
+		if feature_set.has("shadow_near_splits_true"):
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			splits = feature_set["shadow_near_splits_true"]
 	elif true_distance_m > 0.0:
 		sun.directional_shadow_max_distance = MapScale.to_units(true_distance_m)
 		splits = feature_set["shadow_splits_true"]
@@ -349,8 +398,70 @@ static func apply_materials(feature_set: Dictionary) -> void:
 static func apply_viewport(viewport: Viewport, feature_set: Dictionary) -> void:
 	apply_materials(feature_set)
 	RenderingServer.directional_shadow_atlas_set_size(feature_set["shadow_atlas_size"], true)
+	apply_renderer(feature_set)
 	viewport.msaa_3d = feature_set["msaa_3d"]
 	viewport.use_taa = feature_set.get("use_taa", false)
 	viewport.screen_space_aa = feature_set.get("screen_space_aa", Viewport.SCREEN_SPACE_AA_DISABLED)
 	viewport.scaling_3d_mode = feature_set.get("scaling_3d_mode", Viewport.SCALING_3D_MODE_BILINEAR)
 	viewport.scaling_3d_scale = feature_set["render_scale"]
+
+
+## The settings Godot keeps for the whole renderer, not per viewport or environment: those of
+## `feature_set` where it has them, else the project's. {} = the project's own.
+static func renderer_settings(feature_set: Dictionary) -> Dictionary:
+	var env := "rendering/environment/"
+	var fog_sides: int = ProjectSettings.get_setting(env + "volumetric_fog/volume_size")
+	var fog_depth: int = ProjectSettings.get_setting(env + "volumetric_fog/volume_depth")
+	return {
+		"shadow_filter":
+		feature_set.get(
+			"shadow_filter_quality",
+			ProjectSettings.get_setting(
+				"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+			)
+		),
+		"ssao": feature_set.get("ssao_quality", ProjectSettings.get_setting(env + "ssao/quality")),
+		# ULTRA samples the occlusion at full resolution: at half size the thin bands of a few
+		# metres crawl when the camera moves.
+		"ssao_half_size":
+		(
+			not feature_set.has("ssao_quality")
+			and bool(ProjectSettings.get_setting(env + "ssao/half_size"))
+		),
+		"ssil": feature_set.get("ssil_quality", ProjectSettings.get_setting(env + "ssil/quality")),
+		"fog_voxels": feature_set.get("air_shaft_voxels", Vector2i(fog_sides, fog_depth)),
+	}
+
+
+## Sets the renderer-wide settings of an ULTRA `feature_set`; one without them (HIGH, LOW) puts the
+## project's back if an ULTRA battle left its own, and otherwise sets nothing.
+static func apply_renderer(feature_set: Dictionary) -> void:
+	var wanted := renderer_settings(feature_set)
+	if wanted == renderer_state():
+		return
+	_renderer_state = wanted
+	var env := "rendering/environment/"
+	RenderingServer.directional_soft_shadow_filter_set_quality(wanted["shadow_filter"])
+	RenderingServer.environment_set_ssao_quality(
+		wanted["ssao"],
+		wanted["ssao_half_size"],
+		ProjectSettings.get_setting(env + "ssao/adaptive_target"),
+		ProjectSettings.get_setting(env + "ssao/blur_passes"),
+		ProjectSettings.get_setting(env + "ssao/fadeout_from"),
+		ProjectSettings.get_setting(env + "ssao/fadeout_to")
+	)
+	RenderingServer.environment_set_ssil_quality(
+		wanted["ssil"],
+		ProjectSettings.get_setting(env + "ssil/half_size"),
+		ProjectSettings.get_setting(env + "ssil/adaptive_target"),
+		ProjectSettings.get_setting(env + "ssil/blur_passes"),
+		ProjectSettings.get_setting(env + "ssil/fadeout_from"),
+		ProjectSettings.get_setting(env + "ssil/fadeout_to")
+	)
+	var voxels: Vector2i = wanted["fog_voxels"]
+	RenderingServer.environment_set_volumetric_fog_volume_size(voxels.x, voxels.y)
+
+
+## The renderer-wide settings in force (the RenderingServer has no getters for them).
+static func renderer_state() -> Dictionary:
+	return renderer_settings({}) if _renderer_state.is_empty() else _renderer_state

@@ -13,6 +13,7 @@ const SHADER := preload("res://assets/shaders/junction_props.gdshader")
 const CHUNK_UNITS := 2.0
 ## Props further away than this (metres) are not drawn.
 const VISIBILITY_M := 500.0
+const WARM_UP_BOUNDS := 10000.0
 
 var rules: RoadFurnitureRules
 
@@ -22,6 +23,7 @@ var _area := Rect2()
 ## Callable(Vector2 world units) -> ground height (world units).
 var _ground := Callable()
 var _material: ShaderMaterial
+var _warm_up: MeshInstance3D
 ## Vector2i chunk -> MeshInstance3D.
 var _nodes := {}
 ## Vector2i chunk -> [roundabouts, signals] of the live chunks.
@@ -53,7 +55,26 @@ func setup(
 	_sites = RoadJunctionSites.new(rules, RoadFurnitureRuns.runs_of(grid), world, seed_value)
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
+	_add_warm_up()
 	return true
+
+
+## One triangle without area, everywhere in view while the loading screen shows: the props' first
+## site in play would otherwise compile their pipelines in that frame (TASK-317b).
+func _add_warm_up() -> void:
+	var corners := PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	var normals := PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+	var colours := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+	_warm_up = _prop_node(&"JunctionsWarmUp", [corners, normals, colours])
+	_warm_up.visibility_range_end = 0.0
+	_warm_up.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
+
+
+func end_warm_up() -> void:
+	if is_instance_valid(_warm_up):
+		remove_child(_warm_up)
+		_warm_up.queue_free()
+	_warm_up = null
 
 
 func _is_urban(cover: LandCover, p: Vector2) -> bool:
@@ -114,23 +135,29 @@ func build_chunk(chunk: Vector2i, plan: Variant) -> void:
 	var data: Dictionary = plan if plan is Dictionary else {}
 	if data.is_empty():
 		return
+	var node := _prop_node(StringName("Junctions_%d_%d" % [chunk.x, chunk.y]), data["arrays"])
+	node.position = data["origin"]
+	_nodes[chunk] = node
+	_live[chunk] = data["counts"]
+
+
+## A child drawing `data` = [vertices, normals, colours].
+func _prop_node(node_name: StringName, data: Array) -> MeshInstance3D:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = data["arrays"][0]
-	arrays[Mesh.ARRAY_NORMAL] = data["arrays"][1]
-	arrays[Mesh.ARRAY_COLOR] = data["arrays"][2]
+	arrays[Mesh.ARRAY_VERTEX] = data[0]
+	arrays[Mesh.ARRAY_NORMAL] = data[1]
+	arrays[Mesh.ARRAY_COLOR] = data[2]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var node := MeshInstance3D.new()
-	node.name = "Junctions_%d_%d" % [chunk.x, chunk.y]
+	node.name = node_name
 	node.mesh = mesh
 	node.material_override = _material
-	node.position = data["origin"]
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = VISIBILITY_M
 	add_child(node)
-	_nodes[chunk] = node
-	_live[chunk] = data["counts"]
+	return node
 
 
 func free_chunk(chunk: Vector2i) -> void:
@@ -143,6 +170,7 @@ func free_chunk(chunk: Vector2i) -> void:
 
 
 func clear() -> void:
+	end_warm_up()
 	for chunk: Vector2i in _nodes.keys():
 		free_chunk(chunk)
 	_sites = null

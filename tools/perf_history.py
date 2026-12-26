@@ -35,6 +35,11 @@ and exits 3 – when the run's device and quality appear in the history (the dev
 recorded on). On another device, or with an empty history, the same lines are a warning only. A
 file without a top-level `budget_ms` has no absolute check; a view's `budget_ms` is not part of its
 view_hash.
+
+Quality levels (TASK-317b): `qualities` of perf_views.json replaces `budget_ms` for one level (the
+first part of the run's quality, "ULTRA" of "ULTRA/fsr2_quality") and may add `p95_ms`, a limit on
+the frame time 95 % of the sampled frames stay under (a 14th SUITE_ROW field, history column
+`p95_ms`; blank in older rows); both are checked and gated the same way.
 """
 
 import argparse
@@ -69,6 +74,7 @@ COLUMNS = [
 	"compiles",
 	"mode",
 	"compile_kinds",
+	"p95_ms",
 ]
 # A view whose camera or stress settings change gets a new view_hash, so it is never compared
 # with numbers of another camera; a cold run is never compared with a warm one.
@@ -104,15 +110,22 @@ def parse_log(text):
 			run["notes"].append(line[len("SUITE_NOTE "):])
 		elif line.startswith("SUITE_ROW "):
 			parts = line.split()
-			if len(parts) not in (9, 12, 13):
+			if len(parts) not in (9, 12, 13, 14):
 				raise ValueError("bad SUITE_ROW: " + line)
-			new = {"hitch_ms": None, "hitches": None, "compiles": None, "compile_kinds": None}
+			new = {
+				"hitch_ms": None,
+				"hitches": None,
+				"compiles": None,
+				"compile_kinds": None,
+				"p95_ms": None,
+			}
 			if len(parts) >= 12:
 				new = {
 					"hitch_ms": float(parts[9]),
 					"hitches": int(parts[10]),
 					"compiles": None if parts[11] == "n/a" else int(parts[11]),
-					"compile_kinds": _kinds(parts[12]) if len(parts) == 13 else None,
+					"compile_kinds": _kinds(parts[12]) if len(parts) >= 13 else None,
+					"p95_ms": float(parts[13]) if len(parts) == 14 else None,
 				}
 			run["rows"].append(
 				{
@@ -174,12 +187,21 @@ def view_hashes(views_text):
 	return hashes
 
 
-def view_budgets(views_text):
-	"""{(group, view): budget ms} of a perf_views.json text: the view's `budget_ms`, else the
-	top-level one; {} when the file has no top-level `budget_ms` (no absolute check)."""
+def quality_settings(data, quality):
+	"""The `qualities` entry of the level of `quality` ("ULTRA/fsr2_quality" -> ULTRA); {} without."""
+	return data.get("qualities", {}).get(quality.split("/")[0], {})
+
+
+def view_budgets(views_text, quality=""):
+	"""{(group, view): budget ms} of a perf_views.json text: the budget of `quality` if it has its
+	own, else the view's `budget_ms`, else the top-level one; {} when the file has no top-level
+	`budget_ms` (no absolute check)."""
 	data = json.loads(views_text)
 	if data.get("budget_ms") is None:
 		return {}
+	own = quality_settings(data, quality).get("budget_ms")
+	if own is not None:
+		return {(g["name"], v["name"]): float(own) for g in data["groups"] for v in g["views"]}
 	default = float(data["budget_ms"])
 	return {
 		(group["name"], view["name"]): float(view.get("budget_ms", default))
@@ -196,6 +218,13 @@ def over_budget(run, budgets):
 		if budget is not None and row["avg_ms"] > budget:
 			result.append((row, budget))
 	return result
+
+
+def over_p95(run, limit):
+	"""The rows of `run` whose p95 is over `limit` ms (None: no limit; a row without p95 passes)."""
+	if limit is None:
+		return []
+	return [row for row in run["rows"] if row.get("p95_ms") is not None and row["p95_ms"] > limit]
 
 
 def budget_gated(run, history):
@@ -346,11 +375,12 @@ def format_table(run):
 	lines = [
 		"%s, viewport %s, quality %s, mode %s"
 		% (run["device"], run["viewport"], run["quality"], run.get("mode") or "warm"),
-		"%-15s %-11s %9s %9s %8s %8s %6s %7s %8s %7s %8s  %s"
+		"%-15s %-19s %9s %9s %9s %8s %8s %6s %7s %8s %7s %8s  %s"
 		% (
 			"group",
 			"view",
 			"avg ms",
+			"p95 ms",
 			"max ms",
 			"GPU ms",
 			"CPU ms",
@@ -367,12 +397,14 @@ def format_table(run):
 		hitches = "%7d" % row["hitches"] if row.get("hitches") is not None else "%7s" % "n/a"
 		compiles = "%8d" % row["compiles"] if row.get("compiles") is not None else "%8s" % "n/a"
 		kinds = row.get("compile_kinds") or "n/a"
+		p95 = "%9.2f" % row["p95_ms"] if row.get("p95_ms") is not None else "%9s" % "n/a"
 		lines.append(
-			"%-15s %-11s %9.2f %9.2f %8.2f %8.2f %6d %7d %s %s %s  %s"
+			"%-15s %-19s %9.2f %s %9.2f %8.2f %8.2f %6d %7d %s %s %s  %s"
 			% (
 				row["group"],
 				row["view"],
 				row["avg_ms"],
+				p95,
 				row["max_ms"],
 				row["gpu_ms"],
 				row["cpu_ms"],
@@ -461,7 +493,7 @@ def main(argv):
 		print("\nChange against the last recorded run:")
 		compared = compare(run, history_rows(args.history))
 		for row, _old, flagged, text in compared:
-			print("  %s%-15s %-10s %s" % ("REGRESSION " if flagged else "", row["group"], row["view"], text))
+			print("  %s%-15s %-19s %s" % ("REGRESSION " if flagged else "", row["group"], row["view"], text))
 			if flagged:
 				status = 3
 		if all(old is None for _row, old, _flagged, _text in compared):
@@ -469,8 +501,11 @@ def main(argv):
 				"WARNING: no recorded run matches (device %s, viewport %s, quality %s, views): "
 				"nothing was compared" % (run["device"], run["viewport"], run["quality"])
 			)
-	over = over_budget(run, view_budgets(Path(args.views).read_text()))
-	if over:
+	views_text = Path(args.views).read_text()
+	over = over_budget(run, view_budgets(views_text, run["quality"]))
+	p95_limit = quality_settings(json.loads(views_text), run["quality"]).get("p95_ms")
+	slow = over_p95(run, p95_limit)
+	if over or slow:
 		gated = budget_gated(run, history_rows(args.history))
 		if gated:
 			print("\nAbsolute frame budget:")
@@ -484,6 +519,11 @@ def main(argv):
 			print(
 				"  %s%s/%s: avg %.2f ms > budget %.2f ms"
 				% ("OVER BUDGET " if gated else "", row["group"], row["view"], row["avg_ms"], budget)
+			)
+		for row in slow:
+			print(
+				"  %s%s/%s: p95 %.2f ms > budget %.2f ms"
+				% ("OVER BUDGET " if gated else "", row["group"], row["view"], row["p95_ms"], p95_limit)
 			)
 	if args.record:
 		commit = args.commit or git_commit()

@@ -764,6 +764,10 @@ func build(grid: HexGrid) -> void:
 	build_stage.emit(&"water_plane")
 	LoadTimeline.stage("water_plane")
 	_tiles_root.add_child(WaterPlane.build(rect, DETAIL_SIZE))
+	if quality.get("far_land", false) and _backdrop != null:
+		_tiles_root.add_child(
+			FarLand.build(_backdrop.outer_rect(), _backdrop.mesh_height_at, satellite)
+		)
 	Wind.setup(quality.get("wind", true))
 	LoadTimeline.done("water_plane")
 	await _pause()
@@ -1456,6 +1460,8 @@ func end_warm_up() -> void:
 	_vegetation.end_warm_up()
 	if _railway_furniture != null:
 		_railway_furniture.end_warm_up()
+	if is_instance_valid(_junction_props):
+		_junction_props.end_warm_up()
 
 
 ## The terrain chunks (fine and coarse nodes), for tests and statistics.

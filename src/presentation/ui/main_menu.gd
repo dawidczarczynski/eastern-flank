@@ -39,8 +39,8 @@ var _devtools_page: Control
 var _devtools_title: Label
 var _arena_button: Button
 var _terrain_button: Button  # devtools: the bare staff map; a click on a hex shows its terrain
-## Devtools switches (toggle rows): graphics quality (Auto / LOW / HIGH, lit when forced), true
-## unit size, look preset (lit when not the default) and the FPS overlay.
+## Devtools switches (toggle rows): graphics quality (Auto / LOW / HIGH / ULTRA, lit when forced),
+## true unit size, look preset (lit when not the default) and the FPS overlay.
 var _quality_row: StaffMapWindow.ToggleRow
 var _look_row: StaffMapWindow.ToggleRow
 var _fps_row: StaffMapWindow.ToggleRow
@@ -389,7 +389,7 @@ func _build_devtools(column: VBoxContainer) -> void:
 
 func _on_quality_pressed() -> void:
 	var dev := _dev_tunables()
-	dev.quality_choice = (int(dev.quality_choice) + 1) % 3
+	dev.quality_choice = (int(dev.quality_choice) + 1) % 4
 	_refresh_devtools_switches()
 
 
@@ -422,7 +422,7 @@ func _on_vehicle_pressed() -> void:
 
 func _refresh_devtools_switches() -> void:
 	var dev := _dev_tunables()
-	var quality_names := ["AUTO", "LOW", "HIGH"]
+	var quality_names := ["AUTO", "LOW", "HIGH", "ULTRA"]
 	var quality := int(dev.quality_choice)
 	_quality_row.set_value(quality != 0, quality_names[quality])  # 0 = DevTunables.QualityChoice.AUTO
 	var default_look: StringName = (load(LOOK_PRESET_SCRIPT) as GDScript).get("DEFAULT_PRESET")

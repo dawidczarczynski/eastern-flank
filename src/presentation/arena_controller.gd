@@ -732,7 +732,11 @@ func _add_check(parent: Control, label: String, handler: Callable) -> CheckBox:
 ## The "View" section body: quality, look, grid, FPS overlay, camera limits.
 func _build_view_switches(inner: VBoxContainer) -> void:
 	_add_picker(
-		inner, "Quality", ["Auto", "LOW", "HIGH"], DevTunables.quality_choice, _on_quality_picked
+		inner,
+		"Quality",
+		["Auto", "LOW", "HIGH", "ULTRA"],
+		DevTunables.quality_choice,
+		_on_quality_picked
 	)
 	var looks: Array = LookPreset.PRESETS.keys()
 	var names: Array = []

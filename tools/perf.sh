@@ -18,6 +18,9 @@
 #           view's avg is over `budget_ms` of tools/perf_views.json (16.6 ms; a view may override
 #           it) and names the view, its avg and the budget – on the device / quality the history
 #           was recorded with; on another device the same lines are only a warning.
+#           ULTRA (TASK-317b): tools/perf.sh --suite --quality=ultra --record measures and records the
+#           ULTRA level apart; its limits (avg 28 ms, p95 33.3 ms, a hitch over 50 ms) are the
+#           `qualities` entry of tools/perf_views.json. HIGH rows are only compared with HIGH rows.
 #   --cold  (with --suite) every pipeline compiles afresh: the Godot pipeline cache is off and user://
 #           is a throw-away directory (SCREENSHOT_COLD=1, see tools/screenshot.sh); history mode `cold`,
 #           never compared with warm rows. The GPU driver's own shader cache stays (not clearable).

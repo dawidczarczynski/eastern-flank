@@ -1,7 +1,10 @@
 {
 	"budget_ms": 16.6,
 	"hitch_ms": 25,
-	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with – `start`; TASK-275b moved it closer, CameraRig.START_DISTANCE, so `overview` keeps the former start camera as an explicit focus); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). Coordinates are on the Suwalki map (1 world unit = 144 m); the `suwalki_town` group is the contact battle cut of the theatre layer at Suwalki town (TASK-195a: the town centre is not on the Suwalki battle map).",
+	"qualities": {
+		"ULTRA": {"budget_ms": 28, "p95_ms": 33.3, "hitch_ms": 50}
+	},
+	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with – `start`; TASK-275b moved it closer, CameraRig.START_DISTANCE, so `overview` keeps the former start camera as an explicit focus); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). `qualities` (TASK-317b) replaces these numbers for one quality level and may add `p95_ms`, the limit of the frame time 95 % of the frames stay under (ULTRA: at least 30 FPS on the RX 580); the top-level numbers are HIGH's. The `model_scene` group is the model scene of TASK-317b-g, an estate of blocks and the lake shore at Suwalki town, from the street to 1.5 km up. Coordinates are on the Suwalki map (1 world unit = 144 m); the `suwalki_town` group is the contact battle cut of the theatre layer at Suwalki town (TASK-195a: the town centre is not on the Suwalki battle map).",
 	"groups": [
 		{
 			"name": "suwalki",
@@ -27,6 +30,20 @@
 			"scenario": "contact_battle",
 			"views": [
 				{"name": "town", "focus": [60.5, 34.5, 30.0, 1.2]}
+			]
+		},
+		{
+			"name": "model_scene",
+			"scenario": "contact_battle",
+			"views": [
+				{"name": "scene_estate_main", "focus": [65.0, 6.0, 30.0, 4.0]},
+				{"name": "scene_estate_200", "focus": [65.0, 6.0, 30.0, 1.39]},
+				{"name": "scene_estate_700", "focus": [65.0, 6.0, 30.0, 4.85]},
+				{"name": "scene_estate_1500", "focus": [65.0, 6.0, 30.0, 10.4]},
+				{"name": "scene_estate_street", "focus": [65.0, 6.0, 30.0, 0.25]},
+				{"name": "scene_lake_main", "focus": [61.0, 30.5, 20.0, 3.0]},
+				{"name": "scene_lake_200", "focus": [61.0, 30.5, 20.0, 1.39]},
+				{"name": "scene_lake_700", "focus": [61.0, 30.5, 20.0, 4.85]}
 			]
 		}
 	]

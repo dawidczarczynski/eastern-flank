@@ -61,6 +61,11 @@ uniform sampler2D water_levels : filter_nearest, repeat_disable;
 // x, z, width, depth of the field (world units).
 uniform vec4 water_field_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float water_field_range = 8.0;
+// Largest pixel footprint (metres) the water paint is widened for. The field only knows distances up
+// to water_field_range: a wider pixel, as on all ground seen flat from ~2 km on, takes every spot for
+// water and turns the far land blue. ULTRA caps it (TerrainGround.set_water_footprint_cap); the
+// default leaves the shipped picture as it is.
+uniform float water_footprint_cap_m = 1e9;
 uniform float water_units_per_m = 0.0069;
 // World y = metres * x + y.
 uniform vec2 water_vertical = vec2(0.0104, 0.0);
@@ -310,20 +315,21 @@ void fragment() {
 	float water_cover = 0.0;
 	vec3 water_sky = vec3(0.0);
 	if (water_field_on) {
+		float water_px_m = min(px_m, water_footprint_cap_m);
 		float d_river = (texture(water_river, fuv).r - 0.5) * 2.0 * water_field_range;
 		// The river is at least 1.5 px wide.
-		float half_px = 0.75 * px_m;
+		float half_px = 0.75 * water_px_m;
 		// Only where the drawn ground lies at the river's level (a texel with no level paints).
 		float ground_m = (world_pos.y - water_vertical.y) / water_vertical.x;
 		float tol = water_tol.x + water_tol.y * px_m;
 		float at_level = 1.0 - smoothstep(tol, tol + 0.25, ground_m - texture(water_levels, fuv).r);
-		float river_cover = (1.0 - smoothstep(half_px - 0.5 * px_m, half_px + 0.5 * px_m, d_river)) * at_level;
+		float river_cover = (1.0 - smoothstep(half_px - 0.5 * water_px_m, half_px + 0.5 * water_px_m, d_river)) * at_level;
 		// A lake: inside its smooth outline, whatever the mesh does (its own surface draws over it).
-		float lake_half = max(0.5 * px_m, 0.1);
+		float lake_half = max(0.5 * water_px_m, 0.1);
 		float lake_cover = 1.0 - smoothstep(-lake_half, lake_half, d_lake);
 		water_cover = max(river_cover, lake_cover);
 		// Wet ground along the shore: 0 at the waterline, up to the band width (never thinner than a pixel).
-		float band = max(water_wet_band_m, px_m);
+		float band = max(water_wet_band_m, water_px_m);
 		float shore = min(max(d_river - half_px, 0.0), abs(d_lake));
 		float wet = (1.0 - smoothstep(0.0, band, shore)) * (1.0 - water_cover);
 		albedo *= 1.0 - water_wet_darkening * wet;

@@ -2,6 +2,7 @@ extends TestCase
 
 const LOW := GraphicsQuality.Level.LOW
 const HIGH := GraphicsQuality.Level.HIGH
+const ULTRA := GraphicsQuality.Level.ULTRA
 
 
 func test_detect_gpu_is_high() -> void:
@@ -23,7 +24,9 @@ func test_parse_override() -> void:
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=low"])), LOW)
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=HIGH"])), HIGH)
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--foo"])), -1)
-	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=ultra"])), -1)
+	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=ultra"])), ULTRA)
+	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=Ultra"])), ULTRA)
+	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=insane"])), -1)
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray()), -1)
 
 

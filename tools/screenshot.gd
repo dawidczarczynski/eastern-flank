@@ -193,7 +193,7 @@ func _process(_delta: float) -> bool:
 		TerrainMacroDebug.start(_battle)
 		if OS.get_environment("SCREENSHOT_FREEZE_CLOUDS") != "":
 			# Strict before / after compares: the cloud shadows stop where they are.
-			RenderingServer.global_shader_parameter_set(&"cloud_speed", 0.0)
+			CloudShadows.set_speed(0.0)
 		if OS.get_environment("SCREENSHOT_FREEZE_WIND") != "":
 			# TASK-242: no sway either (vegetation stands still for tile compares).
 			RenderingServer.global_shader_parameter_set(&"wind_strength", 0.0)

@@ -1,6 +1,6 @@
 # TASK-317c: Model scene (2/6) – ground, streets and vegetation
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation + tools + data
 - **Depends on**: TASK-317b
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering"

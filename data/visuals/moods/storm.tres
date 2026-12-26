@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="BattleMood" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/battle_mood.gd" id="1_mood"]
+[ext_resource type="Texture2D" path="res://assets/third_party/hdri/overcast_soil_puresky/sky_4k.hdr" id="2_sky"]
+
+[resource]
+script = ExtResource("1_mood")
+sun_elevation_deg = 15.0
+sun_color = Color(1, 0.7843, 0.5804, 1)
+sun_energy = 4.2
+sun_angular_deg = 0.4
+ambient_zenith = Color(0.2078, 0.3765, 0.4353, 1)
+ambient_horizon = Color(0.498, 0.6392, 0.6784, 1)
+ambient_ground = Color(0.2, 0.251, 0.2353, 1)
+ambient_energy = 0.8
+cloud_speed_m = 22.0
+cloud_shadow_strength = 0.8
+haze_begin_m = 2200.0
+haze_end_m = 30000.0
+haze_color = Color(0.8392, 0.8667, 0.8314, 1)
+haze_sun_scatter = 0.3
+shaft_energy = 0.7
+shaft_color = Color(1, 0.851, 0.6588, 1)
+shaft_density_per_km = 0.2
+shaft_height_m = 500.0
+exposure = 1.25
+saturation = 0.98
+contrast = 1.08
+shadow_tint = Color(0.08627, 0.2118, 0.2471, 1)
+shadow_weight = 0.2
+highlight_tint = Color(1, 0.8863, 0.7059, 1)
+highlight_weight = 0.12
+panorama = ExtResource("2_sky")
+panorama_turn_deg = 60.0
+panorama_levels = Vector3(0.55, 1.0, 1.9)
+panorama_color = 0.1
+panorama_lift = 3.0
+cloud_dark = Color(0.1098, 0.2118, 0.2471, 1)
+sky_mid = Color(0.4902, 0.5725, 0.5882, 1)
+cloud_light = Color(1, 0.9412, 0.8392, 1)
+sky_energy = 1.25
+cloud_height_m = 1300.0
+cloud_period_m = 3400.0
+panorama_base_deg = 6.0
+water_sky = Color(0.7647, 0.7765, 0.7216, 1)
+water_sky_strength = 0.55

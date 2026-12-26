@@ -43,6 +43,8 @@ func test_quality_choices_map_to_levels() -> void:
 	DevTunables.activate()
 	DevTunables.quality_choice = DevTunables.QualityChoice.HIGH
 	assert_eq(DevTunables.quality_override(), GraphicsQuality.Level.HIGH)
+	DevTunables.quality_choice = DevTunables.QualityChoice.ULTRA
+	assert_eq(DevTunables.quality_override(), GraphicsQuality.Level.ULTRA)
 
 
 func test_unlocking_the_camera_halves_the_minimum_and_doubles_the_maximum() -> void:

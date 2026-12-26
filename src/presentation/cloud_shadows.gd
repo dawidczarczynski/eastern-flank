@@ -11,6 +11,7 @@ const NOISE_PERIODS: Array[int] = [3, 6, 12]
 const NOISE_SEED := 2011
 
 static var _strength := 0.0
+static var _speed := 0.0
 static var _added: Dictionary = {}
 static var _texture: ImageTexture
 
@@ -43,15 +44,31 @@ static func setup(enabled: bool) -> void:
 	_add(
 		&"cloud_scale", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, MapScale.to_units(values["scale_m"])
 	)
-	_add(
-		&"cloud_speed", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, MapScale.to_units(values["speed_m"])
-	)
+	set_speed(MapScale.to_units(values["speed_m"]))
 	_add(&"cloud_drift", RenderingServer.GLOBAL_VAR_TYPE_VEC2, drift)
 	_add(
 		&"cloud_sun_offset",
 		RenderingServer.GLOBAL_VAR_TYPE_VEC2,
-		away * MapScale.to_units(values["height_m"])
+		(
+			away * MapScale.to_units(values["height_m"])
+			+ (values.get("start_m", Vector2.ZERO) as Vector2) / MapScale.metres_per_unit
+		)
 	)
+
+
+## The clouds' drift in world units a second (0: they stand still, SCREENSHOT_FREEZE_CLOUDS).
+static func set_speed(units: float) -> void:
+	_speed = units
+	_add(&"cloud_speed", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, units)
+
+
+## Whether the globals exist: a shader compiled before that never sees them.
+static func is_registered() -> bool:
+	return not _added.is_empty()
+
+
+static func speed() -> float:
+	return _speed
 
 
 ## The strength last set (the RenderingServer keeps no globals under the headless dummy renderer).

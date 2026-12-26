@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="BattleMood" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/battle_mood.gd" id="1_mood"]
+[ext_resource type="Texture2D" path="res://assets/third_party/hdri/belfast_sunset_puresky/sky_4k.hdr" id="2_sky"]
+
+[resource]
+script = ExtResource("1_mood")
+sun_elevation_deg = 21.0
+sun_color = Color(1, 0.8627, 0.7059, 1)
+sun_energy = 2.8
+sun_angular_deg = 0.8
+ambient_zenith = Color(0.498, 0.549, 0.7686, 1)
+ambient_horizon = Color(0.7255, 0.7137, 0.8, 1)
+ambient_ground = Color(0.3412, 0.3373, 0.3608, 1)
+ambient_energy = 0.8
+cloud_speed_m = 12.0
+cloud_shadow_strength = 0.35
+haze_begin_m = 250.0
+haze_end_m = 16000.0
+haze_color = Color(0.7176, 0.7216, 0.8235, 1)
+haze_sun_scatter = 0.12
+shaft_energy = 0.5
+shaft_color = Color(1, 0.902, 0.8, 1)
+shaft_density_per_km = 0.25
+shaft_height_m = 400.0
+exposure = 1.1
+saturation = 0.92
+contrast = 1.02
+shadow_tint = Color(0.2039, 0.2275, 0.3216, 1)
+shadow_weight = 0.14
+highlight_tint = Color(1, 0.9137, 0.8235, 1)
+highlight_weight = 0.1
+panorama = ExtResource("2_sky")
+panorama_turn_deg = 0.0
+panorama_levels = Vector3(0.6, 1.0, 2.6)
+panorama_color = 0.25
+panorama_lift = 3.5
+cloud_dark = Color(0.5529, 0.5608, 0.6824, 1)
+sky_mid = Color(0.7765, 0.7529, 0.8471, 1)
+cloud_light = Color(0.9412, 0.8863, 0.8549, 1)
+sky_energy = 1.0
+cloud_height_m = 2200.0
+cloud_period_m = 3400.0
+panorama_base_deg = 6.0
+water_sky = Color(0.7686, 0.7529, 0.8235, 1)
+water_sky_strength = 0.5

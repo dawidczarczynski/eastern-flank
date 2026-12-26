@@ -65,6 +65,8 @@ const REJECT_TOASTS := {
 
 ## Active graphics quality switches (GraphicsQuality.features); views read them before use.
 var quality: Dictionary = {}
+## Name of the quality level the battle runs on ("HIGH", "ULTRA", ...; tools/perf_suite.gd).
+var quality_name := "HIGH"
 ## True once _ready has built the whole scene (it waits one frame so the loading screen shows).
 var is_built := false
 ## Scenario to start (Scenario.NAMES); "" = the `--scenario=` user argument, else the default
@@ -635,10 +637,11 @@ func _notification(what: int) -> void:
 	FramePacing.apply_notification(what)
 	if what == NOTIFICATION_PREDELETE:
 		_far_shadow.free_all()
+		MoodAir.release(self)
 
 
-## Picks LOW/HIGH (`--quality=` user argument, else detected from renderer and adapter) and applies
-## the environment, sun and viewport switches this scene owns.
+## Picks LOW/HIGH/ULTRA (`--quality=` user argument, else detected from renderer and adapter) and
+## applies the environment, sun and viewport switches this scene owns.
 func _setup_graphics_quality() -> void:
 	var override := DevTunables.quality_override()
 	if override < 0:
@@ -662,12 +665,18 @@ func _setup_graphics_quality() -> void:
 	# The first word is the quality key of docs/perf/history.csv (tools/perf_history.py): plain
 	# HIGH rows were recorded with 4x MSAA, so any other AA mode (the FSR2 default too) or dynamic
 	# resolution gets its own key and is never compared with them.
-	var key := GraphicsQuality.level_name(level)
-	if quality["aa"] != GraphicsQuality.AA_HISTORY_BASE and level == GraphicsQuality.Level.HIGH:
+	quality_name = GraphicsQuality.level_name(level)
+	var key := quality_name
+	if quality["aa"] != GraphicsQuality.AA_HISTORY_BASE and level != GraphicsQuality.Level.LOW:
 		key += "/" + String(quality["aa"])
 	if quality["dynamic_resolution"]:
 		key += "+dynres"
 	print("Graphics quality: %s (%s)" % [key, source])
+	var mood: BattleMood = null
+	if quality.get("mood", false):
+		mood = BattleMood.load_named(OS.get_environment(BattleMood.ENV))
+		print("Battle mood: %s" % mood.resource_path.get_file().get_basename())
+	MoodAir.prepare(mood, self)  # before anything reads the look (sun, clouds, grade)
 	var world_env := $WorldEnvironment as WorldEnvironment
 	# Own copy: the resource is shared and cached, runtime switches must not leak into it.
 	world_env.environment = world_env.environment.duplicate() as Environment
@@ -675,6 +684,7 @@ func _setup_graphics_quality() -> void:
 	GraphicsQuality.apply_sun($Sun as DirectionalLight3D, quality)
 	LookPreset.apply_to_sun($Sun as DirectionalLight3D, world_env.environment)
 	GraphicsQuality.apply_viewport(get_viewport(), quality)
+	MoodAir.attach(self, mood, world_env.environment, quality)
 	if quality["dynamic_resolution"]:
 		var driver := DynamicResolutionDriver.new()
 		driver.name = "DynamicResolution"

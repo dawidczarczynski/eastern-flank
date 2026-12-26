@@ -178,6 +178,10 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	material.set_shader_parameter(&"water_shallow_color", look.river_shallow)
 	material.set_shader_parameter(&"water_lake_color", look.lake_shallow)
 	material.set_shader_parameter(&"water_reach_sky_share", look.reach_sky_share)
+	var sky := LookPreset.water_sky()
+	if not sky.is_empty():
+		material.set_shader_parameter(&"water_sky_color", sky["color"])
+		material.set_shader_parameter(&"water_sky_strength", sky["strength"])
 	material.set_shader_parameter(&"water_marsh_color", look.marsh_color)
 	material.set_shader_parameter(&"water_marsh_strength", look.marsh_strength)
 	material.set_shader_parameter(&"water_field_on", true)
@@ -189,6 +193,16 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 static func set_cheap_ground(material: ShaderMaterial, quality: Dictionary) -> void:
 	var inset := float(quality.get("terrain_bed_inset_m", -1.0))
 	material.set_shader_parameter(&"bed_inset_m", inset)
+	set_water_footprint_cap(material, quality)
+
+
+## Keeps the water paint off the far land (GraphicsQuality "water_footprint_cap": share of the water
+## field's range a pixel's footprint counts up to). Without the key the shader's own value stays.
+static func set_water_footprint_cap(material: ShaderMaterial, quality: Dictionary) -> void:
+	if quality.has("water_footprint_cap"):
+		material.set_shader_parameter(
+			&"water_footprint_cap_m", float(quality["water_footprint_cap"]) * WaterField.RANGE_M
+		)
 
 
 ## The ground of the towns and villages (TASK-274e, TownGroundMap) of a terrain material at the

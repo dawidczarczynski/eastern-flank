@@ -529,6 +529,10 @@ static func material(
 	result.set_shader_parameter(&"tree_height_m", look.tree_height_m)
 	result.set_shader_parameter(&"reflect_reach", look.reflect_reach)
 	result.set_shader_parameter(&"reflect_strength", look.reflect_strength)
+	var sky := LookPreset.water_sky()
+	if not sky.is_empty():
+		result.set_shader_parameter(&"sky_color", sky["color"])
+		result.set_shader_parameter(&"sky_strength", sky["strength"])
 	result.set_shader_parameter(&"detail_share", settings.detail_share)
 	result.set_shader_parameter(&"flow_scale", 1.0 if flow else 0.0)
 	result.set_shader_parameter(

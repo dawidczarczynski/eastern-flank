@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="BattleMood" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/battle_mood.gd" id="1_mood"]
+[ext_resource type="Texture2D" path="res://assets/third_party/hdri/drackenstein_quarry_puresky/sky_4k.hdr" id="2_sky"]
+
+[resource]
+script = ExtResource("1_mood")
+sun_elevation_deg = 11.0
+sun_color = Color(1, 0.749, 0.5176, 1)
+sun_energy = 3.4
+sun_angular_deg = 0.6
+ambient_zenith = Color(0.4588, 0.4078, 0.3529, 1)
+ambient_horizon = Color(0.6588, 0.5686, 0.4784, 1)
+ambient_ground = Color(0.251, 0.2196, 0.1843, 1)
+ambient_energy = 0.7
+cloud_speed_m = 16.0
+cloud_shadow_strength = 0.6
+haze_begin_m = 400.0
+haze_end_m = 18000.0
+haze_color = Color(0.5608, 0.4863, 0.4, 1)
+haze_sun_scatter = 0.2
+shaft_energy = 0.8
+shaft_color = Color(1, 0.7843, 0.5647, 1)
+shaft_density_per_km = 0.22
+shaft_height_m = 400.0
+exposure = 1.05
+saturation = 0.68
+contrast = 1.02
+shadow_tint = Color(0.1882, 0.1529, 0.1216, 1)
+shadow_weight = 0.2
+highlight_tint = Color(0.9412, 0.8039, 0.6275, 1)
+highlight_weight = 0.2
+panorama = ExtResource("2_sky")
+panorama_turn_deg = 0.0
+panorama_levels = Vector3(0.55, 1.0, 2.6)
+panorama_color = 0.3
+panorama_lift = 3.5
+cloud_dark = Color(0.3294, 0.2863, 0.2471, 1)
+sky_mid = Color(0.6118, 0.5333, 0.4392, 1)
+cloud_light = Color(0.8627, 0.7529, 0.6039, 1)
+sky_energy = 1.0
+cloud_height_m = 1500.0
+cloud_period_m = 3400.0
+panorama_base_deg = 6.0
+water_sky = Color(0.702, 0.6039, 0.4863, 1)
+water_sky_strength = 0.45

@@ -33,6 +33,15 @@ func test_a_sampled_frame_counts_for_both() -> void:
 	assert_true(absf(h.avg_ms() - (148 * 10.0 + 30.0 + 12.0) / 150.0) < 0.0001)
 
 
+func test_p95_is_the_nearest_rank_of_the_sampled_frames() -> void:
+	assert_eq(_hitches().p95_ms(), 0.0, "no frames")
+	assert_eq(_run({3: 60000, 50: 20000}).p95_ms(), 10.0, "one slow frame is no p95")
+	var slow := {}
+	for frame in range(100, 108):  # 8 of 150 are more than 5 %
+		slow[frame] = 20000
+	assert_eq(_run(slow).p95_ms(), 20.0)
+
+
 func test_frames_after_the_window_are_ignored() -> void:
 	var h := _run({})
 	h.add_frame(90000)

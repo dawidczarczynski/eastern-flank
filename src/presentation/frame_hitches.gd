@@ -25,6 +25,7 @@ var _hitches := 0
 var _sample_total_usec := 0
 var _sample_worst_usec := 0
 var _sample_count := 0
+var _samples := PackedInt64Array()
 var _counter_at_begin := 0
 var _compiles := 0
 var _kinds_at_begin := PackedInt32Array()
@@ -68,6 +69,7 @@ func begin(counter: int, kinds := PackedInt32Array()) -> void:
 	_sample_total_usec = 0
 	_sample_worst_usec = 0
 	_sample_count = 0
+	_samples.clear()
 	_compiles = 0
 	_counter_at_begin = counter
 
@@ -84,6 +86,7 @@ func add_frame(usec: int) -> void:
 		_sample_total_usec += usec
 		_sample_worst_usec = maxi(_sample_worst_usec, usec)
 		_sample_count += 1
+		_samples.append(usec)
 
 
 ## Ends the view with the counter sum now; returns (and keeps) the compiles of the view.
@@ -130,6 +133,15 @@ func max_ms() -> float:
 
 func avg_ms() -> float:
 	return _sample_total_usec / 1000.0 / maxi(_sample_count, 1)
+
+
+## The frame time 95 % of the sampled frames stay under (nearest rank).
+func p95_ms() -> float:
+	if _samples.is_empty():
+		return 0.0
+	var sorted := _samples.duplicate()
+	sorted.sort()
+	return sorted[ceili(sorted.size() * 0.95) - 1] / 1000.0
 
 
 func sample_count() -> int:

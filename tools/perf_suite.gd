@@ -37,7 +37,9 @@ var _notes: Array[String] = []
 func _init(root: Window, battle: Node, group_name: String) -> void:
 	_root = root
 	_battle = battle
-	var parsed := parse(FileAccess.get_file_as_string(VIEWS_PATH), group_name)
+	var parsed := parse(
+		FileAccess.get_file_as_string(VIEWS_PATH), group_name, String(battle.get("quality_name"))
+	)
 	error = parsed["error"]
 	if error != "":
 		return
@@ -61,11 +63,14 @@ func _init(root: Window, battle: Node, group_name: String) -> void:
 ## "hitch_ms": float}. A view needs a `name` (no spaces); `focus` is four numbers; `stress` must
 ## be the last view; `first_fight` needs a focus and may only be followed by the `stress` view.
 ## The file's top-level `hitch_ms` (frames over it count as hitches) must be positive.
-static func parse(text: String, group_name: String) -> Dictionary:
+## `qualities` may give the quality level `level_name` its own hitch_ms.
+static func parse(text: String, group_name: String, level_name := "") -> Dictionary:
 	var data: Variant = JSON.parse_string(text)
 	if not data is Dictionary or not (data as Dictionary).get("groups") is Array:
 		return {"group": {}, "error": 'the views file is not {"groups": [...]}', "hitch_ms": 0.0}
 	var hitch_ms := float((data as Dictionary).get("hitch_ms", 0.0))
+	var levels: Dictionary = (data as Dictionary).get("qualities", {})
+	hitch_ms = float((levels.get(level_name, {}) as Dictionary).get("hitch_ms", hitch_ms))
 	if hitch_ms <= 0.0:
 		return {"group": {}, "error": "the views file needs a positive hitch_ms", "hitch_ms": 0.0}
 	for group: Variant in data["groups"]:
@@ -262,7 +267,7 @@ func _print_view(view: Dictionary) -> void:
 	var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) / 1000
 	print(
 		(
-			"SUITE_ROW %s %s %.2f %.2f %.2f %.2f %d %d %.2f %d %d %s"
+			"SUITE_ROW %s %s %.2f %.2f %.2f %.2f %d %d %.2f %d %d %s %.2f"
 			% [
 				_group["name"],
 				view["name"],
@@ -276,6 +281,7 @@ func _print_view(view: Dictionary) -> void:
 				_hitches.hitches(),
 				compiles,
 				_hitches.kinds_text(),
+				_hitches.p95_ms(),
 			]
 		)
 	)

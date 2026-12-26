@@ -389,10 +389,16 @@ const REAL_SIZE_SUN := {
 
 ## Moving cloud shadows (TASK-201b, CloudShadows): strength 0 = off, the
 ## cloud pattern's period scale_m and drift speed_m (m/s) in metres (MapScale converts them), and
-## height_m, the cloud height that shifts the shadow away from the sun. A preset's "clouds" entry
+## height_m, the cloud height that shifts the shadow away from the sun, start_m where the pattern
+## starts. A preset's "clouds" entry
 ## is merged over CLOUDS_DEFAULT, and REAL_SIZE_CLOUDS over that (patches a few km wide, as on
 ## the aerial look reference).
-const CLOUDS_DEFAULT := {"strength": 0.0, "scale_m": 2600.0, "speed_m": 22.0, "height_m": 2000.0}
+const CLOUDS_DEFAULT := {
+	"strength": 0.0,
+	"scale_m": 2600.0,
+	"speed_m": 22.0,
+	"height_m": 2000.0,
+}
 const REAL_SIZE_CLOUDS := {"strength": 0.55}
 
 ## Satellite colour layer blend (TASK-192b, ADR 0031; SatelliteColour): near the camera the ground
@@ -734,6 +740,10 @@ static var _active: Dictionary = PRESETS[DEFAULT_PRESET]
 ## "vegetation" / "fields": Dictionary, "layer_tints": Array}. Empty in the game: only the dev
 ## tools set it, reset() clears it.
 static var _study := {}
+## The light and air of the running battle's BattleMood (ULTRA, TASK-317b), merged over the
+## REAL_SIZE_* values and under the study: "sun", "clouds", "air", "grade", "water_sky".
+## Empty on HIGH.
+static var _mood := {}
 
 
 ## The values of a preset (a copy); an unknown name warns and returns the default.
@@ -752,6 +762,7 @@ static func apply(preset_name: StringName) -> void:
 
 static func reset() -> void:
 	_study = {}
+	_mood = {}
 	apply(DEFAULT_PRESET)
 
 
@@ -761,10 +772,20 @@ static func set_study(values: Dictionary) -> void:
 	ColorGrade.reset_cache()
 
 
-## `merged` with the study's `key` entry merged in (nothing in the game).
-static func _with_study(merged: Dictionary, key: String) -> Dictionary:
-	if _study.has(key):
-		merged.merge((_study[key] as Dictionary).duplicate(true), true)
+## Sets the light and air of a BattleMood (BattleMood.look(); {} = the shipped look) and drops the
+## baked grade. The mood that is already set changes nothing, so HIGH keeps its baked grade.
+static func set_mood(values: Dictionary) -> void:
+	if values == _mood:
+		return
+	_mood = values.duplicate(true)
+	ColorGrade.reset_cache()
+
+
+## `merged` with the mood's and then the study's `key` entry merged in (nothing on HIGH).
+static func _with_overrides(merged: Dictionary, key: String) -> Dictionary:
+	for overrides: Dictionary in [_mood, _study]:
+		if overrides.has(key):
+			merged.merge((overrides[key] as Dictionary).duplicate(true), true)
 	return merged
 
 
@@ -794,7 +815,7 @@ static func autumn_share() -> float:
 
 ## Aerial perspective values (a copy): REAL_SIZE_AIR.
 static func air() -> Dictionary:
-	return _with_study(REAL_SIZE_AIR.duplicate(true), "air")
+	return _with_overrides(REAL_SIZE_AIR.duplicate(true), "air")
 
 
 static func _apply_real_size_air(env: Environment) -> void:
@@ -824,7 +845,7 @@ static func meadow() -> Dictionary:
 static func vegetation() -> Dictionary:
 	var merged := VEGETATION_DEFAULT.duplicate(true)
 	merged.merge((_active.get("vegetation", {}) as Dictionary).duplicate(true), true)
-	return _with_study(merged, "vegetation")
+	return _with_overrides(merged, "vegetation")
 
 
 ## Sun and ambient values of the active preset (a copy): SUN_DEFAULT with the preset's "sun"
@@ -833,7 +854,7 @@ static func sun() -> Dictionary:
 	var merged := SUN_DEFAULT.duplicate(true)
 	merged.merge((_active.get("sun", {}) as Dictionary).duplicate(true), true)
 	merged.merge(REAL_SIZE_SUN.duplicate(true), true)
-	return _with_study(merged, "sun")
+	return _with_overrides(merged, "sun")
 
 
 ## The unit vector towards the sun of `values` (sun()).
@@ -866,7 +887,7 @@ static func fields() -> Dictionary:
 	merged.merge((_active.get("fields", {}) as Dictionary).duplicate(true), true)
 	merged.merge(REAL_SIZE_FIELDS.duplicate(true), true)
 	_merge_catalog(merged["crops"])
-	return _with_study(merged, "fields")
+	return _with_overrides(merged, "fields")
 
 
 ## The shares and colours of the CropCatalog over `crops`; the older kinds the catalog does not
@@ -895,7 +916,7 @@ static func _merge_catalog(crops: Dictionary) -> void:
 static func satellite() -> Dictionary:
 	var merged := SATELLITE_DEFAULT.duplicate(true)
 	merged.merge((_active.get("satellite", {}) as Dictionary).duplicate(true), true)
-	return _with_study(merged, "satellite")
+	return _with_overrides(merged, "satellite")
 
 
 ## Cloud shadow values of the active preset (a copy): CLOUDS_DEFAULT with the preset's "clouds"
@@ -904,7 +925,7 @@ static func clouds() -> Dictionary:
 	var merged := CLOUDS_DEFAULT.duplicate(true)
 	merged.merge((_active.get("clouds", {}) as Dictionary).duplicate(true), true)
 	merged.merge(REAL_SIZE_CLOUDS.duplicate(true), true)
-	return _with_study(merged, "clouds")
+	return _with_overrides(merged, "clouds")
 
 
 ## `base` with the active preset's overrides and REAL_SIZE_GRADE merged in.
@@ -912,12 +933,18 @@ static func grade(base: Dictionary) -> Dictionary:
 	var merged := base.duplicate()
 	merged.merge(_active.get("grade", {}), true)
 	merged.merge(REAL_SIZE_GRADE, true)
-	return _with_study(merged, "grade")
+	return _with_overrides(merged, "grade")
 
 
 ## Water shader parameters of the active preset (empty for `current`).
 static func water_params() -> Dictionary:
 	return (_active.get("water", {}) as Dictionary).duplicate()
+
+
+## The sky colour lakes and rivers mirror under the battle's mood ({} on HIGH: the shaders' own):
+## {"color": Color, "strength": float}.
+static func water_sky() -> Dictionary:
+	return (_mood.get("water_sky", {}) as Dictionary).duplicate()
 
 
 ## Fog / exposure overrides of the active preset (nothing for `current`).

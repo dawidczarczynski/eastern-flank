@@ -323,8 +323,10 @@ class GateTest(unittest.TestCase):
 		self.assertEqual(history[6]["compiles"], "1")
 
 	def test_columns_end_with_the_new_ones(self):
-		self.assertEqual(perf_history.COLUMNS[-5:], ["hitch_ms", "hitches", "compiles", "mode", "compile_kinds"])
-		self.assertEqual(len(perf_history.COLUMNS), 19)
+		self.assertEqual(
+			perf_history.COLUMNS[-6:], ["hitch_ms", "hitches", "compiles", "mode", "compile_kinds", "p95_ms"]
+		)
+		self.assertEqual(len(perf_history.COLUMNS), 20)
 
 	def test_a_file_without_compile_kinds_still_reads_and_migrates(self):
 		header18 = ",".join(perf_history.COLUMNS[:18])
@@ -550,6 +552,61 @@ class BudgetReportTest(unittest.TestCase):
 		self.assertEqual(len(perf_history.history_rows(self.history)), 4)
 
 
+def log14(p95_mid="20.00", p95_stress="35.00", quality="ULTRA/fsr2_quality"):
+	"""A 14-field suite log (TASK-317b): log13 plus p95."""
+	text = log13(kinds_mid="0/0/0/0/0", kinds_stress="0/0/0/0/0")
+	lines = []
+	for line in text.splitlines():
+		if line.startswith("SUITE_ROW suwalki mid"):
+			line += " " + p95_mid
+		elif line.startswith("SUITE_ROW suwalki stress"):
+			line += " " + p95_stress
+		lines.append(line)
+	return "\n".join(lines).replace("quality: HIGH", "quality: " + quality) + "\n"
+
+
+QUALITY_VIEWS = BUDGET_VIEWS.replace(
+	'"budget_ms": 16.6, ', '"budget_ms": 16.6, "qualities": {"ULTRA": {"budget_ms": 31, "p95_ms": 33.3}}, ', 1
+)
+
+
+class QualityLevelTest(unittest.TestCase):
+	setUp = ReportTest.setUp
+	tearDown = ReportTest.tearDown
+	_main = ReportTest._main
+	_output = BudgetReportTest._output
+
+	def test_p95_is_read_and_shown(self):
+		run = perf_history.parse_log(log14())
+		self.assertEqual([row["p95_ms"] for row in run["rows"]], [20.0, 35.0])
+		self.assertIn("p95 ms", perf_history.format_table(run))
+		self.assertIsNone(perf_history.parse_log(log13())["rows"][0]["p95_ms"])
+
+	def test_a_level_has_its_own_budget(self):
+		ultra = perf_history.view_budgets(QUALITY_VIEWS, "ULTRA/fsr2_quality")
+		self.assertEqual(ultra, {("suwalki", "mid"): 31.0, ("suwalki", "stress"): 31.0})
+		self.assertEqual(perf_history.view_budgets(QUALITY_VIEWS, "HIGH/fsr2_quality")[("suwalki", "mid")], 16.6)
+
+	def test_over_p95_exits_3_once_recorded(self):
+		(self.base / "views.json").write_text(QUALITY_VIEWS)
+		self.assertEqual(self._output([log14()], "--record")[0], 0)
+		status, out = self._output([log14()], "--compare")
+		self.assertEqual(status, 3)
+		self.assertIn("OVER BUDGET suwalki/stress: p95 35.00 ms > budget 33.30 ms", out)
+		self.assertNotIn("suwalki/mid:", out)
+
+	def test_high_has_no_p95_limit(self):
+		run = perf_history.parse_log(log14(quality="HIGH"))
+		self.assertEqual(perf_history.over_p95(run, None), [])
+
+	def test_an_old_history_row_without_p95_still_compares(self):
+		path = self.base / "old.csv"
+		perf_history.append_history(path, perf_history.parse_log(log13()), "old", "2026-12-01")
+		new = perf_history.parse_log(log14(quality="HIGH"))
+		compared = perf_history.compare(new, perf_history.history_rows(path))
+		self.assertTrue(all(old is not None for _row, old, _flagged, _text in compared))
+
+
 class ViewsFileTest(unittest.TestCase):
 	def test_groups_text_lists_every_group(self):
 		lines = perf_history.groups_text().splitlines()
@@ -559,6 +616,12 @@ class ViewsFileTest(unittest.TestCase):
 	def test_the_views_file_has_a_budget_of_16_6_ms(self):
 		budgets = perf_history.view_budgets(perf_history.VIEWS_PATH.read_text())
 		self.assertEqual(budgets[("suwalki", "in_forest")], 16.6)
+
+	def test_ultra_has_30_fps_limits(self):
+		text = perf_history.VIEWS_PATH.read_text()
+		self.assertEqual(perf_history.view_budgets(text, "ULTRA")[("model_scene", "scene_lake_200")], 28.0)
+		data = perf_history.json.loads(text)
+		self.assertEqual(perf_history.quality_settings(data, "ULTRA/x")["p95_ms"], 33.3)
 
 
 if __name__ == "__main__":

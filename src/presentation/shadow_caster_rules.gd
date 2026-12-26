@@ -36,6 +36,8 @@ static var _added: Dictionary = {}
 static var _on := false
 static var _max_distance := 0.0
 static var _split := 0.25
+## End of the second cascade as a share of the range: 1 with two splits, less with four (ULTRA).
+static var _second_split := 1.0
 static var _toward_sun := Vector3.UP
 static var _cascade := Vector4.ZERO
 
@@ -74,6 +76,8 @@ static func apply(sun: DirectionalLight3D, quality: Dictionary) -> void:
 		RenderingServer.global_shader_parameter_set(LAYERS[layer], layer_uniform(rule))
 	_max_distance = sun.directional_shadow_max_distance
 	_split = sun.directional_shadow_split_1
+	var four := sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_second_split = sun.directional_shadow_split_2 if four else 1.0
 	_toward_sun = LookPreset.sun_toward(LookPreset.sun())
 	_on = true
 	print("Shadow caster rules: on (split %.2f of %.2f units)" % [_split, _max_distance])
@@ -123,9 +127,8 @@ static func update_view(camera: Camera3D, aspect: float) -> void:
 	if not _on:
 		return
 	# Godot sizes the cascades on min(shadow max distance, camera far).
-	var value := cascade_of(
-		camera.fov, aspect, camera.near, minf(_max_distance, camera.far), _split
-	)
+	var reach_end := minf(_max_distance, camera.far)
+	var value := cascade_of(camera.fov, aspect, camera.near, reach_end, _split, _second_split)
 	var reach := reach_per_height(camera.global_basis.z, _toward_sun)
 	value.z = reach.x
 	value.w = reach.y
@@ -140,13 +143,21 @@ static func update_view(camera: Camera3D, aspect: float) -> void:
 ## view depths [d_i, d_i+1] with d_0 = near and d_1 = near + split x (max - near); its light box is
 ## the sphere around the average of the slice's eight frustum corners through the farthest one
 ## (plus a texel and the penumbra each side), so the first cascade is always the narrower one.
+## With four splits (ULTRA) the second one ends at `second_split`; the shaders treat the third and
+## fourth like it: a caster whose shadow reaches past the first is drawn into all of them. A rule of
+## their own saved only 0.5 ms in a forest on ULTRA and sat in HIGH's vertex code: dropped.
 static func cascade_of(
-	fov_deg: float, aspect: float, near: float, max_distance: float, split: float
+	fov_deg: float,
+	aspect: float,
+	near: float,
+	max_distance: float,
+	split: float,
+	second_split := 1.0
 ) -> Vector4:
 	var far := maxf(max_distance, near + 0.001)
 	var first_end := near + split * (far - near)
 	var first := slice_radius(fov_deg, aspect, near, first_end)
-	var second := slice_radius(fov_deg, aspect, first_end, far)
+	var second := slice_radius(fov_deg, aspect, first_end, near + second_split * (far - near))
 	return Vector4(first_end, 2.0 * sqrt(first * second), 0.0, 0.0)
 
 
