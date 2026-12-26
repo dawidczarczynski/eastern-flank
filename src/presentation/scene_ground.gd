@@ -13,16 +13,23 @@ const LEAF := &"scene_leaf_specular"
 const DEFINE := "#define SCENE_LOOK\n"
 
 static var _on := false
+static var _look: SceneLook
 static var _variants: Dictionary[Shader, Shader] = {}
 
 
 ## Sets the colours of `look`; null switches them off.
 static func apply(look: SceneLook) -> void:
 	_on = look != null
+	_look = look
 	TownPavingMesh.end_fade_m = look.end_fade_m if _on else TownPavingMesh.EDGE_M
 	var values := values_of(look)
 	for key: StringName in values:
 		RenderingServer.global_shader_parameter_set(key, values[key])
+
+
+## The water of the look in use (TASK-317e), null on HIGH and LOW.
+static func water() -> SceneWater:
+	return _look.water if _look != null else null
 
 
 ## `shader` itself, or while the look is on its variant with SCENE_LOOK defined. For vertex shaders

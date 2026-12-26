@@ -516,6 +516,7 @@ func _build_impostors(chunk: Vector2i, _plan: Variant) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.name = "ForestImpostors_%d_%d" % [chunk.x, chunk.y]
 	node.multimesh = _impostor_multimesh
+	node.layers |= WaterMirror.seen_layers()
 	node.material_override = _impostor_material
 	node.position = Vector3(rect.position.x, 0.0, rect.position.y)
 	# TASK-201a (ADR 0030): the impostors cast, turned to the sun in the shadow pass

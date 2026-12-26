@@ -35,6 +35,9 @@ const REED_PEAK_TO_M := 0.9
 const REED_MAX_SLOPE := 0.268
 const REED_CHANCE := 1.0
 const REED_GAP_WAVELENGTH_M := 35.0
+## ULTRA: water depth where a belt ends (least, most) and the steepest shore with reeds.
+const SCENE_REED_END_M := Vector2(0.25, 1.15)
+const SCENE_REED_MAX_SLOPE := 0.268
 const REED_GAP_FROM := 0.3
 const REED_GAP_TO := 0.45
 ## Bank reeds on land no more than this over a lake's level within its band (a mouth's marsh,
@@ -148,6 +151,19 @@ static func reed_density(depth_m: float, slope: float, gap_noise: float) -> floa
 		* (1.0 - smoothstep(REED_PEAK_TO_M, REED_DEPTH_MAX_M, depth_m))
 	)
 	return band * smoothstep(REED_GAP_FROM, REED_GAP_TO, gap_noise)
+
+
+## The reed belts of ULTRA (TASK-317e): the twin of scene_reeds.gdshaderinc, for tests. Share 0..1
+## of the cells with a reed; the noises are -1..1: bays without reeds, clumps, single tufts.
+static func scene_reed_share(
+	depth_m: float, slope: float, bay: float, clump: float, fine: float
+) -> float:
+	if depth_m <= 0.0 or slope > SCENE_REED_MAX_SLOPE:
+		return 0.0
+	var end := lerpf(SCENE_REED_END_M.x, SCENE_REED_END_M.y, 0.5 + 0.5 * clump)
+	end *= smoothstep(-0.45, 0.05, bay)
+	var inside := 1.0 - smoothstep(0.45, 1.0, depth_m / maxf(end, 0.01))
+	return inside * smoothstep(-0.9, 0.1, fine + 1.4 * inside - 0.4)
 
 
 ## The chance of a lily on a cell: depth band x shelter x patch noise x LILY_CHANCE.
@@ -400,6 +416,22 @@ func _block_bridges(net: WaterNetwork) -> void:
 			for x in range(maxi(floori(lo.x), 0), mini(ceili(hi.x), size.x - 1) + 1):
 				var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
 				if p.distance_to(crossing.position) <= r:
+					data[(y * size.x + x) * 2] = 0
+
+
+## No data within `margin_m` of the `segments` (metres: from x, z, to x, z): no reeds or lilies
+## round the jetties of ULTRA (TASK-317e). Before the field's texture is made.
+func block_segments(segments: PackedVector4Array, margin_m: float) -> void:
+	for s in segments:
+		var a := Vector2(s.x, s.y)
+		var b := Vector2(s.z, s.w)
+		var grow := Vector2.ONE * margin_m
+		var from := texel_of(a.min(b) - grow)
+		var to := texel_of(a.max(b) + grow)
+		for y in range(maxi(from.y, 0), mini(to.y, size.y - 1) + 1):
+			for x in range(maxi(from.x, 0), mini(to.x, size.x - 1) + 1):
+				var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
+				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= margin_m:
 					data[(y * size.x + x) * 2] = 0
 
 

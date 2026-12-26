@@ -381,14 +381,23 @@ func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteCol
 		GrassTexture.lily_card(CARD_SIZE, LILY_CARD_SEED),
 	]
 	if band.reeds:
-		cards[2] = GrassTexture.reed_impostor_card(CARD_SIZE, REED_IMPOSTOR_CARD_SEED)
+		cards[2] = GrassTexture.reed_impostor_card(
+			CARD_SIZE,
+			REED_IMPOSTOR_CARD_SEED,
+			float(_values.get("reed_impostor_shoulder", GrassTexture.REED_IMPOSTOR_SHOULDER))
+		)
 	var grass: Color = ground_colours[0]
 	var dry: Color = ground_colours[1]
 	var cache := _shrubs.near_heights()
 	band.materials.clear()
 	for mode in _modes(band.far, band.reeds or band.lake):
 		var m := ShaderMaterial.new()
-		m.shader = SHADER
+		# The reed bands of ULTRA have their own belts (TASK-317e, scene_reeds.gdshaderinc).
+		m.shader = SceneGround.shader_of(SHADER) if band.reeds or band.lake else SHADER
+		var scene := SceneGround.water()
+		if scene != null and (band.reeds or band.lake):
+			m.set_shader_parameter(&"scene_reed_leaf", scene.reed_color)
+			m.set_shader_parameter(&"scene_reed_dry", scene.reed_dry_color)
 		m.set_shader_parameter(&"card", ImageTexture.create_from_image(cards[mode]))
 		m.set_shader_parameter(&"mode", mode)
 		m.set_shader_parameter(&"ground_grass", Vector3(grass.r, grass.g, grass.b))
@@ -410,6 +419,8 @@ func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteCol
 			# Takes over where the lake reed band thins out (its fade over reed_near_fade_from .. 1
 			# x its reach, core_reach: _push_lake_reach), thins out over its own fade .. range.
 			m.set_shader_parameter(&"reed_impostor", true)
+			if _values.has("reed_impostor_shade"):
+				m.set_shader_parameter(&"impostor_shade", float(_values["reed_impostor_shade"]))
 			m.set_shader_parameter(&"far_band", false)
 			m.set_shader_parameter(&"far_fade_from", float(_values["reed_near_fade_from"]))
 		if band.lake:

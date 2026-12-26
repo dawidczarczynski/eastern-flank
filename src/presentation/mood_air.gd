@@ -10,17 +10,18 @@ const SKY_SHADER := "res://assets/shaders/mood_sky.gdshader"
 const SHAFT_SHADER := "res://assets/shaders/cloud_shafts.gdshader"
 ## How fast the haze distances grow with the camera's height over `haze_clear_height_m`.
 const CLIMB_POWER := 0.7
-## The sky reads its clouds' drift from a global: a changed material parameter (or
-## TIME in the shader) would make Godot render the sky's light map anew every frame.
+## The sky reads its clouds' drift from a global (registered in project.godot): a changed material
+## parameter (or TIME in the shader) would make Godot render the sky's light map anew every frame.
 const SHIFT_GLOBAL := &"mood_cloud_shift"
 const CAMERA_GLOBAL := &"mood_camera"
 
 ## How much of the lit air is laid over the sky: more turns the clouds to mud.
 const SHAFT_SKY_SHARE := 0.35
 
-static var _added: Dictionary = {}
 ## Instance id of the battle whose light is set (0: none).
 static var _owner := 0
+## The mood in use (null: the shipped look).
+static var _current: BattleMood
 
 var _mood: BattleMood
 var _environment: Environment
@@ -32,6 +33,7 @@ var _drift := Vector2.ZERO
 ## `scene`: the ground and plants that go with it (TASK-317c, SceneLook; null: the shipped ones).
 static func prepare(mood: BattleMood, battle: Object = null, scene: SceneLook = null) -> void:
 	_owner = battle.get_instance_id() if battle != null else 0
+	_current = mood
 	SceneTrees.use(mood != null and scene != null)
 	SceneGround.apply(scene if mood != null else null)
 	TownGreenRules.use(scene.town_green if mood != null and scene != null else null)
@@ -42,6 +44,11 @@ static func prepare(mood: BattleMood, battle: Object = null, scene: SceneLook = 
 	if scene != null:
 		values.merge(scene.look())
 	LookPreset.set_mood(values)
+
+
+## The mood in use, null on HIGH and LOW.
+static func current() -> BattleMood:
+	return _current
 
 
 ## `battle` ends: the shipped look and the project's renderer settings come back for the menu, the
@@ -75,8 +82,8 @@ static func attach(
 
 
 func _setup_sky() -> void:
-	_global(SHIFT_GLOBAL, RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
-	_global(CAMERA_GLOBAL, RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	RenderingServer.global_shader_parameter_set(SHIFT_GLOBAL, Vector2.ZERO)
+	RenderingServer.global_shader_parameter_set(CAMERA_GLOBAL, Vector3.ZERO)
 	var material := sky_material(_mood)
 	_environment.sky.sky_material = material
 	_environment.sky_rotation = Vector3.ZERO
@@ -89,7 +96,30 @@ func _setup_sky() -> void:
 static func sky_material(mood: BattleMood) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load(SKY_SHADER)
-	var values := {
+	var values := cloud_values(mood)
+	(
+		values
+		. merge(
+			{
+				"land_end": FarLand.MELT.y,
+				"sun_color": mood.sun_color,
+				"sun_dir": LookPreset.sun_toward(LookPreset.sun()),
+				"ambient_zenith": mood.ambient_zenith,
+				"ambient_horizon": mood.ambient_horizon,
+				"ambient_ground": mood.ambient_ground,
+				"ambient_energy": mood.ambient_energy,
+				"ambient_sun": mood.ambient_sun,
+			}
+		)
+	)
+	for key: String in values:
+		material.set_shader_parameter(key, values[key])
+	return material
+
+
+## The clouds of `mood` for mood_clouds.gdshaderinc: the sky and the lakes that mirror it.
+static func cloud_values(mood: BattleMood) -> Dictionary:
+	return {
 		"panorama": mood.panorama,
 		"turn": mood.panorama_turn_deg / 360.0,
 		"levels": mood.panorama_levels,
@@ -101,19 +131,8 @@ static func sky_material(mood: BattleMood) -> ShaderMaterial:
 		"cloud_light": mood.cloud_light,
 		"haze": mood.haze_color,
 		"energy": mood.sky_energy,
-		"land_end": FarLand.MELT.y,
 		"cloud_height": MapScale.to_units(mood.cloud_height_m),
-		"sun_color": mood.sun_color,
-		"sun_dir": LookPreset.sun_toward(LookPreset.sun()),
-		"ambient_zenith": mood.ambient_zenith,
-		"ambient_horizon": mood.ambient_horizon,
-		"ambient_ground": mood.ambient_ground,
-		"ambient_energy": mood.ambient_energy,
-		"ambient_sun": mood.ambient_sun,
 	}
-	for key: String in values:
-		material.set_shader_parameter(key, values[key])
-	return material
 
 
 func _setup_shafts(quality: Dictionary) -> void:
@@ -160,12 +179,3 @@ func _process(delta: float) -> void:
 	var k := climb_factor(height_m, _mood.haze_clear_height_m)
 	_environment.fog_depth_begin = MapScale.to_units(_mood.haze_begin_m) * k
 	_environment.fog_depth_end = MapScale.to_units(_mood.haze_end_m) * k
-
-
-static func _global(param: StringName, type_id: int, value: Variant) -> void:
-	# global_shader_parameter_get_list() is editor-only, so remember what was added.
-	if _added.has(param):
-		RenderingServer.global_shader_parameter_set(param, value)
-	else:
-		RenderingServer.global_shader_parameter_add(param, type_id, value)
-		_added[param] = true

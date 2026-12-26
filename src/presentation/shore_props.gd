@@ -1,0 +1,384 @@
+class_name ShoreProps
+extends RefCounted
+## Jetties and stones on the lake shores of ULTRA (TASK-317e, SceneWater). `plan` is pure and
+## deterministic: it walks the shore lines of the map's lakes (metres, the water network's frame)
+## and picks places by a hash of the lake and the place, off houses, roads and other water. A CPU
+## plan, because every item follows from the outline, the bed's depth and the footprints (map
+## geometry, not a scatter); it runs once per battle on a worker while the map loads. View only: no
+## rule knows them.
+
+const NODE := "ShoreProps"
+const WARM_UP := "WarmUp"
+const WARM_UP_BOUNDS := 1.0e7
+const SALT := 317005
+## Steps along the shore between two places asked for a jetty and for a stone (metres).
+const JETTY_STEP_M := 12.0
+const STONE_STEP_M := 3.0
+## Water a jetty needs at its end, and open water beyond it (metres).
+const JETTY_DEPTH_M := 0.45
+const JETTY_OPEN_M := 25.0
+## The deck starts this far inland, stands this high over the water and is this wide (metres).
+const JETTY_LAND_M := 2.5
+const DECK_M := 0.5
+const DECK_WIDTH_M := 1.8
+const PLANK_M := 0.17
+const POST_STEP_M := 3.0
+## Clearance of a deck and of a stone to houses and to roads (metres).
+const HOUSE_CLEAR_M := 3.0
+const ROAD_CLEAR_M := 4.0
+const STONE_CLEAR_M := 1.0
+## Stones lie this far off the shore line, on land and in the water, in stretches this long.
+const STONE_LAND_M := 1.4
+const STONE_WATER_M := 1.8
+const STRETCH_M := 45.0
+const STONE_SHAPES := 3
+const STONE_CELL_M := 200.0
+## A stone of a metre is a pixel beyond this (metres), a jetty a few.
+const STONE_REACH_M := 700.0
+const JETTY_REACH_M := 1800.0
+const WOOD := "res://assets/third_party/textures/buildings/planks/"
+const ROCK := "res://assets/third_party/textures/ground/rock/"
+## Makes the brown planks weathered grey.
+const WOOD_TINT := Color(1.0, 1.15, 1.3)
+
+## Per jetty (metres): from x, z on land to x, z over the water; and the level of its lake (metres).
+var jetties := PackedVector4Array()
+var levels := PackedFloat32Array()
+## Per stone: x, z (metres), size (metres), turn (0..1); and the ground it lies on (metres).
+var stones := PackedVector4Array()
+var grounds := PackedFloat32Array()
+
+
+## Plans the shores of the lakes of `water` that touch `clip_m` (metres; empty: all of them).
+static func plan(
+	water: WaterTerrain,
+	houses: BuildingFootprints,
+	streets: BuildingStreets,
+	scene: SceneWater,
+	clip_m := Rect2()
+) -> ShoreProps:
+	var out := ShoreProps.new()
+	for body in water.network.bodies:
+		if body.kind != WaterGeometry.PolygonKind.STILL:
+			continue
+		if clip_m.has_area() and not body.box.intersects(clip_m):
+			continue
+		if body.box.get_area() < scene.stone_min_lake_m2:
+			continue
+		for r in body.rings.size():
+			out._plan_stones(water, houses, streets, scene, body, r, clip_m)
+		if body.box.get_area() >= scene.jetty_min_lake_m2:
+			out._plan_jetties(water, houses, streets, scene, body, clip_m)
+	return out
+
+
+## Whether a deck from `from` to `to` (metres) keeps off houses and roads and stands in the water of
+## `body` from its shore on, with open water beyond its end.
+static func fits(
+	water: WaterTerrain,
+	houses: BuildingFootprints,
+	streets: BuildingStreets,
+	body: WaterNetwork.Body,
+	from: Vector2,
+	to: Vector2
+) -> bool:
+	var along := (to - from).normalized()
+	var length := from.distance_to(to)
+	if body.level - water.height_m(to) < JETTY_DEPTH_M or body.level - water.height_m(from) > 0.0:
+		return false
+	if body.level - water.height_m(to + along * JETTY_OPEN_M) <= 0.0:
+		return false
+	var at := 0.0
+	while at <= length:
+		var p := from + along * at
+		if at > JETTY_LAND_M + 1.0 and body.level - water.height_m(p) <= 0.0:
+			return false
+		if houses != null and houses.contains(p, HOUSE_CLEAR_M):
+			return false
+		if streets != null:
+			if streets.distance_to(p) < ROAD_CLEAR_M:
+				return false
+		at += 1.0
+	return true
+
+
+func _plan_jetties(
+	water: WaterTerrain,
+	houses: BuildingFootprints,
+	streets: BuildingStreets,
+	scene: SceneWater,
+	body: WaterNetwork.Body,
+	clip_m: Rect2
+) -> void:
+	var found: Array = []
+	var places := along_ring(body.rings[0], JETTY_STEP_M)
+	for k in places.size():
+		var h := VegetationHash.cell_hash(SALT, Vector2i(body.id, k), 1)
+		found.append([VegetationHash.unit(h, 0), k, h])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var made: Array[Vector2] = []
+	for entry: Array in found:
+		if made.size() >= scene.jetties_per_lake:
+			return
+		var place: Vector4 = places[entry[1]]
+		var shore := Vector2(place.x, place.y)
+		if clip_m.has_area() and not clip_m.has_point(shore):
+			continue
+		if made.any(func(m: Vector2) -> bool: return m.distance_to(shore) < scene.jetty_gap_m):
+			continue
+		# People come on foot: a way must be near.
+		if streets != null:
+			if streets.distance_to(shore) > scene.jetty_way_m:
+				continue
+		var normal := Vector2(place.z, place.w)
+		if body.level - water.height_m(shore + normal * 4.0) <= 0.0:
+			normal = -normal
+		var length := lerpf(scene.jetty_m.x, scene.jetty_m.y, VegetationHash.unit(entry[2], 1))
+		var from := shore - normal * JETTY_LAND_M
+		var to := from + normal * length
+		if not fits(water, houses, streets, body, from, to):
+			continue
+		made.append(shore)
+		jetties.append(Vector4(from.x, from.y, to.x, to.y))
+		levels.append(body.level)
+
+
+func _plan_stones(
+	water: WaterTerrain,
+	houses: BuildingFootprints,
+	streets: BuildingStreets,
+	scene: SceneWater,
+	body: WaterNetwork.Body,
+	ring: int,
+	clip_m: Rect2
+) -> void:
+	var places := along_ring(body.rings[ring], STONE_STEP_M)
+	for k in places.size():
+		var place: Vector4 = places[k]
+		var h := VegetationHash.cell_hash(SALT, Vector2i(body.id * 64 + ring, k), 2)
+		var shore := Vector2(place.x, place.y)
+		var stony := smoothstep(
+			0.55, 0.85, VegetationHash.value_noise(SALT, shore.x, shore.y, STRETCH_M, 3)
+		)
+		if VegetationHash.unit(h, 0) >= scene.stone_share * lerpf(0.08, 1.0, stony):
+			continue
+		if clip_m.has_area() and not clip_m.has_point(shore):
+			continue
+		var side := Vector2(-place.w, place.z)
+		var land := Vector2(place.z, place.w)
+		if water.height_m(shore + land * 2.0) < water.height_m(shore - land * 2.0):
+			land = -land
+		var p := (
+			shore
+			+ land * lerpf(-STONE_WATER_M, STONE_LAND_M, VegetationHash.unit(h, 1))
+			+ side * (VegetationHash.unit(h, 2) - 0.5) * STONE_STEP_M
+		)
+		if houses != null and houses.contains(p, STONE_CLEAR_M):
+			continue
+		if streets != null:
+			if streets.distance_to(p) < ROAD_CLEAR_M:
+				continue
+		var roll := VegetationHash.unit(h, 3)
+		var size := lerpf(scene.stone_m.x, scene.stone_m.y, roll * roll * roll)
+		stones.append(Vector4(p.x, p.y, size, VegetationHash.unit(h, 4)))
+		grounds.append(water.height_m(p))
+
+
+## Places every `step` metres along the closed `ring`: x, z and the unit normal (one side of it).
+static func along_ring(ring: PackedVector2Array, step: float) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var left := step * 0.5
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var length := a.distance_to(b)
+		if length < 0.01:
+			continue
+		var dir := (b - a) / length
+		while left <= length:
+			var p := a + dir * left
+			out.append(Vector4(p.x, p.y, -dir.y, dir.x))
+			left += step
+		left -= length
+	return out
+
+
+## The nodes of the plan under one new node. `water` gives the world heights. Main thread.
+func build(water: WaterTerrain) -> Node3D:
+	var parent := Node3D.new()
+	parent.name = NODE
+	var unit := 1.0 / water.metres_per_unit
+	if not jetties.is_empty():
+		var wood := _material(WOOD, WOOD_TINT, 0.5)
+		for i in jetties.size():
+			var j := jetties[i]
+			var from := Vector2(j.x, j.y)
+			var to := Vector2(j.z, j.w)
+			var node := MeshInstance3D.new()
+			node.name = "Jetty%d" % i
+			node.mesh = jetty_mesh(from.distance_to(to))
+			node.material_override = wood
+			var dir := (to - from).normalized()
+			node.transform = Transform3D(
+				Basis(
+					Vector3(-dir.y, 0.0, dir.x) * unit,
+					Vector3.UP * unit,
+					Vector3(-dir.x, 0.0, -dir.y) * unit
+				),
+				Vector3(from.x * unit, water.to_world_y(levels[i]), from.y * unit)
+			)
+			node.visibility_range_end = MapScale.to_units(JETTY_REACH_M)
+			parent.add_child(node)
+	if not stones.is_empty():
+		_build_stones(parent, water, unit)
+	_add_warm_up(parent)
+	return parent
+
+
+## One collapsed jetty and stone, always in view (nothing is drawn), so that their pipelines compile
+## behind the loading screen and not when the camera first comes near a shore. Freed by end_warm_up.
+static func _add_warm_up(parent: Node3D) -> void:
+	var holder := Node3D.new()
+	holder.name = WARM_UP
+	var seen: Dictionary[Material, bool] = {}
+	for child: GeometryInstance3D in parent.get_children():
+		if seen.has(child.material_override):
+			continue
+		seen[child.material_override] = true
+		var warm := child.duplicate() as GeometryInstance3D
+		if warm is MultiMeshInstance3D:
+			var multi := MultiMesh.new()
+			multi.transform_format = MultiMesh.TRANSFORM_3D
+			multi.mesh = (warm as MultiMeshInstance3D).multimesh.mesh
+			multi.instance_count = 1
+			multi.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ZERO)))
+			(warm as MultiMeshInstance3D).multimesh = multi
+			warm.transform = Transform3D.IDENTITY
+		else:
+			warm.transform = Transform3D(Basis.from_scale(Vector3.ONE * 1e-6), Vector3.ZERO)
+		warm.visibility_range_end = 0.0
+		warm.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
+		holder.add_child(warm)
+	parent.add_child(holder)
+
+
+## Frees the warm-up nodes under `parent` (the map's root).
+static func end_warm_up(parent: Node) -> void:
+	var holder := parent.get_node_or_null(NodePath(NODE + "/" + WARM_UP))
+	if holder != null:
+		holder.queue_free()
+
+
+func _build_stones(parent: Node3D, water: WaterTerrain, unit: float) -> void:
+	var rock := _material(ROCK, Color(0.55, 0.54, 0.5), 0.7)
+	var meshes: Array[ArrayMesh] = []
+	# Vector3i(cell x, cell y, shape) -> the stones of one node, so that far ones are not drawn.
+	var cells: Dictionary[Vector3i, PackedInt32Array] = {}
+	for i in stones.size():
+		var cell := Vector2i((Vector2(stones[i].x, stones[i].y) / STONE_CELL_M).floor())
+		var key := Vector3i(cell.x, cell.y, i % STONE_SHAPES)
+		if not cells.has(key):
+			cells[key] = PackedInt32Array()
+		cells[key].append(i)
+	for shape in STONE_SHAPES:
+		meshes.append(stone_mesh(shape))
+	for key in cells:
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = meshes[key.z]
+		var transforms: Array[Transform3D] = []
+		var centre := (Vector2(key.x, key.y) + Vector2(0.5, 0.5)) * STONE_CELL_M * unit
+		for i in cells[key]:
+			var s := stones[i]
+			var basis := Basis(Vector3.UP, s.w * TAU).scaled(
+				Vector3(1.0, 0.55 + 0.35 * fposmod(s.w * 7.3, 1.0), 1.0) * (s.z * 0.5 * unit)
+			)
+			# A third of the stone is in the ground.
+			var y := water.to_world_y(grounds[i]) + s.z * 0.12 * unit
+			transforms.append(
+				Transform3D(basis, Vector3(s.x * unit - centre.x, y, s.y * unit - centre.y))
+			)
+		multi.instance_count = transforms.size()
+		for i in transforms.size():
+			multi.set_instance_transform(i, transforms[i])
+		var node := MultiMeshInstance3D.new()
+		node.name = "Stones_%d_%d_%d" % [key.x, key.y, key.z]
+		node.position = Vector3(centre.x, 0.0, centre.y)
+		node.visibility_range_end = MapScale.to_units(STONE_REACH_M)
+		# Too small and low for the sun's cascades (four more draws a cell).
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.multimesh = multi
+		node.material_override = rock
+		parent.add_child(node)
+
+
+## A photographed texture of `folder`, laid on by the world's axes, one repeat per `per_m` metres.
+static func _material(folder: String, tint: Color, per_m: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = load(folder + "albedo.jpg")
+	material.albedo_color = tint
+	material.roughness = 0.95
+	material.metallic_specular = 0.2
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3.ONE * per_m
+	return material
+
+
+## A jetty `length` metres long: planks across two beams on pairs of posts. Metres; it starts at the
+## origin and runs along -Z, y = 0 is the water.
+static func jetty_mesh(length: float) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := DECK_WIDTH_M * 0.5
+	var count := floori(length / PLANK_M)
+	for i in count:
+		var h := VegetationHash.cell_hash(SALT, Vector2i(i, count), 4)
+		var wide := DECK_WIDTH_M + 0.12 * (VegetationHash.unit(h, 0) - 0.5)
+		var lift := 0.015 * VegetationHash.unit(h, 1)
+		_box(tool, Vector3(0.0, DECK_M + lift, -(i + 0.5) * PLANK_M), Vector3(wide, 0.05, 0.14))
+	for side: float in [-1.0, 1.0]:
+		_box(
+			tool,
+			Vector3(side * (half - 0.25), DECK_M - 0.12, -length * 0.5),
+			Vector3(0.12, 0.18, length)
+		)
+		var at := length - 0.1
+		var last := true
+		while at > JETTY_LAND_M:
+			# The posts at the end stand up for the boats.
+			var top := DECK_M + (0.55 if last else -0.03)
+			_box(tool, Vector3(side * half, (top - 3.0) * 0.5, -at), Vector3(0.18, top + 3.0, 0.18))
+			at -= POST_STEP_M
+			last = false
+	return tool.commit()
+
+
+static func _box(tool: SurfaceTool, centre: Vector3, size: Vector3) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	tool.append_from(box, 0, Transform3D(Basis.IDENTITY, centre))
+
+
+## Stone `shape`: a ball of radius 1 with dents and flat faces.
+static func stone_mesh(shape: int) -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 10
+	ball.rings = 5
+	var arrays := ball.get_mesh_arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var noise := FastNoiseLite.new()
+	noise.seed = SALT + shape
+	noise.frequency = 0.55
+	for i in points.size():
+		var p := points[i]
+		var grown := 1.0 + 0.55 * noise.get_noise_3dv(p * 1.6)
+		points[i] = (p * grown).clamp(Vector3(-0.85, -0.8, -0.95), Vector3(0.95, 0.75, 0.8))
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var tool := SurfaceTool.new()
+	tool.create_from(made, 0)
+	tool.generate_normals()
+	return tool.commit()

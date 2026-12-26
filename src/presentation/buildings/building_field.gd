@@ -453,6 +453,8 @@ func _build(lod: int, tile: Vector2i, plan: Variant) -> void:
 	var node := MeshInstance3D.new()
 	node.name = "Buildings%d_%d_%d" % [lod, tile.x, tile.y]
 	node.mesh = mesh
+	if lod < 2:  # the silhouettes stand beyond the mirror's reach
+		node.layers |= WaterMirror.seen_layers()
 	var rect := _set.tile_rect(tile, lod)
 	node.position = Vector3(rect.position.x, 0.0, rect.position.y)
 	node.cast_shadow = (

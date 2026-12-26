@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-2044,
-2044
+1943,
+1943
 ],
 "test_battle_menu.gd": [
 41,
@@ -284,8 +284,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-9470,
-1
+1081,
+1081
 ],
 "test_close_camera.gd": [
 17600,
@@ -404,8 +404,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-13756,
-13756
+4153,
+4153
 ],
 "test_crop_plant_rules.gd": [
 5098,
@@ -492,8 +492,8 @@
 1265
 ],
 "test_field_parcels.gd": [
-10682,
-4290
+6641,
+6641
 ],
 "test_field_scatter.gd": [
 2955,
@@ -588,16 +588,16 @@
 3
 ],
 "test_ground_marks_view.gd": [
-2768,
-2768
+10122,
+345
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_gun_recoil.gd": [
-2819,
-2819
+1955,
+1955
 ],
 "test_heavy_move.gd": [
 1,
@@ -696,12 +696,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-1103,
-1103
+18,
+18
 ],
 "test_launcher_pose.gd": [
-45,
-45
+32,
+32
 ],
 "test_leaf_texture.gd": [
 106,
@@ -828,8 +828,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-76,
-76
+1532,
+1532
 ],
 "test_metric_ranges.gd": [
 9,
@@ -856,8 +856,8 @@
 0
 ],
 "test_motion_fx.gd": [
-1778,
-1778
+37,
+37
 ],
 "test_move_animation.gd": [
 0,
@@ -872,8 +872,8 @@
 1805
 ],
 "test_nav_native.gd": [
-28204,
-1756
+14688,
+752
 ],
 "test_nuclear_strike.gd": [
 71,
@@ -1240,8 +1240,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-164,
-164
+150,
+150
 ],
 "test_salvo_timing.gd": [
 57,
@@ -1286,6 +1286,14 @@
 "test_scene_places.gd": [
 1398,
 1398
+],
+"test_scene_shore.gd": [
+1731,
+1731
+],
+"test_scene_water.gd": [
+65,
+65
 ],
 "test_screenshot_image.gd": [
 1,
@@ -1368,8 +1376,8 @@
 2736
 ],
 "test_staff_map_air_defence.gd": [
-1520,
-1520
+4934,
+4934
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1396,8 +1404,8 @@
 253
 ],
 "test_staff_map_contacts.gd": [
-6331,
-6331
+2892,
+2892
 ],
 "test_staff_map_countries.gd": [
 13,
@@ -1736,8 +1744,8 @@
 1330
 ],
 "test_town_ground_view.gd": [
-6017,
-6017
+2663,
+2663
 ],
 "test_town_parking.gd": [
 2995,
@@ -1788,8 +1796,8 @@
 6844
 ],
 "test_turret_aim.gd": [
-1459,
-1459
+5,
+5
 ],
 "test_unit_catalog.gd": [
 4409,
@@ -1812,12 +1820,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-121,
-121
+4107,
+4107
 ],
 "test_unit_model_contract.gd": [
-7229,
-2644
+3234,
+3234
 ],
 "test_unit_models.gd": [
 244,

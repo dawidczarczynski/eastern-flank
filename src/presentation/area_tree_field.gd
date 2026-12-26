@@ -265,6 +265,7 @@ func setup(
 		town_trees = town_rules.total_bound()
 	_far = CompactedScatterLayer.new()
 	_far.name_prefix = NODE
+	_far.layers |= WaterMirror.seen_layers()
 	_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var impostors := {
 		"mesh": TreeImpostors.mesh(),

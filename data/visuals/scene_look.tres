@@ -1,8 +1,9 @@
-[gd_resource type="Resource" script_class="SceneLook" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="SceneLook" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/scene_look.gd" id="1_look"]
 [ext_resource type="Resource" path="res://data/visuals/town_green_ultra.tres" id="2_green"]
 [ext_resource type="Resource" path="res://data/visuals/scene_buildings.tres" id="3_buildings"]
+[ext_resource type="Resource" path="res://data/visuals/scene_water.tres" id="4_water"]
 
 [resource]
 script = ExtResource("1_look")
@@ -31,6 +32,7 @@ leaf_colours = Dictionary[StringName, Color]({
 })
 town_green = ExtResource("2_green")
 buildings = ExtResource("3_buildings")
+water = ExtResource("4_water")
 vegetation = Dictionary[String, Variant]({
 "mantle_band_m": 15.0,
 "mantle_birch": 0.3,
@@ -38,6 +40,11 @@ vegetation = Dictionary[String, Variant]({
 "mantle_jitter_m": 10.0,
 "mantle_scale": 0.7,
 "mantle_value": 1.1,
+"reed_impostor_cell_m": 2.5,
+"reed_impostor_range_m": 1400.0,
+"reed_impostor_shade": 0.7,
+"reed_impostor_shoulder": 0.15,
+"reed_impostor_size_k": 3.0,
 "shrub_edge_k": 2.4,
 "shrub_value": 0.5,
 "speck_min_luma": 0.02

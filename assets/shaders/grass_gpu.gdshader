@@ -18,6 +18,11 @@ render_mode cull_disabled, specular_disabled;
 // where it thins out (grass_impostor_drawn) beyond the top of the picture; the core and the far
 // band draw no lake reed.
 
+#ifdef SCENE_LOOK
+// The reed belts of ULTRA (TASK-317e): only the two reed bands are compiled with SCENE_LOOK.
+#include "res://assets/shaders/scene_ground.gdshaderinc"
+#include "res://assets/shaders/scene_reeds.gdshaderinc"
+#endif
 #include "res://assets/shaders/grass_card.gdshaderinc"
 
 // First cell (x, z) and cell counts (x, z) of the chunk.

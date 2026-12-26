@@ -53,10 +53,23 @@ scene_leaf_specular={
 "type": "float",
 "value": 0.5
 }
+mood_cloud_shift={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+scene_mirror_level={
+"type": "float",
+"value": -1000000.0
+}
+mood_camera={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+rendering_device/d3d12/max_sampler_descriptors_per_frame=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 anti_aliasing/quality/msaa_3d=2
 environment/ssil/quality=0

@@ -35,6 +35,10 @@ const BALCONY_SIDE_M := 0.15
 const BALCONY_CLEAR_M := 0.3
 ## A row of houses: the pieces of its front from this long on have a door each.
 const ROW_PIECE_M := 4.0
+## A wall with a neighbour this close (metres) in front of most of it is a party wall; shortest wall
+## that takes a door.
+const PARTY_M := 1.2
+const DOOR_WALL_M := 2.5
 const SALT_VARIANT := 60
 const SALT_SIDE := 61
 const GARAGES: Array[String] = ["garage", "garages", "carport"]
@@ -244,6 +248,24 @@ static func balcony_hits(
 				if BuildingFootprint.area(part) > 0.01:
 					return true
 	return false
+
+
+## Whether the wall from `a` to `b` (ring order) stands against one of the outlines `others`
+## (metres): two of three points in front of it are inside or behind a gap of PARTY_M.
+static func is_party(a: Vector2, b: Vector2, others: Array[PackedVector2Array]) -> bool:
+	var dir := (b - a).normalized()
+	var out := Vector2(-dir.y, dir.x)
+	var hits := 0
+	for share: float in [0.2, 0.5, 0.8]:
+		var foot := a.lerp(b, share)
+		for ring in others:
+			if (
+				Geometry2D.is_point_in_polygon(foot + out * PARTY_M, ring)
+				or Geometry2D.is_point_in_polygon(foot + out * 0.3, ring)
+			):
+				hits += 1
+				break
+	return hits >= 2
 
 
 ## Whether a wall `length` metres long shows a column of `pattern` that has a door.

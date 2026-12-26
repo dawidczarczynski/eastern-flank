@@ -214,6 +214,7 @@ func setup(
 	models.append_array(lite_models)
 	_layer = CompactedScatterLayer.new()
 	_layer.name_prefix = "ForestFull"
+	_layer.layers |= WaterMirror.seen_layers()
 	_layer.verify = _verify
 	_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_layer.setup(parent, SHADER_PATH, models, PARAMS_BYTES, _textures)

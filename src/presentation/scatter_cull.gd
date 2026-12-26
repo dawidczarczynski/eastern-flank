@@ -41,6 +41,16 @@ static func pack_planes(planes: Array[Plane]) -> PackedVector4Array:
 	return result
 
 
+## `planes` (planes_of) widened so that they also keep what a lake shows: an item up to `rise` over
+## the water is seen where its mirror image, as far under it, is in the picture (WaterMirror).
+## The image lies at most 2 x `rise` lower, so only planes that face up move out.
+static func with_mirror(planes: PackedVector4Array, rise: float) -> PackedVector4Array:
+	var result := planes.duplicate()
+	for k in result.size():
+		result[k].w += 2.0 * rise * maxf(result[k].y, 0.0)
+	return result
+
+
 ## The shadow sweep per unit of item height: the direction the light travels (away from the sun,
 ## `toward_sun` the unit vector towards it) over the sine of the sun's elevation. An item `h` tall
 ## casts its shadow at most `h` x this from any of its points.

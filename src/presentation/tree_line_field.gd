@@ -192,6 +192,7 @@ func setup(tree_lines: TreeLines, forest: ForestField) -> void:
 	_material.set_shader_parameter(&"leaf_colors", leaves)
 	_far = CompactedScatterLayer.new()
 	_far.name_prefix = NODE
+	_far.layers |= WaterMirror.seen_layers()
 	_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var impostors := {
 		"mesh": TreeImpostors.mesh(),

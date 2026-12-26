@@ -1,6 +1,6 @@
 # TASK-317f: Model scene (5/6) – life and units
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation + tools + data
 - **Depends on**: TASK-317e, including the human's answers to review 1
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Unit visuals", "Terrain rendering", "Graphics quality"

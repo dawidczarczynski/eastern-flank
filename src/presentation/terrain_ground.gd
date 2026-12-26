@@ -99,7 +99,7 @@ static func texture_size(quality: Dictionary) -> int:
 static func material(quality: Dictionary) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	var started := Time.get_ticks_usec()
-	material.shader = SHADER
+	material.shader = SceneGround.shader_of(SHADER)
 	LoadTimeline.span("ground_shader", started, Time.get_ticks_usec())
 	var maps := TerrainTextures.arrays(texture_size(quality))
 	started = Time.get_ticks_usec()
@@ -182,6 +182,13 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 	if not sky.is_empty():
 		material.set_shader_parameter(&"water_sky_color", sky["color"])
 		material.set_shader_parameter(&"water_sky_strength", sky["strength"])
+	var scene := SceneGround.water()
+	if scene != null:
+		material.set_shader_parameter(&"water_sky_strength", scene.river_sky_strength)
+		material.set_shader_parameter(&"scene_shore", WaterSurfaces.shore_values(scene))
+		material.set_shader_parameter(&"scene_mud", scene.mud_color)
+		material.set_shader_parameter(&"scene_sand", scene.sand_color)
+		material.set_shader_parameter(&"scene_lake_water", scene.deep_color)
 	material.set_shader_parameter(&"water_marsh_color", look.marsh_color)
 	material.set_shader_parameter(&"water_marsh_strength", look.marsh_strength)
 	material.set_shader_parameter(&"water_field_on", true)

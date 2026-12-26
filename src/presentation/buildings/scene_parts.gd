@@ -261,6 +261,7 @@ func walls_of(mass: Dictionary, i: int, set_name: StringName) -> Array[Dictionar
 		_set.street_dir[i],
 		BuildingStyleData.shipped()
 	)
+	roles = _meshes.scene_roles(i, surface, roles)
 	var plans := _meshes.scene_plans(i, surface, roles, set_name)
 	var out: Array[Dictionary] = []
 	var ring_start := 0

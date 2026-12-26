@@ -21,6 +21,8 @@ const PART_BUILDINGS := 40
 const SCENE_PART_BUILDINGS := 24
 const FAR_PART_BUILDINGS := 400
 const CACHE_ENTRIES := 20000
+## A neighbour's centre may be this far beyond the own box (metres, _close_by).
+const CLOSE_TILE_M := 25.0
 
 
 ## A bounded per-id cache, least recently used dropped first (Dictionary order: a hit is moved to
@@ -197,6 +199,7 @@ func mesh_of(i: int, lod: int, corner: Vector2, memo: Dictionary = {}) -> Dictio
 			BuildingFacadeLayout.ROLE_NONE, style
 		)
 		if _scene != null:
+			roles = scene_roles(i, walls, roles)
 			var plans := scene_plans(i, walls, roles, facade_set(i, plan))
 			data["wall_facade"] = SceneFacade.wall_custom(info, plans, roles, eaves, style)
 			data["roof_facade"] = SceneFacade.surface_custom(
@@ -219,6 +222,70 @@ func mesh_of(i: int, lod: int, corner: Vector2, memo: Dictionary = {}) -> Dictio
 	var result := out.to_dict()
 	_caches[lod].put(id, result)
 	return result
+
+
+## `roles` (BuildingFacadeLayout.wall_roles) of building `i` with the door off a wall that stands
+## against a neighbour (TASK-317e): the houses of a row have it on a free wall, the one that faces
+## the street most, of equal ones the southern one. LOD0, LOD1 and SceneParts ask here.
+func scene_roles(i: int, walls: Dictionary, roles: Dictionary) -> Dictionary:
+	var door := -1
+	for wall: int in roles:
+		if roles[wall] == BuildingFacadeLayout.ROLE_DOOR:
+			door = wall
+	if door < 0:
+		return roles
+	var near := _close_by(i)
+	if near.is_empty():
+		return roles
+	var free := {}
+	var info: PackedFloat32Array = walls["wall_info"]
+	var points: PackedVector3Array = walls["vertices"]
+	for v in range(0, points.size() - 3, 4):
+		if points[v].y >= 0.0:
+			break  # the gable pieces stand on the eaves
+		var a := Vector2(points[v].x, points[v].z)
+		var b := Vector2(points[v + 1].x, points[v + 1].z)
+		if not SceneFacade.is_party(a, b, near):
+			free[int(info[4 * v])] = true
+	if free.has(door) or free.is_empty():
+		return roles
+	var by_id := BuildingFacadeLayout.walls_of(info)
+	var street := bset.street_dir[i] if i < bset.street_dir.size() else Vector2.ZERO
+	var best := -1
+	var best_score := -INF
+	for wall: int in free:
+		if roles.get(wall, 0) == BuildingFacadeLayout.ROLE_BLANK:
+			continue
+		if float(by_id[wall][1]) < SceneFacade.DOOR_WALL_M:
+			continue
+		var n: Vector2 = by_id[wall][0]
+		var score := snappedf(n.dot(street), 0.5) + 0.1 * n.dot(BuildingFacadeLayout.NO_ROAD_SIDE)
+		if score > best_score + 1e-6:
+			best_score = score
+			best = wall
+	if best < 0:
+		return roles
+	var out := roles.duplicate()
+	out[door] = BuildingFacadeLayout.ROLE_PLAIN
+	out[best] = BuildingFacadeLayout.ROLE_DOOR
+	return out
+
+
+## The outlines (metres) of the buildings that touch the box of building `i` or nearly do.
+func _close_by(i: int) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var half := bset.box_half[i].length() + SceneFacade.PARTY_M
+	var own := bset.box_centre[i]
+	var grow := Vector2.ONE * (half + CLOSE_TILE_M) * bset.units_per_m
+	var from := bset.tile_at(bset.centroid[i] - grow)
+	var to := bset.tile_at(bset.centroid[i] + grow)
+	for y in range(from.y, to.y + 1):
+		for x in range(from.x, to.x + 1):
+			for k in bset.in_tile(Vector2i(x, y)):
+				var far := half + bset.box_half[k].length()
+				if k != i and own.distance_squared_to(bset.box_centre[k]) < far * far:
+					out.append(bset.footprint_points(k))
+	return out
 
 
 ## The patterns of the walls (BuildingMass "walls") of building `i` of ULTRA: SceneFacade.plan,

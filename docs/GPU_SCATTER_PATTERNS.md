@@ -248,3 +248,13 @@ shader; justify any CPU plan above ~20 ms in the task file (CLAUDE.md performanc
   colours behind `if (scene_ground_tone.w > 0.5)` cost HIGH 0.3 ms in a crop field (12.84 against
   12.55 ms, two runs each), and nothing measurable in the terrain and grass shaders. Compile a
   variant with a define for the other level (`SceneGround.shader_of`).
+- **A second 3D picture (mirror, minimap) redraws every compacted layer (TASK-317e, `WaterMirror`, off
+  as shipped).** Three traps. Its lists are culled for the main camera: a mirror also shows trees above
+  the picture's top edge, so widen the planes (`ScatterCull.with_mirror`; a tenth of the mirrored
+  pixels was missing). Each camera draws its own shadow cascades: a light on a visual layer the second
+  camera lacks draws none (two thirds of the cost). And every draw binds samplers: the D3D12 heap of a
+  frame has 2048 at most, and running over loses the device (table in ADR 0052). Let such a camera see
+  a layer of its own that nodes join, never "everything but".
+- **Far reeds are a shoulder, not a heap (TASK-317e)**: an impostor card with a round top reads as a
+  lily pad from 500 m. A flat top (`reed_impostor_shoulder`), shading over the height and the belt's
+  own colour make it a belt.

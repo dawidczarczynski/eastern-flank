@@ -69,6 +69,12 @@ vec3 grass_ground_colour(vec2 p, float dry, float d_m) {
 	return scene_ground(mix(base, base * grass_tone_colour, grass_tone_mix * ramp), p, 1.0);
 }
 
+#ifdef SCENE_LOOK
+// Reeds of ULTRA (SceneWater): in leaf and dry, in stands of one colour; brown heads.
+uniform vec3 scene_reed_leaf : source_color = vec3(0.37, 0.42, 0.24);
+uniform vec3 scene_reed_dry : source_color = vec3(0.54, 0.49, 0.33);
+#endif
+
 // The linear colour of a clump: the ground (grass towards dry by the dry share, per-clump tint,
 // the satellite hue of the near ground) pulled towards the kind's colour.
 vec3 grass_colour(vec2 p, int kind, float tint, float dry, bool wet) {
@@ -83,6 +89,12 @@ vec3 grass_colour(vec2 p, int kind, float tint, float dry, bool wet) {
 	}
 	base *= mix(0.85, 1.1, tint);
 	vec3 target = kind_target[kind];
+#ifdef SCENE_LOOK
+	if (kind == GRASS_REED) {
+		float stand = 0.5 + 0.5 * scene_noise(p * metres_per_unit / 19.0);
+		return mix(scene_reed_leaf, scene_reed_dry, clamp(0.55 * dry + 0.5 * stand * stand + 0.25 * (tint - 0.5), 0.0, 1.0)) * mix(0.8, 1.15, tint);
+	}
+#endif
 	if (kind == GRASS_REED) {
 		target = mix(target, reed_dry, dry);
 	}
@@ -102,7 +114,16 @@ void fragment() {
 	} else if (mode == 2) {
 		float head = clamp((texel.r - texel.b) * 8.0, 0.0, 1.0);
 		vec3 blade = texel.rgb * COLOR.rgb;
+#ifdef SCENE_LOOK
+		texel.rgb = mix(texel.rgb, texel.rgb * 0.5, head);
+#endif
 		ALBEDO = mix(blade, texel.rgb, head) * mix(root_darkening, 1.0, height_k);
+#ifdef SCENE_LOOK
+		if (reed_impostor) {
+			// One belt, not a row of bright tops: the card's own light and dark are evened out.
+			ALBEDO = COLOR.rgb * mix(0.7, 1.0, height_k) * mix(0.8, 1.0, texel.g);
+		}
+#endif
 	} else {
 		ALBEDO = texel.rgb * COLOR.rgb * mix(root_darkening, 1.0, height_k);
 	}

@@ -251,6 +251,9 @@ bool grass_water_at(
 	float gap = veg_value_noise(grass_seed, p, SHORE_REED_GAP_WAVELENGTH_M / metres_per_unit, GRASS_REED_GAP_SALT);
 	float roll = veg_unit(h, GRASS_PART_CHANCE);
 	float reed = SHORE_REED_CHANCE * shore_reed_density(depth, slope, gap);
+#ifdef SCENE_LOOK
+	reed = scene_reed_at(depth, slope, p * metres_per_unit);
+#endif
 	if (roll < reed) {
 		kind = GRASS_REED;
 	} else {

@@ -9,6 +9,8 @@ extends RefCounted
 ## is higher above the ground than they reach (with hysteresis), so a zoomed-out view plans and
 ## draws none of them.
 
+## Water kept free of reeds round a jetty (metres, TASK-317e).
+const JETTY_CLEAR_M := 3.0
 ## Main-thread build time per frame of the camera-centred layers, on top of the main manager's.
 const CAMERA_CHUNK_BUDGET_USEC := 2000
 ## A layer goes off once the camera is this many times its reach above the ground and on again
@@ -59,8 +61,13 @@ var shore_clip_m := Rect2()
 var damage: DamageField
 ## The town ground of the map (TASK-274e), set before `prepare`: no plant grows on its hard classes.
 var town: TownGroundMap
+## The jetties of ULTRA (ShoreProps.jetties, TASK-317e), set before `build_forest`: no reeds there.
+var jetties := PackedVector4Array()
 ## The habitats of the towns (TASK-274c), set before `build_forest`; null: no town plants.
 var green: TownGreenMap
+## How high over a lake the trees stand that it mirrors now (WaterMirror.rise; set before
+## set_view by MapView); 0: no mirror.
+var mirror_rise := 0.0
 ## The camera height above the ground under it (set_camera).
 var _gap := 0.0
 
@@ -91,6 +98,9 @@ var _quality: Dictionary = {}
 ## The view the compacted layers' last pass ran for (set_view) and the frames since.
 var _view_transform := Transform3D()
 var _view_planes := PackedVector4Array()
+## The planes for the trees: wider while a lake mirrors them (`mirror_rise`, WaterMirror.rise).
+var _tree_planes := PackedVector4Array()
+var _mirror_rise_used := 0.0
 var _view_frames := 0
 ## The unit vector towards the sun (the frustum test sweeps shadows away from it). Taken once per
 ## build: the sun is fixed for a battle (ADR 0030); a moving sun would have to refresh it.
@@ -123,6 +133,7 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	camera_position = Vector3.INF
 	_view_planes = PackedVector4Array()
 	_view_frames = COMPACTED_REFRESH_FRAMES
+	_tree_planes = PackedVector4Array()
 	_toward_sun = LookPreset.sun_toward(LookPreset.sun())
 	forest.clear()
 	grass.clear()
@@ -460,6 +471,7 @@ func build_shrubs(
 	var shore: ShoreField = null
 	if _shore != null and _shore.result() is ShoreField:
 		shore = _shore.result()
+		shore.block_segments(jetties, JETTY_CLEAR_M)
 	shrubs.shore_input = shore
 	shrubs.town_input = town
 	shrubs.green = green
@@ -545,6 +557,13 @@ func set_view(camera: Camera3D, size: Vector2) -> void:
 		var moved := camera.global_transform != _view_transform
 		_view_transform = camera.global_transform
 		_view_planes = ScatterCull.planes_of(camera)
+		moved = moved or mirror_rise != _mirror_rise_used
+		_mirror_rise_used = mirror_rise
+		_tree_planes = (
+			ScatterCull.with_mirror(_view_planes, mirror_rise)
+			if mirror_rise > 0.0
+			else _view_planes
+		)
 		_view_frames += 1
 		if moved or _view_frames >= COMPACTED_REFRESH_FRAMES:
 			_update_compacted()
@@ -555,9 +574,9 @@ func _update_compacted() -> void:
 	_view_frames = 0
 	if camera_position == Vector3.INF:
 		return
-	forest.update_full(camera_position, _view_planes, _toward_sun)
-	lines.update(camera_position, _view_planes, _toward_sun)
-	areas.update(camera_position, _view_planes, _toward_sun)
+	forest.update_full(camera_position, _tree_planes, _toward_sun)
+	lines.update(camera_position, _tree_planes, _toward_sun)
+	areas.update(camera_position, _tree_planes, _toward_sun)
 	places.update(camera_position, _view_planes, _toward_sun)
 	if _shrubs_on:
 		shrubs.update_compacted(camera_position, _view_planes, _toward_sun)

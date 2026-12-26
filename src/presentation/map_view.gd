@@ -163,6 +163,8 @@ var _ring_made: Semaphore
 var _early_water: Array = []
 ## The trodden paths being made (_start_worn_paths), null when none are.
 var _worn_job: WorkerJob
+## The jetties and stones being planned (_start_shore_props), null when none are.
+var _shore_job: WorkerJob
 ## The pool task that bakes the parcels during a build, -1 when none runs.
 var _bake_task := -1
 var _paused_at := 0
@@ -230,6 +232,8 @@ var _parcels: ParcelMap
 ## The map terrain the backdrop copies (one per build, after the terrain mesh).
 var _backdrop_types: BackdropTypes
 var _tiles_root := Node3D.new()
+## The mirror of the lakes (ULTRA, TASK-317e); null without one.
+var _mirror: WaterMirror
 var _reach_line := MeshInstance3D.new()
 var _dim := MeshInstance3D.new()
 ## Reach tiles of the current selection (the unit's own tile excluded) and its colour.
@@ -299,6 +303,7 @@ func _notification(what: int) -> void:
 		# TASK-275e: no worker job of a build outlives the view (unread roofs, an unjoined colour).
 		_discard_roofs()
 		_drop_worn_paths()
+		_drop_shore_props()
 		_discard_early_water()
 		if satellite_job != null:
 			satellite_job.discard()
@@ -403,6 +408,7 @@ func build(grid: HexGrid) -> void:
 	FeatureRibbonPlanner.clear_footprints(grid)
 	_shape_cache.clear()
 	_clear_children(_tiles_root)
+	_mirror = null
 	_grid_chunks.clear()
 	var centers: Array[Vector3] = []
 	for c in grid.coords():
@@ -524,6 +530,8 @@ func build(grid: HexGrid) -> void:
 	await _join(water_job.done)
 	var water: WaterTerrain = water_job.result()
 	WaterSurfaces.prepare(water, threads)  # the water meshes' arrays, for the ribbons stage
+	if quality.get("scene_look", false):
+		_mirror = WaterMirror.add_to(_tiles_root, water)
 	LoadTimeline.done("water_terrain")
 	await _pause()
 	build_stage.emit(&"surface")
@@ -609,6 +617,7 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("buildings")
 	_build_buildings(buildings_job)
 	_start_worn_paths()
+	_start_shore_props(water)
 	LoadTimeline.done("buildings")
 	await _pause()
 	var started := Time.get_ticks_usec()
@@ -739,6 +748,7 @@ func build(grid: HexGrid) -> void:
 		LoadTimeline.done("tree_lines")
 		await _pause()
 		LoadTimeline.stage("forest")
+		_add_shore_props(water)
 		var shell := _vegetation.build_forest(
 			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)
@@ -820,6 +830,12 @@ func build(grid: HexGrid) -> void:
 	WaterField.prepare(water, field_clip)
 	TerrainGround.set_water(_terrain_material(), _surface.water)
 	WaterSurfaces.bind_field_of(_tiles_root, _surface.water)
+	if quality.get("scene_look", false) and _surface.water != null:
+		if _vegetation.shrubs != null and _vegetation.shrubs.masks != null:
+			WaterSurfaces.bind_shore_of(_tiles_root, _vegetation.shrubs.masks.shore)
+		WaterSurfaces.bind_parks_of(_tiles_root, _vegetation.green)
+		if _mirror != null:
+			_mirror.bind()
 	LoadTimeline.done("set_water")
 	if _worn_job != null:
 		var worn: WornPaths = _worn_job.result()
@@ -867,6 +883,42 @@ func _start_worn_paths() -> void:
 		threads,
 		"Worn paths"
 	)
+
+
+## Starts the plan of the jetties and stones on the lake shores (quality "scene_look", ULTRA) on a
+## worker; _add_shore_props joins it before the forest's shore data is read.
+func _start_shore_props(water: WaterTerrain) -> void:
+	_drop_shore_props()
+	_vegetation.jetties = PackedVector4Array()
+	var scene := SceneGround.water()
+	if scene == null or water == null or not quality.get("scene_look", false):
+		return
+	var geometry := _buildings.buildings().geometry if _buildings != null else null
+	var roads := _grid.roads()
+	var clip := MapRing.playable_rect(_grid, MapScale.metres_per_unit)
+	_shore_job = WorkerJob.start(
+		func() -> ShoreProps:
+			var houses := BuildingFootprints.new(geometry) if geometry != null else null
+			var streets := BuildingStreets.make(roads) if roads != null else null
+			return ShoreProps.plan(water, houses, streets, scene, clip),
+		threads,
+		"Shore props"
+	)
+
+
+func _add_shore_props(water: WaterTerrain) -> void:
+	if _shore_job == null:
+		return
+	var props: ShoreProps = _shore_job.result()
+	_shore_job = null
+	_tiles_root.add_child(props.build(water))
+	_vegetation.jetties = props.jetties
+
+
+func _drop_shore_props() -> void:
+	if _shore_job != null:
+		_shore_job.discard()
+	_shore_job = null
 
 
 func _drop_worn_paths() -> void:
@@ -1483,6 +1535,7 @@ func _follow_viewport_camera() -> void:
 		if camera.global_position != _vegetation.camera_position:
 			set_camera_position(camera.global_position)
 		var size := get_viewport().get_visible_rect().size
+		_vegetation.mirror_rise = _mirror.rise(camera) if _mirror != null else 0.0
 		_vegetation.set_view(camera, size)
 		ShadowCasterRules.update_view(camera, size.x / maxf(size.y, 1.0))
 
@@ -1505,6 +1558,9 @@ func end_warm_up() -> void:
 		_junction_props.end_warm_up()
 	if _buildings != null and _buildings.parts != null:
 		_buildings.parts.end_warm_up()
+	if _mirror != null:
+		_mirror.end_warm_up()
+	ShoreProps.end_warm_up(_tiles_root)
 
 
 ## The terrain chunks (fine and coarse nodes), for tests and statistics.

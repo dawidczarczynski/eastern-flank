@@ -151,7 +151,9 @@ static func reed_card(size: int, seed_value: int) -> Image:
 ## at a ragged height falling towards the sides, a few seed heads) whose lower part is solid, so
 ## its small mips still pass the alpha scissor and a far reed belt does not dissolve. Colours as
 ## reed_card; mipmaps generated.
-static func reed_impostor_card(size: int, seed_value: int) -> Image:
+static func reed_impostor_card(
+	size: int, seed_value: int, shoulder := REED_IMPOSTOR_SHOULDER
+) -> Image:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var image := Image.create(size, size, true, Image.FORMAT_RGBA8)
@@ -162,10 +164,7 @@ static func reed_impostor_card(size: int, seed_value: int) -> Image:
 		var root_x := (float(b) + 0.25 + 0.5 * rng.randf()) / REED_IMPOSTOR_STEMS * size
 		var side := absf(2.0 * root_x / size - 1.0)
 		var tip_y := (
-			(
-				lerpf(REED_IMPOSTOR_TIP.x, REED_IMPOSTOR_TIP.y, rng.randf())
-				+ REED_IMPOSTOR_SHOULDER * side * side
-			)
+			(lerpf(REED_IMPOSTOR_TIP.x, REED_IMPOSTOR_TIP.y, rng.randf()) + shoulder * side * side)
 			* size
 		)
 		var lean := (rng.randf() * 2.0 - 1.0) * 0.05 * size

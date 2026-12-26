@@ -127,6 +127,22 @@ varying vec4 weights_a;
 varying vec3 weights_b;
 varying vec2 vertex_tint;
 
+#ifdef SCENE_LOOK
+// The lake shores of ULTRA (TASK-317e, SceneWater): the ground under a lake is its bed, seen through
+// the shallows; far off, where coarse ground covers the lake's own surface, it is dark water.
+#include "res://assets/shaders/scene_shore.gdshaderinc"
+uniform vec3 scene_mud : source_color = vec3(0.17, 0.14, 0.1);
+uniform vec3 scene_sand : source_color = vec3(0.42, 0.37, 0.28);
+uniform vec3 scene_lake_water : source_color = vec3(0.07, 0.1, 0.1);
+uniform vec3 scene_lake_sky : source_color = vec3(0.4, 0.45, 0.45);
+// The bed is drawn this much lower (metres), so that coarse facets do not rise through the water.
+uniform float scene_bed_drop_m = 1.5;
+// World height of the lake whose mirror is drawn (WaterMirror), and the visual layer its camera
+// does not see: for it the ground below the water is a flat lid, seen from beneath and culled.
+global uniform float scene_mirror_level;
+const uint SCENE_WATER_LAYER = 1024u;
+#endif
+
 void vertex() {
 	if (chunk_fade < 1.0) {
 		float f = chunk_fade_ease(chunk_fade);
@@ -146,6 +162,15 @@ void vertex() {
 		VERTEX.y -= sink;
 		world_pos.y -= sink;
 	}
+#ifdef SCENE_LOOK
+	if (water_field_on) {
+		float bed_d = (textureLod(water_lake, (world_pos.xz - water_field_rect.xy) / water_field_rect.zw, 0.0).r - 0.5) * 2.0 * water_field_range;
+		VERTEX.y -= scene_bed_drop_m * water_vertical.x * smoothstep(0.5, 4.0, -bed_d);
+	}
+	if (!IN_SHADOW_PASS && (CAMERA_VISIBLE_LAYERS & SCENE_WATER_LAYER) == 0u) {
+		VERTEX.y += max(scene_mirror_level - world_pos.y, 0.0);
+	}
+#endif
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	weights_a = COLOR;
 	weights_b = CUSTOM0.xyz;
@@ -251,7 +276,11 @@ void fragment() {
 	float px_m = max(length(dpx.xz), length(dpy.xz)) / max(water_units_per_m, 1e-6);
 	bool bed = false;
 	if (water_field_on) {
+#ifdef SCENE_LOOK
+		d_lake = scene_shore_m(water_lake, fuv, water_units_per_m / water_field_rect.zw, water_field_range, xz / water_units_per_m, px_m);
+#else
 		d_lake = (texture(water_lake, fuv).r - 0.5) * 2.0 * water_field_range;
+#endif
 		bed = bed_inset_m >= 0.0 && d_lake < -(max(0.5 * px_m, 0.1) + bed_inset_m);
 	}
 	if (bed && macro_baked) {
@@ -359,10 +388,25 @@ void fragment() {
 			lake_share = mix(lake_share, clamp(mouth.r / mouth.g, 0.0, 1.0), clamp(mouth.g, 0.0, 1.0));
 		}
 		water_colour = mix(water_colour, water_lake_color, lake_share);
+#ifdef SCENE_LOOK
+		vec2 shore_p = xz / water_units_per_m;
+		float bank = 1.0 - smoothstep(0.35, 1.0, d_lake / max(scene_wet_m(shore_p), 0.7 * water_px_m));
+		float sandy = smoothstep(0.1, 0.5, scene_noise(shore_p / 37.0 + 11.0)) * step(-1.0, d_lake);
+		vec3 bank_colour = mix(scene_mud, mix(scene_mud, scene_sand, 0.75), sandy) * (0.85 + 0.3 * scene_noise(shore_p / 0.9) * (1.0 - smoothstep(0.3, 1.0, px_m)));
+		albedo = mix(albedo, bank_colour * (d_lake < 0.0 ? 0.6 : 0.8), 0.85 * bank);
+		// A lake's surface lies over its bed; only coarse far ground shows itself as water.
+		float as_water = smoothstep(0.8, 2.5, px_m);
+		water_colour = mix(water_colour, scene_lake_water, lake_share);
+		water_cover *= mix(1.0, as_water, lake_share);
+#endif
 		albedo = mix(albedo, water_colour, water_cover * 0.94);
 		vec3 up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		float fresnel = min(pow(1.0 - clamp(dot(up_view, VIEW), 0.0, 1.0), 3.0), water_fresnel_max);
 		water_sky = water_sky_color * (0.12 + fresnel) * water_sky_strength * mix(water_reach_sky_share, 1.0, lake_share) * water_cover;
+#ifdef SCENE_LOOK
+		float flat_view = 1.0 - clamp(dot(up_view, VIEW), 0.0, 1.0);
+		water_sky = mix(water_sky, scene_lake_sky * (0.05 + 0.95 * pow(flat_view, 4.0)) * water_cover, lake_share);
+#endif
 	}
 
 	albedo *= cloud_shadow_factor(xz);

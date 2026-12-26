@@ -388,6 +388,7 @@ func _add_group(chunk: Vector2i, group: Dictionary) -> MultiMeshInstance3D:
 		instance.visibility_range_begin = maxf(band_in.x - RANGE_SLACK, 0.0)
 	if band_out != NO_LOD_OUT:
 		instance.visibility_range_end = band_out.y + RANGE_SLACK
+	instance.layers |= WaterMirror.seen_layers()
 	add_child(instance)
 	(_nodes[lod] as Array).append(instance)
 	_local_transforms[instance] = group["buffer"]
@@ -406,6 +407,7 @@ func _add_impostors(chunk: Vector2i, group: Dictionary) -> MultiMeshInstance3D:
 	instance.position = chunk_center(chunk)
 	instance.set_meta(&"species", group["species"])
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	instance.layers |= WaterMirror.seen_layers()
 	add_child(instance)
 	(_nodes[Lod.IMPOSTOR] as Array).append(instance)
 	_local_transforms[instance] = group["buffer"]

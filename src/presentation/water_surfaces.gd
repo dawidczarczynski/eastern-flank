@@ -9,6 +9,8 @@ extends RefCounted
 ## Planning is pure (`reach_plan`, `reach_arrays`, `lake_arrays`); `build` makes the nodes.
 
 const SHADER := preload("res://assets/shaders/water_surface.gdshader")
+## The lakes of ULTRA (TASK-317e, SceneWater).
+const LAKE_SCENE_SHADER := "res://assets/shaders/water_lake_scene.gdshader"
 const NORMAL_SIZE := 256
 ## A source's first metres fade in: this many half widths (at least MIN_FADE_M).
 const FADE_HALF_WIDTHS := 3.0
@@ -107,6 +109,7 @@ static func bind_field_of(parent: Node3D, water: WaterTerrain) -> void:
 	)
 	lake_material.set_shader_parameter(&"outline_range", WaterField.RANGE_M)
 	lake_material.set_shader_parameter(&"clip_to_outline", true)
+	lake_material.set_shader_parameter(&"outline_on", true)
 	lake_material.set_shader_parameter(&"mouth_field", WaterField.shared_textures()[3])
 	lake_material.set_shader_parameter(
 		&"mouth_rect",
@@ -145,6 +148,7 @@ static func bind_forest(root: Node3D, mask: Image, area: Rect2, quality: Diction
 		shader_material.set_shader_parameter(&"forest_mask", texture)
 		shader_material.set_shader_parameter(&"forest_area", rect)
 		shader_material.set_shader_parameter(&"bank_reflection", true)
+		shader_material.set_shader_parameter(&"forest_on", true)
 
 
 ## The centre line of `reach` for the meshes and the water field: {points: PackedVector2Array,
@@ -505,6 +509,9 @@ static func material(
 ) -> ShaderMaterial:
 	if look == null:
 		look = WaterLookSettings.shipped()
+	var scene := SceneGround.water()
+	if lake and scene != null:
+		return _scene_lake_material(water, scene, look)
 	var result := ShaderMaterial.new()
 	result.shader = SHADER
 	result.render_priority = RENDER_PRIORITY
@@ -533,9 +540,93 @@ static func material(
 	if not sky.is_empty():
 		result.set_shader_parameter(&"sky_color", sky["color"])
 		result.set_shader_parameter(&"sky_strength", sky["strength"])
+	if scene != null:
+		result.set_shader_parameter(&"sky_strength", scene.river_sky_strength)
 	result.set_shader_parameter(&"detail_share", settings.detail_share)
 	result.set_shader_parameter(&"flow_scale", 1.0 if flow else 0.0)
 	result.set_shader_parameter(
 		&"ground_tol", Vector2(settings.ground_tol_m, settings.ground_tol_per_px_m)
 	)
 	return result
+
+
+## The lakes' material on ULTRA (TASK-317e): the colours of `scene` and the clouds of the mood.
+static func _scene_lake_material(
+	water: WaterTerrain, scene: SceneWater, look: WaterLookSettings
+) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = load(LAKE_SCENE_SHADER)
+	result.render_priority = RENDER_PRIORITY
+	var mood := MoodAir.current()
+	var values := MoodAir.cloud_values(mood) if mood != null else {}
+	(
+		values
+		. merge(
+			{
+				"normal_map": WaterPlane.normal_texture(NORMAL_SIZE),
+				"units_per_m": 1.0 / water.metres_per_unit,
+				"deep_color": scene.deep_color,
+				"shallow_color": scene.shallow_color,
+				"pond_color": scene.pond_color,
+				"clear_m": scene.clear_m,
+				"mirror_base": scene.mirror_base,
+				"mirror_power": scene.mirror_power,
+				"sky_contrast": scene.sky_contrast,
+				"cloud_mass_m": scene.cloud_mass_m,
+				"ripple": Vector2(scene.ripple_calm, scene.ripple_wind),
+				"gust_m": scene.gust_m,
+				"lee_m": scene.lee_m,
+				"sun_glint": scene.sun_glint,
+				"wind_dir": Wind.DIRECTION.normalized(),
+				"tree_color": look.tree_color,
+				"tree_height_m": look.tree_height_m,
+				"mirror_light":
+				Vector3(scene.mirror_light.r, scene.mirror_light.g, scene.mirror_light.b),
+				"scene_reed_color": scene.reed_floor_color,
+				"scene_shore": shore_values(scene),
+			}
+		)
+	)
+	for key: String in values:
+		result.set_shader_parameter(key, values[key])
+	return result
+
+
+## The uniform scene_shore of scene_shore.gdshaderinc: lakes and ground take the same.
+static func shore_values(scene: SceneWater) -> Vector4:
+	return Vector4(scene.round_m, scene.swing_m, scene.wet_m.x, scene.wet_m.y)
+
+
+## Hands the parks of `green` (null: none) to the lakes of ULTRA, which mirror their trees; nothing
+## on HIGH.
+static func bind_parks_of(parent: Node3D, green: TownGreenMap) -> void:
+	var lakes := parent.get_node_or_null(NodePath(NODE + "/Lakes")) as MeshInstance3D
+	if lakes == null or green == null or SceneGround.water() == null:
+		return
+	var target := lakes.mesh.surface_get_material(0) as ShaderMaterial
+	target.set_shader_parameter(&"town_places", green.textures()[&"town_places"])
+	target.set_shader_parameter(&"town_origin", green.origin)
+	target.set_shader_parameter(&"town_per_unit", green.per_unit)
+	target.set_shader_parameter(&"town_park", TownGreenMap.PLACE.PARK)
+	target.set_shader_parameter(&"parks_on", true)
+
+
+## Hands the lake shores to the lakes of ULTRA (the floor of the reed belts); nothing on HIGH.
+static func bind_shore_of(parent: Node3D, shore: ShoreField) -> void:
+	var lakes := parent.get_node_or_null(NodePath(NODE + "/Lakes")) as MeshInstance3D
+	if lakes == null or shore == null or shore.stamped == 0 or SceneGround.water() == null:
+		return
+	var mpu := MapScale.metres_per_unit
+	var target := lakes.mesh.surface_get_material(0) as ShaderMaterial
+	target.set_shader_parameter(&"shore_map", ImageTexture.create_from_image(shore.image()))
+	target.set_shader_parameter(
+		&"shore_rect",
+		Vector4(
+			shore.rect_m.position.x / mpu,
+			shore.rect_m.position.y / mpu,
+			shore.rect_m.end.x / mpu,
+			shore.rect_m.end.y / mpu
+		)
+	)
+	target.set_shader_parameter(&"shore_texel", shore.texel_m / mpu)
+	target.set_shader_parameter(&"scene_reeds_on", true)

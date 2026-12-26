@@ -16,6 +16,8 @@ The frame gate covers the near terrain and the full-detail buildings that play s
 
 Found in TASK-317d (2026-12-26). `BattleController.debug_focus_point` never called `MapView.set_camera_distance`, so the `at:` / `view:` stills and every recorded suite row ran with the near layers of the start camera, that is off. Play switches them on below 12 units. Measured with them on: HIGH `stress` 17.73 ms on average (budget 16.6), other HIGH views up to +1.9 ms, and 13 pipelines compiled at the first close view, 3 of them blocking. `SCREENSHOT_NEAR=1` switches them on, default off so that old rows stay comparable.
 
+TASK-317e (2026-12-26) saw the same with the near layers on: 3 blocking compiles each at `in_forest`, `town` and `scene_estate_main` on ULTRA; HIGH has them at `scene_estate_main` too.
+
 ## Open questions (for /refine-task)
 
 1. Switch the suite to near layers on for good (new baseline), or record both variants?

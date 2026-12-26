@@ -462,6 +462,33 @@ func test_a_row_of_houses_has_a_door_per_house() -> void:
 	single.free_parts()
 
 
+## Houses side by side as buildings of their own: the door is never on the wall between two of them,
+## also where the nearest road runs past the end of the row (TASK-317e).
+func test_a_house_of_a_row_has_its_door_on_a_free_wall() -> void:
+	var specs: Array = []
+	for k in 4:
+		var ring := Mass._rect(6.7, 15.4, 0.0, Vector2(6.8 * k, 0.0))
+		specs.append({"rings": [ring], "type": "house", "levels": 2, "id": 501 + k})
+	for street: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2(0.95, -0.31).normalized()]:
+		var town := _town(specs)
+		town.buildings.street_dir.fill(street)
+		for i in 4:
+			var planned := _planned(town, i)
+			# The long free wall of an end house counts as a row front of its own: two doors.
+			var most := 2 if i == 0 or i == 3 else 1
+			assert_true(_doors(planned) >= 1 and _doors(planned) <= most, "house %d" % i)
+			for w: Dictionary in planned["walls"]:
+				var one := planned.duplicate()
+				one["walls"] = [w]
+				if _doors(one) == 0:
+					continue
+				var side := (w["out"] as Vector2).x
+				var end := (i == 0 and side < -0.9) or (i == 3 and side > 0.9)
+				assert_true(absf(side) < 0.1 or end, "house %d: door between two houses" % i)
+			_check_painted(town, planned, i)
+		town.free_parts()
+
+
 ## A stepped row: every house stands a metre behind the last, and each has its door.
 func test_a_stepped_row_has_a_door_on_every_step() -> void:
 	var ring := [Vector2(-16, 5), Vector2(-8, 5), Vector2(-8, 4), Vector2(0, 4), Vector2(0, 3)]
@@ -580,14 +607,14 @@ func test_no_balcony_reaches_into_a_neighbour() -> void:
 
 
 ## The pattern every wall of mesh LOD0 and LOD1 carries is the one the parts were built for.
-func _check_painted(town: Town, planned: Dictionary) -> void:
+func _check_painted(town: Town, planned: Dictionary, i := 0) -> void:
 	for lod in 2:
 		var mass := BuildingMass.build(
-			town.buildings.geometry, 0, BuildingDefaults.shipped(), lod, 1.0, 4
+			town.buildings.geometry, i, BuildingDefaults.shipped(), lod, 1.0, 4
 		)
-		var again: Array[Dictionary] = town.parts.walls_of(mass, 0, planned["set"])
+		var again: Array[Dictionary] = town.parts.walls_of(mass, i, planned["set"])
 		assert_eq(again, planned["walls"], "LOD%d" % lod)
-		var custom: PackedFloat32Array = town.meshes.mesh_of(0, lod, Vector2.ZERO)["custom1"]
+		var custom: PackedFloat32Array = town.meshes.mesh_of(i, lod, Vector2.ZERO)["custom1"]
 		var seen := {}
 		for k in range(0, custom.size(), 4):
 			var data := SceneFacade.unpacked(custom[k + 2])

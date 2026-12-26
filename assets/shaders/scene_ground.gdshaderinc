@@ -6,6 +6,8 @@
 // scene_ground_tone.w = 0 (HIGH and LOW: the colour comes back as it is); SceneLook sets them.
 // SceneLook.ground_tone is the GDScript twin without the noise.
 
+#ifndef SCENE_GROUND_INC
+#define SCENE_GROUND_INC
 // x gain, y luminance at which the gain has halved, z share of the ground's own hue kept,
 // w on (0 or 1).
 global uniform vec4 scene_ground_tone;
@@ -71,3 +73,4 @@ vec3 scene_ground(vec3 albedo, vec2 xz, float foot_m) {
 	}
 	return scene_ground_colour(albedo, scene_soft(xz, foot_m));
 }
+#endif
