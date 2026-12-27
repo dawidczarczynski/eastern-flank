@@ -209,10 +209,19 @@ static func refresh() -> void:
 		material.set_shader_parameter(&"paint", _paint_rows(material.get_meta(&"sources")))
 
 
+## Puts the paint shader of the look in use on `material` (ULTRA: its SCENE_LOOK variant with muddy
+## hulls, TASK-317f); a model copied after the battle ended is drawn with the shipped one again.
+static func use_look(material: Material) -> void:
+	if is_paint(material):
+		var shader := SceneGround.shader_of(PAINT_SHADER)
+		if (material as ShaderMaterial).shader != shader:
+			(material as ShaderMaterial).shader = shader
+
+
 ## Whether `material` is one ModelMerge draws merged parts with.
 static func is_paint(material: Material) -> bool:
 	var shaded := material as ShaderMaterial
-	return shaded != null and shaded.shader == PAINT_SHADER
+	return shaded != null and SceneGround.is_variant(shaded.shader, PAINT_SHADER)
 
 
 ## Forgets the merged meshes (tests timing a cold build); live models keep theirs.

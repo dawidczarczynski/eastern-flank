@@ -9,6 +9,9 @@ const GREEN := &"scene_ground_green"
 const EARTH := &"scene_ground_earth"
 const STREET := &"scene_street"
 const LEAF := &"scene_leaf_specular"
+const UNIT_LIGHT := &"scene_unit_light"
+const UNIT_REACH := &"scene_unit_reach"
+const UNIT_PAINT := &"scene_unit_paint"
 ## The preprocessor name a shader's ULTRA variant is compiled with (shader_of).
 const DEFINE := "#define SCENE_LOOK\n"
 
@@ -27,9 +30,44 @@ static func apply(look: SceneLook) -> void:
 		RenderingServer.global_shader_parameter_set(key, values[key])
 
 
+## Sets how units stand out in `mood` (TASK-317f); null switches it off.
+static func light_units(mood: BattleMood) -> void:
+	var values := unit_values(mood)
+	for key: StringName in values:
+		RenderingServer.global_shader_parameter_set(key, values[key])
+
+
+## The globals of unit_paint.gdshader for `mood`: light, edge, colourless edge, tone; the distances
+## in world units and the colour of that light; knee, middle and hue of the paint.
+static func unit_values(mood: BattleMood) -> Dictionary:
+	if mood == null:
+		return {
+			UNIT_LIGHT: Vector4(0, 0, 0, 0.1),
+			UNIT_REACH: Vector4(0.2, 1.8, 1, 0),
+			UNIT_PAINT: Vector4(1000, 0, 1, 0),
+		}
+	return {
+		UNIT_LIGHT:
+		Vector4(mood.unit_light, mood.unit_edge, mood.unit_sky_edge, mood.unit_light_tone),
+		UNIT_REACH:
+		Vector4(
+			MapScale.to_units(mood.unit_light_from_m),
+			MapScale.to_units(mood.unit_light_full_m),
+			mood.unit_light_color,
+			0.0
+		),
+		UNIT_PAINT: Vector4(mood.unit_paint_knee, mood.unit_paint_mid, mood.unit_paint_hue, 0.0),
+	}
+
+
 ## The water of the look in use (TASK-317e), null on HIGH and LOW.
 static func water() -> SceneWater:
 	return _look.water if _look != null else null
+
+
+## The cars and small things of the look in use (TASK-317f), null on HIGH and LOW.
+static func life() -> SceneLife:
+	return _look.life if _look != null else null
 
 
 ## `shader` itself, or while the look is on its variant with SCENE_LOOK defined. For vertex shaders
@@ -45,6 +83,11 @@ static func variant_of(shader: Shader) -> Shader:
 		variant.code = DEFINE + shader.code
 		_variants[shader] = variant
 	return _variants[shader]
+
+
+## Whether `shader` is `base` or its ULTRA variant.
+static func is_variant(shader: Shader, base: Shader) -> bool:
+	return shader == base or (shader != null and shader == _variants.get(base))
 
 
 ## The globals for `look` (null: off).

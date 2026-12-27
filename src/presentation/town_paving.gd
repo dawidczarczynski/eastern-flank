@@ -1,4 +1,4 @@
-# gdlint: disable=max-file-lines
+# gdlint: disable=max-file-lines,max-public-methods
 class_name TownPaving
 extends RefCounted
 ## What is paved beside and on the real roads of the towns (TASK-274b): sidewalks with kerbs, green
@@ -246,6 +246,17 @@ func paved_at(p: Vector2) -> bool:
 				nearest = i
 		if nearest >= 0 and found.drawn[nearest] != 0 and _on_paving(found, nearest, foot, p):
 			return true
+	return in_car_park(p)
+
+
+## Whether `p` is on what is paved along interval `i` of the look of `run`, the nearest one to `p`.
+func paved_beside(run: int, i: int, p: Vector2) -> bool:
+	var found := look(run)
+	return found.drawn[i] != 0 and _on_paving(found, i, _roads.run_classes[run] == FOOT_CLASS, p)
+
+
+## Whether `p` is on a row of bays of a car park.
+func in_car_park(p: Vector2) -> bool:
 	var bay := rules.parking_bay_m
 	for n in parking.areas_in(Rect2(p, Vector2.ZERO)):
 		for row in parking.rows(n):

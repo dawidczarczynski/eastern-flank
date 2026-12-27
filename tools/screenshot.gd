@@ -36,6 +36,9 @@ const PAN_FRAMES := 40
 ## Pan speed: share of the camera distance per frame, across the view (screen right).
 const PAN_STEP := 0.012
 
+## SCREENSHOT_PLATOON: whether its units are placed, and the frames their dust gets.
+const PLATOON_DUST_FRAMES := 90
+var _platoon_placed := false
 var _output := ""
 var _frames_left := 0
 var _battle: Node
@@ -231,6 +234,7 @@ func _process(_delta: float) -> bool:
 		_frames_left -= 1
 	if _frames_left == 3 and _is_battle:
 		# Decals need a few frames in the renderer's cluster before they show.
+		_place_platoon()
 		var marks_unit := OS.get_environment("SCREENSHOT_MARKS")
 		if marks_unit.is_valid_int():
 			_battle.call("debug_marks_demo", marks_unit.to_int())
@@ -722,6 +726,26 @@ func _print_picks() -> void:
 		)
 
 
+## SCREENSHOT_PLATOON (header): the view-only units of a study picture.
+## When some of them drive, the picture waits for their dust.
+func _place_platoon() -> void:
+	var drives := false
+	if _platoon_placed:
+		return
+	_platoon_placed = true
+	for spec in OS.get_environment("SCREENSHOT_PLATOON").split(",", false):
+		var type_id := StringName(spec.get_slice(":", 0))
+		var v := spec.get_slice(":", 1).split_floats(";")
+		if v.size() < 3:
+			printerr("ERROR: invalid SCREENSHOT_PLATOON entry '%s'" % spec)
+			continue
+		v.resize(5)
+		_battle.call("debug_unit", type_id, Vector2(v[0], v[1]), deg_to_rad(v[2]), v[3], v[4])
+		drives = drives or v[4] > 0.0
+	if drives:
+		_frames_left = PLATOON_DUST_FRAMES
+
+
 ## SCREENSHOT_HIDE=<prefix>,... (TASK-245): hides every 3D node of the battle whose name starts with
 ## one of the prefixes before a capture (which layer draws a stray polygon: ForestImpostors_,
 ## ForestShell, ForestFull_, ShrubsNear_, ShrubImpostors_, TreeImpostors, ...).
@@ -811,6 +835,9 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_LOOK=<current|muted_summer|early_autumn|overcast> is applied in _initialize.
 ## SCREENSHOT_MARKS=<unit id> draws demo ground decals (tracks, craters, scorch) around that
 ## unit's tile (TASK-058), without animation.
+## SCREENSHOT_PLATOON=<unit type>:<x>;<z>;<yaw degrees>[;<trail metres>[;<speed m/s>]],...
+## (TASK-317f) stands view-only units at world points (SCREENSHOT_PICK finds them), with their
+## tracks behind them and, with a speed, the dust of driving; types from the battle's rosters.
 ## SCREENSHOT_WRECK=<unit id> destroys that unit's view on the first frame (TASK-065: burnt hulk,
 ## turret askew, smoke; use --frames=200 or more to see the column).
 ## SCREENSHOT_HURT=<unit id>:<hp>,... (TASK-293) shows those units with the vehicle-level damage

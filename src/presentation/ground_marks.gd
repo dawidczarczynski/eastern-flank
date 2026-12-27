@@ -22,6 +22,9 @@ const TRACK_OVERLAP := 0.06
 ## How far behind the vehicle's position the visible end of a track mark sits (world units):
 ## under the rear of the hull, so the mark seems to be laid by the tracks.
 const TRACK_REAR_OFFSET := 0.2
+## The same two on ULTRA (TASK-317f), real metres: from the middle of a hull to its last wheel.
+const TRACK_OVERLAP_M := 1.0
+const TRACK_REAR_M := 2.5
 ## Width in metres of the mark a tracked IFV leaves (BMP-3 hull about 3.15 m); a wheeled one has
 ## the width of a launcher truck (Rosomak 2.83 m, EffectSizes.MLRS_TRACK_M).
 const IFV_TRACK_M := 3.15
@@ -62,21 +65,12 @@ static func track_segments(
 	path_world: PackedVector3Array, unit_class: StringName, mobility: StringName = &"wheeled"
 ) -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
-	var kind: StringName
-	var width: float
-	match unit_class:
-		&"tank", &"sp_artillery":
-			kind = KIND_TRACK
-			width = EffectSizes.units(EffectSizes.TANK_TRACK_M)
-		&"mlrs":
-			kind = KIND_TYRE
-			width = EffectSizes.units(EffectSizes.MLRS_TRACK_M)
-		&"ifv":
-			var tracked := mobility == &"tracked"
-			kind = KIND_TRACK if tracked else KIND_TYRE
-			width = EffectSizes.units(IFV_TRACK_M if tracked else EffectSizes.MLRS_TRACK_M)
-		_:
-			return marks
+	var width := track_width(unit_class, mobility)
+	if width <= 0.0:
+		return marks
+	var tracked := unit_class in [&"tank", &"sp_artillery"]
+	tracked = tracked or (unit_class == &"ifv" and mobility == &"tracked")
+	var kind := KIND_TRACK if tracked else KIND_TYRE
 	for i in range(path_world.size() - 1):
 		var from := path_world[i]
 		var to := path_world[i + 1]
@@ -94,6 +88,19 @@ static func track_segments(
 		}
 		marks.append(mark)
 	return marks
+
+
+## Width (world units) of the marks a vehicle class leaves, 0 for one that leaves none.
+static func track_width(unit_class: StringName, mobility: StringName = &"wheeled") -> float:
+	match unit_class:
+		&"tank", &"sp_artillery":
+			return EffectSizes.units(EffectSizes.TANK_TRACK_M)
+		&"mlrs":
+			return EffectSizes.units(EffectSizes.MLRS_TRACK_M)
+		&"ifv":
+			var tracked := mobility == &"tracked"
+			return EffectSizes.units(IFV_TRACK_M if tracked else EffectSizes.MLRS_TRACK_M)
+	return 0.0
 
 
 ## Whether fire from an attacker with `attacker_range` at a target `distance` tiles away is

@@ -129,6 +129,7 @@ static func _restore_camo(node: Node, wear_seed: float) -> void:
 		instance.remove_meta(&"camo_material")
 		instance.remove_meta(&"part_origin")
 	elif instance != null and instance.has_meta(ModelMerge.META_MATERIAL):
+		ModelMerge.use_look(instance.get_meta(ModelMerge.META_MATERIAL))
 		instance.material_override = instance.get_meta(ModelMerge.META_MATERIAL)
 		instance.set_instance_shader_parameter(&"wear_seed", wear_seed)
 		instance.remove_meta(ModelMerge.META_MATERIAL)

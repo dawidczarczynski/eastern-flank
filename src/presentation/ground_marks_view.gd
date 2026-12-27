@@ -23,6 +23,10 @@ const BOX_HEIGHT := 0.6
 const EDGE_FADE := 0.08
 const TEXTURE_SIZE := 128
 const TRACK_ALPHA := 0.85
+## The same with real_tracks: turned earth instead of near-black bars, and its paint (times the
+## texture's colour).
+const EARTH_ALPHA := 0.62
+const EARTH := Color(2.0, 1.95, 1.8)
 const CRATER_ALPHA := 1.0
 const SCORCH_ALPHA := 1.0
 
@@ -36,6 +40,10 @@ static var _reveal_textures := {}
 ## Callable() -> DamageField: where craters, scorch and burnt ground go (MapView.damage); without
 ## it they are decals as before (tests, the debug demo without a map).
 var damage_source := Callable()
+
+## Track marks end at the real rear of the hull and overlap by a metre instead of the hex-sized
+## values (ULTRA, TASK-317f).
+var real_tracks := false
 
 var _pool: GroundMarks.Pool = GroundMarks.Pool.new(0)
 ## Registered with a ChunkManager: decals show only in live chunks (else always).
@@ -116,6 +124,22 @@ func add_marks(marks: Array[Dictionary], animate := true) -> void:
 			_add(mark, animate)
 
 
+## How far a track mark reaches into its neighbour (world units).
+func track_overlap() -> float:
+	return (
+		EffectSizes.units(GroundMarks.TRACK_OVERLAP_M) if real_tracks else GroundMarks.TRACK_OVERLAP
+	)
+
+
+## How far behind the middle of the vehicle its mark ends (world units).
+func track_rear() -> float:
+	return (
+		EffectSizes.units(GroundMarks.TRACK_REAR_M)
+		if real_tracks
+		else GroundMarks.TRACK_REAR_OFFSET
+	)
+
+
 ## Adds the track or tyre marks of `marks` with nothing revealed yet (invisible) and returns
 ## their decals in the same order; BattleController grows them with `set_reveal()`.
 func add_growing_tracks(marks: Array[Dictionary]) -> Array[Decal]:
@@ -136,7 +160,7 @@ func set_reveal(decal: Decal, fraction: float) -> void:
 	if not is_instance_valid(decal) or decal.is_queued_for_deletion():
 		return
 	var length: float = decal.get_meta(&"mark_length", 0.0)
-	var overlap := GroundMarks.TRACK_OVERLAP
+	var overlap := track_overlap()
 	var cut := (overlap * 0.5 + clampf(fraction, 0.0, 1.0) * length) / (length + overlap)
 	var level := REVEAL_LEVELS if fraction >= 1.0 else floori(cut * REVEAL_LEVELS)
 	_set_level(decal, level)
@@ -162,13 +186,17 @@ func _add(mark: Dictionary, animate: bool) -> Decal:
 	decal.lower_fade = EDGE_FADE
 	var long_side: float = mark["length"]
 	if kind == GroundMarks.KIND_TRACK or kind == GroundMarks.KIND_TYRE:
-		long_side += GroundMarks.TRACK_OVERLAP
+		long_side += track_overlap()
 	decal.size = Vector3(long_side, BOX_HEIGHT, mark["width"])
 	decal.transform = Transform3D(
 		Basis(Vector3.UP, mark["yaw"]) * Basis(Vector3.BACK, mark["pitch"]), mark["center"]
 	)
 	var alpha := _alpha(kind)
-	decal.modulate = Color(1, 1, 1, 0.0 if animate else alpha)
+	var paint := Color.WHITE
+	if real_tracks and kind in [GroundMarks.KIND_TRACK, GroundMarks.KIND_TYRE]:
+		alpha = EARTH_ALPHA
+		paint = EARTH
+	decal.modulate = Color(paint, 0.0 if animate else alpha)
 	add_child(decal)
 	_refresh_visible(decal)
 	if animate:

@@ -111,6 +111,9 @@ void main() {
 		if (distance_m >= reach_m || veg_ring_height(shrub_seed, distance_m, s.position, crop_ring) <= 0.0) {
 			continue;
 		}
+		if (damage_on > 1.5) {
+			s.height *= damage_lane_height(damage_sample(p));
+		}
 		// The segment's bounding sphere: its cards (the lean and the canopy within half its height
 		// across) and the wind.
 		float tall = s.height / metres_per_unit;

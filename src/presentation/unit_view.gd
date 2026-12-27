@@ -49,6 +49,10 @@ var motion_pool: MotionFxPool
 var condition: UnitCondition
 ## (x: float, z: float) -> Terrain.Type under a point, set by BattleController (dust colour).
 var terrain_at: Callable
+## (x: float, z: float) -> height of the ground the player sees, set by BattleController on ULTRA:
+## the unit stands on it with its own wheels and feet (UnitFooting), not on the hex-sized slope.
+var footing: Callable
+var on_step := Callable()  # called after every step of a move
 var unit_id: int
 ## The unit's definition id (e.g. &"homar_k"): the model and the salvo profile (SalvoTiming).
 var definition_id: StringName
@@ -87,6 +91,7 @@ var _model: Node3D  # the "Model" node locomotion poses
 var _fx: MotionFx  # dust and exhaust of a driving vehicle; null without particles
 var _is_tracked := false  # pivots in place before driving (HeavyMove)
 var _is_vehicle := false  # uses wheel / hull locomotion (UnitModels.is_vehicle)
+var _footing: UnitFooting  # null without `footing`
 var _wheel_distance := 0.0  # accumulated across moves, never reset
 var _hit_tween: Tween
 var _hp := 0  # the HP the label shows (events play in order: the HP before the next hit)
@@ -128,6 +133,9 @@ func setup(
 	_model = model.get_node("Model")
 	_is_vehicle = UnitModels.is_vehicle(unit.definition)
 	_is_tracked = UnitModels.is_tracked(unit.definition)
+	if footing.is_valid():
+		_footing = UnitFooting.new(footing, _model, _pivot, _is_vehicle)
+		position = _ground_point(position)
 	_apply_rest_pose()
 	_collect_meshes(_pivot)
 	_model_box = _measure_model()
@@ -272,7 +280,9 @@ func drive_effects(since_start: float, speed: float) -> void:
 
 
 func _ground_point(p: Vector3) -> Vector3:
-	if _move_height.is_valid():
+	if _footing != null:
+		p = _footing.point(p, _pivot.rotation.y)
+	elif _move_height.is_valid():
 		p.y = _move_height.call(p.x, p.z)
 	return p
 
@@ -282,19 +292,35 @@ func _ground_point(p: Vector3) -> Vector3:
 func _pose_moving(path_time: float, env: float) -> void:
 	var distance := Locomotion.travelled(_move_points, path_time)
 	if _is_vehicle:
-		var tilt := Locomotion.slope_tilt(_ground_height, position, _pivot.rotation.y)
-		UnitModels.pose_tank(_model, _wheel_distance + distance, env, tilt)
+		UnitModels.pose_tank(_model, _wheel_distance + distance, env, _slope())
 	else:
-		UnitModels.pose_infantry(_model, distance, env, true)
+		UnitModels.pose_infantry(_model, distance, env, true, _soldier_steps())
+	if on_step.is_valid():
+		on_step.call()
 
 
 ## Rest pose: no bob / sway / lean, kneelers kneel, vehicle hull follows the slope at its tile.
 func _apply_rest_pose() -> void:
 	if _is_vehicle:
-		var tilt := Locomotion.slope_tilt(_ground_height, position, _pivot.rotation.y)
-		UnitModels.pose_tank(_model, _wheel_distance, 0.0, tilt)
+		UnitModels.pose_tank(_model, _wheel_distance, 0.0, _slope())
 	else:
-		UnitModels.pose_infantry(_model, 0.0, 0.0, false)
+		UnitModels.pose_infantry(_model, 0.0, 0.0, false, _soldier_steps())
+
+
+## The lean of the hull on the ground (Locomotion.slope_tilt).
+func _slope() -> Vector2:
+	if _footing != null:
+		return _footing.slope(position, _pivot.rotation.y)
+	return Locomotion.slope_tilt(_ground_height, position, _pivot.rotation.y)
+
+
+func _soldier_steps() -> PackedFloat32Array:
+	return UnitFooting.steps_of(_footing, position, _pivot.rotation.y)
+
+
+## The model's box before any turn (x: length, z: width; world units).
+func model_box() -> AABB:
+	return _model_box
 
 
 ## The ground under a unit at rest changed (a crater of the damage field, TASK-238): it stands
@@ -303,7 +329,10 @@ func _apply_rest_pose() -> void:
 func settle(ground_height: Callable) -> void:
 	if not _move_points.is_empty() or _dying:
 		return
-	position.y = ground_height.call(position.x, position.z)
+	if _footing != null:
+		position = _ground_point(position)
+	else:
+		position.y = ground_height.call(position.x, position.z)
 	_apply_rest_pose()
 
 
@@ -313,9 +342,7 @@ func _end_move() -> void:
 		_fx.end()
 	if not _move_points.is_empty():
 		var last := _move_points[_move_points.size() - 1]
-		if _move_height.is_valid():
-			last.y = _move_height.call(last.x, last.z)
-		position = last
+		position = _ground_point(last)
 		_wheel_distance += Locomotion.travelled(_move_points, MoveAnimation.duration(_move_points))
 	_move_points = PackedVector3Array()
 	_apply_rest_pose()
@@ -520,6 +547,8 @@ func model() -> Node3D:
 func set_facing_yaw(yaw: float) -> void:
 	if not _dying:
 		_pivot.rotation.y = yaw
+		if _footing != null and _move_points.is_empty():
+			position = _ground_point(position)
 		_apply_rest_pose()  # slope tilt depends on the heading
 
 
@@ -961,30 +990,10 @@ func _rebuild_marker_geometry() -> void:
 	var c2 := Vector2(center.x, center.z)
 	var outer := RING_OUTER_SELECTED if _selected else RING_OUTER
 	outer = RING_INNER + (outer - RING_INNER) * _ring_thin
-	_ring.mesh = _triangles_mesh(
-		_drape(OverlayGeometry.hex_ring(c2, RING_INNER, outer, RING_SEGMENTS), RING_LIFT)
-	)
-	_fill.mesh = _triangles_mesh(
-		_drape(OverlayGeometry.hex_patch(c2, FILL_SCALE, FILL_SUBDIVISIONS), FILL_LIFT)
-	)
-
-
-func _drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:
-	if _ground_height.is_valid():
-		return OverlayGeometry.drape_with(points, _ground_height, lift)
-	var flat := PackedVector3Array()
-	for p in points:
-		flat.append(Vector3(p.x, _marker_origin.y + lift, p.y))
-	return flat
-
-
-static func _triangles_mesh(vertices: PackedVector3Array) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	var ring := OverlayGeometry.hex_ring(c2, RING_INNER, outer, RING_SEGMENTS)
+	var fill := OverlayGeometry.hex_patch(c2, FILL_SCALE, FILL_SUBDIVISIONS)
+	_ring.mesh = OverlayGeometry.draped_mesh(ring, _ground_height, RING_LIFT, center.y)
+	_fill.mesh = OverlayGeometry.draped_mesh(fill, _ground_height, FILL_LIFT, center.y)
 
 
 static func _marker_material(pulled := true) -> ShaderMaterial:

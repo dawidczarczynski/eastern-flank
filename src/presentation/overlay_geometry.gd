@@ -102,6 +102,20 @@ static func drape_with(
 	return out
 
 
+## The mesh of the `triangles` (x, z) `lift` above `ground_height`, or above the level `y` without a
+## valid one. Neighbouring triangles share corners: every height is asked once.
+static func draped_mesh(
+	triangles: PackedVector2Array, ground_height: Callable, lift: float, y: float
+) -> ArrayMesh:
+	var known := {}
+	var out := PackedVector3Array()
+	for p in triangles:
+		if not known.has(p):
+			known[p] = float(ground_height.call(p.x, p.y)) if ground_height.is_valid() else y
+		out.append(Vector3(p.x, float(known[p]) + lift, p.y))
+	return triangles_mesh(out)
+
+
 ## drape_with on worker threads, in blocks of DRAPE_BLOCK points: for the road ribbons of a cut
 ## (millions of points, one GDScript height query each). `height` must be safe to call from
 ## several threads at once (TerrainSurface.ground_height after `prime`). Same result, same order.
@@ -272,3 +286,13 @@ static func grid_outline_points(
 					var z := center.z + p.y
 					points.append(Vector3(x, float(height.call(x, z)) + lift, z))
 	return points
+
+
+## A mesh of the triangle list `vertices`.
+static func triangles_mesh(vertices: PackedVector3Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

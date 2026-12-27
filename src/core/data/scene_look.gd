@@ -55,6 +55,10 @@ const PATH := "res://data/visuals/scene_look.tres"
 @export_group("Water")
 @export var water: SceneWater
 
+## Parked cars, things on balconies and in yards, boats (TASK-317f).
+@export_group("Life")
+@export var life: SceneLife
+
 
 static func shipped() -> SceneLook:
 	return load(PATH) as SceneLook

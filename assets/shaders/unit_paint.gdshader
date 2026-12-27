@@ -18,6 +18,13 @@ const int PAINT_TEXELS = 11;
 const int MAX_SLOTS = 16;
 
 uniform vec4 paint[176];
+#ifdef SCENE_LOOK
+// SceneGround.unit_values: light, edge, colourless edge, tone; from, full (world units), colour;
+// knee, middle and hue of the paint.
+global uniform vec4 scene_unit_light;
+global uniform vec4 scene_unit_reach;
+global uniform vec4 scene_unit_paint;
+#endif
 // The unit's weathering seed and wreck burn (as camo.gdshader), shared by every part.
 instance uniform float wear_seed = 0.0;
 instance uniform float burnt = 0.0;
@@ -127,4 +134,20 @@ void fragment() {
 	ALBEDO *= keep;
 	SPECULAR = specular * keep;
 	EMISSION = overlay.rgb * overlay.a;
+#ifdef SCENE_LOOK
+	// ULTRA (TASK-317f): in the dark storm light a camouflaged hull and the ground are one grey. The
+	// edges catch the sky and the paint keeps a little light, so that a unit reads against its
+	// surroundings about as well as on HIGH (BattleMood "Units"; burnt hulks stay black). Stronger in
+	// colour than the paint, and pale paint gets no more light than a mid green, or a sunlit hull
+	// would turn white. Pale paint itself is pulled down as the ground is,
+	// about a dark green that stays as it was.
+	float pale = dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722));
+	float pull = (scene_unit_paint.x + scene_unit_paint.y) / (scene_unit_paint.x + pale);
+	ALBEDO = mix(vec3(pale), ALBEDO, mix(scene_unit_paint.z, 1.0, clamp(pull, 0.0, 1.0))) * pull;
+	float tone = dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722));
+	float away = smoothstep(scene_unit_reach.x, scene_unit_reach.y, length(VERTEX)) * (1.0 - burnt) * keep;
+	float edge = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	vec3 glow = max(mix(vec3(tone), ALBEDO, scene_unit_reach.z), 0.0) * min(1.0, scene_unit_light.w / max(tone, 0.001));
+	EMISSION += (glow * (scene_unit_light.x + scene_unit_light.y * edge * edge * edge) + scene_unit_light.z * edge * edge) * away;
+#endif
 }

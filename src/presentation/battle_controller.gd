@@ -117,6 +117,7 @@ var _event_speed := 1.0  # speed of the event playing now (EventQueue.playback_s
 var _debug_condition := false  # screenshot hook: vehicle-level look on a company-level state
 var _wrecks := WreckField.new()  # burnt-out hulks of destroyed vehicles (TASK-065)
 var _objective_markers := ObjectiveMarkers.new()  # TASK-088 placeholder hex markers
+var _debug_units := 0  # view-only units of debug_unit
 var _marks := GroundMarksView.new()  # ground decals (TASK-058), fed while animations play
 var _event_serial := 0  # played events so far: the view-local seed of the marks
 ## Events the simulation emitted so far: the seed of their damage marks (DamageHistory, TASK-238),
@@ -237,6 +238,7 @@ func _ready() -> void:
 	_marks.name = "GroundMarks"
 	_marks.setup(quality.get("decals_max", 0))
 	_marks.damage_source = _map_view.damage
+	_marks.real_tracks = quality.get("scene_look", false)
 	add_child(_marks)
 	_map_view.chunks().register(_marks.chunk_layer(_map_view.terrain().lattice.rect()))
 	_wrecks.name = "Wrecks"
@@ -1158,14 +1160,46 @@ func _create_unit_view(unit: Unit) -> void:
 	if _sim.state.vehicle_level or _debug_condition:
 		view.condition = UnitCondition.new(_wrecks.smoke_pool())
 	view.terrain_at = _terrain_at
+	_ground_view(view)
 	view.setup(
 		unit,
 		_sim.state.faction_of(unit.owner_id),
 		_map_view.tile_top_position(unit.coord),
 		_hud_root,
-		_map_view.mesh_height_at
+		_marker_ground()
 	)
 	_unit_views[unit.id] = view
+	_flatten_under(view, unit.definition)
+
+
+## What clears the parked cars for `view` (ULTRA; null: there are none).
+func _clearance(view: UnitView) -> CarClearance:
+	var cars := _map_view.cars()
+	return CarClearance.new(cars, SceneGround.life(), view) if cars != null else null
+
+
+## The ground the selection marker lies on: ULTRA's units stand on the drawn one, so it does too.
+func _marker_ground() -> Callable:
+	if quality.get("scene_look", false):
+		return _map_view.unit_ground_height
+	return _map_view.mesh_height_at
+
+
+## ULTRA (TASK-317f): the unit stands on the ground the player sees.
+func _ground_view(view: UnitView) -> void:
+	if quality.get("scene_look", false):
+		view.footing = _map_view.unit_ground_height
+
+
+## ULTRA: grass and crops lie flat under a vehicle at rest, and no civilian car stands there.
+func _flatten_under(view: UnitView, definition: UnitDefinition) -> void:
+	var clearance := _clearance(view)
+	if clearance != null:
+		clearance.update()
+	var width := GroundMarks.track_width(definition.unit_class, definition.mobility)
+	var field := _map_view.damage()
+	if width > 0.0 and field != null and field.lanes:
+		TrackLanes.rest(field, view.position, view.facing_yaw(), width)
 
 
 ## Terrain type of the tile under (x, z); plains off the map (the dust colour under a vehicle).
@@ -1856,9 +1890,19 @@ func _play_event(event: Dictionary) -> Tween:
 			if view != null:
 				var points := _move_points(event)
 				_play_track_marks(event["unit_id"], points, view.facing_yaw())
+				var clearance := _clearance(view)
+				view.on_step = Callable()
+				if clearance != null:
+					# (a lambda keeps the clearance alive, a method Callable would not)
+					view.on_step = func() -> void: clearance.update()
 				move = view.move_along(points, _map_view.unit_ground_height)
 				if move != null:
 					_audio.follow_move(move, _sim.state.get_unit(event["unit_id"]), view)
+					if quality.get("scene_look", false):
+						var definition := _sim.state.get_unit(event["unit_id"]).definition
+						move.finished.connect(
+							_flatten_under.bind(view, definition), CONNECT_ONE_SHOT
+						)
 					# A unit that ends its move on a wreck's tile hides the wreck.
 					move.finished.connect(_wrecks.on_unit_moved.bind(event["to"]), CONNECT_ONE_SHOT)
 			return move
@@ -2103,6 +2147,9 @@ func _play_track_marks(unit_id: int, points: PackedVector3Array, start_yaw: floa
 		return
 	var decals := _marks.add_growing_tracks(segments)
 	var move := HeavyMove.plan(points, start_yaw)
+	var field := _map_view.damage()
+	if field != null and field.lanes:
+		move["lanes"] = TrackLanes.new(field, segments)
 	var duration: float = move["duration"]
 	var tween := create_tween()
 	tween.set_speed_scale(_burst_speed)
@@ -2118,8 +2165,10 @@ func _reveal_tracks(
 	move: Dictionary
 ) -> void:
 	var fractions := GroundMarks.reveal_fractions(
-		points, HeavyMove.pose(move, elapsed)["path_time"]
+		points, HeavyMove.pose(move, elapsed)["path_time"], _marks.track_rear()
 	)
+	if move.has("lanes"):
+		(move["lanes"] as TrackLanes).advance(fractions)
 	for i in segments.size():
 		_marks.set_reveal(decals[i], fractions[segments[i]["segment"]])
 
@@ -2285,6 +2334,51 @@ func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns:
 	}
 
 
+## Screenshot hook (tools/screenshot.gd, SCREENSHOT_PLATOON, TASK-317f): a view-only unit of type
+## `type_id` at world `at` (x, z) facing `yaw`, `trail_m` metres of tracks behind it and, with
+## `speed_mps`, the dust of driving. Its id, or -1 for an unknown type.
+func debug_unit(
+	type_id: StringName, at: Vector2, yaw: float, trail_m: float, speed_mps: float
+) -> int:
+	var owner := -1
+	var definition: UnitDefinition = null
+	for player in _sim.state.player_count:
+		for candidate in _sim.state.faction_of(player).roster:
+			if candidate.id == type_id:
+				owner = player
+				definition = candidate
+	if definition == null:
+		push_error("debug_unit: no unit type '%s' in the battle's factions" % type_id)
+		return -1
+	_debug_units += 1
+	var entry := {"owner": owner, "definition": definition, "pos": at, "yaw": yaw}
+	var view := _stress_view(entry, StressBattle.FIRST_UNIT_ID * 2 + _debug_units, false)
+	if trail_m > 0.0:
+		var from := at - TrackLanes.direction(yaw) * MapScale.to_units(trail_m)
+		if _map_view.cars() != null:
+			var half := maxf(absf(view.model_box().position.z), view.model_box().end.z)
+			_map_view.cars().clear_way(from, at, half)
+		var points := PackedVector3Array()
+		for p: Vector2 in [from, at]:
+			points.append(Vector3(p.x, _map_view.unit_ground_height(p.x, p.y), p.y))
+		var segments := GroundMarks.track_segments(
+			points, definition.unit_class, definition.mobility
+		)
+		var full := PackedFloat32Array([1.0])
+		for decal in _marks.add_growing_tracks(segments):
+			_marks.set_reveal(decal, 1.0)
+		if _map_view.damage() != null and _map_view.damage().lanes:
+			TrackLanes.new(_map_view.damage(), segments).advance(full)
+	if speed_mps > 0.0:
+		view.process_mode = Node.PROCESS_MODE_ALWAYS
+		if view.motion_pool != null:
+			# (the tool stops the battle and only then moves the camera here)
+			view.motion_pool.process_mode = Node.PROCESS_MODE_ALWAYS
+			view.motion_pool.max_distance = INF
+		view.drive_effects(3.0, MapScale.to_units(speed_mps))
+	return view.unit_id
+
+
 ## A view-only unit of a stress plan entry (`vehicle`: a type that leaves a wreck); null when
 ## the side has no such type.
 func _stress_view(entry: Dictionary, serial: int, vehicle: bool) -> UnitView:
@@ -2296,25 +2390,29 @@ func _stress_view(entry: Dictionary, serial: int, vehicle: bool) -> UnitView:
 	for definition in faction.default_force:
 		if not vehicle or WreckPlan.leaves_wreck(definition):
 			types.append(definition)
+	if entry.has("definition"):
+		types.assign([entry["definition"]])
 	if types.is_empty():
 		return null
 	var pos: Vector2 = entry["pos"]
 	var coord := Hex.from_world(Vector3(pos.x, 0.0, pos.y), _map_view.hex_size)
-	var unit := Unit.new(serial, owner_id, types[int(entry["kind"]) % types.size()], coord)
+	var unit := Unit.new(serial, owner_id, types[int(entry.get("kind", 0)) % types.size()], coord)
 	var view := UnitView.new()
 	_units_root.add_child(view)
 	view.quality = quality
 	view.light_pool = _wrecks.light_pool()
 	view.motion_pool = _wrecks.motion_pool()
 	view.terrain_at = _terrain_at
+	_ground_view(view)
 	view.setup(
 		unit,
 		faction,
 		Vector3(pos.x, _map_view.mesh_height_at(pos.x, pos.y), pos.y),
 		_hud_root,
-		_map_view.mesh_height_at
+		_marker_ground()
 	)
 	view.set_facing_yaw(entry["yaw"])
+	_flatten_under(view, unit.definition)
 	return view
 
 

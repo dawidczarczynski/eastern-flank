@@ -26,6 +26,8 @@ const RESOLUTION := 4.0
 const PARCEL_MARGIN := 2.0
 ## How long a join (_join) sleeps between two looks at the workers it waits for.
 const JOIN_POLL_USEC := 500
+## Environment switch: 1 = no parked cars (before / after shots, perf).
+const CARS_OFF := "SCENE_CARS_OFF"
 ## Scenery ring around the playable terrain mesh (TASK-052): width in world units (vertices at
 ## half the playable mesh density).
 const BACKDROP_WIDTH := 14.0
@@ -187,6 +189,8 @@ var _buildings: BuildingField
 ## The bridge sites of the last build (the road furniture keeps clear of the decks; TASK-275h:
 ## searched per chunk with real water and real roads).
 var _bridge_sites: BridgeSiteLookup = BridgeSiteLookup.fixed([])
+## The ground units stand on with the ULTRA look, made at its first question (null: none yet).
+var _unit_ground: UnitGround
 var _mesh_origin := Vector2.ZERO
 var _mesh_step := Vector2.ONE
 var _mesh_cells := Vector2i.ZERO
@@ -223,6 +227,7 @@ var _lines_cut: TreeLines.Cut
 var _town_green: TownGreen
 ## The fences, pipes and power lines of the towns (TASK-274f; null: none), the job of their index.
 var _town_fences: TownFenceField
+var _cars: SceneCars
 var _fence_index: WorkerJob
 var _fence_rules: TownFenceRules
 ## The ground ShaderMaterial shared by the terrain and the backdrop (one per build).
@@ -384,6 +389,7 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("reset")
 	TownGreen.load_rules()  # before any worker of this build asks for one
 	_town_fences = null
+	_cars = null
 	_drop_fence_index()
 	# Before any material: the world shaders read the cloud and far sun shadow (TASK-234) globals.
 	CloudShadows.setup(quality.get("clouds", true))
@@ -555,7 +561,8 @@ func build(grid: HexGrid) -> void:
 	# TASK-275e: the background masks start here, before the clearance index (they read only the
 	# plans), so the long shrub mask is done before the parcels need it.
 	LoadTimeline.stage("vegetation_prepare")
-	_damage = DamageField.replace(_damage, _lattice.rect())  # TASK-238, keeps the stamps
+	# TASK-238, keeps the stamps
+	_damage = DamageField.replace(_damage, _lattice.rect(), quality.get("scene_look", false))
 	_vegetation.set_damage(_damage)
 	# The coarse terrain's plans are queued right after the base shrub masks, before the other
 	# masks: the main thread waits for them next (its material is set in terrain_chunks).
@@ -655,6 +662,7 @@ func build(grid: HexGrid) -> void:
 		if FeatureRibbons.bridges_per_chunk(_grid, _surface.water, true)
 		else BridgeSiteLookup.fixed(whole_sites)
 	)
+	_unit_ground = null
 	LoadTimeline.done("bridge_index")
 	LoadTimeline.stage("road_index")
 	_build_road_ribbons()
@@ -896,11 +904,15 @@ func _start_shore_props(water: WaterTerrain) -> void:
 	var geometry := _buildings.buildings().geometry if _buildings != null else null
 	var roads := _grid.roads()
 	var clip := MapRing.playable_rect(_grid, MapScale.metres_per_unit)
+	var life := SceneGround.life()
 	_shore_job = WorkerJob.start(
 		func() -> ShoreProps:
 			var houses := BuildingFootprints.new(geometry) if geometry != null else null
 			var streets := BuildingStreets.make(roads) if roads != null else null
-			return ShoreProps.plan(water, houses, streets, scene, clip),
+			var props := ShoreProps.plan(water, houses, streets, scene, clip)
+			if life != null:
+				props.plan_boats(water, life)
+			return props,
 		threads,
 		"Shore props"
 	)
@@ -1353,7 +1365,9 @@ func _add_town_furniture() -> void:
 	if _furniture == null or _road_ribbons == null or _road_ribbons.paving == null:
 		return
 	var buildings := _grid.buildings() if _buildings != null else null
-	var made := TownFurniture.make(_road_ribbons.paving, _road_ribbons.planner(), buildings)
+	var life := SceneGround.life() if quality.get("scene_look", false) else null
+	var table := life.furniture_of(TownFurnitureRules.shipped()) if life != null else null
+	var made := TownFurniture.make(_road_ribbons.paving, _road_ribbons.planner(), buildings, table)
 	if made == null:
 		return
 	if _foliage != null and _town_green != null:
@@ -1362,6 +1376,29 @@ func _add_town_furniture() -> void:
 		_furniture.small_things = quality.get("town_furniture_small", true)
 		_furniture.set_town(made)
 	await _add_town_fences(made)
+	_add_cars(made)
+
+
+## The parked cars (quality "scene_look", ULTRA, TASK-317f): after the street furniture and the
+## fences, which they keep off.
+func _add_cars(furniture: TownFurniture) -> void:
+	var life := SceneGround.life()
+	if life == null or not quality.get("scene_look", false) or OS.get_environment(CARS_OFF) == "1":
+		return
+	var paving := _road_ribbons.paving
+	var plan := SceneCarPlan.new(paving, life, SCATTER_SEED, furniture, _furniture.planner())
+	plan.fences = _town_fences.fences if _town_fences != null else null
+	_cars = SceneCars.new()
+	_cars.name = "SceneCars"
+	_cars.setup(life, plan, drawn_ground_height)
+	_tiles_root.add_child(_cars)
+	for layer in _cars.layers(_lattice.rect()):
+		_chunks.register(layer)
+
+
+## The parked cars (null: none, as on HIGH).
+func cars() -> SceneCars:
+	return _cars if is_instance_valid(_cars) else null
 
 
 ## Gathers what the town fences are planned from on a worker (TASK-274f), once the roads have their
@@ -1558,6 +1595,8 @@ func end_warm_up() -> void:
 		_junction_props.end_warm_up()
 	if _buildings != null and _buildings.parts != null:
 		_buildings.parts.end_warm_up()
+	if is_instance_valid(_cars):
+		_cars.end_warm_up()
 	if _mirror != null:
 		_mirror.end_warm_up()
 	ShoreProps.end_warm_up(_tiles_root)
@@ -1596,10 +1635,31 @@ func damage() -> DamageField:
 
 
 ## The ground a unit stands on: the surface, sunk into the damage field's craters where the near
-## mesh is drawn (only it sinks; look only, the rules' heights never do).
+## mesh is drawn (only it sinks; look only, the rules' heights never do). On ULTRA ("scene_look",
+## TASK-317f) the ground the player sees (UnitGround).
 func unit_ground_height(x: float, z: float) -> float:
+	if quality.get("scene_look", false):
+		if _unit_ground == null:
+			_unit_ground = UnitGround.new(
+				drawn_ground_height, _crater_depth, _surface.water, _bridge_sites, _bridge_drape()
+			)
+		return _unit_ground.height(x, z)
+	return _surface.ground_height(x, z) - _crater_depth(x, z)
+
+
+func _crater_depth(x: float, z: float) -> float:
 	var sunk := _damage != null and _near != null and _near.is_drawn_at(x, z)
-	return _surface.ground_height(x, z) - (_damage.depth_at(x, z) if sunk else 0.0)
+	return _damage.depth_at(x, z) if sunk else 0.0
+
+
+## The drawn near ground at (x, z), or the embankment of a raised road over it. Thread-safe.
+func drawn_ground_height(x: float, z: float) -> float:
+	var ground := vegetation_ground_height(x, z)
+	var earth := _road_earthworks()
+	if earth == null:
+		return ground
+	var mpu := MapScale.metres_per_unit
+	return maxf(ground, earth.height_over(Vector2(x, z) * mpu) / mpu)
 
 
 ## The trees (TASK-060), for tests and statistics.

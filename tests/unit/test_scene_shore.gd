@@ -133,3 +133,58 @@ func test_the_nodes_stand_at_the_water_and_the_meshes_have_real_sizes() -> void:
 	assert_true(absf(box.size.x - ShoreProps.DECK_WIDTH_M) < 0.4, "%s" % box)
 	assert_true(absf(box.size.z - 12.0) < 0.3, "%s" % box)
 	assert_true(ShoreProps.stone_mesh(0).get_aabb().size.x < 2.5)
+
+
+func test_rowing_boats_lie_at_the_water_end_of_a_jetty() -> void:
+	var life := SceneLife.new()
+	var plan := _planned()
+	plan.plan_boats(_water, life)
+	assert_true(plan.boats.size() >= 2, "%d boats" % plan.boats.size())
+	assert_true(plan.boats.size() <= plan.jetties.size() * life.boats_at_most)
+	for i in plan.boats.size():
+		var p := Vector2(plan.boats[i].x, plan.boats[i].y)
+		var ahead := Vector2.from_angle(plan.boats[i].z)
+		for x: float in [-0.5, 0.5]:
+			for z: float in [-0.5, 0.5]:
+				var corner := p + ahead * life.boat_m.x * x + ahead.orthogonal() * life.boat_m.y * z
+				assert_true(_depth(plan.boat_levels[i], corner) >= 0.25, "aground at %s" % corner)
+				var off := INF
+				for j in plan.jetties:
+					var from := Vector2(j.x, j.y)
+					var on := Geometry2D.get_closest_point_to_segment(
+						corner, from, Vector2(j.z, j.w)
+					)
+					off = minf(off, on.distance_to(corner))
+				assert_true(off > ShoreProps.DECK_WIDTH_M * 0.5, "under the deck at %s" % corner)
+				assert_true(off < 4.0, "adrift at %s" % corner)
+	var again := _planned()
+	again.plan_boats(_water, life)
+	assert_eq(again.boats, plan.boats)
+
+
+func test_the_boat_has_its_size_and_every_face_looks_the_way_its_normal_says() -> void:
+	var life := SceneLife.new()
+	var mesh := ShoreProps.boat_mesh(life.boat_m, Color.WHITE)
+	var box := mesh.get_aabb()
+	assert_true(absf(box.size.z - life.boat_m.x) < 0.1, "%f m long" % box.size.z)
+	assert_true(absf(box.size.x - life.boat_m.y) < 0.1, "%f m wide" % box.size.x)
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in range(0, points.size(), 3):
+		var front := (points[i + 2] - points[i]).cross(points[i + 1] - points[i])
+		assert_true(front.dot(normals[i]) >= 0.0, "face %d is inside out" % i)
+
+
+func test_every_vertex_format_of_the_wood_is_drawn_behind_the_loading_screen() -> void:
+	var parent := Node3D.new()
+	var wood := StandardMaterial3D.new()
+	var boat := ShoreProps.boat_mesh(SceneLife.new().boat_m, Color.WHITE)
+	for mesh: ArrayMesh in [ShoreProps.jetty_mesh(8.0), boat, boat]:
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.material_override = wood
+		parent.add_child(node)
+	ShoreProps._add_warm_up(parent)
+	assert_eq(parent.get_child(3).get_child_count(), 2, "one jetty, one boat")
+	parent.free()

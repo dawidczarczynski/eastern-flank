@@ -53,6 +53,18 @@ scene_leaf_specular={
 "type": "float",
 "value": 0.5
 }
+scene_unit_light={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0.1)
+}
+scene_unit_reach={
+"type": "vec4",
+"value": Vector4(0.2, 1.8, 1, 0)
+}
+scene_unit_paint={
+"type": "vec4",
+"value": Vector4(1000, 0, 1, 0)
+}
 mood_cloud_shift={
 "type": "vec2",
 "value": Vector2(0, 0)

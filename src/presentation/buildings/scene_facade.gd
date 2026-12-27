@@ -424,11 +424,27 @@ static func uniforms(look: SceneBuildings) -> Dictionary:
 		&"scene_columns": columns,
 		&"scene_fields": linear(look.field_colours),
 		&"scene_rails": linear(look.rail_colours),
+		&"scene_homes": homes(SceneGround.life()),
+		&"scene_cloth": cloth(SceneGround.life()),
 		&"scene_shares":
 		Vector4(look.renovated_share, look.lit_share, look.glazed_share, look.panel_swing),
 		&"scene_wear": Vector4(look.wear.x, look.wear.y, look.wear.z, look.joint_dark),
 		&"scene_balcony_reach": MapScale.to_units(look.balcony_reach_m),
 	}
+
+
+## The shares of balconies with washing, flowers, stored things and a dish (null: none).
+static func homes(life: SceneLife) -> Vector4:
+	if life == null:
+		return Vector4.ZERO
+	return Vector4(life.washing_share, life.flowers_share, life.stored_share, life.dish_share)
+
+
+## Eight colours of cloth and boxes.
+static func cloth(life: SceneLife) -> PackedVector4Array:
+	var out := linear(life.home_colours) if life != null else PackedVector4Array()
+	out.resize(8)
+	return out
 
 
 static func linear(colours: PackedColorArray) -> PackedVector4Array:

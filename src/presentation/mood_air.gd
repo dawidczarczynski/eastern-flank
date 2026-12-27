@@ -36,6 +36,7 @@ static func prepare(mood: BattleMood, battle: Object = null, scene: SceneLook = 
 	_current = mood
 	SceneTrees.use(mood != null and scene != null)
 	SceneGround.apply(scene if mood != null else null)
+	SceneGround.light_units(mood if scene != null else null)
 	TownGreenRules.use(scene.town_green if mood != null and scene != null else null)
 	if mood == null:
 		LookPreset.set_mood({})

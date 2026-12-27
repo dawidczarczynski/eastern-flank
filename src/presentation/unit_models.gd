@@ -187,7 +187,9 @@ static func has_mechanism(model: Node3D, id: String) -> bool:
 ## Poses a squad: `moving` makes kneelers stand, the body bobs and the two leg pivots swing in
 ## opposite directions (no sway of body, arms or weapon); at env 0 / not moving every Rig and leg
 ## is exactly the identity transform.
-static func pose_infantry(model: Node3D, distance: float, env: float, moving: bool) -> void:
+static func pose_infantry(
+	model: Node3D, distance: float, env: float, moving: bool, steps := PackedFloat32Array()
+) -> void:
 	var m := _model_of(model)
 	for i in SQUAD_SIZE:
 		var rig := m.get_node_or_null("Soldier%d/Rig" % i) as Node3D
@@ -204,6 +206,8 @@ static func pose_infantry(model: Node3D, distance: float, env: float, moving: bo
 		rig.transform = Transform3D.IDENTITY
 		if walking:
 			rig.position = Vector3(0.0, Locomotion.step_bob(distance, phase) * env, 0.0)
+		if i < steps.size():
+			rig.position.y += steps[i]
 		var swing := Locomotion.leg_swing(distance, phase) * env if walking else 0.0
 		var legs := rig.get_node_or_null("Stand") as Node3D
 		if legs == null:
@@ -473,6 +477,49 @@ static func _along(direction: Vector3) -> Basis:
 	var y := direction.normalized()
 	var x := y.cross(Vector3.BACK).normalized()
 	return Basis(x, y, x.cross(y))
+
+
+## Per soldier of the squad `model` his place (x, z) in the space of its ancestor `space` and what
+## one unit of his own model measures there (y).
+static func soldier_spots(model: Node3D, space: Node3D) -> PackedVector3Array:
+	var m := _model_of(model)
+	var out := PackedVector3Array()
+	for i in SQUAD_SIZE:
+		var soldier := m.get_node_or_null("Soldier%d" % i) as Node3D
+		if soldier == null:
+			break
+		var xform := _in_space(soldier, space)
+		out.append(Vector3(xform.origin.x, xform.basis.get_scale().y, xform.origin.z))
+	return out
+
+
+## The transform of `node` in the space of its ancestor `space`.
+static func _in_space(node: Node3D, space: Node3D) -> Transform3D:
+	var xform := Transform3D.IDENTITY
+	while node != null and node != space:
+		xform = node.transform * xform
+		node = node.get_parent() as Node3D
+	return xform
+
+
+## Half the wheelbase and half the width (x, y) of the vehicle `model`, in the space of its ancestor
+## `space`: where it touches the ground.
+static func stance(model: Node3D, space: Node3D) -> Vector2:
+	var m := _model_of(model)
+	var xform := _in_space(m, space)
+	var wheels: Array[Node3D] = []
+	var low := INF
+	for i in MAX_WHEELS:
+		var wheel := m.get_node_or_null("Wheel%d" % i) as Node3D
+		if wheel != null:
+			wheels.append(wheel)
+			low = minf(low, wheel.position.y)
+	var reach := Vector2.ZERO
+	for wheel in wheels:
+		# The sprocket and the idler of a track hang above the ground.
+		if wheel.position.y < low * 1.3:
+			reach = reach.max(Vector2(absf(wheel.position.x), absf(wheel.position.z)))
+	return reach * xform.basis.get_scale().x
 
 
 ## Spins the wheels to the accumulated `wheel_distance` and sets the hull's pitch/roll to the

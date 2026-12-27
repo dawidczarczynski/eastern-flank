@@ -52,6 +52,25 @@ func test_the_globals_are_registered_and_off_before_a_battle() -> void:
 	assert_eq(off[SceneGround.LEAF], 0.5)
 
 
+func test_the_moods_light_the_units() -> void:
+	MapScale.apply_map_id(&"suwalki_tactical")
+	var off := SceneGround.unit_values(null)
+	for key: StringName in off:
+		var entry: Dictionary = ProjectSettings.get_setting("shader_globals/%s" % key, {})
+		assert_eq(entry.get("type", ""), "vec4", key)
+	assert_eq((off[SceneGround.UNIT_LIGHT] as Vector4).x, 0.0)
+	for mood_name in BattleMood.NAMES:
+		var mood := BattleMood.load_named(mood_name)
+		assert_eq(mood.problem(), "", mood_name)
+		var values := SceneGround.unit_values(mood)
+		var reach: Vector4 = values[SceneGround.UNIT_REACH]
+		assert_true(is_equal_approx(reach.x * MapScale.metres_per_unit, mood.unit_light_from_m))
+		assert_true(is_equal_approx(reach.y * MapScale.metres_per_unit, mood.unit_light_full_m))
+		var light: Vector4 = values[SceneGround.UNIT_LIGHT]
+		assert_true(is_equal_approx(light.x, mood.unit_light), mood_name)
+	MapScale.reset()
+
+
 ## The crop cards' vertex shader pays even for a branch it does not take: ULTRA has its own build.
 func test_only_ultra_compiles_the_ground_colours_into_the_crops() -> void:
 	var shader := CropFarBand.SHADER

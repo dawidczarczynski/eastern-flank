@@ -132,6 +132,17 @@ void camo_shade(
 	float dust = up * smoothstep(0.3, 0.8, fbl(s * 25.0, px * 25.0) * 0.7 + fbl(s * 90.0, px * 90.0) * 0.3) * c.dust_amount;
 	col = mix(col, c.dust_color, dust * 0.45);
 	float mud = clamp(smoothstep(c.mud_height, 0.0, p.y) * (0.35 + 0.65 * fbl(s * 80.0, px * 80.0)) * c.mud_amount, 0.0, 1.0);
+#ifdef SCENE_LOOK
+	if (c.fabric <= 0.0 && c.mud_amount > 0.0) {
+		// ULTRA (TASK-317f): earth caked on the running gear up to ~0.7 m, spatter up to ~1.4 m and a
+		// film of dust on the sides above it (model space is 0.1 per metre).
+		float lumps = fbl(s * 24.0, px * 24.0);
+		float caked = 1.0 - smoothstep(0.045, 0.085, p.y + (lumps - 0.5) * 0.06);
+		float spatter = (1.0 - smoothstep(0.06, 0.15, p.y)) * smoothstep(0.52, 0.66, fbl(s * 70.0, px * 70.0));
+		col = mix(col, c.dust_color, (1.0 - smoothstep(0.08, 0.2, p.y)) * vertical * 0.3);
+		mud = max(mud, clamp(max(caked * (0.65 + 0.5 * lumps), spatter * 0.75), 0.0, 0.95));
+	}
+#endif
 	col = mix(col, c.mud_color, mud * 0.85);
 
 	float rough = clamp(c.base_roughness + (grain - 0.5) * 0.2 - wear * 0.25 + dust * 0.15 + mud * 0.1, 0.05, 1.0);

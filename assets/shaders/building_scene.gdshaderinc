@@ -22,6 +22,9 @@ uniform vec4 scene_fields[8];
 uniform vec4 scene_rails[8];
 // Renovated blocks, lit windows, glazed loggias (shares), tone swing between panels.
 uniform vec4 scene_shares;
+// Shares of the loggias with washing, flowers, stored things (w: a dish), cloth colours (SceneLife).
+uniform vec4 scene_homes = vec4(0.0);
+uniform vec4 scene_cloth[8];
 // Streaks, splashed dirt, smears, darkness of the joints.
 uniform vec4 scene_wear;
 // Camera distance (world units) up to which SceneParts builds the balconies.
@@ -176,6 +179,58 @@ void scene_loggia(vec2 p, vec2 half_size, float depth, float foot, vec3 ray, vec
 	}
 	spot.sun = scene_sun_through(at.xy, at.z, half_size, foot, sun, fw);
 	spot.ao = mix(0.75, 0.3, deep) * mix(0.7, 1.0, clamp((at.y + half_size.y) / (2.0 * half_size.y), 0.0, 1.0));
+}
+
+// Things people keep on a loggia (TASK-317f, SceneLife): washing on a line behind the rail, a
+// cupboard or boxes in a corner. `pick` is the opening's own roll.
+void scene_home(vec2 p, vec2 half_size, float depth, float foot, vec3 ray, float pick, vec2 fw, inout SceneSpot spot) {
+	float seen = 1.0 - smoothstep(0.1, 0.3, max(fw.x, fw.y));
+	if (seen <= 0.0) {
+		return;
+	}
+	float inward = max(ray.z, 0.03);
+	vec3 plain = spot.albedo;
+	if (fract(pick * 193.7) < scene_homes.z) {
+		vec2 at = p + ray.xy * (0.7 * depth / inward);
+		float side = fract(pick * 47.1) < 0.5 ? -1.0 : 1.0;
+		vec2 size = vec2(0.28 + 0.2 * fract(pick * 311.0), 0.35 + 0.45 * fract(pick * 523.0));
+		vec2 q = at - vec2(side * (half_size.x - size.x - 0.05), size.y - half_size.y);
+		if (all(lessThan(abs(q), size))) {
+			spot.albedo = mix(plain, scene_cloth[int(fract(pick * 97.0) * 7.99)].rgb * 0.6, seen);
+			spot.normal = vec3(0.0, 0.0, 1.0);
+			spot.rough = 0.8;
+			spot.glow *= 1.0 - seen;
+		}
+	}
+	if (fract(pick * 71.3) < scene_homes.x) {
+		vec2 at = p + ray.xy * (0.3 * depth / inward);
+		float cell = floor((at.x + half_size.x) / 0.45);
+		float own = building_facade_hash(vec2(cell + 0.5, pick * 91.0));
+		float drop = half_size.y - 0.18 - at.y;
+		float across = abs(fract((at.x + half_size.x) / 0.45) - 0.5);
+		if (abs(at.x) < half_size.x - 0.12 && drop > 0.0 && drop < 0.45 + 0.6 * fract(own * 7.0) && own > 0.22 && across < 0.45) {
+			spot.albedo = mix(plain, scene_cloth[int(fract(own * 23.0) * 7.99)].rgb * (0.85 + 0.15 * sin(at.x * 40.0)), seen);
+			spot.normal = vec3(0.0, 0.0, 1.0);
+			spot.rough = 0.95;
+			spot.specular = mix(spot.specular, 0.1, seen);
+			spot.glow *= 1.0 - seen;
+			spot.ao = max(spot.ao, 0.8 * seen);
+		}
+	}
+}
+
+// The share of a flower box on a rail that ends at `top`: x the box, y its plants.
+vec2 scene_flowers(vec2 p, float half_width, float top, float pick, vec2 fw) {
+	float seen = 1.0 - smoothstep(0.08, 0.2, max(fw.x, fw.y));
+	if (seen <= 0.0 || fract(pick * 137.9) >= scene_homes.y) {
+		return vec2(0.0);
+	}
+	float half_box = half_width * (0.45 + 0.4 * fract(pick * 17.0));
+	float x = p.x - (half_width - half_box) * (2.0 * fract(pick * 29.0) - 1.0);
+	float ragged = 0.12 + 0.12 * building_facade_hash(vec2(floor(p.x / 0.09), pick * 57.0));
+	return seen * vec2(
+			scene_box(vec2(x, p.y - top + 0.1), vec2(half_box, 0.1), fw),
+			scene_box(vec2(x, p.y - top - 0.5 * ragged), vec2(half_box, 0.5 * ragged), fw));
 }
 
 // The building's entry of scene_rails (SceneParts.rail_pick: the balconies built as geometry).
@@ -344,6 +399,7 @@ void scene_wall(vec4 info, vec2 uv, vec2 fw, vec3 ray, vec3 sun, float seed, flo
 					} else {
 						float depth = drawn ? 0.35 : a.w;
 						scene_loggia(p, half_size, depth, low, ray, sun, fw, wall, frame_colour, tint, kind_pick, lit, open);
+						scene_home(p, half_size, depth, low, ray, fract(own * 13.7 + tint), fw, open);
 					}
 					if (rail > 0.0) {
 						open.albedo = mix(open.albedo, scene_rail(seed, own, p, fw) * mix(vec3(1.0), detail, 0.6), rail);
@@ -353,6 +409,14 @@ void scene_wall(vec4 info, vec2 uv, vec2 fw, vec3 ray, vec3 sun, float seed, flo
 						open.sun = mix(open.sun, 1.0, rail);
 						open.ao = mix(open.ao, 1.0, rail);
 						open.glow *= 1.0 - rail;
+						if (!glazed) {
+							vec2 box = scene_flowers(p, half_size.x, low, fract(own * 5.3 + kind_pick), fw);
+							float bloom = building_facade_hash(floor(p / 0.07) + own * 31.0);
+							vec3 plants = mix(vec3(0.045, 0.075, 0.025), scene_cloth[int(own * 7.99)].rgb, step(0.72, bloom));
+							open.albedo = mix(open.albedo, vec3(0.10, 0.055, 0.035), box.x);
+							open.albedo = mix(open.albedo, plants, box.y);
+							open.glow *= 1.0 - max(box.x, box.y);
+						}
 					}
 				} else {
 					// Set back in the wall: the pane `a.w` behind, the reveal around it.

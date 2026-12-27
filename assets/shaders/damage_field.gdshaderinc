@@ -1,7 +1,7 @@
 // The damage field (TASK-238, ADR 0036 decision 7; DamageField, src/presentation/damage_field.gd):
 // one RGBA8 texture over the map, stamped on the GPU per event (damage_stamp.glsl), never per
 // frame. R scorch, G crater depth (x damage_depth_max world units), B vegetation destroyed /
-// burnt, A reserved. Terrain, the near heights and every vegetation layer read it here.
+// burnt, A run over by vehicles (ULTRA: damage_on = 2). Terrain, the near heights and every vegetation layer read it here.
 //
 // The spatial shaders read the global uniforms below (registered by DamageField.register_off
 // before any world material; damage_on = 0 – no field, headless, Compatibility – draws no damage).
@@ -27,6 +27,8 @@ const float DAMAGE_REMOVE_HI = 0.98;
 const uint DAMAGE_ITEM_SEED = 23801u;
 const uint DAMAGE_ITEM_SALT = 23101u; // 0x5A3D
 const float DAMAGE_BURNT_VALUE = 0.12;
+// Height of grass and crops a vehicle ran over.
+const float DAMAGE_LANE_HEIGHT = 0.22;
 const int DAMAGE_INTACT = 0;
 const int DAMAGE_BURNT = 1;
 const int DAMAGE_REMOVED = 2;
@@ -58,6 +60,11 @@ vec4 damage_sample(vec2 p) {
 // The crater depth (world units) of a sample.
 float damage_depth(vec4 s) {
 	return s.g * damage_depth_max;
+}
+
+// What grass and crops keep of their height where vehicles drove (ULTRA, TASK-317f), 1 elsewhere.
+float damage_lane_height(vec4 s) {
+	return damage_on > 1.5 ? mix(1.0, DAMAGE_LANE_HEIGHT, s.a) : 1.0;
 }
 
 // DamageStamp.item_threshold: an item's own hash from its cell of its layer's grid.

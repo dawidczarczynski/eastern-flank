@@ -307,13 +307,16 @@ static func compute_block() -> Std430Block:
 	return _compute_block
 
 
-## Render thread (CompactedScatterLayer): the rules' textures, then a stand-in for the damage
-## binding (the crops read none of it: damage_on is 0). The mid band's pass binds the same.
+## Render thread (CompactedScatterLayer): the rules' textures, then the damage field where its lanes
+## count (ULTRA: crops lie flat where vehicles drove), else a stand-in (the crops read no damage:
+## damage_on is 0). The mid band's pass binds the same.
 func compute_textures() -> Array:
 	var result: Array = []
 	for name in COMPUTE_TEXTURES:
 		result.append(_material.get_shader_parameter(name) as Texture2D)
-	result.append(null)
+	var damage := _shrubs.damage
+	var field := damage.rd_texture() if damage != null and damage.lanes else RID()
+	result.append(field if field.is_valid() else null)
 	return result
 
 
@@ -324,6 +327,9 @@ func compute_values() -> PackedByteArray:
 		&"damage_on": 0.0,
 		&"crop_margin": Wind.MAX_OFFSET + 0.5 * rules.cell_units,
 	}
+	var damage := _shrubs.damage
+	if damage != null and damage.lanes:
+		overrides.merge(damage.block_values(), true)
 	return compute_block().pack_material(_material, overrides)
 
 

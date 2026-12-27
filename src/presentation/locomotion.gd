@@ -81,6 +81,36 @@ static func hull_bob(distance: float) -> Vector2:
 	)
 
 
+## Height a vehicle leaning by `tilt` (`slope_tilt`) stands at, its wheels or tracks reaching
+## `half_length` and `half_width` from `center`: where the largest gap or sinking under its middle,
+## its ends and its sides is smallest. On a slope the lean follows, that is the slope itself; on a
+## bank steeper than TILT_LIMIT the hull hangs with its low end and digs in with its high end by the
+## same amount.
+static func stand_height(
+	ground_height: Callable,
+	center: Vector3,
+	yaw: float,
+	half_length: float,
+	half_width: float,
+	tilt := Vector2.ZERO
+) -> float:
+	var middle: float = ground_height.call(center.x, center.z)
+	if half_length <= 0.0:
+		return middle
+	var forward := Vector2(cos(yaw), -sin(yaw)) * half_length
+	var right := Vector2(sin(yaw), cos(yaw)) * half_width
+	var pitch := tan(tilt.x) * half_length
+	var roll := tan(tilt.y) * half_width
+	var low := middle
+	var high := middle
+	for end: Array in [[forward, pitch], [-forward, -pitch], [right, -roll], [-right, roll]]:
+		var at := Vector2(center.x, center.z) + (end[0] as Vector2)
+		var rest: float = float(ground_height.call(at.x, at.y)) - float(end[1])
+		low = minf(low, rest)
+		high = maxf(high, rest)
+	return (low + high) * 0.5
+
+
 ## Terrain tilt under a hull at `center` facing `yaw`: x = pitch (nose up > 0), y = roll
 ## (right side down > 0). `ground_height` is a Callable (x, z) -> float.
 static func slope_tilt(

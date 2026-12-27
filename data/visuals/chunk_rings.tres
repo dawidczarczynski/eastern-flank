@@ -33,6 +33,8 @@ start_reach_m = {
 &"railway_furniture": &"view",
 &"railways": &"view",
 &"road_ribbons": 1000.0,
+&"scene_cars": &"view",
+&"scene_yard_cars": &"view",
 &"terrain": &"view",
 &"terrain_near": &"view",
 &"town_fences": &"view",

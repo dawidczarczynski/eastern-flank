@@ -26,6 +26,7 @@ const WARM_UP_BOUNDS := 100000.0
 
 static var _box: ArrayMesh
 static var _stack: ArrayMesh
+static var _homes: ArrayMesh
 ## The wear masks of the running battle (a WeakRef: freed with its last material).
 static var _wear: WeakRef
 
@@ -35,6 +36,8 @@ var _set: BuildingSet
 var _defaults := BuildingDefaults.shipped()
 var _material: ShaderMaterial
 var _balcony_material: ShaderMaterial
+## How far the things on the balconies are drawn (world units; 0: none).
+var _home_reach := 0.0
 var _nodes := {}
 var _warm_up: Array[Node] = []
 
@@ -153,6 +156,11 @@ func setup(look: SceneBuildings, meshes: BuildingMeshes) -> void:
 			material.set_shader_parameter(
 				&"concrete_layer", float(style.layer_names.find("concrete_slab"))
 			)
+	var life := SceneGround.life()
+	_balcony_material.set_shader_parameter(&"scene_homes", SceneFacade.homes(life))
+	_balcony_material.set_shader_parameter(&"scene_cloth", SceneFacade.cloth(life))
+	_home_reach = MapScale.to_units(life.home_reach_m) if life != null else 0.0
+	_balcony_material.set_shader_parameter(&"home_reach", _home_reach)
 	_add_warm_up()
 
 
@@ -188,7 +196,7 @@ func layer(area: Rect2) -> ChunkLayer:
 
 ## Instances of the built tiles.
 func counts() -> Dictionary:
-	var out := {"large": 0, "small": 0, "balconies": 0}
+	var out := {"large": 0, "small": 0, "balconies": 0, "homes": 0}
 	for node: Node3D in _nodes.values():
 		for child in node.get_children():
 			var multi := (child as MultiMeshInstance3D).multimesh
@@ -670,6 +678,9 @@ func _build(tile: Vector2i, plan: Variant) -> void:
 	var ends := MapScale.to_units(_look.middle_reach_m) * 1.1 + BuildingLod.TILE_UNITS
 	_add(node, &"small", rows.small, box_mesh(), _material, false, ends)
 	_add(node, &"balconies", rows.stacks, stack_mesh(), _balcony_material, true, 0.0)
+	if _home_reach > 0.0:
+		var home_ends := _home_reach + BuildingLod.TILE_UNITS
+		_add(node, &"homes", rows.stacks, home_mesh(), _balcony_material, false, home_ends)
 	add_child(node)
 	_nodes[tile] = node
 
@@ -730,9 +741,11 @@ func _free(tile: Vector2i) -> void:
 func _add_warm_up() -> void:
 	var rows := PackedFloat32Array()
 	rows.resize(FLOATS)
-	for entry: Array in [[box_mesh(), _material], [stack_mesh(), _balcony_material]]:
+	var entries := [[box_mesh(), _material, true], [stack_mesh(), _balcony_material, true]]
+	entries.append([home_mesh(), _balcony_material, false])
+	for entry: Array in entries:
 		var holder := Node3D.new()
-		_add(holder, &"large", rows, entry[0], entry[1], true, 0.0)
+		_add(holder, &"large", rows, entry[0], entry[1], entry[2], 0.0)
 		var multi := holder.get_child(0) as MultiMeshInstance3D
 		multi.multimesh.custom_aabb = AABB(
 			Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS
@@ -823,6 +836,55 @@ static func box_mesh() -> ArrayMesh:
 		)
 		_box = _mesh(arrays, uv2, indices)
 	return _box
+
+
+## What people keep on the balconies of stack_mesh (scene_balcony.gdshader folds away what a balcony
+## has not): sheets on a washing line, a flower box and its plants on the rail, a cupboard in the
+## corner, a dish. UV2: the storey, 2 + kind + part / 10.
+static func home_mesh() -> ArrayMesh:
+	if _homes != null:
+		return _homes
+	var arrays: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	var uv2 := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for storey in STACK:
+		for k in 6:
+			var x := -0.42 + 0.14 * k
+			_faces(
+				arrays,
+				uv2,
+				indices,
+				Vector3(x, 1.15, 0.60),
+				Vector3(x + 0.125, 1.95, 0.61),
+				PackedInt32Array([4, 5]),
+				Vector2(storey, 2.0 + 0.1 * k)
+			)
+		_box_of(
+			arrays, uv2, indices, storey, 3.0, Vector3(-0.36, 0.86, 1.0), Vector3(0.1, 1.06, 1.18)
+		)
+		_box_of(
+			arrays, uv2, indices, storey, 4.0, Vector3(-0.35, 1.06, 0.98), Vector3(0.09, 1.2, 1.2)
+		)
+		_box_of(
+			arrays, uv2, indices, storey, 5.0, Vector3(0.27, 0.0, 0.05), Vector3(0.46, 1.35, 0.5)
+		)
+		_box_of(
+			arrays, uv2, indices, storey, 6.0, Vector3(0.36, 1.1, 1.05), Vector3(0.55, 1.65, 1.1)
+		)
+	_homes = _mesh(arrays, uv2, indices)
+	return _homes
+
+
+static func _box_of(
+	arrays: Array[PackedVector3Array],
+	uv2: PackedVector2Array,
+	indices: PackedInt32Array,
+	storey: int,
+	mark: float,
+	low: Vector3,
+	high: Vector3
+) -> void:
+	_faces(arrays, uv2, indices, low, high, PackedInt32Array([0, 1, 3, 5]), Vector2(storey, mark))
 
 
 ## STACK balconies above each other at y = 0: x -0.5 .. 0.5, z 0 (wall) .. 1, y in metres; UV2 the

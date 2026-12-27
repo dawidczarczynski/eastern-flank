@@ -28,6 +28,7 @@ var _stamp_constants := {
 	"BURNT_IN": DamageStamp.BURNT_IN,
 	"BURNT_VEG": DamageStamp.BURNT_VEG,
 	"BURNT_VEG_IN": DamageStamp.BURNT_VEG_IN,
+	"LANE_IN": DamageStamp.LANE_IN,
 }
 
 
@@ -201,11 +202,14 @@ func test_the_stamp_shader_carries_the_reference_constants() -> void:
 		"BURNT_IN",
 		"BURNT_VEG",
 		"BURNT_VEG_IN",
+		"LANE_IN",
 	]:
 		assert_true(glsl.has(name), name)
 		assert_true(is_equal_approx(glsl.get(name, -1.0), _stamp_constants[name]), name)
 	assert_eq(int(glsl["KIND_CRATER"]), DamageStamp.Kind.CRATER)
 	assert_eq(int(glsl["KIND_SCORCH"]), DamageStamp.Kind.SCORCH)
+	assert_eq(int(glsl["KIND_LANE"]), DamageStamp.Kind.LANE)
+	assert_eq(int(glsl["KIND_BLANK"]), DamageStamp.Kind.BLANK)
 	var file := load(DamageField.SHADER_PATH) as RDShaderFile
 	assert_true(file != null, "imported as RDShaderFile")
 	if file != null:
@@ -324,3 +328,49 @@ func test_the_rebuild_at_the_real_scale_gives_the_same_picture() -> void:
 	var picture := bytes.hex_encode().sha256_text().left(16)
 	print("damage golden (real scale): %d bytes, %s" % [bytes.size(), picture])
 	assert_eq(picture, GOLDEN_PICTURE_REAL, "the real-scale field of the fixture")
+
+
+func test_lanes_stay_out_of_the_reference() -> void:
+	var field := _field()
+	field.add(DamageStamp.make(DamageStamp.Kind.CRATER, Vector2(2.0, 2.0), 0.3, 0.5, 7))
+	var depth := field.depth_at(2.0, 2.0)
+	var item := field.item_at(Vector2(2.0, 2.0), Vector2i(3, 4))
+	# A long day: 5 000 strips over the same ground, more than any battle lays.
+	for k in 5000:
+		var from := Vector2(0.5 + 0.0002 * k, 1.9)
+		field.add(DamageStamp.lane(from, from + Vector2(1.0, 0.1), 0.1))
+	assert_eq(field.stamps().size(), 1, "the reference only holds the crater")
+	assert_eq(field.lane_stamps().size(), 5000)
+	for bin: Vector2i in field._bins:
+		assert_eq(
+			(field._bins[bin] as PackedInt32Array).size(), 1, "nothing more to walk per query"
+		)
+	assert_false(field._cache.is_empty(), "nor are its texels forgotten")
+	assert_eq(field.depth_at(2.0, 2.0), depth)
+	assert_eq(field.item_at(Vector2(2.0, 2.0), Vector2i(3, 4)), item)
+	assert_true(field.lane_at(Vector2(1.6, 1.96)) > 0.9)
+	assert_eq(field.sample(Vector2(1.6, 1.96)).w, 0.0)
+
+
+func test_lanes_are_kept_once_and_not_for_ever() -> void:
+	var field := _field()
+	for again in 3:
+		field.add(DamageStamp.lane(Vector2(1.0, 1.0), Vector2(1.2, 1.0), 0.1))
+	assert_eq(field.lane_stamps().size(), 1, "the same way driven again")
+	for k in DamageField.LANES_MAX + 10:
+		field.add(DamageStamp.lane(Vector2(k, 0.0), Vector2(k, 1.0), 0.1))
+	assert_true(field.lane_stamps().size() <= DamageField.LANES_MAX)
+	assert_true(field.lane_stamps().size() > DamageField.LANES_MAX / 2)
+	var newest := field.lane_stamps()[-1]
+	assert_eq(newest["center"], Vector2(DamageField.LANES_MAX + 9, 0.5))
+
+
+func test_a_rebuilt_field_has_the_lanes_of_the_old_one() -> void:
+	var old := _field()
+	old.lanes = true
+	old.add(DamageStamp.make(DamageStamp.Kind.CRATER, Vector2(2.0, 2.0), 0.3, 0.5, 7))
+	old.add(DamageStamp.lane(Vector2(1.0, 1.0), Vector2(1.2, 1.0), 0.1))
+	var field := DamageField.replace(old, Rect2(0.0, 0.0, 4.0, 4.0), true)
+	assert_eq(field.stamps().size(), 1)
+	assert_eq(field.lane_stamps(), old.lane_stamps())
+	field.free_all()

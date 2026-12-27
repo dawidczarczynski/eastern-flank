@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="SceneLook" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="SceneLook" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/core/data/scene_look.gd" id="1_look"]
 [ext_resource type="Resource" path="res://data/visuals/town_green_ultra.tres" id="2_green"]
 [ext_resource type="Resource" path="res://data/visuals/scene_buildings.tres" id="3_buildings"]
 [ext_resource type="Resource" path="res://data/visuals/scene_water.tres" id="4_water"]
+[ext_resource type="Resource" path="res://data/visuals/scene_life.tres" id="5_life"]
 
 [resource]
 script = ExtResource("1_look")
@@ -33,6 +34,7 @@ leaf_colours = Dictionary[StringName, Color]({
 town_green = ExtResource("2_green")
 buildings = ExtResource("3_buildings")
 water = ExtResource("4_water")
+life = ExtResource("5_life")
 vegetation = Dictionary[String, Variant]({
 "mantle_band_m": 15.0,
 "mantle_birch": 0.3,

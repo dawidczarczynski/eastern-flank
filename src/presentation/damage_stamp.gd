@@ -6,13 +6,16 @@ extends RefCounted
 ##
 ## A stamp is a Dictionary {kind, center: Vector2 (world x, z), radius, strength, seed}. The field
 ## texel holds four bytes: R scorch (0..1), G crater depth (share of DamageField.DEPTH_MAX, adds
-## up), B vegetation destroyed / burnt (per-item thresholds read it), A reserved (rubble, building
-## damage – TASK-195). The edge of a stamp is not a circle: its radius wobbles with the angle by
+## up), B vegetation destroyed / burnt (per-item thresholds read it), A ground run over by vehicles
+## (grass and crops lie flat there; ULTRA only, read where damage_on is 2). The edge of a stamp is
+## not a circle: its radius wobbles with the angle by
 ## two harmonics whose phases come from the seed.
 ## Vegetation reads B per item (item_state): an item burns where B is above its own threshold and
 ## is gone where B is above a higher one, so a burnt patch has no hard circular edge.
 
-enum Kind { CRATER, SCORCH, BURNT }
+## LANE: ground a vehicle drove over (TASK-317f, ULTRA): only channel A, a strip instead of a disc
+## (`along` = half the strip as a vector). BLANK clears the whole field once (DamageField.lanes).
+enum Kind { CRATER, SCORCH, BURNT, LANE, BLANK }
 
 ## Edge wobble: radius x (1 + EDGE_A sin(3 angle + a) + EDGE_B sin(5 angle + b)).
 const EDGE_A := 0.12
@@ -34,6 +37,10 @@ const SCORCH_VEG_IN := 0.2
 const BURNT_IN := 0.45
 const BURNT_VEG := 0.85
 const BURNT_VEG_IN := 0.3
+## A lane: flat to LANE_IN of its half width; the half width reaches LANE_MARGIN_M beyond the
+## tracks, or a lane across the 4 m texels would have gaps.
+const LANE_IN := 0.45
+const LANE_MARGIN_M := 2.0
 ## Stamp strengths by mark (R for scorch and burnt; G share for a crater comes from its depth).
 const IMPACT_SCORCH_STRENGTH := 0.75
 const DEATH_SCORCH_STRENGTH := 0.85
@@ -66,6 +73,14 @@ static func make(
 		"strength": strength,
 		"seed": seed & 0xFFFFFF,
 	}
+
+
+## The stamp of the lane a vehicle `width` wide flattened between two world points (x, z).
+static func lane(from: Vector2, to: Vector2, width: float) -> Dictionary:
+	var radius := width * 0.5 + MapScale.to_units(LANE_MARGIN_M)
+	var stamp := make(Kind.LANE, (from + to) * 0.5, radius, 1.0, 0)
+	stamp["along"] = (to - from) * 0.5
+	return stamp
 
 
 ## The stamp of a GroundMarks round mark (crater, scorch, burnt); {} for other kinds (tracks).
@@ -105,6 +120,8 @@ static func reach_share(kind: int) -> float:
 
 ## World radius beyond which the stamp changes nothing.
 static func bound_radius(stamp: Dictionary) -> float:
+	if stamp["kind"] == Kind.LANE:
+		return float(stamp["radius"]) + (stamp["along"] as Vector2).length()
 	return float(stamp["radius"]) * reach_share(stamp["kind"]) * (1.0 + EDGE_A + EDGE_B)
 
 
@@ -114,6 +131,14 @@ static func bound_radius(stamp: Dictionary) -> float:
 static func apply(stamp: Dictionary, q: Vector2, old: Vector4) -> Vector4:
 	var center: Vector2 = stamp["center"]
 	var offset := q - center
+	if stamp["kind"] == Kind.BLANK:
+		return Vector4.ZERO
+	if stamp["kind"] == Kind.LANE:
+		var along: Vector2 = stamp["along"]
+		var t := clampf(offset.dot(along) / maxf(along.length_squared(), 1e-12), -1.0, 1.0)
+		var beside := (offset - along * t).length() / float(stamp["radius"])
+		var flat := float(stamp["strength"]) * (1.0 - smoothstep(LANE_IN, 1.0, beside))
+		return Vector4(old.x, old.y, old.z, maxf(old.w, flat))
 	var phases := edge_phases(stamp["seed"])
 	var angle := atan2(offset.y, offset.x)
 	var edge := 1.0 + EDGE_A * sin(3.0 * angle + phases.x) + EDGE_B * sin(5.0 * angle + phases.y)

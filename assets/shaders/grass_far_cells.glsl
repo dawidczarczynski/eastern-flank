@@ -162,10 +162,12 @@ void main() {
 	bool lily_list = list == (core_band ? 3 : 2);
 	// The damage field (TASK-238): gone or charred by the tuft's own threshold; a burnt lily or
 	// flower goes.
-	int damage_state = damage_item_at(p, cell);
+	vec4 damage = damage_sample(p);
+	int damage_state = damage_item_state(damage.b, damage_item_threshold(cell));
 	if (damage_state == DAMAGE_REMOVED || (damage_state == DAMAGE_BURNT && (lily_list || flower_list))) {
 		return;
 	}
+	height *= damage_lane_height(damage);
 	bool burnt = damage_state == DAMAGE_BURNT;
 	if (burnt) {
 		height *= burnt_height;

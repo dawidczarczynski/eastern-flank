@@ -15,7 +15,7 @@ layout(push_constant, std430) uniform Stamp {
 	vec4 frame;
 	// Centre x, z, radius, strength.
 	vec4 shape;
-	// Edge phases a, b.
+	// Edge phases a, b; half of a lane (x, z).
 	vec4 edge;
 	// First texel x, y of the dispatch; kind; texels in x.
 	ivec4 rect;
@@ -36,10 +36,22 @@ const float BURNT_VEG = 0.85;
 const float BURNT_VEG_IN = 0.3;
 const int KIND_CRATER = 0;
 const int KIND_SCORCH = 1;
+const float LANE_IN = 0.45;
+const int KIND_LANE = 3;
+const int KIND_BLANK = 4;
 
 // DamageStamp.apply
 vec4 stamp_texel(vec2 q, vec4 old) {
 	vec2 offset = q - S.shape.xy;
+	if (S.rect.z == KIND_BLANK) {
+		return vec4(0.0);
+	}
+	if (S.rect.z == KIND_LANE) {
+		vec2 along = S.edge.zw;
+		float t = clamp(dot(offset, along) / max(dot(along, along), 1e-12), -1.0, 1.0);
+		float beside = length(offset - along * t) / S.shape.z;
+		return vec4(old.rgb, max(old.a, S.shape.w * (1.0 - smoothstep(LANE_IN, 1.0, beside))));
+	}
 	float angle = atan(offset.y, offset.x);
 	float edge = 1.0 + EDGE_A * sin(3.0 * angle + S.edge.x) + EDGE_B * sin(5.0 * angle + S.edge.y);
 	float d = length(offset) / (S.shape.z * edge);

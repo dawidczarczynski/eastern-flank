@@ -2,7 +2,7 @@
 
 - **Status**: blocked
 - **Layers**: presentation + tools + data
-- **Depends on**: TASK-317f
+- **Depends on**: TASK-317f, TASK-331
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering", "Unit visuals"
 - **Model**: opus
 - **Topic**: Visual realism

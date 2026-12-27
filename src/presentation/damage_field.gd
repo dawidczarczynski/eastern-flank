@@ -2,8 +2,8 @@
 class_name DamageField
 extends RefCounted
 ## The damage field (TASK-238, ADR 0036 decision 7): one RGBA8 texture over the map – R scorch,
-## G crater depth, B vegetation destroyed / burnt, A reserved (rubble, building damage) – that the
-## terrain, the near heights and every vegetation layer read (assets/shaders/
+## G crater depth, B vegetation destroyed / burnt, A run over by vehicles (`lanes`, ULTRA) –
+## that the terrain, the near heights and every vegetation layer read (assets/shaders/
 ## damage_field.gdshaderinc). Destruction costs a stamp per event, never a node or a per-frame
 ## loop: a stamp (DamageStamp) is drawn into the texture by a compute pass
 ## (assets/shaders/damage_stamp.glsl) once, so a field of 5 000 craters draws at the cost of an
@@ -14,7 +14,9 @@ extends RefCounted
 ## NearHeightCache.height_at, the forest reference – and the tests; it needs no GPU. Without a
 ## RenderingDevice (headless, Compatibility) the globals stay off and the view draws no damage.
 ## The stamps are kept in order (stamps()), so a rebuilt map or a replay re-stamps the same picture
-## (DamageHistory).
+## (DamageHistory). Lanes (channel A) are look only and grow with every move, so they never enter
+## the reference: they wait in a list of their own (lane_stamps()) for a rebuild, no query walks
+## them.
 
 ## Real metres per texel (the field covers the map rect it is made for).
 const TEXEL_M := 4.0
@@ -34,6 +36,8 @@ const VERIFY_STAMPS := 300
 const STAMPS_PER_FRAME := 192
 ## Cached reference texels kept at most (the cache is cleared beyond).
 const CACHE_MAX := 65536
+## Lanes kept for a rebuild at most: past it the oldest quarter is forgotten (still on the GPU).
+const LANES_MAX := 20000
 
 static var _added: Dictionary = {}
 static var _dummy: ImageTexture
@@ -42,12 +46,18 @@ static var _dummy: ImageTexture
 var origin := Vector2.ZERO
 var texel := 1.0
 var size := Vector2i.ONE
+## Whether the vegetation reads channel A (TASK-317f, ULTRA; set before start()): damage_on is 2 and
+## the channel is cleared first, as its content is undefined after the upload (see _verify).
+var lanes := false
 
 var _stamps: Array[Dictionary] = []
 ## Vector2i bin -> PackedInt32Array of stamp indices (ascending).
 var _bins: Dictionary = {}
 ## Vector2i texel -> Vector4i bytes (the reference's folded texels).
 var _cache: Dictionary = {}
+var _lane_stamps: Array[Dictionary] = []
+## The strips of `_lane_stamps`, so that a way driven again is stamped once.
+var _lane_keys: Dictionary = {}
 
 ## GPU side. Main thread: stamps not yet sent, whether the GPU side was asked for and is known to
 ## exist (set from the render thread through call_deferred), the globals' wrapper. `_gpu` is
@@ -80,7 +90,9 @@ func _init(rect: Rect2, texel_units := 0.0) -> void:
 ## Registers the global uniforms with the field off (before any world material is drawn).
 static func register_off() -> void:
 	if _dummy == null:
-		_dummy = ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBA8))
+		var blank := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		blank.fill(Color(0.0, 0.0, 0.0, 0.0))
+		_dummy = ImageTexture.create_from_image(blank)
 	_global(&"damage_on", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	_global(&"damage_map", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _dummy)
 	_global(&"damage_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, 0, 1, 1))
@@ -97,11 +109,12 @@ static func _global(param: StringName, type_id: int, value: Variant) -> void:
 
 
 ## The field of a rebuilt map over `rect`: `old`'s stamps drawn again (a quality change in the
-## arena), its GPU side freed; started on the GPU when one is there.
-static func replace(old: DamageField, rect: Rect2) -> DamageField:
+## arena), its GPU side freed; started on the GPU when one is there. `with_lanes`: `lanes`.
+static func replace(old: DamageField, rect: Rect2, with_lanes := false) -> DamageField:
 	var field := DamageField.new(rect)
+	field.lanes = with_lanes
 	if old != null:
-		for stamp in old.stamps():
+		for stamp in old.stamps() + old.lane_stamps():
 			field.add(stamp)
 		old.free_all()
 	field.start()
@@ -125,6 +138,9 @@ func rect_vector() -> Vector4:
 
 ## Adds a stamp (DamageStamp.make); it reaches the GPU at the next process().
 func add(stamp: Dictionary) -> void:
+	if stamp["kind"] == DamageStamp.Kind.LANE:
+		_add_lane(stamp)
+		return
 	var index := _stamps.size()
 	_stamps.append(stamp)
 	var rect := texel_rect(stamp)
@@ -138,6 +154,22 @@ func add(stamp: Dictionary) -> void:
 				list.append(index)
 				_bins[key] = list  # packed arrays are values: store the grown copy
 	_forget_cached(rect)
+	if _gpu_wanted:
+		_pending.append(stamp)
+
+
+func _add_lane(stamp: Dictionary) -> void:
+	var key := [stamp["center"], stamp["along"], stamp["radius"]]
+	if _lane_keys.has(key):
+		return
+	if _lane_stamps.size() >= LANES_MAX:
+		@warning_ignore("integer_division")
+		_lane_stamps = _lane_stamps.slice(LANES_MAX / 4)
+		_lane_keys.clear()
+		for kept in _lane_stamps:
+			_lane_keys[[kept["center"], kept["along"], kept["radius"]]] = true
+	_lane_keys[key] = true
+	_lane_stamps.append(stamp)
 	if _gpu_wanted:
 		_pending.append(stamp)
 
@@ -169,13 +201,29 @@ func add_marks(marks: Array[Dictionary]) -> int:
 	return count
 
 
-## The stamps in the order they were drawn.
+## The stamps in the order they were drawn, without the lanes.
 func stamps() -> Array[Dictionary]:
 	return _stamps
 
 
+## The lanes in the order they were drawn (they only write A, so their place among the others does
+## not matter).
+func lane_stamps() -> Array[Dictionary]:
+	return _lane_stamps
+
+
+## Channel A at world `p` by the lanes' own formula, not by texels (walks every lane: tests only).
+func lane_at(p: Vector2) -> float:
+	var value := Vector4.ZERO
+	for stamp in _lane_stamps:
+		value = DamageStamp.apply(stamp, p, value)
+	return value.w
+
+
 ## The texels a stamp can change (clipped to the field; may be empty).
 func texel_rect(stamp: Dictionary) -> Rect2i:
+	if stamp["kind"] == DamageStamp.Kind.BLANK:
+		return Rect2i(Vector2i.ZERO, size)
 	var center: Vector2 = stamp["center"]
 	var reach := DamageStamp.bound_radius(stamp)
 	var lo := ((center - Vector2.ONE * reach - origin) / texel).floor()
@@ -190,7 +238,8 @@ func texel_center(t: Vector2i) -> Vector2:
 	return origin + (Vector2(t) + Vector2(0.5, 0.5)) * texel
 
 
-## The bytes of texel `t` (0..255 each; zero off the field): every stamp that reaches it, in order.
+## The bytes of texel `t` (0..255 each; zero off the field): every stamp that reaches it, in order;
+## A stays 0 (lane_at).
 func texel_bytes(t: Vector2i) -> Vector4i:
 	if t.x < 0 or t.y < 0 or t.x >= size.x or t.y >= size.y:
 		return Vector4i.ZERO
@@ -274,7 +323,9 @@ func start() -> bool:
 	if not available():
 		return false
 	_gpu_wanted = true
-	_pending = _stamps.duplicate()
+	_pending = _stamps + _lane_stamps
+	if lanes:
+		_pending.push_front(DamageStamp.make(DamageStamp.Kind.BLANK, Vector2.ZERO, 1.0, 0.0, 0))
 	_gpu = Gpu.new()
 	RenderingServer.call_on_render_thread(_create.bind(_gpu, size, _on_created))
 	# Every drawn frame, also while the scene is paused (screenshot runs).
@@ -291,7 +342,7 @@ func rd_texture() -> RID:
 ## The values a compute pass's block carries (the uniforms of damage_field.gdshaderinc by name).
 func block_values() -> Dictionary:
 	return {
-		&"damage_on": 1.0 if _gpu_wanted else 0.0,
+		&"damage_on": _on_value() if _gpu_wanted else 0.0,
 		&"damage_rect": rect_vector(),
 		&"damage_depth_max": DEPTH_MAX,
 	}
@@ -310,7 +361,7 @@ func process() -> void:
 		_global(&"damage_map", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _wrapper)
 		_global(&"damage_rect", RenderingServer.GLOBAL_VAR_TYPE_VEC4, rect_vector())
 		_global(&"damage_depth_max", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, DEPTH_MAX)
-		_global(&"damage_on", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+		_global(&"damage_on", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, _on_value())
 	if _pending.is_empty():
 		return
 	var bytes := PackedByteArray()
@@ -333,6 +384,11 @@ func process() -> void:
 	RenderingServer.call_on_render_thread(_flush.bind(_gpu, bytes, groups, verify))
 
 
+## damage_on: 1 a field, 2 one whose lanes count.
+func _on_value() -> float:
+	return 2.0 if lanes else 1.0
+
+
 ## Stamps not yet sent to the GPU (process() sends STAMPS_PER_FRAME per frame).
 func pending_count() -> int:
 	return _pending.size()
@@ -344,11 +400,12 @@ func push_constant(stamp: Dictionary, rect: Rect2i) -> PackedByteArray:
 	b.resize(PUSH_BYTES)
 	var center: Vector2 = stamp["center"]
 	var phases := DamageStamp.edge_phases(stamp["seed"])
+	var along: Vector2 = stamp.get("along", Vector2.ZERO)
 	var at := CompactedScatterLayer.put_f4(b, 0, Vector4(origin.x, origin.y, texel, 0.0))
 	at = CompactedScatterLayer.put_f4(
 		b, at, Vector4(center.x, center.y, stamp["radius"], stamp["strength"])
 	)
-	at = CompactedScatterLayer.put_f4(b, at, Vector4(phases.x, phases.y, 0.0, 0.0))
+	at = CompactedScatterLayer.put_f4(b, at, Vector4(phases.x, phases.y, along.x, along.y))
 	CompactedScatterLayer.put_i4(
 		b, at, rect.position.x, rect.position.y, int(stamp["kind"]), rect.size.x
 	)
@@ -451,10 +508,10 @@ func _verify(data: PackedByteArray) -> String:
 				continue
 			var reference := texel_bytes(t)
 			var at := (t.y * size.x + t.x) * 4
-			# R, G, B. A is reserved and nothing reads it: on the RX 580 (D3D12) texels no stamp
-			# wrote read A = 255 despite the zeroed upload, while a stamp writing A = 0.5 reads
-			# back 128 (TASK-238 probe) – the readback is right, the upload's alpha is not kept.
-			# Whoever uses A (rubble) clears it with a dispatch first.
+			# R, G, B. A is read only with `lanes`, which clear it first: on the RX 580
+			# (D3D12) texels no stamp wrote read A = 255 despite the zeroed upload, while a
+			# stamp writing A = 0.5 reads back 128 (TASK-238 probe) – the readback is right, the
+			# upload's alpha is not kept.
 			for c in 3:
 				var diff := absi(int(data[at + c]) - reference[c])
 				worst = maxi(worst, diff)

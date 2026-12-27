@@ -244,6 +244,10 @@ shader; justify any CPU plan above ~20 ms in the task file (CLAUDE.md performanc
 - **Several storeys in one instance (TASK-317d, `SceneParts.stack_mesh`)**: balconies of a column are
   one instance of a six-storey mesh; storeys above the instance's count collapse in the vertex shader,
   the storey height is instance data. Up to six times fewer instances, no per-storey plan.
+- **Several kinds of a thing in one mesh (TASK-317f, `SceneCarModels`)**: when all kinds have the same
+  topology (lofted cars), the mesh holds only vertex numbers and a small float texture holds the
+  position and normal of every vertex per kind; the instance data picks the row. Six car types are one
+  MultiMesh, one material and one draw per tile.
 - **An untaken uniform branch is not free in a heavy vertex shader (TASK-317c).** The ULTRA ground
   colours behind `if (scene_ground_tone.w > 0.5)` cost HIGH 0.3 ms in a crop field (12.84 against
   12.55 ms, two runs each), and nothing measurable in the terrain and grass shaders. Compile a

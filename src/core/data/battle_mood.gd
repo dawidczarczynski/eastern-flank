@@ -75,6 +75,24 @@ const ENV := "EF_MOOD"
 @export var shaft_density_per_km := 0.05
 @export var shaft_height_m := 500.0
 
+## Units against the ground (TASK-317f, unit_paint.gdshader): far away the paint keeps a little
+## light of its own (`unit_light`), more on the edges of the figure (`unit_edge`, `unit_sky_edge`
+## without colour), from the first distance on, full at the second; how much stronger its colour is,
+## and the brightness of paint that gets no more of it. Pale paint is pulled down like the ground
+## (SceneLook.ground_knee) about `unit_paint_mid`, which stays, and the palest keeps only
+## `unit_paint_hue` of its colour, or it shines out of the shade.
+@export_group("Units")
+@export var unit_light := 0.3
+@export var unit_edge := 0.35
+@export var unit_sky_edge := 0.007
+@export var unit_light_from_m := 30.0
+@export var unit_light_full_m := 260.0
+@export var unit_light_color := 1.35
+@export var unit_light_tone := 0.1
+@export var unit_paint_knee := 0.06
+@export var unit_paint_mid := 0.05
+@export_range(0.0, 1.0) var unit_paint_hue := 0.6
+
 @export_group("Grade")
 @export var exposure := 1.15
 @export var saturation := 0.95
@@ -152,6 +170,10 @@ func problem() -> String:
 		haze_begin_m >= 0.0 and haze_begin_m < haze_end_m,
 		"periods and distances must be positive":
 		minf(minf(cloud_period_m, cloud_height_m), haze_clear_height_m) > 0.0,
+		"the units' light needs 0 <= unit_light_from_m < unit_light_full_m":
+		unit_light_from_m >= 0.0 and unit_light_from_m < unit_light_full_m,
+		"unit_paint_knee and unit_light_tone must be positive":
+		minf(unit_paint_knee, unit_light_tone) > 0.0,
 		"shaft numbers must not be negative, shaft_height_m positive":
 		shaft_height_m > 0.0 and shaft_density_per_km >= 0.0 and shaft_energy >= 0.0,
 	}

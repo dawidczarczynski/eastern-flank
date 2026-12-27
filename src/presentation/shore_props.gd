@@ -36,6 +36,15 @@ const STONE_CELL_M := 200.0
 ## A stone of a metre is a pixel beyond this (metres), a jetty a few.
 const STONE_REACH_M := 700.0
 const JETTY_REACH_M := 1800.0
+## Water under every corner of a moored boat, its gap to the deck and to the deck's end (metres),
+## and the share of the jetties with boats that have one on the other side too.
+const BOAT_DEPTH_M := 0.3
+const BOAT_GAP_M := 0.22
+const BOAT_END_M := 0.5
+const SECOND_BOAT := 0.35
+## The hull below the water and the boards above it (metres).
+const DRAUGHT_M := 0.14
+const BOARDS_M := 0.07
 const WOOD := "res://assets/third_party/textures/buildings/planks/"
 const ROCK := "res://assets/third_party/textures/ground/rock/"
 ## Makes the brown planks weathered grey.
@@ -44,6 +53,10 @@ const WOOD_TINT := Color(1.0, 1.15, 1.3)
 ## Per jetty (metres): from x, z on land to x, z over the water; and the level of its lake (metres).
 var jetties := PackedVector4Array()
 var levels := PackedFloat32Array()
+## Per rowing boat (TASK-317f): x, z (metres), its yaw, a roll (0..1) for the paint;
+## the water's level.
+var boats := PackedVector4Array()
+var boat_levels := PackedFloat32Array()
 ## Per stone: x, z (metres), size (metres), turn (0..1); and the ground it lies on (metres).
 var stones := PackedVector4Array()
 var grounds := PackedFloat32Array()
@@ -70,6 +83,40 @@ static func plan(
 		if body.box.get_area() >= scene.jetty_min_lake_m2:
 			out._plan_jetties(water, houses, streets, scene, body, clip_m)
 	return out
+
+
+## Moors rowing boats at the jetties: at the water end, along the deck, where every corner floats.
+func plan_boats(water: WaterTerrain, life: SceneLife) -> void:
+	for i in jetties.size():
+		var h := VegetationHash.cell_hash(SALT, Vector2i(i, roundi(jetties[i].x)), 5)
+		if VegetationHash.unit(h, 0) >= life.boat_share:
+			continue
+		var to := Vector2(jetties[i].z, jetties[i].w)
+		var along := (to - Vector2(jetties[i].x, jetties[i].y)).normalized()
+		var side := along.orthogonal() * (1.0 if VegetationHash.unit(h, 1) < 0.5 else -1.0)
+		var wanted := 2 if VegetationHash.unit(h, 2) < SECOND_BOAT else 1
+		for k in mini(wanted, life.boats_at_most):
+			var out := DECK_WIDTH_M * 0.5 + life.boat_m.y * 0.5 + BOAT_GAP_M
+			var back := life.boat_m.x * 0.5 + BOAT_END_M + 1.2 * VegetationHash.unit(h, 3 + k)
+			var centre := to - along * back + side * out
+			var turn := deg_to_rad(3.0) * (VegetationHash.unit(h, 5 + k) - 0.5)
+			var ahead := along.rotated(turn)
+			if _floats(water, centre, ahead, life.boat_m, levels[i]):
+				var paint := VegetationHash.unit(h, 7 + k)
+				boats.append(Vector4(centre.x, centre.y, ahead.angle(), paint))
+				boat_levels.append(levels[i])
+			side = -side
+
+
+static func _floats(
+	water: WaterTerrain, centre: Vector2, ahead: Vector2, size: Vector3, level: float
+) -> bool:
+	for x: float in [-0.5, 0.0, 0.5]:
+		for z: float in [-0.5, 0.5]:
+			var p := centre + ahead * size.x * x + ahead.orthogonal() * size.y * z
+			if level - water.height_m(p) < BOAT_DEPTH_M:
+				return false
+	return true
 
 
 ## Whether a deck from `from` to `to` (metres) keeps off houses and roads and stands in the water of
@@ -229,22 +276,55 @@ func build(water: WaterTerrain) -> Node3D:
 			)
 			node.visibility_range_end = MapScale.to_units(JETTY_REACH_M)
 			parent.add_child(node)
+		_build_boats(parent, water, unit, wood)
 	if not stones.is_empty():
 		_build_stones(parent, water, unit)
 	_add_warm_up(parent)
 	return parent
 
 
-## One collapsed jetty and stone, always in view (nothing is drawn), so that their pipelines compile
+## The boats share the jetties' wood; the paint is in their vertex colours, one mesh per paint.
+func _build_boats(
+	parent: Node3D, water: WaterTerrain, unit: float, wood: StandardMaterial3D
+) -> void:
+	var life := SceneGround.life()
+	if life == null or life.boat_colours.is_empty():
+		return
+	wood.vertex_color_use_as_albedo = true
+	var meshes: Dictionary[int, ArrayMesh] = {}
+	for i in boats.size():
+		var paint := mini(int(boats[i].w * life.boat_colours.size()), life.boat_colours.size() - 1)
+		if not meshes.has(paint):
+			meshes[paint] = boat_mesh(life.boat_m, life.boat_colours[paint].srgb_to_linear())
+		var node := MeshInstance3D.new()
+		node.name = "Boat%d" % i
+		node.mesh = meshes[paint]
+		node.material_override = wood
+		node.transform = Transform3D(
+			Basis(Vector3.UP, -boats[i].z - PI * 0.5).scaled(Vector3.ONE * unit),
+			Vector3(boats[i].x * unit, water.to_world_y(boat_levels[i]), boats[i].y * unit)
+		)
+		node.visibility_range_end = MapScale.to_units(STONE_REACH_M)
+		parent.add_child(node)
+
+
+## One collapsed jetty, boat and stone, always in view (nothing is drawn): their pipelines compile
 ## behind the loading screen and not when the camera first comes near a shore. Freed by end_warm_up.
 static func _add_warm_up(parent: Node3D) -> void:
 	var holder := Node3D.new()
 	holder.name = WARM_UP
-	var seen: Dictionary[Material, bool] = {}
+	# A pipeline belongs to a material and a vertex format: a boat has no UV, a jetty has.
+	var seen: Dictionary[Array, bool] = {}
 	for child: GeometryInstance3D in parent.get_children():
-		if seen.has(child.material_override):
+		var mesh: ArrayMesh
+		if child is MultiMeshInstance3D:
+			mesh = (child as MultiMeshInstance3D).multimesh.mesh as ArrayMesh
+		else:
+			mesh = (child as MeshInstance3D).mesh as ArrayMesh
+		var key := [child.material_override, mesh.surface_get_format(0)]
+		if seen.has(key):
 			continue
-		seen[child.material_override] = true
+		seen[key] = true
 		var warm := child.duplicate() as GeometryInstance3D
 		if warm is MultiMeshInstance3D:
 			var multi := MultiMesh.new()
@@ -357,6 +437,118 @@ static func _box(tool: SurfaceTool, centre: Vector3, size: Vector3) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	tool.append_from(box, 0, Transform3D(Basis.IDENTITY, centre))
+
+
+## A rowing boat of `size` (length, width, height of the side; metres), bow to -Z, y = 0 the water:
+## an open hull painted `paint` (linear) outside, bare boards, three seats and two oars inside.
+static func boat_mesh(size: Vector3, paint: Color) -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bare := Color(0.75, 0.72, 0.68)
+	var stations := 10
+	# Per station: the gunwale, the chine and the keel of one side, and the inside of the boards.
+	var rows: Array[PackedVector3Array] = []
+	for k in stations + 1:
+		var t := float(k) / stations
+		var wide := 0.5 * size.y * sqrt(maxf(1.0 - pow(maxf(0.62 - t, 0.0) / 0.62, 2.2), 0.0))
+		wide *= 1.0 - 0.22 * smoothstep(0.6, 1.0, t)
+		wide = maxf(wide, 0.03)
+		var z := (t - 0.5) * size.x
+		var rise := 0.16 * pow(1.0 - t, 3.0)
+		var top := size.z - DRAUGHT_M + rise
+		var low := -DRAUGHT_M + rise * 0.6
+		(
+			rows
+			. append(
+				PackedVector3Array(
+					[
+						Vector3(0.0, low, z),
+						Vector3(wide * 0.72, low + 0.05, z),
+						Vector3(wide, top, z),
+						Vector3(maxf(wide - 0.05, 0.01), top, z),
+						Vector3(maxf(wide * 0.8 - 0.04, 0.005), BOARDS_M + rise * 0.6, z),
+						Vector3(0.0, BOARDS_M + rise * 0.6, z),
+					]
+				)
+			)
+		)
+	var hints: Array[Vector3] = [Vector3.DOWN, Vector3.RIGHT, Vector3.UP, Vector3.LEFT, Vector3.UP]
+	for k in stations:
+		for j in 5:
+			var colour := paint if j < 2 else bare
+			for side: float in [1.0, -1.0]:
+				var flip := Vector3(side, 1.0, 1.0)
+				_quad(
+					tool,
+					rows[k][j] * flip,
+					rows[k + 1][j] * flip,
+					rows[k + 1][j + 1] * flip,
+					rows[k][j + 1] * flip,
+					hints[j] * flip,
+					colour
+				)
+	# The flat stern, outside and inside.
+	var stern := rows[stations]
+	for face: float in [1.0, -1.0]:
+		var at := Vector3(0.0, 0.0, 0.0 if face > 0.0 else -0.04)
+		for side: float in [1.0, -1.0]:
+			var flip := Vector3(side, 1.0, 1.0)
+			var head := Vector3(0.0, stern[2].y, stern[0].z)
+			_quad(
+				tool,
+				stern[0] * flip + at,
+				stern[1] * flip + at,
+				stern[2] * flip + at,
+				head + at,
+				Vector3(0.0, 0.0, face),
+				paint if face > 0.0 else bare
+			)
+	var seat := size.z - DRAUGHT_M - 0.12
+	for z: float in [-0.22, 0.08, 0.36]:
+		var wide := size.y * 0.76
+		_plank(tool, Vector3(0.0, seat, z * size.x), Vector3(wide, 0.03, 0.24), bare)
+	for side: float in [-1.0, 1.0]:
+		var at := Vector3(side * 0.22, seat + 0.05, 0.05 * size.x)
+		_plank(tool, at, Vector3(0.05, 0.05, 0.6 * size.x), Color(1.1, 1.0, 0.85))
+	return tool.commit()
+
+
+static func _plank(tool: SurfaceTool, centre: Vector3, size: Vector3, colour: Color) -> void:
+	var h := size * 0.5
+	for axis in 3:
+		for face: float in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[axis] = face
+			var a := Vector3.ZERO
+			var b := Vector3.ZERO
+			a[(axis + 1) % 3] = h[(axis + 1) % 3]
+			b[(axis + 2) % 3] = h[(axis + 2) % 3]
+			var c := centre + n * h[axis]
+			_quad(tool, c - a - b, c + a - b, c + a + b, c - a + b, n, colour)
+
+
+## The quad a, b, c, d (in order round it) seen from the side `outward` points to.
+static func _quad(
+	tool: SurfaceTool,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	d: Vector3,
+	outward: Vector3,
+	colour: Color
+) -> void:
+	var normal := (c - a).cross(d - b)
+	if normal.length_squared() < 1e-12:
+		return
+	normal = normal.normalized()
+	var points := [a, c, b, a, d, c]
+	if normal.dot(outward) < 0.0:
+		normal = -normal
+		points = [a, b, c, a, c, d]
+	for p: Vector3 in points:
+		tool.set_color(colour)
+		tool.set_normal(normal)
+		tool.add_vertex(p)
 
 
 ## Stone `shape`: a ball of radius 1 with dents and flat faces.
