@@ -46,8 +46,8 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-317d](TASK-317d-scene-buildings.md) | Model scene (3/6): buildings – balconies, window depth, roofs, wear, muted colours | 🔵 done | TASK-317c |
 | [TASK-317e](TASK-317e-scene-lake-shore.md) | Model scene (4/6): lake shore – depth, reflections, reeds; then the first review page | 🔵 done | TASK-317d |
 | [TASK-317f](TASK-317f-scene-life-units.md) | Model scene (5/6): parked cars and small props, units with ground contact at real size | 🔵 done | TASK-317e |
-| [TASK-331](TASK-331-ultra-rivers-like-lakes.md) | Model scene: ULTRA rivers look like the lakes | 🟢 ready | TASK-317e, TASK-317f |
-| [TASK-317g](TASK-317g-scene-whole-picture.md) | Model scene (6/6): whole picture, all moods, what goes to HIGH; final review page | 🔴 blocked | TASK-317f, TASK-331 |
+| [TASK-331](TASK-331-ultra-rivers-like-lakes.md) | Model scene: ULTRA rivers look like the lakes | 🔵 done | TASK-317e, TASK-317f |
+| [TASK-317g](TASK-317g-scene-whole-picture.md) | Model scene (6/6): whole picture, all moods, what goes to HIGH; final review page | 🟢 ready | TASK-317f, TASK-331 |
 | [TASK-326](TASK-326-war-effects-damaged-buildings-look.md) | War effects and damaged buildings (look) | 💡 idea | – (soft: TASK-237, TASK-317g) |
 | [TASK-327](TASK-327-lighter-hud-markers-by-distance.md) | Battle HUD: lighter panels, markers that change with distance | 💡 idea | TASK-317g (soft: TASK-320) |
 | [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees; HIGH `stress` back under 16.6 ms | 💡 idea | – (soft: TASK-317g) |

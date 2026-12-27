@@ -1,6 +1,6 @@
 # TASK-317g: Model scene (6/6) – whole picture, moods, carry-over and review 2
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation + tools + data
 - **Depends on**: TASK-317f, TASK-331
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering", "Unit visuals"

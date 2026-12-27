@@ -903,13 +903,15 @@ func _start_shore_props(water: WaterTerrain) -> void:
 		return
 	var geometry := _buildings.buildings().geometry if _buildings != null else null
 	var roads := _grid.roads()
+	var rails := _grid.rails()
 	var clip := MapRing.playable_rect(_grid, MapScale.metres_per_unit)
 	var life := SceneGround.life()
 	_shore_job = WorkerJob.start(
 		func() -> ShoreProps:
 			var houses := BuildingFootprints.new(geometry) if geometry != null else null
 			var streets := BuildingStreets.make(roads) if roads != null else null
-			var props := ShoreProps.plan(water, houses, streets, scene, clip)
+			var ways := ShoreKeepOff.shared(roads, rails, water.network)
+			var props := ShoreProps.plan(water, houses, streets, scene, clip, ways)
 			if life != null:
 				props.plan_boats(water, life)
 			return props,

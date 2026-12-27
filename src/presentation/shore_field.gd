@@ -13,6 +13,10 @@ extends RefCounted
 ##      lake falls 6 % from the shoreline to 3 m),
 ##  G = enclosure of a water texel of lily depth: the share of 6 directions in which land lies
 ##      within ENCLOSURE_RANGE_M (a bay, the lee of a shore), 0..255.
+## On ULTRA (`add_rivers`, TASK-331) the image is RGBA8 and holds the shores of the rivers besides:
+##  B = signed distance to the river's edge (0 = no data: far from it, ways, bridges, built-up
+##      land, lakes; else 1 + (d + RIVER_RANGE_M) / (2 x RIVER_RANGE_M) x 254, < 0 in the water),
+##  A = half width of the river there, RIVER_HALF_STEP_M a step (A means nothing where B is 0).
 ## The rules (reed density, lily chance, carr) are the static functions below; the includes
 ## grass_rules.gdshaderinc and shrub_rules.gdshaderinc hold their GLSL twins (constants are
 ## checked by tests).
@@ -71,6 +75,13 @@ const INTERPOLATE_BELOW_M := 0.1
 const BUILT_UP_CLEARANCE_M := 12.0
 ## Reeds and lilies keep this far (metres) past the edge of a reach's channel (TASK-229).
 const CHANNEL_MARGIN_M := 0.5
+## Rivers (add_rivers): range of the distance code, the land stamped beside the edge (more than the
+## diagonal of a texel, so that a point on the bank has data all round), metres a step of the half
+## width, and the land beside the edge on which reeds still stand.
+const RIVER_RANGE_M := 8.0
+const RIVER_OUT_M := 6.5
+const RIVER_HALF_STEP_M := 0.1
+const RIVER_REED_LAND_M := 0.6
 
 var rect_m := Rect2()
 var texel_m := TEXEL_M
@@ -80,6 +91,9 @@ var data := PackedByteArray()
 var stamped := 0
 ## Drawn height per metre of the terrain (WaterTerrain.vertical.x): a reed's or a lily's height.
 var y_per_m := 1.0
+## Texel index -> Vector2i(distance code, half width code) along the rivers (ULTRA, add_rivers).
+var rivers: Dictionary[int, Vector2i] = {}
+var _texture: ImageTexture
 ## Indices of the texels the stamping visited (the later passes visit only those).
 var _visited := PackedInt32Array()
 ## Build scratch: distance to the stamping segment (+ 1 mm, 0 = not visited) and the lake level.
@@ -91,8 +105,13 @@ var _level := PackedFloat32Array()
 ## `cover` (optional) clears the texels of built-up land. `clip_m` (metres, optional; TASK-226b):
 ## only the lakes whose bounds touch it (the reeds and lilies stay on the map's lakes when the
 ## water also holds the ring's). Pure; worker-safe.
+## `with_rivers` makes the rect hold the rivers as well (for `add_rivers`).
 static func build(
-	terrain: WaterTerrain, cover: LandCover = null, texel := TEXEL_M, clip_m := Rect2()
+	terrain: WaterTerrain,
+	cover: LandCover = null,
+	texel := TEXEL_M,
+	clip_m := Rect2(),
+	with_rivers := false
 ) -> ShoreField:
 	var field := ShoreField.new()
 	field.texel_m = texel
@@ -107,7 +126,13 @@ static func build(
 			continue
 		lakes.append(body)
 		bounds = body.box if lakes.size() == 1 else bounds.merge(body.box)
-	if lakes.is_empty():
+	if with_rivers:
+		for reach in net.reaches:
+			for p in reach.points:
+				if clip_m.has_area() and not clip_m.has_point(p):
+					continue
+				bounds = bounds.expand(p) if bounds.has_area() else Rect2(p, Vector2.ONE)
+	if not bounds.has_area():
 		field.rect_m = Rect2(Vector2.ZERO, Vector2.ONE * texel)
 		field.size = Vector2i.ONE
 		field.data.resize(2)
@@ -263,11 +288,171 @@ func has_reed_water(rect: Rect2) -> bool:
 			var code := data[(y * size.x + x) * 2]
 			if code > low and code <= high:
 				return true
+			if not rivers.is_empty() and rivers.has(y * size.x + x):
+				return true
 	return false
 
 
+## The image as a texture, made once: the plants and the water of ULTRA read the same one. Main
+## thread.
+func texture() -> ImageTexture:
+	if _texture == null:
+		_texture = ImageTexture.create_from_image(image())
+	return _texture
+
+
 func image() -> Image:
-	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, data)
+	var out := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RG8, data)
+	if rivers.is_empty():
+		return out
+	out.convert(Image.FORMAT_RGBA8)
+	var bytes := out.get_data()
+	for at in rivers:
+		bytes[at * 4 + 2] = rivers[at].x
+		bytes[at * 4 + 3] = rivers[at].y
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, bytes)
+
+
+## Stamps the shores of the rivers of `net` (ULTRA, TASK-331), off the ways of `keep_off` by
+## `margin_m`, off built-up banks (`built_up` of 9 places), and off the lakes: their texels near a
+## river keep the distance alone (half width 0), which thins the lake's reeds there. Worker-safe.
+func add_rivers(
+	net: WaterNetwork,
+	keep_off: ShoreKeepOff,
+	margin_m: float,
+	cover: LandCover,
+	mpu: float,
+	built_up := 5
+) -> void:
+	var nearest: Dictionary[int, float] = {}
+	for reach in net.reaches:
+		for i in reach.points.size() - 1:
+			_stamp_river(reach, i, nearest)
+	_stamp_river_areas(net, nearest)
+	var around: Array[Vector2] = [Vector2.ZERO]
+	for k in 8:
+		around.append(Vector2.from_angle(k * TAU / 8.0) * BUILT_UP_CLEARANCE_M)
+	for at: int in rivers.keys():
+		var y := at / size.x
+		var p := rect_m.position + (Vector2(at - y * size.x, y) + Vector2(0.5, 0.5)) * texel_m
+		if net.body_at(p, true) >= 0:
+			rivers[at] = Vector2i(rivers[at].x, 0)
+			continue
+		var off := keep_off != null and keep_off.blocked(p, margin_m)
+		if not off and cover != null:
+			var built := 0
+			for step in around:
+				var q := (p + step) / mpu
+				built += int(cover.class_at(q.x, q.y) == LandCover.Kind.URBAN)
+			off = built >= built_up
+		if off:
+			rivers.erase(at)
+	stamped += rivers.size()
+
+
+## Segment `i` of `reach`: a texel keeps the smallest distance to an edge.
+func _stamp_river(reach: WaterNetwork.Reach, i: int, nearest: Dictionary[int, float]) -> void:
+	var a := reach.points[i]
+	var b := reach.points[i + 1]
+	var ha := reach.width[i] * 0.5
+	var hb := reach.width[i + 1] * 0.5
+	var grow := Vector2.ONE * (maxf(ha, hb) + RIVER_OUT_M)
+	var lo := texel_of(a.min(b) - grow)
+	var hi := texel_of(a.max(b) + grow)
+	for y in range(maxi(lo.y, 0), mini(hi.y, size.y - 1) + 1):
+		for x in range(maxi(lo.x, 0), mini(hi.x, size.x - 1) + 1):
+			var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
+			var t := WaterGeom.project(p, a, b)
+			var half := lerpf(ha, hb, t)
+			var d := p.distance_to(a.lerp(b, t)) - half
+			var at := y * size.x + x
+			if d > RIVER_OUT_M or d >= nearest.get(at, INF):
+				continue
+			nearest[at] = d
+			rivers[at] = Vector2i(river_code(d), clampi(roundi(half / RIVER_HALF_STEP_M), 0, 255))
+
+
+## Where a river area of the data is wider than the reach, its bank is the river's: the distance to
+## the strip and to the area, whichever is smaller (< 0 in the water).
+func _stamp_river_areas(net: WaterNetwork, nearest: Dictionary[int, float]) -> void:
+	var edges: Dictionary[int, float] = {}
+	for body in net.bodies:
+		if body.kind != WaterGeometry.PolygonKind.RIVER:
+			continue
+		for ring in body.rings:
+			for i in ring.size():
+				_stamp_area_edge(ring[i], ring[(i + 1) % ring.size()], edges)
+	if edges.is_empty():
+		return
+	for at: int in edges.keys() + nearest.keys():
+		var y := at / size.x
+		var p := rect_m.position + (Vector2(at - y * size.x, y) + Vector2(0.5, 0.5)) * texel_m
+		var d: float = edges.get(at, RIVER_OUT_M)
+		if net.body_at(p, false) >= 0:
+			d = -d
+		if d >= nearest.get(at, INF):
+			continue
+		var half_code := rivers[at].y if rivers.has(at) else 0
+		if half_code == 0:
+			var near := net.nearest_reach(p, WaterSurfaces.AREA_MOST_M)
+			if near.is_empty():
+				continue
+			half_code = clampi(roundi(float(near["width"]) * 0.5 / RIVER_HALF_STEP_M), 1, 255)
+		nearest[at] = d
+		rivers[at] = Vector2i(river_code(d), half_code)
+
+
+## Keeps in `edges` the smallest distance of the texels within RIVER_OUT_M of a-b.
+func _stamp_area_edge(a: Vector2, b: Vector2, edges: Dictionary[int, float]) -> void:
+	var grow := Vector2.ONE * RIVER_OUT_M
+	var lo := texel_of(a.min(b) - grow)
+	var hi := texel_of(a.max(b) + grow)
+	for y in range(maxi(lo.y, 0), mini(hi.y, size.y - 1) + 1):
+		for x in range(maxi(lo.x, 0), mini(hi.x, size.x - 1) + 1):
+			var p := rect_m.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * texel_m
+			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+			if d <= RIVER_OUT_M and d < edges.get(y * size.x + x, INF):
+				edges[y * size.x + x] = d
+
+
+## Distance code of `d` metres from a river's edge (channel B).
+static func river_code(d: float) -> int:
+	return clampi(1 + roundi((d + RIVER_RANGE_M) / (2.0 * RIVER_RANGE_M) * 254.0), 1, 255)
+
+
+## The river's shore at `p` (metres) as the shader reads it (scene_river_shore): Vector2(signed
+## distance to the edge, negative in the water, half width); (INF, 0) without data.
+func river_at(p: Vector2) -> Vector2:
+	var f := (p - rect_m.position) / texel_m - Vector2(0.5, 0.5)
+	var from := Vector2i(f.floor())
+	var u := f - Vector2(from)
+	var out := Vector2.ZERO
+	for k in 4:
+		var x := from.x + (k & 1)
+		var y := from.y + (k >> 1)
+		var at := y * size.x + x
+		if x < 0 or y < 0 or x >= size.x or y >= size.y or not rivers.has(at):
+			return Vector2(INF, 0.0)
+		var weight := (u.x if k & 1 else 1.0 - u.x) * (u.y if k >> 1 else 1.0 - u.y)
+		var code := rivers[at]
+		var d := (code.x - 1) / 254.0 * 2.0 * RIVER_RANGE_M - RIVER_RANGE_M
+		out += Vector2(d, code.y * RIVER_HALF_STEP_M) * weight
+	return out
+
+
+## The reeds of a river (ULTRA): the twin of scene_reeds.gdshaderinc. Share 0..1 of the cells with a
+## reed `d` metres from the edge (negative in the water) of a river `half` metres to each side, for
+## the noises (-1..1) of scene_reed_share; `belt` = (share of the half width, least, most metres).
+static func scene_river_reed_share(
+	d: float, half: float, belt: Vector3, bay: float, clump: float, fine: float
+) -> float:
+	if d >= RIVER_REED_LAND_M or half <= 0.0:
+		return 0.0
+	var grows := smoothstep(-0.25, 0.25, bay)
+	var wide := clampf(belt.x * half, belt.y, belt.z) * lerpf(0.35, 1.0, 0.5 + 0.5 * clump) * grows
+	var inside := 1.0 - smoothstep(0.45, 1.0, maxf(-d, 0.0) / maxf(wide, 0.01))
+	inside *= smoothstep(0.0, 0.3, grows) * (1.0 - smoothstep(0.0, RIVER_REED_LAND_M, d))
+	return inside * smoothstep(-0.9, 0.1, fine + 1.4 * inside - 0.4)
 
 
 ## Visits every texel within the band of the shore `ring` of a lake at `level` metres, remembering

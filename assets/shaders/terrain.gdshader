@@ -134,6 +134,8 @@ varying vec2 vertex_tint;
 uniform vec3 scene_mud : source_color = vec3(0.17, 0.14, 0.1);
 uniform vec3 scene_sand : source_color = vec3(0.42, 0.37, 0.28);
 uniform vec3 scene_lake_water : source_color = vec3(0.07, 0.1, 0.1);
+// Width of a river's wet band, share of the lakes'.
+uniform float scene_wet_river = 0.7;
 uniform vec3 scene_lake_sky : source_color = vec3(0.4, 0.45, 0.45);
 // The bed is drawn this much lower (metres), so that coarse facets do not rise through the water.
 uniform float scene_bed_drop_m = 1.5;
@@ -390,14 +392,24 @@ void fragment() {
 		water_colour = mix(water_colour, water_lake_color, lake_share);
 #ifdef SCENE_LOOK
 		vec2 shore_p = xz / water_units_per_m;
-		float bank = 1.0 - smoothstep(0.35, 1.0, d_lake / max(scene_wet_m(shore_p), 0.7 * water_px_m));
-		float sandy = smoothstep(0.1, 0.5, scene_noise(shore_p / 37.0 + 11.0)) * step(-1.0, d_lake);
-		vec3 bank_colour = mix(scene_mud, mix(scene_mud, scene_sand, 0.75), sandy) * (0.85 + 0.3 * scene_noise(shore_p / 0.9) * (1.0 - smoothstep(0.3, 1.0, px_m)));
-		albedo = mix(albedo, bank_colour * (d_lake < 0.0 ? 0.6 : 0.8), 0.85 * bank);
-		// A lake's surface lies over its bed; only coarse far ground shows itself as water.
+		float least_wet = 0.7 * water_px_m;
+		// Most ground is far from any water: no bank to work out there.
+		if (min(d_lake, d_river) < max(scene_shore.w, least_wet) + 0.25) {
+			float wet_m = scene_wet_m(shore_p);
+			float bank = 1.0 - smoothstep(0.35, 1.0, d_lake / max(wet_m, least_wet));
+			float sandy = smoothstep(0.1, 0.5, scene_noise(shore_p / 37.0 + 11.0)) * step(-1.0, d_lake);
+			vec3 bank_colour = mix(scene_mud, mix(scene_mud, scene_sand, 0.75), sandy) * (0.85 + 0.3 * scene_noise(shore_p / 0.9) * (1.0 - smoothstep(0.3, 1.0, px_m)));
+			albedo = mix(albedo, bank_colour * (d_lake < 0.0 ? 0.6 : 0.8), 0.85 * bank);
+			// The banks of the rivers (TASK-331) are the lakes', narrower.
+			float river_bank = 1.0 - smoothstep(0.35, 1.0, (d_river + 0.25 * scene_noise(shore_p / 2.9 + 17.0)) / max(scene_wet_river * wet_m, least_wet));
+			albedo = mix(albedo, bank_colour * (d_river < 0.0 ? 0.6 : 0.8), 0.85 * river_bank * (1.0 - bank) * at_level);
+		}
+		// The water's own surface lies over its bed; only coarse ground that covers it, near or far,
+		// shows itself as water.
 		float as_water = smoothstep(0.8, 2.5, px_m);
-		water_colour = mix(water_colour, scene_lake_water, lake_share);
-		water_cover *= mix(1.0, as_water, lake_share);
+		float buries = smoothstep(0.1, 0.35, ground_m - texture(water_levels, fuv).r);
+		water_colour = scene_lake_water;
+		water_cover = max(river_cover * max(as_water, buries), lake_cover * as_water);
 #endif
 		albedo = mix(albedo, water_colour, water_cover * 0.94);
 		vec3 up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
@@ -405,7 +417,7 @@ void fragment() {
 		water_sky = water_sky_color * (0.12 + fresnel) * water_sky_strength * mix(water_reach_sky_share, 1.0, lake_share) * water_cover;
 #ifdef SCENE_LOOK
 		float flat_view = 1.0 - clamp(dot(up_view, VIEW), 0.0, 1.0);
-		water_sky = mix(water_sky, scene_lake_sky * (0.05 + 0.95 * pow(flat_view, 4.0)) * water_cover, lake_share);
+		water_sky = scene_lake_sky * (0.05 + 0.95 * pow(flat_view, 4.0)) * water_cover;
 #endif
 	}
 

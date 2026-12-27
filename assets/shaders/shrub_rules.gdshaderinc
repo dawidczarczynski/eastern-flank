@@ -144,7 +144,18 @@ uniform float shore_y_per_m;
 
 // ShoreField.sample: depth (metres, positive in the water), the depth's slope and the enclosure at
 // p (world units), bilinear over four texels; false when one has no data.
+#ifdef SHORE_NEAR_RIVER
+// The reed bands of ULTRA (TASK-331): `river` is the distance code to a river's edge as well (channel
+// B of the same texels; 255: none near).
+#define SHORE_TEXEL vec3
+#define SHORE_CHANNELS rgb
+bool shore_sample_river(vec2 p, out float depth, out float slope, out float enclosure, out float river) {
+	river = 255.0;
+#else
+#define SHORE_TEXEL vec2
+#define SHORE_CHANNELS rg
 bool shore_sample(vec2 p, out float depth, out float slope, out float enclosure) {
+#endif
 	depth = 0.0;
 	slope = 0.0;
 	enclosure = 0.0;
@@ -158,13 +169,13 @@ bool shore_sample(vec2 p, out float depth, out float slope, out float enclosure)
 	if (i.x < 0 || i.y < 0 || i.x + 1 >= size.x || i.y + 1 >= size.y) {
 		return false;
 	}
-	vec2 c00 = texelFetch(shore_map, i, 0).rg * 255.0;
+	SHORE_TEXEL c00 = texelFetch(shore_map, i, 0).SHORE_CHANNELS * 255.0;
 	if (round(c00.x) < 0.5) {
 		return false; // most of the map: one fetch
 	}
-	vec2 c10 = texelFetch(shore_map, i + ivec2(1, 0), 0).rg * 255.0;
-	vec2 c01 = texelFetch(shore_map, i + ivec2(0, 1), 0).rg * 255.0;
-	vec2 c11 = texelFetch(shore_map, i + ivec2(1, 1), 0).rg * 255.0;
+	SHORE_TEXEL c10 = texelFetch(shore_map, i + ivec2(1, 0), 0).SHORE_CHANNELS * 255.0;
+	SHORE_TEXEL c01 = texelFetch(shore_map, i + ivec2(0, 1), 0).SHORE_CHANNELS * 255.0;
+	SHORE_TEXEL c11 = texelFetch(shore_map, i + ivec2(1, 1), 0).SHORE_CHANNELS * 255.0;
 	if (round(c00.x) < 0.5 || round(c10.x) < 0.5 || round(c01.x) < 0.5 || round(c11.x) < 0.5) {
 		return false;
 	}
@@ -179,8 +190,20 @@ bool shore_sample(vec2 p, out float depth, out float slope, out float enclosure)
 	slope = length(vec2(gx, gz));
 	depth = mix(mix(d00, d10, uv.x), mix(d01, d11, uv.x), uv.y);
 	enclosure = mix(mix(c00.y, c10.y, uv.x), mix(c01.y, c11.y, uv.x), uv.y) / 255.0;
+#ifdef SHORE_NEAR_RIVER
+	if (min(min(c00.z, c10.z), min(c01.z, c11.z)) > 0.5) {
+		river = mix(mix(c00.z, c10.z, uv.x), mix(c01.z, c11.z, uv.x), uv.y);
+	}
+#endif
 	return true;
 }
+
+#ifdef SHORE_NEAR_RIVER
+bool shore_sample(vec2 p, out float depth, out float slope, out float enclosure) {
+	float river;
+	return shore_sample_river(p, depth, slope, enclosure, river);
+}
+#endif
 
 // ShrubRules._carr_at: flat, wet land within the lake band.
 bool shore_carr(vec2 p) {

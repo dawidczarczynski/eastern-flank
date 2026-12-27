@@ -1,6 +1,7 @@
 class_name ShoreProps
 extends RefCounted
-## Jetties and stones on the lake shores of ULTRA (TASK-317e, SceneWater). `plan` is pure and
+## Jetties and stones on the lake shores of ULTRA and stones on the rivers' (TASK-317e, TASK-331,
+## SceneWater). `plan` is pure and
 ## deterministic: it walks the shore lines of the map's lakes (metres, the water network's frame)
 ## and picks places by a hash of the lake and the place, off houses, roads and other water. A CPU
 ## plan, because every item follows from the outline, the bed's depth and the footprints (map
@@ -62,15 +63,20 @@ var stones := PackedVector4Array()
 var grounds := PackedFloat32Array()
 
 
-## Plans the shores of the lakes of `water` that touch `clip_m` (metres; empty: all of them).
+## Plans the shores of the lakes of `water` that touch `clip_m` (metres; empty: all of them) and,
+## with `ways` (what the rivers' shores keep clear of), the stones of its rivers.
 static func plan(
 	water: WaterTerrain,
 	houses: BuildingFootprints,
 	streets: BuildingStreets,
 	scene: SceneWater,
-	clip_m := Rect2()
+	clip_m := Rect2(),
+	ways: ShoreKeepOff = null
 ) -> ShoreProps:
 	var out := ShoreProps.new()
+	if ways != null:
+		for reach in water.network.reaches:
+			out._plan_river_stones(water, houses, ways, scene, reach, clip_m)
 	for body in water.network.bodies:
 		if body.kind != WaterGeometry.PolygonKind.STILL:
 			continue
@@ -229,6 +235,60 @@ func _plan_stones(
 		var size := lerpf(scene.stone_m.x, scene.stone_m.y, roll * roll * roll)
 		stones.append(Vector4(p.x, p.y, size, VegetationHash.unit(h, 4)))
 		grounds.append(water.height_m(p))
+
+
+## Stones on both banks of `reach`: the lakes' rule, fewer and smaller, off the ways, the bridges
+## and the lakes.
+func _plan_river_stones(
+	water: WaterTerrain,
+	houses: BuildingFootprints,
+	ways: ShoreKeepOff,
+	scene: SceneWater,
+	reach: WaterNetwork.Reach,
+	clip_m: Rect2
+) -> void:
+	var left := STONE_STEP_M * 0.5
+	var place := 0
+	for i in reach.points.size() - 1:
+		var a := reach.points[i]
+		var b := reach.points[i + 1]
+		var length := a.distance_to(b)
+		while left <= length:
+			var t := left / length
+			var middle := a.lerp(b, t)
+			var half := lerpf(reach.width[i], reach.width[i + 1], t) * 0.5
+			left += STONE_STEP_M
+			place += 1
+			if clip_m.has_area() and not clip_m.has_point(middle):
+				continue
+			var normal := ((b - a) / length).orthogonal()
+			for side in 2:
+				var h := VegetationHash.cell_hash(SALT, Vector2i(reach.id * 2 + side, place), 6)
+				var out := normal * (1.0 if side == 0 else -1.0)
+				var edge := middle + out * half
+				edge += out * WaterSurfaces.area_beyond(water.network, edge, out)
+				var stony := smoothstep(
+					0.55, 0.85, VegetationHash.value_noise(SALT, edge.x, edge.y, STRETCH_M, 3)
+				)
+				var chance := scene.stone_share * scene.river_stone_share * lerpf(0.05, 1.0, stony)
+				if VegetationHash.unit(h, 0) >= chance:
+					continue
+				var away := lerpf(-STONE_WATER_M, STONE_LAND_M, VegetationHash.unit(h, 1))
+				var p := edge + out * away * scene.river_stone_off
+				if ways.blocked(p, scene.river_clear_of_ways_m):
+					continue
+				if houses != null and houses.contains(p, STONE_CLEAR_M):
+					continue
+				if water.network.body_at(p, true) >= 0:
+					continue
+				var roll := VegetationHash.unit(h, 3)
+				var size := lerpf(scene.stone_m.x, scene.stone_m.y, roll * roll * roll)
+				size = clampf(
+					size, scene.stone_m.x, maxf(scene.river_stone_size * half, scene.stone_m.x)
+				)
+				stones.append(Vector4(p.x, p.y, size, VegetationHash.unit(h, 4)))
+				grounds.append(water.height_m(p))
+		left -= length
 
 
 ## Places every `step` metres along the closed `ring`: x, z and the unit normal (one side of it).

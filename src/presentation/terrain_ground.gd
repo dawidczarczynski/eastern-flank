@@ -184,11 +184,13 @@ static func set_water(material: ShaderMaterial, water: WaterTerrain) -> void:
 		material.set_shader_parameter(&"water_sky_strength", sky["strength"])
 	var scene := SceneGround.water()
 	if scene != null:
-		material.set_shader_parameter(&"water_sky_strength", scene.river_sky_strength)
 		material.set_shader_parameter(&"scene_shore", WaterSurfaces.shore_values(scene))
 		material.set_shader_parameter(&"scene_mud", scene.mud_color)
 		material.set_shader_parameter(&"scene_sand", scene.sand_color)
 		material.set_shader_parameter(&"scene_lake_water", scene.deep_color)
+		material.set_shader_parameter(
+			&"scene_lake_sky", WaterSurfaces.mean_sky(MoodAir.current(), scene)
+		)
 	material.set_shader_parameter(&"water_marsh_color", look.marsh_color)
 	material.set_shader_parameter(&"water_marsh_strength", look.marsh_strength)
 	material.set_shader_parameter(&"water_field_on", true)

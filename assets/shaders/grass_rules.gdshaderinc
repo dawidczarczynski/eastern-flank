@@ -243,7 +243,7 @@ float shore_lily_chance(float depth, float enclosure, float patch_noise) {
 // GrassRules.water_clump: the reed or the lily of a cell whose point lies in the water of a lake
 // (`depth` metres). Reeds stand on the bed, a lily floats `lift` (world units) above it.
 bool grass_water_at(
-	ivec2 cell, vec2 p, float depth, float slope, float enclosure, out float ground, out int kind,
+	ivec2 cell, vec2 p, float depth, float slope, float enclosure, float river, out float ground, out int kind,
 	out float height, out float scale, out float yaw, out float tint, out float dry, out float phase,
 	out float fade, out float lift
 ) {
@@ -252,7 +252,8 @@ bool grass_water_at(
 	float roll = veg_unit(h, GRASS_PART_CHANCE);
 	float reed = SHORE_REED_CHANCE * shore_reed_density(depth, slope, gap);
 #ifdef SCENE_LOOK
-	reed = scene_reed_at(depth, slope, p * metres_per_unit);
+	// A lake's belt opens for a river before the blocks without data begin.
+	reed = scene_reed_at(depth, slope, p * metres_per_unit) * scene_reed_opening(scene_river_metres(river));
 #endif
 	if (roll < reed) {
 		kind = GRASS_REED;
@@ -282,6 +283,32 @@ bool grass_water_at(
 	return true;
 }
 
+#ifdef SCENE_LOOK
+// The reed of a cell on the shore of a river (`river`: scene_river_shore), low on narrow water.
+bool grass_river_at(
+	ivec2 cell, vec2 p, vec2 river, out float ground, out int kind, out float height, out float scale,
+	out float yaw, out float tint, out float dry, out float phase, out float fade
+) {
+	uint h = veg_cell_hash(grass_seed, cell, GRASS_VALUE_SALT);
+	kind = GRASS_REED;
+	if (veg_unit(h, GRASS_PART_CHANCE) >= scene_river_reed_at(river, p * metres_per_unit)) {
+		return false;
+	}
+	ground = shrub_lattice_height(p);
+	scale = GRASS_SCALE_MIN + GRASS_SCALE_RANGE * veg_unit(h, GRASS_PART_SCALE);
+	yaw = veg_unit(h, GRASS_PART_YAW) * 6.2831853;
+	tint = veg_unit(h, GRASS_PART_TINT);
+	phase = veg_unit(h, GRASS_PART_PHASE);
+	fade = veg_unit(h, GRASS_PART_FADE);
+	dry = smoothstep(GRASS_DRY_FROM, GRASS_DRY_TO, grass_fbm(p, dry_wavelength, GRASS_DRY_SALT));
+	// The bed falls away from the bank; reeds are half as high on a brook.
+	float depth = clamp(-river.x * 0.4, 0.0, 0.7);
+	float metres = depth + mix(SHORE_REED_ABOVE_M.x, SHORE_REED_ABOVE_M.y, veg_unit(h, GRASS_PART_FLOWER_HEIGHT)) * mix(0.5, 1.0, smoothstep(1.0, 4.0, river.y));
+	height = metres * shore_y_per_m / (card_height * scale);
+	return true;
+}
+#endif
+
 // GrassRules.cell_clump for a cell whose point `p` is known: false when the cell holds none.
 // `ground` is the lattice height; the kind, the vertical multiplier of the kind, the scale, yaw,
 // tint roll, the dry share, the hand-over phase and the fade roll of the clump, the colour of a
@@ -309,11 +336,24 @@ bool grass_at(
 	float depth;
 	float shore_slope;
 	float enclosure;
+	float river_code = 255.0;
+#ifdef SCENE_LOOK
+	bool on_shore = shore_sample_river(p, depth, shore_slope, enclosure, river_code);
+#else
 	bool on_shore = shore_sample(p, depth, shore_slope, enclosure);
+#endif
 	if (on_shore && depth > 0.0) {
 		wet = true;
-		return grass_water_at(cell, p, depth, shore_slope, enclosure, ground, kind, height, scale, yaw, tint, dry, phase, fade, lift);
+		return grass_water_at(cell, p, depth, shore_slope, enclosure, river_code, ground, kind, height, scale, yaw, tint, dry, phase, fade, lift);
 	}
+#ifdef SCENE_LOOK
+	// The reeds of a river (TASK-331), in the bands of the lakes' reeds.
+	vec2 river = scene_river_shore(shore_map, shore_rect, shore_texel, p);
+	if (river.x < SCENE_RIVER_REED_LAND_M) {
+		wet = true;
+		return grass_river_at(cell, p, river, ground, kind, height, scale, yaw, tint, dry, phase, fade);
+	}
+#endif
 	int habitat_kind = shrub_habitat(p);
 	if (habitat_kind == SHRUB_NONE) {
 		return false;

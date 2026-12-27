@@ -19,6 +19,7 @@ render_mode cull_disabled, specular_disabled;
 // band draw no lake reed.
 
 #ifdef SCENE_LOOK
+#define SHORE_NEAR_RIVER
 // The reed belts of ULTRA (TASK-317e): only the two reed bands are compiled with SCENE_LOOK.
 #include "res://assets/shaders/scene_ground.gdshaderinc"
 #include "res://assets/shaders/scene_reeds.gdshaderinc"
@@ -73,6 +74,9 @@ void vertex() {
 		float ws;
 		float we;
 		alive = shore_sample(p, wd, ws, we) && wd > -SHORE_MARSH_REED_ABOVE_M && wd < SHORE_REED_DEPTH_MAX_M;
+#ifdef SCENE_LOOK
+		alive = alive || scene_river_shore(shore_map, shore_rect, shore_texel, p).x < SCENE_RIVER_REED_LAND_M;
+#endif
 	}
 	if (alive) {
 		alive = grass_at(cell, p, ground, kind, height, scale, yaw, tint, dry, phase, fade, flower_colour, lift, wet);

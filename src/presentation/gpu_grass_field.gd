@@ -398,6 +398,7 @@ func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteCol
 		if scene != null and (band.reeds or band.lake):
 			m.set_shader_parameter(&"scene_reed_leaf", scene.reed_color)
 			m.set_shader_parameter(&"scene_reed_dry", scene.reed_dry_color)
+			m.set_shader_parameter(&"scene_reed_belt", WaterSurfaces.river_reeds(scene))
 		m.set_shader_parameter(&"card", ImageTexture.create_from_image(cards[mode]))
 		m.set_shader_parameter(&"mode", mode)
 		m.set_shader_parameter(&"ground_grass", Vector3(grass.r, grass.g, grass.b))

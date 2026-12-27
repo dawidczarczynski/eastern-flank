@@ -11,6 +11,13 @@ extends RefCounted
 const SHADER := preload("res://assets/shaders/water_surface.gdshader")
 ## The lakes of ULTRA (TASK-317e, SceneWater).
 const LAKE_SCENE_SHADER := "res://assets/shaders/water_lake_scene.gdshader"
+## The rivers of ULTRA (TASK-331): the lakes' water with ripples that run downstream.
+const RIVER_SCENE_SHADER := "res://assets/shaders/water_river_scene.gdshader"
+## Farthest a river area of the data reaches past a strip's edge (metres), the step it is walked in
+## and the metres the strip runs on over the area's own edge.
+const AREA_MOST_M := 40.0
+const AREA_STEP_M := 0.5
+const AREA_SPARE_M := 2.0
 const NORMAL_SIZE := 256
 ## A source's first metres fade in: this many half widths (at least MIN_FADE_M).
 const FADE_HALF_WIDTHS := 3.0
@@ -32,6 +39,8 @@ const MOUTH_FADE_FROM := 0.35
 const NODE := "WaterSurfaces"
 ## Draw order: below the roads, above the terrain.
 const RENDER_PRIORITY := -1
+## The lakes of ULTRA are drawn before the rivers that run on over them.
+const SCENE_LAKE_PRIORITY := -2
 
 ## The mesh arrays `prepare` started, for the next `build` of the same water: [water, WorkerParts].
 static var _prepared: Array = []
@@ -45,8 +54,13 @@ static func prepare(water: WaterTerrain, threads: bool) -> void:
 		return
 	var settings := WaterBankSettings.shipped()
 	var look := WaterLookSettings.shipped()
+	var scene := SceneGround.water()
 	var make := func(n: int) -> Array:
-		return reach_arrays(water, settings, look) if n == 0 else lake_arrays(water, settings, look)
+		return (
+			_reaches_of(water, settings, look, scene)
+			if n == 0
+			else lake_arrays(water, settings, look)
+		)
 	_prepared = [water, WorkerParts.start(2, make, true, "Water meshes")]
 
 
@@ -77,7 +91,9 @@ static func build(water: WaterTerrain, quality: Dictionary = {}) -> Node3D:
 	var flow: bool = quality.get("river_flow", true)
 	var taken := _take_prepared()
 	var ready: Array = taken[1] if not taken.is_empty() and taken[0] == water else []
-	var reaches: Array = reach_arrays(water, settings, look) if ready.is_empty() else ready[0]
+	var reaches: Array = (
+		_reaches_of(water, settings, look, SceneGround.water()) if ready.is_empty() else ready[0]
+	)
 	if not reaches.is_empty():
 		root.add_child(_instance("Reaches", reaches, water, settings, look, false, flow))
 	var lakes: Array = lake_arrays(water, settings, look) if ready.is_empty() else ready[1]
@@ -86,11 +102,35 @@ static func build(water: WaterTerrain, quality: Dictionary = {}) -> Node3D:
 	return root
 
 
+## The reaches' arrays of ULTRA (`scene`) or of HIGH (null).
+static func _reaches_of(
+	water: WaterTerrain, settings: WaterBankSettings, look: WaterLookSettings, scene: SceneWater
+) -> Array:
+	if scene != null:
+		return scene_reach_arrays(water, settings, look, scene)
+	return reach_arrays(water, settings, look)
+
+
+## The materials of ULTRA's rivers and lakes under `parent`; empty on HIGH.
+static func _scene_materials(parent: Node3D) -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	if SceneGround.water() == null:
+		return out
+	for child: String in ["/Reaches", "/Lakes"]:
+		var node := parent.get_node_or_null(NodePath(NODE + child)) as MeshInstance3D
+		if node != null:
+			out.append(node.mesh.surface_get_material(0) as ShaderMaterial)
+	return out
+
+
 ## Hands the water field (WaterField.shared, joined here) to the lake material under `parent`'s
 ## WaterSurfaces node: MapView calls it once the build is done (TASK-303: the field is stamped on a
 ## worker meanwhile). The lake mesh is clipped to the smooth outline of the field (the mesh is grown
 ## past the shore so that the terrain cuts it; the outline is the shore).
 static func bind_field_of(parent: Node3D, water: WaterTerrain) -> void:
+	if water != null and SceneGround.water() != null:
+		_bind_scene_field(_scene_materials(parent), water)
+		return
 	var lakes := parent.get_node_or_null(NodePath(NODE + "/Lakes")) as MeshInstance3D
 	if lakes == null or water == null:
 		return
@@ -120,6 +160,23 @@ static func bind_field_of(parent: Node3D, water: WaterTerrain) -> void:
 			field.level_size.y * WaterField.LEVEL_TEXEL_M / mpu
 		)
 	)
+
+
+## bind_field_of for the rivers and lakes of ULTRA: both take both distances, so that they agree
+## where they meet.
+static func _bind_scene_field(materials: Array[ShaderMaterial], water: WaterTerrain) -> void:
+	if materials.is_empty():
+		return
+	var field := WaterField.shared(water)
+	var mpu := water.metres_per_unit
+	var size := Vector2(field.size) * field.texel_m / mpu
+	var from := field.rect_m.position / mpu
+	for target in materials:
+		target.set_shader_parameter(&"outline_field", WaterField.shared_textures()[1])
+		target.set_shader_parameter(&"river_field", WaterField.shared_textures()[0])
+		target.set_shader_parameter(&"outline_rect", Vector4(from.x, from.y, size.x, size.y))
+		target.set_shader_parameter(&"outline_range", WaterField.RANGE_M)
+		target.set_shader_parameter(&"outline_on", true)
 
 
 ## bind_forest for the WaterSurfaces node under `parent` and the stand mask of `fill` (the tree line
@@ -276,6 +333,212 @@ static func reach_arrays(
 	if vertices.is_empty():
 		return []
 	return _arrays(vertices, normals, indices, uvs, tangents, custom, flows)
+
+
+## The reaches of ULTRA (TASK-331), streams too narrow for a surface on HIGH among them: arrays
+## as reach_arrays with TANGENT = the direction downstream, UV2 = (ripple speed, the lake's share
+## of the ripples) and COLOR.r = the share of a pond's colour. A reach runs on under the lake it
+## meets and fades out inside a wider river it joins; sources and dead ends run out to a point.
+## Where a river area of the data is wider than the reach the strip covers it (COLOR.g = 1): the
+## shader takes the shore from the water field there.
+static func scene_reach_arrays(
+	water: WaterTerrain, settings: WaterBankSettings, look: WaterLookSettings, scene: SceneWater
+) -> Array:
+	var net := water.network
+	var mpu := water.metres_per_unit
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var tangents := PackedFloat32Array()
+	var custom := PackedFloat32Array()
+	var flows := PackedVector2Array()
+	var colours := PackedColorArray()
+	var indices := PackedInt32Array()
+	var before := _flow_starts(net)
+	for r in net.reaches.size():
+		var plan := reach_plan(
+			net.reaches[r],
+			settings,
+			tapers_start(net, r, water.area),
+			ends_dead(net, r, water.area)
+		)
+		var from := _scene_end(net, look, scene, r, true)
+		var to := _scene_end(net, look, scene, r, false)
+		if from["lake"]:
+			_run_on(plan, true, scene.river_overlap_m)
+		if to["lake"]:
+			_run_on(plan, false, scene.river_overlap_m)
+		var pts: PackedVector2Array = plan["points"]
+		var widths: PackedFloat32Array = plan["width"]
+		var levels: PackedFloat32Array = plan["surface"]
+		var along: PackedFloat32Array = plan["along"]
+		var currents: PackedFloat32Array = plan["current"]
+		var total := along[along.size() - 1]
+		var source := not starts_at_junction(net, r)
+		var dead_end := ends_dead(net, r, water.area)
+		var base := vertices.size()
+		var areas := _area_sides(net, pts, widths)
+		for i in pts.size():
+			var hw := widths[i] * 0.5
+			var normal := WaterGeom.vertex_normal(pts, i)
+			var down := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+			var y := water.to_world_y(levels[i])
+			var fade := _join_fade(from, along[i]) * _join_fade(to, total - along[i])
+			if source:
+				fade *= clampf(along[i] / scene.river_tip_m, 0.0, 1.0)
+			if dead_end:
+				fade *= clampf((total - along[i]) / scene.river_tip_m, 0.0, 1.0)
+			var near_from := _lake_share(from, along[i], scene)
+			var near_to := _lake_share(to, total - along[i], scene)
+			var pond := maxf(near_from * float(from["pond"]), near_to * float(to["pond"]))
+			for side in 2:
+				var sign := 1.0 if side == 0 else -1.0
+				var beside := areas[2 * i + side]
+				var reach_m := hw + settings.mesh_margin_m + settings.mesh_margin_share * hw
+				reach_m = maxf(reach_m, hw + beside)
+				var p := (pts[i] + normal * sign * reach_m) / mpu
+				vertices.append(Vector3(p.x, y, p.y))
+				normals.append(Vector3.UP)
+				uvs.append(Vector2(before[r] + along[i], sign * reach_m / hw))
+				tangents.append_array([down.x, 0.0, down.y, 1.0])
+				custom.append_array([normal.x * sign, normal.y * sign, hw, fade])
+				flows.append(Vector2(look.ripple_speed(currents[i]), maxf(near_from, near_to)))
+				colours.append(Color(pond, 1.0 if beside > 0.0 else 0.0, 0.0))
+		for i in pts.size() - 1:
+			var a := base + 2 * i
+			indices.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	if vertices.is_empty():
+		return []
+	var arrays := _arrays(vertices, normals, indices, uvs, tangents, custom, flows)
+	arrays[Mesh.ARRAY_COLOR] = colours
+	return arrays
+
+
+## Metres of flow before each reach's start: a reach that goes on where another one ends carries the
+## ripples of that one on without a jump.
+static func _flow_starts(net: WaterNetwork) -> PackedFloat32Array:
+	var from := PackedInt32Array()
+	from.resize(net.reaches.size())
+	from.fill(-1)
+	for j in net.junctions:
+		if j.kind != WaterNetwork.JunctionKind.CONFLUENCE or j.at_start or j.other < 0:
+			continue
+		if j.position.distance_to(net.reaches[j.other].points[0]) <= JOIN_M and from[j.other] < 0:
+			from[j.other] = j.reach
+	var out := PackedFloat32Array()
+	for r in net.reaches.size():
+		var sum := 0.0
+		var up := from[r]
+		var steps := 0
+		while up >= 0 and steps < net.reaches.size():
+			sum += net.reaches[up].length()
+			up = from[up]
+			steps += 1
+		out.append(sum)
+	return out
+
+
+## How far (metres) the river areas of the data reach past the edges of a strip, two entries a point
+## (left, right as the vertices), 0 where the strip is the whole river. A point takes the largest of
+## its neighbours too, so that the strip covers the area between two points.
+static func _area_sides(
+	net: WaterNetwork, pts: PackedVector2Array, widths: PackedFloat32Array
+) -> PackedFloat32Array:
+	var beside := PackedFloat32Array()
+	for i in pts.size():
+		var normal := WaterGeom.vertex_normal(pts, i)
+		for side in 2:
+			var out := normal * (1.0 if side == 0 else -1.0)
+			beside.append(area_beyond(net, pts[i] + out * widths[i] * 0.5, out))
+	var result := PackedFloat32Array()
+	for k in beside.size():
+		var most := beside[k]
+		for step: int in [-4, -2, 2, 4]:
+			if k + step >= 0 and k + step < beside.size():
+				most = maxf(most, beside[k + step])
+		result.append(most + AREA_SPARE_M if most > 0.0 else 0.0)
+	return result
+
+
+## How far (metres) the river area at `edge`, a point on a strip's edge, reaches on along `out`.
+static func area_beyond(net: WaterNetwork, edge: Vector2, out: Vector2) -> float:
+	var at := AREA_STEP_M
+	while at < AREA_MOST_M and net.body_at(edge + out * at, false) >= 0:
+		at += AREA_STEP_M
+	return at - AREA_STEP_M
+
+
+## What the start (`at_start`) or the end of reach `r` meets: {"lake": it is a still body's, "gap":
+## metres to where the lake's own water begins (the tip of its bay), "pond": 1 for a pond, "join":
+## metres over which it fades out inside another river, 0 without one}.
+static func _scene_end(
+	net: WaterNetwork, look: WaterLookSettings, scene: SceneWater, r: int, at_start: bool
+) -> Dictionary:
+	var out := {"lake": false, "gap": 0.0, "pond": 0.0, "join": 0.0}
+	for j in net.junctions:
+		if j.reach != r or j.at_start != at_start:
+			continue
+		if j.kind == WaterNetwork.JunctionKind.CONFLUENCE:
+			var near := net.nearest_reach(j.position, JOIN_M, r)
+			if near.is_empty():
+				continue
+			var other := net.reaches[int(near["reach"])]
+			var at: Vector2 = near["point"]
+			# A river that goes on in the next reach is one river: no fade at the joint.
+			var ends := minf(
+				at.distance_to(other.points[0]),
+				at.distance_to(other.points[other.points.size() - 1])
+			)
+			if ends > float(near["width"]) * 0.5:
+				out["join"] = scene.river_join_share * float(near["width"]) * 0.5
+		elif j.other >= 0 and j.other < net.bodies.size():
+			var body := net.bodies[j.other]
+			if body.kind == WaterGeometry.PolygonKind.STILL:
+				out["lake"] = true
+				out["pond"] = 1.0 if look.is_pond(absf(_area(body.rings[0]))) else 0.0
+	if out["lake"]:
+		for mouth in net.mouths:
+			if mouth.reach == r and mouth.at_start == at_start:
+				out["gap"] = mouth.length_m
+	return out
+
+
+static func _join_fade(end: Dictionary, away: float) -> float:
+	var over: float = end["join"]
+	return 1.0 if over <= 0.0 else smoothstep(0.0, over, away)
+
+
+## The lake's share of the ripples and of the pond's colour `away` metres from the end `end` of the
+## mesh: whole from the tip of the lake's bay on, none river_mouth_m before it.
+static func _lake_share(end: Dictionary, away: float, scene: SceneWater) -> float:
+	if not end["lake"]:
+		return 0.0
+	return (
+		1.0 - smoothstep(0.0, scene.river_mouth_m, away - scene.river_overlap_m - float(end["gap"]))
+	)
+
+
+## Lets the plan of a reach run on straight for `over` metres past its start or its end.
+static func _run_on(plan: Dictionary, at_start: bool, over: float) -> void:
+	var pts: PackedVector2Array = plan["points"]
+	var at := 0 if at_start else pts.size() - 1
+	var inner := pts[1] if at_start else pts[pts.size() - 2]
+	var point := pts[at] + (pts[at] - inner).normalized() * over
+	var to := 0 if at_start else pts.size()
+	pts.insert(to, point)
+	plan["points"] = pts
+	for key: String in ["width", "surface", "current"]:
+		var values: PackedFloat32Array = plan[key]
+		values.insert(to, values[at])
+		plan[key] = values
+	var along: PackedFloat32Array = plan["along"]
+	if at_start:
+		for i in along.size():
+			along[i] += over
+		along.insert(0, 0.0)
+	else:
+		along.append(along[along.size() - 1] + over)
+	plan["along"] = along
 
 
 ## Mesh arrays of all lakes and ponds (one flat polygon each at its level, grown past the shore),
@@ -510,8 +773,8 @@ static func material(
 	if look == null:
 		look = WaterLookSettings.shipped()
 	var scene := SceneGround.water()
-	if lake and scene != null:
-		return _scene_lake_material(water, scene, look)
+	if scene != null:
+		return _scene_material(water, scene, look, settings, lake, flow)
 	var result := ShaderMaterial.new()
 	result.shader = SHADER
 	result.render_priority = RENDER_PRIORITY
@@ -540,8 +803,6 @@ static func material(
 	if not sky.is_empty():
 		result.set_shader_parameter(&"sky_color", sky["color"])
 		result.set_shader_parameter(&"sky_strength", sky["strength"])
-	if scene != null:
-		result.set_shader_parameter(&"sky_strength", scene.river_sky_strength)
 	result.set_shader_parameter(&"detail_share", settings.detail_share)
 	result.set_shader_parameter(&"flow_scale", 1.0 if flow else 0.0)
 	result.set_shader_parameter(
@@ -550,13 +811,19 @@ static func material(
 	return result
 
 
-## The lakes' material on ULTRA (TASK-317e): the colours of `scene` and the clouds of the mood.
-static func _scene_lake_material(
-	water: WaterTerrain, scene: SceneWater, look: WaterLookSettings
+## The material of the lakes (TASK-317e) or of the rivers (TASK-331) on ULTRA: the same colours of
+## `scene` and clouds of the mood; the rivers' has the numbers of the flow besides.
+static func _scene_material(
+	water: WaterTerrain,
+	scene: SceneWater,
+	look: WaterLookSettings,
+	settings: WaterBankSettings,
+	lake: bool,
+	flow: bool
 ) -> ShaderMaterial:
 	var result := ShaderMaterial.new()
-	result.shader = load(LAKE_SCENE_SHADER)
-	result.render_priority = RENDER_PRIORITY
+	result.shader = load(LAKE_SCENE_SHADER if lake else RIVER_SCENE_SHADER)
+	result.render_priority = SCENE_LAKE_PRIORITY if lake else RENDER_PRIORITY
 	var mood := MoodAir.current()
 	var values := MoodAir.cloud_values(mood) if mood != null else {}
 	(
@@ -569,6 +836,8 @@ static func _scene_lake_material(
 				"shallow_color": scene.shallow_color,
 				"pond_color": scene.pond_color,
 				"clear_m": scene.clear_m,
+				"river_clear_m": scene.river_clear_m,
+				"river_tree_share": scene.river_tree_share,
 				"mirror_base": scene.mirror_base,
 				"mirror_power": scene.mirror_power,
 				"sky_contrast": scene.sky_contrast,
@@ -587,6 +856,24 @@ static func _scene_lake_material(
 			}
 		)
 	)
+	if not lake:
+		(
+			values
+			. merge(
+				{
+					"y_per_m": water.vertical.x,
+					"ground_tol": Vector2(settings.ground_tol_m, settings.ground_tol_per_px_m),
+					"river_ripple": Vector2(scene.river_ripple_calm, scene.river_ripple_fast),
+					"river_fast": scene.river_fast_mps,
+					"calm_width_m": scene.river_calm_width_m,
+					"calm_share": scene.river_calm_share,
+					"flow_scale": 1.0 if flow else 0.0,
+					"river_tree_back_m": scene.river_tree_back_m,
+					"lake_over_m": scene.river_lake_fade_m,
+					"river_open_m": scene.river_open_m,
+				}
+			)
+		)
 	for key: String in values:
 		result.set_shader_parameter(key, values[key])
 	return result
@@ -597,36 +884,49 @@ static func shore_values(scene: SceneWater) -> Vector4:
 	return Vector4(scene.round_m, scene.swing_m, scene.wet_m.x, scene.wet_m.y)
 
 
-## Hands the parks of `green` (null: none) to the lakes of ULTRA, which mirror their trees; nothing
+## The sky that far painted water mirrors on ULTRA, which has no clouds of its own: the mean of the
+## dark cloud masses and the bright gaps of `mood` that scene_water.gdshaderinc mirrors.
+static func mean_sky(mood: BattleMood, scene: SceneWater) -> Color:
+	if mood == null:
+		return Color(0.4, 0.45, 0.45)
+	var bright := mood.sky_mid.srgb_to_linear().lerp(
+		mood.cloud_light.srgb_to_linear(), scene.paint_sky_light
+	)
+	var dark := mood.cloud_dark.srgb_to_linear() * scene.paint_sky_dark
+	var sky := bright.lerp(dark, 0.5 * scene.sky_contrast) * mood.sky_energy
+	return Color(sky.r, sky.g, sky.b).linear_to_srgb()
+
+
+## Hands the parks of `green` (null: none) to the water of ULTRA, which mirrors their trees; nothing
 ## on HIGH.
 static func bind_parks_of(parent: Node3D, green: TownGreenMap) -> void:
-	var lakes := parent.get_node_or_null(NodePath(NODE + "/Lakes")) as MeshInstance3D
-	if lakes == null or green == null or SceneGround.water() == null:
+	if green == null:
 		return
-	var target := lakes.mesh.surface_get_material(0) as ShaderMaterial
-	target.set_shader_parameter(&"town_places", green.textures()[&"town_places"])
-	target.set_shader_parameter(&"town_origin", green.origin)
-	target.set_shader_parameter(&"town_per_unit", green.per_unit)
-	target.set_shader_parameter(&"town_park", TownGreenMap.PLACE.PARK)
-	target.set_shader_parameter(&"parks_on", true)
+	for target in _scene_materials(parent):
+		target.set_shader_parameter(&"town_places", green.textures()[&"town_places"])
+		target.set_shader_parameter(&"town_origin", green.origin)
+		target.set_shader_parameter(&"town_per_unit", green.per_unit)
+		target.set_shader_parameter(&"town_park", TownGreenMap.PLACE.PARK)
+		target.set_shader_parameter(&"parks_on", true)
 
 
-## Hands the lake shores to the lakes of ULTRA (the floor of the reed belts); nothing on HIGH.
+## Hands the shores to the water of ULTRA (the floor of the reed belts); nothing on HIGH.
 static func bind_shore_of(parent: Node3D, shore: ShoreField) -> void:
-	var lakes := parent.get_node_or_null(NodePath(NODE + "/Lakes")) as MeshInstance3D
-	if lakes == null or shore == null or shore.stamped == 0 or SceneGround.water() == null:
+	var materials := _scene_materials(parent)
+	if materials.is_empty() or shore == null or shore.stamped == 0:
 		return
 	var mpu := MapScale.metres_per_unit
-	var target := lakes.mesh.surface_get_material(0) as ShaderMaterial
-	target.set_shader_parameter(&"shore_map", ImageTexture.create_from_image(shore.image()))
-	target.set_shader_parameter(
-		&"shore_rect",
-		Vector4(
-			shore.rect_m.position.x / mpu,
-			shore.rect_m.position.y / mpu,
-			shore.rect_m.end.x / mpu,
-			shore.rect_m.end.y / mpu
-		)
-	)
-	target.set_shader_parameter(&"shore_texel", shore.texel_m / mpu)
-	target.set_shader_parameter(&"scene_reeds_on", true)
+	var map := shore.texture()
+	var from := shore.rect_m.position / mpu
+	var to := shore.rect_m.end / mpu
+	for target in materials:
+		target.set_shader_parameter(&"shore_map", map)
+		target.set_shader_parameter(&"shore_rect", Vector4(from.x, from.y, to.x, to.y))
+		target.set_shader_parameter(&"shore_texel", shore.texel_m / mpu)
+		target.set_shader_parameter(&"scene_reed_belt", river_reeds(SceneGround.water()))
+		target.set_shader_parameter(&"scene_reeds_on", true)
+
+
+## The uniform scene_reed_belt of scene_reeds.gdshaderinc: water and reed cards take the same.
+static func river_reeds(scene: SceneWater) -> Vector3:
+	return Vector3(scene.river_reed_share, scene.river_reed_m.x, scene.river_reed_m.y)

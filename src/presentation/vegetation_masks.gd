@@ -910,7 +910,7 @@ func bind(material: ShaderMaterial) -> void:
 	if shore != null and shore.stamped > 0:
 		var mpu := MapScale.metres_per_unit
 		if _shore_texture == null:
-			_shore_texture = ImageTexture.create_from_image(shore.image())
+			_shore_texture = shore.texture()
 		material.set_shader_parameter(&"shore_map", _shore_texture)
 		material.set_shader_parameter(
 			&"shore_rect",

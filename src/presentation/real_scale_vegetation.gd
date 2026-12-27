@@ -245,11 +245,22 @@ func prepare(
 		false
 	)
 	var clip := shore_clip_m
+	var scene := SceneGround.water()
+	var roads := grid.roads() if scene != null else null
+	var rails := grid.rails() if scene != null else null
 	_shore = WorkerJob.start(
 		func() -> ShoreField:
-			return (
-				ShoreField.build(water, cover, ShoreField.TEXEL_M, clip) if water != null else null
-			),
+			if water == null:
+				return null
+			if scene == null:
+				return ShoreField.build(water, cover, ShoreField.TEXEL_M, clip)
+			# ULTRA: the rivers have shores too (TASK-331).
+			var field := ShoreField.build(water, cover, ShoreField.TEXEL_M, clip, true)
+			var ways := ShoreKeepOff.shared(roads, rails, network)
+			var mpu := water.metres_per_unit
+			var margin := scene.river_clear_of_ways_m
+			field.add_rivers(network, ways, margin, cover, mpu, scene.river_built_up_places)
+			return field,
 		true,
 		"Lake shores",
 		true
