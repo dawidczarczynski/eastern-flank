@@ -14,7 +14,7 @@ The ULTRA water of lakes and rivers looks the same and costs less at the lake vi
 
 ## Context
 
-TASK-317g: water and reeds cost 0.6 ms in `scene_lake_200` on ULTRA; on HIGH they would cost 0.5 ms at `scene_lake_main` and `_200` and 0.2 ms at `_700`, too much together with mood and ground. The cost to cut is in the mirror and shore lookups. Needed before HIGH can take the water (TASK-335).
+TASK-317g: water and reeds cost 0.6 ms in `scene_lake_200` on ULTRA; on HIGH they would cost 0.5 ms at `scene_lake_main` and `_200` and 0.2 ms at `_700`, too much together with mood and ground. The cost to cut is in the mirror and shore lookups. Since ADR 0056 ULTRA's look becomes HIGH; the lake views stand at 19 to 20.5 ms (target 16.6, minimum 22.2).
 
 ## Decisions so far
 
@@ -35,7 +35,7 @@ none
 
 ## Out of scope
 
-- Water on HIGH (TASK-335), mirroring houses, bridges or jetties.
+- Mirroring houses, bridges or jetties.
 
 ## Implementation notes
 

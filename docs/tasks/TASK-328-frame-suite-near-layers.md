@@ -10,7 +10,9 @@
 
 ## Goal
 
-The frame gate covers the near terrain and the full-detail buildings that play switches on, HIGH holds 60 FPS with them, and HIGH `stress` is at 15.8 ms or less, including its first frame. This comes before anything from ULTRA goes to HIGH (TASK-332, 333, 335).
+The frame gate covers the near terrain and the full-detail buildings that play switches on, HIGH holds 60 FPS with them, and HIGH `stress` is at 15.8 ms or less, including its first frame.
+
+**Changed 2026-12-28 (ADR 0056):** ULTRA's look becomes HIGH (TASK-344), so the work that counts is on ULTRA's picture: `stress` there (19.8 ms in storm, 21.5 ms in rain, first frame about 100 ms) and the near layers. The 15.8 ms target was set to make room for TASK-332, 333 and 335, which are withdrawn; /refine-task sets a new one within ADR 0056's limits.
 
 ## Context
 
@@ -42,7 +44,7 @@ none
 
 ## Out of scope
 
-- ULTRA (its limits hold with the near layers on, see TASK-317d).
+- The forest (TASK-342), water (TASK-334) and the PERFORMANCE level (TASK-343).
 
 ## Implementation notes
 

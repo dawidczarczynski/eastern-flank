@@ -1,6 +1,6 @@
 # ADR 0049: ULTRA quality level and battle moods
 
-- **Status**: accepted (2026-12-25; the level, its frame limit and the model scene decided by the human in the interview of TASK-317b)
+- **Status**: accepted (2026-12-25; the level, its frame limit and the model scene decided by the human in the interview of TASK-317b); decisions 1 and 2 (separate level, 30 FPS floor) are superseded by ADR 0056 once TASK-344 is done
 - **Date**: 2026-12-25
 - **Task**: TASK-317b (level, light and air); TASK-317c to 317g add ground, buildings, water, life and units. Extends ADR 0030 and ADR 0036.
 

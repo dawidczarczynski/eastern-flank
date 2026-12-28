@@ -14,7 +14,7 @@ The standing crowns of the ULTRA far forest look the same and cost less in the w
 
 ## Context
 
-TASK-317g: the crowns (`canopy.gdshader`, met by the view ray) cost +0.8 ms in `overview` and +0.6 ms in `start` against the parent commit. They stay ULTRA.
+TASK-317g: the crowns (`canopy.gdshader`, met by the view ray) cost +0.8 ms in `overview` and +0.6 ms in `start` against the parent commit. Since ADR 0056 ULTRA's look becomes HIGH, crowns included. The view from inside a forest is TASK-342.
 
 ## Decisions so far
 
@@ -35,7 +35,7 @@ none
 
 ## Out of scope
 
-- Far forest on HIGH, near tree models (TASK-340).
+- The view from inside a forest (TASK-342), near tree models (TASK-340).
 
 ## Implementation notes
 

@@ -1,6 +1,6 @@
 # TASK-335: HIGH takes the lake and river water
 
-- **Status**: idea
+- **Status**: merged – withdrawn 2026-12-28: ULTRA's look becomes HIGH as a whole (ADR 0056, TASK-344)
 - **Layers**: presentation + data
 - **Depends on**: TASK-334, TASK-328
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality", "Terrain rendering"
@@ -39,4 +39,4 @@ To be checked in /refine-task: docs/MANUAL.md section 10, if High and Ultra are 
 
 ## Implementation notes
 
-_Idea only._
+Withdrawn 2026-12-28 before any work, see ADR 0056.
