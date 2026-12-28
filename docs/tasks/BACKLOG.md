@@ -43,6 +43,24 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |
 | [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 💡 idea | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 💡 idea | – |
+| [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🟢 ready | – |
+| [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🟢 ready | – |
+| [TASK-346c](TASK-346c-hud-v4-menus.md) | HUD v4 (3/8): main menu, units, settings and loading screen | 🔴 blocked | TASK-346a, TASK-346b |
+| [TASK-346i](TASK-346i-moving-map-main-menu.md) | HUD v4: the moving map behind the main menu | 🔴 blocked | TASK-346c |
+| [TASK-346d](TASK-346d-hud-v4-battle-frame.md) | HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn | 🔴 blocked | TASK-346a, TASK-346b, TASK-210 |
+| [TASK-346e](TASK-346e-hud-v4-battle-orders.md) | HUD v4 (5/8): move and fire orders drawn on the map | 🔴 blocked | TASK-346d, TASK-211 |
+| [TASK-346f](TASK-346f-hud-v4-battle-start-end.md) | HUD v4 (6/8): deployment, pause and battle result | 🔴 blocked | TASK-346d, TASK-291 |
+| [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔴 blocked | TASK-346a, TASK-346b |
+| [TASK-346h](TASK-346h-hud-v4-operational-screens.md) | HUD v4 (8/8): strikes, politics, battle begins, journal, goals and the end of the campaign | 🔴 blocked | TASK-346g, TASK-346c, TASK-346e |
+| [TASK-345a](TASK-345a-brigade-builder-rules-templates.md) | Brigade builder (1/6): slots, points and brigade rules | 🟢 ready | TASK-281, TASK-285 (soft: TASK-295, TASK-296) |
+| [TASK-345b](TASK-345b-brigade-templates-ready-made-balance.md) | Brigade builder (2/6): saved templates, ready-made brigades and balance | 🔴 blocked | **TASK-345a** (soft: TASK-292, TASK-295) |
+| [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🔴 blocked | TASK-345a, TASK-345b, TASK-346a, TASK-346b |
+| [TASK-345d](TASK-345d-skirmish-mode.md) | Brigade builder (4/6): Skirmish mode – one own brigade in a single battle | 💡 idea | **TASK-345b**, **TASK-345c**, TASK-346c, TASK-346f (soft: TASK-159, TASK-290, TASK-292, TASK-295, TASK-296) |
+| [TASK-345e](TASK-345e-campaign-own-brigades.md) | Brigade builder (5/6): Campaign starts with the player's own brigades | 💡 idea | **TASK-345b**, **TASK-345c**, TASK-346g |
+| [TASK-345f](TASK-345f-campaign-new-brigades.md) | Brigade builder (6/6): new brigades during the campaign | 💡 idea | **TASK-345e** (soft: TASK-105, TASK-096) |
+| [TASK-347a](TASK-347a-air-defence-unit.md) | Air defence as a unit in battle (Poprad and a Russian counterpart) | 💡 idea | TASK-208, TASK-345a (soft: TASK-347b) |
+| [TASK-347b](TASK-347b-attack-helicopter-unit.md) | Attack helicopters as a unit in battle (Apache and a Russian counterpart) | 💡 idea | TASK-208, TASK-345a (soft: TASK-347a) |
+| [TASK-347c](TASK-347c-electronic-warfare-unit.md) | Electronic warfare as a unit in battle (jammer) | 💡 idea | TASK-208, TASK-345a (soft: TASK-007) |
 | [TASK-208](TASK-208-core-cutover-positions-and-stepped-moves.md) | Continuous tactical space (4/9): core cutover – `Unit.position`, `GameState.map`, move / attack / smoke / objectives on positions, stepped moves with interruption, replay version | 🔵 done | TASK-205, TASK-206, TASK-207 |
 | [TASK-209](TASK-209-tactical-ai-positions.md) | Continuous tactical space (5/9): tactical AI picks positions from sampled candidates, speed and balance checks | 🟣 to playtest | TASK-208 |
 | [TASK-210](TASK-210-view-input-placement-selection.md) | Continuous tactical space (6/9): view – click any point, free deployment, move track preview, unit facing | 🔵 done | TASK-208 |
@@ -205,6 +223,8 @@ Visual realism (TASK-049 … TASK-066, requested 2026-10-20; the target look sin
 - ADR numbers: 0001–0010 are taken; tasks that write an ADR use the next free number at the time (030, 043 and 053 each write one).
 - Roads, rivers and fields stay in TASK-035 (now TASK-108); 055 reserves two splat channels for them.
 - 074 (rocket salvo sequence) → 075 (salvo effects): 074 is the timing, paths, HP steps and pacing with simple flashes and is shippable alone; 075 fills its `SalvoEffects` hooks with 064's `ParticleFx` pool. Neither waits for the launcher reworks: they work with today's `Mouth*` markers. 044 / 045 edit the same `_play_volley` – whichever of them lands after 074 rebases onto `SalvoTiming.salvo_duration` instead of `RocketVolley.total_duration()`.
+
+HUD v4 (TASK-346a … TASK-346i, accepted 2026-12-28, ADR 0057, `docs/design/hud_v4/`): one blue see-through look for the whole game. Order: 346a (foundation) ‖ 346b (drawings) → 346c (menus) → 346i (moving map in the main menu) ‖ 346g (operational map). The battle, 346d → 346e → 346f, waits for the continuous space (210, 211, 291). 346h comes last and removes the old look. A screen changes whole, never half. Brigade builder: 345a → 345b, and 345c after 346a and 346b.
 
 HUD v3 (TASK-076 … TASK-082, handoff from Claude Design in `docs/design/hud_v3/`: `README.md` spec, `hud-elementy.html` pixel reference, `icons.svg`): restyles the whole HUD to the military C2 look. 076 (fonts, tokens, primitives) first; 077 / 078 / 079 / 080 are independent of each other afterwards. The radial orders menu (082) needs orders that are not rules yet – 081 (game-designer decisions) comes first, so 076–080 ship without it. The design's samples that the game cannot back yet are left out: rank pips, city names, order effect tags, `1–6` key hints.
 

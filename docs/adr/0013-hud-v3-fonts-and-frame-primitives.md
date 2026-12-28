@@ -1,6 +1,6 @@
 # ADR 0013: HUD v3 – Chakra Petch + JetBrains Mono, geometry-first frame primitives
 
-- **Status**: accepted
+- **Status**: accepted; look superseded by ADR 0057 (HUD v4), screen by screen as they are rebuilt
 - **Date**: 2026-10-23
 
 ## Context

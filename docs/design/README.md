@@ -4,6 +4,7 @@ Source: "Ekran Gry" mock-up made in Claude Design (three.js + HTML HUD), extract
 
 | Folder / file | Status | Contents |
 |---|---|---|
+| `hud_v4/` | **accepted, TASK-346a to 346h** (whole game) | HUD v4 (ADR 0057): blue see-through style for battle, operational map and menus; new HUD work follows it, screens not rebuilt yet keep `hud_v3/` and `operational_map/` |
 | `hud_v3/` | **current** (battle HUD) | HUD v3 tactical C2 look – spec, tokens, `hud-elementy.html`; supersedes the v1 HUD palette and fonts below |
 | `operational_map/` | **current** (staff map) | Style spec and mock-ups of the operational map |
 | `units/` | **current** (unit catalog) | Unit catalog: classes, mechanisms, per-unit data and reference images (`tools/unit_catalog.sh`) |

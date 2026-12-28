@@ -171,7 +171,7 @@ IFV facts (to confirm in the catalog, TASK-284 … 286): Rosomak 8×8 ≈ 22 t (
 | 2S19 battery (`2s19_msta_s`) | 6 guns | 6 | 3 | 3, 3 | Russian SP battery 6 guns |
 
 - **Platoons**: `p = ceil(slots / platoon size)` platoons per company part, units spread evenly in order, earlier platoons one larger (a pair is one slot) **[ASSUMPTION – even spread instead of the real 4-4-4-2; equal platoons keep command points fair]**. Platoon id = `<company key>/p<n>`, company key = `BattleSetup.Company.ref` (`pl_mech_battalion/1`), in scenario battles `s<player>c<index>`.
-- **Cap rule** (per side): `k = min(1, unit_cap / Σ real totals of the side's companies)`; units per company part `n = max(1, round_half_up(real × k))` (squads and IFVs: one n for the pairs); command IFV only at k = 1. If the total still exceeds the cap, lower k by 0.01 and recompute until it fits (deterministic; stops when every part is at 1). `unit_cap` is setup data (`BattleSetup.unit_cap`): **60** for operation / contact battles, **32** for scenario battles (default battle, Suwałki). **Per-battle variant** (kept until TASK-295 decides): one `k = min(1, unit_cap / max(Σ real of side 0, Σ real of side 1))` for both sides, the same rounding and the same −0.01 loop on the larger side; the variant is a data switch (proposed `k_mode` `per_side` / `per_battle`, default `per_side`; TASK-281).
+- **Cap rule** (per side): `k = min(1, unit_cap / Σ real totals of the side's companies)`; units per company part `n = max(1, round_half_up(real × k))` (squads and IFVs: one n for the pairs); command IFV only at k = 1. If the total still exceeds the cap, lower k by 0.01 and recompute until it fits (deterministic; stops when every part is at 1). `unit_cap` is setup data (`BattleSetup.unit_cap`): **60** for operation / contact battles, **32** for scenario battles (default battle, Suwałki). **Per-battle variant** (kept until TASK-295 decides): one `k = min(1, unit_cap / max(Σ real of side 0, Σ real of side 1))` for both sides, the same rounding and the same −0.01 loop on the larger side; the variant is a data switch (proposed `k_mode` `per_side` / `per_battle`, default `per_side`; TASK-281). Planned exception: player-built brigades are never scaled ("Brigades", TASK-345a).
 - **Company below full strength**: `n_s = max(1, round_half_up(n × strength / max_hp))`, every unit at full HP.
 
 Worked results (per-side k):
@@ -653,7 +653,7 @@ Decided by the human 2026-11-01: **both sides are playable** and they are **bloc
 
 ### Formations
 
-- A **formation** is the operational counter: a **battalion-sized** group of companies **[ASSUMPTION]**; the brigade is only a label (`parent`, e.g. "15th Mechanised Brigade") until a rule needs it (command, supply).
+- A **formation** is the operational counter: a **battalion-sized** group of companies **[ASSUMPTION]**; the brigade is only a label (`parent`, e.g. "15th Mechanised Brigade") until a rule needs it (command, supply). Planned change (the counter becomes a player-built brigade): "Brigades" below.
 - A formation **type** is data (`data/formations/<id>.tres`): faction, echelon, class (mechanised / armoured – read by TASK-093's map symbols; `artillery` stays a legal value but no shipped type uses it since TASK-170a), operational move points and an ordered list of companies (unit types from the faction roster). **One formation = one battle force** (TASK-170, decided 2026-11-17): the company list is a fixed **combined-arms template** of **7 companies** – tanks, infantry (which already carries the anti-tank weapons) and one organic rocket-artillery company that is deployed on the tactical map like any other company; there is no separate artillery formation and no separate template layer. An operation (`data/operations/<id>.tres`) places named formations of these types on its map.
 - Each company has a **strength** (its battle HP, 1 … the unit's `max_hp`) and a ref `<formation id>/<n>` (n from 1), the `BattleSetup.Company.ref` it fights under. Formations start at full strength. A formation's strength = the sum of its companies.
 - **In battle a company expands** into its vehicles and squads by its TO&E (with the vehicle-level flag on; TASK-281): platoons `<ref>/p<n>`, unit counts scaled by the side's cap factor `k` and by strength / `max_hp`; after the battle the strength comes back by the losses-back formula ("Units" → "Vehicle-level battle units"). The operational layer still only sees company strengths.
@@ -675,6 +675,44 @@ Decided by the human 2026-11-01: **both sides are playable** and they are **bloc
   - **Off-map support that may arrive** (TASK-121, only through "Outside support"): NATO allies – 1 armoured + 1 mechanised battalion (130) at the west edge of Poland; North Korea – 2 infantry (motor rifle) battalions (120) at the east edge of Belarus (the artillery battalion was replaced by a second infantry one when the artillery type was removed, TASK-170a **[ASSUMPTION]**).
   - The order of battle and the positions are the same whichever side the human plays ("Sides").
   - Every formation starts in a country open to its side (Polish ones in Poland, Russian ones in the Kaliningrad oblast or Belarus), ≥ 3 hexes from every enemy formation. The theatre is deliberately not filled: with ~18–24 formations on 4 352 hexes there are open flanks – the operational freedom the human asked for.
+
+### Brigades (brigade builder, planned – TASK-345a to 345f)
+
+**Planned, not implemented**; decided with the human 2026-12-28 (design: `docs/design/hud_v4/brigade-builder.html`). Until TASK-345e the operation keeps the battalion formations of "Formations" above, with their cap scaling.
+
+- **One counter = one brigade.** The player builds it, names it and saves it as a template; the whole brigade fights in one battle; the same template serves **Skirmish** (single battle) and **Campaign** (the operation). Factions with brigades: Poland and Russia.
+- **Slots**: a brigade has a row of slots per category: **front line 12**, **artillery 6**, later **support 6** (air defence, helicopters, electronic warfare; TASK-347a to 347c). One slot holds one **detachment**, a platoon of one unit type. A detachment fits only its own row; the place inside the row has no effect; slots may stay empty.
+- **Limits**: the slots, the point budget (**350** by default **[ASSUMPTION]**) and **60 units** (vehicles + squads). No limit per type and no compulsory type; simulation checks that one-sided brigades do not dominate (TASK-345b). A brigade is never scaled down: what is bought is what fights.
+- **Detachments and starting prices** (hand-set data, tuned by simulation in TASK-345b) **[ASSUMPTION]**; no command vehicle is added:
+
+  | Detachment | Faction | Row | Units | Points | Max strength |
+  |---|---|---|---|---|---|
+  | Rosomak | Poland | front line | 6 (3 vehicles + 3 squads) | 30 | 3 |
+  | M1A2 SEPv3 Abrams | Poland | front line | 4 | 40 | 3 |
+  | K9 Thunder | Poland | artillery | 3 | 21 | 4 |
+  | Homar-K | Poland | artillery | 3 | 18 | 3 |
+  | BTR-82A | Russia | front line | 6 (3 vehicles + 3 squads) | 30 | 3 |
+  | T-72B3 | Russia | front line | 3 | 21 | 2 |
+  | 2S19 Msta-S | Russia | artillery | 3 | 21 | 4 |
+  | 9K57 Uragan | Russia | artillery | 3 | 18 | 3 |
+
+- **Strength**: the operational map, saves and losses count detachments the way they count companies today; max strength = the unit's `max_hp` × platoon size / company size, rounded half up, at least 1. A weakened detachment fields proportionally fewer units, at least 1.
+- **Vehicle-level only**: brigade battles always expand into vehicles and squads ("Vehicle-level battle units"); the cap factor does not apply to them.
+- **Saved templates**: name, faction, slots. One that breaks the rules after an update is kept and shown with the reason, unplayable until the player fixes it; never trimmed automatically.
+- **Ready-made brigades**: 4 per faction, for the AI and as a starting point. The AI draws one of its faction worth the same points (within 30 under the budget) from the game seed.
+
+  | Id | Detachments | Points | Units |
+  |---|---|---|---|
+  | `pl_steel_wall` | 2 Rosomak, 5 Abrams, 3 K9 | 323 | 41 |
+  | `pl_town_fighters` | 5 Rosomak, 3 Abrams, 2 K9, 1 Homar-K | 330 | 51 |
+  | `pl_long_reach` | 3 Rosomak, 3 Abrams, 3 K9, 3 Homar-K | 327 | 48 |
+  | `pl_balanced` | 4 Rosomak, 4 Abrams, 2 K9, 1 Homar-K | 340 | 49 |
+  | `ru_tank_fist` | 4 BTR-82A, 5 T-72B3, 3 Msta-S, 3 Uragan | 342 | 57 |
+  | `ru_wave` | 5 BTR-82A, 5 T-72B3, 2 Msta-S, 2 Uragan | 333 | 57 |
+  | `ru_fire_storm` | 5 BTR-82A, 3 T-72B3, 3 Msta-S, 3 Uragan | 330 | 57 |
+  | `ru_balanced` | 5 BTR-82A, 4 T-72B3, 3 Msta-S, 2 Uragan | 333 | 57 |
+
+- **Later** (TASK-345e): battalion → brigade on the staff map (echelon, X symbol), the player's brigades in the operation, auto-resolve recalibrated for detachments.
 
 ### Operational turns
 
