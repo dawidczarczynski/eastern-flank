@@ -13,7 +13,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | ID | Title | Status | Depends on |
 |---|---|---|---|
 | [TASK-311](TASK-311-far-edge-haze.md) | Map edge: the far distance past the map edge blurs / fades out, so no cut-off is visible | 💡 idea | TASK-226b, TASK-227 |
-| [TASK-270](TASK-270-town-road-ribbon-cuts.md) | Town road cuts – no ribbons for service roads in built-up areas, bridges only from data | 💡 idea | – (soft: TASK-198) |
+| [TASK-270](TASK-270-town-road-ribbon-cuts.md) | Town road cuts – no ribbons for service roads in built-up areas, bridges only from data | 💡 idea | – (soft: TASK-274a) |
 | [TASK-252](TASK-252-tall-meadow-grass-near-look.md) | Tall meadow grass up close (reference shot 2026-12-05): knee-high mixed green / dry blades, seed heads, light through blades | 💡 idea | TASK-217b (soft: TASK-249) |
 | [TASK-237](TASK-237-terrain-destruction-design.md) | Terrain destruction design study (game-designer): damage kinds, causes, rules vs look-only, granularity, follow-up tasks | 💡 idea | – |
 | [TASK-310](TASK-310-railway-stations-by-size.md) | Real-scale look: railways – stations sized by their real importance: platform canopies, longer platforms, station buildings | 💡 idea | TASK-219c |

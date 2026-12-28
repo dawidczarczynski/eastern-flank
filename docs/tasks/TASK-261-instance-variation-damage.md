@@ -14,7 +14,7 @@ Ten tanks on the field do not look like copies: stowage, tarps and camouflage ne
 
 ## Context
 
-Presentation must stay deterministic and read-only (CLAUDE.md rules 3 and 4): the seed comes from the unit id, damage from events / state. TASK-254 made each vehicle its own unit.
+Presentation must stay deterministic and read-only (CLAUDE.md rules 3 and 4): the seed comes from the unit id, damage from events / state. TASK-254 made each vehicle its own unit. Mud on the lower hull exists since TASK-317f (ULTRA, which becomes HIGH, ADR 0056).
 
 Epic (human, 2026-12-11): "most realistic, visually attractive unit models while staying procedural – no hand 3D modelling". Flow: the human shapes the massing over calibrated blueprints, then an agent adds details only. Siblings: TASK-256a blueprints → 256b massing data → 256c auto massing → 256d massing editor → 256e detail agent stage; then 257 migration, 258 bake, 259 wear, 260 parts library, 261 variation / damage, 262 game-distance evaluation, 263 PBR calibration, 264 model life. Existing pipeline: MeshKit (ADR 0012), ModelMerge (ADR 0037), MeshLods (ADR 0023), unit budgets (ADR 0010, 0040), unit catalog (TASK-037), GLB reference + measurements + silhouette IoU (TASK-179 … 182).
 

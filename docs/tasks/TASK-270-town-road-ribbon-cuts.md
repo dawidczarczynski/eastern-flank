@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: presentation (`RoadRibbons`, `RoadJunctions`, `WaterBridges`, `FeatureRibbonPlanner`), maybe the importer
-- **Depends on**: – (soft: TASK-198 for the built-up area)
+- **Depends on**: – (soft: TASK-274a for the built-up area)
 - **Sections**: ARCHITECTURE "Terrain rendering", "Chunked world"; Implementation notes of TASK-202, TASK-223e, TASK-266
 - **Model**: sonnet
 - **Topic**: Real-scale look
@@ -40,7 +40,7 @@ TASK-266 keeps the structural work: per-chunk ribbons, coarser steps far away, d
 
 ## Open questions (for /refine-task)
 
-1. What counts as "built-up" for the cut: TASK-198 settlement areas, building density per chunk, the land-cover urban class, or the operational hex type?
+1. What counts as "built-up" for the cut: the town zones of TASK-274a (TASK-198 is withdrawn), building density per chunk, the land-cover urban class, or the operational hex type?
 2. Class 5 in towns: drop all service / track ribbons, or keep `service` roads above some length or that connect to a class 1–4 road?
 3. Class 5 and 6 outside built-up areas: unchanged, or also thinned (field tracks are visible on fields; forest paths less so)?
 4. Footways and paths in parks and forests outside built-up areas: cheap ground-texture path, a thin ribbon as today, or dropped?

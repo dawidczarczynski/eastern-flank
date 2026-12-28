@@ -14,7 +14,7 @@ Small details (weld seams along plate edges, bolts, cast-steel turret texture, r
 
 ## Context
 
-Today details are geometry or absent; AO is analytic per vertex (`occlusion_bake.gd`, TASK-085), wear uses RGB vertex masks (TASK-062). Budgets: ADR 0010, ADR 0040, ≤ 8 draws (ADR 0037). 60 FPS rule applies.
+Today details are geometry or absent; AO is analytic per vertex (`occlusion_bake.gd`, TASK-085), wear uses RGB vertex masks (TASK-062). Budgets: ADR 0010, ADR 0040, ≤ 8 draws (ADR 0037). The frame limits of ADR 0056 apply.
 
 Epic (human, 2026-12-11): "most realistic, visually attractive unit models while staying procedural – no hand 3D modelling". Flow: the human shapes the massing over calibrated blueprints, then an agent adds details only. Siblings: TASK-256a blueprints → 256b massing data → 256c auto massing → 256d massing editor → 256e detail agent stage; then 257 migration, 258 bake, 259 wear, 260 parts library, 261 variation / damage, 262 game-distance evaluation, 263 PBR calibration, 264 model life. Existing pipeline: MeshKit (ADR 0012), ModelMerge (ADR 0037), MeshLods (ADR 0023), unit budgets (ADR 0010, 0040), unit catalog (TASK-037), GLB reference + measurements + silhouette IoU (TASK-179 … 182).
 

@@ -14,7 +14,7 @@ Vehicles look used: paint worn on edges, dirt in crevices, rust streaks under bo
 
 ## Context
 
-TASK-062 (done) gives a weathering paint on RGB vertex masks – a coarse version of this. The battle has weather / terrain look work that could drive mud and dust amount.
+TASK-062 (done) gives a weathering paint on RGB vertex masks – a coarse version of this. TASK-317f added mud on the lower hull (ULTRA, which becomes HIGH, ADR 0056) as a variant of the hull paint; this task replaces or extends it. The battle has weather / terrain look work that could drive mud and dust amount.
 
 Epic (human, 2026-12-11): "most realistic, visually attractive unit models while staying procedural – no hand 3D modelling". Flow: the human shapes the massing over calibrated blueprints, then an agent adds details only. Siblings: TASK-256a blueprints → 256b massing data → 256c auto massing → 256d massing editor → 256e detail agent stage; then 257 migration, 258 bake, 259 wear, 260 parts library, 261 variation / damage, 262 game-distance evaluation, 263 PBR calibration, 264 model life. Existing pipeline: MeshKit (ADR 0012), ModelMerge (ADR 0037), MeshLods (ADR 0023), unit budgets (ADR 0010, 0040), unit catalog (TASK-037), GLB reference + measurements + silhouette IoU (TASK-179 … 182).
 
