@@ -145,10 +145,10 @@ func test_class_labels_translate() -> void:
 func _damage(
 	attacker_id: StringName, defender_id: StringName, terrain := Terrain.Type.PLAINS
 ) -> int:
-	var state := GameState.new(Fixtures.plains_grid(2), 2, 1)
-	state.grid.set_terrain(Vector2i(1, 0), terrain)
-	var attacker := state.add_unit(0, _unit(attacker_id), Vector2i.ZERO)
-	var defender := state.add_unit(1, _unit(defender_id), Vector2i(1, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(2), 2, 1)
+	state.map.grid().set_terrain(Vector2i(1, 0), terrain)
+	var attacker := state.add_unit(0, _unit(attacker_id), Fixtures.at(Vector2i.ZERO))
+	var defender := state.add_unit(1, _unit(defender_id), Fixtures.at(Vector2i(1, 0)))
 	return AttackCommand.compute_damage(state, attacker, defender)
 
 

@@ -2,7 +2,7 @@ class_name CompanyExpansion
 extends RefCounted
 ## Company -> vehicles / squads expansion of a vehicle-level battle (TASK-281, ADR 0046, GDD
 ## "Units" → "Vehicle-level battle units"): what every company of a BattleSetup becomes when the
-## battle starts with `BattleSetup.vehicle_level`, where its units stand on the hexes, and the
+## battle starts with `BattleSetup.vehicle_level`, where its units stand, and the
 ## company strength they report back. Pure and deterministic: no RNG, same setup -> same units in
 ## the same order.
 ##
@@ -111,31 +111,35 @@ static func fieldable(elements: Array[Element]) -> Array[Element]:
 	return result
 
 
-## Hexes for `elements` (spawn order), one unit per hex: the first unit of each company stands on
-## the company's `coord` (today's deployment), every further one on the free passable tile nearest
-## its company's tile (by hex distance, then row, then column); every company tile is kept for its
-## own company. Fewer coords than elements = the map has no room (the caller reports the setup
+## Positions for `elements` (spawn order): the first unit of each company stands on the company's
+## `position`, every further one on the nearest free place around it (Deployment.nearest_free) with
+## ExpansionRules.deploy_spacing_m to every other unit; every company position is kept for its own
+## company. Fewer positions than elements = the map has no room (the caller reports the setup
 ## error).
-static func deploy(grid: HexGrid, setup: BattleSetup, elements: Array[Element]) -> Array[Vector2i]:
-	var taken := {}
+static func deploy(
+	map: TacticalMap, setup: BattleSetup, elements: Array[Element], rules: ExpansionRules = null
+) -> Array[Vector2]:
+	if rules == null:
+		rules = ExpansionRules.shipped()
+	var taken: Array[Vector2] = []
 	for company in setup.companies:
-		taken[company.coord] = true
+		taken.append(company.position)
 	var started := {}
-	var coords: Array[Vector2i] = []
+	var positions: Array[Vector2] = []
 	for element in elements:
-		var anchor := setup.companies[element.company_index].coord
-		var tile: Variant = null
+		var anchor := setup.companies[element.company_index].position
 		if not started.has(element.company_index):
 			started[element.company_index] = true
-			if grid.has_tile(anchor):
-				tile = anchor
-		else:
-			tile = _nearest_free(grid, anchor, taken)
-		if tile == null:
-			return coords
-		taken[tile] = true
-		coords.append(tile)
-	return coords
+			if not map.in_bounds(anchor):
+				return positions
+			positions.append(anchor)  # already taken above
+			continue
+		var place: Variant = Deployment.nearest_free(map, anchor, taken, rules.deploy_spacing_m)
+		if place == null:
+			return positions
+		taken.append(place)
+		positions.append(place)
+	return positions
 
 
 ## The key of setup company `index`: its `ref`, or `s<player>c<n>` (n = its place among the
@@ -284,31 +288,3 @@ static func _element(
 	element.unit_type = unit_type
 	element.definition = faction.find_unit(unit_type)
 	return element
-
-
-## The free passable tile nearest `anchor` (ring by ring; in a ring the lowest row, then column);
-## null when the map has none.
-static func _nearest_free(grid: HexGrid, anchor: Vector2i, taken: Dictionary) -> Variant:
-	var seen := {anchor: true}
-	var ring: Array[Vector2i] = [anchor]
-	while not ring.is_empty():
-		var next: Array[Vector2i] = []
-		for c in ring:
-			for neighbor in Hex.neighbors(c):
-				if seen.has(neighbor) or not grid.has_tile(neighbor):
-					continue
-				seen[neighbor] = true
-				next.append(neighbor)
-		next.sort_custom(
-			func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x)
-		)
-		for c in next:
-			if not taken.has(c) and _passable(grid, c):
-				return c
-		ring = next
-	return null
-
-
-static func _passable(grid: HexGrid, c: Vector2i) -> bool:
-	var t := grid.get_terrain(c)
-	return t != Terrain.Type.WATER and Terrain.move_cost(t) != Terrain.IMPASSABLE

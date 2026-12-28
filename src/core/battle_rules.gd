@@ -14,27 +14,28 @@ const REASON_OBJECTIVE_TAKEN := &"objective_taken"
 const REASON_TURN_LIMIT := &"turn_limit"
 
 
-## `unit` ended a move: an objective hex it stands on that another side owns becomes its owner's
-## (`objective_captured` {coord, player, previous_owner}).
+## `unit` ended a move: every objective whose circle holds its centre and that another side owns
+## becomes its owner's, in index order (`objective_captured` {index, position, player,
+## previous_owner}).
 static func capture(state: GameState, unit: Unit) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
-	if not state.objective_owners.has(unit.coord):
-		return events
-	var previous: int = state.objective_owners[unit.coord]
-	if previous == unit.owner_id:
-		return events
-	state.objective_owners[unit.coord] = unit.owner_id
-	(
-		events
-		. append(
-			{
-				"type": &"objective_captured",
-				"coord": unit.coord,
-				"player": unit.owner_id,
-				"previous_owner": previous,
-			}
+	for i in state.objectives_at(unit.position):
+		var previous := state.objective_owners[i]
+		if previous == unit.owner_id:
+			continue
+		state.objective_owners[i] = unit.owner_id
+		(
+			events
+			. append(
+				{
+					"type": &"objective_captured",
+					"index": i,
+					"position": state.objectives.points[i],
+					"player": unit.owner_id,
+					"previous_owner": previous,
+				}
+			)
 		)
-	)
 	return events
 
 
@@ -62,7 +63,7 @@ static func after_strike(
 static func at_turn_end(state: GameState) -> Array[Dictionary]:
 	var player := state.current_player
 	for condition in state.objectives.conditions_for(player, VictoryCondition.Kind.TAKE_HEXES):
-		if _occupies_all(state, player, condition.hexes):
+		if _occupies_all(state, player, condition.points):
 			return [_finish(state, player, REASON_OBJECTIVE_TAKEN)]
 	var limit := state.objectives.turn_limit
 	if limit <= 0 or player != state.player_count - 1 or state.turn < limit:
@@ -72,7 +73,7 @@ static func at_turn_end(state: GameState) -> Array[Dictionary]:
 		for condition in state.objectives.conditions_for(
 			candidate, VictoryCondition.Kind.HOLD_HEXES
 		):
-			if _owns_all(state, candidate, condition.hexes):
+			if _owns_all(state, candidate, condition.points):
 				holders.append(candidate)
 				break
 	var winner := holders[0] if holders.size() == 1 else -1
@@ -122,16 +123,22 @@ static func _destroyed_share(state: GameState, player_id: int) -> bool:
 	return false
 
 
-static func _occupies_all(state: GameState, player_id: int, hexes: Array[Vector2i]) -> bool:
-	for c in hexes:
-		var unit := state.unit_at(c)
-		if unit == null or unit.owner_id != player_id:
+## Whether `player_id` alone stands on every objective of `points`: a living own unit inside the
+## circle and no living enemy in it (a defender still holding on there denies it).
+static func _occupies_all(state: GameState, player_id: int, points: Array[Vector2]) -> bool:
+	for p in points:
+		var inside := state.units_near(p, state.objectives.radius_m)
+		if inside.is_empty():
 			return false
+		for unit in inside:
+			if unit.owner_id != player_id:
+				return false
 	return true
 
 
-static func _owns_all(state: GameState, player_id: int, hexes: Array[Vector2i]) -> bool:
-	for c in hexes:
-		if state.objective_owners.get(c, -1) != player_id:
+static func _owns_all(state: GameState, player_id: int, points: Array[Vector2]) -> bool:
+	for p in points:
+		var i := state.objectives.points.find(p)
+		if i < 0 or state.objective_owners[i] != player_id:
 			return false
 	return true

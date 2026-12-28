@@ -60,17 +60,20 @@ static func latest(dir: String = DIR) -> String:
 
 
 ## {"record": CampaignRecord, "simulation": OperationalSimulation, "error": ""} or, with record
-## and simulation null, "error" = "unreadable" (no such file / cannot open), "corrupt" (not a
-## campaign record of this version) or "replay_failed" (the operation cannot be rebuilt from it;
-## "detail" is the replay's error code and reason).
+## and simulation null, "error" = "unreadable" (no such file / cannot open), "old_version" (saved
+## by an earlier version of the game), "corrupt" (not a campaign record) or "replay_failed" (the
+## operation cannot be rebuilt from it; "detail" is the replay's error code and reason).
 static func load_campaign(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return _failure("unreadable", path)
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return _failure("unreadable", path)
-	var record := CampaignRecord.from_json(file.get_as_text())
+	var text := file.get_as_text()
+	var record := CampaignRecord.from_json(text)
 	file.close()
+	if record == null and CampaignRecord.is_old_version(text):
+		return _failure("old_version", path)
 	if record == null:
 		return _failure("corrupt", path)
 	var replay := record.replay()

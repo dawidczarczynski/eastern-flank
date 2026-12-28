@@ -90,7 +90,7 @@ func test_button_style() -> void:
 
 
 func test_faction_helpers_fall_back_to_neutral() -> void:
-	var state := GameState.new(Fixtures.plains_grid(1), 2, 1)
+	var state := Fixtures.battle(Fixtures.plains_grid(1), 2, 1)
 	assert_eq(UiPalette.faction_color(state, 1), state.faction_of(1).color)
 	assert_eq(UiPalette.faction_color(state, 5), UiPalette.NEUTRAL_FACTION)
 	assert_eq(UiPalette.faction_ink(state, -1), UiPalette.NEUTRAL_INK)

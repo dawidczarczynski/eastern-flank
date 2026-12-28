@@ -11,9 +11,9 @@ var _hostile: Unit
 
 
 func before_each() -> void:
-	_state = GameState.new(Fixtures.plains_grid(3), 2, 1)
-	_own = _state.add_unit(0, _squad, Vector2i.ZERO)
-	_hostile = _state.add_unit(1, _squad, Vector2i(1, 0))
+	_state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	_own = _state.add_unit(0, _squad, Fixtures.at(Vector2i.ZERO))
+	_hostile = _state.add_unit(1, _squad, Fixtures.at(Vector2i(1, 0)))
 
 
 func test_own_unit_shows_health_moves_and_status() -> void:

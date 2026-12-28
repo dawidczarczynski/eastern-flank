@@ -3,6 +3,8 @@ extends TestCase
 ## one rocket per tube, signals and effect hooks for every launch / impact, visibility, pod jolt,
 ## the fallback for models without tubes, and the target's HP steps.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const TARGET := Vector3(8.0, 0.0, 3.0)
 const STEPS: Array[float] = [0.016, 0.05, 0.37, 0.003, 0.2, 0.011]
 
@@ -53,7 +55,7 @@ func after_each() -> void:
 
 func _view(unit_id: StringName, faction: StringName, hp := -1, view: UnitView = null) -> UnitView:
 	var definition: UnitDefinition = load("res://data/units/%s.tres" % unit_id)
-	var unit := Unit.new(1, 0, definition, Vector2i.ZERO)
+	var unit := Unit.new(1, 0, definition, Fixtures.at(Vector2i.ZERO))
 	if hp >= 0:
 		unit.hp = hp
 	var hud := Control.new()

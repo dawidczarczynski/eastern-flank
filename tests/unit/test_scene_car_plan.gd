@@ -2,6 +2,8 @@ extends TestCase
 ## Where the parked cars of ULTRA stand (TASK-317f): only in bays and on the hard ground of yards,
 ## the same in any tiling, clear of roads, lawns, houses, trees and furniture.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const Paving := preload("res://tests/unit/test_town_paving.gd")
 const Parking := preload("res://tests/unit/test_town_parking.gd")
 const ZONE := TownGroundRules.Zone
@@ -358,7 +360,11 @@ func _view(id: StringName, at: Vector2, hud: Control) -> UnitView:
 	var view := UnitView.new()
 	view.footing = level
 	view.setup(
-		Unit.new(1, 0, definition, Vector2i.ZERO), faction, Vector3(at.x, 0.0, at.y), hud, level
+		Unit.new(1, 0, definition, Fixtures.at(Vector2i.ZERO)),
+		faction,
+		Vector3(at.x, 0.0, at.y),
+		hud,
+		level
 	)
 	return view
 

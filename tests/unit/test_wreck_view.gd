@@ -14,7 +14,7 @@ var _views: Array[UnitView] = []
 
 
 func before_each() -> void:
-	_state = GameState.new(Fixtures.plains_grid(3), 2, 1)
+	_state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
 	_hud = Control.new()
 	_field = WreckField.new()
 	_views = []
@@ -28,7 +28,7 @@ func after_each() -> void:
 
 
 func _view_of(path: String, particles := true, coord := TANK_TILE) -> UnitView:
-	var unit := _state.add_unit(0, load(path) as UnitDefinition, coord)
+	var unit := _state.add_unit(0, load(path) as UnitDefinition, Fixtures.at(coord))
 	var view := UnitView.new()
 	view.quality = {"particles": particles}
 	view.setup(unit, _state.faction_of(0), Vector3.ZERO, _hud, Callable())
@@ -134,7 +134,7 @@ func test_wreck_is_not_pickable_and_the_tile_is_free() -> void:
 	var view := _view_of(TANK)
 	var wreck := _wreck_of(view)
 	_state.get_unit(view.unit_id).hp = 0
-	assert_true(_state.unit_at(TANK_TILE) == null, "no unit to hover or pick")
+	assert_true(HexBridge.unit_at(_state, TANK_TILE) == null, "no unit to hover or pick")
 	for node in _all_nodes(wreck):
 		assert_false(node is CollisionObject3D, "%s" % node.name)
 		assert_false(node is UnitView)
@@ -197,7 +197,7 @@ func test_death_flash_and_fire_come_from_the_light_pool_not_own_lights() -> void
 
 
 func test_infantry_leaves_no_wreck() -> void:
-	var unit := _state.add_unit(0, load(INFANTRY) as UnitDefinition, TANK_TILE)
+	var unit := _state.add_unit(0, load(INFANTRY) as UnitDefinition, Fixtures.at(TANK_TILE))
 	assert_false(WreckPlan.leaves_wreck(unit.definition))
 	assert_true(WreckPlan.leaves_wreck(load(TANK) as UnitDefinition))
 	assert_true(WreckPlan.leaves_wreck(load("res://data/units/homar_k.tres") as UnitDefinition))

@@ -84,16 +84,19 @@ func test_corrupt_or_missing_files_give_a_message() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
 	var cases := {
 		"garbage": "{not json",
-		"wrong": '{"version": 1}',
+		"wrong": '{"version": 2}',
+		"old": '{"version": 1}',
 		"diverging":
 		(
-			'{"version": 1, "operation": "suwalki_gap", "seed": 1, "human_side": "nato", '
+			'{"version": 2, "operation": "suwalki_gap", "seed": 1, "human_side": "nato", '
 			+ '"commands": [{"type": "resolve_battle", "result": {"winner": 0, "reason": "x", '
 			+ '"turns": 1, '
 			+ '"resolution": "played", "field_holder": 0, "retreat": -1, "companies": []}}], "battles": []}'
 		),
 	}
-	var expected := {"garbage": "corrupt", "wrong": "corrupt", "diverging": "replay_failed"}
+	var expected := {
+		"garbage": "corrupt", "wrong": "corrupt", "old": "old_version", "diverging": "replay_failed"
+	}
 	for name: String in cases:
 		var path := CampaignSaver.path_for(name, DIR)
 		var file := FileAccess.open(path, FileAccess.WRITE)

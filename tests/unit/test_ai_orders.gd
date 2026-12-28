@@ -11,7 +11,7 @@ var issued: Array[Dictionary] = []
 
 func before_each() -> void:
 	issued = []
-	state = GameState.new(Fixtures.plains_grid(6), 2, 1)
+	state = Fixtures.battle(Fixtures.plains_grid(6), 2, 1)
 	sim = GameSimulation.new(state)
 	sim.event_emitted.connect(
 		func(e: Dictionary) -> void:
@@ -36,7 +36,9 @@ func _hold_objective() -> void:
 
 
 func _inf(coord: Vector2i, owner := 0) -> Unit:
-	return state.add_unit(owner, _typed(Fixtures.fighter(4, 2, 10, 1), &"infantry"), coord)
+	return state.add_unit(
+		owner, _typed(Fixtures.fighter(4, 2, 10, 1), &"infantry"), Fixtures.at(coord)
+	)
 
 
 func _orders() -> Array:
@@ -57,7 +59,9 @@ func test_infantry_on_a_held_objective_digs_in() -> void:
 
 func test_tank_on_a_held_objective_digs_in_but_never_ambushes() -> void:
 	_hold_objective()
-	var tank := state.add_unit(0, _typed(Fixtures.generic_tank(), &"tank"), Vector2i(0, 0))
+	var tank := state.add_unit(
+		0, _typed(Fixtures.generic_tank(), &"tank"), Fixtures.at(Vector2i(0, 0))
+	)
 	_inf(Vector2i(6, -6), 1)
 	AiPlayer.new().take_turn(sim)
 	assert_true(tank.dug)
@@ -97,7 +101,7 @@ func test_no_order_off_objectives_or_on_an_enemy_objective() -> void:
 	)
 	var off := _inf(Vector2i(0, 3))
 	_inf(Vector2i(6, -6), 1)
-	off.moves_left = 0
+	off.move_budget_left = 0
 	off.definition.move_points = 0
 	AiPlayer.new().take_turn(sim)
 	assert_false(off.dug)
@@ -109,24 +113,24 @@ func _mlrs(coord: Vector2i) -> Unit:
 	var definition := _typed(Fixtures.fighter(6, 1, 6), &"mlrs")
 	Fixtures.set_range(definition, 8, 8, 3, UnitDefinition.FIRE_INDIRECT)
 	definition.move_points = 0
-	return state.add_unit(0, definition, coord)
+	return state.add_unit(0, definition, Fixtures.at(coord))
 
 
 func test_mlrs_inside_an_enemy_range_scoots_to_the_farthest_hex() -> void:
 	var gun := _mlrs(Vector2i(0, 0))
-	var foe := state.add_unit(1, Fixtures.fighter(2, 1, 10, 4), Vector2i(4, 0))
+	var foe := state.add_unit(1, Fixtures.fighter(2, 1, 10, 4), Fixtures.at(Vector2i(4, 0)))
 	AiPlayer.new().take_turn(sim)
 	assert_true(foe.hp < 10)
 	assert_eq(_orders(), [&"scoot"])
-	# Ties at distance 6 from the enemy: (-2, 0), (-2, 1), (-2, 2), (-1, -1), (0, -2) – lowest (y, x).
-	assert_eq(gun.coord, Vector2i(0, -2))
+	# Ties 6 tile pitches (rounded metres) from the enemy: lowest (y, x).
+	assert_eq(Fixtures.hex(gun.position), Vector2i(-1, -1))
 	assert_true(gun.scoot_used)
 
 
 func test_mlrs_outside_enemy_range_does_not_scoot() -> void:
 	var gun := _mlrs(Vector2i(0, 0))
-	var foe := state.add_unit(1, Fixtures.fighter(2, 1, 10, 1), Vector2i(4, 0))
+	var foe := state.add_unit(1, Fixtures.fighter(2, 1, 10, 1), Fixtures.at(Vector2i(4, 0)))
 	AiPlayer.new().take_turn(sim)
 	assert_true(foe.hp < 10)
-	assert_eq(gun.coord, Vector2i(0, 0))
+	assert_eq(Fixtures.hex(gun.position), Vector2i(0, 0))
 	assert_eq(_orders(), [])

@@ -38,9 +38,9 @@ func test_reduced_flags() -> void:
 
 
 func _state() -> GameState:
-	var state := GameState.new(Fixtures.plains_grid(5), 2, 7)
-	state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
-	state.add_unit(1, Fixtures.infantry(), Vector2i(3, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(5), 2, 7)
+	state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 0)))
+	state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, 0)))
 	state.fire_support_left[0] = 2
 	return state
 
@@ -77,7 +77,7 @@ func test_targets_are_visible_enemies_only() -> void:
 func test_click_on_a_visible_enemy_sends_the_command_with_its_id() -> void:
 	var state := _state()
 	var enemy := state.units_of(1)[0]
-	var command := FireSupportModel.click_command(state, 0, enemy.coord)
+	var command := FireSupportModel.click_command(state, 0, Fixtures.hex(enemy.position))
 	assert_true(command != null)
 	assert_eq(command.target_id, enemy.id)
 	assert_eq(command.player, 0)
@@ -89,7 +89,12 @@ func test_click_on_a_visible_enemy_sends_the_command_with_its_id() -> void:
 func test_click_on_empty_or_own_tile_sends_nothing() -> void:
 	var state := _state()
 	assert_true(FireSupportModel.click_command(state, 0, Vector2i(1, 1)) == null)
-	assert_true(FireSupportModel.click_command(state, 0, state.units_of(0)[0].coord) == null)
+	assert_true(
+		(
+			FireSupportModel.click_command(state, 0, Fixtures.hex(state.units_of(0)[0].position))
+			== null
+		)
+	)
 
 
 func test_report_mentions_missions_used() -> void:

@@ -197,7 +197,7 @@ func handle_click(button: MouseButton, coord: Variant) -> bool:
 		elif button == MOUSE_BUTTON_LEFT and coord != null:
 			fire_at(coord)
 		return true
-	var clicked := _sim.state.unit_at(coord) if coord != null else null
+	var clicked := HexBridge.unit_at(_sim.state, coord) if coord != null else null
 	var on_own := (
 		button == MOUSE_BUTTON_RIGHT
 		and clicked != null
@@ -265,7 +265,7 @@ func activate(slot: int) -> void:
 	elif OrdersMenuModel.is_targeted(action):
 		_start_targeting(id, action)
 	else:
-		_send(OrdersMenuModel.command(action, id), action)
+		_send(OrdersMenuModel.command(_sim.state, action, id), action)
 
 
 ## Targeting mode: sends the order at `coord` when it is a legal target, else reports why not
@@ -274,7 +274,7 @@ func fire_at(coord: Vector2i) -> bool:
 	if not is_targeting():
 		return false
 	var action: StringName = _targeting["order"]
-	var command := OrdersMenuModel.command(action, _targeting["unit_id"], coord)
+	var command := OrdersMenuModel.command(_sim.state, action, _targeting["unit_id"], coord)
 	var reason := command.validate(_sim.state)
 	if reason != "":
 		rejected.emit(OrdersMenuModel.reason_text(reason, action))

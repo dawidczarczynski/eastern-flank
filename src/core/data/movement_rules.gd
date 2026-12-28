@@ -1,0 +1,53 @@
+class_name MovementRules
+extends Resource
+## Numbers of movement on the continuous battle map (TASK-208, ADR 0029 decisions 5 and 6), kept in
+## data/battle/movement.tres; read by Movement, GameState and EndTurnCommand.
+
+const PATH := "res://data/battle/movement.tres"
+
+static var _default: MovementRules
+
+## Metres of cost-1 ground one movement point (UnitDefinition.move_points) pays for.
+@export var metres_per_move_point: int = 250
+## Length of one step of a move along its path: sight and range are checked after each step.
+@export var step_m: float = 25.0
+## A move stops when an enemy that was not in sight comes into line of sight.
+@export var stop_on_sight: bool = true
+## A move stops when an enemy that could not fire at the mover now can.
+@export var stop_on_fire: bool = true
+## Metres kept between the footprints of two units, on top of their radii: company-level units and
+## the single vehicles / squads of a vehicle-level battle.
+@export var company_spacing_m: int = 0
+@export var element_spacing_m: int = 10
+## Metres between the centres of two companies when a scenario deploys them.
+@export var deployment_spacing_m: int = 250
+
+
+## The shipped data/battle/movement.tres, loaded once.
+static func shipped() -> MovementRules:
+	if _default == null:
+		_default = load(PATH) as MovementRules
+	return _default
+
+
+## Navigation cost units (NavGrid.COST_PER_M) of one movement point.
+func point_cost() -> int:
+	return NavGrid.cost_of(metres_per_move_point, 1)
+
+
+## Budget in navigation cost units of `points` movement points.
+func budget_of(points: int) -> int:
+	return points * point_cost()
+
+
+## "" when the data is valid, otherwise the first problem found.
+func problem() -> String:
+	if metres_per_move_point < 1:
+		return "metres_per_move_point must be at least 1"
+	if step_m < 1.0:
+		return "step_m must be at least 1"
+	if company_spacing_m < 0 or element_spacing_m < 0:
+		return "spacings must not be negative"
+	if deployment_spacing_m < 1:
+		return "deployment_spacing_m must be at least 1"
+	return ""

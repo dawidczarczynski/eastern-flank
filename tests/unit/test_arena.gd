@@ -10,10 +10,10 @@ func test_arena_starts_empty_flat_and_without_victory_conditions() -> void:
 	assert_eq(state.player_count, 2)
 	assert_eq(state.units.size(), 0)
 	assert_true(state.objectives.conditions.is_empty())
-	for c in state.grid.coords():
-		assert_eq(state.grid.get_terrain(c), Terrain.Type.PLAINS)
+	for c in state.map.grid().coords():
+		assert_eq(state.map.grid().get_terrain(c), Terrain.Type.PLAINS)
 	assert_eq(
-		state.grid.coords().size(), ArenaController.ARENA_WIDTH * ArenaController.ARENA_HEIGHT
+		state.map.grid().coords().size(), ArenaController.ARENA_WIDTH * ArenaController.ARENA_HEIGHT
 	)
 
 

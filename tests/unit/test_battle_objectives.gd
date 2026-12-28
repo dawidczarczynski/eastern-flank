@@ -15,9 +15,9 @@ var rejections: Array[String] = []
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(4), 2, 1)
-	unit = state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
-	enemy = state.add_unit(1, Fixtures.infantry(), Vector2i(3, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(4), 2, 1)
+	unit = state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 0)))
+	enemy = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, 0)))
 	_restart()
 
 
@@ -57,7 +57,8 @@ func _end_turns(count: int) -> void:
 func test_default_objectives_are_eliminate_for_both_without_a_limit() -> void:
 	var o := BattleObjectives.default_objectives()
 	assert_eq(o.turn_limit, 0)
-	assert_eq(o.hexes.size(), 0)
+	assert_eq(o.points.size(), 0)
+	assert_eq(o.radius_m, 125)
 	assert_eq(o.conditions.size(), 1)
 	assert_eq(o.conditions[0].kind, VictoryCondition.Kind.ELIMINATE)
 	assert_eq(o.conditions[0].player, -1)
@@ -68,16 +69,16 @@ func test_new_state_runs_with_default_objectives() -> void:
 	assert_eq(state.end_reason, &"")
 	assert_eq(state.winner, -1)
 	assert_eq(state.objectives.to_dict(), BattleObjectives.default_objectives().to_dict())
-	assert_eq(state.objective_owners, {})
+	assert_eq(state.objective_owners, [] as Array[int])
 
 
 func test_set_objectives_copies_initial_owners() -> void:
 	_use(Fixtures.objectives(0, [OBJECTIVE, Vector2i(0, 1)], [1, -1], []))
-	assert_eq(state.objective_owners, {OBJECTIVE: 1, Vector2i(0, 1): -1})
+	assert_eq(state.objective_owners, [1, -1] as Array[int])
 
 
 func test_starting_hp_per_player() -> void:
-	state.add_unit(1, Fixtures.fighter(4, 2, 6), Vector2i(-3, 0))
+	state.add_unit(1, Fixtures.fighter(4, 2, 6), Fixtures.at(Vector2i(-3, 0)))
 	state.record_starting_hp()
 	assert_eq(state.starting_hp, [10, 16] as Array[int])
 
@@ -87,42 +88,51 @@ func test_starting_hp_per_player() -> void:
 
 func test_ending_a_move_on_an_objective_captures_it() -> void:
 	_use(Fixtures.objectives(0, [OBJECTIVE], [1], []))
-	assert_true(sim.execute(MoveUnitCommand.new(unit.id, OBJECTIVE)))
-	assert_eq(state.objective_owners[OBJECTIVE], 0)
+	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE))))
+	assert_eq(state.objective_owners[0], 0)
 	assert_eq(events.size(), 2)
 	assert_eq(events[0]["type"], &"unit_moved")
 	assert_eq(
 		events[1],
-		{"type": &"objective_captured", "coord": OBJECTIVE, "player": 0, "previous_owner": 1}
+		{
+			"type": &"objective_captured",
+			"index": 0,
+			"position": Fixtures.at(OBJECTIVE),
+			"player": 0,
+			"previous_owner": 1,
+		}
 	)
 
 
 func test_neutral_objective_is_captured_from_minus_one() -> void:
 	_use(Fixtures.objectives(0, [OBJECTIVE], [-1], []))
-	sim.execute(MoveUnitCommand.new(unit.id, OBJECTIVE))
+	sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE)))
 	assert_eq(_events_of(&"objective_captured")[0]["previous_owner"], -1)
 
 
 func test_passing_through_an_objective_does_not_capture_it() -> void:
 	_use(Fixtures.objectives(0, [OBJECTIVE], [1], []))
-	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Vector2i(2, 0))))
-	assert_true((events[0]["path"] as Array).has(OBJECTIVE), "the path crosses the objective")
-	assert_eq(state.objective_owners[OBJECTIVE], 1)
+	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(2, 0)))))
+	assert_true(
+		HexBridge.tiles_along(state, events[0]["path"]).has(OBJECTIVE),
+		"the path crosses the objective"
+	)
+	assert_eq(state.objective_owners[0], 1)
 	assert_eq(_events_of(&"objective_captured").size(), 0)
 
 
 func test_entering_an_own_objective_emits_nothing() -> void:
 	_use(Fixtures.objectives(0, [OBJECTIVE], [0], []))
-	sim.execute(MoveUnitCommand.new(unit.id, OBJECTIVE))
-	assert_eq(state.objective_owners[OBJECTIVE], 0)
+	sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE)))
+	assert_eq(state.objective_owners[0], 0)
 	assert_eq(_events_of(&"objective_captured").size(), 0)
 
 
 func test_owner_stays_after_the_unit_leaves() -> void:
 	_use(Fixtures.objectives(0, [OBJECTIVE], [1], []))
-	sim.execute(MoveUnitCommand.new(unit.id, OBJECTIVE))
-	sim.execute(MoveUnitCommand.new(unit.id, Vector2i(1, 1)))
-	assert_eq(state.objective_owners[OBJECTIVE], 0)
+	sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE)))
+	sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(1, 1))))
+	assert_eq(state.objective_owners[0], 0)
 
 
 # --- eliminate ----------------------------------------------------------------------------------
@@ -136,7 +146,7 @@ func _sure_unit(hp: int) -> void:
 
 
 func test_eliminate_ends_with_reason_eliminated() -> void:
-	enemy.coord = Vector2i(1, 0)
+	enemy.position = Fixtures.at(Vector2i(1, 0))
 	enemy.hp = 2
 	_sure_unit(2)
 	assert_true(sim.execute(AttackCommand.new(unit.id, enemy.id)))
@@ -147,7 +157,7 @@ func test_eliminate_ends_with_reason_eliminated() -> void:
 
 func test_wiping_out_a_side_without_an_eliminate_condition_does_not_end_the_battle() -> void:
 	_use(Fixtures.objectives(3, [], [], [Fixtures.condition(VictoryCondition.Kind.ELIMINATE, 1)]))
-	enemy.coord = Vector2i(1, 0)
+	enemy.position = Fixtures.at(Vector2i(1, 0))
 	enemy.hp = 2
 	_sure_unit(2)
 	assert_true(sim.execute(AttackCommand.new(unit.id, enemy.id)))
@@ -161,9 +171,9 @@ func test_wiping_out_a_side_without_an_eliminate_condition_does_not_end_the_batt
 
 
 func test_destroy_share_wins_once_the_enemy_lost_the_share() -> void:
-	var second := state.add_unit(1, Fixtures.infantry(), Vector2i(-1, 0))
-	var other := state.add_unit(0, Fixtures.infantry(), Vector2i(-1, 1))
-	enemy.coord = Vector2i(1, 0)
+	var second := state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(-1, 0)))
+	var other := state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-1, 1)))
+	enemy.position = Fixtures.at(Vector2i(1, 0))
 	_use(
 		Fixtures.objectives(
 			0, [], [], [Fixtures.condition(VictoryCondition.Kind.DESTROY_SHARE, 0, [], 20)]
@@ -183,7 +193,7 @@ func test_destroy_share_wins_once_the_enemy_lost_the_share() -> void:
 
 
 func test_destroy_share_win_skips_the_counter() -> void:
-	enemy.coord = Vector2i(1, 0)
+	enemy.position = Fixtures.at(Vector2i(1, 0))
 	_use(
 		Fixtures.objectives(
 			0, [], [], [Fixtures.condition(VictoryCondition.Kind.DESTROY_SHARE, -1, [], 10)]
@@ -198,7 +208,7 @@ func test_destroy_share_win_skips_the_counter() -> void:
 
 
 func test_a_counter_can_win_by_destroy_share() -> void:
-	enemy.coord = Vector2i(1, 0)
+	enemy.position = Fixtures.at(Vector2i(1, 0))
 	_use(
 		Fixtures.objectives(
 			0, [], [], [Fixtures.condition(VictoryCondition.Kind.DESTROY_SHARE, 1, [], 20)]
@@ -222,8 +232,8 @@ func _take_both(player: int) -> BattleObjectives:
 
 
 func test_take_hexes_wins_at_the_end_of_the_own_turn() -> void:
-	unit.coord = OBJECTIVE
-	state.add_unit(0, Fixtures.infantry(), Vector2i(0, 1))
+	unit.position = Fixtures.at(OBJECTIVE)
+	state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 1)))
 	_use(_take_both(0))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	assert_eq(events.size(), 2)
@@ -234,7 +244,7 @@ func test_take_hexes_wins_at_the_end_of_the_own_turn() -> void:
 
 
 func test_take_hexes_needs_every_hex() -> void:
-	unit.coord = OBJECTIVE
+	unit.position = Fixtures.at(OBJECTIVE)
 	_use(_take_both(0))
 	sim.execute(EndTurnCommand.new())
 	assert_false(state.is_over())
@@ -242,8 +252,8 @@ func test_take_hexes_needs_every_hex() -> void:
 
 
 func test_take_hexes_is_checked_only_for_the_player_ending_the_turn() -> void:
-	enemy.coord = OBJECTIVE
-	state.add_unit(1, Fixtures.infantry(), Vector2i(0, 1))
+	enemy.position = Fixtures.at(OBJECTIVE)
+	state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(0, 1)))
 	_use(_take_both(1))
 	sim.execute(EndTurnCommand.new())  # player 0 ends
 	assert_false(state.is_over())
@@ -308,14 +318,14 @@ func test_turn_limit_without_a_qualifying_player_is_a_draw() -> void:
 
 func test_capturing_a_held_hex_denies_the_holder() -> void:
 	_use(_hold(1, 1, [_hold_for(1)]))
-	sim.execute(MoveUnitCommand.new(unit.id, OBJECTIVE))
+	sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE)))
 	_end_turns(2)
 	assert_eq(state.winner, -1)
 
 
 func test_capturing_wins_with_an_own_hold_condition() -> void:
 	_use(_hold(1, 1, [_hold_for(-1)]))
-	sim.execute(MoveUnitCommand.new(unit.id, OBJECTIVE))
+	sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE)))
 	_end_turns(2)
 	assert_eq(state.winner, 0)
 
@@ -344,7 +354,7 @@ func test_commands_are_rejected_after_a_draw() -> void:
 	_use(_hold(1, -1, []))
 	_end_turns(2)
 	rejections.clear()
-	assert_false(sim.execute(MoveUnitCommand.new(unit.id, Vector2i(0, 1))))
+	assert_false(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(0, 1)))))
 	assert_false(sim.execute(AttackCommand.new(unit.id, enemy.id)))
 	assert_false(sim.execute(EndTurnCommand.new()))
 	assert_eq(rejections, ["game_over", "game_over", "game_over"] as Array[String])
@@ -356,7 +366,7 @@ func test_take_hexes_is_checked_before_the_turn_limit() -> void:
 		Fixtures.condition(VictoryCondition.Kind.TAKE_HEXES, 1, hexes), _hold_for(0)
 	]
 	_use(Fixtures.objectives(1, hexes, [0], conditions))
-	enemy.coord = OBJECTIVE
+	enemy.position = Fixtures.at(OBJECTIVE)
 	_end_turns(2)
 	assert_eq(state.winner, 1)
 	assert_eq(state.end_reason, &"objective_taken")
@@ -365,15 +375,22 @@ func test_take_hexes_is_checked_before_the_turn_limit() -> void:
 # --- snapshot -----------------------------------------------------------------------------------
 
 
-func test_snapshot_has_end_reason_and_sorted_objective_owners() -> void:
+func test_snapshot_has_end_reason_and_objective_owners_in_index_order() -> void:
 	assert_eq(state.snapshot()["end_reason"], "")
 	assert_eq(state.snapshot()["objectives"], [])
 	_use(Fixtures.objectives(1, [Vector2i(1, 0), Vector2i(-1, 2), Vector2i(-1, 1)], [1, -1, 0], []))
-	sim.execute(MoveUnitCommand.new(unit.id, OBJECTIVE))
+	sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE)))
 	_end_turns(2)
 	var snap := state.snapshot()
 	assert_eq(snap["end_reason"], "turn_limit")
-	assert_eq(snap["objectives"], [[-1, 1, 0], [-1, 2, -1], [1, 0, 0]])
+	assert_eq(
+		snap["objectives"],
+		[
+			TacticalSpace.to_cm(Fixtures.at(Vector2i(1, 0))) + [0],
+			TacticalSpace.to_cm(Fixtures.at(Vector2i(-1, 2))) + [-1],
+			TacticalSpace.to_cm(Fixtures.at(Vector2i(-1, 1))) + [0],
+		]
+	)
 	var parsed: Dictionary = MatchRecord.normalize(JSON.parse_string(JSON.stringify(snap)))
 	assert_eq(parsed, snap, "JSON-safe")
 
@@ -411,7 +428,7 @@ func test_objectives_survive_a_json_round_trip() -> void:
 	assert_true(loaded != null)
 	assert_eq(loaded.to_dict(), o.to_dict())
 	assert_eq(loaded.turn_limit, 8)
-	assert_eq(loaded.hexes, o.hexes)
+	assert_eq(loaded.points, o.points)
 	assert_eq(loaded.initial_owners, [1, -1] as Array[int])
 	assert_eq(loaded.conditions[2].share_percent, 60)
 	assert_eq(loaded.conditions[0].kind, VictoryCondition.Kind.TAKE_HEXES)
@@ -433,12 +450,13 @@ func test_malformed_objectives_are_rejected() -> void:
 		"negative limit": func(d: Dictionary) -> void: d["turn_limit"] = -1,
 		"float limit": func(d: Dictionary) -> void: d["turn_limit"] = 1.5,
 		"owners size": func(d: Dictionary) -> void: d["initial_owners"].pop_back(),
-		"bad hex": func(d: Dictionary) -> void: d["hexes"][0] = [1, "a"],
-		"duplicate hex": func(d: Dictionary) -> void: d["hexes"][1] = d["hexes"][0],
+		"bad point": func(d: Dictionary) -> void: d["points"][0] = [1, "a"],
+		"duplicate point": func(d: Dictionary) -> void: d["points"][1] = d["points"][0],
+		"radius 0": func(d: Dictionary) -> void: d["radius_m"] = 0,
 		"unknown kind": func(d: Dictionary) -> void: d["conditions"][0]["kind"] = "survive",
 		"no player": func(d: Dictionary) -> void: d["conditions"][0].erase("player"),
-		"not an objective": func(d: Dictionary) -> void: d["conditions"][1]["hexes"] = [[0, 0]],
-		"empty take": func(d: Dictionary) -> void: d["conditions"][0]["hexes"] = [],
+		"not an objective": func(d: Dictionary) -> void: d["conditions"][1]["points"] = [[0, 0]],
+		"empty take": func(d: Dictionary) -> void: d["conditions"][0]["points"] = [],
 		"share 0": func(d: Dictionary) -> void: d["conditions"][2]["share_percent"] = 0,
 		"share 101": func(d: Dictionary) -> void: d["conditions"][2]["share_percent"] = 101,
 		"condition not a dict": func(d: Dictionary) -> void: d["conditions"][0] = 3,
@@ -472,13 +490,13 @@ func test_setup_objectives_round_trip_and_default() -> void:
 
 func test_from_setup_copies_objectives_and_starting_hp() -> void:
 	var setup := Scenario.suwalki_battle_setup(5)
-	var spawn := setup.companies[0].coord
+	var spawn := Fixtures.hex(setup.companies[0].position)
 	setup.objectives = Fixtures.objectives(
 		4, [spawn], [1], [Fixtures.condition(VictoryCondition.Kind.ELIMINATE, -1)]
 	)
 	var s := Scenario.from_setup(setup)
 	assert_eq(s.objectives.turn_limit, 4)
-	assert_eq(s.objective_owners, {spawn: 1}, "spawning on an objective does not capture it")
+	assert_eq(s.objective_owners, [1] as Array[int], "spawning on an objective does not capture it")
 	var totals: Array[int] = [0, 0]
 	for company in setup.companies:
 		totals[company.player] += company.strength
@@ -496,7 +514,7 @@ func test_from_setup_forces_water_objectives_to_plains() -> void:
 	assert_eq(grid.get_terrain(water), Terrain.Type.WATER, "the map has a water tile")
 	setup.objectives = Fixtures.objectives(0, [water], [-1], [])
 	var s := Scenario.from_setup(setup)
-	assert_eq(s.grid.get_terrain(water), Terrain.Type.PLAINS)
+	assert_eq(s.map.grid().get_terrain(water), Terrain.Type.PLAINS)
 
 
 func test_from_setup_rejects_bad_objectives() -> void:

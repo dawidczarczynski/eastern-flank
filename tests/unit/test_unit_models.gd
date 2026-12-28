@@ -124,8 +124,8 @@ func test_unknown_id_returns_fallback_node() -> void:
 
 
 func test_hit_reset_leaves_no_flash_behind() -> void:
-	var state := GameState.new(Fixtures.plains_grid(2), 2, 1)
-	var unit := state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(2), 2, 1)
+	var unit := state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 0)))
 	var hud := Control.new()
 	var view := UnitView.new()
 	view.setup(unit, state.faction_of(0), Vector3.ZERO, hud, Callable())
@@ -336,10 +336,10 @@ func test_camo_shader_exposes_both_pattern_modes() -> void:
 
 
 func test_hit_reset_works_on_camo_surfaces() -> void:
-	var state := GameState.new(Fixtures.plains_grid(2), 2, 1)
+	var state := Fixtures.battle(Fixtures.plains_grid(2), 2, 1)
 	var definition := Fixtures.infantry()
 	definition.id = &"pl_mech_infantry"
-	var unit := state.add_unit(0, definition, Vector2i(0, 0))
+	var unit := state.add_unit(0, definition, Fixtures.at(Vector2i(0, 0)))
 	var hud := Control.new()
 	var view := UnitView.new()
 	view.setup(unit, state.faction_of(0), Vector3.ZERO, hud, Callable())

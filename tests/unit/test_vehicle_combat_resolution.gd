@@ -18,7 +18,7 @@ func before_each() -> void:
 
 
 func _reset(seed_value: int) -> void:
-	state = GameState.new(Fixtures.plains_grid(7), 2, seed_value)
+	state = Fixtures.battle(Fixtures.plains_grid(7), 2, seed_value)
 	state.vehicle_level = true
 	sim = GameSimulation.new(state)
 	events = []
@@ -26,7 +26,7 @@ func _reset(seed_value: int) -> void:
 
 
 func _add(player: int, definition: UnitDefinition, coord: Vector2i) -> Unit:
-	var unit := state.add_unit(player, definition, coord)
+	var unit := state.add_unit(player, definition, Fixtures.at(coord))
 	unit.hp = definition.element_hp
 	return unit
 
@@ -125,7 +125,7 @@ func test_ambush_reaction_fires_element_shots_and_reports_damage() -> void:
 	ambusher.hp = 2  # damaged: 1 shot
 	var probe := _rng_copy()
 	var hits := _replay_hits(probe, 1, 100, 19)
-	assert_true(sim.execute(MoveUnitCommand.new(mover.id, Vector2i(2, 0))))
+	assert_true(sim.execute(MoveUnitCommand.new(mover.id, Fixtures.at(Vector2i(2, 0)))))
 	var hit := _of_type(&"unit_attacked")[0]
 	assert_eq(hit["reaction"], true)
 	assert_eq(hit["shots"], 1)
@@ -140,7 +140,7 @@ func test_full_ambusher_draws_two_shots() -> void:
 	ambusher.ambush = true
 	var probe := _rng_copy()
 	var hits := _replay_hits(probe, 2, 100, 19)
-	assert_true(sim.execute(MoveUnitCommand.new(mover.id, Vector2i(2, 0))))
+	assert_true(sim.execute(MoveUnitCommand.new(mover.id, Fixtures.at(Vector2i(2, 0)))))
 	var hit := _of_type(&"unit_attacked")[0]
 	assert_eq(hit["shots"], 2)
 	assert_eq(hit["damage"], hits)
@@ -159,8 +159,8 @@ func test_fire_support_reports_the_damage_state() -> void:
 
 func test_flag_off_events_have_no_damage_state() -> void:
 	state.vehicle_level = false
-	var t := state.add_unit(1, T72, Vector2i(1, 0))
-	var a := state.add_unit(0, ABRAMS, Vector2i(0, 0))
+	var t := state.add_unit(1, T72, Fixtures.at(Vector2i(1, 0)))
+	var a := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
 	state.fire_support_left[0] = 1
 	assert_true(sim.execute(FireSupportCommand.new(0, t.id)))
 	assert_true(sim.execute(AttackCommand.new(a.id, t.id)))
@@ -173,11 +173,11 @@ func test_damaged_ifv_starts_a_flagged_scenario_with_one_less_move() -> void:
 	ifv.element_hp = 2
 	ifv.damaged_effect = UnitDefinition.EFFECT_MOVE_MINUS_1
 	ifv.move_points = 4
-	var unit := state.add_unit(0, ifv, Vector2i(0, 0))
+	var unit := state.add_unit(0, ifv, Fixtures.at(Vector2i(0, 0)))
 	unit.hp = 1
 	assert_eq(VehicleCombat.move_points(state, unit), 3)
 	BattleSetup.vehicle_level_default = true
 	var game := Scenario.suwalki_battle(3)
 	BattleSetup.vehicle_level_default = false
 	for u: Unit in game.units.values():
-		assert_eq(u.moves_left, VehicleCombat.move_points(game, u))
+		assert_eq(u.move_budget_left, Fixtures.budget(VehicleCombat.move_points(game, u)))

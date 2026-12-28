@@ -4,6 +4,8 @@ extends TestCase
 ## may choose for its motor rifle companies – data, expansion, setup JSON, validation, the contact
 ## battle that carries it and losses back. Without the variant the company keeps its BTR-82As.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const Data := preload("res://tests/unit/test_contribution_data.gd")
 const BMP := preload("res://data/units/bmp_3.tres")
 const SQUAD := preload("res://data/units/ru_motor_rifle.tres")

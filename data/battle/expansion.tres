@@ -7,6 +7,7 @@ script = ExtResource("1_rules")
 k_mode = &"per_side"
 scenario_unit_cap = 32
 contact_unit_cap = 60
+deploy_spacing_m = 100
 squad_weight = 2
 carrier_weight = 1
 other_weight = 1

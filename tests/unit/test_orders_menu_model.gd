@@ -17,11 +17,11 @@ var enemy: Unit
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(15), 2, 1)
-	tank = state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	squad = state.add_unit(0, SQUAD, Vector2i(-3, 0))
-	mlrs = state.add_unit(0, HOMAR, Vector2i(-6, 3))
-	enemy = state.add_unit(1, SQUAD, Vector2i(2, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(15), 2, 1)
+	tank = state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	squad = state.add_unit(0, SQUAD, Fixtures.at(Vector2i(-3, 0)))
+	mlrs = state.add_unit(0, HOMAR, Fixtures.at(Vector2i(-6, 3)))
+	enemy = state.add_unit(1, SQUAD, Fixtures.at(Vector2i(2, 0)))
 
 
 func _slots(unit: Unit) -> Array:
@@ -62,7 +62,7 @@ func test_slot_three_depends_on_the_class() -> void:
 	assert_eq(_slots(squad)[2]["icon"], &"ambush")
 	assert_eq(_slots(mlrs)[2]["icon"], &"scoot")
 	# Self-propelled artillery has no class order in the data: Scoot shown disabled.
-	var k9 := state.add_unit(0, K9, Vector2i(-8, 6))
+	var k9 := state.add_unit(0, K9, Fixtures.at(Vector2i(-8, 6)))
 	var slot: Dictionary = _slots(k9)[2]
 	assert_eq(slot["action"], &"scoot")
 	assert_false(slot["enabled"])
@@ -97,7 +97,7 @@ func test_disabled_slots_carry_the_validate_reason() -> void:
 func test_scoot_needs_a_shot_first() -> void:
 	var slot: Dictionary = _slots(mlrs)[2]
 	assert_false(slot["enabled"])
-	assert_eq(ScootCommand.new(mlrs.id, mlrs.coord).unit_problem(state), "not_fired")
+	assert_eq(ScootCommand.new(mlrs.id, mlrs.position).unit_problem(state), "not_fired")
 	assert_eq(slot["reason"], "Fire first.")
 
 
@@ -155,20 +155,20 @@ func test_summary_names_the_unit() -> void:
 
 
 func test_targets_are_exactly_the_hexes_whose_command_validates() -> void:
-	var moved := state.add_unit(1, SQUAD, Vector2i(0, -2))  # a second enemy 2 hexes away
+	var moved := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(0, -2)))  # a second enemy 2 hexes away
 	var blind := OrdersMenuModel.targets(state, tank.id, OrderRules.BLIND_FIRE)
 	assert_eq(blind.size(), 2)
-	assert_true(blind.has(enemy.coord))
-	assert_true(blind.has(moved.coord))
+	assert_true(blind.has(Fixtures.hex(enemy.position)))
+	assert_true(blind.has(Fixtures.hex(moved.position)))
 	var smoke := OrdersMenuModel.targets(state, tank.id, OrderRules.SMOKE)
 	assert_eq(smoke.size(), 18)  # the 6 + 12 hexes at distance 1-2
-	for coord in state.grid.coords():
-		var valid := SmokeCommand.new(tank.id, coord).validate(state) == ""
+	for coord in state.map.grid().coords():
+		var valid := SmokeCommand.new(tank.id, Fixtures.at(coord)).validate(state) == ""
 		assert_eq(smoke.has(coord), valid, "smoke %s" % coord)
 	var move := OrdersMenuModel.targets(state, tank.id, OrdersMenuModel.MOVE)
 	for coord in move:
-		assert_eq(MoveUnitCommand.new(tank.id, coord).validate(state), "")
-	assert_false(move.has(tank.coord))
+		assert_eq(MoveUnitCommand.new(tank.id, Fixtures.at(coord)).validate(state), "")
+	assert_false(move.has(Fixtures.hex(tank.position)))
 
 
 func test_targets_do_not_change_the_state() -> void:

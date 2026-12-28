@@ -15,11 +15,11 @@ func after_all() -> void:
 	TranslationServer.set_locale(_previous_locale)
 
 
-## Player 1 attacks the objective (3, 4), player 0 holds it; 12 turns.
+## Player 1 attacks the objective, player 0 holds it; 12 turns.
 static func _setup() -> BattleSetup:
 	var setup := BattleSetup.new()
 	setup.attacker = 1
-	setup.objectives = ContactMap.objectives(1, Vector2i(3, 4), 12)
+	setup.objectives = ContactMap.objectives(1, Vector2(1375, 866), 12, 125)
 	var tasks: Array[StringName] = [&"defend", &"attack"]
 	for player in 2:
 		var mission := BattleSetup.Mission.new()

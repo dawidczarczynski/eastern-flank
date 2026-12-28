@@ -26,7 +26,7 @@ func _initialize() -> void:
 			return
 	var setup := _setup(map_id, region)
 	var state := Scenario.from_setup(setup) if setup != null else null
-	var grid := state.grid if state != null else null
+	var grid := state.map.grid() if state != null else null
 	if grid == null:
 		printerr("No map '%s'%s" % [map_id, " / region " + region if region != "" else ""])
 		quit(2)

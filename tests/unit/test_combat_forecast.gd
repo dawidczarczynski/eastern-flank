@@ -12,14 +12,14 @@ var state: GameState
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(7), 2, 1)
+	state = Fixtures.battle(Fixtures.plains_grid(7), 2, 1)
 
 
 func _forecast(
 	attacker_def: UnitDefinition, defender_def: UnitDefinition, distance: int = 1
 ) -> CombatForecast:
-	var a := state.add_unit(0, attacker_def, Vector2i(0, 0))
-	var d := state.add_unit(1, defender_def, Vector2i(distance, 0))
+	var a := state.add_unit(0, attacker_def, Fixtures.at(Vector2i(0, 0)))
+	var d := state.add_unit(1, defender_def, Fixtures.at(Vector2i(distance, 0)))
 	return AttackCommand.forecast(state, a, d)
 
 
@@ -85,8 +85,8 @@ func test_abrams_next_to_an_uragan_has_no_counter() -> void:
 
 
 func test_expected_damage_follows_the_attackers_strength() -> void:
-	var a := state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	var d := state.add_unit(1, SQUAD, Vector2i(1, 0))
+	var a := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	var d := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(1, 0)))
 	for hp in range(0, 11):
 		a.hp = hp
 		var f := AttackCommand.forecast(state, a, d)
@@ -97,8 +97,8 @@ func test_expected_damage_follows_the_attackers_strength() -> void:
 
 
 func test_expected_damage_is_capped_by_the_targets_hp() -> void:
-	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Vector2i(0, 0))
-	var d := state.add_unit(1, SQUAD, Vector2i(1, 0))
+	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Fixtures.at(Vector2i(0, 0)))
+	var d := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(1, 0)))
 	d.hp = 4
 	var f := AttackCommand.forecast(state, a, d)
 	_near(f.expected_damage, 4.0, 1e-9)
@@ -111,8 +111,8 @@ func test_expected_damage_is_capped_by_the_targets_hp() -> void:
 func test_attacker_loss_chance_from_a_certain_counter() -> void:
 	# A 3-HP squad attacks an A20 6-HP fighter: it deals at most 3, so at least 3 counter shots
 	# answer, every one of them hits (hit_on capped at 6 on a d6) and the squad always dies.
-	var a := state.add_unit(0, SQUAD, Vector2i(0, 0))
-	var d := state.add_unit(1, Fixtures.fighter(20, 9, 6), Vector2i(1, 0))
+	var a := state.add_unit(0, SQUAD, Fixtures.at(Vector2i(0, 0)))
+	var d := state.add_unit(1, Fixtures.fighter(20, 9, 6), Fixtures.at(Vector2i(1, 0)))
 	a.hp = 3
 	var f := AttackCommand.forecast(state, a, d)
 	_near(f.attacker_loss_chance, 1.0, 1e-9)
@@ -122,8 +122,8 @@ func test_attacker_loss_chance_from_a_certain_counter() -> void:
 
 
 func test_forecast_touches_neither_the_rng_nor_units() -> void:
-	var a := state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	var d := state.add_unit(1, T72B3, Vector2i(1, 0))
+	var a := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	var d := state.add_unit(1, T72B3, Fixtures.at(Vector2i(1, 0)))
 	state.rng.randi()
 	var rng_state := state.rng.state
 	var before := state.snapshot()

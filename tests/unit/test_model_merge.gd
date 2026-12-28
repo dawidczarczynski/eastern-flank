@@ -4,6 +4,8 @@ extends TestCase
 ## sources, falls back to separate parts beyond its limits and carries levels of detail; UnitView's
 ## hit flash / death fade reach the merged meshes through the paint shader, not an overlay pass.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const TANK := &"m1a2_sepv3"
 const SQUAD := &"pl_mech_infantry"
 const MLRS := &"homar_k"
@@ -223,7 +225,7 @@ func test_beyond_the_limits_parts_stay_separate() -> void:
 func _view(unit_id: StringName, merged: bool) -> UnitView:
 	ModelParts.merging = merged
 	var definition: UnitDefinition = load("res://data/units/%s.tres" % unit_id)
-	var unit := Unit.new(1, 0, definition, Vector2i.ZERO)
+	var unit := Unit.new(1, 0, definition, Fixtures.at(Vector2i.ZERO))
 	var hud := Control.new()
 	_nodes.append(hud)
 	var view := UnitView.new()

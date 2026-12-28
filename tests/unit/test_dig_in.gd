@@ -11,9 +11,9 @@ var rejections: Array[String] = []
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(4), 2, 1)
-	unit = state.add_unit(0, _typed(Fixtures.infantry(), &"infantry"), Vector2i(0, 0))
-	enemy = state.add_unit(1, _typed(Fixtures.infantry(), &"infantry"), Vector2i(1, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(4), 2, 1)
+	unit = state.add_unit(0, _typed(Fixtures.infantry(), &"infantry"), Fixtures.at(Vector2i(0, 0)))
+	enemy = state.add_unit(1, _typed(Fixtures.infantry(), &"infantry"), Fixtures.at(Vector2i(1, 0)))
 	sim = GameSimulation.new(state)
 	sim.event_emitted.connect(func(e: Dictionary) -> void: events.append(e))
 	sim.command_rejected.connect(
@@ -41,7 +41,7 @@ func test_order_data_and_class_lists() -> void:
 	assert_true(def.allowed_classes.has(&"infantry"))
 	assert_true(def.allowed_classes.has(&"tank"))
 	assert_eq(OrderRules.orders_for(unit), [&"blind_fire", &"ambush", &"dig_in"])
-	var mlrs := state.add_unit(0, _typed(Fixtures.infantry(), &"mlrs"), Vector2i(0, 2))
+	var mlrs := state.add_unit(0, _typed(Fixtures.infantry(), &"mlrs"), Fixtures.at(Vector2i(0, 2)))
 	assert_eq(OrderRules.orders_for(mlrs), [&"blind_fire", &"scoot"])
 
 
@@ -51,11 +51,11 @@ func test_dig_in_applies_state_and_events() -> void:
 	assert_true(unit.has_attacked)
 	assert_true(unit.activated)
 	assert_eq(unit.slot_order, &"dig_in")
-	assert_eq(unit.moves_left, 0)
+	assert_eq(unit.move_budget_left, 0)
 	assert_eq(events[0]["type"], &"unit_order_issued")
 	assert_eq(events[0]["unit_id"], unit.id)
 	assert_eq(events[0]["order"], &"dig_in")
-	assert_eq(events[0]["target"], unit.coord)
+	assert_eq(events[0]["target"], unit.position)
 
 
 func test_command_points_event_follows_the_order() -> void:
@@ -78,8 +78,8 @@ func test_snapshot_has_order_keys_only_when_set() -> void:
 
 
 func test_damage_bonus_values() -> void:
-	var striker := state.add_unit(1, Fixtures.fighter(5, 2), Vector2i(2, 0))
-	var target := state.add_unit(0, Fixtures.fighter(1, 2), Vector2i(3, 0))
+	var striker := state.add_unit(1, Fixtures.fighter(5, 2), Fixtures.at(Vector2i(2, 0)))
+	var target := state.add_unit(0, Fixtures.fighter(1, 2), Fixtures.at(Vector2i(3, 0)))
 	assert_eq(AttackCommand.compute_damage(state, striker, target), 3)
 	target.dug = true
 	assert_eq(AttackCommand.compute_damage(state, striker, target), 1)
@@ -88,22 +88,22 @@ func test_damage_bonus_values() -> void:
 func test_dug_bonus_stacks_with_forest() -> void:
 	var grid := Fixtures.plains_grid(4)
 	grid.set_terrain(Vector2i(3, 0), Terrain.Type.FOREST)
-	var st := GameState.new(grid, 2, 1)
-	var striker := st.add_unit(1, Fixtures.fighter(7, 2), Vector2i(2, 0))
-	var target := st.add_unit(0, Fixtures.fighter(1, 2), Vector2i(3, 0))
+	var st := Fixtures.battle(grid, 2, 1)
+	var striker := st.add_unit(1, Fixtures.fighter(7, 2), Fixtures.at(Vector2i(2, 0)))
+	var target := st.add_unit(0, Fixtures.fighter(1, 2), Fixtures.at(Vector2i(3, 0)))
 	target.dug = true
 	assert_eq(AttackCommand.compute_damage(st, striker, target), 2)
 
 
 func test_forecast_uses_dug_defence() -> void:
-	var striker := state.add_unit(1, Fixtures.fighter(5, 2, 10, 2), Vector2i(2, 0))
-	var target := state.add_unit(0, Fixtures.fighter(1, 2), Vector2i(3, 0))
+	var striker := state.add_unit(1, Fixtures.fighter(5, 2, 10, 2), Fixtures.at(Vector2i(2, 0)))
+	var target := state.add_unit(0, Fixtures.fighter(1, 2), Fixtures.at(Vector2i(3, 0)))
 	target.dug = true
 	assert_eq(AttackCommand.forecast(state, striker, target).hit_on, 1)
 
 
 func test_dug_unit_still_counters() -> void:
-	var sure := state.add_unit(1, Fixtures.sure_fighter(4), Vector2i(0, 1))
+	var sure := state.add_unit(1, Fixtures.sure_fighter(4), Fixtures.at(Vector2i(0, 1)))
 	assert_true(sim.execute(DigInCommand.new(unit.id)))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	assert_true(sim.execute(AttackCommand.new(sure.id, unit.id)))
@@ -112,7 +112,7 @@ func test_dug_unit_still_counters() -> void:
 
 
 func test_rejections() -> void:
-	state.add_unit(0, _typed(Fixtures.infantry(), &"mlrs"), Vector2i(0, 2))
+	state.add_unit(0, _typed(Fixtures.infantry(), &"mlrs"), Fixtures.at(Vector2i(0, 2)))
 	assert_false(sim.execute(DigInCommand.new(99)))
 	assert_false(sim.execute(DigInCommand.new(enemy.id)))
 	assert_false(sim.execute(DigInCommand.new(3)))
@@ -123,7 +123,9 @@ func test_already_acted_after_attack_and_already_dug() -> void:
 	assert_true(sim.execute(AttackCommand.new(unit.id, enemy.id)))
 	assert_false(sim.execute(DigInCommand.new(unit.id)))
 	assert_eq(rejections[-1], "already_acted")
-	var other := state.add_unit(0, _typed(Fixtures.infantry(), &"infantry"), Vector2i(0, 2))
+	var other := state.add_unit(
+		0, _typed(Fixtures.infantry(), &"infantry"), Fixtures.at(Vector2i(0, 2))
+	)
 	assert_true(sim.execute(DigInCommand.new(other.id)))
 	assert_false(sim.execute(DigInCommand.new(other.id)))
 	assert_eq(rejections[-1], "already_acted")
@@ -135,7 +137,9 @@ func test_already_acted_after_attack_and_already_dug() -> void:
 func test_no_command_points_and_game_over() -> void:
 	state.set_command_points_per_turn([1, 1])
 	state.command_points = 1
-	var other := state.add_unit(0, _typed(Fixtures.infantry(), &"infantry"), Vector2i(0, 2))
+	var other := state.add_unit(
+		0, _typed(Fixtures.infantry(), &"infantry"), Fixtures.at(Vector2i(0, 2))
+	)
 	assert_true(sim.execute(DigInCommand.new(unit.id)))
 	assert_false(sim.execute(DigInCommand.new(other.id)))
 	assert_eq(rejections[-1], "no_command_points")
@@ -145,7 +149,7 @@ func test_attack_and_move_rejected_after_dig_in() -> void:
 	assert_true(sim.execute(DigInCommand.new(unit.id)))
 	assert_false(sim.execute(AttackCommand.new(unit.id, enemy.id)))
 	assert_eq(rejections[-1], "already_attacked")
-	assert_false(sim.execute(MoveUnitCommand.new(unit.id, Vector2i(0, 1))))
+	assert_false(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(0, 1)))))
 	assert_eq(rejections[-1], "unreachable")
 
 
@@ -155,7 +159,7 @@ func test_moving_clears_dug() -> void:
 	assert_true(unit.dug, "a unit stays dug turn after turn")
 	assert_eq(unit.slot_order, &"")
 	events.clear()
-	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Vector2i(0, 1))))
+	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(0, 1)))))
 	assert_false(unit.dug)
 	assert_eq(events[0]["type"], &"unit_moved")
 	assert_eq(events[1]["type"], &"unit_order_cleared")
@@ -199,7 +203,6 @@ func test_codec_round_trip() -> void:
 	assert_true(CommandCodec.from_dict({"type": "order_dig_in"}) == null)
 	assert_true(CommandCodec.from_dict({"type": "order_dig_in", "unit_id": "x"}) == null)
 	assert_true(CommandCodec.from_dict({"type": "order_nope", "unit_id": 1}) == null)
-	assert_eq(MatchRecord.VERSION, 2)
 
 
 func test_replay_with_dig_in_is_deterministic() -> void:

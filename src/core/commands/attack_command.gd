@@ -6,7 +6,8 @@ extends Command
 ## Per-element rolls (TASK-089a, GDD "Combat"): each strength
 ## point (HP) of the striker rolls a die with max_hp faces on GameState.rng and hits on a roll
 ## <= hit_on(); damage = the number of hits (0 is possible). Range (TASK-131a): a shot is legal
-## at min_hexes <= distance <= max_hexes and, for direct fire, with LineOfSight (fire_problem);
+## at min_range_m <= distance <= max_range_m and, for direct fire, with TacticalLineOfSight
+## (fire_problem);
 ## beyond the effective range the hit chance falls linearly to 50 % at the maximum range
 ## (hit_faces). A full-strength company within its effective range therefore deals
 ## compute_damage() on average.
@@ -17,7 +18,7 @@ extends Command
 
 ## Slack of the metre range rules in centimetres: positions snapped to 1 cm put hex centres up to
 ## about 1 cm further apart (or closer) than whole tile pitches.
-const _RANGE_TOLERANCE_CM := 1
+const RANGE_TOLERANCE_CM := 1
 
 var attacker_id: int
 var target_id: int
@@ -39,44 +40,28 @@ static func valid_targets(state: GameState, attacker_id: int) -> Array[int]:
 	return result
 
 
-## Every grid coordinate the unit could hit from where it stands (fire_problem is ""), own tile
-## excluded.
-static func tiles_in_range(state: GameState, unit: Unit) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for c in state.grid.coords():
-		if c != unit.coord and fire_problem(state, unit.definition, unit.coord, c) == "":
-			result.append(c)
-	return result
-
-
-## Why a unit of `definition` standing on `from` cannot fire at the hex `to`: "out_of_range"
-## (distance > max_hexes), "too_close" (distance < min_hexes) or "no_line_of_sight" (direct
-## fire, LineOfSight); "" when it can.
+## Why a unit of `definition` standing at `from` cannot fire at the point `to` (metres):
+## fire_problem_m at their distance; the ray is traced only for direct fire that is in range.
 static func fire_problem(
-	state: GameState, definition: UnitDefinition, from: Vector2i, to: Vector2i
+	state: GameState, definition: UnitDefinition, from: Vector2, to: Vector2
 ) -> String:
-	var d := Hex.distance(from, to)
-	if d > definition.max_hexes():
-		return "out_of_range"
-	if d < definition.min_hexes():
-		return "too_close"
-	if not definition.is_indirect() and not state.has_line_of_sight(from, to):
+	var problem := fire_problem_m(definition, from.distance_to(to), true)
+	if problem == "" and not definition.is_indirect() and not state.has_line_of_sight(from, to):
 		return "no_line_of_sight"
-	return ""
+	return problem
 
 
-## fire_problem at a distance of `distance_m` metres (TASK-207; the hex version stays until
-## TASK-208): "out_of_range" (beyond max_range_m), "too_close" (within min_range_m), both compared
-## in whole centimetres with _RANGE_TOLERANCE_CM,
-## or "no_line_of_sight" (direct fire without `line_of_sight`); "" when it can fire. At
-## TacticalSpace.hexes_to_m(n) it gives fire_problem's verdict for n hexes.
+## Why a unit of `definition` cannot fire over `distance_m` metres: "out_of_range" (beyond
+## max_range_m), "too_close" (within min_range_m), both compared in whole centimetres with
+## RANGE_TOLERANCE_CM, or "no_line_of_sight" (direct fire without `line_of_sight`); "" when it can
+## fire.
 static func fire_problem_m(
 	definition: UnitDefinition, distance_m: float, line_of_sight: bool
 ) -> String:
 	var cm := roundi(distance_m * 100.0)
-	if cm > definition.max_range_m * 100 + _RANGE_TOLERANCE_CM:
+	if cm > definition.max_range_m * 100 + RANGE_TOLERANCE_CM:
 		return "out_of_range"
-	if cm < definition.min_range_m * 100 - _RANGE_TOLERANCE_CM:
+	if cm < definition.min_range_m * 100 - RANGE_TOLERANCE_CM:
 		return "too_close"
 	if not definition.is_indirect() and not line_of_sight:
 		return "no_line_of_sight"
@@ -84,8 +69,8 @@ static func fire_problem_m(
 
 
 ## Faces of a d(max_hp) that hit: the rolls with roll * 2 * span <= base * (2 * span - over),
-## span = max_hexes - effective_hexes, over = max(0, distance - effective_hexes) (full chance
-## up to the effective range, half at the maximum). span 0 = no falloff: rolls <= base.
+## span = maximum - effective range, over = max(0, distance - effective range) in the same unit
+## (full chance up to the effective range, half at the maximum). span 0 = no falloff: rolls <= base.
 ## Integer maths only, capped to 0 … max_hp.
 @warning_ignore("integer_division")
 static func hit_faces(base: int, max_hp: int, span: int, over: int) -> int:
@@ -94,19 +79,8 @@ static func hit_faces(base: int, max_hp: int, span: int, over: int) -> int:
 	return clampi(base * (2 * span - over) / (2 * span), 0, max_hp)
 
 
-## Share of the full hit chance left at hex distance `distance` (1.0 up to the effective range,
-## 0.5 at the maximum) – what hit_faces applies before rounding down.
-static func range_factor(definition: UnitDefinition, distance: int) -> float:
-	var span := definition.max_hexes() - definition.effective_hexes()
-	var over := maxi(0, distance - definition.effective_hexes())
-	if span <= 0 or over <= 0:
-		return 1.0
-	return float(2 * span - over) / (2 * span)
-
-
-## range_factor at `distance_m` metres (TASK-207): 1.0 up to effective_range_m, falling linearly
-## to 0.5 at max_range_m – continuous, so between ranges that are not whole hexes it differs from
-## the hex version (which floors both ranges to hexes); equal at whole-hex ranges.
+## Share of the full hit chance left at `distance_m` metres: 1.0 up to effective_range_m, falling
+## linearly to 0.5 at max_range_m – what hit_faces applies before rounding down.
 static func range_factor_m(definition: UnitDefinition, distance_m: float) -> float:
 	var span := _span_cm(definition)
 	var over := _over_cm(definition, distance_m)
@@ -115,7 +89,7 @@ static func range_factor_m(definition: UnitDefinition, distance_m: float) -> flo
 	return float(2 * span - over) / (2 * span)
 
 
-## max_range_m - effective_range_m in centimetres: the falloff span of the metre overloads.
+## max_range_m - effective_range_m in centimetres: the falloff span.
 static func _span_cm(definition: UnitDefinition) -> int:
 	return (definition.max_range_m - definition.effective_range_m) * 100
 
@@ -127,8 +101,8 @@ static func _over_cm(definition: UnitDefinition, distance_m: float) -> int:
 
 
 ## Attack margin max(1, attack - (defense + defender's position bonus + terrain defense bonus of
-## the defender's tile, + Dig in)): the average damage of a full-strength attacker. The
-## attacker's own tile is ignored.
+## the defender's position, + Dig in)): the average damage of a full-strength attacker. The
+## attacker's own ground is ignored.
 ## `modifier` adds to the attacker's attack (Blind fire -1).
 static func compute_damage(
 	state: GameState, attacker: Unit, defender: Unit, modifier: int = 0
@@ -137,12 +111,12 @@ static func compute_damage(
 
 
 ## The defender's defence against a strike: defense + its side's position bonus + the terrain
-## defense bonus of its tile + order bonuses (Dig in).
+## defense bonus at its position + order bonuses (Dig in).
 static func defence(state: GameState, defender: Unit) -> int:
 	return (
 		defender.definition.defense
 		+ state.position_bonus_per_player[defender.owner_id]
-		+ state.grid.defense_bonus(defender.coord)
+		+ state.map.defense_bonus_at(defender.position)
 		+ OrderRules.defence_bonus(defender)
 	)
 
@@ -165,39 +139,18 @@ static func die(state: GameState, striker: Unit) -> int:
 ## distance: hit_faces(compute_damage(), …) – min(compute_damage(), max_hp) within the
 ## effective range.
 static func hit_on(state: GameState, striker: Unit, victim: Unit) -> int:
-	return hit_on_at(state, striker, victim, Hex.distance(striker.coord, victim.coord))
+	return hit_on_at_m(state, striker, victim, striker.position.distance_to(victim.position))
 
 
-## hit_on as if the two units stood `distance` hexes apart.
-static func hit_on_at(
-	state: GameState, striker: Unit, victim: Unit, distance: int, modifier: int = 0
-) -> int:
-	var definition := striker.definition
-	if state.vehicle_level:
-		return VehicleCombat.hit_on(
-			HitTable.shipped().chance(VehicleCombat.margin(state, striker, victim, modifier)),
-			definition.max_hexes() - definition.effective_hexes(),
-			maxi(0, distance - definition.effective_hexes())
-		)
-	return hit_faces(
-		AttackCommand.compute_damage(state, striker, victim, modifier),
-		definition.max_hp,
-		definition.max_hexes() - definition.effective_hexes(),
-		maxi(0, distance - definition.effective_hexes())
-	)
-
-
-## hit_on as if the two units stood `distance_m` metres apart (TASK-207; the hex hit_on_at
-## stays until TASK-208): the same integer maths on a falloff span and overshoot in centimetres
-## (range_factor_m), so at TacticalSpace.hexes_to_m(n) it equals hit_on_at(n) for ranges in
-## whole hexes.
+## hit_on as if the two units stood `distance_m` metres apart: hit_faces (or VehicleCombat.hit_on)
+## on a falloff span and overshoot in whole centimetres (range_factor_m).
 static func hit_on_at_m(
 	state: GameState, striker: Unit, victim: Unit, distance_m: float, modifier: int = 0
 ) -> int:
 	var definition := striker.definition
 	var span := _span_cm(definition)
 	# Without the slack 1 cm of snapping noise would cost a face where the maths rounds down.
-	var over := maxi(0, _over_cm(definition, distance_m) - _RANGE_TOLERANCE_CM)
+	var over := maxi(0, _over_cm(definition, distance_m) - RANGE_TOLERANCE_CM)
 	if state.vehicle_level:
 		return VehicleCombat.hit_on(
 			HitTable.shipped().chance(VehicleCombat.margin(state, striker, victim, modifier)),
@@ -216,8 +169,8 @@ static func hit_on_at_m(
 ## of them whatever the results; returns the number of hits (before clamping the victim's HP).
 static func roll_hits(state: GameState, striker: Unit, victim: Unit, modifier: int = 0) -> int:
 	var faces := AttackCommand.die(state, striker)
-	var target := AttackCommand.hit_on_at(
-		state, striker, victim, Hex.distance(striker.coord, victim.coord), modifier
+	var target := AttackCommand.hit_on_at_m(
+		state, striker, victim, striker.position.distance_to(victim.position), modifier
 	)
 	var hits := 0
 	for i in AttackCommand.shots_at(state, striker, striker.hp):
@@ -256,14 +209,14 @@ func _combat_rule_violation(state: GameState, attacker: Unit, target: Unit) -> S
 		return "not_an_enemy"
 	if attacker.has_attacked:
 		return "already_attacked"
-	return fire_problem(state, attacker.definition, attacker.coord, target.coord)
+	return fire_problem(state, attacker.definition, attacker.position, target.position)
 
 
 func apply(state: GameState) -> Array[Dictionary]:
 	var attacker := state.get_unit(attacker_id)
 	var target := state.get_unit(target_id)
 	attacker.has_attacked = true
-	attacker.moves_left = 0
+	attacker.end_movement()
 	var activation := state.activate(attacker)
 	var events := AttackCommand.strike(state, attacker, target, false)
 	# command_points_changed (first activation of a limited player) follows the first unit_attacked.
@@ -274,13 +227,13 @@ func apply(state: GameState) -> Array[Dictionary]:
 
 
 ## A surviving target that can fire back (range, line of sight) hits back once, rolling the
-## HP it has left. It is not an action: the target's has_attacked / moves_left are untouched
+## HP it has left. It is not an action: the target's has_attacked / movement are untouched
 ## and a counter never provokes another counter.
 static func counter(state: GameState, attacker: Unit, target: Unit) -> Array[Dictionary]:
 	if (
 		target.is_alive()
 		and not state.is_over()
-		and fire_problem(state, target.definition, target.coord, attacker.coord) == ""
+		and fire_problem(state, target.definition, target.position, attacker.position) == ""
 	):
 		return strike(state, target, attacker, true)
 	return []

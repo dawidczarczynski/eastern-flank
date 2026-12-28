@@ -7,3 +7,4 @@ script = ExtResource("1_ord")
 id = &"ambush"
 allowed_classes = Array[StringName]([&"infantry"])
 attack_modifier = 1
+radius_m = 260

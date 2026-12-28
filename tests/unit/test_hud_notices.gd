@@ -9,9 +9,9 @@ var _state: GameState
 
 
 func before_each() -> void:
-	_state = GameState.new(Fixtures.plains_grid(3), 2, 1)
-	_state.add_unit(0, Fixtures.infantry(), Vector2i(-3, 0))
-	_state.add_unit(1, Fixtures.infantry(), Vector2i(3, 0))
+	_state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	_state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 0)))
+	_state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, 0)))
 	_hud = BattleHud.new()
 	_hud.setup(0)
 	_hud.refresh(_state)
@@ -127,12 +127,18 @@ func test_reject_toasts_match_command_reasons() -> void:
 	var toasts: Dictionary = load("res://src/presentation/battle_controller.gd").REJECT_TOASTS
 	for reason: String in toasts:
 		var found := false
-		for path in ["attack_command", "move_unit_command", "fire_support_command"]:
-			var source := FileAccess.get_file_as_string("res://src/core/commands/%s.gd" % path)
+		for path in [
+			"commands/attack_command",
+			"commands/move_unit_command",
+			"commands/fire_support_command",
+			"movement",
+		]:
+			var source := FileAccess.get_file_as_string("res://src/core/%s.gd" % path)
 			found = (
 				found
 				or source.contains('return "%s"' % reason)
 				or source.contains('problem = "%s"' % reason)
+				or source.contains('else "%s"' % reason)
 			)
 		assert_true(found, "no command returns the reason '%s'" % reason)
 

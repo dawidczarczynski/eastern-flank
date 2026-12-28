@@ -24,7 +24,10 @@ func apply(state: GameState) -> Array[Dictionary]:
 		state.turn += 1
 	state.fire_support_used_turn[state.current_player] = false
 	for unit in state.units_of(state.current_player):
-		unit.moves_left = VehicleCombat.move_points(state, unit)
+		unit.move_budget_left = MovementRules.shipped().budget_of(
+			VehicleCombat.move_points(state, unit)
+		)
+		unit.move_interrupted = false
 		unit.has_attacked = false
 		unit.activated = false
 		unit.slot_order = &""
@@ -46,12 +49,20 @@ func apply(state: GameState) -> Array[Dictionary]:
 				)
 			)
 	# The owner's smoke lasts through the enemy's turn and ends as the owner's next turn starts.
-	for i in range(state.smoke_hexes.size() - 1, -1, -1):
-		var smoke := state.smoke_hexes[i]
+	for i in range(state.smoke.size() - 1, -1, -1):
+		var smoke := state.smoke[i]
 		if smoke["owner"] == state.current_player:
-			state.smoke_hexes.remove_at(i)
-			events.append(
-				{"type": &"smoke_cleared", "coord": smoke["coord"], "owner": smoke["owner"]}
+			state.smoke.remove_at(i)
+			(
+				events
+				. append(
+					{
+						"type": &"smoke_cleared",
+						"position": smoke["position"],
+						"radius_m": smoke["radius_m"],
+						"owner": smoke["owner"],
+					}
+				)
 			)
 	state.command_points = state.command_points_per_turn[state.current_player]
 	if state.is_command_limited(state.current_player):

@@ -23,16 +23,16 @@ func after_each() -> void:
 func before_each() -> void:
 	rejections.clear()
 	events.clear()
-	state = GameState.new(Fixtures.plains_grid(6), 2, 1)
-	a1 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Vector2i(0, 0))
-	a2 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Vector2i(0, 2))
-	b1 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Vector2i(0, -2))
-	c1 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Vector2i(-2, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(6), 2, 1)
+	a1 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Fixtures.at(Vector2i(0, 0)))
+	a2 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Fixtures.at(Vector2i(0, 2)))
+	b1 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Fixtures.at(Vector2i(0, -2)))
+	c1 = state.add_unit(0, Fixtures.fighter(4, 2, 10), Fixtures.at(Vector2i(-2, 0)))
 	a1.platoon = "k/p1"
 	a2.platoon = "k/p1"
 	b1.platoon = "k/p2"
 	c1.platoon = "k/p3"
-	enemy = state.add_unit(1, Fixtures.fighter(4, 2, 30), Vector2i(1, 0))
+	enemy = state.add_unit(1, Fixtures.fighter(4, 2, 30), Fixtures.at(Vector2i(1, 0)))
 	state.per_order_points = true
 	sim = GameSimulation.new(state)
 	sim.command_rejected.connect(
@@ -47,15 +47,15 @@ func _limit(points: int) -> void:
 
 func test_every_order_costs_a_point_example() -> void:
 	_limit(3)
-	assert_true(sim.execute(MoveUnitCommand.new(a1.id, Vector2i(0, 1))))
+	assert_true(sim.execute(MoveUnitCommand.new(a1.id, Fixtures.at(Vector2i(0, 1)))))
 	assert_eq(state.command_points, 2)
 	assert_true(sim.execute(AttackCommand.new(a1.id, enemy.id)))
 	assert_eq(state.command_points, 1)
-	assert_true(sim.execute(MoveUnitCommand.new(a2.id, Vector2i(0, 3))))
+	assert_true(sim.execute(MoveUnitCommand.new(a2.id, Fixtures.at(Vector2i(0, 3)))))
 	assert_eq(state.command_points, 0)
 	var before := state.snapshot()
-	assert_false(sim.execute(MoveUnitCommand.new(b1.id, Vector2i(0, -3))))
-	assert_false(sim.execute(MoveUnitCommand.new(a1.id, Vector2i(0, 0))))
+	assert_false(sim.execute(MoveUnitCommand.new(b1.id, Fixtures.at(Vector2i(0, -3)))))
+	assert_false(sim.execute(MoveUnitCommand.new(a1.id, Fixtures.at(Vector2i(0, 0)))))
 	assert_eq(rejections, ["no_command_points", "no_command_points"] as Array[String])
 	assert_eq(state.snapshot(), before)
 
@@ -63,14 +63,14 @@ func test_every_order_costs_a_point_example() -> void:
 func test_flag_off_keeps_one_point_per_unit() -> void:
 	state.per_order_points = false
 	_limit(2)
-	assert_true(sim.execute(MoveUnitCommand.new(a1.id, Vector2i(0, 1))))
+	assert_true(sim.execute(MoveUnitCommand.new(a1.id, Fixtures.at(Vector2i(0, 1)))))
 	assert_true(sim.execute(AttackCommand.new(a1.id, enemy.id)))
 	assert_eq(state.command_points, 1)
 
 
 func test_command_points_changed_per_order() -> void:
 	_limit(3)
-	sim.execute(MoveUnitCommand.new(a1.id, Vector2i(0, 1)))
+	sim.execute(MoveUnitCommand.new(a1.id, Fixtures.at(Vector2i(0, 1))))
 	sim.execute(AttackCommand.new(a1.id, enemy.id))
 	var remaining: Array[int] = []
 	for e in events:
@@ -83,7 +83,7 @@ func test_platoon_cost_counts_distinct_platoons() -> void:
 	_limit(5)
 	assert_eq(state.platoon_cost([a1.id, b1.id, c1.id]), 3)
 	assert_eq(state.platoon_cost([a1.id, a2.id]), 1)
-	sim.execute(MoveUnitCommand.new(a1.id, Vector2i(0, 1)))
+	sim.execute(MoveUnitCommand.new(a1.id, Fixtures.at(Vector2i(0, 1))))
 	assert_eq(state.platoon_cost([a1.id, a2.id]), 1, "earlier orders give no discount")
 
 
@@ -103,7 +103,7 @@ func test_group_with_too_few_points_is_rejected_atomically() -> void:
 	assert_eq(state.command_points, 0)
 	assert_eq(spent.size(), 1)
 	assert_eq(spent[0]["remaining"], 0)
-	assert_false(sim.execute(MoveUnitCommand.new(a1.id, Vector2i(0, 1))))
+	assert_false(sim.execute(MoveUnitCommand.new(a1.id, Fixtures.at(Vector2i(0, 1)))))
 	assert_eq(rejections, ["no_command_points"] as Array[String])
 
 

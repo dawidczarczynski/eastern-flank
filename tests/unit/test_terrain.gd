@@ -91,17 +91,17 @@ func test_damage_on_real_terrain() -> void:
 	for t: Terrain.Type in expected:
 		var grid := Fixtures.plains_grid(2)
 		grid.set_terrain(Vector2i(1, 0), t)
-		var state := GameState.new(grid, 2, 1)
-		var attacker := state.add_unit(0, ABRAMS, Vector2i.ZERO)
-		var defender := state.add_unit(1, SQUAD, Vector2i(1, 0))
+		var state := Fixtures.battle(grid, 2, 1)
+		var attacker := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i.ZERO))
+		var defender := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(1, 0)))
 		assert_eq(AttackCommand.compute_damage(state, attacker, defender), expected[t], str(t))
 
 
 func test_unit_card_shows_the_urban_defense() -> void:
 	var grid := Fixtures.plains_grid(2)
 	grid.set_terrain(Vector2i(1, 0), Terrain.Type.URBAN)
-	var state := GameState.new(grid, 2, 1)
-	var unit := state.add_unit(0, SQUAD, Vector2i(1, 0))
+	var state := Fixtures.battle(grid, 2, 1)
+	var unit := state.add_unit(0, SQUAD, Fixtures.at(Vector2i(1, 0)))
 	var model := UnitPopupModel.build(state, unit, 0)
 	var found := false
 	for stat: Dictionary in model["stats"]:

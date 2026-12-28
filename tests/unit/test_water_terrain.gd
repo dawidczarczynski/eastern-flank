@@ -523,7 +523,7 @@ func test_suwalki_battle_map_has_no_ground_errors_and_builds_in_budget() -> void
 ## builds its map (Scenario: the water gathered 500 m around the cut on first use).
 func test_suwalki_theatre_cut_has_no_ground_errors_and_builds_in_budget() -> void:
 	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(47, 45))
-	var grid := Scenario.from_setup(setup).grid
+	var grid := Scenario.from_setup(setup).map.grid()
 	var layer := TacticalLayer.find(setup.map_id)
 	assert_true(grid.water() != null and grid.water().reach_count() > 0)
 	var started := Time.get_ticks_usec()

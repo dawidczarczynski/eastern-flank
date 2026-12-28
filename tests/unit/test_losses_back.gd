@@ -5,6 +5,8 @@ extends TestCase
 ## fielded since TASK-284 / TASK-286)
 ## and the strengths BattleResult / AutoResolve.resolve_from report with the flag on.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 
 func after_each() -> void:
 	BattleSetup.vehicle_level_default = false
@@ -23,7 +25,7 @@ static func _definition(unit_class: StringName, max_hp: int) -> UnitDefinition:
 static func _units(definition: UnitDefinition, hps: Array) -> Array[Unit]:
 	var result: Array[Unit] = []
 	for hp: int in hps:
-		var unit := Unit.new(result.size() + 1, 0, definition, Vector2i.ZERO)
+		var unit := Unit.new(result.size() + 1, 0, definition, Fixtures.at(Vector2i.ZERO))
 		unit.hp = hp
 		result.append(unit)
 	return result
@@ -95,20 +97,22 @@ func test_flag_on_expands_the_default_battle() -> void:
 	# 3 BTR-82A), 3 T-72B3, 2 Uragan.
 	assert_eq(state.units_of(0).size(), 31)
 	assert_eq(state.units_of(1).size(), 29)
-	var tiles := {}
+	var standing: Array[Unit] = []
 	for unit: Unit in state.units.values():
 		assert_true(unit.platoon.begins_with(unit.company_key + "/p"), unit.platoon)
 		assert_true(unit.company_index >= 0)
 		assert_eq(unit.company_key, CompanyExpansion.company_key(setup, unit.company_index))
 		assert_eq(unit.hp, unit.definition.element_hp)
-		assert_false(tiles.has(unit.coord), "one unit per hex")
-		tiles[unit.coord] = true
-		assert_true(state.grid.has_tile(unit.coord))
+		for other in standing:
+			var apart := unit.position.distance_to(other.position)
+			assert_true(apart >= state.min_distance(unit, other), "room to stand")
+		standing.append(unit)
+		assert_true(state.map.grid().has_tile(Fixtures.hex(unit.position)))
 	var first := state.snapshot()["units"][0] as Dictionary
 	assert_eq(first["company"], "s0c1")
 	assert_eq(first["platoon"], "s0c1/p1")
 	# The first unit of each company stands on the company's tile.
-	assert_eq(state.get_unit(1).coord, setup.companies[0].coord)
+	assert_eq(Fixtures.hex(state.get_unit(1).position), Fixtures.hex(setup.companies[0].position))
 
 
 func test_flag_off_keeps_todays_battle() -> void:
@@ -150,6 +154,9 @@ func test_deploy_fails_on_a_map_too_small() -> void:
 	var grid := HexGrid.new()
 	for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
 		grid.set_terrain(c, Terrain.Type.PLAINS)
+	var map := TacticalMap.from_grid(grid)
+	var rules := ExpansionRules.shipped().duplicate() as ExpansionRules
+	rules.deploy_spacing_m = 240
 	var setup := BattleSetup.new()
 	setup.factions = [&"poland", &"russia"] as Array[StringName]
 	var company := BattleSetup.Company.new()
@@ -162,12 +169,12 @@ func test_deploy_fails_on_a_map_too_small() -> void:
 	setup.vehicle_level = true
 	var plan := CompanyExpansion.plan(setup)
 	assert_eq(plan.elements.size(), 6)
-	assert_eq(CompanyExpansion.deploy(grid, setup, plan.elements).size(), 3)
+	assert_eq(CompanyExpansion.deploy(map, setup, plan.elements, rules).size(), 3)
 	setup.unit_cap = 3
 	plan = CompanyExpansion.plan(setup)
-	var coords := CompanyExpansion.deploy(grid, setup, plan.elements)
-	assert_eq(coords.size(), 3)
-	assert_eq(coords[0], Vector2i.ZERO)
+	var places := CompanyExpansion.deploy(map, setup, plan.elements, rules)
+	assert_eq(places.size(), 3)
+	assert_eq(places[0], Vector2.ZERO)
 
 
 # --- results with the flag on ------------------------------------------------------------------

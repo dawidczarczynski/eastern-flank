@@ -12,11 +12,11 @@ var own: Unit
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(15), 2, 1)
-	abrams = state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	own = state.add_unit(0, SQUAD, Vector2i(-2, 0))
-	squad = state.add_unit(1, SQUAD, Vector2i(1, 0))
-	far = state.add_unit(1, SQUAD, Vector2i(15, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(15), 2, 1)
+	abrams = state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	own = state.add_unit(0, SQUAD, Fixtures.at(Vector2i(-2, 0)))
+	squad = state.add_unit(1, SQUAD, Fixtures.at(Vector2i(1, 0)))
+	far = state.add_unit(1, SQUAD, Fixtures.at(Vector2i(15, 0)))
 
 
 func _attack_slot(attacker_id: int, target_id: int) -> Dictionary:

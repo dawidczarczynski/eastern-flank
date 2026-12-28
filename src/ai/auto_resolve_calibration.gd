@@ -187,8 +187,8 @@ static func _pair_setup(sides: Array, seed_value: int) -> BattleSetup:
 	result.operation_name = Scenario.SUWALKI_OPERATION_NAME
 	result.factions = FactionRegistry.DEFAULT_IDS.duplicate()
 	var map := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
-	var grid := map.to_grid()
-	var taken := {}
+	var tactical := TacticalMap.from_grid(map.to_grid(), null, map.metres_per_world_unit())
+	var taken: Array[Vector2] = []
 	for player in sides.size():
 		result.conditions.append(BattleSetup.Conditions.new())
 		var faction := FactionRegistry.get_faction(result.factions[player])
@@ -203,9 +203,10 @@ static func _pair_setup(sides: Array, seed_value: int) -> BattleSetup:
 			company.player = player
 			company.unit_type = id
 			company.strength = definition.max_hp
-			company.coord = (
-				Scenario.deployment_tiles(grid, map.width, map.height, column, taken)[0]
+			var area := Scenario.deployment_area(tactical, map.width, map.height, column)
+			company.position = Deployment.first_free(
+				area, taken, float(MovementRules.shipped().deployment_spacing_m)
 			)
-			taken[company.coord] = true
+			taken.append(company.position)
 			result.companies.append(company)
 	return result

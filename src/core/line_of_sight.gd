@@ -16,7 +16,7 @@ const ELEVATION_METRES := 1000.0
 
 
 ## True when nothing between `from` and `to` blocks the sight line. Adjacent hexes always see
-## each other. `smoke_hexes` = GameState.smoke_hexes ({coord, owner} entries).
+## each other. `smoke_hexes` = {coord, owner} entries.
 static func visible(
 	grid: HexGrid, from: Vector2i, to: Vector2i, smoke_hexes: Array[Dictionary] = []
 ) -> bool:

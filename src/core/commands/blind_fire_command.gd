@@ -1,21 +1,23 @@
 class_name BlindFireCommand
 extends Command
-## Order Blind fire (TASK-081b): a strike on the enemy standing in a hex without a line-of-sight
+## Order Blind fire (TASK-081b): a strike on the enemy whose footprint covers a point (victim_at)
+## without a line-of-sight
 ## requirement, attack -1 (data/orders/blind_fire.tres): margin = max(1, attack - defence - tile
-## bonus - 1). Range per class from the order data (tank / infantry 1-2, MLRS 3-6). Uses the
+## bonus - 1). Range in metres per class from the order data. Uses the
 ## action slot and the movement; the counter follows the normal rules (AttackCommand.counter).
 
 var unit_id: int
-var target: Vector2i
+## Metres (TacticalSpace), snapped to 1 cm.
+var target: Vector2
 
 
-func _init(p_unit_id: int, p_target: Vector2i) -> void:
+func _init(p_unit_id: int, p_target: Vector2) -> void:
 	unit_id = p_unit_id
-	target = p_target
+	target = TacticalSpace.snap(p_target)
 
 
 func to_dict() -> Dictionary:
-	return {"type": "order_blind_fire", "unit_id": unit_id, "target": [target.x, target.y]}
+	return {"type": "order_blind_fire", "unit_id": unit_id, "target": TacticalSpace.to_cm(target)}
 
 
 ## Attack margin of a Blind fire strike of `attacker` on `defender` (pure, no rng): what
@@ -29,20 +31,42 @@ func validate(state: GameState) -> String:
 	var problem := unit_problem(state)
 	if problem != "":
 		return problem
-	if not state.grid.has_tile(target):
+	if not state.map.in_bounds(target):
 		return "invalid_target"
 	var unit := state.get_unit(unit_id)
 	problem = OrderRules.range_problem(
-		unit, OrderRules.BLIND_FIRE, Hex.distance(unit.coord, target)
+		unit, OrderRules.BLIND_FIRE, unit.position.distance_to(target)
 	)
 	if problem != "":
 		return problem
-	var victim := state.unit_at(target)
-	if victim == null or not victim.is_alive():
-		return "no_unit_at_target"
-	if victim.owner_id == unit.owner_id:
-		return "not_an_enemy"
-	return ""
+	var victim := BlindFireCommand.victim_at(state, target, unit.owner_id)
+	if victim != null:
+		# The strike lands on the unit, not on the aimed point: its centre must be in range too.
+		return OrderRules.range_problem(
+			unit, OrderRules.BLIND_FIRE, unit.position.distance_to(victim.position)
+		)
+	return "no_unit_at_target" if _unit_at(state, target, -1) == null else "not_an_enemy"
+
+
+## The enemy of `player` a shot at `p` hits: the living enemy whose footprint contains the point,
+## the nearest first, then the lowest id; null when there is none.
+static func victim_at(state: GameState, p: Vector2, player: int) -> Unit:
+	return _unit_at(state, p, player)
+
+
+## The nearest living unit (then the lowest id) whose footprint contains `p`, units of
+## `except_player` left out.
+static func _unit_at(state: GameState, p: Vector2, except_player: int) -> Unit:
+	var best: Unit = null
+	var best_distance := INF
+	for unit in state.living_units():
+		var distance := unit.position.distance_to(p)
+		if unit.owner_id == except_player or distance > state.radius_of(unit):
+			continue
+		if distance < best_distance:
+			best = unit
+			best_distance = distance
+	return best
 
 
 ## The common checks on the unit alone (target not looked at).
@@ -52,10 +76,10 @@ func unit_problem(state: GameState) -> String:
 
 func apply(state: GameState) -> Array[Dictionary]:
 	var unit := state.get_unit(unit_id)
-	var victim := state.unit_at(target)
+	var victim := BlindFireCommand.victim_at(state, target, unit.owner_id)
 	unit.has_attacked = true
 	unit.slot_order = OrderRules.BLIND_FIRE
-	unit.moves_left = 0
+	unit.end_movement()
 	var activation := state.activate(unit)
 	var issued: Array[Dictionary] = [
 		{

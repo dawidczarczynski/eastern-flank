@@ -1,6 +1,7 @@
 extends TestCase
 ## Defender cluster around the objective of a contact battle (TASK-163): ContactMap.deploy.
 
+const Fixtures := preload("res://tests/fixtures.gd")
 const CUT := Vector2i(40, 30)
 
 
@@ -18,9 +19,10 @@ static func _objective() -> Vector2i:
 	return ContactMap.objective_hex(_cut_grid(), CUT)
 
 
-## Companies of player 0 (attacking) then `defenders` of player 1; deploys west -> east.
+## Companies of player 0 (attacking) then `defenders` of player 1; deploys west -> east. Spacing and
+## radius are the shipped ones: two tiles (the diagonal, 433 m) and three tiles.
 static func _deploy(
-	grid: HexGrid, attackers: int, defenders: int, spacing := 2, radius := 3
+	grid: HexGrid, attackers: int, defenders: int, spacing_m := 430.0, radius_m := 760.0
 ) -> Array[Vector2i]:
 	var companies: Array[BattleSetup.Company] = []
 	for i in attackers + defenders:
@@ -28,19 +30,26 @@ static func _deploy(
 		company.player = 0 if i < attackers else 1
 		companies.append(company)
 	var objective := ContactMap.objective_hex(grid, CUT)
-	return ContactMap.deploy(grid, CUT, Vector2.RIGHT, companies, 0, objective, spacing, radius)
+	var map := TacticalMap.from_grid(grid)
+	var places := ContactMap.deploy(
+		map, CUT, Vector2.RIGHT, companies, 0, Fixtures.at(objective), spacing_m, radius_m
+	)
+	var result: Array[Vector2i] = []
+	for p in places:
+		result.append(Fixtures.hex(p))
+	return result
 
 
 func test_defender_radius_is_shipped_and_validated() -> void:
 	var settings := ContactSettings.shipped()
-	assert_eq(settings.defender_radius, 3)
+	assert_eq(settings.defender_radius_m, 760)
 	assert_eq(settings.problem(), "")
 	settings = ContactSettings.new()
-	settings.defender_radius = 0
+	settings.defender_radius_m = 0
 	assert_true(settings.problem() != "")
-	settings.defender_radius = -1
+	settings.defender_radius_m = -1
 	assert_true(settings.problem() != "")
-	settings.defender_radius = 1
+	settings.defender_radius_m = 250
 	assert_eq(settings.problem(), "")
 
 

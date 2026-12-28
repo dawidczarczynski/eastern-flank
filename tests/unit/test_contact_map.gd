@@ -44,7 +44,7 @@ static func _settings() -> ContactSettings:
 	settings.width = 40
 	settings.height = 30
 	settings.turn_limit = 12
-	settings.deploy_spacing = 2
+	settings.deploy_spacing_m = 430
 	return settings
 
 
@@ -141,7 +141,7 @@ func test_the_draft_setup_is_not_changed() -> void:
 	var built := _build(_layer(), setup)
 	assert_eq(setup.map_id, &"test_theatre")
 	assert_eq(setup.map_region, Rect2i())
-	assert_eq(setup.companies[0].coord, Vector2i.ZERO)
+	assert_eq(setup.companies[0].position, Vector2.ZERO)
 	assert_eq(built.map_id, &"in_memory", "the layer's id")
 	assert_eq(built.companies.size(), 4)
 	assert_eq(built.companies[3].ref, "f/4")
@@ -198,16 +198,15 @@ func test_every_company_is_placed_on_its_own_passable_tile_spaced() -> void:
 			lake[Vector2i(col, row)] = Terrain.Type.WATER
 	var built := _build(_layer(lake), _setup(6, 5))
 	var cut := _layer(lake).region_grid(built.map_region)
-	var seen := {}
 	for company in built.companies:
-		assert_true(cut.has_tile(company.coord), "on the cut: %s" % company.coord)
-		assert_true(cut.get_terrain(company.coord) != Terrain.Type.WATER, "not in the lake")
-		assert_false(seen.has(company.coord), "no two on one tile")
-		seen[company.coord] = true
+		var tile := Fixtures.hex(company.position)
+		assert_true(cut.has_tile(tile), "on the cut: %s" % tile)
+		assert_true(cut.get_terrain(tile) != Terrain.Type.WATER, "not in the lake")
 	for a in built.companies:
 		for b in built.companies:
 			if a != b:
-				assert_true(Hex.distance(a.coord, b.coord) >= 2, "%s %s" % [a.coord, b.coord])
+				var apart := a.position.distance_to(b.position)
+				assert_true(apart >= 430.0, "%s %s" % [a.position, b.position])
 
 
 func test_the_attacker_deploys_in_the_third_nearest_its_hex() -> void:
@@ -215,28 +214,24 @@ func test_the_attacker_deploys_in_the_third_nearest_its_hex() -> void:
 	var built := _build(_layer(), _setup(4, 4))
 	var west := _max_x(built, 0)
 	var east := _min_x(built, 1)
-	var third := 40.0 * Hex.SQRT3 / 3.0
-	assert_true(west < east - third * 0.9, "west %s, east %s" % [west, east])
+	var third := 40.0 * TacticalSpace.TILE_PITCH_M / 3.0
+	assert_true(west <= east - third * 0.9 + 0.1, "west %s, east %s" % [west, east])
 	# swapped: player 1 attacks from the east
 	var swapped := _build(_layer(), _setup(4, 4, 1), DEFENDER_HEX, ATTACKER_HEX)
 	assert_true(_max_x(swapped, 0) < _min_x(swapped, 1), "player 0 now defends in the west")
 	# a north -> south contact (two hexes straight above each other) deploys along the rows
 	var north_south := _build(_layer(), _setup(3, 3), Vector2i(0, -1), Vector2i(-1, 1))
 	for company in north_south.companies:
-		var row := MapTiles.axial_to_offset(company.coord).y
+		var row := MapTiles.axial_to_offset(Fixtures.hex(company.position)).y
 		# the defender clusters around the objective (TASK-163), the attacker keeps its edge
 		assert_true(row < 10 if company.player == 0 else row >= 10 and row < 20, "row %d" % row)
-
-
-func _world_x(c: Vector2i) -> float:
-	return Hex.to_world(c, Hex.SIZE).x
 
 
 func _max_x(setup: BattleSetup, player: int) -> float:
 	var result := -INF
 	for company in setup.companies:
 		if company.player == player:
-			result = maxf(result, _world_x(company.coord))
+			result = maxf(result, company.position.x)
 	return result
 
 
@@ -244,7 +239,7 @@ func _min_x(setup: BattleSetup, player: int) -> float:
 	var result := INF
 	for company in setup.companies:
 		if company.player == player:
-			result = minf(result, _world_x(company.coord))
+			result = minf(result, company.position.x)
 	return result
 
 
@@ -265,9 +260,9 @@ func test_too_many_companies_for_the_third_overflow_into_the_cut() -> void:
 	assert_true(built != null)
 	var seen := {}
 	for company in built.companies:
-		assert_false(seen.has(company.coord))
-		seen[company.coord] = true
-	assert_false(seen.has(built.objectives.hexes[0]), "never on the objective")
+		assert_false(seen.has(company.position))
+		seen[company.position] = true
+	assert_false(seen.has(built.objectives.points[0]), "never on the objective")
 
 
 func test_no_room_builds_nothing() -> void:
@@ -285,12 +280,13 @@ func test_no_room_builds_nothing() -> void:
 # --- objectives ---------------------------------------------------------------------------------
 
 
-func test_objective_is_the_centre_hex_held_by_the_defender() -> void:
+func test_objective_is_the_centre_held_by_the_defender() -> void:
 	var built := _build(_layer(), _setup(2, 2, 1), DEFENDER_HEX, ATTACKER_HEX)
 	var objectives := built.objectives
 	assert_eq(objectives.problem(2), "")
 	assert_eq(objectives.turn_limit, 12)
-	assert_eq(objectives.hexes, [MapTiles.offset_to_axial(20, 15)] as Array[Vector2i])
+	assert_eq(objectives.points, Fixtures.points([MapTiles.offset_to_axial(20, 15)]))
+	assert_eq(objectives.radius_m, 125)
 	assert_eq(objectives.initial_owners, [0] as Array[int], "player 0 defends")
 	assert_eq(objectives.conditions_for(1, VictoryCondition.Kind.TAKE_HEXES).size(), 1)
 	assert_eq(objectives.conditions_for(0, VictoryCondition.Kind.TAKE_HEXES).size(), 0)
@@ -303,7 +299,7 @@ func test_objective_moves_off_water_to_the_nearest_passable_hex() -> void:
 	var region := Rect2i(12, 8, 40, 30)
 	var centre := region.position + Vector2i(20, 15)
 	var built := _build(_layer({centre: Terrain.Type.WATER}), _setup(1, 1))
-	var hex := built.objectives.hexes[0]
+	var hex := Fixtures.hex(built.objectives.points[0])
 	assert_eq(Hex.distance(hex, MapTiles.offset_to_axial(20, 15)), 1)
 
 
@@ -311,10 +307,10 @@ func test_objective_moves_off_water_to_the_nearest_passable_hex() -> void:
 ## far away; returns the state after the attacker's first turn or after the turn limit.
 func _play(attacker_at: Vector2i, turns: int) -> GameState:
 	var hex := Vector2i(1, 0)
-	var state := GameState.new(Fixtures.plains_grid(4), 2, 1)
-	state.add_unit(0, Fixtures.infantry(), attacker_at)
-	state.add_unit(1, Fixtures.infantry(), Vector2i(-3, 3))
-	state.set_objectives(ContactMap.objectives(0, hex, turns))
+	var state := Fixtures.battle(Fixtures.plains_grid(4), 2, 1)
+	state.add_unit(0, Fixtures.infantry(), Fixtures.at(attacker_at))
+	state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 3)))
+	state.set_objectives(ContactMap.objectives(0, Fixtures.at(hex), turns, 125))
 	state.record_starting_hp()
 	var sim := GameSimulation.new(state)
 	for i in turns * 2:

@@ -30,9 +30,9 @@ static func marks_for(
 			var definition := attacker.definition
 			# GroundMarks craters only indirect fire (TASK-131a: tanks fire over many hexes too).
 			var range_tiles := definition.max_hexes() if definition.is_indirect() else 1
-			var distance := Hex.distance(attacker.coord, target.coord)
+			var distance := HexBridge.distance(state, attacker, target)
 			var counter: bool = event.get("counter", false)
-			var center := Hex.to_world(target.coord, hex_size)
+			var center := HexBridge.world_of(state, target.position, hex_size)
 			marks.append_array(GroundMarks.craters(index, center, range_tiles, distance, counter))
 			marks.append_array(
 				GroundMarks.impact_scorch(index, center, range_tiles, distance, counter)
@@ -41,7 +41,7 @@ static func marks_for(
 			var target := state.get_unit(event["target_id"])
 			if target == null:
 				return marks
-			var center := Hex.to_world(target.coord, hex_size)
+			var center := HexBridge.world_of(state, target.position, hex_size)
 			var reach := GroundMarks.INDIRECT_RANGE
 			var distance := GroundMarks.INDIRECT_DISTANCE
 			marks.append_array(GroundMarks.craters(index, center, reach, distance, false))
@@ -50,7 +50,7 @@ static func marks_for(
 			var unit := state.get_unit(event["unit_id"])
 			if unit == null:
 				return marks
-			var center := Hex.to_world(unit.coord, hex_size)
+			var center := HexBridge.world_of(state, unit.position, hex_size)
 			if WreckPlan.leaves_wreck(unit.definition):
 				marks.append(GroundMarks.wreck_burnt(index, center))
 			else:

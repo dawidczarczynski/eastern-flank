@@ -78,10 +78,10 @@ static func suwalki_battle(
 
 
 ## The default forces on the imported Suwalki map (SUWALKI_MAP_ID): player 0 deploys in the west,
-## player 1 in the east, each company on a real plains or fields tile (`deployment_tiles`);
+## player 1 in the east, each company on a real plains or fields tile (`deployment_area`);
 ## direct-fire units near the front column, indirect-fire units near the back column. Objectives =
 ## default_objectives(); the seed only seeds GameState.rng (the map is fixed). Units that find no
-## tile are skipped with push_error.
+## place are skipped with push_error.
 static func suwalki_battle_setup(
 	seed_value: int, factions: Array[StringName] = FactionRegistry.DEFAULT_IDS
 ) -> BattleSetup:
@@ -95,7 +95,8 @@ static func suwalki_battle_setup(
 	if grid == null:
 		push_error("Scenario: map '%s' is missing" % SUWALKI_MAP_ID)
 		return setup
-	var taken := {}
+	var tactical := TacticalMap.from_grid(grid, null, map.metres_per_world_unit())
+	var taken: Array[Vector2] = []
 	for player in factions.size():
 		setup.conditions.append(BattleSetup.Conditions.new())
 		var faction := FactionRegistry.get_faction(factions[player])
@@ -106,26 +107,31 @@ static func suwalki_battle_setup(
 			var column := SUWALKI_BACK_COLUMN if definition.is_indirect() else SUWALKI_FRONT_COLUMN
 			if player == 1:
 				column = map.width - 1 - column
-			var tiles := deployment_tiles(grid, map.width, map.height, column, taken)
-			if tiles.is_empty():
-				push_error("Scenario: no tile for '%s' of player %d" % [definition.id, player])
+			var area := deployment_area(tactical, map.width, map.height, column)
+			var place: Variant = Deployment.first_free(
+				area, taken, float(MovementRules.shipped().deployment_spacing_m)
+			)
+			if place == null:
+				push_error("Scenario: no place for '%s' of player %d" % [definition.id, player])
 				continue
-			taken[tiles[0]] = true
+			taken.append(place)
 			var company := BattleSetup.Company.new()
 			company.player = player
 			company.unit_type = definition.id
-			company.coord = tiles[0]
+			company.position = place
 			company.strength = definition.max_hp
 			setup.companies.append(company)
 	return setup
 
 
-## Free plains or fields tiles (open ground: cost 1, no defense bonus) of an imported map
-## nearest to (`column`, middle row), nearest first: by hex distance, then column distance, then
-## row, then column – deterministic.
-static func deployment_tiles(
-	grid: HexGrid, width: int, height: int, column: int, taken: Dictionary
-) -> Array[Vector2i]:
+## The deployment area around offset `column` of an imported map as candidate positions: the centres
+## of its plains or fields tiles (open ground: cost 1, no defense bonus), nearest to (`column`,
+## middle row) first: by hex distance, then column distance, then row, then column –
+## deterministic. The caller keeps the spacing (Deployment.first_free).
+static func deployment_area(
+	map: TacticalMap, width: int, height: int, column: int
+) -> Array[Vector2]:
+	var grid := map.grid()
 	@warning_ignore("integer_division")
 	var anchor := MapTiles.offset_to_axial(column, height / 2)
 	var keyed: Array = []
@@ -133,13 +139,13 @@ static func deployment_tiles(
 		for col in width:
 			var c := MapTiles.offset_to_axial(col, row)
 			var t := grid.get_terrain(c)
-			if (t != Terrain.Type.PLAINS and t != Terrain.Type.FIELDS) or taken.has(c):
+			if t != Terrain.Type.PLAINS and t != Terrain.Type.FIELDS:
 				continue
 			keyed.append([Hex.distance(c, anchor), absi(col - column), row, col, c])
 	keyed.sort()
-	var result: Array[Vector2i] = []
+	var result: Array[Vector2] = []
 	for entry: Array in keyed:
-		result.append(entry[4])
+		result.append(TacticalSpace.snap(map.hex_centre(entry[4])))
 	return result
 
 
@@ -147,25 +153,27 @@ static func deployment_tiles(
 ## impassable ground forced to plains (`_forces_spawn_terrain`),
 ## company i as unit id i + 1 with HP = its strength, `GameState.rng` seeded with `seed`.
 ## null (with push_error) for an unknown map id or a company that cannot be placed: unknown
-## player or faction, unit type not in the roster, strength outside 1 … max_hp, a taken or
-## missing tile, objectives that are inconsistent (BattleObjectives.problem) or have a hex off
-## the map. Objective hexes that are water become plains; owners start at the data's initial
-## owners (a unit spawning on one does not capture it); `starting_hp` is recorded after spawning.
-## `conditions[i].command_points` becomes `GameState.command_points_per_turn[i]` (a negative value
-## is an error → null; the first player starts with their points) and
-## `conditions[i].position_bonus` `GameState.position_bonus_per_player[i]`; the other conditions
-## are not read yet (TASK-099). `map_region` cuts a tactical layer (TASK-094b).
-## With `setup.vehicle_level` (TASK-281) every company instead expands into its vehicles and squads
-## at full HP (`_spawn_expanded`); null when the expansion fails or the map has no room.
+## player or faction, unit type not in the roster, strength outside 1 … max_hp, a position
+## off the map or too close to another unit, objectives that are inconsistent
+## (BattleObjectives.problem) or off the map. Objective tiles that are water become plains; owners
+## start at the data's initial owners (a unit spawning on one does not capture it); `starting_hp`
+## is recorded after spawning. `conditions[i].command_points` becomes
+## `GameState.command_points_per_turn[i]` (a negative value is an error → null; the first player
+## starts with their points) and `conditions[i].position_bonus`
+## `GameState.position_bonus_per_player[i]`; the other conditions are not read yet (TASK-099).
+## `map_region` cuts a tactical layer (TASK-094b). With `setup.vehicle_level` (TASK-281) every
+## company instead expands into its vehicles and squads at full HP (`_spawn_expanded`); null when
+## the expansion fails or the map has no room.
 static func from_setup(setup: BattleSetup) -> GameState:
-	var grid := _build_map(setup.map_id, setup.map_region)
-	if grid == null:
+	var map := _build_map(setup.map_id, setup.map_region)
+	if map == null:
 		push_error("Scenario: unknown map '%s'" % setup.map_id)
 		return null
-	var state := GameState.new(grid, setup.factions.size(), setup.seed)
+	var grid := map.grid()
+	var state := GameState.new(map, setup.factions.size(), setup.seed)
 	state.player_factions = setup.factions.duplicate()
 	state.operation_name = setup.operation_name
-	var anchors := {}
+	var anchors: Array[Vector2] = []
 	for company in setup.companies:
 		var faction := state.faction_of(company.player)
 		var definition := faction.find_unit(company.unit_type) if faction != null else null
@@ -179,23 +187,34 @@ static func from_setup(setup: BattleSetup) -> GameState:
 				"Scenario: strength %d of '%s' out of range" % [company.strength, company.unit_type]
 			)
 			return null
-		if not grid.has_tile(company.coord) or anchors.has(company.coord):
-			push_error("Scenario: tile %s is missing or taken" % company.coord)
+		var place := company.position
+		if not map.in_bounds(place) or not Deployment.is_free(place, anchors, 1.0):
+			push_error("Scenario: position %s is off the map or taken" % place)
 			return null
-		anchors[company.coord] = true
-		if _forces_spawn_terrain(grid, company.coord):
-			MapTiles.force_terrain(grid, company.coord, Terrain.Type.PLAINS)
+		anchors.append(place)
+		if _forces_spawn_terrain(grid, map.hex_at(place)):
+			MapTiles.force_terrain(grid, map.hex_at(place), Terrain.Type.PLAINS)
 		if not setup.vehicle_level:
-			state.add_unit(company.player, definition, company.coord).hp = company.strength
+			var unit := state.add_unit(company.player, definition, place)
+			unit.hp = company.strength
+			for other in state.living_units():
+				if other.id == unit.id:
+					continue
+				if not Deployment.is_free(
+					place, [other.position], float(state.min_distance(unit, other))
+				):
+					push_error("Scenario: units %d and %d stand too close" % [other.id, unit.id])
+					return null
 	if setup.vehicle_level and not _spawn_expanded(setup, state):
 		return null
 	var problem := setup.objectives.problem(state.player_count)
 	if problem != "":
 		push_error("Scenario: objectives – %s" % problem)
 		return null
-	for c in setup.objectives.hexes:
+	for p in setup.objectives.points:
+		var c := map.hex_at(p)
 		if not grid.has_tile(c):
-			push_error("Scenario: objective hex %s is off the map" % c)
+			push_error("Scenario: objective %s is off the map" % p)
 			return null
 		if grid.get_terrain(c) == Terrain.Type.WATER:
 			MapTiles.force_terrain(grid, c, Terrain.Type.PLAINS)
@@ -212,36 +231,52 @@ static func from_setup(setup: BattleSetup) -> GameState:
 		state.vehicle_level = true
 		# Unit._init gave every unit its definition's move; a damaged IFV starts with one less.
 		for unit: Unit in state.units.values():
-			unit.moves_left = VehicleCombat.move_points(state, unit)
+			unit.move_budget_left = MovementRules.shipped().budget_of(
+				VehicleCombat.move_points(state, unit)
+			)
 	state.set_command_points_per_turn(points)
 	for player in mini(setup.conditions.size(), state.player_count):
 		state.position_bonus_per_player[player] = setup.conditions[player].position_bonus
 		state.fire_support_left[player] = maxi(setup.conditions[player].fire_support, 0)
 	state.record_starting_hp()
+	_face_enemies(state)
 	return state
 
 
-## Spawns the vehicle-level units of `setup` (CompanyExpansion: plan, fieldable parts, one unit
-## per hex around each company's tile) in plan order; false (push_error) on a plan error or when
-## the map has no room for every unit.
+## Turns every unit towards the middle of the enemy units.
+static func _face_enemies(state: GameState) -> void:
+	for unit in state.living_units():
+		var sum := Vector2.ZERO
+		var count := 0
+		for other in state.living_units():
+			if other.owner_id != unit.owner_id:
+				sum += other.position
+				count += 1
+		if count > 0:
+			unit.facing = TacticalSpace.facing_of(unit.position, sum / count)
+
+
+## Spawns the vehicle-level units of `setup` (CompanyExpansion: plan, fieldable parts, the
+## units spread around each company's position) in plan order; false (push_error) on a plan error
+## or when the map has no room for every unit.
 static func _spawn_expanded(setup: BattleSetup, state: GameState) -> bool:
 	var plan := CompanyExpansion.plan(setup)
 	if plan.error != "":
 		push_error("Scenario: expansion – %s" % plan.error)
 		return false
 	var elements := CompanyExpansion.fieldable(plan.elements)
-	var coords := CompanyExpansion.deploy(state.grid, setup, elements)
-	if coords.size() != elements.size():
+	var positions := CompanyExpansion.deploy(state.map, setup, elements)
+	if positions.size() != elements.size():
 		push_error(
 			(
 				"Scenario: no room on the map for the expanded units (placed %d of %d)"
-				% [coords.size(), elements.size()]
+				% [positions.size(), elements.size()]
 			)
 		)
 		return false
 	for i in elements.size():
 		var element := elements[i]
-		var unit := state.add_unit(element.player, element.definition, coords[i])
+		var unit := state.add_unit(element.player, element.definition, positions[i])
 		unit.hp = element.definition.element_hp
 		unit.company_index = element.company_index
 		unit.company_key = element.company_key
@@ -258,8 +293,9 @@ static func _forces_spawn_terrain(grid: HexGrid, c: Vector2i) -> bool:
 
 ## Map of a BattleSetup: the cut `region` of a theatre's tactical layer
 ## data/maps/<map_id>/layer.tres (TacticalLayer, TASK-094b; an empty region is an error), or an
-## imported map data/maps/<map_id>.tres (ImportedMap); null for an unknown id or a bad region.
-static func _build_map(map_id: StringName, region := Rect2i()) -> HexGrid:
+## imported map data/maps/<map_id>.tres (ImportedMap); null for an unknown id or a bad region. The
+## land cover (line of sight, TacticalMap.obstacle_m_at) is the raster of the same map.
+static func _build_map(map_id: StringName, region := Rect2i()) -> TacticalMap:
 	var layer := TacticalLayer.find(map_id)
 	if layer != null:
 		var cut := layer.region_grid(region)
@@ -281,6 +317,10 @@ static func _build_map(map_id: StringName, region := Rect2i()) -> HexGrid:
 					var margin := WaterTerrainSettings.shipped().ring_margin_units
 					return MapRing.for_cut(layer, region, margin)
 			)
-		return cut
+		if cut == null:
+			return null
+		return TacticalMap.from_grid(
+			cut, layer.region_land_cover(region), layer.metres_per_world_unit()
+		)
 	var imported := ImportedMap.find(map_id)
-	return imported.to_grid() if imported != null else null
+	return TacticalMap.from_imported(imported) if imported != null else null

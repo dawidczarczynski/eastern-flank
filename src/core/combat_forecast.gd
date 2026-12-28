@@ -11,14 +11,13 @@ const HIGH_QUANTILE := 0.90
 ## Tolerance of the percentile comparison (the cumulative sums are floats).
 const _EPSILON := 1e-9
 
-## Hex distance between the two units (TASK-131a); compute_at_m: the metre distance rounded
-## to hexes (TacticalSpace.TILE_PITCH_M).
+## The distance rounded to whole tactical hexes (TacticalSpace.TILE_PITCH_M), for the HUD.
 var distance: int
-## Distance in metres (compute_at_m; TacticalSpace.hexes_to_m(distance) for the hex versions).
+## Distance in metres.
 var distance_m: float
-## Share of the attacker's full hit chance left at that distance (AttackCommand.range_factor).
+## Share of the attacker's full hit chance left at that distance (AttackCommand.range_factor_m).
 var range_factor: float
-## The attacker sees the defender (LineOfSight; indirect fire doesn't need it).
+## The attacker sees the defender (TacticalLineOfSight; indirect fire doesn't need it).
 var line_of_sight: bool
 ## Why the attack itself is illegal from where the attacker stands: AttackCommand.fire_problem
 ## ("" = it can fire; the same codes as AttackCommand.validate).
@@ -53,29 +52,20 @@ var attacker_loss_chance: float
 
 
 static func compute(state: GameState, attacker: Unit, defender: Unit) -> CombatForecast:
-	return compute_at(state, attacker, defender, attacker.coord)
+	return compute_at(state, attacker, defender, attacker.position)
 
 
-## compute as if the attacker stood on `from` (the AI weighs firing positions; TASK-131a).
+## compute as if the attacker stood at `from` (metres; the AI weighs firing positions, TASK-131a).
 static func compute_at(
-	state: GameState, attacker: Unit, defender: Unit, from: Vector2i
+	state: GameState, attacker: Unit, defender: Unit, from: Vector2
 ) -> CombatForecast:
-	var f := CombatForecast.new()
-	f.distance = Hex.distance(from, defender.coord)
-	f.distance_m = float(TacticalSpace.hexes_to_m(f.distance))
-	f.range_factor = AttackCommand.range_factor(attacker.definition, f.distance)
-	f.line_of_sight = state.has_line_of_sight(from, defender.coord)
-	f.problem = AttackCommand.fire_problem(state, attacker.definition, from, defender.coord)
-	f.hit_on = AttackCommand.hit_on_at(state, attacker, defender, f.distance)
-	f.counter_possible = (
-		AttackCommand.fire_problem(state, defender.definition, defender.coord, from) == ""
+	return compute_at_m(
+		state,
+		attacker,
+		defender,
+		from.distance_to(defender.position),
+		state.has_line_of_sight(from, defender.position)
 	)
-	if f.counter_possible:
-		f.counter_hit_on = AttackCommand.hit_on_at(
-			state, defender, attacker, f.distance, OrderRules.counter_modifier(defender)
-		)
-	_fill_odds(state, attacker, defender, f)
-	return f
 
 
 ## Fills the shots, die and both damage distributions of `f` from its hit_on, counter_possible and
@@ -95,10 +85,8 @@ static func _fill_odds(state: GameState, attacker: Unit, defender: Unit, f: Comb
 	f.attacker_loss_chance = counter[attacker.hp] if f.counter_possible else 0.0
 
 
-## compute with the two units `distance_m` metres apart and the given line of sight (TASK-207;
-## the hex versions stay until TASK-208, when units get metre positions and the caller takes
-## the sight from TacticalLineOfSight). Line of sight is taken as mutual, like LineOfSight. At
-## TacticalSpace.hexes_to_m(n) and the hex line of sight it equals compute_at for n hexes.
+## compute with the two units `distance_m` metres apart and the given line of sight, which is
+## mutual (TacticalLineOfSight).
 static func compute_at_m(
 	state: GameState, attacker: Unit, defender: Unit, distance_m: float, line_of_sight: bool
 ) -> CombatForecast:
@@ -121,7 +109,7 @@ static func compute_at_m(
 
 
 ## Attack margin of a Blind fire strike of `attacker` on `defender` (TASK-081b): max(1, attack -
-## defence - tile bonus - 1). Pure, no rng – for the targeting preview of TASK-082.
+## defence - terrain bonus - 1). Pure, no rng – for the targeting preview of TASK-082.
 static func blind_margin(state: GameState, attacker: Unit, defender: Unit) -> int:
 	return BlindFireCommand.margin(state, attacker, defender)
 
@@ -129,8 +117,8 @@ static func blind_margin(state: GameState, attacker: Unit, defender: Unit) -> in
 ## Faces of the striker's die that hit with Blind fire at the current distance (pure).
 static func blind_hit_on(state: GameState, attacker: Unit, defender: Unit) -> int:
 	var modifier := OrderRules.definition(OrderRules.BLIND_FIRE).attack_modifier
-	return AttackCommand.hit_on_at(
-		state, attacker, defender, Hex.distance(attacker.coord, defender.coord), modifier
+	return AttackCommand.hit_on_at_m(
+		state, attacker, defender, attacker.position.distance_to(defender.position), modifier
 	)
 
 

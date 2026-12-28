@@ -83,15 +83,15 @@ func test_one_lead_per_group() -> void:
 
 
 func _fight_state() -> GameState:
-	var state := GameState.new(Fixtures.plains_grid(6))
+	var state := Fixtures.battle(Fixtures.plains_grid(6))
 	var mlrs := load("res://data/units/homar_k.tres") as UnitDefinition
 	var tank := load("res://data/units/t72b3.tres") as UnitDefinition
 	var foot := Fixtures.infantry()
-	state.add_unit(0, foot, Vector2i(0, 0))  # id 1: cannot fire a volley
-	state.add_unit(0, mlrs, Vector2i(-3, 0))  # id 2
-	state.add_unit(1, foot, Vector2i(-2, 0))  # id 3: closest enemy but leaves no wreck
-	state.add_unit(1, tank, Vector2i(3, 0))  # id 4
-	state.add_unit(1, tank, Vector2i(1, 0))  # id 5: nearest enemy vehicle
+	state.add_unit(0, foot, Fixtures.at(Vector2i(0, 0)))  # id 1: cannot fire a volley
+	state.add_unit(0, mlrs, Fixtures.at(Vector2i(-3, 0)))  # id 2
+	state.add_unit(1, foot, Fixtures.at(Vector2i(-2, 0)))  # id 3: closest enemy but leaves no wreck
+	state.add_unit(1, tank, Fixtures.at(Vector2i(3, 0)))  # id 4
+	state.add_unit(1, tank, Fixtures.at(Vector2i(1, 0)))  # id 5: nearest enemy vehicle
 	return state
 
 
@@ -106,6 +106,6 @@ func test_first_fight_pair() -> void:
 
 
 func test_first_fight_pair_without_a_candidate() -> void:
-	var state := GameState.new(Fixtures.plains_grid(2))
-	state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(2))
+	state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 0)))
 	assert_eq(StressBattle.first_fight_pair(state), Vector2i(-1, -1))

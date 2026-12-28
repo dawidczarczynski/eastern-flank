@@ -211,24 +211,33 @@ func test_move_spends_the_road_cost() -> void:
 	for c in grid.coords():
 		grid.set_terrain(c, Terrain.Type.FOREST)
 	_road_along(grid, [Vector2i(-3, 0), Vector2i(-2, 0), Vector2i(-1, 0), Vector2i(0, 0)])
-	var state := GameState.new(grid, 2, 1)
-	var unit := state.add_unit(0, Fixtures.infantry(), Vector2i(-3, 0))
+	var state := Fixtures.battle(grid, 2, 1)
+	var unit := state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 0)))
 	var sim := GameSimulation.new(state)
-	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Vector2i(0, 0))))
-	assert_eq(unit.coord, Vector2i(0, 0))
-	assert_eq(unit.moves_left, 0)
+	# 3 points = 750 m of road; 20 m less, as the cost counts whole navigation cells.
+	var target := Fixtures.at(Vector2i(0, 0)) - Vector2(20, 0)
+	assert_true(sim.execute(MoveUnitCommand.new(unit.id, target)))
+	assert_eq(unit.position, target)
+	assert_true(unit.move_budget_left < 30 * NavGrid.COST_PER_M, "the road cost, 1 a metre")
 
 
-func test_move_across_a_river_hex_spends_the_extra_point() -> void:
-	_river(grid, Vector2i(1, 0), 1)
-	_river(grid, Vector2i(1, 0), 4)
-	_river(grid, Vector2i(1, 1), 1)
-	_river(grid, Vector2i(1, -1), 4)
-	var state := GameState.new(grid, 2, 1)
-	var unit := state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
-	var sim := GameSimulation.new(state)
-	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Vector2i(2, 0))))
-	assert_eq(unit.moves_left, 0, "plains river hex 2 + plains 1 = 3")
+func test_move_across_a_river_spends_the_crossing_cost() -> void:
+	var south := Hex.DIRECTIONS.find(Vector2i(0, 1))
+	var north := Hex.DIRECTIONS.find(Vector2i(0, -1))
+	for r in range(-3, 2):  # from edge to edge, so there is no way round
+		_river(grid, Vector2i(1, r), south)
+		_river(grid, Vector2i(1, r + 1), north)
+	var walker := Fixtures.infantry()
+	walker.move_points = 4
+	var left: Array[int] = []
+	for map: HexGrid in [Fixtures.plains_grid(3), grid]:
+		var state := Fixtures.battle(map, 2, 1)
+		var unit := state.add_unit(0, walker, Fixtures.at(Vector2i(0, 0)))
+		var sim := GameSimulation.new(state)
+		assert_true(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(2, 0)))))
+		left.append(unit.move_budget_left)
+	var crossing := roundi(NavigationSettings.default().river_crossing_m * NavGrid.COST_PER_M)
+	assert_eq(left[0] - left[1], crossing, "one river crossing")
 
 
 func test_ai_takes_the_road_through_the_forest() -> void:
@@ -239,10 +248,10 @@ func test_ai_takes_the_road_through_the_forest() -> void:
 	for q in range(4, -2, -1):
 		road.append(Vector2i(q, 0))
 	_road_along(g, road)
-	var state := GameState.new(g, 2, 1)
-	state.add_unit(0, Fixtures.infantry(), Vector2i(-4, 0))
-	var tank := state.add_unit(1, Fixtures.generic_tank(), Vector2i(4, 0))
+	var state := Fixtures.battle(g, 2, 1)
+	state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-4, 0)))
+	var tank := state.add_unit(1, Fixtures.generic_tank(), Fixtures.at(Vector2i(4, 0)))
 	var sim := GameSimulation.new(state)
 	sim.execute(EndTurnCommand.new())
 	AiPlayer.new().take_turn(sim)
-	assert_eq(tank.coord, Vector2i(-1, 0))
+	assert_eq(Fixtures.hex(tank.position), Vector2i(-1, 0))

@@ -14,7 +14,7 @@ var _views: Array[UnitView] = []
 
 
 func before_each() -> void:
-	_state = GameState.new(Fixtures.plains_grid(3), 2, 1)
+	_state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
 	_hud = Control.new()
 	_wrecks = WreckField.new()
 	_wrecks.quality = {"particles": true}
@@ -29,7 +29,7 @@ func after_each() -> void:
 
 
 func _view_of(path: String, hp: int, flag: bool) -> UnitView:
-	var unit := _state.add_unit(0, load(path) as UnitDefinition, Vector2i(1, 0))
+	var unit := _state.add_unit(0, load(path) as UnitDefinition, Fixtures.at(Vector2i(1, 0)))
 	unit.hp = hp
 	var view := UnitView.new()
 	view.quality = {"particles": true}
@@ -116,13 +116,13 @@ func test_tank_wreck_and_squad_losses_change_no_game_state() -> void:
 	var tank := _view_of(TANK, 1, true)
 	var squad := _view_of(SQUAD, 4, true)
 	var before := _state.snapshot()
-	var reach_before := _state.grid.coords().size()
+	var reach_before := _state.map.grid().coords().size()
 	squad.play_hit(1)
 	tank.begin_wreck_death()
 	tank.set_wreck_time(UnitView.WRECK_DURATION)
 	_wrecks.adopt(tank, Vector2i(1, 0))
 	assert_eq(_state.snapshot(), before)
-	assert_eq(_state.grid.coords().size(), reach_before)
+	assert_eq(_state.map.grid().coords().size(), reach_before)
 
 
 func test_damage_smoke_is_registered_with_the_pool_and_gone_with_the_view() -> void:

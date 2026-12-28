@@ -7,7 +7,7 @@ var markers: ObjectiveMarkers
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(3), 2, 1)
+	state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
 	var no_conditions: Array[VictoryCondition] = []
 	state.set_objectives(
 		Fixtures.objectives(8, [Vector2i(1, 0), Vector2i(-1, 1)], [1, -1], no_conditions)
@@ -28,7 +28,11 @@ func test_one_marker_per_objective_hex_in_its_owner_colour() -> void:
 
 func test_capture_recolours_the_hex() -> void:
 	var event := {
-		"type": &"objective_captured", "coord": Vector2i(-1, 1), "player": 0, "previous_owner": -1
+		"type": &"objective_captured",
+		"index": 1,
+		"position": Fixtures.at(Vector2i(-1, 1)),
+		"player": 0,
+		"previous_owner": -1,
 	}
 	markers.on_captured(state, event)
 	assert_eq(markers.color_of(Vector2i(-1, 1)), UiPalette.faction_color(state, 0))

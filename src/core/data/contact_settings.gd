@@ -12,12 +12,15 @@ static var _default: ContactSettings
 @export var height: int = 30
 ## Turn limit of a contact battle (the defender holds the field when it is reached).
 @export var turn_limit: int = 12
-## Smallest hex distance between two deployed companies (2 = at least one free hex between them);
-## relaxed to 1 only when a side's third has no such tile left.
-@export var deploy_spacing: int = 2
-## Hex distance around the objective within which the defender's companies deploy (TASK-163);
-## widens ring by ring when that area is too small.
-@export var defender_radius: int = 3
+## Smallest distance in metres between two deployed companies (430 = at least one free 250 m tile
+## between them); relaxed to one tile pitch only when a side's area has no such place left.
+@export var deploy_spacing_m: int = 430
+## Metres around the objective within which the defender's companies deploy (TASK-163; 760 = three
+## tiles); widens by one tile pitch at a time when that area is too small.
+@export var defender_radius_m: int = 760
+## Radius in metres of the objective's circle (BattleObjectives.radius_m; 125 = the inscribed
+## circle of a 250 m tile).
+@export var objective_radius_m: int = 125
 ## Operational map id -> id of its tactical layer (data/maps/<id>/layer.tres).
 @export var tactical_layers: Dictionary = {}
 
@@ -33,12 +36,12 @@ static func shipped() -> ContactSettings:
 func problem() -> String:
 	if width < 3 or height < 3:
 		return "the cut must be at least 3 x 3 hexes, is %d x %d" % [width, height]
-	if turn_limit < 1:
-		return "turn_limit must be at least 1"
-	if deploy_spacing < 1:
-		return "deploy_spacing must be at least 1"
-	if defender_radius < 1:
-		return "defender_radius must be at least 1"
+	for field: StringName in [
+		&"turn_limit", &"deploy_spacing_m", &"defender_radius_m", &"objective_radius_m"
+	]:
+		var value: int = get(field)
+		if value < 1:
+			return "%s must be at least 1" % field
 	for key: Variant in tactical_layers:
 		if (
 			not (key is StringName or key is String)

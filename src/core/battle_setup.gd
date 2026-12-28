@@ -22,7 +22,8 @@ class Company:
 	var player: int
 	## UnitDefinition id; it must be in the player's faction roster.
 	var unit_type: StringName
-	var coord: Vector2i
+	## Metres on the battle map (TacticalSpace; a contact battle gets it from ContactMap).
+	var position: Vector2
 	## Starting HP (company strength), 1 … the unit's max_hp.
 	var strength: int
 	## Operational id of the company (e.g. "pl_15bde/2"), "" in scenario battles; BattleResult
@@ -36,7 +37,7 @@ class Company:
 		var d := {
 			"player": player,
 			"unit_type": String(unit_type),
-			"coord": [coord.x, coord.y],
+			"position": TacticalSpace.to_cm(position),
 			"strength": strength,
 			"ref": ref,
 		}
@@ -48,18 +49,18 @@ class Company:
 		if not d is Dictionary:
 			return null
 		var player_value: Variant = CommandCodec.to_int_or_null(d.get("player"))
-		var coord_value: Variant = BattleSetup.vector_or_null(d.get("coord"))
+		var position_value: Variant = TacticalSpace.from_cm_or_null(d.get("position"))
 		var strength_value: Variant = CommandCodec.to_int_or_null(d.get("strength"))
 		var type_value: Variant = d.get("unit_type")
 		var ref_value: Variant = d.get("ref")
-		if player_value == null or coord_value == null or strength_value == null:
+		if player_value == null or position_value == null or strength_value == null:
 			return null
 		if not type_value is String or not ref_value is String:
 			return null
 		var company := Company.new()
 		company.player = player_value
 		company.unit_type = StringName(type_value)
-		company.coord = coord_value
+		company.position = position_value
 		company.strength = strength_value
 		company.ref = ref_value
 		if d.has("toe"):
@@ -190,7 +191,7 @@ var factions: Array[StringName] = []
 var companies: Array[Company] = []
 ## One entry per player.
 var conditions: Array[Conditions] = []
-## Victory conditions, objective hexes and turn limit (TASK-088).
+## Victory conditions, objectives and turn limit (TASK-088).
 var objectives: BattleObjectives = BattleObjectives.default_objectives()
 ## Player who attacks (the formation that halted on contact), -1 in scenario battles (TASK-094a).
 var attacker: int = -1

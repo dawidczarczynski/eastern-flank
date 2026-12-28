@@ -130,7 +130,9 @@ func _add_played(tally: Dictionary, setup: BattleSetup, max_turns: int) -> void:
 	if setup.terrain == &"hills":
 		for unit in state.units.values():
 			if unit.owner_id != setup.attacker:
-				MapTiles.force_terrain(state.grid, unit.coord, Terrain.Type.HILLS)
+				MapTiles.force_terrain(
+					state.map.grid(), HexBridge.hex_of(state, unit), Terrain.Type.HILLS
+				)
 	var sim := GameSimulation.new(state)
 	MatchRunner.run(sim, max_turns)
 	if state.winner < 0:

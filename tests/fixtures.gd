@@ -7,8 +7,40 @@ extends RefCounted
 const VILLAGE_FOCUS := Vector2(41.5, 3.0)
 const VILLAGE_HALF_M := 300.0
 
-## The Suwalki rules grid auto_setup deploys on (built once).
-static var _suwalki_grid: HexGrid
+## The Suwalki battle map auto_setup deploys on (built once).
+static var _suwalki_map: TacticalMap
+
+
+## Metre position of the centre of tile `c` at the default map scale (TASK-208): tests about rules
+## that are not about distances to the metre place units and orders by tile.
+static func at(c: Vector2i) -> Vector2:
+	var world := Hex.to_world(c, Hex.SIZE) * TacticalSpace.DEFAULT_METRES_PER_UNIT
+	return TacticalSpace.snap(Vector2(world.x, world.z))
+
+
+## Tile under metre position `p` at the default map scale.
+static func hex(p: Vector2) -> Vector2i:
+	return Hex.from_world(
+		TacticalSpace.to_world(p, TacticalSpace.DEFAULT_METRES_PER_UNIT), Hex.SIZE
+	)
+
+
+## Centres of `hexes`.
+static func points(hexes: Array[Vector2i]) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for c in hexes:
+		result.append(at(c))
+	return result
+
+
+## A battle state on the hand-built rules grid `grid`.
+static func battle(grid: HexGrid, player_count := 2, seed_value := 0) -> GameState:
+	return GameState.new(TacticalMap.from_grid(grid), player_count, seed_value)
+
+
+## Movement budget (NavGrid cost units) of `points` movement points.
+static func budget(points_count: int) -> int:
+	return MovementRules.shipped().budget_of(points_count)
 
 
 ## Hexagonal all-plains map with radius `radius` around (0, 0).
@@ -188,17 +220,17 @@ static func generic_tank() -> UnitDefinition:
 static func condition(
 	kind: VictoryCondition.Kind, player: int, hexes: Array[Vector2i] = [], share_percent: int = 0
 ) -> VictoryCondition:
-	return VictoryCondition.make(kind, player, hexes, share_percent)
+	return VictoryCondition.make(kind, player, points(hexes), share_percent)
 
 
-## BattleObjectives with `turn_limit`, objective `hexes` (initial owners parallel to them,
-## -1 = neutral) and `conditions`.
+## BattleObjectives with `turn_limit`, objectives at the centres of `hexes` (initial owners
+## parallel to them, -1 = neutral) and `conditions`.
 static func objectives(
 	turn_limit: int, hexes: Array[Vector2i], owners: Array[int], conditions: Array[VictoryCondition]
 ) -> BattleObjectives:
 	var result := BattleObjectives.new()
 	result.turn_limit = turn_limit
-	result.hexes = hexes
+	result.points = points(hexes)
 	result.initial_owners = owners
 	result.conditions = conditions
 	return result
@@ -253,7 +285,7 @@ static func _fieldable(state: OperationalState, formation: Formation) -> bool:
 ## A battle setup for the auto-resolve tests (TASK-120). `rows` = [player, unit type, strength];
 ## `postures` = [[posture, position bonus], ...] per player; attacker 0, plains, no turn limit,
 ## command points 0 unless the caller changes them. Company i has ref "t/<i>". On the Suwalki map,
-## each company on the nearest free open tile of its side's front column (as the Suwalki battle
+## each company on the first free place of its side's front column (as the Suwalki battle
 ## deploys), so Scenario.from_setup can play it.
 static func auto_setup(
 	factions: Array[StringName],
@@ -269,9 +301,9 @@ static func auto_setup(
 	setup.terrain = terrain
 	setup.map_id = Scenario.SUWALKI_MAP_ID
 	var map := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
-	if _suwalki_grid == null:
-		_suwalki_grid = map.to_grid()
-	var taken := {}
+	if _suwalki_map == null:
+		_suwalki_map = TacticalMap.from_grid(map.to_grid(), null, map.metres_per_world_unit())
+	var taken: Array[Vector2] = []
 	for i in rows.size():
 		var company := BattleSetup.Company.new()
 		company.player = rows[i][0]
@@ -281,9 +313,11 @@ static func auto_setup(
 		var column := Scenario.SUWALKI_FRONT_COLUMN
 		if company.player == 1:
 			column = map.width - 1 - column
-		var tiles := Scenario.deployment_tiles(_suwalki_grid, map.width, map.height, column, taken)
-		company.coord = tiles[0]
-		taken[tiles[0]] = true
+		var area := Scenario.deployment_area(_suwalki_map, map.width, map.height, column)
+		company.position = Deployment.first_free(
+			area, taken, float(MovementRules.shipped().deployment_spacing_m)
+		)
+		taken.append(company.position)
 		setup.companies.append(company)
 	for posture: Array in postures:
 		var side := BattleSetup.Conditions.new()

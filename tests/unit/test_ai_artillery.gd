@@ -16,7 +16,7 @@ func before_each() -> void:
 	var grid := Fixtures.plains_grid(15)
 	for c in grid.coords():
 		grid.set_elevation(c, 0.0)
-	state = GameState.new(grid, 2, 1)
+	state = Fixtures.battle(grid, 2, 1)
 	sim = GameSimulation.new(state)
 	attacks.clear()
 	sim.event_emitted.connect(
@@ -53,70 +53,80 @@ func _attacks_by(unit: Unit) -> int:
 
 
 func test_artillery_with_an_enemy_in_range_fires_without_moving() -> void:
-	var gun := state.add_unit(0, _artillery(8), Vector2i(-6, 0))
-	state.add_unit(1, _target(), Vector2i(0, 0))
+	var gun := state.add_unit(0, _artillery(8), Fixtures.at(Vector2i(-6, 0)))
+	state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_eq(gun.coord, Vector2i(-6, 0))
+	assert_eq(Fixtures.hex(gun.position), Vector2i(-6, 0))
 	assert_eq(_attacks_by(gun), 1)
 
 
 func test_artillery_advances_only_to_the_first_tile_in_range() -> void:
-	var gun := state.add_unit(0, _artillery(6), Vector2i(-8, 0))
-	var enemy := state.add_unit(1, _target(), Vector2i(0, 0))
-	state.add_unit(0, _infantry(), Vector2i(-2, 0))
+	var gun := state.add_unit(0, _artillery(6), Fixtures.at(Vector2i(-8, 0)))
+	var enemy := state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
+	state.add_unit(0, _infantry(), Fixtures.at(Vector2i(-2, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_eq(Hex.distance(gun.coord, enemy.coord), 6)
-	assert_eq(Hex.distance(gun.coord, Vector2i(-8, 0)), 2)
+	assert_eq(Hex.distance(Fixtures.hex(gun.position), Fixtures.hex(enemy.position)), 6)
+	assert_eq(Hex.distance(Fixtures.hex(gun.position), Vector2i(-8, 0)), 2)
 	assert_eq(_attacks_by(gun), 1)
 
 
 ## The front-most own direct-fire company stands 7 hexes from the enemy, so the guns stay at
 ## 9 or more – out of their 8-hex range: they close up to 9 and hold their fire.
 func test_artillery_stays_two_hexes_behind_the_front() -> void:
-	var gun := state.add_unit(0, _artillery(8), Vector2i(-11, 0))
-	var enemy := state.add_unit(1, _target(), Vector2i(0, 0))
-	state.add_unit(0, _infantry(), Vector2i(-7, 0))
+	var gun := state.add_unit(0, _artillery(8), Fixtures.at(Vector2i(-11, 0)))
+	var enemy := state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
+	state.add_unit(0, _infantry(), Fixtures.at(Vector2i(-7, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_eq(Hex.distance(gun.coord, enemy.coord), 9)
+	var apart := gun.position.distance_to(enemy.position) / TacticalSpace.TILE_PITCH_M
+	assert_eq(roundi(apart), 9)
 	assert_eq(_attacks_by(gun), 0)
 
 
 ## Out of range and ahead of its own infantry: the guns fall back rather than end their move
 ## nearer the enemy than the infantry.
 func test_artillery_ahead_of_the_front_falls_back() -> void:
-	var gun := state.add_unit(0, _artillery(3), Vector2i(-5, 0))
-	var enemy := state.add_unit(1, _target(), Vector2i(0, 0))
-	state.add_unit(0, _infantry(), Vector2i(-8, 1))
+	var gun := state.add_unit(0, _artillery(3), Fixtures.at(Vector2i(-5, 0)))
+	var enemy := state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
+	state.add_unit(0, _infantry(), Fixtures.at(Vector2i(-8, 1)))
 	AiPlayer.new().take_turn(sim)
-	assert_true(Hex.distance(gun.coord, enemy.coord) >= 8, str(gun.coord))
+	assert_true(
+		Hex.distance(Fixtures.hex(gun.position), Fixtures.hex(enemy.position)) >= 8,
+		str(Fixtures.hex(gun.position))
+	)
 
 
 ## Inside its minimum range the guns cannot fire: they move out of it (never closer) and fire.
 func test_artillery_inside_its_minimum_range_moves_out_and_fires() -> void:
-	var gun := state.add_unit(0, _artillery(8, 3), Vector2i(-2, 0))
-	var enemy := state.add_unit(1, _target(), Vector2i(0, 0))
+	var gun := state.add_unit(0, _artillery(8, 3), Fixtures.at(Vector2i(-2, 0)))
+	var enemy := state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_true(Hex.distance(gun.coord, enemy.coord) >= 3, str(gun.coord))
+	assert_true(
+		Hex.distance(Fixtures.hex(gun.position), Fixtures.hex(enemy.position)) >= 3,
+		str(Fixtures.hex(gun.position))
+	)
 	assert_eq(_attacks_by(gun), 1)
 
 
 func test_k9_howitzer_is_treated_as_artillery() -> void:
 	var k9: UnitDefinition = load("res://data/units/k9_thunder.tres")
-	var gun := state.add_unit(0, k9, Vector2i(-10, 0))
-	var enemy := state.add_unit(1, _target(), Vector2i(0, 0))
-	state.add_unit(0, _infantry(), Vector2i(-6, 0))
+	var gun := state.add_unit(0, k9, Fixtures.at(Vector2i(-10, 0)))
+	var enemy := state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
+	state.add_unit(0, _infantry(), Fixtures.at(Vector2i(-6, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_true(Hex.distance(gun.coord, enemy.coord) >= 8, str(gun.coord))
+	assert_true(
+		Hex.distance(Fixtures.hex(gun.position), Fixtures.hex(enemy.position)) >= 8,
+		str(Fixtures.hex(gun.position))
+	)
 	assert_eq(_attacks_by(gun), 1)
 
 
 ## Never advances inside its minimum range to get in range: an enemy only hittable from 3..4
 ## hexes, the front far ahead – the guns stop at 4, not nearer.
 func test_artillery_never_moves_inside_its_minimum_range() -> void:
-	var gun := state.add_unit(0, _artillery(4, 3), Vector2i(-6, 0))
-	var enemy := state.add_unit(1, _target(), Vector2i(0, 0))
+	var gun := state.add_unit(0, _artillery(4, 3), Fixtures.at(Vector2i(-6, 0)))
+	var enemy := state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_eq(Hex.distance(gun.coord, enemy.coord), 4)
+	assert_eq(Hex.distance(Fixtures.hex(gun.position), Fixtures.hex(enemy.position)), 4)
 	assert_eq(_attacks_by(gun), 1)
 
 
@@ -128,10 +138,10 @@ func test_artillery_does_not_rush_an_objective() -> void:
 			0, hexes, [1], [Fixtures.condition(VictoryCondition.Kind.TAKE_HEXES, 0, hexes)]
 		)
 	)
-	var gun := state.add_unit(0, _artillery(8), Vector2i(-6, 0))
-	state.add_unit(1, _target(), Vector2i(0, 0))
+	var gun := state.add_unit(0, _artillery(8), Fixtures.at(Vector2i(-6, 0)))
+	state.add_unit(1, _target(), Fixtures.at(Vector2i(0, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_eq(gun.coord, Vector2i(-6, 0))
+	assert_eq(Fixtures.hex(gun.position), Vector2i(-6, 0))
 	assert_eq(_attacks_by(gun), 1)
 
 
@@ -150,7 +160,10 @@ func test_contact_battle_artillery_stays_behind_the_line() -> void:
 			if not unit.definition.is_indirect() or not unit.is_alive():
 				continue
 			var nearest := _nearest_enemy_distance(battle, unit)
-			assert_true(nearest >= unit.definition.min_hexes(), "%s at %d" % [unit.coord, nearest])
+			assert_true(
+				nearest >= unit.definition.min_hexes(),
+				"%s at %d" % [Fixtures.hex(unit.position), nearest]
+			)
 			checked += 1
 	assert_true(checked > 0)
 
@@ -159,5 +172,7 @@ static func _nearest_enemy_distance(battle: GameState, unit: Unit) -> int:
 	var best := 1 << 30
 	for other: Unit in battle.units.values():
 		if other.owner_id != unit.owner_id and other.is_alive():
-			best = mini(best, Hex.distance(unit.coord, other.coord))
+			best = mini(
+				best, Hex.distance(Fixtures.hex(unit.position), Fixtures.hex(other.position))
+			)
 	return best

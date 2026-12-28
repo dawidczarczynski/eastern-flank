@@ -95,7 +95,7 @@ func close() -> void:
 ## any click closes it (an RMB on a unit reopens it there); with it closed an RMB on a unit opens
 ## it. Returns true when the click was used.
 func handle_click(button: MouseButton, coord: Variant, selected_id: int) -> bool:
-	var clicked := _sim.state.unit_at(coord) if coord != null else null
+	var clicked := HexBridge.unit_at(_sim.state, coord) if coord != null else null
 	var on_unit := button == MOUSE_BUTTON_RIGHT and clicked != null and clicked.is_alive()
 	if not is_open() and not on_unit:
 		return false
@@ -237,16 +237,17 @@ func _refresh_side() -> void:
 
 
 ## Debug only (screenshot hooks): where to put `target_id` so `attacker_id` can attack it: where
-## it stands when it already is a valid target, else a free tile next to the attacker, east first.
-static func debug_target_tile(state: GameState, attacker_id: int, target_id: int) -> Vector2i:
+## it stands when it already is a valid target, else the centre of a free tile next to the
+## attacker, east first.
+static func debug_target_point(state: GameState, attacker_id: int, target_id: int) -> Vector2:
 	if AttackCommand.valid_targets(state, attacker_id).has(target_id):
-		return state.get_unit(target_id).coord
-	var origin := state.get_unit(attacker_id).coord
+		return state.get_unit(target_id).position
+	var origin := HexBridge.hex_of(state, state.get_unit(attacker_id))
 	for direction: Vector2i in Hex.DIRECTIONS:
 		var coord := origin + direction
-		if state.grid.has_tile(coord) and state.unit_at(coord) == null:
-			return coord
-	return origin
+		if state.map.grid().has_tile(coord) and HexBridge.unit_at(state, coord) == null:
+			return HexBridge.centre(state, coord)
+	return state.get_unit(attacker_id).position
 
 
 ## Debug only (screenshot hooks, _process is disabled there): opens the ring on `target_id` with

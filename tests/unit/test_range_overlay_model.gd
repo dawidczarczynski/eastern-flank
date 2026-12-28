@@ -14,7 +14,7 @@ func _flat_state(radius: int) -> GameState:
 	var grid := Fixtures.plains_grid(radius)
 	for c in grid.coords():
 		grid.set_elevation(c, 0.0)
-	return GameState.new(grid, 2, 1)
+	return Fixtures.battle(grid, 2, 1)
 
 
 func _distances(coords: Array) -> Array[int]:
@@ -28,7 +28,7 @@ func _distances(coords: Array) -> Array[int]:
 
 func test_tank_on_open_plains_has_the_8_and_12_rings_and_nothing_blocked() -> void:
 	var state := _flat_state(14)
-	var unit := state.add_unit(1, T72B3, Vector2i.ZERO)
+	var unit := state.add_unit(1, T72B3, Fixtures.at(Vector2i.ZERO))
 	var sets := RangeOverlayModel.build(state, unit)
 	assert_eq(_distances(sets["effective"]), [1, 2, 3, 4, 5, 6, 7, 8] as Array[int])
 	assert_eq(_distances(sets["extended"]), [9, 10, 11, 12] as Array[int])
@@ -37,25 +37,25 @@ func test_tank_on_open_plains_has_the_8_and_12_rings_and_nothing_blocked() -> vo
 
 func test_a_forest_blocks_the_hexes_behind_it_for_a_tank_but_not_for_homar() -> void:
 	var state := _flat_state(14)
-	state.grid.set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
-	var tank := state.add_unit(1, T72B3, Vector2i.ZERO)
+	state.map.grid().set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
+	var tank := state.add_unit(1, T72B3, Fixtures.at(Vector2i.ZERO))
 	var sets := RangeOverlayModel.build(state, tank)
 	assert_true((sets["blocked"] as Array).has(Vector2i(5, 0)))
 	assert_false((sets["blocked"] as Array).has(Vector2i(1, 0)))
-	var homar := state.add_unit(0, HOMAR, Vector2i(0, 5))
+	var homar := state.add_unit(0, HOMAR, Fixtures.at(Vector2i(0, 5)))
 	assert_true((RangeOverlayModel.build(state, homar)["blocked"] as Array).is_empty())
 
 
 func test_artillery_covers_every_map_hex_outside_the_minimum_range() -> void:
 	var state := _flat_state(6)
-	var unit := state.add_unit(0, URAGAN, Vector2i.ZERO)
+	var unit := state.add_unit(0, URAGAN, Fixtures.at(Vector2i.ZERO))
 	var sets := RangeOverlayModel.build(state, unit)
 	var covered := {}
 	for key: String in ["effective", "extended"]:
 		for c: Vector2i in sets[key]:
-			assert_true(state.grid.has_tile(c), "off-map hex %s" % c)
+			assert_true(state.map.grid().has_tile(c), "off-map hex %s" % c)
 			covered[c] = true
-	for c in state.grid.coords():
+	for c in state.map.grid().coords():
 		assert_eq(covered.has(c), Hex.distance(Vector2i.ZERO, c) >= 3, str(c))
 
 
@@ -84,18 +84,18 @@ func test_catalog_range_matches_the_data_for_every_unit() -> void:
 
 func test_ring_reason_texts_for_sight_and_minimum_range() -> void:
 	var state := _flat_state(10)
-	state.grid.set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
-	var tank := state.add_unit(0, T72B3, Vector2i.ZERO)
-	var hidden := state.add_unit(1, SQUAD, Vector2i(5, 0))
+	state.map.grid().set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
+	var tank := state.add_unit(0, T72B3, Fixtures.at(Vector2i.ZERO))
+	var hidden := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(5, 0)))
 	assert_eq(TargetRingModel.attack_reason(state, tank.id, hidden.id), "NO LINE OF SIGHT")
-	var gun := state.add_unit(0, URAGAN, Vector2i(0, 6))
-	var close := state.add_unit(1, SQUAD, Vector2i(0, 8))
+	var gun := state.add_unit(0, URAGAN, Fixtures.at(Vector2i(0, 6)))
+	var close := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(0, 8)))
 	assert_eq(TargetRingModel.attack_reason(state, gun.id, close.id), "TARGET TOO CLOSE")
 	assert_false(AttackCommand.valid_targets(state, tank.id).has(hidden.id))
 
 
 func test_map_view_draws_and_clears_the_overlay_in_two_meshes() -> void:
-	var view := Fixtures.map_view(_flat_state(3).grid)
+	var view := Fixtures.map_view(_flat_state(3).map.grid())
 	var near: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1)]
 	var far: Array[Vector2i] = [Vector2i(2, 0)]
 	view.show_attack_range(near, far, near)

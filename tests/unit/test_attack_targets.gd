@@ -11,12 +11,12 @@ var e: Unit
 
 
 func _build(attacker_range: int) -> void:
-	state = GameState.new(Fixtures.plains_grid(3), 2, 1)
-	a = state.add_unit(0, Fixtures.fighter(4, 2, 10, attacker_range), Vector2i(0, 0))
-	b = state.add_unit(1, Fixtures.infantry(), Vector2i(1, 0))
-	c = state.add_unit(1, Fixtures.infantry(), Vector2i(2, 0))
-	d = state.add_unit(0, Fixtures.infantry(), Vector2i(0, 1))
-	e = state.add_unit(1, Fixtures.infantry(), Vector2i(-1, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	a = state.add_unit(0, Fixtures.fighter(4, 2, 10, attacker_range), Fixtures.at(Vector2i(0, 0)))
+	b = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(1, 0)))
+	c = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(2, 0)))
+	d = state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 1)))
+	e = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(-1, 0)))
 	e.hp = 0
 
 

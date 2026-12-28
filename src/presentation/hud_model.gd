@@ -127,10 +127,8 @@ static func attack_tag(state: GameState, attacker_id: int, defender_id: int) -> 
 	var destroy := destroy_chance_text(f.kill_chance)
 	if destroy != "":
 		lines.append(_forecast_line("DESTROY", destroy))
-	var attacker := state.get_unit(attacker_id)
-	var distance := Hex.distance(attacker.coord, state.get_unit(defender_id).coord)
-	lines.append(_forecast_line("DIST", RangeText.distance(distance)))
-	var falloff := RangeText.falloff(AttackCommand.range_factor(attacker.definition, distance))
+	lines.append(_forecast_line("DIST", RangeText.distance(f.distance)))
+	var falloff := RangeText.falloff(f.range_factor)
 	if falloff != "":
 		lines.append(_forecast_line("RANGE", falloff))
 	if f.counter_possible:

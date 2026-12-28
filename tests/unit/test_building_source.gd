@@ -35,7 +35,7 @@ func test_a_theatre_cut_gathers_the_cut_with_the_water_margin() -> void:
 	var setup := Scenario.contact_battle_setup(1)
 	var state := Scenario.from_setup(setup)
 	var layer := TacticalLayer.find(setup.map_id)
-	var buildings := state.grid.buildings()
+	var buildings := state.map.grid().buildings()
 	var expected := RegionBuildings.cut(layer, setup.map_region, Scenario.WATER_MARGIN_M)
 	assert_true(buildings.count() > 5000, "%d buildings around Suwalki" % buildings.count())
 	assert_eq(buildings.ids, expected.ids)

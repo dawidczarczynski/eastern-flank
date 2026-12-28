@@ -1717,6 +1717,11 @@ func tile_top_position(c: Vector2i) -> Vector3:
 	return p
 
 
+## World point on the ground at (`world`.x, `world`.z), where a unit standing there is drawn.
+func ground_point(world: Vector3) -> Vector3:
+	return Vector3(world.x, _surface.ground_height(world.x, world.z), world.z)
+
+
 ## Ground layer weights (TerrainSplat) at vertex `v` with normal Y `normal_y` on terrain type
 ## `type` (-1 off the map); `noise` from GroundNoise.splat_noise(v.x, v.z).
 static func _splat(type: int, normal_y: float, v: Vector3, noise: Vector2) -> PackedFloat32Array:

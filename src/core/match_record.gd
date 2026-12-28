@@ -2,15 +2,16 @@ class_name MatchRecord
 extends RefCounted
 ## A whole match as scenario + seed + executed commands (their `to_dict()` form).
 ## The state is never stored: Replay rebuilds it from the scenario and replays the commands.
-## JSON format: {"version": 2, "scenario": "suwalki_battle", "seed": 12345,
+## JSON format: {"version": 3, "scenario": "suwalki_battle", "seed": 12345,
 ##               "factions": ["poland", "russia"], "commands": [...]}.
 ## "factions" (one id per player) is required. Records of another version are rejected: version 1
 ## (before TASK-039a) spawned the generic infantry / cavalry / rocket artillery, which no longer
-## exist, so its commands cannot be replayed (ADR-0009).
+## exist, so its commands cannot be replayed (ADR-0009); version 2 (before TASK-208) stored hex
+## tiles as move and order targets, version 3 stores points in centimetres (ADR 0029).
 ## Extra top-level keys are ignored (the regression fixture adds "expected_final").
 ## The seed is written as a JSON number, so it must lie within +-2^53 to load back exactly.
 
-const VERSION := 2
+const VERSION := 3
 
 var version: int = VERSION
 var scenario: String = "suwalki_battle"
@@ -66,10 +67,10 @@ static func parse_dict(d: Dictionary) -> Dictionary:
 		return _parse_failure(
 			(
 				(
-					"Match record version %d is unsupported (this build reads version %d only; "
-					+ "records from before the real units of TASK-039a cannot be replayed)."
+					"Match record version %d is unsupported (this build reads version %d only): "
+					+ "%s."
 				)
-				% [found_version, VERSION]
+				% [found_version, VERSION, _version_reason(found_version)]
 			)
 		)
 	var scenario_name: Variant = d.get("scenario")
@@ -97,6 +98,15 @@ static func parse_dict(d: Dictionary) -> Dictionary:
 			return _parse_failure("Malformed match record: a command is not an object.")
 		record.commands.append(entry)
 	return {"record": record, "error": ""}
+
+
+## Why a record of another version cannot be replayed.
+static func _version_reason(found: int) -> String:
+	if found <= 1:
+		return "it is from before the real units (TASK-039a)"
+	if found == 2:
+		return "it is from before the battle left the hex tiles; its moves name tiles, not positions"
+	return "it is from another version of the game"
 
 
 static func _parse_failure(message: String) -> Dictionary:

@@ -62,7 +62,7 @@ func _initial_state() -> GameState:
 			var c := MapTiles.offset_to_axial(col, row)
 			grid.set_terrain(c, Terrain.Type.PLAINS)
 			grid.set_elevation(c, MapTiles.DEFAULT_BANDS.land_min)
-	var state := GameState.new(grid, 2, MAP_SEED)
+	var state := GameState.new(TacticalMap.from_grid(grid), 2, MAP_SEED)
 	state.player_factions = ARENA_FACTIONS.duplicate()
 	state.operation_name = "Arena"
 	state.set_objectives(BattleObjectives.new())
@@ -166,16 +166,19 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 ## Adds the picked unit type of the current side on the free land tile `coord`.
 func _place_at(coord: Vector2i, picked: UnitDefinition = null) -> void:
 	var state := _sim.state
-	if state.unit_at(coord) != null or state.grid.get_terrain(coord) == Terrain.Type.WATER:
+	if (
+		HexBridge.unit_at(state, coord) != null
+		or state.map.grid().get_terrain(coord) == Terrain.Type.WATER
+	):
 		return
 	var definition := picked if picked != null else _picked_definition()
 	if definition == null:
 		return
-	var unit := state.add_unit(_side, definition, coord)
+	var unit := state.add_unit(_side, definition, HexBridge.centre(state, coord))
 	if _side == state.current_player:
-		unit.moves_left = definition.move_points
+		_set_moves(unit, definition.move_points)
 	else:
-		unit.moves_left = 0
+		_set_moves(unit, 0)
 	_create_unit_view(unit)
 	_after_edit()
 
@@ -196,7 +199,7 @@ func debug_place(owner: int, unit_type: String, col: int, row: int) -> void:
 
 
 func _remove_at(coord: Vector2i) -> void:
-	var unit := _sim.state.unit_at(coord)
+	var unit := HexBridge.unit_at(_sim.state, coord)
 	if unit == null:
 		return
 	if unit.id == _selected_unit_id:
@@ -213,7 +216,7 @@ func _remove_at(coord: Vector2i) -> void:
 func _refill_all() -> void:
 	for unit: Unit in _sim.state.units.values():
 		unit.hp = unit.definition.max_hp
-		unit.moves_left = unit.definition.move_points
+		_set_moves(unit, unit.definition.move_points)
 		unit.has_attacked = false
 		unit.activated = false
 		unit.dug = false
@@ -275,8 +278,14 @@ func set_selected_moves(value: int) -> void:
 	var unit := _edited_unit()
 	if unit == null:
 		return
-	unit.moves_left = clampi(value, 0, unit.definition.move_points)
+	_set_moves(unit, clampi(value, 0, unit.definition.move_points))
 	_finish_unit_edit()
+
+
+## Movement budget of `unit` in whole move points.
+func _set_moves(unit: Unit, points: int) -> void:
+	unit.end_movement()
+	unit.move_budget_left = MovementRules.shipped().budget_of(points)
 
 
 func set_selected_dug(on: bool) -> void:
@@ -348,7 +357,9 @@ func _own_definition(unit: Unit) -> void:
 
 func _after_stat_edit(unit: Unit) -> void:
 	unit.hp = clampi(unit.hp, 1, unit.definition.max_hp)
-	unit.moves_left = clampi(unit.moves_left, 0, unit.definition.move_points)
+	unit.move_budget_left = mini(
+		unit.move_budget_left, MovementRules.shipped().budget_of(unit.definition.move_points)
+	)
 	var view: UnitView = _unit_views.get(unit.id)
 	if view != null:
 		view.set_shown_hp(unit.hp, unit.definition.max_hp)
@@ -401,7 +412,7 @@ func _sync_editor() -> void:
 	_hp_spin.max_value = unit.definition.max_hp
 	_moves_spin.max_value = unit.definition.move_points
 	_hp_spin.set_value_no_signal(unit.hp)
-	_moves_spin.set_value_no_signal(unit.moves_left)
+	_moves_spin.set_value_no_signal(HexBridge.shown_moves(unit))
 	_dug_check.set_pressed_no_signal(unit.dug)
 	_ambush_check.set_pressed_no_signal(unit.ambush)
 
@@ -416,7 +427,7 @@ func rebuild_view() -> void:
 	for view: UnitView in _unit_views.values():
 		view.queue_free()
 	_unit_views.clear()
-	_map_view.build(_sim.state.grid)
+	_map_view.build(_sim.state.map.grid())
 	_map_view.chunks().register(_marks.chunk_layer(_map_view.terrain().lattice.rect()))
 	for unit: Unit in _sim.state.units.values():
 		_create_unit_view(unit)

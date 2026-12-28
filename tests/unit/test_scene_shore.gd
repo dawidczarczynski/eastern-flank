@@ -14,7 +14,7 @@ static var _plan: ShoreProps
 func before_all() -> void:
 	MapScale.apply_map_id(&"suwalki_tactical")
 	var factions: Array[StringName] = [&"poland", &"russia"]
-	var grid := Scenario.build("contact_battle", 1, factions).grid
+	var grid := Scenario.build("contact_battle", 1, factions).map.grid()
 	_water = WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
 	_houses = BuildingFootprints.new(grid.buildings())
 	_streets = BuildingStreets.make(grid.roads())

@@ -2,15 +2,16 @@ class_name CommandCodec
 extends RefCounted
 ## Rebuilds commands from their `to_dict()` form (also after a JSON round trip).
 ## Formats:
-##   MoveUnitCommand → {"type": "move", "unit_id": 3, "target": [q, r]}
+##   MoveUnitCommand → {"type": "move", "unit_id": 3, "target": [x_cm, y_cm]}
 ##   AttackCommand   → {"type": "attack", "attacker_id": 1, "target_id": 5}
 ##   FireSupportCommand → {"type": "fire_support", "player": 0, "target_id": 5}
 ##   DigInCommand    → {"type": "order_dig_in", "unit_id": 3}
-##   SmokeCommand    → {"type": "order_smoke", "unit_id": 3, "target": [q, r]}
-##   BlindFireCommand → {"type": "order_blind_fire", "unit_id": 3, "target": [q, r]}
+##   SmokeCommand    → {"type": "order_smoke", "unit_id": 3, "target": [x_cm, y_cm]}
+##   BlindFireCommand → {"type": "order_blind_fire", "unit_id": 3, "target": [x_cm, y_cm]}
 ##   AmbushCommand   → {"type": "order_ambush", "unit_id": 3}
-##   ScootCommand    → {"type": "order_scoot", "unit_id": 3, "target": [q, r]}
+##   ScootCommand    → {"type": "order_scoot", "unit_id": 3, "target": [x_cm, y_cm]}
 ##   EndTurnCommand  → {"type": "end_turn"}
+## A target is a point in whole centimetres (TacticalSpace.to_cm).
 ## Validation is strict: unknown "type", missing fields or non-numeric values give null.
 ## Numbers may be ints or integral floats (JSON parses every number as a float); anything else
 ## (bools, strings, 1.5, INF, NAN, values beyond +-2^53) is rejected. Extra keys are ignored.
@@ -47,14 +48,10 @@ static func from_dict(d: Dictionary) -> Command:
 
 static func _move(d: Dictionary) -> Command:
 	var unit_id: Variant = to_int_or_null(d.get("unit_id"))
-	var target: Variant = d.get("target")
-	if unit_id == null or not target is Array or target.size() != 2:
+	var target: Variant = TacticalSpace.from_cm_or_null(d.get("target"))
+	if unit_id == null or target == null:
 		return null
-	var q: Variant = to_int_or_null(target[0])
-	var r: Variant = to_int_or_null(target[1])
-	if q == null or r == null:
-		return null
-	return MoveUnitCommand.new(unit_id, Vector2i(q, r))
+	return MoveUnitCommand.new(unit_id, target)
 
 
 static func _attack(d: Dictionary) -> Command:
@@ -75,16 +72,12 @@ static func _fire_support(d: Dictionary) -> Command:
 
 static func _targeted_order(d: Dictionary, smoke: bool) -> Command:
 	var unit_id: Variant = to_int_or_null(d.get("unit_id"))
-	var target: Variant = d.get("target")
-	if unit_id == null or not target is Array or target.size() != 2:
-		return null
-	var q: Variant = to_int_or_null(target[0])
-	var r: Variant = to_int_or_null(target[1])
-	if q == null or r == null:
+	var target: Variant = TacticalSpace.from_cm_or_null(d.get("target"))
+	if unit_id == null or target == null:
 		return null
 	if smoke:
-		return SmokeCommand.new(unit_id, Vector2i(q, r))
-	return BlindFireCommand.new(unit_id, Vector2i(q, r))
+		return SmokeCommand.new(unit_id, target)
+	return BlindFireCommand.new(unit_id, target)
 
 
 static func _dig_in(d: Dictionary) -> Command:

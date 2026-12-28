@@ -1,7 +1,8 @@
 extends TestCase
 ## Metre-distance combat (TASK-207, ADR 0029 decision 4): AttackCommand.hit_on_at_m,
 ## fire_problem_m and CombatForecast.compute_at_m take a distance in metres. At the converted
-## distance of N hexes (TacticalSpace.hexes_to_m) they give what the hex versions give for N.
+## distance of N hexes (TacticalSpace.hexes_to_m) they give what the hex rules before TASK-208 gave
+## for N; those two formulas live on here as the reference (_hex_range_factor, _hex_hit_on).
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const UNITS_DIR := "res://data/units/"
@@ -11,7 +12,7 @@ var state: GameState
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(RADIUS), 2, 1)
+	state = Fixtures.battle(Fixtures.plains_grid(RADIUS), 2, 1)
 
 
 func _units() -> Array[UnitDefinition]:
@@ -45,16 +46,16 @@ func _compared(def: UnitDefinition) -> Array[int]:
 func _check_hit_on(vehicle_level: bool) -> void:
 	for striker_def in _units():
 		for victim_def in _units():
-			state = GameState.new(Fixtures.plains_grid(RADIUS), 2, 1)
+			state = Fixtures.battle(Fixtures.plains_grid(RADIUS), 2, 1)
 			state.vehicle_level = vehicle_level
-			var striker := state.add_unit(0, striker_def, Vector2i(0, 0))
-			var victim := state.add_unit(1, victim_def, Vector2i(1, 0))
+			var striker := state.add_unit(0, striker_def, Fixtures.at(Vector2i(0, 0)))
+			var victim := state.add_unit(1, victim_def, Fixtures.at(Vector2i(1, 0)))
 			for n in _compared(striker_def):
 				for modifier in [0, -1]:
 					var m := float(TacticalSpace.hexes_to_m(n))
 					assert_eq(
 						AttackCommand.hit_on_at_m(state, striker, victim, m, modifier),
-						AttackCommand.hit_on_at(state, striker, victim, n, modifier),
+						_hex_hit_on(striker, victim, n, modifier),
 						"%s on %s at %d hexes (%d)" % [striker_def.id, victim_def.id, n, modifier]
 					)
 
@@ -72,10 +73,7 @@ func test_range_factor_at_metres_equals_hexes() -> void:
 		for n in _compared(def):
 			var m := float(TacticalSpace.hexes_to_m(n))
 			assert_true(
-				(
-					absf(AttackCommand.range_factor_m(def, m) - AttackCommand.range_factor(def, n))
-					< 1e-9
-				),
+				absf(AttackCommand.range_factor_m(def, m) - _hex_range_factor(def, n)) < 1e-9,
 				"%s at %d" % [def.id, n]
 			)
 
@@ -136,18 +134,42 @@ func test_real_hex_centres_shoot_like_hexes() -> void:
 		assert_eq(AttackCommand.fire_problem_m(howitzer, d, false), "", "howitzer at %f" % d)
 	assert_true(below, "some centres are less than 750 m apart")
 	assert_eq(AttackCommand.fire_problem_m(howitzer, 749.95, false), "too_close")
-	var striker := state.add_unit(0, tank, Vector2i(0, 0))
-	var victim := state.add_unit(1, tank, Vector2i(1, 0))
+	var striker := state.add_unit(0, tank, Fixtures.at(Vector2i(0, 0)))
+	var victim := state.add_unit(1, tank, Fixtures.at(Vector2i(1, 0)))
 	for vehicle_level: bool in [false, true]:
 		state.vehicle_level = vehicle_level
 		for n in range(1, 13):
-			var expected := AttackCommand.hit_on_at(state, striker, victim, n)
+			var expected := _hex_hit_on(striker, victim, n)
 			for d in _centre_distances(map, n):
 				assert_eq(
 					AttackCommand.hit_on_at_m(state, striker, victim, d),
 					expected,
 					"%d hexes, %f m (%s)" % [n, d, vehicle_level]
 				)
+
+
+## The falloff of the hex rules.
+func _hex_range_factor(def: UnitDefinition, n: int) -> float:
+	var span := def.max_hexes() - def.effective_hexes()
+	var over := maxi(0, n - def.effective_hexes())
+	if span <= 0 or over <= 0:
+		return 1.0
+	return float(2 * span - over) / (2 * span)
+
+
+## The hit threshold of the hex rules at `n` hexes.
+func _hex_hit_on(striker: Unit, victim: Unit, n: int, modifier: int = 0) -> int:
+	var definition := striker.definition
+	var span := definition.max_hexes() - definition.effective_hexes()
+	var over := maxi(0, n - definition.effective_hexes())
+	if state.vehicle_level:
+		return VehicleCombat.hit_on(
+			HitTable.shipped().chance(VehicleCombat.margin(state, striker, victim, modifier)),
+			span,
+			over
+		)
+	var damage := AttackCommand.compute_damage(state, striker, victim, modifier)
+	return AttackCommand.hit_faces(damage, definition.max_hp, span, over)
 
 
 ## AttackCommand.fire_problem's verdict for hex distance n with line of sight `los`, without a
@@ -189,12 +211,12 @@ func test_forecast_at_metres_equals_hexes() -> void:
 	for vehicle_level in [false, true]:
 		for attacker_def in _units():
 			for defender_def in _units():
-				state = GameState.new(Fixtures.plains_grid(RADIUS), 2, 1)
+				state = Fixtures.battle(Fixtures.plains_grid(RADIUS), 2, 1)
 				state.vehicle_level = vehicle_level
-				var a := state.add_unit(0, attacker_def, Vector2i(0, 0))
-				var d := state.add_unit(1, defender_def, Vector2i(1, 0))
+				var a := state.add_unit(0, attacker_def, Fixtures.at(Vector2i(0, 0)))
+				var d := state.add_unit(1, defender_def, Fixtures.at(Vector2i(1, 0)))
 				for n in [1, 2, 3, 5, RADIUS]:
-					d.coord = Vector2i(n, 0)
+					d.position = Fixtures.at(Vector2i(n, 0))
 					var hex := CombatForecast.compute(state, a, d)
 					var metres := CombatForecast.compute_at_m(
 						state, a, d, float(TacticalSpace.hexes_to_m(n)), hex.line_of_sight
@@ -208,10 +230,10 @@ func test_forecast_at_metres_equals_hexes() -> void:
 
 
 func test_forecast_at_metres_without_line_of_sight() -> void:
-	state.grid.set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
+	state.map.grid().set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
 	var tank := load(UNITS_DIR + "t72b3.tres") as UnitDefinition
-	var a := state.add_unit(0, tank, Vector2i(0, 0))
-	var d := state.add_unit(1, tank, Vector2i(4, 0))
+	var a := state.add_unit(0, tank, Fixtures.at(Vector2i(0, 0)))
+	var d := state.add_unit(1, tank, Fixtures.at(Vector2i(4, 0)))
 	var hex := CombatForecast.compute(state, a, d)
 	assert_false(hex.line_of_sight)
 	_same_forecast(CombatForecast.compute_at_m(state, a, d, 1000.0, false), hex, "forest")

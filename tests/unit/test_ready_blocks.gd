@@ -81,7 +81,7 @@ func _state_with(count: int) -> GameState:
 	var grid := Fixtures.plains_grid(6)
 	var coords: Array[Vector2i] = []
 	coords.assign(grid.coords())
-	var state := GameState.new(grid, 2, 1)
+	var state := Fixtures.battle(grid, 2, 1)
 	for i in count:
-		state.add_unit(0, Fixtures.infantry(), coords[i])
+		state.add_unit(0, Fixtures.infantry(), Fixtures.at(coords[i]))
 	return state

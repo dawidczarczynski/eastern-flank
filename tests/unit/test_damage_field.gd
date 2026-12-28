@@ -9,10 +9,10 @@ const TEXEL := 0.05
 ## The world rectangle around the fixture match's marks (the Suwalki battle, TASK-269).
 const FIXTURE_AREA := Rect2(20.0, 10.0, 24.0, 12.0)
 ## The golden rebuild of the fixture match (test_rebuild_...): its marks and field picture hash.
-const GOLDEN_MARKS := 37
-const GOLDEN_PICTURE := "57a6bff8fe015a73"
+const GOLDEN_MARKS := 49
+const GOLDEN_PICTURE := "a6b6dfd8cc21eb0c"
 ## The same at the real scale (test_the_rebuild_at_the_real_scale_...).
-const GOLDEN_PICTURE_REAL := "ce69d81e5ae73374"
+const GOLDEN_PICTURE_REAL := "1fa8269984d186a5"
 
 var _stamp_constants := {
 	"EDGE_A": DamageStamp.EDGE_A,

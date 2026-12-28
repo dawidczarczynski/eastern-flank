@@ -13,7 +13,7 @@ func after_each() -> void:
 
 func test_a_chunk_of_the_suwalki_station_cut_plans_within_the_budget() -> void:
 	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(34, 34))
-	var grid := Scenario.from_setup(setup).grid
+	var grid := Scenario.from_setup(setup).map.grid()
 	MapScale.apply_map_id(setup.map_id)
 	var mpu := MapScale.metres_per_unit
 	var surface := TerrainSurface.new(grid)
@@ -80,7 +80,7 @@ func _time_furniture(contact: Vector2i) -> void:
 	var setup := TerrainViewSetup.build(
 		&"suwalki_theatre", MapTiles.offset_to_axial(contact.x, contact.y)
 	)
-	var grid := Scenario.from_setup(setup).grid
+	var grid := Scenario.from_setup(setup).map.grid()
 	MapScale.apply_map_id(setup.map_id)
 	var surface := TerrainSurface.new(grid)
 	surface.water = WaterTerrain.for_grid(grid, MapScale.metres_per_unit)

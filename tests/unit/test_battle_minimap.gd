@@ -228,11 +228,11 @@ func test_roads_are_rasterised_on_a_worker_and_applied() -> void:
 
 
 func _unit(id: int, owner: int, coord: Vector2i) -> Unit:
-	return Unit.new(id, owner, Fixtures.infantry(), coord)
+	return Unit.new(id, owner, Fixtures.infantry(), Fixtures.at(coord))
 
 
 func _state(units: Array[Unit]) -> GameState:
-	var state := GameState.new(_grid)
+	var state := Fixtures.battle(_grid)
 	for u in units:
 		state.units[u.id] = u
 	return state
@@ -256,7 +256,7 @@ func test_unit_point_follows_the_unit_and_the_selection_is_kept() -> void:
 	var first := _map.unit_point(1)
 	assert_true(first.x >= 0.0)
 	assert_eq(_map._selected, 1)
-	own.coord = Vector2i(2, 0)
+	own.position = Fixtures.at(Vector2i(2, 0))
 	_map.set_units(_state([own]), 1)
 	assert_true(_map.unit_point(1).x > first.x, "the square moved east")
 	assert_eq(_map.unit_point(99), Vector2(-1, -1))

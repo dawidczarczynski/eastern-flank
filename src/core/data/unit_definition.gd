@@ -30,6 +30,9 @@ const EFFECT_MOVE_MINUS_1 := &"move_minus_1"
 @export var damaged_effect: StringName = EFFECT_SHOTS_HALVED
 ## Radius in metres of the ground the unit covers (vehicle length / squad spread).
 @export var footprint_radius_m: int = 6
+## Radius in metres of the ground a whole company covers (company-level battles, TASK-208), well
+## below half a 250 m tile so two companies can stand on neighbouring tiles.
+@export var company_footprint_radius_m: int = 60
 @export var move_points: int = 3
 @export var attack: int = 4
 @export var defense: int = 2
@@ -66,6 +69,12 @@ func max_hexes() -> int:
 @warning_ignore("integer_division")
 func min_hexes() -> int:
 	return (min_range_m + HEX_METRES - 1) / HEX_METRES
+
+
+## Footprint radius in metres of one battle unit: a single vehicle / squad in a vehicle-level
+## battle, else a company. GameState.radius_of picks the mode.
+func footprint_m(vehicle_level: bool) -> int:
+	return footprint_radius_m if vehicle_level else company_footprint_radius_m
 
 
 ## True for indirect fire (artillery): it ignores line of sight.

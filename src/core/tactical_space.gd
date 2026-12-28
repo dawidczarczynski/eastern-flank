@@ -20,6 +20,9 @@ const SNAP_PER_METRE := 100.0
 ## (sqrt(3) x DEFAULT_METRES_PER_UNIT x Hex.SIZE). The converter between the hex ranges of the
 ## balance data and their metre values (TASK-207, ADR 0029 decision 4).
 const TILE_PITCH_M := UnitDefinition.HEX_METRES
+## Largest stored coordinate (centimetres) from_cm_or_null accepts: 100 km, beyond every battle map
+## and exact in a Vector2 to about 1 cm.
+const _MAX_CM := 10_000_000
 
 
 ## Metres of a range of `hexes` tactical hexes (hexes x TILE_PITCH_M): the converter that fills
@@ -33,6 +36,28 @@ static func snap(p: Vector2) -> Vector2:
 	return Vector2(
 		roundf(p.x * SNAP_PER_METRE) / SNAP_PER_METRE, roundf(p.y * SNAP_PER_METRE) / SNAP_PER_METRE
 	)
+
+
+## `p` as whole centimetres [x, y]: the form commands, setups and snapshots store.
+static func to_cm(p: Vector2) -> Array[int]:
+	return [roundi(p.x * SNAP_PER_METRE), roundi(p.y * SNAP_PER_METRE)]
+
+
+## The (snapped) position of whole centimetres; from_cm(to_cm(p)) == snap(p).
+static func from_cm(x_cm: int, y_cm: int) -> Vector2:
+	return Vector2(x_cm / SNAP_PER_METRE, y_cm / SNAP_PER_METRE)
+
+
+## The position of a stored [x_cm, y_cm] pair (ints, or the integral floats JSON gives); null for
+## anything else.
+static func from_cm_or_null(value: Variant) -> Variant:
+	if not value is Array or value.size() != 2:
+		return null
+	var x: Variant = CommandCodec.to_int_or_null(value[0])
+	var y: Variant = CommandCodec.to_int_or_null(value[1])
+	if x == null or y == null or absi(x) > _MAX_CM or absi(y) > _MAX_CM:
+		return null
+	return from_cm(x, y)
 
 
 ## Euclidean distance in metres.

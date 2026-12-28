@@ -7,8 +7,9 @@ script = ExtResource("1_contact")
 width = 40
 height = 30
 turn_limit = 12
-deploy_spacing = 2
-defender_radius = 3
+deploy_spacing_m = 430
+defender_radius_m = 760
+objective_radius_m = 125
 tactical_layers = {
 &"suwalki_theatre": &"suwalki_tactical"
 }

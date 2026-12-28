@@ -18,7 +18,7 @@ func before_each() -> void:
 
 
 func _reset(seed_value: int) -> void:
-	state = GameState.new(Fixtures.plains_grid(7), 2, seed_value)
+	state = Fixtures.battle(Fixtures.plains_grid(7), 2, seed_value)
 	sim = GameSimulation.new(state)
 	events = []
 	sim.event_emitted.connect(func(e: Dictionary) -> void: events.append(e))
@@ -53,9 +53,9 @@ func _replay_hits(rng: RandomNumberGenerator, shots: int, die: int, hit_on: int)
 
 
 func _hit_on(attacker_def: UnitDefinition, target_def: UnitDefinition, tile: Terrain.Type) -> int:
-	state.grid.set_terrain(Vector2i(1, 0), tile)
-	var a := state.add_unit(0, attacker_def, Vector2i(0, 0))
-	var t := state.add_unit(1, target_def, Vector2i(1, 0))
+	state.map.grid().set_terrain(Vector2i(1, 0), tile)
+	var a := state.add_unit(0, attacker_def, Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, target_def, Fixtures.at(Vector2i(1, 0)))
 	var result := AttackCommand.hit_on(state, a, t)
 	state.units.erase(a.id)
 	state.units.erase(t.id)
@@ -77,8 +77,8 @@ func test_hit_on_homar_on_uragan_on_plains() -> void:
 
 
 func test_hit_on_is_capped_at_max_hp_and_then_every_shot_hits() -> void:
-	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Vector2i(0, 0))
-	var t := state.add_unit(1, Fixtures.fighter(1, 1, 30), Vector2i(1, 0))
+	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, Fixtures.fighter(1, 1, 30), Fixtures.at(Vector2i(1, 0)))
 	assert_eq(AttackCommand.hit_on(state, a, t), 6)
 	a.hp = 4
 	assert_true(sim.execute(AttackCommand.new(a.id, t.id)))
@@ -91,8 +91,8 @@ func test_hit_on_is_capped_at_max_hp_and_then_every_shot_hits() -> void:
 
 
 func _check_strike_replays(attacker_hp: int) -> void:
-	var a := state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	var t := state.add_unit(1, Fixtures.fighter(1, 3, 30), Vector2i(1, 0))
+	var a := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, Fixtures.fighter(1, 3, 30), Fixtures.at(Vector2i(1, 0)))
 	a.hp = attacker_hp
 	var replay := _rng_copy()
 	var expected := _replay_hits(replay, attacker_hp, 10, 4)
@@ -115,8 +115,8 @@ func test_battered_strike_rolls_only_its_hp() -> void:
 
 
 func test_roll_hits_matches_a_replayed_generator() -> void:
-	var a := state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	var t := state.add_unit(1, SQUAD, Vector2i(1, 0))
+	var a := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(1, 0)))
 	for i in 20:
 		var replay := _rng_copy()
 		assert_eq(AttackCommand.roll_hits(state, a, t), _replay_hits(replay, 10, 10, 4))
@@ -127,8 +127,8 @@ func test_damage_can_be_zero() -> void:
 	var found := false
 	for seed_value in range(1, 200):
 		_reset(seed_value)
-		var squad := state.add_unit(0, SQUAD, Vector2i(0, 0))
-		var tank := state.add_unit(1, ABRAMS, Vector2i(1, 0))
+		var squad := state.add_unit(0, SQUAD, Fixtures.at(Vector2i(0, 0)))
+		var tank := state.add_unit(1, ABRAMS, Fixtures.at(Vector2i(1, 0)))
 		assert_true(sim.execute(AttackCommand.new(squad.id, tank.id)))
 		var hit := _attacks()[0]
 		assert_true(hit.has("shots"))
@@ -143,9 +143,9 @@ func test_damage_can_be_zero() -> void:
 
 
 func test_hp_never_goes_below_zero_and_a_dead_victim_dies() -> void:
-	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Vector2i(0, 0))
-	var t := state.add_unit(1, Fixtures.fighter(1, 1, 10), Vector2i(1, 0))
-	state.add_unit(1, SQUAD, Vector2i(-5, 0))
+	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, Fixtures.fighter(1, 1, 10), Fixtures.at(Vector2i(1, 0)))
+	state.add_unit(1, SQUAD, Fixtures.at(Vector2i(-5, 0)))
 	t.hp = 2
 	assert_true(sim.execute(AttackCommand.new(a.id, t.id)))
 	assert_eq(t.hp, 0)
@@ -155,9 +155,9 @@ func test_hp_never_goes_below_zero_and_a_dead_victim_dies() -> void:
 
 
 func test_all_shots_are_rolled_even_after_the_target_died() -> void:
-	var a := state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	var t := state.add_unit(1, Fixtures.fighter(1, 1, 10), Vector2i(1, 0))
-	state.add_unit(1, SQUAD, Vector2i(-5, 0))
+	var a := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, Fixtures.fighter(1, 1, 10), Fixtures.at(Vector2i(1, 0)))
+	state.add_unit(1, SQUAD, Fixtures.at(Vector2i(-5, 0)))
 	t.hp = 1
 	var replay := _rng_copy()
 	_replay_hits(replay, 10, 10, 6)
@@ -171,9 +171,10 @@ func test_all_shots_are_rolled_even_after_the_target_died() -> void:
 
 
 func test_counter_rolls_the_defenders_hp_left_with_its_die() -> void:
-	state.grid.set_terrain(Vector2i(0, 0), Terrain.Type.FOREST)
-	var a := state.add_unit(0, SQUAD, Vector2i(0, 0))  # D3 + forest 1 = 4
-	var t := state.add_unit(1, Fixtures.fighter(9, 1, 8), Vector2i(1, 0))  # counter hit_on 5, d8
+	state.map.grid().set_terrain(Vector2i(0, 0), Terrain.Type.FOREST)
+	var a := state.add_unit(0, SQUAD, Fixtures.at(Vector2i(0, 0)))  # D3 + forest 1 = 4
+	# counter hit_on 5, d8
+	var t := state.add_unit(1, Fixtures.fighter(9, 1, 8), Fixtures.at(Vector2i(1, 0)))
 	var replay := _rng_copy()
 	var hits := _replay_hits(replay, 10, 10, 3)  # squad A4 vs D1: hit_on 3 on its d10
 	var left := 8 - hits
@@ -196,9 +197,9 @@ func _assert_only_attacker_rolled(replay: RandomNumberGenerator) -> void:
 
 
 func test_no_counter_rolls_when_the_defender_died() -> void:
-	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Vector2i(0, 0))
-	var t := state.add_unit(1, Fixtures.fighter(5, 1, 5), Vector2i(1, 0))
-	state.add_unit(1, SQUAD, Vector2i(-5, 0))
+	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, Fixtures.fighter(5, 1, 5), Fixtures.at(Vector2i(1, 0)))
+	state.add_unit(1, SQUAD, Fixtures.at(Vector2i(-5, 0)))
 	var replay := _rng_copy()
 	_replay_hits(replay, 6, 6, 6)
 	sim.execute(AttackCommand.new(a.id, t.id))
@@ -207,8 +208,8 @@ func test_no_counter_rolls_when_the_defender_died() -> void:
 
 
 func test_no_counter_rolls_when_out_of_range() -> void:
-	var a := state.add_unit(0, Fixtures.fighter(5, 2, 10, 2), Vector2i(0, 0))
-	var t := state.add_unit(1, Fixtures.fighter(5, 1, 10), Vector2i(2, 0))
+	var a := state.add_unit(0, Fixtures.fighter(5, 2, 10, 2), Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, Fixtures.fighter(5, 1, 10), Fixtures.at(Vector2i(2, 0)))
 	var replay := _rng_copy()
 	_replay_hits(replay, 10, 10, 4)
 	sim.execute(AttackCommand.new(a.id, t.id))
@@ -217,8 +218,8 @@ func test_no_counter_rolls_when_out_of_range() -> void:
 
 
 func test_no_counter_rolls_when_the_battle_ended() -> void:
-	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Vector2i(0, 0))
-	var t := state.add_unit(1, Fixtures.fighter(5, 1, 10), Vector2i(1, 0))
+	var a := state.add_unit(0, Fixtures.fighter(20, 2, 6), Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, Fixtures.fighter(5, 1, 10), Fixtures.at(Vector2i(1, 0)))
 	state.set_objectives(
 		Fixtures.objectives(
 			0, [], [], [Fixtures.condition(VictoryCondition.Kind.DESTROY_SHARE, 0, [], 10)]
@@ -239,12 +240,12 @@ func test_no_counter_rolls_when_the_battle_ended() -> void:
 ## Ten ranged attackers (no counter) shoot one big target; returns [events, snapshot].
 func _ten_attacks(seed_value: int) -> Array:
 	_reset(seed_value)
-	var target := state.add_unit(1, Fixtures.fighter(1, 2, 100), Vector2i(0, 0))
+	var target := state.add_unit(1, Fixtures.fighter(1, 2, 100), Fixtures.at(Vector2i(0, 0)))
 	var placed := 0
-	for c in state.grid.coords():
+	for c in state.map.grid().coords():
 		var d := Hex.distance(c, Vector2i.ZERO)
 		if placed < 10 and d >= 2 and d <= 4:
-			state.add_unit(0, Fixtures.fighter(6, 2, 10, 5), c)
+			state.add_unit(0, Fixtures.fighter(6, 2, 10, 5), Fixtures.at(c))
 			placed += 1
 	for unit in state.units_of(0):
 		assert_true(sim.execute(AttackCommand.new(unit.id, target.id)))
@@ -270,8 +271,8 @@ func test_a_different_seed_gives_a_different_result() -> void:
 func _mean_damage(
 	attacker_def: UnitDefinition, attacker_hp: int, target_def: UnitDefinition
 ) -> float:
-	var a := state.add_unit(0, attacker_def, Vector2i(0, 0))
-	var t := state.add_unit(1, target_def, Vector2i(1, 0))
+	var a := state.add_unit(0, attacker_def, Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, target_def, Fixtures.at(Vector2i(1, 0)))
 	a.hp = attacker_hp
 	var total := 0
 	for i in 2000:

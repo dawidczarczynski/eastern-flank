@@ -1,8 +1,9 @@
 class_name TacticalLineOfSight
 extends RefCounted
 ## Line of sight of direct fire on the continuous battle map (TASK-207, ADR 0029 decision 4):
-## a straight ray between two metre points, beside the hex LineOfSight (the battle switches in
-## TASK-208). Pure and static; no randomness.
+## a straight ray between two metre points (GameState.has_line_of_sight). The hex LineOfSight is
+## kept for its height rules and the comparison tests until TASK-213. Pure and static; no
+## randomness.
 ##
 ## The sight line runs from ground(a) + eye_a_m to ground(b) + target_m (TacticalMap.ground_m_at,
 ## metres). It is sampled every SAMPLE_STEP_M; a sample blocks when the ground there plus the
@@ -36,7 +37,7 @@ const _EPSILON_M := 0.01
 
 ## True when nothing between `a` and `b` blocks the sight line from `eye_a_m` metres above the
 ## ground at `a` to `target_m` metres above the ground at `b`. `smoke_zones`: (x, y, radius)
-## circles in metres (smoke_circles turns GameState.smoke_hexes into them).
+## circles in metres (GameState.smoke_zones).
 static func visible(
 	map: TacticalMap,
 	a: Vector2,
@@ -81,7 +82,8 @@ static func _trace(
 	return true
 
 
-## GameState.smoke_hexes ({coord, owner}) as smoke circles: the hex centre and the Smoke
+## Smoke hexes ({coord, owner}, the form LineOfSight takes) as smoke circles, to compare the two
+## rules (removed with the tactical hex code in TASK-213): the hex centre and the Smoke
 ## order's radius_m (data/orders/smoke.tres).
 static func smoke_circles(map: TacticalMap, smoke_hexes: Array[Dictionary]) -> PackedVector3Array:
 	var result := PackedVector3Array()

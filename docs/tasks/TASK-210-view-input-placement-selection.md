@@ -1,6 +1,6 @@
 # TASK-210: Continuous tactical space (6/9): view – selection, placement and orders by clicking a point
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-208
 - **Sections**: ADR 0029; ARCHITECTURE "Unit visuals"; docs/design/ mockups (battle HUD)

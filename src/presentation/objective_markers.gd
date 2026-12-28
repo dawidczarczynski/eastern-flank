@@ -54,8 +54,9 @@ func build(state: GameState, hex_size: float, ground: Callable, hud_root: Contro
 	_pole_material.roughness = 0.8
 	_flag_mesh = BoxMesh.new()
 	_flag_mesh.size = FLAG_SIZE * hex_size
-	for coord: Vector2i in state.objective_owners:
-		var color := UiPalette.faction_color(state, state.objective_owners[coord])
+	for i in state.objective_owners.size():
+		var coord := state.map.hex_at(state.objectives.points[i])
+		var color := UiPalette.faction_color(state, state.objective_owners[i])
 		_build_marker(coord, color, ground)
 		if hud_root != null:
 			_build_tag(coord, color, hud_root)
@@ -63,7 +64,7 @@ func build(state: GameState, hex_size: float, ground: Callable, hud_root: Contro
 
 ## An `objective_captured` event is being played back: the hex takes its new owner's colour.
 func on_captured(state: GameState, event: Dictionary) -> void:
-	set_color(event["coord"], UiPalette.faction_color(state, event["player"]))
+	set_color(state.map.hex_at(event["position"]), UiPalette.faction_color(state, event["player"]))
 
 
 ## Recolours the marker of `coord` (no-op for a hex without a marker).

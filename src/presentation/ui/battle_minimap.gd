@@ -367,7 +367,7 @@ func set_units(state: GameState, selected_id: int) -> void:
 		if not unit.is_alive():
 			continue
 		var own := unit.owner_id == _human
-		var world := Hex.to_world(unit.coord, _hex_size)
+		var world := HexBridge.world_of(state, unit.position, _hex_size)
 		(
 			_units
 			. append(

@@ -199,8 +199,8 @@ func test_freeing_a_leasing_vehicle_returns_its_set() -> void:
 	var view := UnitView.new()
 	view.quality = {"particles": true}
 	view.motion_pool = pool
-	var state := GameState.new(Fixtures.plains_grid(3), 2, 1)
-	var unit := state.add_unit(0, load(TANK) as UnitDefinition, Vector2i(1, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	var unit := state.add_unit(0, load(TANK) as UnitDefinition, Fixtures.at(Vector2i(1, 0)))
 	var hud := Control.new()
 	var root := (Engine.get_main_loop() as SceneTree).root
 	root.add_child(view)

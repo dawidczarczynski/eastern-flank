@@ -2,6 +2,8 @@ extends TestCase
 ## Scenario: the scenario battles built by name and the Suwalki battle's forces (its map and
 ## deployment are covered by test_real_map_battle.gd).
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 
 ## Russia since TASK-131a: 4 squads, 1 T-72B3, 1 Uragan (GDD "Balance of the default battle").
 func test_suwalki_battle_has_four_polish_and_six_russian_units() -> void:
@@ -25,10 +27,10 @@ func test_units_on_open_ground_and_distinct_tiles() -> void:
 	var state := Scenario.suwalki_battle(7)
 	var seen: Dictionary = {}
 	for unit: Unit in state.units.values():
-		var t := state.grid.get_terrain(unit.coord)
+		var t := state.map.grid().get_terrain(Fixtures.hex(unit.position))
 		assert_true(t == Terrain.Type.PLAINS or t == Terrain.Type.FIELDS, str(unit.id))
-		assert_false(seen.has(unit.coord))
-		seen[unit.coord] = true
+		assert_false(seen.has(Fixtures.hex(unit.position)))
+		seen[Fixtures.hex(unit.position)] = true
 
 
 func test_unit_ids_follow_the_spawn_order() -> void:
@@ -60,8 +62,8 @@ func test_suwalki_battle_with_swapped_factions() -> void:
 func test_swapped_factions_keep_the_map() -> void:
 	var a := Scenario.suwalki_battle(12345)
 	var b := Scenario.suwalki_battle(12345, [&"russia", &"poland"])
-	for c in a.grid.coords():
-		assert_eq(a.grid.get_terrain(c), b.grid.get_terrain(c))
+	for c in a.map.grid().coords():
+		assert_eq(a.map.grid().get_terrain(c), b.map.grid().get_terrain(c))
 
 
 func test_every_spawned_unit_is_in_its_owners_roster() -> void:
@@ -91,7 +93,7 @@ func test_replayed_match_keeps_the_operation_name() -> void:
 func test_suwalki_battle_keeps_eliminate_and_no_turn_limit() -> void:
 	var state := Scenario.suwalki_battle(12345)
 	assert_eq(state.objectives.to_dict(), BattleObjectives.default_objectives().to_dict())
-	assert_eq(state.objective_owners, {})
+	assert_eq(state.objective_owners, [] as Array[int])
 	assert_eq(state.snapshot()["objectives"], [])
 
 

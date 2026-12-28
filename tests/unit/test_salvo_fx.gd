@@ -2,6 +2,8 @@ extends TestCase
 ## Pooled salvo effects (TASK-075): backblast and trail helpers, camera shake, the quality
 ## switches and the pool driven headless by a RocketVolley of a built homar_k.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const TARGET := Vector3(8.0, 0.0, 3.0)
 const STEPS: Array[float] = [0.016, 0.05, 0.37, 0.003, 0.2, 0.011]
 
@@ -23,7 +25,7 @@ func after_each() -> void:
 
 func _shooter() -> UnitView:
 	var definition: UnitDefinition = load("res://data/units/homar_k.tres")
-	var unit := Unit.new(1, 0, definition, Vector2i.ZERO)
+	var unit := Unit.new(1, 0, definition, Fixtures.at(Vector2i.ZERO))
 	var hud := Control.new()
 	_nodes.append(hud)
 	var view := UnitView.new()

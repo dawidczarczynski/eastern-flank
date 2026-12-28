@@ -4,19 +4,21 @@ extends Command
 ## relocates along a path costing at most the order's move budget (data/orders/scoot.tres, 2
 ## movement points), once per turn. It uses no second action slot and no extra command point;
 ## its movement is 0 afterwards. Like a move it ends Dig in / Ambush, may trigger enemy ambush
-## reactions and captures an objective hex on arrival (MoveUnitCommand.after_arrival).
+## reactions and captures an objective on arrival (MoveUnitCommand.after_arrival). A Scoot that is
+## interrupted (Movement) is over: the rest of its budget is lost.
 
 var unit_id: int
-var target: Vector2i
+## Metres (TacticalSpace), snapped to 1 cm.
+var target: Vector2
 
 
-func _init(p_unit_id: int, p_target: Vector2i) -> void:
+func _init(p_unit_id: int, p_target: Vector2) -> void:
 	unit_id = p_unit_id
-	target = p_target
+	target = TacticalSpace.snap(p_target)
 
 
 func to_dict() -> Dictionary:
-	return {"type": "order_scoot", "unit_id": unit_id, "target": [target.x, target.y]}
+	return {"type": "order_scoot", "unit_id": unit_id, "target": TacticalSpace.to_cm(target)}
 
 
 func validate(state: GameState) -> String:
@@ -24,9 +26,7 @@ func validate(state: GameState) -> String:
 	if problem != "":
 		return problem
 	var unit := state.get_unit(unit_id)
-	if target == unit.coord or not _reach(state, unit).has(target):
-		return "unreachable"
-	return ""
+	return Movement.route(state, unit, target, ScootCommand.budget())["problem"]
 
 
 ## The checks on the unit alone (destination not looked at): the common codes, not_fired,
@@ -48,11 +48,9 @@ func unit_problem(state: GameState) -> String:
 
 func apply(state: GameState) -> Array[Dictionary]:
 	var unit := state.get_unit(unit_id)
-	var from := unit.coord
-	var budget := OrderRules.definition(OrderRules.SCOOT).move_budget
-	var path := state.grid.path_to(from, target, budget, state.occupied())
-	unit.coord = target
-	unit.moves_left = 0
+	var route := Movement.route(state, unit, target, ScootCommand.budget())
+	var walk := Movement.execute(state, unit, route, ScootCommand.budget())
+	unit.end_movement()
 	unit.scoot_used = true
 	var events: Array[Dictionary] = [
 		{
@@ -61,14 +59,13 @@ func apply(state: GameState) -> Array[Dictionary]:
 			"order": OrderRules.SCOOT,
 			"target": target,
 		},
-		{"type": &"unit_moved", "unit_id": unit_id, "from": from, "to": target, "path": path},
 	]
+	events.append_array(walk["events"] as Array[Dictionary])
 	events.append_array(MoveUnitCommand.clear_on_move(unit))
 	events.append_array(MoveUnitCommand.after_arrival(state, unit))
 	return events
 
 
-## Hexes the unit can reach within the order's move budget (free ones only).
-static func _reach(state: GameState, unit: Unit) -> Dictionary:
-	var budget := OrderRules.definition(OrderRules.SCOOT).move_budget
-	return state.grid.reachable(unit.coord, budget, state.occupied())
+## The order's own movement budget in navigation cost units (`move_budget` movement points).
+static func budget() -> int:
+	return MovementRules.shipped().budget_of(OrderRules.definition(OrderRules.SCOOT).move_budget)

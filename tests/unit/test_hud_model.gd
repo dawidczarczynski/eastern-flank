@@ -14,13 +14,13 @@ var victim: Unit
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(3), 2, 1)
-	attacker = state.add_unit(0, Fixtures.fighter(20, 2), Vector2i(0, 0))
-	state.add_unit(0, Fixtures.infantry(), Vector2i(-3, 0))
-	state.add_unit(0, Fixtures.infantry(), Vector2i(-3, 1))
-	victim = state.add_unit(1, Fixtures.infantry(), Vector2i(1, 0))
-	state.add_unit(1, Fixtures.infantry(), Vector2i(3, 0))
-	state.add_unit(1, Fixtures.infantry(), Vector2i(3, -1))
+	state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	attacker = state.add_unit(0, Fixtures.fighter(20, 2), Fixtures.at(Vector2i(0, 0)))
+	state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 0)))
+	state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 1)))
+	victim = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(1, 0)))
+	state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, 0)))
+	state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, -1)))
 	sim = GameSimulation.new(state)
 
 
@@ -40,7 +40,7 @@ func test_start_of_game() -> void:
 
 
 func test_unit_that_spent_everything_is_not_ready_and_dead_unit_is_not_counted() -> void:
-	attacker.moves_left = 0
+	attacker.move_budget_left = 0
 	assert_true(sim.execute(AttackCommand.new(attacker.id, victim.id)))
 	assert_false(victim.is_alive())
 	var bar := HudModel.top_bar(state, 0)
@@ -138,9 +138,9 @@ func test_result_reason_follows_the_end_reason_and_the_side() -> void:
 func _forecast_texts(
 	attacker_def: UnitDefinition, defender_def: UnitDefinition, distance: int = 1
 ) -> Array[String]:
-	var forecast_state := GameState.new(Fixtures.plains_grid(7), 2, 1)
-	var a := forecast_state.add_unit(0, attacker_def, Vector2i(0, 0))
-	var d := forecast_state.add_unit(1, defender_def, Vector2i(distance, 0))
+	var forecast_state := Fixtures.battle(Fixtures.plains_grid(7), 2, 1)
+	var a := forecast_state.add_unit(0, attacker_def, Fixtures.at(Vector2i(0, 0)))
+	var d := forecast_state.add_unit(1, defender_def, Fixtures.at(Vector2i(distance, 0)))
 	var texts: Array[String] = []
 	for line: Dictionary in HudModel.attack_forecast(forecast_state, a.id, d.id):
 		texts.append(("%s %s" % [line["label"], line["value"]]).strip_edges())
@@ -187,12 +187,12 @@ func test_destroy_chance_text_at_the_edges() -> void:
 
 func test_forecast_only_for_a_valid_target() -> void:
 	assert_eq(HudModel.attack_forecast(state, attacker.id, victim.id).size(), 3)
-	var far := state.unit_at(Vector2i(3, 0))
+	var far := HexBridge.unit_at(state, Vector2i(3, 0))
 	assert_true(HudModel.attack_forecast(state, attacker.id, far.id).is_empty())  # out of range
 	assert_eq(HudModel.attack_tag(state, attacker.id, victim.id).size(), 4)
 	assert_true(HudModel.attack_tag(state, attacker.id, far.id).is_empty())
 	assert_true(HudModel.attack_tag(state, -1, victim.id).is_empty())
-	var own := state.unit_at(Vector2i(-3, 0))
+	var own := HexBridge.unit_at(state, Vector2i(-3, 0))
 	assert_true(HudModel.attack_forecast(state, attacker.id, own.id).is_empty())
 	assert_true(HudModel.attack_forecast(state, -1, victim.id).is_empty())  # nothing selected
 	attacker.has_attacked = true
@@ -202,9 +202,9 @@ func test_forecast_only_for_a_valid_target() -> void:
 func _tag_texts(
 	attacker_def: UnitDefinition, defender_def: UnitDefinition, distance: int = 1
 ) -> Array[String]:
-	var tag_state := GameState.new(Fixtures.plains_grid(14), 2, 1)
-	var a := tag_state.add_unit(0, attacker_def, Vector2i(0, 0))
-	var d := tag_state.add_unit(1, defender_def, Vector2i(distance, 0))
+	var tag_state := Fixtures.battle(Fixtures.plains_grid(14), 2, 1)
+	var a := tag_state.add_unit(0, attacker_def, Fixtures.at(Vector2i(0, 0)))
+	var d := tag_state.add_unit(1, defender_def, Fixtures.at(Vector2i(distance, 0)))
 	var texts: Array[String] = []
 	for line: Dictionary in HudModel.attack_tag(tag_state, a.id, d.id):
 		texts.append(("%s %s" % [line["label"], line["value"]]).strip_edges())

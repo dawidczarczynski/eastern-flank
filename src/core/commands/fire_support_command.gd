@@ -50,10 +50,10 @@ static func expected_hits(state: GameState, target: Unit) -> float:
 	return shots(state) * float(hit_on(state, target)) / die(state)
 
 
-## Whether `player` knows what stands on `coord`. Fire support is tied to the fog of war, not to
+## Whether `player` knows what stands at `position`. Fire support is tied to the fog of war, not to
 ## a unit's line of sight (an off-map shooter needs no line from the front): until the fog exists
 ## (TASK-100) every enemy is known, so this is always true. The fog will answer here.
-static func seen_by(_state: GameState, _player: int, _coord: Vector2i) -> bool:
+static func seen_by(_state: GameState, _player: int, _position: Vector2) -> bool:
 	return true
 
 
@@ -83,7 +83,7 @@ func _target_problem(state: GameState) -> String:
 		problem = "friendly_target"
 	elif not target.is_alive():
 		problem = "target_dead"
-	elif not FireSupportCommand.seen_by(state, player, target.coord):
+	elif not FireSupportCommand.seen_by(state, player, target.position):
 		problem = "target_not_visible"
 	return problem
 

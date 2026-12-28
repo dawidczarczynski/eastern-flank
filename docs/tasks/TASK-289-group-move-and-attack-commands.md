@@ -1,6 +1,6 @@
 # TASK-289: Group commands: move keeping the layout, attack with all that can
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core
 - **Depends on**: TASK-281, TASK-288, TASK-208
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Control), "Unit orders" → "Command points per platoon"

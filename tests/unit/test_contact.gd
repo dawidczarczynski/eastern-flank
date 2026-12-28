@@ -148,7 +148,7 @@ func test_contact_makes_a_pending_battle() -> void:
 	assert_eq(setup.missions[0].formation_name, "NAME_f")
 	assert_eq(setup.missions[1].formation_name, "NAME_e")
 	assert_eq(setup.missions[0].intent_args, [6, 0])
-	assert_eq(setup.companies[0].coord, Vector2i.ZERO)
+	assert_eq(setup.companies[0].position, Vector2.ZERO)
 
 
 func test_seed_is_drawn_from_the_operational_rng() -> void:

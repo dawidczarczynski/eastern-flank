@@ -1,6 +1,6 @@
 # TASK-297: Vehicle-level units: area fire support – a salvo on every unit within a radius
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core, data, ai
 - **Depends on**: TASK-282, TASK-208
 - **Sections**: GDD "Stat derivation rules" → "Single-unit rules" (Area fire support), "Battle hand-off and auto-resolve" (Battle conditions → Fire support in a played battle), "Units" → "Vehicle-level battle units" (Placement and deployment)

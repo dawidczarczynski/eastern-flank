@@ -14,6 +14,7 @@ element_hp = 4
 element_shots = 2
 damaged_effect = &"shots_halved"
 footprint_radius_m = 15
+company_footprint_radius_m = 60
 move_points = 3
 attack = 4
 defense = 3

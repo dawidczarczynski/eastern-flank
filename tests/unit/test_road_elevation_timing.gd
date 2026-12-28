@@ -15,7 +15,7 @@ func after_each() -> void:
 
 func test_the_32_37_cut_solves_within_the_budget() -> void:
 	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(32, 37))
-	var grid := Scenario.from_setup(setup).grid
+	var grid := Scenario.from_setup(setup).map.grid()
 	MapScale.apply_map_id(setup.map_id)
 	var mpu := MapScale.metres_per_unit
 	var surface := TerrainSurface.new(grid)

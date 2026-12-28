@@ -51,6 +51,7 @@ const LOAD_FULL_ENV := "LOAD_FULL"
 ## Command.validate() reasons a click can hit -> toast (translation key).
 const REJECT_TOASTS := {
 	"unreachable": "CANNOT REACH THAT TILE",
+	"blocked_destination": "CANNOT REACH THAT TILE",
 	"out_of_range": "TARGET OUT OF RANGE",
 	"no_line_of_sight": "NO LINE OF SIGHT",
 	"too_close": "TARGET TOO CLOSE",
@@ -157,7 +158,7 @@ func _ready() -> void:
 	# TASK-226b: the water terrain (over the map's ring at HIGH) is shaped on a worker from here on,
 	# while the loading screen, the HUD and the cover are made; MapView.build takes it over.
 	LoadTimeline.stage("water_start")
-	_map_view.start_water(state.grid)
+	_map_view.start_water(state.map.grid())
 	LoadTimeline.done("water_start")
 	# The loading screen must actually be presented before the heavy build below blocks the loop:
 	# process_frame fires before the first draw, so wait for a frame to finish drawing.
@@ -175,7 +176,7 @@ func _ready() -> void:
 	_sim = GameSimulation.new(state)
 	_sim.event_emitted.connect(_on_event)
 	_sim.command_rejected.connect(_on_command_rejected)
-	_audio = AudioDirector.create(self, _camera_rig, state.grid, _map_view.hex_size)
+	_audio = AudioDirector.create(self, _camera_rig, state.map.grid(), _map_view.hex_size)
 
 	_build_hud_root()
 	_build_bottom_left_stack()
@@ -199,7 +200,7 @@ func _ready() -> void:
 	_map_view.build_pause = RenderingServer.frame_post_draw
 	var on_stage := _show_build_stage.bind(loading)
 	_map_view.build_stage.connect(on_stage)
-	await _map_view.build(state.grid)
+	await _map_view.build(state.map.grid())
 	_map_view.build_stage.disconnect(on_stage)
 	_map_view.build_pause = Signal()
 	viewport.disable_3d = had_3d
@@ -222,7 +223,7 @@ func _ready() -> void:
 	)
 	LoadTimeline.done("bake_start")
 	if DevTunables.water_errors:
-		WaterErrorOverlay.create(self, $HUD, state.grid, _map_view.surface())
+		WaterErrorOverlay.create(self, $HUD, state.map.grid(), _map_view.surface())
 	loading.set_progress(LOAD_AFTER_MAP)
 	await _next_frame()
 	if far_shadow:
@@ -263,6 +264,7 @@ func _ready() -> void:
 	_prebuild_done = false
 	_prebuild_chunks.call(loading)  # a coroutine: runs on in the background, sets _prebuild_done
 	loading.set_status("DEPLOYING UNITS")
+	state.map.nav()  # built here, behind the loading screen, not by the first selected unit
 	LoadTimeline.stage("unit_views")
 	for unit: Unit in state.units.values():
 		_create_unit_view(unit)
@@ -348,8 +350,8 @@ func _load_cover(state: GameState) -> void:
 	_map_view.join_ring()  # its worker reads the theatre layer until then (TASK-303)
 	LoadTimeline.stage("cover")
 	LoadTimeline.stage("land_cover")
-	_map_view.land_cover = BattleCover.for_battle(setup, scenario_name, MAP_SEED, state.grid)
-	RiverWidths.apply(state.grid, _map_view.land_cover)
+	_map_view.land_cover = BattleCover.for_battle(setup, scenario_name, MAP_SEED, state.map.grid())
+	RiverWidths.apply(state.map.grid(), _map_view.land_cover)
 	LoadTimeline.done("land_cover")
 	LoadTimeline.stage("theatre")
 	_map_view.theatre = BattleCover.theatre_for_battle(setup, scenario_name, MAP_SEED)
@@ -363,12 +365,12 @@ func _load_cover(state: GameState) -> void:
 	# Last (TASK-275e): the colour's pixels are read from the tactical layer on a worker while the
 	# map build shapes the water; nothing else reads the layer until MapView.build joins it.
 	LoadTimeline.stage("colour")
-	_map_view.roads_job = RoadCourses.start(state.grid, _map_view.threads)
+	_map_view.roads_job = RoadCourses.start(state.map.grid(), _map_view.threads)
 	_map_view.satellite_job = BattleCover.colour_job(
 		setup,
 		scenario_name,
 		MAP_SEED,
-		state.grid,
+		state.map.grid(),
 		_map_view.threads,
 		MapView.ring_water_on(_map_view.quality)
 	)
@@ -704,7 +706,11 @@ func _setup_graphics_quality() -> void:
 func _setup_minimap(state: GameState) -> void:
 	var minimap := _hud.minimap()
 	minimap.setup_map(
-		state.grid, _map_view.land_cover, _camera_rig.bounds(), _map_view.hex_size, human_player
+		state.map.grid(),
+		_map_view.land_cover,
+		_camera_rig.bounds(),
+		_map_view.hex_size,
+		human_player
 	)
 	minimap.navigate.connect(
 		func(world: Vector2, live: bool) -> void:
@@ -889,7 +895,7 @@ func debug_select_and_hover(unit_id: int) -> void:
 	_select(unit_id)
 	var unit := _sim.state.get_unit(unit_id)
 	if unit != null:
-		_set_hovered_hex(unit.coord + Vector2i(2, 0))
+		_set_hovered_hex(HexBridge.hex_of(_sim.state, unit) + Vector2i(2, 0))
 	_update_target_tag()  # _process is disabled in the screenshot tool
 
 
@@ -899,14 +905,14 @@ func debug_hover_unit(unit_id: int) -> void:
 	get_viewport().warp_mouse(on_unit if on_unit != null else get_viewport().size * 0.4)
 	var unit := _sim.state.get_unit(unit_id)
 	if unit != null:
-		_set_hovered_hex(unit.coord)
+		_set_hovered_hex(HexBridge.hex_of(_sim.state, unit))
 	_update_target_tag()
 
 
 ## Screenshot debug hook (tools/screenshot.gd `hex:` shots): hovers a tile for the terrain strip,
 ## "<col>-<row>" (offset) or "rail" (a station hex of the railway, else any rail hex, TASK-299).
 func debug_hover_hex(spec: String) -> void:
-	var grid := _sim.state.grid
+	var grid := _sim.state.map.grid()
 	var coord: Variant = null
 	if spec == "rail":
 		for point in grid.rail_points():
@@ -932,10 +938,10 @@ func debug_hover_hex(spec: String) -> void:
 
 ## Screenshot hook (tag/ring shots), debug only: puts `target_id` next to `attacker_id` directly.
 func debug_place_next_to(attacker_id: int, target_id: int) -> void:
-	var coord := TargetRingController.debug_target_tile(_sim.state, attacker_id, target_id)
-	_sim.state.get_unit(target_id).coord = coord
+	var target := _sim.state.get_unit(target_id)
+	target.position = TargetRingController.debug_target_point(_sim.state, attacker_id, target_id)
 	var view: UnitView = _unit_views[target_id]
-	view.position = _map_view.tile_top_position(coord)
+	view.position = _unit_place(target)
 	view.refresh_label()
 
 
@@ -954,18 +960,22 @@ func debug_enemy_in_blind_range(unit_id: int) -> void:
 		if other.is_alive() and other.owner_id != unit.owner_id:
 			if (
 				nearest == null
-				or (Hex.distance(other.coord, unit.coord) < Hex.distance(nearest.coord, unit.coord))
+				or (
+					other.position.distance_to(unit.position)
+					< nearest.position.distance_to(unit.position)
+				)
 			):
 				nearest = other
 	if nearest == null:
 		return
 	var reach := OrderRules.definition(OrderRules.BLIND_FIRE).range_for(unit.definition.unit_class)
-	for coord in state.grid.coords():
-		var distance := Hex.distance(coord, unit.coord)
-		if distance >= reach.x and distance <= reach.y and state.unit_at(coord) == null:
-			nearest.coord = coord
+	var own := HexBridge.hex_of(state, unit)
+	for coord in state.map.grid().coords():
+		var distance := Hex.distance(coord, own)
+		if distance >= reach.x and distance <= reach.y and HexBridge.unit_at(state, coord) == null:
+			nearest.position = HexBridge.centre(state, coord)
 			var view: UnitView = _unit_views[nearest.id]
-			view.position = _map_view.tile_top_position(coord)
+			view.position = _unit_place(nearest)
 			view.refresh_label()
 			return
 
@@ -978,7 +988,7 @@ func debug_focus_camera(
 	if unit == null:
 		push_error("debug_focus_camera: no unit %d" % unit_id)
 		return
-	var focus := _map_view.tile_top_position(unit.coord)
+	var focus := _unit_place(unit)
 	_camera_rig.set_pitch_offset(pitch_offset)
 	debug_focus_point(Vector2(focus.x, focus.z), yaw, distance)
 
@@ -1065,12 +1075,14 @@ func debug_campaign(kind: String) -> void:
 	var demo := BattleSetup.new()
 	demo.operation_name = _sim.state.operation_name
 	var objective := (
-		_sim.state.objectives.hexes[0]
-		if not _sim.state.objectives.hexes.is_empty()
-		else Vector2i.ZERO
+		_sim.state.objectives.points[0]
+		if not _sim.state.objectives.points.is_empty()
+		else _sim.state.map.bounds_m.get_center()
 	)
 	demo.attacker = human_player
-	demo.objectives = ContactMap.objectives(human_player, objective, 12)
+	demo.objectives = ContactMap.objectives(
+		human_player, objective, 12, _sim.state.objectives.radius_m
+	)
 	for player in _sim.state.player_count:
 		var mission := BattleSetup.Mission.new()
 		mission.task = &"attack" if player == human_player else &"defend"
@@ -1115,7 +1127,8 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 	var coord: Variant = _pick_hex(screen_position)
 	var on_marker := _marker_unit_at(screen_position)
 	if on_marker != null:
-		coord = on_marker.coord  # a click on a unit's marker is a click on its tile
+		# A click on a unit's marker is a click on its tile.
+		coord = HexBridge.hex_of(_sim.state, on_marker)
 	if _fire_support_mode:
 		if button == MOUSE_BUTTON_RIGHT:
 			cancel_fire_support()
@@ -1146,9 +1159,19 @@ func _input_allowed() -> bool:
 
 func _map_bounds() -> Rect2:
 	var centers: Array[Vector3] = []
-	for c in _sim.state.grid.coords():
+	for c in _sim.state.map.grid().coords():
 		centers.append(Hex.to_world(c, _map_view.hex_size))
 	return CameraMath.map_bounds(centers, _map_view.hex_size)
+
+
+## World point on the ground where `unit` stands.
+func _unit_place(unit: Unit) -> Vector3:
+	return _place_of(unit.position)
+
+
+## World point on the ground of metre position `p`.
+func _place_of(p: Vector2) -> Vector3:
+	return _map_view.ground_point(HexBridge.world_of(_sim.state, p, _map_view.hex_size))
 
 
 func _create_unit_view(unit: Unit) -> void:
@@ -1162,11 +1185,7 @@ func _create_unit_view(unit: Unit) -> void:
 	view.terrain_at = _terrain_at
 	_ground_view(view)
 	view.setup(
-		unit,
-		_sim.state.faction_of(unit.owner_id),
-		_map_view.tile_top_position(unit.coord),
-		_hud_root,
-		_marker_ground()
+		unit, _sim.state.faction_of(unit.owner_id), _unit_place(unit), _hud_root, _marker_ground()
 	)
 	_unit_views[unit.id] = view
 	_flatten_under(view, unit.definition)
@@ -1204,7 +1223,7 @@ func _flatten_under(view: UnitView, definition: UnitDefinition) -> void:
 
 ## Terrain type of the tile under (x, z); plains off the map (the dust colour under a vehicle).
 func _terrain_at(x: float, z: float) -> int:
-	var grid := _sim.state.grid
+	var grid := _sim.state.map.grid()
 	var coord := Hex.from_world(Vector3(x, 0.0, z), _map_view.hex_size)
 	return int(grid.get_terrain(coord)) if grid.has_tile(coord) else Terrain.Type.PLAINS
 
@@ -1257,7 +1276,7 @@ func _set_hovered_hex(coord: Variant) -> void:
 	_refresh_path_preview()
 
 
-## Path and cost come from HexGrid.path_to()/reachable() – the view only draws them.
+## Path and cost come from Movement.route() – the view only draws the tiles it crosses.
 ## Also feeds the terrain panel (hovered tile + path cost, -1 without a valid path).
 func _refresh_path_preview() -> void:
 	var cost := _draw_path_preview()
@@ -1266,9 +1285,9 @@ func _refresh_path_preview() -> void:
 		_terrain_panel.clear()
 		return
 	var unit := _sim.state.get_unit(_selected_unit_id)
-	var moves_left := unit.moves_left if unit != null else 0
+	var moves_left := HexBridge.shown_moves(unit) if unit != null else 0
 	_terrain_panel.show_tile(
-		TerrainPanelModel.build(_sim.state.grid, _hovered_hex, cost, moves_left),
+		TerrainPanelModel.build(_sim.state.map.grid(), _hovered_hex, cost, moves_left),
 		UiPalette.faction_color(_sim.state, unit.owner_id) if unit != null else UiPalette.AMBER
 	)
 
@@ -1287,19 +1306,21 @@ func _draw_path_preview() -> int:
 	):
 		_map_view.clear_path()
 		return -1
-	var target: Vector2i = _hovered_hex
-	var blocked := state.occupied()
-	var path := state.grid.path_to(unit.coord, target, unit.moves_left, blocked)
+	var found := Movement.route(
+		state, unit, HexBridge.centre(state, _hovered_hex), unit.move_budget_left
+	)
+	var path: Array[Vector2i] = []
+	if found["problem"] == "":
+		path = HexBridge.tiles_along(state, found["path"])
 	if path.is_empty():
 		_map_view.clear_path()
 		return -1
-	var cost: int = state.grid.reachable(unit.coord, unit.moves_left, blocked)[target]
-	_map_view.show_path(unit.coord, path)
-	return cost
+	_map_view.show_path(HexBridge.hex_of(state, unit), path)
+	return HexBridge.shown_cost(found["cost"])
 
 
 func _on_hex_clicked(coord: Vector2i) -> void:
-	var clicked := _sim.state.unit_at(coord)
+	var clicked := HexBridge.unit_at(_sim.state, coord)
 	if clicked != null and clicked.owner_id == human_player:
 		if clicked.id != _selected_unit_id:
 			_audio.play_ui(&"select_unit")
@@ -1308,7 +1329,8 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 		if _sim.execute(AttackCommand.new(_selected_unit_id, clicked.id)):
 			_audio.play_ui(&"attack_order")
 	elif _selected_unit_id != -1:
-		if _sim.execute(MoveUnitCommand.new(_selected_unit_id, coord)):
+		var target := HexBridge.centre(_sim.state, coord)
+		if _sim.execute(MoveUnitCommand.new(_selected_unit_id, target)):
 			_audio.play_ui(&"move_order")
 	# The selection UI is refreshed when the resulting events have been played (_on_queue_drained).
 
@@ -1331,7 +1353,7 @@ func toggle_fire_support() -> void:
 	_orders.reset()
 	var coords: Array[Vector2i] = []
 	for id in FireSupportModel.targets(_sim.state, human_player):
-		coords.append(_sim.state.get_unit(id).coord)
+		coords.append(HexBridge.hex_of(_sim.state, _sim.state.get_unit(id)))
 	_map_view.show_attack_targets(coords)
 	_hud.show_targeting(
 		"FIRE SUPPORT",
@@ -1404,7 +1426,7 @@ func _refresh_selection_ui() -> void:
 func _refresh_hovered_unit() -> void:
 	var id := -1
 	if _hovered_hex != null:
-		var unit := _sim.state.unit_at(_hovered_hex)
+		var unit := HexBridge.unit_at(_sim.state, _hovered_hex)
 		if unit != null and _unit_views.has(unit.id):
 			id = unit.id
 	if id == _hovered_unit_id:
@@ -1429,7 +1451,7 @@ func _sync_unit_strip() -> void:
 	if _hovered_hex == null:
 		unit = _sim.state.get_unit(_selected_unit_id)
 	else:
-		unit = _sim.state.unit_at(_hovered_hex)
+		unit = HexBridge.unit_at(_sim.state, _hovered_hex)
 	if unit == null or not unit.is_alive():
 		_unit_strip.hide()
 		_terrain_panel.visible = true
@@ -1478,11 +1500,12 @@ func _refresh_highlights() -> void:
 		_map_view.clear_highlights()
 		_refresh_range_overlay()
 		return
-	var reach := _sim.state.grid.reachable(unit.coord, unit.moves_left, _sim.state.occupied())
-	reach.erase(unit.coord)
+	var own := HexBridge.hex_of(_sim.state, unit)
+	var reach := HexBridge.reachable(_sim.state, unit, unit.move_budget_left)
+	reach.erase(own)
 	var coords: Array[Vector2i] = []
 	coords.assign(reach.keys())
-	_map_view.show_reach(coords, UiPalette.faction_color(_sim.state, unit.owner_id), unit.coord)
+	_map_view.show_reach(coords, UiPalette.faction_color(_sim.state, unit.owner_id), own)
 	_refresh_attack_targets(unit)
 	_refresh_range_overlay()
 
@@ -1492,7 +1515,7 @@ func _refresh_highlights() -> void:
 func _refresh_attack_targets(unit: Unit) -> void:
 	var coords: Array[Vector2i] = []
 	for id: int in AttackCommand.valid_targets(_sim.state, unit.id):
-		coords.append(_sim.state.get_unit(id).coord)
+		coords.append(HexBridge.hex_of(_sim.state, _sim.state.get_unit(id)))
 	_map_view.show_attack_targets(coords)
 
 
@@ -1635,7 +1658,7 @@ func _update_target_tag() -> void:
 		or _orders.is_targeting()
 	)
 	if _hovered_hex != null and not hidden:
-		unit = state.unit_at(_hovered_hex)
+		unit = HexBridge.unit_at(state, _hovered_hex)
 	var mouse := get_viewport().get_mouse_position()
 	_target_ring.update_tag(_selected_unit_id, unit, hidden, mouse)
 
@@ -1752,10 +1775,10 @@ func _fires_barrage(attacker_id: int) -> bool:
 	return attacker != null and UnitModels.fires_barrage(attacker.definition)
 
 
-## World distance between the tiles the attacker and the target of `event` stand on.
+## World distance between the places the attacker and the target of `event` stand on.
 func _event_distance(event: Dictionary) -> float:
-	var from := Hex.to_world(_sim.state.get_unit(event["attacker_id"]).coord, _map_view.hex_size)
-	var to := Hex.to_world(_sim.state.get_unit(event["target_id"]).coord, _map_view.hex_size)
+	var from := _unit_place(_sim.state.get_unit(event["attacker_id"]))
+	var to := _unit_place(_sim.state.get_unit(event["target_id"]))
 	return VolleyPlayback.horizontal_distance(from, to)
 
 
@@ -1768,10 +1791,7 @@ func _barrage_plan(event: Dictionary) -> Dictionary:
 ## distance between the tiles the attacker and the target stand on when the event plays.
 func _salvo_plan(event: Dictionary, shooter: UnitView) -> Dictionary:
 	var attacker := _sim.state.get_unit(event["attacker_id"])
-	var to := Hex.to_world(_sim.state.get_unit(event["target_id"]).coord, _map_view.hex_size)
-	var distance := VolleyPlayback.horizontal_distance(
-		Hex.to_world(attacker.coord, _map_view.hex_size), to
-	)
+	var distance := _event_distance(event)
 	var mouths := shooter.launch_points().size() if shooter != null else 0
 	return VolleyPlayback.salvo_plan(attacker.definition.id, mouths, distance)
 
@@ -1904,7 +1924,10 @@ func _play_event(event: Dictionary) -> Tween:
 							_flatten_under.bind(view, definition), CONNECT_ONE_SHOT
 						)
 					# A unit that ends its move on a wreck's tile hides the wreck.
-					move.finished.connect(_wrecks.on_unit_moved.bind(event["to"]), CONNECT_ONE_SHOT)
+					move.finished.connect(
+						_wrecks.on_unit_moved.bind(_sim.state.map.hex_at(event["stopped_at"])),
+						CONNECT_ONE_SHOT
+					)
 			return move
 		&"unit_attacked":
 			return _play_attack(event)
@@ -2059,13 +2082,11 @@ func _definition_of(event: Dictionary) -> UnitDefinition:
 	return _sim.state.get_unit(event["attacker_id"]).definition
 
 
-## Tile centres of `[from] + path` of a `unit_moved` event (`[from, to]` for events without
-## a path).
+## World points of a `unit_moved` event's path, about one tile apart (EventQueue.tile_steps).
 func _move_points(event: Dictionary) -> PackedVector3Array:
-	var points := PackedVector3Array([_map_view.tile_top_position(event["from"])])
-	var path: Array = event.get("path", [event["to"]])
-	for c: Vector2i in path:
-		points.append(_map_view.tile_top_position(c))
+	var points := PackedVector3Array()
+	for p in EventQueue.tile_steps(event["path"]):
+		points.append(_place_of(p))
 	return points
 
 
@@ -2128,7 +2149,7 @@ func _on_unit_died(event: Dictionary) -> Tween:
 		_clear_wreck_ground(view.global_position)
 	if is_wreck:
 		# A vehicle burns black and stays on its tile as a wreck (a dead unit never moves again).
-		return view.play_death(_wrecks.adopt.bind(unit.coord))
+		return view.play_death(_wrecks.adopt.bind(HexBridge.hex_of(_sim.state, unit)))
 	return view.play_death()
 
 
@@ -2242,13 +2263,20 @@ func debug_first_fight() -> String:
 
 ## Screenshot hook: a view-only move of `unit_id`, `tiles` tiles in Hex.DIRECTIONS[`direction`].
 func debug_move(unit_id: int, direction: int, tiles: int) -> void:
-	var from := _sim.state.get_unit(unit_id).coord
-	var path: Array[Vector2i] = []
-	for i in range(1, tiles + 1):
-		path.append(from + Hex.DIRECTIONS[direction] * i)
+	var from := _sim.state.get_unit(unit_id).position
+	var step: Vector2i = Hex.DIRECTIONS[direction]
+	var to := (
+		from + _sim.state.map.hex_centre(step * tiles) - _sim.state.map.hex_centre(Vector2i.ZERO)
+	)
+	var path := PackedVector2Array([from, to])
 	_unit_views[unit_id].process_mode = Node.PROCESS_MODE_ALWAYS  # the scene is paused
 	var event := {
-		"type": &"unit_moved", "unit_id": unit_id, "from": from, "to": path[-1], "path": path
+		"type": &"unit_moved",
+		"unit_id": unit_id,
+		"from": from,
+		"to": to,
+		"path": path,
+		"stopped_at": to,
 	}
 	_play_event(event).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 
@@ -2259,7 +2287,7 @@ func debug_marks_demo(unit_id: int) -> void:
 	if unit == null:
 		push_error("debug_marks_demo: no unit %d" % unit_id)
 		return
-	_marks.debug_demo(unit, _map_view.tile_top_position)
+	_marks.debug_demo(unit, HexBridge.hex_of(_sim.state, unit), _map_view.tile_top_position)
 
 
 ## Screenshot debug hook (tools/screenshot.gd, SCREENSHOT_WRECK): the unit's view dies at once
@@ -2273,7 +2301,7 @@ func debug_wreck_demo(unit_id: int) -> void:
 	_unit_views.erase(unit_id)
 	view.begin_wreck_death()
 	view.set_wreck_time(EventQueue.DEATH_DURATION)
-	var wreck := _wrecks.adopt(view, unit.coord)
+	var wreck := _wrecks.adopt(view, HexBridge.hex_of(_sim.state, unit))
 	wreck.process_mode = Node.PROCESS_MODE_ALWAYS  # the screenshot tool pauses the scene
 	view.queue_free()
 	_burn_ground(1, view.global_position, false)
@@ -2395,8 +2423,10 @@ func _stress_view(entry: Dictionary, serial: int, vehicle: bool) -> UnitView:
 	if types.is_empty():
 		return null
 	var pos: Vector2 = entry["pos"]
-	var coord := Hex.from_world(Vector3(pos.x, 0.0, pos.y), _map_view.hex_size)
-	var unit := Unit.new(serial, owner_id, types[int(entry.get("kind", 0)) % types.size()], coord)
+	var place := TacticalSpace.from_world(
+		Vector3(pos.x, 0.0, pos.y) * (Hex.SIZE / _map_view.hex_size), _sim.state.map.metres_per_unit
+	)
+	var unit := Unit.new(serial, owner_id, types[int(entry.get("kind", 0)) % types.size()], place)
 	var view := UnitView.new()
 	_units_root.add_child(view)
 	view.quality = quality

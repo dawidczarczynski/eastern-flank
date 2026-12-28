@@ -14,9 +14,9 @@ const SURVIVING_SEED := 3
 func _setup(
 	attacker_def: UnitDefinition, target_def: UnitDefinition, distance: int, seed_value := 1
 ) -> Array:
-	var state := GameState.new(Fixtures.plains_grid(7), 2, seed_value)
-	var attacker := state.add_unit(0, attacker_def, Vector2i(0, 0))
-	var target := state.add_unit(1, target_def, Vector2i(distance, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(7), 2, seed_value)
+	var attacker := state.add_unit(0, attacker_def, Fixtures.at(Vector2i(0, 0)))
+	var target := state.add_unit(1, target_def, Fixtures.at(Vector2i(distance, 0)))
 	var sim := GameSimulation.new(state)
 	var events: Array[Dictionary] = []
 	sim.event_emitted.connect(func(e: Dictionary) -> void: events.append(e))
@@ -70,14 +70,14 @@ func test_artillery_duel_is_countered() -> void:
 
 
 func test_mlrs_cannot_attack_within_its_minimum_range() -> void:
-	var state := GameState.new(Fixtures.plains_grid(7), 2, 1)
-	var uragan := state.add_unit(0, URAGAN, Vector2i(0, 0))
-	var homar := state.add_unit(0, HOMAR, Vector2i(0, 1))
-	var near := state.add_unit(1, SQUAD, Vector2i(2, 0))
-	var far := state.add_unit(1, SQUAD, Vector2i(7, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(7), 2, 1)
+	var uragan := state.add_unit(0, URAGAN, Fixtures.at(Vector2i(0, 0)))
+	var homar := state.add_unit(0, HOMAR, Fixtures.at(Vector2i(0, 1)))
+	var near := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(2, 0)))
+	var far := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(7, 0)))
 	assert_eq(AttackCommand.new(uragan.id, near.id).validate(state), "too_close")
 	assert_eq(AttackCommand.new(uragan.id, far.id).validate(state), "")
-	assert_eq(Hex.distance(homar.coord, far.coord), 7)
+	assert_eq(Hex.distance(Fixtures.hex(homar.position), Fixtures.hex(far.position)), 7)
 	assert_eq(AttackCommand.new(homar.id, far.id).validate(state), "")
 
 
@@ -103,12 +103,12 @@ func test_msta_is_indirect_howitzer_with_a_shorter_reach_than_the_k9() -> void:
 
 
 func test_k9_thunder_range_window_is_3_to_160_hexes() -> void:
-	var state := GameState.new(Fixtures.plains_grid(90), 2, 1)
-	var gun := state.add_unit(0, K9, Vector2i(-80, 0))
-	var near := state.add_unit(1, SQUAD, Vector2i(-78, 0))
-	var ok := state.add_unit(1, SQUAD, Vector2i(-77, 0))
-	var far := state.add_unit(1, SQUAD, Vector2i(80, 0))
-	var out := state.add_unit(1, SQUAD, Vector2i(81, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(90), 2, 1)
+	var gun := state.add_unit(0, K9, Fixtures.at(Vector2i(-80, 0)))
+	var near := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(-78, 0)))
+	var ok := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(-77, 0)))
+	var far := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(80, 0)))
+	var out := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(81, 0)))
 	assert_eq(AttackCommand.new(gun.id, near.id).validate(state), "too_close")
 	assert_eq(AttackCommand.new(gun.id, ok.id).validate(state), "")
 	assert_eq(AttackCommand.new(gun.id, far.id).validate(state), "")

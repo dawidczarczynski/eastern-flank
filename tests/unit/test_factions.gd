@@ -1,5 +1,7 @@
 extends TestCase
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const FACTIONS_DIR := "res://data/factions"
 const SQUAD := preload("res://data/units/pl_mech_infantry.tres")
 const T72B3 := preload("res://data/units/t72b3.tres")
@@ -171,14 +173,14 @@ func test_translations() -> void:
 
 
 func test_game_state_defaults_to_the_default_pair() -> void:
-	var state := GameState.new(HexGrid.new(), 2, 1)
+	var state := Fixtures.battle(HexGrid.new(), 2, 1)
 	assert_eq(state.player_factions, [&"poland", &"russia"] as Array[StringName])
 	assert_eq(state.faction_of(0).id, &"poland")
 	assert_eq(state.faction_of(1).id, &"russia")
 
 
 func test_faction_of_out_of_range_or_unknown_is_null() -> void:
-	var state := GameState.new(HexGrid.new(), 2, 1)
+	var state := Fixtures.battle(HexGrid.new(), 2, 1)
 	assert_eq(state.faction_of(2), null)
 	assert_eq(state.faction_of(-1), null)
 	state.player_factions = [&"poland", &"atlantis"]
@@ -186,7 +188,7 @@ func test_faction_of_out_of_range_or_unknown_is_null() -> void:
 
 
 func test_factions_are_not_in_the_snapshot() -> void:
-	var state := GameState.new(HexGrid.new(), 2, 1)
+	var state := Fixtures.battle(HexGrid.new(), 2, 1)
 	var before := state.snapshot()
 	state.player_factions = [&"russia", &"poland"]
 	assert_eq(state.snapshot(), before)

@@ -1,5 +1,7 @@
 extends TestCase
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const SEED := 12345
 const FIXTURE_PATH := "res://tests/fixtures/replays/suwalki_battle_12345.json"
 const REGENERATE := "tools/make_replay_fixture.sh"
@@ -10,16 +12,16 @@ const FACTIONS := '["poland", "russia"]'
 func _three_command_sim() -> GameSimulation:
 	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED))
 	var unit := sim.state.get_unit(1)
-	var reach := sim.state.grid.reachable(unit.coord, unit.moves_left, sim.state.occupied())
+	var own := HexBridge.hex_of(sim.state, unit)
 	var step := Vector2i.ZERO
 	var found := false
-	for c: Vector2i in reach.keys():
-		if Hex.distance(unit.coord, c) == 1:
+	for c: Vector2i in HexBridge.reachable(sim.state, unit, unit.move_budget_left):
+		if Hex.distance(own, c) == 1:
 			step = c
 			found = true
 			break
 	assert_true(found, "unit 1 has no free neighbour")
-	assert_true(sim.execute(MoveUnitCommand.new(1, step)))
+	assert_true(sim.execute(MoveUnitCommand.new(1, HexBridge.centre(sim.state, step))))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	return sim
@@ -34,7 +36,7 @@ func _record(commands: Array[Dictionary]) -> MatchRecord:
 
 func test_record_defaults() -> void:
 	var record := MatchRecord.new()
-	assert_eq(MatchRecord.VERSION, 2, "bumped by TASK-039a (ADR-0009)")
+	assert_eq(MatchRecord.VERSION, 3, "bumped by TASK-208 (metre positions)")
 	assert_eq(record.version, MatchRecord.VERSION)
 	assert_eq(record.scenario, "suwalki_battle")
 	assert_eq(record.commands.size(), 0)
@@ -73,7 +75,7 @@ func _versioned(version: int) -> String:
 
 
 func test_from_json_rejects_other_versions() -> void:
-	assert_eq(MatchRecord.from_json(_versioned(3)), null)
+	assert_eq(MatchRecord.from_json(_versioned(4)), null)
 	assert_eq(
 		MatchRecord.from_json(
 			'{"scenario": "suwalki_battle", "seed": 1, "factions": %s, "commands": []}' % FACTIONS
@@ -94,8 +96,20 @@ func test_pre_039_record_is_rejected_with_a_readable_error() -> void:
 	assert_eq(MatchRecord.from_json(text), null)
 
 
+## Records from before TASK-208 (version 2: hex coordinates) are rejected with a message that names
+## the reason: their targets would be read as centimetres.
+func test_hex_record_is_rejected_with_a_message_naming_the_reason() -> void:
+	var text := _versioned(2)
+	var result := MatchRecord.parse_json(text)
+	assert_eq(result["record"], null)
+	var message: String = result["error"]
+	assert_true(message.contains("version 2"), message)
+	assert_true(message.contains("hex"), message)
+	assert_eq(MatchRecord.from_json(text), null)
+
+
 func test_parse_json_reports_every_failure_readably() -> void:
-	for bad in ["{not json", "[1]", '{"version": 2, "seed": 1}']:
+	for bad in ["{not json", "[1]", '{"version": 3, "seed": 1}']:
 		var result := MatchRecord.parse_json(bad)
 		assert_eq(result["record"], null, bad)
 		assert_false((result["error"] as String).is_empty(), bad)
@@ -107,7 +121,7 @@ func test_parse_json_reports_every_failure_readably() -> void:
 
 
 func test_from_json_rejects_malformed_fields() -> void:
-	var base := '{"version": 2, "scenario": "suwalki_battle", "factions": %s, ' % FACTIONS
+	var base := '{"version": 3, "scenario": "suwalki_battle", "factions": %s, ' % FACTIONS
 	var bad_seed := base + '"seed": 1.5, "commands": []}'
 	var bad_commands := base + '"seed": 1, "commands": {}}'
 	var bad_entry := base + '"seed": 1, "commands": [3]}'
@@ -173,9 +187,10 @@ func test_snapshot_contents() -> void:
 		"id": 1,
 		"owner": 0,
 		"definition": "pl_mech_infantry",
-		"coord": [first.coord.x, first.coord.y],
+		"position": TacticalSpace.to_cm(first.position),
+		"facing": roundi(first.facing * 1000.0),
 		"hp": first.hp,
-		"moves_left": first.moves_left,
+		"move_budget_left": first.move_budget_left,
 		"has_attacked": false,
 		"activated": false,
 	}

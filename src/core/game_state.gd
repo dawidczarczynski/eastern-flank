@@ -1,9 +1,11 @@
+# gdlint: disable=max-public-methods
 class_name GameState
 extends RefCounted
 ## Full match state. No dependency on the scene tree – fully testable headless.
 ## Changed only by commands (Command) executed in GameSimulation.
 
-var grid: HexGrid
+## The battle map: terrain, heights and navigation at metre points (ADR 0029).
+var map: TacticalMap
 var units: Dictionary = {}  # int (unit id) -> Unit
 var player_count: int
 var current_player: int = 0
@@ -26,9 +28,9 @@ var operation_name := ""
 ## Victory conditions and turn limit (set_objectives). Static per match – the scenario rebuilds
 ## it – so not part of snapshot(); defaults to BattleObjectives.default_objectives().
 var objectives: BattleObjectives = BattleObjectives.default_objectives()
-## Owner of each objective hex: Vector2i -> player id, -1 = neutral. Changed by BattleRules.capture;
-## part of snapshot().
-var objective_owners: Dictionary = {}
+## Owner of each objective (index into `objectives.points`), -1 = neutral. Changed by
+## BattleRules.capture; part of snapshot().
+var objective_owners: Array[int] = []
 ## Total HP of each player's living units when the battle started (record_starting_hp; index =
 ## player id), for DESTROY_SHARE. Static per match, so not part of snapshot().
 var starting_hp: Array[int] = []
@@ -57,10 +59,10 @@ var fire_support_left: Array[int] = []
 ## player's flag. Part of snapshot() with `fire_support_left`.
 var fire_support_used_turn: Array[bool] = []
 
-## Smoke screens (TASK-081b): entries {coord: Vector2i, owner: int}, at most one per hex. They
-## block direct-fire line of sight through the hex until the start of the owner's next turn
-## (EndTurnCommand). Part of snapshot() only when non-empty.
-var smoke_hexes: Array[Dictionary] = []
+## Smoke screens (TASK-081b): circles {position: Vector2, radius_m: int, owner: int} in the order
+## they were laid. They block direct-fire line of sight through them until the start of the owner's
+## next turn (EndTurnCommand). Part of snapshot() only when non-empty.
+var smoke: Array[Dictionary] = []
 
 ## Dev arena switch (bench only, never set by a scenario): direct fire ignores line of sight.
 var ignore_line_of_sight := false
@@ -68,14 +70,8 @@ var ignore_line_of_sight := false
 var _next_unit_id: int = 1
 
 
-## Whether direct fire from `from` to `to` has a clear line (smoke included); always true while
-## `ignore_line_of_sight` is on.
-func has_line_of_sight(from: Vector2i, to: Vector2i) -> bool:
-	return ignore_line_of_sight or LineOfSight.visible(grid, from, to, smoke_hexes)
-
-
-func _init(p_grid: HexGrid, p_player_count: int = 2, seed_value: int = 0) -> void:
-	grid = p_grid
+func _init(p_map: TacticalMap, p_player_count: int = 2, seed_value: int = 0) -> void:
+	map = p_map
 	player_count = p_player_count
 	rng.seed = seed_value
 	for player in player_count:
@@ -85,6 +81,24 @@ func _init(p_grid: HexGrid, p_player_count: int = 2, seed_value: int = 0) -> voi
 		position_bonus_per_player.append(0)
 		fire_support_left.append(0)
 		fire_support_used_turn.append(false)
+
+
+## Whether direct fire from `from` to `to` (metres) has a clear line (smoke included); always true
+## while `ignore_line_of_sight` is on.
+func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
+	if ignore_line_of_sight:
+		return true
+	var eye := LineOfSight.EYE_HEIGHT_M
+	return TacticalLineOfSight.visible(map, from, to, eye, eye, smoke_zones())
+
+
+## The smoke screens as (x, y, radius) circles (TacticalLineOfSight).
+func smoke_zones() -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for s in smoke:
+		var p: Vector2 = s["position"]
+		result.append(Vector3(p.x, p.y, float(s["radius_m"] as int)))
+	return result
 
 
 ## Whether the battle has ended (winner or draw).
@@ -126,6 +140,11 @@ func can_activate(unit: Unit) -> bool:
 		or not is_command_limited(unit.owner_id)
 		or command_points > 0
 	)
+
+
+## can_activate for a move: an interrupted move is continued without another command point.
+func can_move(unit: Unit) -> bool:
+	return unit.move_interrupted or can_activate(unit)
 
 
 ## Marks `unit` activated. For a limited player the first activation of a turn costs a point:
@@ -183,9 +202,16 @@ func spend_group(unit_ids: Array[int]) -> Array[Dictionary]:
 ## Uses `p_objectives` for this battle; objective owners start at their initial owners.
 func set_objectives(p_objectives: BattleObjectives) -> void:
 	objectives = p_objectives
-	objective_owners.clear()
-	for i in p_objectives.hexes.size():
-		objective_owners[p_objectives.hexes[i]] = p_objectives.initial_owners[i]
+	objective_owners = p_objectives.initial_owners.duplicate()
+
+
+## Indices of the objectives whose circle contains `p`, ascending.
+func objectives_at(p: Vector2) -> Array[int]:
+	var result: Array[int] = []
+	for i in objectives.points.size():
+		if p.distance_to(objectives.points[i]) <= objectives.radius_m:
+			result.append(i)
+	return result
 
 
 ## Stores each player's current total HP of living units as `starting_hp`.
@@ -205,8 +231,8 @@ func faction_of(player_id: int) -> FactionDefinition:
 	return FactionRegistry.get_faction(player_factions[player_id])
 
 
-func add_unit(owner_id: int, definition: UnitDefinition, coord: Vector2i) -> Unit:
-	var unit := Unit.new(_next_unit_id, owner_id, definition, coord)
+func add_unit(owner_id: int, definition: UnitDefinition, position: Vector2) -> Unit:
+	var unit := Unit.new(_next_unit_id, owner_id, definition, position)
 	units[unit.id] = unit
 	_next_unit_id += 1
 	return unit
@@ -216,11 +242,48 @@ func get_unit(unit_id: int) -> Unit:
 	return units.get(unit_id)
 
 
-func unit_at(c: Vector2i) -> Unit:
-	for u: Unit in units.values():
-		if u.coord == c and u.is_alive():
-			return u
-	return null
+## Living units whose centre lies within `radius_m` metres of `p`, ascending id.
+func units_near(p: Vector2, radius_m: float) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for u in living_units():
+		if u.position.distance_to(p) <= radius_m:
+			result.append(u)
+	return result
+
+
+## Every living unit, ascending id.
+func living_units() -> Array[Unit]:
+	var ids: Array = units.keys()
+	ids.sort()
+	var result: Array[Unit] = []
+	for id: int in ids:
+		if (units[id] as Unit).is_alive():
+			result.append(units[id])
+	return result
+
+
+## Footprint radius of `unit` in metres in this battle's mode.
+func radius_of(unit: Unit) -> int:
+	return unit.definition.footprint_m(vehicle_level)
+
+
+## Smallest legal distance in metres between the centres of `a` and `b`: both radii + the spacing
+## of the battle's mode (MovementRules).
+func min_distance(a: Unit, b: Unit) -> int:
+	var rules := MovementRules.shipped()
+	var spacing := rules.element_spacing_m if vehicle_level else rules.company_spacing_m
+	return radius_of(a) + radius_of(b) + spacing
+
+
+## The other living units as circles (x, y, radius) the centre of `unit` may not stand in: their
+## positions with the radius min_distance; ascending id.
+func obstacle_circles(unit: Unit) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for other in living_units():
+		if other.id != unit.id:
+			var p := other.position
+			result.append(Vector3(p.x, p.y, float(min_distance(unit, other))))
+	return result
 
 
 func units_of(player_id: int) -> Array[Unit]:
@@ -231,19 +294,11 @@ func units_of(player_id: int) -> Array[Unit]:
 	return result
 
 
-## Tiles occupied by living units: Vector2i -> true.
-func occupied() -> Dictionary:
-	var result := {}
-	for u: Unit in units.values():
-		if u.is_alive():
-			result[u.coord] = true
-	return result
-
-
 ## Comparable, JSON-compatible description of the state (replay checks, regression fixtures).
-## Units are sorted by id and include dead ones; "objectives" = [[q, r, owner], ...] sorted by
-## (q, r), [] without objective hexes. `rng_state` is `str(rng.state)`: the state is a
-## full 64-bit integer that a JSON number (a double) cannot hold exactly.
+## Units are sorted by id and include dead ones; "objectives" = [[x_cm, y_cm, owner], ...] in index
+## order, [] without objectives. Positions are whole centimetres, the facing milliradians.
+## `rng_state` is `str(rng.state)`: the state is a full 64-bit integer that a JSON number (a
+## double) cannot hold exactly.
 func snapshot() -> Dictionary:
 	var ids: Array = units.keys()
 	ids.sort()
@@ -265,20 +320,20 @@ func snapshot() -> Dictionary:
 	if used or fire_support_left.any(func(left: int) -> bool: return left != 0):
 		d["fire_support_left"] = fire_support_left.duplicate()
 		d["fire_support_used_turn"] = fire_support_used_turn.duplicate()
-	if not smoke_hexes.is_empty():
-		var smoke: Array = []
-		for s in smoke_hexes:
-			smoke.append([s["coord"].x, s["coord"].y, s["owner"]])
-		d["smoke_hexes"] = smoke
+	if not smoke.is_empty():
+		var circles: Array = []
+		for s in smoke:
+			var cm := TacticalSpace.to_cm(s["position"])
+			circles.append([cm[0], cm[1], s["radius_m"], s["owner"]])
+		d["smoke"] = circles
 	return d
 
 
 func _objectives_snapshot() -> Array:
-	var coords: Array = objective_owners.keys()
-	coords.sort()
 	var result: Array = []
-	for c: Vector2i in coords:
-		result.append([c.x, c.y, objective_owners[c]])
+	for i in objective_owners.size():
+		var cm := TacticalSpace.to_cm(objectives.points[i])
+		result.append([cm[0], cm[1], objective_owners[i]])
 	return result
 
 
@@ -287,12 +342,15 @@ func _unit_snapshot(u: Unit) -> Dictionary:
 		"id": u.id,
 		"owner": u.owner_id,
 		"definition": String(u.definition.id),
-		"coord": [u.coord.x, u.coord.y],
+		"position": TacticalSpace.to_cm(u.position),
+		"facing": roundi(u.facing * 1000.0),
 		"hp": u.hp,
-		"moves_left": u.moves_left,
+		"move_budget_left": u.move_budget_left,
 		"has_attacked": u.has_attacked,
 		"activated": u.activated,
 	}
+	if u.move_interrupted:
+		d["move_interrupted"] = true
 	# Order state only when set, so snapshots of matches without orders stay unchanged.
 	if u.dug:
 		d["dug"] = true

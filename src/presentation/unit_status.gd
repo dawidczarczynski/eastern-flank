@@ -9,7 +9,8 @@ extends RefCounted
 static func is_done(state: GameState, unit: Unit) -> bool:
 	if unit.owner_id == state.current_player and not state.can_activate(unit):
 		return true
-	if unit.moves_left != 0:
+	# Moves are ordered by tile (TASK-208): with less than one point the unit stays where it is.
+	if unit.move_budget_left >= MovementRules.shipped().point_cost():
 		return false
 	return unit.has_attacked or AttackCommand.valid_targets(state, unit.id).is_empty()
 

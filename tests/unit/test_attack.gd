@@ -13,10 +13,10 @@ var rejections: Array[String] = []
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(4), 2, 1)
-	unit = state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
-	enemy = state.add_unit(1, Fixtures.infantry(), Vector2i(1, 0))
-	far_enemy = state.add_unit(1, Fixtures.infantry(), Vector2i(-3, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(4), 2, 1)
+	unit = state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 0)))
+	enemy = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(1, 0)))
+	far_enemy = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 0)))
 	sim = GameSimulation.new(state)
 	sim.event_emitted.connect(func(e: Dictionary) -> void: events.append(e))
 	sim.command_rejected.connect(
@@ -34,7 +34,7 @@ func _events_of(type: StringName) -> Array[Dictionary]:
 
 ## A player-0 unit at (0, 1) (next to `enemy`) whose every shot hits: it deals exactly `hp`.
 func _sure(hp: int) -> Unit:
-	return state.add_unit(0, Fixtures.sure_fighter(hp), Vector2i(0, 1))
+	return state.add_unit(0, Fixtures.sure_fighter(hp), Fixtures.at(Vector2i(0, 1)))
 
 
 func test_attack_adjacent_enemy_deals_one_damage_per_hit() -> void:
@@ -49,9 +49,9 @@ func test_attack_reduces_hp_by_the_damage_of_the_event() -> void:
 
 
 func test_hit_chance_is_at_least_one_face_of_the_die() -> void:
-	var tank := state.add_unit(1, Fixtures.fighter(1, 9), Vector2i(0, 1))
+	var tank := state.add_unit(1, Fixtures.fighter(1, 9), Fixtures.at(Vector2i(0, 1)))
 	assert_eq(AttackCommand.hit_on(state, unit, tank), 1)  # max(1, 4 - 9)
-	var striker := state.add_unit(0, Fixtures.fighter(4, 2, 1), Vector2i(1, 1))
+	var striker := state.add_unit(0, Fixtures.fighter(4, 2, 1), Fixtures.at(Vector2i(1, 1)))
 	assert_true(sim.execute(AttackCommand.new(striker.id, tank.id)))  # a d1 hitting on 1
 	assert_eq(tank.hp, 9)
 
@@ -79,18 +79,18 @@ func test_out_of_range_is_rejected() -> void:
 
 
 func test_attack_range_comes_from_definition() -> void:
-	var ranged := state.add_unit(0, Fixtures.fighter(4, 2, 10, 2), Vector2i(-1, 0))
+	var ranged := state.add_unit(0, Fixtures.fighter(4, 2, 10, 2), Fixtures.at(Vector2i(-1, 0)))
 	assert_true(sim.execute(AttackCommand.new(ranged.id, enemy.id)))  # distance 2
 
 
 func test_target_beyond_attack_range_is_rejected() -> void:
-	var ranged := state.add_unit(0, Fixtures.fighter(4, 2, 10, 2), Vector2i(-2, 0))
+	var ranged := state.add_unit(0, Fixtures.fighter(4, 2, 10, 2), Fixtures.at(Vector2i(-2, 0)))
 	assert_false(sim.execute(AttackCommand.new(ranged.id, enemy.id)))  # distance 3
 	assert_eq(rejections, ["out_of_range"] as Array[String])
 
 
 func test_cannot_attack_own_unit() -> void:
-	var friend := state.add_unit(0, Fixtures.infantry(), Vector2i(0, 1))
+	var friend := state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 1)))
 	assert_false(sim.execute(AttackCommand.new(unit.id, friend.id)))
 	assert_eq(rejections, ["not_an_enemy"] as Array[String])
 
@@ -122,8 +122,8 @@ func test_can_attack_only_once_per_turn() -> void:
 func test_attack_zeroes_remaining_moves() -> void:
 	assert_true(sim.execute(AttackCommand.new(unit.id, enemy.id)))
 	assert_true(unit.has_attacked)
-	assert_eq(unit.moves_left, 0)
-	assert_false(sim.execute(MoveUnitCommand.new(unit.id, Vector2i(-1, 0))))
+	assert_eq(unit.move_budget_left, 0)
+	assert_false(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(-1, 0)))))
 
 
 func test_attack_resets_on_next_own_turn() -> void:
@@ -133,7 +133,7 @@ func test_attack_resets_on_next_own_turn() -> void:
 	assert_true(striker.has_attacked)  # still the enemy's turn
 	sim.execute(EndTurnCommand.new())
 	assert_false(striker.has_attacked)
-	assert_eq(striker.moves_left, 3)
+	assert_eq(striker.move_budget_left, Fixtures.budget(3))
 	striker.hp = 2  # whatever the counter left
 	assert_true(sim.execute(AttackCommand.new(striker.id, enemy.id)))
 	assert_eq(enemy.hp, 6)
@@ -160,13 +160,13 @@ func test_hp_does_not_go_below_zero() -> void:
 func test_dead_unit_is_not_returned_and_does_not_block() -> void:
 	enemy.hp = 2
 	sim.execute(AttackCommand.new(_sure(2).id, enemy.id))
-	assert_eq(state.unit_at(Vector2i(1, 0)), null)
+	assert_eq(HexBridge.unit_at(state, Vector2i(1, 0)), null)
 	assert_false(state.units_of(1).has(enemy))
 	assert_eq(state.units_of(1).size(), 1)
-	assert_false(state.occupied().has(Vector2i(1, 0)))
+	assert_true(state.units_near(Fixtures.at(Vector2i(1, 0)), 100.0).is_empty())
 	# Another own unit can step onto the freed tile.
-	var other := state.add_unit(0, Fixtures.infantry(), Vector2i(1, 1))
-	assert_true(sim.execute(MoveUnitCommand.new(other.id, Vector2i(1, 0))))
+	var other := state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(1, 1)))
+	assert_true(sim.execute(MoveUnitCommand.new(other.id, Fixtures.at(Vector2i(1, 0)))))
 
 
 func test_killing_last_enemy_ends_game() -> void:
@@ -187,10 +187,10 @@ func test_killing_non_last_enemy_does_not_end_game() -> void:
 
 
 func test_game_continues_while_two_players_have_units() -> void:
-	state = GameState.new(Fixtures.plains_grid(4), 3, 1)
-	unit = state.add_unit(0, Fixtures.sure_fighter(2), Vector2i(0, 0))
-	enemy = state.add_unit(1, Fixtures.infantry(), Vector2i(1, 0))
-	state.add_unit(2, Fixtures.infantry(), Vector2i(-3, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(4), 3, 1)
+	unit = state.add_unit(0, Fixtures.sure_fighter(2), Fixtures.at(Vector2i(0, 0)))
+	enemy = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(1, 0)))
+	state.add_unit(2, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 0)))
 	sim = GameSimulation.new(state)
 	enemy.hp = 2
 	assert_true(sim.execute(AttackCommand.new(unit.id, enemy.id)))
@@ -201,11 +201,11 @@ func test_game_continues_while_two_players_have_units() -> void:
 func test_commands_rejected_after_game_over() -> void:
 	far_enemy.hp = 0
 	enemy.hp = 2
-	var second := state.add_unit(0, Fixtures.infantry(), Vector2i(1, -1))
+	var second := state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(1, -1)))
 	sim.execute(AttackCommand.new(_sure(2).id, enemy.id))
 	assert_true(state.is_over())
 	rejections.clear()
-	assert_false(sim.execute(MoveUnitCommand.new(second.id, Vector2i(1, -2))))
+	assert_false(sim.execute(MoveUnitCommand.new(second.id, Fixtures.at(Vector2i(1, -2)))))
 	assert_false(sim.execute(AttackCommand.new(second.id, enemy.id)))
 	assert_false(sim.execute(EndTurnCommand.new()))
 	assert_eq(rejections, ["game_over", "game_over", "game_over"] as Array[String])
@@ -213,9 +213,9 @@ func test_commands_rejected_after_game_over() -> void:
 
 
 func _damage_on(terrain: Terrain.Type, attack: int, attacker_terrain := Terrain.Type.PLAINS) -> int:
-	state.grid.set_terrain(Vector2i(0, 0), attacker_terrain)
-	state.grid.set_terrain(Vector2i(1, 0), terrain)
-	var striker := state.add_unit(0, Fixtures.fighter(attack, 2), Vector2i(0, 0))
+	state.map.grid().set_terrain(Vector2i(0, 0), attacker_terrain)
+	state.map.grid().set_terrain(Vector2i(1, 0), terrain)
+	var striker := state.add_unit(0, Fixtures.fighter(attack, 2), Fixtures.at(Vector2i(0, 0)))
 	return AttackCommand.compute_damage(state, striker, enemy)
 
 
@@ -246,7 +246,7 @@ func test_attacker_tile_is_ignored() -> void:
 
 
 func test_attack_applies_terrain_defense() -> void:
-	state.grid.set_terrain(enemy.coord, Terrain.Type.HILLS)
+	state.map.grid().set_terrain(Fixtures.hex(enemy.position), Terrain.Type.HILLS)
 	assert_eq(AttackCommand.hit_on(state, unit, enemy), 1)  # max(1, 4 - (2 + 2))
 	var replay := RandomNumberGenerator.new()
 	replay.seed = state.rng.seed
@@ -261,31 +261,31 @@ func test_attack_applies_terrain_defense() -> void:
 
 
 func test_tiles_in_range_one_in_the_middle_is_six_tiles() -> void:
-	var state := GameState.new(Fixtures.plains_grid(3), 2, 1)
-	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 1), Vector2i(0, 0))
-	var tiles := AttackCommand.tiles_in_range(state, unit)
+	var state := Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 1), Fixtures.at(Vector2i(0, 0)))
+	var tiles := HexBridge.tiles_in_range(state, unit)
 	assert_eq(tiles.size(), 6)
-	assert_false(tiles.has(unit.coord))
+	assert_false(tiles.has(Fixtures.hex(unit.position)))
 
 
 func test_tiles_in_range_two_in_the_middle_is_eighteen_tiles() -> void:
-	var state := GameState.new(Fixtures.plains_grid(3), 2, 1)
-	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 2), Vector2i(0, 0))
-	assert_eq(AttackCommand.tiles_in_range(state, unit).size(), 18)
+	var state := Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 2), Fixtures.at(Vector2i(0, 0)))
+	assert_eq(HexBridge.tiles_in_range(state, unit).size(), 18)
 
 
 func test_tiles_in_range_near_the_edge_only_contains_grid_tiles() -> void:
 	var grid := Fixtures.plains_grid(3)
-	var state := GameState.new(grid, 2, 1)
-	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 5), Vector2i(3, 0))
-	var tiles := AttackCommand.tiles_in_range(state, unit)
+	var state := Fixtures.battle(grid, 2, 1)
+	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 5), Fixtures.at(Vector2i(3, 0)))
+	var tiles := HexBridge.tiles_in_range(state, unit)
 	# Radius-3 grid has 37 tiles; all except the unit's own are within distance 5 of (3, 0).
 	var expected := 0
 	for c in grid.coords():
-		var d := Hex.distance(c, unit.coord)
+		var d := Hex.distance(c, Fixtures.hex(unit.position))
 		if d >= 1 and d <= 5:
 			expected += 1
 	assert_eq(tiles.size(), expected)
 	for c in tiles:
 		assert_true(grid.has_tile(c))
-		assert_true(Hex.distance(c, unit.coord) <= 5)
+		assert_true(Hex.distance(c, Fixtures.hex(unit.position)) <= 5)

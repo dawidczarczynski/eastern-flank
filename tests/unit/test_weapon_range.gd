@@ -21,7 +21,7 @@ func before_each() -> void:
 	var grid := Fixtures.plains_grid(15)
 	for c in grid.coords():
 		grid.set_elevation(c, 0.0)
-	state = GameState.new(grid, 2, 1)
+	state = Fixtures.battle(grid, 2, 1)
 	sim = GameSimulation.new(state)
 	sim.event_emitted.connect(func(e: Dictionary) -> void: events.append(e))
 	sim.command_rejected.connect(
@@ -31,8 +31,8 @@ func before_each() -> void:
 
 ## A player-0 `attacker` at (0, 0) and a player-1 `target` `distance` hexes east; returns both.
 func _pair(attacker: UnitDefinition, target: UnitDefinition, distance: int) -> Array[Unit]:
-	var a := state.add_unit(0, attacker, Vector2i(0, 0))
-	var t := state.add_unit(1, target, Vector2i(distance, 0))
+	var a := state.add_unit(0, attacker, Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, target, Fixtures.at(Vector2i(distance, 0)))
 	return [a, t]
 
 
@@ -41,8 +41,8 @@ func _validate(pair: Array[Unit]) -> String:
 
 
 func _forest(c: Vector2i) -> void:
-	state.grid.set_terrain(c, Terrain.Type.FOREST)
-	state.grid.set_elevation(c, 0.0)
+	state.map.grid().set_terrain(c, Terrain.Type.FOREST)
+	state.map.grid().set_elevation(c, 0.0)
 
 
 func _counters() -> int:
@@ -62,11 +62,11 @@ func test_t72_hits_at_8_full_at_12_half_and_not_at_13() -> void:
 	var base := AttackCommand.compute_damage(state, at8[0], at8[1])  # 6 - 3 = 3
 	assert_eq(AttackCommand.hit_on(state, at8[0], at8[1]), base)
 	assert_eq(AttackCommand.forecast(state, at8[0], at8[1]).range_factor, 1.0)
-	at8[1].coord = Vector2i(12, 0)
+	at8[1].position = Fixtures.at(Vector2i(12, 0))
 	assert_eq(_validate(at8), "")
 	assert_eq(AttackCommand.forecast(state, at8[0], at8[1]).range_factor, 0.5)
 	assert_eq(AttackCommand.hit_on(state, at8[0], at8[1]), 1)  # floor(3 / 2)
-	at8[1].coord = Vector2i(13, 0)
+	at8[1].position = Fixtures.at(Vector2i(13, 0))
 	assert_eq(_validate(at8), "out_of_range")
 
 
@@ -74,7 +74,7 @@ func test_infantry_at_3_shoots_at_half_and_not_at_4() -> void:
 	var pair := _pair(SQUAD, RU_SQUAD, 3)
 	assert_eq(_validate(pair), "")
 	assert_eq(AttackCommand.forecast(state, pair[0], pair[1]).range_factor, 0.5)
-	pair[1].coord = Vector2i(4, 0)
+	pair[1].position = Fixtures.at(Vector2i(4, 0))
 	assert_false(sim.execute(AttackCommand.new(pair[0].id, pair[1].id)))
 	assert_eq(rejections, ["out_of_range"] as Array[String])
 
@@ -84,18 +84,18 @@ func test_tank_behind_a_forest_has_no_line_of_sight_but_homar_fires() -> void:
 	var tank := _pair(T72B3, SQUAD, 4)
 	assert_false(sim.execute(AttackCommand.new(tank[0].id, tank[1].id)))
 	assert_eq(rejections, ["no_line_of_sight"] as Array[String])
-	tank[0].coord = Vector2i(-5, 5)
-	var homar := state.add_unit(0, HOMAR, Vector2i(0, 0))
+	tank[0].position = Fixtures.at(Vector2i(-5, 5))
+	var homar := state.add_unit(0, HOMAR, Fixtures.at(Vector2i(0, 0)))
 	assert_true(sim.execute(AttackCommand.new(homar.id, tank[1].id)))
 
 
 func test_artillery_cannot_hit_within_its_minimum_range() -> void:
 	var pair := _pair(HOMAR, SQUAD, 1)
 	assert_eq(_validate(pair), "too_close")
-	pair[1].coord = Vector2i(2, 0)
+	pair[1].position = Fixtures.at(Vector2i(2, 0))
 	assert_false(sim.execute(AttackCommand.new(pair[0].id, pair[1].id)))
 	assert_eq(rejections, ["too_close"] as Array[String])
-	pair[1].coord = Vector2i(3, 0)
+	pair[1].position = Fixtures.at(Vector2i(3, 0))
 	assert_eq(_validate(pair), "")
 
 
@@ -107,14 +107,14 @@ func test_rejection_order_is_range_before_line_of_sight() -> void:
 
 func test_tiles_in_range_follow_minimum_range_and_line_of_sight() -> void:
 	_forest(Vector2i(2, 0))
-	var tank := state.add_unit(0, T72B3, Vector2i(0, 0))
-	var tiles := AttackCommand.tiles_in_range(state, tank)
+	var tank := state.add_unit(0, T72B3, Fixtures.at(Vector2i(0, 0)))
+	var tiles := HexBridge.tiles_in_range(state, tank)
 	assert_true(Vector2i(2, 0) in tiles, "the forest itself is seen")
 	assert_false(Vector2i(4, 0) in tiles, "behind the forest")
 	assert_true(Vector2i(12, -6) in tiles)
 	assert_false(Vector2i(13, 0) in tiles)
 	tank.definition = HOMAR
-	tiles = AttackCommand.tiles_in_range(state, tank)
+	tiles = HexBridge.tiles_in_range(state, tank)
 	assert_false(Vector2i(2, 0) in tiles)
 	assert_true(Vector2i(3, 0) in tiles)
 	assert_true(Vector2i(4, 0) in tiles)
@@ -187,11 +187,11 @@ func test_artillery_defender_counters_at_4_without_sight_but_not_at_2() -> void:
 	_forest(Vector2i(2, 0))
 	var artillery := Fixtures.set_range(Fixtures.fighter(5, 50, 30), 280, 320, 3, &"indirect")
 	var pair := _pair(HOMAR, artillery, 4)
-	var squad := state.add_unit(0, Fixtures.fighter(5, 2, 10, 2), Vector2i(0, 3))
+	var squad := state.add_unit(0, Fixtures.fighter(5, 2, 10, 2), Fixtures.at(Vector2i(0, 3)))
 	assert_true(sim.execute(AttackCommand.new(pair[0].id, pair[1].id)))
 	assert_eq(_counters(), 1)
 	events.clear()
-	pair[1].coord = Vector2i(0, 5)
+	pair[1].position = Fixtures.at(Vector2i(0, 5))
 	assert_true(sim.execute(AttackCommand.new(squad.id, pair[1].id)))
 	assert_eq(_counters(), 0)
 
@@ -202,7 +202,7 @@ func test_artillery_defender_counters_at_4_without_sight_but_not_at_2() -> void:
 func test_forecast_at_maximum_range_is_half_of_effective_range() -> void:
 	var pair := _pair(ABRAMS, SQUAD, 8)  # base 7 - 3 = 4, 10 shots
 	var full := AttackCommand.forecast(state, pair[0], pair[1])
-	pair[1].coord = Vector2i(14, 0)
+	pair[1].position = Fixtures.at(Vector2i(14, 0))
 	var half := AttackCommand.forecast(state, pair[0], pair[1])
 	assert_true(is_equal_approx(full.expected_damage, 4.0), str(full.expected_damage))
 	assert_true(is_equal_approx(half.expected_damage, 2.0), str(half.expected_damage))
@@ -211,10 +211,10 @@ func test_forecast_at_maximum_range_is_half_of_effective_range() -> void:
 
 func test_forecast_problem_mirrors_validate() -> void:
 	_forest(Vector2i(-2, 0))
-	var tank := state.add_unit(0, T72B3, Vector2i(0, 0))
-	var homar := state.add_unit(0, HOMAR, Vector2i(0, 2))
+	var tank := state.add_unit(0, T72B3, Fixtures.at(Vector2i(0, 0)))
+	var homar := state.add_unit(0, HOMAR, Fixtures.at(Vector2i(0, 2)))
 	for c: Vector2i in [Vector2i(5, 0), Vector2i(13, 0), Vector2i(-4, 0), Vector2i(1, 2)]:
-		var target := state.add_unit(1, SQUAD, c)
+		var target := state.add_unit(1, SQUAD, Fixtures.at(c))
 		for shooter: Unit in [tank, homar]:
 			assert_eq(
 				AttackCommand.forecast(state, shooter, target).problem,
@@ -222,6 +222,6 @@ func test_forecast_problem_mirrors_validate() -> void:
 				"%s -> %s" % [shooter.definition.id, c]
 			)
 		target.hp = 0
-	var hidden := state.add_unit(1, SQUAD, Vector2i(-4, 0))
+	var hidden := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(-4, 0)))
 	assert_eq(AttackCommand.forecast(state, tank, hidden).problem, "no_line_of_sight")
 	assert_false(AttackCommand.forecast(state, tank, hidden).line_of_sight)

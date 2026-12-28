@@ -32,23 +32,23 @@ func _initialize() -> void:
 	view._ready()
 	view.quality = GraphicsQuality.features(GraphicsQuality.Level.HIGH)
 	started = Time.get_ticks_msec()
-	view.land_cover = BattleCover.for_battle(null, scenario, MAP_SEED, state.grid)
-	RiverWidths.apply(state.grid, view.land_cover)
+	view.land_cover = BattleCover.for_battle(null, scenario, MAP_SEED, state.map.grid())
+	RiverWidths.apply(state.map.grid(), view.land_cover)
 	view.satellite = BattleCover.colour_for_battle(null, scenario, MAP_SEED)
 	view.theatre = BattleCover.theatre_for_battle(null, scenario, MAP_SEED)
 	view.real_parcels = BattleCover.parcels_for_battle(null, scenario, MAP_SEED)
 	view.tree_features = BattleCover.tree_features_for_battle(null, scenario, MAP_SEED)
 	_out["cover_ms"] = Time.get_ticks_msec() - started
 	started = Time.get_ticks_msec()
-	view.build(state.grid)
+	view.build(state.map.grid())
 	_out["map_build_ms"] = Time.get_ticks_msec() - started
 	_out["ring_stats"] = view.ring_stats
 	_out["ribbon_stats"] = FeatureRibbons.stats.duplicate()
 	var rect := view.terrain().lattice.rect()
 	var mpu := MapScale.metres_per_unit
 	_out["area_km2"] = rect.size.x * rect.size.y * mpu * mpu / 1.0e6
-	_out["hexes"] = state.grid.coords().size()
-	_out["road_km"] = _road_km(state.grid)
+	_out["hexes"] = state.map.grid().coords().size()
+	_out["road_km"] = _road_km(state.map.grid())
 	_out["load_meshes"] = _mesh_sizes(view)
 	if args.has("--formats-only"):
 		_measure_formats(view)
@@ -56,7 +56,7 @@ func _initialize() -> void:
 		view.free()
 		quit(0)
 		return
-	_measure_ribbons(view, state.grid)
+	_measure_ribbons(view, state.map.grid())
 	_measure_coarse(view)
 	_measure_buildings(view)
 	_measure_layers(view)

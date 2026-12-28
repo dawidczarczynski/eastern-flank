@@ -1,19 +1,26 @@
 class_name MoveUnitCommand
 extends Command
+## Moves a unit to a metre point along the path of Movement.route; the path cost comes off its
+## movement budget. The move stops early when an enemy comes into sight or can fire (Movement):
+## then only the walked part is paid and the rest of the move may be ordered again without another
+## command point (Unit.move_interrupted).
 
 var unit_id: int
-var target: Vector2i
+## Metres (TacticalSpace), snapped to 1 cm.
+var target: Vector2
 
 
-func _init(p_unit_id: int, p_target: Vector2i) -> void:
+func _init(p_unit_id: int, p_target: Vector2) -> void:
 	unit_id = p_unit_id
-	target = p_target
+	target = TacticalSpace.snap(p_target)
 
 
 func to_dict() -> Dictionary:
-	return {"type": "move", "unit_id": unit_id, "target": [target.x, target.y]}
+	return {"type": "move", "unit_id": unit_id, "target": TacticalSpace.to_cm(target)}
 
 
+## Codes in order: game_over, unit_not_found, not_your_unit, no_command_points, then those of
+## Movement.route (unreachable, blocked_destination).
 func validate(state: GameState) -> String:
 	if state.is_over():
 		return "game_over"
@@ -22,27 +29,23 @@ func validate(state: GameState) -> String:
 		return "unit_not_found"
 	if unit.owner_id != state.current_player:
 		return "not_your_unit"
-	if not state.can_activate(unit):
+	if not state.can_move(unit):
 		return "no_command_points"
-	if target == unit.coord or not _reach(state, unit).has(target):
-		return "unreachable"
-	return ""
+	return Movement.route(state, unit, target, unit.move_budget_left)["problem"]
 
 
 func apply(state: GameState) -> Array[Dictionary]:
 	var unit := state.get_unit(unit_id)
-	var from := unit.coord
-	# Computed before the state changes; the search never re-enters its origin, so the
-	# moving unit's own (occupied) tile doesn't block it – same as `_reach`.
-	var path := state.grid.path_to(from, target, unit.moves_left, state.occupied())
-	unit.moves_left -= _reach(state, unit)[target]
-	unit.coord = target
-	var events: Array[Dictionary] = [
-		{"type": &"unit_moved", "unit_id": unit_id, "from": from, "to": target, "path": path},
-	]
+	var continued := unit.move_interrupted
+	var budget := unit.move_budget_left
+	var walk := Movement.execute(state, unit, Movement.route(state, unit, target, budget), budget)
+	var events: Array[Dictionary] = walk["events"]
+	unit.move_budget_left = budget - (walk["spent"] as int)
+	unit.move_interrupted = events.size() > 1
 	events.append_array(MoveUnitCommand.clear_on_move(unit))
-	# command_points_changed (first activation of a limited player) follows unit_moved directly.
-	events.append_array(state.activate(unit))
+	# command_points_changed (first activation of a limited player) follows the move directly.
+	if not continued:
+		events.append_array(state.activate(unit))
 	events.append_array(MoveUnitCommand.after_arrival(state, unit))
 	return events
 
@@ -60,9 +63,9 @@ static func clear_on_move(unit: Unit) -> Array[Dictionary]:
 	return events
 
 
-## What follows the arrival of `unit` on its new hex (after unit_moved): enemy ambush reaction
+## What follows the arrival of `unit` where it stopped (after unit_moved): enemy ambush reaction
 ## strikes (AmbushRules.react), then – when the unit survived and the battle goes on – the
-## capture of an objective hex.
+## capture of the objectives it stands on.
 static func after_arrival(state: GameState, unit: Unit) -> Array[Dictionary]:
 	var events := AmbushRules.react(state, unit)
 	if unit.is_alive() and not state.is_over():
@@ -72,7 +75,3 @@ static func after_arrival(state: GameState, unit: Unit) -> Array[Dictionary]:
 
 static func _cleared(unit: Unit, order: StringName) -> Dictionary:
 	return {"type": &"unit_order_cleared", "unit_id": unit.id, "order": order, "reason": &"moved"}
-
-
-func _reach(state: GameState, unit: Unit) -> Dictionary:
-	return state.grid.reachable(unit.coord, unit.moves_left, state.occupied())

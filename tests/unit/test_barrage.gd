@@ -2,6 +2,8 @@ extends TestCase
 ## Barrel-artillery barrage (presentation only): the gun lifts with the distance, three shells fly
 ## and land one after another, the gun recoils per shot and the pool fires the impact effects.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const MSTA := preload("res://data/units/2s19_msta_s.tres")
 const TARGET := Vector3(6.0, 0.0, 2.0)
 
@@ -16,7 +18,7 @@ func after_each() -> void:
 
 
 func _gunner() -> UnitView:
-	var unit := Unit.new(1, 1, MSTA, Vector2i.ZERO)
+	var unit := Unit.new(1, 1, MSTA, Fixtures.at(Vector2i.ZERO))
 	var hud := Control.new()
 	_nodes.append(hud)
 	var view := UnitView.new()

@@ -3,6 +3,7 @@ extends TestCase
 ## data/maps/suwalki_tactical/, contacts around the suwalki_gap start, build time, real terrain.
 
 ## Budget of one contact map: ContactMap.build + Scenario.from_setup (TASK-094b [ASSUMPTION]).
+const Fixtures := preload("res://tests/fixtures.gd")
 const BUDGET_MS := 1500
 const LAYER_ID := &"suwalki_tactical"
 ## Operational hexes of the theatre (axial): the town of Suwalki (urban, on the Gap's roads) and
@@ -122,7 +123,7 @@ func test_contacts_of_the_suwalki_gap_start_start_battles_within_the_budget() ->
 		if state == null:
 			continue
 		assert_eq(state.units.size(), setup.companies.size())
-		assert_eq(state.grid.coords().size(), 40 * 30)
+		assert_eq(state.map.grid().coords().size(), 40 * 30)
 		slowest = maxi(slowest, elapsed)
 		total += elapsed
 	print(
@@ -203,9 +204,10 @@ func test_a_contact_battle_is_seven_against_seven() -> void:
 	var grid := TacticalLayer.find(setup.map_id).region_grid(setup.map_region)
 	for company in setup.companies:
 		per_side[company.player] += 1
-		assert_false(seen.has(company.coord), "tile %s used twice" % company.coord)
-		seen[company.coord] = true
-		assert_true(grid.has_tile(company.coord))
+		var tile := Fixtures.hex(company.position)
+		assert_false(seen.has(tile), "tile %s used twice" % tile)
+		seen[tile] = true
+		assert_true(grid.has_tile(tile))
 	assert_eq(per_side, [7, 7])
 	var attackers_refs: Array[String] = []
 	for company in setup.companies:

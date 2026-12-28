@@ -18,9 +18,9 @@ func after_each() -> void:
 
 
 func _view_of(unit_path: String, particles: bool) -> UnitView:
-	var state := GameState.new(Fixtures.plains_grid(2), 2, 1)
+	var state := Fixtures.battle(Fixtures.plains_grid(2), 2, 1)
 	var definition := load(unit_path) as UnitDefinition
-	var unit := state.add_unit(0, definition, Vector2i(0, 0))
+	var unit := state.add_unit(0, definition, Fixtures.at(Vector2i(0, 0)))
 	_view = UnitView.new()
 	_view.quality = {"particles": particles}
 	_view.setup(unit, state.faction_of(0), Vector3.ZERO, _hud, Callable())

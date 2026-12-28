@@ -130,7 +130,7 @@ static func first_fight_pair(state: GameState) -> Vector2i:
 	var ids: Array = state.units.keys()
 	ids.sort()
 	var best := Vector2i(-1, -1)
-	var best_distance := 1 << 30
+	var best_distance := INF
 	for attacker_id: int in ids:
 		var attacker: Unit = state.units[attacker_id]
 		if (
@@ -149,7 +149,7 @@ static func first_fight_pair(state: GameState) -> Vector2i:
 				or not WreckPlan.leaves_wreck(target.definition)
 			):
 				continue
-			var distance := Hex.distance(attacker.coord, target.coord)
+			var distance := attacker.position.distance_to(target.position)
 			if distance < best_distance:
 				best_distance = distance
 				best = Vector2i(attacker_id, target_id)

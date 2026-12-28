@@ -58,9 +58,21 @@ func test_turn_events_have_no_duration() -> void:
 
 
 func test_move_with_path_lasts_per_tile() -> void:
-	var path: Array[Vector2i] = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]
+	var path := PackedVector2Array([Vector2.ZERO, Vector2(500, 0), Vector2(500, 250)])
 	var event := {"type": &"unit_moved", "path": path}
 	assert_true(absf(EventQueue.base_duration(event) - EventQueue.SECONDS_PER_TILE * 3) < TOLERANCE)
+
+
+func test_tile_steps_cut_a_path_into_equal_tile_long_segments() -> void:
+	var path := PackedVector2Array([Vector2.ZERO, Vector2(400, 0), Vector2(400, 350)])
+	assert_eq(
+		EventQueue.tile_steps(path),
+		PackedVector2Array([Vector2.ZERO, Vector2(250, 0), Vector2(400, 100), Vector2(400, 350)])
+	)
+	var short := PackedVector2Array([Vector2.ZERO, Vector2(30, 0)])
+	assert_eq(EventQueue.tile_steps(short), short, "a short move is one step")
+	var nowhere := PackedVector2Array([Vector2(7, 7), Vector2(7, 7)])
+	assert_eq(EventQueue.tile_steps(nowhere).size(), 1)
 
 
 func test_move_without_path_keeps_default_duration() -> void:
@@ -94,7 +106,7 @@ func _volley(seconds: float) -> Dictionary:
 
 
 func _one_tile_move() -> Dictionary:
-	var path: Array[Vector2i] = [Vector2i(1, 0)]
+	var path := PackedVector2Array([Vector2.ZERO, Vector2(0, 250)])
 	return {"type": &"unit_moved", "path": path}
 
 

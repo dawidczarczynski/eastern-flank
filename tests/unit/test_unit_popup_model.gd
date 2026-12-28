@@ -12,7 +12,7 @@ var _tank := Fixtures.generic_tank()
 
 
 func _state() -> GameState:
-	return GameState.new(Fixtures.plains_grid(3), 2, 1)
+	return Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
 
 
 func _stat(model: Dictionary, label: String) -> Dictionary:
@@ -24,7 +24,7 @@ func _stat(model: Dictionary, label: String) -> Dictionary:
 
 func test_fresh_own_infantry() -> void:
 	var state := _state()
-	var unit := state.add_unit(0, _infantry, Vector2i.ZERO)
+	var unit := state.add_unit(0, _infantry, Fixtures.at(Vector2i.ZERO))
 	var m := UnitPopupModel.build(state, unit, 0)
 	assert_eq(m["type"], "CLASS_INFANTRY")
 	assert_eq(m["name"], "Mechanised Infantry Squad")
@@ -51,7 +51,7 @@ func test_fresh_own_infantry() -> void:
 ## Header = the class, below it the real name – never the same text twice.
 func test_abrams_shows_class_and_real_name() -> void:
 	var state := _state()
-	var unit := state.add_unit(0, _abrams, Vector2i.ZERO)
+	var unit := state.add_unit(0, _abrams, Fixtures.at(Vector2i.ZERO))
 	var m := UnitPopupModel.build(state, unit, 0)
 	assert_eq(m["type"], "CLASS_TANK")
 	assert_eq(m["name"], "M1A2 SEPv3 Abrams")
@@ -64,11 +64,13 @@ func _translated(state: GameState, unit: Unit, key: String) -> String:
 ## Squad names are translation keys (the popup runs them through tr()); vehicle names are not.
 func test_squad_names_translate_and_vehicle_names_do_not() -> void:
 	var state := _state()
-	var polish := state.add_unit(0, _infantry, Vector2i.ZERO)
+	var polish := state.add_unit(0, _infantry, Fixtures.at(Vector2i.ZERO))
 	var russian := state.add_unit(
-		1, load("res://data/units/ru_motor_rifle.tres") as UnitDefinition, Vector2i(1, 0)
+		1,
+		load("res://data/units/ru_motor_rifle.tres") as UnitDefinition,
+		Fixtures.at(Vector2i(1, 0))
 	)
-	var abrams := state.add_unit(0, _abrams, Vector2i(0, 1))
+	var abrams := state.add_unit(0, _abrams, Fixtures.at(Vector2i(0, 1)))
 	var previous := TranslationServer.get_locale()
 	TranslationServer.set_locale("pl")
 	assert_eq(_translated(state, polish, "name"), "Drużyna piechoty zmechanizowanej")
@@ -82,12 +84,12 @@ func test_squad_names_translate_and_vehicle_names_do_not() -> void:
 
 func test_defense_includes_terrain_bonus() -> void:
 	var state := _state()
-	state.grid.set_terrain(Vector2i.ZERO, Terrain.Type.FOREST)
-	state.grid.set_terrain(Vector2i(1, 0), Terrain.Type.HILLS)
-	var in_forest := state.add_unit(0, _infantry, Vector2i.ZERO)
-	var on_hills := state.add_unit(0, _infantry, Vector2i(1, 0))
-	var forest_bonus := state.grid.defense_bonus(Vector2i.ZERO)
-	var hills_bonus := state.grid.defense_bonus(Vector2i(1, 0))
+	state.map.grid().set_terrain(Vector2i.ZERO, Terrain.Type.FOREST)
+	state.map.grid().set_terrain(Vector2i(1, 0), Terrain.Type.HILLS)
+	var in_forest := state.add_unit(0, _infantry, Fixtures.at(Vector2i.ZERO))
+	var on_hills := state.add_unit(0, _infantry, Fixtures.at(Vector2i(1, 0)))
+	var forest_bonus := state.map.grid().defense_bonus(Vector2i.ZERO)
+	var hills_bonus := state.map.grid().defense_bonus(Vector2i(1, 0))
 	var m := UnitPopupModel.build(state, in_forest, 0)
 	var stat := _stat(m, "Defense")
 	assert_eq(stat["value"], "%d (3+%d)" % [3 + forest_bonus, forest_bonus])
@@ -99,7 +101,7 @@ func test_defense_includes_terrain_bonus() -> void:
 
 func test_damaged_cavalry_segments() -> void:
 	var state := _state()
-	var unit := state.add_unit(0, _tank, Vector2i.ZERO)
+	var unit := state.add_unit(0, _tank, Fixtures.at(Vector2i.ZERO))
 	unit.hp = 3
 	var segments: Array[Color] = UnitPopupModel.build(state, unit, 0)["segments"]
 	assert_eq(segments.size(), 8)
@@ -114,19 +116,19 @@ func test_damaged_cavalry_segments() -> void:
 
 func test_done_and_attacked_status() -> void:
 	var state := _state()
-	var unit := state.add_unit(0, _infantry, Vector2i.ZERO)
-	unit.moves_left = 0
+	var unit := state.add_unit(0, _infantry, Fixtures.at(Vector2i.ZERO))
+	unit.move_budget_left = 0
 	unit.has_attacked = true
 	var m := UnitPopupModel.build(state, unit, 0)
 	assert_eq(m["status"], "Done this turn")
 	assert_eq(m["status_color"], Color("#a19f95"))
-	unit.moves_left = 2
+	unit.move_budget_left = Fixtures.budget(2)
 	assert_eq(UnitPopupModel.build(state, unit, 0)["status"], "Ready · already attacked")
 
 
 func test_enemy_status() -> void:
 	var state := _state()
-	var unit := state.add_unit(1, _tank, Vector2i.ZERO)
+	var unit := state.add_unit(1, _tank, Fixtures.at(Vector2i.ZERO))
 	var m := UnitPopupModel.build(state, unit, 0)
 	assert_eq(m["status"], "Enemy unit")
 	assert_eq(m["status_color"], state.faction_of(1).color)
@@ -149,10 +151,10 @@ func test_placement_clamps_left_and_tall_card() -> void:
 
 func test_designation_tags_and_defaults() -> void:
 	var state := _state()
-	var squad := state.add_unit(0, _infantry, Vector2i.ZERO)
-	var abrams := state.add_unit(0, _abrams, Vector2i(0, 1))
+	var squad := state.add_unit(0, _infantry, Fixtures.at(Vector2i.ZERO))
+	var abrams := state.add_unit(0, _abrams, Fixtures.at(Vector2i(0, 1)))
 	var t72 := state.add_unit(
-		1, load("res://data/units/t72b3.tres") as UnitDefinition, Vector2i(1, 0)
+		1, load("res://data/units/t72b3.tres") as UnitDefinition, Fixtures.at(Vector2i(1, 0))
 	)
 	var m := UnitPopupModel.build(state, squad, 0)
 	assert_eq(m["designation"], "", "squads have no designation")
@@ -167,7 +169,7 @@ func test_designation_tags_and_defaults() -> void:
 
 func test_effects_are_appended_to_tags() -> void:
 	var state := _state()
-	var unit := state.add_unit(0, _abrams, Vector2i.ZERO)
+	var unit := state.add_unit(0, _abrams, Fixtures.at(Vector2i.ZERO))
 	var effects: Array[String] = ["Dug in", "Camouflaged"]
 	var m := UnitPopupModel.build(state, unit, 0, effects)
 	assert_eq(m["effects"], effects)
@@ -178,7 +180,7 @@ func test_segments_count_is_max_hp() -> void:
 	var state := _state()
 	var coord := 0
 	for definition: UnitDefinition in [_infantry, _abrams, _tank]:
-		var unit := state.add_unit(0, definition, Vector2i(coord, 0))
+		var unit := state.add_unit(0, definition, Fixtures.at(Vector2i(coord, 0)))
 		coord += 1
 		unit.hp = 1
 		var segments: Array[Color] = UnitPopupModel.build(state, unit, 0)["segments"]
@@ -199,13 +201,13 @@ func _csv_keys() -> Dictionary:
 func test_all_model_strings_are_translation_keys() -> void:
 	var keys := _csv_keys()
 	var state := _state()
-	var fresh := state.add_unit(0, _infantry, Vector2i.ZERO)
-	var attacked := state.add_unit(0, _tank, Vector2i(1, 0))
+	var fresh := state.add_unit(0, _infantry, Fixtures.at(Vector2i.ZERO))
+	var attacked := state.add_unit(0, _tank, Fixtures.at(Vector2i(1, 0)))
 	attacked.has_attacked = true
-	var done := state.add_unit(0, _infantry, Vector2i(0, 1))
-	done.moves_left = 0
+	var done := state.add_unit(0, _infantry, Fixtures.at(Vector2i(0, 1)))
+	done.move_budget_left = 0
 	done.has_attacked = true
-	var enemy := state.add_unit(1, _tank, Vector2i(-1, 0))
+	var enemy := state.add_unit(1, _tank, Fixtures.at(Vector2i(-1, 0)))
 	for pair: Array in [[fresh, 0], [attacked, 0], [done, 0], [enemy, 0]]:
 		var m := UnitPopupModel.build(state, pair[0], pair[1])
 		var texts: Array[String] = [m["type"], m["faction"], m["status"]]

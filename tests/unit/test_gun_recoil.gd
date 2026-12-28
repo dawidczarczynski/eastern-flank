@@ -2,6 +2,8 @@ extends TestCase
 ## Gun recoil and muzzle flash (TASK-048): the barrel pose, the recoil profile, MuzzleFlash and the
 ## shot step of VolleyPlayback.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 const Contract := preload("res://tests/mechanism_contract.gd")
 const TOL := 0.000001
 
@@ -188,7 +190,7 @@ func test_muzzle_flash_pose_and_light() -> void:
 
 func _view(unit_id: StringName) -> UnitView:
 	var definition: UnitDefinition = load("res://data/units/%s.tres" % unit_id)
-	var unit := Unit.new(1, 0, definition, Vector2i.ZERO)
+	var unit := Unit.new(1, 0, definition, Fixtures.at(Vector2i.ZERO))
 	var hud := Control.new()
 	_nodes.append(hud)
 	var view := UnitView.new()

@@ -96,6 +96,7 @@ static func build(map: TacticalMap, settings: NavigationSettings = null) -> NavG
 	var w := nav.width
 	nav._offsets = PackedInt32Array([1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1])
 	nav._build_cells()
+	nav._map = null  # only read by the build; the map owns the grid (TacticalMap.nav)
 	nav._native = nav._make_native()
 	return nav
 
@@ -117,6 +118,12 @@ func _make_native() -> RefCounted:
 ## Cost units of `metres` of ground of terrain cost `terrain_cost` (a budget).
 static func cost_of(metres: float, terrain_cost: int) -> int:
 	return roundi(metres * COST_PER_M) * terrain_cost
+
+
+## Cost units of walking straight from `a` to `b` over open ground (obstacles ignored): metres in
+## each cell times its cost plus the river crossings; -1 when the segment touches a closed cell.
+func walk_cost(a: Vector2, b: Vector2) -> int:
+	return _segment_cost(a, b, _cost)
 
 
 func cell_count() -> int:

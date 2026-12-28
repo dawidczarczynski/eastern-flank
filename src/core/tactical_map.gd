@@ -1,8 +1,8 @@
 class_name TacticalMap
 extends RefCounted
 ## The battle map queried at any metre point (TASK-205, ADR 0029): terrain, height, land cover,
-## roads and rivers. Added beside HexGrid (nothing uses it yet); the battle switches to it in
-## TASK-208.
+## roads and rivers. GameState.map; the HexGrid under it (`grid()`) stays for the operational layer
+## and the not yet converted view.
 ##
 ## Points are in TacticalSpace's metre frame (metres east / south of tile (0, 0)'s centre).
 ## Terrain rules still come from the hex that contains the point (ADR 0028: the hex type is
@@ -27,6 +27,11 @@ var _surface: TerrainSurface
 ## The height surface in metres (ground_m_at), built on first use: a copy of the grid whose
 ## elevations are LineOfSight.ground_m, under a plain TerrainSurface (same blend as _surface).
 var _surface_m: TerrainSurface
+## Navigation grid (nav), built on first use.
+var _nav: NavGrid
+## River half widths (metres) of the hexes with a river link, taken when the map is made: the view
+## widens the rivers of the grid later (RiverWidths) and a rule must not depend on that.
+var _river_half_widths := {}
 
 
 ## A map over `grid` with land cover `cover` (the hex-type fallback when null), `metres_per_unit`
@@ -42,6 +47,9 @@ static func from_grid(
 	map._cover = cover if cover != null else LandCover.from_grid(grid)
 	map._surface = surface if surface != null else TerrainSurface.new(grid)
 	map.metres_per_unit = metres_per_unit
+	for c in grid.coords():
+		if grid.river_links(c) != 0:
+			map._river_half_widths[c] = grid.river_width_m(c) * 0.5
 	map._compute_bounds()
 	return map
 
@@ -59,6 +67,19 @@ static func from_imported(imported: ImportedMap) -> TacticalMap:
 ## The rules grid under the map.
 func grid() -> HexGrid:
 	return _grid
+
+
+## The navigation grid of the map, built on the first call (~0.3-0.5 s on a battle map) and kept:
+## the terrain must not change afterwards (Scenario forces spawn terrain before).
+func nav() -> NavGrid:
+	if _nav == null:
+		_nav = NavGrid.build(self)
+	return _nav
+
+
+## Whether the navigation grid is already built.
+func has_nav() -> bool:
+	return _nav != null
 
 
 ## Metre position of the centre of hex `c`.
@@ -91,6 +112,11 @@ func move_cost_at(p: Vector2) -> int:
 
 func passable_at(p: Vector2) -> bool:
 	return move_cost_at(p) != Terrain.IMPASSABLE
+
+
+## Defence bonus of the terrain at `p` (HexGrid.defense_bonus of its hex); 0 off the map.
+func defense_bonus_at(p: Vector2) -> int:
+	return _grid.defense_bonus(hex_at(p))
 
 
 ## Ground height at `p` in game elevation units (TerrainSurface.height_at); 0 off the map.
@@ -205,7 +231,7 @@ func _links(c: Vector2i, road: bool) -> int:
 func _half_width(c: Vector2i, road: bool) -> float:
 	if road:
 		return Terrain.features().road_half_width_m
-	return _grid.river_width_m(c) * 0.5
+	return _river_half_widths.get(c, 0.0)
 
 
 ## Whether `p` is within `half_width` metres of the segment from the centre of `c` to the

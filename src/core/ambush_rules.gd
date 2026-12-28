@@ -1,16 +1,17 @@
 class_name AmbushRules
 extends RefCounted
 ## Reaction strikes of the Ambush order (TASK-081c, GDD "Unit orders"): when a unit ends a move
-## (a move or a Scoot) on a hex adjacent to enemy units in ambush, each of them – ascending id –
+## (a move or a Scoot, also an interrupted one) within the order's radius_m
+## (data/orders/ambush.tres) of enemy units in ambush, each of them – ascending id –
 ## strikes it once: a normal strike (AttackCommand.strike, one die per HP on GameState.rng), no
 ## counter, `unit_attacked {reaction: true}`, then its ambush is spent
 ## (`unit_order_cleared {reason: spent}` right after `unit_attacked`, before `unit_died` /
 ## `game_over`). A strike that kills the mover or ends the battle stops
 ## the remaining ambushers. Reactions cost no command point and leave the ambusher's
-## has_attacked / activated untouched. Only the end hex counts (passing by does not trigger).
+## has_attacked / activated untouched. Only the end point counts (passing by does not trigger).
 
 
-## Reaction strikes on `mover` standing on its new hex; [] when no enemy ambusher is adjacent.
+## Reaction strikes on `mover` standing where it stopped; [] when no enemy ambusher is near.
 static func react(state: GameState, mover: Unit) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for ambusher in _ambushers(state, mover):
@@ -35,16 +36,17 @@ static func react(state: GameState, mover: Unit) -> Array[Dictionary]:
 	return events
 
 
-## Living enemy ambushers adjacent to `mover` that see it, ascending id.
+## Living enemy ambushers within the ambush radius of `mover` that see it, ascending id.
 static func _ambushers(state: GameState, mover: Unit) -> Array[Unit]:
+	var radius := float(OrderRules.definition(OrderRules.AMBUSH).radius_m)
 	var result: Array[Unit] = []
 	for unit: Unit in state.units.values():
 		if (
 			unit.ambush
 			and unit.is_alive()
 			and unit.owner_id != mover.owner_id
-			and Hex.distance(unit.coord, mover.coord) == 1
-			and state.has_line_of_sight(unit.coord, mover.coord)
+			and unit.position.distance_to(mover.position) <= radius
+			and state.has_line_of_sight(unit.position, mover.position)
 		):
 			result.append(unit)
 	result.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)

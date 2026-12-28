@@ -58,13 +58,13 @@ static func availability(state: GameState, unit_id: int, order_id: StringName) -
 	if order_id == DIG_IN:
 		reason = DigInCommand.new(unit_id).validate(state)
 	elif order_id == SMOKE:
-		reason = SmokeCommand.new(unit_id, Vector2i.ZERO).unit_problem(state)
+		reason = SmokeCommand.new(unit_id, Vector2.ZERO).unit_problem(state)
 	elif order_id == BLIND_FIRE:
-		reason = BlindFireCommand.new(unit_id, Vector2i.ZERO).unit_problem(state)
+		reason = BlindFireCommand.new(unit_id, Vector2.ZERO).unit_problem(state)
 	elif order_id == AMBUSH:
 		reason = AmbushCommand.new(unit_id).validate(state)
 	elif order_id == SCOOT:
-		reason = ScootCommand.new(unit_id, Vector2i.ZERO).unit_problem(state)
+		reason = ScootCommand.new(unit_id, Vector2.ZERO).unit_problem(state)
 	return {"enabled": reason == "", "reason": reason}
 
 
@@ -98,12 +98,13 @@ static func slot_problem(state: GameState, unit_id: int, order_id: StringName) -
 	return ""
 
 
-## Why `distance` is outside the order's range for the unit's class: "too_close" / "out_of_range";
-## "" when it fits.
-static func range_problem(unit: Unit, order_id: StringName, distance: int) -> String:
-	var r := definition(order_id).range_for(unit.definition.unit_class)
-	if distance < r.x:
+## Why `distance_m` (metres) is outside the order's range for the unit's class: "too_close" /
+## "out_of_range"; "" when it fits. Compared in whole centimetres with AttackCommand's tolerance.
+static func range_problem(unit: Unit, order_id: StringName, distance_m: float) -> String:
+	var r := definition(order_id).range_m_for(unit.definition.unit_class)
+	var cm := roundi(distance_m * 100.0)
+	if cm < r.x * 100 - AttackCommand.RANGE_TOLERANCE_CM:
 		return "too_close"
-	if distance > r.y:
+	if cm > r.y * 100 + AttackCommand.RANGE_TOLERANCE_CM:
 		return "out_of_range"
 	return ""

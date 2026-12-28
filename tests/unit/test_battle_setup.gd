@@ -2,6 +2,8 @@ extends TestCase
 ## BattleSetup / BattleResult – the hand-off between the operational and the tactical layer
 ## (ADR 0015) – and Scenario.from_setup.
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 
 static func _json_round_trip(d: Dictionary) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(d))
@@ -33,7 +35,7 @@ func test_setup_survives_a_json_round_trip() -> void:
 	assert_true(loaded != null)
 	assert_eq(loaded.to_dict(), setup.to_dict())
 	assert_eq(loaded.map_region, Rect2i(3, 4, 20, 16))
-	assert_eq(loaded.companies[0].coord, setup.companies[0].coord)
+	assert_eq(Fixtures.hex(loaded.companies[0].position), Fixtures.hex(setup.companies[0].position))
 	assert_eq(loaded.factions, [&"poland", &"russia"] as Array[StringName])
 	assert_eq(loaded.conditions[1].command_points, 2)
 
@@ -46,7 +48,7 @@ func test_malformed_setup_is_rejected() -> void:
 		missing.erase(key)
 		assert_true(BattleSetup.from_dict(missing) == null, "without %s" % key)
 	var bad_coord := good.duplicate(true)
-	bad_coord["companies"][0]["coord"] = [1.5, 2]
+	bad_coord["companies"][0]["position"] = [1.5, 2]
 	assert_true(BattleSetup.from_dict(bad_coord) == null)
 	var bad_conditions := good.duplicate(true)
 	bad_conditions["conditions"][0].erase("morale")
@@ -69,8 +71,8 @@ func test_suwalki_battle_is_its_setup() -> void:
 		assert_eq(from_setup.snapshot(), direct.snapshot())
 		assert_eq(from_setup.operation_name, direct.operation_name)
 		assert_eq(from_setup.player_factions, direct.player_factions)
-		for c in direct.grid.coords():
-			assert_eq(from_setup.grid.get_terrain(c), direct.grid.get_terrain(c))
+		for c in direct.map.grid().coords():
+			assert_eq(from_setup.map.grid().get_terrain(c), direct.map.grid().get_terrain(c))
 
 
 func test_default_setup_has_full_strength_scenario_companies() -> void:
@@ -101,7 +103,7 @@ func test_setup_that_cannot_be_placed_gives_no_state() -> void:
 	weak.companies[0].strength = 0
 	assert_true(Scenario.from_setup(weak) == null)
 	var stacked := Scenario.suwalki_battle_setup(1)
-	stacked.companies[1].coord = stacked.companies[0].coord
+	stacked.companies[1].position = stacked.companies[0].position
 	assert_true(Scenario.from_setup(stacked) == null)
 	var unknown_map := Scenario.suwalki_battle_setup(1)
 	unknown_map.map_id = &"atlantis"

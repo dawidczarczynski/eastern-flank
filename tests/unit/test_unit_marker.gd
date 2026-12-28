@@ -87,8 +87,8 @@ func test_marker_pixel_size_does_not_depend_on_the_camera_distance() -> void:
 
 
 func _unit_view(coord: Vector2i, world: Vector3) -> UnitView:
-	var state := GameState.new(Fixtures.plains_grid(3), 2, 1)
-	var unit := state.add_unit(0, Fixtures.generic_tank(), coord)
+	var state := Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	var unit := state.add_unit(0, Fixtures.generic_tank(), Fixtures.at(coord))
 	var view := UnitView.new()
 	view.setup(unit, state.faction_of(0), world, _hud, Callable())
 	return view

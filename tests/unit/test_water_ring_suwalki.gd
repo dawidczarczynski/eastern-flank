@@ -31,7 +31,7 @@ func before_all() -> void:
 	_add_case("suwalki", map.to_grid(), map.metres_per_world_unit())
 	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(47, 45))
 	var layer := TacticalLayer.find(setup.map_id)
-	_add_case("theatre 47:45", Scenario.from_setup(setup).grid, layer.metres_per_world_unit())
+	_add_case("theatre 47:45", Scenario.from_setup(setup).map.grid(), layer.metres_per_world_unit())
 
 
 static func _add_case(label: String, grid: HexGrid, mpu: float) -> void:

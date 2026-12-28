@@ -32,15 +32,15 @@ static func build(
 	for i in max_hp:
 		segments.append(fill_color if i < unit.hp else UiPalette.HP_EMPTY)
 	# Same sum as AttackCommand, so the card shows the defense the unit fights with.
-	var terrain_defense := state.grid.defense_bonus(unit.coord)
+	var terrain_defense := state.map.defense_bonus_at(unit.position)
 	var defense := definition.defense + terrain_defense
 	var stats: Array[Dictionary] = [
 		_stat("Attack", str(definition.attack), definition.attack / STAT_SCALE),
 		_stat("Defense", _defense_text(definition.defense, terrain_defense), defense / STAT_SCALE),
 		_stat(
 			"Moves",
-			"%d/%d" % [unit.moves_left, definition.move_points],
-			unit.moves_left / MOVES_SCALE
+			"%d/%d" % [HexBridge.shown_moves(unit), definition.move_points],
+			unit.move_points_left() / MOVES_SCALE
 		),
 		_stat(
 			"Range",

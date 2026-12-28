@@ -27,6 +27,11 @@ extends RefCounted
 ## hexes Dig in, and dug infantry there Ambushes (_objective_orders). No Smoke or Blind fire;
 ## the orders never touch the rng.
 ## Acts only through commands – the same rules as for the player.
+## Positions (TASK-208, a bridge until TASK-209): units stand anywhere, but the AI still picks its
+## firing positions among the centres of the reachable tiles (plus where the unit stands) and counts
+## the distances of its heuristics in tiles; range, sight and hit chances are the real metre rules.
+## Towards a goal it moves to the reachable navigation cell nearest to it (_closest_to). An
+## interrupted move is re-planned with the budget left, at most MAX_REPLANS times.
 
 const _INF := 1 << 30
 ## How many hexes rocket artillery keeps behind the front-most own direct-fire company (distance
@@ -43,28 +48,34 @@ const _ATTACK_SCORE := 100
 const _KILL_SCORE := 100
 const _MOVE_SCORE := 10
 
-## Line-of-sight results of the grid in `_sight_grid` (key: both tiles, lower (y, x) first):
+## How often one unit's move is planned again after an interruption in one turn.
+const MAX_REPLANS := 4
+## _closest_to looks at every n-th navigation cell in both directions.
+const _CELL_STRIDE := 4
+
+## Line-of-sight results on `_sight_map` (key: both points, lower (y, x) first), smoke left out:
 ## sight depends on the terrain only, which does not change during a battle (TASK-170b turn time).
 var _sight := {}
-var _sight_grid: HexGrid = null
+var _sight_map: TacticalMap = null
 
 
 func take_turn(sim: GameSimulation) -> void:
 	var state := sim.state
-	if state.grid != _sight_grid:
-		_sight_grid = state.grid
+	if state.map != _sight_map:
+		_sight_map = state.map
 		_sight.clear()
-	var goals := _objective_hexes(state, state.current_player)
+	var goals := _objective_points(state, state.current_player)
 	for unit in _units_in_order(state, goals):
 		if state.is_over():
 			return
 		if not unit.is_alive() or not state.can_activate(unit):
 			continue
-		var best: Variant = _destination(state, unit, goals)
-		if best == null:
+		if not _move(sim, unit, goals):
 			continue
-		if best != unit.coord:
-			sim.execute(MoveUnitCommand.new(unit.id, best))
+		if state.is_over():
+			return
+		if not unit.is_alive():
+			continue
 		var target := _best_target(state, unit)
 		# With a point per order (vehicle-level battles) the attack is paid separately.
 		if target != null and state.can_activate(unit):
@@ -76,6 +87,20 @@ func take_turn(sim: GameSimulation) -> void:
 	sim.execute(EndTurnCommand.new())
 
 
+## Moves `unit` to its destination, planning again while an enemy interrupts it (at most MAX_REPLANS
+## times). False when it has nothing to do (no enemy, no goal).
+func _move(sim: GameSimulation, unit: Unit, goals: Array[Vector2]) -> bool:
+	for i in MAX_REPLANS + 1:
+		var best: Variant = _destination(sim.state, unit, goals)
+		if best == null:
+			return false
+		if best == unit.position or not sim.execute(MoveUnitCommand.new(unit.id, best)):
+			return true
+		if not unit.is_alive() or sim.state.is_over() or not unit.move_interrupted:
+			return true
+	return true
+
+
 ## Scoot (TASK-081c): rocket artillery that fired from a hex within an enemy's maximum range
 ## moves to the hex within the order's move budget farthest from the nearest enemy (ties lowest
 ## (y, x)); it stays when no hex there is farther than where it stands.
@@ -85,31 +110,36 @@ func _scoot(sim: GameSimulation, unit: Unit) -> void:
 		return
 	var enemies := _enemies(state, unit)
 	var threatened := enemies.any(
-		func(e: Unit) -> bool: return Hex.distance(e.coord, unit.coord) <= e.definition.max_hexes()
+		func(e: Unit) -> bool:
+			return (
+				AttackCommand.fire_problem_m(
+					e.definition, e.position.distance_to(unit.position), true
+				)
+				!= "out_of_range"
+			)
 	)
-	if not threatened or ScootCommand.new(unit.id, unit.coord).unit_problem(state) != "":
+	if not threatened or ScootCommand.new(unit.id, unit.position).unit_problem(state) != "":
 		return
-	var budget := OrderRules.definition(OrderRules.SCOOT).move_budget
-	var best := unit.coord
-	var best_key := [_nearest_distance(unit.coord, enemies), 0, 0]
-	for c: Vector2i in state.grid.reachable(unit.coord, budget, state.occupied()).keys():
+	var best := unit.position
+	var best_key := [_nearest_distance(unit.position, enemies), INF, INF]
+	for c: Vector2 in _reachable_centres(state, unit, ScootCommand.budget()):
 		var key := [_nearest_distance(c, enemies), -c.y, -c.x]
 		if _key_greater(key, best_key):
 			best = c
 			best_key = key
-	if best != unit.coord:
+	if best != unit.position:
 		sim.execute(ScootCommand.new(unit.id, best))
 
 
 ## Dig in and Ambush (TASK-081c), after every unit has moved and fired, so the orders only use
 ## command points left over: infantry or a tank on an objective hex its side holds that has not
 ## attacked digs in; infantry already dug there with its action slot free ambushes. By id.
-func _objective_orders(sim: GameSimulation, goals: Array[Vector2i]) -> void:
+func _objective_orders(sim: GameSimulation, goals: Array[Vector2]) -> void:
 	var state := sim.state
 	for unit in state.units_of(state.current_player):
 		if state.is_over():
 			return
-		if not goals.has(unit.coord) or state.objective_owners.get(unit.coord, -1) != unit.owner_id:
+		if not _holds_goal(state, unit, goals):
 			continue
 		if not unit.dug:
 			if DigInCommand.new(unit.id).validate(state) == "":
@@ -120,7 +150,7 @@ func _objective_orders(sim: GameSimulation, goals: Array[Vector2i]) -> void:
 
 ## The current player's units in the order they act: by id; when the player has limited command
 ## points (TASK-091) by descending action score so the points go to the best actions (ties: id).
-func _units_in_order(state: GameState, goals: Array[Vector2i]) -> Array[Unit]:
+func _units_in_order(state: GameState, goals: Array[Vector2]) -> Array[Unit]:
 	var units := state.units_of(state.current_player)
 	if not state.is_command_limited(state.current_player):
 		return units
@@ -139,18 +169,18 @@ func _units_in_order(state: GameState, goals: Array[Vector2i]) -> Array[Unit]:
 ## How much `unit`'s action this turn is worth: an attack it can make (from where it would stand
 ## after moving) scores ATTACK_SCORE + the damage it deals + KILL_SCORE for a kill; a move
 ## MOVE_SCORE; nothing to do 0.
-func _action_score(state: GameState, unit: Unit, goals: Array[Vector2i]) -> int:
+func _action_score(state: GameState, unit: Unit, goals: Array[Vector2]) -> int:
 	var dest: Variant = _destination(state, unit, goals)
 	if dest == null:
 		return 0
-	var from: Vector2i = dest
+	var from: Vector2 = dest
 	var best := 0
 	for other: Unit in state.units.values():
 		if other.owner_id == unit.owner_id or not other.is_alive():
 			continue
-		if _fire_problem(state, unit.definition, from, other.coord) != "":
+		if _fire_problem(state, unit.definition, from, other.position) != "":
 			continue
-		var faces := AttackCommand.hit_on_at(state, unit, other, Hex.distance(from, other.coord))
+		var faces := AttackCommand.hit_on_at_m(state, unit, other, from.distance_to(other.position))
 		if faces <= 0:
 			continue
 		var damage := mini(AttackCommand.compute_damage(state, unit, other), other.hp)
@@ -158,19 +188,20 @@ func _action_score(state: GameState, unit: Unit, goals: Array[Vector2i]) -> int:
 		best = maxi(best, score)
 	if best > 0:
 		return best
-	return _MOVE_SCORE if from != unit.coord else 0
+	return _MOVE_SCORE if from != unit.position else 0
 
 
-## Where `unit` moves (its own tile = stay); null when it has nothing to do (no enemy, no goal).
-func _destination(state: GameState, unit: Unit, goals: Array[Vector2i]) -> Variant:
+## Where `unit` moves (its own position = stay); null when it has nothing to do (no enemy, no goal).
+func _destination(state: GameState, unit: Unit, goals: Array[Vector2]) -> Variant:
 	if unit.definition.is_indirect():
 		return _artillery_destination(state, unit)
-	if goals.has(unit.coord):
-		return unit.coord
+	if not _goals_at(state, unit.position, goals).is_empty():
+		return unit.position
 	var enemy := _nearest_enemy(state, unit)
 	var goal: Variant = _nearest_open_goal(state, unit, goals)
 	if goal != null:
-		if enemy == null or Hex.distance(unit.coord, goal) <= Hex.distance(unit.coord, enemy.coord):
+		var to_goal := _tiles(state, unit.position, goal)
+		if enemy == null or to_goal <= _tiles(state, unit.position, enemy.position):
 			return _closest_to(state, unit, goal)
 	if enemy == null:
 		return null
@@ -181,11 +212,11 @@ func _destination(state: GameState, unit: Unit, goals: Array[Vector2i]) -> Varia
 
 ## Where a unit of a side that only defends moves (_is_holding): to a reachable firing tile, else
 ## as close to its nearest objective as it gets (it waits there instead of closing in).
-func _holding_destination(state: GameState, unit: Unit, goals: Array[Vector2i]) -> Vector2i:
+func _holding_destination(state: GameState, unit: Unit, goals: Array[Vector2]) -> Vector2:
 	var firing: Variant = _firing_destination(state, unit, false)
 	if firing != null:
 		return firing
-	return _closest_to(state, unit, _nearest_goal(unit, goals))
+	return _closest_to(state, unit, _nearest_goal(state, unit, goals))
 
 
 ## Where rocket artillery moves (class comment); null when there is no enemy.
@@ -193,17 +224,14 @@ func _artillery_destination(state: GameState, unit: Unit) -> Variant:
 	var enemies := _enemies(state, unit)
 	if enemies.is_empty():
 		return null
-	var in_range := _can_fire_from(state, unit, unit.coord, enemies)
-	if in_range and _is_safe(state, unit.coord, enemies):
-		return unit.coord
+	var in_range := _can_fire_from(state, unit, unit.position, enemies)
+	if in_range and _is_safe(state, unit.position, enemies):
+		return unit.position
 	var front := _front_distance(state, unit, enemies)
 	var limit := maxi(
 		unit.definition.min_hexes(), front + ARTILLERY_STANDOFF if front < _INF else 0
 	)
-	var reach := state.grid.reachable(unit.coord, unit.moves_left, state.occupied())
-	var candidates: Array[Vector2i] = [unit.coord]
-	for c: Vector2i in reach.keys():
-		candidates.append(c)
+	var candidates := _candidates(state, unit)
 	var best: Variant = null
 	var best_key: Array = []
 	for c in candidates:
@@ -219,10 +247,10 @@ func _artillery_destination(state: GameState, unit: Unit) -> Variant:
 		var key := [
 			1 if fires else 0,
 			1 if allowed else 0,
-			-Hex.distance(unit.coord, c) if fires else 0,
+			-_tiles(state, unit.position, c) if fires else 0,
 			1 if safe else 0,
 			-nearest if allowed else nearest,
-			1 if c == unit.coord else 0,
+			1 if c == unit.position else 0,
 			-c.y,
 			-c.x,
 		]
@@ -230,38 +258,35 @@ func _artillery_destination(state: GameState, unit: Unit) -> Variant:
 			best = c
 			best_key = key
 	if best == null:
-		return unit.coord
+		return unit.position
 	return best
 
 
 ## AttackCommand.fire_problem with the line of sight cached (`_sight`): the same answers.
 func _fire_problem(
-	state: GameState, definition: UnitDefinition, from: Vector2i, to: Vector2i
+	state: GameState, definition: UnitDefinition, from: Vector2, to: Vector2
 ) -> String:
-	var d := Hex.distance(from, to)
-	if d > definition.max_hexes():
-		return "out_of_range"
-	if d < definition.min_hexes():
-		return "too_close"
-	if definition.is_indirect() or d <= 1:
-		return ""
+	var problem := AttackCommand.fire_problem_m(definition, from.distance_to(to), true)
+	if problem != "" or definition.is_indirect():
+		return problem
 	var a := from
 	var b := to
 	if b.y < a.y or (b.y == a.y and b.x < a.x):
 		a = to
 		b = from
-	var key := Vector4i(a.x, a.y, b.x, b.y)
+	var key := Vector4(a.x, a.y, b.x, b.y)
 	if not _sight.has(key):
-		_sight[key] = LineOfSight.visible(state.grid, a, b)
+		var eye := LineOfSight.EYE_HEIGHT_M
+		_sight[key] = TacticalLineOfSight.visible(state.map, a, b, eye, eye, PackedVector3Array())
 	return "" if _sight[key] else "no_line_of_sight"
 
 
 ## Whether `unit` standing on `from` could hit one of `enemies` with a non-zero chance.
-func _can_fire_from(state: GameState, unit: Unit, from: Vector2i, enemies: Array[Unit]) -> bool:
+func _can_fire_from(state: GameState, unit: Unit, from: Vector2, enemies: Array[Unit]) -> bool:
 	for enemy in enemies:
-		if _fire_problem(state, unit.definition, from, enemy.coord) != "":
+		if _fire_problem(state, unit.definition, from, enemy.position) != "":
 			continue
-		if AttackCommand.hit_on_at(state, unit, enemy, Hex.distance(from, enemy.coord)) > 0:
+		if AttackCommand.hit_on_at_m(state, unit, enemy, from.distance_to(enemy.position)) > 0:
 			return true
 	return false
 
@@ -272,7 +297,7 @@ func _front_distance(state: GameState, unit: Unit, enemies: Array[Unit]) -> int:
 	var best := _INF
 	for own in state.units_of(unit.owner_id):
 		if own.is_alive() and not own.definition.is_indirect():
-			best = mini(best, _nearest_distance(own.coord, enemies))
+			best = mini(best, _nearest_distance(own.position, enemies))
 	return best
 
 
@@ -290,51 +315,99 @@ func _is_holding(state: GameState, player: int) -> bool:
 	return holds
 
 
-## Hexes of the player's TAKE_HEXES and HOLD_HEXES conditions, in condition order, no duplicates.
-func _objective_hexes(state: GameState, player: int) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
+## Points of the player's TAKE_HEXES and HOLD_HEXES conditions, in condition order, no duplicates.
+func _objective_points(state: GameState, player: int) -> Array[Vector2]:
+	var result: Array[Vector2] = []
 	for condition in state.objectives.conditions:
-		if condition.uses_hexes() and condition.applies_to(player):
-			for c in condition.hexes:
-				if not result.has(c):
-					result.append(c)
+		if condition.uses_points() and condition.applies_to(player):
+			for p in condition.points:
+				if not result.has(p):
+					result.append(p)
 	return result
 
 
+## The goals whose circle contains `p`.
+func _goals_at(state: GameState, p: Vector2, goals: Array[Vector2]) -> Array[Vector2]:
+	return goals.filter(
+		func(goal: Vector2) -> bool: return p.distance_to(goal) <= state.objectives.radius_m
+	)
+
+
+## Whether `unit` stands on a goal its side owns.
+func _holds_goal(state: GameState, unit: Unit, goals: Array[Vector2]) -> bool:
+	for goal in _goals_at(state, unit.position, goals):
+		if state.objective_owners[state.objectives.points.find(goal)] == unit.owner_id:
+			return true
+	return false
+
+
 ## Nearest of `goals` to `unit` (ties: first in `goals`); `goals` must not be empty.
-func _nearest_goal(unit: Unit, goals: Array[Vector2i]) -> Vector2i:
+func _nearest_goal(state: GameState, unit: Unit, goals: Array[Vector2]) -> Vector2:
 	var best := goals[0]
-	for c in goals:
-		if Hex.distance(unit.coord, c) < Hex.distance(unit.coord, best):
-			best = c
+	for goal in goals:
+		if _tiles(state, unit.position, goal) < _tiles(state, unit.position, best):
+			best = goal
 	return best
 
 
 ## Nearest goal without a unit of the unit's owner on it (ties: first in `goals`); null if none.
-func _nearest_open_goal(state: GameState, unit: Unit, goals: Array[Vector2i]) -> Variant:
+func _nearest_open_goal(state: GameState, unit: Unit, goals: Array[Vector2]) -> Variant:
 	var best: Variant = null
 	var best_dist := _INF
-	for c in goals:
-		var occupant := state.unit_at(c)
-		if occupant != null and occupant.owner_id == unit.owner_id:
-			continue
-		var d := Hex.distance(unit.coord, c)
-		if d < best_dist:
-			best = c
+	for goal in goals:
+		var held := state.units_near(goal, state.objectives.radius_m).any(
+			func(u: Unit) -> bool: return u.owner_id == unit.owner_id
+		)
+		var d := _tiles(state, unit.position, goal)
+		if not held and d < best_dist:
+			best = goal
 			best_dist = d
 	return best
 
 
-## Reachable tile (or the current one) nearest to `goal`; ties keep the current tile, then the
-## iteration order of the reach.
-func _closest_to(state: GameState, unit: Unit, goal: Vector2i) -> Vector2i:
-	var reach := state.grid.reachable(unit.coord, unit.moves_left, state.occupied())
-	var best := unit.coord
-	var best_dist := Hex.distance(best, goal)
-	for c: Vector2i in reach.keys():
-		var d := Hex.distance(c, goal)
-		if d < best_dist:
-			best = c
+## Distance in tiles between the tiles under two points (the unit of the AI's heuristics).
+func _tiles(state: GameState, a: Vector2, b: Vector2) -> int:
+	return Hex.distance(state.map.hex_at(a), state.map.hex_at(b))
+
+
+## Centres of the tiles `unit` can move to within `budget` cost units, by (y, x).
+func _reachable_centres(state: GameState, unit: Unit, budget: int) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for c: Vector2i in HexBridge.reachable(state, unit, budget):
+		result.append(HexBridge.centre(state, c))
+	return result
+
+
+## Where `unit` stands and every tile centre it can move to.
+func _candidates(state: GameState, unit: Unit) -> Array[Vector2]:
+	var result: Array[Vector2] = [unit.position]
+	result.append_array(_reachable_centres(state, unit, unit.move_budget_left))
+	return result
+
+
+## The position nearest to `goal` the unit can move to: `goal` itself, else the best of every
+## _CELL_STRIDE-th reachable navigation cell; its own position when none is nearer (ties: the
+## cheapest cell to reach).
+func _closest_to(state: GameState, unit: Unit, goal: Vector2) -> Vector2:
+	if Movement.route(state, unit, goal, unit.move_budget_left)["problem"] == "":
+		return goal
+	var best := unit.position
+	if unit.move_budget_left <= 0:
+		return best
+	var best_dist := best.distance_to(goal)
+	var area := Movement.reachable(state, unit, unit.move_budget_left)
+	var nav := state.map.nav()
+	var circles := state.obstacle_circles(unit)
+	var width := area.grid_width
+	for i in area.cells:
+		@warning_ignore("integer_division")
+		var row := i / width
+		if row % _CELL_STRIDE != 0 or (i - row * width) % _CELL_STRIDE != 0:
+			continue
+		var p := nav.cell_centre(i)
+		var d := p.distance_to(goal)
+		if d < best_dist - 0.5 and Movement.can_stand(state.map, circles, TacticalSpace.snap(p)):
+			best = TacticalSpace.snap(p)
 			best_dist = d
 	return best
 
@@ -344,10 +417,7 @@ func _closest_to(state: GameState, unit: Unit, goal: Vector2i) -> Vector2i:
 ## when `approach` is false).
 func _firing_destination(state: GameState, unit: Unit, approach: bool = true) -> Variant:
 	var enemies := _enemies(state, unit)
-	var reach := state.grid.reachable(unit.coord, unit.moves_left, state.occupied())
-	var candidates: Array[Vector2i] = [unit.coord]
-	for c: Vector2i in reach.keys():
-		candidates.append(c)
+	var candidates := _candidates(state, unit)
 	var forecasts := {}
 	var best: Variant = null
 	var best_key: Array = []
@@ -359,7 +429,7 @@ func _firing_destination(state: GameState, unit: Unit, approach: bool = true) ->
 			1 if _is_safe(state, c, enemies) else 0,
 			value,
 			_nearest_distance(c, enemies),
-			1 if c == unit.coord else 0,
+			1 if c == unit.position else 0,
 			-c.y,
 			-c.x,
 		]
@@ -370,9 +440,9 @@ func _firing_destination(state: GameState, unit: Unit, approach: bool = true) ->
 		return best
 	if not approach:
 		return null
-	var goal: Variant = _nearest_firing_hex(state, unit, enemies)
+	var goal: Variant = _nearest_firing_place(state, unit, enemies)
 	if goal == null:
-		return unit.coord
+		return unit.position
 	return _closest_to(state, unit, goal)
 
 
@@ -390,20 +460,20 @@ func _enemies(state: GameState, unit: Unit) -> Array[Unit]:
 ## non-zero chance); null when it can hit none. `forecasts` caches the score per enemy, distance
 ## and counter possibility (all the forecast depends on during one decision).
 func _firing_value(
-	state: GameState, unit: Unit, from: Vector2i, enemies: Array[Unit], forecasts: Dictionary
+	state: GameState, unit: Unit, from: Vector2, enemies: Array[Unit], forecasts: Dictionary
 ) -> Variant:
 	var best: Variant = null
 	for enemy in enemies:
-		if _fire_problem(state, unit.definition, from, enemy.coord) != "":
+		if _fire_problem(state, unit.definition, from, enemy.position) != "":
 			continue
-		var d := Hex.distance(from, enemy.coord)
-		if AttackCommand.hit_on_at(state, unit, enemy, d) <= 0:
+		var d := from.distance_to(enemy.position)
+		if AttackCommand.hit_on_at_m(state, unit, enemy, d) <= 0:
 			continue
-		var counter := _fire_problem(state, enemy.definition, enemy.coord, from) == ""
-		var cache_key := Vector3i(enemy.id, d, 1 if counter else 0)
+		var counter := _fire_problem(state, enemy.definition, enemy.position, from) == ""
+		var cache_key := Vector3i(enemy.id, roundi(d * 100.0), 1 if counter else 0)
 		if not forecasts.has(cache_key):
 			forecasts[cache_key] = _snap(
-				target_score(CombatForecast.compute_at(state, unit, enemy, from))
+				target_score(CombatForecast.compute_at_m(state, unit, enemy, d, true))
 			)
 		var score: float = forecasts[cache_key]
 		if best == null or score > best:
@@ -417,17 +487,18 @@ static func _snap(score: float) -> float:
 
 
 ## True when no enemy can fire at `c` from where it stands (range, line of sight).
-func _is_safe(state: GameState, c: Vector2i, enemies: Array[Unit]) -> bool:
+func _is_safe(state: GameState, c: Vector2, enemies: Array[Unit]) -> bool:
 	for enemy in enemies:
-		if _fire_problem(state, enemy.definition, enemy.coord, c) == "":
+		if _fire_problem(state, enemy.definition, enemy.position, c) == "":
 			return false
 	return true
 
 
-func _nearest_distance(c: Vector2i, enemies: Array[Unit]) -> int:
+## Distance in whole tile pitches (rounded metres) from `c` to the nearest of `enemies`.
+static func _nearest_distance(c: Vector2, enemies: Array[Unit]) -> int:
 	var best := _INF
 	for enemy in enemies:
-		best = mini(best, Hex.distance(c, enemy.coord))
+		best = mini(best, roundi(c.distance_to(enemy.position) / TacticalSpace.TILE_PITCH_M))
 	return best
 
 
@@ -439,23 +510,19 @@ static func _key_greater(a: Array, b: Array) -> bool:
 	return false
 
 
-## The nearest passable, free hex (hex distance from `unit`, ties lowest (y, x)) from which the
-## unit could hit an enemy; null when there is none on the map.
-func _nearest_firing_hex(state: GameState, unit: Unit, enemies: Array[Unit]) -> Variant:
-	var occupied := state.occupied()
+## The nearest tile centre where the unit could stand (tiles from `unit`, ties lowest (y, x)) and
+## hit an enemy; null when there is none on the map.
+func _nearest_firing_place(state: GameState, unit: Unit, enemies: Array[Unit]) -> Variant:
+	var circles := state.obstacle_circles(unit)
+	var own := HexBridge.hex_of(state, unit)
 	var keyed: Array = []
-	for c in state.grid.coords():
-		if not occupied.has(c) and state.grid.move_cost(c) != Terrain.IMPASSABLE:
-			keyed.append([Hex.distance(unit.coord, c), c.y, c.x, c])
+	for c in state.map.grid().coords():
+		keyed.append([Hex.distance(own, c), c.y, c.x])
 	keyed.sort()
 	for entry: Array in keyed:
-		var c: Vector2i = entry[3]
-		for enemy in enemies:
-			if (
-				_fire_problem(state, unit.definition, c, enemy.coord) == ""
-				and AttackCommand.hit_on_at(state, unit, enemy, Hex.distance(c, enemy.coord)) > 0
-			):
-				return c
+		var p := HexBridge.centre(state, Vector2i(entry[2], entry[1]))
+		if Movement.can_stand(state.map, circles, p) and _can_fire_from(state, unit, p, enemies):
+			return p
 	return null
 
 
@@ -465,7 +532,7 @@ func _nearest_enemy(state: GameState, unit: Unit) -> Unit:
 	for other: Unit in state.units.values():
 		if other.owner_id == unit.owner_id or not other.is_alive():
 			continue
-		var d := Hex.distance(unit.coord, other.coord)
+		var d := _tiles(state, unit.position, other.position)
 		if d < best_dist:
 			best = other
 			best_dist = d

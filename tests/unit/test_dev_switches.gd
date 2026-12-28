@@ -82,7 +82,7 @@ func _arena_with_unit() -> Array:
 	var state := arena._initial_state()
 	arena._sim = GameSimulation.new(state)
 	var definition := Fixtures.generic_tank()
-	var unit := state.add_unit(0, definition, Vector2i(2, 2))
+	var unit := state.add_unit(0, definition, Fixtures.at(Vector2i(2, 2)))
 	return [arena, unit]
 
 
@@ -94,7 +94,7 @@ func test_editing_hp_moves_and_flags_goes_to_the_state() -> void:
 	arena.set_selected_hp(3)
 	assert_eq(unit.hp, 3)
 	arena.set_selected_moves(0)
-	assert_eq(unit.moves_left, 0)
+	assert_eq(unit.move_budget_left, 0)
 	arena.set_selected_dug(true)
 	arena.set_selected_ambush(true)
 	assert_true(unit.dug)
@@ -112,9 +112,9 @@ func test_edited_values_are_clamped_to_the_unit_range() -> void:
 	arena.set_selected_hp(9999)
 	assert_eq(unit.hp, unit.definition.max_hp)
 	arena.set_selected_moves(9999)
-	assert_eq(unit.moves_left, unit.definition.move_points)
+	assert_eq(unit.move_budget_left, Fixtures.budget(unit.definition.move_points))
 	arena.set_selected_moves(-4)
-	assert_eq(unit.moves_left, 0)
+	assert_eq(unit.move_budget_left, 0)
 	arena.free()
 
 
@@ -168,13 +168,15 @@ func test_ignoring_line_of_sight_is_a_state_switch() -> void:
 	var pair := _arena_with_unit()
 	var arena: ArenaController = pair[0]
 	var state: GameState = arena._sim.state
-	var far := Vector2i(10, 2)
-	state.smoke_hexes.append({"coord": Vector2i(6, 2), "owner": 0})
-	var blocked := not state.has_line_of_sight(Vector2i(2, 2), Vector2i(9, 2))
+	var from := Fixtures.at(Vector2i(2, 2))
+	var to := Fixtures.at(Vector2i(9, 2))
+	var far := Fixtures.at(Vector2i(10, 2))
+	state.smoke.append({"position": Fixtures.at(Vector2i(6, 2)), "radius_m": 125, "owner": 0})
+	var blocked := not state.has_line_of_sight(from, to)
 	arena.set_ignore_line_of_sight(true)
 	assert_true(blocked)
-	assert_true(state.has_line_of_sight(Vector2i(2, 2), Vector2i(9, 2)))
-	assert_true(state.has_line_of_sight(Vector2i(2, 2), far))
+	assert_true(state.has_line_of_sight(from, to))
+	assert_true(state.has_line_of_sight(from, far))
 	arena.set_ignore_line_of_sight(false)
-	assert_false(state.has_line_of_sight(Vector2i(2, 2), Vector2i(9, 2)))
+	assert_false(state.has_line_of_sight(from, to))
 	arena.free()

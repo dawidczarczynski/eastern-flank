@@ -226,7 +226,7 @@ func test_the_memo_keeps_two_generations() -> void:
 
 func test_real_cells_are_the_plans_before() -> void:
 	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(47, 45))
-	var grid := Scenario.from_setup(setup).grid
+	var grid := Scenario.from_setup(setup).map.grid()
 	MapScale.apply_map_id(setup.map_id)
 	var chunks := RoadRibbonChunks.new(grid)
 	var ctx := HashingContext.new()
@@ -242,7 +242,7 @@ func test_real_cells_are_the_plans_before() -> void:
 
 func test_real_cells_with_bridge_sites_are_the_plans_before() -> void:
 	var setup := TerrainViewSetup.build(&"suwalki_theatre", MapTiles.offset_to_axial(47, 45))
-	var grid := Scenario.from_setup(setup).grid
+	var grid := Scenario.from_setup(setup).map.grid()
 	MapScale.apply_map_id(setup.map_id)
 	var lookup := BridgeSiteLookup.of_water(
 		grid, WaterTerrain.for_grid(grid, MapScale.metres_per_unit)

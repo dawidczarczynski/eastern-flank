@@ -125,6 +125,8 @@ const ORDER_REASON_TEXTS := {
 	"order_not_available/scoot": "Only rocket artillery can scoot.",
 	"order_not_available/blind_fire": "This unit cannot fire blind.",
 	"unreachable/move": "No movement left.",
+	"blocked_destination/move": "CANNOT REACH THAT TILE",
+	"blocked_destination/scoot": "CANNOT REACH THAT TILE",
 	"unreachable/scoot": "No free hex in reach.",
 	"no_targets/blind_fire": "No enemy in range.",
 	"no_targets/smoke": "No hex in range.",
@@ -207,8 +209,8 @@ static func class_order(unit: Unit) -> StringName:
 static func reason_code(state: GameState, unit_id: int, action: StringName) -> String:
 	if action == MOVE:
 		var unit := state.get_unit(unit_id)
-		var coord := unit.coord if unit != null else Vector2i.ZERO
-		var reason := MoveUnitCommand.new(unit_id, coord).validate(state)
+		var here := unit.position if unit != null else Vector2.ZERO
+		var reason := MoveUnitCommand.new(unit_id, here).validate(state)
 		if reason == "unreachable" and not targets(state, unit_id, MOVE).is_empty():
 			return ""
 		return reason
@@ -237,20 +239,33 @@ static func targets(state: GameState, unit_id: int, action: StringName) -> Array
 	var unit := state.get_unit(unit_id)
 	if unit == null:
 		return result
-	for coord in _candidates(state, unit, action):
-		var order := command(action, unit_id, coord)
+	var candidates := _candidates(state, unit, action)
+	if action == MOVE or action == OrderRules.SCOOT:
+		# HexBridge.reachable gives only valid targets: the rest of the order is checked once.
+		if candidates.is_empty():
+			return result
+		var first := command(state, action, unit_id, candidates[0])
+		return candidates if first.validate(state) == "" else result
+	for coord in candidates:
+		var order := command(state, action, unit_id, coord)
 		if order != null and order.validate(state) == "":
 			result.append(coord)
 	return result
 
 
-## The command of `action` for the unit (`target` for Move and the targeted orders), or null
-## for orders without rules.
-static func command(action: StringName, unit_id: int, target := Vector2i.ZERO) -> Command:
+## The command of `action` for the unit (`tile`, by its centre or the enemy on it, for Move and the
+## targeted orders), or null for orders without rules.
+static func command(
+	state: GameState, action: StringName, unit_id: int, tile := Vector2i.ZERO
+) -> Command:
+	var target := HexBridge.centre(state, tile)
 	match action:
 		MOVE:
 			return MoveUnitCommand.new(unit_id, target)
 		OrderRules.BLIND_FIRE:
+			var unit := state.get_unit(unit_id)
+			if unit != null:
+				target = HexBridge.aim_point(state, tile, unit.owner_id)
 			return BlindFireCommand.new(unit_id, target)
 		OrderRules.SMOKE:
 			return SmokeCommand.new(unit_id, target)
@@ -282,16 +297,17 @@ static func title(action: StringName) -> String:
 static func _candidates(state: GameState, unit: Unit, action: StringName) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if action == MOVE or action == OrderRules.SCOOT:
-		var budget := unit.moves_left
+		var budget := unit.move_budget_left
 		if action == OrderRules.SCOOT:
-			budget = OrderRules.definition(OrderRules.SCOOT).move_budget
-		result.assign(state.grid.reachable(unit.coord, budget, state.occupied()).keys())
+			budget = ScootCommand.budget()
+		result.assign(HexBridge.reachable(state, unit, budget).keys())
 	elif TARGETED.has(action):
 		var reach := OrderRules.definition(action).range_for(unit.definition.unit_class).y
+		var own := HexBridge.hex_of(state, unit)
 		for dq in range(-reach, reach + 1):
 			for dr in range(maxi(-reach, -dq - reach), mini(reach, -dq + reach) + 1):
-				var coord := unit.coord + Vector2i(dq, dr)
-				if state.grid.has_tile(coord):
+				var coord := own + Vector2i(dq, dr)
+				if state.map.grid().has_tile(coord):
 					result.append(coord)
 	result.sort_custom(
 		func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x)
@@ -355,7 +371,8 @@ static func _effects(unit: Unit, action: StringName) -> Array[Dictionary]:
 		MOVE:
 			result.append(
 				_bullet(
-					"%d of %d movement points left", [unit.moves_left, unit.definition.move_points]
+					"%d of %d movement points left",
+					[HexBridge.shown_moves(unit), unit.definition.move_points]
 				)
 			)
 			result.append(_bullet("Ends Dig in and Ambush"))
@@ -426,7 +443,7 @@ static func _summary(unit: Unit) -> Dictionary:
 			{"label": "STRENGTH", "value": "%d/%d" % [unit.hp, unit.definition.max_hp]},
 			{
 				"label": "MOVEMENT",
-				"value": "%d/%d" % [unit.moves_left, unit.definition.move_points]
+				"value": "%d/%d" % [HexBridge.shown_moves(unit), unit.definition.move_points]
 			},
 		]
 	return detail

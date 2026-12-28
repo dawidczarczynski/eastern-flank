@@ -25,9 +25,9 @@ var rejections: Array[String] = []
 
 
 func before_each() -> void:
-	state = GameState.new(Fixtures.plains_grid(10), 2, 1)
-	tank = state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	enemy = state.add_unit(1, SQUAD, Vector2i(2, 0))
+	state = Fixtures.battle(Fixtures.plains_grid(10), 2, 1)
+	tank = state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	enemy = state.add_unit(1, SQUAD, Fixtures.at(Vector2i(2, 0)))
 	sim = GameSimulation.new(state)
 	sim.event_emitted.connect(func(e: Dictionary) -> void: executed.append(e))
 	screen = {tank.id: Vector2(800, 450), enemy.id: Vector2(900, 450)}
@@ -67,7 +67,7 @@ func _event_types() -> Array[StringName]:
 
 
 func test_rmb_click_on_an_own_unit_opens_the_menu() -> void:
-	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, tank.coord))
+	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(tank.position)))
 	assert_true(menu.is_open())
 	assert_eq(menu.unit_id(), tank.id)
 	assert_true(menu.ring().visible)
@@ -75,25 +75,26 @@ func test_rmb_click_on_an_own_unit_opens_the_menu() -> void:
 
 
 func test_lmb_on_an_own_unit_does_not_open_it() -> void:
-	assert_false(menu.handle_click(MOUSE_BUTTON_LEFT, tank.coord))
+	assert_false(menu.handle_click(MOUSE_BUTTON_LEFT, Fixtures.hex(tank.position)))
 	assert_false(menu.is_open())
 
 
 func test_enemy_units_do_not_open_it() -> void:
-	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, enemy.coord))
+	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(enemy.position)))
 	assert_false(menu.is_open())
 	assert_false(menu.open(enemy.id))
 
 
 func test_not_on_the_ai_turn_or_while_input_is_blocked() -> void:
 	allowed = false
-	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, tank.coord))
+	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(tank.position)))
 	assert_false(menu.is_open())
 
 
 func test_rmb_on_an_enemy_with_the_menu_open_closes_it_and_leaves_the_click() -> void:
 	menu.open(tank.id)
-	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, enemy.coord))  # the target ring takes it
+	# the target ring takes it
+	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(enemy.position)))
 	assert_false(menu.is_open())
 
 
@@ -179,7 +180,7 @@ func test_targeting_highlights_exactly_the_legal_targets() -> void:
 	assert_eq(menu.targeting_order(), OrderRules.BLIND_FIRE)
 	var legal := OrdersMenuModel.targets(state, tank.id, OrderRules.BLIND_FIRE)
 	assert_eq(highlighted, legal)
-	assert_eq(highlighted, [enemy.coord] as Array[Vector2i])
+	assert_eq(highlighted, [Fixtures.hex(enemy.position)] as Array[Vector2i])
 	assert_eq(bar_title, "Blind fire")
 	menu.handle_key(KEY_3)  # Smoke from the menu is not reachable while targeting
 	assert_eq(menu.targeting_order(), OrderRules.BLIND_FIRE)
@@ -189,7 +190,7 @@ func test_cancel_leaves_the_state_unchanged() -> void:
 	var before := state.snapshot()
 	menu.open(tank.id)
 	menu.handle_key(KEY_2)
-	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, enemy.coord))
+	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(enemy.position)))
 	assert_false(menu.is_targeting())
 	assert_true(highlighted.is_empty())
 	menu.open(tank.id)
@@ -207,7 +208,7 @@ func test_lmb_on_a_target_fires_through_the_simulation() -> void:
 	assert_eq(rejections, ["No enemy in that hex."] as Array[String])
 	assert_true(menu.is_targeting())
 	assert_eq(sim.history.size(), 0)
-	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, enemy.coord))
+	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, Fixtures.hex(enemy.position)))
 	assert_false(menu.is_targeting())
 	assert_eq(sim.history.size(), 1)
 	assert_true(sim.history[0] is BlindFireCommand)

@@ -9,12 +9,12 @@ var _state: GameState
 
 
 func before_each() -> void:
-	_state = GameState.new(Fixtures.plains_grid(3), 2, 1)
-	_state.add_unit(0, Fixtures.infantry(), Vector2i(-3, 0))
-	_state.add_unit(0, Fixtures.infantry(), Vector2i(-3, 1))
-	_state.add_unit(0, Fixtures.infantry(), Vector2i(-3, 2))
-	_state.add_unit(1, Fixtures.infantry(), Vector2i(3, 0))
-	_state.add_unit(1, Fixtures.infantry(), Vector2i(3, -1))
+	_state = Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
+	_state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 0)))
+	_state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 1)))
+	_state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(-3, 2)))
+	_state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, 0)))
+	_state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, -1)))
 	_hud = BattleHud.new()
 	_hud.setup(0)
 
@@ -64,7 +64,7 @@ func test_hatch_only_on_the_active_side_and_inactive_is_dimmed() -> void:
 
 
 func test_ready_blocks_and_button_follow_the_active_faction() -> void:
-	_state.units_of(0)[0].moves_left = 0
+	_state.units_of(0)[0].move_budget_left = 0
 	_state.units_of(0)[0].has_attacked = true
 	_hud.refresh(_state)
 	var blocks := _find("ReadyBlocks") as ReadyBlocks

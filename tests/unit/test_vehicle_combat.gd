@@ -26,7 +26,7 @@ func after_each() -> void:
 
 
 func _reset(seed_value: int) -> void:
-	state = GameState.new(Fixtures.plains_grid(7), 2, seed_value)
+	state = Fixtures.battle(Fixtures.plains_grid(7), 2, seed_value)
 	state.vehicle_level = true
 	sim = GameSimulation.new(state)
 	events = []
@@ -35,7 +35,7 @@ func _reset(seed_value: int) -> void:
 
 ## A vehicle-level unit at full element HP.
 func _add(player: int, definition: UnitDefinition, coord: Vector2i) -> Unit:
-	var unit := state.add_unit(player, definition, coord)
+	var unit := state.add_unit(player, definition, Fixtures.at(coord))
 	unit.hp = definition.element_hp
 	return unit
 
@@ -117,7 +117,7 @@ func test_hit_on_scales_with_range_factor_rounded_half_up() -> void:
 	var t := _add(1, T72, Vector2i(2, 0))
 	# margin 3 -> 55 %; distance 2: factor 0.75 -> 41.25 -> 41.
 	assert_eq(AttackCommand.hit_on(state, a, t), 41)
-	t.coord = Vector2i(3, 0)
+	t.position = Fixtures.at(Vector2i(3, 0))
 	# distance 3 (maximum): factor 0.5 -> 27.5 -> 28.
 	assert_eq(AttackCommand.hit_on(state, a, t), 28)
 
@@ -158,8 +158,8 @@ func test_damaged_ifv_keeps_two_shots_and_loses_one_move() -> void:
 	assert_eq(AttackCommand.shots_at(state, ifv, 1), 2)
 	assert_eq(VehicleCombat.move_points(state, ifv), 3)
 	sim.execute(EndTurnCommand.new())
-	assert_eq(ifv.moves_left, 3)
-	assert_eq(full.moves_left, 4, "a full IFV keeps its move")
+	assert_eq(ifv.move_budget_left, Fixtures.budget(3))
+	assert_eq(full.move_budget_left, Fixtures.budget(4), "a full IFV keeps its move")
 	var slow := _ifv()
 	slow.move_points = 1
 	var crawler := _add(1, slow, Vector2i(3, 0))
@@ -209,7 +209,7 @@ func test_unit_attacked_reports_the_damaged_state() -> void:
 	var a := _add(0, ABRAMS, Vector2i(0, 0))
 	var t := _add(1, T72, Vector2i(1, 0))
 	t.hp = 1
-	state.grid.set_terrain(Vector2i(1, 0), Terrain.Type.PLAINS)
+	state.map.grid().set_terrain(Vector2i(1, 0), Terrain.Type.PLAINS)
 	sim.execute(AttackCommand.new(a.id, t.id))
 	var attack := _attacks()[0]
 	assert_eq(attack["target_damaged"], VehicleCombat.is_damaged(t))
@@ -305,9 +305,9 @@ func test_dig_in_tile_blind_fire_and_ambush_shift_the_margin() -> void:
 	t.dug = true
 	assert_eq(AttackCommand.hit_on(state, a, t), 20, "Dig in +2: margin 1")
 	t.dug = false
-	state.grid.set_terrain(Vector2i(1, 0), Terrain.Type.FOREST)
+	state.map.grid().set_terrain(Vector2i(1, 0), Terrain.Type.FOREST)
 	assert_eq(AttackCommand.hit_on(state, a, t), 40, "forest +1: margin 2")
-	state.grid.set_terrain(Vector2i(1, 0), Terrain.Type.PLAINS)
+	state.map.grid().set_terrain(Vector2i(1, 0), Terrain.Type.PLAINS)
 	assert_eq(CombatForecast.blind_hit_on(state, a, t), 40, "Blind fire -1: margin 2")
 	var s := _add(1, SQUAD, Vector2i(0, 1))
 	var f0 := CombatForecast.compute(state, a, s)
@@ -344,9 +344,9 @@ func test_fire_support_fires_two_table_shots_at_attack_4() -> void:
 
 func test_flag_off_keeps_company_rolls() -> void:
 	state.vehicle_level = false
-	var a := state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	var t := state.add_unit(1, T72, Vector2i(1, 0))
-	assert_false(GameState.new(Fixtures.plains_grid(2), 2, 1).vehicle_level, "off by default")
+	var a := state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	var t := state.add_unit(1, T72, Fixtures.at(Vector2i(1, 0)))
+	assert_false(Fixtures.battle(Fixtures.plains_grid(2), 2, 1).vehicle_level, "off by default")
 	assert_eq(AttackCommand.die(state, a), ABRAMS.max_hp)
 	assert_eq(AttackCommand.shots_at(state, a, a.hp), a.hp)
 	assert_eq(AttackCommand.hit_on(state, a, t), 3)

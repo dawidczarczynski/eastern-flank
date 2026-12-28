@@ -4,7 +4,7 @@ extends RefCounted
 ## commands (their `to_dict()` form, in order) + one entry per resolved battle. The state is never
 ## stored: `replay` rebuilds it with Operation.build and the commands. The human's side lives here
 ## (never in the state), so the same operation replays identically for either side.
-## JSON: {"version": 1, "operation": "<id>", "seed": S, "human_side": "<side id>",
+## JSON: {"version": 2, "operation": "<id>", "seed": S, "human_side": "<side id>",
 ##        "commands": [<operational command dicts>],
 ##        "battles": [{"setup": <BattleSetup dict>, "commands": [<tactical command dicts>],
 ##                     "result": <BattleResult dict>, "resolution": "played" | "auto"}, ...]}.
@@ -25,7 +25,9 @@ extends RefCounted
 ## whose result differs from `AutoResolve.resolve(setup)`). An auto entry (TASK-120) stores the
 ## pending setup, `"commands": []` and `"resolution": "auto"`.
 
-const VERSION := 1
+## 2 since TASK-208: battles store positions in centimetres instead of hex tiles (ADR 0029), so
+## campaigns of version 1 are rejected.
+const VERSION := 2
 const PLAYED := &"played"
 const AUTO := &"auto"
 const CONCLUDED := &"concluded"
@@ -154,6 +156,15 @@ static func from_json(text: String) -> CampaignRecord:
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return null
 	return from_dict(json.data)
+
+
+## Whether `text` is a campaign record of an earlier version (its commands cannot be replayed).
+static func is_old_version(text: String) -> bool:
+	var json := JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return false
+	var found: Variant = OperationalCommandCodec.to_int_or_null(json.data.get("version"))
+	return found != null and found >= 1 and found < VERSION
 
 
 ## null when a key is missing, has the wrong type, the version differs or a command / battle

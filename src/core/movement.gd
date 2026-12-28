@@ -1,0 +1,259 @@
+class_name Movement
+extends RefCounted
+## Movement of units on the continuous battle map (TASK-208, ADR 0029 decisions 3, 5 and 6): where a
+## unit may stand, what it can reach and the stepped execution of a move. MoveUnitCommand and
+## ScootCommand share it; the AI and the view query it. Pure and static; no randomness.
+##
+## Standing: a unit's centre must lie on open ground and at least GameState.min_distance from every
+## other living unit (obstacle circles).
+##
+## Passing: the search (NavGrid) closes every cell a circle overlaps, which makes a circle up to one
+## cell diagonal wider. It therefore gets the circles reduced by that diagonal
+## (`search_circles`): every point where a unit may stand can be entered, and a unit standing next
+## to others (at exactly the minimum distance) can always walk away. While passing, a unit may come
+## up to one cell diagonal (~11 m) closer to another one than it may stand.
+##
+## A move walks the smoothed path of NavGrid.find_path in steps of MovementRules.step_m. After each
+## step before the last one it looks for enemies that now see it, or can now fire at it, and did not
+## when the move started or at an earlier step; then it stops there (`move_interrupted`). If the
+## unit may not stand at that point (it passes close to another unit) it halts at the next step
+## where it may; a move that reaches its target that way is complete.
+
+
+## Route of `unit` to `target` within `budget` cost units: {"problem": "" or the rejection code,
+## "path": PackedVector2Array from its position to `target`, "cost": int}. Codes: `unreachable` (its
+## own position, off the map, no movement left, no path within the budget) and
+## `blocked_destination` (impassable ground or too close to another unit), checked first.
+static func route(state: GameState, unit: Unit, target: Vector2, budget: int) -> Dictionary:
+	var to := TacticalSpace.snap(target)
+	var problem := ""
+	if to == unit.position or not state.map.in_bounds(to):
+		problem = "unreachable"
+	else:
+		problem = stand_problem(state, unit, to)
+	if problem == "" and budget <= 0:
+		problem = "unreachable"
+	if problem != "":
+		return {"problem": problem, "path": PackedVector2Array(), "cost": -1}
+	var found := state.map.nav().find_path(unit.position, to, budget, search_circles(state, unit))
+	var path: PackedVector2Array = found["path"]
+	if path.is_empty():
+		return {"problem": "unreachable", "path": path, "cost": -1}
+	return {"problem": "", "path": path, "cost": found["cost"]}
+
+
+## "" when `unit` may stand at `p`, else `blocked_destination`: closed ground (impassable, off the
+## map) or inside another living unit's circle.
+static func stand_problem(state: GameState, unit: Unit, p: Vector2) -> String:
+	return "" if can_stand(state.map, state.obstacle_circles(unit), p) else "blocked_destination"
+
+
+## stand_problem's test with the unit's obstacle circles given (GameState.obstacle_circles), for
+## callers that try many points.
+static func can_stand(map: TacticalMap, circles: PackedVector3Array, p: Vector2) -> bool:
+	for circle in circles:
+		if inside(circle, p):
+			return false
+	var nav := map.nav()
+	return map.passable_at(p) and nav.is_open(nav.cell_of(p))
+
+
+## Whether `p` lies inside the circle (x, y, radius); up to 1 cm of overlap (snapping) is allowed.
+static func inside(circle: Vector3, p: Vector2) -> bool:
+	return (
+		p.distance_to(Vector2(circle.x, circle.y)) < circle.z - 1.0 / TacticalSpace.SNAP_PER_METRE
+	)
+
+
+## The area `unit` can reach within `budget`: exactly the points `route` finds a path to, except
+## that points where it may not stand (stand_problem) are still inside.
+static func reachable(state: GameState, unit: Unit, budget: int) -> NavArea:
+	return state.map.nav().reachable_area(unit.position, budget, search_circles(state, unit))
+
+
+## The obstacle circles of `unit` as the path search gets them: one cell diagonal smaller (class
+## comment); circles that vanish are left out.
+static func search_circles(state: GameState, unit: Unit) -> PackedVector3Array:
+	var slack := state.map.nav().cell_size_m * sqrt(2.0)
+	var result := PackedVector3Array()
+	for circle in state.obstacle_circles(unit):
+		if circle.z > slack:
+			result.append(Vector3(circle.x, circle.y, circle.z - slack))
+	return result
+
+
+## Walks `unit` along `found` (a `route` without problem). Moves and turns the unit; the caller pays
+## `spent`. Returns {"spent": int, "events": [unit_moved, move_interrupted when it was stopped]}.
+static func execute(state: GameState, unit: Unit, found: Dictionary, budget: int) -> Dictionary:
+	var path: PackedVector2Array = found["path"]
+	var cost: int = found["cost"]
+	var from := unit.position
+	var target := TacticalSpace.snap(path[path.size() - 1])
+	var stop := _first_stop(state, unit, path)
+	var walked := PackedVector2Array()
+	for p in path if stop.is_empty() else path_until(path, stop["along"]):
+		walked.append(TacticalSpace.snap(p))
+	var spent := cost if stop.is_empty() else partial_cost(state.map.nav(), path, walked, cost)
+	unit.position = walked[walked.size() - 1]
+	unit.facing = _end_facing(walked, unit.facing)
+	var events: Array[Dictionary] = [
+		{
+			"type": &"unit_moved",
+			"unit_id": unit.id,
+			"from": from,
+			"to": target,
+			"path": walked,
+			"stopped_at": unit.position,
+		},
+	]
+	if not stop.is_empty():
+		(
+			events
+			. append(
+				{
+					"type": &"move_interrupted",
+					"unit_id": unit.id,
+					"at": unit.position,
+					"target": target,
+					"reason": stop["reason"],
+					"enemy_ids": stop["enemy_ids"],
+					"budget_left": budget - spent,
+				}
+			)
+		)
+	return {"spent": spent, "events": events}
+
+
+## Cost units of the part `walked` of a move along `path` that costs `cost` in full: `cost` times
+## the walking cost of the part over that of the whole path (NavGrid.walk_cost), rounded up, at
+## least 1 and at most `cost`.
+static func partial_cost(
+	nav: NavGrid, path: PackedVector2Array, walked: PackedVector2Array, cost: int
+) -> int:
+	var whole := _walk_cost(nav, path)
+	if whole <= 0:
+		return cost
+	var part := mini(_walk_cost(nav, walked), whole)
+	@warning_ignore("integer_division")
+	return clampi((cost * part + whole - 1) / whole, mini(1, cost), cost)
+
+
+## The first `along` metres of the polyline `path`, ending at that point.
+static func path_until(path: PackedVector2Array, along: float) -> PackedVector2Array:
+	var result := PackedVector2Array([path[0]])
+	var left := along
+	for i in range(1, path.size()):
+		var length := path[i - 1].distance_to(path[i])
+		if left <= length:
+			result.append(path[i - 1].move_toward(path[i], left))
+			return result
+		result.append(path[i])
+		left -= length
+	return result
+
+
+## Where the move along `path` stops early: {"along" (metres), "reason", "enemy_ids"}; {} when it
+## runs to its end. The start position's sight and fire are the baseline.
+static func _first_stop(state: GameState, unit: Unit, path: PackedVector2Array) -> Dictionary:
+	var length := 0.0
+	for i in range(1, path.size()):
+		length += path[i - 1].distance_to(path[i])
+	var step := MovementRules.shipped().step_m
+	var steps := ceili(length / step - 1e-6)
+	var watch := _Watch.new(state, unit)
+	var circles := state.obstacle_circles(unit)
+	if steps <= 1 or watch.is_done():
+		return {}
+	for k in range(1, steps):
+		var points := path_until(path, k * step)
+		var p := TacticalSpace.snap(points[points.size() - 1])
+		watch.look(p)
+		if not watch.triggers.is_empty() and can_stand(state.map, circles, p):
+			return {"along": k * step, "reason": watch.reason(), "enemy_ids": watch.trigger_ids()}
+	return {}
+
+
+static func _walk_cost(nav: NavGrid, points: PackedVector2Array) -> int:
+	var total := 0
+	for i in range(1, points.size()):
+		var cost := nav.walk_cost(points[i - 1], points[i])
+		if cost < 0:  # snapping put the segment on a closed cell's edge: count plain metres
+			cost = NavGrid.cost_of(points[i - 1].distance_to(points[i]), 1)
+		total += cost
+	return total
+
+
+## Bearing of the last segment walked; `facing` when there is none.
+static func _end_facing(walked: PackedVector2Array, facing: float) -> float:
+	var last := walked.size() - 1
+	for i in range(last - 1, -1, -1):
+		if walked[i] != walked[last]:
+			return TacticalSpace.facing_of(walked[i], walked[last])
+	return facing
+
+
+## The enemies of a moving unit that can still interrupt it: those that did not see it (or could not
+## fire at it) where it started. `look` records the ones that do at the next step.
+class _Watch:
+	extends RefCounted
+	const SIGHT := &"sight"
+	const FIRE := &"range"
+	## Enemy id -> SIGHT or FIRE (sight wins when both happen at one step).
+	var triggers := {}
+	var _state: GameState
+	## Enemies (ascending id) whose sight / fire is still news.
+	var _unseen: Array[Unit] = []
+	var _harmless: Array[Unit] = []
+
+	func _init(state: GameState, mover: Unit) -> void:
+		_state = state
+		var rules := MovementRules.shipped()
+		for enemy in state.living_units():
+			if enemy.owner_id == mover.owner_id:
+				continue
+			var sees := state.has_line_of_sight(enemy.position, mover.position)
+			if rules.stop_on_sight and not sees:
+				_unseen.append(enemy)
+			if rules.stop_on_fire and not _can_fire(enemy, mover.position, sees):
+				_harmless.append(enemy)
+
+	func is_done() -> bool:
+		return _unseen.is_empty() and _harmless.is_empty()
+
+	func look(p: Vector2) -> void:
+		var sight := {}
+		var unseen: Array[Unit] = []
+		for enemy in _unseen:
+			sight[enemy.id] = _state.has_line_of_sight(enemy.position, p)
+			if sight[enemy.id]:
+				triggers[enemy.id] = SIGHT
+			else:
+				unseen.append(enemy)
+		_unseen = unseen
+		var harmless: Array[Unit] = []
+		for enemy in _harmless:
+			# Range first: a ray is only traced for an enemy that could reach the point.
+			var fires := _can_fire(enemy, p, true)
+			if fires and not enemy.definition.is_indirect():
+				if not sight.has(enemy.id):
+					sight[enemy.id] = _state.has_line_of_sight(enemy.position, p)
+				fires = sight[enemy.id]
+			if not fires:
+				harmless.append(enemy)
+			elif not triggers.has(enemy.id):
+				triggers[enemy.id] = FIRE
+		_harmless = harmless
+
+	func trigger_ids() -> Array[int]:
+		var ids: Array[int] = []
+		ids.assign(triggers.keys())
+		ids.sort()
+		return ids
+
+	## The trigger of the primary (lowest id) enemy.
+	func reason() -> StringName:
+		return triggers[trigger_ids()[0]]
+
+	func _can_fire(enemy: Unit, p: Vector2, sees: bool) -> bool:
+		var distance := enemy.position.distance_to(p)
+		return AttackCommand.fire_problem_m(enemy.definition, distance, sees) == ""

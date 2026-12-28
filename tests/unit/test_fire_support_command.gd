@@ -11,9 +11,9 @@ var rejection := ""
 
 
 func before_each() -> void:
-	var state := GameState.new(Fixtures.plains_grid(5), 2, 7)
-	own = state.add_unit(0, Fixtures.infantry(), Vector2i(0, 0))
-	enemy = state.add_unit(1, Fixtures.infantry(), Vector2i(3, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(5), 2, 7)
+	own = state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 0)))
+	enemy = state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(3, 0)))
 	state.fire_support_left[0] = 2
 	state.fire_support_left[1] = 1
 	sim = GameSimulation.new(state)
@@ -56,7 +56,7 @@ func test_one_per_turn() -> void:
 
 func test_target_behind_cover_is_still_known() -> void:
 	# No fog of war yet (TASK-100): terrain blocking the line of sight does not hide a target.
-	var grid := sim.state.grid
+	var grid := sim.state.map.grid()
 	for q in range(1, 3):
 		grid.set_terrain(Vector2i(q, 0), Terrain.Type.FOREST)
 	assert_true(_fire())

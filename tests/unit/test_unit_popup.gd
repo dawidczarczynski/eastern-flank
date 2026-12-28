@@ -27,9 +27,9 @@ func after_each() -> void:
 
 
 func _model(id: String, owner_id: int = 0, effects: Array[String] = []) -> Dictionary:
-	var state := GameState.new(Fixtures.plains_grid(3), 2, 1)
+	var state := Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
 	var definition := load("res://data/units/%s.tres" % id) as UnitDefinition
-	var unit := state.add_unit(owner_id, definition, Vector2i.ZERO)
+	var unit := state.add_unit(owner_id, definition, Fixtures.at(Vector2i.ZERO))
 	return UnitPopupModel.build(state, unit, 0, effects)
 
 

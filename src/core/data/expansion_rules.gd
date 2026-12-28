@@ -17,6 +17,8 @@ static var _default: ExpansionRules
 ## BattleSetup.unit_cap of scenario battles (default battle, Suwalki) and of contact battles.
 @export var scenario_unit_cap: int = 32
 @export var contact_unit_cap: int = 60
+## Metres between two units deployed around their company's position (TASK-208).
+@export var deploy_spacing_m: int = 100
 ## Losses-back weights: a squad (class infantry), an IFV / APC (class ifv, also the command
 ## vehicle) and every other unit.
 @export var squad_weight: int = 2
@@ -47,6 +49,8 @@ func problem() -> String:
 		return "k_mode must be per_side or per_battle"
 	if scenario_unit_cap < 1 or contact_unit_cap < 1:
 		return "unit caps must be at least 1"
+	if deploy_spacing_m < 1:
+		return "deploy_spacing_m must be at least 1"
 	if squad_weight < 1 or carrier_weight < 1 or other_weight < 1:
 		return "weights must be at least 1"
 	return ""

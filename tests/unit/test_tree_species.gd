@@ -6,7 +6,7 @@ const DESIGN_SHARES := {&"pine": 0.78, &"spruce": 0.22, &"birch": 0.5, &"oak": 0
 
 
 func _plan_trees() -> Array:
-	var grid := Scenario.suwalki_battle(Battle.MAP_SEED).grid
+	var grid := Scenario.suwalki_battle(Battle.MAP_SEED).map.grid()
 	return ScatterPlanner.plan(grid, TerrainSurface.new(grid), MapView.SCATTER_SEED)["trees"]
 
 

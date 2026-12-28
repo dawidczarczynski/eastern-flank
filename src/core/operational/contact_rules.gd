@@ -200,7 +200,6 @@ static func _build_setup(
 			var planned := BattleSetup.Company.new()
 			planned.player = formation.owner_id
 			planned.unit_type = company.unit_type
-			planned.coord = Vector2i.ZERO
 			planned.strength = company.strength
 			planned.ref = company.ref
 			if setup.vehicle_level:

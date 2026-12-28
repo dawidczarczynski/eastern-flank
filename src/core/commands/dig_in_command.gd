@@ -43,13 +43,13 @@ func apply(state: GameState) -> Array[Dictionary]:
 	unit.dug = true
 	unit.has_attacked = true
 	unit.slot_order = OrderRules.DIG_IN
-	unit.moves_left = 0
+	unit.end_movement()
 	var events: Array[Dictionary] = [
 		{
 			"type": &"unit_order_issued",
 			"unit_id": unit_id,
 			"order": OrderRules.DIG_IN,
-			"target": unit.coord,
+			"target": unit.position,
 		},
 	]
 	events.append_array(state.activate(unit))

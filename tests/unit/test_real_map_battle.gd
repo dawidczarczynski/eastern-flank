@@ -2,6 +2,8 @@ extends TestCase
 ## The Suwalki battle (TASK-087): the default forces on the real-terrain map data/maps/suwalki.tres
 ## (`tools/run.sh --scenario=suwalki_battle`).
 
+const Fixtures := preload("res://tests/fixtures.gd")
+
 static var _state: GameState
 
 
@@ -17,8 +19,8 @@ func test_battle_is_on_the_imported_map() -> void:
 	var setup := Scenario.suwalki_battle_setup(12345)
 	assert_eq(setup.map_id, Scenario.SUWALKI_MAP_ID)
 	var map := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
-	assert_eq(_state.grid.coords().size(), map.width * map.height)
-	assert_true(_state.grid.authored_elevation)
+	assert_eq(_state.map.grid().coords().size(), map.width * map.height)
+	assert_true(_state.map.grid().authored_elevation)
 	assert_eq(_state.operation_name, Scenario.SUWALKI_OPERATION_NAME)
 
 
@@ -39,28 +41,45 @@ func test_default_forces_on_distinct_plains_tiles_in_their_halves() -> void:
 	var map := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
 	var seen := {}
 	for unit: Unit in _state.units.values():
-		assert_true(_open_ground(_state.grid.get_terrain(unit.coord)), str(unit.coord))
-		assert_false(seen.has(unit.coord))
-		seen[unit.coord] = true
-		var col := MapTiles.axial_to_offset(unit.coord).x
+		assert_true(
+			_open_ground(_state.map.grid().get_terrain(Fixtures.hex(unit.position))),
+			str(Fixtures.hex(unit.position))
+		)
+		assert_false(seen.has(Fixtures.hex(unit.position)))
+		seen[Fixtures.hex(unit.position)] = true
+		var col := MapTiles.axial_to_offset(Fixtures.hex(unit.position)).x
 		if unit.owner_id == 0:
-			assert_true(col < map.width / 2.0, "player 0 in the west: %s" % unit.coord)
+			assert_true(
+				col < map.width / 2.0, "player 0 in the west: %s" % Fixtures.hex(unit.position)
+			)
 		else:
-			assert_true(col >= map.width / 2.0, "player 1 in the east: %s" % unit.coord)
+			assert_true(
+				col >= map.width / 2.0, "player 1 in the east: %s" % Fixtures.hex(unit.position)
+			)
 
 
 func test_spawn_tiles_keep_their_real_terrain_and_elevation() -> void:
 	var grid := ImportedMap.find(Scenario.SUWALKI_MAP_ID).to_grid()
 	for unit: Unit in _state.units.values():
-		assert_eq(grid.get_terrain(unit.coord), _state.grid.get_terrain(unit.coord), "real terrain")
-		assert_true(_open_ground(grid.get_terrain(unit.coord)), "spawned on plains or fields")
-		assert_eq(_state.grid.elevation(unit.coord), grid.elevation(unit.coord))
+		assert_eq(
+			grid.get_terrain(Fixtures.hex(unit.position)),
+			_state.map.grid().get_terrain(Fixtures.hex(unit.position)),
+			"real terrain"
+		)
+		assert_true(
+			_open_ground(grid.get_terrain(Fixtures.hex(unit.position))),
+			"spawned on plains or fields"
+		)
+		assert_eq(
+			_state.map.grid().elevation(Fixtures.hex(unit.position)),
+			grid.elevation(Fixtures.hex(unit.position))
+		)
 
 
 func test_armies_can_reach_each_other() -> void:
-	var west := _state.units_of(0)[0].coord
-	var east := _state.units_of(1)[0].coord
-	assert_false(_state.grid.path_to(west, east, 1000).is_empty())
+	var west := Fixtures.hex(_state.units_of(0)[0].position)
+	var east := Fixtures.hex(_state.units_of(1)[0].position)
+	assert_false(_state.map.grid().path_to(west, east, 1000).is_empty())
 
 
 func test_same_seed_gives_the_same_battle() -> void:

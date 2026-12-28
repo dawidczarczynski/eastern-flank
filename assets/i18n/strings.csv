@@ -374,6 +374,7 @@ CAMPAIGN_SAVED,Saved,Zapisano
 CAMPAIGN_SAVE_FAILED,The campaign could not be saved,Nie udało się zapisać kampanii
 CAMPAIGN_LOAD_UNREADABLE,The saved campaign cannot be read,Nie można odczytać zapisanej kampanii
 CAMPAIGN_LOAD_CORRUPT,The saved campaign is damaged,Zapis kampanii jest uszkodzony
+CAMPAIGN_LOAD_OLD_VERSION,The campaign was saved by an older version of the game: battles no longer use hex tiles,"Kampanię zapisała starsza wersja gry: bitwy nie używają już heksów"
 CAMPAIGN_LOAD_REPLAY_FAILED,The saved campaign does not fit this version of the game,Zapis kampanii nie pasuje do tej wersji gry
 MENU_CONTINUE,Continue,Kontynuuj
 MENU_CONTINUE_NONE,No saved campaign yet,Brak zapisanej kampanii

@@ -15,9 +15,9 @@ var tank: Unit
 
 
 func before_each() -> void:
-	var state := GameState.new(Fixtures.plains_grid(8), 2, 1)
-	tank = state.add_unit(0, ABRAMS, Vector2i(0, 0))
-	state.add_unit(1, SQUAD, Vector2i(6, 0))
+	var state := Fixtures.battle(Fixtures.plains_grid(8), 2, 1)
+	tank = state.add_unit(0, ABRAMS, Fixtures.at(Vector2i(0, 0)))
+	state.add_unit(1, SQUAD, Fixtures.at(Vector2i(6, 0)))
 	sim = GameSimulation.new(state)
 	battle = BattleController.new()
 	battle.set("_sim", sim)
