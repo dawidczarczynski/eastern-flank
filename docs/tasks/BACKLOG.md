@@ -64,6 +64,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-223f](TASK-223f-river-crossing-rules.md) | Water network (6/7): river crossing rules from the network (free movement, no hexes) | 💡 idea | TASK-223c, TASK-208 (soft: TASK-220) |
 | TASK-007 | Fog of war (tactical) – vision rules to design; written for continuous space (ray LOS of TASK-207, circles instead of hexes) | 💡 idea | soft: TASK-207, TASK-208, TASK-100 (same visibility model) |
 | TASK-090 | Suppression / morale checks from fire (pinned companies act worse next turn); auto-resolve follows if it changes the battle outcome model | 💡 idea | TASK-089a (soft: TASK-120) |
+| [TASK-348](TASK-348-simultaneous-battle-turns.md) | Battle turns: orders first, then everything moves at once and freezes in a still frame (cinematic, WeGo) | 💡 idea | TASK-213 (soft: TASK-007, TASK-090) |
 | [TASK-183](TASK-183-glb-batch.md) | GLB batch mode and pilot (squad, tank, launcher) | ⏸️ on hold (not urgent: the human works on the battle surroundings, not units; pilot waits for GLBs) | TASK-182 |
 | [TASK-256a](TASK-256a-calibrated-blueprints.md) | Unit model pipeline: calibrated blueprints per view (side / front / rear / top) in the unit catalog | 💡 idea | – (soft: TASK-037, TASK-179) |
 | [TASK-256b](TASK-256b-massing-data.md) | Unit model pipeline: massing as data (outline bodies, round primitives, pivots, exact angles), T-72B3 pilot builds from it | 💡 idea | TASK-256a (soft: TASK-062) |
@@ -129,7 +130,7 @@ Recommended order of the open `continuous-space` tasks (2026-11-22; tasks on the
 
 Notes for the continuous-space cutover (2026-12-04): tactical rule tasks are either finished **before** 208 (then 208 converts them – 081c's Ambush and Scoot are on 208's command list) or written **after** it in metres (TASK-007 fog, TASK-133 road-class movement, TASK-223f river crossings, TASK-171 connectivity, TASK-090 suppression). TASK-203 (grid off by default) was merged into 211 / 213, which remove the battle grid altogether.
 
-Tag `tactical-rules` – rules of the tactical battle and the orders HUD that offers them: TASK-007, TASK-081, TASK-081c, TASK-082, TASK-090, TASK-133, TASK-171, TASK-223f
+Tag `tactical-rules` – rules of the tactical battle and the orders HUD that offers them: TASK-007, TASK-081, TASK-081c, TASK-082, TASK-090, TASK-133, TASK-171, TASK-223f, TASK-348
 
 Recommended order of the open `tactical-rules` tasks (2026-12-04; same line = parallel, a later line needs the earlier ones):
 1. finish the orders on hexes before the cutover: 081c (Ambush, Scoot, AI) → 082 (radial menu);
