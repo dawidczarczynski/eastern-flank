@@ -1,0 +1,34 @@
+# HUD v4 – accepted 2026-12-28 (ADR 0057)
+
+The look of the whole game: battle and operational map, blue and see-through, without panels. Open [hud_and_map.html](hud_and_map.html) in a browser; it is clickable. Implementation: TASK-346a to 346h; only the splash screen is in the game. Until a screen is rebuilt, its code follows `hud_v3/` or `operational_map/`.
+
+| File | Contents |
+|---|---|
+| `hud_and_map.html` | Battle (orders, fire, enemy turn) and operational map (forces, strikes, politics, battle begins) |
+| `common.css`, `common.js` | Shared tokens, drawings, symbols and map code |
+| `screens.html` | Main menu (Continue, Campaign, Skirmish, Units, Settings), loading, deployment, pause, battle result, journal, goals, end of the campaign |
+| `brigade-builder.html` | Brigade builder: units on the left, slots in the middle, drawing and values on the right; drag and drop |
+| `splash.html` | Source of the splash screen `assets/branding/splash.png` |
+| `assets/` | B612 (OFL), unit drawings (`s_*` side view, `p_*` three-quarter), battle frame, operational map, minimap |
+
+The numbers in the mock-up (losses, prices, names, positions) are sample data, not balance.
+
+## Key values
+
+- **Logo**: `assets/branding/logo_hud.png` (stripes in the blue and red of the two sides) on dark backgrounds: menu 195 px wide, loading 300 px, brigade builder 120 px beside Back. Not shown in battle or on the operational map.
+- **Splash screen**: logo 900 px wide on the dimmed theatre map, edges fading to `#061320` = `boot_splash/bg_color`; no text, no progress.
+- **Brigade builder**: unit list 270 px on the left; slots 96 x 72 px, 6 per row; fitting slots lit and the others dimmed while dragging; points line on top shows the cost before the drop.
+- **Deployment**: unit chosen in the ribbon, placed with a click, reason at the cursor when the place is not allowed; "Place for me" does the rest.
+- **Battle result**: both sides' drawings with the lost units dimmed, losses per turn below.
+- **Colours**: ice `#deF1ff` (text, selected), NATO `#8fc8ff`, `#6fb6ff` (bars), soft `#b4d0ea` (labels), line `rgba(160,210,255,.34)`, Russia `#ff8070`, warning and time `#ffc65c` (text on the map `#ffe0a3`), ink `#06213a`.
+- **Sides**: NATO is always blue and Russia always red, also when the player leads Russia; own is a rectangle, enemy a diamond. Drawings take the colour of their side. The battle and the operational map are drawn from the NATO side only.
+- **Font**: B612 regular and bold. Text 11 to 14 px, headings 18 to 26 px. Text on the map has a dark outline (`rgba(4,24,44,.75)`, 2.5 px).
+- **Controls**: 20 to 28 px high, radius 2 px. One main button per screen: ice fill, ink text. Other buttons: 1 px line, filled `rgba(111,182,255,.3)` when chosen.
+- **HUD size**: 100, 125, 150 %.
+- **Time line** (top centre, 760 x 64 px): turn or day, coming events in amber; in battle the goals as dots, on the operational map the weather and the level of the war.
+- **Ribbon** (bottom, 88 px): gradient `rgba(14,58,106,.42)` to `rgba(8,36,70,.72)`, blur 9 px (to be measured on the RX 580). Unit drawings stand on a 1 px line at 58 px, name and strength dots under it. The selected one grows and shows weapons, move and range. End turn is always at the right end. On the operational map the tabs Forces, Strikes, Politics change its contents.
+- **Unit symbols**: own rectangle 24 x 16, enemy diamond 28 x 28, on a thin stem, strength as dots; the selected one is ice with ink lines. A small arrow on the ground shows where the unit faces.
+- **Battle, move**: smooth reach area (fill `rgba(70,158,255,.17)`, ice outline), track to any point, parts the enemy sees in red, cost in metres, ground and "seen by" at the cursor, a reason when the point can not be reached. Orders stand in an arc beside the unit, keys 1 to 5.
+- **Battle, fire**: light area = what the unit sees, rings every 1 km, hit chance as a ring around the target with the forecast beside it, the point where a forest blocks the line.
+- **Enemy turn**: red tone at the edges, what happened is written on the map and in two lines at the bottom left.
+- **Minimap**: 272 x 184 px, bottom right above the ribbon, north up, framed on the units and goals. `M` or its corner button shows the whole battle map, 528 px wide, with the names of the goals. Land `#4d7089`, forest `#28495c`, water `#0a2038`, buildings `#8aa3b5`, roads `#e4f1fb`. Own units rectangle 13 x 10, enemy diamond 15 px, dark outline, white ring around the selected one. A click on a unit selects it; a click on the ground moves the camera there (not shown in the mock-up).

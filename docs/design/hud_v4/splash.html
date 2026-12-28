@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Splash screen, HUD v4</title><link rel="stylesheet" href="common.css"><style>
+/* Source of assets/branding/splash.png: open at 1920x1080 and take a screenshot. Every edge fades to #061320 = boot_splash/bg_color. */
+#f{position:absolute;width:1920px;height:1080px;left:50%;top:50%;overflow:hidden;background:#061320}#f>*{position:absolute}
+.m{inset:0;background:url(assets/map.jpg) 50% 46%/2500px;opacity:.85;-webkit-mask:radial-gradient(ellipse 50% 50% at 50% 50%,#000 20%,transparent 98%)}
+.d{inset:0;background:radial-gradient(ellipse 640px 260px at 50% 540px,rgba(6,19,32,.82) 30%,rgba(6,19,32,0))}
+.l{left:50%;top:407px;width:900px;transform:translateX(-50%)}
+</style></head><body><div id="f"><div class="m"></div><div class="d"></div><img class="l" src="../../../assets/branding/logo_hud.png" alt="Eastern Flank"></div><script>
+const f=document.querySelector("#f");onresize=()=>f.style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1920,innerHeight/1080)})`;onresize()</script></body></html>

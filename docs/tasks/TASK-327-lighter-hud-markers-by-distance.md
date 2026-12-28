@@ -16,6 +16,8 @@ The HUD covers less of the picture and units stay findable at every zoom.
 
 Split from the model scene (human, 2026-12-25). Heavy panels and a large minimap today. Start with `/design-ui` on screenshots of the finished scene; only the picked variant is built.
 
+2026-12-28: the lighter panels and the minimap are now covered by HUD v4 (TASK-346d, ADR 0057). What stays here: unit markers that change with distance.
+
 ## Acceptance criteria (testable)
 
 To be written after the human picks a `/design-ui` variant.
