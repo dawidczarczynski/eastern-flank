@@ -1,6 +1,6 @@
 # TASK-322: Battle graphics: ground without repeating stripes and blotches (variant B)
 
-- **Status**: idea
+- **Status**: merged – withdrawn 2026-12-28: ULTRA's look becomes HIGH as a whole (ADR 0056, TASK-344)
 - **Layers**: presentation (terrain and parcel shaders)
 - **Depends on**: TASK-317a
 - **Sections**: ARCHITECTURE "Terrain rendering"
@@ -44,4 +44,4 @@ none
 
 ## Implementation notes
 
-_Idea only._
+Withdrawn 2026-12-28 before any work, see ADR 0056.

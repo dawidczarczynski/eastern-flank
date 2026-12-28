@@ -28,8 +28,7 @@ ADR 0056. ULTRA is `features(HIGH)` merged with `_ultra_features()`; shaders hav
 2. How does LOW keep working when the old HIGH code goes?
 3. How does the frame history keep old and new HIGH rows apart?
 4. How does the suite report a view between 16.6 and 22.2 ms: a warning and exit 0?
-5. Which open tasks written for "carry to HIGH" (TASK-321, 322, 323, 325) are then done, and what is left of them?
-6. One task, or split into the switch-over and the clean-up of old code?
+5. One task, or split into the switch-over and the clean-up of old code?
 
 ## Acceptance criteria (testable)
 

@@ -1,6 +1,6 @@
 # TASK-323: Battle graphics: soft shadows, low-contrast grade, sky and haze that follows the camera height
 
-- **Status**: idea
+- **Status**: merged – withdrawn 2026-12-28: ULTRA's look becomes HIGH as a whole (ADR 0056, TASK-344)
 - **Layers**: presentation (`LookPreset`, `ColorGrade`, sky, environment)
 - **Depends on**: TASK-317a (soft: TASK-321)
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Graphics quality"
@@ -45,4 +45,4 @@ none
 
 ## Implementation notes
 
-_Idea only._
+Withdrawn 2026-12-28 before any work, see ADR 0056.

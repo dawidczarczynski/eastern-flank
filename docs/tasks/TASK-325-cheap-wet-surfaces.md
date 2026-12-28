@@ -1,6 +1,6 @@
 # TASK-325: Battle graphics: wet ground, roads and roofs at a lower cost
 
-- **Status**: idea
+- **Status**: merged – withdrawn 2026-12-28: ULTRA's look becomes HIGH as a whole (ADR 0056, TASK-344); the cost of wet surfaces goes to TASK-337
 - **Layers**: presentation (terrain, road and building shaders)
 - **Depends on**: TASK-324
 - **Sections**: ARCHITECTURE "Terrain rendering", "Graphics quality"
@@ -45,4 +45,4 @@ none
 
 ## Implementation notes
 
-_Idea only._
+Withdrawn 2026-12-28 before any work, see ADR 0056.

@@ -2,7 +2,7 @@
 
 - **Status**: idea
 - **Layers**: data (scenario), presentation (`LookPreset`), operation-to-battle hand-over
-- **Depends on**: TASK-321, TASK-323
+- **Depends on**: TASK-344
 - **Sections**: GDD "Visual direction", open question "Battle mood per scenario"
 - **Model**: opus
 - **Topic**: Visual realism
@@ -18,7 +18,7 @@ Battles differ in mood: storm at sunset, soft haze, clear day, morning after rai
 - Mood values: looks `storm`, `haze`, `clear`, `rain`, `dusk`. Only light, sky and haze change; the ground colours stay the same.
 - Only one mood runs at a time, so it should add no cost of its own. Purely visual, no rule effect.
 
-- The model scene carries the five moods on ULTRA first (TASK-317b and 317g); this task then only carries them to HIGH and picks the mood per battle.
+- The model scene carries the five moods on ULTRA first (TASK-317b and 317g); since ADR 0056 that look becomes HIGH (TASK-344), so this task only picks the mood per battle.
 
 ## Decisions so far (human, 2026-12-25)
 
@@ -43,7 +43,7 @@ A short note that battles differ in time of day and weather, without effect on t
 
 ## Out of scope
 
-- Weather rules (visibility, movement), real night, changes of weather during a battle, wet surfaces (TASK-325).
+- Weather rules (visibility, movement), real night, changes of weather during a battle, the look and cost of wet surfaces (TASK-337).
 
 ## Implementation notes
 

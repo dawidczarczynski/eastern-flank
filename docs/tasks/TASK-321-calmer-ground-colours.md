@@ -1,6 +1,6 @@
 # TASK-321: Battle graphics: calmer, darker ground and vegetation colours
 
-- **Status**: idea
+- **Status**: merged – withdrawn 2026-12-28: ULTRA's look becomes HIGH as a whole (ADR 0056, TASK-344)
 - **Layers**: presentation (crop, meadow, satellite and leaf colours)
 - **Depends on**: TASK-317a
 - **Sections**: GDD "Visual direction"; ARCHITECTURE "Terrain rendering"
@@ -45,4 +45,4 @@ none
 
 ## Implementation notes
 
-_Idea only._
+Withdrawn 2026-12-28 before any work, see ADR 0056.
