@@ -1,6 +1,6 @@
 # TASK-319: Far facades: cost at `town` within 0.3 ms
 
-- **Status**: idea
+- **Status**: merged – withdrawn 2026-12-28: about the facades of the old HIGH, which go with TASK-344 (ADR 0056); its lead moved to TASK-343
 - **Layers**: presentation (`building_body.gdshaderinc`, `BuildingMeshes`)
 - **Depends on**: – (soft: TASK-316, TASK-317b)
 - **Sections**: Implementation notes of TASK-316 ("Frame suite")
@@ -38,4 +38,4 @@ None.
 
 ## Implementation notes
 
-_Idea only._
+Withdrawn 2026-12-28 before any work, see ADR 0056.

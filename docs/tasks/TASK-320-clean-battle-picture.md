@@ -1,7 +1,7 @@
-# TASK-320: Clean battle picture – grid hidden by default, no screen lines over the world, calmer wall and roof colours
+# TASK-320: Clean battle picture – grid hidden by default, no screen lines over the world
 
 - **Status**: idea
-- **Layers**: presentation (hex grid, `ScreenDecor`, `data/visuals/building_palette.tres`, building style data)
+- **Layers**: presentation (hex grid, `ScreenDecor`)
 - **Depends on**: – (soft: TASK-317a)
 - **Sections**: GDD "Visual direction"; docs/MANUAL.md "Hex grid"
 - **Model**: sonnet
@@ -22,14 +22,13 @@ The battle looks like a landscape instead of a board: quick wins that should cos
 
 - The grid is hidden by default and appears, faintly, only while an order is being given; G still works.
 - Scanlines and corner darkening stay on the HUD panels only (deviation from the HUD mock-up).
-- Wall and roof colours get calmer (less orange). Ground and field colours come from the look picked after TASK-317a.
+- Calmer wall and roof colours: done on ULTRA in TASK-317d, which becomes HIGH (ADR 0056); taken out of this task 2026-12-28.
 
 ## Open questions (for /refine-task)
 
 1. When exactly does the grid show: a unit is selected, a move is being chosen, or only the hexes in reach? How far from the unit?
 2. Does G switch between "automatic" and "always on", or between "automatic" and "never"?
 3. The coloured hex outlines of units and objectives: thinner, or ground markers instead?
-4. Wall and roof colours: before TASK-317a's result, or together with the picked look, to avoid tuning twice?
 
 ## Acceptance criteria (testable)
 

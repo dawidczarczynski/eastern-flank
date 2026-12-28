@@ -1,6 +1,6 @@
 # TASK-316: Windows and doors visible from farther away
 
-- **Status**: to playtest
+- **Status**: done (closed 2026-12-28 without a playtest: this look goes with the old HIGH, ADR 0056)
 - **Layers**: presentation (building shaders, `BuildingMeshes`, `BuildingField`, `BuildingStyle`)
 - **Depends on**: TASK-196b (soft: TASK-274f)
 - **Sections**: ARCHITECTURE "Terrain rendering"; Implementation notes of TASK-196b ("Detail distance")

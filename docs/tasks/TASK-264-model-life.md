@@ -14,7 +14,9 @@ Vehicles feel alive in motion: tracks and suspension follow the terrain, dust be
 
 ## Context
 
-Mechanisms exist (ADR 0014: wheels, turret traverse, gun recoil); TASK-137 sized dust / smoke effects to real scale. No geometry change – a separate follow-up of the epic.
+Mechanisms exist (ADR 0014: wheels, turret traverse, gun recoil); TASK-137 sized dust / smoke effects to real scale.
+
+**Reduced 2026-12-28:** TASK-317f did part of this on ULTRA, which becomes HIGH (ADR 0056): hulls stand on the drawn ground by their own wheelbase, mud on the lower hull, tracks and flattened grass; the dust rises but is the old effect and large beside the vehicle. Left here: suspension that moves wheel by wheel, exhaust, antenna sway, and the look of the dust. No geometry change – a separate follow-up of the epic.
 
 Epic (human, 2026-12-11): "most realistic, visually attractive unit models while staying procedural – no hand 3D modelling". Flow: the human shapes the massing over calibrated blueprints, then an agent adds details only. Siblings: TASK-256a blueprints → 256b massing data → 256c auto massing → 256d massing editor → 256e detail agent stage; then 257 migration, 258 bake, 259 wear, 260 parts library, 261 variation / damage, 262 game-distance evaluation, 263 PBR calibration, 264 model life. Existing pipeline: MeshKit (ADR 0012), ModelMerge (ADR 0037), MeshLods (ADR 0023), unit budgets (ADR 0010, 0040), unit catalog (TASK-037), GLB reference + measurements + silhouette IoU (TASK-179 … 182).
 

@@ -24,17 +24,17 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-314](TASK-314-steady-road-width.md) | Real-scale look: Towns: steady street width (no jumps between OSM ways, smooth tapers for turn lanes) and asphalt cycle paths with a painted bicycle symbol | 🟣 to playtest | – (soft: TASK-274b, TASK-274c) |
 | [TASK-274d](TASK-274d-town-furniture-fences-infrastructure.md) | Real-scale look: Towns (5/6): street furniture by rules – lamps, benches, bins, bus shelters, carpet-beating frames, bin shelters | 🟣 to playtest | TASK-274b (soft: TASK-274c, TASK-273) |
 | [TASK-274f](TASK-274f-town-fences-infrastructure.md) | Real-scale look: Towns (6/6): fences and walls, heating pipes, transformer towers, power poles and lines (village fences behind an image checkpoint) | 🟣 to playtest | TASK-274b (soft: TASK-274c, TASK-274d, TASK-273) |
-| [TASK-316](TASK-316-facades-visible-farther.md) | Real-scale look: Windows and doors of buildings visible from farther away (full to ~400 m, simplified to ~1 km) | 🟣 to playtest | TASK-196b (soft: TASK-274f) |
 | [TASK-342](TASK-342-cheaper-ultra-forest-inside.md) | Cheaper ULTRA forest seen from inside (`in_forest` 22 ms) | 💡 idea | – (soft: TASK-317g, TASK-328) |
 | [TASK-334](TASK-334-cheaper-lake-river-shader.md) | Cheaper lake and river shader | 💡 idea | – (soft: TASK-317g) |
 | [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees; HIGH `stress` to 15.8 ms or less | 💡 idea | – (soft: TASK-317g) |
 | [TASK-343](TASK-343-performance-quality-level.md) | PERFORMANCE quality level: the full look with less in it, 60 FPS on the RX 580 | 💡 idea | – (soft: TASK-342, TASK-334, TASK-328) |
 | [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; the old HIGH is removed | 💡 idea | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
+| [TASK-322](TASK-322-ground-without-repeats.md) | Battle graphics: ground without repeating stripes and blotches (variant B) | 💡 idea | TASK-317a |
 | [TASK-336](TASK-336-cheaper-ultra-far-forest.md) | Cheaper ULTRA far forest in `overview` | 💡 idea | – (soft: TASK-317g) |
 | [TASK-326](TASK-326-war-effects-damaged-buildings-look.md) | War effects and damaged buildings (look) | 💡 idea | – (soft: TASK-237, TASK-317g) |
 | [TASK-327](TASK-327-lighter-hud-markers-by-distance.md) | Battle HUD: lighter panels, markers that change with distance | 💡 idea | TASK-317g (soft: TASK-320) |
 | [TASK-329](TASK-329-video-memory-between-battles.md) | Video memory does not grow from battle to battle | 💡 idea | – |
-| [TASK-320](TASK-320-clean-battle-picture.md) | Clean battle picture: hex grid hidden by default, no scanlines over the world, calmer wall and roof colours | 💡 idea | – (soft: TASK-317a) |
+| [TASK-320](TASK-320-clean-battle-picture.md) | Clean battle picture: hex grid hidden by default, no scanlines over the world | 💡 idea | – (soft: TASK-317a) |
 | [TASK-324](TASK-324-mood-per-battle.md) | Battle graphics: every battle gets its time of day and weather | 💡 idea | TASK-344 |
 | [TASK-337](TASK-337-ultra-wet-tracks-sun-glint.md) | ULTRA wet surfaces, second pass: wet vehicle tracks and sun glint on roads, lower cost | 💡 idea | – (soft: TASK-317g) |
 | [TASK-338](TASK-338-ultra-yards-kerbs-paths-cars.md) | ULTRA yards: kerbs, natural path ends, more yard cars | 💡 idea | – (soft: TASK-317g) |
@@ -44,11 +44,9 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-313](TASK-313-town-green-load-time.md) | Town green: cut its load time to 0.5 s (now +1.4 s on `contact_battle`, +0.7 s on `suwalki_battle`); GPU buffers freed on leaving a battle | 💡 idea | – (soft: TASK-274f) |
 | [TASK-315](TASK-315-town-furniture-plan-time.md) | Town furniture: chunk plan within 20 ms (now 35 ms warm, 125 ms cold) | 💡 idea | – (soft: TASK-274f, TASK-313) |
 | [TASK-318](TASK-318-town-fences-frame-and-plan-time.md) | Town fences: worst frame at `town` (13-15 ms, was 12.3) and chunk plan time (cold worst 506 ms, limit 20) | 💡 idea | – (soft: TASK-274f, TASK-313, TASK-315) |
-| [TASK-319](TASK-319-facade-frame-cost-town.md) | Far facades: cost at `town` within 0.3 ms (now +0.5) | 💡 idea | – (soft: TASK-316, TASK-317b) |
 | [TASK-312](TASK-312-town-scrub-fences-rules.md) | Should town scrub, fences and walls affect cover, movement and line of sight? | 💡 idea | – (soft: TASK-274c, TASK-274f) |
 | [TASK-273](TASK-273-building-features-from-photos.md) | Real-scale look: Building features from reference photos – categories, `shop` / `amenity` import, commercial ground floors and signs | 💡 idea | – (soft: TASK-197, TASK-196b) |
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |
-| [TASK-198](TASK-198-settlements-surroundings.md) | Real-scale look: Villages and towns as places: rule-derived plots with fences / hedges and gates, yard and garden ground, garden and village-green trees, town avenues (`true` preset only) – **withdrawn 2026-12-16, superseded by TASK-274a–d** | 💡 idea | TASK-195a, TASK-195b, TASK-108g, TASK-199b, TASK-215b, TASK-236, TASK-218a |
 | [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 💡 idea | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 💡 idea | – |
 | [TASK-208](TASK-208-core-cutover-positions-and-stepped-moves.md) | Continuous tactical space (4/9): core cutover – `Unit.position`, `GameState.map`, move / attack / smoke / objectives on positions, stepped moves with interruption, replay version | 🟢 ready | TASK-205, TASK-206, TASK-207 |
@@ -64,7 +62,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔴 blocked | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
 | [TASK-292](TASK-292-tactical-ai-platoon-then-unit.md) | Vehicle-level units: tactical AI per platoon, then per unit (≤ 2 s per turn) | 🔴 blocked | TASK-209, TASK-281, TASK-282 |
 | [TASK-293](TASK-293-wrecks-and-squad-casualties.md) | Vehicle-level units: wreck per vehicle, squad losses (soldiers vanish, nothing left behind), damaged look | 🟣 to playtest | TASK-281, TASK-282 (soft: TASK-065) |
-| [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (≤ 16.7 ms) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 |
+| [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (limits of ADR 0056) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 (soft: TASK-344, TASK-328) |
 | [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-292 |
 | [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297, TASK-287 |
 | [TASK-297](TASK-297-area-fire-support.md) | Vehicle-level units: area fire support – salvo on every unit within 100 m (tube) / 150 m (MLRS) of the aimed enemy, own units too | 🔴 blocked | TASK-282, TASK-208 |

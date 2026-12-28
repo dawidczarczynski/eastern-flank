@@ -18,6 +18,8 @@ The human's review of TASK-226b (2026-12-24): "może dodać jakieś rozmycie za 
 
 What exists: TASK-226b continues rivers and lakes over the ring (14 units past the playable rect). TASK-227 keeps the camera over land and fades the outward views at zoom 24 / 46 into the haze. Visible cut-offs probably remain at the ring's outer end (water surfaces, banks or the ring mesh ending) in some views.
 
+**Checked on ULTRA 2026-12-28** (`suwalki_battle`, storm; ULTRA becomes HIGH, ADR 0056): `FarLand` (TASK-317b) gives land to the horizon and haze, so the world no longer ends in a blue band. Two cut-offs are left from high up: the field pattern stops along a straight line and plain green begins (`at:1;16;90;24`, `at:49;16;270;24`), and a lake ends in a straight, angled edge (`at:49;16;270;24`, top centre). In rain the far land is 1.19 times brighter at the seam (TASK-317g). Not checked: the other edges, the corners, HIGH.
+
 ## Decisions so far (2026-12-24)
 
 - From the human's review: past the map edge, the far distance should be blurred / faded so no cut-off shows.
