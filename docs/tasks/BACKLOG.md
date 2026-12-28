@@ -46,6 +46,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🟢 ready | – |
 | [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🟢 ready | – |
 | [TASK-346c](TASK-346c-hud-v4-menus.md) | HUD v4 (3/8): main menu, units, settings and loading screen | 🔴 blocked | TASK-346a, TASK-346b |
+| [TASK-346i](TASK-346i-moving-map-main-menu.md) | HUD v4: the moving map behind the main menu | 🔴 blocked | TASK-346c |
 | [TASK-346d](TASK-346d-hud-v4-battle-frame.md) | HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn | 🔴 blocked | TASK-346a, TASK-346b, TASK-210 |
 | [TASK-346e](TASK-346e-hud-v4-battle-orders.md) | HUD v4 (5/8): move and fire orders drawn on the map | 🔴 blocked | TASK-346d, TASK-211 |
 | [TASK-346f](TASK-346f-hud-v4-battle-start-end.md) | HUD v4 (6/8): deployment, pause and battle result | 🔴 blocked | TASK-346d, TASK-291 |
@@ -222,7 +223,7 @@ Visual realism (TASK-049 … TASK-066, requested 2026-10-20; the target look sin
 - Roads, rivers and fields stay in TASK-035 (now TASK-108); 055 reserves two splat channels for them.
 - 074 (rocket salvo sequence) → 075 (salvo effects): 074 is the timing, paths, HP steps and pacing with simple flashes and is shippable alone; 075 fills its `SalvoEffects` hooks with 064's `ParticleFx` pool. Neither waits for the launcher reworks: they work with today's `Mouth*` markers. 044 / 045 edit the same `_play_volley` – whichever of them lands after 074 rebases onto `SalvoTiming.salvo_duration` instead of `RocketVolley.total_duration()`.
 
-HUD v4 (TASK-346a … TASK-346h, accepted 2026-12-28, ADR 0057, `docs/design/hud_v4/`): one blue see-through look for the whole game. Order: 346a (foundation) ‖ 346b (drawings) → 346c (menus) → 346g (operational map). The battle, 346d → 346e → 346f, waits for the continuous space (210, 211, 291). 346h comes last and removes the old look. A screen changes whole, never half. Brigade builder: 345a → 345b, and 345c after 346a and 346b.
+HUD v4 (TASK-346a … TASK-346i, accepted 2026-12-28, ADR 0057, `docs/design/hud_v4/`): one blue see-through look for the whole game. Order: 346a (foundation) ‖ 346b (drawings) → 346c (menus) → 346i (moving map in the main menu) ‖ 346g (operational map). The battle, 346d → 346e → 346f, waits for the continuous space (210, 211, 291). 346h comes last and removes the old look. A screen changes whole, never half. Brigade builder: 345a → 345b, and 345c after 346a and 346b.
 
 HUD v3 (TASK-076 … TASK-082, handoff from Claude Design in `docs/design/hud_v3/`: `README.md` spec, `hud-elementy.html` pixel reference, `icons.svg`): restyles the whole HUD to the military C2 look. 076 (fonts, tokens, primitives) first; 077 / 078 / 079 / 080 are independent of each other afterwards. The radial orders menu (082) needs orders that are not rules yet – 081 (game-designer decisions) comes first, so 076–080 ship without it. The design's samples that the game cannot back yet are left out: rank pips, city names, order effect tags, `1–6` key hints.
 

@@ -13,7 +13,7 @@ The first thing the player sees has the new look, from the splash screen to the 
 
 ## Context
 
-The splash screen (`assets/branding/splash.png`) and `logo_hud.png` are already in the game's new colours (2026-12-28). The menu entry Skirmish and its page come with TASK-345d; until then the menu keeps the scenario list under its present name.
+The splash screen (`assets/branding/splash.png`) and `logo_hud.png` are already in the game's new colours (2026-12-28). The menu entry Skirmish and its page come with TASK-345d; until then the menu keeps the scenario list under its present name. The map behind the menu stands still here; it starts moving with TASK-346i.
 
 ## Acceptance criteria (testable)
 

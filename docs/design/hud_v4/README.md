@@ -6,6 +6,7 @@ The look of the whole game: battle and operational map, blue and see-through, wi
 |---|---|
 | `hud_and_map.html` | Battle (orders, fire, enemy turn) and operational map (forces, strikes, politics, battle begins) |
 | `common.css`, `common.js` | Shared tokens, drawings, symbols and map code |
+| `main_menu.html` | Main menu with the moving map and the start sequence |
 | `screens.html` | Main menu (Continue, Campaign, Skirmish, Units, Settings), loading, deployment, pause, battle result, journal, goals, end of the campaign |
 | `brigade-builder.html` | Brigade builder: units on the left, slots in the middle, drawing and values on the right; drag and drop |
 | `splash.html` | Source of the splash screen `assets/branding/splash.png` |
@@ -17,6 +18,7 @@ The numbers in the mock-up (losses, prices, names, positions) are sample data, n
 
 - **Logo**: `assets/branding/logo_hud.png` (stripes in the blue and red of the two sides) on dark backgrounds: menu 195 px wide, loading 300 px, brigade builder 120 px beside Back. Not shown in battle or on the operational map.
 - **Splash screen**: logo 900 px wide on the dimmed theatre map, edges fading to `#061320` = `boot_splash/bg_color`; no text, no progress.
+- **Main menu**: the theatre map tilted by 50 degrees, drifting slowly to and fro, with brigades, routes and rockets on it; dark towards the left, where the menu stands. Logo 330 px, entries 16 px in rows of 34 px. At the start the logo moves from its place on the splash screen (2.6 s). With a page open: logo 195 px as in `screens.html`.
 - **Brigade builder**: unit list 270 px on the left; slots 96 x 72 px, 6 per row; fitting slots lit and the others dimmed while dragging; points line on top shows the cost before the drop.
 - **Deployment**: unit chosen in the ribbon, placed with a click, reason at the cursor when the place is not allowed; "Place for me" does the rest.
 - **Battle result**: both sides' drawings with the lost units dimmed, losses per turn below.
