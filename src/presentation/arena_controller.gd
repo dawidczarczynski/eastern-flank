@@ -50,7 +50,7 @@ var _moves_spin: SpinBox
 var _dug_check: CheckBox
 var _ambush_check: CheckBox
 var _editor_box: VBoxContainer
-var _switch_boxes := {}  # &"grid" / &"fps" / &"camera" -> CheckBox
+var _switch_boxes := {}  # &"fps" / &"camera" -> CheckBox
 
 
 ## Flat plains of ARENA_WIDTH x ARENA_HEIGHT tiles, two sides, no units, no victory conditions.
@@ -434,16 +434,11 @@ func rebuild_view() -> void:
 	_after_edit()
 
 
-## Grid and the other view switches of the store onto the scene.
+## The view switches of the store onto the scene.
 func _apply_switches() -> void:
-	_map_view.set_grid_auto(DevTunables.grid_on)
-	if _hud != null:
-		_hud.action_bar().set_active(BattleHud.ACTION_GRID, DevTunables.grid_on)
 	for key: StringName in _switch_boxes:
 		var box: CheckBox = _switch_boxes[key]
 		match key:
-			&"grid":
-				box.set_pressed_no_signal(DevTunables.grid_on)
 			&"fps":
 				box.set_pressed_no_signal(DevTunables.fps_overlay)
 			&"camera":
@@ -462,8 +457,6 @@ func _on_look_picked(index: int) -> void:
 
 func _on_switch_toggled(on: bool, key: StringName) -> void:
 	match key:
-		&"grid":
-			DevTunables.grid_on = on
 		&"fps":
 			DevTunables.fps_overlay = on
 		&"camera":
@@ -753,9 +746,7 @@ func _build_view_switches(inner: VBoxContainer) -> void:
 	for look in looks:
 		names.append(String(look))
 	_add_picker(inner, "Look", names, looks.find(DevTunables.look_name), _on_look_picked)
-	for entry in [
-		[&"grid", "Grid"], [&"fps", "FPS overlay"], [&"camera", "Unlock camera distance"]
-	]:
+	for entry in [[&"fps", "FPS overlay"], [&"camera", "Unlock camera distance"]]:
 		var key: StringName = entry[0]
 		var check := _add_check(inner, entry[1], _on_switch_toggled.bind(key))
 		_switch_boxes[key] = check

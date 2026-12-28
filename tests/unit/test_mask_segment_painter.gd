@@ -157,11 +157,13 @@ func test_forest_mask_source_gives_the_reference_bytes() -> void:
 	reach.width = PackedFloat32Array([0.1 * m, 0.2 * m])
 	net.reaches.append(reach)
 	var per_unit := 16.0
-	var expected: Dictionary = RefForest.new(look, 0.2, net, 0.05).build(grid, area, per_unit)
+	var expected: Dictionary = RefForest.new(look, 0.2, net, 0.05).build(
+		TacticalMap.from_grid(grid), area, per_unit
+	)
 	for gpu: bool in [false, true]:
 		var source := LandCoverForestMaskSource.new(look, 0.2, net, 0.05)
 		source.gpu = gpu
-		var made := source.build(grid, area, per_unit)
+		var made := source.build(TacticalMap.from_grid(grid), area, per_unit)
 		assert_eq(
 			(made["forest"] as Image).get_data(),
 			(expected["forest"] as Image).get_data(),

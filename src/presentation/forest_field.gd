@@ -111,7 +111,7 @@ func setup(
 		ground = ForestGround.of_lattice(lattice)
 	_ground = ground
 	_fill = ForestFill.new(
-		grid,
+		TacticalMap.from_grid(grid),
 		ground.height_at,
 		seed_value,
 		area,

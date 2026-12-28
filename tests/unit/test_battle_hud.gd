@@ -97,20 +97,11 @@ func test_only_the_end_button_and_the_minimap_take_the_mouse() -> void:
 	var offenders: Array[String] = []
 	_collect_mouse_takers(_hud, offenders)
 	for name in [
-		"ActionBar",
-		"reset_places",
-		"grid",
-		"reset_view",
-		"deselect",
-		"save",
-		"fire_support",
-		"objectives"
+		"ActionBar", "reset_places", "reset_view", "deselect", "save", "fire_support", "objectives"
 	]:
 		assert_true(offenders.has(name), name)
 	offenders.erase("ActionBar")
-	for name in [
-		"reset_places", "grid", "reset_view", "deselect", "save", "fire_support", "objectives"
-	]:
+	for name in ["reset_places", "reset_view", "deselect", "save", "fire_support", "objectives"]:
 		offenders.erase(name)
 	assert_eq(offenders, ["EndTurnButton", "BattleMinimap"])
 
@@ -129,8 +120,8 @@ func test_action_bar_buttons_are_labelled_and_translated() -> void:
 	var hud := BattleHud.new()
 	hud.setup(0)
 	var bar := hud.action_bar()
-	assert_eq(bar.ids().size(), 7)
-	assert_eq(bar.button(BattleHud.ACTION_GRID).key_text(), "G")
+	assert_eq(bar.ids().size(), 6)
+	assert_eq(bar.button(BattleHud.ACTION_RESET_VIEW).key_text(), "HOME")
 	assert_false(bar.button(BattleHud.ACTION_SAVE).label_text().contains("SAVE"))
 	var pressed: Array[StringName] = []
 	hud.action_pressed.connect(func(id: StringName) -> void: pressed.append(id))
@@ -214,9 +205,9 @@ func test_action_icons_exist_for_every_button_and_fit_the_grid() -> void:
 func test_action_button_has_tooltip_parts() -> void:
 	var hud := BattleHud.new()
 	hud.setup(0)
-	var b := hud.action_bar().button(BattleHud.ACTION_GRID)
-	assert_eq(b.key_text(), "G")
-	assert_true(b.tip_text() != "" and b.tip_text() != "TIP_GRID_BATTLE")
+	var b := hud.action_bar().button(BattleHud.ACTION_DESELECT)
+	assert_eq(b.key_text(), "ESC")
+	assert_true(b.tip_text() != "" and b.tip_text() != "TIP_DESELECT")
 	assert_eq(b.tooltip_text, b.label_text())
 	var tip := b._make_custom_tooltip("") as Control
 	assert_true(tip != null)

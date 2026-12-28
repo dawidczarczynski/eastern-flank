@@ -25,7 +25,8 @@ func _init(
 	_look = look
 
 
-func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
+func build(map: TacticalMap, area: Rect2, per_unit: float) -> Dictionary:
+	var grid := map.grid()
 	var size := ForestMaskSource.mask_size(area, per_unit)
 	var forest := _forest_cover(area, size)
 	var keep_off := PackedByteArray()

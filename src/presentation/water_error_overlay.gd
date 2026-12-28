@@ -25,14 +25,12 @@ var _tops: Array[Vector3] = []
 var _label := Label.new()
 
 
-## Adds an overlay for `grid` drawn over `surface` to `parent`, with its hover label on `hud`.
-static func create(
-	parent: Node, hud: CanvasLayer, grid: HexGrid, surface: TerrainSurface
-) -> WaterErrorOverlay:
+## Adds an overlay for the map drawn over `surface` to `parent`, with its hover label on `hud`.
+static func create(parent: Node, hud: CanvasLayer, surface: TerrainSurface) -> WaterErrorOverlay:
 	var overlay := WaterErrorOverlay.new()
 	overlay.name = "WaterErrorOverlay"
 	parent.add_child(overlay)
-	overlay._build(WaterSampleAdapter.check(grid, surface), surface)
+	overlay._build(WaterSampleAdapter.check(surface), surface)
 	overlay._label.name = "WaterErrorLabel"
 	overlay._label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay._label.add_theme_color_override(&"font_color", Color.WHITE)

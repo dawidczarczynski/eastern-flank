@@ -3,10 +3,10 @@ class_name MapView
 extends Node3D
 ## Map view: builds the terrain (heights from TerrainSurface, per-vertex ground layer weights from
 ## TerrainSplat drawn by assets/shaders/terrain.gdshader with the TerrainTextures arrays), a
-## translucent water plane and faint hex grid lines from a HexGrid, draws the reach wash,
-## attack-target rings and the hover ring.
+## translucent water plane from a HexGrid, draws the reach wash and attack-target rings. No tile
+## grid and no tile under the mouse (TASK-212).
 ## Port of the design's terrain (docs/design/v1/game_screen.scene.js, "terrain mesh").
-## The world is chunked (TASK-072b, ADR 0024): terrain, bushes and rocks, trees, grass, grid lines
+## The world is chunked (TASK-072b, ADR 0024): terrain, bushes and rocks, trees, grass
 ## and ground marks are ChunkLayers of one ChunkManager and exist only within metre-based rings
 ## around the camera target (ChunkRings); the coarse terrain covers the rest of the map. Call
 ## set_camera_target() when the camera moves; _process() builds within the frame budget, and
@@ -42,11 +42,6 @@ const DETAIL_TILE := 1.45
 const DETAIL_SIZE := 256
 ## RING_WATER_OFF=1 keeps the map's own water at HIGH (TASK-226b, `ring_water_on`).
 const RING_WATER_OFF_ENV := "RING_WATER_OFF"
-const GRID_LINE_COLOR := Color("#e9eddc")
-## Grid lines float this far above the ground; each hex edge is split into segments so the
-## lines follow the slopes.
-const GRID_LINE_OFFSET := 0.025
-const GRID_LINE_SEGMENTS := 5
 ## Overlay design values (TASK-017): patch scale, ring radii, alpha and lift above the ground.
 ## Overlay shapes: Vector2(scale, 0) is a hex patch, Vector2(r0, r1) a hex ring.
 ## Reach (TASK-049): outline along the outer boundary only, plus a dim over land outside it.
@@ -57,7 +52,6 @@ const REACH_LINE_SEGMENTS := 3
 const DIM_COLOR := Color("#0b0f0a", 0.6)
 const DIM_SHAPE := Vector2(1.0, 0.0)
 const DIM_LIFT := 0.035
-const HOVER_FILL_ALPHA := 0.18
 const ATTACK_COLOR := Color("#e07c5e")
 const ATTACK_FILL_SHAPE := Vector2(0.9, 0.0)
 const ATTACK_FILL_ALPHA := 0.25
@@ -71,10 +65,6 @@ const ORDER_TARGET_FILL_ALPHA := 0.16
 const ORDER_TARGET_RING_ALPHA := 0.6
 ## A wider band than the attack ring: the pale #e2c069 must read on sunlit fields at battle zoom.
 const ORDER_TARGET_RING_SHAPE := Vector2(0.76, 0.98)
-const HOVER_FILL_SHAPE := Vector2(0.92, 0.0)
-const HOVER_FILL_LIFT := 0.035
-const HOVER_RING_SHAPE := Vector2(0.9, 0.98)
-const HOVER_RING_LIFT := 0.04
 ## Attack range (TASK-011): boundary outline + a very faint tint, in a warm threat colour that
 ## differs from the faction reach wash and the red-orange attack-target markers.
 const RANGE_COLOR := Color("#f2b134")
@@ -239,13 +229,6 @@ var _mirror: WaterMirror
 var _reach_line := MeshInstance3D.new()
 var _dim := MeshInstance3D.new()
 ## Reach tiles of the current selection (the unit's own tile excluded) and its colour.
-var _reach_set := {}
-var _reach_color := Color.WHITE
-## Parent of the grid line chunks ("GridLines_<x>_<z>"); Vector2i chunk -> MeshInstance3D.
-var _grid_lines: Node3D
-var _grid_chunks: Dictionary = {}
-var _grid_material: ShaderMaterial
-var _grid_auto := true
 var _camera_distance := CameraRig.DEFAULT_DISTANCE
 var _attack_fill := MeshInstance3D.new()
 var _attack_ring := MeshInstance3D.new()
@@ -253,10 +236,6 @@ var _order_fill := MeshInstance3D.new()
 var _order_ring := MeshInstance3D.new()
 var _range_fill := MeshInstance3D.new()
 var _range_line := MeshInstance3D.new()
-var _hover_fill := MeshInstance3D.new()
-var _hover_ring := MeshInstance3D.new()
-var _hover_ring_material: ShaderMaterial
-var _hover_coord: Variant = null
 ## Draped overlay vertices (lift 0) per shape and tile: shape -> {Vector2i -> PackedVector3Array}.
 ## The terrain never changes, so each tile is draped once instead of on every rebuild.
 var _shape_cache: Dictionary = {}
@@ -282,17 +261,12 @@ func _ready() -> void:
 		_order_fill,
 		_order_ring,
 		_range_fill,
-		_range_line,
-		_hover_fill,
-		_hover_ring
+		_range_line
 	]:
 		var instance: MeshInstance3D = overlay
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		instance.visible = false
 		add_child(instance)
-	_hover_ring_material = _overlay_material(Color(1, 1, 1, 0.6))
-	_hover_ring.material_override = _hover_ring_material
-	_hover_fill.material_override = _overlay_material(Color(1, 1, 1, HOVER_FILL_ALPHA), false)
 
 
 ## Worker threads may still be planning chunks of this view: let them finish before it goes.
@@ -328,8 +302,7 @@ func _notification(what: int) -> void:
 			_damage.free_all()
 
 
-## The hover ring pulses; geometry is only rebuilt in set_hover(). Chunks around the camera
-## target are built within the frame budget (ChunkManager.process).
+## Chunks around the camera target are built within the frame budget (ChunkManager.process).
 func _process(delta: float) -> void:
 	if _in_build:
 		return
@@ -345,10 +318,6 @@ func _process(delta: float) -> void:
 	_follow_viewport_camera()
 	_vegetation.process()
 	_update_buildings()
-	if _hover_ring.visible:
-		var color := GroundOverlay.color_of(_hover_ring_material)
-		color.a = OverlayGeometry.hover_alpha(Time.get_ticks_msec())
-		GroundOverlay.set_color(_hover_ring_material, color)
 
 
 ## Prints once how long after the loading screen's prebuild (ChunkManager.loading_ended_usec) the
@@ -410,7 +379,6 @@ func build(grid: HexGrid) -> void:
 	_shape_cache.clear()
 	_clear_children(_tiles_root)
 	_mirror = null
-	_grid_chunks.clear()
 	var centers: Array[Vector3] = []
 	for c in grid.coords():
 		centers.append(Hex.to_world(c, hex_size))
@@ -512,11 +480,12 @@ func build(grid: HexGrid) -> void:
 	var real := real_parcels
 	var look := _look
 	var paving := town_ground
+	var parcel_map := TacticalMap.from_grid(grid, land_cover)
 	var bake_span: Array[int] = [0, 0]  # worker start / end (usec ticks; an Array: shared)
 	var bake := func() -> void:
 		bake_span[0] = Time.get_ticks_usec()
 		var mpp := FieldParcels.DEFAULT_METRES_PER_PIXEL
-		baked[0] = FieldParcels.bake(grid, hex_size, bake_rect, mpp, {}, look, real)
+		baked[0] = FieldParcels.bake(parcel_map, bake_rect, mpp, {}, look, real)
 		if paving != null:  # with or without plants: the ground is drawn on every quality
 			paving.clear_parcels(baked[0])
 		bake_span[1] = Time.get_ticks_usec()
@@ -797,24 +766,11 @@ func build(grid: HexGrid) -> void:
 	_vegetation.build_crops(SCATTER_SEED, _parcels, _terrain_material())
 	LoadTimeline.done("crops")
 	await _pause()
-	build_stage.emit(&"grid")
-	LoadTimeline.stage("grid_and_furniture")
-	_grid_lines = _build_grid_lines()
-	_tiles_root.add_child(_grid_lines)
-	_chunks.register(
-		ChunkLayer.new(
-			&"grid",
-			TreeField.CHUNK_SIZE,
-			_lattice.rect(),
-			_build_grid_chunk,
-			_free_grid_chunk,
-			_plan_grid_chunk
-		)
-	)
+	build_stage.emit(&"furniture")
+	LoadTimeline.stage("furniture")
 	_build_road_furniture()
 	_build_railway_furniture()
-	_update_grid()
-	LoadTimeline.done("grid_and_furniture")
+	LoadTimeline.done("furniture")
 	# The trees, hedges and places of the towns: their plans ran on the pool since the forest.
 	if _foliage != null:
 		LoadTimeline.stage("town_streets")
@@ -1776,61 +1732,6 @@ func _mesh_ground_height(x: float, z: float) -> float:
 	return _lattice.mesh_height_at(x, z)
 
 
-## The parent of the grid line chunks and their shared material (the "grid" chunk layer builds
-## the lines of the tiles whose centre lies in a chunk; shared edges are drawn twice, like in the
-## design). An unpulled ground overlay (unshaded, alpha, no depth write) without the fills' mask:
-## the lines follow the buildings' flattened ground (TASK-195b).
-func _build_grid_lines() -> Node3D:
-	var material := GroundOverlay.material(GRID_LINE_COLOR, false)
-	material.set_shader_parameter(&"ground_only", false)
-	_grid_material = material
-	var root := Node3D.new()
-	root.name = "GridLines"
-	return root
-
-
-## The line points of the tile outlines in `chunk` (worker thread: reads the grid and the mesh
-## heights only).
-func _plan_grid_chunk(chunk: Vector2i) -> PackedVector3Array:
-	var rect := Rect2(Vector2(chunk) * TreeField.CHUNK_SIZE, Vector2.ONE * TreeField.CHUNK_SIZE)
-	return OverlayGeometry.grid_outline_points(
-		_grid, hex_size, rect, GRID_LINE_SEGMENTS, GRID_LINE_OFFSET, _mesh_ground_height
-	)
-
-
-func _build_grid_chunk(chunk: Vector2i, points: PackedVector3Array) -> void:
-	_free_grid_chunk(chunk)
-	if points.is_empty():
-		return
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
-	mesh.surface_set_material(0, _grid_material)
-	var instance := MeshInstance3D.new()
-	instance.name = "GridLines_%d_%d" % [chunk.x, chunk.y]
-	instance.mesh = mesh
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_grid_lines.add_child(instance)
-	_grid_chunks[chunk] = instance
-
-
-func _free_grid_chunk(chunk: Vector2i) -> void:
-	var node: MeshInstance3D = _grid_chunks.get(chunk)
-	if node != null:
-		_grid_lines.remove_child(node)
-		node.queue_free()
-	_grid_chunks.erase(chunk)
-
-
-## The built grid line chunks, for tests.
-func grid_line_nodes() -> Array[MeshInstance3D]:
-	var result: Array[MeshInstance3D] = []
-	result.assign(_grid_chunks.values())
-	return result
-
-
 func center() -> Vector3:
 	var sum := Vector3.ZERO
 	var tiles := _grid.coords()
@@ -1848,10 +1749,9 @@ func _clear_children(root: Node3D) -> void:
 ## Reach outline (outer boundary of reach + the unit tile) in the faction colour `color`, and a
 ## dim over every land tile outside it.
 func show_reach(coords: Array[Vector2i], color: Color, unit_tile: Vector2i) -> void:
-	_reach_set.clear()
+	var reach := {}
 	for c in coords:
-		_reach_set[c] = true
-	_reach_color = color
+		reach[c] = true
 	var area: Array[Vector2i] = coords.duplicate()
 	area.append(unit_tile)
 	var edges := OverlayGeometry.boundary_edges(area, hex_size)
@@ -1862,11 +1762,9 @@ func show_reach(coords: Array[Vector2i], color: Color, unit_tile: Vector2i) -> v
 	_reach_line.visible = true
 	var outside: Array[Vector2i] = []
 	for c in _grid.coords():
-		if _grid.get_terrain(c) != Terrain.Type.WATER and not _reach_set.has(c) and c != unit_tile:
+		if _grid.get_terrain(c) != Terrain.Type.WATER and not reach.has(c) and c != unit_tile:
 			outside.append(c)
 	_set_overlay(_dim, outside, DIM_SHAPE, DIM_COLOR, DIM_LIFT)
-	_update_grid()
-	_refresh_hover_fill()
 
 
 ## Marks tiles holding attackable enemies (ring + wash). Replaces only the previous markers.
@@ -1941,40 +1839,10 @@ func clear_highlights() -> void:
 	for instance in [_reach_line, _dim, _attack_fill, _attack_ring]:
 		(instance as MeshInstance3D).visible = false
 		(instance as MeshInstance3D).mesh = null
-	_reach_set.clear()
-	_update_grid()
-	_refresh_hover_fill()
 
 
-## Hover ring + fill on `coord` (Vector2i), or hidden for null. Geometry is rebuilt only
-## when the tile changes.
-func set_hover(coord: Variant) -> void:
-	if typeof(coord) == typeof(_hover_coord) and coord == _hover_coord:
-		return
-	_hover_coord = coord
-	var show := coord != null
-	_hover_ring.visible = show
-	if not show:
-		_hover_fill.visible = false
-		return
-	_hover_ring.mesh = _triangles_mesh(_tile_shape(coord, HOVER_RING_SHAPE))
-	_hover_ring.position.y = HOVER_RING_LIFT
-	_hover_fill.mesh = _triangles_mesh(_tile_shape(coord, HOVER_FILL_SHAPE))
-	_hover_fill.position.y = HOVER_FILL_LIFT
-	_refresh_hover_fill()
-
-
-## The hover wash (faction colour) shows only on a tile inside the current reach.
-func _refresh_hover_fill() -> void:
-	var inside := _hover_coord != null and _reach_set.has(_hover_coord)
-	_hover_fill.visible = inside
-	if inside:
-		GroundOverlay.set_color(
-			_hover_fill.material_override as ShaderMaterial, Color(_reach_color, HOVER_FILL_ALPHA)
-		)
-
-
-## Camera distance drives the grid fade (called by the battle controller on change).
+## Camera distance drives the near terrain and the full buildings (called by the battle
+## controller on change).
 func set_camera_distance(distance: float) -> void:
 	if is_equal_approx(distance, _camera_distance):
 		return
@@ -1986,29 +1854,6 @@ func set_camera_distance(distance: float) -> void:
 			# LOD0 and the flattening only with the near terrain (TASK-195a).
 			_chunks.set_enabled(BuildingField.NEAR_LAYER, _near_on)
 			_buildings.set_near_on(_near_on)
-	_update_grid()
-
-
-## Grid mode auto (fades with zoom) <-> off. A view setting only. Returns whether the grid is on.
-func cycle_grid_mode() -> bool:
-	_grid_auto = not _grid_auto
-	_update_grid()
-	return _grid_auto
-
-
-## Sets the grid mode (auto on / off) without toggling; a view setting only.
-func set_grid_auto(on: bool) -> void:
-	_grid_auto = on
-	_update_grid()
-
-
-func _update_grid() -> void:
-	if _grid_lines == null:
-		return
-	_grid_lines.visible = _grid_auto
-	var color := GRID_LINE_COLOR
-	color.a = OverlayGeometry.grid_alpha(_camera_distance, _reach_line.visible)
-	GroundOverlay.set_color(_grid_material, color)
 
 
 ## One merged mesh of `shape` over all `coords`, lifted by moving the instance.

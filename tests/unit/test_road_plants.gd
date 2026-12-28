@@ -60,7 +60,10 @@ func test_forest_stays_off_the_polyline_roads_with_a_crown_clearance() -> void:
 	var run := {"points": _line(Vector2(-400, 0), Vector2(400, 0)), "class": 4}
 	var grid := _forest_grid([run])
 	var fill := ForestFill.new(
-		grid, func(_x: float, _z: float) -> float: return 0.5, 1, Rect2(-4.0, -4.0, 8.0, 8.0)
+		TacticalMap.from_grid(grid),
+		func(_x: float, _z: float) -> float: return 0.5,
+		1,
+		Rect2(-4.0, -4.0, 8.0, 8.0)
 	)
 	# Every centreline point and the carriageway + verge are kept off.
 	for x in range(-300, 300, 25):

@@ -29,7 +29,9 @@ static func _half_forest_mask() -> Image:
 
 static func _fill() -> ForestFill:
 	var grid := Fixtures.plains_grid(3)
-	return ForestFill.new(grid, _flat, SEED, AREA, null, {}, null, _half_forest_mask())
+	return ForestFill.new(
+		TacticalMap.from_grid(grid), _flat, SEED, AREA, null, {}, null, _half_forest_mask()
+	)
 
 
 static func _luma(c: Color) -> float:

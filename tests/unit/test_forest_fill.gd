@@ -48,7 +48,9 @@ func test_the_cell_hash_is_fixed_uint32_arithmetic() -> void:
 
 
 func test_the_tree_of_a_cell_is_fixed() -> void:
-	var fill := ForestFill.new(_forest(3), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
+	var fill := ForestFill.new(
+		TacticalMap.from_grid(_forest(3)), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0)
+	)
 	# cell: [point, species, variant, scale, conifer]
 	var expected := {
 		Vector2i(5, 5): [Vector2(0.187952, 0.197904), &"birch", 0, 1.116015625, false],
@@ -115,7 +117,9 @@ func test_the_shader_include_carries_the_same_constants() -> void:
 
 
 func test_the_cells_of_adjacent_chunks_partition_the_grid() -> void:
-	var fill := ForestFill.new(_forest(3), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
+	var fill := ForestFill.new(
+		TacticalMap.from_grid(_forest(3)), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0)
+	)
 	var seen := {}
 	for cx in range(-2, 2):
 		for cz in range(-2, 2):
@@ -141,7 +145,9 @@ func test_the_keep_off_mask_holds_roads_off() -> void:
 	grid.set_road_links(Vector2i(-1, 0), 0b000001)
 	grid.set_road_links(Vector2i(0, 0), 0b001001)
 	grid.set_road_links(Vector2i(1, 0), 0b001000)
-	var fill := ForestFill.new(grid, _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
+	var fill := ForestFill.new(
+		TacticalMap.from_grid(grid), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0)
+	)
 	var road := FeatureRibbonPlanner.lines(grid, FeatureRibbonPlanner.Kind.ROAD)
 	assert_false(road.is_empty(), "the grid has a road")
 	var on_road := 0
@@ -173,7 +179,7 @@ func test_the_hex_mask_source_fills_forest_tiles_at_the_requested_resolution() -
 	var grid := Fixtures.plains_grid(3)
 	grid.set_terrain(Vector2i(0, 0), Terrain.Type.FOREST)
 	var area := Rect2(-4.0, -4.0, 8.0, 8.0)
-	var masks := HexForestMaskSource.new(0.1).build(grid, area, 16.0)
+	var masks := HexForestMaskSource.new(0.1).build(TacticalMap.from_grid(grid), area, 16.0)
 	var forest: Image = masks["forest"]
 	var keep_off: Image = masks["keep_off"]
 	assert_eq(forest.get_size(), Vector2i(128, 128))
@@ -187,11 +193,13 @@ func test_the_hex_mask_source_fills_forest_tiles_at_the_requested_resolution() -
 	assert_true(texel.call(keep_off, 0.0, 0.0) > 0.5, "the clearing")
 	assert_true(texel.call(keep_off, 0.5, 0.0) < 0.5)
 	# A finer resolution is the same shape, finer.
-	var fine: Image = HexForestMaskSource.new(0.1).build(grid, area, 64.0)["forest"]
+	var fine: Image = (
+		HexForestMaskSource.new(0.1).build(TacticalMap.from_grid(grid), area, 64.0)["forest"]
+	)
 	assert_eq(fine.get_size(), Vector2i(512, 512))
 	# The fill reads the merged mask (at MASK_PER_UNIT): no tree farther off the forest tile than a
 	# mask texel, none in its clearing.
-	var fill := ForestFill.new(grid, _flat, SEED, area)
+	var fill := ForestFill.new(TacticalMap.from_grid(grid), _flat, SEED, area)
 	var trees := fill.plan_rect(area)
 	assert_true(trees.size() > 500, "%d trees" % trees.size())
 	for tree in trees:
@@ -207,9 +215,13 @@ func test_a_stand_mask_made_elsewhere_is_the_fills_own() -> void:
 	# RealScaleVegetation.prepare builds the stand mask on a worker and hands it to the fill.
 	var grid := _forest(3)
 	var area := Rect2(-4.0, -4.0, 8.0, 8.0)
-	var own := ForestFill.new(grid, _flat, SEED, area)
+	var own := ForestFill.new(TacticalMap.from_grid(grid), _flat, SEED, area)
 	var source := HexForestMaskSource.new(0.0)
-	var stand := ForestFill.stand_mask_of(source.build(grid, area, ForestFill.MASK_PER_UNIT))
-	var given := ForestFill.new(grid, _flat, SEED, area, null, {}, null, stand)
+	var stand := ForestFill.stand_mask_of(
+		source.build(TacticalMap.from_grid(grid), area, ForestFill.MASK_PER_UNIT)
+	)
+	var given := ForestFill.new(
+		TacticalMap.from_grid(grid), _flat, SEED, area, null, {}, null, stand
+	)
 	assert_eq(given.mask_image().get_data(), stand.get_data())
 	assert_eq(own.mask_image().get_size(), given.mask_image().get_size())

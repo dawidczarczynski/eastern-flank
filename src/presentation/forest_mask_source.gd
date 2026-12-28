@@ -14,8 +14,9 @@ extends RefCounted
 
 
 ## {"forest": Image, "keep_off": Image}, both FORMAT_L8 of ceil(area.size * per_unit) texels;
-## texel (i, j) covers area.position + (i, j) / per_unit.
-func build(_grid: HexGrid, _area: Rect2, _per_unit: float) -> Dictionary:
+## texel (i, j) covers area.position + (i, j) / per_unit. `area` is in world units; the map is
+## the battle's TacticalMap (TASK-212).
+func build(_map: TacticalMap, _area: Rect2, _per_unit: float) -> Dictionary:
 	push_error("ForestMaskSource.build is abstract")
 	return {}
 

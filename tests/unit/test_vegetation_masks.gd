@@ -41,7 +41,7 @@ func test_rebuilding_gives_identical_bytes() -> void:
 	grid.set_terrain(Vector2i(-1, 0), Terrain.Type.URBAN)
 	var rect := Rect2(-6.0, -6.0, 12.0, 12.0)
 	var flat := func(_x: float, _z: float) -> float: return 0.5
-	var fill := ForestFill.new(grid, flat, 7, rect)
+	var fill := ForestFill.new(TacticalMap.from_grid(grid), flat, 7, rect)
 	var c := VegetationMasks.from_map(grid, rect, fill, LandCover.from_grid(grid), null)
 	var d := VegetationMasks.from_map(grid, rect, fill, LandCover.from_grid(grid), null)
 	assert_eq(c.habitat_image().get_data(), d.habitat_image().get_data())
@@ -102,7 +102,7 @@ func test_painting_the_base_first_and_the_hedges_later_gives_the_same_bytes() ->
 	grid.set_terrain(Vector2i(-1, 0), Terrain.Type.URBAN)
 	var rect := Rect2(-6.0, -6.0, 12.0, 12.0)
 	var flat := func(_x: float, _z: float) -> float: return 0.5
-	var fill := ForestFill.new(grid, flat, 7, rect)
+	var fill := ForestFill.new(TacticalMap.from_grid(grid), flat, 7, rect)
 	var cover := LandCover.from_grid(grid)
 	var expected := VegetationMasks.from_map(grid, rect, fill, cover, null)
 	var base := VegetationMasks.make_base(grid, rect, cover)

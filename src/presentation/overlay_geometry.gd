@@ -1,12 +1,9 @@
 class_name OverlayGeometry
 extends RefCounted
-## Pure geometry for map overlays (reach wash, rings, path dots, hover pulse).
+## Pure geometry for map overlays (reach outline, rings, target tiles).
 ## Port of patchGeo / ringGeo / the path curve in docs/design/v1/game_screen.scene.js.
 ## Hexes are pointy-top with corners at 60°·i − 30°, like Hex.to_world.
 
-const GRID_ALPHA_NEAR := 0.16
-const GRID_ALPHA_FAR := 0.05
-const GRID_SELECTED_FACTOR := 1.5
 ## Points per worker task of drape_threaded.
 const DRAPE_BLOCK := 16384
 ## Closer than this (world units) the unit ring's band no longer widens with the zoom.
@@ -79,6 +76,21 @@ static func hex_ring(center: Vector2, r0: float, r1: float, segments: int) -> Pa
 	return out
 
 
+## Circular ring between radii r0 and r1 as a triangle list in XZ, `segments` pieces round (the
+## same winding as hex_ring).
+static func circle_ring(center: Vector2, r0: float, r1: float, segments: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in segments:
+		var d0 := Vector2.from_angle(TAU * k / segments)
+		var d1 := Vector2.from_angle(TAU * (k + 1) / segments)
+		var a := center + d0 * r0
+		var b := center + d0 * r1
+		var c := center + d1 * r0
+		var d := center + d1 * r1
+		out.append_array([a, c, b, b, c, d])
+	return out
+
+
 ## Lifts XZ points onto the surface: y = ground_height + lift.
 static func drape(
 	points: PackedVector2Array, surface: TerrainSurface, lift: float
@@ -137,21 +149,6 @@ static func drape_threaded(
 	return out
 
 
-## Hover ring opacity: 0.6 + 0.25·sin(t / 260 ms).
-static func hover_alpha(time_ms: float) -> float:
-	return 0.6 + 0.25 * sin(time_ms / 260.0)
-
-
-## Hex grid line opacity (TASK-049): fades linearly from GRID_ALPHA_NEAR at the close range
-## (CameraMath.CLOSE_RANGE_DISTANCE and closer) to GRID_ALPHA_FAR at the farthest zoom, stronger
-## while a unit is selected (hex counting matters then).
-static func grid_alpha(distance: float, selected: bool) -> float:
-	var near := CameraMath.CLOSE_RANGE_DISTANCE
-	var t := clampf((distance - near) / (CameraMath.MAX_DISTANCE - near), 0.0, 1.0)
-	var alpha := lerpf(GRID_ALPHA_NEAR, GRID_ALPHA_FAR, t)
-	return alpha * GRID_SELECTED_FACTOR if selected else alpha
-
-
 ## Outer boundary of a set of hex tiles: every tile edge whose neighbour is not in `coords`,
 ## as consecutive point pairs (a0, b0, a1, b1, ...) in XZ. `size` is the hex corner distance.
 static func boundary_edges(coords: Array[Vector2i], size: float) -> PackedVector2Array:
@@ -201,34 +198,6 @@ static func edge_ribbons(
 			out.append_array([p0 - normal, p1 - normal, p0 + normal])
 			out.append_array([p0 + normal, p1 - normal, p1 + normal])
 	return out
-
-
-## The line points (pairs) of the outlines of `grid`'s tiles whose centre lies in `rect` (world
-## x, z), each edge in `segments` pieces draped on `height`(x, z) + `lift`; water tiles have none
-## (their shore edges are drawn by the land side). Pure: MapView plans grid chunks on worker
-## threads with it.
-static func grid_outline_points(
-	grid: HexGrid, hex_size: float, rect: Rect2, segments: int, lift: float, height: Callable
-) -> PackedVector3Array:
-	var corners: Array[Vector2] = []
-	for s in 7:
-		var angle := deg_to_rad(60.0 * s - 30.0)
-		corners.append(Vector2(cos(angle), sin(angle)) * hex_size)
-	var points := PackedVector3Array()
-	for c in ScatterPlanner.coords_near(grid, rect):
-		var center := Hex.to_world(c, hex_size)
-		if not ScatterPlanner.in_rect(center, rect):
-			continue  # on the rect's end edge: the next chunk draws it
-		if grid.get_terrain(c) == Terrain.Type.WATER:
-			continue
-		for s in 6:
-			for k in segments:
-				for t: float in [float(k) / segments, float(k + 1) / segments]:
-					var p := corners[s].lerp(corners[s + 1], t)
-					var x := center.x + p.x
-					var z := center.z + p.y
-					points.append(Vector3(x, float(height.call(x, z)) + lift, z))
-	return points
 
 
 ## A mesh of the triangle list `vertices`.

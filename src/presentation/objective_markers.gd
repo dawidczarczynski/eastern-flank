@@ -1,17 +1,21 @@
 class_name ObjectiveMarkers
 extends Node3D
-## Placeholder markers of the battle's objective hexes (TASK-088): a ring draped along the hex
-## edge, a small pennant on a pole near the hex's north corner and an "OBJECTIVE" HUD tag above
-## the pole (visible through forest canopy), all in the owner's faction colour (neutral when
-## nobody holds it). One ring mesh + two primitive meshes and one material per hex, so the cost
-## is a handful of draw calls. The battle controller recolours a hex when an
+## Markers of the battle's objective zones (TASK-088, circles since TASK-212): a ring of the real
+## capture radius draped round the objective's point, a small pennant on a pole just north of the
+## point and an "OBJECTIVE" HUD tag above the pole (visible through forest canopy), all in the
+## owner's faction colour (neutral when nobody holds it). One ring mesh + two primitive meshes and
+## one material per objective, so the cost is a handful of draw calls. Markers are keyed by the
+## objective's index in `state.objectives`; the battle controller recolours one when an
 ## `objective_captured` event is played back.
 
-const RING_SHAPE := Vector2(0.9, 0.98)  ## inner / outer radius in hex sizes
-const RING_SEGMENTS := 5
+## Width of the ring's band in hex sizes; its outer edge lies on the capture radius.
+const RING_WIDTH := 0.08
+## Longest straight piece of the ring (hex sizes), so it follows the ground.
+const RING_STEP := 0.1
+const RING_MIN_SEGMENTS := 48
 const RING_LIFT := 0.04
 const RING_ALPHA := 0.85
-## Pole position: towards the hex's north corner (OverlayGeometry corner 5 = -Z), in hex sizes.
+## Pole position from the objective point, towards north (-Z), in hex sizes.
 const POLE_OFFSET := Vector2(0.0, -0.66)
 const POLE_HEIGHT := 0.42
 const POLE_RADIUS := 0.012
@@ -22,7 +26,7 @@ const TAG_BACKGROUND := Color(14 / 255.0, 16 / 255.0, 13 / 255.0, 0.82)  # as Un
 const TAG_TAB_SIZE := Vector2(4, 13)
 
 var _hex_size := 1.0
-## Vector2i -> {ring: ShaderMaterial, flag: StandardMaterial3D, tag: PanelContainer or null,
+## Objective index -> {ring: ShaderMaterial, flag: StandardMaterial3D, tag: PanelContainer or null,
 ## tab: ColorRect or null, anchor: Vector3 (world point the tag hangs from)}
 var _markers: Dictionary = {}
 var _pole_mesh: CylinderMesh
@@ -30,8 +34,8 @@ var _pole_material: StandardMaterial3D
 var _flag_mesh: BoxMesh
 
 
-## Builds one marker per objective hex of `state`, coloured by its current owner. `ground`
-## returns the drawn terrain height at (x, z) (MapView.mesh_height_at).
+## Builds one marker per objective of `state`, coloured by its current owner. `ground` returns
+## the drawn terrain height at (x, z) (MapView.mesh_height_at).
 ## `hud_root` (optional) receives the tags.
 func build(state: GameState, hex_size: float, ground: Callable, hud_root: Control = null) -> void:
 	_hex_size = hex_size
@@ -54,22 +58,23 @@ func build(state: GameState, hex_size: float, ground: Callable, hud_root: Contro
 	_pole_material.roughness = 0.8
 	_flag_mesh = BoxMesh.new()
 	_flag_mesh.size = FLAG_SIZE * hex_size
+	var units_per_metre := hex_size / state.map.metres_per_unit
+	var radius := state.objectives.radius_m * units_per_metre
 	for i in state.objective_owners.size():
-		var coord := state.map.hex_at(state.objectives.points[i])
 		var color := UiPalette.faction_color(state, state.objective_owners[i])
-		_build_marker(coord, color, ground)
+		_build_marker(i, state.objectives.points[i] * units_per_metre, radius, color, ground)
 		if hud_root != null:
-			_build_tag(coord, color, hud_root)
+			_build_tag(i, color, hud_root)
 
 
-## An `objective_captured` event is being played back: the hex takes its new owner's colour.
+## An `objective_captured` event is being played back: the zone takes its new owner's colour.
 func on_captured(state: GameState, event: Dictionary) -> void:
-	set_color(state.map.hex_at(event["position"]), UiPalette.faction_color(state, event["player"]))
+	set_color(event["index"], UiPalette.faction_color(state, event["player"]))
 
 
-## Recolours the marker of `coord` (no-op for a hex without a marker).
-func set_color(coord: Vector2i, color: Color) -> void:
-	var marker: Dictionary = _markers.get(coord, {})
+## Recolours the marker of objective `index` (no-op without such a marker).
+func set_color(index: int, color: Color) -> void:
+	var marker: Dictionary = _markers.get(index, {})
 	if marker.is_empty():
 		return
 	GroundOverlay.set_color(marker["ring"], Color(color, RING_ALPHA))
@@ -78,23 +83,25 @@ func set_color(coord: Vector2i, color: Color) -> void:
 		(marker["tab"] as ColorRect).color = color
 
 
-## Current colour of the marker of `coord` (Color(0, 0, 0, 0) without a marker).
-func color_of(coord: Vector2i) -> Color:
-	var marker: Dictionary = _markers.get(coord, {})
+## Current colour of the marker of objective `index` (Color(0, 0, 0, 0) without one).
+func color_of(index: int) -> Color:
+	var marker: Dictionary = _markers.get(index, {})
 	if marker.is_empty():
 		return Color(0, 0, 0, 0)
 	return (marker["flag"] as StandardMaterial3D).albedo_color
 
 
-func _build_marker(coord: Vector2i, color: Color, ground: Callable) -> void:
+## `center` (x, z) and `radius` in world units.
+func _build_marker(
+	index: int, center: Vector2, radius: float, color: Color, ground: Callable
+) -> void:
 	var root := Node3D.new()
-	root.name = "Objective_%d_%d" % [coord.x, coord.y]
+	root.name = "Objective_%d" % index
 	add_child(root)
-	var center := Hex.to_world(coord, _hex_size)
-	var center_2d := Vector2(center.x, center.z)
 
-	var ring_points := OverlayGeometry.hex_ring(
-		center_2d, RING_SHAPE.x * _hex_size, RING_SHAPE.y * _hex_size, RING_SEGMENTS
+	var segments := maxi(ceili(TAU * radius / (RING_STEP * _hex_size)), RING_MIN_SEGMENTS)
+	var ring_points := OverlayGeometry.circle_ring(
+		center, maxf(radius - RING_WIDTH * _hex_size, 0.0), radius, segments
 	)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -109,7 +116,7 @@ func _build_marker(coord: Vector2i, color: Color, ground: Callable) -> void:
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(ring)
 
-	var base_2d := center_2d + POLE_OFFSET * _hex_size
+	var base_2d := center + POLE_OFFSET * _hex_size
 	var base := Vector3(base_2d.x, float(ground.call(base_2d.x, base_2d.y)), base_2d.y)
 	var pole := MeshInstance3D.new()
 	pole.name = "Pole"
@@ -133,7 +140,7 @@ func _build_marker(coord: Vector2i, color: Color, ground: Callable) -> void:
 		)
 	)
 	root.add_child(flag)
-	_markers[coord] = {
+	_markers[index] = {
 		"ring": ring_material,
 		"flag": flag_material,
 		"tag": null,
@@ -158,9 +165,9 @@ func _process(_delta: float) -> void:
 
 
 ## A small HUD tag (style of UnitLabel): owner-coloured tab + "OBJECTIVE".
-func _build_tag(coord: Vector2i, color: Color, hud_root: Control) -> void:
+func _build_tag(index: int, color: Color, hud_root: Control) -> void:
 	var tag := PanelContainer.new()
-	tag.name = "ObjectiveTag_%d_%d" % [coord.x, coord.y]
+	tag.name = "ObjectiveTag_%d" % index
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.visible = false
 	var style := StyleBoxFlat.new()
@@ -190,8 +197,8 @@ func _build_tag(coord: Vector2i, color: Color, hud_root: Control) -> void:
 	row.add_child(text)
 	hud_root.add_child(tag)
 	hud_root.move_child(tag, 0)  # below the HUD panels, like the unit labels
-	_markers[coord]["tag"] = tag
-	_markers[coord]["tab"] = tab
+	_markers[index]["tag"] = tag
+	_markers[index]["tab"] = tab
 
 
 func _exit_tree() -> void:

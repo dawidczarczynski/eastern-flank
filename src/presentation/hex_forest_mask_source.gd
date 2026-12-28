@@ -22,7 +22,8 @@ func _init(
 	water_margin = margin_units
 
 
-func build(grid: HexGrid, area: Rect2, per_unit: float) -> Dictionary:
+func build(map: TacticalMap, area: Rect2, per_unit: float) -> Dictionary:
+	var grid := map.grid()
 	var size := ForestMaskSource.mask_size(area, per_unit)
 	var forest := Image.create(size.x, size.y, false, Image.FORMAT_L8)
 	var keep_off := PackedByteArray()

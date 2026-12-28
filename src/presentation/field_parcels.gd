@@ -15,7 +15,7 @@ extends RefCounted
 ## FIELD cover, and the map keeps the look so that everything outside the field cover's noisy
 ## outline reads (and draws) as no parcel – the farmland ends where the real fields do. That clip
 ## is per point (CPU and shader), not baked: baking a 5 m image along the outlines cost seconds.
-## Usage: var map := FieldParcels.bake(grid, hex_size, rect_units); map.kind_at(x, z)
+## Usage: var parcels := FieldParcels.bake(map, rect_units); parcels.kind_at(x, z)
 
 ## Parcel kinds, the values of the baked image's red channel. CROPS names them in this order.
 ## RAPE (TASK-200) comes last so the values of the older kinds stay as they were.
@@ -241,8 +241,7 @@ static func parcels_of_block(bx: int, bz: int) -> Array:
 ## paints the real parcels over the strips (RealParcels.paint: the image becomes RGB8); without
 ## it the result is exactly what it was before.
 static func bake(
-	grid: HexGrid,
-	hex_size: float,
+	map: TacticalMap,
 	rect_units: Rect2,
 	metres_per_pixel: float = DEFAULT_METRES_PER_PIXEL,
 	shares: Dictionary = {},
@@ -251,6 +250,8 @@ static func bake(
 ) -> ParcelMap:
 	if look != null:
 		return _bake_cover(look, rect_units, metres_per_pixel, shares, real)
+	# No raster: the tile types of the map are the lattice data the parcels are baked from.
+	var grid := map.grid()
 	var any_field := real != null
 	for c in grid.coords():
 		if grid.get_terrain(c) == Terrain.Type.FIELDS:
@@ -258,7 +259,7 @@ static func bake(
 			break
 	if not any_field:
 		return null
-	return _bake(grid, hex_size, null, rect_units, metres_per_pixel, shares, real)
+	return _bake(grid, Hex.SIZE, null, rect_units, metres_per_pixel, shares, real)
 
 
 ## bake() on a land-cover raster: no hex type is read.

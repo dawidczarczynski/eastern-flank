@@ -107,13 +107,13 @@ func test_balk_is_a_thin_strip_on_the_parcel_edge() -> void:
 
 func test_no_texture_without_fields() -> void:
 	var grid := _disc(3, Terrain.Type.PLAINS)
-	assert_true(FieldParcels.bake(grid, 1.0, _rect(grid)) == null)
+	assert_true(FieldParcels.bake(TacticalMap.from_grid(grid), _rect(grid)) == null)
 
 
 func test_bake_size_and_pixel_is_kind_at_centre() -> void:
 	var grid := _disc(4, Terrain.Type.FIELDS)
 	var rect := Rect2(-2.0, -2.0, 4.0, 4.0)  # inside the all-field disc
-	var map := FieldParcels.bake(grid, 1.0, rect, 5.0, SHARES)
+	var map := FieldParcels.bake(TacticalMap.from_grid(grid), rect, 5.0, SHARES)
 	var size_m := 4.0 * MapScale.metres_per_unit
 	assert_eq(map.size_px(), Vector2i(ceili(size_m / 5.0), ceili(size_m / 5.0)))
 	var checked := 0
@@ -134,7 +134,7 @@ func test_majority_rule_spills_into_plains_and_skips_minority_fields() -> void:
 	for c in grid.coords():
 		if Hex.to_world(c, 1.0).x < 0.0:
 			grid.set_terrain(c, Terrain.Type.FIELDS)
-	var map := FieldParcels.bake(grid, 1.0, _rect(grid), 5.0, SHARES)
+	var map := FieldParcels.bake(TacticalMap.from_grid(grid), _rect(grid), 5.0, SHARES)
 	var painted_plains := 0
 	var painted_fields := 0
 	for j in map.size_px().y:
@@ -162,7 +162,7 @@ func test_forbidden_terrain_is_never_painted() -> void:
 			grid.set_terrain(c, types[n % 4])
 			forbidden[c] = true
 			n += 1
-	var map := FieldParcels.bake(grid, 1.0, _rect(grid), 5.0, SHARES)
+	var map := FieldParcels.bake(TacticalMap.from_grid(grid), _rect(grid), 5.0, SHARES)
 	var checked := 0
 	for j in map.size_px().y:
 		for i in map.size_px().x:

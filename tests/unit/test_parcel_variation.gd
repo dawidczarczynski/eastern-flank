@@ -150,7 +150,9 @@ func test_neighbouring_suwalki_parcels_differ_in_shift() -> void:
 	assert_true(real != null)
 	var look := CoverLook.make(LandCover.from_imported(imported))
 	var rect := imported.hex_world_rect().grow(MapView.EXTENT + MapView.PARCEL_MARGIN)
-	var map := FieldParcels.bake(Fixtures.plains_grid(8), 1.0, rect, 5.0, {}, look, real)
+	var map := FieldParcels.bake(
+		TacticalMap.from_grid(Fixtures.plains_grid(8)), rect, 5.0, {}, look, real
+	)
 	var pairs := 0
 	var differ := 0
 	for i in real.pieces.size():
@@ -518,4 +520,4 @@ func _fields_map() -> ParcelMap:
 	var grid := Fixtures.plains_grid(4)
 	for c in grid.coords():
 		grid.set_terrain(c, Terrain.Type.FIELDS)
-	return FieldParcels.bake(grid, 1.0, Rect2(-2.0, -2.0, 4.0, 4.0))
+	return FieldParcels.bake(TacticalMap.from_grid(grid), Rect2(-2.0, -2.0, 4.0, 4.0))

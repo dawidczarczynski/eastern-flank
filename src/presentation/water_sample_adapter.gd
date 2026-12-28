@@ -5,8 +5,8 @@ extends RefCounted
 ## an empty sample for a surface without real water (generated and hand-made maps).
 
 
-## The sample of the water drawn over `surface` (`grid` is the surface's grid).
-static func build(_grid: HexGrid, surface: TerrainSurface) -> WaterSample:
+## The sample of the water drawn over `surface`.
+static func build(surface: TerrainSurface) -> WaterSample:
 	if surface == null or surface.water == null:
 		return WaterSample.new()
 	return surface.water.to_sample()
@@ -14,7 +14,7 @@ static func build(_grid: HexGrid, surface: TerrainSurface) -> WaterSample:
 
 ## WaterValidator's violations of the water on the map drawn over `surface` (WaterTerrain.validate:
 ## the whole network is checked, what lies off the map is dropped); none without real water.
-static func check(_grid: HexGrid, surface: TerrainSurface) -> Array[Dictionary]:
+static func check(surface: TerrainSurface) -> Array[Dictionary]:
 	if surface == null or surface.water == null:
 		return []
 	return surface.water.validate()

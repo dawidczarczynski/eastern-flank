@@ -76,17 +76,6 @@ func test_drape_threaded_equals_drape_with() -> void:
 	assert_eq(OverlayGeometry.drape_threaded(PackedVector2Array(), height, 0.05).size(), 0)
 
 
-func test_hover_alpha_range() -> void:
-	assert_true(absf(OverlayGeometry.hover_alpha(0.0) - 0.6) < TOL)
-	var lo := 1.0
-	var hi := 0.0
-	for ms in range(0, 2000, 5):
-		var a := OverlayGeometry.hover_alpha(float(ms))
-		lo = minf(lo, a)
-		hi = maxf(hi, a)
-	assert_true(hi <= 0.85 + TOL and lo >= 0.35 - TOL)
-
-
 func test_boundary_edges_of_one_hex_is_its_outline() -> void:
 	var coords: Array[Vector2i] = [Vector2i(0, 0)]
 	assert_eq(OverlayGeometry.boundary_edges(coords, 1.0).size(), 12)
@@ -119,20 +108,6 @@ func test_edge_ribbons_triangle_count() -> void:
 	var coords: Array[Vector2i] = [Vector2i(0, 0)]
 	var edges := OverlayGeometry.boundary_edges(coords, 1.0)
 	assert_eq(OverlayGeometry.edge_ribbons(edges, 0.1, 3).size(), 6 * 3 * 6)
-
-
-func test_grid_alpha_fades_with_distance() -> void:
-	assert_true(absf(OverlayGeometry.grid_alpha(7.0, false) - 0.16) < TOL)
-	var far := CameraMath.MAX_DISTANCE
-	var mid := (CameraMath.CLOSE_RANGE_DISTANCE + far) * 0.5
-	assert_true(absf(OverlayGeometry.grid_alpha(far, false) - 0.05) < TOL)
-	assert_true(absf(OverlayGeometry.grid_alpha(mid, false) - 0.105) < TOL)
-	assert_true(absf(OverlayGeometry.grid_alpha(100.0, false) - 0.05) < TOL)
-	assert_true(absf(OverlayGeometry.grid_alpha(3.0, false) - 0.16) < TOL)
-
-
-func test_grid_alpha_is_stronger_while_selected() -> void:
-	assert_true(absf(OverlayGeometry.grid_alpha(7.0, true) - 0.24) < TOL)
 
 
 func test_ring_band_keeps_its_full_width_from_three_units_away() -> void:

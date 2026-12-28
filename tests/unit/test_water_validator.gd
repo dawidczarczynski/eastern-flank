@@ -176,7 +176,7 @@ func test_check_is_deterministic() -> void:
 func test_adapter_of_a_grid_without_rivers_is_empty_and_clean() -> void:
 	var grid := HexGrid.new()
 	var surface := TerrainSurface.new(grid)
-	var sample := WaterSampleAdapter.build(grid, surface)
+	var sample := WaterSampleAdapter.build(surface)
 	assert_eq(sample.reaches.size(), 0)
 	assert_eq(WaterValidator.check(sample), [] as Array[Dictionary])
 

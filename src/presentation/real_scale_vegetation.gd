@@ -223,7 +223,9 @@ func prepare(
 		between.call()
 	_forest_masks = WorkerJob.start(
 		func() -> Dictionary:
-			var band := ForestFill.stand_mask_of(source.build(grid, area, ForestFill.MASK_PER_UNIT))
+			var band := ForestFill.stand_mask_of(
+				source.build(TacticalMap.from_grid(grid), area, ForestFill.MASK_PER_UNIT)
+			)
 			var stand := crop_mask(band, area, rect)
 			return {
 				"stand": stand,
@@ -380,7 +382,9 @@ func build_forest(
 			var values := VegetationRanges.values(LookPreset.vegetation())
 			source = HexForestMaskSource.new(MapScale.to_units(float(values["forest_clearing_m"])))
 		area_stand = ForestFill.clear_footprints(
-			ForestFill.stand_mask_of(source.build(grid, area, ForestFill.MASK_PER_UNIT)),
+			ForestFill.stand_mask_of(
+				source.build(TacticalMap.from_grid(grid), area, ForestFill.MASK_PER_UNIT)
+			),
 			area,
 			_footprints
 		)

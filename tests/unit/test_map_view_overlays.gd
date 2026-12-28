@@ -100,76 +100,18 @@ func test_dim_covers_land_outside_reach_only() -> void:
 	assert_false(_view._dim.visible)
 
 
-func test_hover_fill_only_inside_reach() -> void:
-	_use_plains(2)
-	_view.set_hover(Vector2i(1, 0))
-	assert_false(_view._hover_fill.visible, "no selection")
-	assert_true(_view._hover_ring.visible)
-	_view.show_reach(_ring(), COLOR, Vector2i.ZERO)
-	assert_true(_view._hover_fill.visible, "hover moved into reach by selecting")
-	var material := _view._hover_fill.material_override as ShaderMaterial
-	assert_true(GroundOverlay.color_of(material).is_equal_approx(Color(COLOR, 0.18)))
-	_view.set_hover(Vector2i(2, 0))
-	assert_false(_view._hover_fill.visible, "outside reach")
-	assert_true(_view._hover_ring.visible)
-	_view.set_hover(Vector2i(0, 1))
-	assert_true(_view._hover_fill.visible)
-	_view.clear_highlights()
-	assert_false(_view._hover_fill.visible)
-
-
-func test_grid_mode_cycles_and_alpha_follows_camera() -> void:
+## TASK-212: the battle draws no tile grid and no tile under the mouse.
+func test_the_battle_view_has_no_tile_grid_layer() -> void:
 	_use_plains(1)
-	var material := _view._grid_material
-	_view.set_camera_distance((CameraMath.CLOSE_RANGE_DISTANCE + CameraMath.MAX_DISTANCE) * 0.5)
-	assert_true(_view._grid_lines.visible)
-	assert_true(absf(GroundOverlay.color_of(material).a - 0.105) < 0.001)
-	_view.show_reach(_ring(), COLOR, Vector2i.ZERO)
-	assert_true(absf(GroundOverlay.color_of(material).a - 0.1575) < 0.001)
-	_view.cycle_grid_mode()
-	assert_false(_view._grid_lines.visible)
-	_view.cycle_grid_mode()
-	assert_true(_view._grid_lines.visible)
-
-
-func test_grid_lines_stay_out_of_water() -> void:
-	var grid := Fixtures.plains_grid(2)
-	grid.set_terrain(Vector2i(0, 0), Terrain.Type.WATER)
-	grid.set_terrain(Vector2i(1, 0), Terrain.Type.WATER)
-	_make(grid)
-	var vertices := Fixtures.grid_line_vertices(_view)
-	assert_true(vertices.size() > 0)
-	for water: Vector2i in [Vector2i(0, 0), Vector2i(1, 0)]:
-		var w := Hex.to_world(water, _view.hex_size)
-		for v in vertices:
-			var d := Vector2(v.x - w.x, v.z - w.z)
-			var r := 0.0
-			for i in 6:
-				var a := deg_to_rad(60.0 * i)
-				r = maxf(r, d.dot(Vector2(cos(a), sin(a))))
-			assert_true(r / cos(deg_to_rad(30.0)) > 0.999, "vertex inside water tile")
-
-
-func test_g_key_cycles_grid_mode() -> void:
-	_use_plains(1)
-	var controller: Node3D = load("res://src/presentation/battle_controller.gd").new()
-	controller.set("_map_view", _view)
-	controller.set("is_built", true)
-	var event := InputEventKey.new()
-	event.keycode = KEY_G
-	event.pressed = true
-	controller.call("_unhandled_input", event)
-	assert_false(_view._grid_lines.visible)
-	controller.call("_unhandled_input", event)
-	assert_true(_view._grid_lines.visible)
-	# no simulation is set: reaching the turn/animation gate would raise, so G skips it
-	controller.free()
+	assert_true(_view.chunks().layer(&"grid") == null)
+	assert_true(_view.find_child("GridLines", true, false) == null)
 
 
 func test_ground_overlays_share_the_depth_pulled_shader() -> void:
 	_use_plains(2)
 	_view.show_reach(_ring(), COLOR, Vector2i.ZERO)
-	for instance: MeshInstance3D in [_view._hover_ring, _view._reach_line]:
+	_view.show_attack_targets([Vector2i(1, 0)] as Array[Vector2i])
+	for instance: MeshInstance3D in [_view._reach_line, _view._attack_ring]:
 		var material := instance.material_override as ShaderMaterial
 		assert_eq(material.shader.resource_path, "res://assets/shaders/ground_overlay.gdshader")
 		assert_true(material.get_shader_parameter(&"depth_pull") > GpuGrassField.max_clump_height())
@@ -180,7 +122,7 @@ func test_ground_overlays_share_the_depth_pulled_shader() -> void:
 func test_ground_fills_are_not_depth_pulled() -> void:
 	_use_plains(2)
 	_view.show_reach(_ring(), COLOR, Vector2i.ZERO)
-	for instance: MeshInstance3D in [_view._hover_fill, _view._dim]:
+	for instance: MeshInstance3D in [_view._dim]:
 		var material := instance.material_override as ShaderMaterial
 		assert_eq(material.shader.resource_path, "res://assets/shaders/ground_overlay.gdshader")
 		assert_eq(material.get_shader_parameter(&"depth_pull"), 0.0)

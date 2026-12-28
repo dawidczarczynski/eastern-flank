@@ -199,7 +199,9 @@ func test_the_forest_keeps_off_the_buildings() -> void:
 	var grid := Fixtures.plains_grid(3)
 	for c in grid.coords():
 		grid.set_terrain(c, Terrain.Type.FOREST)
-	var fill := ForestFill.new(grid, Shrub._flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
+	var fill := ForestFill.new(
+		TacticalMap.from_grid(grid), Shrub._flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0)
+	)
 	var rect := Shrub.rect_u(_around(Vector2.ZERO, 120.0))
 	var make := func() -> Array: return fill.plan_rect(rect)
 	_check_layer("forest", make, _xz_m, Vector2.ZERO)

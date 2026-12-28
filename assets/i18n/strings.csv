@@ -107,7 +107,7 @@ MARKING OUT THE FIELDS,MARKING OUT THE FIELDS,Wytyczanie pól
 PLANTING FORESTS AND HEDGES,PLANTING FORESTS AND HEDGES,Sadzenie lasów i żywopłotów
 FILLING THE WATER,FILLING THE WATER,Napełnianie wód
 SOWING GRASS AND CROPS,SOWING GRASS AND CROPS,Siew traw i zbóż
-DRAWING THE HEX GRID,DRAWING THE HEX GRID,Rysowanie siatki heksów
+SETTING OUT THE ROADSIDE,SETTING OUT THE ROADSIDE,Ustawianie wyposażenia dróg
 CASTING DISTANT SHADOWS,CASTING DISTANT SHADOWS,Rzucanie dalekich cieni
 DEPLOYING UNITS,DEPLOYING UNITS,Rozmieszczanie jednostek
 PLACING FORESTS FIELDS AND BUILDINGS,"PLACING FORESTS, FIELDS AND BUILDINGS","Sadzenie lasów, pól i zabudowy"
@@ -458,7 +458,6 @@ ORDER_REJECTED_CLOSED_COUNTRY,That country is closed to your forces.,Ten kraj je
 HOVER A HEX,Hover a hex,Najedź na hex
 DEF. MOD,Def. mod,Mod. obr.
 RESET,Reset,Reset
-TIP_GRID_BATTLE,Shows or hides the hex grid over the battlefield.,Pokazuje lub ukrywa siatkę hexów na polu bitwy.
 TIP_GRID_MAP,Shows or hides a thin helper hex grid over the map.,Pokazuje lub ukrywa cienką pomocniczą siatkę hexów na mapie.
 TIP_RESET_VIEW,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
 TIP_DESELECT,Deselects the unit and closes the unit ring.,Odznacza jednostkę i zamyka menu jednostki.

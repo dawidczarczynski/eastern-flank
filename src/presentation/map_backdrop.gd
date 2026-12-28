@@ -33,7 +33,7 @@ func _init(
 	_inner = lattice.rect()
 	_threads = threads
 	var step := Vector2.ONE * TerrainLattice.STEP
-	types = BackdropTypes.new(grid, hex_size, lattice.origin, step, look)
+	types = BackdropTypes.new(TacticalMap.from_grid(grid), lattice.origin, step, look)
 	mesh = BackdropMesh.new(
 		_inner,
 		lattice.cells,

@@ -37,7 +37,7 @@ func _initialize() -> void:
 	var started := Time.get_ticks_usec()
 	surface.water = WaterTerrain.for_grid(grid, MapScale.metres_per_unit)
 	var build_ms := (Time.get_ticks_usec() - started) / 1000.0
-	var sample := WaterSampleAdapter.build(grid, surface)
+	var sample := WaterSampleAdapter.build(surface)
 	if surface.water != null:
 		print(
 			(
@@ -49,7 +49,7 @@ func _initialize() -> void:
 				]
 			)
 		)
-	var found := WaterSampleAdapter.check(grid, surface)
+	var found := WaterSampleAdapter.check(surface)
 	print(
 		(
 			"%s%s: %d reaches, %d bridges"

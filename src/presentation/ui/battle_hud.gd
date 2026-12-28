@@ -13,7 +13,6 @@ signal mission_pressed
 ## A button of the bottom action bar (ids: ACTION_*).
 signal action_pressed(id: StringName)
 
-const ACTION_GRID := &"grid"
 const ACTION_RESET_VIEW := &"reset_view"
 const ACTION_DESELECT := &"deselect"
 const ACTION_SAVE := &"save"
@@ -207,7 +206,6 @@ func set_deployment(view: Dictionary) -> void:
 	if on == was_on:
 		return
 	_action_bar.button(ACTION_RESET_PLACES).visible = on
-	_action_bar.button(ACTION_GRID).visible = not on
 	_action_bar.button(ACTION_RESET_VIEW).visible = not on
 	if FireSupportModel.shown(_fire_support_start):
 		_action_bar.button(ACTION_FIRE_SUPPORT).visible = not on
@@ -542,7 +540,6 @@ func _build_action_bar() -> void:
 		ACTION_RESET_PLACES, "RESET PLACES", "", false, "TIP_RESET_PLACES"
 	)
 	places.visible = false  # only in the deployment phase (set_deployment)
-	_action_bar.add_action(ACTION_GRID, "GRID", "G", true, "TIP_GRID_BATTLE")
 	_action_bar.add_action(ACTION_RESET_VIEW, "RESET VIEW", "HOME", false, "TIP_RESET_VIEW")
 	_action_bar.add_action(ACTION_DESELECT, "DESELECT", "ESC", false, "TIP_DESELECT")
 	_action_bar.add_action(ACTION_SAVE, "SAVE MATCH", "F5", false, "TIP_SAVE_MATCH")

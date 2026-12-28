@@ -150,7 +150,7 @@ func test_hedge_edges_get_a_balk_along_a_polyline() -> void:
 		[{"rings": _rings(ring), "edges": [edges]}], 0, 1.0, _settings_15()
 	)
 	var map := FieldParcels.bake(
-		_plains_grid(), 1.0, Rect2(-1.0, -1.0, 6.0, 6.0), 5.0, {}, null, real
+		TacticalMap.from_grid(_plains_grid()), Rect2(-1.0, -1.0, 6.0, 6.0), 5.0, {}, null, real
 	)
 	assert_true(map != null)
 	var lines := map.hedge_lines()
@@ -178,7 +178,7 @@ func test_neighbouring_parcels_get_distinct_crops() -> void:
 			)
 	var real := RealParcels.from_polygons(polygons, 5)
 	var map := FieldParcels.bake(
-		_plains_grid(), 1.0, Rect2(-1.0, -1.0, 7.0, 7.0), 5.0, {}, null, real
+		TacticalMap.from_grid(_plains_grid()), Rect2(-1.0, -1.0, 7.0, 7.0), 5.0, {}, null, real
 	)
 	for j in 6:
 		for i in 6:
@@ -213,7 +213,7 @@ func test_real_parcels_are_masked_by_forest_cover_not_by_the_field_outline() -> 
 	var ring := _rect_ring(-2.0 * m, -1.0 * m, 2.0 * m, 1.0 * m)
 	var real := RealParcels.from_polygons([{"rings": _rings(ring)}])
 	var map := FieldParcels.bake(
-		_plains_grid(), 1.0, Rect2(-5.0, -5.0, 10.0, 10.0), 5.0, {}, look, real
+		TacticalMap.from_grid(_plains_grid()), Rect2(-5.0, -5.0, 10.0, 10.0), 5.0, {}, look, real
 	)
 	assert_true(map != null, "real parcels bake without FIELD cover")
 	assert_eq(map.kind_at(-1.0, 0.0), FieldParcels.Kind.NONE, "not under the forest")
@@ -239,8 +239,11 @@ func test_bake_without_parcels_is_deterministic() -> void:
 	var map := ImportedMap.find(Scenario.SUWALKI_MAP_ID)
 	var look := CoverLook.make(LandCover.from_imported(map))
 	var suwalki := _suwalki_rect(map)
-	assert_eq(_digest(FieldParcels.bake(grid, 1.0, rect)), DIGEST_GRID_TRUE)
-	assert_eq(_digest(FieldParcels.bake(grid, 1.0, suwalki, 5.0, {}, look)), DIGEST_SUWALKI_TRUE)
+	assert_eq(_digest(FieldParcels.bake(TacticalMap.from_grid(grid), rect)), DIGEST_GRID_TRUE)
+	assert_eq(
+		_digest(FieldParcels.bake(TacticalMap.from_grid(grid), suwalki, 5.0, {}, look)),
+		DIGEST_SUWALKI_TRUE
+	)
 	assert_eq(BattleCover.parcels_for_battle(null, "contact_battle", 1), null, "no polygons")
 
 
@@ -251,7 +254,9 @@ func test_suwalki_parcels_have_distinct_neighbours_and_real_sizes() -> void:
 	assert_true(real != null)
 	var t1 := Time.get_ticks_usec()
 	var look := CoverLook.make(LandCover.from_imported(imported))
-	var map := FieldParcels.bake(_plains_grid(), 1.0, _suwalki_rect(imported), 5.0, {}, look, real)
+	var map := FieldParcels.bake(
+		TacticalMap.from_grid(_plains_grid()), _suwalki_rect(imported), 5.0, {}, look, real
+	)
 	var t2 := Time.get_ticks_usec()
 	var same := 0
 	var pairs := 0
@@ -358,7 +363,7 @@ func test_slanted_edges_are_exact_lines_not_texel_steps() -> void:
 		[{"rings": _rings(left)}, {"rings": _rings(right)}], 3, 1.0, _settings_15()
 	)
 	var map := FieldParcels.bake(
-		_plains_grid(), 1.0, Rect2(-1.0, -1.0, 6.0, 6.0), 5.0, {}, null, real
+		TacticalMap.from_grid(_plains_grid()), Rect2(-1.0, -1.0, 6.0, 6.0), 5.0, {}, null, real
 	)
 	assert_true(map.edges != null)
 	assert_true(map.real_crops[0] != map.real_crops[1], "neighbours differ")

@@ -38,8 +38,6 @@ func _mesh(node_name: String) -> ArrayMesh:
 
 
 func _vertices(node_name: String) -> PackedVector3Array:
-	if node_name == "GridLines":
-		return Fixtures.grid_line_vertices(_view)
 	if node_name == "Backdrop":
 		var all := PackedVector3Array()
 		for sector in _backdrop_sectors():
@@ -176,13 +174,9 @@ func test_ray_over_the_backdrop_picks_no_tile() -> void:
 	assert_true(_view.pick_point(Vector3(0.0, 20.0, 0.0), Vector3.DOWN) != null)
 
 
-func test_hover_is_cleared_when_picking_off_the_map() -> void:
-	_view.set_hover(Vector2i.ZERO)
-	assert_true(_view._hover_ring.visible)
+func test_picking_off_the_map_gives_nothing() -> void:
 	var outer := _backdrop_aabb()
-	# The controller's path: pick_point -> null -> set_hover(null).
-	_view.set_hover(_view.pick_point(Vector3(outer.end.x - 3.0, 20.0, 0.0), Vector3.DOWN))
-	assert_false(_view._hover_ring.visible)
+	assert_eq(_view.pick_point(Vector3(outer.end.x - 3.0, 20.0, 0.0), Vector3.DOWN), null)
 
 
 func test_visible_ground_height_never_below_water_inside_and_outside() -> void:
@@ -199,28 +193,19 @@ func test_visible_ground_height_never_below_water_inside_and_outside() -> void:
 		assert_true(_view.visible_ground_height(x, 0.0) >= TerrainSurface.WATER_SURFACE)
 
 
-func test_grid_lines_stay_on_the_playable_rectangle() -> void:
-	var rect := Rect2(_view._mesh_origin, Vector2(_view._mesh_cells) * _view._mesh_step)
-	for v in _vertices("GridLines"):
-		assert_true(rect.has_point(Vector2(v.x, v.z)), "grid line vertex %s" % v)
-
-
 func test_overlays_stay_on_the_playable_rectangle() -> void:
 	var rect := Rect2(_view._mesh_origin, Vector2(_view._mesh_cells) * _view._mesh_step)
 	var coords: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 1)]
 	_view.show_reach(coords, Color.WHITE, Vector2i.ZERO)
 	_view.show_attack_targets(coords)
 	_view.show_attack_range(coords)
-	_view.set_hover(Vector2i(1, -1))
 	for overlay in [
 		_view._reach_line,
 		_view._dim,
 		_view._attack_fill,
 		_view._attack_ring,
 		_view._range_fill,
-		_view._range_line,
-		_view._hover_fill,
-		_view._hover_ring
+		_view._range_line
 	]:
 		var instance: MeshInstance3D = overlay
 		if instance.mesh == null:

@@ -20,13 +20,47 @@ func after_each() -> void:
 	markers.free()
 
 
-func test_one_marker_per_objective_hex_in_its_owner_colour() -> void:
+func test_one_marker_per_objective_in_its_owner_colour() -> void:
 	assert_eq(markers.get_child_count(), 2)
-	assert_eq(markers.color_of(Vector2i(1, 0)), UiPalette.faction_color(state, 1))
-	assert_eq(markers.color_of(Vector2i(-1, 1)), UiPalette.NEUTRAL_FACTION)
+	assert_eq(markers.color_of(0), UiPalette.faction_color(state, 1))
+	assert_eq(markers.color_of(1), UiPalette.NEUTRAL_FACTION)
+	assert_eq(markers.color_of(2), Color(0, 0, 0, 0))
 
 
-func test_capture_recolours_the_hex() -> void:
+func test_the_ring_is_a_circle_of_the_capture_radius_round_the_point() -> void:
+	var units_per_metre := 1.0 / state.map.metres_per_unit
+	var centre := state.objectives.points[0] * units_per_metre
+	var outer := state.objectives.radius_m * units_per_metre
+	var ring := markers.get_child(0).get_node("Ring") as MeshInstance3D
+	var vertices: PackedVector3Array = ring.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	assert_true(vertices.size() >= ObjectiveMarkers.RING_MIN_SEGMENTS * 6)
+	var lo := INF
+	var hi := 0.0
+	for v in vertices:
+		var d := Vector2(v.x, v.z).distance_to(centre)
+		lo = minf(lo, d)
+		hi = maxf(hi, d)
+	assert_true(absf(hi - outer) < 0.001, "outer edge at %f, radius %f" % [hi, outer])
+	assert_true(absf(lo - (outer - ObjectiveMarkers.RING_WIDTH)) < 0.001, "inner edge %f" % lo)
+
+
+func test_the_ring_scales_with_the_view_and_lies_on_the_ground() -> void:
+	var slope := func(x: float, z: float) -> float: return 0.3 * x - 0.1 * z
+	markers.free()
+	markers = ObjectiveMarkers.new()
+	markers.build(state, 2.0, slope)
+	var per_metre := 2.0 / Hex.SIZE / state.map.metres_per_unit
+	var centre := state.objectives.points[0] * per_metre
+	var ring := markers.get_child(0).get_node("Ring") as MeshInstance3D
+	var outer := 0.0
+	for v: Vector3 in ring.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		outer = maxf(outer, Vector2(v.x, v.z).distance_to(centre))
+		var over: float = v.y - (slope.call(v.x, v.z) as float)
+		assert_true(over > 0.0 and over < 0.1, "%f over the ground" % over)
+	assert_true(absf(outer - state.objectives.radius_m * per_metre) < 0.001)
+
+
+func test_capture_recolours_the_zone() -> void:
 	var event := {
 		"type": &"objective_captured",
 		"index": 1,
@@ -35,8 +69,8 @@ func test_capture_recolours_the_hex() -> void:
 		"previous_owner": -1,
 	}
 	markers.on_captured(state, event)
-	assert_eq(markers.color_of(Vector2i(-1, 1)), UiPalette.faction_color(state, 0))
-	assert_eq(markers.color_of(Vector2i(1, 0)), UiPalette.faction_color(state, 1))
+	assert_eq(markers.color_of(1), UiPalette.faction_color(state, 0))
+	assert_eq(markers.color_of(0), UiPalette.faction_color(state, 1))
 
 
 func test_debug_result_states_are_ended() -> void:

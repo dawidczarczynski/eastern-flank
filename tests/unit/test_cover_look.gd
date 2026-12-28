@@ -135,7 +135,7 @@ func test_farmland_parcels_end_where_the_field_cover_ends() -> void:
 	var grid := _plains()
 	var rect := Rect2(-HALF, -HALF, 2.0 * HALF, 2.0 * HALF)
 	var parcels := FieldParcels.bake(
-		grid, 1.0, rect, FieldParcels.DEFAULT_METRES_PER_PIXEL, {}, look
+		TacticalMap.from_grid(grid), rect, FieldParcels.DEFAULT_METRES_PER_PIXEL, {}, look
 	)
 	assert_true(parcels != null)
 	var crops := 0
@@ -148,14 +148,20 @@ func test_farmland_parcels_end_where_the_field_cover_ends() -> void:
 		if parcels.kind_at(-2.0, z) != FieldParcels.Kind.NONE:
 			crops += 1
 	assert_true(crops > samples * 0.8, "the field cover is farmland (%d / %d)" % [crops, samples])
-	assert_eq(FieldParcels.bake(grid, 1.0, rect, 5.0, {}, _split(O, O)), null, "no field cover")
+	assert_eq(
+		FieldParcels.bake(TacticalMap.from_grid(grid), rect, 5.0, {}, _split(O, O)),
+		null,
+		"no field cover"
+	)
 
 
 func test_forest_mask_follows_the_cover() -> void:
 	var look := _split(F, O)
 	var grid := _plains()
 	var area := Rect2(-2.0, -2.0, 4.0, 4.0)
-	var masks := LandCoverForestMaskSource.new(look, 0.0).build(grid, area, 16.0)
+	var masks := LandCoverForestMaskSource.new(look, 0.0).build(
+		TacticalMap.from_grid(grid), area, 16.0
+	)
 	var forest: Image = masks["forest"]
 	assert_eq(forest.get_size(), Vector2i(64, 64))
 	assert_true(forest.get_pixel(8, 20).r > 0.5, "west: forest")
@@ -186,10 +192,12 @@ func test_forest_mask_keeps_off_the_real_water() -> void:
 	net.bodies.append(body)
 	var margin := 0.1
 	var dry := ForestFill.stand_mask_of(
-		LandCoverForestMaskSource.new(look, 0.0).build(grid, area, 16.0)
+		LandCoverForestMaskSource.new(look, 0.0).build(TacticalMap.from_grid(grid), area, 16.0)
 	)
 	var wet := ForestFill.stand_mask_of(
-		LandCoverForestMaskSource.new(look, 0.0, net, margin).build(grid, area, 16.0)
+		LandCoverForestMaskSource.new(look, 0.0, net, margin).build(
+			TacticalMap.from_grid(grid), area, 16.0
+		)
 	)
 	var points := {
 		"river": Vector2(-1.0, 0.0),
@@ -223,13 +231,15 @@ func _texel(p: Vector2, area: Rect2) -> Vector2i:
 
 func test_backdrop_continues_the_cover_inside_the_raster() -> void:
 	var look := _split(F, O)
-	var types := BackdropTypes.new(_plains(), 1.0, Vector2.ZERO, Vector2.ONE, look)
+	var types := BackdropTypes.new(
+		TacticalMap.from_grid(_plains()), Vector2.ZERO, Vector2.ONE, look
+	)
 	assert_eq(types.shares_at(-2.0, 1.0, 0, 0), {Terrain.Type.FOREST: 1.0})
 	assert_eq(types.shares_at(2.0, 1.0, 0, 0), {Terrain.Type.PLAINS: 1.0})
 	assert_true(is_equal_approx(types.forest_at(-2.0, 1.0, 0, 0), 1.0))
 	assert_eq(types.ring_type(Vector2(-2.0, 1.0), Vector2.ZERO), Terrain.Type.FOREST)
 	# Beyond the raster: the border tiles, as without a raster.
-	var plain := BackdropTypes.new(_plains(), 1.0, Vector2.ZERO, Vector2.ONE)
+	var plain := BackdropTypes.new(TacticalMap.from_grid(_plains()), Vector2.ZERO, Vector2.ONE)
 	assert_eq(types.shares_at(50.0, 50.0, 0, 0), plain.border_shares(0, 0))
 
 

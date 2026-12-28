@@ -4,7 +4,7 @@ const Fixtures := preload("res://tests/fixtures.gd")
 
 
 func _types(grid: HexGrid) -> BackdropTypes:
-	return BackdropTypes.new(grid, 1.0, Vector2(-4.0, -4.0), Vector2(0.25, 0.25))
+	return BackdropTypes.new(TacticalMap.from_grid(grid), Vector2(-4.0, -4.0), Vector2(0.25, 0.25))
 
 
 func test_nearest_tile_type_off_the_map_is_the_closest_tile() -> void:

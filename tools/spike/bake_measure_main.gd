@@ -10,7 +10,7 @@ const MAP_SEED := 12345
 ## Larger layers are measured on an even sample of this many chunks ("sampled", "scale").
 const SAMPLE_CHUNKS := 600
 const BAKE_LAYERS: Array[StringName] = [
-	&"terrain", &"terrain_near", &"buildings_near", &"buildings", &"buildings_far", &"grid"
+	&"terrain", &"terrain_near", &"buildings_near", &"buildings", &"buildings_far"
 ]
 
 var _out := {}

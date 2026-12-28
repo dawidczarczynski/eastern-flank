@@ -131,7 +131,7 @@ func test_hedges_of_a_chunk_equal_the_eager_hedges_there() -> void:
 	var grid := Fixtures.plains_grid(8)
 	for c in grid.coords():
 		grid.set_terrain(c, Terrain.Type.FIELDS)
-	var parcels := FieldParcels.bake(grid, 1.0, Rect2(-16.0, -16.0, 32.0, 32.0))
+	var parcels := FieldParcels.bake(TacticalMap.from_grid(grid), Rect2(-16.0, -16.0, 32.0, 32.0))
 	var surface := TerrainSurface.new(grid)
 	var eager := ScatterPlanner.plan_hedges(grid, surface, parcels)
 	var lazy_total := 0

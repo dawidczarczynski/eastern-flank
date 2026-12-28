@@ -30,7 +30,7 @@ func _fields_map() -> ParcelMap:
 	var grid := Fixtures.plains_grid(4)
 	for c in grid.coords():
 		grid.set_terrain(c, Terrain.Type.FIELDS)
-	return FieldParcels.bake(grid, 1.0, Rect2(-2.0, -2.0, 4.0, 4.0))
+	return FieldParcels.bake(TacticalMap.from_grid(grid), Rect2(-2.0, -2.0, 4.0, 4.0))
 
 
 func test_catalog_has_the_seven_crop_kinds_with_their_data() -> void:

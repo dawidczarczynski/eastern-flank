@@ -133,21 +133,10 @@ static func terrain_mesh(view: MapView) -> ArrayMesh:
 	return result
 
 
-## The vertices of every built grid line chunk of `view`.
-static func grid_line_vertices(view: MapView) -> PackedVector3Array:
-	var result := PackedVector3Array()
-	for node in view.grid_line_nodes():
-		result.append_array(node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
-	return result
-
-
-## Undoes what tests change on a MapView shared between them (TestCase.before_all): highlights,
-## hover, grid mode and camera distance. The built terrain stays.
+## Undoes what tests change on a MapView shared between them (TestCase.before_all): highlights
+## and camera distance. The built terrain stays.
 static func reset_map_view(view: MapView) -> void:
 	view.clear_highlights()
-	view.set_hover(null)
-	if not view._grid_auto:
-		view.cycle_grid_mode()
 	view.set_camera_distance(CameraRig.DEFAULT_DISTANCE)
 
 

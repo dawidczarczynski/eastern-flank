@@ -242,7 +242,7 @@ func _ready() -> void:
 	)
 	LoadTimeline.done("bake_start")
 	if DevTunables.water_errors:
-		WaterErrorOverlay.create(self, $HUD, state.map.grid(), _map_view.surface())
+		WaterErrorOverlay.create(self, $HUD, _map_view.surface())
 	loading.set_progress(LOAD_AFTER_MAP)
 	await _next_frame()
 	if far_shadow:
@@ -875,7 +875,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key.keycode == KEY_F5:  # saving only reads the history, so it works at any time
 		_save_match()
 		return
-	# View settings (grid, minimap), like the camera keys; then the deployment screen's own keys.
+	# View settings (minimap), like the camera keys; then the deployment screen's own keys.
 	if _view_key(key) or _deployment_key(key):
 		return
 	if _campaign_key(key.keycode) or _menu_key(key) or _deployment.is_active():
@@ -904,17 +904,14 @@ func _deployment_key(key: InputEventKey) -> bool:
 	return true
 
 
-## G toggles the hex grid, M folds the minimap; true when the key was one of them.
+## M folds the minimap; true when the key was it.
 func _view_key(key: InputEventKey) -> bool:
 	var plain := not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed)
 	if not plain or (is_inside_tree() and get_viewport().gui_get_focus_owner() is LineEdit):
 		return false
-	if key.keycode == KEY_G:
-		_toggle_grid()
-	elif key.keycode == KEY_M:
-		_hud.minimap().toggle_collapsed()
-	else:
+	if key.keycode != KEY_M:
 		return false
+	_hud.minimap().toggle_collapsed()
 	return true
 
 
@@ -1503,7 +1500,7 @@ func _set_hover(point: Variant, unit: Unit) -> void:
 	_refresh_move_preview()
 
 
-## The tile of the hovered point (terrain strip, minimap, tile hover), null off the map.
+## The tile of the hovered point (terrain strip, minimap), null off the map.
 func _hover_tile() -> Variant:
 	return null if _hover_point == null else _sim.state.map.hex_at(_hover_point)
 
@@ -1525,10 +1522,6 @@ func _refresh_move_preview() -> void:
 	var tile: Variant = _hover_tile()
 	if _hud != null:
 		_hud.minimap().set_hover_hex(tile)
-	# With a planned move the point itself is marked; a lit tile would tell of a hex that no longer
-	# decides anything.
-	var lit := _preview_model.is_empty() and _hovered_unit_id < 0 and not _deployment.is_active()
-	_map_view.set_hover(tile if lit else null)
 	_sync_unit_strip()
 	if tile == null:
 		_terrain_panel.clear()
@@ -1767,7 +1760,6 @@ func _build_hud_root() -> void:
 	_hud.set_fire_support_start(_sim.state.fire_support_left[human_player])
 	_hud.end_turn_pressed.connect(_on_end_turn_pressed)
 	_hud.action_pressed.connect(_on_action_pressed)
-	_hud.action_bar().set_active(BattleHud.ACTION_GRID, true)  # the grid starts on (auto)
 	for id in _hud.action_bar().ids():
 		_audio.hook_button(_hud.action_bar().button(id))
 	_audio.hook_button(_hud.end_button())
@@ -2723,17 +2715,9 @@ func _refresh_hud() -> void:
 	_hud.set_end_enabled(_input_allowed())
 
 
-func _toggle_grid() -> void:
-	var on := _map_view.cycle_grid_mode()
-	if _hud != null:
-		_hud.action_bar().set_active(BattleHud.ACTION_GRID, on)
-
-
-## The bottom action bar: the same effects as the keys G, Home, Esc and F5.
+## The bottom action bar: the same effects as the keys Home, Esc and F5.
 func _on_action_pressed(id: StringName) -> void:
 	match id:
-		BattleHud.ACTION_GRID:
-			_toggle_grid()
 		BattleHud.ACTION_RESET_VIEW:
 			_camera_rig.reset_view()
 		BattleHud.ACTION_RESET_PLACES:

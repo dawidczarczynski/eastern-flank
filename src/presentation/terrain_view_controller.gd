@@ -3,13 +3,13 @@ extends BattleController
 ## Devtools terrain viewer (docs/TOOLS.md, not part of the game): the battle scene's terrain on
 ## its own – the cut of the tactical layer a contact battle at the picked operational hex would
 ## fight on (TerrainViewSetup), with no units, no battle HUD and no rules to play. Only the camera
-## and the grid key (G) work. Esc returns to the staff map's terrain picker.
+## works. Esc returns to the staff map's terrain picker.
 ## The setup comes from BattleOptions.pending_setup, set by the picker (StaffMap --terrain-viewer).
 
 const STAFF_MAP_SCENE := "res://scenes/operational/staff_map.tscn"
 ## LOAD_LOG=0 turns the live load log off (tools/load_time.sh does: its timings stay comparable).
 const LOAD_LOG_ENV := "LOAD_LOG"
-const HINT := "TERRAIN VIEWER  ·  %s  ·  G grid  ·  Esc back to the map"
+const HINT := "TERRAIN VIEWER  ·  %s  ·  Esc back to the map"
 
 
 func _initial_state() -> GameState:

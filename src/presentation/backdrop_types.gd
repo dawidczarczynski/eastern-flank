@@ -14,7 +14,7 @@ const SAMPLES: Array[Vector2] = [
 ]
 
 var _grid: HexGrid
-var _hex_size := 1.0
+var _hex_size := Hex.SIZE
 var _mesh_origin := Vector2.ZERO
 var _mesh_step := Vector2.ONE
 var _nearest_cache: Dictionary = {}
@@ -23,15 +23,15 @@ var _look: CoverLook
 var _cover_rect := Rect2()
 
 
-## `mesh_origin` and `mesh_step` describe the playable terrain mesh grid (MapView's TerrainLattice).
+## `mesh_origin` and `mesh_step` describe the playable terrain mesh grid (MapView's TerrainLattice,
+## world units). The tile types of `map` are the lattice data copied beyond the raster.
 func _init(
-	grid: HexGrid, hex_size: float, mesh_origin: Vector2, mesh_step: Vector2, look: CoverLook = null
+	map: TacticalMap, mesh_origin: Vector2, mesh_step: Vector2, look: CoverLook = null
 ) -> void:
-	_grid = grid
+	_grid = map.grid()
 	_look = look
 	if look != null:
 		_cover_rect = look.world_rect()
-	_hex_size = hex_size
 	_mesh_origin = mesh_origin
 	_mesh_step = mesh_step
 

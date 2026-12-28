@@ -63,7 +63,7 @@ static func geometry(scenario_name: String) -> Dictionary:
 			if (grid.river_links(c) & (1 << i)) != 0:
 				result["rivers"].append([centre, _centre(n)])
 	for unit: Unit in state.units.values():
-		var world := HexBridge.world_of(state, unit.position, 1.0)
+		var world := TacticalSpace.to_world(unit.position, state.map.metres_per_unit)
 		result["units"].append([Vector2(world.x, world.z), unit.owner_id])
 	result["bounds"] = bounds
 	_cache[scenario_name] = result

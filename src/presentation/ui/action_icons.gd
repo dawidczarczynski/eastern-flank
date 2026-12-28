@@ -6,7 +6,6 @@ extends RefCounted
 const GRID := 24.0
 
 const IDS: Array[StringName] = [
-	&"grid",
 	&"reset_view",
 	&"reset_places",
 	&"deselect",
@@ -40,8 +39,6 @@ static func text(id: StringName, active: bool) -> String:
 static func polylines(id: StringName) -> Array[PackedVector2Array]:
 	var lines: Array[PackedVector2Array] = []
 	match id:
-		&"grid":  # one hex
-			lines.append(_hex(Vector2(12, 12), 8.5))
 		&"reset_view", &"reset_places":  # circular arrow
 			lines.append(_arc(Vector2(12, 12), 7.5, -60.0, 250.0))
 			lines.append(_poly([Vector2(17.5, 3.5), Vector2(18.5, 8.5), Vector2(13.5, 8.5)]))
@@ -176,14 +173,6 @@ static func polylines(id: StringName) -> Array[PackedVector2Array]:
 
 static func _poly(points: Array[Vector2]) -> PackedVector2Array:
 	return PackedVector2Array(points)
-
-
-static func _hex(center: Vector2, radius: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in 7:
-		var angle := deg_to_rad(60.0 * i - 30.0)  # pointy top
-		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
-	return points
 
 
 ## Arc from `from_deg` to `to_deg` (degrees, clockwise from +x on screen) as a polyline.

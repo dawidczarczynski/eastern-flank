@@ -190,7 +190,7 @@ func test_roadside_positions_of_an_area_are_a_subset_of_the_whole() -> void:
 
 func test_solitary_trees_are_few_and_stand_near_an_edge() -> void:
 	var grid := _grid(Terrain.Type.FIELDS, 5)
-	var parcels := FieldParcels.bake(grid, 1.0, Rect2(-12.0, -12.0, 24.0, 24.0))
+	var parcels := FieldParcels.bake(TacticalMap.from_grid(grid), Rect2(-12.0, -12.0, 24.0, 24.0))
 	var trees := _plan(grid, Rect2(-9, -9, 18, 18), parcels)
 	assert_true(trees.size() > 10, "some solitary trees: %d" % trees.size())
 	var per_hex := {}
@@ -276,7 +276,7 @@ func test_the_plan_is_deterministic_and_chunks_add_up_to_the_whole() -> void:
 	for c in grid.coords():
 		if c.y == 3:
 			grid.set_terrain(c, Terrain.Type.FIELDS)
-	var parcels := FieldParcels.bake(grid, 1.0, Rect2(-12.0, -12.0, 24.0, 24.0))
+	var parcels := FieldParcels.bake(TacticalMap.from_grid(grid), Rect2(-12.0, -12.0, 24.0, 24.0))
 	var features := TreeFeatureSet.make(
 		PackedVector2Array([Vector2(60, 70), Vector2(-250, 90)]),
 		[PackedVector2Array([Vector2(-300, -100), Vector2(400, 0), Vector2(450, 300)])],
@@ -319,7 +319,7 @@ func test_the_added_trees_grow_the_open_plan_by_at_most_a_fifth() -> void:
 		elif (c.x - c.y) % 7 == 0:
 			grid.set_terrain(c, Terrain.Type.MARSH)
 	var surface := TerrainSurface.new(grid)
-	var parcels := FieldParcels.bake(grid, 1.0, Rect2(-16.0, -16.0, 32.0, 32.0))
+	var parcels := FieldParcels.bake(TacticalMap.from_grid(grid), Rect2(-16.0, -16.0, 32.0, 32.0))
 	var before := 0
 	var plan := ScatterPlanner.plan(grid, surface, SEED, parcels)
 	for key: String in plan:

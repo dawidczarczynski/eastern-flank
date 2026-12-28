@@ -85,7 +85,6 @@ static var quality_choice := QualityChoice.AUTO
 ## Debug run: the devtools page's look switch also applies to normal battles.
 static var battle_overrides := false
 static var look_name: StringName = LookPreset.DEFAULT_PRESET
-static var grid_on := true
 static var fps_overlay := false
 ## Markers at every water error of the battle map (WaterErrorOverlay, TASK-223a).
 static var water_errors := false
@@ -123,10 +122,6 @@ static func quality_override() -> int:
 ## LookPreset the arena should show (the default one outside the arena).
 static func look_preset() -> StringName:
 	return look_name if (active or battle_overrides) else LookPreset.DEFAULT_PRESET
-
-
-static func grid_enabled() -> bool:
-	return grid_on or not active
 
 
 static func camera_min_distance() -> float:

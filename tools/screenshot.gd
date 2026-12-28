@@ -807,8 +807,8 @@ func _hide_debug_layers() -> void:
 	print("SCREENSHOT_HIDE: hid %s" % [hidden])
 
 
-## SCREENSHOT_CLEAN=<hud|panels|decor|grid|units|markers>,... (TASK-317a): takes the whole HUD, its
-## panels (the screen decoration stays), the screen decoration (scanlines, vignette), the hex grid
+## SCREENSHOT_CLEAN=<hud|panels|decor|units|markers>,... (TASK-317a): takes the whole HUD, its
+## panels (the screen decoration stays), the screen decoration (scanlines, vignette)
 ## or the units out of the capture.
 func _hide_screen_layers() -> void:
 	if not _is_battle:
@@ -823,9 +823,6 @@ func _hide_screen_layers() -> void:
 						(panel as Control).visible = false
 			"decor":
 				(_battle.find_child("ScreenDecor", true, false) as Control).visible = false
-			"grid":
-				# Not the node's `visible`: every camera move would show it again.
-				(_battle.get("_map_view") as MapView).set_grid_auto(false)
 			"units":
 				for view: Node in _battle.find_children("*", "UnitView", true, false):
 					(view as Node3D).visible = false

@@ -19,7 +19,7 @@ const STAGES: Array[Array] = [
 	[&"vegetation", "PLANTING FORESTS AND HEDGES"],
 	[&"water_plane", "FILLING THE WATER"],
 	[&"grass", "SOWING GRASS AND CROPS"],
-	[&"grid", "DRAWING THE HEX GRID"],
+	[&"furniture", "SETTING OUT THE ROADSIDE"],
 ]
 ## Shown while the battle waits for the far shadow bake after the build.
 const FAR_SHADOW := "CASTING DISTANT SHADOWS"

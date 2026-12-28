@@ -164,7 +164,9 @@ func test_types_fall_back_to_the_border_copy_beyond_the_raster() -> void:
 	cells.resize(4)
 	cells.fill(LandCover.Kind.FOREST)
 	var look := CoverLook.make(LandCover.from_cells(cells, 2, 2, Vector2(-0.5, -0.5), 1.0))
-	var types := BackdropTypes.new(grid, 1.0, Vector2(-6.0, -6.0), Vector2(0.25, 0.25), look)
+	var types := BackdropTypes.new(
+		TacticalMap.from_grid(grid), Vector2(-6.0, -6.0), Vector2(0.25, 0.25), look
+	)
 	assert_eq(types.shares_at(-9.0, 0.0, 0, 12), types.border_shares(0, 12), "outside: border")
 	assert_eq(types.shares_at(0.2, 0.2, 0, 12), {Terrain.Type.FOREST: 1.0}, "inside: raster")
 	# The ring keeps the map's look.

@@ -16,7 +16,7 @@
 #   SCREENSHOT_SCENARIO=suwalki_battle starts that scenario (Scenario.NAMES) instead of the default one (BattleOptions.DEFAULT_SCENARIO)
 #   SCREENSHOT_CONTACT=<col>:<row>:<col>:<row> starts the contact battle of that attacker / defender hex pair (TASK-094b debug preview) instead of a scenario
 #   EF_AA=msaa4|taa|fsr2_quality|fsr2_balanced|msaa2_fxaa picks the HIGH antialiasing / upscaling candidate (TASK-231; also tools/perf.sh --suite); EF_DYNRES=1 the optional dynamic resolution
-#   EF_LOOK_STUDY=<name>[+<name>...] renders a look of the graphics study (TASK-317a, tools/look_study.gd; also tools/perf.sh --suite); SCREENSHOT_CLEAN=hud,panels,decor,grid,units,markers leaves those layers out of the picture
+#   EF_LOOK_STUDY=<name>[+<name>...] renders a look of the graphics study (TASK-317a, tools/look_study.gd; also tools/perf.sh --suite); SCREENSHOT_CLEAN=hud,panels,decor,units,markers leaves those layers out of the picture
 #   EF_MOOD=storm|haze|clear|rain|dusk picks the light and weather of the ULTRA level (TASK-317b, data/visuals/moods/; default storm)
 #   SCREENSHOT_MIN_DISTANCE=<0.05-7> lets SCREENSHOT_CAMERA / SCREENSHOT_FOCUS zoom closer than the game allows (below 0.18)
 #   SCREENSHOT_NEAR=1 (TASK-317d; also tools/perf.sh) at: / view: shots and suite views switch the near terrain and the full buildings (LOD0) on by the camera's distance, as play does; off (default), a battle that starts far out shows and measures its coarser LODs up close, as every recorded suite row did

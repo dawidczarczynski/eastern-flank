@@ -55,7 +55,7 @@ func test_a_forest_hex_holds_about_2000_trees_derived_from_the_map_scale() -> vo
 	var centre := Hex.to_world(c, Hex.SIZE)
 	var rect := Rect2(Vector2(centre.x, centre.z) - Vector2.ONE * 1.2, Vector2.ONE * 2.4)
 	var count := 0
-	for tree in ForestFill.new(grid, _flat, SEED, rect).plan_rect(rect):
+	for tree in ForestFill.new(TacticalMap.from_grid(grid), _flat, SEED, rect).plan_rect(rect):
 		if Hex.from_world(tree["position"], Hex.SIZE) == c:
 			count += 1
 	var planned: Array = (
@@ -86,14 +86,18 @@ func test_ranges_are_metres_and_scale_with_the_tree_size() -> void:
 func test_scatter_is_deterministic() -> void:
 	var grid := _forest_grid(3)
 	var rect := Rect2(-1.0, -1.0, 2.0, 2.0)
-	var fill := ForestFill.new(grid, _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0))
+	var fill := ForestFill.new(
+		TacticalMap.from_grid(grid), _flat, SEED, Rect2(-4.0, -4.0, 8.0, 8.0)
+	)
 	var first := fill.plan_rect(rect)
 	assert_true(first.size() > 1000, "%d trees" % first.size())
 	assert_eq(fill.plan_rect(rect), first, "same seed, same trees")
 	var halves := fill.plan_rect(Rect2(-1.0, -1.0, 1.0, 2.0))
 	halves.append_array(fill.plan_rect(Rect2(0.0, -1.0, 1.0, 2.0)))
 	assert_eq(halves.size(), first.size(), "chunks add up to the whole")
-	var other := ForestFill.new(grid, _flat, SEED + 1, Rect2(-4.0, -4.0, 8.0, 8.0))
+	var other := ForestFill.new(
+		TacticalMap.from_grid(grid), _flat, SEED + 1, Rect2(-4.0, -4.0, 8.0, 8.0)
+	)
 	assert_true(other.plan_rect(rect) != first, "another seed")
 
 

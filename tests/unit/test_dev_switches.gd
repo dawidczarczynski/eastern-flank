@@ -7,7 +7,6 @@ func after_each() -> void:
 	DevTunables.deactivate()
 	DevTunables.quality_choice = DevTunables.QualityChoice.AUTO
 	DevTunables.look_name = LookPreset.DEFAULT_PRESET
-	DevTunables.grid_on = true
 	DevTunables.fps_overlay = false
 	DevTunables.unlock_camera = false
 	VisualScale.reset()
@@ -18,7 +17,6 @@ func test_defaults_are_todays_behaviour() -> void:
 	DevTunables.activate()
 	assert_eq(DevTunables.quality_override(), -1)
 	assert_eq(DevTunables.look_preset(), LookPreset.DEFAULT_PRESET)
-	assert_true(DevTunables.grid_enabled())
 	assert_false(DevTunables.fps_overlay)
 	assert_eq(DevTunables.camera_min_distance(), CameraMath.MIN_DISTANCE)
 	assert_eq(DevTunables.camera_max_distance(), CameraMath.MAX_DISTANCE)
@@ -27,16 +25,13 @@ func test_defaults_are_todays_behaviour() -> void:
 func test_overrides_count_only_while_active() -> void:
 	DevTunables.quality_choice = DevTunables.QualityChoice.LOW
 	DevTunables.look_name = &"overcast"
-	DevTunables.grid_on = false
 	DevTunables.unlock_camera = true
 	assert_eq(DevTunables.quality_override(), -1)
 	assert_eq(DevTunables.look_preset(), LookPreset.DEFAULT_PRESET)
-	assert_true(DevTunables.grid_enabled())
 	assert_eq(DevTunables.camera_min_distance(), CameraMath.MIN_DISTANCE)
 	DevTunables.activate()
 	assert_eq(DevTunables.quality_override(), GraphicsQuality.Level.LOW)
 	assert_eq(DevTunables.look_preset(), &"overcast")
-	assert_false(DevTunables.grid_enabled())
 
 
 func test_quality_choices_map_to_levels() -> void:

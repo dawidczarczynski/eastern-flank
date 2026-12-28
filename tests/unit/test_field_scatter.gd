@@ -12,7 +12,7 @@ func before_all() -> void:
 	_grid = Fixtures.plains_grid(10)
 	for c in _grid.coords():
 		_grid.set_terrain(c, Terrain.Type.FIELDS)
-	_parcels = FieldParcels.bake(_grid, 1.0, Rect2(-12.0, -12.0, 24.0, 24.0))
+	_parcels = FieldParcels.bake(TacticalMap.from_grid(_grid), Rect2(-12.0, -12.0, 24.0, 24.0))
 
 
 func after_all() -> void:

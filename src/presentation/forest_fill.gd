@@ -51,7 +51,6 @@ var area := Rect2()
 ## Where the forest edge mantle applies (ForestMantle; ForestField: the playable map and a margin).
 var mantle_rect := Rect2()
 
-var _grid: HexGrid
 var _lattice := Callable()
 var _seed := 0
 var _clearing := 0.0
@@ -71,11 +70,11 @@ var _mantle := {}
 var _cover: Image
 
 
-## The fill of `grid` over `area`: `lattice` is Callable(x, z) -> float, the drawn lattice height
+## The fill of `map` over `area`: `lattice` is Callable(x, z) -> float, the drawn lattice height
 ## (thread-safe; MapView.mesh_height_at); `source` says where forest may stand (default: the hex
 ## tiles, HexForestMaskSource – transitional until TASK-108g's land-cover raster).
 func _init(
-	grid: HexGrid,
+	map: TacticalMap,
 	lattice: Callable,
 	seed_value: int,
 	fill_area: Rect2,
@@ -84,7 +83,6 @@ func _init(
 	source: ForestMaskSource = null,
 	stand_mask: Image = null
 ) -> void:
-	_grid = grid
 	_lattice = lattice
 	_seed = seed_value
 	area = fill_area
@@ -97,7 +95,7 @@ func _init(
 	_autumn = LookPreset.autumn_share()
 	if stand_mask == null:
 		var made := source if source != null else HexForestMaskSource.new(_clearing)
-		stand_mask = stand_mask_of(made.build(grid, fill_area, MASK_PER_UNIT))
+		stand_mask = stand_mask_of(made.build(map, fill_area, MASK_PER_UNIT))
 	_mask = stand_mask
 	_mask_size = stand_mask.get_size()
 	_mask_bytes = stand_mask.get_data()
