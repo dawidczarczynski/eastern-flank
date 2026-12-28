@@ -374,7 +374,9 @@ static func drape_lifted(
 static func road_material(ground: ShaderMaterial) -> ShaderMaterial:
 	BuildingGround.ensure_globals()
 	var result := ShaderMaterial.new()
-	result.shader = ROAD_SHADER
+	result.shader = SceneGround.shader_of(ROAD_SHADER)
+	if LookPreset.water_sky().has("color"):  # a mood's; read only while the ground is wet
+		result.set_shader_parameter(&"wet_sky", LookPreset.water_sky()["color"])
 	for key: StringName in [&"albedo_height", &"layer_tint"]:
 		result.set_shader_parameter(key, ground.get_shader_parameter(key))
 	# One sample per pixel, no distance cross-fade: the ground's far pattern (TASK-134), which

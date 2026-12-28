@@ -44,9 +44,9 @@ vegetation = Dictionary[String, Variant]({
 "mantle_value": 1.1,
 "reed_impostor_cell_m": 2.5,
 "reed_impostor_range_m": 1400.0,
-"reed_impostor_shade": 0.7,
+"reed_impostor_shade": 0.62,
 "reed_impostor_shoulder": 0.15,
-"reed_impostor_size_k": 3.0,
+"reed_impostor_size_k": 2.3,
 "shrub_edge_k": 2.4,
 "shrub_value": 0.5,
 "speck_min_luma": 0.02

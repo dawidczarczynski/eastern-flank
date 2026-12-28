@@ -50,3 +50,4 @@ cloud_period_m = 3400.0
 panorama_base_deg = 6.0
 water_sky = Color(0.7647, 0.7765, 0.7216, 1)
 water_sky_strength = 0.55
+horizon_deg = 2.6

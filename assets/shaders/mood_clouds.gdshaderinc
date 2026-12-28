@@ -17,6 +17,8 @@ uniform vec3 sky_mid : source_color;
 uniform vec3 cloud_light : source_color;
 uniform vec3 haze : source_color;
 uniform float energy = 1.0;
+// Where the clouds have come out of the haze (sine of the elevation) and the haze's brightness there.
+uniform vec2 horizon = vec2(0.014, 1.0);
 // World units.
 uniform float cloud_height = 9.0;
 
@@ -54,6 +56,6 @@ vec3 mood_sky_colour(vec3 dir) {
 	vec3 own = photo / max(light, 0.001) * dot(c, vec3(0.2126, 0.7152, 0.0722));
 	c = mix(c, own, own_color);
 	// The ground ends in the haze's colour: the sky starts with it.
-	c = mix(haze, c, smoothstep(-0.002, 0.014, up));
+	c = mix(haze * horizon.y, c, smoothstep(-0.002, horizon.x, up));
 	return c * energy;
 }

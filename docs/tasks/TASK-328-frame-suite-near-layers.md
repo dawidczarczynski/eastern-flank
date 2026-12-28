@@ -1,4 +1,4 @@
-# TASK-328: Frame suite measures what the player sees close up (near layers on), HIGH `stress` back under 16.6 ms
+# TASK-328: Frame suite measures what the player sees close up (near layers on), HIGH `stress` to 15.8 ms or less
 
 - **Status**: idea
 - **Layers**: presentation + tools
@@ -10,7 +10,7 @@
 
 ## Goal
 
-The frame gate covers the near terrain and the full-detail buildings that play switches on, and HIGH holds 60 FPS with them.
+The frame gate covers the near terrain and the full-detail buildings that play switches on, HIGH holds 60 FPS with them, and HIGH `stress` is at 15.8 ms or less, including its first frame. This comes before anything from ULTRA goes to HIGH (TASK-332, 333, 335).
 
 ## Context
 
@@ -18,11 +18,19 @@ Found in TASK-317d (2026-12-26). `BattleController.debug_focus_point` never call
 
 TASK-317e (2026-12-26) saw the same with the near layers on: 3 blocking compiles each at `in_forest`, `town` and `scene_estate_main` on ULTRA; HIGH has them at `scene_estate_main` too.
 
+TASK-317g (near layers off): HIGH `stress` 16.27 to 16.34 ms of 16.6 ms, and it drops its first frame at 84 to 86 ms. The mood and ground parts proposed for HIGH need at least 0.5 ms freed here.
+
+## Decisions so far
+
+- Target: HIGH `stress` 15.8 ms or less on average, including its first frame (about 85 ms today).
+
 ## Open questions (for /refine-task)
 
 1. Switch the suite to near layers on for good (new baseline), or record both variants?
 2. Where does the time go at `stress`: near terrain, full-detail buildings or the crowd?
 3. Which pipelines compile late, and can they be warmed up behind the loading screen?
+4. Does the 15.8 ms target hold with the near layers on (17.73 ms measured in TASK-317d) or off (16.3 ms in TASK-317g)?
+5. What limit does the first frame get, and what causes it?
 
 ## Acceptance criteria (testable)
 

@@ -871,6 +871,7 @@ static func _scene_material(
 					"river_tree_back_m": scene.river_tree_back_m,
 					"lake_over_m": scene.river_lake_fade_m,
 					"river_open_m": scene.river_open_m,
+					"river_bank": Vector2(scene.river_bank_m, scene.river_bank_share),
 				}
 			)
 		)

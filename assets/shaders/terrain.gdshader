@@ -21,6 +21,9 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 #include "res://assets/shaders/damage_field.gdshaderinc"
 #include "res://assets/shaders/building_flatten.gdshaderinc"
 #include "res://assets/shaders/chunk_fade.gdshaderinc"
+#ifdef SCENE_WET
+#include "res://assets/shaders/scene_wet.gdshaderinc"
+#endif
 
 // Fade-in of a fine / near chunk built after the first frame (TASK-275n, ChunkFade,
 // chunk_fade.gdshaderinc): below 1 its vertices morph from the coarser surface it replaces – UV.x
@@ -425,8 +428,21 @@ void fragment() {
 	ALBEDO = albedo;
 	EMISSION = water_sky;
 	float roughness = mix(mix(roughness_min, 1.0, rough_ao.x), 0.08, water_cover);
+#ifdef SCENE_WET
+	// After rain: grass holds little of it, bare soil and yards are dark and shine, with puddles.
+	float wet_grey = town_on ? 1.0 - smoothstep(0.12, 0.3, (max(albedo.r, albedo.g) - albedo.b) / max(albedo.g, 0.01)) : 0.0;
+	float wet_bare = max(wet_grey, smoothstep(0.02, 0.3, (albedo.r - albedo.g * 0.93) / max(albedo.g, 0.01)));
+	float wet_film = scene_wet.x * mix(0.35, 1.0, wet_bare) * (1.0 - water_cover);
+	float wet_pool = wet_grey * scene_puddle(xz * metres_per_unit, foot_m) * (1.0 - water_cover);
+	ALBEDO *= mix(1.0, 0.55, wet_film) * mix(1.0, 0.6, wet_pool);
+	roughness = mix(mix(roughness, 0.45, wet_film), 0.07, wet_pool);
+	n = normalize(mix(n, vec3(0.0, 0.0, 1.0), wet_pool));
+	ROUGHNESS = roughness;
+	SPECULAR = mix(mix(specular, 0.2, wet_film * wet_bare), 0.5, wet_pool);
+#else
 	ROUGHNESS = roughness;
 	SPECULAR = specular;
+#endif
 	AO = mix(1.0, rough_ao.y, ao_strength);
 	n = normalize(mix(n, vec3(0.0, 0.0, 1.0), water_cover));
 	vec3 normal = normalize(TANGENT * n.x + BINORMAL * n.y + NORMAL * n.z);

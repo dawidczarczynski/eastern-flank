@@ -103,6 +103,8 @@ uniform float flow_scale = 1.0;
 uniform float river_tree_back_m = 3.0;
 // The width from which a river mirrors its whole tree line.
 uniform float river_open_m = 25.0;
+// Height of what grows on a river's banks and hides the low sky from the water, and its share.
+uniform vec2 river_bank = vec2(3.0, 0.8);
 // From where to where into a lake its river fades out (metres).
 uniform vec2 lake_over_m = vec2(1.0, 4.0);
 const float FLOW_CYCLE_S = 6.0;
@@ -343,6 +345,11 @@ void fragment() {
 	float whole = max(smoothstep(0.0, FIELD_SEEN_M, -d_lake), smoothstep(0.0, FIELD_SEEN_M, d_river));
 #endif
 	float trees_share = 0.97 * mix(river_tree_share, 1.0, whole);
+#ifdef SCENE_RIVER
+	// From above a narrow river mirrors the grass and bushes of its far bank, not the pale horizon.
+	float bank_over = river_bank.x * (0.75 + 0.5 * scene_noise(p / 7.3)) - tan_up * 1.3 * reach.z;
+	mirrored = mix(mirrored, tree_color.rgb * 0.8, river_bank.y * smoothstep(-1.0, 1.5, bank_over) * (1.0 - flow.w));
+#endif
 	float here = mirror_on * (1.0 - step(2.0 * units_per_m, abs(world_pos.y - mirror_level)));
 	if (here < 1.0 && (forest_on || parks_on)) {
 		mirrored = mix(mirrored, tree_color.rgb * 0.45, trees_share * (1.0 - here) * tree_line(world_pos.xz, away, tan_up));

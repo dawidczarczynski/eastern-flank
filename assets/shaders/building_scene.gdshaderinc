@@ -9,6 +9,10 @@
 
 // Per kind: a (width, height, sill, depth), b (style, panes, rail height, far tone), c (painted
 // field, kind on the ground floor or -1).
+#ifdef SCENE_WET
+#include "res://assets/shaders/scene_ground.gdshaderinc"
+#include "res://assets/shaders/scene_wet.gdshaderinc"
+#endif
 uniform vec4 scene_kind_a[24];
 uniform vec4 scene_kind_b[24];
 uniform vec4 scene_kind_c[24];
@@ -665,6 +669,16 @@ void fragment() {
 	} else {
 		spot.albedo *= detail;
 	}
+#ifdef SCENE_WET
+	if (world_normal.y > 0.3) {
+		// Rain on the roofs: it stands on flat ones and has run off the pitched ones.
+		float pool = world_normal.y > 0.985 ? scene_puddle(v_uv * 1.7 + v_seed * 91.0, 1.7 * max(uv_fw.x, uv_fw.y)) : 0.0;
+		float film = scene_wet.z * (world_normal.y > 0.985 ? 1.0 : 0.75);
+		spot.albedo *= mix(1.0, 0.55, film) * mix(1.0, 0.7, pool);
+		spot.rough = mix(mix(spot.rough, 0.4, film), 0.08, pool);
+		spot.specular = mix(0.2, 0.5, pool);
+	}
+#endif
 	vec3 wall_normal = NORMAL;
 	if (spot.normal.z < 0.9999) {
 		vec3 world = along * spot.normal.x + vec3(0.0, spot.normal.y, 0.0) + world_normal * spot.normal.z;

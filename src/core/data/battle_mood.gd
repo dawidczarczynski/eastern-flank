@@ -46,6 +46,10 @@ const ENV := "EF_MOOD"
 @export var sky_mid := Color("#8fa6a8")
 @export var cloud_light := Color("#f0dfc4")
 @export var sky_energy := 1.0
+## Height over the horizon at which the clouds have come out of the haze, and the brightness of the
+## haze under them (1: that of the land's far end, which melts into the same colour).
+@export var horizon_deg := 0.8
+@export var horizon_light := 1.0
 
 ## The sky lakes and rivers mirror.
 @export var water_sky := Color("#8fa0a0")
@@ -92,6 +96,18 @@ const ENV := "EF_MOOD"
 @export var unit_paint_knee := 0.06
 @export var unit_paint_mid := 0.05
 @export_range(0.0, 1.0) var unit_paint_hue := 0.6
+
+## The weather on the ground (TASK-317g): how wet open ground, roads and roofs are, and the share of
+## hard ground under puddles. All 0: the shaders are compiled without it.
+@export_group("Wet")
+@export_range(0.0, 1.0) var wet_ground := 0.0
+@export_range(0.0, 1.0) var wet_roads := 0.0
+@export_range(0.0, 1.0) var wet_roofs := 0.0
+@export_range(0.0, 1.0) var puddles := 0.0
+
+## Lit windows against SceneBuildings.lit_share: none at noon, more in the evening.
+@export_group("Windows")
+@export var window_light := 1.0
 
 @export_group("Grade")
 @export var exposure := 1.15
@@ -174,6 +190,9 @@ func problem() -> String:
 		unit_light_from_m >= 0.0 and unit_light_from_m < unit_light_full_m,
 		"unit_paint_knee and unit_light_tone must be positive":
 		minf(unit_paint_knee, unit_light_tone) > 0.0,
+		"horizon_deg, horizon_light and sky_energy must be positive":
+		minf(minf(horizon_deg, horizon_light), sky_energy) > 0.0,
+		"window_light must not be negative": window_light >= 0.0,
 		"shaft numbers must not be negative, shaft_height_m positive":
 		shaft_height_m > 0.0 and shaft_density_per_km >= 0.0 and shaft_energy >= 0.0,
 	}

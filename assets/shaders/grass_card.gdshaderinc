@@ -101,11 +101,23 @@ vec3 grass_colour(vec2 p, int kind, float tint, float dry, bool wet) {
 	return scene_ground(mix(base, target, kind_mix[kind]), p, 1.0);
 }
 
+#ifdef SCENE_LOOK
+// Uneven 0 .. 1 along a card, another for every card (`own`).
+float grass_foot(float u, float own) {
+	return 0.5 + 0.5 * scene_noise(vec2(u * 9.0, own * 700.0));
+}
+#endif
+
 void fragment() {
 	vec4 texel = texture(card, UV);
 	if (texel.a < 0.5) {
 		discard;
 	}
+#ifdef SCENE_LOOK
+	if (reed_impostor && height_k < 0.34 * grass_foot(UV.x, COLOR.g)) {
+		discard; // the stems of a far belt stand in the water one by one: no straight foot
+	}
+#endif
 	if (mode == 3) {
 		ALBEDO = texel.rgb;
 	} else if (mode == 1) {
@@ -121,7 +133,7 @@ void fragment() {
 #ifdef SCENE_LOOK
 		if (reed_impostor) {
 			// One belt, not a row of bright tops: the card's own light and dark are evened out.
-			ALBEDO = COLOR.rgb * mix(0.7, 1.0, height_k) * mix(0.8, 1.0, texel.g);
+			ALBEDO = COLOR.rgb * mix(0.35, 1.0, height_k) * mix(0.62, 1.0, texel.g);
 		}
 #endif
 	} else {

@@ -47,10 +47,10 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-317e](TASK-317e-scene-lake-shore.md) | Model scene (4/6): lake shore – depth, reflections, reeds; then the first review page | 🔵 done | TASK-317d |
 | [TASK-317f](TASK-317f-scene-life-units.md) | Model scene (5/6): parked cars and small props, units with ground contact at real size | 🔵 done | TASK-317e |
 | [TASK-331](TASK-331-ultra-rivers-like-lakes.md) | Model scene: ULTRA rivers look like the lakes | 🔵 done | TASK-317e, TASK-317f |
-| [TASK-317g](TASK-317g-scene-whole-picture.md) | Model scene (6/6): whole picture, all moods, what goes to HIGH; final review page | 🟢 ready | TASK-317f, TASK-331 |
+| [TASK-317g](TASK-317g-scene-whole-picture.md) | Model scene (6/6): whole picture, all moods, what goes to HIGH; final review page | 🔵 done | TASK-317f, TASK-331 |
 | [TASK-326](TASK-326-war-effects-damaged-buildings-look.md) | War effects and damaged buildings (look) | 💡 idea | – (soft: TASK-237, TASK-317g) |
 | [TASK-327](TASK-327-lighter-hud-markers-by-distance.md) | Battle HUD: lighter panels, markers that change with distance | 💡 idea | TASK-317g (soft: TASK-320) |
-| [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees; HIGH `stress` back under 16.6 ms | 💡 idea | – (soft: TASK-317g) |
+| [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees; HIGH `stress` to 15.8 ms or less | 💡 idea | – (soft: TASK-317g) |
 | [TASK-329](TASK-329-video-memory-between-battles.md) | Video memory does not grow from battle to battle | 💡 idea | – |
 | [TASK-320](TASK-320-clean-battle-picture.md) | Clean battle picture: hex grid hidden by default, no scanlines over the world, calmer wall and roof colours | 💡 idea | – (soft: TASK-317a) |
 | [TASK-321](TASK-321-calmer-ground-colours.md) | Battle graphics: calmer, darker ground and vegetation colours | 💡 idea | TASK-317a |
@@ -58,6 +58,16 @@ Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are 
 | [TASK-323](TASK-323-light-grade-and-haze.md) | Battle graphics: soft shadows, low-contrast grade, sky and haze that follows the camera height | 💡 idea | TASK-317a (soft: TASK-321) |
 | [TASK-324](TASK-324-mood-per-battle.md) | Battle graphics: every battle gets its time of day and weather | 💡 idea | TASK-321, TASK-323 |
 | [TASK-325](TASK-325-cheap-wet-surfaces.md) | Battle graphics: wet ground, roads and roofs at a lower cost | 💡 idea | TASK-324 |
+| [TASK-332](TASK-332-high-mood-light-sky-grade.md) | HIGH takes the mood light, cloud sky and grade | 💡 idea | TASK-328 |
+| [TASK-333](TASK-333-high-ground-streets-far-land.md) | HIGH takes the ground, street and far-land look and the water paint cap | 💡 idea | TASK-328 (soft: TASK-332) |
+| [TASK-334](TASK-334-cheaper-lake-river-shader.md) | Cheaper lake and river shader | 💡 idea | – (soft: TASK-317g) |
+| [TASK-335](TASK-335-high-lake-river-water.md) | HIGH takes the lake and river water | 💡 idea | TASK-334, TASK-328 |
+| [TASK-336](TASK-336-cheaper-ultra-far-forest.md) | Cheaper ULTRA far forest in `overview` | 💡 idea | – (soft: TASK-317g) |
+| [TASK-337](TASK-337-ultra-wet-tracks-sun-glint.md) | ULTRA wet surfaces, second pass: wet vehicle tracks and sun glint on roads | 💡 idea | – (soft: TASK-317g, TASK-325) |
+| [TASK-338](TASK-338-ultra-yards-kerbs-paths-cars.md) | ULTRA yards: kerbs, natural path ends, more yard cars | 💡 idea | – (soft: TASK-317g) |
+| [TASK-339](TASK-339-ultra-far-building-windows.md) | ULTRA window pattern on buildings beyond 2 km | 💡 idea | – (soft: TASK-317g) |
+| [TASK-340](TASK-340-ultra-bent-branches.md) | ULTRA bent, uneven branches on trees up close | 💡 idea | – (soft: TASK-317g) |
+| [TASK-341](TASK-341-ultra-river-mouth-colour.md) | ULTRA river mouth darker than the lake on `suwalki_battle` | 💡 idea | – (soft: TASK-317g) |
 | [TASK-313](TASK-313-town-green-load-time.md) | Town green: cut its load time to 0.5 s (now +1.4 s on `contact_battle`, +0.7 s on `suwalki_battle`); GPU buffers freed on leaving a battle | 💡 idea | – (soft: TASK-274f) |
 | [TASK-315](TASK-315-town-furniture-plan-time.md) | Town furniture: chunk plan within 20 ms (now 35 ms warm, 125 ms cold) | 💡 idea | – (soft: TASK-274f, TASK-313) |
 | [TASK-318](TASK-318-town-fences-frame-and-plan-time.md) | Town fences: worst frame at `town` (13-15 ms, was 12.3) and chunk plan time (cold worst 506 ms, limit 20) | 💡 idea | – (soft: TASK-274f, TASK-313, TASK-315) |

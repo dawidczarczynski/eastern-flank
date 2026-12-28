@@ -16,6 +16,9 @@ uniform vec3 haze : source_color = vec3(0.8);
 // because it has to end before the camera's far plane).
 uniform vec2 melt = vec2(90.0, 200.0);
 
+// How wet the open ground is (x; scene_wet.gdshaderinc, zero in dry moods).
+global uniform vec4 scene_wet;
+
 varying vec3 world_pos;
 
 void vertex() {
@@ -31,6 +34,9 @@ void fragment() {
 		land = mix(land, layer.rgb, layer.a);
 	}
 	land = scene_ground(land, world_pos.xz, 50.0);
+	// As dark after rain as the terrain it goes on from (terrain.gdshader, SCENE_WET).
+	float bare = smoothstep(0.02, 0.3, (land.r - land.g * 0.93) / max(land.g, 0.01));
+	land *= mix(1.0, 0.55, scene_wet.x * mix(0.35, 1.0, bare));
 	float gone = smoothstep(melt.x, melt.y, length(world_pos.xz - CAMERA_POSITION_WORLD.xz));
 	ALBEDO = land * cloud_shadow_factor(world_pos.xz) * (1.0 - gone);
 	EMISSION = haze * gone;

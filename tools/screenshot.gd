@@ -380,8 +380,9 @@ func _capture() -> void:
 			if not await apply.call(argument):
 				return
 			suffix = "%s_%s" % [state, argument.replace(";", "_")]
-		elif state == "zoom":
-			if not await _zoom_shot(argument, base):
+		elif state == "seq" or state == "zoom":
+			var capture := _sequence_shot if state == "seq" else _zoom_shot
+			if not await capture.call(argument, base):
 				return
 			continue
 		elif not _apply_gallery_state(state, argument):
@@ -443,6 +444,34 @@ func _apply_at_shot(argument: String) -> bool:
 	)
 	for _i in VIEW_SETTLE_FRAMES:
 		await process_frame
+	return true
+
+
+## seq:<x>;<z>;<yaw degrees>;<distance>;<frames>;<step m> (TASK-317g): settles there like at:, then
+## moves the camera sideways by the step every frame (0: a still camera) and keeps every frame; they
+## are saved afterwards, so that saving does not stretch the time between them.
+func _sequence_shot(argument: String, base: String) -> bool:
+	var parts := argument.split(";")
+	if parts.size() != 6 or parts[4].to_int() < 1:
+		_fail("SCREENSHOT_SHOTS seq:%s needs 6 values" % argument, 2)
+		return false
+	if not await _apply_at_shot(";".join(parts.slice(0, 4))):
+		return false
+	var target := Vector2(parts[0].to_float(), parts[1].to_float())
+	var yaw := deg_to_rad(parts[2].to_float())
+	var right := root.get_camera_3d().global_basis.x
+	var step := Vector2(right.x, right.z).normalized() * MapScale.to_units(parts[5].to_float())
+	var images: Array[Image] = []
+	for _i in parts[4].to_int():
+		target += step
+		_battle.call("debug_focus_point", target, yaw, parts[3].to_float())
+		_hide_screen_layers()
+		await RenderingServer.frame_post_draw
+		images.append(root.get_texture().get_image())
+	DirAccess.make_dir_recursive_absolute(base.get_base_dir())
+	for k in images.size():
+		images[k].save_png("%s_seq_%s_%s_%s_%02d.png" % [base, parts[0], parts[3], parts[5], k])
+	print("Sequence saved: %d frames of %s" % [images.size(), argument])
 	return true
 
 
@@ -632,8 +661,13 @@ func _grab_and_save(path: String) -> bool:
 	print("Screenshot saved: ", path)
 	print(
 		(
-			"Timing: engine + scripts %.1f s, scene built %.1f s, saved %.1f s"
-			% [_script_ms / 1000.0, _built_ms / 1000.0, Time.get_ticks_msec() / 1000.0]
+			"Timing: engine + scripts %.1f s, scene built %.1f s, saved %.1f s; video memory %d MB"
+			% [
+				_script_ms / 1000.0,
+				_built_ms / 1000.0,
+				Time.get_ticks_msec() / 1000.0,
+				Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+			]
 		)
 	)
 	return true
@@ -876,6 +910,9 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_SHOTS=view:overview,view:mid,view:shore,view:in_forest,pan:mid.
 ## zoom:<x>;<z>;<yaw>;<from>;<to>;<frames>;<captures> (TASK-245, <out>_zoom_<k>.png) zooms
 ## from one camera distance to another over that many frames and captures mid-move (_zoom_shot).
+## seq:<x>;<z>;<yaw>;<distance>;<frames>;<step m> (TASK-317g,
+## <out>_seq_<x>_<distance>_<step>_<k>.png) keeps every frame of a slow sideways camera move
+## (step 0: a still camera), to look for flicker.
 ## salvo:<attacker id>-<target id>-<frames>[;<x>;<z>;<yaw>;<distance>] (TASK-302) plays an attack
 ## (like SCREENSHOT_SALVO, also an infantry squad's) and captures it that many frames later.
 ## SCREENSHOT_HIDE=<name prefix>,... hides those 3D nodes before every capture (which layer draws

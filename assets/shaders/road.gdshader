@@ -10,6 +10,11 @@ render_mode cull_disabled, specular_disabled, shadows_disabled;
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/scene_ground.gdshaderinc"
 #include "res://assets/shaders/building_flatten.gdshaderinc"
+#ifdef SCENE_WET
+#include "res://assets/shaders/scene_wet.gdshaderinc"
+// The sky the wet road mirrors (BattleMood.water_sky).
+uniform vec3 wet_sky : source_color = vec3(0.6);
+#endif
 
 uniform sampler2DArray albedo_height : source_color, filter_linear_mipmap, repeat_enable;
 // Same layer indices, repeat and tints as terrain.gdshader (TerrainGround).
@@ -301,6 +306,14 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 	}
 	if (scene_street.z > 0.0 && !paved) {
 		road = scene_ground(road, xz, px);
+#ifdef SCENE_LOOK
+		// Close up: grit, small stones and trodden hollows the scan is too coarse for.
+		float grit = 1.0 - smoothstep(0.03, 0.12, px);
+		if (grit > 0.0) {
+			float stones = smoothstep(0.62, 0.8, vnoise(m_xz * 17.0)) * vnoise(m_xz * 5.0);
+			road *= 1.0 + grit * (0.3 * (vnoise(m_xz * 31.0) - 0.5) + 0.22 * (vnoise(m_xz * 7.0) - 0.5) + 0.8 * stones);
+		}
+#endif
 	}
 	if (ruts) {
 		float offset = rut_offset * 2.0 * half_m;
@@ -328,6 +341,10 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 		if (marking == 3 || edge_lines) {
 			m = max(m, stripe(a - (half_m - edge_line_inset_m), marking_m));
 		}
+#ifdef SCENE_LOOK
+		// ULTRA: a line narrower than a pixel is as faint as its share of it.
+		m *= clamp(2.0 * marking_m / px, 0.0, 1.0);
+#endif
 		road = mix(road, paint, m * 0.75 * (0.7 + 0.3 * vnoise(m_xz * 5.0)));
 	}
 	if (paint_kind == 1 && road_b.w < 0.5 && abs(road_a.z) < 0.55 * cycle_symbol_m.y) {
@@ -457,6 +474,17 @@ void fragment() {
 		}
 		ALBEDO = real.rgb;
 		ROUGHNESS = real_roughness;
+#ifdef SCENE_WET
+		vec2 wet_m = xz / units_per_m;
+		float wet_px = max(length(dFdx(wet_m)), length(dFdy(wet_m)));
+		float pool = scene_puddle(wet_m, wet_px) * step(tilt, 0.0) * step(abs(across_m), road_b.x) * step(0.001, scene_wet.y);
+		float film = scene_wet.y * (0.75 + 0.25 * scene_noise(wet_m / 5.3));
+		ALBEDO *= mix(1.0, 0.5, film) * mix(1.0, 0.6, pool);
+		// The sky in the water by hand: with Godot's specular this shader takes a minute to compile.
+		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float mirrored = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+		EMISSION = wet_sky * mirrored * mix(0.3 * film, 1.0, pool);
+#endif
 		ALPHA = real.a;
 	} else {
 		float a = abs(across);

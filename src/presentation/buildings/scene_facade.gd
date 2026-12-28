@@ -427,7 +427,12 @@ static func uniforms(look: SceneBuildings) -> Dictionary:
 		&"scene_homes": homes(SceneGround.life()),
 		&"scene_cloth": cloth(SceneGround.life()),
 		&"scene_shares":
-		Vector4(look.renovated_share, look.lit_share, look.glazed_share, look.panel_swing),
+		Vector4(
+			look.renovated_share,
+			clampf(look.lit_share * SceneGround.window_light(), 0.0, 1.0),
+			look.glazed_share,
+			look.panel_swing
+		),
 		&"scene_wear": Vector4(look.wear.x, look.wear.y, look.wear.z, look.joint_dark),
 		&"scene_balcony_reach": MapScale.to_units(look.balcony_reach_m),
 	}

@@ -14,10 +14,24 @@ const UNIT_REACH := &"scene_unit_reach"
 const UNIT_PAINT := &"scene_unit_paint"
 ## The preprocessor name a shader's ULTRA variant is compiled with (shader_of).
 const DEFINE := "#define SCENE_LOOK\n"
+## The same with the wet surfaces of a mood after rain (scene_wet.gdshaderinc, TASK-317g).
+const DEFINE_WET := "#define SCENE_LOOK\n#define SCENE_WET\n"
+const WET := &"scene_wet"
+## The shaders with code under SCENE_WET; only these get another compile in a wet mood.
+const WET_SHADERS: Array[String] = [
+	"res://assets/shaders/terrain.gdshader",
+	"res://assets/shaders/road.gdshader",
+	"res://assets/shaders/building_lod0.gdshader",
+	"res://assets/shaders/building_lod1.gdshader",
+	"res://assets/shaders/building_far.gdshader",
+]
 
 static var _on := false
 static var _look: SceneLook
 static var _variants: Dictionary[Shader, Shader] = {}
+static var _wet_variants: Dictionary[Shader, Shader] = {}
+static var _wet := false
+static var _window_light := 1.0
 
 
 ## Sets the colours of `look`; null switches them off.
@@ -35,6 +49,26 @@ static func light_units(mood: BattleMood) -> void:
 	var values := unit_values(mood)
 	for key: StringName in values:
 		RenderingServer.global_shader_parameter_set(key, values[key])
+
+
+## Sets how wet the ground, roads and roofs of `mood` are and how many windows are lit (TASK-317g);
+## null: dry, as shipped. Before any shader_of: a dry mood pays nothing for it.
+static func weather(mood: BattleMood) -> void:
+	var wet := wet_of(mood)
+	_wet = wet != Vector4.ZERO
+	_window_light = mood.window_light if mood != null else 1.0
+	RenderingServer.global_shader_parameter_set(WET, wet)
+
+
+## The global scene_wet: open ground, roads, roofs, share of hard ground under puddles.
+static func wet_of(mood: BattleMood) -> Vector4:
+	if mood == null:
+		return Vector4.ZERO
+	return Vector4(mood.wet_ground, mood.wet_roads, mood.wet_roofs, mood.puddles)
+
+
+static func window_light() -> float:
+	return _window_light
 
 
 ## The globals of unit_paint.gdshader for `mood`: light, edge, colourless edge, tone; the distances
@@ -76,18 +110,23 @@ static func shader_of(shader: Shader) -> Shader:
 	return variant_of(shader) if _on else shader
 
 
-## `shader` compiled with SCENE_LOOK, made once.
+## `shader` compiled with SCENE_LOOK (one of WET_SHADERS also with SCENE_WET while the ground is
+## wet), each made once.
 static func variant_of(shader: Shader) -> Shader:
-	if not _variants.has(shader):
+	var wet := _wet and shader.resource_path in WET_SHADERS
+	var made := _wet_variants if wet else _variants
+	if not made.has(shader):
 		var variant := Shader.new()
-		variant.code = DEFINE + shader.code
-		_variants[shader] = variant
-	return _variants[shader]
+		variant.code = (DEFINE_WET if wet else DEFINE) + shader.code
+		made[shader] = variant
+	return made[shader]
 
 
 ## Whether `shader` is `base` or its ULTRA variant.
 static func is_variant(shader: Shader, base: Shader) -> bool:
-	return shader == base or (shader != null and shader == _variants.get(base))
+	if shader == null:
+		return base == null
+	return shader in [base, _variants.get(base), _wet_variants.get(base)]
 
 
 ## The globals for `look` (null: off).

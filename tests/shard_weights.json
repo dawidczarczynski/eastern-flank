@@ -112,8 +112,8 @@
 233
 ],
 "test_battle_look.gd": [
-52,
-52
+47,
+47
 ],
 "test_battle_menu.gd": [
 41,
@@ -124,8 +124,8 @@
 249
 ],
 "test_battle_mood.gd": [
-128,
-128
+1285,
+1285
 ],
 "test_battle_name.gd": [
 1,
@@ -284,8 +284,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-9986,
-0
+1328,
+1328
 ],
 "test_close_camera.gd": [
 17600,
@@ -384,8 +384,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-11151,
-11151
+13957,
+13957
 ],
 "test_crop_far_rules.gd": [
 1095,
@@ -480,8 +480,8 @@
 62
 ],
 "test_feature_ribbon_planner.gd": [
-4720,
-4720
+15121,
+1507
 ],
 "test_feature_ribbon_river.gd": [
 1229,
@@ -492,8 +492,8 @@
 1265
 ],
 "test_field_parcels.gd": [
-6641,
-6641
+10349,
+10349
 ],
 "test_field_scatter.gd": [
 2955,
@@ -696,12 +696,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-1760,
-1760
+27,
+27
 ],
 "test_launcher_pose.gd": [
-32,
-32
+1832,
+1832
 ],
 "test_leaf_texture.gd": [
 106,
@@ -756,8 +756,8 @@
 1003
 ],
 "test_map_build_overlap.gd": [
-2851,
-2851
+16720,
+2631
 ],
 "test_map_build_status.gd": [
 25,
@@ -840,12 +840,12 @@
 0
 ],
 "test_mlrs_models.gd": [
-1656,
-1656
+3127,
+3127
 ],
 "test_model_merge.gd": [
-3430,
-3430
+6286,
+6286
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1200,8 +1200,8 @@
 5756
 ],
 "test_road_ribbon_plan_identity.gd": [
-27245,
-6198
+33472,
+9382
 ],
 "test_road_ribbon_width.gd": [
 7,
@@ -1240,8 +1240,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-167,
-167
+1292,
+1292
 ],
 "test_salvo_timing.gd": [
 57,
@@ -1300,8 +1300,8 @@
 1398
 ],
 "test_scene_rivers.gd": [
-36920,
-7225
+42550,
+10991
 ],
 "test_scene_shore.gd": [
 1731,
@@ -1314,6 +1314,10 @@
 "test_scene_water.gd": [
 65,
 65
+],
+"test_scene_weather.gd": [
+440,
+440
 ],
 "test_screenshot_image.gd": [
 1,
@@ -1392,12 +1396,12 @@
 27
 ],
 "test_staff_map_ai_turn.gd": [
-2736,
-2736
+4662,
+4662
 ],
 "test_staff_map_air_defence.gd": [
-1467,
-1467
+1562,
+1562
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1432,8 +1436,8 @@
 13
 ],
 "test_staff_map_decisions.gd": [
-14846,
-10769
+17630,
+17630
 ],
 "test_staff_map_end_model.gd": [
 833,
@@ -1496,8 +1500,8 @@
 1
 ],
 "test_staff_map_order_gesture_view.gd": [
-6972,
-6972
+3404,
+3404
 ],
 "test_staff_map_order_ring_info.gd": [
 7,
@@ -1588,8 +1592,8 @@
 3716
 ],
 "test_staff_map_support.gd": [
-2359,
-2359
+1725,
+1725
 ],
 "test_staff_map_terrain.gd": [
 855,
@@ -1632,8 +1636,8 @@
 13
 ],
 "test_strike_command.gd": [
-1125,
-1125
+2180,
+2180
 ],
 "test_strike_forecast.gd": [
 250,
@@ -1764,8 +1768,8 @@
 1330
 ],
 "test_town_ground_view.gd": [
-2807,
-2807
+3018,
+3018
 ],
 "test_town_parking.gd": [
 2995,
@@ -1840,16 +1844,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-84,
-84
+76,
+76
 ],
 "test_unit_model_contract.gd": [
 3443,
 3443
 ],
 "test_unit_models.gd": [
-260,
-260
+217,
+217
 ],
 "test_unit_popup.gd": [
 28,
@@ -1944,8 +1948,8 @@
 431
 ],
 "test_water_surfaces.gd": [
-21086,
-1944
+14621,
+2959
 ],
 "test_water_terrain.gd": [
 26941,

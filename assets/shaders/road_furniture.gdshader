@@ -14,6 +14,7 @@ render_mode specular_disabled;
 
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/building_mask.gdshaderinc"
+#include "res://assets/shaders/scene_ground.gdshaderinc"
 
 uniform sampler2D data : filter_nearest, repeat_disable;
 uniform sampler2D sign_atlas : filter_linear_mipmap, repeat_disable;
@@ -151,6 +152,15 @@ void fragment() {
 		if (pic.a < 0.5) {
 			colour = vec3(0.6);
 		}
+	}
+	if (scene_street.z > 0.0) {
+		// ULTRA (TASK-317g): weathered concrete, steel and paint, about as light as in the open. The
+		// shipped tones shone brighter than a sunlit wall: a white band along the expressway.
+		// Only what is brighter than that is held back; dark posts keep their tone, plates stay
+		// brighter so that their pictures can be read.
+		float light = dot(colour, vec3(0.2126, 0.7152, 0.0722));
+		float held = 0.15 + (light - 0.15) * (v_plate > 0.5 ? 0.6 : 0.3);
+		colour *= min(1.0, held / max(light, 0.001));
 	}
 	ALBEDO = colour;
 	ROUGHNESS = roughness_value;

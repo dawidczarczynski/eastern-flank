@@ -37,6 +37,7 @@ static func prepare(mood: BattleMood, battle: Object = null, scene: SceneLook = 
 	SceneTrees.use(mood != null and scene != null)
 	SceneGround.apply(scene if mood != null else null)
 	SceneGround.light_units(mood if scene != null else null)
+	SceneGround.weather(mood if scene != null else null)
 	TownGreenRules.use(scene.town_green if mood != null and scene != null else null)
 	if mood == null:
 		LookPreset.set_mood({})
@@ -132,6 +133,7 @@ static func cloud_values(mood: BattleMood) -> Dictionary:
 		"cloud_light": mood.cloud_light,
 		"haze": mood.haze_color,
 		"energy": mood.sky_energy,
+		"horizon": Vector2(sin(deg_to_rad(mood.horizon_deg)), mood.horizon_light / mood.sky_energy),
 		"cloud_height": MapScale.to_units(mood.cloud_height_m),
 	}
 

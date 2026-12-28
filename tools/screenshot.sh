@@ -32,7 +32,7 @@
 #   incrementally in well under a second; the first sync copies everything, ~1-2 min; WINDOWS_MIRROR=0
 #   reads the project over \\wsl.localhost instead, ~40 s slower) – see tools/windows_godot.sh. The
 #   last stdout lines are "Screenshot saved: <path>" and "Timing: engine + scripts X s, scene built Y s,
-#   saved Z s"; stderr ends with "Screenshot run: N s". Several shots of one scene: SCREENSHOT_SHOTS
+#   saved Z s; video memory M MB"; stderr ends with "Screenshot run: N s". Several shots of one scene: SCREENSHOT_SHOTS
 #   (one run). A crash of Godot's teardown after the PNG was saved is ignored (exit 0).
 # Parallel sessions queue: one render tool at a time (acquire_render_lock, RENDER_QUEUE_TIMEOUT).
 # The Linux Godot path can be overridden with GODOT; GODOT_RENDERING_DRIVER (e.g. opengl3) is passed as --rendering-driver.

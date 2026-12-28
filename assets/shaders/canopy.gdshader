@@ -128,29 +128,93 @@ void fragment() {
 	vec2 p = world_xz / crown;
 	// ULTRA (TASK-317c): crowns of uneven size and spacing in groups and gaps instead of rows, and
 	// tones that wander over the wood.
-	bool scene_on = scene_ground_tone.w > 0.5;
+#ifdef SCENE_LOOK
+	const bool scene_on = true;
+#else
+	const bool scene_on = false;
+#endif
 	float group = 0.0;
 	float wide = 0.0;
+	vec2 down = vec2(0.0);
+	vec3 ray = vec3(0.0, -1.0, 0.0);
+	vec2 lean = vec2(0.0);
+	vec2 leaves = vec2(0.0);
+	float clear = 0.0;
+	float blurred = 0.0;
 	if (scene_on) {
 		crown = crown_cell * SCENE_CROWN;
 		p = world_xz / crown;
 		group = scene_noise(rot * p / 3.7);
 		wide = scene_soft(world_xz * 0.6, 0.0);
 		p += vec2(scene_noise(p / 2.3), scene_noise(p / 2.3 + 19.7)) * 0.75;
+		// The side of a stand shows the crowns the eye would meet there if their tops went on: the
+		// point goes back along the view ray to the height of the tops. Leaves fray every outline.
+		ray = normalize(world_position - main_camera);
+		ray.y = min(ray.y, -0.36);
+		lean = ray.xz / -ray.y;
+		down = -lean * below_canopy / crown;
+		p += down;
+		vec2 m = (world_xz + down * crown) * scene_ground_earth.w;
+		float px_m = max(length(dFdx(world_position)), length(dFdy(world_position))) * scene_ground_earth.w;
+		clear = 1.0 - smoothstep(0.7, 3.0, px_m);
+		// Crowns smaller than a pixel melt into their mean: no shimmer.
+		blurred = smoothstep(2.5, 10.0, px_m);
+		leaves = vec2(scene_noise(m / 1.7), scene_noise(m / 1.7 + 23.0)) * 0.6 + vec2(scene_noise(m / 0.8 + 5.0), scene_noise(m / 0.8 + 51.0)) * 0.4;
+		p += leaves * 0.34 * clear;
 	}
 	vec2 base = floor(p);
 	float best = 8.0;
 	vec2 best_id = base;
-	vec2 best_centre = base;
-	for (int j = -1; j <= 1; j++) {
-		for (int i = -1; i <= 1; i++) {
-			vec2 id = base + vec2(float(i), float(j));
-			vec2 centre = id + 0.15 + 0.7 * hash22(id);
-			float d = distance(p, centre);
-			if (d < best) {
-				best = d;
-				best_id = id;
-				best_centre = centre;
+	vec2 best_centre = base + 0.5;
+	if (!scene_on) {
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 id = base + vec2(float(i), float(j));
+				vec2 centre = id + 0.15 + 0.7 * hash22(id);
+				float d = distance(p, centre);
+				if (d < best) {
+					best = d;
+					best_id = id;
+					best_centre = centre;
+				}
+			}
+		}
+	}
+	// ULTRA (TASK-317g): the crowns stand. The view ray meets egg shapes whose tops lie about in the
+	// shell, so from a low camera one crown hides the next as real trees do, instead of flat scales.
+	vec3 crown_n = vec3(0.0, 1.0, 0.0);
+	float sunk = 1.0;
+	if (scene_on && blurred < 1.0) {
+		float first = 1e6;
+		for (int k = 0; k < 2; k++) {
+			vec2 around = floor(p + lean * (k == 0 ? 0.2 : 0.95));
+			if (k == 1 && around == floor(p + lean * 0.2)) {
+				break;
+			}
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 id = around + vec2(float(i), float(j));
+					vec2 roll = hash22(id + 5.0);
+					vec2 centre = id + 0.15 + 0.7 * hash22(id);
+					float r = mix(0.5, 0.82, roll.y);
+					// In space squeezed to round crowns: 1.35 times as high as wide.
+					vec3 from = vec3(p - centre, (0.7 * roll.x + 1.35 * r) / 1.35).xzy;
+					vec3 along = vec3(ray.x, ray.y / 1.35, ray.z);
+					float a = dot(along, along);
+					float b = dot(from, along);
+					float c = dot(from, from) - r * r;
+					float root = b * b - a * c;
+					if (root > 0.0) {
+						float t = (-b - sqrt(root)) / a;
+						if (t < first) {
+							first = t;
+							best_id = id;
+							best_centre = centre;
+							crown_n = (from + along * t) / r;
+							sunk = -ray.y * t;
+						}
+					}
+				}
 			}
 		}
 	}
@@ -179,6 +243,7 @@ void fragment() {
 		// The crown's own centre (a whole crown), the side's own point.
 		vec2 at = side ? world_xz : best_centre * crown;
 		if (scene_on && !side) {
+			at -= down * crown;
 			// The stand's outline frays over 8 to 25 m.
 			vec2 m = world_xz * scene_ground_earth.w;
 			at += (vec2(scene_noise(m / 19.0), scene_noise(m / 19.0 + 31.7)) * 9.0
@@ -193,6 +258,11 @@ void fragment() {
 		share = cover > edge_wall ? 1.0 : 0.0;
 	}
 	float keep = side ? share * step(0.5, fade) : min(share, fade);
+	// Crowns under a pixel: their roll goes to its mean, so holes and tones do not flicker cell by
+	// cell.
+	if (scene_on) {
+		h.x = mix(h.x, 0.5, blurred);
+	}
 	if (h.x >= keep) {
 		discard;
 	}
@@ -209,6 +279,11 @@ void fragment() {
 		color = birch_color;
 	} else if (h.y < t4) {
 		color = oak_color;
+	}
+	if (scene_on) {
+		vec3 mixed = pine_color * shares.x + spruce_color * shares.y + birch_color * shares.z
+			+ oak_color * shares.w + alder_color * max(1.0 - t4, 0.0);
+		color = mix(color, mixed, blurred);
 	}
 	// Pulled towards the mean forest colour so the patchwork stays calm from afar.
 	vec3 mean_color = (pine_color + spruce_color + birch_color + oak_color + alder_color) / 5.0;
@@ -235,7 +310,15 @@ void fragment() {
 		vec3 ground_n = normalize(mix(vec3(0.0, 1.0, 0.0), surface_normal, slope_share));
 		vec3 to_camera = normalize(main_camera - world_position);
 		ground_n = normalize(mix(ground_n, to_camera, view_share));
+		if (scene_on) {
+			slope = 0.0;
+		}
 		vec3 n_world = normalize(ground_n + vec3(outward.x, 0.0, outward.y) * slope * 1.3);
+		if (scene_on) {
+			// Clumps of leaves break the smooth crown: the light falls in specks.
+			vec3 standing = normalize(crown_n + 0.7 * ground_n + vec3(leaves.x, 0.0, leaves.y) * 0.9 * clear);
+			n_world = normalize(mix(standing, ground_n, blurred));
+		}
 		NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	}
 	if (satellite_on) {
@@ -246,9 +329,15 @@ void fragment() {
 	float dome = clamp(1.0 - best / 0.8, 0.0, 1.0);
 	float shade = mix(0.4, 0.85, sqrt(dome)) * (0.92 + 0.16 * h.x);
 	if (scene_on) {
+		// Light reaches the tops; the flanks and what lies deep between the crowns stay dark.
+		float open_sky = (0.62 + 0.38 * crown_n.y) * exp(-0.75 * max(sunk, 0.0));
+		shade = mix(0.95 * open_sky, 0.6, blurred) * (0.92 + 0.16 * h.x);
 		// Gaps between the groups go dark, single tall crowns catch the light.
-		shade *= 1.0 + 0.3 * group + 0.28 * wide + 0.35 * (h.x - 0.5);
-		shade *= mix(0.55, 1.0, smoothstep(-0.7, -0.25, group));
+		// From afar both shrink: seen flat they would draw long streaks over the wood.
+		float calm = 1.0 - 0.7 * blurred;
+		shade *= 1.0 + (0.3 * group + 0.16 * wide + 0.35 * (h.x - 0.5)) * calm;
+		shade *= mix(1.0 - 0.45 * calm, 1.0, smoothstep(-0.7, -0.25, group));
+		shade *= 1.0 + 0.4 * clear * (leaves.x + 0.5 * leaves.y);
 	}
 	vec3 albedo = color * shade * brightness * cloud_shadow_factor(world_xz);
 	ALBEDO = albedo;

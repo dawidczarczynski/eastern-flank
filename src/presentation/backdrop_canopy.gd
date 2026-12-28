@@ -10,7 +10,7 @@ const SPECIES: Array[StringName] = [&"pine", &"spruce", &"birch", &"oak", &"alde
 ## The crown material in the species colours of the active look.
 static func material() -> ShaderMaterial:
 	var result := ShaderMaterial.new()
-	result.shader = SHADER
+	result.shader = SceneGround.shader_of(SHADER)
 	for species in SPECIES:
 		result.set_shader_parameter(
 			StringName("%s_color" % species),

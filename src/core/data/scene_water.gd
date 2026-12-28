@@ -44,6 +44,9 @@ extends Resource
 @export var river_tree_back_m := 3.0
 @export_range(0.0, 1.0) var river_tree_share := 0.6
 @export var river_open_m := 25.0
+## What grows on a river's banks hides the pale low sky from it: its height and how much of it.
+@export var river_bank_m := 4.5
+@export_range(0.0, 1.0) var river_bank_share := 0.8
 ## Ends of a strip: metres it runs on under a lake, from where to where into the lake it fades,
 ## the share of the half width of a river it joins over which it fades, and the soft tip of
 ## a source.
