@@ -11,7 +11,8 @@ const MAX_BURST_SECONDS := 8.0
 const MAX_VOLLEY_SPEED := 1.5
 ## Duration of a move event without a `path` (old events).
 const MOVE_DURATION := 0.55
-## Duration of one tile of a move along its `path` (TASK-022); MoveAnimation aliases it.
+## Time a unit takes for one tile (TacticalSpace.TILE_PITCH_M) of its `path`; a shorter move lasts
+## as long (TASK-022, TASK-210). MoveAnimation moves the view at that speed.
 const SECONDS_PER_TILE := 0.8
 const ATTACK_DURATION := 0.4
 const DEATH_DURATION := 0.85
@@ -59,26 +60,30 @@ static func with_view_duration(event: Dictionary, seconds: float) -> Dictionary:
 	return copy
 
 
-## `path` (metres, a `unit_moved` event's) resampled to about one tile per segment, all of the same
-## length: the walk animation takes SECONDS_PER_TILE per segment (TASK-208; TASK-210 replaces it by
-## a walk at a constant speed). A path without length gives its first point only.
-static func tile_steps(path: PackedVector2Array) -> PackedVector2Array:
+## `path` (metres, a `unit_moved` event's) with every corner kept and the legs longer than a tile
+## cut into equal pieces of at most one tile: the marks of a move follow the ground in such pieces.
+## A path without length gives its first point only.
+static func track_points(path: PackedVector2Array) -> PackedVector2Array:
+	var result := path.slice(0, 1)
+	for i in range(1, path.size()):
+		var leg := path[i - 1].distance_to(path[i])
+		if leg <= 0.0:
+			continue
+		var pieces := ceili(leg / TacticalSpace.TILE_PITCH_M - 0.001)
+		for k in range(1, pieces):
+			result.append(path[i - 1].lerp(path[i], float(k) / pieces))
+		result.append(path[i])
+	return result
+
+
+## Seconds a move along `path` (metres) takes: SECONDS_PER_TILE per tile pitch, at least one.
+static func move_seconds(path: PackedVector2Array) -> float:
 	var length := 0.0
 	for i in range(1, path.size()):
 		length += path[i - 1].distance_to(path[i])
 	if length <= 0.0:
-		return path.slice(0, 1)
-	var steps := maxi(1, roundi(length / TacticalSpace.TILE_PITCH_M))
-	var result := PackedVector2Array([path[0]])
-	var walked := 0.0
-	for i in range(1, path.size()):
-		var segment := path[i - 1].distance_to(path[i])
-		while result.size() < steps and length * result.size() / steps <= walked + segment:
-			var along := length * result.size() / steps - walked
-			result.append(path[i - 1].move_toward(path[i], along))
-		walked += segment
-	result.append(path[-1])
-	return result
+		return 0.0
+	return SECONDS_PER_TILE * maxf(1.0, length / TacticalSpace.TILE_PITCH_M)
 
 
 ## Animation time of an event at speed 1.0; events without an animation take 0.0. An event
@@ -89,7 +94,7 @@ static func base_duration(event: Dictionary) -> float:
 	match event.get("type", &""):
 		&"unit_moved":
 			if event.has("path"):
-				return SECONDS_PER_TILE * (tile_steps(event["path"]).size() - 1)
+				return move_seconds(event["path"])
 			return MOVE_DURATION
 		&"unit_attacked":
 			return ATTACK_DURATION

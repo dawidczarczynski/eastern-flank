@@ -76,24 +76,6 @@ func test_drape_threaded_equals_drape_with() -> void:
 	assert_eq(OverlayGeometry.drape_threaded(PackedVector2Array(), height, 0.05).size(), 0)
 
 
-func test_curve_points_are_equally_spaced() -> void:
-	var centers := PackedVector2Array([Vector2(0, 0), Vector2(2, 0), Vector2(4, 0)])
-	var pts := OverlayGeometry.curve_points(centers, 10)
-	assert_eq(pts.size(), 11)
-	assert_true(pts[0].distance_to(Vector2(0, 0)) < TOL)
-	assert_true(pts[10].distance_to(Vector2(4, 0)) < TOL)
-	for i in pts.size():
-		assert_true(absf(pts[i].y) < TOL)
-		if i > 0:
-			assert_true(absf(pts[i].distance_to(pts[i - 1]) - 0.4) < 0.01, "step %d" % i)
-
-
-func test_path_dot_count() -> void:
-	assert_eq(OverlayGeometry.path_dot_count(3), 9)
-	assert_eq(OverlayGeometry.path_dot_count(1), 0)
-	assert_eq(OverlayGeometry.path_dot_count(20), 79)
-
-
 func test_hover_alpha_range() -> void:
 	assert_true(absf(OverlayGeometry.hover_alpha(0.0) - 0.6) < TOL)
 	var lo := 1.0

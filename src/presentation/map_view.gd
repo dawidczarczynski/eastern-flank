@@ -4,7 +4,7 @@ extends Node3D
 ## Map view: builds the terrain (heights from TerrainSurface, per-vertex ground layer weights from
 ## TerrainSplat drawn by assets/shaders/terrain.gdshader with the TerrainTextures arrays), a
 ## translucent water plane and faint hex grid lines from a HexGrid, draws the reach wash,
-## attack-target rings, hover ring and path dots (TASK-017).
+## attack-target rings and the hover ring.
 ## Port of the design's terrain (docs/design/v1/game_screen.scene.js, "terrain mesh").
 ## The world is chunked (TASK-072b, ADR 0024): terrain, bushes and rocks, trees, grass, grid lines
 ## and ground marks are ChunkLayers of one ChunkManager and exist only within metre-based rings
@@ -87,9 +87,6 @@ const RANGE_LINE_LIFT := 0.045
 const RANGE_LINE_SEGMENTS := 3
 const PATCH_SUBDIVISIONS := 4
 const RING_SEGMENTS := 5
-const DOT_RADIUS := 0.05
-const DOT_LIFT := 0.1
-const LAST_DOT_SCALE := 1.8
 ## Scatter (TASK-018): view-local seed (never the simulation RNG) and mesh values.
 const SCATTER_SEED := 20240518
 const ROCK_COLOR_A := Color("#7d776a")
@@ -263,7 +260,6 @@ var _hover_coord: Variant = null
 ## Draped overlay vertices (lift 0) per shape and tile: shape -> {Vector2i -> PackedVector3Array}.
 ## The terrain never changes, so each tile is draped once instead of on every rebuild.
 var _shape_cache: Dictionary = {}
-var _dots := MultiMeshInstance3D.new()
 var _trees := TreeField.new()
 
 
@@ -297,7 +293,6 @@ func _ready() -> void:
 	_hover_ring_material = _overlay_material(Color(1, 1, 1, 0.6))
 	_hover_ring.material_override = _hover_ring_material
 	_hover_fill.material_override = _overlay_material(Color(1, 1, 1, HOVER_FILL_ALPHA), false)
-	_setup_dots()
 
 
 ## Worker threads may still be planning chunks of this view: let them finish before it goes.
@@ -489,8 +484,8 @@ func build(grid: HexGrid) -> void:
 		if water_job == null:
 			water_job = _start_water_job(grid)
 		ring_job = _start_ring_job(grid, outer)
-	# The land beyond the map first (it is done before the water over the ring): the parcel bake, the
-	# longest job of the pool, reads its land cover and no water, so it starts here (TASK-303).
+	# The land beyond the map first (it is done before the water over the ring): the parcel bake,
+	# the longest job of the pool, reads its land cover and no water, so it starts here (TASK-303).
 	var ring_surface: RingSurface = null
 	town_ground = null
 	if ring_job != null:
@@ -567,9 +562,9 @@ func build(grid: HexGrid) -> void:
 	# The coarse terrain's plans are queued right after the base shrub masks, before the other
 	# masks: the main thread waits for them next (its material is set in terrain_chunks).
 	_terrain = TerrainChunks.new(grid, hex_size, _lattice, null, _look)
-	# The ground's water field (stamped on a worker beside the grass, joined at the end of the build:
-	# TASK-275a, TASK-303) covers over the ring (TASK-226b) only the drawn map and ring, not the
-	# whole area the ring's water was shaped over.
+	# The ground's water field (stamped on a worker beside the grass, joined at the end of the
+	# build: TASK-275a, TASK-303) covers over the ring (TASK-226b) only the drawn map and ring, not
+	# the whole area the ring's water was shaped over.
 	var field_clip := Rect2()
 	if _map_ring != null:
 		var mpu := MapScale.metres_per_unit
@@ -637,8 +632,8 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("backdrop")
 	await _pause()
 	ring_stats["backdrop"] = (Time.get_ticks_usec() - started) / 1000.0
-	# The clearance index (started on the pool after the masks): the bridge sites read it. Joining it
-	# makes the parts no worker has taken yet here (~50 ms in all, TASK-303).
+	# The clearance index (started on the pool after the masks): the bridge sites read it. Joining
+	# it makes the parts no worker has taken yet here (~50 ms in all, TASK-303).
 	build_stage.emit(&"ribbons")
 	LoadTimeline.stage("ribbon_clearance")
 	FeatureRibbonPlanner.clearance_index(_grid)
@@ -761,8 +756,8 @@ func build(grid: HexGrid) -> void:
 			grid, _lattice, SCATTER_SEED, _lattice.rect(), _parcels, _look, band, ground
 		)
 		LoadTimeline.done("forest")
-		# The ground's water field, in the shadow of the grass and crops: earlier it would take a core
-		# from the parcels and the tree lines the build waits for (TASK-303).
+		# The ground's water field, in the shadow of the grass and crops: earlier it would take a
+		# core from the parcels and the tree lines the build waits for (TASK-303).
 		WaterField.prepare(water, field_clip)
 		await _pause()
 		# The GPU area trees (TASK-275k) draw the open-land, forest and young edge trees; without
@@ -832,8 +827,8 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.stage("town_furniture")
 	await _add_town_furniture()
 	LoadTimeline.done("town_furniture")
-	# The water field, stamped on the pool beside the grass, is joined last: nothing drew or baked the
-	# ground or the lakes before (TASK-303). Started here where the build made no forest.
+	# The water field, stamped on the pool beside the grass, is joined last: nothing drew or baked
+	# the ground or the lakes before (TASK-303). Started here where the build made no forest.
 	LoadTimeline.stage("set_water")
 	WaterField.prepare(water, field_clip)
 	TerrainGround.set_water(_terrain_material(), _surface.water)
@@ -1699,16 +1694,26 @@ func camera_ground_height(x: float, z: float) -> float:
 	return h
 
 
-## The tile under a pick ray, or null: rays that miss the map or hit the backdrop scenery pick
-## nothing (the backdrop is not part of the TerrainSurface the ray is cast against).
-func pick_coord(origin: Vector3, direction: Vector3) -> Variant:
-	var hit: Variant = _surface.raycast(origin, direction)
-	if hit == null:
+## World point of the drawn ground under a pick ray, or null: rays that miss the map or hit the
+## backdrop scenery pick nothing. The march uses the cheap mesh heights; where the near ground is
+## drawn the hit lies on it, and over a lake on the water.
+func pick_point(origin: Vector3, direction: Vector3) -> Variant:
+	var hit: Variant = BattleCursor.ground_hit(
+		origin, direction, _pick_height_coarse, _pick_height_fine
+	)
+	if hit == null or not _grid.has_tile(Hex.from_world(hit, hex_size)):
 		return null
-	var coord := Hex.from_world(hit, hex_size)
-	if not _grid.has_tile(coord):
-		return null
-	return coord
+	return hit
+
+
+func _pick_height_coarse(x: float, z: float) -> float:
+	return maxf(_lattice.mesh_height_at(x, z), TerrainSurface.WATER_SURFACE)
+
+
+func _pick_height_fine(x: float, z: float) -> float:
+	if _near == null or not _near.is_drawn_at(x, z):
+		return _pick_height_coarse(x, z)
+	return maxf(drawn_ground_height(x, z), TerrainSurface.WATER_SURFACE)
 
 
 func tile_top_position(c: Vector2i) -> Vector3:
@@ -1930,8 +1935,7 @@ func clear_attack_range() -> void:
 	show_attack_range([] as Array[Vector2i])
 
 
-## Clears the reach wash, the attack-target markers and the attack range; the path preview has
-## its own clear_path().
+## Clears the reach wash, the attack-target markers and the attack range.
 func clear_highlights() -> void:
 	clear_attack_range()
 	for instance in [_reach_line, _dim, _attack_fill, _attack_ring]:
@@ -2081,52 +2085,3 @@ static func _triangles_mesh(
 
 static func _overlay_material(color: Color, pulled := true) -> ShaderMaterial:
 	return GroundOverlay.material(color, pulled)
-
-
-func _setup_dots() -> void:
-	var sphere := SphereMesh.new()
-	sphere.radius = DOT_RADIUS
-	sphere.height = DOT_RADIUS * 2.0
-	sphere.radial_segments = 10
-	sphere.rings = 8
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.WHITE
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sphere.material = material
-	var multi := MultiMesh.new()
-	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = sphere
-	multi.instance_count = OverlayGeometry.MAX_DOTS_POINTS
-	multi.visible_instance_count = 0
-	_dots.multimesh = multi
-	_dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_dots)
-
-
-## Draws white dots along a smooth curve from `from` (the unit's tile) through `path`
-## (excludes `from`, as HexGrid.path_to returns it).
-## The path comes from the caller (no path logic here).
-func show_path(from: Vector2i, path: Array[Vector2i]) -> void:
-	clear_path()
-	if path.is_empty():
-		return
-	var centers := PackedVector2Array()
-	for c in [from] + path:
-		var p := Hex.to_world(c, hex_size)
-		centers.append(Vector2(p.x, p.z))
-	var tiles := centers.size()
-	var count := mini(OverlayGeometry.MAX_DOTS_POINTS, (tiles - 1) * 5)
-	var points := OverlayGeometry.curve_points(centers, count)
-	var multi := _dots.multimesh
-	var dots := OverlayGeometry.path_dot_count(tiles)
-	var last := Vector3.ZERO
-	for i in dots:
-		var p := points[i + OverlayGeometry.SKIPPED_POINTS]
-		last = Vector3(p.x, _mesh_ground_height(p.x, p.y) + DOT_LIFT, p.y)
-		var s := LAST_DOT_SCALE if i == dots - 1 else 1.0
-		multi.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * s), last))
-	multi.visible_instance_count = dots
-
-
-func clear_path() -> void:
-	_dots.multimesh.visible_instance_count = 0

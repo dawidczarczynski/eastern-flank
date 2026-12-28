@@ -43,6 +43,24 @@ static func route(state: GameState, unit: Unit, target: Vector2, budget: int) ->
 	return {"problem": "", "path": path, "cost": found["cost"]}
 
 
+## Why `route` finds no way to `target`, finer than its two codes, for a player to read:
+## `own_place`, `off_map`, `water`, `blocked_ground`, `too_close` (another unit's circle),
+## `no_movement` (none left this turn) or `out_of_reach` (no path within what is left). "" for a
+## target with a route is the caller's to know: call it only after a `route` with a problem.
+static func refusal(state: GameState, unit: Unit, target: Vector2, budget: int) -> StringName:
+	var to := TacticalSpace.snap(target)
+	if to == unit.position:
+		return &"own_place"
+	if not state.map.in_bounds(to):
+		return &"off_map"
+	if not can_stand(state.map, PackedVector3Array(), to):
+		var water := state.map.terrain_at(to) == Terrain.Type.WATER or state.map.river_at(to)
+		return &"water" if water else &"blocked_ground"
+	if stand_problem(state, unit, to) != "":
+		return &"too_close"
+	return &"no_movement" if budget <= 0 else &"out_of_reach"
+
+
 ## "" when `unit` may stand at `p`, else `blocked_destination`: closed ground (impassable, off the
 ## map) or inside another living unit's circle.
 static func stand_problem(state: GameState, unit: Unit, p: Vector2) -> String:

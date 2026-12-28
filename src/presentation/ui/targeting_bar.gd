@@ -12,6 +12,8 @@ const TEXT_SIZE := 11
 var _title: Label
 var _unit: Label
 var _instruction: Label
+var _confirm: Label
+var _cancel: Label
 
 
 func _init() -> void:
@@ -58,13 +60,18 @@ func _init() -> void:
 	_instruction.name = "Instruction"
 	info.add_child(_instruction)
 	info.add_child(_dot())
-	info.add_child(_key_group("LMB", "CONFIRM"))
-	info.add_child(_key_group("RMB/ESC", "CANCEL"))
+	_confirm = _add_key_group(info, "LMB")
+	_cancel = _add_key_group(info, "RMB/ESC")
 	hide()
 
 
-## Shows the bar. All three texts are translation keys (or already plain text).
-func show_targeting(title: String, unit_text: String, instruction: String) -> void:
+## Shows the bar. All texts are translation keys (or already plain text); `confirm` and `cancel` say
+## what the two keys do.
+func show_targeting(
+	title: String, unit_text: String, instruction: String, confirm := "CONFIRM", cancel := "CANCEL"
+) -> void:
+	_confirm.text = tr(confirm).to_upper()
+	_cancel.text = tr(cancel).to_upper()
 	_title.text = tr(title).to_upper()
 	_unit.text = tr(unit_text).to_upper()
 	_instruction.text = tr(instruction)
@@ -87,16 +94,17 @@ func instruction_text() -> String:
 	return _instruction.text
 
 
-func _key_group(key: String, label_key: String) -> Control:
+## Adds a key cap with its label to `parent`; returns the label.
+func _add_key_group(parent: Control, key: String) -> Label:
 	var pair := HBoxContainer.new()
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pair.add_theme_constant_override(&"separation", 5)
 	pair.add_child(KeyCap.new(key))
 	var label := _label(HudTheme.mono(500, 0), 10, UiPalette.HUD_MUTED)
-	label.text = tr(label_key).to_upper()
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pair.add_child(label)
-	return pair
+	parent.add_child(pair)
+	return label
 
 
 func _dot() -> Label:

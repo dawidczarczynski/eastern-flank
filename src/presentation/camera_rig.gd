@@ -9,6 +9,9 @@ extends Node3D
 
 ## A LMB/RMB release that never became a drag (the owner decides what a click means).
 signal clicked(screen_position: Vector2, button: MouseButton)
+## The left button while `left_is_tool`: pressed and released again, without panning or `clicked`.
+signal tool_pressed(screen_position: Vector2)
+signal tool_released(screen_position: Vector2)
 
 const TARGET_HEIGHT := 0.4
 const DEFAULT_DISTANCE := 24.0
@@ -31,6 +34,10 @@ const SHAKE_MAX := 0.03
 const SHAKE_NEAR := 6.0
 const SHAKE_FAR := 25.0
 const SHAKE_DECAY := 0.25  # seconds from SHAKE_MAX to 0
+
+## The left button belongs to a tool of the map (placing a unit: press, turn by dragging, release);
+## the camera keeps the other buttons, the wheel and the keys.
+var left_is_tool := false
 
 var _target := Vector2.ZERO  # XZ look-at point (the rig's position, y = 0)
 var _yaw := 0.0
@@ -374,9 +381,15 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 				_apply()
 		MOUSE_BUTTON_MIDDLE:
 			_tilt_dragging = event.pressed
+		MOUSE_BUTTON_LEFT when left_is_tool and _press_button != MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				tool_pressed.emit(event.position)
+			else:
+				tool_released.emit(event.position)
 		MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT:
 			if event.pressed:
-				# A held button whose release never arrived (e.g. eaten by a HUD control) is dropped.
+				# A held button whose release never arrived (e.g. eaten by a HUD control) is
+				# dropped.
 				if (
 					_press_button == MOUSE_BUTTON_NONE
 					or not Input.is_mouse_button_pressed(_press_button)

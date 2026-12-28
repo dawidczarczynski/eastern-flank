@@ -97,11 +97,20 @@ func test_only_the_end_button_and_the_minimap_take_the_mouse() -> void:
 	var offenders: Array[String] = []
 	_collect_mouse_takers(_hud, offenders)
 	for name in [
-		"ActionBar", "grid", "reset_view", "deselect", "save", "fire_support", "objectives"
+		"ActionBar",
+		"reset_places",
+		"grid",
+		"reset_view",
+		"deselect",
+		"save",
+		"fire_support",
+		"objectives"
 	]:
 		assert_true(offenders.has(name), name)
 	offenders.erase("ActionBar")
-	for name in ["grid", "reset_view", "deselect", "save", "fire_support", "objectives"]:
+	for name in [
+		"reset_places", "grid", "reset_view", "deselect", "save", "fire_support", "objectives"
+	]:
 		offenders.erase(name)
 	assert_eq(offenders, ["EndTurnButton", "BattleMinimap"])
 
@@ -120,7 +129,7 @@ func test_action_bar_buttons_are_labelled_and_translated() -> void:
 	var hud := BattleHud.new()
 	hud.setup(0)
 	var bar := hud.action_bar()
-	assert_eq(bar.ids().size(), 6)
+	assert_eq(bar.ids().size(), 7)
 	assert_eq(bar.button(BattleHud.ACTION_GRID).key_text(), "G")
 	assert_false(bar.button(BattleHud.ACTION_SAVE).label_text().contains("SAVE"))
 	var pressed: Array[StringName] = []

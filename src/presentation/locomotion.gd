@@ -20,27 +20,6 @@ const HALF_LENGTH := 0.45
 const HALF_WIDTH := 0.26
 
 
-## XZ length travelled along the polyline at `elapsed`, clamped to the total length.
-static func travelled(
-	points: PackedVector3Array, elapsed: float, seconds_per_tile := MoveAnimation.SECONDS_PER_TILE
-) -> float:
-	if points.size() < 2:
-		return 0.0
-	var total := 0.0
-	var remaining := maxf(0.0, elapsed)
-	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
-		var length := Vector2(b.x - a.x, b.z - a.z).length()
-		if remaining >= seconds_per_tile:
-			total += length
-			remaining -= seconds_per_tile
-		else:
-			total += length * remaining / seconds_per_tile
-			break
-	return total
-
-
 ## Fade in / out factor 0..1: motion ramps up over the first and down over the last `ramp`.
 static func envelope(elapsed: float, duration: float, ramp := ENVELOPE_RAMP) -> float:
 	if duration <= 0.0:

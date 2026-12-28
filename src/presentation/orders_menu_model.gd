@@ -13,7 +13,8 @@ extends RefCounted
 ## - details: one RingDetailCard dictionary per slot (tab ORDER, title, description, `▸` effect
 ##   bullets {label, args, value ""}, footer COST / cost or UNAVAILABLE / reason);
 ## - summary: the card with nothing hovered (unit name, strength, movement, "Choose an order…").
-## targets() lists the legal targets of a targeted order (every hex whose command validates),
+## targets() lists the tiles to highlight for a targeted order (their middle, or the enemy on them,
+## is a legal target),
 ## command() builds the command of a slot for the view to send through GameSimulation.execute().
 
 const MOVE := &"move"
@@ -33,7 +34,7 @@ const CLASS_ORDER_FALLBACK := {
 	&"sp_artillery": OrderRules.SCOOT,
 }
 const CLASS_ORDERS: Array[StringName] = [OrderRules.SMOKE, OrderRules.AMBUSH, OrderRules.SCOOT]
-## Orders that need a target hex (the view enters the targeting mode for them).
+## Orders that need a target point (the view enters the targeting mode for them).
 const TARGETED: Array[StringName] = [OrderRules.BLIND_FIRE, OrderRules.SMOKE, OrderRules.SCOOT]
 ## Orders the menu shows that have no rules yet (GDD: "not built, slot shown disabled").
 const NOT_BUILT := "not_built"
@@ -44,15 +45,15 @@ const TEXTS := {
 		"icon": &"move",
 		"label": "ORDER_LABEL_MOVE",
 		"title": "Move",
-		"description": "Move the unit to a hex in its reach.",
-		"instruction": "Select a hex in reach",
+		"description": "Move the unit to a point in its reach.",
+		"instruction": "Select a point in reach",
 	},
 	&"blind_fire":
 	{
 		"icon": &"blind",
 		"label": "ORDER_LABEL_BLIND_FIRE",
 		"title": "Blind fire",
-		"description": "Fire at a hex without seeing the target.",
+		"description": "Fire at a point without seeing the target.",
 		"instruction": "Select an enemy in range",
 	},
 	&"smoke":
@@ -60,8 +61,8 @@ const TEXTS := {
 		"icon": &"smoke",
 		"label": "ORDER_LABEL_SMOKE",
 		"title": "Smoke screen",
-		"description": "Lay smoke on a hex up to %d hexes away.",
-		"instruction": "Select a hex in range",
+		"description": "Lay smoke on a point up to %d hexes away.",
+		"instruction": "Select a point in range",
 	},
 	&"ambush":
 	{
@@ -76,7 +77,7 @@ const TEXTS := {
 		"label": "ORDER_LABEL_SCOOT",
 		"title": "Scoot",
 		"description": "Fire and relocate: move up to %d after a shot.",
-		"instruction": "Select a free hex in reach",
+		"instruction": "Select a free point in reach",
 	},
 	&"resupply":
 	{
@@ -111,11 +112,11 @@ const REASON_TEXTS := {
 	"already_ambushing": "Already in ambush.",
 	"not_fired": "Fire first.",
 	"already_scooted": "Already relocated.",
-	"no_unit_at_target": "No enemy in that hex.",
+	"no_unit_at_target": "No enemy at that point.",
 	"not_an_enemy": "NOT AN ENEMY",
 	"out_of_range": "TARGET OUT OF RANGE",
 	"too_close": "TARGET TOO CLOSE",
-	"invalid_target": "Not a hex of the map.",
+	"invalid_target": "OFF THE MAP",
 }
 ## Reasons whose text depends on the order: "<reason>/<order>" -> key.
 const ORDER_REASON_TEXTS := {
@@ -125,14 +126,16 @@ const ORDER_REASON_TEXTS := {
 	"order_not_available/scoot": "Only rocket artillery can scoot.",
 	"order_not_available/blind_fire": "This unit cannot fire blind.",
 	"unreachable/move": "No movement left.",
-	"blocked_destination/move": "CANNOT REACH THAT TILE",
-	"blocked_destination/scoot": "CANNOT REACH THAT TILE",
-	"unreachable/scoot": "No free hex in reach.",
+	"blocked_destination/move": "CANNOT REACH THAT POINT",
+	"blocked_destination/scoot": "CANNOT REACH THAT POINT",
+	"unreachable/scoot": "No free ground in reach.",
 	"no_targets/blind_fire": "No enemy in range.",
-	"no_targets/smoke": "No hex in range.",
+	"no_targets/smoke": "No point in range.",
 	"not_built/resupply": "Needs the ammunition rules (not in the game yet).",
 	"not_built/camouflage": "Needs fog of war (not in the game yet).",
 }
+## The step _can_go tries to each side when no tile middle is in reach (metres).
+const _SHORT_STEP_M := 40.0
 const COST_ACTION := "ACTION OF THE TURN"
 const COST_ACTION_POINT := "ACTION OF THE TURN · 1 CP"
 const COST_MOVE := "MOVEMENT POINTS"
@@ -211,14 +214,18 @@ static func reason_code(state: GameState, unit_id: int, action: StringName) -> S
 		var unit := state.get_unit(unit_id)
 		var here := unit.position if unit != null else Vector2.ZERO
 		var reason := MoveUnitCommand.new(unit_id, here).validate(state)
-		if reason == "unreachable" and not targets(state, unit_id, MOVE).is_empty():
+		if reason == "unreachable" and _can_go(state, unit_id, MOVE):
 			return ""
 		return reason
 	if OrderRules.definition(action) == null:
 		return NOT_BUILT
 	var reason := String(OrderRules.availability(state, unit_id, action)["reason"])
-	if reason == "" and TARGETED.has(action) and targets(state, unit_id, action).is_empty():
-		return "unreachable" if action == OrderRules.SCOOT else "no_targets"
+	if reason != "":
+		return reason
+	if action == OrderRules.SCOOT:
+		return "" if _can_go(state, unit_id, action) else "unreachable"
+	if TARGETED.has(action) and targets(state, unit_id, action).is_empty():
+		return "no_targets"
 	return reason
 
 
@@ -232,40 +239,59 @@ static func reason_text(reason: String, action: StringName) -> String:
 	return REASON_TEXTS.get(reason, reason)
 
 
-## The legal targets of `action` for the unit: every hex whose command validates (Move and Scoot:
-## reachable hexes, Blind fire: enemies in range, Smoke: hexes in range), in a stable order.
+## The tiles to highlight for `action` of the unit, in a stable order: the enemies the command
+## accepts (Blind fire), else the tiles whose middle it accepts (Move and Scoot: reachable, Smoke:
+## in range). A hint only: the order itself takes any point its command accepts.
 static func targets(state: GameState, unit_id: int, action: StringName) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	var unit := state.get_unit(unit_id)
 	if unit == null:
+		return result
+	if action == OrderRules.BLIND_FIRE:
+		for other in state.living_units():
+			var coord := HexBridge.hex_of(state, other)
+			if other.owner_id == unit.owner_id or result.has(coord):
+				continue
+			if command(action, unit_id, other.position).validate(state) == "":
+				result.append(coord)
+		_sort_tiles(result)
 		return result
 	var candidates := _candidates(state, unit, action)
 	if action == MOVE or action == OrderRules.SCOOT:
 		# HexBridge.reachable gives only valid targets: the rest of the order is checked once.
 		if candidates.is_empty():
 			return result
-		var first := command(state, action, unit_id, candidates[0])
+		var first := command(action, unit_id, HexBridge.centre(state, candidates[0]))
 		return candidates if first.validate(state) == "" else result
 	for coord in candidates:
-		var order := command(state, action, unit_id, coord)
+		var order := command(action, unit_id, HexBridge.centre(state, coord))
 		if order != null and order.validate(state) == "":
 			result.append(coord)
 	return result
 
 
-## The command of `action` for the unit (`tile`, by its centre or the enemy on it, for Move and the
-## targeted orders), or null for orders without rules.
-static func command(
-	state: GameState, action: StringName, unit_id: int, tile := Vector2i.ZERO
-) -> Command:
-	var target := HexBridge.centre(state, tile)
+## Whether the unit can be sent anywhere by `action` (Move, Scoot): to a tile's middle, else a short
+## step to any side (a unit closed in may still reach some ground).
+static func _can_go(state: GameState, unit_id: int, action: StringName) -> bool:
+	if not targets(state, unit_id, action).is_empty():
+		return true
+	var unit := state.get_unit(unit_id)
+	if unit == null:
+		return false
+	for i in 8:
+		var p := unit.position + Vector2.from_angle(TAU * i / 8.0) * _SHORT_STEP_M
+		if command(action, unit_id, p).validate(state) == "":
+			return true
+	return false
+
+
+## The command of `action` for the unit (`target`, metres, for Move and the targeted orders), or
+## null for orders without rules.
+static func command(action: StringName, unit_id: int, target := Vector2.ZERO) -> Command:
 	match action:
 		MOVE:
 			return MoveUnitCommand.new(unit_id, target)
 		OrderRules.BLIND_FIRE:
-			var unit := state.get_unit(unit_id)
-			if unit != null:
-				target = HexBridge.aim_point(state, tile, unit.owner_id)
 			return BlindFireCommand.new(unit_id, target)
 		OrderRules.SMOKE:
 			return SmokeCommand.new(unit_id, target)
@@ -309,10 +335,14 @@ static func _candidates(state: GameState, unit: Unit, action: StringName) -> Arr
 				var coord := own + Vector2i(dq, dr)
 				if state.map.grid().has_tile(coord):
 					result.append(coord)
-	result.sort_custom(
+	_sort_tiles(result)
+	return result
+
+
+static func _sort_tiles(tiles: Array[Vector2i]) -> void:
+	tiles.sort_custom(
 		func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x)
 	)
-	return result
 
 
 static func _empty_slot(index: int) -> Dictionary:

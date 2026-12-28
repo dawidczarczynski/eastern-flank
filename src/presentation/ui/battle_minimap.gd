@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods,max-file-lines
 class_name BattleMinimap
 extends Control
 ## The battle HUD minimap with the zoom strip (TASK-280, docs/design/hud_v3/README.md "09 Minimap
@@ -79,6 +80,8 @@ var _units: Array[Dictionary] = []  # {world, own, color, id}
 var _selected := -1
 var _known: Dictionary = {}  # unit id -> true (to spot new contacts)
 var _have_units := false
+var _outline := PackedVector2Array()  # world XZ, closed; the deployment area
+var _outline_colour := UiPalette.AMBER
 var _pulses: Array[Dictionary] = []  # {world, age}
 var _footprint := PackedVector2Array()  # world XZ
 var _camera_world := Vector2.ZERO
@@ -359,12 +362,15 @@ func _rasterise_roads(roads: RoadGeometry) -> void:
 
 
 ## Units to show (all living ones, like the 3D map) and the selected unit's id. A hostile unit
-## that was not there before gets the red contact ring.
-func set_units(state: GameState, selected_id: int) -> void:
+## that was not there before gets the red contact ring. `only_player` >= 0 shows that side alone
+## (the other one is hidden, not gone: it gets no contact ring when it comes back).
+func set_units(state: GameState, selected_id: int, only_player := -1) -> void:
 	_units.clear()
 	var seen: Dictionary = {}
 	for unit: Unit in state.units.values():
 		if not unit.is_alive():
+			continue
+		if only_player >= 0 and unit.owner_id != only_player:
 			continue
 		var own := unit.owner_id == _human
 		var world := HexBridge.world_of(state, unit.position, _hex_size)
@@ -383,9 +389,40 @@ func set_units(state: GameState, selected_id: int) -> void:
 		if _have_units and not own and not _known.has(unit.id):
 			_pulses.append({"world": Vector2(world.x, world.z), "age": 0.0})
 	_known = seen
-	_have_units = true
+	_have_units = only_player < 0
 	_selected = selected_id
 	_overlay.queue_redraw()
+
+
+## Outlines an area (`points`: world XZ, the ring's corners) in `colour`; empty clears it.
+func set_outline(points: PackedVector2Array, colour := UiPalette.AMBER) -> void:
+	_outline = points
+	if not points.is_empty():
+		_outline.append(points[0])
+	_outline_colour = colour
+	_overlay.queue_redraw()
+
+
+func has_outline() -> bool:
+	return not _outline.is_empty()
+
+
+func _paint_outline(canvas: Control) -> void:
+	if _outline.is_empty():
+		return
+	var line := PackedVector2Array()
+	for p in _outline:
+		line.append(_map_point(p))
+	var clip := PackedVector2Array(
+		[
+			_area.position,
+			Vector2(_area.end.x, _area.position.y),
+			_area.end,
+			Vector2(_area.position.x, _area.end.y),
+		]
+	)
+	for piece in Geometry2D.intersect_polyline_with_polygon(line, clip):
+		canvas.draw_polyline(piece, _outline_colour, 1.5, true)
 
 
 ## Camera pose: look-at point on the ground (XZ), yaw, distance, pitch, field of view (degrees),
@@ -840,6 +877,7 @@ func _paint_overlay(canvas: Control) -> void:
 	if _bounds.size == Vector2.ZERO:
 		return
 	_paint_footprint(canvas)
+	_paint_outline(canvas)
 	_paint_units(canvas)
 	_paint_round(canvas, _north_centre(), &"north")
 	_paint_round(canvas, _home_centre(), &"home")

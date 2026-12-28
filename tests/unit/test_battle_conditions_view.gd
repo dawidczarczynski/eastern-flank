@@ -77,7 +77,7 @@ func test_targets_are_visible_enemies_only() -> void:
 func test_click_on_a_visible_enemy_sends_the_command_with_its_id() -> void:
 	var state := _state()
 	var enemy := state.units_of(1)[0]
-	var command := FireSupportModel.click_command(state, 0, Fixtures.hex(enemy.position))
+	var command := FireSupportModel.click_command(0, enemy)
 	assert_true(command != null)
 	assert_eq(command.target_id, enemy.id)
 	assert_eq(command.player, 0)
@@ -86,15 +86,10 @@ func test_click_on_a_visible_enemy_sends_the_command_with_its_id() -> void:
 	assert_eq(state.fire_support_left[0], 1)
 
 
-func test_click_on_empty_or_own_tile_sends_nothing() -> void:
+func test_click_on_bare_ground_or_an_own_unit_sends_nothing() -> void:
 	var state := _state()
-	assert_true(FireSupportModel.click_command(state, 0, Vector2i(1, 1)) == null)
-	assert_true(
-		(
-			FireSupportModel.click_command(state, 0, Fixtures.hex(state.units_of(0)[0].position))
-			== null
-		)
-	)
+	assert_true(FireSupportModel.click_command(0, null) == null)
+	assert_true(FireSupportModel.click_command(0, state.units_of(0)[0]) == null)
 
 
 func test_report_mentions_missions_used() -> void:

@@ -39,10 +39,9 @@ static func targets(state: GameState, player: int) -> Array[int]:
 	return ids
 
 
-## The command a click on `coord` sends in the target mode: a mission on the enemy company there,
-## null when the tile holds no enemy company (the command itself still checks visibility).
-static func click_command(state: GameState, player: int, coord: Vector2i) -> FireSupportCommand:
-	var target := HexBridge.unit_at(state, coord)
+## The command a click on `target` (null: on bare ground) sends in the target mode: a mission on an
+## enemy company, null for anything else (the command itself still checks visibility).
+static func click_command(player: int, target: Unit) -> FireSupportCommand:
 	if target == null or target.owner_id == player:
 		return null
 	return FireSupportCommand.new(player, target.id)

@@ -22,8 +22,9 @@ func to_dict() -> Dictionary:
 ## Codes in order: game_over, unit_not_found, not_your_unit, no_command_points, then those of
 ## Movement.route (unreachable, blocked_destination).
 func validate(state: GameState) -> String:
-	if state.is_over():
-		return "game_over"
+	var closed := state.closed_problem()
+	if closed != "":
+		return closed
 	var unit := state.get_unit(unit_id)
 	if unit == null or not unit.is_alive():
 		return "unit_not_found"

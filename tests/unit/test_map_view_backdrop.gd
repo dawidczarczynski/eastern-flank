@@ -171,17 +171,17 @@ func test_water_covers_the_backdrop() -> void:
 func test_ray_over_the_backdrop_picks_no_tile() -> void:
 	var outer := _backdrop_aabb()
 	var x := outer.end.x - 3.0
-	assert_true(_view.pick_coord(Vector3(x, 20.0, 0.0), Vector3.DOWN) == null)
+	assert_true(_view.pick_point(Vector3(x, 20.0, 0.0), Vector3.DOWN) == null)
 	# The same ray over the map picks a tile.
-	assert_true(_view.pick_coord(Vector3(0.0, 20.0, 0.0), Vector3.DOWN) != null)
+	assert_true(_view.pick_point(Vector3(0.0, 20.0, 0.0), Vector3.DOWN) != null)
 
 
 func test_hover_is_cleared_when_picking_off_the_map() -> void:
 	_view.set_hover(Vector2i.ZERO)
 	assert_true(_view._hover_ring.visible)
 	var outer := _backdrop_aabb()
-	# The controller's path: pick_coord -> null -> set_hover(null).
-	_view.set_hover(_view.pick_coord(Vector3(outer.end.x - 3.0, 20.0, 0.0), Vector3.DOWN))
+	# The controller's path: pick_point -> null -> set_hover(null).
+	_view.set_hover(_view.pick_point(Vector3(outer.end.x - 3.0, 20.0, 0.0), Vector3.DOWN))
 	assert_false(_view._hover_ring.visible)
 
 

@@ -64,6 +64,19 @@ var fire_support_used_turn: Array[bool] = []
 ## next turn (EndTurnCommand). Part of snapshot() only when non-empty.
 var smoke: Array[Dictionary] = []
 
+## The deployment phase before the first turn (TASK-210): the players that still place their units,
+## the first of them now; [] = no phase (the default). Changed by BeginDeploymentCommand and
+## EndDeploymentCommand; while it runs every other order is refused (closed_problem). Part of
+## snapshot() once a phase was begun.
+var deploying: Array[int] = []
+## Whether a deployment phase was begun in this battle (it can only be begun once).
+var deployment_used := false
+## Deployment area of each deploying player and the automatic place of each of their units, as
+## {unit id: {"position": Vector2, "facing": float}}. Derived from the setup's places when the phase
+## begins, so not part of snapshot().
+var deployment_areas: Dictionary[int, DeploymentArea] = {}
+var deployment_places: Dictionary[int, Dictionary] = {}
+
 ## Dev arena switch (bench only, never set by a scenario): direct fire ignores line of sight.
 var ignore_line_of_sight := false
 
@@ -104,6 +117,24 @@ func smoke_zones() -> PackedVector3Array:
 ## Whether the battle has ended (winner or draw).
 func is_over() -> bool:
 	return end_reason != &""
+
+
+## Whether the deployment phase runs.
+func is_deploying() -> bool:
+	return not deploying.is_empty()
+
+
+## The player placing units now, -1 outside the deployment phase.
+func deploying_player() -> int:
+	return deploying[0] if is_deploying() else -1
+
+
+## Why no order of a turn can be given now: `game_over`, `deployment_phase` (the units are still
+## being placed) or "".
+func closed_problem() -> String:
+	if is_over():
+		return "game_over"
+	return "deployment_phase" if is_deploying() else ""
 
 
 ## Ends the battle: `p_winner` (-1 = draw) for `reason`. Called by BattleRules; tests use it to
@@ -320,6 +351,8 @@ func snapshot() -> Dictionary:
 	if used or fire_support_left.any(func(left: int) -> bool: return left != 0):
 		d["fire_support_left"] = fire_support_left.duplicate()
 		d["fire_support_used_turn"] = fire_support_used_turn.duplicate()
+	if deployment_used:
+		d["deploying"] = deploying.duplicate()
 	if not smoke.is_empty():
 		var circles: Array = []
 		for s in smoke:

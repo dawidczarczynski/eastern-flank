@@ -71,8 +71,9 @@ static func availability(state: GameState, unit_id: int, order_id: StringName) -
 ## The checks every order shares, before its own rules, in the order of the GDD: game_over,
 ## unit_not_found, not_your_unit, no_command_points, order_not_available. "" when they pass.
 static func common_problem(state: GameState, unit_id: int, order_id: StringName) -> String:
-	if state.is_over():
-		return "game_over"
+	var closed := state.closed_problem()
+	if closed != "":
+		return closed
 	var unit := state.get_unit(unit_id)
 	if unit == null or not unit.is_alive():
 		return "unit_not_found"

@@ -17,6 +17,11 @@ const SMALL_GAP := 1.0
 var ready_count := 0
 var total := 0
 var color := UiPalette.NEUTRAL_FACTION
+## Block drawn in amber: the unit picked in the deployment phase; -1 = none.
+var picked := -1:
+	set(value):
+		picked = value
+		queue_redraw()
 
 
 func _init() -> void:
@@ -65,7 +70,9 @@ func _draw() -> void:
 		return
 	for i in total:
 		var rect := block_rect(i)
-		if i < ready_count:
+		if i == picked:
+			draw_rect(rect, UiPalette.AMBER)
+		elif i < ready_count:
 			draw_rect(rect, color)
 		else:
 			draw_rect(rect.grow(-0.5), UiPalette.READY_EMPTY, false, 1.0)

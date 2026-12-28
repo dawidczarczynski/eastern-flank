@@ -63,16 +63,22 @@ func test_move_with_path_lasts_per_tile() -> void:
 	assert_true(absf(EventQueue.base_duration(event) - EventQueue.SECONDS_PER_TILE * 3) < TOLERANCE)
 
 
-func test_tile_steps_cut_a_path_into_equal_tile_long_segments() -> void:
+func test_track_points_keep_the_corners_and_cut_long_legs() -> void:
 	var path := PackedVector2Array([Vector2.ZERO, Vector2(400, 0), Vector2(400, 350)])
 	assert_eq(
-		EventQueue.tile_steps(path),
-		PackedVector2Array([Vector2.ZERO, Vector2(250, 0), Vector2(400, 100), Vector2(400, 350)])
+		EventQueue.track_points(path),
+		PackedVector2Array(
+			[Vector2.ZERO, Vector2(200, 0), Vector2(400, 0), Vector2(400, 175), Vector2(400, 350)]
+		)
 	)
 	var short := PackedVector2Array([Vector2.ZERO, Vector2(30, 0)])
-	assert_eq(EventQueue.tile_steps(short), short, "a short move is one step")
+	assert_eq(EventQueue.track_points(short), short, "a short move is one step")
+	assert_eq(EventQueue.move_seconds(short), EventQueue.SECONDS_PER_TILE)
+	var tile := PackedVector2Array([Vector2.ZERO, Vector2(250, 0)])
+	assert_eq(EventQueue.track_points(tile), tile)
 	var nowhere := PackedVector2Array([Vector2(7, 7), Vector2(7, 7)])
-	assert_eq(EventQueue.tile_steps(nowhere).size(), 1)
+	assert_eq(EventQueue.track_points(nowhere).size(), 1)
+	assert_eq(EventQueue.move_seconds(nowhere), 0.0)
 
 
 func test_move_without_path_keeps_default_duration() -> void:

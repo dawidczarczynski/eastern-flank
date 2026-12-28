@@ -352,7 +352,8 @@ func _capture_loading() -> void:
 
 
 func _capture() -> void:
-	# The FPS readout is a dev aid; keep it out of screenshots (it shows zeros without a frame loop).
+	# The FPS readout is a dev aid; keep it out of screenshots (it shows zeros without a frame
+	# loop).
 	var fps := _battle.find_child("FpsCounter", true, false) as Control
 	if fps != null:
 		fps.visible = false
@@ -389,7 +390,7 @@ func _capture() -> void:
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
 		else:
-			if state == "orders" or state == "order_target":
+			if state in ["orders", "order_target", "deploy", "move", "pair"]:
 				suffix = "%s_%s" % [state, argument]  # several menus per run
 			for _i in GALLERY_SETTLE_FRAMES:
 				await process_frame
@@ -416,6 +417,14 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			minimap.advance_slide(1.0)
 		"tag", "ring", "ring_attack", "ring_info", "ring_blocked", "ring_own":
 			return _apply_target_state(state, argument)
+		"deploy":  # the deployment phase (TASK-210)
+			_battle.call("debug_deployment", argument)
+		"move":  # <unit>-<track or a refusal code of MovePreviewModel>
+			var parts := argument.split("-")
+			_battle.call("debug_hover_move", parts[0].to_int(), StringName(parts[-1]))
+		"pair":  # <unit>-<own unit put beside it and clicked>
+			var ids := argument.split("-")
+			_battle.call("debug_click_pair", ids[0].to_int(), ids[-1].to_int())
 		"orders", "order_target":
 			return _apply_orders_state(state, argument)
 		"result":
@@ -901,6 +910,10 @@ func _fail(message: String, exit_code: int) -> void:
 ## mission, the mission line, the end screen as a report with Report to staff),
 ## tag:<attacker>-<target>, ring:…, ring_attack:…, ring_info:…, ring_blocked:…, ring_own:…
 ## (TASK-089b target tag and unit ring, see _apply_target_state), orders:<unit>[-<slot 1-6>] and
+## move:<unit>-track (the planned move with the biggest detour) / move:<unit>-<refusal> (the nearest
+## point refused as water, too_close, out_of_reach, ...; TASK-210), pair:<unit>-<other> (own unit
+## <other> put beside <unit> and its model clicked), deploy:<area|clear|too_close|blocked_ground|
+## outside_area|start> (the deployment phase, on in a run that lists such a shot),
 ## order_target:<unit>[-<slot>] (TASK-082 radial orders menu, see _apply_orders_state) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that
@@ -1059,6 +1072,8 @@ func _apply_battle_start() -> String:
 		if setup == null:
 			return "invalid SCREENSHOT_CONTACT '%s' (<col>:<row>:<col>:<row>)" % contact
 		_battle.set("setup", setup)
+	if _is_battle and "deploy:" in OS.get_environment("SCREENSHOT_SHOTS"):
+		_battle.set("deployment", true)
 	return ""
 
 

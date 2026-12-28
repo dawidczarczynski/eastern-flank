@@ -16,6 +16,18 @@ static var menu_choice := ""
 ## the battle scene takes it once (take_pending_setup), so a later start uses the scenario again.
 static var pending_setup: BattleSetup = null
 
+## The next battle is started by a player from the game (main menu, staff map): it opens with the
+## deployment phase (TASK-210). Off for everything else that opens the battle scene (tools, frame
+## suite, recordings, tests), so their pictures and timings stay as they were.
+static var deployment_requested := false
+
+
+## Whether the battle starting now was asked for with a deployment phase; clears the request.
+static func take_deployment_request() -> bool:
+	var requested := deployment_requested
+	deployment_requested = false
+	return requested
+
 
 ## The pending setup, cleared; null when there is none.
 static func take_pending_setup() -> BattleSetup:

@@ -23,13 +23,13 @@ func _path() -> PackedVector3Array:
 
 func test_travelled() -> void:
 	var p := _path()
-	_near(Locomotion.travelled(p, 0.0), 0.0)
-	_near(Locomotion.travelled(p, 0.13, 0.26), 0.5)
-	_near(Locomotion.travelled(p, 0.39, 0.26), 2.0)
-	_near(Locomotion.travelled(p, 10.0), 3.0)
-	_near(Locomotion.travelled(PackedVector3Array([Vector3.ZERO]), 1.0), 0.0)
-	var tall := PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 5, 0)])
-	_near(Locomotion.travelled(tall, 0.26, 0.26), 1.0)
+	_near(MoveAnimation.travelled(p, 0.0), 0.0)
+	_near(MoveAnimation.travelled(p, 0.5 / MoveAnimation.SPEED), 0.5, "the same speed")
+	_near(MoveAnimation.travelled(p, 2.0 / MoveAnimation.SPEED), 2.0, "on every segment")
+	_near(MoveAnimation.travelled(p, 10.0), 3.0)
+	_near(MoveAnimation.travelled(PackedVector3Array([Vector3.ZERO]), 1.0), 0.0)
+	var tall := PackedVector3Array([Vector3(0, 0, 0), Vector3(2, 5, 0)])
+	_near(MoveAnimation.travelled(tall, 1.0 / MoveAnimation.SPEED), 1.0, "on the ground plane")
 
 
 func test_envelope() -> void:

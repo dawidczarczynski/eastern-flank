@@ -57,6 +57,25 @@ func show_lines(lines: Array[Dictionary]) -> void:
 	reset_size()
 
 
+## One verdict on the point under the cursor (the deployment phase, README §10): `title` with a tick
+## or a cross in the ok / bad colour over a muted `detail`; both already translated.
+func show_status(ok: bool, title: String, detail: String) -> void:
+	for child in _grid.get_children():
+		_grid.remove_child(child)
+		child.queue_free()
+	var colour := UiPalette.HP_HIGH if ok else UiPalette.HP_LOW
+	line_color = Color(colour, 0.6)
+	var head := _label(HudTheme.mono(600), 12, colour)
+	head.text = "%s %s" % ["✓" if ok else "✕", title.to_upper()]
+	_grid.columns = 1
+	_grid.add_child(head)
+	if detail != "":
+		var line := _label(HudTheme.mono(500), 11, UiPalette.HUD_MUTED)
+		line.text = detail
+		_grid.add_child(line)
+	reset_size()
+
+
 func tag_size() -> Vector2:
 	return get_combined_minimum_size()
 

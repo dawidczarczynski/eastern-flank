@@ -21,6 +21,9 @@ static var _default: MovementRules
 @export var element_spacing_m: int = 10
 ## Metres between the centres of two companies when a scenario deploys them.
 @export var deployment_spacing_m: int = 250
+## Metres a side's deployment area reaches beyond the places the setup gave its units
+## (DeploymentArea, TASK-210); less where the enemy's places are near.
+@export var deployment_margin_m: int = 300
 
 
 ## The shipped data/battle/movement.tres, loaded once.
@@ -50,4 +53,6 @@ func problem() -> String:
 		return "spacings must not be negative"
 	if deployment_spacing_m < 1:
 		return "deployment_spacing_m must be at least 1"
+	if deployment_margin_m < 0:
+		return "deployment_margin_m must not be negative"
 	return ""

@@ -1,7 +1,9 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 
 const TOLERANCE := 0.001
-const TILE := MoveAnimation.SECONDS_PER_TILE
+## Path time of one world unit.
+const UNIT := 1.0 / MoveAnimation.SPEED
 
 
 func _near(actual: float, expected: float) -> void:
@@ -42,11 +44,11 @@ func test_turn_towards_full_step_reaches_target() -> void:
 
 
 func test_sample_first_segment_midpoint() -> void:
-	_near_v(MoveAnimation.sample(_poly(), TILE * 0.5), Vector3(0.5, 0, 0))
+	_near_v(MoveAnimation.sample(_poly(), UNIT * 0.5), Vector3(0.5, 0, 0))
 
 
 func test_sample_second_segment_midpoint() -> void:
-	_near_v(MoveAnimation.sample(_poly(), TILE * 1.5), Vector3(1, 0, 1))
+	_near_v(MoveAnimation.sample(_poly(), UNIT * 2.0), Vector3(1, 0, 1))
 
 
 func test_sample_clamps_to_last_point() -> void:
@@ -67,8 +69,8 @@ func test_sample_empty_is_zero() -> void:
 
 
 func test_segment_target_is_end_of_current_segment() -> void:
-	_near_v(MoveAnimation.segment_target(_poly(), TILE * 0.5), Vector3(1, 0, 0))
-	_near_v(MoveAnimation.segment_target(_poly(), TILE * 1.5), Vector3(1, 0, 2))
+	_near_v(MoveAnimation.segment_target(_poly(), UNIT * 0.5), Vector3(1, 0, 0))
+	_near_v(MoveAnimation.segment_target(_poly(), UNIT * 1.5), Vector3(1, 0, 2))
 	_near_v(MoveAnimation.segment_target(_poly(), 10.0), Vector3(1, 0, 2))
 
 
@@ -79,14 +81,41 @@ func test_segment_target_single_point() -> void:
 
 func test_segment_index() -> void:
 	assert_eq(MoveAnimation.segment_index(_poly(), 0.0), 0)
-	assert_eq(MoveAnimation.segment_index(_poly(), TILE * 0.5), 0)
-	assert_eq(MoveAnimation.segment_index(_poly(), TILE * 1.5), 1)
+	assert_eq(MoveAnimation.segment_index(_poly(), UNIT * 0.5), 0)
+	assert_eq(MoveAnimation.segment_index(_poly(), UNIT * 1.5), 1)
 	assert_eq(MoveAnimation.segment_index(_poly(), 10.0), 1)
 
 
-func test_duration_is_seconds_per_segment() -> void:
-	_near(MoveAnimation.duration(_poly()), TILE * 2.0)
+func test_duration_is_the_length_at_a_constant_speed() -> void:
+	_near(MoveAnimation.duration(_poly()), UNIT * 3.0)
 	_near(MoveAnimation.duration(PackedVector3Array([Vector3.ZERO])), 0.0)
+	var tile := PackedVector3Array([Vector3.ZERO, Vector3(Hex.SQRT3, 0, 0)])
+	_near(MoveAnimation.duration(tile), EventQueue.SECONDS_PER_TILE)
+	var step := PackedVector3Array([Vector3.ZERO, Vector3(0.1, 0, 0)])
+	_near(MoveAnimation.duration(step), MoveAnimation.MIN_SECONDS)
+	_near_v(MoveAnimation.sample(step, MoveAnimation.MIN_SECONDS * 0.5), Vector3(0.05, 0, 0))
+
+
+func test_the_speed_is_constant_and_no_corner_is_cut() -> void:
+	var points := PackedVector3Array(
+		[Vector3.ZERO, Vector3(0.3, 0, 0), Vector3(0.3, 0, 0), Vector3(0.3, 0, 4), Vector3(2, 0, 4)]
+	)
+	var total := MoveAnimation.duration(points)
+	var closest := INF
+	for i in 601:
+		var t := total * i / 600.0
+		var p := MoveAnimation.sample(points, t)
+		closest = minf(closest, p.distance_to(points[1]))
+		_near(MoveAnimation.travelled(points, t), t * MoveAnimation.SPEED)
+	assert_true(closest < 0.01, "passes the corner")
+
+
+func test_the_view_takes_as_long_as_the_queue_expects() -> void:
+	var path := PackedVector2Array([Vector2(10, 10), Vector2(900, 40), Vector2(1000, 700)])
+	var points := PackedVector3Array()
+	for p in EventQueue.track_points(path):
+		points.append(TacticalSpace.to_world(p, TacticalSpace.DEFAULT_METRES_PER_UNIT))
+	_near(MoveAnimation.duration(points), EventQueue.move_seconds(path))
 
 
 func test_path_time_starts_and_ends_with_the_move() -> void:

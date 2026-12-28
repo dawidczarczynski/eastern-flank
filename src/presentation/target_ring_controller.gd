@@ -91,11 +91,10 @@ func close() -> void:
 	_info.hide()
 
 
-## A click that never became a camera drag on tile `coord` (Vector2i or null): with the ring open
-## any click closes it (an RMB on a unit reopens it there); with it closed an RMB on a unit opens
-## it. Returns true when the click was used.
-func handle_click(button: MouseButton, coord: Variant, selected_id: int) -> bool:
-	var clicked := HexBridge.unit_at(_sim.state, coord) if coord != null else null
+## A click that never became a camera drag on unit `clicked` (null: on bare ground): with the ring
+## open any click closes it (an RMB on a unit reopens it there); with it closed an RMB on a unit
+## opens it. Returns true when the click was used.
+func handle_click(button: MouseButton, clicked: Unit, selected_id: int) -> bool:
 	var on_unit := button == MOUSE_BUTTON_RIGHT and clicked != null and clicked.is_alive()
 	if not is_open() and not on_unit:
 		return false
@@ -123,8 +122,8 @@ func handle_key(keycode: Key) -> bool:
 ## camera drag, event playback and after game over. Returns true when the tag is shown. Called
 ## every frame; the tag is rebuilt only on a new pair.
 func update_tag(selected_id: int, hovered: Unit, hidden: bool, mouse: Vector2) -> bool:
-	# A HUD control under the cursor (end turn button) hides the tag: _hovered_hex keeps the map
-	# tile under it.
+	# A HUD control under the cursor (end turn button) hides the tag: the hovered unit stays the
+	# one under it.
 	if hidden or is_open() or hovered == null or get_viewport().gui_get_hovered_control() != null:
 		_hide_tag()
 		return false
@@ -237,17 +236,28 @@ func _refresh_side() -> void:
 
 
 ## Debug only (screenshot hooks): where to put `target_id` so `attacker_id` can attack it: where
-## it stands when it already is a valid target, else the centre of a free tile next to the
-## attacker, east first.
+## it stands when it already is a valid target, else the first free point on the smallest legal
+## circle round the attacker, clockwise from the east.
 static func debug_target_point(state: GameState, attacker_id: int, target_id: int) -> Vector2:
 	if AttackCommand.valid_targets(state, attacker_id).has(target_id):
 		return state.get_unit(target_id).position
-	var origin := HexBridge.hex_of(state, state.get_unit(attacker_id))
-	for direction: Vector2i in Hex.DIRECTIONS:
-		var coord := origin + direction
-		if state.map.grid().has_tile(coord) and HexBridge.unit_at(state, coord) == null:
-			return HexBridge.centre(state, coord)
-	return state.get_unit(attacker_id).position
+	return debug_free_point(state, attacker_id, target_id)
+
+
+## Debug only: the first free point for `moved_id` on the smallest legal circle round `centre_id`.
+static func debug_free_point(state: GameState, centre_id: int, moved_id: int) -> Vector2:
+	var centre := state.get_unit(centre_id)
+	var moved := state.get_unit(moved_id)
+	for i in 24:
+		var p := TacticalSpace.snap(
+			(
+				centre.position
+				+ Vector2.from_angle(TAU * i / 24.0) * (state.min_distance(centre, moved) + 1.0)
+			)
+		)
+		if Movement.stand_problem(state, moved, p) == "":
+			return p
+	return moved.position
 
 
 ## Debug only (screenshot hooks, _process is disabled there): opens the ring on `target_id` with

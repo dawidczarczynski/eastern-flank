@@ -153,28 +153,28 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 	super._on_camera_clicked(screen_position, button)
 
 
-func _on_hex_clicked(coord: Vector2i) -> void:
+func _on_map_clicked(point: Variant, clicked: Unit) -> void:
 	match _tool:
 		Tool.PLACE:
-			_place_at(coord)
+			if point != null:
+				_place_at(point)
 		Tool.REMOVE:
-			_remove_at(coord)
+			_remove(clicked)
 		_:
-			super._on_hex_clicked(coord)
+			super._on_map_clicked(point, clicked)
 
 
-## Adds the picked unit type of the current side on the free land tile `coord`.
-func _place_at(coord: Vector2i, picked: UnitDefinition = null) -> void:
+## Adds the picked unit type of the current side at metre point `point` when a unit may stand there
+## (passable ground, clear of the other units).
+func _place_at(point: Vector2, picked: UnitDefinition = null) -> void:
 	var state := _sim.state
-	if (
-		HexBridge.unit_at(state, coord) != null
-		or state.map.grid().get_terrain(coord) == Terrain.Type.WATER
-	):
-		return
 	var definition := picked if picked != null else _picked_definition()
-	if definition == null:
+	if definition == null or not Movement.can_stand(state.map, PackedVector3Array(), point):
 		return
-	var unit := state.add_unit(_side, definition, HexBridge.centre(state, coord))
+	var unit := state.add_unit(_side, definition, TacticalSpace.snap(point))
+	if Movement.stand_problem(state, unit, unit.position) != "":
+		state.units.erase(unit.id)
+		return
 	if _side == state.current_player:
 		_set_moves(unit, definition.move_points)
 	else:
@@ -193,13 +193,12 @@ func debug_place(owner: int, unit_type: String, col: int, row: int) -> void:
 		return
 	var side := _side
 	_side = owner
-	_place_at(MapTiles.offset_to_axial(col, row), definition)
+	_place_at(_sim.state.map.hex_centre(MapTiles.offset_to_axial(col, row)), definition)
 	_side = side
 	_sync_panel()
 
 
-func _remove_at(coord: Vector2i) -> void:
-	var unit := HexBridge.unit_at(_sim.state, coord)
+func _remove(unit: Unit) -> void:
 	if unit == null:
 		return
 	if unit.id == _selected_unit_id:

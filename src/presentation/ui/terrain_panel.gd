@@ -133,10 +133,12 @@ func show_tile(model: Dictionary, accent := UiPalette.AMBER) -> void:
 	var tags: PackedStringArray = model["tags"]
 	for tag in tags:
 		_tags.add_child(Bracketed.new(tr(tag).to_upper()))
-	var path_cost: int = model["path_cost"]
+	var path_cost: float = model["path_cost"]
 	_path_box.visible = path_cost >= 0
 	if path_cost >= 0:
-		_path_label.text = ((tr("%d / %d MP") % [path_cost, model["moves_left"]]).to_upper())
+		var cost := MovePreviewModel.points_text(path_cost)
+		var left := MovePreviewModel.points_text(model["moves_left"])
+		_path_label.text = (tr("%s / %s MP") % [cost, left]).to_upper()
 		_path_label.add_theme_color_override(&"font_color", accent)
 		_path_box.add_theme_stylebox_override(&"panel", _path_style(accent))
 	_empty.hide()

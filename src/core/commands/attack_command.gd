@@ -190,8 +190,9 @@ func to_dict() -> Dictionary:
 
 
 func validate(state: GameState) -> String:
-	if state.is_over():
-		return "game_over"
+	var closed := state.closed_problem()
+	if closed != "":
+		return closed
 	var attacker := state.get_unit(attacker_id)
 	var target := state.get_unit(target_id)
 	if attacker == null or not attacker.is_alive() or target == null or not target.is_alive():

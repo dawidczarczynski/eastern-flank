@@ -9,8 +9,9 @@ func to_dict() -> Dictionary:
 
 
 func validate(state: GameState) -> String:
-	if state.is_over():
-		return "game_over"
+	var closed := state.closed_problem()
+	if closed != "":
+		return closed
 	return ""
 
 

@@ -10,6 +10,11 @@ extends RefCounted
 ##   BlindFireCommand → {"type": "order_blind_fire", "unit_id": 3, "target": [x_cm, y_cm]}
 ##   AmbushCommand   → {"type": "order_ambush", "unit_id": 3}
 ##   ScootCommand    → {"type": "order_scoot", "unit_id": 3, "target": [x_cm, y_cm]}
+##   BeginDeploymentCommand → {"type": "deploy_begin", "players": [0]}
+##   DeployUnitCommand → {"type": "deploy_unit", "unit_id": 3, "position": [x_cm, y_cm],
+##                        "facing": <milliradians>}
+##   ResetDeploymentCommand → {"type": "deploy_reset"}
+##   EndDeploymentCommand → {"type": "deploy_end"}
 ##   EndTurnCommand  → {"type": "end_turn"}
 ## A target is a point in whole centimetres (TacticalSpace.to_cm).
 ## Validation is strict: unknown "type", missing fields or non-numeric values give null.
@@ -43,7 +48,42 @@ static func from_dict(d: Dictionary) -> Command:
 			return _targeted_order(d, false)
 		"end_turn":
 			return EndTurnCommand.new()
+	return _deployment(String(type), d)
+
+
+static func _deployment(type: String, d: Dictionary) -> Command:
+	match type:
+		"deploy_begin":
+			return _deploy_begin(d)
+		"deploy_unit":
+			return _deploy_unit(d)
+		"deploy_reset":
+			return ResetDeploymentCommand.new()
+		"deploy_end":
+			return EndDeploymentCommand.new()
 	return null
+
+
+static func _deploy_begin(d: Dictionary) -> Command:
+	var list: Variant = d.get("players")
+	if not list is Array:
+		return null
+	var players: Array[int] = []
+	for entry: Variant in list:
+		var player: Variant = to_int_or_null(entry)
+		if player == null:
+			return null
+		players.append(player)
+	return BeginDeploymentCommand.new(players)
+
+
+static func _deploy_unit(d: Dictionary) -> Command:
+	var unit_id: Variant = to_int_or_null(d.get("unit_id"))
+	var position: Variant = TacticalSpace.from_cm_or_null(d.get("position"))
+	var facing: Variant = to_int_or_null(d.get("facing"))
+	if unit_id == null or position == null or facing == null:
+		return null
+	return DeployUnitCommand.new(unit_id, position, (facing as int) / 1000.0)
 
 
 static func _move(d: Dictionary) -> Command:

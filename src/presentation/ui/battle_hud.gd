@@ -19,6 +19,8 @@ const ACTION_DESELECT := &"deselect"
 const ACTION_SAVE := &"save"
 const ACTION_FIRE_SUPPORT := &"fire_support"
 const ACTION_OBJECTIVES := &"objectives"
+## Deployment phase only: every own unit back to its automatic place.
+const ACTION_RESET_PLACES := &"reset_places"
 
 const SHADE_HEIGHT := 120
 const TOAST_BOTTOM := ActionBar.HEIGHT + ActionBar.NOTICE_GAP
@@ -33,6 +35,7 @@ const INACTIVE_ALPHA := 0.6
 const FADE_SECONDS := 0.3
 const TURN_SIZE := 32
 const TURN_LIMIT_SIZE := 16
+const PHASE_SIZE := 21  # DEPLOYMENT in the place of the turn number
 ## The Report to staff button sits this far below the screen centre (under the result banner).
 const REPORT_BUTTON_OFFSET := 120
 
@@ -40,11 +43,13 @@ var _human_player := 0
 var _fire_support_start := 0
 var _action_bar: ActionBar
 var _sides: Array[Dictionary] = []  # per player: {block, flags, name, meta, bar, tween}
+var _turn_caption: Label
 var _turn_label: Label
 var _turn_limit_label: Label  # "/08" after the turn number; hidden without a turn limit
 var _turn_row: HBoxContainer
 var _turn_box: Control
 var _points_label: Label  # "C2 2/3" under the active side; hidden without command points
+var _ready_caption: Label
 var _ready_value: Label
 var _ready_blocks: ReadyBlocks
 var _end_button: EndTurnButton
@@ -60,6 +65,8 @@ var _mission_line: Label
 var _report_button: Button
 ## True in a campaign battle: the result banner reads as a report and offers Report to staff.
 var _report_mode := false
+## DeploymentModel.hud_view() while the deployment phase runs, {} otherwise.
+var _deployment: Dictionary = {}
 
 
 func setup(human_player: int) -> void:
@@ -183,6 +190,65 @@ func _apply(state: GameState, bar: Dictionary) -> void:
 	_ready_blocks.set_counts(active["ready"], active["units"], color)
 	_end_button.fill = color
 	_toast_color = color
+	if not _deployment.is_empty():
+		_apply_deployment()
+
+
+## The deployment phase (docs/design/hud_v3/README.md §10): `view` = DeploymentModel.hud_view(), {}
+## = the phase is over. The caller refreshes afterwards.
+func set_deployment(view: Dictionary) -> void:
+	var was_on := not _deployment.is_empty()
+	_deployment = view
+	var on := not view.is_empty()
+	if on:
+		_apply_deployment()
+	else:
+		_ready_blocks.picked = -1
+	if on == was_on:
+		return
+	_action_bar.button(ACTION_RESET_PLACES).visible = on
+	_action_bar.button(ACTION_GRID).visible = not on
+	_action_bar.button(ACTION_RESET_VIEW).visible = not on
+	if FireSupportModel.shown(_fire_support_start):
+		_action_bar.button(ACTION_FIRE_SUPPORT).visible = not on
+	_turn_caption.text = tr("TURN")
+	_ready_caption.text = tr("READY UNITS").to_upper()
+	_end_button.caption = tr("End turn").to_upper()
+	_turn_label.add_theme_font_override(&"font", HudTheme.mono(700))
+	_turn_label.add_theme_font_size_override(&"font_size", TURN_SIZE)
+	if on:
+		_turn_label.add_theme_font_override(&"font", HudTheme.display(700, 2))
+		_turn_label.add_theme_font_size_override(&"font_size", PHASE_SIZE)
+		_apply_deployment()
+
+
+## The turn bar, the counter and the button of the phase; no word about the enemy's units.
+func _apply_deployment() -> void:
+	var own: int = _deployment["player"]
+	var units: int = _deployment["units"]
+	var colour: Color = _deployment["colour"]
+	for i in _sides.size():
+		var side := _sides[i]
+		var bar: HatchBar = side["bar"]
+		bar.visible = i == own
+		bar.color = colour if i == own else bar.color
+		var text := tr("WAITING")
+		if i == own:
+			text = "%s · %s" % [tr("DEPLOYING"), tr("%d UNITS") % units]
+		(side["meta"] as Label).text = text.to_upper()
+		_fade(side, ACTIVE_ALPHA if i == own else INACTIVE_ALPHA)
+	_turn_caption.text = tr("BEFORE TURN %02d") % (_deployment["turn"] as int)
+	_turn_label.text = tr("DEPLOYMENT").to_upper()
+	_turn_limit_label.get_parent().visible = false
+	_turn_box.custom_minimum_size.x = _turn_row.get_combined_minimum_size().x
+	_points_label.visible = false
+	_ready_caption.text = tr("UNITS").to_upper()
+	_ready_value.text = str(units)
+	_ready_blocks.set_counts(units, units, colour)
+	_ready_blocks.picked = _deployment["picked"]
+	_end_button.caption = tr("START BATTLE").to_upper()
+	_end_button.fill = colour
+	_toast_color = colour
 
 
 func _apply_side(index: int, data: Dictionary) -> void:
@@ -259,9 +325,11 @@ func show_toast(message: String) -> void:
 	_toast.show_message(tr(message), _toast_color)
 
 
-## Targeting bar below the turn bar; all three texts are translation keys (TASK-082 calls this).
-func show_targeting(title: String, unit_text: String, instruction: String) -> void:
-	_targeting.show_targeting(title, unit_text, instruction)
+## Targeting bar below the turn bar; the texts are translation keys (TargetingBar.show_targeting).
+func show_targeting(
+	title: String, unit_text: String, instruction: String, confirm := "CONFIRM", cancel := "CANCEL"
+) -> void:
+	_targeting.show_targeting(title, unit_text, instruction, confirm, cancel)
 
 
 func hide_targeting() -> void:
@@ -411,11 +479,11 @@ func _build_centre() -> Control:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(column)
 
-	var caption := _label_font(HudTheme.mono(500, 3), 10, UiPalette.HUD_MUTED)
-	caption.name = "TurnCaption"
-	caption.text = tr("TURN")
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(caption)
+	_turn_caption = _label_font(HudTheme.mono(500, 3), 10, UiPalette.HUD_MUTED)
+	_turn_caption.name = "TurnCaption"
+	_turn_caption.text = tr("TURN")
+	_turn_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_turn_caption)
 	column.add_child(_build_turn_number())
 	_points_label = _label_font(HudTheme.mono(600, 1), 10, UiPalette.HUD_MUTED)
 	_points_label.name = "CommandPoints"
@@ -432,6 +500,7 @@ func _build_turn_number() -> Control:
 	var number_font := HudTheme.mono(700)
 	_turn_label = _label_font(number_font, TURN_SIZE, UiPalette.HUD_TEXT)
 	_turn_label.name = "TurnNumber"
+	_turn_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var limit_font := HudTheme.mono(600)
 	_turn_limit_label = _label_font(limit_font, TURN_LIMIT_SIZE, UiPalette.HUD_MUTED)
 	_turn_limit_label.name = "TurnLimit"
@@ -469,6 +538,10 @@ func _divider() -> ColorRect:
 
 func _build_action_bar() -> void:
 	_action_bar = ActionBar.new()
+	var places := _action_bar.add_action(
+		ACTION_RESET_PLACES, "RESET PLACES", "", false, "TIP_RESET_PLACES"
+	)
+	places.visible = false  # only in the deployment phase (set_deployment)
 	_action_bar.add_action(ACTION_GRID, "GRID", "G", true, "TIP_GRID_BATTLE")
 	_action_bar.add_action(ACTION_RESET_VIEW, "RESET VIEW", "HOME", false, "TIP_RESET_VIEW")
 	_action_bar.add_action(ACTION_DESELECT, "DESELECT", "ESC", false, "TIP_DESELECT")
@@ -511,10 +584,10 @@ func _build_end_block() -> void:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_theme_constant_override(&"separation", 14)
 	column.add_child(head)
-	var caption := _label_font(HudTheme.mono(500, 1), 10, UiPalette.HUD_MUTED)
-	caption.text = tr("READY UNITS").to_upper()
-	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(caption)
+	_ready_caption = _label_font(HudTheme.mono(500, 1), 10, UiPalette.HUD_MUTED)
+	_ready_caption.text = tr("READY UNITS").to_upper()
+	_ready_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_ready_caption)
 	_ready_value = _label_font(HudTheme.mono(500, 1), 10, UiPalette.HUD_TEXT)
 	_ready_value.name = "ReadyValue"
 	head.add_child(_ready_value)

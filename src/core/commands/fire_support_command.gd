@@ -62,8 +62,9 @@ func to_dict() -> Dictionary:
 
 
 func validate(state: GameState) -> String:
-	if state.is_over():
-		return "game_over"
+	var closed := state.closed_problem()
+	if closed != "":
+		return closed
 	if player != state.current_player:
 		return "not_your_turn"
 	if state.fire_support_left[player] <= 0:

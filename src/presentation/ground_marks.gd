@@ -155,7 +155,7 @@ static func wreck_burnt(event_index: int, center: Vector3) -> Dictionary:
 
 
 ## Revealed share (0..1) of every path segment's track mark when the unit has walked
-## `path_time` (MoveAnimation path time: SECONDS_PER_TILE per segment, `sample()`'s argument):
+## `path_time` (MoveAnimation path time, `sample()`'s argument):
 ## the marks are drawn from the start up to the unit's position minus `rear_offset`, measured
 ## along the path in the ground plane. Index = path segment; zero-length segments count as
 ## revealed. At or after the end of the path everything is revealed.
@@ -174,12 +174,9 @@ static func reveal_fractions(
 		starts[i] = total
 		lengths[i] = Vector2(points[i + 1].x - points[i].x, points[i + 1].z - points[i].z).length()
 		total += lengths[i]
-	var done := path_time >= segments * MoveAnimation.SECONDS_PER_TILE
 	var head := total
-	if not done:
-		var i := MoveAnimation.segment_index(points, maxf(path_time, 0.0))
-		var t := clampf(path_time / MoveAnimation.SECONDS_PER_TILE - i, 0.0, 1.0)
-		head = starts[i] + t * lengths[i] - rear_offset
+	if path_time < MoveAnimation.duration(points):
+		head = MoveAnimation.travelled(points, path_time) - rear_offset
 	for i in segments:
 		fractions[i] = (
 			1.0 if lengths[i] <= 0.0001 else clampf((head - starts[i]) / lengths[i], 0.0, 1.0)

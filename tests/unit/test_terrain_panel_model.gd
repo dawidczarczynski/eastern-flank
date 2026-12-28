@@ -70,14 +70,18 @@ func test_elevation_formula() -> void:
 func test_path_text_and_raw_values() -> void:
 	var m := _build(_grid_with(Terrain.Type.PLAINS, 0.0), Vector2i(2, 4), 2, 3)
 	assert_eq(m["path"], "2 / 3 MP")
-	assert_eq(m["path_cost"], 2)
-	assert_eq(m["moves_left"], 3)
+	assert_eq(m["path_cost"], 2.0)
+	assert_eq(m["moves_left"], 3.0)
+	var part := TerrainPanelModel.build(
+		_grid_with(Terrain.Type.PLAINS, 0.0), Vector2i(2, 4), 1.44, 3.0
+	)
+	assert_eq(part["path"], "1.4 / 3 MP", "a part of a point shows one decimal")
 
 
 func test_no_path_is_empty() -> void:
 	var m := _build(_grid_with(Terrain.Type.PLAINS, 0.0), Vector2i(2, 4), -1, 3)
 	assert_eq(m["path"], "")
-	assert_eq(m["path_cost"], -1)
+	assert_eq(m["path_cost"], -1.0)
 
 
 func test_city_name_is_empty_without_a_city() -> void:

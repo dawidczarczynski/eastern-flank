@@ -65,9 +65,9 @@ func test_toast_shows_restarts_and_hides() -> void:
 	assert_true(toast.visible)
 	assert_eq(toast.message(), _t("TARGET OUT OF RANGE"))
 	toast.advance(2.0)
-	_hud.show_toast("CANNOT REACH THAT TILE")  # restarts the countdown
+	_hud.show_toast("CANNOT REACH THAT POINT")  # restarts the countdown
 	assert_eq(toast.remaining(), Toast.SECONDS)
-	assert_eq(toast.message(), _t("CANNOT REACH THAT TILE"))
+	assert_eq(toast.message(), _t("CANNOT REACH THAT POINT"))
 	toast.advance(2.0)
 	assert_true(toast.visible)
 	toast.advance(1.0)
@@ -96,7 +96,7 @@ func test_notice_strings_have_polish_translations() -> void:
 	TranslationServer.set_locale("pl")
 	for key in [
 		"TARGET OUT OF RANGE",
-		"CANNOT REACH THAT TILE",
+		"CANNOT REACH THAT POINT",
 		"NO COMMAND POINTS LEFT THIS TURN",
 		"CONFIRM",
 		"CANCEL",

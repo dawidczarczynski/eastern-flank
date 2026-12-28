@@ -181,3 +181,24 @@ func test_rmb_click_versus_drag() -> void:
 	_mouse(MOUSE_BUTTON_RIGHT, false, Vector2(440, 300))
 	assert_eq(clicks.size(), 1, "a drag is no click")
 	assert_true(_rig.yaw() != yaw, "the drag rotated the camera")
+
+
+## The deployment screen turns a unit with a held left button (TASK-210): the camera stays put and
+## reports the button as a tool, the right button still clicks.
+func test_the_left_button_can_belong_to_a_tool() -> void:
+	var log: Array[String] = []
+	_rig.tool_pressed.connect(func(at: Vector2) -> void: log.append("press %d" % at.x))
+	_rig.tool_released.connect(func(at: Vector2) -> void: log.append("release %d" % at.x))
+	_rig.clicked.connect(func(_at: Vector2, b: MouseButton) -> void: log.append("click %d" % b))
+	_rig.left_is_tool = true
+	var before := _rig.position
+	_mouse(MOUSE_BUTTON_LEFT, true, Vector2(10, 0))
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(90, 0)
+	motion.relative = Vector2(80, 0)
+	_rig._unhandled_input(motion)
+	_mouse(MOUSE_BUTTON_LEFT, false, Vector2(90, 0))
+	_mouse(MOUSE_BUTTON_RIGHT, true, Vector2(90, 0))
+	_mouse(MOUSE_BUTTON_RIGHT, false, Vector2(90, 0))
+	assert_eq(log, ["press 10", "release 90", "click %d" % MOUSE_BUTTON_RIGHT] as Array[String])
+	assert_eq(_rig.position, before)

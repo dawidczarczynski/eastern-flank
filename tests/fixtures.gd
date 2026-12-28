@@ -142,11 +142,10 @@ static func grid_line_vertices(view: MapView) -> PackedVector3Array:
 
 
 ## Undoes what tests change on a MapView shared between them (TestCase.before_all): highlights,
-## hover, path dots, grid mode and camera distance. The built terrain stays.
+## hover, grid mode and camera distance. The built terrain stays.
 static func reset_map_view(view: MapView) -> void:
 	view.clear_highlights()
 	view.set_hover(null)
-	view.clear_path()
 	if not view._grid_auto:
 		view.cycle_grid_mode()
 	view.set_camera_distance(CameraRig.DEFAULT_DISTANCE)

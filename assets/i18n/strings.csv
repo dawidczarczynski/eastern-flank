@@ -55,7 +55,7 @@ MOVE,MOVE,RUCH
 DEFENSE,DEFENSE,OBRONA
 ELEV.,ELEV.,WYS.
 PATH COST,PATH COST,KOSZT TRASY
-%d / %d MP,%d / %d MP,%d / %d PR
+%s / %s MP,%s / %s MP,%s / %s PR
 Impassable,Impassable,Niedostępny
 Plains,Plains,Równina
 Forest,Forest,Las
@@ -85,7 +85,7 @@ MOVE COST,MOVE COST,KOSZT RUCHU
 DEFENSE MOD.,DEFENSE MOD.,MOD. OBRONY
 ELEVATION,ELEVATION,WYSOKOŚĆ
 OP.,OP.,OP.
-CANNOT REACH THAT TILE,CANNOT REACH THAT TILE,Nie można dotrzeć na to pole
+CANNOT REACH THAT POINT,CANNOT REACH THAT POINT,Nie można dotrzeć do tego punktu
 TARGET OUT OF RANGE,TARGET OUT OF RANGE,Cel poza zasięgiem
 ALREADY ATTACKED THIS TURN,ALREADY ATTACKED THIS TURN,Atak w tej turze już wykonany
 NOT AN ENEMY,NOT AN ENEMY,To nie jest jednostka wroga
@@ -943,34 +943,33 @@ Scoot,Scoot,Zmiana stanowiska
 Resupply,Resupply,Uzupełnienie
 Dig in,Dig in,Okopanie
 Camouflage,Camouflage,Maskowanie
-Move the unit to a hex in its reach.,Move the unit to a hex in its reach.,Przesuń jednostkę na heks w jej zasięgu ruchu.
-Fire at a hex without seeing the target.,Fire at a hex without seeing the target.,Ogień w heks bez widoczności celu.
-Lay smoke on a hex up to %d hexes away.,Lay smoke on a hex up to %d hexes away.,Postaw zasłonę dymną na heksie oddalonym do %d heksów.
+Move the unit to a point in its reach.,Move the unit to a point in its reach.,Przesuń jednostkę do punktu w jej zasięgu ruchu.
+Fire at a point without seeing the target.,Fire at a point without seeing the target.,Ogień w punkt bez widoczności celu.
+Lay smoke on a point up to %d hexes away.,Lay smoke on a point up to %d hexes away.,Postaw zasłonę dymną w punkcie oddalonym do %d heksów.
 Wait hidden for the enemy to come close.,Wait hidden for the enemy to come close.,Czekaj w ukryciu na zbliżającego się wroga.
 Fire and relocate: move up to %d after a shot.,Fire and relocate: move up to %d after a shot.,Strzel i zmień stanowisko: ruch do %d po strzale.
 Restock ammunition.,Restock ammunition.,Uzupełnij amunicję.
 Entrench the unit on its hex.,Entrench the unit on its hex.,Okop jednostkę na jej heksie.
 Hide the unit from enemy sight.,Hide the unit from enemy sight.,Ukryj jednostkę przed wzrokiem wroga.
-Select a hex in reach,Select a hex in reach,Wybierz heks w zasięgu ruchu
+Select a point in reach,Select a point in reach,Wybierz punkt w zasięgu ruchu
 Select an enemy in range,Select an enemy in range,Wybierz wroga w zasięgu
-Select a hex in range,Select a hex in range,Wybierz heks w zasięgu
-Select a free hex in reach,Select a free hex in reach,Wybierz wolny heks w zasięgu ruchu
+Select a point in range,Select a point in range,Wybierz punkt w zasięgu
+Select a free point in reach,Select a free point in reach,Wybierz wolny punkt w zasięgu ruchu
 Already acted this turn.,Already acted this turn.,Jednostka już działała w tej turze.
 Already dug in.,Already dug in.,Już okopana.
 Already in ambush.,Already in ambush.,Już w zasadzce.
 Fire first.,Fire first.,Najpierw oddaj strzał.
 Already relocated.,Already relocated.,Stanowisko już zmienione.
-No enemy in that hex.,No enemy in that hex.,Na tym heksie nie ma wroga.
-Not a hex of the map.,Not a hex of the map.,To nie jest heks mapy.
+No enemy at that point.,No enemy at that point.,W tym punkcie nie ma wroga.
 This unit cannot dig in.,This unit cannot dig in.,Ta jednostka nie może się okopać.
 Only tanks lay smoke.,Only tanks lay smoke.,Zasłonę dymną stawiają tylko czołgi.
 Only infantry lays an ambush.,Only infantry lays an ambush.,Zasadzkę urządza tylko piechota.
 Only rocket artillery can scoot.,Only rocket artillery can scoot.,Stanowisko zmienia tylko artyleria rakietowa.
 This unit cannot fire blind.,This unit cannot fire blind.,Ta jednostka nie może strzelać na oślep.
 No movement left.,No movement left.,Brak punktów ruchu.
-No free hex in reach.,No free hex in reach.,Brak wolnego heksu w zasięgu.
+No free ground in reach.,No free ground in reach.,Brak wolnego miejsca w zasięgu.
 No enemy in range.,No enemy in range.,Brak wroga w zasięgu.
-No hex in range.,No hex in range.,Brak heksu w zasięgu.
+No point in range.,No point in range.,Brak punktu w zasięgu.
 Needs the ammunition rules (not in the game yet).,Needs the ammunition rules (not in the game yet).,Wymaga zasad amunicji (jeszcze nie ma ich w grze).
 Needs fog of war (not in the game yet).,Needs fog of war (not in the game yet).,Wymaga mgły wojny (jeszcze nie ma jej w grze).
 ACTION OF THE TURN,ACTION OF THE TURN,AKCJA TURY
@@ -1013,3 +1012,25 @@ QUALITY_AUTO,Auto,Auto
 QUALITY_LOW,Low,Niska
 QUALITY_HIGH,High,Wysoka
 QUALITY_ULTRA,Ultra,Ultra
+OFF THE MAP,OFF THE MAP,POZA MAPĄ
+GROUND NOT PASSABLE,GROUND NOT PASSABLE,TEREN NIEPRZEJEZDNY
+TOO CLOSE TO ANOTHER UNIT,TOO CLOSE TO ANOTHER UNIT,ZBYT BLISKO INNEJ JEDNOSTKI
+NO MOVEMENT LEFT THIS TURN,NO MOVEMENT LEFT THIS TURN,BRAK RUCHU W TEJ TURZE
+OUT OF REACH THIS TURN,OUT OF REACH THIS TURN,POZA ZASIĘGIEM W TEJ TURZE
+BEFORE TURN %02d,BEFORE TURN %02d,PRZED TURĄ %02d
+DEPLOYMENT,DEPLOYMENT,ROZSTAWIENIE
+DEPLOYING,DEPLOYING,ROZSTAWIA
+UNITS,UNITS,JEDNOSTKI
+START BATTLE,START BATTLE,ROZPOCZNIJ BITWĘ
+DEPLOY,DEPLOY,ROZSTAW
+"Click to place, hold and drag to turn","Click to place, hold and drag to turn","Kliknij, aby postawić; przytrzymaj i przeciągnij, aby obrócić"
+PLACE,PLACE,POSTAW
+PUT BACK,PUT BACK,COFNIJ
+CLEAR,CLEAR,WOLNE
+TOO CLOSE,TOO CLOSE,ZBYT BLISKO
+BLOCKED GROUND,BLOCKED GROUND,TEREN ZABLOKOWANY
+OUTSIDE THE AREA,OUTSIDE THE AREA,POZA OBSZAREM
+"%d m to %s, needs %d m","%d m to %s, needs %d m","%d m do: %s, wymagane %d m"
+%d m from the edge,%d m from the edge,%d m od granicy
+RESET PLACES,RESET PLACES,PRZYWRÓĆ MIEJSCA
+TIP_RESET_PLACES,Returns all your units to their automatic places.,Ustawia wszystkie jednostki na miejscach automatycznych.

@@ -567,6 +567,7 @@ func _select_scenario(scenario_name: String) -> void:
 
 func _on_begin_pressed() -> void:
 	BattleOptions.menu_choice = _scenario_name
+	BattleOptions.deployment_requested = true
 	SceneLoader.open(get_tree(), BATTLE_SCENE, Scenario.SUWALKI_OPERATION_NAME)
 
 

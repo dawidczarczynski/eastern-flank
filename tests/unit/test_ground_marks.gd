@@ -135,7 +135,7 @@ func _reveal_path() -> PackedVector3Array:
 
 
 func test_reveal_starts_empty_and_follows_the_unit() -> void:
-	var spt := MoveAnimation.SECONDS_PER_TILE
+	var spt := 2.0 / MoveAnimation.SPEED  # path time of one segment
 	var start := GroundMarks.reveal_fractions(_reveal_path(), 0.0)
 	assert_eq(start.size(), 2)
 	assert_eq(start[0], 0.0)
@@ -147,7 +147,7 @@ func test_reveal_starts_empty_and_follows_the_unit() -> void:
 
 
 func test_reveal_crosses_into_the_next_segment_and_completes() -> void:
-	var spt := MoveAnimation.SECONDS_PER_TILE
+	var spt := 2.0 / MoveAnimation.SPEED  # path time of one segment
 	var second := GroundMarks.reveal_fractions(_reveal_path(), spt * 1.5)
 	assert_eq(second[0], 1.0)
 	assert_true(absf(second[1] - (1.0 - GroundMarks.TRACK_REAR_OFFSET) / 2.0) < 0.001)

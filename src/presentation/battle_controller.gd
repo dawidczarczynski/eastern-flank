@@ -30,6 +30,9 @@ const SLOT_PADDING_TOP := 9
 ## bar's centre zone does not shift when the strip replaces the terrain strip.
 const SLOT_WIDTH_SLACK := 12
 const WARM_UP_MAX_MS := 4000
+## A model this far (world units) behind the ground under the cursor is still picked: the ray leaves
+## the ground hit under its wheels or its far side.
+const _MODEL_BEHIND_GROUND := 0.1
 ## How far in front of the start camera the effects show their warm-up specks (world units).
 const EFFECT_WARM_UP_DISTANCE := 0.05
 ## Loading bar checkpoints (share of the bar; the scene load takes LoadingScreen.SCENE_LOAD_SHARE).
@@ -50,8 +53,8 @@ const TERRAIN_MACRO_WATCH_FRAMES := 3600
 const LOAD_FULL_ENV := "LOAD_FULL"
 ## Command.validate() reasons a click can hit -> toast (translation key).
 const REJECT_TOASTS := {
-	"unreachable": "CANNOT REACH THAT TILE",
-	"blocked_destination": "CANNOT REACH THAT TILE",
+	"unreachable": "CANNOT REACH THAT POINT",
+	"blocked_destination": "CANNOT REACH THAT POINT",
 	"out_of_range": "TARGET OUT OF RANGE",
 	"no_line_of_sight": "NO LINE OF SIGHT",
 	"too_close": "TARGET TOO CLOSE",
@@ -84,8 +87,15 @@ var campaign := false
 ## distance, as play does (SCREENSHOT_NEAR=1, TASK-317d). Off: the stills and the frame suite keep
 ## what the start camera had, as every recorded row did.
 var debug_near_layers := false
+## Open the battle with the deployment phase of the human's side (asked for by
+## BattleOptions.deployment_requested; the screenshot tool sets it for `deploy:` shots). Cleared
+## when the setup leaves no area for it.
+var deployment := false
 ## The baked far sun shadow of the battle (TASK-234), bound once the map is built.
 var _far_shadow := FarSunShadow.new()
+var _deployment := DeploymentScreen.new()
+## deployment_ended was played: the first turn starts with the drained queue.
+var _phase_over := false
 var _briefing: BattleBriefing
 var _menu: BattleMenu  # hamburger: Save, Leave battle / Exit to main menu
 var _sim: GameSimulation
@@ -106,7 +116,14 @@ var _hud: BattleHud
 var _terrain_panel: TerrainPanel
 var _unit_strip: StaffMapUnitStrip  # a unit in the terrain strip's slot (as on the staff map)
 var _fire_support_mode := false  # TASK-099b: waiting for a click on a visible enemy company
-var _hovered_hex: Variant = null  # Vector2i of the tile under the cursor, or null
+## Metre point (Vector2) on the ground under the cursor, null off the map; _hovered_unit_id is the
+## unit under it.
+var _hover_point: Variant = null
+var _hover_dirty := false  # the mouse moved since the last pick: _process picks once per frame
+var _mouse := Vector2.ZERO
+var _move_preview := MovePreview.new()
+## The move preview's model for the selected unit and the hovered point, {} without one.
+var _preview_model: Dictionary = {}
 var _last_camera_transform := Transform3D()
 # Event playback: the simulation runs ahead synchronously, the view replays its events one by one.
 var _event_queue := EventQueue.new()
@@ -144,6 +161,7 @@ func _ready() -> void:
 	# A simulation scenario (contact_battle) only when set by a tool (the frame suite's town view).
 	if setup == null and scenario_name not in Scenario.NAMES + Scenario.SIMULATION_NAMES:
 		scenario_name = BattleOptions.chosen(OS.get_cmdline_user_args())
+	deployment = BattleOptions.take_deployment_request() or deployment
 	var timeline := _start_timeline()
 	LoadTimeline.stage("initial_state")
 	var state := _initial_state()
@@ -174,6 +192,7 @@ func _ready() -> void:
 	LoadTimeline.done("loading_screen")
 	LoadTimeline.stage("simulation_and_hud")
 	_sim = GameSimulation.new(state)
+	deployment = deployment and _begin_deployment_command().validate(state) == ""
 	_sim.event_emitted.connect(_on_event)
 	_sim.command_rejected.connect(_on_command_rejected)
 	_audio = AudioDirector.create(self, _camera_rig, state.map.grid(), _map_view.hex_size)
@@ -256,6 +275,23 @@ func _ready() -> void:
 	_camera_rig.remember_start_view()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_camera_rig.clicked.connect(_on_camera_clicked)
+	add_child(_deployment)
+	(
+		_deployment
+		. setup(
+			_sim,
+			human_player,
+			_hud,
+			_camera_rig,
+			_unit_views,
+			_place_of,
+			_pick,
+			_input_allowed,
+			_close_menu,
+		)
+	)
+	add_child(_move_preview)
+	_move_preview.setup(_hud_root, _place_of)
 	# The chunks plan on worker threads: start them first, so the unit views (main thread only) are
 	# built while the workers plan.
 	LoadTimeline.done("scene_setup")
@@ -291,6 +327,9 @@ func _ready() -> void:
 	# The map layers' warm-up nodes go before the loading screen (TASK-240b): nothing is left.
 	_map_view.end_warm_up()
 	LoadTimeline.done("warm_up")
+	_conceal_enemy()
+	if deployment:  # already behind the briefing: the turn bar must not count the enemy's units
+		_hud.set_deployment(DeploymentModel.hud_view(state, human_player, -1))
 	_refresh_hud()
 	_refresh_selection_ui()
 	loading.finish()
@@ -312,11 +351,51 @@ func _loading_screen_shown(_loading: LoadingScreen) -> void:
 	pass
 
 
-## The briefing is closed (or there was none): the AI moves first when it is its turn.
+## The briefing is closed (or there was none): the deployment phase when the battle has one, else
+## the first turn; the AI moves first when it is its turn.
 func _start_play() -> void:
+	if deployment and not _sim.state.deployment_used:
+		_sim.execute(_begin_deployment_command())
+		return
+	if _sim.state.is_deploying():
+		return  # the briefing was opened again
 	if not _sim.state.is_over() and _sim.state.current_player != human_player:
 		_run_ai_turns()
 	_refresh_hud()
+
+
+func _begin_deployment_command() -> BeginDeploymentCommand:
+	return BeginDeploymentCommand.new([human_player] as Array[int])
+
+
+## Whether the player may not know of units of `owner_id` yet: the enemy's before START BATTLE.
+func _hides(owner_id: int) -> bool:
+	return deployment and owner_id != human_player
+
+
+## The enemy's models, drawn so far behind the loading screen (warm renderer), go out of sight.
+func _conceal_enemy() -> void:
+	for view: UnitView in _unit_views.values():
+		view.visible = not view.concealed
+
+
+## START BATTLE: the enemy appears and all units press down the grass where they stand.
+func _on_deployment_ended() -> void:
+	deployment = false
+	_phase_over = true
+	_deployment.finish()
+	for id: int in _unit_views:
+		var view: UnitView = _unit_views[id]
+		view.reveal()
+		_flatten_under(view, _sim.state.get_unit(id).definition)
+	_refresh_hud()
+
+
+## A unit was put elsewhere before the battle: it stands there at once.
+func _on_unit_deployed(event: Dictionary) -> void:
+	var view: UnitView = _unit_views.get(event["unit_id"])
+	if view != null:
+		view.set_place(_place_of(event["to"]), BattleCursor.yaw_of(event["facing"]))
 
 
 func _place_briefing() -> void:
@@ -727,7 +806,8 @@ func _setup_minimap(state: GameState) -> void:
 
 func _update_minimap_units() -> void:
 	if _hud != null:
-		_hud.minimap().set_units(_sim.state, _selected_unit_id)
+		var selected := _deployment.picked_id() if deployment else _selected_unit_id
+		_hud.minimap().set_units(_sim.state, selected, human_player if deployment else -1)
 
 
 func _update_zoom_indicator() -> void:
@@ -751,27 +831,43 @@ func _update_zoom_indicator() -> void:
 	)
 
 
-## The camera can move under a still cursor (keys, wheel) – re-pick the hovered tile then.
+## The ground and the unit under the cursor are picked here, once per frame at most: when the mouse
+## moved, or the camera moved under a still cursor (keys, wheel). Not during a camera drag.
 func _process(_delta: float) -> void:
 	if not is_built:
 		return
+	_refresh_hover()
 	_update_target_tag()
 	_update_zoom_indicator()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_map_view.set_camera_target(_camera_rig.target())
 	_layout_markers()
+	_move_preview.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
+
+
+func _refresh_hover() -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or camera.global_transform == _last_camera_transform:
+	if camera == null or _camera_rig.is_dragging():
 		return
-	_last_camera_transform = camera.global_transform
-	_set_hovered_hex(_pick_hex(get_viewport().get_mouse_position()))
+	if camera.global_transform != _last_camera_transform:
+		_last_camera_transform = camera.global_transform
+		_mouse = get_viewport().get_mouse_position()
+		_hover_dirty = true
+	if not _hover_dirty:
+		return
+	_hover_dirty = false
+	var pick := _pick(_mouse)
+	_set_hover(pick["point"], pick["unit"])
+	_deployment.hover(pick["point"], _mouse)
+	if _preview_model.is_empty() and _shows_move_preview(_sim.state.get_unit(_selected_unit_id)):
+		_refresh_move_preview()  # a closed menu gives the cursor back
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion != null:
-		if is_built:
-			_set_hovered_hex(_pick_hex(motion.position))
+		_mouse = motion.position
+		_hover_dirty = true
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or not is_built:
@@ -779,9 +875,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key.keycode == KEY_F5:  # saving only reads the history, so it works at any time
 		_save_match()
 		return
-	if _view_key(key):  # view settings (grid, minimap), like the camera keys
+	# View settings (grid, minimap), like the camera keys; then the deployment screen's own keys.
+	if _view_key(key) or _deployment_key(key):
 		return
-	if _campaign_key(key.keycode) or _menu_key(key):
+	if _campaign_key(key.keycode) or _menu_key(key) or _deployment.is_active():
 		return
 	if (
 		not _input_allowed()
@@ -796,6 +893,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			_select(-1)
 	elif key.keycode == KEY_F and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
 		toggle_fire_support()
+
+
+## Tab, Esc and Enter of the deployment phase; true when it used the key.
+func _deployment_key(key: InputEventKey) -> bool:
+	if not (_deployment.is_active() and _input_allowed() and _deployment.handle_key(key.keycode)):
+		return false
+	get_viewport().set_input_as_handled()
+	_update_minimap_units()
+	return true
 
 
 ## G toggles the hex grid, M folds the minimap; true when the key was one of them.
@@ -890,22 +996,96 @@ func report_to_staff() -> bool:
 	return true
 
 
-## Screenshot debug hook (tools/screenshot.gd): selects a unit and hovers a tile near it.
+## Screenshot debug hook (tools/screenshot.gd): selects a unit and hovers a point two tiles east.
 func debug_select_and_hover(unit_id: int) -> void:
 	_select(unit_id)
 	var unit := _sim.state.get_unit(unit_id)
 	if unit != null:
-		_set_hovered_hex(HexBridge.hex_of(_sim.state, unit) + Vector2i(2, 0))
+		_debug_hover(unit.position + Vector2(2.0 * TacticalSpace.TILE_PITCH_M, 0.0))
 	_update_target_tag()  # _process is disabled in the screenshot tool
 
 
-## Screenshot debug hook (tools/screenshot.gd): hovers the unit's tile, the mouse on the unit.
+## Hovers metre point `p` without a mouse (_process is off in the screenshot tool).
+func _debug_hover(p: Vector2, unit: Unit = null) -> void:
+	_set_hover(p if _sim.state.map.in_bounds(p) else null, unit)
+	_move_preview.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
+
+
+## Screenshot debug hook (tools/screenshot.gd `move:` shots, TASK-210): selects the unit and hovers
+## a point of a move: "track" = a reachable one whose track bends most round an obstacle, else the
+## nearest one refused for that reason (MovePreviewModel.TEXTS).
+func debug_hover_move(unit_id: int, kind: StringName) -> void:
+	var state := _sim.state
+	var unit := state.get_unit(unit_id)
+	if unit == null:
+		push_error("debug_hover_move: no unit %d" % unit_id)
+		return
+	_select(unit_id)
+	var best: Variant = null
+	var best_bend := 1.05
+	for ring in range(2, 40):
+		for i in 24:
+			var p := TacticalSpace.snap(
+				unit.position + Vector2.from_angle(TAU * i / 24.0) * ring * 50.0
+			)
+			var model := MovePreviewModel.build(state, unit, p)
+			if kind != &"track" and model["reason"] == kind:
+				_debug_hover(p)
+				return
+			if kind == &"track" and model["ok"]:
+				var length := 0.0
+				var path: PackedVector2Array = model["path"]
+				for k in range(1, path.size()):
+					length += path[k - 1].distance_to(path[k])
+				var bend := length / unit.position.distance_to(p)
+				if bend > best_bend and length > 300.0:
+					best_bend = bend
+					best = p
+	if best == null:
+		push_error("debug_hover_move: no '%s' point round unit %d" % [kind, unit_id])
+		return
+	_debug_hover(best)
+
+
+## Screenshot hook (tools/screenshot.gd `deploy:` shots): the deployment phase in state `kind`
+## (DeploymentScreen.debug_show), "start" = START BATTLE pressed.
+func debug_deployment(kind: String) -> void:
+	if not _deployment.is_active():
+		push_error("debug_deployment: the battle has no deployment phase")
+		return
+	if kind == "start":
+		_deployment.process_mode = Node.PROCESS_MODE_ALWAYS  # the area's fade, the scene is paused
+		_deployment.start()
+		return
+	_deployment.debug_show(kind)
+	_update_minimap_units()
+
+
+## Screenshot debug hook (tools/screenshot.gd `pair:` shots, TASK-210): puts own unit `other_id` as
+## close to `unit_id` as the rules allow and clicks `other_id`'s model through the real click path.
+func debug_click_pair(unit_id: int, other_id: int) -> void:
+	var state := _sim.state
+	var other := state.get_unit(other_id)
+	other.position = TargetRingController.debug_free_point(state, unit_id, other_id)
+	var view: UnitView = _unit_views[other_id]
+	view.position = _unit_place(other)
+	view.refresh_label()
+	(_unit_views[unit_id] as UnitView).refresh_label()
+	var camera := get_viewport().get_camera_3d()
+	var at := camera.unproject_position(view.position + Vector3.UP * view.model_box().size.y * 0.5)
+	_on_camera_clicked(at, MOUSE_BUTTON_LEFT)
+	print("Clicked unit %d, selected %d" % [other_id, _selected_unit_id])
+	var pick := _pick(at)
+	_set_hover(pick["point"], pick["unit"])
+
+
+## Screenshot debug hook (tools/screenshot.gd): hovers the unit, the mouse on it.
 func debug_hover_unit(unit_id: int) -> void:
 	var on_unit: Variant = _target_ring.screen_position(unit_id)
 	get_viewport().warp_mouse(on_unit if on_unit != null else get_viewport().size * 0.4)
 	var unit := _sim.state.get_unit(unit_id)
 	if unit != null:
-		_set_hovered_hex(HexBridge.hex_of(_sim.state, unit))
+		_debug_hover(unit.position, unit)
 	_update_target_tag()
 
 
@@ -933,7 +1113,7 @@ func debug_hover_hex(spec: String) -> void:
 		if parts.size() == 2:
 			coord = MapTiles.offset_to_axial(parts[0].to_int(), parts[1].to_int())
 	if coord != null:
-		_set_hovered_hex(coord)
+		_debug_hover(HexBridge.centre(_sim.state, coord))
 
 
 ## Screenshot hook (tag/ring shots), debug only: puts `target_id` next to `attacker_id` directly.
@@ -1118,32 +1298,40 @@ func _save_match() -> void:
 
 ## A click that never became a camera drag: the orders menu first (TASK-082: RMB on an own unit
 ## opens it, its targeting mode takes the clicks), then the unit ring (RMB on an enemy opens it,
-## any click closes it), then LMB selects/moves/attacks and RMB on the ground deselects.
+## any click closes it), then LMB selects/moves/attacks and RMB on the ground deselects, which also
+## drops the planned move (TASK-210; Esc does the same).
 func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
-	if _menu != null and _menu.close():  # a click on the map closes the menu, like the staff map
+	if _close_menu():
 		return
 	if not _input_allowed():
 		return
-	var coord: Variant = _pick_hex(screen_position)
-	var on_marker := _marker_unit_at(screen_position)
-	if on_marker != null:
-		# A click on a unit's marker is a click on its tile.
-		coord = HexBridge.hex_of(_sim.state, on_marker)
+	var pick := _pick(screen_position)
+	var point: Variant = pick["point"]
+	var clicked: Unit = pick["unit"]
+	if _deployment.is_active():
+		_deployment.handle_click(button, clicked)
+		_update_minimap_units()
+		return
 	if _fire_support_mode:
 		if button == MOUSE_BUTTON_RIGHT:
 			cancel_fire_support()
-		elif coord != null:
-			fire_support_click(coord)
+		else:
+			fire_support_click(clicked)
 		return
-	if _orders.handle_click(button, coord):
+	if _orders.handle_click(button, point, clicked):
 		_target_ring.close()
 		return
-	if _target_ring.handle_click(button, coord, _selected_unit_id):
+	if _target_ring.handle_click(button, clicked, _selected_unit_id):
 		return
 	if button == MOUSE_BUTTON_RIGHT:
 		_select(-1)
-	elif coord != null:
-		_on_hex_clicked(coord)
+	else:
+		_on_map_clicked(point, clicked)
+
+
+## A click on the map closes the menu, like the staff map; true when one was open.
+func _close_menu() -> bool:
+	return _menu != null and _menu.close()
 
 
 ## Clicks and keys are dropped (not buffered) while animations play or it isn't the human's turn.
@@ -1154,6 +1342,8 @@ func _input_allowed() -> bool:
 		return false
 	if _menu != null and _menu.is_open():
 		return false
+	if _sim.state.is_deploying():
+		return _sim.state.deploying_player() == human_player
 	return not _sim.state.is_over() and _sim.state.current_player == human_player
 
 
@@ -1169,9 +1359,14 @@ func _unit_place(unit: Unit) -> Vector3:
 	return _place_of(unit.position)
 
 
+## World point of metre position `p`, at height 0.
+func _flat_place_of(p: Vector2) -> Vector3:
+	return BattleCursor.world_of(_sim.state, p, _map_view.hex_size)
+
+
 ## World point on the ground of metre position `p`.
 func _place_of(p: Vector2) -> Vector3:
-	return _map_view.ground_point(HexBridge.world_of(_sim.state, p, _map_view.hex_size))
+	return _map_view.ground_point(_flat_place_of(p))
 
 
 func _create_unit_view(unit: Unit) -> void:
@@ -1182,13 +1377,16 @@ func _create_unit_view(unit: Unit) -> void:
 	view.motion_pool = _wrecks.motion_pool()
 	if _sim.state.vehicle_level or _debug_condition:
 		view.condition = UnitCondition.new(_wrecks.smoke_pool())
+	view.concealed = _hides(unit.owner_id)
 	view.terrain_at = _terrain_at
 	_ground_view(view)
 	view.setup(
 		unit, _sim.state.faction_of(unit.owner_id), _unit_place(unit), _hud_root, _marker_ground()
 	)
+	view.set_facing_yaw(BattleCursor.yaw_of(unit.facing))
 	_unit_views[unit.id] = view
-	_flatten_under(view, unit.definition)
+	if not deployment:  # else at the start: the units may still move, and flat grass tells of an enemy
+		_flatten_under(view, unit.definition)
 
 
 ## What clears the parked cars for `view` (ULTRA; null: there are none).
@@ -1256,71 +1454,112 @@ func _marker_unit_at(screen_position: Vector2) -> Unit:
 	return _sim.state.get_unit(best.unit_id) if best != null else null
 
 
-## Returns the Vector2i of the tile under the cursor, or null.
-func _pick_hex(screen_position: Vector2) -> Variant:
+## What the cursor at `screen_position` is on: {"point": the metre point on the drawn ground (null
+## off the map), "unit": the unit there or null}. A unit counts by its marker (the closest to the
+## camera), else its model (the first along the ray), else its footprint on the ground.
+func _pick(screen_position: Vector2) -> Dictionary:
 	var camera := get_viewport().get_camera_3d()
 	var origin := camera.project_ray_origin(screen_position)
 	var direction := camera.project_ray_normal(screen_position)
-	return _map_view.pick_coord(origin, direction)
+	var hit: Variant = _map_view.pick_point(origin, direction)
+	var point: Variant = BattleCursor.point_at(_sim.state, hit, _map_view.hex_size)
+	return {"point": point, "unit": _unit_under(screen_position, origin, direction, hit, point)}
 
 
-## Tracks the hovered tile; the path preview is recomputed only when it changes.
-func _set_hovered_hex(coord: Variant) -> void:
-	if typeof(coord) == typeof(_hovered_hex) and coord == _hovered_hex:
+## The unit of _pick: `hit` = where the ray meets the ground (null: nowhere), `point` = in metres.
+func _unit_under(
+	screen_position: Vector2, origin: Vector3, direction: Vector3, hit: Variant, point: Variant
+) -> Unit:
+	var unit := _marker_unit_at(screen_position)
+	if unit == null:
+		var ground := INF if hit == null else origin.distance_to(hit)
+		unit = _model_unit_at(origin, direction, ground)
+	if unit == null and point != null:
+		unit = BattleCursor.footprint_unit(_sim.state, point, human_player if deployment else -1)
+	return unit
+
+
+## The living unit whose drawn model the ray meets first; null when there is none. A model far
+## behind the ground hit (`ground`, along the ray) is over the next hill.
+func _model_unit_at(origin: Vector3, direction: Vector3, ground: float) -> Unit:
+	var best := -1
+	var best_distance := ground + _MODEL_BEHIND_GROUND
+	for id: int in _unit_views:
+		var distance := (_unit_views[id] as UnitView).model_hit(origin, direction)
+		if distance < best_distance:
+			best = id
+			best_distance = distance
+	return _sim.state.get_unit(best)
+
+
+## Tracks the hovered point and unit; the move preview is computed only when one of them changes.
+func _set_hover(point: Variant, unit: Unit) -> void:
+	var id := unit.id if unit != null and _unit_views.has(unit.id) else -1
+	var moved: bool = typeof(point) != typeof(_hover_point) or point != _hover_point
+	if not moved and id == _hovered_unit_id:
 		return
-	_hovered_hex = coord
+	_hover_point = point
+	_refresh_hovered_unit(id)
+	_refresh_move_preview()
+
+
+## The tile of the hovered point (terrain strip, minimap, tile hover), null off the map.
+func _hover_tile() -> Variant:
+	return null if _hover_point == null else _sim.state.map.hex_at(_hover_point)
+
+
+## The planned move of the selected unit to the hovered point (MovePreviewModel: the track with its
+## cost, or the reason), and what follows the hover: the tile, the minimap, the bottom strips.
+func _refresh_move_preview() -> void:
+	var unit := _sim.state.get_unit(_selected_unit_id)
+	var colour := UiPalette.AMBER
+	_preview_model = {}
+	if unit != null:
+		colour = UiPalette.faction_color(_sim.state, unit.owner_id)
+	if _shows_move_preview(unit):
+		_preview_model = MovePreviewModel.build(_sim.state, unit, _hover_point)
+	if _preview_model.is_empty():
+		_move_preview.clear()
+	else:
+		_move_preview.show_model(_preview_model, colour)
+	var tile: Variant = _hover_tile()
 	if _hud != null:
-		_hud.minimap().set_hover_hex(coord)
-	_map_view.set_hover(coord)
-	_refresh_hovered_unit()
-	_refresh_path_preview()
-
-
-## Path and cost come from Movement.route() – the view only draws the tiles it crosses.
-## Also feeds the terrain panel (hovered tile + path cost, -1 without a valid path).
-func _refresh_path_preview() -> void:
-	var cost := _draw_path_preview()
+		_hud.minimap().set_hover_hex(tile)
+	# With a planned move the point itself is marked; a lit tile would tell of a hex that no longer
+	# decides anything.
+	var lit := _preview_model.is_empty() and _hovered_unit_id < 0 and not _deployment.is_active()
+	_map_view.set_hover(tile if lit else null)
 	_sync_unit_strip()
-	if _hovered_hex == null:
+	if tile == null:
 		_terrain_panel.clear()
 		return
-	var unit := _sim.state.get_unit(_selected_unit_id)
-	var moves_left := HexBridge.shown_moves(unit) if unit != null else 0
+	var cost: float = _preview_model["cost"] if _preview_model.get("ok", false) else -1.0
+	var left := unit.move_points_left() if unit != null else 0.0
 	_terrain_panel.show_tile(
-		TerrainPanelModel.build(_sim.state.map.grid(), _hovered_hex, cost, moves_left),
-		UiPalette.faction_color(_sim.state, unit.owner_id) if unit != null else UiPalette.AMBER
+		TerrainPanelModel.build(_sim.state.map.grid(), tile, cost, left), colour
 	)
 
 
-## Draws the path dots to the hovered tile; returns the path cost or -1 when there is none.
-func _draw_path_preview() -> int:
-	var state := _sim.state
-	var unit := state.get_unit(_selected_unit_id)
-	if (
-		_hovered_hex == null
-		or unit == null
-		or not unit.is_alive()
-		or unit.owner_id != human_player
-		or not _input_allowed()
-		or _orders.is_targeting()
-	):
-		_map_view.clear_path()
-		return -1
-	var found := Movement.route(
-		state, unit, HexBridge.centre(state, _hovered_hex), unit.move_budget_left
+## Whether the cursor plans a move of the selected `unit`: an own one, over bare ground, with
+## nothing else waiting for the click.
+func _shows_move_preview(unit: Unit) -> bool:
+	return (
+		unit != null
+		and _hover_point != null
+		and _hovered_unit_id < 0
+		and unit.is_alive()
+		and unit.owner_id == human_player
+		and _input_allowed()
+		and not _deployment.is_active()
+		and not _orders.is_targeting()
+		and not _orders.is_open()
+		and not _fire_support_mode
 	)
-	var path: Array[Vector2i] = []
-	if found["problem"] == "":
-		path = HexBridge.tiles_along(state, found["path"])
-	if path.is_empty():
-		_map_view.clear_path()
-		return -1
-	_map_view.show_path(HexBridge.hex_of(state, unit), path)
-	return HexBridge.shown_cost(found["cost"])
 
 
-func _on_hex_clicked(coord: Vector2i) -> void:
-	var clicked := HexBridge.unit_at(_sim.state, coord)
+## A left click at metre point `point` (null off the map) on unit `clicked` (null: bare ground):
+## selects an own unit, attacks an enemy with the selected one, else sends that one to the point.
+func _on_map_clicked(point: Variant, clicked: Unit) -> void:
 	if clicked != null and clicked.owner_id == human_player:
 		if clicked.id != _selected_unit_id:
 			_audio.play_ui(&"select_unit")
@@ -1328,9 +1567,8 @@ func _on_hex_clicked(coord: Vector2i) -> void:
 	elif clicked != null and _selected_unit_id != -1:
 		if _sim.execute(AttackCommand.new(_selected_unit_id, clicked.id)):
 			_audio.play_ui(&"attack_order")
-	elif _selected_unit_id != -1:
-		var target := HexBridge.centre(_sim.state, coord)
-		if _sim.execute(MoveUnitCommand.new(_selected_unit_id, target)):
+	elif clicked == null and point != null and _selected_unit_id != -1:
+		if _sim.execute(MoveUnitCommand.new(_selected_unit_id, point)):
 			_audio.play_ui(&"move_order")
 	# The selection UI is refreshed when the resulting events have been played (_on_queue_drained).
 
@@ -1341,7 +1579,7 @@ func toggle_fire_support() -> void:
 	if _fire_support_mode:
 		cancel_fire_support()
 		return
-	if not _input_allowed():
+	if not _input_allowed() or _deployment.is_active():
 		return
 	var problem := FireSupportModel.problem(_sim.state, human_player)
 	if problem != "":
@@ -1349,6 +1587,7 @@ func toggle_fire_support() -> void:
 		_audio.play_ui(&"rejected")
 		return
 	_fire_support_mode = true
+	_refresh_move_preview()  # the next click calls fire, not the drawn move
 	_target_ring.close()
 	_orders.reset()
 	var coords: Array[Vector2i] = []
@@ -1375,11 +1614,11 @@ func cancel_fire_support() -> bool:
 	return true
 
 
-## A click on `coord` in the target mode: an enemy company there gets the mission (the command
-## decides about visibility and limits; a rejection shows its toast), anything else is ignored.
+## A click on `clicked` in the target mode: an enemy company gets the mission (the command decides
+## about visibility and limits; a rejection shows its toast), anything else is ignored.
 ## True when a command was sent.
-func fire_support_click(coord: Vector2i) -> bool:
-	var command := FireSupportModel.click_command(_sim.state, human_player, coord)
+func fire_support_click(clicked: Unit) -> bool:
+	var command := FireSupportModel.click_command(human_player, clicked)
 	if not _fire_support_mode or command == null:
 		return false
 	var sent := _sim.execute(command)
@@ -1418,40 +1657,34 @@ func _select(unit_id: int) -> void:
 func _refresh_selection_ui() -> void:
 	_update_minimap_units()
 	_refresh_unit_markers()
-	_refresh_path_preview()
+	_refresh_move_preview()
 	_refresh_highlights()
 
 
-## Marks the unit under the cursor (brighter marker fill).
-func _refresh_hovered_unit() -> void:
-	var id := -1
-	if _hovered_hex != null:
-		var unit := HexBridge.unit_at(_sim.state, _hovered_hex)
-		if unit != null and _unit_views.has(unit.id):
-			id = unit.id
+## Marks unit `id` under the cursor (brighter marker fill), -1 = none.
+func _refresh_hovered_unit(id: int) -> void:
 	if id == _hovered_unit_id:
-		_sync_unit_strip()
 		return
 	if _unit_views.has(_hovered_unit_id):
 		(_unit_views[_hovered_unit_id] as UnitView).set_hovered(false)
 	_hovered_unit_id = id
 	if _unit_views.has(id):
 		(_unit_views[id] as UnitView).set_hovered(true)
-	_sync_unit_strip()
-	_refresh_range_overlay()
+	if _sim.state.get_unit(_selected_unit_id) == null:
+		_refresh_range_overlay()  # a selected unit's range stays whatever is under the cursor (~8 ms)
 
 
 ## The unit strip takes the terrain strip's slot like the formation strip does on the staff map:
-## the unit under the cursor, else (no hex hovered) the selected unit; a bare hovered hex shows
-## its terrain.
+## the unit under the cursor, else (cursor off the map) the selected unit; bare ground
+## shows its terrain.
 func _sync_unit_strip() -> void:
 	if _unit_strip == null:
 		return
 	var unit: Unit = null
-	if _hovered_hex == null:
+	if _hovered_unit_id >= 0:
+		unit = _sim.state.get_unit(_hovered_unit_id)
+	elif _hover_point == null:
 		unit = _sim.state.get_unit(_selected_unit_id)
-	else:
-		unit = HexBridge.unit_at(_sim.state, _hovered_hex)
 	if unit == null or not unit.is_alive():
 		_unit_strip.hide()
 		_terrain_panel.visible = true
@@ -1610,6 +1843,7 @@ func _on_orders_opened(unit_id: int) -> void:
 	if unit_id != _selected_unit_id:
 		_audio.play_ui(&"select_unit")
 		_select(unit_id)
+	_refresh_move_preview()  # no planned move under an open menu
 
 
 ## Move from the menu: the unit is selected, so its reach and the path preview take the next LMB.
@@ -1628,7 +1862,7 @@ func _on_orders_targeting(
 		_refresh_selection_ui()
 		return
 	_map_view.clear_highlights()
-	_map_view.clear_path()
+	_refresh_move_preview()
 	_map_view.show_order_targets(targets)
 	_hud.show_targeting(title, unit_text, hint)
 
@@ -1657,8 +1891,8 @@ func _update_target_tag() -> void:
 		or _orders.is_open()
 		or _orders.is_targeting()
 	)
-	if _hovered_hex != null and not hidden:
-		unit = HexBridge.unit_at(state, _hovered_hex)
+	if not hidden:
+		unit = state.get_unit(_hovered_unit_id)
 	var mouse := get_viewport().get_mouse_position()
 	_target_ring.update_tag(_selected_unit_id, unit, hidden, mouse)
 
@@ -1835,7 +2069,7 @@ func _start_burst() -> void:
 	_burst_speed = _event_queue.begin_burst()
 	# Highlights and the path preview describe the state before the burst – hide them meanwhile.
 	_map_view.clear_highlights()
-	_map_view.clear_path()
+	_move_preview.clear()
 	_play_next_event()
 
 
@@ -1941,6 +2175,12 @@ func _play_event(event: Dictionary) -> Tween:
 		&"turn_started":
 			_wrecks.on_turn_started()
 			_hud.on_turn_started(_sim.state, event["turn"], event["player"])
+		&"deployment_started":
+			_deployment.begin(_flat_place_of)
+		&"unit_deployed":
+			_on_unit_deployed(event)
+		&"deployment_ended":
+			_on_deployment_ended()
 		&"objective_captured":
 			_objective_markers.on_captured(_sim.state, event)
 		&"game_over":
@@ -2082,10 +2322,10 @@ func _definition_of(event: Dictionary) -> UnitDefinition:
 	return _sim.state.get_unit(event["attacker_id"]).definition
 
 
-## World points of a `unit_moved` event's path, about one tile apart (EventQueue.tile_steps).
+## World points of a `unit_moved` event's path, its corners kept (EventQueue.track_points).
 func _move_points(event: Dictionary) -> PackedVector3Array:
 	var points := PackedVector3Array()
-	for p in EventQueue.tile_steps(event["path"]):
+	for p in EventQueue.track_points(event["path"]):
 		points.append(_place_of(p))
 	return points
 
@@ -2452,8 +2692,11 @@ func _on_queue_drained() -> void:
 	if selected != null and (not selected.is_alive() or not _unit_views.has(selected.id)):
 		_select(-1)
 	_refresh_hud()
-	_hovered_unit_id = -1  # units may have moved under the cursor: re-pick the hovered unit
-	_refresh_hovered_unit()
+	if _phase_over:
+		_phase_over = false
+		_start_play()  # the first turn, after START BATTLE
+	_refresh_hovered_unit(-1)  # units may have moved under the cursor: pick again
+	_hover_dirty = true
 	_refresh_selection_ui()
 
 
@@ -2462,8 +2705,16 @@ func _on_command_rejected(command: Command, reason: String) -> void:
 	if _sim.state.current_player == human_player:
 		_audio.play_ui(&"rejected")
 	# Only the human's own rejected orders get a toast (the AI never reaches the UI).
-	if REJECT_TOASTS.has(reason) and _sim.state.current_player == human_player:
-		_hud.show_toast(REJECT_TOASTS[reason])
+	if _sim.state.current_player != human_player:
+		return
+	var text: String = REJECT_TOASTS.get(reason, "")
+	var move := command as MoveUnitCommand
+	if move != null and reason in ["unreachable", "blocked_destination"]:
+		var unit := _sim.state.get_unit(move.unit_id)
+		var model := MovePreviewModel.build(_sim.state, unit, move.target)
+		text = model["text"] if model["text"] != "" else text
+	if text != "":
+		_hud.show_toast(text)
 
 
 func _refresh_hud() -> void:
@@ -2485,8 +2736,13 @@ func _on_action_pressed(id: StringName) -> void:
 			_toggle_grid()
 		BattleHud.ACTION_RESET_VIEW:
 			_camera_rig.reset_view()
+		BattleHud.ACTION_RESET_PLACES:
+			if _deployment.is_active() and _input_allowed():
+				_deployment.reset()
 		BattleHud.ACTION_DESELECT:
-			if _input_allowed() and not cancel_fire_support():
+			if _deployment.is_active():
+				_deployment.put_back()
+			elif _input_allowed() and not cancel_fire_support():
 				_select(-1)
 		BattleHud.ACTION_FIRE_SUPPORT:
 			toggle_fire_support()
@@ -2497,5 +2753,8 @@ func _on_action_pressed(id: StringName) -> void:
 
 
 func _on_end_turn_pressed() -> void:
-	if _input_allowed():
+	if _deployment.is_active():
+		if _input_allowed():
+			_deployment.start()
+	elif _input_allowed():
 		_end_human_turn()

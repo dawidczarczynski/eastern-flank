@@ -1,0 +1,85 @@
+class_name MovePreviewModel
+extends RefCounted
+## Pure model of the move preview (TASK-210): what a click at a point would do to the selected unit
+## – its track and cost, or in words why not. Rules come from Movement and GameState; the preview
+## is ok exactly when MoveUnitCommand.validate accepts the order on the owner's turn.
+
+## Refusal code -> player text (translation key). The codes are Movement.refusal's and
+## `no_command_points` of the command. `own_place` has none: there is nothing to show.
+const TEXTS := {
+	&"off_map": "OFF THE MAP",
+	&"water": "ROUTE_WATER",
+	&"blocked_ground": "GROUND NOT PASSABLE",
+	&"too_close": "TOO CLOSE TO ANOTHER UNIT",
+	&"no_movement": "NO MOVEMENT LEFT THIS TURN",
+	&"out_of_reach": "OUT OF REACH THIS TURN",
+	&"no_command_points": "NO COMMAND POINTS LEFT THIS TURN",
+}
+## Corner of the drawn track: rounded over at most this far before and after it (metres). The unit
+## drives the corner itself; a longer curve would show ground it does not touch.
+const CORNER_M := 20.0
+const _CORNER_STEPS := 4
+## Longest straight piece of the drawn track (metres), so it follows the ground.
+const TRACK_STEP_M := 15.0
+
+
+## {"ok", "reason" (code, &"" when ok), "text" (key, "" when nothing is to be said), "target"
+## (snapped), "path" (metres, from the unit), "cost" and "left" (movement points)}.
+static func build(state: GameState, unit: Unit, point: Vector2) -> Dictionary:
+	var target := TacticalSpace.snap(point)
+	var result := {
+		"ok": false,
+		"reason": &"",
+		"text": "",
+		"target": target,
+		"path": PackedVector2Array(),
+		"cost": 0.0,
+		"left": unit.move_points_left(),
+	}
+	if not state.can_move(unit):
+		result["reason"] = &"no_command_points"
+	else:
+		var found := Movement.route(state, unit, target, unit.move_budget_left)
+		if found["problem"] == "":
+			result["ok"] = true
+			result["path"] = found["path"]
+			result["cost"] = float(found["cost"]) / MovementRules.shipped().point_cost()
+			return result
+		result["reason"] = Movement.refusal(state, unit, target, unit.move_budget_left)
+	result["text"] = TEXTS.get(result["reason"], "")
+	return result
+
+
+## Movement points as the HUD writes them: one decimal, none for a whole number.
+static func points_text(points: float) -> String:
+	var rounded := snappedf(points, 0.1)
+	if is_equal_approx(rounded, roundf(rounded)):
+		return str(roundi(rounded))
+	return "%.1f" % rounded
+
+
+## The line to draw for `path`: its corners rounded (CORNER_M) and no piece longer than
+## TRACK_STEP_M. Starts and ends where the path does.
+static func track(path: PackedVector2Array) -> PackedVector2Array:
+	if path.size() < 2:
+		return path
+	var round_line := PackedVector2Array([path[0]])
+	for i in range(1, path.size() - 1):
+		var before := path[i - 1] - path[i]
+		var after := path[i + 1] - path[i]
+		var reach := minf(CORNER_M, minf(before.length(), after.length()) / 2.0)
+		var from := path[i] + before.normalized() * reach
+		var to := path[i] + after.normalized() * reach
+		for k in _CORNER_STEPS + 1:
+			var t := float(k) / _CORNER_STEPS
+			round_line.append(from.lerp(path[i], t).lerp(path[i].lerp(to, t), t))
+	round_line.append(path[path.size() - 1])
+	var line := PackedVector2Array([path[0]])
+	for i in range(1, round_line.size()):
+		var length := round_line[i - 1].distance_to(round_line[i])
+		if length < 0.01:
+			continue
+		var pieces := ceili(length / TRACK_STEP_M)
+		for k in range(1, pieces + 1):
+			line.append(round_line[i - 1].lerp(round_line[i], float(k) / pieces))
+	return line

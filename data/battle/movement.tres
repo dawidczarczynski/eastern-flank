@@ -11,3 +11,4 @@ stop_on_fire = true
 company_spacing_m = 0
 element_spacing_m = 10
 deployment_spacing_m = 250
+deployment_margin_m = 300

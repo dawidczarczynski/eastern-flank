@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## OrdersMenuController (TASK-082): RMB on an own unit opens the menu (not on enemies, not on the
 ## AI's turn), keys 1–6 trigger, Esc closes, every command goes through GameSimulation.execute(),
@@ -67,7 +68,7 @@ func _event_types() -> Array[StringName]:
 
 
 func test_rmb_click_on_an_own_unit_opens_the_menu() -> void:
-	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(tank.position)))
+	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, tank.position, tank))
 	assert_true(menu.is_open())
 	assert_eq(menu.unit_id(), tank.id)
 	assert_true(menu.ring().visible)
@@ -75,32 +76,32 @@ func test_rmb_click_on_an_own_unit_opens_the_menu() -> void:
 
 
 func test_lmb_on_an_own_unit_does_not_open_it() -> void:
-	assert_false(menu.handle_click(MOUSE_BUTTON_LEFT, Fixtures.hex(tank.position)))
+	assert_false(menu.handle_click(MOUSE_BUTTON_LEFT, tank.position, tank))
 	assert_false(menu.is_open())
 
 
 func test_enemy_units_do_not_open_it() -> void:
-	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(enemy.position)))
+	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, enemy.position, enemy))
 	assert_false(menu.is_open())
 	assert_false(menu.open(enemy.id))
 
 
 func test_not_on_the_ai_turn_or_while_input_is_blocked() -> void:
 	allowed = false
-	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(tank.position)))
+	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, tank.position, tank))
 	assert_false(menu.is_open())
 
 
 func test_rmb_on_an_enemy_with_the_menu_open_closes_it_and_leaves_the_click() -> void:
 	menu.open(tank.id)
 	# the target ring takes it
-	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(enemy.position)))
+	assert_false(menu.handle_click(MOUSE_BUTTON_RIGHT, enemy.position, enemy))
 	assert_false(menu.is_open())
 
 
 func test_lmb_elsewhere_closes_it() -> void:
 	menu.open(tank.id)
-	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, Vector2i(-3, 0)))
+	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, Fixtures.at(Vector2i(-3, 0)), null))
 	assert_false(menu.is_open())
 
 
@@ -190,7 +191,7 @@ func test_cancel_leaves_the_state_unchanged() -> void:
 	var before := state.snapshot()
 	menu.open(tank.id)
 	menu.handle_key(KEY_2)
-	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, Fixtures.hex(enemy.position)))
+	assert_true(menu.handle_click(MOUSE_BUTTON_RIGHT, enemy.position, enemy))
 	assert_false(menu.is_targeting())
 	assert_true(highlighted.is_empty())
 	menu.open(tank.id)
@@ -204,11 +205,11 @@ func test_cancel_leaves_the_state_unchanged() -> void:
 func test_lmb_on_a_target_fires_through_the_simulation() -> void:
 	menu.open(tank.id)
 	menu.handle_key(KEY_2)
-	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, Vector2i(1, 0)))  # empty hex: not a target
-	assert_eq(rejections, ["No enemy in that hex."] as Array[String])
+	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, Fixtures.at(Vector2i(1, 0)), null))
+	assert_eq(rejections, ["No enemy at that point."] as Array[String])
 	assert_true(menu.is_targeting())
 	assert_eq(sim.history.size(), 0)
-	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, Fixtures.hex(enemy.position)))
+	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, enemy.position, enemy))
 	assert_false(menu.is_targeting())
 	assert_eq(sim.history.size(), 1)
 	assert_true(sim.history[0] is BlindFireCommand)
@@ -232,3 +233,21 @@ func test_the_hole_toggles_the_unit_card_in_place_of_the_summary() -> void:
 	menu.toggle_info()
 	assert_false(menu.info().visible)
 	assert_true(menu.card().visible)
+
+
+func test_an_order_goes_to_the_exact_point() -> void:
+	menu.open(tank.id)
+	menu.handle_key(KEY_3)  # Smoke
+	var point := Fixtures.at(Vector2i(1, 0)) + Vector2(31.25, -17.5)
+	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, point, null))
+	assert_eq((sim.history[0] as SmokeCommand).target, point)
+
+
+func test_blind_fire_hits_the_clicked_one_of_two_close_enemies() -> void:
+	var second := state.add_unit(1, SQUAD, enemy.position - Vector2(141, 0))
+	menu.open(tank.id)
+	menu.handle_key(KEY_2)
+	assert_true(menu.handle_click(MOUSE_BUTTON_LEFT, enemy.position, second))
+	assert_eq((sim.history[0] as BlindFireCommand).target, second.position)
+	assert_true(second.hp < SQUAD.max_hp or not second.is_alive(), "the clicked one was hit")
+	assert_eq(enemy.hp, SQUAD.max_hp)

@@ -8,6 +8,7 @@ const GRID := 24.0
 const IDS: Array[StringName] = [
 	&"grid",
 	&"reset_view",
+	&"reset_places",
 	&"deselect",
 	&"save",
 	&"names",
@@ -41,7 +42,7 @@ static func polylines(id: StringName) -> Array[PackedVector2Array]:
 	match id:
 		&"grid":  # one hex
 			lines.append(_hex(Vector2(12, 12), 8.5))
-		&"reset_view":  # circular arrow
+		&"reset_view", &"reset_places":  # circular arrow
 			lines.append(_arc(Vector2(12, 12), 7.5, -60.0, 250.0))
 			lines.append(_poly([Vector2(17.5, 3.5), Vector2(18.5, 8.5), Vector2(13.5, 8.5)]))
 		&"deselect":  # ring with a cross

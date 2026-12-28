@@ -1,11 +1,11 @@
-# gdlint: disable=max-public-methods
+# gdlint: disable=max-public-methods,max-file-lines
 class_name UnitView
 extends Node3D
 ## Visual representation of a unit: primitive model, faction marker on the ground and a HUD
 ## label. Holds no game state – only unit_id and appearance.
 
 ## Durations match EventQueue.base_duration() so the burst speed estimate stays accurate
-## (a move lasts MoveAnimation.duration(), i.e. EventQueue.SECONDS_PER_TILE per tile).
+## (a move lasts MoveAnimation.duration(), i.e. EventQueue.move_seconds of its path).
 ## The wreck death's flash sits this far above the unit's feet and comes up this fast (s).
 const FLASH_OFFSET := Vector3(0.0, 0.3, 0.0)
 const FLASH_FADE_IN := 0.04
@@ -30,6 +30,8 @@ const FILL_ALPHA := 0.06
 const FILL_ALPHA_HOVERED := 0.2
 const FILL_ALPHA_SELECTED := 0.32
 const RING_SEGMENTS := 5
+## Instance transparency of a carried unit (55 % opacity).
+const GHOST_TRANSPARENCY := 0.45
 const FILL_SUBDIVISIONS := 4
 ## Whether the selected unit's hex shows its ring and fill. Temporarily off (human 2026-12-05):
 ## the selected unit is marked only by its label; the other units keep their hex markers.
@@ -56,11 +58,16 @@ var on_step := Callable()  # called after every step of a move
 var unit_id: int
 ## The unit's definition id (e.g. &"homar_k"): the model and the salvo profile (SalvoTiming).
 var definition_id: StringName
+## The unit is there but the player may not know it (the enemy during the deployment phase): no
+## label, no damage smoke, nothing to pick. Set before setup(); reveal() ends it. The owner hides
+## the node itself (`visible`) once the renderer is warm.
+var concealed := false
 
 var _pivot: Node3D  # holds the model; shaken on hit
 var _meshes: Array[MeshInstance3D] = []
 var _model_box := AABB()  # the model's visible meshes in _pivot space (the marker clears it)
 var _death_material: StandardMaterial3D
+var _ghost_material: StandardMaterial3D
 ## The hit flash or death fade being shown (null = none): an overlay pass on the separate parts,
 ## the `overlay` instance uniform on the merged meshes (ModelMerge), whose detached parts an overlay
 ## pass would draw as ghosts.
@@ -70,6 +77,8 @@ var _ring := MeshInstance3D.new()
 var _fill := MeshInstance3D.new()
 ## A model of a company group other than its lead: no hex marker, no label (hide_markers).
 var _marker_hidden := false
+var _unit: Unit  # kept for reveal() while concealed
+var _is_ghost := false
 var _ring_material := _marker_material()
 var _fill_material := _marker_material(false)
 var _ground_height: Callable
@@ -159,6 +168,13 @@ func setup(
 	)
 	_refresh_markers()
 	_update_label()
+	if concealed:
+		_unit = unit
+	else:
+		_setup_condition(unit)
+
+
+func _setup_condition(unit: Unit) -> void:
 	if condition != null:
 		var c := _model_box.get_center()
 		var top := Vector3(c.x, _model_box.end.y, c.z) if _model_box.has_volume() else Vector3.INF
@@ -170,6 +186,47 @@ func _process(_delta: float) -> void:
 		return
 	if _ring.visible and global_position != _marker_origin:
 		_rebuild_marker_geometry()  # the unit is sliding: keep the marker on the ground
+	_update_label()
+
+
+## The player may see the unit from now on.
+func reveal() -> void:
+	if not concealed:
+		return
+	concealed = false
+	visible = true
+	_setup_condition(_unit)
+	_unit = null
+	_update_label()
+
+
+## Ghost look while the player carries the unit to a new place (README §10): see-through, tinted
+## `tint` when its place is not legal (alpha 0 = no tint), without a marker and not to be picked.
+func set_ghost(on: bool, tint := Color(0, 0, 0, 0)) -> void:
+	if on != _is_ghost:
+		_is_ghost = on
+		_marker_hidden = on
+		_set_markers_visible(not on)
+		for instance in _meshes:
+			instance.transparency = GHOST_TRANSPARENCY if on else 0.0
+	if on and _ghost_material == null:
+		_ghost_material = StandardMaterial3D.new()
+		_ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if on and tint.a > 0.0:
+		_ghost_material.albedo_color = tint
+		_set_overlay(_ghost_material)
+	elif _overlay == _ghost_material:
+		_set_overlay(null)
+
+
+## Stands the unit at world point `at` (its feet) with heading `yaw`, at once.
+func set_place(at: Vector3, yaw: float) -> void:
+	_finish_move()
+	position = at
+	set_facing_yaw(yaw)
+	if _ring.visible:
+		_rebuild_marker_geometry()
 	_update_label()
 
 
@@ -190,10 +247,10 @@ func _exit_tree() -> void:
 		_label.queue_free()
 
 
-## Walks the unit along `world_points` (tile centres, the first one being its current tile),
-## MoveAnimation.SECONDS_PER_TILE per segment, turning to face each segment. `ground_height`
-## is a Callable (x, z) -> float the unit's feet follow (the terrain surface). The marker is
-## hidden on the way and reappears at the destination. Returns the tween (the caller may
+## Walks the unit along `world_points` (the first one being where it stands) at a constant speed
+## through every corner (MoveAnimation), turning to face each segment; it keeps the last heading.
+## `ground_height` is a Callable (x, z) -> float the unit's feet follow (the terrain surface). The
+## marker is hidden on the way and reappears at the destination. Returns the tween (the caller may
 ## scale its speed and wait for `finished`), or null when nothing is animated.
 func move_along(world_points: PackedVector3Array, ground_height: Callable) -> Tween:
 	if _dying or world_points.is_empty():
@@ -290,7 +347,7 @@ func _ground_point(p: Vector3) -> Vector3:
 ## Locomotion pose for the path time reached (distance and envelope derive from the move's
 ## animation time only, so the burst speed scale applies automatically).
 func _pose_moving(path_time: float, env: float) -> void:
-	var distance := Locomotion.travelled(_move_points, path_time)
+	var distance := MoveAnimation.travelled(_move_points, path_time)
 	if _is_vehicle:
 		UnitModels.pose_tank(_model, _wheel_distance + distance, env, _slope())
 	else:
@@ -342,8 +399,14 @@ func _end_move() -> void:
 		_fx.end()
 	if not _move_points.is_empty():
 		var last := _move_points[_move_points.size() - 1]
+		if MoveAnimation.length_of(_move_points) > 0.0:
+			# The heading of the core (Unit.facing): a squad is still turning after a short last
+			# leg.
+			_pivot.rotation.y = MoveAnimation.steered_yaw(_move_points, INF)
 		position = _ground_point(last)
-		_wheel_distance += Locomotion.travelled(_move_points, MoveAnimation.duration(_move_points))
+		_wheel_distance += MoveAnimation.travelled(
+			_move_points, MoveAnimation.duration(_move_points)
+		)
 	_move_points = PackedVector3Array()
 	_apply_rest_pose()
 	if not _dying:
@@ -849,7 +912,8 @@ func _set_death_alpha(alpha: float) -> void:
 func _update_label() -> void:
 	var camera := _camera()
 	_apply_size_floor(camera)
-	if _marker_hidden:
+	if _marker_hidden or concealed:
+		_label.visible = false
 		return
 	_label.place(camera, ground_point(), model_top(camera))
 
@@ -942,6 +1006,8 @@ func marker_rect() -> Rect2:
 	var tag := label()
 	if _dying or tag == null or camera == null or camera.is_position_behind(ground_point()):
 		return Rect2()
+	if concealed or _marker_hidden:
+		return Rect2()
 	var ground := camera.unproject_position(ground_point())
 	return tag.rect_at(UnitLabel.anchor(ground, model_top(camera)))
 
@@ -960,6 +1026,15 @@ func marker_hit(point: Vector2) -> bool:
 	if _dying or tag == null or not tag.visible:
 		return false
 	return Rect2(tag.position, tag.size).has_point(point)
+
+
+## Distance from `origin` along the ray (`direction` of length 1) to the model as drawn; INF when it
+## misses or the unit is hidden or dying.
+func model_hit(origin: Vector3, direction: Vector3) -> float:
+	if _dying or concealed or _is_ghost or _pivot == null or not _model_box.has_volume():
+		return INF
+	var xform := _pivot.global_transform if is_inside_tree() else transform * _pivot.transform
+	return BattleCursor.ray_box(origin, direction, _model_box, xform)
 
 
 ## global_position errors outside the tree (headless tests); the local position is the same there.

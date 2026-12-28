@@ -135,3 +135,15 @@ Vignette `radial-gradient(ellipse 110% 85% at 50% 50%, transparent 62%, rgba(0,0
 ## Files
 - `hud-elementy.html` — all components with sample data (self-contained, offline).
 - `icons.svg` — order icons (24×24 stroke).
+
+### 10 Battle deployment (accepted 2026-12-28, TASK-210; `battle_deployment.html`, variant A "pick on the map"; B roster panel and C card strip rejected)
+Phase before turn 1: own units already stand on their automatic places; the player may move and turn them inside the own area, then starts the battle. No new panel.
+- **Enemy hidden until the start** (human): no enemy models, markers, minimap marks or unit count; they appear on START BATTLE.
+- Turn bar centre: `BEFORE TURN 01` (label) over `DEPLOYMENT` (Chakra 21 px 700); own block `DEPLOYING · N UNITS`, enemy block `WAITING` at opacity .6.
+- Area: ground decal, outline 2 px faction colour, inner thin hatch 14 px at 35 %, fill 6 %; also outlined on the minimap; fades out in 0.3 s at the start.
+- Picking: LMB on an own unit, or Tab for the next one (camera follows). The unit counter by the button (`UNITS 4`, one block per unit) shows the picked unit in amber.
+- Ghost: unit model at 55 % opacity at the cursor, footprint ring 2 px solid faction colour with a facing wedge; a faded ring and a dashed line mark the place it came from. LMB places, holding LMB and dragging sets the facing, RMB / Esc puts the unit back.
+- Illegal: ring 2 px **dashed** `#e07c5e` with a cross, model tinted the same; LMB only shakes the tag (0.2 s).
+- Tag at the cursor (`TargetTag` frame, +22 / +18): `✓ CLEAR` + ground and elevation, or `✕ TOO CLOSE` (metres and the unit's name), `✕ BLOCKED GROUND`, `✕ OUTSIDE THE AREA` (metres from the edge).
+- Prompt while a unit is picked: `TargetingBar` at top 118: `DEPLOY` | unit · Click to place, hold and drag to turn · keys.
+- `START BATTLE ↵` replaces End turn (same button, no confirmation); the first centre icon returns all units to the automatic places.

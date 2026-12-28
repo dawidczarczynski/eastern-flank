@@ -27,7 +27,7 @@ const FX_BOUNDS := Rect2(-35.0, -35.0, 70.0, 70.0)
 ## Gun elevation (rad) of the tank Traverse demo.
 const TURRET_DEMO_ELEVATION := 0.1
 ## Travel speed of Drive and March (world units per second), like a move in the battle.
-const TRAVEL_SPEED := 1.0 / MoveAnimation.SECONDS_PER_TILE
+const TRAVEL_SPEED := 1.0 / EventQueue.SECONDS_PER_TILE
 ## Hit reaction hit points shown (the label is hidden; the call needs a value).
 const HIT_HP := 1
 

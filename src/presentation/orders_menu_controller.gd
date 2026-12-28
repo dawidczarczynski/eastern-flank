@@ -11,8 +11,9 @@ extends Node
 ##   own unit's INFO of the target ring (TASK-089b), which the six orders replaced;
 ## - Move hands the unit to the normal move selection (signal), Dig in / Ambush are sent at once,
 ##   Blind fire / Smoke / Scoot enter the targeting mode: the legal targets (OrdersMenuModel.
-##   targets, i.e. the hexes whose command validates) are highlighted, LMB on one sends the
-##   command, RMB / Esc cancels without touching the state.
+##   targets, i.e. the tiles whose middle or enemy the command accepts) are highlighted, LMB sends
+##   the command for the very point or unit under the cursor (TASK-210), RMB / Esc cancels
+##   without touching the state.
 ## Every command goes through GameSimulation.execute(); availability, costs and texts come from
 ## OrdersMenuModel. Screen projection and the viewport size are injected (tests use fakes).
 
@@ -186,18 +187,18 @@ func reset() -> void:
 	cancel_targeting()
 
 
-## A click that never became a camera drag on tile `coord` (Vector2i or null). Targeting mode:
-## LMB on a target sends the order, LMB elsewhere tells why not, RMB cancels. Open menu: any
-## click closes it; a RMB on an own unit reopens it there, a RMB on another unit is left to the
-## caller (the target ring). Closed: a RMB on an own unit opens it. True when the click was used.
-func handle_click(button: MouseButton, coord: Variant) -> bool:
+## A click that never became a camera drag at metre point `point` (Vector2, null off the map) on
+## unit `clicked` (null: bare ground). Targeting mode: LMB sends the order there or tells why
+## not, RMB cancels. Open menu: any click closes it; a RMB on an own unit reopens it there, a RMB on
+## another unit is left to the caller (the target ring). Closed: a RMB on an own unit opens it. True
+## when the click was used.
+func handle_click(button: MouseButton, point: Variant, clicked: Unit) -> bool:
 	if is_targeting():
 		if button == MOUSE_BUTTON_RIGHT:
 			cancel_targeting()
-		elif button == MOUSE_BUTTON_LEFT and coord != null:
-			fire_at(coord)
+		elif button == MOUSE_BUTTON_LEFT and (point != null or clicked != null):
+			fire_at(clicked.position if clicked != null else point, clicked)
 		return true
-	var clicked := HexBridge.unit_at(_sim.state, coord) if coord != null else null
 	var on_own := (
 		button == MOUSE_BUTTON_RIGHT
 		and clicked != null
@@ -265,16 +266,18 @@ func activate(slot: int) -> void:
 	elif OrdersMenuModel.is_targeted(action):
 		_start_targeting(id, action)
 	else:
-		_send(OrdersMenuModel.command(_sim.state, action, id), action)
+		_send(OrdersMenuModel.command(action, id), action)
 
 
-## Targeting mode: sends the order at `coord` when it is a legal target, else reports why not
-## (the command's validate() reason). True when the order was accepted.
-func fire_at(coord: Vector2i) -> bool:
+## Targeting mode: sends the order at metre point `point` when the command accepts it, else reports
+## why not (its validate() reason). A shot at unit `clicked` is aimed at its middle. True when the
+## order was accepted.
+func fire_at(point: Vector2, clicked: Unit = null) -> bool:
 	if not is_targeting():
 		return false
 	var action: StringName = _targeting["order"]
-	var command := OrdersMenuModel.command(_sim.state, action, _targeting["unit_id"], coord)
+	var at := clicked.position if clicked != null else point
+	var command := OrdersMenuModel.command(action, _targeting["unit_id"], at)
 	var reason := command.validate(_sim.state)
 	if reason != "":
 		rejected.emit(OrdersMenuModel.reason_text(reason, action))

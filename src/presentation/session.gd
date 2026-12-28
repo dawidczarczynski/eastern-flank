@@ -247,6 +247,7 @@ static func change_scene(tree: SceneTree, path: String) -> void:
 	if tree == null:
 		return
 	if path == BATTLE_SCENE:
+		BattleOptions.deployment_requested = true
 		SceneLoader.open(tree, path, battle.operation_name if battle != null else "")
 	else:
 		tree.change_scene_to_file(path)

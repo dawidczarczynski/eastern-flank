@@ -113,4 +113,5 @@ func _on_open() -> void:
 
 func _change_scene(setup: BattleSetup) -> void:
 	BattleOptions.pending_setup = setup
+	BattleOptions.deployment_requested = true
 	SceneLoader.open(_panel.get_tree(), BATTLE_SCENE, setup.operation_name)

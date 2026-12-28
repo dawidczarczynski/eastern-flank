@@ -17,16 +17,16 @@ const RAIL_SEPARATOR := " · "
 
 ## Keys: name, hex, move, defense, elevation, tags (PackedStringArray), path
 ## ("2 / 3 MP" or ""), city ("" unless the tile is a named city),
-## plus the raw ints path_cost and moves_left for the view, and the railway (TASK-299): rail
-## (`RailStyle.describe` of the tile's style when it has rail links, else "") and rail_points
-## ([{kind, name, count}] of the stations / halts / level crossings in the tile; equal ones are
-## counted once). `path_cost` is -1 when the tile is not a valid move target;
+## plus the raw path_cost and moves_left (movement points, one decimal shown) for the view, and the
+## railway (TASK-299): rail (`RailStyle.describe` of the tile's style when it has rail links, else
+## "") and rail_points ([{kind, name, count}] of the stations / halts / level crossings in the tile;
+## equal ones are counted once). `path_cost` is -1 when the tile is not a valid move target;
 ## `metres_per_unit` (rail point metres -> world units) defaults to MapScale.metres_per_unit.
 static func build(
 	grid: HexGrid,
 	coord: Vector2i,
-	path_cost: int,
-	moves_left: int,
+	path_cost: float,
+	moves_left: float,
 	city_name := "",
 	metres_per_unit := 0.0
 ) -> Dictionary:
@@ -42,24 +42,34 @@ static func build(
 		tags.append("Road")
 	if grid.is_river(coord):
 		tags.append("River +1")
-	# Real terrain shows its DEM metres; hand-made grids an illustrative height from the elevation.
-	var metres := roundi(maxf(grid.elevation(coord), 0.0) * _ELEVATION_SCALE_M + _ELEVATION_BASE_M)
-	if grid.has_elevation_m(coord):
-		metres = roundi(grid.elevation_m(coord))
+	var path := ""
+	if path_cost >= 0.0:
+		var shown := [
+			MovePreviewModel.points_text(path_cost), MovePreviewModel.points_text(moves_left)
+		]
+		path = "%s / %s MP" % shown
 	return {
 		"name": Terrain.definition(terrain).display_name,
 		"hex": "%02d·%02d" % [offset.x + 1, offset.y + 1],
 		"move": DASH if impassable else str(grid.move_cost(coord)),
 		"defense": DASH if impassable else "+%d" % grid.defense_bonus(coord),
-		"elevation": "%d m" % metres,
+		"elevation": "%d m" % elevation_metres(grid, coord),
 		"tags": tags,
-		"path": "%d / %d MP" % [path_cost, moves_left] if path_cost >= 0 else "",
+		"path": path,
 		"city": city_name,
 		"path_cost": path_cost,
 		"moves_left": moves_left,
 		"rail": RailStyle.describe(grid.rail_style(coord)) if grid.rail_links(coord) != 0 else "",
 		"rail_points": _rail_points(grid, coord, metres_per_unit),
 	}
+
+
+## Elevation of tile `coord` in whole metres: real terrain gives its DEM metres, hand-made grids an
+## illustrative height from the game elevation.
+static func elevation_metres(grid: HexGrid, coord: Vector2i) -> int:
+	if grid.has_elevation_m(coord):
+		return roundi(grid.elevation_m(coord))
+	return roundi(maxf(grid.elevation(coord), 0.0) * _ELEVATION_SCALE_M + _ELEVATION_BASE_M)
 
 
 ## The railway line of a build() result, every word through `translate` (String -> String): the

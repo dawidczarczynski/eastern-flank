@@ -61,8 +61,8 @@ func test_card_footer_case_follows_the_detail() -> void:
 func test_card_description_fills_its_arguments() -> void:
 	var card := RingDetailCard.new()
 	card.show_detail(
-		{"description": "Lay smoke on a hex up to %d hexes away.", "description_args": [3]},
+		{"description": "Lay smoke on a point up to %d hexes away.", "description_args": [3]},
 		Color.WHITE
 	)
-	assert_eq(card.description_text(), "Lay smoke on a hex up to 3 hexes away.")
+	assert_eq(card.description_text(), "Lay smoke on a point up to 3 hexes away.")
 	card.free()
