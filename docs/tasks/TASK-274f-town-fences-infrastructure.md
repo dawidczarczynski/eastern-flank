@@ -1,6 +1,6 @@
 # TASK-274f: Real-scale look: Towns (6/6): fences and walls, heating pipes, transformers, power lines
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (furniture chunk layer, fence and wire shaders), data (`data/visuals/town_fences.tres`)
 - **Depends on**: TASK-274b (sidewalk edges) (soft: TASK-274c, TASK-274d, TASK-273)
 - **Sections**: ADR 0042; docs/GPU_SCATTER_PATTERNS.md §2, §8, §9; ARCHITECTURE "Terrain rendering" (only the bullet Railway furniture); ADR 0039; TASK-198 (Assumptions, Implementation notes)

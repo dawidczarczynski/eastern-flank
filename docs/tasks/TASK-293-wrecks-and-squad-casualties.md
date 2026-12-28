@@ -1,6 +1,6 @@
 # TASK-293: Wrecks per vehicle and squad losses
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-281, TASK-282 (soft: TASK-065)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Damage states), "Visual direction"

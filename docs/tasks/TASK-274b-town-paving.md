@@ -1,6 +1,6 @@
 # TASK-274b: Real-scale look: Towns (3/6): sidewalks with kerbs, cycle paths, parking markings, square edges
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`RoadRibbons`, `RoadPatchMesh`, `road.gdshader`), data (`data/visuals/town_paving.tres`)
 - **Depends on**: TASK-274e (soft: TASK-270, TASK-273)
 - **Sections**: ARCHITECTURE "Terrain rendering" (only the bullet Roads and rivers); ADR of TASK-274a; ADR 0039; Implementation notes of TASK-202, TASK-275b

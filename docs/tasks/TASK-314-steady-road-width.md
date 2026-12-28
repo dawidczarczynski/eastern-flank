@@ -1,6 +1,6 @@
 # TASK-314: Real-scale look: Towns: steady street width and asphalt cycle paths with a bicycle symbol
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (road ribbons, junctions, town paving, road shader), data (`data/visuals/`)
 - **Depends on**: – (soft: TASK-274b, TASK-274c)
 - **Sections**: ARCHITECTURE "Terrain rendering" (only the bullet Roads and rivers); Implementation notes of TASK-274b and TASK-275b

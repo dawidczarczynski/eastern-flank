@@ -1,6 +1,6 @@
 # TASK-274c: Real-scale look: Towns (4/6): urban green, parks, cemeteries, allotments and overgrown wasteland
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (tree, tree line and shrub layers, repeated props, vegetation masks), data (`data/visuals/town_green.tres`)
 - **Depends on**: TASK-274e, TASK-274b (green strip for street trees, painted strips for pitch lines) (soft: TASK-273)
 - **Sections**: ARCHITECTURE "Trees"; docs/GPU_SCATTER_PATTERNS.md §2, §3, §8, §9; ADR 0033, 0041, 0042, 0039; ADR of TASK-274a

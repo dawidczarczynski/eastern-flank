@@ -1,6 +1,6 @@
 # TASK-274d: Real-scale look: Towns (5/6): street furniture
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (`RoadFurniturePlanner`, `RoadFurnitureItems`, `RoadFurnitureMeshes`, `road_furniture.gdshader`), data (`data/visuals/road_furniture_rules.tres`)
 - **Depends on**: TASK-274b (sidewalk positions) (soft: TASK-274c, TASK-273)
 - **Sections**: ADR 0042; docs/GPU_SCATTER_PATTERNS.md §2, §8, §9; ADR 0039; ADR of TASK-274a; Implementation notes of TASK-218a
