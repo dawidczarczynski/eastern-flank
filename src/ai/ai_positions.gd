@@ -1,0 +1,211 @@
+class_name AiPositions
+extends RefCounted
+## The positions one unit can take up now, and the ones worth weighing (TASK-209): the reachable
+## area is searched once; every point offered is snapped, reachable within the budget and free to
+## stand on, so a move to it is a valid command. The candidates are a bounded, deterministic list:
+## where the unit stands, rings around the nearest enemies, points in reachable objectives and
+## samples of the ground, those with the best cover first (AiProfile "Battle positions").
+## Valid while no unit moves; no randomness.
+
+## Shares of an objective's radius on which its points lie.
+const _GOAL_CIRCLES: Array[float] = [0.5, 0.98]
+## The outermost part of the reachable area that counts as its rim: the last cells / _RIM_SHARE.
+const _RIM_SHARE := 8
+
+var unit: Unit
+var ground: AiGround
+## Straight metres the budget pays for at most.
+var reach_m := 0.0
+var _profile: AiProfile
+var _map: TacticalMap
+var _nav: NavGrid
+var _area: NavArea
+var _start_cell := -1
+## The circles of other units (GameState.obstacle_circles) that lie within reach.
+var _circles := PackedVector3Array()
+var _usable := {}
+## What the candidates asked for must have in range (candidates).
+var _targets := PackedVector2Array()
+var _range_m := INF
+
+
+func _init(
+	state: GameState, p_unit: Unit, budget: int, p_ground: AiGround, profile: AiProfile
+) -> void:
+	unit = p_unit
+	ground = p_ground
+	_profile = profile
+	_map = state.map
+	if budget <= 0:
+		return
+	_nav = _map.nav()
+	_start_cell = _nav.cell_of(unit.position)
+	reach_m = float(budget) / NavGrid.COST_PER_M + _nav.cell_size_m * 2.0
+	_area = Movement.reachable(state, unit, budget)
+	for circle in state.obstacle_circles(unit):
+		if unit.position.distance_to(Vector2(circle.x, circle.y)) - circle.z <= reach_m:
+			_circles.append(circle)
+
+
+## Whether the unit stands at `p` or can move there. Other points of its own navigation cell do not
+## count: a path inside one cell may be refused, and the few metres are worth nothing.
+func can_use(p: Vector2) -> bool:
+	if p == unit.position:
+		return true
+	if _area == null or p.distance_to(unit.position) > reach_m:
+		return false
+	if not _usable.has(p):
+		_usable[p] = _is_usable(p)
+	return _usable[p]
+
+
+## Reached and free: NavArea.contains and Movement.can_stand in one pass (the circles to stand
+## outside of are the larger ones).
+func _is_usable(p: Vector2) -> bool:
+	var cell := _nav.cell_of(p)
+	if cell == _start_cell or _area.cost_of_cell(cell) < 0:
+		return false
+	for circle in _circles:
+		if Movement.inside(circle, p):
+			return false
+	return _map.passable_at(p)
+
+
+## The positions to weigh, at most AiProfile.max_candidates, the unit's own first. `rings` holds
+## (x, y, radius) circles to stand on (nearest enemy first), `goals` the objectives of radius
+## `goal_radius_m`. With `targets` only points within `range_m` metres of one of them count.
+func candidates(
+	rings: PackedVector3Array,
+	goals: Array[Vector2],
+	goal_radius_m: float,
+	targets := PackedVector2Array(),
+	range_m := INF
+) -> Array[Vector2]:
+	_targets = targets
+	_range_m = range_m
+	var found := {unit.position: true}
+	if _area != null:
+		# Rings and objectives leave room for the ground samples: in a close fight they would fill
+		# the whole list and no cover would be weighed.
+		var most := _profile.max_candidates
+		@warning_ignore("integer_division")
+		var room := maxi(most / 2, most - _profile.cover_points - _profile.open_points)
+		for ring in rings:
+			_add(found, ring_points(Vector2(ring.x, ring.y), ring.z), room)
+		for goal in goals:
+			if goal.distance_to(unit.position) - goal_radius_m <= reach_m:
+				_add(found, goal_points(goal, goal_radius_m), room)
+		_add_samples(found)
+	var result: Array[Vector2] = []
+	result.assign(found.keys())
+	return result
+
+
+## Points `radius` metres from `centre`, the first towards the unit, the others to both sides.
+func ring_points(centre: Vector2, radius: float) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var offset := unit.position - centre
+	if radius <= 0.0 or absf(offset.length() - radius) > reach_m:
+		return result
+	var bearing := offset.angle()
+	var step := _profile.ring_spacing_m / radius
+	for k in _profile.ring_points:
+		# 0, +1, -1, +2, -2, ...
+		@warning_ignore("integer_division")
+		var side := (k + 1) / 2 * (1 if k % 2 == 1 else -1)
+		if absf(side * step) <= PI:
+			result.append(
+				TacticalSpace.snap(centre + Vector2.from_angle(bearing + side * step) * radius)
+			)
+	return result
+
+
+## The centre of the objective circle and points inside it.
+func goal_points(goal: Vector2, radius_m: float) -> Array[Vector2]:
+	var result: Array[Vector2] = [TacticalSpace.snap(goal)]
+	for share in _GOAL_CIRCLES:
+		for k in _profile.goal_points:
+			var way := Vector2.from_angle(TAU * k / _profile.goal_points)
+			result.append(TacticalSpace.snap(goal + way * radius_m * share))
+	return result
+
+
+## Points spread over the rim of the reachable area (its most expensive cells), farthest first; they
+## may not be usable.
+func rim() -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	if _area == null or _profile.rim_points <= 0:
+		return result
+	var count := _area.cells.size()
+	@warning_ignore("integer_division")
+	var stride := maxi(1, count / _RIM_SHARE / _profile.rim_points)
+	for k in _profile.rim_points:
+		var i := count - 1 - k * stride
+		if i < 0:
+			break
+		result.append(TacticalSpace.snap(_nav.cell_centre(_area.cells[i])))
+	return result
+
+
+## Indices of the lattice points (AiGround) inside the reachable area, by (y, x); another unit may
+## stand there.
+func lattice() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if _area == null:
+		return result
+	var pitch := _profile.sample_pitch_m
+	var low := Vector2i(((unit.position - Vector2.ONE * reach_m) / pitch).ceil())
+	var high := Vector2i(((unit.position + Vector2.ONE * reach_m) / pitch).floor())
+	for y in range(low.y, high.y + 1):
+		for x in range(low.x, high.x + 1):
+			var i := Vector2i(x, y)
+			var p := ground.lattice_point(i)
+			if p.distance_to(unit.position) <= reach_m and _area.cost_of_cell(_nav.cell_of(p)) >= 0:
+				result.append(i)
+	return result
+
+
+## The lattice points with the best cover, then others spread over the area.
+func _add_samples(found: Dictionary) -> void:
+	var ranked: Array = []
+	for i in lattice():
+		if not _has_target(ground.lattice_point(i)):
+			continue
+		ranked.append([-ground.cover_rank(i), i.y, i.x])
+	ranked.sort()
+	var cover: Array[Vector2] = []
+	var next := 0
+	while next < ranked.size() and cover.size() < _profile.cover_points:
+		var p := _ranked_point(ranked[next])
+		next += 1
+		if can_use(p):
+			cover.append(p)
+	_add(found, cover, _profile.max_candidates)
+	if _profile.open_points <= 0:
+		return
+	@warning_ignore("integer_division")
+	var stride := maxi(1, ceili(float(ranked.size() - next) / _profile.open_points))
+	var open: Array[Vector2] = []
+	for k in range(next, ranked.size(), stride):
+		open.append(_ranked_point(ranked[k]))
+	_add(found, open, _profile.max_candidates)
+
+
+func _ranked_point(entry: Array) -> Vector2:
+	return ground.lattice_point(Vector2i(entry[2], entry[1]))
+
+
+## Adds the usable ones of `points` while `found` holds fewer than `limit`.
+func _add(found: Dictionary, points: Array[Vector2], limit: int) -> void:
+	for p in points:
+		if found.size() >= limit:
+			return
+		if not found.has(p) and _has_target(p) and can_use(p):
+			found[p] = true
+
+
+func _has_target(p: Vector2) -> bool:
+	for target in _targets:
+		if p.distance_to(target) <= _range_m:
+			return true
+	return _targets.is_empty()

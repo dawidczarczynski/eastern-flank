@@ -71,6 +71,9 @@ static func play(
 ## the TIMING_KEYS.
 static func run(sim: GameSimulation, max_turns: int, stats: Dictionary = {}) -> bool:
 	var state := sim.state
+	# A battle builds these behind its loading screen; they are not part of the first AI turn.
+	state.map.nav()
+	state.map.prime()
 	var ai := AiPlayer.new()
 	var max_iterations := max_turns * state.player_count + 1
 	var iterations := 0

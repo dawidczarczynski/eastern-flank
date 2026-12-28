@@ -44,7 +44,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 💡 idea | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 💡 idea | – |
 | [TASK-208](TASK-208-core-cutover-positions-and-stepped-moves.md) | Continuous tactical space (4/9): core cutover – `Unit.position`, `GameState.map`, move / attack / smoke / objectives on positions, stepped moves with interruption, replay version | 🔵 done | TASK-205, TASK-206, TASK-207 |
-| [TASK-209](TASK-209-tactical-ai-positions.md) | Continuous tactical space (5/9): tactical AI picks positions from sampled candidates, speed and balance checks | 🟢 ready | TASK-208 |
+| [TASK-209](TASK-209-tactical-ai-positions.md) | Continuous tactical space (5/9): tactical AI picks positions from sampled candidates, speed and balance checks | 🟣 to playtest | TASK-208 |
 | [TASK-210](TASK-210-view-input-placement-selection.md) | Continuous tactical space (6/9): view – click any point, free deployment, move track preview, unit facing | 🟢 ready | TASK-208 |
 | [TASK-212](TASK-212-terrain-look-without-hex-grid.md) | Continuous tactical space (8/9): terrain look planners and objective markers read `TacticalMap` / `LandCover`, no hex grid in battle | 🟢 ready | TASK-208 |
 | [TASK-211](TASK-211-view-smooth-reach-and-range-overlays.md) | Continuous tactical space (7/9): view – smooth reach area, range circles / arcs, movement along tracks, interrupted-move marker | 🔴 blocked | TASK-208, TASK-210 |

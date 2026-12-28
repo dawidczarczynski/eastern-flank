@@ -116,14 +116,15 @@ func _mlrs(coord: Vector2i) -> Unit:
 	return state.add_unit(0, definition, Fixtures.at(coord))
 
 
-func test_mlrs_inside_an_enemy_range_scoots_to_the_farthest_hex() -> void:
+func test_mlrs_inside_an_enemy_range_scoots_as_far_away_as_it_gets() -> void:
 	var gun := _mlrs(Vector2i(0, 0))
 	var foe := state.add_unit(1, Fixtures.fighter(2, 1, 10, 4), Fixtures.at(Vector2i(4, 0)))
 	AiPlayer.new().take_turn(sim)
 	assert_true(foe.hp < 10)
 	assert_eq(_orders(), [&"scoot"])
-	# Ties 6 tile pitches (rounded metres) from the enemy: lowest (y, x).
-	assert_eq(Fixtures.hex(gun.position), Vector2i(-1, -1))
+	# 500 m of Scoot budget: nearly all of it is spent straight away from the enemy, 1000 m off.
+	var apart := gun.position.distance_to(foe.position)
+	assert_true(apart > 1450.0 and apart <= 1500.0, "%.1f m" % apart)
 	assert_true(gun.scoot_used)
 
 

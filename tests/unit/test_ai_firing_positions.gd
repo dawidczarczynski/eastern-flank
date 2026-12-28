@@ -37,29 +37,13 @@ func _forest(c: Vector2i) -> void:
 	state.map.grid().set_elevation(c, 0.0)
 
 
-## Tiles the unit can reach (its own left out), about `d` tile pitches from `target` but within
-## its effective range, lowest (y, x) first.
-func _reach_at(unit: Unit, target: Vector2, d: int) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for c: Vector2i in HexBridge.reachable(state, unit, unit.move_budget_left):
-		var metres := Fixtures.at(c).distance_to(target)
-		if metres > unit.definition.effective_range_m:
-			continue
-		if roundi(metres / TacticalSpace.TILE_PITCH_M) == d:
-			result.append(c)
-	result.sort_custom(
-		func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x)
-	)
-	return result
-
-
 func test_tank_stops_at_its_effective_range_and_fires() -> void:
 	var tank := state.add_unit(0, T72B3, Fixtures.at(Vector2i(-6, 0)))
 	var target := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(6, 0)))
-	var expected := _reach_at(tank, target.position, 8)[0]
 	AiPlayer.new().take_turn(sim)
-	assert_eq(Fixtures.hex(tank.position), expected)
-	assert_eq(Hex.distance(Fixtures.hex(tank.position), Fixtures.hex(target.position)), 8)
+	var apart := tank.position.distance_to(target.position)
+	assert_true(apart <= T72B3.effective_range_m, "full hit chance at %.1f m" % apart)
+	assert_true(apart > T72B3.effective_range_m - 25.0, "no closer than needed: %.1f m" % apart)
 	assert_eq(attacks.size(), 1)
 	assert_eq(attacks[0]["attacker_id"], tank.id)
 
@@ -73,19 +57,17 @@ func test_tank_already_at_a_good_range_stays() -> void:
 	assert_eq(attacks.size(), 1)
 
 
-## A forest ring hides the target from every hex but the ring itself: the tank closes in by
-## its full move and holds its fire.
-func test_without_line_of_sight_the_tank_moves_toward_a_firing_hex() -> void:
+## A forest ring hides the target from everywhere but the ring itself: the tank closes in by nearly
+## its full move (1250 m) and holds its fire.
+func test_without_line_of_sight_the_tank_moves_toward_a_firing_position() -> void:
 	var target := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(6, 0)))
 	for n in Hex.neighbors(Fixtures.hex(target.position)):
 		_forest(n)
 	var tank := state.add_unit(0, T72B3, Fixtures.at(Vector2i(-6, 0)))
 	AiPlayer.new().take_turn(sim)
 	assert_eq(attacks.size(), 0)
-	assert_eq(
-		Hex.distance(Fixtures.hex(tank.position), Fixtures.hex(target.position)),
-		12 - T72B3.move_points
-	)
+	var gained := 3000.0 - tank.position.distance_to(target.position)
+	assert_true(gained > 0.9 * 1250.0, "%.1f m closer" % gained)
 
 
 func test_squad_closes_in_until_its_maximum_range() -> void:
@@ -95,15 +77,13 @@ func test_squad_closes_in_until_its_maximum_range() -> void:
 	assert_eq(Hex.distance(Fixtures.hex(squad.position), Fixtures.hex(target.position)), 3)
 
 
-## T-72B3 (max 12 hexes) 10 hexes away: the Homar-K (3 moves) can back off to 13 and still hit.
+## T-72B3 (reaches 3 km) 2.5 km away: the Homar-K can back off out of its reach and still hit.
 func test_homar_prefers_a_firing_hex_out_of_enemy_reach() -> void:
 	var homar := state.add_unit(0, HOMAR, Fixtures.at(Vector2i(0, 0)))
 	var tank := state.add_unit(1, T72B3, Fixtures.at(Vector2i(10, 0)))
 	AiPlayer.new().take_turn(sim)
-	assert_true(
-		Hex.distance(Fixtures.hex(homar.position), Fixtures.hex(tank.position)) > 12,
-		str(Fixtures.hex(homar.position))
-	)
+	var apart := homar.position.distance_to(tank.position)
+	assert_true(apart > T72B3.max_range_m, "%.1f m" % apart)
 	assert_eq(attacks.size(), 1)
 
 

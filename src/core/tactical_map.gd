@@ -27,6 +27,8 @@ var _surface: TerrainSurface
 ## The height surface in metres (ground_m_at), built on first use: a copy of the grid whose
 ## elevations are LineOfSight.ground_m, under a plain TerrainSurface (same blend as _surface).
 var _surface_m: TerrainSurface
+## Ground height bounds for rays (sight_bounds), built with _surface_m on a map with a raster cover.
+var _sight_bounds: SightBounds
 ## Navigation grid (nav), built on first use.
 var _nav: NavGrid
 ## River half widths (metres) of the hexes with a river link, taken when the map is made: the view
@@ -139,7 +141,17 @@ func prime() -> void:
 		copy.set_elevation(c, LineOfSight.ground_m(_grid, c))
 	var surface := TerrainSurface.new(copy)
 	surface.prime()
+	if _cover.has_raster():
+		_sight_bounds = SightBounds.build(copy, surface, _cover, metres_per_unit)
 	_surface_m = surface
+
+
+## Bounds of the ground height for line-of-sight rays (TASK-209); null on a map without a
+## land-cover raster (hand-made grids: every sample is then exact). Primes the map.
+func sight_bounds() -> SightBounds:
+	if _surface_m == null:
+		prime()
+	return _sight_bounds
 
 
 ## Ground height at `p` in metres (TASK-207, line of sight): the metre height of each hex
@@ -159,12 +171,29 @@ func ground_m_at(p: Vector2) -> float:
 ## the terrain matching the land-cover class there (FOREST -> forest, URBAN -> urban; every
 ## other class 0), so a wood of the sub-hex raster blocks inside a plains hex. 0 off the map.
 func obstacle_m_at(p: Vector2) -> float:
-	var kind := LandCover.PARENT[cover_at(p)]
+	return obstacle_m_of(cover_at(p))
+
+
+## Height in metres of what stands on land cover `cover` (obstacle_m_at).
+static func obstacle_m_of(cover: LandCover.Kind) -> float:
+	var kind := LandCover.PARENT[cover]
 	if kind == LandCover.Kind.FOREST:
 		return Terrain.definition(Terrain.Type.FOREST).los_obstacle_m
 	if kind == LandCover.Kind.URBAN:
 		return Terrain.definition(Terrain.Type.URBAN).los_obstacle_m
 	return 0.0
+
+
+## Ground plus what stands on it at `p` in metres: ground_m_at + obstacle_m_at in one look-up; -INF
+## off the map (nothing there blocks a ray).
+func top_m_at(p: Vector2) -> float:
+	if not in_bounds(p):
+		return -INF
+	if _surface_m == null:
+		prime()
+	var x := p.x / metres_per_unit
+	var z := p.y / metres_per_unit
+	return _surface_m.base_height_at(x, z) + obstacle_m_of(_cover.class_at(x, z))
 
 
 ## Land-cover kind at `p` (LandCover.class_at); WATER off the map.

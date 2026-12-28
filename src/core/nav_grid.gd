@@ -40,7 +40,7 @@ extends RefCounted
 ## Fixed-point cost units per metre of cost-1 ground.
 const COST_PER_M := 100
 ## Cached reachable areas and paths per grid (oldest dropped first).
-const _AREA_CACHE_SIZE := 8
+const _AREA_CACHE_SIZE := 32
 const _PATH_CACHE_SIZE := 64
 ## Metres around a hex edge within which a cell's hex is decided by TacticalMap.hex_at.
 const _EDGE_EPS := 0.01

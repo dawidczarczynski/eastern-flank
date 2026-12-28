@@ -1,7 +1,8 @@
 class_name AiProfile
 extends Resource
 ## Tuning of the operational AI (TASK-102a, GDD "Operational AI"): every number OperationalAi
-## reads. One level in v1 (data/ai/default.tres); further profiles are possible later.
+## reads, and of the battle AI's choice of positions (TASK-209, AiPlayer). One level in v1
+## (data/ai/default.tres); further profiles are possible later.
 
 const DEFAULT_TIERS := {&"air_defence": 0, &"airfield": 1, &"c2": 1, &"formation": 2}
 const DEFAULT_PATH := "res://data/ai/default.tres"
@@ -53,6 +54,42 @@ static var _default: AiProfile
 ## An order whose route raises the level to the cap is issued only at this aggression or more.
 @export_range(0.0, 1.0) var cap_incident_aggression: float = 0.8
 
+@export_group("Battle positions")
+## Rings of candidate positions are laid around this many nearest enemies, each ring (one per useful
+## distance) with `ring_points` points `ring_spacing_m` apart along it, the first one on the line to
+## the unit.
+@export var ring_targets: int = 3
+@export var ring_points: int = 5
+@export var ring_spacing_m: float = 250.0
+## Pitch of the fixed lattice that samples the reachable ground; of its points the `cover_points`
+## with the best cover (defence bonus, then woods or buildings, then height) and `open_points`
+## spread over the others are candidates.
+@export var sample_pitch_m: float = 200.0
+@export var cover_points: int = 6
+@export var open_points: int = 6
+## Points on each of the two circles inside an objective, besides its centre.
+@export var goal_points: int = 8
+## Most positions weighed in one decision of one unit.
+@export var max_candidates: int = 64
+## Points of the rim of the reachable area tried when closing in on something out of reach, and for
+## a Scoot.
+@export var rim_points: int = 32
+## Possible firing positions out of reach checked with a ray, nearest first, to close in on.
+@export var approach_rays: int = 12
+## Cell of the coarse map on which the way to a distant goal is measured.
+@export var approach_cell_m: float = 125.0
+## Hit points one point of terrain defence bonus is worth at a firing position.
+@export var cover_weight: float = 0.5
+## Distances to the enemy count in steps this long when positions are compared, so a unit does not
+## shift for a few metres.
+@export var distance_step_m: float = 250.0
+## A unit does not move for less than this when it only closes in or falls back.
+@export var min_gain_m: float = 25.0
+## How far rocket artillery stays behind the front-most own direct-fire unit.
+@export var artillery_standoff_m: float = 500.0
+## How often one unit's move is planned again after an interruption in one turn.
+@export var max_replans: int = 4
+
 
 ## The shipped data/ai/default.tres, loaded once.
 static func shipped() -> AiProfile:
@@ -69,7 +106,23 @@ func problem() -> String:
 		return "strike_reserve, max_commands, destination_search_radius, contact_range must be >= 0"
 	if goal_weight < 0.0 or distance_weight < 0.0 or threat_weight < 0.0 or min_strike_value < 0.0:
 		return "weights and min_strike_value must be >= 0"
-	return _political_problem()
+	var battle := _battle_problem()
+	return battle if battle != "" else _political_problem()
+
+
+func _battle_problem() -> String:
+	var counts: Array[int] = [
+		ring_targets, ring_points, cover_points, open_points, goal_points, rim_points, approach_rays
+	]
+	if counts.min() < 0 or max_replans < 0 or max_candidates < 1:
+		return "counts of battle positions must be >= 0, max_candidates >= 1"
+	if ring_spacing_m <= 0.0 or sample_pitch_m <= 0.0 or distance_step_m <= 0.0:
+		return "ring_spacing_m, sample_pitch_m and distance_step_m must be > 0"
+	if approach_cell_m < 8.0:
+		return "approach_cell_m must be at least 8"
+	if cover_weight < 0.0 or min_gain_m < 0.0 or artillery_standoff_m < 0.0:
+		return "cover_weight, min_gain_m and artillery_standoff_m must be >= 0"
+	return ""
 
 
 func _political_problem() -> String:

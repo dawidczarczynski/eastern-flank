@@ -21,6 +21,22 @@ support_min_affordable_level_margin = 1
 stand_down_level = 4
 stand_down_goal_range = 2
 cap_incident_aggression = 0.8
+ring_targets = 3
+ring_points = 5
+ring_spacing_m = 250.0
+sample_pitch_m = 200.0
+cover_points = 6
+open_points = 6
+goal_points = 8
+max_candidates = 64
+rim_points = 32
+approach_rays = 12
+approach_cell_m = 125.0
+cover_weight = 0.5
+distance_step_m = 250.0
+min_gain_m = 25.0
+artillery_standoff_m = 500.0
+max_replans = 4
 target_tiers = {
 &"air_defence": 0,
 &"airfield": 1,

@@ -5,7 +5,10 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 ## src/ai/
 
-- `AiPlayer` – Simple AI: every unit moves to a firing position (_firing_destination), attacks the enemy… (`ai_player.gd`)
+- `AiFiring` – What one unit could do from a position (TASK-209): which enemies it could hit and with wh… (`ai_firing.gd`)
+- `AiGround` – What the battle AI remembers about one map (TASK-209): the cover of the lattice points it… (`ai_ground.gd`)
+- `AiPlayer` – Simple battle AI: every unit moves to a firing position (_firing_destination), attacks th… (`ai_player.gd`)
+- `AiPositions` – The positions one unit can take up now, and the ones worth weighing (TASK-209): the reach… (`ai_positions.gd`)
 - `AiProfile` – Tuning of the operational AI (TASK-102a, GDD "Operational AI"): every number OperationalAi (`ai_profile.gd`)
 - `AutoResolveCalibration` – Compares auto-resolve with expanded (vehicle-level) battles played AI-vs-AI (TASK-287, GDD (`auto_resolve_calibration.gd`)
 - `MatchRunner` – Plays whole AI-vs-AI matches headless and aggregates the results (balancing tool, TASK-01… (`match_runner.gd`)
@@ -46,6 +49,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `Replay` – Rebuilds a match from a MatchRecord: the scenario's starting state from the seed, then ev… (`replay.gd`)
 - `RiverWidths` – Real river widths from the land-cover raster (TASK-216 follow-up): OSM draws a big river… (`river_widths.gd`)
 - `Scenario` – Battle setups built headless (shared by the game, replays and AI simulations). (`scenario.gd`)
+- `SightBounds` – Bounds of the ground height over blocks and cells of a battle map's land-cover raster (`sight_bounds.gd`)
+- `SightLines` – Many line-of-sight questions about a few fixed points (the enemies) and many others (the… (`sight_lines.gd`)
 - `StaffMapLayers` – Pure map -> draw data for the staff map (TASK-093a, TASK-125). Everything is in "hex unit… (`staff_map_layers.gd`)
 - `TacticalLineOfSight` – Line of sight of direct fire on the continuous battle map (TASK-207, ADR 0029 decision 4): (`tactical_line_of_sight.gd`)
 - `TacticalMap` – The battle map queried at any metre point (TASK-205, ADR 0029): terrain, height, land cov… (`tactical_map.gd`)

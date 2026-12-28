@@ -108,6 +108,19 @@ static func compute_at_m(
 	return f
 
 
+## Only the odds, from the faces that hit (AttackCommand.hit_on_at_m): `counter_hit_on` -1 = the
+## defender cannot fire back. Everything about the distance stays at its default (the AI, TASK-209).
+static func of_faces(
+	state: GameState, attacker: Unit, defender: Unit, p_hit_on: int, p_counter_hit_on: int
+) -> CombatForecast:
+	var f := CombatForecast.new()
+	f.hit_on = p_hit_on
+	f.counter_possible = p_counter_hit_on >= 0
+	f.counter_hit_on = maxi(p_counter_hit_on, 0)
+	_fill_odds(state, attacker, defender, f)
+	return f
+
+
 ## Attack margin of a Blind fire strike of `attacker` on `defender` (TASK-081b): max(1, attack -
 ## defence - terrain bonus - 1). Pure, no rng – for the targeting preview of TASK-082.
 static func blind_margin(state: GameState, attacker: Unit, defender: Unit) -> int:

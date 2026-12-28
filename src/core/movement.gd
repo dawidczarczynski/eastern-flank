@@ -35,7 +35,8 @@ static func route(state: GameState, unit: Unit, target: Vector2, budget: int) ->
 		problem = "unreachable"
 	if problem != "":
 		return {"problem": problem, "path": PackedVector2Array(), "cost": -1}
-	var found := state.map.nav().find_path(unit.position, to, budget, search_circles(state, unit))
+	var circles := search_circles(state, unit, budget)
+	var found := state.map.nav().find_path(unit.position, to, budget, circles)
 	var path: PackedVector2Array = found["path"]
 	if path.is_empty():
 		return {"problem": "unreachable", "path": path, "cost": -1}
@@ -68,16 +69,24 @@ static func inside(circle: Vector3, p: Vector2) -> bool:
 ## The area `unit` can reach within `budget`: exactly the points `route` finds a path to, except
 ## that points where it may not stand (stand_problem) are still inside.
 static func reachable(state: GameState, unit: Unit, budget: int) -> NavArea:
-	return state.map.nav().reachable_area(unit.position, budget, search_circles(state, unit))
+	var circles := search_circles(state, unit, budget)
+	return state.map.nav().reachable_area(unit.position, budget, circles)
 
 
 ## The obstacle circles of `unit` as the path search gets them: one cell diagonal smaller (class
-## comment); circles that vanish are left out.
-static func search_circles(state: GameState, unit: Unit) -> PackedVector3Array:
+## comment); circles that vanish are left out. With a `budget`, so are those no path within it can
+## touch: the search is the same and its cached area survives moves of far units (TASK-209).
+static func search_circles(
+	state: GameState, unit: Unit, budget := NavArea.UNREACHED
+) -> PackedVector3Array:
 	var slack := state.map.nav().cell_size_m * sqrt(2.0)
+	# A metre costs at least COST_PER_M; the ends lie in the cells the search joins.
+	var reach := float(budget) / NavGrid.COST_PER_M + 3.0 * slack
 	var result := PackedVector3Array()
 	for circle in state.obstacle_circles(unit):
-		if circle.z > slack:
+		if circle.z <= slack:
+			continue
+		if unit.position.distance_to(Vector2(circle.x, circle.y)) - circle.z <= reach:
 			result.append(Vector3(circle.x, circle.y, circle.z - slack))
 	return result
 
@@ -200,49 +209,52 @@ class _Watch:
 	const FIRE := &"range"
 	## Enemy id -> SIGHT or FIRE (sight wins when both happen at one step).
 	var triggers := {}
-	var _state: GameState
 	## Enemies (ascending id) whose sight / fire is still news.
 	var _unseen: Array[Unit] = []
 	var _harmless: Array[Unit] = []
+	## Metres beyond which each of _harmless is out of range whatever the rounding.
+	var _far_m := PackedFloat64Array()
+	var _sight: SightLines
 
 	func _init(state: GameState, mover: Unit) -> void:
-		_state = state
+		_sight = SightLines.of_state(state)
 		var rules := MovementRules.shipped()
 		for enemy in state.living_units():
 			if enemy.owner_id == mover.owner_id:
 				continue
-			var sees := state.has_line_of_sight(enemy.position, mover.position)
+			var sees := _sight.visible(enemy.position, mover.position)
 			if rules.stop_on_sight and not sees:
 				_unseen.append(enemy)
 			if rules.stop_on_fire and not _can_fire(enemy, mover.position, sees):
 				_harmless.append(enemy)
+				_far_m.append(enemy.definition.max_range_m + 1.0)
 
 	func is_done() -> bool:
 		return _unseen.is_empty() and _harmless.is_empty()
 
 	func look(p: Vector2) -> void:
 		var sight := {}
-		var unseen: Array[Unit] = []
-		for enemy in _unseen:
-			sight[enemy.id] = _state.has_line_of_sight(enemy.position, p)
-			if sight[enemy.id]:
+		for i in range(_unseen.size() - 1, -1, -1):
+			var enemy := _unseen[i]
+			var sees := _sight.trace(enemy.position, p)
+			sight[enemy.id] = sees
+			if sees:
 				triggers[enemy.id] = SIGHT
-			else:
-				unseen.append(enemy)
-		_unseen = unseen
-		var harmless: Array[Unit] = []
-		for enemy in _harmless:
+				_unseen.remove_at(i)
+		for i in range(_harmless.size() - 1, -1, -1):
+			var enemy := _harmless[i]
 			# Range first: a ray is only traced for an enemy that could reach the point.
-			var fires := _can_fire(enemy, p, true)
-			if fires and not enemy.definition.is_indirect():
+			if enemy.position.distance_to(p) > _far_m[i] or not _can_fire(enemy, p, true):
+				continue
+			if not enemy.definition.is_indirect():
 				if not sight.has(enemy.id):
-					sight[enemy.id] = _state.has_line_of_sight(enemy.position, p)
-				fires = sight[enemy.id]
-			if not fires:
-				harmless.append(enemy)
-			elif not triggers.has(enemy.id):
+					sight[enemy.id] = _sight.trace(enemy.position, p)
+				if not sight[enemy.id]:
+					continue
+			_harmless.remove_at(i)
+			_far_m.remove_at(i)
+			if not triggers.has(enemy.id):
 				triggers[enemy.id] = FIRE
-		_harmless = harmless
 
 	func trigger_ids() -> Array[int]:
 		var ids: Array[int] = []

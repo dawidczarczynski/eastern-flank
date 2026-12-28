@@ -60,26 +60,74 @@ static func _trace(
 	target_m: float,
 	smoke_zones: PackedVector3Array
 ) -> bool:
-	if _smoke_blocks(a, b, smoke_zones):
+	if smoke_blocks(a, b, smoke_zones):
 		return false
-	var length := a.distance_to(b)
-	var clear := ENDPOINT_CLEAR_M + _EPSILON_M
-	if length <= 2.0 * clear:
+	if a.distance_to(b) <= 2.0 * (ENDPOINT_CLEAR_M + _EPSILON_M):
 		return true
 	var start := map.ground_m_at(a) + eye_a_m
 	var end := map.ground_m_at(b) + target_m
+	return blocker(map, a, b, start, end, 0.0) < 0.0
+
+
+## Metres from `a` (the canonical end: lower y, then lower x) of a sample that blocks the ray to `b`
+## whose sight line runs from height `start` to `end` (metres); -1 when none does. Smoke is not
+## looked at. The samples are tried outwards from the one nearest `first_m` metres from `a`: the
+## answer blocked / clear does not depend on it, but a good guess (where a ray beside this one was
+## blocked, SightLines) finds a blocker at once.
+static func blocker(
+	map: TacticalMap, a: Vector2, b: Vector2, start: float, end: float, first_m: float
+) -> float:
+	var length := a.distance_to(b)
+	var clear := ENDPOINT_CLEAR_M + _EPSILON_M
+	if length <= 2.0 * clear:
+		return -1.0
+	var bounds := map.sight_bounds()
 	var n := ceili(length / SAMPLE_STEP_M)
-	for k in range(1, n):
+	var up := clampi(roundi(first_m / length * n), 1, n - 1)
+	var down := up - 1
+	var upwards := true
+	while up < n or down > 0:
+		var k := up
+		if down <= 0 or (upwards and up < n):
+			up += 1
+		else:
+			k = down
+			down -= 1
+		upwards = not upwards
 		var t := float(k) / n
 		var along := t * length
 		if along <= clear or length - along <= clear:
 			continue
 		var p := a.lerp(b, t)
-		if not map.in_bounds(p):
-			continue
-		if map.ground_m_at(p) + map.obstacle_m_at(p) > lerpf(start, end, t):
-			return false
-	return true
+		var sight := lerpf(start, end, t)
+		if bounds != null:
+			var x := (p.x / bounds.metres_per_unit - bounds.origin.x) / bounds.cell_size
+			var z := (p.y / bounds.metres_per_unit - bounds.origin.y) / bounds.cell_size
+			var i := clampi(floori(x + 0.5), 0, bounds.columns - 1)
+			var j := clampi(floori(z + 0.5), 0, bounds.rows - 1)
+			var cell := j * bounds.columns + i
+			if bounds.cell_top[cell] <= sight:
+				continue
+			if bounds.cell_bottom[cell] > sight:
+				return along
+			var block := (j >> SightBounds.BLOCK_SHIFT) * bounds.block_columns
+			block += i >> SightBounds.BLOCK_SHIFT
+			var obstacle := bounds.obstacle_m[bounds.cells[cell]]
+			if bounds.high[block] + obstacle <= sight:
+				continue
+			if bounds.cell_top[cell] == INF and bounds.learn(i, j, block):
+				if bounds.cell_top[cell] <= sight:
+					continue
+				if bounds.cell_bottom[cell] > sight:
+					return along
+			if bounds.is_inner(block):  # on the map: top_m_at without its look-ups
+				var ground := bounds.ground_at(p.x / map.metres_per_unit, p.y / map.metres_per_unit)
+				if ground + obstacle > sight:
+					return along
+				continue
+		if map.top_m_at(p) > sight:
+			return along
+	return -1.0
 
 
 ## Smoke hexes ({coord, owner}, the form LineOfSight takes) as smoke circles, to compare the two
@@ -96,7 +144,7 @@ static func smoke_circles(map: TacticalMap, smoke_hexes: Array[Dictionary]) -> P
 
 ## Whether the segment a-b passes inside a circle that contains neither end; "inside" = more than
 ## _EPSILON_M within the rim, so float noise never decides a tangent ray.
-static func _smoke_blocks(a: Vector2, b: Vector2, zones: PackedVector3Array) -> bool:
+static func smoke_blocks(a: Vector2, b: Vector2, zones: PackedVector3Array) -> bool:
 	for z in zones:
 		var centre := Vector2(z.x, z.y)
 		var radius := z.z - _EPSILON_M
