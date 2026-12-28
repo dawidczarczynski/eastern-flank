@@ -1,6 +1,6 @@
 # TASK-212: Continuous tactical space (8/9): terrain look and objective markers without the hex grid
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation
 - **Depends on**: TASK-208
 - **Sections**: ADR 0028, ADR 0029; ARCHITECTURE "Chunked world", "Terrain rendering"
