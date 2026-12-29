@@ -1,6 +1,6 @@
 # TASK-349: The operational map as a living land in 3D
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346j
 - **Sections**: ADR 0058; docs/design/hud_v4/README.md; docs/design/hud_v4/living_map.html
