@@ -43,7 +43,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |
 | [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 💡 idea | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 💡 idea | – |
-| [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🟢 ready | – |
+| [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🟣 to playtest | – |
 | [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🟢 ready | – |
 | [TASK-346c](TASK-346c-hud-v4-menus.md) | HUD v4 (3/8): main menu, units, settings and loading screen | 🔴 blocked | TASK-346a, TASK-346b |
 | [TASK-346i](TASK-346i-moving-map-main-menu.md) | HUD v4: the moving map behind the main menu | 🔴 blocked | TASK-346c |

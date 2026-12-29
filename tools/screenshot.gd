@@ -17,6 +17,7 @@ const TERRAIN_VIEW_SCENE_PATH := "res://scenes/battle/terrain_view.tscn"
 const BUILDING_SHEET_SCENE_PATH := "res://scenes/battle/building_sheet.tscn"
 const MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
 const CATALOG_SCENE_PATH := "res://scenes/ui/unit_catalog.tscn"
+const HUD_PARTS_SCENE_PATH := "res://scenes/ui/hud_parts.tscn"
 const STAFF_MAP_SCENE_PATH := "res://scenes/operational/staff_map.tscn"
 const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
 ## SCREENSHOT_STREAM=1 (TASK-275m): the map view keeps processing from the first frame on, its
@@ -72,6 +73,7 @@ var _measure_total := 0
 var _profile: PerfProfile
 ## Frame suite (SCREENSHOT_SUITE=<group>, tools/perf.sh --suite), run after the profile.
 var _suite: PerfSuite
+var _hud_ribbon: HudRibbonProbe
 
 
 func _initialize() -> void:
@@ -110,6 +112,8 @@ func _initialize() -> void:
 			scene_path = MENU_SCENE_PATH
 		"catalog":
 			scene_path = CATALOG_SCENE_PATH
+		"hud_parts":
+			scene_path = HUD_PARTS_SCENE_PATH
 		"staff_map":
 			scene_path = STAFF_MAP_SCENE_PATH
 		"", "battle":
@@ -249,11 +253,23 @@ func _process(_delta: float) -> bool:
 				_profile = PerfProfile.new(root, _battle, OS.get_environment("SCREENSHOT_PROFILE"))
 			if not _profile.step():
 				return false
-		if _is_battle and OS.get_environment("SCREENSHOT_SUITE") != "" and not _suite_step():
+		if _is_battle and not (_suite_done() and _hud_ribbon_done()):
 			return false
 		_finished = true
 		_capture()
 	return false
+
+
+func _suite_done() -> bool:
+	return OS.get_environment("SCREENSHOT_SUITE") == "" or _suite_step()
+
+
+func _hud_ribbon_done() -> bool:
+	if OS.get_environment("SCREENSHOT_HUD_RIBBON") == "":
+		return true
+	if _hud_ribbon == null:
+		_hud_ribbon = HudRibbonProbe.new(root)
+	return _hud_ribbon.step()
 
 
 ## One frame of the frame suite; true once every view is timed (false while it runs or failed).
@@ -843,6 +859,7 @@ func _is_perf_run() -> bool:
 		OS.get_environment("SCREENSHOT_MEASURE_FRAMES") != ""
 		or OS.get_environment("SCREENSHOT_PROFILE") != ""
 		or OS.get_environment("SCREENSHOT_SUITE") != ""
+		or OS.get_environment("SCREENSHOT_HUD_RIBBON") != ""
 	)
 
 
@@ -862,6 +879,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## tile (e.g. the README shot, tools/readme_screenshot.sh); unset = the default overview camera.
 ## SCREENSHOT_FOCUS=<x>,<z>,<yaw degrees>,<distance> points the camera at a world point instead
 ## (ignored when SCREENSHOT_CAMERA is set).
+## SCREENSHOT_HUD_RIBBON=1 times the HUD v4 ribbon with and without blur over the battle view
+## (HudRibbonProbe) and prints HUD_RIBBON lines; the picture then shows the blurred ribbon.
 ## SCREENSHOT_SUITE=<group of tools/perf_views.json> times that group's views in one run and
 ## prints SUITE_ROW lines (tools/perf.sh --suite; the map and scenario come from
 ## SCREENSHOT_SCENARIO, set by perf.sh).

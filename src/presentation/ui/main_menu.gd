@@ -11,6 +11,7 @@ const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const CATALOG_SCENE := "res://scenes/ui/unit_catalog.tscn"
 const STAFF_MAP_SCENE := "res://scenes/operational/staff_map.tscn"
 const ARENA_SCENE := "res://scenes/battle/arena.tscn"
+const HUD_PARTS_SCENE := "res://scenes/ui/hud_parts.tscn"
 const BUTTON_WIDTH := 340.0
 const EDGE_MARGIN := 64.0  # gap between the menu column and the screen edge
 const LOGO := preload("res://assets/branding/logo_light.png")
@@ -39,6 +40,7 @@ var _devtools_page: Control
 var _devtools_title: Label
 var _arena_button: Button
 var _terrain_button: Button  # devtools: the bare staff map; a click on a hex shows its terrain
+var _hud_parts_button: Button  # devtools: the shared parts of HUD v4 in all states (TASK-346a)
 ## Devtools switches (toggle rows): graphics quality (Auto / LOW / HIGH / ULTRA, lit when forced),
 ## true unit size, look preset (lit when not the default) and the FPS overlay.
 var _quality_row: StaffMapWindow.ToggleRow
@@ -380,6 +382,7 @@ func _build_devtools(column: VBoxContainer) -> void:
 	column.add_child(_tools_caption)
 	_arena_button = _add_button(column, _on_arena_pressed)
 	_terrain_button = _add_button(column, _on_terrain_pressed)
+	_hud_parts_button = _add_button(column, _on_hud_parts_pressed)
 	column.add_child(_spacer(6.0))
 	# Switches (TASK-186b): kept in DevTunables, they count once the arena is open.
 	_switches_caption = MenuStyle.caption("Switches")
@@ -455,6 +458,14 @@ func _on_terrain_pressed() -> void:
 	get_tree().change_scene_to_file(STAFF_MAP_SCENE)
 
 
+func _on_hud_parts_pressed() -> void:
+	get_tree().change_scene_to_file(HUD_PARTS_SCENE)
+
+
+func hud_parts_button() -> Button:
+	return _hud_parts_button
+
+
 func terrain_button() -> Button:
 	return _terrain_button
 
@@ -518,6 +529,7 @@ func refresh_texts() -> void:
 		_devtools_title.text = "DEVTOOLS"
 		_arena_button.text = "ARENA"
 		_terrain_button.text = "TERRAIN VIEWER"
+		_hud_parts_button.text = "HUD V4 PARTS"
 		_tools_caption.text = "TOOLS"
 		_switches_caption.text = "SWITCHES"
 		_refresh_devtools_switches()

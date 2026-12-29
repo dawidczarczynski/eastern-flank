@@ -24,6 +24,8 @@ const QUALITIES := {
 	"high": GraphicsQuality.Level.HIGH,
 	"ultra": GraphicsQuality.Level.ULTRA,
 }
+## Size of the HUD v4 parts in percent (TASK-346a), one of HudSize.STEPS.
+const HUD_SIZE_KEY := "hud_size"
 
 
 ## The locale with a region stripped ("pl_PL" -> "pl"); "" when it is not one of LOCALES.
@@ -67,8 +69,10 @@ static func set_locale(locale: String, path: String = PATH) -> String:
 	return normalized
 
 
-## Applies the stored locale at start (nothing when none is stored). Returns the active locale.
+## Applies the stored locale (nothing when none is stored) and HUD size at start. Returns the
+## active locale.
 static func apply_saved(path: String = PATH) -> String:
+	HudSize.choose(load_hud_size(path))
 	var stored := load_locale(path)
 	if stored != "":
 		TranslationServer.set_locale(stored)
@@ -124,4 +128,23 @@ static func save_quality(quality: int, path: String = PATH) -> bool:
 	var config := ConfigFile.new()
 	config.load(path)
 	config.set_value(GRAPHICS_SECTION, QUALITY_KEY, stored)
+	return config.save(path) == OK
+
+
+## The stored HUD size in percent; HudSize.DEFAULT when none or unknown.
+static func load_hud_size(path: String = PATH) -> int:
+	var config := ConfigFile.new()
+	config.load(path)
+	var stored := int(str(config.get_value(GRAPHICS_SECTION, HUD_SIZE_KEY, HudSize.DEFAULT)))
+	return stored if stored in HudSize.STEPS else HudSize.DEFAULT
+
+
+## Stores the HUD size, keeping other entries of the file. False when it is not one of
+## HudSize.STEPS or writing failed.
+static func save_hud_size(percent: int, path: String = PATH) -> bool:
+	if not percent in HudSize.STEPS:
+		return false
+	var config := ConfigFile.new()
+	config.load(path)
+	config.set_value(GRAPHICS_SECTION, HUD_SIZE_KEY, percent)
 	return config.save(path) == OK

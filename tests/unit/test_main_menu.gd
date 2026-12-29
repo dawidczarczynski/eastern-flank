@@ -179,6 +179,8 @@ func test_devtools_page_exists_only_in_a_debug_run() -> void:
 	assert_eq(debug_menu.page(), "devtools")
 	assert_eq(debug_menu.arena_button().text, "ARENA")
 	assert_eq(debug_menu.terrain_button().text, "TERRAIN VIEWER")
+	assert_eq(debug_menu.hud_parts_button().text, "HUD V4 PARTS")
+	assert_true(ResourceLoader.exists(Menu.HUD_PARTS_SCENE))
 	debug_menu.devtools_back_button().pressed.emit()
 	assert_eq(debug_menu.page(), "main")
 	debug_menu.free()

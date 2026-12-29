@@ -24,7 +24,7 @@ The numbers in the mock-up (losses, prices, names, positions) are sample data, n
 - **Battle result**: both sides' drawings with the lost units dimmed, losses per turn below.
 - **Colours**: ice `#deF1ff` (text, selected), NATO `#8fc8ff`, `#6fb6ff` (bars), soft `#b4d0ea` (labels), line `rgba(160,210,255,.34)`, Russia `#ff8070`, warning and time `#ffc65c` (text on the map `#ffe0a3`), ink `#06213a`.
 - **Sides**: NATO is always blue and Russia always red, also when the player leads Russia; own is a rectangle, enemy a diamond. Drawings take the colour of their side. The battle and the operational map are drawn from the NATO side only.
-- **Font**: B612 regular and bold. Text 11 to 14 px, headings 18 to 26 px. Text on the map has a dark outline (`rgba(4,24,44,.75)`, 2.5 px).
+- **Font**: B612 regular and bold, extended with the Polish and Lithuanian letters B612 lacks (`tools/build_hud_font.py`); Cyrillic place names in Fira Sans. Text 11 to 14 px, headings 18 to 26 px. Text on the map has a dark outline (`rgba(4,24,44,.75)`, 2.5 px).
 - **Controls**: 20 to 28 px high, radius 2 px. One main button per screen: ice fill, ink text. Other buttons: 1 px line, filled `rgba(111,182,255,.3)` when chosen.
 - **HUD size**: 100, 125, 150 %.
 - **Time line** (top centre, 760 x 64 px): turn or day, coming events in amber; in battle the goals as dots, on the operational map the weather and the level of the war.

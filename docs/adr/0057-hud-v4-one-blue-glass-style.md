@@ -37,3 +37,11 @@ The human saw the battle and the operational map in the new style and accepted t
 - The battle screens build on free positions, so they wait for TASK-208 and give TASK-210 and TASK-211 their look.
 - B612 has to be checked for every Polish, Lithuanian and symbol glyph the game uses (as ADR 0013 did for its fonts), and the drawings need a repeatable tool, because every new unit needs one.
 - The same day the human also accepted the remaining screens (`screens.html`), the brigade builder (`brigade-builder.html`), the splash screen (`splash.html`) and the lighter logo `assets/branding/logo_hud.png`; the splash screen is already in the game. The main menu has a moving map behind it (`main_menu.html`, TASK-346i); flights over the battlefield as a film were shown and not chosen.
+
+## Addendum 2026-12-29 (TASK-346a): B612 has no Polish letters
+
+The check asked for above found that B612 1.008 covers Western Latin only: no Polish or Lithuanian letters except ó and š, no Cyrillic, no ■ ▲ ◆ ✕. The mock-up hid it, because the browser filled the gaps from another font.
+
+- The missing Latin letters are put together from B612's own base letters and accents, the symbols are drawn as plain shapes: `tools/build_hud_font.py` (repeatable, reads the originals in `docs/design/hud_v4/assets/`, writes `assets/fonts/b612/`). The OFL allows it; the family is renamed "B612 Eastern Flank", because B612 is a trademark. They kern like their base letters.
+- Cyrillic names come from the fallback font Fira Sans (OFL, `assets/fonts/fira_sans/`). These are whole words, so the two fonts never mix inside a word.
+- Rejected: a fallback font for the Polish letters too (two fonts inside nearly every Polish word), and another HUD font (B612 is part of the accepted look).
