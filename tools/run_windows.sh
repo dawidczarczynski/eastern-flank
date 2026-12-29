@@ -11,8 +11,8 @@
 #   --terrain-viewer  with --scene=staff_map: the bare map; click a hex to view its terrain, no units / HUD; a user argument
 #   --debug   debug mode: the F9 panel on the staff map; a user argument
 #   --editor  open the editor instead of the game
-#   --import  refresh the class cache with the Linux Godot first (only needed after adding a
-#             class_name without running tools/check.sh)
+#   --import  refresh the class cache with the Linux Godot first (done by itself, ~20 s, when the
+#             class_name list of src/ differs from the cache, e.g. after a merge)
 #   (default) the game runs from a mirror of the project on the Windows disk
 #             (%LOCALAPPDATA%\eastern-flank-run, tools/windows_godot.sh sync_windows_mirror): Windows
 #             reads \\wsl.localhost file by file over the 9P bridge, which made the battle scene's
@@ -44,8 +44,26 @@ if [[ -z "$GODOT_WIN" ]]; then
 	exit 127
 fi
 
+# Scripts whose class_name is missing from Godot's class cache fail to compile ("not declared in the
+# current scope": a grey screen instead of the battle).
+class_cache_is_current() {
+	local cache=.godot/global_script_class_cache.cfg
+	[[ -f "$cache" ]] || return 1
+	diff -q \
+		<(grep -roP --include='*.gd' '^class_name \K\w+' src tests tools | sort) \
+		<(awk -F'"' '/^"class":/ { name = $4 } /^"path":/ { sub("res://", "", $4); print $4 ":" name }' "$cache" | sort) \
+		>/dev/null
+}
+
+import_project() {
+	local linux_godot
+	linux_godot="$(command -v "${GODOT:-godot}" || echo "$HOME/.local/bin/godot")"
+	"$linux_godot" --headless --path . --import >/dev/null 2>&1 || true
+}
+
 editor=()
 wsl_path=0
+import=0
 user_args=()
 scene_path=()
 for arg in "$@"; do
@@ -63,16 +81,18 @@ for arg in "$@"; do
 		*) echo "Unknown --scene '${arg#--scene=}' (staff_map, battle, menu, arena)" >&2; exit 2 ;;
 		esac
 		;;
-	--import)
-		linux_godot="$(command -v "${GODOT:-godot}" || echo "$HOME/.local/bin/godot")"
-		"$linux_godot" --headless --path . --import >/dev/null 2>&1 || true
-		;;
+	--import) import=1 ;;
 	*)
 		echo "Unknown argument: $arg. Usage: tools/run_windows.sh [--editor] [--import] [--wsl-path] [--quality=low|high] [--aa=<mode>] [--dynres] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]" >&2
 		exit 2
 		;;
 	esac
 done
+
+if [[ $import -eq 1 ]] || ! class_cache_is_current; then
+	echo "Refreshing Godot's class cache (~20 s) ..."
+	import_project
+fi
 
 # The game runs from a Windows-local mirror of the project (see the header); the editor never does.
 project_dir="$PWD"
