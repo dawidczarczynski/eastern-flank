@@ -137,7 +137,7 @@ func test_counter_is_a_hex_tile() -> void:
 func test_tile_depth_follows_the_camera_pitch() -> void:
 	assert_eq(StaffMapCounter.depth_for_pitch(0.0), 0.0)
 	assert_eq(StaffMapCounter.depth_for_pitch(StaffMapCameraMath.PITCH_DEFAULT), 1.0)
-	assert_eq(StaffMapCounter.depth_for_pitch(50.0), 1.0)
+	assert_eq(StaffMapCounter.depth_for_pitch(StaffMapCameraMath.PITCH_MAX), 1.0)
 	assert_true(StaffMapCounter.depth_for_pitch(17.5) > 0.0)
 	assert_eq(StaffMapCounter.squash(0.0), 1.0, "a flat map is a regular hexagon")
 	assert_true(StaffMapCounter.squash(1.0) < 1.0)

@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## StaffMapLayers (TASK-093a): hexes -> smoothed fill polygons, joined road / river polylines,
 ## hillshade, grid lines. Hand-made grids, no scene.
@@ -108,6 +109,18 @@ func test_a_link_off_the_map_ends_at_the_hex_edge() -> void:
 	assert_eq(lines.size(), 1)
 	var edge := Hex.to_world(Vector2i(1, 0), 1.0).x + Hex.SQRT3 * 0.5
 	assert_true(absf(lines[0][1].x - edge) < 0.001)
+
+
+func test_relaxing_flattens_a_zigzag_and_keeps_the_end_points() -> void:
+	var line := PackedVector2Array()
+	for i in 9:
+		line.append(Vector2(i, 0.2 if i % 2 == 1 else -0.2))
+	var relaxed := StaffMapLayers.relax(line, 4)
+	assert_eq(relaxed.size(), line.size())
+	assert_eq(relaxed[0], line[0])
+	assert_eq(relaxed[8], line[8])
+	assert_true(absf(relaxed[4].y) < 0.05, str(relaxed[4]))
+	assert_true(line[1].y > 0.19, "the source line is not touched")
 
 
 func test_smoothing_keeps_the_end_points_and_adds_points() -> void:

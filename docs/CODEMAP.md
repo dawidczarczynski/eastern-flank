@@ -690,6 +690,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `StaffMapPostureGlyphs` – Polygon glyphs of the three postures (TASK-158, docs/design/operational_map/ (`staff_map_posture_glyphs.gd`)
 - `StaffMapPostureSwitcher` – The posture strip under (or above) the selected own counter (TASK-158, docs/design/ (`staff_map_posture_switcher.gd`)
 - `StaffMapPostureSwitcherModel` – Pure model of the posture strip under the selected own counter (TASK-158, docs/design/ (`staff_map_posture_switcher_model.gd`)
+- `StaffMapProjector` – One view of the staff map's perspective camera, worked out once and used for the many poi… (`staff_map_projector.gd`)
 - `StaffMapReachLayer` – The T+1 reach contour of the staff map (TASK-155, order_lines_analysis.md decision 5): wh… (`staff_map_reach_layer.gd`)
 - `StaffMapRelief` – The stylised relief of the staff map (TASK-125), pure: per-hex ground height (hex units,… (`staff_map_relief.gd`)
 - `StaffMapRightDock` – Pure model of the right-hand tabbed dock of the staff map (TASK-174a, variant B of (`staff_map_right_dock.gd`)

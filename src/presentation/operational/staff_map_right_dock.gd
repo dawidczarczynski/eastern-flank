@@ -69,8 +69,3 @@ func on_selection(strike_mode: bool) -> bool:
 ## Screen px the dock covers on the right.
 func inset() -> float:
 	return WIDTH if _open else 0.0
-
-
-## The minimum width of the map: the screen minus the dock, open or not (no zoom jump on open).
-static func min_map_width(viewport_width: float) -> float:
-	return viewport_width - WIDTH

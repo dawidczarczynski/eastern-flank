@@ -75,11 +75,6 @@ func test_inset_is_420_open_and_0_closed() -> void:
 	assert_eq(1440.0 - dock.inset(), 1020.0)
 
 
-func test_minimum_map_width_is_viewport_minus_the_dock() -> void:
-	assert_eq(StaffMapRightDock.min_map_width(1440.0), 1020.0)
-	assert_eq(StaffMapRightDock.min_map_width(1920.0), 1500.0)
-
-
 func test_politics_tab_switches_with_the_others() -> void:
 	var dock := StaffMapRightDock.new()
 	dock.open(StaffMapRightDock.Tab.STRIKE)

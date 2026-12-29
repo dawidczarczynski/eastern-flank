@@ -11,6 +11,8 @@ const FONT_SIZES: Array[int] = [19, 13, 10]
 const WIDE_TOWNS := 30
 ## Empty space kept between two labels, px.
 const GAP := 3.0
+## Calm around the name of a city, town, village (px): no less important name comes that near.
+const CALM: Array[Vector2] = [Vector2(12, 8), Vector2(46, 26), Vector2(30, 18)]
 
 
 ## Indices (ascending) of the labels to draw. `ranks`, `screen_positions` (label anchors) and
@@ -43,6 +45,9 @@ static func visible_places(
 	var shown: Array[int] = []
 	for i in candidates:
 		var base := Rect2(screen_positions[i] - sizes[i] * 0.5, sizes[i]).grow(GAP * 0.5)
+		var calm := CALM[ranks[i]]
+		if not _free(base.grow_individual(calm.x, calm.y, calm.x, calm.y), taken):
+			continue  # it would only slide into another place's ground
 		var spots: Array[Vector2] = [Vector2.ZERO]
 		if ranks[i] <= 1:  # cities and towns slide off a counter instead of vanishing
 			var reach := sizes[i].x * 0.5 + 40.0

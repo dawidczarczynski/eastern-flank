@@ -714,8 +714,8 @@ func _draw_label(at: Vector2, accent: Color) -> void:
 		return
 	if _v4:
 		var ink_v4 := HudColors.RUSSIA_TEXT if accent == alert else HudColors.WARN_TEXT
-		var below := at + Vector2(0.0, HudSize.px(34.0))
-		HudPaint.text(self, below, _label, 12, ink_v4, true, HudPaint.Align.CENTER)
+		var beside := at + Vector2(HudSize.px(-16.0), HudSize.px(-22.0))
+		HudPaint.text(self, beside, _label, 12, ink_v4, true, HudPaint.Align.RIGHT)
 		return
 	var size := _font.get_string_size(_label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE)
 	var box := Vector2(size.x, size.y) + LABEL_PAD * 2.0

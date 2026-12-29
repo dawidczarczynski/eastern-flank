@@ -1,14 +1,20 @@
 class_name StaffMapTerrain
 extends RefCounted
 ## The staff map's terrain from real geography (TASK-126, ADR 0018 "Graphic layers"): the map's
-## water / cover / relief layers as GPU textures, built once at load, and the material that
-## combines them (assets/shaders/staff_map_terrain.gdshader). Nothing here reads the hex terrain.
-## `mask_at` is the CPU mirror of the shader's bilinear mask (tests sample the drawn coast with it).
+## water / cover / relief layers as GPU textures, built once at load, and the material that turns
+## them into the living land of ADR 0058 (assets/shaders/staff_map_terrain.gdshader). Nothing here
+## reads the hex terrain. `mask_at` is the CPU mirror of the shader's bilinear mask (tests sample
+## the drawn coast with it).
 
 const SHADER := preload("res://assets/shaders/staff_map_terrain.gdshader")
+## Side of the random texture (NOISE_SIZE of the shader) and its fixed seed.
+const NOISE_SIZE := 256
+const NOISE_SEED := 349
+## Rows of the mask one worker task fills.
+const BAND_ROWS := 140
 
 var water_texture: ImageTexture
-var cover_texture: ImageTexture
+var mask_texture: ImageTexture
 var relief_texture: ImageTexture
 var material: ShaderMaterial
 ## World rectangles (x east, y = world z south) of the water / cover and of the relief pixels.
@@ -19,7 +25,7 @@ var _water: Image
 
 ## Null when the map has no graphic layers or one does not decode (the caller falls back to the
 ## v0 hex look).
-static func from_map(map: ImportedMap, palette: StaffMapPalette) -> StaffMapTerrain:
+static func from_map(map: ImportedMap) -> StaffMapTerrain:
 	if map == null or not map.has_graphic_layers():
 		return null
 	var water := map.layer_image(ImportedMap.LAYER_WATER)
@@ -32,10 +38,67 @@ static func from_map(map: ImportedMap, palette: StaffMapPalette) -> StaffMapTerr
 	terrain.layer_rect = map.layer_world_rect(ImportedMap.LAYER_WATER)
 	terrain.relief_rect = map.layer_world_rect(ImportedMap.LAYER_RELIEF)
 	terrain.water_texture = ImageTexture.create_from_image(water)
-	terrain.cover_texture = ImageTexture.create_from_image(cover)
+	terrain.mask_texture = ImageTexture.create_from_image(build_mask(cover, water))
 	terrain.relief_texture = ImageTexture.create_from_image(relief)
-	terrain.material = terrain._material(palette)
+	terrain.material = terrain._material()
 	return terrain
+
+
+## Woods (r), towns (g), marsh (b) and water (a) as one image with mipmaps, so the shader reads all
+## four at once and any level of blur for free. Filled in bands on the worker threads.
+static func build_mask(cover: Image, water: Image) -> Image:
+	var size := cover.get_size()
+	var classes := _bytes(cover, size)
+	var wet := _bytes(water, size)
+	var bands := ceili(float(size.y) / BAND_ROWS)
+	var parts: Array[PackedByteArray] = []
+	parts.resize(bands)
+	var fill := func(band: int) -> void:
+		var from := band * BAND_ROWS * size.x
+		var to := mini((band + 1) * BAND_ROWS, size.y) * size.x
+		parts[band] = _mask_band(classes.slice(from, to), wet.slice(from, to))
+	var group := WorkerThreadPool.add_group_task(fill, bands, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	var pixels := PackedByteArray()
+	for part in parts:
+		pixels.append_array(part)
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, pixels)
+	image.generate_mipmaps()
+	return image
+
+
+## A square of random bytes, the same in every run.
+static func build_noise() -> Image:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = NOISE_SEED
+	var pixels := PackedByteArray()
+	pixels.resize(NOISE_SIZE * NOISE_SIZE)
+	for i in range(0, pixels.size(), 4):
+		pixels.encode_u32(i, rng.randi())
+	return Image.create_from_data(NOISE_SIZE, NOISE_SIZE, false, Image.FORMAT_R8, pixels)
+
+
+static func _bytes(layer: Image, size: Vector2i) -> PackedByteArray:
+	var image := layer.duplicate() as Image
+	image.convert(Image.FORMAT_R8)
+	if image.get_size() != size:
+		image.resize(size.x, size.y, Image.INTERPOLATE_BILINEAR)
+	return image.get_data()
+
+
+static func _mask_band(classes: PackedByteArray, wet: PackedByteArray) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(classes.size() * 4)
+	for i in classes.size():
+		match classes[i]:
+			ImportedMap.COVER_FOREST:
+				out[i * 4] = 255
+			ImportedMap.COVER_URBAN:
+				out[i * 4 + 1] = 255
+			ImportedMap.COVER_MARSH:
+				out[i * 4 + 2] = 255
+		out[i * 4 + 3] = wet[i]
+	return out
 
 
 ## The water mask at a world point as the shader samples it (four bilinear taps half a pixel
@@ -66,11 +129,12 @@ static func _texel(image: Image, at: Vector2i) -> float:
 	return image.get_pixel(x, y).r
 
 
-func _material(palette: StaffMapPalette) -> ShaderMaterial:
+func _material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter(&"water_tex", water_texture)
-	m.set_shader_parameter(&"cover_tex", cover_texture)
+	m.set_shader_parameter(&"mask_tex", mask_texture)
+	m.set_shader_parameter(&"noise_tex", ImageTexture.create_from_image(build_noise()))
 	m.set_shader_parameter(&"relief_tex", relief_texture)
 	m.set_shader_parameter(
 		&"layer_rect",
@@ -82,20 +146,5 @@ func _material(palette: StaffMapPalette) -> ShaderMaterial:
 			relief_rect.position.x, relief_rect.position.y, relief_rect.size.x, relief_rect.size.y
 		)
 	)
-	m.set_shader_parameter(&"land_color", palette.map_land)
-	m.set_shader_parameter(&"forest_color", palette.map_forest)
-	m.set_shader_parameter(&"forest_edge_color", palette.map_forest_edge)
-	m.set_shader_parameter(&"urban_color", palette.map_urban)
-	m.set_shader_parameter(&"urban_edge_color", palette.map_urban_edge)
-	m.set_shader_parameter(&"water_color", palette.water_lake)
-	m.set_shader_parameter(&"shore_color", palette.water_shore)
-	m.set_shader_parameter(&"marsh_color", palette.map_marsh)
-	m.set_shader_parameter(&"cover_urban", ImportedMap.COVER_URBAN)
-	m.set_shader_parameter(&"cover_forest", ImportedMap.COVER_FOREST)
-	m.set_shader_parameter(&"cover_marsh", ImportedMap.COVER_MARSH)
 	m.set_shader_parameter(&"relief_flat", ImportedMap.RELIEF_FLAT / 255.0)
-	m.set_shader_parameter(&"shade_strength", palette.hillshade_strength)
-	m.set_shader_parameter(&"hatch_tile_px", palette.marsh_hatch_tile)
-	m.set_shader_parameter(&"edge_px", palette.edge_widths[0])
-	m.set_shader_parameter(&"shore_peak", palette.glow_coast if palette.glow_enabled else 1.0)
 	return m

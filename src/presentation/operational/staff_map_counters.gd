@@ -25,6 +25,7 @@ var _depth := 1.0
 var _selected: StringName = &""
 var _spread_points := PackedVector2Array()  # HUD v4: the points the spread was made for
 var _spread_factor := 1.0
+var _spread_blocked: Array[Rect2] = []  # and the marks it kept clear of
 var _spread := PackedVector2Array()
 var _title_sides := PackedInt32Array()
 
@@ -259,6 +260,7 @@ func _layout_symbols() -> void:
 		return
 	if not _spread_fits(points):
 		_spread_points = points
+		_spread_blocked = blocked.duplicate()
 		_spread_factor = HudSize.factor()
 		_spread = StaffMapSymbolSpread.heads(points, _spread_factor, blocked)
 		var widths := PackedFloat32Array()
@@ -285,13 +287,18 @@ func _layout_symbols() -> void:
 	_restack()
 
 
-## True when `points` are the last spread ones, only shifted together.
+## True when `points` and the `blocked` marks are the last spread ones, only shifted together.
 func _spread_fits(points: PackedVector2Array) -> bool:
 	if points.size() != _spread_points.size() or _spread_factor != HudSize.factor():
+		return false
+	if blocked.size() != _spread_blocked.size():
 		return false
 	var shift := points[0] - _spread_points[0]
 	for i in points.size():
 		if not (points[i] - _spread_points[i] - shift).length_squared() < SAME_PLACE:
+			return false
+	for i in blocked.size():  # the badges stand on whole pixels
+		if (blocked[i].position - _spread_blocked[i].position - shift).length_squared() > 2.1:
 			return false
 	return true
 

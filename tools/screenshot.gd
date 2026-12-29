@@ -1454,6 +1454,8 @@ func _apply_staff_map_state(spec: String) -> void:
 					printerr("ERROR: invalid SCREENSHOT_STAFF_MAP token '%s'" % token)
 					continue
 				map.debug_pitch(parts[1].to_float())
+			"tint":  # tint – the political tint of the countries (key P)
+				map.politics_hud().toggle_tint()
 			_:
 				printerr("ERROR: unknown SCREENSHOT_STAFF_MAP token '%s'" % token)
 	var limits := map.zoom_limits()  # after the pitch: the minimum zoom depends on it

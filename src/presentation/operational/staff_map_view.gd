@@ -19,6 +19,8 @@ const NO_HEX := Vector2i(-100000, -100000)
 ## Vertex spacing of the layered terrain mesh (hex units): fine enough to follow the relief,
 ## which is linear between hex centres.
 const TERRAIN_STEP := 0.5
+## How often a river line is relaxed: the source lines zigzag by some hundred metres.
+const RIVER_RELAX_PASSES := 4
 
 ## The one-time warning for a map drawn in the v0 hex look has been given.
 static var _fallback_warned := false
@@ -73,7 +75,7 @@ func build(
 		palette.hillshade_z_factor
 	)
 	_edge_rect = StaffMapLayers.straight_rect(grid)
-	_terrain = StaffMapTerrain.from_map(map, palette)
+	_terrain = StaffMapTerrain.from_map(map)
 	if _terrain != null:
 		_build_terrain_ground()
 	else:
@@ -161,6 +163,11 @@ func relief() -> StaffMapRelief:
 func world_bounds() -> Rect2:
 	var rect := StaffMapLayers.bounds(_grid)
 	return Rect2(rect.position * UNIT, rect.size * UNIT)
+
+
+## The drawn land in hex units: the map without its ragged hex rim.
+func land_rect() -> Rect2:
+	return _edge_rect
 
 
 func has_tile(c: Vector2i) -> bool:
@@ -411,7 +418,10 @@ func _add_real_rivers(rivers: Dictionary) -> void:
 	var keys := ["RiverMinor", "RiverNamed", "RiverMajor"]
 	for i in _map.river_lines.size():
 		var key: String = keys[clampi(_map.river_line_classes[i], 0, 2)]
-		for piece in StaffMapLayers.clip_polyline(_map.river_lines[i], _edge_rect):
+		var line := StaffMapLayers.smooth(
+			StaffMapLayers.relax(_map.river_lines[i], RIVER_RELAX_PASSES), 1
+		)
+		for piece in StaffMapLayers.clip_polyline(line, _edge_rect):
 			rivers[key].append(_drape_line(piece))
 
 

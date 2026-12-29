@@ -37,23 +37,23 @@ const SEA := 100
 @export var sea_max_m := 5.0
 
 @export_group("Lines")
-@export var river_major := Color("#5384a0")
-@export var river_named := Color("#46728c")
-@export var river_minor := Color("#3a5c70")
-@export var road_t1 := Color("#b4ac98")
+@export var river_major := Color(0.36, 0.50, 0.57, 0.95)
+@export var river_named := Color(0.36, 0.50, 0.57, 0.8)
+@export var river_minor := Color(0.35, 0.48, 0.55, 0.5)
+@export var road_t1 := Color(0.93, 0.76, 0.52, 0.55)
 @export var road_t1_casing := Color("#0d100d", 0.0)
-@export var road_t2 := Color("#7f7a6c")
-@export var road_t3 := Color("#55534a")
-@export var rail := Color("#70746b")
-@export var border := Color("#a9afa1")
+@export var road_t2 := Color(0.88, 0.75, 0.56, 0.3)
+@export var road_t3 := Color(0.9, 0.8, 0.62, 0.12)
+@export var rail := Color(0.1, 0.09, 0.08, 0.35)
+@export var border := Color(1.0, 0.93, 0.82, 0.75)
 @export var road_t1_widths := PackedFloat32Array([1.4, 1.6, 2.0])
 ## Extra casing width around road t1 (both sides together), pixels.
 @export var road_t1_casing_px := 2.0
 @export var road_t2_widths := PackedFloat32Array([0.0, 1.3, 1.6])
 @export var road_t3_widths := PackedFloat32Array([0.0, 0.0, 0.9])
 @export var rail_widths := PackedFloat32Array([0.0, 1.0, 1.0])
-@export var river_major_widths := PackedFloat32Array([1.6, 1.8, 2.4])
-@export var river_named_widths := PackedFloat32Array([0.0, 1.4, 1.8])
+@export var river_major_widths := PackedFloat32Array([1.8, 2.2, 3.4])
+@export var river_named_widths := PackedFloat32Array([0.0, 1.3, 2.1])
 @export var river_minor_widths := PackedFloat32Array([0.0, 0.0, 1.2])
 ## Land-cover edges and the shore line, pixels on every level.
 @export var edge_widths := PackedFloat32Array([1.6, 1.6, 1.6])
@@ -105,7 +105,7 @@ const SEA := 100
 ## "Neon contour" look (docs/design/proposals/staff_map_glow_restyle.html, variant A): the lines
 ## that matter are drawn with an HDR colour (same hue, lifted to the peak brightness below) and
 ## the 3D environment's bloom glows everything above the threshold. 1.0 = no glow on that class.
-@export var glow_enabled := true
+@export var glow_enabled := false
 ## Brightness (max channel) from which a pixel glows, and the width of the ramp up to full glow.
 @export var glow_threshold := 0.6
 @export var glow_feather := 0.3
@@ -120,7 +120,7 @@ const SEA := 100
 
 @export_group("Relief")
 ## Vertical exaggeration of the ground mesh over true scale.
-@export var relief_exaggeration := 20.0
+@export var relief_exaggeration := 42.0
 ## Hillshade: light azimuth (degrees clockwise from north) and altitude, soft-light strength,
 ## slope exaggeration of the shading (the hexes are 5 km means, real slopes are tiny), contrast of
 ## the shade value and its gain at the far zoom level Z0.

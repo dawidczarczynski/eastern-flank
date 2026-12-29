@@ -7,17 +7,21 @@ extends Control
 const FONT_FILE := "IBMPlexSansCondensed-SemiBold"
 const TEXT := Color("fbfdf4")
 ## Label colour by rank (city, town, village): only the big places are white, the smaller ones are
-## greyed so the map stays calm.
-const TEXT_BY_RANK: Array[Color] = [Color("fbfdf4"), Color("8e9588"), Color("646b60")]
+## a little greyer.
+const TEXT_BY_RANK: Array[Color] = [Color("fbfdf4"), Color("d8ddd0"), Color("bfc6b8")]
 const LATIN_SCALE := 0.85
 const HALO := Color("111411")
 const HALO_PX := 4
 ## HUD v4: sizes by rank in design pixels, the cities bold white.
 const SIZES_V4: Array[int] = [13, 11, 10]
 const TEXT_V4_BY_RANK: Array[Color] = [Color.WHITE, Color("d4e6f6"), Color("a9c4dc")]
+## A city, town, village is named when things there are drawn at least this large.
+const LEAST_NEARNESS: Array[float] = [0.0, 0.72, 0.85]
 
 ## Set before build().
 var hud_v4 := false
+## The drawn land (hex units); places beyond its cut edge have no name. No area = everywhere.
+var land := Rect2()
 
 ## How many times the visible set was recomputed (tests).
 var rebuild_count := 0
@@ -126,9 +130,9 @@ func label_text(index: int) -> String:
 
 ## Recomputes the visible set when `camera_key` (anything that changes with the camera),
 ## `viewport`, `zoom_level` or the `obstacles` (screen rects of counters) differ from the last
-## call. `project` maps a relief point (Vector3) to the screen.
+## call. `view` maps a relief point to the screen; in the distance small places have no name.
 func layout(
-	project: Callable,
+	view: StaffMapProjector,
 	viewport: Vector2,
 	zoom_level: int,
 	camera_key: Variant,
@@ -146,7 +150,14 @@ func layout(
 	var screen := PackedVector2Array()
 	screen.resize(_anchors.size())
 	for i in _anchors.size():
-		screen[i] = project.call(_anchors[i])
+		screen[i] = Vector2.INF  # not a candidate
+		if _ranks[i] > maxi(zoom_level, 1):
+			continue
+		if land.has_area() and not land.has_point(Vector2(_anchors[i].x, _anchors[i].z)):
+			continue
+		if zoom_level > 0 and view.nearness(_anchors[i]) < LEAST_NEARNESS[_ranks[i]]:
+			continue
+		screen[i] = view.project(_anchors[i])
 	var shifts := {}
 	_shown = StaffMapPlaceFilter.visible_places(
 		_ranks, screen, _sizes, zoom_level, Rect2(Vector2.ZERO, viewport), obstacles, shifts

@@ -4,12 +4,11 @@ extends RefCounted
 ## the map, cursor-centred zoom, pitch and the ray / projection of the tilted orthographic camera.
 ##
 ## 2D state as in v0: `position` (world pixels = hex units * unit, the ground point at the screen
-## centre) and `zoom` (screen pixels per world pixel). The camera is **orthographic** and pitched
-## about the east axis only (no yaw, north stays up): pitch 0 looks straight down and reproduces
-## v0 exactly; at pitch p the ground plane is foreshortened by cos(p) vertically, the same on the
-## whole screen (an orthographic camera does not shrink the far edge – TASK-125 anti-compression).
-## The ground-plane functions therefore take the "ground viewport" (viewport.y / cos p).
-## 3D world: hex units, x east, y up, z south (Hex.to_world with size 1).
+## centre) and `zoom` (screen pixels per world pixel **at the screen centre**). The camera is a
+## **perspective** one (ADR 0058), pitched about the east axis only (no yaw, north stays up): what
+## is farther is smaller. Its distance follows the zoom (`eye_distance`), so the maths below does
+## not depend on the zoom beyond the scale. 3D world: hex units, x east, y up, z south
+## (Hex.to_world with size 1); the target lies on y = 0.
 
 const ZOOM_STEP := 1.2
 ## Largest zoom: the shorter side of the window shows this many hex rows (row pitch 1.5).
@@ -18,13 +17,15 @@ const KEY_PAN_SPEED := 900.0  # screen pixels per second
 const EDGE_MARGIN := 6.0  # screen edge pan zone, pixels
 ## Pitch in degrees from straight down.
 const PITCH_MIN := 0.0
-const PITCH_MAX := 50.0
-const PITCH_DEFAULT := 35.0
+const PITCH_MAX := 58.0
+const PITCH_DEFAULT := 52.0
+## Vertical field of view, degrees.
+const FOV := 34.0
 const PITCH_WHEEL_STEP := 5.0  # degrees per Ctrl + wheel notch
 const PITCH_KEY_SPEED := 60.0  # degrees per second while Q / E is held
-## Distance of the camera from its target along the view axis, hex units (orthographic: only
-## needs to clear the relief).
-const CAMERA_DISTANCE := 400.0
+## Near and far plane as shares of the eye distance.
+const NEAR_SHARE := 0.1
+const FAR_SHARE := 8.0
 ## Screen px the HUD covers: Vector4(top, bottom, left, right). Top = turn bar + escalation chip.
 const TOP_INSET := 92.0
 const EASE_MARGIN := 40.0  # px between an eased-in counter and the clear zone edge
@@ -48,10 +49,21 @@ static func clear_rect(viewport: Vector2, insets: Vector4) -> Rect2:
 	return Rect2(origin, viewport - origin - Vector2(insets.w, insets.y))
 
 
-## Insets for the ground plane: top and bottom stretch like ground_viewport (1 / cos pitch).
-static func ground_insets(insets: Vector4, pitch: float) -> Vector4:
-	var k := 1.0 / cos(deg_to_rad(pitch))
-	return Vector4(insets.x * k, insets.y * k, insets.z, insets.w)
+## Insets for the ground plane (same space as ground_viewport): where the edges of the clear zone
+## meet the ground at that pitch. The upper edge sees farther than the lower one.
+static func ground_insets(insets: Vector4, viewport: Vector2, pitch: float) -> Vector4:
+	var half := ground_viewport(viewport, pitch).y * 0.5
+	var top := ground_offset(insets.x - viewport.y * 0.5, viewport.y, pitch)
+	var bottom := ground_offset(viewport.y * 0.5 - insets.y, viewport.y, pitch)
+	return Vector4(half + top, half - bottom, insets.z, insets.w)
+
+
+## How far south of the target the ground lies that is `y` px under the screen centre, in screen
+## pixels of the centre's scale.
+static func ground_offset(y: float, viewport_height: float, pitch: float) -> float:
+	var eye := viewport_height * 0.5 / tan(deg_to_rad(FOV * 0.5))
+	var angle := deg_to_rad(pitch)
+	return y * eye / (eye * cos(angle) + y * sin(angle))
 
 
 ## `position` moved so that the clear zone (the viewport minus `insets`, same space as `viewport`)
@@ -104,13 +116,30 @@ static func ease_shift(point: Vector2, clear: Rect2, margin: float) -> Vector2:
 	return point.clamp(inner.position, inner.end) - point
 
 
-## New camera position that keeps the world point under `cursor` (viewport pixels) fixed when the
-## zoom changes from `old_zoom` to `new_zoom`.
+## New camera position that keeps the ground point under `cursor` fixed when the zoom changes from
+## `old_zoom` to `new_zoom`; `unit` = world pixels per hex unit.
 static func zoom_about(
-	position: Vector2, old_zoom: float, new_zoom: float, cursor: Vector2, viewport: Vector2
+	position: Vector2,
+	old_zoom: float,
+	new_zoom: float,
+	cursor: Vector2,
+	viewport: Vector2,
+	unit: float,
+	pitch: float
 ) -> Vector2:
-	var offset := cursor - viewport * 0.5
-	return position + offset / old_zoom - offset / new_zoom
+	var before := plane_point(cursor, viewport, Vector3.ZERO, old_zoom * unit, pitch)
+	var after := plane_point(cursor, viewport, Vector3.ZERO, new_zoom * unit, pitch)
+	return position + (before - after) * unit
+
+
+## Camera displacement (world pixels) that brings the ground point under `from` to `to` (screen
+## points): dragging holds the ground.
+static func grab_delta(
+	from: Vector2, to: Vector2, viewport: Vector2, zoom: float, unit: float, pitch: float
+) -> Vector2:
+	var held := plane_point(from, viewport, Vector3.ZERO, zoom * unit, pitch)
+	var there := plane_point(to, viewport, Vector3.ZERO, zoom * unit, pitch)
+	return (held - there) * unit
 
 
 ## Zoom after `notches` wheel notches (positive = in), kept in [smallest, largest].
@@ -129,22 +158,21 @@ static func toggle_pitch(current: float, tilt: float) -> float:
 	return clamp_pitch(tilt if tilt > 0.5 else PITCH_DEFAULT)
 
 
-## The viewport as seen on the ground plane: the screen height covers 1 / cos(pitch) as much
-## ground. Feed it to min_zoom / clamp_position / zoom_about.
+## The viewport as seen on the ground plane at the centre's scale: the screen height covers
+## 1 / cos(pitch) as much ground. Feed it to min_zoom / clamp_position.
 static func ground_viewport(viewport: Vector2, pitch: float) -> Vector2:
 	return Vector2(viewport.x, viewport.y / cos(deg_to_rad(pitch)))
 
 
-## A cursor position mapped into ground_viewport coordinates (the same ground point).
-static func ground_cursor(cursor: Vector2, viewport: Vector2, pitch: float) -> Vector2:
-	var ground := ground_viewport(viewport, pitch)
-	return Vector2(cursor.x, ground.y * 0.5 + (cursor.y - viewport.y * 0.5) * ground.y / viewport.y)
-
-
-## Ground-plane drag: world-pixel displacement of the camera when the cursor moved by `relative`
-## screen pixels.
+## World-pixel displacement of the camera for `relative` screen pixels at the screen centre (key
+## panning, the sliding dock; a drag uses grab_delta).
 static func drag_delta(relative: Vector2, zoom: float, pitch: float) -> Vector2:
 	return -Vector2(relative.x, relative.y / cos(deg_to_rad(pitch))) / zoom
+
+
+## Distance of the eye from the target at which the screen centre shows `scale` px per hex unit.
+static func eye_distance(viewport: Vector2, scale: float) -> float:
+	return viewport.y / (2.0 * scale * tan(deg_to_rad(FOV * 0.5)))
 
 
 ## Camera orientation: rotated about the east axis, looking north-down; pitch 0 = straight down.
@@ -152,21 +180,22 @@ static func camera_basis(pitch: float) -> Basis:
 	return Basis(Vector3.RIGHT, -deg_to_rad(90.0 - pitch))
 
 
-## Camera transform for a ground `target` (hex units, y = 0).
-static func camera_transform(target: Vector3, pitch: float) -> Transform3D:
+## Camera transform for a ground `target` (hex units, y = 0) seen from `eye` hex units away.
+static func camera_transform(target: Vector3, pitch: float, eye: float) -> Transform3D:
 	var basis := camera_basis(pitch)
-	return Transform3D(basis, target + basis.z * CAMERA_DISTANCE)
+	return Transform3D(basis, target + basis.z * eye)
 
 
 ## World ray through screen point `cursor`: {"origin": Vector3, "direction": Vector3}. `scale` =
-## screen pixels per hex unit (zoom * unit), `target` the ground point at the screen centre.
+## screen pixels per hex unit at the centre (zoom * unit), `target` the ground point there.
 static func screen_ray(
 	cursor: Vector2, viewport: Vector2, target: Vector3, scale: float, pitch: float
 ) -> Dictionary:
 	var basis := camera_basis(pitch)
+	var eye := eye_distance(viewport, scale)
 	var offset := (cursor - viewport * 0.5) / scale
-	var origin := target + basis.z * CAMERA_DISTANCE + basis.x * offset.x - basis.y * offset.y
-	return {"origin": origin, "direction": -basis.z}
+	var direction := basis.x * offset.x - basis.y * offset.y - basis.z * eye
+	return {"origin": target + basis.z * eye, "direction": direction.normalized()}
 
 
 ## Where the ray through `cursor` meets the ground plane y = 0 (hex units, x / z).
@@ -181,13 +210,20 @@ static func plane_point(
 	return Vector2(hit.x, hit.z)
 
 
-## Screen position of a world point (inverse of screen_ray).
+## Screen position of a world point (inverse of screen_ray). For many points of one view make a
+## StaffMapProjector.
 static func project(
 	point: Vector3, viewport: Vector2, target: Vector3, scale: float, pitch: float
 ) -> Vector2:
-	var basis := camera_basis(pitch)
-	var d := point - target
-	return viewport * 0.5 + Vector2(d.dot(basis.x), -d.dot(basis.y)) * scale
+	return StaffMapProjector.new(viewport, target, scale, pitch).project(point)
+
+
+## How large things at `point` are drawn compared with the screen centre (1 = the same, less =
+## farther away).
+static func nearness(
+	point: Vector3, viewport: Vector2, target: Vector3, scale: float, pitch: float
+) -> float:
+	return StaffMapProjector.new(viewport, target, scale, pitch).nearness(point)
 
 
 ## Zoom level 0 / 1 / 2 for `px_per_km` with `thresholds` (Z1, Z2 starts) and ±`hysteresis`

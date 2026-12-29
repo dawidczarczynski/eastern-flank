@@ -204,6 +204,17 @@ static func smooth(line: PackedVector2Array, iterations: int) -> PackedVector2Ar
 	return current
 
 
+## Takes the zigzag out of a surveyed line: each point moves towards the middle of its neighbours,
+## `passes` times; the end points stay where they are, so joined lines stay joined.
+static func relax(line: PackedVector2Array, passes: int) -> PackedVector2Array:
+	var current := line.duplicate()
+	for _i in passes:
+		var from := current.duplicate()
+		for i in range(1, current.size() - 1):
+			current[i] = from[i] * 0.5 + (from[i - 1] + from[i + 1]) * 0.25
+	return current
+
+
 ## Hillshade of the lattice: {"vertices": triangle list, "values": shade per vertex in -1..1}.
 static func hillshade(grid: HexGrid) -> Dictionary:
 	var vertices := PackedVector2Array()

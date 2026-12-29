@@ -216,6 +216,7 @@ var _ease: Tween  # camera ease that brings a selected counter into the clear zo
 var _panel_fade: Tween
 var _pitch := StaffMapCameraMath.PITCH_DEFAULT
 var _pitch_target := StaffMapCameraMath.PITCH_DEFAULT
+var _projector: StaffMapProjector
 var _tilt := StaffMapCameraMath.PITCH_DEFAULT  # the last tilt, for V
 var _last_mouse := Vector2(-1, -1)
 var _hud_v4: StaffMapHudV4  # null in the old look
@@ -281,6 +282,7 @@ func build_now() -> bool:
 	_places = StaffMapPlaceLayer.new()  # first child of the counter layer: under everything
 	_places.hud_v4 = hud_v4
 	_counter_layer.add_child(_places)
+	_places.land = _view.land_rect()
 	_places.build(imported, _view.relief())
 	_bounds = _view.world_bounds()
 	_build_operation(definition)
@@ -435,7 +437,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dragging = false  # the release went to a button
 			return
 		_drag_travel += motion.relative.length()
-		_move_camera(_position + StaffMapCameraMath.drag_delta(motion.relative, _zoom, _pitch))
+		_move_camera(_position + _grab(motion.position - motion.relative, motion.position))
 
 
 ## Tab is read here, before the GUI could take it for focus navigation.
@@ -1914,7 +1916,7 @@ func _ground_to_screen(ground: Vector2) -> Vector2:
 
 
 func _project(point: Vector3) -> Vector2:
-	return StaffMapCameraMath.project(point, _viewport_size(), _target(), _scale(), _pitch)
+	return _projection().project(point)
 
 
 func _viewport_size() -> Vector2:
@@ -1930,6 +1932,22 @@ func _target() -> Vector3:
 ## Screen pixels per hex unit.
 func _scale() -> float:
 	return _zoom * StaffMapView.UNIT
+
+
+## The camera's view for projecting points, renewed only when the camera or the window changed.
+func _projection() -> StaffMapProjector:
+	var size := _viewport_size()
+	var target := _target()
+	if _projector == null or not _projector.fits(size, target, _scale(), _pitch):
+		_projector = StaffMapProjector.new(size, target, _scale(), _pitch)
+	return _projector
+
+
+## Camera displacement that brings the ground under screen point `from` to `to`.
+func _grab(from: Vector2, to: Vector2) -> Vector2:
+	return StaffMapCameraMath.grab_delta(
+		from, to, _viewport_size(), _zoom, StaffMapView.UNIT, _pitch
+	)
 
 
 func _ground_viewport() -> Vector2:
@@ -1979,9 +1997,8 @@ func _build_environment() -> void:
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "Camera"
-	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.near = 1.0
-	_camera.far = StaffMapCameraMath.CAMERA_DISTANCE * 2.0
+	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	_camera.fov = StaffMapCameraMath.FOV
 	add_child(_camera)
 	if is_inside_tree():
 		_camera.make_current()
@@ -2953,7 +2970,7 @@ func _ease_into_clear_zone(counter: Vector2) -> void:
 	if shift == Vector2.ZERO:
 		return
 	var from := _position
-	var to := _position + StaffMapCameraMath.drag_delta(shift, _zoom, _pitch)
+	var to := _position + _grab(counter, counter + shift)
 	if _ease != null:
 		_ease.kill()
 	if not is_inside_tree():
@@ -3265,9 +3282,8 @@ func contact_debug() -> StaffMapContactDebug:
 
 
 func _update_limits() -> void:
-	var ground := _ground_viewport()  # the map never gets narrower than beside the open dock
-	ground.x = StaffMapRightDock.min_map_width(ground.x)
-	_min_zoom = StaffMapCameraMath.min_zoom(_bounds, ground)
+	# Fully zoomed out the land still fills the width of the window (ADR 0058: no board in a void).
+	_min_zoom = StaffMapCameraMath.min_zoom(_bounds, _ground_viewport())
 	_max_zoom = StaffMapCameraMath.max_zoom(_viewport_size(), StaffMapView.UNIT, _min_zoom)
 
 
@@ -3297,7 +3313,7 @@ func _move_camera(position: Vector2) -> void:
 		_zoom,
 		_bounds,
 		_ground_viewport(),
-		StaffMapCameraMath.ground_insets(_insets, _pitch),
+		StaffMapCameraMath.ground_insets(_insets, _viewport_size(), _pitch),
 		_dock_inset
 	)
 	_apply_camera()
@@ -3305,8 +3321,10 @@ func _move_camera(position: Vector2) -> void:
 
 ## Pushes the 2D state to the Camera3D and the view (zoom level, hatch scale).
 func _apply_camera() -> void:
-	_camera.transform = StaffMapCameraMath.camera_transform(_target(), _pitch)
-	_camera.size = _viewport_size().y / _scale()
+	var eye := StaffMapCameraMath.eye_distance(_viewport_size(), _scale())
+	_camera.transform = StaffMapCameraMath.camera_transform(_target(), _pitch, eye)
+	_camera.near = eye * StaffMapCameraMath.NEAR_SHARE
+	_camera.far = eye * StaffMapCameraMath.FAR_SHARE
 	_view.set_view_scale(_scale(), _pitch)
 	_layout_counters()
 	var px_per_km := _scale() / _km_per_unit
@@ -3331,7 +3349,7 @@ func _apply_camera() -> void:
 func _layout_places() -> void:
 	if _places != null and _view != null:
 		_places.layout(
-			_project,
+			_projection(),
 			_viewport_size(),
 			_places_level(),
 			[_target(), _scale(), _pitch],
@@ -3440,13 +3458,8 @@ func _strike_mode_open() -> bool:
 
 func _zoom_at(notches: float, cursor: Vector2) -> void:
 	var new_zoom := StaffMapCameraMath.zoom_by(_zoom, notches, _min_zoom, _max_zoom)
-	var size := _viewport_size()
 	var moved := StaffMapCameraMath.zoom_about(
-		_position,
-		_zoom,
-		new_zoom,
-		StaffMapCameraMath.ground_cursor(cursor, size, _pitch),
-		_ground_viewport()
+		_position, _zoom, new_zoom, cursor, _viewport_size(), StaffMapView.UNIT, _pitch
 	)
 	_zoom = new_zoom
 	_move_camera(moved)

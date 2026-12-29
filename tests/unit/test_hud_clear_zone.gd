@@ -39,9 +39,12 @@ func test_a_map_narrower_than_the_screen_stays_centred_whatever_docks() -> void:
 	assert_eq(b.x, MAP.get_center().x)
 
 
-func test_ground_insets_stretch_top_and_bottom_with_the_pitch() -> void:
-	var g := StaffMapCameraMath.ground_insets(INSETS, 60.0)  # cos 60 = 0.5
-	assert_true(absf(g.x - 200.0) < 0.001 and absf(g.y - 100.0) < 0.001)
+func test_ground_insets_are_the_screen_ones_when_flat_and_stretch_with_the_pitch() -> void:
+	var flat := StaffMapCameraMath.ground_insets(INSETS, VIEW, 0.0)
+	assert_true(flat.is_equal_approx(INSETS), str(flat))
+	var g := StaffMapCameraMath.ground_insets(INSETS, VIEW, 50.0)
+	# The ground at the lower edge is nearer than the flat share says, so its inset is larger.
+	assert_true(g.y > INSETS.y / cos(deg_to_rad(50.0)), str(g))
 	assert_eq(Vector2(g.z, g.w), Vector2(40, 20))
 
 

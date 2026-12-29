@@ -37,8 +37,8 @@ func test_overlap_equal_rank_keeps_the_earlier_entry() -> void:
 	assert_eq(shown, PackedInt32Array([0]))
 
 
-func test_non_overlapping_labels_all_stay() -> void:
-	var shown := _show([1, 1], [Vector2(500, 300), Vector2(500, 330)], 2)
+func test_labels_with_room_between_them_all_stay() -> void:
+	var shown := _show([1, 1], [Vector2(500, 300), Vector2(500, 360)], 2)
 	assert_eq(shown, PackedInt32Array([0, 1]))
 
 
@@ -66,23 +66,49 @@ func test_layer_recomputes_only_when_the_camera_changes() -> void:
 	var relief := StaffMapRelief.new(Fixtures.plains_grid(3), 2886.75, 3.0)
 	var layer := StaffMapPlaceLayer.new()
 	layer.build(map, relief)
-	var project := func(p: Vector3) -> Vector2: return Vector2(p.x * 50.0, p.z * 50.0)
-	layer.layout(project, Vector2(1000, 600), 1, [1])
+	var view := StaffMapProjector.new(Vector2(1000, 600), Vector3(3, 0, 3), 50.0, 0.0)
+	layer.layout(view, Vector2(1000, 600), 1, [1])
 	assert_eq(layer.rebuild_count, 1)
 	assert_eq(layer.shown().size(), 2)
-	layer.layout(project, Vector2(1000, 600), 1, [1])
+	layer.layout(view, Vector2(1000, 600), 1, [1])
 	assert_eq(layer.rebuild_count, 1)
-	layer.layout(project, Vector2(1000, 600), 0, [1])
+	layer.layout(view, Vector2(1000, 600), 0, [1])
 	assert_eq(layer.rebuild_count, 2)
 	assert_eq(layer.shown().size(), 2)
-	layer.layout(project, Vector2(1000, 600), 0, [2])
+	layer.layout(view, Vector2(1000, 600), 0, [2])
 	assert_eq(layer.rebuild_count, 3)
 	layer.set_enabled(false)
-	layer.layout(project, Vector2(1000, 600), 0, [2])
+	layer.layout(view, Vector2(1000, 600), 0, [2])
 	assert_eq(layer.rebuild_count, 3)
 	layer.set_enabled(true)
-	layer.layout(project, Vector2(1000, 600), 0, [2])
+	layer.layout(view, Vector2(1000, 600), 0, [2])
 	assert_eq(layer.rebuild_count, 4)
+	layer.free()
+
+
+func test_a_name_too_near_a_more_important_one_is_dropped_not_moved() -> void:
+	var sizes := PackedVector2Array([Vector2(60, 14), Vector2(60, 14)])
+	var points := PackedVector2Array([Vector2(300, 100), Vector2(300, 125)])
+	var shifts := {}
+	var shown := StaffMapPlaceFilter.visible_places(
+		PackedInt32Array([1, 1]), points, sizes, 1, Rect2(0, 0, 600, 400), [], shifts
+	)
+	assert_eq(shown, PackedInt32Array([0]))
+	assert_eq(shifts, {0: Vector2.ZERO})
+
+
+func test_small_places_far_away_have_no_name() -> void:
+	var map := ImportedMap.new()
+	map.width = 4
+	map.height = 4
+	map.place_names = PackedStringArray(["City", "Far village", "Near village"])
+	map.place_positions = PackedVector2Array([Vector2(1, -9), Vector2(6, -9), Vector2(3, 5)])
+	map.place_ranks = PackedInt32Array([0, 2, 2])
+	var layer := StaffMapPlaceLayer.new()
+	layer.build(map, StaffMapRelief.new(Fixtures.plains_grid(3), 2886.75, 3.0))
+	var view := StaffMapProjector.new(Vector2(1000, 600), Vector3(3, 0, 3), 30.0, 52.0)
+	layer.layout(view, Vector2(1000, 600), 2, [1])
+	assert_eq(layer.shown(), PackedInt32Array([0, 2]))
 	layer.free()
 
 

@@ -178,13 +178,14 @@ func test_the_dock_sits_under_the_turn_bar_flush_right() -> void:
 
 func test_opening_keeps_the_centre_of_the_visible_map() -> void:
 	var width := _viewport().x
+	var middle := _viewport().y * 0.5  # the perspective moves other rows by another amount
 	_map.debug_focus(Vector2(60, 60), _map.zoom_limits().y * 0.5)
-	var before := _map.ground_at_screen(Vector2(width * 0.5, 300))
+	var before := _map.ground_at_screen(Vector2(width * 0.5, middle))
 	_press(KEY_J)
-	var after := _map.ground_at_screen(Vector2((width - 420.0) * 0.5, 300))
-	assert_true(before.distance_to(after) < 0.01, "same ground in the middle of the free area")
+	var after := _map.ground_at_screen(Vector2((width - 420.0) * 0.5, middle))
+	assert_true(before.distance_to(after) < 0.2, "same ground in the middle of the free area")
 	_press(KEY_J)
-	var back := _map.ground_at_screen(Vector2(width * 0.5, 300))
+	var back := _map.ground_at_screen(Vector2(width * 0.5, middle))
 	assert_true(before.distance_to(back) < 0.01, "and again after closing")
 
 

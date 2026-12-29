@@ -76,7 +76,7 @@ func frame_rect() -> Rect2:
 
 
 func _shows_title() -> bool:
-	return title_side != 0 or hovered or selected
+	return hovered or selected or (is_own() and title_side != 0)
 
 
 func _draw() -> void:

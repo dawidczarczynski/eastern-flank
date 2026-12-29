@@ -461,6 +461,7 @@ func test_key_i_picks_info_in_an_open_ring() -> void:
 func test_right_click_on_an_own_counter_opens_the_info_ring() -> void:
 	var formation := _own()
 	var ring := _map.order_ring()
+	_map._raise_marker(&"")  # an installation beside it may lie on top since an earlier click
 	assert_true(_map.right_click_at(_map.counter_screen_position(formation.id)))
 	assert_true(ring.is_open())
 	assert_true(ring.is_on_counter())

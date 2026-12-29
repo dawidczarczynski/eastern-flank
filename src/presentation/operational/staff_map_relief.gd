@@ -5,6 +5,8 @@ extends RefCounted
 ## lattice of hex centres (the triangles StaffMapLayers uses), so the surface is continuous across
 ## hexes. Picking casts the camera ray against this surface.
 
+## Ground distance between two samples of a ray (hex units); the relief is linear between hexes.
+const RAY_STEP := 0.25
 const SQRT3 := 1.7320508
 ## A ray this close above the surface counts as touching it (grazes a peak), hex units.
 const HIT_EPSILON := 0.001
@@ -89,7 +91,7 @@ func raycast(origin: Vector3, direction: Vector3) -> Vector2:
 	var t_top := (origin.y - max_height) / -direction.y
 	var t_bottom := (origin.y - min_height) / -direction.y
 	var horizontal := Vector2(direction.x, direction.z).length()
-	var steps := clampi(ceili((t_bottom - t_top) * horizontal / 0.1), 1, 400)
+	var steps := clampi(ceili((t_bottom - t_top) * horizontal / RAY_STEP), 1, 400)
 	var dt := (t_bottom - t_top) / steps
 	var previous := t_top
 	for i in range(0, steps + 1):  # i = 0: a ray touching the highest point

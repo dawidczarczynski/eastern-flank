@@ -38,7 +38,7 @@ func test_layered_map_draws_one_textured_surface_without_hex_fills() -> void:
 	assert_eq(ground.mesh.get_surface_count(), 1, "one surface")
 	var material := ground.material_override as ShaderMaterial
 	assert_eq(material.shader, StaffMapTerrain.SHADER)
-	for uniform in [&"water_tex", &"cover_tex", &"relief_tex"]:
+	for uniform in [&"water_tex", &"mask_tex", &"noise_tex", &"relief_tex"]:
 		assert_true(material.get_shader_parameter(uniform) is ImageTexture, String(uniform))
 	assert_true(_ground_arrays(view)[Mesh.ARRAY_COLOR] == null, "no per-hex vertex colours")
 	for node_name in HEX_TERRAIN_NODES:
@@ -88,7 +88,7 @@ func test_layer_textures_are_built_once() -> void:
 func test_coast_transition_is_off_the_hex_edges() -> void:
 	var map := ImportedMap.find(&"suwalki_theatre")
 	var grid := map.to_grid()
-	var terrain := StaffMapTerrain.from_map(map, _palette)
+	var terrain := StaffMapTerrain.from_map(map)
 	var pixel := map.layer_pixel_world_size()
 	var crossings := 0
 	var off_edge := 0
@@ -163,6 +163,30 @@ func test_map_without_layers_falls_back_to_the_hex_look() -> void:
 	assert_eq(material.shader, StaffMapView.GROUND_SHADER)
 	assert_true(StaffMapView._fallback_warned, "warned once")
 	view.free()
+
+
+func test_mask_holds_one_class_per_channel_and_the_water() -> void:
+	var cover := Image.create_empty(4, 300, false, Image.FORMAT_L8)  # more than one worker band
+	var water := Image.create_empty(4, 300, false, Image.FORMAT_L8)
+	for y in 300:
+		for x in 4:
+			var value: int = (
+				{
+					Vector2i(0, 299): ImportedMap.COVER_FOREST,
+					Vector2i(1, 0): ImportedMap.COVER_URBAN,
+					Vector2i(2, 150): ImportedMap.COVER_MARSH,
+				}
+				. get(Vector2i(x, y), 0)
+			)
+			cover.set_pixel(x, y, Color8(value, value, value))
+	water.set_pixel(3, 299, Color.WHITE)
+	var mask := StaffMapTerrain.build_mask(cover, water)
+	assert_true(mask.has_mipmaps())
+	assert_eq(mask.get_pixel(0, 299), Color(1, 0, 0, 0))
+	assert_eq(mask.get_pixel(1, 0), Color(0, 1, 0, 0))
+	assert_eq(mask.get_pixel(2, 150), Color(0, 0, 1, 0))
+	assert_eq(mask.get_pixel(3, 299), Color(0, 0, 0, 1))
+	assert_eq(mask.get_pixel(3, 10), Color(0, 0, 0, 0))
 
 
 static func _centre(c: Vector2i) -> Vector2:
