@@ -11,7 +11,6 @@ const LINKS := "lattice data: road, river and rail links"
 const SEEDS := "lattice data: per-tile seeded planning, the look stays identical"
 const PITCH := "lattice data: tile size and pitch constants, cut frames"
 const FALLBACK := "fallback without raster: the tile types decide"
-const T211 := "TASK-211: tile overlays, ranges, unit movement and marks on units"
 const T213 := "TASK-213: hex code left in the battle's input, editor and debug tools"
 
 ## File (relative to ROOT, without .gd) -> why it still uses Hex / HexGrid / HexBridge.
@@ -28,7 +27,6 @@ const ALLOWED := {
 	"bridge_site_lookup": LINKS,
 	"bridge_sites": LINKS,
 	"buildings/building_field": TILE,
-	"damage_history": T211,
 	"deployment_model": TILE,
 	"feature_ribbon_planner": LINKS,
 	"feature_ribbons": LINKS,
@@ -42,13 +40,10 @@ const ALLOWED := {
 	"map_backdrop": TILE,
 	"map_scale": PITCH,
 	"map_view": TILE,
-	"move_animation": T211,
-	"orders_menu_model": T211,
-	"overlay_geometry": T211,
+	"move_animation": PITCH,
 	"rail_lines": LINKS,
 	"railway_planner": LINKS,
 	"railways": LINKS,
-	"range_overlay_model": T211,
 	"real_scale_vegetation": TILE,
 	"ribbon_near_cells": LINKS,
 	"ring_surface": TILE,
@@ -72,10 +67,8 @@ const ALLOWED := {
 	"theatre_margin": PITCH,
 	"tree_features": TILE,
 	"tree_lines": LINKS,
-	"ui/battle_minimap": T211,
+	"ui/battle_minimap": LINKS,
 	"ui/scenario_preview": LINKS,
-	"ui/zoom_scale": PITCH,
-	"unit_popup_model": T211,
 	"vegetation_masks": TILE,
 	"vegetation_ranges": PITCH,
 	"water_bridges": LINKS,

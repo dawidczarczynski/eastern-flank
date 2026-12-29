@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name TacticalMap
 extends RefCounted
 ## The battle map queried at any metre point (TASK-205, ADR 0029): terrain, height, land cover,
@@ -152,6 +153,24 @@ func sight_bounds() -> SightBounds:
 	if _surface_m == null:
 		prime()
 	return _sight_bounds
+
+
+## A map for line-of-sight questions from ONE other thread (TASK-211): it shares the primed ground
+## and cover, which only answer, and has its own SightBounds, which learn while they answer.
+func sight_copy() -> TacticalMap:
+	prime()
+	var map := TacticalMap.new()
+	map._grid = _grid
+	map._cover = _cover
+	map._surface = _surface
+	map._surface_m = _surface_m
+	map._river_half_widths = _river_half_widths
+	map.metres_per_unit = metres_per_unit
+	map.bounds_m = bounds_m
+	map.size_m = size_m
+	if _sight_bounds != null:
+		map._sight_bounds = _sight_bounds.copy()
+	return map
 
 
 ## Ground height at `p` in metres (TASK-207, line of sight): the metre height of each hex

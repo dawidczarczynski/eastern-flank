@@ -425,6 +425,8 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 		"pair":  # <unit>-<own unit put beside it and clicked>
 			var ids := argument.split("-")
 			_battle.call("debug_click_pair", ids[0].to_int(), ids[-1].to_int())
+		"stop":  # the mark of an interrupted move of a unit (TASK-211)
+			_battle.call("debug_stop_mark", argument.to_int())
 		"orders", "order_target":
 			return _apply_orders_state(state, argument)
 		"result":
@@ -610,8 +612,9 @@ func _apply_target_state(state: String, argument: String) -> bool:
 ## the camera centres on the unit, then orders opens the radial
 ## orders menu on that own unit (the slot hovered, none without one); order_target enters the
 ## targeting mode of the slot's order (default 2, Blind fire) – its legal targets highlighted and
-## the targeting bar shown. A Blind fire shot first moves the nearest enemy next to the unit (a
-## debug-only state change, debug_place_next_to), so there is a target.
+## the targeting bar shown; a third number hovers the point that many metres south of the unit,
+## for the aim circle (order_target:2-3-400). A Blind fire shot first moves the nearest enemy next
+## to the unit (a debug-only state change, debug_place_next_to), so there is a target.
 func _apply_orders_state(state: String, argument: String) -> bool:
 	var parts := argument.split("-")
 	if argument == "" or not parts[0].is_valid_int():
@@ -630,6 +633,8 @@ func _apply_orders_state(state: String, argument: String) -> bool:
 		if slot == 2:
 			_battle.call("debug_enemy_in_blind_range", unit_id)
 		orders.call("debug_target", unit_id, slot - 1)
+		if parts.size() > 2:
+			_battle.call("debug_hover_south", unit_id, parts[2].to_float())
 	else:
 		_battle.call("debug_select_and_hover", unit_id)
 		orders.call("debug_open", unit_id, slot - 1)
@@ -910,7 +915,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## move:<unit>-track (the planned move with the biggest detour) / move:<unit>-<refusal> (the nearest
 ## point refused as water, too_close, out_of_reach, ...; TASK-210), pair:<unit>-<other> (own unit
 ## <other> put beside <unit> and its model clicked), deploy:<area|clear|too_close|blocked_ground|
-## outside_area|start> (the deployment phase, on in a run that lists such a shot),
+## outside_area|start> (the deployment phase, on in a run that lists such a shot), stop:<unit> (the
+## mark of an interrupted move, TASK-211),
 ## order_target:<unit>[-<slot>] (TASK-082 radial orders menu, see _apply_orders_state) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that

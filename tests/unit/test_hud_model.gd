@@ -214,22 +214,22 @@ func _tag_texts(
 func test_tag_abrams_on_a_squad_and_homar_on_an_uragan_at_six_hexes() -> void:
 	assert_eq(
 		_tag_texts(ABRAMS, SQUAD),
-		["ATTACK ~4.0 (2–6)", "DESTROY <1 %", "DIST 1 hex (250 m)", "COUNTER ~0.6"]
+		["ATTACK ~4.0 (2–6)", "DESTROY <1 %", "DIST 250 m", "COUNTER ~0.6"]
 	)
 	assert_eq(
 		_tag_texts(HOMAR, URAGAN, 6),
-		["ATTACK ~5.0 (4–6)", "DESTROY 33 %", "DIST 6 hex (1.5 km)", "COUNTER ~0.8"]
+		["ATTACK ~5.0 (4–6)", "DESTROY 33 %", "DIST 1.5 km", "COUNTER ~0.8"]
 	)
 	assert_eq(
 		_tag_texts(ABRAMS, URAGAN, 1),
-		["ATTACK ~5.4 (4–6)", "DESTROY 63 %", "DIST 1 hex (250 m)", "NO COUNTER"]
+		["ATTACK ~5.4 (4–6)", "DESTROY 63 %", "DIST 250 m", "NO COUNTER"]
 	)
 
 
 func test_tag_shows_the_falloff_beyond_the_effective_range() -> void:
 	var t72 := load("res://data/units/t72b3.tres") as UnitDefinition
 	var at6 := _tag_texts(t72, SQUAD, 6)
-	assert_true(at6.has("DIST 6 hex (1.5 km)"))
+	assert_true(at6.has("DIST 1.5 km"))
 	for text in at6:
 		assert_false(text.begins_with("RANGE"), text)
 	assert_true(_tag_texts(t72, SQUAD, 10).has("RANGE -25 %"))

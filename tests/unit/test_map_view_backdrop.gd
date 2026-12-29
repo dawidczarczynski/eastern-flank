@@ -193,28 +193,6 @@ func test_visible_ground_height_never_below_water_inside_and_outside() -> void:
 		assert_true(_view.visible_ground_height(x, 0.0) >= TerrainSurface.WATER_SURFACE)
 
 
-func test_overlays_stay_on_the_playable_rectangle() -> void:
-	var rect := Rect2(_view._mesh_origin, Vector2(_view._mesh_cells) * _view._mesh_step)
-	var coords: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 1)]
-	_view.show_reach(coords, Color.WHITE, Vector2i.ZERO)
-	_view.show_attack_targets(coords)
-	_view.show_attack_range(coords)
-	for overlay in [
-		_view._reach_line,
-		_view._dim,
-		_view._attack_fill,
-		_view._attack_ring,
-		_view._range_fill,
-		_view._range_line
-	]:
-		var instance: MeshInstance3D = overlay
-		if instance.mesh == null:
-			continue
-		var arrays := (instance.mesh as ArrayMesh).surface_get_arrays(0)
-		for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
-			assert_true(rect.has_point(Vector2(v.x, v.z)), "overlay vertex %s" % v)
-
-
 func test_visible_ground_height_follows_the_backdrop_off_the_map() -> void:
 	var outer := _backdrop_aabb()
 	var h := _view.visible_ground_height(outer.end.x - 2.0, 0.0)

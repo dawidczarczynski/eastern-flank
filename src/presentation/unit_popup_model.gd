@@ -5,7 +5,7 @@ extends RefCounted
 
 const DONE_COLOR := Color("#a19f95")
 const MOVES_SCALE := 6.0
-const RANGE_SCALE := 6.0
+const RANGE_SCALE_M := 1500.0
 const STAT_SCALE := 10.0
 const _OFFSET_X := 24.0
 const _FLIP_OFFSET_X := 344.0
@@ -39,13 +39,13 @@ static func build(
 		_stat("Defense", _defense_text(definition.defense, terrain_defense), defense / STAT_SCALE),
 		_stat(
 			"Moves",
-			"%d/%d" % [HexBridge.shown_moves(unit), definition.move_points],
+			"%d/%d" % [UnitStatus.shown_moves(unit), definition.move_points],
 			unit.move_points_left() / MOVES_SCALE
 		),
 		_stat(
 			"Range",
 			RangeText.short_text(definition),
-			minf(1.0, definition.max_hexes() / RANGE_SCALE)
+			minf(1.0, definition.max_range_m / RANGE_SCALE_M)
 		),
 	]
 	var status := _status(state, unit, viewer_player)
@@ -70,7 +70,7 @@ static func build(
 	}
 
 
-## The range line of the unit's card: "2.0 km (8 hex), max 3.0 km" (RangeText.line).
+## The range line of the unit's card: "2.0 km, max 3.0 km" (RangeText.line).
 static func range_text(definition: UnitDefinition) -> String:
 	return RangeText.line(definition)
 

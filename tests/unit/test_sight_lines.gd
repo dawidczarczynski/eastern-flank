@@ -75,6 +75,23 @@ func test_rays_on_an_imported_map_match_the_plain_rule() -> void:
 	_compare(map, _pairs(map, 150, 4000.0))
 
 
+## TASK-211: the view asks a copy from a worker thread, so rays there must not touch the rules' map.
+func test_a_sight_copy_answers_the_same_and_learns_alone() -> void:
+	var map := _suwalki().map
+	var copy := map.sight_copy()
+	var before := map.sight_bounds().cell_top.duplicate()
+	var middle := map.bounds_m.get_center()
+	var lines := SightLines.new(copy)
+	var answers: Array[bool] = []
+	for i in 40:
+		answers.append(lines.trace(middle, middle + Vector2.from_angle(i * 0.157) * 900.0))
+	assert_eq(map.sight_bounds().cell_top, before, "the original learned nothing")
+	assert_true(copy.sight_bounds().cell_top != before, "the copy did")
+	var plain := SightLines.new(map)
+	for i in 40:
+		assert_eq(plain.trace(middle, middle + Vector2.from_angle(i * 0.157) * 900.0), answers[i])
+
+
 func test_rays_on_a_hand_made_map_match_the_plain_rule() -> void:
 	var map := TacticalMap.from_grid(Fixtures.mixed_map())
 	assert_true(map.sight_bounds() == null)

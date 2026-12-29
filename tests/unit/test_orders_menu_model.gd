@@ -125,10 +125,10 @@ func test_details_carry_costs_and_numbers_from_the_data() -> void:
 	var bonus := OrderRules.definition(OrderRules.DIG_IN).defence_bonus
 	assert_eq(dig["effects"][0]["args"], ["+%d" % bonus])
 	var blind: Dictionary = details[1]
-	var r := OrderRules.definition(OrderRules.BLIND_FIRE).range_for(&"tank")
-	assert_eq(blind["effects"][0]["args"], [r.x, r.y])
+	var r := OrderRules.definition(OrderRules.BLIND_FIRE).range_m_for(&"tank")
+	assert_eq(blind["effects"][0]["args"], [RangeText.metres(r.x), RangeText.metres(r.y)])
 	var mlrs_blind: Dictionary = OrdersMenuModel.build(state, 0, mlrs.id)["details"][1]
-	assert_eq(mlrs_blind["effects"][0]["args"], [3, 6])
+	assert_eq(mlrs_blind["effects"][0]["args"], ["750 m", "1.5 km"])
 	assert_eq(OrdersMenuModel.build(state, 0, mlrs.id)["details"][2]["footer_label"], "UNAVAILABLE")
 
 
@@ -154,26 +154,35 @@ func test_summary_names_the_unit() -> void:
 	assert_eq(summary["description"], "ORDER_RING_CHOOSE")
 
 
-func test_targets_are_exactly_the_hexes_whose_command_validates() -> void:
-	var moved := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(0, -2)))  # a second enemy 2 hexes away
-	var blind := OrdersMenuModel.targets(state, tank.id, OrderRules.BLIND_FIRE)
-	assert_eq(blind.size(), 2)
-	assert_true(blind.has(Fixtures.hex(enemy.position)))
-	assert_true(blind.has(Fixtures.hex(moved.position)))
-	var smoke := OrdersMenuModel.targets(state, tank.id, OrderRules.SMOKE)
-	assert_eq(smoke.size(), 18)  # the 6 + 12 hexes at distance 1-2
-	for coord in state.map.grid().coords():
-		var valid := SmokeCommand.new(tank.id, Fixtures.at(coord)).validate(state) == ""
-		assert_eq(smoke.has(coord), valid, "smoke %s" % coord)
-	var move := OrdersMenuModel.targets(state, tank.id, OrdersMenuModel.MOVE)
-	for coord in move:
-		assert_eq(MoveUnitCommand.new(tank.id, Fixtures.at(coord)).validate(state), "")
-	assert_false(move.has(Fixtures.hex(tank.position)))
+func test_blind_fire_targeting_names_the_enemies_and_the_band() -> void:
+	var second := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(0, -2)))
+	state.add_unit(1, SQUAD, Fixtures.at(Vector2i(0, 5)))  # out of range
+	var plan := OrdersMenuModel.targeting(state, tank.id, OrderRules.BLIND_FIRE)
+	assert_eq(plan["enemies"], [enemy.id, second.id] as Array[int])
+	assert_eq(plan["band"], {"at": tank.position, "min_m": 250, "max_m": 500})
 
 
-func test_targets_do_not_change_the_state() -> void:
+func test_smoke_targeting_is_the_band_the_command_accepts() -> void:
+	var plan := OrdersMenuModel.targeting(state, tank.id, OrderRules.SMOKE)
+	assert_eq(plan["aim_radius_m"], float(OrderRules.definition(OrderRules.SMOKE).radius_m))
+	var band: Dictionary = plan["band"]
+	for distance: float in [100.0, 249.0, 251.0, 400.0, 499.0, 501.0]:
+		var p := tank.position + Vector2.from_angle(0.7) * distance
+		var valid := SmokeCommand.new(tank.id, p).validate(state) == ""
+		assert_eq(distance >= band["min_m"] and distance <= band["max_m"], valid, str(distance))
+
+
+func test_scoot_targeting_is_the_area_the_order_can_reach() -> void:
+	var plan := OrdersMenuModel.targeting(state, mlrs.id, OrderRules.SCOOT)
+	var area: NavArea = plan["area"]
+	assert_true(area.contains(mlrs.position + Vector2(200, 0)))
+	assert_false(area.contains(mlrs.position + Vector2(2000, 0)))
+	assert_eq(plan["band"], {})
+
+
+func test_targeting_does_not_change_the_state() -> void:
 	var before := state.snapshot()
-	OrdersMenuModel.targets(state, tank.id, OrderRules.SMOKE)
+	OrdersMenuModel.targeting(state, tank.id, OrderRules.SMOKE)
 	OrdersMenuModel.build(state, 0, tank.id)
 	assert_eq(state.snapshot(), before)
 
@@ -217,8 +226,8 @@ func test_every_text_key_is_translated() -> void:
 
 func test_descriptions_take_their_numbers_from_the_data() -> void:
 	var smoke: Dictionary = OrdersMenuModel.build(state, 0, tank.id)["details"][2]
-	var reach := OrderRules.definition(OrderRules.SMOKE).range_for(&"tank").y
-	assert_eq(smoke["description_args"], [reach])
+	var reach := OrderRules.definition(OrderRules.SMOKE).range_m_for(&"tank").y
+	assert_eq(smoke["description_args"], [RangeText.metres(reach)])
 	var scoot: Dictionary = OrdersMenuModel.build(state, 0, mlrs.id)["details"][2]
 	assert_eq(scoot["description_args"], [OrderRules.definition(OrderRules.SCOOT).move_budget])
 	assert_true(scoot["footer_mixed_case"])

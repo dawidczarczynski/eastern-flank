@@ -265,9 +265,9 @@ func test_hud_mission_line_click_emits() -> void:
 func test_zoom_strip_follows_the_camera_and_dims_when_idle() -> void:
 	var minimap := _hud.minimap()
 	assert_eq(minimap.mouse_filter, Control.MOUSE_FILTER_STOP)
-	_hud.set_zoom(3460.0, 1800.0, 26.0, 6640.0, 250.0)
+	_hud.set_zoom(3460.0, 1800.0, 26.0, 6640.0)
 	assert_true(absf(minimap.strip().shown_metres() - 3460.0) < 1.0, "first value is shown at once")
-	_hud.set_zoom(2768.0, 1500.0, 26.0, 6640.0, 250.0)
+	_hud.set_zoom(2768.0, 1500.0, 26.0, 6640.0)
 	minimap.strip()._process(0.016)
 	assert_eq(minimap.strip().content_alpha(), 1.0, "full opacity while zooming")
 	assert_true(

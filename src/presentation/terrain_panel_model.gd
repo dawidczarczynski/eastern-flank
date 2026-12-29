@@ -15,7 +15,7 @@ const RAIL_POINT_KINDS := {
 const RAIL_SEPARATOR := " · "
 
 
-## Keys: name, hex, move, defense, elevation, tags (PackedStringArray), path
+## Keys: name, move, defense, elevation, tags (PackedStringArray), path
 ## ("2 / 3 MP" or ""), city ("" unless the tile is a named city),
 ## plus the raw path_cost and moves_left (movement points, one decimal shown) for the view, and the
 ## railway (TASK-299): rail (`RailStyle.describe` of the tile's style when it has rail links, else
@@ -30,7 +30,6 @@ static func build(
 	city_name := "",
 	metres_per_unit := 0.0
 ) -> Dictionary:
-	var offset := MapTiles.axial_to_offset(coord)
 	var terrain := grid.get_terrain(coord)
 	var impassable := grid.move_cost(coord) == Terrain.IMPASSABLE
 	var tags := PackedStringArray()
@@ -50,7 +49,6 @@ static func build(
 		path = "%s / %s MP" % shown
 	return {
 		"name": Terrain.definition(terrain).display_name,
-		"hex": "%02d·%02d" % [offset.x + 1, offset.y + 1],
 		"move": DASH if impassable else str(grid.move_cost(coord)),
 		"defense": DASH if impassable else "+%d" % grid.defense_bonus(coord),
 		"elevation": "%d m" % elevation_metres(grid, coord),

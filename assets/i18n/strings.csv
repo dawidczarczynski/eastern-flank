@@ -27,6 +27,7 @@ ROTATE / DESELECT,ROTATE / DESELECT,OBRÓT / ODZNACZ
 CAMERA,CAMERA,KAMERA
 ZOOM,ZOOM,ZOOM
 ZOOM_ALT,ALT,WYS
+MAP_POINT,POS,POZ
 ZOOM_MIN,MIN,MIN
 ZOOM_MAX,MAX,MAX
 LMB DRAG,LMB DRAG,LPM + RUCH
@@ -455,7 +456,7 @@ REPORT_INTERRUPTED_RETREATED,Order dropped: lost the battle and retreated,Rozkaz
 Halted – cannot attack into %s,Halted – cannot attack into %s,Zatrzymany – nie wolno atakować: %s
 BORDER_CONFIRM,Enter: confirm   Esc: cancel,Enter: potwierdź   Esc: anuluj
 ORDER_REJECTED_CLOSED_COUNTRY,That country is closed to your forces.,Ten kraj jest zamknięty dla twoich wojsk.
-HOVER A HEX,Hover a hex,Najedź na hex
+HOVER THE MAP,Hover the map,Najedź na mapę
 DEF. MOD,Def. mod,Mod. obr.
 RESET,Reset,Reset
 TIP_GRID_MAP,Shows or hides a thin helper hex grid over the map.,Pokazuje lub ukrywa cienką pomocniczą siatkę hexów na mapie.
@@ -944,11 +945,11 @@ Dig in,Dig in,Okopanie
 Camouflage,Camouflage,Maskowanie
 Move the unit to a point in its reach.,Move the unit to a point in its reach.,Przesuń jednostkę do punktu w jej zasięgu ruchu.
 Fire at a point without seeing the target.,Fire at a point without seeing the target.,Ogień w punkt bez widoczności celu.
-Lay smoke on a point up to %d hexes away.,Lay smoke on a point up to %d hexes away.,Postaw zasłonę dymną w punkcie oddalonym do %d heksów.
+Lay smoke on a point up to %s away.,Lay smoke on a point up to %s away.,Postaw zasłonę dymną w punkcie oddalonym do %s.
 Wait hidden for the enemy to come close.,Wait hidden for the enemy to come close.,Czekaj w ukryciu na zbliżającego się wroga.
 Fire and relocate: move up to %d after a shot.,Fire and relocate: move up to %d after a shot.,Strzel i zmień stanowisko: ruch do %d po strzale.
 Restock ammunition.,Restock ammunition.,Uzupełnij amunicję.
-Entrench the unit on its hex.,Entrench the unit on its hex.,Okop jednostkę na jej heksie.
+Entrench the unit where it stands.,Entrench the unit where it stands.,Okop jednostkę w miejscu.
 Hide the unit from enemy sight.,Hide the unit from enemy sight.,Ukryj jednostkę przed wzrokiem wroga.
 Select a point in reach,Select a point in reach,Wybierz punkt w zasięgu ruchu
 Select an enemy in range,Select an enemy in range,Wybierz wroga w zasięgu
@@ -979,10 +980,10 @@ FREE AFTER FIRING,FREE AFTER FIRING,BEZ KOSZTU PO STRZALE
 MOVEMENT,MOVEMENT,RUCH
 %d of %d movement points left,%d of %d movement points left,Zostało %d z %d punktów ruchu
 Ends Dig in and Ambush,Ends Dig in and Ambush,Kończy okopanie i zasadzkę
-Range %d–%d hexes,Range %d–%d hexes,Zasięg %d–%d heksów
+Range %s–%s,Range %s–%s,Zasięg %s–%s
 No line of sight needed,No line of sight needed,Bez potrzeby widoczności celu
 Attack %s,Attack %s,Atak %s
-Blocks direct-fire sight through the hex,Blocks direct-fire sight through the hex,Zasłania widoczność ognia bezpośredniego przez heks
+Blocks direct-fire sight through the cloud,Blocks direct-fire sight through the cloud,Zasłania widoczność ognia bezpośredniego przez dym
 Indirect fire is unaffected,Indirect fire is unaffected,Nie wpływa na ogień pośredni
 Lasts until your next turn,Lasts until your next turn,Trwa do twojej następnej tury
 %s attack on counterattacks,%s attack on counterattacks,%s ataku przy kontrataku
@@ -1033,3 +1034,5 @@ OUTSIDE THE AREA,OUTSIDE THE AREA,POZA OBSZAREM
 %d m from the edge,%d m from the edge,%d m od granicy
 RESET PLACES,RESET PLACES,PRZYWRÓĆ MIEJSCA
 TIP_RESET_PLACES,Returns all your units to their automatic places.,Ustawia wszystkie jednostki na miejscach automatycznych.
+STOPPED: ENEMY IN SIGHT,STOPPED: ENEMY IN SIGHT,STOP: WRÓG W POLU WIDZENIA
+STOPPED: IN ENEMY RANGE,STOPPED: IN ENEMY RANGE,STOP: W ZASIĘGU WROGA

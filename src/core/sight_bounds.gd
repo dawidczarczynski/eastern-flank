@@ -87,6 +87,27 @@ static func build(
 	return b
 
 
+## The same bounds with their own learned cells: rays of another thread may use the copy while this
+## one goes on learning.
+func copy() -> SightBounds:
+	var b := SightBounds.new()
+	b._surface = _surface
+	b.metres_per_unit = metres_per_unit
+	b.origin = origin
+	b.cell_size = cell_size
+	b.columns = columns
+	b.rows = rows
+	b.obstacle_m = obstacle_m
+	b.cells = cells
+	b.block_columns = block_columns
+	b.high = high
+	b._low = _low
+	b._swing = _swing
+	b.cell_top = cell_top.duplicate()
+	b.cell_bottom = cell_bottom.duplicate()
+	return b
+
+
 ## Works out cell_top / cell_bottom of raster cell (i, j) of `block`; false where nothing more can
 ## be known (is_inner; the outermost cells also answer for points beyond the raster).
 func learn(i: int, j: int, block: int) -> bool:

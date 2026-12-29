@@ -28,40 +28,6 @@ static func unit_at(state: GameState, c: Vector2i) -> Unit:
 	return best
 
 
-## Tiles between the tiles two units stand on.
-static func distance(state: GameState, a: Unit, b: Unit) -> int:
-	return Hex.distance(hex_of(state, a), hex_of(state, b))
-
-
-## Where an order of `player` against tile `c` is aimed: the enemy unit on it nearest its centre,
-## else the centre.
-static func aim_point(state: GameState, c: Vector2i, player: int) -> Vector2:
-	var middle := centre(state, c)
-	var best := Vector2.INF
-	for unit in state.living_units():
-		if unit.owner_id == player or hex_of(state, unit) != c:
-			continue
-		if unit.position.distance_to(middle) < best.distance_to(middle):
-			best = unit.position
-	return best if best != Vector2.INF else middle
-
-
-## Movement points left as the whole number the HUD shows: rounded up, so the few per cent a path
-## costs above the straight line do not hide a point.
-static func shown_moves(unit: Unit) -> int:
-	return ceili(unit.move_points_left())
-
-
-## A path cost in the whole movement points the HUD shows (at least 1 for a path).
-static func shown_cost(cost: int) -> int:
-	return maxi(1, roundi(float(cost) / MovementRules.shipped().point_cost()))
-
-
-## World point (hex size `hex_size`, y = 0) of metre position `p`.
-static func world_of(state: GameState, p: Vector2, hex_size: float) -> Vector3:
-	return TacticalSpace.to_world(p, state.map.metres_per_unit) * (hex_size / Hex.SIZE)
-
-
 ## Tiles whose centre `unit` can move to within `budget` cost units: Vector2i -> path cost, in
 ## (y, x) order. Each of them is a valid move target.
 static func reachable(state: GameState, unit: Unit, budget: int) -> Dictionary:

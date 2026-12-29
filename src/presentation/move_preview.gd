@@ -61,6 +61,12 @@ func show_model(model: Dictionary, colour: Color) -> void:
 	)
 
 
+## The red cross at metre point `at` with `text` (a translation key): where a move was stopped.
+func show_stop(at: Vector2, text: String) -> void:
+	_ribbon.clear()
+	_marks.show_unreachable(_place.call(at), tr(text).to_upper())
+
+
 ## "1.4 / 3 MP" of a model.
 static func cost_text(model: Dictionary) -> String:
 	var cost := MovePreviewModel.points_text(model["cost"])

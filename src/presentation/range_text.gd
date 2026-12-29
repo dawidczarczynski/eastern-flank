@@ -4,9 +4,8 @@ extends RefCounted
 ## whole km above. Pure and static; the texts are translation keys' English source (numbers
 ## only), the view translates the words around them.
 
-## A weapon reaching at least this many hexes covers a whole tactical map (largest maps ~30 hexes
-## across), so it is shown as "whole map" instead of a huge number of hexes.
-const WHOLE_MAP_HEXES := 40
+## A weapon reaching at least this far covers a whole tactical map, so its range says so.
+const WHOLE_MAP_M := 10000
 
 
 ## "500 m", "2.0 km", "35 km".
@@ -20,18 +19,18 @@ static func metres(m: int) -> String:
 
 ## True when the weapon reaches across any battle map.
 static func is_whole_map(definition: UnitDefinition) -> bool:
-	return definition.max_hexes() >= WHOLE_MAP_HEXES
+	return definition.max_range_m >= WHOLE_MAP_M
 
 
-## Short form of the card stat: "2.0 km (8 hex)", "35 km (whole map)" (effective range for a
+## Short form of the card stat: "2.0 km", "35 km (whole map)" (effective range for a
 ## direct weapon, the maximum for a whole-map one).
 static func short_text(definition: UnitDefinition) -> String:
 	if is_whole_map(definition):
 		return "%s (%s)" % [metres(definition.max_range_m), "whole map"]
-	return "%s (%d hex)" % [metres(definition.effective_range_m), definition.effective_hexes()]
+	return metres(definition.effective_range_m)
 
 
-## Full line: "2.0 km (8 hex), max 3.0 km"; "35 km (whole map), min 750 m" for artillery with a
+## Full line: "2.0 km, max 3.0 km"; "35 km (whole map), min 750 m" for artillery with a
 ## minimum range.
 static func line(definition: UnitDefinition) -> String:
 	var text := short_text(definition)
@@ -40,11 +39,6 @@ static func line(definition: UnitDefinition) -> String:
 	if definition.min_range_m > 0:
 		text += ", min %s" % metres(definition.min_range_m)
 	return text
-
-
-## "6 hex (1.5 km)": a distance between two hexes.
-static func distance(hexes: int) -> String:
-	return "%d hex (%s)" % [hexes, metres(hexes * UnitDefinition.HEX_METRES)]
 
 
 ## "-25 %" for a hit-chance factor below 1, "" at full effect.

@@ -411,7 +411,7 @@ func _sync_editor() -> void:
 	_hp_spin.max_value = unit.definition.max_hp
 	_moves_spin.max_value = unit.definition.move_points
 	_hp_spin.set_value_no_signal(unit.hp)
-	_moves_spin.set_value_no_signal(HexBridge.shown_moves(unit))
+	_moves_spin.set_value_no_signal(UnitStatus.shown_moves(unit))
 	_dug_check.set_pressed_no_signal(unit.dug)
 	_ambush_check.set_pressed_no_signal(unit.ambush)
 

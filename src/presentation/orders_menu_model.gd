@@ -13,8 +13,7 @@ extends RefCounted
 ## - details: one RingDetailCard dictionary per slot (tab ORDER, title, description, `▸` effect
 ##   bullets {label, args, value ""}, footer COST / cost or UNAVAILABLE / reason);
 ## - summary: the card with nothing hovered (unit name, strength, movement, "Choose an order…").
-## targets() lists the tiles to highlight for a targeted order (their middle, or the enemy on them,
-## is a legal target),
+## targeting() says what the map shows while a targeted order waits for its point,
 ## command() builds the command of a slot for the view to send through GameSimulation.execute().
 
 const MOVE := &"move"
@@ -61,7 +60,7 @@ const TEXTS := {
 		"icon": &"smoke",
 		"label": "ORDER_LABEL_SMOKE",
 		"title": "Smoke screen",
-		"description": "Lay smoke on a point up to %d hexes away.",
+		"description": "Lay smoke on a point up to %s away.",
 		"instruction": "Select a point in range",
 	},
 	&"ambush":
@@ -91,7 +90,7 @@ const TEXTS := {
 		"icon": &"dig",
 		"label": "ORDER_LABEL_DIG_IN",
 		"title": "Dig in",
-		"description": "Entrench the unit on its hex.",
+		"description": "Entrench the unit where it stands.",
 	},
 	&"camouflage":
 	{
@@ -134,8 +133,10 @@ const ORDER_REASON_TEXTS := {
 	"not_built/resupply": "Needs the ammunition rules (not in the game yet).",
 	"not_built/camouflage": "Needs fog of war (not in the game yet).",
 }
-## The step _can_go tries to each side when no tile middle is in reach (metres).
-const _SHORT_STEP_M := 40.0
+## The steps _can_go tries to each side (metres): a short one for a unit closed in, longer ones over
+## a neighbour or a ditch.
+const _STEPS_M: Array[float] = [40.0, 125.0, 250.0, 500.0]
+const _DIRECTIONS := 16
 const COST_ACTION := "ACTION OF THE TURN"
 const COST_ACTION_POINT := "ACTION OF THE TURN · 1 CP"
 const COST_MOVE := "MOVEMENT POINTS"
@@ -224,7 +225,9 @@ static func reason_code(state: GameState, unit_id: int, action: StringName) -> S
 		return reason
 	if action == OrderRules.SCOOT:
 		return "" if _can_go(state, unit_id, action) else "unreachable"
-	if TARGETED.has(action) and targets(state, unit_id, action).is_empty():
+	if action == OrderRules.BLIND_FIRE and enemies(state, unit_id).is_empty():
+		return "no_targets"
+	if action == OrderRules.SMOKE and not _can_lay_smoke(state, unit_id):
 		return "no_targets"
 	return reason
 
@@ -239,48 +242,69 @@ static func reason_text(reason: String, action: StringName) -> String:
 	return REASON_TEXTS.get(reason, reason)
 
 
-## The tiles to highlight for `action` of the unit, in a stable order: the enemies the command
-## accepts (Blind fire), else the tiles whose middle it accepts (Move and Scoot: reachable, Smoke:
-## in range). A hint only: the order itself takes any point its command accepts.
-static func targets(state: GameState, unit_id: int, action: StringName) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
+## What the map shows while targeted order `action` of the unit waits for its point (metres):
+## {"enemies": ids of the units it may hit (Blind fire), "band": {at, min_m, max_m} it may be aimed
+## in ({} = none), "area": the NavArea it may end in (Scoot) or null, "aim_radius_m": radius of the
+## circle at the cursor}. A hint only: the order takes any point its command accepts.
+static func targeting(state: GameState, unit_id: int, action: StringName) -> Dictionary:
+	var plan := {"enemies": [] as Array[int], "band": {}, "area": null, "aim_radius_m": 0.0}
+	var unit := state.get_unit(unit_id)
+	if unit == null or not TARGETED.has(action):
+		return plan
+	plan["aim_radius_m"] = state.radius_of(unit)
+	if action == OrderRules.SCOOT:
+		plan["area"] = Movement.reachable(state, unit, ScootCommand.budget())
+		return plan
+	var definition := OrderRules.definition(action)
+	var reach := definition.range_m_for(unit.definition.unit_class)
+	plan["band"] = {"at": unit.position, "min_m": reach.x, "max_m": reach.y}
+	if action == OrderRules.SMOKE:
+		plan["aim_radius_m"] = float(definition.radius_m)
+	else:
+		plan["enemies"] = enemies(state, unit_id)
+	return plan
+
+
+## The enemies Blind fire of the unit may hit now, by id.
+static func enemies(state: GameState, unit_id: int) -> Array[int]:
+	var result: Array[int] = []
 	var unit := state.get_unit(unit_id)
 	if unit == null:
 		return result
-	if action == OrderRules.BLIND_FIRE:
-		for other in state.living_units():
-			var coord := HexBridge.hex_of(state, other)
-			if other.owner_id == unit.owner_id or result.has(coord):
-				continue
-			if command(action, unit_id, other.position).validate(state) == "":
-				result.append(coord)
-		_sort_tiles(result)
-		return result
-	var candidates := _candidates(state, unit, action)
-	if action == MOVE or action == OrderRules.SCOOT:
-		# HexBridge.reachable gives only valid targets: the rest of the order is checked once.
-		if candidates.is_empty():
-			return result
-		var first := command(action, unit_id, HexBridge.centre(state, candidates[0]))
-		return candidates if first.validate(state) == "" else result
-	for coord in candidates:
-		var order := command(action, unit_id, HexBridge.centre(state, coord))
-		if order != null and order.validate(state) == "":
-			result.append(coord)
+	for other in state.living_units():
+		if other.owner_id == unit.owner_id:
+			continue
+		if BlindFireCommand.new(unit_id, other.position).validate(state) == "":
+			result.append(other.id)
+	result.sort()
 	return result
 
 
-## Whether the unit can be sent anywhere by `action` (Move, Scoot): to a tile's middle, else a short
-## step to any side (a unit closed in may still reach some ground).
+## Whether the unit can be sent anywhere by `action` (Move, Scoot): a step to any side.
 static func _can_go(state: GameState, unit_id: int, action: StringName) -> bool:
-	if not targets(state, unit_id, action).is_empty():
-		return true
 	var unit := state.get_unit(unit_id)
 	if unit == null:
 		return false
-	for i in 8:
-		var p := unit.position + Vector2.from_angle(TAU * i / 8.0) * _SHORT_STEP_M
-		if command(action, unit_id, p).validate(state) == "":
+	var budget := ScootCommand.budget() if action == OrderRules.SCOOT else unit.move_budget_left
+	if budget <= 0:
+		return false
+	var area := Movement.reachable(state, unit, budget)
+	for step in _STEPS_M:
+		for i in _DIRECTIONS:
+			var p := unit.position + Vector2.from_angle(TAU * i / _DIRECTIONS) * step
+			if area.contains(p) and command(action, unit_id, p).validate(state) == "":
+				return true
+	return false
+
+
+## Whether smoke may be laid on any side of the unit.
+static func _can_lay_smoke(state: GameState, unit_id: int) -> bool:
+	var unit := state.get_unit(unit_id)
+	var reach := OrderRules.definition(OrderRules.SMOKE).range_m_for(unit.definition.unit_class)
+	var middle := (reach.x + reach.y) * 0.5
+	for i in _DIRECTIONS:
+		var p := unit.position + Vector2.from_angle(TAU * i / _DIRECTIONS) * middle
+		if SmokeCommand.new(unit_id, p).validate(state) == "":
 			return true
 	return false
 
@@ -316,33 +340,6 @@ static func instruction(action: StringName) -> String:
 ## The title key of an order.
 static func title(action: StringName) -> String:
 	return String((TEXTS.get(action, {}) as Dictionary).get("title", ""))
-
-
-## Hexes worth validating: the reach for moves, the hexes within the order's maximum range for
-## fire, sorted (y, x).
-static func _candidates(state: GameState, unit: Unit, action: StringName) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	if action == MOVE or action == OrderRules.SCOOT:
-		var budget := unit.move_budget_left
-		if action == OrderRules.SCOOT:
-			budget = ScootCommand.budget()
-		result.assign(HexBridge.reachable(state, unit, budget).keys())
-	elif TARGETED.has(action):
-		var reach := OrderRules.definition(action).range_for(unit.definition.unit_class).y
-		var own := HexBridge.hex_of(state, unit)
-		for dq in range(-reach, reach + 1):
-			for dr in range(maxi(-reach, -dq - reach), mini(reach, -dq + reach) + 1):
-				var coord := own + Vector2i(dq, dr)
-				if state.map.grid().has_tile(coord):
-					result.append(coord)
-	_sort_tiles(result)
-	return result
-
-
-static func _sort_tiles(tiles: Array[Vector2i]) -> void:
-	tiles.sort_custom(
-		func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x)
-	)
 
 
 static func _empty_slot(index: int) -> Dictionary:
@@ -385,7 +382,8 @@ static func _description_args(unit: Unit, action: StringName) -> Array:
 	if unit == null:
 		return []
 	if action == OrderRules.SMOKE:
-		return [OrderRules.definition(action).range_for(unit.definition.unit_class).y]
+		var reach := OrderRules.definition(action).range_m_for(unit.definition.unit_class)
+		return [RangeText.metres(reach.y)]
 	if action == OrderRules.SCOOT:
 		return [OrderRules.definition(action).move_budget]
 	return []
@@ -402,19 +400,19 @@ static func _effects(unit: Unit, action: StringName) -> Array[Dictionary]:
 			result.append(
 				_bullet(
 					"%d of %d movement points left",
-					[HexBridge.shown_moves(unit), unit.definition.move_points]
+					[UnitStatus.shown_moves(unit), unit.definition.move_points]
 				)
 			)
 			result.append(_bullet("Ends Dig in and Ambush"))
 		OrderRules.BLIND_FIRE:
-			var r := def.range_for(unit.definition.unit_class)
-			result.append(_bullet("Range %d–%d hexes", [r.x, r.y]))
+			var r := def.range_m_for(unit.definition.unit_class)
+			result.append(_bullet("Range %s–%s", _range_args(r)))
 			result.append(_bullet("No line of sight needed"))
 			result.append(_bullet("Attack %s", [_signed(def.attack_modifier)]))
 		OrderRules.SMOKE:
-			var r := def.range_for(unit.definition.unit_class)
-			result.append(_bullet("Range %d–%d hexes", [r.x, r.y]))
-			result.append(_bullet("Blocks direct-fire sight through the hex"))
+			var r := def.range_m_for(unit.definition.unit_class)
+			result.append(_bullet("Range %s–%s", _range_args(r)))
+			result.append(_bullet("Blocks direct-fire sight through the cloud"))
 			result.append(_bullet("Indirect fire is unaffected"))
 			result.append(_bullet("Lasts until your next turn"))
 		OrderRules.AMBUSH:
@@ -450,6 +448,10 @@ static func _bullet(label: String, args: Array = []) -> Dictionary:
 	return {"label": label, "args": args, "value": ""}
 
 
+static func _range_args(reach: Vector2i) -> Array:
+	return [RangeText.metres(reach.x), RangeText.metres(reach.y)]
+
+
 static func _signed(value: int) -> String:
 	return ("+%d" % value) if value >= 0 else ("−%d" % -value)
 
@@ -473,7 +475,7 @@ static func _summary(unit: Unit) -> Dictionary:
 			{"label": "STRENGTH", "value": "%d/%d" % [unit.hp, unit.definition.max_hp]},
 			{
 				"label": "MOVEMENT",
-				"value": "%d/%d" % [HexBridge.shown_moves(unit), unit.definition.move_points]
+				"value": "%d/%d" % [UnitStatus.shown_moves(unit), unit.definition.move_points]
 			},
 		]
 	return detail

@@ -67,6 +67,17 @@ const REJECT_TOASTS := {
 	"not_your_turn": "NOT YOUR TURN",
 }
 
+## Radius of a target's circle in footprint radii: just outside the unit's own mark.
+const TARGET_CIRCLE := 1.25
+## Radius (metres) of the aim circle of a fire-support call.
+const FIRE_SUPPORT_AIM_M := 125.0
+## Reason of `move_interrupted` -> text of the stop mark (translation key), and how long it stays.
+const STOP_TEXTS := {
+	&"sight": "STOPPED: ENEMY IN SIGHT",
+	&"range": "STOPPED: IN ENEMY RANGE",
+}
+const STOP_MARK_MS := 5000
+
 ## Active graphics quality switches (GraphicsQuality.features); views read them before use.
 var quality: Dictionary = {}
 ## Name of the quality level the battle runs on ("HIGH", "ULTRA", ...; tools/perf_suite.gd).
@@ -122,6 +133,10 @@ var _hover_point: Variant = null
 var _hover_dirty := false  # the mouse moved since the last pick: _process picks once per frame
 var _mouse := Vector2.ZERO
 var _move_preview := MovePreview.new()
+var _overlays := MapOverlays.new()  # TASK-211: reach, ranges, targets and the aim point
+var _sight_map: TacticalMap  # what the range overlay's worker thread asks (sight_copy)
+var _stop_mark := MovePreview.new()  # where and why the last move was interrupted
+var _stop_shown_until := 0  # Time.get_ticks_msec() when that mark goes
 ## The move preview's model for the selected unit and the hovered point, {} without one.
 var _preview_model: Dictionary = {}
 var _last_camera_transform := Transform3D()
@@ -292,6 +307,16 @@ func _ready() -> void:
 	)
 	add_child(_move_preview)
 	_move_preview.setup(_hud_root, _place_of)
+	_stop_mark.name = "StopMark"
+	add_child(_stop_mark)
+	_stop_mark.setup(_hud_root, _place_of)
+	_overlays.units_per_metre = _flat_place_of(Vector2.RIGHT).x
+	add_child(_overlays)
+	LoadTimeline.stage("overlays")
+	_overlays.setup(_map_view.terrain().lattice)
+	_sight_map = state.map.sight_copy()
+	LoadTimeline.done("overlays")
+	_overlays.add_labels(_hud_root)
 	# The chunks plan on worker threads: start them first, so the unit views (main thread only) are
 	# built while the workers plan.
 	LoadTimeline.done("scene_setup")
@@ -681,11 +706,11 @@ func _warm_up_map_poses() -> void:
 	)
 
 
-## Every combat effect shows a speck of each of its pieces in front of the start camera while the
-## loading screen covers the view (TASK-240): their materials and pipelines compile behind the
-## loading screen, not as a hitch at the first shot, salvo or wreck smoke. Only what the current
-## quality level uses exists here (a pool missing on LOW is skipped). _end_effect_warm_up()
-## returns them idle.
+## Every combat effect and ground overlay shows a speck of each of its pieces in front of the start
+## camera while the loading screen covers the view (TASK-240): their materials and pipelines compile
+## behind the loading screen, not as a hitch at the first shot, salvo or wreck smoke. Only what the
+## current quality level uses exists here (a pool missing on LOW is skipped).
+## _end_effect_warm_up() returns them idle.
 func _begin_effect_warm_up() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
@@ -703,9 +728,11 @@ func _begin_effect_warm_up() -> void:
 	_warm_volley = RocketVolley.warm_up(self, at)
 	if _wrecks.smoke_pool() != null:
 		_wrecks.smoke_pool().warm_up(at)
+	_overlays.warm_up(_camera_rig.target() / _overlays.units_per_metre)
 
 
 func _end_effect_warm_up() -> void:
+	_overlays.end_warm_up()
 	if _muzzle_flash != null:
 		_muzzle_flash.end_warm_up()
 	if _salvo_fx_pool != null:
@@ -826,8 +853,7 @@ func _update_zoom_indicator() -> void:
 		_camera_rig.distance() * mpu,
 		_camera_rig.height_above_target() * mpu,
 		DevTunables.camera_min_distance() * mpu,
-		DevTunables.camera_max_distance() * mpu,
-		ZoomScale.hex_metres(mpu)
+		DevTunables.camera_max_distance() * mpu
 	)
 
 
@@ -843,6 +869,9 @@ func _process(_delta: float) -> void:
 	_map_view.set_camera_target(_camera_rig.target())
 	_layout_markers()
 	_move_preview.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
+	if _stop_mark.is_shown() and Time.get_ticks_msec() >= _stop_shown_until:
+		_stop_mark.clear()
+	_stop_mark.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
 
 
 func _refresh_hover() -> void:
@@ -999,7 +1028,24 @@ func debug_select_and_hover(unit_id: int) -> void:
 	var unit := _sim.state.get_unit(unit_id)
 	if unit != null:
 		_debug_hover(unit.position + Vector2(2.0 * TacticalSpace.TILE_PITCH_M, 0.0))
+	var started := Time.get_ticks_usec()
+	_overlays.finish_sight()
+	var sight_ms := (Time.get_ticks_usec() - started) / 1000.0
+	print(
+		(
+			"Overlays: reach %.2f ms, range %.2f ms, sight rays %.1f ms (on a worker in play)"
+			% [_overlays.reach_ms, _overlays.range_ms, sight_ms]
+		)
+	)
 	_update_target_tag()  # _process is disabled in the screenshot tool
+
+
+## Screenshot debug hook (tools/screenshot.gd `order_target:<unit>-<slot>-<metres>`): hovers the
+## point `metres` south of the unit.
+func debug_hover_south(unit_id: int, metres: float) -> void:
+	var unit := _sim.state.get_unit(unit_id)
+	if unit != null:
+		_debug_hover(unit.position + Vector2(0.0, metres))
 
 
 ## Hovers metre point `p` without a mouse (_process is off in the screenshot tool).
@@ -1042,6 +1088,18 @@ func debug_hover_move(unit_id: int, kind: StringName) -> void:
 		push_error("debug_hover_move: no '%s' point round unit %d" % [kind, unit_id])
 		return
 	_debug_hover(best)
+
+
+## Screenshot hook (tools/screenshot.gd `stop:` shots, TASK-211): the mark of an interrupted move of
+## the player's unit, 100 m beside it (the state is untouched).
+func debug_stop_mark(unit_id: int) -> void:
+	var unit := _sim.state.get_unit(unit_id)
+	if unit == null:
+		push_error("debug_stop_mark: no unit %d" % unit_id)
+		return
+	var at := unit.position + Vector2(100.0, 0.0)
+	_show_stop({"unit_id": unit_id, "at": at, "reason": &"sight"})
+	_stop_mark.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
 
 
 ## Screenshot hook (tools/screenshot.gd `deploy:` shots): the deployment phase in state `kind`
@@ -1123,14 +1181,11 @@ func debug_place_next_to(attacker_id: int, target_id: int) -> void:
 
 
 ## Screenshot hook (order_target shot, TASK-082), debug only: when the unit has no Blind fire
-## target, moves the nearest enemy onto the first free hex of the order's range.
+## target, moves the nearest enemy onto free ground in the order's range.
 func debug_enemy_in_blind_range(unit_id: int) -> void:
 	var state := _sim.state
 	var unit := state.get_unit(unit_id)
-	if (
-		unit == null
-		or not OrdersMenuModel.targets(state, unit_id, OrderRules.BLIND_FIRE).is_empty()
-	):
+	if unit == null or not OrdersMenuModel.enemies(state, unit_id).is_empty():
 		return
 	var nearest: Unit = null
 	for other: Unit in state.units.values():
@@ -1145,12 +1200,15 @@ func debug_enemy_in_blind_range(unit_id: int) -> void:
 				nearest = other
 	if nearest == null:
 		return
-	var reach := OrderRules.definition(OrderRules.BLIND_FIRE).range_for(unit.definition.unit_class)
-	var own := HexBridge.hex_of(state, unit)
-	for coord in state.map.grid().coords():
-		var distance := Hex.distance(coord, own)
-		if distance >= reach.x and distance <= reach.y and HexBridge.unit_at(state, coord) == null:
-			nearest.position = HexBridge.centre(state, coord)
+	var reach := OrderRules.definition(OrderRules.BLIND_FIRE).range_m_for(
+		unit.definition.unit_class
+	)
+	for i in 16:
+		var p := TacticalSpace.snap(
+			unit.position + Vector2.from_angle(TAU * i / 16.0) * (reach.x + reach.y) * 0.5
+		)
+		if Movement.stand_problem(state, nearest, p) == "":
+			nearest.position = p
 			var view: UnitView = _unit_views[nearest.id]
 			view.position = _unit_place(nearest)
 			view.refresh_label()
@@ -1376,6 +1434,7 @@ func _create_unit_view(unit: Unit) -> void:
 		view.condition = UnitCondition.new(_wrecks.smoke_pool())
 	view.concealed = _hides(unit.owner_id)
 	view.terrain_at = _terrain_at
+	view.footprint_radius = _sim.state.radius_of(unit) * _overlays.units_per_metre
 	_ground_view(view)
 	view.setup(
 		unit, _sim.state.faction_of(unit.owner_id), _unit_place(unit), _hud_root, _marker_ground()
@@ -1498,9 +1557,10 @@ func _set_hover(point: Variant, unit: Unit) -> void:
 	_hover_point = point
 	_refresh_hovered_unit(id)
 	_refresh_move_preview()
+	_refresh_aim()
 
 
-## The tile of the hovered point (terrain strip, minimap), null off the map.
+## The tile of the hovered point (terrain strip), null off the map.
 func _hover_tile() -> Variant:
 	return null if _hover_point == null else _sim.state.map.hex_at(_hover_point)
 
@@ -1521,7 +1581,10 @@ func _refresh_move_preview() -> void:
 		_move_preview.show_model(_preview_model, colour)
 	var tile: Variant = _hover_tile()
 	if _hud != null:
-		_hud.minimap().set_hover_hex(tile)
+		var world: Variant = null
+		if _hover_point != null:
+			world = _hover_point * _overlays.units_per_metre
+		_hud.minimap().set_hover_point(world)
 	_sync_unit_strip()
 	if tile == null:
 		_terrain_panel.clear()
@@ -1583,10 +1646,12 @@ func toggle_fire_support() -> void:
 	_refresh_move_preview()  # the next click calls fire, not the drawn move
 	_target_ring.close()
 	_orders.reset()
-	var coords: Array[Vector2i] = []
-	for id in FireSupportModel.targets(_sim.state, human_player):
-		coords.append(HexBridge.hex_of(_sim.state, _sim.state.get_unit(id)))
-	_map_view.show_attack_targets(coords)
+	_overlays.show_targets(
+		_target_circles(
+			FireSupportModel.targets(_sim.state, human_player), MapOverlays.Style.ATTACK
+		)
+	)
+	_refresh_aim()
 	_hud.show_targeting(
 		"FIRE SUPPORT",
 		"%s %s" % [tr("FIRE SUPPORT"), FireSupportModel.counter_text(_sim.state, human_player)],
@@ -1601,6 +1666,7 @@ func cancel_fire_support() -> bool:
 	if not _fire_support_mode:
 		return false
 	_fire_support_mode = false
+	_refresh_aim()
 	_hud.hide_targeting()
 	_hud.action_bar().set_active(BattleHud.ACTION_FIRE_SUPPORT, false)
 	_refresh_selection_ui()  # restores the selected unit's own attack markers
@@ -1664,7 +1730,7 @@ func _refresh_hovered_unit(id: int) -> void:
 	if _unit_views.has(id):
 		(_unit_views[id] as UnitView).set_hovered(true)
 	if _sim.state.get_unit(_selected_unit_id) == null:
-		_refresh_range_overlay()  # a selected unit's range stays whatever is under the cursor (~8 ms)
+		_refresh_range_overlay()  # a selected unit's range stays whatever is under the cursor
 
 
 ## The unit strip takes the terrain strip's slot like the formation strip does on the staff map:
@@ -1686,24 +1752,29 @@ func _sync_unit_strip() -> void:
 	_terrain_panel.visible = false
 
 
-## Shows the attack range of the selected unit, or – with nothing selected – of the hovered unit
-## (own or enemy), when its range is at least 2: effective and extended band and the hexes out of
-## sight (RangeOverlayModel).
+## Shows the range circles of the selected unit, or – with nothing selected – of the hovered unit
+## (own or enemy): RangeOverlayModel, and for direct fire the ground it cannot see (RangeSight).
 func _refresh_range_overlay() -> void:
-	var unit := _sim.state.get_unit(_selected_unit_id)
+	var state := _sim.state
+	var unit := state.get_unit(_selected_unit_id)
 	if unit == null:
-		unit = _sim.state.get_unit(_hovered_unit_id)
+		unit = state.get_unit(_hovered_unit_id)
 	if (
 		unit == null
 		or not unit.is_alive()
-		or unit.definition.max_hexes() < 2
+		or not RangeOverlayModel.shown(unit.definition)
 		or _is_playing_events()
-		or _sim.state.is_over()
+		or state.is_over()
 	):
-		_map_view.clear_attack_range()
+		_overlays.clear_range()
 		return
-	var sets := RangeOverlayModel.build(_sim.state, unit)
-	_map_view.show_attack_range(sets["effective"], sets["extended"], sets["blocked"])
+	_overlays.show_range(
+		unit.position,
+		RangeOverlayModel.build(unit.definition),
+		SightLines.new(_sight_map, state.smoke_zones(), state.ignore_line_of_sight),
+		state.smoke_zones(),
+		state.map.bounds_m
+	)
 
 
 ## "Done" dimming applies to units that have nothing left to do on their owner's turn.
@@ -1720,29 +1791,47 @@ func _refresh_unit_markers() -> void:
 		(_unit_views[id] as UnitView).set_done(done)
 
 
+## The selected unit's reach, attack targets and range. A targeted order shows its own marks.
 func _refresh_highlights() -> void:
 	var unit := _sim.state.get_unit(_selected_unit_id)
-	if unit == null:
-		_map_view.clear_highlights()
-		_refresh_range_overlay()
-		return
-	var own := HexBridge.hex_of(_sim.state, unit)
-	var reach := HexBridge.reachable(_sim.state, unit, unit.move_budget_left)
-	reach.erase(own)
-	var coords: Array[Vector2i] = []
-	coords.assign(reach.keys())
-	_map_view.show_reach(coords, UiPalette.faction_color(_sim.state, unit.owner_id), own)
-	_refresh_attack_targets(unit)
+	if unit == null or not unit.is_alive():
+		_overlays.clear_reach()
+		_overlays.clear_targets()
+	else:
+		var budget := unit.move_budget_left
+		_overlays.show_reach(Movement.reachable(_sim.state, unit, budget) if budget > 0 else null)
+		# valid_targets is empty on the AI's turn and after game over: no extra guards are needed.
+		var targets := AttackCommand.valid_targets(_sim.state, unit.id)
+		_overlays.show_targets(_target_circles(targets, MapOverlays.Style.ATTACK))
 	_refresh_range_overlay()
 
 
-## Red markers on enemies the selected unit can attack now (ids from AttackCommand, tiles here).
-## valid_targets is empty on the AI's turn and after game over, so no extra guards are needed.
-func _refresh_attack_targets(unit: Unit) -> void:
-	var coords: Array[Vector2i] = []
-	for id: int in AttackCommand.valid_targets(_sim.state, unit.id):
-		coords.append(HexBridge.hex_of(_sim.state, _sim.state.get_unit(id)))
-	_map_view.show_attack_targets(coords)
+## The circles marking units `ids` as targets, a little outside their own marks.
+func _target_circles(ids: Array[int], style: MapOverlays.Style) -> Array[Dictionary]:
+	var circles: Array[Dictionary] = []
+	for id in ids:
+		var unit := _sim.state.get_unit(id)
+		var radius := _sim.state.radius_of(unit) * TARGET_CIRCLE
+		circles.append({"at": unit.position, "radius_m": radius, "style": style})
+	return circles
+
+
+## The circle at the exact point the waiting order (targeting mode, fire support) would be aimed at:
+## the hovered unit, else the point under the cursor.
+func _refresh_aim() -> void:
+	var state := _sim.state
+	var unit := state.get_unit(_hovered_unit_id)
+	var waiting := _fire_support_mode or _orders.is_targeting()
+	if not waiting or (unit == null and _hover_point == null):
+		_overlays.clear_aim()
+		return
+	var at: Vector2 = unit.position if unit != null else _hover_point
+	if _fire_support_mode:
+		var ok := unit != null and FireSupportModel.targets(state, human_player).has(unit.id)
+		_overlays.show_aim(at, FIRE_SUPPORT_AIM_M, ok)
+		return
+	var radius: float = _orders.targeting_plan()["aim_radius_m"]
+	_overlays.show_aim(at, radius, _orders.accepts(at, unit))
 
 
 ## Full-rect themed root under the HUD layer; HUD elements live below it and ignore the mouse.
@@ -1843,19 +1932,20 @@ func _on_orders_move(unit_id: int) -> void:
 	_select(unit_id)
 
 
-## The orders targeting mode: the legal targets in #e2c069 instead of the reach, the targeting bar
+## The orders targeting mode: where the order may be aimed instead of the reach, the targeting bar
 ## (its keycaps say LMB / RMB · ESC); leaving it restores the selection's highlights.
-func _on_orders_targeting(
-	targets: Array[Vector2i], title: String, unit_text: String, hint: String
-) -> void:
-	if title == "":
-		_map_view.show_order_targets([] as Array[Vector2i])
+func _on_orders_targeting(plan: Dictionary, title: String, unit_text: String, hint: String) -> void:
+	if plan.is_empty():
 		_hud.hide_targeting()
 		_refresh_selection_ui()
+		_refresh_aim()
 		return
-	_map_view.clear_highlights()
+	_overlays.clear()
 	_refresh_move_preview()
-	_map_view.show_order_targets(targets)
+	_overlays.show_reach(plan["area"])
+	var enemies: Array[int] = plan["enemies"]
+	_overlays.show_targets(_target_circles(enemies, MapOverlays.Style.ORDER), plan["band"])
+	_refresh_aim()
 	_hud.show_targeting(title, unit_text, hint)
 
 
@@ -2060,8 +2150,9 @@ func _start_burst() -> void:
 	_playing = true
 	_burst_speed = _event_queue.begin_burst()
 	# Highlights and the path preview describe the state before the burst – hide them meanwhile.
-	_map_view.clear_highlights()
+	_overlays.clear()
 	_move_preview.clear()
+	_stop_mark.clear()
 	_play_next_event()
 
 
@@ -2155,6 +2246,8 @@ func _play_event(event: Dictionary) -> Tween:
 						CONNECT_ONE_SHOT
 					)
 			return move
+		&"move_interrupted":
+			_show_stop(event)
 		&"unit_attacked":
 			return _play_attack(event)
 		&"fire_support_used":
@@ -2178,6 +2271,15 @@ func _play_event(event: Dictionary) -> Tween:
 		&"game_over":
 			_select(-1)
 	return null
+
+
+## The mark where the player's unit stopped short, with the reason in words, for STOP_MARK_MS.
+func _show_stop(event: Dictionary) -> void:
+	var unit := _sim.state.get_unit(event["unit_id"])
+	if unit == null or unit.owner_id != human_player:
+		return
+	_stop_mark.show_stop(event["at"], STOP_TEXTS.get(event["reason"], "STOPPED: ENEMY IN SIGHT"))
+	_stop_shown_until = Time.get_ticks_msec() + STOP_MARK_MS
 
 
 ## A fire-support volley (TASK-099b): craters and scorch round the target tile, the impact sound
@@ -2665,6 +2767,7 @@ func _stress_view(entry: Dictionary, serial: int, vehicle: bool) -> UnitView:
 	view.light_pool = _wrecks.light_pool()
 	view.motion_pool = _wrecks.motion_pool()
 	view.terrain_at = _terrain_at
+	view.footprint_radius = _sim.state.radius_of(unit) * _overlays.units_per_metre
 	_ground_view(view)
 	view.setup(
 		unit,

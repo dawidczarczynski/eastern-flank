@@ -73,7 +73,6 @@ var _slide_t := 0.0  # 0 = shown, 1 = slid out; linear in time, eased by slide_p
 
 var _bounds := Rect2()
 var _area := Rect2()  # the letterboxed map inside MAP_SIZE (box-local px)
-var _grid: HexGrid
 var _hex_size := 1.0
 var _human := 0
 var _units: Array[Dictionary] = []  # {world, own, color, id}
@@ -88,7 +87,7 @@ var _camera_world := Vector2.ZERO
 var _target_world := Vector2.ZERO
 var _yaw := 0.0
 var _have_camera := false
-var _hover_hex: Variant = null
+var _hover_point: Variant = null
 var _hover_item := &""
 var _pressed_item := &""
 var _mouse := Vector2.ZERO
@@ -245,7 +244,6 @@ func _home_centre() -> Vector2:
 func setup_map(grid: HexGrid, cover: LandCover, bounds: Rect2, hex_size: float, human: int) -> void:
 	_finish_road_task()
 	var started := Time.get_ticks_usec()
-	_grid = grid
 	_bounds = bounds
 	_hex_size = hex_size
 	_human = human
@@ -373,7 +371,7 @@ func set_units(state: GameState, selected_id: int, only_player := -1) -> void:
 		if only_player >= 0 and unit.owner_id != only_player:
 			continue
 		var own := unit.owner_id == _human
-		var world := HexBridge.world_of(state, unit.position, _hex_size)
+		var world := BattleCursor.world_of(state, unit.position, _hex_size)
 		(
 			_units
 			. append(
@@ -460,19 +458,17 @@ func set_camera(
 	_overlay.queue_redraw()
 
 
-## Camera distance and height (metres), the zoom range (metres) and one hex across (metres).
-func set_zoom_view(
-	distance_m: float, height_m: float, min_m: float, max_m: float, hex_m: float
-) -> void:
-	_strip.set_zoom_view(distance_m, height_m, min_m, max_m, hex_m)
+## Camera distance and height and the zoom range (metres).
+func set_zoom_view(distance_m: float, height_m: float, min_m: float, max_m: float) -> void:
+	_strip.set_zoom_view(distance_m, height_m, min_m, max_m)
 
 
-## The tile under the 3D map cursor (Vector2i) or null; shown in the strip when the cursor is not
-## over the minimap itself.
-func set_hover_hex(coord: Variant) -> void:
-	if typeof(coord) == typeof(_hover_hex) and coord == _hover_hex:
+## The world point (Vector2, XZ) under the 3D map cursor or null; shown in the strip when the cursor
+## is not over the minimap itself.
+func set_hover_point(world: Variant) -> void:
+	if typeof(world) == typeof(_hover_point) and world == _hover_point:
 		return
-	_hover_hex = coord
+	_hover_point = world
 	_sync_strip()
 
 
@@ -567,20 +563,20 @@ func _poll_roads() -> void:
 func _sync_strip() -> void:
 	_strip.hover_item = _hover_item if _hover_item in [&"minus", &"plus"] else &""
 	_strip.pressed_item = _pressed_item if _pressed_item in [&"minus", &"plus"] else &""
-	_strip.hex_text = _hex_text()
+	_strip.point_text = _point_text()
 
 
-## `12·11` of the tile under the minimap cursor (else the 3D map's hovered tile), or an em dash.
-func _hex_text() -> String:
-	var coord: Variant = _hover_hex
+## The point under the minimap cursor (else the one under the 3D map's cursor) in kilometres from
+## the map's west and north edges, `1.4·2.3`, or an em dash.
+func _point_text() -> String:
+	var world: Variant = _hover_point
 	if _hover_item == &"map":
-		var world := MinimapMath.map_to_world(_mouse - _map_box().position, _bounds, _area)
-		var c := Hex.from_world(Vector3(world.x, 0.0, world.y), _hex_size)
-		coord = c if _grid != null and _grid.has_tile(c) else null
-	if coord == null:
+		var at := MinimapMath.map_to_world(_mouse - _map_box().position, _bounds, _area)
+		world = at if _bounds.has_point(at) else null
+	if world == null:
 		return "—"
-	var offset := MapTiles.axial_to_offset(coord as Vector2i)
-	return "%02d·%02d" % [offset.x + 1, offset.y + 1]
+	var km := ((world as Vector2) - _bounds.position) * MapScale.metres_per_unit / 1000.0
+	return "%.1f·%.1f" % [km.x, km.y]
 
 
 # --- input --------------------------------------------------------------------------------------

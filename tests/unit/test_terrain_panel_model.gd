@@ -16,16 +16,6 @@ func _build(grid: HexGrid, offset := Vector2i(2, 4), cost := -1, left := 0) -> D
 	return TerrainPanelModel.build(grid, MapTiles.offset_to_axial(offset.x, offset.y), cost, left)
 
 
-func test_hex_is_one_based_zero_padded() -> void:
-	var m := _build(_grid_with(Terrain.Type.PLAINS, 0.0))
-	assert_eq(m["hex"], "03·05")
-
-
-func test_hex_two_digits() -> void:
-	var grid := _grid_with(Terrain.Type.PLAINS, 0.0, Vector2i(11, 9))
-	assert_eq(_build(grid, Vector2i(11, 9))["hex"], "12·10")
-
-
 func test_plains() -> void:
 	var m := _build(_grid_with(Terrain.Type.PLAINS, 0.0))
 	assert_eq(m["name"], "Plains")

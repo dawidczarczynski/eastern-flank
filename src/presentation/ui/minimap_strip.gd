@@ -2,9 +2,9 @@ class_name MinimapStrip
 extends Control
 ## The zoom strip docked under the battle minimap (TASK-280, docs/design/hud_v3/README.md "09
 ## Minimap with zoom strip"): `-` / `+` end caps, the horizontal logarithmic tape of the camera
-## distance (ZoomScale, 120 px per decade) with the §08 ticks, the readout row (HEX under the
-## cursor, distance, ALT) and the idle fade of TASK-267. Display only: BattleMinimap hit-tests
-## the caps and feeds `hover_item`, `pressed_item` and `hex_text`.
+## distance (ZoomScale, 120 px per decade) with the §08 ticks, the readout row (the point under
+## the cursor, distance, ALT) and the idle fade of TASK-267. Display only: BattleMinimap hit-tests
+## the caps and feeds `hover_item`, `pressed_item` and `point_text`.
 
 const SIZE := Vector2(304, 53)  # a 1 px line above, the 28 px tape, the 24 px readout row
 const CAP_W := 27.0
@@ -15,7 +15,6 @@ const MAJOR_TICK := 12.0
 const MINOR_TICK := 6.0
 const LABEL_SIZE := 9
 const SIDE_FADE := 30.0
-const HEX_RADIUS := 3.5
 const EASE_SECONDS := 0.04
 const TICK_COLOR := Color(232 / 255.0, 176 / 255.0, 74 / 255.0, 0.5)
 const CAP_ICON := Color(232 / 255.0, 176 / 255.0, 74 / 255.0, 0.75)
@@ -30,10 +29,10 @@ var pressed_item := &"":
 	set(value):
 		pressed_item = value
 		queue_redraw()
-## `12·11` of the hovered tile, or an em dash.
-var hex_text := "—":
+## `1.4·2.3` (kilometres) of the hovered point, or an em dash.
+var point_text := "—":
 	set(value):
-		hex_text = value
+		point_text = value
 		queue_redraw()
 
 var _zoom_target := 0.0  # log10 of the camera distance in metres
@@ -41,7 +40,6 @@ var _zoom_shown := 0.0
 var _height_m := 0.0
 var _min_m := 1.0
 var _max_m := 1.0
-var _hex_m := 250.0
 var _idle := ZoomScale.HOLD_SECONDS + ZoomScale.FADE_SECONDS
 var _has_zoom := false
 var _alpha := ZoomScale.IDLE_ALPHA
@@ -71,10 +69,8 @@ func _row_rect() -> Rect2:
 	return Rect2(Vector2(CAP_W, 1.0 + TAPE_H), Vector2(TAPE_W, ROW_H))
 
 
-## Camera distance and height (metres), the zoom range (metres) and one hex across (metres).
-func set_zoom_view(
-	distance_m: float, height_m: float, min_m: float, max_m: float, hex_m: float
-) -> void:
+## Camera distance and height and the zoom range (metres).
+func set_zoom_view(distance_m: float, height_m: float, min_m: float, max_m: float) -> void:
 	var value := log(maxf(distance_m, 0.001)) / log(10.0)
 	if not _has_zoom or (is_inside_tree() and not can_process()):  # screenshot runs: no easing
 		_zoom_shown = value
@@ -86,7 +82,6 @@ func set_zoom_view(
 	_height_m = height_m
 	_min_m = min_m
 	_max_m = max_m
-	_hex_m = hex_m
 
 
 ## The camera distance the strip is going to (metres).
@@ -222,8 +217,6 @@ func _draw_tape(tape: Rect2) -> void:
 				LABEL_SIZE,
 				text_color
 			)
-			if is_equal_approx(tick["metres"], _hex_m):
-				_draw_hex_mark(Vector2(x - w * 0.5 - 6.0, base_y - 3.5), fade)
 	draw_colored_polygon(
 		PackedVector2Array(
 			[
@@ -240,16 +233,6 @@ func _draw_tape(tape: Rect2) -> void:
 		_c(Color(UiPalette.AMBER, 0.6)),
 		1.0
 	)
-
-
-func _draw_hex_mark(centre: Vector2, fade: float) -> void:
-	var pts := PackedVector2Array()
-	for i in 7:
-		var a := PI / 3.0 * i
-		pts.append(centre + Vector2(cos(a), sin(a)) * HEX_RADIUS)
-	var color := _c(UiPalette.AMBER)
-	color.a *= fade
-	draw_polyline(pts, color, 1.0, true)
 
 
 func _draw_hatch(tape: Rect2, area: Rect2) -> void:
@@ -281,12 +264,18 @@ func _draw_row(row: Rect2) -> void:
 	var base := mid + (small.get_ascent(9) - small.get_descent(9)) * 0.5
 	var x := row.position.x + 8.0
 	draw_string(
-		small, Vector2(x, base), "HEX", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, _c(UiPalette.HUD_MUTED)
+		small,
+		Vector2(x, base),
+		tr("MAP_POINT"),
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		9,
+		_c(UiPalette.HUD_MUTED)
 	)
 	draw_string(
 		small,
 		Vector2(x + 26.0, base),
-		hex_text,
+		point_text,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		9,

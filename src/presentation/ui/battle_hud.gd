@@ -624,10 +624,10 @@ func _build_zoom() -> void:
 	add_child(_minimap)
 
 
-## Feeds the zoom strip (TASK-267 / TASK-280): camera distance and height, zoom range and one hex,
-## in metres.
-func set_zoom(distance_m: float, height_m: float, min_m: float, max_m: float, hex_m: float) -> void:
-	_minimap.set_zoom_view(distance_m, height_m, min_m, max_m, hex_m)
+## Feeds the zoom strip (TASK-267 / TASK-280): camera distance and height and
+## the zoom range in metres.
+func set_zoom(distance_m: float, height_m: float, min_m: float, max_m: float) -> void:
+	_minimap.set_zoom_view(distance_m, height_m, min_m, max_m)
 
 
 ## The minimap with its zoom strip (bottom-right corner).

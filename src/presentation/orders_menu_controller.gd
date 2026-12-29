@@ -10,8 +10,8 @@ extends Node
 ##   hole (labelled UNIT) toggles the unit's full card (UnitPopup) in place of the summary – the
 ##   own unit's INFO of the target ring (TASK-089b), which the six orders replaced;
 ## - Move hands the unit to the normal move selection (signal), Dig in / Ambush are sent at once,
-##   Blind fire / Smoke / Scoot enter the targeting mode: the legal targets (OrdersMenuModel.
-##   targets, i.e. the tiles whose middle or enemy the command accepts) are highlighted, LMB sends
+##   Blind fire / Smoke / Scoot enter the targeting mode: the map shows where it may be aimed
+##   (OrdersMenuModel.targeting), LMB sends
 ##   the command for the very point or unit under the cursor (TASK-210), RMB / Esc cancels
 ##   without touching the state.
 ## Every command goes through GameSimulation.execute(); availability, costs and texts come from
@@ -21,9 +21,9 @@ extends Node
 signal opened(unit_id: int)
 ## Move was triggered: the battle selects the unit for the normal move selection.
 signal move_requested(unit_id: int)
-## The targeting mode started (`targets` to highlight, bar texts as translation keys) or ended
-## (empty `targets`, empty texts).
-signal targeting_changed(targets: Array[Vector2i], title: String, unit_text: String, hint: String)
+## The targeting mode started (`plan` = OrdersMenuModel.targeting, bar texts as translation keys) or
+## ended (empty `plan`, empty texts).
+signal targeting_changed(plan: Dictionary, title: String, unit_text: String, hint: String)
 ## An order the simulation accepted (the battle plays its cue).
 signal order_issued(order: StringName)
 ## A click or key that could not be used: the reason text (translation key) for a toast.
@@ -40,7 +40,7 @@ var _info: UnitPopup
 var _portrait_of: Callable  # (state, unit) -> Texture2D or null; empty = no portrait
 var _info_pinned := false
 var _model: Dictionary = {}  # OrdersMenuModel.build() of the open menu, {} = closed
-## The targeting mode: {unit_id, order, targets (Array[Vector2i])}, {} = off.
+## The targeting mode: {unit_id, order, plan (OrdersMenuModel.targeting)}, {} = off.
 var _targeting: Dictionary = {}
 
 
@@ -97,12 +97,14 @@ func unit_id() -> int:
 	return -1
 
 
-## The legal targets highlighted in the targeting mode (empty when off).
-func targeting_targets() -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	if is_targeting():
-		result.assign(_targeting["targets"])
-	return result
+## What the map shows in the targeting mode (OrdersMenuModel.targeting), {} when off.
+func targeting_plan() -> Dictionary:
+	return _targeting.get("plan", {})
+
+
+## Whether the order of the targeting mode may be aimed at metre point `point` / unit `clicked`.
+func accepts(point: Vector2, clicked: Unit = null) -> bool:
+	return is_targeting() and _aimed(point, clicked).validate(_sim.state) == ""
 
 
 ## The order of the targeting mode, &"" when off.
@@ -177,7 +179,7 @@ func cancel_targeting() -> bool:
 	if not is_targeting():
 		return false
 	_targeting = {}
-	targeting_changed.emit([] as Array[Vector2i], "", "", "")
+	targeting_changed.emit({}, "", "", "")
 	return true
 
 
@@ -276,14 +278,18 @@ func fire_at(point: Vector2, clicked: Unit = null) -> bool:
 	if not is_targeting():
 		return false
 	var action: StringName = _targeting["order"]
-	var at := clicked.position if clicked != null else point
-	var command := OrdersMenuModel.command(action, _targeting["unit_id"], at)
+	var command := _aimed(point, clicked)
 	var reason := command.validate(_sim.state)
 	if reason != "":
 		rejected.emit(OrdersMenuModel.reason_text(reason, action))
 		return false
 	cancel_targeting()
 	return _send(command, action)
+
+
+func _aimed(point: Vector2, clicked: Unit) -> Command:
+	var at := clicked.position if clicked != null else point
+	return OrdersMenuModel.command(_targeting["order"], _targeting["unit_id"], at)
 
 
 ## Keeps the ring and its card on the unit's projected position (clamped inside the viewport);
@@ -320,11 +326,11 @@ func _process(_delta: float) -> void:
 
 
 func _start_targeting(id: int, action: StringName) -> void:
-	var targets := OrdersMenuModel.targets(_sim.state, id, action)
-	_targeting = {"unit_id": id, "order": action, "targets": targets}
+	var plan := OrdersMenuModel.targeting(_sim.state, id, action)
+	_targeting = {"unit_id": id, "order": action, "plan": plan}
 	var unit := _sim.state.get_unit(id)
 	targeting_changed.emit(
-		targets,
+		plan,
 		OrdersMenuModel.title(action),
 		unit.definition.display_name if unit != null else "",
 		OrdersMenuModel.instruction(action)

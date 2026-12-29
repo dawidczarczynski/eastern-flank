@@ -133,10 +133,9 @@ static func terrain_mesh(view: MapView) -> ArrayMesh:
 	return result
 
 
-## Undoes what tests change on a MapView shared between them (TestCase.before_all): highlights
-## and camera distance. The built terrain stays.
+## Undoes what tests change on a MapView shared between them (TestCase.before_all): the
+## camera distance. The built terrain stays.
 static func reset_map_view(view: MapView) -> void:
-	view.clear_highlights()
 	view.set_camera_distance(CameraRig.DEFAULT_DISTANCE)
 
 

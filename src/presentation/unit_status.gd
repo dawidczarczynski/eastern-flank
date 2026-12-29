@@ -15,6 +15,12 @@ static func is_done(state: GameState, unit: Unit) -> bool:
 	return unit.has_attacked or AttackCommand.valid_targets(state, unit.id).is_empty()
 
 
+## Movement points left as the whole number the HUD shows: rounded up, so the few per cent a path
+## costs above the straight line do not hide a point.
+static func shown_moves(unit: Unit) -> int:
+	return ceili(unit.move_points_left())
+
+
 ## Pixel width of an HP bar fill for `hp` of `max_hp` on a bar `width` wide.
 static func hp_fill_width(hp: int, max_hp: int, width: int) -> int:
 	if max_hp <= 0:

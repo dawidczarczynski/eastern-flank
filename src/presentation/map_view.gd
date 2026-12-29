@@ -42,41 +42,6 @@ const DETAIL_TILE := 1.45
 const DETAIL_SIZE := 256
 ## RING_WATER_OFF=1 keeps the map's own water at HIGH (TASK-226b, `ring_water_on`).
 const RING_WATER_OFF_ENV := "RING_WATER_OFF"
-## Overlay design values (TASK-017): patch scale, ring radii, alpha and lift above the ground.
-## Overlay shapes: Vector2(scale, 0) is a hex patch, Vector2(r0, r1) a hex ring.
-## Reach (TASK-049): outline along the outer boundary only, plus a dim over land outside it.
-const REACH_LINE_WIDTH := 0.1
-const REACH_LINE_ALPHA := 1.0
-const REACH_LINE_LIFT := 0.045
-const REACH_LINE_SEGMENTS := 3
-const DIM_COLOR := Color("#0b0f0a", 0.6)
-const DIM_SHAPE := Vector2(1.0, 0.0)
-const DIM_LIFT := 0.035
-const ATTACK_COLOR := Color("#e07c5e")
-const ATTACK_FILL_SHAPE := Vector2(0.9, 0.0)
-const ATTACK_FILL_ALPHA := 0.25
-const ATTACK_FILL_LIFT := 0.035
-const ATTACK_RING_SHAPE := Vector2(0.86, 0.98)
-const ATTACK_RING_ALPHA := 0.9
-const ATTACK_RING_LIFT := 0.04
-## Targets of a targeted order (TASK-082, README §04): #e2c069, fill .16, ring .6.
-const ORDER_TARGET_COLOR := Color("#e2c069")
-const ORDER_TARGET_FILL_ALPHA := 0.16
-const ORDER_TARGET_RING_ALPHA := 0.6
-## A wider band than the attack ring: the pale #e2c069 must read on sunlit fields at battle zoom.
-const ORDER_TARGET_RING_SHAPE := Vector2(0.76, 0.98)
-## Attack range (TASK-011): boundary outline + a very faint tint, in a warm threat colour that
-## differs from the faction reach wash and the red-orange attack-target markers.
-const RANGE_COLOR := Color("#f2b134")
-const RANGE_FILL_SHAPE := Vector2(0.98, 0.0)
-const RANGE_FILL_ALPHA := 0.07
-const RANGE_FILL_LIFT := 0.025
-const RANGE_LINE_WIDTH := 0.07
-const RANGE_LINE_ALPHA := 0.95
-const RANGE_LINE_LIFT := 0.045
-const RANGE_LINE_SEGMENTS := 3
-const PATCH_SUBDIVISIONS := 4
-const RING_SEGMENTS := 5
 ## Scatter (TASK-018): view-local seed (never the simulation RNG) and mesh values.
 const SCATTER_SEED := 20240518
 const ROCK_COLOR_A := Color("#7d776a")
@@ -226,19 +191,7 @@ var _backdrop_types: BackdropTypes
 var _tiles_root := Node3D.new()
 ## The mirror of the lakes (ULTRA, TASK-317e); null without one.
 var _mirror: WaterMirror
-var _reach_line := MeshInstance3D.new()
-var _dim := MeshInstance3D.new()
-## Reach tiles of the current selection (the unit's own tile excluded) and its colour.
 var _camera_distance := CameraRig.DEFAULT_DISTANCE
-var _attack_fill := MeshInstance3D.new()
-var _attack_ring := MeshInstance3D.new()
-var _order_fill := MeshInstance3D.new()
-var _order_ring := MeshInstance3D.new()
-var _range_fill := MeshInstance3D.new()
-var _range_line := MeshInstance3D.new()
-## Draped overlay vertices (lift 0) per shape and tile: shape -> {Vector2i -> PackedVector3Array}.
-## The terrain never changes, so each tile is draped once instead of on every rebuild.
-var _shape_cache: Dictionary = {}
 var _trees := TreeField.new()
 
 
@@ -253,20 +206,6 @@ func _ready() -> void:
 	add_child(_vegetation.lines)
 	add_child(_vegetation.areas)
 	add_child(_vegetation.places)
-	for overlay in [
-		_reach_line,
-		_dim,
-		_attack_fill,
-		_attack_ring,
-		_order_fill,
-		_order_ring,
-		_range_fill,
-		_range_line
-	]:
-		var instance: MeshInstance3D = overlay
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		instance.visible = false
-		add_child(instance)
 
 
 ## Worker threads may still be planning chunks of this view: let them finish before it goes.
@@ -376,7 +315,6 @@ func build(grid: HexGrid) -> void:
 	_vegetation.reset(_chunks, quality.get("small_chunk_rings", false), threads, quality)
 	_grid = grid
 	FeatureRibbonPlanner.clear_footprints(grid)
-	_shape_cache.clear()
 	_clear_children(_tiles_root)
 	_mirror = null
 	var centers: Array[Vector3] = []
@@ -1726,12 +1664,6 @@ static func off_map_value() -> float:
 	return TRUE_BACKDROP_VALUE
 
 
-## Height of the terrain mesh at (x, z) (TerrainLattice.mesh_height_at): matches the drawn mesh
-## exactly (lines never sink into it) and is much cheaper than TerrainSurface.ground_height.
-func _mesh_ground_height(x: float, z: float) -> float:
-	return _lattice.mesh_height_at(x, z)
-
-
 func center() -> Vector3:
 	var sum := Vector3.ZERO
 	var tiles := _grid.coords()
@@ -1744,101 +1676,6 @@ func _clear_children(root: Node3D) -> void:
 	for child in root.get_children():
 		root.remove_child(child)
 		child.queue_free()
-
-
-## Reach outline (outer boundary of reach + the unit tile) in the faction colour `color`, and a
-## dim over every land tile outside it.
-func show_reach(coords: Array[Vector2i], color: Color, unit_tile: Vector2i) -> void:
-	var reach := {}
-	for c in coords:
-		reach[c] = true
-	var area: Array[Vector2i] = coords.duplicate()
-	area.append(unit_tile)
-	var edges := OverlayGeometry.boundary_edges(area, hex_size)
-	var ribbons := OverlayGeometry.edge_ribbons(edges, REACH_LINE_WIDTH, REACH_LINE_SEGMENTS)
-	_reach_line.mesh = _triangles_mesh(_drape(ribbons, 0.0))
-	_reach_line.position.y = REACH_LINE_LIFT
-	_reach_line.material_override = _overlay_material(Color(color, REACH_LINE_ALPHA))
-	_reach_line.visible = true
-	var outside: Array[Vector2i] = []
-	for c in _grid.coords():
-		if _grid.get_terrain(c) != Terrain.Type.WATER and not reach.has(c) and c != unit_tile:
-			outside.append(c)
-	_set_overlay(_dim, outside, DIM_SHAPE, DIM_COLOR, DIM_LIFT)
-
-
-## Marks tiles holding attackable enemies (ring + wash). Replaces only the previous markers.
-func show_attack_targets(coords: Array[Vector2i]) -> void:
-	_set_overlay(
-		_attack_fill,
-		coords,
-		ATTACK_FILL_SHAPE,
-		Color(ATTACK_COLOR, ATTACK_FILL_ALPHA),
-		ATTACK_FILL_LIFT
-	)
-	_set_overlay(
-		_attack_ring,
-		coords,
-		ATTACK_RING_SHAPE,
-		Color(ATTACK_COLOR, ATTACK_RING_ALPHA),
-		ATTACK_RING_LIFT
-	)
-
-
-## Marks the legal targets of a targeted order (TASK-082 targeting mode): fill + ring in
-## ORDER_TARGET_COLOR. An empty list clears them.
-func show_order_targets(coords: Array[Vector2i]) -> void:
-	_set_overlay(
-		_order_fill,
-		coords,
-		ATTACK_FILL_SHAPE,
-		Color(ORDER_TARGET_COLOR, ORDER_TARGET_FILL_ALPHA),
-		ATTACK_FILL_LIFT
-	)
-	_set_overlay(
-		_order_ring,
-		coords,
-		ORDER_TARGET_RING_SHAPE,
-		Color(ORDER_TARGET_COLOR, ORDER_TARGET_RING_ALPHA),
-		ATTACK_RING_LIFT
-	)
-
-
-## Marks the tiles a ranged unit can shoot at (RangeOverlayModel sets): tint and outline of the
-## effective range, a paler band for the `extended` range and a dark wash on the `blocked` tiles
-## (RangeOverlayMesh). Two meshes in all, the tints are vertex colours.
-func show_attack_range(
-	effective: Array[Vector2i], extended: Array[Vector2i] = [], blocked: Array[Vector2i] = []
-) -> void:
-	var any := not effective.is_empty() or not extended.is_empty()
-	_range_fill.visible = any
-	_range_line.visible = any
-	if not any:
-		_range_fill.mesh = null
-		_range_line.mesh = null
-		return
-	var tile_shape := func(c: Vector2i) -> PackedVector3Array:
-		return _tile_shape(c, RANGE_FILL_SHAPE)
-	var fill := RangeOverlayMesh.fill(effective, extended, blocked, tile_shape)
-	_range_fill.mesh = _triangles_mesh(fill[0], fill[1])
-	_range_fill.position.y = RANGE_FILL_LIFT
-	_range_fill.material_override = _overlay_material(Color.WHITE, false)
-	var outline := RangeOverlayMesh.outline(effective, extended, hex_size, _drape)
-	_range_line.mesh = _triangles_mesh(outline[0], outline[1])
-	_range_line.position.y = RANGE_LINE_LIFT
-	_range_line.material_override = _overlay_material(Color.WHITE)
-
-
-func clear_attack_range() -> void:
-	show_attack_range([] as Array[Vector2i])
-
-
-## Clears the reach wash, the attack-target markers and the attack range.
-func clear_highlights() -> void:
-	clear_attack_range()
-	for instance in [_reach_line, _dim, _attack_fill, _attack_ring]:
-		(instance as MeshInstance3D).visible = false
-		(instance as MeshInstance3D).mesh = null
 
 
 ## Camera distance drives the near terrain and the full buildings (called by the battle
@@ -1854,37 +1691,6 @@ func set_camera_distance(distance: float) -> void:
 			# LOD0 and the flattening only with the near terrain (TASK-195a).
 			_chunks.set_enabled(BuildingField.NEAR_LAYER, _near_on)
 			_buildings.set_near_on(_near_on)
-
-
-## One merged mesh of `shape` over all `coords`, lifted by moving the instance.
-func _set_overlay(
-	instance: MeshInstance3D, coords: Array[Vector2i], shape: Vector2, color: Color, lift: float
-) -> void:
-	instance.visible = not coords.is_empty()
-	if coords.is_empty():
-		instance.mesh = null
-		return
-	var vertices := PackedVector3Array()
-	for c in coords:
-		vertices.append_array(_tile_shape(c, shape))
-	instance.mesh = _triangles_mesh(vertices)
-	instance.position.y = lift
-	instance.material_override = _overlay_material(color, shape.y != 0.0)  # patches: fills
-
-
-## Draped (lift 0) triangle list of `shape` on tile `c`, cached (see _shape_cache).
-func _tile_shape(c: Vector2i, shape: Vector2) -> PackedVector3Array:
-	var per_tile: Dictionary = _shape_cache.get_or_add(shape, {})
-	if not per_tile.has(c):
-		var center := Hex.to_world(c, hex_size)
-		var c2 := Vector2(center.x, center.z)
-		var flat := (
-			OverlayGeometry.hex_patch(c2, shape.x, PATCH_SUBDIVISIONS)
-			if shape.y == 0.0
-			else OverlayGeometry.hex_ring(c2, shape.x, shape.y, RING_SEGMENTS)
-		)
-		per_tile[c] = _drape(flat, 0.0)
-	return per_tile[c]
 
 
 ## Ribbon and bridge points: the exact ground (TerrainSurface), which the near terrain LOD draws
@@ -1905,28 +1711,3 @@ func _road_drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:
 	return LatticeDrape.drape(
 		points, _surface.ground_height, _lattice.origin, TerrainNear.STEP, lift, threads
 	)
-
-
-## Overlay points follow the drawn mesh (_mesh_ground_height), not TerrainSurface.ground_height:
-## the mesh is a coarse linear interpolation of the surface, so hills can poke through
-## overlays that follow the exact surface, and the mesh query is ~100x cheaper in GDScript
-## (thousands of vertices per rebuild).
-func _drape(points: PackedVector2Array, lift: float) -> PackedVector3Array:
-	return OverlayGeometry.drape_with(points, _mesh_ground_height, lift)
-
-
-static func _triangles_mesh(
-	vertices: PackedVector3Array, colors := PackedColorArray()
-) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	if not colors.is_empty():
-		arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-static func _overlay_material(color: Color, pulled := true) -> ShaderMaterial:
-	return GroundOverlay.material(color, pulled)

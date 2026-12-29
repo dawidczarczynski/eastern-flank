@@ -19,7 +19,7 @@ var root: Control
 var screen := {}  # unit id -> Vector2, the fake projection
 var allowed := true
 var executed: Array[Dictionary] = []  # events the simulation emitted
-var highlighted: Array[Vector2i] = []
+var highlighted := {}
 var bar_title := ""
 var moves: Array[int] = []
 var rejections: Array[String] = []
@@ -47,8 +47,8 @@ func before_each() -> void:
 	root.add_child(menu)
 	menu.set_process(false)
 	menu.targeting_changed.connect(
-		func(targets: Array[Vector2i], title: String, _u: String, _h: String) -> void:
-			highlighted = targets
+		func(plan: Dictionary, title: String, _u: String, _h: String) -> void:
+			highlighted = plan
 			bar_title = title
 	)
 	menu.move_requested.connect(func(id: int) -> void: moves.append(id))
@@ -179,9 +179,10 @@ func test_targeting_highlights_exactly_the_legal_targets() -> void:
 	menu.handle_key(KEY_2)  # Blind fire
 	assert_true(menu.is_targeting())
 	assert_eq(menu.targeting_order(), OrderRules.BLIND_FIRE)
-	var legal := OrdersMenuModel.targets(state, tank.id, OrderRules.BLIND_FIRE)
-	assert_eq(highlighted, legal)
-	assert_eq(highlighted, [Fixtures.hex(enemy.position)] as Array[Vector2i])
+	assert_eq(highlighted, OrdersMenuModel.targeting(state, tank.id, OrderRules.BLIND_FIRE))
+	assert_eq(highlighted["enemies"], [enemy.id] as Array[int])
+	assert_true(menu.accepts(enemy.position, enemy))
+	assert_false(menu.accepts(Fixtures.at(Vector2i(1, 0))), "bare ground")
 	assert_eq(bar_title, "Blind fire")
 	menu.handle_key(KEY_3)  # Smoke from the menu is not reachable while targeting
 	assert_eq(menu.targeting_order(), OrderRules.BLIND_FIRE)

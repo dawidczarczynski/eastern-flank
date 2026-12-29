@@ -17,31 +17,16 @@ const DIE_DARKEN_ALPHA := 0.6
 const DIE_DURATION := EventQueue.DEATH_DURATION - DIE_DARKEN_DURATION
 ## Wreck death (TASK-065) uses the same total time as the plain death (EventQueue.DEATH_DURATION).
 const WRECK_DURATION := EventQueue.DEATH_DURATION
-## Marker design values (scene.js placeMarker / markerFill).
-const RING_INNER := 0.6
-const RING_OUTER := 0.72
-const RING_OUTER_SELECTED := 0.8
-const RING_LIFT := 0.035
-const RING_ALPHA := 0.8
-const RING_ALPHA_DONE := 0.45
-const FILL_SCALE := 0.6
-const FILL_LIFT := 0.03
-const FILL_ALPHA := 0.06
-const FILL_ALPHA_HOVERED := 0.2
-const FILL_ALPHA_SELECTED := 0.32
-const RING_SEGMENTS := 5
 ## Instance transparency of a carried unit (55 % opacity).
 const GHOST_TRANSPARENCY := 0.45
-const FILL_SUBDIVISIONS := 4
-## Whether the selected unit's hex shows its ring and fill. Temporarily off (human 2026-12-05):
-## the selected unit is marked only by its label; the other units keep their hex markers.
-const SELECTED_HEX_MARKER := false
 
 ## One unlit white material shared by every hit flash (events play one at a time).
 static var _flash_material: StandardMaterial3D
 
 ## Graphics quality switches (GraphicsQuality.features), set by BattleController before use.
 var quality: Dictionary = {}
+## Footprint radius in world units (GameState.radius_of; set by BattleController before setup).
+var footprint_radius := 0.65
 ## The battle's shared effect pools (TASK-233, set by BattleController before setup; null = the
 ## view owns its own light / emitters, as the tests and the catalog do).
 var light_pool: FireLightPool
@@ -73,18 +58,14 @@ var _ghost_material: StandardMaterial3D
 ## pass would draw as ghosts.
 var _overlay: StandardMaterial3D
 var _label: UnitLabel
-var _ring := MeshInstance3D.new()
-var _fill := MeshInstance3D.new()
-## A model of a company group other than its lead: no hex marker, no label (hide_markers).
+var _mark := UnitMark.new()
+## A model of a company group other than its lead: no ground mark, no label (hide_markers).
 var _marker_hidden := false
 var _unit: Unit  # kept for reveal() while concealed
 var _is_ghost := false
-var _ring_material := _marker_material()
-var _fill_material := _marker_material(false)
 var _ground_height: Callable
 var _marker_origin := Vector3.INF  # where the marker geometry was last built
-var _marker_selected := false  # selected state the ring geometry was built for
-var _ring_thin := 1.0  # share of the ring band's width kept close up (_thin_ring)
+var _marker_yaw := INF  # the yaw the mark's wedge shows
 var _owner_color := Color.WHITE
 var _selected := false
 var _hovered := false
@@ -153,12 +134,7 @@ func setup(
 		var wind := Wind.DIRECTION.normalized() * Wind.strength()
 		_fx.setup(model, _model, unit.definition.unit_class, wind, motion_pool)
 
-	for marker: MeshInstance3D in [_ring, _fill]:
-		marker.top_level = true  # vertices are in world space
-		marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(marker)
-	_ring.material_override = _ring_material
-	_fill.material_override = _fill_material
+	add_child(_mark)
 
 	_label = UnitLabel.new()
 	hud_root.add_child(_label)
@@ -184,8 +160,10 @@ func _setup_condition(unit: Unit) -> void:
 func _process(_delta: float) -> void:
 	if _dying:
 		return
-	if _ring.visible and global_position != _marker_origin:
-		_rebuild_marker_geometry()  # the unit is sliding: keep the marker on the ground
+	if _mark.visible:
+		if global_position != _marker_origin:
+			_rebuild_marker_geometry()  # the unit is sliding: keep the marker on the ground
+		_turn_mark()
 	_update_label()
 
 
@@ -225,7 +203,7 @@ func set_place(at: Vector3, yaw: float) -> void:
 	_finish_move()
 	position = at
 	set_facing_yaw(yaw)
-	if _ring.visible:
+	if _mark.visible:
 		_rebuild_marker_geometry()
 	_update_label()
 
@@ -422,7 +400,7 @@ func _finish_move() -> void:
 
 
 ## For a model of a company group that is not its lead (TASK-136 draws one marker per unit; the
-## frame suite's stress battle, BattleController.debug_stress): no hex marker and no label, ever.
+## frame suite's stress battle, BattleController.debug_stress): no ground mark and no label, ever.
 func hide_markers() -> void:
 	_marker_hidden = true
 	_set_markers_visible(false)
@@ -431,9 +409,7 @@ func hide_markers() -> void:
 
 func _set_markers_visible(markers_visible: bool) -> void:
 	markers_visible = markers_visible and not _marker_hidden
-	markers_visible = markers_visible and (SELECTED_HEX_MARKER or not _selected)
-	_ring.visible = markers_visible
-	_fill.visible = markers_visible
+	_mark.visible = markers_visible
 	if markers_visible and global_position != _marker_origin:
 		_rebuild_marker_geometry()
 
@@ -687,8 +663,7 @@ func _begin_death() -> void:
 	# Defensive: a unit may die while its move tween is still running – snap to its target.
 	_finish_move()
 	_reset_hit()
-	_ring.queue_free()
-	_fill.queue_free()
+	_mark.queue_free()
 	_label.queue_free()
 
 
@@ -920,25 +895,10 @@ func _update_label() -> void:
 
 ## Grows the model when it would project too small to see (ModelSizeFloor); 1:1 close up.
 func _apply_size_floor(camera: Camera3D) -> void:
-	_thin_ring(camera)
 	if _pivot == null or _pivot.get_parent() != self:
 		return
 	var length := ModelSizeFloor.length_of(_model_box)
 	_pivot.scale = Vector3.ONE * ModelSizeFloor.boost_for(camera, ground_point(), length)
-
-
-## Thins the hex ring's band when the camera is closer than 3 units (TASK-137,
-## OverlayGeometry.ring_band_scale): the ring stays hex-sized; rebuilt only when the step changes.
-func _thin_ring(camera: Camera3D) -> void:
-	if camera == null or _ring == null or not _ring.visible:
-		return
-	var height := camera.get_viewport().get_visible_rect().size.y
-	var distance := camera.global_position.distance_to(ground_point())
-	var band := RING_OUTER - RING_INNER
-	var thin := OverlayGeometry.ring_band_scale(distance, camera.fov, height, band)
-	if not is_equal_approx(thin, _ring_thin):
-		_ring_thin = thin
-		_rebuild_marker_geometry()
 
 
 ## Bounding box (in the Body pivot's space) of the model's meshes visible at setup.
@@ -1042,34 +1002,28 @@ func _world_position() -> Vector3:
 	return global_position if is_inside_tree() else position
 
 
-## Alphas and ring width follow the selected / hovered / done state.
+## The mark's colour and strength follow the selected / hovered / done state.
 func _refresh_markers() -> void:
-	var ring_alpha := RING_ALPHA_DONE if _done else RING_ALPHA
-	GroundOverlay.set_color(_ring_material, Color(_owner_color, ring_alpha))
-	var fill_alpha := FILL_ALPHA
-	if _selected:
-		fill_alpha = FILL_ALPHA_SELECTED
-	elif _hovered:
-		fill_alpha = FILL_ALPHA_HOVERED
-	GroundOverlay.set_color(_fill_material, Color(_owner_color, fill_alpha))
-	if _selected != _marker_selected or _marker_origin == Vector3.INF:
+	_mark.style(_owner_color, _selected, _hovered, _done)
+	if _marker_origin == Vector3.INF:
 		_rebuild_marker_geometry()
-	if not SELECTED_HEX_MARKER and _move_points.is_empty():
-		_set_markers_visible(true)  # hides the selected unit's hex marker, shows the others
+	_turn_mark()
 
 
 func _rebuild_marker_geometry() -> void:
 	var center := _world_position()
 	_marker_origin = center
-	_marker_selected = _selected
-	var c2 := Vector2(center.x, center.z)
-	var outer := RING_OUTER_SELECTED if _selected else RING_OUTER
-	outer = RING_INNER + (outer - RING_INNER) * _ring_thin
-	var ring := OverlayGeometry.hex_ring(c2, RING_INNER, outer, RING_SEGMENTS)
-	var fill := OverlayGeometry.hex_patch(c2, FILL_SCALE, FILL_SUBDIVISIONS)
-	_ring.mesh = OverlayGeometry.draped_mesh(ring, _ground_height, RING_LIFT, center.y)
-	_fill.mesh = OverlayGeometry.draped_mesh(fill, _ground_height, FILL_LIFT, center.y)
+	_mark.radius = footprint_radius
+	_mark.drape(center, _ground_height)
 
 
-static func _marker_material(pulled := true) -> ShaderMaterial:
-	return GroundOverlay.material(Color(1, 1, 1, 0), pulled)
+func _turn_mark() -> void:
+	var yaw := facing_yaw()
+	if yaw != _marker_yaw:
+		_marker_yaw = yaw
+		_mark.set_yaw(yaw)
+
+
+## The unit's mark on the ground.
+func mark() -> UnitMark:
+	return _mark

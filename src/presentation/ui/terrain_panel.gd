@@ -1,14 +1,14 @@
 class_name TerrainPanel
 extends HBoxContainer
 ## Terrain strip in the left zone of the bottom bar (TASK-079, TASK-139, docs/design/hud_v3/
-## README.md "07 Bottom command bar"): a tab with the hex, the terrain name, the city, three
+## README.md "07 Bottom command bar"): a tab, the terrain name, the city, three
 ## key / value columns, tags and the path chip. Text comes from TerrainPanelModel (untranslated
 ## English); this widget only translates and lays it out. Ignores the mouse. Without a hovered
-## hex it shows `HOVER A HEX`; the strip keeps its width so the bar does not jump. A railway hex
-## (TASK-299) shows the rail line (TerrainPanelModel.rail_text) in the city line's place and look;
-## it may run under the columns, up to the strip's width, without widening the strip.
+## point it shows `HOVER THE MAP`; the strip keeps its width so the bar does not jump. Railway
+## ground (TASK-299) shows the rail line (TerrainPanelModel.rail_text) in the city line's place and
+## look; it may run under the columns, up to the strip's width, without widening the strip.
 
-## Fixed slot widths: the strip never changes width with the hovered hex.
+## Fixed slot widths: the strip never changes width with the hovered ground.
 const TITLE_WIDTH := 100
 const COLUMN_WIDTH := 58
 const SIDE_WIDTH := 112  # path chip over the tags
@@ -38,7 +38,7 @@ func _init() -> void:
 	# Text is translated here; keep Labels from translating the composed strings again.
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_empty = _label(HudTheme.mono(500, 1), COLUMN_SIZE, UiPalette.HUD_MUTED)
-	_empty.text = tr("HOVER A HEX").to_upper()
+	_empty.text = tr("HOVER THE MAP").to_upper()
 	add_child(_empty)
 	_content = HBoxContainer.new()
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -108,7 +108,7 @@ func _init() -> void:
 	clear()
 
 
-## No hovered hex: the placeholder instead of the strip.
+## No hovered point: the placeholder instead of the strip.
 func clear() -> void:
 	_content.hide()
 	_empty.show()
@@ -117,7 +117,7 @@ func clear() -> void:
 ## Shows the strip for a TerrainPanelModel.build() result; `accent` colours the path chip (the
 ## active faction).
 func show_tile(model: Dictionary, accent := UiPalette.AMBER) -> void:
-	_tab.text = (tr("HEX %s") % model["hex"]).to_upper()
+	_tab.text = tr("TERRAIN").to_upper()
 	_name_label.text = tr(model["name"] as String).to_upper()
 	var city: String = model.get("city", "")
 	_city_label.text = "◆ %s" % tr(city)

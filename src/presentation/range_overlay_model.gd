@@ -1,34 +1,39 @@
 class_name RangeOverlayModel
 extends RefCounted
-## Pure model of the range overlay of a selected unit (TASK-131b): which hexes it can fire at.
-## build() returns three sets of grid coordinates (the unit's own hex and off-map hexes never
-## appear; hexes closer than the minimum range are not marked):
-## - effective: min_hexes <= distance <= effective_hexes;
-## - extended: effective_hexes < distance <= max_hexes (reduced hit chance);
-## - blocked: the hexes of the two sets above that direct fire cannot see (their centres,
-##   GameState.has_line_of_sight); always empty for artillery.
-## The outline of the view is drawn around effective and effective + extended; blocked hexes are
-## dimmed. Whole-map artillery simply gets every hex outside the minimum range.
+## Pure model of the range circles of a unit (TASK-211): the effective, maximum and minimum range
+## of its weapon in metres and the thin rings every kilometre inside the maximum. Which ground
+## direct fire cannot see is RangeSight; indirect fire has no such parts.
+
+## Ranges below this are not drawn (the circle would hide under the unit).
+const SHOWN_FROM_M := 500
+const RING_EVERY_M := 1000
+## At most this many kilometre rings, however far the weapon reaches.
+const MAX_RINGS := 5
+## A kilometre ring this close to the effective or maximum range is left out (two lines in one).
+const RING_GAP_M := 150
 
 
-static func build(state: GameState, unit: Unit) -> Dictionary:
-	var definition := unit.definition
-	var effective: Array[Vector2i] = []
-	var extended: Array[Vector2i] = []
-	var blocked: Array[Vector2i] = []
-	var min_hexes := definition.min_hexes()
-	var effective_hexes := definition.effective_hexes()
-	var max_hexes := definition.max_hexes()
-	var direct := not definition.is_indirect()
-	var own := HexBridge.hex_of(state, unit)
-	for c in state.map.grid().coords():
-		var d := Hex.distance(own, c)
-		if d == 0 or d < min_hexes or d > max_hexes:
-			continue
-		if d <= effective_hexes:
-			effective.append(c)
-		else:
-			extended.append(c)
-		if direct and not state.has_line_of_sight(unit.position, HexBridge.centre(state, c)):
-			blocked.append(c)
-	return {"effective": effective, "extended": extended, "blocked": blocked}
+static func shown(definition: UnitDefinition) -> bool:
+	return definition.max_range_m >= SHOWN_FROM_M
+
+
+## {min_m, effective_m (0 = same as the maximum), max_m, indirect, rings_m}.
+static func build(definition: UnitDefinition) -> Dictionary:
+	var effective := definition.effective_range_m
+	var rings := PackedInt32Array()
+	var ring := RING_EVERY_M
+	while ring < definition.max_range_m and rings.size() < MAX_RINGS:
+		if (
+			absi(ring - effective) >= RING_GAP_M
+			and definition.max_range_m - ring >= RING_GAP_M
+			and ring > definition.min_range_m
+		):
+			rings.append(ring)
+		ring += RING_EVERY_M
+	return {
+		"min_m": definition.min_range_m,
+		"effective_m": effective if effective < definition.max_range_m else 0,
+		"max_m": definition.max_range_m,
+		"indirect": definition.is_indirect(),
+		"rings_m": rings,
+	}

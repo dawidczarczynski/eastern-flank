@@ -1,5 +1,5 @@
 extends TestCase
-## TASK-131b: the range overlay sets (effective / extended / blocked) of a selected unit and the
+## TASK-211: the range circles in metres, the ground direct fire cannot see (RangeSight) and the
 ## range texts.
 
 const Fixtures := preload("res://tests/fixtures.gd")
@@ -17,54 +17,81 @@ func _flat_state(radius: int) -> GameState:
 	return Fixtures.battle(grid, 2, 1)
 
 
-func _distances(coords: Array) -> Array[int]:
-	var result: Array[int] = []
-	for c: Vector2i in coords:
-		if not result.has(Hex.distance(Vector2i.ZERO, c)):
-			result.append(Hex.distance(Vector2i.ZERO, c))
-	result.sort()
-	return result
+func test_a_tank_has_an_effective_and_a_maximum_circle_and_rings_between() -> void:
+	var model := RangeOverlayModel.build(T72B3)
+	assert_eq([model["min_m"], model["effective_m"], model["max_m"]], [0, 2000, 3000])
+	assert_eq(model["rings_m"], PackedInt32Array([1000]), "2 and 3 km are the circles themselves")
+	assert_false(model["indirect"])
 
 
-func test_tank_on_open_plains_has_the_8_and_12_rings_and_nothing_blocked() -> void:
-	var state := _flat_state(14)
-	var unit := state.add_unit(1, T72B3, Fixtures.at(Vector2i.ZERO))
-	var sets := RangeOverlayModel.build(state, unit)
-	assert_eq(_distances(sets["effective"]), [1, 2, 3, 4, 5, 6, 7, 8] as Array[int])
-	assert_eq(_distances(sets["extended"]), [9, 10, 11, 12] as Array[int])
-	assert_true((sets["blocked"] as Array).is_empty())
+func test_artillery_has_a_minimum_circle_and_a_bounded_number_of_rings() -> void:
+	var model := RangeOverlayModel.build(URAGAN)
+	assert_eq(model["min_m"], 750)
+	assert_true(model["indirect"])
+	assert_eq((model["rings_m"] as PackedInt32Array).size(), RangeOverlayModel.MAX_RINGS)
 
 
-func test_a_forest_blocks_the_hexes_behind_it_for_a_tank_but_not_for_homar() -> void:
-	var state := _flat_state(14)
+func test_every_shipped_unit_has_ordered_circles() -> void:
+	for path: String in DirAccess.get_files_at("res://data/units"):
+		if not path.ends_with(".tres"):
+			continue
+		var model := RangeOverlayModel.build(load("res://data/units/" + path) as UnitDefinition)
+		var effective: int = model["effective_m"]
+		assert_true(effective == 0 or effective < model["max_m"], path)
+		for ring: int in model["rings_m"]:
+			assert_true(
+				ring > model["min_m"] and ring < model["max_m"], "%s ring %d" % [path, ring]
+			)
+
+
+func test_sight_sees_everything_on_an_open_plain() -> void:
+	var state := _flat_state(5)
+	var sight := RangeSight.new(SightLines.of_state(state), Vector2.ZERO, 600.0, state.map.bounds_m)
+	assert_true(sight.advance())
+	assert_true(sight.traces > 0)
+	assert_false(sight.data.has(0))
+
+
+func test_sight_is_blocked_behind_a_forest_as_the_fire_rules_say() -> void:
+	var state := _flat_state(8)
 	state.map.grid().set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
-	var tank := state.add_unit(1, T72B3, Fixtures.at(Vector2i.ZERO))
-	var sets := RangeOverlayModel.build(state, tank)
-	assert_true((sets["blocked"] as Array).has(Vector2i(5, 0)))
-	assert_false((sets["blocked"] as Array).has(Vector2i(1, 0)))
-	var homar := state.add_unit(0, HOMAR, Fixtures.at(Vector2i(0, 5)))
-	assert_true((RangeOverlayModel.build(state, homar)["blocked"] as Array).is_empty())
+	var sight := RangeSight.new(
+		SightLines.of_state(state), Vector2.ZERO, 1500.0, state.map.bounds_m
+	)
+	sight.advance()
+	assert_true(sight.sees(Fixtures.at(Vector2i(1, 0))), "before the wood")
+	assert_false(sight.sees(Fixtures.at(Vector2i(5, 0))), "behind the wood")
+	assert_true(sight.sees(Fixtures.at(Vector2i(-5, 0))), "the other side")
+	for azimuth in [0, 7, 96]:
+		for step in sight.steps:
+			var p := sight.sample_point(azimuth, step)
+			if state.map.bounds_m.has_point(p):
+				assert_eq(sight.sees(p), state.has_line_of_sight(Vector2.ZERO, p), str(p))
 
 
-func test_artillery_covers_every_map_hex_outside_the_minimum_range() -> void:
-	var state := _flat_state(6)
-	var unit := state.add_unit(0, URAGAN, Fixtures.at(Vector2i.ZERO))
-	var sets := RangeOverlayModel.build(state, unit)
-	var covered := {}
-	for key: String in ["effective", "extended"]:
-		for c: Vector2i in sets[key]:
-			assert_true(state.map.grid().has_tile(c), "off-map hex %s" % c)
-			covered[c] = true
-	for c in state.map.grid().coords():
-		assert_eq(covered.has(c), Hex.distance(Vector2i.ZERO, c) >= 3, str(c))
+func test_sight_far_beyond_the_map_costs_no_more_than_the_map() -> void:
+	var state := _flat_state(2)
+	var lines := SightLines.of_state(state)
+	var sight := RangeSight.new(lines, Vector2.ZERO, 35000.0, state.map.bounds_m)
+	sight.advance()
+	assert_true(sight.reach_m <= state.map.bounds_m.size.length())
+	assert_true(sight.traces < RangeSight.AZIMUTHS * RangeSight.MAX_STEPS)
+
+
+func test_sight_stops_on_request_and_goes_on_later() -> void:
+	var state := _flat_state(3)
+	var sight := RangeSight.new(SightLines.of_state(state), Vector2.ZERO, 700.0, state.map.bounds_m)
+	sight.stop = true
+	assert_false(sight.advance())
+	sight.stop = false
+	assert_true(sight.advance())
 
 
 func test_range_texts() -> void:
-	assert_eq(RangeText.line(T72B3), "2.0 km (8 hex), max 3.0 km")
-	assert_eq(RangeText.line(RU_SQUAD), "500 m (2 hex), max 750 m")
+	assert_eq(RangeText.line(T72B3), "2.0 km, max 3.0 km")
+	assert_eq(RangeText.line(RU_SQUAD), "500 m, max 750 m")
 	assert_eq(RangeText.line(URAGAN), "35 km (whole map), min 750 m")
 	assert_eq(RangeText.short_text(URAGAN), "35 km (whole map)")
-	assert_eq(RangeText.distance(6), "6 hex (1.5 km)")
 	assert_eq(RangeText.falloff(0.75), "-25 %")
 	assert_eq(RangeText.falloff(0.5), "-50 %")
 	assert_eq(RangeText.falloff(1.0), "")
@@ -92,21 +119,3 @@ func test_ring_reason_texts_for_sight_and_minimum_range() -> void:
 	var close := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(0, 8)))
 	assert_eq(TargetRingModel.attack_reason(state, gun.id, close.id), "TARGET TOO CLOSE")
 	assert_false(AttackCommand.valid_targets(state, tank.id).has(hidden.id))
-
-
-func test_map_view_draws_and_clears_the_overlay_in_two_meshes() -> void:
-	var view := Fixtures.map_view(_flat_state(3).map.grid())
-	var near: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1)]
-	var far: Array[Vector2i] = [Vector2i(2, 0)]
-	view.show_attack_range(near, far, near)
-	for instance: MeshInstance3D in [view._range_fill, view._range_line]:
-		assert_true(instance.visible)
-		var arrays := (instance.mesh as ArrayMesh).surface_get_arrays(0)
-		assert_eq(
-			(arrays[Mesh.ARRAY_COLOR] as PackedColorArray).size(),
-			(arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-		)
-	view.clear_attack_range()
-	assert_false(view._range_fill.visible)
-	assert_false(view._range_line.visible)
-	view.free()

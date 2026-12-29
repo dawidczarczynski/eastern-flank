@@ -214,31 +214,23 @@ func test_a_shifted_marker_blocks_the_farther_ones() -> void:
 
 
 func test_a_group_member_keeps_no_marker() -> void:
-	# TASK-136 / TASK-230: only a company group's lead model shows the hex marker and the label.
+	# TASK-136 / TASK-230: only a company group's lead model shows the ground mark and the label.
 	var view := _unit_view(Vector2i(0, 0), Vector3.ZERO)
-	var ring: MeshInstance3D = view.get("_ring")
-	var fill: MeshInstance3D = view.get("_fill")
-	assert_true(ring.visible and fill.visible, "a unit shows its marker")
+	assert_true(view.mark().visible, "a unit shows its mark")
 	view.hide_markers()
-	assert_false(ring.visible or fill.visible, "no hex marker")
+	assert_false(view.mark().visible, "no ground mark")
 	assert_false(view.label().visible, "no label")
 	view.call("_set_markers_visible", true)  # e.g. the end of a move shows the markers again
-	assert_false(ring.visible or fill.visible, "it stays hidden")
+	assert_false(view.mark().visible, "it stays hidden")
 	view.refresh_label()
 	assert_false(view.label().visible)
 	view.free()
 
 
-func test_the_selected_unit_shows_no_hex_marker() -> void:
-	# Temporarily off (UnitView.SELECTED_HEX_MARKER, human 2026-12-05): selection hides the hex
-	# ring and fill, deselection brings them back; the label stays.
+func test_the_selected_unit_keeps_its_ground_mark() -> void:
 	var view := _unit_view(Vector2i(0, 0), Vector3.ZERO)
-	var ring: MeshInstance3D = view.get("_ring")
-	var fill: MeshInstance3D = view.get("_fill")
 	view.set_selected(true)
-	assert_eq(ring.visible and fill.visible, UnitView.SELECTED_HEX_MARKER)
-	view.call("_set_markers_visible", true)  # the end of a move keeps it hidden
-	assert_eq(ring.visible and fill.visible, UnitView.SELECTED_HEX_MARKER)
+	assert_true(view.mark().visible)
 	view.set_selected(false)
-	assert_true(ring.visible and fill.visible, "back when deselected")
+	assert_true(view.mark().visible)
 	view.free()

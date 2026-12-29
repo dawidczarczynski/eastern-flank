@@ -38,8 +38,8 @@ func test_ring_label_lines_split_on_the_bar() -> void:
 func test_card_bullets_fill_their_arguments_and_keep_case() -> void:
 	var card := RingDetailCard.new()
 	assert_eq(
-		card.effect_text({"label": "Range %d–%d hexes", "args": [1, 2], "value": ""}),
-		"Range 1–2 hexes"
+		card.effect_text({"label": "Range %s–%s", "args": ["250 m", "500 m"], "value": ""}),
+		"Range 250 m–500 m"
 	)
 	assert_eq(card.effect_text({"label": "STRENGTH", "value": "8/10"}), "STRENGTH")
 	card.free()
@@ -61,8 +61,8 @@ func test_card_footer_case_follows_the_detail() -> void:
 func test_card_description_fills_its_arguments() -> void:
 	var card := RingDetailCard.new()
 	card.show_detail(
-		{"description": "Lay smoke on a point up to %d hexes away.", "description_args": [3]},
+		{"description": "Lay smoke on a point up to %s away.", "description_args": ["500 m"]},
 		Color.WHITE
 	)
-	assert_eq(card.description_text(), "Lay smoke on a point up to 3 hexes away.")
+	assert_eq(card.description_text(), "Lay smoke on a point up to 500 m away.")
 	card.free()

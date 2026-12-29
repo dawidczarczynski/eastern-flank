@@ -83,14 +83,14 @@ func test_wheel_zooms_one_notch_and_right_button_does_nothing() -> void:
 func test_end_caps_zoom_and_disable_at_the_limits() -> void:
 	var notches: Array[float] = []
 	_map.zoom_notch.connect(func(n: float) -> void: notches.append(n))
-	_map.set_zoom_view(1000.0, 500.0, 26.0, 6640.0, 250.0)
+	_map.set_zoom_view(1000.0, 500.0, 26.0, 6640.0)
 	_map._gui_input(_click(_map._plus_rect().get_center()))
 	_map._gui_input(_click(_map._minus_rect().get_center()))
 	assert_eq(notches, [-1.0, 1.0])
-	_map.set_zoom_view(26.0, 10.0, 26.0, 6640.0, 250.0)
+	_map.set_zoom_view(26.0, 10.0, 26.0, 6640.0)
 	_map._gui_input(_click(_map._plus_rect().get_center()))
 	assert_eq(notches.size(), 2, "+ is disabled at MIN")
-	_map.set_zoom_view(6640.0, 3000.0, 26.0, 6640.0, 250.0)
+	_map.set_zoom_view(6640.0, 3000.0, 26.0, 6640.0)
 	_map._gui_input(_click(_map._minus_rect().get_center()))
 	assert_eq(notches.size(), 2, "- is disabled at MAX")
 
