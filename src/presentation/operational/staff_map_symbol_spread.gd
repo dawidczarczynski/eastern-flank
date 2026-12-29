@@ -10,6 +10,7 @@ const COLUMNS := 4
 const ROWS := 5
 const BADGE_CELL := Vector2(30, 34)  # room of one installation badge with its dots
 const BADGE_MIDDLE := Vector2(0, 4)  # middle of that room from the middle of the badge
+const STEM_MARGIN := 5.0  # a stem may graze a mark this deep, px
 const TITLE_GAP := 17.0
 const TITLE_HEIGHT := 14.0
 
@@ -22,22 +23,20 @@ static var _badge_steps: Array[Vector2] = []
 static func heads(
 	points: PackedVector2Array, factor: float, blocked: Array[Rect2] = []
 ) -> PackedVector2Array:
+	return steady_heads([points], factor, [blocked])
+
+
+## The same for several `plans` of the same points (the distances between them grow and shrink with
+## the perspective; blocked[k] belongs to plans[k]): one offset per symbol that keeps it clear on
+## all of them, or on as many as possible.
+static func steady_heads(
+	plans: Array[PackedVector2Array], factor: float, blocked: Array
+) -> PackedVector2Array:
 	var cell := CELL * factor
-	var out := PackedVector2Array()
-	var placed := PackedVector2Array()
-	for point in points:
-		var best := Vector2(0.0, -LIFT * factor)
-		for step in _candidates():
-			var head := Vector2(step.x * cell.x, -LIFT * factor + step.y * cell.y)
-			if (
-				_is_free(point + head, placed, cell)
-				and _touches_none(Rect2(point + head - cell * 0.5, cell), blocked, -1)
-			):
-				best = head
-				break
-		out.append(best)
-		placed.append(point + best)
-	return out
+	var steps: Array[Vector2] = []
+	for step in _candidates():
+		steps.append(Vector2(step.x * cell.x, -LIFT * factor + step.y * cell.y))
+	return _steady(plans, steps, Rect2(cell * -0.5, cell).grow(-0.25), blocked, true)
 
 
 ## Offset of each installation badge from its place: on it, or beside it when a mark in `blocked` or
@@ -45,19 +44,77 @@ static func heads(
 static func badges(
 	points: PackedVector2Array, factor: float, blocked: Array[Rect2] = []
 ) -> PackedVector2Array:
-	var cell := BADGE_CELL * factor
+	return steady_badges([points], factor, [blocked])
+
+
+## `badges` for several plans, like `steady_heads`.
+static func steady_badges(
+	plans: Array[PackedVector2Array], factor: float, blocked: Array
+) -> PackedVector2Array:
+	var steps: Array[Vector2] = []
+	for step in _badge_candidates():
+		steps.append(step * BADGE_CELL * factor)
+	return _steady(plans, steps, badge_rect(Vector2.ZERO, factor).grow(-0.5), blocked)
+
+
+## For each point the first of `steps` at which `room` (around the stepped point) touches nothing on
+## any plan, else the one that does on the fewest. With `has_stem` the line from the point to the
+## room crosses no mark in `blocked` either.
+static func _steady(
+	plans: Array[PackedVector2Array],
+	steps: Array[Vector2],
+	room: Rect2,
+	blocked: Array,
+	has_stem := false
+) -> PackedVector2Array:
+	var taken: Array = []
+	for k in plans.size():
+		taken.append((blocked[k] as Array).duplicate())
 	var out := PackedVector2Array()
-	var taken: Array[Rect2] = blocked.duplicate()
-	for point in points:
-		var best := Vector2.ZERO
-		for step in _badge_candidates():
-			var rect := badge_rect(point + step * cell, factor)
-			if _touches_none(rect.grow(-0.5), taken, -1):
-				best = step * cell
-				break
+	for i in plans[0].size():
+		var best := steps[0]
+		var least := plans.size() + 1
+		for step in steps:
+			var touched := 0
+			for k in plans.size():
+				var at := plans[k][i]
+				if (
+					not _touches_none(_at(room, at + step), taken[k], -1)
+					or (has_stem and _stem_crosses(at, step, blocked[k]))
+				):
+					touched += 1
+					if touched >= least:
+						break
+			if touched < least:
+				least = touched
+				best = step
+				if touched == 0:
+					break
 		out.append(best)
-		taken.append(badge_rect(point + best, factor))
+		for k in plans.size():
+			taken[k].append(_at(room, plans[k][i] + best))
 	return out
+
+
+## True when the stem from `at` runs over a mark that does not lie on `at` itself.
+static func _stem_crosses(at: Vector2, step: Vector2, marks: Array) -> bool:
+	for mark: Rect2 in marks:
+		var core := mark.grow(-STEM_MARGIN)
+		if core.has_point(at):
+			continue
+		for share: float in [0.3, 0.5, 0.7]:
+			if core.has_point(at + step * share):
+				return true
+	return false
+
+
+static func _at(room: Rect2, place: Vector2) -> Rect2:
+	return Rect2(room.position + place, room.size)
+
+
+## One step of a glide from `at` to `goal`, `share` of the way; the last half pixel at once.
+static func nearer(at: Vector2, goal: Vector2, share: float) -> Vector2:
+	return goal if at.distance_to(goal) < 0.5 else at.lerp(goal, share)
 
 
 ## The room of a badge whose middle is at `centre`.
@@ -83,20 +140,37 @@ static func title_sides(
 	k: float,
 	blocked: Array[Rect2] = []
 ) -> PackedInt32Array:
-	var taken: Array[Rect2] = []
-	var cell := CELL * k
-	for i in points.size():
-		taken.append(Rect2(points[i] + head_offsets[i] - cell * 0.5, cell))
-	taken.append_array(blocked)
+	return steady_title_sides([points], head_offsets, widths, k, [blocked])
+
+
+## `title_sides` for several plans, like `steady_heads`: a side with room on all of them.
+static func steady_title_sides(
+	plans: Array[PackedVector2Array],
+	head_offsets: PackedVector2Array,
+	widths: PackedFloat32Array,
+	factor: float,
+	blocked: Array
+) -> PackedInt32Array:
+	var taken: Array = []
+	var cell := CELL * factor
+	for k in plans.size():
+		var rects: Array[Rect2] = []
+		for i in head_offsets.size():
+			rects.append(Rect2(plans[k][i] + head_offsets[i] - cell * 0.5, cell))
+		rects.append_array(blocked[k])
+		taken.append(rects)
 	var out := PackedInt32Array()
-	for i in points.size():
+	for i in head_offsets.size():
 		var side := 0
 		for wanted: int in [1, -1]:
-			var rect := title_rect(head_offsets[i], widths[i], wanted, k)
-			rect.position += points[i]
-			if _touches_none(rect, taken, i):
+			var title := title_rect(head_offsets[i], widths[i], wanted, factor)
+			var has_room := true
+			for k in plans.size():
+				has_room = has_room and _touches_none(_at(title, plans[k][i]), taken[k], i)
+			if has_room:
 				side = wanted
-				taken.append(rect)
+				for k in plans.size():
+					taken[k].append(_at(title, plans[k][i]))
 				break
 		out.append(side)
 	return out
@@ -130,16 +204,10 @@ static func _nearer(a: Vector2, b: Vector2) -> bool:
 	return a.x > b.x if not is_equal_approx(a.x, b.x) else a.y > b.y
 
 
-static func _is_free(at: Vector2, placed: PackedVector2Array, cell: Vector2) -> bool:
-	for other in placed:
-		var gap := (other - at).abs()
-		if gap.x < cell.x - 0.5 and gap.y < cell.y - 0.5:
-			return false
-	return true
-
-
-static func _touches_none(rect: Rect2, taken: Array[Rect2], own: int) -> bool:
+static func _touches_none(rect: Rect2, taken: Array, own: int) -> bool:
+	if own < 0:
+		return not taken.any(rect.intersects)
 	for i in taken.size():
-		if i != own and taken[i].intersects(rect):
+		if i != own and (taken[i] as Rect2).intersects(rect):
 			return false
 	return true

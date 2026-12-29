@@ -50,3 +50,5 @@ Operational map: camera, what you see, political tint.
 - `tools/screenshot.sh`: new staff token `tint` (key P).
 - Not measured by `tools/perf.sh`: the battle scene is not touched.
 - Known: streets and houses are made up; the words of a goal can lie under the buttons at the top.
+
+**Playtest 1 (2026-12-29): symbols and place names jumped while the map was dragged.** The perspective changes the distances on the screen with every move, and the layout was worked out from them each time. Now `StaffMap._refresh_plan` works it out on plans of the whole map without perspective (`StaffMapProjector.plan`), at five scales between the distance and the near edge, so one lean fits everywhere; dragging only adds it to the projected places (test). A new plan is made when the zoom or tilt has rested for 0.12 s and passed a step, or when a formation moved; symbols and badges then glide, names fade. A plan takes about 25 ms. Panning and zooming: 16.3 and 16.7 ms on average, longest frame 22 and 23 ms (36 before).

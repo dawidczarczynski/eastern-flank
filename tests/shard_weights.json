@@ -160,8 +160,8 @@
 506
 ],
 "test_battle_setup.gd": [
-776,
-776
+1934,
+1934
 ],
 "test_blind_fire.gd": [
 6,
@@ -288,8 +288,8 @@
 1
 ],
 "test_catalog_animations.gd": [
-6313,
-6313
+3110,
+3110
 ],
 "test_chunk_fade.gd": [
 1,
@@ -400,8 +400,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-2915,
-2915
+12913,
+12913
 ],
 "test_crop_far_rules.gd": [
 1248,
@@ -628,8 +628,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-4127,
-4127
+6459,
+6459
 ],
 "test_heavy_move.gd": [
 1,
@@ -668,8 +668,8 @@
 33
 ],
 "test_hud_notices.gd": [
-172,
-172
+1889,
+1889
 ],
 "test_hud_shapes.gd": [
 5,
@@ -736,8 +736,8 @@
 209
 ],
 "test_launcher_aim.gd": [
-1242,
-1242
+41,
+41
 ],
 "test_launcher_pose.gd": [
 41,
@@ -876,8 +876,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-1369,
-1369
+69,
+69
 ],
 "test_metric_ranges.gd": [
 9,
@@ -892,8 +892,8 @@
 3127
 ],
 "test_model_merge.gd": [
-2708,
-2708
+4866,
+4866
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1360,8 +1360,8 @@
 3985
 ],
 "test_scene_shore.gd": [
-2640,
-2640
+6612,
+6612
 ],
 "test_scene_units.gd": [
 9859,
@@ -1452,8 +1452,8 @@
 44
 ],
 "test_squad_carry.gd": [
-1150,
-1150
+19,
+19
 ],
 "test_staff_map_ai_turn.gd": [
 4662,
@@ -1468,8 +1468,8 @@
 6401
 ],
 "test_staff_map_allies.gd": [
-4771,
-4771
+7694,
+7694
 ],
 "test_staff_map_borders.gd": [
 13,
@@ -1516,16 +1516,16 @@
 7071
 ],
 "test_staff_map_hud_v4.gd": [
-5017,
-5017
+7617,
+7617
 ],
 "test_staff_map_journal_text.gd": [
 737,
 737
 ],
 "test_staff_map_journal_window.gd": [
-4882,
-4882
+8073,
+8073
 ],
 "test_staff_map_launcher_marker.gd": [
 21,
@@ -1608,8 +1608,8 @@
 0
 ],
 "test_staff_map_right_dock_view.gd": [
-3322,
-3322
+5558,
+5558
 ],
 "test_staff_map_route.gd": [
 4113,
@@ -1656,12 +1656,12 @@
 5805
 ],
 "test_staff_map_support.gd": [
-8682,
-8682
+2428,
+2428
 ],
 "test_staff_map_terrain.gd": [
-538,
-538
+1728,
+1728
 ],
 "test_staff_map_terrain_viewer.gd": [
 5107,
@@ -1704,8 +1704,8 @@
 1297
 ],
 "test_stepped_move.gd": [
-2926,
-2926
+7685,
+7685
 ],
 "test_stress_battle.gd": [
 13,
@@ -1840,8 +1840,8 @@
 187
 ],
 "test_town_ground_map.gd": [
-1216,
-1216
+2407,
+2407
 ],
 "test_town_ground_view.gd": [
 5415,
@@ -1928,12 +1928,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-84,
-84
+4830,
+4830
 ],
 "test_unit_model_contract.gd": [
-12166,
-3036
+10012,
+882
 ],
 "test_unit_models.gd": [
 1518,
@@ -1992,8 +1992,8 @@
 1
 ],
 "test_water_carve.gd": [
-14788,
-1837
+15868,
+2917
 ],
 "test_water_fades.gd": [
 990,

@@ -237,6 +237,46 @@ func test_every_installation_can_be_clicked() -> void:
 				assert_eq(_map.installations().marker_at(marker.position), installation.id)
 
 
+## Playtest TASK-349: symbols, badges and names jumped while the map was dragged.
+func test_dragging_the_map_moves_nothing_against_it() -> void:
+	var limits := _map.zoom_limits()
+	var middle := _map.view().world_bounds().get_center() / StaffMapView.UNIT
+	_map.debug_focus(middle, lerpf(limits.x, limits.y, 0.2))
+	var before := _leans()
+	var chosen := _map.place_names().rebuild_count
+	for step in 12:
+		_map.debug_focus(middle + Vector2(step * 1.3, step * 0.9), _map.zoom())
+		assert_eq(_leans(), before, "step %d" % step)
+	assert_eq(_map.place_names().rebuild_count, chosen)
+
+
+## In play a turning wheel moves nothing either; the new plan comes once it rests.
+func test_a_new_plan_waits_until_the_zoom_rests() -> void:
+	var limits := _map.zoom_limits()
+	var middle := _map.view().world_bounds().get_center() / StaffMapView.UNIT
+	_map.debug_focus(middle, limits.x)
+	var names := _map.place_names()
+	var chosen := names.rebuild_count
+	_map.call(&"_ease_layout", 0.016)
+	_map.call(&"_set_zoom", limits.x * 2.0)
+	_map.call(&"_ease_layout", 0.016)
+	assert_eq(names.rebuild_count, chosen, "the wheel may still turn")
+	for i in 20:
+		_map.call(&"_ease_layout", 0.016)
+	assert_eq(names.rebuild_count, chosen + 1, "at rest")
+
+
+## How each symbol and badge stands from its place, and the side of its name.
+func _leans() -> Dictionary:
+	var out := {}
+	for id in _map.counters().shown_ids():
+		var symbol := _map.counters().counter(id) as StaffMapSymbol
+		out[id] = [symbol.head, symbol.title_side]
+	for installation in _map.simulation().state.installations:
+		out[installation.id] = _map.installations().shift_of(installation.id)
+	return out
+
+
 func test_badge_shape_says_whose_it_is() -> void:
 	for viewer in [1, 0]:
 		_map.set_viewer(viewer)

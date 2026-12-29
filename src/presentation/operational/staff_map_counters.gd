@@ -7,11 +7,8 @@ extends Control
 ## Declutter (stacks with a count badge) follows StaffMapFormations.stack_leaders; picking is a
 ## 2D hit test (counter_at). Reads the OperationalState only.
 
-const SAME_PLACE := 0.06  # px², rounding noise of a panned camera
-
-## HUD v4: marks of other layers the symbols (`blocked`) and also the names (`tags`) keep clear of.
-var blocked: Array[Rect2] = []
-var tags: Array[Rect2] = []
+## Symbols glide to a new lean instead of jumping (`ease_heads`).
+var animate := false
 
 var _state: OperationalState
 var _palette: StaffMapPalette
@@ -23,11 +20,10 @@ var _shown: Array[StringName] = []  # visible counters, top last
 var _hovered: StringName = &""
 var _depth := 1.0
 var _selected: StringName = &""
-var _spread_points := PackedVector2Array()  # HUD v4: the points the spread was made for
-var _spread_factor := 1.0
-var _spread_blocked: Array[Rect2] = []  # and the marks it kept clear of
-var _spread := PackedVector2Array()
-var _title_sides := PackedInt32Array()
+var _heads := {}  # HUD v4: StringName -> Vector2, the symbol from its place
+var _head_goals := {}  # what the symbols glide to
+var _leaders := PackedInt32Array()  # old look: stack leader of each formation
+var _title_sides := {}  # StringName -> 1 right, -1 left, 0 none
 
 
 func _init() -> void:
@@ -116,7 +112,6 @@ func refresh_texts() -> void:
 		var symbol := counter(formation.id) as StaffMapSymbol
 		if symbol != null:
 			symbol.refresh_title(formation)
-	_spread_points = PackedVector2Array()
 	_apply_layout()
 
 
@@ -227,7 +222,9 @@ func _apply_layout() -> void:
 	for formation in _state.formations:
 		points.append(_points.get(formation.id, Vector2(-1e6, -1e6)))
 		owners.append(formation.owner_id)
-	var leaders := StaffMapFormations.stack_leaders(points, owners)
+	var leaders := _leaders
+	if leaders.size() != points.size():
+		leaders = StaffMapFormations.stack_leaders(points, owners)
 	var counts := {}
 	var shown_of := {}  # leader index -> index of the member shown
 	for i in leaders.size():
@@ -250,57 +247,90 @@ func _apply_layout() -> void:
 	_restack()
 
 
-## HUD v4: every formation keeps its own symbol; close ones are spread on longer stems, so each can
-## be clicked. The spread only depends on where the points lie to each other: panning reuses it.
-func _layout_symbols() -> void:
-	var points := PackedVector2Array()
-	for formation in _state.formations:
-		points.append(_points.get(formation.id, Vector2(-1e6, -1e6)))
-	if points.is_empty():
-		return
-	if not _spread_fits(points):
-		_spread_points = points
-		_spread_blocked = blocked.duplicate()
-		_spread_factor = HudSize.factor()
-		_spread = StaffMapSymbolSpread.heads(points, _spread_factor, blocked)
-		var widths := PackedFloat32Array()
+## Chooses on plans of the whole map how the counters share their room: `plans` = formation id ->
+## place, `blocked` / `tags` per plan = marks of other layers / words the names keep clear of too.
+## Old look: which ones form a stack (on the first plan). HUD v4: every formation keeps its own
+## symbol, close ones lean aside on longer stems.
+func plan(plans: Array[Dictionary], blocked: Array, tags: Array) -> void:
+	var places: Array[PackedVector2Array] = []
+	for points in plans:
+		var row := PackedVector2Array()
 		for formation in _state.formations:
-			widths.append((counter(formation.id) as StaffMapSymbol).title_width())
-		var marks := blocked.duplicate()
-		marks.append_array(tags)
-		_title_sides = StaffMapSymbolSpread.title_sides(
-			points, _spread, widths, _spread_factor, marks
-		)
+			row.append(points.get(formation.id, Vector2(-1e6, -1e6)))
+		places.append(row)
+	if not _palette.hud_v4:
+		var owners: Array[int] = []
+		for formation in _state.formations:
+			owners.append(formation.owner_id)
+		var points: Array[Vector2] = []
+		points.assign(places[0])
+		_leaders = StaffMapFormations.stack_leaders(points, owners)
+		return
+	var factor := HudSize.factor()
+	var heads := StaffMapSymbolSpread.steady_heads(places, factor, blocked)
+	var widths := PackedFloat32Array()
+	for formation in _state.formations:
+		widths.append((counter(formation.id) as StaffMapSymbol).title_width())
+	var marks: Array = []
+	for k in plans.size():
+		marks.append(blocked[k] + tags[k])
+	var sides := StaffMapSymbolSpread.steady_title_sides(places, heads, widths, factor, marks)
+	for i in heads.size():
+		var id := _state.formations[i].id
+		_head_goals[id] = heads[i]
+		_title_sides[id] = sides[i]
+		if not animate or not _heads.has(id):
+			_heads[id] = heads[i]
+
+
+## The room the counters take on a plan (`points` = formation id -> place), for the place names.
+func room_on(points: Dictionary) -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	var k := HudSize.factor()
+	for formation in _state.formations:
+		var at: Vector2 = points[formation.id]
+		if not _palette.hud_v4:
+			var body := counter(formation.id).body_rect()
+			rects.append(Rect2(at + body.position, body.size).grow(18.0))
+			continue
+		var head: Vector2 = _head_goals[formation.id]
+		var cell := StaffMapSymbolSpread.CELL * k
+		rects.append(Rect2(at + head - cell * 0.5, cell))
+		var side: int = _title_sides[formation.id]
+		if formation.owner_id == _viewer and side != 0:
+			var width := (counter(formation.id) as StaffMapSymbol).title_width()
+			var title := StaffMapSymbolSpread.title_rect(head, width, side, k)
+			rects.append(Rect2(at + title.position, title.size).grow(2.0))
+	return rects
+
+
+## HUD v4: leans the symbols on towards the plan; true while one still moves.
+func ease_heads(share: float) -> bool:
+	var moving := false
+	for id: StringName in _head_goals:
+		var next := StaffMapSymbolSpread.nearer(_heads[id], _head_goals[id], share)
+		moving = moving or next != _heads[id]
+		_heads[id] = next
+	return moving
+
+
+func _layout_symbols() -> void:
 	var view_rect := Rect2(-1e5, -1e5, 2e5, 2e5)  # no culling outside the tree (tests)
 	if is_inside_tree():
 		view_rect = get_viewport_rect().grow(HudSize.px(80.0))
 	_shown.clear()
-	for i in points.size():
-		var symbol := counter(_state.formations[i].id) as StaffMapSymbol
-		symbol.visible = view_rect.has_point(points[i])
+	for formation in _state.formations:
+		var id := formation.id
+		var symbol := counter(id) as StaffMapSymbol
+		var at: Vector2 = _points.get(id, Vector2(-1e6, -1e6))
+		symbol.visible = view_rect.has_point(at)
 		if not symbol.visible:
 			continue
-		symbol.position = points[i].round()
-		symbol.head = _spread[i]
-		symbol.title_side = _title_sides[i]
-		_shown.append(symbol.formation_id)
+		symbol.position = at.round()
+		symbol.head = _heads.get(id, Vector2(0.0, -StaffMapSymbolSpread.LIFT * HudSize.factor()))
+		symbol.title_side = _title_sides.get(id, 1)
+		_shown.append(id)
 	_restack()
-
-
-## True when `points` and the `blocked` marks are the last spread ones, only shifted together.
-func _spread_fits(points: PackedVector2Array) -> bool:
-	if points.size() != _spread_points.size() or _spread_factor != HudSize.factor():
-		return false
-	if blocked.size() != _spread_blocked.size():
-		return false
-	var shift := points[0] - _spread_points[0]
-	for i in points.size():
-		if not (points[i] - _spread_points[i] - shift).length_squared() < SAME_PLACE:
-			return false
-	for i in blocked.size():  # the badges stand on whole pixels
-		if (blocked[i].position - _spread_blocked[i].position - shift).length_squared() > 2.1:
-			return false
-	return true
 
 
 ## Draw and pick order of the shown counters: enemy, own, then the hovered and the selected one
@@ -337,6 +367,9 @@ func _drop_removed() -> void:
 		_counters[id].queue_free()
 		_counters.erase(id)
 		_order.erase(id)
+		_heads.erase(id)
+		_head_goals.erase(id)
+		_title_sides.erase(id)
 		_points.erase(id)
 		_shown.erase(id)
 		if _hovered == id:

@@ -87,6 +87,16 @@ const PANEL_MARGIN := Vector2(16, 16)
 const V4_CARD_OFFSET := 22.0  # HUD v4: the card beside what is pointed at, design px
 const V4_MESSAGE_TOP := 78.0  # HUD v4: under the time line, design px
 const TOAST_GAP := 54.0  # toast top over the bottom bar
+## The layout plans of symbols and names: their scales as shares of the camera's (the distance, the
+## middle and the near edge of the screen), steps of zoom (factor) and tilt (degrees) that make new
+## ones, speed of the glide there (per second).
+const PLAN_SHARES: Array[float] = [1.0, 0.7, 0.84, 1.2, 1.4]
+const PLAN_ZOOM_STEP := 1.25
+const PLAN_PITCH_STEP := 5.0
+const PLAN_EASE := 12.0
+## A new zoom or tilt is planned for once it has rested this long, or after the longest wait (s).
+const PLAN_REST := 0.12
+const PLAN_LONGEST_WAIT := 0.5
 const HUD_V4_ARG := "--hud-v4"
 const PANEL_FADE := 0.12  # s, the formation panel fading in on a new dock
 ## Viewport size assumed outside the scene tree (headless tests).
@@ -217,6 +227,11 @@ var _panel_fade: Tween
 var _pitch := StaffMapCameraMath.PITCH_DEFAULT
 var _pitch_target := StaffMapCameraMath.PITCH_DEFAULT
 var _projector: StaffMapProjector
+var _plan_key := []  # what the present layout plan was made for: the things on the map …
+var _plan_for := []  # … and the zoom and tilt
+var _plan_wait := -1.0  # seconds a new plan has been due; -1 = none is
+var _plan_rest := 0.0  # seconds the zoom and tilt have stood still since
+var _plan_seen := Vector2.ZERO  # zoom and tilt of the last frame
 var _tilt := StaffMapCameraMath.PITCH_DEFAULT  # the last tilt, for V
 var _last_mouse := Vector2(-1, -1)
 var _hud_v4: StaffMapHudV4  # null in the old look
@@ -328,6 +343,7 @@ func _process(delta: float) -> void:
 	_tick_gesture(delta)
 	_sync_posture_switcher()
 	_sync_hud_v4(modal)
+	_ease_layout(delta)
 
 
 ## Per frame: the journal is rebuilt once after new events while open; the ring follows the camera.
@@ -1044,21 +1060,22 @@ func _layout_notes() -> void:
 	_notes.layout(_project, from, _clear_rect(), taken)
 
 
-## What the place names keep free: the symbols, and in the HUD v4 look also times and notes.
+## Where no place name may stand on the screen: symbols, badges, goals, times, notes, bars.
 func _place_obstacles() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	if _counters == null:
 		return rects
 	rects = _counters.screen_rects()
-	if _hud_v4 != null:
-		rects.append_array(_orders.time_rects())
-		rects.append_array(_notes.covered_rects())
-		rects.append_array(_installations.screen_rects())
-		rects.append_array(_objective_layer.mark_rects())
-		rects.append_array(_hud_v4.covered_rects())
-		var arc := _order_ring.ring() as StaffMapOrderArc
-		if _order_ring.is_open() and arc != null:
-			rects.append_array(arc.covered_rects())
+	if _hud_v4 == null:
+		return rects
+	rects.append_array(_installations.screen_rects())
+	rects.append_array(_objective_layer.mark_rects())
+	rects.append_array(_orders.time_rects())
+	rects.append_array(_notes.covered_rects())
+	rects.append_array(_hud_v4.covered_rects())
+	var arc := _order_ring.ring() as StaffMapOrderArc
+	if _order_ring.is_open() and arc != null:
+		rects.append_array(arc.covered_rects())
 	return rects
 
 
@@ -1180,6 +1197,7 @@ func refresh_texts() -> void:
 	if _hud_v4 != null:
 		_hud_v4.refresh_texts()
 		_counters.refresh_texts()
+		_plan_key = []  # the names have other widths
 		_threat_key = []
 	_view.countries().refresh_names()
 	_refresh_turn_bar()
@@ -1797,6 +1815,10 @@ func zoom() -> float:
 	return _zoom
 
 
+func place_names() -> StaffMapPlaceLayer:
+	return _places
+
+
 ## Zoom limits for the current window and pitch (min: the whole theatre, max: ~10 hex rows).
 func zoom_limits() -> Vector2:
 	return Vector2(_min_zoom, _max_zoom)
@@ -1807,6 +1829,9 @@ func debug_focus(centre_hex_units: Vector2, zoom_value: float) -> void:
 	_position = centre_hex_units * StaffMapView.UNIT
 	_set_zoom(zoom_value)
 	_view.set_zoom_level(_view.zoom_level(), true)
+	_plan_wait = PLAN_LONGEST_WAIT
+	_layout_counters()
+	_ease_layout(10.0)  # at rest
 
 
 ## Screenshot / test aid: sets the pitch at once (no smoothing).
@@ -2160,8 +2185,110 @@ func _update_anchors() -> void:
 	_slide.override_anchors(_anchors, _view.relief())
 
 
+## The scale and tilt the layout plan is made for: the camera's in steps, so that turning the wheel
+## a little changes nothing.
+func _plan_view(share: float) -> StaffMapProjector:
+	var step := roundf(log(_scale()) / log(PLAN_ZOOM_STEP))
+	return StaffMapProjector.plan(
+		share * pow(PLAN_ZOOM_STEP, step), snappedf(_pitch, PLAN_PITCH_STEP)
+	)
+
+
+## Decides on plans of the whole map which way symbols and badges lean and which place names are
+## shown. The camera's position plays no part, so dragging the map moves nothing against it; made
+## anew when the zoom or the tilt passes a step or the things on the map change.
+func _refresh_plan() -> void:
+	if _counters == null or _installations == null or _objective_layer == null:
+		return
+	var flat := _plan_view(1.0)
+	var coords := {}  # while counters slide the plan already is the one of their new places
+	for formation in _simulation.state.formations:
+		coords[formation.id] = formation.coord
+	var key := [
+		HudSize.factor(),
+		viewer_player,
+		TranslationServer.get_locale(),
+		_objective_layer.visible,
+		coords,
+	]
+	var camera := [flat.scale, flat.pitch, _places_level(), _objective_layer.redraw_count()]
+	if key == _plan_key:
+		if camera == _plan_for:
+			_plan_wait = -1.0
+			return
+		if _counters.animate and _plan_wait < PLAN_LONGEST_WAIT:  # the wheel may still turn
+			_plan_wait = maxf(_plan_wait, 0.0)
+			return
+	_plan_key = key
+	_plan_for = camera
+	_plan_wait = -1.0
+	var anchors := {}
+	for id: StringName in coords:
+		var at := Hex.to_world(coords[id], 1.0)
+		anchors[id] = _view.relief().surface_point(Vector2(at.x, at.z))
+	var symbols: Array[Dictionary] = []
+	var sites: Array[Dictionary] = []
+	var hexes: Array[Callable] = []
+	var about: Array = []
+	for share: float in PLAN_SHARES if hud_v4 else [1.0]:
+		var view := _plan_view(share)
+		symbols.append(_places_on(view, anchors))
+		sites.append(_places_on(view, _installation_anchors))
+		about.append(_symbol_places(symbols[-1], sites[-1]))
+		hexes.append(
+			func(c: Vector2i) -> Vector2:
+				var w := Hex.to_world(c, 1.0)
+				return view.project(_view.relief().surface_point(Vector2(w.x, w.z)))
+		)
+	var blocked: Array = []
+	var tags: Array = []
+	var taken: Array[Rect2] = []
+	if hud_v4:
+		_objective_layer.plan(hexes, about)
+		for hex in hexes:
+			var goals := _objective_layer.rects_on(hex)
+			blocked.append(goals["marks"])
+			tags.append(goals["tags"])
+		var badges := _installations.plan(sites, blocked)
+		_counters.plan(symbols, badges, tags)
+		taken.append_array(badges[0] + blocked[0] + tags[0])
+	else:
+		_counters.plan(symbols, [[]], [[]])
+	taken.append_array(_counters.room_on(symbols[0]))
+	_places.plan(flat, _places_level(), taken)
+
+
+static func _places_on(view: StaffMapProjector, anchors: Dictionary) -> Dictionary:
+	var out := {}
+	for id: StringName in anchors:
+		out[id] = view.project(anchors[id])
+	return out
+
+
+## Symbols, badges and names glide or fade to a new plan.
+func _ease_layout(delta: float) -> void:
+	var seen := Vector2(_zoom, _pitch)
+	_plan_rest = _plan_rest + delta if seen == _plan_seen else 0.0
+	_plan_seen = seen
+	if _plan_wait >= 0.0:
+		_plan_wait += delta
+		if _plan_rest >= PLAN_REST:
+			_plan_wait = PLAN_LONGEST_WAIT
+		if _plan_wait >= PLAN_LONGEST_WAIT:
+			_layout_counters()
+	var share := 1.0 - exp(-delta * PLAN_EASE)
+	var moving := _installations.ease_shifts(share)
+	moving = _counters.ease_heads(share) or moving
+	if moving:
+		_layout_counters()
+	_places.fade(delta * PLAN_EASE * 0.5)
+	for layer: Control in [_installations, _counters, _places]:
+		layer.set(&"animate", true)
+
+
 ## Screen-space counters follow the camera; called only when it moved (no per-frame cost).
 func _layout_counters() -> void:
+	_refresh_plan()
 	if _route_marks != null:
 		_route_marks.refresh()
 		_orders.refresh_projection()
@@ -2182,9 +2309,6 @@ func _layout_counters() -> void:
 		var spots := {}
 		for id: StringName in _installation_anchors:
 			spots[id] = _project(_installation_anchors[id])
-		if _hud_v4 != null:
-			_objective_layer.obstacles = _symbol_places(spots)
-			_installations.blocked = _objective_layer.mark_rects()
 		_installations.layout(spots)
 	if _support_ghosts != null:
 		_support_ghosts.layout(_screen_of_hex)
@@ -2193,9 +2317,6 @@ func _layout_counters() -> void:
 	var points := {}
 	for id: StringName in _anchors:
 		points[id] = _project(_anchors[id])
-	if _hud_v4 != null:
-		_counters.blocked = _installations.screen_rects()
-		_counters.tags = _objective_layer.tag_rects()
 	_counters.layout(points)
 	_layout_notes()
 	_layout_places()
@@ -2204,11 +2325,11 @@ func _layout_counters() -> void:
 
 ## HUD v4: about where the symbols will stand, for the words of the goals (they are placed first;
 ## the names beside the symbols then keep clear of them).
-func _symbol_places(installation_spots: Dictionary) -> Array[Rect2]:
+func _symbol_places(symbols: Dictionary, installation_spots: Dictionary) -> Array[Rect2]:
 	var k := HudSize.factor()
 	var rects: Array[Rect2] = []
-	for id: StringName in _anchors:
-		var at := _project(_anchors[id])
+	for id: StringName in symbols:
+		var at: Vector2 = symbols[id]
 		rects.append(Rect2(at + Vector2(-18, -48) * k, Vector2(36, 52) * k))
 	for id: StringName in installation_spots:
 		rects.append(Rect2(installation_spots[id], Vector2.ZERO).grow(14.0 * k))
@@ -3326,7 +3447,6 @@ func _apply_camera() -> void:
 	_camera.near = eye * StaffMapCameraMath.NEAR_SHARE
 	_camera.far = eye * StaffMapCameraMath.FAR_SHARE
 	_view.set_view_scale(_scale(), _pitch)
-	_layout_counters()
 	var px_per_km := _scale() / _km_per_unit
 	_view.set_zoom_level(
 		StaffMapCameraMath.zoom_level(
@@ -3338,7 +3458,7 @@ func _apply_camera() -> void:
 	)
 	if _objective_layer != null:
 		_objective_layer.set_level(_view.zoom_level())
-	_layout_places()
+	_layout_counters()
 	if _strike != null:  # launcher labels at Z1 / Z2 like the counter labels (TASK-147)
 		_strike.layer().set_labels(_view.zoom_level() >= 1)
 	if _front != null:
@@ -3349,11 +3469,7 @@ func _apply_camera() -> void:
 func _layout_places() -> void:
 	if _places != null and _view != null:
 		_places.layout(
-			_projection(),
-			_viewport_size(),
-			_places_level(),
-			[_target(), _scale(), _pitch],
-			_place_obstacles()
+			_projection(), _viewport_size(), [_target(), _scale(), _pitch], _place_obstacles()
 		)
 
 
@@ -4064,6 +4180,8 @@ func debug_sweep(t: float) -> void:
 	var reach := _bounds.size * 0.3
 	_zoom = lerpf(_min_zoom, _max_zoom, 0.5 - 0.5 * cos(TAU * t * 2.0))
 	_move_camera(middle + Vector2(sin(TAU * t) * reach.x, cos(TAU * t * 3.0) * reach.y))
+	if not is_processing():
+		_ease_layout(1.0 / 60.0)
 	debug_sync()
 
 

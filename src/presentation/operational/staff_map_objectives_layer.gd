@@ -42,9 +42,6 @@ const V4_STEPS := 24
 const V4_WORD_SPOTS: Array[float] = [0.5, 0.4, 0.6, 0.3, 0.7]
 const PANEL_STRONG := Color("#0a0d0a")
 
-## HUD v4: screen rects the words of the main objective keep clear of (set before each layout).
-var obstacles: Array[Rect2] = []
-
 var _palette: StaffMapPalette
 var _screen_of_hex: Callable  # (Vector2i hex) -> Vector2 screen point
 var _rows: Array[Dictionary] = []
@@ -53,6 +50,7 @@ var _level := 1
 var _enabled := true
 var _forced := false
 var _redraws := 0
+var _word_spot := 0  # HUD v4: which of the places beside the dotted road the words took
 
 
 func _init() -> void:
@@ -112,6 +110,40 @@ func is_forced() -> bool:
 
 func is_shown() -> bool:
 	return visible
+
+
+## HUD v4: picks the place of the main goal's words that keeps clear of the symbols on all plans
+## of the whole map (`plans` = Callables hex -> place, obstacles[k] belongs to plans[k]).
+func plan(plans: Array[Callable], obstacles: Array) -> void:
+	var least := plans.size() + 1
+	var best := 0
+	for spot in V4_WORD_SPOTS.size() * 2:
+		_word_spot = spot
+		var touched := 0
+		for k in plans.size():
+			for rect in rects_on(plans[k])["words"]:
+				if (obstacles[k] as Array).any(rect.intersects):
+					touched += 1
+		if touched < least:
+			least = touched
+			best = spot
+		if least == 0:
+			break
+	_word_spot = best
+
+
+## The rects of the goals on a plan: {"marks": `mark_rects`, "tags": `tag_rects`, "words": the main
+## goal's}.
+func rects_on(plan_of_hex: Callable) -> Dictionary:
+	var on_screen := _screen_of_hex
+	_screen_of_hex = plan_of_hex
+	var words: Array[Rect2] = []
+	for row in _rows:
+		if _is_main(row) and visible:
+			words.append(_main_rect(row))
+	var out := {"marks": mark_rects(), "tags": tag_rects(), "words": words}
+	_screen_of_hex = on_screen
+	return out
 
 
 ## The camera moved: the cached rows are projected again (not counted as a redraw).
@@ -251,16 +283,11 @@ func _main_rect(row: Dictionary) -> Rect2:
 		return Rect2(_tag_anchor(row), extent)
 	# Beside the dotted road near its middle, where no symbol stands.
 	var gap := HudSize.px(10.0)
-	var first := Rect2()
-	for t: float in V4_WORD_SPOTS:
-		var at := _road_point(ends[0], ends[ends.size() - 1], t)
-		var left := Rect2(at - Vector2(extent.x + gap, extent.y), extent)
-		for rect: Rect2 in [left, Rect2(at + Vector2(gap, 0.0), extent)]:
-			if first.size == Vector2.ZERO:
-				first = rect
-			if not obstacles.any(rect.intersects):
-				return rect
-	return first
+	var t := V4_WORD_SPOTS[floori(_word_spot / 2.0)]
+	var at := _road_point(ends[0], ends[ends.size() - 1], t)
+	if _word_spot % 2 == 0:
+		return Rect2(at - Vector2(extent.x + gap, extent.y), extent)
+	return Rect2(at + Vector2(gap, 0.0), extent)
 
 
 ## A point of the dotted road between two ends: it bows up and to the left.

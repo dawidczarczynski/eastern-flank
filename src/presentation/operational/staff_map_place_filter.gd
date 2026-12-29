@@ -73,7 +73,4 @@ static func _before(ranks: PackedInt32Array, a: int, b: int) -> bool:
 
 
 static func _free(rect: Rect2, others: Array[Rect2]) -> bool:
-	for other in others:
-		if rect.intersects(other):
-			return false
-	return true
+	return not others.any(rect.intersects)

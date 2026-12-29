@@ -19,6 +19,7 @@ var _up: Vector3
 var _back: Vector3
 var _eye: float
 var _least: float
+var _is_plan := false
 
 
 func _init(
@@ -36,6 +37,15 @@ func _init(
 	_least = _eye * MIN_DEPTH
 
 
+## The whole map laid out without perspective, `view_scale` px per hex unit everywhere: what the
+## layers work out on it (which way a symbol leans, which names fit) does not depend on where the
+## camera looks, so nothing jumps while the map is dragged.
+static func plan(view_scale: float, pitch_degrees: float) -> StaffMapProjector:
+	var out := StaffMapProjector.new(Vector2.ZERO, Vector3.ZERO, view_scale, pitch_degrees)
+	out._is_plan = true
+	return out
+
+
 ## True when it still shows this view.
 func fits(view_size: Vector2, ground_target: Vector3, view_scale: float, degrees: float) -> bool:
 	return (
@@ -48,6 +58,8 @@ func fits(view_size: Vector2, ground_target: Vector3, view_scale: float, degrees
 
 func project(point: Vector3) -> Vector2:
 	var d := point - target
+	if _is_plan:
+		return Vector2(d.dot(_right), -d.dot(_up)) * scale
 	var k := scale * _eye / maxf(_eye - d.dot(_back), _least)
 	return viewport * 0.5 + Vector2(d.dot(_right) * k, -d.dot(_up) * k).limit_length(FARTHEST)
 

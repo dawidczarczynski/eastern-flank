@@ -241,12 +241,12 @@ func test_words_of_the_main_goal_keep_clear_of_symbols() -> void:
 	for i in layer.rows().size():
 		if layer.rows()[i]["tier"] == StaffMapObjectivesModel.MAIN:
 			main = i
-	var before := layer.obstacles
-	layer.obstacles = []
+	var place := func(c: Vector2i) -> Vector2: return _map.hex_screen_position(c)
+	layer.plan([place], [[]])
 	var free := layer.hit_rect(main)
-	layer.obstacles = [free]
+	layer.plan([place], [[free]])
 	assert_false(layer.hit_rect(main).intersects(free))
-	layer.obstacles = before
+	layer.plan([place], [[]])
 
 
 func test_a_refusal_is_amber_other_messages_are_ice() -> void:

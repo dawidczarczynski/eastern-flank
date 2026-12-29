@@ -23,6 +23,7 @@ var _reach_point := Vector2.INF
 var _from := Vector2.INF
 var _to := Vector2.INF
 var _text_rect := Rect2()
+var _spot := 0  # the place the text took last: it stays there as long as it fits
 
 
 func _init() -> void:
@@ -42,6 +43,7 @@ func set_reach(at: Vector3) -> bool:
 ## The likely attack ({} = none), see `_threat`.
 func set_threat(threat: Dictionary) -> void:
 	_threat = threat
+	_spot = 0
 
 
 func threat() -> Dictionary:
@@ -86,12 +88,16 @@ func text_rect() -> Rect2:
 func _find_room(clear: Rect2, obstacles: Array[Rect2]) -> Rect2:
 	var k := HudSize.factor()
 	var size_px := _text_size()
-	for spot in SPOTS + TIGHT_SPOTS:
+	var spots := SPOTS + TIGHT_SPOTS
+	for i in range(-1, spots.size()):
+		var index := _spot if i < 0 else i
+		var spot := spots[index]
 		var corner := _to + spot * k
 		if spot.x < 0.0:
 			corner.x -= size_px.x
 		var rect := Rect2(corner, size_px)
 		if clear.encloses(rect) and not obstacles.any(rect.intersects):
+			_spot = index
 			return rect
 	return Rect2()  # no room: the red line alone says it
 

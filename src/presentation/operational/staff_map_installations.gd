@@ -22,8 +22,8 @@ const CLASS_NAMES := {
 	&"air_defence": "Air defence",
 }
 
-## HUD v4: screen rects of the goal marks, the badges stand beside them.
-var blocked: Array[Rect2] = []
+## Badges glide to a new place beside their point instead of jumping (`ease_shifts`).
+var animate := false
 
 var _state: OperationalState
 var _palette: StaffMapPalette
@@ -32,7 +32,7 @@ var _points := {}  # StringName -> Vector2 (screen, hex centre)
 var _hovered: StringName = &""
 var _depth := 1.0
 var _shift := {}  # StringName -> Vector2: marker from its hex centre
-var _spread_key := []
+var _goal := {}  # the shifts the badges glide to
 
 
 func _init() -> void:
@@ -106,8 +106,6 @@ func refresh() -> void:
 ## `points`: installation id -> screen position of its hex centre.
 func layout(points: Dictionary) -> void:
 	_points = points
-	if _palette.hud_v4:
-		_spread_badges()
 	var view_rect := Rect2(-1e5, -1e5, 2e5, 2e5)
 	if is_inside_tree():
 		view_rect = get_viewport_rect().grow(
@@ -133,23 +131,37 @@ func shift_at(coord: Vector2i) -> Vector2:
 	return OFFSET
 
 
-## The shifts only depend on where the places and goal marks lie to each other: panning keeps them.
-func _spread_badges() -> void:
-	if _points.is_empty():
-		return
-	var places := PackedVector2Array(_points.values())
-	var key := [HudSize.factor()]
-	for place in places:
-		key.append((place - places[0]).round())
-	for mark in blocked:
-		key.append((mark.position - places[0]).round())
-	if key == _spread_key:
-		return
-	_spread_key = key
-	var shifts := StaffMapSymbolSpread.badges(places, HudSize.factor(), blocked)
-	var ids := _points.keys()
+## HUD v4: chooses where the badges stand from their places on several plans of the whole map
+## (`plans` = installation id -> place, blocked[k] = the goal marks of plans[k]). Returns the room
+## they take on each plan.
+func plan(plans: Array[Dictionary], blocked: Array) -> Array:
+	var factor := HudSize.factor()
+	var places: Array[PackedVector2Array] = []
+	for points in plans:
+		places.append(PackedVector2Array(points.values()))
+	var shifts := StaffMapSymbolSpread.steady_badges(places, factor, blocked)
+	var rooms: Array = []
+	for k in plans.size():
+		var rects: Array[Rect2] = []
+		for i in shifts.size():
+			rects.append(StaffMapSymbolSpread.badge_rect(places[k][i] + shifts[i], factor))
+		rooms.append(rects)
+	var ids := plans[0].keys()
 	for i in ids.size():
-		_shift[ids[i]] = shifts[i]
+		_goal[ids[i]] = shifts[i]
+		if not animate or not _shift.has(ids[i]):
+			_shift[ids[i]] = shifts[i]
+	return rooms
+
+
+## Moves the badges on towards their planned places; true while one still moves.
+func ease_shifts(share: float) -> bool:
+	var moving := false
+	for id: StringName in _goal:
+		var next := StaffMapSymbolSpread.nearer(_shift[id], _goal[id], share)
+		moving = moving or next != _shift[id]
+		_shift[id] = next
+	return moving
 
 
 ## Screen rects of all markers, also of those outside the screen.
