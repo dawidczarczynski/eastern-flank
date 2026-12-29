@@ -10,7 +10,7 @@ The two sides field different, real-world equipment with its own stats: Poland h
 
 **Goal:** every battle has its own victory conditions and may have a turn limit (see section 8). In the Szurpiły Lakes scenario the goal is to destroy every enemy unit: the last side with units left on the map wins, and there is no turn limit. Battles fought from the operational map can also be about taking and holding marked places within a turn limit.
 
-The game opens in a main menu, where you start the battle, pick the scenario, change the settings (language, graphics, sound) or browse the units in the unit catalog (see section 12).
+The game opens in a main menu, where you start the battle, pick the scenario, change the settings (language, graphics, HUD size, sound) or look at the units (see section 12).
 
 ## 2. The battle
 
@@ -357,20 +357,24 @@ It also gives orders (see Unit orders). An infantry squad or tank standing in an
 - While animations are playing or the enemy is moving, clicks and keys (except camera controls, G and F5) are ignored, not queued.
 - **F5** in a battle saves a record of the match so far (the moves made, for reporting bugs; it is not a save of the operation, and a battle in progress cannot be saved); the game also does this automatically when the battle ends. There is no way to load a saved match in the game yet. Match records saved by earlier versions of the game (before the real Polish and Russian units) can no longer be replayed: they are refused with a clear "unsupported match record version" message instead of replaying a different battle.
 
-## 12. Main menu and unit catalog
+## 12. Main menu and units
 
-The game opens in the main menu with five buttons. Every other screen has a **‹ Back** button, and Esc does the same.
+The game opens in the main menu: the logo and the entries on the left, the map of the theatre behind them. An entry opens its page beside the menu, on the same screen; the chosen entry is highlighted. Use the mouse, or the up / down arrows and Enter; Enter also moves into the page and **Esc** closes it.
 
-- **Continue** (top) loads the saved operation (see **Saving** in section 12b). It is greyed out until you have saved one.
-- **Start scenario** opens the scenario screen: the available battle (Szurpiły Lakes, on real terrain of the Suwałki region) is listed on the left, and a flat map preview of the selected one (terrain, roads, rivers, and a dot per starting unit) is shown on the right. **Start** starts the selected battle; **Back** returns to the main menu. There is no way back to the menu from a battle; restart the game for that.
-- **Operation** opens the operational map (section 12b).
-- **Unit catalog** opens a viewer where you can look at every unit in the game.
-- **Settings** opens the settings screen:
-  - **Language** (the button shows the current one, e.g. "LANGUAGE: ENGLISH") switches between English and Polish (Polski) at once. The choice is saved and used the next time you start the game.
-  - **Graphics** steps through **Auto** (the game picks by itself; the button shows which level that is), **High** and **Ultra** (the heaviest picture, for a strong graphics card, see section 10). It is saved and applies from the next battle you start.
-  - **Sound** switches all sound on or off; **Master volume** and **Ambient volume** are sliders (0-100 %). They apply at once and are saved for the next start. See section 12a.
+- **Continue** shows the saved campaign: its date and turn, your side, whether the road to Kaunas is open, when it was saved, the formations on the map and your units in the ribbon at the bottom. The **Continue** button on the page opens it (see **Saving** in section 12b). The entry is greyed out until you have saved a campaign.
+- **Campaign** asks which side you lead and starts the operational map (section 12b).
+- **Start scenario** shows the available battle (Szurpiły Lakes, on real terrain of the Suwałki region) with a flat map preview (terrain, roads, rivers, and a dot per starting unit). **Start** starts it. There is no way back to the menu from a battle; restart the game for that.
+- **Units** shows every unit in the game as a 3D model (below).
+- **Settings**:
+  - **Language**: English or Polski, at once. The choice is saved and used the next time you start the game.
+  - **Graphics**: **Auto** (the game picks by itself), **High** or **Ultra** (the heaviest picture, for a strong graphics card, see section 10). It is saved and applies from the next battle you start; the line at the bottom says what the chosen level means.
+  - **HUD size**: 100, 125 or 150 %. It makes the texts and buttons of the new-look screens larger, at once, and is saved.
+  - **Sound** switches all sound on or off; **Volume** and **Forest sound** are sliders (0-100 %). They apply at once and are saved. See section 12a.
+- **Quit** closes the game.
 
-**Unit catalog.** The list on the left has every unit, grouped by class (infantry, tanks, rocket artillery, self-propelled howitzers); a unit without a finished 3D model is marked `(!)` and shown as a simple placeholder. The selected unit stands on a ground disc in the middle. The panel on the right shows its name, its side (with buttons to switch sides when more than one army fields it, e.g. a squad in Polish or Russian colours), its class, how it moves, its HP, Attack, Defense, Moves and Range (the full line, e.g. `2.0 km, max 3.0 km`; the Uragan `35 km (whole map), min 750 m`; infantry `500 m, max 750 m`), and the model's size in metres.
+While a battle loads, the loading screen shows its name, your task, the progress with the name of the current step, and one hint.
+
+**Units.** The ribbon at the bottom holds the units of both sides: NATO on the left in blue, Russia on the right in red. A unit without a finished 3D model is marked `(!)` and shown as a simple placeholder. The chosen unit stands on a disc in its real colours. Beside the menu are its name, its class and how it moves, its army (with buttons when more than one army fields it), its Attack, Armour, Speed, Hit points and Range (the full line, e.g. `2.0 km, max 3.0 km`; the Uragan `35 km (whole map), min 750 m`; infantry `500 m, max 750 m`), and the model's size in metres.
 
 Below that are the animation buttons. Each unit only gets the ones it has:
 
@@ -384,16 +388,16 @@ Below that are the animation buttons. Each unit only gets the ones it has:
 | Fire | rocket artillery, tanks | rocket artillery: the full battle salvo with its fire, smoke and trails, at a distant target off-screen: deploy, raise, turn, fire, then everything back to travel position; tanks: turn the turret, fire one shot with recoil and muzzle flash, turn back |
 | Hit / Death | all | the hit reaction and the destruction (a vehicle leaves its burnt wreck) |
 | Reset | all | rebuilds the model in its normal state, e.g. after Death |
-| Auto-rotate | all | slowly turns the camera around the unit (on/off) |
+| Rotate | all | slowly turns the camera around the unit (on/off) |
 
 While Deploy, Raise launcher, Traverse or Fire is running, the other pose buttons are greyed out. Fire is only available in travel position: for rocket artillery with Deploy, Raise launcher and Traverse all off, for tanks with Traverse off. After Death, only Reset brings the unit back.
 
-| Action (catalog) | Control |
+| Action (Units page) | Control |
 |---|---|
 | Rotate around the unit | Left-drag (up and down tilts the view, within limits) |
 | Zoom | Mouse wheel |
 | Reset the view | Double-click, or Home |
-| Back to the main menu | Esc, or the ‹ Back button |
+| Close the page | Esc |
 
 ## 12a. Sound
 
@@ -403,11 +407,11 @@ The battle has sound; there is no music yet.
 - **Weapons.** Every kind of unit fires with its own sound: tank cannon, infantry fighting (a random few seconds of a firefight recording per squad attack), rocket launchers (one launch sound per rocket of a salvo). Shells and rockets explode where they land; a destroyed unit gets a bigger explosion. A complete miss of a tank or squad makes no impact sound.
 - **Engines.** A moving vehicle rumbles for the whole length of its move (tanks with a low track rumble, rocket trucks with a tyre hum); the engine rises in pitch when it sets off and drops when it stops. Infantry moves silently. Sounds are positional: they are louder and pan to the side when the unit is near the camera's view.
 - **Forest.** When you zoom the camera in close (roughly the closest third of the zoom range) over a forest, birdsong and the rustle of trees fade in over a second or two, with random bird calls on top; they fade out when you zoom out or pan to open ground.
-- **Volume.** Master volume, Ambient volume (the forest sound only) and the Sound on/off switch are in the Settings screen of the main menu, and are remembered. With the volume at 0 or sound off, nothing is played.
+- **Volume.** Volume, Forest sound and the Sound on/off switch are on the Settings page of the main menu, and are remembered. With the volume at 0 or sound off, nothing is played.
 
 ## 12b. Operational map
 
-**Operation** in the main menu first asks **which side you command**: a window shows NATO and Russia side by side (flag, short briefing, lead faction, alliance decision, whether the side has a nuclear option, number of formations). Click a card (or ←/→ and Space) to pick it – the picked card says *You command*, the other *Opponent · AI* – then **Start operation** (Enter); **Back**, ✕, Esc or a click outside returns to the menu. The other side is played by the AI. **Continue** skips this screen (a save remembers your side). The staff map of the Suwałki theatre then opens: a dark, clean digital map laid over a gently raised relief and seen at a slant, covering the Baltic coast and the Curonian Lagoon in the north-west, the Kaliningrad oblast, Lithuania, the Suwałki Gap, Poland's Masuria and Podlasie and western Belarus (one hex is 5 km). A loading screen shows while the map is drawn. The formations of the operation stand at their start positions and can be inspected (see **Formations** below); orders: see **Orders** below, turns: see **Turns** below. The **hamburger** (top left, or Esc when nothing is selected) opens the menu with **Save** and **Exit operation**; exiting asks for confirmation and offers to save first when there is unsaved progress.
+**Campaign** in the main menu first asks **which side you lead**: NATO and Russia stand one above the other, each with its task, its leading country, the number of its battalions and what is special about it. Click a side (or use the arrow keys) to choose it: the map shows its route and the ribbon its units. **Start as NATO** / **Start as Russia** at the right end of the ribbon begins the campaign; Esc closes the page. The other side is played by the AI. **Continue** skips this choice (a save remembers your side). The staff map of the Suwałki theatre then opens: a dark, clean digital map laid over a gently raised relief and seen at a slant, covering the Baltic coast and the Curonian Lagoon in the north-west, the Kaliningrad oblast, Lithuania, the Suwałki Gap, Poland's Masuria and Podlasie and western Belarus (one hex is 5 km). A loading screen shows while the map is drawn. The formations of the operation stand at their start positions and can be inspected (see **Formations** below); orders: see **Orders** below, turns: see **Turns** below. The **hamburger** (top left, or Esc when nothing is selected) opens the menu with **Save** and **Exit operation**; exiting asks for confirmation and offers to save first when there is unsaved progress.
 
 **Camera.** North is always up (the map does not rotate). The view starts tilted by 35°: the relief stands out, and hexes at the top of the screen are exactly as big as at the bottom (the camera has no perspective shrink). **Ctrl** + mouse wheel or holding **Q** / **E** changes the tilt between flat (0°, straight down) and 50°; **V** switches between flat and the last tilt. Drag with the left (or middle) mouse button, press W A S D or the arrow keys, or move the cursor to the edge of the window to pan. Keyboard panning is slower the closer you are (about a third of the far-out speed at the closest zoom), so it stays controllable; dragging the ground is not affected. The mouse wheel zooms towards the cursor. Zoomed out fully the whole theatre fits in the window; zoomed in fully you see about 10 hexes across the shorter side of the window. The camera stops at the map border.
 
@@ -841,7 +845,7 @@ A **contact** starts a battle. At the end of a turn, after all orders are carrie
 
 **Saving.** Press **F5** or the **SAVE** button on the staff map to save the whole operation: the turn, every formation and its order, the politics, a battle waiting to be fought, and the battles already fought. A "Saved" message confirms it. There is one save slot for the operation "Suwałki Gap": a new save replaces the old one. Saving does not end the turn and you can save as often as you like.
 
-**Continue.** The **Continue** button at the top of the main menu loads the save and opens the staff map exactly where you left off, viewed from the side you were viewing when you saved. When there is no save yet the button is greyed out and says "No saved campaign yet". If the save file is damaged, the message "The saved campaign is damaged" appears and nothing is loaded.
+**Continue.** **Continue** at the top of the main menu shows the save; the button on its page loads it and opens the staff map exactly where you left off, viewed from the side you were viewing when you saved. When there is no save yet the entry is greyed out and says "No saved campaign yet". If the save file is damaged, the message "The saved campaign is damaged" appears and nothing is loaded.
 
 **A pending battle.** If a contact battle was waiting when you saved, it is saved too: after Continue the map is dimmed again and the contact notice comes back, so you can play the battle as before.
 

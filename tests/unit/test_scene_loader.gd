@@ -26,7 +26,7 @@ func test_loading_screen_is_up_at_once_with_the_operation_name() -> void:
 	var loader := _loader(SMALL_RESOURCE, "Suwalki Gap")
 	assert_true(loader.is_loading())
 	assert_eq(loader.screen().get_parent(), loader as Node)
-	assert_eq(loader.screen().operation_text(), "SUWALKI GAP")
+	assert_eq(loader.screen().operation_text(), "Suwalki Gap")
 	assert_true(loader.screen().status_text() != "")
 	_poll_until_done(loader)
 	loader.free()

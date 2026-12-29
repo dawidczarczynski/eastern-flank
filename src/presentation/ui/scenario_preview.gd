@@ -1,21 +1,21 @@
 class_name ScenarioPreview
 extends Control
-## Flat top-down preview of a scenario's terrain for the scenario screen (TASK-124): terrain
-## colours, roads, rivers and unit start markers drawn as 2D polygons from the scenario's grid,
-## without a MapView. The per-scenario geometry is built once and cached.
+## Flat top-down preview (colours of the HUD v4 minimap) of a scenario's terrain for the scenario
+## screen (TASK-124): terrain colours, roads, rivers and unit start markers drawn as 2D polygons
+## from the scenario's grid, without a MapView. The per-scenario geometry is built once and cached.
 
 const COLORS := {
-	Terrain.Type.PLAINS: Color("#7d8a4f"),
-	Terrain.Type.FOREST: Color("#3f5a34"),
-	Terrain.Type.HILLS: Color("#8b7a52"),
-	Terrain.Type.WATER: Color("#2f5d7c"),
-	Terrain.Type.FIELDS: Color("#a59a58"),
-	Terrain.Type.URBAN: Color("#7b766d"),
-	Terrain.Type.MARSH: Color("#56705a"),
+	Terrain.Type.PLAINS: Color("#4d7089"),
+	Terrain.Type.FOREST: Color("#28495c"),
+	Terrain.Type.HILLS: Color("#567a94"),
+	Terrain.Type.WATER: Color("#0a2038"),
+	Terrain.Type.FIELDS: Color("#4d7089"),
+	Terrain.Type.URBAN: Color("#8aa3b5"),
+	Terrain.Type.MARSH: Color("#33596d"),
 }
-const ROAD_COLOR := Color("#d8c9a0")
-const RIVER_COLOR := Color("#5a93b8")
-const PLAYER_COLORS: Array[Color] = [Color("#e8b04a"), Color("#e07c5e")]
+const ROAD_COLOR := Color("#e4f1fb")
+const RIVER_COLOR := Color("#0a2038")
+const PLAYER_COLORS: Array[Color] = [HudColors.NATO, HudColors.RUSSIA]
 const PREVIEW_SEED := 12345
 const MARGIN := 8.0
 

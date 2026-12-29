@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MenuMapData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/presentation/ui/menu_map_data.gd" id="1_data"]
+[ext_resource type="Texture2D" path="res://assets/menu/theatre_map.jpg" id="2_map"]
+
+[resource]
+script = ExtResource("1_data")
+picture = ExtResource("2_map")
+origin = Vector2(34, 26)
+pixels_per_unit = 28.915663
+place_names = PackedStringArray("Vilnius", "Grodno", "Lida", "Suwałki", "Ełk", "Alytus", "Marijampolė", "Augustów", "Gusev", "Grajewo", "Pisz", "Sokółka", "Olecko", "Mosty", "Shchuchyn", "Druskininkai", "Gołdap", "Vilkaviškis", "Lentvaris", "Grigiškės", "Skidzyel", "Prienai", "Kolno", "Mońki", "Varėna", "Czarna Białostocka", "Šalčininkai", "Voranava", "Kybartai", "Orzysz", "Dąbrowa Białostocka", "Sejny", "Trakai", "Lazdijai", "Kalvarija", "Ozyorsk", "Biała Piska", "Eišiškės", "Nesterov", "Szczuczyn", "Knyszyn", "Birštonas", "Pilviškiai", "Rūdiškės", "Radun", "Krynki", "Lipsk", "Suchowola", "Stawiski", "Goniądz", "Viečiūnai", "Astryna", "Jedwabne", "Leipalingis", "Simnas", "Rajgród", "Veisiejai", "Jieznas", "Merkinė", "Daugai", "Baltoji Vokė", "Virbalis", "Aukštadvaris", "Sapotskin", "Balbieriškis", "Liudvinavas", "Butrimonys", "Seirijai", "Šeštokai", "Jašiūnai", "Pakuonis", "Kapčiamiestis", "Turgeliai", "Semeliškės", "Sasnava", "Onuškis", "Šunskai", "Vištytis", "Bartninkai", "Gražiškiai", "Gudeliai", "Krosna", "Šventežeris", "Daukšiai", "Rudamina", "Igliškėliai", "Valkininkai", "Krokialaukis", "Nemunaitis", "Keturvalakiai", "Kyviškės")
+place_points = PackedVector2Array(111.41, 26.13, 80.63, 66.44, 113.71, 56.73, 59.47, 51.12, 46.84, 61.98, 84.29, 38.78, 68.44, 33.21, 60.92, 60.92, 42.69, 32.47, 49.11, 68.79, 34.31, 69.72, 73.35, 77.45, 49.67, 53.64, 97.35, 76.11, 101.55, 68.52, 83.36, 53.45, 45.14, 43.4, 61.3, 29.81, 106.32, 28.14, 107.17, 26.99, 90.33, 69.62, 81.59, 29.72, 37.24, 78.09, 57.21, 77.88, 96.37, 45.31, 68.55, 81.73, 114.53, 40.55, 113.49, 46.68, 54.94, 30.27, 37.4, 62.71, 69.56, 67.96, 69.01, 50.57, 103.75, 28.2, 72.49, 45.47, 65.86, 38.77, 38.6, 39.61, 40.04, 70.33, 106.23, 46.47, 50.92, 30.75, 45.29, 72.11, 60.1, 81.44, 83.66, 30.77, 65.48, 27.07, 101.69, 33.11, 106.43, 50.93, 79.85, 82.63, 70.72, 64.87, 64.09, 71.06, 42.41, 79.21, 55.61, 74.73, 84.97, 51.7, 96.48, 63.89, 45.86, 82.74, 80.58, 50.67, 75.32, 39.63, 54.59, 65.45, 76.84, 50.5, 86.83, 30.77, 87.78, 47.69, 91.1, 39.87, 108.3, 35.33, 56.59, 30.87, 94.77, 31.18, 76.34, 60.9, 80.61, 34.35, 68.68, 36.08, 88.74, 34.49, 79.3, 45.26, 70.87, 40.76, 112.85, 35.68, 83.93, 26.18, 76.09, 54.25, 116.99, 34.73, 97.53, 27.79, 70.82, 29.53, 96.29, 34.86, 67.8, 29.95, 54.24, 37.52, 61.27, 35.48, 58.95, 36.92, 76.05, 34.1, 72.71, 39.89, 75.41, 45.12, 73.78, 35.17, 71.04, 43.43, 72.64, 32.71, 102.25, 39.34, 77.86, 37.5, 83.96, 42.47, 64.45, 33.29, 116.43, 26.26)
+large_places = 4
+country_names = PackedStringArray("Poland", "Lithuania", "Belarus", "MENU_KALININGRAD")
+country_points = PackedVector2Array(43, 57.5, 96, 41.5, 103, 62.5, 50, 34.6)
+eastern_countries = 2
+nato_route = PackedVector2Array(59.47, 51.12, 62.1, 46.8, 64.3, 42.6, 66.2, 37.5)
+nato_route_names = PackedStringArray("MENU_SUWALKI", "MENU_TO_KAUNAS")
+russia_route = PackedVector2Array(50, 37, 57, 44, 66, 50, 74, 57, 80.6, 64)
+russia_route_names = PackedStringArray("MENU_KALININGRAD", "Belarus")

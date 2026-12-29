@@ -20,6 +20,7 @@ const FALLBACK := "fallback without raster: the tile types decide"
 const VIEW := "hands the lattice to the map view, the backdrop and the terrain strip"
 const IMPORT := "importer data: regions and chunks are cut on the lattice"
 const GROUND := "lattice data: ground height, water and obstacles at a point"
+const MENU := "the saved campaign's formations stand on operational hexes; drawn as points"
 const PLACES := "starting places of a side, taken from tile centres"
 
 ## File (relative to ROOT, without .gd) -> why it still uses Hex / HexGrid.
@@ -50,6 +51,7 @@ const ALLOWED := {
 	"map_scale": PITCH,
 	"map_view": TILE,
 	"move_animation": PITCH,
+	"ui/menu_map_data": MENU,
 	"rail_lines": LINKS,
 	"railway_planner": LINKS,
 	"railways": LINKS,

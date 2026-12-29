@@ -80,6 +80,26 @@ static func mission_lines(setup: BattleSetup, player: int) -> Array[String]:
 	return lines
 
 
+## The player's task in one sentence for the loading screen: "You defend. Hold the objective until
+## turn 12 ends."; a battle without a mission is won by destroying the enemy.
+static func loading_task(setup: BattleSetup, state: GameState, player: int) -> String:
+	if not has_mission(setup, player):
+		return _tr("LOAD_TASK_ELIMINATE") if not state.objectives.conditions.is_empty() else ""
+	var parts: Array[String] = [_tr("LOAD_TASK_" + String(setup.missions[player].task).to_upper())]
+	for condition in setup.objectives.conditions:
+		if not condition.applies_to(player):
+			continue
+		if condition.kind == VictoryCondition.Kind.TAKE_HEXES:
+			parts.append(_tr("LOAD_TAKE"))
+			break
+		if condition.kind == VictoryCondition.Kind.HOLD_HEXES:
+			parts.append(
+				_tr("Hold the objective until turn %d ends.") % setup.objectives.turn_limit
+			)
+			break
+	return " ".join(parts)
+
+
 ## The leader's order behind `player`'s mission ("Advance to hex 06·01").
 static func intent(setup: BattleSetup, player: int) -> String:
 	if not has_mission(setup, player):

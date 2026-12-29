@@ -16,7 +16,9 @@ static func path_for(save_name: String, dir: String = DIR) -> String:
 
 ## Writes `record` to `path` (creating the folder): the JSON goes to `<path>.tmp` first and is
 ## renamed over the old save, so a failed write never leaves a half file. OK or the Error.
-static func save(record: CampaignRecord, path: String) -> Error:
+## `summary` (what the main menu shows of the save) is written beside it; without one an older
+## summary is removed, because it no longer fits.
+static func save(record: CampaignRecord, path: String, summary: CampaignSummary = null) -> Error:
 	if record == null:
 		return ERR_INVALID_PARAMETER
 	var dir := ProjectSettings.globalize_path(path.get_base_dir())
@@ -38,7 +40,11 @@ static func save(record: CampaignRecord, path: String) -> Error:
 	if err != OK:
 		push_error("Cannot rename %s to %s: %s" % [temp, path, error_string(err)])
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
-	return err
+		return err
+	CampaignSummary.remove(path)
+	if summary != null and not summary.write(path):
+		push_warning("Cannot write the summary of %s" % path)
+	return OK
 
 
 ## The most recently written save in `dir`; "" when there is none.

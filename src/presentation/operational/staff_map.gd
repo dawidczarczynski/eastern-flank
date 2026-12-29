@@ -2074,7 +2074,8 @@ func save_campaign() -> bool:
 		return false
 	var record := Session.record(viewer_player)
 	var path := CampaignSaver.path_for(String(operation_id), save_dir)
-	if record == null or CampaignSaver.save(record, path) != OK:
+	var summary := CampaignSummary.of(_simulation.state, viewer_player)
+	if record == null or CampaignSaver.save(record, path, summary) != OK:
 		_toast_message(tr("CAMPAIGN_SAVE_FAILED"), _palette.ui_alert)
 		return false
 	_unsaved = false

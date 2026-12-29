@@ -40,6 +40,7 @@ func start(path: String, operation_name := "") -> void:
 	layer = LAYER
 	_path = path
 	_operation_name = operation_name
+	LoadingScreen.next_hint()
 	_screen = LoadingScreen.new()
 	_screen.set_operation(operation_name)
 	_screen.set_status(STATUS)

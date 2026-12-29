@@ -1,88 +1,71 @@
 extends TestCase
-## The side selection before an operation starts (TASK-149): two cards, nothing pre-picked, START
-## only after a pick, BACK / Esc cancel, the picked side goes to Session for the staff map.
+## The Campaign page of the main menu (TASK-149, TASK-346c): one card per side with texts from the
+## operation, the first one chosen, Start hands the side to Session for the staff map.
 
 const Menu := preload("res://src/presentation/ui/main_menu.gd")
 const TEMP := "user://test_side_select_settings.cfg"
 
-var _window: SideSelectWindow
+var _menu: Control
+var _page: MenuCampaignPage
 var _definition: OperationDefinition
-var _started: Array[StringName] = []
-var _cancelled := 0
 
 
 func before_each() -> void:
+	TranslationServer.set_locale("en")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
 	_definition = OperationDefinition.find(&"suwalki_gap")
-	_window = SideSelectWindow.new()
-	_started.clear()
-	_cancelled = 0
-	_window.start_requested.connect(func(side: StringName) -> void: _started.append(side))
-	_window.cancelled.connect(func() -> void: _cancelled += 1)
-	_window.present(_definition, 1, Vector2(1440, 900))
+	_menu = Menu.new()
+	_menu.settings_path = TEMP
+	_menu._ready()
+	_menu.entry("campaign").pressed.emit()
+	_page = _menu.page_of("campaign")
 
 
 func after_each() -> void:
-	_window.free()
+	_menu.free()
 	Session.chosen_side = &""
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
 
 
-func test_one_card_per_side_and_nothing_is_picked() -> void:
-	assert_eq(_window.card_count(), 2)
-	assert_eq(_window.picked_side(), &"")
-	assert_true(_window.start_button().disabled, "START waits for a pick")
-	assert_true(_window.visible)
+func test_one_card_per_side_and_the_first_is_chosen() -> void:
+	assert_eq(_menu.page(), "campaign")
+	assert_eq(_page.cards.size(), 2)
+	assert_eq(_page.chosen_side(), &"nato")
+	assert_true(_page.cards[0].button_pressed)
+	assert_eq(_page.start.text, "Start as NATO")
 
 
-func test_picking_a_card_enables_start_and_start_emits_the_side() -> void:
-	_window.card(1).pressed.emit()
-	assert_eq(_window.picked_side(), _definition.sides[1].id)
-	assert_false(_window.start_button().disabled)
-	_window.start_button().pressed.emit()
-	assert_eq(_started, [_definition.sides[1].id] as Array[StringName])
+func test_choosing_a_card_changes_the_start_button_the_route_and_the_ribbon() -> void:
+	_page.cards[1].pressed.emit()
+	assert_eq(_page.chosen_side(), &"russia")
+	assert_eq(_page.start.text, "Start as Russia")
+	assert_eq(_page.overlay.route_side, 1)
+	var slots := _page.ribbon.slots()
+	assert_eq(slots.size(), MenuCampaignPage.unit_counts(_definition, 1).size())
+	for slot in slots:
+		assert_false(slot.nato)
 
 
-func test_start_without_a_pick_emits_nothing() -> void:
-	_window.start()
-	assert_eq(_started.size(), 0)
-
-
-func test_picked_card_is_the_player_and_the_other_the_opponent() -> void:
-	_window.pick(0)
-	assert_eq((_window.card(0).find_child("Tag", true, false) as Label).text, "◆ YOU COMMAND")
-	assert_eq((_window.card(1).find_child("Tag", true, false) as Label).text, "OPPONENT · AI")
-	_window.pick(1)
-	assert_eq((_window.card(1).find_child("Tag", true, false) as Label).text, "◆ YOU COMMAND")
-
-
-func test_cards_show_briefing_and_formation_counts_from_data() -> void:
+func test_the_texts_come_from_the_operation() -> void:
+	assert_true(_page.cards[1].task.text.contains(str(_definition.closed_rounds_to_win)))
 	for index in 2:
-		var brief := _window.card(index).find_child("Briefing", true, false) as Label
-		assert_eq(brief.text, _definition.sides[index].briefing)
-		assert_true(brief.text != "")
-		assert_true(SideSelectWindow.formation_count(_definition, index) > 0)
+		var count := MenuCampaignPage.formation_count(_definition, index)
+		assert_true(count > 0)
+		assert_true(_page.cards[index].values[1].text.contains(str(count)))
+		var companies := 0
+		for placement in _definition.formations:
+			if placement.player == index:
+				companies += placement.definition.companies.size()
+		var counted := 0
+		for number: int in MenuCampaignPage.unit_counts(_definition, index).values():
+			counted += number
+		assert_eq(counted, companies)
 
 
-func test_back_and_close_cancel() -> void:
-	_window.back_button().pressed.emit()
-	_window.close_button().pressed.emit()
-	assert_eq(_cancelled, 2)
-
-
-func test_operation_button_opens_the_selection_and_start_sets_the_session_side() -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
-	var menu: Control = Menu.new()
-	menu.settings_path = TEMP
-	menu._ready()
-	assert_false(menu.is_side_select_open())
-	menu.operation_button().pressed.emit()
-	assert_true(menu.is_side_select_open())
-	menu.side_select().pick(0)
-	menu.side_select().start()  # outside a tree: records the side, no scene change
-	assert_eq(Session.chosen_side, menu.side_select().picked_side())
-	menu.close_side_select()
-	assert_false(menu.is_side_select_open())
-	menu.free()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP))
+func test_start_sets_the_session_side() -> void:
+	_page.choose(1)
+	_page.start.pressed.emit()  # outside a tree: records the side, no scene change
+	assert_eq(Session.chosen_side, &"russia")
 
 
 func test_session_side_is_taken_once_and_cleared_by_abandon() -> void:

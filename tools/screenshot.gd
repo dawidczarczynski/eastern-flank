@@ -16,7 +16,6 @@ const ARENA_SCENE_PATH := "res://scenes/battle/arena.tscn"
 const TERRAIN_VIEW_SCENE_PATH := "res://scenes/battle/terrain_view.tscn"
 const BUILDING_SHEET_SCENE_PATH := "res://scenes/battle/building_sheet.tscn"
 const MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
-const CATALOG_SCENE_PATH := "res://scenes/ui/unit_catalog.tscn"
 const HUD_PARTS_SCENE_PATH := "res://scenes/ui/hud_parts.tscn"
 const STAFF_MAP_SCENE_PATH := "res://scenes/operational/staff_map.tscn"
 const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
@@ -28,6 +27,7 @@ const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
 ## line), at most this long (ms; a value above 1, e.g. SCREENSHOT_ROAD_RING=600000, is the cap
 ## instead – TASK-275i: Vilnius needs more than the default); then the shot is taken as usual.
 const ROAD_RING_MAX_MS := 180000
+const MENU_SETTLE_FRAMES := 40
 const DEFAULT_RESOLUTION := "1280x720"  # SCREENSHOT_RESOLUTION (tools/screenshot.sh) overrides it
 const GALLERY_SETTLE_FRAMES := 4
 ## view:/pan: shots (TASK-231): frames after the camera jumped to a suite view (chunks, LOD fades,
@@ -110,8 +110,8 @@ func _initialize() -> void:
 	match scene_name:
 		"menu":
 			scene_path = MENU_SCENE_PATH
-		"catalog":
-			scene_path = CATALOG_SCENE_PATH
+		"catalog":  # the Units page of the main menu
+			scene_path = MENU_SCENE_PATH
 		"hud_parts":
 			scene_path = HUD_PARTS_SCENE_PATH
 		"staff_map":
@@ -156,11 +156,14 @@ func _initialize() -> void:
 	var menu_page := OS.get_environment("SCREENSHOT_MENU_PAGE")
 	if menu_page == "devtools":
 		_battle.set("debug", true)  # the devtools page exists only in a debug run
+	if OS.get_environment("SCREENSHOT_SAVES") != "" and &"save_dir" in _battle:
+		_battle.set(&"save_dir", OS.get_environment("SCREENSHOT_SAVES"))
 	root.add_child(_battle)
+	var hud_size := OS.get_environment("SCREENSHOT_HUD_SIZE")
+	if hud_size != "":
+		HudSize.choose(hud_size.to_int())
 	if locale != "":
 		TranslationServer.set_locale(locale)
-		if not _is_battle and _battle.has_method("refresh_texts"):
-			_battle.call("refresh_texts")
 	if not _is_battle:
 		_catalog_spec = OS.get_environment("SCREENSHOT_CATALOG") if not _is_battle else ""
 		return  # menu and catalog keep processing (the catalog's camera and tweens need it)
@@ -182,11 +185,19 @@ func _process(_delta: float) -> bool:
 		_apply_staff_map_state(OS.get_environment("SCREENSHOT_STAFF_MAP"))
 	if _first_frame and not _is_battle:
 		_first_frame = false
+		if DisplayServer.screen_get_size() == _expected_size():
+			root.mode = Window.MODE_FULLSCREEN  # a title bar would cut a window of the screen's size
+		var locale := OS.get_environment("SCREENSHOT_LOCALE")
+		if locale != "" and _battle.has_method("refresh_texts"):
+			TranslationServer.set_locale(locale)  # again: _ready applied the saved language
+			_battle.call("refresh_texts")
 		var menu_page := OS.get_environment("SCREENSHOT_MENU_PAGE")
+		if OS.get_environment("SCREENSHOT_SCENE") == "catalog":
+			menu_page = "units"
 		if menu_page != "" and _battle.has_method("show_page"):
 			_battle.call("show_page", menu_page)
-		if _battle.has_method("select_unit"):
-			_apply_catalog_state(_catalog_spec)
+		if menu_page == "units":
+			_apply_catalog_state(_catalog_spec, _battle.call("page_of", menu_page) as Node)
 	if _first_frame and _is_battle:
 		_first_frame = false
 		LookStudy.add_mist(_battle)
@@ -397,6 +408,9 @@ func _capture() -> void:
 			if not await apply.call(argument):
 				return
 			suffix = "%s_%s" % [state, argument.replace(";", "_")]
+		elif state == "page":  # <menu page>[;<HUD size>], see SCREENSHOT_MENU_PAGE
+			await _show_menu_page(argument)
+			suffix = "%s_%s" % [state, argument.replace(";", "_")]
 		elif state == "seq" or state == "zoom":
 			var capture := _sequence_shot if state == "seq" else _zoom_shot
 			if not await capture.call(argument, base):
@@ -413,6 +427,16 @@ func _capture() -> void:
 		if not await _grab_and_save("%s_%s.png" % [base, suffix]):
 			return
 	quit(0)
+
+
+## SCREENSHOT_SHOTS=page:<name>[;<HUD size>],... with SCREENSHOT_SCENE=menu: pages of the main
+## menu in one run; "home" is the menu without a page.
+func _show_menu_page(argument: String) -> void:
+	var parts := argument.split(";")
+	HudSize.choose(parts[1].to_int() if parts.size() > 1 else HudSize.DEFAULT)
+	_battle.call("show_page", "" if parts[0] == "home" else parts[0])
+	for _i in MENU_SETTLE_FRAMES:
+		await process_frame
 
 
 func _apply_gallery_state(state: String, argument: String) -> bool:
@@ -966,7 +990,10 @@ func _fail(message: String, exit_code: int) -> void:
 ## viewer at that operational hex (`town`: the contact battle cut at Suwalki town, TASK-275a);
 ## SCREENSHOT_SCENE=staff_map SCREENSHOT_TERRAIN=1 its picker. Every battle-scene run prints the
 ## `Load timeline:` line (LOAD_TIMELINE_BLOCK=1 adds the per-stage table; tools/load_time.sh).
-## SCREENSHOT_SCENE=menu SCREENSHOT_MENU_PAGE=<page> opens that menu page (devtools: a debug menu).
+## SCREENSHOT_SCENE=menu SCREENSHOT_MENU_PAGE=<page> opens that menu page (continue, campaign,
+## scenario, units, settings, devtools: a debug menu); SCREENSHOT_HUD_SIZE=<100|125|150> draws the
+## HUD v4 parts larger;
+## SCREENSHOT_SAVES=<folder> reads the campaign saves there instead of the player's.
 ## SCREENSHOT_SCENE=<battle|menu|catalog|staff_map> renders another scene (default battle);
 ## SCREENSHOT_LOCALE=<pl|en> switches the language first.
 ## SCREENSHOT_CATALOG=<unit id>[:<animation>[+<animation>...][:<yaw>,<pitch>,<distance>]] picks
@@ -1435,8 +1462,8 @@ func _start_contact(map: StaffMap, attacker_id: StringName, defender_id: StringN
 		map.simulation().event_emitted.emit(event)
 
 
-## Catalog scene: "<unit id>[:<animations joined by +>[:<yaw>,<pitch>,<distance>]]".
-func _apply_catalog_state(spec: String) -> void:
+## Units page of the menu: "<unit id>[:<animations joined by +>[:<yaw>,<pitch>,<distance>]]".
+func _apply_catalog_state(spec: String, units_page: Node) -> void:
 	if spec.strip_edges() == "":
 		return
 	var parts := spec.split(":")
@@ -1447,8 +1474,8 @@ func _apply_catalog_state(spec: String) -> void:
 	if definition == null:
 		printerr("ERROR: unknown unit '%s' in SCREENSHOT_CATALOG" % parts[0])
 		return
-	_battle.call("select_unit", definition)
-	var stage: CatalogStage = _battle.call("stage")
+	units_page.call("select_unit", definition)
+	var stage: CatalogStage = units_page.call("stage")
 	if parts.size() > 1 and parts[1] != "":
 		for animation in parts[1].split("+"):
 			stage.play(StringName(animation))
@@ -1457,7 +1484,7 @@ func _apply_catalog_state(spec: String) -> void:
 	if parts.size() > 2:
 		var orbit := parts[2].split(",")
 		if orbit.size() == 3:
-			_battle.call(
+			units_page.call(
 				"set_orbit",
 				deg_to_rad(orbit[0].to_float()),
 				deg_to_rad(orbit[1].to_float()),

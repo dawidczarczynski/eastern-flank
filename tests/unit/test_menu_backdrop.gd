@@ -1,5 +1,5 @@
 extends TestCase
-## MenuBackdrop (docs/design/operational_map/main_menu.html, variant A) and ChamferBox.
+## MenuBackdrop, MenuMapData (TASK-346c) and ChamferBox.
 
 
 func test_cover_fills_the_view_and_keeps_the_aspect() -> void:
@@ -11,28 +11,52 @@ func test_cover_fills_the_view_and_keeps_the_aspect() -> void:
 	assert_eq(exact, Rect2(0, 0, 800, 450))
 
 
-func test_shard_is_inside_the_screen_and_scales_with_it() -> void:
-	var view := Vector2(1920, 1080)
-	var points := MenuBackdrop.shard_points(view)
-	assert_eq(points.size(), MenuBackdrop.SHARD.size())
-	for p in points:
-		assert_true(Rect2(Vector2.ZERO, view).has_point(p) or p.x == view.x or p.y == view.y)
-	var small := MenuBackdrop.shard_points(view * 0.5)
-	assert_true(absf(small[3].x * 2.0 - points[3].x) < 0.01)
+func test_the_pictures_are_in_the_project() -> void:
+	assert_true(MenuMapData.shipped().picture != null)
+	assert_true(ResourceLoader.exists(MenuBackdrop.BATTLE_PATH))
 
 
-func test_backdrop_builds_with_and_without_stills() -> void:
+## Suwałki on the picture is where the operation has its hex, also on another screen.
+func test_a_place_keeps_its_spot_on_the_picture() -> void:
 	var backdrop := MenuBackdrop.new()
-	backdrop.size = Vector2(1280, 720)
-	backdrop._ready()
-	backdrop.refresh_texts()
-	assert_true(backdrop.get_child_count() >= 4)
+	var definition := OperationDefinition.find(&"suwalki_gap")
+	var place := MenuMapData.world(definition.nato_link_from)
+	var town := backdrop.data.place_points[backdrop.data.place_names.find("Suwałki")]
+	assert_true(place.distance_to(town) < 1.5, "%s, %s" % [place, town])
+	for view: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1080)]:
+		backdrop.size = view
+		var frame := backdrop.map_frame(view)
+		var share := (backdrop.map_point(place) - frame.position) / frame.size
+		var expected := backdrop.data.pixel(place) / backdrop.data.picture.get_size()
+		assert_true(share.distance_to(expected) < 0.001)
 	backdrop.free()
 
 
-func test_the_stills_are_in_the_project() -> void:
-	assert_true(ResourceLoader.exists(MenuBackdrop.MAP_PATH), "run tools/menu_backdrop.sh")
-	assert_true(ResourceLoader.exists(MenuBackdrop.BATTLE_PATH), "run tools/menu_backdrop.sh")
+func test_map_data_is_complete() -> void:
+	var data := MenuMapData.shipped()
+	assert_eq(data.place_names.size(), data.place_points.size())
+	assert_eq(data.country_names.size(), data.country_points.size())
+	assert_eq(data.nato_route_names.size(), 2)
+	assert_eq(data.russia_route_names.size(), 2)
+	var picture := Rect2(Vector2.ZERO, data.picture.get_size())
+	for route: PackedVector2Array in [data.nato_route, data.russia_route]:
+		for place in route:
+			assert_true(picture.has_point(data.pixel(place)))
+
+
+func test_a_symbol_cut_by_an_edge_or_the_ribbon_does_not_fit() -> void:
+	var view := Vector2(1280, 720)
+	var ribbon := HudSize.px(HudRibbon.HEIGHT)
+	assert_true(MenuMapOverlay.fits(Rect2(600, 100, 60, 40), view))
+	assert_false(MenuMapOverlay.fits(Rect2(600, -5, 60, 40), view))
+	assert_false(MenuMapOverlay.fits(Rect2(600, 720 - ribbon - 20, 60, 40), view))
+
+
+func test_a_smooth_line_keeps_its_points() -> void:
+	var points := PackedVector2Array([Vector2(0, 0), Vector2(10, 5), Vector2(20, 0)])
+	var line := MenuMapOverlay.smooth(points)
+	for point in points:
+		assert_true(line.has(point))
 
 
 func test_chamfer_outline_cuts_the_top_right_and_bottom_left() -> void:

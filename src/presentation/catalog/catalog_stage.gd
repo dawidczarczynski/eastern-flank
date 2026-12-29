@@ -1,10 +1,11 @@
+# gdlint: disable=max-public-methods
 class_name CatalogStage
 extends Node3D
 ## The 3D side of the in-game unit catalog (TASK-084): lighting like the battle, a ground disc, one
 ## stand-alone UnitView built through UnitModels.build (the battle's path) and the animations the
 ## model offers (CatalogAnimations). The launcher steps and the salvo effects are the battle's own
 ## (VolleyPlayback, SalvoFxPool); Drive raises the battle's dust and exhaust.
-## Holds no GameState and no rules; the camera and the UI live in unit_catalog.gd.
+## Holds no GameState and no rules; the camera and the UI live in menu_units_page.gd.
 ## Lasting animations (Drive, March) are toggles advanced in _process; pose animations (Deploy,
 ## Raise, Traverse, Fire) run one at a time on `_pose_tween`.
 
@@ -16,6 +17,13 @@ const BACKGROUND := Color("#171a15")
 const GROUND_COLOR := Color("#34372f")
 const GROUND_RADIUS := 1.9
 const GROUND_HEIGHT := 0.04
+## Tick marks around the disc: one every 5 degrees, a longer one every 30 (shares of the radius).
+const TICKS := 72
+const TICK_FROM := 0.96
+const LONG_TICK_FROM := 0.91
+const TICK_WIDTH := 0.004
+const FLAT := 0.001  # height of the fitted disc, as a share of GROUND_HEIGHT
+const DISC_SHADER := preload("res://assets/shaders/unit_disc.gdshader")
 ## The Fire animation shoots at a point this far from the unit, in the direction the launcher is
 ## traversed to: far beyond the ground disc, so the rockets climb out of the picture (their
 ## impacts are not shown).
@@ -60,6 +68,8 @@ var _volley: RocketVolley
 var _salvo_fx: SalvoFxPool  # created at the first Fire; null without particles
 var _muzzle_flash: MuzzleFlash  # created at the first tank Fire; its light follows `quality` then
 var _drive_time := 0.0
+var _ground := MeshInstance3D.new()
+var _ticks := MeshInstance3D.new()
 
 
 func _init() -> void:
@@ -496,19 +506,71 @@ func _battle_sun() -> DirectionalLight3D:
 	return light
 
 
+## The look on the menu page: no background, and for the disc a see-through fill and a line with
+## tick marks around it.
+func set_disc(fill: Color, line: Color) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = DISC_SHADER
+	material.set_shader_parameter(&"fill", fill)
+	_ground.material_override = material
+	_ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var environment := _world_environment.environment
+	environment.background_mode = Environment.BG_CLEAR_COLOR  # the page behind shows through
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = line
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ticks.mesh = _tick_mesh()
+	_ticks.material_override = ink
+	_ticks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Fits the disc to the unit on it (world units).
+func set_disc_radius(radius: float) -> void:
+	var share := radius / GROUND_RADIUS
+	_ground.scale = Vector3(share, FLAT, share)
+	_ground.position.y = -GROUND_HEIGHT * 0.5 * FLAT
+	_ticks.scale = Vector3(radius, 1.0, radius)
+
+
+## Rim and ticks of a disc of radius 1, flat on the ground.
+static func _tick_mesh() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in TICKS:
+		var angle := TAU * i / TICKS
+		var next := TAU * (i + 1) / TICKS
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var out_next := Vector3(cos(next), 0.0, sin(next))
+		var inside := 1.0 - TICK_WIDTH
+		_quad(tool, [out * inside, out, out_next, out_next * inside])
+		var side := Vector3(-out.z, 0.0, out.x) * TICK_WIDTH * 0.5
+		var from := out * (LONG_TICK_FROM if i % 6 == 0 else TICK_FROM)
+		_quad(tool, [from - side, out - side, out + side, from + side])
+	return tool.commit()
+
+
+static func _quad(tool: SurfaceTool, corners: Array[Vector3]) -> void:
+	for corner: int in [0, 1, 2, 0, 2, 3]:
+		tool.add_vertex(corners[corner])
+
+
 func _build_ground() -> void:
-	var ground := MeshInstance3D.new()
-	ground.name = "Ground"
+	_ground.name = "Ground"
 	var disc := CylinderMesh.new()
 	disc.top_radius = GROUND_RADIUS
 	disc.bottom_radius = GROUND_RADIUS
 	disc.height = GROUND_HEIGHT
 	disc.radial_segments = 64
 	disc.rings = 1
-	ground.mesh = disc
-	ground.position = Vector3(0.0, -GROUND_HEIGHT * 0.5, 0.0)
+	_ground.mesh = disc
+	_ground.position = Vector3(0.0, -GROUND_HEIGHT * 0.5, 0.0)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = GROUND_COLOR
 	material.roughness = 1.0
-	ground.material_override = material
-	add_child(ground)
+	_ground.material_override = material
+	add_child(_ground)
+	_ticks.name = "Ticks"
+	_ticks.position.y = 0.0001
+	add_child(_ticks)

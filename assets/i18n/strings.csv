@@ -93,26 +93,26 @@ NOT AN ENEMY,NOT AN ENEMY,To nie jest jednostka wroga
 NO COMMAND POINTS LEFT THIS TURN,NO COMMAND POINTS LEFT THIS TURN,Brak punktów dowodzenia w tej turze
 CONFIRM,CONFIRM,POTWIERDŹ
 CANCEL,CANCEL,ANULUJ
-BUILDING THE BATTLEFIELD,BUILDING THE BATTLEFIELD,Budowanie pola bitwy
-LOADING THE BATTLE SCENE,LOADING THE BATTLE SCENE,Wczytywanie sceny bitwy
-BUILDING THE TERRAIN,BUILDING THE TERRAIN,Budowanie terenu
-READING THE MAP DATA,READING THE MAP DATA,Wczytywanie danych mapy
-SHAPING RIVERS AND LAKES,SHAPING RIVERS AND LAKES,Kształtowanie rzek i jezior
-PAINTING THE GROUND,PAINTING THE GROUND,Malowanie gruntu
-MEASURING THE GROUND HEIGHTS,MEASURING THE GROUND HEIGHTS,Mierzenie wysokości terenu
-BUILDING THE TERRAIN MESH,BUILDING THE TERRAIN MESH,Budowanie siatki terenu
-RAISING THE BUILDINGS,RAISING THE BUILDINGS,Stawianie budynków
-DRAWING THE HORIZON,DRAWING THE HORIZON,Rysowanie horyzontu
-LAYING ROADS AND RAILWAYS,LAYING ROADS AND RAILWAYS,Układanie dróg i torów
-MARKING OUT THE FIELDS,MARKING OUT THE FIELDS,Wytyczanie pól
-PLANTING FORESTS AND HEDGES,PLANTING FORESTS AND HEDGES,Sadzenie lasów i żywopłotów
-FILLING THE WATER,FILLING THE WATER,Napełnianie wód
-SOWING GRASS AND CROPS,SOWING GRASS AND CROPS,Siew traw i zbóż
-SETTING OUT THE ROADSIDE,SETTING OUT THE ROADSIDE,Ustawianie wyposażenia dróg
-CASTING DISTANT SHADOWS,CASTING DISTANT SHADOWS,Rzucanie dalekich cieni
-DEPLOYING UNITS,DEPLOYING UNITS,Rozmieszczanie jednostek
-PLACING FORESTS FIELDS AND BUILDINGS,"PLACING FORESTS, FIELDS AND BUILDINGS","Sadzenie lasów, pól i zabudowy"
-WARMING UP THE RENDERER,WARMING UP THE RENDERER,Rozgrzewanie renderera
+BUILDING THE BATTLEFIELD,Building the battlefield,Budowanie pola bitwy
+LOADING THE BATTLE SCENE,Loading the battle scene,Wczytywanie sceny bitwy
+BUILDING THE TERRAIN,Building the terrain,Budowanie terenu
+READING THE MAP DATA,Reading the map data,Wczytywanie danych mapy
+SHAPING RIVERS AND LAKES,Shaping rivers and lakes,Kształtowanie rzek i jezior
+PAINTING THE GROUND,Painting the ground,Malowanie gruntu
+MEASURING THE GROUND HEIGHTS,Measuring the ground heights,Mierzenie wysokości terenu
+BUILDING THE TERRAIN MESH,Building the terrain mesh,Budowanie siatki terenu
+RAISING THE BUILDINGS,Raising the buildings,Stawianie budynków
+DRAWING THE HORIZON,Drawing the horizon,Rysowanie horyzontu
+LAYING ROADS AND RAILWAYS,Laying roads and railways,Układanie dróg i torów
+MARKING OUT THE FIELDS,Marking out the fields,Wytyczanie pól
+PLANTING FORESTS AND HEDGES,Planting forests and hedges,Sadzenie lasów i żywopłotów
+FILLING THE WATER,Filling the water,Napełnianie wód
+SOWING GRASS AND CROPS,Sowing grass and crops,Siew traw i zbóż
+SETTING OUT THE ROADSIDE,Setting out the roadside,Ustawianie wyposażenia dróg
+CASTING DISTANT SHADOWS,Casting distant shadows,Rzucanie dalekich cieni
+DEPLOYING UNITS,Deploying units,Rozmieszczanie jednostek
+PLACING FORESTS FIELDS AND BUILDINGS,"Placing forests, fields and buildings","Sadzenie lasów, pól i zabudowy"
+WARMING UP THE RENDERER,Warming up the renderer,Rozgrzewanie renderera
 Start scenario,Start scenario,Rozpocznij scenariusz
 Start,Start,Start
 Settings,Settings,Ustawienia
@@ -167,7 +167,7 @@ Off,Off,Wyłączony
 Master volume,Master volume,Głośność główna
 Ambient volume,Ambient volume,Głośność otoczenia
 Operation,Operation,Operacja
-BUILDING THE STAFF MAP,BUILDING THE STAFF MAP,Rysowanie mapy sztabowej
+BUILDING THE STAFF MAP,Building the staff map,Rysowanie mapy sztabowej
 STAFF_MAP_HINT,Click: march / select   RMB: orders   WASD: pan   Wheel: zoom   Q E: tilt   K: country   C: air defence   Esc: back,Klik: marsz / wybór   PPM: rozkazy   WASD: przesuw   Kółko: zoom   Q E: nachylenie   K: państwo   C: obrona pow.   Esc: wstecz
 River,River,Rzeka
 Yes,Yes,Tak
@@ -1036,3 +1036,80 @@ RESET PLACES,RESET PLACES,PRZYWRÓĆ MIEJSCA
 TIP_RESET_PLACES,Returns all your units to their automatic places.,Ustawia wszystkie jednostki na miejscach automatycznych.
 STOPPED: ENEMY IN SIGHT,STOPPED: ENEMY IN SIGHT,STOP: WRÓG W POLU WIDZENIA
 STOPPED: IN ENEMY RANGE,STOPPED: IN ENEMY RANGE,STOP: W ZASIĘGU WROGA
+MENU_CAMPAIGN,Campaign,Kampania
+MENU_UNITS,Units,Jednostki
+MENU_QUIT,Quit,Wyjście
+MENU_UNITS_LOADING,Loading the units,Wczytywanie jednostek
+%d January,%d January,%d stycznia
+%d February,%d February,%d lutego
+%d March,%d March,%d marca
+%d April,%d April,%d kwietnia
+%d May,%d May,%d maja
+%d June,%d June,%d czerwca
+%d July,%d July,%d lipca
+%d August,%d August,%d sierpnia
+%d September,%d September,%d września
+%d October,%d October,%d października
+%d November,%d November,%d listopada
+%d December,%d December,%d grudnia
+"%s, %s. Turn %d of %d.","%s, %s. Turn %d of %d.","%s, %s. Tura %d z %d."
+You lead %s.,You lead %s.,Dowodzisz: %s.
+MENU_ROAD_OPEN,The road to Kaunas is open.,Droga do Kowna jest otwarta.
+MENU_ROAD_CUT,The road to Kaunas is cut.,Droga do Kowna jest przecięta.
+"Saved today, %s","Saved today, %s","Zapisano dziś, %s"
+"Saved %s, %s","Saved %s, %s","Zapisano %s, %s"
+Battalions: %d,Battalions: %d,Bataliony: %d
+Companies: %d,Companies: %d,Kompanie: %d
+MENU_WHICH_SIDE,Which side do you lead?,Którą stroną dowodzisz?
+MENU_SIDE_LEADS,Leads,Dowodzi
+MENU_SIDE_FORCES,Forces,Siły
+MENU_SIDE_SPECIAL,Special,Cecha
+MENU_TASK_ROAD,Keep the road from Suwałki to Kaunas open.,Utrzymaj otwartą drogę z Suwałk do Kowna.
+Join Kaliningrad with Belarus and hold it for %d turns.,Join Kaliningrad with Belarus and hold it for %d turns.,Połącz Kaliningrad z Białorusią i utrzymaj połączenie przez %d tur.
+MENU_SPECIAL_ALLIES,Allies send help. No nuclear weapons.,Sojusznicy przysyłają pomoc. Brak broni jądrowej.
+MENU_SPECIAL_NUCLEAR,May threaten with nuclear weapons.,Może grozić bronią jądrową.
+"%d turns, %d turns a day","%d turns, %d turns a day","Tury: %d, na dobę: %d"
+Start as %s,Start as %s,Zacznij: %s
+MENU_SUWALKI,Suwałki,Suwałki
+MENU_TO_KAUNAS,To Kaunas,Do Kowna
+MENU_KALININGRAD,Kaliningrad,Kaliningrad
+MENU_HUD_SIZE,HUD size,Rozmiar HUD
+MENU_VOLUME,Volume,Głośność
+MENU_FOREST_SOUND,Forest sound,Odgłosy lasu
+MENU_SOUND_ON,On,Wł.
+MENU_SOUND_OFF,Off,Wył.
+Auto picks %s on this card.,Auto picks %s on this card.,Auto wybiera na tej karcie poziom: %s.
+QUALITY_HIGH_NOTE,Full detail for most graphics cards.,Pełne szczegóły dla większości kart graficznych.
+QUALITY_ULTRA_NOTE,The full picture with clouds and haze. For a strong graphics card.,Pełny obraz z chmurami i mgłą. Dla mocnej karty graficznej.
+MENU_ARMOUR,Armour,Pancerz
+MENU_SPEED,Speed,Szybkość
+MENU_MODEL_SIZE,Size,Wymiary
+MENU_ROTATE,Rotate,Obracaj
+MENU_UNITS_TURN,"Drag to turn, wheel to zoom","Przeciągnij, aby obrócić; kółko przybliża"
+MENU_UNITS_RESET,Home or double click: first view,Home lub dwuklik: widok początkowy
+MOBILITY_FOOT,on foot,pieszo
+MOBILITY_WHEELED,wheeled,kołowe
+MOBILITY_TRACKED,tracked,gąsienicowe
+UNIT_SHORT_PL_MECH_INFANTRY,Infantry,Piechota
+UNIT_SHORT_RU_MOTOR_RIFLE,Infantry,Piechota
+UNIT_SHORT_ROSOMAK,Rosomak,Rosomak
+UNIT_SHORT_BTR_82A,BTR-82A,BTR-82A
+UNIT_SHORT_BMP_3,BMP-3,BMP-3
+UNIT_SHORT_M1A2_SEPV3,Abrams,Abrams
+UNIT_SHORT_T72B3,T-72B3,T-72B3
+UNIT_SHORT_HOMAR_K,Homar-K,Homar-K
+UNIT_SHORT_BM27_URAGAN,Uragan,Uragan
+UNIT_SHORT_K9_THUNDER,K9 Thunder,K9 Thunder
+UNIT_SHORT_2S19_MSTA_S,Msta-S,Msta-S
+LOAD_TASK_ELIMINATE,Destroy every enemy unit.,Zniszcz wszystkie jednostki wroga.
+LOAD_TASK_ATTACK,You attack.,Atakujesz.
+LOAD_TASK_DEFEND,You defend.,Bronisz się.
+LOAD_TASK_HOLD_OUT,You hold out.,Musisz przetrwać.
+LOAD_TAKE,Take the objective.,Zdobądź cel.
+Hold the objective until turn %d ends.,Hold the objective until turn %d ends.,Utrzymaj cel do końca tury %d.
+HINT_FOREST,"Forest hides your tanks, but they need more time to cross it.","Las ukrywa czołgi, ale przejazd przez niego trwa dłużej."
+HINT_RANGE,A shot from close range hits more often.,Strzał z bliska trafia częściej.
+HINT_ARTILLERY,"Keep rocket launchers and howitzers behind the front: they hit far, but break easily.","Trzymaj wyrzutnie i haubice za frontem: biją daleko, ale łatwo je zniszczyć."
+HINT_DEPLOYMENT,Before the first turn you may move your units to better places.,Przed pierwszą turą możesz przestawić jednostki w lepsze miejsca.
+HINT_OBJECTIVES,You can win by holding the objective even with fewer units.,"Możesz wygrać, utrzymując cel, nawet gdy masz mniej jednostek."
+Suwałki Gap,Suwałki Gap,Przesmyk suwalski

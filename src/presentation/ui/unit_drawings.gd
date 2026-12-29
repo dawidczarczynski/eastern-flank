@@ -45,6 +45,11 @@ static func texture(unit_id: StringName, view := View.SIDE) -> Texture2D:
 	return _textures[path]
 
 
+## The unit's short everyday name for the ribbon ("Abrams"), translated.
+static func short_name(unit_id: StringName) -> String:
+	return TranslationServer.translate("UNIT_SHORT_" + String(unit_id).to_upper())
+
+
 ## Length and height in metres of what the side view shows; zero when there is none.
 static func metres(unit_id: StringName) -> Vector2:
 	var side := texture(unit_id)

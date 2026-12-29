@@ -21,6 +21,7 @@ var blurred: bool
 var _row: HBoxContainer
 var _tabs: VBoxContainer
 var _slots: HBoxContainer
+var _scroll := ScrollContainer.new()  # only moves when the slots are wider than their room
 var _end: HBoxContainer
 var _group := ButtonGroup.new()
 var _details: Dictionary = {}  # HudRibbonSlot -> MarginContainer shown while it is chosen
@@ -63,8 +64,13 @@ func _init(with_blur := BLUR) -> void:
 	_row.add_child(_tabs)
 	_slots = HBoxContainer.new()
 	_slots.add_theme_constant_override(&"separation", 0)
-	_slots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_row.add_child(_slots)
+	_slots.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.add_child(_slots)
+	_row.add_child(_scroll)
 	_end = HBoxContainer.new()
 	_row.add_child(_end)
 	resized.connect(_fit)
@@ -105,6 +111,11 @@ func add_slot(slot: HudRibbonSlot, details: Control = null) -> void:
 		_details[slot] = frame
 		_fit_details(frame)
 	slot.toggled.connect(_on_slot_toggled.bind(slot))
+
+
+## A thin upright line between two groups of slots.
+func add_divider() -> void:
+	_slots.add_child(Divider.new())
 
 
 func slots() -> Array[HudRibbonSlot]:
@@ -158,3 +169,21 @@ func _place_copy() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED or what == NOTIFICATION_ENTER_TREE:
 		_place_copy()
+
+
+class Divider:
+	extends Control
+
+	const ROOM := Vector2(21, 60)
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		HudSize.track(self)
+
+	func apply_hud_size() -> void:
+		custom_minimum_size = ROOM * HudSize.factor()
+		queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(roundf(size.x * 0.5), 0.0, 1.0, size.y), HudColors.LINE)

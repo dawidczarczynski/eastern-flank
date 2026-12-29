@@ -105,18 +105,44 @@ func test_notice_strings_have_polish_translations() -> void:
 	TranslationServer.set_locale("en")
 
 
-func test_loading_screen_uses_the_operation_name_and_frees_itself() -> void:
+func test_loading_screen_shows_name_task_stage_and_hint_and_frees_itself() -> void:
 	var loading := LoadingScreen.new()
 	loading.set_operation("Szurpily Lakes")
 	loading.set_status("BUILDING THE BATTLEFIELD")
-	assert_eq(loading.operation_text(), _t("Szurpily Lakes").to_upper())
-	assert_eq(loading.status_text(), _t("BUILDING THE BATTLEFIELD").to_upper())
+	assert_eq(loading.operation_text(), _t("Szurpily Lakes"))
+	assert_eq(loading.status_text(), "Building the battlefield")
+	assert_eq(loading.task_text(), "", "not known yet")
+	loading.set_task("You defend.")
+	assert_eq(loading.task_text(), "You defend.")
+	assert_true(loading.hint_text() != "")
+	var second := LoadingScreen.new()
+	assert_eq(second.hint_text(), loading.hint_text(), "both screens of a load show one hint")
+	second.free()
 	loading.set_operation("")
-	assert_eq(loading.operation_text(), "EASTERN FLANK")
+	assert_eq(loading.operation_text(), "Eastern Flank")
 	loading.finish()
 	assert_false(loading.visible)
 	assert_true(loading.is_queued_for_deletion())
 	loading.free()
+
+
+func test_new_texts_have_both_languages() -> void:
+	var file := FileAccess.open("res://assets/i18n/strings.csv", FileAccess.READ)
+	var keys: Dictionary = {}
+	while not file.eof_reached():
+		var row := file.get_csv_line()
+		if row.size() >= 3:
+			keys[row[0]] = row[1] != "" and row[2] != ""
+	var wanted: Array[String] = []
+	wanted.append_array(LoadingScreen.HINTS)
+	wanted.append_array(MenuSideCard.LINES)
+	for definition in CatalogUnits.definitions():
+		wanted.append("UNIT_SHORT_" + String(definition.id).to_upper())
+		wanted.append("MOBILITY_" + String(definition.mobility).to_upper())
+	for month in range(1, 13):
+		wanted.append(MenuContinuePage.DAY_OF_MONTH[month - 1])
+	for key in wanted:
+		assert_true(keys.get(key, false), key)
 
 
 func _t(key: String) -> String:

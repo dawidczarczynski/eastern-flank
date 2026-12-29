@@ -4,6 +4,9 @@ extends Control
 
 const BAR := Vector2(54, 4)
 
+## Length and height in design pixels.
+var bar: Vector2
+var track := HudColors.TRACK
 ## The filled share, 0 to 1.
 var value := 1.0:
 	set(share):
@@ -15,7 +18,8 @@ var color := HudColors.NATO:
 		queue_redraw()
 
 
-func _init(share := 1.0, ink := HudColors.NATO) -> void:
+func _init(share := 1.0, ink := HudColors.NATO, bar_size := BAR) -> void:
+	bar = bar_size
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	value = share
@@ -24,10 +28,10 @@ func _init(share := 1.0, ink := HudColors.NATO) -> void:
 
 
 func apply_hud_size() -> void:
-	custom_minimum_size = Vector2(HudSize.px(BAR.x), HudSize.px(BAR.y))
+	custom_minimum_size = bar * HudSize.factor()
 	queue_redraw()
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), HudColors.TRACK)
+	draw_rect(Rect2(Vector2.ZERO, size), track)
 	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * value, size.y)), color)

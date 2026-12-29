@@ -198,6 +198,7 @@ func _ready() -> void:
 	LoadTimeline.stage("loading_screen")
 	var loading := LoadingScreen.new()
 	loading.set_operation(state.operation_name)
+	loading.set_task(BattleBriefing.loading_task(setup, state, human_player))
 	loading.set_status("BUILDING THE BATTLEFIELD")
 	$HUD.add_child(loading)
 	_loading_screen_shown(loading)
@@ -1288,8 +1289,8 @@ func debug_notice(kind: String) -> void:
 			var loading := LoadingScreen.new()
 			loading.set_operation(_sim.state.operation_name)
 			loading.set_status("BUILDING THE BATTLEFIELD")
+			loading.set_task(BattleBriefing.loading_task(setup, _sim.state, human_player))
 			loading.set_progress(0.6)
-			loading.add_child(ScreenDecor.new())  # vignette: the blank-image check needs variation
 			$HUD.add_child(loading)
 		_:
 			push_error("debug_notice: unknown kind '%s'" % kind)
