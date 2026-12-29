@@ -1,6 +1,6 @@
 # TASK-346c: HUD v4 (3/8): main menu, units, settings and loading screen
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-346a, TASK-346b
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/screens.html (Continue, Campaign, Units, Settings, Loading)

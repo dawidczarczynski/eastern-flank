@@ -43,14 +43,14 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |
 | [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 💡 idea | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 💡 idea | – |
-| [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🟣 to playtest | – |
-| [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🟢 ready | – |
-| [TASK-346c](TASK-346c-hud-v4-menus.md) | HUD v4 (3/8): main menu, units, settings and loading screen | 🔴 blocked | TASK-346a, TASK-346b |
+| [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🔵 done | – |
+| [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🔵 done | – |
+| [TASK-346c](TASK-346c-hud-v4-menus.md) | HUD v4 (3/8): main menu, units, settings and loading screen | 🟢 ready | TASK-346a, TASK-346b |
 | [TASK-346i](TASK-346i-moving-map-main-menu.md) | HUD v4: the moving map behind the main menu | 🔴 blocked | TASK-346c |
-| [TASK-346d](TASK-346d-hud-v4-battle-frame.md) | HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn | 🔴 blocked | TASK-346a, TASK-346b, TASK-210 |
+| [TASK-346d](TASK-346d-hud-v4-battle-frame.md) | HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn | 🟢 ready | TASK-346a, TASK-346b, TASK-210 |
 | [TASK-346e](TASK-346e-hud-v4-battle-orders.md) | HUD v4 (5/8): move and fire orders drawn on the map | 🔴 blocked | TASK-346d, TASK-211 |
 | [TASK-346f](TASK-346f-hud-v4-battle-start-end.md) | HUD v4 (6/8): deployment, pause and battle result | 🔴 blocked | TASK-346d, TASK-291 |
-| [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔴 blocked | TASK-346a, TASK-346b |
+| [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🟢 ready | TASK-346a, TASK-346b |
 | [TASK-346h](TASK-346h-hud-v4-operational-screens.md) | HUD v4 (8/8): strikes, politics, battle begins, journal, goals and the end of the campaign | 🔴 blocked | TASK-346g, TASK-346c, TASK-346e |
 | [TASK-345a](TASK-345a-brigade-builder-rules-templates.md) | Brigade builder (1/6): slots, points and brigade rules | 🟢 ready | TASK-281, TASK-285 (soft: TASK-295, TASK-296) |
 | [TASK-345b](TASK-345b-brigade-templates-ready-made-balance.md) | Brigade builder (2/6): saved templates, ready-made brigades and balance | 🔴 blocked | **TASK-345a** (soft: TASK-292, TASK-295) |

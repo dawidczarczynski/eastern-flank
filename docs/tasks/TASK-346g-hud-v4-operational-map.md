@@ -1,6 +1,6 @@
 # TASK-346g: HUD v4 (7/8): operational map, forces and the turn
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-346a, TASK-346b
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/hud_and_map.html (Forces); GDD "Operational turns"

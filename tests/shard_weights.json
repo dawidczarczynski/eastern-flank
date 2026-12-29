@@ -32,8 +32,8 @@
 48
 ],
 "test_ambush_scoot.gd": [
-3932,
-3932
+1692,
+1692
 ],
 "test_area_trees.gd": [
 30481,
@@ -44,8 +44,8 @@
 38
 ],
 "test_at_launcher.gd": [
-2278,
-2278
+3577,
+3577
 ],
 "test_attack.gd": [
 11,
@@ -276,8 +276,8 @@
 6658
 ],
 "test_casualties_view.gd": [
-5151,
-5151
+1086,
+1086
 ],
 "test_casualty_plan.gd": [
 1,
@@ -360,8 +360,8 @@
 42
 ],
 "test_contact_battle.gd": [
-7218,
-3092
+9254,
+5128
 ],
 "test_contact_deployment.gd": [
 217,
@@ -396,8 +396,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-3022,
-3022
+12043,
+12043
 ],
 "test_crop_far_rules.gd": [
 1248,
@@ -416,8 +416,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-9696,
-9696
+4182,
+4182
 ],
 "test_crop_plant_rules.gd": [
 5599,
@@ -452,8 +452,8 @@
 3059
 ],
 "test_deployment_screen.gd": [
-2571,
-2571
+3966,
+3966
 ],
 "test_detail_texture.gd": [
 54,
@@ -512,8 +512,8 @@
 1017
 ],
 "test_feature_ribbon_river.gd": [
-2447,
-2447
+1064,
+1064
 ],
 "test_feature_ribbon_shapes.gd": [
 1265,
@@ -588,8 +588,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-6879,
-6879
+15503,
+15503
 ],
 "test_graphics_quality.gd": [
 22,
@@ -674,6 +674,10 @@
 "test_hud_theme.gd": [
 20,
 20
+],
+"test_hud_v4_parts.gd": [
+208,
+208
 ],
 "test_ifv_bmp_3.gd": [
 3415,
@@ -820,8 +824,8 @@
 15282
 ],
 "test_map_view_detail.gd": [
-12016,
-3496
+15524,
+7004
 ],
 "test_map_view_overlays.gd": [
 2166,
@@ -876,8 +880,8 @@
 3127
 ],
 "test_model_merge.gd": [
-5897,
-5897
+1444,
+1444
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1336,8 +1340,8 @@
 1222
 ],
 "test_scene_places.gd": [
-1398,
-1398
+2550,
+2550
 ],
 "test_scene_rivers.gd": [
 37412,
@@ -1436,8 +1440,8 @@
 44
 ],
 "test_squad_carry.gd": [
-1082,
-1082
+21,
+21
 ],
 "test_staff_map_ai_turn.gd": [
 4662,
@@ -1676,16 +1680,16 @@
 1297
 ],
 "test_stepped_move.gd": [
-2914,
-2914
+5979,
+5979
 ],
 "test_stress_battle.gd": [
 13,
 13
 ],
 "test_strike_command.gd": [
-967,
-967
+3861,
+3861
 ],
 "test_strike_forecast.gd": [
 250,
@@ -1708,8 +1712,8 @@
 287
 ],
 "test_surface_wear.gd": [
-27,
-27
+1158,
+1158
 ],
 "test_tactical_layer_files.gd": [
 5,
@@ -1883,6 +1887,10 @@
 2,
 2
 ],
+"test_unit_drawings.gd": [
+3,
+3
+],
 "test_unit_element_stats.gd": [
 103,
 103
@@ -1896,12 +1904,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-6266,
-6266
+2733,
+2733
 ],
 "test_unit_model_contract.gd": [
-3119,
-3119
+9205,
+75
 ],
 "test_unit_models.gd": [
 317,

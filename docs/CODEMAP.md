@@ -776,5 +776,6 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TurnBarFrame` – The trapezoid frame of the top turn bar (hangs from the top edge, 26 px slants): a 1 px (`turn_bar_frame.gd`)
 - `UiPalette` – HUD colours from docs/design/README.md – the single place for UI colours. (`ui_palette.gd`)
 - `unit_catalog` – In-game unit catalog (TASK-084): browse every unit, orbit and zoom around its model and p… (`unit_catalog.gd`)
+- `UnitDrawings` – The technical drawings of the units for the HUD v4 look (TASK-346b), made from the unit m… (`unit_drawings.gd`)
 - `UnitPopup` – HUD v3 unit hover card (TASK-078, docs/design/hud_v3/README.md "02 Unit card"), built in… (`unit_popup.gd`)
 - `ZoomScale` – Pure maths of the battle HUD zoom tape (TASK-267, docs/design/hud_v3/README.md "08 Zoom (`zoom_scale.gd`)

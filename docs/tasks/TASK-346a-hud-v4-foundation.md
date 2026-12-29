@@ -1,6 +1,6 @@
 # TASK-346a: HUD v4 (1/8): colours, font, HUD size and shared parts
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: –
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; ARCHITECTURE "Localization"
@@ -47,4 +47,4 @@ Done 2026-12-29.
 - **HUD size** is stored by `GameSettings` (`graphics/hud_size`). Its only switch is on the devtools page until 346c builds the new Settings screen. Lengths and font sizes are multiplied, so text stays sharp.
 - **Blur**, RX 580, 1920x1061, ULTRA, `scene_lake_200` (the heaviest suite view), 8 rounds of 40 frames per variant in one run (`SCREENSHOT_HUD_RIBBON=1`), GPU median: no ribbon 20.147 ms, plain fill 20.248 ms, blur 20.324 ms. Blur over fill **+0.08 ms**, under the 0.3 ms limit: the blur stays (`HudRibbon.BLUR`). The frame suite was not run: nothing in the battle scene uses the parts yet.
 - **Existing screens**: menu, staff map and the battle compared pixel by pixel before and after. No visible change in the menu and the staff map; in the battle the HUD is identical, only edges of trees and roads in the 3D picture differ (wind and temporal antialiasing).
-- Differences from the mock-up: Godot draws small text a little lighter than Chrome. The ribbon drawings on the devtools page are still the mock-up's pictures, until 346b.
+- Differences from the mock-up: Godot draws small text a little lighter than Chrome.

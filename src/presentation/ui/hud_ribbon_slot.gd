@@ -6,6 +6,8 @@ extends BaseButton
 
 const SCALE := 7.2  # px per metre
 const SCALE_SELECTED := 11.5
+## Infantry is drawn larger than true to scale and in the middle of its slot, else it is too small.
+const SQUAD_ENLARGED := 2.0
 const MAX_HEIGHT := 54.0
 const MIN_WIDTH := 88.0
 const PAD := 9.0
@@ -16,8 +18,17 @@ const SPENT_ALPHA := 0.38
 const DISABLED_ALPHA := 0.45
 
 var drawing: Texture2D
+## Side of the unit: the drawing is blue for NATO, red for Russia.
+var nato := true:
+	set(value):
+		nato = value
+		_picture.material = UnitDrawings.material(nato)
 var metres := Vector2(8, 3)  # length and height of what the drawing shows
 var caption := ""
+var squad := false:
+	set(value):
+		squad = value
+		apply_hud_size()
 var strength := 0
 var strength_max := 0
 ## Devtools page only: &"hover" or &"focus" is drawn without the mouse or keyboard.
@@ -29,6 +40,7 @@ var spent := false:
 	set(value):
 		spent = value
 		queue_redraw()
+var _picture := TextureRect.new()
 
 
 func _init(name_text := "", picture: Texture2D = null, size_m := Vector2(8, 3)) -> void:
@@ -37,9 +49,23 @@ func _init(name_text := "", picture: Texture2D = null, size_m := Vector2(8, 3)) 
 	metres = size_m
 	toggle_mode = true
 	size_flags_vertical = Control.SIZE_FILL
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_picture.texture = drawing
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_picture)
 	toggled.connect(func(_on: bool) -> void: apply_hud_size())
 	HudSize.track(self)
+
+
+## A slot with the unit's own drawing (UnitDrawings).
+static func for_unit(name_text: String, unit_id: StringName, is_nato := true) -> HudRibbonSlot:
+	var slot := HudRibbonSlot.new(
+		name_text, UnitDrawings.texture(unit_id), UnitDrawings.metres(unit_id)
+	)
+	slot.nato = is_nato
+	slot.squad = UnitDrawings.is_squad(unit_id)
+	return slot
 
 
 func set_strength(filled: int, total: int) -> void:
@@ -51,6 +77,8 @@ func set_strength(filled: int, total: int) -> void:
 ## Size of the drawing in design pixels.
 func drawing_size() -> Vector2:
 	var k := SCALE_SELECTED if button_pressed else SCALE
+	if squad:
+		k *= SQUAD_ENLARGED
 	return metres * minf(k, MAX_HEIGHT / maxf(metres.y, 0.1))
 
 
@@ -62,6 +90,10 @@ func apply_hud_size() -> void:
 	custom_minimum_size = Vector2(
 		ceilf(inner + HudSize.px(PAD) * 2.0), HudSize.px(HudRibbon.HEIGHT)
 	)
+	_picture.size = drawing_size() * HudSize.factor()
+	_picture.position = Vector2(HudSize.px(PAD), HudSize.px(HudRibbon.LINE_Y) - _picture.size.y)
+	if squad:
+		_picture.position.x = roundf((custom_minimum_size.x - _picture.size.x) * 0.5)
 	queue_redraw()
 
 
@@ -71,11 +103,7 @@ func _draw() -> void:
 	if selected or ((is_hovered() or pose == &"hover") and not disabled):
 		_draw_glow(HudColors.CHOSEN if selected else Color(HudColors.CHOSEN, 0.22))
 	var left := HudSize.px(PAD)
-	if drawing != null:
-		var box := drawing_size() * HudSize.factor()
-		var at := Vector2(left, HudSize.px(HudRibbon.LINE_Y) - box.y)
-		var alpha := SPENT_ALPHA if spent and not selected else 1.0
-		draw_texture_rect(drawing, Rect2(at, box), false, Color(1, 1, 1, alpha))
+	_picture.modulate.a = self_modulate.a * (SPENT_ALPHA if spent and not selected else 1.0)
 	var ink := HudColors.ICE if selected else HudColors.SOFT
 	var middle := HudSize.px(CAPTION_Y)
 	var baseline := HudPaint.centred_baseline(middle, FONT_SIZE, selected)

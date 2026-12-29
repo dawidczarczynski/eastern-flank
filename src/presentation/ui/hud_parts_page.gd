@@ -5,18 +5,20 @@ extends Control
 ## (docs/design/hud_v4/hud_and_map.html), with the HUD size switch. Esc goes back to the menu.
 
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
-## The mock-up's pictures; docs/ is not imported, so they are read as plain files and missing in an
-## exported game. TASK-346b replaces the drawings with the game's own.
+## The mock-up's battle picture; docs/ is not imported, so it is read as a plain file and missing in
+## an exported game.
 const PICTURES := "res://docs/design/hud_v4/assets/"
 const CELL := 150.0
-## [name, drawing, length and height in metres, strength, of, state]
+## [name, unit id, strength, of, state]
 const UNITS: Array[Array] = [
-	["Abrams 1", "s_abr", Vector2(9.97, 2.66), 3, 4, "selected"],
-	["Abrams 2", "s_abr", Vector2(9.97, 2.66), 4, 4, ""],
-	["Rosomak 1", "s_ros", Vector2(7.89, 3.02), 4, 4, "spent"],
-	["Rosomak 2", "s_ros", Vector2(7.89, 3.02), 3, 4, "hover"],
-	["K9 Thunder", "s_k9", Vector2(12.12, 4.64), 3, 3, "focus"],
-	["Homar-K", "s_hom", Vector2(11.17, 5.93), 3, 3, "disabled"],
+	["Abrams 1", &"m1a2_sepv3", 3, 4, "selected"],
+	["Abrams 2", &"m1a2_sepv3", 4, 4, ""],
+	["Rosomak 1", &"rosomak", 4, 4, "spent"],
+	["Rosomak 2", &"rosomak", 3, 4, "hover"],
+	["K9 Thunder", &"k9_thunder", 3, 3, "focus"],
+	["Homar-K", &"homar_k", 3, 3, "disabled"],
+	["Infantry", &"pl_mech_infantry", 5, 5, ""],
+	["T-72B3", &"t72b3", 2, 3, "russia"],
 ]
 
 ## Where the size is stored (a test points it at a temp file).
@@ -164,13 +166,13 @@ func _build_ribbon() -> void:
 	ribbon = HudRibbon.new()
 	add_child(ribbon)
 	for unit in UNITS:
-		var slot := HudRibbonSlot.new(unit[0], _picture(unit[1] + ".webp"), unit[2])
-		slot.pose = StringName(unit[5])
-		slot.set_strength(unit[3], unit[4])
-		slot.spent = unit[5] == "spent"
-		slot.disabled = unit[5] == "disabled"
+		var slot := HudRibbonSlot.for_unit(unit[0], unit[1], unit[4] != "russia")
+		slot.pose = StringName(unit[4])
+		slot.set_strength(unit[2], unit[3])
+		slot.spent = unit[4] == "spent"
+		slot.disabled = unit[4] == "disabled"
 		ribbon.add_slot(slot, _details())
-		if unit[5] == "selected":
+		if unit[4] == "selected":
 			slot.button_pressed = true
 	ribbon.add_to_end(_plain_text("4 of 6 can act", HudColors.SOFT, false))
 	ribbon.add_to_end(HudButton.new("End turn", HudButton.Kind.MAIN))
@@ -231,5 +233,4 @@ static func _picture(file: String) -> Texture2D:
 	if not FileAccess.file_exists(path):
 		return null
 	var image := Image.load_from_file(path)
-	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
