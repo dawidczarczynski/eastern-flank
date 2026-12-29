@@ -28,6 +28,21 @@ const BADGE_RADIUS := 7.0
 const BADGE_AT := Vector2(15.0, -14.0)
 const BADGE_FONT := 10
 
+## HUD v4 (TASK-346j, docs/design/hud_v4/installation_markers.html): own a circle, enemy six-sided.
+const V4_RADIUS := 10.5
+const V4_ENEMY := [
+	Vector2(0, -12),
+	Vector2(10.5, -6),
+	Vector2(10.5, 6),
+	Vector2(0, 12),
+	Vector2(-10.5, 6),
+	Vector2(-10.5, -6),
+]
+const V4_DOTS_Y := 17.0
+const V4_DOT_STEP := 5.0
+const V4_DOT_RADIUS := 1.9
+const V4_DESTROYED_FILL := Color(20 / 255.0, 34 / 255.0, 50 / 255.0, 0.8)
+
 var installation_id: StringName
 var class_id: StringName
 var owner_id := 0
@@ -45,6 +60,13 @@ var depth := 1.0:
 	set(value):
 		if not is_equal_approx(depth, value):
 			depth = value
+			queue_redraw()
+
+## HUD v4: the viewer's own (a circle) or the enemy's (six-sided).
+var own := true:
+	set(value):
+		if own != value:
+			own = value
 			queue_redraw()
 
 var _palette: StaffMapPalette
@@ -104,6 +126,8 @@ func ink_colour() -> Color:
 
 ## True when `local` (relative to the hex centre) is on the tile or its wall.
 func hits(local: Vector2) -> bool:
+	if _palette != null and _palette.hud_v4:
+		return body_rect().has_point(local)
 	var scale_y := StaffMapCounter.squash(depth) * StaffMapCounter.TILE_SCALE
 	for shift in [StaffMapCounter.WALL_DEPTH * depth, 0.0]:
 		var p := Vector2(local.x / StaffMapCounter.TILE_SCALE, (local.y - shift) / scale_y)
@@ -114,6 +138,8 @@ func hits(local: Vector2) -> bool:
 
 ## Tile and wall around the centre.
 func body_rect() -> Rect2:
+	if _palette != null and _palette.hud_v4:
+		return StaffMapSymbolSpread.badge_rect(Vector2.ZERO, HudSize.factor())
 	var k := StaffMapCounter.TILE_SCALE
 	var h := RADIUS * sqrt(3.0) * 0.5 * StaffMapCounter.squash(depth) * k
 	return Rect2(-RADIUS * k, -h, RADIUS * k * 2.0, h * 2.0 + StaffMapCounter.WALL_DEPTH * depth)
@@ -142,6 +168,9 @@ func _plate(c: Vector2) -> PackedVector2Array:
 
 func _draw() -> void:
 	if _palette == null:
+		return
+	if _palette.hud_v4:
+		_draw_v4()
 		return
 	StaffMapCounter.draw_shadow(self, SHADOW_SIZE, depth)
 	var sy := StaffMapCounter.squash(depth)
@@ -260,3 +289,109 @@ func _draw_glyph(a: Rect2, ink: Color) -> void:
 			draw_line(Vector2(a.position.x, a.end.y), Vector2(a.end.x, a.end.y), ink, GLYPH_WIDTH)
 		_:
 			draw_circle(c, 2.0, ink)
+
+
+func _draw_v4() -> void:
+	var k := HudSize.factor()
+	var nato := owner_id == 0
+	var side := HudColors.side(nato)
+	var quiet := destroyed or is_suppressed()
+	var line := HudColors.SOFT if quiet else side
+	var fill := HudColors.NATO_FILL if nato else HudColors.RUSSIA_FILL
+	var glyph_ink := line
+	if destroyed:
+		fill = V4_DESTROYED_FILL
+	elif hovered:
+		fill = side
+		glyph_ink = HudColors.INK if nato else HudColors.RUSSIA_INK
+	_draw_v4_frame(fill, line, k)
+	for part: PackedVector2Array in _v4_glyph():
+		var points := PackedVector2Array()
+		for point in part:
+			points.append(point * k)
+		draw_polyline(points, glyph_ink, HudPaint.stroke(1.4), true)
+	if destroyed:
+		var reach := Vector2(8, 8) * k
+		draw_line(-reach, reach, HudColors.SOFT, HudPaint.stroke(1.8), true)
+		draw_line(
+			Vector2(-reach.x, reach.y),
+			Vector2(reach.x, -reach.y),
+			HudColors.SOFT,
+			HudPaint.stroke(1.8),
+			true
+		)
+		return
+	_draw_v4_dots(nato, k)
+	if is_suppressed():
+		draw_line(
+			Vector2(-9, 9) * k, Vector2(9, -9) * k, HudColors.WARN, HudPaint.stroke(2.0), true
+		)
+		HudPaint.text(self, Vector2(12, -7) * k, str(suppressed_rounds), 11, HudColors.WARN, true)
+
+
+func _draw_v4_frame(fill: Color, line: Color, k: float) -> void:
+	if own:
+		draw_circle(Vector2.ZERO, V4_RADIUS * k, fill, true, -1.0, true)
+		HudPaint.ring(self, Vector2.ZERO, V4_RADIUS * k, line, 1.4)
+		return
+	var points := PackedVector2Array()
+	for point: Vector2 in V4_ENEMY:
+		points.append(point * k)
+	draw_colored_polygon(points, fill)
+	points.append(points[0])
+	draw_polyline(points, line, HudPaint.stroke(1.4), true)
+
+
+## How much still works; the last dot is amber.
+func _draw_v4_dots(nato: bool, k: float) -> void:
+	var lit := lit_studs()
+	var colour := HudColors.ICE if nato else HudColors.RUSSIA_DOT
+	if lit < 2:
+		colour = HudColors.WARN
+	for i in STUDS:
+		var at := Vector2((i - (STUDS - 1) * 0.5) * V4_DOT_STEP, V4_DOTS_Y) * k
+		draw_circle(
+			at, V4_DOT_RADIUS * k, colour if i < lit else HudColors.TEXT_OUTLINE, true, -1.0, true
+		)
+		if i >= lit:
+			HudPaint.ring(self, at, V4_DOT_RADIUS * k, colour, 0.7)
+
+
+## The class drawing as lines around the middle, design pixels.
+func _v4_glyph() -> Array[PackedVector2Array]:
+	var lines: Array[PackedVector2Array] = []
+	match class_id:
+		&"airfield":  # a plane seen from above
+			lines.append(PackedVector2Array([Vector2(0, -6), Vector2(0, 6)]))
+			lines.append(PackedVector2Array([Vector2(-6, 1), Vector2(0, -2), Vector2(6, 1)]))
+			lines.append(PackedVector2Array([Vector2(-2.5, 6), Vector2(2.5, 6)]))
+		&"depot":  # a crate with a lid
+			lines.append(_v4_box(Rect2(-5, -4.5, 10, 9)))
+			lines.append(PackedVector2Array([Vector2(-5, -1.2), Vector2(5, -1.2)]))
+			lines.append(PackedVector2Array([Vector2(-1.2, 1.5), Vector2(1.2, 1.5)]))
+		&"c2":  # a pole with a pennant
+			lines.append(PackedVector2Array([Vector2(-4, -6), Vector2(-4, 6)]))
+			for y: float in [-3.0, -4.5, -1.5]:  # filled with strokes
+				lines.append(PackedVector2Array([Vector2(-4, -6), Vector2(5, -3), Vector2(-4, y)]))
+			lines.append(PackedVector2Array([Vector2(-4, -6), Vector2(5, -3), Vector2(-4, 0)]))
+		&"air_defence":  # a dome with an arrow up
+			var dome := PackedVector2Array()
+			for i in 13:
+				dome.append(Vector2(0, 4.5) + Vector2.from_angle(PI + PI * i / 12.0) * 5.5)
+			dome.append(dome[0])
+			lines.append(dome)
+			lines.append(PackedVector2Array([Vector2(0, -1), Vector2(0, -5.5)]))
+			lines.append(PackedVector2Array([Vector2(-2, -4), Vector2(0, -6), Vector2(2, -4)]))
+	return lines
+
+
+static func _v4_box(box: Rect2) -> PackedVector2Array:
+	return PackedVector2Array(
+		[
+			box.position,
+			Vector2(box.end.x, box.position.y),
+			box.end,
+			Vector2(box.position.x, box.end.y),
+			box.position
+		]
+	)

@@ -142,6 +142,19 @@ func hit_rect(index: int) -> Rect2:
 	return _hit_rect(index)
 
 
+## Screen rects of the rings with their plates, and of the tags.
+func mark_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not visible:
+		return rects
+	for i in _rows.size():
+		rects.append(_hit_rect(i))
+		if _is_main(_rows[i]):
+			for end in _ends(_rows[i]):
+				rects.append(Rect2(end, Vector2.ZERO).grow(RING_RADIUS))
+	return rects
+
+
 ## Screen rects of the plates and tags (no other text stands on them).
 func tag_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []

@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## The operational map in the HUD v4 look (TASK-346g): the ribbon and time line follow the map,
 ## every function of the old bars is reachable, symbols and names never cover each other.
@@ -209,3 +210,42 @@ func test_war_level_lights_every_box_up_to_the_current_one() -> void:
 	var model := StaffMapTimeLineModel.build(state, 0)
 	assert_eq(model["war_levels"], state.ladder.top() + 1, "a box for each level, also the lowest")
 	assert_eq(model["war_level"], state.escalation_level + 1)
+
+
+func test_badges_stand_on_their_place_or_beside_what_is_there() -> void:
+	var alone := StaffMapSymbolSpread.badges(PackedVector2Array([Vector2(50, 50)]), 1.0)
+	assert_eq(alone[0], Vector2.ZERO, "alone: on its place")
+	var same := PackedVector2Array([Vector2(50, 50), Vector2(52, 50), Vector2(50, 51)])
+	var goal: Array[Rect2] = [Rect2(31, 31, 38, 38)]
+	var shifts := StaffMapSymbolSpread.badges(same, 1.0, goal)
+	var seen: Array[Rect2] = goal.duplicate()
+	for i in same.size():
+		var rect := StaffMapSymbolSpread.badge_rect(same[i] + shifts[i], 1.0).grow(-1.0)
+		for other in seen:
+			assert_false(other.intersects(rect), "badge %d is free" % i)
+		seen.append(rect)
+
+
+func test_every_installation_can_be_clicked() -> void:
+	var limits := _map.zoom_limits()
+	var middle := _map.view().world_bounds().get_center() / StaffMapView.UNIT
+	for share: float in [0.0, 0.4]:
+		_map.debug_focus(middle, lerpf(limits.x, limits.y, share))
+		for installation in _map.simulation().state.installations:
+			var marker := _map.installations().marker(installation.id)
+			if marker.visible:
+				assert_eq(_map.installations().marker_at(marker.position), installation.id)
+
+
+func test_badge_shape_says_whose_it_is() -> void:
+	for viewer in [1, 0]:
+		_map.set_viewer(viewer)
+		for installation in _map.simulation().state.installations:
+			var marker := _map.installations().marker(installation.id)
+			assert_eq(marker.own, installation.owner == viewer)
+
+
+func test_missiles_end_at_the_badge() -> void:
+	for installation in _map.simulation().state.installations:
+		var shift := _map.installations().shift_at(installation.coord)
+		assert_eq(shift, _map.installations().shift_of(installation.id))

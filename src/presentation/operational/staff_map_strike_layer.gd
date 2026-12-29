@@ -20,6 +20,9 @@ const FORMATION_RADIUS := 22.0
 const INSTALLATION_RADIUS := 16.0
 const MARK_RADIUS := 8.0
 
+## (Vector2i) -> Vector2: where the marker of the installation on a hex stands from its centre.
+var installation_shift := Callable()
+
 var _palette: StaffMapPalette
 var _screen_of_hex: Callable  # (Vector2i) -> Vector2
 var _trail: StaffMapStrikeTrail
@@ -106,8 +109,11 @@ func _draw_target(target: Dictionary) -> void:
 	var at: Vector2 = _screen_of_hex.call(target["coord"])
 	var radius := FORMATION_RADIUS
 	if target["installation"]:
-		at += StaffMapInstallations.OFFSET
+		at += _shift_at(target["coord"])
 		radius = INSTALLATION_RADIUS
+		if _palette.hud_v4:
+			_draw_corners(at, target["status"], target["hovered"])
+			return
 	match target["status"]:
 		&"legal":
 			var colour := StaffMapFormations.side_colour(_palette, _viewer)
@@ -123,6 +129,32 @@ func _draw_target(target: Dictionary) -> void:
 			draw_arc(at, radius, 0.0, TAU, 28, Color(_palette.ui_text, 0.22), 1.0, true)
 	if target["hovered"]:
 		draw_arc(at, radius + 7.0, 0.0, TAU, 28, _palette.ui_text, 1.5, true)
+
+
+func _shift_at(coord: Vector2i) -> Vector2:
+	if installation_shift.is_valid():
+		return installation_shift.call(coord)
+	return StaffMapInstallations.OFFSET
+
+
+## HUD v4: ice corners around a badge that can be hit, amber at a cost; one that can not is dimmed.
+func _draw_corners(at: Vector2, status: StringName, is_hovered: bool) -> void:
+	var k := HudSize.factor()
+	if status != &"legal" and status != &"conditional":
+		draw_circle(at, 13.0 * k, Color(HudColors.BACKGROUND, 0.6), true, -1.0, true)
+		return
+	var ink := HudColors.ICE if status == &"legal" else HudColors.WARN
+	var width := HudPaint.stroke(2.8 if is_hovered else 1.8)
+	var box := Rect2(at + Vector2(-19, -19) * k, Vector2(38, 41) * k)
+	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+		var tip := box.position + box.size * corner
+		var inward := (Vector2.ONE - corner * 2.0) * 7.0 * k
+		draw_polyline(
+			PackedVector2Array([tip + Vector2(inward.x, 0), tip, tip + Vector2(0, inward.y)]),
+			ink,
+			width,
+			true
+		)
 
 
 func _draw_trace(trace: Dictionary) -> void:
@@ -165,7 +197,7 @@ func _draw_interceptor(trace: Dictionary, colour: Color) -> void:
 	if at <= 0.0:
 		return
 	var site: Vector2 = (
-		_screen_of_hex.call(trace["interceptor"]["from"]) + StaffMapInstallations.OFFSET
+		_screen_of_hex.call(trace["interceptor"]["from"]) + _shift_at(trace["interceptor"]["from"])
 	)
 	var target := _burst_point(trace)
 	var points := PackedVector2Array()
@@ -272,7 +304,7 @@ func _end_point(item: Dictionary) -> Vector2:
 	var coord: Vector2i = item["coord"] if item.has("coord") else item["to"]
 	var at: Vector2 = _screen_of_hex.call(coord)
 	if item["class_id"] != &"formation":
-		at += StaffMapInstallations.OFFSET  # installations sit beside the hex centre
+		at += _shift_at(coord)  # the marker may stand beside the hex centre
 	return at + offset
 
 

@@ -105,6 +105,8 @@ var open_scene: Callable
 ## The HUD v4 look (TASK-346g), behind the developer switch "HUD v4 map" until TASK-346h. Set
 ## before the node enters the tree; _ready reads the switch and `--hud-v4`.
 var hud_v4 := false
+## True: `hud_v4` is taken as it is, the saved developer switch is not read (screenshot tool).
+var look_fixed := false
 ## Folder of the campaign saves (a test points it at a temp folder).
 var save_dir := CampaignSaver.DIR
 
@@ -210,7 +212,7 @@ var _threat_enemy: StringName = &""
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
 	GameSettings.apply_saved()
-	if auto_build:
+	if auto_build and not look_fixed:
 		hud_v4 = (
 			hud_v4 or GameSettings.load_hud_v4_map() or OS.get_cmdline_user_args().has(HUD_V4_ARG)
 		)
@@ -1006,7 +1008,7 @@ func _place_obstacles() -> Array[Rect2]:
 		rects.append_array(_orders.time_rects())
 		rects.append_array(_notes.covered_rects())
 		rects.append_array(_installations.screen_rects())
-		rects.append_array(_objective_layer.tag_rects())
+		rects.append_array(_objective_layer.mark_rects())
 		rects.append_array(_hud_v4.covered_rects())
 	return rects
 
@@ -1605,6 +1607,7 @@ func set_viewer(player: int) -> void:
 	if _objectives != null and _objectives.is_open():
 		_objectives.show_objectives(_simulation.state, player)
 	_counters.set_viewer(player)
+	_installations.set_viewer(player)
 	_counters.refresh()
 	_counters.apply_marks(_marks)
 	_refresh_orders()
@@ -1958,6 +1961,7 @@ func _build_operation(definition: OperationDefinition) -> void:
 	_installations = StaffMapInstallations.new()  # under the counters
 	_counter_layer.add_child(_installations)
 	_installations.build(state, _palette)
+	_installations.set_viewer(viewer_player)
 	_support_ghosts = StaffMapSupportGhosts.new()  # under the counters
 	_notes = StaffMapNotes.new()  # HUD v4 only, empty in the old look
 	_counter_layer.add_child(_notes)
@@ -2068,6 +2072,8 @@ func _layout_counters() -> void:
 		var spots := {}
 		for id: StringName in _installation_anchors:
 			spots[id] = _project(_installation_anchors[id])
+		if _hud_v4 != null:
+			_installations.blocked = _objective_layer.mark_rects()
 		_installations.layout(spots)
 	if _support_ghosts != null:
 		_support_ghosts.layout(_screen_of_hex)
@@ -2972,6 +2978,7 @@ func _build_hud() -> void:
 		func() -> int: return viewer_player,
 		_toast_message
 	)
+	_strike.layer().installation_shift = _installations.shift_at
 	_strike.open_changed.connect(_on_strike_open_changed)
 	_strike.cover_wanted_changed.connect(func(_wanted: bool) -> void: _apply_cover())
 	_strike.reports().shown.connect(func() -> void: _claim_left_dock(LeftWindow.REPORT))

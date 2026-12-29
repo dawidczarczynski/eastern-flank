@@ -22,11 +22,17 @@ const CLASS_NAMES := {
 	&"air_defence": "Air defence",
 }
 
+## HUD v4: screen rects of the goal marks, the badges stand beside them.
+var blocked: Array[Rect2] = []
+
 var _state: OperationalState
+var _palette: StaffMapPalette
 var _markers := {}  # StringName -> StaffMapInstallationMarker
 var _points := {}  # StringName -> Vector2 (screen, hex centre)
 var _hovered: StringName = &""
 var _depth := 1.0
+var _shift := {}  # StringName -> Vector2: marker from its hex centre
+var _spread_key := []
 
 
 func _init() -> void:
@@ -56,12 +62,19 @@ static func info(state: OperationalState, installation: Installation) -> Diction
 
 func build(state: OperationalState, palette: StaffMapPalette) -> void:
 	_state = state
+	_palette = palette
 	for installation in state.installations:
 		var marker := StaffMapInstallationMarker.new()
 		marker.setup(installation, palette)
 		marker.depth = _depth
 		add_child(marker)
 		_markers[installation.id] = marker
+
+
+## HUD v4: the side whose installations are drawn as circles.
+func set_viewer(player: int) -> void:
+	for installation in _state.installations:
+		marker(installation.id).own = installation.owner == player
 
 
 ## Slab depth of every marker (0 = flat map, 1 = tilted; StaffMapCounter.depth_for_pitch).
@@ -93,6 +106,8 @@ func refresh() -> void:
 ## `points`: installation id -> screen position of its hex centre.
 func layout(points: Dictionary) -> void:
 	_points = points
+	if _palette.hud_v4:
+		_spread_badges()
 	var view_rect := Rect2(-1e5, -1e5, 2e5, 2e5)
 	if is_inside_tree():
 		view_rect = get_viewport_rect().grow(
@@ -100,13 +115,51 @@ func layout(points: Dictionary) -> void:
 		)
 	for id: StringName in _markers:
 		var m := marker(id)
-		var at: Vector2 = _points.get(id, Vector2(-1e6, -1e6)) + OFFSET
+		var at: Vector2 = _points.get(id, Vector2(-1e6, -1e6)) + shift_of(id)
 		m.visible = view_rect.has_point(at)
 		m.position = at.round()
 
 
+## Where the marker stands from its hex centre on screen.
+func shift_of(id: StringName) -> Vector2:
+	return _shift.get(id, Vector2.ZERO) if _palette != null and _palette.hud_v4 else OFFSET
+
+
+## The same for the installation on hex `coord` (strikes know their target by its hex).
+func shift_at(coord: Vector2i) -> Vector2:
+	for installation in _state.installations:
+		if installation.coord == coord:
+			return shift_of(installation.id)
+	return OFFSET
+
+
+## The shifts only depend on where the places and goal marks lie to each other: panning keeps them.
+func _spread_badges() -> void:
+	if _points.is_empty():
+		return
+	var places := PackedVector2Array(_points.values())
+	var key := [HudSize.factor()]
+	for place in places:
+		key.append((place - places[0]).round())
+	for mark in blocked:
+		key.append((mark.position - places[0]).round())
+	if key == _spread_key:
+		return
+	_spread_key = key
+	var shifts := StaffMapSymbolSpread.badges(places, HudSize.factor(), blocked)
+	var ids := _points.keys()
+	for i in ids.size():
+		_shift[ids[i]] = shifts[i]
+
+
 ## Screen rects of all markers, also of those outside the screen.
 func screen_rects() -> Array[Rect2]:
+	if _palette.hud_v4:
+		var badges: Array[Rect2] = []
+		for id: StringName in _points:
+			var centre: Vector2 = _points[id] + shift_of(id)
+			badges.append(StaffMapSymbolSpread.badge_rect(centre, HudSize.factor()))
+		return badges
 	var half := Vector2.ONE * StaffMapInstallationMarker.RADIUS * StaffMapCounter.TILE_SCALE
 	var rects: Array[Rect2] = []
 	for id: StringName in _points:

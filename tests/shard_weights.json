@@ -120,8 +120,8 @@
 233
 ],
 "test_battle_look.gd": [
-2354,
-2354
+62,
+62
 ],
 "test_battle_map_clicks.gd": [
 378,
@@ -420,8 +420,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-19537,
-19537
+5022,
+5022
 ],
 "test_crop_plant_rules.gd": [
 5599,
@@ -592,8 +592,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-5990,
-5990
+15269,
+15269
 ],
 "test_graphics_quality.gd": [
 22,
@@ -740,8 +740,8 @@
 17
 ],
 "test_launcher_pose.gd": [
-2382,
-2382
+41,
+41
 ],
 "test_leaf_texture.gd": [
 106,
@@ -796,8 +796,8 @@
 2286
 ],
 "test_map_build_overlap.gd": [
-4375,
-4375
+12562,
+2001
 ],
 "test_map_build_status.gd": [
 25,
@@ -868,8 +868,8 @@
 690
 ],
 "test_menu_units_page.gd": [
-449,
-449
+4152,
+4152
 ],
 "test_mesh_kit.gd": [
 73,
@@ -1484,8 +1484,8 @@
 3
 ],
 "test_staff_map_contact_preview.gd": [
-3872,
-3872
+281,
+281
 ],
 "test_staff_map_contacts.gd": [
 3253,
@@ -1514,6 +1514,10 @@
 "test_staff_map_front_line.gd": [
 4124,
 4124
+],
+"test_staff_map_hud_v4.gd": [
+5017,
+5017
 ],
 "test_staff_map_journal_text.gd": [
 737,
@@ -1678,6 +1682,10 @@
 "test_staff_map_unit_strip.gd": [
 4320,
 4320
+],
+"test_staff_map_v4_models.gd": [
+44,
+44
 ],
 "test_staff_map_view.gd": [
 36,
@@ -1888,8 +1896,8 @@
 5
 ],
 "test_unit_catalog.gd": [
-11484,
-308
+14163,
+2987
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1916,12 +1924,12 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-2654,
-2654
+84,
+84
 ],
 "test_unit_model_contract.gd": [
-16246,
-7116
+12166,
+3036
 ],
 "test_unit_models.gd": [
 317,
@@ -1948,8 +1956,8 @@
 2
 ],
 "test_unit_view_move_end.gd": [
-273,
-273
+2425,
+2425
 ],
 "test_vegetation_hash.gd": [
 18,

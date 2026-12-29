@@ -29,6 +29,7 @@ var _latin := PackedStringArray()  # transliteration of a Cyrillic name, else ""
 var _ranks := PackedInt32Array()
 var _anchors := PackedVector3Array()  # on the relief
 var _sizes := PackedVector2Array()
+var _measured_at := 1.0  # HUD size factor of _sizes
 var _shown := PackedInt32Array()
 var _points := PackedVector2Array()  # label centres on screen
 var _enabled := true
@@ -63,12 +64,21 @@ func build(map: ImportedMap, relief: StaffMapRelief) -> void:
 		_latin.append(latin)
 		_ranks.append(rank)
 		_anchors.append(relief.surface_point(place["position"]))
+	_measure()
+
+
+## The room each name takes, again after a change of the HUD size.
+func _measure() -> void:
+	_measured_at = HudSize.factor()
+	_sizes.clear()
+	for i in _names.size():
+		var rank := _ranks[i]
 		var font := _font_of(rank)
-		var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size_of(rank))
+		var size := font.get_string_size(_names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, _size_of(rank))
 		var height := font.get_height(_size_of(rank))
-		if not latin.is_empty():
+		if not _latin[i].is_empty():
 			var small := _latin_size(rank)
-			size.x = maxf(size.x, font.get_string_size(latin, 0, -1, small).x)
+			size.x = maxf(size.x, font.get_string_size(_latin[i], 0, -1, small).x)
 			height += font.get_height(small)
 		_sizes.append(Vector2(size.x, height))
 	_key = null
@@ -126,6 +136,8 @@ func layout(
 ) -> void:
 	if not _enabled or _names.is_empty():
 		return
+	if hud_v4 and _measured_at != HudSize.factor():
+		_measure()
 	var key := [camera_key, viewport, zoom_level, obstacles]
 	if key == _key:
 		return

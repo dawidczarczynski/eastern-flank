@@ -8,10 +8,13 @@ const CELL := Vector2(34, 38)  # room of one symbol with its dots, design pixels
 const LIFT := 29.0  # stem: place to the middle of the frame
 const COLUMNS := 4
 const ROWS := 5
+const BADGE_CELL := Vector2(30, 34)  # room of one installation badge with its dots
+const BADGE_MIDDLE := Vector2(0, 4)  # middle of that room from the middle of the badge
 const TITLE_GAP := 17.0
 const TITLE_HEIGHT := 14.0
 
 static var _steps: Array[Vector2] = []
+static var _badge_steps: Array[Vector2] = []
 
 
 ## Offset of each symbol's frame centre from its point; `blocked` = other marks to keep clear of.
@@ -35,6 +38,41 @@ static func heads(
 		out.append(best)
 		placed.append(point + best)
 	return out
+
+
+## Offset of each installation badge from its place: on it, or beside it when a mark in `blocked` or
+## an earlier badge is there.
+static func badges(
+	points: PackedVector2Array, factor: float, blocked: Array[Rect2] = []
+) -> PackedVector2Array:
+	var cell := BADGE_CELL * factor
+	var out := PackedVector2Array()
+	var taken: Array[Rect2] = blocked.duplicate()
+	for point in points:
+		var best := Vector2.ZERO
+		for step in _badge_candidates():
+			var rect := badge_rect(point + step * cell, factor)
+			if _touches_none(rect.grow(-0.5), taken, -1):
+				best = step * cell
+				break
+		out.append(best)
+		taken.append(badge_rect(point + best, factor))
+	return out
+
+
+## The room of a badge whose middle is at `centre`.
+static func badge_rect(centre: Vector2, factor: float) -> Rect2:
+	return Rect2(centre + (BADGE_MIDDLE - BADGE_CELL * 0.5) * factor, BADGE_CELL * factor)
+
+
+## Half cells around the place, the nearest first.
+static func _badge_candidates() -> Array[Vector2]:
+	if _badge_steps.is_empty():
+		for y in range(-6, 7):
+			for x in range(-6, 7):
+				_badge_steps.append(Vector2(x, y) * 0.5)
+		_badge_steps.sort_custom(_nearer)
+	return _badge_steps
 
 
 ## Side of each symbol's name: 1 right, -1 left, 0 = no room (shown only when hovered or selected).

@@ -1,6 +1,6 @@
 # TASK-346j: HUD v4: installation markers and the remaining windows of the operational map
 
-- **Status**: idea
+- **Status**: in progress
 - **Layers**: presentation
 - **Depends on**: TASK-346g
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Installation markers", "Controls"); docs/design/hud_v4/installation_markers.html
@@ -17,12 +17,12 @@ Found in the playtest of TASK-346g (2026-12-29). TASK-346h removes the old look 
 
 ## Acceptance criteria (testable)
 
-- [ ] Installation markers follow `installation_markers.html` (accepted by the human 2026-12-29: round badge): airfield, depot, command post, air defence; pointed at, damaged, destroyed, silenced, strike target.
-- [ ] Several installations at one place stand side by side, each clickable; no formation symbol or place name covers them (test).
+- [x] Installation markers follow `installation_markers.html` (accepted by the human 2026-12-29: round badge): airfield, depot, command post, air defence; pointed at, damaged, destroyed, silenced, strike target.
+- [x] Several installations at one place stand side by side, each clickable; no formation symbol or place name covers them (test).
 
 Proposed, not yet confirmed by the human, some without a mock-up (`/design-ui` first):
 
-- [ ] Map options, turn report, country card, menu and exit confirmation, messages (for example "Belarus joins Russia"), war level ladder, order ring, border warning and goal tags in the new look.
+- [ ] Map options, turn report, country card, menu and exit confirmation, messages (for example "Belarus joins Russia"), war level ladder, order ring, installation card, border warning and goal tags in the new look.
 
 To be settled in `/refine-task`: scope of the second part, screenshots, performance and translation criteria as in 346g.
 
@@ -32,4 +32,12 @@ To be settled in `/refine-task`: scope of the second part, screenshots, performa
 
 ## Implementation notes
 
-_Not started._
+**Step 1, installation markers: built, waiting for the playtest.** Step 2, the windows: not started, needs its scope and designs.
+
+- `StaffMapInstallationMarker` draws the badge when `StaffMapPalette.hud_v4` is set; `StaffMapSymbolSpread.badges` puts it on its place or, when a goal mark or another badge is there, beside it. Missile traces, bursts and target corners follow the badge (`StaffMapInstallations.shift_at`).
+- Place names now keep clear of the goal rings as well, and are measured again when the HUD size changes.
+- **Panning and zooming** (RX 580, 1920x1080, 600 frames): old look 16.49 ms on average, 122 frames over 25 ms; v4 with badges 16.49 ms, 82 frames.
+- **Screenshots** read next to the design: 1440x900 (English) and 150 % at 1920x1080 (Polish), strike mode at 1440x900.
+- **Deviation**: the name does not stand beside a badge that is pointed at. The information card with the name, state and strike notes still opens there in its old look; it belongs to step 2.
+- Formations as strike targets keep their round amber and blue rings on the ground (346h).
+- `tools/screenshot.sh`: `SCREENSHOT_STAFF_LOOK` now wins over the saved developer switch; new token `integrity:<id>:<0-100>`.
