@@ -23,6 +23,7 @@ const TOP_GAP := 18.0  # under the bars at the top
 const CHAMFERS := Vector4(0, 16, 0, 16)
 const ROW_HEIGHT := 36.0
 const INFO_SIZE := 12
+const GLASS_CORNER := Vector2(14, 78)  # HUD v4: under the buttons, design px
 
 var dock_side := Dock.LEFT
 
@@ -43,6 +44,13 @@ func _init(title := " ", width := WIDTH_DEFAULT) -> void:
 	_close = StaffMapCloseButton.attach(self)
 	_close.pressed.connect(func() -> void: close_requested.emit())
 	hide()
+
+
+## The HUD v4 look; `width` in design pixels.
+func use_glass(width := 0.0, glass_padding := GLASS_PADDING) -> void:
+	super(width, glass_padding)
+	_close.use_glass()
+	_close.place(size)
 
 
 func close_button() -> StaffMapCloseButton:
@@ -73,6 +81,8 @@ static func dock_position(side: Dock, viewport_width: float, width: float) -> Ve
 func dock(viewport_width: float) -> void:
 	reset_size()
 	position = dock_position(dock_side, viewport_width, size.x)
+	if glass:
+		position = (GLASS_CORNER * HudSize.factor()).round()
 	var parent := get_parent_control()
 	if parent != null and dock_side != Dock.TABBED:  # keep clear of the bottom bar
 		var floor_y := parent.size.y - StaffMapInsets.bottom - MARGIN
@@ -83,6 +93,14 @@ func dock(viewport_width: float) -> void:
 func open(viewport_width: float) -> void:
 	show()
 	dock(viewport_width)
+
+
+## Shows the window in the middle of a viewport of size `viewport`.
+func open_in_the_middle(viewport: Vector2) -> void:
+	show()
+	reset_size()
+	position = ((viewport - size) / 2.0).floor()
+	queue_redraw()
 
 
 # --- shared rows -----------------------------------------------------------------------------

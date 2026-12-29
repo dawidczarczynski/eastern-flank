@@ -476,6 +476,10 @@ The operational map is getting the same blue look as the battle and the main men
 - **Reach and route**: the light area is where the chosen formation can march this turn. An order is a dashed line with the clock times it passes the middle and the end of the turn and when it arrives; a time that would cover a symbol is left out.
 - **Attack likely here**: a red dashed line shows which enemy can attack the place where your chosen formation ends this turn, when, and **your odds** (Good, Even or Poor, for example 3 to 2). The odds are an estimate from quick trial battles with what is known now, not a promise.
 - **Facts**: press **I**, or right-click an enemy formation, for the full facts of a formation at the top left; the enemy's numbers are not shown. The hex under the cursor is described in one line above the ribbon.
+- **Windows** open at the top left under the buttons, one at a time: **Menu**, **Map** (each layer with its key), **Report** (click a line to go to that formation), the **levels of the war** (point at a level to see what may be struck there) and the **country card** (**T**, or click a country's name). **Esc**, **✕** or a click on the map closes them. Leaving the operation and sending a formation over a border that has consequences ask first, in the middle of the screen.
+- **Messages** appear under the time line and go away by themselves; a refusal is amber. When the enemy moves, the edges of the screen take their colour for a moment.
+- **Orders**: a right click on a hex with one of your formations chosen shows them in an arc beside it – **1** March, **2** Attack, **3** Defend, **4** Cancel order, **5** Info. One that is not possible is dimmed; point at it to see why.
+- **Goals** are amber rings with their points; the mark inside shows who holds them (yours a rectangle, the enemy's a diamond). A dotted line joins the two ends of your main goal, with what to do beside it.
 
 ### Countries
 

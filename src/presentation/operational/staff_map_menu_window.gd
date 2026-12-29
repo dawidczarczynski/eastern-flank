@@ -8,15 +8,20 @@ extends StaffMapWindow
 signal save_pressed
 signal exit_pressed
 
+const GLASS_WIDTH := 210.0
+
 var _save: Button
 var _exit: Button
 
 
 ## `exit_label` names the exit row; `with_save` = false leaves the SAVE row out (a battle that
 ## cannot be saved). The battle menu (BattleMenu) uses the same window.
-func _init(exit_label := "EXIT OPERATION", with_save := true) -> void:
+func _init(exit_label := "EXIT OPERATION", with_save := true, hud_v4 := false) -> void:
 	super(tr("MENU").to_upper())
 	name = "MenuWindow"
+	if hud_v4:
+		_build_v4()
+		return
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override(&"separation", 8)
@@ -34,8 +39,31 @@ func _init(exit_label := "EXIT OPERATION", with_save := true) -> void:
 	column.add_child(StaffMapWindow.hint_line(tr("Esc or ✕ closes")))
 
 
+## The pause panel of the HUD v4 look: no heading, rows of 28 px.
+func _build_v4() -> void:
+	tab_text = ""
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override(&"separation", 0)
+	add_child(column)
+	_save = HudRowButton.new(tr("SAVE"), "F5", true)
+	_save.name = "Save"
+	_save.tooltip_text = tr("TIP_SAVE_OPERATION")
+	_save.pressed.connect(func() -> void: save_pressed.emit())
+	column.add_child(_save)
+	_exit = HudRowButton.new(tr("Leave the operation"), "", true)
+	_exit.name = "Exit"
+	_exit.pressed.connect(func() -> void: exit_pressed.emit())
+	column.add_child(_exit)
+	use_glass(GLASS_WIDTH, Vector2(8, 8))
+	close_button().hide()
+
+
 ## Shows the menu centred in a viewport of size `viewport` (not on the left dock).
 func open_centered(viewport: Vector2) -> void:
+	if glass:  # under the Menu button
+		open(viewport.x)
+		return
 	show()
 	reset_size()
 	position = ((viewport - size) / 2.0).floor()

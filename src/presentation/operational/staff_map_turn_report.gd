@@ -12,6 +12,8 @@ signal closed
 
 const WIDTH := 300
 const ROW_SIZE := 11
+const GLASS_WIDTH := 360.0
+const GLASS_NAME_WIDTH := 96.0
 
 ## (Vector2i) -> String: a place-based name of a hex ("Suwałki, 5 km east"), set by the owner;
 ## "" = fall back to the hex number.
@@ -22,7 +24,7 @@ var _rows: Array[Button] = []
 var _close_button: StaffMapCloseButton
 
 
-func _init() -> void:
+func _init(hud_v4 := false) -> void:
 	super()
 	name = "TurnReport"
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -37,6 +39,10 @@ func _init() -> void:
 	add_child(_column)
 	_close_button = StaffMapCloseButton.attach(self)
 	_close_button.pressed.connect(close)
+	if hud_v4:
+		_column.add_theme_constant_override(&"separation", 0)
+		use_glass(GLASS_WIDTH)
+		_close_button.use_glass()
 	hide()
 
 
@@ -67,6 +73,9 @@ func show_report(
 	for row in _rows:
 		row.queue_free()
 	_rows.clear()
+	if glass:
+		_fill_v4(state, entries, decision_lines)
+		return
 	tab_text = tr("TURN REPORT").to_upper()
 	for entry in entries:
 		var formation := state.get_formation(entry["id"])
@@ -112,6 +121,49 @@ func show_report(
 	reset_size()
 
 
+## HUD v4: the formation at the left, what became of its order and where at the right.
+func _fill_v4(
+	state: OperationalState, entries: Array[Dictionary], decision_lines: Array[String]
+) -> void:
+	for child in _column.get_children():
+		_column.remove_child(child)
+		child.queue_free()
+	tab_text = tr("Report")
+	for entry in entries:
+		var formation := state.get_formation(entry["id"])
+		if formation == null:
+			continue
+		var named := StaffMapPlaceName.named(place_namer, entry["at"])
+		var words := entry_text(entry, state)
+		if named != "":
+			words += ", " + named
+		var row := HudReportRow.new(
+			StaffMapForcesModel.short_name(formation), words, _is_trouble(entry["kind"])
+		)
+		row.name = String(entry["id"])
+		row.pressed.connect(entry_chosen.emit.bind(entry["id"], entry["at"]))
+		_column.add_child(row)
+		_rows.append(row)
+	var width := GLASS_WIDTH - 24.0
+	if not decision_lines.is_empty():
+		var heading := HudLabel.plain(tr("DECISIONS"), 12, HudColors.ICE, true)
+		heading.name = "DecisionsHeading"
+		_column.add_child(heading)
+	for line in decision_lines:
+		var log_label := HudLabel.plain(line, 12, HudColors.SOFT, false, width)
+		log_label.name = "DecisionLog"
+		_column.add_child(log_label)
+	if entries.is_empty() and decision_lines.is_empty():
+		var empty := HudLabel.plain(tr("REPORT_EMPTY"), 12, HudColors.SOFT)
+		empty.name = "Empty"
+		_column.add_child(empty)
+	reset_size()
+
+
+static func _is_trouble(kind: StringName) -> bool:
+	return kind in [StaffMapTurnMarks.HALTED, StaffMapTurnMarks.INTERRUPTED]
+
+
 func _place_of(coord: Vector2i) -> String:
 	var named := StaffMapPlaceName.named(place_namer, coord)
 	return named.to_upper() if named != "" else place_text(coord)
@@ -123,7 +175,8 @@ func entry_count() -> int:
 
 ## Text of row `index`.
 func row_text(index: int) -> String:
-	return _rows[index].text
+	var row := _rows[index]
+	return (row as HudReportRow).full_text() if row is HudReportRow else row.text
 
 
 func click_row(index: int) -> void:
@@ -134,6 +187,31 @@ func close() -> void:
 	if visible:
 		hide()
 		closed.emit()
+
+
+## A clickable line of the HUD v4 report; the words wrap and make it higher.
+class HudReportRow:
+	extends HudRowButton
+
+	func _init(who: String, what: String, trouble: bool) -> void:
+		super(who)
+		state.text = what
+		state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		state.set_ink(HudColors.WARN_TEXT if trouble else HudColors.ICE)
+		apply_hud_size()
+
+	func apply_hud_size() -> void:
+		super()
+		var width := HudSize.px(GLASS_WIDTH - 24.0 - GLASS_NAME_WIDTH)
+		words.custom_minimum_size.x = HudSize.px(GLASS_NAME_WIDTH - 2.0 * HudRowButton.GAP)
+		var lines := HudPaint.font(true).get_multiline_string_size(
+			state.text, HORIZONTAL_ALIGNMENT_LEFT, width, HudSize.font_px(state.font_size)
+		)
+		custom_minimum_size.y = maxf(custom_minimum_size.y, lines.y + HudSize.px(6.0))
+
+	func full_text() -> String:
+		return "%s  %s" % [words.text, state.text]
 
 
 static func _kind_colour(kind: StringName) -> Color:

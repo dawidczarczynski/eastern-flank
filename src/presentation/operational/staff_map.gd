@@ -35,7 +35,7 @@ extends Node3D
 
 ## The windows that share the left edge of the screen: only one is open at a time, opening one
 ## closes the others (a strike report is only hidden – J brings it back).
-enum LeftWindow { REPORT, COUNTRY_CARD, DEBUG, OPTIONS, MENU, OBJECTIVES }
+enum LeftWindow { REPORT, COUNTRY_CARD, DEBUG, OPTIONS, MENU, OBJECTIVES, LEVELS }
 ## (The ladder window is a full-screen overlay: opening it closes all of them, see
 ## `_close_other_windows`; opening any of them closes it.)
 
@@ -58,6 +58,17 @@ const ACTION_OBJECTIVES := &"objectives"
 const FOCUS_SECONDS := 0.3  # camera ease to an objective (TASK-175a)
 const ACTION_DECISIONS := &"decisions"
 const ACTION_STRIKE := &"strike"
+## Rows of the HUD v4 map window: layer, words, key.
+const V4_OPTIONS := [
+	[&"grid", "Grid", "G"],
+	[&"names", "PLACE NAMES", "N"],
+	[&"borders", "BORDERS", "B"],
+	[&"politics", "Sides of the countries", "P"],
+	[&"cover", "Air defence cover", "C"],
+	[&"flat", "Flat view", "V"],
+	[&"objective_layer", "Goals", "M"],
+	[&"control", "Occupied ground", "K"],
+]
 const ACTION_MAP_OPTIONS := &"map_options"
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const DEFAULT_MAP := &"suwalki_theatre"
@@ -73,6 +84,8 @@ const DEFAULT_SEED := StaffMapDefaults.DEFAULT_SEED
 ## A left press released within this many pixels of travel is a click, not a drag.
 const CLICK_SLOP := 5.0
 const PANEL_MARGIN := Vector2(16, 16)
+const V4_CARD_OFFSET := 22.0  # HUD v4: the card beside what is pointed at, design px
+const V4_MESSAGE_TOP := 78.0  # HUD v4: under the time line, design px
 const TOAST_GAP := 54.0  # toast top over the bottom bar
 const HUD_V4_ARG := "--hud-v4"
 const PANEL_FADE := 0.12  # s, the formation panel fading in on a new dock
@@ -105,6 +118,8 @@ var open_scene: Callable
 ## The HUD v4 look (TASK-346g), behind the developer switch "HUD v4 map" until TASK-346h. Set
 ## before the node enters the tree; _ready reads the switch and `--hud-v4`.
 var hud_v4 := false
+## The language instead of the saved one, set before the windows are built (screenshot tool).
+var locale_fixed := ""
 ## True: `hud_v4` is taken as it is, the saved developer switch is not read (screenshot tool).
 var look_fixed := false
 ## Folder of the campaign saves (a test points it at a temp folder).
@@ -205,6 +220,8 @@ var _tilt := StaffMapCameraMath.PITCH_DEFAULT  # the last tilt, for V
 var _last_mouse := Vector2(-1, -1)
 var _hud_v4: StaffMapHudV4  # null in the old look
 var _notes: StaffMapNotes
+var _levels: StaffMapLevelsWindow  # HUD v4: the levels of the war; null in the old look
+var _move_notice: HudMoveNotice  # HUD v4: who moves, instead of the banner
 var _threat_key := []  # what the likely attack was worked out for
 var _threat_enemy: StringName = &""
 
@@ -212,6 +229,8 @@ var _threat_enemy: StringName = &""
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
 	GameSettings.apply_saved()
+	if locale_fixed != "":
+		TranslationServer.set_locale(locale_fixed)
 	if auto_build and not look_fixed:
 		hud_v4 = (
 			hud_v4 or GameSettings.load_hud_v4_map() or OS.get_cmdline_user_args().has(HUD_V4_ARG)
@@ -342,6 +361,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					cancel_exit()
 					or close_menu()
 					or _close_options_key()
+					or _close_levels()
 					or _close_dock_key()
 					or _close_objectives_key()
 					or _politics.close_card()
@@ -380,6 +400,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_strike_mode()
 			KEY_P:
 				_politics.toggle_tint()
+				_sync_action_bar()
 			StaffMapDecisionsPanel.OPEN_KEY:
 				toggle_decisions()
 			KEY_F9:
@@ -462,7 +483,10 @@ func action_bar() -> ActionBar:
 
 ## The map options window (grid, names, borders, politics, flat view) opened by the MAP button.
 func _build_options_window() -> void:
-	_options = StaffMapOptionsWindow.new()
+	_options = StaffMapOptionsWindow.new(hud_v4)
+	if hud_v4:
+		_add_v4_options()
+		return
 	_options.add_option(ACTION_GRID, tr("GRID"), "G")
 	_options.add_option(ACTION_NAMES, tr("PLACE NAMES"), "N")
 	_options.add_option(ACTION_BORDERS, tr("BORDERS"), "B")
@@ -471,9 +495,21 @@ func _build_options_window() -> void:
 	_options.add_option(ACTION_COVER, tr("AIR DEFENCE COVER"), "C")
 	_options.add_option(ACTION_CONTROL, tr("TERRAIN CONTROL"), "K")
 	_options.add_option(ACTION_OBJECTIVE_LAYER, tr("OBJECTIVES"), "M")
+	_wire_options()
+
+
+func _wire_options() -> void:
 	_options.option_toggled.connect(_on_action_pressed)
 	_options.close_requested.connect(close_options)
 	_hud.add_child(_options)
+
+
+func _add_v4_options() -> void:
+	var on := tr("MAP_OPTION_ON")
+	var off := tr("MAP_OPTION_OFF")
+	for row: Array in V4_OPTIONS:
+		_options.add_option(row[0], tr(row[1]), row[2], on, off)
+	_wire_options()
 
 
 ## The operational journal window (JRN button, key J) and the ring it puts on a clicked hex.
@@ -800,6 +836,7 @@ func _on_action_pressed(id: StringName) -> void:
 			toggle_borders()
 		ACTION_POLITICS:
 			_politics.toggle_tint()
+			_sync_action_bar()
 		ACTION_FLAT:
 			toggle_flat_view()
 		ACTION_COVER:
@@ -851,6 +888,12 @@ func _build_hud_v4() -> void:
 	_hud_v4 = StaffMapHudV4.new()
 	_hud.add_child(_hud_v4)
 	_hud.move_child(_hud_v4, 0)  # the windows open over it
+	_levels = StaffMapLevelsWindow.new()
+	_levels.close_requested.connect(_close_levels)
+	_hud.add_child(_levels)
+	_move_notice = HudMoveNotice.new()
+	_hud.add_child(_move_notice)
+	_hud.move_child(_move_notice, 1)
 	_hud_v4.menu_pressed.connect(toggle_menu)
 	_hud_v4.war_pressed.connect(toggle_ladder)
 	_hud_v4.end_turn_pressed.connect(end_turn)
@@ -938,6 +981,7 @@ func _sync_hud_v4(modal: bool) -> void:
 	if not modal and hex != StaffMapView.NO_HEX and _view.has_tile(hex):
 		words = StaffMapHexText.line(_card_info(hex), _place_name(hex))
 	_hud_v4.set_hex_text(words)
+	_hud_v4.set_facts_shown(_left_window_end() <= 0.0)
 	_sync_notes()
 
 
@@ -1010,12 +1054,16 @@ func _place_obstacles() -> Array[Rect2]:
 		rects.append_array(_installations.screen_rects())
 		rects.append_array(_objective_layer.mark_rects())
 		rects.append_array(_hud_v4.covered_rects())
+		var arc := _order_ring.ring() as StaffMapOrderArc
+		if _order_ring.is_open() and arc != null:
+			rects.append_array(arc.covered_rects())
 	return rects
 
 
 func toggle_grid() -> void:
 	_view.set_grid_visible(not _view.grid_visible())
 	_apply_front_view()
+	_sync_action_bar()
 
 
 func toggle_terrain_control() -> void:
@@ -1036,11 +1084,13 @@ func objectives_layer() -> StaffMapObjectivesLayer:
 
 func toggle_borders() -> void:
 	_view.countries().set_visible_layer(not _view.countries().is_visible_layer())
+	_sync_action_bar()
 
 
 func toggle_place_names() -> void:
 	_places.set_enabled(not _places.is_enabled())
 	_layout_places()
+	_sync_action_bar()
 
 
 ## Key C / the "Air defence cover" row: the coverage zones of both sides (default off).
@@ -1068,6 +1118,7 @@ func _refresh_cover_zones() -> void:
 
 func toggle_flat_view() -> void:
 	_pitch_target = StaffMapCameraMath.toggle_pitch(_pitch_target, _tilt)
+	_sync_action_bar()
 
 
 ## Selects the next own formation (Tab).
@@ -1302,15 +1353,49 @@ func border_prompt() -> StaffMapBorderPrompt:
 
 
 func _toast_message(message: String, colour: Color) -> void:
-	_toast.show_message(message, colour)  # `shown` re-centres it
+	_toast.show_message(message, _message_ink(colour))  # `shown` re-centres it
+
+
+## HUD v4: a message is ice, a refusal or a rising level of the war amber – never a side's red.
+func _message_ink(colour: Color) -> Color:
+	if not hud_v4:
+		return colour
+	return HudColors.WARN_TEXT if colour == _palette.ui_alert else HudColors.ICE
 
 
 func _center_toast() -> void:
 	_toast.reset_size()
+	if hud_v4:
+		_place_messages()
+		return
 	_toast.position = Vector2(
 		(_viewport_size().x - _toast.size.x) / 2.0,
 		_viewport_size().y - StaffMapInsets.bottom - TOAST_GAP
 	)
+
+
+## HUD v4: the messages stand under the time line, one under the other, clear of a window at the
+## left.
+func _place_messages() -> void:
+	var k := HudSize.factor()
+	var width := _viewport_size().x
+	var top := maxf(V4_MESSAGE_TOP * k, _move_notice.bottom() + 6.0 * k)
+	var left := _left_window_end()
+	for message: Control in [_join_notice, _toast]:
+		if not message.visible:
+			continue
+		var x := maxf((width - message.size.x) / 2.0, left + 8.0 * k if left > 0.0 else 0.0)
+		message.position = Vector2(minf(x, width - message.size.x), top).floor()
+		top += message.size.y + 6.0 * k
+
+
+## Right edge of the window open at the left in the HUD v4 look; 0 = none.
+func _left_window_end() -> float:
+	var end := 0.0
+	for window: Control in [_options, _menu, _report, _levels, _politics.card()]:
+		if window != null and window.visible:
+			end = maxf(end, window.position.x + window.size.x)
+	return end
 
 
 func selected_formation() -> StringName:
@@ -1750,6 +1835,8 @@ func open_country_card(country_id: StringName) -> void:
 	if country_id != &"":
 		_claim_left_dock(LeftWindow.COUNTRY_CARD)
 		_politics.open_card(country_id)
+		if hud_v4:
+			_politics.card().dock(_viewport_size().x)
 
 
 func _claim_left_dock(owner: LeftWindow) -> void:
@@ -1760,9 +1847,15 @@ func _claim_left_dock(owner: LeftWindow) -> void:
 		_sync_action_bar()
 	if owner != LeftWindow.MENU:
 		close_menu()
+	if owner != LeftWindow.LEVELS:
+		_close_levels()
 	if owner != LeftWindow.OBJECTIVES and _objectives != null and _objectives.close():
 		_sync_action_bar()
-	if owner in [LeftWindow.OPTIONS, LeftWindow.MENU, LeftWindow.OBJECTIVES] and _report != null:
+	var takes_place := (
+		owner in [LeftWindow.OPTIONS, LeftWindow.MENU, LeftWindow.OBJECTIVES, LeftWindow.LEVELS]
+		or (hud_v4 and owner == LeftWindow.COUNTRY_CARD)
+	)
+	if takes_place and _report != null:
 		_report.close()
 	if owner != LeftWindow.REPORT and _strike != null:
 		_strike.reports().suspend()
@@ -2073,6 +2166,7 @@ func _layout_counters() -> void:
 		for id: StringName in _installation_anchors:
 			spots[id] = _project(_installation_anchors[id])
 		if _hud_v4 != null:
+			_objective_layer.obstacles = _symbol_places(spots)
 			_installations.blocked = _objective_layer.mark_rects()
 		_installations.layout(spots)
 	if _support_ghosts != null:
@@ -2089,6 +2183,19 @@ func _layout_counters() -> void:
 	_layout_notes()
 	_layout_places()
 	_sync_posture_switcher()
+
+
+## HUD v4: about where the symbols will stand, for the words of the goals (they are placed first;
+## the names beside the symbols then keep clear of them).
+func _symbol_places(installation_spots: Dictionary) -> Array[Rect2]:
+	var k := HudSize.factor()
+	var rects: Array[Rect2] = []
+	for id: StringName in _anchors:
+		var at := _project(_anchors[id])
+		rects.append(Rect2(at + Vector2(-18, -48) * k, Vector2(36, 52) * k))
+	for id: StringName in installation_spots:
+		rects.append(Rect2(installation_spots[id], Vector2.ZERO).grow(14.0 * k))
+	return rects
 
 
 func _on_command_rejected(command: OperationalCommand, reason: String) -> void:
@@ -2165,7 +2272,7 @@ func _on_support_event(event: Dictionary) -> void:
 func _on_objective_changed(event: Dictionary) -> void:
 	var text := StaffMapObjectivesModel.event_text(_simulation.state, viewer_player, event)
 	if text != "":
-		_toast.enqueue(text, _palette.ui_amber)
+		_toast.enqueue(text, _message_ink(_palette.ui_amber))
 	if _objective_layer != null:
 		_objective_layer.refresh(_simulation.state, viewer_player)
 	if _objectives != null and _objectives.is_open():
@@ -2239,6 +2346,9 @@ func _on_formation_joined(event: Dictionary) -> void:
 
 func _place_join_notice() -> void:
 	_join_notice.reset_size()
+	if hud_v4:
+		_place_messages()
+		return
 	_join_notice.position = Vector2(
 		(_viewport_size().x - _join_notice.size.x) / 2.0, _viewport_size().y - 190.0
 	)
@@ -2471,7 +2581,7 @@ func _place_result_notice() -> void:
 
 ## Top of the left column: 130 px, or under the strike report card / chip while one shows.
 func _left_column_top() -> float:
-	var top := 130.0
+	var top := HudSize.px(StaffMapWindow.GLASS_CORNER.y) if hud_v4 else 130.0
 	if _strike != null:
 		var reports := _strike.reports()
 		for node: Control in [reports.card(), reports.chip()]:
@@ -2544,6 +2654,11 @@ func _show_report() -> void:
 		return
 	if _objectives != null:
 		_objectives.close()
+	if hud_v4:  # one window at a time at the left
+		close_menu()
+		_close_levels()
+		close_options()
+		_politics.close_card()
 	_report.show_report(_simulation.state, _marks.report_of(viewer_player), _decision_lines)
 	_report.show()
 	_place_report()
@@ -2552,10 +2667,9 @@ func _show_report() -> void:
 func _place_report() -> void:
 	_report.reset_size()
 	var top := _left_column_top()
+	var left := HudSize.px(StaffMapWindow.GLASS_CORNER.x) if hud_v4 else PANEL_MARGIN.x
 	var report_floor := _viewport_size().y - StaffMapInsets.bottom - PANEL_MARGIN.y
-	_report.position = Vector2(
-		PANEL_MARGIN.x, clampf(top, 8.0, maxf(report_floor - _report.size.y, 8.0))
-	)
+	_report.position = Vector2(left, clampf(top, 8.0, maxf(report_floor - _report.size.y, 8.0)))
 
 
 ## Opens the report of the viewed side's last move once, when it is new (not during the slide).
@@ -2578,6 +2692,11 @@ func _on_turn_started(event: Dictionary) -> void:
 		set_viewer(player)  # hot-seat: the human orders whichever bloc is to move
 	var state := _simulation.state
 	var colour := StaffMapFormations.side_colour(_palette, player)
+	if _move_notice != null:
+		var words := tr("%s moves") % StaffMapTurnBar.side_name(state, player)
+		_move_notice.show_move(words, HudColors.side(player == 0), player != viewer_player)
+		_place_messages()
+		return
 	_banner.show_timed(
 		"%s %02d" % [tr("TURN"), state.turn],
 		(tr("%s to move") % StaffMapTurnBar.side_name(state, player)).to_upper(),
@@ -2613,6 +2732,7 @@ func _modal_open() -> bool:
 ## The ladder window opens: every other staff-map window closes.
 func _close_other_windows() -> void:
 	close_menu()
+	_close_levels()
 	_options.close()
 	close_dock()
 	_objectives.close()
@@ -2636,6 +2756,9 @@ func toggle_decisions() -> void:
 
 ## The level chip under the turn bar: the LADDER sub-tab of POLITICS (a second click closes).
 func toggle_ladder() -> void:
+	if _levels != null:
+		_toggle_levels()
+		return
 	if _decisions == null:
 		return
 	var panel := _decisions.panel()
@@ -2648,6 +2771,28 @@ func toggle_ladder() -> void:
 	if not _dock.is_tab_open(StaffMapRightDock.Tab.POLITICS):
 		open_decisions()
 	panel.open_tab(StaffMapDecisionsPanel.TAB_LADDER)
+
+
+## HUD v4: the window with the levels of the war.
+func _toggle_levels() -> void:
+	if _close_levels():
+		return
+	_claim_left_dock(LeftWindow.LEVELS)
+	_levels.show_state(_simulation.state)
+	_levels.open(_viewport_size().x)
+
+
+## Closes the levels of the war; true when they were open.
+func _close_levels() -> bool:
+	return _levels != null and _levels.close()
+
+
+func levels_window() -> StaffMapLevelsWindow:
+	return _levels
+
+
+func move_notice() -> HudMoveNotice:
+	return _move_notice
 
 
 ## Opens the POLITICS tab (leaves the strike mode, closes a right-docked formation panel).
@@ -2899,7 +3044,7 @@ func _build_hud() -> void:
 	_card = StaffMapCard.new()
 	_card.place_namer = _place_name
 	_hud.add_child(_card)
-	_installation_card = StaffMapInstallationCard.new()
+	_installation_card = StaffMapInstallationCard.new(hud_v4)
 	_hud.add_child(_installation_card)
 	_unit_strip = StaffMapUnitStrip.new()
 	_hud.add_child(_unit_strip)
@@ -2911,24 +3056,36 @@ func _build_hud() -> void:
 	_turn_bar.end_turn_pressed.connect(end_turn)
 	_turn_bar.escalation_pressed.connect(toggle_ladder)
 	_hud.add_child(_turn_bar)
-	_report = StaffMapTurnReport.new()
+	_report = StaffMapTurnReport.new(hud_v4)
 	_report.entry_chosen.connect(_on_report_entry)
 	_report.place_namer = _place_name
 	_hud.add_child(_report)
 	_banner = TurnBanner.new()
 	_hud.add_child(_banner)
 	_order_ring = StaffMapOrderRing.new(
-		_hud, _execute, _screen_of_hex, _viewport_size, _ring_valid, _panel_rect, _clear_rect
+		_hud,
+		_execute,
+		_screen_of_hex,
+		_viewport_size,
+		_ring_valid,
+		_panel_rect,
+		_clear_rect,
+		hud_v4
 	)
 	_order_ring.ordered.connect(_on_ring_ordered)
 	_order_ring.info_requested.connect(func(id: StringName) -> void: open_info(id))
 	_order_ring.closed.connect(_on_ring_closed)
-	_toast = Toast.new()
+	if hud_v4:  # the place names make room for its words
+		_order_ring.opened.connect(_layout_places)
+		_order_ring.closed.connect(_layout_places)
+	_toast = Toast.new(hud_v4)
 	_toast.shown.connect(_center_toast)
 	_hud.add_child(_toast)
-	_border_prompt = StaffMapBorderPrompt.new(_palette, StaffMapInsets.notice())
+	_border_prompt = StaffMapBorderPrompt.new(_palette, StaffMapInsets.notice(), hud_v4)
+	_border_prompt.confirmed.connect(_answer_border_prompt.bind(KEY_ENTER))
+	_border_prompt.cancelled.connect(_answer_border_prompt.bind(KEY_ESCAPE))
 	_hud.add_child(_border_prompt)
-	_join_notice = StaffMapJoinNotice.new()
+	_join_notice = StaffMapJoinNotice.new(hud_v4)
 	_join_notice.show_pressed.connect(_on_join_show)
 	_hud.add_child(_join_notice)
 	_contacts = StaffMapContacts.new(
@@ -3266,6 +3423,7 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 func close_docked_windows() -> void:
 	var closed := close_menu()
 	closed = _options.close() or closed
+	closed = _close_levels() or closed
 	closed = _objectives.close() or closed
 	closed = _politics.close_card() or closed
 	if _report != null and _report.visible:
@@ -3729,23 +3887,24 @@ func _place_card(screen: Vector2, card: Control = null) -> void:
 		card = _card
 	var size := _viewport_size()
 	var floor_y := size.y - StaffMapInsets.bottom  # the bottom bar is a margin of the screen
-	var at := screen + CARD_OFFSET
+	var offset := Vector2.ONE * HudSize.px(V4_CARD_OFFSET) if hud_v4 else CARD_OFFSET
+	var at := screen + offset
 	if at.x + card.size.x > size.x:
-		at.x = screen.x - CARD_OFFSET.x - card.size.x
+		at.x = screen.x - offset.x - card.size.x
 	if at.y + card.size.y > floor_y:
-		at.y = screen.y - CARD_OFFSET.y - card.size.y
+		at.y = screen.y - offset.y - card.size.y
 	at.y = clampf(at.y, 0.0, maxf(floor_y - card.size.y, 0.0))
 	card.position = at
 
 
 ## The operation menu behind the hamburger: Save and Exit operation.
 func _build_menu_windows() -> void:
-	_menu = StaffMapMenuWindow.new()
+	_menu = StaffMapMenuWindow.new("EXIT OPERATION", true, hud_v4)
 	_menu.save_pressed.connect(_on_menu_save)
 	_menu.exit_pressed.connect(request_exit)
 	_menu.close_requested.connect(func() -> void: close_menu())
 	_hud.add_child(_menu)
-	_exit_confirm = StaffMapExitConfirm.new()
+	_exit_confirm = StaffMapExitConfirm.new("EXIT OPERATION", hud_v4)
 	_exit_confirm.save_and_exit.connect(_on_save_and_exit)
 	_exit_confirm.exit_confirmed.connect(_return_to_menu)
 	_exit_confirm.cancelled.connect(func() -> void: cancel_exit())
@@ -3859,6 +4018,11 @@ func unit_strip_target(modal := false) -> StringName:
 
 func unit_strip() -> StaffMapUnitStrip:
 	return _unit_strip
+
+
+## Screenshot hook: the card of installation `id` as if the cursor were on its marker.
+func debug_hover_installation(id: StringName) -> void:
+	_hover_installation(_installations.marker(id).position)
 
 
 ## Screenshot hook: shows `id` (or the selection when empty) in the strip as if hovered.

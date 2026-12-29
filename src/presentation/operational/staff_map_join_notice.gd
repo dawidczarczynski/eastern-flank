@@ -15,7 +15,7 @@ var _text: Label
 var _button: Button
 
 
-func _init() -> void:
+func _init(hud_v4 := false) -> void:
 	name = "JoinNotice"
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	chamfers = Vector4(8, 0, 8, 0)
@@ -24,6 +24,9 @@ func _init() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override(&"separation", 10)
 	add_child(row)
+	if hud_v4:
+		_build_v4(row)
+		return
 	_marker = _label(HudTheme.mono(700, 0), UiPalette.AMBER)
 	_marker.text = ">>"
 	row.add_child(_marker)
@@ -38,11 +41,28 @@ func _init() -> void:
 	hide()
 
 
+func _build_v4(row: HBoxContainer) -> void:
+	_text = HudLabel.plain()
+	_text.name = "Message"
+	row.add_child(_text)
+	_button = HudButton.new()
+	_button.name = "Show"
+	_button.focus_mode = Control.FOCUS_NONE
+	_button.pressed.connect(func() -> void: show_pressed.emit(_ids))
+	row.add_child(_button)
+	use_glass(0.0, Vector2(12, 7))
+	set_process(false)
+	hide()
+
+
 ## Shows the (translated) `message` for the formations `ids`; `colour` tints the `>>`.
 func present(message: String, ids: Array, colour: Color) -> void:
 	_text.text = message
-	_marker.add_theme_color_override(&"font_color", colour)
-	_button.text = tr("JOIN_SHOW").to_upper()
+	if glass:
+		_button.text = tr("JOIN_SHOW")
+	else:
+		_marker.add_theme_color_override(&"font_color", colour)
+		_button.text = tr("JOIN_SHOW").to_upper()
 	_ids = ids.duplicate()
 	_remaining = SECONDS
 	show()

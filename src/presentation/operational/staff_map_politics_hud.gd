@@ -31,7 +31,7 @@ func _init(
 	_palette = palette
 	_toast = toast
 	_politics = StaffMapPolitics.create(view.terrain(), imported, palette)
-	_card = StaffMapCountryCard.new()
+	_card = StaffMapCountryCard.new(palette.hud_v4)
 	_card.position = Vector2(16, 130)
 	hud.add_child(_card)
 	if debug:

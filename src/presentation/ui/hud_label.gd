@@ -9,6 +9,8 @@ const LINE_GAP := 2.0
 var font_size: int
 var bold: bool
 var wrap_width: float
+## Off for text on a panel.
+var outlined := true
 
 
 func _init(
@@ -27,6 +29,16 @@ func _init(
 	HudSize.track(self)
 
 
+## Text without the outline, for a window or a card.
+static func plain(
+	words := "", size_100 := 12, ink := HudColors.ICE, is_bold := false, width_100 := 0.0
+) -> HudLabel:
+	var label := HudLabel.new(words, size_100, ink, is_bold, width_100)
+	label.outlined = false
+	label.apply_hud_size()
+	return label
+
+
 func set_ink(ink: Color) -> void:
 	add_theme_color_override(&"font_color", ink)
 
@@ -34,7 +46,8 @@ func set_ink(ink: Color) -> void:
 func apply_hud_size() -> void:
 	add_theme_font_override(&"font", HudPaint.font(bold))
 	add_theme_font_size_override(&"font_size", HudSize.font_px(font_size))
-	add_theme_constant_override(&"outline_size", maxi(1, roundi(HudSize.px(HudPaint.OUTLINE))))
+	var outline := maxi(1, roundi(HudSize.px(HudPaint.OUTLINE))) if outlined else 0
+	add_theme_constant_override(&"outline_size", outline)
 	add_theme_constant_override(&"line_spacing", roundi(HudSize.px(LINE_GAP)))
 	if wrap_width > 0.0:
 		custom_minimum_size.x = HudSize.px(wrap_width)

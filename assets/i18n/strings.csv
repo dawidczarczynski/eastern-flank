@@ -1178,3 +1178,35 @@ FORMATION_SHORT_US_ARMOR_1,US Tanks,Czołgi USA
 FORMATION_SHORT_NATO_MECH_1,NATO Mech,Zmech NATO
 FORMATION_SHORT_KP_INF_1,Korea 1,Korea 1
 FORMATION_SHORT_KP_ART_1,Korea 2,Korea 2
+MAP_OPTION_ON,On,wł.
+MAP_OPTION_OFF,Off,wył.
+Grid,Grid,Siatka
+Sides of the countries,Sides of the countries,Strony konfliktu
+Flat view,Flat view,Widok z góry
+Occupied ground,Occupied ground,Zajęty teren
+Leave the operation,Leave the operation,Wyjdź z operacji
+Leave the operation?,Leave the operation?,Wyjść z operacji?
+Progress since the last save will be lost.,Progress since the last save will be lost.,Postęp od ostatniego zapisu przepadnie.
+Everything is saved. You will return to the main menu.,Everything is saved. You will return to the main menu.,Wszystko jest zapisane. Wrócisz do menu głównego.
+Save and leave,Save and leave,Zapisz i wyjdź
+Leave without saving,Leave without saving,Wyjdź bez zapisu
+Leave,Leave,Wyjdź
+This order crosses a border,This order crosses a border,Ten rozkaz przekracza granicę
+"Send them, Enter","Send them, Enter","Wyślij, Enter"
+"Cancel, Esc","Cancel, Esc","Anuluj, Esc"
+Now,Now,Teraz
+May be struck: %s,May be struck: %s,Wolno uderzać w: %s
+Works,Works,Sprawność
+Leans to,Leans to,Sprzyja
+Your side,Your side,Tobie
+The enemy,The enemy,Wrogowi
+Nobody,Nobody,Nikomu
+Safe area,Safe area,Nietykalne
+You may enter,You may enter,Możesz wejść
+You may strike,You may strike,Możesz uderzać
+%s moves,%s moves,Ruch: %s
+"Cancel order, none given","Cancel order, none given","Anuluj rozkaz, brak rozkazu"
+"Keep this road open, +%d","Keep this road open, +%d","Utrzymaj tę drogę, +%d"
+"This road is cut, open it for +%d","This road is cut, open it for +%d","Droga przecięta, odblokuj ją za +%d"
+"Join Kaliningrad with Belarus, %d of %d turns","Join Kaliningrad with Belarus, %d of %d turns","Połącz Kaliningrad z Białorusią, %d z %d tur"
+Air defence cover,Air defence cover,Zasięg obrony plot.

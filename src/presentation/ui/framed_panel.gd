@@ -5,6 +5,9 @@ extends MarginContainer
 ## brackets. Children are laid out inside the frame like in a MarginContainer; `padding` is the
 ## space between frame and content (the tab row is added on top of it).
 ##
+## `use_glass` turns it into the HUD v4 panel (docs/design/hud_v4/map_windows.html): blue and
+## see-through, no frame, `tab_text` as a plain heading; its lengths follow HudSize.
+##
 ## Chamfers are given per corner as (top-left, top-right, bottom-right, bottom-left) pixels.
 
 const TAB_FONT_SIZE := 11
@@ -14,6 +17,11 @@ const TAB_SPACING := 1
 const RIGHT_TEXT_SIZE := 10
 const BRACKET_ARM := 9.0
 const BRACKET_STROKE := 2.0
+
+const GLASS_PADDING := Vector2(12, 10)
+const GLASS_RADIUS := 3.0
+const GLASS_TITLE_SIZE := 13
+const GLASS_TITLE_HEIGHT := 24.0
 
 @export var chamfers := Vector4.ZERO:  # tl, tr, br, bl
 	set(value):
@@ -61,9 +69,34 @@ const BRACKET_STROKE := 2.0
 		bracket_color = value
 		queue_redraw()
 
+var glass := false
+## Heading colour of the glass panel.
+var title_ink := HudColors.ICE:
+	set(value):
+		title_ink = value
+		queue_redraw()
+## A glass panel that asks a question darkens everything behind it.
+var dims := false
+var _glass_width := 0.0
+var _glass_padding := GLASS_PADDING
+
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_update_margins()
+
+
+## Switches to the HUD v4 look; `width` in design pixels (0 = as wide as the content).
+func use_glass(width := 0.0, glass_padding := GLASS_PADDING) -> void:
+	glass = true
+	_glass_width = width
+	_glass_padding = glass_padding
+	HudSize.track(self)
+
+
+## Only a glass panel follows the HUD size.
+func apply_hud_size() -> void:
+	custom_minimum_size.x = HudSize.px(_glass_width)
 	_update_margins()
 
 
@@ -75,6 +108,16 @@ func tab_height() -> float:
 
 
 func _update_margins() -> void:
+	if glass:
+		var pad := HudSize.px(1.0) * _glass_padding
+		var title := HudSize.px(GLASS_TITLE_HEIGHT) if tab_text.strip_edges() != "" else 0.0
+		add_theme_constant_override(&"margin_left", roundi(pad.x))
+		add_theme_constant_override(&"margin_right", roundi(pad.x))
+		add_theme_constant_override(&"margin_top", roundi(pad.y + title))
+		add_theme_constant_override(&"margin_bottom", roundi(pad.y))
+		queue_redraw()
+		update_minimum_size()
+		return
 	add_theme_constant_override(&"margin_left", int(padding.x) + 1)
 	add_theme_constant_override(&"margin_right", int(padding.x) + 1)
 	add_theme_constant_override(&"margin_top", int(padding.y) + 1 + int(tab_height()))
@@ -88,6 +131,9 @@ func _tab_font() -> Font:
 
 
 func _draw() -> void:
+	if glass:
+		_draw_glass()
+		return
 	var c := chamfers
 	draw_colored_polygon(HudShapes.chamfer(size, c.x, c.y, c.z, c.w), line_color)
 	draw_colored_polygon(HudShapes.chamfer_inset(size, 1.0, c.x, c.y, c.z, c.w), fill)
@@ -97,6 +143,29 @@ func _draw() -> void:
 		for corner in 4:
 			var pts := HudShapes.corner_bracket(corner, size, BRACKET_ARM, 1.0)
 			draw_polyline(pts, bracket_color, BRACKET_STROKE)
+
+
+func _draw_glass() -> void:
+	if dims:
+		draw_rect(Rect2(-global_position, get_viewport_rect().size), HudColors.DIM)
+	var box := StyleBoxFlat.new()
+	box.bg_color = HudColors.PANEL
+	box.set_corner_radius_all(roundi(HudSize.px(GLASS_RADIUS)))
+	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	if tab_text.strip_edges() == "":
+		return
+	var pad := HudSize.px(1.0) * _glass_padding
+	var baseline := HudPaint.centred_baseline(pad.y + HudSize.px(8.0), GLASS_TITLE_SIZE, true)
+	HudPaint.text(
+		self,
+		Vector2(pad.x, baseline),
+		tab_text,
+		GLASS_TITLE_SIZE,
+		title_ink,
+		true,
+		HudPaint.Align.LEFT,
+		false
+	)
 
 
 func _draw_tab() -> void:

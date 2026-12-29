@@ -196,7 +196,22 @@ static func _main_row(state: OperationalState, kind: StringName) -> Dictionary:
 			)
 		),
 		"tag": tag,
+		"words": _main_words(state, gap, connected, points, need),
 	}
+
+
+## The main objective in plain words for the HUD v4 map (it stands beside the dotted road).
+static func _main_words(
+	state: OperationalState, gap: bool, connected: bool, points: int, need: int
+) -> String:
+	if not gap:
+		return (
+			_t("Join Kaliningrad with Belarus, %d of %d turns")
+			% [state.corridor_closed_rounds, need]
+		)
+	if connected:
+		return _t("Keep this road open, +%d") % points
+	return _t("This road is cut, open it for +%d") % points
 
 
 static func _chip_text(holder: int, viewer: int) -> String:

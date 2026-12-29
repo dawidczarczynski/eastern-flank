@@ -12,6 +12,7 @@ signal ordered(action: StringName)
 ## INFO was chosen (slot 5 / key I): open the full panel of that formation (TASK-151).
 signal info_requested(formation_id: StringName)
 signal closed
+signal opened
 
 var _ring: RadialRing
 var _card: RingDetailCard
@@ -32,7 +33,8 @@ func _init(
 	viewport: Callable,
 	still_valid: Callable,
 	avoid := Callable(),
-	clear := Callable()
+	clear := Callable(),
+	hud_v4 := false
 ) -> void:
 	_execute = execute
 	_screen_of_hex = screen_of_hex
@@ -40,7 +42,7 @@ func _init(
 	_still_valid = still_valid
 	_avoid = avoid
 	_clear = clear
-	_ring = RadialRing.new()
+	_ring = StaffMapOrderArc.new() if hud_v4 else RadialRing.new()
 	_ring.name = "OrderRing"
 	_ring.hide()
 	_ring.slot_hovered.connect(_on_slot_hovered)
@@ -113,6 +115,7 @@ func open(
 	_card.move_to_front()
 	_refresh_card()
 	follow()
+	opened.emit()
 
 
 func close() -> void:
@@ -187,6 +190,9 @@ func follow() -> void:
 	var clear := Rect2(Vector2.ZERO, viewport)
 	if _clear.is_valid():
 		clear = _clear.call()
+	if _ring is StaffMapOrderArc:
+		(_ring as StaffMapOrderArc).place(_screen_of_hex.call(_model["hex"]), clear)
+		return
 	# Work in clear-zone coordinates so the ring and card stay clear of the bars and windows.
 	avoid.position -= clear.position
 	var center := RadialRingGeometry.clamp_center_avoiding(
@@ -206,6 +212,9 @@ func _on_slot_hovered(_slot: int) -> void:
 
 ## The hovered slot's card, else the summary.
 func _refresh_card() -> void:
+	if _ring is StaffMapOrderArc:  # its words say it, no card
+		follow()
+		return
 	var slot := _ring.hovered
 	var detail: Dictionary = _model["summary"]
 	if slot >= 0 and slot < (_model["details"] as Array).size():

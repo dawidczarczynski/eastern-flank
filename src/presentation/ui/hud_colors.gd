@@ -17,6 +17,8 @@ const TEXT_OUTLINE := Color(4 / 255.0, 24 / 255.0, 44 / 255.0, 0.75)
 const CHOSEN := Color(111 / 255.0, 182 / 255.0, 1.0, 0.3)
 const RIBBON_TOP := Color(14 / 255.0, 58 / 255.0, 106 / 255.0, 0.42)
 const RIBBON_BOTTOM := Color(8 / 255.0, 36 / 255.0, 70 / 255.0, 0.72)
+const PANEL := Color(10 / 255.0, 48 / 255.0, 90 / 255.0, 0.86)  # windows, cards, messages
+const DIM := Color(4 / 255.0, 14 / 255.0, 26 / 255.0, 0.45)  # the map behind a question
 const REACH := Color(70 / 255.0, 158 / 255.0, 1.0, 0.17)
 const BACKGROUND := Color("#061320")
 

@@ -161,6 +161,7 @@ func _initialize() -> void:
 		_battle.set(&"save_dir", OS.get_environment("SCREENSHOT_SAVES"))
 	if _is_staff_map and OS.get_environment("SCREENSHOT_STAFF_LOOK") != "":
 		_battle.set(&"look_fixed", true)
+		_battle.set(&"locale_fixed", OS.get_environment("SCREENSHOT_LOCALE"))
 		_battle.set(&"hud_v4", OS.get_environment("SCREENSHOT_STAFF_LOOK") == "v4")
 	MenuIntro.played = true  # its moments are asked for with start:<seconds>
 	root.add_child(_battle)
@@ -1078,6 +1079,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## hex, default 0: the terrain control layer, TASK-152),
 ## cover (the air defence cover overlay), suppress:<installation id>[:<rounds>] (silences a site),
 ## country:<id> (the country card, TASK-114), options (the map options window),
+## window:<menu|exit|unsaved|report|levels|border|enemymove|none> (one window of the HUD v4 map,
+## TASK-346j; none closes it), hoverinst:<installation id> (the card of an installation),
 ## objectives[:<row>] (the objectives window, that row selected, TASK-177),
 ## journal[:<strikes|battles|moves|politics>] (the journal window with that chip, TASK-148b),
 ## politics (the --debug panel),
@@ -1229,6 +1232,30 @@ func _occupy(map: StaffMap, parts: PackedStringArray) -> void:
 	map.objectives_layer().refresh(state, map.viewer_player)
 
 
+## One window of the staff map; "none" closes what is open.
+func _open_staff_window(map: StaffMap, which: String) -> void:
+	map.close_docked_windows()
+	map.cancel_exit()
+	map.border_prompt().take()
+	match which:
+		"menu":
+			map.toggle_menu()
+		"exit", "unsaved":
+			map.exit_confirm().present(which == "unsaved", root.get_visible_rect().size)
+		"report":
+			map.toggle_report()
+		"levels":
+			map.toggle_ladder()
+		"enemymove":
+			map.move_notice().show_move(tr("%s moves") % tr("Russia"), HudColors.RUSSIA, true)
+		"border":
+			var formation := map.simulation().state.get_formation(&"pl_tank_2")
+			var text := tr("Enters %s: escalation +%d") % [tr("Russia"), 1]
+			map.border_prompt().ask(
+				formation.id, formation.coord, &"march", [{"text": text, "chip": "+1"}]
+			)
+
+
 ## Staff map scene: tokens of SCREENSHOT_STAFF_MAP; processing stops afterwards so that the real
 ## mouse can't pan the camera or move the hover card.
 func _apply_staff_map_state(spec: String) -> void:
@@ -1334,6 +1361,10 @@ func _apply_staff_map_state(spec: String) -> void:
 				map.politics_hud().toggle_panel()
 			"options":  # the map options window
 				map.toggle_options()
+			"window":  # window:<menu|exit|unsaved|report|levels|border|enemymove|none> (TASK-346j)
+				_open_staff_window(map, parts[1] if parts.size() > 1 else "none")
+			"hoverinst":  # hoverinst:<installation id> – its card, as if the cursor were on it
+				map.debug_hover_installation(StringName(parts[1]))
 			"objectives":  # objectives[:<row>] – the objectives window, a row selected (TASK-177)
 				map.open_objectives()
 				if parts.size() > 1:

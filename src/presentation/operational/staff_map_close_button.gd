@@ -8,6 +8,10 @@ extends Button
 const SIZE := 32.0
 const RIGHT := 12.0
 const TOP := 0.0
+const GLASS_SIZE := 24.0  # HUD v4, design px
+const GLASS_INSET := 6.0
+
+var _glass := false
 
 
 func _init() -> void:
@@ -39,5 +43,27 @@ static func attach(panel: FramedPanel) -> StaffMapCloseButton:
 	return button
 
 
+## The ✕ of a HUD v4 window.
+func use_glass() -> void:
+	_glass = true
+	add_theme_color_override(&"font_color", HudColors.SOFT)
+	add_theme_color_override(&"font_hover_color", Color.WHITE)
+	add_theme_color_override(&"font_pressed_color", Color.WHITE)
+	HudSize.track(self)
+
+
+func apply_hud_size() -> void:
+	add_theme_font_override(&"font", HudPaint.font(false))
+	add_theme_font_size_override(&"font_size", HudSize.font_px(20))
+	for box: StringName in [&"normal", &"hover", &"pressed", &"focus"]:
+		add_theme_stylebox_override(box, StyleBoxEmpty.new())
+	custom_minimum_size = Vector2.ONE * HudSize.px(GLASS_SIZE)
+	size = custom_minimum_size
+
+
 func place(panel_size: Vector2) -> void:
+	if _glass:
+		var inset := HudSize.px(GLASS_INSET)
+		position = Vector2(panel_size.x - inset - size.x, inset - HudSize.px(4.0))
+		return
 	position = Vector2(panel_size.x - RIGHT - SIZE, TOP)

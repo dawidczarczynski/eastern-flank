@@ -16,7 +16,7 @@ var _marker: Label
 var _text: Label
 
 
-func _init() -> void:
+func _init(hud_v4 := false) -> void:
 	name = "Toast"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -26,6 +26,14 @@ func _init() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override(&"separation", 8)
 	add_child(row)
+	if hud_v4:
+		_text = HudLabel.plain()
+		_text.name = "Message"
+		row.add_child(_text)
+		use_glass(0.0, Vector2(12, 7))
+		set_process(false)
+		hide()
+		return
 	_marker = _label(HudTheme.mono(700, 0), UiPalette.AMBER)
 	_marker.text = ">>"
 	row.add_child(_marker)
@@ -39,7 +47,10 @@ func _init() -> void:
 ## Shows `message` (already translated) and restarts the countdown; `color` tints the `>>`.
 func show_message(message: String, color: Color = UiPalette.AMBER) -> void:
 	_text.text = message
-	_marker.add_theme_color_override(&"font_color", color)
+	if glass:
+		(_text as HudLabel).set_ink(color)
+	else:
+		_marker.add_theme_color_override(&"font_color", color)
 	_remaining = SECONDS
 	show()
 	set_process(true)

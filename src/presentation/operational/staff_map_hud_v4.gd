@@ -310,6 +310,11 @@ func hide_info() -> bool:
 	return was_open
 
 
+## The facts of a formation give way to a window that opens in their place.
+func set_facts_shown(shown: bool) -> void:
+	_info.visible = shown
+
+
 ## What the place names keep free: the time line, the buttons and the facts at the top left.
 func covered_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = [

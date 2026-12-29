@@ -7,7 +7,11 @@ extends Control
 ## Holds the pending order; StaffMap executes it on Enter (the same IssueOrderCommand
 ## path) and drops it on Esc.
 
+signal confirmed
+signal cancelled
+
 const WIDTH := 360.0
+const GLASS_WIDTH := 340.0
 const DIM := 0.28
 const CHAMFER := 9.0
 
@@ -20,13 +24,17 @@ var _row_texts: PackedStringArray = []
 
 
 ## `bottom_offset`: distance (px) from the screen bottom to the plate's lower edge.
-func _init(palette: StaffMapPalette = null, bottom_offset := 140.0) -> void:
+## `hud_v4`: a question in the middle with buttons instead (docs/design/hud_v4/map_windows.html).
+func _init(palette: StaffMapPalette = null, bottom_offset := 140.0, hud_v4 := false) -> void:
 	_palette = palette if palette != null else StaffMapPalette.new()
 	name = "BorderPrompt"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_plate = FramedPanel.new()
+	if hud_v4:
+		_build_v4()
+		return
 	_plate.chamfers = Vector4(0, CHAMFER, 0, CHAMFER)
 	_plate.fill = _palette.map_void
 	_plate.padding = Vector2(12, 9)
@@ -57,6 +65,44 @@ func _init(palette: StaffMapPalette = null, bottom_offset := 140.0) -> void:
 	hide()
 
 
+func _build_v4() -> void:
+	_plate.tab_text = tr("This order crosses a border")
+	_plate.dims = true
+	_plate.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_plate)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override(&"separation", 10)
+	_plate.add_child(column)
+	_rows = VBoxContainer.new()
+	_rows.add_theme_constant_override(&"separation", 4)
+	column.add_child(_rows)
+	var keys := HBoxContainer.new()
+	keys.add_theme_constant_override(&"separation", 6)
+	column.add_child(keys)
+	var send := HudButton.new(tr("Send them, Enter"), HudButton.Kind.MAIN)
+	send.name = "Send"
+	send.pressed.connect(func() -> void: confirmed.emit())
+	var drop := HudButton.new(tr("Cancel, Esc"))
+	drop.name = "Drop"
+	drop.pressed.connect(func() -> void: cancelled.emit())
+	for button: HudButton in [send, drop]:
+		button.focus_mode = Control.FOCUS_NONE
+		keys.add_child(button)
+	_plate.use_glass(GLASS_WIDTH)
+	hide()
+
+
+func _show_v4(warnings: Array[Dictionary]) -> void:
+	for warning in warnings:
+		_rows.add_child(
+			HudLabel.plain(warning["text"], 12, HudColors.SOFT, false, GLASS_WIDTH - 24.0)
+		)
+	show()
+	_plate.reset_size()
+	_plate.position = ((get_viewport_rect().size - _plate.size) / 2.0).floor()
+	_plate.queue_redraw()
+
+
 ## Opens the prompt for the order and the warnings (StaffMapBorders.warnings) of its route.
 func ask(
 	formation_id: StringName,
@@ -71,6 +117,10 @@ func ask(
 		row.queue_free()
 	for warning in warnings:
 		_row_texts.append(warning["text"])
+	if _plate.glass:
+		_show_v4(warnings)
+		return
+	for warning in warnings:
 		_rows.add_child(_row(warning["chip"], warning["text"]))
 	var accent := _palette.ui_amber
 	var key := (
@@ -107,10 +157,12 @@ func row_texts() -> PackedStringArray:
 
 
 func header_text() -> String:
-	return _header.text
+	return _plate.tab_text if _plate.glass else _header.text
 
 
 func _draw() -> void:
+	if _plate.glass:
+		return  # the plate dims the map itself
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, DIM))
 
 
