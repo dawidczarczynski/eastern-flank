@@ -46,7 +46,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🔵 done | – |
 | [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🔵 done | – |
 | [TASK-346c](TASK-346c-hud-v4-menus.md) | HUD v4 (3/8): main menu, units, settings and loading screen | 🟣 to playtest | TASK-346a, TASK-346b |
-| [TASK-346i](TASK-346i-moving-map-main-menu.md) | HUD v4: the moving map behind the main menu | 🔴 blocked | TASK-346c |
+| [TASK-346i](TASK-346i-moving-map-main-menu.md) | HUD v4: the moving map behind the main menu | 🟣 to playtest | TASK-346c |
 | [TASK-346d](TASK-346d-hud-v4-battle-frame.md) | HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn | 🟢 ready | TASK-346a, TASK-346b, TASK-210 |
 | [TASK-346e](TASK-346e-hud-v4-battle-orders.md) | HUD v4 (5/8): move and fire orders drawn on the map | 🔴 blocked | TASK-346d, TASK-211 |
 | [TASK-346f](TASK-346f-hud-v4-battle-start-end.md) | HUD v4 (6/8): deployment, pause and battle result | 🔴 blocked | TASK-346d, TASK-291 |

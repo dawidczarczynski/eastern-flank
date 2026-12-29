@@ -19,7 +19,7 @@
 # a muted game records silence). Convert it with e.g.
 #   ffmpeg -i homar_teaser.avi -c:v libx264 -crf 18 -pix_fmt yuv420p homar_teaser.mp4
 #   --still=<s>   no film: save one frame (<s> seconds after the salvo start, e.g. 4.6) as the PNG `out`
-#                 (use a .png name), no fade or title – the main menu's battle backdrop (tools/menu_backdrop.sh)
+#                 (use a .png name), no fade or title
 # Exit codes: 0 written, 1 script error or no recording, 124 timeout (20 min), 127 Godot not found.
 set -uo pipefail
 caller_dir="$PWD"

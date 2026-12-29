@@ -60,4 +60,4 @@ The agent cannot see the game window. After changes to the visual layer, describ
 3. If the task is player-facing, docs/MANUAL.md is updated (by `game-designer`).
 4. Record architectural decisions as ADRs in docs/adr/.
 5. If the task changes what the battle scene draws: `tools/perf.sh --suite --compare` exits 0, then `--record`; commit `docs/perf/history.csv` with the task (see "Performance budget").
-6. If the change is visible in the battle scene (presentation, shaders, HUD, unit models, terrain, scenario), re-run `tools/readme_screenshot.sh` (it also refreshes the menu staff-map backdrop; the slow Homar-K teaser battle backdrop only with `MENU_BACKDROP_BATTLE=1`), Read `docs/images/gameplay.png` to check it still looks good, and commit the images with the change.
+6. If the change is visible in the battle scene (presentation, shaders, HUD, unit models, terrain, scenario), re-run `tools/readme_screenshot.sh`, Read `docs/images/gameplay.png` to check it still looks good, and commit the images with the change.

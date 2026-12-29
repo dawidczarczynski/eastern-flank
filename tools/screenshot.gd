@@ -158,6 +158,7 @@ func _initialize() -> void:
 		_battle.set("debug", true)  # the devtools page exists only in a debug run
 	if OS.get_environment("SCREENSHOT_SAVES") != "" and &"save_dir" in _battle:
 		_battle.set(&"save_dir", OS.get_environment("SCREENSHOT_SAVES"))
+	MenuIntro.played = true  # its moments are asked for with start:<seconds>
 	root.add_child(_battle)
 	var hud_size := OS.get_environment("SCREENSHOT_HUD_SIZE")
 	if hud_size != "":
@@ -411,6 +412,9 @@ func _capture() -> void:
 		elif state == "page":  # <menu page>[;<HUD size>], see SCREENSHOT_MENU_PAGE
 			await _show_menu_page(argument)
 			suffix = "%s_%s" % [state, argument.replace(";", "_")]
+		elif state == "moment" or state == "start":
+			await _show_menu_moment(state, argument.to_float())
+			suffix = "%s_%s" % [state, argument]
 		elif state == "seq" or state == "zoom":
 			var capture := _sequence_shot if state == "seq" else _zoom_shot
 			if not await capture.call(argument, base):
@@ -429,9 +433,34 @@ func _capture() -> void:
 	quit(0)
 
 
+## SCREENSHOT_SHOTS=moment:<seconds> with SCREENSHOT_SCENE=menu: the moving map as it is that long
+## after the menu opened; start:<seconds>: the start of the game at that second.
+func _show_menu_moment(state: String, seconds: float) -> void:
+	var living := (_battle.get("_backdrop") as MenuBackdrop).living
+	living.set_process(false)
+	living.show_moment(seconds)
+	_end_menu_start()
+	var intro: MenuIntro = null
+	if state == "start":
+		intro = MenuIntro.new(_battle.get("_menu") as Control, _battle.get("_logo") as Control)
+		_battle.add_child(intro)
+		intro.set_process(false)
+		intro.show_moment(seconds)
+	for _i in GALLERY_SETTLE_FRAMES:
+		await process_frame
+
+
+## Takes away the start sequence of the shot before.
+func _end_menu_start() -> void:
+	for child in _battle.get_children():
+		if child is MenuIntro:
+			(child as MenuIntro).finish()
+
+
 ## SCREENSHOT_SHOTS=page:<name>[;<HUD size>],... with SCREENSHOT_SCENE=menu: pages of the main
 ## menu in one run; "home" is the menu without a page.
 func _show_menu_page(argument: String) -> void:
+	_end_menu_start()
 	var parts := argument.split(";")
 	HudSize.choose(parts[1].to_int() if parts.size() > 1 else HudSize.DEFAULT)
 	_battle.call("show_page", "" if parts[0] == "home" else parts[0])
@@ -1431,7 +1460,7 @@ func _apply_staff_map_state(spec: String) -> void:
 		map.pick_posture_number(pick_number)
 	if show_unit_strip:  # the unit strip in the bottom bar slot (TASK-151)
 		map.debug_unit_strip(unit_strip_id)
-	if no_hud:  # the counters, front and map stay: a backdrop (tools/menu_backdrop.sh)
+	if no_hud:  # the counters, front and map stay
 		(map.get("_hud") as CanvasLayer).visible = false
 	map.process_mode = Node.PROCESS_MODE_DISABLED
 

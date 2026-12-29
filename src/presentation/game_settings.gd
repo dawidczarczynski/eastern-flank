@@ -26,6 +26,7 @@ const QUALITIES := {
 }
 ## Size of the HUD v4 parts in percent (TASK-346a), one of HudSize.STEPS.
 const HUD_SIZE_KEY := "hud_size"
+const MOVING_BACKGROUND_KEY := "moving_background"
 
 
 ## The locale with a region stripped ("pl_PL" -> "pl"); "" when it is not one of LOCALES.
@@ -147,4 +148,20 @@ static func save_hud_size(percent: int, path: String = PATH) -> bool:
 	var config := ConfigFile.new()
 	config.load(path)
 	config.set_value(GRAPHICS_SECTION, HUD_SIZE_KEY, percent)
+	return config.save(path) == OK
+
+
+## Whether the map behind the main menu moves; on when nothing is stored.
+static func load_moving_background(path: String = PATH) -> bool:
+	var config := ConfigFile.new()
+	config.load(path)
+	var stored: Variant = config.get_value(GRAPHICS_SECTION, MOVING_BACKGROUND_KEY, true)
+	return stored if stored is bool else true
+
+
+## Stores the choice, keeping other entries of the file. False when writing failed.
+static func save_moving_background(on: bool, path: String = PATH) -> bool:
+	var config := ConfigFile.new()
+	config.load(path)
+	config.set_value(GRAPHICS_SECTION, MOVING_BACKGROUND_KEY, on)
 	return config.save(path) == OK

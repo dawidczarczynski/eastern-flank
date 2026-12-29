@@ -15,6 +15,13 @@ const LEFT := 46.0
 const LOGO_WIDTH := 195.0
 const LOGO_INDENT := 7.0
 const LOGO_GAP := 24.0
+## The menu alone, without a page (docs/design/hud_v4/main_menu.html).
+const HOME_LEFT := 60.0
+const HOME_LOGO_WIDTH := 330.0
+const HOME_LOGO_INDENT := 8.0
+const HOME_LOGO_GAP := 30.0
+const HOME_ABOVE_MIDDLE := 190.0
+const CAPTION_MARGIN := Vector2(28, 22)
 const LINE_ROOM := 17.0
 ## Entries in order: [page, translation key]. A line stands before "units".
 const ENTRIES: Array[Array] = [
@@ -43,6 +50,7 @@ var _line := Control.new()
 var _entries: Dictionary = {}  # page -> MenuEntry
 var _pages: Dictionary = {}  # page -> MenuPage, built so far
 var _open := ""  # the open page, "" = none
+var _caption := Control.new()  # name and date of the campaign, lower right
 var _waiting: HudLabel  # shown while the Units page loads
 var _loading_units := false
 var _continue_problem := ""  # translation key of the last failed load
@@ -62,6 +70,12 @@ func _ready() -> void:
 	refresh_continue()
 	if is_inside_tree():
 		_first_entry().grab_focus()
+		if (
+			_backdrop.living.moving
+			and not MenuIntro.played
+			and DisplayServer.get_name() != "headless"
+		):
+			add_child(MenuIntro.new(_menu, _logo))
 
 
 func _notification(what: int) -> void:
@@ -105,13 +119,15 @@ func show_page(page_name: String) -> void:
 	for other: String in _pages:
 		(_pages[other] as MenuPage).visible = other == page_name
 	if page_name == "":
-		_backdrop.show_map(true)
+		_backdrop.show_home()
+		apply_hud_size()
 		if is_inside_tree():
 			(entry(before) if before != "" else _first_entry()).grab_focus()
 		return
 	var page := page_of(page_name)
 	_fill(page_name, page)
-	_backdrop.show_map(page.on_map)
+	_backdrop.show_page(page.on_map)
+	apply_hud_size()
 	page.show()
 	page.opened()
 	var focus := page.first_focus()
@@ -158,6 +174,8 @@ func refresh_texts() -> void:
 		if button != null:
 			button.text = tr(item[1]) if item[1] != "" else "Devtools"
 	_waiting.text = tr("MENU_UNITS_LOADING")
+	_caption.queue_redraw()
+	_backdrop.living.refresh()
 	for page: MenuPage in _pages.values():
 		page.refresh_texts()
 	refresh_continue()
@@ -170,14 +188,38 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func apply_hud_size() -> void:
+	var home := _open == ""
+	for button: MenuEntry in _entries.values():
+		button.large = home
+	var width := HOME_LOGO_WIDTH if home else LOGO_WIDTH
 	_logo.custom_minimum_size = (
-		Vector2(LOGO_WIDTH, LOGO_WIDTH * LOGO.get_height() / LOGO.get_width()) * HudSize.factor()
+		Vector2(width, width * LOGO.get_height() / LOGO.get_width()) * HudSize.factor()
 	)
 	var frame := _logo.get_parent() as MarginContainer
-	frame.add_theme_constant_override(&"margin_left", roundi(HudSize.px(LOGO_INDENT)))
-	frame.add_theme_constant_override(&"margin_bottom", roundi(HudSize.px(LOGO_GAP)))
+	var indent := HOME_LOGO_INDENT if home else LOGO_INDENT
+	frame.add_theme_constant_override(&"margin_left", roundi(HudSize.px(indent)))
+	var gap := HOME_LOGO_GAP if home else LOGO_GAP
+	frame.add_theme_constant_override(&"margin_bottom", roundi(HudSize.px(gap)))
 	_line.custom_minimum_size.y = HudSize.px(LINE_ROOM)
+	_line.queue_redraw()
+	_caption.visible = home
+	_caption.queue_redraw()
 	_place_menu()
+
+
+## The campaign on the map: its name and first day, as in the mock-up.
+func _draw_caption() -> void:
+	var data := _backdrop.data
+	var corner := size - CAPTION_MARGIN * HudSize.factor()
+	var day := "%s, %s" % [MenuContinuePage.day_text(data.caption_date), data.caption_hour]
+	var right := HudPaint.Align.RIGHT
+	HudPaint.text(_caption, corner, day, 12, HudColors.SOFT, false, right)
+	corner.y -= HudSize.px(18.0)
+	HudPaint.text(_caption, corner, tr(data.caption), 15, Color.WHITE, true, right)
+
+
+func _on_moving_changed(on: bool) -> void:
+	_backdrop.living.moving = on
 
 
 func _build() -> void:
@@ -188,7 +230,12 @@ func _build() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	_backdrop = MenuBackdrop.new()
+	_backdrop.living.moving = GameSettings.load_moving_background(settings_path)
 	add_child(_backdrop)
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_caption.draw.connect(_draw_caption)
+	add_child(_caption)
 	_page_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_page_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page_layer)
@@ -233,12 +280,20 @@ func _build_menu() -> void:
 
 func _draw_line() -> void:
 	var middle := roundf(_line.size.y * 0.5)
-	var from := HudSize.px(MenuEntry.PAD)
-	_line.draw_rect(Rect2(from, middle, HudSize.px(MenuEntry.WIDTH), 1.0), HudColors.LINE)
+	var home := _open == ""
+	var from := HudSize.px(MenuEntry.LARGE_PAD if home else MenuEntry.PAD)
+	var width := HudSize.px(MenuEntry.LARGE_WIDTH if home else MenuEntry.WIDTH)
+	_line.draw_rect(Rect2(from, middle, width, 1.0), HudColors.LINE)
 
 
 func _place_menu() -> void:
-	MenuPage.place(_menu, LEFT, size)
+	if _open == "":
+		_menu.size = _menu.get_combined_minimum_size()
+		var top := size.y * 0.5 - HudSize.px(HOME_ABOVE_MIDDLE)
+		top = clampf(top, MenuPage.EDGE, maxf(size.y - _menu.size.y - MenuPage.EDGE, MenuPage.EDGE))
+		_menu.position = Vector2(HudSize.px(HOME_LEFT), top).round()
+	else:
+		MenuPage.place(_menu, LEFT, size)
 	_waiting.position = Vector2(HudSize.px(MenuPage.LEFT), size.y * 0.5)
 
 
@@ -275,6 +330,7 @@ func _make_page(page_name: String) -> MenuPage:
 		"settings":
 			var page := MenuSettingsPage.new(settings_path, _sound)
 			page.language_changed.connect(refresh_texts)
+			page.moving_changed.connect(_on_moving_changed)
 			return page
 		"devtools":
 			var page := MenuDevtoolsPage.new()
@@ -351,7 +407,8 @@ func _open_units() -> void:
 	_open = "units"
 	entry("units").chosen = true
 	entry("units").grab_focus()
-	_backdrop.show_map(false)
+	_backdrop.show_page(false)
+	apply_hud_size()
 	_waiting.show()
 	_loading_units = true
 	for path: String in [UNITS_PAGE, BATTLE_SCENE]:

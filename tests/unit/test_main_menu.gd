@@ -82,6 +82,7 @@ func test_graphics_choice_is_stored() -> void:
 
 func test_hud_size_choice_resizes_the_menu_and_is_stored() -> void:
 	var entry: MenuEntry = _menu.entry("units")
+	_menu.show_page("settings")
 	_settings().choice("hud_size", 150).pressed.emit()
 	assert_eq(HudSize.percent, 150)
 	assert_eq(entry.custom_minimum_size.y, MenuEntry.HEIGHT * 1.5)

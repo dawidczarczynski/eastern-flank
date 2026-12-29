@@ -60,8 +60,8 @@
 4
 ],
 "test_auto_resolve.gd": [
-13816,
-4910
+16807,
+7901
 ],
 "test_auto_resolve_calibration.gd": [
 6657,
@@ -160,8 +160,8 @@
 506
 ],
 "test_battle_setup.gd": [
-745,
-745
+1957,
+1957
 ],
 "test_blind_fire.gd": [
 6,
@@ -288,8 +288,8 @@
 1
 ],
 "test_catalog_animations.gd": [
-3772,
-3772
+6313,
+6313
 ],
 "test_chunk_fade.gd": [
 1,
@@ -420,8 +420,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-4182,
-4182
+19537,
+19537
 ],
 "test_crop_plant_rules.gd": [
 5599,
@@ -592,8 +592,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-15503,
-15503
+5990,
+5990
 ],
 "test_graphics_quality.gd": [
 22,
@@ -620,16 +620,16 @@
 3
 ],
 "test_ground_marks_view.gd": [
-2146,
-2146
+14802,
+526
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_gun_recoil.gd": [
-131,
-131
+4127,
+4127
 ],
 "test_heavy_move.gd": [
 1,
@@ -836,8 +836,8 @@
 2166
 ],
 "test_map_view_rivers.gd": [
-7288,
-7288
+13146,
+3957
 ],
 "test_map_warm_up.gd": [
 1,
@@ -863,9 +863,13 @@
 153,
 153
 ],
+"test_menu_living_map.gd": [
+690,
+690
+],
 "test_menu_units_page.gd": [
-2601,
-2601
+449,
+449
 ],
 "test_mesh_kit.gd": [
 73,
@@ -888,8 +892,8 @@
 3127
 ],
 "test_model_merge.gd": [
-7764,
-7764
+1692,
+1692
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1028,8 +1032,8 @@
 5
 ],
 "test_parcel_variation.gd": [
-5292,
-5292
+9916,
+9916
 ],
 "test_path.gd": [
 33,
@@ -1168,8 +1172,8 @@
 14727
 ],
 "test_ring_water_view.gd": [
-9162,
-9162
+17075,
+4934
 ],
 "test_riparian_belt.gd": [
 40491,
@@ -1480,8 +1484,8 @@
 3
 ],
 "test_staff_map_contact_preview.gd": [
-253,
-253
+3872,
+3872
 ],
 "test_staff_map_contacts.gd": [
 3253,
@@ -1496,8 +1500,8 @@
 17630
 ],
 "test_staff_map_end_model.gd": [
-3548,
-3548
+967,
+967
 ],
 "test_staff_map_escalation.gd": [
 4708,
@@ -1608,8 +1612,8 @@
 4113
 ],
 "test_staff_map_session.gd": [
-18215,
-3135
+20147,
+5067
 ],
 "test_staff_map_slide.gd": [
 10249,
@@ -1688,8 +1692,8 @@
 1297
 ],
 "test_stepped_move.gd": [
-5979,
-5979
+2926,
+2926
 ],
 "test_stress_battle.gd": [
 13,
@@ -1828,8 +1832,8 @@
 1216
 ],
 "test_town_ground_view.gd": [
-6592,
-6592
+3238,
+3238
 ],
 "test_town_parking.gd": [
 2885,
@@ -1884,8 +1888,8 @@
 5
 ],
 "test_unit_catalog.gd": [
-3905,
-3905
+11484,
+308
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -1912,8 +1916,8 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-94,
-94
+2654,
+2654
 ],
 "test_unit_model_contract.gd": [
 16246,
@@ -1964,8 +1968,8 @@
 88
 ],
 "test_vehicle_combat_resolution.gd": [
-119,
-119
+1348,
+1348
 ],
 "test_visual_scale.gd": [
 49,
@@ -1984,8 +1988,8 @@
 990
 ],
 "test_water_field.gd": [
-4185,
-4185
+8964,
+8964
 ],
 "test_water_geometry.gd": [
 141,

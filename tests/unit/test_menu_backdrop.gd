@@ -13,7 +13,7 @@ func test_cover_fills_the_view_and_keeps_the_aspect() -> void:
 
 func test_the_pictures_are_in_the_project() -> void:
 	assert_true(MenuMapData.shipped().picture != null)
-	assert_true(ResourceLoader.exists(MenuBackdrop.BATTLE_PATH))
+	assert_true(ResourceLoader.exists(LoadingScreen.PICTURE_PATH))
 
 
 ## Suwałki on the picture is where the operation has its hex, also on another screen.

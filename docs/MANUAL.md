@@ -359,7 +359,7 @@ It also gives orders (see Unit orders). An infantry squad or tank standing in an
 
 ## 12. Main menu and units
 
-The game opens in the main menu: the logo and the entries on the left, the map of the theatre behind them. An entry opens its page beside the menu, on the same screen; the chosen entry is highlighted. Use the mouse, or the up / down arrows and Enter; Enter also moves into the page and **Esc** closes it.
+The game opens in the main menu: the logo and the entries on the left, the map of the theatre slowly moving behind them (it is only a picture, not your campaign). At the start of the game the logo moves to its place first; any key or click skips that. An entry opens its page beside the menu, on the same screen; the chosen entry is highlighted. Use the mouse, or the up / down arrows and Enter; Enter also moves into the page and **Esc** closes it.
 
 - **Continue** shows the saved campaign: its date and turn, your side, whether the road to Kaunas is open, when it was saved, the formations on the map and your units in the ribbon at the bottom. The **Continue** button on the page opens it (see **Saving** in section 12b). The entry is greyed out until you have saved a campaign.
 - **Campaign** asks which side you lead and starts the operational map (section 12b).
@@ -369,6 +369,7 @@ The game opens in the main menu: the logo and the entries on the left, the map o
   - **Language**: English or Polski, at once. The choice is saved and used the next time you start the game.
   - **Graphics**: **Auto** (the game picks by itself), **High** or **Ultra** (the heaviest picture, for a strong graphics card, see section 10). It is saved and applies from the next battle you start; the line at the bottom says what the chosen level means.
   - **HUD size**: 100, 125 or 150 %. It makes the texts and buttons of the new-look screens larger, at once, and is saved.
+  - **Moving background**: Off keeps the map behind the menu still and skips the start sequence. It is saved.
   - **Sound** switches all sound on or off; **Volume** and **Forest sound** are sliders (0-100 %). They apply at once and are saved. See section 12a.
 - **Quit** closes the game.
 

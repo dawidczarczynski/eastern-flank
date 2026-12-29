@@ -4,6 +4,7 @@ extends MenuPage
 ## A choice counts at once and is stored (GameSettings).
 
 signal language_changed
+signal moving_changed(on: bool)
 
 const WIDTH := 430.0
 const LABEL_WIDTH := 86.0
@@ -12,6 +13,7 @@ const LOCALE_NAME := "locale"
 const QUALITY := "quality"
 const HUD_SIZE := "hud_size"
 const SOUND := "sound"
+const MOVING := "moving"
 const QUALITY_KEYS := {
 	GameSettings.QUALITY_AUTO: "QUALITY_AUTO",
 	GraphicsQuality.Level.HIGH: "QUALITY_HIGH",
@@ -39,6 +41,7 @@ func _init(settings_path: String, sound_settings: Dictionary) -> void:
 	_add_choice("Language", LOCALE_NAME, GameSettings.LOCALES, _on_language)
 	_add_choice("Graphics", QUALITY, GameSettings.QUALITIES.values(), _on_quality)
 	_add_choice("MENU_HUD_SIZE", HUD_SIZE, HudSize.STEPS, _on_hud_size)
+	_add_choice("MENU_MOVING", MOVING, [true, false], _on_moving)
 	_add_choice("Sound", SOUND, [true, false], _on_sound)
 	master = HudSlider.new(sound["master"])
 	_master_value = _add_slider("MENU_VOLUME", master, _on_master)
@@ -75,11 +78,13 @@ func refresh_texts() -> void:
 		choice(QUALITY, level).text = tr(QUALITY_KEYS[level])
 	for percent: int in _choices[HUD_SIZE]:
 		choice(HUD_SIZE, percent).text = "%d %%" % percent
-	choice(SOUND, true).text = tr("MENU_SOUND_ON")
-	choice(SOUND, false).text = tr("MENU_SOUND_OFF")
+	for setting: String in [SOUND, MOVING]:
+		choice(setting, true).text = tr("MENU_SOUND_ON")
+		choice(setting, false).text = tr("MENU_SOUND_OFF")
 	_mark(LOCALE_NAME, GameSettings.normalize(TranslationServer.get_locale()))
 	_mark(QUALITY, GraphicsQuality.player_choice)
 	_mark(HUD_SIZE, HudSize.percent)
+	_mark(MOVING, GameSettings.load_moving_background(_path))
 	_mark(SOUND, not sound["muted"])
 	_master_value.text = "%d %%" % roundi(sound["master"] * 100.0)
 	_ambient_value.text = "%d %%" % roundi(sound["ambient"] * 100.0)
@@ -162,6 +167,11 @@ func _on_hud_size(percent: int) -> void:
 	HudSize.choose(percent)
 	GameSettings.save_hud_size(percent, _path)
 	refresh_texts()
+
+
+func _on_moving(on: bool) -> void:
+	GameSettings.save_moving_background(on, _path)
+	moving_changed.emit(on)
 
 
 func _on_sound(on: bool) -> void:
