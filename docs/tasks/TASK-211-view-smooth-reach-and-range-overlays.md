@@ -1,6 +1,6 @@
 # TASK-211: Continuous tactical space (7/9): view – smooth reach area, range circles, movement animation
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-208, TASK-210
 - **Sections**: ADR 0029; docs/design/ mockups (battle HUD, range overlay)

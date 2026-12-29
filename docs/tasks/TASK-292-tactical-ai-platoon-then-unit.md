@@ -1,6 +1,6 @@
 # TASK-292: Tactical AI per platoon, then per unit (≤ 2 s per turn)
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: ai
 - **Depends on**: TASK-209, TASK-281, TASK-282
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (AI, performance and auto-resolve targets), "Battle hand-off and auto-resolve" (Tactical AI in contact battles)

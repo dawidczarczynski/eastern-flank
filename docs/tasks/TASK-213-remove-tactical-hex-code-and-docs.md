@@ -1,6 +1,6 @@
 # TASK-213: Continuous tactical space (9/9): remove the tactical hex code, update the docs and manual
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: core, presentation, docs
 - **Depends on**: TASK-209, TASK-210, TASK-211, TASK-212
 - **Sections**: ADR 0029; ARCHITECTURE "Coordinates", "Events"; GDD (tactical sections)

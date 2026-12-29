@@ -1,6 +1,6 @@
 # TASK-209: Continuous tactical space (5/9): tactical AI chooses positions
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: ai
 - **Depends on**: TASK-208
 - **Sections**: ADR 0029; GDD "AI" (find with `tools/doc.py gdd`)
