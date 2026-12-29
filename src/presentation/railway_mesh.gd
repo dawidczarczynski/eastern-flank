@@ -168,15 +168,16 @@ static func _append_track(
 	if need.is_empty():
 		return
 	var sections := _sections(track, need, planner.styles.slope, ground)
+	var has_decks := not track.decks.is_empty()
 	# Cutting slopes under the beds, so a bed is never covered by a neighbour's slope.
 	for i in drawn.size():
 		var k := drawn[i]
 		if decked[i] == 0:
 			_cut(out, track, sections, k)
 			_bank(out, track, sections, k)
-			if k > 1 and _on_deck(track, k - 1):
+			if has_decks and k > 1 and _on_deck(track, k - 1):
 				_wings(out, track, sections, k - 1, -1.0)
-			if k + 1 < n and _on_deck(track, k + 1):
+			if has_decks and k + 1 < n and _on_deck(track, k + 1):
 				_wings(out, track, sections, k, 1.0)
 	_beds(out, track, sections, drawn, decked)
 
@@ -206,37 +207,52 @@ static func _sections(
 ) -> Sections:
 	var made := Sections.new()
 	made.slot.resize(track.points.size())
+	var edge := PackedVector2Array()
 	for n in need.size():
 		var k := need[n]
 		made.slot[k] = 2 * n
+		var middle := track.points[k]
 		var out_by := track.normals[k] * track.half[k]
-		made.edge.append(track.points[k] - out_by)
-		made.edge.append(track.points[k] + out_by)
-	made.ground = ground.call(made.edge)
+		edge.append(middle - out_by)
+		edge.append(middle + out_by)
+	made.edge = edge
+	var under: PackedFloat32Array = ground.call(edge)
+	made.ground = under
 	# Only the sides with an embankment or a cutting ask for more ground.
 	var sides := PackedInt32Array()
 	var guesses := PackedVector2Array()
-	made.reach.resize(made.edge.size())
-	made.toe.resize(made.edge.size())
-	for i in made.edge.size():
-		var k := need[i >> 1]
-		var over := track.height[k] - made.ground[i]
-		made.over.append(over)
-		made.beside.append((track.beside[k] >> (i & 1)) & 1)
-		made.reach[i] = track.half[k]
-		made.toe[i] = Vector3(made.edge[i].x, made.ground[i], made.edge[i].y)
-		made.sunk.append(0.0)
-		made.shared.append(int(made.beside[i] == 0 and track.meets(k, i & 1)))
-		if made.shared[i] == 1:
-			var meet := track.meet[2 * k + (i & 1)]
-			var at := made.edge[i] + _outwards(track, k, i) * (meet.x + SHARED_LAP_M)
-			made.reach[i] += meet.x + SHARED_LAP_M
-			made.toe[i] = Vector3(at.x, meet.y, at.y)
-			made.sunk[i] = maxf(meet.z - meet.y, 0.0)
-			continue
-		if absf(over) > STEP_MIN_M and made.beside[i] == 0:
-			sides.append(i)
-			guesses.append(made.edge[i] + _outwards(track, k, i) * absf(over) * slope)
+	var count := edge.size()
+	made.reach.resize(count)
+	made.toe.resize(count)
+	made.over.resize(count)
+	made.beside.resize(count)
+	made.sunk.resize(count)
+	made.shared.resize(count)
+	var may_meet := not track.meet.is_empty()
+	for n in need.size():
+		var k := need[n]
+		var half := track.half[k]
+		var height := track.height[k]
+		var adjoins := track.beside[k]
+		for side in 2:
+			var i := 2 * n + side
+			var at := edge[i]
+			var over := height - under[i]
+			made.over[i] = over
+			made.reach[i] = half
+			made.toe[i] = Vector3(at.x, under[i], at.y)
+			if (adjoins >> side) & 1:
+				made.beside[i] = 1
+			elif may_meet and track.meets(k, side):
+				made.shared[i] = 1
+				var meet := track.meet[2 * k + side]
+				at += _outwards(track, k, i) * (meet.x + SHARED_LAP_M)
+				made.reach[i] += meet.x + SHARED_LAP_M
+				made.toe[i] = Vector3(at.x, meet.y, at.y)
+				made.sunk[i] = maxf(meet.z - meet.y, 0.0)
+			elif absf(over) > STEP_MIN_M:
+				sides.append(i)
+				guesses.append(at + _outwards(track, k, i) * absf(over) * slope)
 	if sides.is_empty():
 		return made
 	var guessed: PackedFloat32Array = ground.call(guesses)
@@ -300,18 +316,23 @@ static func _bed_section(
 	if on_deck:
 		left = -NO_CUT
 		right = NO_CUT
-	for side in 2:
-		var below := 0.0 if on_deck else maxf(-sections.over[i + side], 0.0)
-		_vertex(
-			out,
-			track,
-			k,
-			sections.edge[i + side],
-			y,
-			track.half[k] * (2 * side - 1),
-			Vector4(below, left, right, code)
-		)
-		out.normals.append(Vector3.UP)
+	var below_left := 0.0 if on_deck else maxf(-sections.over[i], 0.0)
+	var below_right := 0.0 if on_deck else maxf(-sections.over[i + 1], 0.0)
+	var half := track.half[k]
+	var a := sections.edge[i]
+	var b := sections.edge[i + 1]
+	_vertices(
+		out,
+		track,
+		k,
+		Vector3(a.x, y, a.y),
+		Vector3(b.x, y, b.y),
+		Vector2(-half, half),
+		Vector2(below_left, below_right),
+		Vector3(left, right, code)
+	)
+	out.normals.append(Vector3.UP)
+	out.normals.append(Vector3.UP)
 	return first
 
 
@@ -334,6 +355,9 @@ static func _cut(out: Out, track: RailwayPlanner.Track, sections: Sections, k: i
 	for side in 2:
 		var a := sections.slot[k - 1] + side
 		var b := sections.slot[k] + side
+		# Most sides are no cutting: out before the closer look.
+		if sections.over[a] >= -STEP_MIN_M and sections.over[b] >= -STEP_MIN_M:
+			continue
 		if not (_has_slope(sections, a) or _has_slope(sections, b)):
 			if not (_has_floor(sections, a) or _has_floor(sections, b)):
 				continue
@@ -347,24 +371,23 @@ static func _cut(out: Out, track: RailwayPlanner.Track, sections: Sections, k: i
 			var below := maxf(-sections.over[i + side], 0.0)
 			var foot := sections.edge[i + side]
 			var half := track.half[j]
-			_vertex(
-				out, track, j, foot, track.height[j], half * sign, Vector4(below, left, right, code)
-			)
 			# A side that is no cutting here ends the slope at the bed's edge; beside another bed
 			# it stays down there, or its end would stand between the two like a wall.
 			var cut := _has_slope(sections, i + side) or _has_floor(sections, i + side)
 			var down := sections.beside[i + side] == 1
 			var toe := sections.toe[i + side]
-			_vertex(
+			var bed := track.height[j]
+			if not cut:
+				toe = Vector3(foot.x, bed + (0.0 if down else below), foot.y)
+			_vertices(
 				out,
 				track,
 				j,
-				Vector2(toe.x, toe.z) if cut else foot,
-				toe.y if cut else track.height[j] + (0.0 if down else below),
-				(sections.reach[i + side] if cut else half) * sign,
-				Vector4(
-					sections.sunk[i + side] if cut else (below if down else 0.0), left, right, code
-				)
+				Vector3(foot.x, bed, foot.y),
+				toe,
+				Vector2(half * sign, (sections.reach[i + side] if cut else half) * sign),
+				Vector2(below, sections.sunk[i + side] if cut else (below if down else 0.0)),
+				Vector3(left, right, code)
 			)
 		for i in 4:
 			out.tinted.append(start + i)
@@ -378,55 +401,74 @@ static func _cut(out: Out, track: RailwayPlanner.Track, sections: Sections, k: i
 
 ## The embankment: its top under the ribbon and the slopes down to the terrain.
 static func _bank(out: Out, track: RailwayPlanner.Track, sections: Sections, k: int) -> void:
-	var used := false
-	for side in 2:
-		var a := sections.slot[k - 1] + side
-		var b := sections.slot[k] + side
-		if sections.over[a] <= STEP_MIN_M and sections.over[b] <= STEP_MIN_M:
-			continue
-		used = true
-		if not _has_bank(sections, a) and not _has_bank(sections, b):
-			continue
-		var top_a := _bank_top(track, sections, k - 1, side)
-		var top_b := _bank_top(track, sections, k, side)
-		var toe_a := sections.toe[a] if _has_bank(sections, a) else top_a
-		var toe_b := sections.toe[b] if _has_bank(sections, b) else top_b
-		var outwards := track.normals[k] * (2.0 * side - 1.0)
-		var up := Vector3(outwards.x, 1.5, outwards.y).normalized()
-		if sections.shared[a] == 1 or sections.shared[b] == 1:
-			up = _lie_of(top_a, toe_b, toe_a, top_b, up)
-		var long_a := top_a.distance_to(toe_a)
-		var long_b := top_b.distance_to(toe_b)
-		_earth_quad(
-			out,
-			[top_a / out.mpu, top_b / out.mpu, toe_b / out.mpu, toe_a / out.mpu],
-			up,
-			[
-				# No foot to fade where the earth goes on to the next track.
-				FULL if sections.shared[a] == 1 else Vector2(long_a, long_a),
-				FULL if sections.shared[b] == 1 else Vector2(long_b, long_b),
-				FULL if sections.shared[b] == 1 else Vector2(0.0, long_b),
-				FULL if sections.shared[a] == 1 else Vector2(0.0, long_a),
-			]
-		)
-	if used:
-		var corners := [
-			_bank_top(track, sections, k - 1, 0) / out.mpu,
-			_bank_top(track, sections, k - 1, 1) / out.mpu,
-			_bank_top(track, sections, k, 1) / out.mpu,
-			_bank_top(track, sections, k, 0) / out.mpu,
-		]
-		_earth_quad(out, corners, Vector3.UP)
+	var from := sections.slot[k - 1]
+	var to := sections.slot[k]
+	var over := sections.over
+	var left := over[from] > STEP_MIN_M or over[to] > STEP_MIN_M
+	var right := over[from + 1] > STEP_MIN_M or over[to + 1] > STEP_MIN_M
+	if not (left or right):
+		return
+	var a_left := _bank_top(track, sections, k - 1, 0)
+	var a_right := _bank_top(track, sections, k - 1, 1)
+	var b_left := _bank_top(track, sections, k, 0)
+	var b_right := _bank_top(track, sections, k, 1)
+	if left:
+		_bank_slope(out, sections, from, to, a_left, b_left, -track.normals[k])
+	if right:
+		_bank_slope(out, sections, from + 1, to + 1, a_right, b_right, track.normals[k])
+	var mpu := out.mpu
+	_earth_quad(out, a_left / mpu, a_right / mpu, b_right / mpu, b_left / mpu, Vector3.UP)
+
+
+## One slope of an embankment from its top edge `top_a`-`top_b` to the feet of the section sides
+## `a` and `b`; `outwards`: away from the track.
+static func _bank_slope(
+	out: Out, sections: Sections, a: int, b: int, top_a: Vector3, top_b: Vector3, outwards: Vector2
+) -> void:
+	var bank_a := _has_bank(sections, a)
+	var bank_b := _has_bank(sections, b)
+	if not bank_a and not bank_b:
+		return
+	var toe_a := sections.toe[a] if bank_a else top_a
+	var toe_b := sections.toe[b] if bank_b else top_b
+	var shared_a := sections.shared[a] == 1
+	var shared_b := sections.shared[b] == 1
+	var up := Vector3(outwards.x, 1.5, outwards.y).normalized()
+	if shared_a or shared_b:
+		up = _lie_of(top_a, toe_b, toe_a, top_b, up)
+	var long_a := top_a.distance_to(toe_a)
+	var long_b := top_b.distance_to(toe_b)
+	var mpu := out.mpu
+	# No foot to fade where the earth goes on to the next track.
+	_earth_quad(
+		out,
+		top_a / mpu,
+		top_b / mpu,
+		toe_b / mpu,
+		toe_a / mpu,
+		up,
+		FULL if shared_a else Vector2(long_a, long_a),
+		FULL if shared_b else Vector2(long_b, long_b),
+		FULL if shared_b else Vector2(0.0, long_b),
+		FULL if shared_a else Vector2(0.0, long_a)
+	)
 
 
 ## One quad of earth facing `outward`, wound and lit as RoadStructures.append_earth does, with the
 ## UV rail_bank.gdshader reads: per corner metres up the slope from its foot and the slope's length;
 ## FULL without a foot to fade.
-static func _earth_quad(out: Out, corners: Array, outward: Vector3, feet: Array = []) -> void:
-	var a: Vector3 = corners[0]
-	var b: Vector3 = corners[1]
-	var c: Vector3 = corners[2]
-	var d: Vector3 = corners[3]
+static func _earth_quad(
+	out: Out,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	d: Vector3,
+	outward: Vector3,
+	foot_a := FULL,
+	foot_b := FULL,
+	foot_c := FULL,
+	foot_d := FULL
+) -> void:
 	var normal := (b - a).cross(d - a).normalized()
 	if normal == Vector3.ZERO:
 		normal = outward
@@ -440,21 +482,18 @@ static func _earth_quad(out: Out, corners: Array, outward: Vector3, feet: Array 
 		)
 	)
 	out.bank[1].append_array(PackedVector3Array([normal, normal, normal, normal, normal, normal]))
-	var at := PackedVector2Array([FULL, FULL, FULL, FULL])
-	if not feet.is_empty():
-		at = PackedVector2Array(feet)
 	(
 		out
 		. bank[2]
 		. append_array(
 			PackedVector2Array(
 				[
-					at[0],
-					at[2 if first else 1],
-					at[1 if first else 2],
-					at[0],
-					at[3 if second else 2],
-					at[2 if second else 3],
+					foot_a,
+					foot_c if first else foot_b,
+					foot_b if first else foot_c,
+					foot_a,
+					foot_d if second else foot_c,
+					foot_c if second else foot_d,
 				]
 			)
 		)
@@ -527,11 +566,19 @@ static func _portal(
 	var front := func(w: Array, depth: float, part: Part) -> void:
 		var start := out.vertices.size()
 		for y: float in [w[2], w[3]]:
-			for across: float in [w[0], w[1]]:
-				var q := p + nrm * across + into * depth
-				var below := maxf(track.ground[k] - y, 0.0) if sunk > STEP_MIN_M else 0.0
-				var info := Vector4(below, -open, open, track.kinds[k] + 8 * part)
-				_vertex(out, track, k, q, y, across, info)
+			var a: Vector2 = p + nrm * w[0] + into * depth
+			var b: Vector2 = p + nrm * w[1] + into * depth
+			var below := maxf(track.ground[k] - y, 0.0) if sunk > STEP_MIN_M else 0.0
+			_vertices(
+				out,
+				track,
+				k,
+				Vector3(a.x, y, a.y),
+				Vector3(b.x, y, b.y),
+				Vector2(w[0], w[1]),
+				Vector2(below, below),
+				Vector3(-open, open, track.kinds[k] + 8 * part)
+			)
 		_faces(out, start, facing)
 	for w: Array in walls:
 		if sunk > STEP_MIN_M:
@@ -583,9 +630,9 @@ static func _portal(
 	var back_l: Vector3 = at.call(-outer, foot, PORTAL_DEPTH_M + far)
 	var back_r: Vector3 = at.call(outer, foot, PORTAL_DEPTH_M + far)
 	var back := (Vector3(into.x, 1.5, into.y)).normalized()
-	_earth_quad(out, [tl, tr, back_r, back_l], back)
-	_earth_quad(out, [tl, back_l, bl, bl], (Vector3.UP * 1.5 - side - facing).normalized())
-	_earth_quad(out, [tr, back_r, br, br], (Vector3.UP * 1.5 + side - facing).normalized())
+	_earth_quad(out, tl, tr, back_r, back_l, back)
+	_earth_quad(out, tl, back_l, bl, bl, (Vector3.UP * 1.5 - side - facing).normalized())
+	_earth_quad(out, tr, back_r, br, br, (Vector3.UP * 1.5 + side - facing).normalized())
 	RoadStructures.append_concrete(
 		out.concrete, [tl, bl, at.call(-outer, foot, PORTAL_DEPTH_M), tl], facing
 	)
@@ -598,33 +645,40 @@ static func _has_rails(planner: RailwayPlanner, kind: int) -> bool:
 	return planner.styles.class_style(kind).surface != RailClassStyle.Surface.GRASS
 
 
-## One track vertex at `p`, height `y` (metres); `info` = (below, left cut, right cut, code). Its
-## normal is appended by the caller.
-static func _vertex(
+## Two track vertices of sample `k` at `p` and `q` (x, height, z in metres), `across` metres across
+## and `below` metres under the terrain each; `cut` = (left cut, right cut, code). Their normals are
+## appended by the caller.
+static func _vertices(
 	out: Out,
 	track: RailwayPlanner.Track,
 	k: int,
-	p: Vector2,
-	y: float,
-	across: float,
-	info: Vector4
+	p: Vector3,
+	q: Vector3,
+	across: Vector2,
+	below: Vector2,
+	cut: Vector3
 ) -> void:
-	out.vertices.append(Vector3(p.x, y, p.y) / out.mpu)
-	out.uv.append(Vector2(track.along[k], across))
+	out.vertices.append(p / out.mpu)
+	out.vertices.append(q / out.mpu)
+	var s := track.along[k]
+	out.uv.append(Vector2(s, across.x))
+	out.uv.append(Vector2(s, across.y))
 	var nrm := track.normals[k]
-	out.custom0.append(nrm.x)
-	out.custom0.append(nrm.y)
-	out.custom0.append(info.x)
-	out.custom0.append(track.offset[k])
-	out.custom1.append(info.y)
-	out.custom1.append(info.z)
-	out.custom1.append(track.half[k])
-	out.custom1.append(info.w)
+	var off := track.offset[k]
+	out.custom0.append_array(
+		PackedFloat32Array([nrm.x, nrm.y, below.x, off, nrm.x, nrm.y, below.y, off])
+	)
+	var half := track.half[k]
+	out.custom1.append_array(
+		PackedFloat32Array([cut.x, cut.y, half, cut.z, cut.x, cut.y, half, cut.z])
+	)
 	# The ground's rise along the track, for the shader's way out of a cutting.
 	var a := maxi(k - 1, 0)
 	var b := mini(k + 1, track.along.size() - 1)
 	var rise := (track.ground[b] - track.ground[a]) / maxf(track.along[b] - track.along[a], 0.01)
-	out.colours.append(Color(1.0, 1.0, 1.0, clampf(0.5 + rise, 0.0, 1.0)))
+	var colour := Color(1.0, 1.0, 1.0, clampf(0.5 + rise, 0.0, 1.0))
+	out.colours.append(colour)
+	out.colours.append(colour)
 
 
 ## The normal of the quad with the diagonals a-b and c-d, upwards; `fallback` for one without area.
