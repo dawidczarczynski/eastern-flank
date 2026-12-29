@@ -1114,3 +1114,67 @@ HINT_DEPLOYMENT,Before the first turn you may move your units to better places.,
 HINT_OBJECTIVES,You can win by holding the objective even with fewer units.,"Możesz wygrać, utrzymując cel, nawet gdy masz mniej jednostek."
 Suwałki Gap,Suwałki Gap,Przesmyk suwalski
 MENU_MOVING,Moving background,Ruchome tło
+Menu,Menu,Menu
+Map,Map,Mapa
+Report,Report,Raport
+Goals,Goals,Cele
+Journal,Journal,Dziennik
+Forces,Forces,Siły
+Strikes,Strikes,Uderzenia
+Good,Good,Dobre
+Even,Even,Równe
+Poor,Poor,Słabe
+today,today,dziś w dzień
+tonight,tonight,dziś w nocy
+tomorrow,tomorrow,jutro
+road,road,droga
+river,river,rzeka
+own country,own country,kraj własny
+enemy country,enemy country,kraj wroga
+hostile country,hostile country,kraj wrogi
+neutral country,neutral country,kraj neutralny
+Your odds,Your odds,Twoje szanse
+Cancel order,Cancel order,Cofnij rozkaz
+Key %s,Key %s,Klawisz %s
+Clear,Clear,Bezchmurnie
+Rain,Rain,Deszcz
+Haze,Haze,Zamglenie
+Dusk,Dusk,Zmierzch
+Storm clouds,Storm clouds,Chmury burzowe
+Last turn,Last turn,Ostatnia tura
+%s to %s,%s to %s,%s do %s
+"%s, %d to %d","%s, %d to %d","%s, %d do %d"
+"%s, %d of %d","%s, %d of %d","%s, %d z %d"
+%d of %d units,%d of %d units,%d z %d jednostek
+%d of %d can act,%d of %d can act,%d z %d może działać
+Arrives %s,Arrives %s,Na miejscu: %s
+Stops %s,Stops %s,Postój: %s
+Stops at the enemy,Stops at the enemy,Stanie przed wrogiem
+Click the map to send it,Click the map to send it,"Kliknij mapę, by ją wysłać"
+Readiness %d %%,Readiness %d %%,Gotowość %d %%
+Reach this turn,Reach this turn,Zasięg w tej turze
+Attack likely here,Attack likely here,Możliwy atak
+Levels of the war,Levels of the war,Poziomy wojny
+FORMATION_SHORT_PL_MECH_1,Mech 1/20,Zmech 1/20
+FORMATION_SHORT_PL_TANK_1,Tanks 1/20,Czołgi 1/20
+FORMATION_SHORT_PL_MECH_2,Mech 2/15,Zmech 2/15
+FORMATION_SHORT_PL_MECH_3,Mech 3/15,Zmech 3/15
+FORMATION_SHORT_PL_MECH_4,Mech 4/18,Zmech 4/18
+FORMATION_SHORT_PL_TANK_2,Tanks 2/18,Czołgi 2/18
+FORMATION_SHORT_RU_MR_1,Rifles 1/11,Strzelcy 1/11
+FORMATION_SHORT_RU_MR_2,Rifles 2/11,Strzelcy 2/11
+FORMATION_SHORT_RU_MR_3,Rifles 3/11,Strzelcy 3/11
+FORMATION_SHORT_RU_TANK_1,Tanks 1/11,Czołgi 1/11
+FORMATION_SHORT_RU_MR_4,Rifles 4/1,Strzelcy 4/1
+FORMATION_SHORT_RU_MR_5,Rifles 5/1,Strzelcy 5/1
+FORMATION_SHORT_RU_TANK_2,Tanks 2/1,Czołgi 2/1
+FORMATION_SHORT_LT_IRON_WOLF_1,Iron Wolf 1,Żelazny Wilk 1
+FORMATION_SHORT_LT_IRON_WOLF_2,Iron Wolf 2,Żelazny Wilk 2
+FORMATION_SHORT_NATO_BDE_LT,Tanks LT,Czołgi LT
+FORMATION_SHORT_BY_6_MECH_1,Rifles 1/6,Strzelcy 1/6
+FORMATION_SHORT_BY_6_MECH_2,Rifles 2/6,Strzelcy 2/6
+FORMATION_SHORT_BY_6_TANK,Tanks 6,Czołgi 6
+FORMATION_SHORT_US_ARMOR_1,US Tanks,Czołgi USA
+FORMATION_SHORT_NATO_MECH_1,NATO Mech,Zmech NATO
+FORMATION_SHORT_KP_INF_1,Korea 1,Korea 1
+FORMATION_SHORT_KP_ART_1,Korea 2,Korea 2

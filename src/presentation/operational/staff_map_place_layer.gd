@@ -12,11 +12,18 @@ const TEXT_BY_RANK: Array[Color] = [Color("fbfdf4"), Color("8e9588"), Color("646
 const LATIN_SCALE := 0.85
 const HALO := Color("111411")
 const HALO_PX := 4
+## HUD v4: sizes by rank in design pixels, the cities bold white.
+const SIZES_V4: Array[int] = [13, 11, 10]
+const TEXT_V4_BY_RANK: Array[Color] = [Color.WHITE, Color("d4e6f6"), Color("a9c4dc")]
+
+## Set before build().
+var hud_v4 := false
 
 ## How many times the visible set was recomputed (tests).
 var rebuild_count := 0
 
 var _font: Font
+var _city_font: Font
 var _names := PackedStringArray()
 var _latin := PackedStringArray()  # transliteration of a Cyrillic name, else ""
 var _ranks := PackedInt32Array()
@@ -45,7 +52,8 @@ static func label_font() -> Font:
 
 ## Reads the map's places; `relief` gives the height under each anchor.
 func build(map: ImportedMap, relief: StaffMapRelief) -> void:
-	_font = label_font()
+	_font = label_font() if not hud_v4 else label_font_v4(false)
+	_city_font = _font if not hud_v4 else label_font_v4(true)
 	for i in map.place_count():
 		var place := map.place_at(i)
 		var rank: int = place["rank"]
@@ -55,20 +63,31 @@ func build(map: ImportedMap, relief: StaffMapRelief) -> void:
 		_latin.append(latin)
 		_ranks.append(rank)
 		_anchors.append(relief.surface_point(place["position"]))
-		var size := _font.get_string_size(
-			text, HORIZONTAL_ALIGNMENT_LEFT, -1, StaffMapPlaceFilter.FONT_SIZES[rank]
-		)
-		var height := _font.get_height(StaffMapPlaceFilter.FONT_SIZES[rank])
+		var font := _font_of(rank)
+		var size := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size_of(rank))
+		var height := font.get_height(_size_of(rank))
 		if not latin.is_empty():
 			var small := _latin_size(rank)
-			size.x = maxf(size.x, _font.get_string_size(latin, 0, -1, small).x)
-			height += _font.get_height(small)
+			size.x = maxf(size.x, font.get_string_size(latin, 0, -1, small).x)
+			height += font.get_height(small)
 		_sizes.append(Vector2(size.x, height))
 	_key = null
 
 
-static func _latin_size(rank: int) -> int:
-	return maxi(int(StaffMapPlaceFilter.FONT_SIZES[rank] * LATIN_SCALE), 9)
+func _size_of(rank: int) -> int:
+	return HudSize.font_px(SIZES_V4[rank]) if hud_v4 else StaffMapPlaceFilter.FONT_SIZES[rank]
+
+
+func _latin_size(rank: int) -> int:
+	return maxi(int(_size_of(rank) * LATIN_SCALE), 9)
+
+
+## B612 with the data face behind it for Cyrillic.
+static func label_font_v4(bold: bool) -> Font:
+	var font := FontVariation.new()
+	font.base_font = HudFonts.bold() if bold else HudFonts.regular()
+	font.fallbacks = [HudTheme.mono(500).base_font]
+	return font
 
 
 func place_count() -> int:
@@ -126,21 +145,29 @@ func layout(
 	queue_redraw()
 
 
+func _font_of(rank: int) -> Font:
+	return _city_font if rank == 0 else _font
+
+
 func _draw() -> void:
 	for i in _shown:
-		var size := StaffMapPlaceFilter.FONT_SIZES[_ranks[i]]
+		var rank := _ranks[i]
+		var size := _size_of(rank)
 		var top := _points[i] - _sizes[i] * 0.5
-		var colour := TEXT_BY_RANK[_ranks[i]]
-		_text_line(_names[i], size, top, _sizes[i].x, colour)
+		var colour := TEXT_V4_BY_RANK[rank] if hud_v4 else TEXT_BY_RANK[rank]
+		_text_line(_font_of(rank), _names[i], size, top, _sizes[i].x, colour)
 		if not _latin[i].is_empty():
-			var small := _latin_size(_ranks[i])
-			var second := top + Vector2(0.0, _font.get_height(size))
-			_text_line(_latin[i], small, second, _sizes[i].x, colour)
+			var small := _latin_size(rank)
+			var second := top + Vector2(0.0, _font_of(rank).get_height(size))
+			_text_line(_font_of(rank), _latin[i], small, second, _sizes[i].x, colour)
 
 
 ## One centred line of text whose top-left box corner is `top`, with the halo underneath.
-func _text_line(text: String, size: int, top: Vector2, width: float, colour: Color) -> void:
-	var line_w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var origin := top + Vector2((width - line_w) * 0.5, _font.get_ascent(size))
-	draw_string_outline(_font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, HALO_PX, HALO)
-	draw_string(_font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+func _text_line(
+	font: Font, text: String, size: int, top: Vector2, width: float, colour: Color
+) -> void:
+	var line_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var origin := top + Vector2((width - line_w) * 0.5, font.get_ascent(size))
+	var halo := HudColors.TEXT_OUTLINE if hud_v4 else HALO
+	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, HALO_PX, halo)
+	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)

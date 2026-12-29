@@ -131,7 +131,7 @@ func set_active_tab(tab: int) -> void:
 ## Sizes the holder to the viewport and puts the panels and tabs on the dock.
 func layout(viewport: Vector2) -> void:
 	size = viewport
-	var height := viewport.y - StaffMapCameraMath.TOP_INSET - float(ActionBar.HEIGHT)
+	var height := viewport.y - StaffMapInsets.top - StaffMapInsets.bottom
 	for tab: StaffMapRightDock.Tab in _panels:
 		var window: StaffMapWindow = _panels[tab]
 		window.custom_minimum_size = Vector2(StaffMapRightDock.WIDTH, height)
@@ -157,7 +157,7 @@ func progress() -> float:
 
 ## The height of the dock (the panels are this tall).
 func dock_height() -> float:
-	return size.y - StaffMapCameraMath.TOP_INSET - float(ActionBar.HEIGHT)
+	return size.y - StaffMapInsets.top - StaffMapInsets.bottom
 
 
 ## Fades `panel` in over 120 ms (a tab swap); the dock itself does not move.
@@ -174,7 +174,7 @@ func fade_in(window: Control) -> void:
 
 func _place_tabs() -> void:
 	var x := size.x - StaffMapRightDock.WIDTH - TAB_SIZE.x
-	var y := StaffMapCameraMath.TOP_INSET + TAB_TOP
+	var y := StaffMapInsets.top + TAB_TOP
 	var index := 0
 	for tab: StaffMapRightDock.Tab in _tabs:
 		(_tabs[tab] as Control).position = Vector2(x, y + index * (TAB_SIZE.y + TAB_GAP))

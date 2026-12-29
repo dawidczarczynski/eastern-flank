@@ -19,7 +19,7 @@ enum Dock { LEFT, RIGHT, TABBED }
 const WIDTH_DEFAULT := 330.0
 const WIDTH_REPORT := 420.0
 const MARGIN := 16.0
-const TOP := 110.0
+const TOP_GAP := 18.0  # under the bars at the top
 const CHAMFERS := Vector4(0, 16, 0, 16)
 const ROW_HEIGHT := 36.0
 const INFO_SIZE := 12
@@ -63,10 +63,10 @@ func close() -> bool:
 ## Top-left corner of a window of `width` docked on `side` in a viewport `viewport_width` wide.
 static func dock_position(side: Dock, viewport_width: float, width: float) -> Vector2:
 	if side == Dock.TABBED:
-		return Vector2(viewport_width - width, StaffMapCameraMath.TOP_INSET)
+		return Vector2(viewport_width - width, StaffMapInsets.top)
 	if side == Dock.RIGHT:
-		return Vector2(viewport_width - MARGIN - width, TOP)
-	return Vector2(MARGIN, TOP)
+		return Vector2(viewport_width - MARGIN - width, StaffMapInsets.top + TOP_GAP)
+	return Vector2(MARGIN, StaffMapInsets.top + TOP_GAP)
 
 
 ## Sizes the window to its content and puts it on its dock.
@@ -75,7 +75,7 @@ func dock(viewport_width: float) -> void:
 	position = dock_position(dock_side, viewport_width, size.x)
 	var parent := get_parent_control()
 	if parent != null and dock_side != Dock.TABBED:  # keep clear of the bottom bar
-		var floor_y := parent.size.y - float(ActionBar.HEIGHT) - MARGIN
+		var floor_y := parent.size.y - StaffMapInsets.bottom - MARGIN
 		position.y = clampf(position.y, 8.0, maxf(floor_y - size.y, 8.0))
 
 

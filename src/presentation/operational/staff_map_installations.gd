@@ -105,6 +105,16 @@ func layout(points: Dictionary) -> void:
 		m.position = at.round()
 
 
+## Screen rects of all markers, also of those outside the screen.
+func screen_rects() -> Array[Rect2]:
+	var half := Vector2.ONE * StaffMapInstallationMarker.RADIUS * StaffMapCounter.TILE_SCALE
+	var rects: Array[Rect2] = []
+	for id: StringName in _points:
+		var at: Vector2 = _points[id]
+		rects.append(Rect2(at + OFFSET - half, half * 2.0))
+	return rects
+
+
 ## The id of the marker under a screen point, or &"".
 func marker_at(screen: Vector2) -> StringName:
 	var children := get_children()

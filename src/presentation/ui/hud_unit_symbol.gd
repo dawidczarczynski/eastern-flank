@@ -85,7 +85,7 @@ func _draw() -> void:
 	draw_colored_polygon(outline, fill)
 	outline.append(outline[0])
 	draw_polyline(outline, side, HudPaint.stroke(1.3), true)
-	_draw_glyph(centre, line, k * (1.0 if own else 0.75))
+	draw_glyph(self, unit_class, centre, line, k * (1.0 if own else 0.75))
 	var dot := HudColors.ICE if nato else HudColors.RUSSIA_DOT
 	var dots_at := centre + Vector2(-HudPaint.dots_width(strength_max) * 0.5, 0.0)
 	dots_at.y += (14.0 if own else 17.0) * k
@@ -107,11 +107,14 @@ func _draw() -> void:
 		draw_polyline(focus, HudColors.ICE, HudPaint.stroke(1.0), true)
 
 
-func _draw_glyph(centre: Vector2, ink: Color, k: float) -> void:
-	for part in HudShapes.class_glyph(unit_class, OWN):
+## The glyph of a unit class around `centre`, also for the symbols of the staff map.
+static func draw_glyph(
+	item: CanvasItem, glyph: StringName, centre: Vector2, ink: Color, k: float
+) -> void:
+	for part in HudShapes.class_glyph(glyph, OWN):
 		var points := PackedVector2Array()
 		for point in part:
 			points.append(centre + (point - OWN * 0.5) * k)
-		draw_polyline(points, ink, HudPaint.stroke(1.3), true)
-	for dot in HudShapes.class_glyph_dots(unit_class, OWN):
-		draw_circle(centre + (dot - OWN * 0.5) * k, 1.8 * k, ink, true, -1.0, true)
+		item.draw_polyline(points, ink, HudPaint.stroke(1.3), true)
+	for dot in HudShapes.class_glyph_dots(glyph, OWN):
+		item.draw_circle(centre + (dot - OWN * 0.5) * k, 1.8 * k, ink, true, -1.0, true)

@@ -142,6 +142,19 @@ func hit_rect(index: int) -> Rect2:
 	return _hit_rect(index)
 
 
+## Screen rects of the plates and tags (no other text stands on them).
+func tag_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not visible:
+		return rects
+	for row in _rows:
+		if _is_main(row):
+			rects.append(_tag_rect(_tag_anchor(row), row["tag"]))
+		else:
+			rects.append(_plate_rect(_centre(row)))
+	return rects
+
+
 func _apply_visibility() -> void:
 	var was := visible
 	visible = _enabled or _forced

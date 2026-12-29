@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name StaffMapCounters
 extends Control
 ## The formation counters of the staff map (TASK-092b) in screen space: one StaffMapCounter per
@@ -5,6 +6,12 @@ extends Control
 ## relief. StaffMap calls layout() only when the camera moved, so idle frames cost nothing.
 ## Declutter (stacks with a count badge) follows StaffMapFormations.stack_leaders; picking is a
 ## 2D hit test (counter_at). Reads the OperationalState only.
+
+const SAME_PLACE := 0.06  # px², rounding noise of a panned camera
+
+## HUD v4: marks of other layers the symbols (`blocked`) and also the names (`tags`) keep clear of.
+var blocked: Array[Rect2] = []
+var tags: Array[Rect2] = []
 
 var _state: OperationalState
 var _palette: StaffMapPalette
@@ -16,6 +23,10 @@ var _shown: Array[StringName] = []  # visible counters, top last
 var _hovered: StringName = &""
 var _depth := 1.0
 var _selected: StringName = &""
+var _spread_points := PackedVector2Array()  # HUD v4: the points the spread was made for
+var _spread_factor := 1.0
+var _spread := PackedVector2Array()
+var _title_sides := PackedInt32Array()
 
 
 func _init() -> void:
@@ -49,7 +60,7 @@ func sync_new(origins: Dictionary) -> Array[StringName]:
 
 
 func _add(formation: Formation) -> StaffMapCounter:
-	var counter := StaffMapCounter.new()
+	var counter := StaffMapSymbol.new() if _palette.hud_v4 else StaffMapCounter.new()
 	counter.setup(formation, _viewer, _palette)
 	counter.depth = _depth
 	add_child(counter)
@@ -96,6 +107,16 @@ func refresh() -> void:
 		counter(formation.id).set_strength(formation.strength(), formation.max_strength())
 		counter(formation.id).has_order = formation.order != null
 		counter(formation.id).posture = formation.posture
+
+
+## HUD v4: the names beside the symbols in the current language; their sides are worked out again.
+func refresh_texts() -> void:
+	for formation in _state.formations:
+		var symbol := counter(formation.id) as StaffMapSymbol
+		if symbol != null:
+			symbol.refresh_title(formation)
+	_spread_points = PackedVector2Array()
+	_apply_layout()
 
 
 ## Shows or hides the posture badges of the own tiles (zoom level 1 and closer, TASK-158).
@@ -171,10 +192,23 @@ func shown_ids() -> Array[StringName]:
 	return _shown
 
 
+## HUD v4: only the frames with their dots, on the screen.
+func frame_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for id in _shown:
+		var symbol := counter(id) as StaffMapSymbol
+		var frame := symbol.frame_rect()
+		rects.append(Rect2(symbol.position + frame.position, frame.size))
+	return rects
+
+
 ## Screen rects of the counters drawn now (frame plus room for the designation text).
 func screen_rects() -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	for id in _shown:
+		if _palette.hud_v4:
+			rects.append_array((counter(id) as StaffMapSymbol).covered_rects())
+			continue
 		var c := counter(id)
 		var body := c.body_rect()
 		rects.append(Rect2(c.position + body.position, body.size).grow(18.0))
@@ -183,6 +217,9 @@ func screen_rects() -> Array[Rect2]:
 
 func _apply_layout() -> void:
 	if _points.is_empty():
+		return
+	if _palette.hud_v4:
+		_layout_symbols()
 		return
 	var points: Array[Vector2] = []
 	var owners: Array[int] = []
@@ -210,6 +247,53 @@ func _apply_layout() -> void:
 		c.stack_count = counts[leaders[i]]
 		_shown.append(_order[i])
 	_restack()
+
+
+## HUD v4: every formation keeps its own symbol; close ones are spread on longer stems, so each can
+## be clicked. The spread only depends on where the points lie to each other: panning reuses it.
+func _layout_symbols() -> void:
+	var points := PackedVector2Array()
+	for formation in _state.formations:
+		points.append(_points.get(formation.id, Vector2(-1e6, -1e6)))
+	if points.is_empty():
+		return
+	if not _spread_fits(points):
+		_spread_points = points
+		_spread_factor = HudSize.factor()
+		_spread = StaffMapSymbolSpread.heads(points, _spread_factor, blocked)
+		var widths := PackedFloat32Array()
+		for formation in _state.formations:
+			widths.append((counter(formation.id) as StaffMapSymbol).title_width())
+		var marks := blocked.duplicate()
+		marks.append_array(tags)
+		_title_sides = StaffMapSymbolSpread.title_sides(
+			points, _spread, widths, _spread_factor, marks
+		)
+	var view_rect := Rect2(-1e5, -1e5, 2e5, 2e5)  # no culling outside the tree (tests)
+	if is_inside_tree():
+		view_rect = get_viewport_rect().grow(HudSize.px(80.0))
+	_shown.clear()
+	for i in points.size():
+		var symbol := counter(_state.formations[i].id) as StaffMapSymbol
+		symbol.visible = view_rect.has_point(points[i])
+		if not symbol.visible:
+			continue
+		symbol.position = points[i].round()
+		symbol.head = _spread[i]
+		symbol.title_side = _title_sides[i]
+		_shown.append(symbol.formation_id)
+	_restack()
+
+
+## True when `points` are the last spread ones, only shifted together.
+func _spread_fits(points: PackedVector2Array) -> bool:
+	if points.size() != _spread_points.size() or _spread_factor != HudSize.factor():
+		return false
+	var shift := points[0] - _spread_points[0]
+	for i in points.size():
+		if not (points[i] - _spread_points[i] - shift).length_squared() < SAME_PLACE:
+			return false
+	return true
 
 
 ## Draw and pick order of the shown counters: enemy, own, then the hovered and the selected one

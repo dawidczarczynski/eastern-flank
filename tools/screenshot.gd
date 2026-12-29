@@ -42,6 +42,7 @@ const PLATOON_DUST_FRAMES := 90
 var _platoon_placed := false
 var _output := ""
 var _frames_left := 0
+var _staff_waits := 0  # frames before the staff map's state is set (window size)
 var _battle: Node
 var _catalog_spec := ""  # SCREENSHOT_CATALOG, applied once the scene is ready
 var _is_battle := true  # false for the menu, catalog and staff map scenes (SCREENSHOT_SCENE)
@@ -158,6 +159,8 @@ func _initialize() -> void:
 		_battle.set("debug", true)  # the devtools page exists only in a debug run
 	if OS.get_environment("SCREENSHOT_SAVES") != "" and &"save_dir" in _battle:
 		_battle.set(&"save_dir", OS.get_environment("SCREENSHOT_SAVES"))
+	if _is_staff_map and OS.get_environment("SCREENSHOT_STAFF_LOOK") != "":
+		_battle.set(&"hud_v4", OS.get_environment("SCREENSHOT_STAFF_LOOK") == "v4")
 	MenuIntro.played = true  # its moments are asked for with start:<seconds>
 	root.add_child(_battle)
 	var hud_size := OS.get_environment("SCREENSHOT_HUD_SIZE")
@@ -173,6 +176,22 @@ func _initialize() -> void:
 	_battle.process_mode = Node.PROCESS_MODE_DISABLED
 
 
+## The staff map's window, HUD size and language, and a few frames for its layout, before its state
+## is set (then its processing stops).
+func _staff_window_ready() -> bool:
+	if _staff_waits == 0:
+		if DisplayServer.screen_get_size() == _expected_size():
+			root.mode = Window.MODE_FULLSCREEN  # as below; the layout then needs its frames
+		if OS.get_environment("SCREENSHOT_HUD_SIZE") != "":
+			HudSize.choose(OS.get_environment("SCREENSHOT_HUD_SIZE").to_int())  # as the locale
+		var staff_locale := OS.get_environment("SCREENSHOT_LOCALE")
+		if staff_locale != "":
+			TranslationServer.set_locale(staff_locale)  # again: _ready applied the saved one
+			(_battle as StaffMap).refresh_texts()
+	_staff_waits += 1
+	return _staff_waits >= 4
+
+
 func _process(_delta: float) -> bool:
 	if _finished:
 		return false
@@ -181,10 +200,10 @@ func _process(_delta: float) -> bool:
 		return false  # these scenes show a loading screen for a frame before building
 	if _first_frame:
 		_built_ms = Time.get_ticks_msec()
-	if _first_frame and _is_staff_map:
+	if _first_frame and _is_staff_map and _staff_window_ready():
 		_first_frame = false
 		_apply_staff_map_state(OS.get_environment("SCREENSHOT_STAFF_MAP"))
-	if _first_frame and not _is_battle:
+	if _first_frame and not _is_battle and not _is_staff_map:
 		_first_frame = false
 		if DisplayServer.screen_get_size() == _expected_size():
 			root.mode = Window.MODE_FULLSCREEN  # a title bar would cut a window of the screen's size
@@ -346,6 +365,10 @@ func _measure_frame() -> void:
 ## SCREENSHOT_PAN=<yaw>;<distance> (with SCREENSHOT_MEASURE_FRAMES): the timed frames sweep the
 ## camera west to east across the map (BattleController.debug_pan), chunks streaming as in play.
 func _pan_step() -> void:
+	if _is_staff_map and OS.get_environment("SCREENSHOT_PAN") == "map":
+		var swept := float(_measure_total - _measure_left) / maxi(_measure_total, 1)
+		(_battle as StaffMap).debug_sweep(swept)
+		return
 	var spec := OS.get_environment("SCREENSHOT_PAN").split(";")
 	if spec.size() != 2 or not _is_battle:
 		return
@@ -395,6 +418,7 @@ func _capture() -> void:
 	# Gallery: one process, one PNG per state (<output without .png>_<state>.png). The states
 	# accumulate in the listed order, so put replacing ones (banner, targeting) last.
 	var base := _output.get_basename()
+	var staff_shots := 0
 	for shot in shots.split(","):
 		var parts := shot.strip_edges().split(":")
 		var state := parts[0]
@@ -412,6 +436,12 @@ func _capture() -> void:
 		elif state == "page":  # <menu page>[;<HUD size>], see SCREENSHOT_MENU_PAGE
 			await _show_menu_page(argument)
 			suffix = "%s_%s" % [state, argument.replace(";", "_")]
+		elif state == "staff":  # tokens of SCREENSHOT_STAFF_MAP joined by "+", on top of the state
+			staff_shots += 1
+			_apply_staff_map_state(shot.strip_edges().trim_prefix("staff:").replace("+", ","))
+			for _i in GALLERY_SETTLE_FRAMES:
+				await process_frame
+			suffix = "staff_%d" % staff_shots
 		elif state == "moment" or state == "start":
 			await _show_menu_moment(state, argument.to_float())
 			suffix = "%s_%s" % [state, argument]
@@ -1462,6 +1492,7 @@ func _apply_staff_map_state(spec: String) -> void:
 		map.debug_unit_strip(unit_strip_id)
 	if no_hud:  # the counters, front and map stay
 		(map.get("_hud") as CanvasLayer).visible = false
+	map.debug_sync()
 	map.process_mode = Node.PROCESS_MODE_DISABLED
 
 

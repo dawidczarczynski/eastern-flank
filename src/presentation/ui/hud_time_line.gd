@@ -24,6 +24,7 @@ var goals: Array[Goal] = []
 var war_level := 0
 var war_levels := 0  # 0: no scale
 var enemy_turn := false
+var ringed: Array[int] = []  # steps with a small ring over them (the day turns)
 
 
 func _init() -> void:
@@ -54,6 +55,8 @@ func _draw() -> void:
 		var is_now := step == current
 		var x := step_x(step)
 		_stroke(x, 21.0 if is_now else 26.0, x, LINE_Y, line, 2.0 if is_now else 1.0)
+		if step in ringed and not is_now:
+			HudPaint.ring(self, Vector2(x, 23.0) * HudSize.factor(), HudSize.px(2.0), line, 0.8)
 	_text(now, 16.0, title, 12, Color.WHITE, true, HudPaint.Align.CENTER)
 	for event in events:
 		var x := step_x(float(event["at"]))

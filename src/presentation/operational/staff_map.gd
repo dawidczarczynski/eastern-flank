@@ -28,6 +28,9 @@ extends Node3D
 ## (StaffMapBattleResult). Saving (TASK-094d): F5 or the Save button writes the campaign
 ## (Session.record -> CampaignSaver, `user://campaigns/<operation>.json`) with a "Saved" toast;
 ## Continue on the main menu hands a replayed operation over the same way as a battle return.
+## HUD v4 (TASK-346g): with `hud_v4` (developer switch GameSettings.load_hud_v4_map or `--hud-v4`)
+## StaffMapHudV4 stands in for the turn bar, the bottom bar and the panels, StaffMapSymbol for the
+## counters; the old parts stay built but hidden until TASK-346h removes them.
 ## Maths in StaffMapCameraMath, picking in StaffMapRelief.
 
 ## The windows that share the left edge of the screen: only one is open at a time, opening one
@@ -70,6 +73,8 @@ const DEFAULT_SEED := StaffMapDefaults.DEFAULT_SEED
 ## A left press released within this many pixels of travel is a click, not a drag.
 const CLICK_SLOP := 5.0
 const PANEL_MARGIN := Vector2(16, 16)
+const TOAST_GAP := 54.0  # toast top over the bottom bar
+const HUD_V4_ARG := "--hud-v4"
 const PANEL_FADE := 0.12  # s, the formation panel fading in on a new dock
 ## Viewport size assumed outside the scene tree (headless tests).
 const FALLBACK_VIEWPORT := Vector2(1280, 720)
@@ -97,6 +102,9 @@ var is_built := false
 var build_ms := 0
 ## Opens a scene by path (default: Session.change_scene); tests replace it.
 var open_scene: Callable
+## The HUD v4 look (TASK-346g), behind the developer switch "HUD v4 map" until TASK-346h. Set
+## before the node enters the tree; _ready reads the switch and `--hud-v4`.
+var hud_v4 := false
 ## Folder of the campaign saves (a test points it at a temp folder).
 var save_dir := CampaignSaver.DIR
 
@@ -193,11 +201,19 @@ var _pitch := StaffMapCameraMath.PITCH_DEFAULT
 var _pitch_target := StaffMapCameraMath.PITCH_DEFAULT
 var _tilt := StaffMapCameraMath.PITCH_DEFAULT  # the last tilt, for V
 var _last_mouse := Vector2(-1, -1)
+var _hud_v4: StaffMapHudV4  # null in the old look
+var _notes: StaffMapNotes
+var _threat_key := []  # what the likely attack was worked out for
+var _threat_enemy: StringName = &""
 
 
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
 	GameSettings.apply_saved()
+	if auto_build:
+		hud_v4 = (
+			hud_v4 or GameSettings.load_hud_v4_map() or OS.get_cmdline_user_args().has(HUD_V4_ARG)
+		)
 	_setup()
 	if not auto_build:
 		return
@@ -224,6 +240,7 @@ func _ready() -> void:
 ## viewport is then FALLBACK_VIEWPORT).
 func build_now() -> bool:
 	_setup()
+	StaffMapInsets.use(hud_v4)  # the HUD size may have changed since _ready
 	_take_session_operation()
 	var start := Time.get_ticks_msec()
 	var definition := OperationDefinition.find(operation_id)
@@ -241,6 +258,7 @@ func build_now() -> bool:
 	_view.build(_grid, _palette, imported.hex_spacing_m, imported)
 	_view.build_countries(imported)
 	_places = StaffMapPlaceLayer.new()  # first child of the counter layer: under everything
+	_places.hud_v4 = hud_v4
 	_counter_layer.add_child(_places)
 	_places.build(imported, _view.relief())
 	_bounds = _view.world_bounds()
@@ -286,6 +304,7 @@ func _process(delta: float) -> void:
 		_route.tick(Time.get_ticks_msec())
 	_tick_gesture(delta)
 	_sync_posture_switcher()
+	_sync_hud_v4(modal)
 
 
 ## Per frame: the journal is rebuilt once after new events while open; the ring follows the camera.
@@ -822,6 +841,176 @@ func _sync_action_bar() -> void:
 	_bar.set_enabled(ACTION_CANCEL, _selected_own() != null)
 
 
+## The HUD v4 set takes the place of the turn bar, the bottom bar and the menu button. They stay
+## built but hidden: the windows they open and their models are the same.
+func _build_hud_v4() -> void:
+	for old: Control in [_turn_bar, _bar, _menu_button]:
+		old.hide()
+	_hud_v4 = StaffMapHudV4.new()
+	_hud.add_child(_hud_v4)
+	_hud.move_child(_hud_v4, 0)  # the windows open over it
+	_hud_v4.menu_pressed.connect(toggle_menu)
+	_hud_v4.war_pressed.connect(toggle_ladder)
+	_hud_v4.end_turn_pressed.connect(end_turn)
+	_hud_v4.cancel_pressed.connect(cancel_order)
+	_hud_v4.posture_picked.connect(pick_posture_segment)
+	_hud_v4.formation_chosen.connect(_on_force_chosen)
+	_hud_v4.opened.connect(_on_hud_v4_opened)
+	_refresh_hud_v4()
+
+
+## The HUD v4 set; null in the old look.
+func hud() -> StaffMapHudV4:
+	return _hud_v4
+
+
+func notes() -> StaffMapNotes:
+	return _notes
+
+
+func _on_force_chosen(id: StringName) -> void:
+	select_formation(id)
+	_reveal(id)
+
+
+func _on_hud_v4_opened(what: StringName) -> void:
+	match what:
+		&"map":
+			toggle_options()
+		&"report":
+			toggle_report()
+		&"objectives":
+			toggle_objectives()
+		&"journal":
+			toggle_journal()
+		&"strikes":
+			toggle_strike_mode()
+		&"politics":
+			toggle_decisions()
+		&"forces":
+			close_dock()
+	_light_hud_v4()
+
+
+func _refresh_hud_v4() -> void:
+	if _hud_v4 == null or _simulation == null:
+		return
+	_hud_v4.show_state(
+		_simulation.state,
+		viewer_player,
+		_turn_bar.end_turn_blocker(_simulation.state),
+		is_sliding()
+	)
+	if _hud_v4.info_id() != &"":
+		var id := _hud_v4.info_id()
+		if not open_info(id):
+			close_info()
+
+
+## The tab and the buttons follow what is open, whoever opened it.
+func _light_hud_v4() -> void:
+	var tab := &"forces"
+	if _dock.is_tab_open(StaffMapRightDock.Tab.STRIKE):
+		tab = &"strikes"
+	elif _dock.is_tab_open(StaffMapRightDock.Tab.POLITICS):
+		tab = &"politics"
+	var open: Array[StringName] = []
+	if _options.is_open():
+		open.append(&"map")
+	if _report.visible:
+		open.append(&"report")
+	if _objectives.is_open():
+		open.append(&"objectives")
+	if _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL):
+		open.append(&"journal")
+	_hud_v4.set_open(tab, open)
+
+
+## Per frame, cheap: the chosen slot, the lit tab, the line about the hovered hex, the notes.
+func _sync_hud_v4(modal: bool) -> void:
+	if _hud_v4 == null:
+		return
+	_light_hud_v4()
+	var words := ""
+	var hex := _view.hovered()
+	if not modal and hex != StaffMapView.NO_HEX and _view.has_tile(hex):
+		words = StaffMapHexText.line(_card_info(hex), _place_name(hex))
+	_hud_v4.set_hex_text(words)
+	_sync_notes()
+
+
+func _sync_posture_buttons(formation: Formation) -> void:
+	_posture_switcher.clear()
+	_hud_v4.choose(formation.id if formation != null else &"")
+	if formation == null:
+		return
+	var armed := _gesture.posture() if formation.order == null else &""
+	var enabled := StaffMapPostureSwitcherModel.enabled(
+		true,
+		_simulation.state.current_player == viewer_player,
+		_modal_open(),
+		is_sliding(),
+		_strike_mode_open()
+	)
+	_hud_v4.set_posture(
+		StaffMapPostureSwitcherModel.active_posture(formation.posture, armed), enabled
+	)
+
+
+## The reach caption and the likely attack on the selected own formation: worked out again only when
+## the formations, the order or the selection changed.
+func _sync_notes() -> void:
+	var changed := _notes.set_reach(_reach.top_point() if _reach.visible else Vector3.INF)
+	var formation := _selected_own()
+	var key := []
+	if formation != null and not is_sliding():
+		key = StaffMapThreatModel.key(_simulation.state, formation)
+	if key != _threat_key:
+		_threat_key = key
+		changed = true
+		var threat := (
+			StaffMapThreatModel.build(_simulation.state, formation) if not key.is_empty() else {}
+		)
+		_threat_enemy = threat.get("enemy", &"")
+		if not threat.is_empty():
+			var at := StaffMapRoute.centre(threat["at"])
+			threat["at"] = _view.relief().surface_point(at)
+		_notes.set_threat(threat)
+	if changed:
+		_layout_notes()
+		_layout_places()
+
+
+func _layout_notes() -> void:
+	if _hud_v4 == null or _notes == null:
+		return
+	var from := Vector2.INF
+	if _anchors.has(_threat_enemy):
+		from = _project(_anchors[_threat_enemy])
+	var frames := _counters.frame_rects()
+	_route_marks.avoid = frames
+	_orders.keep_clear(frames)
+	var taken := _counters.screen_rects()
+	taken.append_array(_route_marks.time_rects())
+	taken.append_array(_orders.time_rects())
+	_notes.layout(_project, from, _clear_rect(), taken)
+
+
+## What the place names keep free: the symbols, and in the HUD v4 look also times and notes.
+func _place_obstacles() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if _counters == null:
+		return rects
+	rects = _counters.screen_rects()
+	if _hud_v4 != null:
+		rects.append_array(_orders.time_rects())
+		rects.append_array(_notes.covered_rects())
+		rects.append_array(_installations.screen_rects())
+		rects.append_array(_objective_layer.tag_rects())
+		rects.append_array(_hud_v4.covered_rects())
+	return rects
+
+
 func toggle_grid() -> void:
 	_view.set_grid_visible(not _view.grid_visible())
 	_apply_front_view()
@@ -919,7 +1108,8 @@ func _cancel_order_mode_on_hud_click(mouse: Vector2, over_hud: bool) -> void:
 		return
 	if not over_hud:
 		return
-	for control: Control in [_panel, _posture_switcher]:
+	var ribbon: Control = _hud_v4.ribbon if _hud_v4 != null else null
+	for control: Control in [_panel, _posture_switcher, ribbon]:
 		if control != null and control.visible and control.get_global_rect().has_point(mouse):
 			return
 	_cancel_gesture()
@@ -932,6 +1122,10 @@ func refresh_texts() -> void:
 	_menu_button.tooltip_text = tr("MENU")
 	if _bar != null:
 		_bar.refresh_texts()
+	if _hud_v4 != null:
+		_hud_v4.refresh_texts()
+		_counters.refresh_texts()
+		_threat_key = []
 	_view.countries().refresh_names()
 	_refresh_turn_bar()
 	_refresh_selection_ui()
@@ -1112,7 +1306,8 @@ func _toast_message(message: String, colour: Color) -> void:
 func _center_toast() -> void:
 	_toast.reset_size()
 	_toast.position = Vector2(
-		(_viewport_size().x - _toast.size.x) / 2.0, _viewport_size().y - 130.0
+		(_viewport_size().x - _toast.size.x) / 2.0,
+		_viewport_size().y - StaffMapInsets.bottom - TOAST_GAP
 	)
 
 
@@ -1191,6 +1386,15 @@ func open_info(formation_id: StringName) -> bool:
 		return false
 	var appears := not _panel.visible
 	_close_dock_on_selection()
+	if _hud_v4 != null:
+		var origin := CountryDefinition.find(origin_country(formation_id))
+		_hud_v4.show_info(
+			formation,
+			viewer_player,
+			_place_name(formation.coord),
+			origin.display_name if origin != null else ""
+		)
+		return true
 	_fill_panel(formation)
 	_panel.show()
 	_dock_panel_for(formation_id, appears, true)
@@ -1199,6 +1403,8 @@ func open_info(formation_id: StringName) -> bool:
 
 ## Closes the full panel; true when it was open.
 func close_info() -> bool:
+	if _hud_v4 != null:
+		return _hud_v4.hide_info()
 	if _panel == null or not _panel.visible:
 		return false
 	if _panel_fade != null:
@@ -1265,6 +1471,9 @@ func _sync_posture_switcher() -> void:
 	var zoomed := _view.zoom_level() >= 1
 	_counters.set_posture_badges(zoomed)
 	var formation := _selected_own()
+	if _hud_v4 != null:
+		_sync_posture_buttons(formation)
+		return
 	var counter := _counters.counter(formation.id) if formation != null else null
 	if not zoomed or counter == null or not counter.visible:
 		_posture_key = []
@@ -1363,7 +1572,8 @@ func _tick_gesture(delta: float) -> void:
 	if _route != null:
 		_route.set_flowing(_gesture.is_aiming())
 		_route.set_editing(_gesture.edited_from() != &"")
-	if _orders.set_ghost(_gesture.edited_from()):
+	var redraw := _orders.set_ghost(_gesture.edited_from())
+	if _orders.set_selected(selected_formation()) or redraw:
 		_refresh_orders()
 	if _gesture.state() == StaffMapOrderGesture.State.COMMITTED:
 		_orders.settle(_gesture.settle())
@@ -1634,7 +1844,8 @@ func _ground_viewport() -> Vector2:
 func _setup() -> void:
 	if _hud != null:
 		return
-	_palette = load(StaffMapPalette.PATH) as StaffMapPalette
+	StaffMapInsets.use(hud_v4)
+	_palette = load(StaffMapPalette.PATH_V4 if hud_v4 else StaffMapPalette.PATH) as StaffMapPalette
 	_build_environment()
 	_counter_layer = CanvasLayer.new()
 	_counter_layer.name = "CounterLayer"
@@ -1748,6 +1959,8 @@ func _build_operation(definition: OperationDefinition) -> void:
 	_counter_layer.add_child(_installations)
 	_installations.build(state, _palette)
 	_support_ghosts = StaffMapSupportGhosts.new()  # under the counters
+	_notes = StaffMapNotes.new()  # HUD v4 only, empty in the old look
+	_counter_layer.add_child(_notes)
 	_support_ghosts.set_colour(StaffMapFormations.side_colour(_palette, viewer_player))
 	_counter_layer.add_child(_support_ghosts)
 	_counters = StaffMapCounters.new()
@@ -1814,6 +2027,7 @@ func _update_line_scale() -> void:
 	var px := _project(centre).distance_to(_project(centre + Vector3.RIGHT))
 	_route.set_line_scale(px)
 	_orders.set_line_scale(px)
+	_view.countries().set_line_scale(px)
 
 
 func _orders_glow() -> float:
@@ -1844,7 +2058,8 @@ func _layout_counters() -> void:
 		_contacts.layout()
 		_place_queue()
 	if _strike != null:
-		_strike.layout(_viewport_size(), _turn_bar.size.y + PANEL_MARGIN.y / 2.0)
+		var bar := StaffMapInsets.top if _hud_v4 != null else _turn_bar.size.y
+		_strike.layout(_viewport_size(), bar + PANEL_MARGIN.y / 2.0)
 	if _cover != null:
 		_cover.layout()
 	if _objective_layer != null:
@@ -1861,7 +2076,11 @@ func _layout_counters() -> void:
 	var points := {}
 	for id: StringName in _anchors:
 		points[id] = _project(_anchors[id])
+	if _hud_v4 != null:
+		_counters.blocked = _installations.screen_rects()
+		_counters.tags = _objective_layer.tag_rects()
 	_counters.layout(points)
+	_layout_notes()
 	_layout_places()
 	_sync_posture_switcher()
 
@@ -2327,7 +2546,7 @@ func _show_report() -> void:
 func _place_report() -> void:
 	_report.reset_size()
 	var top := _left_column_top()
-	var report_floor := _viewport_size().y - float(ActionBar.HEIGHT) - PANEL_MARGIN.y
+	var report_floor := _viewport_size().y - StaffMapInsets.bottom - PANEL_MARGIN.y
 	_report.position = Vector2(
 		PANEL_MARGIN.x, clampf(top, 8.0, maxf(report_floor - _report.size.y, 8.0))
 	)
@@ -2371,6 +2590,7 @@ func _refresh_turn_bar() -> void:
 	if _turn_bar != null and _simulation != null:
 		_turn_bar.set_busy(is_sliding())
 		_turn_bar.show_state(_simulation.state, _palette, viewer_player)
+		_refresh_hud_v4()
 		_place_turn_bar()
 		_place_panel()
 
@@ -2558,7 +2778,7 @@ func _clear_insets() -> Vector4:
 		else:
 			right = maxf(right, size.x - rect.position.x)
 	right = maxf(right, _dock_inset)  # the tabbed dock: its animated width, not its panels' rects
-	return Vector4(StaffMapCameraMath.TOP_INSET, float(ActionBar.HEIGHT), left, right)
+	return Vector4(StaffMapInsets.top, StaffMapInsets.bottom, left, right)
 
 
 ## Screen rect no bar or window covers.
@@ -2700,9 +2920,7 @@ func _build_hud() -> void:
 	_toast = Toast.new()
 	_toast.shown.connect(_center_toast)
 	_hud.add_child(_toast)
-	_border_prompt = StaffMapBorderPrompt.new(
-		_palette, float(ActionBar.HEIGHT + ActionBar.NOTICE_GAP)
-	)
+	_border_prompt = StaffMapBorderPrompt.new(_palette, StaffMapInsets.notice())
 	_hud.add_child(_border_prompt)
 	_join_notice = StaffMapJoinNotice.new()
 	_join_notice.show_pressed.connect(_on_join_show)
@@ -2759,6 +2977,8 @@ func _build_hud() -> void:
 	_strike.reports().shown.connect(func() -> void: _claim_left_dock(LeftWindow.REPORT))
 	_strike.reports().log_requested.connect(_on_strike_log_requested)
 	_build_right_dock()
+	if hud_v4:
+		_build_hud_v4()
 	if OS.get_cmdline_user_args().has("--debug"):
 		contact_debug()
 
@@ -2830,7 +3050,7 @@ func _build_right_dock() -> void:
 	_dock_view.add_section(StaffMapRightDock.Tab.POLITICS, tr("POLITICS"), _decisions.panel())
 	_dock_view.add_section(StaffMapRightDock.Tab.JOURNAL, tr("JOURNAL"), _journal)
 	_journal.max_list_height = maxf(
-		_viewport_size().y - 92.0 - float(ActionBar.HEIGHT) - 130.0, 200.0
+		_viewport_size().y - StaffMapInsets.top - StaffMapInsets.bottom - 130.0, 200.0
 	)
 	_dock_view.tab_pressed.connect(_on_dock_tab_pressed)
 	_dock_view.layout(_viewport_size())
@@ -2895,6 +3115,7 @@ func _on_viewport_resized() -> void:
 	_update_limits()
 	_set_zoom(_zoom)
 	_place_panel()
+	StaffMapInsets.use(hud_v4)
 	if _dock_view != null:
 		_dock_view.layout(_viewport_size())
 	if _turn_bar != null:
@@ -2950,7 +3171,7 @@ func _layout_places() -> void:
 			_viewport_size(),
 			_places_level(),
 			[_target(), _scale(), _pitch],
-			_counters.screen_rects() if _counters != null else ([] as Array[Rect2])
+			_place_obstacles()
 		)
 
 
@@ -3500,7 +3721,7 @@ func _place_card(screen: Vector2, card: Control = null) -> void:
 	if card == null:
 		card = _card
 	var size := _viewport_size()
-	var floor_y := size.y - float(ActionBar.HEIGHT)  # the bottom bar is a margin of the screen
+	var floor_y := size.y - StaffMapInsets.bottom  # the bottom bar is a margin of the screen
 	var at := screen + CARD_OFFSET
 	if at.x + card.size.x > size.x:
 		at.x = screen.x - CARD_OFFSET.x - card.size.x
@@ -3642,6 +3863,24 @@ func debug_unit_strip(id: StringName = &"") -> void:
 	_unit_strip.show_unit(
 		StaffMapUnitCardModel.build(formation, viewer_player, _place_name), _palette
 	)
+
+
+## Screenshot / test hook: what _process brings up to date, without the mouse or the clock.
+func debug_sync() -> void:
+	_tick_gesture(0.0)
+	_sync_posture_switcher()
+	_sync_insets()
+	_sync_hud_v4(_modal_open())
+
+
+## Measuring hook: `t` 0 … 1 leads the camera over the theatre and through the zoom range, as a
+## player drags and turns the wheel (tools/screenshot.sh, SCREENSHOT_PAN=map).
+func debug_sweep(t: float) -> void:
+	var middle := _bounds.get_center()
+	var reach := _bounds.size * 0.3
+	_zoom = lerpf(_min_zoom, _max_zoom, 0.5 - 0.5 * cos(TAU * t * 2.0))
+	_move_camera(middle + Vector2(sin(TAU * t) * reach.x, cos(TAU * t * 3.0) * reach.y))
+	debug_sync()
 
 
 ## Screenshot / test hook: key 1-3 pick-a-target mode of the selected own formation.

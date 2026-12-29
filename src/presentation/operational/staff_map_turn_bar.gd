@@ -126,7 +126,7 @@ func show_state(state: OperationalState, palette: StaffMapPalette, viewer: int) 
 		(tr("ORDERS %d / %d") % [StaffMapOrders.ordered_count(state, mover), _count(state, mover)])
 		. to_upper()
 	)
-	var blocker := _end_turn_blocker(state)
+	var blocker := end_turn_blocker(state)
 	_end_button.disabled = blocker != "" or _busy
 	_end_button.modulate.a = 0.45 if _end_button.disabled else 1.0
 	_end_button.tooltip_text = tr("END_TURN_BLOCKED_" + blocker.to_upper()) if blocker != "" else ""
@@ -203,7 +203,7 @@ static func _date_text(iso: String) -> String:
 	return "%d %s %s" % [int(parts[2]), MONTHS[clampi(int(parts[1]) - 1, 0, 11)], parts[0]]
 
 
-static func _end_turn_blocker(state: OperationalState) -> String:
+static func end_turn_blocker(state: OperationalState) -> String:
 	if not state.result.is_empty():
 		return "operation_over"
 	return EndOperationalTurnCommand.new().validate(state)

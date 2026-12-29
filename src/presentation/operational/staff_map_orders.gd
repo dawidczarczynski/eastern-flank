@@ -17,6 +17,7 @@ var _shown: Array[StringName] = []  # formation ids with a drawn route, in draw 
 var _fresh_ribbon: StaffMapRouteRibbon  # the order just issued settles here (TASK-153)
 var _fresh_id: StringName = &""
 var _ghost_id: StringName = &""  # the order being re-aimed: a dim line without marks (TASK-157)
+var _selected_id: StringName = &""  # HUD v4: its route shows every time
 var _heads: Dictionary = {}  # formation id -> the 3D point of its order's head
 
 
@@ -35,6 +36,9 @@ func _init(
 	marks.alert = palette.ui_alert
 	marks.text_colour = palette.ui_text
 	marks.ink = Color(0.05, 0.06, 0.05)
+	if palette.hud_v4:
+		ribbon.use_look_v4()
+		marks.use_look_v4()
 
 
 ## "ORDERS LEFT 3 / 4": the orders `player` may still issue this turn of the C2 limit (the whole
@@ -57,6 +61,8 @@ static func ordered_count(state: OperationalState, player: int) -> int:
 ## The ribbon of the order issued last: it is drawn at full opacity and settles to the issued one.
 func set_fresh_ribbon(ribbon: StaffMapRouteRibbon) -> void:
 	_fresh_ribbon = ribbon
+	if _palette.hud_v4:
+		ribbon.use_look_v4()
 
 
 ## The next `refresh` draws the order of `formation_id` on the fresh ribbon (&"" = none).
@@ -82,6 +88,14 @@ func set_ghost(formation_id: StringName) -> bool:
 	if formation_id == _ghost_id:
 		return false
 	_ghost_id = formation_id
+	return true
+
+
+## HUD v4: the formation whose route shows every time mark. True when that changed.
+func set_selected(formation_id: StringName) -> bool:
+	if not _palette.hud_v4 or formation_id == _selected_id:
+		return false
+	_selected_id = formation_id
 	return true
 
 
@@ -140,6 +154,15 @@ func refresh(state: OperationalState, viewer: int) -> void:
 		var is_fresh := (formation.id == _fresh_id or is_ghost) and _fresh_ribbon != null
 		var target_groups := fresh_groups if is_fresh else groups
 		var kind := StaffMapRouteRibbon.kind_of(style)
+		var times: Array[Dictionary] = []
+		if _palette.hud_v4:
+			kind = StaffMapRouteRibbon.kind_v4(formation.posture)
+			style["posture"] = formation.posture
+			times = StaffMapRoutePreview.times_of(
+				state, _relief, formation, preview, formation.posture
+			)
+			if formation.id != _selected_id:  # the others only say when they arrive
+				times = times.slice(times.size() - 1)
 		if not target_groups.has(kind):
 			target_groups[kind] = []
 		target_groups[kind].append_array(geometry["lines"])
@@ -163,6 +186,7 @@ func refresh(state: OperationalState, viewer: int) -> void:
 					"label": "",
 					"colour": colour,
 					"style": style,
+					"extras": {"times": times},
 				}
 			)
 		)
@@ -197,6 +221,16 @@ func shown_ids() -> Array[StringName]:
 ## The camera moved: the screen-space marks project again.
 func refresh_projection() -> void:
 	_marks.refresh()
+
+
+## HUD v4: the symbols' screen rects, no clock time is written over them.
+func keep_clear(rects: Array[Rect2]) -> void:
+	_marks.avoid = rects
+
+
+## Screen rects of the drawn clock times (HUD v4).
+func time_rects() -> Array[Rect2]:
+	return _marks.time_rects()
 
 
 ## Style flags of the route drawn for `formation_id` ({} when none is drawn).

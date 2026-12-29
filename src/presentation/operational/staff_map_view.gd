@@ -135,7 +135,7 @@ static func linear_alpha(colour: Color, alpha: float, ground: Color) -> float:
 ## Country borders and names (TASK-113), baked once like the other layers. No-op for a map
 ## without countries.
 func build_countries(map: ImportedMap) -> void:
-	_countries.build(self, map, _edge_rect, _relief)
+	_countries.build(self, map, _edge_rect, _relief, _palette)
 
 
 ## The country layer: visibility toggle and name refresh.

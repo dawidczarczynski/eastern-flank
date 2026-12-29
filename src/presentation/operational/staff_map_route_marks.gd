@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name StaffMapRouteMarks
 extends Control
 ## Screen-space markers of the route preview (TASK-092c, look: docs/design/operational_map
@@ -37,12 +38,19 @@ const CLOSED_CROSS := 22.0
 const CLOSED_STROKE := 3.0
 const CLOSED_FLIP := 160.0
 
+## HUD v4: rings and clock times instead of bars, dots and the label box.
+const TIME_SIZE := 11
+const TIME_RING := 4.0
+const TIME_FILL := Color("#0a2a4a")
+
 var colour := Color.WHITE
 var ink := Color.BLACK
 var amber := Color.ORANGE
 var alert := Color.RED
 var panel := Color(0.07, 0.08, 0.07, 0.92)
 var text_colour := Color.WHITE
+## HUD v4: screen rects (the symbols) no clock time is written over.
+var avoid: Array[Rect2] = []
 var muted := Color.GRAY
 
 var _project := Callable()
@@ -58,6 +66,7 @@ var _alpha := 1.0  # the opacity of the entry being drawn
 var _font: Font
 var _bar_font: Font
 var _plate_font: Font
+var _v4 := false
 var _closed := {}  # {at, corners, title, reason} of the kind-3 closed-country mark
 
 
@@ -69,6 +78,15 @@ func _init() -> void:
 	_bar_font = HudTheme.mono(700)
 	_plate_font = HudTheme.display(700)
 	hide()
+
+
+func use_look_v4() -> void:
+	_v4 = true
+	_font = HudFonts.regular()
+	_bar_font = HudFonts.bold()
+	_plate_font = HudFonts.bold()
+	ink = HudColors.INK
+	panel = HudColors.BACKGROUND
 
 
 func set_projector(project: Callable) -> void:
@@ -237,6 +255,9 @@ func _draw() -> void:
 func _draw_route(route: Dictionary) -> void:
 	var style: Dictionary = route["style"]
 	_alpha = style["alpha"]
+	if _v4:
+		_draw_route_v4(route)
+		return
 	var line_colour: Color = route["colour"]
 	var extras: Dictionary = route.get("extras", {})
 	if extras.has("ghost"):
@@ -276,6 +297,83 @@ func _draw_route(route: Dictionary) -> void:
 			_bar_font,
 			get_viewport_rect().size if is_inside_tree() else size_fallback()
 		)
+
+
+func _draw_route_v4(route: Dictionary) -> void:
+	_alpha = 1.0
+	var style: Dictionary = route["style"]
+	var extras: Dictionary = route.get("extras", {})
+	var line: Color = route["colour"]
+	_draw_stub(route, style, line)
+	var target: Vector2 = _project.call(route["target"])
+	var before: Vector2 = _project.call(route["before"])
+	var written := _written_times(extras.get("times", []))
+	for time: Dictionary in extras.get("times", []):
+		var at: Vector2 = _project.call(time["at"])
+		if time["kind"] != &"end" or at.distance_to(target) > 1.0:
+			draw_circle(at, HudSize.px(TIME_RING), TIME_FILL, true, -1.0, true)
+			HudPaint.ring(self, at, HudSize.px(TIME_RING), line, 1.6)
+		if not written.has(time):
+			continue
+		var corner := at + Vector2(-10.0, 16.0) * HudSize.factor()
+		HudPaint.text(
+			self, corner, time["text"], TIME_SIZE, Color.WHITE, true, HudPaint.Align.RIGHT
+		)
+	if style.get("rail", false):
+		_draw_spear_and_brackets(target, before, line)
+	elif style["defend_arc"]:
+		_draw_defence_arc(target, before, line)
+	else:
+		HudPaint.ring(self, target, HudSize.px(TARGET_RADIUS), line, 2.0)
+	if route["label"] != "":
+		_label = route["label"]
+		_draw_label(target, line)
+	_draw_warnings(route.get("warnings", []), style["amber_target"])
+	if extras.has("conflict"):
+		StaffMapOrderExtrasPaint.conflict(
+			self,
+			_project.call(extras["conflict"]["at"]),
+			extras["conflict"]["text"],
+			amber,
+			ink,
+			panel,
+			text_colour,
+			_bar_font,
+			_viewport()
+		)
+
+
+## The times whose words have room: the later one on the route wins (the arrival is always there).
+func _written_times(times: Array) -> Dictionary:
+	var out := {}  # time -> Rect2
+	for i in range(times.size() - 1, -1, -1):
+		var rect := _time_rect(times[i])
+		var is_free := true
+		for symbol in avoid:
+			is_free = is_free and not symbol.intersects(rect)
+		for other: Rect2 in out.values():
+			is_free = is_free and not other.intersects(rect)
+		if is_free:
+			out[times[i]] = rect
+	return out
+
+
+func _time_rect(time: Dictionary) -> Rect2:
+	var k := HudSize.factor()
+	var width := HudPaint.text_width(time["text"], TIME_SIZE, true)
+	var at: Vector2 = _project.call(time["at"])
+	return Rect2(at + Vector2(-12.0 * k - width, 4.0 * k), Vector2(width + 2.0 * k, 15.0 * k))
+
+
+## Screen rects of the clock times (HUD v4): no place name stands on them.
+func time_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not _v4 or _kind != 1:
+		return rects
+	for route in _routes:
+		var extras: Dictionary = route.get("extras", {})
+		rects.append_array(_written_times(extras.get("times", [])).values())
+	return rects
 
 
 ## Far zoom: an order shorter than its counter on screen still shows as a stub with a head.
@@ -613,6 +711,11 @@ func _draw_closed() -> void:
 
 func _draw_label(at: Vector2, accent: Color) -> void:
 	if _label == "":
+		return
+	if _v4:
+		var ink_v4 := HudColors.RUSSIA_TEXT if accent == alert else HudColors.WARN_TEXT
+		var below := at + Vector2(0.0, HudSize.px(34.0))
+		HudPaint.text(self, below, _label, 12, ink_v4, true, HudPaint.Align.CENTER)
 		return
 	var size := _font.get_string_size(_label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE)
 	var box := Vector2(size.x, size.y) + LABEL_PAD * 2.0

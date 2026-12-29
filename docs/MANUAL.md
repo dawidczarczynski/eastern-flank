@@ -464,6 +464,18 @@ The terrain is drawn from real geography, not from the hexes: the coastline, the
 | Deselect | Esc, or a click on empty map |
 | Exit the operation | Esc (nothing selected) or the hamburger opens the menu: **Save** (F5) and **Exit operation** (asks first; offers to save when the progress is not saved) | |
 
+### The new look (being built)
+
+The operational map is getting the same blue look as the battle and the main menu. It is off until all its windows are ready: switch **HUD v4 map** on in the developer tools of the main menu, or start the game with `--hud-v4`. The rules and the keys stay the same; the rest of this chapter describes the old look. What stands where in the new one:
+
+- **Time line** (top centre): the date and hours of this turn, the coming turns with a small ring over each day turn, reinforcements on their way and the last turn, the weather that battles start in, and the **level of the war** at its right end (click it for all levels).
+- **Buttons** (top left): **Menu** (save, exit), **Map** (what the map shows), **Report**, **Goals** and **Journal**.
+- **Ribbon** (bottom): the tabs **Forces**, **Strikes** and **Politics**. Forces shows each of your formations with its drawing, short name and five strength dots; the arrows ‹ › appear when they do not all fit. The chosen one shows its companies, **March**, **Attack** and **Defend**, **Cancel order** when it has an order, how many units are left and when it arrives. At the right end: how many formations can still act, and **End turn**.
+- **Symbols on the map**: your formations are rectangles, the enemy's diamonds, on a stem that stands on their place; NATO is always blue and Russia always red. When formations stand close together their stems lean aside, so each one can be clicked. Dots are strength; the short name stands beside the symbol where there is room (point at it to see it otherwise).
+- **Reach and route**: the light area is where the chosen formation can march this turn. An order is a dashed line with the clock times it passes the middle and the end of the turn and when it arrives; a time that would cover a symbol is left out.
+- **Attack likely here**: a red dashed line shows which enemy can attack the place where your chosen formation ends this turn, when, and **your odds** (Good, Even or Poor, for example 3 to 2). The odds are an estimate from quick trial battles with what is known now, not a promise.
+- **Facts**: press **I**, or right-click an enemy formation, for the full facts of a formation at the top left; the enemy's numbers are not shown. The hex under the cursor is described in one line above the ribbon.
+
 ### Countries
 
 Every land hex belongs to one of four countries: Poland, Lithuania, Belarus or Russia (the Kaliningrad oblast). A warm dash-dot line follows the real state border – along the south edge of the oblast, along the Neman, across the Suwałki Gap and along the Belarusian border – and a very faint, large name (POLSKA / LITWA / BIAŁORUŚ / ROSJA, or the English names) lies over each country. Hexes in the sea or in a large lake belong to none. Pointing at a hex adds a **Country** line to the hex card (a dash for a hex without a country). The line is drawn from the real border (OpenStreetMap), not along the hexes; the hexes only decide which country a hex counts as for the rules. Press **B** to hide or show the borders and the names (on at the start).

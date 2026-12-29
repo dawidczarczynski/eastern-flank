@@ -18,6 +18,10 @@ const DASH_ON_PX := 10.0
 const DASH_OFF_PX := 7.0
 const FLOW_PX_PER_SEC := 19.0  # 17 px per 0.9 s as in the mockup
 const PRIORITY := 15
+## HUD v4: every order is a dashed line in its side's colour; the mark at its end says the posture.
+const V4_LINE_PX := 2.5
+const V4_CASING_PX := 6.0
+const V4_CASING := Color(4 / 255.0, 24 / 255.0, 44 / 255.0, 0.6)
 
 var _layers := {}  # Kind -> {casing: MeshInstance3D, line: MeshInstance3D}
 var _vertex_count := 0
@@ -45,6 +49,29 @@ func _init(p_name := "RouteRibbon") -> void:
 func _process(delta: float) -> void:
 	_flow = fmod(_flow + FLOW_PX_PER_SEC * delta, DASH_ON_PX + DASH_OFF_PX)
 	_each_material(func(m: ShaderMaterial) -> void: m.set_shader_parameter(&"flow_px", _flow))
+
+
+## HUD v4: SOLID holds the defend orders, DASHED the marches, RAIL the attacks.
+static func kind_v4(posture: StringName) -> Kind:
+	match posture:
+		&"march":
+			return Kind.DASHED
+		&"defend":
+			return Kind.SOLID
+	return Kind.RAIL
+
+
+func use_look_v4() -> void:
+	for layer: Dictionary in _layers.values():
+		var line := (layer["line"] as MeshInstance3D).material_override as ShaderMaterial
+		var casing := (layer["casing"] as MeshInstance3D).material_override as ShaderMaterial
+		line.set_shader_parameter(&"width_px", HudSize.px(V4_LINE_PX))
+		line.set_shader_parameter(&"hollow_px", 0.0)
+		line.set_shader_parameter(&"dash_on_px", HudSize.px(9.0))
+		line.set_shader_parameter(&"dash_off_px", HudSize.px(5.0))
+		casing.set_shader_parameter(&"width_px", HudSize.px(V4_CASING_PX))
+		casing.set_shader_parameter(&"dash_on_px", 0.0)
+		casing.set_shader_parameter(&"line_color", V4_CASING)
 
 
 ## HDR gain of the line colour (the casing stays dark): above 1.0 the bloom makes it glow.
@@ -115,9 +142,9 @@ func show_groups(groups: Dictionary, colour: Color, opacity := 1.0) -> void:
 		for line: PackedVector3Array in lines:
 			_vertex_count += line.size()
 	set_opacity(opacity)
-	for layer: Dictionary in _layers.values():
-		var material := (layer["line"] as MeshInstance3D).material_override as ShaderMaterial
-		material.set_shader_parameter(&"line_color", colour)
+	for kind: int in _layers:
+		var node := _layers[kind]["line"] as MeshInstance3D
+		(node.material_override as ShaderMaterial).set_shader_parameter(&"line_color", colour)
 	show()
 
 

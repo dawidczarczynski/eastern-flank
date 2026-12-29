@@ -8,8 +8,14 @@ extends Resource
 ## screen pixels per zoom level [Z0, Z1, Z2]; 0 = not drawn at that level.
 
 const PATH := "res://data/operational/staff_map_palette.tres"
+## The HUD v4 look (TASK-346g).
+const PATH_V4 := "res://data/operational/staff_map_palette_v4.tres"
 ## Fill class of sea water (lakes keep Terrain.Type.WATER), see StaffMapLayers.sea_tiles.
 const SEA := 100
+
+## The map's layers draw in the HUD v4 look: symbols on stems, B612, times on the routes, countries
+## coloured by side.
+@export var hud_v4 := false
 
 @export_group("Map")
 @export var map_void := Color("#06090c")

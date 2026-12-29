@@ -24,6 +24,7 @@ var _fps_row: StaffMapWindow.ToggleRow
 var _water_row: StaffMapWindow.ToggleRow
 ## Vehicle-level battles (TASK-281): companies expand into vehicles / squads in battles built later.
 var _vehicle_row: StaffMapWindow.ToggleRow
+var _map_row: StaffMapWindow.ToggleRow
 
 
 func _init() -> void:
@@ -42,6 +43,7 @@ func _init() -> void:
 	_fps_row = _add_switch("FPS overlay", _on_fps)
 	_water_row = _add_switch("Water errors", _on_water)
 	_vehicle_row = _add_switch("Vehicle-level units", switch_vehicle_units)
+	_map_row = _add_switch("HUD v4 map", _on_hud_v4_map)
 	add_child((load(FPS_OVERLAY_SCRIPT) as GDScript).new() as Label)
 
 
@@ -59,6 +61,7 @@ func refresh_texts() -> void:
 	_fps_row.set_on(dev.fps_overlay)
 	_water_row.set_on(dev.water_errors)
 	_vehicle_row.set_on(dev.call("vehicle_units"))
+	_map_row.set_on(GameSettings.load_hud_v4_map())
 
 
 func switch_vehicle_units() -> void:
@@ -100,6 +103,11 @@ func _on_look() -> void:
 func _on_fps() -> void:
 	var dev := _dev_tunables()
 	dev.fps_overlay = not dev.fps_overlay
+	refresh_texts()
+
+
+func _on_hud_v4_map() -> void:
+	GameSettings.save_hud_v4_map(not GameSettings.load_hud_v4_map())
 	refresh_texts()
 
 

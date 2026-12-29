@@ -48,6 +48,9 @@ func _init(
 	marks.muted = palette.ui_muted
 	marks.panel = palette.map_void
 	marks.ink = Color(0.05, 0.06, 0.05)
+	if palette.hud_v4:
+		ribbon.use_look_v4()
+		marks.use_look_v4()
 
 
 ## The previewed formation (&"" or not found: no preview). `state` is the live OperationalState.
@@ -89,6 +92,8 @@ func set_posture(posture: StringName) -> void:
 ## The ribbon of the alternative-posture line (thin and faint, under the main line).
 func set_alt_ribbon(ribbon: StaffMapRouteRibbon) -> void:
 	_alt_ribbon = ribbon
+	if _palette.hud_v4:
+		ribbon.use_look_v4()
 	ribbon.set_thin(ALT_LINE_PX)
 
 
@@ -219,6 +224,58 @@ static func cursor_label(
 	)
 
 
+## HUD v4: the times stand on the route, so only what the player must know besides is left: no
+## orders left, the price of re-aiming, a contact on the way.
+static func note_v4(
+	state: OperationalState, formation: Formation, preview: Dictionary, editing := false
+) -> String:
+	var free := state.ordered_this_turn.has(formation.id)
+	if formation.owner_id == state.current_player:
+		if state.orders_left() <= 0 and not free:
+			return StaffMapOrderRingModel.reason_text(StaffMapOrderGesture.REASON_NO_ORDERS)
+		if editing:
+			return _tr_static(StaffMapOrderGesture.edit_cost_label(free)).capitalize()
+	if preview["stop"] == OperationalRoutes.STOP_CONTACT:
+		return _tr_static("Stops at the enemy")
+	return ""
+
+
+## The clock times along a route as {at (point on the relief), text, kind} (StaffMapArrivals).
+static func times_of(
+	state: OperationalState,
+	relief: StaffMapRelief,
+	formation: Formation,
+	preview: Dictionary,
+	posture: StringName
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var route: Array[Vector2i] = preview["route"]
+	var line := StaffMapRoute.smoothed_line(formation.coord, route)
+	for mark in StaffMapArrivals.marks(state, formation, preview, posture):
+		var at := _anchor_at(relief, mark["hex"])
+		if mark["kind"] != &"end":  # on the drawn round line, not in the middle of the hex
+			at = relief.surface_point(nearest_on(line, Vector2(at.x, at.z)))
+		out.append({"at": at, "text": mark["text"], "kind": mark["kind"]})
+	return out
+
+
+static func nearest_on(line: PackedVector2Array, point: Vector2) -> Vector2:
+	var best := point
+	var gap := INF
+	for i in line.size() - 1:
+		var at := Geometry2D.get_closest_point_to_segment(point, line[i], line[i + 1])
+		if at.distance_squared_to(point) < gap:
+			gap = at.distance_squared_to(point)
+			best = at
+	return best
+
+
+func _kind_of(style: Dictionary, posture: StringName) -> StaffMapRouteRibbon.Kind:
+	if _palette.hud_v4:
+		return StaffMapRouteRibbon.kind_v4(posture)
+	return StaffMapRouteRibbon.kind_of(style)
+
+
 ## The gesture's verdict of a full `preview` (StaffMapRoute.preview_in_posture, {} = the
 ## formation's own hex): {valid, reason, incident} with `incident` = the route has border
 ## warnings (the prompt must confirm). View-only reading of the planner, no rule.
@@ -271,13 +328,20 @@ func _show_route(formation: Formation, preview: Dictionary) -> void:
 	var attack := StaffMapRoute.is_attack(_state, formation, _hex, _shown_posture)
 	var style := StaffMapRoute.style(_shown_posture, false, attack)
 	var geometry := geometry_of(_relief, formation, preview)
-	_ribbon.show_lines(geometry["lines"], _marks.colour, 1.0, StaffMapRouteRibbon.kind_of(style))
+	_ribbon.show_lines(geometry["lines"], _marks.colour, 1.0, _kind_of(style, _shown_posture))
 	_ribbon.set_flowing(_flowing)
+	if _palette.hud_v4:
+		style["posture"] = _shown_posture
+		extras["times"] = times_of(_state, _relief, formation, preview, _shown_posture)
 	_marks.show_route(
 		geometry["dots"],
 		geometry["stops"],
 		geometry["target"],
-		cursor_label(_state, formation, preview, _editing),
+		(
+			note_v4(_state, formation, preview, _editing)
+			if _palette.hud_v4
+			else cursor_label(_state, formation, preview, _editing)
+		),
 		geometry["before"],
 		style,
 		warning_marks(_state, _relief, formation, preview["route"]),
@@ -302,7 +366,7 @@ func _show_alternative(formation: Formation, preview: Dictionary) -> void:
 	var style := StaffMapRoute.style(alt["posture"], false, attack)
 	var geometry := geometry_of(_relief, formation, alt["preview"])
 	_alt_ribbon.show_lines(
-		geometry["lines"], _marks.colour, ALT_OPACITY, StaffMapRouteRibbon.kind_of(style)
+		geometry["lines"], _marks.colour, ALT_OPACITY, _kind_of(style, alt["posture"])
 	)
 
 

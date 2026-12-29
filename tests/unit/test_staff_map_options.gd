@@ -93,7 +93,7 @@ func test_x_on_the_formation_panel_closes_it() -> void:
 	assert_false(panel.visible)
 	_map.open_info(own.id)
 	assert_true(panel.visible)
-	assert_eq(panel.position.y, StaffMapWindow.TOP)
+	assert_eq(panel.position.y, StaffMapInsets.top + StaffMapWindow.TOP_GAP)
 	panel.close_button().pressed.emit()
 	assert_false(panel.visible)
 	assert_eq(_map.selected_formation(), own.id, "the selection stays")

@@ -27,6 +27,7 @@ const QUALITIES := {
 ## Size of the HUD v4 parts in percent (TASK-346a), one of HudSize.STEPS.
 const HUD_SIZE_KEY := "hud_size"
 const MOVING_BACKGROUND_KEY := "moving_background"
+const HUD_V4_MAP_KEY := "hud_v4_map"
 
 
 ## The locale with a region stripped ("pl_PL" -> "pl"); "" when it is not one of LOCALES.
@@ -164,4 +165,20 @@ static func save_moving_background(on: bool, path: String = PATH) -> bool:
 	var config := ConfigFile.new()
 	config.load(path)
 	config.set_value(GRAPHICS_SECTION, MOVING_BACKGROUND_KEY, on)
+	return config.save(path) == OK
+
+
+## Developer switch "HUD v4 map" (TASK-346g): the operational map in the new look. Off by default.
+static func load_hud_v4_map(path: String = PATH) -> bool:
+	var config := ConfigFile.new()
+	config.load(path)
+	var stored: Variant = config.get_value(GRAPHICS_SECTION, HUD_V4_MAP_KEY, false)
+	return stored if stored is bool else false
+
+
+## Stores the switch, keeping other entries of the file. False when writing failed.
+static func save_hud_v4_map(on: bool, path: String = PATH) -> bool:
+	var config := ConfigFile.new()
+	config.load(path)
+	config.set_value(GRAPHICS_SECTION, HUD_V4_MAP_KEY, on)
 	return config.save(path) == OK

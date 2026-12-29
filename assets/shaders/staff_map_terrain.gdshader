@@ -17,6 +17,9 @@ uniform sampler2D relief_tex : filter_linear, repeat_disable;
 uniform sampler2D country_tex : filter_linear, repeat_disable;
 uniform vec4 country_tint[4];
 uniform vec4 country_closed = vec4(0.0);
+// HUD v4: the land of a country is multiplied by rgb (a = how much of it), so forests, towns and
+// relief stay visible under the side's colour. All zero = the old look.
+uniform vec4 country_scale[4];
 uniform float politics_on = 0.0;
 uniform float hatch_world = 0.16;
 uniform vec4 layer_rect = vec4(0.0, 0.0, 1.0, 1.0);
@@ -182,6 +185,7 @@ void fragment() {
 		for (int i = 0; i < 4; i++) {
 			float inside = coverage(share[i]) * land;
 			vec4 tint = country_tint[i];
+			colour *= mix(vec3(1.0), country_scale[i].rgb, country_scale[i].a * inside);
 			colour = mix(colour, tint.rgb, tint.a * inside);
 			colour = mix(colour, tint.rgb, country_closed[i] * hatch * 0.16 * inside);
 		}

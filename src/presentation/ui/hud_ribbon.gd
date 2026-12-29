@@ -23,6 +23,8 @@ var _tabs: VBoxContainer
 var _slots: HBoxContainer
 var _scroll := ScrollContainer.new()  # only moves when the slots are wider than their room
 var _end: HBoxContainer
+var _earlier := HudButton.new("‹", HudButton.Kind.PLAIN, true)  # shown when slots are out of view
+var _later := HudButton.new("›", HudButton.Kind.PLAIN, true)
 var _group := ButtonGroup.new()
 var _details: Dictionary = {}  # HudRibbonSlot -> MarginContainer shown while it is chosen
 var _copy: BackBufferCopy
@@ -70,7 +72,21 @@ func _init(with_blur := BLUR) -> void:
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	_scroll.add_child(_slots)
+	for arrow: HudButton in [_earlier, _later]:
+		arrow.focus_mode = Control.FOCUS_NONE
+		arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		arrow.modulate.a = 0.0
+		arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		arrow.hide()
+	_earlier.pressed.connect(func() -> void: _step(-1))
+	_later.pressed.connect(func() -> void: _step(1))
+	_row.add_child(_earlier)
 	_row.add_child(_scroll)
+	_row.add_child(_later)
+	_scroll.get_h_scroll_bar().value_changed.connect(func(_at: float) -> void: _show_whole())
+	_scroll.get_h_scroll_bar().changed.connect(_show_whole)
+	_scroll.sort_children.connect(_show_whole)
+	_slots.sort_children.connect(_show_whole)
 	_end = HBoxContainer.new()
 	_row.add_child(_end)
 	resized.connect(_fit)
@@ -111,6 +127,73 @@ func add_slot(slot: HudRibbonSlot, details: Control = null) -> void:
 		_details[slot] = frame
 		_fit_details(frame)
 	slot.toggled.connect(_on_slot_toggled.bind(slot))
+
+
+## Takes every slot, detail and divider out (another list follows).
+func clear_slots() -> void:
+	_details.clear()
+	for child in _slots.get_children():
+		_slots.remove_child(child)
+		child.queue_free()
+
+
+## Scrolls so that `slot` and its details are in view, once the new widths are known.
+func reveal(slot: HudRibbonSlot) -> void:
+	if not is_inside_tree():
+		return
+	for _frame in 2:  # the slots are sorted, then the scroll range follows
+		await get_tree().process_frame
+	if not is_instance_valid(slot) or slot.is_queued_for_deletion():
+		return
+	var left := slot.position.x
+	var right := left + slot.size.x
+	if _details.has(slot) and (_details[slot] as Control).visible:
+		right = (_details[slot] as Control).get_rect().end.x
+	var at := float(_scroll.scroll_horizontal)
+	_scroll.scroll_horizontal = ceili(minf(maxf(at, right - _scroll.size.x), left))
+
+
+## Brings the next slot on that side into view.
+func _step(direction: int) -> void:
+	var from := float(_scroll.scroll_horizontal)
+	var to := from + _scroll.size.x
+	var all := slots()
+	if direction < 0:
+		all.reverse()
+	for slot in all:
+		var out := (
+			slot.get_rect().end.x > to + 1.0 if direction > 0 else slot.position.x < from - 1.0
+		)
+		if out:
+			reveal(slot)
+			return
+
+
+## A slot that does not fit whole is not drawn (no cut names); the arrows say there are more.
+func _show_whole() -> void:
+	var from := float(_scroll.scroll_horizontal)
+	var to := from + _scroll.size.x
+	# the arrows take room themselves: counted as if they were hidden, so they do not flicker
+	var arrows := _earlier.size.x + _later.size.x + 8.0 if _later.visible else 0.0
+	var overflow := _slots.get_combined_minimum_size().x > _scroll.size.x + arrows + 1.0
+	var before := false
+	var after := false
+	for slot in slots():
+		var starts := slot.position.x >= from - 1.0
+		var ends := slot.get_rect().end.x <= to + 1.0
+		slot.modulate.a = 1.0 if (starts and ends) or slot.button_pressed else 0.0
+		before = before or not starts
+		after = after or not ends
+	if overflow != _later.visible:
+		_earlier.visible = overflow
+		_later.visible = overflow
+	_light_arrow(_earlier, before)
+	_light_arrow(_later, after)
+
+
+func _light_arrow(arrow: HudButton, on: bool) -> void:
+	arrow.modulate.a = 1.0 if on else 0.0
+	arrow.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 
 
 ## A thin upright line between two groups of slots.

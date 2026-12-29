@@ -166,15 +166,23 @@ static func _border_forbidden(
 static func _build_setup(
 	state: OperationalState, attacker: Formation, defender: Formation
 ) -> BattleSetup:
+	return draft(state, attacker, defender, state.rng.randi(), defender.coord)
+
+
+## The setup of `attacker` against `defender` fought on hex `at`, with the given seed. Changes
+## nothing and draws nothing from `state.rng`, so a forecast may use it (AttackForecast).
+static func draft(
+	state: OperationalState, attacker: Formation, defender: Formation, seed_value: int, at: Vector2i
+) -> BattleSetup:
 	var setup := BattleSetup.new()
-	setup.seed = state.rng.randi()
+	setup.seed = seed_value
 	setup.map_id = state.map_id
 	setup.operation_name = state.operation_name
 	setup.factions = state.player_factions.duplicate()
 	setup.attacker = attacker.owner_id
 	if setup.vehicle_level:
 		setup.unit_cap = ExpansionRules.shipped().contact_unit_cap
-	setup.terrain = Terrain.definition(state.grid.get_terrain(defender.coord)).id
+	setup.terrain = Terrain.definition(state.grid.get_terrain(at)).id
 	setup.objectives = BattleObjectives.default_objectives()
 	var sides: Array[Formation] = [null, null]
 	sides[attacker.owner_id] = attacker
