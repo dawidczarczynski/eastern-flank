@@ -21,7 +21,6 @@ const HOME_LOGO_WIDTH := 330.0
 const HOME_LOGO_INDENT := 8.0
 const HOME_LOGO_GAP := 30.0
 const HOME_ABOVE_MIDDLE := 190.0
-const CAPTION_MARGIN := Vector2(28, 22)
 const LINE_ROOM := 17.0
 ## Entries in order: [page, translation key]. A line stands before "units".
 const ENTRIES: Array[Array] = [
@@ -50,7 +49,6 @@ var _line := Control.new()
 var _entries: Dictionary = {}  # page -> MenuEntry
 var _pages: Dictionary = {}  # page -> MenuPage, built so far
 var _open := ""  # the open page, "" = none
-var _caption := Control.new()  # name and date of the campaign, lower right
 var _waiting: HudLabel  # shown while the Units page loads
 var _loading_units := false
 var _continue_problem := ""  # translation key of the last failed load
@@ -174,7 +172,6 @@ func refresh_texts() -> void:
 		if button != null:
 			button.text = tr(item[1]) if item[1] != "" else "Devtools"
 	_waiting.text = tr("MENU_UNITS_LOADING")
-	_caption.queue_redraw()
 	_backdrop.living.refresh()
 	for page: MenuPage in _pages.values():
 		page.refresh_texts()
@@ -202,20 +199,7 @@ func apply_hud_size() -> void:
 	frame.add_theme_constant_override(&"margin_bottom", roundi(HudSize.px(gap)))
 	_line.custom_minimum_size.y = HudSize.px(LINE_ROOM)
 	_line.queue_redraw()
-	_caption.visible = home
-	_caption.queue_redraw()
 	_place_menu()
-
-
-## The campaign on the map: its name and first day, as in the mock-up.
-func _draw_caption() -> void:
-	var data := _backdrop.data
-	var corner := size - CAPTION_MARGIN * HudSize.factor()
-	var day := "%s, %s" % [MenuContinuePage.day_text(data.caption_date), data.caption_hour]
-	var right := HudPaint.Align.RIGHT
-	HudPaint.text(_caption, corner, day, 12, HudColors.SOFT, false, right)
-	corner.y -= HudSize.px(18.0)
-	HudPaint.text(_caption, corner, tr(data.caption), 15, Color.WHITE, true, right)
 
 
 func _on_moving_changed(on: bool) -> void:
@@ -232,10 +216,6 @@ func _build() -> void:
 	_backdrop = MenuBackdrop.new()
 	_backdrop.living.moving = GameSettings.load_moving_background(settings_path)
 	add_child(_backdrop)
-	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_caption.draw.connect(_draw_caption)
-	add_child(_caption)
 	_page_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_page_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_page_layer)

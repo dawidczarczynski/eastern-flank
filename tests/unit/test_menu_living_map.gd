@@ -30,7 +30,7 @@ func test_the_view_is_tilted_and_the_same_on_a_larger_screen() -> void:
 func test_the_moving_map_is_data_on_the_picture() -> void:
 	var data := MenuMapData.shipped()
 	var picture := Rect2(Vector2.ZERO, data.picture.get_size())
-	assert_eq(data.brigade_names.size(), data.brigade_points.size())
+	assert_true(data.brigade_points.size() > data.eastern_brigades and data.eastern_brigades > 0)
 	assert_eq(data.rocket_from.size(), data.rocket_to.size())
 	assert_eq(data.rocket_from.size(), data.rocket_delays.size())
 	assert_true(data.lanes.size() > data.eastern_lanes and data.eastern_lanes > 0)
@@ -39,9 +39,6 @@ func test_the_moving_map_is_data_on_the_picture() -> void:
 		places += lane
 	for place in places:
 		assert_true(picture.has_point(data.pixel(place)), str(place))
-	var definition := OperationDefinition.find(&"suwalki_gap")
-	assert_eq(data.caption, definition.display_name)
-	assert_eq(data.caption_date, definition.start_date)
 
 
 func test_a_rocket_flies_again_after_its_period() -> void:

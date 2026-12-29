@@ -24,9 +24,8 @@ const PATH := "res://data/visuals/menu_map.tres"
 @export var russia_route := PackedVector2Array()
 @export var russia_route_names := PackedStringArray()
 
-## The moving map (MenuLivingMap): brigades (names are translation keys), the last
+## The moving map (MenuLivingMap): where brigades stand, the last
 ## `eastern_brigades` are Russia's; the routes they take, the last `eastern_lanes` Russia's.
-@export var brigade_names := PackedStringArray()
 @export var brigade_points := PackedVector2Array()
 @export var eastern_brigades := 0
 @export var lanes: Array[PackedVector2Array] = []
@@ -36,10 +35,6 @@ const PATH := "res://data/visuals/menu_map.tres"
 @export var rocket_to := PackedVector2Array()
 @export var rocket_delays := PackedFloat32Array()
 @export var rocket_period := 15.0
-## The line in the lower right corner: the campaign's name, its first day and hour.
-@export var caption := ""
-@export var caption_date := ""
-@export var caption_hour := ""
 
 
 static func shipped() -> MenuMapData:

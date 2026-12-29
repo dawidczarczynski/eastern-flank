@@ -28,7 +28,6 @@ const RUSSIA_BOX := 18.0
 const RUSSIA_STEM := 17.0
 const NATO_FILL := Color(16 / 255.0, 66 / 255.0, 120 / 255.0, 0.92)
 const RUSSIA_FILL := Color(104 / 255.0, 28 / 255.0, 24 / 255.0, 0.92)
-const NAME_SIZE := 12
 const VEIL := Color(4 / 255.0, 16 / 255.0, 30 / 255.0)
 const PAGE_DIM := 0.45  # darkness over the whole map while a page is open
 const FADE_TIME := 0.5
@@ -131,8 +130,8 @@ func _draw_marks() -> void:
 			_draw_light(_lanes[i], seconds * LIGHT_SPEED + i * LIGHT_APART)
 		for i in _data.rocket_from.size():
 			_draw_rocket(i)
-	for i in _data.brigade_names.size():
-		_draw_brigade(i, i >= _data.brigade_names.size() - _data.eastern_brigades)
+	for i in _data.brigade_points.size():
+		_draw_brigade(i, i >= _data.brigade_points.size() - _data.eastern_brigades)
 
 
 func _draw_lane(lane: Curve2D, eastern: bool) -> void:
@@ -216,10 +215,6 @@ func _draw_brigade(index: int, eastern: bool) -> void:
 	_marks.draw_colored_polygon(corners, fill)
 	corners.append(corners[0])
 	_marks.draw_polyline(corners, line, HudPaint.stroke(1.5), true)
-	var ink := Color(HudColors.ICE, alpha)
-	var at := Vector2(0.0, top - HudSize.px(6.0))
-	var words := tr(_data.brigade_names[index])
-	HudPaint.text(_marks, at, words, NAME_SIZE, ink, false, HudPaint.Align.CENTER)
 	_marks.draw_set_transform(Vector2.ZERO)
 
 
