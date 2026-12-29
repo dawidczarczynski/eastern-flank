@@ -39,7 +39,7 @@ func _tracks(count: int) -> Array[Dictionary]:
 func test_decals_project_only_onto_the_terrain_layer() -> void:
 	_view.setup(8)
 	var marks := _tracks(1)
-	marks.append_array(GroundMarks.craters(1, Vector3.ZERO, 5, 3, false))
+	marks.append_array(GroundMarks.craters(1, Vector3.ZERO, 1250.0, 750.0, false))
 	marks.append(GroundMarks.death_scorch(1, Vector3.ZERO))
 	_view.add_marks(marks, false)
 	assert_true(_view.decals().size() >= 4, "decals created")

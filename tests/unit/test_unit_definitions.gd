@@ -19,19 +19,19 @@ const TABLE := {
 	&"bmp_3": ["BMP-3", "BMP-3", &"ifv", &"tracked", 2, 5, 6, 2],
 }
 
-## id -> [fire mode, effective m, max m, min m, effective hexes, max hexes, min hexes] (TASK-131a)
+## id -> [fire mode, effective m, max m, min m] (TASK-131a)
 const RANGES := {
-	&"m1a2_sepv3": [&"direct", 2000, 3500, 0, 8, 14, 0],
-	&"t72b3": [&"direct", 2000, 3000, 0, 8, 12, 0],
-	&"homar_k": [&"indirect", 70000, 80000, 750, 280, 320, 3],
-	&"k9_thunder": [&"indirect", 35000, 40000, 750, 140, 160, 3],
-	&"2s19_msta_s": [&"indirect", 21600, 24700, 750, 86, 98, 3],
-	&"bm27_uragan": [&"indirect", 30000, 35000, 750, 120, 140, 3],
-	&"pl_mech_infantry": [&"direct", 500, 750, 0, 2, 3, 0],
-	&"ru_motor_rifle": [&"direct", 500, 750, 0, 2, 3, 0],
-	&"rosomak": [&"direct", 1500, 3000, 0, 6, 12, 0],
-	&"btr_82a": [&"direct", 1500, 3000, 0, 6, 12, 0],
-	&"bmp_3": [&"direct", 1500, 3000, 0, 6, 12, 0],
+	&"m1a2_sepv3": [&"direct", 2000, 3500, 0],
+	&"t72b3": [&"direct", 2000, 3000, 0],
+	&"homar_k": [&"indirect", 70000, 80000, 750],
+	&"k9_thunder": [&"indirect", 35000, 40000, 750],
+	&"2s19_msta_s": [&"indirect", 21600, 24700, 750],
+	&"bm27_uragan": [&"indirect", 30000, 35000, 750],
+	&"pl_mech_infantry": [&"direct", 500, 750, 0],
+	&"ru_motor_rifle": [&"direct", 500, 750, 0],
+	&"rosomak": [&"direct", 1500, 3000, 0],
+	&"btr_82a": [&"direct", 1500, 3000, 0],
+	&"bmp_3": [&"direct", 1500, 3000, 0],
 }
 
 
@@ -92,9 +92,6 @@ func test_ranges_match_the_table() -> void:
 				d.effective_range_m,
 				d.max_range_m,
 				d.min_range_m,
-				d.effective_hexes(),
-				d.max_hexes(),
-				d.min_hexes(),
 			],
 			RANGES[id],
 			String(id)
@@ -106,16 +103,6 @@ func test_attack_range_property_is_gone() -> void:
 	for property in UnitDefinition.new().get_property_list():
 		names.append(String(property["name"]))
 	assert_false("attack_range" in names)
-
-
-func test_hex_conversion_rounds_minimum_up_and_ranges_down() -> void:
-	var d := UnitDefinition.new()
-	d.effective_range_m = 749
-	d.max_range_m = 1000
-	d.min_range_m = 251
-	assert_eq([d.effective_hexes(), d.max_hexes(), d.min_hexes()], [2, 4, 2])
-	d.min_range_m = 0
-	assert_eq(d.min_hexes(), 0)
 
 
 func test_short_names_fit_the_label() -> void:

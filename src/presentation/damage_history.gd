@@ -29,23 +29,21 @@ static func marks_for(
 				return marks
 			var definition := attacker.definition
 			# GroundMarks craters only indirect fire (TASK-131a: tanks fire far too).
-			var range_tiles := definition.max_hexes() if definition.is_indirect() else 1
-			var distance := roundi(
-				attacker.position.distance_to(target.position) / TacticalSpace.TILE_PITCH_M
-			)
+			var range_m := float(definition.max_range_m) if definition.is_indirect() else 0.0
+			var distance_m := attacker.position.distance_to(target.position)
 			var counter: bool = event.get("counter", false)
 			var center := BattleCursor.world_of(state, target.position, hex_size)
-			marks.append_array(GroundMarks.craters(index, center, range_tiles, distance, counter))
+			marks.append_array(GroundMarks.craters(index, center, range_m, distance_m, counter))
 			marks.append_array(
-				GroundMarks.impact_scorch(index, center, range_tiles, distance, counter)
+				GroundMarks.impact_scorch(index, center, range_m, distance_m, counter)
 			)
 		&"fire_support_used":
 			var target := state.get_unit(event["target_id"])
 			if target == null:
 				return marks
 			var center := BattleCursor.world_of(state, target.position, hex_size)
-			var reach := GroundMarks.INDIRECT_RANGE
-			var distance := GroundMarks.INDIRECT_DISTANCE
+			var reach := GroundMarks.INDIRECT_RANGE_M
+			var distance := GroundMarks.INDIRECT_DISTANCE_M
 			marks.append_array(GroundMarks.craters(index, center, reach, distance, false))
 			marks.append_array(GroundMarks.impact_scorch(index, center, reach, distance, false))
 		&"unit_died":

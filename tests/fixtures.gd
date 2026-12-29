@@ -172,9 +172,9 @@ static func set_range(
 	min_hexes: int = 0,
 	fire_mode: StringName = UnitDefinition.FIRE_DIRECT
 ) -> UnitDefinition:
-	definition.effective_range_m = effective_hexes * UnitDefinition.HEX_METRES
-	definition.max_range_m = max_hexes * UnitDefinition.HEX_METRES
-	definition.min_range_m = min_hexes * UnitDefinition.HEX_METRES
+	definition.effective_range_m = effective_hexes * TacticalSpace.TILE_PITCH_M
+	definition.max_range_m = max_hexes * TacticalSpace.TILE_PITCH_M
+	definition.min_range_m = min_hexes * TacticalSpace.TILE_PITCH_M
 	definition.fire_mode = fire_mode
 	return definition
 

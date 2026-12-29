@@ -3,9 +3,12 @@ extends TestCase
 ## times of the timeline (set_wreck_time) instead of running tweens.
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 const TANK := "res://data/units/m1a2_sepv3.tres"
 const INFANTRY := "res://data/units/pl_mech_infantry.tres"
 const TANK_TILE := Vector2i(1, 0)
+## Ground a unit covers (a company, metres).
+const RADIUS_M := 60.0
 
 var _state: GameState
 var _hud: Control
@@ -42,7 +45,7 @@ func _wreck_of(view: UnitView, coord := TANK_TILE) -> WreckView:
 	view.begin_wreck_death()
 	view.set_wreck_time(WreckPlan.BURN_END)
 	view.set_wreck_time(UnitView.WRECK_DURATION)
-	return _field.adopt(view, coord)
+	return _field.adopt(view, Fixtures.at(coord), RADIUS_M)
 
 
 func _camo_meshes(node: Node, found: Array[MeshInstance3D] = []) -> Array[MeshInstance3D]:
@@ -83,7 +86,7 @@ func test_tank_death_leaves_one_burnt_wreck_with_turret_askew() -> void:
 	var wreck := _wreck_of(view)
 	assert_eq(_field.wrecks().size(), 1)
 	assert_eq(wreck.unit_id, view.unit_id)
-	assert_eq(wreck.coord(), TANK_TILE)
+	assert_eq(wreck.life.at, Fixtures.at(TANK_TILE))
 	var meshes := _camo_meshes(wreck)
 	assert_true(meshes.size() > 0)
 	for mesh in meshes:
@@ -130,25 +133,25 @@ func test_death_timeline_keeps_the_event_queue_duration() -> void:
 	assert_eq(WreckPlan.flash_energy(WreckPlan.FLASH_DURATION), 0.0)
 
 
-func test_wreck_is_not_pickable_and_the_tile_is_free() -> void:
+func test_wreck_is_not_pickable_and_the_ground_is_free() -> void:
 	var view := _view_of(TANK)
 	var wreck := _wreck_of(view)
 	_state.get_unit(view.unit_id).hp = 0
-	assert_true(HexBridge.unit_at(_state, TANK_TILE) == null, "no unit to hover or pick")
+	assert_true(Tiles.unit_at(_state, TANK_TILE) == null, "no unit to hover or pick")
 	for node in _all_nodes(wreck):
 		assert_false(node is CollisionObject3D, "%s" % node.name)
 		assert_false(node is UnitView)
 
 
-func test_unit_ending_a_move_on_the_tile_hides_the_wreck() -> void:
+func test_unit_ending_a_move_on_the_wreck_hides_it() -> void:
 	var wreck := _wreck_of(_view_of(TANK))
-	_field.on_unit_moved(Vector2i(2, 0))
-	assert_false(wreck.is_hidden(), "ended elsewhere")
+	var at := Fixtures.at(TANK_TILE)
+	_field.on_unit_moved(at + Vector2(2.0 * RADIUS_M, 0.0), RADIUS_M)
+	assert_false(wreck.is_hidden(), "ended beside it")
 	assert_true(wreck.visible)
-	_field.on_unit_moved(TANK_TILE)
+	_field.on_unit_moved(at + Vector2(2.0 * RADIUS_M - 1.0, 0.0), RADIUS_M)
 	assert_true(wreck.is_hidden())
 	assert_false(wreck.visible)
-	assert_true(_field.visible_wreck_at(TANK_TILE) == null)
 
 
 func test_smoke_thins_after_one_turn_and_stops_after_three() -> void:

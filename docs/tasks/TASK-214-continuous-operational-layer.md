@@ -8,6 +8,10 @@
 - **Topic**: Continuous tactical space
 - **Tags**: continuous-space
 
+## Decision (human, 2026-12-29)
+
+A hidden grid is fine on both layers: the operational layer **keeps its 5 km hexes for the rules** (ADR 0029 addendum, ADR 0028). The questions below about control, movement, contact and migration are therefore answered with "stays as it is". Proposal: close this task; the drawn staff map already follows the real geography.
+
 ## Goal
 
 Decide, and then split into tasks, how the operational layer works without the 5 km hex grid so that a formation and a battle share one world in metres. **This task is `/refine-task` material – do not implement before the questions are answered.**

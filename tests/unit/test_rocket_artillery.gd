@@ -98,11 +98,10 @@ func test_msta_is_indirect_howitzer_with_a_shorter_reach_than_the_k9() -> void:
 	var msta := load("res://data/units/2s19_msta_s.tres") as UnitDefinition
 	assert_false(UnitModels.fires_volley(msta))
 	assert_true(msta.is_indirect())
-	assert_eq(msta.max_hexes(), 98)
-	assert_true(msta.max_hexes() < K9.max_hexes())
+	assert_true(msta.max_range_m < K9.max_range_m)
 
 
-func test_k9_thunder_range_window_is_3_to_160_hexes() -> void:
+func test_k9_thunder_range_window_is_750_m_to_40_km() -> void:
 	var state := Fixtures.battle(Fixtures.plains_grid(90), 2, 1)
 	var gun := state.add_unit(0, K9, Fixtures.at(Vector2i(-80, 0)))
 	var near := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(-78, 0)))

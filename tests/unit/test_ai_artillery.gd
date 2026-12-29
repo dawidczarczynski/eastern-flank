@@ -161,7 +161,7 @@ func test_contact_battle_artillery_stays_behind_the_line() -> void:
 				continue
 			var nearest := _nearest_enemy_distance(battle, unit)
 			assert_true(
-				nearest >= unit.definition.min_hexes(),
+				nearest * TacticalSpace.TILE_PITCH_M >= unit.definition.min_range_m,
 				"%s at %d" % [Fixtures.hex(unit.position), nearest]
 			)
 			checked += 1

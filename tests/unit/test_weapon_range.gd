@@ -4,6 +4,7 @@ extends TestCase
 ## hit chance falling with distance, counterattack reach and the forecast.
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 const ABRAMS := preload("res://data/units/m1a2_sepv3.tres")
 const T72B3 := preload("res://data/units/t72b3.tres")
 const HOMAR := preload("res://data/units/homar_k.tres")
@@ -108,13 +109,13 @@ func test_rejection_order_is_range_before_line_of_sight() -> void:
 func test_tiles_in_range_follow_minimum_range_and_line_of_sight() -> void:
 	_forest(Vector2i(2, 0))
 	var tank := state.add_unit(0, T72B3, Fixtures.at(Vector2i(0, 0)))
-	var tiles := HexBridge.tiles_in_range(state, tank)
+	var tiles := Tiles.tiles_in_range(state, tank)
 	assert_true(Vector2i(2, 0) in tiles, "the forest itself is seen")
 	assert_false(Vector2i(4, 0) in tiles, "behind the forest")
 	assert_true(Vector2i(12, -6) in tiles)
 	assert_false(Vector2i(13, 0) in tiles)
 	tank.definition = HOMAR
-	tiles = HexBridge.tiles_in_range(state, tank)
+	tiles = Tiles.tiles_in_range(state, tank)
 	assert_false(Vector2i(2, 0) in tiles)
 	assert_true(Vector2i(3, 0) in tiles)
 	assert_true(Vector2i(4, 0) in tiles)
@@ -206,7 +207,7 @@ func test_forecast_at_maximum_range_is_half_of_effective_range() -> void:
 	var half := AttackCommand.forecast(state, pair[0], pair[1])
 	assert_true(is_equal_approx(full.expected_damage, 4.0), str(full.expected_damage))
 	assert_true(is_equal_approx(half.expected_damage, 2.0), str(half.expected_damage))
-	assert_eq([half.distance, half.range_factor, half.line_of_sight], [14, 0.5, true])
+	assert_eq([half.distance_m, half.range_factor, half.line_of_sight], [3500.0, 0.5, true])
 
 
 func test_forecast_problem_mirrors_validate() -> void:

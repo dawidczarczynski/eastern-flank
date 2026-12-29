@@ -112,7 +112,7 @@ func _wreck_in(pool: WreckSmokePool, at: Vector3) -> WreckView:
 	var body := Node3D.new()
 	body.add_child(MeshInstance3D.new())
 	wreck.position = at
-	wreck.setup(1, Vector2i.ZERO, body, {"particles": true}, pool, null)
+	wreck.setup(1, Vector2.ZERO, 0.0, body, {"particles": true}, pool, null)
 	_free.append(wreck)
 	return wreck
 

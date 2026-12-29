@@ -1610,12 +1610,6 @@ func _pick_height_fine(x: float, z: float) -> float:
 	return maxf(drawn_ground_height(x, z), TerrainSurface.WATER_SURFACE)
 
 
-func tile_top_position(c: Vector2i) -> Vector3:
-	var p := Hex.to_world(c, hex_size)
-	p.y = _surface.ground_height(p.x, p.z)
-	return p
-
-
 ## World point on the ground at (`world`.x, `world`.z), where a unit standing there is drawn.
 func ground_point(world: Vector3) -> Vector3:
 	return Vector3(world.x, _surface.ground_height(world.x, world.z), world.z)

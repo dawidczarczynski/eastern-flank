@@ -2,6 +2,7 @@ extends TestCase
 ## Smoke screen and Blind fire (TASK-081b).
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 const SMOKE_RADIUS := 125
 
 var sim: GameSimulation
@@ -53,12 +54,12 @@ func _types() -> Array:
 func test_order_data_and_class_lists() -> void:
 	var smoke := OrderRules.definition(&"smoke")
 	assert_eq(smoke.allowed_classes, [&"tank"])
-	assert_eq(smoke.range_for(&"tank"), Vector2i(1, 2))
+	assert_eq(smoke.range_m_for(&"tank"), Vector2i(250, 500))
 	var blind := OrderRules.definition(&"blind_fire")
 	assert_eq(blind.attack_modifier, -1)
-	assert_eq(blind.range_for(&"infantry"), Vector2i(1, 2))
-	assert_eq(blind.range_for(&"tank"), Vector2i(1, 2))
-	assert_eq(blind.range_for(&"mlrs"), Vector2i(3, 6))
+	assert_eq(blind.range_m_for(&"infantry"), Vector2i(250, 500))
+	assert_eq(blind.range_m_for(&"tank"), Vector2i(250, 500))
+	assert_eq(blind.range_m_for(&"mlrs"), Vector2i(750, 1500))
 	assert_eq(OrderRules.orders_for(_tank(Vector2i(0, 0))), [&"blind_fire", &"smoke", &"dig_in"])
 	assert_eq(OrderRules.orders_for(_inf(Vector2i(0, 1))), [&"blind_fire", &"ambush", &"dig_in"])
 	var mlrs := state.add_unit(0, _typed(Fixtures.infantry(), &"mlrs"), Fixtures.at(Vector2i(0, 2)))
@@ -141,9 +142,7 @@ func test_smoke_needs_command_points() -> void:
 func test_smoke_after_attack_is_rejected() -> void:
 	var tank := _tank(Vector2i(0, 0))
 	_tank(Vector2i(1, 0), 1)
-	assert_true(
-		sim.execute(AttackCommand.new(tank.id, HexBridge.unit_at(state, Vector2i(1, 0)).id))
-	)
+	assert_true(sim.execute(AttackCommand.new(tank.id, Tiles.unit_at(state, Vector2i(1, 0)).id)))
 	assert_false(sim.execute(SmokeCommand.new(tank.id, Fixtures.at(Vector2i(0, 1)))))
 	assert_eq(rejections, ["already_acted"])
 

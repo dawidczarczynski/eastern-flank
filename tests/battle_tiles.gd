@@ -1,8 +1,12 @@
-class_name HexBridge
 extends RefCounted
-## Temporary bridge between the hex tiles the battle view (and part of the AI) still thinks in and
-## the metre positions of the battle rules (TASK-208). The rules never use it; TASK-209 to TASK-212
-## replace its callers and TASK-213 removes it. Pure and static.
+## Test helpers that name places of a battle by tiles of the terrain lattice, and the hex line of
+## sight the metre rays were checked against (TASK-131a, TASK-207). The game itself has no tiles
+## in its battle rules (ADR 0029). Usage: const Tiles := preload("res://tests/battle_tiles.gd")
+
+
+## Metres of `count` tiles in a row.
+static func metres(count: int) -> int:
+	return count * TacticalSpace.TILE_PITCH_M
 
 
 ## Tile under `unit`.
@@ -84,3 +88,38 @@ static func tiles_in_range(state: GameState, unit: Unit) -> Array[Vector2i]:
 		if AttackCommand.fire_problem(state, unit.definition, unit.position, p) == "":
 			result.append(c)
 	return result
+
+
+## True when nothing between `from` and `to` blocks the sight line. Adjacent hexes always see
+## each other. `smoke_hexes` = {coord, owner} entries.
+static func hex_visible(
+	grid: HexGrid, from: Vector2i, to: Vector2i, smoke_hexes: Array[Dictionary] = []
+) -> bool:
+	if Hex.distance(from, to) <= 1:
+		return true
+	var a := from
+	var b := to
+	if b.y < a.y or (b.y == a.y and b.x < a.x):
+		a = to
+		b = from
+	var line := Hex.line(a, b)
+	var start := LineOfSight.ground_m(grid, a) + LineOfSight.EYE_HEIGHT_M
+	var end := LineOfSight.ground_m(grid, b) + LineOfSight.EYE_HEIGHT_M
+	var steps := line.size() - 1
+	for i in range(1, steps):
+		var c := line[i]
+		if _has_smoke(smoke_hexes, c):
+			return false
+		if not grid.has_tile(c):
+			continue
+		var sight := lerpf(start, end, float(i) / steps)
+		if LineOfSight.ground_m(grid, c) + LineOfSight.obstacle_m(grid, c) > sight:
+			return false
+	return true
+
+
+static func _has_smoke(smoke_hexes: Array[Dictionary], c: Vector2i) -> bool:
+	for s in smoke_hexes:
+		if s["coord"] == c:
+			return true
+	return false

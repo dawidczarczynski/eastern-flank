@@ -29,3 +29,8 @@ A survey of the code showed that the tactical rules depend on the hex grid throu
 - (−) Balance data in hexes (ranges, movement points, unit stats, scenario placement) must be converted; matches (`tools/simulate.sh`) are re-balanced afterwards.
 - (−) Pathfinding and raycasts are more expensive than hex Dijkstra; budgets and caching are part of TASK-206 (the AI loop must stay fast, `tools/check.sh --full` time must not grow noticeably).
 - (−) Replays and saves from before the cutover stop loading (the command format changes, see TASK-208).
+
+## Addendum 2026-12-29 (TASK-213, human)
+
+- **The hidden lattice stays in the battle.** `HexGrid` remains the storage of the imported terrain (terrain type, elevation, road / river / rail links); no rule, range, input or picture of the battle counts or shows tiles. Removing it would mean a new import format and new maps for no gain the player sees. Decision 7 is done with that limit: `tests/unit/test_hex_use.gd` lists every reader with its reason.
+- **The operational layer keeps its 5 km hexes for the rules** (hidden, ADR 0028 "hexes are mechanics only"). Decision 8 is closed: no hex-free redesign of control, movement or contact is planned.

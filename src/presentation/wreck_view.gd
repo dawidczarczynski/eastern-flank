@@ -35,18 +35,20 @@ var _length := 0.0  # longest side of the body at scale 1 (ModelSizeFloor)
 
 
 ## `body` is the unit's model pivot with its local transform kept (the wreck stands at the
-## unit's position); `quality` is GraphicsQuality.features (smoke and fire need `particles` and
-## the pools; without them the wreck is just the burnt hull).
+## unit's position, metre point `at`, on the ground of `radius_m` it covered); `quality` is
+## GraphicsQuality.features (smoke and fire need `particles` and the pools; without them the wreck
+## is just the burnt hull).
 func setup(
 	id: int,
-	coord: Vector2i,
+	at: Vector2,
+	radius_m: float,
 	body: Node3D,
 	quality: Dictionary,
 	smoke_pool: WreckSmokePool = null,
 	light_pool: FireLightPool = null
 ) -> void:
 	unit_id = id
-	life = WreckLife.new(coord)
+	life = WreckLife.new(at, radius_m)
 	_body = body
 	add_child(body)
 	_length = ModelSizeFloor.length_of(MotionFx.model_bounds(body))
@@ -58,10 +60,6 @@ func setup(
 			_smoke_pool.register(self)
 		_fire_on = _light_pool != null
 		_publish_fire(FIRE_ENERGY)
-
-
-func coord() -> Vector2i:
-	return life.coord
 
 
 func is_hidden() -> bool:
@@ -100,9 +98,9 @@ func on_turn_started() -> void:
 		_stop_fire()
 
 
-## A living unit finished a move on `to`: if that is this wreck's tile, hide it.
-func on_unit_moved(to: Vector2i) -> void:
-	if life.on_unit_moved(to):
+## A living unit covering `radius_m` finished a move at `to`: standing on this wreck, it hides it.
+func on_unit_moved(to: Vector2, radius_m: float) -> void:
+	if life.on_unit_moved(to, radius_m):
 		_apply_smoke()
 		_stop_fire()
 		_fade_out()

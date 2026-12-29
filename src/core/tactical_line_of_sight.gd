@@ -130,18 +130,6 @@ static func blocker(
 	return -1.0
 
 
-## Smoke hexes ({coord, owner}, the form LineOfSight takes) as smoke circles, to compare the two
-## rules (removed with the tactical hex code in TASK-213): the hex centre and the Smoke
-## order's radius_m (data/orders/smoke.tres).
-static func smoke_circles(map: TacticalMap, smoke_hexes: Array[Dictionary]) -> PackedVector3Array:
-	var result := PackedVector3Array()
-	var radius := float(OrderRules.definition(OrderRules.SMOKE).radius_m)
-	for s in smoke_hexes:
-		var centre := map.hex_centre(s["coord"])
-		result.append(Vector3(centre.x, centre.y, radius))
-	return result
-
-
 ## Whether the segment a-b passes inside a circle that contains neither end; "inside" = more than
 ## _EPSILON_M within the rim, so float noise never decides a tangent ray.
 static func smoke_blocks(a: Vector2, b: Vector2, zones: PackedVector3Array) -> bool:

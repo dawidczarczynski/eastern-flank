@@ -177,7 +177,7 @@ func show_unit(unit_definition: UnitDefinition, unit_faction: FactionDefinition)
 	clear()
 	_definition = unit_definition
 	_faction = unit_faction
-	var unit := Unit.new(0, 0, unit_definition, Vector2i.ZERO)
+	var unit := Unit.new(0, 0, unit_definition, Vector2.ZERO)
 	_view = UnitView.new()
 	_view.quality = quality
 	add_child(_view)
@@ -462,7 +462,7 @@ func _adopt_wreck(dying: UnitView) -> void:
 	_wreck = WreckView.new()
 	_wreck.position = dying.position
 	add_child(_wreck)
-	_wreck.setup(dying.unit_id, Vector2i.ZERO, body, quality)
+	_wreck.setup(dying.unit_id, Vector2.ZERO, 0.0, body, quality)
 
 
 # --- Scenery ----------------------------------------------------------------------------------

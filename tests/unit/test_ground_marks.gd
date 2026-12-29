@@ -75,7 +75,7 @@ func test_short_paths_give_nothing() -> void:
 func test_indirect_fire_leaves_two_or_three_craters_near_the_target() -> void:
 	var centre := Vector3(4, 0.5, 2)
 	for event_index in 40:
-		var marks := GroundMarks.craters(event_index, centre, 5, 3, false)
+		var marks := GroundMarks.craters(event_index, centre, 1250.0, 750.0, false)
 		assert_true(marks.size() >= 2 and marks.size() <= 3, "2-3 craters")
 		for mark in marks:
 			assert_eq(mark["kind"], GroundMarks.KIND_CRATER)
@@ -86,7 +86,7 @@ func test_indirect_fire_leaves_two_or_three_craters_near_the_target() -> void:
 			assert_true(
 				radius >= lo and radius <= GroundMarks.crater_radius_max() + 0.0001, "radius"
 			)
-		var scorch := GroundMarks.impact_scorch(event_index, centre, 5, 3, false)
+		var scorch := GroundMarks.impact_scorch(event_index, centre, 1250.0, 750.0, false)
 		assert_eq(scorch.size(), 1)
 		assert_true(
 			absf(scorch[0]["length"] * 0.5 - GroundMarks.impact_scorch_radius()) < 0.0001,
@@ -96,22 +96,23 @@ func test_indirect_fire_leaves_two_or_three_craters_near_the_target() -> void:
 
 func test_direct_fire_and_counters_leave_nothing() -> void:
 	var centre := Vector3.ZERO
-	assert_eq(GroundMarks.craters(1, centre, 5, 1, false).size(), 0, "distance 1")
-	assert_eq(GroundMarks.craters(1, centre, 1, 3, false).size(), 0, "range 1")
-	assert_eq(GroundMarks.craters(1, centre, 5, 3, true).size(), 0, "counter")
-	assert_eq(GroundMarks.impact_scorch(1, centre, 5, 1, false).size(), 0)
+	assert_eq(GroundMarks.craters(1, centre, 1250.0, 250.0, false).size(), 0, "distance 1")
+	assert_eq(GroundMarks.craters(1, centre, 250.0, 750.0, false).size(), 0, "range 1")
+	assert_eq(GroundMarks.craters(1, centre, 1250.0, 750.0, true).size(), 0, "counter")
+	assert_eq(GroundMarks.impact_scorch(1, centre, 1250.0, 250.0, false).size(), 0)
 
 
 func test_craters_are_deterministic_per_event_index() -> void:
 	var centre := Vector3(1, 0, 1)
 	assert_eq(
-		GroundMarks.craters(7, centre, 5, 3, false), GroundMarks.craters(7, centre, 5, 3, false)
+		GroundMarks.craters(7, centre, 1250.0, 750.0, false),
+		GroundMarks.craters(7, centre, 1250.0, 750.0, false)
 	)
 	var differs := false
 	for i in range(8, 20):
 		if (
-			GroundMarks.craters(i, centre, 5, 3, false)
-			!= GroundMarks.craters(7, centre, 5, 3, false)
+			GroundMarks.craters(i, centre, 1250.0, 750.0, false)
+			!= GroundMarks.craters(7, centre, 1250.0, 750.0, false)
 		):
 			differs = true
 	assert_true(differs, "other events differ")

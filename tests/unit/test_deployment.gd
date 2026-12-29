@@ -3,6 +3,7 @@ extends TestCase
 ## may stand. Also the tile bridge of the view: what it offers is a valid move.
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 
 
 func test_first_free_keeps_the_spacing_and_the_order() -> void:
@@ -53,8 +54,8 @@ func test_every_tile_the_bridge_offers_is_a_valid_move() -> void:
 			unit = state.add_unit(0, Fixtures.infantry(), Fixtures.at(c))
 			break
 	state.add_unit(0, Fixtures.infantry(), unit.position + Vector2(130, 0))
-	var reach := HexBridge.reachable(state, unit, unit.move_budget_left)
+	var reach := Tiles.reachable(state, unit, unit.move_budget_left)
 	assert_true(reach.size() > 3)
 	for c: Vector2i in reach:
-		var command := MoveUnitCommand.new(unit.id, HexBridge.centre(state, c))
+		var command := MoveUnitCommand.new(unit.id, Tiles.centre(state, c))
 		assert_eq(command.validate(state), "", "tile %s" % c)

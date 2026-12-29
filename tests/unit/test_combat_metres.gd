@@ -1,10 +1,11 @@
 extends TestCase
 ## Metre-distance combat (TASK-207, ADR 0029 decision 4): AttackCommand.hit_on_at_m,
 ## fire_problem_m and CombatForecast.compute_at_m take a distance in metres. At the converted
-## distance of N hexes (TacticalSpace.hexes_to_m) they give what the hex rules before TASK-208 gave
+## distance of N hexes (Tiles.metres) they give what the hex rules before TASK-208 gave
 ## for N; those two formulas live on here as the reference (_hex_range_factor, _hex_hit_on).
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 const UNITS_DIR := "res://data/units/"
 const RADIUS := 8
 
@@ -25,7 +26,7 @@ func _units() -> Array[UnitDefinition]:
 
 
 func _pitch_ranges(def: UnitDefinition) -> bool:
-	var pitch := TacticalSpace.hexes_to_m(1)
+	var pitch := Tiles.metres(1)
 	return def.effective_range_m % pitch == 0 and def.max_range_m % pitch == 0
 
 
@@ -35,8 +36,8 @@ func _pitch_ranges(def: UnitDefinition) -> bool:
 ## is continuous between ranges that are not whole hexes, see the Implementation notes).
 func _compared(def: UnitDefinition) -> Array[int]:
 	var result: Array[int] = []
-	var eff := def.effective_hexes()
-	var top := def.max_hexes() + 2 if _pitch_ranges(def) else eff
+	var eff := _effective_tiles(def)
+	var top := _max_tiles(def) + 2 if _pitch_ranges(def) else eff
 	for n in top + 1:
 		if n <= 6 or (n >= eff - 2 and (n <= eff + 6 or n >= top - 4 or n % 7 == 0)):
 			result.append(n)
@@ -52,7 +53,7 @@ func _check_hit_on(vehicle_level: bool) -> void:
 			var victim := state.add_unit(1, victim_def, Fixtures.at(Vector2i(1, 0)))
 			for n in _compared(striker_def):
 				for modifier in [0, -1]:
-					var m := float(TacticalSpace.hexes_to_m(n))
+					var m := float(Tiles.metres(n))
 					assert_eq(
 						AttackCommand.hit_on_at_m(state, striker, victim, m, modifier),
 						_hex_hit_on(striker, victim, n, modifier),
@@ -71,7 +72,7 @@ func test_hit_on_at_metres_equals_hexes_vehicle_level() -> void:
 func test_range_factor_at_metres_equals_hexes() -> void:
 	for def in _units():
 		for n in _compared(def):
-			var m := float(TacticalSpace.hexes_to_m(n))
+			var m := float(Tiles.metres(n))
 			assert_true(
 				absf(AttackCommand.range_factor_m(def, m) - _hex_range_factor(def, n)) < 1e-9,
 				"%s at %d" % [def.id, n]
@@ -88,7 +89,7 @@ func test_metre_falloff_is_continuous_between_hexes() -> void:
 func test_fire_problem_at_metres_equals_hexes() -> void:
 	for def in _units():
 		for n in 200:
-			var m := float(TacticalSpace.hexes_to_m(n))
+			var m := float(Tiles.metres(n))
 			for los in [true, false]:
 				var hex := _hex_fire_problem(def, n, los)
 				assert_eq(
@@ -150,8 +151,8 @@ func test_real_hex_centres_shoot_like_hexes() -> void:
 
 ## The falloff of the hex rules.
 func _hex_range_factor(def: UnitDefinition, n: int) -> float:
-	var span := def.max_hexes() - def.effective_hexes()
-	var over := maxi(0, n - def.effective_hexes())
+	var span := _max_tiles(def) - _effective_tiles(def)
+	var over := maxi(0, n - _effective_tiles(def))
 	if span <= 0 or over <= 0:
 		return 1.0
 	return float(2 * span - over) / (2 * span)
@@ -160,8 +161,8 @@ func _hex_range_factor(def: UnitDefinition, n: int) -> float:
 ## The hit threshold of the hex rules at `n` hexes.
 func _hex_hit_on(striker: Unit, victim: Unit, n: int, modifier: int = 0) -> int:
 	var definition := striker.definition
-	var span := definition.max_hexes() - definition.effective_hexes()
-	var over := maxi(0, n - definition.effective_hexes())
+	var span := _max_tiles(definition) - _effective_tiles(definition)
+	var over := maxi(0, n - _effective_tiles(definition))
 	if state.vehicle_level:
 		return VehicleCombat.hit_on(
 			HitTable.shipped().chance(VehicleCombat.margin(state, striker, victim, modifier)),
@@ -175,9 +176,9 @@ func _hex_hit_on(striker: Unit, victim: Unit, n: int, modifier: int = 0) -> int:
 ## AttackCommand.fire_problem's verdict for hex distance n with line of sight `los`, without a
 ## map (the same order of checks).
 func _hex_fire_problem(def: UnitDefinition, n: int, los: bool) -> String:
-	if n > def.max_hexes():
+	if n > _max_tiles(def):
 		return "out_of_range"
-	if n < def.min_hexes():
+	if n < _min_tiles(def):
 		return "too_close"
 	if not def.is_indirect() and not los:
 		return "no_line_of_sight"
@@ -186,7 +187,6 @@ func _hex_fire_problem(def: UnitDefinition, n: int, los: bool) -> String:
 
 func _same_forecast(a: CombatForecast, b: CombatForecast, label: String) -> void:
 	for field in [
-		"distance",
 		"range_factor",
 		"line_of_sight",
 		"problem",
@@ -219,9 +219,9 @@ func test_forecast_at_metres_equals_hexes() -> void:
 					d.position = Fixtures.at(Vector2i(n, 0))
 					var hex := CombatForecast.compute(state, a, d)
 					var metres := CombatForecast.compute_at_m(
-						state, a, d, float(TacticalSpace.hexes_to_m(n)), hex.line_of_sight
+						state, a, d, float(Tiles.metres(n)), hex.line_of_sight
 					)
-					assert_eq(metres.distance_m, float(TacticalSpace.hexes_to_m(n)))
+					assert_eq(metres.distance_m, float(Tiles.metres(n)))
 					_same_forecast(
 						metres,
 						hex,
@@ -237,3 +237,18 @@ func test_forecast_at_metres_without_line_of_sight() -> void:
 	var hex := CombatForecast.compute(state, a, d)
 	assert_false(hex.line_of_sight)
 	_same_forecast(CombatForecast.compute_at_m(state, a, d, 1000.0, false), hex, "forest")
+
+
+## The ranges as the hex rules counted them: whole tiles, the minimum rounded up.
+@warning_ignore("integer_division")
+static func _effective_tiles(def: UnitDefinition) -> int:
+	return def.effective_range_m / TacticalSpace.TILE_PITCH_M
+
+
+@warning_ignore("integer_division")
+static func _max_tiles(def: UnitDefinition) -> int:
+	return def.max_range_m / TacticalSpace.TILE_PITCH_M
+
+
+static func _min_tiles(def: UnitDefinition) -> int:
+	return ceili(float(def.min_range_m) / TacticalSpace.TILE_PITCH_M)

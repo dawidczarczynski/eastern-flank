@@ -2,8 +2,6 @@ class_name UnitDefinition
 extends Resource
 ## Static data for a unit type. Instances are kept as .tres files in data/units/.
 
-## Size of a tactical hex in metres: the scale of the weapon ranges (TASK-131a).
-const HEX_METRES := 250
 const FIRE_DIRECT := &"direct"
 const FIRE_INDIRECT := &"indirect"
 ## Damage-state effects (`damaged_effect`) of a vehicle-level unit at HP <= half its element HP.
@@ -31,16 +29,15 @@ const EFFECT_MOVE_MINUS_1 := &"move_minus_1"
 ## Radius in metres of the ground the unit covers (vehicle length / squad spread).
 @export var footprint_radius_m: int = 6
 ## Radius in metres of the ground a whole company covers (company-level battles, TASK-208), well
-## below half a 250 m tile so two companies can stand on neighbouring tiles.
+## below 125 m so two companies can stand 250 m apart.
 @export var company_footprint_radius_m: int = 60
 @export var move_points: int = 3
 @export var attack: int = 4
 @export var defense: int = 2
-## Weapon reach in real metres (TASK-131a, GDD "Stat derivation rules" → "Attack range"),
-## converted to hexes of HEX_METRES by effective_hexes() / max_hexes() / min_hexes(). Up to the
-## effective range a shot has its full hit chance, falling linearly to 50 % at the maximum
-## range (the last hex where the unit may fire); targets closer than the minimum cannot be hit
-## (0 = none). The defaults reach exactly the adjacent hex.
+## Weapon reach in real metres (TASK-131a, GDD "Stat derivation rules" → "Attack range"). Up to
+## the effective range a shot has its full hit chance, falling linearly to 50 % at the maximum
+## range (the farthest the unit may fire); targets closer than the minimum cannot be hit
+## (0 = none).
 @export var effective_range_m: int = 250
 @export var max_range_m: int = 250
 @export var min_range_m: int = 0
@@ -52,23 +49,6 @@ const EFFECT_MOVE_MINUS_1 := &"move_minus_1"
 @export var fire_sound: StringName = &"rifle"
 @export var engine_sound: StringName = &"none"
 @export var move_sound: StringName = &"none"
-
-## Hexes of full effect: floor(effective_range_m / HEX_METRES).
-@warning_ignore("integer_division")
-func effective_hexes() -> int:
-	return effective_range_m / HEX_METRES
-
-
-## The last hex distance the unit may fire at: floor(max_range_m / HEX_METRES).
-@warning_ignore("integer_division")
-func max_hexes() -> int:
-	return max_range_m / HEX_METRES
-
-
-## Hex distances below this cannot be hit: ceil(min_range_m / HEX_METRES); 0 = no minimum.
-@warning_ignore("integer_division")
-func min_hexes() -> int:
-	return (min_range_m + HEX_METRES - 1) / HEX_METRES
 
 
 ## Footprint radius in metres of one battle unit: a single vehicle / squad in a vehicle-level

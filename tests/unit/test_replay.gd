@@ -1,6 +1,7 @@
 extends TestCase
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 
 const SEED := 12345
 const FIXTURE_PATH := "res://tests/fixtures/replays/suwalki_battle_12345.json"
@@ -12,16 +13,16 @@ const FACTIONS := '["poland", "russia"]'
 func _three_command_sim() -> GameSimulation:
 	var sim := GameSimulation.new(Scenario.suwalki_battle(SEED))
 	var unit := sim.state.get_unit(1)
-	var own := HexBridge.hex_of(sim.state, unit)
+	var own := Tiles.hex_of(sim.state, unit)
 	var step := Vector2i.ZERO
 	var found := false
-	for c: Vector2i in HexBridge.reachable(sim.state, unit, unit.move_budget_left):
+	for c: Vector2i in Tiles.reachable(sim.state, unit, unit.move_budget_left):
 		if Hex.distance(own, c) == 1:
 			step = c
 			found = true
 			break
 	assert_true(found, "unit 1 has no free neighbour")
-	assert_true(sim.execute(MoveUnitCommand.new(1, HexBridge.centre(sim.state, step))))
+	assert_true(sim.execute(MoveUnitCommand.new(1, Tiles.centre(sim.state, step))))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	assert_true(sim.execute(EndTurnCommand.new()))
 	return sim

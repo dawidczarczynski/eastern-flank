@@ -70,8 +70,9 @@ func _ensure_pools() -> void:
 	add_child(_motion_pool)
 
 
-## Moves the dying `view`'s body into a new WreckView at the same place, on tile `coord`.
-func adopt(view: UnitView, coord: Vector2i) -> WreckView:
+## Moves the dying `view`'s body into a new WreckView at the same place: metre point
+## `at`, on the ground of `radius_m` the unit covered.
+func adopt(view: UnitView, at: Vector2, radius_m: float) -> WreckView:
 	var body := view.take_body()
 	if body == null:
 		return null
@@ -80,7 +81,7 @@ func adopt(view: UnitView, coord: Vector2i) -> WreckView:
 	wreck.position = view.position
 	add_child(wreck)
 	_ensure_pools()
-	wreck.setup(view.unit_id, coord, body, quality, _smoke_pool, _light_pool)
+	wreck.setup(view.unit_id, at, radius_m, body, quality, _smoke_pool, _light_pool)
 	_wrecks.append(wreck)
 	return wreck
 
@@ -89,18 +90,10 @@ func wrecks() -> Array[WreckView]:
 	return _wrecks
 
 
-## The wreck standing on `coord` that is still shown, or null.
-func visible_wreck_at(coord: Vector2i) -> WreckView:
+## A unit covering `radius_m` finished a move at metre point `to`.
+func on_unit_moved(to: Vector2, radius_m: float) -> void:
 	for wreck in _wrecks:
-		if wreck.coord() == coord and not wreck.is_hidden():
-			return wreck
-	return null
-
-
-## A unit finished a move on `to`.
-func on_unit_moved(to: Vector2i) -> void:
-	for wreck in _wrecks:
-		wreck.on_unit_moved(to)
+		wreck.on_unit_moved(to, radius_m)
 
 
 func on_turn_started() -> void:

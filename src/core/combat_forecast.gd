@@ -11,8 +11,6 @@ const HIGH_QUANTILE := 0.90
 ## Tolerance of the percentile comparison (the cumulative sums are floats).
 const _EPSILON := 1e-9
 
-## The distance rounded to whole tactical hexes (TacticalSpace.TILE_PITCH_M), for the HUD.
-var distance: int
 ## Distance in metres.
 var distance_m: float
 ## Share of the attacker's full hit chance left at that distance (AttackCommand.range_factor_m).
@@ -92,7 +90,6 @@ static func compute_at_m(
 ) -> CombatForecast:
 	var f := CombatForecast.new()
 	f.distance_m = distance_m
-	f.distance = roundi(distance_m / TacticalSpace.TILE_PITCH_M)
 	f.range_factor = AttackCommand.range_factor_m(attacker.definition, distance_m)
 	f.line_of_sight = line_of_sight
 	f.problem = AttackCommand.fire_problem_m(attacker.definition, distance_m, line_of_sight)

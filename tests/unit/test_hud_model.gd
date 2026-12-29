@@ -2,6 +2,7 @@
 extends TestCase
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 const ABRAMS := preload("res://data/units/m1a2_sepv3.tres")
 const SQUAD := preload("res://data/units/pl_mech_infantry.tres")
 const HOMAR := preload("res://data/units/homar_k.tres")
@@ -187,12 +188,12 @@ func test_destroy_chance_text_at_the_edges() -> void:
 
 func test_forecast_only_for_a_valid_target() -> void:
 	assert_eq(HudModel.attack_forecast(state, attacker.id, victim.id).size(), 3)
-	var far := HexBridge.unit_at(state, Vector2i(3, 0))
+	var far := Tiles.unit_at(state, Vector2i(3, 0))
 	assert_true(HudModel.attack_forecast(state, attacker.id, far.id).is_empty())  # out of range
 	assert_eq(HudModel.attack_tag(state, attacker.id, victim.id).size(), 4)
 	assert_true(HudModel.attack_tag(state, attacker.id, far.id).is_empty())
 	assert_true(HudModel.attack_tag(state, -1, victim.id).is_empty())
-	var own := HexBridge.unit_at(state, Vector2i(-3, 0))
+	var own := Tiles.unit_at(state, Vector2i(-3, 0))
 	assert_true(HudModel.attack_forecast(state, attacker.id, own.id).is_empty())
 	assert_true(HudModel.attack_forecast(state, -1, victim.id).is_empty())  # nothing selected
 	attacker.has_attacked = true

@@ -2,6 +2,7 @@
 extends TestCase
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 
 var sim: GameSimulation
 var state: GameState
@@ -160,7 +161,7 @@ func test_hp_does_not_go_below_zero() -> void:
 func test_dead_unit_is_not_returned_and_does_not_block() -> void:
 	enemy.hp = 2
 	sim.execute(AttackCommand.new(_sure(2).id, enemy.id))
-	assert_eq(HexBridge.unit_at(state, Vector2i(1, 0)), null)
+	assert_eq(Tiles.unit_at(state, Vector2i(1, 0)), null)
 	assert_false(state.units_of(1).has(enemy))
 	assert_eq(state.units_of(1).size(), 1)
 	assert_true(state.units_near(Fixtures.at(Vector2i(1, 0)), 100.0).is_empty())
@@ -263,7 +264,7 @@ func test_attack_applies_terrain_defense() -> void:
 func test_tiles_in_range_one_in_the_middle_is_six_tiles() -> void:
 	var state := Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
 	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 1), Fixtures.at(Vector2i(0, 0)))
-	var tiles := HexBridge.tiles_in_range(state, unit)
+	var tiles := Tiles.tiles_in_range(state, unit)
 	assert_eq(tiles.size(), 6)
 	assert_false(tiles.has(Fixtures.hex(unit.position)))
 
@@ -271,14 +272,14 @@ func test_tiles_in_range_one_in_the_middle_is_six_tiles() -> void:
 func test_tiles_in_range_two_in_the_middle_is_eighteen_tiles() -> void:
 	var state := Fixtures.battle(Fixtures.plains_grid(3), 2, 1)
 	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 2), Fixtures.at(Vector2i(0, 0)))
-	assert_eq(HexBridge.tiles_in_range(state, unit).size(), 18)
+	assert_eq(Tiles.tiles_in_range(state, unit).size(), 18)
 
 
 func test_tiles_in_range_near_the_edge_only_contains_grid_tiles() -> void:
 	var grid := Fixtures.plains_grid(3)
 	var state := Fixtures.battle(grid, 2, 1)
 	var unit := state.add_unit(0, Fixtures.fighter(4, 2, 10, 5), Fixtures.at(Vector2i(3, 0)))
-	var tiles := HexBridge.tiles_in_range(state, unit)
+	var tiles := Tiles.tiles_in_range(state, unit)
 	# Radius-3 grid has 37 tiles; all except the unit's own are within distance 5 of (3, 0).
 	var expected := 0
 	for c in grid.coords():

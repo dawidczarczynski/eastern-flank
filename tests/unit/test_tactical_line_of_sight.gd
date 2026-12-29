@@ -4,6 +4,7 @@ extends TestCase
 ## agrees with LineOfSight apart from the documented differences.
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 const SAMPLE_PATH := "res://tests/fixtures/maps/sample_map.tres"
 const EYE := LineOfSight.EYE_HEIGHT_M
 var no_smoke := PackedVector3Array()
@@ -217,17 +218,6 @@ func test_prime_builds_the_metre_ground_ahead() -> void:
 	assert_eq(map.ground_m_at(map.hex_centre(c)), 0.0)
 
 
-func test_smoke_hexes_become_circles() -> void:
-	var smoke: Array[Dictionary] = [{"coord": Vector2i(2, 0), "owner": 0}]
-	var circles := TacticalLineOfSight.smoke_circles(map, smoke)
-	assert_eq(circles.size(), 1)
-	var centre := map.hex_centre(Vector2i(2, 0))
-	assert_true(Vector2(circles[0].x, circles[0].y).distance_to(centre) < 1e-3, "centre")
-	assert_eq(circles[0].z, float(OrderRules.definition(OrderRules.SMOKE).radius_m))
-	assert_false(_sees(Vector2i(0, 0), Vector2i(4, 0), circles))
-	assert_true(_sees(Vector2i(0, 0), Vector2i(0, 4), circles))
-
-
 ## Ground in metres: HexGrid.elevation_m where known, else elevation x ELEVATION_METRES, blended
 ## between hex centres like TerrainSurface on authored maps.
 func test_ground_metres_at_hex_centres() -> void:
@@ -259,7 +249,7 @@ func _compare(tmap: TacticalMap, max_hexes: int, source_step := 3) -> Array:
 			if i == j or Hex.distance(a, b) > max_hexes:
 				continue
 			total += 1
-			var hex := LineOfSight.visible(g, a, b)
+			var hex := Tiles.hex_visible(g, a, b)
 			var ray := TacticalLineOfSight.visible(
 				tmap, tmap.hex_centre(a), tmap.hex_centre(b), EYE, EYE, no_smoke
 			)

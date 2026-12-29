@@ -30,11 +30,11 @@ const TRACK_REAR_M := 2.5
 const IFV_TRACK_M := 3.15
 const CRATER_MIN := 2
 const CRATER_MAX := 3
-## Craters lie within this distance of the target tile centre; radius range.
+## Craters lie within this distance of the target; radius range.
 const CRATER_SPREAD := 0.35
-## Minimum attack range and target distance (tiles) of fire that craters the ground.
-const INDIRECT_RANGE := 2
-const INDIRECT_DISTANCE := 2
+## Minimum attack range and target distance (metres) of fire that craters the ground.
+const INDIRECT_RANGE_M := 500.0
+const INDIRECT_DISTANCE_M := 375.0
 const _EVENT_SALT := 58027
 
 
@@ -103,18 +103,18 @@ static func track_width(unit_class: StringName, mobility: StringName = &"wheeled
 	return 0.0
 
 
-## Whether fire from an attacker with `attacker_range` at a target `distance` tiles away is
+## Whether fire from an attacker reaching `range_m` metres at a target `distance_m` away is
 ## indirect (rocket) fire that leaves marks; counter-attacks and direct fire do not.
-static func is_indirect(attacker_range: int, distance: int, counter: bool) -> bool:
-	return not counter and attacker_range >= INDIRECT_RANGE and distance >= INDIRECT_DISTANCE
+static func is_indirect(range_m: float, distance_m: float, counter: bool) -> bool:
+	return not counter and range_m >= INDIRECT_RANGE_M and distance_m >= INDIRECT_DISTANCE_M
 
 
-## 2-3 craters around the target tile centre; empty for direct fire and counter-attacks.
+## 2-3 craters around the target; empty for direct fire and counter-attacks.
 static func craters(
-	event_index: int, target_center: Vector3, attacker_range: int, distance: int, counter: bool
+	event_index: int, target_center: Vector3, range_m: float, distance_m: float, counter: bool
 ) -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
-	if not is_indirect(attacker_range, distance, counter):
+	if not is_indirect(range_m, distance_m, counter):
 		return marks
 	var rng := _rng(event_index, 1)
 	var count := rng.randi_range(CRATER_MIN, CRATER_MAX)
@@ -132,17 +132,17 @@ static func craters(
 
 ## The scorch blob that goes with the craters of the same event (empty without craters).
 static func impact_scorch(
-	event_index: int, target_center: Vector3, attacker_range: int, distance: int, counter: bool
+	event_index: int, target_center: Vector3, range_m: float, distance_m: float, counter: bool
 ) -> Array[Dictionary]:
 	var marks: Array[Dictionary] = []
-	if is_indirect(attacker_range, distance, counter):
+	if is_indirect(range_m, distance_m, counter):
 		var rng := _rng(event_index, 2)
 		var radius := impact_scorch_radius()
 		marks.append(_round_mark(KIND_SCORCH, target_center, rng, radius, radius))
 	return marks
 
 
-## The scorched patch a destroyed unit leaves on its tile.
+## The scorched patch a destroyed unit leaves.
 static func death_scorch(event_index: int, center: Vector3) -> Dictionary:
 	var radius := death_scorch_radius()
 	return _round_mark(KIND_SCORCH, center, _rng(event_index, 3), radius, radius)

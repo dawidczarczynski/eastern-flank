@@ -120,7 +120,7 @@ func test_tank_wreck_and_squad_losses_change_no_game_state() -> void:
 	squad.play_hit(1)
 	tank.begin_wreck_death()
 	tank.set_wreck_time(UnitView.WRECK_DURATION)
-	_wrecks.adopt(tank, Vector2i(1, 0))
+	_wrecks.adopt(tank, Fixtures.at(Vector2i(1, 0)), 60.0)
 	assert_eq(_state.snapshot(), before)
 	assert_eq(_state.map.grid().coords().size(), reach_before)
 

@@ -41,7 +41,7 @@ func test_marks_have_real_sizes() -> void:
 	assert_true(_near(_m(GroundMarks.death_scorch_radius()) * 2.0, 10.0))
 	assert_true(_near(_m(GroundMarks.impact_scorch_radius()) * 2.0, 5.0))
 	for i in 20:
-		for mark in GroundMarks.craters(i, Vector3.ZERO, 5, 3, false):
+		for mark in GroundMarks.craters(i, Vector3.ZERO, 1250.0, 750.0, false):
 			assert_true(_in_range(_m(mark["length"]), 2.0, 5.0), "crater %d" % i)
 	var tracks := GroundMarks.track_segments(
 		PackedVector3Array([Vector3.ZERO, Vector3(0, 0, 1)]), &"tank"

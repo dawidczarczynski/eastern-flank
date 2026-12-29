@@ -1168,7 +1168,7 @@ func debug_hover_hex(spec: String) -> void:
 		if parts.size() == 2:
 			coord = MapTiles.offset_to_axial(parts[0].to_int(), parts[1].to_int())
 	if coord != null:
-		_debug_hover(HexBridge.centre(_sim.state, coord))
+		_debug_hover(TacticalSpace.snap(_sim.state.map.hex_centre(coord)))
 
 
 ## Screenshot hook (tag/ring shots), debug only: puts `target_id` next to `attacker_id` directly.
@@ -1475,11 +1475,11 @@ func _flatten_under(view: UnitView, definition: UnitDefinition) -> void:
 		TrackLanes.rest(field, view.position, view.facing_yaw(), width)
 
 
-## Terrain type of the tile under (x, z); plains off the map (the dust colour under a vehicle).
+## Terrain type under (x, z); plains off the map (the dust colour under a vehicle).
 func _terrain_at(x: float, z: float) -> int:
-	var grid := _sim.state.map.grid()
-	var coord := Hex.from_world(Vector3(x, 0.0, z), _map_view.hex_size)
-	return int(grid.get_terrain(coord)) if grid.has_tile(coord) else Terrain.Type.PLAINS
+	var p := Vector2(x, z) / _overlays.units_per_metre
+	var map := _sim.state.map
+	return int(map.terrain_at(p)) if map.in_bounds(p) else Terrain.Type.PLAINS
 
 
 ## Overlap layout of the unit markers (TASK-111): a marker that would overlap one closer to the
@@ -2240,10 +2240,10 @@ func _play_event(event: Dictionary) -> Tween:
 						move.finished.connect(
 							_flatten_under.bind(view, definition), CONNECT_ONE_SHOT
 						)
-					# A unit that ends its move on a wreck's tile hides the wreck.
+					# A unit that ends its move on a wreck hides the wreck.
+					var radius_m := _sim.state.radius_of(_sim.state.get_unit(event["unit_id"]))
 					move.finished.connect(
-						_wrecks.on_unit_moved.bind(_sim.state.map.hex_at(event["stopped_at"])),
-						CONNECT_ONE_SHOT
+						_wrecks.on_unit_moved.bind(event["stopped_at"], radius_m), CONNECT_ONE_SHOT
 					)
 			return move
 		&"move_interrupted":
@@ -2482,8 +2482,8 @@ func _on_unit_died(event: Dictionary) -> Tween:
 	if is_wreck:
 		_clear_wreck_ground(view.global_position)
 	if is_wreck:
-		# A vehicle burns black and stays on its tile as a wreck (a dead unit never moves again).
-		return view.play_death(_wrecks.adopt.bind(HexBridge.hex_of(_sim.state, unit)))
+		# A vehicle burns black and stays where it stood as a wreck (a dead unit never moves again).
+		return view.play_death(_wrecks.adopt.bind(unit.position, _sim.state.radius_of(unit)))
 	return view.play_death()
 
 
@@ -2595,13 +2595,12 @@ func debug_first_fight() -> String:
 	return "first_fight played: unit %d fires at %d, which burns out" % [pair.x, pair.y]
 
 
-## Screenshot hook: a view-only move of `unit_id`, `tiles` tiles in Hex.DIRECTIONS[`direction`].
-func debug_move(unit_id: int, direction: int, tiles: int) -> void:
+## Screenshot hook: a view-only move of `unit_id`, `steps` x 250 m, 60 degrees x `direction`
+## counter-clockwise from east.
+func debug_move(unit_id: int, direction: int, steps: int) -> void:
 	var from := _sim.state.get_unit(unit_id).position
-	var step: Vector2i = Hex.DIRECTIONS[direction]
-	var to := (
-		from + _sim.state.map.hex_centre(step * tiles) - _sim.state.map.hex_centre(Vector2i.ZERO)
-	)
+	var along := Vector2.from_angle(-PI / 3.0 * direction)
+	var to := TacticalSpace.snap(from + along * steps * TacticalSpace.TILE_PITCH_M)
 	var path := PackedVector2Array([from, to])
 	_unit_views[unit_id].process_mode = Node.PROCESS_MODE_ALWAYS  # the scene is paused
 	var event := {
@@ -2621,7 +2620,9 @@ func debug_marks_demo(unit_id: int) -> void:
 	if unit == null:
 		push_error("debug_marks_demo: no unit %d" % unit_id)
 		return
-	_marks.debug_demo(unit, HexBridge.hex_of(_sim.state, unit), _map_view.tile_top_position)
+	var pitch := TacticalSpace.TILE_PITCH_M * _overlays.units_per_metre
+	var at := BattleCursor.world_of(_sim.state, unit.position, _map_view.hex_size)
+	_marks.debug_demo(unit, at, pitch, _map_view.ground_point)
 
 
 ## Screenshot debug hook (tools/screenshot.gd, SCREENSHOT_WRECK): the unit's view dies at once
@@ -2635,7 +2636,7 @@ func debug_wreck_demo(unit_id: int) -> void:
 	_unit_views.erase(unit_id)
 	view.begin_wreck_death()
 	view.set_wreck_time(EventQueue.DEATH_DURATION)
-	var wreck := _wrecks.adopt(view, HexBridge.hex_of(_sim.state, unit))
+	var wreck := _wrecks.adopt(view, unit.position, _sim.state.radius_of(unit))
 	wreck.process_mode = Node.PROCESS_MODE_ALWAYS  # the screenshot tool pauses the scene
 	view.queue_free()
 	_burn_ground(1, view.global_position, false)
@@ -2663,8 +2664,10 @@ func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns:
 			continue
 		view.begin_wreck_death()
 		view.set_wreck_time(EventQueue.DEATH_DURATION)
-		var coord := Hex.from_world(view.global_position, _map_view.hex_size)
-		_wrecks.adopt(view, coord).process_mode = Node.PROCESS_MODE_ALWAYS
+		var at := (
+			Vector2(view.global_position.x, view.global_position.z) / _overlays.units_per_metre
+		)
+		_wrecks.adopt(view, at, 0.0).process_mode = Node.PROCESS_MODE_ALWAYS
 		_burn_ground(serial, view.global_position, false)
 		view.queue_free()
 		wreck_count += 1
@@ -2675,10 +2678,10 @@ func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns:
 		if crater_count >= craters:
 			break
 		var at := Vector3(strike.x, _map_view.mesh_height_at(strike.x, strike.y), strike.y)
-		var made := GroundMarks.craters(serial, at, 5, 3, false)
+		var made := GroundMarks.craters(serial, at, 1250.0, 750.0, false)
 		crater_count += made.size()
 		marks.append_array(made)
-		marks.append_array(GroundMarks.impact_scorch(serial, at, 5, 3, false))
+		marks.append_array(GroundMarks.impact_scorch(serial, at, 1250.0, 750.0, false))
 		serial += 1
 	_add_marks(marks, false, false)  # view-only crowd: nothing to settle
 	for spot: Vector2 in plan["burns"]:

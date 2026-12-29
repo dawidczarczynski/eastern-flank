@@ -16,19 +16,12 @@ extends RefCounted
 const DEFAULT_METRES_PER_UNIT := 250.0 / Hex.SQRT3
 ## Positions are snapped to 1 / SNAP_PER_METRE metres.
 const SNAP_PER_METRE := 100.0
-## Tile pitch of the tactical map: centre-to-centre distance of two neighbouring 250 m hexes
-## (sqrt(3) x DEFAULT_METRES_PER_UNIT x Hex.SIZE). The converter between the hex ranges of the
-## balance data and their metre values (TASK-207, ADR 0029 decision 4).
-const TILE_PITCH_M := UnitDefinition.HEX_METRES
+## Spacing in metres of the terrain lattice (centre to centre of two neighbouring tiles of the
+## imported maps, sqrt(3) x DEFAULT_METRES_PER_UNIT). A length of the terrain data, not a rule.
+const TILE_PITCH_M := 250
 ## Largest stored coordinate (centimetres) from_cm_or_null accepts: 100 km, beyond every battle map
 ## and exact in a Vector2 to about 1 cm.
 const _MAX_CM := 10_000_000
-
-
-## Metres of a range of `hexes` tactical hexes (hexes x TILE_PITCH_M): the converter that fills
-## the `*_m` range fields beside the hex ones (OrderDefinition.fill_metres_from_hexes).
-static func hexes_to_m(hexes: int) -> int:
-	return hexes * TILE_PITCH_M
 
 
 ## `p` rounded to the nearest centimetre (halves away from zero). Deterministic and idempotent.

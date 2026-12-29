@@ -4,6 +4,7 @@ extends TestCase
 ## commands that call them.
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 const OBJECTIVE := Vector2i(1, 0)
 
 var state: GameState
@@ -114,8 +115,7 @@ func test_passing_through_an_objective_does_not_capture_it() -> void:
 	_use(Fixtures.objectives(0, [OBJECTIVE], [1], []))
 	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(Vector2i(2, 0)))))
 	assert_true(
-		HexBridge.tiles_along(state, events[0]["path"]).has(OBJECTIVE),
-		"the path crosses the objective"
+		Tiles.tiles_along(state, events[0]["path"]).has(OBJECTIVE), "the path crosses the objective"
 	)
 	assert_eq(state.objective_owners[0], 1)
 	assert_eq(_events_of(&"objective_captured").size(), 0)

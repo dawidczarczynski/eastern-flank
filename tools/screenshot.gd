@@ -896,7 +896,7 @@ func _fail(message: String, exit_code: int) -> void:
 ## view-only from the first frame (TASK-074: aim, ripple salvo, HP steps; no command, no state
 ## change); --frames=N picks the moment (≈ N / 60 s in, the aim takes 2-3 s before the first
 ## launch), e.g. SCREENSHOT_SALVO=4,9 SCREENSHOT_FOCUS=... tools/screenshot.sh --frames=200.
-## SCREENSHOT_MOVE=<unit id>,<direction 0-5>,<tiles> plays a view-only move of that unit from the
+## SCREENSHOT_MOVE=<unit id>,<direction 0-5>,<steps of 250 m> plays a view-only move of it from the
 ## first frame (TASK-064 dust and exhaust, tracks; no command, no state change); --frames=N picks
 ## the moment (≈ N / 60 s in), e.g. SCREENSHOT_MOVE=2,0,3 tools/screenshot.sh --frames=120.
 ## SCREENSHOT_HOVER_UNIT=<unit id> hovers that unit's tile (the target tag over a valid target of

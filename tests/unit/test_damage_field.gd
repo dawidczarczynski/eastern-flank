@@ -159,7 +159,7 @@ func test_items_burn_and_go_by_their_own_threshold() -> void:
 
 
 func test_ground_marks_kinds_become_stamps_tracks_stay_decals() -> void:
-	var crater := GroundMarks.craters(4, Vector3(1, 0, 2), 5, 3, false)[0]
+	var crater := GroundMarks.craters(4, Vector3(1, 0, 2), 1250.0, 750.0, false)[0]
 	var stamp := DamageStamp.from_mark(crater, DamageField.DEPTH_MAX)
 	assert_eq(stamp["kind"], DamageStamp.Kind.CRATER)
 	var radius: float = crater["width"] * 0.5

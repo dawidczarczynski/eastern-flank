@@ -3,6 +3,7 @@ extends TestCase
 ## to where it stopped, and its cost is what the unit pays.
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const Tiles := preload("res://tests/battle_tiles.gd")
 
 var sim: GameSimulation
 var unit: Unit
@@ -68,7 +69,7 @@ func _move(target: Vector2i) -> Dictionary:
 
 
 func _tiles(event: Dictionary) -> Array[Vector2i]:
-	return HexBridge.tiles_along(sim.state, event["path"])
+	return Tiles.tiles_along(sim.state, event["path"])
 
 
 ## The path runs from the origin to `target`'s centre and strays less than half a navigation cell

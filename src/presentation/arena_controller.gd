@@ -17,7 +17,7 @@ const TOOL_NAMES := ["Command", "Place", "Remove"]
 const PANEL_WIDTH := 292.0
 const ROW_LABEL_WIDTH := 104.0
 ## Editable stats of the selected unit: [UnitDefinition property, label, min, max, step]. Ranges
-## are metres, one step = one hex (UnitDefinition.HEX_METRES).
+## are metres, one step = 250 m.
 const STAT_SPECS: Array = [
 	[&"max_hp", "Max HP", 1, 99, 1],
 	[&"move_points", "Move points", 0, 30, 1],
@@ -866,6 +866,6 @@ func _sync_panel() -> void:
 		("Side %d: %s (Tab)" % [_side, _sim.state.player_factions[_side]]).to_upper()
 	)
 	_status.text = (
-		"Turn %d, side %d commands.\nPlace: left click on a tile,\nright click leaves the tool."
+		"Turn %d, side %d commands.\nPlace: left click on the ground,\nright click leaves the tool."
 		% [_sim.state.turn, _sim.state.current_player]
 	)

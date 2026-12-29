@@ -4,7 +4,7 @@ extends TestCase
 
 const Fixtures := preload("res://tests/fixtures.gd")
 ## The longest direct-fire effective range of the shipped units (tank guns, 2000 m).
-const TANK_EFFECTIVE_HEXES := 8
+const TANK_EFFECTIVE_M := 2000
 
 
 func _closest_enemy_pair_m(state: GameState) -> float:
@@ -21,8 +21,8 @@ func test_tank_effective_range_is_the_longest_direct_one() -> void:
 	for faction in FactionRegistry.all():
 		for definition: UnitDefinition in faction.default_force:
 			if not definition.is_indirect():
-				longest = maxi(longest, definition.effective_hexes())
-	assert_eq(longest, TANK_EFFECTIVE_HEXES)
+				longest = maxi(longest, definition.effective_range_m)
+	assert_eq(longest, TANK_EFFECTIVE_M)
 
 
 func test_suwalki_battle_spawns_out_of_effective_range() -> void:
@@ -30,7 +30,7 @@ func test_suwalki_battle_spawns_out_of_effective_range() -> void:
 		[&"poland", &"russia"] as Array[StringName], [&"russia", &"poland"] as Array[StringName]
 	]:
 		var state := Scenario.suwalki_battle(1, factions)
-		assert_true(_closest_enemy_pair_m(state) > TANK_EFFECTIVE_HEXES * 250.0, str(factions))
+		assert_true(_closest_enemy_pair_m(state) > TANK_EFFECTIVE_M, str(factions))
 
 
 func test_artillery_spawns_nearer_the_back_column() -> void:
