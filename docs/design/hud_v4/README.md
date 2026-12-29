@@ -5,6 +5,7 @@ The look of the whole game: battle and operational map, blue and see-through, wi
 | File | Contents |
 |---|---|
 | `hud_and_map.html` | Battle (orders, fire, enemy turn) and operational map (forces, strikes, politics, battle begins) |
+| `installation_markers.html` | Markers of airfields, depots, command posts and air defence on the operational map, all states |
 | `common.css`, `common.js` | Shared tokens, drawings, symbols and map code |
 | `main_menu.html` | Main menu with the moving map and the start sequence |
 | `screens.html` | Main menu (Continue, Campaign, Skirmish, Units, Settings), loading, deployment, pause, battle result, journal, goals, end of the campaign |
@@ -30,6 +31,7 @@ The numbers in the mock-up (losses, prices, names, positions) are sample data, n
 - **Time line** (top centre, 760 x 64 px): turn or day, coming events in amber; in battle the goals as dots, on the operational map the weather and the level of the war.
 - **Ribbon** (bottom, 88 px): gradient `rgba(14,58,106,.42)` to `rgba(8,36,70,.72)`, blur 9 px (to be measured on the RX 580). Unit drawings stand on a 1 px line at 58 px, name and strength dots under it. Vehicles share one scale; infantry is drawn twice as large and centred in its slot. The selected one grows and shows weapons, move and range. End turn is always at the right end. On the operational map the tabs Forces, Strikes, Politics change its contents.
 - **Unit symbols**: own rectangle 24 x 16, enemy diamond 28 x 28, on a thin stem, strength as dots; the selected one is ice with ink lines. A small arrow on the ground shows where the unit faces.
+- **Installation markers** (accepted 2026-12-29, [installation_markers.html](installation_markers.html)): a badge lying on its place, no stem; own a circle 21 px, enemy a six-sided frame 21 x 24 px; four dots 17 px below the middle for what still works, the last one amber; destroyed grey with a cross; silenced air defence grey with an amber stroke and the rounds left; strike target with ice corners (amber = at a cost, 40 % opacity = not allowed). Name only when pointed at. Several at one place stand side by side, 30 x 34 px each.
 - **Battle, move**: smooth reach area (fill `rgba(70,158,255,.17)`, ice outline), track to any point, parts the enemy sees in red, cost in metres, ground and "seen by" at the cursor, a reason when the point can not be reached. Orders stand in an arc beside the unit, keys 1 to 5.
 - **Battle, fire**: light area = what the unit sees, rings every 1 km, hit chance as a ring around the target with the forecast beside it, the point where a forest blocks the line.
 - **Enemy turn**: red tone at the edges, what happened is written on the map and in two lines at the bottom left.

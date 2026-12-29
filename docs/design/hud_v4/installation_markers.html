@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Installation markers, HUD v4</title>
+<style>
+@font-face{font-family:B612;src:url(../../../assets/fonts/b612/B612-Regular.ttf)}
+@font-face{font-family:B612;font-weight:700;src:url(../../../assets/fonts/b612/B612-Bold.ttf)}
+body{margin:0;background:#061320;color:#deF1ff;font:13px/1.5 B612,sans-serif}
+main{width:1360px;margin:0;padding:20px 40px 60px}
+h1{font-size:24px;margin:8px 0}h2{font-size:18px;margin:38px 0 4px}p{max-width:900px;margin:4px 0 12px;color:#b4d0ea}
+svg{display:block;font-family:B612,sans-serif}.row{display:flex;gap:20px;margin-top:12px}
+table{border-collapse:collapse;font-size:12px;flex:1}td{border-top:1px solid rgba(160,210,255,.34);padding:5px 10px 5px 0;vertical-align:top}td:first-child{color:#b4d0ea;white-space:nowrap}
+</style></head><body><main>
+<h1>Installation markers in the HUD v4 look</h1>
+<p>Airfields, depots, command posts and air defence still use the old hexagonal tiles. They need markers that belong with the new unit symbols but are never taken for a formation: an installation does not move, gives no orders and is mostly looked at as a target or as something to protect.</p>
+<p>NATO blue, Russia red. Four dots for how much still works, five dots stay for formations. Own and enemy also differ by shape. Markers close together stand side by side in place of a stack, and formations move aside for them as they do now.</p>
+<div id="v"></div></main>
+<script>
+const C={ice:"#deF1ff",nato:"#8fc8ff",rus:"#ff8070",soft:"#b4d0ea",warn:"#ffc65c",ink:"#06213a",rtext:"#ffd2cb",rdot:"#ffb0a5",nf:"rgba(12,60,112,.86)",rf:"rgba(96,22,20,.86)",out:"rgba(4,24,44,.75)"};
+const P=(d,c,w=1.4,f="none",x="")=>`<path d="${d}" fill="${f}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${x}/>`;
+const T=(x,y,t,c=C.ice,s=11,a="start",b=400)=>`<text x="${x}" y="${y}" fill="${c}" font-size="${s}" font-weight="${b}" text-anchor="${a}" stroke="${C.out}" stroke-width="2.5" paint-order="stroke">${t}</text>`;
+const G=(x,y,s,k=1)=>`<g transform="translate(${x} ${y}) scale(${k})">${s}</g>`;
+const glyph=(t,c,w=1.4)=>({
+ airfield:P("M0-6V6M-6 1L0-2L6 1M-2.5 6H2.5",c,w),
+ depot:P("M-5-4.5H5V4.5H-5ZM-5-1.2H5M-1.2 1.5H1.2",c,w),
+ c2:P("M-4-6V6",c,w)+P("M-4-6L5-3L-4 0Z",c,w,c),
+ ad:P("M-5.5 4.5A5.5 5.5 0 0 1 5.5 4.5ZM0-1V-5.5M-2-4L0-6L2-4",c,w)}[t]);
+const frame={A:o=>o?"M10.5 0A10.5 10.5 0 1 1-10.5 0A10.5 10.5 0 1 1 10.5 0Z":"M0-12L10.5-6V6L0 12L-10.5 6V-6Z",
+ B:o=>o?"M-10-10H10V8H4L0 14L-4 8H-10Z":"M0-14L10-7V8H4L0 14L-4 8H-10V-7Z",C:()=>"M-10-10H10V10H-10Z"};
+const dotY={A:17,B:-17,C:11};
+function mark(v,t,n,o={}){const own=n,side=n?C.nato:C.rus,dead=o.hp===0,hp=o.hp??4;let c=dead?C.soft:side,s="";
+ const fill=dead?"rgba(20,34,50,.8)":o.hover?side:(n?C.nf:C.rf);let ink=o.hover&&!dead?C.ink:c;
+ if(o.quiet)ink=c=C.soft;
+ if(v!="C")s+=P(frame[v](own),c,1.4,fill);else{if(o.hover)s+=P(frame.C(),side,1.2,fill);else s+=glyph(t,C.out,5);
+  if(!own&&!dead)s+=P("M10-9L13-6L10-3L7-6Z",side,1,side)}
+ s+=G(0,v=="B"?-1:0,glyph(t,ink,v=="C"?1.8:1.4),v=="C"?1.15:1);
+ if(dead)s+=P("M-8-8L8 8M8-8L-8 8",C.soft,1.8);
+ else{let y=v=="B"&&!own?-19:v=="C"&&o.hover?15:dotY[v];for(let i=0;i<4;i++){const lit=i<hp,dc=hp<2?C.warn:n?C.ice:C.rdot;s+=`<circle cx="${(i-1.5)*5}" cy="${y}" r="1.9" fill="${lit?dc:C.out}" stroke="${dc}" stroke-width=".7"/>`}}
+ if(o.quiet)s+=P("M-9 9L9-9",C.warn,2)+T(12,-7,o.quiet,C.warn,11,"start",700);
+ if(o.target){const q=o.target=="ok"?C.ice:C.warn,a=19;s+=P(`M${-a}-12V${-a}H-12M12 ${-a}H${a}V-12M${a} 12V${a+3}H12M-12 ${a+3}H${-a}V12`,q,1.8)}
+ return o.dim?`<g opacity=".4">${s}</g>`:s}
+function unit(n,name,left){const c=n?C.nato:C.rus;return P("M0 0V-15",c,1)+`<circle r="2" fill="${c}"/>`+G(0,-29,P(n?"M-12-8H12V8H-12Z":"M0-14L14 0L0 14L-14 0Z",c,1.3,n?C.nf:C.rf)+(n?P("M-12-8L12 8M12-8L-12 8",c,1):"")+P("M-6 0A6 3.5 0 1 0 6 0A6 3.5 0 1 0-6 0",c,1.2)+[0,1,2,3,4].map(i=>`<circle cx="${(i-2)*6}" cy="${n?14:17}" r="2.2" fill="${n?C.ice:C.rdot}"/>`).join(""))+T(left?-17:17,-25,name,n?"#fff":C.rtext,11,left?"end":"start")}
+const NAMES={airfield:"Airfield",depot:"Depot",c2:"Command post",ad:"Air defence"};
+function scene(v){let s=`<rect width="1360" height="300" fill="#164064"/><path d="M790 0L880 300H1360V0Z" fill="#2a3350"/>`+
+ ["M60 60q60-30 110 10t120 20q30 50-40 70t-130-20t-60-80","M480 190q80-40 150 0t60 70q-90 40-170 0t-40-70","M1050 30q70-20 130 20t40 70q-80 30-150-10t-20-80"].map(d=>P(d,"none",0,"rgba(8,40,70,.5)")).join("")+
+ P("M0 230Q200 190 330 170T640 130T960 150T1360 90","#c6d8e8",1.8)+P("M330 170Q360 240 340 300M960 150Q1000 230 1080 300","#7f9cb8",1.2)+P("M900 0Q930 70 1000 120T1090 300","#4a9be8",2)+P("M790 0L880 300",C.ice,1.6,"none",'stroke-dasharray="14 5 3 5"');
+ s+=T(330,206,"Białystok",C.ice,12,"middle",700)+T(1000,194,"Grodno",C.ice,12,"middle",700)+T(610,160,"Sokółka",C.soft,11,"middle");
+ s+=G(290,140,mark(v,"airfield",1))+G(322,140,mark(v,"c2",1))+G(354,140,mark(v,"ad",1))+G(400,164,unit(1,"Mech 4/18"))+G(120,130,mark(v,"depot",1,{hp:3}))+T(120,170,"Ełk",C.ice,11,"middle");
+ s+=G(700,146,unit(1,"Tanks 2/18",1));
+ s+=G(960,122,mark(v,"depot",0,{hp:2}))+G(992,122,mark(v,"ad",0))+G(1032,158,unit(0,"Rifles 4/1"))+G(1220,96,mark(v,"airfield",0,{hover:1}))+T(1240,94,"Lida airfield",C.rtext)+T(1240,109,"Works fully",C.soft,10);
+ return `<svg width="1360" height="300">${s}</svg>`}
+function states(v){const L=[["Airfield",["airfield",{}]],["Depot",["depot",{}]],["Command post",["c2",{}]],["Air defence",["ad",{}]],["Pointed at",["depot",{hover:1}]],["Damaged",["depot",{hp:3}]],["Nearly out",["depot",{hp:1}]],["Destroyed",["depot",{hp:0}]],["Silenced, 2 rounds",["ad",{quiet:2}]],["Target",["ad",{target:"ok"}]],["Target, at a cost",["ad",{target:"warn"}]],["Not a target",["ad",{dim:1}]]];
+ let s=`<rect width="1360" height="225" fill="#10304e"/>`;L.forEach(([n,[t,o]],i)=>{const x=62+i*112.3;[1,0].forEach((own,r)=>{s+=G(x-18,50+r*92,mark(v,t,own,o),1.6)+G(x+36,50+r*92,mark(v,t,own,o))});s+=T(x,212,n,C.soft,10,"middle")});return `<svg width="1360" height="225">${s}</svg>`}
+const V=[["A","Round badge","A small badge lying on its place, without a stem: units stand on stems, places do not. Own ones are round, enemy ones six-sided.",[["Size","21 x 21 px, enemy 21 x 24 px (units 24 x 16 and 28 x 28); dots 5 px apart, 17 px below the middle"],["Room","30 x 34 px for each when several stand together"],["For","Calm, clearly not a unit, closest to today's tile, so nothing has to be learnt again"],["Against","The amber ring of a goal is round as well: the badge stands beside it, never inside"]]]];
+const same=[["Colours","NATO and NATO_FILL, or RUSSIA and RUSSIA_FILL; dots ICE or RUSSIA_DOT, last dot WARN; no new token"],["Destroyed","SOFT grey with a cross, no dots. The cross is not red, because red means Russia"],["Silenced","SOFT grey, WARN stroke and the rounds left"],["Target","ICE corners = can be hit, WARN corners = at a cost (a higher level of the war), 40 % opacity = not allowed"],["Name","B612 11 px beside it, only when pointed at. All lengths follow the HUD size 100, 125, 150 %"]];
+document.getElementById("v").innerHTML=V.slice(0,1).map(([v,h,p,t])=>{const tb=r=>`<table>${r.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table>`;return `<h2>${h}</h2><p>${p}</p>${scene(v)}<div style="height:8px"></div>${states(v)}<div class="row">${tb(t)}${tb(same)}</div>`}).join("")+`<h2>Godot notes</h2><p>StaffMapInstallationMarker gets a second look, switched by StaffMapPalette.hud_v4; HudUnitSymbol, HudPaint.dots and HudPaint.ring draw it. StaffMapSymbolSpread puts markers on the same place side by side and hands their rects to the formations. StaffMapStrikeLayer draws the target corners.</p><p>In the state rows each marker is shown at 160 % and, beside it, at its real size: NATO above, Russia below.</p>`;
+</script></body></html>

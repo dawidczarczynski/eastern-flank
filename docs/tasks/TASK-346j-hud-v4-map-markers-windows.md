@@ -1,0 +1,35 @@
+# TASK-346j: HUD v4: installation markers and the remaining windows of the operational map
+
+- **Status**: idea
+- **Layers**: presentation
+- **Depends on**: TASK-346g
+- **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Installation markers", "Controls"); docs/design/hud_v4/installation_markers.html
+- **Model**: opus
+- **Topic**: HUD v4
+
+## Goal
+
+Nothing on the operational map keeps the old amber or hexagonal look that no other HUD v4 task names.
+
+## Context
+
+Found in the playtest of TASK-346g (2026-12-29). TASK-346h removes the old look but does not name these parts. Behind the same developer switch as 346g; to be done before 346h.
+
+## Acceptance criteria (testable)
+
+- [ ] Installation markers follow `installation_markers.html` (accepted by the human 2026-12-29: round badge): airfield, depot, command post, air defence; pointed at, damaged, destroyed, silenced, strike target.
+- [ ] Several installations at one place stand side by side, each clickable; no formation symbol or place name covers them (test).
+
+Proposed, not yet confirmed by the human, some without a mock-up (`/design-ui` first):
+
+- [ ] Map options, turn report, country card, menu and exit confirmation, messages (for example "Belarus joins Russia"), war level ladder, order ring, border warning and goal tags in the new look.
+
+To be settled in `/refine-task`: scope of the second part, screenshots, performance and translation criteria as in 346g.
+
+## Out of scope
+
+- Strikes, politics, battle begins, journal, goals window, end of the campaign (346h).
+
+## Implementation notes
+
+_Not started._
