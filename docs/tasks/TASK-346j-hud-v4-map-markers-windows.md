@@ -3,7 +3,7 @@
 - **Status**: in progress
 - **Layers**: presentation
 - **Depends on**: TASK-346g
-- **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Installation markers", "Controls"); docs/design/hud_v4/installation_markers.html
+- **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Installation markers", "Controls", "Windows, cards and messages"); docs/design/hud_v4/installation_markers.html, map_windows.html
 - **Model**: opus
 - **Topic**: HUD v4
 
@@ -20,11 +20,9 @@ Found in the playtest of TASK-346g (2026-12-29). TASK-346h removes the old look 
 - [x] Installation markers follow `installation_markers.html` (accepted by the human 2026-12-29: round badge): airfield, depot, command post, air defence; pointed at, damaged, destroyed, silenced, strike target.
 - [x] Several installations at one place stand side by side, each clickable; no formation symbol or place name covers them (test).
 
-Proposed, not yet confirmed by the human, some without a mock-up (`/design-ui` first):
+- [ ] Map options, turn report, country card, menu and exit confirmation, messages (for example "Belarus joins Russia"), war level ladder, order ring, installation card, border warning and goal tags follow `map_windows.html` (accepted by the human 2026-12-29: variant A, glass panels).
 
-- [ ] Map options, turn report, country card, menu and exit confirmation, messages (for example "Belarus joins Russia"), war level ladder, order ring, installation card, border warning and goal tags in the new look.
-
-To be settled in `/refine-task`: scope of the second part, screenshots, performance and translation criteria as in 346g.
+- [ ] Texts in English and Polish; read at 1440x900 and at 150 % HUD size; the old look stays as it is while the switch is off (test).
 
 ## Out of scope
 
