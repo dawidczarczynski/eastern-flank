@@ -1,6 +1,6 @@
 # TASK-214: Operational layer without hexes – design decision (one world for both scales)
 
-- **Status**: idea
+- **Status**: done (decided: hexes stay)
 - **Layers**: core, ai, presentation (design first)
 - **Depends on**: TASK-213
 - **Sections**: ADR 0029 (decision 8), ADR 0018; GDD "Operational map", "Operational map view"
@@ -10,7 +10,7 @@
 
 ## Decision (human, 2026-12-29)
 
-A hidden grid is fine on both layers: the operational layer **keeps its 5 km hexes for the rules** (ADR 0029 addendum, ADR 0028). The questions below about control, movement, contact and migration are therefore answered with "stays as it is". Proposal: close this task; the drawn staff map already follows the real geography.
+A hidden grid is fine on both layers: the operational layer **keeps its 5 km hexes for the rules** (ADR 0029 addendum, ADR 0028). The questions below about control, movement, contact and migration are therefore answered with "stays as it is". Closed by the human on 2026-12-29 without code: no follow-up tasks.
 
 ## Goal
 
@@ -43,4 +43,4 @@ none
 
 ## Implementation notes
 
-_Filled in by the agent when done._
+Closed by decision, no code. The decision is recorded in the ADR 0029 addendum (2026-12-29).

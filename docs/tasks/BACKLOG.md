@@ -67,7 +67,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-212](TASK-212-terrain-look-without-hex-grid.md) | Continuous tactical space (8/9): terrain look planners and objective markers read `TacticalMap` / `LandCover`, no hex grid in battle | 🟣 to playtest | TASK-208 |
 | [TASK-211](TASK-211-view-smooth-reach-and-range-overlays.md) | Continuous tactical space (7/9): view – smooth reach area, range circles / arcs, movement along tracks, interrupted-move marker | 🟣 to playtest | TASK-208, TASK-210 |
 | [TASK-213](TASK-213-remove-tactical-hex-code-and-docs.md) | Continuous tactical space (9/9): remove the tactical hex fields and code, update ARCHITECTURE / GDD / MANUAL | 🟣 to playtest | TASK-209, TASK-210, TASK-211, TASK-212 |
-| [TASK-214](TASK-214-continuous-operational-layer.md) | Operational layer without hexes: design decision (one world in metres for both scales) – to refine with the human before any code | 💡 idea | TASK-213 |
+| [TASK-214](TASK-214-continuous-operational-layer.md) | Operational layer without hexes: design decision (one world in metres for both scales) – closed 2026-12-29: the operational layer keeps its hidden 5 km hexes for the rules | 🔵 done (decided: hexes stay) | TASK-213 |
 | [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286, TASK-295 |
 | [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🟢 ready | TASK-281, TASK-288, TASK-208 |
 | [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🔴 blocked | TASK-289, TASK-210 |
@@ -136,7 +136,7 @@ Recommended order of the open `perf-scale` tasks (reworked 2026-12-22; the TASK-
 2. hitches and budgets (verify first against today's code): 265 (building layer hitch) ‖ 225 (off-map forest budget);
 3. with the new layers: 270 (town road cuts) ‖ 198 (village plots) ‖ 237 (destruction study).
 
-Tag `continuous-space` – the tactical battle without hexes (ADR 0029, human 2026-11-22; turn-based orders stay, positions, movement and ranges become continuous; the operational layer is decided later in TASK-214): TASK-205, TASK-206, TASK-207, TASK-208, TASK-209, TASK-210, TASK-211, TASK-212, TASK-213, TASK-214.
+Tag `continuous-space` – the tactical battle without hexes (ADR 0029, human 2026-11-22; turn-based orders stay, positions, movement and ranges become continuous; the operational layer keeps its hidden hexes, TASK-214): TASK-205, TASK-206, TASK-207, TASK-208, TASK-209, TASK-210, TASK-211, TASK-212, TASK-213, TASK-214.
 
 Recommended order of the open `continuous-space` tasks (2026-11-22; tasks on the same line can run in parallel, a later line needs the earlier ones):
 1. foundation: 205 (`TacticalMap`, `TacticalSpace`, beside the hex types, nothing switches);
@@ -144,7 +144,7 @@ Recommended order of the open `continuous-space` tasks (2026-11-22; tasks on the
 3. the cutover: 208 (unit positions, commands, stepped moves; needs 205–207; the point of no return, replays change);
 4. consumers: 209 (AI) ‖ 210 (view: click a point, free deployment) ‖ 212 (terrain look without the grid);
 5. overlays: 211 (smooth reach and range, movement along tracks; needs 208 + 210);
-6. close: 213 (remove the tactical hex code, docs) → 214 (operational layer decision, to refine with the human).
+6. close: 213 (remove the tactical hex code, docs) → 214 (closed: the operational layer keeps its hexes).
 
 Notes for the continuous-space cutover (2026-12-04): tactical rule tasks are either finished **before** 208 (then 208 converts them – 081c's Ambush and Scoot are on 208's command list) or written **after** it in metres (TASK-007 fog, TASK-133 road-class movement, TASK-223f river crossings, TASK-171 connectivity, TASK-090 suppression). TASK-203 (grid off by default) was merged into 211 / 213, which remove the battle grid altogether.
 

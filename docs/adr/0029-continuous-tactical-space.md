@@ -1,6 +1,6 @@
 # ADR 0029: Continuous tactical space; hexes stay on the operational layer for now
 
-- **Status**: accepted (tactical layer); operational layer open (see TASK-214)
+- **Status**: accepted (tactical layer); the operational layer keeps its hexes (addendum 2026-12-29)
 - **Date**: 2026-11-22
 - **Task**: TASK-205 … TASK-213, TASK-214 (builds on ADR 0018 maps from real geography, ADR 0028 hexes are mechanics only)
 
@@ -33,4 +33,4 @@ A survey of the code showed that the tactical rules depend on the hex grid throu
 ## Addendum 2026-12-29 (TASK-213, human)
 
 - **The hidden lattice stays in the battle.** `HexGrid` remains the storage of the imported terrain (terrain type, elevation, road / river / rail links); no rule, range, input or picture of the battle counts or shows tiles. Removing it would mean a new import format and new maps for no gain the player sees. Decision 7 is done with that limit: `tests/unit/test_hex_use.gd` lists every reader with its reason.
-- **The operational layer keeps its 5 km hexes for the rules** (hidden, ADR 0028 "hexes are mechanics only"). Decision 8 is closed: no hex-free redesign of control, movement or contact is planned.
+- **The operational layer keeps its 5 km hexes for the rules** (TASK-214 closed; hidden, ADR 0028 "hexes are mechanics only"). Decision 8 is closed: no hex-free redesign of control, movement or contact is planned.
