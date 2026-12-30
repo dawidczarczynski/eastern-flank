@@ -463,27 +463,27 @@ The terrain is drawn from real geography, not from the hexes: the coastline, the
 | Country borders and names on / off | B (while no battle is pending) |
 | Air defence coverage on / off | C |
 | Terrain control (occupied ground) on / off | K |
-| Objectives on the map on / off | M (also the **Objectives** row in **Map options**) |
+| Objectives on the map on / off | M (also a row in the **Map** window) |
 | Country card | T |
 | Play the pending battle | B, or **Play battle** on the contact card |
 | Close the battle result card | Enter or Esc, or **Continue** |
-| Objectives on / off | O, or the **OBJECTIVES** button on the bottom bar; Esc or ✕ closes it |
-| Journal on / off | J, or the **JRN** (log book) button on the bottom bar; opens in the right tab dock (the same key, Esc or ✕ closes it) |
+| Objectives on / off | O, or the **Goals** button; Esc or ✕ closes it |
+| Journal on / off | J, or the **Journal** button; the same key, Esc or ✕ closes it |
 | End turn | Enter, or the **End turn** button |
-| Save the operation | F5, or **SAVE** in the menu (hamburger, top left) |
-| Select a formation | Left click on its counter |
+| Save the operation | F5, or **Save** in the **Menu** (top left) |
+| Select a formation | Left click on its symbol, or on its slot in the ribbon |
 | Next own formation | Tab |
 | March the selected formation to a hex | Left click on the hex |
-| Attack an enemy formation | Left click on its counter or hex |
-| Bottom bar (staff map) | Full-width bar: the hovered hex on the left (hex, terrain, elevation, road, river, country, stance), icon buttons **map options** (opens a window with six toggle rows – grid G, place names N, borders B, political tint P, air defence cover C, flat view V – each showing ON / OFF and its key; the map stays live behind it), **strike** (S, lit while strike mode is open), next formation (Tab), cancel order (X), turn report (R) – hover one for its name, key and description; toggles stay lit while on. The End turn button is in the bar at the far right, in the same place as in a battle |
+| Attack an enemy formation | Left click on its symbol or hex |
+| Ribbon and buttons (staff map) | See **The screen** below: time line, **Map**, **Report**, **Goals** and **Journal** at the top left, the ribbon with your formations and **End turn** at the bottom |
 | Order ring (March / Attack / Defend / Cancel) | Right click on the hex; 1-4 pick a segment, Esc closes |
 | Cancel the order | Delete, Backspace or X |
 | Deselect | Esc, or a click on empty map |
-| Exit the operation | Esc (nothing selected) or the hamburger opens the menu: **Save** (F5) and **Exit operation** (asks first; offers to save when the progress is not saved) | |
+| Exit the operation | Esc (nothing selected) or **Menu** opens the menu: **Save** (F5) and **Exit operation** (asks first; offers to save when the progress is not saved) | |
 
-### The new look (being built)
+### The screen
 
-The operational map is getting the same blue look as the battle and the main menu. It is off until all its windows are ready: switch **HUD v4 map** on in the developer tools of the main menu, or start the game with `--hud-v4`. The rules and the keys stay the same; the rest of this chapter describes the old look. What stands where in the new one:
+What stands where on the operational map. Some sections further down still use names from the earlier look: a "counter" is now a symbol, the "turn bar" the time line, the "bottom bar" the ribbon, and the "formation panel" the facts at the top left.
 
 - **Time line** (top centre): the date and hours of this turn, the coming turns with a small ring over each day turn, reinforcements on their way and the last turn, the weather that battles start in, and the **level of the war** at its right end (click it for all levels).
 - **Buttons** (top left): **Menu** (save, exit), **Map** (what the map shows), **Report**, **Goals** and **Journal**.

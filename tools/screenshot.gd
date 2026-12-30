@@ -161,10 +161,8 @@ func _initialize() -> void:
 		_battle.set("debug", true)  # the devtools page exists only in a debug run
 	if OS.get_environment("SCREENSHOT_SAVES") != "" and &"save_dir" in _battle:
 		_battle.set(&"save_dir", OS.get_environment("SCREENSHOT_SAVES"))
-	if _is_staff_map and OS.get_environment("SCREENSHOT_STAFF_LOOK") != "":
-		_battle.set(&"look_fixed", true)
+	if _is_staff_map:
 		_battle.set(&"locale_fixed", OS.get_environment("SCREENSHOT_LOCALE"))
-		_battle.set(&"hud_v4", OS.get_environment("SCREENSHOT_STAFF_LOOK") == "v4")
 	MenuIntro.played = true  # its moments are asked for with start:<seconds>
 	root.add_child(_battle)
 	var hud_size := OS.get_environment("SCREENSHOT_HUD_SIZE")

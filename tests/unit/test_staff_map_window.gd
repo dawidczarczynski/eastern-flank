@@ -35,6 +35,7 @@ func test_width_tiers() -> void:
 
 
 func test_dock_positions() -> void:
+	StaffMapInsets.use(false)  # shared; another test's map may have set the HUD v4 ones
 	assert_eq(
 		StaffMapWindow.dock_position(StaffMapWindow.Dock.LEFT, 1600.0, 330.0), Vector2(16, 110)
 	)
