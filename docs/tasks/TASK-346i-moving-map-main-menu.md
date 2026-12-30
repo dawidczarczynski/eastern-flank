@@ -1,6 +1,6 @@
 # TASK-346i: HUD v4: the moving map behind the main menu
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346c
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Main menu"); docs/design/hud_v4/main_menu.html

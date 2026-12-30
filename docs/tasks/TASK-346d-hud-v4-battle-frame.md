@@ -1,6 +1,6 @@
 # TASK-346d: HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation
 - **Depends on**: TASK-346a, TASK-346b, TASK-210
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Time line", "Ribbon", "Enemy turn", "Minimap"); docs/design/hud_v4/hud_and_map.html

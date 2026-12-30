@@ -1,6 +1,6 @@
 # TASK-346j: HUD v4: installation markers and the remaining windows of the operational map
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346g
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Installation markers", "Controls", "Windows, cards and messages"); docs/design/hud_v4/installation_markers.html, map_windows.html
