@@ -370,7 +370,7 @@ The game opens in the main menu: the logo and the entries on the left, the map o
   - **Graphics**: **Auto** (the game picks by itself), **High** or **Ultra** (the heaviest picture, for a strong graphics card, see section 10). It is saved and applies from the next battle you start; the line at the bottom says what the chosen level means.
   - **HUD size**: 100, 125 or 150 %. It makes the texts and buttons of the new-look screens larger, at once, and is saved.
   - **Moving background**: Off keeps the map behind the menu still and skips the start sequence. It is saved.
-  - **Sound** switches all sound on or off; **Volume** and **Forest sound** are sliders (0-100 %). They apply at once and are saved. See section 12a.
+  - **Sound** switches all sound on or off; **Volume**, **Music** and **Forest sound** are sliders (0-100 %). They apply at once and are saved. See section 12a.
 - **Quit** closes the game.
 
 While a battle loads, the loading screen shows its name, your task, the progress with the name of the current step, and one hint.
@@ -402,13 +402,14 @@ While Deploy, Raise launcher, Traverse or Fire is running, the other pose button
 
 ## 12a. Sound
 
-The battle has sound; there is no music yet.
+The main menu has music; the battle has sound but no music yet.
 
 - **Clicks.** Buttons click when pressed and tick softly when you hover over them; selecting one of your units, giving a move order and giving an attack order each have their own short cue, and an order the game refuses plays a low error sound.
 - **Weapons.** Every kind of unit fires with its own sound: tank cannon, infantry fighting (a random few seconds of a firefight recording per squad attack), rocket launchers (one launch sound per rocket of a salvo). Shells and rockets explode where they land; a destroyed unit gets a bigger explosion. A complete miss of a tank or squad makes no impact sound.
 - **Engines.** A moving vehicle rumbles for the whole length of its move (tanks with a low track rumble, rocket trucks with a tyre hum); the engine rises in pitch when it sets off and drops when it stops. Infantry moves silently. Sounds are positional: they are louder and pan to the side when the unit is near the camera's view.
 - **Forest.** When you zoom the camera in close (roughly the closest third of the zoom range) over a forest, birdsong and the rustle of trees fade in over a second or two, with random bird calls on top; they fade out when you zoom out or pan to open ground.
-- **Volume.** Volume, Forest sound and the Sound on/off switch are on the Settings page of the main menu, and are remembered. With the volume at 0 or sound off, nothing is played.
+- **Music.** One track repeats while the main menu is open; it fades in at the start and ends when you leave the menu. Its slider is **Music** on the Settings page (60 % at first).
+- **Volume.** Volume, Music, Forest sound and the Sound on/off switch are on the Settings page of the main menu, and are remembered. With the volume at 0 or sound off, nothing is played.
 
 ## 12b. Operational map
 

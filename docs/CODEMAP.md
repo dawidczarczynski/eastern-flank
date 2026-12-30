@@ -538,7 +538,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 - `AudioDirector` – Plays the battle sound (TASK-123). Presentation only: BattleController calls it at the sa… (`audio_director.gd`)
 - `AudioSalvoEffects` – Sound of a rocket salvo (TASK-123): one launch sound per rocket at its tube and an explos… (`audio_salvo_effects.gd`)
-- `SoundMix` – Audio buses and volume settings (TASK-123): Master -> SFX, UI, Ambient. Buses are created… (`sound_mix.gd`)
+- `MenuMusic` – The music of the main menu: one track that repeats on the Music bus and fades in when the… (`menu_music.gd`)
+- `SoundMix` – Audio buses and volume settings (TASK-123): Master -> SFX, UI, Ambient, Music. Buses are… (`sound_mix.gd`)
 - `SoundPlanner` – Pure rules of the battle sound (TASK-123): which sound id plays for which UI action, shot, (`sound_planner.gd`)
 
 ## src/presentation/buildings/

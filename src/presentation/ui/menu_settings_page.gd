@@ -22,7 +22,8 @@ const QUALITY_KEYS := {
 
 var master: HudSlider
 var ambient: HudSlider
-## GameSettings.load_sound(): master, ambient, muted. Shared with the menu's AudioDirector.
+var music: HudSlider
+## GameSettings.load_sound(): master, ambient, music, muted. Shared with the menu's AudioDirector.
 var sound: Dictionary
 var _path: String
 var _heading: HudLabel
@@ -30,6 +31,7 @@ var _labels: Dictionary = {}  # translation key -> HudLabel
 var _choices: Dictionary = {}  # setting -> {value: HudButton}
 var _master_value: HudLabel
 var _ambient_value: HudLabel
+var _music_value: HudLabel
 var _note: HudLabel
 
 
@@ -45,6 +47,8 @@ func _init(settings_path: String, sound_settings: Dictionary) -> void:
 	_add_choice("Sound", SOUND, [true, false], _on_sound)
 	master = HudSlider.new(sound["master"])
 	_master_value = _add_slider("MENU_VOLUME", master, _on_master)
+	music = HudSlider.new(sound["music"])
+	_music_value = _add_slider("MENU_MUSIC", music, _on_music)
 	ambient = HudSlider.new(sound["ambient"])
 	_ambient_value = _add_slider("MENU_FOREST_SOUND", ambient, _on_ambient)
 	_note = HudLabel.new("", 12, TEXT_INK, false, WIDTH)
@@ -87,6 +91,7 @@ func refresh_texts() -> void:
 	_mark(MOVING, GameSettings.load_moving_background(_path))
 	_mark(SOUND, not sound["muted"])
 	_master_value.text = "%d %%" % roundi(sound["master"] * 100.0)
+	_music_value.text = "%d %%" % roundi(sound["music"] * 100.0)
 	_ambient_value.text = "%d %%" % roundi(sound["ambient"] * 100.0)
 	_note.text = quality_note()
 
@@ -181,6 +186,11 @@ func _on_sound(on: bool) -> void:
 
 func _on_master(value: float) -> void:
 	sound["master"] = value
+	_store_sound()
+
+
+func _on_music(value: float) -> void:
+	sound["music"] = value
 	_store_sound()
 
 

@@ -1,9 +1,9 @@
 class_name SoundMix
 extends RefCounted
-## Audio buses and volume settings (TASK-123): Master -> SFX, UI, Ambient. Buses are created in
-## code once (AudioServer survives scene changes); `apply` sets them from the stored settings.
+## Audio buses and volume settings (TASK-123): Master -> SFX, UI, Ambient, Music. Buses are created
+## in code once (AudioServer survives scene changes); `apply` sets them from the stored settings.
 
-const BUSES: Array[StringName] = [&"SFX", &"UI", &"Ambient"]
+const BUSES: Array[StringName] = [&"SFX", &"UI", &"Ambient", &"Music"]
 
 
 ## True when nothing may be played: muted, or the master volume is zero.
@@ -21,7 +21,7 @@ static func setup_buses() -> void:
 		AudioServer.set_bus_send(index, &"Master")
 
 
-## Master volume / mute on the Master bus, the ambient volume on the Ambient bus.
+## Master volume / mute on the Master bus, the ambient and music volumes on their own buses.
 static func apply(sound: Dictionary) -> void:
 	setup_buses()
 	var master := AudioServer.get_bus_index(&"Master")
@@ -29,6 +29,8 @@ static func apply(sound: Dictionary) -> void:
 	AudioServer.set_bus_mute(master, bool(sound.get("muted", false)))
 	var ambient := AudioServer.get_bus_index(&"Ambient")
 	AudioServer.set_bus_volume_db(ambient, _db(float(sound.get("ambient", 1.0))))
+	var music := AudioServer.get_bus_index(&"Music")
+	AudioServer.set_bus_volume_db(music, _db(float(sound.get("music", 1.0))))
 
 
 static func _db(linear: float) -> float:

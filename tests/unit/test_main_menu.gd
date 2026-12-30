@@ -95,11 +95,25 @@ func test_sound_controls_persist() -> void:
 	_settings().choice("sound", false).pressed.emit()
 	_settings().master.value_changed.emit(0.4)
 	_settings().ambient.value_changed.emit(0.25)
+	_settings().music.value_changed.emit(0.5)
 	var stored := GameSettings.load_sound(TEMP)
 	assert_true(stored["muted"])
 	assert_eq(stored["master"], 0.4)
 	assert_eq(stored["ambient"], 0.25)
+	assert_eq(stored["music"], 0.5)
+	var bus := AudioServer.get_bus_index(&"Music")
+	assert_true(is_equal_approx(AudioServer.get_bus_volume_db(bus), linear_to_db(0.5)))
 	SoundMix.apply(GameSettings.load_sound("user://does_not_exist.cfg"))  # restore the buses
+
+
+func test_the_menu_plays_its_track_in_a_loop() -> void:
+	var players: Array[Node] = _menu.get_children().filter(
+		func(node: Node) -> bool: return node is MenuMusic
+	)
+	assert_eq(players.size(), 1)
+	var music := players[0] as MenuMusic
+	assert_eq(music.bus, &"Music")
+	assert_true((music.stream as AudioStreamMP3).loop)
 
 
 func test_scene_targets_exist() -> void:

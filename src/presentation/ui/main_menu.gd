@@ -52,7 +52,7 @@ var _open := ""  # the open page, "" = none
 var _waiting: HudLabel  # shown while the Units page loads
 var _loading_units := false
 var _continue_problem := ""  # translation key of the last failed load
-var _sound: Dictionary = {}  # GameSettings.load_sound(): master, ambient, muted
+var _sound: Dictionary = {}  # GameSettings.load_sound(): master, ambient, music, muted
 
 
 func _ready() -> void:
@@ -229,6 +229,7 @@ func _build() -> void:
 	var audio := AudioDirector.create(self, null, null, 1.0)
 	audio.settings = _sound  # the Settings page edits this dictionary: clicks follow the volume
 	audio.hook_tree(self)
+	add_child(MenuMusic.new())
 
 
 func _build_menu() -> void:

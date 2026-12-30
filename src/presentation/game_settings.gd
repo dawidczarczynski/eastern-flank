@@ -10,10 +10,11 @@ const LOCALE_KEY := "locale"
 ## Available locales (assets/i18n/strings.csv columns) and the name each shows for itself.
 const LOCALES: Array[String] = ["en", "pl"]
 const LOCALE_NAMES := {"en": "English", "pl": "Polski"}
-## Sound (TASK-123): master and ambient volume 0..1 and a mute switch.
+## Sound (TASK-123): master, ambient and music volume 0..1 and a mute switch.
 const SOUND_SECTION := "sound"
 const DEFAULT_MASTER := 0.8
 const DEFAULT_AMBIENT := 1.0
+const DEFAULT_MUSIC := 0.6
 ## Graphics quality (TASK-330): the levels the player can pick, in the order of the menu button,
 ## under the name they are stored by. LOW is for slow renderers only and is picked by detection.
 const GRAPHICS_SECTION := "graphics"
@@ -81,7 +82,7 @@ static func apply_saved(path: String = PATH) -> String:
 	return normalize(TranslationServer.get_locale())
 
 
-## The stored sound settings {"master", "ambient", "muted"}; defaults for what is missing.
+## The stored sound settings {"master", "ambient", "music", "muted"}; defaults for what is missing.
 static func load_sound(path: String = PATH) -> Dictionary:
 	var config := ConfigFile.new()
 	config.load(path)
@@ -90,6 +91,7 @@ static func load_sound(path: String = PATH) -> Dictionary:
 		clampf(float(config.get_value(SOUND_SECTION, "master", DEFAULT_MASTER)), 0.0, 1.0),
 		"ambient":
 		clampf(float(config.get_value(SOUND_SECTION, "ambient", DEFAULT_AMBIENT)), 0.0, 1.0),
+		"music": clampf(float(config.get_value(SOUND_SECTION, "music", DEFAULT_MUSIC)), 0.0, 1.0),
 		"muted": bool(config.get_value(SOUND_SECTION, "muted", false)),
 	}
 
@@ -103,6 +105,9 @@ static func save_sound(sound: Dictionary, path: String = PATH) -> bool:
 	)
 	config.set_value(
 		SOUND_SECTION, "ambient", clampf(float(sound.get("ambient", DEFAULT_AMBIENT)), 0.0, 1.0)
+	)
+	config.set_value(
+		SOUND_SECTION, "music", clampf(float(sound.get("music", DEFAULT_MUSIC)), 0.0, 1.0)
 	)
 	config.set_value(SOUND_SECTION, "muted", bool(sound.get("muted", false)))
 	return config.save(path) == OK

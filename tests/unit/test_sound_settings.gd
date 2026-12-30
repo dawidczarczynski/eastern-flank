@@ -17,6 +17,7 @@ func test_defaults_without_a_file() -> void:
 	var sound := GameSettings.load_sound(TEMP)
 	assert_eq(sound["master"], GameSettings.DEFAULT_MASTER)
 	assert_eq(sound["ambient"], GameSettings.DEFAULT_AMBIENT)
+	assert_eq(sound["music"], GameSettings.DEFAULT_MUSIC)
 	assert_false(sound["muted"])
 
 
@@ -48,7 +49,7 @@ func test_buses_are_created_once() -> void:
 	var count := AudioServer.bus_count
 	SoundMix.setup_buses()
 	assert_eq(AudioServer.bus_count, count)
-	for bus: StringName in [&"SFX", &"UI", &"Ambient"]:
+	for bus: StringName in [&"SFX", &"UI", &"Ambient", &"Music"]:
 		assert_true(AudioServer.get_bus_index(bus) >= 0, str(bus))
 
 
