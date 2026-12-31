@@ -1,7 +1,7 @@
 class_name StaffMapOrderRing
 extends RefCounted
-## Order ring of the staff map: the battle unit ring (RadialRing + RingDetailCard, as in
-## TargetRingController) opened on a hex by a right click with an own formation selected. Slots
+## Order ring of the staff map: a ring of slots with a detail card (RadialRing or StaffMapOrderArc,
+## RingDetailCard) opened on a hex by a right click with an own formation selected. Slots
 ## and cards come from StaffMapOrderRingModel (slot 5 INFO opens the full panel, TASK-151);
 ## choosing a slot builds IssueOrderCommand / CancelOrderCommand and hands it to `execute` (the
 ## staff map's simulation). The ring follows the

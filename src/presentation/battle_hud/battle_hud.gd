@@ -4,8 +4,9 @@ extends Control
 ## The battle's HUD in the v4 look (TASK-346d, ADR 0057, docs/design/hud_v4/hud_and_map.html): the
 ## time line at the top, plain buttons at the top left, the ribbon with the player's units and End
 ## turn, one line of facts over it, the minimap, and in the enemy's turn red edges and what happened
-## in words. Shows what the pure models in this folder say and only reports clicks. Orders,
-## deployment, pause and the result keep their earlier look (TASK-346e, 346f).
+## in words. Shows what the pure models in this folder say and only reports clicks. The orders on
+## the map are BattleOrdersController's; deployment, pause and the result keep their earlier look
+## (TASK-346f).
 
 signal end_turn_pressed
 signal report_pressed
@@ -69,7 +70,10 @@ var _notice := HudMoveNotice.new()
 var _minimap := BattleMinimap.new()
 var _banner: TurnBanner
 var _toast := Toast.new(true)
-var _targeting := TargetingBar.new()
+## What the waiting order needs, one line under the time line.
+var _prompt := HudMapText.new("", 13, HudColors.ICE, true)
+var _order_words := ""  # about the order the cursor points at; stands instead of the facts
+var _fact_words := ""
 var _report_button: Button
 var _result_shown := false
 var _shown_turn := Vector2i(-1, -1)  # turn and player on the time line
@@ -268,11 +272,22 @@ func set_end_enabled(enabled: bool) -> void:
 ## One line over the ribbon about what is under the cursor: a unit, else the ground
 ## (TerrainPanelModel.build), else nothing.
 func show_facts(unit: Unit, ground: Dictionary) -> void:
-	var words := ""
+	_fact_words = ""
 	if unit != null and _state != null:
-		words = BattleFactsText.unit(_state, _knowledge, _names, unit)
+		_fact_words = BattleFactsText.unit(_state, _knowledge, _names, unit)
 	elif not ground.is_empty():
-		words = BattleFactsText.ground(ground)
+		_fact_words = BattleFactsText.ground(ground)
+	_write_facts()
+
+
+## What the order pointed at does (translated), in place of the facts; "" = the facts again.
+func show_order_facts(words: String) -> void:
+	_order_words = words
+	_write_facts()
+
+
+func _write_facts() -> void:
+	var words := _order_words if _order_words != "" else _fact_words
 	if words != _facts.text:
 		_facts.text = words
 
@@ -488,15 +503,34 @@ func show_toast(message: String) -> void:
 	_toast.show_message(tr(message), HudColors.WARN_TEXT)
 
 
-## Targeting bar below the time line; the texts are translation keys (TargetingBar.show_targeting).
-func show_targeting(
-	title: String, unit_text: String, instruction: String, confirm := "CONFIRM", cancel := "CANCEL"
-) -> void:
-	_targeting.show_targeting(title, unit_text, instruction, confirm, cancel)
+## The line about the waiting order under the time line (translated); "" = none.
+func show_prompt(words: String) -> void:
+	_prompt.visible = words != ""
+	if words != _prompt.text:
+		_prompt.text = words
 
 
-func hide_targeting() -> void:
-	_targeting.hide_targeting()
+func prompt() -> String:
+	return _prompt.text if _prompt.visible else ""
+
+
+## The part of the screen the orders may use: under the time line, over the line of facts.
+func free_area() -> Rect2:
+	var k := HudSize.factor()
+	var top := line.position.y + line.size.y
+	var edge := EDGE.x * k
+	var bottom := size.y - (HudRibbon.HEIGHT + FACTS_ABOVE) * k
+	return Rect2(edge, top, size.x - edge * 2.0, bottom - top)
+
+
+## The parts of the HUD inside `free_area`.
+func covered() -> Array[Rect2]:
+	var boxes: Array[Rect2] = []
+	for part: Control in [menu, _row, _minimap, _mission, _prompt, _toast, _log_box]:
+		if part.is_visible_in_tree() and part.size.x > 0.0 and part.size.y > 0.0:
+			boxes.append(part.get_global_rect())
+	boxes.append_array(_notes.boxes())
+	return boxes
 
 
 func minimap() -> BattleMinimap:
@@ -551,7 +585,8 @@ func _build_notices() -> void:
 	_mission.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_mission.gui_input.connect(_on_mission_input)
 	_mission.hide()
-	for part: Control in [_mission, _targeting, _toast]:
+	_prompt.hide()
+	for part: Control in [_mission, _prompt, _toast]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_notices.add_child(part)
 	_banner = TurnBanner.new()

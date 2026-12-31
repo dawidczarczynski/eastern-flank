@@ -18,7 +18,6 @@ WAITING,WAITING,OCZEKUJE
 READY UNITS,READY,GOTOWE
 End turn,End turn,Zakończ turę
 ACTIVE,ACTIVE,AKTYWNA
-LMB,LMB,LPM
 RMB,RMB,PPM
 WHEEL,WHEEL,KÓŁKO
 CTRL+WHEEL/RF,CTRL+WHEEL/RF,CTRL+KÓŁKO/RF
@@ -70,15 +69,11 @@ River +1,River +1,Rzeka +1
 STRENGTH,STRENGTH,SIŁA
 Attack,Attack,Atak
 Defense,Defense,Obrona
-Moves,Moves,Punkty ruchu
 Range,Range,Zasięg
-Foot,Foot,Pieszo
 Wheeled,Wheeled,Kołowy
-Tracked,Tracked,Gąsienicowy
 Enemy unit,Enemy unit,Jednostka przeciwnika
 Done this turn,Done this turn,Wykonała ruch w tej turze
 Ready,Ready,Gotowa do działania
-Ready · already attacked,Ready · already attacked,Gotowa · już atakowała
 Szurpily Lakes,Szurpiły Lakes,Jeziora Szurpilskie
 OPERATION,OPERATION,OPERACJA
 PATH,PATH,TRASA
@@ -86,11 +81,6 @@ MOVE COST,MOVE COST,KOSZT RUCHU
 DEFENSE MOD.,DEFENSE MOD.,MOD. OBRONY
 ELEVATION,ELEVATION,WYSOKOŚĆ
 OP.,OP.,OP.
-CANNOT REACH THAT POINT,CANNOT REACH THAT POINT,Nie można dotrzeć do tego punktu
-TARGET OUT OF RANGE,TARGET OUT OF RANGE,Cel poza zasięgiem
-ALREADY ATTACKED THIS TURN,ALREADY ATTACKED THIS TURN,Atak w tej turze już wykonany
-NOT AN ENEMY,NOT AN ENEMY,To nie jest jednostka wroga
-NO COMMAND POINTS LEFT THIS TURN,NO COMMAND POINTS LEFT THIS TURN,Brak punktów dowodzenia w tej turze
 CONFIRM,CONFIRM,POTWIERDŹ
 CANCEL,CANCEL,ANULUJ
 BUILDING THE BATTLEFIELD,Building the battlefield,Budowanie pola bitwy
@@ -138,29 +128,14 @@ Hit points,Hit points,Punkty życia
 No model yet (placeholder),No model yet (placeholder),Brak modelu (zastępczy)
 ROTATE,ROTATE,OBRÓT
 HOME / DOUBLE CLICK,HOME / DOUBLE CLICK,HOME / DWUKLIK
-DESTROY,DESTROY,ZNISZCZENIE
-COUNTER,COUNTER,KONTRATAK
-NO COUNTER,NO COUNTER,BEZ KONTRATAKU
 ATTACK,ATTACK,ATAK
-INFO,INFO,INFO
 ORDER,ORDER,ROZKAZ
-TARGET,TARGET,CEL
-COST,COST,KOSZT
 UNAVAILABLE,UNAVAILABLE,NIEDOSTĘPNE
-ENDS MOVEMENT,ENDS MOVEMENT,KOŃCZY RUCH
 AVG DAMAGE,AVG DAMAGE,ŚR. OBRAŻENIA
 RANGE 10–90 %,RANGE 10–90 %,ZAKRES 10–90 %
-Choose an action…,Choose an action…,Wybierz działanie…
-NO UNIT SELECTED,NO UNIT SELECTED,Nie wybrano jednostki
-NOT YOUR UNIT,NOT YOUR UNIT,To nie jest twoja jednostka
-UNIT NOT FOUND,UNIT NOT FOUND,Nie znaleziono jednostki
-THE BATTLE IS OVER,THE BATTLE IS OVER,Bitwa zakończona
 "Fire at the target. Every strength point rolls to hit, so the result varies around the average.","Fire at the target. Every strength point rolls to hit, so the result varies around the average.","Ogień do celu. Każdy punkt siły rzuca na trafienie, więc wynik waha się wokół średniej."
 RMB ON UNIT,RMB ON UNIT,PPM NA JEDNOSTCE
 UNIT MENU,UNIT MENU,MENU JEDNOSTKI
-ACTION,ACTION,AKCJA
-UNIT,UNIT,JEDNOSTKA
-"Show the unit's card: strength, stats and status.","Show the unit's card: strength, stats and status.","Pokaż kartę jednostki: siłę, parametry i stan."
 Sound,Sound,Dźwięk
 On,On,Włączony
 Off,Off,Wyłączony
@@ -670,9 +645,6 @@ Expected hits %.1f of %d – at least one hit %d%%,Expected hits %.1f of %d – 
 destroyed ~%d%%,destroyed ~%d%%,zniszczony ~%d%%
 Expected integrity %d → %d,Expected integrity %d → %d,Oczekiwana sprawność %d → %d
 Expected loss ~%d strength,Expected loss ~%d strength,Oczekiwana strata ~%d siły
-NO LINE OF SIGHT,NO LINE OF SIGHT,BRAK LINII WIDZENIA
-TARGET TOO CLOSE,TARGET TOO CLOSE,CEL ZA BLISKO
-DIST,DIST,DYST.
 LEAVE BATTLE,Leave battle,Opuść bitwę
 EXIT TO MAIN MENU,Exit to main menu,Wyjdź do menu głównego
 The battle is finished automatically from the positions reached and its result goes to the operation. Leave the battle?,The battle is finished automatically from the positions reached and its result goes to the operation. Leave the battle?,"Bitwa zostanie dokończona automatycznie od osiągniętych pozycji, a jej wynik trafi do operacji. Opuścić bitwę?"
@@ -805,7 +777,6 @@ FIRE SUPPORT USED,FIRE SUPPORT USED,UŻYTO WSPARCIA OGNIOWEGO
 NOT YOUR TURN,NOT YOUR TURN,NIE TWOJA TURA
 NO FIRE SUPPORT LEFT,NO FIRE SUPPORT LEFT,BRAK WSPARCIA OGNIOWEGO
 FIRE SUPPORT ALREADY USED THIS TURN,FIRE SUPPORT ALREADY USED THIS TURN,WSPARCIE OGNIOWE JUŻ UŻYTE W TEJ TURZE
-TARGET NOT VISIBLE,TARGET NOT VISIBLE,CEL NIEWIDOCZNY
 FIRE SUPPORT,FIRE SUPPORT,WSPARCIE OGNIOWE
 CALL FIRE SUPPORT,CALL FIRE SUPPORT,WEZWIJ WSPARCIE OGNIOWE
 Select a visible enemy company,Select a visible enemy company,Wybierz widoczną kompanię wroga
@@ -927,69 +898,27 @@ TIP_MINIMAP_SHOW,Slides the minimap back in.,Wsuwa minimapę z powrotem.
 TIP_MINIMAP_HIDE,Slides the minimap out to the right edge.,Wysuwa minimapę za prawą krawędź.
 TIP_MINIMAP_RESET,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
 HOME,HOME,HOME
-ORDER_LABEL_MOVE,MOVE,RUCH
 ORDER_LABEL_BLIND_FIRE,BLIND|FIRE,OSTRZAŁ|NA OŚLEP
-ORDER_LABEL_SMOKE,SMOKE|SCREEN,ZASŁONA|DYMNA
-ORDER_LABEL_AMBUSH,AMBUSH,ZASADZKA
-ORDER_LABEL_SCOOT,SCOOT,ZMIANA|STANOWISKA
-ORDER_LABEL_RESUPPLY,RESUPPLY,UZUPEŁ-|NIENIE
-ORDER_LABEL_DIG_IN,DIG IN,OKOPANIE
-ORDER_LABEL_CAMOUFLAGE,CAMO-|FLAGE,MASKO-|WANIE
 Move,Move,Ruch
 Blind fire,Blind fire,Ostrzał na oślep
 Smoke screen,Smoke screen,Zasłona dymna
 Ambush,Ambush,Zasadzka
 Scoot,Scoot,Zmiana stanowiska
-Resupply,Resupply,Uzupełnienie
 Dig in,Dig in,Okopanie
-Camouflage,Camouflage,Maskowanie
-Move the unit to a point in its reach.,Move the unit to a point in its reach.,Przesuń jednostkę do punktu w jej zasięgu ruchu.
-Fire at a point without seeing the target.,Fire at a point without seeing the target.,Ogień w punkt bez widoczności celu.
 Lay smoke on a point up to %s away.,Lay smoke on a point up to %s away.,Postaw zasłonę dymną w punkcie oddalonym do %s.
-Wait hidden for the enemy to come close.,Wait hidden for the enemy to come close.,Czekaj w ukryciu na zbliżającego się wroga.
-Fire and relocate: move up to %d after a shot.,Fire and relocate: move up to %d after a shot.,Strzel i zmień stanowisko: ruch do %d po strzale.
-Restock ammunition.,Restock ammunition.,Uzupełnij amunicję.
-Entrench the unit where it stands.,Entrench the unit where it stands.,Okop jednostkę w miejscu.
-Hide the unit from enemy sight.,Hide the unit from enemy sight.,Ukryj jednostkę przed wzrokiem wroga.
-Select a point in reach,Select a point in reach,Wybierz punkt w zasięgu ruchu
 Select an enemy in range,Select an enemy in range,Wybierz wroga w zasięgu
 Select a point in range,Select a point in range,Wybierz punkt w zasięgu
 Select a free point in reach,Select a free point in reach,Wybierz wolny punkt w zasięgu ruchu
-Already acted this turn.,Already acted this turn.,Jednostka już działała w tej turze.
-Already dug in.,Already dug in.,Już okopana.
-Already in ambush.,Already in ambush.,Już w zasadzce.
 Fire first.,Fire first.,Najpierw oddaj strzał.
-Already relocated.,Already relocated.,Stanowisko już zmienione.
-No enemy at that point.,No enemy at that point.,W tym punkcie nie ma wroga.
-This unit cannot dig in.,This unit cannot dig in.,Ta jednostka nie może się okopać.
-Only tanks lay smoke.,Only tanks lay smoke.,Zasłonę dymną stawiają tylko czołgi.
-Only infantry lays an ambush.,Only infantry lays an ambush.,Zasadzkę urządza tylko piechota.
-Only rocket artillery can scoot.,Only rocket artillery can scoot.,Stanowisko zmienia tylko artyleria rakietowa.
-This unit cannot fire blind.,This unit cannot fire blind.,Ta jednostka nie może strzelać na oślep.
-No movement left.,No movement left.,Brak punktów ruchu.
-No free ground in reach.,No free ground in reach.,Brak wolnego miejsca w zasięgu.
-No enemy in range.,No enemy in range.,Brak wroga w zasięgu.
-No point in range.,No point in range.,Brak punktu w zasięgu.
-Needs the ammunition rules (not in the game yet).,Needs the ammunition rules (not in the game yet).,Wymaga zasad amunicji (jeszcze nie ma ich w grze).
-Needs fog of war (not in the game yet).,Needs fog of war (not in the game yet).,Wymaga mgły wojny (jeszcze nie ma jej w grze).
-ACTION OF THE TURN,ACTION OF THE TURN,AKCJA TURY
-ACTION OF THE TURN · 1 CP,ACTION OF THE TURN · 1 CP,AKCJA TURY · 1 PD
-MOVEMENT POINTS,MOVEMENT POINTS,PUNKTY RUCHU
-MOVEMENT POINTS · 1 CP,MOVEMENT POINTS · 1 CP,PUNKTY RUCHU · 1 PD
-FREE AFTER FIRING,FREE AFTER FIRING,BEZ KOSZTU PO STRZALE
-MOVEMENT,MOVEMENT,RUCH
-%d of %d movement points left,%d of %d movement points left,Zostało %d z %d punktów ruchu
 Ends Dig in and Ambush,Ends Dig in and Ambush,Kończy okopanie i zasadzkę
 Range %s–%s,Range %s–%s,Zasięg %s–%s
 No line of sight needed,No line of sight needed,Bez potrzeby widoczności celu
 Attack %s,Attack %s,Atak %s
 Blocks direct-fire sight through the cloud,Blocks direct-fire sight through the cloud,Zasłania widoczność ognia bezpośredniego przez dym
-Indirect fire is unaffected,Indirect fire is unaffected,Nie wpływa na ogień pośredni
 Lasts until your next turn,Lasts until your next turn,Trwa do twojej następnej tury
 %s attack on counterattacks,%s attack on counterattacks,%s ataku przy kontrataku
 Free strike on the first enemy that ends next to you,Free strike on the first enemy that ends next to you,"Darmowe uderzenie w pierwszego wroga, który stanie obok"
 Cannot move this turn,Cannot move this turn,Brak ruchu w tej turze
-Up to %d movement points of terrain,Up to %d movement points of terrain,Do %d punktów ruchu terenu
 "Once per turn, only after firing","Once per turn, only after firing","Raz na turę, tylko po strzale"
 %s defence while it stays,%s defence while it stays,%s obrony dopóki stoi
 Ends when the unit moves,Ends when the unit moves,Kończy się z ruchem jednostki
@@ -1013,19 +942,12 @@ QUALITY_LOW,Low,Niska
 QUALITY_HIGH,High,Wysoka
 QUALITY_ULTRA,Ultra,Ultra
 OFF THE MAP,OFF THE MAP,POZA MAPĄ
-GROUND NOT PASSABLE,GROUND NOT PASSABLE,TEREN NIEPRZEJEZDNY
-TOO CLOSE TO ANOTHER UNIT,TOO CLOSE TO ANOTHER UNIT,ZBYT BLISKO INNEJ JEDNOSTKI
-NO MOVEMENT LEFT THIS TURN,NO MOVEMENT LEFT THIS TURN,BRAK RUCHU W TEJ TURZE
-OUT OF REACH THIS TURN,OUT OF REACH THIS TURN,POZA ZASIĘGIEM W TEJ TURZE
 BEFORE TURN %02d,BEFORE TURN %02d,PRZED TURĄ %02d
 DEPLOYMENT,DEPLOYMENT,ROZSTAWIENIE
 DEPLOYING,DEPLOYING,ROZSTAWIA
 UNITS,UNITS,JEDNOSTKI
 START BATTLE,START BATTLE,ROZPOCZNIJ BITWĘ
-DEPLOY,DEPLOY,ROZSTAW
 "Click to place, hold and drag to turn","Click to place, hold and drag to turn","Kliknij, aby postawić; przytrzymaj i przeciągnij, aby obrócić"
-PLACE,PLACE,POSTAW
-PUT BACK,PUT BACK,COFNIJ
 CLEAR,CLEAR,WOLNE
 TOO CLOSE,TOO CLOSE,ZBYT BLISKO
 BLOCKED GROUND,BLOCKED GROUND,TEREN ZABLOKOWANY
@@ -1034,8 +956,6 @@ OUTSIDE THE AREA,OUTSIDE THE AREA,POZA OBSZAREM
 %d m from the edge,%d m from the edge,%d m od granicy
 RESET PLACES,RESET PLACES,PRZYWRÓĆ MIEJSCA
 TIP_RESET_PLACES,Returns all your units to their automatic places.,Ustawia wszystkie jednostki na miejscach automatycznych.
-STOPPED: ENEMY IN SIGHT,STOPPED: ENEMY IN SIGHT,STOP: WRÓG W POLU WIDZENIA
-STOPPED: IN ENEMY RANGE,STOPPED: IN ENEMY RANGE,STOP: W ZASIĘGU WROGA
 MENU_CAMPAIGN,Campaign,Kampania
 MENU_UNITS,Units,Jednostki
 MENU_QUIT,Quit,Wyjście
@@ -1256,3 +1176,65 @@ WEAPON_HOMAR_K,239 mm rockets,Rakiety 239 mm
 WEAPON_BM27_URAGAN,220 mm rockets,Rakiety 220 mm
 WEAPON_PL_MECH_INFANTRY,"Rifles, launchers","Karabiny, granatniki"
 WEAPON_RU_MOTOR_RIFLE,"Rifles, RPG-7","Karabiny, RPG-7"
+Esc back,Esc back,Esc wstecz
+Enter or a second click gives the order,Enter or a second click gives the order,Enter lub drugie kliknięcie wydaje rozkaz
+Out of range,Out of range,Poza zasięgiem
+Stopped: enemy in sight,Stopped: enemy in sight,Zatrzymanie: widać wroga
+Stopped: in enemy range,Stopped: in enemy range,Zatrzymanie: w zasięgu wroga
+%s hit,%s hit,Trafienie %s
+%s of %d,%s of %d,%s z %d
+"%s, loss %s","%s, loss %s","%s, strata %s"
+Blocked by a hill,Blocked by a hill,Zasłania wzniesienie
+Blocked by buildings,Blocked by buildings,Zasłaniają budynki
+Blocked by forest,Blocked by forest,Zasłania las
+Blocked by smoke,Blocked by smoke,Zasłania dym
+Clears,Clears,Opadnie
+Distance,Distance,Odległość
+Expected loss,Expected loss,Spodziewana strata
+Lay smoke,Lay smoke,Postaw dym
+Left afterwards,Left afterwards,Zostanie
+Return fire,Return fire,Ogień zwrotny
+Width,Width,Szerokość
+your next turn,your next turn,twoja następna tura
+Already acted,Already acted,Już działał
+Already dug in,Already dug in,Już okopany
+Already in ambush,Already in ambush,Już w zasadzce
+Already relocated,Already relocated,Już zmienił stanowisko
+Already used this turn,Already used this turn,Użyte w tej turze
+Cannot get there,Cannot get there,Nie da się tam dotrzeć
+Cannot stand there,Cannot stand there,Nie da się tam stanąć
+Costs 1 command,Costs 1 command,Kosztuje 1 rozkaz
+Ends the movement of this turn,Ends the movement of this turn,Kończy ruch w tej turze
+Fire first,Fire first,Najpierw strzel
+No commands left,No commands left,Brak rozkazów
+No enemy in range,No enemy in range,Brak wroga w zasięgu
+No enemy in sight,No enemy in sight,Nie widać wroga
+No enemy there,No enemy there,Nie ma tam wroga
+No fire support left,No fire support left,Brak wsparcia ogniowego
+No free ground in reach,No free ground in reach,Brak miejsca w zasięgu
+No line of sight,No line of sight,Brak linii wzroku
+No movement left,No movement left,Brak ruchu
+No point in range,No point in range,Brak miejsca w zasięgu
+Not an enemy,Not an enemy,To nie wróg
+Not for this unit,Not for this unit,Nie dla tej jednostki
+Not your unit,Not your unit,To nie twoja jednostka
+Off the map,Off the map,Poza mapą
+Select an enemy,Select an enemy,Wskaż wroga
+Target not visible,Target not visible,Celu nie widać
+The battle is over,The battle is over,Bitwa skończona
+Too close,Too close,Za blisko
+Unit not found,Unit not found,Nie ma takiej jednostki
+Up to %d m of open ground,Up to %d m of open ground,Do %d m otwartego terenu
+%d m of %d m,%d m of %d m,%d m z %d m
+%s and %d more,%s and %d more,%s i jeszcze %d
+out of sight,out of sight,wróg nie widzi
+seen by %s,seen by %s,widzi: %s
+Buildings,Buildings,Zabudowa
+No way through,No way through,Nie da się przejść
+Open field,Open field,Otwarte pole
+Too close to another unit,Too close to another unit,Za blisko innej jednostki
+Too far for this turn,Too far for this turn,Za daleko na tę turę
+"Water, no way across","Water, no way across","Woda, brak przejścia"
+cover +%d,cover +%d,osłona +%d
+effective %s,effective %s,skuteczny %s
+max %s,max %s,maks. %s

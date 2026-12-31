@@ -7,7 +7,7 @@ extends Node3D
 ## texture or a few uniforms; the sight rays are traced on a worker thread, one shape at a time.
 
 ## Style numbers of ground_circles.gdshader.
-enum Style { ATTACK, ORDER, AIM, AIM_BAD }
+enum Style { RUSSIA, NATO, AIM, AIM_BAD }
 
 const REACH_SHADER := preload("res://assets/shaders/reach_area.gdshader")
 const RANGE_SHADER := preload("res://assets/shaders/range_circles.gdshader")
@@ -16,13 +16,13 @@ const MAX_CIRCLES := 48
 ## Fill and line colours by Style (sRGB, alpha).
 const FILLS: Array[Color] = [
 	Color(1.0, 0.5, 0.44, 0.2),
-	Color(1.0, 0.776, 0.36, 0.2),
+	Color(0.35, 0.65, 1.0, 0.2),
 	Color(0.87, 0.945, 1.0, 0.22),
 	Color(1.0, 0.5, 0.44, 0.12),
 ]
 const LINES: Array[Color] = [
 	Color(1.0, 0.5, 0.44, 0.95),
-	Color(1.0, 0.776, 0.36, 0.95),
+	Color(0.55, 0.78, 1.0, 0.95),
 	Color(0.87, 0.945, 1.0, 1.0),
 	Color(1.0, 0.5, 0.44, 0.95),
 ]
@@ -89,9 +89,11 @@ func setup(lattice: TerrainLattice) -> void:
 	_sight_keys.clear()
 
 
-## The ring labels go to `hud_root`.
-func add_labels(hud_root: Control) -> void:
+## The ring labels go to `hud_root`; `clear_area` and `taken` as in GroundRangeLabels.
+func add_labels(hud_root: Control, clear_area := Callable(), taken := Callable()) -> void:
 	_labels = GroundRangeLabels.new()
+	_labels.clear_area = clear_area
+	_labels.taken = taken
 	hud_root.add_child(_labels)
 	hud_root.move_child(_labels, 0)
 
@@ -149,7 +151,7 @@ func show_range(
 		if _sight.is_done():
 			_apply_sight()
 	_range.cover(Rect2(centre - Vector2(far, far), Vector2(far, far) * 2.0).grow(0.05))
-	_show_labels(at, model["rings_m"])
+	_show_labels(at, model)
 	range_ms = (Time.get_ticks_usec() - started) / 1000.0
 
 
@@ -158,7 +160,13 @@ func clear_range() -> void:
 	_sight = null
 	_range.hide()
 	if _labels != null:
-		_labels.show_labels([] as Array[Vector3], PackedStringArray())
+		_labels.show_labels([] as Array[Dictionary])
+
+
+## What the ring labels keep off has changed.
+func refresh_labels() -> void:
+	if _labels != null:
+		_labels.queue_redraw()
 
 
 ## Circles of the targets: [{at (metres), radius_m, style}], and the `band` an order may be aimed
@@ -259,16 +267,27 @@ func _apply_sight() -> void:
 	material.set_shader_parameter(&"use_sight", true)
 
 
-func _show_labels(at: Vector2, rings_m: PackedInt32Array) -> void:
+## Every ring with its distance, the ranges themselves first.
+func _show_labels(at: Vector2, model: Dictionary) -> void:
 	if _labels == null:
 		return
-	var points: Array[Vector3] = []
-	var texts := PackedStringArray()
-	for ring in rings_m:
-		var p := (at + Vector2.from_angle(GroundRangeLabels.BEARING) * ring) * units_per_metre
+	var rings: Array[Dictionary] = []
+	if model["effective_m"] > 0:
+		rings.append(_ring_label(at, model["effective_m"], tr("effective %s")))
+	rings.append(_ring_label(at, model["max_m"], tr("max %s")))
+	for ring: int in model["rings_m"]:
+		rings.append(_ring_label(at, ring, "%s"))
+	_labels.show_labels(rings)
+
+
+func _ring_label(at: Vector2, metres: int, wording: String) -> Dictionary:
+	var points := PackedVector3Array()
+	for bearing in GroundRangeLabels.BEARINGS:
+		var p := (at + Vector2.from_angle(bearing) * metres) * units_per_metre
 		points.append(Vector3(p.x, float(_height.call(p.x, p.y)), p.y))
-		texts.append("%d km" % (ring / 1000))
-	_labels.show_labels(points, texts)
+	var whole := "%d km" % (metres / 1000)
+	var text := whole if metres % 1000 == 0 else RangeText.metres(metres)
+	return {"text": wording % text, "points": points}
 
 
 func _show_circles(sheet: GroundSheet, circles: Array[Dictionary], band: Dictionary) -> void:

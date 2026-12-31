@@ -55,10 +55,10 @@ void fragment() {
 		colour = over(colour, vec4(line_colour.rgb, 0.45 * line));
 	}
 	if (r_effective > 0.0) {
-		colour = over(colour, vec4(line_colour.rgb, 0.85 * stroke((d - r_effective) / per_px, 1.8)));
-		colour = over(colour, vec4(line_colour.rgb, 0.45 * stroke((d - r_max) / per_px, 1.5)));
+		colour = over(colour, vec4(line_colour.rgb, 0.85 * stroke((d - r_effective) / per_px, 1.4)));
+		colour = over(colour, vec4(line_colour.rgb, 0.45 * stroke((d - r_max) / per_px, 1.2)));
 	} else {
-		colour = over(colour, vec4(line_colour.rgb, 0.85 * stroke((d - r_max) / per_px, 1.8)));
+		colour = over(colour, vec4(line_colour.rgb, 0.85 * stroke((d - r_max) / per_px, 1.4)));
 	}
 	if (colour.a < 0.003) {
 		discard;

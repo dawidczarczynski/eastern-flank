@@ -122,7 +122,7 @@ func test_every_text_is_translated() -> void:
 			keys[row[0]] = true
 	var used: Array = DeploymentModel.TITLES.values()
 	used.append_array(["%d m from the edge", "%d m to %s, needs %d m", "River", "Water"])
-	used.append_array([DeploymentScreen.PROMPT, "PLACE", "PUT BACK", "DEPLOY", "START BATTLE"])
+	used.append_array([DeploymentScreen.PROMPT, "Deploy", "Esc back", "START BATTLE"])
 	used.append_array(["BEFORE TURN %02d", "DEPLOYMENT", "DEPLOYING", "UNITS", "RESET PLACES"])
 	for key: String in used:
 		assert_true(keys.has(key), key)

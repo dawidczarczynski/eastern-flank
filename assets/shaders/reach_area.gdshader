@@ -11,7 +11,7 @@ uniform vec2 area_origin; // world XZ of the corner of cell (0, 0)
 uniform float cell_size = 0.055;
 uniform vec4 fill_colour : source_color = vec4(0.275, 0.62, 1.0, 0.17);
 uniform vec4 line_colour : source_color = vec4(0.87, 0.945, 1.0, 0.95);
-uniform float line_px = 2.0;
+uniform float line_px = 1.6;
 
 float reached(ivec2 c, ivec2 size) {
 	if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, size))) {

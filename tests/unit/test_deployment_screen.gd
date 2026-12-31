@@ -215,3 +215,10 @@ func test_a_concealed_unit_has_no_label_and_cannot_be_picked_until_revealed() ->
 	view.reveal()
 	assert_true(view.visible)
 	assert_true(view.model_hit(above, Vector3.DOWN) < INF)
+
+
+func test_the_line_under_the_time_line_tells_how_to_place_the_unit_in_hand() -> void:
+	screen.pick(first)
+	assert_true(hud.prompt().contains(screen.tr(DeploymentScreen.PROMPT)), hud.prompt())
+	screen.put_back()
+	assert_eq(hud.prompt(), "")

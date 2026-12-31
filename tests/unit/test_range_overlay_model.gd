@@ -109,13 +109,13 @@ func test_catalog_range_matches_the_data_for_every_unit() -> void:
 		assert_true(text.contains(RangeText.metres(d.max_range_m)), path)
 
 
-func test_ring_reason_texts_for_sight_and_minimum_range() -> void:
+func test_reasons_for_sight_and_minimum_range() -> void:
 	var state := _flat_state(10)
 	state.map.grid().set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
 	var tank := state.add_unit(0, T72B3, Fixtures.at(Vector2i.ZERO))
 	var hidden := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(5, 0)))
-	assert_eq(TargetRingModel.attack_reason(state, tank.id, hidden.id), "NO LINE OF SIGHT")
+	assert_eq(AttackCommand.new(tank.id, hidden.id).validate(state), "no_line_of_sight")
 	var gun := state.add_unit(0, URAGAN, Fixtures.at(Vector2i(0, 6)))
 	var close := state.add_unit(1, SQUAD, Fixtures.at(Vector2i(0, 8)))
-	assert_eq(TargetRingModel.attack_reason(state, gun.id, close.id), "TARGET TOO CLOSE")
+	assert_eq(AttackCommand.new(gun.id, close.id).validate(state), "too_close")
 	assert_false(AttackCommand.valid_targets(state, tank.id).has(hidden.id))

@@ -109,12 +109,12 @@ func test_ring_keeps_clear_of_a_docked_panel() -> void:
 	)
 
 
-func test_target_tag_sits_below_right_of_the_cursor_and_flips_near_the_edges() -> void:
+func test_placement_tag_sits_below_right_of_the_cursor_and_flips_near_the_edges() -> void:
 	var viewport := Vector2(1280, 720)
 	var tag := Vector2(150, 60)
-	assert_eq(TargetTag.placement(Vector2(400, 300), viewport, tag), Vector2(422, 318))
+	assert_eq(PlacementTag.placement(Vector2(400, 300), viewport, tag), Vector2(422, 318))
 	# Near the right / bottom edge it flips to the left of / above the cursor.
-	assert_eq(TargetTag.placement(Vector2(1200, 300), viewport, tag), Vector2(1028, 318))
-	assert_eq(TargetTag.placement(Vector2(400, 700), viewport, tag), Vector2(422, 622))
+	assert_eq(PlacementTag.placement(Vector2(1200, 300), viewport, tag), Vector2(1028, 318))
+	assert_eq(PlacementTag.placement(Vector2(400, 700), viewport, tag), Vector2(422, 622))
 	# Never off the top-left.
-	assert_eq(TargetTag.placement(Vector2(0, 0), Vector2(100, 50), tag), Vector2(8, 8))
+	assert_eq(PlacementTag.placement(Vector2(0, 0), Vector2(100, 50), tag), Vector2(8, 8))

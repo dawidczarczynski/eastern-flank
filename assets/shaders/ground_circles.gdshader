@@ -16,7 +16,7 @@ uniform float line_px = 2.0;
 uniform float min_px = 9.0;
 // The band an order may be aimed in: centre x, z, inner and outer radius (outer 0 = none).
 uniform vec4 band = vec4(0.0);
-uniform vec4 band_colour : source_color = vec4(1.0, 0.776, 0.36, 1.0);
+uniform vec4 band_colour : source_color = vec4(0.59, 0.8, 1.0, 1.0);
 
 void fragment() {
 	float mask = ground_mask(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);

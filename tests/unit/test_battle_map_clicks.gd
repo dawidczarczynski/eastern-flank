@@ -1,7 +1,7 @@
 extends TestCase
 ## BattleController's map clicks (TASK-210): a click is a metre point and the unit under the cursor,
 ## and becomes a command (rule 3 of CLAUDE.md: the view never changes the state itself). Built from
-## the script only, as test_battle_orders_arbitration does.
+## the script only; `Clicks` stands in for the scene.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const ABRAMS := preload("res://data/units/m1a2_sepv3.tres")
@@ -12,6 +12,8 @@ var sim: GameSimulation
 var tank: Unit
 var other: Unit
 var enemy: Unit
+var orders: BattleOrdersController
+var root: Control
 
 
 class Silent:
@@ -25,8 +27,18 @@ class Clicks:
 	extends BattleController
 
 	var under := {}  # what _pick finds
+	var told: Array[String] = []  # what the orders reported
 
-	func _refresh_selection_ui() -> void:
+	func _on_orders_changed() -> void:
+		told.append("order")
+
+	func _on_orders_aimed() -> void:
+		told.append("aim")
+
+	func _on_orders_pointed() -> void:
+		told.append("pointed")
+
+	func _on_orders_rejected(_reason: String) -> void:
 		pass
 
 	func _refresh_hud() -> void:
@@ -72,6 +84,12 @@ func before_each() -> void:
 	battle = Clicks.new()
 	battle.set("_sim", sim)
 	battle.set("_audio", Silent.new())
+	battle.is_built = true
+	root = Control.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(root)
+	orders = battle.get("_orders")
+	orders.setup(sim, battle.get("_knowledge"), root, _stage())
+	battle.add_child(orders)
 
 
 func _build_state() -> void:
@@ -82,8 +100,25 @@ func _build_state() -> void:
 
 
 func after_each() -> void:
+	root.get_parent().remove_child(root)
+	root.free()
 	(battle.get("_audio") as Node).free()
 	battle.free()
+
+
+func _stage() -> BattleOrdersController.Stage:
+	var stage := BattleOrdersController.Stage.new()
+	stage.ground = func(p: Vector2) -> Vector3: return Vector3(p.x, 0.0, p.y)
+	stage.project = func(p: Vector3) -> Variant: return Vector2(p.x, p.z)
+	stage.input_allowed = func() -> bool: return true
+	return stage
+
+
+func _press(keycode: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	battle._unhandled_input(event)
 
 
 func _click(point: Variant, unit: Unit) -> void:
@@ -101,15 +136,17 @@ func test_a_click_on_one_of_two_close_units_selects_that_one() -> void:
 
 
 func test_a_click_on_the_ground_orders_a_move_to_that_very_point() -> void:
-	battle.set("_selected_unit_id", tank.id)
+	battle.call("_select", tank.id)
 	var point := tank.position + Vector2(-123.45, 67.89)
 	_click(point, null)
 	assert_eq(sim.history.size(), 1)
 	assert_eq((sim.history[0] as MoveUnitCommand).target, point)
 
 
-func test_a_click_on_an_enemy_attacks_exactly_it() -> void:
-	battle.set("_selected_unit_id", tank.id)
+func test_the_second_click_on_an_enemy_attacks_exactly_it() -> void:
+	battle.call("_select", tank.id)
+	_click(enemy.position + Vector2(10, 0), enemy)
+	assert_eq(sim.history.size(), 0, "one click only aims")
 	_click(enemy.position + Vector2(10, 0), enemy)
 	assert_eq(sim.history.size(), 1)
 	assert_eq((sim.history[0] as AttackCommand).target_id, enemy.id)
@@ -118,14 +155,15 @@ func test_a_click_on_an_enemy_attacks_exactly_it() -> void:
 func test_a_click_with_nothing_selected_or_off_the_map_orders_nothing() -> void:
 	_click(Vector2(100, 100), null)
 	_click(enemy.position, enemy)
-	battle.set("_selected_unit_id", tank.id)
+	battle.call("_select", tank.id)
 	_click(null, null)
 	assert_eq(sim.history.size(), 0)
 
 
 func test_everything_a_click_changed_is_in_the_history() -> void:
-	battle.set("_selected_unit_id", tank.id)
+	battle.call("_select", tank.id)
 	_click(tank.position + Vector2(-200, 0), null)
+	_click(enemy.position, enemy)
 	_click(enemy.position, enemy)
 	assert_eq(sim.history.size(), 2)
 	var played := state.snapshot()
@@ -136,31 +174,57 @@ func test_everything_a_click_changed_is_in_the_history() -> void:
 	assert_eq(state.snapshot(), played)
 
 
-func test_right_click_and_esc_drop_the_planned_move() -> void:
-	var ground := {"point": tank.position + Vector2(-200, 0), "unit": null}
-	(battle as Clicks).under = ground
-	battle.set("_hover_point", ground["point"])
-	battle.is_built = true
-	var esc := InputEventKey.new()
-	esc.keycode = KEY_ESCAPE
-	esc.pressed = true
+func test_right_click_and_esc_leave_the_aim_then_the_selection() -> void:
+	(battle as Clicks).under = {"point": null, "unit": null}
 	for drop: Callable in [
 		func() -> void: battle.call("_on_camera_clicked", Vector2.ZERO, MOUSE_BUTTON_RIGHT),
-		func() -> void: battle._unhandled_input(esc),
+		_press.bind(KEY_ESCAPE),
 	]:
-		battle.set("_selected_unit_id", tank.id)
-		assert_true(battle.call("_shows_move_preview", tank))
+		_click(tank.position, tank)
+		_click(enemy.position, enemy)
+		assert_eq(orders.aimed_unit(), enemy.id)
+		drop.call()
+		assert_eq(battle.get("_selected_unit_id"), tank.id)
+		assert_eq(orders.order(), BattleOrdersModel.MOVE)
 		drop.call()
 		assert_eq(battle.get("_selected_unit_id"), -1)
-		assert_false(battle.call("_shows_move_preview", state.get_unit(-1)))
+		assert_eq(orders.order(), &"")
 	assert_eq(sim.history.size(), 0)
 
 
-func test_no_move_is_planned_in_fire_support() -> void:
-	battle.set("_hover_point", tank.position + Vector2(-200, 0))
-	assert_true(battle.call("_shows_move_preview", tank))
-	battle.set("_fire_support_mode", true)
-	assert_false(battle.call("_shows_move_preview", tank))
+func test_enter_fires_at_an_aimed_target_and_ends_the_turn_otherwise() -> void:
+	battle.call("_select", tank.id)
+	_click(enemy.position, enemy)
+	_press(KEY_ENTER)
+	assert_eq(sim.history.size(), 1)
+	assert_true(sim.history[0] is AttackCommand)
+	assert_eq(state.current_player, 0, "the turn goes on")
+	_press(KEY_ENTER)
+	assert_true(sim.history[1] is EndTurnCommand)
+
+
+func test_f_calls_fire_support_and_gives_it_up() -> void:
+	state.fire_support_left[0] = 1
+	battle.call("_select", tank.id)
+	_press(KEY_F)
+	assert_eq(orders.order(), BattleOrdersModel.SUPPORT)
+	assert_true(orders.preview().is_empty(), "no move is planned meanwhile")
+	_press(KEY_F)
+	assert_eq(orders.order(), BattleOrdersModel.MOVE)
+	assert_eq(sim.history.size(), 0)
+
+
+func test_selecting_a_unit_reads_its_orders_once() -> void:
+	battle.call("_select", tank.id)
+	assert_eq((battle as Clicks).told, ["order"] as Array[String])
+
+
+func test_a_right_click_on_the_arc_deselects_like_one_on_the_map() -> void:
+	(battle as Clicks).under = {"point": null, "unit": null}
+	battle.call("_select", tank.id)
+	orders.arc().dismissed.emit()
+	assert_eq(battle.get("_selected_unit_id"), -1)
+	assert_eq(sim.history.size(), 0)
 
 
 func _views() -> Dictionary:

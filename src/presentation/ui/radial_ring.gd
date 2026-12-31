@@ -2,10 +2,10 @@ class_name RadialRing
 extends Control
 ## HUD v3 radial ring (docs/design/hud_v3/README.md "04 Radial orders menu"): six trapezoid
 ## segments around a unit, dashed inner hex, tick ring and key numbers, drawn in `_draw` from
-## RadialRingGeometry. Shared by the target ring (TASK-089b) and the orders ring (TASK-082, whose
-## icons come from OrderIcons).
-## Slots come as dictionaries in the TargetRingModel "slots" format (label keys are translated
-## here). Redraws only when the slots, the hover or the accent change; the owner moves it.
+## RadialRingGeometry. Used by the staff map's order ring (StaffMapOrderRing); HudOrderArc draws the
+## same slots as an arc. Icons come from OrderIcons and the tables below.
+## Slots come as dictionaries {"key", "action", "label" (translation keys), "icon", "enabled",
+## "empty"}. Redraws only when the slots, the hover or the accent change; the owner moves it.
 ## Mouse: only the disc up to the outer radius takes input; hovering, clicking a slot and clicking
 ## the hole or a gap are reported as signals (the owner decides what they mean).
 
@@ -233,14 +233,14 @@ func label_lines(keys: Array) -> PackedStringArray:
 
 ## A stroke icon centred on `center`: an order icon of icons.svg (OrderIcons, tinted) or one of
 ## ICON_LINES / ICON_CIRCLES / ICON_ARCS.
-func _draw_icon(icon: StringName, center: Vector2, color: Color) -> void:
+func _draw_icon(icon: StringName, center: Vector2, color: Color, side := ICON_BOX) -> void:
 	if OrderIcons.has_icon(icon):
 		var texture := OrderIcons.texture(icon)
 		if texture != null:
-			var box := Vector2.ONE * ICON_BOX
+			var box := Vector2.ONE * side
 			draw_texture_rect(texture, Rect2((center - box * 0.5).round(), box), false, color)
 		return
-	var scale := ICON_BOX / 24.0
+	var scale := side / 24.0
 	var origin := center - Vector2(12, 12) * scale
 	for line: Array in ICON_LINES.get(icon, []):
 		var a := origin + Vector2(line[0], line[1]) * scale

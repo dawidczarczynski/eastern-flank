@@ -6,6 +6,12 @@ extends RefCounted
 ## where the last ray of the same fixed point was blocked, which is where the next one mostly is
 ## blocked too. Valid while the terrain and the smoke given stay the same; no randomness.
 
+## What stands in the way of a ray (`first_block`).
+const FOREST := &"forest"
+const BUILDINGS := &"buildings"
+const GROUND := &"ground"
+const SMOKE := &"smoke"
+
 var _map: TacticalMap
 var _smoke: PackedVector3Array
 var _always := false
@@ -67,6 +73,40 @@ func trace(fixed: Vector2, p: Vector2) -> bool:
 		return true
 	_blocked_at[fixed] = length - at if swapped else at
 	return false
+
+
+## Where the view from `from` to `to` ends and at what, for a player to read: {"at" (metres),
+## "cause" (FOREST, BUILDINGS, GROUND, SMOKE)} of the blocker nearest to `from`; {} exactly when the
+## two see each other. Keeps no answer.
+func first_block(from: Vector2, to: Vector2) -> Dictionary:
+	if _always:
+		return {}
+	var length := from.distance_to(to)
+	var nearest := INF
+	var cause := &""
+	for zone in _smoke:
+		if TacticalLineOfSight.smoke_blocks(from, to, PackedVector3Array([zone])):
+			var centre := Vector2(zone.x, zone.y)
+			var share := Geometry2D.segment_intersects_circle(from, to, centre, zone.z)
+			if share >= 0.0 and share * length < nearest:
+				nearest = share * length
+				cause = SMOKE
+	var swapped := to.y < from.y or (to.y == from.y and to.x < from.x)
+	var a := to if swapped else from
+	var b := from if swapped else to
+	var start := _eye(a)
+	var end := _eye(b)
+	# Tried outwards from the shooter's end, the first sample found is the nearest one.
+	var first := length if swapped else 0.0
+	var at := TacticalLineOfSight.blocker(_map, a, b, start, end, first)
+	if at >= 0.0 and (length - at if swapped else at) < nearest:
+		nearest = length - at if swapped else at
+		var p := a.lerp(b, at / length)
+		cause = GROUND
+		if _map.ground_m_at(p) <= lerpf(start, end, at / length):
+			var cover := LandCover.PARENT[_map.cover_at(p)]
+			cause = BUILDINGS if cover == LandCover.Kind.URBAN else FOREST
+	return {} if cause == &"" else {"at": from.move_toward(to, nearest), "cause": cause}
 
 
 func _eye(p: Vector2) -> float:

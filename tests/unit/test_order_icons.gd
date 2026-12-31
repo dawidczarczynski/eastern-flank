@@ -24,8 +24,11 @@ func test_unknown_icon_is_null() -> void:
 
 
 func test_every_menu_icon_exists() -> void:
-	for texts: Dictionary in OrdersMenuModel.TEXTS.values():
-		assert_true(OrderIcons.has_icon(texts["icon"]), "icon %s" % texts["icon"])
+	for texts: Dictionary in BattleOrdersModel.TEXTS.values():
+		if texts.has("icon"):
+			var icon: StringName = texts["icon"]
+			var drawn := OrderIcons.has_icon(icon) or RadialRing.ICON_LINES.has(icon)
+			assert_true(drawn, "icon %s" % icon)
 
 
 func test_ring_label_lines_split_on_the_bar() -> void:

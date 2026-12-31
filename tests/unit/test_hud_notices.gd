@@ -1,7 +1,7 @@
 extends TestCase
-## Scene tests for the battle's notices (TASK-080, 346d): who moves, result banner, toast, targeting
-## bar and loading screen. Timers are plain countdowns driven by advance(), so no scene tree is
-## needed.
+## Scene tests for the battle's notices (TASK-080, 346d): who moves, result banner, toast, the
+## prompt of a waiting order and loading screen. Timers are plain countdowns driven by advance(), so
+## no scene tree is needed.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 
@@ -68,13 +68,13 @@ func test_banner_ignores_the_mouse() -> void:
 func test_toast_shows_restarts_and_hides() -> void:
 	var toast := _hud.find_child("Toast", true, false) as Toast
 	assert_false(toast.visible)
-	_hud.show_toast("TARGET OUT OF RANGE")
+	_hud.show_toast("Out of range")
 	assert_true(toast.visible)
-	assert_eq(toast.message(), _t("TARGET OUT OF RANGE"))
+	assert_eq(toast.message(), _t("Out of range"))
 	toast.advance(2.0)
-	_hud.show_toast("CANNOT REACH THAT POINT")  # restarts the countdown
+	_hud.show_toast("Cannot get there")  # restarts the countdown
 	assert_eq(toast.remaining(), Toast.SECONDS)
-	assert_eq(toast.message(), _t("CANNOT REACH THAT POINT"))
+	assert_eq(toast.message(), _t("Cannot get there"))
 	toast.advance(2.0)
 	assert_true(toast.visible)
 	toast.advance(1.0)
@@ -83,33 +83,12 @@ func test_toast_shows_restarts_and_hides() -> void:
 	assert_eq(Toast.SECONDS, 2.8)
 
 
-func test_targeting_bar_shows_hides_and_ignores_the_mouse() -> void:
-	var bar := _hud.find_child("TargetingBar", true, false) as TargetingBar
-	assert_false(bar.visible)
-	_hud.show_targeting("BLIND FIRE", "Tank #2", "Pick a hex")
-	assert_true(bar.visible)
-	assert_eq(bar.title_text(), "BLIND FIRE")
-	assert_eq(bar.unit_text(), "TANK #2")
-	assert_eq(bar.instruction_text(), "Pick a hex")
-	_hud.hide_targeting()
-	assert_false(bar.visible)
-	for node in [
-		bar, bar.find_child("TitleBlock", true, false), bar.find_child("Hatch", true, false)
-	]:
-		assert_eq((node as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE)
-
-
-func test_notice_strings_have_polish_translations() -> void:
-	TranslationServer.set_locale("pl")
-	for key in [
-		"TARGET OUT OF RANGE",
-		"CANNOT REACH THAT POINT",
-		"NO COMMAND POINTS LEFT THIS TURN",
-		"CONFIRM",
-		"CANCEL",
-	]:
-		assert_true(_t(key) != key, key)
-	TranslationServer.set_locale("en")
+func test_the_prompt_of_a_waiting_order_shows_hides_and_ignores_the_mouse() -> void:
+	assert_eq(_hud.prompt(), "")
+	_hud.show_prompt("Fire")
+	assert_eq(_hud.prompt(), "Fire")
+	_hud.show_prompt("")
+	assert_eq(_hud.prompt(), "")
 
 
 func test_loading_screen_shows_name_task_stage_and_hint_and_frees_itself() -> void:
@@ -154,26 +133,6 @@ func test_new_texts_have_both_languages() -> void:
 
 func _t(key: String) -> String:
 	return TranslationServer.translate(key)
-
-
-func test_reject_toasts_match_command_reasons() -> void:
-	var toasts: Dictionary = load("res://src/presentation/battle_controller.gd").REJECT_TOASTS
-	for reason: String in toasts:
-		var found := false
-		for path in [
-			"commands/attack_command",
-			"commands/move_unit_command",
-			"commands/fire_support_command",
-			"movement",
-		]:
-			var source := FileAccess.get_file_as_string("res://src/core/%s.gd" % path)
-			found = (
-				found
-				or source.contains('return "%s"' % reason)
-				or source.contains('problem = "%s"' % reason)
-				or source.contains('else "%s"' % reason)
-			)
-		assert_true(found, "no command returns the reason '%s'" % reason)
 
 
 func test_toast_enqueue_shows_messages_in_order() -> void:
