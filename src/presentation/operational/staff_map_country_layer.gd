@@ -72,6 +72,25 @@ func is_visible_layer() -> bool:
 	return _node != null and _node.visible
 
 
+## The names lying on the map; off while StaffMapCountryStates writes them on the screen.
+func set_names_shown(shown: bool) -> void:
+	if _node == null:
+		return
+	for child in _node.get_children():
+		if child is Label3D:
+			(child as Label3D).visible = shown
+
+
+## iso code -> the point on the ground the name lies on.
+func name_points() -> Dictionary:
+	var points := {}
+	if _node != null:
+		for child in _node.get_children():
+			if child is Label3D:
+				points[String(child.name)] = (child as Label3D).position
+	return points
+
+
 ## Re-translates the country names (language switch).
 func refresh_names() -> void:
 	if _node == null:

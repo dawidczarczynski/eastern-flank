@@ -1,6 +1,6 @@
 extends TestCase
-## Politics screen (TASK-117 variant B): view-model extras (groups, hot keys, tags, stance) and the
-## sheet's keys on the staff map (Esc, 1-5, arrows, Enter, the open key).
+## Politics tab (TASK-117, HUD v4: TASK-346h): view-model extras (hot keys, tags, stance) and the
+## keys on the staff map (Esc, 1-7, arrows, Enter, the open key).
 
 
 func _state(player := 0) -> OperationalState:
@@ -20,16 +20,20 @@ func _first_choice(state: OperationalState, id: StringName) -> Dictionary:
 	return _row(StaffMapDecisionsModel.rows(state, 0), id)["choices"][0]
 
 
-func test_groups_cover_the_five_decisions_and_hot_keys_follow_order() -> void:
-	var all: Array[StringName] = []
-	all.append_array(StaffMapDecisionsModel.WIDEN)
-	all.append_array(StaffMapDecisionsModel.KEEP_SMALL)
-	all.sort()
-	var order := StaffMapDecisionsModel.ORDER.duplicate()
-	order.sort()
-	assert_eq(all, order)
+func test_hot_keys_follow_the_order() -> void:
 	assert_eq(StaffMapDecisionsModel.hot_key(&"escalate"), 1)
 	assert_eq(StaffMapDecisionsModel.hot_key(&"demand_neutrality"), 5)
+	assert_eq(StaffMapDecisionsModel.hot_key(&"nuclear_strike"), 6)
+	assert_eq(StaffMapDecisionsModel.hot_key(StaffMapSupportModel.DECISION), 7)
+
+
+func test_the_ribbon_ends_with_request_support() -> void:
+	var rows := StaffMapDecisionsModel.ribbon_rows(_state(), 0)
+	assert_eq(rows.back()["id"], StaffMapSupportModel.DECISION)
+	assert_eq(rows.back()["choices"].size(), 2, "one choice per package")
+	var state := _state()
+	state.support.clear()
+	assert_eq(StaffMapDecisionsModel.ribbon_rows(state, 0).size(), 5, "no support, no slot")
 
 
 func test_choice_has_tag_cost_kind_and_stance() -> void:
@@ -52,10 +56,13 @@ func test_choice_has_tag_cost_kind_and_stance() -> void:
 		assert_true(String(choice["stance_text"]) != "")
 
 
-func test_result_line_names_decision_and_level() -> void:
+func test_taken_text_names_the_decision_and_the_country() -> void:
 	var state := _state()
-	var text := StaffMapDecisionsModel.result_line(state, 0, &"escalate")
-	assert_true(text.contains(str(state.escalation_level)), text)
+	var row := _row(StaffMapDecisionsModel.rows(state, 0), &"declare_hostilities")
+	var choice: Dictionary = row["choices"][0]
+	choice["id"] = &"declare_hostilities"
+	var text := StaffMapDecisionsModel.taken_text(state, 0, choice)
+	assert_true(text.begins_with(row["title"]) and text.ends_with(choice["name"]), text)
 
 
 func _open_map() -> StaffMap:
@@ -71,54 +78,59 @@ func _open_map() -> StaffMap:
 
 func test_esc_cancels_a_confirmation_then_closes() -> void:
 	var map := _open_map()
-	var panel := map.decisions_hud().panel()
-	panel.select_card(&"escalate")
-	assert_true(panel.handle_key(KEY_ENTER))  # take -> asks first
-	assert_true(panel.is_confirming())
-	assert_true(panel.handle_key(KEY_ESCAPE))
-	assert_false(panel.is_confirming())
-	assert_true(map.decisions_hud().is_open(), "first Esc only cancels")
-	assert_true(map.decisions_hud().handle_key(KEY_ESCAPE))
-	assert_false(map.decisions_hud().is_open(), "second Esc closes")
+	var hud := map.decisions_hud()
+	map.simulation().state.escalation_level = map.simulation().state.ladder.cap() - 1
+	hud.refresh()
+	hud.pick(&"escalate")
+	assert_true(hud.handle_key(KEY_ENTER))  # to the highest level -> asks first
+	assert_true(hud.is_asking())
+	assert_true(hud.handle_key(KEY_ESCAPE))
+	assert_false(hud.is_asking())
+	assert_true(hud.is_open(), "first Esc only cancels")
+	assert_true(hud.handle_key(KEY_ESCAPE))
+	assert_false(hud.is_open(), "second Esc closes")
 	map.free()
 
 
-func test_hot_keys_pick_cards_and_enter_confirms() -> void:
+func test_number_keys_choose_and_enter_takes() -> void:
 	var map := _open_map()
 	var state := map.simulation().state
 	var level := state.escalation_level
-	var panel := map.decisions_hud().panel()
-	panel.handle_key(KEY_1)
-	assert_eq(panel.selected(), &"escalate")
-	panel.handle_key(KEY_ENTER)
-	assert_true(panel.is_confirming())
-	panel.handle_key(KEY_ENTER)
+	var hud := map.decisions_hud()
+	assert_true(hud.handle_key(KEY_1))
+	assert_eq(hud.chosen(), &"escalate")
+	hud.handle_key(KEY_ENTER)
 	assert_eq(state.escalation_level, level + 1)
-	assert_true(panel.find_child("Result", true, false) != null, "result line shown")
+	assert_true(map.toast().message() != "", "a message says it")
 	map.free()
 
 
 func test_arrow_keys_change_the_country() -> void:
 	var map := _open_map()
 	var state := map.simulation().state
-	var panel := map.decisions_hud().panel()
+	var hud := map.decisions_hud()
+	assert_false(hud.handle_key(KEY_LEFT), "nothing chosen: the arrows move the map")
+	CountryRules.set_stance(state, &"lithuania", &"neutral", -1, &"test", -1)
+	hud.refresh()
 	var choices: Array = _row(StaffMapDecisionsModel.rows(state, 0), &"declare_hostilities")["choices"]
-	if choices.size() < 2:
-		map.free()
-		return
-	panel.handle_key(KEY_3)
-	panel.handle_key(KEY_LEFT)
-	panel.handle_key(KEY_RIGHT)
-	assert_eq(panel.selected(), &"declare_hostilities")
+	assert_true(choices.size() > 1)
+	hud.pick_choice(&"declare_hostilities", choices[0]["country"])
+	assert_eq(hud.target_country(), choices[0]["country"])
+	hud.handle_key(KEY_RIGHT)
+	assert_eq(hud.target_country(), choices[1]["country"])
+	hud.page().details(&"declare_hostilities").earlier.pressed.emit()
+	assert_eq(hud.target_country(), choices[0]["country"])
+	hud.handle_key(KEY_LEFT)
+	assert_eq(hud.target_country(), choices[0]["country"], "stops at the first")
 	map.free()
 
 
 func test_open_key_closes_and_is_not_a_pan_key() -> void:
 	assert_true(
-		StaffMapDecisionsPanel.OPEN_KEY not in [KEY_D, KEY_P, KEY_A, KEY_W, KEY_S, KEY_Q, KEY_E]
+		StaffMapDecisionsHud.OPEN_KEY not in [KEY_D, KEY_P, KEY_A, KEY_W, KEY_S, KEY_Q, KEY_E]
 	)
 	var map := _open_map()
-	map.decisions_hud().handle_key(StaffMapDecisionsPanel.OPEN_KEY)
+	map.decisions_hud().handle_key(StaffMapDecisionsHud.OPEN_KEY)
 	assert_false(map.decisions_hud().is_open())
 	map.free()
 
@@ -131,5 +143,5 @@ func test_wheel_still_zooms_the_map_while_the_tab_is_open() -> void:
 	wheel.pressed = true
 	wheel.position = Vector2(640, 360)
 	map._unhandled_input(wheel)
-	assert_true(map.zoom() != zoom, "the map stays live beside the POLITICS tab")
+	assert_true(map.zoom() != zoom, "the map stays live under the Politics tab")
 	map.free()

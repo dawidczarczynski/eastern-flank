@@ -1,5 +1,5 @@
 extends TestCase
-## The text model of the strike forecast rows (TASK-101).
+## What a strike is likely to do, as the lines beside the target (TASK-101).
 
 
 func before_all() -> void:
@@ -16,8 +16,8 @@ func test_percent_rounding_clamps() -> void:
 
 func test_installation_rows() -> void:
 	var rows := (
-		StaffMapStrikeText
-		. forecast_rows(
+		StaffMapStrikeAim
+		. damage_rows(
 			{
 				"count": 4,
 				"expected_hits": 2.0,
@@ -29,11 +29,10 @@ func test_installation_rows() -> void:
 			}
 		)
 	)
-	assert_eq(rows[0], "Expected hits 2.0 of 4 – at least one hit 94%")
-	assert_eq(rows[1], "Expected integrity 100 → 41, destroyed ~12%")
+	assert_eq(rows, [["Likely hits", "2.0"], ["Condition", "100 → 41"], ["Destroyed", "12 %"]])
 	rows = (
-		StaffMapStrikeText
-		. forecast_rows(
+		StaffMapStrikeAim
+		. damage_rows(
 			{
 				"count": 1,
 				"expected_hits": 0.5,
@@ -45,7 +44,7 @@ func test_installation_rows() -> void:
 			}
 		)
 	)
-	assert_eq(rows[1], "Expected integrity 100 → 80", "no tail without a chance to destroy")
+	assert_eq(rows, [["Condition", "100 → 80"]], "no line without a chance to destroy")
 
 
 func test_formation_rows() -> void:
@@ -57,9 +56,7 @@ func test_formation_rows() -> void:
 		"expected_strength_lost": 2.6,
 		"p_destroyed": 0.0,
 	}
-	assert_eq(StaffMapStrikeText.forecast_rows(forecast)[1], "Expected loss ~3 strength")
+	assert_eq(StaffMapStrikeAim.damage_rows(forecast)[1], ["Strength", "−3"])
 	forecast["p_destroyed"] = 0.04
-	assert_eq(
-		StaffMapStrikeText.forecast_rows(forecast)[1], "Expected loss ~3 strength, destroyed ~4%"
-	)
-	assert_true(StaffMapStrikeText.forecast_rows({}).is_empty())
+	assert_eq(StaffMapStrikeAim.damage_rows(forecast)[2], ["Destroyed", "4 %"])
+	assert_true(StaffMapStrikeAim.damage_rows({}).is_empty())

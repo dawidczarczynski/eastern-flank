@@ -7,63 +7,6 @@ extends RefCounted
 ## remaining integrity / strength only.
 
 
-## "3 × JASSM-ER", or "3 × JASSM-ER on Chernyakhovsk airfield" with a target name (TASK-141b).
-static func salvo_line(means_name: String, salvo: int, target_name := "") -> String:
-	var line := "%d × %s" % [salvo, means_name]
-	if target_name != "":
-		line += " " + _t("on") + " " + target_name
-	return line
-
-
-## The forecast rows of the confirm card (TASK-101) for a StrikeRules.forecast(): the hits row
-## "Expected hits 1.8 of 4 – at least one hit 97%" and the target row ("Expected integrity
-## 100 → 41, destroyed ~12%" / "Expected loss ~3 strength"). [] for an empty forecast.
-static func forecast_rows(forecast: Dictionary) -> Array[String]:
-	var rows: Array[String] = []
-	if forecast.is_empty():
-		return rows
-	(
-		rows
-		. append(
-			(
-				_t("Expected hits %.1f of %d – at least one hit %d%%")
-				% [
-					float(forecast["expected_hits"]),
-					int(forecast["count"]),
-					forecast_percent(float(forecast["p_at_least_one"])),
-				]
-			)
-		)
-	)
-	var tail := ""
-	if float(forecast["p_destroyed"]) > 0.0:
-		tail = ", " + _t("destroyed ~%d%%") % forecast_percent(float(forecast["p_destroyed"]))
-	if forecast["kind"] == &"installation":
-		(
-			rows
-			. append(
-				(
-					(
-						_t("Expected integrity %d → %d")
-						% [
-							int(forecast["integrity_before"]),
-							roundi(float(forecast["expected_integrity_after"])),
-						]
-					)
-					+ tail
-				)
-			)
-		)
-	else:
-		rows.append(
-			(
-				_t("Expected loss ~%d strength") % roundi(float(forecast["expected_strength_lost"]))
-				+ tail
-			)
-		)
-	return rows
-
-
 ## A probability as a whole percent: 0 only for exactly 0 and 100 only for exactly 1, else 1 - 99.
 static func forecast_percent(probability: float) -> int:
 	if probability <= 0.0:
@@ -130,37 +73,24 @@ static func report_model(
 	var own := striker == viewer
 	var means: StrikeMeansDefinition = state.strike_means.get(event["means"])
 	var name := String(event["means"])
-	var designation := ""
 	if means != null:
 		name = _t(means.display_name)
-		var raw: Variant = means.get(&"designation")  # TASK-141a adds it
-		if raw is String:
-			designation = raw
 	var target := _report_target(state, event)
 	var escalation := _report_escalation(state, event)
 	var count: int = event["count"]
-	var side_text := _t("Your strike") if own else _t("Enemy strike")
-	var threshold: bool = escalation["ends"]
 	var model := {
 		"own": own,
 		"striker": striker,
 		"turn": state.turn,
 		"coord": _report_coord(state, event),
-		"side_text": side_text,
-		"side_name": StaffMapTurnBar.side_name(state, striker),
-		"tab": ("▲ %s · %s" % [_t("Threshold"), side_text]) if threshold else side_text,
-		"right": "%s %d · %s" % [_t("TURN"), state.turn, StaffMapTurnBar.side_name(state, striker)],
-		"threshold": threshold,
+		"threshold": escalation["ends"],
 		"name": name,
-		"designation": designation,
-		"detail": "×%d" % count,
 		"target_name": StaffMapStrike.target_name(state, event["target"]),
 		"target_place": _report_place(state, event),
 		"count": count,
 		"hits": int(event["hits"]),
 		"intercepted": int(event["intercepted"]),
 		"misses": int(event["misses"]),
-		"outcomes": _report_outcomes(event),
 		"target": target,
 		"interceptors": _report_sites(state, event, trail),
 		"escalation": escalation,
@@ -179,20 +109,12 @@ static func report_model(
 		model["stock"] = {
 			"known": true, "before": event.get("stock_before", after + count), "after": after
 		}
-	var hit_text := (
-		_n(int(event["hits"]), _t("hit"), _t("hits")) if int(event["hits"]) > 0 else _t("no hit")
-	)
-	var chip := "%s ×%d · %s" % [name, count, hit_text]
+	var chip := "%d × %s, %s" % [count, name, _t("%d of %d hit") % [int(event["hits"]), count]]
 	if target["destroyed"]:
-		chip += " · " + _t("destroyed")
+		chip += ", " + _t("destroyed")
 	elif target["delta"] != 0:
-		chip += " · −%d" % -int(target["delta"])
+		chip += ", −%d" % -int(target["delta"])
 	model["chip"] = chip
-	model["chip_name"] = "%s ×%d" % [name, count]
-	var short := (
-		"%d %s" % [int(event["hits"]), _t("hit")] if int(event["hits"]) > 0 else _t("no hit")
-	)
-	model["chip_result"] = _t("destroyed") if target["destroyed"] else short
 	return model
 
 
@@ -203,18 +125,6 @@ static func _report_suppression(event: Dictionary, target: Dictionary) -> int:
 	if int(event["hits"]) <= 0 or target["destroyed"] or change.is_empty():
 		return 0
 	return maxi(int(change.get("after", 0)), 0)
-
-
-## Hits first, then intercepted, then missed (the pictogram order).
-static func _report_outcomes(event: Dictionary) -> Array[StringName]:
-	var list: Array[StringName] = []
-	for i in int(event["hits"]):
-		list.append(StaffMapStrikeTrail.HIT)
-	for i in int(event["intercepted"]):
-		list.append(StaffMapStrikeTrail.INTERCEPTED)
-	for i in int(event["misses"]):
-		list.append(StaffMapStrikeTrail.MISSED)
-	return list
 
 
 static func _report_target(state: OperationalState, event: Dictionary) -> Dictionary:

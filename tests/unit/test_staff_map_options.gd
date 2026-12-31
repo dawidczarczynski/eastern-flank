@@ -7,7 +7,7 @@ static var _map: StaffMap
 
 func before_all() -> void:
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
+	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346l
 	_map.auto_build = false
 	_map.viewer_player = 0
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)

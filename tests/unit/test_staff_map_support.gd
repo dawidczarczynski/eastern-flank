@@ -1,7 +1,7 @@
 extends TestCase
 ## Outside support on the staff map (TASK-121 view): the Support tab model (supporters, package
 ## choices with the real rejection code, the other bloc's requests and free responses), the ghost
-## counters of arrivals on the way and the toast texts; plus the panel's Support tab.
+## counters of arrivals on the way and the toast texts; plus the support window.
 
 
 func _state(player := 0) -> OperationalState:
@@ -121,47 +121,37 @@ func test_decision_command_maps_to_request() -> void:
 	assert_eq(cmd.package_id, &"nk_troops")
 
 
-func test_panel_support_tab_take_and_confirm() -> void:
+func test_the_window_chooses_a_package_and_enter_requests_it() -> void:
 	var state := _state()
-	var panel := StaffMapDecisionsPanel.new()
-	var palette := StaffMapPalette.new()
-	var chosen: Array = []
-	panel.decision_chosen.connect(
-		func(id: StringName, c: StringName) -> void: chosen.append([id, c])
-	)
-	panel.show_state(state, palette, 0)
-	panel.finish_fade()
-	panel.open_tab(StaffMapDecisionsPanel.TAB_SUPPORT)
-	assert_eq(panel.tab(), StaffMapDecisionsPanel.TAB_SUPPORT)
-	var take := panel.button_of(&"allied_reinforcements")
-	assert_true(take != null and not take.disabled)
-	take.pressed.emit()  # costs a level: asks first
-	assert_true(panel.is_confirming())
-	assert_true(chosen.is_empty())
-	panel.button_of(&"allied_reinforcements").pressed.emit()
-	assert_eq(chosen, [[StaffMapSupportModel.DECISION, &"allied_reinforcements"]])
-	panel.free()
+	var sim := OperationalSimulation.new(state)
+	var hud := StaffMapDecisionsHud.new(sim, func() -> int: return 0)
+	var wanted := [false]
+	hud.support_wanted.connect(func(on: bool) -> void: wanted[0] = on)
+	hud.open()
+	hud.pick(StaffMapSupportModel.DECISION)
+	assert_true(wanted[0], "the map gives the window its place")
+	var window := hud.support_window()
+	assert_true(window.visible)
+	assert_eq(window.package_ids().size(), 2)
+	window.package_picked.emit(&"allied_reinforcements")
+	assert_eq(hud.choice()["package"], &"allied_reinforcements")
+	var pack := _pack(state, 0, &"allied_reinforcements")
+	assert_true(window.texts().has(pack["what"]), str(window.texts()))
+	var level := state.escalation_level
+	hud.confirm()
+	assert_eq(state.escalation_level, level + 1)
+	assert_eq(_pack(state, 0, &"allied_reinforcements")["state"], &"on_way")
+	hud.pick(&"escalate")
+	assert_false(window.visible, "another decision closes it")
+	window.free()
 
 
-func test_panel_blocked_package_shows_reason() -> void:
+func test_the_window_says_why_a_package_can_not_be_asked_for() -> void:
 	var state := _state(1)
-	var panel := StaffMapDecisionsPanel.new()
-	panel.show_state(state, StaffMapPalette.new(), 1)
-	panel.finish_fade()
-	panel.open_tab(StaffMapDecisionsPanel.TAB_SUPPORT)
-	assert_true(panel.button_of(&"nk_troops").disabled)
-	assert_true(panel.reason_of(&"nk_troops") != "")
-	panel.free()
-
-
-func test_no_support_tab_without_packages() -> void:
-	var state := Operation.build(&"suwalki_gap", 7)
-	state.support.clear()
-	var panel := StaffMapDecisionsPanel.new()
-	panel.show_state(state, StaffMapPalette.new(), 0)
-	panel.open_tab(StaffMapDecisionsPanel.TAB_SUPPORT)
-	assert_eq(panel.tab(), StaffMapDecisionsPanel.TAB_DECISIONS)
-	panel.free()
+	var window := StaffMapSupportWindow.new()
+	window.show_state(state, 1, &"nk_troops")
+	assert_true(window.texts().has(_pack(state, 1, &"nk_troops")["reason"]), str(window.texts()))
+	window.free()
 
 
 # --- strike means (TASK-122) ---
@@ -231,24 +221,18 @@ func test_withdrawn_package_toast() -> void:
 	assert_eq(StaffMapSupportModel.toast_text(state, 0, withdrawn), "")
 
 
-func test_panel_strike_means_line() -> void:
+func test_the_window_lists_the_weapons_in_stock() -> void:
 	var state := _state(1)
-	var panel := StaffMapDecisionsPanel.new()
-	panel.show_state(state, StaffMapPalette.new(), 1)
-	panel.finish_fade()
-	panel.open_tab(StaffMapDecisionsPanel.TAB_SUPPORT)
-	var line := panel.find_child("LineStrikeMeans", true, false) as Label
-	assert_true(line != null)
-	if line != null:
-		assert_true(line.text.contains("Kh-101 20"), line.text)
-	panel.free()
+	var window := StaffMapSupportWindow.new()
+	window.show_state(state, 1, &"")
+	assert_true(
+		window.texts().any(func(t: String) -> bool: return t.contains("Kh-101 20")),
+		str(window.texts())
+	)
 	state.strike_stock[1].clear()
-	panel = StaffMapDecisionsPanel.new()
-	panel.show_state(state, StaffMapPalette.new(), 1)
-	panel.finish_fade()
-	panel.open_tab(StaffMapDecisionsPanel.TAB_SUPPORT)
-	assert_true(panel.find_child("LineStrikeMeans", true, false) == null)
-	panel.free()
+	window.show_state(state, 1, &"")
+	assert_false(window.texts().any(func(t: String) -> bool: return t.begins_with("Your weapons")))
+	window.free()
 
 
 func test_withdrawn_chinese_package_shows_reason() -> void:

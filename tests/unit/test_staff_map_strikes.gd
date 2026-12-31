@@ -13,7 +13,6 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
 	_map.auto_build = false
 	_map.viewer_player = 0
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
@@ -118,12 +117,12 @@ func test_debug_strike_lowers_bar_and_stock_line() -> void:
 	assert_true(line.text.contains("cruise %d" % (before_stock - 1)), line.text)
 
 
-func test_rejection_shows_the_code() -> void:
+func test_rejection_is_told_in_words() -> void:
 	var player := _map.simulation().state.current_player
 	_hud.panel().press_strike(player, &"cruise", 99, _enemy_airfield(player))
-	assert_eq(_map.toast().message(), "bad_count")
+	assert_eq(_map.toast().message(), "Bad salvo size")
 	_hud.panel().press_strike(1 - player, &"cruise", 1, _enemy_airfield(1 - player))
-	assert_eq(_map.toast().message(), "wrong_player")
+	assert_eq(_map.toast().message(), StaffMapStrike.rejection_text("wrong_player"))
 
 
 ## Keep this test last: it removes a formation from the shared map's state.
@@ -144,8 +143,9 @@ func test_a_marker_reached_outside_a_counter_comes_to_the_front() -> void:
 	var marker := _map.installations().marker(TARGET)
 	var counter := counters.counter(counters.shown_ids()[0])
 	marker.position = Vector2(300, 300)
-	counter.position = marker.position + Vector2(12, 0)  # covers the marker's right part
-	var left_part := marker.position + Vector2(-20, 0)
+	var frame := (counter as StaffMapSymbol).frame_rect()  # its left edge at the marker's middle
+	counter.position = marker.position + Vector2(-frame.position.x, -frame.get_center().y)
+	var left_part := marker.position + Vector2(marker.body_rect().position.x + 2.0, 0)
 	var shared := marker.position + Vector2(6, 0)
 	assert_eq(_map._pick_counter(shared), counter.formation_id, "the counter is on top at first")
 	assert_eq(_map._pick_counter(left_part), &"", "no counter on the free left part")

@@ -2,7 +2,7 @@ class_name StaffMapStrike
 extends RefCounted
 ## Pure view model of the strike mode on the staff map (TASK-097b, GDD "Deep strikes"): the means
 ## list, the salvo limit, per target whether it is legal and why not, the raise-and-strike option
-## and the escalation lines of the confirm card. Reads the OperationalState only and builds
+## and the escalation lines of a planned strike. Reads the OperationalState only and builds
 ## nothing but dictionaries and texts; the commands are issued by StaffMapStrikeHud.
 
 ## Reason code -> English text (also the translation key). `{means}` is the means' name.
@@ -130,13 +130,6 @@ static func salvo_max(state: OperationalState, player: int, means_id: StringName
 	return mini(means.max_salvo, StrikeRules.stock(state, player, means_id))
 
 
-## "Strikes: 2/2".
-static func strikes_text(state: OperationalState) -> String:
-	return (
-		TranslationServer.translate("Strikes: %d/%d") % [state.strikes_left, state.strikes_per_turn]
-	)
-
-
 ## Facts of one target for the means: {legal, conditional, reason_code, reason_text}. `legal`: the
 ## strike may be confirmed as it is (no reason); `conditional`: only the raise-and-strike option
 ## makes it legal (reason_code keeps the plain problem, reason_text says what to do).
@@ -166,8 +159,7 @@ static func reason_text(
 		"closed_country":
 			return _closed_text(state, player, target_id)
 		"roe_class":
-			var target := StrikeRules.find_target(state, player, target_id)
-			var needed := _level_allowing(state, target.get("class_id", &""))
+			var needed := level_needed(state, player, target_id, code)
 			return TranslationServer.translate(ROE_TEXT).replace(
 				"{level}", StaffMapEscalation.level_name(state, needed)
 			)
@@ -212,21 +204,18 @@ static func raise_offered(
 	return true
 
 
-## The escalation lines of the confirm card: [{text, danger}]. `raised`: computed for the level
-## after the Escalate decision. Nothing for a strike without an incident (a first breach of an
-## enemy sanctuary, the side's first urban strike); at the cap of the ladder (TASK-140) an incident
-## reads "Already at the highest level – no further escalation". No line is a danger line any more:
-## a strike never ends the operation.
-static func escalation_lines(
-	state: OperationalState, player: int, target_id: StringName, raised := false
-) -> Array[Dictionary]:
-	var lines: Array[Dictionary] = []
+## What a strike on the target costs in levels: {breach, urban (steps, cut at the cap of the
+## ladder), incident (there is one, even when the cap leaves no step), base (the level before),
+## country}. `raised`: after the Escalate decision.
+static func _incidents(
+	state: OperationalState, player: int, target_id: StringName, raised: bool
+) -> Dictionary:
+	var base := state.escalation_level + (state.ladder.decision_escalation if raised else 0)
+	var found := {"breach": 0, "urban": 0, "incident": false, "base": base, "country": null}
 	var target := StrikeRules.find_target(state, player, target_id)
 	if target.is_empty():
-		return lines
+		return found
 	var coord: Vector2i = target["coord"]
-	var base := state.escalation_level + (state.ladder.decision_escalation if raised else 0)
-	var cap := state.ladder.cap()
 	var country := state.get_country(state.country_at(coord))
 	var breach := 0
 	if (
@@ -239,15 +228,41 @@ static func escalation_lines(
 	var urban := 0
 	if state.grid.get_terrain(coord) == Terrain.Type.URBAN and not state.urban_escalated[player]:
 		urban = state.ladder.urban_strike_escalation
-	if breach + urban <= 0:
+	var room := maxi(state.ladder.cap() - base, 0)
+	found["country"] = country
+	found["incident"] = breach + urban > 0
+	found["breach"] = mini(breach, room)
+	found["urban"] = mini(urban, room - int(found["breach"]))
+	return found
+
+
+## The level after a strike on the target (`raised`: with the Escalate decision before it).
+static func level_after(
+	state: OperationalState, player: int, target_id: StringName, raised := false
+) -> int:
+	var found := _incidents(state, player, target_id, raised)
+	return int(found["base"]) + int(found["breach"]) + int(found["urban"])
+
+
+## The escalation lines of a planned strike: [{text, danger}]. `raised`: computed for the level
+## after the Escalate decision. Nothing for a strike without an incident (a first breach of an
+## enemy sanctuary, the side's first urban strike); at the cap of the ladder (TASK-140) an incident
+## reads "Already at the highest level – no further escalation". No line is a danger line any more:
+## a strike never ends the operation.
+static func escalation_lines(
+	state: OperationalState, player: int, target_id: StringName, raised := false
+) -> Array[Dictionary]:
+	var lines: Array[Dictionary] = []
+	var found := _incidents(state, player, target_id, raised)
+	if not found["incident"]:
 		return lines
-	var room := maxi(cap - base, 0)
-	if room == 0:
+	var breach: int = found["breach"]
+	var urban: int = found["urban"]
+	if breach + urban == 0:
 		lines.append({"text": _t(StaffMapBorders.AT_CAP_TEXT), "danger": false})
 		return lines
-	breach = mini(breach, room)
-	urban = mini(urban, room - breach)
 	if breach > 0:
+		var country: CountryState = found["country"]
 		var text := (
 			_t("Breaches %s sanctuary: +%d escalation")
 			% [_t(country.definition.display_name), breach]
@@ -255,7 +270,7 @@ static func escalation_lines(
 		lines.append({"text": text, "danger": false})
 	if urban > 0:
 		lines.append({"text": _t("Urban hex: +%d escalation") % urban, "danger": false})
-	var level := StaffMapEscalation.level_name(state, base + breach + urban)
+	var level := StaffMapEscalation.level_name(state, int(found["base"]) + breach + urban)
 	lines.append({"text": _t("Escalation level: %s") % level, "danger": false})
 	return lines
 
@@ -264,44 +279,13 @@ static func _t(key: String) -> String:
 	return TranslationServer.translate(key)
 
 
-## The confirm card: {title, means_line ("3 × JASSM-ER"), salvo_line (with "on <target>"),
-## raise_line, lines, danger, odds (StaffMapAirDefence.odds), forecast_rows
-## (StaffMapStrikeText.forecast_rows)}. `title` is the target's
-## name; `raise_line` is "" unless `raised`; `danger` when a line is a danger line.
-static func confirm_model(
-	state: OperationalState,
-	player: int,
-	target_id: StringName,
-	means_id: StringName,
-	salvo: int,
-	raised: bool
-) -> Dictionary:
-	var means: StrikeMeansDefinition = state.strike_means[means_id]
-	var lines := escalation_lines(state, player, target_id, raised)
-	var danger := false
-	for line in lines:
-		danger = danger or line["danger"]
-	var raise_line := ""
-	if raised:
-		var next := state.escalation_level + state.ladder.decision_escalation
-		raise_line = (
-			TranslationServer.translate("Escalate to %s (uses this turn's decision)")
-			% StaffMapEscalation.level_name(state, mini(next, state.ladder.top()))
-		)
-	return {
-		"title": target_name(state, target_id),
-		"means_line": StaffMapStrikeText.salvo_line(_t(means.display_name), salvo),
-		"salvo_line":
-		StaffMapStrikeText.salvo_line(_t(means.display_name), salvo, target_name(state, target_id)),
-		"raise_line": raise_line,
-		"lines": lines,
-		"danger": danger,
-		"odds": StaffMapAirDefence.odds_for_target(state, player, means_id, target_id),
-		"forecast_rows":
-		StaffMapStrikeText.forecast_rows(
-			StrikeRules.forecast(state, player, means_id, salvo, target_id)
-		),
-	}
+## What raise-and-strike does first: "Escalate to Open war (uses this turn's decision)".
+static func raise_text(state: OperationalState) -> String:
+	var next := mini(state.escalation_level + state.ladder.decision_escalation, state.ladder.top())
+	return (
+		_t("Escalate to %s (uses this turn's decision)")
+		% StaffMapEscalation.level_name(state, next)
+	)
 
 
 ## Translated name of a target (installation or formation); the id when unknown.
@@ -315,10 +299,16 @@ static func target_name(state: OperationalState, target_id: StringName) -> Strin
 	return String(target_id)
 
 
-## The toast after the strike was rejected: the plain code, or, after a successful Escalate, that
-## the level was raised but the strike failed.
+## A rejection code of a StrikeCommand in words (the code itself when unknown).
+static func rejection_text(code: String) -> String:
+	if StaffMapStrikeAim.REASONS.has(code):
+		return _t(StaffMapStrikeAim.REASONS[code])
+	return problem_text(code)
+
+
+## The toast after the strike was rejected although the Escalate before it went through.
 static func failed_after_raise_text(code: String) -> String:
-	return TranslationServer.translate("Level raised, but the strike failed: %s") % code
+	return _t("Level raised, but the strike failed: %s") % rejection_text(code)
 
 
 static func _conditional_text(state: OperationalState) -> String:
@@ -337,17 +327,27 @@ static func _level_allowing(state: OperationalState, class_id: StringName) -> in
 
 
 static func _closed_text(state: OperationalState, player: int, target_id: StringName) -> String:
-	var target := StrikeRules.find_target(state, player, target_id)
-	var country := state.get_country(state.country_at(target.get("coord", Vector2i.ZERO)))
-	var level := -1
-	if country != null:
-		match CountryRules.relation(state, player, country.id):
-			&"enemy":
-				level = state.ladder.sanctuary_open_level
-			&"hostile":
-				level = state.ladder.allies_join_level
+	var level := level_needed(state, player, target_id, "closed_country")
 	if level < 0:
 		return TranslationServer.translate(CLOSED_NEUTRAL_TEXT)
 	return TranslationServer.translate(CLOSED_TEXT).replace(
 		"{level}", StaffMapEscalation.level_name(state, level)
 	)
+
+
+## The level at which the problem `code` (`roe_class`, `closed_country`) of the target is gone;
+## -1 when no level opens it (a neutral country).
+static func level_needed(
+	state: OperationalState, player: int, target_id: StringName, code: String
+) -> int:
+	var target := StrikeRules.find_target(state, player, target_id)
+	if code == "roe_class":
+		return _level_allowing(state, target.get("class_id", &""))
+	var country := state.get_country(state.country_at(target.get("coord", Vector2i.ZERO)))
+	if country != null:
+		match CountryRules.relation(state, player, country.id):
+			&"enemy":
+				return state.ladder.sanctuary_open_level
+			&"hostile":
+				return state.ladder.allies_join_level
+	return -1

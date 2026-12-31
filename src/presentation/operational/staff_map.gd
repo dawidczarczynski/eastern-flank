@@ -34,7 +34,7 @@ extends Node3D
 
 ## The windows that share the left edge of the screen: only one is open at a time, opening one
 ## closes the others (a strike report is only hidden – J brings it back).
-enum LeftWindow { REPORT, COUNTRY_CARD, DEBUG, OPTIONS, MENU, OBJECTIVES, LEVELS }
+enum LeftWindow { REPORT, COUNTRY_CARD, DEBUG, OPTIONS, MENU, OBJECTIVES, LEVELS, SUPPORT }
 ## (The ladder window is a full-screen overlay: opening it closes all of them, see
 ## `_close_other_windows`; opening any of them closes it.)
 
@@ -145,7 +145,7 @@ var _options: StaffMapOptionsWindow  # map layer toggles under the MAP button
 var _journal: StaffMapJournalWindow  # the operational journal (JRN, J)
 var _journal_ring: StaffMapJournalRing
 var _journal_dirty := false
-var _dock := StaffMapRightDock.new()  # the right tabbed dock: strike + journal (TASK-174a)
+var _dock := StaffMapRightDock.new()  # the right dock: the journal (TASK-174a)
 var _dock_view: StaffMapRightDockView
 var _dock_inset := 0.0  # animated screen px the dock covers (0 .. StaffMapRightDock.WIDTH)
 var _dock_tween: Tween
@@ -232,6 +232,8 @@ var _tilt := StaffMapCameraMath.PITCH_DEFAULT  # the last tilt, for V
 var _last_mouse := Vector2(-1, -1)
 var _hud_v4: StaffMapHudV4  # null in the old look
 var _notes: StaffMapNotes
+var _country_states: StaffMapCountryStates  # the countries while the Politics tab is open
+var _map_dim: ColorRect  # darkens the map in the Strikes and Politics tabs
 var _levels: StaffMapLevelsWindow  # HUD v4: the levels of the war; null in the old look
 var _move_notice: HudMoveNotice  # HUD v4: who moves, instead of the banner
 var _threat_key := []  # what the likely attack was worked out for
@@ -353,7 +355,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
-		# The open POLITICS tab takes its own keys (cards, arrows, Enter, Tab); Esc closes the ring,
+		# The open Politics tab takes its own keys (numbers, arrows, Enter, Esc); Esc closes the ring,
 		# 1-4 pick a slot; Enter / Esc close the result notice.
 		if (
 			(_decisions != null and _decisions.handle_key(key.keycode))
@@ -372,6 +374,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					or close_menu()
 					or _close_options_key()
 					or _close_levels()
+					or _close_support()
 					or _close_dock_key()
 					or _close_objectives_key()
 					or _politics.close_card()
@@ -411,7 +414,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_P:
 				_politics.toggle_tint()
 				_sync_action_bar()
-			StaffMapDecisionsPanel.OPEN_KEY:
+			StaffMapDecisionsHud.OPEN_KEY:
 				toggle_decisions()
 			KEY_F9:
 				toggle_debug_panels()
@@ -462,7 +465,7 @@ func _build_action_bar() -> void:
 	_bar.add_action(
 		ACTION_DECISIONS,
 		"DECISIONS",
-		OS.get_keycode_string(StaffMapDecisionsPanel.OPEN_KEY),
+		OS.get_keycode_string(StaffMapDecisionsHud.OPEN_KEY),
 		true,
 		"TIP_DECISIONS"
 	)
@@ -637,18 +640,15 @@ func toggle_journal() -> void:
 		open_journal()
 
 
-## Opens the journal tab for the viewed side (leaves the strike mode); `focus` (an entry of the
+## Opens the journal for the viewed side (leaves strikes and politics); `focus` (an entry of the
 ## viewed side) is scrolled to and lit.
 func open_journal(focus: OperationalJournal.Entry = null) -> void:
-	var was_open := _dock.is_open()
-	var was_tab := _dock.tab()
+	_leave_ribbon_mode()
 	_dock.open(StaffMapRightDock.Tab.JOURNAL)
-	if _strike != null and _strike.is_open():
-		_strike.close()  # its open_changed(false) finds the tab already switched
 	_close_right_info_panel()
 	_journal.show_journal(_simulation.state, viewer_player, focus)
 	_journal.show()
-	_dock_changed(was_open, was_tab)
+	_dock_changed()
 
 
 func _close_dock_key() -> bool:
@@ -663,15 +663,20 @@ func close_journal() -> void:
 		close_dock()
 
 
-## Esc / X / a selection / leaving the strike mode: closes the dock (the map slides back).
+## Esc / X / a selection / strikes and politics: closes the dock (the map slides back).
 func close_dock() -> bool:
-	var was_tab := _dock.tab()
 	if not _dock.close():
 		return false
-	if was_tab == StaffMapRightDock.Tab.STRIKE and _strike != null and _strike.is_open():
-		_strike.close()
-	_dock_changed(true, was_tab)
+	_dock_changed()
 	return true
+
+
+## The ribbon goes back to the formations.
+func _leave_ribbon_mode() -> void:
+	if _strike != null:
+		_strike.close()
+	if _decisions != null:
+		_decisions.close()
 
 
 ## The dock model (tests, screenshots).
@@ -688,45 +693,18 @@ func dock_inset() -> float:
 	return _dock_inset
 
 
-## The bar button of the dock (STR / JRN with no section open): the last tab opens.
-func _on_dock_tab_pressed(tab: StaffMapRightDock.Tab) -> void:
-	match tab:
-		StaffMapRightDock.Tab.STRIKE:
-			toggle_strike_mode()
-		StaffMapRightDock.Tab.POLITICS:
-			toggle_decisions()
-		_:
-			toggle_journal()
-
-
-## Brings the panels, tab strip, bar lights and the slide in line with the model after it changed
-## (`was_open` / `was_tab`: what it was before).
-func _dock_changed(was_open: bool, was_tab: StaffMapRightDock.Tab) -> void:
+## Brings the panel, tab strip, bar lights and the slide in line with the model after it changed.
+func _dock_changed() -> void:
 	if _dock_view == null:
 		return
 	var open := _dock.is_open()
-	var tab := _dock.tab()
-	_dock_view.set_active_tab(int(tab) if open else -1)
+	_dock_view.set_active_tab(int(_dock.tab()) if open else -1)
 	_dock_view.show_tabs(open)
 	if open:
 		_dock_view.layout(_viewport_size())
-		if tab != StaffMapRightDock.Tab.JOURNAL:
-			_journal.close()  # counts what it showed as seen
-		for other: StaffMapRightDock.Tab in StaffMapRightDock.Tab.values():
-			if other != tab:
-				_dock_view.panel(other).hide()
-		var panel := _dock_view.panel(tab)
-		panel.show()
-		if was_open and was_tab != tab:
-			_dock_view.fade_in(panel)
-		else:
-			panel.modulate.a = 1.0
 		_animate_dock(1.0)
 	else:
-		# the sections vanish at once; the map slides back over the freed area
-		_journal.close()  # counts what it showed as seen
-		for tab_id: StaffMapRightDock.Tab in StaffMapRightDock.Tab.values():
-			_dock_view.panel(tab_id).hide()
+		_journal.close()  # vanishes at once, counts what it showed as seen
 		_animate_dock(0.0)
 	_sync_action_bar()
 
@@ -768,12 +746,12 @@ func _dock_finished() -> void:
 	_dock_view.set_progress(_dock_inset / StaffMapRightDock.WIDTH)
 
 
-## A unit was selected (selection, INFO ring, key I): the dock closes and stays closed, except in
-## the strike mode, where a map click is a target pick.
+## A unit was selected (selection, INFO ring, key I): the journal and the Politics tab close and
+## stay closed. The strike mode stays: a map click there is a target.
 func _close_dock_on_selection() -> void:
-	var was_tab := _dock.tab()
-	if _dock.on_selection(_strike_mode_open()):
-		_dock_changed(true, was_tab)
+	close_dock()
+	if _decisions != null:
+		_decisions.close()
 
 
 ## The formation panel on the right would sit under the dock: it closes when the dock opens.
@@ -883,11 +861,13 @@ func _sync_action_bar() -> void:
 	if _objective_layer != null:
 		_options.set_active(ACTION_OBJECTIVE_LAYER, _objective_layer.is_enabled())
 	_bar.set_active(ACTION_MAP_OPTIONS, _options.is_open())
-	_bar.set_active(ACTION_STRIKE, _dock.is_tab_open(StaffMapRightDock.Tab.STRIKE))
-	_bar.set_active(ACTION_DECISIONS, _dock.is_tab_open(StaffMapRightDock.Tab.POLITICS))
+	_bar.set_active(ACTION_STRIKE, _strike_mode_open())
+	_bar.set_active(ACTION_DECISIONS, _decisions != null and _decisions.is_open())
 	_bar.set_active(ACTION_JOURNAL, _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL))
 	_bar.set_active(ACTION_OBJECTIVES, _objectives != null and _objectives.is_open())
 	_bar.set_enabled(ACTION_CANCEL, _selected_own() != null)
+	if _hud_v4 != null:
+		_light_hud_v4()
 
 
 ## The HUD v4 set takes the place of the turn bar, the bottom bar and the menu button. They stay
@@ -911,6 +891,8 @@ func _build_hud_v4() -> void:
 	_hud_v4.posture_picked.connect(pick_posture_segment)
 	_hud_v4.formation_chosen.connect(_on_force_chosen)
 	_hud_v4.opened.connect(_on_hud_v4_opened)
+	_hud_v4.add_page(&"strikes", _strike.page())
+	_hud_v4.add_page(&"politics", _decisions.page())
 	_refresh_hud_v4()
 
 
@@ -943,7 +925,7 @@ func _on_hud_v4_opened(what: StringName) -> void:
 		&"politics":
 			toggle_decisions()
 		&"forces":
-			close_dock()
+			_leave_ribbon_mode()
 	_light_hud_v4()
 
 
@@ -965,10 +947,12 @@ func _refresh_hud_v4() -> void:
 ## The tab and the buttons follow what is open, whoever opened it.
 func _light_hud_v4() -> void:
 	var tab := &"forces"
-	if _dock.is_tab_open(StaffMapRightDock.Tab.STRIKE):
+	if _strike_mode_open():
 		tab = &"strikes"
-	elif _dock.is_tab_open(StaffMapRightDock.Tab.POLITICS):
+	elif _decisions.is_open():
 		tab = &"politics"
+	if _hud_v4.set_tab(tab):
+		_refresh_hud_v4()
 	var open: Array[StringName] = []
 	if _options.is_open():
 		open.append(&"map")
@@ -1060,6 +1044,8 @@ func _place_obstacles() -> Array[Rect2]:
 	rects = _counters.screen_rects()
 	if _hud_v4 == null:
 		return rects
+	for words: Rect2 in _country_states.covered_rects() + _strike.covered_rects():
+		rects.append(words.grow(StaffMapPlaceLayer.NAME_OVERLAP))  # names must not hold out here
 	rects.append_array(_installations.screen_rects())
 	rects.append_array(_objective_layer.mark_rects())
 	rects.append_array(_orders.time_rects())
@@ -1191,6 +1177,8 @@ func refresh_texts() -> void:
 		_counters.refresh_texts()
 		_plan_key = []  # the names have other widths
 		_threat_key = []
+		_strike.refresh()
+		_decisions.refresh()  # and the states of the countries with it
 	_view.countries().refresh_names()
 	_refresh_turn_bar()
 	_refresh_selection_ui()
@@ -1404,7 +1392,9 @@ func _place_messages() -> void:
 ## Right edge of the window open at the left in the HUD v4 look; 0 = none.
 func _left_window_end() -> float:
 	var end := 0.0
-	for window: Control in [_options, _menu, _report, _levels, _politics.card()]:
+	for window: Control in [
+		_options, _menu, _report, _levels, _politics.card(), _decisions.support_window()
+	]:
 		if window != null and window.visible:
 			end = maxf(end, window.position.x + window.size.x)
 	return end
@@ -1699,6 +1689,9 @@ func set_viewer(player: int) -> void:
 		_journal.show_journal(_simulation.state, player)
 	if _politics != null:
 		_politics.refresh(player)
+	if _strike != null:
+		_strike.refresh()
+		_decisions.refresh()
 	if _objective_layer != null:  # each side sees only its own objectives (TASK-177)
 		_objective_layer.refresh(_simulation.state, player)
 	if _objectives != null and _objectives.is_open():
@@ -1868,10 +1861,21 @@ func _claim_left_dock(owner: LeftWindow) -> void:
 		close_menu()
 	if owner != LeftWindow.LEVELS:
 		_close_levels()
+	if owner != LeftWindow.SUPPORT:
+		_close_support()
 	if owner != LeftWindow.OBJECTIVES and _objectives != null and _objectives.close():
 		_sync_action_bar()
 	var takes_place := (
-		owner in [LeftWindow.OPTIONS, LeftWindow.MENU, LeftWindow.OBJECTIVES, LeftWindow.LEVELS]
+		(
+			owner
+			in [
+				LeftWindow.OPTIONS,
+				LeftWindow.MENU,
+				LeftWindow.OBJECTIVES,
+				LeftWindow.LEVELS,
+				LeftWindow.SUPPORT
+			]
+		)
 		or (hud_v4 and owner == LeftWindow.COUNTRY_CARD)
 	)
 	if takes_place and _report != null:
@@ -2076,6 +2080,12 @@ func _build_operation(definition: OperationDefinition) -> void:
 		Operation.give_initiative(state, human)
 	if state.player_sides.size() == 2 and not OS.get_cmdline_user_args().has("--hotseat"):
 		ai_side = 1 - viewer_player
+	_map_dim = ColorRect.new()  # darkens the map under everything the HUD draws on it
+	_map_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_map_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_map_dim.hide()
+	_counter_layer.add_child(_map_dim)
+	_counter_layer.move_child(_map_dim, 0)
 	_cover = StaffMapAirDefenceLayer.new()  # under the markers and counters
 	_cover.setup(_palette, _ground_to_screen)
 	_counter_layer.add_child(_cover)
@@ -2089,6 +2099,8 @@ func _build_operation(definition: OperationDefinition) -> void:
 	_counter_layer.add_child(_installations)
 	_installations.build(state, _palette)
 	_installations.set_viewer(viewer_player)
+	_country_states = StaffMapCountryStates.new()
+	_counter_layer.add_child(_country_states)
 	_support_ghosts = StaffMapSupportGhosts.new()  # under the counters
 	_notes = StaffMapNotes.new()  # HUD v4 only, empty in the old look
 	_counter_layer.add_child(_notes)
@@ -2290,9 +2302,6 @@ func _layout_counters() -> void:
 	if _contacts != null:
 		_contacts.layout()
 		_place_queue()
-	if _strike != null:
-		var bar := StaffMapInsets.top if _hud_v4 != null else _turn_bar.size.y
-		_strike.layout(_viewport_size(), bar + PANEL_MARGIN.y / 2.0)
 	if _cover != null:
 		_cover.layout()
 	if _objective_layer != null:
@@ -2310,6 +2319,9 @@ func _layout_counters() -> void:
 	for id: StringName in _anchors:
 		points[id] = _project(_anchors[id])
 	_counters.layout(points)
+	if _strike != null:
+		_strike.layout(_viewport_size(), _clear_rect(), _marks_on_map())
+	_layout_country_states()
 	_layout_notes()
 	_layout_places()
 	_sync_posture_switcher()
@@ -2329,8 +2341,8 @@ func _symbol_places(symbols: Dictionary, installation_spots: Dictionary) -> Arra
 
 
 func _on_command_rejected(command: OperationalCommand, reason: String) -> void:
-	if command is StrikeCommand:  # the rejection code itself (TASK-097a)
-		_toast_message(reason, _palette.ui_alert)
+	if command is StrikeCommand:
+		_toast_message(StaffMapStrike.rejection_text(reason), _palette.ui_alert)
 		return
 	if command is PoliticalDecisionCommand:
 		_toast_message(StaffMapSupportModel.reason_text(reason), _palette.ui_alert)
@@ -2788,6 +2800,7 @@ func _show_report() -> void:
 		close_menu()
 		_close_levels()
 		close_options()
+		_close_support()
 		_politics.close_card()
 	_report.show_report(_simulation.state, _marks.report_of(viewer_player), _decision_lines)
 	_report.show()
@@ -2866,41 +2879,31 @@ func _close_other_windows() -> void:
 	_options.close()
 	close_dock()
 	_objectives.close()
+	_close_support()
+	_leave_ribbon_mode()
 	if _strike != null:
 		_strike.reports().suspend()
-		_strike.close()
 	_politics.close_card()
 	_close_debug_panels()
 
 
-## Key H / the Decisions button: the POLITICS tab of the right dock (the key of the open tab
-## closes it).
+## Key H / the Politics tab: opens or closes the political decisions.
 func toggle_decisions() -> void:
 	if _decisions == null:
 		return
-	if _dock.is_tab_open(StaffMapRightDock.Tab.POLITICS):
-		close_dock()
+	if _decisions.is_open():
+		_decisions.close()
 	else:
 		open_decisions()
 
 
-## The level chip under the turn bar: the LADDER sub-tab of POLITICS (a second click closes).
+## The level of the war at the time line: the window with the levels (a second click closes); the
+## level chip of the old look opens the decisions.
 func toggle_ladder() -> void:
 	if _levels != null:
 		_toggle_levels()
-		return
-	if _decisions == null:
-		return
-	var panel := _decisions.panel()
-	if (
-		_dock.is_tab_open(StaffMapRightDock.Tab.POLITICS)
-		and panel.tab() == StaffMapDecisionsPanel.TAB_LADDER
-	):
-		close_dock()
-		return
-	if not _dock.is_tab_open(StaffMapRightDock.Tab.POLITICS):
-		open_decisions()
-	panel.open_tab(StaffMapDecisionsPanel.TAB_LADDER)
+	else:
+		toggle_decisions()
 
 
 ## HUD v4: the window with the levels of the war.
@@ -2925,22 +2928,75 @@ func move_notice() -> HudMoveNotice:
 	return _move_notice
 
 
-## Opens the POLITICS tab (leaves the strike mode, closes a right-docked formation panel).
+## Opens the political decisions (leaves the strike mode and the journal).
 func open_decisions() -> void:
-	var was_open := _dock.is_open()
-	var was_tab := _dock.tab()
-	_dock.open(StaffMapRightDock.Tab.POLITICS)
-	if _strike != null and _strike.is_open():
-		_strike.close()  # its open_changed(false) finds the tab already switched
+	select_formation(&"")
+	if _strike != null:
+		_strike.close()
+	close_dock()
 	_close_right_info_panel()
 	_decisions.open()
-	_dock_changed(was_open, was_tab)
 
 
-## The tab's own X / Esc / H: closes the dock when POLITICS is the open tab.
-func _close_politics_tab() -> void:
-	if _dock.is_tab_open(StaffMapRightDock.Tab.POLITICS):
-		close_dock()
+func _on_decisions_open_changed(_open: bool) -> void:
+	_sync_action_bar()
+	_sync_country_states()
+
+
+## Request support was chosen: its window takes the place at the left.
+func _on_support_wanted(wanted: bool) -> void:
+	if wanted:
+		_claim_left_dock(LeftWindow.SUPPORT)
+		_decisions.support_window().open(_viewport_size().x)
+
+
+func _close_support() -> bool:
+	return _decisions != null and _decisions.support_window().close()
+
+
+## The states of the countries while the Politics tab is open and how dark the map is under them.
+func _sync_country_states() -> void:
+	if _country_states == null or _decisions == null:
+		return
+	var open := _decisions.is_open()
+	var rows: Array[Dictionary] = []
+	if open:
+		rows = StaffMapCountryStates.build(_simulation.state, viewer_player)
+	_country_states.show_countries(rows, _decisions.target_country())
+	_view.countries().set_names_shown(not open)
+	var dim := 0.0
+	if open:
+		dim = StaffMapCountryStates.DIM_POLITICS
+	elif _strike_mode_open():
+		dim = StaffMapCountryStates.DIM_STRIKES
+	_map_dim.color = Color(0, 0, 0, dim)
+	_map_dim.visible = dim > 0.0
+	_layout_country_states()
+	_layout_places()
+
+
+func _layout_country_states() -> void:
+	if _country_states == null or _country_states.rows().is_empty():
+		return
+	var anchors := {}
+	var points := _view.countries().name_points()
+	for iso: String in points:
+		anchors[iso] = _project(points[iso])
+	_country_states.layout(anchors, _clear_rect(), _marks_on_map())
+
+
+## Screen rects of the symbols, installations and goals: the words of the open tab give way.
+func _marks_on_map() -> Array[Rect2]:
+	var rects := _counters.screen_rects()
+	rects.append_array(_installations.screen_rects())
+	if _objective_layer != null:
+		rects.append_array(_objective_layer.mark_rects())
+		rects.append_array(_objective_layer.tag_rects())
+	return rects
+
+
+func country_states() -> StaffMapCountryStates:
+	return _country_states
 
 
 func decisions_hud() -> StaffMapDecisionsHud:
@@ -2953,7 +3009,12 @@ func toggle_strike_mode() -> void:
 		return
 	if not _strike.is_open():
 		select_formation(&"")
-	_strike.toggle()
+		if _strike.toggle():
+			_decisions.close()
+			close_dock()
+			_close_right_info_panel()
+	else:
+		_strike.close()
 	_sync_action_bar()
 
 
@@ -2962,18 +3023,11 @@ func strike_hud() -> StaffMapStrikeHud:
 
 
 func _on_strike_open_changed(open: bool) -> void:
-	var was_open := _dock.is_open()
-	var was_tab := _dock.tab()
-	if open and not _dock.is_tab_open(StaffMapRightDock.Tab.STRIKE):
-		_dock.open(StaffMapRightDock.Tab.STRIKE)  # opening the mode (key S) leaves the journal
-		_close_right_info_panel()
-		_dock_changed(was_open, was_tab)
-	elif not open and _dock.is_tab_open(StaffMapRightDock.Tab.STRIKE):
-		_dock.close()  # leaving the mode (S, X, Esc, a made strike) closes the tab
-		_dock_changed(true, was_tab)
 	_sync_action_bar()
-	if not open:
-		_installation_card.set_note("")
+	_sync_country_states()
+	if open:
+		_installation_card.hide()
+		_card.hide()
 	_layout_counters()
 
 
@@ -3040,7 +3094,6 @@ func _docked_windows() -> Array[StaffMapWindow]:
 			window.visible
 			and window.dock_side != StaffMapWindow.Dock.TABBED
 			and not window is StaffMapExitConfirm
-			and not window is StaffMapStrikeConfirm
 			and not window is StaffMapMenuWindow
 		):
 			result.append(window)
@@ -3252,10 +3305,12 @@ func _build_hud() -> void:
 		_simulation, _palette, _hud, _toast_message, func() -> int: return viewer_player
 	)
 	_escalation.menu_requested.connect(_return_to_menu)
-	_decisions = StaffMapDecisionsHud.new(
-		_simulation, _palette, func() -> int: return viewer_player
-	)
-	_decisions.close_requested.connect(_close_politics_tab)
+	_decisions = StaffMapDecisionsHud.new(_simulation, func() -> int: return viewer_player)
+	_decisions.open_changed.connect(_on_decisions_open_changed)
+	_decisions.choice_changed.connect(_sync_country_states)
+	_decisions.support_wanted.connect(_on_support_wanted)
+	_decisions.taken.connect(func(words: String) -> void: _toast_message(words, _palette.ui_amber))
+	_hud.add_child(_decisions.support_window())
 	_strike = StaffMapStrikeHud.new(
 		_simulation,
 		_palette,
@@ -3266,6 +3321,9 @@ func _build_hud() -> void:
 		_toast_message
 	)
 	_strike.layer().installation_shift = _installations.shift_at
+	_strike.layer().symbol_frame = _symbol_frame
+	_strike.layer().ground_to_screen = _ground_to_screen
+	_strike.aim_moved.connect(_layout_places)
 	_strike.open_changed.connect(_on_strike_open_changed)
 	_strike.cover_wanted_changed.connect(func(_wanted: bool) -> void: _apply_cover())
 	_strike.reports().shown.connect(func() -> void: _claim_left_dock(LeftWindow.REPORT))
@@ -3336,17 +3394,15 @@ func _open_terrain_view(c: Vector2i) -> void:
 	SceneLoader.open(get_tree(), TERRAIN_VIEW_SCENE, setup.operation_name)
 
 
-## The right tabbed dock (TASK-174a): the strike panel and the journal move into it.
+## The right dock (TASK-174a): the journal moves into it.
 func _build_right_dock() -> void:
 	_dock_view = StaffMapRightDockView.new()
 	_hud.add_child(_dock_view)
-	_dock_view.add_section(StaffMapRightDock.Tab.STRIKE, tr("STRIKE"), _strike.panel())
-	_dock_view.add_section(StaffMapRightDock.Tab.POLITICS, tr("POLITICS"), _decisions.panel())
 	_dock_view.add_section(StaffMapRightDock.Tab.JOURNAL, tr("JOURNAL"), _journal)
 	_journal.max_list_height = maxf(
 		_viewport_size().y - StaffMapInsets.top - StaffMapInsets.bottom - 130.0, 200.0
 	)
-	_dock_view.tab_pressed.connect(_on_dock_tab_pressed)
+	_dock_view.tab_pressed.connect(func(_tab: int) -> void: toggle_journal())
 	_dock_view.layout(_viewport_size())
 
 
@@ -3550,6 +3606,7 @@ func close_docked_windows() -> void:
 	var closed := close_menu()
 	closed = _options.close() or closed
 	closed = _close_levels() or closed
+	closed = _close_support() or closed
 	closed = _objectives.close() or closed
 	closed = _politics.close_card() or closed
 	if _report != null and _report.visible:
@@ -3938,6 +3995,16 @@ func _mode_click(screen: Vector2) -> bool:
 	return false
 
 
+## The frame of a formation's symbol on the screen; empty when it has none.
+func _symbol_frame(id: StringName) -> Rect2:
+	var symbol := _counters.counter(id) as StaffMapSymbol
+	if symbol == null or not symbol.visible:
+		return Rect2()
+	var frame := symbol.frame_rect()
+	frame.position += symbol.position
+	return frame
+
+
 ## The enemy target under `screen` for the strike mode (counter, marker or hex), or &"".
 func _strike_target_at(screen: Vector2) -> StringName:
 	var marker := _installations.marker_at(screen)
@@ -3972,17 +4039,18 @@ func _raise_marker(id: StringName) -> void:
 
 ## Shows the installation card when the cursor is on a marker (and no counter); true then.
 func _hover_installation(mouse: Vector2) -> bool:
+	var state := _simulation.state
 	var id := &""
 	if _counters == null or _pick_counter(mouse) == &"":
 		id = _installations.marker_at(mouse)
 	_installations.set_hovered(id)
 	if id == &"":
 		return false
-	_installation_card.show_info(
-		StaffMapInstallations.info(_simulation.state, _simulation.state.get_installation(id))
-	)
-	_installation_card.set_note(_strike.hover_note(id) if _strike != null else "")
 	_card.hide()
+	if _strike_mode_open() and not StrikeRules.find_target(state, viewer_player, id).is_empty():
+		_installation_card.hide()  # the words beside the target say what counts now
+		return true
+	_installation_card.show_info(StaffMapInstallations.info(state, state.get_installation(id)))
 	_place_card(mouse, _installation_card)
 	return true
 

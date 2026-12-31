@@ -1,7 +1,7 @@
 extends TestCase
-## The named-weapon strike panel and trace layer (TASK-141b): the means list model (side, order,
-## greyed stock 0, km, interceptability words), the text helpers, the panel (rows, detail card with
-## the model or the glyph fallback, X, greyed rows) and a smoke test of the heads the layer draws.
+## The named weapons of the strike mode (TASK-141b, HUD v4: TASK-346h): the means list model (side,
+## order, stock 0, km, interceptability words), the text helpers, the Strikes tab of the ribbon
+## (slots, facts of the chosen one, salvo) and a smoke test of the heads the layer draws.
 
 const Strikes := preload("res://tests/unit/test_strikes.gd")
 const A1 := &"a1"
@@ -102,14 +102,6 @@ func test_range_and_interceptability_words() -> void:
 # --- texts ---
 
 
-func test_salvo_line_names_the_weapon() -> void:
-	assert_eq(StaffMapStrikeText.salvo_line("JASSM-ER", 3), "3 × JASSM-ER")
-	assert_eq(
-		StaffMapStrikeText.salvo_line("JASSM-ER", 3, "Chernyakhovsk airfield"),
-		"3 × JASSM-ER on Chernyakhovsk airfield"
-	)
-
-
 func test_toast_and_reason_use_the_weapon_name() -> void:
 	var state := _state()
 	var event := {
@@ -131,144 +123,87 @@ func test_toast_and_reason_use_the_weapon_name() -> void:
 	)
 
 
-# --- panel ---
+# --- the Strikes tab ---
 
 
-func _panel(state: OperationalState, picked := &"") -> StaffMapStrikePanel:
-	var panel := StaffMapStrikePanel.new()
-	panel.set_side("NATO", Color("#5b93d6"), Color("#6f95ab"))
-	panel.show_state(StaffMapStrike.means_list(state, 0), picked, 2, 4, "Strikes: 1/2", "hint")
-	return panel
+## [the ribbon (in the tree, free it), the page shown on it].
+func _page(state: OperationalState, chosen := &"jassm_er", limit := 4) -> Array:
+	var ribbon := HudRibbon.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(ribbon)
+	var page := StaffMapStrikePage.new()
+	page.show_weapons(StaffMapStrike.means_list(state, 0), chosen, 2, limit, 1, true)
+	page.enter(ribbon)
+	return [ribbon, page]
 
 
-func test_panel_rows_follow_the_list_and_grey_stock_zero() -> void:
-	var panel := _panel(_state())
-	assert_eq(panel.row_ids().size(), 7)
-	assert_eq(panel.row_ids()[0], &"jassm_er")
-	assert_eq(panel.size.x, 420.0, "420 px window")
-	assert_true(panel.row_text(&"jassm_er").contains("AGM-158B · CRUISE · 925 KM"))
-	assert_true(panel.row_text(&"atacms").contains("300 KM"))
-	var greyed := panel.row_text(&"tomahawk")
-	assert_true(greyed.contains("ALLIES ONLY") and greyed.contains("0"), greyed)
-	assert_true(panel.row(&"tomahawk").modulate.a < 0.5, "45 % opacity")
-	assert_eq(panel.row(&"jassm_er").modulate.a, 1.0)
-	assert_eq(panel.row(&"jassm_er").custom_minimum_size.y, 46.0)
-	assert_eq(panel.tab_text, "STRIKE · NATO")
-	panel.free()
+func test_slots_follow_the_list_and_say_how_many_are_left() -> void:
+	var made := _page(_state())
+	var page: StaffMapStrikePage = made[1]
+	assert_eq(page.weapon_ids().size(), 7)
+	assert_eq(page.slot(&"jassm_er").caption, "JASSM-ER 5")
+	assert_false(page.slot(&"jassm_er").used_up)
+	assert_eq(page.slot(&"tomahawk").caption, "Tomahawk 0")
+	assert_true(page.slot(&"tomahawk").used_up)
+	assert_eq(page.end_text(), "1 strike left")
+	page.leave()
+	(made[0] as Node).free()
 
 
-func test_a_long_translated_row_does_not_push_the_stock_out() -> void:
-	var panel := _panel(_state())
-	var row := panel.row(&"tomahawk")
-	var line := row.get_child(0)
-	var texts: Control = line.get_child(1)
-	var tail: Label = texts.get_child(1).get_child(2)
-	tail.text = "· " + "TYLKO OD SOJUSZNIKÓW ".repeat(3)
-	# the text block may shrink to nothing, so the stock column always keeps its room
-	assert_true(texts.get_combined_minimum_size().x < 260.0, str(texts.get_combined_minimum_size()))
-	panel.free()
-
-
-func test_clicking_a_greyed_row_does_not_pick_it() -> void:
-	var panel := _panel(_state())
+func test_a_click_picks_also_a_weapon_with_none_left() -> void:
+	var made := _page(_state())
+	var page: StaffMapStrikePage = made[1]
 	var picks: Array[StringName] = []
-	panel.means_picked.connect(func(id: StringName) -> void: picks.append(id))
-	panel.row(&"tomahawk").pressed.emit()
-	assert_eq(picks, [] as Array[StringName])
-	panel.row(&"atacms").pressed.emit()
-	assert_eq(picks, [&"atacms"] as Array[StringName])
-	panel.free()
+	page.weapon_picked.connect(func(id: StringName) -> void: picks.append(id))
+	page.slot_chosen(page.slot(&"atacms"))
+	page.slot_chosen(page.slot(&"tomahawk"))
+	assert_eq(picks, [&"atacms", &"tomahawk"] as Array[StringName])
+	page.leave()
+	(made[0] as Node).free()
 
 
-func test_picked_row_and_salvo_slider() -> void:
-	var panel := _panel(_state(), &"atacms")
-	assert_true(panel.row(&"atacms").picked)
-	assert_false(panel.row(&"jassm_er").picked)
-	assert_eq(panel.salvo_text(), "2")
-	assert_eq(panel.strikes_line(), "STRIKES: 1/2")
-	var slider := panel.salvo_slider()
-	assert_eq(slider.min_value, 1.0)
-	assert_eq(slider.max_value, 4.0, "max = the salvo limit")
-	assert_eq(slider.value, 2.0)
-	assert_true(slider.editable)
-	var counts: Array[int] = []
-	panel.salvo_set.connect(func(count: int) -> void: counts.append(count))
-	slider.value = 3.0
-	slider.value_changed.emit(slider.value)  # a panel outside the tree gets no signal from Range
-	assert_eq(counts, [3] as Array[int])
-	assert_eq(panel.salvo_text(), "3")
-	slider.value = 3.4
-	assert_eq(slider.value, 3.0, "snaps to integers")
-	panel.show_state(StaffMapStrike.means_list(_state(), 0), &"", 1, 0, "Strikes: 1/2", "hint")
-	assert_false(panel.salvo_slider().editable, "nothing picked: the slider is off")
-	assert_eq(counts, [3] as Array[int], "show_state does not emit")
-	panel.free()
+func test_the_chosen_weapon_shows_its_facts_and_the_salvo() -> void:
+	var made := _page(_state(), &"atacms")
+	var page: StaffMapStrikePage = made[1]
+	assert_true(page.slot(&"atacms").button_pressed)
+	assert_false(page.slot(&"jassm_er").button_pressed)
+	var beside := page.details(&"atacms")
+	assert_eq((beside.range_fact.get_child(1) as Label).text, "300 km")
+	assert_true((beside.accuracy.get_child(1) as Label).text.ends_with("%"))
+	assert_eq(beside.salvo.text, "Fire 2 at once")
+	var steps: Array[int] = []
+	page.salvo_stepped.connect(func(delta: int) -> void: steps.append(delta))
+	beside.more.pressed.emit()
+	beside.fewer.pressed.emit()
+	assert_eq(steps, [1, -1] as Array[int])
+	page.show_weapons(StaffMapStrike.means_list(_state(), 0), &"atacms", 4, 4, 1, true)
+	assert_true(beside.more.disabled, "the salvo limit")
+	page.show_weapons(StaffMapStrike.means_list(_state(), 0), &"atacms", 1, 4, 1, true)
+	assert_true(beside.fewer.disabled)
+	page.leave()
+	(made[0] as Node).free()
 
 
-func test_x_closes_the_panel() -> void:
-	var panel := _panel(_state())
-	var closed := [false]
-	panel.close_requested.connect(func() -> void: closed[0] = true)
-	panel.close_button().pressed.emit()
-	assert_true(closed[0])
-	panel.free()
+func test_a_weapon_with_none_left_says_why_it_can_not_be_used() -> void:
+	var made := _page(_state(), &"tomahawk", 0)
+	var beside := (made[1] as StaffMapStrikePage).details(&"tomahawk")
+	assert_eq(beside.note.text, "None left. Only allies can send more.")
+	assert_false(beside.stepper.visible)
+	(made[1] as StaffMapStrikePage).leave()
+	(made[0] as Node).free()
 
 
-func test_preview_is_hover_then_picked_then_first() -> void:
-	var order: Array[StringName] = [&"a", &"b", &"c"]
-	assert_eq(StaffMapStrikePanel.previewed_id(order, &"", &""), &"a")
-	assert_eq(StaffMapStrikePanel.previewed_id(order, &"b", &""), &"b")
-	assert_eq(StaffMapStrikePanel.previewed_id(order, &"b", &"c"), &"c")
-	assert_eq(StaffMapStrikePanel.previewed_id(order, &"b", &"zzz"), &"b")
-	assert_eq(StaffMapStrikePanel.previewed_id([] as Array[StringName], &"", &""), &"")
+func test_the_tooltip_keeps_what_the_old_card_said() -> void:
+	var jassm: Dictionary = StaffMapStrike.means_list(_state(), 0)[0]
+	var words := StaffMapStrikePage.hint(jassm)
+	assert_true(words.contains("AGM-158B, cruise"), words)
+	assert_true(words.contains("For air defence: "), words)
+	assert_true(words.contains("At most %d at once" % jassm["max_salvo"]), words)
+	assert_true(words.contains(" m"), "real size: " + words)
 
 
-func test_card_shows_the_model_or_the_class_glyph_and_the_chips() -> void:
-	var panel := _panel(_state(), &"jassm_er")
-	var card := panel.card()
-	assert_eq(card.shown_id(), &"jassm_er")
-	assert_true(card.shows_blueprint(), "JASSM-ER has a blueprint")
-	assert_eq(card.chip_text("RANGE"), "925 KM")
-	assert_eq(card.chip_text("SALVO").substr(0, 1), "≤")
-	assert_true(card.chip_text("ACCURACY").ends_with("%"))
-	assert_true(card.chip_text("INTERCEPT") in ["HARD", "NORMAL", "EASY"])
-	assert_eq(card.tag_text(), "AGM-158B · CRUISE")
-	panel.hover_row(&"atacms")
-	assert_eq(card.shown_id(), &"atacms", "hover previews")
-	assert_true(card.shows_blueprint(), "ATACMS has a blueprint")
-	assert_eq(card.chip_text("RANGE"), "300 KM")
-	panel.hover_row(&"tomahawk")
-	assert_true(card.platform_text().contains("allies"), card.platform_text())
-	panel.hover_row(&"")
-	assert_eq(card.shown_id(), &"jassm_er", "leaving the row returns to the picked weapon")
-	panel.free()
-
-
-func test_card_has_no_viewport_and_unknown_weapon_shows_the_glyph() -> void:
-	var card := StaffMapWeaponCard.new()
+func test_every_shipped_weapon_has_a_drawing() -> void:
 	for id in StrikeMeansDefinition.SHIPPED:
-		card.show_entry(_entry(id))
-		assert_true(card.shows_blueprint(), "blueprint for %s" % id)
-	assert_eq(card.find_children("*", "SubViewport", true, false).size(), 0, "no 3D viewport")
-	card.show_entry(_entry(&"hand_made"))
-	assert_false(card.shows_blueprint(), "unknown id: class glyph")
-	card.free()
-
-
-func _entry(id: StringName) -> Dictionary:
-	return {
-		"id": id,
-		"glyph": &"missile",
-		"designation": "X",
-		"class_text": "cruise",
-		"enabled": true,
-		"range_text": "100 km",
-		"max_salvo": 2,
-		"accuracy": 80,
-		"intercept_word": "normal",
-		"intercept_text": "",
-		"platform": "ground-launched",
-	}
+		assert_true(WeaponBlueprint.side_size(id, 15.0, 44.0).x > 0.0, "drawing of %s" % id)
 
 
 # --- the layer: one head per flying missile, no node per missile ---
@@ -358,3 +293,26 @@ func test_faint_trace_keeps_the_weapon_arc() -> void:
 	var apex := chord_mid.y - points[points.size() / 2].y
 	assert_true(apex > 0.0, "the arc is still bowed upward when the trace is faint")
 	layer.free()
+
+
+# --- the words beside a target ---
+
+
+func test_the_words_stand_where_no_symbol_is_and_inside_the_screen() -> void:
+	var block := StaffMapAimBlock.new()
+	var model := {"ok": true, "raise": false, "title": "45 % hit", "rows": [], "warnings": []}
+	block.present(model, true)
+	var clear := Rect2(0, 70, 1280, 560)
+	var target := Vector2(600, 350)
+	var none: Array[Rect2] = []
+	block.place(target, clear, none)
+	var free := Rect2(block.position, block.size)
+	assert_true(free.position.x > target.x and free.position.y < target.y, "at the upper right")
+	var symbol := Rect2(free.position, Vector2(40, 40))
+	block.place(target, clear, [symbol] as Array[Rect2])
+	assert_false(Rect2(block.position, block.size).intersects(symbol), "clear of the symbol")
+	block.place(Vector2(1270, 80), clear, none)
+	assert_true(clear.encloses(Rect2(block.position, block.size)), "whole on the screen")
+	block.follow(Vector2(1260, 90))
+	assert_eq(block.position.x, block.position.round().x)
+	block.free()

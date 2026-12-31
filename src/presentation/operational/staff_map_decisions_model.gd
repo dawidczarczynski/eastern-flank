@@ -1,7 +1,7 @@
 class_name StaffMapDecisionsModel
 extends RefCounted
-## Pure view-model of the Decisions panel (TASK-117, docs/design/operational_map "Panels" – decision
-## card): one row per political decision with its choices (a country for the targeted ones), each
+## Pure view-model of the Politics tab (TASK-117, HUD v4: TASK-346h): one row per political decision
+## with its choices (a country for the targeted ones), each
 ## with the effect in one line, the escalation price, whether the button works and the reason when
 ## not. The reason is the rejection code of the real command (`validate`), so an invalid state can
 ## never get through; the only checks here are the viewer's (not his turn, operation over).
@@ -16,11 +16,6 @@ const NUCLEAR := &"nuclear_strike"
 ## The five standing decisions (hot keys 1-5). NUCLEAR (key 6) follows them only for a side whose
 ## data allows it (`may_use_nuclear`, TASK-140), see `ids`.
 const ORDER: Array[StringName] = [ESCALATE, STAND_DOWN, DECLARE, INVOKE, DEMAND]
-## The two groups of the Politics screen (left / right card column), each in card order.
-const WIDEN: Array[StringName] = [ESCALATE, DECLARE, INVOKE]
-const KEEP_SMALL: Array[StringName] = [STAND_DOWN, DEMAND]
-## The last-resort group (its own caption under Keep it small), shown only when listed by `ids`.
-const LAST_RESORT: Array[StringName] = [NUCLEAR]
 ## Stance word of a country chip, by its relation to the viewer (CountryRules.relation).
 const STANCE_WORDS := {
 	&"own": "Ally",
@@ -46,18 +41,6 @@ const NO_TARGET_EFFECTS := {
 	DEMAND: "No hostile country to give an ultimatum",
 	NUCLEAR: "",
 }
-
-## Rejection codes that belong to one country (its chip is dashed); the others block the whole card.
-const COUNTRY_CODES: Array[String] = [
-	"occupying",
-	"unknown_country",
-	"own_country",
-	"already_at_war",
-	"not_your_ally",
-	"not_hostile",
-	"refuses_ultimatum",
-	"troops_present",
-]
 
 ## Rejection code -> reason in words (translation keys are the English texts).
 const REASONS := {
@@ -117,46 +100,24 @@ static func ids(state: OperationalState, viewer: int) -> Array[StringName]:
 	return found
 
 
-## Header facts: decisions left / per turn, the stand-down cooldown (turns still barred, 0 = none)
-## and the level text.
-static func header(state: OperationalState, viewer: int) -> Dictionary:
-	var barred := 0
-	if viewer >= 0 and viewer < state.stand_down_until.size():
-		barred = maxi(state.stand_down_until[viewer] - state.turn + 1, 0)
-	return {
-		"left": state.decisions_left if viewer == state.current_player else 0,
-		"per_turn": state.ladder.decisions_per_turn,
-		"cooldown": barred,
-		"level": StaffMapEscalation.chip_text(state),
-		"level_value": state.escalation_level,
-		"level_name": StaffMapEscalation.level_name(state, state.escalation_level),
-		"top": state.ladder.top(),
-		"side": StaffMapTurnBar.side_name(state, viewer),
-	}
+## Decisions `viewer` can still take this turn; 0 on the other side's turn.
+static func left(state: OperationalState, viewer: int) -> int:
+	return state.decisions_left if viewer == state.current_player else 0
 
 
-## Whether a rejection `code` is about the chosen country alone.
-static func is_country_block(code: String) -> bool:
-	return COUNTRY_CODES.has(code)
-
-
-## Hot key (1-6) of a decision: its position in ORDER, 6 for NUCLEAR.
+## Hot key (1-7) of a decision: its position in ORDER, then NUCLEAR and Request support.
 static func hot_key(id: StringName) -> int:
 	if id == NUCLEAR:
 		return ORDER.size() + 1
+	if id == StaffMapSupportModel.DECISION:
+		return ORDER.size() + 2
 	return ORDER.find(id) + 1
 
 
-## Result line after the viewer took `id` ("Stand down taken · level now 0 · Contained clash").
-static func result_line(state: OperationalState, viewer: int, id: StringName) -> String:
-	return (
-		TranslationServer.translate("%s taken · level now %d · %s")
-		% [
-			title(state, viewer, id),
-			state.escalation_level,
-			StaffMapEscalation.level_name(state, state.escalation_level),
-		]
-	)
+## Message after the viewer took `choice` ("Demand neutrality: Belarus").
+static func taken_text(state: OperationalState, viewer: int, choice: Dictionary) -> String:
+	var words := title(state, viewer, choice["id"])
+	return words if choice["name"] == "" else "%s: %s" % [words, choice["name"]]
 
 
 ## Title of a decision for the viewer's side (*Invoke alliance* is named by SideDefinition).
@@ -168,12 +129,22 @@ static func title(state: OperationalState, viewer: int, id: StringName) -> Strin
 	return TranslationServer.translate(TITLES.get(id, String(id)))
 
 
-## Rows for the panel: [{id, title, choices: [choice]}], in `ids` order. A choice: {country, name,
-## effect, cost (escalation steps, 0 free), cost_text, cost_kind (&"up" / &"down" / &"free"),
-## enabled,
-## code, reason, tag ("" / &"blocked"), relation (&"own" / &"hostile" / &"neutral" /
-## &"none"), stance_text, danger (the new level is the cap, or the nuclear attack: red), new_level,
-## new_level_name, confirm}.
+## The rows of the Politics tab: `rows` and, when the operation has support, Request support with
+## the packages `viewer` can ask for (StaffMapSupportModel.package).
+static func ribbon_rows(state: OperationalState, viewer: int) -> Array[Dictionary]:
+	var result := rows(state, viewer)
+	var packages := StaffMapSupportModel.packages(state, viewer)
+	if not packages.is_empty():
+		var id := StaffMapSupportModel.DECISION
+		result.append({"id": id, "title": title(state, viewer, id), "choices": packages})
+	return result
+
+
+## The rows of the decisions: [{id, title, choices: [choice]}], in `ids` order. A choice:
+## {country, name, effect, cost (escalation steps, 0 free), cost_text, cost_kind (&"up" / &"down"
+## / &"free"), enabled, code, reason, tag ("" / &"blocked"), relation (&"own" / &"hostile" /
+## &"neutral" / &"none"), stance_text, danger (the new level is the cap, or the nuclear attack:
+## red), new_level, new_level_name, confirm}.
 static func rows(state: OperationalState, viewer: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for id in ids(state, viewer):
@@ -241,7 +212,7 @@ static func choice(
 		"cost_kind": _cost_kind(id, steps),
 		"enabled": code == "",
 		"code": code,
-		"reason": "" if code == "" else TranslationServer.translate(REASONS.get(code, code)),
+		"reason": _reason(state, viewer, code),
 		"tag": tag,
 		"relation": relation,
 		"stance_text": TranslationServer.translate(STANCE_WORDS.get(relation, "")),
@@ -266,7 +237,7 @@ static func _no_target(state: OperationalState, viewer: int, id: StringName) -> 
 		"cost_kind": _cost_kind(id, 0),
 		"enabled": false,
 		"code": code,
-		"reason": TranslationServer.translate(REASONS.get(code, code)),
+		"reason": _reason(state, viewer, code),
 		"tag": &"blocked",
 		"relation": &"none",
 		"stance_text": "",
@@ -285,6 +256,23 @@ static func _problem(state: OperationalState, viewer: int, cmd: PoliticalDecisio
 	if viewer != state.current_player:
 		return "not_your_turn"
 	return "" if cmd == null else cmd.validate(state)
+
+
+## The reason of `code` in words; after standing down with the turns it still holds.
+static func _reason(state: OperationalState, viewer: int, code: String) -> String:
+	if code == "":
+		return ""
+	var words := String(TranslationServer.translate(REASONS.get(code, code)))
+	if code == "standing_down":
+		words += String(TranslationServer.translate(", turns left: %d")) % cooldown(state, viewer)
+	return words
+
+
+## Turns `viewer` still can not escalate after standing down (0 = none).
+static func cooldown(state: OperationalState, viewer: int) -> int:
+	if viewer < 0 or viewer >= state.stand_down_until.size():
+		return 0
+	return maxi(state.stand_down_until[viewer] - state.turn + 1, 0)
 
 
 static func _steps(

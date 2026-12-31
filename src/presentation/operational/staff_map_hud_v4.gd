@@ -2,8 +2,9 @@ class_name StaffMapHudV4
 extends Control
 ## The HUD v4 set of the staff map (TASK-346g, docs/design/hud_v4/hud_and_map.html "Forces"): time
 ## line at the top, plain buttons at the top left, ribbon with the tabs Forces / Strikes / Politics,
-## the side's formations and End turn, one line about the hovered hex over the ribbon and the facts
-## of a formation as text on the map. Shows what the OperationalState says and only reports clicks.
+## what the open tab holds (the side's formations, or a StaffMapRibbonPage) and End turn, one line
+## about the hovered hex over the ribbon and the facts of a formation as text on the map. Shows
+## what the OperationalState says and only reports clicks.
 
 signal menu_pressed
 signal war_pressed
@@ -38,6 +39,8 @@ var _built_ids: Array[StringName] = []
 var _details := {}  # StringName -> ForceDetails
 var _chosen: StringName = &""
 var _quiet := false  # slots change because the map's selection did
+var _pages := {}  # tab -> StaffMapRibbonPage; Forces is this class itself
+var _tab: StringName = &"forces"
 
 
 ## March / Attack / Defend, units, arrival and Cancel order beside the chosen formation.
@@ -146,7 +149,51 @@ func refresh_texts() -> void:
 	end_turn.text = tr("End turn")
 	_war.tooltip_text = tr("Levels of the war")
 	_built_ids.clear()  # the details are made again in the new language
+	if _pages.has(_tab):
+		(_pages[_tab] as StaffMapRibbonPage).rebuild()
+		_show_end_words()
 	apply_hud_size()
+
+
+## What the ribbon holds while `tab` is open.
+func add_page(tab: StringName, page: StaffMapRibbonPage) -> void:
+	_pages[tab] = page
+	page.end_changed.connect(_show_end_words)
+
+
+## Fills the ribbon for `tab`; true when it changed (Forces is filled by the next show_state).
+func set_tab(tab: StringName) -> bool:
+	if tab == _tab:
+		return false
+	if _pages.has(_tab):
+		(_pages[_tab] as StaffMapRibbonPage).leave()
+	_tab = tab
+	_built_ids.clear()
+	_details.clear()
+	ribbon.clear_slots()
+	if _pages.has(tab):
+		(_pages[tab] as StaffMapRibbonPage).enter(ribbon)
+	_show_end_words()
+	return true
+
+
+func tab() -> StringName:
+	return _tab
+
+
+## The words before End turn: what the open tab has left to do.
+func end_words() -> String:
+	return _can_act.text
+
+
+func _show_end_words() -> void:
+	if _pages.has(_tab):
+		var page: StaffMapRibbonPage = _pages[_tab]
+		_can_act.text = page.end_text()
+		_can_act.tooltip_text = page.end_hint()
+		_can_act.mouse_filter = (
+			Control.MOUSE_FILTER_PASS if page.end_hint() != "" else Control.MOUSE_FILTER_IGNORE
+		)
 
 
 ## Lights the tab and the buttons of what is open: `tab` one of TABS, `open` ids of BUTTONS.
@@ -159,10 +206,11 @@ func set_open(tab: StringName, open: Array[StringName]) -> void:
 
 func show_state(state: OperationalState, viewer: int, blocker: String, busy: bool) -> void:
 	_show_time_line(StaffMapTimeLineModel.build(state, viewer))
-	_show_forces(state, viewer)
-	var counts := StaffMapForcesModel.can_act(state, viewer)
-	_can_act.text = tr("%d of %d can act") % [counts.x, counts.y]
-	_can_act.color = HudColors.SOFT
+	if _tab == &"forces":
+		_show_forces(state, viewer)
+		var counts := StaffMapForcesModel.can_act(state, viewer)
+		_can_act.text = tr("%d of %d can act") % [counts.x, counts.y]
+		_can_act.tooltip_text = ""
 	end_turn.disabled = blocker != "" or busy or state.current_player != viewer
 	end_turn.tooltip_text = tr("END_TURN_BLOCKED_" + blocker.to_upper()) if blocker != "" else ""
 
@@ -238,6 +286,8 @@ func choose(id: StringName) -> void:
 	if id == _chosen:
 		return
 	_chosen = id
+	if _tab != &"forces":
+		return
 	_quiet = true
 	for slot in ribbon.slots():
 		var on := (slot as StaffMapForceSlot).formation_id == id
@@ -336,6 +386,9 @@ func _info_line(words: String, ink: Color, bold := false, font_size := 11) -> vo
 
 
 func _on_slot_chosen(slot: HudRibbonSlot) -> void:
+	if _pages.has(_tab):
+		(_pages[_tab] as StaffMapRibbonPage).slot_chosen(slot)
+		return
 	if _quiet:
 		return
 	_chosen = (slot as StaffMapForceSlot).formation_id

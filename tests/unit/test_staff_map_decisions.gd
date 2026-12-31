@@ -1,6 +1,7 @@
 extends TestCase
 ## Decisions panel view-model (TASK-117): names per side, disabled states with the reason, never
-## letting an invalid state through, symmetric for both players; plus the panel on the staff map.
+## letting an invalid state through, symmetric for both players; plus the Politics tab of the
+## ribbon.
 
 
 func _state(player := 0) -> OperationalState:
@@ -152,10 +153,10 @@ func test_enabled_always_agrees_with_the_command() -> void:
 
 func test_stand_down_cooldown_counter() -> void:
 	var state := _state()
-	assert_eq(StaffMapDecisionsModel.header(state, 0)["cooldown"], 0)
+	assert_eq(StaffMapDecisionsModel.cooldown(state, 0), 0)
 	state.stand_down_until[0] = state.turn + 1
-	assert_eq(StaffMapDecisionsModel.header(state, 0)["cooldown"], 2)
-	assert_eq(StaffMapDecisionsModel.header(state, 1)["cooldown"], 0)
+	assert_eq(StaffMapDecisionsModel.cooldown(state, 0), 2)
+	assert_eq(StaffMapDecisionsModel.cooldown(state, 1), 0)
 
 
 func test_log_text_names_side_and_country() -> void:
@@ -166,39 +167,80 @@ func test_log_text_names_side_and_country() -> void:
 	assert_true(text.contains(StaffMapTurnBar.side_name(state, 0)), text)
 
 
-func test_panel_on_the_map_issues_the_command() -> void:
-	var map := StaffMap.new()
-	map.auto_build = false
-	map.viewer_player = 0
-	(Engine.get_main_loop() as SceneTree).root.add_child(map)
-	assert_true(map.build_now(), "staff map builds")
+func test_the_tab_issues_the_command() -> void:
+	var map := _map()
 	var state := map.simulation().state
-	map.set_viewer(state.current_player)
 	map.toggle_decisions()
-	var panel := map.decisions_hud().panel()
-	assert_true(panel.visible, "panel visible")
-	assert_false(
-		panel.button_of(&"escalate").disabled, "escalate enabled: " + panel.reason_of(&"escalate")
-	)
+	var hud := map.decisions_hud()
+	assert_true(hud.page().is_shown(), "the ribbon shows the decisions")
+	assert_eq(hud.chosen(), &"", "nothing chosen: Enter can not take one by accident")
+	assert_true(hud.handle_key(KEY_ENTER))
+	assert_eq(state.decisions_left, 1)
+	assert_eq(hud.page().end_text(), "1 decision left")
+	hud.page().slot_chosen(hud.page().slot(&"escalate"))
+	var beside := hud.page().details(&"escalate")
+	assert_true(beside.take.visible, "escalate can be taken")
+	assert_true(beside.effect.text != "", "what it does")
 	var level := state.escalation_level
-	panel.button_of(&"escalate").pressed.emit()  # asks first (the level changes)
-	assert_true(panel.is_confirming())
-	assert_eq(state.escalation_level, level)
-	panel.button_of(&"escalate").pressed.emit()  # Confirm
+	beside.take.pressed.emit()
 	assert_eq(state.escalation_level, level + 1)
 	assert_eq(state.decisions_left, 0)
-	assert_false(panel.button_of(&"escalate").disabled == false, "spent budget disables it")
-	assert_true(panel.reason_of(&"escalate") != "")
+	assert_eq(hud.page().end_text(), "0 decisions left")
+	assert_false(beside.take.visible, "the decision of the turn is taken")
+	assert_eq(beside.reason.text, "One decision per turn: already taken")
 	map.free()
 
 
-func test_panel_closes_when_the_turn_ends() -> void:
-	var map := StaffMap.new()
-	map.auto_build = false
-	map.viewer_player = 0
-	(Engine.get_main_loop() as SceneTree).root.add_child(map)
-	assert_true(map.build_now(), "staff map builds")
-	map.set_viewer(map.simulation().state.current_player)
+func test_a_dangerous_decision_asks_twice() -> void:
+	var map := _map()
+	var state := map.simulation().state
+	state.escalation_level = state.ladder.cap() - 1
+	map.toggle_decisions()
+	var hud := map.decisions_hud()
+	hud.pick(&"escalate")
+	hud.confirm()
+	assert_true(hud.is_asking())
+	assert_eq(state.escalation_level, state.ladder.cap() - 1, "asks first")
+	assert_eq(hud.page().details(&"escalate").effect.text, hud.choice()["confirm"])
+	assert_true(hud.page().details(&"escalate").drop.visible, "Cancel")
+	hud.page().details(&"escalate").drop.pressed.emit()
+	assert_false(hud.is_asking())
+	hud.confirm()
+	hud.confirm()
+	assert_eq(state.escalation_level, state.ladder.cap())
+	map.free()
+
+
+func test_the_countries_stand_on_the_darkened_map() -> void:
+	var map := _map()
+	assert_true(map.country_states().rows().is_empty())
+	map.toggle_decisions()
+	assert_eq(map.country_states().rows().size(), map.simulation().state.countries.size())
+	var hud := map.decisions_hud()
+	hud.pick(&"declare_hostilities")
+	assert_true(hud.target_country() != &"")
+	assert_eq(map.country_states().hot(), hud.target_country(), "the country in question")
+	map.toggle_decisions()
+	assert_true(map.country_states().rows().is_empty(), "gone with the tab")
+	map.free()
+
+
+func test_country_states_say_stance_and_brigades() -> void:
+	var state := _state()
+	for row in StaffMapCountryStates.build(state, 0):
+		var lines: Array = row["lines"]
+		assert_true(
+			String(lines[0]).ends_with("open to you") or String(lines[0]).ends_with("closed to you")
+		)
+		assert_true(String(row["iso"]) != "" and String(row["name"]) != "", str(row))
+	var with_brigades := StaffMapCountryStates.build(state, 0).filter(
+		func(row: Dictionary) -> bool: return (row["lines"] as Array).size() > 1
+	)
+	assert_true(with_brigades.size() > 0, "brigades are counted")
+
+
+func test_the_tab_closes_when_the_turn_ends() -> void:
+	var map := _map()
 	map.toggle_decisions()
 	assert_true(map.decisions_hud().is_open())
 	assert_true(map.end_turn())
@@ -206,22 +248,17 @@ func test_panel_closes_when_the_turn_ends() -> void:
 	map.free()
 
 
-func test_close_button_closes_the_panel() -> void:
+func _map() -> StaffMap:
 	var map := StaffMap.new()
 	map.auto_build = false
 	map.viewer_player = 0
 	(Engine.get_main_loop() as SceneTree).root.add_child(map)
 	assert_true(map.build_now(), "staff map builds")
 	map.set_viewer(map.simulation().state.current_player)
-	map.toggle_decisions()
-	var close := map.decisions_hud().panel().find_child("Close", true, false) as Button
-	assert_true(close != null, "close button exists")
-	close.pressed.emit()
-	assert_false(map.decisions_hud().is_open())
-	map.free()
+	return map
 
 
-## Every text of the panel's model, the side / level / country names and the panel's own labels
+## Every text of the panel's model, the side / level / country names and the tab's own labels
 ## has a Polish entry in the CSV (the translation source).
 func test_every_decision_text_has_a_polish_translation() -> void:
 	var rows := {}
@@ -233,18 +270,12 @@ func test_every_decision_text_has_a_polish_translation() -> void:
 			rows[line[0]] = line[2]
 	var keys: Array[String] = [
 		"TIP_DECISIONS",
-		"DECISIONS",
-		"Decisions",
-		"Decisions: %d of %d",
-		"Level %s",
-		"Take",
 		"Confirm",
 		"Cancel",
-		"CLOSE",
 		"Free",
+		"No cost",
 		"Level +%d",
 		"Level -1",
-		"Standing down: %d turns without escalating",
 		"Wider strikes: level %s",
 		"De-escalate: level %s, no escalating for %d turns",
 		"%s becomes hostile to the enemy, level %s",
@@ -253,28 +284,18 @@ func test_every_decision_text_has_a_polish_translation() -> void:
 		"%s is forced back to neutrality",
 		"%s? Level %d → %d (%s)",
 		"– the highest level of escalation",
-		"Last resort",
 		"Use a nuclear weapon? This ends the operation. %s is judged to have crossed the line.",
 		"The operation ends: %s is judged the loser (level %s)",
-		"Politics",
-		"Widen the war",
-		"Keep it small",
-		"Decisions %d of %d",
-		"Standing down · %d turns",
-		"%s taken · level now %d · %s",
-		"Confirm or cancel %s first",
-		"Ally",
-		"Hostile",
-		"Neutral",
-		"Target",
-		"Blocked",
-		"Threshold",
-		"Escalation ladder",
-		"Countries",
-		"Event log",
-		"Nothing yet",
-		StaffMapDecisionsPanel.RULES_TEXT,
-		"1-5 pick a card · left / right country · Enter take, confirm · Esc cancel, close",
+		"DECISIONS_LEFT_ONE %d",
+		"DECISIONS_LEFT_FEW %d",
+		"DECISIONS_LEFT_MANY %d",
+		"open to you",
+		"closed to you",
+		"Brigades there: yours %d, enemy %d",
+		"Brigades that come if it joins: %d",
+		"Support from abroad",
+		", turns left: %d",
+		StaffMapDecisionsHud.RULES_TEXT,
 	]  # gdlint: disable=max-line-length
 	keys.append_array(StaffMapDecisionsModel.TITLES.values())
 	keys.append_array(StaffMapDecisionsModel.REASONS.values())

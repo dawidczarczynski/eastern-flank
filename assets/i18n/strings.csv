@@ -1330,3 +1330,48 @@ Balanced,Balanced,Zrównoważona
 Tank Fist,Tank Fist,Pięść pancerna
 Wave,Wave,Fala
 Fire Storm,Fire Storm,Nawała ogniowa
+STRIKES_LEFT_ONE %d,%d strike left,Zostało %d uderzenie
+STRIKES_LEFT_FEW %d,%d strikes left,Zostały %d uderzenia
+STRIKES_LEFT_MANY %d,%d strikes left,Zostało %d uderzeń
+DECISIONS_LEFT_ONE %d,%d decision left,Została %d decyzja
+DECISIONS_LEFT_FEW %d,%d decisions left,Zostały %d decyzje
+DECISIONS_LEFT_MANY %d,%d decisions left,Zostało %d decyzji
+You take one decision each turn. After standing down you can not escalate for %d turns.,You take one decision each turn. After standing down you can not escalate for %d turns.,Co turę podejmujesz jedną decyzję. Po deeskalacji nie możesz eskalować. Liczba tur: %d.
+", turns left: %d",", turns left: %d",", zostało tur: %d"
+span %s m,span %s m,rozpiętość %s m
+Launch,Launch,Odpal
+Raise the level and launch,Raise the level and launch,Podnieś poziom i odpal
+open to you,open to you,otwarte dla ciebie
+closed to you,closed to you,zamknięte dla ciebie
+"Brigades there: yours %d, enemy %d","Brigades there: yours %d, enemy %d","Brygady na miejscu: twoje %d, wroga %d"
+Brigades that come if it joins: %d,Brigades that come if it joins: %d,"Brygady, które przyjdą, gdy dołączy: %d"
+No cost,No cost,Bez kosztu
+None left,None left,Brak zapasu
+%d %% hit,%d %% hit,%d %% na trafienie
+Shot down,Shot down,Zestrzelone
+Salvo,Salvo,Salwa
+Price,Price,Cena
+Likely hits,Likely hits,Trafi zwykle
+Condition,Condition,Stan
+Strength,Strength,Siła
+Weapon,Weapon,Broń
+Air defence is silent,Air defence is silent,Obrona milczy
+No air defence,No air defence,Brak obrony
+Closed country,Closed country,Zamknięty kraj
+Needs level: %s,Needs level: %s,Potrzebny poziom: %s
+Accuracy,Accuracy,Celność
+None left. Only allies can send more.,None left. Only allies can send more.,Brak zapasu. Więcej mogą przysłać tylko sojusznicy.
+Fire %d at once,Fire %d at once,Odpal naraz: %d
+Click a target on the map,Click a target on the map,Kliknij cel na mapie
+For air defence: %s,For air defence: %s,Dla obrony powietrznej: %s
+At most %d at once,At most %d at once,Najwyżej %d naraz
+Support from abroad,Support from abroad,Wsparcie z zagranicy
+Your weapons: %s,Your weapons: %s,Twoja broń: %s
+"Levels raised: %d, taken back: %d","Levels raised: %d, taken back: %d","Poziomy podniesione: %d, cofnięte: %d"
+"Army strength %d %%, collapses at %d %%","Army strength %d %%, collapses at %d %%","Siła armii %d %%, rozpad przy %d %%"
+Show in the journal,Show in the journal,Pokaż w dzienniku
+Shot down by,Shot down by,Zestrzelił
+Weapons left,Weapons left,Zostało broni
+Level of the war,Level of the war,Poziom wojny
+%d of %d hit,%d of %d hit,trafienia: %d z %d
+Key Enter,Key Enter,Klawisz Enter

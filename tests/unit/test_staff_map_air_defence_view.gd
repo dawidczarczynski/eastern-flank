@@ -1,7 +1,7 @@
 # gdlint: disable=max-public-methods
 extends TestCase
 ## The air defence view on the staff map (TASK-098b): the coverage overlay and its key, the
-## suppressed marker, the hover card lines, the odds line in the confirm card and the strike
+## suppressed marker, the hover card lines, the odds beside the target and the strike
 ## panel, and the report line, on the shipped Suwalki operation.
 
 const WEAPON := &"jassm_er"
@@ -17,7 +17,6 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
 	_map.auto_build = false
 	_map.viewer_player = 0
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
@@ -105,14 +104,15 @@ func test_key_c_toggles_the_zones_of_both_sides() -> void:
 
 func test_options_row_follows_the_toggle() -> void:
 	var options := _map.options_window()
-	assert_true(options.option(StaffMap.ACTION_COVER) != null, "sixth row")
+	var row := options.option(StaffMap.ACTION_COVER) as HudRowButton
+	assert_true(row != null, "sixth row")
 	assert_eq(options.ids().size(), 8)
-	assert_false(options.option(StaffMap.ACTION_COVER).button_pressed)
+	assert_eq(row.state_text(), tr("MAP_OPTION_OFF"))
 	options.option_toggled.emit(StaffMap.ACTION_COVER)
 	assert_true(_map.air_defence_cover().is_shown())
-	assert_true(options.option(StaffMap.ACTION_COVER).button_pressed)
+	assert_eq(row.state_text(), tr("MAP_OPTION_ON"))
 	_key(KEY_C)
-	assert_false(options.option(StaffMap.ACTION_COVER).button_pressed)
+	assert_eq(row.state_text(), tr("MAP_OPTION_OFF"))
 
 
 func test_k_is_terrain_control_not_the_cover() -> void:
@@ -157,9 +157,7 @@ func test_strike_mode_shows_the_cover_and_restores_the_toggle() -> void:
 	var cover := _map.air_defence_cover()
 	var hud := _map.strike_hud()
 	assert_true(hud.toggle())
-	assert_false(cover.is_shown(), "open, no weapon yet")
-	hud.pick_means(WEAPON)
-	assert_true(cover.is_shown(), "a weapon is picked")
+	assert_true(cover.is_shown(), "the mode opens with a weapon picked")
 	hud.close()
 	assert_false(cover.is_shown(), "restored to off")
 	_key(KEY_C)
@@ -241,7 +239,14 @@ func test_hover_card_lines() -> void:
 # --- odds ---
 
 
-func test_confirm_card_shows_the_odds_and_updates_with_the_weapon() -> void:
+func _value(hud: StaffMapStrikeHud, words: String) -> String:
+	for row: Array in hud.aim_block().model().get("rows", []):
+		if row[0] == words:
+			return row[1]
+	return ""
+
+
+func test_the_words_beside_the_target_show_the_odds() -> void:
 	var state := _map.simulation().state
 	var hud := _open()
 	hud.click(C2_RU)
@@ -251,38 +256,31 @@ func test_confirm_card_shows_the_odds_and_updates_with_the_weapon() -> void:
 		state, 0, WEAPON, state.get_installation(C2_RU).coord
 	)
 	assert_true(core > 0)
-	var card := hud.confirm_card()
-	assert_eq(card.odds_text(), "Interception ~%d%% per missile" % core)
-	assert_eq(card.odds_kind(), StaffMapAirDefence.ODDS_SOME)
-	hud.cancel()
+	assert_eq(_value(hud, "Shot down"), "%d %%" % core)
 	hud.click(LIDA)
-	assert_true(hud.is_confirming())
-	assert_eq(card.odds_text(), "No air defence cover")
-	assert_eq(card.odds_kind(), StaffMapAirDefence.ODDS_NONE)
+	assert_true(hud.is_confirming(), "a click on another target aims at that one")
+	assert_eq(_value(hud, "Shot down"), "No air defence")
 	hud.cancel()
 
 
-func test_confirm_card_shows_the_forecast_and_follows_the_salvo() -> void:
+func test_the_words_show_the_forecast_and_follow_the_salvo() -> void:
 	var state := _map.simulation().state
 	var hud := _open()
-	var card := hud.confirm_card()
 	hud.click(LIDA)
-	var one := StrikeRules.forecast(state, 0, WEAPON, 1, LIDA)
-	assert_eq(card.forecast_texts(), StaffMapStrikeText.forecast_rows(one))
-	assert_eq(card.forecast_texts().size(), 2)
-	assert_true(card.forecast_texts()[0].begins_with("Expected hits "))
-	assert_true(card.forecast_texts()[1].begins_with("Expected integrity 100"))
-	hud.cancel()
+	assert_eq(_value(hud, "Salvo"), "1 of 20")
+	var one := hud.aim_model(LIDA)
+	assert_true(_value(hud, "Condition").begins_with("100 → "))
 	hud.step_salvo(2)
-	hud.click(LIDA)
-	var three := StrikeRules.forecast(state, 0, WEAPON, 3, LIDA)
-	assert_eq(card.forecast_texts(), StaffMapStrikeText.forecast_rows(three))
-	assert_true(card.forecast_texts()[0].contains(" of 3 "))
-	hud.cancel()
+	assert_true(hud.is_confirming(), "the target stays chosen")
+	assert_eq(_value(hud, "Salvo"), "3 of 20")
+	assert_true(_value(hud, "Likely hits") != "")
+	var forecast := StrikeRules.forecast(state, 0, WEAPON, 3, LIDA)
+	for row in StaffMapStrikeAim.damage_rows(forecast):
+		assert_eq(_value(hud, row[0]), row[1])
+	assert_true(hud.aim_block().model()["percent"] >= one["percent"])
 	state.strike_stock[0][WEAPON] = 2
 	hud.refresh()
-	hud.click(LIDA)
-	assert_true(card.forecast_texts()[0].contains(" of 2 "), "capped by the stock")
+	assert_eq(_value(hud, "Salvo"), "2 of 2", "capped by the stock")
 	hud.cancel()
 	var formation := &""
 	for target in StrikeRules.targets(state, 0):
@@ -294,42 +292,42 @@ func test_confirm_card_shows_the_forecast_and_follows_the_salvo() -> void:
 			break
 	if formation != &"":
 		hud.click(formation)
-		assert_true(card.forecast_texts()[1].begins_with("Expected loss"))
+		assert_true(_value(hud, "Strength") != "")
 		hud.cancel()
 	state.escalation_level = 0
 	hud.click(LIDA)
 	assert_false(hud.is_confirming())
-	assert_true(card.forecast_texts().is_empty() or not card.visible)
 
 
-func test_confirm_card_says_suppressed() -> void:
+func test_the_words_say_that_the_air_defence_is_silent() -> void:
 	var state := _map.simulation().state
 	for installation in state.installations:
 		if installation.class_id == &"air_defence" and installation.owner == 1:
 			installation.suppressed_rounds = 2
 	var hud := _open()
 	hud.click(C2_RU)
-	assert_eq(hud.confirm_card().odds_text(), "Air defence suppressed")
+	assert_eq(_value(hud, "Shot down"), "Air defence is silent")
 	hud.cancel()
 
 
-func test_panel_chip_for_the_hovered_legal_target() -> void:
+func test_pointing_at_a_target_shows_the_odds_without_the_buttons() -> void:
 	var state := _map.simulation().state
 	var hud := _open()
-	var panel := hud.panel()
-	assert_eq(panel.odds_text(), "", "hidden with no target hovered")
+	assert_false(hud.aim_block().visible, "nothing pointed at")
 	hud.set_hover(C2_RU)
 	var core := StrikeRules.interception_chance(
 		state, 0, WEAPON, state.get_installation(C2_RU).coord
 	)
-	assert_eq(panel.odds_text(), "Interception ~%d%% per missile" % core)
+	assert_eq(_value(hud, "Shot down"), "%d %%" % core)
+	assert_false(hud.aim_block().launch.is_visible_in_tree(), "Launch comes with a click")
 	hud.set_hover(&"")
-	assert_eq(panel.odds_text(), "")
+	assert_false(hud.aim_block().visible)
 	state.escalation_level = 0  # closed sanctuary or ROE: no longer a legal target
 	hud.refresh()
 	hud.set_hover(C2_RU)
-	assert_eq(panel.odds_text(), "", "no odds on a target that is not legal")
-	assert_true(panel.hover_text() != "")
+	assert_eq(_value(hud, "Shot down"), "", "no odds on a target that is not legal")
+	assert_true(hud.aim_block().title_text() != "")
+	hud.set_hover(&"")
 
 
 func test_report_line_after_the_hit() -> void:

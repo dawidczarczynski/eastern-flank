@@ -1,9 +1,8 @@
 class_name WeaponBlueprint
 extends RefCounted
-## Blueprint-style side drawing of a strike weapon (TASK-146, docs/design/operational_map/
-## weapon_blueprint.html variant A): faint grid, dashed centre line, outline + inner detail in one
-## colour, dimension lines with the real length, diameter and (winged weapons) wingspan. Pure
-## drawing helper: no nodes, the caller redraws only when the weapon or the size changes.
+## Side drawing of a strike weapon (TASK-146) in the HUD v4 look (docs/design/hud_v4/common.js,
+## `msl`): body, wings and fins as glassy outlines, true to scale along the weapon, and its real
+## length, diameter and wingspan. Pure drawing helper: no nodes.
 ##
 ## Dimensions in metres (length, body diameter, wingspan; span 0 = no wings). Sources: manufacturer
 ## and public references. [ASSUMPTION] = approximate, to be confirmed: Kinzhal (Iskander-derived
@@ -32,14 +31,9 @@ const TABLE := {
 	&"tomahawk": {"kind": Kind.CRUISE, "length": 5.56, "diameter": 0.52, "span": 2.67},
 }
 
-const PAD := 12.0
-const GRID := 12.0
-const LABEL_SIZE := 10
-const RIGHT_LABEL_W := 72.0
-const BELOW_H := 22.0
-const ABOVE_H := 34.0
 const DETAIL_ALPHA := 0.6
-const FILL_ALPHA := 0.1
+const MIN_BODY := 2.0  # px
+const MAX_TALL := 0.66  # of the length: wings of a small weapon are pressed together too
 
 
 static func has_blueprint(id: StringName) -> bool:
@@ -67,7 +61,7 @@ static func labels(id: StringName) -> Array[String]:
 	result.append("%s m" % _num(dims["length_m"]))
 	result.append("Ø %s m" % _num(dims["diameter_m"]))
 	if (dims["span_m"] as float) > 0.0:
-		result.append("span %s m" % _num(dims["span_m"]))
+		result.append(String(TranslationServer.translate("span %s m")) % _num(dims["span_m"]))
 	return result
 
 
@@ -78,42 +72,70 @@ static func _num(value: float) -> String:
 	return text.trim_suffix(".")
 
 
-## Draws the blueprint of `means_id` filling `rect` (canvas coordinates): `color` is the outline,
-## detail and fill colour, the grid and dimensions use the muted / text HUD colours.
-static func draw(canvas: CanvasItem, means_id: StringName, rect: Rect2, color: Color) -> void:
+## Size in design px of the side drawing of `means_id`: `px` per metre along the weapon; wings and
+## fins are pressed together until the drawing fits `room`. ZERO for an unknown id.
+static func side_size(means_id: StringName, px: float, room: float) -> Vector2:
+	if not TABLE.has(means_id):
+		return Vector2.ZERO
+	var row: Dictionary = TABLE[means_id]
+	var body := _body_half(row, px)
+	var length := float(row["length"]) * px
+	var most := maxf(minf(room, length * MAX_TALL), body * 2.0)
+	return Vector2(length, minf(_half(row) * px * 2.0 + body, most))
+
+
+## The weapon from the side, nose to the right, its lowest point at `foot` (left end). `k` = HUD
+## size factor; `px`, `room` as in `side_size`. Glassy blue for NATO, red for Russia.
+static func draw_side(
+	canvas: CanvasItem,
+	means_id: StringName,
+	foot: Vector2,
+	px: float,
+	room: float,
+	k: float,
+	nato: bool
+) -> void:
 	if not TABLE.has(means_id):
 		return
-	_draw_grid(canvas, rect)
 	var row: Dictionary = TABLE[means_id]
-	var length: float = row["length"]
+	var radius: float = row["diameter"] * 0.5
+	var half := side_size(means_id, px, room).y * 0.5
+	var body := _body_half(row, px)
+	var reach := maxf(_half(row) - radius, 0.001)
+	var outer := maxf(half - body, 0.0) / reach
+	var middle := foot - Vector2(0.0, half * k)
+	var place := func(points: PackedVector2Array) -> PackedVector2Array:
+		var result := PackedVector2Array()
+		for p in points:
+			var y := minf(absf(p.y), radius) / radius * body + maxf(absf(p.y) - radius, 0.0) * outer
+			result.append(middle + Vector2(p.x * px, y * signf(p.y)) * k)
+		return result
+	var line := HudColors.ICE if nato else HudColors.RUSSIA_TEXT
+	var side := HudColors.side(nato)
+	var shapes := _shapes(row["kind"], row["length"], row["diameter"], row["span"])
+	var solids: Array = shapes["solid"]
+	for i in range(solids.size() - 1, -1, -1):  # the body over the wings
+		var points: PackedVector2Array = place.call(solids[i])
+		canvas.draw_colored_polygon(
+			points, Color(side.darkened(0.72), 0.95) if i == 0 else Color(side, 0.3)
+		)
+		points.append(points[0])
+		canvas.draw_polyline(points, line, HudPaint.stroke(1.0 if i == 0 else 0.9), true)
+	for detail: PackedVector2Array in shapes["detail"]:
+		canvas.draw_polyline(
+			place.call(detail), Color(line, DETAIL_ALPHA), HudPaint.stroke(0.7), true
+		)
+
+
+## Half of the widest part, metres.
+static func _half(row: Dictionary) -> float:
 	var diameter: float = row["diameter"]
-	var span: float = row["span"]
-	var kind: int = row["kind"]
-	var half := maxf(maxf(span / 2.0, diameter / 2.0), _fin_half(kind, diameter))
-	var top := rect.position.y + PAD + (ABOVE_H if span > 0.0 else 0.0)
-	var bottom := rect.end.y - PAD - BELOW_H
-	var area_w := rect.size.x - 2.0 * PAD - RIGHT_LABEL_W
-	var area_h := bottom - top
-	var px := minf(area_w / length, area_h / (2.0 * half))
-	var origin := Vector2(rect.position.x + PAD + (area_w - length * px) / 2.0, top + area_h / 2.0)
-	var muted := UiPalette.HUD_MUTED
-	var cy := origin.y
-	_dashed(
-		canvas,
-		Vector2(origin.x - 14.0, cy),
-		Vector2(origin.x + length * px + 14.0, cy),
-		Color(muted, 0.45)
-	)
-	var shapes := _shapes(kind, length, diameter, span)
-	var fill := Color(color, FILL_ALPHA)
-	for poly: PackedVector2Array in shapes["solid"]:
-		var pts := _to_px(poly, origin, px)
-		canvas.draw_colored_polygon(pts, fill)
-		pts.append(pts[0])
-		canvas.draw_polyline(pts, color, 1.4, true)
-	for line: PackedVector2Array in shapes["detail"]:
-		canvas.draw_polyline(_to_px(line, origin, px), Color(color, DETAIL_ALPHA), 1.0, true)
-	_draw_dimensions(canvas, means_id, origin, px, length, diameter, span)
+	return maxf(maxf(row["span"], diameter) * 0.5, _fin_half(row["kind"], diameter))
+
+
+## Half of the body in px, never thinner than MIN_BODY.
+static func _body_half(row: Dictionary, px: float) -> float:
+	return maxf(float(row["diameter"]) * 0.5 * px, MIN_BODY)
 
 
 static func _fin_half(kind: int, diameter: float) -> float:
@@ -121,108 +143,11 @@ static func _fin_half(kind: int, diameter: float) -> float:
 		Kind.BALLISTIC:
 			return diameter * 1.0
 		Kind.CRUISE:
-			return diameter * 1.3
+			return diameter * 1.1
+		Kind.ROCKET:
+			return diameter * 1.1
 		_:
 			return 0.0
-
-
-static func _to_px(poly: PackedVector2Array, origin: Vector2, px: float) -> PackedVector2Array:
-	var result := PackedVector2Array()
-	for p in poly:
-		result.append(origin + p * px)
-	return result
-
-
-static func _draw_grid(canvas: CanvasItem, rect: Rect2) -> void:
-	var muted := UiPalette.HUD_MUTED
-	var index := 0
-	var x := rect.position.x
-	while x <= rect.end.x:
-		var a := 0.18 if index % 5 == 0 else 0.09
-		canvas.draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), Color(muted, a), 1.0)
-		x += GRID
-		index += 1
-	index = 0
-	var y := rect.position.y
-	while y <= rect.end.y:
-		var a := 0.18 if index % 5 == 0 else 0.09
-		canvas.draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), Color(muted, a), 1.0)
-		y += GRID
-		index += 1
-
-
-static func _dashed(canvas: CanvasItem, from: Vector2, to: Vector2, color: Color) -> void:
-	var x := from.x
-	while x < to.x:
-		canvas.draw_line(Vector2(x, from.y), Vector2(minf(x + 6.0, to.x), to.y), color, 1.0)
-		x += 10.0
-
-
-static func _draw_dimensions(
-	canvas: CanvasItem,
-	means_id: StringName,
-	origin: Vector2,
-	px: float,
-	length: float,
-	diameter: float,
-	span: float
-) -> void:
-	var line := Color(UiPalette.HUD_TEXT, 0.7)
-	var text := UiPalette.HUD_TEXT
-	var font := HudTheme.mono(500, 0)
-	var texts := labels(means_id)
-	var half := maxf(maxf(span / 2.0, diameter / 2.0), 0.0)
-	# Length, below the lowest part of the drawing.
-	var by := origin.y + half * px + 12.0
-	if _fin_half(int(TABLE[means_id]["kind"]), diameter) > half:
-		by = origin.y + _fin_half(int(TABLE[means_id]["kind"]), diameter) * px + 12.0
-	var x0 := origin.x
-	var x1 := origin.x + length * px
-	canvas.draw_line(Vector2(x0, by), Vector2(x1, by), line, 1.0)
-	for x in [x0, x1]:
-		canvas.draw_line(Vector2(x, by - 4.0), Vector2(x, by + 4.0), Color(text, 1.0), 1.0)
-	canvas.draw_string(
-		font,
-		Vector2(x0, by + 14.0),
-		texts[0],
-		HORIZONTAL_ALIGNMENT_CENTER,
-		x1 - x0,
-		LABEL_SIZE,
-		text
-	)
-	# Diameter, right of the nose.
-	var dx := x1 + 24.0
-	var r := diameter / 2.0 * px
-	canvas.draw_line(
-		Vector2(x1 - 0.1 * px, origin.y - r), Vector2(dx - 4.0, origin.y - r), Color(line, 0.3), 1.0
-	)
-	canvas.draw_line(
-		Vector2(x1 - 0.1 * px, origin.y + r), Vector2(dx - 4.0, origin.y + r), Color(line, 0.3), 1.0
-	)
-	canvas.draw_line(Vector2(dx, origin.y - r), Vector2(dx, origin.y + r), line, 1.0)
-	for yy in [origin.y - r, origin.y + r]:
-		canvas.draw_line(Vector2(dx - 4.0, yy), Vector2(dx + 4.0, yy), Color(text, 1.0), 1.0)
-	canvas.draw_string(
-		font,
-		Vector2(dx + 8.0, origin.y + 3.5),
-		texts[1],
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		LABEL_SIZE,
-		text
-	)
-	# Wingspan, above the wings.
-	if span > 0.0:
-		var sy := origin.y - span / 2.0 * px - 8.0
-		canvas.draw_string(
-			font,
-			Vector2(x0, sy - 2.0),
-			texts[2],
-			HORIZONTAL_ALIGNMENT_CENTER,
-			x1 - x0,
-			LABEL_SIZE,
-			text
-		)
 
 
 ## Silhouette parts in metres, nose to the right, centred on y = 0, y down:
