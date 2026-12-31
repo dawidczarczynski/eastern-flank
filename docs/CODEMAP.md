@@ -297,6 +297,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `FeatureRibbonPlanner` – Pure geometry of the road and river ribbons (TASK-108). The per-tile link masks (`feature_ribbon_planner.gd`)
 - `FeatureRibbons` – Builds the road / river ribbon meshes of a map (TASK-108) from FeatureRibbonPlanner's flat (`feature_ribbons.gd`)
 - `FieldParcels` – Procedural farmland of real-terrain maps (TASK-108f): the land is cut into rectangular (`field_parcels.gd`)
+- `FieldStructure` – The structure inside a field on ULTRA (TASK-350): moist hollows and dry knolls of the soi… (`field_structure.gd`)
 - `FireLightPool` – At most `capacity` OmniLight3D for all fire and death-flash glows of a battle (TASK-233, (`fire_light_pool.gd`)
 - `FireSupportModel` – Pure view model of the fire-support button (TASK-099b): the counter, why the button is of… (`fire_support_model.gd`)
 - `FlashFx` – A short, bright flash (TASK-074): an additive, unshaded ball that expands and fades over… (`flash_fx.gd`)

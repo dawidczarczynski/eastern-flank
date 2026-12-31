@@ -786,6 +786,7 @@ GroundSurface ground_surface(
 				row_dir = vec2(cos(a), sin(a));
 				along = dot(xz_m, row_dir);
 			}
+			vec2 field_dir = row_dir;  // without the headland's turn: a meadow has none
 			float view_m = view_distance * metres_per_unit;
 			bool is_balk = kind == 8;
 			// The pixel footprint in metres (the far macro bake: its 2 m texels).
@@ -961,7 +962,7 @@ GroundSurface ground_surface(
 						own *= crop_harvest[kind] / max(crop_plant[kind], vec3(1e-3));
 					}
 					own = pv_apply_shift(own, pv_parcel_shift(parcel_id), 1.0);
-					own *= fs_factor(xz_m, row_dir, kind, parcel_id, foot_m);
+					own *= fs_factor(xz_m, field_dir, kind, parcel_id, foot_m);
 					albedo = mix(albedo, own, cover);
 					meadow_keep = cover * fs_ground.x;
 				}

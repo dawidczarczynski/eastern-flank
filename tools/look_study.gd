@@ -466,21 +466,12 @@ const PARTS := {
 		"shader_edits":
 		[
 			[TERRAIN, "bool rows_show = ft", "bool rows_show = false && ft"],
-			[TERRAIN, "if (stripe.x > 0.0 &&", "if (false && stripe.x > 0.0 &&"],
+			[TERRAIN, "if (!fs_on && stripe.x > 0.0", "if (false && stripe.x > 0.0"],
 			[TERRAIN, "if (tram > 0.0 &&", "if (false && tram > 0.0 &&"],
 		]
 	},
 	"off_patches":
-	{
-		"shader_edits":
-		[
-			[
-				TERRAIN,
-				"float patch_k = pv_patch_factor(xz_m, parcel_id, foot_m);",
-				"float patch_k = 1.0;"
-			]
-		]
-	},
+	{"shader_edits": [[TERRAIN, "\t\t\t\tcrop *= patch_k;", "\t\t\t\tpatch_k = vec3(1.0);"]]},
 	"off_detail": {"shader_edits": [[TERRAIN, "\tif (!detail_on) {", "\tif (true) {"]]},
 	# Ground variants. "soft": large soft tones in place of the lattice blotches, the tiled 24 m / 7 m
 	# relief texture kept off the ground beyond its close range, the coarse stripes and tramlines

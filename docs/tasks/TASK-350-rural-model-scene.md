@@ -21,7 +21,7 @@ On a farmland hex of the operational map the land reads as countryside from 700 
 
 ## Stages
 
-1. Patchwork to the horizon and distinct crop colours, then a before / after for the human.
+1. Patchwork to the horizon and distinct crop colours, then a before / after for the human. (accepted 2026-12-31)
 2. Structure of grain, meadow and plough readable from afar.
 3. Balks, tree lines, shrubs and the surroundings of farmsteads.
 
@@ -50,3 +50,9 @@ none (look only)
 ## Implementation notes
 
 _In progress._
+
+**Stage 2 (2026-12-31), waiting for the human's judgement.** `field_structure.gdshaderinc` / `FieldStructure` (ULTRA only): soil hollows and knolls across parcels, uneven passes along the rows, spots; meadows in their own colour; the tiled ground detail (9 m repeat) weakened on fields. Values per crop in `data/fields/crops.tres`. Town views unchanged.
+
+Hex 38:34, group `rural_hex`, ULTRA, avg ms, one run each: 200 m 13.5 -> 14.5, 700 m 12.5 -> 13.0, 1.5 km 13.0 -> 13.6, 3.5 km 11.1 -> 11.8 (limit 28). Not recorded yet.
+
+Before the merge: whole frame suite (ULTRA and HIGH; stage 1 had two hitch regressions, `first_fight` and `scene_lake_main`, to repeat), load time, README image.
