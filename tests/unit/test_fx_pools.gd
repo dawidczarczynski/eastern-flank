@@ -210,3 +210,12 @@ func test_freeing_a_leasing_vehicle_returns_its_set() -> void:
 	assert_eq(pool.leased_count(), 1)
 	view.free()
 	assert_eq(pool.leased_count(), 0)
+
+
+## A source picked at the last selection may end before the next one (a big enemy turn).
+func test_a_picked_source_that_is_gone_gets_no_light() -> void:
+	var pool := _lights(2)
+	pool.refresh(0.0)  # the selection is fresh: none follows at once
+	pool._picked.assign([7])
+	pool.refresh(0.0)
+	assert_eq(pool.live_count(), 0)

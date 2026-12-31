@@ -12,6 +12,8 @@ const STAFF_MAP_SCENE := "res://scenes/operational/staff_map.tscn"
 const UNITS_PAGE := "res://src/presentation/ui/menu_units_page.gd"
 ## By path too: most runs never open it.
 const BRIGADE_BUILDER := "res://src/presentation/brigade_builder/brigade_builder_screen.gd"
+## And the Skirmish page: it names the rules of a battle.
+const SKIRMISH_PAGE := "res://src/presentation/ui/menu_skirmish_page.gd"
 const LOGO := preload("res://assets/branding/logo_hud.png")
 const LEFT := 46.0
 const LOGO_WIDTH := 195.0
@@ -28,7 +30,7 @@ const LINE_ROOM := 17.0
 const ENTRIES: Array[Array] = [
 	["continue", "MENU_CONTINUE"],
 	["campaign", "MENU_CAMPAIGN"],
-	["scenario", "Start scenario"],
+	["skirmish", "MENU_SKIRMISH"],
 	["brigades", "MENU_BRIGADES"],
 	["units", "MENU_UNITS"],
 	["settings", "Settings"],
@@ -144,22 +146,44 @@ func show_page(page_name: String) -> void:
 		focus.grab_focus()
 
 
-## Opens the brigade builder of `faction` over the menu. No "Fight": nothing takes the brigade
-## from here (TASK-345d).
-func open_builder(faction: StringName) -> void:
+## Opens the brigade builder of `faction` over the menu, for `budget` points (-1 = the rules').
+## No "Fight" from the Brigades page: nothing takes the brigade there.
+func open_builder(faction: StringName, budget := -1) -> void:
 	if builder != null:
 		return
-	builder = (load(BRIGADE_BUILDER) as GDScript).new(faction, -1, brigade_dir) as Control
+	builder = (load(BRIGADE_BUILDER) as GDScript).new(faction, budget, brigade_dir) as Control
 	builder.connect(&"back_requested", close_builder)
 	for part: Control in [_backdrop, _page_layer, _menu]:
 		part.hide()
 	add_child(builder)
 
 
-## Back to the Brigades page.
+## Skirmish, "Edit brigade": the builder on the chosen brigade with the point limit as its budget;
+## "Fight" there starts the skirmish with the brigade as it stands.
+func edit_skirmish_brigade() -> void:
+	var model: SkirmishModel = page_of("skirmish").get("model")
+	if builder != null:
+		return
+	var entry := model.own_entry()
+	open_builder(model.side, model.limit)
+	builder.set("can_fight", true)
+	builder.connect(&"brigade_chosen", _on_builder_fight)
+	if entry.is_empty():
+		return
+	if entry["path"] != "":
+		(builder.get("model") as BrigadeBuilderModel).load_saved(entry["path"])
+		builder.call(&"refresh")
+	else:
+		builder.call(&"start_from", entry["ready"])
+
+
+## Back to the page the builder was opened from.
 func close_builder() -> void:
 	if builder == null:
 		return
+	if _open == "skirmish":
+		var path := (builder.get("model") as BrigadeBuilderModel).path()
+		page_of(_open).call(&"return_from_builder", path)
 	remove_child(builder)
 	builder.queue_free()
 	builder = null
@@ -342,10 +366,6 @@ func _make_page(page_name: String) -> MenuPage:
 			var page := MenuCampaignPage.new(_backdrop)
 			page.start_requested.connect(_on_side_chosen)
 			return page
-		"scenario":
-			var page := MenuScenarioPage.new(BattleOptions.chosen(OS.get_cmdline_user_args()))
-			page.start_requested.connect(_on_scenario_chosen)
-			return page
 		"settings":
 			var page := MenuSettingsPage.new(settings_path, _sound)
 			page.language_changed.connect(refresh_texts)
@@ -360,6 +380,11 @@ func _make_page(page_name: String) -> MenuPage:
 		var brigades := MenuBrigadesPage.new()
 		brigades.build_requested.connect(open_builder)
 		page_made = brigades
+	elif page_name == "skirmish":
+		var script := load(SKIRMISH_PAGE) as GDScript
+		page_made = script.new(settings_path, brigade_dir) as MenuPage
+		page_made.connect(&"edit_requested", edit_skirmish_brigade)
+		page_made.connect(&"start_requested", _start_skirmish)
 	else:
 		page_made = (load(UNITS_PAGE) as GDScript).new() as MenuPage
 	return page_made
@@ -408,10 +433,22 @@ func _on_side_chosen(side_id: StringName) -> void:
 	_change_scene(STAFF_MAP_SCENE)
 
 
-func _on_scenario_chosen(scenario_name: String) -> void:
-	BattleOptions.menu_choice = scenario_name
-	BattleOptions.deployment_requested = true
-	SceneLoader.open(get_tree(), BATTLE_SCENE, Scenario.SUWALKI_OPERATION_NAME)
+## Skirmish: queues the battle and opens it behind the loading screen.
+func _start_skirmish(run: SkirmishRun) -> void:
+	if run.queue() and is_inside_tree():
+		SceneLoader.open(get_tree(), BATTLE_SCENE, BattleOptions.pending_setup.operation_name)
+
+
+## "Fight" in the builder opened by the Skirmish page: a saved brigade stays chosen; an unsaved one
+## fights this once.
+func _on_builder_fight(brigade: Brigade, brigade_name: String) -> void:
+	var path := (builder.get("model") as BrigadeBuilderModel).path()
+	var page := page_of("skirmish")
+	page.call(&"return_from_builder", path)
+	var model: SkirmishModel = page.get("model")
+	var run := model.build_run(randi(), brigade, brigade_name)
+	if run != null:
+		_start_skirmish(run)
 
 
 ## The staff map without units or HUD: a click on a hex opens its terrain (StaffMap picker).

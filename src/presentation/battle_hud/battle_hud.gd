@@ -491,6 +491,11 @@ func heading_words() -> PackedStringArray:
 func set_campaign(mission: String, battle_name := "") -> void:
 	_report_mode = true
 	_drop_result_screen()
+	set_mission(mission, battle_name)
+
+
+## A battle with a mission (campaign, skirmish): the line under the time line and the Goals button.
+func set_mission(mission: String, battle_name := "") -> void:
 	_mission.text = "%s: %s" % [battle_name, mission] if battle_name != "" else mission
 	_mission.visible = mission != ""
 	button(ACTION_OBJECTIVES).visible = true

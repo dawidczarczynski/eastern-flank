@@ -2,8 +2,8 @@ class_name Scenario
 extends RefCounted
 ## Battle setups built headless (shared by the game, replays and AI simulations).
 
-## Scenario names the battle scene and a MatchRecord can name (Scenario.build); the main menu
-## offers those with a BattleOptions.LABELS entry. Every battle is on a map from real geography.
+## Scenario names the battle scene and a MatchRecord can name (Scenario.build), for tools and
+## tests (the menu has Skirmish instead). Every battle is on a map from real geography.
 const NAMES: Array[String] = ["suwalki_battle"]
 ## Headless-only scenarios (AI-vs-AI simulation, tools/simulate.sh), not offered in the menu.
 const SIMULATION_NAMES: Array[String] = ["contact_battle"]

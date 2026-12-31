@@ -16,6 +16,11 @@ const REASONS := {
 	&"turn_limit": ["Time ran out on turn %d and you held the goals.", "Time ran out on turn %d."],
 }
 const DRAW_REASON := "Time ran out on turn %d with no winner."
+## A turn limit decided by the number of goals (HOLD_MOST): [the human won, the human lost].
+const MOST_REASONS := [
+	"Time ran out on turn %d and you held more goals.",
+	"Time ran out on turn %d and the enemy held more goals.",
+]
 const HELD := "Holds the field"
 const RETREATS := "Retreats"
 ## Turns the chart has room for in a battle without a limit.
@@ -55,7 +60,13 @@ static func _reason(state: GameState, viewer: int) -> String:
 		return ""
 	var key: String = DRAW_REASON
 	if state.winner >= 0:
-		key = REASONS[state.end_reason][0 if state.winner == viewer else 1]
+		var at := 0 if state.winner == viewer else 1
+		key = REASONS[state.end_reason][at]
+		var most := state.objectives.conditions.any(
+			func(c: VictoryCondition) -> bool: return c.kind == VictoryCondition.Kind.HOLD_MOST
+		)
+		if most and state.end_reason == BattleRules.REASON_TURN_LIMIT:
+			key = MOST_REASONS[at]
 	return String(TranslationServer.translate(key)) % state.turn
 
 

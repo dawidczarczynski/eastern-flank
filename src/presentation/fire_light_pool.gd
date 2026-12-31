@@ -125,7 +125,8 @@ func refresh(delta: float) -> void:
 			_slot_source[slot] = -1
 		_wanted[slot] = wanted
 	for id in _picked:
-		if not _slot_source.has(id):
+		# A source picked at the last selection may be gone since.
+		if _sources.has(id) and not _slot_source.has(id):
 			var slot := _free_slot()
 			if slot >= 0:
 				_slot_source[slot] = id

@@ -15,6 +15,7 @@ func before_each() -> void:
 	TranslationServer.set_locale("en")
 	_menu = Menu.new()
 	_menu.settings_path = TEMP
+	_menu.brigade_dir = "user://test_menu_brigades"
 	_menu._ready()
 
 
@@ -33,21 +34,21 @@ func _settings() -> MenuSettingsPage:
 
 func test_the_menu_has_its_entries_in_order() -> void:
 	var texts: Array[String] = []
-	for page_name in ["continue", "campaign", "scenario", "units", "settings", "quit"]:
+	for page_name in ["continue", "campaign", "skirmish", "brigades", "units", "settings", "quit"]:
 		texts.append(_menu.entry(page_name).text)
-	assert_eq(texts, ["Continue", "Campaign", "Start scenario", "Units", "Settings", "Quit"])
+	assert_eq(texts, ["Continue", "Campaign", "Skirmish", "Brigades", "Units", "Settings", "Quit"])
 	assert_eq(_menu.page(), "", "no page is open at the start")
 	assert_eq(_menu.entry("devtools"), null)
 
 
 func test_a_page_opens_beside_the_menu_and_closes() -> void:
-	for page_name in ["campaign", "scenario", "settings"]:
+	for page_name in ["campaign", "skirmish", "settings"]:
 		_menu.entry(page_name).pressed.emit()
 		assert_eq(_menu.page(), page_name)
 		assert_true(_menu.entry(page_name).chosen)
 		assert_true(_menu.page_of(page_name).visible)
 		assert_true(_menu.page_of(page_name).first_focus() != null, "the keyboard gets in")
-	assert_false(_menu.page_of("scenario").visible, "one page at a time")
+	assert_false(_menu.page_of("skirmish").visible, "one page at a time")
 	_menu.show_page("")
 	assert_eq(_menu.page(), "")
 	assert_false(_menu.page_of("settings").visible)
@@ -122,28 +123,6 @@ func test_scene_targets_exist() -> void:
 	assert_eq(
 		ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/ui/main_menu.tscn"
 	)
-
-
-func test_the_menu_offers_only_the_suwalki_battle() -> void:
-	BattleOptions.menu_choice = ""
-	var page: MenuScenarioPage = _menu.page_of("scenario")
-	assert_eq(page.buttons.keys(), ["suwalki_battle"])
-	assert_eq(page.chosen, "suwalki_battle", "the default battle is not offered")
-	assert_eq((page.buttons["suwalki_battle"] as Button).text, "Szurpiły Lakes")
-	assert_eq(page.preview.scenario(), "suwalki_battle")
-	var started: Array[String] = []
-	page.start_requested.disconnect(_menu._on_scenario_chosen)  # it would open the battle
-	page.start_requested.connect(func(scenario: String) -> void: started.append(scenario))
-	page.start.pressed.emit()
-	assert_eq(started, ["suwalki_battle"] as Array[String])
-
-
-func test_preview_geometry_is_built_for_every_scenario_and_cached() -> void:
-	for scenario_name in Scenario.NAMES:
-		var data := ScenarioPreview.geometry(scenario_name)
-		assert_true((data["hexes"] as Array).size() > 0)
-		assert_true((data["bounds"] as Rect2).size.x > 0.0)
-		assert_true(ScenarioPreview.geometry(scenario_name) == data)
 
 
 ## TASK-094d: Continue is disabled with a reason without a save, loads the latest campaign into

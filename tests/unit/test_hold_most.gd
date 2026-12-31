@@ -103,8 +103,8 @@ func test_snapshot_keeps_the_neutral_goals() -> void:
 		assert_eq(entry[2], -1)
 
 
-## The enemy stands on the far side from both goals, so only a unit that wants a goal comes nearer to
-## one; without `hold_most` it does not.
+## The enemy stands on the far side from both goals, so only a unit that wants a goal comes nearer
+## to one; without `hold_most` it does not.
 func test_ai_moves_towards_a_neutral_goal() -> void:
 	var with_goals := _ai_approach_m()
 	assert_true(with_goals > TacticalSpace.TILE_PITCH_M, "came nearer by %.0f m" % with_goals)
