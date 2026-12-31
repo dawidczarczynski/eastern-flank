@@ -47,6 +47,7 @@ New chapter: building and saving a brigade.
 
 - 2026-12-28 (human): drag and drop with slots; units on the left by category, slots in the middle; technical drawings instead of 3D renders; small controls; the game logo beside Back.
 - 2026-12-28 **[ASSUMPTION]**: until 345d the screen is reachable from the main menu, without "Fight".
+- 2026-12-31 (needed by 345d): the screen takes a point limit (250 or 350, default 350) and a faction from its caller, and goes back to that caller with the chosen brigade.
 - Open for the implementer: the mock-up has no list of the player's own saved brigades; it needs a small addition to the design (`/design-ui`), next to "Start from".
 
 ## Implementation notes

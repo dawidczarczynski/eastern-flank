@@ -684,8 +684,8 @@ Decided by the human 2026-11-01: **both sides are playable** and they are **bloc
 
 - **One counter = one brigade.** The player builds it, names it and saves it as a template; the whole brigade fights in one battle; the same template serves **Skirmish** (single battle) and **Campaign** (the operation). Factions with brigades: Poland and Russia.
 - **Slots**: a brigade has a row of slots per category: **front line 12**, **artillery 6**, later **support 6** (air defence, helicopters, electronic warfare; TASK-347a to 347c). One slot holds one **detachment**, a platoon of one unit type. A detachment fits only its own row; the place inside the row has no effect; slots may stay empty.
-- **Limits**: the slots, the point budget (**350** by default **[ASSUMPTION]**) and **60 units** (vehicles + squads). No limit per type and no compulsory type; simulation checks that one-sided brigades do not dominate (TASK-345b). A brigade is never scaled down: what is bought is what fights.
-- **Detachments and starting prices** (hand-set data, tuned by simulation in TASK-345b) **[ASSUMPTION]**; no command vehicle is added:
+- **Limits**: the slots, the point budget (**350** by default **[ASSUMPTION]**) and **60 units** (vehicles + squads). No limit per type and no compulsory type; simulation checks that one-sided brigades do not dominate (TASK-345g). A brigade is never scaled down: what is bought is what fights.
+- **Detachments and starting prices** (hand-set data, tuned by simulation in TASK-345g) **[ASSUMPTION]**; no command vehicle is added:
 
   | Detachment | Faction | Row | Units | Points | Max strength |
   |---|---|---|---|---|---|
@@ -713,6 +713,28 @@ Decided by the human 2026-11-01: **both sides are playable** and they are **bloc
   | `ru_wave` | 5 BTR-82A, 5 T-72B3, 2 Msta-S, 2 Uragan | 333 | 57 |
   | `ru_fire_storm` | 5 BTR-82A, 3 T-72B3, 3 Msta-S, 3 Uragan | 330 | 57 |
   | `ru_balanced` | 5 BTR-82A, 4 T-72B3, 3 Msta-S, 2 Uragan | 333 | 57 |
+
+#### Skirmish (planned – TASK-345d; decided 2026-12-31)
+
+- One battle from the main menu; it replaces "Start scenario" (the old scenario stays for tests, simulation and tools).
+- **Choices**: side (Poland or Russia, the enemy is the other one **[ASSUMPTION]**), place (Szurpiły Lakes, Augustów Forest, Kuźnica crossing), mission, **250 or 350 points** (both sides), enemy brigade ("Any" = drawn from the game seed, or a chosen ready-made one), own brigade (ready-made or saved).
+- A brigade over the limit or with problems cannot fight; one below the limit may **[ASSUMPTION]**.
+- **Missions**, all 12 turns, two goals; destroying the enemy always wins:
+  - **Attack / Defend**: the defender starts holding both goals. The attacker wins at once by holding both at the end of its turn; the defender wins by owning both after turn 12; otherwise a draw **[ASSUMPTION]**.
+  - **Meet**: the goals are in the middle and nobody's. After turn 12 the side owning more goals wins; equal = draw.
+- No limit of orders (every unit can act every turn) and no off-map fire support; artillery is bought in the brigade. Units are placed by hand.
+- **Ready-made brigades for 250 points** (4 per faction, not balance-tuned; the AI draws and the Enemy list only brigades costing limit − 30 … limit, so the 350 ones above never serve 250 or the other way round):
+
+  | Id | Detachments | Points | Units |
+  |---|---|---|---|
+  | `pl_steel_wall_250` | 1 Rosomak, 4 Abrams, 2 K9 | 232 | 28 |
+  | `pl_town_fighters_250` | 4 Rosomak, 2 Abrams, 1 K9, 1 Homar-K | 239 | 38 |
+  | `pl_long_reach_250` | 2 Rosomak, 2 Abrams, 3 K9, 2 Homar-K | 239 | 35 |
+  | `pl_balanced_250` | 3 Rosomak, 3 Abrams, 1 K9, 1 Homar-K | 249 | 36 |
+  | `ru_tank_fist_250` | 2 BTR-82A, 5 T-72B3, 2 Msta-S, 2 Uragan | 243 | 39 |
+  | `ru_wave_250` | 4 BTR-82A, 4 T-72B3, 1 Msta-S, 1 Uragan | 243 | 42 |
+  | `ru_fire_storm_250` | 3 BTR-82A, 2 T-72B3, 3 Msta-S, 3 Uragan | 249 | 42 |
+  | `ru_balanced_250` | 4 BTR-82A, 3 T-72B3, 2 Msta-S, 1 Uragan | 243 | 42 |
 
 - **Later** (TASK-345e): battalion → brigade on the staff map (echelon, X symbol), the player's brigades in the operation, auto-resolve recalibrated for detachments.
 

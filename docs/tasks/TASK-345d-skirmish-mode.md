@@ -1,61 +1,104 @@
 # TASK-345d: Brigade builder (4/6): Skirmish mode – one own brigade in a single battle
 
-- **Status**: idea
-- **Layers**: core (setup), ai, presentation
+- **Status**: blocked
+- **Layers**: core (setup, victory rule), presentation
 - **Depends on**: TASK-345b, TASK-345c, TASK-346c, TASK-346f (soft: TASK-159, TASK-290, TASK-292, TASK-295, TASK-296)
-- **Sections**: GDD "Vision decisions (2026-10-30)", GDD "Placement and deployment (TASK-254, built in TASK-291)", GDD "Balance of the default battle", ARCHITECTURE "Two layers"
+- **Sections**: GDD "Brigades (brigade builder, planned – TASK-345a to 345f)", ARCHITECTURE "Two layers", `docs/design/hud_v4/screens.html` (page Skirmish)
 - **Model**: sonnet
 - **Topic**: Two-layer game
 
 ## Goal
 
-The player starts a single battle with their own brigade against an AI brigade of the same value.
+The player fights a single battle with their own brigade against an AI brigade of about the same value, choosing side, place, mission and point limit.
 
 ## Context
 
-Part of the brigade builder: TASK-345a (rules) → 345b (templates, balance) → 345c (builder screen) → 345d (Skirmish) and 345e (Campaign) → 345f (new brigades during the campaign).
+- Two parts, one agent each: **A. Logic** (`src/core/`, data, tests) first, then **B. View**.
+- Reuse `ContactMap` (cut, deployment), `Brigade.battle_companies`, the ready-made brigades and AI draw (345b), the builder screen (345c), hand deployment and the result screen (346f).
+- No balance work: no simulations, bands or price tuning (TASK-345g does that).
 
-- Single battles start today from "Start scenario" (scenario list + map preview, TASK-124) with fixed forces built in `Scenario`.
-- `BattleObjectives` already supports different missions per battle; TASK-159 (way out after a single battle) belongs to the same flow.
+## Decisions
 
-## Decisions so far
+Human, 2026-12-28: one brigade per player; setup page as in the mock-up; own brigade and "Edit brigade" in the ribbon; deployment by hand with "Place for me".
 
-From the human, 2026-12-28:
+Human, 2026-12-31:
 
-- One counter = one brigade: the brigade replaces today's battalion-sized formation. The player fills slots with detachments, and the whole brigade fights in one battle. The same template works in both modes.
-- The human's idea: "the player builds the brigade from the available unit types and points" and "can save their own templates".
-- Mode names: **Campaign** (the operation) and **Skirmish** (single battle).
-- Exactly one brigade per player in Skirmish – the one that fights.
-- The player also sets: side / faction, map, point limit (the same for both sides) and mission type.
-- AI opponent: ready-made templates of its faction worth the same points, one drawn from the game seed.
-- Setup page accepted 2026-12-28 (`docs/design/hud_v4/screens.html`, Skirmish): side; one of three places; mission attack, defend or meet; 250, 350 or 500 points; enemy brigade "Any" or a chosen ready-made one; own brigade and "Edit brigade" in the ribbon. This answers questions 4 (which missions) and 5 below.
-- Deployment by hand with "Place for me" (accepted 2026-12-28), which answers question 8.
+- Point limits 250 and 350 (no 500: Russia can spend at most 396 points). 8 more ready-made brigades for 250, without balance tuning.
+- Skirmish replaces "Start scenario" in the menu; `suwalki_battle` stays for tests, simulation and tools.
+- Missions: attack, defend, meet. The defender starts holding the goals; 12 turns. Meet: goals in the middle, nobody's; more goals at the end wins, equal = draw.
+- No limit of orders, no off-map fire support; artillery is bought in the brigade.
 
-## Open questions (for /refine-task)
+**[ASSUMPTION]**:
 
-1. Does Skirmish replace the "Start scenario" list, or do the authored scenarios stay next to it (and as fixed setups for tests and simulation)?
-2. Which maps are offered: the committed battle maps only, or any place cut from the theatre map? What about the random generator maps?
-3. Which point limits (for example three sizes)? The ready-made brigades of TASK-345b exist only for 350 points, so other limits need more of them. A brigade is at most 60 units (decided 2026-12-28).
-4. Which missions in the first version (attack, defence, meeting engagement), with what objectives, turn limits and points for the defender?
-5. Does the player see the opponent's brigade before the battle or choose its style?
-6. Can both sides be the same faction (mirror)?
-7. Command points and fire support in Skirmish: today's scenario values or derived from the brigade?
-8. Deployment: automatic as today, or placed by the player?
-9. Are the last settings remembered, and does the end screen offer a rematch?
+- The two sides are always different factions.
+- Attack / defend use the contact-battle rules: the attacker wins at once by holding both goals at the end of its turn; the defender wins by owning both after turn 12; one goal each at the end = draw.
+- The attacker moves first; in a meeting engagement the player moves first. No posture or defence bonus for either side.
+- Two goals per map.
+- The last settings are remembered on this computer.
+- A brigade over the limit or with problems cannot fight and says why; a brigade below the limit may fight.
+- "Fight again" keeps the setup and the drawn enemy brigade, with a new seed.
+- No F5 record in a skirmish, Save button hidden: `MatchRecord` / `Replay` hold only a scenario name, not a `BattleSetup`.
 
 ## Acceptance criteria (testable)
 
-To be written in /refine-task.
+### A. Logic
+
+- [ ] A pure `Skirmish` builder turns {side, place, mission, limit, own brigade, enemy brigade, seed} into a `BattleSetup`; places and goal offset are data (`data/battle/skirmish.tres`).
+- [ ] The setup has `vehicle_level` = true, `unit_cap` = 60, companies from `Brigade.battle_companies`, turn limit 12 (`data/operational/contact.tres`), and for both sides `command_points` = 0, `fire_support` = 0, `position_bonus` = 0.
+- [ ] Places (west / east operational hex, approximate, verify on the map): Szurpiły Lakes (17,31) / (18,31); Augustów Forest (19,39) / (20,39); Kuźnica crossing (19,49) / (20,49). Poland starts west, Russia east.
+- [ ] For each place the cut contains the named ground, each side's third is at least 50 % passable, and the hexes are adjusted if not.
+- [ ] Two goals (radius 125 m) 1500 m north and south of the cut centre, each on the nearest passable tile, at least 2000 m apart.
+- [ ] Attack / defend: the attacker starts in its third of the cut, the defender around the goals (alternating between them, from 760 m outwards); the defender owns both.
+- [ ] Attack = the player attacks (player 0), defend = the enemy attacks (player 0) and the player is player 1; missions `attack` / `defend` are set for both.
+- [ ] Meet: each side starts in its own third, both goals have owner -1, `attacker` = -1, missions `meet`, the player is player 0.
+- [ ] New `VictoryCondition` kind `hold_most` (player -1, both goals): after the last player ends turn 12, the side owning strictly more goals wins; JSON round-trips.
+- [ ] `hold_most` cases: owners 2–0 and 1–0 win; 1–1 and 0–0 draw; no win before turn 12 even with 2–0; eliminating the enemy wins at once; a goal stays owned after the unit leaves.
+- [ ] `uses_points()` is true for `hold_most`, so the AI goes for the goals: on a small test map an AI unit moves towards a neutral goal.
+- [ ] Attack / defend cases: both goals held by the attacker at its turn end = immediate win; 1 each after turn 12 = draw; both still the defender's = defender wins.
+- [ ] `Scenario.from_setup` succeeds for all 3 places × 3 missions × 2 sides with the largest ready-made brigades (57 units v 51), every unit placed (slow test is fine).
+- [ ] Same choices and seed give equal `BattleSetup.to_dict()` and `GameState.snapshot()`; "Any" with the same seed draws the same brigade.
+- [ ] `data/brigades/` gets the 8 ready-made brigades of 250 points from the GDD table: each valid at 250, 220–250 points, at most 60 units.
+- [ ] The AI draw and the Enemy list take only ready-made brigades costing `limit - 30` … `limit`: at 350 never a 250 one (extends the 345b rule "valid at budget").
+- [ ] Contact battles are unchanged: the existing `ContactMap` tests pass as they are.
+
+### B. View
+
+- [ ] Menu: the entry "Skirmish" replaces "Start scenario" (Continue, Campaign, Skirmish, Units, Settings, Quit); `MenuScenarioPage` is gone.
+- [ ] The page follows the mock-up: Side (Poland, Russia), Place (3), Mission (Attack, Defend, Meet), Points (250, 350), Enemy, one sentence about the mission.
+- [ ] The map shows terrain, roads and rivers of the chosen place, both start sides in faction colours and both goals (neutral in Meet); it follows Side, Place and Mission.
+- [ ] Ribbon: own brigade (ready-made and saved ones of the side, with points and units), "Edit brigade" and the start button.
+- [ ] "Edit brigade" opens the 345c builder on that brigade with the chosen limit as its budget; Back returns here with the saved brigade chosen, or the previous one if nothing was saved.
+- [ ] Enemy: "Any" or a ready-made brigade of the other faction at the chosen limit; changing Side or Points sets it back to "Any" when the choice is no longer listed.
+- [ ] A brigade with problems disables the start button and shows the reason: "%d points over the limit", "More than 60 units", "The brigade is empty", or "This brigade has units that no longer exist or do not fit" (all other codes).
+- [ ] Side, place, mission, points, enemy and own brigade are stored in `user://settings.cfg`; a missing or unknown value falls back to Poland, Szurpiły Lakes, Defend, 350, Any, the side's `balanced` brigade.
+- [ ] Start opens the battle with deployment by hand ("Place for me"), the player as player 0 or 1 as set, and the AI playing the other side.
+- [ ] The battle shows the mission line and the "Goals" button (O) with briefing as in campaign battles; texts name both goals, and Meet reads "Hold more goals than the enemy when turn 12 ends."
+- [ ] Neutral goals are drawn neutral on the ground, minimap and time line until taken.
+- [ ] Result screen: Fight again (same choices and enemy brigade, new seed), Change setup (back to this page), Main menu; no "Report to staff".
+- [ ] No Save button in a skirmish; F5 does nothing.
+- [ ] All new texts go through `tr()` with English and Polish rows in `assets/i18n/strings.csv`.
+- [ ] Screenshots of the page at 1280x720, 1440x900, 1920x1080 and HUD size 150 % at 1920x1080, read next to the mock-up: no overlap or cut text, deviations stated.
+- [ ] Measured and written in the notes: loading time and one enemy turn with about 57 units per side; if the turn keeps the player waiting over 10 s, say so and point to TASK-292 (no AI performance work here).
+- [ ] No new 3D drawing, so no frame suite gate.
+
+## Playtest (for the human)
+
+1. Main menu → Skirmish: change side, place and mission; the map follows.
+2. Defend with 350 points: place your units, check you hold both goals and the enemy comes to you.
+3. Meet with 250 points: goals are nobody's; take one and end 12 turns (or destroy the enemy).
+4. Choose a 350 brigade with the limit at 250: the reason is clear.
+5. Edit brigade, save, come back; fight; use Fight again and Change setup; restart the game and check the settings stayed.
 
 ## Player manual
 
-New chapter: Skirmish (settings, start, end); "Start scenario" renamed.
+New chapter "Skirmish": settings, the two limits, the three missions and their win conditions, goals, turn limit, no order limit or fire support, deployment, result buttons, no match record. Remove "Start scenario" and the Szurpiły Lakes scenario text (start, goals, turn limit, result screen, menu).
 
 ## Out of scope
 
-- Multiplayer.
-- Campaign (TASK-345e).
+- Balance of prices and brigades (TASK-345g), AI changes beyond the new condition.
+- Multiplayer, mirror matches, random maps, other places, 500 points.
+- Saving a skirmish in progress or replaying it; Campaign (TASK-345e).
 
 ## Implementation notes
 
-_Idea only._
+_Not started._
