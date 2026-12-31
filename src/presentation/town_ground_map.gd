@@ -151,9 +151,9 @@ func clear_parcels(parcels: ParcelMap) -> void:
 			parcels.image.fill_rect(pixels, Color.BLACK)
 
 
-## Erases the fields that fill the open land (RealParcels.is_open_land) from the parks, lawns and rough
-## grass of the towns: no wheat between the blocks. One look per land-cover cell a field may show on;
-## at the edge of a village the noisy outline of the cover ends the field.
+## Erases the fields that fill the open land (RealParcels.is_open_land) from the parks, lawns and
+## rough grass of the towns: no wheat between the blocks. One look per land-cover cell a field may
+## show on; at the edge of a village the noisy outline of the cover ends the field.
 func clear_open_fields(parcels: ParcelMap) -> void:
 	if parcels == null or parcels.look == null or not RealParcels.is_open_land(parcels):
 		return

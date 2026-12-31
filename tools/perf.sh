@@ -65,11 +65,13 @@ if [[ -n "$suite" ]]; then
 	# One process per group (the map is fixed when the battle is built).
 	mapfile -t groups < <(python3 tools/perf_history.py groups)
 	for line in "${groups[@]}"; do
-		IFS="|" read -r group scenario <<<"$line"
+		IFS="|" read -r group scenario terrain <<<"$line"
+		# A group with a `terrain` hex is the terrain viewer's map of it (TASK-350), not a scenario.
 		group_log="$(mktemp)"
 		logs+=("$group_log")
 		echo "Suite group $group ..." >&2
 		SCREENSHOT_SUITE="$group" SCREENSHOT_SCENARIO="$scenario" \
+			SCREENSHOT_SCENE="${terrain:+terrain_view}" SCREENSHOT_TERRAIN="$terrain" \
 			SCREENSHOT_COLD="$([[ "$mode" == cold ]] && echo 1)" \
 			SCREENSHOT_RESOLUTION="$resolution" SCREENSHOT_MEASURE_FRAMES="" SCREENSHOT_PROFILE="" \
 			SCREENSHOT_TIME_LIMIT="${SCREENSHOT_TIME_LIMIT:-900}" \

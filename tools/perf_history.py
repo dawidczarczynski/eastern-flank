@@ -175,14 +175,14 @@ def view_hashes(views_text):
 			# The map and the view itself; the group's other views do not belong to it, nor does the
 			# view's budget (it judges the numbers, it does not change them). "scale_preset" stays
 			# "true" (the only scale since TASK-268), so the hashes of the recorded rows still match.
-			definition = json.dumps(
-				{
-					"scenario": group.get("scenario", ""),
-					"scale_preset": "true",
-					"view": {key: value for key, value in view.items() if key != "budget_ms"},
-				},
-				sort_keys=True,
-			)
+			parts = {
+				"scenario": group.get("scenario", ""),
+				"scale_preset": "true",
+				"view": {key: value for key, value in view.items() if key != "budget_ms"},
+			}
+			if group.get("terrain"):  # only then, so the hashes of the scenario groups stay
+				parts["terrain"] = group["terrain"]
+			definition = json.dumps(parts, sort_keys=True)
 			hashes[(group["name"], view["name"])] = hashlib.sha1(definition.encode()).hexdigest()[:8]
 	return hashes
 
@@ -435,7 +435,10 @@ def git_commit():
 def groups_text():
 	data = json.loads(VIEWS_PATH.read_text())
 	return "\n".join(
-		"%s|%s" % (group["name"], group.get("scenario", ""))
+		"|".join(
+			[group["name"], group.get("scenario", "")]
+			+ ([group["terrain"]] if group.get("terrain") else [])
+		)
 		for group in data["groups"]
 	)
 

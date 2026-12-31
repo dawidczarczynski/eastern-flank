@@ -22,6 +22,9 @@
 #include "res://assets/shaders/scene_ground.gdshaderinc"
 #endif
 #include "res://assets/shaders/parcel_variation.gdshaderinc"
+#ifdef SCENE_LOOK
+#include "res://assets/shaders/field_structure.gdshaderinc"
+#endif
 #include "res://assets/shaders/satellite_colour.gdshaderinc"
 
 uniform sampler2D card : filter_linear_mipmap, repeat_disable;
@@ -66,11 +69,21 @@ varying float height_k;
 // The terrain colour under the plant (rgb) and how far the plant has blended into it (a).
 varying vec4 ground_blend;
 
+// The terrain's patches in the field at `p_m` (metres), on ULTRA its structure (TASK-350).
+vec3 crop_field_factor(int kind, int parcel_id, vec2 p_m, vec2 dir) {
+#ifdef SCENE_LOOK
+	return fs_factor(p_m, dir, kind, parcel_id, 0.0);
+#else
+	return vec3(pv_patch_factor(p_m, parcel_id, 0.0));
+#endif
+}
+
 // CropPlantRules.ground_colour: the terrain's mean colour of a crop parcel of `kind` (parcel id
 // `pid`, 0..1) at `p_m` (metres) as the terrain shader reads it far from its rows: the plant and
 // furrow colours mixed by the row's plant share, the harvest tone, the parcel's shift with the crop
 // saturation, the satellite layer's hue, the soil patches and the canopy tone.
-vec3 crop_ground_colour(int kind, float pid, vec2 p_m) {
+// `patch_k`: the patches or the structure of the field at the plant (crop_field_factor).
+vec3 crop_ground_colour(int kind, float pid, vec2 p_m, vec3 patch_k) {
 	vec3 plant = ground_plant[kind];
 	vec3 furrow = ground_furrow[kind];
 	if (fract(pid * 13.7 + 0.31) < harvest_share) {
@@ -92,7 +105,7 @@ vec3 crop_ground_colour(int kind, float pid, vec2 p_m) {
 			c = mix(c, satellite_hue(c, own), ground_parcel_hue * coverage);
 		}
 	}
-	c *= pv_patch_factor(p_m, parcel_id, 0.0);
+	c *= patch_k;
 	return c * ground_canopy[kind];
 }
 
@@ -155,10 +168,11 @@ bool crop_card(
 	}
 	int parcel_id = int(pid * 127.0 + 0.5);
 	vec2 shift = pv_parcel_shift(parcel_id);
-	float vary = pv_patch_factor(position, parcel_id, 0.0) * mix(0.9, 1.1, tint);
+	vec3 patch_k = crop_field_factor(kind, parcel_id, position, dir);
+	vec3 vary = patch_k * mix(0.9, 1.1, tint);
 	c.head = pv_apply_shift(head, shift, crop_saturation) * vary;
 	c.stem = pv_apply_shift(stem, shift, crop_saturation) * vary;
-	c.ground_blend = vec4(blend > 0.0 ? crop_ground_colour(kind, pid, position) : vec3(0.0), blend);
+	c.ground_blend = vec4(blend > 0.0 ? crop_ground_colour(kind, pid, position, patch_k) : vec3(0.0), blend);
 #ifdef SCENE_LOOK
 	// ULTRA's ground colours (TASK-317c), compiled in only there (SceneGround.shader_of): behind a
 	// uniform branch this code cost HIGH 0.3 ms in a crop field.

@@ -631,6 +631,15 @@ class ViewsFileTest(unittest.TestCase):
 		lines = perf_history.groups_text().splitlines()
 		self.assertEqual(lines[0], "suwalki|suwalki_battle")
 		self.assertIn("suwalki_town|contact_battle", lines)
+		self.assertIn("rural_hex||38:34", lines)
+
+	def test_the_terrain_hex_belongs_to_the_view_hash(self):
+		text = '{"groups": [{"name": "g", %s "views": [{"name": "v"}]}]}'
+		hashes = [
+			perf_history.view_hashes(text % part)[("g", "v")]
+			for part in ("", '"terrain": "38:34",', '"terrain": "1:2",')
+		]
+		self.assertEqual(len(set(hashes)), 3)
 
 	def test_the_views_file_has_a_budget_of_16_6_ms(self):
 		budgets = perf_history.view_budgets(perf_history.VIEWS_PATH.read_text())

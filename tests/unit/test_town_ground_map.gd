@@ -233,9 +233,7 @@ func test_the_fill_fields_leave_the_lawns() -> void:
 	var cell := 16.0 / UNITS_M
 	var parcels := ParcelMap.new()
 	parcels.metres_per_pixel = 4.0
-	parcels.look = CoverLook.make(
-		LandCover.from_cells(kinds, 8, 8, Vector2.ONE * cell * 0.5, cell)
-	)
+	parcels.look = CoverLook.make(LandCover.from_cells(kinds, 8, 8, Vector2.ONE * cell * 0.5, cell))
 	parcels.image = Image.create(32, 32, false, Image.FORMAT_RGB8)
 	parcels.image.fill(Color(1.0 / 255.0, 0.5, 0.5))
 	town.clear_open_fields(parcels)

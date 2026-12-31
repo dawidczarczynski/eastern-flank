@@ -82,3 +82,22 @@ enum Surface { NONE, FURROWS, SOIL, DRY_MUD }
 @export_range(0.0, 0.3) var flower_share: float = 0.0
 @export var flower_colour: Color = Color(0.95, 0.94, 0.9)
 @export var flower_colour_2: Color = Color(0.85, 0.55, 0.7)
+
+@export_group("Structure (TASK-350, ULTRA)")
+## What a field shows from 200 m to some kilometres away (FieldStructure). The soil: strength
+## (0-1) and size in metres of its moist hollows and dry knolls, and the colour factors (linear per
+## channel, above 1 = lighter) of both.
+@export_range(0.0, 1.0) var soil_strength: float = 0.0
+@export var soil_m: float = 80.0
+@export var moist_tone: Color = Color.WHITE
+@export var dry_tone: Color = Color.WHITE
+## Uneven passes along the rows: brightness contrast (+-), width of a pass and the length over which
+## its tone changes, in metres.
+@export_range(0.0, 0.6) var pass_contrast: float = 0.0
+@export var pass_m: float = 9.0
+@export var pass_length_m: float = 160.0
+## Spots (lodged grain, gaps, tussocks): the noise value from which they show (1 = none, 0.7 =
+## many), their size in metres and their brightness factor.
+@export_range(0.5, 1.0) var spot_from: float = 1.0
+@export var spot_m: float = 25.0
+@export_range(0.4, 1.6) var spot_tone: float = 1.0

@@ -220,6 +220,7 @@ func _make_material(shrubs: ShrubField, ground: ShaderMaterial) -> ShaderMateria
 	m.set_shader_parameter(&"crop_harvest", harvest)
 	m.set_shader_parameter(&"crop_style", style)
 	CropLook.bind_variation(m, catalog)
+	FieldStructure.bind(m, catalog)
 	m.set_shader_parameter(&"harvest_share", look["harvest_share"])
 	m.set_shader_parameter(&"crop_saturation", look["saturation"])
 	_bind_ground(m, ground, look)

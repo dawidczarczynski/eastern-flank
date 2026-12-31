@@ -201,7 +201,7 @@ GroundSurface macro_surface(vec4 a, vec4 b) {
 	m.n = vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
 	m.rough_ao = b.ba;
 	m.parcel_keep = max(a.a - MACRO_COVER_MID, 0.0) / (1.0 - MACRO_COVER_MID);
-	m.detail = 1.0;
+	m.detail = fs_on ? mix(1.0, fs_ground.y, m.parcel_keep) : 1.0;
 	m.crop_cover = a.a >= MACRO_COVER_MID ? m.parcel_keep : (MACRO_COVER_MID - a.a) / MACRO_COVER_MID;
 	return m;
 }

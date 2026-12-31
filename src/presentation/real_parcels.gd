@@ -322,7 +322,7 @@ func paint(map: ParcelMap, shares: Dictionary, look: CoverLook = null) -> void:
 	map.real_neighbours = neighbours
 
 
-## The pixel rows the neighbours are looked for on: all of them, but only every OPEN_LAND_ROW_STEP-th
+## The pixel rows the neighbours are looked for on: all, but only every OPEN_LAND_ROW_STEP-th
 ## where nothing but fill parcels lies (tens of metres wide): the same neighbours, a third of the
 ## time (TASK-350, load time of the operational map's battles).
 func _rows_to_compare(rows: Array[PackedInt32Array]) -> Array[PackedInt32Array]:

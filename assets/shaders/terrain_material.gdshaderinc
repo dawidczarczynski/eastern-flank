@@ -17,6 +17,7 @@
 // The including shader includes forest_hash.gdshaderinc and satellite_colour.gdshaderinc first.
 
 #include "res://assets/shaders/parcel_variation.gdshaderinc"
+#include "res://assets/shaders/field_structure.gdshaderinc"
 
 const int LAYER_COUNT = 7;
 const int ROCK = 5;
@@ -147,6 +148,11 @@ uniform vec2 parcel_slope = vec2(0.08, 0.14);
 // `true` farmland look (TASK-200, CropLook twins; off for `balanced`: nothing below runs). Per kind
 // the harvest-state colour (linear) and whether the parcel keeps the ground (grass) look.
 uniform bool crop_true = false;
+// ULTRA: the fields' structure (field_structure.gdshaderinc) in place of the patches and stripes.
+uniform bool fs_on = false;
+// x: how much of its own colour a meadow has near and far, y: the share of the ground's tiled detail
+// map (ground_detail) left on a field, whose 9 m repeat showed as a weave.
+uniform vec2 fs_ground = vec2(0.7, 0.25);
 uniform vec3 crop_harvest[10];
 uniform float crop_ground[10];
 // Satellite tint share and the mip level that reads the layer over about one parcel.
@@ -878,7 +884,7 @@ GroundSurface ground_surface(
 				crop = pv_apply_shift(crop, shift, crop_saturation);
 				vec2 stripe = crop_stripe[kind];
 				float stripe_w = across_px / max(stripe.x, 1e-3);
-				if (stripe.x > 0.0 && !is_balk && stripe_w < 0.5 && headland_k < 1.0) {
+				if (!fs_on && stripe.x > 0.0 && !is_balk && stripe_w < 0.5 && headland_k < 1.0) {
 					// Coarse stripes along the rows (tramlines, swaths), faded where under ~2 px.
 					float wave = abs(fract(across / stripe.x) - 0.5) * 2.0;
 					float band = smoothstep(0.55 - stripe_w, 0.55 + stripe_w, wave);
@@ -896,7 +902,9 @@ GroundSurface ground_surface(
 					vec3 layer = textureLod(satellite_map, clamp(suv, vec2(0.0), vec2(1.0)), crop_tint_lod).rgb;
 					crop = mix(crop, satellite_hue(crop, layer), crop_tint * satellite.a);
 				}
-				float patch_k = pv_patch_factor(xz_m, parcel_id, foot_m);
+				vec3 patch_k = fs_on && !is_balk
+						? fs_factor(xz_m, row_dir, kind, parcel_id, foot_m)
+						: vec3(pv_patch_factor(xz_m, parcel_id, foot_m));
 				crop *= patch_k;
 				if (crop_canopy_on && !is_balk) {
 					float canopy_k = 1.0 - smoothstep(crop_canopy_ramp.x, crop_canopy_ramp.y, view_m);
@@ -928,6 +936,7 @@ GroundSurface ground_surface(
 			float cover = 1.0 - smoothstep(parcel_slope.x, parcel_slope.y, 1.0 - wn.y);
 			cover *= 1.0 - smoothstep(0.2, 0.6, w[3]);
 			cover *= 1.0 - smoothstep(0.1, 0.4, w[ROCK]);
+			float meadow_keep = 0.0;
 			// Meadow / fallow keep the grass ground look under the `true` look.
 			if (crop_true && crop_ground[kind] > 0.5) {
 				if (crop_material_on && !is_balk) {
@@ -943,6 +952,18 @@ GroundSurface ground_surface(
 					vec3 flower_colour = mix(crop_flower[kind], crop_flower_2[kind], flower.y);
 					albedo = mix(albedo, mix(albedo * tuft, flower_colour, flower.x), cover);
 					rough_ao.x = mix(rough_ao.x, grain.x, cover);
+				}
+				if (fs_on && !is_balk) {
+					// ULTRA: a mown share of the meadows, the parcel's shift and the structure, and
+					// far away its own colour instead of the satellite layer's.
+					vec3 own = mix(albedo, crop_plant[kind], fs_ground.x);
+					if (fract(pid * 13.7 + 0.31) < harvest_share) {
+						own *= crop_harvest[kind] / max(crop_plant[kind], vec3(1e-3));
+					}
+					own = pv_apply_shift(own, pv_parcel_shift(parcel_id), 1.0);
+					own *= fs_factor(xz_m, row_dir, kind, parcel_id, foot_m);
+					albedo = mix(albedo, own, cover);
+					meadow_keep = cover * fs_ground.x;
 				}
 				cover = 0.0;
 			}
@@ -965,9 +986,9 @@ GroundSurface ground_surface(
 				vec2 crop_ra = mix(vec2(grain.x, 1.0), scan.rough_ao, near_k);
 				rough_ao = mix(rough_ao, crop_ra, cover);
 			}
-			crop_cover = cover;
+			crop_cover = max(cover, meadow_keep);
 			if (real_parcel && parcel_real) {
-				parcel_keep = cover;
+				parcel_keep = crop_cover;
 			}
 		}
 	}
@@ -982,7 +1003,7 @@ GroundSurface ground_surface(
 	ground.rough_ao = rough_ao;
 	ground.crop_cover = max(crop_cover, paved);
 	ground.parcel_keep = parcel_keep;
-	ground.detail = mix(detail_share, 1.0, crop_cover);
+	ground.detail = mix(detail_share, fs_on ? fs_ground.y : 1.0, crop_cover);
 	return ground;
 }
 

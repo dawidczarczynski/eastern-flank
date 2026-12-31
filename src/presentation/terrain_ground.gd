@@ -364,6 +364,15 @@ static func set_parcels(
 	# Same limit as the grass: ground steeper than GrassPlanner.MAX_SLOPE stays bare.
 	var steep := 1.0 - 1.0 / sqrt(1.0 + GrassPlanner.MAX_SLOPE * GrassPlanner.MAX_SLOPE)
 	material.set_shader_parameter(&"parcel_slope", Vector2(steep * 0.75, steep * 1.3))
+	# ULTRA: the fields' structure, readable from afar (TASK-350).
+	var structure: bool = quality.get("scene_look", false)
+	material.set_shader_parameter(&"fs_on", structure)
+	if structure:
+		var catalog := CropCatalog.load_default()
+		FieldStructure.bind(material, catalog)
+		material.set_shader_parameter(
+			&"fs_ground", Vector2(catalog.meadow_own_colour, catalog.field_detail_share)
+		)
 	if edges != null:
 		# Real parcels (TASK-215b): strong own colours, only a little of the satellite's hue.
 		var real_look := RealParcelLook.load_default()

@@ -40,6 +40,14 @@ const DEFAULT_PATH := "res://data/fields/crops.tres"
 @export_range(0.0, 1.0) var entrance_chance: float = 0.7
 @export var entrance_colour: Color = Color(0.55, 0.47, 0.37)
 
+@export_group("Structure (TASK-350, ULTRA)")
+## How much a meadow parcel keeps its own colour far away, where other grass takes the satellite
+## layer's (0-1); the rest of the structure is per kind (CropKind).
+@export_range(0.0, 1.0) var meadow_own_colour: float = 0.7
+## The share of the ground's tiled detail map that stays on a field (0-1): its 9 m repeat shows as
+## a weave on a field seen from 200 to 600 m.
+@export_range(0.0, 1.0) var field_detail_share: float = 0.25
+
 @export_group("Materials (TASK-250c)")
 ## The crop surface scans (CropKind.surface) show fully below x and are gone from y (camera
 ## distance in metres): beyond, the palette colour with its patches carries the parcel (a 2-3 m

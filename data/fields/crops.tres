@@ -36,6 +36,16 @@ roughness = 0.75
 irregularity = 0.08
 irregularity_m = 0.6
 flower_share = 0.0
+soil_strength = 0.90
+soil_m = 85.0
+moist_tone = Color(0.58, 0.76, 0.56, 1)
+dry_tone = Color(1.24, 1.16, 1.02, 1)
+pass_contrast = 0.44
+pass_m = 9.0
+pass_length_m = 95.0
+spot_from = 0.68
+spot_m = 26.0
+spot_tone = 1.20
 
 [sub_resource type="Resource" id="Resource_green"]
 script = ExtResource("2_kind")
@@ -70,6 +80,16 @@ roughness = 0.7
 irregularity = 0.07
 irregularity_m = 0.5
 flower_share = 0.0
+soil_strength = 1.00
+soil_m = 85.0
+moist_tone = Color(0.52, 0.7, 0.5, 1)
+dry_tone = Color(1.42, 1.24, 1.0, 1)
+pass_contrast = 0.44
+pass_m = 9.0
+pass_length_m = 95.0
+spot_from = 0.70
+spot_m = 22.0
+spot_tone = 0.82
 
 [sub_resource type="Resource" id="Resource_rape"]
 script = ExtResource("2_kind")
@@ -104,6 +124,16 @@ roughness = 0.8
 irregularity = 0.1
 irregularity_m = 0.8
 flower_share = 0.0
+soil_strength = 0.90
+soil_m = 80.0
+moist_tone = Color(0.6, 0.82, 0.9, 1)
+dry_tone = Color(1.16, 1.1, 1.0, 1)
+pass_contrast = 0.34
+pass_m = 9.0
+pass_length_m = 95.0
+spot_from = 0.70
+spot_m = 30.0
+spot_tone = 0.78
 
 [sub_resource type="Resource" id="Resource_maize"]
 script = ExtResource("2_kind")
@@ -138,6 +168,16 @@ roughness = 0.85
 irregularity = 0.1
 irregularity_m = 1.0
 flower_share = 0.0
+soil_strength = 1.00
+soil_m = 80.0
+moist_tone = Color(0.66, 0.78, 0.64, 1)
+dry_tone = Color(1.45, 1.26, 1.04, 1)
+pass_contrast = 0.40
+pass_m = 9.0
+pass_length_m = 95.0
+spot_from = 0.70
+spot_m = 24.0
+spot_tone = 1.25
 
 [sub_resource type="Resource" id="Resource_stubble"]
 script = ExtResource("2_kind")
@@ -172,6 +212,16 @@ roughness = 0.95
 irregularity = 0.22
 irregularity_m = 0.45
 flower_share = 0.0
+soil_strength = 0.80
+soil_m = 90.0
+moist_tone = Color(0.62, 0.66, 0.62, 1)
+dry_tone = Color(1.17, 1.12, 1.05, 1)
+pass_contrast = 0.42
+pass_m = 8.0
+pass_length_m = 130.0
+spot_from = 0.72
+spot_m = 18.0
+spot_tone = 0.86
 
 [sub_resource type="Resource" id="Resource_ploughed"]
 script = ExtResource("2_kind")
@@ -202,6 +252,16 @@ roughness = 0.95
 irregularity = 0.18
 irregularity_m = 0.35
 flower_share = 0.0
+soil_strength = 1.00
+soil_m = 75.0
+moist_tone = Color(0.52, 0.5, 0.49, 1)
+dry_tone = Color(1.45, 1.4, 1.32, 1)
+pass_contrast = 0.40
+pass_m = 12.0
+pass_length_m = 140.0
+spot_from = 0.70
+spot_m = 30.0
+spot_tone = 1.20
 
 [sub_resource type="Resource" id="Resource_meadow"]
 script = ExtResource("2_kind")
@@ -234,6 +294,16 @@ irregularity_m = 0.7
 flower_share = 0.06
 flower_colour = Color(0.95, 0.94, 0.88, 1)
 flower_colour_2 = Color(0.86, 0.56, 0.72, 1)
+soil_strength = 1.00
+soil_m = 60.0
+moist_tone = Color(0.5, 0.7, 0.5, 1)
+dry_tone = Color(1.36, 1.24, 0.86, 1)
+pass_contrast = 0.40
+pass_m = 10.0
+pass_length_m = 80.0
+spot_from = 0.68
+spot_m = 15.0
+spot_tone = 0.76
 
 [resource]
 script = ExtResource("1_cat")
@@ -255,3 +325,5 @@ surface_fade_m = Vector2(40, 80)
 variant_period_m = 19.0
 variant_band = Vector2(0.45, 0.55)
 detail_fade_m = Vector2(60, 90)
+meadow_own_colour = 0.55
+field_detail_share = 0.35
