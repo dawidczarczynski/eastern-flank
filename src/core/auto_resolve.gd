@@ -294,7 +294,10 @@ static func _definitions(setup: BattleSetup) -> Array[UnitDefinition]:
 				"Scenario: player %d cannot field '%s'" % [company.player, company.unit_type]
 			)
 			return []
-		if company.strength < 1 or company.strength > definition.max_hp:
+		if (
+			company.strength < 1
+			or company.strength > CompanyExpansion.max_strength(company, definition)
+		):
 			push_error(
 				"Scenario: strength %d of '%s' out of range" % [company.strength, company.unit_type]
 			)

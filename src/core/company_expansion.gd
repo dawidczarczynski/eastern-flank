@@ -15,12 +15,18 @@ extends RefCounted
 ##   k = 1 and full strength.
 ## - Platoons: `ceil(slots / platoon_size)` per part, slots spread evenly, earlier platoons one
 ##   larger; ids `<company key>/p<n>`, the command unit alone in the last platoon.
+## - A detachment (`BattleSetup.Company.detachment`, TASK-345a) is one platoon of its unit type:
+##   `platoon_size` slots, no command unit, never scaled by k; below its max strength
+##   (`max_strength`) `max(1, round_half_up(platoon_size × strength / max strength))` slots.
 ## - Losses back (`strength_back`): `max(1, round_half_up(s_in × Σ w·hp/max_hp / Σ w))` over the
 ##   units the company entered with, 0 when none lives.
 
 ## Guards round_half_up against binary fractions just under .5 (e.g. 4.4999999 for 4.5).
 const _EPSILON := 1e-9
 const _K_STEP := 0.01
+## Plan errors of a side of detachments: more units than the cap; detachments and whole companies.
+const TOO_MANY_UNITS := "too_many_units"
+const MIXED_COMPANY_SIZES := "mixed_company_sizes"
 
 
 ## One unit a company expands into, in spawn order.
@@ -58,7 +64,8 @@ class Plan:
 
 
 ## The expansion of every company of `setup` (`rules` = the shipped ExpansionRules when null).
-## Errors: a company of an unknown player, a unit type the player cannot field, or no TO&E.
+## Errors: a company of an unknown player, a unit type the player cannot field, or no TO&E;
+## MIXED_COMPANY_SIZES, then TOO_MANY_UNITS for a side of detachments (its `k` is 1).
 static func plan(setup: BattleSetup, rules: ExpansionRules = null) -> Plan:
 	if rules == null:
 		rules = ExpansionRules.shipped()
@@ -69,6 +76,7 @@ static func plan(setup: BattleSetup, rules: ExpansionRules = null) -> Plan:
 	var totals: Array[int] = []
 	totals.resize(players)
 	totals.fill(0)
+	var detached := {}  # player -> whether the side is made of detachments
 	for company in setup.companies:
 		if company.player < 0 or company.player >= players:
 			result.error = "company of unknown player %d" % company.player
@@ -82,10 +90,20 @@ static func plan(setup: BattleSetup, rules: ExpansionRules = null) -> Plan:
 		if toe == null:
 			result.error = "no valid TO&E '%s' for '%s'" % [company.toe, company.unit_type]
 			return result
+		if detached.get_or_add(company.player, company.detachment) != company.detachment:
+			result.error = MIXED_COMPANY_SIZES
+			return result
 		toes.append(toe)
 		max_hps.append(definition.max_hp)
-		totals[company.player] += toe.real_total()
+		if not company.detachment:
+			totals[company.player] += toe.real_total()
+	if _detachments_over(setup, toes, max_hps, rules):
+		result.error = TOO_MANY_UNITS
+		return result
 	result.k = _factors(setup, toes, totals, rules)
+	for player: int in detached:
+		if detached[player]:
+			result.k[player] = 1.0
 	for i in setup.companies.size():
 		var company := setup.companies[i]
 		_expand(setup, i, toes[i], result.k[company.player], max_hps[i], result.elements)
@@ -176,11 +194,51 @@ static func strength_back(s_in: int, units: Array[Unit], rules: ExpansionRules =
 	return maxi(1, round_half_up(s_in * share / total_weight))
 
 
+## Most strength `company` can have: the unit type's max_hp, for a detachment its platoon's share.
+static func max_strength(company: BattleSetup.Company, definition: UnitDefinition) -> int:
+	var toe := CompanyToe.for_company(company.unit_type, company.toe)
+	if not company.detachment or toe == null:
+		return definition.max_hp
+	return detachment_strength(toe, definition.max_hp)
+
+
+## Max strength of a detachment of `toe`:
+## `max(1, round_half_up(max_hp × platoon slots / company slots))`.
+static func detachment_strength(toe: CompanyToe, max_hp: int) -> int:
+	return _scaled(max_hp, toe.platoon_size, toe.parts[0].count)
+
+
+## Units of `slots` slots of a detachment of `toe` (a squad + carrier pair is one slot).
+static func detachment_units(toe: CompanyToe, slots: int) -> int:
+	return slots * (2 if toe.parts[0].pair_with != &"" else 1)
+
+
 static func round_half_up(x: float) -> int:
 	return floori(x + 0.5 + _EPSILON)
 
 
-## The cap factor of each player.
+## Whether a side of detachments fields more units than the cap.
+static func _detachments_over(
+	setup: BattleSetup, toes: Array[CompanyToe], max_hps: Array[int], rules: ExpansionRules
+) -> bool:
+	var units: Array[int] = []
+	units.resize(setup.factions.size())
+	units.fill(0)
+	for i in setup.companies.size():
+		var company := setup.companies[i]
+		if company.detachment:
+			var slots := _detachment_slots(toes[i], company.strength, max_hps[i])
+			units[company.player] += detachment_units(toes[i], slots)
+	var cap := setup.effective_unit_cap(rules)
+	return units.any(func(n: int) -> bool: return n > cap)
+
+
+## Slots a detachment of `strength` fields.
+static func _detachment_slots(toe: CompanyToe, strength: int, max_hp: int) -> int:
+	return _scaled(toe.platoon_size, strength, detachment_strength(toe, max_hp))
+
+
+## The cap factor of each player, from their whole companies.
 static func _factors(
 	setup: BattleSetup, toes: Array[CompanyToe], totals: Array[int], rules: ExpansionRules
 ) -> Array[float]:
@@ -221,13 +279,13 @@ static func _any_over(setup: BattleSetup, toes: Array[CompanyToe], factor: float
 	return false
 
 
-## Units of `player`'s companies at full strength with cap factor `factor`.
+## Units of `player`'s whole companies at full strength with cap factor `factor`.
 static func _side_units(
 	setup: BattleSetup, toes: Array[CompanyToe], player: int, factor: float
 ) -> int:
 	var units := 0
 	for i in setup.companies.size():
-		if setup.companies[i].player != player:
+		if setup.companies[i].player != player or setup.companies[i].detachment:
 			continue
 		var toe := toes[i]
 		for part in toe.parts:
@@ -255,10 +313,15 @@ static func _expand(
 	var company := setup.companies[index]
 	var key := company_key(setup, index)
 	var faction := FactionRegistry.get_faction(setup.factions[company.player])
-	var full := company.strength >= max_hp
+	var full := company.strength >= max_hp and not company.detachment
+	var parts: Array[ToePart] = toe.parts.slice(0, 1) if company.detachment else toe.parts
 	var platoon_no := 0
-	for part in toe.parts:
-		var slots := _scaled(_part_n(part.count, factor), company.strength, max_hp)
+	for part in parts:
+		var slots := (
+			_detachment_slots(toe, company.strength, max_hp)
+			if company.detachment
+			else _scaled(_part_n(part.count, factor), company.strength, max_hp)
+		)
 		var platoons := (slots + toe.platoon_size - 1) / toe.platoon_size
 		for j in platoons:
 			platoon_no += 1

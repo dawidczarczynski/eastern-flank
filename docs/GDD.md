@@ -680,7 +680,7 @@ Decided by the human 2026-11-01: **both sides are playable** and they are **bloc
 
 ### Brigades (brigade builder, planned – TASK-345a to 345f)
 
-**Planned, not implemented**; decided with the human 2026-12-28 (design: `docs/design/hud_v4/brigade-builder.html`). Until TASK-345e the operation keeps the battalion formations of "Formations" above, with their cap scaling.
+**Rules and expansion implemented (TASK-345a), not reachable by the player yet**; decided with the human 2026-12-28 (design: `docs/design/hud_v4/brigade-builder.html`). Until TASK-345e the operation keeps the battalion formations of "Formations" above, with their cap scaling.
 
 - **One counter = one brigade.** The player builds it, names it and saves it as a template; the whole brigade fights in one battle; the same template serves **Skirmish** (single battle) and **Campaign** (the operation). Factions with brigades: Poland and Russia.
 - **Slots**: a brigade has a row of slots per category: **front line 12**, **artillery 6**, later **support 6** (air defence, helicopters, electronic warfare; TASK-347a to 347c). One slot holds one **detachment**, a platoon of one unit type. A detachment fits only its own row; the place inside the row has no effect; slots may stay empty.

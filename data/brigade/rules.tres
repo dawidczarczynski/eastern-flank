@@ -1,0 +1,94 @@
+[gd_resource type="Resource" script_class="BrigadeRules" load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/brigade_rules.gd" id="1_rules"]
+[ext_resource type="Script" path="res://src/core/data/brigade_row.gd" id="2_row"]
+[ext_resource type="Script" path="res://src/core/data/brigade_detachment.gd" id="3_detachment"]
+
+[sub_resource type="Resource" id="Row_front"]
+script = ExtResource("2_row")
+id = &"front"
+slots = 12
+
+[sub_resource type="Resource" id="Row_artillery"]
+script = ExtResource("2_row")
+id = &"artillery"
+slots = 6
+
+[sub_resource type="Resource" id="Detachment_rosomak"]
+script = ExtResource("3_detachment")
+id = &"rosomak"
+faction = &"poland"
+row = &"front"
+unit_type = &"pl_mech_infantry"
+size = 3
+points = 30
+
+[sub_resource type="Resource" id="Detachment_m1a2_sepv3"]
+script = ExtResource("3_detachment")
+id = &"m1a2_sepv3"
+faction = &"poland"
+row = &"front"
+unit_type = &"m1a2_sepv3"
+size = 4
+points = 40
+
+[sub_resource type="Resource" id="Detachment_k9_thunder"]
+script = ExtResource("3_detachment")
+id = &"k9_thunder"
+faction = &"poland"
+row = &"artillery"
+unit_type = &"k9_thunder"
+size = 3
+points = 21
+
+[sub_resource type="Resource" id="Detachment_homar_k"]
+script = ExtResource("3_detachment")
+id = &"homar_k"
+faction = &"poland"
+row = &"artillery"
+unit_type = &"homar_k"
+size = 3
+points = 18
+
+[sub_resource type="Resource" id="Detachment_btr_82a"]
+script = ExtResource("3_detachment")
+id = &"btr_82a"
+faction = &"russia"
+row = &"front"
+unit_type = &"ru_motor_rifle"
+size = 3
+points = 30
+
+[sub_resource type="Resource" id="Detachment_t72b3"]
+script = ExtResource("3_detachment")
+id = &"t72b3"
+faction = &"russia"
+row = &"front"
+unit_type = &"t72b3"
+size = 3
+points = 21
+
+[sub_resource type="Resource" id="Detachment_2s19_msta_s"]
+script = ExtResource("3_detachment")
+id = &"2s19_msta_s"
+faction = &"russia"
+row = &"artillery"
+unit_type = &"2s19_msta_s"
+size = 3
+points = 21
+
+[sub_resource type="Resource" id="Detachment_bm27_uragan"]
+script = ExtResource("3_detachment")
+id = &"bm27_uragan"
+faction = &"russia"
+row = &"artillery"
+unit_type = &"bm27_uragan"
+size = 3
+points = 18
+
+[resource]
+script = ExtResource("1_rules")
+budget = 350
+unit_limit = 60
+rows = Array[ExtResource("2_row")]([SubResource("Row_front"), SubResource("Row_artillery")])
+detachments = Array[ExtResource("3_detachment")]([SubResource("Detachment_rosomak"), SubResource("Detachment_m1a2_sepv3"), SubResource("Detachment_k9_thunder"), SubResource("Detachment_homar_k"), SubResource("Detachment_btr_82a"), SubResource("Detachment_t72b3"), SubResource("Detachment_2s19_msta_s"), SubResource("Detachment_bm27_uragan")])

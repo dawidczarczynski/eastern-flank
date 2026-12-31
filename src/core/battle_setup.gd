@@ -10,7 +10,7 @@ extends RefCounted
 ## rules' cap; both left out when the flag is off, so setups and
 ## records of company-level battles keep their JSON).
 ## `from_dict` returns null on anything malformed (incl. a negative region size, a company's
-## "toe" that is unknown or made for another unit type,
+## "toe" that is unknown or made for another unit type, a "detachment" without "vehicle_level",
 ## not one `conditions` entry per faction or inconsistent objectives);
 ## "objectives": {} reads as BattleObjectives.default_objectives().
 
@@ -32,6 +32,10 @@ class Company:
 	## TO&E variant the company expands by (CompanyToe id, TASK-285); &"" = the default TO&E of its
 	## unit type. Read only with `vehicle_level`; in the JSON only when set.
 	var toe: StringName = &""
+	## One bought detachment of a brigade (TASK-345a): a single platoon of the unit type instead of a
+	## whole company, never scaled by the unit cap; `strength` is at most
+	## CompanyExpansion.max_strength. Needs `vehicle_level`; in the JSON only when set.
+	var detachment := false
 
 	func to_dict() -> Dictionary:
 		var d := {
@@ -43,6 +47,8 @@ class Company:
 		}
 		if toe != &"":
 			d["toe"] = String(toe)
+		if detachment:
+			d["detachment"] = true
 		return d
 
 	static func from_dict(d: Variant) -> Company:
@@ -70,6 +76,10 @@ class Company:
 			company.toe = StringName(toe_value as String)
 			if CompanyToe.for_company(company.unit_type, company.toe) == null:
 				return null
+		var detachment_value: Variant = d.get("detachment", false)
+		if not detachment_value is bool:
+			return null
+		company.detachment = detachment_value
 		return company
 
 
@@ -301,7 +311,7 @@ static func from_dict(d: Dictionary) -> BattleSetup:
 		setup.factions.append(StringName(entry))
 	for entry: Variant in company_list:
 		var company := Company.from_dict(entry)
-		if company == null:
+		if company == null or (company.detachment and not setup.vehicle_level):
 			return null
 		setup.companies.append(company)
 	for entry: Variant in condition_list:
