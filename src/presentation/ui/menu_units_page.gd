@@ -9,8 +9,6 @@ extends MenuPage
 const WIDTH := 300.0
 const LABEL_WIDTH := 86.0
 const BAR := Vector2(150, 5)
-## The bars are full at this value (attack, armour, speed).
-const FULL_VALUE := 8.0
 const AUTO_ROTATE_SPEED := 0.45  # rad/s
 const FAR := 60.0
 ## The model stands in the middle of the screen right of this (design pixels) ...
@@ -364,7 +362,7 @@ func _add_fact(key: String, value: String, bar_value := -1) -> void:
 	row.add_theme_constant_override(&"separation", 12)
 	row.add_child(HudLabel.new(tr(key), 12, HudColors.SOFT, false, LABEL_WIDTH))
 	if bar_value >= 0:
-		var bar := HudValueBar.new(bar_value / FULL_VALUE, HudColors.BLUE, BAR)
+		var bar := HudValueBar.new(bar_value / HudValueBar.FULL_STAT, HudColors.BLUE, BAR)
 		bar.track = Color(HudColors.SOFT, 0.25)
 		row.add_child(bar)
 		row.add_child(HudLabel.new(value, 12, Color.WHITE, true))

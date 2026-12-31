@@ -17,18 +17,21 @@ var title := HudLabel.new("", MenuPage.TITLE_SIZE, Color.WHITE, true)
 var task := HudLabel.new("", 12, MenuPage.TEXT_INK, false, WIDTH - PAD.x * 2.0)
 var values: Array[HudLabel] = []
 var _names: Array[HudLabel] = []
+var _lines: Array[String]
 var _content := VBoxContainer.new()
 
 
-func _init(is_nato: bool) -> void:
+## `lines` = the keys of the captioned lines under the task.
+func _init(is_nato: bool, lines: Array[String] = LINES) -> void:
 	nato = is_nato
+	_lines = lines
 	toggle_mode = true
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_content)
 	_content.add_child(title)
 	_content.add_child(task)
-	for i in LINES.size():
+	for i in _lines.size():
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override(&"separation", 0)
@@ -45,8 +48,8 @@ func _init(is_nato: bool) -> void:
 
 
 func refresh_texts() -> void:
-	for i in LINES.size():
-		_names[i].text = tr(LINES[i])
+	for i in _lines.size():
+		_names[i].text = tr(_lines[i])
 
 
 func apply_hud_size() -> void:

@@ -10,6 +10,8 @@ const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const STAFF_MAP_SCENE := "res://scenes/operational/staff_map.tscn"
 ## By path: the page names the battle's code, which would load with the menu (seconds).
 const UNITS_PAGE := "res://src/presentation/ui/menu_units_page.gd"
+## By path too: most runs never open it.
+const BRIGADE_BUILDER := "res://src/presentation/brigade_builder/brigade_builder_screen.gd"
 const LOGO := preload("res://assets/branding/logo_hud.png")
 const LEFT := 46.0
 const LOGO_WIDTH := 195.0
@@ -27,6 +29,7 @@ const ENTRIES: Array[Array] = [
 	["continue", "MENU_CONTINUE"],
 	["campaign", "MENU_CAMPAIGN"],
 	["scenario", "Start scenario"],
+	["brigades", "MENU_BRIGADES"],
 	["units", "MENU_UNITS"],
 	["settings", "Settings"],
 	["quit", "MENU_QUIT"],
@@ -38,6 +41,10 @@ const LINE_BEFORE := "units"
 var settings_path := GameSettings.PATH
 ## Where the campaign saves are (a test points it at a temp folder).
 var save_dir := CampaignSaver.DIR
+## Where the saved brigades are (a test points it at a temp folder).
+var brigade_dir := BrigadeStore.DIR
+## The brigade builder while it is open (a BrigadeBuilderScreen).
+var builder: Control
 ## Debug run (`--debug` user argument; a test sets it before _ready): the menu gets the Devtools
 ## page (benches and switches for the developer, not translated).
 var debug := OS.get_cmdline_user_args().has("--debug")
@@ -137,6 +144,32 @@ func show_page(page_name: String) -> void:
 		focus.grab_focus()
 
 
+## Opens the brigade builder of `faction` over the menu. No "Fight": nothing takes the brigade
+## from here (TASK-345d).
+func open_builder(faction: StringName) -> void:
+	if builder != null:
+		return
+	builder = (load(BRIGADE_BUILDER) as GDScript).new(faction, -1, brigade_dir) as Control
+	builder.connect(&"back_requested", close_builder)
+	for part: Control in [_backdrop, _page_layer, _menu]:
+		part.hide()
+	add_child(builder)
+
+
+## Back to the Brigades page.
+func close_builder() -> void:
+	if builder == null:
+		return
+	remove_child(builder)
+	builder.queue_free()
+	builder = null
+	for part: Control in [_backdrop, _page_layer, _menu]:
+		part.show()
+	var focus := page_of(_open).first_focus() if _open != "" else null
+	if is_inside_tree() and focus != null:
+		focus.grab_focus()
+
+
 ## The text that says why Continue is disabled or why the save did not load ("" when neither).
 func continue_note() -> String:
 	return tr(_continue_problem) if _continue_problem != "" else entry("continue").tooltip_text
@@ -183,7 +216,7 @@ func refresh_texts() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel") and _open != "":
+	if builder == null and event.is_action_pressed(&"ui_cancel") and _open != "":
 		show_page("")
 		get_viewport().set_input_as_handled()
 
@@ -299,6 +332,7 @@ func _on_entry_pressed(page_name: String) -> void:
 
 
 func _make_page(page_name: String) -> MenuPage:
+	var page_made: MenuPage
 	match page_name:
 		"continue":
 			var page := MenuContinuePage.new(_backdrop)
@@ -322,7 +356,13 @@ func _make_page(page_name: String) -> MenuPage:
 			page.scene_requested.connect(_change_scene)
 			page.terrain_viewer_requested.connect(_on_terrain_viewer)
 			return page
-	return (load(UNITS_PAGE) as GDScript).new() as MenuPage
+	if page_name == "brigades":
+		var brigades := MenuBrigadesPage.new()
+		brigades.build_requested.connect(open_builder)
+		page_made = brigades
+	else:
+		page_made = (load(UNITS_PAGE) as GDScript).new() as MenuPage
+	return page_made
 
 
 ## Gives a page what it shows.

@@ -11,6 +11,7 @@ const BorderSeam := preload("res://tools/border_seam.gd")
 const PerfProfile := preload("res://tools/perf_profile.gd")
 const TerrainMacroDebug := preload("res://tools/terrain_macro_debug.gd")
 const LookStudy := preload("res://tools/look_study.gd")
+const BrigadeShots := preload("res://tools/screenshot_brigade.gd")
 const SCENE_PATH := "res://scenes/battle/battle.tscn"
 const ARENA_SCENE_PATH := "res://scenes/battle/arena.tscn"
 const TERRAIN_VIEW_SCENE_PATH := "res://scenes/battle/terrain_view.tscn"
@@ -232,6 +233,8 @@ func _process(_delta: float) -> bool:
 		if locale != "" and _battle.has_method("refresh_texts"):
 			TranslationServer.set_locale(locale)  # again: _ready applied the saved language
 			_battle.call("refresh_texts")
+		if OS.get_environment("SCREENSHOT_HUD_SIZE") != "":
+			HudSize.choose(OS.get_environment("SCREENSHOT_HUD_SIZE").to_int())  # as the locale
 		var menu_page := OS.get_environment("SCREENSHOT_MENU_PAGE")
 		if OS.get_environment("SCREENSHOT_SCENE") == "catalog":
 			menu_page = "units"
@@ -456,9 +459,11 @@ func _capture() -> void:
 			if not await _apply_view_shot(state, argument):
 				return
 			suffix = "%s_%s" % [state, argument]
-		elif state == "at" or state == "salvo":
-			var apply := _apply_at_shot if state == "at" else _apply_salvo_shot
-			if not await apply.call(argument):
+		elif state in ["at", "salvo", "brigade"]:
+			var applies := {
+				"at": _apply_at_shot, "salvo": _apply_salvo_shot, "brigade": _show_brigade
+			}
+			if not await (applies[state] as Callable).call(argument):
 				return
 			suffix = "%s_%s" % [state, argument.replace(";", "_")]
 		elif state == "page":  # <menu page>[;<HUD size>], see SCREENSHOT_MENU_PAGE
@@ -521,9 +526,27 @@ func _show_menu_page(argument: String) -> void:
 	_end_menu_start()
 	var parts := argument.split(";")
 	HudSize.choose(parts[1].to_int() if parts.size() > 1 else HudSize.DEFAULT)
+	if _battle.has_method("close_builder"):
+		_battle.call("close_builder")  # a brigade shot before may have left it open
 	_battle.call("show_page", "" if parts[0] == "home" else parts[0])
 	for _i in MENU_SETTLE_FRAMES:
 		await process_frame
+
+
+## SCREENSHOT_SHOTS=brigade:<state>[;<HUD size>],... with SCREENSHOT_SCENE=menu: states of the
+## brigade builder (tools/screenshot_brigade.gd: empty, filled, drag, replace, out, over, russia,
+## open, delete, ask, taken, broken, fight).
+func _show_brigade(argument: String) -> bool:
+	_end_menu_start()
+	var parts := argument.split(";")
+	if parts.size() > 1:
+		HudSize.choose(parts[1].to_int())
+	if _is_battle or not BrigadeShots.apply(_battle, parts[0]):
+		_fail("unknown brigade state '%s' (see tools/screenshot_brigade.gd)" % parts[0], 2)
+		return false
+	for _i in MENU_SETTLE_FRAMES:
+		await process_frame
+	return true
 
 
 func _apply_gallery_state(state: String, argument: String) -> bool:

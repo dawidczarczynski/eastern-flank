@@ -407,6 +407,7 @@ The game opens in the main menu: the logo and the entries on the left, the map o
 - **Continue** shows the saved campaign: its date and turn, your side, whether the road to Kaunas is open, when it was saved, the formations on the map and your units in the ribbon at the bottom. The **Continue** button on the page opens it (see **Saving** in section 12b). The entry is greyed out until you have saved a campaign.
 - **Campaign** asks which side you lead and starts the operational map (section 12b).
 - **Start scenario** shows the available battle (Szurpiły Lakes, on real terrain of the Suwałki region) with a flat map preview (terrain, roads, rivers, and a dot per starting unit). **Start** starts it. To get back to the menu from a battle, leave it from the pause, or use the buttons on the result screen (section 8).
+- **Brigades** opens the brigade builder (section 12d).
 - **Units** shows every unit in the game as a 3D model (below).
 - **Settings**:
   - **Language**: English or Polski, at once. The choice is saved and used the next time you start the game.
@@ -936,6 +937,68 @@ Map data: © OpenStreetMap contributors (ODbL); elevation © DLR e.V. / Airbus D
 
 **The end notice.** When the operation ends a window shows the headline for your side – **Victory**, **Defeat**, **Draw** or, for the opponent's nuclear attack, **Nobody wins** – the reason, the rounds played and a table of points per side (objectives, escalation, total). **Review map** closes the window; the map stays readable but no orders can be given. **Back to menu** leaves the operation. Loading a save of an ended operation shows the same window once.
 
+## 12d. Building and saving a brigade
+
+Choose **Brigades** in the main menu, pick **Poland** or **Russia** and press **Build a brigade**. You can build and save brigades, but **you can not take them into battle yet**: no battle or campaign uses them.
+
+### The screen
+
+The units of your side are on the left, the brigade's slots in the middle, and the unit under the cursor on the right (drawing, attack, armour, speed, range, units and points per slot). The line on top shows the points you have left; the bar at the bottom counts your units.
+
+A brigade has **12 front line slots** and **6 artillery slots**. Each unit fits only its own row, and one slot holds one platoon or battery of it. You may spend up to **350 points** and field up to **60 units**. You need not use all the slots or points.
+
+| Side | Unit | Row | Units per slot | Points per slot | Attack | Armour | Speed | Range |
+|---|---|---|---|---|---|---|---|---|
+| Poland | Rosomak (mechanised infantry) | Front line | 6 | 30 | 5 | 2 | 4 | 3 km |
+| Poland | Abrams | Front line | 4 | 40 | 7 | 4 | 5 | 3.5 km |
+| Poland | K9 Thunder | Artillery | 3 | 21 | 6 | 2 | 3 | 40 km |
+| Poland | Homar-K | Artillery | 3 | 18 | 6 | 1 | 3 | 80 km |
+| Russia | BTR-82A (motor rifle) | Front line | 6 | 30 | 5 | 2 | 4 | 3 km |
+| Russia | T-72B3 | Front line | 3 | 21 | 6 | 4 | 5 | 3 km |
+| Russia | Msta-S | Artillery | 3 | 21 | 6 | 2 | 3 | 24.7 km |
+| Russia | Uragan | Artillery | 3 | 18 | 6 | 1 | 3 | 35 km |
+
+A mechanised platoon's 6 units are its squads and their carriers; the attack, armour, speed and range shown are the carrier's.
+
+### Filling the slots
+
+| Action | What it does |
+|---|---|
+| Click a unit in the list, or **Enter** | Adds it to the first free slot of its row |
+| Drag from the list to a free slot | Adds it there |
+| Drag from the list onto a taken slot | Replaces that unit |
+| Drag from slot to slot | Moves it, or swaps the two |
+| Drag out of the slots, **✕** on a slot, or **Delete** / Backspace | Removes it |
+| **Ctrl+Z** or **Undo** | Takes back a change (up to 50) |
+| **Tab** and the arrow keys | Move between units, slots and buttons |
+| **Esc** | Cancels a drag, then closes a question or the saved list, then goes back |
+
+A unit dropped on the wrong row goes to the first free slot of its own row.
+
+While you drag, the slots that fit light up blue, the other row is dimmed, the slot you are aiming at turns pale and a label says what letting go will do. The points line shows the total after the drop. **Red** means the drop is refused, with the reason:
+
+- **N points too many**: it would pass 350 points.
+- **More than 60 units**: it would pass the unit limit.
+- **All 12 (or 6) slots are full**: shown when you click a unit and its row is full. Drag it onto a unit to replace it instead.
+
+A unit that is dimmed in the list, with a red price, can't be added by a click: its row is full or it would break a limit. Replacing another unit with it may still work.
+
+### Starting points
+
+- **Start from** loads a ready-made brigade of your side. Poland: Steel Wall (323 points, 41 units), Town Fighters (330, 51), Long Reach (327, 48), Balanced (340, 49). Russia: Tank Fist (342, 57), Wave (333, 57), Fire Storm (330, 57), Balanced (333, 57).
+- **Clear** empties all the slots.
+
+Both can be undone.
+
+### Saving and loading
+
+- **Save** asks for a name (1 to 40 characters) the first time. After that it saves over the same brigade, so changing the name and saving renames it.
+- If you already have a brigade with that name, you are asked to **Replace it** or **Cancel**.
+- **Open** lists your saved brigades of this side, with their units and points. Click one to load it (Undo brings back what you had). To delete one, press its **✕**, then **Delete** or **Keep**.
+- A saved brigade that breaks a rule, for example after a game update changes prices, shows the problem in red in the list. You can still load it: the problems are written under the slots until you fix them. Replacing or removing units is allowed even while it is still over a limit. A file the game can't read is listed as **Can not be read**.
+
+**Back** asks first when your brigade is not saved. The screen needs a window of about 1200 x 700 pixels; on a small window, lower the **HUD size**.
+
 ## 13. Not in the game yet
 
-To avoid confusion – these are **not** part of the current game: fog of war (you always see all enemy units), healing or repairing, elevation effects, ammunition, unit experience, vehicles carrying the infantry squads, different maps, choosing your country or army, choosing the battle in the menu (the objective battle is only a start option), victory points, a graphics settings menu, music, and saving/loading a match to continue later. On real-terrain maps: bridges over lakes and wide rivers (a road across water does not make it passable), houses in villages, and field or forest tracks as roads.
+To avoid confusion – these are **not** part of the current game: taking a brigade you built into a battle, fog of war (you always see all enemy units), healing or repairing, elevation effects, ammunition, unit experience, vehicles carrying the infantry squads, different maps, choosing your country or army, choosing the battle in the menu (the objective battle is only a start option), victory points, a graphics settings menu, music, and saving/loading a match to continue later. On real-terrain maps: bridges over lakes and wide rivers (a road across water does not make it passable), houses in villages, and field or forest tracks as roads.
