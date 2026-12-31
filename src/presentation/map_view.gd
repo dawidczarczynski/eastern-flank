@@ -649,7 +649,8 @@ func build(grid: HexGrid) -> void:
 			tree_features,
 			_lattice.mesh_height_at,
 			threads,
-			true
+			true,
+			_buildings.mask().footprints if _buildings != null else null
 		)
 		await _join(_lines_cut.poll)
 		_vegetation.tree_lines = _lines_cut.result()

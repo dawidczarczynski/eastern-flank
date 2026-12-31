@@ -130,6 +130,11 @@ static func stands_at(ctx: RefCounted, p_m: Vector2, clear: bool) -> bool:
 	return not is_nan(_ground_at(ctx as _Context, p_m, clear))
 
 
+## The same with the full clearance for the trees of a farmstead (FarmGreen): also on built-up land.
+static func stands_by_house(ctx: RefCounted, p_m: Vector2) -> bool:
+	return not is_nan(_ground_at(ctx as _Context, p_m, true, true))
+
+
 ## The roadside tree lines of `line` (a road centre line, metres) as polylines (metres): the
 ## ROAD_SEGMENT_M pieces roadside_positions plants (one in ROAD_GROUP, one side, ROAD_OFFSET_M
 ## from the centre line), the piece's centre line moved to its side, a vertex every
@@ -532,14 +537,16 @@ static func _make(
 
 
 ## The ground height under `p_m` (metres) where _make lets a tree stand there, else NAN.
-static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool) -> float:
+static func _ground_at(ctx: _Context, p_m: Vector2, clear: bool, built_up := false) -> float:
 	var x := p_m.x / ctx.metres
 	var z := p_m.y / ctx.metres
 	var c := Hex.from_world(Vector3(x, 0.0, z), Hex.SIZE)
 	if not ctx.grid.has_tile(c):
 		return NAN
 	var terrain := ctx.look.terrain_at(x, z) if ctx.look != null else ctx.grid.get_terrain(c)
-	if terrain in [Terrain.Type.FOREST, Terrain.Type.WATER, Terrain.Type.URBAN]:
+	if terrain in [Terrain.Type.FOREST, Terrain.Type.WATER]:
+		return NAN
+	if terrain == Terrain.Type.URBAN and not built_up:
 		return NAN
 	if clear:
 		if not (

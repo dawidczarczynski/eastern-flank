@@ -215,6 +215,9 @@ class Cut:
 	## The first sources, which stand on a balk, and the look of the open land (null: other maps).
 	var _hedges := 0
 	var _settings: RealParcelLook
+	## The farmsteads (TASK-350; null: none) and the lines of each.
+	var _farms: FarmGreen
+	var _farm_lines: Array = []
 	var _roads: Array[PackedVector2Array] = []
 	var _roadside: Array = []
 	var _near: Array = [null]
@@ -225,7 +228,7 @@ class Cut:
 	var _step := 0
 	var _done := false
 
-	func _init(
+	func _init(  # gdlint: ignore=function-arguments-number
 		grid: HexGrid,
 		surface: TerrainSurface,
 		seed_in: int,
@@ -235,7 +238,8 @@ class Cut:
 		features: TreeFeatureSet,
 		lattice: Callable,
 		threads: bool,
-		cells: bool
+		cells: bool,
+		footprints: BuildingFootprints = null
 	) -> void:
 		lines = TreeLines.new(seed_in, lattice)
 		_threads = threads
@@ -256,6 +260,9 @@ class Cut:
 					_sources.append(line)
 					_kinds.append(Kind.HEDGE)
 			_hedges = _sources.size()
+		if _settings != null and footprints != null and _settings.farm_distance_m > 0.0:
+			_farms = FarmGreen.new(footprints, _settings, seed_in, _area_m)
+			_farm_lines.resize(_farms.count())
 		if features != null:
 			for i in features.rows.size():
 				if features.row_bounds[i].grow(SAMPLE_M).intersects(_area_m):
@@ -312,6 +319,9 @@ class Cut:
 			_done = true
 			for n in _sources.size():
 				lines.add_runs(_cut[n], _kinds[n] as Kind)
+			for made: Array in _farm_lines:
+				for entry: Array in made:
+					lines.add_runs(entry[0], entry[1])
 		return lines
 
 	func _finish_first() -> void:
@@ -341,17 +351,14 @@ class Cut:
 					_sources.append(_roadside[j][i])
 					_kinds.append(kind)
 		_cut.resize(_sources.size())
-		if _threads and _sources.size() > 1:
+		var count := _sources.size() + _farm_lines.size()
+		if _threads and count > 1:
 			_cut_group = WorkerThreadPool.add_group_task(
-				LoadJobs.wrap_group(_cut_one, _sources.size(), "Tree lines"),
-				_sources.size(),
-				-1,
-				true,
-				"Tree lines"
+				LoadJobs.wrap_group(_cut_one, count, "Tree lines"), count, -1, true, "Tree lines"
 			)
 			_step = 2
 		else:
-			for n in _sources.size():
+			for n in count:
 				_cut_one(n)
 
 	## The kind of piece `i` of the roadside lines of road `j` (-1: no trees): on the open land
@@ -365,9 +372,28 @@ class Cut:
 		return -1 if roll >= 1.0 - _settings.road_bare_share else Kind.ROAD
 
 	func _cut_one(n: int) -> void:
+		if n >= _sources.size():
+			_cut_farm(n - _sources.size())
+			return
 		var step := clampf(lines.spacing[_kinds[n]] * _m, SAMPLE_M, STEP_MAX_M)
 		var allowed := _hedge_ok if n < _hedges else _open_ok
 		_cut[n] = TreeLines.runs_of(_sources[n], allowed, step)
+
+	func _cut_farm(n: int) -> void:
+		var made: Array = []
+		for entry: Array in _farms.lines_of(n, _yard_ok):
+			made.append([TreeLines.runs_of(entry[0], _yard_ok), entry[1]])
+		_farm_lines[n] = made
+
+	## Beside a farmhouse: open or built-up ground, no crop.
+	func _yard_ok(p: Vector2) -> bool:
+		if not _area_m.has_point(p):
+			return false
+		var kind := _parcels.kind_at_metres(p.x, p.y)
+		return (
+			(kind == FieldParcels.Kind.NONE or kind == FieldParcels.Kind.MEADOW)
+			and TreeFeatures.stands_by_house(_ctx, p)
+		)
 
 	func _hedge_ok(p: Vector2) -> bool:
 		return (

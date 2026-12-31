@@ -17,8 +17,8 @@ const SALT := 0x215F
 
 
 ## {polygons: [{rings, landuse, id, axis}], hedges, balks (grassy borders), edges
-## (Array[PackedVector2Array]: every parcel edge once – the splits and the field system borders of the systems with a parcel)} over
-## `rect_m`.
+## (Array[PackedVector2Array]: every parcel edge once – the splits and the field system
+## borders of the systems with a parcel)} over `rect_m`.
 ## `axes` = [[centroid (Vector2), axis angle (radians)], ...] of the OSM parcels (direction
 ## hints); `look` (or null) decides where a parcel may show.
 static func make(

@@ -44,6 +44,19 @@ const OPEN_LAND_PATH := "res://data/fields/open_land_parcels.tres"
 ## Share of the roadside tree lines with old wide trees and with none, where hedges have covers.
 @export_range(0.0, 1.0) var road_old_share: float = 0.0
 @export_range(0.0, 1.0) var road_bare_share: float = 0.0
+## The green of the farmsteads (FarmGreen, TASK-350; farm_distance_m 0: none): the ground area of a
+## farmhouse (smallest, largest, m2), the least distance between two farms and the most buildings
+## within it, the yard's width, the size of an orchard (along the rows, across them) and its row
+## distance, and the length of the wind break and the share of the farms with one. Metres.
+@export var farm_distance_m: float = 0.0
+@export var farm_house_m2 := Vector2(60.0, 500.0)
+@export var farm_buildings_max: int = 14
+@export var farm_yard_m: float = 11.0
+@export var farm_orchard_min_m := Vector2(22.0, 14.0)
+@export var farm_orchard_max_m := Vector2(48.0, 30.0)
+@export var farm_row_m: float = 7.0
+@export var farm_break_m: float = 55.0
+@export_range(0.0, 1.0) var farm_break_share: float = 0.6
 ## Width (m) of the pale balk drawn along a track edge.
 @export var track_m: float = 7.0
 ## Tree line along the hedges (ScatterPlanner.plan_hedges): one item every hedge_step_m, a gap

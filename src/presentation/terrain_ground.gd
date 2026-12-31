@@ -367,6 +367,7 @@ static func set_parcels(
 	# ULTRA: the fields' structure, readable from afar (TASK-350).
 	var structure: bool = quality.get("scene_look", false)
 	material.set_shader_parameter(&"fs_on", structure)
+	material.set_shader_parameter(&"fs_grass_balk", structure and RealParcels.is_open_land(parcels))
 	if structure:
 		var catalog := CropCatalog.load_default()
 		FieldStructure.bind(material, catalog)

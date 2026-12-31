@@ -150,6 +150,8 @@ uniform vec2 parcel_slope = vec2(0.08, 0.14);
 uniform bool crop_true = false;
 // ULTRA: the fields' structure (field_structure.gdshaderinc) in place of the patches and stripes.
 uniform bool fs_on = false;
+// The balks of the open land are grass, drawn as the meadow (no tracks run on them).
+uniform bool fs_grass_balk = false;
 // x: how much of its own colour a meadow has near and far, y: the share of the ground's tiled detail
 // map (ground_detail) left on a field, whose 9 m repeat showed as a weave.
 uniform vec2 fs_ground = vec2(0.7, 0.25);
@@ -755,6 +757,9 @@ GroundSurface ground_surface(
 			pm = parcel_label(puv, pm, edge_m, edge_line);
 		}
 		int kind = int(pm.r * 255.0 + 0.5);
+		if (fs_grass_balk && kind == 8) {
+			kind = 7;
+		}
 		if (belt_on && kind > 0) {
 			vec2 belt_uv = (xz - belt_rect.xy) * belt_rect.zw;
 			float margin_m = (textureLod(belt_margin, clamp(belt_uv, vec2(0.0), vec2(1.0)), 0.0).r - 0.5) * 2.0 * belt_range_m;
