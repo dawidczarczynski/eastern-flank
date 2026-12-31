@@ -1,6 +1,6 @@
 # TASK-346f: HUD v4 (6/8): deployment, pause and battle result
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346d (soft: TASK-291)
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/screens.html (Deployment, Pause, Won, Lost, Draw)
@@ -40,6 +40,8 @@ Deployment, pause, battle result.
 - Skirmish setup (TASK-345d).
 
 ## Implementation notes
+
+Playtested by the human 2026-12-31.
 
 **Core** (`src/core/`): placing by hand (`BeginDeploymentCommand(players, true)`, `GameState.is_placed` / `unplaced_units`, `PlaceRemainingCommand`, `units_unplaced`, events `unit_deployed` with `newly_placed`, `unit_unplaced`, `units_not_placed`) and `BattleLosses` (strength lost per turn).
 

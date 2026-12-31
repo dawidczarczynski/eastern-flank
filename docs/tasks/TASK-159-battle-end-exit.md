@@ -1,6 +1,6 @@
 # TASK-159: Single battle (outside an operation): exit option after the battle ends
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: –
 - **Sections**: to be filled when specified
