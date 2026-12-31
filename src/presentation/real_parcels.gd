@@ -20,6 +20,7 @@ const NEIGHBOUR_GAP_PX := 1
 ## EDGE_RANGE_M of a parcel edge stores the edge line (wide enough for a hedge balk's half width
 ## and the headland beyond it, plus half a texel's diagonal).
 const EDGE_TEXEL := 2
+const OPEN_LAND_ROW_STEP := 3
 const EDGE_RANGE_M := 15.0
 ## Row bands the edge image is stamped in on the worker threads.
 const EDGE_BANDS := 8
@@ -301,7 +302,7 @@ func paint(map: ParcelMap, shares: Dictionary, look: CoverLook = null) -> void:
 			row.append(own[s + 2])
 			row.append(i)
 			rows[own[s]] = row
-	var neighbours := neighbours_of(rows, pieces.size())
+	var neighbours := neighbours_of(_rows_to_compare(rows), pieces.size())
 	var crops := assign_crops(neighbours, shares)
 	# The fill first, the OSM parcels over it.
 	var order := range(osm_count, pieces.size()) + range(osm_count)
@@ -319,6 +320,18 @@ func paint(map: ParcelMap, shares: Dictionary, look: CoverLook = null) -> void:
 	map.real = self
 	map.real_crops = crops
 	map.real_neighbours = neighbours
+
+
+## The pixel rows the neighbours are looked for on: all of them, but only every OPEN_LAND_ROW_STEP-th
+## where nothing but fill parcels lies (tens of metres wide): the same neighbours, a third of the
+## time (TASK-350, load time of the operational map's battles).
+func _rows_to_compare(rows: Array[PackedInt32Array]) -> Array[PackedInt32Array]:
+	if osm_count > 0:
+		return rows
+	var some: Array[PackedInt32Array] = []
+	for y in range(0, rows.size(), OPEN_LAND_ROW_STEP):
+		some.append(rows[y])
+	return some
 
 
 ## Appends the fill parcels (ParcelFill) over `rect_m` and their hedges.
