@@ -246,3 +246,13 @@ func test_a_setup_from_the_builder_starts_with_unlimited_orders() -> void:
 	assert_eq(state.command_points_per_turn, [0, 0] as Array[int])
 	assert_eq(state.fire_support_left, [0, 0] as Array[int])
 	assert_eq(state.objective_owners, [-1, -1] as Array[int])
+
+
+func test_a_brigade_that_may_not_fight_gives_no_battle() -> void:
+	var own := _largest(&"poland")
+	var enemy := _largest(&"russia")
+	var empty := Brigade.create(&"poland")
+	for entry: Array in [[250, own, enemy], [350, enemy, own], [350, empty, enemy]]:
+		var setup := Skirmish.build(&"poland", &"kuznica", &"meet", entry[0], entry[1], entry[2], 5)
+		assert_true(setup == null, "%d points, %s" % [entry[0], entry[1].faction])
+	assert_true(Skirmish.build(&"poland", &"nowhere", &"meet", 350, own, enemy, 5) == null)

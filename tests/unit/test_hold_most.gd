@@ -103,16 +103,27 @@ func test_snapshot_keeps_the_neutral_goals() -> void:
 		assert_eq(entry[2], -1)
 
 
-## The enemy stands west of the AI unit, the goals north and south: moving north or south means it
-## went for a goal.
+## The enemy stands on the far side from both goals, so only a unit that wants a goal comes nearer to
+## one; without `hold_most` it does not.
 func test_ai_moves_towards_a_neutral_goal() -> void:
-	state.add_unit(0, Fixtures.fighter(4, 2), Fixtures.at(Vector2i(-13, 0)))
-	var unit := state.add_unit(1, Fixtures.fighter(4, 2), Fixtures.at(Vector2i(8, -4)))
-	var goal := state.objectives.points[0]
-	var before := unit.position.distance_to(goal)
+	var with_goals := _ai_approach_m()
+	assert_true(with_goals > TacticalSpace.TILE_PITCH_M, "came nearer by %.0f m" % with_goals)
+	before_each()
+	state.objectives.conditions = [Fixtures.condition(VictoryCondition.Kind.ELIMINATE, -1)]
+	var without := _ai_approach_m()
+	assert_true(without <= 0.0, "no goals wanted: nearer by %.0f m" % without)
+
+
+## Metres one AI turn brings its unit nearer to the closest goal.
+func _ai_approach_m() -> float:
+	state.add_unit(0, Fixtures.fighter(4, 2), Fixtures.at(Vector2i(14, 0)))
+	var unit := state.add_unit(1, Fixtures.fighter(4, 2), Fixtures.at(Vector2i(6, 0)))
+	var before := _nearest_goal_m(unit)
 	sim.execute(EndTurnCommand.new())
 	AiPlayer.new().take_turn(sim)
-	assert_true(
-		unit.position.distance_to(goal) < before - TacticalSpace.TILE_PITCH_M,
-		"%s -> %s" % [before, unit.position.distance_to(goal)]
-	)
+	return before - _nearest_goal_m(unit)
+
+
+func _nearest_goal_m(unit: Unit) -> float:
+	var points := state.objectives.points
+	return minf(unit.position.distance_to(points[0]), unit.position.distance_to(points[1]))
