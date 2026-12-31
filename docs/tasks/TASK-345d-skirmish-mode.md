@@ -1,6 +1,6 @@
 # TASK-345d: Brigade builder (4/6): Skirmish mode – one own brigade in a single battle
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: core (setup, victory rule), presentation
 - **Depends on**: TASK-345b, TASK-345c, TASK-346c, TASK-346f (soft: TASK-159, TASK-290, TASK-292, TASK-295, TASK-296)
 - **Sections**: GDD "Brigades (brigade builder, planned – TASK-345a to 345f)", ARCHITECTURE "Two layers", `docs/design/hud_v4/screens.html` (page Skirmish)
@@ -127,3 +127,5 @@ New chapter "Skirmish": settings, the two limits, the three missions and their w
 - Review (part B): deleting the chosen brigade in the builder now falls back to the default one; Fight waits for the map's worker, which reads the same terrain layer. A saved brigade that was only opened in the builder becomes the chosen one on Back (kept on purpose: it is the one the player looked at last).
 - No new 3D drawing: no frame suite run, README screenshot unchanged (its scenario battle is not touched).
 - `tools/check.sh` (fast): 5517 tests, 4 failed. `test_hex_use` (the new and removed files; list updated) and three timing / first-frame tests in untouched code (`test_building_mass`, `test_real_scale_suwalki`, `test_water_terrain`); all four files pass alone. The whole check was not run again after that.
+- Final state: `tools/check.sh --full` 5602 tests, 1 failed (`test_building_field`, a 50 ms plan budget at 57 ms under load, untouched code; alone 30 tests, 0 failed). Result screen, pause and the page in Polish were looked at.
+- Known: the skirmish title keeps the language the battle was started in when the player changes it during the battle.

@@ -154,6 +154,8 @@ func _initialize() -> void:
 	_battle = scene.instantiate()
 	if OS.get_environment("SCREENSHOT_NEAR") == "1" and &"debug_near_layers" in _battle:
 		_battle.set(&"debug_near_layers", true)
+	if locale != "":
+		TranslationServer.set_locale(locale)  # a skirmish is built with its names translated
 	var battle_problem := _apply_skirmish()
 	if battle_problem == "":
 		battle_problem = _apply_battle_start()
