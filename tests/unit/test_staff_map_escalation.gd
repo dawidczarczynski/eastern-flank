@@ -94,9 +94,13 @@ func test_collapse_strip_text_and_flag() -> void:
 	var strip := StaffMapEscalation.collapse_strip(state, russia)
 	assert_eq(
 		strip["text"],
+		"Army strength %d %%, readiness 80" % CollapseRules.strength_pct(state, russia)
+	)
+	assert_eq(
+		strip["limits"],
 		(
-			"Russia · strength %d %% · readiness 80 · collapse at ≤ 35 %%"
-			% CollapseRules.strength_pct(state, russia)
+			"It collapses at strength 35 % or less, "
+			+ "or at readiness 25 or less with strength 55 % or less."
 		)
 	)
 	assert_false(strip["collapse"])
@@ -105,7 +109,6 @@ func test_collapse_strip_text_and_flag() -> void:
 	# The same rule for the other side (mirror).
 	state.fielded_strength[0] = CollapseRules.present_strength(state, 0) * 3
 	assert_true(StaffMapEscalation.collapse_strip(state, 0)["collapse"])
-	assert_true(String(StaffMapEscalation.collapse_strip(state, 0)["text"]).begins_with("NATO"))
 
 
 func test_end_lines_for_nuclear_use() -> void:

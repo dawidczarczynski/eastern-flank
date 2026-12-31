@@ -19,6 +19,11 @@ const RULES_TEXT := (
 	"You take one decision each turn. " + "After standing down you can not escalate for %d turns."
 )
 
+## A second Confirm this soon after the question is still the first click (a double click).
+const ASK_PAUSE_MSEC := 500
+
+## Milliseconds of now; the tests put their own clock here.
+var clock := Time.get_ticks_msec
 var _simulation: OperationalSimulation
 var _viewer: Callable  # () -> int
 var _page := StaffMapPoliticsPage.new()
@@ -28,6 +33,7 @@ var _rows: Array[Dictionary] = []
 var _chosen: StringName = &""
 var _choices := {}  # StringName -> index
 var _asking := false
+var _asked_at := 0
 
 
 func _init(simulation: OperationalSimulation, viewer: Callable) -> void:
@@ -166,19 +172,26 @@ func pick_choice(id: StringName, country: StringName) -> void:
 func step_choice(delta: int) -> void:
 	if _chosen == &"":
 		return
-	_choices[_chosen] = int(_choices.get(_chosen, 0)) + delta
+	for row in _rows:
+		if row["id"] == _chosen:  # after the last country comes the first
+			var count := (row["choices"] as Array).size()
+			_choices[_chosen] = posmod(int(_choices.get(_chosen, 0)) + delta, count)
 	_asking = false
 	refresh()
 
 
-## Confirm / Enter: takes the chosen decision; one that is a danger asks once more.
+## Confirm / Enter: takes the chosen decision; one that is a danger asks once more and does not
+## hear the answer for a moment.
 func confirm() -> void:
 	var taking := choice()
 	if not _open or not taking.get("enabled", false):
 		return
 	if taking["danger"] and not _asking:
 		_asking = true
+		_asked_at = clock.call()
 		refresh()
+		return
+	if _asking and clock.call() - _asked_at < ASK_PAUSE_MSEC:
 		return
 	_asking = false
 	var state := _simulation.state

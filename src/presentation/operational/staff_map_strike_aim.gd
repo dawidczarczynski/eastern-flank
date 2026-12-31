@@ -80,9 +80,8 @@ static func hit_percent(
 	var means: StrikeMeansDefinition = state.strike_means.get(means_id)
 	if target.is_empty() or means == null:
 		return 0
-	var down := StrikeRules.interception_chance(state, player, means_id, target["coord"]) / 100.0
-	var hit := StrikeRules.hit_chance(state, player, means, target) / 100.0
-	return StaffMapStrikeText.forecast_percent(1.0 - pow(1.0 - (1.0 - down) * hit, salvo))
+	var each := StrikeRules.missile_hit_probability(state, player, means, target)
+	return StaffMapStrikeText.forecast_percent(StrikeRules.salvo_hit_probability(each, salvo))
 
 
 ## What a StrikeRules.forecast expects of the target: [[words, value]]; [] for an empty forecast.

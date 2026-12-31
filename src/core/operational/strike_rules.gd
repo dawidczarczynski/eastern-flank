@@ -339,6 +339,20 @@ static func hit_chance(
 	return clampi(means.accuracy_pct + recon_modifier(state, player, target), 0, 100)
 
 
+## Chance (0 - 1) that one missile is neither intercepted nor misses; `target` as in `targets`.
+static func missile_hit_probability(
+	state: OperationalState, player: int, means: StrikeMeansDefinition, target: Dictionary
+) -> float:
+	var p_intercept := interception_chance(state, player, means.id, target["coord"])
+	var p_hit := hit_chance(state, player, means, target)
+	return (1.0 - minf(p_intercept, 100.0) / 100.0) * p_hit / 100.0
+
+
+## Chance (0 - 1) that at least one of `count` missiles hits (`missile_hit_probability` each).
+static func salvo_hit_probability(p_missile: float, count: int) -> float:
+	return 1.0 - pow(1.0 - p_missile, count)
+
+
 ## The company strengths after `hits` hits of `damage` each: every hit takes `damage` from the
 ## strongest company (ties: lowest index), floor 0. Pure; shared by `resolve` and `forecast`.
 static func strengths_after_hits(strengths: Array[int], hits: int, damage: int) -> Array[int]:
@@ -371,14 +385,14 @@ static func forecast(
 	var count := clampi(salvo, 1, mini(means.max_salvo, available))
 	var p_intercept := interception_chance(state, player, means_id, target["coord"])
 	var p_hit := hit_chance(state, player, means, target)
-	var p := (1.0 - minf(p_intercept, 100.0) / 100.0) * p_hit / 100.0
+	var p := missile_hit_probability(state, player, means, target)
 	var result := {
 		"count": count,
 		"p_intercept": p_intercept,
 		"p_hit": p_hit,
 		"p_hit_missile": p,
 		"expected_hits": count * p,
-		"p_at_least_one": 1.0 - pow(1.0 - p, count),
+		"p_at_least_one": salvo_hit_probability(p, count),
 		"kind": target["kind"],
 		"p_destroyed": 0.0,
 	}

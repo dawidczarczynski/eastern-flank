@@ -3,8 +3,8 @@ extends StaffMapWindow
 ## The levels of the war in the HUD v4 look (docs/design/hud_v4/map_windows.html): one line per
 ## level with its box of the time line, the current one amber. Opened by a click on the level at
 ## the time line. Pointing at a line says what may be struck there and what changes at that level.
-## Under them what each side did to the level and how near its army is to collapse (TASK-346h; from
-## the old ladder). Only reads the state.
+## Under them what each side did to the level and how near the viewer's own army is to collapse
+## (TASK-346h; from the old ladder). Only reads the state.
 
 const GLASS_WIDTH := 300.0
 const BOX := Vector2(12, 6)
@@ -42,8 +42,8 @@ func _init() -> void:
 	use_glass(GLASS_WIDTH)
 
 
-## Fills the lines from the ladder of `state`.
-func show_state(state: OperationalState) -> void:
+## Fills the lines from the ladder of `state`; the army of the other side is not told.
+func show_state(state: OperationalState, viewer: int) -> void:
 	for row in _column.get_children():
 		_column.remove_child(row)
 		row.queue_free()
@@ -74,14 +74,11 @@ func show_state(state: OperationalState) -> void:
 			tr("Levels raised: %d, taken back: %d") % [side["caused"], side["deescalated"]],
 			HudColors.SOFT
 		)
-		var army := StaffMapEscalation.collapse_strip(state, player)
-		_add_words(
-			(
-				tr("Army strength %d %%, collapses at %d %%")
-				% [army["strength"], state.ladder.collapse_strength_pct]
-			),
-			HudColors.WARN if army["collapse"] else HudColors.SOFT
-		)
+		if player == viewer:
+			var army := StaffMapEscalation.collapse_strip(state, player)
+			var ink := HudColors.WARN if army["collapse"] else HudColors.SOFT
+			_add_words(army["text"], ink)
+			_add_words(army["limits"], ink)
 
 
 func _add_words(words: String, ink: Color, bold := false) -> void:

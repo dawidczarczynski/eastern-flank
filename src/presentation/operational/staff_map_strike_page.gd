@@ -20,12 +20,14 @@ var _details := {}  # StringName -> Details
 class Details:
 	extends HBoxContainer
 
+	const NOTE_WIDTH := 170.0
+
 	var range_fact := StaffMapRibbonPage.fact("", "")
 	var accuracy := StaffMapRibbonPage.fact("", "")
 	var salvo := HudLabel.plain("", 12, HudColors.ICE, true)
 	var fewer := StaffMapRibbonPage.small_button("−")
 	var more := StaffMapRibbonPage.small_button("+")
-	var note := HudLabel.plain("", 11, HudColors.SOFT)
+	var note := HudLabel.plain("", 11, HudColors.SOFT, false, NOTE_WIDTH)
 	var stepper := HBoxContainer.new()
 
 	func _init() -> void:
@@ -123,11 +125,12 @@ func _update() -> void:
 		(beside.range_fact.get_child(1) as Label).text = entry["range_text"]
 		(beside.accuracy.get_child(0) as Label).text = tr("Accuracy")
 		(beside.accuracy.get_child(1) as Label).text = "%d %%" % entry["accuracy"]
-		var usable: bool = entry["enabled"]
+		var usable: bool = entry["enabled"] and _left > 0
 		beside.stepper.visible = usable
 		beside.note.set_ink(HudColors.SOFT if usable else HudColors.WARN_TEXT)
 		if not usable:
-			beside.note.text = tr("None left. Only allies can send more.")
+			var empty: String = entry["empty_text"]
+			beside.note.text = empty if empty != "" else tr("No strikes left this turn")
 			continue
 		var count := _salvo if id == _chosen else 1
 		beside.salvo.text = tr("Fire %d at once") % count

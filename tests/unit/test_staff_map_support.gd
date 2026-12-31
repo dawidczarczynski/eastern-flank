@@ -146,6 +146,48 @@ func test_the_window_chooses_a_package_and_enter_requests_it() -> void:
 	window.free()
 
 
+func test_a_click_on_the_chosen_slot_opens_the_window_again() -> void:
+	var map := StaffMap.new()
+	map.auto_build = false
+	map.viewer_player = 0
+	(Engine.get_main_loop() as SceneTree).root.add_child(map)
+	assert_true(map.build_now())
+	map.set_viewer(map.simulation().state.current_player)
+	map.toggle_decisions()
+	var hud := map.decisions_hud()
+	var slot := hud.page().slot(StaffMapSupportModel.DECISION)
+	_click(slot)
+	var window := hud.support_window()
+	assert_true(window.visible, "the first click")
+	for close: Callable in [window.close_requested.emit, map.close_docked_windows]:
+		close.call()
+		assert_false(window.visible)
+		_click(slot)
+		assert_true(window.visible, "a click on the chosen slot")
+	assert_eq(hud.chosen(), StaffMapSupportModel.DECISION)
+	map.free()
+
+
+## What a click does to a slot: Godot reports `toggled(true)` also for the one already chosen (the
+## tests run without a tree, so no real mouse event can be sent).
+func _click(slot: BaseButton) -> void:
+	slot.set_pressed_no_signal(true)
+	slot.toggled.emit(true)
+
+
+func test_the_window_scrolls_when_it_is_too_tall() -> void:
+	var state := _state(1)
+	var window := StaffMapSupportWindow.new()
+	window.room = 120.0
+	window.show_state(state, 1, &"nk_troops")
+	assert_true(window.content_height() > 120.0)
+	assert_eq(window.scroll().custom_minimum_size.y, 120.0)
+	window.room = 5000.0
+	window.show_state(state, 1, &"nk_troops")
+	assert_eq(window.scroll().custom_minimum_size.y, window.content_height())
+	window.free()
+
+
 func test_the_window_says_why_a_package_can_not_be_asked_for() -> void:
 	var state := _state(1)
 	var window := StaffMapSupportWindow.new()

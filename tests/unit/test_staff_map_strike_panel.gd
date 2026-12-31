@@ -186,9 +186,40 @@ func test_the_chosen_weapon_shows_its_facts_and_the_salvo() -> void:
 func test_a_weapon_with_none_left_says_why_it_can_not_be_used() -> void:
 	var made := _page(_state(), &"tomahawk", 0)
 	var beside := (made[1] as StaffMapStrikePage).details(&"tomahawk")
-	assert_eq(beside.note.text, "None left. Only allies can send more.")
+	assert_eq(beside.note.text, "None left. No more will come.", "this state has no packages")
 	assert_false(beside.stepper.visible)
 	(made[1] as StaffMapStrikePage).leave()
+	(made[0] as Node).free()
+
+
+func test_none_left_says_what_really_brings_more() -> void:
+	var state := Operation.build(&"suwalki_gap", 7)
+	assert_eq(
+		StaffMapStrike.empty_text(state, 0, &"tomahawk"), "None left. Only allies can send more."
+	)
+	assert_eq(StaffMapStrike.empty_text(state, 0, &"atacms"), "None left. No more will come.")
+	assert_eq(StaffMapStrike.empty_text(state, 0, &"jassm_er"), "None left. 4 more come each turn.")
+	assert_eq(StaffMapStrike.empty_text(state, 1, &"kh101"), "None left. 3 more come each turn.")
+	state.strike_resupply[0][&"jassm_er"] = 1
+	assert_eq(
+		StaffMapStrike.empty_text(state, 0, &"jassm_er"), "None left. 1 more comes each turn."
+	)
+	for support in state.support:
+		support.delivered = true
+	assert_eq(StaffMapStrike.empty_text(state, 0, &"tomahawk"), "None left. No more will come.")
+
+
+func test_no_strikes_left_stands_in_place_of_the_salvo() -> void:
+	var made := _page(_state(), &"atacms")
+	var page: StaffMapStrikePage = made[1]
+	page.show_weapons(StaffMapStrike.means_list(_state(), 0), &"atacms", 1, 4, 0, true)
+	var beside := page.details(&"atacms")
+	assert_eq(beside.note.text, "No strikes left this turn")
+	assert_false(beside.stepper.visible)
+	page.show_weapons(StaffMapStrike.means_list(_state(), 0), &"atacms", 1, 4, 1, true)
+	assert_true(beside.stepper.visible)
+	assert_eq(beside.note.text, "Click a target on the map")
+	page.leave()
 	(made[0] as Node).free()
 
 

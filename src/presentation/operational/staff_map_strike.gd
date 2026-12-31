@@ -73,6 +73,7 @@ static func means_list(state: OperationalState, player: int) -> Array[Dictionary
 					"glyph": StrikeWeaponLook.for_means(id).glyph,
 					"stock": stock,
 					"enabled": stock > 0,
+					"empty_text": "" if stock > 0 else empty_text(state, player, id),
 					"range_hexes": means.range_hexes,
 					"range_km": means.range_hexes * KM_PER_HEX,
 					"range_text": range_text(means.range_hexes),
@@ -89,6 +90,21 @@ static func means_list(state: OperationalState, player: int) -> Array[Dictionary
 		)
 	list.sort_custom(_before)
 	return list
+
+
+## Why the player has none of the weapon and what will bring more: every round, only a support
+## package he can still get, or nothing.
+static func empty_text(state: OperationalState, player: int, means_id: StringName) -> String:
+	var each_turn := int(state.strike_resupply[player].get(means_id, 0))
+	if each_turn > 0:
+		return BrigadeBuilderText.counted("NONE_LEFT_RESUPPLY", each_turn)
+	for support in state.support:
+		if support.definition.side != player or support.delivered or support.withdrawn:
+			continue
+		for grant in support.definition.strike_means:
+			if grant.means == means_id:
+				return _t("None left. Only allies can send more.")
+	return _t("None left. No more will come.")
 
 
 ## "925 km": the range in hexes times KM_PER_HEX.

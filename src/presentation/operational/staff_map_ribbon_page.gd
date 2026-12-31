@@ -33,7 +33,7 @@ func end_hint() -> String:
 	return ""
 
 
-## The slot of the ribbon was clicked.
+## The slot of the ribbon was chosen.
 func slot_chosen(_slot: HudRibbonSlot) -> void:
 	pass
 

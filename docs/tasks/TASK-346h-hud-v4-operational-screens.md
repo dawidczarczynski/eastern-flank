@@ -52,7 +52,7 @@ Strikes, politics.
 | Range, accuracy | beside the chosen weapon |
 | Designation, class, platform, how easy to shoot down, largest salvo, real size | tooltip of the slot |
 | Drawing of the weapon | the slot, all weapons at one scale |
-| None left: allies only | pale slot, can be chosen: "None left. Only allies can send more." |
+| None left: allies only | pale slot, can be chosen; it says what brings more: "4 more come each turn", "Only allies can send more" or "No more will come" |
 | Salvo 1 to the largest (slider) | "Fire 3 at once" with − and + |
 | Strikes left | before End turn |
 | Hint what to do | under the salvo |
@@ -73,14 +73,14 @@ Strikes, politics.
 | Price, effect, danger | caption, text beside, red Confirm |
 | Country choice with its stance (arrows, buttons) | ‹ › beside the decision, left / right; the country is white on the map |
 | Why a decision can not be taken | in place of Confirm |
-| Take and confirm (Enter) | Confirm; the highest level and the nuclear attack ask a second time |
+| Take and confirm (Enter) | Confirm; only the highest level and the nuclear attack ask a second time (before, every change of level asked) |
 | Result line | message at the top |
 | Decisions left, rules text | before End turn, its tooltip |
 | Turns until you can escalate again | in the reason of the decision ("…, turns left: 2") |
 | Level and its name | the time line (always there), click = Levels |
 | Tab Support: supporters, packages (what, where, when, level, conditions, state, reason), stock, requests of the other bloc and free answers | window at the left while Request support is chosen; a click on a package chooses it |
 | Tab Ladder: levels, what may be struck, events | window Levels (click on the level) |
-| Ladder: raised / taken back per side, army strength and collapse | bottom of the window Levels |
+| Ladder: raised / taken back per side; strength and readiness of the own army and when it collapses | bottom of the window Levels (nothing about the enemy's army) |
 | Tab Overview: stance, open or closed, brigades there, brigades that would come | on the map under each country's name |
 | Tab Overview: event log | Journal, filter Politics |
 | Country card | unchanged (T or a click on the country) |
@@ -103,6 +103,20 @@ Strikes, politics.
 - Countries show up to two more lines (brigades).
 - The map is darkened by one flat layer of the HUD (38 % politics, 14 % strikes); the 3D world is not changed.
 - Names of installations are not written beside every target, only of the one pointed at.
+
+### After the review
+
+- Levels window: army strength, readiness and both collapse conditions only for the viewer's side; the open window follows the side, the language and the level.
+- Request support: a click on the chosen slot opens the closed window again. Godot sends `toggled(true)` for the pressed button of a group too, so this already worked (checked with real mouse events in a running scene); a test keeps it.
+- Dangerous decisions: Confirm and Enter are not heard for 0.5 s after the question appears; the button of the nuclear question reads "Use nuclear weapon".
+- No strikes left: the chosen weapon says so in place of the salvo.
+- A weapon with none left tells the real rule: resupply at the end of each round (`state.strike_resupply`), a support package still to be had, or nothing.
+- The chance of a hit is one function in `StrikeRules` (`missile_hit_probability`, `salvo_hit_probability`), used by `forecast` and the words beside the target.
+- Countries and packages wrap round, as before this task.
+- The support window scrolls when it would reach the ribbon; messages under the time line move clear of it and of Levels.
+- Nuclear attack: the words say what the rule does (nobody wins, a defeat for the side that used it).
+- 64 unused rows removed from `strings.csv` (rows that were already unused before this task were left).
+- At 1280x720 with HUD size 150 % long texts beside a decision (a package's name and reason) are cut by the ribbon's right end; the support window shows them whole.
 
 ### Checks
 

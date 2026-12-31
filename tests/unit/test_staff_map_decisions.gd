@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## Decisions panel view-model (TASK-117): names per side, disabled states with the reason, never
 ## letting an invalid state through, symmetric for both players; plus the Politics tab of the
@@ -197,6 +198,8 @@ func test_a_dangerous_decision_asks_twice() -> void:
 	state.escalation_level = state.ladder.cap() - 1
 	map.toggle_decisions()
 	var hud := map.decisions_hud()
+	var now := [1000]
+	hud.clock = func() -> int: return now[0]
 	hud.pick(&"escalate")
 	hud.confirm()
 	assert_true(hud.is_asking())
@@ -206,9 +209,56 @@ func test_a_dangerous_decision_asks_twice() -> void:
 	hud.page().details(&"escalate").drop.pressed.emit()
 	assert_false(hud.is_asking())
 	hud.confirm()
+	now[0] += StaffMapDecisionsHud.ASK_PAUSE_MSEC - 1
+	hud.page().details(&"escalate").take.pressed.emit()
+	hud.handle_key(KEY_ENTER)
+	assert_true(hud.is_asking(), "a double click is not the answer")
+	assert_eq(state.escalation_level, state.ladder.cap() - 1)
+	now[0] += 1
 	hud.confirm()
 	assert_eq(state.escalation_level, state.ladder.cap())
 	map.free()
+
+
+func test_the_nuclear_question_names_the_deed_on_its_button() -> void:
+	var state := _state(1)
+	state.escalation_level = state.ladder.cap()
+	_collapse(state, 1)
+	var hud := StaffMapDecisionsHud.new(OperationalSimulation.new(state), func() -> int: return 1)
+	var ribbon := HudRibbon.new()
+	hud.open()
+	hud.page().enter(ribbon)
+	hud.pick(&"nuclear_strike")
+	var beside := hud.page().details(&"nuclear_strike")
+	assert_eq(beside.take.text, "Confirm")
+	assert_eq(
+		beside.effect.text,
+		"The operation ends and nobody wins. For Russia it is a defeat (level 5 → 6)."
+	)
+	hud.confirm()
+	assert_eq(beside.take.text, "Use nuclear weapon")
+	assert_eq(beside.effect.text, hud.choice()["confirm"])
+	hud.page().leave()
+	hud.support_window().free()
+	ribbon.free()
+
+
+func test_after_the_last_choice_comes_the_first() -> void:
+	var state := _state()
+	var hud := StaffMapDecisionsHud.new(OperationalSimulation.new(state), func() -> int: return 0)
+	hud.open()
+	hud.pick(StaffMapSupportModel.DECISION)
+	var count := StaffMapSupportModel.packages(state, 0).size()
+	assert_true(count > 1)
+	var first: StringName = hud.choice()["package"]
+	hud.step_choice(-1)
+	assert_true(hud.choice()["package"] != first)
+	hud.step_choice(1)
+	assert_eq(hud.choice()["package"], first)
+	for i in count:
+		assert_true(hud.handle_key(KEY_RIGHT))
+	assert_eq(hud.choice()["package"], first, "once round")
+	hud.support_window().free()
 
 
 func test_the_countries_stand_on_the_darkened_map() -> void:
@@ -285,7 +335,7 @@ func test_every_decision_text_has_a_polish_translation() -> void:
 		"%s? Level %d → %d (%s)",
 		"– the highest level of escalation",
 		"Use a nuclear weapon? This ends the operation. %s is judged to have crossed the line.",
-		"The operation ends: %s is judged the loser (level %s)",
+		StaffMapDecisionsModel.NUCLEAR_EFFECT,
 		"DECISIONS_LEFT_ONE %d",
 		"DECISIONS_LEFT_FEW %d",
 		"DECISIONS_LEFT_MANY %d",

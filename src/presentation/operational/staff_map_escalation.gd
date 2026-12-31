@@ -17,6 +17,10 @@ const CAUSES := {
 	&"nuclear_use": "%s used a nuclear weapon",
 }
 const CLASS_KEY_PREFIX := "ESC_CLASS_"
+const COLLAPSE_LIMITS := (
+	"It collapses at strength %d %% or less, "
+	+ "or at readiness %d or less with strength %d %% or less."
+)
 
 
 ## Colour of `level` on the calm -> alert scale (interpolated between the two ends).
@@ -84,10 +88,9 @@ static func end_lines(state: OperationalState, event: Dictionary) -> Array[Strin
 	return lines
 
 
-## The collapse strip of the ladder window for `player` (TASK-140): {name, strength, readiness,
-## text, collapse}, text "Russia ·
-## strength 72 % · readiness 80 · collapse at ≤ 50 %" from CollapseRules, `collapse` lights the red
-## COLLAPSE tag.
+## How near the army of `player` is to collapse (TASK-140, CollapseRules): {name, strength,
+## readiness, text (how it is now), limits (when it collapses), collapse}. Only for the player's
+## own side: the enemy's exact strength is not his to know.
 static func collapse_strip(state: OperationalState, player: int) -> Dictionary:
 	return {
 		"name": StaffMapTurnBar.side_name(state, player),
@@ -95,12 +98,19 @@ static func collapse_strip(state: OperationalState, player: int) -> Dictionary:
 		"readiness": CollapseRules.avg_readiness(state, player),
 		"text":
 		(
-			TranslationServer.translate("%s · strength %d %% · readiness %d · collapse at ≤ %d %%")
+			TranslationServer.translate("Army strength %d %%, readiness %d")
 			% [
-				StaffMapTurnBar.side_name(state, player),
 				CollapseRules.strength_pct(state, player),
-				CollapseRules.avg_readiness(state, player),
+				CollapseRules.avg_readiness(state, player)
+			]
+		),
+		"limits":
+		(
+			TranslationServer.translate(COLLAPSE_LIMITS)
+			% [
 				state.ladder.collapse_strength_pct,
+				state.ladder.collapse_readiness_pct,
+				state.ladder.collapse_readiness_strength_pct,
 			]
 		),
 		"collapse": CollapseRules.in_collapse(state, player),

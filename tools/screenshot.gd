@@ -1114,7 +1114,7 @@ func _fail(message: String, exit_code: int) -> void:
 ## words beside it, with fire the strike is made and its report shown, with chip its short line),
 ## strikehover:<target id> (after strike:…, the cursor over that target),
 ## escalate:<steps> (raises the escalation level by NATO, TASK-115; stops at the cap, TASK-140),
-## collapse:<player> (halves that side's fielded strength in the state so it counts as collapsing,
+## collapse:<player> (cuts its strength to a third in the state, so that side is collapsing,
 ## TASK-140), nuclear:<player> (that player's nuclear attack: the end notice, TASK-140),
 ## turn:<player> (hands the turn to that player in the state, a still-image shortcut),
 ## support[:russia][:ghost] (the support window of the Politics tab; with ghost a package request
@@ -1442,7 +1442,7 @@ func _apply_staff_map_state(spec: String) -> void:
 			"collapse":
 				var who := parts[1].to_int() if parts.size() > 1 else 1
 				var state := map.simulation().state
-				state.fielded_strength[who] = CollapseRules.present_strength(state, who) * 2
+				state.fielded_strength[who] = CollapseRules.present_strength(state, who) * 3
 			"strike":  # strike:<means>[:<target id>[:fire]] – strike mode, TASK-097b
 				var strike := map.strike_hud()
 				strike.close()  # an earlier shot of the same run may have left it open

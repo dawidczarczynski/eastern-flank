@@ -1179,6 +1179,7 @@ func refresh_texts() -> void:
 		_threat_key = []
 		_strike.refresh()
 		_decisions.refresh()  # and the states of the countries with it
+		_refresh_levels()
 	_view.countries().refresh_names()
 	_refresh_turn_bar()
 	_refresh_selection_ui()
@@ -1692,6 +1693,7 @@ func set_viewer(player: int) -> void:
 	if _strike != null:
 		_strike.refresh()
 		_decisions.refresh()
+	_refresh_levels()
 	if _objective_layer != null:  # each side sees only its own objectives (TASK-177)
 		_objective_layer.refresh(_simulation.state, player)
 	if _objectives != null and _objectives.is_open():
@@ -2369,6 +2371,8 @@ func _on_operational_event(event: Dictionary) -> void:
 	if event.get("type") == &"political_decision_taken":
 		_decision_lines.append(StaffMapDecisionsModel.log_text(_simulation.state, event))
 	_decisions.refresh()
+	if event.get("type") == &"escalation_changed":
+		_refresh_levels()
 	_on_support_event(event)
 	if event.get("type") == &"objective_changed":
 		_on_objective_changed(event)
@@ -2911,8 +2915,16 @@ func _toggle_levels() -> void:
 	if _close_levels():
 		return
 	_claim_left_dock(LeftWindow.LEVELS)
-	_levels.show_state(_simulation.state)
+	_levels.show_state(_simulation.state, viewer_player)
 	_levels.open(_viewport_size().x)
+	_center_toast()  # the messages stand clear of the window
+
+
+## Another side, language or level while the window is open.
+func _refresh_levels() -> void:
+	if _levels != null and _levels.is_open():
+		_levels.show_state(_simulation.state, viewer_player)
+		_levels.dock(_viewport_size().x)
 
 
 ## Closes the levels of the war; true when they were open.
@@ -2948,6 +2960,7 @@ func _on_support_wanted(wanted: bool) -> void:
 	if wanted:
 		_claim_left_dock(LeftWindow.SUPPORT)
 		_decisions.support_window().open(_viewport_size().x)
+		_center_toast()  # the messages stand clear of the window
 
 
 func _close_support() -> bool:

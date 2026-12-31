@@ -146,7 +146,8 @@ func _fill(beside: Details, choice: Dictionary, options: int, asking: bool) -> v
 		beside.target.text = "%s, %s" % [choice["name"], stance.to_lower()]
 	beside.target.visible = beside.target.text != "" and not asking
 	beside.take.visible = choice["enabled"]
-	beside.take.text = tr("Confirm")
+	var nuclear: bool = asking and choice["id"] == StaffMapDecisionsModel.NUCLEAR
+	beside.take.text = tr("Use nuclear weapon") if nuclear else tr("Confirm")
 	beside.take.tooltip_text = tr("Key %s") % "Enter"
 	beside.take.kind = HudButton.Kind.ALERT if choice["danger"] else HudButton.Kind.MAIN
 	beside.take.apply_hud_size()

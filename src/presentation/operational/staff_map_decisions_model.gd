@@ -67,6 +67,7 @@ const REASONS := {
 	"no_collapse": "Only while the army is collapsing",
 }
 # gdlint: disable=max-line-length
+const NUCLEAR_EFFECT := "The operation ends and nobody wins. For %s it is a defeat (level %s)."
 const NUCLEAR_CONFIRM := "Use a nuclear weapon? This ends the operation. %s is judged to have crossed the line."
 # gdlint: enable=max-line-length
 
@@ -337,7 +338,7 @@ static func _effect(
 			return TranslationServer.translate("%s is forced back to neutrality") % country_name
 		NUCLEAR:
 			return (
-				TranslationServer.translate("The operation ends: %s is judged the loser (level %s)")
+				TranslationServer.translate(NUCLEAR_EFFECT)
 				% [StaffMapTurnBar.side_name(state, viewer), levels]
 			)
 	return ""

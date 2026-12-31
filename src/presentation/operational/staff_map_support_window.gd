@@ -3,14 +3,19 @@ extends StaffMapWindow
 ## Outside support beside the Politics tab (TASK-121, HUD v4: TASK-346h; no mock-up of its own,
 ## built like docs/design/hud_v4/map_windows.html): who can help, what each package brings and
 ## asks for, and what the other bloc has requested. A click on a package chooses it in the ribbon.
-## Shows StaffMapSupportModel.
+## Scrolls when it would reach the ribbon. Shows StaffMapSupportModel.
 
 signal package_picked(package: StringName)
 
 const GLASS_WIDTH := 340.0
 const INNER := GLASS_WIDTH - 24.0
+const BAR_GAP := 6.0
 
+## Pixels the lines may be high; the rest is scrolled.
+var room := INF
 var _column := VBoxContainer.new()
+var _scroll := ScrollContainer.new()
+var _inset := MarginContainer.new()  # keeps the words off the scroll bar
 var _packages := {}  # StringName -> HudRowButton
 
 
@@ -19,7 +24,12 @@ func _init() -> void:
 	name = "SupportWindow"
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_theme_constant_override(&"separation", 1)
-	add_child(_column)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inset.add_child(_column)
+	_scroll.add_child(_inset)
+	add_child(_scroll)
+	_column.minimum_size_changed.connect(_fit)
 	use_glass(GLASS_WIDTH)
 
 
@@ -50,7 +60,42 @@ func show_state(state: OperationalState, viewer: int, chosen: StringName) -> voi
 		_gap()
 		_words(tr("Your weapons: %s") % stock, HudColors.SOFT)
 	show()
+	_fit()
+	if is_inside_tree() and _packages.has(chosen):
+		_reveal.call_deferred(_packages[chosen])
+
+
+func scroll() -> ScrollContainer:
+	return _scroll
+
+
+## Height of all the lines.
+func content_height() -> float:
+	return _column.get_combined_minimum_size().y
+
+
+## Between the buttons at the top and the ribbon.
+func dock(viewport_width: float) -> void:
+	var parent := get_parent_control()
+	var height := parent.size.y if parent != null else get_viewport_rect().size.y
+	var top := (GLASS_CORNER * HudSize.factor()).y
+	var frame := get_theme_constant(&"margin_top") + get_theme_constant(&"margin_bottom")
+	room = maxf(height - HudSize.px(HudRibbon.HEIGHT) - MARGIN - top - frame, HudSize.px(60.0))
+	_fit()
+	super(viewport_width)
+
+
+func _fit() -> void:
+	var height := content_height()
+	_scroll.custom_minimum_size.y = minf(height, room)
+	var gap := roundi(HudSize.px(BAR_GAP)) if height > room else 0
+	_inset.add_theme_constant_override(&"margin_right", gap)
 	reset_size()
+
+
+func _reveal(row: Control) -> void:
+	if is_instance_valid(row) and row.is_inside_tree():
+		_scroll.ensure_control_visible(row)
 
 
 func package_ids() -> Array:

@@ -364,8 +364,9 @@ func handle_report_key(keycode: Key) -> bool:
 ## Per frame: completes a pending report, runs the report timers (nothing while idle) and keeps the
 ## words beside the target, whose symbol may still slide.
 func tick(delta: float) -> void:
-	if _aim.visible:
-		_aim.follow(_layer.target_box(_mark(_shown_target(), &"")).get_center())
+	var target := _shown_target() if _aim.visible else {}
+	if not target.is_empty():
+		_aim.follow(_layer.target_box(_mark(target, &"")).get_center())
 	if not _pending.is_empty():
 		flush_report()
 	_reports.tick(delta)

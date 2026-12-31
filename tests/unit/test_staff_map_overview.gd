@@ -83,15 +83,18 @@ func test_level_six_and_zero_build() -> void:
 		assert_true(rows[level]["current"])
 
 
-func test_the_levels_window_counts_the_steps_and_the_army_strength() -> void:
+func test_the_levels_window_counts_the_steps_and_tells_only_the_own_army() -> void:
 	var state := Operation.build(&"suwalki_gap", 7)
 	state.escalation_caused = [3, 0]
 	state.escalation_deescalated = [1, 2]
 	var window := StaffMapLevelsWindow.new()
-	window.show_state(state)
-	var texts := window.texts()
-	assert_true(texts.has("Levels raised: 3, taken back: 1"), str(texts))
-	assert_true(
-		texts.any(func(t: String) -> bool: return t.begins_with("Army strength")), str(texts)
-	)
+	for side in 2:  # other numbers for each side
+		state.fielded_strength[side] = CollapseRules.present_strength(state, side) * (side + 2)
+	for viewer in 2:
+		window.show_state(state, viewer)
+		var texts := window.texts()
+		assert_true(texts.has("Levels raised: 3, taken back: 1"), str(texts))
+		var own := StaffMapEscalation.collapse_strip(state, viewer)
+		var armies := texts.filter(func(t: String) -> bool: return t.contains("strength"))
+		assert_eq(armies, [own["text"], own["limits"]], "nothing about the enemy's army")
 	window.free()
