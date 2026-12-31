@@ -68,7 +68,7 @@ func can_use(p: Vector2) -> bool:
 func near(p: Vector2) -> Variant:
 	if can_use(p):
 		return p
-	if _place == null or p.distance_to(unit.position) > reach_m:
+	if p.distance_to(unit.position) > reach_m:
 		return null
 	var q := _place.settled(p, can_use)
 	return q if q != p else null

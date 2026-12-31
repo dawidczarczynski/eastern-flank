@@ -93,9 +93,9 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 		not is_ground(state.map, to) or not Movement.can_stand(state.map, PackedVector3Array(), to)
 	):
 		result["problem"] = "blocked_ground"
-	elif _obstacle(state, unit, to) != "":
-		result["problem"] = _obstacle(state, unit, to)
 	else:
+		result["problem"] = _obstacle(state, unit, to)
+	if result["problem"] == "":
 		var worst := 0.0
 		for other in state.living_units():
 			var circle := Vector3(other.position.x, other.position.y, 0.0)

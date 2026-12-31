@@ -2,8 +2,9 @@ class_name StandingGround
 extends RefCounted
 ## What stands on the ground of a battle map at real size (TASK-291, GDD "Placement and
 ## deployment"): the trunks (TreeTrunks), the water (WaterNetwork, as it is drawn) and the buildings
-## (BuildingFootprints). `blocker` answers whether a circle touches one of them. Pure and read-only
-## (it remembers answers); TacticalMap.standing keeps one per map. No randomness.
+## (BuildingFootprints). `blocker` answers whether a circle touches one of them. Pure, no
+## randomness; TacticalMap.standing keeps one per map. It remembers answers without a lock: one
+## thread at a time.
 
 const TREES := &"trees"
 const WATER := &"water"

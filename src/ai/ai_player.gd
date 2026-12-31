@@ -264,6 +264,8 @@ func _into_goal(state: GameState, positions: AiPositions, goal: Vector2) -> Vect
 			if free == null:
 				continue
 			var p: Vector2 = free
+			if p.distance_to(goal) > state.objectives.radius_m:
+				continue  # shifted past an obstacle and out of the objective
 			var key := [state.map.defense_bonus_at(p), -_metres(p, goal), -p.y, -p.x]
 			if best == null or key > best_key:
 				best = p

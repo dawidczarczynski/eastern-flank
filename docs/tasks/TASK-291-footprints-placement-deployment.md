@@ -1,6 +1,6 @@
 # TASK-291: Footprints, placement clear of obstacles and deployment slots per platoon
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: core
 - **Depends on**: TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Placement and deployment), "Stat derivation rules" → "Single-unit rules" (Footprint radius)
@@ -66,4 +66,7 @@ Reach area 3.6 -> 3.8 ms a unit, route 1.4 -> 2.1 ms a call. `from_setup` pays o
 - Trees only the view works out are unknown to the rules: hedges and field belts, trees along roads, town greenery, orchards, copses. A unit can still stand in one of those.
 - A few trunks have no drawn tree (the view keeps trees off crops and buildings), so a spot may be refused or shifted without a visible tree.
 - A unit cannot end its move on a bridge (its footprint touches the water); it crosses as before.
-- Follow-up for the view: `MovePreviewModel.build`'s `target`, which draws the aim marker, is the point asked for; the unit ends at the last point of the path, up to 16 m away.
+
+The aim marker of the move preview stands where the unit really ends (`MovePreviewModel.build`, `target`).
+
+**After the review**: the AI no longer takes a spot beside an obstacle that lies outside the objective it goes for (it would not have held it). Follow-ups: the debug contact preview of the staff map (F9) starts a battle on the main thread and now takes about 0.7 s for a vehicle-level one; records of vehicle-level battles from before this task replay differently, because units start elsewhere.

@@ -115,6 +115,17 @@ func test_a_move_ends_beside_the_obstacle() -> void:
 		assert_true(rules.is_clear(tank.position, 6.0))
 
 
+func test_the_preview_marks_the_place_the_unit_really_ends_at() -> void:
+	var state := battle()
+	var tank := state.add_unit(0, unit_def(&"m1a2_sepv3"), Vector2.ZERO)
+	tank.move_budget_left = Fixtures.budget(5)
+	var asked := Vector2(ROW_X, 20)
+	var model := MovePreviewModel.build(state, tank, asked)
+	assert_true(model["ok"])
+	assert_true(model["target"] != asked, "not in the row of trees")
+	assert_eq(model["target"], model["path"][-1])
+
+
 func test_a_move_into_the_middle_of_a_pond_is_refused() -> void:
 	var state := battle()
 	var tank := state.add_unit(0, unit_def(&"m1a2_sepv3"), Vector2.ZERO)
@@ -203,6 +214,36 @@ func test_ai_positions_are_valid_moves() -> void:
 		if p != tank.position:
 			assert_eq(MoveUnitCommand.new(tank.id, p).validate(state), "", "%s" % p)
 			assert_eq(Movement.stand_problem(state, tank, p), "", "%s is free itself" % p)
+
+
+## Trees along the edge of an objective and better cover just outside it: a spot shifted out of the
+## objective would not hold it.
+func test_the_ai_is_not_shifted_out_of_an_objective() -> void:
+	var grid := Fixtures.plains_grid(5)
+	var wood := Vector2i(1, 0)
+	grid.set_terrain(wood, Terrain.Type.FOREST)
+	var way := Fixtures.at(wood).normalized()
+	var edge := 0.0
+	while Fixtures.hex(way * edge) != wood:
+		edge += 1.0
+	var side := way.orthogonal() * 20.0
+	var row := PackedVector2Array([way * edge - side, way * edge + side])
+	var rows: Array[PackedVector2Array] = [row]
+	var made := TacticalMap.from_grid(
+		grid, null, TacticalSpace.DEFAULT_METRES_PER_UNIT, null, PackedVector2Array(), rows
+	)
+	var state := GameState.new(made, 2, 1)
+	state.vehicle_level = true
+	var radius: float = state.objectives.radius_m
+	var goal := way * (edge - 0.98 * radius)
+	var tank := state.add_unit(0, unit_def(&"m1a2_sepv3"), goal - way * 300.0)
+	tank.move_budget_left = Fixtures.budget(5)
+	var ai := AiPlayer.new()
+	var positions := AiPositions.new(
+		state, tank, tank.move_budget_left, AiGround.new(made, ai.profile), ai.profile
+	)
+	var chosen: Vector2 = ai._into_goal(state, positions, goal)
+	assert_true(chosen.distance_to(goal) <= radius, "%.1f m" % chosen.distance_to(goal))
 
 
 func test_the_ground_does_not_keep_its_map_alive() -> void:
