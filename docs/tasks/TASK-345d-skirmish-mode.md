@@ -59,6 +59,7 @@ Human, 2026-12-31:
 - [ ] Same choices and seed give equal `BattleSetup.to_dict()` and `GameState.snapshot()`; "Any" with the same seed draws the same brigade.
 - [ ] `data/brigades/` gets the 8 ready-made brigades of 250 points from the GDD table: each valid at 250, 220–250 points, at most 60 units.
 - [ ] The AI draw and the Enemy list take only ready-made brigades costing `limit - 30` … `limit`: at 350 never a 250 one (extends the 345b rule "valid at budget").
+- [ ] A mission is one entry of a list (id, text, how it sets goals, deployment and victory conditions); the page, briefing and remembered settings read the list, so TASK-352 can add missions without changing them.
 - [ ] Contact battles are unchanged: the existing `ContactMap` tests pass as they are.
 
 ### B. View
