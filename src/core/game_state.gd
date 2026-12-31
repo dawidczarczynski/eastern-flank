@@ -320,11 +320,13 @@ func radius_of(unit: Unit) -> int:
 
 
 ## Smallest legal distance in metres between the centres of `a` and `b`: both radii + the spacing
-## of the battle's mode (MovementRules).
+## of the battle's mode (MovementRules); a squad may stand closer to the carrier of its platoon.
 func min_distance(a: Unit, b: Unit) -> int:
 	var rules := MovementRules.shipped()
-	var spacing := rules.element_spacing_m if vehicle_level else rules.company_spacing_m
-	return radius_of(a) + radius_of(b) + spacing
+	if vehicle_level:
+		var one_platoon := a.platoon != "" and a.platoon == b.platoon and a.owner_id == b.owner_id
+		return rules.element_distance(a.definition, b.definition, one_platoon)
+	return radius_of(a) + radius_of(b) + rules.company_spacing_m
 
 
 ## The other living units as circles (x, y, radius) the centre of `unit` may not stand in: their

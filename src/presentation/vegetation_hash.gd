@@ -14,31 +14,28 @@ extends RefCounted
 ##
 ## Cosmetic only: no GameState.rng, nothing in the game state reads it.
 
-## ScatterPlanner._mix's multiplier and ForestFill.unit's per-part offset (shared with the forest).
-const MIX_MULTIPLIER := ForestFill.MIX_MULTIPLIER
-const UNIT_MULTIPLIER := ForestFill.UNIT_MULTIPLIER
+## The multipliers of the shared hash (CellHash).
+const MIX_MULTIPLIER := CellHash.MIX_MULTIPLIER
+const UNIT_MULTIPLIER := CellHash.UNIT_MULTIPLIER
 ## Salt step of the value noise's lattice hash (a different stream from the cell hashes).
 const NOISE_SALT := 0x6E01
 
 
 ## The 32-bit hash of a grid cell (ScatterPlanner.tile_seed: seed and salt, then x, then z).
 static func cell_hash(seed_value: int, cell: Vector2i, salt: int) -> int:
-	return ScatterPlanner.tile_seed(seed_value, cell, salt)
+	return CellHash.of(seed_value, cell, salt)
 
 
 ## A value in [0, 1) from the 32-bit hash `h`; `part` picks one of several independent ones
 ## (ForestFill.unit).
 static func unit(h: int, part: int) -> float:
-	return ForestFill.unit(h, part)
+	return CellHash.unit(h, part)
 
 
 ## The jittered point (world XZ) of `cell` on a grid of `spacing` (world units) from its point
 ## hash `h`: the cell centre moved by up to +-jitter / 2 of a cell on each axis (ForestFill.point).
 static func point(h: int, cell: Vector2i, spacing: float, jitter: float) -> Vector2:
-	return Vector2(
-		(cell.x + 0.5 + jitter * (float(h & 0xFFFF) / 65536.0 - 0.5)) * spacing,
-		(cell.y + 0.5 + jitter * (float((h >> 16) & 0xFFFF) / 65536.0 - 0.5)) * spacing
-	)
+	return CellHash.point(h, cell, spacing, jitter)
 
 
 ## Smooth value noise in [0, 1) at (x, z) on a lattice `wavelength` apart (same units as x, z):

@@ -8,7 +8,7 @@ extends RefCounted
 ## to the centre of its navigation cell, so a deployed unit never stands on a closed cell.
 const _GROUND_CLEAR_M := 8.0
 const _CLEAR_DIRECTIONS := 8
-## Lattice step of nearest_valid.
+## Lattice step of nearest_on_lattice.
 const _SEARCH_STEP_M := 10.0
 
 
@@ -39,37 +39,38 @@ static func first_free(points: Array[Vector2], taken: Array[Vector2], spacing_m:
 	return null
 
 
-## The free point nearest `anchor` on the square lattice of `spacing_m` around it (ties: lowest y,
-## then x) that is deployable ground; null when the map has none. The lattice keeps `spacing_m`
-## between the points of one anchor; `taken` keeps it to everything else.
-static func nearest_free(
-	map: TacticalMap, anchor: Vector2, taken: Array[Vector2], spacing_m: float
-) -> Variant:
-	# A ring's points lie between ring x spacing and that times sqrt(2) away, so the best point so
+## The point nearest `anchor` on the lattice of _SEARCH_STEP_M around it (`anchor` first; ties:
+## lowest y, then x), at most `reach` metres to either side, for which `fits` (Callable(Vector2) ->
+## bool) holds; null when there is none.
+static func nearest_on_lattice(anchor: Vector2, reach: float, fits: Callable) -> Variant:
+	var start := TacticalSpace.snap(anchor)
+	if fits.call(start):
+		return start
+	# A ring's points lie between ring x the step and that times sqrt(2) away, so the best point so
 	# far wins once the next ring starts beyond it.
-	var last_ring := ceili(maxf(map.size_m.x, map.size_m.y) / spacing_m)
 	var best: Variant = null
 	var best_key: Array = []
-	for ring in range(1, last_ring + 1):
-		if best != null and ring * spacing_m > best_key[0]:
+	for ring in range(1, ceili(reach / _SEARCH_STEP_M) + 1):
+		if best != null and ring * _SEARCH_STEP_M > best_key[0]:
 			break
 		for y in range(-ring, ring + 1):
 			var step := 1 if absi(y) == ring else 2 * ring
 			for x in range(-ring, ring + 1, step):
-				var p := TacticalSpace.snap(anchor + Vector2(x, y) * spacing_m)
-				var key := [snappedf(Vector2(x, y).length() * spacing_m, 0.001), y, x]
+				var key := [snappedf(Vector2(x, y).length() * _SEARCH_STEP_M, 0.001), y, x]
 				if best != null and not key < best_key:
 					continue
-				if is_free(p, taken, spacing_m) and is_ground(map, p):
+				var p := TacticalSpace.snap(anchor + Vector2(x, y) * _SEARCH_STEP_M)
+				if fits.call(p):
 					best = p
 					best_key = key
 	return best
 
 
 ## Why `unit` may not be deployed at `p` in the running deployment phase, "" when it may. Codes in
-## order: outside_area, off_map, blocked_ground (impassable, or too near impassable ground),
-## too_close (inside the circle of another placed unit, GameState.min_distance). Turning a placed
-## unit on the spot is always allowed.
+## order: outside_area, off_map, blocked_ground (impassable, or too near impassable ground), in a
+## vehicle-level battle water, buildings or trees (PlacementRules), too_close (inside the circle of
+## another placed unit, GameState.min_distance). Turning a placed unit on the spot is always
+## allowed.
 static func problem(state: GameState, unit: Unit, p: Vector2) -> String:
 	return check(state, unit, p)["problem"]
 
@@ -92,6 +93,8 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 		not is_ground(state.map, to) or not Movement.can_stand(state.map, PackedVector3Array(), to)
 	):
 		result["problem"] = "blocked_ground"
+	elif _obstacle(state, unit, to) != "":
+		result["problem"] = _obstacle(state, unit, to)
 	else:
 		var worst := 0.0
 		for other in state.living_units():
@@ -110,9 +113,9 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 	return result
 
 
-## The point nearest `anchor` on the lattice of _SEARCH_STEP_M around it (`anchor` first; ties:
-## lowest y, then x) where `unit`, not placed yet, may be deployed: `problem` is "" there. Null
-## when its player's area has none. Same rules as `check`, with the placed units gathered once.
+## The point nearest `anchor` (nearest_on_lattice) where `unit`, not placed yet, may be deployed:
+## `problem` is "" there. Null when its player's area has none. Same rules as `check`, with the
+## placed units gathered once.
 static func nearest_valid(state: GameState, unit: Unit, anchor: Vector2) -> Variant:
 	var area: DeploymentArea = state.deployment_areas.get(unit.owner_id)
 	if area == null:
@@ -122,37 +125,22 @@ static func nearest_valid(state: GameState, unit: Unit, anchor: Vector2) -> Vari
 		if other.id != unit.id and state.is_placed(other.id):
 			var at := other.position
 			circles.append(Vector3(at.x, at.y, float(state.min_distance(unit, other))))
-	var start := TacticalSpace.snap(anchor)
-	if _is_valid(state.map, area, circles, start):
-		return start
-	var reach := 0.0
-	for corner in area.hull:
-		reach = maxf(reach, anchor.distance_to(corner) + area.margin_m)
-	var best: Variant = null
-	var best_key: Array = []
-	for ring in range(1, ceili(reach / _SEARCH_STEP_M) + 1):
-		if best != null and ring * _SEARCH_STEP_M > best_key[0]:
-			break
-		for y in range(-ring, ring + 1):
-			var step := 1 if absi(y) == ring else 2 * ring
-			for x in range(-ring, ring + 1, step):
-				var key := [snappedf(Vector2(x, y).length() * _SEARCH_STEP_M, 0.001), y, x]
-				if best != null and not key < best_key:
-					continue
-				var p := TacticalSpace.snap(anchor + Vector2(x, y) * _SEARCH_STEP_M)
-				if _is_valid(state.map, area, circles, p):
-					best = p
-					best_key = key
-	return best
-
-
-## The rules of `check` for a point (cheapest first).
-static func _is_valid(
-	map: TacticalMap, area: DeploymentArea, circles: PackedVector3Array, p: Vector2
-) -> bool:
-	for circle in circles:
-		if circle.z > p.distance_to(Vector2(circle.x, circle.y)) and Movement.inside(circle, p):
+	# The rules of `check`, cheapest first.
+	var fits := func(p: Vector2) -> bool:
+		for circle in circles:
+			if circle.z > p.distance_to(Vector2(circle.x, circle.y)) and Movement.inside(circle, p):
+				return false
+		if not area.contains(p) or not state.map.in_bounds(p) or not is_ground(state.map, p):
 			return false
-	if not area.contains(p) or not map.in_bounds(p):
-		return false
-	return is_ground(map, p) and Movement.can_stand(map, PackedVector3Array(), p)
+		if not Movement.can_stand(state.map, PackedVector3Array(), p):
+			return false
+		return _obstacle(state, unit, p) == ""
+	return nearest_on_lattice(anchor, area.reach_from(anchor), fits)
+
+
+## What stands in the way of `unit` at `p` in a vehicle-level battle (StandingGround), else "".
+static func _obstacle(state: GameState, unit: Unit, p: Vector2) -> String:
+	if not state.vehicle_level:
+		return ""
+	var clearance := PlacementRules.clearance_m(unit.definition)
+	return PlacementRules.ground_blocker(state.map, p, clearance)

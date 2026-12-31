@@ -22,15 +22,15 @@ extends RefCounted
 ## base height differs: the full trees stand on the near surface (ForestField.drawn_ground), the
 ## impostors on the lattice, sunk a little.
 
-const POINT_SALT := 0xF0E5
+const POINT_SALT := TreeTrunks.FOREST_SALT
 const VALUE_SALT := 0xF11E
 const PICK_SALT := 0xF1C5
-## ScatterPlanner._mix's multiplier and unit()'s per-part offset (golden ratio).
-const MIX_MULTIPLIER := 0x45D9F3B
-const UNIT_MULTIPLIER := 0x9E3779B1
+## The multipliers of the shared hash (CellHash), as the shader has them.
+const MIX_MULTIPLIER := CellHash.MIX_MULTIPLIER
+const UNIT_MULTIPLIER := CellHash.UNIT_MULTIPLIER
 ## Jitter of a point inside its cell (share of the cell), kept off the cell border so neighbours
 ## never stack.
-const JITTER := 0.8
+const JITTER := TreeTrunks.JITTER
 const SCALE_MIN := 0.8
 const SCALE_RANGE := 0.4
 ## Keep-off mask texels per world unit (~4.5 m at 144 m per unit).
@@ -169,11 +169,7 @@ func lattice_height(x: float, z: float) -> float:
 
 ## The jittered point (world XZ) of a cell.
 func point(cell: Vector2i) -> Vector2:
-	var h := ScatterPlanner.tile_seed(_seed, cell, POINT_SALT)
-	return Vector2(
-		(cell.x + 0.5 + JITTER * (float(h & 0xFFFF) / 65536.0 - 0.5)) * spacing,
-		(cell.y + 0.5 + JITTER * (float((h >> 16) & 0xFFFF) / 65536.0 - 0.5)) * spacing
-	)
+	return CellHash.point(CellHash.of(_seed, cell, POINT_SALT), cell, spacing, JITTER)
 
 
 ## The tree of a grid cell in ScatterPlanner's tree format ({position (y: lattice height),
@@ -279,11 +275,7 @@ func _pick(cell: Vector2i, conifer: bool, mantle := 0.0) -> Dictionary:
 
 ## A value in [0, 1) from the 32-bit hash `h` (`part` picks one of a few independent ones).
 static func unit(h: int, part: int) -> float:
-	var x := (h ^ ((part + 1) * UNIT_MULTIPLIER)) & 0xFFFFFFFF
-	x = ((x ^ (x >> 16)) * MIX_MULTIPLIER) & 0xFFFFFFFF
-	x = ((x ^ (x >> 16)) * MIX_MULTIPLIER) & 0xFFFFFFFF
-	x ^= x >> 16
-	return float(x & 0xFFFFFF) / float(0x1000000)
+	return CellHash.unit(h, part)
 
 
 ## Whether the mask lets a tree stand at (x, z) (MASK_PER_UNIT texels over `area`).

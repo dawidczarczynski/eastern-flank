@@ -104,10 +104,12 @@ const ALLOWED_CORE := {
 	"core/river_widths": LINKS,
 	"core/scenario": PLACES,
 	"core/sight_bounds": GROUND,
+	"core/standing_ground": GROUND,
 	"core/tactical_line_of_sight": PITCH,
 	"core/tactical_map": TILE,
 	"core/tactical_space": PITCH,
 	"core/terrain_surface": GROUND,
+	"core/tree_trunks": SEEDS,
 	"core/water_terrain": GROUND,
 }
 

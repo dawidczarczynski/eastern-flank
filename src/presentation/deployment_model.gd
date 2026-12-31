@@ -11,6 +11,7 @@ const OUTSIDE := "Outside your zone"
 const OFF_MAP := "Off the map"
 const WATER := "Water"
 const TREES := "Too many trees"
+const BUILDINGS := "Buildings"
 const BLOCKED := "Blocked ground"
 const TOO_CLOSE := "Too close to %s"
 ## Looks this far around a refused point for the ground that blocks it (metres).
@@ -80,6 +81,12 @@ static func tag(state: GameState, unit: Unit, point: Vector2) -> Dictionary:
 			result["key"] = OFF_MAP
 		"blocked_ground":
 			result["key"] = _blocker(state, point)
+		"water":
+			result["key"] = WATER
+		"trees":
+			result["key"] = TREES
+		"buildings":
+			result["key"] = BUILDINGS
 		"too_close":
 			var other := state.get_unit(check["unit_id"])
 			if other == null or other.owner_id != unit.owner_id:

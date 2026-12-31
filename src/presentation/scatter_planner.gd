@@ -7,7 +7,7 @@ extends RefCounted
 ## which other tiles are planned: the chunked world plans the tiles of each chunk (`plan_rect`), in
 ## any order, and together they give exactly the eager plan.
 
-const FOREST_TREES := 30
+const FOREST_TREES := TreeTrunks.PLANNED_FOREST_TREES
 const PLAINS_TREES := 4
 const PLAINS_TREE_CHANCE := 0.5
 const TREE_RADIUS := 0.95
@@ -292,16 +292,7 @@ static func coords_near(grid: HexGrid, rect: Rect2) -> Array[Vector2i]:
 
 ## Seed of one tile's stream: a hash of the plan seed, the tile and the stream's salt.
 static func tile_seed(seed_value: int, c: Vector2i, salt: int) -> int:
-	var h := _mix((seed_value ^ salt) & 0xFFFFFFFF)
-	h = _mix(h ^ (c.x & 0xFFFFFFFF))
-	return _mix(h ^ (c.y & 0xFFFFFFFF))
-
-
-## 32-bit integer finaliser (the operands stay below 2^59, no overflow).
-static func _mix(h: int) -> int:
-	h = ((h ^ (h >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
-	h = ((h ^ (h >> 16)) * 0x45D9F3B) & 0xFFFFFFFF
-	return h ^ (h >> 16)
+	return CellHash.of(seed_value, c, salt)
 
 
 ## A thorny thicket (one shrub plus bramble/nettle undergrowth) on the open ground of one land

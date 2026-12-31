@@ -26,11 +26,11 @@ extends RefCounted
 
 enum Kind { NONE, FOREST, OPEN, YOUNG }
 
-const POINT_SALT := 0x7B01
-const VALUE_SALT := 0x7B02
+const POINT_SALT := TreeTrunks.AREA_SALT
+const VALUE_SALT := TreeTrunks.AREA_VALUE_SALT
 ## unit() parts of the value hash.
-const PART_ROLE := 0
-const PART_KEEP := 1
+const PART_ROLE := TreeTrunks.PART_ROLE
+const PART_KEEP := TreeTrunks.PART_KEEP
 const PART_SIZE := 2
 const PART_HEIGHT := 3
 const PART_CONIFER := 4
@@ -43,17 +43,17 @@ const PART_SATURATION := 10
 const PART_PHASE := 11
 const PART_AUTUMN := 12
 const PART_AUTUMN_HUE := 13
-const JITTER := 0.8
+const JITTER := TreeTrunks.JITTER
 ## ScatterPlanner's candidates per hex bounding box (sqrt(3) x 2 world units): COVER_TREE_DRAWS
 ## tree candidates and COVER_EDGE_DRAWS edge candidates.
-const TREE_DRAWS := 40
-const EDGE_DRAWS := 32
-const TREE_SHARE := 40.0 / 72.0
+const TREE_DRAWS := TreeTrunks.AREA_TREE_DRAWS
+const EDGE_DRAWS := TreeTrunks.AREA_EDGE_DRAWS
+const TREE_SHARE := TreeTrunks.AREA_TREE_SHARE
 ## ScatterPlanner: PLAINS_TREES / FOREST_TREES x PLAINS_TREE_CHANCE.
-const OPEN_KEEP := 4.0 / 30.0 * 0.5
-const EDGE_TREE_SHARE := 0.25
+const OPEN_KEEP := TreeTrunks.AREA_OPEN_KEEP
+const EDGE_TREE_SHARE := TreeTrunks.AREA_EDGE_SHARE
 ## World units (hexes): ScatterPlanner.CLEARING_RADIUS, COVER_EDGE_REACH.
-const CLEARING_RADIUS := 0.3
+const CLEARING_RADIUS := TreeTrunks.AREA_CLEARING
 const EDGE_REACH := 0.12
 ## The blurred forest stand (VegetationMasks, 0-255) from which a point is forest.
 const FOREST_FROM := 128
