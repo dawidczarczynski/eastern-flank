@@ -1,6 +1,6 @@
 # TASK-346l: HUD v4 (10/10): the old look removed
 
-- **Status**: blocked
+- **Status**: in progress
 - **Layers**: presentation
 - **Depends on**: TASK-346k
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md
