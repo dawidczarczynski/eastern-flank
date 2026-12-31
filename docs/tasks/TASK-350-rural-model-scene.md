@@ -1,0 +1,52 @@
+# TASK-350: Model scene of the countryside – fields, meadows and tree lines read from far away
+
+- **Status**: in progress
+- **Layers**: presentation (parcels, ground shaders, vegetation), look data
+- **Depends on**: TASK-317g (done) (soft: TASK-322, TASK-252, TASK-198)
+- **Sections**: docs/design/look_references.md 4 and 5; ARCHITECTURE "Terrain rendering"
+- **Model**: opus
+- **Topic**: Visual realism
+- **Tags**: battle-look
+
+## Goal
+
+On a farmland hex of the operational map the land reads as countryside from 700 m to 3.5 km up: a patchwork of narrow fields in distinct crops, meadows, and green between them.
+
+## Context (human, 2026-12-31)
+
+- "The town is fine, but the fields look poor"; "all of the vegetation on the fields and the ground texturing looks weak and bland, above all from a distance". Machine tracks are not the point.
+- Judge on a hex of the operational map, not on a scenario. Hex 38:34 (east of Suwalki): `SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN=38:34`, views `at:27;10;30;4.85` (fields), `at:14;20;30;4.85` (village), `at:20;15;30;10.4`, `at:20;15;30;24`; light `EF_MOOD=clear`, storm as a check.
+- 47:45, called "rural / lakes" in older tasks, is a town with a river: not a field reference.
+- Land without mapped field borders gets small narrow fields, as around Suwalki and in Podlasie.
+
+## Stages
+
+1. Patchwork to the horizon and distinct crop colours, then a before / after for the human.
+2. Structure of grain, meadow and plough readable from afar.
+3. Balks, tree lines, shrubs and the surroundings of farmsteads.
+
+## Acceptance criteria (testable)
+
+- [ ] A battle cut from the operational map fills its open land with fields; most are at least 2.5 times longer than wide, some are big (test).
+- [ ] Fields stay off town lawns and parks, and take no trees from forests (tests).
+- [ ] Rape is at least 1.3 times as bright as wheat after the ULTRA tone; ground outside fields keeps its tone (test).
+- [ ] The town views `scene_estate_*` look as before.
+- [ ] `suwalki_battle` keeps its parcels.
+- [ ] `tools/perf.sh --suite --compare` passes and is recorded; load time of 38:34 is measured before and after.
+
+## Playtest (for the human)
+
+1. Terrain viewer, hex 38:34, `--quality=ultra`: look from 700 m, 1.5 km and 3.5 km, then turn the camera.
+2. Check for forests without trees, wheat between town blocks, hard field edges at villages, flicker while zooming.
+
+## Player manual
+
+none (look only)
+
+## Out of scope
+
+- Town look, unit models, HUD, regular machine streaks (TASK-322).
+
+## Implementation notes
+
+_In progress._

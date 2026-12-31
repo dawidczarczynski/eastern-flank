@@ -87,8 +87,8 @@ static func colour_job(
 	)
 
 
-## The real field parcels (TASK-215b, RealParcels) of the battle's imported map; null when the map
-## has no parcel polygons (tactical layers).
+## The real field parcels (TASK-215b, RealParcels) of the battle's imported map; a tactical layer
+## has no parcel polygons, its open land is filled with fields (TASK-350). Null without a map.
 static func parcels_for_battle(
 	setup: BattleSetup, scenario_name: String, seed_value: int
 ) -> RealParcels:
@@ -96,7 +96,7 @@ static func parcels_for_battle(
 	if String(where[0]) == "":
 		return null
 	if TacticalLayer.find(where[0]) != null:
-		return null
+		return RealParcels.open_land(String(where[0]).hash() & 0x7FFFFFFF)
 	return RealParcels.from_imported(ImportedMap.find(where[0]))
 
 

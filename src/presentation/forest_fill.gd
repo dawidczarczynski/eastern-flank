@@ -86,7 +86,9 @@ func _init(
 	_lattice = lattice
 	_seed = seed_value
 	area = fill_area
-	_parcels = parcels
+	# The land cover alone says where forest is (TASK-350): a field that fills open land may reach
+	# under it unseen, and must not take its trees.
+	_parcels = null if RealParcels.is_open_land(parcels) else parcels
 	var d := VegetationRanges.values(v)
 	spacing = spacing_of(d)
 	_clearing = MapScale.to_units(float(d["forest_clearing_m"]))

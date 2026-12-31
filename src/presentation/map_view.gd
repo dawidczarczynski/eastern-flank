@@ -413,9 +413,11 @@ func build(grid: HexGrid) -> void:
 	# Farmland parcels (TASK-108f) over the mesh and the near backdrop; null without fields. Baked
 	# on a worker thread while the terrain and the backdrop are built (it reads the grid only).
 	_parcels = null
-	var bake_rect := rect.grow(PARCEL_MARGIN)
-	var baked: Array = [null]
 	var real := real_parcels
+	# Fields that fill the open land go on to the end of the drawn land (TASK-350).
+	var filled := real != null and real.osm_count == 0
+	var bake_rect := rect.grow(BACKDROP_WIDTH if filled else PARCEL_MARGIN)
+	var baked: Array = [null]
 	var look := _look
 	var paving := town_ground
 	var parcel_map := TacticalMap.from_grid(grid, land_cover)
@@ -426,6 +428,7 @@ func build(grid: HexGrid) -> void:
 		baked[0] = FieldParcels.bake(parcel_map, bake_rect, mpp, {}, look, real)
 		if paving != null:  # with or without plants: the ground is drawn on every quality
 			paving.clear_parcels(baked[0])
+			paving.clear_open_fields(baked[0])
 		bake_span[1] = Time.get_ticks_usec()
 	_bake_task = -1
 	if threads:

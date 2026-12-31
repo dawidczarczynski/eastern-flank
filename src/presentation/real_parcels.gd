@@ -81,6 +81,19 @@ static func from_imported(map: ImportedMap, seed_value: int = -1) -> RealParcels
 	return result
 
 
+## The parcels of a map without parcel polygons (the tactical layer of the operational map,
+## TASK-350): paint() fills its open land.
+static func open_land(seed_value: int) -> RealParcels:
+	var result := from_polygons([], seed_value, 1.0, RealParcelLook.load_open_land())
+	result.fill_on = true
+	return result
+
+
+## Whether `map` holds only fields that fill the open land (open_land).
+static func is_open_land(map: ParcelMap) -> bool:
+	return map != null and map.real != null and map.real.osm_count == 0
+
+
 ## Parcels from `polygons` ([{rings, edges (optional, PARCEL_EDGE_* per vertex and ring),
 ## landuse (optional, &"farmland"), id (optional, the index)}]); `metres_scale` = view metres per
 ## real metre (the subdivision threshold is in real hectares).

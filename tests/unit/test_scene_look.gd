@@ -251,3 +251,15 @@ func test_distant_leaf_cards_keep_their_cover() -> void:
 	)
 	var kept := SceneTrees._share(SceneTrees._alphas(level), 1.0)
 	assert_true(absf(kept - wanted) < 0.12, "%.2f of %.2f" % [kept, wanted])
+
+
+## TASK-350: field parcels stay apart in brightness and hue; the ground beside them is as before.
+func test_fields_keep_their_crops_apart() -> void:
+	var look := SceneLook.shipped()
+	var catalog := CropCatalog.load_default()
+	var wheat := catalog.get_kind(&"wheat").colour.srgb_to_linear()
+	var rape := catalog.get_kind(&"rape").colour.srgb_to_linear()
+	var town := luma(look.ground_tone(rape)) / luma(look.ground_tone(wheat))
+	var field := luma(look.ground_tone(rape, 1.0)) / luma(look.ground_tone(wheat, 1.0))
+	assert_true(town < 1.2 and field > 1.3, "rape / wheat %.2f -> %.2f" % [town, field])
+	assert_true(look.ground_tone(wheat, 0.0).is_equal_approx(look.ground_tone(wheat)))

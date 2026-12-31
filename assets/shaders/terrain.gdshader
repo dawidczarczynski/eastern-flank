@@ -354,7 +354,7 @@ void fragment() {
 		albedo = mix(albedo, worn_color * (0.6 + 0.8 * dot(albedo, vec3(1.0))), worn);
 	}
 	// ULTRA's ground colours (TASK-317c); off (as it is) on HIGH.
-	albedo = scene_ground(albedo, xz, foot_m);
+	albedo = scene_field_ground(albedo, xz, foot_m, ground.parcel_keep);
 
 	float water_cover = 0.0;
 	vec3 water_sky = vec3(0.0);

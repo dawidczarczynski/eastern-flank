@@ -5,6 +5,8 @@ extends Resource
 ## only: the simulation never reads it.
 
 const DEFAULT_PATH := "res://data/fields/real_parcels.tres"
+## The fields of the operational map's battles (TASK-350): no parcel polygons, all of it filled.
+const OPEN_LAND_PATH := "res://data/fields/open_land_parcels.tres"
 
 ## OSM polygons larger than this are cut across their long axis into parcels of equal area
 ## (ceil(area / large_parcel_ha)).
@@ -18,6 +20,15 @@ const DEFAULT_PATH := "res://data/fields/real_parcels.tres"
 @export var fill_target_ha: float = 4.0
 @export_range(0.0, 0.9) var fill_size_spread: float = 0.6
 @export var min_parcel_ha: float = 0.15
+## Long narrow fields (TASK-350): blocks under fill_block_ha are cut lengthwise while a strip stays
+## at most this many times longer than wide (0: across the longer side only, squarish fields).
+@export var fill_strip_ratio: float = 0.0
+@export var fill_block_ha: float = 12.0
+## Share of the field systems with big fields, and how many times fill_target_ha theirs are.
+@export_range(0.0, 1.0) var fill_big_share: float = 0.0
+@export var fill_big_scale: float = 4.0
+## Share of the fill fields that are meadow or green cereal (RealParcels.MEADOW_SHARES).
+@export_range(0.0, 1.0) var fill_meadow_share: float = 0.0
 ## Share of the field system borders and of the inner parcel splits that carry a hedge (balk and
 ## a tree line).
 @export_range(0.0, 1.0) var system_hedge_share: float = 0.7
@@ -40,3 +51,7 @@ const DEFAULT_PATH := "res://data/fields/real_parcels.tres"
 ## The shipped look (ResourceLoader caches it).
 static func load_default() -> RealParcelLook:
 	return load(DEFAULT_PATH) as RealParcelLook
+
+
+static func load_open_land() -> RealParcelLook:
+	return load(OPEN_LAND_PATH) as RealParcelLook

@@ -45,6 +45,10 @@ scene_ground_earth={
 "type": "vec4",
 "value": Vector4(1, 1, 1, 144.34)
 }
+scene_crop_tone={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
 scene_street={
 "type": "vec4",
 "value": Vector4(1, 1, 0, 0)

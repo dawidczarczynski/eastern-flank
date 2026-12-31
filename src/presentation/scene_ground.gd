@@ -7,6 +7,7 @@ extends RefCounted
 const TONE := &"scene_ground_tone"
 const GREEN := &"scene_ground_green"
 const EARTH := &"scene_ground_earth"
+const CROP := &"scene_crop_tone"
 const STREET := &"scene_street"
 const LEAF := &"scene_leaf_specular"
 const UNIT_LIGHT := &"scene_unit_light"
@@ -139,6 +140,7 @@ static func values_of(look: SceneLook) -> Dictionary:
 		TONE: Vector4(look.ground_gain, look.ground_knee, look.ground_own_hue, 1.0),
 		GREEN: Vector4(green.r, green.g, green.b, look.ground_swing),
 		EARTH: Vector4(earth.r, earth.g, earth.b, MapScale.metres_per_unit),
+		CROP: Vector4(look.crop_gain, look.crop_knee, look.crop_own_hue, 0.0),
 		STREET: Vector4(look.asphalt_gain, look.paving_gain, look.street_wear, look.kerb_dirt_m),
 		LEAF: look.leaf_specular,
 	}

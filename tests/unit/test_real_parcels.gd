@@ -244,7 +244,34 @@ func test_bake_without_parcels_is_deterministic() -> void:
 		_digest(FieldParcels.bake(TacticalMap.from_grid(grid), suwalki, 5.0, {}, look)),
 		DIGEST_SUWALKI_TRUE
 	)
-	assert_eq(BattleCover.parcels_for_battle(null, "contact_battle", 1), null, "no polygons")
+
+
+## TASK-350: a battle cut from the operational map has no parcel polygons; its open land is filled
+## with long narrow fields and some big ones.
+func test_an_operational_battle_fills_its_open_land() -> void:
+	var real := BattleCover.parcels_for_battle(null, "contact_battle", 1)
+	assert_true(real != null and real.fill_on)
+	assert_eq(real.osm_count, 0)
+	var made := ParcelFill.make(Rect2(0, 0, 3000, 3000), [], null, real.settings, 7)
+	assert_eq(made, ParcelFill.make(Rect2(0, 0, 3000, 3000), [], null, real.settings, 7))
+	var sizes := PackedFloat64Array()
+	var narrow := 0
+	for polygon: Dictionary in made["polygons"]:
+		var ring: PackedVector2Array = polygon["rings"][0]
+		var axis := RealParcels.long_axis(ring)
+		var side := Vector2(-axis.y, axis.x)
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for p in ring:
+			lo = lo.min(Vector2(p.dot(axis), p.dot(side)))
+			hi = hi.max(Vector2(p.dot(axis), p.dot(side)))
+		if hi.x - lo.x >= 2.5 * (hi.y - lo.y):
+			narrow += 1
+		sizes.append(RealParcels.area(polygon["rings"]) / HA)
+	sizes.sort()
+	assert_true(_percentile(sizes, 0.5) < 2.5, "median %.2f ha" % _percentile(sizes, 0.5))
+	assert_true(_percentile(sizes, 0.97) > 3.5, "big fields %.2f ha" % _percentile(sizes, 0.97))
+	assert_true(narrow * 2 > sizes.size(), "%d of %d narrow" % [narrow, sizes.size()])
 
 
 func test_suwalki_parcels_have_distinct_neighbours_and_real_sizes() -> void:

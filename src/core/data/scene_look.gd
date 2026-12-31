@@ -12,6 +12,11 @@ const PATH := "res://data/visuals/scene_look.tres"
 @export var ground_gain := 0.6
 @export var ground_knee := 0.3
 @export_range(0.0, 1.0) var ground_own_hue := 0.25
+## The same three for field parcels (TASK-350): fields keep their crop's colour and brightness, so
+## the patchwork reads from far away.
+@export var crop_gain := 0.45
+@export var crop_knee := 0.9
+@export_range(0.0, 1.0) var crop_own_hue := 0.6
 ## What yellow ground is pulled to: growing ground, bare and dry ground.
 @export var ground_green := Color("#4a5a30")
 @export var ground_earth := Color("#5c4c36")
@@ -77,18 +82,21 @@ func look() -> Dictionary:
 
 
 ## The colour of ground of `albedo` (linear) without the wandering tones: the twin of
-## scene_ground_colour in scene_ground.gdshaderinc.
-func ground_tone(albedo: Color) -> Color:
+## scene_ground_colour in scene_ground.gdshaderinc. `crop` 0 .. 1: share of a field parcel.
+func ground_tone(albedo: Color, crop := 0.0) -> Color:
+	var gain := lerpf(ground_gain, crop_gain, crop)
+	var knee := lerpf(ground_knee, crop_knee, crop)
+	var own_hue := lerpf(ground_own_hue, crop_own_hue, crop)
 	var lum := maxf(_luma(albedo), 1e-4)
 	var chroma := (
 		maxf(albedo.r, maxf(albedo.g, albedo.b)) - minf(albedo.r, minf(albedo.g, albedo.b))
 	)
-	var pull := smoothstep(0.15, 0.6, chroma / lum) * (1.0 - ground_own_hue)
+	var pull := smoothstep(0.15, 0.6, chroma / lum) * (1.0 - own_hue)
 	var green := clampf(0.5 + (albedo.g - albedo.r) / lum * 1.6, 0.0, 1.0)
 	var target := ground_earth.srgb_to_linear().lerp(ground_green.srgb_to_linear(), green)
 	target = target * (1.0 / maxf(_luma(target), 1e-4))
 	var hue := (albedo * (1.0 / lum)).lerp(target, pull)
-	var result := hue * (lum * ground_gain / (1.0 + lum / ground_knee))
+	var result := hue * (lum * gain / (1.0 + lum / knee))
 	result.a = albedo.a
 	return result
 

@@ -52,7 +52,8 @@ static func make(
 				hi = hi.max(Vector2(p.dot(u), p.dot(v)))
 			var leaves: Array[Rect2] = []
 			var cuts: Array = []
-			_split(Rect2(lo, hi - lo), key, 0, settings, leaves, cuts)
+			var big := FieldParcels.unit_hash(key, 9, 0, 0) < settings.fill_big_share
+			_split(Rect2(lo, hi - lo), key, 0, settings, leaves, cuts, big)
 			var index := 0
 			var kept := polygons.size()
 			for leaf in leaves:
@@ -74,9 +75,11 @@ static func make(
 				if look != null and not _shows(poly, look, m):
 					continue
 				var id := ID_BASE + ((cz - first.y) * (last.x - first.x + 1) + cx - first.x) * 256
-				polygons.append(
-					{"rings": rings, "landuse": &"farmland", "id": id + index, "axis": angle}
-				)
+				var use := &"farmland"
+				var draw := FieldParcels.unit_hash(key, 19, index, 0)
+				if draw < settings.fill_meadow_share:
+					use = &"meadow"
+				polygons.append({"rings": rings, "landuse": use, "id": id + index, "axis": angle})
 			if polygons.size() == kept:
 				continue  # nothing of this field system shows
 			for cut: Array in cuts:
@@ -147,12 +150,21 @@ static func _direction(site: Vector2, axes: Array, reach: float, key: int) -> fl
 
 
 ## Splits `rect` (u, v frame) across its longer side until it is about the target size; the leaves
-## go to `leaves`, every cut as [from (u, v), to (u, v), key] to `cuts`.
+## go to `leaves`, every cut as [from (u, v), to (u, v), key] to `cuts`. Small blocks are cut
+## lengthwise into strips (fill_strip_ratio) unless the field system has `big` fields.
 static func _split(
-	rect: Rect2, key: int, depth: int, settings: RealParcelLook, leaves: Array[Rect2], cuts: Array
+	rect: Rect2,
+	key: int,
+	depth: int,
+	settings: RealParcelLook,
+	leaves: Array[Rect2],
+	cuts: Array,
+	big := false
 ) -> void:
 	var spread := settings.fill_size_spread * (2.0 * FieldParcels.unit_hash(key, 5, 0, 0) - 1.0)
 	var target := settings.fill_target_ha * 10000.0 * (1.0 + spread)
+	if big:
+		target *= settings.fill_big_scale
 	if rect.get_area() <= target * 1.4 or depth >= MAX_DEPTH:
 		leaves.append(rect)
 		return
@@ -160,7 +172,7 @@ static func _split(
 	var a := Rect2(rect)
 	var b := Rect2(rect)
 	var cut: Array
-	if rect.size.x >= rect.size.y:
+	if _cut_across_x(rect, settings, big):
 		a.size.x = rect.size.x * f
 		b.position.x = rect.position.x + a.size.x
 		b.size.x = rect.size.x - a.size.x
@@ -171,8 +183,19 @@ static func _split(
 		b.size.y = rect.size.y - a.size.y
 		cut = [Vector2(rect.position.x, b.position.y), Vector2(rect.end.x, b.position.y), key]
 	cuts.append(cut)
-	_split(a, FieldParcels.hash4(key, depth, 0, SALT), depth + 1, settings, leaves, cuts)
-	_split(b, FieldParcels.hash4(key, depth, 1, SALT), depth + 1, settings, leaves, cuts)
+	_split(a, FieldParcels.hash4(key, depth, 0, SALT), depth + 1, settings, leaves, cuts, big)
+	_split(b, FieldParcels.hash4(key, depth, 1, SALT), depth + 1, settings, leaves, cuts, big)
+
+
+## Whether `rect` is cut into a left and a right part: across its longer side, but a small block is
+## cut lengthwise while its halves stay within fill_strip_ratio.
+static func _cut_across_x(rect: Rect2, settings: RealParcelLook, big: bool) -> bool:
+	var wide := rect.size.x >= rect.size.y
+	if big or rect.get_area() > settings.fill_block_ha * 10000.0:
+		return wide
+	var long_m := maxf(rect.size.x, rect.size.y)
+	var short_m := minf(rect.size.x, rect.size.y)
+	return not wide if 2.0 * long_m <= settings.fill_strip_ratio * short_m else wide
 
 
 ## Whether some of `poly` lies on land a field can be on: its centroid or a point halfway to one

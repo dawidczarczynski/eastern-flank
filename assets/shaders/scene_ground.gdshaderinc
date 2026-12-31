@@ -16,6 +16,10 @@ global uniform vec4 scene_ground_green;
 // rgb: the brown earth, w: metres per world unit.
 global uniform vec4 scene_ground_earth;
 
+// Field parcels (TASK-350): x gain, y luminance at which it has halved, z share of the crop's own
+// hue, so that one field differs from the next.
+global uniform vec4 scene_crop_tone;
+
 // Streets: x factor of asphalt, y of paving, z strength of the wear (0: off), w width of the dirt
 // along the kerbs (metres).
 global uniform vec4 scene_street;
@@ -38,17 +42,19 @@ float scene_noise(vec2 p) {
 }
 
 // `soft` -1 .. 1: the soft tone at the point (scene_soft; 0 for the mean colour).
-vec3 scene_ground_colour(vec3 albedo, float soft) {
+// `crop` 0 .. 1: how much of the ground is a field parcel (scene_crop_tone).
+vec3 scene_ground_colour(vec3 albedo, float soft, float crop) {
+	vec3 tone = mix(scene_ground_tone.xyz, scene_crop_tone.xyz, crop);
 	float lum = max(dot(albedo, SCENE_LUMA), 1e-4);
 	vec3 hue = albedo / lum;
 	// Grey (paving, asphalt) stays grey; yellow and orange ground is pulled.
 	float chroma = max(albedo.r, max(albedo.g, albedo.b)) - min(albedo.r, min(albedo.g, albedo.b));
-	float pull = smoothstep(0.15, 0.6, chroma / lum) * (1.0 - scene_ground_tone.z);
+	float pull = smoothstep(0.15, 0.6, chroma / lum) * (1.0 - tone.z);
 	float green = clamp(0.5 + (albedo.g - albedo.r) / lum * 1.6 + 0.35 * soft, 0.0, 1.0);
 	vec3 target = mix(scene_ground_earth.rgb, scene_ground_green.rgb, green);
 	target /= max(dot(target, SCENE_LUMA), 1e-4);
 	hue = mix(hue, target, pull);
-	float gain = scene_ground_tone.x / (1.0 + lum / scene_ground_tone.y);
+	float gain = tone.x / (1.0 + lum / tone.y);
 	return hue * lum * gain * (1.0 + scene_ground_green.w * soft);
 }
 
@@ -67,10 +73,14 @@ float scene_soft(vec2 xz, float foot_m) {
 	return clamp(0.5 * wide + 0.35 * mid + 0.3 * fine, -1.0, 1.0);
 }
 
-vec3 scene_ground(vec3 albedo, vec2 xz, float foot_m) {
+vec3 scene_field_ground(vec3 albedo, vec2 xz, float foot_m, float crop) {
 	if (scene_ground_tone.w < 0.5) {
 		return albedo;
 	}
-	return scene_ground_colour(albedo, scene_soft(xz, foot_m));
+	return scene_ground_colour(albedo, scene_soft(xz, foot_m), crop);
+}
+
+vec3 scene_ground(vec3 albedo, vec2 xz, float foot_m) {
+	return scene_field_ground(albedo, xz, foot_m, 0.0);
 }
 #endif

@@ -151,6 +151,34 @@ func clear_parcels(parcels: ParcelMap) -> void:
 			parcels.image.fill_rect(pixels, Color.BLACK)
 
 
+## Erases the fields that fill the open land (RealParcels.is_open_land) from the parks, lawns and rough
+## grass of the towns: no wheat between the blocks. One look per land-cover cell a field may show on;
+## at the edge of a village the noisy outline of the cover ends the field.
+func clear_open_fields(parcels: ParcelMap) -> void:
+	if parcels == null or parcels.look == null or not RealParcels.is_open_land(parcels):
+		return
+	var cover := parcels.look.cover
+	var kinds := cover.cells()
+	var marks := near.get_data()
+	var side := cover.cell_size * metres_per_unit / parcels.metres_per_pixel
+	var pixels := ceili(side) + 1
+	for y in cover.height:
+		for x in cover.width:
+			if (CoverLook.PARCEL_KINDS_MASK >> kinds[y * cover.width + x]) & 1 == 0:
+				continue
+			var at := cover.origin + Vector2(x, y) * cover.cell_size
+			var c := Vector2i(((at - origin) * metres_per_unit / TownData.CELL_M).floor())
+			if c.x < 0 or c.y < 0 or c.x >= _size.x or c.y >= _size.y:
+				continue
+			if marks[c.y / NEAR_CELLS * near.get_width() + c.x / NEAR_CELLS] == 0:
+				continue
+			if _bytes[c.y * _size.x + c.x] == 0:
+				continue
+			var corner := (at * metres_per_unit - parcels.origin_m) / parcels.metres_per_pixel
+			var from := Vector2i((corner - Vector2.ONE * side * 0.5).floor())
+			parcels.image.fill_rect(Rect2i(from, Vector2i(pixels, pixels)), Color.BLACK)
+
+
 ## The hard cells in the `squares` of `near` as rectangles of cells. Looks at the squares with town
 ## ground alone, eight cells at a time.
 func _hard_rects(squares: Rect2i) -> Array[Rect2i]:

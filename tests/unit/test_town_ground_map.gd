@@ -220,6 +220,32 @@ func test_the_parcels_leave_the_hard_ground() -> void:
 	_map(rows).clear_parcels(null)
 
 
+## TASK-350: the fields that fill open land stay out of the towns' lawns (class 5), other maps' not.
+func test_the_fill_fields_leave_the_lawns() -> void:
+	MapScale.metres_per_unit = UNITS_M
+	var rows: Array[String] = []
+	for y in 32:
+		rows.append("5".repeat(16) + "0".repeat(16))
+	var town := _map(rows)
+	var kinds := PackedByteArray()
+	kinds.resize(64)
+	kinds.fill(LandCover.Kind.OPEN)
+	var cell := 16.0 / UNITS_M
+	var parcels := ParcelMap.new()
+	parcels.metres_per_pixel = 4.0
+	parcels.look = CoverLook.make(
+		LandCover.from_cells(kinds, 8, 8, Vector2.ONE * cell * 0.5, cell)
+	)
+	parcels.image = Image.create(32, 32, false, Image.FORMAT_RGB8)
+	parcels.image.fill(Color(1.0 / 255.0, 0.5, 0.5))
+	town.clear_open_fields(parcels)
+	assert_true(parcels.image.get_pixel(2, 2).r > 0.0, "a map with its own parcels keeps them")
+	parcels.real = RealParcels.open_land(1)
+	town.clear_open_fields(parcels)
+	assert_eq(parcels.image.get_pixel(2, 2).r, 0.0, "lawn")
+	assert_true(parcels.image.get_pixel(28, 16).r > 0.0, "open land")
+
+
 ## The points of `map` (world units, `m` metres each) at `points` (metres) against `ground`; how
 ## many of them lie on town ground.
 func _count_matches(

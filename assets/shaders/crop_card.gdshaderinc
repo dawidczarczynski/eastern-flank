@@ -163,9 +163,9 @@ bool crop_card(
 	// ULTRA's ground colours (TASK-317c), compiled in only there (SceneGround.shader_of): behind a
 	// uniform branch this code cost HIGH 0.3 ms in a crop field.
 	float soft = scene_soft(c.world.xz, 1.0);
-	c.head = scene_ground_colour(c.head, soft);
-	c.stem = scene_ground_colour(c.stem, soft);
-	c.ground_blend.rgb = scene_ground_colour(c.ground_blend.rgb, soft);
+	c.head = scene_ground_colour(c.head, soft, 1.0);
+	c.stem = scene_ground_colour(c.stem, soft, 1.0);
+	c.ground_blend.rgb = scene_ground_colour(c.ground_blend.rgb, soft, 1.0);
 #endif
 	return true;
 }

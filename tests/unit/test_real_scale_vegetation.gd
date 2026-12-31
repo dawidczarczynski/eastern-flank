@@ -101,6 +101,23 @@ func test_scatter_is_deterministic() -> void:
 	assert_true(other.plan_rect(rect) != first, "another seed")
 
 
+## TASK-350: a field that fills open land may reach under a forest unseen; the trees stay.
+func test_a_fill_field_takes_no_forest_trees() -> void:
+	var map := TacticalMap.from_grid(_forest_grid(3))
+	var area := Rect2(-4.0, -4.0, 8.0, 8.0)
+	var rect := Rect2(-0.5, -0.5, 1.0, 1.0)
+	var parcels := ParcelMap.new()
+	parcels.metres_per_pixel = MapScale.metres_per_unit
+	parcels.origin_m = area.position * MapScale.metres_per_unit
+	parcels.image = Image.create(8, 8, false, Image.FORMAT_RGB8)
+	parcels.image.fill(Color(1.0 / 255.0, 0.5, 0.5))
+	var free := ForestFill.new(map, _flat, SEED, area).plan_rect(rect)
+	assert_true(free.size() > 0)
+	assert_eq(ForestFill.new(map, _flat, SEED, area, parcels).plan_rect(rect).size(), 0)
+	parcels.real = RealParcels.open_land(1)
+	assert_eq(ForestFill.new(map, _flat, SEED, area, parcels).plan_rect(rect), free)
+
+
 func test_real_size_summer_greens_replace_the_looks_yellowed_leaves() -> void:
 	# At real size thousands of crowns show the leaf colour: the look's yellowed birch and its
 	# autumn share read as a beige forest, so the real scale has its own greens (TASK-135
