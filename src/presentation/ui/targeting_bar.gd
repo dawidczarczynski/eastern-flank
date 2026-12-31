@@ -2,7 +2,7 @@ class_name TargetingBar
 extends FramedPanel
 ## Targeting mode bar (HUD v3 "06 Notices"): 16 px amber hatch | amber block with the mode title |
 ## unit · instruction · keycaps (`LMB`, `RMB`/`ESC`), inside a 1 px rgba(232,176,74,.6) border.
-## Anchored by its owner (BattleHud: top 118, centred). Ignores the mouse. The targeting mode
+## Placed by its owner (BattleHud: under the time line). Ignores the mouse. The targeting mode
 ## itself arrives with TASK-081/082; this is only the display.
 
 const HATCH_WIDTH := 16

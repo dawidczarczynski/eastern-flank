@@ -229,3 +229,17 @@ func test_devtools_page_stores_the_chosen_size() -> void:
 	assert_eq(GameSettings.load_hud_size(TEMP), 150)
 	assert_true(page.size_buttons[2].button_pressed)
 	page.free()
+
+
+func test_time_line_events_make_room_for_the_goals_and_each_other() -> void:
+	var line := HudTimeLine.new()
+	line.steps = 12
+	line.events = [
+		{"at": 2.0, "text": "Smoke clears"},
+		{"at": 11.0, "text": "Smoke clears"},
+		{"at": 12.0, "text": "Last turn"},
+	]
+	assert_eq(line.event_rows(), [0, 0, 1] as Array[int])
+	line.goals = [HudTimeLine.Goal.NONE]
+	assert_eq(line.event_rows(), [1, 0, 1] as Array[int])
+	line.free()

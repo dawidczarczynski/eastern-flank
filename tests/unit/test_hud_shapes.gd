@@ -133,16 +133,6 @@ func _polygon_area(poly: PackedVector2Array) -> float:
 	return sum * 0.5
 
 
-func test_ruler_ticks() -> void:
-	var pts := HudShapes.ruler_ticks()
-	assert_eq(pts.size(), 122)  # 61 ticks, two points each
-	assert_eq(pts[1].y, 8.0)  # tick 0 is tall
-	assert_eq(pts[11].y, 5.0)  # tick 5
-	assert_eq(pts[3].y, 3.0)  # tick 1
-	assert_eq(pts[21].y, 8.0)  # tick 10
-	assert_eq(pts[120].x, 300.5)  # last tick spans the 300 px ruler
-
-
 func test_corner_bracket_arms() -> void:
 	var tl := HudShapes.corner_bracket(0, Vector2(100, 60), 9.0, 1.0)
 	assert_eq(tl, PackedVector2Array([Vector2(-1, 8), Vector2(-1, -1), Vector2(8, -1)]))

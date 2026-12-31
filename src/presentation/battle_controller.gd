@@ -24,11 +24,6 @@ const PREBUILD_CHUNK_BUDGET_USEC := 50000
 ## Drawn frames the loading screen waits for the far sun shadow bake (TASK-234) before the battle
 ## goes on without it (the bake takes one; a threaded renderer may need a few).
 const FAR_SHADOW_FRAMES := 30
-## Gap above the terrain / unit strip slot in the bottom bar (the strips share one fixed height).
-const SLOT_PADDING_TOP := 9
-## The unit strip's tab ("JEDNOSTKA · WŁASNA") is wider than its title column: reserve that, so the
-## bar's centre zone does not shift when the strip replaces the terrain strip.
-const SLOT_WIDTH_SLACK := 12
 const WARM_UP_MAX_MS := 4000
 ## A model this far (world units) behind the ground under the cursor is still picked: the ray leaves
 ## the ground hit under its wheels or its far side.
@@ -124,8 +119,8 @@ var _portraits: PortraitRenderer
 var _target_ring := TargetRingController.new()  # TASK-089b: target tag, crosshair, target ring
 var _orders := OrdersMenuController.new()  # TASK-082: radial orders menu on own units
 var _hud: BattleHud
-var _terrain_panel: TerrainPanel
-var _unit_strip: StaffMapUnitStrip  # a unit in the terrain strip's slot (as on the staff map)
+## What the player may know of the units; the HUD, the minimap and the unit views ask it.
+var _knowledge := BattleKnowledge.new()
 var _fire_support_mode := false  # TASK-099b: waiting for a click on a visible enemy company
 ## Metre point (Vector2) on the ground under the cursor, null off the map; _hovered_unit_id is the
 ## unit under it.
@@ -214,7 +209,7 @@ func _ready() -> void:
 	_audio = AudioDirector.create(self, _camera_rig, state.map.grid(), _map_view.hex_size)
 
 	_build_hud_root()
-	_build_bottom_left_stack()
+	_build_unit_menus()
 	loading.set_progress(LOAD_AFTER_HUD)
 	loading.set_status("BUILDING THE TERRAIN")
 	await _next_frame()
@@ -354,8 +349,8 @@ func _ready() -> void:
 	_map_view.end_warm_up()
 	LoadTimeline.done("warm_up")
 	_conceal_enemy()
-	if deployment:  # already behind the briefing: the turn bar must not count the enemy's units
-		_hud.set_deployment(DeploymentModel.hud_view(state, human_player, -1))
+	if deployment:  # already behind the briefing
+		_hud.set_deployment(DeploymentModel.hud_view(state, human_player, -1), state)
 	_refresh_hud()
 	_refresh_selection_ui()
 	loading.finish()
@@ -363,7 +358,7 @@ func _ready() -> void:
 	if defers_terrain_macro(full):
 		_finish_terrain_macro_after(timeline)  # a coroutine: runs on after the loading screen
 	is_built = true
-	_update_zoom_indicator()
+	_update_minimap_camera()
 	if campaign:
 		_briefing.present(setup, human_player, _battle_name()["lines"])
 		_place_briefing()
@@ -396,7 +391,7 @@ func _begin_deployment_command() -> BeginDeploymentCommand:
 
 ## Whether the player may not know of units of `owner_id` yet: the enemy's before START BATTLE.
 func _hides(owner_id: int) -> bool:
-	return deployment and owner_id != human_player
+	return not _knowledge.knows_owner(owner_id)
 
 
 ## The enemy's models, drawn so far behind the loading screen (warm renderer), go out of sight.
@@ -408,6 +403,7 @@ func _conceal_enemy() -> void:
 ## START BATTLE: the enemy appears and all units press down the grass where they stand.
 func _on_deployment_ended() -> void:
 	deployment = false
+	_knowledge.enemy_hidden = false
 	_phase_over = true
 	_deployment.finish()
 	for id: int in _unit_views:
@@ -809,16 +805,10 @@ func _setup_graphics_quality() -> void:
 	_map_view.quality = quality
 
 
-## The minimap (TASK-280): terrain from the map's land cover, clicks move the camera.
+## The minimap (TASK-346d): the land from the map's cover, clicks select units and move the camera.
 func _setup_minimap(state: GameState) -> void:
 	var minimap := _hud.minimap()
-	minimap.setup_map(
-		state.map.grid(),
-		_map_view.land_cover,
-		_camera_rig.bounds(),
-		_map_view.hex_size,
-		human_player
-	)
+	minimap.setup_map(state.map.grid(), _map_view.land_cover, _camera_rig.bounds())
 	minimap.navigate.connect(
 		func(world: Vector2, live: bool) -> void:
 			if live:
@@ -827,18 +817,47 @@ func _setup_minimap(state: GameState) -> void:
 				_camera_rig.ease_to(world)
 	)
 	minimap.north_pressed.connect(func() -> void: _camera_rig.ease_to(_camera_rig.target(), 0.0))
-	minimap.reset_pressed.connect(func() -> void: _camera_rig.reset_view())
 	minimap.zoom_notch.connect(func(notches: float) -> void: _camera_rig.zoom_step(notches))
-	_update_minimap_units()
+	_refresh_hud_units()
 
 
-func _update_minimap_units() -> void:
-	if _hud != null:
-		var selected := _deployment.picked_id() if deployment else _selected_unit_id
-		_hud.minimap().set_units(_sim.state, selected, human_player if deployment else -1)
+## The ribbon and the minimap follow the units and the selection. While events play the state is
+## ahead of the picture, so only the marks of the selection change.
+func _refresh_hud_units() -> void:
+	if _hud == null:
+		return
+	var selected := _deployment.picked_id() if deployment else _selected_unit_id
+	var playing := _is_playing_events()
+	_hud.select(selected, playing)
+	if playing:
+		_hud.minimap().select(selected)
+	else:
+		_hud.minimap().show_state(_sim.state, _knowledge, selected, _flat_place_of)
 
 
-func _update_zoom_indicator() -> void:
+## A click on a unit in the ribbon or on the minimap: the camera goes there, and an own unit is
+## selected (before the battle: taken up to be placed).
+func _on_hud_unit_chosen(id: int) -> void:
+	var unit := _sim.state.get_unit(id)
+	if unit == null or not _knowledge.knows(unit):
+		return
+	var place := _flat_place_of(unit.position)
+	_camera_rig.ease_to(Vector2(place.x, place.z))
+	if unit.owner_id != human_player or not _input_allowed():
+		return
+	if _deployment.is_active():
+		_deployment.pick(unit)
+		_refresh_hud_units()
+		return
+	cancel_fire_support()
+	_target_ring.close()
+	_orders.reset()
+	if id != _selected_unit_id:
+		_audio.play_ui(&"select_unit")
+	_select(id)
+
+
+func _update_minimap_camera() -> void:
 	var viewport := get_viewport().get_visible_rect().size
 	_hud.minimap().set_camera(
 		_camera_rig.target(),
@@ -849,13 +868,6 @@ func _update_zoom_indicator() -> void:
 		_camera_rig.look_height(),
 		viewport.x / maxf(viewport.y, 1.0)
 	)
-	var mpu := MapScale.metres_per_unit
-	_hud.set_zoom(
-		_camera_rig.distance() * mpu,
-		_camera_rig.height_above_target() * mpu,
-		DevTunables.camera_min_distance() * mpu,
-		DevTunables.camera_max_distance() * mpu
-	)
 
 
 ## The ground and the unit under the cursor are picked here, once per frame at most: when the mouse
@@ -865,7 +877,7 @@ func _process(_delta: float) -> void:
 		return
 	_refresh_hover()
 	_update_target_tag()
-	_update_zoom_indicator()
+	_update_minimap_camera()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_map_view.set_camera_target(_camera_rig.target())
 	_layout_markers()
@@ -930,18 +942,18 @@ func _deployment_key(key: InputEventKey) -> bool:
 	if not (_deployment.is_active() and _input_allowed() and _deployment.handle_key(key.keycode)):
 		return false
 	get_viewport().set_input_as_handled()
-	_update_minimap_units()
+	_refresh_hud_units()
 	return true
 
 
-## M folds the minimap; true when the key was it.
+## M switches the minimap between the units and the whole map; true when the key was it.
 func _view_key(key: InputEventKey) -> bool:
 	var plain := not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed)
 	if not plain or (is_inside_tree() and get_viewport().gui_get_focus_owner() is LineEdit):
 		return false
 	if key.keycode != KEY_M:
 		return false
-	_hud.minimap().toggle_collapsed()
+	_hud.minimap().toggle_big()
 	return true
 
 
@@ -1114,7 +1126,7 @@ func debug_deployment(kind: String) -> void:
 		_deployment.start()
 		return
 	_deployment.debug_show(kind)
-	_update_minimap_units()
+	_refresh_hud_units()
 
 
 ## Screenshot debug hook (tools/screenshot.gd `pair:` shots, TASK-210): puts own unit `other_id` as
@@ -1239,7 +1251,7 @@ func debug_min_camera_distance(distance: float) -> void:
 ## point (XZ), e.g. the middle of a forest for the frame-time probe.
 func debug_focus_point(target: Vector2, yaw: float, distance: float) -> void:
 	_camera_rig.set_view(target, yaw, distance)
-	_update_zoom_indicator()
+	_update_minimap_camera()
 	if debug_near_layers:
 		_map_view.set_camera_distance(_camera_rig.distance())
 	# _process is disabled in the screenshot tool. Every view, not only _unit_views: the crowd of
@@ -1269,7 +1281,7 @@ func debug_pan(progress: float, yaw: float, distance: float) -> void:
 ## finish_chunks, unlike debug_focus_point).
 func debug_move_camera(target: Vector2, yaw: float, distance: float) -> void:
 	_camera_rig.set_view(target, yaw, distance)
-	_update_zoom_indicator()
+	_update_minimap_camera()
 	_map_view.process_mode = Node.PROCESS_MODE_ALWAYS
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_map_view.set_camera_target(_camera_rig.target())
@@ -1284,7 +1296,10 @@ func debug_notice(kind: String) -> void:
 		"targeting":
 			_hud.show_targeting("Blind fire", "TANK #2", "Select an enemy in range")
 		"banner":
-			_hud.on_turn_started(_sim.state, _sim.state.turn + 1, 1)
+			var turn := {
+				"type": &"turn_started", "turn": _sim.state.turn, "player": 1 - human_player
+			}
+			_hud.play_event(turn, _shown_place, _place_of)
 		"loading":
 			var loading := LoadingScreen.new()
 			loading.set_operation(_sim.state.operation_name)
@@ -1294,6 +1309,28 @@ func debug_notice(kind: String) -> void:
 			$HUD.add_child(loading)
 		_:
 			push_error("debug_notice: unknown kind '%s'" % kind)
+
+
+## Screenshot tool (SCREENSHOT_SHOTS=enemy): the enemy's turn as it is played back, with two
+## invented shots at the player's units; the simulation is not touched.
+func debug_enemy_turn() -> void:
+	var own := _sim.state.units_of(human_player)
+	var enemy := _sim.state.units_of(1 - human_player)
+	_hud.play_event(
+		{"type": &"turn_started", "turn": _sim.state.turn, "player": 1 - human_player},
+		_shown_place,
+		_place_of
+	)
+	_hud.finish_slide()
+	for i in mini(2, mini(own.size(), enemy.size())):
+		var shot := {
+			"type": &"unit_attacked",
+			"attacker_id": enemy[i].id,
+			"target_id": own[i].id,
+			"damage": 1,
+			"target_hp": maxi(own[i].hp - 1, 0),
+		}
+		_hud.play_event(shot, _shown_place, _place_of)
 
 
 ## Screenshot tool (SCREENSHOT_SHOTS=result:<kind>): the result banner of a battle that ended
@@ -1366,7 +1403,7 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 	var clicked: Unit = pick["unit"]
 	if _deployment.is_active():
 		_deployment.handle_click(button, clicked)
-		_update_minimap_units()
+		_refresh_hud_units()
 		return
 	if _fire_support_mode:
 		if button == MOUSE_BUTTON_RIGHT:
@@ -1567,7 +1604,7 @@ func _hover_tile() -> Variant:
 
 
 ## The planned move of the selected unit to the hovered point (MovePreviewModel: the track with its
-## cost, or the reason), and what follows the hover: the tile, the minimap, the bottom strips.
+## cost, or the reason), and what follows the hover: the line of facts.
 func _refresh_move_preview() -> void:
 	var unit := _sim.state.get_unit(_selected_unit_id)
 	var colour := UiPalette.AMBER
@@ -1580,21 +1617,20 @@ func _refresh_move_preview() -> void:
 		_move_preview.clear()
 	else:
 		_move_preview.show_model(_preview_model, colour)
-	var tile: Variant = _hover_tile()
-	if _hud != null:
-		var world: Variant = null
-		if _hover_point != null:
-			world = _hover_point * _overlays.units_per_metre
-		_hud.minimap().set_hover_point(world)
-	_sync_unit_strip()
-	if tile == null:
-		_terrain_panel.clear()
+	_show_facts()
+
+
+## The line over the ribbon: the unit under the cursor, else the ground there. An enemy's numbers
+## are left out while events play (the state is ahead then).
+func _show_facts() -> void:
+	if _hud == null or _is_playing_events():
 		return
-	var cost: float = _preview_model["cost"] if _preview_model.get("ok", false) else -1.0
-	var left := unit.move_points_left() if unit != null else 0.0
-	_terrain_panel.show_tile(
-		TerrainPanelModel.build(_sim.state.map.grid(), tile, cost, left), colour
-	)
+	var unit := _sim.state.get_unit(_hovered_unit_id)
+	var tile: Variant = _hover_tile()
+	var ground := {}
+	if unit == null and tile != null:
+		ground = TerrainPanelModel.build(_sim.state.map.grid(), tile, -1.0, 0.0)
+	_hud.show_facts(unit, ground)
 
 
 ## Whether the cursor plans a move of the selected `unit`: an own one, over bare ground, with
@@ -1658,7 +1694,7 @@ func toggle_fire_support() -> void:
 		"%s %s" % [tr("FIRE SUPPORT"), FireSupportModel.counter_text(_sim.state, human_player)],
 		"Select a visible enemy company"
 	)
-	_hud.action_bar().set_active(BattleHud.ACTION_FIRE_SUPPORT, true)
+	_hud.set_fire_support_active(true)
 
 
 ## Esc / right click in the target mode: back to the normal state without a command. True when the
@@ -1669,7 +1705,7 @@ func cancel_fire_support() -> bool:
 	_fire_support_mode = false
 	_refresh_aim()
 	_hud.hide_targeting()
-	_hud.action_bar().set_active(BattleHud.ACTION_FIRE_SUPPORT, false)
+	_hud.set_fire_support_active(false)
 	_refresh_selection_ui()  # restores the selected unit's own attack markers
 	return true
 
@@ -1715,7 +1751,7 @@ func _select(unit_id: int) -> void:
 ## Everything that depends on the selected unit: move highlights, the info panel and the path
 ## preview (it hides itself without a valid target, e.g. after a move, turn end or game over).
 func _refresh_selection_ui() -> void:
-	_update_minimap_units()
+	_refresh_hud_units()
 	_refresh_unit_markers()
 	_refresh_move_preview()
 	_refresh_highlights()
@@ -1732,25 +1768,6 @@ func _refresh_hovered_unit(id: int) -> void:
 		(_unit_views[id] as UnitView).set_hovered(true)
 	if _sim.state.get_unit(_selected_unit_id) == null:
 		_refresh_range_overlay()  # a selected unit's range stays whatever is under the cursor
-
-
-## The unit strip takes the terrain strip's slot like the formation strip does on the staff map:
-## the unit under the cursor, else (cursor off the map) the selected unit; bare ground
-## shows its terrain.
-func _sync_unit_strip() -> void:
-	if _unit_strip == null:
-		return
-	var unit: Unit = null
-	if _hovered_unit_id >= 0:
-		unit = _sim.state.get_unit(_hovered_unit_id)
-	elif _hover_point == null:
-		unit = _sim.state.get_unit(_selected_unit_id)
-	if unit == null or not unit.is_alive():
-		_unit_strip.hide()
-		_terrain_panel.visible = true
-		return
-	_unit_strip.show_unit(UnitStripModel.build(_sim.state, unit, human_player))
-	_terrain_panel.visible = false
 
 
 ## Shows the range circles of the selected unit, or – with nothing selected – of the hovered unit
@@ -1843,16 +1860,17 @@ func _build_hud_root() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_root.theme = HudTheme.build()
 	$HUD.add_child(_hud_root)
-	_hud_root.add_child(ScreenDecor.new())  # above the 3D view, below every HUD panel
+	_knowledge.viewer = human_player
+	_knowledge.enemy_hidden = deployment
 	_hud = BattleHud.new()
 	_hud_root.add_child(_hud)
-	_hud.setup(human_player)
+	_hud.setup(human_player, _knowledge)
 	_hud.set_fire_support_start(_sim.state.fire_support_left[human_player])
 	_hud.end_turn_pressed.connect(_on_end_turn_pressed)
 	_hud.action_pressed.connect(_on_action_pressed)
-	for id in _hud.action_bar().ids():
-		_audio.hook_button(_hud.action_bar().button(id))
-	_audio.hook_button(_hud.end_button())
+	_hud.unit_chosen.connect(_on_hud_unit_chosen)
+	for button in _hud.buttons():
+		_audio.hook_button(button)
 	if campaign:
 		_hud.set_campaign(BattleBriefing.reminder(setup, human_player), _battle_name()["line"])
 		_hud.report_pressed.connect(report_to_staff)
@@ -1865,33 +1883,14 @@ func _build_hud_root() -> void:
 	_menu = BattleMenu.new(campaign, setup == null)
 	_menu.save_pressed.connect(_save_match)
 	_menu.leave_confirmed.connect(_leave_battle)
+	_menu.button().hide()  # the HUD's own Menu button opens it
+	_hud.menu_pressed.connect(_menu.toggle)
+	_hud.menu.tooltip_text = _sim.state.operation_name
 	_hud_root.add_child(_menu)
 
 
-## The left zone of the bottom bar: the operation label and the terrain strip (the unit hover
-## card is positioned next to the cursor, drawn above everything else in the HUD).
-func _build_bottom_left_stack() -> void:
-	var operation := OperationLabel.new()
-	operation.set_operation(_sim.state.operation_name)
-	_hud.action_bar().add_left(operation)
-	_hud.action_bar().add_left_divider()
-	_terrain_panel = TerrainPanel.new()
-	_unit_strip = StaffMapUnitStrip.new()
-	# One slot for both strips so the bar keeps its width whichever one is shown.
-	var slot := MarginContainer.new()
-	slot.name = "TerrainSlot"
-	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.add_theme_constant_override(&"margin_top", SLOT_PADDING_TOP)
-	slot.custom_minimum_size.x = maxf(
-		_terrain_panel.get_combined_minimum_size().x,
-		StaffMapUnitStrip.SLOT_WIDTH + SLOT_WIDTH_SLACK
-	)
-	_terrain_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_unit_strip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	slot.add_child(_terrain_panel)
-	slot.add_child(_unit_strip)
-	_hud.action_bar().add_left(slot)
-	slot.size_flags_vertical = Control.SIZE_FILL  # top-aligned: the tab row sits at a fixed y
+## The menus at a unit: the ring of a target and the orders of an own unit, with their portraits.
+func _build_unit_menus() -> void:
 	_portraits = PortraitRenderer.new()
 	add_child(_portraits)
 	_portraits.setup(quality)
@@ -2221,6 +2220,7 @@ func _play_attack(event: Dictionary) -> Tween:
 
 func _play_event(event: Dictionary) -> Tween:
 	_event_serial += 1
+	_hud.play_event(event, _shown_place, _place_of)
 	match event["type"]:
 		&"unit_moved":
 			var view: UnitView = _unit_views.get(event["unit_id"])
@@ -2260,7 +2260,6 @@ func _play_event(event: Dictionary) -> Tween:
 				_select(-1)
 		&"turn_started":
 			_wrecks.on_turn_started()
-			_hud.on_turn_started(_sim.state, event["turn"], event["player"])
 		&"deployment_started":
 			_deployment.begin(_flat_place_of)
 		&"unit_deployed":
@@ -2272,6 +2271,14 @@ func _play_event(event: Dictionary) -> Tween:
 		&"game_over":
 			_select(-1)
 	return null
+
+
+## Where the unit stands in the picture (world point), null when it is gone or not known.
+func _shown_place(id: int) -> Variant:
+	var view: UnitView = _unit_views.get(id)
+	if view == null or not is_instance_valid(view) or view.concealed:
+		return null
+	return view.global_position
 
 
 ## The mark where the player's unit stopped short, with the reason in words, for STOP_MARK_MS.
@@ -2816,13 +2823,15 @@ func _on_command_rejected(command: Command, reason: String) -> void:
 		_hud.show_toast(text)
 
 
+## While events play the state is ahead of the picture (the AI may have moved first): the HUD waits.
 func _refresh_hud() -> void:
-	_update_minimap_units()
-	_hud.refresh(_sim.state)
+	_refresh_hud_units()
+	if not _is_playing_events():
+		_hud.refresh(_sim.state)
 	_hud.set_end_enabled(_input_allowed())
 
 
-## The bottom action bar: the same effects as the keys Home, Esc and F5.
+## The buttons at the top left: the same effects as the keys F, Home, O and F5.
 func _on_action_pressed(id: StringName) -> void:
 	match id:
 		BattleHud.ACTION_RESET_VIEW:
@@ -2830,11 +2839,6 @@ func _on_action_pressed(id: StringName) -> void:
 		BattleHud.ACTION_RESET_PLACES:
 			if _deployment.is_active() and _input_allowed():
 				_deployment.reset()
-		BattleHud.ACTION_DESELECT:
-			if _deployment.is_active():
-				_deployment.put_back()
-			elif _input_allowed() and not cancel_fire_support():
-				_select(-1)
 		BattleHud.ACTION_FIRE_SUPPORT:
 			toggle_fire_support()
 		BattleHud.ACTION_SAVE:

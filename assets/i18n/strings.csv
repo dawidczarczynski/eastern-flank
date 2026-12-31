@@ -878,7 +878,7 @@ OBJECTIVES,OBJECTIVES,CELE
 TIP_OBJECTIVES,Opens or closes the objectives: what the operation is scored on and who holds each one now.,Otwiera lub zamyka cele: za co liczone są punkty operacji i kto aktualnie trzyma każdy z nich.
 ROUND %d / %d,ROUND %d / %d,RUNDA %d / %d
 NOBODY,NOBODY,NIKT
-TIP_MISSION,"Click, press O or use the OBJECTIVES button to read the briefing and the objectives again.","Kliknij, naciśnij O lub użyj przycisku CELE, aby ponownie przeczytać odprawę i cele."
+TIP_MISSION,"Click, press O or use the Goals button to read the briefing and the objectives again.","Kliknij, naciśnij O lub użyj przycisku Cele, aby ponownie przeczytać odprawę i cele."
 %s taken by %s,%s taken by %s,%s zajęte przez: %s
 you,you,ciebie
 us,us,nas
@@ -1211,3 +1211,48 @@ You may strike,You may strike,Możesz uderzać
 "This road is cut, open it for +%d","This road is cut, open it for +%d","Droga przecięta, odblokuj ją za +%d"
 "Join Kaliningrad with Belarus, %d of %d turns","Join Kaliningrad with Belarus, %d of %d turns","Połącz Kaliningrad z Białorusią, %d z %d tur"
 Air defence cover,Air defence cover,Zasięg obrony plot.
+"%s under fire, %s","%s under fire, %s","%s pod ostrzałem, %s"
+"Attack %d, defense %d","Attack %d, defense %d","Atak %d, obrona %d"
+Commands left: %d of %d,Commands left: %d of %d,Rozkazy: %d z %d
+"Deployment, before turn %d","Deployment, before turn %d","Rozstawienie, przed turą %d"
+Destroyed: %s,Destroyed: %s,Zniszczone: %s
+Enemy turn,Enemy turn,Tura przeciwnika
+Enemy units destroyed: %d,Enemy units destroyed: %d,Zniszczone jednostki przeciwnika: %d
+Goal %d,Goal %d,Cel %d
+Goal %d taken by the enemy,Goal %d taken by the enemy,Cel %d zajęty przez przeciwnika
+Hit: %s,Hit: %s,Trafione: %s
+No unit of ours was hit,No unit of ours was hit,Żadna nasza jednostka nie została trafiona
+Smoke clears,Smoke clears,Dym opada
+Start battle,Start battle,Rozpocznij bitwę
+Turn %d,Turn %d,Tura %d
+Turn %d of %d,Turn %d of %d,Tura %d z %d
+"Turn %d, %s is moving","Turn %d, %s is moving","Tura %d, ruch: %s"
+Turn the view north,Turn the view north,Obróć widok na północ
+Units to place: %d,Units to place: %d,Jednostki do rozstawienia: %d
+Whole map or units only (key M),Whole map or units only (key M),Cała mapa lub same jednostki (klawisz M)
+Your turn,Your turn,Twoja tura
+and %d more,and %d more,i %d więcej
+"fires at %s, %s","fires at %s, %s","strzela, cel: %s, %s"
+"fires back at %s, %s","fires back at %s, %s","odpowiada ogniem, cel: %s, %s"
+"hits: %d, strength %d of %d","hits: %d, strength %d of %d","trafienia: %d, siła %d z %d"
+movement cost %s,movement cost %s,koszt ruchu %s
+"stopped, in range of our fire","stopped, in range of our fire","zatrzymanie, w zasięgu naszego ognia"
+"stopped, spotted by %s","stopped, spotted by %s","zatrzymanie, widzi to miejsce %s"
+"stopped, spotted by us","stopped, spotted by us","zatrzymanie, w zasięgu naszego wzroku"
+strength %d of %d,strength %d of %d,siła %d z %d
+takes goal %d,takes goal %d,zajmuje cel %d
+can act,can act,może działać
+Reset places,Reset places,Cofnij ustawienie
+Start view,Start view,Widok startowy
+Save,Save,Zapisz
+WEAPON_M1A2_SEPV3,120 mm gun,Armata 120 mm
+WEAPON_T72B3,125 mm gun,Armata 125 mm
+WEAPON_BMP_3,100 mm gun,Armata 100 mm
+WEAPON_BTR_82A,30 mm autocannon,Armata 30 mm
+WEAPON_ROSOMAK,30 mm autocannon,Armata 30 mm
+WEAPON_K9_THUNDER,155 mm howitzer,Haubica 155 mm
+WEAPON_2S19_MSTA_S,152 mm howitzer,Haubica 152 mm
+WEAPON_HOMAR_K,239 mm rockets,Rakiety 239 mm
+WEAPON_BM27_URAGAN,220 mm rockets,Rakiety 220 mm
+WEAPON_PL_MECH_INFANTRY,"Rifles, launchers","Karabiny, granatniki"
+WEAPON_RU_MOTOR_RIFLE,"Rifles, RPG-7","Karabiny, RPG-7"

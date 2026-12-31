@@ -39,6 +39,7 @@ const PAN_STEP := 0.012
 
 ## SCREENSHOT_PLATOON: whether its units are placed, and the frames their dust gets.
 const PLATOON_DUST_FRAMES := 90
+const FIRST_TURN_TAIL_MS := 3000
 var _platoon_placed := false
 var _output := ""
 var _frames_left := 0
@@ -56,6 +57,7 @@ var _loading_grabbed := false
 ## built, for the "Timing:" line printed with the screenshot.
 var _script_ms := 0
 var _built_ms := 0
+var _played_until := 0  # msec
 ## SCREENSHOT_ROAD_RING (ROAD_RING_MAX_MS): until this tick the map view streams.
 var _road_ring_until := 0
 var _road_ring_cap := ROAD_RING_MAX_MS
@@ -194,12 +196,31 @@ func _staff_window_ready() -> bool:
 	return _staff_waits >= 4
 
 
+## These scenes show a loading screen for a frame before building.
+func _is_ready() -> bool:
+	if not bool(_battle.get("is_built")):
+		_capture_loading()
+		return false
+	return not (_first_frame and _is_battle and _plays_first_turn())
+
+
+## SCREENSHOT_PLAYER=1: Poland's AI moves first, so its turn is played out before the pictures,
+## and the ribbon has slid back.
+func _plays_first_turn() -> bool:
+	if OS.get_environment("SCREENSHOT_PLAYER") != "1":
+		return false
+	if bool(_battle.call("_is_playing_events")):
+		_played_until = Time.get_ticks_msec() + FIRST_TURN_TAIL_MS
+	var playing := Time.get_ticks_msec() < _played_until
+	_battle.process_mode = Node.PROCESS_MODE_INHERIT if playing else Node.PROCESS_MODE_DISABLED
+	return playing
+
+
 func _process(_delta: float) -> bool:
 	if _finished:
 		return false
-	if (_is_battle or _is_staff_map) and not bool(_battle.get("is_built")):
-		_capture_loading()
-		return false  # these scenes show a loading screen for a frame before building
+	if (_is_battle or _is_staff_map) and not _is_ready():
+		return false
 	if _first_frame:
 		_built_ms = Time.get_ticks_msec()
 	if _first_frame and _is_staff_map and _staff_window_ready():
@@ -223,6 +244,11 @@ func _process(_delta: float) -> bool:
 	if _first_frame and _is_battle:
 		_first_frame = false
 		LookStudy.add_mist(_battle)
+		# Not in a frame measurement: its rows are compared with earlier ones of the same viewport.
+		if DisplayServer.screen_get_size() == _expected_size() and not _is_perf_run():
+			root.mode = Window.MODE_FULLSCREEN  # a title bar would cut a window of the screen's size
+		if OS.get_environment("SCREENSHOT_HUD_SIZE") != "":
+			HudSize.choose(OS.get_environment("SCREENSHOT_HUD_SIZE").to_int())
 		if OS.get_environment("SCREENSHOT_STREAM") != "":
 			# TASK-275m: the map view streams as in play from the first frame on (with LOAD_FULL=0
 			# and SCREENSHOT_MEASURE_FRAMES: the frame cost while the rest of the rings fill in).
@@ -383,6 +409,8 @@ func _pan_step() -> void:
 	)
 
 
+## SCREENSHOT_PLAYER=1 leads the other side (Russia); SCREENSHOT_VEHICLES=1 starts the battle at
+## vehicle level (about 60 units, with SCREENSHOT_SCENARIO=contact_battle).
 ## SCREENSHOT_LOADING_STAGE=<stage>[:<ms>] (TASK-276) saves the loading screen instead of the
 ## built scene, <ms> (default 0) after that load timeline stage began running (e.g. chunk_prebuild:
 ## 3000 in the terrain viewer, whose loading screen shows the live load log), and quits.
@@ -512,10 +540,10 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			_battle.call("debug_hover_hex", argument)
 		"toast", "targeting", "banner":
 			_battle.call("debug_notice", state)
-		"minimap_out":  # M: the minimap slid out, only its handle stays (TASK-280b)
-			var minimap := (_battle.get("_hud") as BattleHud).minimap()
-			minimap.toggle_collapsed()
-			minimap.advance_slide(1.0)
+		"minimap_big":  # M: the whole map (TASK-346d); again = the corner map
+			(_battle.get("_hud") as BattleHud).minimap().toggle_big()
+		"enemy":  # the enemy's turn with two shots told (TASK-346d)
+			_battle.call("debug_enemy_turn")
 		"tag", "ring", "ring_attack", "ring_info", "ring_blocked", "ring_own":
 			return _apply_target_state(state, argument)
 		"deploy":  # the deployment phase (TASK-210)
@@ -914,8 +942,7 @@ func _hide_debug_layers() -> void:
 
 
 ## SCREENSHOT_CLEAN=<hud|panels|decor|units|markers>,... (TASK-317a): takes the whole HUD, its
-## panels (the screen decoration stays), the screen decoration (scanlines, vignette)
-## or the units out of the capture.
+## panels, the units or their markers out of the capture.
 func _hide_screen_layers() -> void:
 	if not _is_battle:
 		return
@@ -925,10 +952,10 @@ func _hide_screen_layers() -> void:
 				(_battle.get("_hud_root") as Control).visible = false
 			"panels":
 				for panel: Node in (_battle.get("_hud_root") as Control).get_children():
-					if panel is Control and panel.name != &"ScreenDecor":
+					if panel is Control:
 						(panel as Control).visible = false
-			"decor":
-				(_battle.find_child("ScreenDecor", true, false) as Control).visible = false
+			"decor":  # kept for the recorded rows; the battle has none since TASK-346d
+				pass
 			"units":
 				for view: Node in _battle.find_children("*", "UnitView", true, false):
 					(view as Node3D).visible = false
@@ -1010,7 +1037,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## timeline stage began instead of the built scene (the terrain viewer: its live load log).
 ## SCREENSHOT_SHOTS=<state>[:<unit id>],... captures several HUD states in one run (one PNG each,
 ## <out>_<state>.png): hover:<id>, select:<id>, hex:<col>-<row> / hex:rail (hovered tile: the
-## terrain strip; rail = a station or other railway hex), toast, targeting, banner, minimap_out,
+## line of facts; rail = a station or other railway hex), toast, targeting, banner (who moves),
+## enemy (the enemy's turn, two shots told), minimap_big (the whole map; again = the corner map),
 ## result:<victory|defeat|draw> (the held result banner with its reason line), briefing and
 ## report:<victory|defeat|draw> (TASK-094c campaign battle: the commander's briefing on a demo
 ## mission, the mission line, the end screen as a report with Report to staff),
@@ -1184,6 +1212,10 @@ func _apply_battle_start() -> String:
 		if setup == null:
 			return "invalid SCREENSHOT_CONTACT '%s' (<col>:<row>:<col>:<row>)" % contact
 		_battle.set("setup", setup)
+	if _is_battle:  # the side the human leads (TASK-346d); vehicle level = about 60 units
+		_battle.set("human_player", OS.get_environment("SCREENSHOT_PLAYER").to_int())
+	if OS.get_environment("SCREENSHOT_VEHICLES") == "1":
+		BattleSetup.vehicle_level_default = true
 	if _is_battle and "deploy:" in OS.get_environment("SCREENSHOT_SHOTS"):
 		_battle.set("deployment", true)
 	return ""

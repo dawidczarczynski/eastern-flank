@@ -11,6 +11,7 @@ const LINE_X := 190.0
 const LINE_WIDTH := 380.0
 const LINE_Y := 30.0
 const NAME_GAP := 14.0
+const EVENT_ROW := 12.0
 
 var steps := 12
 var current := 1  # 1 .. steps
@@ -58,10 +59,13 @@ func _draw() -> void:
 		if step in ringed and not is_now:
 			HudPaint.ring(self, Vector2(x, 23.0) * HudSize.factor(), HudSize.px(2.0), line, 0.8)
 	_text(now, 16.0, title, 12, Color.WHITE, true, HudPaint.Align.CENTER)
-	for event in events:
+	var rows := event_rows()
+	for i in events.size():
+		var event := events[i]
 		var x := step_x(float(event["at"]))
+		var y := 49.0 + rows[i] * EVENT_ROW
 		_stroke(x, 31.0, x, 38.0, HudColors.WARN, 1.0)
-		_text(x, 49.0, String(event["text"]), 10, HudColors.WARN_TEXT, false, HudPaint.Align.CENTER)
+		_text(x, y, String(event["text"]), 10, HudColors.WARN_TEXT, false, HudPaint.Align.CENTER)
 	var left := Color.WHITE if sides_named else HudColors.ICE
 	_text(LINE_X - NAME_GAP, 34.0, left_text, 12, left, sides_named, HudPaint.Align.RIGHT)
 	var right := HudColors.RUSSIA_TEXT if sides_named else Color.WHITE
@@ -69,6 +73,24 @@ func _draw() -> void:
 	_text(LINE_X + LINE_WIDTH + NAME_GAP, right_y, right_text, 12, right, true)
 	_draw_goals()
 	_draw_war_level()
+
+
+## The row of each event's words: the second one where the goals or earlier words are in the way.
+func event_rows() -> Array[int]:
+	var rows: Array[int] = []
+	var taken: Array[Vector2] = []  # from .. to on the first row
+	if not goals.is_empty():
+		var first := step_x(2.0)
+		taken.append(Vector2(first - 7.0, first + (goals.size() - 1) * 13.0 + 7.0))
+	for event in events:
+		var middle := step_x(float(event["at"]))
+		var half := HudPaint.text_width(String(event["text"]), 10) * 0.5 / HudSize.factor() + 3.0
+		var span := Vector2(middle - half, middle + half)
+		var free := taken.all(func(t: Vector2) -> bool: return t.y < span.x or t.x > span.y)
+		rows.append(0 if free else 1)
+		if free:
+			taken.append(span)
+	return rows
 
 
 func _draw_goals() -> void:

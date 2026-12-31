@@ -1,7 +1,7 @@
 class_name HudShapes
 extends RefCounted
 ## Pure geometry of the HUD v3 look (docs/design/hud_v3/README.md "Shapes"): chamfered
-## rectangles, hex badge, skewed segment, trapezoid, header tab, hatch stripes and tick ruler.
+## rectangles, hex badge, skewed segment, trapezoid, header tab and hatch stripes.
 ## All polygons are in local pixels with the origin at the top-left of their box and are
 ## wound clockwise (screen coordinates). No drawing here, so everything is unit-testable.
 
@@ -143,24 +143,6 @@ static func hatch_thin(size: Vector2) -> Array[PackedVector2Array]:
 ## Hatch with wide stripes (6 px every 9 px, active bars).
 static func hatch_wide(size: Vector2) -> Array[PackedVector2Array]:
 	return hatch(size, HATCH_WIDE_STRIPE, HATCH_WIDE_PERIOD)
-
-
-## Vertical tick segments of a ruler as point pairs (top, bottom): `count` ticks `step` px apart
-## starting at x = 0.5; every 10th is `tall`, every 5th `mid`, the others `short` px high.
-static func ruler_ticks(
-	count: int = 61, step: float = 5.0, tall: float = 8.0, mid: float = 5.0, short: float = 3.0
-) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in count:
-		var x := i * step + 0.5
-		var height := short
-		if i % 10 == 0:
-			height = tall
-		elif i % 5 == 0:
-			height = mid
-		pts.append(Vector2(x, 0))
-		pts.append(Vector2(x, height))
-	return pts
 
 
 ## Corner bracket L-shapes as a polyline (3 points) for corner `corner` (0 tl, 1 tr, 2 br, 3 bl)

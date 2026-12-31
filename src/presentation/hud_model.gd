@@ -13,50 +13,6 @@ const REASON_TEXTS := {
 }
 
 
-## `{turn_text, turn_limit_text, active_player, players: [{units, ready, status, active, name,
-## short, color, ink}, ...]}` (by player id). `name` is an untranslated key; colours come from
-## the faction.
-static func top_bar(state: GameState, human_player: int) -> Dictionary:
-	return top_bar_at(state, human_player, state.turn, state.current_player)
-
-
-## Like top_bar() but with the turn and active player of an event being played back (the
-## simulation may already be further ahead); unit counts still come from `state`.
-static func top_bar_at(
-	state: GameState, human_player: int, turn: int, current_player: int
-) -> Dictionary:
-	var players: Array[Dictionary] = []
-	for player in state.player_count:
-		var living := state.units_of(player)
-		var ready := 0
-		for unit in living:
-			if not UnitStatus.is_done(state, unit):
-				ready += 1
-		var active := player == current_player
-		var status := "WAITING"
-		if active:
-			status = "YOUR TURN" if player == human_player else "AI TURN"
-		var entry := {
-			"units": living.size(),
-			"ready": ready,
-			"status": status,
-			"active": active,
-			"name": UiPalette.faction_name(state, player),
-			"short": UiPalette.faction_short(state, player),
-			"color": UiPalette.faction_color(state, player),
-			"ink": UiPalette.faction_ink(state, player),
-			"flags": flags_of(state.faction_of(player)),
-		}
-		players.append(entry)
-	return {
-		"turn_text": "%02d" % turn,
-		"turn_limit_text": turn_limit_text(turn_limit_of(state)),
-		"active_player": current_player,
-		"command_points_text": command_points_text(state, current_player),
-		"players": players,
-	}
-
-
 ## Flags next to a player's name (TASK-130): their side's flag, then their faction's. One flag when
 ## both are the same picture (Russia), only the faction's when no side fields it, none for null.
 static func flags_of(faction: FactionDefinition) -> Array[Texture2D]:
@@ -70,17 +26,6 @@ static func flags_of(faction: FactionDefinition) -> Array[Texture2D]:
 	if own != null and (result.is_empty() or result[0].resource_path != own.resource_path):
 		result.append(own)
 	return result
-
-
-## "C2 2/3" (remaining / per turn) for `player`, "" when they are unlimited. A player other than
-## the state's current one (a turn being played back that the state already moved past) shows
-## their full allowance.
-static func command_points_text(state: GameState, player: int) -> String:
-	if not state.is_command_limited(player):
-		return ""
-	var per_turn := state.command_points_per_turn[player]
-	var remaining := state.command_points if player == state.current_player else per_turn
-	return "C2 %d/%d" % [remaining, per_turn]
 
 
 ## The full attack forecast (TASK-089b) while `attacker_id` is selected and `defender_id` is one
@@ -167,12 +112,6 @@ static func _forecast_line(label: String, value: String) -> Dictionary:
 	return {"label": label, "value": value}
 
 
-## Whether a `turn_started` moving from (prev_turn, prev_player) to (turn, player) shows the
-## banner.
-static func banner_for(prev_turn: int, prev_player: int, turn: int, player: int) -> bool:
-	return prev_turn != turn or prev_player != player
-
-
 ## "" while the game runs, otherwise "VICTORY" / "DEFEAT" from the human's point of view, or
 ## "DRAW" when the battle ended without a winner.
 static func result_banner(state: GameState, human_player: int) -> String:
@@ -188,11 +127,6 @@ static func turn_text(turn: int, turn_limit: int) -> String:
 	if turn_limit > 0:
 		return "%02d / %02d" % [turn, turn_limit]
 	return "%02d" % turn
-
-
-## The turn bar's suffix after the big turn number: "/08", or "" without a turn limit.
-static func turn_limit_text(turn_limit: int) -> String:
-	return "/%02d" % turn_limit if turn_limit > 0 else ""
 
 
 ## The battle's turn limit (0 = none).

@@ -36,6 +36,7 @@ static func next_unit(state: GameState, player: int, current_id: int) -> Unit:
 
 
 ## What BattleHud.set_deployment shows: {"player", "units", "picked" (index in units(), -1),
+## "picked_id",
 ## "turn", "colour"}.
 static func hud_view(state: GameState, player: int, picked_id: int) -> Dictionary:
 	var own := units(state, player)
@@ -47,6 +48,7 @@ static func hud_view(state: GameState, player: int, picked_id: int) -> Dictionar
 		"player": player,
 		"units": own.size(),
 		"picked": picked,
+		"picked_id": picked_id if picked >= 0 else -1,
 		"turn": state.turn,
 		"colour": UiPalette.faction_color(state, player),
 	}

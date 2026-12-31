@@ -1,6 +1,7 @@
 extends TestCase
-## Scene tests for the HUD v3 notices (TASK-080): turn banner, toast, targeting bar and loading
-## screen. Timers are plain countdowns driven by advance(), so no scene tree is needed.
+## Scene tests for the battle's notices (TASK-080, 346d): who moves, result banner, toast, targeting
+## bar and loading screen. Timers are plain countdowns driven by advance(), so no scene tree is
+## needed.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 
@@ -25,22 +26,28 @@ func _banner() -> TurnBanner:
 	return _hud.find_child("TurnBanner", true, false) as TurnBanner
 
 
-func test_turn_banner_shows_names_the_side_and_hides_after_the_timer() -> void:
-	assert_false(_banner().visible)
-	_hud.on_turn_started(_state, 1, 1)
-	assert_true(_banner().visible)
-	assert_eq(_banner().title_text(), _t("Russia").to_upper())
-	assert_true(_banner().caption_text().begins_with(_t("TURN").to_upper() + " 01 // "))
-	assert_eq(_banner().remaining(), TurnBanner.SECONDS)
-	assert_eq(TurnBanner.SECONDS, 1.5)
-	_banner().advance(1.0)
-	assert_true(_banner().visible)
-	_banner().advance(0.6)
-	assert_false(_banner().visible)
+func _start_turn(turn: int, player: int) -> void:
+	var event := {"type": &"turn_started", "turn": turn, "player": player}
+	var nowhere := func(_at: Variant) -> Variant: return null
+	_hud.play_event(event, nowhere, nowhere)
 
 
-func test_result_banner_replaces_the_turn_banner_and_stays() -> void:
-	_hud.on_turn_started(_state, 1, 1)
+func test_who_moves_is_said_under_the_time_line_and_hides_after_the_timer() -> void:
+	var notice := _hud.find_child("MoveNotice", true, false) as HudMoveNotice
+	assert_eq(notice.words(), "")
+	_start_turn(1, 1)
+	assert_eq(notice.words(), _t("%s moves") % _t("Russia"))
+	assert_true((_hud.find_child("EnemyTone", true, false) as Control).visible, "red edges")
+	notice.advance(HudMoveNotice.SECONDS + 0.1)
+	assert_eq(notice.words(), "")
+	_start_turn(2, 0)
+	assert_eq(notice.words(), _t("Your turn"))
+	assert_false((_hud.find_child("EnemyTone", true, false) as Control).visible)
+	assert_false(_banner().visible, "no banner covers the map")
+
+
+func test_result_banner_stays_until_the_battle_goes_on() -> void:
+	_start_turn(1, 1)
 	_state.finish(0, &"eliminated")
 	_hud.refresh(_state)
 	assert_true(_banner().visible)

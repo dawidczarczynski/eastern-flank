@@ -2,7 +2,7 @@ class_name Toast
 extends FramedPanel
 ## Transient message (HUD v3 "06 Notices"): chamfer 8 top-left / bottom-right, `>>` in the active
 ## faction colour and a mono 11.5 px text. Hides itself after SECONDS; a new message restarts
-## the countdown. Anchored by its owner (BattleHud: bottom 130, centred). Ignores the mouse.
+## the countdown. Placed by its owner. Ignores the mouse.
 
 ## Emitted whenever a message is put on screen (the owner re-centres the new width).
 signal shown

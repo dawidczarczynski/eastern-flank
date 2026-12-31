@@ -30,11 +30,6 @@ const READY_EMPTY := Color(141 / 255.0, 149 / 255.0, 133 / 255.0, 0.45)
 const INK_HATCH := Color(10 / 255.0, 12 / 255.0, 9 / 255.0, 0.55)
 ## Key hint panel.
 const PANEL_HINT := Color(8 / 255.0, 11 / 255.0, 8 / 255.0, 0.82)
-## Screen decoration (ScreenDecor): vignette edge, scanline darkening, bracket stroke.
-const VIGNETTE_EDGE := Color(0, 0, 0, 0.42)
-const SCANLINE := Color(0, 0, 0, 0.05)
-const SCREEN_BRACKET := LINE
-
 ## Notices (TASK-080): banner band, targeting bar border, loading hatch track.
 const BANNER_BAND := Color(8 / 255.0, 11 / 255.0, 8 / 255.0, 0.88)
 const AMBER_BORDER := Color(232 / 255.0, 176 / 255.0, 74 / 255.0, 0.6)

@@ -229,6 +229,11 @@ func add_tab(tab: Button) -> void:
 	_tabs.show()
 
 
+## Width the ribbon cannot do without: sides, tabs, arrows and the right end, but no slot.
+func needed_width() -> float:
+	return _row.get_combined_minimum_size().x + HudSize.px(SIDE) * 2.0
+
+
 func _on_slot_toggled(on: bool, slot: HudRibbonSlot) -> void:
 	if _details.has(slot):
 		(_details[slot] as Control).visible = on

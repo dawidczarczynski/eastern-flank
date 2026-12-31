@@ -79,9 +79,9 @@ func _init() -> void:
 ## Shows `model` (StaffMapUnitCardModel.build). `armed_posture` (translated, "" = none) replaces
 ## the posture of the selected formation while key 1-3 armed a posture for the next click.
 ##
-## The battle scene (no StaffMapPalette) passes `palette` null and a model with "side_color",
+## A caller without a StaffMapPalette passes `palette` null and a model with "side_color",
 ## "gauge_color", "unlit_color", "kind" (tab word, default FORMATION) and "captions" (the three
-## column captions, translation keys) – see UnitStripModel.
+## column captions, translation keys).
 func show_unit(model: Dictionary, palette: StaffMapPalette = null, armed_posture := "") -> void:
 	var key := [model, palette, armed_posture]
 	if visible and key == _shown:

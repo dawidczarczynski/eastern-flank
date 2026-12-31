@@ -75,42 +75,24 @@ func test_the_hud_view_counts_the_own_side_only() -> void:
 	assert_eq(view["units"], 2)
 	assert_eq(view["picked"], 1)
 	assert_eq(DeploymentModel.hud_view(state, 0, -1)["picked"], -1)
+	assert_eq(
+		[view["picked_id"], DeploymentModel.hud_view(state, 0, -1)["picked_id"]], [second.id, -1]
+	)
 	var hud := BattleHud.new()
 	hud.setup(0)
-	hud.refresh(state)
-	hud.set_deployment(view)
+	hud.set_deployment(view, state)
 	hud.refresh(state)  # a refresh in the middle of the phase keeps it
-	var enemy_meta := hud.find_child("Side1", true, false).find_child("Meta", true, false) as Label
-	assert_eq(enemy_meta.text, hud.tr("WAITING").to_upper())
-	var number := hud.find_child("TurnNumber", true, false) as Label
-	assert_eq(number.text, hud.tr("DEPLOYMENT").to_upper())
-	assert_eq(hud.end_button().get("caption"), hud.tr("START BATTLE").to_upper())
-	assert_true(hud.action_bar().button(BattleHud.ACTION_RESET_PLACES).visible)
+	assert_eq(hud.line.title, hud.tr("Deployment, before turn %d") % 1)
+	assert_eq(hud.ribbon.slots().size(), 2, "the own units only")
+	assert_true(hud.ribbon.slots()[1].button_pressed, "the unit in hand")
+	assert_eq(hud.ribbon.end_turn.text, hud.tr("Start battle"))
+	assert_true(hud.button(BattleHud.ACTION_RESET_PLACES).visible)
 	hud.set_deployment({})
 	hud.refresh(state)
-	assert_eq(number.text, "01")
-	assert_eq(hud.end_button().get("caption"), hud.tr("End turn").to_upper())
-	assert_false(hud.action_bar().button(BattleHud.ACTION_RESET_PLACES).visible)
-	assert_true(enemy_meta.text.contains("1"), "the enemy's count is back: %s" % enemy_meta.text)
+	assert_eq(hud.line.title, hud.tr("Turn %d") % 1)
+	assert_eq(hud.ribbon.end_turn.text, hud.tr("End turn"))
+	assert_false(hud.button(BattleHud.ACTION_RESET_PLACES).visible)
 	hud.free()
-
-
-func test_the_minimap_shows_the_own_side_only_and_no_contact_ring_after_it() -> void:
-	var minimap := BattleMinimap.new()
-	minimap.setup_map(
-		state.map.grid(), LandCover.from_grid(state.map.grid()), Rect2(-20, -20, 40, 40), 1.0, 0
-	)
-	minimap.set_units(state, -1, 0)
-	assert_eq(minimap.unit_point(state.units_of(1)[0].id), Vector2(-1, -1))
-	assert_true(minimap.unit_point(first.id) != Vector2(-1, -1))
-	minimap.set_units(state, -1)
-	assert_true(minimap.unit_point(state.units_of(1)[0].id) != Vector2(-1, -1))
-	assert_eq(minimap.pulse_count(), 0)
-	minimap.set_outline(PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]))
-	assert_true(minimap.has_outline())
-	minimap.set_outline(PackedVector2Array())
-	assert_false(minimap.has_outline())
-	minimap.free()
 
 
 func test_the_area_mesh_covers_the_area_and_knows_the_edge() -> void:

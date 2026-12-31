@@ -1,32 +1,6 @@
 extends TestCase
 
 
-func test_screen_decor_ignores_mouse_and_uses_one_shader() -> void:
-	var decor := ScreenDecor.new()
-	assert_eq(decor.mouse_filter, Control.MOUSE_FILTER_IGNORE)
-	var mat := decor.material as ShaderMaterial
-	assert_true(mat != null and mat.shader != null)
-	assert_eq(mat.get_shader_parameter(&"vignette_alpha"), UiPalette.VIGNETTE_EDGE.a)
-	assert_eq(mat.get_shader_parameter(&"scanline_alpha"), UiPalette.SCANLINE.a)
-	decor.free()
-
-
-func test_screen_decor_does_not_change_layout() -> void:
-	var parent := Control.new()
-	var sibling := Control.new()
-	sibling.custom_minimum_size = Vector2(40, 30)
-	parent.add_child(sibling)
-	var before_min := parent.get_combined_minimum_size()
-	var before_rect := sibling.get_rect()
-	var decor := ScreenDecor.new()
-	parent.add_child(decor)
-	assert_eq(parent.get_combined_minimum_size(), before_min)
-	assert_eq(sibling.get_rect(), before_rect)
-	assert_eq(decor.anchor_right, 1.0)
-	assert_eq(decor.anchor_bottom, 1.0)
-	parent.free()
-
-
 func test_framed_panel_reserves_frame_padding_and_tab() -> void:
 	var panel := FramedPanel.new()
 	panel.padding = Vector2(12, 9)
@@ -58,3 +32,27 @@ func test_bracketed_wraps_text_in_amber_brackets() -> void:
 	tag.text = "FOOT"
 	assert_eq((tag.get_child(1) as Label).text, "FOOT")
 	tag.free()
+
+
+func test_action_icons_exist_for_every_button_and_fit_the_grid() -> void:
+	var grid := Rect2(0.0, 0.0, ActionIcons.GRID, ActionIcons.GRID).grow(0.001)
+	for id in ActionIcons.IDS:
+		var lines := ActionIcons.polylines(id)
+		assert_true(not lines.is_empty() or ActionIcons.text(id, false) != "", String(id))
+		for line in lines:
+			for p in line:
+				assert_true(grid.has_point(p), "%s point %s" % [id, p])
+	assert_true(ActionIcons.polylines(&"nope").is_empty())
+
+
+func test_action_button_has_tooltip_parts() -> void:
+	var bar := ActionBar.new()
+	bar.add_action(&"save", "SAVE MATCH", "F5", false, "TIP_SAVE_MATCH")
+	var button := bar.button(&"save")
+	assert_eq(button.key_text(), "F5")
+	assert_true(button.tip_text() != "" and button.tip_text() != "TIP_SAVE_MATCH")
+	assert_eq(button.tooltip_text, button.label_text())
+	var tip := button._make_custom_tooltip("") as Control
+	assert_true(tip != null)
+	tip.free()
+	bar.free()

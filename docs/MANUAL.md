@@ -33,14 +33,15 @@ A battle you start from the main menu or from the operation opens with the **dep
 
 - The outlined area is your deployment area: 300 m round the places your units were given, less where the enemy is near.
 - **Left-click** one of your units to pick it up, then left-click free ground in the area to put it down. A place that is too close to another unit, on blocked ground (water) or outside the area is refused with the reason.
-- **Right-click** or **Esc** puts the picked unit back. One button returns all units to their first places, **START BATTLE** ends the deployment and shows the enemy.
+- You can also pick a unit up by clicking it in the ribbon at the bottom or on the minimap. The ribbon shows how many units there are to place.
+- **Right-click** or **Esc** puts the picked unit back. **Reset places** (top left) returns all units to their first places. **Start battle** (right end of the ribbon) ends the deployment and shows the enemy.
 - Placing a unit costs nothing and does not capture an objective. The computer does not use a deployment.
 
 ## 3. Turn structure
 
 1. **Poland (you) always moves first.** During your turn you can give orders to all your units, in any order.
-2. When you are done, end your turn. The turn bar shows "AI TURN" and Russia acts. Its moves and attacks are replayed as animations (sped up if there are many, so the enemy turn takes only a few seconds).
-3. Then it is your turn again, and the **turn counter** goes up by one. A banner in the middle of the screen announces each new turn and side.
+2. When you are done, end your turn. "Russia moves" appears under the time line and Russia acts. Its moves and attacks are replayed as animations (sped up if there are many, so the enemy turn takes only a few seconds). See Enemy turn in Screen.
+3. Then it is your turn again, and the **turn number** goes up by one. "Your turn" appears under the time line.
 
 At the start of a side's turn, all of its units get their full movement points back and may attack again. Points you don't use are not saved for later.
 
@@ -54,17 +55,17 @@ A battle can limit how many units each side can command per turn. The Szurpiły 
 - A unit's **first move or attack of the turn costs 1 point** – it "activates" the unit. Everything else that unit does this turn (further moves, its attack) is free.
 - **Counterattacks never cost points.**
 - With 0 points left, a unit that has not acted yet this turn can't move or attack; trying it shows "NO COMMAND POINTS LEFT THIS TURN". Units already activated keep acting normally.
-- The turn bar shows the points left, e.g. `C2 1/2` (see Screen).
+- The points left are shown beside **End turn**, e.g. `Commands left: 1 of 2`.
 - In a battle fought from the operational map the points come from the battle conditions (see Contact).
 
 ### Fire support
 
 In a battle fought from the operational map each side has a number of fire-support missions (shown in the contact notice). Scenario battles have none, and then the button is hidden.
 
-- The **Fire support** button (bottom action bar, key **F**) carries a badge with the missions left. Pressing it enters target mode: red markers appear on the enemy companies you know of (no line of sight is needed; once the fog of war exists, only enemies you have spotted) and a targeting bar is shown.
+- The **Fire support** button (top left, key **F**) shows the missions left, e.g. `Fire support 2`. Pressing it enters target mode: red markers appear on the enemy companies you know of (no line of sight is needed; once the fog of war exists, only enemies you have spotted) and a targeting bar is shown.
 - **Left-click** an enemy company to call the mission. **Esc** or **right-click** cancels.
 - One mission per turn. It costs no command point, the target does not counter-fire, and it needs a target your side can see.
-- Refusals show a message: no missions left, already used this turn.
+- When no mission can be called, the button is greyed out. Hover it to see why: no missions left, or already used this turn.
 - The end-of-battle banner adds **FIRE SUPPORT USED n** when missions were used.
 
 ## 4. Units
@@ -108,7 +109,7 @@ The units themselves wear their army's camouflage: Polish vehicles and soldiers 
 - **Roads**: driving along a road costs **1 point per 250 m**, whatever the terrain beside it – a road through a forest or over a hill is as fast as open ground. It only counts *on* the road, and a road does not let you enter water.
 - **Rivers**: crossing a river costs **1 point more**. There is no extra cost where a road crosses it – a bridge.
 - Fields, villages, marshes, roads and rivers appear only on **real-terrain maps** (below).
-- The ground also has an **elevation**, shown in metres in the terrain strip. It does not change movement or defense, but hills can block the line of sight (see Combat).
+- The ground also has an **elevation**, shown in metres in the line of facts over the ribbon (see Screen). It does not change movement or defense, but hills can block the line of sight (see Combat).
 
 ### Maps from real terrain
 
@@ -117,7 +118,7 @@ Battles are meant to be fought on the real ground of the eastern flank. A real-t
 - A patch takes the terrain that covers most of it: mostly lake → **water**, mostly forest → **forest**. Otherwise it is open ground, checked in this order: **urban** when buildings and yards cover at least a fifth of it, **marsh** when wetland covers at least a quarter, **hills** when the ground rises or falls 15 m or more within the patch, **fields** when farmland is the largest open cover, else **plains** (meadows and open ground the map data does not describe).
 - Main roads and village streets count as **roads** (field and forest tracks do not); rivers, canals and named streams count as **rivers**. Wide rivers drawn as water areas are water.
 - Town streets are drawn with sidewalks, cycle paths and parking; they have no effect on movement or cover.
-- On a real-terrain map the terrain strip shows the **real height above sea level** of the ground under the cursor. The 3D relief is drawn 1.5 × taller than reality so that hills read on screen, and every lake sits at the same water level.
+- On a real-terrain map the line of facts shows the **real height above sea level** of the ground under the cursor. The 3D relief is drawn 1.5 × taller than reality so that hills read on screen, and every lake sits at the same water level.
 - To try it, start the game with `--scenario=suwalki_battle` (for example `tools/run.sh --scenario=suwalki_battle`), then pick **Start scenario** and **Start** (the option preselects its entry): the usual forces on the lakes and moraine hills around **Szurpiły** in the Suwałki Landscape Park (north-east Poland). Poland deploys in the west, Russia in the east; the usual objectives and win conditions apply (see the battle rules).
 - Map data © OpenStreetMap contributors (ODbL), elevation © DLR e.V. / Airbus Defence and Space, provided under Copernicus by the European Union and ESA. Full credits: `data/maps/CREDITS`.
 
@@ -272,14 +273,28 @@ It also gives orders (see Unit orders). An infantry squad or tank standing in an
 
 ## 10. Screen
 
-- **Top bar**: a bar hanging from the top edge, with a tick ruler under it. The turn number is in the centre (e.g. "01"; in a battle with a turn limit followed by the limit in smaller type, e.g. "01/08"), with the side whose turn it is ("▸ POLAND"). On each side: a hexagonal badge with the side's short code (PL for Poland, RU for Russia), its name, its status (ACTIVE / WAITING) and how many units it has. The active side is lit and has a hatched bar under it in its colour; the waiting side is dimmed. In a battle with command points, the active side's name has a `C2 remaining/N` line under it (e.g. `C2 1/2`); without a limit it is not shown.
-- **Minimap** (`MAP · ZOOM` block, bottom-right corner above End turn): a north-up overview of the whole battle map – water, forest, built-up areas, open ground and roads. Your units are blue squares, enemy units red diamonds; the selected unit is bracketed, and an enemy that newly appears flashes a red ring. The amber outline shows the part of the map on screen: it turns with the camera (Q / E) and grows as you zoom out. `POS` in the strip below is the point under the cursor in kilometres from the map's west and north edges.
-  - **Hide it**: press **M**, or click the amber **MAP · ZOOM ▸** header tab, and the whole block slides out to the right; a narrow amber **MAP** handle stays at the screen edge, and **M** or a click on it slides the minimap back in.
-  - **Left-click** the minimap to move the camera there (it glides and keeps its rotation and zoom); **left-drag** moves the view live. **Right-click** does nothing there. The **mouse wheel** over the block zooms one step.
-  - The round **⌂** button returns the camera to the start view of the battle (same as Home); the round **north arrow** turns the camera to face north.
-  - **M** folds the block down to its header and back.
-  - **Zoom strip** under the map: **−** and **+** at its ends zoom out / in one step (greyed at the limits). The scale shows the camera's distance from the point you look at, in metres (25 m fully zoomed in, 6.5 km fully zoomed out), with **MIN** / **MAX** at the limits. It also shows `POS`, the point under the cursor, and **ALT**, the camera's height above that point.
-- **Bottom bar**: a full-width bar docked to the bottom edge. Left: the operation name and the terrain strip for the ground under the cursor (terrain, move cost, defence modifier, elevation, tags, and the path cost `PATH 3 / 5 MP` when a unit is selected; `HOVER THE MAP` when none). Centre: icon buttons, same effect as the keys (hover one for its name, key and a short description): **reset view** (Home, returns the camera to the start view of the battle: position, heading, distance and tilt), **deselect** (Esc), **save** (F5, saves the match record). Right: the **READY** counter (your units that can still do something / all your units, one block per unit: filled = can still act; once your command points run out, units that have not acted no longer count as ready) and the **End turn** button in your side's colour, greyed out while animations play and during the enemy turn. The **hamburger** (top left, or Esc with nothing selected) opens the battle menu: **Save** (F5; scenario battles only) and the exit row, which asks first. In a battle fought for the operation the exit is **Leave battle**: the fight is finished automatically from the positions reached (current company strengths, turns already played) and the result goes to the operation as if the battle had ended; in any other battle it is **Exit to main menu**. The staff map has its own bar (see the operational map chapter).
+In the battle, Poland (NATO) is always blue and Russia always red.
+
+- **Time line** (top centre): the turn (e.g. `Turn 3 of 8`, or `Turn 3` without a turn limit), the two sides' names, a step for each turn with the current one marked, and the goals as dots in the colour of the side that holds them. Events to come are written in amber: **Last turn**, and **Smoke clears** for your own smoke. Messages, the targeting bar and, in a campaign battle, your mission appear under the time line.
+- **Buttons** (top left): **Menu**, and under it **Fire support** (when you have missions), **Goals** (campaign battles only, key **O**), **Start view** (Home) and **Save** (F5, saves the match record). Hover a button for a short description and its key.
+  - **Menu** (also Esc with nothing selected) opens the battle menu: **Save** (F5; scenario battles only) and the exit row, which asks first. In a battle fought for the operation the exit is **Leave battle**: the fight is finished automatically from the positions reached (current company strengths, turns already played) and the result goes to the operation as if the battle had ended. In any other battle it is **Exit to main menu**. Hover **Menu** to see the operation's name.
+- **Unit ribbon** (bottom): your units, each with its drawing, name and strength dots. A unit that can do nothing more this turn is faded.
+  - Click a unit to select it; the camera goes there.
+  - The selected unit's place grows and also shows its weapon, attack and defense, the movement left (in metres of open ground) and its range.
+  - With more than 10 units there is one place per platoon. Click it again to step through its units, or click their small numbered buttons. Arrows appear when the places do not all fit.
+  - At the right end: how many units can still act (e.g. `3 of 4 can act`), the commands left in a battle with command points, and **End turn** (Enter). The button is greyed out while animations play.
+- **Line of facts** (just over the ribbon): what is under the cursor.
+  - A unit: its name, strength, attack and defense and range. For your own units also the movement left and whether it can still act. An enemy is marked "enemy".
+  - Ground: the terrain, height, movement cost, defense bonus and tags such as impassable, road or river. On ground with a **railway** (battles cut from the Suwałki theatre; the Szurpiły Lakes map has none) it also names the line (main line, secondary line, siding / yard, light rail / tram, narrow gauge or dismantled), electrified, double track, a bridge, tunnel or embankment / cutting, and any station, halt or level crossing. The railway does not change movement or cover.
+- **Minimap** (bottom right, over the ribbon): a north-up map of the ground, water, roads and buildings.
+  - It is framed on the units and goals. The **M** button in its corner, or the **M** key, shows the whole map in a bigger size, with the goals named; press again to go back.
+  - Your units are rectangles and the enemy's are diamonds. The selected unit is white with a ring. Goals are circles in the holder's colour.
+  - The white outline shows the part of the map on screen. A scale shows 1 km.
+  - **Click a unit** to go to it; your own unit is also selected. **Click the ground** to move the camera there; **drag** to move the view. The **mouse wheel** zooms one step. The **N** arrow turns the camera north.
+- **Enemy turn**: the screen edges turn red, and the time line says that Russia is moving.
+  - The ribbon slides away. The minimap, the line of facts and the buttons under **Menu** are hidden.
+  - What the enemy does is written on the map where it happens (who was hit, and a line from the shooter if known) and in at most two lines at the bottom left.
+  - When your turn starts, up to two lines sum up the enemy turn: your units destroyed or hit, goals taken and enemy units destroyed. They stay until your first move or attack.
 - **Unit card**: shown only through the unit ring's **INFO** action, or for your own unit the UNIT centre of its orders menu (see Unit ring and Orders menu below) – hovering a unit on the map does not show it. It appears beside the ring and is framed in the unit's side colour. From top to bottom:
   - **Tab**: the unit's class (INFANTRY, TANK or ROCKET ARTILLERY) on the left and its side (POLAND / RUSSIA) on the right.
   - **Name**: the unit's real name in capitals (e.g. M1A2 SEPv3 ABRAMS), with its short designation in small grey type below it (M1A2, HOMAR, BM-27). Squads and the T-72B3 have no designation line, because it would only repeat the class or the name. In the Polish version the class and the squad names are translated (Drużyna piechoty zmechanizowanej, Drużyna zmotoryzowana); vehicle names stay as they are.
@@ -309,10 +324,9 @@ It also gives orders (see Unit orders). An infantry squad or tank standing in an
 
   Hovering a segment fills it in your side's colour and shows its card beside the ring: an ORDER tab with its key, the name, what it does, `▸` lines with its numbers (range, bonus, movement) and the cost – ACTION OF THE TURN (plus `· 1 CP` when your side has command points and the order would spend one), MOVEMENT POINTS for Move, FREE AFTER FIRING for Scoot. An order you can't give right now is dimmed; hovering it turns it dark red, the tab turns red and the card says UNAVAILABLE with the reason, e.g. "Already acted this turn.", "Already dug in.", "Already in ambush.", "Fire first." (Scoot before the launcher has fired), "Already relocated.", "No enemy in range." (Blind fire with no enemy within its range), "No free ground in reach.", "No movement left." or NO COMMAND POINTS LEFT THIS TURN; clicking it or pressing its key does nothing else. With nothing hovered the card shows the unit's name, Strength and movement left and "Choose an order…"; click the UNIT centre of the ring to see the unit's full card instead (see Unit card), and again to go back.
 
-  Click a segment or press its key to give the order. **Dig in** and **Ambush** happen at once. **Blind fire**, **Smoke screen** and **Scoot** need a target: the menu closes and the **targeting mode** starts – the targeting bar under the turn bar names the order and the unit (e.g. `BLIND FIRE · M1A2 SEPV3 ABRAMS · Select an enemy in range · LMB CONFIRM · RMB/ESC CANCEL`) and the map shows where you may aim: for Blind fire and Smoke screen a pale gold band round the unit between the order's shortest and longest range (with a gold circle on every enemy Blind fire can hit), for Scoot the area within 2 movement points. A circle at the cursor marks the exact point: light when the order may go there, red when not; for smoke it is as large as the cloud. Left-click to give the order; a left-click where it can't go shows why it can't be picked (e.g. "No enemy at that point.", TARGET OUT OF RANGE) and keeps the mode; right-click or Esc leaves the mode without doing anything. The mode also ends when your turn ends.
+  Click a segment or press its key to give the order. **Dig in** and **Ambush** happen at once. **Blind fire**, **Smoke screen** and **Scoot** need a target: the menu closes and the **targeting mode** starts – the targeting bar under the time line names the order and the unit (e.g. `BLIND FIRE · M1A2 SEPV3 ABRAMS · Select an enemy in range · LMB CONFIRM · RMB/ESC CANCEL`) and the map shows where you may aim: for Blind fire and Smoke screen a pale gold band round the unit between the order's shortest and longest range (with a gold circle on every enemy Blind fire can hit), for Scoot the area within 2 movement points. A circle at the cursor marks the exact point: light when the order may go there, red when not; for smoke it is as large as the cloud. Left-click to give the order; a left-click where it can't go shows why it can't be picked (e.g. "No enemy at that point.", TARGET OUT OF RANGE) and keeps the mode; right-click or Esc leaves the mode without doing anything. The mode also ends when your turn ends.
 
   The menu closes with Esc, a left-click outside it, or a right-click elsewhere (a right-click on an enemy opens its unit ring, on another of your units the orders menu there). It also closes when your turn ends or the unit is destroyed.
-- **Terrain panel** (bottom left): the terrain under the cursor, its movement cost (the terrain's own cost), defense bonus and elevation, tags such as `IMPASSABLE`, `ROAD` (a road runs through this patch of ground) and `RIVER +1` (crossing the river here costs 1 more), plus a `PATH · 2 / 5 MP` row (in your faction colour) when you have a unit selected and the point is reachable. On ground with a **railway** (battles cut from the Suwałki theatre; the Szurpily lakes map has none) a line under the terrain name describes it: the line's class (main line, secondary line, siding / yard, light rail / tram, narrow gauge or dismantled), then electrified, double track and a bridge, tunnel or embankment / cutting when they apply, followed by any station, halt or level crossing there, e.g. `main line, double track · Station Suwałki` or `siding / yard · Level crossing ×2`. The railway is information only for now: it does not change movement or cover. Above the panel, `■ OP. SZURPILY LAKES` names the operation.
 - **Unit marks**: a circle on the ground round every unit, in its side's colour, is the ground it takes up; the small wedge on it shows where the unit faces. The selected unit's circle is brighter and thicker, a unit that is done for the turn has a faint one.
 - **Selection**: selecting a unit fills the area it can reach in pale blue. Ground inside it that the unit cannot reach (such as a lake) stays open, with its own outline.
 - **Interrupted move**: when your unit stops short because an enemy comes into sight or can fire at it, a red cross marks the place for a few seconds with the reason: STOPPED: ENEMY IN SIGHT or STOPPED: IN ENEMY RANGE.
@@ -344,13 +358,17 @@ It also gives orders (see Unit orders). An infantry squad or tank standing in an
 | Show / hide a unit's card | INFO in an enemy's unit ring (click or key 2, again to hide); for your own unit, click the UNIT centre of its orders menu |
 | Close the unit ring / orders menu | Esc, a click outside it, or right-click |
 | Deselect | Right-click the ground, or Esc (with the unit ring and orders menu closed) |
-| End turn | Enter, or the End turn button |
+| End turn | Enter, or End turn at the right end of the ribbon |
+| Select a unit from the ribbon | Click it; the camera goes there |
+| Fire support (when you have missions) | F, or the Fire support button (top left) |
+| Mission and goals (campaign battle) | O, the Goals button, or a click on the mission line |
+| Battle menu | Menu (top left), or Esc with nothing selected |
 | Pan the camera | Left-drag, or W A S D / arrow keys |
 | Rotate the camera | Right-drag, or Q / E |
 | Zoom | Mouse wheel (each notch changes the distance by 25 %, about 25 notches from furthest to closest; the closest view is 25 m and the furthest 6.5 km from the point you look at, looking towards the horizon and at least 2 m above the ground. The camera tilts toward the horizon as you zoom in and looks almost straight down when zoomed out; it never dips below the ground. Panning is slower the closer you are. A battle opens at about 1.9 km from the point you look at. Roads within about 1 km of the start view are there from the first frame; farther roads, and roads in a new area you move the camera to, fade in gently within the first seconds) |
 | Tilt the camera | Ctrl + mouse wheel (wheel up tilts toward the horizon; does not zoom), hold R (toward the horizon) / F (toward top-down), or middle-drag up / down (drag down tilts toward top-down). Your tilt is added on top of the automatic zoom tilt, up to about 20° either way, and stays for the rest of the match; the camera never dips below the ground |
 | Reset the view | Home (the camera smoothly returns to the start view of the battle: position, heading, distance and tilt) |
-| Minimap | Left-click / left-drag moves the camera; wheel over it zooms; ⌂ button = back to the start view (as Home); north arrow faces the camera north; M or a click on the MAP · ZOOM ▸ header tab slides it out to the right, the MAP handle at the edge brings it back; − / + at the zoom strip's ends zoom out / in |
+| Minimap | Click a unit to go to it; click or drag the ground to move the camera; wheel over it zooms; N arrow faces the camera north; M or the corner button switches between the units and the whole map |
 | Save the match record | F5 |
 
 - Clicks on ground you can't move to and enemies you can't attack are ignored.
