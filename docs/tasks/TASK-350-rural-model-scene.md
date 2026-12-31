@@ -1,6 +1,6 @@
 # TASK-350: Model scene of the countryside – fields, meadows and tree lines read from far away
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: presentation (parcels, ground shaders, vegetation), look data
 - **Depends on**: TASK-317g (done) (soft: TASK-322, TASK-252, TASK-198)
 - **Sections**: docs/design/look_references.md 4 and 5; ARCHITECTURE "Terrain rendering"
@@ -65,4 +65,4 @@ Hex 38:34, group `rural_hex`, ULTRA, avg ms, one run each: 200 m 13.5 -> 14.5, 7
 - Load time, two runs: town 43.2 -> 46.7 s, 38:34 63.8 -> 67.9 s (the last run beside other load).
 - `tools/check.sh`: 5342 tests, 10 failed, all listed in `tests/timing_tests.txt`, with other sessions running on the machine; not repeated on a quiet machine.
 
-Open: the human's decision on the ULTRA cost, then `--record`, README image.
+The human accepted the ULTRA cost (2026-12-31); winning it back is TASK-351. Open: `tools/perf.sh --suite --record` for both levels and the README image, on a quiet machine.
