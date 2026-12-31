@@ -13,7 +13,7 @@ A brigade made of slots can be priced, checked against the rules and taken into 
 
 ## Context
 
-Brigade builder: **345a (rules)** → 345b (templates, balance) → 345c (builder screen) → 345d (Skirmish) → 345e (Campaign) → 345f (new brigades during the campaign). All numbers are in the GDD section "Brigades". The earlier rules (brigade types, companies bought by platoons) are dropped.
+Brigade builder: **345a (rules)** → 345b (saved templates, ready-made brigades) → 345c (builder screen) → 345d (Skirmish) → 345e (Campaign) → 345f (new brigades during the campaign). All numbers are in the GDD section "Brigades". The earlier rules (brigade types, companies bought by platoons) are dropped.
 
 - New: `data/brigade/rules.tres` (`BrigadeRules`: budget, unit limit, rows with their slots, detachments with price) and a pure `Brigade` (faction, rows of slots, each empty or one detachment).
 - Changed: `BattleSetup.Company` (a mark that it is one bought detachment), `CompanyExpansion`, `Scenario.from_setup`.
@@ -50,7 +50,7 @@ None – the player cannot reach brigades until 345c / 345d.
 ## Decisions
 
 - 2026-12-28 (human): slots per category filled by drag and drop; one slot = one detachment; at most 60 units; the player fields exactly what was bought; prices set by hand in data.
-- 2026-12-28 (human, accepted with the design): limits are only slots, points and 60 units; no limit per type. Balance is checked by simulation (345b).
+- 2026-12-28 (human, accepted with the design): limits are only slots, points and 60 units; no limit per type. Balance is checked by simulation (TASK-345g).
 - 2026-12-28 **[ASSUMPTION]**: detachment strength follows its share of the real company, so the operational layer and auto-resolve need no new fields.
 
 ## Implementation notes
@@ -78,4 +78,4 @@ None – the player cannot reach brigades until 345c / 345d.
 
 **Open for TASK-345e (found in review)**: a detachment's strength has only 2 to 4 steps while it has 3 to 6 units, so carrying it from battle to battle rounds: a full Rosomak detachment that loses one vehicle comes back at strength 3 and fields 6 units again; a T-72B3 detachment of 2 tanks that loses one fields 2 again; an Abrams detachment at strength 2 that loses 1 of 3 fields 1. This follows the GDD formula. It has no effect in a single battle; before brigades fight several battles in a campaign, count strength in units (or in finer steps).
 
-**Checks**: `tools/check.sh --full`: 5418 tests, 3 failed, all time budgets in code this task does not touch, on a loaded computer (`test_operational_routes`, passes alone; `test_building_mass`, fails without this task too; `test_real_scale_suwalki` shrub masks, no baseline). The test of every strength of every detachment was added after that run.
+**Checks**: `tools/check.sh --full`: 5418 tests, 3 failed, all time budgets in code this task does not touch, on a loaded computer (`test_operational_routes`, `test_building_mass`, `test_real_scale_suwalki`). On a quiet computer, merged with 346f: `tools/check.sh` green, 5384 tests, 0 failed, and `test_real_scale_suwalki` passes alone. The test of every strength of every detachment was added after that run.

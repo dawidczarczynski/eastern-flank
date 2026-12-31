@@ -1,6 +1,6 @@
 # TASK-345c: Brigade builder (3/6): builder screen, drag and drop
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-345a, TASK-345b, TASK-346a, TASK-346b
 - **Sections**: docs/design/hud_v4/README.md; docs/design/hud_v4/brigade-builder.html; GDD "Brigades (brigade builder, planned – TASK-345a to 345f)"; ARCHITECTURE "Localization"
@@ -13,7 +13,7 @@ The player builds a brigade by dragging units into slots, sees what it costs and
 
 ## Context
 
-Part of the brigade builder: 345a (rules) → 345b (templates, balance) → **345c (screen)** → 345d (Skirmish) and 345e (Campaign) → 345f. The design was accepted by the human on 2026-12-28 (version 8): available units on the left by category, the brigade with its slots in the middle, drawing and values of the unit under the cursor on the right, points line on top.
+Part of the brigade builder: 345a (rules) → 345b (saved templates, ready-made brigades) → **345c (screen)** → 345d (Skirmish) and 345e (Campaign) → 345f. The design was accepted by the human on 2026-12-28 (version 8): available units on the left by category, the brigade with its slots in the middle, drawing and values of the unit under the cursor on the right, points line on top.
 
 ## Acceptance criteria (testable)
 
@@ -47,6 +47,7 @@ New chapter: building and saving a brigade.
 
 - 2026-12-28 (human): drag and drop with slots; units on the left by category, slots in the middle; technical drawings instead of 3D renders; small controls; the game logo beside Back.
 - 2026-12-28 **[ASSUMPTION]**: until 345d the screen is reachable from the main menu, without "Fight".
+- 2026-12-31 (needed by 345d): the screen takes a point limit (250 or 350, default 350) and a faction from its caller, and goes back to that caller with the chosen brigade.
 - Open for the implementer: the mock-up has no list of the player's own saved brigades; it needs a small addition to the design (`/design-ui`), next to "Start from".
 
 ## Implementation notes
