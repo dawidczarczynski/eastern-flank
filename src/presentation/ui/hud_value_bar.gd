@@ -7,6 +7,8 @@ const BAR := Vector2(54, 4)
 ## Length and height in design pixels.
 var bar: Vector2
 var track := HudColors.TRACK
+## Fills from the right end (the enemy's side of the result screen).
+var from_right := false
 ## The filled share, 0 to 1.
 var value := 1.0:
 	set(share):
@@ -34,4 +36,5 @@ func apply_hud_size() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), track)
-	draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * value, size.y)), color)
+	var from := size.x * (1.0 - value) if from_right else 0.0
+	draw_rect(Rect2(Vector2(from, 0.0), Vector2(size.x * value, size.y)), color)

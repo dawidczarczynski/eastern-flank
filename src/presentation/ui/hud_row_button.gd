@@ -13,6 +13,15 @@ const INSET := 10.0
 var words := HudLabel.plain("", 12, HudColors.SOFT)
 var key := HudLabel.plain("", 10, HudColors.SOFT)
 var state := HudLabel.plain("", 12, HudColors.ICE, true)
+## A MENU row whose page is open keeps the ice fill.
+var held := false:
+	set(value):
+		held = value
+		if _menu:
+			apply_hud_size()
+			_ink_menu(
+				HudColors.INK if held else HudColors.ICE, HudColors.INK if held else HudColors.SOFT
+			)
 var _menu: bool
 var _on_text := ""
 var _off_text := ""
@@ -33,7 +42,7 @@ func _init(label := "", key_text := "", menu := false) -> void:
 		words.font_size = 13
 		words.set_ink(HudColors.ICE)
 		mouse_entered.connect(_ink_menu.bind(HudColors.INK, HudColors.INK))
-		mouse_exited.connect(_ink_menu.bind(HudColors.ICE, HudColors.SOFT))
+		mouse_exited.connect(_on_left)
 	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_line)
@@ -58,7 +67,7 @@ func apply_hud_size() -> void:
 		pointed.expand_margin_left = HudSize.px(4.0)
 		pointed.expand_margin_right = HudSize.px(4.0)
 	for box: StringName in [&"normal", &"focus", &"disabled"]:
-		add_theme_stylebox_override(box, clear)
+		add_theme_stylebox_override(box, pointed if held else clear)
 	for box: StringName in [&"hover", &"pressed", &"hover_pressed"]:
 		add_theme_stylebox_override(box, pointed)
 
@@ -80,6 +89,11 @@ func set_on(on: bool) -> void:
 
 func state_text() -> String:
 	return state.text
+
+
+func _on_left() -> void:
+	if not held:
+		_ink_menu(HudColors.ICE, HudColors.SOFT)
 
 
 func _ink_menu(ink: Color, key_ink: Color) -> void:

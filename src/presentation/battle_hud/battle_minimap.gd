@@ -225,6 +225,8 @@ func show_state(
 	var units: Array[Dictionary] = []
 	var points := PackedVector2Array()
 	for unit in knowledge.units(state):
+		if not state.is_placed(unit.id):
+			continue  # not on the map yet (TASK-346f)
 		var world: Vector3 = world_of.call(unit.position)
 		points.append(Vector2(world.x, world.z))
 		(

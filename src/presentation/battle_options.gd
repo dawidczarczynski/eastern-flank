@@ -21,6 +21,17 @@ static var pending_setup: BattleSetup = null
 ## suite, recordings, tests), so their pictures and timings stay as they were.
 static var deployment_requested := false
 
+## The page the main menu opens when it next starts ("" = none): the way from a finished single
+## battle back to its setup (TASK-346f).
+static var menu_page := ""
+
+
+## The requested menu page, cleared; "" when there is none.
+static func take_menu_page() -> String:
+	var page := menu_page
+	menu_page = ""
+	return page
+
 
 ## Whether the battle starting now was asked for with a deployment phase; clears the request.
 static func take_deployment_request() -> bool:

@@ -46,7 +46,7 @@ func before_each() -> void:
 		)
 		views[unit.id] = view
 	screen = DeploymentScreen.new()
-	screen.setup(sim, 0, hud, rig, views, _place, _pick, _open, _close_menu)
+	screen.setup(sim, 0, hud, rig, views, _place, _pick, _open)
 	root.add_child(screen)
 	screen.set_process(false)
 	screen.begin(_place)
@@ -69,12 +69,6 @@ func _pick(at: Vector2) -> Dictionary:
 
 func _open() -> bool:
 	return not menu_open and not blocked
-
-
-func _close_menu() -> bool:
-	var was_open := menu_open
-	menu_open = false
-	return was_open
 
 
 func _mouse_button(pressed: bool, at: Vector2) -> void:
@@ -136,7 +130,7 @@ func test_a_click_on_another_own_unit_takes_that_one() -> void:
 	assert_eq(state.snapshot(), before)
 
 
-func test_a_click_with_the_menu_or_briefing_open_places_nothing() -> void:
+func test_a_click_with_the_pause_or_briefing_open_places_nothing() -> void:
 	var before := state.snapshot()
 	screen.pick(first)
 	var ghost := (views[first.id] as UnitView).position
@@ -146,7 +140,7 @@ func test_a_click_with_the_menu_or_briefing_open_places_nothing() -> void:
 	assert_eq((views[first.id] as UnitView).position, ghost, "the ghost waits")
 	_mouse_button(true, target)
 	_mouse_button(false, target)
-	assert_false(menu_open, "the click closes the menu")
+	menu_open = false
 	blocked = true
 	_mouse_button(true, target)
 	_mouse_button(false, target)
@@ -222,3 +216,63 @@ func test_the_line_under_the_time_line_tells_how_to_place_the_unit_in_hand() -> 
 	assert_true(hud.prompt().contains(screen.tr(DeploymentScreen.PROMPT)), hud.prompt())
 	screen.put_back()
 	assert_eq(hud.prompt(), "")
+
+
+## The phase begun anew, the units placed by hand (what a player's battle does).
+func _begin_by_hand() -> void:
+	screen.finish()
+	state.deploying.clear()
+	state.deployment_used = false
+	assert_true(sim.execute(BeginDeploymentCommand.new([0] as Array[int], true)))
+	screen.begin(_place)
+
+
+func test_a_unit_not_placed_is_not_on_the_map() -> void:
+	_begin_by_hand()
+	var view: UnitView = views[first.id]
+	assert_true(view.off_map and not view.visible)
+	assert_eq(view.model_hit(_place(first.position) + Vector3(0, 5, 0), Vector3.DOWN), INF)
+	assert_true(BattleCursor.footprint_unit(state, first.position, 0) == null)
+	screen.pick(first)
+	assert_true(view.off_map, "no ghost before the cursor is over the map")
+	screen.put_back()
+	screen.handle_click(MOUSE_BUTTON_LEFT, second)
+	assert_eq(state.unplaced_units(0).size(), 2)
+
+
+func test_placing_takes_the_next_unit_by_itself() -> void:
+	_begin_by_hand()
+	screen.pick(first)
+	var target := first.position + Vector2(-60, 0)
+	screen.hover(target, target)
+	assert_false((views[first.id] as UnitView).off_map, "the ghost")
+	_mouse_button(true, target)
+	_mouse_button(false, target)
+	assert_true(state.is_placed(first.id))
+	assert_false((views[first.id] as UnitView).off_map)
+	assert_eq(screen.picked_id(), second.id)
+	assert_true((views[second.id] as UnitView).off_map, "its ghost waits for the cursor")
+	screen.hover(target, target)  # the scene asks again once the events are shown
+	assert_true((views[second.id] as UnitView).off_map, "the cursor has not moved")
+	screen.hover(target + Vector2(40, 0), target + Vector2(40, 0))
+	assert_false((views[second.id] as UnitView).off_map, "it has now")
+	screen.put_back()
+	screen.pick(second)
+	assert_true(screen.handle_key(KEY_ESCAPE))
+	assert_eq(screen.picked_id(), -1)
+
+
+func test_start_waits_for_all_and_place_for_me_fills_in() -> void:
+	_begin_by_hand()
+	screen.start()
+	assert_true(state.is_deploying())
+	screen.place_rest()
+	assert_true(sim.history[-1] is PlaceRemainingCommand)
+	assert_eq(state.unplaced_units(0).size(), 0)
+	assert_false((views[first.id] as UnitView).off_map)
+	screen.reset()
+	assert_eq(state.unplaced_units(0).size(), 2)
+	assert_true((views[first.id] as UnitView).off_map)
+	screen.place_rest()
+	screen.start()
+	assert_false(state.is_deploying())

@@ -10,10 +10,12 @@ extends RefCounted
 ##   BlindFireCommand → {"type": "order_blind_fire", "unit_id": 3, "target": [x_cm, y_cm]}
 ##   AmbushCommand   → {"type": "order_ambush", "unit_id": 3}
 ##   ScootCommand    → {"type": "order_scoot", "unit_id": 3, "target": [x_cm, y_cm]}
-##   BeginDeploymentCommand → {"type": "deploy_begin", "players": [0]}
+##   BeginDeploymentCommand → {"type": "deploy_begin", "players": [0]}, placing by hand also
+##                            "by_hand": true (left out when off)
 ##   DeployUnitCommand → {"type": "deploy_unit", "unit_id": 3, "position": [x_cm, y_cm],
 ##                        "facing": <milliradians>}
 ##   ResetDeploymentCommand → {"type": "deploy_reset"}
+##   PlaceRemainingCommand → {"type": "deploy_rest"}
 ##   EndDeploymentCommand → {"type": "deploy_end"}
 ##   EndTurnCommand  → {"type": "end_turn"}
 ## A target is a point in whole centimetres (TacticalSpace.to_cm).
@@ -59,6 +61,8 @@ static func _deployment(type: String, d: Dictionary) -> Command:
 			return _deploy_unit(d)
 		"deploy_reset":
 			return ResetDeploymentCommand.new()
+		"deploy_rest":
+			return PlaceRemainingCommand.new()
 		"deploy_end":
 			return EndDeploymentCommand.new()
 	return null
@@ -74,7 +78,10 @@ static func _deploy_begin(d: Dictionary) -> Command:
 		if player == null:
 			return null
 		players.append(player)
-	return BeginDeploymentCommand.new(players)
+	var by_hand: Variant = d.get("by_hand", false)
+	if not by_hand is bool:
+		return null
+	return BeginDeploymentCommand.new(players, by_hand)
 
 
 static func _deploy_unit(d: Dictionary) -> Command:

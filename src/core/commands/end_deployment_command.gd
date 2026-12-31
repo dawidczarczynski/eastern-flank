@@ -8,10 +8,14 @@ func to_dict() -> Dictionary:
 	return {"type": "deploy_end"}
 
 
+## Codes in order: game_over, not_deploying, units_unplaced (the player placing now still has units
+## to place).
 func validate(state: GameState) -> String:
 	if state.is_over():
 		return "game_over"
-	return "" if state.is_deploying() else "not_deploying"
+	if not state.is_deploying():
+		return "not_deploying"
+	return "" if state.unplaced_units(state.deploying_player()).is_empty() else "units_unplaced"
 
 
 func apply(state: GameState) -> Array[Dictionary]:

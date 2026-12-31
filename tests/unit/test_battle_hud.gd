@@ -239,11 +239,28 @@ func test_mission_line_click_opens_the_briefing() -> void:
 	assert_true(fired[0])
 
 
-func test_the_result_names_the_turn_and_the_limit() -> void:
+func test_the_result_names_the_reason_and_leads_on() -> void:
 	_state.set_objectives(Fixtures.objectives(8, [], [], [] as Array[VictoryCondition]))
 	_state.turn = 8
 	_state.finish(-1, &"turn_limit")
 	_hud.refresh(_state)
-	var banner := _hud.find_child("TurnBanner", true, false) as TurnBanner
-	assert_eq(banner.caption_text(), ("%s 08 / 08" % _t("TURN")).to_upper())
-	assert_eq(banner.subtitle_text(), _t("TURN LIMIT REACHED").to_upper())
+	var screen := _hud.result_screen
+	assert_eq(screen.model()["reason"], _t(BattleSummaryModel.DRAW_REASON) % 8)
+	assert_true(screen.fight_again.visible and screen.change_setup.visible)
+	assert_true(screen.main_menu.visible)
+	assert_false(screen.report.visible)
+	assert_true(_hud.report_button() == null, "not a campaign battle")
+	var asked := [0]
+	_hud.fight_again_pressed.connect(func() -> void: asked[0] += 1)
+	screen.fight_again.pressed.emit()
+	assert_eq(asked[0], 1)
+
+
+func test_a_campaign_battle_leads_back_to_the_map() -> void:
+	_hud.set_campaign("Take the hill")
+	_state.finish(0, &"eliminated")
+	_hud.refresh(_state)
+	var screen := _hud.result_screen
+	assert_eq(_hud.report_button(), screen.report)
+	assert_true(screen.report.visible)
+	assert_false(screen.fight_again.visible or screen.main_menu.visible)

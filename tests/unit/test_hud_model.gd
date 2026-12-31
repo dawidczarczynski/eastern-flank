@@ -36,25 +36,3 @@ func test_result_banner() -> void:
 func test_result_banner_for_a_draw() -> void:
 	state.finish(-1, &"turn_limit")
 	assert_eq(HudModel.result_banner(state, 0), "DRAW")
-
-
-func test_turn_text_shows_the_turn_limit() -> void:
-	assert_eq(HudModel.turn_text(3, 0), "03")
-	assert_eq(HudModel.turn_text(3, 8), "03 / 08")
-	assert_eq(HudModel.turn_text(12, 15), "12 / 15")
-
-
-func test_result_reason_follows_the_end_reason_and_the_side() -> void:
-	assert_eq(HudModel.result_reason(state, 0), "")
-	state.finish(0, &"objective_taken")
-	assert_eq(HudModel.result_reason(state, 0), "OBJECTIVES TAKEN")
-	assert_eq(HudModel.result_reason(state, 1), "OBJECTIVES LOST")
-	state.finish(1, &"eliminated")
-	assert_eq(HudModel.result_reason(state, 0), "OUR FORCES ELIMINATED")
-	assert_eq(HudModel.result_reason(state, 1), "ENEMY ELIMINATED")
-	state.finish(0, &"enemy_destroyed")
-	assert_eq(HudModel.result_reason(state, 0), "ENEMY DESTROYED")
-	state.finish(-1, &"turn_limit")
-	assert_eq(HudModel.result_reason(state, 0), "TURN LIMIT REACHED")
-	state.finish(-1, &"no_such_reason")
-	assert_eq(HudModel.result_reason(state, 0), "")

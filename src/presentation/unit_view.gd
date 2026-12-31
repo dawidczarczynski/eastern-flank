@@ -47,6 +47,8 @@ var definition_id: StringName
 ## label, no damage smoke, nothing to pick. Set before setup(); reveal() ends it. The owner hides
 ## the node itself (`visible`) once the renderer is warm.
 var concealed := false
+## The unit is not placed yet (deployment by hand, TASK-346f): it is not on the map at all.
+var off_map := false
 
 var _pivot: Node3D  # holds the model; shaken on hit
 var _meshes: Array[MeshInstance3D] = []
@@ -176,6 +178,17 @@ func reveal() -> void:
 	_setup_condition(_unit)
 	_unit = null
 	_update_label()
+
+
+## Takes the unit off the map (not placed yet) or puts it on: no model, no marker, nothing to pick.
+func set_off_map(off: bool) -> void:
+	if off == off_map:
+		return
+	off_map = off
+	visible = not off and not concealed
+	if not _dying:
+		_set_markers_visible(not off)
+		_update_label()
 
 
 ## Ghost look while the player carries the unit to a new place (README §10): see-through, tinted
@@ -408,7 +421,7 @@ func hide_markers() -> void:
 
 
 func _set_markers_visible(markers_visible: bool) -> void:
-	markers_visible = markers_visible and not _marker_hidden
+	markers_visible = markers_visible and not _marker_hidden and not off_map
 	_mark.visible = markers_visible
 	if markers_visible and global_position != _marker_origin:
 		_rebuild_marker_geometry()
@@ -887,7 +900,7 @@ func _set_death_alpha(alpha: float) -> void:
 func _update_label() -> void:
 	var camera := _camera()
 	_apply_size_floor(camera)
-	if _marker_hidden or concealed:
+	if _marker_hidden or concealed or off_map:
 		_label.visible = false
 		return
 	_label.place(camera, ground_point(), model_top(camera))
@@ -966,7 +979,7 @@ func marker_rect() -> Rect2:
 	var tag := label()
 	if _dying or tag == null or camera == null or camera.is_position_behind(ground_point()):
 		return Rect2()
-	if concealed or _marker_hidden:
+	if concealed or _marker_hidden or off_map:
 		return Rect2()
 	var ground := camera.unproject_position(ground_point())
 	return tag.rect_at(UnitLabel.anchor(ground, model_top(camera)))
@@ -991,7 +1004,7 @@ func marker_hit(point: Vector2) -> bool:
 ## Distance from `origin` along the ray (`direction` of length 1) to the model as drawn; INF when it
 ## misses or the unit is hidden or dying.
 func model_hit(origin: Vector3, direction: Vector3) -> float:
-	if _dying or concealed or _is_ghost or _pivot == null or not _model_box.has_volume():
+	if _dying or concealed or off_map or _is_ghost or _pivot == null or not _model_box.has_volume():
 		return INF
 	var xform := _pivot.global_transform if is_inside_tree() else transform * _pivot.transform
 	return BattleCursor.ray_box(origin, direction, _model_box, xform)

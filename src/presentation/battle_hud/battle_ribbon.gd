@@ -5,10 +5,13 @@ extends HudRibbon
 
 signal unit_chosen(id: int)
 signal end_turn_pressed
+signal place_rest_pressed
 
 const WEAPON_KEY := "WEAPON_"
 
 var end_turn := HudButton.new("", HudButton.Kind.MAIN)
+## "Place for me", only while the units are placed.
+var place_rest := HudButton.new("", HudButton.Kind.PLAIN)
 var _count := HudMapText.new("", 12, HudColors.SOFT)
 var _points := HudMapText.new("", 11, HudColors.ICE)
 var _model := {}
@@ -105,6 +108,10 @@ func _init(with_blur := BLUR) -> void:
 		text.outlined = false
 		texts.add_child(text)
 	add_to_end(texts)
+	place_rest.focus_mode = Control.FOCUS_NONE
+	place_rest.pressed.connect(func() -> void: place_rest_pressed.emit())
+	place_rest.hide()
+	add_to_end(place_rest)
 	end_turn.focus_mode = Control.FOCUS_NONE
 	end_turn.pressed.connect(func() -> void: end_turn_pressed.emit())
 	add_to_end(end_turn)
@@ -130,7 +137,7 @@ func show_model(model: Dictionary) -> void:
 		slot.set_strength(data["lit"], data["dots"])
 		slot.tooltip_text = data["name"]
 		var details: UnitDetails = _facts[data["key"]]
-		details.show_members(data["members"], facts.get("id", -1))
+		details.show_members(data["members"], model.get("picked", facts.get("id", -1)))
 		details.show_facts(facts if data["chosen"] else {})
 		if slot.button_pressed != data["chosen"]:
 			slot.button_pressed = data["chosen"]
@@ -142,8 +149,9 @@ func show_model(model: Dictionary) -> void:
 func _show_counts(model: Dictionary) -> void:
 	var counts: Vector2i = model["can_act"]
 	_count.text = tr("%d of %d can act") % [counts.x, counts.y]
+	place_rest.visible = model.get("deploying", false)
 	if model.get("deploying", false):
-		_count.text = tr("Units to place: %d") % counts.y
+		_count.text = tr("Still to place: %d") % counts.x if counts.x > 0 else tr("All in place")
 	var points: Vector2i = model["points"]
 	_points.visible = points.y >= 0
 	_points.text = tr("Commands left: %d of %d") % [points.x, points.y]

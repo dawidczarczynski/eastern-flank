@@ -4,16 +4,24 @@ extends Command
 ## units inside their DeploymentArea before the first turn. The other sides keep the places of the
 ## setup. Only as the first order of a battle and only once; a battle without this command has no
 ## such phase.
+## With `by_hand` (TASK-346f) every unit of `players` starts not placed (GameState.is_placed): the
+## player places them one by one or with PlaceRemainingCommand.
 
 var players: Array[int] = []
+var by_hand: bool
 
 
-func _init(p_players: Array[int]) -> void:
+func _init(p_players: Array[int], p_by_hand := false) -> void:
 	players = p_players.duplicate()
+	by_hand = p_by_hand
 
 
 func to_dict() -> Dictionary:
-	return {"type": "deploy_begin", "players": players.duplicate()}
+	var d := {"type": "deploy_begin", "players": players.duplicate()}
+	# Only when on, so records of battles without it stay unchanged.
+	if by_hand:
+		d["by_hand"] = true
+	return d
 
 
 ## Codes in order: game_over, deployment_closed (begun before, or an order was already given),
@@ -41,6 +49,9 @@ func apply(state: GameState) -> Array[Dictionary]:
 		state.deployment_areas[player] = DeploymentArea.of_player(state, player)
 		for unit in state.units_of(player):
 			state.deployment_places[unit.id] = {"position": unit.position, "facing": unit.facing}
+			if by_hand:
+				state.unplaced[unit.id] = true
+	state.deploy_by_hand = by_hand
 	state.deploying = players.duplicate()
 	state.deployment_used = true
 	return [
@@ -48,6 +59,7 @@ func apply(state: GameState) -> Array[Dictionary]:
 			"type": &"deployment_started",
 			"players": players.duplicate(),
 			"player": state.deploying_player(),
+			"by_hand": by_hand,
 		},
 	]
 

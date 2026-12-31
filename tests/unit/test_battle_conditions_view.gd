@@ -96,7 +96,7 @@ func test_report_mentions_missions_used() -> void:
 	var state := _state()
 	assert_eq(FireSupportModel.report_text(state, 0, 2), "")
 	state.fire_support_left[0] = 1
-	assert_eq(FireSupportModel.report_text(state, 0, 2), "FIRE SUPPORT USED 1")
+	assert_eq(FireSupportModel.report_text(state, 0, 2), "Fire support used: 1")
 
 
 func test_setup_fire_support_gives_both_sides_missions() -> void:

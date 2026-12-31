@@ -1,14 +1,19 @@
 class_name DeploymentScreen
 extends Node
-## The deployment phase before turn 1 (TASK-210, docs/design/hud_v3/README.md §10, variant A "pick
-## on the map"), kept out of BattleController: the area on the ground and the minimap, picking an
-## own unit (click or Tab), its ghost at the cursor with the verdict in words, turning it by
-## dragging, and START BATTLE. Every change goes through GameSimulation.execute()
-## (DeployUnitCommand, ResetDeploymentCommand, EndDeploymentCommand); Deployment decides what is
-## legal. The enemy is hidden meanwhile: BattleController conceals its views and marks, this screen
-## shows nothing of it.
+## The deployment phase before turn 1 (TASK-210, TASK-346f, docs/design/hud_v4/screens.html), kept
+## out of BattleController: the area on the ground and the minimap, taking an own unit (ribbon,
+## click or Tab), its ghost at the cursor with the verdict in words, turning it by dragging, "Place
+## for me" and Start battle. A unit not placed yet is not on the map at all. Every change goes
+## through GameSimulation.execute() (DeployUnitCommand, PlaceRemainingCommand,
+## ResetDeploymentCommand, EndDeploymentCommand); Deployment decides what is legal. The enemy is
+## hidden meanwhile: BattleController conceals its views and marks, this screen shows nothing of it.
+
+## Where the ghost stands (null: no ghost on the map), for the light area of what the unit sees.
+signal ghost_moved(unit: Unit, at: Variant)
 
 const PROMPT := "Click to place, hold and drag to turn"
+const IDLE_PROMPT := "Choose a unit below or press Tab"
+const LEFT_TEXT := "Still to place: %d"
 const SHAKE_SECONDS := 0.2
 const SHAKE_PX := 5.0
 const SHAKE_WAVES := 3.0
@@ -21,17 +26,21 @@ var _views: Dictionary  # unit id -> UnitView (shared with BattleController)
 var _place: Callable  # (Vector2 metres) -> Vector3 on the ground
 var _pick: Callable  # (Vector2 screen) -> {"point", "unit"}
 var _open: Callable  # () -> bool: the map takes input (no menu or briefing over it)
-var _close_menu: Callable  # () -> bool: closed the open menu, which uses up the click
 var _area: DeploymentAreaView
 var _marks := DeploymentMarks.new()
 var _tag := PlacementTag.new()
 var _active := false
 var _picked := -1
 var _point := Vector2.ZERO  # where the ghost stands
+## A unit not placed yet has no ghost until the cursor is over the map.
+var _has_point := false
+var _cursor_point: Variant = null  # the last metre point under the cursor
+var _over_hud := false
 var _facing := 0.0
 var _legal := false
 var _holding := false  # the left button is down on a legal place: dragging turns the unit
 var _press := Vector2.ZERO  # where it went down (screen)
+var _released_at := Vector2.INF  # where it went up last: the next ghost waits for a move
 var _mouse := Vector2.ZERO
 var _shake := 0.0  # seconds left
 
@@ -44,8 +53,7 @@ func setup(
 	views: Dictionary,
 	place: Callable,
 	pick: Callable,
-	open: Callable,
-	close_menu: Callable
+	open: Callable
 ) -> void:
 	name = "DeploymentScreen"
 	_sim = sim
@@ -56,7 +64,6 @@ func setup(
 	_place = place
 	_pick = pick
 	_open = open
-	_close_menu = close_menu
 	_marks.setup(place, _project)
 	hud.get_parent().add_child(_marks)
 	hud.get_parent().move_child(_marks, 0)  # over the map, below the unit labels' panels
@@ -71,7 +78,7 @@ func setup(
 func begin(world_of: Callable) -> void:
 	_active = true
 	var area: DeploymentArea = _sim.state.deployment_areas[_player]
-	var colour := UiPalette.faction_color(_sim.state, _player)
+	var colour := HudColors.side(BattleKnowledge.is_nato(_sim.state, _player))
 	_area = DeploymentAreaView.new()
 	add_child(_area)
 	_area.show_area(area, colour, _place)
@@ -80,6 +87,13 @@ func begin(world_of: Callable) -> void:
 		var world: Vector3 = world_of.call(p)
 		outline.append(Vector2(world.x, world.z))
 	_hud.minimap().set_outline(outline, colour)
+	# The units to place are not on the map: the camera shows where they may go.
+	var box := Rect2(outline[0], Vector2.ZERO)
+	for p in outline:
+		box = box.expand(p)
+	_rig.set_target(box.get_center())
+	refresh_views()
+	_show_prompt()
 	_refresh_hud()
 
 
@@ -89,6 +103,8 @@ func finish() -> void:
 		return
 	_unpick()
 	_active = false
+	_hud.show_prompt("")
+	refresh_views()
 	_hud.set_deployment({})
 	_hud.minimap().set_outline(PackedVector2Array())
 	if _area != null:
@@ -105,7 +121,8 @@ func picked_id() -> int:
 	return _picked
 
 
-## Tab = the next unit, Enter = start, Esc = put the picked unit back. True when the key was used.
+## Tab = the next unit still to place, Enter = start, Esc = put the unit in hand back. True when the
+## key was used.
 func handle_key(keycode: Key) -> bool:
 	match keycode:
 		KEY_TAB:
@@ -119,7 +136,7 @@ func handle_key(keycode: Key) -> bool:
 	return true
 
 
-## A click that was no camera drag: LMB on an own unit picks it, RMB puts the picked one back.
+## A click that was no camera drag: LMB on an own unit takes it, RMB puts the one in hand back.
 func handle_click(button: MouseButton, clicked: Unit) -> void:
 	if button == MOUSE_BUTTON_RIGHT:
 		put_back()
@@ -127,35 +144,41 @@ func handle_click(button: MouseButton, clicked: Unit) -> void:
 		pick(clicked)
 
 
-## Takes `unit` (an own one) up; one already picked goes back first.
+## Takes `unit` (an own one) up; one already in hand goes back first.
 func pick(unit: Unit) -> void:
 	if not _active or unit.owner_id != _player or not _views.has(unit.id):
 		return
 	put_back()
 	_picked = unit.id
-	_point = unit.position
 	_facing = unit.facing
+	if _sim.state.is_placed(unit.id):
+		_point = unit.position
+		_has_point = true
+	else:
+		_has_point = _cursor_point != null
+		if _has_point:
+			_point = _cursor_point
 	_rig.left_is_tool = true
-	var words := PackedStringArray(
-		[tr("Deploy"), tr(unit.definition.display_name), tr(PROMPT), tr("Esc back")]
-	)
-	_hud.show_prompt(BattleOrdersModel.JOIN.join(words))
+	_show_prompt()
 	_refresh_ghost()
 	_refresh_hud()
 
 
-## The next own unit; the camera goes to it.
+## The next unit still to place (all placed: the next one); the camera goes to a placed one.
 func pick_next() -> void:
 	var unit := DeploymentModel.next_unit(_sim.state, _player, _picked)
 	if unit == null:
 		return
 	pick(unit)
+	if not _sim.state.is_placed(unit.id):
+		return
 	var at: Vector3 = _place.call(unit.position)
 	_rig.ease_to(Vector2(at.x, at.z))
 	_mouse = _project(at)
 
 
-## The picked unit returns to where it stood. False when none was picked.
+## The unit in hand returns to where it stood (one not placed yet: to the ribbon). False when none
+## was in hand.
 func put_back() -> bool:
 	if _picked < 0:
 		return false
@@ -163,29 +186,62 @@ func put_back() -> bool:
 	return true
 
 
-## All own units back to the places of the setup.
+## All own units off the map again (without the placing by hand: back to the setup's places).
 func reset() -> void:
 	put_back()
 	_sim.execute(ResetDeploymentCommand.new())
+	refresh_views()
+	_refresh_hud()
 
 
-## START BATTLE.
+## "Place for me": the game places every unit not placed yet.
+func place_rest() -> void:
+	put_back()
+	_sim.execute(PlaceRemainingCommand.new())
+	refresh_views()
+	_refresh_hud()
+
+
+## Start battle; says how many are missing while some are not placed.
 func start() -> void:
 	put_back()
+	var left := _sim.state.unplaced_units(_player).size()
+	if left > 0:
+		_hud.show_toast(tr(LEFT_TEXT) % left)
+		return
 	_sim.execute(EndDeploymentCommand.new())
+
+
+## Puts the own units on the map or takes them off it, as the state has them; the one in hand stands
+## at the cursor.
+func refresh_views() -> void:
+	for id: int in _views:
+		var unit := _sim.state.get_unit(id)
+		if unit == null or unit.owner_id != _player:
+			continue
+		var ghost := id == _picked and _has_point and not _over_hud
+		var view: UnitView = _views[id]
+		var off := not ghost and not _sim.state.is_placed(id)
+		if view.off_map and not off and not ghost:  # just placed: there before it is seen
+			view.set_place(_place.call(unit.position), BattleCursor.yaw_of(unit.facing))
+		view.set_off_map(off)
 
 
 ## The cursor is at `mouse` over metre point `point` (null off the map): the ghost follows, or turns
 ## to it while the button is held.
 func hover(point: Variant, mouse: Vector2) -> void:
+	_cursor_point = point
 	if _picked < 0 or point == null or not _open.call():
 		return
+	if not _has_point and mouse == _released_at:
+		return  # the unit just put down stands under the cursor
 	_mouse = mouse
 	if _holding:
 		if CameraMath.is_drag(_press, mouse) and _point.distance_to(point) > 1.0:
 			_facing = TacticalSpace.facing_of(_point, point)
 	else:
 		_point = point
+		_has_point = true
 	_refresh_ghost()
 
 
@@ -195,14 +251,19 @@ func _process(delta: float) -> void:
 	# A release eaten by a HUD control: the unit is placed as it stands.
 	if _holding and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_on_released(_mouse)
-	if _picked >= 0:
-		_marks.queue_redraw()  # the camera may have moved
-		_shake = maxf(0.0, _shake - delta)
-		_place_tag()
+	if _picked < 0:
+		return
+	var over_hud := get_viewport().gui_get_hovered_control() != null
+	if over_hud != _over_hud:
+		_over_hud = over_hud
+		_refresh_ghost()
+	_marks.queue_redraw()  # the camera may have moved
+	_shake = maxf(0.0, _shake - delta)
+	_place_tag()
 
 
 func _on_pressed(at: Vector2) -> void:
-	if _picked < 0 or _close_menu.call() or not _open.call():
+	if _picked < 0 or not _open.call():
 		return
 	var under: Dictionary = _pick.call(at)
 	var other := _other_unit(under)
@@ -210,7 +271,7 @@ func _on_pressed(at: Vector2) -> void:
 		pick(other)
 		return
 	hover(under["point"], at)
-	if not _legal:
+	if not _has_point or not _legal:
 		_shake = SHAKE_SECONDS
 		return
 	_holding = true
@@ -223,16 +284,29 @@ func _other_unit(under: Dictionary) -> Unit:
 	var unit: Unit = under["unit"]
 	if (unit == null or unit.id == _picked) and under["point"] != null:
 		unit = BattleCursor.footprint_unit(_sim.state, under["point"], _player)
-	return unit if unit != null and unit.owner_id == _player and unit.id != _picked else null
+	if unit == null or unit.owner_id != _player or unit.id == _picked:
+		return null
+	return unit if _sim.state.is_placed(unit.id) else null
 
 
-func _on_released(_at: Vector2) -> void:
+func _on_released(at: Vector2) -> void:
 	if not _holding:
 		return
 	_holding = false
 	var command := DeployUnitCommand.new(_picked, _point, _facing)
+	var placed := _picked
 	_unpick()
-	_sim.execute(command)
+	if not _sim.execute(command):
+		return
+	refresh_views()
+	var next := DeploymentModel.next_unplaced(_sim.state, _player, placed)
+	if next != null:
+		# Its ghost appears once the cursor moves: the unit just put down stands under it now.
+		_cursor_point = null
+		_released_at = at
+		pick(next)
+	else:
+		_refresh_hud()
 
 
 func _unpick() -> void:
@@ -242,33 +316,56 @@ func _unpick() -> void:
 	var view: UnitView = _views.get(_picked)
 	_picked = -1
 	_holding = false
+	_has_point = false
 	_shake = 0.0
 	_rig.left_is_tool = false
 	if view != null and unit != null:
 		view.set_ghost(false)
 		view.set_place(_place.call(unit.position), BattleCursor.yaw_of(unit.facing))
+	refresh_views()
 	_marks.clear()
 	_tag.hide()
-	_hud.show_prompt("")
+	ghost_moved.emit(unit, null)
+	_show_prompt()
 	_refresh_hud()
 
 
-func _refresh_ghost() -> void:
+func _show_prompt() -> void:
+	if not _active:
+		return
 	var unit := _sim.state.get_unit(_picked)
+	if unit == null:
+		_hud.show_prompt(tr(IDLE_PROMPT) if _sim.state.deploy_by_hand else "")
+		return
+	var words := PackedStringArray(
+		[tr("Deploy"), tr(unit.definition.display_name), tr(PROMPT), tr("Esc back")]
+	)
+	_hud.show_prompt(BattleOrdersModel.JOIN.join(words))
+
+
+func _refresh_ghost() -> void:
+	refresh_views()
+	var unit := _sim.state.get_unit(_picked)
+	if unit == null:
+		return
+	if not _has_point or _over_hud:
+		_marks.clear()
+		_tag.hide()
+		ghost_moved.emit(unit, null)
+		return
 	var verdict := DeploymentModel.tag(_sim.state, unit, _point)
 	_legal = verdict["ok"]
-	var colour := UiPalette.faction_color(_sim.state, _player)
 	var view: UnitView = _views[_picked]
-	view.set_ghost(true, Color(0, 0, 0, 0) if _legal else Color(UiPalette.HP_LOW, 0.45))
+	view.set_ghost(true, Color(0, 0, 0, 0) if _legal else Color(HudColors.RUSSIA, 0.45))
 	view.set_place(_place.call(_point), BattleCursor.yaw_of(_facing))
-	_marks.show_ghost(
-		unit.position, unit.facing, _point, _facing, _sim.state.radius_of(unit), _legal, colour
-	)
+	var from: Variant = unit.position if _sim.state.is_placed(unit.id) else null
+	_marks.show_ghost(from, unit.facing, _point, _facing, _sim.state.radius_of(unit), _legal)
 	_tag.show_status(
-		_legal, tr(verdict["title"] as String), DeploymentModel.detail_text(verdict, tr)
+		_legal, UnitDrawings.short_name(unit.definition.id), DeploymentModel.words(verdict, tr)
 	)
 	_tag.show()
 	_place_tag()
+	ghost_moved.emit(unit, _point if _legal else null)
 
 
 func _place_tag() -> void:
@@ -278,7 +375,7 @@ func _place_tag() -> void:
 	var at := PlacementTag.placement(_mouse, viewport, _tag.tag_size())
 	at.x += sin(_shake / SHAKE_SECONDS * TAU * SHAKE_WAVES) * SHAKE_PX
 	_tag.position = at.round()
-	_tag.visible = get_viewport().gui_get_hovered_control() == null
+	_tag.visible = _has_point and not _over_hud
 
 
 func _refresh_hud() -> void:
@@ -294,21 +391,45 @@ func _project(point: Vector3) -> Vector2:
 
 
 ## Screenshot hook (tools/screenshot.gd `deploy:` shots): the phase with a unit in hand, the cursor
-## where it stands: "area" = nobody picked, "clear" = a legal place, else the nearest point refused
-## with that Deployment problem.
+## where it stands: "area" = nobody in hand, "clear" = a legal place, "partial" = half the units
+## placed and the next one in hand, "placed" = all placed by the game, else the nearest point
+## refused with that Deployment problem.
 func debug_show(kind: String) -> void:
 	put_back()
-	if kind == "area":
-		return
 	var state := _sim.state
-	var wanted := "" if kind == "clear" else kind
-	for unit in DeploymentModel.units(state, _player):
+	match kind:
+		"area":
+			return
+		"placed":
+			place_rest()
+			return
+	var own := DeploymentModel.units(state, _player)
+	var wanted := "" if kind in ["clear", "partial"] else kind
+	if kind == "partial" or wanted == "too_close":
+		var count := ceili(own.size() / 2.0) if kind == "partial" else 1
+		for unit in own.slice(0, count):
+			var at: Variant = Deployment.nearest_valid(
+				state, unit, state.deployment_places[unit.id]["position"]
+			)
+			if at != null:
+				_sim.execute(DeployUnitCommand.new(unit.id, at, unit.facing))
+				(_views[unit.id] as UnitView).set_place(
+					_place.call(at), BattleCursor.yaw_of(unit.facing)
+				)
+		refresh_views()
+	var waiting := own.filter(func(u: Unit) -> bool: return not state.is_placed(u.id))
+	for unit: Unit in waiting if not waiting.is_empty() else own:
 		for ring in range(5, 100):
 			for i in 24:
-				var p := unit.position + Vector2.from_angle(TAU * i / 24.0) * ring * 20.0
+				var p: Vector2 = unit.position + Vector2.from_angle(TAU * i / 24.0) * ring * 20.0
 				if state.map.in_bounds(p) and Deployment.problem(state, unit, p) == wanted:
 					pick(unit)
 					_facing += 0.6
-					hover(p, _project(_place.call(p)))
+					# Not hover(): the units just deployed are still being played, input is closed.
+					_cursor_point = p
+					_point = p
+					_has_point = true
+					_mouse = _project(_place.call(p))
+					_refresh_ghost()
 					return
 	push_error("DeploymentScreen.debug_show: no '%s' point" % kind)

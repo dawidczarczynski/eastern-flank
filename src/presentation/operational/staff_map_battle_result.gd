@@ -1,6 +1,6 @@
 class_name StaffMapBattleResult
 extends FramedPanel
-## Result notice of the staff map (TASK-094c, reworked for readability) after "Report to staff"
+## Result notice of the staff map (TASK-094c, reworked for readability) after "Back to the map"
 ## or Auto-resolve (TASK-120): headline (who won) with the reason, the outcome strip (who holds
 ## the field / retreats), then one tab per side (attacker first, side colour + formation name)
 ## with a summary line and a table Unit | Start | Left | Lost (+ bar) with a totals row;

@@ -38,6 +38,14 @@ const SHAKE_DECAY := 0.25  # seconds from SHAKE_MAX to 0
 ## The left button belongs to a tool of the map (placing a unit: press, turn by dragging, release);
 ## the camera keeps the other buttons, the wheel and the keys.
 var left_is_tool := false
+## A window over the map (the battle's pause): no key, wheel or drag moves the camera.
+var locked := false:
+	set(value):
+		locked = value
+		if value:
+			_press_button = MOUSE_BUTTON_NONE
+			_dragging = false
+			_tilt_dragging = false
 
 var _target := Vector2.ZERO  # XZ look-at point (the rig's position, y = 0)
 var _yaw := 0.0
@@ -286,6 +294,10 @@ func _process(delta: float) -> void:
 		if _shake == 0.0:
 			_shake_clock = 0.0
 		changed = true
+	if locked:
+		if changed:
+			_apply()
+		return
 	var input := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
 		input.y += 1.0
@@ -337,6 +349,8 @@ func _rotate_by_key(direction: float, delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if locked:
+		return
 	var key := event as InputEventKey
 	if key != null:
 		if key.pressed and not key.echo and key.keycode == KEY_HOME:

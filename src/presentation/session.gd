@@ -3,13 +3,13 @@ extends RefCounted
 ## The campaign across scene changes (TASK-094c, ADR 0015 §5): while a contact battle is played
 ## the staff map scene is freed, so the Session keeps the OperationalSimulation, the operation
 ## id, the human's side and the staff map's view settings, plus the battle being played and – after
-## "Report to staff" – its result for the staff map's short result notice. Static state (like
+## "Back to the map" – its result for the staff map's short result notice. Static state (like
 ## BattleOptions) instead of an autoload node: it survives `change_scene_to_file` the same way and
 ## works in headless tests and `--script` tools without a project autoload.
 ##
 ## Flow: staff map Play battle -> `play_battle` (ContactBattle.prepare cuts the map; the staff map
 ## hands over its simulation and view) -> battle scene reads `battle` / `human_player` -> end
-## screen Report to staff -> `finish_battle` (BattleResult.from_battle -> ResolveBattleCommand
+## screen Back to the map -> `finish_battle` (BattleResult.from_battle -> ResolveBattleCommand
 ## through the simulation) -> staff map `take_simulation` / `view` / `take_report`. Leaving a
 ## battle from its menu (`leave_battle`) auto-resolves the rest from the state reached; the main
 ## menu itself `abandon`s the session (no result).
@@ -124,7 +124,7 @@ static func in_battle() -> bool:
 	return battle != null and simulation != null
 
 
-## The end screen's Report to staff: the result of `played` (the GameSimulation the battle
+## The result screen's Back to the map: the result of `played` (the GameSimulation the battle
 ## started from `battle`) closes the pending battle through ResolveBattleCommand and the battle
 ## (setup, tactical commands, result) joins the record. False (and nothing changes) when no
 ## campaign battle runs, it is not over or the operation rejects the result.

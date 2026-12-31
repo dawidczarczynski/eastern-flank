@@ -39,13 +39,6 @@ END TURN,END TURN,KONIEC TURY
 VICTORY,VICTORY,ZWYCIĘSTWO
 DEFEAT,DEFEAT,PORAŻKA
 DRAW,DRAW,REMIS
-ENEMY ELIMINATED,ENEMY ELIMINATED,WRÓG WYELIMINOWANY
-OUR FORCES ELIMINATED,OUR FORCES ELIMINATED,NASZE SIŁY WYELIMINOWANE
-ENEMY DESTROYED,ENEMY DESTROYED,WRÓG ROZBITY
-OUR FORCES DESTROYED,OUR FORCES DESTROYED,NASZE SIŁY ROZBITE
-OBJECTIVES TAKEN,OBJECTIVES TAKEN,CELE ZDOBYTE
-OBJECTIVES LOST,OBJECTIVES LOST,CELE UTRACONE
-TURN LIMIT REACHED,TURN LIMIT REACHED,OSIĄGNIĘTO LIMIT TUR
 OBJECTIVE,OBJECTIVE,CEL
 Poland,Poland,Polska
 Russia,Russia,Rosja
@@ -334,8 +327,6 @@ The battle ends after turn %d,The battle ends after turn %d,Bitwa kończy się p
 BRIEF_SHORT_TAKE,Take the objective,Zdobądź cel
 BRIEF_SHORT_HOLD,Hold the objective,Utrzymaj cel
 %d turns,%d turns,%d tur
-BATTLE_REPORT,Commander's report,Meldunek dowódcy
-REPORT_TO_STAFF,Report to staff,Melduj sztabowi
 CONTACT_RESOLVE_DEBUG,Resolve as draw (debug),Rozstrzygnij remisem (debug)
 CONTACT_NOW,Now,Teraz
 CONTACT_NEXT,Next,Następny
@@ -645,10 +636,6 @@ Expected hits %.1f of %d – at least one hit %d%%,Expected hits %.1f of %d – 
 destroyed ~%d%%,destroyed ~%d%%,zniszczony ~%d%%
 Expected integrity %d → %d,Expected integrity %d → %d,Oczekiwana sprawność %d → %d
 Expected loss ~%d strength,Expected loss ~%d strength,Oczekiwana strata ~%d siły
-LEAVE BATTLE,Leave battle,Opuść bitwę
-EXIT TO MAIN MENU,Exit to main menu,Wyjdź do menu głównego
-The battle is finished automatically from the positions reached and its result goes to the operation. Leave the battle?,The battle is finished automatically from the positions reached and its result goes to the operation. Leave the battle?,"Bitwa zostanie dokończona automatycznie od osiągniętych pozycji, a jej wynik trafi do operacji. Opuścić bitwę?"
-Leave the battle and return to the main menu?,Leave the battle and return to the main menu?,Opuścić bitwę i wrócić do menu głównego?
 TIP_JOURNAL,"Opens or closes the journal: what happened to your side, turn by turn.","Otwiera lub zamyka dziennik: co spotkało twoją stronę, tura po turze."
 JOURNAL,JOURNAL,DZIENNIK
 NOW,NOW,TERAZ
@@ -773,7 +760,6 @@ Fire support,Fire support,Wsparcie ogniowe
 unlimited,unlimited,bez limitu
 none,none,brak
 reduced,reduced,zmniejszone
-FIRE SUPPORT USED,FIRE SUPPORT USED,UŻYTO WSPARCIA OGNIOWEGO
 NOT YOUR TURN,NOT YOUR TURN,NIE TWOJA TURA
 NO FIRE SUPPORT LEFT,NO FIRE SUPPORT LEFT,BRAK WSPARCIA OGNIOWEGO
 FIRE SUPPORT ALREADY USED THIS TURN,FIRE SUPPORT ALREADY USED THIS TURN,WSPARCIE OGNIOWE JUŻ UŻYTE W TEJ TURZE
@@ -941,21 +927,10 @@ QUALITY_AUTO,Auto,Auto
 QUALITY_LOW,Low,Niska
 QUALITY_HIGH,High,Wysoka
 QUALITY_ULTRA,Ultra,Ultra
-OFF THE MAP,OFF THE MAP,POZA MAPĄ
-BEFORE TURN %02d,BEFORE TURN %02d,PRZED TURĄ %02d
-DEPLOYMENT,DEPLOYMENT,ROZSTAWIENIE
-DEPLOYING,DEPLOYING,ROZSTAWIA
 UNITS,UNITS,JEDNOSTKI
-START BATTLE,START BATTLE,ROZPOCZNIJ BITWĘ
 "Click to place, hold and drag to turn","Click to place, hold and drag to turn","Kliknij, aby postawić; przytrzymaj i przeciągnij, aby obrócić"
-CLEAR,CLEAR,WOLNE
-TOO CLOSE,TOO CLOSE,ZBYT BLISKO
-BLOCKED GROUND,BLOCKED GROUND,TEREN ZABLOKOWANY
-OUTSIDE THE AREA,OUTSIDE THE AREA,POZA OBSZAREM
-"%d m to %s, needs %d m","%d m to %s, needs %d m","%d m do: %s, wymagane %d m"
-%d m from the edge,%d m from the edge,%d m od granicy
 RESET PLACES,RESET PLACES,PRZYWRÓĆ MIEJSCA
-TIP_RESET_PLACES,Returns all your units to their automatic places.,Ustawia wszystkie jednostki na miejscach automatycznych.
+TIP_RESET_PLACES,Takes all your units off the map so you can start over.,Zdejmuje z mapy wszystkie Twoje jednostki. Ustawisz je od nowa.
 MENU_CAMPAIGN,Campaign,Kampania
 MENU_UNITS,Units,Jednostki
 MENU_QUIT,Quit,Wyjście
@@ -1031,7 +1006,7 @@ Hold the objective until turn %d ends.,Hold the objective until turn %d ends.,Ut
 HINT_FOREST,"Forest hides your tanks, but they need more time to cross it.","Las ukrywa czołgi, ale przejazd przez niego trwa dłużej."
 HINT_RANGE,A shot from close range hits more often.,Strzał z bliska trafia częściej.
 HINT_ARTILLERY,"Keep rocket launchers and howitzers behind the front: they hit far, but break easily.","Trzymaj wyrzutnie i haubice za frontem: biją daleko, ale łatwo je zniszczyć."
-HINT_DEPLOYMENT,Before the first turn you may move your units to better places.,Przed pierwszą turą możesz przestawić jednostki w lepsze miejsca.
+HINT_DEPLOYMENT,You choose where your units stand before the first turn.,Przed pierwszą turą sam wybierasz miejsca swoich jednostek.
 HINT_OBJECTIVES,You can win by holding the objective even with fewer units.,"Możesz wygrać, utrzymując cel, nawet gdy masz mniej jednostek."
 Suwałki Gap,Suwałki Gap,Przesmyk suwalski
 MENU_MOVING,Moving background,Ruchome tło
@@ -1134,7 +1109,6 @@ Air defence cover,Air defence cover,Zasięg obrony plot.
 "%s under fire, %s","%s under fire, %s","%s pod ostrzałem, %s"
 "Attack %d, defense %d","Attack %d, defense %d","Atak %d, obrona %d"
 Commands left: %d of %d,Commands left: %d of %d,Rozkazy: %d z %d
-"Deployment, before turn %d","Deployment, before turn %d","Rozstawienie, przed turą %d"
 Destroyed: %s,Destroyed: %s,Zniszczone: %s
 Enemy turn,Enemy turn,Tura przeciwnika
 Enemy units destroyed: %d,Enemy units destroyed: %d,Zniszczone jednostki przeciwnika: %d
@@ -1148,7 +1122,6 @@ Turn %d,Turn %d,Tura %d
 Turn %d of %d,Turn %d of %d,Tura %d z %d
 "Turn %d, %s is moving","Turn %d, %s is moving","Tura %d, ruch: %s"
 Turn the view north,Turn the view north,Obróć widok na północ
-Units to place: %d,Units to place: %d,Jednostki do rozstawienia: %d
 Whole map or units only (key M),Whole map or units only (key M),Cała mapa lub same jednostki (klawisz M)
 Your turn,Your turn,Twoja tura
 and %d more,and %d more,i %d więcej
@@ -1238,3 +1211,44 @@ Too far for this turn,Too far for this turn,Za daleko na tę turę
 cover +%d,cover +%d,osłona +%d
 effective %s,effective %s,skuteczny %s
 max %s,max %s,maks. %s
+Choose a unit below or press Tab,Choose a unit below or press Tab,Wybierz jednostkę na dole lub naciśnij Tab
+Still to place: %d,Still to place: %d,Do ustawienia: %d
+All in place,All in place,Wszystkie ustawione
+Place for me,Place for me,Ustaw za mnie
+Place your units,Place your units,Ustaw swoje jednostki
+No room left: %d. Move units closer together.,No room left: %d. Move units closer together.,Brak miejsca dla: %d. Ustaw jednostki ciaśniej.
+"%s, light area is what it sees","%s, light area is what it sees","%s, jasny obszar to pole widzenia"
+Outside your zone,Outside your zone,Poza twoją strefą
+Too many trees,Too many trees,Za dużo drzew
+Blocked ground,Blocked ground,Teren nie do przejścia
+Too close to %s,Too close to %s,Za blisko: %s
+Resume,Resume,Wróć do bitwy
+Save record,Save record,Zapisz przebieg
+Leave the battle,Leave the battle,Opuść bitwę
+"Yes, leave","Yes, leave","Tak, opuść"
+Stay,Stay,Zostań
+Match record saved,Match record saved,Zapisano przebieg bitwy
+The battle is finished automatically from the positions reached and its result goes to the operation.,The battle is finished automatically from the positions reached and its result goes to the operation.,"Bitwa zostanie dokończona automatycznie od osiągniętych pozycji, a jej wynik trafi do operacji."
+This battle cannot be continued later: leaving ends it.,This battle cannot be continued later: leaving ends it.,Tej bitwy nie da się później dokończyć: wyjście ją kończy.
+Save only writes a record for bug reports.,Save only writes a record for bug reports.,Zapis służy tylko do zgłaszania błędów.
+Language and graphics are set in the main menu and count from the next battle.,Language and graphics are set in the main menu and count from the next battle.,Język i grafikę zmienisz w menu głównym; działają od następnej bitwy.
+Every enemy unit was destroyed by turn %d.,Every enemy unit was destroyed by turn %d.,W turze %d zniszczono ostatnią jednostkę wroga.
+All your units were destroyed by turn %d.,All your units were destroyed by turn %d.,W turze %d straciłeś ostatnią jednostkę.
+The enemy lost too many units on turn %d.,The enemy lost too many units on turn %d.,W turze %d wróg stracił zbyt wiele jednostek.
+You lost too many units on turn %d.,You lost too many units on turn %d.,W turze %d straciłeś zbyt wiele jednostek.
+You took the goals on turn %d.,You took the goals on turn %d.,W turze %d zająłeś cele.
+The enemy took the goals on turn %d.,The enemy took the goals on turn %d.,W turze %d wróg zajął cele.
+Time ran out on turn %d and you held the goals.,Time ran out on turn %d and you held the goals.,"Czas minął w turze %d, a cele były w twoich rękach."
+Time ran out on turn %d.,Time ran out on turn %d.,Czas minął w turze %d.
+Time ran out on turn %d with no winner.,Time ran out on turn %d with no winner.,Czas minął w turze %d i nikt nie wygrał.
+Holds the field,Holds the field,Utrzymuje pole walki
+Retreats,Retreats,Wycofuje się
+Strength lost in each turn,Strength lost in each turn,Siła stracona w kolejnych turach
+%d of %d units left,%d of %d units left,Zostało jednostek: %d z %d
+Strength left: %d %%,Strength left: %d %%,Pozostała siła: %d %%
+You,You,Ty
+Back to the map,Back to the map,Wróć na mapę
+Fight again,Fight again,Walcz ponownie
+Change setup,Change setup,Zmień ustawienia bitwy
+Main menu,Main menu,Menu główne
+Fire support used: %d,Fire support used: %d,Użyte wsparcie ogniowe: %d

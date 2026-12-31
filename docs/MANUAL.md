@@ -16,7 +16,7 @@ The game opens in a main menu, where you start the battle, pick the scenario, ch
 
 - The map is a piece of real ground of about **7.5 × 5 km**. It is the same map every time you start the scenario.
 - Poland starts on one short edge of the map, Russia on the opposite edge. Before the first turn you place your units yourself (see Deployment).
-- The starting armies:
+- The starting armies (the positions are where the scenario puts them; your deployment area is drawn round yours):
 
   | Side | Unit | Count | Position |
   |---|---|---|---|
@@ -29,14 +29,17 @@ The game opens in a main menu, where you start the battle, pick the scenario, ch
 
 ### Deployment
 
-A battle you start from the main menu or from the operation opens with the **deployment**: before the first turn you place your units on your side of the map. The enemy stays hidden until the battle starts.
+A battle you start from the main menu or from the operation opens with the **deployment**: before the first turn you place your units on your side of the map. Your units are not on the map yet, and the enemy stays hidden until the battle starts. At the top of the screen it says **Place your units**, with your mission in one sentence when you have one.
 
-- The outlined area is your deployment area: 300 m round the places your units were given, less where the enemy is near.
-- **Left-click** one of your units to pick it up, then left-click free ground in the area to put it down; hold the button and drag to turn the unit. A place that is too close to another unit, on blocked ground (water) or outside the area is refused with the reason.
-- While a unit is picked up, one line under the time line tells you what to do (e.g. `Deploy · … · Click to place, hold and drag to turn · Esc back`).
-- **Tab** picks up your next unit and takes the camera there; **Enter** starts the battle.
-- You can also pick a unit up by clicking it in the ribbon at the bottom or on the minimap. The ribbon shows how many units there are to place.
-- **Right-click** or **Esc** puts the picked unit back. **Reset places** (top left) returns all units to their first places. **Start battle** (right end of the ribbon) ends the deployment and shows the enemy.
+- The outlined area (also on the minimap) is your deployment area: 300 m round the places your units were given, less where the enemy is near.
+- **Choose a unit** by clicking it in the ribbon at the bottom, or press **Tab** for the next one still to place.
+- **Place it**: a see-through copy of the unit follows the cursor. **Left-click** free ground in the area to put it down; hold the button and drag to turn it. The next unit is then picked up for you.
+- A place that can't be used (too close to another unit, on blocked ground such as water, or outside the area) turns the copy red, with the reason beside the cursor.
+- **Place for me** places all the remaining units. It does not move the ones you have already placed.
+- **Move a placed unit**: click it on the map, in the ribbon or on the minimap, then click its new place. When all are placed, **Tab** steps through them and takes the camera to each.
+- **Right-click** or **Esc** puts the picked unit back where it was (one not placed yet goes back to the ribbon). **Reset places** (top left) takes all your units off the map again.
+- The ribbon ticks the placed units (for a platoon it shows how many of its units are placed) and says **Still to place: n** or **All in place**.
+- **Start battle** (right end of the ribbon, or **Enter**) works only when all your units are placed. It ends the deployment and shows the enemy.
 - Placing a unit costs nothing and does not capture an objective. The computer does not use a deployment.
 
 ## 3. Turn structure
@@ -68,7 +71,7 @@ In a battle fought from the operational map each side has a number of fire-suppo
 - **Left-click** an enemy company to aim: a card beside it shows the hit chance, the expected loss, that there is no return fire and how many missions are left afterwards. A second click on the same company, **Enter** or the card's **Fire** button calls the mission. **Esc**, **Back**, **right-click** or **F** cancels.
 - One mission per turn. It costs no command point, the target does not counter-fire, and it needs a target your side can see.
 - When no mission can be called, the button is greyed out. Hover it to see why: no missions left, or already used this turn.
-- The end-of-battle banner adds **FIRE SUPPORT USED n** when missions were used.
+- The battle result screen adds **Fire support used: n** when you used missions.
 
 ## 4. Units
 
@@ -256,17 +259,32 @@ Each battle sets its own victory conditions and, optionally, a turn limit. The S
 
 ### The end of the battle
 
-- A banner shows **VICTORY**, **DEFEAT** or **DRAW**, the turn it ended on (e.g. "TURN 05", or "TURN 05 / 08" in a battle with a turn limit) and why it ended:
+The **result screen** appears over the blurred map. It says **Victory**, **Defeat** or **Draw** and why, with the turn:
 
-  | Why | Your victory | Your defeat or a draw |
-  |---|---|---|
-  | All enemy units destroyed | ENEMY ELIMINATED | OUR FORCES ELIMINATED |
-  | A share of the enemy destroyed | ENEMY DESTROYED | OUR FORCES DESTROYED |
-  | Objectives taken | OBJECTIVES TAKEN | OBJECTIVES LOST |
-  | Turn limit | TURN LIMIT REACHED | TURN LIMIT REACHED |
+| Why | Your victory | Your defeat |
+|---|---|---|
+| All units of a side destroyed | Every enemy unit was destroyed by turn n. | All your units were destroyed by turn n. |
+| A share of a side destroyed | The enemy lost too many units on turn n. | You lost too many units on turn n. |
+| Objectives taken | You took the goals on turn n. | The enemy took the goals on turn n. |
+| Turn limit | Time ran out on turn n and you held the goals. | Time ran out on turn n. |
 
+A draw reads "Time ran out on turn n with no winner."
+
+Below that, for both sides (yours first):
+
+- the side's units, with the lost ones pale, and **n of m units left**;
+- a bar and **Strength left: n %**;
+- in a campaign battle, who **Holds the field** and who **Retreats**.
+
+A chart at the bottom shows the **Strength lost in each turn** by you and by the enemy.
+
+- After a single battle (started from the main menu) choose:
+  - **Fight again**: the same battle from the start, with its deployment;
+  - **Change setup**: back to the main menu, on the **Start scenario** page;
+  - **Main menu**.
+- After a campaign battle there is one button, **Back to the map** (or **Enter**).
 - An attack that ends the battle is not answered by a counterattack.
-- After the banner no more orders are accepted. To play again, restart the game.
+- Once the battle is over no more orders are accepted.
 
 ## 9. The opponent
 
@@ -283,8 +301,14 @@ It also gives orders (see Unit orders). An infantry squad or tank standing in an
 In the battle, Poland (NATO) is always blue and Russia always red.
 
 - **Time line** (top centre): the turn (e.g. `Turn 3 of 8`, or `Turn 3` without a turn limit), the two sides' names, a step for each turn with the current one marked, and the goals as dots in the colour of the side that holds them. Events to come are written in amber: **Last turn**, and **Smoke clears** for your own smoke. Messages, the line of an order that waits for a target and, in a campaign battle, your mission appear under the time line.
-- **Buttons** (top left): **Menu**, and under it **Fire support** (when you have missions), **Goals** (campaign battles only, key **O**), **Start view** (Home) and **Save** (F5, saves the match record). Hover a button for a short description and its key.
-  - **Menu** (also Esc with nothing selected) opens the battle menu: **Save** (F5; scenario battles only) and the exit row, which asks first. In a battle fought for the operation the exit is **Leave battle**: the fight is finished automatically from the positions reached (current company strengths, turns already played) and the result goes to the operation as if the battle had ended. In any other battle it is **Exit to main menu**. Hover **Menu** to see the operation's name.
+- **Buttons** (top left): **Menu**, and under it **Fire support** (when you have missions), **Goals** (campaign battles only, key **O**), **Start view** (Home) and **Save** (F5, saves the match record; it does nothing in a campaign battle). During the deployment **Reset places** stands in place of **Start view**, and **Fire support** is hidden. Hover a button for a short description and its key.
+  - **Menu** (also Esc with nothing selected) opens the pause (see below). Hover **Menu** to see the operation's name.
+- **Pause**: a small panel under **Menu**; the map behind it darkens, and the camera and the other keys (except F5) are held.
+  - **Resume** (Esc, or **Menu** again) returns to the battle.
+  - **Save record** (F5; single battles only) writes a record of the moves for bug reports. A battle can't be continued from it.
+  - **Settings** opens beside the panel: **HUD size**, **Sound**, **Volume**, **Music** and **Forest sound**. Language and graphics are set in the main menu.
+  - **Leave the battle**: the panel says what you lose and asks once more, with **Yes, leave** or **Stay**. A campaign battle is finished automatically from the positions reached (current company strengths, turns already played) and its result goes to the operation. A single battle ends and you return to the main menu; it can't be continued later.
+  - **Esc** closes the settings first, then the question, then the panel.
 - **Unit ribbon** (bottom): your units, each with its drawing, name and strength dots. A unit that can do nothing more this turn is faded.
   - Click a unit to select it; the camera goes there.
   - The selected unit's place grows and also shows its weapon, attack and defense, the movement left (in metres of open ground) and its range.
@@ -355,22 +379,26 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Go one step back | Esc, the Back button, or right-click |
 | Deselect | Right-click or Esc while Move is in use |
 | End turn | Enter (not while an order waits for its target), or End turn at the right end of the ribbon |
-| Deployment: next unit / start the battle | Tab / Enter |
+| Deployment: choose a unit | Click it in the ribbon, or Tab for the next one |
+| Deployment: place / turn the unit | Left-click free ground / hold and drag |
+| Deployment: put the picked unit back | Right-click or Esc |
+| Deployment: start the battle | Enter, or Start battle (once all units are placed) |
 | Select a unit from the ribbon | Click it; the camera goes there |
 | Fire support (when you have missions) | F, or the Fire support button (top left) |
 | Mission and goals (campaign battle) | O, the Goals button, or a click on the mission line |
-| Battle menu | Menu (top left), or Esc with nothing selected |
+| Pause | Menu (top left), or Esc with nothing selected; Esc again closes it |
+| Result of a campaign battle: back to the map | Enter, or Back to the map |
 | Pan the camera | Left-drag, or W A S D / arrow keys |
 | Rotate the camera | Right-drag, or Q / E |
 | Zoom | Mouse wheel (each notch changes the distance by 25 %, about 25 notches from furthest to closest; the closest view is 25 m and the furthest 6.5 km from the point you look at, looking towards the horizon and at least 2 m above the ground. The camera tilts toward the horizon as you zoom in and looks almost straight down when zoomed out; it never dips below the ground. Panning is slower the closer you are. A battle opens at about 1.9 km from the point you look at. Roads within about 1 km of the start view are there from the first frame; farther roads, and roads in a new area you move the camera to, fade in gently within the first seconds) |
 | Tilt the camera | Ctrl + mouse wheel (wheel up tilts toward the horizon; does not zoom), hold R (toward the horizon) / F (toward top-down), or middle-drag up / down (drag down tilts toward top-down). Your tilt is added on top of the automatic zoom tilt, up to about 20° either way, and stays for the rest of the match; the camera never dips below the ground |
 | Reset the view | Home (the camera smoothly returns to the start view of the battle: position, heading, distance and tilt) |
 | Minimap | Click a unit to go to it; click or drag the ground to move the camera; wheel over it zooms; N arrow faces the camera north; M or the corner button switches between the units and the whole map |
-| Save the match record | F5 |
+| Save the match record (single battles) | F5 |
 
 - Clicks on ground you can't move to and enemies you can't attack are ignored.
 - While animations are playing or the enemy is moving, clicks and keys (except camera controls, G and F5) are ignored, not queued.
-- **F5** in a battle saves a record of the match so far (the moves made, for reporting bugs; it is not a save of the operation, and a battle in progress cannot be saved); the game also does this automatically when the battle ends. There is no way to load a saved match in the game yet. Match records saved by earlier versions of the game (before the real Polish and Russian units) can no longer be replayed: they are refused with a clear "unsupported match record version" message instead of replaying a different battle.
+- **F5** in a single battle saves a record of the match so far (the moves made, for reporting bugs; a battle can't be continued from it); the game also does this automatically when the battle ends. A campaign battle writes no record. There is no way to load a saved match in the game yet. Match records saved by earlier versions of the game (before the real Polish and Russian units) can no longer be replayed: they are refused with a clear "unsupported match record version" message instead of replaying a different battle.
 
 ## 12. Main menu and units
 
@@ -378,7 +406,7 @@ The game opens in the main menu: the logo and the entries on the left, the map o
 
 - **Continue** shows the saved campaign: its date and turn, your side, whether the road to Kaunas is open, when it was saved, the formations on the map and your units in the ribbon at the bottom. The **Continue** button on the page opens it (see **Saving** in section 12b). The entry is greyed out until you have saved a campaign.
 - **Campaign** asks which side you lead and starts the operational map (section 12b).
-- **Start scenario** shows the available battle (Szurpiły Lakes, on real terrain of the Suwałki region) with a flat map preview (terrain, roads, rivers, and a dot per starting unit). **Start** starts it. There is no way back to the menu from a battle; restart the game for that.
+- **Start scenario** shows the available battle (Szurpiły Lakes, on real terrain of the Suwałki region) with a flat map preview (terrain, roads, rivers, and a dot per starting unit). **Start** starts it. To get back to the menu from a battle, leave it from the pause, or use the buttons on the result screen (section 8).
 - **Units** shows every unit in the game as a 3D model (below).
 - **Settings**:
   - **Language**: English or Polski, at once. The choice is saved and used the next time you start the game.
@@ -424,7 +452,7 @@ The main menu has music; the battle has sound but no music yet.
 - **Engines.** A moving vehicle rumbles for the whole length of its move (tanks with a low track rumble, rocket trucks with a tyre hum); the engine rises in pitch when it sets off and drops when it stops. Infantry moves silently. Sounds are positional: they are louder and pan to the side when the unit is near the camera's view.
 - **Forest.** When you zoom the camera in close (roughly the closest third of the zoom range) over a forest, birdsong and the rustle of trees fade in over a second or two, with random bird calls on top; they fade out when you zoom out or pan to open ground.
 - **Music.** One track repeats while the main menu is open; it fades in at the start and ends when you leave the menu. Its slider is **Music** on the Settings page (60 % at first).
-- **Volume.** Volume, Music, Forest sound and the Sound on/off switch are on the Settings page of the main menu, and are remembered. With the volume at 0 or sound off, nothing is played.
+- **Volume.** Volume, Music, Forest sound and the Sound on/off switch are on the Settings page of the main menu and in the Settings of the battle pause, and are remembered. With the volume at 0 or sound off, nothing is played.
 
 ## 12b. Operational map
 
@@ -859,11 +887,11 @@ A **contact** starts a battle. At the end of a turn, after all orders are carrie
 
 **Two roles, one player.** On the staff map you are the **leader** – the government and general staff: you give the formations their orders and decide which battles to fight. In a battle you are the **commander** of the companies on the field: you move and fight them to carry out the mission the leader's order gave you, and you cannot change the forces, the terrain, the objectives or anything on the staff map from there. The result of the battle is your report back to the leader.
 
-**Playing the battle.** The 3D battle opens on the real terrain around the contact, with exactly the companies of the two formations at their current strength (the formation panel on the staff map lists the same ones). You command the side you were viewing on the staff map; the enemy is played by the computer. A **briefing** opens first: the formation you command, your **Mission** – the task (Attack, Defend or Hold out) and the objectives in words (take or hold the objective hex, or destroy every enemy company, and the turn the battle ends) – and the **Intent**, the leader's order behind it (for example "Advance to hex 06·01"). Press **Take command** (or **Enter**) to start. During the battle a line under the turn bar reminds you of the mission; click it, press **O** or use the **OBJECTIVES** button on the bottom bar to open the briefing again and re-read the objectives.
+**Playing the battle.** The 3D battle opens on the real terrain around the contact, with exactly the companies of the two formations at their current strength (the formation panel on the staff map lists the same ones). You command the side you were viewing on the staff map; the enemy is played by the computer. A **briefing** opens first: the formation you command, your **Mission** – the task (Attack, Defend or Hold out) and the objectives in words (take or hold the objective hex, or destroy every enemy company, and the turn the battle ends) – and the **Intent**, the leader's order behind it (for example "Advance to hex 06·01"). Press **Take command** (or **Enter**) to start. The deployment follows. During the battle a line under the time line reminds you of the mission; click it, press **O** or use the **Goals** button (top left) to open the briefing again and re-read the objectives.
 
-**How a battle ends.** As any battle: the attacker takes the objective, one side destroys the other, or the turn limit runs out (then the defender holds the field). The end screen is your **commander's report** with the result; press **Report to staff** (or **Enter**).
+**How a battle ends.** As any battle: the attacker takes the objective, one side destroys the other, or the turn limit runs out (then the defender holds the field). The result screen (section 8) is your report; press **Back to the map** (or **Enter**).
 
-**Back on the staff map.** The staff map comes back as you left it – the same camera, selection and view settings – and a short **battle result** card shows the winner and, for each formation, its companies' total strength before and after the battle. After an auto-resolve the same card also gives the reason for the result (for example, a side broke or the rounds ran out) and says who holds the field and which side retreats. Below the winner it has an **after-action report** (see below). Press **Continue** (or **Enter**). The battle is closed, the dimming ends and, when no other battle waits, you can end the turn. Leaving a battle with **Esc** returns to the main menu and ends the operation without a result.
+**Back on the staff map.** The staff map comes back as you left it – the same camera, selection and view settings – and a short **battle result** card shows the winner and, for each formation, its companies' total strength before and after the battle. After an auto-resolve the same card also gives the reason for the result (for example, a side broke or the rounds ran out) and says who holds the field and which side retreats. Below the winner it has an **after-action report** (see below). Press **Continue** (or **Enter**). The battle is closed, the dimming ends and, when no other battle waits, you can end the turn. If you leave a battle from the pause instead, it is finished automatically from the positions reached and you come back to the staff map with the same card.
 
 **After the battle.** The result is applied to the staff map as soon as the battle is settled. A battle you played and one you auto-resolved count exactly the same: only the final state of the companies and who holds the field matter, not how the battle was fought.
 
@@ -884,7 +912,7 @@ A **contact** starts a battle. At the end of a turn, after all orders are carrie
 
 **A pending battle.** If a contact battle was waiting when you saved, it is saved too: after Continue the map is dimmed again and the contact notice comes back, so you can play the battle as before.
 
-**Limits.** A battle in progress cannot be saved: **F5** in the battle scene only writes the match record (section 11), not the operation, so finish the battle (or return to the staff map) first. The view is not saved: the camera position, zoom and tilt, the selection and the display toggles (grid, borders, zone tint) start from their defaults after Continue.
+**Limits.** A battle in progress cannot be saved: **F5** in a campaign battle saves nothing, so finish the battle (or leave it from the pause) first. The view is not saved: the camera position, zoom and tilt, the selection and the display toggles (grid, borders, zone tint) start from their defaults after Continue.
 
 Map data: © OpenStreetMap contributors (ODbL); elevation © DLR e.V. / Airbus Defence and Space, provided under Copernicus by the European Union and ESA. Full credits: `data/maps/CREDITS`.
 

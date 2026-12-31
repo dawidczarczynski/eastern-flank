@@ -70,7 +70,7 @@ var scenario_name := ""
 var setup: BattleSetup = null
 ## The player the human commands (0; in a campaign battle the side chosen on the staff map).
 var human_player := 0
-## True in a campaign battle (Session): briefing, mission line, Report to staff.
+## True in a campaign battle (Session): briefing, mission line, Back to the map.
 var campaign := false
 ## debug_focus_point also switches the near terrain and the full buildings (LOD0) by the camera's
 ## distance, as play does (SCREENSHOT_NEAR=1, TASK-317d). Off: the stills and the frame suite keep
@@ -86,8 +86,9 @@ var _deployment := DeploymentScreen.new()
 ## deployment_ended was played: the first turn starts with the drained queue.
 var _phase_over := false
 var _briefing: BattleBriefing
-var _menu: BattleMenu  # hamburger: Save, Leave battle / Exit to main menu
+var _menu: BattlePause  # Resume, Save, Settings, Leave the battle
 var _sim: GameSimulation
+var _losses: BattleLosses  # strength lost per turn, for the result screen
 var _salvo_fx_pool: SalvoFxPool  # TASK-075; null on LOW (no particles)
 var _warm_volley: RocketVolley  # TASK-240: the warm-up speck of a salvo while the screen loads
 var _muzzle_flash: MuzzleFlash  # TASK-048; one for every tank shot of the battle
@@ -117,6 +118,7 @@ var _last_camera_transform := Transform3D()
 var _event_queue := EventQueue.new()
 var _playback_scheduled := false  # _start_burst() is deferred to the end of the frame
 var _playing := false  # an event animation is running
+var _leave_after_events := false  # the player left a campaign battle while events played
 var _burst_speed := 1.0  # fixed from _start_burst() until the queue drains
 var _event_speed := 1.0  # speed of the event playing now (EventQueue.playback_speed)
 
@@ -190,6 +192,7 @@ func _ready() -> void:
 	LoadTimeline.done("loading_screen")
 	LoadTimeline.stage("simulation_and_hud")
 	_sim = GameSimulation.new(state)
+	_losses = BattleLosses.follow(_sim, setup)  # before every other listener
 	deployment = deployment and _begin_deployment_command().validate(state) == ""
 	_sim.event_emitted.connect(_on_event)
 	_sim.command_rejected.connect(_on_command_rejected)
@@ -273,6 +276,7 @@ func _ready() -> void:
 	_camera_rig.remember_start_view()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_camera_rig.clicked.connect(_on_camera_clicked)
+	_deployment.ghost_moved.connect(_on_ghost_moved)
 	add_child(_deployment)
 	(
 		_deployment
@@ -285,7 +289,6 @@ func _ready() -> void:
 			_place_of,
 			_pick,
 			_input_allowed,
-			_close_menu,
 		)
 	)
 	_overlays.units_per_metre = _flat_place_of(Vector2.RIGHT).x
@@ -331,8 +334,10 @@ func _ready() -> void:
 	_map_view.end_warm_up()
 	LoadTimeline.done("warm_up")
 	_conceal_enemy()
-	if deployment:  # already behind the briefing
-		_hud.set_deployment(DeploymentModel.hud_view(state, human_player, -1), state)
+	if deployment:  # already behind the briefing: no unit stands on the map yet
+		_hud.set_deployment_task(BattleBriefing.loading_task(setup, state, human_player))
+		_sim.execute(_begin_deployment_command())
+		_deployment.refresh_views()
 	_refresh_hud()
 	_refresh_selection_ui()
 	loading.finish()
@@ -357,18 +362,16 @@ func _loading_screen_shown(_loading: LoadingScreen) -> void:
 ## The briefing is closed (or there was none): the deployment phase when the battle has one, else
 ## the first turn; the AI moves first when it is its turn.
 func _start_play() -> void:
-	if deployment and not _sim.state.deployment_used:
-		_sim.execute(_begin_deployment_command())
-		return
 	if _sim.state.is_deploying():
-		return  # the briefing was opened again
+		_refresh_hud()  # the briefing over the map is closed
+		return
 	if not _sim.state.is_over() and _sim.state.current_player != human_player:
 		_run_ai_turns()
 	_refresh_hud()
 
 
 func _begin_deployment_command() -> BeginDeploymentCommand:
-	return BeginDeploymentCommand.new([human_player] as Array[int])
+	return BeginDeploymentCommand.new([human_player] as Array[int], true)
 
 
 ## Whether the player may not know of units of `owner_id` yet: the enemy's before START BATTLE.
@@ -393,6 +396,13 @@ func _on_deployment_ended() -> void:
 		view.reveal()
 		_flatten_under(view, _sim.state.get_unit(id).definition)
 	_refresh_hud()
+
+
+## "Place for me" found no place for some units.
+func _on_units_not_placed(event: Dictionary) -> void:
+	if event["player"] == human_player:
+		var count: int = (event["unit_ids"] as Array).size()
+		_hud.show_toast(tr("No room left: %d. Move units closer together.") % count)
 
 
 ## A unit was put elsewhere before the battle: it stands there at once.
@@ -823,8 +833,9 @@ func _on_hud_unit_chosen(id: int) -> void:
 	var unit := _sim.state.get_unit(id)
 	if unit == null or not _knowledge.knows(unit):
 		return
-	var place := _flat_place_of(unit.position)
-	_camera_rig.ease_to(Vector2(place.x, place.z))
+	if _sim.state.is_placed(unit.id):  # else there is no place to show
+		var place := _flat_place_of(unit.position)
+		_camera_rig.ease_to(Vector2(place.x, place.z))
 	if unit.owner_id != human_player or not _input_allowed():
 		return
 	if _deployment.is_active():
@@ -888,8 +899,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo or not is_built:
 		return
-	if key.keycode == KEY_F5:  # saving only reads the history, so it works at any time
-		_save_match()
+	if key.keycode == KEY_F5 or (_menu != null and _menu.is_open()):
+		_pause_key(key.keycode)
 		return
 	# View settings (minimap), like the camera keys; then the deployment screen's own keys.
 	if _view_key(key) or _deployment_key(key):
@@ -904,6 +915,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select(-1)
 	elif key.keycode == KEY_F and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
 		toggle_fire_support()
+
+
+## F5 saves at any time (saving only reads the history); while the pause is open it holds every
+## other key, Esc closing its topmost part.
+func _pause_key(keycode: Key) -> void:
+	if keycode == KEY_F5:
+		_save_match()
+	elif keycode == KEY_ESCAPE:
+		_menu.close_topmost()
+		get_viewport().set_input_as_handled()
 
 
 ## Tab, Esc and Enter of the deployment phase; true when it used the key.
@@ -926,19 +947,30 @@ func _view_key(key: InputEventKey) -> bool:
 	return true
 
 
-## Esc closes the menu (or its question), then deselects; with nothing left to close it opens the
-## menu (like the staff map), also after the game is over.
+## Esc deselects first; with nothing left to close it opens the pause. A finished battle shows its
+## result instead. True when the key was used.
 func _menu_key(key: InputEventKey) -> bool:
-	if key.keycode != KEY_ESCAPE or _menu == null:
+	if key.keycode != KEY_ESCAPE or _menu == null or _sim.state.is_over():
 		return false
-	if _menu.close_topmost():
-		return true
 	if _orders.is_waiting():
 		return false  # Esc leaves the waiting order first
 	if _selected_unit_id >= 0:
 		return false
-	_menu.toggle()
+	_menu.open()
 	return true
+
+
+## Nothing behind the pause takes a key or the camera.
+func _on_pause_opened() -> void:
+	_deployment.put_back()
+	_camera_rig.locked = true
+	_set_hover(null, null)
+
+
+func _on_pause_closed() -> void:
+	_camera_rig.locked = false
+	_hover_dirty = true
+	_refresh_hud()
 
 
 ## Leave confirmed in the menu. A campaign battle that is not over is finished by auto-resolve from
@@ -947,6 +979,7 @@ func _menu_key(key: InputEventKey) -> bool:
 func _leave_battle() -> void:
 	if campaign:
 		if _is_playing_events():
+			_leave_after_events = true  # the staff map opens once the last event was shown
 			return
 		var done := (
 			Session.finish_battle(_sim) if _sim.state.is_over() else Session.leave_battle(_sim)
@@ -993,7 +1026,28 @@ func show_briefing() -> bool:
 	return true
 
 
-## The end screen's Report to staff (campaign battle, game over): the result goes into the
+## The result screen's Fight again (single battles): the same scenario or setup from the start,
+## with the deployment phase when this one had it.
+func fight_again_battle() -> void:
+	if setup != null:
+		BattleOptions.pending_setup = setup
+	else:
+		BattleOptions.menu_choice = scenario_name
+	BattleOptions.deployment_requested = _sim.state.deployment_used
+	SceneLoader.open(get_tree(), Session.BATTLE_SCENE, _sim.state.operation_name)
+
+
+## The result screen's Change setup: the main menu at its scenario page.
+func change_setup() -> void:
+	BattleOptions.menu_page = "scenario"
+	_to_main_menu()
+
+
+func _to_main_menu() -> void:
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+## The end screen's Back to the map (campaign battle, game over): the result goes into the
 ## operation (Session.finish_battle -> ResolveBattleCommand) and the staff map comes back.
 func report_to_staff() -> bool:
 	if not campaign or _is_playing_events() or not Session.finish_battle(_sim):
@@ -1107,17 +1161,20 @@ func debug_stop_mark(unit_id: int) -> void:
 
 
 ## Screenshot hook (tools/screenshot.gd `deploy:` shots): the deployment phase in state `kind`
-## (DeploymentScreen.debug_show), "start" = START BATTLE pressed.
+## (DeploymentScreen.debug_show), "start" = all placed and Start battle pressed.
 func debug_deployment(kind: String) -> void:
 	if not _deployment.is_active():
 		push_error("debug_deployment: the battle has no deployment phase")
 		return
 	if kind == "start":
 		_deployment.process_mode = Node.PROCESS_MODE_ALWAYS  # the area's fade, the scene is paused
+		_deployment.place_rest()
 		_deployment.start()
 		return
 	_deployment.debug_show(kind)
 	_refresh_hud_units()
+	_hud.set_end_enabled(_input_allowed())
+	_overlays.finish_sight()
 
 
 ## Screenshot debug hook (tools/screenshot.gd `pair:` shots, TASK-210): puts own unit `other_id` as
@@ -1307,6 +1364,13 @@ func debug_move_camera(target: Vector2, yaw: float, distance: float) -> void:
 ## photographed: "toast", "targeting", "banner" or "loading".
 func debug_notice(kind: String) -> void:
 	match kind:
+		"pause", "leave", "settings":
+			_menu.close()  # the shot before may have left it elsewhere
+			_menu.open()
+			if kind == "leave":
+				_menu.ask_leave()
+			elif kind == "settings":
+				_menu.toggle_settings()
 		"toast":
 			_hud.show_toast("Out of range")
 		"targeting":
@@ -1349,16 +1413,19 @@ func debug_enemy_turn() -> void:
 		_hud.play_event(shot, _shown_place, _place_of)
 
 
-## Screenshot tool (SCREENSHOT_SHOTS=result:<kind>): the result banner of a battle that ended
+## Screenshot tool (SCREENSHOT_SHOTS=result:<kind>): the result screen of a battle that ended
 ## as `kind` (DebugResult, a throwaway state; the simulation is not touched).
 func debug_result(kind: String) -> void:
 	var ended := DebugResult.ended_state(scenario_name, MAP_SEED, kind, setup)
 	if ended != null:
+		if _menu != null:
+			_menu.close()
+		_hud.set_result_source(DebugResult.fight(ended, MAP_SEED), setup)
 		_hud.refresh(ended)
 
 
 ## Screenshot tool (SCREENSHOT_SHOTS=briefing / report:<kind>): the campaign battle's briefing
-## and, with `kind`, its end screen (the report banner with Report to staff), on a demo mission
+## and, with `kind`, its result screen (Back to the map), on a demo mission
 ## for the human (attack the scenario's first objective hex, else the map centre; 12 turns).
 func debug_campaign(kind: String) -> void:
 	var demo := BattleSetup.new()
@@ -1402,6 +1469,8 @@ func _save_match() -> void:
 	var record := MatchRecord.from_simulation(_sim, MAP_SEED, scenario_name)
 	if MatchSaver.save(record) == OK:
 		var path := ProjectSettings.globalize_path(MatchSaver.LAST_MATCH_PATH)
+		if not _sim.state.is_over():
+			_hud.show_toast("Match record saved")
 		print("Match saved (%d commands): %s" % [record.commands.size(), path])
 
 
@@ -1410,8 +1479,6 @@ func _save_match() -> void:
 ## selects an own unit and the right one deselects, which also drops the planned move (TASK-210; Esc
 ## does the same).
 func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
-	if _close_menu():
-		return
 	if not _input_allowed():
 		return
 	var pick := _pick(screen_position)
@@ -1425,11 +1492,6 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 		_on_map_clicked(point, clicked)
 	elif not _orders.handle_click(button, point, clicked):
 		_select(-1)
-
-
-## A click on the map closes the menu, like the staff map; true when one was open.
-func _close_menu() -> bool:
-	return _menu != null and _menu.close()
 
 
 ## Clicks and keys are dropped (not buffered) while animations play or it isn't the human's turn.
@@ -1699,6 +1761,8 @@ func _refresh_hovered_unit(id: int) -> void:
 ## nothing selected - of the hovered unit (own or enemy): RangeOverlayModel, and for direct fire the
 ## ground it cannot see (RangeSight).
 func _refresh_range_overlay() -> void:
+	if _deployment.is_active() and _deployment.picked_id() >= 0:
+		return  # the ghost's light area (_on_ghost_moved)
 	var state := _sim.state
 	var unit := state.get_unit(_selected_unit_id)
 	var wanted := BattleOrdersModel.FIRE in [_orders.order(), _orders.pointed_order()]
@@ -1808,24 +1872,31 @@ func _build_hud_root() -> void:
 	_hud_root.add_child(_hud)
 	_hud.setup(human_player, _knowledge)
 	_hud.set_fire_support_start(_sim.state.fire_support_left[human_player])
+	_hud.set_result_source(_losses, setup)
+	_hud.fight_again_pressed.connect(fight_again_battle)
+	_hud.change_setup_pressed.connect(change_setup)
+	_hud.main_menu_pressed.connect(_to_main_menu)
 	_hud.end_turn_pressed.connect(_on_end_turn_pressed)
+	_hud.place_rest_pressed.connect(_on_place_rest_pressed)
 	_hud.action_pressed.connect(_on_action_pressed)
 	_hud.unit_chosen.connect(_on_hud_unit_chosen)
-	for button in _hud.buttons():
-		_audio.hook_button(button)
 	if campaign:
 		_hud.set_campaign(BattleBriefing.reminder(setup, human_player), _battle_name()["line"])
 		_hud.report_pressed.connect(report_to_staff)
 		_hud.mission_pressed.connect(show_briefing)
-		_audio.hook_button(_hud.report_button())
+	_hud.build_result_screen()  # before its buttons are hooked
+	for button in _hud.buttons():
+		_audio.hook_button(button)
 	_hud_root.add_child(FpsCounter.new())
 	_briefing = BattleBriefing.new()
 	_briefing.closed.connect(_start_play)
 	_hud_root.add_child(_briefing)
-	_menu = BattleMenu.new(campaign, setup == null)
+	_hud.button(BattleHud.ACTION_SAVE).visible = setup == null  # _save_match refuses the others
+	_menu = BattlePause.new(campaign, setup == null)
 	_menu.save_pressed.connect(_save_match)
 	_menu.leave_confirmed.connect(_leave_battle)
-	_menu.button().hide()  # the HUD's own Menu button opens it
+	_menu.opened.connect(_on_pause_opened)
+	_menu.closed.connect(_on_pause_closed)
 	_hud.menu_pressed.connect(_menu.toggle)
 	_hud.menu.tooltip_text = _sim.state.operation_name
 	_hud_root.add_child(_menu)
@@ -2139,6 +2210,11 @@ func _play_next_event() -> void:
 	_playing = false
 	_burst_speed = 1.0
 	_event_speed = 1.0
+	if _leave_after_events:
+		_leave_after_events = false
+		if _menu.is_open() and _menu.is_asking():  # not taken back meanwhile
+			_leave_battle()
+			return
 	_on_queue_drained()
 
 
@@ -2230,12 +2306,19 @@ func _play_event(event: Dictionary) -> Tween:
 			_deployment.begin(_flat_place_of)
 		&"unit_deployed":
 			_on_unit_deployed(event)
+		&"unit_unplaced":
+			_on_unit_deployed(event)
+			_deployment.refresh_views()
+		&"units_not_placed":
+			_on_units_not_placed(event)
 		&"deployment_ended":
 			_on_deployment_ended()
 		&"objective_captured":
 			_objective_markers.on_captured(_sim.state, event)
 		&"game_over":
 			_select(-1)
+			if _menu != null:
+				_menu.close()  # the result screen takes over
 	return null
 
 
@@ -2797,7 +2880,24 @@ func _refresh_hud() -> void:
 	_refresh_hud_units()
 	if not _is_playing_events():
 		_hud.refresh(_sim.state)
+		if _sim.state.is_over():
+			_camera_rig.locked = true  # the result screen covers the map
 	_hud.set_end_enabled(_input_allowed())
+
+
+## The light area of what the unit in hand would see from the ghost's place (null: none there).
+func _on_ghost_moved(unit: Unit, at: Variant) -> void:
+	if at == null or unit == null or not RangeOverlayModel.shown(unit.definition):
+		_overlays.clear_range()
+		return
+	var state := _sim.state
+	_overlays.show_range(
+		at,
+		RangeOverlayModel.build(unit.definition),
+		SightLines.new(_sight_map, state.smoke_zones(), state.ignore_line_of_sight),
+		state.smoke_zones(),
+		state.map.bounds_m
+	)
 
 
 ## The buttons at the top left: the same effects as the keys F, Home, O and F5.
@@ -2814,6 +2914,11 @@ func _on_action_pressed(id: StringName) -> void:
 			_save_match()
 		BattleHud.ACTION_OBJECTIVES:
 			show_briefing()
+
+
+func _on_place_rest_pressed() -> void:
+	if _deployment.is_active() and _input_allowed():
+		_deployment.place_rest()
 
 
 func _on_end_turn_pressed() -> void:

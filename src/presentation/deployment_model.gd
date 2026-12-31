@@ -1,108 +1,103 @@
 class_name DeploymentModel
 extends RefCounted
-## Pure model of the deployment screen (TASK-210, docs/design/hud_v3/README.md §10): what the turn
-## bar, the unit counter and the tag at the cursor say. Rules come from Deployment.check. Never
-## tells anything about the enemy, who stays hidden until the start.
+## Pure model of the deployment screen (TASK-210, TASK-346f, docs/design/hud_v4/screens.html): the
+## order of Tab and of the unit taken next, how many are still to place and the words at the cursor.
+## Rules come from Deployment.check. Never tells anything about the enemy, who stays hidden until
+## the start.
 
-## Deployment problem -> tag title (translation key).
-const TITLES := {
-	"": "CLEAR",
-	"outside_area": "OUTSIDE THE AREA",
-	"off_map": "OFF THE MAP",
-	"blocked_ground": "BLOCKED GROUND",
-	"too_close": "TOO CLOSE",
-}
-## Detail of a legal place: the ground and its elevation.
-const _GROUND := "%s · %d m"
+## Translation keys of the words at the cursor.
+const CLEAR := "%s, light area is what it sees"
+const OUTSIDE := "Outside your zone"
+const OFF_MAP := "Off the map"
+const WATER := "Water"
+const TREES := "Too many trees"
+const BLOCKED := "Blocked ground"
+const TOO_CLOSE := "Too close to %s"
 ## Looks this far around a refused point for the ground that blocks it (metres).
 const _BLOCKER_SEARCH_M := 20.0
 
 
-## The units `player` places, in the order of the counter and of Tab.
+## The units `player` places, in the order of the ribbon and of Tab.
 static func units(state: GameState, player: int) -> Array[Unit]:
 	return state.units_of(player)
 
 
-## The unit after `current_id` (-1 = none yet) in units(), round again after the last; null when the
-## player has none.
+## The unit Tab takes after `current_id` (-1 = none yet): the next one still to place, round again
+## after the last; with all placed simply the next one. Null when the player has none.
 static func next_unit(state: GameState, player: int, current_id: int) -> Unit:
 	var own := units(state, player)
 	if own.is_empty():
 		return null
+	var at := -1
 	for i in own.size():
 		if own[i].id == current_id:
-			return own[(i + 1) % own.size()]
-	return own[0]
+			at = i
+	for step in range(1, own.size() + 1):
+		var unit := own[(at + step) % own.size()]
+		if not state.is_placed(unit.id):
+			return unit
+	return own[(at + 1) % own.size()]
 
 
-## What BattleHud.set_deployment shows: {"player", "units", "picked" (index in units(), -1),
-## "picked_id",
-## "turn", "colour"}.
+## The unit still to place that is taken by itself after `current_id` was put down; null when all
+## are placed.
+static func next_unplaced(state: GameState, player: int, current_id: int) -> Unit:
+	var next := next_unit(state, player, current_id)
+	return next if next != null and not state.is_placed(next.id) else null
+
+
+## What BattleHud.set_deployment shows: {"player", "units", "left" (still to place), "picked_id"
+## (-1 = none), "turn"}.
 static func hud_view(state: GameState, player: int, picked_id: int) -> Dictionary:
 	var own := units(state, player)
-	var picked := -1
-	for i in own.size():
-		if own[i].id == picked_id:
-			picked = i
+	var known := own.any(func(u: Unit) -> bool: return u.id == picked_id)
 	return {
 		"player": player,
 		"units": own.size(),
-		"picked": picked,
-		"picked_id": picked_id if picked >= 0 else -1,
+		"left": state.unplaced_units(player).size(),
+		"picked_id": picked_id if known else -1,
 		"turn": state.turn,
-		"colour": UiPalette.faction_color(state, player),
 	}
 
 
-## The verdict on placing `unit` at metre point `point`: {"ok", "title" (key), "detail" (key, ""
-## without one), "args" (for the detail; strings are keys), "position"}.
+## The verdict on placing `unit` at metre point `point`: {"ok", "key" (translation key), "args"
+## (for the key; strings are translation keys or unit names), "position"}.
 static func tag(state: GameState, unit: Unit, point: Vector2) -> Dictionary:
 	var check := Deployment.check(state, unit, point)
-	var problem: String = check["problem"]
 	var result := {
-		"ok": problem == "",
-		"title": TITLES.get(problem, problem),
-		"detail": "",
-		"args": [],
-		"position": check["position"],
+		"ok": check["problem"] == "", "key": "", "args": [], "position": check["position"]
 	}
-	match problem:
+	match check["problem"]:
 		"":
-			result["detail"] = _GROUND
-			result["args"] = [ground_name(state, point), metres(state, point)]
+			if _looks_out(unit.definition):
+				result["key"] = CLEAR
+				result["args"] = [ground_name(state, point)]
+			else:
+				result["key"] = ground_name(state, point)
 		"outside_area":
-			result["detail"] = "%d m from the edge"
-			result["args"] = [ceili(check["distance_m"])]
+			result["key"] = OUTSIDE
+		"off_map":
+			result["key"] = OFF_MAP
 		"blocked_ground":
-			result["detail"] = _blocker_name(state, point)
+			result["key"] = _blocker(state, point)
 		"too_close":
 			var other := state.get_unit(check["unit_id"])
 			if other == null or other.owner_id != unit.owner_id:
-				# The area keeps clear of the enemy (DeploymentArea); should that ever fail, the tag
-				# must not give a hidden unit away.
-				result["title"] = TITLES["blocked_ground"]
+				# The area keeps clear of the enemy (DeploymentArea); should that ever fail, the
+				# words must not give a hidden unit away.
+				result["key"] = BLOCKED
 			else:
-				result["detail"] = "%d m to %s, needs %d m"
-				result["args"] = [
-					floori(check["distance_m"]),
-					other.definition.short_name,
-					ceili(check["needed_m"]),
-				]
+				result["key"] = TOO_CLOSE
+				result["args"] = ["UNIT_SHORT_" + String(other.definition.id).to_upper()]
 	return result
 
 
-## The detail line of a tag() with every word through `translate` (String -> String).
-static func detail_text(model: Dictionary, translate: Callable) -> String:
-	var detail: String = model["detail"]
-	if detail == "":
-		return ""
+## The words of a tag() with every part through `translate` (String -> String).
+static func words(model: Dictionary, translate: Callable) -> String:
 	var args: Array = []
 	for value: Variant in model["args"]:
-		args.append(translate.call(value) if value is String else value)
-	if detail == _GROUND:
-		args[0] = (args[0] as String).to_upper()
-		return detail % args
-	var text: String = translate.call(detail)
+		args.append(translate.call(value))
+	var text: String = translate.call(model["key"])
 	return text % args if not args.is_empty() else text
 
 
@@ -111,17 +106,24 @@ static func ground_name(state: GameState, point: Vector2) -> String:
 	return Terrain.definition(state.map.terrain_at(point)).display_name
 
 
-## Elevation at `point` in whole metres, as the terrain strip shows it for the tile.
-static func metres(state: GameState, point: Vector2) -> int:
-	return TerrainPanelModel.elevation_metres(state.map.grid(), state.map.hex_at(point))
+## Whether the light area under its ghost shows what the unit sees: a direct-fire weapon.
+static func _looks_out(definition: UnitDefinition) -> bool:
+	return RangeOverlayModel.shown(definition) and not definition.is_indirect()
 
 
-static func _blocker_name(state: GameState, point: Vector2) -> String:
+static func _blocker(state: GameState, point: Vector2) -> String:
+	var at := point
 	if state.map.passable_at(point):
 		if state.map.river_at(point):
-			return "River"
+			return WATER
 		for i in 8:
 			var near := point + Vector2.from_angle(TAU * i / 8.0) * _BLOCKER_SEARCH_M
 			if state.map.in_bounds(near) and not state.map.passable_at(near):
-				return ground_name(state, near)
-	return ground_name(state, point)
+				at = near
+				break
+	match state.map.terrain_at(at):
+		Terrain.Type.WATER:
+			return WATER
+		Terrain.Type.FOREST:
+			return TREES
+	return BLOCKED

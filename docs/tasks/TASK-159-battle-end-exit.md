@@ -1,6 +1,6 @@
 # TASK-159: Single battle (outside an operation): exit option after the battle ends
 
-- **Status**: idea
+- **Status**: to playtest
 - **Layers**: presentation
 - **Depends on**: –
 - **Sections**: to be filled when specified
@@ -29,3 +29,5 @@ To be decided when specified.
 - To be decided when specified.
 
 ## Implementation notes
+
+Done as part of TASK-346f (result screen: Fight again, Change setup, Main menu).

@@ -15,7 +15,7 @@ var _exit: Button
 
 
 ## `exit_label` names the exit row; `with_save` = false leaves the SAVE row out (a battle that
-## cannot be saved). The battle menu (BattleMenu) uses the same window.
+## cannot be saved).
 func _init(exit_label := "EXIT OPERATION", with_save := true, hud_v4 := false) -> void:
 	super(tr("MENU").to_upper())
 	name = "MenuWindow"

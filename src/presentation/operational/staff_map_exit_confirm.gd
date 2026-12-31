@@ -19,7 +19,7 @@ var _exit: Button
 var _cancel: Button
 
 
-## `title` is the tab text (the battle menu asks "LEAVE BATTLE" / "EXIT TO MAIN MENU").
+## `title` is the tab text.
 func _init(title := "EXIT OPERATION", hud_v4 := false) -> void:
 	super(tr(title).to_upper())
 	name = "ExitConfirm"

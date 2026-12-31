@@ -66,8 +66,12 @@ func _ready() -> void:
 	_build()
 	refresh_texts()
 	refresh_continue()
+	var wanted := BattleOptions.take_menu_page()
+	if wanted != "":
+		show_page(wanted)
 	if is_inside_tree():
-		_first_entry().grab_focus()
+		if wanted == "":
+			_first_entry().grab_focus()
 		if (
 			_backdrop.living.moving
 			and not MenuIntro.played

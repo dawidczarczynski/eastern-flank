@@ -38,7 +38,6 @@ const ALLOWED := {
 	"bridge_site_lookup": LINKS,
 	"bridge_sites": LINKS,
 	"buildings/building_field": TILE,
-	"deployment_model": TILE,
 	"feature_ribbon_planner": LINKS,
 	"feature_ribbons": LINKS,
 	"field_parcels": FALLBACK,

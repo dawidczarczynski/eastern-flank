@@ -1,7 +1,8 @@
 class_name MenuSettingsPage
 extends MenuPage
 ## Main menu, Settings (docs/design/hud_v4/screens.html): one row per setting, every choice visible.
-## A choice counts at once and is stored (GameSettings).
+## A choice counts at once and is stored (GameSettings). In a battle (TASK-346f, the pause) it holds
+## only what counts at once: HUD size, sound and volumes.
 
 signal language_changed
 signal moving_changed(on: bool)
@@ -33,17 +34,21 @@ var _master_value: HudLabel
 var _ambient_value: HudLabel
 var _music_value: HudLabel
 var _note: HudLabel
+var _in_battle: bool
 
 
-func _init(settings_path: String, sound_settings: Dictionary) -> void:
+func _init(settings_path: String, sound_settings: Dictionary, in_battle := false) -> void:
 	super()
+	_in_battle = in_battle
 	_path = settings_path
 	sound = sound_settings
 	_heading = _title()
-	_add_choice("Language", LOCALE_NAME, GameSettings.LOCALES, _on_language)
-	_add_choice("Graphics", QUALITY, GameSettings.QUALITIES.values(), _on_quality)
+	if not in_battle:
+		_add_choice("Language", LOCALE_NAME, GameSettings.LOCALES, _on_language)
+		_add_choice("Graphics", QUALITY, GameSettings.QUALITIES.values(), _on_quality)
 	_add_choice("MENU_HUD_SIZE", HUD_SIZE, HudSize.STEPS, _on_hud_size)
-	_add_choice("MENU_MOVING", MOVING, [true, false], _on_moving)
+	if not in_battle:
+		_add_choice("MENU_MOVING", MOVING, [true, false], _on_moving)
 	_add_choice("Sound", SOUND, [true, false], _on_sound)
 	master = HudSlider.new(sound["master"])
 	_master_value = _add_slider("MENU_VOLUME", master, _on_master)
@@ -56,6 +61,8 @@ func _init(settings_path: String, sound_settings: Dictionary) -> void:
 
 
 func first_focus() -> Control:
+	if _in_battle:
+		return choice(HUD_SIZE, HudSize.percent)
 	return choice(LOCALE_NAME, GameSettings.normalize(TranslationServer.get_locale()))
 
 
@@ -76,24 +83,27 @@ func refresh_texts() -> void:
 	_heading.text = tr("Settings")
 	for key: String in _labels:
 		(_labels[key] as HudLabel).text = tr(key)
-	for locale: String in _choices[LOCALE_NAME]:
+	for locale: String in _choices.get(LOCALE_NAME, {}):
 		choice(LOCALE_NAME, locale).text = GameSettings.LOCALE_NAMES[locale]
-	for level: int in _choices[QUALITY]:
+	for level: int in _choices.get(QUALITY, {}):
 		choice(QUALITY, level).text = tr(QUALITY_KEYS[level])
 	for percent: int in _choices[HUD_SIZE]:
 		choice(HUD_SIZE, percent).text = "%d %%" % percent
 	for setting: String in [SOUND, MOVING]:
+		if not _choices.has(setting):
+			continue
 		choice(setting, true).text = tr("MENU_SOUND_ON")
 		choice(setting, false).text = tr("MENU_SOUND_OFF")
-	_mark(LOCALE_NAME, GameSettings.normalize(TranslationServer.get_locale()))
-	_mark(QUALITY, GraphicsQuality.player_choice)
+	if not _in_battle:
+		_mark(LOCALE_NAME, GameSettings.normalize(TranslationServer.get_locale()))
+		_mark(QUALITY, GraphicsQuality.player_choice)
+		_mark(MOVING, GameSettings.load_moving_background(_path))
 	_mark(HUD_SIZE, HudSize.percent)
-	_mark(MOVING, GameSettings.load_moving_background(_path))
 	_mark(SOUND, not sound["muted"])
 	_master_value.text = "%d %%" % roundi(sound["master"] * 100.0)
 	_music_value.text = "%d %%" % roundi(sound["music"] * 100.0)
 	_ambient_value.text = "%d %%" % roundi(sound["ambient"] * 100.0)
-	_note.text = quality_note()
+	_note.text = tr(BattlePause.SETTINGS_NOTE) if _in_battle else quality_note()
 
 
 ## What the chosen graphics level means; for Auto, the level the game picks on this card.

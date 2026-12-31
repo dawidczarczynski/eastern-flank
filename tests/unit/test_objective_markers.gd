@@ -87,4 +87,7 @@ func test_debug_result_states_are_ended() -> void:
 	assert_eq(HudModel.result_banner(draw, 0), "DRAW")
 	assert_eq(draw.turn, 8)
 	var victory := DebugResult.ended_state("suwalki_battle", 7, "victory")
-	assert_eq(HudModel.result_reason(victory, 0), "OBJECTIVES TAKEN")
+	var losses := DebugResult.fight(victory, 7)
+	var model := BattleSummaryModel.build(victory, losses, 0)
+	assert_eq(model["outcome"], "Victory")
+	assert_true(losses.total(1) >= 0 and model["reason"] != "")

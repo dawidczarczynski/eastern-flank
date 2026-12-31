@@ -1,6 +1,6 @@
 class_name TurnBanner
 extends Control
-## Turn / result banner (HUD v3 "06 Notices"): a full-width horizontal fade band
+## Turn / result banner of the staff map (HUD v3 "06 Notices"): a full-width horizontal fade band
 ## rgba(8,11,8,.88) between two 420 px wide-hatch bars, a mono caption (`TURN 03 // ...`) and the
 ## faction name in its colour (40 px). Starts at 36 % of the screen height, ignores the mouse.
 ## A timed banner hides itself after `SECONDS`; a held one (the result) stays until released.

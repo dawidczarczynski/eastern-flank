@@ -44,6 +44,8 @@ static func footprint_unit(state: GameState, p: Vector2, only_player := -1) -> U
 	for unit in state.living_units():
 		if only_player >= 0 and unit.owner_id != only_player:
 			continue
+		if not state.is_placed(unit.id):
+			continue  # not on the map yet (TASK-346f)
 		var distance := unit.position.distance_to(p)
 		if distance <= state.radius_of(unit) and distance < best_distance:
 			best = unit

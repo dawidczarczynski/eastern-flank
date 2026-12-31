@@ -11,10 +11,8 @@ const BEFORE := 2
 
 ## Everything HudTimeLine needs, for the turn and player being shown (the state may be ahead while
 ## events are played): {"title", "steps", "current", "events", "goals", "left_text", "right_text",
-## "enemy_turn"}. `deploying` = the units are still being placed.
-static func build(
-	state: GameState, viewer: int, turn: int, player: int, deploying := false
-) -> Dictionary:
+## "enemy_turn"}.
+static func build(state: GameState, viewer: int, turn: int, player: int) -> Dictionary:
 	var limit := state.objectives.turn_limit
 	var first := 1
 	var steps := WINDOW
@@ -22,9 +20,9 @@ static func build(
 		steps = limit
 	elif turn > BEFORE:
 		first = turn - BEFORE
-	var enemy := player != viewer and not deploying
+	var enemy := player != viewer
 	return {
-		"title": _title(state, turn, player, enemy, deploying),
+		"title": _title(state, turn, player, enemy),
 		"steps": steps,
 		"current": clampi(turn - first + 1, 1, steps),
 		"events": _events(state, viewer, turn, first, steps),
@@ -35,11 +33,7 @@ static func build(
 	}
 
 
-static func _title(
-	state: GameState, turn: int, player: int, enemy: bool, deploying: bool
-) -> String:
-	if deploying:
-		return _t("Deployment, before turn %d") % turn
+static func _title(state: GameState, turn: int, player: int, enemy: bool) -> String:
 	if enemy:
 		return _t("Turn %d, %s is moving") % [turn, _t(UiPalette.faction_name(state, player))]
 	var limit := state.objectives.turn_limit

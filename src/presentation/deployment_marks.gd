@@ -1,9 +1,9 @@
 class_name DeploymentMarks
 extends Control
-## Screen-space marks of a unit being placed (TASK-210, docs/design/hud_v3/README.md §10): the
-## footprint ring with its facing wedge under the ghost (dashed with a cross where the unit may not
-## stand), the faded ring it came from and the dashed line between them. Points are metres, put on
-## the ground and projected by the owner's callables.
+## Screen-space marks of a unit being placed (TASK-210, HUD v4 colours TASK-346f): the footprint
+## ring with its facing wedge under the ghost, ice where the unit may stand and red, dashed with a
+## cross, where it may not; for a unit moved again the faded ring it came from and the dashed line
+## between them. Points are metres, put on the ground and projected by the owner's callables.
 
 const RING_PX := 2.0
 const LINE_PX := 2.0
@@ -27,7 +27,7 @@ var _from := Vector2.ZERO
 var _from_facing := 0.0
 var _radius := 0.0
 var _ok := true
-var _colour := UiPalette.AMBER
+var _has_from := false
 
 
 func _init() -> void:
@@ -41,17 +41,18 @@ func setup(place: Callable, project: Callable) -> void:
 	_project = project
 
 
-## The unit's circle of `radius` metres carried from `from` to `to`; `ok` = it may stand there.
+## The unit's circle of `radius` metres at `to`; `ok` = it may stand there. `from`: where a placed
+## unit stood (null for one not placed yet, which has no place to show).
 func show_ghost(
-	from: Vector2, from_facing: float, to: Vector2, facing: float, radius: float, ok: bool, c: Color
+	from: Variant, from_facing: float, to: Vector2, facing: float, radius: float, ok: bool
 ) -> void:
-	_from = from
+	_has_from = from != null
+	_from = from if _has_from else to
 	_from_facing = from_facing
 	_to = to
 	_facing = facing
 	_radius = radius
 	_ok = ok
-	_colour = c
 	_shown = true
 	queue_redraw()
 
@@ -65,16 +66,21 @@ func is_shown() -> bool:
 	return _shown
 
 
+## Whether the place the unit came from is drawn too (only for a unit placed before).
+func shows_from() -> bool:
+	return _shown and _has_from
+
+
 func _draw() -> void:
 	if not _shown:
 		return
-	if _from.distance_to(_to) > 1.0:
-		_draw_ring(_from, _from_facing, true, _colour, FROM_ALPHA)
+	if _has_from and _from.distance_to(_to) > 1.0:
+		_draw_ring(_from, _from_facing, true, HudColors.ICE, FROM_ALPHA)
 		var a := _screen(_from)
 		var b := _screen(_to)
 		if a.is_finite() and b.is_finite():
-			draw_dashed_line(a, b, _colour, LINE_PX, DASH_PX, true, true)
-	_draw_ring(_to, _facing, _ok, _colour if _ok else UiPalette.HP_LOW, 1.0)
+			draw_dashed_line(a, b, HudColors.ICE, LINE_PX, DASH_PX, true, true)
+	_draw_ring(_to, _facing, _ok, HudColors.ICE if _ok else HudColors.RUSSIA, 1.0)
 
 
 func _draw_ring(centre: Vector2, facing: float, ok: bool, colour: Color, alpha: float) -> void:

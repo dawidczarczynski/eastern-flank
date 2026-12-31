@@ -1,5 +1,5 @@
 extends TestCase
-## Scene tests for the battle's notices (TASK-080, 346d): who moves, result banner, toast, the
+## Scene tests for the battle's notices (TASK-080, 346d): who moves, result screen, toast, the
 ## prompt of a waiting order and loading screen. Timers are plain countdowns driven by advance(), so
 ## no scene tree is needed.
 
@@ -22,10 +22,6 @@ func after_each() -> void:
 	_hud.free()
 
 
-func _banner() -> TurnBanner:
-	return _hud.find_child("TurnBanner", true, false) as TurnBanner
-
-
 func _start_turn(turn: int, player: int) -> void:
 	var event := {"type": &"turn_started", "turn": turn, "player": player}
 	var nowhere := func(_at: Variant) -> Variant: return null
@@ -43,26 +39,22 @@ func test_who_moves_is_said_under_the_time_line_and_hides_after_the_timer() -> v
 	_start_turn(2, 0)
 	assert_eq(notice.words(), _t("Your turn"))
 	assert_false((_hud.find_child("EnemyTone", true, false) as Control).visible)
-	assert_false(_banner().visible, "no banner covers the map")
+	assert_true(_hud.result_screen == null, "nothing covers the map")
 
 
-func test_result_banner_stays_until_the_battle_goes_on() -> void:
+func test_the_result_screen_stays_until_the_battle_goes_on() -> void:
 	_start_turn(1, 1)
 	_state.finish(0, &"eliminated")
 	_hud.refresh(_state)
-	assert_true(_banner().visible)
-	assert_true(_banner().held)
-	assert_eq(_banner().title_text(), _t("VICTORY").to_upper())
-	_banner().advance(5.0)
-	assert_true(_banner().visible)
+	var screen := _hud.result_screen
+	assert_true(screen.visible)
+	assert_eq(screen.model()["outcome"], "Victory")
+	assert_false(_hud.ribbon.visible, "the battle's HUD is away")
+	assert_false(_hud.line.visible)
 	_state.finish(-1, &"")
 	_hud.refresh(_state)
-	assert_false(_banner().visible)
-
-
-func test_banner_ignores_the_mouse() -> void:
-	for node in [_banner(), _banner().find_child("Band", true, false)]:
-		assert_eq((node as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_false(screen.visible)
+	assert_true(_hud.ribbon.visible and _hud.line.visible)
 
 
 func test_toast_shows_restarts_and_hides() -> void:

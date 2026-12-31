@@ -42,11 +42,11 @@ func validate(state: GameState) -> String:
 
 
 func apply(state: GameState) -> Array[Dictionary]:
-	return [DeployUnitCommand.place(state.get_unit(unit_id), position, facing)]
+	return [DeployUnitCommand.place(state, state.get_unit(unit_id), position, facing)]
 
 
-## Moves `unit` there; returns the `unit_deployed` event.
-static func place(unit: Unit, to: Vector2, p_facing: float) -> Dictionary:
+## Moves `unit` there and marks it placed; returns the `unit_deployed` event.
+static func place(state: GameState, unit: Unit, to: Vector2, p_facing: float) -> Dictionary:
 	var from := unit.position
 	unit.position = to
 	unit.facing = p_facing
@@ -56,4 +56,5 @@ static func place(unit: Unit, to: Vector2, p_facing: float) -> Dictionary:
 		"from": from,
 		"to": unit.position,
 		"facing": unit.facing,
+		"newly_placed": state.unplaced.erase(unit.id),
 	}

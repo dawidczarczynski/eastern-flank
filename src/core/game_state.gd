@@ -71,6 +71,12 @@ var smoke: Array[Dictionary] = []
 var deploying: Array[int] = []
 ## Whether a deployment phase was begun in this battle (it can only be begun once).
 var deployment_used := false
+## Placing by hand (TASK-346f, BeginDeploymentCommand): the units start not placed.
+var deploy_by_hand := false
+## Ids of the units not placed yet. Such a unit keeps the position of the setup in the state, but
+## the player does not see it there and it blocks no place (Deployment). Part of snapshot() when
+## non-empty.
+var unplaced: Dictionary[int, bool] = {}
 ## Deployment area of each deploying player and the automatic place of each of their units, as
 ## {unit id: {"position": Vector2, "facing": float}}. Derived from the setup's places when the phase
 ## begins, so not part of snapshot().
@@ -127,6 +133,21 @@ func is_deploying() -> bool:
 ## The player placing units now, -1 outside the deployment phase.
 func deploying_player() -> int:
 	return deploying[0] if is_deploying() else -1
+
+
+## Whether the unit stands where its player wants it: false only while a deployment by hand runs
+## and the unit was not placed yet.
+func is_placed(unit_id: int) -> bool:
+	return not unplaced.has(unit_id)
+
+
+## The units of `player_id` still to be placed, ascending id.
+func unplaced_units(player_id: int) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for unit in living_units():
+		if unit.owner_id == player_id and not is_placed(unit.id):
+			result.append(unit)
+	return result
 
 
 ## Why no order of a turn can be given now: `game_over`, `deployment_phase` (the units are still
@@ -353,6 +374,10 @@ func snapshot() -> Dictionary:
 		d["fire_support_used_turn"] = fire_support_used_turn.duplicate()
 	if deployment_used:
 		d["deploying"] = deploying.duplicate()
+	if not unplaced.is_empty():
+		var ids_unplaced: Array = unplaced.keys()
+		ids_unplaced.sort()
+		d["unplaced"] = ids_unplaced
 	if not smoke.is_empty():
 		var circles: Array = []
 		for s in smoke:

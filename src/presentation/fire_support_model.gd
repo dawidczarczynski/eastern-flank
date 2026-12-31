@@ -50,4 +50,4 @@ static func click_command(player: int, target: Unit) -> FireSupportCommand:
 ## " · FIRE SUPPORT 1" part of the battle report: missions used = `start` - left; "" when none.
 static func report_text(state: GameState, player: int, start: int) -> String:
 	var used := start - state.fire_support_left[player]
-	return "" if used <= 0 else "%s %d" % [TranslationServer.translate("FIRE SUPPORT USED"), used]
+	return "" if used <= 0 else TranslationServer.translate("Fire support used: %d") % used

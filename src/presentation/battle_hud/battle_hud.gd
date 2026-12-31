@@ -9,7 +9,13 @@ extends Control
 ## (TASK-346f).
 
 signal end_turn_pressed
+## "Place for me" in the deployment phase.
+signal place_rest_pressed
 signal report_pressed
+## The ways on from the result of a single battle.
+signal fight_again_pressed
+signal change_setup_pressed
+signal main_menu_pressed
 signal menu_pressed
 ## The mission line was clicked: the owner shows the briefing again.
 signal mission_pressed
@@ -34,6 +40,8 @@ const BUTTONS := {
 }
 
 const EDGE := Vector2(14, 12)
+const HEADING_TOP := 8.0
+const HEADING_INK := Color("#cfe4f7")
 const ROW_GAP := 6.0
 const NOTICES_TOP := 70.0
 const FACTS_ABOVE := 24.0  # over the ribbon
@@ -45,12 +53,17 @@ const SHADE := Color(4 / 255.0, 24 / 255.0, 44 / 255.0, 0.62)
 const ENEMY_TONE := Color(120 / 255.0, 24 / 255.0, 18 / 255.0, 0.34)
 const TONE_START := 0.55
 const SLIDE_SECONDS := 0.25
-## The Report to staff button sits this far below the screen centre (under the result banner).
-const REPORT_BUTTON_OFFSET := 120
 
 var line := HudTimeLine.new()
 var menu := HudButton.new()
 var ribbon := BattleRibbon.new()
+## The end of the battle; everything else of the HUD is hidden while it shows.
+var result_screen: BattleResultScreen
+## In the time line's place while the units are placed.
+var _heading := VBoxContainer.new()
+var _heading_title := HudMapText.new("", 14, Color.WHITE, true)
+var _heading_task := HudMapText.new("", 12, HEADING_INK)
+var _task := ""  # the mission sentence
 var _knowledge := BattleKnowledge.new()
 var _state: GameState
 var _names: BattleNames
@@ -68,18 +81,20 @@ var _mission := HudLabel.new("", 12, HudColors.WARN_TEXT)
 var _notes := BattleTurnNotes.new()
 var _notice := HudMoveNotice.new()
 var _minimap := BattleMinimap.new()
-var _banner: TurnBanner
+var _hidden_for_result: Array[CanvasItem] = []
+var _losses: BattleLosses
+var _setup: BattleSetup
 var _toast := Toast.new(true)
 ## What the waiting order needs, one line under the time line.
 var _prompt := HudMapText.new("", 13, HudColors.ICE, true)
 var _order_words := ""  # about the order the cursor points at; stands instead of the facts
 var _fact_words := ""
-var _report_button: Button
 var _result_shown := false
 var _shown_turn := Vector2i(-1, -1)  # turn and player on the time line
 var _enemy_moves := false
+var _end_enabled := true
 var _slide: Tween
-## True in a campaign battle: the result banner reads as a report and offers Report to staff.
+## True in a campaign battle: the result screen leads back to the map.
 var _report_mode := false
 ## DeploymentModel.hud_view() while the deployment phase runs, {} otherwise.
 var _deployment: Dictionary = {}
@@ -113,7 +128,9 @@ func setup(human_player: int, knowledge: BattleKnowledge = null) -> void:
 	add_child(_minimap)
 	ribbon.unit_chosen.connect(func(id: int) -> void: unit_chosen.emit(id))
 	ribbon.end_turn_pressed.connect(func() -> void: end_turn_pressed.emit())
+	ribbon.place_rest_pressed.connect(func() -> void: place_rest_pressed.emit())
 	add_child(ribbon)
+	_build_heading()
 	_log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_log_box)
 	add_child(_notice)
@@ -129,6 +146,7 @@ func apply_hud_size() -> void:
 	var k := HudSize.factor()
 	line.size = HudTimeLine.BOX * k
 	line.position = Vector2(roundf((size.x - line.size.x) * 0.5), 0.0)
+	_heading.offset_top = HEADING_TOP * k
 	menu.position = EDGE * k
 	menu.reset_size()
 	_row.position = Vector2(EDGE.x, EDGE.y + HudButton.HEIGHT + ROW_GAP) * k
@@ -147,6 +165,8 @@ func _place_notices() -> void:
 
 ## Sets the fixed words in the current language; the next refresh() does the rest.
 func refresh_texts() -> void:
+	if result_screen != null:
+		result_screen.refresh_texts()
 	menu.text = tr("Menu")
 	for id: StringName in BUTTONS:
 		var words: Array = BUTTONS[id]
@@ -156,7 +176,9 @@ func refresh_texts() -> void:
 			tip if words[1] == "" else "%s\n%s" % [tip, tr("Key %s") % words[1]]
 		)
 	_mission.tooltip_text = tr("TIP_MISSION")
-	ribbon.end_turn.text = tr("End turn")
+	ribbon.end_turn.text = tr("End turn") if _deployment.is_empty() else tr("Start battle")
+	ribbon.place_rest.text = tr("Place for me")
+	_heading_title.text = tr("Place your units")
 	ribbon.refresh_texts()
 	apply_hud_size()
 
@@ -170,9 +192,8 @@ func refresh(state: GameState) -> void:
 	_show_turn(state.turn, state.current_player, true)
 	_show_ribbon()
 	_refresh_fire_support(state)
-	var result := HudModel.result_banner(state, _knowledge.viewer)
-	if result != "":
-		_show_result(result, state)
+	if state.is_over():
+		_show_result(state)
 	else:
 		_hide_result()
 
@@ -200,19 +221,14 @@ func _use(state: GameState) -> void:
 func _show_ribbon() -> void:
 	if not _deployment.is_empty():
 		_selected = _deployment["picked_id"]
-	var model := BattleRibbonModel.build(_state, _knowledge, _names, _selected)
-	model["deploying"] = not _deployment.is_empty()
-	if model["deploying"]:  # nobody has moved yet
-		for slot: Dictionary in model["slots"]:
-			slot["spent"] = false
-	ribbon.show_model(model)
+	ribbon.show_model(
+		BattleRibbonModel.build(_state, _knowledge, _names, _selected, not _deployment.is_empty())
+	)
 
 
 func _show_turn(turn: int, player: int, caught_up := false) -> void:
 	_shown_turn = Vector2i(turn, player)
-	var model := BattleTimeLineModel.build(
-		_state, _knowledge.viewer, turn, player, not _deployment.is_empty()
-	)
+	var model := BattleTimeLineModel.build(_state, _knowledge.viewer, turn, player)
 	line.title = model["title"]
 	line.steps = model["steps"]
 	line.current = model["current"]
@@ -259,14 +275,28 @@ func button(id: StringName) -> HudButton:
 
 ## Every button that is not in the menu or a window (the controller hooks the click sound).
 func buttons() -> Array[BaseButton]:
-	var all: Array[BaseButton] = [menu, ribbon.end_turn]
+	var all: Array[BaseButton] = [menu, ribbon.end_turn, ribbon.place_rest]
 	for id: StringName in _buttons:
 		all.append(_buttons[id])
+	if result_screen != null:
+		all.append_array(result_screen.buttons())
 	return all
 
 
+## Whether the player may act: End turn, or in the deployment phase Start battle (once all units
+## are placed) and "Place for me" (while some are not).
 func set_end_enabled(enabled: bool) -> void:
-	ribbon.end_turn.disabled = not enabled
+	_end_enabled = enabled
+	var left: int = _deployment.get("left", 0)
+	ribbon.end_turn.disabled = not enabled or left > 0
+	ribbon.place_rest.disabled = not enabled or left == 0
+
+
+## The mission in one sentence, under "Place your units".
+func set_deployment_task(sentence: String) -> void:
+	_task = sentence
+	_heading_task.text = sentence
+	_heading_task.visible = sentence != ""
 
 
 ## One line over the ribbon about what is under the cursor: a unit, else the ground
@@ -434,23 +464,33 @@ func set_deployment(view: Dictionary, state: GameState = null) -> void:
 		if FireSupportModel.shown(_fire_support_start):
 			button(ACTION_FIRE_SUPPORT).visible = not on
 		ribbon.end_turn.text = tr("Start battle") if on else tr("End turn")
+		ribbon.place_rest.visible = on
+		_heading.visible = on
+		line.visible = not on
+		_mission.visible = not on and _mission.text != ""
 		_row.reset_size()
 		if not on:
 			_selected = -1
+	set_end_enabled(_end_enabled)
 	if _state != null and on:
 		_show_turn(view["turn"], _knowledge.viewer)
 		_show_ribbon()
 
 
+func heading_words() -> PackedStringArray:
+	if not _heading.visible:
+		return PackedStringArray()
+	return PackedStringArray([_heading_title.text, _heading_task.text])
+
+
 # --- the campaign and the result ----------------------------------------------------------------
 
 
-## Campaign battle (TASK-094c): `mission` is the one-line reminder under the time line; the end
-## screen becomes the commander's report.
+## Campaign battle (TASK-094c): `mission` is the one-line reminder under the time line; the result
+## screen leads back to the map.
 func set_campaign(mission: String, battle_name := "") -> void:
 	_report_mode = true
-	if _report_button == null:
-		_build_report_button()
+	_drop_result_screen()
 	_mission.text = "%s: %s" % [battle_name, mission] if battle_name != "" else mission
 	_mission.visible = mission != ""
 	button(ACTION_OBJECTIVES).visible = true
@@ -466,33 +506,69 @@ func mission_line() -> String:
 	return _mission.text if _mission.visible else ""
 
 
-## The Report to staff button (shown on the end screen of a campaign battle); null outside one.
+## The result screen's Back to the map of a campaign battle; null outside one.
 func report_button() -> Button:
-	return _report_button
+	return build_result_screen().report if _report_mode else null
 
 
-func _show_result(result: String, state: GameState) -> void:
+## Where the result screen takes its numbers from: `losses` of this battle and the setup it was
+## started from (null for a scenario).
+func set_result_source(losses: BattleLosses, setup: BattleSetup = null) -> void:
+	_losses = losses
+	_setup = setup
+
+
+## The result screen, hidden until the battle is over.
+func build_result_screen() -> BattleResultScreen:
+	if result_screen == null:
+		result_screen = BattleResultScreen.new(_report_mode)
+		result_screen.report_pressed.connect(func() -> void: report_pressed.emit())
+		result_screen.fight_again_pressed.connect(func() -> void: fight_again_pressed.emit())
+		result_screen.change_setup_pressed.connect(func() -> void: change_setup_pressed.emit())
+		result_screen.main_menu_pressed.connect(func() -> void: main_menu_pressed.emit())
+		add_child(result_screen)
+	return result_screen
+
+
+func _drop_result_screen() -> void:
+	_hide_result()
+	if result_screen != null:
+		remove_child(result_screen)
+		result_screen.queue_free()
+		result_screen = null
+
+
+func _show_result(state: GameState) -> void:
+	var losses := _losses
+	if losses == null:  # nothing was followed (tests, screenshots): the state alone
+		losses = BattleLosses.follow(GameSimulation.new(state))
+	var result: BattleResult = null
+	if _report_mode and _setup != null:
+		result = BattleResult.from_battle(_setup, state)
+	var screen := build_result_screen()
+	screen.show_model(
+		BattleSummaryModel.build(
+			state, losses, _knowledge.viewer, _setup, result, _fire_support_start
+		)
+	)
+	if _result_shown:
+		return
 	_result_shown = true
-	var turn := HudModel.turn_text(state.turn, HudModel.turn_limit_of(state))
-	var caption := "%s %s" % [tr("TURN"), turn]
-	if _report_mode:
-		caption = "%s // %s" % [tr("BATTLE_REPORT"), caption]
-		_report_button.visible = true
-	# A draw has no winner: faction_color(-1) is the neutral colour.
-	var color := UiPalette.faction_color(state, state.winner)
-	var reason := tr(HudModel.result_reason(state, _knowledge.viewer)).to_upper()
-	var fire := FireSupportModel.report_text(state, _knowledge.viewer, _fire_support_start)
-	if fire != "":
-		reason = fire.to_upper() if reason == "" else "%s · %s" % [reason, fire.to_upper()]
-	_banner.show_held(caption.to_upper(), tr(result).to_upper(), color, reason)
+	for child in get_children():
+		var item := child as CanvasItem
+		if item != null and item != screen and item.visible:
+			item.hide()
+			_hidden_for_result.append(item)
 
 
 func _hide_result() -> void:
-	if _result_shown:
-		_result_shown = false
-		_banner.release()
-		if _report_button != null:
-			_report_button.visible = false
+	if not _result_shown:
+		return
+	_result_shown = false
+	result_screen.hide()
+	for item in _hidden_for_result:
+		item.show()
+	_hidden_for_result.clear()
 
 
 # --- notices ------------------------------------------------------------------------------------
@@ -538,6 +614,19 @@ func minimap() -> BattleMinimap:
 
 
 # --- building -----------------------------------------------------------------------------------
+
+
+func _build_heading() -> void:
+	_heading.name = "DeploymentHeading"
+	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_heading.add_theme_constant_override(&"separation", 0)
+	_heading.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_heading.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	for part: HudMapText in [_heading_title, _heading_task]:
+		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_heading.add_child(part)
+	_heading.hide()
+	add_child(_heading)
 
 
 ## The dark top edge behind the time line and the red edges of the enemy's turn.
@@ -589,18 +678,3 @@ func _build_notices() -> void:
 	for part: Control in [_mission, _prompt, _toast]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_notices.add_child(part)
-	_banner = TurnBanner.new()
-	add_child(_banner)
-
-
-func _build_report_button() -> void:
-	_report_button = MenuStyle.button(tr("REPORT_TO_STAFF") + "  [↵]")
-	_report_button.name = "ReportToStaff"
-	_report_button.focus_mode = Control.FOCUS_NONE
-	_report_button.set_anchors_preset(Control.PRESET_CENTER)
-	_report_button.offset_top = REPORT_BUTTON_OFFSET
-	_report_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_report_button.custom_minimum_size.x = 260
-	_report_button.pressed.connect(func() -> void: report_pressed.emit())
-	_report_button.visible = false
-	add_child(_report_button)

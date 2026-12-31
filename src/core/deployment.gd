@@ -8,6 +8,8 @@ extends RefCounted
 ## to the centre of its navigation cell, so a deployed unit never stands on a closed cell.
 const _GROUND_CLEAR_M := 8.0
 const _CLEAR_DIRECTIONS := 8
+## Lattice step of nearest_valid.
+const _SEARCH_STEP_M := 10.0
 
 
 ## Whether a unit may be deployed at `p`: passable ground there and _GROUND_CLEAR_M around it.
@@ -66,8 +68,8 @@ static func nearest_free(
 
 ## Why `unit` may not be deployed at `p` in the running deployment phase, "" when it may. Codes in
 ## order: outside_area, off_map, blocked_ground (impassable, or too near impassable ground),
-## too_close (inside another unit's circle, GameState.min_distance). Turning on the spot is always
-## allowed.
+## too_close (inside the circle of another placed unit, GameState.min_distance). Turning a placed
+## unit on the spot is always allowed.
 static func problem(state: GameState, unit: Unit, p: Vector2) -> String:
 	return check(state, unit, p)["problem"]
 
@@ -78,7 +80,7 @@ static func problem(state: GameState, unit: Unit, p: Vector2) -> String:
 static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 	var to := TacticalSpace.snap(p)
 	var result := {"problem": "", "position": to, "distance_m": 0.0, "needed_m": 0.0, "unit_id": -1}
-	if to == unit.position:
+	if to == unit.position and state.is_placed(unit.id):
 		return result
 	var area: DeploymentArea = state.deployment_areas.get(unit.owner_id)
 	if area == null or not area.contains(to):
@@ -96,7 +98,9 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 			var circle := Vector3(other.position.x, other.position.y, 0.0)
 			circle.z = state.min_distance(unit, other)
 			var overlap := circle.z - to.distance_to(other.position)
-			if other.id == unit.id or overlap <= worst or not Movement.inside(circle, to):
+			if other.id == unit.id or not state.is_placed(other.id):
+				continue
+			if overlap <= worst or not Movement.inside(circle, to):
 				continue
 			worst = overlap
 			result["problem"] = "too_close"
@@ -104,3 +108,51 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 			result["needed_m"] = circle.z
 			result["unit_id"] = other.id
 	return result
+
+
+## The point nearest `anchor` on the lattice of _SEARCH_STEP_M around it (`anchor` first; ties:
+## lowest y, then x) where `unit`, not placed yet, may be deployed: `problem` is "" there. Null
+## when its player's area has none. Same rules as `check`, with the placed units gathered once.
+static func nearest_valid(state: GameState, unit: Unit, anchor: Vector2) -> Variant:
+	var area: DeploymentArea = state.deployment_areas.get(unit.owner_id)
+	if area == null:
+		return null
+	var circles := PackedVector3Array()
+	for other in state.living_units():
+		if other.id != unit.id and state.is_placed(other.id):
+			var at := other.position
+			circles.append(Vector3(at.x, at.y, float(state.min_distance(unit, other))))
+	var start := TacticalSpace.snap(anchor)
+	if _is_valid(state.map, area, circles, start):
+		return start
+	var reach := 0.0
+	for corner in area.hull:
+		reach = maxf(reach, anchor.distance_to(corner) + area.margin_m)
+	var best: Variant = null
+	var best_key: Array = []
+	for ring in range(1, ceili(reach / _SEARCH_STEP_M) + 1):
+		if best != null and ring * _SEARCH_STEP_M > best_key[0]:
+			break
+		for y in range(-ring, ring + 1):
+			var step := 1 if absi(y) == ring else 2 * ring
+			for x in range(-ring, ring + 1, step):
+				var key := [snappedf(Vector2(x, y).length() * _SEARCH_STEP_M, 0.001), y, x]
+				if best != null and not key < best_key:
+					continue
+				var p := TacticalSpace.snap(anchor + Vector2(x, y) * _SEARCH_STEP_M)
+				if _is_valid(state.map, area, circles, p):
+					best = p
+					best_key = key
+	return best
+
+
+## The rules of `check` for a point (cheapest first).
+static func _is_valid(
+	map: TacticalMap, area: DeploymentArea, circles: PackedVector3Array, p: Vector2
+) -> bool:
+	for circle in circles:
+		if circle.z > p.distance_to(Vector2(circle.x, circle.y)) and Movement.inside(circle, p):
+			return false
+	if not area.contains(p) or not map.in_bounds(p):
+		return false
+	return is_ground(map, p) and Movement.can_stand(map, PackedVector3Array(), p)

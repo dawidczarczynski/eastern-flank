@@ -482,7 +482,7 @@ func _capture() -> void:
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
 		else:
-			if state in ["fire", "order", "deploy", "move", "pair", "point"]:
+			if state in ["fire", "order", "deploy", "move", "pair", "point", "result", "report"]:
 				suffix = "%s_%s" % [state, argument.replace(";", "_")]  # several menus per run
 			for _i in GALLERY_SETTLE_FRAMES:
 				await process_frame
@@ -536,7 +536,7 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			_battle.call("debug_select_and_hover", argument.to_int())
 		"hex":  # hex:<col>-<row> or hex:rail – the terrain strip of a hovered tile (TASK-299)
 			_battle.call("debug_hover_hex", argument)
-		"toast", "targeting", "banner":
+		"toast", "targeting", "banner", "pause", "leave", "settings":
 			_battle.call("debug_notice", state)
 		"minimap_big":  # M: the whole map (TASK-346d); again = the corner map
 			(_battle.get("_hud") as BattleHud).minimap().toggle_big()
@@ -1011,16 +1011,19 @@ func _fail(message: String, exit_code: int) -> void:
 ## <out>_<state>.png): hover:<id>, select:<id>, hex:<col>-<row> / hex:rail (hovered tile: the
 ## line of facts; rail = a station or other railway hex), toast, targeting, banner (who moves),
 ## enemy (the enemy's turn, two shots told), minimap_big (the whole map; again = the corner map),
-## result:<victory|defeat|draw> (the held result banner with its reason line), briefing and
-## report:<victory|defeat|draw> (TASK-094c campaign battle: the commander's briefing on a demo
-## mission, the mission line, the end screen as a report with Report to staff),
+## result:<victory|defeat|draw> (the result screen of a single battle with made-up losses),
+## briefing and report:<victory|defeat|draw> (TASK-094c campaign battle: the commander's briefing on
+## a demo mission, the mission line, the result screen with Back to the map),
+## pause / settings / leave (the pause panel, its settings page, its leave question; put them after
+## the other states, they stay open),
 ## fire:<unit>-<enemy> (aimed at, with the forecast or why not), order:<unit>;<order>[;<enemy>] or
 ## order:<unit>;<order>;<metres east>;<metres south> (smoke, blind_fire, scoot; fire_support with
 ## unit 0; TASK-346e, see _apply_orders_state), point:<unit>;<x>;<z> (its move to that world point),
 ## move:<unit>-track (the planned move with the biggest detour) / move:<unit>-<refusal> (the nearest
 ## point refused as water, too_close, out_of_reach, ...; TASK-210), pair:<unit>-<other> (own unit
-## <other> put beside <unit> and its model clicked), deploy:<area|clear|too_close|blocked_ground|
-## outside_area|start> (the deployment phase, on in a run that lists such a shot), stop:<unit> (the
+## <other> put beside <unit> and its model clicked), deploy:<area|clear|partial|placed|too_close|
+## blocked_ground|outside_area|start> (the deployment phase, on in a run that lists such a shot:
+## partial = half the units placed, the next in hand; placed = all placed), stop:<unit> (the
 ## mark of an interrupted move, TASK-211) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that
