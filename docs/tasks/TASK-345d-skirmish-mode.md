@@ -1,6 +1,6 @@
 # TASK-345d: Brigade builder (4/6): Skirmish mode – one own brigade in a single battle
 
-- **Status**: blocked
+- **Status**: in progress
 - **Layers**: core (setup, victory rule), presentation
 - **Depends on**: TASK-345b, TASK-345c, TASK-346c, TASK-346f (soft: TASK-159, TASK-290, TASK-292, TASK-295, TASK-296)
 - **Sections**: GDD "Brigades (brigade builder, planned – TASK-345a to 345f)", ARCHITECTURE "Two layers", `docs/design/hud_v4/screens.html` (page Skirmish)
