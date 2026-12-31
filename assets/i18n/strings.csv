@@ -74,7 +74,6 @@ MOVE COST,MOVE COST,KOSZT RUCHU
 DEFENSE MOD.,DEFENSE MOD.,MOD. OBRONY
 ELEVATION,ELEVATION,WYSOKOŚĆ
 OP.,OP.,OP.
-CONFIRM,CONFIRM,POTWIERDŹ
 CANCEL,CANCEL,ANULUJ
 BUILDING THE BATTLEFIELD,Building the battlefield,Budowanie pola bitwy
 LOADING THE BATTLE SCENE,Loading the battle scene,Wczytywanie sceny bitwy
@@ -250,7 +249,6 @@ Closed: hostile to you,Closed: hostile to you,Zamknięte: wrogi tobie
 Closed: sanctuary until open war,Closed: sanctuary until open war,Zamknięte: sanktuarium do otwartej wojny
 Your own soil,Your own soil,Własne terytorium
 TURN REPORT,Turn report,Raport z tury
-CLOSE,Close,Zamknij
 REPORT_ARRIVED,Arrived,Dotarł
 REPORT_HALTED,Halted on contact,Zatrzymany w zetknięciu
 REPORT_EN_ROUTE,On the way,W drodze
@@ -346,7 +344,6 @@ MENU_CONTINUE,Continue,Kontynuuj
 MENU_CONTINUE_NONE,No saved campaign yet,Brak zapisanej kampanii
 ESC_CHIP_TOOLTIP,Escalation level - click for the ladder,Poziom eskalacji - kliknij po drabinę
 ESC_CARD_TITLE,Escalation ladder,Drabina eskalacji
-ESC_ROE,May strike,Wolno uderzać
 ESC_ROE_NONE,Nothing,Nic
 May strike: as level %d,May strike: as level %d,Wolno uderzać: jak na poziomie %d
 ESC_CLASS_FORMATION,formations,oddziały
@@ -358,7 +355,6 @@ ESC_MARK_SANCTUARY,Enemy sanctuary open,Zaplecze wroga otwarte
 ESC_MARK_ALLIES,Allies join,Sojusznicy dołączają
 ESC_MARK_END,Ends the operation,Kończy operację
 ESC_MARK_CAP,Highest level for incidents and decisions,Najwyższy poziom dla incydentów i decyzji
-ESC_COLLAPSE,Collapse,Rozpad
 ESC_CHIP_SANCTUARY,Sanctuary opens,Sanktuarium otwarte
 ESC_CHIP_ALLIES,Allies join,Sojusznicy dołączają
 ESC_CHIP_CAP,Cap,Pułap
@@ -378,7 +374,6 @@ ESC_WIN_REQUIRES,Requires all of,Wymaga łącznie
 level %d · %s in collapse · %s's own decision,level %d · %s in collapse · %s's own decision,poziom %d · %s w rozpadzie · własna decyzja: %s
 strength %d %% · readiness %d,strength %d %% · readiness %d,siła %d %% · gotowość %d
 collapse at ≤ %d %%,collapse at ≤ %d %%,rozpad przy ≤ %d %%
-%s · strength %d %% · readiness %d · collapse at ≤ %d %%,%s · strength %d %% · readiness %d · collapse at ≤ %d %%,%s · siła %d %% · gotowość %d · rozpad przy ≤ %d %%
 Calm: level %d → %d,Calm: level %d → %d,Uspokojenie: poziom %d → %d
 joins: %s,joins: %s,dołączają: %s
 raised by %s,raised by %s,podniesiona przez %s
@@ -437,14 +432,7 @@ TIP_NEXT,Selects your next formation and centres the map on it.,Zaznacza twoją 
 TIP_CANCEL,Cancels the order of the selected formation.,Anuluje rozkaz zaznaczonej formacji.
 TIP_REPORT,Opens or closes the report of the last turn.,Otwiera lub zamyka raport z ostatniej tury.
 TIP_DECISIONS,"Opens or closes the political decisions: escalate, stand down, declare hostilities, invoke an alliance or demand neutrality.","Otwiera lub zamyka decyzje polityczne: eskalacja, deeskalacja, wypowiedzenie wojny, powołanie sojuszu lub żądanie neutralności."
-Decisions,Decisions,Decyzje
-Overview,Overview,Przegląd
-Ladder,Ladder,Drabina
 DECISIONS,Decisions,Decyzje
-Decisions: %d of %d,Decisions: %d of %d,Decyzje: %d z %d
-Level %s,Level %s,Poziom %s
-Standing down: %d turns without escalating,Standing down: %d turns without escalating,Deeskalacja: %d tur bez eskalowania
-Take,Take,Podejmij
 Free,Free,Za darmo
 Level +%d,Level +%d,Poziom +%d
 Level -1,Level -1,Poziom -1
@@ -461,10 +449,8 @@ Wider strikes: level %s,Wider strikes: level %s,Szersze uderzenia: poziom %s
 %s is forced back to neutrality,%s is forced back to neutrality,%s wraca do neutralności pod naciskiem
 %s? Level %d → %d (%s),%s? Level %d → %d (%s),%s? Poziom %d → %d (%s)
 – the highest level of escalation,– the highest level of escalation,– najwyższy poziom eskalacji
-Last resort,Last resort,Ostateczność
 Use nuclear weapon,Use nuclear weapon,Użyj broni jądrowej
 Use a nuclear weapon? This ends the operation. %s is judged to have crossed the line.,Use a nuclear weapon? This ends the operation. %s is judged to have crossed the line.,"Użyć broni jądrowej? To kończy operację. %s zostanie uznana za stronę, która przekroczyła granicę."
-The operation ends: %s is judged the loser (level %s),The operation ends: %s is judged the loser (level %s),Operacja się kończy: %s przegrywa (poziom %s)
 Your side has no nuclear option,Your side has no nuclear option,Twoja strona nie ma opcji jądrowej
 Only at the highest level of escalation,Only at the highest level of escalation,Tylko na najwyższym poziomie eskalacji
 Only while the army is collapsing,Only while the army is collapsing,Tylko gdy armia się rozpada
@@ -500,17 +486,7 @@ Nuclear attack,Nuclear attack,Atak jądrowy
 General war,General war,Wojna powszechna
 Strategic alert,Strategic alert,Alarm strategiczny
 Politics,Politics,Polityka
-Widen the war,Widen the war,Rozszerz wojnę
-Keep it small,Keep it small,Utrzymaj ograniczony zasięg
-Decisions %d of %d,Decisions %d of %d,Decyzje %d z %d
-Standing down · %d turns,Standing down · %d turns,Deeskalacja · tury: %d
-%s taken · level now %d · %s,%s taken · level now %d · %s,%s podjęta · poziom teraz %d · %s
-Confirm or cancel %s first,Confirm or cancel %s first,Najpierw potwierdź lub anuluj: %s
 Target,Target,Cel
-Blocked,Blocked,Zablokowane
-Threshold,Threshold,Próg
-One decision per turn. A decision that raises the level asks to confirm and shows the new level. Standing down locks escalating for %d turns.,One decision per turn. A decision that raises the level asks to confirm and shows the new level. Standing down locks escalating for %d turns.,Jedna decyzja na turę. Decyzja podnosząca poziom prosi o potwierdzenie i pokazuje nowy poziom. Deeskalacja blokuje eskalację na %d tury.
-"1-5 pick a card · left / right country · Enter take, confirm · Esc cancel, close","1-5 pick a card · left / right country · Enter take, confirm · Esc cancel, close","1-5 wybór karty · lewo / prawo państwo · Enter podejmij, potwierdź · Esc anuluj, zamknij"
 Own territory,Own territory,Własne terytorium
 Out of range of {means},Out of range of {means},Poza zasięgiem: {means}
 Already destroyed,Already destroyed,Już zniszczony
@@ -522,21 +498,12 @@ Needs {level} – raise the level first,Needs {level} – raise the level first,
 No strikes left this turn,No strikes left this turn,Brak uderzeń w tej turze
 Out of stock,Out of stock,Brak zapasu
 Bad salvo size,Bad salvo size,Zła wielkość salwy
-Strikes: %d/%d,Strikes: %d/%d,Uderzenia: %d/%d
 Breaches %s sanctuary: +%d escalation,Breaches %s sanctuary: +%d escalation,Narusza sanktuarium: %s: +%d eskalacji
 Urban hex: +%d escalation,Urban hex: +%d escalation,Pole miejskie: +%d eskalacji
 Escalation level: %s,Escalation level: %s,Poziom eskalacji: %s
 Escalate to %s (uses this turn's decision),Escalate to %s (uses this turn's decision),Eskaluj do: %s (zużywa decyzję tej tury)
 "Level raised, but the strike failed: %s","Level raised, but the strike failed: %s","Poziom podniesiony, ale uderzenie się nie powiodło: %s"
-CONFIRM STRIKE,CONFIRM STRIKE,POTWIERDŹ UDERZENIE
-Pick a means first,Pick a means first,Najpierw wybierz środek
-"Pick a means, then a target on the map. Esc leaves.","Pick a means, then a target on the map. Esc leaves.","Wybierz środek, potem cel na mapie. Esc wychodzi."
-Click a glowing target. Esc leaves.,Click a glowing target. Esc leaves.,Kliknij świecący cel. Esc wychodzi.
-click to strike,click to strike,"kliknij, by uderzyć"
 STRIKE,STRIKE,UDERZENIE
-STOCK,STOCK,ZAPAS
-RANGE,RANGE,ZASIĘG
-SALVO,SALVO,SALWA
 MEANS,MEANS,ŚRODKI
 "Deep strike: pick a means and a target on the map (key S, Esc leaves)","Deep strike: pick a means and a target on the map (key S, Esc leaves)","Głębokie uderzenie: wybierz środek i cel na mapie (klawisz S, Esc wychodzi)"
 Your strike,Your strike,Twoje uderzenie
@@ -546,19 +513,13 @@ hits,hits,trafienia
 no hit,no hit,brak trafień
 destroyed,destroyed,zniszczony
 Integrity,Integrity,Integralność
-Intercepted,Intercepted,Przechwycone
-Missed,Missed,Chybione
-Intercepted by,Intercepted by,Przechwycone przez
 Escalation,Escalation,Eskalacja
 No change,No change,Bez zmian
 No damage,No damage,Bez strat
 Destroyed,Destroyed,Zniszczony
 Strikes left,Strikes left,Uderzenia
 unknown,unknown,nieznany
-Operation ends,Operation ends,Operacja kończy się
-Strategic threshold reached,Strategic threshold reached,Osiągnięto próg strategiczny
 Next,Next,Dalej
-Log,Log,Dziennik
 OK,OK,OK
 %d of %d,%d of %d,%d z %d
 +%d sanctuary breach,+%d sanctuary breach,+%d naruszenie sanktuarium
@@ -588,10 +549,6 @@ easy,easy,łatwy
 hard to intercept,hard to intercept,trudny do przechwycenia
 hard,hard,trudny
 normal,normal,przeciętny
-Arrives only from allies,Arrives only from allies,Dociera tylko od sojuszników
-Arrives only from allies (support package),Arrives only from allies (support package),Dociera tylko od sojuszników (pakiet wsparcia)
-ALLIES ONLY,ALLIES ONLY,TYLKO OD SOJUSZNIKÓW
-ALLIES,ALLIES,SOJUSZNICY
 on,on,na
 Cruise,Cruise,Manewrujący
 Ballistic,Ballistic,Balistyczny
@@ -599,8 +556,6 @@ Aeroballistic,Aeroballistic,Aerobalistyczny
 Rocket,Rocket,Rakieta
 Drone,Drone,Dron
 Loitering,Loitering,Krążący
-ACCURACY,ACCURACY,CELNOŚĆ
-INTERCEPT,INTERCEPT,PRZECHWYCENIE
 intercepted,intercepted,przechwycone
 miss,miss,pudło
 misses,misses,pudła
@@ -630,11 +585,6 @@ TERRAIN CONTROL,TERRAIN CONTROL,KONTROLA TERENU
 Control,Control,Kontrola
 Occupied,Occupied,Zajęty
 Captured,Captured,Zdobyty
-AT TARGET,AT TARGET,NA CELU
-Expected hits %.1f of %d – at least one hit %d%%,Expected hits %.1f of %d – at least one hit %d%%,Oczekiwane trafienia %.1f z %d – co najmniej jedno trafienie %d%%
-destroyed ~%d%%,destroyed ~%d%%,zniszczony ~%d%%
-Expected integrity %d → %d,Expected integrity %d → %d,Oczekiwana sprawność %d → %d
-Expected loss ~%d strength,Expected loss ~%d strength,Oczekiwana strata ~%d siły
 TIP_JOURNAL,"Opens or closes the journal: what happened to your side, turn by turn.","Otwiera lub zamyka dziennik: co spotkało twoją stronę, tura po turze."
 JOURNAL,JOURNAL,DZIENNIK
 NOW,NOW,TERAZ
@@ -705,8 +655,6 @@ JRN_OUR_C2,our command post,nasze stanowisko dowodzenia
 target destroyed,target destroyed,cel zniszczony
 Escalation ladder,Escalation ladder,Drabina eskalacji
 Countries,Countries,Państwa
-Event log,Event log,Dziennik zdarzeń
-Nothing yet,Nothing yet,Na razie nic
 open,open,otwarte
 closed,closed,zamknięte
 own,own,własne
@@ -716,15 +664,6 @@ hostile,hostile,wrogie
 enemy,enemy,wróg
 aligned,aligned,sojusznik
 belligerent,belligerent,strona wojny
-"%s: caused %d, de-escalated %d, net %d","%s: caused %d, de-escalated %d, net %d","%s: wywołał %d, rozładował %d, saldo %d"
-%d formations when it joins,%d formations when it joins,%d oddziałów po przystąpieniu
-%s -> neutral,%s -> neutral,%s -> neutralne
-%s -> %s (%s),%s -> %s (%s),%s -> %s (%s)
-Level %d -> %d %s,Level %d -> %d %s,Poziom %d -> %d %s
-Sanctuary entered - %s,Sanctuary entered - %s,Wkroczenie na zaplecze - %s
-%s sends reinforcements to %s,%s sends reinforcements to %s,%s wysyła posiłki dla %s
-All levels,All levels,Wszystkie poziomy
-Hide levels,Hide levels,Ukryj poziomy
 Hold the Suwałki Gap and keep the Baltic link open. Defender with the first move and allied reinforcements.,Hold the Suwałki Gap and keep the Baltic link open. Defender with the first move and allied reinforcements.,Obrona Przesmyku suwalskiego i utrzymanie połączenia z Bałtykiem. Obrońca z pierwszym ruchem i posiłkami sojuszników.
 Cut the corridor between Kaliningrad and Belarus before NATO consolidates. Attacker with the initiative and a nuclear option.,Cut the corridor between Kaliningrad and Belarus before NATO consolidates. Attacker with the initiative and a nuclear option.,"Przecięcie korytarza między Kaliningradem a Białorusią, zanim NATO się zwiąże. Atakujący z inicjatywą i opcją nuklearną."
 SELECT YOUR SIDE,SELECT YOUR SIDE,Wybierz stronę
@@ -774,7 +713,6 @@ STATUS,STATUS,STAN
 UNIT_STRIP_READY,READY,GOTOWA
 UNIT_STRIP_DONE,DONE,WYKONAŁA
 Request support,Request support,Poproś o wsparcie
-Support,Support,Wsparcie
 Available,Available,Dostępne
 On its way,On its way,W drodze
 Waiting,Waiting,Oczekuje
@@ -808,7 +746,7 @@ Arrives at once,Arrives at once,Dociera natychmiast
 Arrives %d turns after the request,Arrives %d turns after the request,Dociera %d tur po zamówieniu
 Level %d – %d (%s – %s),Level %d – %d (%s – %s),Poziom %d – %d (%s – %s)
 Free answer to the other bloc's request,Free answer to the other bloc's request,Darmowa odpowiedź na zamówienie drugiego bloku
-You caused at most %d levels,You caused at most %d levels,Spowodowałeś najwyżej %d poziomów
+You caused at most %d levels,You caused at most %d levels,Poziomy podniesione przez ciebie: najwyżej %d
 Entering %s gives the other side a casus belli,Entering %s gives the other side a casus belli,Wejście przez %s daje drugiej stronie casus belli
 Withdrawn if the conditions lapse on the way,Withdrawn if the conditions lapse on the way,"Wycofane, jeśli warunki ustaną w drodze"
 Free answer,Free answer,Darmowa odpowiedź
@@ -817,7 +755,6 @@ arrives at once,arrives at once,dotrze natychmiast
 Request %s? It %s.,Request %s? It %s.,Zamówić: %s? Pakiet %s.
 Request %s? Level %d → %d (%s); it %s.,Request %s? Level %d → %d (%s); it %s.,Zamówić: %s? Poziom %d → %d (%s); pakiet %s.
 No supporter can help this side.,No supporter can help this side.,Żaden sojusznik nie może pomóc tej stronie.
-Requests of the other bloc,Requests of the other bloc,Zamówienia drugiego bloku
 The other bloc has requested no support.,The other bloc has requested no support.,Drugi blok nie zamówił wsparcia.
 Allied reinforcements,Allied reinforcements,Wzmocnienia sojusznicze
 North Korean expeditionary force,North Korean expeditionary force,Korpus ekspedycyjny Korei Północnej
@@ -1340,6 +1277,57 @@ Balanced,Balanced,Zrównoważona
 Tank Fist,Tank Fist,Pięść pancerna
 Wave,Wave,Fala
 Fire Storm,Fire Storm,Nawała ogniowa
+STRIKES_LEFT_ONE %d,%d strike left,Zostało %d uderzenie
+STRIKES_LEFT_FEW %d,%d strikes left,Zostały %d uderzenia
+STRIKES_LEFT_MANY %d,%d strikes left,Zostało %d uderzeń
+DECISIONS_LEFT_ONE %d,%d decision left,Została %d decyzja
+DECISIONS_LEFT_FEW %d,%d decisions left,Zostały %d decyzje
+DECISIONS_LEFT_MANY %d,%d decisions left,Zostało %d decyzji
+You take one decision each turn. After standing down you can not escalate for %d turns.,You take one decision each turn. After standing down you can not escalate for %d turns.,Co turę podejmujesz jedną decyzję. Po deeskalacji nie możesz eskalować. Liczba tur: %d.
+", turns left: %d",", turns left: %d",", zostało tur: %d"
+span %s m,span %s m,rozpiętość %s m
+Launch,Launch,Odpal
+Raise the level and launch,Raise the level and launch,Podnieś poziom i odpal
+open to you,open to you,otwarte dla ciebie
+closed to you,closed to you,zamknięte dla ciebie
+"Brigades there: yours %d, enemy %d","Brigades there: yours %d, enemy %d","Brygady na miejscu: twoje %d, wroga %d"
+Brigades that come if it joins: %d,Brigades that come if it joins: %d,"Brygady, które przyjdą, gdy dołączy: %d"
+No cost,No cost,Bez kosztu
+None left,None left,Brak zapasu
+%d %% hit,%d %% hit,%d %% na trafienie
+Shot down,Shot down,Zestrzelone
+Salvo,Salvo,Salwa
+Price,Price,Cena
+Likely hits,Likely hits,Trafi zwykle
+Condition,Condition,Stan
+Strength,Strength,Siła
+Weapon,Weapon,Broń
+Air defence is silent,Air defence is silent,Obrona milczy
+No air defence,No air defence,Brak obrony
+Closed country,Closed country,Zamknięty kraj
+Needs level: %s,Needs level: %s,Potrzebny poziom: %s
+Accuracy,Accuracy,Celność
+None left. Only allies can send more.,None left. Only allies can send more.,Brak zapasu. Więcej mogą przysłać tylko sojusznicy.
+Fire %d at once,Fire %d at once,Odpal naraz: %d
+Click a target on the map,Click a target on the map,Kliknij cel na mapie
+For air defence: %s,For air defence: %s,Dla obrony powietrznej: %s
+At most %d at once,At most %d at once,Najwyżej %d naraz
+Support from abroad,Support from abroad,Wsparcie z zagranicy
+Your weapons: %s,Your weapons: %s,Twoja broń: %s
+"Levels raised: %d, taken back: %d","Levels raised: %d, taken back: %d","Poziomy podniesione: %d, cofnięte: %d"
+Show in the journal,Show in the journal,Pokaż w dzienniku
+Shot down by,Shot down by,Zestrzelił
+Weapons left,Weapons left,Zostało broni
+Level of the war,Level of the war,Poziom wojny
+%d of %d hit,%d of %d hit,trafienia: %d z %d
+Key Enter,Key Enter,Klawisz Enter
+"Army strength %d %%, readiness %d","Army strength %d %%, readiness %d","Siła armii %d %%, gotowość %d"
+"It collapses at strength %d %% or less, or at readiness %d or less with strength %d %% or less.","It collapses at strength %d %% or less, or at readiness %d or less with strength %d %% or less.",Rozpada się przy sile %d %% lub mniej albo przy gotowości %d lub mniej i sile %d %% lub mniej.
+NONE_LEFT_RESUPPLY_ONE %d,None left. %d more comes each turn.,Brak zapasu. Co turę dochodzi %d sztuka.
+NONE_LEFT_RESUPPLY_FEW %d,None left. %d more come each turn.,Brak zapasu. Co turę dochodzą %d sztuki.
+NONE_LEFT_RESUPPLY_MANY %d,None left. %d more come each turn.,Brak zapasu. Co turę dochodzi %d sztuk.
+None left. No more will come.,None left. No more will come.,Brak zapasu. Więcej już nie będzie.
+The operation ends and nobody wins. For %s it is a defeat (level %s).,The operation ends and nobody wins. For %s it is a defeat (level %s).,Operacja się kończy i nikt nie wygrywa. %s ponosi porażkę (poziom %s).
 MENU_SKIRMISH,Skirmish,Potyczka
 "One battle, one brigade","One battle, one brigade","Jedna bitwa, jedna brygada"
 You start here,You start here,Tu zaczynasz

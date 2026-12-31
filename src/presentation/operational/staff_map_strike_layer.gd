@@ -1,7 +1,8 @@
 class_name StaffMapStrikeLayer
 extends Control
 ## What the strike mode draws over the staff map in screen space (TASK-097b), in one node (few
-## draw calls): the glow / dim rings of the targets while the mode is open, and the strike trail:
+## draw calls): the corners around the targets, the planned flight with the weapon's range (HUD v4,
+## TASK-346h) while the mode is open, and the strike trail:
 ## one trace per missile (flies for the weapon's duration with its arc, wobble and glyph head, then
 ## stays as a faint trace), an animated effect
 ## where each ends (StaffMapStrikeFx), interception marks on the air-defence sites and the
@@ -16,17 +17,25 @@ const INTERCEPTOR_ARC := 0.2
 const DOT_SEGMENTS := 48
 const HEAD_SIZE := 16.0
 const FAINT_ALPHA := 0.5
-const FORMATION_RADIUS := 22.0
-const INSTALLATION_RADIUS := 16.0
 const MARK_RADIUS := 8.0
+const RANGE_FILL := Color(90 / 255.0, 176 / 255.0, 1.0, 0.1)
+const RANGE_SEGMENTS := 72
+const RANGE_LARGEST := 1.1  # share of the larger screen side: a wider circle says nothing
+const AIM_DASH := 7.0
+const AIM_ARC := 0.2
 
 ## (Vector2i) -> Vector2: where the marker of the installation on a hex stands from its centre.
 var installation_shift := Callable()
+## (StringName) -> Rect2: the frame of a formation's symbol on the screen; empty when unknown.
+var symbol_frame := Callable()
+## (Vector2 ground, hex units) -> Vector2 screen, for the circle of the range.
+var ground_to_screen := Callable()
 
 var _palette: StaffMapPalette
 var _screen_of_hex: Callable  # (Vector2i) -> Vector2
+var _aim := {}  # {from: Vector2i, target (a mark), range_hexes, ok} of the target that is shown
 var _trail: StaffMapStrikeTrail
-var _targets: Array[Dictionary] = []  # {coord, installation: bool, status, hovered}
+var _targets: Array[Dictionary] = []  # {id, coord, installation, status, hovered}
 var _viewer := 0
 var _labels := true
 var _label_font: Font
@@ -45,12 +54,23 @@ func setup(palette: StaffMapPalette, screen_of_hex: Callable, trail: StaffMapStr
 	_trail = trail
 
 
-## `targets`: [{coord, installation (bool), status (&"legal" / &"conditional" / &"illegal"),
+## `targets`: [{id, coord, installation (bool), status (&"legal" / &"conditional" / &"illegal"),
 ## hovered (bool)}]; empty hides the glows.
 func set_targets(targets: Array[Dictionary], viewer: int) -> void:
 	_targets = targets
 	_viewer = viewer
 	queue_redraw()
+
+
+## The flight that is planned: a line from the launcher and the weapon's range; {} = none.
+func set_aim(aim: Dictionary) -> void:
+	if aim != _aim:
+		_aim = aim
+		queue_redraw()
+
+
+func aim() -> Dictionary:
+	return _aim
 
 
 func target_count() -> int:
@@ -92,6 +112,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _palette == null or not _screen_of_hex.is_valid():
 		return
+	if not _aim.is_empty():
+		_draw_aim()
 	for target in _targets:
 		_draw_target(target)
 	var markers := _trail.visible_launchers()
@@ -105,56 +127,112 @@ func _draw() -> void:
 		_draw_head(head)
 
 
+## HUD v4: corners in the enemy's colour around a target, amber when it costs a level, white and
+## thicker when pointed at or chosen; one that can not be struck is dimmed.
 func _draw_target(target: Dictionary) -> void:
-	var at: Vector2 = _screen_of_hex.call(target["coord"])
-	var radius := FORMATION_RADIUS
-	if target["installation"]:
-		at += _shift_at(target["coord"])
-		radius = INSTALLATION_RADIUS
-		if _palette.hud_v4:
-			_draw_corners(at, target["status"], target["hovered"])
-			return
-	match target["status"]:
-		&"legal":
-			var colour := StaffMapFormations.side_colour(_palette, _viewer)
-			draw_circle(at, radius, Color(colour, 0.16))
-			draw_arc(at, radius + 4.0, 0.0, TAU, 28, Color(colour, 0.4), 2.0, true)
-			draw_arc(at, radius, 0.0, TAU, 28, colour, 2.5, true)
-		&"conditional":
-			var colour := _palette.ui_amber
-			draw_circle(at, radius, Color(colour, 0.14))
-			draw_arc(at, radius, 0.0, TAU, 28, colour, 2.0, true)
-		_:
-			draw_circle(at, radius, Color(_palette.map_void, 0.55))
-			draw_arc(at, radius, 0.0, TAU, 28, Color(_palette.ui_text, 0.22), 1.0, true)
-	if target["hovered"]:
-		draw_arc(at, radius + 7.0, 0.0, TAU, 28, _palette.ui_text, 1.5, true)
-
-
-func _shift_at(coord: Vector2i) -> Vector2:
-	if installation_shift.is_valid():
-		return installation_shift.call(coord)
-	return StaffMapInstallations.OFFSET
-
-
-## HUD v4: ice corners around a badge that can be hit, amber at a cost; one that can not is dimmed.
-func _draw_corners(at: Vector2, status: StringName, is_hovered: bool) -> void:
 	var k := HudSize.factor()
+	var box := target_box(target)
+	var status: StringName = target["status"]
 	if status != &"legal" and status != &"conditional":
-		draw_circle(at, 13.0 * k, Color(HudColors.BACKGROUND, 0.6), true, -1.0, true)
+		var radius := minf(box.size.x, box.size.y) * 0.5
+		draw_circle(box.get_center(), radius, Color(HudColors.BACKGROUND, 0.5), true, -1.0, true)
 		return
-	var ink := HudColors.ICE if status == &"legal" else HudColors.WARN
-	var width := HudPaint.stroke(2.8 if is_hovered else 1.8)
-	var box := Rect2(at + Vector2(-19, -19) * k, Vector2(38, 41) * k)
+	var hovered: bool = target["hovered"]
+	var ink := HudColors.side(_viewer == 1) if status == &"legal" else HudColors.WARN
+	if hovered:
+		ink = Color.WHITE
 	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 		var tip := box.position + box.size * corner
 		var inward := (Vector2.ONE - corner * 2.0) * 7.0 * k
 		draw_polyline(
 			PackedVector2Array([tip + Vector2(inward.x, 0), tip, tip + Vector2(0, inward.y)]),
 			ink,
-			width,
+			HudPaint.stroke(2.5 if hovered else 1.6),
 			true
 		)
+
+
+## The box the corners stand on: the badge of an installation, the symbol of a formation.
+func target_box(target: Dictionary) -> Rect2:
+	var k := HudSize.factor()
+	var at: Vector2 = _screen_of_hex.call(target["coord"])
+	if target["installation"]:
+		at += _shift_at(target["coord"])
+		return Rect2(at + Vector2(-19, -19) * k, Vector2(38, 41) * k)
+	var frame := Rect2()
+	if symbol_frame.is_valid():
+		frame = symbol_frame.call(target["id"])
+	if frame.size == Vector2.ZERO:
+		frame = Rect2(at, Vector2.ZERO).grow(17.0 * k)
+	return frame.grow(3.0 * k)
+
+
+## Small rects along the planned flight, for the words beside the target to keep clear of.
+func aim_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if not _aim.is_empty():
+		for point in _aim_points(24):  # wide enough to count like a symbol
+			rects.append(Rect2(point, Vector2.ZERO).grow(HudSize.px(14.0)))
+	return rects
+
+
+func _aim_points(count: int) -> PackedVector2Array:
+	var from: Vector2 = _screen_of_hex.call(_aim["from"])
+	var to := target_box(_aim["target"]).get_center()
+	return StaffMapStrikeFlight.points(from, to, count, 1.0, AIM_ARC)
+
+
+## The range around the launcher and a dashed arc from it to the target.
+func _draw_aim() -> void:
+	var from: Vector2 = _screen_of_hex.call(_aim["from"])
+	var to := target_box(_aim["target"]).get_center()
+	_draw_range()
+	var dashes := maxi(ceili(from.distance_to(to) / HudSize.px(AIM_DASH)), 8)
+	var points := _aim_points(dashes)
+	var ink := Color(Color.WHITE, 0.9 if _aim["ok"] else 0.4)
+	for i in range(0, points.size() - 1, 2):
+		draw_line(points[i], points[i + 1], ink, HudPaint.stroke(1.6), true)
+	draw_circle(from, HudSize.px(3.0), ink, true, -1.0, true)
+
+
+func _draw_range() -> void:
+	if not ground_to_screen.is_valid():
+		return
+	var centre := Hex.to_world(_aim["from"], 1.0)
+	var ground := StaffMapAirDefence.ring(
+		Vector2(centre.x, centre.z),
+		StaffMapAirDefence.radius_units(int(_aim["range_hexes"])),
+		RANGE_SEGMENTS
+	)
+	var ring := PackedVector2Array()
+	var box := Rect2(ground_to_screen.call(ground[0]), Vector2.ZERO)
+	for point in ground:
+		ring.append(ground_to_screen.call(point))
+		box = box.expand(ring[ring.size() - 1])
+	if box.size.x > maxf(size.x, size.y) * RANGE_LARGEST:
+		return
+	draw_colored_polygon(ring, RANGE_FILL)
+	ring.append(ring[0])
+	draw_polyline(ring, Color(HudColors.ICE, 0.8), HudPaint.stroke(1.2), true)
+	var top := ring[0]
+	for point in ring:
+		if point.y < top.y:
+			top = point
+	HudPaint.text(
+		self,
+		top - Vector2(0.0, HudSize.px(5.0)),
+		StaffMapStrike.range_text(_aim["range_hexes"]),
+		11,
+		HudColors.ICE,
+		true,
+		HudPaint.Align.CENTER
+	)
+
+
+func _shift_at(coord: Vector2i) -> Vector2:
+	if installation_shift.is_valid():
+		return installation_shift.call(coord)
+	return StaffMapInstallations.OFFSET
 
 
 func _draw_trace(trace: Dictionary) -> void:

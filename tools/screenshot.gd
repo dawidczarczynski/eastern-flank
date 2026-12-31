@@ -1140,17 +1140,18 @@ func _fail(message: String, exit_code: int) -> void:
 ## objectives[:<row>] (the objectives window, that row selected, TASK-177),
 ## journal[:<strikes|battles|moves|politics>] (the journal window with that chip, TASK-148b),
 ## politics (the --debug panel),
-## strike:<means>[:<target id>[:fire]] (strike mode with that means; with a target its confirm
-## card, with fire the strike is made, TASK-097b),
+## strike:<means>[:<target id>[:fire[:chip]]] (the Strikes tab with that weapon; with a target the
+## words beside it, with fire the strike is made and its report shown, with chip its short line),
+## strikehover:<target id> (after strike:…, the cursor over that target),
 ## escalate:<steps> (raises the escalation level by NATO, TASK-115; stops at the cap, TASK-140),
-## collapse:<player> (halves that side's fielded strength in the state so it counts as collapsing,
+## collapse:<player> (cuts its strength to a third in the state, so that side is collapsing,
 ## TASK-140), nuclear:<player> (that player's nuclear attack: the end notice, TASK-140),
 ## turn:<player> (hands the turn to that player in the state, a still-image shortcut),
-## support[:russia][:ghost] (Support tab of the Politics screen; with ghost a package request
+## support[:russia][:ghost] (the support window of the Politics tab; with ghost a package request
 ## and its ghost counters, TASK-121),
-## decisions[:overview|:confirm[:<card key 1-6>]] (the POLITICS tab of the right dock, the
-## OVERVIEW sub-tab, or the confirmation of that card, default 1), ladder[:<level>] (removed)
-## the tooltip of that level), endturn (after the orders:
+## decisions[:<key 1-7>[:<country id>[:ask]]] (the Politics tab, that decision chosen, its country
+## chosen, with ask the second question of a dangerous one),
+## endturn (after the orders:
 ## ends the move, skips the slide, TASK-092e),
 ## contact:<attacker id>:<defender id> (moves the attacker next to the defender and starts the
 ## battle, TASK-094a: dimmed map and contact notice; repeat for a queue),
@@ -1499,10 +1500,8 @@ func _apply_staff_map_state(spec: String) -> void:
 					var package := &"allied_reinforcements" if side == 0 else &"nk_troops"
 					sim.execute(RequestSupportCommand.new(package))
 				else:
-					map.toggle_decisions()
-					var sheet := map.decisions_hud().panel()
-					sheet.open_tab(StaffMapDecisionsPanel.TAB_SUPPORT)
-					sheet.finish_fade()
+					map.open_decisions()
+					map.decisions_hud().pick(StaffMapSupportModel.DECISION)
 			"nuclear":
 				var user := parts[1].to_int() if parts.size() > 1 else 1
 				for event in EscalationRules.nuclear_use(map.simulation().state, user):
@@ -1515,10 +1514,11 @@ func _apply_staff_map_state(spec: String) -> void:
 			"collapse":
 				var who := parts[1].to_int() if parts.size() > 1 else 1
 				var state := map.simulation().state
-				state.fielded_strength[who] = CollapseRules.present_strength(state, who) * 2
+				state.fielded_strength[who] = CollapseRules.present_strength(state, who) * 3
 			"strike":  # strike:<means>[:<target id>[:fire]] – strike mode, TASK-097b
-				map.toggle_strike_mode()
 				var strike := map.strike_hud()
+				strike.close()  # an earlier shot of the same run may have left it open
+				map.toggle_strike_mode()
 				strike.pick_means(StringName(parts[1]) if parts.size() > 1 else &"jassm_er")
 				map.air_defence_cover().settle()  # no frames run: finish the cover's fade
 				if parts.size() > 2:
@@ -1532,16 +1532,18 @@ func _apply_staff_map_state(spec: String) -> void:
 						strike.tick(0.2)
 						if parts.size() > 4 and parts[4] == "chip":
 							strike.tick(10.0)  # the collapsed chip instead of the card
-			"decisions":
-				map.toggle_decisions()
-				var sheet := map.decisions_hud().panel()
-				if parts.size() > 1 and parts[1] == "overview":  # the OVERVIEW sub-tab
-					sheet.open_tab(StaffMapDecisionsPanel.TAB_OVERVIEW)
-				if parts.size() > 1 and parts[1] == "confirm":  # a card asks its confirmation
-					var card_key := parts[2].to_int() if parts.size() > 2 else 1
-					sheet.handle_key((KEY_1 + card_key - 1) as Key)
-					sheet.handle_key(KEY_ENTER)
-				sheet.finish_fade()
+			"strikehover":  # strikehover:<target id> – the cursor over it, a weapon chosen
+				map.strike_hud().set_hover(StringName(parts[1]))
+			"decisions":  # decisions[:<key>[:<country id>[:ask]]]
+				map.open_decisions()
+				map.air_defence_cover().settle()  # gone with the strike mode of an earlier shot
+				var politics := map.decisions_hud()
+				if parts.size() > 1:
+					politics.handle_key((KEY_0 + parts[1].to_int()) as Key)
+				if parts.size() > 2 and parts[2] != "":
+					politics.pick_choice(politics.chosen(), StringName(parts[2]))
+				if parts.size() > 3 and parts[3] == "ask":
+					politics.confirm()
 			"side":
 				map.set_viewer(parts[1].to_int() if parts.size() > 1 else 0)
 			"select":

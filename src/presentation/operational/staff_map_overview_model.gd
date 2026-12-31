@@ -1,12 +1,12 @@
 class_name StaffMapOverviewModel
 extends RefCounted
-## Pure view-model of the read-only politics overview (TASK-119b, right column of the Politics
-## screen): the ladder table, the countries list as seen by a viewer and the event log. Reads the
-## OperationalState only, never changes it, holds no side-specific code.
+## Pure view-model of the state of politics (TASK-119b, HUD v4: TASK-346h): the levels of the war
+## and what each side caused (StaffMapLevelsWindow) and the countries as seen by a viewer
+## (StaffMapCountryStates). Reads the OperationalState only, never changes it, holds no
+## side-specific code. What happened is in the journal.
 ##
-## Deliberate asymmetry (GDD "Escalation ladder"): the ladder footer names what each side caused
-## and de-escalated; the countries list and the event log show effects only – no row says who
-## decided. Do not add a "by" to them.
+## Deliberate asymmetry (GDD "Escalation ladder"): the footer names what each side caused and
+## de-escalated; the countries show effects only – nothing says who decided. Do not add a "by".
 
 const STANCE_WORDS := {
 	&"own": "own",
@@ -15,17 +15,6 @@ const STANCE_WORDS := {
 	&"hostile": "hostile",
 	&"enemy": "enemy",
 }
-
-
-## All blocks for `viewer`: {ladder, footer, countries, log}. A "support" block is added only
-## when the operation has support packages (TASK-121); there is no such data yet, so it is absent.
-static func build(state: OperationalState, viewer: int) -> Dictionary:
-	return {
-		"ladder": ladder_rows(state),
-		"footer": footer(state),
-		"countries": country_rows(state, viewer),
-		"log": log_rows(state),
-	}
 
 
 ## One row per level 0 .. top: {level, name, roe, event, current, nuclear}.
@@ -114,51 +103,6 @@ static func stance_for(state: OperationalState, viewer: int, country: CountrySta
 	return &"neutral"
 
 
-## The log, newest first: [{turn, text}]. Texts name effects only.
-static func log_rows(state: OperationalState) -> Array[Dictionary]:
-	var rows: Array[Dictionary] = []
-	var entries := state.political_log.entries
-	for index in range(entries.size() - 1, -1, -1):
-		rows.append({"turn": entries[index].turn, "text": entry_text(state, entries[index])})
-	return rows
-
-
-static func entry_text(state: OperationalState, e: PoliticalLog.Entry) -> String:
-	var country := _country_name(state, e.country)
-	match e.kind:
-		&"stance_changed":
-			var side := _side_name(state, e.side)
-			if e.stance_after == CountryState.NEUTRAL or side == "":
-				return TranslationServer.translate("%s -> neutral") % country
-			return (
-				TranslationServer.translate("%s -> %s (%s)")
-				% [country, side, TranslationServer.translate(String(e.stance_after))]
-			)
-		&"level_changed":
-			return (
-				TranslationServer.translate("Level %d -> %d %s")
-				% [
-					e.level_before,
-					e.level_after,
-					StaffMapEscalation.level_name(state, e.level_after)
-				]
-			)
-		&"decision":
-			var title := TranslationServer.translate(
-				StaffMapDecisionsModel.TITLES.get(e.cause, String(e.cause))
-			)
-			var text := TranslationServer.translate("Decision: %s") % title
-			return text if country == "" else "%s - %s" % [text, country]
-		&"sanctuary_breach":
-			return TranslationServer.translate("Sanctuary entered - %s") % country
-		&"contribution":
-			return (
-				TranslationServer.translate("%s sends reinforcements to %s")
-				% [country, _side_name(state, e.side)]
-			)
-	return String(e.key)
-
-
 static func _entry_event(state: OperationalState, level: int) -> String:
 	var ladder := state.ladder
 	if level == ladder.top():
@@ -170,16 +114,3 @@ static func _entry_event(state: OperationalState, level: int) -> String:
 	if level == ladder.cap():
 		return TranslationServer.translate("ESC_MARK_CAP")
 	return ""
-
-
-static func _country_name(state: OperationalState, country_id: StringName) -> String:
-	var country := state.get_country(country_id)
-	if country == null:
-		return ""
-	return TranslationServer.translate(country.definition.display_name)
-
-
-static func _side_name(state: OperationalState, side: int) -> String:
-	if side < 0 or side >= state.player_sides.size():
-		return ""
-	return StaffMapTurnBar.side_name(state, side)

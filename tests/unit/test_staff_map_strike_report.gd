@@ -57,11 +57,9 @@ func test_own_strike_on_an_installation() -> void:
 	var event := _event(A1, 0, 1, 1, 1, {"damage_dealt": 35, "stock_before": 6, "stock_after": 3})
 	var model := _model(state, event)
 	assert_true(model["own"])
-	assert_eq(model["side_text"], "Your strike")
 	assert_eq(model["name"], "sure")
 	assert_eq(model["target_name"], "a1")
 	assert_eq(model["count"], 3)
-	assert_eq(model["outcomes"], [&"hit", &"intercepted", &"missed"], "hits, intercepted, missed")
 	assert_eq([model["hits"], model["intercepted"], model["misses"]], [1, 1, 1])
 	var target: Dictionary = model["target"]
 	assert_eq(target["kind"], &"integrity")
@@ -71,7 +69,7 @@ func test_own_strike_on_an_installation() -> void:
 	assert_eq(model["stock"], {"known": true, "before": 6, "after": 3})
 	assert_eq([model["strikes_left"], model["strikes_max"]], [1, state.strikes_per_turn])
 	assert_false(model["threshold"])
-	assert_true(model["chip"].contains("1 hit"), model["chip"])
+	assert_true(model["chip"].contains("1 of 3 hit"), model["chip"])
 	assert_true(model["chip"].contains("−35"), model["chip"])
 	assert_eq(model["fallback"], StaffMapStrikeText.resolved(state, event), "one-line fallback")
 
@@ -110,11 +108,11 @@ func test_all_intercepted_and_all_missed_do_no_damage() -> void:
 	var state := Model._state(2)
 	var intercepted := _model(state, _event(A1, 0, 2, 0, 0))
 	assert_true(intercepted["target"]["no_damage"])
-	assert_eq(intercepted["outcomes"], [&"intercepted", &"intercepted"])
+	assert_eq([intercepted["hits"], intercepted["intercepted"]], [0, 2])
 	assert_eq(intercepted["target"]["delta"], 0)
 	var missed := _model(state, _event(A1, 0, 0, 0, 2))
 	assert_true(missed["target"]["no_damage"])
-	assert_eq(missed["outcomes"], [&"missed", &"missed"])
+	assert_eq([missed["hits"], missed["misses"]], [0, 2])
 	assert_eq(missed["interceptors"], [], "no interception section when nothing was intercepted")
 
 
@@ -158,7 +156,6 @@ func test_enemy_strike_has_no_stock_and_names_the_viewers_sites() -> void:
 	var event := _event(POLISH_AIRFIELD, 1, 0, 2, 0, {"damage_dealt": 70, "viewer": 0})
 	var model := _model(state, event)
 	assert_false(model["own"])
-	assert_eq(model["side_text"], "Enemy strike")
 	assert_false(model["stock"]["known"], "enemy stock is unknown")
 	assert_eq([model["target"]["before"], model["target"]["after"]], [100, 30])
 
@@ -235,7 +232,6 @@ func test_threshold_marks_the_report() -> void:
 	assert_true(model["threshold"])
 	var lines: Array = model["escalation"]["lines"]
 	assert_true(lines[lines.size() - 1]["danger"], "the red threshold line closes the list")
-	assert_true(model["tab"].contains("Threshold"), model["tab"])
 
 
 # --- the queue ---
@@ -246,7 +242,7 @@ class Harness:
 	var reports: StaffMapStrikeReports
 
 	func _init() -> void:
-		reports = StaffMapStrikeReports.new(StaffMapPalette.new())
+		reports = StaffMapStrikeReports.new()
 
 	func release() -> void:
 		reports.free_nodes()
@@ -256,20 +252,14 @@ static func _entry(own: bool, threshold := false) -> Dictionary:
 	return {
 		"own": own,
 		"striker": 0 if own else 1,
-		"side_name": "NATO" if own else "Russia",
 		"threshold": threshold,
-		"tab": "Your strike" if own else "Enemy strike",
-		"right": "TURN 7",
 		"name": "Cruise",
-		"designation": "",
-		"detail": "×2",
 		"target_name": "Airfield",
 		"target_place": "Russia",
 		"hits": 1,
 		"intercepted": 1,
 		"misses": 0,
 		"count": 2,
-		"outcomes": [&"hit", &"intercepted"],
 		"target":
 		{
 			"kind": &"integrity",
@@ -297,7 +287,7 @@ static func _entry(own: bool, threshold := false) -> Dictionary:
 		"stock": {"known": own, "before": 6, "after": 3},
 		"strikes_left": 1,
 		"strikes_max": 2,
-		"chip": "Cruise ×2 · 1 hit · −35",
+		"chip": "2 × Cruise, 1 of 2 hit, −35",
 		"fallback": "",
 	}
 
@@ -347,7 +337,8 @@ func test_enemy_reports_are_queued_three_and_a_half_seconds_each() -> void:
 	reports.tick(3.6)
 	assert_false(reports.card_visible())
 	assert_true(reports.chip_visible(), "the last one stays as a chip")
-	assert_true(reports.chip().text_of().contains("3/3"), reports.chip().text_of())
+	var place := reports.chip().find_children("*", "Label", true, false)
+	assert_true(place.any(func(l: Label) -> bool: return l.text == "3 of 3"), "which one of all")
 	h.release()
 
 
@@ -466,10 +457,32 @@ func test_no_report_line_without_a_hit_or_when_destroyed() -> void:
 
 func test_report_card_shows_the_line() -> void:
 	var state := Model._state(2)
-	var card := StaffMapStrikeReport.new(StaffMapPalette.new())
+	var card := StaffMapStrikeReport.new()
 	var event := _event(AD, 0, 0, 1, 0, {"damage_dealt": 35, "suppression": _suppression(2)})
 	card.present(_model(state, event))
 	assert_true(
 		card.texts().any(func(t: String) -> bool: return t.contains("Suppressed for 2 rounds"))
 	)
+	card.free()
+
+
+func test_the_window_says_what_happened() -> void:
+	var state := Model._state(2)
+	state.get_installation(A1).integrity = 65
+	state.strikes_left = 1
+	var event := _event(A1, 0, 1, 1, 1, {"damage_dealt": 35, "stock_before": 6, "stock_after": 3})
+	var card := StaffMapStrikeReport.new()
+	card.present(_model(state, event), 1, 3)
+	assert_eq(card.tab_text, "Your strike")
+	assert_eq(card.value_of("Weapon"), "3 × sure")
+	assert_eq(card.value_of("Target"), "a1")
+	assert_eq(card.value_of("Hit"), "1 of 3")
+	assert_eq(card.value_of("Shot down"), "1 of 3")
+	assert_eq(card.value_of("Missed the target"), "1 of 3")
+	assert_eq(card.value_of("Condition"), "100 → 65")
+	assert_eq(card.value_of("Shot down by"), "ru_ad, 1")
+	assert_eq(card.value_of("Level of the war"), "No change")
+	assert_eq(card.value_of("Weapons left"), "6 → 3")
+	assert_eq(card.value_of("Strikes left"), "1 of %d" % state.strikes_per_turn)
+	assert_true(card.texts().has("2 of 3"), "which one of all: " + str(card.texts()))
 	card.free()

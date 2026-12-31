@@ -8,9 +8,6 @@ func _windows() -> Array[StaffMapWindow]:
 		StaffMapOptionsWindow.new(),
 		StaffMapCountryCard.new(),
 		StaffMapFormationPanel.new(),
-		StaffMapStrikePanel.new(),
-		StaffMapStrikeConfirm.new(),
-		StaffMapStrikeReport.new(),
 	]
 	return list
 
@@ -29,9 +26,7 @@ func test_every_window_shares_the_frame() -> void:
 
 func test_width_tiers() -> void:
 	assert_eq(StaffMapOptionsWindow.new().custom_minimum_size.x, StaffMapWindow.WIDTH_DEFAULT)
-	assert_eq(StaffMapStrikePanel.new().custom_minimum_size.x, StaffMapWindow.WIDTH_REPORT)
 	assert_eq(StaffMapCountryCard.new().custom_minimum_size.x, StaffMapWindow.WIDTH_DEFAULT)
-	assert_eq(StaffMapStrikeReport.new().custom_minimum_size.x, StaffMapWindow.WIDTH_REPORT)
 
 
 func test_dock_positions() -> void:

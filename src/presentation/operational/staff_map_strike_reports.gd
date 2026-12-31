@@ -1,12 +1,12 @@
 class_name StaffMapStrikeReports
 extends RefCounted
-## The strike result reports of the staff map (TASK-097b): the card (StaffMapStrikeReport), its
-## collapsed chip (StaffMapStrikeChip), the queue and the timing of the accepted mockup. A card
-## shows 0.8 s after the strike's last impact on the map (the HUD passes the delay, TASK-147; the
-## launch and the flight play first), stays 9 s (hovering it pauses) and collapses to the chip;
-## enemy strikes queue, 3.5 s each ("1 OF n"); the last one stays as a chip; a threshold report
-## never collapses by itself. Keys: Enter / a click opens the journal at the strike line
-## (TASK-148b), Esc collapse, ◂ ▸ browse; X (card or chip) dismisses the report.
+## The strike result reports of the staff map (TASK-097b, HUD v4: TASK-346h): the window
+## (StaffMapStrikeReport), its one line (StaffMapStrikeChip), the queue and the timing of the
+## accepted mockup. A card shows 0.8 s after the strike's last impact on the map (the HUD passes
+## the delay, TASK-147; the launch and the flight play first), stays 9 s (hovering it pauses) and
+## collapses to the chip; enemy strikes queue, 3.5 s each ("1 OF n"); the last one stays as a
+## chip; a threshold report never collapses by itself. Keys: Enter / a click opens the journal at
+## the strike line (TASK-148b), Esc collapse, ◂ ▸ browse; X (card or chip) dismisses the report.
 ## `tick` is a no-op while nothing is timed, so an idle HUD costs nothing.
 
 signal shown  ## the card is (re)shown – the left dock hands it the place
@@ -23,11 +23,7 @@ const REVEAL_DELAY := 0.4
 const IMPACT_REVEAL_SECONDS := 0.8
 const FADE_SECONDS := 0.15
 const NO_TIMEOUT := -1.0
-const ORIGIN := Vector2(16, 110)
-const SMALL_VIEWPORT_HEIGHT := 700.0
-const NARROW_VIEWPORT_WIDTH := 1500.0
 
-var _palette: StaffMapPalette
 var _card: StaffMapStrikeReport
 var _chip: StaffMapStrikeChip
 var _items: Array[Dictionary] = []
@@ -38,16 +34,16 @@ var _delay := 0.0
 var _fade := FADE_SECONDS
 var _hover := false
 var _viewport := Vector2(1280, 720)
-var _top := 0.0
 
 
-func _init(palette: StaffMapPalette) -> void:
-	_palette = palette
-	_card = StaffMapStrikeReport.new(palette)
-	_chip = StaffMapStrikeChip.new(palette)
+func _init() -> void:
+	_card = StaffMapStrikeReport.new()
+	_chip = StaffMapStrikeChip.new()
 	_card.close_requested.connect(dismiss)
 	_chip.close_requested.connect(dismiss)
 	_chip.toggle_requested.connect(request_log)
+	_card.browse_requested.connect(browse)
+	_card.log_requested.connect(request_log)
 	_card.gui_input.connect(_on_card_input)
 	_chip.browse_requested.connect(browse)
 	_card.mouse_entered.connect(func() -> void: _hover = true)
@@ -99,7 +95,7 @@ func add(model: Dictionary, delay := REVEAL_DELAY) -> void:
 		_index = _items.size() - 1
 		_delay = maxf(delay, 0.01)
 	elif _mode == Mode.CARD:
-		_card.present(_items[_index], _index, _items.size(), _index < _items.size() - 1)
+		_card.present(_items[_index], _index, _items.size())
 		_place()  # the "k OF n" counter grows
 
 
@@ -189,7 +185,7 @@ func collapse() -> void:
 		return
 	_mode = Mode.CHIP
 	_card.hide()
-	_chip.present(_items[_index], _index, _items.size(), _chip_width())
+	_chip.present(_items[_index], _index, _items.size())
 	_place()
 
 
@@ -214,15 +210,13 @@ func browse(delta: int) -> void:
 	if _mode == Mode.CARD:
 		_show(_index, NO_TIMEOUT)
 	else:
-		_chip.present(_items[_index], _index, _items.size(), _chip_width())
+		_chip.present(_items[_index], _index, _items.size())
 		_place()
 
 
-## Places the card and the chip (top-left, under the turn bar row; above the bottom strip on a
-## small window).
-func layout(viewport: Vector2, top := 0.0) -> void:
+## Places the card and the chip where the windows at the left stand.
+func layout(viewport: Vector2) -> void:
 	_viewport = viewport
-	_top = top
 	_place()
 
 
@@ -250,7 +244,7 @@ func _show(item_index: int, timeout: float) -> void:
 	_index = item_index
 	_mode = Mode.CARD
 	_timer = timeout
-	_card.present(_items[item_index], item_index, _items.size(), item_index < _items.size() - 1)
+	_card.present(_items[item_index], item_index, _items.size())
 	_chip.hide()
 	_fade = 0.0
 	_card.modulate.a = 0.0
@@ -274,17 +268,9 @@ func _hovered() -> bool:
 	)
 
 
-## The chip stays clear of the strike panel on the right (330 px + margins).
-func _chip_width() -> float:
-	return clampf(_viewport.x - 380.0, 160.0, StaffMapStrikeChip.MAX_WIDTH)
-
-
 func _place() -> void:
+	var corner := (StaffMapWindow.GLASS_CORNER * HudSize.factor()).round()
+	var floor_y := _viewport.y - StaffMapInsets.bottom - StaffMapWindow.MARGIN
 	for node: Control in [_card, _chip]:
-		var y := ORIGIN.y
-		if _viewport.x < NARROW_VIEWPORT_WIDTH:
-			y = maxf(y, _top)  # the turn bar's button row reaches further left than at 1440 px
 		node.reset_size()
-		if _viewport.y < SMALL_VIEWPORT_HEIGHT:
-			y = maxf(8.0, _viewport.y - node.size.y - 70.0)
-		node.position = Vector2(ORIGIN.x, y)
+		node.position = Vector2(corner.x, clampf(corner.y, 8.0, maxf(floor_y - node.size.y, 8.0)))

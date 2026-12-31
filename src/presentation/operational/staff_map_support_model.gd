@@ -1,7 +1,7 @@
 class_name StaffMapSupportModel
 extends RefCounted
 ## Pure view-model of outside support on the staff map (TASK-121, GDD "Outside support"): the
-## Support tab of the Decisions panel (supporters with their packages, the other bloc's requests
+## support window of the Politics tab (supporters with their packages, the other bloc's requests
 ## and the free responses they open), the ghost counters of arrivals on the way and the toast texts
 ## of the support events. A package is requested through the decision *Request support*; its
 ## button is disabled with the real rejection code of RequestSupportCommand (`validate`), so an
@@ -76,6 +76,17 @@ static func supporters(state: OperationalState, viewer: int) -> Array[Dictionary
 	return found
 
 
+## Every package `viewer` can ask for: the free answers to the other bloc first, then his
+## supporters' ones.
+static func packages(state: OperationalState, viewer: int) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for request in other_bloc(state, viewer):
+		found.append_array(request["responses"])
+	for supporter in supporters(state, viewer):
+		found.append_array(supporter["packages"])
+	return found
+
+
 ## The "Strike means" line of `viewer`'s stock (counts per named weapon from StrikeRules, in the
 ## order of the shipped list, zero stocks left out): "Kh-101 20 · Geran-2 40"; "" for none.
 static func means_stock_text(state: OperationalState, viewer: int) -> String:
@@ -124,7 +135,7 @@ static func other_bloc(state: OperationalState, viewer: int) -> Array[Dictionary
 
 
 ## One package as a choice of the decision card (same keys as StaffMapDecisionsModel.choice where
-## they apply): {id (the decision), country (the package id), package, title, supporter, what,
+## they apply): {id (the decision), country (the package id), package, title, name, supporter, what,
 ## entry, delay, band, conditions, state, state_text, cost_text, cost_kind, response, enabled,
 ## code, reason, tag, danger, new_level, new_level_name, confirm}.
 static func package(state: OperationalState, viewer: int, support: SupportState) -> Dictionary:
@@ -145,6 +156,8 @@ static func package(state: OperationalState, viewer: int, support: SupportState)
 		"country": support.id,
 		"package": support.id,
 		"title": title,
+		"name": title,
+		"stance_text": "",
 		"supporter": TranslationServer.translate(definition.supporter.display_name),
 		"what": _what(definition, state),
 		"entry": _entry_text(state, definition),

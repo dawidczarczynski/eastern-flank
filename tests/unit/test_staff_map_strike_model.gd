@@ -49,7 +49,6 @@ func test_means_list_and_salvo() -> void:
 	state.strike_stock[0][&"sure"] = 0
 	assert_eq(StaffMapStrike.salvo_max(state, 0, &"sure"), 0)
 	assert_eq(StaffMapStrike.salvo_max(state, 0, &"nope"), 0)
-	assert_eq(StaffMapStrike.strikes_text(state), "Strikes: 2/2")
 
 
 func test_open_problem() -> void:
@@ -200,16 +199,54 @@ func test_incident_at_the_cap_reads_no_further_escalation() -> void:
 	assert_eq(StaffMapStrike.escalation_lines(state, 0, A1), [], "no incident: no lines")
 
 
-func test_confirm_model_with_raise() -> void:
+func test_aim_model_with_and_without_a_raise() -> void:
+	var state := _state(2)
+	var plain := StaffMapStrikeAim.build(state, 0, A1, &"sure", 2)
+	assert_true(plain["ok"] and not plain["raise"], str(plain))
+	assert_eq(plain["rows"][0], ["Target", "a1"])
+	assert_eq(plain["rows"][1], ["Weapon", "sure"])
+	assert_true(plain["rows"].has(["Salvo", "2 of 10"]), str(plain["rows"]))
+	state = _state(1)
+	state.decisions_left = 1
+	var raised := StaffMapStrikeAim.build(state, 0, A1, &"sure", 2)
+	assert_true(raised["ok"] and raised["raise"], str(raised))
+	assert_eq(raised["warnings"][0], "Escalate to Open war (uses this turn's decision)")
+	assert_eq(raised["warnings"].back(), "Escalation level: Regional war")
+	assert_true(raised["rows"].has(["Price", "Level +2"]), str(raised["rows"]))
+	assert_true(raised["percent"] > 0, "a chance also for a target that is still closed")
+
+
+func test_aim_model_says_why_not() -> void:
 	var state := _state(1)
-	var plain := StaffMapStrike.confirm_model(state, 0, A1, &"sure", 2, false)
-	assert_eq(plain["means_line"], "2 × sure")
-	assert_eq(plain["salvo_line"], "2 × sure on a1")
-	assert_eq(plain["raise_line"], "")
-	var raised := StaffMapStrike.confirm_model(state, 0, A1, &"sure", 2, true)
-	assert_eq(raised["raise_line"], "Escalate to Open war (uses this turn's decision)")
-	assert_eq(raised["lines"][raised["lines"].size() - 1]["text"], "Escalation level: Regional war")
-	assert_false(raised["danger"])
+	state.decisions_left = 0
+	var closed := StaffMapStrikeAim.build(state, 0, A1, &"sure", 1)
+	assert_false(closed["ok"])
+	assert_eq(closed["title"], "Needs level: Open war")
+	assert_eq(closed["reason"], "Closed soil – opens at Open war")
+	assert_eq(closed["percent"], -1)
+	state = _state(2)
+	state.strike_stock[0][&"sure"] = 0
+	assert_eq(StaffMapStrikeAim.build(state, 0, A1, &"sure", 1)["title"], "None left")
+	state = _state(2)
+	state.strikes_left = 0
+	assert_eq(
+		StaffMapStrikeAim.build(state, 0, A1, &"sure", 1)["title"], "No strikes left this turn"
+	)
+
+
+func test_hit_percent_agrees_with_the_forecast_of_the_rules() -> void:
+	var state := _state(2)
+	for salvo in [1, 3]:
+		var forecast := StrikeRules.forecast(state, 0, &"sure", salvo, A1)
+		assert_eq(
+			StaffMapStrikeAim.hit_percent(state, 0, A1, &"sure", salvo),
+			StaffMapStrikeText.forecast_percent(float(forecast["p_at_least_one"]))
+		)
+
+
+func test_every_rejection_has_words() -> void:
+	for code: String in StaffMapStrikeAim.REASONS:
+		assert_true(StaffMapStrike.rejection_text(code) != code, code)
 
 
 # --- trail ---

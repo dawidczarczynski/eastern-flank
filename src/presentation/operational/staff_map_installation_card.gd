@@ -9,7 +9,6 @@ const GLASS_WIDTH := 220.0
 
 var _name_label: Label
 var _gives_label: Label
-var _note_label: Label
 var _type_label: Label
 var _reach_label: Label
 var _suppressed_label: Label
@@ -51,11 +50,6 @@ func _init(hud_v4 := false) -> void:
 	_gives_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gives_label.custom_minimum_size = Vector2(WIDTH - 24, 0)
 	column.add_child(_gives_label)
-	_note_label = _label(HudTheme.mono(600, 0), ROW_SIZE, Color("#e07c5e"))
-	_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note_label.custom_minimum_size = Vector2(WIDTH - 24, 0)
-	_note_label.hide()
-	column.add_child(_note_label)
 	hide()
 	reset_size()
 
@@ -74,8 +68,7 @@ func _build_v4() -> void:
 	_reach_label = HudLabel.plain("", 11, HudColors.SOFT, false, inner)
 	_suppressed_label = HudLabel.plain("", 11, HudColors.WARN_TEXT, true, inner)
 	_gives_label = HudLabel.plain("", 11, HudColors.SOFT, false, inner)
-	_note_label = HudLabel.plain("", 11, HudColors.WARN_TEXT, false, inner)
-	for label: Label in [_type_label, _reach_label, _suppressed_label, _gives_label, _note_label]:
+	for label: Label in [_type_label, _reach_label, _suppressed_label, _gives_label]:
 		column.add_child(label)
 	use_glass(GLASS_WIDTH)
 	hide()
@@ -103,20 +96,8 @@ func show_info(data: Dictionary) -> void:
 	_set_line(_type_label, air.get("type_line", ""))
 	_set_line(_reach_label, air.get("reach_line", ""))
 	_set_line(_suppressed_label, air.get("suppressed_line", ""))
-	set_note("")
 	show()
 	reset_size()
-
-
-## A line in the alert colour under the facts (the strike mode's reason, TASK-097b); "" hides it.
-func set_note(text: String) -> void:
-	_note_label.text = text
-	_note_label.visible = text != ""
-	reset_size()
-
-
-func note_text() -> String:
-	return _note_label.text if _note_label.visible else ""
 
 
 func type_text() -> String:

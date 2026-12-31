@@ -64,6 +64,7 @@ func test_hit_numbers() -> void:
 	_near(open["p_hit_missile"], 0.9, 1e-6)
 	_near(open["expected_hits"], 3.6, 1e-6)
 	_near(open["p_at_least_one"], 0.9999, 1e-6)
+	_near(StrikeRules.salvo_hit_probability(open["p_hit_missile"], 4), open["p_at_least_one"], 1e-9)
 	var covered := _with_site()
 	covered.strike_means[&"w"] = Strikes._means(&"w", 90, 70, 40)
 	# The short site: cruise chance 50 x integrity 100 -> 50, x interceptability 70 -> 35.
