@@ -1,6 +1,6 @@
 # TASK-345d: Brigade builder (4/6): Skirmish mode – one own brigade in a single battle
 
-- **Status**: blocked
+- **Status**: to playtest
 - **Layers**: core (setup, victory rule), presentation
 - **Depends on**: TASK-345b, TASK-345c, TASK-346c, TASK-346f (soft: TASK-159, TASK-290, TASK-292, TASK-295, TASK-296)
 - **Sections**: GDD "Brigades (brigade builder, planned – TASK-345a to 345f)", ARCHITECTURE "Two layers", `docs/design/hud_v4/screens.html` (page Skirmish)
@@ -102,4 +102,30 @@ New chapter "Skirmish": settings, the two limits, the three missions and their w
 
 ## Implementation notes
 
-_Not started._
+### A. Logic (done; view not started)
+
+- `Skirmish.build(side, place, mission, limit, own, enemy, seed)` (`src/core/skirmish.gd`) returns the `BattleSetup` or null (unknown id, wrong faction, a brigade with problems at `limit`, no room). `Skirmish.next_seed(seed)` for "Fight again".
+- Data: `data/battle/skirmish.tres` (`SkirmishSettings`, `SkirmishPlace`, `SkirmishMission`). Cut size, turn limit, spacing, 760 m and the goal radius come from `data/operational/contact.tres`; the unit cap is `BrigadeRules.unit_limit` (60).
+- `hold_most` decides at the turn limit only when no `hold_hexes` condition is met. `ContactMap.deploy` is split into `deploy_third` and `deploy_around`; with one goal it behaves as before.
+- Ready-made brigades: 8 for 250 added (ids `*_250`, same display names as the 350 ones). `ReadyBrigades.of_limit(faction, limit, rules)` (window `BrigadeRules.ready_window` = 30) serves the draw and the Enemy list.
+- Places: the hexes of the task are unchanged. Passable share per third (west / middle / east): Szurpiły 99 / 99 / 93 %, Augustów 81 / 96 / 95 %, Kuźnica 100 / 100 / 100 %. The cuts contain Lake Szurpiły, Augustów Forest (874 of 1200 tiles forest) and the village of Kuźnica.
+- For the view: `SkirmishSettings.shipped()` (`sides`, `places`, `missions`, `limits`, `enemy_of`); `SkirmishMission.player_index()`; "Any" = `BrigadeDraw.draw(enemy, limit, seed, 1 - player_index()).brigade()`, kept for "Fight again"; `Brigade.validate(rules, limit)` for the reason. `setup.missions[i].formation_name` is empty (set it to the brigade's name if the briefing needs it). `intent_key` is the mission's sentence, worded for the player, so do not show it for the enemy.
+- The briefing (`battle_briefing.gd`) does not know `hold_most` yet, and names one goal only: view work.
+
+### B. View (done; not playtested)
+
+- Page: `src/presentation/ui/menu_skirmish_page.gd` over the pure `SkirmishModel` (choices, lists, reasons, `[skirmish]` section of settings.cfg), map in `skirmish/skirmish_map_view.gd` + `skirmish_map_data.gd` (land cover, roads, water and goals of the cut, read once per place on a worker), `skirmish/skirmish_run.gd` carries the choices to the battle (`BattleOptions.skirmish`) and into "Fight again".
+- Battle: `BattleController.skirmish` gives the briefing, mission line and Goals button of a campaign battle with the single-battle result buttons; `human_player` = 1 in Defend. Briefing, loading screen and reminder name both goals; the result says when more goals decided.
+- `MenuScenarioPage`, `ScenarioPreview` and `BattleOptions.LABELS` are removed; `suwalki_battle` still starts from tools and `--scenario=`.
+- Menu order: Continue, Campaign, Skirmish, Brigades, line, Units, Settings, Quit ("Brigades" has no place in the mock-up).
+- Deviations from the mock-up: points 250 / 350 only; goals are "Goal 1" / "Goal 2" (no place names); own-side tabs are the four ready-made brigades of the limit plus the saved ones in columns of four (scroll after three columns); the start button is "Fight"; the map is drawn from the game's data and its height follows the cut; a start zone around the goals reaches as far as units are put.
+- "Fight" in the builder opened from this page starts the skirmish with the brigade as it stands; only a saved one is remembered.
+- The briefing hides the "Intent" row when it only repeats a mission line (Meet).
+- Fixed on the way: `FireLightPool` read a source that had ended between two selections (script errors in a large enemy turn); one over-long line in `tests/unit/test_hold_most.gd`.
+- Screenshots: `SCREENSHOT_SKIRMISH=` (docs/TOOLS.md). Checked at 1280x720, 1440x900, 1920x1080 and 1920x1080 at HUD size 150 %; all three missions in deployment and first turn.
+- Measured, Defend at Szurpiły with 51 v 57 units (108 in all), RX 580, `LOAD_FULL=0`: `Skirmish.build` 0.36 s; scene built 32.0 s after the load started (map build 21.6 s, unit views 4.0 s), measured by the screenshot tool, not by a click on "Fight". AI computation of an enemy turn (headless, WSL, turns 1-6, 9 mission x place cases; attack rows not captured): up to 3.7 s. The first enemy turn as the player waits for it was 94.7 s (screenshot tool, playback running), almost all of it the artillery salvos, which had no limit together. `EventQueue.MAX_VOLLEYS_SECONDS` (15 s for all salvos of a burst; few salvos still play at up to 1.5x) brings the same turn to **26.1 s**. Still over 10 s: about 8 s of other events, 15 s of salvos, the rest the AI's computation (TASK-292). A skip key or overlapping salvos would shorten it further and is open.
+- Review (part B): deleting the chosen brigade in the builder now falls back to the default one; Fight waits for the map's worker, which reads the same terrain layer. A saved brigade that was only opened in the builder becomes the chosen one on Back (kept on purpose: it is the one the player looked at last).
+- No new 3D drawing: no frame suite run, README screenshot unchanged (its scenario battle is not touched).
+- `tools/check.sh` (fast): 5517 tests, 4 failed. `test_hex_use` (the new and removed files; list updated) and three timing / first-frame tests in untouched code (`test_building_mass`, `test_real_scale_suwalki`, `test_water_terrain`); all four files pass alone. The whole check was not run again after that.
+- Final state: `tools/check.sh --full` 5602 tests, 1 failed (`test_building_field`, a 50 ms plan budget at 57 ms under load, untouched code; alone 30 tests, 0 failed). Result screen, pause and the page in Polish were looked at.
+- Known: the skirmish title keeps the language the battle was started in when the player changes it during the battle.

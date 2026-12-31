@@ -179,6 +179,31 @@ static func deploy(
 	spacing_m: float,
 	radius_m: float
 ) -> Array[Vector2]:
+	var placed: Array = []
+	placed.resize(companies.size())
+	var taken: Array[Vector2] = []
+	var goals: Array[Vector2] = [objective]
+	if deploy_third(map, cut, direction, companies, attacker, goals, spacing_m, taken, placed):
+		deploy_around(map, cut, companies, 1 - attacker, goals, spacing_m, radius_m, taken, placed)
+	return _placed_prefix(placed)
+
+
+## Places the companies of `player` in the third of the cut at the start of `direction` (its own
+## side -> the other): each takes the free place (a passable tile's centre, not one of `excluded`)
+## nearest the middle of that third at least `spacing_m` from every `taken` one, then any place of
+## the third one tile pitch from the others, then of the whole cut. Writes `placed[i]` (i = index
+## in `companies`) and appends to `taken`; false when one cannot be placed. Also used by Skirmish.
+static func deploy_third(
+	map: TacticalMap,
+	cut: Vector2i,
+	direction: Vector2,
+	companies: Array[BattleSetup.Company],
+	player: int,
+	excluded: Array[Vector2],
+	spacing_m: float,
+	taken: Array[Vector2],
+	placed: Array
+) -> bool:
 	@warning_ignore("integer_division")
 	var centre := map.hex_centre(MapTiles.offset_to_axial(cut.x / 2, cut.y / 2))
 	var low := INF
@@ -191,16 +216,13 @@ static func deploy(
 	var third := (high - low) / 3.0
 	var anchor := centre + direction * (low + third * 0.5)
 	var limit := low + third
-	var anywhere := _places(map, cut, objective, anchor)
+	var anywhere := _places(map, cut, excluded, anchor)
 	var in_third: Array[Vector2] = []
 	for p in anywhere:
 		if (p - centre).dot(direction) <= limit + _EDGE_M:
 			in_third.append(p)
-	var placed: Array = []
-	placed.resize(companies.size())
-	var taken: Array[Vector2] = []
 	for i in companies.size():
-		if companies[i].player != attacker:
+		if companies[i].player != player:
 			continue
 		var place: Variant = Deployment.first_free(in_third, taken, spacing_m)
 		if place == null:
@@ -208,19 +230,43 @@ static func deploy(
 		if place == null:
 			place = Deployment.first_free(anywhere, taken, TacticalSpace.TILE_PITCH_M)
 		if place == null:
-			return _placed_prefix(placed)
+			return false
 		taken.append(place)
 		placed[i] = place
-	var ranked := _defender_ranking(map, cut, objective)
+	return true
+
+
+## Places the companies of `player` around `goals`, the first around goals[0], the next around
+## goals[1] and so on in turn: within `radius_m` metres, best terrain defence bonus first, then
+## nearest the goal; see `_deploy_defender`. Never on a goal. Writes `placed` and `taken` as
+## `deploy_third`; false when one cannot be placed.
+static func deploy_around(
+	map: TacticalMap,
+	cut: Vector2i,
+	companies: Array[BattleSetup.Company],
+	player: int,
+	goals: Array[Vector2],
+	spacing_m: float,
+	radius_m: float,
+	taken: Array[Vector2],
+	placed: Array
+) -> bool:
+	var rankings: Array[Array] = []
+	for goal in goals:
+		rankings.append(_defender_ranking(map, cut, goal, goals))
+	var next := 0
 	for i in companies.size():
-		if companies[i].player == attacker:
+		if companies[i].player != player:
 			continue
-		var place: Variant = _deploy_defender(ranked, taken, spacing_m, radius_m)
+		var place: Variant = _deploy_defender(
+			rankings[next % rankings.size()], taken, spacing_m, radius_m
+		)
 		if place == null:
-			return _placed_prefix(placed)
+			return false
+		next += 1
 		taken.append(place)
 		placed[i] = place
-	return _placed_prefix(placed)
+	return true
 
 
 ## The leading positions of `placed` (Variant entries, null = not placed yet) as a typed array; it
@@ -234,15 +280,17 @@ static func _placed_prefix(placed: Array) -> Array[Vector2]:
 	return result
 
 
-## Every place of the cut except `objective`, best defensive ground first: [defence bonus
-## descending, whole metres to the objective, row, column] -> entries [place, metres].
-static func _defender_ranking(map: TacticalMap, cut: Vector2i, objective: Vector2) -> Array:
+## Every place of the cut except `excluded`, best defensive ground first: [defence bonus
+## descending, whole metres to `objective`, row, column] -> entries [place, metres].
+static func _defender_ranking(
+	map: TacticalMap, cut: Vector2i, objective: Vector2, excluded: Array[Vector2]
+) -> Array:
 	var entries: Array = []
 	for r in cut.y:
 		for c in cut.x:
 			var tile := MapTiles.offset_to_axial(c, r)
 			var place := TacticalSpace.snap(map.hex_centre(tile))
-			if place == objective or not _passable(map.grid(), tile):
+			if excluded.has(place) or not _passable(map.grid(), tile):
 				continue
 			var bonus := map.defense_bonus_at(place)
 			entries.append([-bonus, roundi(place.distance_to(objective)), r, c, place])
@@ -275,17 +323,17 @@ static func _deploy_defender(
 	return null
 
 
-## The centres of the cut's passable tiles except `objective`, nearest `anchor` first (ties: row,
+## The centres of the cut's passable tiles except `excluded`, nearest `anchor` first (ties: row,
 ## then column).
 static func _places(
-	map: TacticalMap, cut: Vector2i, objective: Vector2, anchor: Vector2
+	map: TacticalMap, cut: Vector2i, excluded: Array[Vector2], anchor: Vector2
 ) -> Array[Vector2]:
 	var entries: Array = []
 	for r in cut.y:
 		for c in cut.x:
 			var tile := MapTiles.offset_to_axial(c, r)
 			var place := TacticalSpace.snap(map.hex_centre(tile))
-			if place == objective or not _passable(map.grid(), tile):
+			if excluded.has(place) or not _passable(map.grid(), tile):
 				continue
 			entries.append([roundi(place.distance_to(anchor) * 10.0), r, c, place])
 	entries.sort()

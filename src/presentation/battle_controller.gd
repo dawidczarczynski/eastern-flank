@@ -72,6 +72,9 @@ var setup: BattleSetup = null
 var human_player := 0
 ## True in a campaign battle (Session): briefing, mission line, Back to the map.
 var campaign := false
+## The skirmish this battle is (TASK-345d): briefing and mission line as a campaign battle, its
+## result screen as a single one. Null otherwise.
+var skirmish: SkirmishRun = null
 ## debug_focus_point also switches the near terrain and the full buildings (LOD0) by the camera's
 ## distance, as play does (SCREENSHOT_NEAR=1, TASK-317d). Off: the stills and the frame suite keep
 ## what the start camera had, as every recorded row did.
@@ -120,6 +123,7 @@ var _playback_scheduled := false  # _start_burst() is deferred to the end of the
 var _playing := false  # an event animation is running
 var _leave_after_events := false  # the player left a campaign battle while events played
 var _burst_speed := 1.0  # fixed from _start_burst() until the queue drains
+var _volley_speed := 1.0  # lowest speed of the burst's volleys (EventQueue.volley_speed)
 var _event_speed := 1.0  # speed of the event playing now (EventQueue.playback_speed)
 
 var _debug_condition := false  # screenshot hook: vehicle-level look on a company-level state
@@ -157,6 +161,9 @@ func _ready() -> void:
 		campaign = true
 	if setup == null:
 		setup = BattleOptions.take_pending_setup()
+		skirmish = BattleOptions.take_skirmish()
+		if skirmish != null:
+			human_player = skirmish.player()
 	# A simulation scenario (contact_battle) only when set by a tool (the frame suite's town view).
 	if setup == null and scenario_name not in Scenario.NAMES + Scenario.SIMULATION_NAMES:
 		scenario_name = BattleOptions.chosen(OS.get_cmdline_user_args())
@@ -346,11 +353,16 @@ func _ready() -> void:
 		_finish_terrain_macro_after(timeline)  # a coroutine: runs on after the loading screen
 	is_built = true
 	_update_minimap_camera()
-	if campaign:
+	if _has_mission():
 		_briefing.present(setup, human_player, _battle_name()["lines"])
 		_place_briefing()
 	else:
 		_start_play()
+
+
+## A campaign battle and a skirmish have a mission: the briefing, its line and the Goals button.
+func _has_mission() -> bool:
+	return campaign or skirmish != null
 
 
 ## The loading screen is up, before the build starts: the battle adds nothing to it (the terrain
@@ -1017,7 +1029,7 @@ func _battle_name() -> Dictionary:
 ## O / the OBJECTIVES button / a click on the mission line: the briefing again, to check the
 ## objectives at any time of a campaign battle. False when there is none or the player cannot act.
 func show_briefing() -> bool:
-	if not campaign or _briefing == null or _briefing.visible or not _input_allowed():
+	if not _has_mission() or _briefing == null or _briefing.visible or not _input_allowed():
 		return false
 	if _menu != null and _menu.is_open():
 		return false
@@ -1027,8 +1039,14 @@ func show_briefing() -> bool:
 
 
 ## The result screen's Fight again (single battles): the same scenario or setup from the start,
-## with the deployment phase when this one had it.
+## with the deployment phase when this one had it. A skirmish keeps its choices and the enemy
+## brigade and takes a new seed.
 func fight_again_battle() -> void:
+	if skirmish != null:
+		var next := skirmish.again()
+		if next.queue():
+			SceneLoader.open(get_tree(), Session.BATTLE_SCENE, _sim.state.operation_name)
+		return
 	if setup != null:
 		BattleOptions.pending_setup = setup
 	else:
@@ -1037,9 +1055,9 @@ func fight_again_battle() -> void:
 	SceneLoader.open(get_tree(), Session.BATTLE_SCENE, _sim.state.operation_name)
 
 
-## The result screen's Change setup: the main menu at its scenario page.
+## The result screen's Change setup: the main menu at its Skirmish page.
 func change_setup() -> void:
-	BattleOptions.menu_page = "scenario"
+	BattleOptions.menu_page = "skirmish"
 	_to_main_menu()
 
 
@@ -1884,6 +1902,9 @@ func _build_hud_root() -> void:
 		_hud.set_campaign(BattleBriefing.reminder(setup, human_player), _battle_name()["line"])
 		_hud.report_pressed.connect(report_to_staff)
 		_hud.mission_pressed.connect(show_briefing)
+	elif skirmish != null:
+		_hud.set_mission(BattleBriefing.reminder(setup, human_player))
+		_hud.mission_pressed.connect(show_briefing)
 	_hud.build_result_screen()  # before its buttons are hooked
 	for button in _hud.buttons():
 		_audio.hook_button(button)
@@ -2187,6 +2208,7 @@ func _start_burst() -> void:
 	_playback_scheduled = false
 	_playing = true
 	_burst_speed = _event_queue.begin_burst()
+	_volley_speed = _event_queue.volley_speed()
 	# Highlights and the path preview describe the state before the burst – hide them meanwhile.
 	_orders.refresh()  # closed while events play
 	_overlays.clear()
@@ -2198,7 +2220,7 @@ func _start_burst() -> void:
 func _play_next_event() -> void:
 	while not _event_queue.is_empty():
 		var event := _event_queue.pop()
-		_event_speed = EventQueue.playback_speed(event, _burst_speed)
+		_event_speed = EventQueue.playback_speed(event, _burst_speed, _volley_speed)
 		var tween := _play_event(event)
 		if tween != null:
 			tween.set_speed_scale(_event_speed)

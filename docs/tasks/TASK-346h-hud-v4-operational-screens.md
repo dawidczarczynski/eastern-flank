@@ -1,6 +1,6 @@
 # TASK-346h: HUD v4 (8/10): strikes and politics on the operational map
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: presentation
 - **Depends on**: TASK-346g, TASK-346c, TASK-346e
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/hud_and_map.html (Strikes, Politics)

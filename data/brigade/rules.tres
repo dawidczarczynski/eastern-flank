@@ -90,5 +90,6 @@ points = 18
 script = ExtResource("1_rules")
 budget = 350
 unit_limit = 60
+ready_window = 30
 rows = Array[ExtResource("2_row")]([SubResource("Row_front"), SubResource("Row_artillery")])
 detachments = Array[ExtResource("3_detachment")]([SubResource("Detachment_rosomak"), SubResource("Detachment_m1a2_sepv3"), SubResource("Detachment_k9_thunder"), SubResource("Detachment_homar_k"), SubResource("Detachment_btr_82a"), SubResource("Detachment_t72b3"), SubResource("Detachment_2s19_msta_s"), SubResource("Detachment_bm27_uragan")])

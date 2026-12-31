@@ -6,9 +6,12 @@ extends RefCounted
 
 ## Upper bound for the playback time of one burst at its computed speed, in seconds.
 const MAX_BURST_SECONDS := 8.0
-## A rocket volley never plays faster than this, however fast its burst (TASK-074): the ripple
-## salvo's pauses must stay visible in a sped-up AI turn.
+## A rocket volley never plays faster than this because of its burst (TASK-074): the ripple
+## salvo's pauses must stay visible in a sped-up AI turn. Only MAX_VOLLEYS_SECONDS goes above it.
 const MAX_VOLLEY_SPEED := 1.5
+## Upper bound for all volleys of one burst together, in seconds: a brigade's artillery fires
+## dozens of them in a turn (TASK-345d), which took a minute and a half at the readable speed.
+const MAX_VOLLEYS_SECONDS := 15.0
 ## Duration of a move event without a `path` (old events).
 const MOVE_DURATION := 0.55
 ## Time a unit takes for one tile (TacticalSpace.TILE_PITCH_M) of its `path`; a shorter move lasts
@@ -128,12 +131,23 @@ func begin_burst() -> float:
 	return maxf(1.0, burst_duration() / MAX_BURST_SECONDS)
 
 
+## Lowest speed the queued volleys may play at so that together they keep MAX_VOLLEYS_SECONDS.
+## Taken with begin_burst() and fixed as long. Never below 1.0.
+func volley_speed() -> float:
+	return maxf(1.0, (pending_duration() - burst_duration()) / MAX_VOLLEYS_SECONDS)
+
+
 ## Whether `event` is annotated as a rocket volley or a barrel-artillery barrage (both play a
 ## multi-shot salvo).
 static func is_volley(event: Dictionary) -> bool:
 	return event.get(VIEW_FX_KEY, &"") in [FX_ROCKET_VOLLEY, FX_BARRAGE]
 
 
-## Speed one event plays at within a burst of `burst_speed`: a volley at most MAX_VOLLEY_SPEED.
-static func playback_speed(event: Dictionary, burst_speed: float) -> float:
-	return minf(burst_speed, MAX_VOLLEY_SPEED) if is_volley(event) else burst_speed
+## Speed one event plays at within a burst of `burst_speed`: a volley at most MAX_VOLLEY_SPEED,
+## unless the burst has so many of them that they need `least_volley_speed` (volley_speed()).
+static func playback_speed(
+	event: Dictionary, burst_speed: float, least_volley_speed := 1.0
+) -> float:
+	if not is_volley(event):
+		return burst_speed
+	return maxf(minf(burst_speed, MAX_VOLLEY_SPEED), least_volley_speed)

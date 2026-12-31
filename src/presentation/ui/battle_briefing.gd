@@ -66,13 +66,21 @@ static func mission_lines(setup: BattleSetup, player: int) -> Array[String]:
 	for condition in setup.objectives.conditions:
 		if not condition.applies_to(player):
 			continue
+		var two := condition.points.size() > 1
 		match condition.kind:
 			VictoryCondition.Kind.TAKE_HEXES:
-				lines.append(_tr("BRIEF_TAKE"))
+				lines.append(_tr("BRIEF_TAKE_BOTH" if two else "BRIEF_TAKE"))
 			VictoryCondition.Kind.HOLD_HEXES:
-				lines.append(_tr("Hold the objective until the end of turn %d") % limit)
+				var held := "Hold Goal 1 and Goal 2 until the end of turn %d"
+				lines.append(
+					_tr(held if two else "Hold the objective until the end of turn %d") % limit
+				)
+			VictoryCondition.Kind.HOLD_MOST:
+				lines.append(_tr("Hold more goals than the enemy when turn %d ends.") % limit)
+				lines.append(_tr("BRIEF_GOALS_NOBODY"))
 			VictoryCondition.Kind.ELIMINATE:
-				lines.append(_tr("BRIEF_ELIMINATE"))
+				var units := not setup.companies.is_empty() and setup.companies[0].detachment
+				lines.append(_tr("BRIEF_ELIMINATE_UNITS" if units else "BRIEF_ELIMINATE"))
 			VictoryCondition.Kind.DESTROY_SHARE:
 				lines.append(_tr("Destroy %d%% of the enemy's strength") % condition.share_percent)
 	if limit > 0:
@@ -89,13 +97,18 @@ static func loading_task(setup: BattleSetup, state: GameState, player: int) -> S
 	for condition in setup.objectives.conditions:
 		if not condition.applies_to(player):
 			continue
+		var two := condition.points.size() > 1
 		if condition.kind == VictoryCondition.Kind.TAKE_HEXES:
-			parts.append(_tr("LOAD_TAKE"))
+			parts.append(_tr("LOAD_TAKE_BOTH" if two else "LOAD_TAKE"))
 			break
 		if condition.kind == VictoryCondition.Kind.HOLD_HEXES:
-			parts.append(
-				_tr("Hold the objective until turn %d ends.") % setup.objectives.turn_limit
-			)
+			var held := "Hold both goals until turn %d ends."
+			var words := held if two else "Hold the objective until turn %d ends."
+			parts.append(_tr(words) % setup.objectives.turn_limit)
+			break
+		if condition.kind == VictoryCondition.Kind.HOLD_MOST:
+			var most := "Hold more goals than the enemy when turn %d ends."
+			parts.append(_tr(most) % setup.objectives.turn_limit)
 			break
 	return " ".join(parts)
 
@@ -116,11 +129,15 @@ static func reminder(setup: BattleSetup, player: int) -> String:
 	for condition in setup.objectives.conditions:
 		if not condition.applies_to(player):
 			continue
+		var two := condition.points.size() > 1
 		if condition.kind == VictoryCondition.Kind.TAKE_HEXES:
-			parts.append(_tr("BRIEF_SHORT_TAKE"))
+			parts.append(_tr("BRIEF_SHORT_TAKE_BOTH" if two else "BRIEF_SHORT_TAKE"))
 			break
 		if condition.kind == VictoryCondition.Kind.HOLD_HEXES:
-			parts.append(_tr("BRIEF_SHORT_HOLD"))
+			parts.append(_tr("BRIEF_SHORT_HOLD_BOTH" if two else "BRIEF_SHORT_HOLD"))
+			break
+		if condition.kind == VictoryCondition.Kind.HOLD_MOST:
+			parts.append(_tr("BRIEF_SHORT_MOST"))
 			break
 	if setup.objectives.turn_limit > 0:
 		parts.append(_tr("%d turns") % setup.objectives.turn_limit)
@@ -140,7 +157,10 @@ func present(setup: BattleSetup, player: int, name_lines: Array[String] = []) ->
 	_captions["MISSION"].text = tr("CONTACT_MISSION").to_upper()
 	_captions["INTENT"].text = tr("BRIEF_INTENT").to_upper()
 	_values["MISSION"].text = "\n".join(mission_lines(setup, player)).to_upper()
-	_values["INTENT"].text = intent(setup, player).to_upper()
+	var order := intent(setup, player)
+	_values["INTENT"].text = order.to_upper()
+	# A meeting skirmish's sentence is one of its mission lines: not said twice.
+	(_values["INTENT"].get_parent() as Control).visible = not order in mission_lines(setup, player)
 	_button.text = tr("BRIEF_TAKE_COMMAND").to_upper() + "  [↵]"
 	show()
 	reset_size()

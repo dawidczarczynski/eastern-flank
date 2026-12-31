@@ -6,20 +6,25 @@ extends Resource
 ##                   at the end of an own turn → immediate win.
 ##   HOLD_HEXES    – owns every objective in `points` (GameState.objective_owners) when the turn
 ##                   limit ends the battle → win (draw when several or no players qualify).
+##   HOLD_MOST     – when the turn limit ends the battle, owns strictly more of the objectives in
+##                   `points` than every other player → win (draw on a tie).
 ##   DESTROY_SHARE – the enemies have lost >= `share_percent` % of their starting total HP →
 ##                   immediate win (checked after every strike, incl. counters).
-## JSON form (`to_dict`): {"kind": "eliminate" | "take_hexes" | "hold_hexes" | "destroy_share",
+## JSON form (`to_dict`): {"kind": "eliminate" | "take_hexes" | "hold_hexes" | "destroy_share" |
+## "hold_most",
 ## "player": int, "points": [[x_cm, y_cm], ...], "share_percent": int}; all keys required.
 
-enum Kind { ELIMINATE, TAKE_HEXES, HOLD_HEXES, DESTROY_SHARE }
+enum Kind { ELIMINATE, TAKE_HEXES, HOLD_HEXES, DESTROY_SHARE, HOLD_MOST }
 
 ## JSON names of the kinds, indexed by Kind.
-const KIND_NAMES: Array[String] = ["eliminate", "take_hexes", "hold_hexes", "destroy_share"]
+const KIND_NAMES: Array[String] = [
+	"eliminate", "take_hexes", "hold_hexes", "destroy_share", "hold_most"
+]
 
 @export var kind: Kind = Kind.ELIMINATE
 ## The player the condition is for; -1 = every player.
 @export var player: int = -1
-## TAKE_HEXES / HOLD_HEXES: the objectives (each must be one of BattleObjectives.points).
+## TAKE_HEXES / HOLD_HEXES / HOLD_MOST: the objectives (each one of BattleObjectives.points).
 @export var points: Array[Vector2] = []
 ## DESTROY_SHARE: 1 … 100.
 @export var share_percent: int = 0
@@ -41,7 +46,7 @@ func applies_to(player_id: int) -> bool:
 
 
 func uses_points() -> bool:
-	return kind == Kind.TAKE_HEXES or kind == Kind.HOLD_HEXES
+	return kind != Kind.ELIMINATE and kind != Kind.DESTROY_SHARE
 
 
 func to_dict() -> Dictionary:

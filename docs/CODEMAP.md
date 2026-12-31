@@ -60,6 +60,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `SegmentCells` – Line segments with a half width each (roads, tree rows) in a cell index (TASK-291): "is t… (`segment_cells.gd`)
 - `SightBounds` – Bounds of the ground height over blocks and cells of a battle map's land-cover raster (`sight_bounds.gd`)
 - `SightLines` – Many line-of-sight questions about a few fixed points (the enemies) and many others (the… (`sight_lines.gd`)
+- `Skirmish` – A single battle with the player's own brigade (TASK-345d, GDD "Skirmish"): turns the choi… (`skirmish.gd`)
 - `StaffMapLayers` – Pure map -> draw data for the staff map (TASK-093a, TASK-125). Everything is in "hex unit… (`staff_map_layers.gd`)
 - `StandingGround` – What stands on the ground of a battle map at real size (TASK-291, GDD "Placement and (`standing_ground.gd`)
 - `TacticalLineOfSight` – Line of sight of direct fire on the continuous battle map (TASK-207, ADR 0029 decision 4): (`tactical_line_of_sight.gd`)
@@ -173,6 +174,9 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `SceneLook` – The ground and the plants of the ULTRA quality level (TASK-317c): what replaces the shipp… (`scene_look.gd`)
 - `SceneWater` – The water and its shores on the ULTRA quality level (TASK-317e, ADR 0052; its rivers TASK… (`scene_water.gd`)
 - `SideDefinition` – A side of an operation (TASK-092b, GDD "Sides"): a player and a bloc. Instances are kept… (`side_definition.gd`)
+- `SkirmishMission` – One mission of a skirmish (TASK-345d, GDD "Skirmish"): who attacks, how the goals start,… (`skirmish_mission.gd`)
+- `SkirmishPlace` – One place of a skirmish (TASK-345d): two neighbouring operational hexes of the theatre; t… (`skirmish_place.gd`)
+- `SkirmishSettings` – The choices of a skirmish (TASK-345d), kept in data/battle/skirmish.tres: factions, place… (`skirmish_settings.gd`)
 - `SoundBank` – Sound id -> audio files table and the sound tuning numbers (TASK-123, rule 5), kept in (`sound_bank.gd`)
 - `StaffMapPalette` – Colours, line widths, zoom levels and relief of the staff map (TASK-093a, TASK-125, flat… (`staff_map_palette.gd`)
 - `StrikeMeansDefinition` – A means of deep strike (TASK-097a, TASK-141a, GDD "Deep strikes"): one real named weapon (`strike_means_definition.gd`)
@@ -790,6 +794,13 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TerrainControl` – View model of the staff map's terrain control layer (TASK-152, docs/design/operational_ma… (`terrain_control.gd`)
 - `WeaponBlueprint` – Side drawing of a strike weapon (TASK-146) in the HUD v4 look (docs/design/hud_v4/common.… (`weapon_blueprint.gd`)
 
+## src/presentation/skirmish/
+
+- `SkirmishMapData` – The land of one skirmish place as the setup page draws it (TASK-345d): the land-cover ras… (`skirmish_map_data.gd`)
+- `SkirmishMapView` – The map of the Skirmish page (TASK-345d, docs/design/hud_v4/screens.html): the land of the (`skirmish_map_view.gd`)
+- `SkirmishModel` – The choices of the Skirmish page (TASK-345d): side, place, mission, point limit, enemy an… (`skirmish_model.gd`)
+- `SkirmishRun` – One skirmish as the player chose it (TASK-345d): what the setup page hands to the battle… (`skirmish_run.gd`)
+
 ## src/presentation/ui/
 
 - `ActionBar` – Bottom command bar (docs/design/hud_v3/README.md "07 Bottom command bar"): full width, do… (`action_bar.gd`)
@@ -842,9 +853,9 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `MenuMapData` – What the main menu knows about its picture of the theatre (data/visuals/menu_map.tres): t… (`menu_map_data.gd`)
 - `MenuMapOverlay` – What a page of the main menu draws on the map behind it: town and country names, formatio… (`menu_map_overlay.gd`)
 - `MenuPage` – A page of the main menu (TASK-346c): it opens beside the menu, over the same background.… (`menu_page.gd`)
-- `MenuScenarioPage` – Main menu, Start scenario: the single battles (BattleOptions.LABELS) with a map of the ch… (`menu_scenario_page.gd`)
 - `MenuSettingsPage` – Main menu, Settings (docs/design/hud_v4/screens.html): one row per setting, every choice… (`menu_settings_page.gd`)
 - `MenuSideCard` – One side on the Campaign page: name, task, who leads it, its forces and what is special.… (`menu_side_card.gd`)
+- `MenuSkirmishPage` – Main menu, Skirmish (TASK-345d, docs/design/hud_v4/screens.html): side, place, mission, p… (`menu_skirmish_page.gd`)
 - `MenuStyle` – HUD v3 look of the main menu and the unit catalog widgets (buttons, panels, labels), buil… (`menu_style.gd`)
 - `MenuUnitsPage` – Main menu, Units (TASK-346c; the unit catalog of TASK-084): the units of both sides in the (`menu_units_page.gd`)
 - `MinimapMath` – Pure maths of the battle minimap (TASK-280, docs/design/hud_v3/README.md "09 Minimap with… (`minimap_math.gd`)
@@ -852,7 +863,6 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `PlacementTag` – The words at the cursor while a unit is placed (TASK-346f, docs/design/hud_v4/screens.htm… (`placement_tag.gd`)
 - `RadialRing` – HUD v3 radial ring (docs/design/hud_v3/README.md "04 Radial orders menu"): six trapezoid (`radial_ring.gd`)
 - `RingDetailCard` – The 272 px detail card beside the radial ring (docs/design/hud_v3/README.md §04): tab (ac… (`ring_detail_card.gd`)
-- `ScenarioPreview` – Flat top-down preview (colours of the HUD v4 minimap) of a scenario's terrain for the sce… (`scenario_preview.gd`)
 - `SideFlag` – Flat flag of a side (TASK-127) with a 1 px frame in the side colour; drawn from (`side_flag.gd`)
 - `Toast` – Transient message (HUD v3 "06 Notices"): chamfer 8 top-left / bottom-right, `>>` in the a… (`toast.gd`)
 - `TurnBanner` – Turn / result banner of the staff map (HUD v3 "06 Notices"): a full-width horizontal fade… (`turn_banner.gd`)

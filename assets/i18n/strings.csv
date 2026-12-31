@@ -95,7 +95,6 @@ CASTING DISTANT SHADOWS,Casting distant shadows,Rzucanie dalekich cieni
 DEPLOYING UNITS,Deploying units,Rozmieszczanie jednostek
 PLACING FORESTS FIELDS AND BUILDINGS,"Placing forests, fields and buildings","Sadzenie lasów, pól i zabudowy"
 WARMING UP THE RENDERER,Warming up the renderer,Rozgrzewanie renderera
-Start scenario,Start scenario,Rozpocznij scenariusz
 Start,Start,Start
 Settings,Settings,Ustawienia
 Language,Language,Język
@@ -1189,6 +1188,17 @@ Fight again,Fight again,Walcz ponownie
 Change setup,Change setup,Zmień ustawienia bitwy
 Main menu,Main menu,Menu główne
 Fire support used: %d,Fire support used: %d,Użyte wsparcie ogniowe: %d
+Augustów Forest,Augustów Forest,Puszcza Augustowska
+Kuźnica crossing,Kuźnica crossing,Przejście w Kuźnicy
+Szurpiły Lakes,Szurpiły Lakes,Jeziora Szurpilskie
+SKIRMISH_MISSION_ATTACK,Attack,Atak
+SKIRMISH_MISSION_DEFEND,Defend,Obrona
+SKIRMISH_MISSION_MEET,Meet,Spotkanie
+SKIRMISH_TEXT_ATTACK,Have your units in both of the enemy's goals at the end of a turn within 12 turns.,"W ciągu 12 tur zakończ turę, mając swoje oddziały w obu celach wroga."
+SKIRMISH_TEXT_DEFEND,Hold your goals against the attack for 12 turns.,Utrzymaj swoje cele przed atakiem przez 12 tur.
+SKIRMISH_TEXT_MEET,Hold more goals than the enemy when turn 12 ends.,"Gdy skończy się tura 12, miej więcej celów niż wróg."
+MISSION_TASK_MEET,Meeting engagement,Bój spotkaniowy
+LOAD_TASK_MEET,Both sides advance.,Obie strony nacierają.
 MENU_BRIGADES,Brigades,Brygady
 MENU_BRIGADE_WHOSE,Whose brigade?,Czyja brygada?
 MENU_BRIGADE_TASK %d,Build a brigade for %d points.,Zbuduj brygadę za %d punktów.
@@ -1318,3 +1328,29 @@ NONE_LEFT_RESUPPLY_FEW %d,None left. %d more come each turn.,Brak zapasu. Co tur
 NONE_LEFT_RESUPPLY_MANY %d,None left. %d more come each turn.,Brak zapasu. Co turę dochodzi %d sztuk.
 None left. No more will come.,None left. No more will come.,Brak zapasu. Więcej już nie będzie.
 The operation ends and nobody wins. For %s it is a defeat (level %s).,The operation ends and nobody wins. For %s it is a defeat (level %s).,Operacja się kończy i nikt nie wygrywa. %s ponosi porażkę (poziom %s).
+MENU_SKIRMISH,Skirmish,Potyczka
+"One battle, one brigade","One battle, one brigade","Jedna bitwa, jedna brygada"
+You start here,You start here,Tu zaczynasz
+Place,Place,Miejsce
+Mission,Mission,Zadanie
+Points,Points,Punkty
+Any,Any,Dowolna
+Edit brigade,Edit brigade,Edytuj brygadę
+SKIRMISH_OVER_ONE %d,%d point over the limit,%d punkt ponad limit
+SKIRMISH_OVER_FEW %d,%d points over the limit,%d punkty ponad limit
+SKIRMISH_OVER_MANY %d,%d points over the limit,%d punktów ponad limit
+More than %d units,More than %d units,Więcej niż %d jednostek
+The brigade is empty,The brigade is empty,Brygada jest pusta
+This brigade has units that no longer exist or do not fit,This brigade has units that no longer exist or do not fit,"Ta brygada ma jednostki, których już nie ma albo które do niej nie pasują"
+BRIEF_TAKE_BOTH,Take Goal 1 and Goal 2: hold both at the end of your turn to win at once,Zdobądź Cel 1 i Cel 2: oba w twoich rękach na koniec twojej tury dają natychmiastowe zwycięstwo
+Hold Goal 1 and Goal 2 until the end of turn %d,Hold Goal 1 and Goal 2 until the end of turn %d,Utrzymaj Cel 1 i Cel 2 do końca tury %d
+Hold more goals than the enemy when turn %d ends.,Hold more goals than the enemy when turn %d ends.,"Gdy skończy się tura %d, miej więcej celów niż wróg."
+BRIEF_GOALS_NOBODY,Goal 1 and Goal 2 are nobody's at the start,Cel 1 i Cel 2 na początku są niczyje
+BRIEF_ELIMINATE_UNITS,Or destroy every enemy unit,Albo zniszcz wszystkie jednostki wroga
+LOAD_TAKE_BOTH,Take both goals.,Zdobądź oba cele.
+Hold both goals until turn %d ends.,Hold both goals until turn %d ends.,Utrzymaj oba cele do końca tury %d.
+BRIEF_SHORT_TAKE_BOTH,Take both goals,Zdobądź oba cele
+BRIEF_SHORT_HOLD_BOTH,Hold both goals,Utrzymaj oba cele
+BRIEF_SHORT_MOST,Hold more goals,Miej więcej celów
+Time ran out on turn %d and you held more goals.,Time ran out on turn %d and you held more goals.,"Czas minął w turze %d, a miałeś więcej celów."
+Time ran out on turn %d and the enemy held more goals.,Time ran out on turn %d and the enemy held more goals.,"Czas minął w turze %d, a wróg miał więcej celów."

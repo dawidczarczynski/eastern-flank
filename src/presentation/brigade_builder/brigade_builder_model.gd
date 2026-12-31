@@ -64,6 +64,11 @@ func detachments() -> Array[BrigadeDetachment]:
 	return rules.detachments_of(faction)
 
 
+## The ready-made brigades of the faction for this budget.
+func ready_brigades() -> Array[ReadyBrigade]:
+	return ReadyBrigades.shipped().of_limit(faction, budget, rules)
+
+
 func points() -> int:
 	return brigade.points(rules)
 

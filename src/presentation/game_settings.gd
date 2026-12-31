@@ -28,6 +28,8 @@ const QUALITIES := {
 ## Size of the HUD v4 parts in percent (TASK-346a), one of HudSize.STEPS.
 const HUD_SIZE_KEY := "hud_size"
 const MOVING_BACKGROUND_KEY := "moving_background"
+## The last choices of the Skirmish page (TASK-345d), SkirmishModel's keys.
+const SKIRMISH_SECTION := "skirmish"
 
 
 ## The locale with a region stripped ("pl_PL" -> "pl"); "" when it is not one of LOCALES.
@@ -169,4 +171,23 @@ static func save_moving_background(on: bool, path: String = PATH) -> bool:
 	var config := ConfigFile.new()
 	config.load(path)
 	config.set_value(GRAPHICS_SECTION, MOVING_BACKGROUND_KEY, on)
+	return config.save(path) == OK
+
+
+## The stored Skirmish choices; {} when there is no file. SkirmishModel checks every value.
+static func load_skirmish(path: String = PATH) -> Dictionary:
+	var config := ConfigFile.new()
+	var result := {}
+	if config.load(path) != OK or not config.has_section(SKIRMISH_SECTION):
+		return result
+	for key in config.get_section_keys(SKIRMISH_SECTION):
+		result[key] = config.get_value(SKIRMISH_SECTION, key)
+	return result
+
+
+static func save_skirmish(choices: Dictionary, path: String = PATH) -> bool:
+	var config := ConfigFile.new()
+	config.load(path)  # a missing file just starts a new one
+	for key: String in choices:
+		config.set_value(SKIRMISH_SECTION, key, choices[key])
 	return config.save(path) == OK
