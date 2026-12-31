@@ -4,8 +4,8 @@ extends RefCounted
 ## from the game seed and the player, so no battle's `GameState.rng` is drawn from.
 
 
-## One of `faction`'s ready-made brigades that are valid at `budget` points, the same for the same
-## arguments; null when none is.
+## One of `faction`'s ready-made brigades for the limit `budget` (ReadyBrigades.of_limit), the same
+## for the same arguments; null when there is none.
 static func draw(
 	faction: StringName,
 	budget: int,
@@ -18,10 +18,7 @@ static func draw(
 		catalog = ReadyBrigades.shipped()
 	if rules == null:
 		rules = BrigadeRules.shipped()
-	var valid: Array[ReadyBrigade] = []
-	for ready in catalog.of_faction(faction):
-		if ready.brigade(rules).validate(rules, budget) == "":
-			valid.append(ready)
+	var valid := catalog.of_limit(faction, budget, rules)
 	if valid.is_empty():
 		return null
 	var rng := RandomNumberGenerator.new()

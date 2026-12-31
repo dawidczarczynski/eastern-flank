@@ -12,6 +12,8 @@ static var _shipped: BrigadeRules
 @export var budget: int
 ## Most units (vehicles + squads) of a brigade.
 @export var unit_limit: int
+## A ready-made brigade serves a point limit only within this many points below it.
+@export var ready_window: int = 30
 @export var rows: Array[BrigadeRow] = []
 ## Every detachment of every faction; Brigade.battle_companies fields them in this order.
 @export var detachments: Array[BrigadeDetachment] = []

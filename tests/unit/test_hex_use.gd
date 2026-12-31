@@ -22,6 +22,7 @@ const IMPORT := "importer data: regions and chunks are cut on the lattice"
 const GROUND := "lattice data: ground height, water and obstacles at a point"
 const MENU := "the saved campaign's formations stand on operational hexes; drawn as points"
 const PLACES := "starting places of a side, taken from tile centres"
+const OPERATIONAL_PLACES := "a skirmish place is two neighbouring operational hexes"
 
 ## File (relative to ROOT, without .gd) -> why it still uses Hex / HexGrid.
 const ALLOWED := {
@@ -92,6 +93,7 @@ const ALLOWED_CORE := {
 	"core/data/region_rails": IMPORT,
 	"core/data/region_roads": IMPORT,
 	"core/data/region_water": IMPORT,
+	"core/data/skirmish_settings": OPERATIONAL_PLACES,
 	"core/data/tactical_layer": IMPORT,
 	"core/data/town_ground": IMPORT,
 	"core/hex_dem": GROUND,
@@ -104,6 +106,7 @@ const ALLOWED_CORE := {
 	"core/river_widths": LINKS,
 	"core/scenario": PLACES,
 	"core/sight_bounds": GROUND,
+	"core/skirmish": PLACES,
 	"core/tactical_line_of_sight": PITCH,
 	"core/tactical_map": TILE,
 	"core/tactical_space": PITCH,

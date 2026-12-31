@@ -102,4 +102,12 @@ New chapter "Skirmish": settings, the two limits, the three missions and their w
 
 ## Implementation notes
 
-_Not started._
+### A. Logic (done; view not started)
+
+- `Skirmish.build(side, place, mission, limit, own, enemy, seed)` (`src/core/skirmish.gd`) returns the `BattleSetup` or null (unknown id, wrong faction, a brigade with problems at `limit`, no room). `Skirmish.next_seed(seed)` for "Fight again".
+- Data: `data/battle/skirmish.tres` (`SkirmishSettings`, `SkirmishPlace`, `SkirmishMission`). Cut size, turn limit, spacing, 760 m and the goal radius come from `data/operational/contact.tres`; the unit cap is `BrigadeRules.unit_limit` (60).
+- `hold_most` decides at the turn limit only when no `hold_hexes` condition is met. `ContactMap.deploy` is split into `deploy_third` and `deploy_around`; with one goal it behaves as before.
+- Ready-made brigades: 8 for 250 added (ids `*_250`, same display names as the 350 ones). `ReadyBrigades.of_limit(faction, limit, rules)` (window `BrigadeRules.ready_window` = 30) serves the draw and the Enemy list.
+- Places: the hexes of the task are unchanged. Passable share per third (west / middle / east): Szurpiły 99 / 99 / 93 %, Augustów 81 / 96 / 95 %, Kuźnica 100 / 100 / 100 %. The cuts contain Lake Szurpiły, Augustów Forest (874 of 1200 tiles forest) and the village of Kuźnica.
+- For the view: `SkirmishSettings.shipped()` (`sides`, `places`, `missions`, `limits`, `enemy_of`); `SkirmishMission.player_index()`; "Any" = `BrigadeDraw.draw(enemy, limit, seed, 1 - player_index()).brigade()`, kept for "Fight again"; `Brigade.validate(rules, limit)` for the reason. `setup.missions[i].formation_name` is empty (set it to the brigade's name if the briefing needs it). `intent_key` is the mission's sentence, worded for the player, so do not show it for the enemy.
+- The briefing (`battle_briefing.gd`) does not know `hold_most` yet, and names one goal only: view work.

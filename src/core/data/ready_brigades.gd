@@ -32,6 +32,21 @@ func of_faction(faction: StringName) -> Array[ReadyBrigade]:
 	return result
 
 
+## `faction`'s brigades for the point limit `limit`: valid at it and at most
+## BrigadeRules.ready_window points below, so a brigade made for one limit does not serve another.
+## The AI's draw and the Enemy list of a skirmish (TASK-345d).
+func of_limit(faction: StringName, limit: int, rules: BrigadeRules) -> Array[ReadyBrigade]:
+	var result: Array[ReadyBrigade] = []
+	for ready in of_faction(faction):
+		var brigade := ready.brigade(rules)
+		if (
+			brigade.validate(rules, limit) == ""
+			and brigade.points(rules) >= limit - rules.ready_window
+		):
+			result.append(ready)
+	return result
+
+
 ## "" when every brigade has its own id and is valid at the budget of `rules`.
 func problem(rules: BrigadeRules) -> String:
 	for ready in brigades:
