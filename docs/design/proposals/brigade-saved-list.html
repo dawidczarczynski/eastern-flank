@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Saved brigades in the builder: proposal</title><link rel="stylesheet" href="../hud_v4/common.css"><style>
+@font-face{font-family:B;src:url(../hud_v4/assets/B612-Regular.ttf)}@font-face{font-family:B;font-weight:700;src:url(../hud_v4/assets/B612-Bold.ttf)}
+body{display:block;overflow:auto;height:auto;user-select:none}h1{font-size:15px;padding:12px 14px 4px;color:#fff}p.n{padding:0 14px 8px;color:var(--soft);max-width:900px}
+.fr{position:relative;width:1280px;height:720px;overflow:hidden;margin:0 14px 18px}.fr iframe{position:absolute;left:0;top:-25px;width:1280px;height:745px;border:0;pointer-events:none}
+.r2{position:absolute;right:14px;bottom:12px;display:flex;gap:12px;background:#0d3158;padding:0 0 0 12px}
+/* saved list: stands on the ribbon, right edge in line with the ribbon's buttons */
+.sv{position:absolute;right:14px;bottom:56px;width:330px;max-height:420px;padding:10px 12px 12px;background:linear-gradient(rgba(14,58,106,.94),rgba(8,36,70,.97));border:1px solid var(--line);border-radius:3px}
+.sv h2{font-size:14px;color:#fff;margin-bottom:6px}.rw{display:grid;grid-template-columns:1fr auto 22px;gap:10px;align-items:center;height:40px;padding:0 6px;margin:0 -6px;border-radius:3px;color:var(--soft);font-size:11px}
+.rw b{display:block;color:#fff;font-size:12px}.rw em{font-style:normal;font-weight:700;font-size:13px;color:#fff}.rw.h{background:rgba(111,182,255,.24)}.rw .bad{color:#ffb0a5}.rw u{text-decoration:none;width:18px;height:18px;text-align:center;line-height:18px;border-radius:2px;color:var(--ice)}
+.rw.q{background:rgba(255,128,112,.18);grid-template-columns:1fr auto auto}
+.as{position:absolute;right:14px;bottom:56px;display:flex;gap:12px;align-items:center;padding:8px 12px;background:rgba(8,36,70,.97);border:1px solid var(--line);border-radius:3px;color:#fff}
+.pb{position:absolute;left:319px;top:512px;color:#ffb0a5;font-size:12px}.yr{position:absolute;left:319px;top:158px;display:flex;gap:4px;align-items:center;font-size:11px;color:var(--soft)}.yr .gh{height:22px;padding:0 7px;font-size:11px}
+</style></head><body>
+<div class="ban"><b>PROPOSAL · TASK-345c · 2026-12-31 · variant A chosen by the agent (autonomous run), waiting for the human's look</b></div>
+<h1>A. "Open" beside Save, list on the ribbon (chosen)</h1><p class="n">Any number of brigades; the builder stays as accepted. A click loads (Undo brings the old one back), ✕ asks in the row. Only brigades of this side. A broken one shows its first problem in red.</p>
+<div class="fr"><iframe src="../hud_v4/brigade-builder.html"></iframe><div class="r2"><button class="gh">Undo</button><button class="gh">Clear</button><button class="gh on">Open</button><button class="gh">Save</button><button class="go">Fight</button></div>
+<div class="sv"><h2>Your brigades</h2><div class="rw h"><span><b>Suwałki Guard</b>42 units</span><em>345</em><u>✕</u></div><div class="rw"><span><b>Iron Bridge</b>38 units</span><em>250</em><u></u></div><div class="rw"><span><b>Old Guard</b><span class="bad">20 points too many</span></span><em style="color:#ffb0a5">370</em><u></u></div><div class="rw q"><span><b>Delete River Line?</b></span><button class="go f">Delete</button><button class="gh">Keep</button></div></div></div>
+<h1>A. Saving under a taken name, and an opened brigade that breaks a rule</h1><p class="n">The question stands where the list does. The problems stand under the slots; Fight is dimmed until they are gone.</p>
+<div class="fr"><iframe src="../hud_v4/brigade-builder.html#over"></iframe><div class="r2"><button class="gh">Undo</button><button class="gh">Clear</button><button class="gh">Open</button><button class="gh on">Save</button><button class="go" style="opacity:.4">Fight</button></div>
+<div class="as"><span>You already have a brigade called Suwałki Guard.</span><button class="go">Replace it</button><button class="gh">Cancel</button></div><div class="pb ts">20 points too many</div></div>
+<h1>B. A second line of buttons under "Start from"</h1><p class="n">Always in sight, but it wraps after four or five brigades, pushes the slots down and has no room for points, problems or delete.</p>
+<div class="fr"><iframe src="../hud_v4/brigade-builder.html"></iframe><div class="yr ts"><span>Yours</span><button class="gh on">Suwałki Guard</button><button class="gh">Iron Bridge</button><button class="gh">Old Guard</button><button class="gh">River Line</button></div></div>
+</body></html>
