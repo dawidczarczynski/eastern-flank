@@ -32,8 +32,14 @@ static func save(record: CampaignRecord, path: String, summary: CampaignSummary 
 		err = FileAccess.get_open_error()
 		push_error("Cannot write %s: %s" % [temp, error_string(err)])
 		return err
-	file.store_string(record.to_json())
+	var written := file.store_string(record.to_json())
+	file.flush()
+	written = written and file.get_error() == OK
 	file.close()
+	if not written:  # e.g. the disk is full: the old save must stay
+		push_error("Cannot write %s" % temp)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+		return ERR_FILE_CANT_WRITE
 	err = DirAccess.rename_absolute(
 		ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(path)
 	)
