@@ -24,73 +24,37 @@ const SALT := 0x215F
 static func make(
 	rect_m: Rect2, axes: Array, look: CoverLook, settings: RealParcelLook, seed_value: int
 ) -> Dictionary:
+	var s := settings.fill_cell_m
+	var first := Vector2i((rect_m.position / s).floor()) - Vector2i.ONE
+	var last := Vector2i((rect_m.end / s).floor()) + Vector2i.ONE
+	var columns := last.x - first.x + 1
+	# The field systems on the worker threads, row by row; put together in order (same result).
+	var made: Array = []
+	made.resize(last.y - first.y + 1)
+	var row := func(j: int) -> void:
+		var systems: Array[Dictionary] = []
+		for i in columns:
+			var cell := first + Vector2i(i, j)
+			if rect_m.grow(s).has_point(_site(cell, s, settings.fill_jitter, seed_value)):
+				systems.append(
+					_system(
+						cell, ID_BASE + (j * columns + i) * 256, axes, look, settings, seed_value
+					)
+				)
+		made[j] = systems
+	WorkerCrew.spread(row, made.size(), "Parcel fill")
 	var polygons: Array[Dictionary] = []
 	var hedges: Array[PackedVector2Array] = []
 	var edges: Array[PackedVector2Array] = []
 	var seen := {}
-	var s := settings.fill_cell_m
-	var first := Vector2i((rect_m.position / s).floor()) - Vector2i.ONE
-	var last := Vector2i((rect_m.end / s).floor()) + Vector2i.ONE
-	var m := MapScale.metres_per_unit
-	for cz in range(first.y, last.y + 1):
-		for cx in range(first.x, last.x + 1):
-			var cell := Vector2i(cx, cz)
-			var site := _site(cell, s, settings.fill_jitter, seed_value)
-			if not rect_m.grow(s).has_point(site):
-				continue
-			var ring := _cell_ring(cell, s, settings.fill_jitter, seed_value)
-			if ring.size() < 3:
-				continue
-			var key := FieldParcels.hash4(seed_value, cx, cz, SALT)
-			var angle := _direction(site, axes, 1.5 * s, key)
-			var u := Vector2(cos(angle), sin(angle))
-			var v := Vector2(-u.y, u.x)
-			var lo := Vector2(INF, INF)
-			var hi := Vector2(-INF, -INF)
-			for p in ring:
-				lo = lo.min(Vector2(p.dot(u), p.dot(v)))
-				hi = hi.max(Vector2(p.dot(u), p.dot(v)))
-			var leaves: Array[Rect2] = []
-			var cuts: Array = []
-			var big := FieldParcels.unit_hash(key, 9, 0, 0) < settings.fill_big_share
-			_split(Rect2(lo, hi - lo), key, 0, settings, leaves, cuts, big)
-			var index := 0
-			var kept := polygons.size()
-			for leaf in leaves:
-				index += 1
-				var poly := PackedVector2Array(
-					[
-						u * leaf.position.x + v * leaf.position.y,
-						u * leaf.end.x + v * leaf.position.y,
-						u * leaf.end.x + v * leaf.end.y,
-						u * leaf.position.x + v * leaf.end.y,
-					]
-				)
-				poly = clip_convex(poly, ring)
-				if poly.size() < 3:
-					continue
-				var rings: Array[PackedVector2Array] = [poly]
-				if RealParcels.area(rings) < settings.min_parcel_ha * 10000.0:
-					continue
-				if look != null and not _shows(poly, look, m):
-					continue
-				var id := ID_BASE + ((cz - first.y) * (last.x - first.x + 1) + cx - first.x) * 256
-				var use := &"farmland"
-				var draw := FieldParcels.unit_hash(key, 19, index, 0)
-				if draw < settings.fill_meadow_share:
-					use = &"meadow"
-				polygons.append({"rings": rings, "landuse": use, "id": id + index, "axis": angle})
-			if polygons.size() == kept:
+	for systems: Array[Dictionary] in made:
+		for system in systems:
+			if system.is_empty():
 				continue  # nothing of this field system shows
-			for cut: Array in cuts:
-				var a: Vector2 = cut[0]
-				var b: Vector2 = cut[1]
-				var line := clip_segment(u * a.x + v * a.y, u * b.x + v * b.y, ring)
-				if line.size() != 2:
-					continue
-				edges.append(line)
-				if FieldParcels.unit_hash(cut[2], 17, 0, 0) < settings.split_hedge_share:
-					hedges.append(line)
+			polygons.append_array(system["polygons"])
+			edges.append_array(system["edges"])
+			hedges.append_array(system["hedges"])
+			var ring: PackedVector2Array = system["ring"]
 			for i in ring.size():
 				var a := ring[i]
 				var b := ring[(i + 1) % ring.size()]
@@ -102,8 +66,76 @@ static func make(
 				if not seen.has(key4):
 					seen[key4] = true
 					edges.append(PackedVector2Array([a, b]))
-			hedges.append_array(_system_hedges(cell, ring, s, settings, seed_value))
 	return {"polygons": polygons, "hedges": hedges, "edges": edges}
+
+
+## The field system of grid cell `cell`: {polygons (ids from `first_id` + 1), edges (its splits),
+## hedges, ring (its border)}; empty when no parcel of it shows. Pure, for the worker threads.
+static func _system(
+	cell: Vector2i,
+	first_id: int,
+	axes: Array,
+	look: CoverLook,
+	settings: RealParcelLook,
+	seed_value: int
+) -> Dictionary:
+	var s := settings.fill_cell_m
+	var m := MapScale.metres_per_unit
+	var ring := _cell_ring(cell, s, settings.fill_jitter, seed_value)
+	if ring.size() < 3:
+		return {}
+	var key := FieldParcels.hash4(seed_value, cell.x, cell.y, SALT)
+	var angle := _direction(_site(cell, s, settings.fill_jitter, seed_value), axes, 1.5 * s, key)
+	var u := Vector2(cos(angle), sin(angle))
+	var v := Vector2(-u.y, u.x)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p in ring:
+		lo = lo.min(Vector2(p.dot(u), p.dot(v)))
+		hi = hi.max(Vector2(p.dot(u), p.dot(v)))
+	var leaves: Array[Rect2] = []
+	var cuts: Array = []
+	var big := FieldParcels.unit_hash(key, 9, 0, 0) < settings.fill_big_share
+	_split(Rect2(lo, hi - lo), key, 0, settings, leaves, cuts, big)
+	var polygons: Array[Dictionary] = []
+	var index := 0
+	for leaf in leaves:
+		index += 1
+		var poly := PackedVector2Array(
+			[
+				u * leaf.position.x + v * leaf.position.y,
+				u * leaf.end.x + v * leaf.position.y,
+				u * leaf.end.x + v * leaf.end.y,
+				u * leaf.position.x + v * leaf.end.y,
+			]
+		)
+		poly = clip_convex(poly, ring)
+		if poly.size() < 3:
+			continue
+		var rings: Array[PackedVector2Array] = [poly]
+		if RealParcels.area(rings) < settings.min_parcel_ha * 10000.0:
+			continue
+		if look != null and not _shows(poly, look, m):
+			continue
+		var use := &"farmland"
+		if FieldParcels.unit_hash(key, 19, index, 0) < settings.fill_meadow_share:
+			use = &"meadow"
+		polygons.append({"rings": rings, "landuse": use, "id": first_id + index, "axis": angle})
+	if polygons.is_empty():
+		return {}
+	var edges: Array[PackedVector2Array] = []
+	var hedges: Array[PackedVector2Array] = []
+	for cut: Array in cuts:
+		var a: Vector2 = cut[0]
+		var b: Vector2 = cut[1]
+		var line := clip_segment(u * a.x + v * a.y, u * b.x + v * b.y, ring)
+		if line.size() != 2:
+			continue
+		edges.append(line)
+		if FieldParcels.unit_hash(cut[2], 17, 0, 0) < settings.split_hedge_share:
+			hedges.append(line)
+	hedges.append_array(_system_hedges(cell, ring, s, settings, seed_value))
+	return {"polygons": polygons, "edges": edges, "hedges": hedges, "ring": ring}
 
 
 ## The jittered site of grid cell `cell`.
