@@ -46,11 +46,27 @@ static func reason_line(state: OperationalState, event: Dictionary, viewer := 0)
 	return text
 
 
-## The second line: "Nobody wins." after a nuclear attack, else the round count.
-static func detail_line(state: OperationalState, event: Dictionary) -> String:
+## The second line: "Nobody wins." after a nuclear attack, else what the war was: turns, battles
+## and the viewer's brigades lost (counted from the journal).
+static func detail_line(state: OperationalState, event: Dictionary, viewer := 0) -> String:
 	if event.get("reason") == &"nuclear_use":
 		return _t("Nobody wins.")
-	return _t("Rounds played: %d") % rounds_played(state, event)
+	var battles := 0
+	var won := 0
+	var lost := 0
+	for entry in state.journal.entries_for(viewer):
+		if entry.kind == &"battle_resolved":
+			battles += 1
+			won += 1 if int(entry.args.get("winner", -1)) == viewer else 0
+		elif entry.kind == &"formation_destroyed" and int(entry.args.get("player", -1)) == viewer:
+			lost += 1
+	var left := state.formations.filter(
+		func(f: Formation) -> bool: return f.owner_id == viewer and f.strength() > 0
+	)
+	return (
+		_t("Turns: %d. Battles: %d, won: %d. Your brigades lost: %d of %d.")
+		% [rounds_played(state, event), battles, won, lost, left.size() + lost]
+	)
 
 
 ## The operation ends at a round boundary after `turn` was raised, except by a nuclear attack or
@@ -70,50 +86,48 @@ static func scores(state: OperationalState, event: Dictionary) -> Dictionary:
 	return OperationVictory.score(state, state.definition)
 
 
-## Table rows [label, side 0 points, side 1 points] (strings): one row per held objective, the
-## escalation penalty and the total. Empty without a score.
-static func table_rows(state: OperationalState, event: Dictionary) -> Array[PackedStringArray]:
+## Table rows [label, the viewer's points, the enemy's points] (strings, "" for none): the names of
+## the sides, one row per goal that brought points, what raising the war cost and the sum. Empty
+## without a score.
+static func table_rows(
+	state: OperationalState, event: Dictionary, viewer := 0
+) -> Array[PackedStringArray]:
 	var payload := scores(state, event)
 	var rows: Array[PackedStringArray] = []
 	if payload.is_empty():
 		return rows
+	var order: Array[int] = [viewer, 1 - viewer]
+	rows.append(PackedStringArray(["", _t("You"), StaffMapTurnBar.side_name(state, 1 - viewer)]))
 	var ids: Array[StringName] = []
-	for side in 2:
+	for side in order:
 		for line in payload[side]["lines"]:
 			if not ids.has(line["id"]):
 				ids.append(line["id"])
 	for id in ids:
 		var row := PackedStringArray([_line_label(state, id)])
-		for side in 2:
+		for side in order:
 			var points := ""
 			for line in payload[side]["lines"]:
 				if line["id"] == id:
-					points = "+%d" % int(line["points"])
-			row.append(points if points != "" else "–")
+					points = str(int(line["points"]))
+			row.append(points)
 		rows.append(row)
-	(
-		rows
-		. append(
-			PackedStringArray(
-				[
-					_t("Escalation"),
-					_signed(payload[0]["escalation_penalty"]),
-					_signed(payload[1]["escalation_penalty"]),
-				]
-			)
-		)
-	)
-	rows.append(
-		PackedStringArray([_t("Total"), str(payload[0]["total"]), str(payload[1]["total"])])
-	)
+	var cost := PackedStringArray([_t("Raising the war")])
+	var sum := PackedStringArray([_t("Points")])
+	for side in order:
+		var penalty := int(payload[side]["escalation_penalty"])
+		cost.append(_signed(penalty) if penalty != 0 else "")
+		sum.append(_signed(int(payload[side]["total"])))
+	rows.append(cost)
+	rows.append(sum)
 	return rows
 
 
 static func _line_label(state: OperationalState, id: StringName) -> String:
 	if id == &"gap_open":
-		return _t("Suwałki–Kaunas link connected")
+		return _t("Road to Kaunas open")
 	if id == &"corridor":
-		return _t("Kaliningrad–Belarus link connected")
+		return _t("Road to Belarus open")
 	if state.definition != null:
 		for objective in state.definition.objectives:
 			if objective.id == id:
@@ -121,8 +135,9 @@ static func _line_label(state: OperationalState, id: StringName) -> String:
 	return String(id)
 
 
+## With a real minus sign.
 static func _signed(value: int) -> String:
-	return "%d" % value if value <= 0 else "+%d" % value
+	return str(value) if value >= 0 else "−%d" % -value
 
 
 static func _t(key: String) -> String:

@@ -12,12 +12,9 @@ extends FramedPanel
 
 signal close_requested
 
-## TABBED = the right-hand tabbed dock (TASK-174a): flush with the right edge under the turn bar,
-## placed inside the dock view, which slides it in.
-enum Dock { LEFT, RIGHT, TABBED }
+enum Dock { LEFT, RIGHT }
 
 const WIDTH_DEFAULT := 330.0
-const WIDTH_REPORT := 420.0
 const MARGIN := 16.0
 const TOP_GAP := 18.0  # under the bars at the top
 const CHAMFERS := Vector4(0, 16, 0, 16)
@@ -70,8 +67,6 @@ func close() -> bool:
 
 ## Top-left corner of a window of `width` docked on `side` in a viewport `viewport_width` wide.
 static func dock_position(side: Dock, viewport_width: float, width: float) -> Vector2:
-	if side == Dock.TABBED:
-		return Vector2(viewport_width - width, StaffMapInsets.top)
 	if side == Dock.RIGHT:
 		return Vector2(viewport_width - MARGIN - width, StaffMapInsets.top + TOP_GAP)
 	return Vector2(MARGIN, StaffMapInsets.top + TOP_GAP)
@@ -84,7 +79,7 @@ func dock(viewport_width: float) -> void:
 	if glass:
 		position = (GLASS_CORNER * HudSize.factor()).round()
 	var parent := get_parent_control()
-	if parent != null and dock_side != Dock.TABBED:  # keep clear of the bottom bar
+	if parent != null:  # keep clear of the bottom bar
 		var floor_y := parent.size.y - StaffMapInsets.bottom - MARGIN
 		position.y = clampf(position.y, 8.0, maxf(floor_y - size.y, 8.0))
 

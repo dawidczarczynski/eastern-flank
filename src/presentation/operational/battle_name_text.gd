@@ -20,7 +20,7 @@ static func place_line(namer: Callable, coord: Vector2i) -> String:
 	var named := StaffMapPlaceName.named(namer, coord)
 	if named != "":
 		return named
-	return TranslationServer.translate("HEX %s") % StaffMapContactNotice.hex_text(coord)
+	return TranslationServer.translate("HEX %s") % StaffMapContactModel.hex_text(coord)
 
 
 ## [phrase, place] for a situation key; [] without one.

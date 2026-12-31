@@ -384,21 +384,16 @@ func test_strike_outcome_words_carry_the_strike_colours() -> void:
 	assert_true(bb.contains("[color=#e07c5e]3[/color]"), bb)
 
 
-func test_side_shape_and_tag() -> void:
+func test_side_of_an_entry() -> void:
 	var state := _state()
 	var own := _entry(&"formation_moved", &"move", 0, {"formation_id": "f"})
 	assert_eq(StaffMapJournalText.line(own, 0, state)["side"], StaffMapJournalText.OWN)
 	assert_eq(StaffMapJournalText.line(own, 1, state)["side"], StaffMapJournalText.ENEMY)
-	assert_eq(StaffMapJournalText.line(own, 0, state)["tag"], "MOV")
 	var politics := _entry(&"sanctuary_breach", &"politics", -1, {"country": "ru"})
 	assert_eq(StaffMapJournalText.line(politics, 0, state)["side"], StaffMapJournalText.NEUTRAL)
-	assert_eq(StaffMapJournalText.line(politics, 0, state)["tag"], "POL")
-	var strike := _entry(&"strike", &"strike", 1, {"means": "x"})
-	assert_eq(StaffMapJournalText.line(strike, 0, state)["tag"], "STR")
 	var battle := _entry(&"formation_retreated", &"battle", -1, {"formation_id": "e"})
 	assert_eq(StaffMapJournalText.line(battle, 0, state)["side"], StaffMapJournalText.ENEMY)
 	assert_eq(StaffMapJournalText.line(battle, 1, state)["side"], StaffMapJournalText.OWN)
-	assert_eq(StaffMapJournalText.line(battle, 0, state)["tag"], "BTL")
 
 
 func test_place_line_uses_the_namer_and_falls_back_to_the_hex() -> void:
@@ -414,20 +409,14 @@ func test_place_line_uses_the_namer_and_falls_back_to_the_hex() -> void:
 	assert_eq(StaffMapJournalText.line(none, 0, state)["place"], "")
 
 
-func test_turn_header_has_the_date_and_the_day_night_range() -> void:
+func test_heading_names_the_date_the_part_of_the_day_and_the_turn() -> void:
 	var state := _state()
-	var day := StaffMapJournalText.turn_header(1, state)
-	assert_eq(day["title"], "TURN 1")
-	assert_eq(day["date"], "14 JUN")
-	assert_eq(day["range"], "DAY 06–18")
-	assert_eq(day["text"], "14 JUN · DAY 06–18")
-	var night := StaffMapJournalText.turn_header(2, state)
-	assert_eq(night["range"], "NIGHT 18–06")
-	assert_eq(StaffMapJournalText.turn_header(3, state)["date"], "15 JUN")
+	state.turn = 3
+	assert_eq(StaffMapJournalText.heading(1, state), "14 June, day, turn 1")
+	assert_eq(StaffMapJournalText.heading(2, state), "14 June, night, turn 2")
+	assert_eq(StaffMapJournalText.heading(3, state), "15 June, day, turn 3 (now)")
 	state.start_date = ""
-	assert_eq(
-		StaffMapJournalText.turn_header(1, state)["text"], "DAY 06–18", "no date, only the range"
-	)
+	assert_eq(StaffMapJournalText.heading(1, state), "Day, turn 1", "no date")
 
 
 func test_filters_match_the_category() -> void:

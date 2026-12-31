@@ -9,7 +9,6 @@ signal fight_again_pressed
 signal change_setup_pressed
 signal main_menu_pressed
 
-const SHADER := preload("res://assets/shaders/battle_result_backdrop.gdshader")
 ## Design width and the gap between the sides.
 const WIDTH := 940.0
 const SIDE_GAP := 56.0
@@ -51,7 +50,7 @@ func _init(campaign := false) -> void:
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_backdrop()
+	add_child(HudBackdrop.new())
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_theme_constant_override(&"separation", 0)
 	add_child(_column)
@@ -151,19 +150,6 @@ func _place() -> void:
 		size.y * CENTRE - _column.size.y * 0.5, EDGE, maxf(EDGE, size.y - _column.size.y - EDGE)
 	)
 	_column.position = Vector2((size.x - width) * 0.5, top).round()
-
-
-func _build_backdrop() -> void:
-	var copy := BackBufferCopy.new()
-	copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	add_child(copy)
-	var fill := ColorRect.new()
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	fill.material = material
-	add_child(fill)
 
 
 func _build_side(enemy: bool) -> void:

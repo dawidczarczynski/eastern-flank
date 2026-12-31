@@ -16,6 +16,11 @@ const LOST_ALPHA := 0.17
 const FONT_SIZE := 11
 const OF_TEXT := "%d of %d"
 
+## Off: only the drawings, without "n of m" and the names (the battle begins).
+var labelled := true:
+	set(value):
+		labelled = value
+		apply_hud_size()
 var _types: Array = []  # {"type", "total", "left"}
 var _nato := true
 var _mirrored := false
@@ -30,7 +35,7 @@ func _init() -> void:
 
 
 func apply_hud_size() -> void:
-	custom_minimum_size.y = (HEIGHT + LABELS) * HudSize.factor() * _shrink
+	custom_minimum_size.y = (HEIGHT + (LABELS if labelled else 1.0)) * HudSize.factor() * _shrink
 	_lay_out()
 
 
@@ -89,8 +94,8 @@ func _lay_out() -> void:
 	for i in _types.size():
 		var drawn := copies(_types[i]["total"], _types[i]["left"]).x
 		var drawing := sizes[i].x * scale_px + (drawn - 1) * STEP.x * k
-		var words := maxf(_text_width(words_of(i), true), _text_width(_name_of(i), false))
-		widths.append(maxf(maxf(drawing, words), MIN_COLUMN * k))
+		var text := maxf(_text_width(words_of(i), true), _text_width(_name_of(i), false))
+		widths.append(maxf(maxf(drawing, text), MIN_COLUMN * k) if labelled else drawing)
 		sum += widths[i]
 	# Columns wider than the strip give the room back evenly (the words may then touch).
 	var squeeze := minf(1.0, size.x / maxf(sum, 1.0))
@@ -141,23 +146,25 @@ func _text_width(words: String, bold: bool) -> float:
 func _draw() -> void:
 	var k := HudSize.factor() * _shrink
 	draw_rect(Rect2(0.0, HEIGHT * k, size.x, 1.0), HudColors.LINE)
+	if not labelled:
+		return
 	var size_px := roundi(FONT_SIZE * k)
 	for i in _columns.size():
 		for line in 2:
 			var bold := line == 0
-			var words := words_of(i) if bold else _name_of(i)
+			var text := words_of(i) if bold else _name_of(i)
 			var x := _columns[i].x
 			if _mirrored:
-				x += _columns[i].y - _text_width(words, bold)
+				x += _columns[i].y - _text_width(text, bold)
 			var at := Vector2(x, (HEIGHT + 15.0 + 14.0 * line) * k)
 			var face := HudPaint.font(bold)
 			draw_string_outline(
-				face, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 3, HudColors.TEXT_OUTLINE
+				face, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 3, HudColors.TEXT_OUTLINE
 			)
 			draw_string(
 				face,
 				at,
-				words,
+				text,
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
 				size_px,

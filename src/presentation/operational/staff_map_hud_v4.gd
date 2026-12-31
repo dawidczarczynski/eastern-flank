@@ -196,6 +196,14 @@ func _show_end_words() -> void:
 		)
 
 
+## Under a full screen of the campaign only the time line and Menu stay.
+func set_quiet(quiet: bool) -> void:
+	for part: Control in [_row, ribbon, _hex, _info]:
+		part.visible = not quiet
+	_war.disabled = quiet
+	_war.mouse_filter = Control.MOUSE_FILTER_IGNORE if quiet else Control.MOUSE_FILTER_STOP
+
+
 ## Lights the tab and the buttons of what is open: `tab` one of TABS, `open` ids of BUTTONS.
 func set_open(tab: StringName, open: Array[StringName]) -> void:
 	for id: StringName in _tabs:

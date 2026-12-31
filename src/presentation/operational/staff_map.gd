@@ -22,7 +22,7 @@ extends Node3D
 ## cursor; Ctrl + wheel or Q / E pitch, V flat <-> tilted; clamped to the map. G toggles the
 ## grid, B the country borders and names, N the place names (TASK-112),
 ## Esc (nothing selected) / Back returns to the menu.
-## Contacts (TASK-094a / 094c): the notice's Play battle (B) hands the simulation and the view
+## Contacts (TASK-094a / 094c): Fight this battle (B) hands the simulation and the view
 ## settings to Session and opens the battle scene; coming back (Session.take_simulation) the map
 ## is rebuilt around the same simulation, the view restored and the battle's short result shown
 ## (StaffMapBattleResult). Saving (TASK-094d): F5 or the Save button writes the campaign
@@ -34,7 +34,7 @@ extends Node3D
 
 ## The windows that share the left edge of the screen: only one is open at a time, opening one
 ## closes the others (a strike report is only hidden – J brings it back).
-enum LeftWindow { REPORT, COUNTRY_CARD, DEBUG, OPTIONS, MENU, OBJECTIVES, LEVELS, SUPPORT }
+enum LeftWindow { REPORT, COUNTRY_CARD, DEBUG, OPTIONS, MENU, OBJECTIVES, LEVELS, SUPPORT, JOURNAL }
 ## (The ladder window is a full-screen overlay: opening it closes all of them, see
 ## `_close_other_windows`; opening any of them closes it.)
 
@@ -43,7 +43,6 @@ const CARD_SLOT_WIDTH := 470
 const ACTION_GRID := &"grid"
 const ACTION_NAMES := &"names"
 const ACTION_BORDERS := &"borders"
-const DOCK_SLIDE_SECONDS := 0.2  # the dock slides and the map follows (ease-out)
 const ACTION_POLITICS := &"politics"
 const ACTION_FLAT := &"flat"
 const ACTION_COVER := &"cover"
@@ -143,12 +142,8 @@ var _exit_confirm: StaffMapExitConfirm  # "leave the operation?" (offers a save 
 var _unsaved := false  # the operation changed since the last save (or since it was built)
 var _options: StaffMapOptionsWindow  # map layer toggles under the MAP button
 var _journal: StaffMapJournalWindow  # the operational journal (JRN, J)
-var _journal_ring: StaffMapJournalRing
+var _place_ring: StaffMapPlaceRing  # round the place of the chosen journal line or goal
 var _journal_dirty := false
-var _dock := StaffMapRightDock.new()  # the right dock: the journal (TASK-174a)
-var _dock_view: StaffMapRightDockView
-var _dock_inset := 0.0  # animated screen px the dock covers (0 .. StaffMapRightDock.WIDTH)
-var _dock_tween: Tween
 var _objectives: StaffMapObjectivesWindow  # what the operation is scored on (O)
 var _bar: ActionBar
 var _hud: CanvasLayer
@@ -197,6 +192,8 @@ var _report: StaffMapTurnReport
 var _left_column_y := 130.0
 var _contacts: StaffMapContacts
 var _result_notice: StaffMapBattleResult
+var _screens_seen := [false, false]  # a screen is up, it is the end of the war
+var _last_result := {}  # {"setup", "result", "events"} of the battle it shows
 var _resumed := false  # the simulation came back from a played battle (Session)
 var _marks := StaffMapTurnMarks.new()
 var _ai_turn_key := -1  # turn * 2 + player of the AI turn already played
@@ -327,7 +324,7 @@ func _process(delta: float) -> void:
 	_sync_action_bar()
 	_sync_insets()
 	_sync_left_column()
-	_tick_journal(delta)
+	_tick_journal()
 	advance_slide(delta)
 	play_ai_turn_if_due()
 	if _strike != null:
@@ -341,13 +338,15 @@ func _process(delta: float) -> void:
 
 
 ## Per frame: the journal is rebuilt once after new events while open; the ring follows the camera.
-func _tick_journal(delta: float) -> void:
+func _tick_journal() -> void:
 	if _journal_dirty:
 		_journal_dirty = false
 		_journal.refresh()
-	if _journal_ring != null and _journal_ring.is_active():
-		_journal_ring.y_scale = cos(deg_to_rad(_pitch))
-		_journal_ring.tick(delta, _screen_of_hex)
+	if _place_ring == null or not _place_ring.is_active():
+		return
+	if not _journal.place_chosen() and _objectives.selected_row() < 0:
+		_place_ring.clear()
+	_place_ring.follow(_screen_of_hex, _ring_window())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -355,15 +354,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
-		# The open Politics tab takes its own keys (numbers, arrows, Enter, Esc); Esc closes the ring,
-		# 1-4 pick a slot; Enter / Esc close the result notice.
+		# A screen (battle begins, result, end of the war) comes first. The open Politics tab takes
+		# its own keys (numbers, arrows, Enter, Esc); Esc closes the ring, 1-4 pick a slot.
 		if (
-			(_decisions != null and _decisions.handle_key(key.keycode))
+			_screen_key(key.keycode)
+			or (_decisions != null and _decisions.handle_key(key.keycode))
 			or (_strike != null and _strike.handle_key(key.keycode))
 			or (_strike != null and _strike.handle_report_key(key.keycode))
 			or _order_ring.handle_key(key.keycode)
 			or (_objectives != null and _objectives.handle_key(key.keycode))
-			or _close_result_notice(key.keycode)
 			or _answer_border_prompt(key.keycode)
 		):
 			return
@@ -375,7 +374,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					or _close_options_key()
 					or _close_levels()
 					or _close_support()
-					or _close_dock_key()
+					or _close_journal_key()
 					or _close_objectives_key()
 					or _politics.close_card()
 					or close_info()
@@ -387,7 +386,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					toggle_menu()
 			KEY_ENTER, KEY_KP_ENTER:
-				end_turn()
+				if _escalation.over_notice().visible:
+					_escalation.reopen()
+				else:
+					end_turn()
 			KEY_SPACE:
 				skip_slide()
 			KEY_R:
@@ -404,7 +406,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				open_country_card(_card_hex_country())
 			KEY_B:
 				if _contacts.is_active():
-					_play_battle()
+					_contacts.reopen()  # it was put aside: on the screen B fights the battle
 				else:
 					toggle_borders()
 			KEY_N:
@@ -525,15 +527,15 @@ func _add_v4_options() -> void:
 	_wire_options()
 
 
-## The operational journal window (JRN button, key J) and the ring it puts on a clicked hex.
+## The operational journal (key J) and the ring round the place of a chosen line.
 func _build_journal() -> void:
-	_journal = StaffMapJournalWindow.new(_palette)
+	_journal = StaffMapJournalWindow.new()
 	_journal.place_namer = _place_name
 	_journal.close_requested.connect(close_journal)
 	_journal.entry_chosen.connect(_on_journal_entry)
-	_hud.add_child(_journal)  # moved into the right dock by _build_right_dock
-	_journal_ring = StaffMapJournalRing.new()
-	_hud.add_child(_journal_ring)
+	_place_ring = StaffMapPlaceRing.new()
+	_hud.add_child(_place_ring)
+	_hud.add_child(_journal)
 	_journal.show_journal(_simulation.state, viewer_player)
 	_journal.mark_seen()  # what happened before the map was built counts as read
 	_journal.hide()
@@ -541,7 +543,7 @@ func _build_journal() -> void:
 
 ## The objectives window (OBJECTIVES button, key O): objectives, holders, round counter.
 func _build_objectives() -> void:
-	_objectives = StaffMapObjectivesWindow.new(_palette)
+	_objectives = StaffMapObjectivesWindow.new()
 	_objectives.close_requested.connect(close_objectives)
 	_objectives.centre_requested.connect(_on_objective_centre)
 	_objectives.selection_changed.connect(_on_objective_selected)
@@ -582,20 +584,17 @@ func close_objectives() -> void:
 
 
 ## A row of the objectives window was chosen: the camera brings its hex (the main objective: both
-## ends of the link) into view and the ring pulses on it.
+## ends of the link) into view with a ring round it.
 func _on_objective_centre(hexes: Array[Vector2i]) -> void:
 	_focus_hexes(hexes)
 	_ring_hexes(hexes)
 
 
-## The selected row changed: its hexes stay outlined; none (window closed) removes the outline.
+## The chosen line changed: a ring stays round its places; none (window closed) removes it.
 func _on_objective_selected(hexes: Array[Vector2i]) -> void:
 	if _objective_layer != null:
 		_objective_layer.set_selected(_objectives.selected_row())
-	if hexes.is_empty():
-		_journal_ring.clear_outline()
-	else:
-		_ring_hexes(hexes)
+	_ring_hexes(hexes)
 
 
 func _on_objectives_visibility() -> void:
@@ -613,62 +612,59 @@ func _click_objective_marker(screen: Vector2) -> bool:
 	return true
 
 
+## The place of the open window that lights places on the map.
+func _ring_window() -> Rect2:
+	for window: Control in [_journal, _objectives]:
+		if window.visible:
+			return window.get_global_rect()
+	return Rect2()
+
+
 func _ring_hexes(hexes: Array[Vector2i]) -> void:
-	var valid: Array[Vector2i] = []
-	for coord in hexes:
-		if _view.has_tile(coord):
-			valid.append(coord)
-	if valid.is_empty():
-		return
-	var pulse := valid[valid.size() / 2]
-	_journal_ring.show_selection(valid, pulse, _screen_of_hex(pulse))
+	_place_ring.show_at(hexes.filter(func(c: Vector2i) -> bool: return _view.has_tile(c)))
+	_place_ring.follow(_screen_of_hex, _ring_window())
 
 
 func journal_window() -> StaffMapJournalWindow:
 	return _journal
 
 
-func journal_ring() -> StaffMapJournalRing:
-	return _journal_ring
+func place_ring() -> StaffMapPlaceRing:
+	return _place_ring
 
 
-## J / the JRN button: the journal tab of the right dock (the key of the open tab closes it).
+## J / the Journal button.
 func toggle_journal() -> void:
-	if _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL):
+	if _journal.is_open():
 		close_journal()
 	else:
 		open_journal()
 
 
-## Opens the journal for the viewed side (leaves strikes and politics); `focus` (an entry of the
-## viewed side) is scrolled to and lit.
+## Opens the journal for the viewed side (leaves strikes and politics, takes the place at the
+## left); `focus` (an entry of the viewed side) is scrolled to and lit. A click on the map leaves
+## it open, the choice of a formation closes it.
 func open_journal(focus: OperationalJournal.Entry = null) -> void:
 	_leave_ribbon_mode()
-	_dock.open(StaffMapRightDock.Tab.JOURNAL)
-	_close_right_info_panel()
+	_claim_left_dock(LeftWindow.JOURNAL)
 	_journal.show_journal(_simulation.state, viewer_player, focus)
-	_journal.show()
-	_dock_changed()
+	_journal.open(_viewport_size().x)
+	if focus != null and focus.has_coord and _view.has_tile(focus.coord):
+		_ring_hexes([focus.coord])
+	_sync_action_bar()
 
 
-func _close_dock_key() -> bool:
-	if not _dock.is_open():
+## Esc, X, a selection, strikes and politics, another window; true when it was open. What it
+## showed counts as seen.
+func close_journal() -> bool:
+	if _journal == null or not _journal.close():
 		return false
-	close_dock()
+	_sync_action_bar()
 	return true
 
 
-func close_journal() -> void:
-	if _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL):
-		close_dock()
-
-
-## Esc / X / a selection / strikes and politics: closes the dock (the map slides back).
-func close_dock() -> bool:
-	if not _dock.close():
-		return false
-	_dock_changed()
-	return true
+func _close_journal_key() -> bool:
+	return close_journal()
 
 
 ## The ribbon goes back to the formations.
@@ -679,93 +675,20 @@ func _leave_ribbon_mode() -> void:
 		_decisions.close()
 
 
-## The dock model (tests, screenshots).
-func right_dock() -> StaffMapRightDock:
-	return _dock
-
-
-func right_dock_view() -> StaffMapRightDockView:
-	return _dock_view
-
-
-## Screen px the dock covers right now (animated 0 .. 420).
-func dock_inset() -> float:
-	return _dock_inset
-
-
-## Brings the panel, tab strip, bar lights and the slide in line with the model after it changed.
-func _dock_changed() -> void:
-	if _dock_view == null:
-		return
-	var open := _dock.is_open()
-	_dock_view.set_active_tab(int(_dock.tab()) if open else -1)
-	_dock_view.show_tabs(open)
-	if open:
-		_dock_view.layout(_viewport_size())
-		_animate_dock(1.0)
-	else:
-		_journal.close()  # vanishes at once, counts what it showed as seen
-		_animate_dock(0.0)
-	_sync_action_bar()
-
-
-## Slides the dock (and so the free map area) to `target` 0 / 1 in 200 ms, ease-out.
-func _animate_dock(target: float) -> void:
-	var goal := StaffMapRightDock.WIDTH * target
-	if _dock_tween != null:
-		_dock_tween.kill()
-	if not is_inside_tree() or absf(goal - _dock_inset) < 0.5:
-		_set_dock_inset(goal)
-		_dock_finished()
-		return
-	_dock_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_dock_tween.tween_method(_set_dock_inset, _dock_inset, goal, DOCK_SLIDE_SECONDS)
-	_dock_tween.tween_callback(_dock_finished)
-
-
-## One animation step: the dock holder moves and the camera keeps the centre of the visible map.
-func _set_dock_inset(inset: float) -> void:
-	var delta := inset - _dock_inset
-	_dock_inset = inset
-	_dock_view.set_progress(inset / StaffMapRightDock.WIDTH)
-	if delta != 0.0:
-		_position += StaffMapCameraMath.drag_delta(Vector2(-delta * 0.5, 0.0), _zoom, _pitch)
-	_insets = _clear_insets()
-	_move_camera(_position)
-
-
-## Test / screenshot aid: jumps a running dock slide to its end.
-func settle_dock() -> void:
-	if _dock_tween != null:
-		_dock_tween.kill()
-	_set_dock_inset(_dock.inset())
-	_dock_finished()
-
-
-func _dock_finished() -> void:
-	_dock_view.set_progress(_dock_inset / StaffMapRightDock.WIDTH)
-
-
 ## A unit was selected (selection, INFO ring, key I): the journal and the Politics tab close and
 ## stay closed. The strike mode stays: a map click there is a target.
-func _close_dock_on_selection() -> void:
-	close_dock()
+func _close_journal_on_selection() -> void:
+	close_journal()
 	if _decisions != null:
 		_decisions.close()
 
 
-## The formation panel on the right would sit under the dock: it closes when the dock opens.
-func _close_right_info_panel() -> void:
-	if _panel != null and _panel.visible and _panel.dock_side == StaffMapWindow.Dock.RIGHT:
-		close_info()
-
-
-## A click on a journal entry: the map centres on its place and rings the hex.
+## A click on a journal line: the map centres on its place and rings it.
 func _on_journal_entry(coord: Vector2i) -> void:
 	if not _view.has_tile(coord):
 		return
 	_centre_on_hex(coord)
-	_journal_ring.show_at(coord, _screen_of_hex(coord))
+	_ring_hexes([coord])
 
 
 ## A strike report asks for its line in the journal (Enter, a click on the card or the chip).
@@ -863,7 +786,7 @@ func _sync_action_bar() -> void:
 	_bar.set_active(ACTION_MAP_OPTIONS, _options.is_open())
 	_bar.set_active(ACTION_STRIKE, _strike_mode_open())
 	_bar.set_active(ACTION_DECISIONS, _decisions != null and _decisions.is_open())
-	_bar.set_active(ACTION_JOURNAL, _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL))
+	_bar.set_active(ACTION_JOURNAL, _journal.is_open())
 	_bar.set_active(ACTION_OBJECTIVES, _objectives != null and _objectives.is_open())
 	_bar.set_enabled(ACTION_CANCEL, _selected_own() != null)
 	if _hud_v4 != null:
@@ -960,7 +883,7 @@ func _light_hud_v4() -> void:
 		open.append(&"report")
 	if _objectives.is_open():
 		open.append(&"objectives")
-	if _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL):
+	if _journal.is_open():
 		open.append(&"journal")
 	_hud_v4.set_open(tab, open)
 
@@ -975,7 +898,9 @@ func _sync_hud_v4(modal: bool) -> void:
 	if not modal and hex != StaffMapView.NO_HEX and _view.has_tile(hex):
 		words = StaffMapHexText.line(_card_info(hex), _place_name(hex))
 	_hud_v4.set_hex_text(words)
-	_hud_v4.set_facts_shown(_left_window_end() <= 0.0)
+	_hud_v4.set_facts_shown(_left_window_end() <= 0.0 and not modal)
+	if _contacts.waiting.visible or _escalation.over_notice().visible:
+		_place_messages()  # they stay, whatever opens or moves meanwhile
 	_sync_notes()
 
 
@@ -1180,6 +1105,12 @@ func refresh_texts() -> void:
 		_strike.refresh()
 		_decisions.refresh()  # and the states of the countries with it
 		_refresh_levels()
+	_journal.refresh()
+	if _objectives.is_open():
+		_objectives.show_objectives(_simulation.state, viewer_player)
+	_escalation.refresh()
+	_refresh_result()
+	_refresh_contacts()
 	_view.countries().refresh_names()
 	_refresh_turn_bar()
 	_refresh_selection_ui()
@@ -1376,25 +1307,42 @@ func _center_toast() -> void:
 
 
 ## HUD v4: the messages stand under the time line, one under the other, clear of a window at the
-## left.
+## left; over a screen (battle begins, result) the short message goes to the bottom edge, off its
+## words.
 func _place_messages() -> void:
 	var k := HudSize.factor()
 	var width := _viewport_size().x
 	var top := maxf(V4_MESSAGE_TOP * k, _move_notice.bottom() + 6.0 * k)
 	var left := _left_window_end()
-	for message: Control in [_join_notice, _toast]:
+	for message: Control in _messages():
 		if not message.visible:
 			continue
 		var x := maxf((width - message.size.x) / 2.0, left + 8.0 * k if left > 0.0 else 0.0)
+		if message == _toast and _screen_up():
+			var low := _viewport_size().y - message.size.y - 8.0 * k
+			message.position = Vector2((width - message.size.x) / 2.0, low).floor()
+			continue
 		message.position = Vector2(minf(x, width - message.size.x), top).floor()
 		top += message.size.y + 6.0 * k
+
+
+## The lines that stay come first.
+func _messages() -> Array[Control]:
+	return [_contacts.waiting, _escalation.over_notice(), _join_notice, _toast]
 
 
 ## Right edge of the window open at the left in the HUD v4 look; 0 = none.
 func _left_window_end() -> float:
 	var end := 0.0
 	for window: Control in [
-		_options, _menu, _report, _levels, _politics.card(), _decisions.support_window()
+		_options,
+		_menu,
+		_report,
+		_levels,
+		_journal,
+		_objectives,
+		_politics.card(),
+		_decisions.support_window()
 	]:
 		if window != null and window.visible:
 			end = maxf(end, window.position.x + window.size.x)
@@ -1422,7 +1370,7 @@ func select_formation(formation_id: StringName, refill := false, ease_camera := 
 	if new_selection:
 		_clear_pick()
 		if formation_id != &"":
-			_close_dock_on_selection()
+			_close_journal_on_selection()
 	if _border_prompt != null and _border_prompt.pending().get("formation_id") != formation_id:
 		_border_prompt.take()
 	_counters.set_selected(formation_id)
@@ -1475,7 +1423,7 @@ func open_info(formation_id: StringName) -> bool:
 	if formation == null or _panel == null:
 		return false
 	var appears := not _panel.visible
-	_close_dock_on_selection()
+	_close_journal_on_selection()
 	if _hud_v4 != null:
 		var origin := CountryDefinition.find(origin_country(formation_id))
 		_hud_v4.show_info(
@@ -1686,7 +1634,7 @@ func set_viewer(player: int) -> void:
 	if _counters == null:
 		return
 	_refresh_turn_bar()
-	if _journal != null and _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL):
+	if _journal != null and _journal.is_open():
 		_journal.show_journal(_simulation.state, player)
 	if _politics != null:
 		_politics.refresh(player)
@@ -1694,9 +1642,12 @@ func set_viewer(player: int) -> void:
 		_strike.refresh()
 		_decisions.refresh()
 	_refresh_levels()
+	_escalation.refresh()
+	_refresh_result()
 	if _objective_layer != null:  # each side sees only its own objectives (TASK-177)
 		_objective_layer.refresh(_simulation.state, player)
 	if _objectives != null and _objectives.is_open():
+		_objectives.select_row(-1)  # the goals of the other side are other rows
 		_objectives.show_objectives(_simulation.state, player)
 	_counters.set_viewer(player)
 	_installations.set_viewer(player)
@@ -1722,7 +1673,7 @@ func turn_banner() -> TurnBanner:
 
 
 ## Lets the AI play its side once per turn (TASK-102c), when it is to move, no battle waits, no
-## slide is running and no battle result notice is open (the human clicks Continue first); the
+## slide is running and no result of a battle is open (the human closes it first); the
 ## usual end-of-turn marks (report, slide, strike reports) follow from the events. It never plays
 ## or auto-resolves a battle (the notice asks the human only).
 ## True when the AI turn ran.
@@ -1730,7 +1681,7 @@ func play_ai_turn_if_due() -> bool:
 	if _simulation == null or ai_side < 0 or is_sliding():
 		return false
 	if _result_notice != null and _result_notice.visible:
-		return false  # the AI moves only after the human clicks Continue on the battle summary
+		return false  # the AI moves only after the human has read the result of the battle
 	var state := _simulation.state
 	if state.current_player != ai_side or not state.result.is_empty():
 		return false
@@ -1867,6 +1818,8 @@ func _claim_left_dock(owner: LeftWindow) -> void:
 		_close_support()
 	if owner != LeftWindow.OBJECTIVES and _objectives != null and _objectives.close():
 		_sync_action_bar()
+	if owner != LeftWindow.JOURNAL:
+		close_journal()
 	var takes_place := (
 		(
 			owner
@@ -1875,7 +1828,8 @@ func _claim_left_dock(owner: LeftWindow) -> void:
 				LeftWindow.MENU,
 				LeftWindow.OBJECTIVES,
 				LeftWindow.LEVELS,
-				LeftWindow.SUPPORT
+				LeftWindow.SUPPORT,
+				LeftWindow.JOURNAL
 			]
 		)
 		or (hud_v4 and owner == LeftWindow.COUNTRY_CARD)
@@ -2303,7 +2257,6 @@ func _layout_counters() -> void:
 			_order_ring.follow()
 	if _contacts != null:
 		_contacts.layout()
-		_place_queue()
 	if _cover != null:
 		_cover.layout()
 	if _objective_layer != null:
@@ -2354,7 +2307,7 @@ func _on_command_rejected(command: OperationalCommand, reason: String) -> void:
 
 func _on_operational_event(event: Dictionary) -> void:
 	_unsaved = true
-	_journal_dirty = _journal_dirty or _dock.is_tab_open(StaffMapRightDock.Tab.JOURNAL)
+	_journal_dirty = _journal_dirty or _journal.is_open()
 	_add_new_counters()
 	_contacts.on_event(event)
 	if event.get("type") == &"formation_joined":
@@ -2522,23 +2475,90 @@ func join_notice() -> StaffMapJoinNotice:
 	return _join_notice
 
 
-## The contact view (TASK-094a): notice, queue, scrim.
+## The contact view (TASK-094a): the screen "battle begins", the queue and the line of a battle that
+## waits.
 func contacts() -> StaffMapContacts:
 	return _contacts
 
 
-## Shows / updates the contact notice; centres the camera on a battle hex that just became active.
+## Shows / updates the waiting battle; centres the camera on a battle hex that just became active.
+## It waits while the counters slide and while the result of the last battle is read.
 func _refresh_contacts() -> void:
 	if _contacts == null or _simulation == null:
 		return
-	if _contacts.refresh(_simulation.state, viewer_player, not is_sliding()):
+	var free := not is_sliding() and not _result_notice.visible
+	if _contacts.refresh(_simulation.state, viewer_player, free):
 		_centre_on_hex(_contacts.active_hex())
-	if _contacts.is_active() and _report != null:
-		_report.close()  # the contact notice has the screen; the report would lie under it
-	elif not _contacts.is_active():
-		_show_new_report()  # the report that waited for the contact notice to go
-	_place_queue()
-	_contacts.layout()
+		_contacts.layout()
+	if not _contacts.is_screen_up():
+		_show_new_report()  # the report that waited for the screen to go
+
+
+## A full screen of the campaign (battle begins, result of a battle, end) came up or went: only
+## the time line and Menu stay over it, after the end of the war nothing.
+func _sync_screens() -> void:
+	var up := _screen_up()
+	var ended := _escalation.end_notice().visible
+	if [up, ended] == _screens_seen:
+		return
+	_screens_seen = [up, ended]
+	if up:
+		_leave_ribbon_mode()
+		_order_ring.close()
+	_strike.reports().held = up
+	if _hud_v4 != null:
+		_hud_v4.visible = not ended
+		_hud_v4.set_quiet(up)
+		_hud.move_child(_hud_v4, 0)  # under every window, but over a screen:
+		_place_messages()
+	if not up:
+		return
+	for part: Control in [
+		_contacts.screen,
+		_result_notice,
+		_hud_v4,
+		_toast,
+		_escalation.end_notice(),
+		_menu,
+		_exit_confirm
+	]:
+		if part != null and part.get_parent() == _hud:
+			_hud.move_child(part, -1)
+
+
+func _screen_up() -> bool:
+	return (
+		_contacts != null
+		and _result_notice != null
+		and _escalation != null
+		and (_contacts.is_screen_up() or _result_notice.visible or _escalation.end_notice().visible)
+	)
+
+
+## The keys while a screen is up; true = taken. The menu opened over it keeps Esc.
+func _screen_key(keycode: Key) -> bool:
+	if not _screen_up():
+		return false
+	if keycode == KEY_F5:
+		save_campaign()
+		return true
+	if _menu_over_screen():
+		return keycode != KEY_ESCAPE
+	if _escalation.end_notice().visible:
+		if keycode == KEY_ESCAPE:
+			_escalation.end_notice().press_aside()
+	elif _result_notice.visible:
+		if keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+			_result_notice.answer()
+	elif keycode == KEY_B:
+		_contacts.screen.press_play()
+	elif keycode == KEY_ESCAPE:
+		_contacts.screen.press_aside()
+	return true
+
+
+func _menu_over_screen() -> bool:
+	return (_menu != null and _menu.is_open()) or (_exit_confirm != null and _exit_confirm.visible)
 
 
 ## A campaign waiting in Session (Continue, or back from a battle) names the operation and seed.
@@ -2564,11 +2584,6 @@ func save_campaign() -> bool:
 	return true
 
 
-## B on the notice: Play battle.
-func _play_battle() -> void:
-	_contacts.notice.press_play()
-
-
 ## Play battle (TASK-094c): hands the simulation, the human's side (the viewer) and the view
 ## settings to Session, which cuts the first pending battle's map, then opens the battle scene.
 ## False (toast) when the battle cannot be played.
@@ -2587,7 +2602,7 @@ func play_battle() -> bool:
 
 
 ## Auto-resolve (TASK-120): the first pending battle is resolved at once through Session (no
-## battle scene); the staff map stays and shows the short result notice. False (toast) when it
+## battle scene); the staff map stays and shows the result. False (toast) when it
 ## cannot be resolved.
 func auto_resolve() -> bool:
 	if _simulation == null or is_sliding():
@@ -2597,16 +2612,37 @@ func auto_resolve() -> bool:
 		_toast_message(tr("CONTACT_AUTO_FAILED"), _palette.ui_alert)
 		return false
 	var report := Session.take_report()
-	_result_notice.present(
-		_simulation.state,
-		report["setup"],
-		report["result"],
-		_palette,
-		viewer_player,
-		report["events"]
-	)
-	_place_result_notice()
+	_show_result(report)
 	return true
+
+
+## The result of a battle ({"setup", "result", "events"}, Session.take_report); the next battle
+## waits until it is closed.
+func _show_result(report: Dictionary) -> void:
+	_last_result = report
+	_refresh_result(true)
+	_refresh_contacts()
+	_sync_screens()
+
+
+## Fills the result in the current language for the current viewer.
+func _refresh_result(anew := false) -> void:
+	if _result_notice == null or not (anew or _result_notice.visible):
+		return
+	var model := StaffMapBattleResultModel.build(
+		_simulation.state,
+		_last_result["setup"],
+		_last_result["result"],
+		_last_result["events"],
+		viewer_player,
+		_place_name
+	)
+	_result_notice.present(model, anew)
+
+
+func _on_result_closed() -> void:
+	_sync_screens()
+	_refresh_contacts()
 
 
 ## What the human set up on the map and gets back after a battle: camera (position, zoom, pitch),
@@ -2641,15 +2677,7 @@ func _resume() -> void:
 	_apply_view_settings(Session.view)
 	var report := Session.take_report()
 	if not report.is_empty():
-		_result_notice.present(
-			_simulation.state,
-			report["setup"],
-			report["result"],
-			_palette,
-			viewer_player,
-			report["events"]
-		)
-		_place_result_notice()
+		_show_result(report)
 		for event: Dictionary in report["events"]:  # the retreat slides although the map is new
 			_slide.collect(event)
 		_begin_slide()
@@ -2669,14 +2697,6 @@ func _apply_view_settings(settings: Dictionary) -> void:
 	_view.countries().set_visible_layer(settings["borders"])
 	_apply_front_view()
 	select_formation(settings["selected"], false, false)
-
-
-## Enter / Esc close the battle result notice; true when it did.
-func _close_result_notice(keycode: Key) -> bool:
-	if not _result_notice.visible or keycode not in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
-		return false
-	_result_notice.close()
-	return true
 
 
 ## Screenshot aid: resolves the first pending battle as a demo win of the attacker (the
@@ -2709,20 +2729,11 @@ func debug_result_notice() -> void:
 	var accepted := _simulation.execute(ResolveBattleCommand.new(result))
 	_simulation.event_emitted.disconnect(collect)
 	if accepted:
-		_result_notice.present(state, setup, result, _palette, viewer_player, events)
-		_place_result_notice()
+		_show_result({"setup": setup, "result": result, "events": events})
 
 
 func result_notice() -> StaffMapBattleResult:
 	return _result_notice
-
-
-func _place_result_notice() -> void:
-	_result_notice.reset_size()
-	_result_notice.position = Vector2(
-		(_viewport_size().x - _result_notice.size.x) / 2.0,
-		maxf((_viewport_size().y - _result_notice.size.y) / 2.0, 8.0)
-	)
 
 
 ## Top of the left column: 130 px, or under the strike report card / chip while one shows.
@@ -2736,7 +2747,7 @@ func _left_column_top() -> float:
 	return top
 
 
-## The turn report and the queue follow the strike report as it comes and goes (no overlap).
+## The turn report follows the strike report as it comes and goes (no overlap).
 func _sync_left_column() -> void:
 	var top := _left_column_top()
 	if is_equal_approx(top, _left_column_y):
@@ -2744,20 +2755,6 @@ func _sync_left_column() -> void:
 	_left_column_y = top
 	if _report != null and _report.visible:
 		_place_report()
-	if _contacts != null:
-		_place_queue()
-
-
-## The queue sits at the left edge, under the turn report when that is open.
-func _place_queue() -> void:
-	var queue := _contacts.queue
-	if not queue.visible:
-		return
-	queue.reset_size()
-	var top := _left_column_top()
-	if _report != null and _report.visible:
-		top = _report.position.y + _report.size.y + 12.0
-	queue.position = Vector2(PANEL_MARGIN.x, top)
 
 
 ## The counters of everything that moved slide to their new hexes (cosmetic: state is final).
@@ -2796,10 +2793,11 @@ func _apply_front_view() -> void:
 
 ## Opens the report panel with the viewed side's last report.
 func _show_report() -> void:
-	if _contacts != null and _contacts.is_active():
+	if _screen_up():
 		return
 	if _objectives != null:
 		_objectives.close()
+	close_journal()
 	if hud_v4:  # one window at a time at the left
 		close_menu()
 		_close_levels()
@@ -2821,8 +2819,8 @@ func _place_report() -> void:
 
 ## Opens the report of the viewed side's last move once, when it is new (not during the slide).
 func _show_new_report() -> void:
-	if _contacts != null and _contacts.is_active():
-		return  # stays unseen; _refresh_contacts shows it once the notice is gone
+	if _screen_up():
+		return  # stays unseen; _refresh_contacts shows it once the screen is gone
 	if _report != null and not is_sliding() and _marks.take_unseen(viewer_player):
 		_show_report()
 
@@ -2871,9 +2869,9 @@ func _place_turn_bar() -> void:
 	_turn_bar.position = Vector2((_viewport_size().x - _turn_bar.size.x) / 2.0, 0.0)
 
 
-## True while a full-screen window (the exit prompt) idles the map.
+## True while a full-screen window (the exit prompt, a screen of the campaign) idles the map.
 func _modal_open() -> bool:
-	return _exit_confirm != null and _exit_confirm.visible
+	return _screen_up() or (_exit_confirm != null and _exit_confirm.visible)
 
 
 ## The ladder window opens: every other staff-map window closes.
@@ -2881,7 +2879,7 @@ func _close_other_windows() -> void:
 	close_menu()
 	_close_levels()
 	_options.close()
-	close_dock()
+	close_journal()
 	_objectives.close()
 	_close_support()
 	_leave_ribbon_mode()
@@ -2945,8 +2943,7 @@ func open_decisions() -> void:
 	select_formation(&"")
 	if _strike != null:
 		_strike.close()
-	close_dock()
-	_close_right_info_panel()
+	close_journal()
 	_decisions.open()
 
 
@@ -3024,8 +3021,7 @@ func toggle_strike_mode() -> void:
 		select_formation(&"")
 		if _strike.toggle():
 			_decisions.close()
-			close_dock()
-			_close_right_info_panel()
+			close_journal()
 	else:
 		_strike.close()
 	_sync_action_bar()
@@ -3071,7 +3067,6 @@ func _dock_panel_for(formation_id: StringName, appears: bool, ease_camera: bool)
 	var left := StaffMapCameraMath.panel_on_left(
 		counter.x, _viewport_size().x, not _left_dock_busy()
 	)
-	left = left or _dock.is_open()  # the right dock (strike mode keeps it) is never covered
 	var side := StaffMapWindow.Dock.LEFT if left else StaffMapWindow.Dock.RIGHT
 	var changed := side != _panel.dock_side
 	_panel.dock_side = side
@@ -3105,7 +3100,6 @@ func _docked_windows() -> Array[StaffMapWindow]:
 		var window := node as StaffMapWindow
 		if (
 			window.visible
-			and window.dock_side != StaffMapWindow.Dock.TABBED
 			and not window is StaffMapExitConfirm
 			and not window is StaffMapMenuWindow
 		):
@@ -3124,7 +3118,6 @@ func _clear_insets() -> Vector4:
 			left = maxf(left, rect.end.x)
 		else:
 			right = maxf(right, size.x - rect.position.x)
-	right = maxf(right, _dock_inset)  # the tabbed dock: its animated width, not its panels' rects
 	return Vector4(StaffMapInsets.top, StaffMapInsets.bottom, left, right)
 
 
@@ -3285,19 +3278,17 @@ func _build_hud() -> void:
 	_join_notice.show_pressed.connect(_on_join_show)
 	_hud.add_child(_join_notice)
 	_contacts = StaffMapContacts.new(
-		_palette,
 		_counter_layer,
 		_hud,
 		_simulation.execute,
 		_screen_of_hex,
-		_viewport_size,
 		OS.get_cmdline_user_args().has("--debug")
 	)
 	_contacts.place_namer = _place_name
 	_contacts.play_requested.connect(play_battle)
 	_contacts.auto_requested.connect(auto_resolve)
 	_result_notice = StaffMapBattleResult.new()
-	_result_notice.place_namer = _place_name
+	_result_notice.closed.connect(_on_result_closed)
 	_hud.add_child(_result_notice)
 	_menu_button = StaffMapMenuButton.new()
 	_menu_button.pressed.connect(toggle_menu)
@@ -3341,9 +3332,11 @@ func _build_hud() -> void:
 	_strike.cover_wanted_changed.connect(func(_wanted: bool) -> void: _apply_cover())
 	_strike.reports().shown.connect(func() -> void: _claim_left_dock(LeftWindow.REPORT))
 	_strike.reports().log_requested.connect(_on_strike_log_requested)
-	_build_right_dock()
 	if hud_v4:
 		_build_hud_v4()
+	_contacts.screen_changed.connect(_sync_screens)
+	_escalation.screen_changed.connect(_sync_screens)
+	_sync_screens()  # a resumed operation may be over
 	if OS.get_cmdline_user_args().has("--debug"):
 		contact_debug()
 
@@ -3407,18 +3400,6 @@ func _open_terrain_view(c: Vector2i) -> void:
 	SceneLoader.open(get_tree(), TERRAIN_VIEW_SCENE, setup.operation_name)
 
 
-## The right dock (TASK-174a): the journal moves into it.
-func _build_right_dock() -> void:
-	_dock_view = StaffMapRightDockView.new()
-	_hud.add_child(_dock_view)
-	_dock_view.add_section(StaffMapRightDock.Tab.JOURNAL, tr("JOURNAL"), _journal)
-	_journal.max_list_height = maxf(
-		_viewport_size().y - StaffMapInsets.top - StaffMapInsets.bottom - 130.0, 200.0
-	)
-	_dock_view.tab_pressed.connect(func(_tab: int) -> void: toggle_journal())
-	_dock_view.layout(_viewport_size())
-
-
 ## F10 (--debug): the nearest formation of the player to move is placed next to an enemy and the
 ## contact battle starts at once (ContactRules.force_contact) – saves clicking the way there.
 func debug_force_contact() -> void:
@@ -3478,8 +3459,9 @@ func _on_viewport_resized() -> void:
 	_set_zoom(_zoom)
 	_place_panel()
 	StaffMapInsets.use(hud_v4)
-	if _dock_view != null:
-		_dock_view.layout(_viewport_size())
+	for window: StaffMapWindow in [_journal, _objectives, _levels]:
+		if window != null and window.is_open():
+			window.dock(_viewport_size().x)
 	if _turn_bar != null:
 		_place_turn_bar()
 
@@ -3495,8 +3477,7 @@ func _move_camera(position: Vector2) -> void:
 		_zoom,
 		_bounds,
 		_ground_viewport(),
-		StaffMapCameraMath.ground_insets(_insets, _viewport_size(), _pitch),
-		_dock_inset
+		StaffMapCameraMath.ground_insets(_insets, _viewport_size(), _pitch)
 	)
 	_apply_camera()
 
