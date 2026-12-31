@@ -5,7 +5,10 @@ extends RefCounted
 ## ScootCommand share it; the AI and the view query it. Pure and static; no randomness.
 ##
 ## Standing: a unit's centre must lie on open ground and at least GameState.min_distance from every
-## other living unit (obstacle circles).
+## other living unit (obstacle circles); in a vehicle-level battle also clear of trees, water,
+## buildings and wrecks (PlacementRules, TASK-291). A move to a point beside such an obstacle ends
+## at the nearest free point within MovementRules.settle_m, so the end of the route's path – not
+## the point asked for – is where the unit goes.
 ##
 ## Passing: the search (NavGrid) closes every cell a circle overlaps, which makes a circle up to one
 ## cell diagonal wider. It therefore gets the circles reduced by that diagonal
@@ -21,16 +24,21 @@ extends RefCounted
 
 
 ## Route of `unit` to `target` within `budget` cost units: {"problem": "" or the rejection code,
-## "path": PackedVector2Array from its position to `target`, "cost": int}. Codes: `unreachable` (its
+## "path": PackedVector2Array from its position to `target` (or the free point beside it, class
+## comment), "cost": int}. Codes: `unreachable` (its
 ## own position, off the map, no movement left, no path within the budget) and
-## `blocked_destination` (impassable ground or too close to another unit), checked first.
+## `blocked_destination` (impassable ground, an obstacle or too close to another unit), checked
+## first.
 static func route(state: GameState, unit: Unit, target: Vector2, budget: int) -> Dictionary:
+	var place := PlacementRules.for_unit(state, unit)
 	var to := TacticalSpace.snap(target)
+	if to != unit.position and state.map.in_bounds(to):
+		to = place.settled(to)
 	var problem := ""
 	if to == unit.position or not state.map.in_bounds(to):
 		problem = "unreachable"
 	else:
-		problem = stand_problem(state, unit, to)
+		problem = "" if place.problem(to) == &"" else "blocked_destination"
 	if problem == "" and budget <= 0:
 		problem = "unreachable"
 	if problem != "":
@@ -44,9 +52,10 @@ static func route(state: GameState, unit: Unit, target: Vector2, budget: int) ->
 
 
 ## Why `route` finds no way to `target`, finer than its two codes, for a player to read:
-## `own_place`, `off_map`, `water`, `blocked_ground`, `too_close` (another unit's circle),
-## `no_movement` (none left this turn) or `out_of_reach` (no path within what is left). "" for a
-## target with a route is the caller's to know: call it only after a `route` with a problem.
+## `own_place`, `off_map`, `water`, `blocked_ground` (also trees, buildings or a wreck with no free
+## point beside them), `too_close` (another unit's circle), `no_movement` (none left this turn) or
+## `out_of_reach` (no path within what is left). "" for a target with a route is the caller's to
+## know: call it only after a `route` with a problem.
 static func refusal(state: GameState, unit: Unit, target: Vector2, budget: int) -> StringName:
 	var to := TacticalSpace.snap(target)
 	if to == unit.position:
@@ -56,19 +65,28 @@ static func refusal(state: GameState, unit: Unit, target: Vector2, budget: int) 
 	if not can_stand(state.map, PackedVector3Array(), to):
 		var water := state.map.terrain_at(to) == Terrain.Type.WATER or state.map.river_at(to)
 		return &"water" if water else &"blocked_ground"
-	if stand_problem(state, unit, to) != "":
-		return &"too_close"
-	return &"no_movement" if budget <= 0 else &"out_of_reach"
+	var place := PlacementRules.for_unit(state, unit)
+	to = place.settled(to)
+	if to == unit.position:
+		return &"own_place"
+	match place.problem(to):
+		&"":
+			return &"no_movement" if budget <= 0 else &"out_of_reach"
+		PlacementRules.TOO_CLOSE:
+			return &"too_close"
+		StandingGround.WATER:
+			return &"water"
+	return &"blocked_ground"
 
 
-## "" when `unit` may stand at `p`, else `blocked_destination`: closed ground (impassable, off the
-## map) or inside another living unit's circle.
+## "" when `unit` may stand at `p`, else `blocked_destination` (PlacementRules.problem says why).
 static func stand_problem(state: GameState, unit: Unit, p: Vector2) -> String:
-	return "" if can_stand(state.map, state.obstacle_circles(unit), p) else "blocked_destination"
+	var free := PlacementRules.for_unit(state, unit).problem(p) == &""
+	return "" if free else "blocked_destination"
 
 
-## stand_problem's test with the unit's obstacle circles given (GameState.obstacle_circles), for
-## callers that try many points.
+## Whether `p` is open ground outside the obstacle circles (GameState.obstacle_circles); what stands
+## on the ground is PlacementRules' part.
 static func can_stand(map: TacticalMap, circles: PackedVector3Array, p: Vector2) -> bool:
 	for circle in circles:
 		if inside(circle, p):
@@ -188,14 +206,14 @@ static func _first_stop(state: GameState, unit: Unit, path: PackedVector2Array) 
 	var step := MovementRules.shipped().step_m
 	var steps := ceili(length / step - 1e-6)
 	var watch := _Watch.new(state, unit)
-	var circles := state.obstacle_circles(unit)
 	if steps <= 1 or watch.is_done():
 		return {}
+	var place := PlacementRules.for_unit(state, unit)
 	for k in range(1, steps):
 		var points := path_until(path, k * step)
 		var p := TacticalSpace.snap(points[points.size() - 1])
 		watch.look(p)
-		if not watch.triggers.is_empty() and can_stand(state.map, circles, p):
+		if not watch.triggers.is_empty() and place.problem(p) == &"":
 			return {"along": k * step, "reason": watch.reason(), "enemy_ids": watch.trigger_ids()}
 	return {}
 

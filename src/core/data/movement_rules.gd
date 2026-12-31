@@ -19,6 +19,16 @@ static var _default: MovementRules
 ## the single vehicles / squads of a vehicle-level battle.
 @export var company_spacing_m: int = 0
 @export var element_spacing_m: int = 10
+## Vehicle-level battles: least metres between the centres of a squad and a vehicle of its own
+## platoon (its carrier), instead of the footprints and the spacing (TASK-291).
+@export var carrier_distance_m: int = 18
+## Vehicle-level battles (PlacementRules, TASK-291): metres a squad keeps from water, buildings,
+## single trees and wrecks (a vehicle keeps its footprint radius) and any unit from the trunks of a
+## wood, whose trees stand about 5 m apart.
+@export var squad_clearance_m: float = 4.0
+@export var trunk_clearance_m: float = 2.0
+## A move that would end in an obstacle ends at the nearest free point this near instead.
+@export var settle_m: float = 16.0
 ## Metres between the centres of two companies when a scenario deploys them.
 @export var deployment_spacing_m: int = 250
 ## Metres a side's deployment area reaches beyond the places the setup gave its units
@@ -43,14 +53,26 @@ func budget_of(points: int) -> int:
 	return points * point_cost()
 
 
+## Smallest distance in metres between the centres of a unit of `a` and one of `b` in a vehicle-
+## level battle; `one_platoon`: both belong to the same platoon.
+func element_distance(a: UnitDefinition, b: UnitDefinition, one_platoon: bool) -> int:
+	if one_platoon:
+		var classes: Array[StringName] = [a.unit_class, b.unit_class]
+		if &"infantry" in classes and &"ifv" in classes:
+			return carrier_distance_m
+	return a.footprint_radius_m + b.footprint_radius_m + element_spacing_m
+
+
 ## "" when the data is valid, otherwise the first problem found.
 func problem() -> String:
 	if metres_per_move_point < 1:
 		return "metres_per_move_point must be at least 1"
 	if step_m < 1.0:
 		return "step_m must be at least 1"
-	if company_spacing_m < 0 or element_spacing_m < 0:
-		return "spacings must not be negative"
+	var spacings := mini(mini(company_spacing_m, element_spacing_m), carrier_distance_m)
+	var clearances := minf(minf(squad_clearance_m, trunk_clearance_m), settle_m)
+	if spacings < 0 or clearances < 0.0:
+		return "spacings and clearances must not be negative"
 	if deployment_spacing_m < 1:
 		return "deployment_spacing_m must be at least 1"
 	if deployment_margin_m < 0:

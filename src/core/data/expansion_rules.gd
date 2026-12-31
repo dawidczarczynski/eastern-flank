@@ -17,8 +17,18 @@ static var _default: ExpansionRules
 ## BattleSetup.unit_cap of scenario battles (default battle, Suwalki) and of contact battles.
 @export var scenario_unit_cap: int = 32
 @export var contact_unit_cap: int = 60
-## Metres between two units deployed around their company's position (TASK-208).
-@export var deploy_spacing_m: int = 100
+## The formation a platoon starts in (PlatoonFormation, TASK-291), metres: a tank wedge (each step
+## to the side and back), a line of carriers with their squads behind, a column of launchers or
+## guns; and the distance between the platoons of a company, side by side.
+@export var wedge_side_m: int = 50
+@export var wedge_back_m: int = 30
+@export var line_side_m: int = 60
+@export var squad_back_m: int = 20
+@export var column_step_m: int = 40
+@export var platoon_spacing_m: int = 200
+## A place that is not free is looked for on rings this far apart, up to slot_search_m away.
+@export var slot_ring_m: int = 10
+@export var slot_search_m: int = 100
 ## Losses-back weights: a squad (class infantry), an IFV / APC (class ifv, also the command
 ## vehicle) and every other unit.
 @export var squad_weight: int = 2
@@ -49,8 +59,13 @@ func problem() -> String:
 		return "k_mode must be per_side or per_battle"
 	if scenario_unit_cap < 1 or contact_unit_cap < 1:
 		return "unit caps must be at least 1"
-	if deploy_spacing_m < 1:
-		return "deploy_spacing_m must be at least 1"
+	for metres: int in [
+		wedge_side_m, line_side_m, column_step_m, platoon_spacing_m, slot_ring_m, slot_search_m
+	]:
+		if metres < 1:
+			return "the distances of the formations must be at least 1"
+	if wedge_back_m < 0 or squad_back_m < 0:
+		return "wedge_back_m and squad_back_m must not be negative"
 	if squad_weight < 1 or carrier_weight < 1 or other_weight < 1:
 		return "weights must be at least 1"
 	return ""

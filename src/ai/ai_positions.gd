@@ -4,8 +4,9 @@ extends RefCounted
 ## area is searched once; every point offered is snapped, reachable within the budget and free to
 ## stand on, so a move to it is a valid command. The candidates are a bounded, deterministic list:
 ## where the unit stands, rings around the nearest enemies, points in reachable objectives and
-## samples of the ground, those with the best cover first (AiProfile "Battle positions").
-## Valid while no unit moves; no randomness.
+## samples of the ground, those with the best cover first (AiProfile "Battle positions"). In a
+## vehicle-level battle a point beside a tree, a house or water is replaced by the free one next to
+## it (`near`), as the move itself would. Valid while no unit moves; no randomness.
 
 ## Shares of an objective's radius on which its points lie.
 const _GOAL_CIRCLES: Array[float] = [0.5, 0.98]
@@ -23,6 +24,8 @@ var _area: NavArea
 var _start_cell := -1
 ## The circles of other units (GameState.obstacle_circles) that lie within reach.
 var _circles := PackedVector3Array()
+## What stands on the ground (PlacementRules.obstacle).
+var _place: PlacementRules
 var _usable := {}
 ## What the candidates asked for must have in range (candidates).
 var _targets := PackedVector2Array()
@@ -42,6 +45,7 @@ func _init(
 	_start_cell = _nav.cell_of(unit.position)
 	reach_m = float(budget) / NavGrid.COST_PER_M + _nav.cell_size_m * 2.0
 	_area = Movement.reachable(state, unit, budget)
+	_place = PlacementRules.for_unit(state, unit)
 	for circle in state.obstacle_circles(unit):
 		if unit.position.distance_to(Vector2(circle.x, circle.y)) - circle.z <= reach_m:
 			_circles.append(circle)
@@ -59,7 +63,18 @@ func can_use(p: Vector2) -> bool:
 	return _usable[p]
 
 
-## Reached and free: NavArea.contains and Movement.can_stand in one pass (the circles to stand
+## `p` when the unit can use it, else the free point beside the obstacle there it can use; null when
+## there is none.
+func near(p: Vector2) -> Variant:
+	if can_use(p):
+		return p
+	if p.distance_to(unit.position) > reach_m:
+		return null
+	var q := _place.settled(p, can_use)
+	return q if q != p else null
+
+
+## Reached and free: NavArea.contains and PlacementRules.problem in one pass (the circles to stand
 ## outside of are the larger ones).
 func _is_usable(p: Vector2) -> bool:
 	var cell := _nav.cell_of(p)
@@ -68,7 +83,7 @@ func _is_usable(p: Vector2) -> bool:
 	for circle in _circles:
 		if Movement.inside(circle, p):
 			return false
-	return _map.passable_at(p)
+	return _map.passable_at(p) and _place.obstacle(p) == &""
 
 
 ## The positions to weigh, at most AiProfile.max_candidates, the unit's own first. `rings` holds
@@ -176,9 +191,9 @@ func _add_samples(found: Dictionary) -> void:
 	var cover: Array[Vector2] = []
 	var next := 0
 	while next < ranked.size() and cover.size() < _profile.cover_points:
-		var p := _ranked_point(ranked[next])
+		var p: Variant = near(_ranked_point(ranked[next]))
 		next += 1
-		if can_use(p):
+		if p != null:
 			cover.append(p)
 	_add(found, cover, _profile.max_candidates)
 	if _profile.open_points <= 0:
@@ -200,8 +215,11 @@ func _add(found: Dictionary, points: Array[Vector2], limit: int) -> void:
 	for p in points:
 		if found.size() >= limit:
 			return
-		if not found.has(p) and _has_target(p) and can_use(p):
-			found[p] = true
+		if found.has(p) or not _has_target(p):
+			continue
+		var free: Variant = near(p)
+		if free != null:
+			found[free] = true
 
 
 func _has_target(p: Vector2) -> bool:

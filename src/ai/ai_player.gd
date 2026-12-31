@@ -162,8 +162,8 @@ func _scoot(sim: GameSimulation, unit: Unit) -> void:
 			keyed.append([-roundi(away), p.y, p.x])
 	keyed.sort()
 	for entry: Array in keyed:
-		var p := Vector2(entry[2], entry[1])
-		if positions.can_use(p):
+		var p: Variant = positions.near(Vector2(entry[2], entry[1]))
+		if p != null:
 			sim.execute(ScootCommand.new(unit.id, p))
 			return
 
@@ -259,9 +259,13 @@ func _into_goal(state: GameState, positions: AiPositions, goal: Vector2) -> Vect
 	var best: Variant = null
 	var best_key: Array = []
 	if positions.unit.position.distance_to(goal) - state.objectives.radius_m <= positions.reach_m:
-		for p in positions.goal_points(goal, state.objectives.radius_m):
-			if not positions.can_use(p):
+		for point in positions.goal_points(goal, state.objectives.radius_m):
+			var free: Variant = positions.near(point)
+			if free == null:
 				continue
+			var p: Vector2 = free
+			if p.distance_to(goal) > state.objectives.radius_m:
+				continue  # shifted past an obstacle and out of the objective
 			var key := [state.map.defense_bonus_at(p), -_metres(p, goal), -p.y, -p.x]
 			if best == null or key > best_key:
 				best = p
@@ -472,8 +476,8 @@ func _spread(positions: AiPositions) -> Array[Vector2]:
 ## saves less than min_gain_m.
 func _closest_to(positions: AiPositions, goal: Vector2) -> Vector2:
 	var here := positions.unit.position
-	var target := TacticalSpace.snap(goal)
-	if positions.can_use(target):
+	var target: Variant = positions.near(TacticalSpace.snap(goal))
+	if target != null:
 		return target
 	var ways := _ground.ways_to(goal)
 	var keyed: Array = []
@@ -485,8 +489,8 @@ func _closest_to(positions: AiPositions, goal: Vector2) -> Vector2:
 	for entry: Array in keyed:
 		if entry >= best_key:
 			break
-		var p := Vector2(entry[3], entry[2])
-		if positions.can_use(p):
+		var p: Variant = positions.near(Vector2(entry[3], entry[2]))
+		if p != null:
 			best = p
 			best_key = entry
 			break
@@ -570,7 +574,7 @@ func _firing_candidates(
 ## The nearest place (of a bounded number around the nearest enemies, approach_rays of them checked)
 ## from which the unit could hit an enemy; the nearest enemy's position when none is found.
 func _firing_goal(state: GameState, firing: AiFiring, unit: Unit, enemies: Array[Unit]) -> Vector2:
-	var circles := state.obstacle_circles(unit)
+	var place := PlacementRules.for_unit(state, unit)
 	var nearest := _nearest_enemies(unit, enemies)
 	var keyed: Array = []
 	for enemy in nearest:
@@ -588,7 +592,7 @@ func _firing_goal(state: GameState, firing: AiFiring, unit: Unit, enemies: Array
 	var checks := 0
 	for entry: Array in keyed:
 		var p := Vector2(entry[2], entry[1])
-		if not Movement.can_stand(state.map, circles, p):
+		if place.problem(p) != &"":
 			continue
 		checks += 1
 		if checks > profile.approach_rays:

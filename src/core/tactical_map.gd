@@ -32,24 +32,34 @@ var _surface_m: TerrainSurface
 var _sight_bounds: SightBounds
 ## Navigation grid (nav), built on first use.
 var _nav: NavGrid
+## What stands on the ground (standing), built on first use, and the single trees and tree rows of
+## the map data for it (metres).
+var _standing: StandingGround
+var _tree_points := PackedVector2Array()
+var _tree_rows: Array[PackedVector2Array] = []
 ## River half widths (metres) of the hexes with a river link, taken when the map is made: the view
 ## widens the rivers of the grid later (RiverWidths) and a rule must not depend on that.
 var _river_half_widths := {}
 
 
 ## A map over `grid` with land cover `cover` (the hex-type fallback when null), `metres_per_unit`
-## and the height surface `surface` (a plain TerrainSurface over the grid when null).
+## and the height surface `surface` (a plain TerrainSurface over the grid when null); `tree_points`
+## and `tree_rows`: the single trees and tree rows of its data (metres).
 static func from_grid(
 	grid: HexGrid,
 	cover: LandCover = null,
 	metres_per_unit := TacticalSpace.DEFAULT_METRES_PER_UNIT,
-	surface: TerrainSurface = null
+	surface: TerrainSurface = null,
+	tree_points := PackedVector2Array(),
+	tree_rows: Array[PackedVector2Array] = []
 ) -> TacticalMap:
 	var map := TacticalMap.new()
 	map._grid = grid
 	map._cover = cover if cover != null else LandCover.from_grid(grid)
 	map._surface = surface if surface != null else TerrainSurface.new(grid)
 	map.metres_per_unit = metres_per_unit
+	map._tree_points = tree_points
+	map._tree_rows = tree_rows
 	for c in grid.coords():
 		if grid.river_links(c) != 0:
 			map._river_half_widths[c] = grid.river_width_m(c) * 0.5
@@ -64,7 +74,20 @@ static func from_imported(imported: ImportedMap) -> TacticalMap:
 	var grid := imported.to_grid()
 	if grid == null:
 		return null
-	return from_grid(grid, LandCover.from_imported(imported), imported.metres_per_world_unit())
+	var points := PackedVector2Array()
+	for i in imported.tree_point_count():
+		points.append(imported.tree_point(i))
+	var rows: Array[PackedVector2Array] = []
+	for i in imported.tree_row_count():
+		rows.append(imported.tree_row_polyline(i))
+	return from_grid(
+		grid,
+		LandCover.from_imported(imported),
+		imported.metres_per_world_unit(),
+		null,
+		points,
+		rows
+	)
 
 
 ## The rules grid under the map.
@@ -83,6 +106,19 @@ func nav() -> NavGrid:
 ## Whether the navigation grid is already built.
 func has_nav() -> bool:
 	return _nav != null
+
+
+## The land cover under the map.
+func cover() -> LandCover:
+	return _cover
+
+
+## The trees, water and buildings of the map as obstacles to stand on (TASK-291), built on the first
+## call and kept: only vehicle-level battles ask.
+func standing() -> StandingGround:
+	if _standing == null:
+		_standing = StandingGround.new(self, _tree_points, _tree_rows)
+	return _standing
 
 
 ## Metre position of the centre of hex `c`.

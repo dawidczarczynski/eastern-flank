@@ -63,6 +63,14 @@ func edge_distance(p: Vector2) -> float:
 	return margin_m - hull_distance(PackedVector2Array([p]), hull)
 
 
+## Metres from `p` within which the whole area lies.
+func reach_from(p: Vector2) -> float:
+	var reach := 0.0
+	for corner in hull:
+		reach = maxf(reach, p.distance_to(corner) + margin_m)
+	return reach
+
+
 ## The point of the area nearest `p`: `p` itself inside, else the point of the edge.
 func closest(p: Vector2) -> Vector2:
 	if contains(p):
