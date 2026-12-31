@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="ReadyBrigades" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/ready_brigades.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://src/core/data/ready_brigade.gd" id="2_brigade"]
+
+[sub_resource type="Resource" id="Brigade_pl_steel_wall"]
+script = ExtResource("2_brigade")
+id = &"pl_steel_wall"
+display_name = "Steel Wall"
+faction = &"poland"
+counts = Dictionary[StringName, int]({&"rosomak": 2, &"m1a2_sepv3": 5, &"k9_thunder": 3})
+
+[sub_resource type="Resource" id="Brigade_pl_town_fighters"]
+script = ExtResource("2_brigade")
+id = &"pl_town_fighters"
+display_name = "Town Fighters"
+faction = &"poland"
+counts = Dictionary[StringName, int]({&"rosomak": 5, &"m1a2_sepv3": 3, &"k9_thunder": 2, &"homar_k": 1})
+
+[sub_resource type="Resource" id="Brigade_pl_long_reach"]
+script = ExtResource("2_brigade")
+id = &"pl_long_reach"
+display_name = "Long Reach"
+faction = &"poland"
+counts = Dictionary[StringName, int]({&"rosomak": 3, &"m1a2_sepv3": 3, &"k9_thunder": 3, &"homar_k": 3})
+
+[sub_resource type="Resource" id="Brigade_pl_balanced"]
+script = ExtResource("2_brigade")
+id = &"pl_balanced"
+display_name = "Balanced"
+faction = &"poland"
+counts = Dictionary[StringName, int]({&"rosomak": 4, &"m1a2_sepv3": 4, &"k9_thunder": 2, &"homar_k": 1})
+
+[sub_resource type="Resource" id="Brigade_ru_tank_fist"]
+script = ExtResource("2_brigade")
+id = &"ru_tank_fist"
+display_name = "Tank Fist"
+faction = &"russia"
+counts = Dictionary[StringName, int]({&"btr_82a": 4, &"t72b3": 5, &"2s19_msta_s": 3, &"bm27_uragan": 3})
+
+[sub_resource type="Resource" id="Brigade_ru_wave"]
+script = ExtResource("2_brigade")
+id = &"ru_wave"
+display_name = "Wave"
+faction = &"russia"
+counts = Dictionary[StringName, int]({&"btr_82a": 5, &"t72b3": 5, &"2s19_msta_s": 2, &"bm27_uragan": 2})
+
+[sub_resource type="Resource" id="Brigade_ru_fire_storm"]
+script = ExtResource("2_brigade")
+id = &"ru_fire_storm"
+display_name = "Fire Storm"
+faction = &"russia"
+counts = Dictionary[StringName, int]({&"btr_82a": 5, &"t72b3": 3, &"2s19_msta_s": 3, &"bm27_uragan": 3})
+
+[sub_resource type="Resource" id="Brigade_ru_balanced"]
+script = ExtResource("2_brigade")
+id = &"ru_balanced"
+display_name = "Balanced"
+faction = &"russia"
+counts = Dictionary[StringName, int]({&"btr_82a": 5, &"t72b3": 4, &"2s19_msta_s": 3, &"bm27_uragan": 2})
+
+[resource]
+script = ExtResource("1_catalog")
+brigades = Array[ExtResource("2_brigade")]([SubResource("Brigade_pl_steel_wall"), SubResource("Brigade_pl_town_fighters"), SubResource("Brigade_pl_long_reach"), SubResource("Brigade_pl_balanced"), SubResource("Brigade_ru_tank_fist"), SubResource("Brigade_ru_wave"), SubResource("Brigade_ru_fire_storm"), SubResource("Brigade_ru_balanced")])

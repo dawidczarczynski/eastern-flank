@@ -55,13 +55,16 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔵 done | TASK-346a, TASK-346b |
 | [TASK-346j](TASK-346j-hud-v4-map-markers-windows.md) | HUD v4: installation markers and the remaining windows of the operational map | 🔵 done | TASK-346g |
 | [TASK-349](TASK-349-living-land-operational-map.md) | The operational map as a living land in 3D | 🔵 done | TASK-346j |
-| [TASK-346h](TASK-346h-hud-v4-operational-screens.md) | HUD v4 (8/8): strikes, politics, battle begins, journal, goals and the end of the campaign | 🟢 ready | TASK-346g, TASK-346c, TASK-346e |
+| [TASK-346h](TASK-346h-hud-v4-operational-screens.md) | HUD v4 (8/10): strikes and politics on the operational map | 🟢 ready | TASK-346g, TASK-346c, TASK-346e |
+| [TASK-346k](TASK-346k-hud-v4-contact-journal-goals.md) | HUD v4 (9/10): battle begins, journal, goals and the end of the campaign | 🔴 blocked | TASK-346h |
+| [TASK-346l](TASK-346l-hud-v4-old-look-removed.md) | HUD v4 (10/10): the old look removed | 🔴 blocked | TASK-346k |
 | [TASK-345a](TASK-345a-brigade-builder-rules-templates.md) | Brigade builder (1/6): slots, points and brigade rules | 🔵 done | TASK-281, TASK-285 (soft: TASK-295, TASK-296) |
-| [TASK-345b](TASK-345b-brigade-templates-ready-made-balance.md) | Brigade builder (2/6): saved templates, ready-made brigades and balance | 🟢 ready | **TASK-345a** (soft: TASK-292, TASK-295) |
-| [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🔴 blocked | TASK-345a, TASK-345b, TASK-346a, TASK-346b |
+| [TASK-345b](TASK-345b-brigade-templates-ready-made-balance.md) | Brigade builder (2/6): saved templates and ready-made brigades | 🔵 done | **TASK-345a** |
+| [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🟣 to playtest | TASK-345a, TASK-345b, TASK-346a, TASK-346b |
 | [TASK-345d](TASK-345d-skirmish-mode.md) | Brigade builder (4/6): Skirmish mode – one own brigade in a single battle | 🔴 blocked | **TASK-345b**, **TASK-345c**, TASK-346c, TASK-346f (soft: TASK-292) |
 | [TASK-345e](TASK-345e-campaign-own-brigades.md) | Brigade builder (5/6): Campaign starts with the player's own brigades | 💡 idea | **TASK-345b**, **TASK-345c**, TASK-346g |
 | [TASK-345f](TASK-345f-campaign-new-brigades.md) | Brigade builder (6/6): new brigades during the campaign | 💡 idea | **TASK-345e** (soft: TASK-105, TASK-096) |
+| [TASK-345g](TASK-345g-brigade-balance.md) | Brigade builder: balance of detachment prices and ready-made brigades (separate from the series) | 💡 idea | **TASK-345b** (soft: TASK-292, TASK-295) |
 | [TASK-352](TASK-352-complex-battle-missions.md) | More complex battle missions: hold bridges, break out of an encirclement, cut off the enemy, take an area instead of a point | 💡 idea | TASK-345d (soft: TASK-220, TASK-223f, TASK-292, TASK-348) |
 | [TASK-347a](TASK-347a-air-defence-unit.md) | Air defence as a unit in battle (Poprad and a Russian counterpart) | 💡 idea | TASK-208, TASK-345a (soft: TASK-347b) |
 | [TASK-347b](TASK-347b-attack-helicopter-unit.md) | Attack helicopters as a unit in battle (Apache and a Russian counterpart) | 💡 idea | TASK-208, TASK-345a (soft: TASK-347a) |

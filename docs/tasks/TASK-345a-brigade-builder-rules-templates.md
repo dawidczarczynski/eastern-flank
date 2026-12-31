@@ -13,7 +13,7 @@ A brigade made of slots can be priced, checked against the rules and taken into 
 
 ## Context
 
-Brigade builder: **345a (rules)** → 345b (templates, balance) → 345c (builder screen) → 345d (Skirmish) → 345e (Campaign) → 345f (new brigades during the campaign). All numbers are in the GDD section "Brigades". The earlier rules (brigade types, companies bought by platoons) are dropped.
+Brigade builder: **345a (rules)** → 345b (saved templates, ready-made brigades) → 345c (builder screen) → 345d (Skirmish) → 345e (Campaign) → 345f (new brigades during the campaign). All numbers are in the GDD section "Brigades". The earlier rules (brigade types, companies bought by platoons) are dropped.
 
 - New: `data/brigade/rules.tres` (`BrigadeRules`: budget, unit limit, rows with their slots, detachments with price) and a pure `Brigade` (faction, rows of slots, each empty or one detachment).
 - Changed: `BattleSetup.Company` (a mark that it is one bought detachment), `CompanyExpansion`, `Scenario.from_setup`.
@@ -50,7 +50,7 @@ None – the player cannot reach brigades until 345c / 345d.
 ## Decisions
 
 - 2026-12-28 (human): slots per category filled by drag and drop; one slot = one detachment; at most 60 units; the player fields exactly what was bought; prices set by hand in data.
-- 2026-12-28 (human, accepted with the design): limits are only slots, points and 60 units; no limit per type. Balance is checked by simulation (345b).
+- 2026-12-28 (human, accepted with the design): limits are only slots, points and 60 units; no limit per type. Balance is checked by simulation (TASK-345g).
 - 2026-12-28 **[ASSUMPTION]**: detachment strength follows its share of the real company, so the operational layer and auto-resolve need no new fields.
 
 ## Implementation notes

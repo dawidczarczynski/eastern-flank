@@ -13,7 +13,7 @@ During the campaign the player earns points and fields new brigades from their t
 
 ## Context
 
-Part of the brigade builder: TASK-345a (rules) → 345b (templates, balance) → 345c (builder screen) → 345d (Skirmish) and 345e (Campaign) → 345f (new brigades during the campaign).
+Part of the brigade builder: TASK-345a (rules) → 345b (saved templates, ready-made brigades) → 345c (builder screen) → 345d (Skirmish) and 345e (Campaign) → 345f (new brigades during the campaign).
 
 - Formations today enter play later only with an allied country (`Reinforcements`, TASK-118) or outside support (TASK-121).
 - TASK-105 (replacements and mobilisation: rebuilding strength over time) is a close neighbour and may share the same resource.

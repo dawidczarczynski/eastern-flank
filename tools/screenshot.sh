@@ -13,6 +13,7 @@
 #   SCREENSHOT_RESOLUTION=<W>x<H> window and PNG size (default 1280x720)
 #   SCREENSHOT_SCENE=terrain_view SCREENSHOT_TERRAIN=<col>:<row> renders the devtools terrain viewer at that operational hex (no units, no HUD)
 #   SCREENSHOT_MENU_PAGE=<continue|campaign|scenario|units|settings|devtools> (with SCREENSHOT_SCENE=menu) opens that page of the main menu; SCREENSHOT_HUD_SIZE=<100|125|150> draws the HUD v4 parts larger; SCREENSHOT_SAVES=<folder, a path of the Godot build that renders> reads the campaign saves there
+#   SCREENSHOT_SCENE=menu SCREENSHOT_SHOTS=brigade:<empty|filled|drag|replace|out|over|russia|open|delete|ask|taken|broken|fight>[;<HUD size>],... renders states of the brigade builder (TASK-345c, tools/screenshot_brigade.gd); page:brigades is its menu page
 #   SCREENSHOT_SCENARIO=suwalki_battle starts that scenario (Scenario.NAMES) instead of the default one (BattleOptions.DEFAULT_SCENARIO)
 #   SCREENSHOT_PLAYER=1 leads the other side in the battle; SCREENSHOT_VEHICLES=1 (with SCREENSHOT_SCENARIO=contact_battle) starts it with about 60 single vehicles (TASK-346d)
 #   SCREENSHOT_SHOTS=staff:<token>+<token>...,staff:... saves several of its states in one run (<out>_staff_<n>.png); SCREENSHOT_PAN=map with SCREENSHOT_MEASURE_FRAMES times panning and zooming it

@@ -11,6 +11,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `AiPositions` – The positions one unit can take up now, and the ones worth weighing (TASK-209): the reach… (`ai_positions.gd`)
 - `AiProfile` – Tuning of the operational AI (TASK-102a, GDD "Operational AI"): every number OperationalAi (`ai_profile.gd`)
 - `AutoResolveCalibration` – Compares auto-resolve with expanded (vehicle-level) battles played AI-vs-AI (TASK-287, GDD (`auto_resolve_calibration.gd`)
+- `BrigadeDraw` – The AI's choice of a ready-made brigade (TASK-345b, GDD "Brigades"). Pure: its own RNG, s… (`brigade_draw.gd`)
 - `MatchRunner` – Plays whole AI-vs-AI matches headless and aggregates the results (balancing tool, TASK-01… (`match_runner.gd`)
 - `OperationMatchRunner` – Plays whole operations AI-vs-AI headless and aggregates them (TASK-103a, balancing tool). (`operation_match_runner.gd`)
 - `OperationalAi` – The opponent's leader on the staff map (TASK-102a, GDD "Operational AI"): a pure, determi… (`operational_ai.gd`)
@@ -27,6 +28,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BattleRules` – Victory rules of a battle (TASK-088, ADR 0016) in one place: the commands call these pure (`battle_rules.gd`)
 - `BattleSetup` – Everything a tactical battle starts from – the only channel from the operational layer in… (`battle_setup.gd`)
 - `Brigade` – A player-built brigade (TASK-345a, GDD "Brigades"): a faction and rows of slots, each emp… (`brigade.gd`)
+- `BrigadeTemplate` – A saved brigade (TASK-345b, GDD "Brigades"): a name, a faction and the slots, as JSON (`brigade_template.gd`)
 - `CellHash` – The integer hash behind everything that stands on a jittered grid (TASK-291: moved here f… (`cell_hash.gd`)
 - `CombatForecast` – Exact odds of one attack (TASK-089a): the attacker's strike and the defender's counter, f… (`combat_forecast.gd`)
 - `CompanyExpansion` – Company -> vehicles / squads expansion of a vehicle-level battle (TASK-281, ADR 0046, GDD (`company_expansion.gd`)
@@ -154,6 +156,8 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `RailStyle` – Rail style byte of one tile (TASK-219a, `HexGrid.rail_style`): low 4 bits = class, high 4… (`rail_style.gd`)
 - `RailStyles` – Look data of the railways (TASK-219b), kept as data/visuals/rail_styles.tres: the numbers… (`rail_styles.gd`)
 - `RailwayFurnitureRules` – Rules of what stands along a railway on the real scale (TASK-219c), (`railway_furniture_rules.gd`)
+- `ReadyBrigade` – One ready-made brigade (TASK-345b, GDD "Brigades"): how many of each detachment it holds,… (`ready_brigade.gd`)
+- `ReadyBrigades` – The ready-made brigades (TASK-345b), shipped in data/brigades/ready.tres. (`ready_brigades.gd`)
 - `RealParcelLook` – The look numbers of the real field parcels (TASK-215b, ADR 0032; RealParcels, ParcelFill, (`real_parcel_look.gd`)
 - `RegionBuildings` – The real buildings (TASK-193, ADR 0043) of a TacticalLayer cut: one BuildingGeometry in t… (`region_buildings.gd`)
 - `RegionRails` – The real railway lines (TASK-305) of a TacticalLayer cut: one RailGeometry in the frame o… (`region_rails.gd`)
@@ -265,6 +269,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BridgeSiteLookup` – The bridge sites of a rectangle (TASK-275h): the road ribbon chunks (RoadRibbonField: the… (`bridge_site_lookup.gd`)
 - `BridgeSites` – Where bridges stand (TASK-108c), split out of FeatureRibbonPlanner: every crossing of a d… (`bridge_sites.gd`)
 - `Bridges` – The small bridges where a road crosses a river (TASK-108c): one merged ArrayMesh `Bridges… (`bridges.gd`)
+- `BrigadeStore` – Brigade templates on disk (TASK-345b): one BrigadeTemplate JSON per file (`brigade_store.gd`)
 - `BurntGround` – Scorched ground around a wreck: the planted scatter (bushes, trees, undergrowth, twigs) i… (`burnt_ground.gd`)
 - `CameraMath` – Pure camera formulas (no nodes), shared by CameraRig and tested in tests/unit/. (`camera_math.gd`)
 - `CameraRig` – Strategy camera. WASD/arrows – pan, Q/E – rotate, wheel – zoom, LMB drag – grab pan, (`camera_rig.gd`)
@@ -579,6 +584,18 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BattleTurnNotes` – What the enemy does, written on the map where it happens (TASK-346d, docs/design/hud_v4/ (`battle_turn_notes.gd`)
 - `TrackExposure` – Which parts of a planned move known enemies see (TASK-346e): the question Movement asks a… (`track_exposure.gd`)
 
+## src/presentation/brigade_builder/
+
+- `BrigadeBuilderModel` – Pure view model of the brigade builder (TASK-345c, docs/design/hud_v4/brigade-builder.htm… (`brigade_builder_model.gd`)
+- `BrigadeBuilderScreen` – The brigade builder (TASK-345c, docs/design/hud_v4/brigade-builder.html and (`brigade_builder_screen.gd`)
+- `BrigadeBuilderText` – The words of the brigade builder that depend on numbers or on data (TASK-345c): Polish ne… (`brigade_builder_text.gd`)
+- `BrigadeDrawing` – A unit drawing fitted into a box of the brigade builder, in the colour of its side. Ignor… (`brigade_drawing.gd`)
+- `BrigadePointsLine` – The points line on top of the brigade builder, 760 x 64 px at 100 %: what is used, what t… (`brigade_points_line.gd`)
+- `BrigadeSavedPanel` – The panel standing on the ribbon of the brigade builder (docs/design/proposals/ (`brigade_saved_panel.gd`)
+- `BrigadeSlot` – One slot of the brigade builder, 96 x 72 px at 100 %: empty (dashed) or a detachment's dr… (`brigade_slot.gd`)
+- `BrigadeUnitPanel` – The right side of the brigade builder: the unit pointed at, its three-quarter drawing on… (`brigade_unit_panel.gd`)
+- `BrigadeUnitRow` – One unit of the list at the left of the brigade builder, 54 px high at 100 %: drawing, na… (`brigade_unit_row.gd`)
+
 ## src/presentation/buildings/
 
 - `BuildingExtras` – The small features of the building masses (TASK-194b, ADR 0043): house chimneys, the ridg… (`building_extras.gd`)
@@ -813,6 +830,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `LoadingScreen` – Full-screen loading screen in the HUD v4 look (docs/design/hud_v4/screens.html, Loading):… (`loading_screen.gd`)
 - `main_menu` – Main menu in the HUD v4 look (TASK-346c, docs/design/hud_v4/screens.html): logo and entri… (`main_menu.gd`)
 - `MenuBackdrop` – The picture behind the main menu (docs/design/hud_v4/main_menu.html, screens.html): the m… (`menu_backdrop.gd`)
+- `MenuBrigadesPage` – Main menu, Brigades (TASK-345c): whose brigade to build. The side choice of the Campaign… (`menu_brigades_page.gd`)
 - `MenuCampaignPage` – Main menu, Campaign (docs/design/hud_v4/screens.html): which side the player leads. Texts… (`menu_campaign_page.gd`)
 - `MenuContinuePage` – Main menu, Continue (docs/design/hud_v4/screens.html): the latest saved campaign on the m… (`menu_continue_page.gd`)
 - `MenuDevtoolsPage` – Main menu of a debug run (`--debug`): the developer's benches and switches, not translate… (`menu_devtools_page.gd`)

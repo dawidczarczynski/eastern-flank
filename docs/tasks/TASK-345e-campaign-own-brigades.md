@@ -13,7 +13,7 @@ Before a campaign the player spends a point pool on several brigades, which repl
 
 ## Context
 
-Part of the brigade builder: TASK-345a (rules) → 345b (templates, balance) → 345c (builder screen) → 345d (Skirmish) and 345e (Campaign) → 345f (new brigades during the campaign).
+Part of the brigade builder: TASK-345a (rules) → 345b (saved templates, ready-made brigades) → 345c (builder screen) → 345d (Skirmish) and 345e (Campaign) → 345f (new brigades during the campaign).
 
 - The campaign is today the operation `suwalki_gap` with a fixed order of battle and start hexes: 6 NATO formations, 7 Russian (`FormationPlacement` in `data/operations/suwalki_gap.tres`).
 - Balance of the operation rests on these forces (about 1.07 : 1 strength); allies and outside support join later with their own formations.

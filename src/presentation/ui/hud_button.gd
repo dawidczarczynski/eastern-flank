@@ -8,9 +8,17 @@ enum Kind { MAIN, PLAIN, ALERT }
 const HEIGHT := 24.0
 const RADIUS := 2.0
 const FONT_SIZE := 12
+const COMPACT_HEIGHT := 22.0
+const COMPACT_FONT_SIZE := 11
+const COMPACT_PAD := 7.0
 const DISABLED_ALPHA := 0.45
 
 var kind: Kind
+## The smaller one for a row of choices (brigade builder, "Start from"): 22 px high.
+var compact := false:
+	set(value):
+		compact = value
+		apply_hud_size()
 ## Devtools page only: &"hover" or &"focus" is drawn without the mouse or keyboard.
 var pose: StringName = &"":
 	set(value):
@@ -28,9 +36,10 @@ func _init(label := "", button_kind := Kind.PLAIN, toggles := false) -> void:
 
 
 func apply_hud_size() -> void:
-	custom_minimum_size.y = HudSize.px(HEIGHT)
+	custom_minimum_size.y = HudSize.px(COMPACT_HEIGHT if compact else HEIGHT)
 	add_theme_font_override(&"font", HudPaint.font(kind != Kind.PLAIN))
-	add_theme_font_size_override(&"font_size", HudSize.font_px(FONT_SIZE))
+	var letters := COMPACT_FONT_SIZE if compact else FONT_SIZE
+	add_theme_font_size_override(&"font_size", HudSize.font_px(letters))
 	var clear := Color(0, 0, 0, 0)
 	if kind == Kind.PLAIN:
 		_state([&"normal"], clear, HudColors.LINE, HudColors.SOFT)
@@ -85,6 +94,8 @@ func _box(fill: Color, line: Color) -> StyleBoxFlat:
 	box.set_border_width_all(1 if line.a > 0.0 else 0)
 	box.set_corner_radius_all(roundi(HudSize.px(RADIUS)))
 	var side := HudSize.px(10.0 if kind == Kind.PLAIN else 14.0)
+	if compact:
+		side = HudSize.px(COMPACT_PAD)
 	box.content_margin_left = side
 	box.content_margin_right = side
 	box.content_margin_top = 0.0
