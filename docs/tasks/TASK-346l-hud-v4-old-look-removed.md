@@ -20,6 +20,7 @@ Split on 2026-12-31 (autonomous run) so that each part can be playtested alone: 
 - [ ] Old staff-map branches and hidden bars, `HudShapes`, old palettes, the three old font families and unused widgets are removed.
 - [ ] `docs/design/hud_v3/` and `docs/design/operational_map/` are marked superseded; ADR 0057 status is implemented.
 - [ ] No window is left in the old amber style, debug panels included.
+- [ ] The battle briefing ("BRIEFING / TAKE COMMAND", also shown before a Skirmish) and the black "OBJECTIVE" and unit labels over the battlefield follow HUD v4 (seen in the TASK-345d screenshots).
 - [ ] Screenshots of the battle, the operational map and its windows before and after are the same, except where an old piece was still visible (named in the notes).
 
 ## Playtest (for the human)

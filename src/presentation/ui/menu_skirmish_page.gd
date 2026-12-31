@@ -96,9 +96,11 @@ func opened() -> void:
 	refresh()
 
 
-## The builder was closed: the brigade saved in `path` is chosen, else the one of before.
+## The builder was closed: the brigade open there from the file `path` is chosen, else the one of
+## before, or the default one when that was deleted.
 func return_from_builder(path: String) -> void:
-	if model.choose_saved(path):
+	if not model.choose_saved(path):
+		model.check_own()
 		model.save()
 	refresh()
 
@@ -344,6 +346,7 @@ func _on_own(index: int) -> void:
 
 ## The game seed of a new battle: the view's own draw, no battle's RNG.
 func _on_start() -> void:
+	map.finish()  # its worker reads the same terrain layer as the battle's set-up
 	var run := model.build_run(randi())
 	if run != null:
 		start_requested.emit(run)

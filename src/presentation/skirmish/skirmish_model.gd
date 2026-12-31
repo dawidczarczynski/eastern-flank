@@ -57,7 +57,7 @@ func load_choices() -> void:
 	own_ready = StringName(str(stored.get("own", "")))
 	own_path = str(stored.get("own_path", ""))
 	own_name = str(stored.get("own_name", ""))
-	_check_own()
+	check_own()
 
 
 func save() -> void:
@@ -104,7 +104,7 @@ func choose_limit(points: int) -> void:
 	_check_enemy()
 	if before != null:
 		own_ready = _ready_named(before.display_name)
-	_check_own()
+	check_own()
 	save()
 
 
@@ -239,7 +239,8 @@ func _check_enemy() -> void:
 		enemy = ANY
 
 
-func _check_own() -> void:
+## Falls back to the default brigade when the chosen one is gone (its file was deleted).
+func check_own() -> void:
 	if own_index() < 0:
 		_choose_default_own()
 

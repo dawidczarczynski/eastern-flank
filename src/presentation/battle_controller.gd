@@ -123,6 +123,7 @@ var _playback_scheduled := false  # _start_burst() is deferred to the end of the
 var _playing := false  # an event animation is running
 var _leave_after_events := false  # the player left a campaign battle while events played
 var _burst_speed := 1.0  # fixed from _start_burst() until the queue drains
+var _volley_speed := 1.0  # lowest speed of the burst's volleys (EventQueue.volley_speed)
 var _event_speed := 1.0  # speed of the event playing now (EventQueue.playback_speed)
 
 var _debug_condition := false  # screenshot hook: vehicle-level look on a company-level state
@@ -2207,6 +2208,7 @@ func _start_burst() -> void:
 	_playback_scheduled = false
 	_playing = true
 	_burst_speed = _event_queue.begin_burst()
+	_volley_speed = _event_queue.volley_speed()
 	# Highlights and the path preview describe the state before the burst – hide them meanwhile.
 	_orders.refresh()  # closed while events play
 	_overlays.clear()
@@ -2218,7 +2220,7 @@ func _start_burst() -> void:
 func _play_next_event() -> void:
 	while not _event_queue.is_empty():
 		var event := _event_queue.pop()
-		_event_speed = EventQueue.playback_speed(event, _burst_speed)
+		_event_speed = EventQueue.playback_speed(event, _burst_speed, _volley_speed)
 		var tween := _play_event(event)
 		if tween != null:
 			tween.set_speed_scale(_event_speed)

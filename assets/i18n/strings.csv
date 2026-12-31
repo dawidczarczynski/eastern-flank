@@ -1257,7 +1257,7 @@ Szurpiły Lakes,Szurpiły Lakes,Jeziora Szurpilskie
 SKIRMISH_MISSION_ATTACK,Attack,Atak
 SKIRMISH_MISSION_DEFEND,Defend,Obrona
 SKIRMISH_MISSION_MEET,Meet,Spotkanie
-SKIRMISH_TEXT_ATTACK,Take both goals held by the enemy within 12 turns.,Zdobądź oba cele zajęte przez wroga w ciągu 12 tur.
+SKIRMISH_TEXT_ATTACK,Have your units in both of the enemy's goals at the end of a turn within 12 turns.,"W ciągu 12 tur zakończ turę, mając swoje oddziały w obu celach wroga."
 SKIRMISH_TEXT_DEFEND,Hold your goals against the attack for 12 turns.,Utrzymaj swoje cele przed atakiem przez 12 tur.
 SKIRMISH_TEXT_MEET,Hold more goals than the enemy when turn 12 ends.,"Gdy skończy się tura 12, miej więcej celów niż wróg."
 MISSION_TASK_MEET,Meeting engagement,Bój spotkaniowy

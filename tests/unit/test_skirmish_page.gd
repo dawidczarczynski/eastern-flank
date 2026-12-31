@@ -89,6 +89,19 @@ func test_edit_opens_the_builder_on_the_brigade_and_back_keeps_it() -> void:
 	assert_eq(page.model.own_entry()["name"], "Kept")
 
 
+func test_deleting_the_chosen_brigade_in_the_builder_falls_back_to_the_default() -> void:
+	var page := _page()
+	var brigade := ReadyBrigades.shipped().find(&"pl_balanced").brigade()
+	var saved := BrigadeStore.save(BrigadeTemplate.create("Gone", brigade), BRIGADES)
+	page.return_from_builder(saved["path"])
+	assert_eq(page.model.own_entry()["name"], "Gone")
+	BrigadeStore.delete(saved["path"])
+	page.return_from_builder("")
+	assert_eq(page.model.own_ready, &"pl_balanced")
+	assert_false(page.start.disabled)
+	assert_eq(SkirmishModel.new(SETTINGS, BRIGADES).own_ready, &"pl_balanced", "remembered")
+
+
 func test_start_hands_over_a_run() -> void:
 	var page := _page()
 	var runs: Array[SkirmishRun] = []

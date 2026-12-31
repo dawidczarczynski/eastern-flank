@@ -445,6 +445,7 @@ func _on_builder_fight(brigade: Brigade, brigade_name: String) -> void:
 	var path := (builder.get("model") as BrigadeBuilderModel).path()
 	var page := page_of("skirmish")
 	page.call(&"return_from_builder", path)
+	(page.get("map") as SkirmishMapView).finish()  # as MenuSkirmishPage._on_start
 	var model: SkirmishModel = page.get("model")
 	var run := model.build_run(randi(), brigade, brigade_name)
 	if run != null:
