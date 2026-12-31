@@ -111,6 +111,17 @@ func test_only_ultra_draws_the_structure() -> void:
 		)
 
 
+func test_the_material_gets_the_soil_tones_of_every_kind() -> void:
+	var material := ShaderMaterial.new()
+	FieldStructure.bind(material, _catalog)
+	var texture: Texture2D = material.get_shader_parameter(&"fs_tones")
+	var image := texture.get_image()
+	for kind in _catalog.kinds:
+		var column := FieldParcels.CROPS.find(kind.kind_name)
+		assert_true(image.get_pixel(column, 0).is_equal_approx(kind.moist_tone), "moist")
+		assert_true(image.get_pixel(column, 1).is_equal_approx(kind.dry_tone), "dry")
+
+
 func test_the_table_has_every_value_about_equally_often() -> void:
 	var image := FieldStructure.table().get_image()
 	assert_eq(image.get_size(), Vector2i(FieldStructure.TABLE, FieldStructure.TABLE))

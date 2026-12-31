@@ -28,24 +28,21 @@ static var _texture: ImageTexture
 static func bind(material: ShaderMaterial, catalog: CropCatalog) -> void:
 	var zones := PackedVector4Array()
 	var spots := PackedVector4Array()
-	var moist := PackedVector3Array()
-	var dry := PackedVector3Array()
+	var tones := Image.create_empty(FieldParcels.CROPS.size(), 2, false, Image.FORMAT_RGBF)
+	tones.fill(Color.WHITE)
 	for k in FieldParcels.CROPS.size():
 		var kind := catalog.get_kind(FieldParcels.CROPS[k])
 		if kind == null or k == FieldParcels.Kind.BALK:
 			zones.append(Vector4(0.0, 1.0, 0.0, 1.0))
 			spots.append(Vector4(1.0, 1.0, 1.0, 1.0))
-			moist.append(Vector3.ONE)
-			dry.append(Vector3.ONE)
 			continue
 		zones.append(Vector4(kind.soil_strength, kind.soil_m, kind.pass_contrast, kind.pass_m))
 		spots.append(Vector4(kind.pass_length_m, kind.spot_from, kind.spot_m, kind.spot_tone))
-		moist.append(Vector3(kind.moist_tone.r, kind.moist_tone.g, kind.moist_tone.b))
-		dry.append(Vector3(kind.dry_tone.r, kind.dry_tone.g, kind.dry_tone.b))
+		tones.set_pixel(k, 0, kind.moist_tone)
+		tones.set_pixel(k, 1, kind.dry_tone)
 	material.set_shader_parameter(&"fs_zone", zones)
 	material.set_shader_parameter(&"fs_spot", spots)
-	material.set_shader_parameter(&"fs_moist", moist)
-	material.set_shader_parameter(&"fs_dry", dry)
+	material.set_shader_parameter(&"fs_tones", ImageTexture.create_from_image(tones))
 	material.set_shader_parameter(&"fs_table", table())
 
 

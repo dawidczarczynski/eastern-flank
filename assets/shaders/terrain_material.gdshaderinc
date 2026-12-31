@@ -791,7 +791,7 @@ GroundSurface ground_surface(
 				row_dir = vec2(cos(a), sin(a));
 				along = dot(xz_m, row_dir);
 			}
-			vec2 field_dir = row_dir;  // without the headland's turn: a meadow has none
+			vec2 field_dir = row_dir;
 			float view_m = view_distance * metres_per_unit;
 			bool is_balk = kind == 8;
 			// The pixel footprint in metres (the far macro bake: its 2 m texels).
@@ -814,6 +814,14 @@ GroundSurface ground_surface(
 					along = edge_line.x;
 					row_dir = vec2(cos(ea), sin(ea));
 				}
+			}
+			// The patches or ULTRA's structure of the field: one call for crops and meadows (a second
+			// one slows every pixel of the terrain), a meadow without the headland's turn.
+			vec3 patch_k = vec3(1.0);
+			if (fs_on && !is_balk) {
+				patch_k = fs_factor(xz_m, crop_ground[kind] > 0.5 ? field_dir : row_dir, kind, parcel_id, foot_m);
+			} else if (crop_true) {
+				patch_k = vec3(pv_patch_factor(xz_m, parcel_id, foot_m));
 			}
 			vec2 row = crop_row[kind];
 			// The kind's material (TASK-250c, crop_material.gdshaderinc): the rows wander across by
@@ -908,9 +916,6 @@ GroundSurface ground_surface(
 					vec3 layer = textureLod(satellite_map, clamp(suv, vec2(0.0), vec2(1.0)), crop_tint_lod).rgb;
 					crop = mix(crop, satellite_hue(crop, layer), crop_tint * satellite.a);
 				}
-				vec3 patch_k = fs_on && !is_balk
-						? fs_factor(xz_m, row_dir, kind, parcel_id, foot_m)
-						: vec3(pv_patch_factor(xz_m, parcel_id, foot_m));
 				crop *= patch_k;
 				if (crop_canopy_on && !is_balk) {
 					float canopy_k = 1.0 - smoothstep(crop_canopy_ramp.x, crop_canopy_ramp.y, view_m);
@@ -967,7 +972,7 @@ GroundSurface ground_surface(
 						own *= crop_harvest[kind] / max(crop_plant[kind], vec3(1e-3));
 					}
 					own = pv_apply_shift(own, pv_parcel_shift(parcel_id), 1.0);
-					own *= fs_factor(xz_m, field_dir, kind, parcel_id, foot_m);
+					own *= patch_k;
 					albedo = mix(albedo, own, cover);
 					meadow_keep = cover * fs_ground.x;
 				}

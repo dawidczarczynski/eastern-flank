@@ -33,9 +33,9 @@ uniform vec4 fs_zone[10];
 // x: length (m) over which a pass changes, y: noise value from which a spot shows (1: none),
 // z: size of the spots (m), w: brightness factor in a spot.
 uniform vec4 fs_spot[10];
-// Colour factors (linear) of the moist and the dry soil.
-uniform vec3 fs_moist[10];
-uniform vec3 fs_dry[10];
+// Colour factors (linear) of the moist (row 0) and the dry soil (row 1), a column per kind. As two
+// uniform arrays they cost the terrain 0.5 to 0.8 ms a frame even where no field was drawn (RX 580).
+uniform sampler2D fs_tones : filter_nearest, repeat_disable;
 uniform sampler2D fs_table : filter_linear, repeat_enable;
 
 float fs_keep(float foot_m, float period_m) {
@@ -43,7 +43,7 @@ float fs_keep(float foot_m, float period_m) {
 }
 
 // Smooth value noise in -1 .. 1, two at once (red, green): FieldStructure.table() holds the lattice
-// values and the sampler blends them, one read in place of eight hashes (0.5 to 1 ms a frame).
+// values and the sampler blends them, one read in place of eight hashes.
 vec2 fs_noise2(vec2 p_m, float period_m, float salt) {
 	vec2 q = p_m / period_m;
 	vec2 i = floor(q);
@@ -76,7 +76,7 @@ vec3 fs_factor(vec2 p_m, vec2 dir, int kind, int id, float foot_m) {
 	vec3 k = vec3(1.0);
 	if (zone.x > 0.0) {
 		float z = fs_soil(p_m, zone.y, foot_m) * zone.x;
-		k = mix(k, z < 0.0 ? fs_moist[kind] : fs_dry[kind], abs(z));
+		k = mix(k, texelFetch(fs_tones, ivec2(kind, z < 0.0 ? 0 : 1), 0).rgb, abs(z));
 	}
 	if (zone.z > 0.0) {
 		if (dir.y < -1e-4 || (abs(dir.y) <= 1e-4 && dir.x < 0.0)) {
