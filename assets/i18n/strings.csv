@@ -1263,3 +1263,81 @@ SKIRMISH_TEXT_DEFEND,Hold your goals against the attack for 12 turns.,Utrzymaj s
 SKIRMISH_TEXT_MEET,Hold more goals than the enemy when turn 12 ends.,"Gdy skończy się tura 12, miej więcej celów niż wróg."
 MISSION_TASK_MEET,Meeting engagement,Bój spotkaniowy
 LOAD_TASK_MEET,Both sides advance.,Obie strony nacierają.
+MENU_BRIGADES,Brigades,Brygady
+MENU_BRIGADE_WHOSE,Whose brigade?,Czyja brygada?
+MENU_BRIGADE_TASK %d,Build a brigade for %d points.,Zbuduj brygadę za %d punktów.
+MENU_BRIGADE_BUILD,Build a brigade,Zbuduj brygadę
+BRIGADE_NEW,New brigade,Nowa brygada
+BRIGADE_NAME,Brigade name,Nazwa brygady
+BRIGADE_START_FROM,Start from,Zacznij od
+BRIGADE_UNDO,Undo,Cofnij
+BRIGADE_CLEAR,Clear,Wyczyść
+BRIGADE_OPEN,Open,Otwórz
+BRIGADE_FIGHT,Fight,Walcz
+BRIGADE_UNIT_LIST,Units,Jednostki
+BRIGADE_HINT,Drag to a slot. Drag back to remove.,"Przeciągnij na miejsce. Przeciągnij z powrotem, aby usunąć."
+BRIGADE_ROW_FRONT,Front line,Pierwsza linia
+BRIGADE_ROW_ARTILLERY,Artillery,Artyleria
+BRIGADE_OF %d,of %d,z %d
+BRIGADE_OF_UNITS %d,of %d units,z %d jednostek
+BRIGADE_OF_POINTS %d %d,%d of %d points,%d z %d punktów
+BRIGADE_ALL_USED %d,All %d points used,Wszystkie punkty wykorzystane (%d)
+BRIGADE_LEFT_ONE %d,%d point left,Został %d punkt
+BRIGADE_LEFT_FEW %d,%d points left,Zostały %d punkty
+BRIGADE_LEFT_MANY %d,%d points left,Zostało %d punktów
+BRIGADE_OVER_ONE %d,%d point too many,%d punkt za dużo
+BRIGADE_OVER_FEW %d,%d points too many,%d punkty za dużo
+BRIGADE_OVER_MANY %d,%d points too many,%d punktów za dużo
+BRIGADE_UNITS_ONE %d,%d unit,%d jednostka
+BRIGADE_UNITS_FEW %d,%d units,%d jednostki
+BRIGADE_UNITS_MANY %d,%d units,%d jednostek
+BRIGADE_POINTS_ONE %d,%d point,%d punkt
+BRIGADE_POINTS_FEW %d,%d points,%d punkty
+BRIGADE_POINTS_MANY %d,%d points,%d punktów
+BRIGADE_PLUS_ONE %d,+%d point,+%d punkt
+BRIGADE_PLUS_FEW %d,+%d points,+%d punkty
+BRIGADE_PLUS_MANY %d,+%d points,+%d punktów
+BRIGADE_TOO_MANY_UNITS %d,More than %d units,Więcej niż %d jednostek
+BRIGADE_ROW_FULL_FRONT %d,All %d slots are full: front line,Wszystkie %d miejsc zajęte: pierwsza linia
+BRIGADE_ROW_FULL_ARTILLERY %d,All %d slots are full: artillery,Wszystkie %d miejsc zajęte: artyleria
+BRIGADE_REPLACES %s,Replaces %s,Zastępuje: %s
+BRIGADE_SWAP,Swap,Zamień
+BRIGADE_MOVE,Move here,Przenieś tutaj
+BRIGADE_REMOVE,Remove,Usuń
+BRIGADE_NO_FREE_SLOT,"No free slot, drop on a unit to replace it","Brak wolnego miejsca, upuść na jednostkę, aby ją zastąpić"
+BRIGADE_SLOT,Slot,Miejsce
+BRIGADE_ABOUT_ROSOMAK,Infantry with armoured carriers. Takes and holds towns and forests.,Piechota na transporterach. Zajmuje i utrzymuje miasta i lasy.
+BRIGADE_ABOUT_BTR_82A,Infantry with armoured carriers. Takes and holds towns and forests.,Piechota na transporterach. Zajmuje i utrzymuje miasta i lasy.
+BRIGADE_ABOUT_M1A2_SEPV3,Heavy tanks. Strongest attack and armour on open ground.,Ciężkie czołgi. Najsilniejszy atak i pancerz w otwartym terenie.
+BRIGADE_ABOUT_T72B3,"Tanks. Cheaper than the Abrams, so you can bring more.","Czołgi. Tańsze od Abramsa, więc można wziąć ich więcej."
+BRIGADE_ABOUT_K9_THUNDER,Howitzers. Hit targets far behind the front. Keep them back.,Haubice. Rażą cele daleko za linią frontu. Trzymaj je z tyłu.
+BRIGADE_ABOUT_2S19_MSTA_S,Howitzers. Hit targets far behind the front. Keep them back.,Haubice. Rażą cele daleko za linią frontu. Trzymaj je z tyłu.
+BRIGADE_ABOUT_HOMAR_K,"Rocket launchers. The longest reach, but very fragile.","Wyrzutnie rakiet. Największy zasięg, ale bardzo delikatne."
+BRIGADE_ABOUT_BM27_URAGAN,"Rocket launchers. Long reach, but very fragile.","Wyrzutnie rakiet. Duży zasięg, ale bardzo delikatne."
+BRIGADE_YOURS,Your brigades,Twoje brygady
+BRIGADE_NONE_SAVED,Nothing saved yet.,Nie ma jeszcze zapisanych.
+BRIGADE_UNREADABLE,Can not be read,Nie można odczytać
+BRIGADE_DELETE_ASK %s,Delete %s?,Usunąć %s?
+BRIGADE_DELETE,Delete,Usuń
+BRIGADE_KEEP,Keep,Zostaw
+BRIGADE_ASK_NAME,Name your brigade,Nazwij brygadę
+BRIGADE_NAME_TAKEN %s,You already have a brigade called %s.,Masz już brygadę o nazwie %s.
+BRIGADE_REPLACE,Replace it,Zastąp ją
+BRIGADE_LEAVE_ASK,This brigade is not saved.,Ta brygada nie jest zapisana.
+BRIGADE_LEAVE,Leave without saving,Wyjdź bez zapisu
+BRIGADE_STAY,Stay,Zostań
+BRIGADE_SAVED %s,%s saved,Zapisano: %s
+BRIGADE_BAD_NAME,"A brigade needs a name of 1 to 40 characters","Brygada musi mieć nazwę (od 1 do 40 znaków)"
+BRIGADE_WRITE_FAILED,The brigade could not be written,Nie udało się zapisać brygady
+BRIGADE_PROBLEM_EMPTY,Put at least one unit in a slot,Wstaw przynajmniej jedną jednostkę
+BRIGADE_PROBLEM_UNKNOWN,A unit this version does not know,Jednostka nieznana w tej wersji
+BRIGADE_PROBLEM_SIDE,A unit of the other side,Jednostka drugiej strony
+BRIGADE_PROBLEM_ROW,A unit in the wrong row,Jednostka w złym rzędzie
+BRIGADE_PROBLEM_VERSION,This brigade does not fit this version,Ta brygada nie pasuje do tej wersji
+Steel Wall,Steel Wall,Stalowy mur
+Town Fighters,Town Fighters,Walka w mieście
+Long Reach,Long Reach,Daleki zasięg
+Balanced,Balanced,Zrównoważona
+Tank Fist,Tank Fist,Pięść pancerna
+Wave,Wave,Fala
+Fire Storm,Fire Storm,Nawała ogniowa

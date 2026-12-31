@@ -3,6 +3,8 @@ extends Control
 ## The thin bar of the HUD v4 look (move left, ammunition): 54 x 4 px at 100 %.
 
 const BAR := Vector2(54, 4)
+## A unit value (attack, armour, speed) that fills the bar of a unit's card.
+const FULL_STAT := 8.0
 
 ## Length and height in design pixels.
 var bar: Vector2

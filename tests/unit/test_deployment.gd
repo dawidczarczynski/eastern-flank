@@ -14,19 +14,11 @@ func test_first_free_keeps_the_spacing_and_the_order() -> void:
 	assert_eq(Deployment.first_free(area, taken, 500.0), null)
 
 
-func test_nearest_free_goes_round_the_anchor_on_open_ground() -> void:
-	var grid := Fixtures.plains_grid(3)
-	for c in grid.coords():
-		if c.y < 0:
-			grid.set_terrain(c, Terrain.Type.WATER)
-	var map := TacticalMap.from_grid(grid)
-	var taken: Array[Vector2] = [Vector2.ZERO]
-	for i in 8:
-		var p: Vector2 = Deployment.nearest_free(map, Vector2.ZERO, taken, 100.0)
-		assert_true(Deployment.is_ground(map, p), "%s on land" % p)
-		assert_true(Deployment.is_free(p, taken, 100.0), "%s has room" % p)
-		assert_true(p.length() < 250.0, "%s stays near" % p)
-		taken.append(p)
+func test_nearest_on_lattice_goes_round_the_anchor() -> void:
+	var fits := func(p: Vector2) -> bool: return p.x >= 25.0
+	assert_eq(Deployment.nearest_on_lattice(Vector2.ZERO, 100.0, fits), Vector2(30, 0))
+	assert_eq(Deployment.nearest_on_lattice(Vector2(40, 7), 100.0, fits), Vector2(40, 7))
+	assert_eq(Deployment.nearest_on_lattice(Vector2(-200, 0), 100.0, fits), null)
 
 
 func test_every_unit_of_the_default_battle_starts_where_it_may_stand() -> void:

@@ -150,33 +150,6 @@ func test_flag_survives_the_setup_json() -> void:
 	assert_true(BattleSetup.from_dict(d) == null)
 
 
-func test_deploy_fails_on_a_map_too_small() -> void:
-	var grid := HexGrid.new()
-	for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]:
-		grid.set_terrain(c, Terrain.Type.PLAINS)
-	var map := TacticalMap.from_grid(grid)
-	var rules := ExpansionRules.shipped().duplicate() as ExpansionRules
-	rules.deploy_spacing_m = 240
-	var setup := BattleSetup.new()
-	setup.factions = [&"poland", &"russia"] as Array[StringName]
-	var company := BattleSetup.Company.new()
-	company.player = 0
-	company.unit_type = &"homar_k"
-	company.strength = 6
-	setup.companies.append(company)
-	setup.conditions.append(BattleSetup.Conditions.new())
-	setup.conditions.append(BattleSetup.Conditions.new())
-	setup.vehicle_level = true
-	var plan := CompanyExpansion.plan(setup)
-	assert_eq(plan.elements.size(), 6)
-	assert_eq(CompanyExpansion.deploy(map, setup, plan.elements, rules).size(), 3)
-	setup.unit_cap = 3
-	plan = CompanyExpansion.plan(setup)
-	var places := CompanyExpansion.deploy(map, setup, plan.elements, rules)
-	assert_eq(places.size(), 3)
-	assert_eq(places[0], Vector2.ZERO)
-
-
 # --- results with the flag on ------------------------------------------------------------------
 
 

@@ -12,14 +12,14 @@ extends RefCounted
 ## Pure and read-only after construction: safe on the planning threads.
 
 ## Noise lattice spacings in raster cells (coarse and fine octave) and their amplitudes.
-const NOISE_CELLS := 2.5
-const NOISE_FINE_CELLS := 0.9
-const NOISE_AMPLITUDE := 0.6
-const NOISE_FINE_AMPLITUDE := 0.3
+const NOISE_CELLS := CoverNoise.CELLS
+const NOISE_FINE_CELLS := CoverNoise.FINE_CELLS
+const NOISE_AMPLITUDE := CoverNoise.AMPLITUDE
+const NOISE_FINE_AMPLITUDE := CoverNoise.FINE_AMPLITUDE
 ## Half width of the soft forest edge (in forest weight) of `forest_k`.
 const SOFT_EDGE := 0.2
-const NOISE_SALT := 0x108A
-const FINE_SALT := 0x108B
+const NOISE_SALT := CoverNoise.SALT
+const FINE_SALT := CoverNoise.FINE_SALT
 ## The cover Kinds a real field parcel (TASK-215b) shows on, as bits (1 << Kind): open land,
 ## grass, field, orchard, scrub and bare ground, not forest, water, villages or marsh.
 const PARCEL_KINDS_MASK := (
@@ -251,30 +251,6 @@ func terrain_at(x: float, z: float) -> int:
 	return look_terrain(open_kind_at(x, z))
 
 
-## Edge noise in [-(A + a) / 2, (A + a) / 2] at world (x, z) (A, a: the two amplitudes).
+## Edge noise in [-(A + a) / 2, (A + a) / 2] at world (x, z) (CoverNoise).
 func edge_noise(x: float, z: float) -> float:
-	var coarse := _value_noise(x, z, _cell * NOISE_CELLS, NOISE_SALT)
-	var fine := _value_noise(x, z, _cell * NOISE_FINE_CELLS, FINE_SALT)
-	return (coarse - 0.5) * NOISE_AMPLITUDE + (fine - 0.5) * NOISE_FINE_AMPLITUDE
-
-
-## Value noise in [0, 1): integer-hashed lattice values of spacing `spacing`, smoothly
-## interpolated.
-static func _value_noise(x: float, z: float, spacing: float, salt: int) -> float:
-	var u := x / spacing
-	var v := z / spacing
-	var i := floori(u)
-	var j := floori(v)
-	var fu := u - i
-	var fv := v - j
-	fu = fu * fu * (3.0 - 2.0 * fu)
-	fv = fv * fv * (3.0 - 2.0 * fv)
-	var a := lerpf(_lattice(i, j, salt), _lattice(i + 1, j, salt), fu)
-	var b := lerpf(_lattice(i, j + 1, salt), _lattice(i + 1, j + 1, salt), fu)
-	return lerpf(a, b, fv)
-
-
-## Unit hash [0, 1) of a lattice point (ScatterPlanner's 32-bit finaliser).
-static func _lattice(i: int, j: int, salt: int) -> float:
-	var h := ScatterPlanner.tile_seed(salt, Vector2i(i, j), NOISE_SALT)
-	return float(h & 0xFFFFFF) / 16777216.0
+	return CoverNoise.at(x, z, _cell)

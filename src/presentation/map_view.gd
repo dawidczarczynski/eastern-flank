@@ -43,7 +43,7 @@ const DETAIL_SIZE := 256
 ## RING_WATER_OFF=1 keeps the map's own water at HIGH (TASK-226b, `ring_water_on`).
 const RING_WATER_OFF_ENV := "RING_WATER_OFF"
 ## Scatter (TASK-018): view-local seed (never the simulation RNG) and mesh values.
-const SCATTER_SEED := 20240518
+const SCATTER_SEED := TreeTrunks.SEED
 const ROCK_COLOR_A := Color("#7d776a")
 const ROCK_COLOR_B := Color("#9a958a")
 ## Rocks have no k in the plan: their colour mix is a pseudo-random function of scale.

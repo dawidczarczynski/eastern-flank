@@ -195,7 +195,7 @@ Below strength: the default battle's Abrams company (n = 8) at strength 5 / 10 �
 
 - **Threshold**: a unit is *damaged* (crippled) when `hp ≤ max_hp / 2` (Abrams and squads HP ≤ 2; every 2- and 3-HP unit at HP 1). It lasts for the battle (no repair) **[ASSUMPTION]**.
 - **Effect**: tanks, MLRS, SP guns and squads fire **1 shot instead of 2** (halved, rounded up); IFVs keep 2 shots and lose **1 move (minimum 1)**. A squad's lost HP are casualties (the model shows fewer soldiers). A damaged unit is not forced back; the AI may pull it out (TASK-292).
-- **Destroyed** (HP 0): `unit_died` as today, removed from the rules. A vehicle leaves a wreck where it stood; a squad leaves nothing (its lost soldiers vanish as its HP drops, no figures on the ground, no wreck – the human's review 2026-12-24, TASK-293); wrecks have **no rule effect** (no blocking, no line-of-sight effect) until footprints exist **[ASSUMPTION]**; whether a wreck blocks a footprint is TASK-291's open point.
+- **Destroyed** (HP 0): `unit_died` as today, removed from the rules. A vehicle leaves a wreck where it stood; a squad leaves nothing (its lost soldiers vanish as its HP drops, no figures on the ground, no wreck – the human's review 2026-12-24, TASK-293); a wreck blocks standing on it but not driving past, and has no line-of-sight effect (TASK-291, "Placement and deployment").
 
 #### Worked matchups (plains, full strength, hit table in "Single-unit rules")
 
@@ -225,9 +225,13 @@ Used by the played battle's `BattleResult` and by *Leave battle* (`AutoResolve.r
 
 #### Placement and deployment (TASK-254, built in TASK-291)
 
-- A unit's **centre + footprint radius** stays clear of tree trunks (solitary trees / tree lines TASK-199b, forest trees TASK-221 – through the GDScript reference of their GPU hash), water (TASK-223e water network), buildings (TASK-195b footprint query) and other units' footprints; navigation uses the same circles (TASK-206).
+- A unit's **centre + footprint radius** stays clear of tree trunks (solitary trees / tree lines TASK-199b, forest trees TASK-221 – through the GDScript reference of their GPU hash), water (TASK-223e water network), buildings (TASK-195b footprint query) and other units' footprints. Navigation keeps to the circles of the other units (TASK-206) but not to trees and wrecks, see "A move" below.
 - **Deployment slots per platoon** (offsets from the platoon's anchor, facing the enemy) **[ASSUMPTION]**: tanks *wedge* – leader at 0, others ±50 m abreast and 30 m back; IFV + squad pairs *line* – IFVs 60 m apart, each squad 20 m behind its IFV; MLRS / SP guns *column* – 40 m apart along the facing, behind the line. Platoon anchors 200 m apart inside a company.
 - **No free slot**: search outward from the slot in rings of 10 m up to 100 m (fixed angle order), then the nearest free point of the side's deployment zone (spiral); a zone without any free point is a setup error `no_deploy_slot` (test fails). Deterministic, no rng.
+- **How much room a unit keeps** (TASK-291, `data/battle/movement.tres`) **[ASSUMPTION]**: a vehicle its footprint radius from water, buildings, single trees, tree rows and wrecks; a squad 4 m. Trees of a wood stand about 5 m apart, so no whole footprint fits between them: inside a wood any unit keeps 2 m from the trunks. A squad and the IFV of its own platoon stand 18 m apart or more (the slots put them 20 m apart); all other units keep both footprints + 10 m.
+- **A move** that would end in an obstacle ends at the nearest free point within 16 m, else it is refused. Units drive through trees and past wrecks, they only never stop there. **Deployment by hand** does not shift the unit: the place is refused with its reason (water, buildings, too many trees).
+- **Wrecks** (decided in TASK-291): a vehicle's wreck blocks **standing** on it, not driving past or through it, and has no effect on sight or fire; a squad leaves nothing.
+- Not known to the rules: hedges and belts between fields, trees along roads, town greenery, orchards and copses, which only the view places.
 
 #### AI, performance and auto-resolve targets (TASK-254; measured by follow-ups)
 

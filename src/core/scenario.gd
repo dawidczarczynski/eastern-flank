@@ -264,27 +264,27 @@ static func _face_enemies(state: GameState) -> void:
 			unit.facing = TacticalSpace.facing_of(unit.position, sum / count)
 
 
-## Spawns the vehicle-level units of `setup` (CompanyExpansion: plan, fieldable parts, the
-## units spread around each company's position) in plan order; false (push_error) on a plan error
-## or when the map has no room for every unit.
+## Spawns the vehicle-level units of `setup` (CompanyExpansion: plan, fieldable parts; the platoons
+## in formation around each company's position, PlatoonFormation) in plan order; false (push_error)
+## on a plan error or when a side's zone has no room for a unit (`no_deploy_slot`).
 static func _spawn_expanded(setup: BattleSetup, state: GameState) -> bool:
 	var plan := CompanyExpansion.plan(setup)
 	if plan.error != "":
 		push_error("Scenario: expansion – %s" % plan.error)
 		return false
 	var elements := CompanyExpansion.fieldable(plan.elements)
-	var positions := CompanyExpansion.deploy(state.map, setup, elements)
-	if positions.size() != elements.size():
+	var places := PlatoonFormation.deploy(state.map, setup, elements)
+	if places.error != "":
 		push_error(
 			(
-				"Scenario: no room on the map for the expanded units (placed %d of %d)"
-				% [positions.size(), elements.size()]
+				"Scenario: %s – placed %d of %d units"
+				% [places.error, places.positions.size(), elements.size()]
 			)
 		)
 		return false
 	for i in elements.size():
 		var element := elements[i]
-		var unit := state.add_unit(element.player, element.definition, positions[i])
+		var unit := state.add_unit(element.player, element.definition, places.positions[i])
 		unit.hp = element.definition.element_hp
 		unit.company_index = element.company_index
 		unit.company_key = element.company_key

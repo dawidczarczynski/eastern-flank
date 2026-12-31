@@ -60,7 +60,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-346l](TASK-346l-hud-v4-old-look-removed.md) | HUD v4 (10/10): the old look removed | 🔴 blocked | TASK-346k |
 | [TASK-345a](TASK-345a-brigade-builder-rules-templates.md) | Brigade builder (1/6): slots, points and brigade rules | 🔵 done | TASK-281, TASK-285 (soft: TASK-295, TASK-296) |
 | [TASK-345b](TASK-345b-brigade-templates-ready-made-balance.md) | Brigade builder (2/6): saved templates and ready-made brigades | 🔵 done | **TASK-345a** |
-| [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🟡 in progress | TASK-345a, TASK-345b, TASK-346a, TASK-346b |
+| [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🟣 to playtest | TASK-345a, TASK-345b, TASK-346a, TASK-346b |
 | [TASK-345d](TASK-345d-skirmish-mode.md) | Brigade builder (4/6): Skirmish mode – one own brigade in a single battle | 🔴 blocked | **TASK-345b**, **TASK-345c**, TASK-346c, TASK-346f (soft: TASK-292) |
 | [TASK-345e](TASK-345e-campaign-own-brigades.md) | Brigade builder (5/6): Campaign starts with the player's own brigades | 💡 idea | **TASK-345b**, **TASK-345c**, TASK-346g |
 | [TASK-345f](TASK-345f-campaign-new-brigades.md) | Brigade builder (6/6): new brigades during the campaign | 💡 idea | **TASK-345e** (soft: TASK-105, TASK-096) |
@@ -79,7 +79,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286, TASK-295 |
 | [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🟢 ready | TASK-281, TASK-288, TASK-208 |
 | [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🔴 blocked | TASK-289, TASK-210 |
-| [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🟢 ready | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
+| [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🟣 to playtest | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
 | [TASK-292](TASK-292-tactical-ai-platoon-then-unit.md) | Vehicle-level units: tactical AI per platoon, then per unit (≤ 2 s per turn) | 🟢 ready | TASK-209, TASK-281, TASK-282 |
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (limits of ADR 0056) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 (soft: TASK-344, TASK-328) |
 | [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-292 |

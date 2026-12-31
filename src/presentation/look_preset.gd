@@ -188,8 +188,8 @@ const REAL_SIZE_FIELDS := {
 ##   FarSunShadow) as a share of the mean tree height: the fill's mean real tree height (height
 ##   scale 1.05), so a baked forest edge is as long as the cascades' (TASK-243: 1.3 was ~35 % long).
 const VEGETATION_DEFAULT := {
-	"forest_trees_per_ha": 370.0,
-	"forest_clearing_m": 15.0,
+	"forest_trees_per_ha": TreeTrunks.TREES_PER_HA,
+	"forest_clearing_m": TreeTrunks.CLEARING_M,
 	"forest_water_margin_m": 3.0,
 	"forest_crown_width_m": 7.0,
 	"reference_height_m": 24.0,

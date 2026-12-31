@@ -31,8 +31,9 @@ const TRACK_STEP_M := 15.0
 
 
 ## {"ok", "reason" (code, &"" when ok), "text" (key, "" when nothing is to be said), "target"
-## (snapped), "path" (metres, from the unit), "cost_m" and "left_m" (metres of open ground, as the
-## ribbon counts them)}. `scoot` = the move of a Scoot, which has a budget of its own.
+## (snapped; when ok, where the unit really ends), "path" (metres, from the unit), "cost_m" and
+## "left_m" (metres of open ground, as the ribbon counts them)}. `scoot` = the move of a Scoot,
+## which has a budget of its own.
 static func build(state: GameState, unit: Unit, point: Vector2, scoot := false) -> Dictionary:
 	var target := TacticalSpace.snap(point)
 	var budget := ScootCommand.budget() if scoot else unit.move_budget_left
@@ -52,6 +53,8 @@ static func build(state: GameState, unit: Unit, point: Vector2, scoot := false) 
 		if found["problem"] == "":
 			result["ok"] = true
 			result["path"] = found["path"]
+			# Beside an obstacle the unit ends at the free point next to it (TASK-291).
+			result["target"] = result["path"][-1]
 			result["cost_m"] = metres(found["cost"])
 			return result
 		result["reason"] = Movement.refusal(state, unit, target, budget)
