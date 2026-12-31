@@ -54,7 +54,12 @@ func test_the_shares_give_every_cover() -> void:
 			var line: PackedVector2Array = part[0]
 			length[part[1]] += (line[line.size() - 1].x - line[0].x) / (300.0 * LINE_M)
 	for cover in FieldBelts.COVER_COUNT:
-		assert_true(length[cover] > 0.08, "cover %d: %.2f" % [cover, length[cover]])
+		var share := _settings.hedge_covers[cover]
+		assert_true(share > 0.0, "cover %d is used" % cover)
+		assert_true(
+			length[cover] > 0.6 * share and length[cover] < 1.6 * share,
+			"cover %d: %.2f of %.2f" % [cover, length[cover], share]
+		)
 	assert_true(length[FieldBelts.Cover.MIXED] < 0.45, "no cover rules the land")
 
 
