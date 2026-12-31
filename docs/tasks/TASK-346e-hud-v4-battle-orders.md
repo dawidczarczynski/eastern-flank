@@ -1,6 +1,6 @@
 # TASK-346e: HUD v4 (5/8): move and fire orders drawn on the map
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346d, TASK-211
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Battle, move", "Battle, fire"); docs/design/hud_v4/hud_and_map.html (Orders, Fire)
@@ -46,6 +46,8 @@ Orders, move and fire display, keys.
 - Rules of orders and fire.
 
 ## Implementation notes
+
+Playtested by the human 2026-12-31.
 
 **Parts** (all in `src/presentation/`): `battle_orders_controller.gd` (the order in use, its target, clicks and keys; asks the scene through callables), `battle_hud/battle_orders_model.gd` (five slots with reasons, targets, commands, one line of facts per order), `battle_hud/battle_fire_model.gd` (cards of a shot and of a smoke screen), `battle_hud/battle_hud_places.gd` (placement: no overlap, nothing over the unit or the target), `battle_hud/track_exposure.gd` (which points of the track enemies see, on a worker thread), `battle_hud/battle_order_arc.gd`, `battle_fire_card.gd`, `battle_order_marks.gd` (views), `ui/hud_order_arc.gd` (the arc shared with the staff map), `ui/placement_tag.gd` (what the deployment phase kept of the target tag), `debug_places.gd`. `MapOverlays` still draws the ground: it now has circles in the side's colour, blue bands, thinner lines and labels at the effective and maximum range.
 
@@ -97,4 +99,4 @@ Orders, move and fire display, keys.
 | scene_lake_200 | 20.74 (20.96) | 965 (+0) | 21.47 (22.7) |
 | scene_lake_700 | 19.29 (19.49) | 976 (+0) | 19.57 (20.7) |
 
-**Checks**: `tools/check.sh` never fully green: 5332 tests, 1 failed, `test_building_mask.gd:test_window_updates_stay_within_1_ms_a_frame`, a time budget in code this task does not touch; alone on a quiet machine the file passes. An earlier run failed 4 tests, all time budgets in untouched code.
+**Checks**: `tools/check.sh` on this work plus the first part of 346h: green, 5333 tests, 0 failed. The runs before the commit were not: 5332 tests, 1 failed, `test_building_mask.gd:test_window_updates_stay_within_1_ms_a_frame`, a time budget in code this task does not touch; alone on a quiet machine the file passes. An earlier run failed 4 tests, all time budgets in untouched code.

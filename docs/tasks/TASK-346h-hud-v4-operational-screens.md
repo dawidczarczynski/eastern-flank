@@ -1,6 +1,6 @@
 # TASK-346h: HUD v4 (8/8): strikes, politics, battle begins, journal, goals and the end of the campaign
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-346g, TASK-346c, TASK-346e
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/hud_and_map.html (Strikes, Politics, Battle begins), screens.html (Journal, Goals, End)
