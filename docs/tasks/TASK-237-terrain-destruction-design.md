@@ -12,7 +12,7 @@
 
 The battlefield shows and remembers what happened on it – craters, burnt and felled forest, ruined houses, broken bridges – and where it matters for play, the damage changes cover, sight, movement and crossings.
 
-**Direction from the human, 2026-12-31**: everything will be destructible – bridges, roads, buildings. Proposal to discuss in this study: every kind has a few fixed states (whole / damaged / destroyed) as rules, not free physics; the look follows the state; first bridges, then buildings, then roads. The missions of TASK-352 (hold the bridges) need the bridge part.
+**Direction from the human, 2026-12-31**: everything will be destructible – bridges, roads, buildings. **Decided**: every kind has a few fixed states (whole / damaged / destroyed) as rules, no free physics, **and every state is drawn on the 3D map**: a destroyed bridge, building or road looks destroyed at every zoom, never only a marker or a number. Proposed order: first bridges, then buildings, then roads. The missions of TASK-352 (hold the bridges) need the bridge part.
 
 ## Acceptance criteria (testable)
 
@@ -20,6 +20,8 @@ The battlefield shows and remembers what happened on it – craters, burnt and f
 - [ ] Granularity decided: rules damage on the 16 m land-cover cells (ADR 0028) or per hex / per building / per bridge; the decision respects ADR 0029 (continuous space).
 - [ ] Determinism and saves: rules damage only through commands / events (architecture rules 2 and 4); look-only damage derived from events, so a replay or a loaded save rebuilds the same picture.
 - [ ] Follow-up tasks written: the core part (state + events + tests) and the view part (TASK-238 refined against this design).
+
+- [ ] For each kind and state the study says how it is drawn (model, ground marks, change-over effect), near and far, on the minimap, after loading a save, and its frame budget; the view tasks pass the frame suite gate.
 
 ## Playtest (for the human)
 
