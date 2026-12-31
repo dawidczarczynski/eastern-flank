@@ -4,38 +4,30 @@
 
 ## 1. Overview
 
-Eastern Flank is a turn-based tactical battle on real ground: units stand and move anywhere, and distances are metres. You command **Poland** (blue) against **Russia** (red), which the computer plays. Poland starts with four units, Russia with five. (In the Polish version of the game the sides are called "Polska" and "Rosja".)
+Eastern Flank is a turn-based tactical battle on real ground: units stand and move anywhere, and distances are metres. The battles are **Poland** (blue) against **Russia** (red): you choose which side you command, and the computer plays the other. (In the Polish version of the game the sides are called "Polska" and "Rosja".)
 
 The two sides field different, real-world equipment with its own stats: Poland has fewer but stronger units, Russia has more of them. Both sides follow exactly the same rules. You and the opponent take turns moving and attacking.
 
-**Goal:** every battle has its own victory conditions and may have a turn limit (see section 8). In the Szurpiły Lakes scenario the goal is to destroy every enemy unit: the last side with units left on the map wins, and there is no turn limit. Battles fought from the operational map can also be about taking and holding marked places within a turn limit.
+**Goal:** every battle has its own victory conditions and may have a turn limit (see section 8). Destroying every enemy unit always wins. Battles are also about taking and holding marked places within a turn limit.
 
-The game opens in a main menu, where you start the battle, pick the scenario, change the settings (language, graphics, HUD size, sound) or look at the units (see section 12).
+The game opens in a main menu, where you continue or start a campaign, set up a single battle (**Skirmish**, section 12e), build brigades, look at the units or change the settings (see section 12).
 
 ## 2. The battle
 
-- The map is a piece of real ground of about **7.5 × 5 km**. It is the same map every time you start the scenario.
-- Poland starts on one short edge of the map, Russia on the opposite edge. Before the first turn you place your units yourself (see Deployment).
-- The starting armies (the positions are where the scenario puts them; your deployment area is drawn round yours):
-
-  | Side | Unit | Count | Position |
-  |---|---|---|---|
-  | Poland (left) | Mechanised Infantry Squad | 2 | front line |
-  | Poland (left) | M1A2 SEPv3 Abrams (tank) | 1 | front line, between the two squads |
-  | Poland (left) | Homar-K (rocket artillery) | 1 | behind the Abrams, on the map edge |
-  | Russia (right) | Motor Rifle Squad | 2 | front line |
-  | Russia (right) | T-72B3 (tank) | 2 | front line, alternating with the squads (squad, tank, squad, tank) |
-  | Russia (right) | 9K57 Uragan (rocket artillery) | 1 | behind the first T-72B3, on the map edge |
+- There are two ways to fight a battle: a **Skirmish**, a single battle with your own brigade (section 12e), and a battle of the campaign, which starts when formations meet on the operational map (see **Contact** in section 12b).
+- The map is a piece of real ground of about **10 × 7.5 km**.
+- The forces are your brigade and the enemy's in a Skirmish, and the companies of the two formations in the campaign. Before the first turn you place your units yourself (see Deployment).
 
 ### Deployment
 
-A battle you start from the main menu or from the operation opens with the **deployment**: before the first turn you place your units on your side of the map. Your units are not on the map yet, and the enemy stays hidden until the battle starts. At the top of the screen it says **Place your units**, with your mission in one sentence when you have one.
+Every battle, whether a Skirmish or one of the operation, opens with the **deployment**: before the first turn you place your units on your side of the map. Your units are not on the map yet, and the enemy stays hidden until the battle starts. At the top of the screen it says **Place your units**, with your mission in one sentence when you have one.
 
 - The outlined area (also on the minimap) is your deployment area: 300 m round the places your units were given, less where the enemy is near.
 - **Choose a unit** by clicking it in the ribbon at the bottom, or press **Tab** for the next one still to place.
 - **Place it**: a see-through copy of the unit follows the cursor. **Left-click** free ground in the area to put it down; hold the button and drag to turn it. The next unit is then picked up for you.
 - A place that can't be used (too close to another unit, on blocked ground such as water, or outside the area) turns the copy red, with the reason beside the cursor.
 - **Place for me** places all the remaining units. It does not move the ones you have already placed.
+- In a Skirmish, where units are single vehicles and squads, platoons are set out in formations and nobody can be placed in water, in a building, among too many trees or on a wreck (see Skirmish, section 12e).
 - **Move a placed unit**: click it on the map, in the ribbon or on the minimap, then click its new place. When all are placed, **Tab** steps through them and takes the camera to each.
 - **Right-click** or **Esc** puts the picked unit back where it was (one not placed yet goes back to the ribbon). **Reset places** (top left) takes all your units off the map again.
 - The ribbon ticks the placed units (for a platoon it shows how many of its units are placed) and says **Still to place: n** or **All in place**.
@@ -44,17 +36,17 @@ A battle you start from the main menu or from the operation opens with the **dep
 
 ## 3. Turn structure
 
-1. **Poland (you) always moves first.** During your turn you can give orders to all your units, in any order.
-2. When you are done, end your turn. "Russia moves" appears under the time line and Russia acts. Its moves and attacks are replayed as animations (sped up if there are many, so the enemy turn takes only a few seconds). See Enemy turn in Screen.
+1. **One side moves first.** In a campaign battle it is Poland; in a Skirmish it is the attacker (in a Meet, you). During your turn you can give orders to all your units, in any order.
+2. When you are done, end your turn. A line such as "Russia moves" appears under the time line and the enemy acts. Its moves and attacks are replayed as animations. When there are many they are sped up: moves and direct fire take about 8 seconds together and artillery salvos about 15 seconds together, so the enemy turn of a large battle may take up to about half a minute. See Enemy turn in Screen.
 3. Then it is your turn again, and the **turn number** goes up by one. "Your turn" appears under the time line.
 
 At the start of a side's turn, all of its units get their full movement points back and may attack again. Points you don't use are not saved for later.
 
-The Szurpiły Lakes scenario has no turn limit. A battle with a turn limit ends after the last side – Russia – finishes its turn of the final turn; see section 8.
+A battle with a turn limit ends after the side that moves second finishes its turn of the final turn; see section 8.
 
 ### Command points
 
-A battle can limit how many units each side can command per turn. The Szurpiły Lakes scenario has **no limit**: every unit can act every turn, and so does every battle that starts from the operation (there the formation commander commands, not the staff – the command network limits your orders on the staff map instead, see Operation).
+A battle can limit how many units each side can command per turn. A Skirmish has **no limit**: every unit can act every turn, and so does every battle that starts from the operation (there the formation commander commands, not the staff – the command network limits your orders on the staff map instead, see Operation).
 
 - In a limited battle a side gets **N command points** at the start of each of its turns (unused points are not saved).
 - A unit's **first move or attack of the turn costs 1 point** – it "activates" the unit. Everything else that unit does this turn (further moves, its attack) is free.
@@ -65,7 +57,7 @@ A battle can limit how many units each side can command per turn. The Szurpiły 
 
 ### Fire support
 
-In a battle fought from the operational map each side has a number of fire-support missions (shown in the contact notice). Scenario battles have none, and then the button is hidden.
+In a battle fought from the operational map each side has a number of fire-support missions (shown in the contact notice). A Skirmish has none (artillery is bought as units of the brigade), and then the button is hidden.
 
 - The **Fire support** button (top left, key **F**) shows the missions left, e.g. `Fire support 2`. Pressing it makes it wait for a target: circles appear on the enemy companies you can call it on (no line of sight is needed; once the fog of war exists, only enemies you have spotted), each known enemy gets its hit chance or the reason why not, and a line under the time line says `Fire support … · Select a visible enemy company · Esc back`.
 - **Left-click** an enemy company to aim: a card beside it shows the hit chance, the expected loss, that there is no return fire and how many missions are left afterwards. A second click on the same company, **Enter** or the card's **Fire** button calls the mission. **Esc**, **Back**, **right-click** or **F** cancels.
@@ -118,13 +110,13 @@ The units themselves wear their army's camouflage: Polish vehicles and soldiers 
 
 ### Maps from real terrain
 
-Battles are meant to be fought on the real ground of the eastern flank. A real-terrain map is built from open map data: forests, lakes and open ground come from OpenStreetMap, heights from the Copernicus elevation model. The terrain type is known for patches of about **250 m**; a battle map covers roughly 7.5 × 5 km.
+Battles are meant to be fought on the real ground of the eastern flank. A real-terrain map is built from open map data: forests, lakes and open ground come from OpenStreetMap, heights from the Copernicus elevation model. The terrain type is known for patches of about **250 m**; a battle map covers roughly 10 × 7.5 km.
 
 - A patch takes the terrain that covers most of it: mostly lake → **water**, mostly forest → **forest**. Otherwise it is open ground, checked in this order: **urban** when buildings and yards cover at least a fifth of it, **marsh** when wetland covers at least a quarter, **hills** when the ground rises or falls 15 m or more within the patch, **fields** when farmland is the largest open cover, else **plains** (meadows and open ground the map data does not describe).
 - Main roads and village streets count as **roads** (field and forest tracks do not); rivers, canals and named streams count as **rivers**. Wide rivers drawn as water areas are water.
 - Town streets are drawn with sidewalks, cycle paths and parking; they have no effect on movement or cover.
 - On a real-terrain map the line of facts shows the **real height above sea level** of the ground under the cursor. The 3D relief is drawn 1.5 × taller than reality so that hills read on screen, and every lake sits at the same water level.
-- To try it, start the game with `--scenario=suwalki_battle` (for example `tools/run.sh --scenario=suwalki_battle`), then pick **Start scenario** and **Start** (the option preselects its entry): the usual forces on the lakes and moraine hills around **Szurpiły** in the Suwałki Landscape Park (north-east Poland). Poland deploys in the west, Russia in the east; the usual objectives and win conditions apply (see the battle rules).
+- A Skirmish offers three places in north-east Poland: the Szurpiły Lakes, the Augustów Forest and the crossing at Kuźnica (section 12e).
 - Map data © OpenStreetMap contributors (ODbL), elevation © DLR e.V. / Airbus Defence and Space, provided under Copernicus by the European Union and ESA. Full credits: `data/maps/CREDITS`.
 
 ## 6. Movement
@@ -135,6 +127,7 @@ Battles are meant to be fought on the real ground of the eastern flank. A real-t
 - A unit cannot enter **water** and cannot stand on or drive through the ground of **any other unit**, friend or enemy (the circle under each unit).
 - **A move can be interrupted**: it stops as soon as an enemy the unit could not see comes into sight, or an enemy that could not fire at it now can. You pay only for the part covered and may order the unit on; that costs no further command point. A Scoot that is interrupted ends there.
 - Moving next to an enemy does not stop you; there are no zones of control.
+- In a Skirmish a unit also cannot end its move in water, in a building, against trees or on a wreck (section 12e).
 - **After a unit attacks, it can't move any more this turn.** Move first, then attack.
 
 **Move** is the order in use as soon as you select a unit: the area it can reach is filled in pale blue with a light outline; it bends round lakes, other units and slow ground. Point at a reachable place to see, before you click:
@@ -235,27 +228,28 @@ Remember that a unit's HP differ too: the Abrams and the squads have 10 HP, the 
 
 ## 8. Victory and defeat
 
-Each battle sets its own victory conditions and, optionally, a turn limit. The Szurpiły Lakes scenario uses only **eliminate the enemy** and has no turn limit; battles fought from the operational map set their own objectives and turn limit (see Contact).
+Each battle sets its own victory conditions and, optionally, a turn limit. A Skirmish takes them from the chosen mission (section 12e); battles fought from the operational map set their own objectives and turn limit (see Contact).
 
 ### Ways to win
 
 - **Eliminate the enemy**: as soon as one side has no units left, the other side wins at once. This can also happen through a counterattack. Every battle has this condition for both sides.
-- **Take the objectives**: if, when you **end your own turn**, one of your units stands in **every** objective of the condition, you win at once. It has to be all of them at the same moment, and it is checked only at the end of your own turn – not during it and not during the enemy's turn.
+- **Take the objectives**: if, when you **end your own turn**, one of your units stands in **every** objective of the condition, and no enemy unit stands in any of them, you win at once. It has to be all of them at the same moment, and it is checked only at the end of your own turn – not during it and not during the enemy's turn.
 - **Hold the objectives**: when the turn limit is reached, a side whose condition is to hold the objectives wins if it **holds** all of them at that moment (see "Holding an objective" below). Nobody needs to be standing in them.
+- **Hold more objectives**: when the turn limit is reached, the side that holds more of the objectives than the other wins; an equal number is a draw. This is the Skirmish mission Meet.
 - **Destroy a share of the enemy**: a battle can also be won at once by destroying a set share of the enemy's starting total HP (e.g. half). A battle uses it only when its conditions say so.
 
 ### Holding an objective
 
-- An objective is a circle of 125 m radius on the ground, **held** by one side. At the start the battle decides who holds it.
+- An objective is a circle of 125 m radius on the ground, **held** by one side or by nobody. At the start the battle decides who holds it.
 - An objective changes hands when a unit **ends a move** with its centre inside the circle. Driving through on the way somewhere else does not capture it, and neither does attacking a unit standing in it.
 - It stays with the last side that ended a move in it, even after that unit moves away or is destroyed, until an enemy unit ends a move there.
 - Holding and standing in are different: "take" needs your units standing in the circles at the end of your turn; "hold" only needs them to be yours when the turn limit runs out.
 
 ### Turn limit and draws
 
-- With a turn limit, the battle ends when the last side (Russia) finishes its turn of the final turn. Poland therefore gets its last turn first, then Russia gets its last turn.
-- At that moment, if exactly one side meets its hold condition, it wins. Otherwise the battle is a **draw**.
-- A battle without a turn limit (such as Szurpiły Lakes) can't end in a draw.
+- With a turn limit, the battle ends when the side that moves second finishes its turn of the final turn. The side that moves first therefore gets its last turn first.
+- At that moment, if exactly one side meets its hold condition (or, in a Meet, holds more objectives), it wins. Otherwise the battle is a **draw**.
+- A battle without a turn limit can't end in a draw.
 
 ### The end of the battle
 
@@ -267,6 +261,7 @@ The **result screen** appears over the blurred map. It says **Victory**, **Defea
 | A share of a side destroyed | The enemy lost too many units on turn n. | You lost too many units on turn n. |
 | Objectives taken | You took the goals on turn n. | The enemy took the goals on turn n. |
 | Turn limit | Time ran out on turn n and you held the goals. | Time ran out on turn n. |
+| Turn limit, more goals (Meet) | Time ran out on turn n and you held more goals. | Time ran out on turn n and the enemy held more goals. |
 
 A draw reads "Time ran out on turn n with no winner."
 
@@ -278,9 +273,9 @@ Below that, for both sides (yours first):
 
 A chart at the bottom shows the **Strength lost in each turn** by you and by the enemy.
 
-- After a single battle (started from the main menu) choose:
-  - **Fight again**: the same battle from the start, with its deployment;
-  - **Change setup**: back to the main menu, on the **Start scenario** page;
+- After a Skirmish choose:
+  - **Fight again**: the same choices and the same two brigades from the start, with the deployment; the dice are new;
+  - **Change setup**: back to the main menu, on the **Skirmish** page;
   - **Main menu**.
 - After a campaign battle there is one button, **Back to the map** (or **Enter**).
 - An attack that ends the battle is not answered by a counterattack.
@@ -288,26 +283,25 @@ A chart at the bottom shows the **Strength lost in each turn** by you and by the
 
 ## 9. The opponent
 
-Russia is played by a simple computer opponent that follows the same rules as you. Each turn, every one of its units moves towards the nearest of your units and then attacks, if any of your units is in its range. It picks the attack with the best expected result: the average damage it deals, plus a bonus for the chance to destroy the target, minus the average damage it expects to take back in the counterattack. If two attacks are equally good, it attacks the unit with fewer HP. It always attacks when it can, even when the counterattack is expected to hurt more. Its artillery stays behind the front line and moves only to bring a target into range or to get out of the reach of your fire.
+The other side is played by a simple computer opponent that follows the same rules as you. Each turn, every one of its units moves towards the nearest of your units and then attacks, if any of your units is in its range. It picks the attack with the best expected result: the average damage it deals, plus a bonus for the chance to destroy the target, minus the average damage it expects to take back in the counterattack. If two attacks are equally good, it attacks the unit with fewer HP. It always attacks when it can, even when the counterattack is expected to hurt more. Its artillery stays behind the front line and moves only to bring a target into range or to get out of the reach of your fire.
 
-In a battle with objectives it also minds them: a unit standing in one stays there (it still attacks whatever it can reach), and a unit whose nearest objective without a Russian unit in it is no farther away than your nearest unit heads for that objective instead of for you.
+In a battle with objectives it also minds them: a unit standing in one stays there (it still attacks whatever it can reach), and a unit whose nearest objective without one of its side's units in it is no farther away than your nearest unit heads for that objective instead of for you.
 
 In a battle with command points it spends its points on its most valuable actions first: attacks (above all ones whose average damage would destroy a unit) before moves.
 
-It also gives orders (see Unit orders). An infantry squad or tank standing in an objective that Russia holds, which has not attacked this turn, **digs in**; a squad that is already dug in there lies in **ambush** every turn it doesn't attack – so be careful about stopping near a Russian squad in an objective. A rocket launcher that has fired from within the maximum range of one of your units **scoots** away from your nearest unit, as far as 2 movement points allow. These orders are given after all its units have moved and fired, so with command points they only use the points left over. It doesn't use the other orders.
+It also gives orders (see Unit orders). An infantry squad or tank standing in an objective that its side holds, which has not attacked this turn, **digs in**; a squad that is already dug in there lies in **ambush** every turn it doesn't attack – so be careful about stopping near an enemy squad in an objective. A rocket launcher that has fired from within the maximum range of one of your units **scoots** away from your nearest unit, as far as 2 movement points allow. These orders are given after all its units have moved and fired, so with command points they only use the points left over. It doesn't use the other orders.
 
 ## 10. Screen
 
 In the battle, Poland (NATO) is always blue and Russia always red.
 
 - **Time line** (top centre): the turn (e.g. `Turn 3 of 8`, or `Turn 3` without a turn limit), the two sides' names, a step for each turn with the current one marked, and the goals as dots in the colour of the side that holds them. Events to come are written in amber: **Last turn**, and **Smoke clears** for your own smoke. Messages, the line of an order that waits for a target and, in a campaign battle, your mission appear under the time line.
-- **Buttons** (top left): **Menu**, and under it **Fire support** (when you have missions), **Goals** (campaign battles only, key **O**), **Start view** (Home) and **Save** (F5, saves the match record; it does nothing in a campaign battle). During the deployment **Reset places** stands in place of **Start view**, and **Fire support** is hidden. Hover a button for a short description and its key.
+- **Buttons** (top left): **Menu**, and under it **Fire support** (when you have missions), **Goals** (key **O**) and **Start view** (Home). A battle can't be saved, so there is no Save button. During the deployment **Reset places** stands in place of **Start view**, and **Fire support** is hidden. Hover a button for a short description and its key.
   - **Menu** (also Esc with nothing selected) opens the pause (see below). Hover **Menu** to see the operation's name.
-- **Pause**: a small panel under **Menu**; the map behind it darkens, and the camera and the other keys (except F5) are held.
+- **Pause**: a small panel under **Menu**; the map behind it darkens, and the camera and the other keys are held.
   - **Resume** (Esc, or **Menu** again) returns to the battle.
-  - **Save record** (F5; single battles only) writes a record of the moves for bug reports. A battle can't be continued from it.
   - **Settings** opens beside the panel: **HUD size**, **Sound**, **Volume**, **Music** and **Forest sound**. Language and graphics are set in the main menu.
-  - **Leave the battle**: the panel says what you lose and asks once more, with **Yes, leave** or **Stay**. A campaign battle is finished automatically from the positions reached (current company strengths, turns already played) and its result goes to the operation. A single battle ends and you return to the main menu; it can't be continued later.
+  - **Leave the battle**: the panel says what you lose and asks once more, with **Yes, leave** or **Stay**. A campaign battle is finished automatically from the positions reached (current company strengths, turns already played) and its result goes to the operation. A Skirmish ends and you return to the main menu; it can't be continued later.
   - **Esc** closes the settings first, then the question, then the panel.
 - **Unit ribbon** (bottom): your units, each with its drawing, name and strength dots. A unit that can do nothing more this turn is faded.
   - Click a unit to select it; the camera goes there.
@@ -316,13 +310,13 @@ In the battle, Poland (NATO) is always blue and Russia always red.
   - At the right end: how many units can still act (e.g. `3 of 4 can act`), the commands left in a battle with command points, and **End turn** (Enter). The button is greyed out while animations play.
 - **Line of facts** (just over the ribbon): what is under the cursor. While you point at an order in the order arc, it tells what that order does instead.
   - A unit: its name, strength, attack and defense and range. For your own units also the movement left and whether it can still act. An enemy is marked "enemy".
-  - Ground: the terrain, height, movement cost, defense bonus and tags such as impassable, road or river. On ground with a **railway** (battles cut from the Suwałki theatre; the Szurpiły Lakes map has none) it also names the line (main line, secondary line, siding / yard, light rail / tram, narrow gauge or dismantled), electrified, double track, a bridge, tunnel or embankment / cutting, and any station, halt or level crossing. The railway does not change movement or cover.
+  - Ground: the terrain, height, movement cost, defense bonus and tags such as impassable, road or river. On ground with a **railway** (where a line crosses the battle map) it also names the line (main line, secondary line, siding / yard, light rail / tram, narrow gauge or dismantled), electrified, double track, a bridge, tunnel or embankment / cutting, and any station, halt or level crossing. The railway does not change movement or cover.
 - **Minimap** (bottom right, over the ribbon): a north-up map of the ground, water, roads and buildings.
   - It is framed on the units and goals. The **M** button in its corner, or the **M** key, shows the whole map in a bigger size, with the goals named; press again to go back.
   - Your units are rectangles and the enemy's are diamonds. The selected unit is white with a ring. Goals are circles in the holder's colour.
   - The white outline shows the part of the map on screen. A scale shows 1 km.
   - **Click a unit** to go to it; your own unit is also selected. **Click the ground** to move the camera there; **drag** to move the view. The **mouse wheel** zooms one step. The **N** arrow turns the camera north.
-- **Enemy turn**: the screen edges turn red, and the time line says that Russia is moving.
+- **Enemy turn**: the screen edges turn red, and the time line says that the enemy side is moving.
   - The ribbon slides away. The minimap, the line of facts and the buttons under **Menu** are hidden.
   - What the enemy does is written on the map where it happens (who was hit, and a line from the shooter if known) and in at most two lines at the bottom left.
   - When your turn starts, up to two lines sum up the enemy turn: your units destroyed or hit, goals taken and enemy units destroyed. They stay until your first move or attack.
@@ -355,14 +349,14 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 - **Interrupted move**: when your unit stops short because an enemy comes into sight or can fire at it, a red cross marks the place for a few seconds with the reason: STOPPED: ENEMY IN SIGHT or STOPPED: IN ENEMY RANGE.
 - **Beyond the map edge**: the land around the map (a little greyer and paler, with trees on HIGH graphics) is scenery only. You can't hover or click anything there, units can't go there, and the camera can't be panned off the map.
 - **Roads and rivers** (real-terrain maps only): on the default scale roads are drawn as narrow gravel roads (a 5 m carriageway with two darker wheel ruts and grassy-earth verges that fade into the ground; they never get thinner than about a pixel and a half on screen, so they stay visible when zoomed out) in smooth lines, without any roadside furniture. On the realistic (true-size) scale every road follows its real course from OpenStreetMap, and its look follows its class and surface: motorways and expressways are two separate asphalt carriageways with edge lines; main roads are wide asphalt (about 8.5 m) with a solid centre line, secondary and district roads 5 m of asphalt with a dashed centre line, village roads narrow asphalt (about 4.5 m) without markings – dark grey asphalt, lighter in the wheel paths, with darker patches and a gravel shoulder; field and forest tracks are about 3 m of beige-brown gravel or earth with two darker wheel ruts, some with a grassy middle, and ragged edges; footpaths are thin strips of worn earth. On this scale roads also carry furniture that depends on their class: guardrails and median barriers on expressways, noise screens beside built-up areas, road signs, street lights inside settlements, delineator posts, zebra crossings and edge lines; in towns, a four-way crossing of secondary roads gets a small roundabout (a grassy island with a curb, an asphalt ring and yield signs) and a four-way crossing where a main road meets a main or secondary road gets traffic lights on each arm. Where one road passes over another, the upper road crosses on a concrete bridge and climbs to it on grass embankments; carriageways side by side share one embankment, and the guardrails, lamps and signs stand on the raised road. It is purely visual and has no effect on movement or cover. Trees, bushes, grass and crops never stand on a road, its verge or its embankment; roadside avenues stand just beyond the verge. **Railways** (real-scale maps whose area has a railway, for example battles around Suwałki station) are drawn as a grey ballast bed with sleepers and two steel rails: single or double track, narrower beds for sidings, rails set in paving for trams, and only a strip of old grassy bed for dismantled lines. A railway keeps a gentle gradient, so it crosses dips on an embankment and rises in a cutting; it passes rivers and some roads on a concrete bridge, tunnels begin and end at a portal, and at a level crossing the road runs over the rails. Electrified lines carry masts and overhead wires (portals over double track); colour-light signals stand about 200 m before stations, level crossings and junctions; surfaced roads cross on rubber panels with raised barriers, warning lights and St Andrew's crosses, field tracks with crosses only; stations and halts have low platforms with a shelter, lamps and name signs where there is room beside the tracks; fences run along the line in settlements and boundary posts in open country. Railways are purely visual: they change neither movement nor cover. Rivers and lakes from real geography: each river is a strip of dark olive-teal water at its real width: the width OpenStreetMap measures where it has one, otherwise growing downstream with the length of river above it (about 2 m at a source, 5 m after 6 km, 9 m after 20 km), varying a little along the course and wider in bends; drainage ditches stay about 2 m and narrow out where they end; a tributary widens into its mouth where it meets a river or a lake, visible at every zoom level, following the real, smoothly curved course and falling gently downstream, with ripples drifting downstream (on low graphics quality the ripples stand still) and a wet, darker band along the banks; every lake is a flat, dark blue-green surface up to its real shore, where the ground meets it, and near wooded shores it mirrors the forest; ponds are green. A tributary joins the main river at the same water level, and rivers flow into and out of lakes at the lake's own level (a stream that ends at a lake reaches its shore, and one that leaves a lake starts from it). There is no painted strip along the banks any more: steep banks (30 degrees or more, such as the outside of a bend) show bare soil or clay, gentle banks stay grass, flat banks of shallow water look marshy, and sand shows only on the low inner side of a bend. A small grey bridge with railings marks every bridge of the real map and every place where a road crosses a river; it spans the whole water and its abutments, the deck stands above the surface, the road runs over it and there is no extra movement cost there (crossing the river anywhere else still costs +1). Trees, rocks and grass don't grow on them; along rivers there is a riparian belt of bushes, alders and willows whose edge toward the fields is smooth rather than blocky, and reeds in patches. Lake shores have reed belts standing in the shallow water, water lilies floating in sheltered bays, and alder carr (wet alder woodland) on flat, wet shores. All of this is decoration only. Fields are drawn as large straight strips of one crop each (150–400 m wide, up to over a kilometre long, parallel within a region) – muted olive and grey-green young cereal, maize, potatoes and beet, golden grain, pale stubble, brown ploughed soil and meadows – with faint rows and hedgerow strips between neighbours; nothing grows on the crops themselves (no trees, rocks or tall grass), only the hedgerows carry some trees and shrubs; a patch of ground counts as a field when most of it is, and forests, villages, marshes and water stay unpainted. Villages look like farmyards (gravel, bare soil and grass mixed), marshes wet and muddy. Marshes are also covered by dense stands of tall reeds with brown seed heads, and reeds grow in patches along river banks (not in villages) – they are only decoration (marsh rules stay: move 2, no defense bonus). (Houses in villages come later.)
-- **Objectives** (only in a battle that has them): each is a coloured circle on the ground, normally 125 m in radius – a unit that ends its move inside it takes the objective – with a small flag on a pole near the centre and an **OBJECTIVE** tag above the flag (visible even over forest). Circle, flag and the tag's tab are in the colour of the side that holds it (red for Russia, blue for Poland) and change colour when it is captured.
+- **Objectives** (only in a battle that has them): each is a coloured circle on the ground, normally 125 m in radius – a unit that ends its move inside it takes the objective – with a small flag on a pole near the centre and an **OBJECTIVE** tag above the flag (visible even over forest). Circle, flag and the tag's tab are in the colour of the side that holds it (red for Russia, blue for Poland) and change colour when it is captured. A goal nobody holds (at the start of a Meet) is drawn in a neutral colour, also on the minimap and the time line.
 - **Done units**: a unit that can neither move nor attack any more this turn has a dimmed tag. This includes units that have not acted once your command points run out.
 - **Weapon range**: while **Fire** is in use, or you point at it in the order arc, circles are drawn round the selected unit: a bright one at its effective range, a paler one at its maximum range (both labelled with their distance), a dashed one at an artillery unit's minimum range and thin dashed rings every kilometre with their distance. For direct fire the ground it can see is lighter and ground it can't see (behind forest, buildings or hills) is dimmed; this shading appears a moment after the circles. With nothing selected, hovering any unit (yours or the enemy's) shows its range the same way. A target out of sight gets no crosshair; aim at it to see where the line is blocked (see Fire).
 - **Ground marks**: tanks and the K9 howitzer leave dark tread marks and rocket artillery trucks thinner tyre marks behind them as they move, rocket strikes leave small craters and a scorched patch around the target, and a destroyed unit leaves a scorched patch where it stood. They are only decoration – they don't change movement or defense. Old marks fade away to make room for new ones (fewer are kept on LOW graphics).
 - **Battlefield damage**: artillery and rocket fire leave lasting marks on the ground: scorched black earth and brown craters that get deeper where barrages land on the same spot, visible both up close and from far away. Grass, bushes and trees caught in a strike, or standing around a burnt-out vehicle, are charred black or gone, thinning out unevenly towards the edge of the hit area. A unit standing in a fresh crater settles into it. Unlike the tread and tyre marks above, which still fade away, this damage stays. It is look-only for now (no effect on movement, cover or defense), and a recorded match rebuilds the same damage when it is replayed.
-- **Rocket salvos**: rocket artillery fires its full salvo, one rocket after another: 12 rockets for the Homar-K, 16 for the Uragan. The target's HP bar drops as the rockets land. Smoke hangs over the target for a few seconds (on HIGH graphics only). The salvo is only for show: the damage is the same as for any other attack (see Combat). Its counterattacks are full salvos too. In the enemy turn most animations play much faster, but salvos are sped up to only 1.5× normal speed.
+- **Rocket salvos**: rocket artillery fires its full salvo, one rocket after another: 12 rockets for the Homar-K, 16 for the Uragan. The target's HP bar drops as the rockets land. Smoke hangs over the target for a few seconds (on HIGH graphics only). The salvo is only for show: the damage is the same as for any other attack (see Combat). Its counterattacks are full salvos too. In the enemy turn most animations play much faster, but salvos are normally sped up to only 1.5× normal speed; when there are so many that they would take more than about 15 seconds together, they play faster still.
 - **Tank fire**: before a tank fires – also when it fires back at an attacker – it turns its turret towards the target and raises or lowers its gun to it; as the shot lands, the barrel kicks back and a flash appears at the muzzle (the glow only on HIGH graphics); then the turret turns back to the front. Purely visual.
-- **Wrecks and smoke**: a destroyed vehicle (tank or rocket artillery truck) leaves a burnt-out wreck where it stood, on a wide patch of black burnt ground where no plants grow (rocks are blackened with soot), with its turret or launcher knocked askew, and a column of smoke rises from it. Smoke is shown on HIGH graphics only. It thins after the first turn start and stops after the third (each player's turn start counts), but the wreck stays. Destroyed infantry leave only the scorched patch, no wreck. Wrecks are scenery only: they don't block movement, give no cover, and can't be selected or attacked. A wreck fades away when a unit ends its move on top of it; a unit that only drives past leaves it standing.
+- **Wrecks and smoke**: a destroyed vehicle (tank or rocket artillery truck) leaves a burnt-out wreck where it stood, on a wide patch of black burnt ground where no plants grow (rocks are blackened with soot), with its turret or launcher knocked askew, and a column of smoke rises from it. Smoke is shown on HIGH graphics only. It thins after the first turn start and stops after the third (each player's turn start counts), but the wreck stays. Destroyed infantry leave only the scorched patch, no wreck. Wrecks are scenery only: they don't block movement, give no cover, and can't be selected or attacked. A wreck fades away when a unit ends its move on top of it; a unit that only drives past leaves it standing. In a Skirmish a wreck does block standing: units can drive past it but not end a move or be placed on it (section 12e).
 
 - **Graphics**: the game picks a graphics quality by itself when it starts. On a computer with a real graphics card it uses **HIGH** (full look). On software or compatibility rendering (for example a virtual machine or WSL without GPU) it uses **LOW**: no grass or reeds, no trees, bushes or rocks (forests and other terrain show only by the ground colour), no shadows, no ambient occlusion or edge smoothing (MSAA), and the 3D view rendered at half resolution, so the game stays playable. The chosen level is printed in the console as "Graphics quality: …". On the realistic (true-size) scale, bushes and shrubs grow along forest edges and clearings, hedges, field edges and roadsides, river banks and on heath, and are drawn up to about 600 m from the camera; LOW quality shows shrubs only up close (within 150 m) if it shows plants at all. On the realistic scale, individual grass blades, flowers, reeds and water lilies are drawn only on HIGH, within about 40 m of the camera (shore reeds and lilies appear only when zoomed in close); farther away (and on LOW) the ground just carries a grass-green tone. You can pick the level in the main menu under Settings, Graphics. A third level, **ULTRA**, is the heaviest picture: a storm-sunset light with real clouds, haze, sunlit air and finer shadows, made for at least 30 FPS on a Radeon RX 580. The game never picks it by itself; choose it in Settings or start with `--quality=ultra`. To force a level whatever the settings say, start the game with `--quality=low`, `--quality=high` or `--quality=ultra` (for example `tools/run.sh --quality=low`, or `tools/run_windows.sh --quality=high`).
 
@@ -385,7 +379,7 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Deployment: start the battle | Enter, or Start battle (once all units are placed) |
 | Select a unit from the ribbon | Click it; the camera goes there |
 | Fire support (when you have missions) | F, or the Fire support button (top left) |
-| Mission and goals (campaign battle) | O, the Goals button, or a click on the mission line |
+| Mission and goals | O, the Goals button, or a click on the mission line |
 | Pause | Menu (top left), or Esc with nothing selected; Esc again closes it |
 | Result of a campaign battle: back to the map | Enter, or Back to the map |
 | Pan the camera | Left-drag, or W A S D / arrow keys |
@@ -394,11 +388,9 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Tilt the camera | Ctrl + mouse wheel (wheel up tilts toward the horizon; does not zoom), hold R (toward the horizon) / F (toward top-down), or middle-drag up / down (drag down tilts toward top-down). Your tilt is added on top of the automatic zoom tilt, up to about 20° either way, and stays for the rest of the match; the camera never dips below the ground |
 | Reset the view | Home (the camera smoothly returns to the start view of the battle: position, heading, distance and tilt) |
 | Minimap | Click a unit to go to it; click or drag the ground to move the camera; wheel over it zooms; N arrow faces the camera north; M or the corner button switches between the units and the whole map |
-| Save the match record (single battles) | F5 |
-
 - Clicks on ground you can't move to and enemies you can't attack are ignored.
-- While animations are playing or the enemy is moving, clicks and keys (except camera controls, G and F5) are ignored, not queued.
-- **F5** in a single battle saves a record of the match so far (the moves made, for reporting bugs; a battle can't be continued from it); the game also does this automatically when the battle ends. A campaign battle writes no record. There is no way to load a saved match in the game yet. Match records saved by earlier versions of the game (before the real Polish and Russian units) can no longer be replayed: they are refused with a clear "unsupported match record version" message instead of replaying a different battle.
+- While animations are playing or the enemy is moving, clicks and keys (except camera controls and G) are ignored, not queued.
+- A battle in progress can't be saved, neither a Skirmish nor a campaign battle: **F5** does nothing there.
 
 ## 12. Main menu and units
 
@@ -406,7 +398,7 @@ The game opens in the main menu: the logo and the entries on the left, the map o
 
 - **Continue** shows the saved campaign: its date and turn, your side, whether the road to Kaunas is open, when it was saved, the formations on the map and your units in the ribbon at the bottom. The **Continue** button on the page opens it (see **Saving** in section 12b). The entry is greyed out until you have saved a campaign.
 - **Campaign** asks which side you lead and starts the operational map (section 12b).
-- **Start scenario** shows the available battle (Szurpiły Lakes, on real terrain of the Suwałki region) with a flat map preview (terrain, roads, rivers, and a dot per starting unit). **Start** starts it. To get back to the menu from a battle, leave it from the pause, or use the buttons on the result screen (section 8).
+- **Skirmish** sets up a single battle with your own brigade (section 12e). To get back to the menu from a battle, leave it from the pause, or use the buttons on the result screen (section 8).
 - **Brigades** opens the brigade builder (section 12d).
 - **Units** shows every unit in the game as a 3D model (below).
 - **Settings**:
@@ -939,13 +931,13 @@ Map data: © OpenStreetMap contributors (ODbL); elevation © DLR e.V. / Airbus D
 
 ## 12d. Building and saving a brigade
 
-Choose **Brigades** in the main menu, pick **Poland** or **Russia** and press **Build a brigade**. You can build and save brigades, but **you can not take them into battle yet**: no battle or campaign uses them.
+Choose **Brigades** in the main menu, pick **Poland** or **Russia** and press **Build a brigade**. You take a brigade into battle in a **Skirmish** (section 12e); the campaign does not use your brigades yet.
 
 ### The screen
 
 The units of your side are on the left, the brigade's slots in the middle, and the unit under the cursor on the right (drawing, attack, armour, speed, range, units and points per slot). The line on top shows the points you have left; the bar at the bottom counts your units.
 
-A brigade has **12 front line slots** and **6 artillery slots**. Each unit fits only its own row, and one slot holds one platoon or battery of it. You may spend up to **350 points** and field up to **60 units**. You need not use all the slots or points.
+A brigade has **12 front line slots** and **6 artillery slots**. Each unit fits only its own row, and one slot holds one platoon or battery of it. You may spend up to **350 points** (250 when the builder is opened from a Skirmish set to 250 points) and field up to **60 units**. You need not use all the slots or points.
 
 | Side | Unit | Row | Units per slot | Points per slot | Attack | Armour | Speed | Range |
 |---|---|---|---|---|---|---|---|---|
@@ -985,7 +977,7 @@ A unit that is dimmed in the list, with a red price, can't be added by a click: 
 
 ### Starting points
 
-- **Start from** loads a ready-made brigade of your side. Poland: Steel Wall (323 points, 41 units), Town Fighters (330, 51), Long Reach (327, 48), Balanced (340, 49). Russia: Tank Fist (342, 57), Wave (333, 57), Fire Storm (330, 57), Balanced (333, 57).
+- **Start from** loads a ready-made brigade of your side made for the point limit. For 350 points: Poland has Steel Wall (323 points, 41 units), Town Fighters (330, 51), Long Reach (327, 48), Balanced (340, 49); Russia has Tank Fist (342, 57), Wave (333, 57), Fire Storm (330, 57), Balanced (333, 57). For 250 points they have the same names: Poland Steel Wall (232, 28), Town Fighters (239, 38), Long Reach (239, 35), Balanced (249, 36); Russia Tank Fist (243, 39), Wave (243, 42), Fire Storm (249, 42), Balanced (243, 42).
 - **Clear** empties all the slots.
 
 Both can be undone.
@@ -999,6 +991,58 @@ Both can be undone.
 
 **Back** asks first when your brigade is not saved. The screen needs a window of about 1200 x 700 pixels; on a small window, lower the **HUD size**.
 
+## 12e. Skirmish
+
+A **Skirmish** is a single battle with your own brigade against a brigade of about the same value, played by the computer. Choose **Skirmish** in the main menu.
+
+### The choices
+
+| Choice | Options |
+|---|---|
+| **You** | Poland or Russia. The enemy is always the other side. |
+| **Place** | Szurpiły Lakes, Augustów Forest or Kuźnica crossing |
+| **Mission** | Attack, Defend or Meet (below); one sentence under the choices says what you have to do |
+| **Points** | 250 or 350: what each brigade may cost |
+| **Enemy** | **Any** (one of the other side's ready-made brigades for the limit, picked when the battle starts) or a particular one |
+
+The map beside the choices shows the chosen place with its terrain, roads and rivers, where each side starts (in its colour) and the two goals.
+
+Your brigades are on the ribbon at the bottom: the four ready-made ones of your side for the chosen limit, then the ones you have saved (see section 12d). The right end of the ribbon shows the points and units of the chosen one.
+
+- **Edit brigade** opens the brigade builder on the chosen brigade, with the Skirmish's point limit. **Back** returns to the Skirmish page with your saved brigade chosen; if you saved nothing, the one from before stays. The builder opened this way also has a **Fight** button, which starts the battle with the brigade as it stands; an unsaved one is used for this battle only.
+- **Fight** starts the battle. It is greyed out when the chosen brigade may not fight, with the reason: "N points over the limit", "More than 60 units", "The brigade is empty", or "This brigade has units that no longer exist or do not fit". A brigade below the limit may fight.
+- Changing **You** chooses your side's Balanced brigade. Changing **Points** keeps a ready-made brigade's name (at the new size). If the chosen enemy is no longer on the list, **Enemy** goes back to Any.
+- Your choices, brigade included, are remembered for next time. The first time they are Poland, Szurpiły Lakes, Defend, 350 points, Any and Balanced.
+
+### Missions
+
+Every mission has two goals, one north and one south of the middle of the map, about 3 km apart (see **Holding an objective** in section 8), and lasts at most **12 turns**. In every mission, destroying all enemy units wins at once.
+
+| Mission | At the start | Who moves first | How it is decided |
+|---|---|---|---|
+| **Attack** | The enemy holds both goals and is deployed around them. | You | You win at once if, at the end of your own turn, your units stand in both goals and no enemy unit stands in either. After turn 12 the enemy wins if it still holds both; otherwise it is a draw. |
+| **Defend** | You hold both goals and are deployed around them. | The enemy | The enemy wins at once by standing in both goals, with none of your units in them, at the end of its turn. If you still hold both after turn 12, you win; otherwise it is a draw. |
+| **Meet** | The goals are nobody's; each side starts at its own end. | You | After turn 12 the side that holds more goals wins (2 to 0 or 1 to 0). An equal number (1 each, or none) is a draw. |
+
+A side that does not start around the goals (the attacker, or both sides in a Meet) starts at its own end of the map: Poland in the west, Russia in the east. A goal stays held after your unit leaves it.
+
+### In the battle
+
+- You first place your units (see Deployment), or press **Place for me**. A briefing, the mission line and the **Goals** button (**O**) work as in a campaign battle.
+- There is **no limit of orders** and **no off-map fire support**: your artillery is the artillery of your brigade.
+- The units are single vehicles and infantry squads, as bought in the builder.
+- The battle **can't be saved**: there is no Save button and F5 does nothing.
+- The result screen offers **Fight again** (same choices and brigades, new dice), **Change setup** (back to this page) and **Main menu** (section 8).
+
+### Standing clear and formations
+
+- A unit never stands in water, in a building, against trees or on another unit, and not on a wreck. In a wood it can stand between the trunks; single trees and tree rows need more room.
+- You can still drive through trees, past wrecks and over bridges, but a unit cannot end its move on a bridge.
+- A move ordered to a spot beside an obstacle ends at the nearest free point close by (within 16 m); if there is none, the move is refused. The marker at the end of the move preview shows where the unit will really stand.
+- When you place a unit by hand it is never shifted: a bad place is refused, with the reason ("Water", "Buildings", "Too many trees").
+- Platoons are deployed in formations: tanks in a wedge, carriers in a line with their squads behind them, artillery in a column, with the platoons about 200 m apart.
+- Some scenery, such as hedges or trees along roads, does not stop a unit.
+
 ## 13. Not in the game yet
 
-To avoid confusion – these are **not** part of the current game: taking a brigade you built into a battle, fog of war (you always see all enemy units), healing or repairing, elevation effects, ammunition, unit experience, vehicles carrying the infantry squads, different maps, choosing your country or army, choosing the battle in the menu (the objective battle is only a start option), victory points, a graphics settings menu, music, and saving/loading a match to continue later. On real-terrain maps: bridges over lakes and wide rivers (a road across water does not make it passable), houses in villages, and field or forest tracks as roads.
+To avoid confusion – these are **not** part of the current game: taking a brigade you built into the campaign, fog of war (you always see all enemy units), healing or repairing, elevation effects, ammunition, unit experience, vehicles carrying the infantry squads, random maps, choosing a country other than Poland or Russia, victory points, music during battles, and saving a battle to continue later. On real-terrain maps: bridges over lakes and wide rivers (a road across water does not make it passable), houses in villages, and field or forest tracks as roads.

@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="SkirmishSettings" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/core/data/skirmish_settings.gd" id="1_settings"]
+[ext_resource type="Script" path="res://src/core/data/skirmish_place.gd" id="2_place"]
+[ext_resource type="Script" path="res://src/core/data/skirmish_mission.gd" id="3_mission"]
+
+[sub_resource type="Resource" id="Place_szurpily"]
+script = ExtResource("2_place")
+id = &"szurpily"
+name_key = "Szurpiły Lakes"
+west_hex = Vector2i(17, 31)
+east_hex = Vector2i(18, 31)
+
+[sub_resource type="Resource" id="Place_augustow"]
+script = ExtResource("2_place")
+id = &"augustow"
+name_key = "Augustów Forest"
+west_hex = Vector2i(19, 39)
+east_hex = Vector2i(20, 39)
+
+[sub_resource type="Resource" id="Place_kuznica"]
+script = ExtResource("2_place")
+id = &"kuznica"
+name_key = "Kuźnica crossing"
+west_hex = Vector2i(19, 49)
+east_hex = Vector2i(20, 49)
+
+[sub_resource type="Resource" id="Mission_attack"]
+script = ExtResource("3_mission")
+id = &"attack"
+name_key = "SKIRMISH_MISSION_ATTACK"
+text_key = "SKIRMISH_TEXT_ATTACK"
+attacker = 0
+goals = 0
+layout = 0
+victory = 0
+
+[sub_resource type="Resource" id="Mission_defend"]
+script = ExtResource("3_mission")
+id = &"defend"
+name_key = "SKIRMISH_MISSION_DEFEND"
+text_key = "SKIRMISH_TEXT_DEFEND"
+attacker = 1
+goals = 0
+layout = 0
+victory = 0
+
+[sub_resource type="Resource" id="Mission_meet"]
+script = ExtResource("3_mission")
+id = &"meet"
+name_key = "SKIRMISH_MISSION_MEET"
+text_key = "SKIRMISH_TEXT_MEET"
+attacker = 2
+goals = 1
+layout = 1
+victory = 1
+
+[resource]
+script = ExtResource("1_settings")
+theatre = &"suwalki_theatre"
+sides = Array[StringName]([&"poland", &"russia"])
+places = Array[ExtResource("2_place")]([SubResource("Place_szurpily"), SubResource("Place_augustow"), SubResource("Place_kuznica")])
+missions = Array[ExtResource("3_mission")]([SubResource("Mission_attack"), SubResource("Mission_defend"), SubResource("Mission_meet")])
+limits = Array[int]([250, 350])
+goal_offset_m = 1500
+min_goal_gap_m = 2000

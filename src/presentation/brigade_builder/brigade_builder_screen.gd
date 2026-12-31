@@ -172,7 +172,7 @@ func refresh_texts() -> void:
 		_group_names[i].text = row_name
 		_group_limits[i].text = tr("BRIGADE_OF %d") % model.rules.rows[i].slots
 	_units_limit.text = tr("BRIGADE_OF_UNITS %d") % model.rules.unit_limit
-	for ready in ReadyBrigades.shipped().of_faction(model.faction):
+	for ready in model.ready_brigades():
 		(ready_buttons[ready.id] as HudButton).text = tr(ready.display_name)
 	panel.close()
 	open_button.set_pressed_no_signal(false)
@@ -196,7 +196,7 @@ func refresh() -> void:
 		_group_counts[i].text = str(model.filled(i))
 	_units_count.text = str(model.units())
 	points_line.show_points(model.points(), model.budget)
-	for ready in ReadyBrigades.shipped().of_faction(model.faction):
+	for ready in model.ready_brigades():
 		var button: HudButton = ready_buttons[ready.id]
 		button.set_pressed_no_signal(model.matches(ready))
 	var lines := BrigadeBuilderText.problem_lines(model, model.brigade)
@@ -634,7 +634,7 @@ func _build_column() -> void:
 	_header.add_child(name_edit)
 	_start_from.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_header.add_child(_start_from)
-	for ready in ReadyBrigades.shipped().of_faction(model.faction):
+	for ready in model.ready_brigades():
 		var button := HudButton.new("", HudButton.Kind.PLAIN, true)
 		button.compact = true
 		button.pressed.connect(start_from.bind(ready.id))

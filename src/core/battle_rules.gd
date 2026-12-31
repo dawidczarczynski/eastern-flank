@@ -59,7 +59,7 @@ static func after_strike(
 
 ## The current player ends their turn: TAKE_HEXES for that player, then – when the last player
 ## ends turn `turn_limit` – the turn limit (HOLD_HEXES decides; one qualifying player wins,
-## otherwise a draw).
+## otherwise a draw; with no holder, HOLD_MOST: the player owning strictly most goals).
 static func at_turn_end(state: GameState) -> Array[Dictionary]:
 	var player := state.current_player
 	for condition in state.objectives.conditions_for(player, VictoryCondition.Kind.TAKE_HEXES):
@@ -76,8 +76,32 @@ static func at_turn_end(state: GameState) -> Array[Dictionary]:
 			if _owns_all(state, candidate, condition.points):
 				holders.append(candidate)
 				break
+	if holders.is_empty():
+		holders = _most_goals(state)
 	var winner := holders[0] if holders.size() == 1 else -1
 	return [_finish(state, winner, REASON_TURN_LIMIT)]
+
+
+## The player with a HOLD_MOST condition that owns strictly more of its points than the others
+## with one, as a list of one; empty on a tie (also when nobody owns any).
+static func _most_goals(state: GameState) -> Array[int]:
+	var best := 0
+	var result: Array[int] = []
+	for player in state.player_count:
+		for condition in state.objectives.conditions_for(player, VictoryCondition.Kind.HOLD_MOST):
+			var owned := 0
+			for p in condition.points:
+				if _owns_all(state, player, [p]):
+					owned += 1
+			if owned > best:
+				best = owned
+				result = [player]
+			elif owned == best and owned > 0:
+				result.append(player)
+			break
+	if result.size() != 1:
+		result.clear()
+	return result
 
 
 ## Starting total HP and living HP of every player but `player_id`: Vector2i(start, left).

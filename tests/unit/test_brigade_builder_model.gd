@@ -338,3 +338,11 @@ func test_what_leaving_would_lose() -> void:
 	assert_false(model.has_unsaved_changes(), "as in the file again")
 	model.delete_saved(model.path())
 	assert_true(model.has_unsaved_changes(), "its file is gone")
+
+
+func test_only_the_ready_brigades_of_the_budget_are_offered() -> void:
+	for budget: int in [250, 350]:
+		var builder := BrigadeBuilderModel.new(&"poland", budget, DIR)
+		assert_eq(builder.ready_brigades().size(), 4, "%d points" % budget)
+		for ready in builder.ready_brigades():
+			assert_eq(ready.brigade(builder.rules).validate(builder.rules, budget), "")

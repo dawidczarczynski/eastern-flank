@@ -30,6 +30,7 @@ const USAGE := "Usage: tools/screenshot.sh [out.png] [--frames=N]"
 const ROAD_RING_MAX_MS := 180000
 const MENU_SETTLE_FRAMES := 40
 const DEFAULT_RESOLUTION := "1280x720"  # SCREENSHOT_RESOLUTION (tools/screenshot.sh) overrides it
+const OWN_TURN_MAX_MS := 300000
 const GALLERY_SETTLE_FRAMES := 4
 ## view:/pan: shots (TASK-231): frames after the camera jumped to a suite view (chunks, LOD fades,
 ## temporal AA history), and frames of camera motion before a pan is captured mid-move.
@@ -153,7 +154,11 @@ func _initialize() -> void:
 	_battle = scene.instantiate()
 	if OS.get_environment("SCREENSHOT_NEAR") == "1" and &"debug_near_layers" in _battle:
 		_battle.set(&"debug_near_layers", true)
-	var battle_problem := _apply_battle_start()
+	if locale != "":
+		TranslationServer.set_locale(locale)  # a skirmish is built with its names translated
+	var battle_problem := _apply_skirmish()
+	if battle_problem == "":
+		battle_problem = _apply_battle_start()
 	if battle_problem != "":
 		_fail(battle_problem, 2)
 		return
@@ -240,6 +245,7 @@ func _process(_delta: float) -> bool:
 			menu_page = "units"
 		if menu_page != "" and _battle.has_method("show_page"):
 			_battle.call("show_page", menu_page)
+			_finish_page_map()
 		if menu_page == "units":
 			_apply_catalog_state(_catalog_spec, _battle.call("page_of", menu_page) as Node)
 	if _first_frame and _is_battle:
@@ -491,9 +497,24 @@ func _capture() -> void:
 				suffix = "%s_%s" % [state, argument.replace(";", "_")]  # several menus per run
 			for _i in GALLERY_SETTLE_FRAMES:
 				await process_frame
+			if state == "deploy" and argument == "start" and _battle.get(&"skirmish") != null:
+				await _play_to_own_turn()
 		if not await _grab_and_save("%s_%s.png" % [base, suffix]):
 			return
 	quit(0)
+
+
+## After "deploy:start" of a skirmish: plays the events until the player may act (when the enemy
+## attacks it moves first), at most OWN_TURN_MAX_MS, and prints how long it took.
+func _play_to_own_turn() -> void:
+	var started := Time.get_ticks_msec()
+	_battle.process_mode = Node.PROCESS_MODE_ALWAYS
+	while not _battle.call(&"_input_allowed") and Time.get_ticks_msec() - started < OWN_TURN_MAX_MS:
+		await process_frame
+	for _i in GALLERY_SETTLE_FRAMES:
+		await process_frame
+	_battle.process_mode = Node.PROCESS_MODE_DISABLED
+	print("Skirmish: the player's turn after %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
 
 
 ## SCREENSHOT_SHOTS=moment:<seconds> with SCREENSHOT_SCENE=menu: the moving map as it is that long
@@ -529,8 +550,15 @@ func _show_menu_page(argument: String) -> void:
 	if _battle.has_method("close_builder"):
 		_battle.call("close_builder")  # a brigade shot before may have left it open
 	_battle.call("show_page", "" if parts[0] == "home" else parts[0])
+	_finish_page_map()
 	for _i in MENU_SETTLE_FRAMES:
 		await process_frame
+
+
+## The Skirmish page reads its map on a worker: a picture waits for it.
+func _finish_page_map() -> void:
+	if String(_battle.call("page")) == "skirmish":
+		(_battle.call("page_of", "skirmish") as Node).get("map").call("finish")
 
 
 ## SCREENSHOT_SHOTS=brigade:<state>[;<HUD size>],... with SCREENSHOT_SCENE=menu: states of the
@@ -567,7 +595,9 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			_battle.call("debug_enemy_turn")
 		"fire", "order":
 			return _apply_orders_state(state, argument)
-		"deploy":  # the deployment phase (TASK-210)
+		"deploy":  # the deployment phase (TASK-210); in a skirmish the briefing is closed first
+			if _battle.get(&"skirmish") != null:
+				(_battle.get(&"_briefing") as BattleBriefing).close()
 			_battle.call("debug_deployment", argument)
 		"move":  # <unit>-<track or a refusal code of MovePreviewModel>
 			var parts := argument.split("-")
@@ -1078,7 +1108,7 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_SCENE=staff_map SCREENSHOT_TERRAIN=1 its picker. Every battle-scene run prints the
 ## `Load timeline:` line (LOAD_TIMELINE_BLOCK=1 adds the per-stage table; tools/load_time.sh).
 ## SCREENSHOT_SCENE=menu SCREENSHOT_MENU_PAGE=<page> opens that menu page (continue, campaign,
-## scenario, units, settings, devtools: a debug menu); SCREENSHOT_HUD_SIZE=<100|125|150> draws the
+## skirmish, units, settings, devtools: a debug menu); SCREENSHOT_HUD_SIZE=<100|125|150> draws the
 ## HUD v4 parts larger;
 ## SCREENSHOT_SAVES=<folder> reads the campaign saves there instead of the player's.
 ## SCREENSHOT_SCENE=<battle|menu|catalog|staff_map> renders another scene (default battle);
@@ -1191,6 +1221,48 @@ func _apply_debug_selection() -> void:
 			printerr("ERROR: SCREENSHOT_STRESS: no view with a stress entry in the views file")
 		else:
 			print(PerfSuite.build_stress(_battle, stress["view"]))
+
+
+## SCREENSHOT_SKIRMISH=<mission>[:<place>[:<side>[:<limit>[:<own ready id>[:<enemy ready id>]]]]]
+## (TASK-345d; empty parts keep the defaults): on the menu scene the Skirmish page shows these
+## choices (page:skirmish); on the battle scene the skirmish starts as the page's "Fight" starts
+## it, with a fixed seed. The player's settings and brigades are neither read nor written.
+## "" or the problem.
+func _apply_skirmish() -> String:
+	var spec := OS.get_environment("SCREENSHOT_SKIRMISH")
+	if spec == "":
+		return ""
+	var settings_path := "user://screenshot_skirmish.cfg"
+	var brigades := "user://screenshot_skirmish_brigades"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
+	for saved in BrigadeStore.list_all(brigades):
+		BrigadeStore.delete(saved["path"])
+	var parts := spec.split(":")
+	parts.resize(6)
+	var model := SkirmishModel.new(settings_path, brigades)
+	model.choose_side(StringName(parts[2]))
+	model.choose_place(StringName(parts[1]))
+	model.choose_mission(StringName(parts[0]))
+	model.choose_limit(parts[3].to_int())
+	if parts[4] != "":
+		# A ready-made brigade of the other limit is put there as a saved one (over the limit).
+		model.own_ready = StringName(parts[4])
+		if model.own_index() < 0:
+			var other := ReadyBrigades.shipped().find(model.own_ready).brigade()
+			var saved := BrigadeStore.save(
+				BrigadeTemplate.create("My heavy brigade of the north", other), brigades
+			)
+			model.choose_saved(saved["path"])
+	model.choose_enemy(StringName(parts[5]))
+	if &"settings_path" in _battle:  # the menu: its page reads the file made here
+		model.save()
+		_battle.set(&"settings_path", settings_path)
+		_battle.set(&"brigade_dir", brigades)
+		return ""
+	var run := model.build_run(12345)
+	if run == null or not run.queue():
+		return "SCREENSHOT_SKIRMISH '%s' cannot fight: %s" % [spec, model.reason()]
+	return ""
 
 
 ## SCREENSHOT_SCENARIO / SCREENSHOT_CONTACT: what the battle scene starts; "" or the problem.

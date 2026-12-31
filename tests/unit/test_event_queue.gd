@@ -140,3 +140,28 @@ func test_volley_playback_speed_is_capped() -> void:
 	assert_true(absf(EventQueue.playback_speed(volley, 3.0) - 1.5) < TOLERANCE)
 	assert_true(absf(EventQueue.playback_speed(volley, 1.0) - 1.0) < TOLERANCE)
 	assert_true(absf(EventQueue.playback_speed(_one_tile_move(), 3.0) - 3.0) < TOLERANCE)
+
+
+func test_few_volleys_keep_their_readable_speed() -> void:
+	var queue := EventQueue.new()
+	queue.push(_volley(7.0))
+	queue.push(_volley(7.0))
+	var volley_speed := queue.volley_speed()
+	assert_true(absf(volley_speed - 1.0) < TOLERANCE, "%f" % volley_speed)
+	assert_true(absf(EventQueue.playback_speed(_volley(7.0), 3.0, volley_speed) - 1.5) < TOLERANCE)
+
+
+func test_many_volleys_together_take_at_most_their_limit() -> void:
+	var queue := EventQueue.new()
+	for i in 20:
+		queue.push(_volley(7.0))
+	var volley_speed := queue.volley_speed()
+	var seconds := 0.0
+	while not queue.is_empty():
+		var event := queue.pop()
+		seconds += (
+			EventQueue.base_duration(event) / EventQueue.playback_speed(event, 1.0, volley_speed)
+		)
+	assert_true(absf(seconds - EventQueue.MAX_VOLLEYS_SECONDS) < TOLERANCE, "%f" % seconds)
+	var move_speed := EventQueue.playback_speed(_one_tile_move(), 2.0, volley_speed)
+	assert_true(absf(move_speed - 2.0) < TOLERANCE, "moves keep the burst speed")

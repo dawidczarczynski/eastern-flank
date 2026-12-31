@@ -5,16 +5,14 @@ extends RefCounted
 
 const SCENARIO_PREFIX := "--scenario="
 const DEFAULT_SCENARIO := "suwalki_battle"
-## Scenarios the main menu offers, with their label (translation key).
-const LABELS := {
-	"suwalki_battle": "Szurpily Lakes",
-}
-
 ## Scenario picked in the main menu; "" = none (the `--scenario=` argument or the default applies).
 static var menu_choice := ""
 ## A battle to start instead of a scenario (TASK-094b: the staff map's debug "Open battle map");
 ## the battle scene takes it once (take_pending_setup), so a later start uses the scenario again.
 static var pending_setup: BattleSetup = null
+
+## The skirmish `pending_setup` belongs to (TASK-345d); the battle scene takes it with the setup.
+static var skirmish: SkirmishRun = null
 
 ## The next battle is started by a player from the game (main menu, staff map): it opens with the
 ## deployment phase (TASK-210). Off for everything else that opens the battle scene (tools, frame
@@ -38,6 +36,13 @@ static func take_deployment_request() -> bool:
 	var requested := deployment_requested
 	deployment_requested = false
 	return requested
+
+
+## The skirmish of the pending setup, cleared; null when there is none.
+static func take_skirmish() -> SkirmishRun:
+	var run := skirmish
+	skirmish = null
+	return run
 
 
 ## The pending setup, cleared; null when there is none.

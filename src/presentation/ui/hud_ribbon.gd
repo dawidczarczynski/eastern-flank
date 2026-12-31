@@ -223,8 +223,8 @@ func add_to_end(control: Control) -> void:
 	_end.add_child(control)
 
 
-## Adds a tab (Forces, Strikes, Politics) at the left end.
-func add_tab(tab: Button) -> void:
+## Adds a tab (Forces, Strikes, Politics) at the left end, or a box of tabs.
+func add_tab(tab: Control) -> void:
 	_tabs.add_child(tab)
 	_tabs.show()
 
