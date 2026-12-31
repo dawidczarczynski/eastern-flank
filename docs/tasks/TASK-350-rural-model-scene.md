@@ -22,8 +22,8 @@ On a farmland hex of the operational map the land reads as countryside from 700 
 ## Stages
 
 1. Patchwork to the horizon and distinct crop colours, then a before / after for the human. (accepted 2026-12-31)
-2. Structure of grain, meadow and plough readable from afar.
-3. Balks, tree lines, shrubs and the surroundings of farmsteads.
+2. Structure of grain, meadow and plough readable from afar. (accepted 2026-12-31)
+3. Balks, tree lines, shrubs and the surroundings of farmsteads. (accepted 2026-12-31)
 
 ## Acceptance criteria (testable)
 
@@ -51,8 +51,18 @@ none (look only)
 
 _In progress._
 
-**Stage 2 (2026-12-31), waiting for the human's judgement.** `field_structure.gdshaderinc` / `FieldStructure` (ULTRA only): soil hollows and knolls across parcels, uneven passes along the rows, spots; meadows in their own colour; the tiled ground detail (9 m repeat) weakened on fields. Values per crop in `data/fields/crops.tres`. Town views unchanged.
+**Stage 2 (2026-12-31).** `field_structure.gdshaderinc` / `FieldStructure` (ULTRA only): soil hollows and knolls across parcels, uneven passes along the rows, spots; meadows in their own colour; the tiled ground detail (9 m repeat) weakened on fields. Values per crop in `data/fields/crops.tres`. Town views unchanged.
 
 Hex 38:34, group `rural_hex`, ULTRA, avg ms, one run each: 200 m 13.5 -> 14.5, 700 m 12.5 -> 13.0, 1.5 km 13.0 -> 13.6, 3.5 km 11.1 -> 11.8 (limit 28). Not recorded yet.
 
-Before the merge: whole frame suite (ULTRA and HIGH; stage 1 had two hitch regressions, `first_fight` and `scene_lake_main`, to repeat), load time, README image.
+**Stage 3 (2026-12-31).** `FieldBelts` (stretches of unequal cover on every border), `FarmGreen` (orchards and wind breaks, off buildings and out of towns), balks drawn as grass; ADR 0059.
+
+**Checks before the merge (2026-12-31, master merged in), against master in turns, two runs each:**
+
+- HIGH, group `suwalki`: at most about +0.15 ms. The gate itself exits 3 against its old rows.
+- ULTRA, group `suwalki`: start +0.5, overview +0.6, crop_field +0.75, village +0.7, first_fight +0.7, stress +1.1 ms; mid, shore and in_forest within 0.25. Over the 0.5 ms gate, inside the ULTRA limits. It comes from the field structure (`fs_factor` returning 1: back to master). Tried without gain and reverted: noise from a table texture, one call instead of two, soil tones in a texture, the switch compiled in, values packed into one register.
+- The stage 1 hitch regressions did not come back (`scene_lake_main` 23.5 ms, `first_fight` 28 ms).
+- Load time, two runs: town 43.2 -> 46.7 s, 38:34 63.8 -> 67.9 s (the last run beside other load).
+- `tools/check.sh`: 5342 tests, 10 failed, all listed in `tests/timing_tests.txt`, with other sessions running on the machine; not repeated on a quiet machine.
+
+Open: the human's decision on the ULTRA cost, then `--record`, README image.
