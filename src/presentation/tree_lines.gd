@@ -382,7 +382,9 @@ class Cut:
 	func _cut_farm(n: int) -> void:
 		var made: Array = []
 		for entry: Array in _farms.lines_of(n, _yard_ok):
-			made.append([TreeLines.runs_of(entry[0], _yard_ok), entry[1]])
+			var kind: int = entry[1]
+			var allowed := func(p: Vector2) -> bool: return _farms.has_room(p, kind) and _yard_ok(p)
+			made.append([TreeLines.runs_of(entry[0], allowed), kind])
 		_farm_lines[n] = made
 
 	## Beside a farmhouse: open or built-up ground, no crop.

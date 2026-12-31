@@ -76,3 +76,22 @@ func test_an_orchard_has_rows_off_every_house() -> void:
 func test_nothing_grows_without_room() -> void:
 	var farms := _farms(200.0, 2)
 	assert_eq(farms.lines_of(0, func(_p: Vector2) -> bool: return false), [])
+
+
+func test_a_house_between_blocks_of_flats_is_no_farm() -> void:
+	var houses: Array = [_house(Vector2.ZERO)]
+	for at: Vector2 in [Vector2(-75, -60), Vector2(45, -60), Vector2(-75, 45), Vector2(45, 45)]:
+		houses.append(_house(at, Vector2(55.0, 45.0)))
+	var town := BuildingFootprints.new(Fixtures.building_geometry(houses))
+	assert_eq(FarmGreen.new(town, _settings, 5, AREA).count(), 0)
+
+
+func test_a_crown_keeps_off_every_building() -> void:
+	var houses: Array = [_house(Vector2.ZERO), _house(Vector2(40.0, 0.0), Vector2(30.0, 30.0))]
+	var farms := FarmGreen.new(
+		BuildingFootprints.new(Fixtures.building_geometry(houses)), _settings, 5, AREA
+	)
+	var room := _settings.farm_crown_m
+	assert_true(not farms.has_room(Vector2(40.0 - room + 1.0, 15.0), TreeLines.Kind.OLD_TREES))
+	assert_true(farms.has_room(Vector2(40.0 - room - 1.0, 15.0), TreeLines.Kind.OLD_TREES))
+	assert_true(farms.has_room(Vector2(40.0 - room + 1.0, 15.0), TreeLines.Kind.ORCHARD))

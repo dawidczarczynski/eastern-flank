@@ -62,7 +62,22 @@ func _is_farm(i: int) -> bool:
 		var other := _roll(_footprints.bounds(k).get_center(), 0)
 		if other < own or (other == own and k < i):
 			return false
-	return true
+	return not _in_town(at)
+
+
+## Whether buildings (by their bounds) cover much of the ground around `at`.
+func _in_town(at: Vector2) -> bool:
+	var around := Rect2(at, Vector2.ZERO).grow(_settings.farm_town_m)
+	var built := 0.0
+	for k in _footprints.candidates(around):
+		built += _footprints.bounds(k).intersection(around).get_area()
+	return built > _settings.farm_built_max * around.get_area()
+
+
+## Whether a tree of a line of `kind` at `p` (metres) keeps its crown off every building.
+func has_room(p: Vector2, kind: int) -> bool:
+	var room := ROOM_M if kind == TreeLines.Kind.ORCHARD else _settings.farm_crown_m
+	return not _footprints.contains(p, room)
 
 
 func _roll(at: Vector2, part: int) -> float:

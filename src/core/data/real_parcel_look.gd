@@ -57,6 +57,11 @@ const OPEN_LAND_PATH := "res://data/fields/open_land_parcels.tres"
 @export var farm_row_m: float = 7.0
 @export var farm_break_m: float = 55.0
 @export_range(0.0, 1.0) var farm_break_share: float = 0.6
+## No farm where buildings cover more than `farm_built_max` of the ground within `farm_town_m`
+## metres (a town); room between a wind break's trees and every building, metres.
+@export var farm_town_m: float = 120.0
+@export_range(0.0, 1.0) var farm_built_max: float = 0.12
+@export var farm_crown_m: float = 9.0
 ## Width (m) of the pale balk drawn along a track edge.
 @export var track_m: float = 7.0
 ## Tree line along the hedges (ScatterPlanner.plan_hedges): one item every hedge_step_m, a gap
