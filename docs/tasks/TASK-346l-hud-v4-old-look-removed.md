@@ -21,6 +21,7 @@ Split on 2026-12-31 (autonomous run) so that each part can be playtested alone: 
 - [ ] `docs/design/hud_v3/` and `docs/design/operational_map/` are marked superseded; ADR 0057 status is implemented.
 - [ ] No window is left in the old amber style, debug panels included.
 - [ ] The battle briefing ("BRIEFING / TAKE COMMAND", also shown before a Skirmish) and the black "OBJECTIVE" and unit labels over the battlefield follow HUD v4 (seen in the TASK-345d screenshots).
+- [ ] docs/MANUAL.md chapter 12b no longer describes the old operational HUD: Formations ("Formation panel", "Unit info", posture row), "Playing the battle", Orders ("ORDERS LEFT n / N", "ORDERS n / m") and Turns (old turn bar) are checked against the code.
 - [ ] Screenshots of the battle, the operational map and its windows before and after are the same, except where an old piece was still visible (named in the notes).
 
 ## Playtest (for the human)
