@@ -31,7 +31,6 @@ func test_the_twin_has_the_constants_of_the_shader() -> void:
 		"FS_SPOT_EDGE": FieldStructure.SPOT_EDGE,
 		"FS_FADE_FROM": FieldStructure.FADE.x,
 		"FS_FADE_TO": FieldStructure.FADE.y,
-		"FS_TABLE": FieldStructure.TABLE,
 	}
 	for name: String in values:
 		var at := text.find("const float %s = " % name)
@@ -52,8 +51,7 @@ func test_every_crop_is_readable_in_the_far_bake() -> void:
 func test_a_field_keeps_its_mean_brightness() -> void:
 	for kind in _catalog.kinds:
 		var mean := 0.0
-		# Over 4 km: a 400 m square may lie in one hollow.
-		var values := _samples(kind, 2.0, 173.0)
+		var values := _samples(kind, 2.0)
 		for v in values:
 			mean += v / values.size()
 		assert_true(absf(mean - 1.0) < 0.12, "%s: %.3f" % [kind.kind_name, mean])
@@ -111,33 +109,12 @@ func test_only_ultra_draws_the_structure() -> void:
 		)
 
 
-func test_the_material_gets_the_soil_tones_of_every_kind() -> void:
-	var material := ShaderMaterial.new()
-	FieldStructure.bind(material, _catalog)
-	var texture: Texture2D = material.get_shader_parameter(&"fs_tones")
-	var image := texture.get_image()
-	for kind in _catalog.kinds:
-		var column := FieldParcels.CROPS.find(kind.kind_name)
-		assert_true(image.get_pixel(column, 0).is_equal_approx(kind.moist_tone), "moist")
-		assert_true(image.get_pixel(column, 1).is_equal_approx(kind.dry_tone), "dry")
-
-
-func test_the_table_has_every_value_about_equally_often() -> void:
-	var image := FieldStructure.table().get_image()
-	assert_eq(image.get_size(), Vector2i(FieldStructure.TABLE, FieldStructure.TABLE))
-	var low := 0
-	for y in FieldStructure.TABLE:
-		for x in FieldStructure.TABLE:
-			low += int(image.get_pixel(x, y).g < 0.25)
-	assert_true(absf(float(low) / (FieldStructure.TABLE * FieldStructure.TABLE) - 0.25) < 0.02)
-
-
-## The luminance factors of a field of `kind` on a square of 24 x 24 points `step_m` apart.
-func _samples(kind: CropKind, foot_m: float, step_m := 17.0) -> PackedFloat32Array:
+## The luminance factors of a field of `kind` on a 400 m square.
+func _samples(kind: CropKind, foot_m: float) -> PackedFloat32Array:
 	var values := PackedFloat32Array()
 	for y in 24:
 		for x in 24:
-			var p := Vector2(x, y) * step_m + Vector2(1500.0, 800.0)
+			var p := Vector2(x, y) * 17.0 + Vector2(1500.0, 800.0)
 			var k := FieldStructure.factor(p, ROWS, kind, 41, foot_m)
 			values.append(k.dot(Vector3(0.2126, 0.7152, 0.0722)))
 	return values

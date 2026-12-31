@@ -9,10 +9,7 @@
 const float FS_ZONE_SALT = 1.0;
 const float FS_BAND_SALT = 11.0;
 const float FS_SPOT_SALT = 301.0;
-// Whole cells of the table.
-const vec2 FS_SALT_STEP = vec2(17.0, 41.0);
-// Cells of the table along a side.
-const float FS_TABLE = 256.0;
+const vec2 FS_SALT_STEP = vec2(17.31, 41.77);
 // A pattern fades between these footprint / period ratios.
 const float FS_FADE_FROM = 0.25;
 const float FS_FADE_TO = 0.5;
@@ -33,33 +30,37 @@ uniform vec4 fs_zone[10];
 // x: length (m) over which a pass changes, y: noise value from which a spot shows (1: none),
 // z: size of the spots (m), w: brightness factor in a spot.
 uniform vec4 fs_spot[10];
-// Colour factors (linear) of the moist (row 0) and the dry soil (row 1), a column per kind. As two
-// uniform arrays they cost the terrain 0.5 to 0.8 ms a frame even where no field was drawn (RX 580).
-uniform sampler2D fs_tones : filter_nearest, repeat_disable;
-uniform sampler2D fs_table : filter_linear, repeat_enable;
+// Colour factors (linear) of the moist and the dry soil.
+uniform vec3 fs_moist[10];
+uniform vec3 fs_dry[10];
 
 float fs_keep(float foot_m, float period_m) {
 	return 1.0 - smoothstep(FS_FADE_FROM, FS_FADE_TO, foot_m / period_m);
 }
 
-// Smooth value noise in -1 .. 1, two at once (red, green): FieldStructure.table() holds the lattice
-// values and the sampler blends them, one read in place of eight hashes.
-vec2 fs_noise2(vec2 p_m, float period_m, float salt) {
+// A float hash: integer multiplies cost the target GPU four times as much (cm_hash01). The twin
+// matches it to float precision.
+float fs_hash(vec2 c) {
+	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+// Smooth value noise in -1 .. 1.
+float fs_noise(vec2 p_m, float period_m, float salt) {
 	vec2 q = p_m / period_m;
 	vec2 i = floor(q);
 	vec2 f = q - i;
 	f = f * f * (3.0 - 2.0 * f);
 	i += salt * FS_SALT_STEP;
-	return 2.0 * textureLod(fs_table, (i + f + 0.5) / FS_TABLE, 0.0).rg - 1.0;
-}
-
-float fs_noise(vec2 p_m, float period_m, float salt) {
-	return fs_noise2(p_m, period_m, salt).r;
+	return 2.0 * mix(
+			mix(fs_hash(i), fs_hash(i + vec2(1.0, 0.0)), f.x),
+			mix(fs_hash(i + vec2(0.0, 1.0)), fs_hash(i + vec2(1.0, 1.0)), f.x), f.y) - 1.0;
 }
 
 // FieldStructure.zone: -1 (moist) .. 1 (dry) at `p_m`.
 float fs_soil(vec2 p_m, float size_m, float foot_m) {
-	vec2 bend = fs_noise2(p_m, 0.8 * size_m, FS_ZONE_SALT);
+	vec2 bend = vec2(fs_noise(p_m, 0.8 * size_m, FS_ZONE_SALT), fs_noise(p_m, 0.8 * size_m, FS_ZONE_SALT + 1.0));
 	vec2 q = p_m + 0.4 * size_m * bend;
 	q = vec2(FS_TURN.x * q.x - FS_TURN.y * q.y, FS_TURN.y * q.x + FS_TURN.x * q.y);
 	float fine_m = FS_ZONE_OCTAVE * size_m;
@@ -76,7 +77,7 @@ vec3 fs_factor(vec2 p_m, vec2 dir, int kind, int id, float foot_m) {
 	vec3 k = vec3(1.0);
 	if (zone.x > 0.0) {
 		float z = fs_soil(p_m, zone.y, foot_m) * zone.x;
-		k = mix(k, texelFetch(fs_tones, ivec2(kind, z < 0.0 ? 0 : 1), 0).rgb, abs(z));
+		k = mix(k, z < 0.0 ? fs_moist[kind] : fs_dry[kind], abs(z));
 	}
 	if (zone.z > 0.0) {
 		if (dir.y < -1e-4 || (abs(dir.y) <= 1e-4 && dir.x < 0.0)) {
