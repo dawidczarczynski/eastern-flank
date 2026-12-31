@@ -577,6 +577,18 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BattleTurnNotes` – What the enemy does, written on the map where it happens (TASK-346d, docs/design/hud_v4/ (`battle_turn_notes.gd`)
 - `TrackExposure` – Which parts of a planned move known enemies see (TASK-346e): the question Movement asks a… (`track_exposure.gd`)
 
+## src/presentation/brigade_builder/
+
+- `BrigadeBuilderModel` – Pure view model of the brigade builder (TASK-345c, docs/design/hud_v4/brigade-builder.htm… (`brigade_builder_model.gd`)
+- `BrigadeBuilderScreen` – The brigade builder (TASK-345c, docs/design/hud_v4/brigade-builder.html and (`brigade_builder_screen.gd`)
+- `BrigadeBuilderText` – The words of the brigade builder that depend on numbers or on data (TASK-345c): Polish ne… (`brigade_builder_text.gd`)
+- `BrigadeDrawing` – A unit drawing fitted into a box of the brigade builder, in the colour of its side. Ignor… (`brigade_drawing.gd`)
+- `BrigadePointsLine` – The points line on top of the brigade builder, 760 x 64 px at 100 %: what is used, what t… (`brigade_points_line.gd`)
+- `BrigadeSavedPanel` – The panel standing on the ribbon of the brigade builder (docs/design/proposals/ (`brigade_saved_panel.gd`)
+- `BrigadeSlot` – One slot of the brigade builder, 96 x 72 px at 100 %: empty (dashed) or a detachment's dr… (`brigade_slot.gd`)
+- `BrigadeUnitPanel` – The right side of the brigade builder: the unit pointed at, its three-quarter drawing on… (`brigade_unit_panel.gd`)
+- `BrigadeUnitRow` – One unit of the list at the left of the brigade builder, 54 px high at 100 %: drawing, na… (`brigade_unit_row.gd`)
+
 ## src/presentation/buildings/
 
 - `BuildingExtras` – The small features of the building masses (TASK-194b, ADR 0043): house chimneys, the ridg… (`building_extras.gd`)
@@ -811,6 +823,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `LoadingScreen` – Full-screen loading screen in the HUD v4 look (docs/design/hud_v4/screens.html, Loading):… (`loading_screen.gd`)
 - `main_menu` – Main menu in the HUD v4 look (TASK-346c, docs/design/hud_v4/screens.html): logo and entri… (`main_menu.gd`)
 - `MenuBackdrop` – The picture behind the main menu (docs/design/hud_v4/main_menu.html, screens.html): the m… (`menu_backdrop.gd`)
+- `MenuBrigadesPage` – Main menu, Brigades (TASK-345c): whose brigade to build. The side choice of the Campaign… (`menu_brigades_page.gd`)
 - `MenuCampaignPage` – Main menu, Campaign (docs/design/hud_v4/screens.html): which side the player leads. Texts… (`menu_campaign_page.gd`)
 - `MenuContinuePage` – Main menu, Continue (docs/design/hud_v4/screens.html): the latest saved campaign on the m… (`menu_continue_page.gd`)
 - `MenuDevtoolsPage` – Main menu of a debug run (`--debug`): the developer's benches and switches, not translate… (`menu_devtools_page.gd`)

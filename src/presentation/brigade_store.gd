@@ -1,8 +1,8 @@
 class_name BrigadeStore
 extends RefCounted
 ## Brigade templates on disk (TASK-345b): one BrigadeTemplate JSON per file
-## `user://brigades/brigade_<n>.json`, n the lowest free number. Names are unique whatever their
-## case. Writes are atomic (a temp file, then a rename, as in CampaignSaver); a file that does not
+## `user://brigades/brigade_<n>.json`, n the lowest free number. Names are unique within a
+## faction, whatever their case. Writes are atomic (a temp file, then a rename, as in CampaignSaver); a file that does not
 ## load is listed with its code and left on disk.
 
 const DIR := "user://brigades"
@@ -59,14 +59,20 @@ static func delete(path: String) -> Error:
 	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-## Whether a template of `dir` other than the file `except_path` has this name (any case).
-static func name_taken(name: String, dir: String = DIR, except_path: String = "") -> bool:
+## Whether a template of `faction` in `dir` other than the file `except_path` has this name (any
+## case). &"" = of any faction.
+static func name_taken(
+	name: String, dir: String = DIR, except_path: String = "", faction: StringName = &""
+) -> bool:
 	var wanted := name.strip_edges().to_lower()
 	for entry in list_all(dir):
 		var template: BrigadeTemplate = entry["template"]
-		if template != null and entry["path"] != except_path:
-			if template.name.to_lower() == wanted:
-				return true
+		if template == null or entry["path"] == except_path:
+			continue
+		if faction != &"" and template.brigade.faction != faction:
+			continue
+		if template.name.to_lower() == wanted:
+			return true
 	return false
 
 
@@ -80,7 +86,8 @@ static func _exists(path: String) -> bool:
 static func _name_error(template: BrigadeTemplate, dir: String, except_path: String) -> String:
 	if BrigadeTemplate.name_problem(template.name) != "":
 		return "bad_name"
-	return "name_taken" if name_taken(template.name, dir, except_path) else ""
+	var faction := template.brigade.faction
+	return "name_taken" if name_taken(template.name, dir, except_path, faction) else ""
 
 
 static func _load(path: String) -> Dictionary:

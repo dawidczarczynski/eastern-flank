@@ -1,6 +1,6 @@
 # TASK-345c: Brigade builder (3/6): builder screen, drag and drop
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: presentation
 - **Depends on**: TASK-345a, TASK-345b, TASK-346a, TASK-346b
 - **Sections**: docs/design/hud_v4/README.md; docs/design/hud_v4/brigade-builder.html; docs/design/proposals/brigade-saved-list.html (variant A); GDD "Brigades (brigade builder, planned – TASK-345a to 345f)"; ARCHITECTURE "Localization"
@@ -17,17 +17,17 @@ Part of the brigade builder: 345a (rules) → 345b (saved templates, ready-made 
 
 ## Acceptance criteria (testable)
 
-- [ ] Dragging a unit from the list into a free slot adds it; onto a taken slot replaces; from slot to slot swaps; out of the slots or back to the list removes; a drop on the wrong row goes to the first free slot of the unit's own row.
-- [ ] Without dragging: a click on a unit adds it, ✕ on a slot removes it; keys Enter (add), Delete (remove), Ctrl+Z (undo, at least 30 steps).
-- [ ] While dragging, the fitting slots are lit, other rows are dimmed and the points line shows the cost; a drop that breaks a rule is refused with the reason ("20 points too many", "More than 60 units").
-- [ ] A unit that no longer fits is dimmed in the list with its price in red.
-- [ ] The right side shows drawing, attack, armour, speed, range, and units and points per slot, from the unit data.
-- [ ] "Start from" loads a ready-made brigade; Clear empties the slots; both can be undone.
-- [ ] Save asks for a name only the first time; a taken name asks before replacing; the player's saved brigades can be loaded and deleted. A template broken by an update opens with its problems shown and can not fight until fixed.
-- [ ] Rules come only from `Brigade` (345a); a test drives the pure view model through every action above.
-- [ ] The Support row is not shown until one of its units exists (TASK-347a to 347c).
-- [ ] Screenshots at 1280x720, 1440x900 and 1920x1080, and at HUD size 150 % at 1920x1080, read next to the mock-up; no overlap or cut text; deviations stated.
-- [ ] Every new text goes through `tr()` with English and Polish rows in `assets/i18n/strings.csv`.
+- [x] Dragging a unit from the list into a free slot adds it; onto a taken slot replaces; from slot to slot swaps; out of the slots or back to the list removes; a drop on the wrong row goes to the first free slot of the unit's own row.
+- [x] Without dragging: a click on a unit adds it, ✕ on a slot removes it; keys Enter (add), Delete (remove), Ctrl+Z (undo, at least 30 steps).
+- [x] While dragging, the fitting slots are lit, other rows are dimmed and the points line shows the cost; a drop that breaks a rule is refused with the reason ("20 points too many", "More than 60 units").
+- [x] A unit that no longer fits is dimmed in the list with its price in red.
+- [x] The right side shows drawing, attack, armour, speed, range, and units and points per slot, from the unit data.
+- [x] "Start from" loads a ready-made brigade; Clear empties the slots; both can be undone.
+- [x] Save asks for a name only the first time; a taken name asks before replacing; the player's saved brigades can be loaded and deleted. A template broken by an update opens with its problems shown and can not fight until fixed.
+- [x] Rules come only from `Brigade` (345a); a test drives the pure view model through every action above.
+- [x] The Support row is not shown until one of its units exists (TASK-347a to 347c).
+- [x] Screenshots at 1280x720, 1440x900 and 1920x1080, and at HUD size 150 % at 1920x1080, read next to the mock-up; no overlap or cut text; deviations stated.
+- [x] Every new text goes through `tr()` with English and Polish rows in `assets/i18n/strings.csv`.
 
 ## Playtest (for the human)
 
@@ -52,4 +52,26 @@ New chapter: building and saving a brigade.
 
 ## Implementation notes
 
-_Not started._
+Built 2026-12-31 in the worktree; status "to playtest" until the human has played it.
+
+- `src/presentation/brigade_builder/`: `BrigadeBuilderModel` (pure: brigade, name, 50 undo steps, what a drop would do, saving through `BrigadeStore`), `BrigadeBuilderScreen` and its parts (slot, unit row, points line, unit panel, saved panel, drawing, words with the Polish plural forms).
+- Entry: main menu "Brigades" (`MenuBrigadesPage`): Poland or Russia with `MenuSideCard` (it now takes its captioned lines) and the side's drawings on the ribbon, then the builder over the menu without "Fight".
+- For 345d: `BrigadeBuilderScreen.new(faction, budget = -1, store_dir)`, `can_fight = true`, signals `back_requested` and `brigade_chosen(brigade, name)`.
+- Screenshots: `SCREENSHOT_SCENE=menu SCREENSHOT_SHOTS=brigade:<state>` (`tools/screenshot_brigade.gd`). `SCREENSHOT_HUD_SIZE` now also works for menu pages.
+- Values: attack, armour, speed and range (maximum) are those of the unit with the detachment's id, so a mechanised platoon shows its carrier, as the mock-up does.
+
+Deviations from the mock-up:
+
+- Background: the menu's theatre picture, darkened, instead of the blurred battle picture (not a game asset); the ribbon is not blurred.
+- A unit dragged from a slot onto another row goes to the first free slot of its row (acceptance criterion; the mock-up removes it), and let go on a gap between slots it stays (the mock-up removes it). Only outside the rows of slots does it remove.
+- A change that takes nothing further over a limit is allowed, so a brigade broken by an update can be fixed by replacing.
+- The first Save always asks for the name, filled in with what the name field holds. The name field is 160 px (mock-up 200) so the four "Start from" choices fit in one line in Polish, and takes 40 characters (mock-up 20).
+- "Fight" is dimmed only for problems; with an empty brigade it says why.
+- "Start from" has the four ready-made brigades of the side (mock-up: sample names). No Support row.
+- The saved list takes no keyboard focus by itself; a question focuses the answer that loses nothing.
+- The whole screen needs about 1200 x 700 px at the chosen HUD size: 150 % on a 1280x720 window does not fit.
+
+
+Tests: `test_brigade_builder_model.gd` and `test_brigade_builder_screen.gd`, 31 tests, 0 failed. Real mouse and key events were also pushed once through a headless viewport (click, drag from the list and from a slot, drag out, ✕, Ctrl+Z, Tab, Enter, Esc). `tools/check.sh` (2026-12-31, load average about 7): 5441 tests, 6 failed, all wall-clock budgets in code this task does not touch. Rerun alone: two still fail, `test_building_field` 10 km jump (2065 ms, budget 2 s) and `test_real_scale_suwalki` shrub masks (3328 ms); the other files pass.
+
+**After the review** (all found by reading, each with a test): one name may be used once per side (`BrigadeStore.name_taken` takes the faction), because "Replace it" could destroy a brigade of the other side that the list does not show; a question closes when the brigade or its name changes, before it could replace a brigade it had not asked about; undo keeps the name a brigade was saved under; undo, Delete, Clear and a window resize end a drag; Esc in the name field only leaves the field. New: **Back asks before an unsaved brigade is lost** ("This brigade is not saved." Leave without saving / Stay), in the place of the other questions; not in the mock-up.
