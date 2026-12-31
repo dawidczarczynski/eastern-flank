@@ -253,7 +253,9 @@ func _ready() -> void:
 		map_id = definition.map_id
 	var imported := ImportedMap.find(map_id)
 	var loading := LoadingScreen.new()
-	loading.set_operation(imported.display_name if imported != null else "")
+	var theatre := imported.display_name if imported != null else ""
+	# The operation's name is a translation key, a map's own name is not.
+	loading.set_operation(definition.display_name if definition != null else theatre)
 	loading.set_status("BUILDING THE STAFF MAP")
 	_hud.add_child(loading)
 	# The notice must be presented before the heavy build blocks the loop.

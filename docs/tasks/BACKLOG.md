@@ -43,7 +43,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-312](TASK-312-town-scrub-fences-rules.md) | Should town scrub, fences and walls affect cover, movement and line of sight? | 💡 idea | – (soft: TASK-274c, TASK-274f) |
 | [TASK-273](TASK-273-building-features-from-photos.md) | Real-scale look: Building features from reference photos – categories, `shop` / `amenity` import, commercial ground floors and signs | 💡 idea | – (soft: TASK-197, TASK-196b) |
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |
-| [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 💡 idea | – |
+| [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 🟣 to playtest | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 🔵 done | – |
 | [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🔵 done | – |
 | [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🔵 done | – |

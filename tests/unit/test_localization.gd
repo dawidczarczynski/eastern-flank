@@ -74,6 +74,21 @@ func test_all_source_literals_are_keys() -> void:
 	assert_true(found > 0, "scan found at least one literal")
 
 
+## The names an operation shows come from its data file, which the scan of the source does not see.
+func test_all_names_of_the_operations_are_keys() -> void:
+	var keys := {}
+	for row in _read_rows():
+		keys[row[0]] = true
+	var regex := RegEx.create_from_string('(?m)^display_name = "((?:[^"\\\\]|\\\\.)*)"')
+	var found := 0
+	for file in DirAccess.get_files_at("res://data/operations"):
+		var text := FileAccess.get_file_as_string("res://data/operations/" + file)
+		for m in regex.search_all(text):
+			found += 1
+			assert_true(keys.has(m.get_string(1)), "%s: '%s' has no row" % [file, m.get_string(1)])
+	assert_true(found > 0, "scan found at least one name")
+
+
 func test_polish_translations() -> void:
 	TranslationServer.set_locale("pl")
 	assert_eq(String(TranslationServer.translate("End turn")), "Zakończ turę")
