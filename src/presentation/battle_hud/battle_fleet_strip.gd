@@ -39,6 +39,10 @@ func apply_hud_size() -> void:
 	_lay_out()
 
 
+func shrink() -> float:
+	return _shrink
+
+
 func set_shrink(shrink: float) -> void:
 	_shrink = shrink
 	apply_hud_size()

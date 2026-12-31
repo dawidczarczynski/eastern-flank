@@ -149,9 +149,36 @@ func test_auto_resolve_stays_on_the_staff_map() -> void:
 	assert_true(notice.visible)
 	assert_true(notice.company_count(0) >= 1, "a line per company")
 	_assert_report_matches_state(notice, state)
+	assert_false(map.is_sliding(), "the retreat waits until the result is read")
+	assert_true(map._slide.has_pending(), "and is not lost")
+	notice.close()
+	assert_true(map.is_sliding(), "now it is seen")
+	assert_false(map.contacts().screen.visible)
+	map.skip_slide()
 	assert_eq(Session.battles.size(), 1)
 	assert_eq(Session.battles[0].resolution, &"auto")
 	assert_eq(Session.battles[0].commands.size(), 0)
+	map.free()
+
+
+## Two battles: the retreat of the first is seen between its result and the next battle.
+func test_the_next_battle_waits_for_the_retreat() -> void:
+	var map := _build()
+	var state := map.simulation().state
+	for skip in 2:
+		for event in Fixtures.theatre_contact(state, skip):
+			map.simulation().event_emitted.emit(event)
+	assert_eq(state.pending_battles.size(), 2)
+	for left: int in [1, 0]:
+		assert_true(map.auto_resolve())
+		assert_false(map.is_sliding())
+		var retreats := map._slide.has_pending()
+		map.result_notice().close()
+		assert_eq(map.is_sliding(), retreats)
+		if retreats:
+			assert_false(map.contacts().screen.visible, "it waits")
+		map.skip_slide()
+		assert_eq(map.contacts().screen.visible, left == 1)
 	map.free()
 
 

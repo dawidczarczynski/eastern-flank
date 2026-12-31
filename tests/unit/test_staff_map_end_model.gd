@@ -1,6 +1,9 @@
 extends TestCase
 ## Texts of the end-of-operation notice (TASK-107b).
 
+const Fixtures := preload("res://tests/fixtures.gd")
+const Strikes := preload("res://tests/unit/test_strikes.gd")
+
 var _state: OperationalState
 
 
@@ -77,6 +80,46 @@ func test_detail_line_counts_battles_and_lost_brigades_of_the_viewer() -> void:
 		StaffMapEndModel.detail_line(_state, _event(0, &"round_limit"), 0),
 		"Turns: 30. Battles: 3, won: 1. Your brigades lost: 1 of %d." % (brigades + 1)
 	)
+
+
+## The way through the commands and the journal: a strike and a battle each destroy a brigade.
+func test_brigades_destroyed_by_a_strike_or_in_a_battle_are_lost() -> void:
+	var state := Strikes._state()
+	state.escalation_level = 2
+	state.strike_stock[0][&"sure"] = 10
+	var target := state.get_formation(&"r")
+	for i in target.companies.size():
+		target.companies[i].strength = 1 if i == 0 else 0
+	var counts := [0, 0]
+	for formation in state.formations:
+		counts[formation.owner_id] += 1 if formation.strength() > 0 else 0
+	var event := _event(0, &"round_limit")
+	assert_true(OperationalSimulation.new(state).execute(StrikeCommand.new(&"sure", &"r", 1)))
+	assert_true(state.get_formation(&"r") == null, "the strike destroyed it")
+	assert_true(_lost(state, event, 1).ends_with("lost: 1 of %d." % counts[1]))
+	assert_true(_lost(state, event, 0).ends_with("lost: 0 of %d." % counts[0]))
+
+	Fixtures.theatre_contact(_state)
+	var setup := _state.pending_battles[0]
+	var loser := 1 - setup.attacker
+	var before := _state.formations.filter(
+		func(f: Formation) -> bool: return f.owner_id == loser and f.strength() > 0
+	)
+	var result := StaffMapContacts.draw_result(setup)
+	result.winner = setup.attacker
+	result.reason = &"annihilation"
+	for company in result.companies:
+		if company.player == loser:
+			company.strength_end = 0
+	result.settle(setup)
+	assert_true(OperationalSimulation.new(_state).execute(ResolveBattleCommand.new(result)))
+	var words := _lost(_state, event, loser)
+	assert_true(words.ends_with("lost: 1 of %d." % before.size()), words)
+	assert_true(_lost(_state, event, 1 - loser).contains("lost: 0 of"))
+
+
+func _lost(state: OperationalState, event: Dictionary, viewer: int) -> String:
+	return StaffMapEndModel.detail_line(state, event, viewer)
 
 
 func _journal(kind: StringName, args: Dictionary) -> void:

@@ -159,6 +159,39 @@ func test_a_double_click_does_not_answer_for_the_next_battle() -> void:
 	contacts.resolve_as_draw()
 
 
+func test_tab_selects_nothing_behind_a_screen() -> void:
+	var pair := _pair(0)
+	_contact(pair[0], pair[1])
+	assert_true(_map.contacts().screen.visible)
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	_map._input(tab)
+	assert_eq(_map.selected_formation(), &"")
+	_map.contacts().put_aside()
+	_map._input(tab)
+	assert_true(_map.selected_formation() != &"", "on the map it does")
+	_map.select_formation(&"")
+	_map.contacts().resolve_as_draw()
+
+
+func test_a_message_over_a_screen_stays_off_its_words() -> void:
+	var pair := _pair(0)
+	_contact(pair[0], pair[1])
+	var screen := _map.contacts().screen
+	for percent: int in [100, 150]:
+		HudSize.choose(percent)
+		screen.size = Vector2(1280, 720)
+		screen.place()
+		_map._toast_message("A brigade cannot go there", Color.WHITE)
+		_map._center_toast()
+		var toast := _map.toast().get_rect()
+		assert_true(toast.end.y <= screen.scroll().position.y, "at %d %%" % percent)
+		assert_true(toast.position.y >= HudSize.px(40.0), "under the time line")
+	HudSize.choose(HudSize.DEFAULT)
+	_map.contacts().resolve_as_draw()
+
+
 ## TASK-094b debug preview: while the contact-map panel is open, two clicks pick the attacker and
 ## an adjacent defender hex, the cut is outlined on the relief and "Open battle map" hands over
 ## the built setup.

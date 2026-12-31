@@ -912,7 +912,7 @@ A **contact** starts a battle. At the end of a turn, after all orders are carrie
 
 **Waiting battles.** If several battles start in one turn, the screen says how many wait and lists them under the buttons with their places, marked **Now**, **Next** and **Later** (at most four, then how many more). You settle them one at a time, in that order.
 
-**What you can do.** While a battle waits you cannot give orders or end the turn. The screen has three buttons. They react half a second after the screen appears, so a double click meant for the map answers nothing.
+**What you can do.** While a battle waits you cannot give orders or end the turn. The screen has three buttons. They react half a second after the screen appears, so a double click meant for the map answers nothing. While the screen is up, **Tab** and the other map keys do nothing.
 
 - **Fight this battle** (or **B**): you fight it yourself.
 - **Resolve now**: the staff settles it for you (below).

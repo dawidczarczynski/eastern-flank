@@ -33,7 +33,7 @@ func _init(design_width: float) -> void:
 	parts.add_child(_scroll)
 	add_child(parts)
 	_column.minimum_size_changed.connect(_fit)
-	_head.minimum_size_changed.connect(_fit)
+	_head.minimum_size_changed.connect(_on_head_changed)
 	use_glass(design_width)
 
 
@@ -70,7 +70,17 @@ func texts() -> Array[String]:
 	return found
 
 
+## The buttons above the lines wrapped into more rows: less is left for the lines.
+func _on_head_changed() -> void:
+	if _docked_to > 0.0:
+		_measure()
+	else:
+		_fit()
+
+
 func _measure() -> void:
+	if is_visible_in_tree():
+		HudScreen.lay_out(self)  # buttons that wrap know their height only once they have a width
 	var parent := get_parent_control()
 	var height := parent.size.y if parent != null else get_viewport_rect().size.y
 	var top := (GLASS_CORNER * HudSize.factor()).y

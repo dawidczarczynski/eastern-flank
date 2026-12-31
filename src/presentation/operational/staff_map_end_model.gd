@@ -58,7 +58,7 @@ static func detail_line(state: OperationalState, event: Dictionary, viewer := 0)
 		if entry.kind == &"battle_resolved":
 			battles += 1
 			won += 1 if int(entry.args.get("winner", -1)) == viewer else 0
-		elif entry.kind == &"formation_destroyed" and int(entry.args.get("player", -1)) == viewer:
+		elif _lost_brigade(entry, viewer):
 			lost += 1
 	var left := state.formations.filter(
 		func(f: Formation) -> bool: return f.owner_id == viewer and f.strength() > 0
@@ -66,6 +66,19 @@ static func detail_line(state: OperationalState, event: Dictionary, viewer := 0)
 	return (
 		_t("Turns: %d. Battles: %d, won: %d. Your brigades lost: %d of %d.")
 		% [rounds_played(state, event), battles, won, lost, left.size() + lost]
+	)
+
+
+## Whether `entry` tells of a formation of `viewer` destroyed: in a battle, or by a strike of the
+## other side (which the journal keeps within the entry of the strike).
+static func _lost_brigade(entry: OperationalJournal.Entry, viewer: int) -> bool:
+	if entry.kind == &"formation_destroyed":
+		return int(entry.args.get("player", -1)) == viewer
+	return (
+		entry.kind == &"strike"
+		and entry.actor != viewer
+		and entry.args.get("target_destroyed", false)
+		and entry.args.has("formation_id")
 	)
 
 

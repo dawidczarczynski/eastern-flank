@@ -16,8 +16,8 @@ const BAR_ROOM := 10.0
 var clock: Callable = Time.get_ticks_msec
 var body := VBoxContainer.new()
 var footer := VBoxContainer.new()
-## Free space kept at the top for the time line and the Menu button, design px.
-var top_edge := 78.0
+## Free space kept at the top for the time line, the Menu button and a short message, design px.
+var top_edge := 88.0
 var _width: float
 var _scroll := ScrollContainer.new()
 var _inset := MarginContainer.new()
@@ -43,6 +43,16 @@ func _init(width: float, brightness := HudBackdrop.BRIGHTNESS) -> void:
 	resized.connect(place)
 	body.minimum_size_changed.connect(place)
 	footer.minimum_size_changed.connect(place)
+	visibility_changed.connect(func() -> void: set_process_internal(visible))
+
+
+## `minimum_size_changed` stays silent when the height swings and comes back within a frame, so
+## the open screen also compares it itself.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_INTERNAL_PROCESS and size.x > 0.0:
+		var wanted := minf(body.get_combined_minimum_size().y, room())
+		if absf(wanted - _scroll.size.y) > 0.5:
+			place()
 
 
 ## Shows the screen; the moment without answers starts when it was hidden or `anew`.
@@ -69,16 +79,27 @@ func room() -> float:
 	return maxf(size.y - used, HudSize.px(60.0))
 
 
+## Gives the words the width of the screen; wrapped words know their height only then.
+func settle() -> void:
+	var width := minf(_width * HudSize.factor(), size.x - 2.0 * SIDE_EDGE)
+	_scroll.size.x = width
+	footer.size.x = width
+	lay_out(_scroll)
+	lay_out(footer)
+
+
 func place() -> void:
-	if size.x <= 0.0:
+	if size.x <= 0.0 or not visible:
 		return
 	var k := HudSize.factor()
-	var width := minf(_width * k, size.x - 2.0 * SIDE_EDGE)
+	settle()
+	var width := _scroll.size.x
 	var free := room()
 	var wanted := body.get_combined_minimum_size().y
 	var tall := minf(wanted, free)
 	var bar := roundi(BAR_ROOM * k) if wanted > free else 0
-	_inset.add_theme_constant_override(&"margin_right", bar)
+	if bar != _inset.get_theme_constant(&"margin_right"):
+		_inset.add_theme_constant_override(&"margin_right", bar)
 	var foot := footer.get_combined_minimum_size().y
 	var sum := tall + GAP * k + foot
 	var top := top_edge * k
@@ -89,6 +110,16 @@ func place() -> void:
 	_scroll.size = Vector2(width, tall)
 	footer.position = Vector2(_scroll.position.x, roundf(at + tall + GAP * k))
 	footer.size = Vector2(width, foot)
+
+
+## Gives the containers under `node` their sizes now instead of at the end of the frame.
+static func lay_out(node: Control) -> void:
+	if node is Container:
+		node.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	for child in node.get_children():
+		if child is Control and (child as Control).visible:
+			lay_out(child)
+	node.update_minimum_size()  # the height at the new width, up to the root
 
 
 ## Every visible text (tests).

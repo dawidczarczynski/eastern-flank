@@ -222,5 +222,9 @@ func test_the_other_side_gets_its_own_goals_without_the_old_ring() -> void:
 	_map.set_viewer(1)
 	assert_eq(_map.objectives_window().selected_row(), -1)
 	assert_false(_map.place_ring().is_active())
+	_map.objectives_window().activate_row(1)
+	var wanted: Array[Vector2i] = []
+	wanted.assign(StaffMapObjectivesModel.rows(_map.simulation().state, 1)[1]["hexes"])
+	assert_eq(_map.place_ring().hexes(), wanted, "the ring of the new side's goal")
 	_map.set_viewer(0)
 	_map.close_objectives()

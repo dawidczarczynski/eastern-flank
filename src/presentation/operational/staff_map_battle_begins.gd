@@ -142,7 +142,8 @@ func press_aside() -> void:
 
 ## Low windows get smaller drawings before anything has to scroll.
 func place() -> void:
-	if strips.size() == 2:
+	if strips.size() == 2 and size.x > 0.0 and visible:
+		settle()
 		var wanted := body.get_combined_minimum_size().y - strips[0].custom_minimum_size.y
 		var left := (room() - wanted) / HudSize.px(BattleFleetStrip.HEIGHT + 1.0)
 		var shrink := clampf(left, LEAST_SHRINK, STRIP_SHRINK)

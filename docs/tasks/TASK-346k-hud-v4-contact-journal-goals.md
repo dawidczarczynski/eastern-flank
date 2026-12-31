@@ -1,6 +1,6 @@
 # TASK-346k: HUD v4 (9/10): battle begins, journal, goals and the end of the campaign
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: presentation
 - **Depends on**: TASK-346h
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/hud_and_map.html (Battle begins), docs/design/hud_v4/screens.html (Journal, Goals, End)
@@ -83,7 +83,10 @@ Contact, journal, goals, end of the campaign.
 ### Decisions
 
 - A screen hears no button and no key for the first 500 ms, also when the next waiting battle replaces the last one, so a double click cannot answer it.
-- While a screen is up the keys of the map are swallowed; `F5`, the Menu and the time line still work, strike reports wait, and short messages go to the bottom edge.
+- While a screen is up the keys of the map are swallowed; `F5`, the Menu and the time line still work, strike reports wait, `Tab` selects nothing, and a short message stands under the time line, in room the screen leaves free (`HudScreen.top_edge`).
+- The retreat after a battle slides once its result is closed; the next battle or the enemy's turn waits for it.
+- Wrapped words know their height only at their width. `HudScreen.lay_out` gives the containers their sizes at once before measuring, and the open screen compares its height every frame (`minimum_size_changed` stays silent when the height swings and comes back). `tests/hud_layout_probe.gd` checks this over real frames in a process of its own (`tests/run_probe.gd`).
+- Brigades lost at the end count those destroyed in battles and by strikes (the journal keeps the latter within the strike).
 - Journal, goals and report share the left place: opening one closes the other.
 - Hidden facts: the enemy's count of units is not shown before the battle, only what the old notice had. The goals show only the own points.
 

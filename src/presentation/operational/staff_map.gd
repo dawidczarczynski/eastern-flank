@@ -83,6 +83,7 @@ const DEFAULT_SEED := StaffMapDefaults.DEFAULT_SEED
 const CLICK_SLOP := 5.0
 const PANEL_MARGIN := Vector2(16, 16)
 const V4_CARD_OFFSET := 22.0  # HUD v4: the card beside what is pointed at, design px
+const V4_SCREEN_MESSAGE_TOP := 55.0  # over a full screen, above HudScreen.top_edge
 const V4_MESSAGE_TOP := 78.0  # HUD v4: under the time line, design px
 const TOAST_GAP := 54.0  # toast top over the bottom bar
 ## The layout plans of symbols and names: their scales as shares of the camera's (the distance, the
@@ -200,6 +201,7 @@ var _ai_turn_key := -1  # turn * 2 + player of the AI turn already played
 var _posture_switcher: StaffMapPostureSwitcher  # the posture strip under the selected counter
 var _posture_key := []  # the last state handed to the strip (no work while it is unchanged)
 var _slide := StaffMapSlide.new()  # the counters' slide after End turn
+var _result_due := false  # a battle is being resolved whose result is shown next
 ## True: the view switches to the side to play after each End turn (hot-seat).
 var _anchors := {}  # formation id -> Vector3 hex centre on the relief (hex units)
 var _press_position := Vector2.ZERO
@@ -1061,8 +1063,10 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not is_built or key == null or not key.pressed or key.keycode != KEY_TAB:
 		return
-	get_viewport().set_input_as_handled()
-	select_next_formation()
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()
+	if not _screen_up():
+		select_next_formation()
 
 
 ## A left click on the HUD (a bar, a window, a button) leaves the order mode, like Esc. The panel
@@ -1307,8 +1311,8 @@ func _center_toast() -> void:
 
 
 ## HUD v4: the messages stand under the time line, one under the other, clear of a window at the
-## left; over a screen (battle begins, result) the short message goes to the bottom edge, off its
-## words.
+## left; over a screen (battle begins, result) the short message stands in the room the screen
+## leaves under the time line.
 func _place_messages() -> void:
 	var k := HudSize.factor()
 	var width := _viewport_size().x
@@ -1319,8 +1323,8 @@ func _place_messages() -> void:
 			continue
 		var x := maxf((width - message.size.x) / 2.0, left + 8.0 * k if left > 0.0 else 0.0)
 		if message == _toast and _screen_up():
-			var low := _viewport_size().y - message.size.y - 8.0 * k
-			message.position = Vector2((width - message.size.x) / 2.0, low).floor()
+			var over := Vector2((width - message.size.x) / 2.0, V4_SCREEN_MESSAGE_TOP * k)
+			message.position = over.floor()
 			continue
 		message.position = Vector2(minf(x, width - message.size.x), top).floor()
 		top += message.size.y + 6.0 * k
@@ -2349,7 +2353,8 @@ func _on_operational_event(event: Dictionary) -> void:
 		if int(event.get("player", -1)) == viewer_player:
 			_decision_lines.clear()  # shown (or not wanted) – the log starts over
 	elif event.get("type") == &"battle_consequences":
-		_begin_slide()  # the retreating counter slides back (TASK-095)
+		if not _result_due:  # else once the result is closed
+			_begin_slide()  # the retreating counter slides back (TASK-095)
 	_refresh_contacts()
 
 
@@ -2607,7 +2612,9 @@ func play_battle() -> bool:
 func auto_resolve() -> bool:
 	if _simulation == null or is_sliding():
 		return false
+	_result_due = true
 	var problem := Session.auto_resolve(_simulation, operation_id)
+	_result_due = false
 	if problem != "":
 		_toast_message(tr("CONTACT_AUTO_FAILED"), _palette.ui_alert)
 		return false
@@ -2640,8 +2647,10 @@ func _refresh_result(anew := false) -> void:
 	_result_notice.present(model, anew)
 
 
+## The retreat is seen only now; the next battle waits until the counters stand.
 func _on_result_closed() -> void:
 	_sync_screens()
+	_begin_slide()
 	_refresh_contacts()
 
 
@@ -2678,9 +2687,9 @@ func _resume() -> void:
 	var report := Session.take_report()
 	if not report.is_empty():
 		_show_result(report)
-		for event: Dictionary in report["events"]:  # the retreat slides although the map is new
+		# The retreat slides although the map is new, once the result is closed.
+		for event: Dictionary in report["events"]:
 			_slide.collect(event)
-		_begin_slide()
 
 
 func _apply_view_settings(settings: Dictionary) -> void:
@@ -2726,7 +2735,9 @@ func debug_result_notice() -> void:
 	var events: Array[Dictionary] = []
 	var collect := func(event: Dictionary) -> void: events.append(event)
 	_simulation.event_emitted.connect(collect)
+	_result_due = true
 	var accepted := _simulation.execute(ResolveBattleCommand.new(result))
+	_result_due = false
 	_simulation.event_emitted.disconnect(collect)
 	if accepted:
 		_show_result({"setup": setup, "result": result, "events": events})

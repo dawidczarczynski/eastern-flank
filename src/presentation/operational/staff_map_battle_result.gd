@@ -117,9 +117,15 @@ func place() -> void:
 	if strips.size() == 2:
 		var tight := room() < HudSize.px(420.0)
 		for strip in strips:
+			if strip.labelled != tight and is_equal_approx(strip.shrink(), _shrink(tight)):
+				continue
 			strip.labelled = not tight  # too small to read; the table has the numbers
-			strip.set_shrink(LEAST_SHRINK if tight else STRIP_SHRINK)
+			strip.set_shrink(_shrink(tight))
 	super()
+
+
+func _shrink(tight: bool) -> float:
+	return LEAST_SHRINK if tight else STRIP_SHRINK
 
 
 func _build_side(enemy: bool) -> void:
