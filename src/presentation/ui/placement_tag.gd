@@ -1,9 +1,7 @@
-class_name TargetTag
+class_name PlacementTag
 extends FramedPanel
-## Compact attack forecast beside the cursor (TASK-089b) while the hovered enemy is a valid target
-## of the selected unit: ATTACK ~4.0 (2–6) · DESTROY <1 % · COUNTER ~0.6 / NO COUNTER, from
-## HudModel.attack_tag lines {label, value} (labels translated here). Replaces the hover card for
-## a valid target. Ignores the mouse.
+## The verdict on the place under the cursor in the deployment phase (HUD v3 README §10), beside the
+## cursor. Keeps the earlier look until TASK-346f. Ignores the mouse.
 
 const OFFSET := Vector2(22, 18)
 const EDGE := 8.0
@@ -13,15 +11,14 @@ var _grid: GridContainer
 
 func _init() -> void:
 	super()
-	name = "TargetTag"
+	name = "PlacementTag"
 	chamfers = Vector4(8, 0, 8, 0)
 	fill = UiPalette.PANEL_STRONG
 	line_color = UiPalette.AMBER_BORDER
 	padding = Vector2(9, 6)
 	_grid = GridContainer.new()
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_grid.columns = 2
-	_grid.add_theme_constant_override(&"h_separation", 12)
+	_grid.columns = 1
 	_grid.add_theme_constant_override(&"v_separation", 2)
 	add_child(_grid)
 	hide()
@@ -39,26 +36,8 @@ static func placement(mouse: Vector2, viewport: Vector2, tag: Vector2) -> Vector
 	return Vector2(maxf(x, EDGE), maxf(y, EDGE))
 
 
-func show_lines(lines: Array[Dictionary]) -> void:
-	for child in _grid.get_children():
-		_grid.remove_child(child)
-		child.queue_free()
-	for line in lines:
-		var value := String(line["value"])
-		var caption := _label(HudTheme.mono(600, 1), 10, UiPalette.AMBER)
-		caption.text = tr(String(line["label"])).to_upper()
-		if value == "":
-			caption.add_theme_color_override(&"font_color", UiPalette.HUD_MUTED)
-		var text := _label(HudTheme.mono(600), 12, UiPalette.HUD_TEXT)
-		text.text = value
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_grid.add_child(caption)
-		_grid.add_child(text)
-	reset_size()
-
-
-## One verdict on the point under the cursor (the deployment phase, README §10): `title` with a tick
-## or a cross in the ok / bad colour over a muted `detail`; both already translated.
+## `title` with a tick or a cross in the ok / bad colour over a muted `detail`; both already
+## translated.
 func show_status(ok: bool, title: String, detail: String) -> void:
 	for child in _grid.get_children():
 		_grid.remove_child(child)
@@ -67,7 +46,6 @@ func show_status(ok: bool, title: String, detail: String) -> void:
 	line_color = Color(colour, 0.6)
 	var head := _label(HudTheme.mono(600), 12, colour)
 	head.text = "%s %s" % ["✓" if ok else "✕", title.to_upper()]
-	_grid.columns = 1
 	_grid.add_child(head)
 	if detail != "":
 		var line := _label(HudTheme.mono(500), 11, UiPalette.HUD_MUTED)

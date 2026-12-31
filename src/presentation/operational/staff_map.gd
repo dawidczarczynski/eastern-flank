@@ -28,9 +28,8 @@ extends Node3D
 ## (StaffMapBattleResult). Saving (TASK-094d): F5 or the Save button writes the campaign
 ## (Session.record -> CampaignSaver, `user://campaigns/<operation>.json`) with a "Saved" toast;
 ## Continue on the main menu hands a replayed operation over the same way as a battle return.
-## HUD v4 (TASK-346g): with `hud_v4` (developer switch GameSettings.load_hud_v4_map or `--hud-v4`)
-## StaffMapHudV4 stands in for the turn bar, the bottom bar and the panels, StaffMapSymbol for the
-## counters; the old parts stay built but hidden until TASK-346h removes them.
+## HUD v4 (TASK-346g): StaffMapHudV4 stands in for the turn bar, the bottom bar and the panels,
+## StaffMapSymbol for the counters; the old parts stay built but hidden until TASK-346h.
 ## Maths in StaffMapCameraMath, picking in StaffMapRelief.
 
 ## The windows that share the left edge of the screen: only one is open at a time, opening one
@@ -97,7 +96,6 @@ const PLAN_EASE := 12.0
 ## A new zoom or tilt is planned for once it has rested this long, or after the longest wait (s).
 const PLAN_REST := 0.12
 const PLAN_LONGEST_WAIT := 0.5
-const HUD_V4_ARG := "--hud-v4"
 const PANEL_FADE := 0.12  # s, the formation panel fading in on a new dock
 ## Viewport size assumed outside the scene tree (headless tests).
 const FALLBACK_VIEWPORT := Vector2(1280, 720)
@@ -125,13 +123,11 @@ var is_built := false
 var build_ms := 0
 ## Opens a scene by path (default: Session.change_scene); tests replace it.
 var open_scene: Callable
-## The HUD v4 look (TASK-346g), behind the developer switch "HUD v4 map" until TASK-346h. Set
-## before the node enters the tree; _ready reads the switch and `--hud-v4`.
-var hud_v4 := false
+## The HUD v4 look (TASK-346g), the only one a player sees. The branches of the old look go with
+## TASK-346h.
+var hud_v4 := true
 ## The language instead of the saved one, set before the windows are built (screenshot tool).
 var locale_fixed := ""
-## True: `hud_v4` is taken as it is, the saved developer switch is not read (screenshot tool).
-var look_fixed := false
 ## Folder of the campaign saves (a test points it at a temp folder).
 var save_dir := CampaignSaver.DIR
 
@@ -247,10 +243,6 @@ func _ready() -> void:
 	GameSettings.apply_saved()
 	if locale_fixed != "":
 		TranslationServer.set_locale(locale_fixed)
-	if auto_build and not look_fixed:
-		hud_v4 = (
-			hud_v4 or GameSettings.load_hud_v4_map() or OS.get_cmdline_user_args().has(HUD_V4_ARG)
-		)
 	_setup()
 	if not auto_build:
 		return

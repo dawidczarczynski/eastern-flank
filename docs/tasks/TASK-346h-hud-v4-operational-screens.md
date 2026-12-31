@@ -1,6 +1,6 @@
 # TASK-346h: HUD v4 (8/8): strikes, politics, battle begins, journal, goals and the end of the campaign
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-346g, TASK-346c, TASK-346e
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/hud_and_map.html (Strikes, Politics, Battle begins), screens.html (Journal, Goals, End)
@@ -13,7 +13,7 @@ The rest of the campaign has the new look and the old styles are gone.
 
 ## Context
 
-Last task of the series, so it also removes HUD v3 and the old staff-map look.
+Last task of the series, so it also removes HUD v3 and what is left of the old staff-map look. The developer switch "HUD v4 map" is already gone and the new look is always on (decided by the human 2026-12-30); the branches `if hud_v4`, the hidden old bars and the tests that set `hud_v4 = false` still have to go.
 
 ## Acceptance criteria (testable)
 
@@ -21,7 +21,7 @@ Last task of the series, so it also removes HUD v3 and the old staff-map look.
 - [ ] Politics: decisions in the ribbon with price and effect, state of the countries on the map.
 - [ ] Battle begins: both forces and odds; play it or let it be resolved; several battles wait in a visible queue.
 - [ ] Journal (`J`) with filter and jump to the place, goals (`O`) with points, end of the campaign with the score.
-- [ ] The new look is the only one: developer switch, `HudShapes`, old palettes, the three old font families and unused widgets removed; `docs/design/hud_v3/` and `operational_map/` marked superseded; ADR 0057 status set to implemented.
+- [ ] The new look is the only one: old staff-map branches and hidden bars, `HudShapes`, old palettes, the three old font families and unused widgets removed; `docs/design/hud_v3/` and `operational_map/` marked superseded; ADR 0057 status set to implemented.
 - [ ] Every function of the replaced windows is still reachable (list in the notes).
 - [ ] Screenshots at 1280x720, 1440x900 and 1920x1080, and at HUD size 150 % at 1920x1080, read next to the mock-up; no overlap or cut text; deviations stated.
 - [ ] Every new text goes through `tr()` with English and Polish rows in `assets/i18n/strings.csv`.

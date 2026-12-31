@@ -17,6 +17,7 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
+	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
 	_map.auto_build = false
 	_map.viewer_player = 0
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)

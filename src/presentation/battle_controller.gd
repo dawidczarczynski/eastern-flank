@@ -46,32 +46,15 @@ const TERRAIN_MACRO_WATCH_FRAMES := 3600
 ## before the start rules, so tool shots and timings stay deterministic. Off (the game,
 ## tools/load_time.sh): only the start view, the rest streams in after the first frame.
 const LOAD_FULL_ENV := "LOAD_FULL"
-## Command.validate() reasons a click can hit -> toast (translation key).
-const REJECT_TOASTS := {
-	"unreachable": "CANNOT REACH THAT POINT",
-	"blocked_destination": "CANNOT REACH THAT POINT",
-	"out_of_range": "TARGET OUT OF RANGE",
-	"no_line_of_sight": "NO LINE OF SIGHT",
-	"too_close": "TARGET TOO CLOSE",
-	"already_attacked": "ALREADY ATTACKED THIS TURN",
-	"not_an_enemy": "NOT AN ENEMY",
-	"no_command_points": "NO COMMAND POINTS LEFT THIS TURN",
-	"no_fire_support": "NO FIRE SUPPORT LEFT",
-	"fire_support_used_this_turn": "FIRE SUPPORT ALREADY USED THIS TURN",
-	"target_not_visible": "TARGET NOT VISIBLE",
-	"not_your_turn": "NOT YOUR TURN",
-}
 
 ## Radius of a target's circle in footprint radii: just outside the unit's own mark.
 const TARGET_CIRCLE := 1.25
-## Radius (metres) of the aim circle of a fire-support call.
-const FIRE_SUPPORT_AIM_M := 125.0
 ## Reason of `move_interrupted` -> text of the stop mark (translation key), and how long it stays.
 const STOP_TEXTS := {
-	&"sight": "STOPPED: ENEMY IN SIGHT",
-	&"range": "STOPPED: IN ENEMY RANGE",
+	&"sight": "Stopped: enemy in sight",
+	&"range": "Stopped: in enemy range",
 }
-const STOP_MARK_MS := 5000
+const STOP_MARK_SECONDS := 5.0
 
 ## Active graphics quality switches (GraphicsQuality.features); views read them before use.
 var quality: Dictionary = {}
@@ -115,25 +98,20 @@ var _unit_views: Dictionary = {}  # unit id -> UnitView
 var _selected_unit_id := -1
 var _hovered_unit_id := -1
 var _hud_root: Control
-var _portraits: PortraitRenderer
-var _target_ring := TargetRingController.new()  # TASK-089b: target tag, crosshair, target ring
-var _orders := OrdersMenuController.new()  # TASK-082: radial orders menu on own units
+## TASK-346e: the orders of the selected unit, from the arc to the shot.
+var _orders := BattleOrdersController.new()
+var _order_stage := BattleOrdersController.Stage.new()
+var _eased_to := -1  # the target of Fire the camera went to last
 var _hud: BattleHud
 ## What the player may know of the units; the HUD, the minimap and the unit views ask it.
 var _knowledge := BattleKnowledge.new()
-var _fire_support_mode := false  # TASK-099b: waiting for a click on a visible enemy company
 ## Metre point (Vector2) on the ground under the cursor, null off the map; _hovered_unit_id is the
 ## unit under it.
 var _hover_point: Variant = null
 var _hover_dirty := false  # the mouse moved since the last pick: _process picks once per frame
 var _mouse := Vector2.ZERO
-var _move_preview := MovePreview.new()
 var _overlays := MapOverlays.new()  # TASK-211: reach, ranges, targets and the aim point
 var _sight_map: TacticalMap  # what the range overlay's worker thread asks (sight_copy)
-var _stop_mark := MovePreview.new()  # where and why the last move was interrupted
-var _stop_shown_until := 0  # Time.get_ticks_msec() when that mark goes
-## The move preview's model for the selected unit and the hovered point, {} without one.
-var _preview_model: Dictionary = {}
 var _last_camera_transform := Transform3D()
 # Event playback: the simulation runs ahead synchronously, the view replays its events one by one.
 var _event_queue := EventQueue.new()
@@ -157,6 +135,15 @@ var _prebuild_done := false
 @onready var _map_view: MapView = $MapView
 @onready var _units_root: Node3D = $Units
 @onready var _camera_rig: CameraRig = $CameraRig
+
+
+func _init() -> void:
+	_orders.changed.connect(_on_orders_changed)
+	_orders.aim_changed.connect(_on_orders_aimed)
+	_orders.pointed.connect(_on_orders_pointed)
+	_orders.right_clicked.connect(_on_orders_right_clicked)
+	_orders.order_issued.connect(_on_order_issued)
+	_orders.rejected.connect(_on_orders_rejected)
 
 
 func _ready() -> void:
@@ -209,7 +196,7 @@ func _ready() -> void:
 	_audio = AudioDirector.create(self, _camera_rig, state.map.grid(), _map_view.hex_size)
 
 	_build_hud_root()
-	_build_unit_menus()
+	_setup_orders()
 	loading.set_progress(LOAD_AFTER_HUD)
 	loading.set_status("BUILDING THE TERRAIN")
 	await _next_frame()
@@ -301,18 +288,14 @@ func _ready() -> void:
 			_close_menu,
 		)
 	)
-	add_child(_move_preview)
-	_move_preview.setup(_hud_root, _place_of)
-	_stop_mark.name = "StopMark"
-	add_child(_stop_mark)
-	_stop_mark.setup(_hud_root, _place_of)
 	_overlays.units_per_metre = _flat_place_of(Vector2.RIGHT).x
 	add_child(_overlays)
 	LoadTimeline.stage("overlays")
 	_overlays.setup(_map_view.terrain().lattice)
 	_sight_map = state.map.sight_copy()
+	_order_stage.sight_map = state.map.sight_copy()  # the rays of a move have their own thread
 	LoadTimeline.done("overlays")
-	_overlays.add_labels(_hud_root)
+	_overlays.add_labels(_hud_root, _hud.free_area, _label_blocks)
 	# The chunks plan on worker threads: start them first, so the unit views (main thread only) are
 	# built while the workers plan.
 	LoadTimeline.done("scene_setup")
@@ -325,8 +308,7 @@ func _ready() -> void:
 	LoadTimeline.stage("unit_views")
 	for unit: Unit in state.units.values():
 		_create_unit_view(unit)
-	await _next_frame()
-	_prerender_portraits(state)
+	_orders.lower_marks()
 	await _next_frame()
 	LoadTimeline.done("unit_views")
 	loading.set_status("PLACING FORESTS FIELDS AND BUILDINGS")
@@ -849,9 +831,6 @@ func _on_hud_unit_chosen(id: int) -> void:
 		_deployment.pick(unit)
 		_refresh_hud_units()
 		return
-	cancel_fire_support()
-	_target_ring.close()
-	_orders.reset()
 	if id != _selected_unit_id:
 		_audio.play_ui(&"select_unit")
 	_select(id)
@@ -876,15 +855,12 @@ func _process(_delta: float) -> void:
 	if not is_built:
 		return
 	_refresh_hover()
-	_update_target_tag()
 	_update_minimap_camera()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_map_view.set_camera_target(_camera_rig.target())
 	_layout_markers()
-	_move_preview.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
-	if _stop_mark.is_shown() and Time.get_ticks_msec() >= _stop_shown_until:
-		_stop_mark.clear()
-	_stop_mark.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
+	if _orders.follow():
+		_overlays.refresh_labels()
 
 
 func _refresh_hover() -> void:
@@ -901,8 +877,6 @@ func _refresh_hover() -> void:
 	var pick := _pick(_mouse)
 	_set_hover(pick["point"], pick["unit"])
 	_deployment.hover(pick["point"], _mouse)
-	if _preview_model.is_empty() and _shows_move_preview(_sim.state.get_unit(_selected_unit_id)):
-		_refresh_move_preview()  # a closed menu gives the cursor back
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -922,17 +896,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _campaign_key(key.keycode) or _menu_key(key) or _deployment.is_active():
 		return
-	if (
-		not _input_allowed()
-		or _orders.handle_key(key.keycode)
-		or _target_ring.handle_key(key.keycode)
-	):
+	if not _input_allowed() or _orders.handle_key(key.keycode):
 		return
 	if key.keycode == KEY_ENTER:
 		_end_human_turn()
 	elif key.keycode == KEY_ESCAPE:
-		if not cancel_fire_support():
-			_select(-1)
+		_select(-1)
 	elif key.keycode == KEY_F and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
 		toggle_fire_support()
 
@@ -964,12 +933,10 @@ func _menu_key(key: InputEventKey) -> bool:
 		return false
 	if _menu.close_topmost():
 		return true
-	if _orders.is_open() or _orders.is_targeting():
-		return false  # Esc closes the orders menu / its targeting mode first
+	if _orders.is_waiting():
+		return false  # Esc leaves the waiting order first
 	if _selected_unit_id >= 0:
 		return false
-	if _target_ring.handle_key(key.keycode):
-		return true
 	_menu.toggle()
 	return true
 
@@ -1050,21 +1017,46 @@ func debug_select_and_hover(unit_id: int) -> void:
 			% [_overlays.reach_ms, _overlays.range_ms, sight_ms]
 		)
 	)
-	_update_target_tag()  # _process is disabled in the screenshot tool
+	_debug_lay_out()
 
 
-## Screenshot debug hook (tools/screenshot.gd `order_target:<unit>-<slot>-<metres>`): hovers the
-## point `metres` south of the unit.
-func debug_hover_south(unit_id: int, metres: float) -> void:
-	var unit := _sim.state.get_unit(unit_id)
-	if unit != null:
-		_debug_hover(unit.position + Vector2(0.0, metres))
+## Screenshot debug hook (tools/screenshot.gd `order:` shots, TASK-346e): unit `unit_id` (0 = none,
+## for Fire support) takes up `action` (BattleOrdersModel); `target_id` (-1 = none) or metre point
+## unit + `offset` (null = none) is aimed at and hovered.
+func debug_order(unit_id: int, action: StringName, target_id: int, offset: Variant) -> void:
+	var state := _sim.state
+	if action == BattleOrdersModel.SUPPORT and state.fire_support_left[human_player] == 0:
+		state.fire_support_left[human_player] = 2
+		_hud.set_fire_support_start(2)
+		_refresh_hud()
+	if action == OrderRules.BLIND_FIRE and target_id < 0:
+		debug_enemy_in_blind_range(unit_id)
+	_select(unit_id if unit_id > 0 else -1)
+	_orders.choose(action)
+	var target := state.get_unit(target_id)
+	if target != null:
+		_orders.aim(target.position, target)
+	elif offset != null:
+		var at: Vector2 = state.get_unit(unit_id).position + offset
+		_debug_hover(at)
+		if action == OrderRules.SMOKE:
+			_orders.aim(at, null)
+	_debug_lay_out()
+
+
+## What _process does with the orders (it is disabled in the screenshot tool).
+func _debug_lay_out() -> void:
+	_layout_markers()
+	_overlays.finish_sight()
+	_orders.finish_track()
+	_orders.follow()
+	_hud.notes().queue_redraw()
 
 
 ## Hovers metre point `p` without a mouse (_process is off in the screenshot tool).
 func _debug_hover(p: Vector2, unit: Unit = null) -> void:
 	_set_hover(p if _sim.state.map.in_bounds(p) else null, unit)
-	_move_preview.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
+	_debug_lay_out()
 
 
 ## Screenshot debug hook (tools/screenshot.gd `move:` shots, TASK-210): selects the unit and hovers
@@ -1112,7 +1104,6 @@ func debug_stop_mark(unit_id: int) -> void:
 		return
 	var at := unit.position + Vector2(100.0, 0.0)
 	_show_stop({"unit_id": unit_id, "at": at, "reason": &"sight"})
-	_stop_mark.follow(get_viewport().get_camera_3d(), _camera_rig.distance())
 
 
 ## Screenshot hook (tools/screenshot.gd `deploy:` shots): the deployment phase in state `kind`
@@ -1134,7 +1125,7 @@ func debug_deployment(kind: String) -> void:
 func debug_click_pair(unit_id: int, other_id: int) -> void:
 	var state := _sim.state
 	var other := state.get_unit(other_id)
-	other.position = TargetRingController.debug_free_point(state, unit_id, other_id)
+	other.position = DebugPlaces.free_point(state, unit_id, other_id)
 	var view: UnitView = _unit_views[other_id]
 	view.position = _unit_place(other)
 	view.refresh_label()
@@ -1149,12 +1140,11 @@ func debug_click_pair(unit_id: int, other_id: int) -> void:
 
 ## Screenshot debug hook (tools/screenshot.gd): hovers the unit, the mouse on it.
 func debug_hover_unit(unit_id: int) -> void:
-	var on_unit: Variant = _target_ring.screen_position(unit_id)
+	var on_unit: Variant = _screen_position(unit_id)
 	get_viewport().warp_mouse(on_unit if on_unit != null else get_viewport().size * 0.4)
 	var unit := _sim.state.get_unit(unit_id)
 	if unit != null:
 		_debug_hover(unit.position, unit)
-	_update_target_tag()
 
 
 ## Screenshot debug hook (tools/screenshot.gd `hex:` shots): hovers a tile for the terrain strip,
@@ -1184,21 +1174,47 @@ func debug_hover_hex(spec: String) -> void:
 		_debug_hover(TacticalSpace.snap(_sim.state.map.hex_centre(coord)))
 
 
-## Screenshot hook (tag/ring shots), debug only: puts `target_id` next to `attacker_id` directly.
-func debug_place_next_to(attacker_id: int, target_id: int) -> void:
-	var target := _sim.state.get_unit(target_id)
-	target.position = TargetRingController.debug_target_point(_sim.state, attacker_id, target_id)
-	var view: UnitView = _unit_views[target_id]
-	view.position = _unit_place(target)
+## Screenshot hook (tools/screenshot.gd SCREENSHOT_PUT, TASK-346e), debug only: puts unit `unit_id`
+## on the ground at world point `place` (XZ, as SCREENSHOT_PICK prints it).
+func debug_put(unit_id: int, place: Vector2) -> void:
+	var unit := _sim.state.get_unit(unit_id)
+	var at: Variant = BattleCursor.point_at(
+		_sim.state, Vector3(place.x, 0.0, place.y), _map_view.hex_size
+	)
+	if unit == null or at == null:
+		push_error("debug_put: no unit %d or no map at %s" % [unit_id, place])
+		return
+	unit.position = TacticalSpace.snap(at)
+	var view: UnitView = _unit_views[unit_id]
+	view.position = _unit_place(unit)
 	view.refresh_label()
+	_layout_markers()
+	_refresh_hud_units()
 
 
-## Screenshot hook (order_target shot, TASK-082), debug only: when the unit has no Blind fire
+## Screenshot hook (tools/screenshot.gd `point:` shots, TASK-346e): selects the unit and hovers
+## world point `place` (XZ).
+func debug_hover_point(unit_id: int, place: Vector2) -> void:
+	_select(unit_id)
+	var world := Vector3(place.x, 0.0, place.y)
+	var at: Variant = BattleCursor.point_at(_sim.state, world, _map_view.hex_size)
+	if at == null:
+		push_error("debug_hover_point: %s is off the map" % place)
+		return
+	_debug_hover(at)
+
+
+## Screenshot hook (order:<unit>;blind_fire, TASK-346e), debug only: when the unit has no Blind fire
 ## target, moves the nearest enemy onto free ground in the order's range.
 func debug_enemy_in_blind_range(unit_id: int) -> void:
 	var state := _sim.state
 	var unit := state.get_unit(unit_id)
-	if unit == null or not OrdersMenuModel.enemies(state, unit_id).is_empty():
+	if (
+		unit == null
+		or not (
+			BattleOrdersModel.targets(state, _knowledge, unit_id, OrderRules.BLIND_FIRE).is_empty()
+		)
+	):
 		return
 	var nearest: Unit = null
 	for other: Unit in state.units.values():
@@ -1292,9 +1308,9 @@ func debug_move_camera(target: Vector2, yaw: float, distance: float) -> void:
 func debug_notice(kind: String) -> void:
 	match kind:
 		"toast":
-			_hud.show_toast(REJECT_TOASTS["out_of_range"])
+			_hud.show_toast("Out of range")
 		"targeting":
-			_hud.show_targeting("Blind fire", "TANK #2", "Select an enemy in range")
+			_hud.show_prompt(_prompt_text(OrderRules.BLIND_FIRE, false))
 		"banner":
 			var turn := {
 				"type": &"turn_started", "turn": _sim.state.turn, "player": 1 - human_player
@@ -1389,10 +1405,10 @@ func _save_match() -> void:
 		print("Match saved (%d commands): %s" % [record.commands.size(), path])
 
 
-## A click that never became a camera drag: the orders menu first (TASK-082: RMB on an own unit
-## opens it, its targeting mode takes the clicks), then the unit ring (RMB on an enemy opens it,
-## any click closes it), then LMB selects/moves/attacks and RMB on the ground deselects, which also
-## drops the planned move (TASK-210; Esc does the same).
+## A click that never became a camera drag. The orders take it first (BattleOrdersController: a
+## place or a target of the order in use, the right button goes one step back); else the left button
+## selects an own unit and the right one deselects, which also drops the planned move (TASK-210; Esc
+## does the same).
 func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 	if _close_menu():
 		return
@@ -1405,21 +1421,10 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 		_deployment.handle_click(button, clicked)
 		_refresh_hud_units()
 		return
-	if _fire_support_mode:
-		if button == MOUSE_BUTTON_RIGHT:
-			cancel_fire_support()
-		else:
-			fire_support_click(clicked)
-		return
-	if _orders.handle_click(button, point, clicked):
-		_target_ring.close()
-		return
-	if _target_ring.handle_click(button, clicked, _selected_unit_id):
-		return
-	if button == MOUSE_BUTTON_RIGHT:
-		_select(-1)
-	else:
+	if button != MOUSE_BUTTON_RIGHT:
 		_on_map_clicked(point, clicked)
+	elif not _orders.handle_click(button, point, clicked):
+		_select(-1)
 
 
 ## A click on the map closes the menu, like the staff map; true when one was open.
@@ -1586,7 +1591,7 @@ func _model_unit_at(origin: Vector3, direction: Vector3, ground: float) -> Unit:
 	return _sim.state.get_unit(best)
 
 
-## Tracks the hovered point and unit; the move preview is computed only when one of them changes.
+## Tracks the hovered point and unit; the planned move is computed only when one of them changes.
 func _set_hover(point: Variant, unit: Unit) -> void:
 	var id := unit.id if unit != null and _unit_views.has(unit.id) else -1
 	var moved: bool = typeof(point) != typeof(_hover_point) or point != _hover_point
@@ -1594,30 +1599,14 @@ func _set_hover(point: Variant, unit: Unit) -> void:
 		return
 	_hover_point = point
 	_refresh_hovered_unit(id)
-	_refresh_move_preview()
+	_orders.hover(point, unit if id >= 0 else null)
 	_refresh_aim()
+	_show_facts()
 
 
 ## The tile of the hovered point (terrain strip), null off the map.
 func _hover_tile() -> Variant:
 	return null if _hover_point == null else _sim.state.map.hex_at(_hover_point)
-
-
-## The planned move of the selected unit to the hovered point (MovePreviewModel: the track with its
-## cost, or the reason), and what follows the hover: the line of facts.
-func _refresh_move_preview() -> void:
-	var unit := _sim.state.get_unit(_selected_unit_id)
-	var colour := UiPalette.AMBER
-	_preview_model = {}
-	if unit != null:
-		colour = UiPalette.faction_color(_sim.state, unit.owner_id)
-	if _shows_move_preview(unit):
-		_preview_model = MovePreviewModel.build(_sim.state, unit, _hover_point)
-	if _preview_model.is_empty():
-		_move_preview.clear()
-	else:
-		_move_preview.show_model(_preview_model, colour)
-	_show_facts()
 
 
 ## The line over the ribbon: the unit under the cursor, else the ground there. An enemy's numbers
@@ -1633,103 +1622,38 @@ func _show_facts() -> void:
 	_hud.show_facts(unit, ground)
 
 
-## Whether the cursor plans a move of the selected `unit`: an own one, over bare ground, with
-## nothing else waiting for the click.
-func _shows_move_preview(unit: Unit) -> bool:
-	return (
-		unit != null
-		and _hover_point != null
-		and _hovered_unit_id < 0
-		and unit.is_alive()
-		and unit.owner_id == human_player
-		and _input_allowed()
-		and not _deployment.is_active()
-		and not _orders.is_targeting()
-		and not _orders.is_open()
-		and not _fire_support_mode
-	)
-
-
-## A left click at metre point `point` (null off the map) on unit `clicked` (null: bare ground):
-## selects an own unit, attacks an enemy with the selected one, else sends that one to the point.
+## A left click at metre point `point` (null off the map) on unit `clicked` (null: bare ground): the
+## order in use takes it, else an own unit is selected.
 func _on_map_clicked(point: Variant, clicked: Unit) -> void:
+	if _orders.handle_click(MOUSE_BUTTON_LEFT, point, clicked):
+		return
 	if clicked != null and clicked.owner_id == human_player:
 		if clicked.id != _selected_unit_id:
 			_audio.play_ui(&"select_unit")
 		_select(clicked.id)
-	elif clicked != null and _selected_unit_id != -1:
-		if _sim.execute(AttackCommand.new(_selected_unit_id, clicked.id)):
-			_audio.play_ui(&"attack_order")
-	elif clicked == null and point != null and _selected_unit_id != -1:
-		if _sim.execute(MoveUnitCommand.new(_selected_unit_id, point)):
-			_audio.play_ui(&"move_order")
 	# The selection UI is refreshed when the resulting events have been played (_on_queue_drained).
 
 
-## The Fire support button / key F (TASK-099b): enters the target mode (red markers on the visible
-## enemy companies, targeting bar) or leaves it; a reason toast when no mission can be called.
+## The Fire support button / key F (TASK-099b): the call waits for a visible enemy company, or is
+## given up; a reason toast when no mission can be called.
 func toggle_fire_support() -> void:
-	if _fire_support_mode:
-		cancel_fire_support()
+	if _orders.order() == BattleOrdersModel.SUPPORT:
+		_orders.back()
 		return
-	if not _input_allowed() or _deployment.is_active():
+	if not _orders_allowed():
 		return
 	var problem := FireSupportModel.problem(_sim.state, human_player)
 	if problem != "":
-		_hud.show_toast(problem)
-		_audio.play_ui(&"rejected")
+		_on_orders_rejected(problem)
+		_hud.set_fire_support_active(false)
 		return
-	_fire_support_mode = true
-	_refresh_move_preview()  # the next click calls fire, not the drawn move
-	_target_ring.close()
-	_orders.reset()
-	_overlays.show_targets(
-		_target_circles(
-			FireSupportModel.targets(_sim.state, human_player), MapOverlays.Style.ATTACK
-		)
-	)
-	_refresh_aim()
-	_hud.show_targeting(
-		"FIRE SUPPORT",
-		"%s %s" % [tr("FIRE SUPPORT"), FireSupportModel.counter_text(_sim.state, human_player)],
-		"Select a visible enemy company"
-	)
-	_hud.set_fire_support_active(true)
-
-
-## Esc / right click in the target mode: back to the normal state without a command. True when the
-## mode was on.
-func cancel_fire_support() -> bool:
-	if not _fire_support_mode:
-		return false
-	_fire_support_mode = false
-	_refresh_aim()
-	_hud.hide_targeting()
-	_hud.set_fire_support_active(false)
-	_refresh_selection_ui()  # restores the selected unit's own attack markers
-	return true
-
-
-## A click on `clicked` in the target mode: an enemy company gets the mission (the command decides
-## about visibility and limits; a rejection shows its toast), anything else is ignored.
-## True when a command was sent.
-func fire_support_click(clicked: Unit) -> bool:
-	var command := FireSupportModel.click_command(human_player, clicked)
-	if not _fire_support_mode or command == null:
-		return false
-	var sent := _sim.execute(command)
-	cancel_fire_support()
-	if sent:
-		_audio.play_ui(&"attack_order")
-	return true
+	_orders.choose(BattleOrdersModel.SUPPORT)
 
 
 ## Runs the end of the human turn and every AI turn synchronously; their events are queued in
 ## _on_event and replayed afterwards as one burst.
 func _end_human_turn() -> void:
-	cancel_fire_support()
-	_target_ring.close()
-	_orders.reset()
+	_orders.back()
 	_sim.execute(EndTurnCommand.new())
 	_run_ai_turns()
 
@@ -1745,16 +1669,17 @@ func _select(unit_id: int) -> void:
 	_selected_unit_id = unit_id
 	if _unit_views.has(unit_id):
 		(_unit_views[unit_id] as UnitView).set_selected(true)
-	_refresh_selection_ui()
+	_refresh_hud_units()
+	_refresh_unit_markers()
+	_orders.select(unit_id)  # reads its orders; `changed` brings the marks on the ground
 
 
-## Everything that depends on the selected unit: move highlights, the info panel and the path
-## preview (it hides itself without a valid target, e.g. after a move, turn end or game over).
+## Everything that depends on the selected unit: its place in the ribbon, the orders (they hide
+## themselves while the player may not act) and with them the marks on the ground.
 func _refresh_selection_ui() -> void:
 	_refresh_hud_units()
 	_refresh_unit_markers()
-	_refresh_move_preview()
-	_refresh_highlights()
+	_orders.refresh()
 
 
 ## Marks unit `id` under the cursor (brighter marker fill), -1 = none.
@@ -1770,15 +1695,19 @@ func _refresh_hovered_unit(id: int) -> void:
 		_refresh_range_overlay()  # a selected unit's range stays whatever is under the cursor
 
 
-## Shows the range circles of the selected unit, or – with nothing selected – of the hovered unit
-## (own or enemy): RangeOverlayModel, and for direct fire the ground it cannot see (RangeSight).
+## Shows the range circles of the selected unit while Fire is in use or pointed at, or - with
+## nothing selected - of the hovered unit (own or enemy): RangeOverlayModel, and for direct fire the
+## ground it cannot see (RangeSight).
 func _refresh_range_overlay() -> void:
 	var state := _sim.state
 	var unit := state.get_unit(_selected_unit_id)
+	var wanted := BattleOrdersModel.FIRE in [_orders.order(), _orders.pointed_order()]
 	if unit == null:
 		unit = state.get_unit(_hovered_unit_id)
+		wanted = not _orders.is_waiting()
 	if (
-		unit == null
+		not wanted
+		or unit == null
 		or not unit.is_alive()
 		or not RangeOverlayModel.shown(unit.definition)
 		or _is_playing_events()
@@ -1809,47 +1738,60 @@ func _refresh_unit_markers() -> void:
 		(_unit_views[id] as UnitView).set_done(done)
 
 
-## The selected unit's reach, attack targets and range. A targeted order shows its own marks.
+## The marks on the ground of the order in use: the reach of a move, the range of a shot, the band
+## or area of a targeted order, and circles round the enemies it may be aimed at.
 func _refresh_highlights() -> void:
-	var unit := _sim.state.get_unit(_selected_unit_id)
-	if unit == null or not unit.is_alive():
-		_overlays.clear_reach()
-		_overlays.clear_targets()
-	else:
-		var budget := unit.move_budget_left
-		_overlays.show_reach(Movement.reachable(_sim.state, unit, budget) if budget > 0 else null)
-		# valid_targets is empty on the AI's turn and after game over: no extra guards are needed.
-		var targets := AttackCommand.valid_targets(_sim.state, unit.id)
-		_overlays.show_targets(_target_circles(targets, MapOverlays.Style.ATTACK))
-	_refresh_range_overlay()
+	if _is_playing_events():
+		_overlays.clear()
+		return
+	var state := _sim.state
+	var unit := state.get_unit(_selected_unit_id)
+	var order := _orders.order()
+	var plan := BattleOrdersModel.plan(state, _orders.unit_id(), order)
+	var area: NavArea = plan["area"]
+	var aimed_order := order
+	if order == BattleOrdersModel.MOVE and unit != null and unit.is_alive():
+		aimed_order = BattleOrdersModel.FIRE
+		if unit.move_budget_left > 0:
+			area = Movement.reachable(state, unit, unit.move_budget_left)
+	_overlays.show_reach(area)
+	var ids: Array[int] = []
+	if BattleOrdersModel.AT_UNITS.has(aimed_order):
+		ids = BattleOrdersModel.targets(state, _knowledge, _orders.unit_id(), aimed_order)
+	_overlays.show_targets(_target_circles(ids), plan["band"])
 
 
-## The circles marking units `ids` as targets, a little outside their own marks.
-func _target_circles(ids: Array[int], style: MapOverlays.Style) -> Array[Dictionary]:
+## The circles marking units `ids` as targets, a little outside their own marks, in their side's
+## colour.
+func _target_circles(ids: Array[int]) -> Array[Dictionary]:
 	var circles: Array[Dictionary] = []
 	for id in ids:
 		var unit := _sim.state.get_unit(id)
 		var radius := _sim.state.radius_of(unit) * TARGET_CIRCLE
+		var nato := BattleKnowledge.is_nato(_sim.state, unit.owner_id)
+		var style := MapOverlays.Style.NATO if nato else MapOverlays.Style.RUSSIA
 		circles.append({"at": unit.position, "radius_m": radius, "style": style})
 	return circles
 
 
-## The circle at the exact point the waiting order (targeting mode, fire support) would be aimed at:
-## the hovered unit, else the point under the cursor.
+## The circle at the exact point an order would go to: the end of the planned move, the middle of a
+## smoke screen. An aimed unit has the ring of its hit chance instead.
 func _refresh_aim() -> void:
 	var state := _sim.state
-	var unit := state.get_unit(_hovered_unit_id)
-	var waiting := _fire_support_mode or _orders.is_targeting()
-	if not waiting or (unit == null and _hover_point == null):
-		_overlays.clear_aim()
-		return
-	var at: Vector2 = unit.position if unit != null else _hover_point
-	if _fire_support_mode:
-		var ok := unit != null and FireSupportModel.targets(state, human_player).has(unit.id)
-		_overlays.show_aim(at, FIRE_SUPPORT_AIM_M, ok)
-		return
-	var radius: float = _orders.targeting_plan()["aim_radius_m"]
-	_overlays.show_aim(at, radius, _orders.accepts(at, unit))
+	var move := _orders.preview()
+	if not move.is_empty():
+		var unit := state.get_unit(_orders.unit_id())
+		if move["ok"] or move["text"] != "":
+			_overlays.show_aim(move["target"], state.radius_of(unit), move["ok"])
+			return
+	elif _orders.order() == OrderRules.SMOKE:
+		var aimed: Variant = _orders.aimed_point()
+		var at: Variant = aimed if aimed != null else _hover_point
+		if at != null:
+			var plan := BattleOrdersModel.plan(state, _orders.unit_id(), OrderRules.SMOKE)
+			_overlays.show_aim(at, plan["aim_radius_m"], _orders.accepts(at))
+			return
+	_overlays.clear_aim()
 
 
 ## Full-rect themed root under the HUD layer; HUD elements live below it and ignore the mouse.
@@ -1889,108 +1831,133 @@ func _build_hud_root() -> void:
 	_hud_root.add_child(_menu)
 
 
-## The menus at a unit: the ring of a target and the orders of an own unit, with their portraits.
-func _build_unit_menus() -> void:
-	_portraits = PortraitRenderer.new()
-	add_child(_portraits)
-	_portraits.setup(quality)
-	_target_ring.setup(_sim, human_player, _hud_root, _unit_views, _portrait_of, _input_allowed)
-	add_child(_target_ring)
-	_target_ring.attack_ordered.connect(_audio.play_ui.bind(&"attack_order"))
-	_setup_orders_menu()
-
-
-## The radial orders menu (TASK-082) on own units: it projects through the target ring's unit
-## views; its targeting mode drives the map highlight and the targeting bar.
-func _setup_orders_menu() -> void:
-	_orders.setup(
-		_sim,
-		human_player,
-		_hud_root,
-		_target_ring.screen_position,
-		func() -> Vector2: return get_viewport().get_visible_rect().size,
-		_input_allowed,
-		_portrait_of
-	)
+## The orders of the selected unit (TASK-346e) on the HUD and the map.
+func _setup_orders() -> void:
+	var stage := _order_stage
+	stage.ground = _place_of
+	stage.project = _project
+	stage.view = func() -> Transform3D: return get_viewport().get_camera_3d().global_transform
+	stage.tags = _marker_rects
+	stage.clear_area = _hud.free_area
+	stage.panels = _hud.covered
+	stage.input_allowed = _orders_allowed
+	_orders.setup(_sim, _knowledge, _hud_root, stage)
 	add_child(_orders)
-	_orders.opened.connect(_on_orders_opened)
-	_orders.move_requested.connect(_on_orders_move)
-	_orders.targeting_changed.connect(_on_orders_targeting)
-	_orders.order_issued.connect(_on_order_issued)
-	_orders.rejected.connect(_on_orders_rejected)
+	for button in _orders.card().buttons():
+		_audio.hook_button(button)
+	_hud_root.move_child(_briefing, -1)  # the briefing and the menu stay over the orders
+	_hud_root.move_child(_menu, -1)
 
 
-func _on_orders_opened(unit_id: int) -> void:
-	if unit_id != _selected_unit_id:
-		_audio.play_ui(&"select_unit")
-		_select(unit_id)
-	_refresh_move_preview()  # no planned move under an open menu
+## Whether the player may give orders to units now.
+func _orders_allowed() -> bool:
+	return not _deployment.is_active() and _input_allowed()
 
 
-## Move from the menu: the unit is selected, so its reach and the path preview take the next LMB.
-func _on_orders_move(unit_id: int) -> void:
-	_select(unit_id)
+## The place of world point `point` on the screen, null behind the camera.
+func _project(point: Vector3) -> Variant:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or camera.is_position_behind(point):
+		return null
+	return camera.unproject_position(point)
 
 
-## The orders targeting mode: where the order may be aimed instead of the reach, the targeting bar
-## (its keycaps say LMB / RMB · ESC); leaving it restores the selection's highlights.
-func _on_orders_targeting(plan: Dictionary, title: String, unit_text: String, hint: String) -> void:
-	if plan.is_empty():
-		_hud.hide_targeting()
-		_refresh_selection_ui()
-		_refresh_aim()
-		return
-	_overlays.clear()
-	_refresh_move_preview()
-	_overlays.show_reach(plan["area"])
-	var enemies: Array[int] = plan["enemies"]
-	_overlays.show_targets(_target_circles(enemies, MapOverlays.Style.ORDER), plan["band"])
+## Screen position of a unit's view, null when it has none or it is behind the camera.
+func _screen_position(unit_id: int) -> Variant:
+	var view: UnitView = _unit_views.get(unit_id)
+	return _project(view.global_position) if view != null else null
+
+
+## What the labels of the range rings keep off: the panels, the orders and the markers.
+func _label_blocks() -> Array[Rect2]:
+	var boxes := _hud.covered()
+	boxes.append_array(_orders.covered())
+	boxes.append_array(_marker_rects().values())
+	return boxes
+
+
+## Unit id -> the rectangle of its marker on the screen, for those that have one.
+func _marker_rects() -> Dictionary:
+	var rects := {}
+	for id: int in _unit_views:
+		var rect := (_unit_views[id] as UnitView).marker_rect()
+		if rect.has_area():
+			rects[id] = rect
+	return rects
+
+
+## The order in use or the state changed: the marks on the ground follow, and all that depends on
+## the target.
+func _on_orders_changed() -> void:
+	_refresh_highlights()
+	_on_orders_aimed()
+
+
+## The target changed: its mark, the line under the time line and the camera follow.
+func _on_orders_aimed() -> void:
+	var order := _orders.order()
 	_refresh_aim()
-	_hud.show_targeting(title, unit_text, hint)
+	_hud.set_fire_support_active(order == BattleOrdersModel.SUPPORT)
+	_hud.show_prompt(
+		(
+			_prompt_text(order, _orders.card_model().get("confirm", "") != "")
+			if _orders.is_waiting()
+			else ""
+		)
+	)
+	_on_orders_pointed()
+	_show_aimed_unit(order)
+
+
+## Another order of the arc is pointed at: the line over the ribbon and the range circles follow.
+func _on_orders_pointed() -> void:
+	var action := _orders.pointed_order()
+	var unit := _sim.state.get_unit(_orders.unit_id())
+	var told := unit != null and action != &""
+	_hud.show_order_facts(BattleOrdersModel.facts(_sim.state, unit, action) if told else "")
+	_refresh_range_overlay()
+
+
+## The right button on the arc: whatever it does on the map there.
+func _on_orders_right_clicked() -> void:
+	var at := get_viewport().get_mouse_position() if is_inside_tree() else Vector2.ZERO
+	_on_camera_clicked(at, MOUSE_BUTTON_RIGHT)
+
+
+## The camera goes to the target Fire took up by itself when it is not on the screen.
+func _show_aimed_unit(order: StringName) -> void:
+	var id := _orders.aimed_unit()
+	var target := _sim.state.get_unit(id)
+	if order != BattleOrdersModel.FIRE or target == null:
+		_eased_to = -1
+	elif id != _eased_to:
+		_eased_to = id
+		var at: Variant = _project(_unit_place(target))
+		if at == null or not _hud.free_area().has_point(at):
+			var place := _flat_place_of(target.position)
+			_camera_rig.ease_to(Vector2(place.x, place.z))
+
+
+## "Smoke screen · Select a point in range · Esc back".
+func _prompt_text(order: StringName, ready_to_give: bool) -> String:
+	var title := tr(BattleOrdersModel.title(order))
+	if order == BattleOrdersModel.SUPPORT:
+		title += " " + FireSupportModel.counter_text(_sim.state, human_player)
+	var what := tr(BattleOrdersModel.instruction(order))
+	if ready_to_give:
+		what = tr("Enter or a second click gives the order")
+	return BattleOrdersModel.JOIN.join(PackedStringArray([title, what, tr("Esc back")]))
 
 
 func _on_order_issued(order: StringName) -> void:
-	var cue := &"move_order" if order == OrderRules.SCOOT else &"attack_order"
-	_audio.play_ui(cue)
+	var move := order == OrderRules.SCOOT or order == BattleOrdersModel.MOVE
+	_audio.play_ui(&"move_order" if move else &"attack_order")
 
 
 func _on_orders_rejected(reason: String) -> void:
 	_audio.play_ui(&"rejected")
 	if reason != "":
 		_hud.show_toast(reason)
-
-
-## The target tag over a valid target of the selected unit (TASK-089b), hidden during a camera
-## drag, event playback and after game over. The unit card has no hover version: it shows only
-## through the unit ring's INFO.
-func _update_target_tag() -> void:
-	var state := _sim.state
-	var unit: Unit = null
-	var hidden := (
-		state.is_over()
-		or _camera_rig.is_dragging()
-		or _is_playing_events()
-		or _orders.is_open()
-		or _orders.is_targeting()
-	)
-	if not hidden:
-		unit = state.get_unit(_hovered_unit_id)
-	var mouse := get_viewport().get_mouse_position()
-	_target_ring.update_tag(_selected_unit_id, unit, hidden, mouse)
-
-
-## The unit's portrait once rendered, else null.
-func _portrait_of(state: GameState, unit: Unit) -> Texture2D:
-	var id := unit.definition.id
-	var texture := _portraits.portrait(id, unit.owner_id, state.faction_of(unit.owner_id))
-	return texture if _portraits.is_ready(id, unit.owner_id) else null
-
-
-## Queues the portraits of every (unit definition, owner) pair of the scenario, so the first
-## hover has no hitch.
-func _prerender_portraits(state: GameState) -> void:
-	for unit: Unit in state.units.values():
-		_portraits.portrait(unit.definition.id, unit.owner_id, state.faction_of(unit.owner_id))
 
 
 ## Events are only queued here; playback starts deferred, so everything emitted in this frame
@@ -2150,9 +2117,8 @@ func _start_burst() -> void:
 	_playing = true
 	_burst_speed = _event_queue.begin_burst()
 	# Highlights and the path preview describe the state before the burst – hide them meanwhile.
+	_orders.refresh()  # closed while events play
 	_overlays.clear()
-	_move_preview.clear()
-	_stop_mark.clear()
 	_play_next_event()
 
 
@@ -2281,13 +2247,13 @@ func _shown_place(id: int) -> Variant:
 	return view.global_position
 
 
-## The mark where the player's unit stopped short, with the reason in words, for STOP_MARK_MS.
+## The mark where the player's unit stopped short, with the reason in words.
 func _show_stop(event: Dictionary) -> void:
 	var unit := _sim.state.get_unit(event["unit_id"])
 	if unit == null or unit.owner_id != human_player:
 		return
-	_stop_mark.show_stop(event["at"], STOP_TEXTS.get(event["reason"], "STOPPED: ENEMY IN SIGHT"))
-	_stop_shown_until = Time.get_ticks_msec() + STOP_MARK_MS
+	var words := tr(STOP_TEXTS.get(event["reason"], STOP_TEXTS[&"sight"]))
+	_hud.notes().add_stop(words, _place_of(event["at"]), STOP_MARK_SECONDS)
 
 
 ## A fire-support volley (TASK-099b): craters and scorch round the target tile, the impact sound
@@ -2802,6 +2768,7 @@ func _on_queue_drained() -> void:
 		_phase_over = false
 		_start_play()  # the first turn, after START BATTLE
 	_refresh_hovered_unit(-1)  # units may have moved under the cursor: pick again
+	_orders.hover(_hover_point, null)
 	_hover_dirty = true
 	_refresh_selection_ui()
 
@@ -2813,7 +2780,9 @@ func _on_command_rejected(command: Command, reason: String) -> void:
 	# Only the human's own rejected orders get a toast (the AI never reaches the UI).
 	if _sim.state.current_player != human_player:
 		return
-	var text: String = REJECT_TOASTS.get(reason, "")
+	var text := ""
+	if BattleOrdersModel.REASON_TEXTS.has(reason):
+		text = BattleOrdersModel.reason_text(reason, &"")
 	var move := command as MoveUnitCommand
 	if move != null and reason in ["unreachable", "blocked_destination"]:
 		var unit := _sim.state.get_unit(move.unit_id)

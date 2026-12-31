@@ -161,10 +161,8 @@ func _initialize() -> void:
 		_battle.set("debug", true)  # the devtools page exists only in a debug run
 	if OS.get_environment("SCREENSHOT_SAVES") != "" and &"save_dir" in _battle:
 		_battle.set(&"save_dir", OS.get_environment("SCREENSHOT_SAVES"))
-	if _is_staff_map and OS.get_environment("SCREENSHOT_STAFF_LOOK") != "":
-		_battle.set(&"look_fixed", true)
+	if _is_staff_map:
 		_battle.set(&"locale_fixed", OS.get_environment("SCREENSHOT_LOCALE"))
-		_battle.set(&"hud_v4", OS.get_environment("SCREENSHOT_STAFF_LOOK") == "v4")
 	MenuIntro.played = true  # its moments are asked for with start:<seconds>
 	root.add_child(_battle)
 	var hud_size := OS.get_environment("SCREENSHOT_HUD_SIZE")
@@ -484,8 +482,8 @@ func _capture() -> void:
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
 		else:
-			if state in ["orders", "order_target", "deploy", "move", "pair"]:
-				suffix = "%s_%s" % [state, argument]  # several menus per run
+			if state in ["fire", "order", "deploy", "move", "pair", "point"]:
+				suffix = "%s_%s" % [state, argument.replace(";", "_")]  # several menus per run
 			for _i in GALLERY_SETTLE_FRAMES:
 				await process_frame
 		if not await _grab_and_save("%s_%s.png" % [base, suffix]):
@@ -544,20 +542,27 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			(_battle.get("_hud") as BattleHud).minimap().toggle_big()
 		"enemy":  # the enemy's turn with two shots told (TASK-346d)
 			_battle.call("debug_enemy_turn")
-		"tag", "ring", "ring_attack", "ring_info", "ring_blocked", "ring_own":
-			return _apply_target_state(state, argument)
+		"fire", "order":
+			return _apply_orders_state(state, argument)
 		"deploy":  # the deployment phase (TASK-210)
 			_battle.call("debug_deployment", argument)
 		"move":  # <unit>-<track or a refusal code of MovePreviewModel>
 			var parts := argument.split("-")
 			_battle.call("debug_hover_move", parts[0].to_int(), StringName(parts[-1]))
+		"point":  # <unit>;<x>;<z> – the unit selected, a world point under the cursor (TASK-346e)
+			var spot := argument.split(";")
+			if spot.size() != 3:
+				return false
+			_battle.call(
+				"debug_hover_point",
+				spot[0].to_int(),
+				Vector2(spot[1].to_float(), spot[2].to_float())
+			)
 		"pair":  # <unit>-<own unit put beside it and clicked>
 			var ids := argument.split("-")
 			_battle.call("debug_click_pair", ids[0].to_int(), ids[-1].to_int())
 		"stop":  # the mark of an interrupted move of a unit (TASK-211)
 			_battle.call("debug_stop_mark", argument.to_int())
-		"orders", "order_target":
-			return _apply_orders_state(state, argument)
 		"result":
 			_battle.call("debug_result", argument if argument != "" else "victory")
 		"briefing":
@@ -712,61 +717,26 @@ func _apply_view_shot(state: String, view_name: String) -> bool:
 	return true
 
 
-## Target tag / ring states (TASK-089b), argument "<attacker id>-<target id>": selects the
-## attacker and hovers the target (tag), then opens the unit ring (ring: nothing hovered,
-## ring_attack / ring_blocked: ATTACK hovered, ring_info: INFO triggered – the unit's card,
-## ring_own: the same on an own unit as the target). All but ring_blocked and ring_own first move
-## the target next to the attacker (a debug-only state change), so it is in range.
-func _apply_target_state(state: String, argument: String) -> bool:
-	var ids := argument.split("-")
-	if ids.size() != 2 or not ids[0].is_valid_int() or not ids[1].is_valid_int():
-		printerr("ERROR: SCREENSHOT_SHOTS %s needs <attacker id>-<target id>" % state)
-		return false
-	var attacker := ids[0].to_int()
-	var target := ids[1].to_int()
-	if state != "ring_blocked" and state != "ring_own":
-		_battle.call("debug_place_next_to", attacker, target)
-	_battle.call("debug_select_and_hover", attacker)
-	_battle.call("debug_hover_unit", target)
-	var ring := _battle.find_child("TargetRing", true, false)
-	var slots := {"ring": -1, "ring_attack": 0, "ring_info": 1, "ring_blocked": 0, "ring_own": 1}
-	if state == "tag":
-		ring.call("close")
-	else:
-		ring.call("debug_open", attacker, target, slots[state])
-	return true
-
-
-## Orders menu states (TASK-082, <out>_<state>_<argument>.png), argument "<unit id>[-<slot 1-6>]":
-## the camera centres on the unit, then orders opens the radial
-## orders menu on that own unit (the slot hovered, none without one); order_target enters the
-## targeting mode of the slot's order (default 2, Blind fire) – its legal targets highlighted and
-## the targeting bar shown; a third number hovers the point that many metres south of the unit,
-## for the aim circle (order_target:2-3-400). A Blind fire shot first moves the nearest enemy next
-## to the unit (a debug-only state change, debug_place_next_to), so there is a target.
+## The orders of a unit (TASK-346e, <out>_<state>_<argument>.png). fire:<own>-<enemy>: the unit aims
+## at that enemy where it stands (SCREENSHOT_PUT places both). order:<unit>;<order>[;<enemy>] or
+## order:<unit>;<order>;<dx>;<dz>: the unit takes up the order (smoke, blind_fire, scoot,
+## fire_support with unit 0), aimed at the enemy or at the point that many metres east and south of
+## the unit.
 func _apply_orders_state(state: String, argument: String) -> bool:
-	var parts := argument.split("-")
-	if argument == "" or not parts[0].is_valid_int():
-		printerr("ERROR: SCREENSHOT_SHOTS %s needs <unit id>[-<slot 1-6>]" % state)
+	var parts := argument.split("-" if state == "fire" else ";")
+	if parts.size() < 2 or not parts[0].is_valid_int():
+		printerr("ERROR: SCREENSHOT_SHOTS %s:%s (see tools/screenshot.gd)" % [state, argument])
 		return false
-	var unit_id := parts[0].to_int()
-	var default_slot := 2 if state == "order_target" else 0
-	var slot := parts[1].to_int() if parts.size() > 1 else default_slot
-	var orders := _battle.find_child("OrdersMenu", true, false)
-	if orders == null:
-		printerr("ERROR: the battle has no OrdersMenu")
-		return false
-	var rig := _battle.get("_camera_rig") as CameraRig
-	_battle.call("debug_focus_camera", unit_id, rig.yaw(), rig.distance(), rig.pitch_offset())
-	if state == "order_target":
-		if slot == 2:
-			_battle.call("debug_enemy_in_blind_range", unit_id)
-		orders.call("debug_target", unit_id, slot - 1)
-		if parts.size() > 2:
-			_battle.call("debug_hover_south", unit_id, parts[2].to_float())
-	else:
-		_battle.call("debug_select_and_hover", unit_id)
-		orders.call("debug_open", unit_id, slot - 1)
+	var action := BattleOrdersModel.FIRE if state == "fire" else StringName(parts[1])
+	var target := -1
+	var offset: Variant = null
+	if state == "fire":
+		target = parts[1].to_int()
+	elif parts.size() == 3:
+		target = parts[2].to_int()
+	elif parts.size() == 4:
+		offset = Vector2(parts[2].to_float(), parts[3].to_float())
+	_battle.call("debug_order", parts[0].to_int(), action, target, offset)
 	return true
 
 
@@ -1001,6 +971,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## Suwalki map: SCREENSHOT_SCENARIO=suwalki_battle.
 ## SCREENSHOT_MEASURE_FRAMES=<N> times N frames after the warm-up (vsync off) and prints
 ## "Frame time: avg X ms, max Y ms over N frames" before the capture.
+## SCREENSHOT_PUT=<unit id>:<x>;<z>,... (TASK-346e) stands units at world points (SCREENSHOT_PICK
+## finds them) before the first shot: a debug-only change of the state, to set up a duel.
 ## SCREENSHOT_FOV=<degrees> narrows the camera's field of view (a tele close-up of effects that are
 ## tiny at the closest camera distance, e.g. salvo backblast; the default is the game's fov).
 ## SCREENSHOT_PITCH_OFFSET=<radians> adds a camera tilt offset (needs SCREENSHOT_CAMERA).
@@ -1030,8 +1002,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## SCREENSHOT_MOVE=<unit id>,<direction 0-5>,<steps of 250 m> plays a view-only move of it from the
 ## first frame (TASK-064 dust and exhaust, tracks; no command, no state change); --frames=N picks
 ## the moment (≈ N / 60 s in), e.g. SCREENSHOT_MOVE=2,0,3 tools/screenshot.sh --frames=120.
-## SCREENSHOT_HOVER_UNIT=<unit id> hovers that unit's tile (the target tag over a valid target of
-## the selected unit; there is no hover card since TASK-089b – the card shows via the ring's INFO).
+## SCREENSHOT_HOVER_UNIT=<unit id> hovers that unit (with a unit selected: the hit chance or
+## why it cannot be hit).
 ## SCREENSHOT_NOTICE=<toast|targeting|banner|loading> shows that HUD notice (TASK-080).
 ## SCREENSHOT_LOADING_STAGE=<stage>[:<ms>] (TASK-276) saves the loading screen <ms> after that load
 ## timeline stage began instead of the built scene (the terrain viewer: its live load log).
@@ -1042,14 +1014,14 @@ func _fail(message: String, exit_code: int) -> void:
 ## result:<victory|defeat|draw> (the held result banner with its reason line), briefing and
 ## report:<victory|defeat|draw> (TASK-094c campaign battle: the commander's briefing on a demo
 ## mission, the mission line, the end screen as a report with Report to staff),
-## tag:<attacker>-<target>, ring:…, ring_attack:…, ring_info:…, ring_blocked:…, ring_own:…
-## (TASK-089b target tag and unit ring, see _apply_target_state), orders:<unit>[-<slot 1-6>] and
+## fire:<unit>-<enemy> (aimed at, with the forecast or why not), order:<unit>;<order>[;<enemy>] or
+## order:<unit>;<order>;<metres east>;<metres south> (smoke, blind_fire, scoot; fire_support with
+## unit 0; TASK-346e, see _apply_orders_state), point:<unit>;<x>;<z> (its move to that world point),
 ## move:<unit>-track (the planned move with the biggest detour) / move:<unit>-<refusal> (the nearest
 ## point refused as water, too_close, out_of_reach, ...; TASK-210), pair:<unit>-<other> (own unit
 ## <other> put beside <unit> and its model clicked), deploy:<area|clear|too_close|blocked_ground|
 ## outside_area|start> (the deployment phase, on in a run that lists such a shot), stop:<unit> (the
-## mark of an interrupted move, TASK-211),
-## order_target:<unit>[-<slot>] (TASK-082 radial orders menu, see _apply_orders_state) – e.g.
+## mark of an interrupted move, TASK-211) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that
 ## view of tools/perf_views.json (group of SCREENSHOT_SCENARIO first) and lets it settle; pan:<name>
@@ -1167,6 +1139,14 @@ func _apply_debug_selection() -> void:
 			)
 		elif focus["error"] != "none":
 			printerr("ERROR: invalid SCREENSHOT_FOCUS (expected <x>,<z>,<yaw degrees>,<distance>)")
+	for spec in OS.get_environment("SCREENSHOT_PUT").split(",", false):
+		var put := spec.replace(":", ";").split(";")
+		if put.size() == 3:
+			_battle.call(
+				"debug_put", put[0].to_int(), Vector2(put[1].to_float(), put[2].to_float())
+			)
+		else:
+			printerr("ERROR: invalid SCREENSHOT_PUT '%s' (expected <unit id>:<x>;<z>)" % spec)
 	var fov := OS.get_environment("SCREENSHOT_FOV")
 	if fov.is_valid_float() and get_root().get_camera_3d() != null:
 		get_root().get_camera_3d().fov = clampf(fov.to_float(), 5.0, 120.0)

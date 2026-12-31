@@ -24,6 +24,12 @@ func _init() -> void:
 	set_process(false)
 
 
+## The cross where the player's own move was stopped, with the (translated) reason, for `seconds`.
+func add_stop(text: String, at: Vector3, seconds: float) -> void:
+	add({"kind": &"stop", "nato": true, "map_words": text}, null, at)
+	_notes[_notes.size() - 1]["left"] = seconds
+
+
 ## Shows a line of BattleTurnLog; `from` and `to` are world points (Vector3) or null.
 func add(line: Dictionary, from: Variant, to: Variant) -> void:
 	if to == null:
@@ -58,39 +64,51 @@ func _draw() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	var places := _places(camera)
+	for i in _notes.size():
+		if places[i].has_area():
+			_draw_note(camera, _notes[i], places[i])
+
+
+## Screen boxes of the words, for others to keep off.
+func boxes() -> Array[Rect2]:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null or _notes.is_empty():
+		return [] as Array[Rect2]
+	return _places(camera).filter(func(box: Rect2) -> bool: return box.has_area())
+
+
+## Per note the box of its words, an empty one behind the camera; the newest keeps its place.
+func _places(camera: Camera3D) -> Array[Rect2]:
+	var k := HudSize.factor()
+	var places: Array[Rect2] = []
+	places.resize(_notes.size())
 	var taken: Array[Rect2] = []
-	for i in range(_notes.size() - 1, -1, -1):  # the newest keeps its place
-		_draw_note(camera, _notes[i], taken)
+	for i in range(_notes.size() - 1, -1, -1):
+		if camera.is_position_behind(_notes[i]["to"]):
+			continue
+		var words: String = _notes[i]["line"]["map_words"]
+		var room := Vector2(HudPaint.text_width(words, 13, true), 18.0 * k)
+		places[i] = place_words(camera.unproject_position(_notes[i]["to"]), room, size, k, taken)
+		taken.append(places[i])
+	return places
 
 
-func _draw_note(camera: Camera3D, note: Dictionary, taken: Array[Rect2]) -> void:
-	if camera.is_position_behind(note["to"]):
-		return
+func _draw_note(camera: Camera3D, note: Dictionary, box: Rect2) -> void:
 	var k := HudSize.factor()
 	var alpha := clampf(float(note["left"]) / FADE, 0.0, 1.0)
 	var line: Dictionary = note["line"]
 	var ink := Color(HudColors.side(line["nato"]), alpha)
 	var at := camera.unproject_position(note["to"])
 	if note["from"] != null and not camera.is_position_behind(note["from"]):
-		_draw_arc(camera.unproject_position(note["from"]), at, ink, k)
+		draw_arc_between(self, camera.unproject_position(note["from"]), at, ink, k)
 	if line["kind"] == &"stop":
-		var arm := Vector2(6, 6) * k
-		var white := Color(1.0, 1.0, 1.0, alpha)
-		draw_line(at - arm, at + arm, white, 2.0 * k, true)
-		draw_line(at + Vector2(-arm.x, arm.y), at + Vector2(arm.x, -arm.y), white, 2.0 * k, true)
+		draw_cross(self, at, 6.0 * k, Color(1.0, 1.0, 1.0, alpha), k)
 	else:
 		HudPaint.ring(self, at, RING * k, ink, 2.0)
-	_draw_words(line["map_words"], at, alpha, taken)
-
-
-## Beside the place, kept on the screen and off the other note.
-func _draw_words(text: String, at: Vector2, alpha: float, taken: Array[Rect2]) -> void:
-	var k := HudSize.factor()
-	var room := Vector2(HudPaint.text_width(text, 13, true), 18.0 * k)
-	var box := place_words(at, room, size, k, taken)
-	taken.append(box)
+	var words: String = line["map_words"]
 	var baseline := HudPaint.centred_baseline(box.get_center().y, 13, true)
-	HudPaint.text(self, Vector2(box.position.x, baseline), text, 13, Color(1, 1, 1, alpha), true)
+	HudPaint.text(self, Vector2(box.position.x, baseline), words, 13, Color(1, 1, 1, alpha), true)
 
 
 ## Right of the ring round `at`, left of it where the screen ends, and always wholly on the `screen`
@@ -112,11 +130,20 @@ static func place_words(
 	return box
 
 
-func _draw_arc(from: Vector2, to: Vector2, ink: Color, k: float) -> void:
+## A cross of half width `arm` pixels: something ended here.
+static func draw_cross(item: CanvasItem, at: Vector2, arm: float, ink: Color, k: float) -> void:
+	for way: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+		item.draw_line(at - way * arm, at + way * arm, ink, 2.0 * k, true)
+
+
+## The dashed arc of a shot.
+static func draw_arc_between(
+	item: CanvasItem, from: Vector2, to: Vector2, ink: Color, k: float
+) -> void:
 	var peak := (from + to) * 0.5 - Vector2(0.0, from.distance_to(to) * ARC_LIFT)
 	var last := from
 	for i in range(1, ARC_STEPS + 1):
 		var t := float(i) / ARC_STEPS
 		var next := from.lerp(peak, t).lerp(peak.lerp(to, t), t)
-		draw_dashed_line(last, next, ink, 1.8 * k, DASH * k * 0.5, true, true)
+		item.draw_dashed_line(last, next, ink, 1.8 * k, DASH * k * 0.5, true, true)
 		last = next

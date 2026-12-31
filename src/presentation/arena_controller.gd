@@ -131,11 +131,12 @@ func _run_ai_turns() -> void:
 
 ## The turn passes and the human takes over the side that is on turn now.
 func _end_human_turn() -> void:
-	cancel_fire_support()
-	_target_ring.close()
+	_orders.back()
 	_sim.execute(EndTurnCommand.new())
 	human_player = _sim.state.current_player
+	_knowledge.viewer = human_player
 	_side = human_player
+	_select(-1)  # it belongs to the side that just ended its turn
 	_sync_panel()
 
 

@@ -41,7 +41,9 @@ Operational map chapter.
 
 ## Implementation notes
 
-**Switch**: off by default; main menu → Devtools → "HUD v4 map" (`GameSettings.load_hud_v4_map`) or `--hud-v4`. The old look is unchanged and stays built, hidden, until 346h.
+**Update 2026-12-30** (decided by the human): the developer switch is removed, the new look is always on.
+
+**Switch** (until then): off by default; main menu → Devtools → "HUD v4 map" (`GameSettings.load_hud_v4_map`) or `--hud-v4`. The old look is unchanged and stays built, hidden, until 346h.
 
 **Parts**: `StaffMapHudV4` (time line, buttons, ribbon), `StaffMapSymbol` + `StaffMapSymbolSpread` (symbols on stems), `StaffMapNotes` (reach caption, likely attack), palette `staff_map_palette_v4.tres`. Pure models: `StaffMapTimeLineModel`, `StaffMapForcesModel`, `StaffMapThreatModel`, `StaffMapArrivals`. Rule query `AttackForecast` (`src/core/operational`): 12 seeded trial battles on a draft setup (`ContactRules.draft`), no draw from `GameState.rng`.
 

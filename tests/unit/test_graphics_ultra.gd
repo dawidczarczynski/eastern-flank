@@ -36,7 +36,6 @@ static func shipped_high() -> Dictionary:
 		"motion_fx_sets": 6,
 		"msaa_3d": 0,
 		"particles": true,
-		"portrait_msaa": 2,
 		"render_scale": 0.67,
 		"ring_water": true,
 		"river_flow": true,

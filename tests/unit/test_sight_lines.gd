@@ -164,3 +164,41 @@ func test_left_out_circles_do_not_change_the_reachable_area() -> void:
 		assert_eq(b.costs, a.costs)
 		assert_eq(b.parent, a.parent)
 	assert_true(left_out > 0)
+
+
+## TASK-346e: the fire view marks where a ray is blocked and by what, seen from the shooter.
+func test_first_block_names_the_nearest_thing_in_the_way() -> void:
+	var grid := Fixtures.plains_grid(8)
+	for c in grid.coords():
+		grid.set_elevation(c, 0.0)
+	grid.set_terrain(Vector2i(2, 0), Terrain.Type.FOREST)
+	grid.set_terrain(Vector2i(4, 0), Terrain.Type.URBAN)
+	grid.set_terrain(Vector2i(0, 3), Terrain.Type.HILLS)
+	grid.set_elevation(Vector2i(0, 3), 50.0 / LineOfSight.ELEVATION_METRES)
+	var map := TacticalMap.from_grid(grid)
+	var west := map.hex_centre(Vector2i(0, 0))
+	var east := map.hex_centre(Vector2i(6, 0))
+	var lines := SightLines.new(map)
+	var out := lines.first_block(west, east)
+	assert_eq(out["cause"], SightLines.FOREST)
+	assert_eq(map.hex_at(out["at"]), Vector2i(2, 0))
+	var back := lines.first_block(east, west)
+	assert_eq(back["cause"], SightLines.BUILDINGS, "from the other end the town comes first")
+	assert_eq(map.hex_at(back["at"]), Vector2i(4, 0))
+	var south := map.hex_centre(Vector2i(0, 6))
+	assert_eq(lines.first_block(west, south)["cause"], SightLines.GROUND)
+	assert_eq(lines.first_block(west, map.hex_centre(Vector2i(6, -6))), {}, "nothing in the way")
+	var zone := map.hex_centre(Vector2i(1, 0))
+	var smoky := SightLines.new(map, PackedVector3Array([Vector3(zone.x, zone.y, 100.0)]))
+	var cloud := smoky.first_block(west, east)
+	assert_eq(cloud["cause"], SightLines.SMOKE, "the smoke stands before the forest")
+	assert_true(absf((cloud["at"] as Vector2).distance_to(zone) - 100.0) < 0.5, "at its rim")
+	assert_eq(smoky.first_block(east, west)["cause"], SightLines.BUILDINGS)
+
+
+func test_first_block_agrees_with_the_line_of_sight() -> void:
+	var state := _suwalki()
+	var lines := SightLines.of_state(state)
+	for pair: Array in _pairs(state.map, 150, 2000.0):
+		var seen := state.has_line_of_sight(pair[0], pair[1])
+		assert_eq(lines.first_block(pair[0], pair[1]).is_empty(), seen, "%s" % [pair])

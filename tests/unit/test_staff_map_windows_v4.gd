@@ -9,7 +9,6 @@ func before_all() -> void:
 	_map = StaffMap.new()
 	_map.auto_build = false
 	_map.viewer_player = 0
-	_map.hud_v4 = true
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
 	assert_true(_map.build_now(), "staff map builds")
 	_map.simulation().state.current_player = 0

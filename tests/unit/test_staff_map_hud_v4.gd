@@ -10,7 +10,6 @@ func before_all() -> void:
 	_map = StaffMap.new()
 	_map.auto_build = false
 	_map.viewer_player = 0
-	_map.hud_v4 = true
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
 	assert_true(_map.build_now(), "staff map builds")
 	_map.simulation().state.current_player = 0
@@ -187,13 +186,38 @@ func test_spread_keeps_clear_of_other_marks() -> void:
 		assert_false(cell.intersects(mark[0]), "clear of the mark")
 
 
-func test_switch_is_off_by_default_and_kept() -> void:
-	var path := "user://test_hud_v4_map.cfg"
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	assert_false(GameSettings.load_hud_v4_map(path))
-	assert_true(GameSettings.save_hud_v4_map(true, path))
-	assert_true(GameSettings.load_hud_v4_map(path))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+func test_new_look_is_the_default() -> void:
+	var map := StaffMap.new()
+	assert_true(map.hud_v4)
+	map.free()
+
+
+func test_clicks_on_a_symbol_select_disarm_and_open_the_orders() -> void:
+	var state := _map.simulation().state
+	var own: Array[StringName] = []
+	var enemy: StringName = &""
+	for id in _map.counters().shown_ids():
+		if state.get_formation(id).owner_id == 0:
+			own.append(id)
+		elif enemy == &"":
+			enemy = id
+	var place := _frame_centre(own[0])
+	_map.click_at(place)
+	assert_eq(_map.selected_formation(), own[0], "a click selects")
+	_map.click_at(_frame_centre(own[0]))
+	assert_eq(_map.selected_formation(), &"", "a second click lets go")
+	assert_true(_map.right_click_at(_frame_centre(own[0])), "orders of the own formation")
+	assert_true(_map.order_ring().is_open())
+	_map.order_ring().close()
+	_map.select_formation(own[0])
+	assert_true(_map.right_click_at(_frame_centre(enemy)), "orders against the enemy")
+	assert_eq(_map.order_ring().hex(), state.get_formation(enemy).coord)
+	_map.order_ring().close()
+
+
+func _frame_centre(id: StringName) -> Vector2:
+	var symbol := _map.counters().counter(id) as StaffMapSymbol
+	return symbol.position + symbol.frame_rect().get_center()
 
 
 func test_end_turn_button_ends_the_turn() -> void:

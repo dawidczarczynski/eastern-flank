@@ -115,7 +115,7 @@ func test_range_draws_circles_in_world_units_and_the_sight_of_direct_fire() -> v
 func test_targets_and_aim_are_circles_at_exact_points() -> void:
 	var at := Vector2(133.5, -71.25)
 	_overlays.show_targets(
-		[{"at": at, "radius_m": 100.0, "style": MapOverlays.Style.ATTACK}] as Array[Dictionary]
+		[{"at": at, "radius_m": 100.0, "style": MapOverlays.Style.RUSSIA}] as Array[Dictionary]
 	)
 	var material := _sheet("Targets").material
 	assert_eq(material.get_shader_parameter(&"count"), 1)

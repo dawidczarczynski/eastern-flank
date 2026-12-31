@@ -3,9 +3,8 @@ extends FramedPanel
 ## The 272 px detail card beside the radial ring (docs/design/hud_v3/README.md §04): tab (accent,
 ## #e07c5e when disabled) + `[n]`, title, description, an optional forecast block (big expected
 ## damage, 10–90 % range bar), `▸` effect rows and the footer (COST / value, or UNAVAILABLE /
-## reason in red). Filled from a detail dictionary of TargetRingModel or OrdersMenuModel (TASK-082:
-## effect rows without a value are plain `▸` sentences); keys are translated here. Ignores the
-## mouse.
+## reason in red). Filled from a detail dictionary of StaffMapOrderRingModel (effect rows without a
+## value are plain `▸` sentences); keys are translated here. Ignores the mouse.
 
 const WIDTH := 272
 const INNER := WIDTH - 2 - 24  # frame + side padding
@@ -83,8 +82,8 @@ func _init() -> void:
 	hide()
 
 
-## Fills the card from a TargetRingModel detail dictionary; `accent` colours the tab and the
-## forecast band (the tab turns red when the action is disabled).
+## Fills the card from a detail dictionary (StaffMapOrderRingModel); `accent` colours the tab and
+## the forecast band (the tab turns red when the action is disabled).
 func show_detail(detail: Dictionary, accent: Color) -> void:
 	var disabled: bool = detail.get("disabled", false)
 	tab_text = tr(String(detail.get("tab", ""))).to_upper()

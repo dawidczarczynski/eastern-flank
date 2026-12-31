@@ -1,14 +1,19 @@
 class_name GroundRangeLabels
 extends Control
-## The small distance labels of the range rings ("1 km"), drawn on the screen at a fixed bearing of
-## each ring (TASK-211). Redrawn only when the camera moves.
+## The small distance labels of the range rings ("1 km"), drawn on the screen on each ring
+## (TASK-211, 346e): at the first of a few bearings where the label is on the free part of the
+## screen, off the orders and the panels and off the other labels. Redrawn only when the camera
+## moves or the owner asks for it.
 
-const BEARING := -1.25  # radians from east towards south: north-north-east
-const FONT_SIZE := 10
-const OUTLINE := 4
+## Radians from east towards south: north-north-east first, then round to both sides.
+const BEARINGS: Array[float] = [-1.25, -1.85, -0.7, -2.4, -0.2, -2.95, 0.4, 2.75, 1.0, 2.1]
+const FONT_SIZE := 11
 
-var _points: Array[Vector3] = []
-var _texts := PackedStringArray()
+## () -> Rect2 of the screen the labels may use and () -> Array[Rect2] they keep off.
+var clear_area := Callable()
+var taken := Callable()
+
+var _rings: Array[Dictionary] = []  # {"text", "points" (world, one per bearing)}
 var _camera_transform := Transform3D()
 
 
@@ -18,45 +23,63 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-## `points` (world, on the ground) with their `texts`; empty clears.
-func show_labels(points: Array[Vector3], texts: PackedStringArray) -> void:
-	_points = points
-	_texts = texts
+## `rings` = [{"text", "points" (PackedVector3Array on the ground, one per bearing)}]; empty clears.
+func show_labels(rings: Array[Dictionary]) -> void:
+	_rings = rings
 	queue_redraw()
 
 
 func texts() -> PackedStringArray:
-	return _texts
+	var out := PackedStringArray()
+	for ring in _rings:
+		out.append(ring["text"])
+	return out
+
+
+## The place of a label of size `room` centred on the first of `points` (screen) where it lies in
+## `area` and off `boxes`; an empty Rect2 when there is none.
+static func place(
+	points: PackedVector2Array, room: Vector2, area: Rect2, boxes: Array[Rect2]
+) -> Rect2:
+	for point in points:
+		var box := Rect2(point - room * 0.5, room)
+		var free := area.encloses(box)
+		for other in boxes:
+			free = free and not box.intersects(other)
+		if free:
+			return box
+	return Rect2()
 
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	if not _points.is_empty() and camera != null and camera.global_transform != _camera_transform:
+	if not _rings.is_empty() and camera != null and camera.global_transform != _camera_transform:
 		queue_redraw()
 
 
 func _draw() -> void:
 	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera == null:
+	if camera == null or _rings.is_empty():
 		return
 	_camera_transform = camera.global_transform
-	var font := HudTheme.mono(400)
-	for i in _points.size():
-		if camera.is_position_behind(_points[i]):
+	var area: Rect2 = clear_area.call() if clear_area.is_valid() else Rect2(Vector2.ZERO, size)
+	var boxes: Array[Rect2] = []
+	if taken.is_valid():
+		boxes.append_array(taken.call())
+	for ring in _rings:
+		var text: String = ring["text"]
+		var points := PackedVector2Array()
+		for point: Vector3 in ring["points"]:
+			if not camera.is_position_behind(point):
+				points.append(camera.unproject_position(point))
+		var room := Vector2(
+			HudPaint.text_width(text, FONT_SIZE) + HudSize.px(6.0), HudSize.px(FONT_SIZE + 4.0)
+		)
+		var box := place(points, room, area, boxes)
+		if not box.has_area():
 			continue
-		var text := _texts[i]
-		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-		var at := camera.unproject_position(_points[i]) - Vector2(width * 0.5, 3.0)
-		draw_string_outline(
-			font,
-			at,
-			text,
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			FONT_SIZE,
-			OUTLINE,
-			Color(0.016, 0.094, 0.165, 0.75)
-		)
-		draw_string(
-			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(0.87, 0.945, 1.0)
-		)
+		boxes.append(box)
+		var middle := box.get_center()
+		var base := HudPaint.centred_baseline(middle.y, FONT_SIZE)
+		var align := HudPaint.Align.CENTER
+		HudPaint.text(self, Vector2(middle.x, base), text, FONT_SIZE, HudColors.ICE, false, align)

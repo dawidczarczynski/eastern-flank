@@ -25,11 +25,13 @@ func test_a_reachable_point_shows_the_route_and_its_cost() -> void:
 	assert_eq(model["target"], p)
 	var found := Movement.route(state, unit, p, unit.move_budget_left)
 	assert_eq(model["path"], found["path"])
-	var before := unit.move_points_left()
-	assert_eq(model["left"], before)
+	var before := unit.move_budget_left
+	assert_eq(model["left_m"], roundi(float(before) / NavGrid.COST_PER_M))
 	var sim := GameSimulation.new(state)
 	assert_true(sim.execute(MoveUnitCommand.new(unit.id, p)))
-	_near(before - unit.move_points_left(), model["cost"], 0.0001)
+	var spent := before - unit.move_budget_left
+	assert_eq(model["cost_m"], roundi(float(spent) / NavGrid.COST_PER_M))
+	assert_true(model["cost_m"] > 0)
 
 
 func test_the_preview_accepts_exactly_what_the_command_accepts() -> void:
@@ -44,6 +46,32 @@ func test_the_preview_accepts_exactly_what_the_command_accepts() -> void:
 			assert_true(model["reason"] != &"", "a reason at %s" % p)
 		accepted += int(ok)
 	assert_true(accepted > 10 and accepted < 190, "both kinds were tried: %d" % accepted)
+
+
+func test_a_scoot_has_a_budget_of_its_own() -> void:
+	unit.move_budget_left = 0
+	var p := unit.position + Vector2(100, 0)
+	assert_eq(MovePreviewModel.build(state, unit, p)["reason"], &"no_movement")
+	var model := MovePreviewModel.build(state, unit, p, true)
+	assert_true(model["ok"])
+	assert_eq(model["left_m"], roundi(float(ScootCommand.budget()) / NavGrid.COST_PER_M))
+
+
+func test_the_ground_is_named_with_the_cover_the_rules_give() -> void:
+	var grid := Fixtures.plains_grid(4)
+	grid.set_terrain(Vector2i(1, 0), Terrain.Type.FOREST)
+	var map := Fixtures.battle(grid, 2, 1).map
+	var said := func(key: String) -> String: return TranslationServer.translate(key)
+	assert_eq(
+		MovePreviewModel.ground_text(map, Fixtures.at(Vector2i(-2, 0))), said.call("Open field")
+	)
+	var at := Fixtures.at(Vector2i(1, 0))
+	var bonus := map.defense_bonus_at(at)
+	assert_true(bonus > 0)
+	assert_eq(
+		MovePreviewModel.ground_text(map, at),
+		"%s, %s" % [said.call("Forest"), said.call("cover +%d") % bonus]
+	)
 
 
 func test_every_refusal_has_its_reason() -> void:
@@ -71,6 +99,8 @@ func test_every_reason_is_translated() -> void:
 			keys[row[0]] = true
 	for reason: StringName in MovePreviewModel.TEXTS:
 		assert_true(keys.has(MovePreviewModel.TEXTS[reason]), String(reason))
+	for word: String in MovePreviewModel.GROUNDS.values() + ["Road", "Open field", "cover +%d"]:
+		assert_true(keys.has(word), word)
 	assert_false(MovePreviewModel.TEXTS.has(&"own_place"), "nothing to say about the own place")
 
 
@@ -99,7 +129,3 @@ func test_the_track_keeps_to_the_route() -> void:
 	assert_true(corner < 15.0, "the corner is only rounded")
 	var single := PackedVector2Array([Vector2.ZERO])
 	assert_eq(MovePreviewModel.track(single), single)
-
-
-func _near(actual: float, expected: float, tolerance: float, note := "") -> void:
-	assert_true(absf(actual - expected) <= tolerance, "%f, not %f %s" % [actual, expected, note])

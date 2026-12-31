@@ -274,9 +274,6 @@ static func _base_features(high: bool) -> Dictionary:
 		# TASK-274f: LOW keeps the walls, concrete panels and poles; the other fences, the pipes,
 		# transformer stations and wires are left out.
 		"town_fences_small": high,
-		# Unit portraits (PortraitRenderer) render once into their own SubViewport: temporal AA
-		# has no history there, so they keep 4x MSAA whatever the battle's AA mode.
-		"portrait_msaa": Viewport.MSAA_4X if high else Viewport.MSAA_DISABLED,
 		"decals_max": 64 if high else 16,
 		"particles": high,
 		"wind": high,

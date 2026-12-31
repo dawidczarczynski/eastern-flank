@@ -24,7 +24,7 @@ var _open: Callable  # () -> bool: the map takes input (no menu or briefing over
 var _close_menu: Callable  # () -> bool: closed the open menu, which uses up the click
 var _area: DeploymentAreaView
 var _marks := DeploymentMarks.new()
-var _tag := TargetTag.new()
+var _tag := PlacementTag.new()
 var _active := false
 var _picked := -1
 var _point := Vector2.ZERO  # where the ghost stands
@@ -136,16 +136,10 @@ func pick(unit: Unit) -> void:
 	_point = unit.position
 	_facing = unit.facing
 	_rig.left_is_tool = true
-	(
-		_hud
-		. show_targeting(
-			"DEPLOY",
-			unit.definition.display_name,
-			PROMPT,
-			"PLACE",
-			"PUT BACK",
-		)
+	var words := PackedStringArray(
+		[tr("Deploy"), tr(unit.definition.display_name), tr(PROMPT), tr("Esc back")]
 	)
+	_hud.show_prompt(BattleOrdersModel.JOIN.join(words))
 	_refresh_ghost()
 	_refresh_hud()
 
@@ -255,7 +249,7 @@ func _unpick() -> void:
 		view.set_place(_place.call(unit.position), BattleCursor.yaw_of(unit.facing))
 	_marks.clear()
 	_tag.hide()
-	_hud.hide_targeting()
+	_hud.show_prompt("")
 	_refresh_hud()
 
 
@@ -281,7 +275,7 @@ func _place_tag() -> void:
 	if not is_inside_tree():  # headless tests
 		return
 	var viewport := get_viewport().get_visible_rect().size
-	var at := TargetTag.placement(_mouse, viewport, _tag.tag_size())
+	var at := PlacementTag.placement(_mouse, viewport, _tag.tag_size())
 	at.x += sin(_shake / SHAKE_SECONDS * TAU * SHAKE_WAVES) * SHAKE_PX
 	_tag.position = at.round()
 	_tag.visible = get_viewport().gui_get_hovered_control() == null
