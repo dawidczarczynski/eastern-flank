@@ -1,6 +1,6 @@
 # TASK-345b: Brigade builder (2/6): saved templates, ready-made brigades and balance
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: core (template format, ready-made data), ai (simulation), presentation (template files on disk)
 - **Depends on**: TASK-345a (soft: TASK-292, TASK-295 – re-measure after them)
 - **Sections**: GDD "Brigades (brigade builder, planned – TASK-345a to 345f)", ARCHITECTURE "Two layers"

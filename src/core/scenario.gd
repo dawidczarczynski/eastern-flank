@@ -153,7 +153,8 @@ static func deployment_area(
 ## impassable ground forced to plains (`_forces_spawn_terrain`),
 ## company i as unit id i + 1 with HP = its strength, `GameState.rng` seeded with `seed`.
 ## null (with push_error) for an unknown map id or a company that cannot be placed: unknown
-## player or faction, unit type not in the roster, strength outside 1 … max_hp, a position
+## player or faction, unit type not in the roster, strength outside 1 … the most it can have
+## (CompanyExpansion.max_strength), a detachment without `vehicle_level`, a position
 ## off the map or too close to another unit, objectives that are inconsistent
 ## (BattleObjectives.problem) or off the map. Objective tiles that are water become plains; owners
 ## start at the data's initial owners (a unit spawning on one does not capture it); `starting_hp`
@@ -163,7 +164,8 @@ static func deployment_area(
 ## `GameState.position_bonus_per_player[i]`; the other conditions are not read yet (TASK-099).
 ## `map_region` cuts a tactical layer (TASK-094b). With `setup.vehicle_level` (TASK-281) every
 ## company instead expands into its vehicles and squads at full HP (`_spawn_expanded`); null when
-## the expansion fails or the map has no room.
+## the expansion fails (also a side of detachments above the unit cap or mixed with whole
+## companies) or the map has no room.
 static func from_setup(setup: BattleSetup) -> GameState:
 	var map := _build_map(setup.map_id, setup.map_region)
 	if map == null:
@@ -182,7 +184,13 @@ static func from_setup(setup: BattleSetup) -> GameState:
 				"Scenario: player %d cannot field '%s'" % [company.player, company.unit_type]
 			)
 			return null
-		if company.strength < 1 or company.strength > definition.max_hp:
+		if company.detachment and not setup.vehicle_level:
+			push_error("Scenario: a detachment needs a vehicle-level battle")
+			return null
+		if (
+			company.strength < 1
+			or company.strength > CompanyExpansion.max_strength(company, definition)
+		):
 			push_error(
 				"Scenario: strength %d of '%s' out of range" % [company.strength, company.unit_type]
 			)
