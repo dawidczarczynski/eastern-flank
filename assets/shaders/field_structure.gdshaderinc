@@ -9,7 +9,10 @@
 const float FS_ZONE_SALT = 1.0;
 const float FS_BAND_SALT = 11.0;
 const float FS_SPOT_SALT = 301.0;
-const vec2 FS_SALT_STEP = vec2(17.31, 41.77);
+// Whole cells of the table.
+const vec2 FS_SALT_STEP = vec2(17.0, 41.0);
+// Cells of the table along a side.
+const float FS_TABLE = 256.0;
 // A pattern fades between these footprint / period ratios.
 const float FS_FADE_FROM = 0.25;
 const float FS_FADE_TO = 0.5;
@@ -33,34 +36,30 @@ uniform vec4 fs_spot[10];
 // Colour factors (linear) of the moist and the dry soil.
 uniform vec3 fs_moist[10];
 uniform vec3 fs_dry[10];
+uniform sampler2D fs_table : filter_linear, repeat_enable;
 
 float fs_keep(float foot_m, float period_m) {
 	return 1.0 - smoothstep(FS_FADE_FROM, FS_FADE_TO, foot_m / period_m);
 }
 
-// A float hash: integer multiplies cost the target GPU four times as much (cm_hash01). The twin
-// matches it to float precision.
-float fs_hash(vec2 c) {
-	vec3 p3 = fract(vec3(c.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
-}
-
-// Smooth value noise in -1 .. 1.
-float fs_noise(vec2 p_m, float period_m, float salt) {
+// Smooth value noise in -1 .. 1, two at once (red, green): FieldStructure.table() holds the lattice
+// values and the sampler blends them, one read in place of eight hashes (0.5 to 1 ms a frame).
+vec2 fs_noise2(vec2 p_m, float period_m, float salt) {
 	vec2 q = p_m / period_m;
 	vec2 i = floor(q);
 	vec2 f = q - i;
 	f = f * f * (3.0 - 2.0 * f);
 	i += salt * FS_SALT_STEP;
-	return 2.0 * mix(
-			mix(fs_hash(i), fs_hash(i + vec2(1.0, 0.0)), f.x),
-			mix(fs_hash(i + vec2(0.0, 1.0)), fs_hash(i + vec2(1.0, 1.0)), f.x), f.y) - 1.0;
+	return 2.0 * textureLod(fs_table, (i + f + 0.5) / FS_TABLE, 0.0).rg - 1.0;
+}
+
+float fs_noise(vec2 p_m, float period_m, float salt) {
+	return fs_noise2(p_m, period_m, salt).r;
 }
 
 // FieldStructure.zone: -1 (moist) .. 1 (dry) at `p_m`.
 float fs_soil(vec2 p_m, float size_m, float foot_m) {
-	vec2 bend = vec2(fs_noise(p_m, 0.8 * size_m, FS_ZONE_SALT), fs_noise(p_m, 0.8 * size_m, FS_ZONE_SALT + 1.0));
+	vec2 bend = fs_noise2(p_m, 0.8 * size_m, FS_ZONE_SALT);
 	vec2 q = p_m + 0.4 * size_m * bend;
 	q = vec2(FS_TURN.x * q.x - FS_TURN.y * q.y, FS_TURN.y * q.x + FS_TURN.x * q.y);
 	float fine_m = FS_ZONE_OCTAVE * size_m;

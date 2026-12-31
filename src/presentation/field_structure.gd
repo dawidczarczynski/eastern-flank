@@ -8,7 +8,10 @@ extends RefCounted
 const ZONE_SALT := 1.0
 const BAND_SALT := 11.0
 const SPOT_SALT := 301.0
-const SALT_STEP := Vector2(17.31, 41.77)
+const SALT_STEP := Vector2(17.0, 41.0)
+## Cells of the noise table along a side, and what its values are drawn from.
+const TABLE := 256
+const TABLE_SEED := 350
 const FADE := Vector2(0.25, 0.5)
 const TURN := Vector2(0.8192, 0.5736)
 const ZONE_OCTAVE := 0.37
@@ -16,6 +19,9 @@ const WIDE := 2.7
 const ZONE_GAIN := 2.8
 const PASS_GAIN := 1.7
 const SPOT_EDGE := 0.07
+
+static var _bytes: PackedByteArray
+static var _texture: ImageTexture
 
 
 ## Hands the values of every kind to `material`.
@@ -40,6 +46,28 @@ static func bind(material: ShaderMaterial, catalog: CropCatalog) -> void:
 	material.set_shader_parameter(&"fs_spot", spots)
 	material.set_shader_parameter(&"fs_moist", moist)
 	material.set_shader_parameter(&"fs_dry", dry)
+	material.set_shader_parameter(&"fs_table", table())
+
+
+## The lattice values of the noises (red and green, two noises), wrapping around.
+static func table() -> ImageTexture:
+	if _texture == null:
+		_texture = ImageTexture.create_from_image(
+			Image.create_from_data(TABLE, TABLE, false, Image.FORMAT_RG8, _values())
+		)
+	return _texture
+
+
+static func _values() -> PackedByteArray:
+	if _bytes.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = TABLE_SEED
+		var bytes := PackedByteArray()
+		bytes.resize(TABLE * TABLE * 2)
+		for at in range(0, bytes.size(), 4):
+			bytes.encode_u32(at, rng.randi())
+		_bytes = bytes
+	return _bytes
 
 
 ## fs_keep: how much of a pattern of `period_m` a pixel `foot_m` metres wide still shows.
@@ -50,7 +78,7 @@ static func keep(foot_m: float, period_m: float) -> float:
 ## fs_soil: -1 (moist) to 1 (dry) at `p_m` (metres).
 static func soil(p_m: Vector2, size_m: float, foot_m: float) -> float:
 	var bend := Vector2(
-		_noise(p_m, 0.8 * size_m, ZONE_SALT), _noise(p_m, 0.8 * size_m, ZONE_SALT + 1.0)
+		_noise(p_m, 0.8 * size_m, ZONE_SALT), _noise(p_m, 0.8 * size_m, ZONE_SALT, 1)
 	)
 	var q := p_m + 0.4 * size_m * bend
 	q = Vector2(TURN.x * q.x - TURN.y * q.y, TURN.y * q.x + TURN.x * q.y)
@@ -86,21 +114,19 @@ static func factor(p_m: Vector2, dir: Vector2, kind: CropKind, id: int, foot_m: 
 	return k
 
 
-## fs_noise: smooth value noise in [-1, 1].
-static func _noise(p_m: Vector2, period_m: float, salt: float) -> float:
+## fs_noise: smooth value noise in [-1, 1] from `channel` of the table.
+static func _noise(p_m: Vector2, period_m: float, salt: float, channel := 0) -> float:
 	var q := p_m / period_m
 	var i := q.floor()
 	var f := q - i
 	f = f * f * (Vector2(3.0, 3.0) - 2.0 * f)
 	i += salt * SALT_STEP
-	var a := lerpf(_hash(i), _hash(i + Vector2(1.0, 0.0)), f.x)
-	var b := lerpf(_hash(i + Vector2(0.0, 1.0)), _hash(i + Vector2(1.0, 1.0)), f.x)
+	var x := int(i.x)
+	var y := int(i.y)
+	var a := lerpf(_cell(x, y, channel), _cell(x + 1, y, channel), f.x)
+	var b := lerpf(_cell(x, y + 1, channel), _cell(x + 1, y + 1, channel), f.x)
 	return 2.0 * lerpf(a, b, f.y) - 1.0
 
 
-static func _hash(c: Vector2) -> float:
-	var x := fposmod(c.x * 0.1031, 1.0)
-	var y := fposmod(c.y * 0.1031, 1.0)
-	var z := x
-	var d := x * (y + 33.33) + y * (z + 33.33) + z * (x + 33.33)
-	return fposmod((x + d + y + d) * (z + d), 1.0)
+static func _cell(x: int, y: int, channel: int) -> float:
+	return _values()[(posmod(y, TABLE) * TABLE + posmod(x, TABLE)) * 2 + channel] / 255.0
