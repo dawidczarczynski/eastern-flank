@@ -1,9 +1,9 @@
 # TASK-345c: Brigade builder (3/6): builder screen, drag and drop
 
-- **Status**: ready
+- **Status**: in progress
 - **Layers**: presentation
 - **Depends on**: TASK-345a, TASK-345b, TASK-346a, TASK-346b
-- **Sections**: docs/design/hud_v4/README.md; docs/design/hud_v4/brigade-builder.html; GDD "Brigades (brigade builder, planned – TASK-345a to 345f)"; ARCHITECTURE "Localization"
+- **Sections**: docs/design/hud_v4/README.md; docs/design/hud_v4/brigade-builder.html; docs/design/proposals/brigade-saved-list.html (variant A); GDD "Brigades (brigade builder, planned – TASK-345a to 345f)"; ARCHITECTURE "Localization"
 - **Model**: sonnet
 - **Topic**: Two-layer game
 
@@ -48,7 +48,7 @@ New chapter: building and saving a brigade.
 - 2026-12-28 (human): drag and drop with slots; units on the left by category, slots in the middle; technical drawings instead of 3D renders; small controls; the game logo beside Back.
 - 2026-12-28 **[ASSUMPTION]**: until 345d the screen is reachable from the main menu, without "Fight".
 - 2026-12-31 (needed by 345d): the screen takes a point limit (250 or 350, default 350) and a faction from its caller, and goes back to that caller with the chosen brigade.
-- Open for the implementer: the mock-up has no list of the player's own saved brigades; it needs a small addition to the design (`/design-ui`), next to "Start from".
+- 2026-12-31 **[ASSUMPTION, chosen by the agent in the autonomous run, the human has not seen it]**: the player's saved brigades are behind a button "Open" between Clear and Save: a list standing on the ribbon, right-aligned, 330 px wide (`docs/design/proposals/brigade-saved-list.html`, variant A). A row: name, units, points; a click loads it (can be undone), ✕ asks in the row "Delete X?" with Delete / Keep; a broken one shows its first problem in red instead of the units; only brigades of the shown faction; files that can not be read are listed dimmed as "Can not be read". A taken name asks in the same place: "You already have a brigade called X." Replace it / Cancel. The problems of the brigade on the screen stand in red under the slots, and Fight is dimmed until they are gone. Reason: a line of buttons under "Start from" (variant B) wraps after four or five brigades and has no room for points, problems and delete.
 
 ## Implementation notes
 
