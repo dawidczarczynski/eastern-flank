@@ -125,3 +125,4 @@ Strikes, politics.
 - No perf suite and no README shot: only the HUD of the operational map changed.
 - Known, not from this task: on a zoomed-in map the air defence layer sometimes prints "Invalid polygon data, triangulation failed" (`staff_map_air_defence_layer.gd`, not touched here).
 - On a crowded, fully zoomed-out map the words can stand some way from their target (about 300 px at 1440x900); the white corners and the row Target tell which one it is.
+- Final state after the merge with master (345d): `tools/check.sh` 5521 tests, 1 failed (`test_politics_screen` still expected the arrows to stop at the first country; corrected, the file passes). Weapon notes wrap to two lines.

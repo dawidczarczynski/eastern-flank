@@ -121,7 +121,7 @@ func test_arrow_keys_change_the_country() -> void:
 	hud.page().details(&"declare_hostilities").earlier.pressed.emit()
 	assert_eq(hud.target_country(), choices[0]["country"])
 	hud.handle_key(KEY_LEFT)
-	assert_eq(hud.target_country(), choices[0]["country"], "stops at the first")
+	assert_eq(hud.target_country(), choices[-1]["country"], "wraps round to the last")
 	map.free()
 
 
