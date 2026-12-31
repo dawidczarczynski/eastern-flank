@@ -12,6 +12,8 @@
 
 The battlefield shows and remembers what happened on it – craters, burnt and felled forest, ruined houses, broken bridges – and where it matters for play, the damage changes cover, sight, movement and crossings.
 
+**Direction from the human, 2026-12-31**: everything will be destructible – bridges, roads, buildings. Proposal to discuss in this study: every kind has a few fixed states (whole / damaged / destroyed) as rules, not free physics; the look follows the state; first bridges, then buildings, then roads. The missions of TASK-352 (hold the bridges) need the bridge part.
+
 ## Acceptance criteria (testable)
 
 - [ ] GDD section "Terrain destruction" written by the game-designer, approved by the human: kinds of damage (crater field, burnt / felled forest, damaged / ruined building, destroyed bridge, burnt field), what causes each (weapon classes, HE amount, fire), and per kind whether it is **rules** (state, changes cover / LOS / move cost / crossing) or **look only**.
