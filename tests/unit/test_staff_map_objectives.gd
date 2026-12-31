@@ -57,26 +57,20 @@ func test_main_rows_frame_the_two_ends_of_the_link() -> void:
 	assert_eq(names, ["Калининград", "Гродна"] as Array[String], "the biggest places")
 
 
-func test_selected_flag_follows_the_index() -> void:
-	var rows := StaffMapObjectivesModel.rows(_state(), 0, 2)
-	for i in rows.size():
-		assert_eq(rows[i]["selected"], i == 2)
-
-
-func test_main_chips_follow_the_link_status() -> void:
+func test_main_titles_follow_the_link_status() -> void:
 	var state := _state()
 	var def := state.definition
 	var nato: Dictionary = StaffMapObjectivesModel.rows(state, 0)[0]
-	assert_eq(nato["chip"], "CONNECTED")
+	assert_eq(nato["title"], "Road to Kaunas open")
 	assert_eq(nato["status"], StaffMapObjectivesModel.MINE)
 	assert_false(nato["alert"])
 	var russia: Dictionary = StaffMapObjectivesModel.rows(state, 1)[0]
-	assert_eq(russia["chip"], "NOT CONNECTED")
+	assert_eq(russia["title"], "No road to Belarus yet")
 	assert_eq(russia["status"], StaffMapObjectivesModel.NONE)
 	assert_false(russia["alert"])
 	state.hex_holders[def.nato_link_to] = 1
 	nato = StaffMapObjectivesModel.rows(state, 0)[0]
-	assert_eq(nato["chip"], "CUT")
+	assert_eq(nato["title"], "Road to Kaunas cut")
 	assert_eq(nato["status"], StaffMapObjectivesModel.THEIRS, "a cut link is bad for NATO")
 	assert_true(nato["alert"])
 	assert_eq(nato["tag"], "SUWAŁKI ↔ KAUNAS ▪ CUT +%d" % def.gap_open_points)
@@ -84,7 +78,7 @@ func test_main_chips_follow_the_link_status() -> void:
 		state.hex_holders[hex] = 1
 	state.corridor_closed_rounds = 2
 	russia = StaffMapObjectivesModel.rows(state, 1)[0]
-	assert_eq(russia["chip"], "CONNECTED")
+	assert_eq(russia["title"], "Road to Belarus open")
 	assert_eq(russia["status"], StaffMapObjectivesModel.MINE)
 	assert_true(russia["alert"])
 	assert_eq(russia["tag"], "KALININGRAD ↔ BELARUS ▪ 2/%d" % def.closed_rounds_to_win)
@@ -99,15 +93,34 @@ func test_holder_flips_status_for_the_viewer() -> void:
 	var russia := StaffMapObjectivesModel.rows(state, 1)
 	assert_eq(nato[nato.size() - 1]["status"], StaffMapObjectivesModel.MINE)
 	assert_eq(russia[russia.size() - 1]["status"], StaffMapObjectivesModel.THEIRS)
-	assert_eq(nato[nato.size() - 1]["chip"], "HELD BY US")
-	assert_eq(russia[russia.size() - 1]["chip"], "HELD BY ENEMY")
-
-
-func test_round_line_names_the_limit() -> void:
-	var state := _state()
-	assert_true(
-		StaffMapObjectivesModel.round_line(state).contains(str(state.definition.round_limit))
+	assert_eq(nato[nato.size() - 1]["lines"][0], "You hold it.")
+	assert_eq(
+		russia[russia.size() - 1]["lines"][0], "NATO holds it. Move a brigade there to take it."
 	)
+
+
+func test_window_words_and_points_are_the_viewers_own() -> void:
+	var state := _state()
+	var def := state.definition
+	state.turn = 3
+	for viewer in 2:
+		var window := StaffMapObjectivesModel.window(state, viewer)
+		assert_eq(window["heading"], window["rows"][0]["label"])
+		assert_eq(
+			window["line"],
+			(
+				"Turn 3 of %d. Who is at least %d points ahead at the end wins."
+				% [def.round_limit, def.draw_margin]
+			)
+		)
+		assert_eq(window["points"], OperationVictory.side_score(state, def, viewer)["total"])
+		var most := 0
+		for row: Dictionary in window["rows"]:
+			most += row["points"]
+		assert_eq(window["most"], most)
+	state.escalation_caused[0] = 2
+	assert_true(StaffMapObjectivesModel.window(state, 0)["cost"].ends_with("So far: 6."))
+	assert_true(StaffMapObjectivesModel.window(state, 1)["cost"].ends_with("So far: 0."))
 
 
 func test_window_builds_a_row_per_objective() -> void:
@@ -130,12 +143,11 @@ func test_main_card_texts_per_viewer() -> void:
 	var nato: Dictionary = StaffMapObjectivesModel.rows(state, 0)[0]
 	var russia: Dictionary = StaffMapObjectivesModel.rows(state, 1)[0]
 	assert_eq(nato["label"], "Keep Suwałki connected with Kaunas")
-	assert_eq(nato["ends_text"], "SUWAŁKI ↔ KAUNAS")
 	assert_eq(nato["points"], def.gap_open_points)
 	assert_eq(nato["need"], 0, "no counter for NATO")
 	assert_eq(nato["progress"], "")
 	assert_eq(
-		nato["rule"],
+		nato["lines"][0],
 		(
 			"Any land route without enemy hexes counts. +%d at the end while connected."
 			% def.gap_open_points
@@ -143,13 +155,12 @@ func test_main_card_texts_per_viewer() -> void:
 	)
 	assert_eq(nato["tag"], "SUWAŁKI ↔ KAUNAS ▪ CONNECTED +%d" % def.gap_open_points)
 	assert_eq(russia["label"], "Connect Kaliningrad with Belarus")
-	assert_eq(russia["ends_text"], "KALININGRAD ↔ BELARUS")
 	assert_eq(russia["points"], def.corridor_points)
 	assert_eq(russia["need"], need)
 	assert_eq(russia["closed_rounds"], 3)
-	assert_eq(russia["progress"], "3 / %d" % need)
+	assert_eq(russia["progress"], "3 of %d turns in a row" % need)
 	assert_eq(
-		russia["rule"],
+		russia["lines"][0],
 		(
 			(
 				"Any route of land held by us counts. Connected %d rounds in a row: "
@@ -161,21 +172,12 @@ func test_main_card_texts_per_viewer() -> void:
 	assert_eq(russia["tag"], "KALININGRAD ↔ BELARUS ▪ 3/%d" % need)
 
 
-func test_section_headers() -> void:
-	var state := _state()
-	assert_eq(StaffMapObjectivesModel.main_header(), "Main objective")
-	assert_eq(
-		StaffMapObjectivesModel.side_header(state),
-		"Side objectives - scored at the end, round %d" % state.definition.round_limit
-	)
-
-
 func test_every_side_row_says_who_it_scores_for() -> void:
 	var state := _state()
 	for viewer in 2:
 		var rows := StaffMapObjectivesModel.rows(state, viewer)
 		for i in range(1, rows.size()):
-			assert_true(String(rows[i]["sub"]).begins_with("Scores for"), rows[i]["label"])
+			assert_true(String(rows[i]["lines"][1]).begins_with("Counts "), rows[i]["label"])
 
 
 func test_window_selection_wraps_and_enter_centres() -> void:
@@ -206,14 +208,14 @@ func test_window_selection_wraps_and_enter_centres() -> void:
 	window.free()
 
 
-func test_rows_are_tall_enough_for_their_content() -> void:
+func test_the_corridor_shows_its_progress() -> void:
+	var state := _state()
+	state.corridor_closed_rounds = 2
 	var window := StaffMapObjectivesWindow.new()
-	window.show_objectives(_state(), 0)
-	assert_true(
-		window.row_button(0).get_combined_minimum_size().y >= 70.0, "main card: title + rule"
-	)
-	for i in range(1, window.row_count()):
-		assert_true(window.row_button(i).get_combined_minimum_size().y >= 46.0)
+	window.show_objectives(state, 1)
+	assert_true(window.texts().has("2 of 5 turns in a row"), str(window.texts()))
+	window.show_objectives(state, 0)
+	assert_false(window.texts().has("2 of 5 turns in a row"), "NATO never reads it")
 	window.free()
 
 
@@ -241,16 +243,19 @@ func test_click_on_a_row_button_centres_it() -> void:
 	window.free()
 
 
-func test_ring_keeps_an_outline_until_cleared() -> void:
-	var ring := StaffMapJournalRing.new()
+func test_ring_stays_until_cleared_and_follows_the_map() -> void:
+	var ring := StaffMapPlaceRing.new()
 	var hexes: Array[Vector2i] = [Vector2i(1, 1), Vector2i(2, 1)]
-	ring.show_selection(hexes, Vector2i(1, 1), Vector2.ZERO)
-	var screen := func(c: Vector2i) -> Vector2: return Vector2(c) * 40.0
-	ring.tick(StaffMapJournalRing.SECONDS + 0.5, screen)
-	assert_true(ring.is_active(), "outline stays after the pulse")
-	assert_eq(ring.outline_hexes(), hexes)
-	ring.clear_outline()
+	ring.show_at(hexes)
+	ring.follow(func(c: Vector2i) -> Vector2: return Vector2(c) * 40.0, Rect2(0, 0, 10, 30))
+	assert_true(ring.is_active())
+	assert_eq(ring.hexes(), hexes)
+	var window := Rect2(10, 50, 300, 200)
+	assert_eq(StaffMapPlaceRing.line_start(Vector2(600, 90), window), Vector2(310, 90))
+	assert_eq(StaffMapPlaceRing.line_start(Vector2(600, 700), window), Vector2(310, 250), "below")
+	ring.clear()
 	assert_false(ring.is_active())
+	assert_false(ring.visible)
 	ring.free()
 
 

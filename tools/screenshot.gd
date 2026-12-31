@@ -1138,7 +1138,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## window:<menu|exit|unsaved|report|levels|border|enemymove|none> (one window of the HUD v4 map,
 ## TASK-346j; none closes it), hoverinst:<installation id> (the card of an installation),
 ## objectives[:<row>] (the objectives window, that row selected, TASK-177),
-## journal[:<strikes|battles|moves|politics>] (the journal window with that chip, TASK-148b),
+## journal[:<strikes|battles|moves|politics|all>[:<row>]] (the journal with that filter, that line
+## clicked, TASK-148b),
 ## politics (the --debug panel),
 ## strike:<means>[:<target id>[:fire[:chip]]] (the Strikes tab with that weapon; with a target the
 ## words beside it, with fire the strike is made and its report shown, with chip its short line),
@@ -1146,6 +1147,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## escalate:<steps> (raises the escalation level by NATO, TASK-115; stops at the cap, TASK-140),
 ## collapse:<player> (cuts its strength to a third in the state, so that side is collapsing,
 ## TASK-140), nuclear:<player> (that player's nuclear attack: the end notice, TASK-140),
+## ended:<winner -1|0|1>[:aside] (the last turn is over: the end of the campaign with the score, or
+## the line that brings it back, TASK-346k),
 ## turn:<player> (hands the turn to that player in the state, a still-image shortcut),
 ## support[:russia][:ghost] (the support window of the Politics tab; with ghost a package request
 ## and its ghost counters, TASK-121),
@@ -1154,11 +1157,11 @@ func _fail(message: String, exit_code: int) -> void:
 ## endturn (after the orders:
 ## ends the move, skips the slide, TASK-092e),
 ## contact:<attacker id>:<defender id> (moves the attacker next to the defender and starts the
-## battle, TASK-094a: dimmed map and contact notice; repeat for a queue),
+## battle, TASK-094a: the screen "battle begins"; repeat for a queue), aside (after contact:…, the
+## battle put aside to look at the map),
 ## contactmap:<col>:<row>:<col>:<row> (the debug contact-map panel with that attacker / defender
 ## hex pair picked and its cut outlined, TASK-094b), result (after contact:… – resolves the
-## first battle as a demo win of the attacker and shows the short result notice, TASK-094c;
-## resulttab:<0|1> selects that side's tab, 0 = attacker),
+## first battle as a demo win of the attacker and shows its result, TASK-094c),
 ## e.g. SCREENSHOT_SCENE=staff_map SCREENSHOT_STAFF_MAP=pitch:0,zoom:max,focus:30:20,grid.
 ## SCREENSHOT_SELECT_UNIT=<unit id> selects that unit (reach wash) and hovers a
 ## tile two columns right of it (path dots). Runs once the scene's _ready has finished.
@@ -1393,9 +1396,9 @@ func _apply_staff_map_state(spec: String) -> void:
 	var contacts: Array = []
 	var contact_map: Array = []
 	var show_result := false
-	var result_tab := -1
+	var put_aside := false
 	var no_hud := false
-	var journal_filter: Variant = null
+	var journal: Array = []
 	for token in spec.split(",", false):
 		var parts := token.strip_edges().split(":")
 		match parts[0]:
@@ -1444,8 +1447,16 @@ func _apply_staff_map_state(spec: String) -> void:
 				contacts.append(parts)
 			"result":
 				show_result = true
-			"resulttab":
-				result_tab = int(parts[1]) if parts.size() == 2 else 0
+			"aside":  # the waiting battle of contact:… put aside
+				put_aside = true
+			"ended":  # ended:<winner>[:aside] – the scored end of the campaign
+				var over := map.simulation().state
+				over.turn = over.definition.round_limit + 1
+				var winner := parts[1].to_int() if parts.size() > 1 else 0
+				for event in OperationVictory.end(over, winner, &"round_limit", -1):
+					map.simulation().event_emitted.emit(event)
+				if parts.has("aside"):
+					map.escalation_hud().put_aside()
 			"contactmap":
 				if parts.size() != 5:
 					printerr("ERROR: invalid SCREENSHOT_STAFF_MAP token '%s'" % token)
@@ -1480,8 +1491,8 @@ func _apply_staff_map_state(spec: String) -> void:
 				map.open_objectives()
 				if parts.size() > 1:
 					map.objectives_window().select_row(parts[1].to_int())
-			"journal":  # journal[:<strikes|battles|moves|politics>] – the journal window, TASK-148b
-				journal_filter = parts[1] if parts.size() > 1 else ""
+			"journal":  # journal[:<filter>[:<row>]] – the journal, a line clicked, TASK-148b
+				journal = parts
 			"escalate":
 				var steps := parts[1].to_int() if parts.size() > 1 else 1
 				for event in EscalationRules.raise(
@@ -1595,20 +1606,21 @@ func _apply_staff_map_state(spec: String) -> void:
 		_start_contact(map, StringName(contact[1]), StringName(contact[2]))
 	if show_result:
 		map.debug_result_notice()
-		if result_tab >= 0:
-			map.result_notice().select_side(result_tab)
+	if put_aside:
+		map.contacts().put_aside()
 	if end_turn_after:  # the orders run, the slide is skipped, the mover's report is shown
 		var mover := map.simulation().state.current_player
 		map.end_turn()
 		map.skip_slide()
 		map.set_viewer(mover)
-	if journal_filter != null:
+	if not journal.is_empty():
 		map.open_journal()
 		var chip := {
 			"strikes": &"strike", "battles": &"battle", "moves": &"move", "politics": &"politics"
 		}
-		map.journal_window().set_filter(chip.get(journal_filter, &""))
-	map.settle_dock()  # no frames run: the dock slide (TASK-174a) is jumped to its end
+		map.journal_window().set_filter(chip.get(journal[1] if journal.size() > 1 else "", &""))
+		if journal.size() > 2:
+			map.journal_window().click_row(journal[2].to_int())
 	if select_id != &"" or not orders.is_empty():
 		map.select_formation(select_id)
 	if route_posture > 0:

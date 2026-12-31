@@ -1,12 +1,13 @@
 class_name StaffMapJournalText
 extends RefCounted
 ## Pure texts of the operational journal window (TASK-148b, docs/design/operational_map/
-## operational_journal.html, variant A): the sentence of every journal entry kind in the words of
-## the viewing side ("We struck ...", "Enemy ... on our airfield"; never NATO / Russia), the tag,
-## the side shape, the place line and the turn header. Reads an `OperationalJournal.Entry` and the
+## operational_journal.html, HUD v4: TASK-346k): the sentence of every journal entry kind in the
+## words of the viewing side ("We struck ...", "Enemy ... on our airfield"; never NATO / Russia),
+## the side, the place line and the heading of a turn. Reads an `OperationalJournal.Entry` and the
 ## state; no nodes, no rules. Political lines are bare effects, never who decided.
 ##
-## A line model: {tag, side (&"own" / &"enemy" / &"neutral"), parts: [[text, style], ...], place}.
+## A line model: {category, side (&"own" / &"enemy" / &"neutral"), parts: [[text, style], ...],
+## place}.
 ## Styles of a part: &"plain", &"bold" (means), &"hit" (amber), &"icpt" (intercepted), &"bad".
 
 const PLAIN := &"plain"
@@ -19,15 +20,14 @@ const OWN := &"own"
 const ENEMY := &"enemy"
 const NEUTRAL := &"neutral"
 
-## Filter ids of the chips, in display order; "" = all.
+## Filter ids, in display order; "" = all.
 const FILTERS: Array[StringName] = [&"", &"strike", &"battle", &"move", &"politics"]
-const TAGS := {&"strike": "STR", &"battle": "BTL", &"move": "MOV", &"politics": "POL"}
 const FILTER_LABELS := {
-	&"": "ALL",
-	&"strike": "STRIKES",
-	&"battle": "BATTLES",
-	&"move": "MOVES",
-	&"politics": "POLITICS"
+	&"": "All",
+	&"strike": "Strikes",
+	&"battle": "Battles",
+	&"move": "Moves",
+	&"politics": "Politics"
 }
 ## "our airfield" etc.: the viewer's own installation hit by an enemy strike (a whole phrase, so
 ## languages with grammatical gender can agree the possessive).
@@ -54,7 +54,6 @@ static func line(
 ) -> Dictionary:
 	var parts: Array = _parts(entry, viewer, state)
 	return {
-		"tag": TAGS.get(entry.category, ""),
 		"side": _side(entry, viewer, state),
 		"parts": parts,
 		"place": _battle_name_line(entry, viewer, namer),
@@ -122,21 +121,16 @@ static func shown(entry: OperationalJournal.Entry, viewer: int, state: Operation
 	return StaffMapObjectivesModel.concerns(state, viewer, event)
 
 
-## Header of a turn: {title: "TURN 5", date: "14 JUN", range: "DAY 06–18", text: both joined}.
-static func turn_header(turn: int, state: OperationalState) -> Dictionary:
-	var iso := OperationalClock.date(turn, state.start_date)
-	var date := ""
-	var parts := iso.split("-")
-	if parts.size() == 3:
-		date = ("%d %s" % [int(parts[2]), StaffMapTurnBar.MONTHS[clampi(int(parts[1]) - 1, 0, 11)]])
-	var hours := OperationalClock.time_of_day(turn).replace(":00", "")
-	var range_text := "%s %s" % [_t("DAY") if OperationalClock.is_day(turn) else _t("NIGHT"), hours]
-	return {
-		"title": "%s %d" % [_t("TURN"), turn],
-		"date": date,
-		"range": range_text,
-		"text": range_text if date == "" else "%s · %s" % [date, range_text],
-	}
+## "15 June, day, turn 5" ("Day, turn 5" without a start date); the current turn adds "(now)".
+static func heading(turn: int, state: OperationalState) -> String:
+	var date := OperationalClock.date(turn, state.start_date)
+	var part := _t("day") if OperationalClock.is_day(turn) else _t("night")
+	var words := _t("%s, turn %d") % [part, turn]
+	if date != "":
+		words = "%s, %s" % [MenuContinuePage.day_text(date), words]
+	else:
+		words = words.left(1).to_upper() + words.substr(1)
+	return _t("%s (now)") % words if turn == state.turn else words
 
 
 static func empty_text() -> String:

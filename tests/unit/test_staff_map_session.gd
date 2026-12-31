@@ -2,7 +2,7 @@ extends TestCase
 ## Staff map <-> battle hand-off (TASK-094c, controller level): Play battle hands the simulation
 ## and the view to Session and opens the battle scene; the staff map built afterwards takes the
 ## same simulation back with the same state snapshot, camera, viewer, selection and toggles, the
-## queue rebuilt from the state and the short result notice shown.
+## queue rebuilt from the state and the result shown.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 
@@ -35,7 +35,7 @@ func test_play_battle_and_return_keeps_state_and_view() -> void:
 	var state := simulation.state
 	for event in Fixtures.theatre_contact(state):
 		simulation.event_emitted.emit(event)
-	assert_true(map.contacts().notice.visible)
+	assert_true(map.contacts().screen.visible)
 	var own := state.formations[0]
 	map.select_formation(own.id)
 	map.debug_focus(Vector2(own.coord), map.zoom_limits().y * 0.5)
@@ -44,7 +44,8 @@ func test_play_battle_and_return_keeps_state_and_view() -> void:
 	map.open_scene = func(path: String) -> void: opened.append(path)
 	var before := state.snapshot()
 	var settings := map.view_settings()
-	map.contacts().notice.press_play()
+	map.contacts().screen.clock = func() -> int: return Time.get_ticks_msec() + 10000
+	map.contacts().screen.press_play()
 	assert_eq(opened, [Session.BATTLE_SCENE], "Play battle opens the battle scene")
 	assert_true(Session.in_battle())
 	map.free()
@@ -60,14 +61,11 @@ func test_play_battle_and_return_keeps_state_and_view() -> void:
 	assert_true(after != before, "the battle changed the operation (TASK-095)")
 	assert_eq(back.view_settings(), settings, "camera, viewer, selection and toggles restored")
 	assert_eq(back.selected_formation(), own.id)
-	assert_false(back.contacts().notice.visible, "the battle is resolved")
+	assert_false(back.contacts().screen.visible, "the battle is resolved")
 	assert_eq(back.contacts().pending_count(), 0)
 	var notice := back.result_notice()
 	assert_true(notice.visible, "the short result notice shows")
 	_assert_report_matches_state(notice, simulation.state)
-	assert_eq(notice.row_count(), 2, "one tab per formation")
-	assert_true(notice.summary_label().contains("Lost"), notice.summary_label())
-	assert_false(notice.summary_label().contains("→"), "no bare arrows")
 	notice.close()
 	assert_false(notice.visible)
 	back.skip_slide()  # the retreat slide of the report (TASK-095)
@@ -75,21 +73,20 @@ func test_play_battle_and_return_keeps_state_and_view() -> void:
 	back.free()
 
 
-## TASK-095: the after-action block has a line per formation and its "after" strength is the
-## strength the state has now (a destroyed formation is gone and says so).
+## TASK-095: the strength after the battle is the strength the state has now (a destroyed formation
+## is gone and says so).
 func _assert_report_matches_state(notice: StaffMapBattleResult, state: OperationalState) -> void:
-	assert_eq(notice.aftermath_count(), 2, "one after-action line per formation")
 	var surviving := 0
 	for i in 2:
-		var line := notice.aftermath_line(i)
-		assert_true(line.contains("→"), line)
-		if line.contains("DESTROYED"):
+		if notice.side_text(i, "fate") == "Destroyed":
 			continue
+		var words := notice.side_text(i, "strength")
 		var found := false
 		for formation in state.formations:
-			if line.contains("→ %d" % formation.strength()):
+			if words.begins_with("Strength %d of " % formation.strength()):
 				found = true
-		assert_true(found, "the line's after strength is a formation's strength: " + line)
+		assert_true(found, "a formation has this strength: " + words)
+		assert_true(notice.side_text(i, "readiness").begins_with("Readiness "))
 		surviving += 1
 	assert_true(surviving >= 1, "at least one fighter survives")
 
@@ -120,7 +117,7 @@ func test_aftermath_rows_from_events() -> void:
 			"retreat": 0,
 		},
 	]
-	var rows := StaffMapBattleResult.aftermath_rows(setup, events)
+	var rows := StaffMapBattleResultModel.aftermath_rows(setup, events)
 	assert_eq(rows.size(), 2)
 	assert_eq(rows[0]["player"], 1, "attacker first")
 	assert_eq(rows[0]["before"], 12)
@@ -128,7 +125,7 @@ func test_aftermath_rows_from_events() -> void:
 	assert_false(rows[0].has("retreat_to"))
 	assert_eq(rows[1]["player"], 0)
 	assert_eq(rows[1]["lost"], 7)
-	assert_eq(StaffMapBattleResult.aftermath_rows(setup, []), [])
+	assert_eq(StaffMapBattleResultModel.aftermath_rows(setup, []), [])
 
 
 ## TASK-120: Auto-resolve closes the battle on the staff map (no scene change) and shows the short
@@ -139,22 +136,49 @@ func test_auto_resolve_stays_on_the_staff_map() -> void:
 	var state := simulation.state
 	for event in Fixtures.theatre_contact(state):
 		simulation.event_emitted.emit(event)
-	assert_true(map.contacts().notice.auto_enabled())
+	assert_true(map.contacts().screen.visible)
 	var opened: Array[String] = []
 	map.open_scene = func(path: String) -> void: opened.append(path)
-	map.contacts().notice.press_auto()
+	map.contacts().screen.clock = func() -> int: return Time.get_ticks_msec() + 10000
+	map.contacts().screen.press_auto()
 	assert_eq(opened, [], "no battle scene loads")
 	assert_false(Session.in_battle())
 	assert_eq(state.pending_battles.size(), 0)
-	assert_false(map.contacts().notice.visible)
+	assert_false(map.contacts().screen.visible)
 	var notice := map.result_notice()
 	assert_true(notice.visible)
-	assert_eq(notice.row_count(), 2)
-	assert_true(notice.detail_count() >= 2, "company strengths per formation")
+	assert_true(notice.company_count(0) >= 1, "a line per company")
 	_assert_report_matches_state(notice, state)
+	assert_false(map.is_sliding(), "the retreat waits until the result is read")
+	assert_true(map._slide.has_pending(), "and is not lost")
+	notice.close()
+	assert_true(map.is_sliding(), "now it is seen")
+	assert_false(map.contacts().screen.visible)
+	map.skip_slide()
 	assert_eq(Session.battles.size(), 1)
 	assert_eq(Session.battles[0].resolution, &"auto")
 	assert_eq(Session.battles[0].commands.size(), 0)
+	map.free()
+
+
+## Two battles: the retreat of the first is seen between its result and the next battle.
+func test_the_next_battle_waits_for_the_retreat() -> void:
+	var map := _build()
+	var state := map.simulation().state
+	for skip in 2:
+		for event in Fixtures.theatre_contact(state, skip):
+			map.simulation().event_emitted.emit(event)
+	assert_eq(state.pending_battles.size(), 2)
+	for left: int in [1, 0]:
+		assert_true(map.auto_resolve())
+		assert_false(map.is_sliding())
+		var retreats := map._slide.has_pending()
+		map.result_notice().close()
+		assert_eq(map.is_sliding(), retreats)
+		if retreats:
+			assert_false(map.contacts().screen.visible, "it waits")
+		map.skip_slide()
+		assert_eq(map.contacts().screen.visible, left == 1)
 	map.free()
 
 
@@ -195,7 +219,7 @@ func test_save_and_continue_restore_the_pending_battle() -> void:
 		),
 		pending
 	)
-	assert_true(back.contacts().notice.visible, "the contact notice is back")
+	assert_true(back.contacts().screen.visible, "the waiting battle is back")
 	back.free()
 	DirAccess.remove_absolute(
 		ProjectSettings.globalize_path(CampaignSaver.path_for("suwalki_gap", dir))
@@ -217,10 +241,6 @@ func test_result_rows_sum_the_companies() -> void:
 		company.strength_start = spec[1]
 		company.strength_end = spec[2]
 		result.companies.append(company)
-	var rows := StaffMapBattleResult.sides(setup, result)
+	var rows := StaffMapBattleResultModel.sides(setup, result)
 	assert_eq(rows[0], {"player": 1, "formation_name": "F1", "before": 10, "after": 4})
 	assert_eq(rows[1], {"player": 0, "formation_name": "F0", "before": 5, "after": 3})
-	assert_eq(
-		StaffMapBattleResult.summary_text(rows[0]),
-		"Strength at start 10 · Strength left 4 · Lost 6 (60%)"
-	)

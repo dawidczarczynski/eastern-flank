@@ -2,7 +2,7 @@ class_name BattleBriefing
 extends FramedPanel
 ## Commander's briefing at the start of a campaign battle (TASK-094c, GDD "Player roles"): the
 ## formation, **Mission** (the task and the objectives in words) and **Intent** (the leader's
-## order, StaffMapContactNotice.intent_text) from `BattleSetup.Mission`, a Take command button
+## order, StaffMapContactModel.intent_text) from `BattleSetup.Mission`, a Take command button
 ## (Enter / Esc / click). HUD v3 frame with the dotted "CAPTION .... value" rows of the staff map's
 ## contact notice. The statics also give the battle HUD's one-line mission reminder.
 
@@ -117,7 +117,7 @@ static func loading_task(setup: BattleSetup, state: GameState, player: int) -> S
 static func intent(setup: BattleSetup, player: int) -> String:
 	if not has_mission(setup, player):
 		return ""
-	return StaffMapContactNotice.intent_text(setup.missions[player])
+	return StaffMapContactModel.intent_text(setup.missions[player])
 
 
 ## One line for the battle HUD: "Mission · Attack · Take the objective · 12 turns"; "" without a

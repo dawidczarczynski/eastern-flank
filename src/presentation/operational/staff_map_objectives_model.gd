@@ -23,13 +23,12 @@ const OWNER := {GAP: 0, CORRIDOR: 1}
 ## are never shown) - the viewer's main objective (tier `main`), then the side objectives of the
 ## viewer's side and the neutral ones (holder rule `any`, tier `side`). Each is {label, tier, hex
 ## (a main row: its first end), hexes (what a click frames: the hex, a main row: both ends),
-## selected (row index == `selected`), status (MINE / THEIRS / NONE), holder (translated), chip
-## (HELD BY US / CONNECTED / CUT ...), points, yours (always true), sub (the "scores for" line)};
-## the main row adds {kind (GAP / CORRIDOR), ends_text ("SUWAŁKI ↔ KAUNAS"), connected (bool),
-## alert (the link is in the state that hurts NATO: cut, or the corridor connected), closed_rounds,
-## need (0: no counter), progress ("k / 5", "" without a counter), rule, tag (the map layer's
-## tag)}. No route is part of a row: any route counts (connection objectives).
-static func rows(state: OperationalState, viewer: int, selected := -1) -> Array[Dictionary]:
+## status (MINE / THEIRS / NONE), title and lines (what the goals window writes), points, yours
+## (always true)}; the main row adds {kind (GAP / CORRIDOR), connected (bool), alert (the link is in
+## the state that hurts NATO: cut, or the corridor connected), closed_rounds, need (0: no counter),
+## progress ("2 of 5 turns in a row", "" without a counter), tag and words (the map layer's)}. No
+## route is part of a row: any route counts (connection objectives).
+static func rows(state: OperationalState, viewer: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var def := state.definition
 	if def == null:
@@ -52,33 +51,45 @@ static func rows(state: OperationalState, viewer: int, selected := -1) -> Array[
 					"hex": hex,
 					"hexes": [hex] as Array[Vector2i],
 					"status": _status(holder, viewer),
-					"holder": _holder_text(state, holder),
-					"chip": _chip_text(holder, viewer),
+					"title": _t(objective.display_name),
+					"lines": _side_lines(state, holder, viewer, any),
 					"points": objective.points,
 					"yours": true,
-					"sub":
-					(
-						_t("Scores for whoever holds it")
-						if any
-						else _t("Scores for %s") % StaffMapTurnBar.side_name(state, viewer)
-					),
 				}
 			)
 		)
-	for i in result.size():
-		result[i]["selected"] = i == selected
 	return result
 
 
-## Header of the main section.
-static func main_header() -> String:
-	return _t("Main objective")
-
-
-## "Side objectives - scored at the end, round 30".
-static func side_header(state: OperationalState) -> String:
-	var limit := 0 if state.definition == null else state.definition.round_limit
-	return _t("Side objectives - scored at the end, round %d") % limit
+## The goals window for `viewer`: {heading, line (the turn and how the operation is won), points
+## (what the viewer's side would have if the war ended today), most (all it can have), rows, cost
+## (what raising the war takes)}. Never the enemy's points.
+static func window(state: OperationalState, viewer: int) -> Dictionary:
+	var def := state.definition
+	var all := rows(state, viewer)
+	if def == null:
+		return {"heading": _t("Goals"), "line": "", "points": 0, "most": 0, "rows": all, "cost": ""}
+	var most := 0
+	for row in all:
+		most += int(row["points"])
+	var penalty := -OperationVictory.penalty(state, def, viewer)
+	var has_main: bool = not all.is_empty() and all[0]["tier"] == MAIN
+	return {
+		"heading": all[0]["label"] if has_main else _t("Goals"),
+		"line":
+		(
+			_t("Turn %d of %d. Who is at least %d points ahead at the end wins.")
+			% [maxi(state.turn, 1), def.round_limit, maxi(def.draw_margin, 1)]
+		),
+		"points": OperationVictory.side_score(state, def, viewer)["total"],
+		"most": most,
+		"rows": all,
+		"cost":
+		(
+			_t("Each level you raise the war costs %d points. So far: %d.")
+			% [def.escalation_penalty, penalty]
+		),
+	}
 
 
 ## The two hexes that stand for the ends of a main objective's link on the map: NATO's
@@ -153,7 +164,14 @@ static func _main_row(state: OperationalState, kind: StringName) -> Dictionary:
 	var points := def.gap_open_points if gap else def.corridor_points
 	var ends := link_ends(state, kind)
 	var ends_text := _t("SUWAŁKI ↔ KAUNAS") if gap else _t("KALININGRAD ↔ BELARUS")
-	var progress := "" if gap else "%d / %d" % [state.corridor_closed_rounds, need]
+	var progress := (
+		"" if gap else _t("%d of %d turns in a row") % [state.corridor_closed_rounds, need]
+	)
+	var title: String
+	if gap:
+		title = _t("Road to Kaunas open") if connected else _t("Road to Kaunas cut")
+	else:
+		title = _t("Road to Belarus open") if connected else _t("No road to Belarus yet")
 	var tag := (
 		"%s ▪ %s +%d" % [ends_text, chip, points]
 		if gap
@@ -167,37 +185,31 @@ static func _main_row(state: OperationalState, kind: StringName) -> Dictionary:
 		"hex": ends[0] if not ends.is_empty() else Vector2i.MAX,
 		"hexes": ends,
 		"status": status,
-		"holder": chip,
-		"chip": chip,
+		"title": title,
+		"lines": [_main_rule(gap, points, need)] as Array[String],
 		"points": points,
 		"yours": true,
-		"sub": "",
-		"ends_text": ends_text,
 		"connected": connected,
 		"alert": connected != gap,
 		"closed_rounds": 0 if gap else state.corridor_closed_rounds,
 		"need": need,
 		"progress": progress,
-		"rule":
-		(
-			(
-				_t("Any land route without enemy hexes counts. +%d at the end while connected.")
-				% points
-			)
-			if gap
-			else (
-				_t(
-					(
-						"Any route of land held by us counts. Connected %d rounds in a row: "
-						+ "we win at once; otherwise +%d at the end while connected."
-					)
-				)
-				% [need, points]
-			)
-		),
 		"tag": tag,
 		"words": _main_words(state, gap, connected, points, need),
 	}
+
+
+static func _main_rule(gap: bool, points: int, need: int) -> String:
+	if gap:
+		return (
+			_t("Any land route without enemy hexes counts. +%d at the end while connected.")
+			% points
+		)
+	var rule := (
+		"Any route of land held by us counts. Connected %d rounds in a row: "
+		+ "we win at once; otherwise +%d at the end while connected."
+	)
+	return _t(rule) % [need, points]
 
 
 ## The main objective in plain words for the HUD v4 map (it stands beside the dotted road).
@@ -214,16 +226,24 @@ static func _main_words(
 	return _t("This road is cut, open it for +%d") % points
 
 
-static func _chip_text(holder: int, viewer: int) -> String:
-	if holder < 0:
-		return _t("NOBODY")
-	return _t("HELD BY US") if holder == viewer else _t("HELD BY ENEMY")
-
-
-## "ROUND 4 / 30".
-static func round_line(state: OperationalState) -> String:
-	var limit := 0 if state.definition == null else state.definition.round_limit
-	return _t("ROUND %d / %d") % [maxi(state.turn, 1), limit]
+## Who holds a side objective, how to take it and for whom it counts.
+static func _side_lines(
+	state: OperationalState, holder: int, viewer: int, any: bool
+) -> Array[String]:
+	var lines: Array[String] = []
+	if holder == viewer:
+		lines.append(_t("You hold it."))
+	else:
+		var who := (
+			_t("Nobody holds it.")
+			if holder < 0
+			else _t("%s holds it.") % StaffMapTurnBar.side_name(state, holder)
+		)
+		lines.append("%s %s" % [who, _t("Move a brigade there to take it.")])
+	lines.append(
+		_t("Counts for whoever holds it at the end.") if any else _t("Counts only for your side.")
+	)
+	return lines
 
 
 ## Whether `viewer` follows the objective of an `objective_changed` event (TASK-177): each side sees
@@ -299,10 +319,6 @@ static func _status(holder: int, viewer: int) -> StringName:
 	if holder < 0:
 		return NONE
 	return MINE if holder == viewer else THEIRS
-
-
-static func _holder_text(state: OperationalState, holder: int) -> String:
-	return _t("NOBODY") if holder < 0 else StaffMapTurnBar.side_name(state, holder).to_upper()
 
 
 static func _t(key: String) -> String:

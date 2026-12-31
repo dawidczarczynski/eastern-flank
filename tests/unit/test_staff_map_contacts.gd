@@ -1,6 +1,6 @@
 extends TestCase
-## Contact notice of the staff map (TASK-094a): a scripted contact shows the notice with both
-## names, the queue and the odds; resolving closes it and End turn works again.
+## The waiting battles of the staff map (TASK-094a, 346k): a scripted contact brings up the screen
+## "battle begins"; it can be put aside; resolving closes it and End turn works again.
 
 static var _map: StaffMap
 static var _previous_locale: String
@@ -52,39 +52,41 @@ func _pair(index: int) -> Array[Formation]:
 	return [enemy[index], own[index]]
 
 
-func test_contact_shows_notice_and_resolving_closes_it() -> void:
+func _press(keycode: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	_map._unhandled_input(event)
+
+
+## The moment in which a new screen does not hear an answer is over.
+func _wait() -> void:
+	var later := Time.get_ticks_msec() + 10000
+	_map.contacts().screen.clock = func() -> int: return later
+
+
+func test_contact_shows_the_screen_and_resolving_closes_it() -> void:
 	var state := _map.simulation().state
 	var contacts := _map.contacts()
-	assert_false(contacts.notice.visible)
+	var screen := contacts.screen
+	assert_false(screen.visible)
 	var pair := _pair(0)
 	_contact(pair[0], pair[1])
 	assert_eq(state.pending_battles.size(), 1)
-	var notice := contacts.notice
-	assert_true(notice.visible, "notice shows")
-	assert_true(contacts.scrim.visible, "map dims")
-	assert_eq(notice.name_text(0), tr_upper(pair[0].display_name), "attacker first")
-	assert_eq(notice.name_text(1), tr_upper(pair[1].display_name))
-	assert_false(notice.counter(0).is_own(), "the Russian attacker is the enemy to NATO")
-	assert_true(notice.counter(1).is_own())
-	assert_true(notice.title_text().begins_with("DEFENCE"), notice.title_text())
-	assert_true(notice.odds_line().begins_with("1 : "), notice.odds_line())
-	assert_true(notice.role_text(0).ends_with("ATTACKER"), notice.role_text(0))
-	assert_true(notice.row_text("MISSION").begins_with("ATTACK"), notice.row_text("MISSION"))
+	assert_true(screen.visible)
+	assert_eq(screen.side_text(0, "name"), tr(pair[1].display_name), "own side first")
+	assert_eq(screen.side_text(1, "name"), tr(pair[0].display_name))
+	assert_true(screen.title_text().begins_with("Defence"), screen.title_text())
 	for side in 2:  # TASK-099b: both sides' conditions are listed before the choice
-		assert_true(notice.conditions_text(side, 0).begins_with("FIRE SUPPORT"))
-	assert_true(notice.play_enabled(), "Play battle is on (TASK-094c)")
-	assert_eq(notice.reason_text(), "")
-	assert_false(notice.resolve_visible(), "no debug button without --debug")
-	assert_true(contacts.queue.visible)
-	assert_eq(contacts.queue.row_count(), 1)
-	assert_true(contacts.queue.row_text(0).contains("NOW"), contacts.queue.row_text(0))
+		assert_true(screen.side_text(side, "support").begins_with("Fire support"))
+	assert_false(screen.resolve.visible, "no debug button without --debug")
+	assert_eq(screen.queue_texts(), [] as Array[String], "one battle: no queue")
 	assert_false(_map.end_turn(), "End turn is blocked by the pending battle")
 	assert_true(_map.turn_bar().end_button().disabled)
 	assert_true(contacts.resolve_as_draw(), "the debug draw resolves it")
 	assert_eq(state.pending_battles.size(), 0)
-	assert_false(notice.visible)
-	assert_false(contacts.scrim.visible)
-	assert_false(contacts.queue.visible)
+	assert_false(screen.visible)
+	assert_false(contacts.waiting.visible)
 	assert_false(_map.turn_bar().end_button().disabled, "End turn is back")
 	assert_true(_map.end_turn())
 
@@ -97,30 +99,97 @@ func test_two_contacts_queue_in_order() -> void:
 	_contact(first[0], first[1])
 	_contact(second[0], second[1])
 	assert_eq(state.pending_battles.size(), 2)
-	assert_eq(contacts.queue.row_count(), 2)
-	assert_true(contacts.queue.row_text(1).contains("NEXT"), contacts.queue.row_text(1))
-	assert_eq(contacts.notice.name_text(0), tr_upper(first[0].display_name))
-	assert_true(contacts.notice.tab_right_text.ends_with("1/2"), contacts.notice.tab_right_text)
+	var words := contacts.screen.queue_texts()
+	assert_eq(words[0], "2 battles wait")
+	assert_true(words.has("Now") and words.has("Next"), str(words))
+	assert_eq(contacts.screen.side_text(1, "name"), tr(first[0].display_name))
 	contacts.resolve_as_draw()
-	assert_true(contacts.notice.visible, "the second contact follows")
-	assert_eq(contacts.notice.name_text(0), tr_upper(second[0].display_name))
-	assert_eq(contacts.queue.row_count(), 1)
+	assert_true(contacts.screen.visible, "the second contact follows")
+	assert_eq(contacts.screen.side_text(1, "name"), tr(second[0].display_name))
+	assert_eq(contacts.screen.queue_texts(), [] as Array[String])
 	contacts.resolve_as_draw()
-	assert_false(contacts.notice.visible)
+	assert_false(contacts.screen.visible)
 
 
-func test_odds_and_mission_text() -> void:
-	assert_eq(StaffMapContactNotice.odds_text(10, 14), "1 : 1.4")
-	assert_eq(StaffMapContactNotice.odds_text(0, 5), "–")
-	var mission := BattleSetup.Mission.new()
-	mission.task = &"attack"
-	mission.intent_key = ContactRules.INTENT_MOVE
-	mission.intent_args = [3, 4]
-	assert_true(StaffMapContactNotice.mission_text(mission).begins_with("Attack · Advance to hex "))
+func test_the_battle_can_be_put_aside_and_brought_back() -> void:
+	var contacts := _map.contacts()
+	var pair := _pair(0)
+	_contact(pair[0], pair[1])
+	_press(KEY_ESCAPE)
+	assert_true(contacts.screen.visible, "a key pressed as it appears is not an answer")
+	_wait()
+	_press(KEY_J)
+	assert_false(_map.journal_window().is_open(), "the map's keys wait")
+	_press(KEY_ESCAPE)
+	assert_false(contacts.screen.visible)
+	assert_true(contacts.waiting.visible)
+	assert_true(contacts.waiting.message().begins_with("Battle waits: "))
+	assert_true(contacts.ring.visible)
+	_press(KEY_J)
+	assert_true(_map.journal_window().is_open(), "the map can be looked at")
+	_map.set_viewer(0)
+	assert_false(contacts.screen.visible, "it stays aside")
+	_press(KEY_B)
+	assert_true(contacts.screen.visible, "B brings it back")
+	contacts.put_aside()
+	contacts.waiting.button.pressed.emit()
+	assert_true(contacts.screen.visible, "and so does the button")
+	contacts.resolve_as_draw()
+	assert_false(contacts.waiting.visible)
+	_map.close_journal()
 
 
-func tr_upper(key: String) -> String:
-	return TranslationServer.translate(key).to_upper()
+func test_a_double_click_does_not_answer_for_the_next_battle() -> void:
+	var contacts := _map.contacts()
+	var now := [100000]
+	contacts.screen.clock = func() -> int: return now[0]
+	var answers := [0]
+	var count := func() -> void: answers[0] += 1
+	contacts.screen.aside_pressed.connect(count)
+	_contact(_pair(1)[0], _pair(1)[1])
+	_contact(_pair(2)[0], _pair(2)[1])
+	now[0] += 1000
+	contacts.resolve_as_draw()  # the second battle comes up in the same place
+	contacts.screen.press_aside()
+	assert_eq(answers[0], 0)
+	now[0] += HudScreen.DEAF_MSEC
+	contacts.screen.press_aside()
+	assert_eq(answers[0], 1)
+	contacts.screen.aside_pressed.disconnect(count)
+	contacts.resolve_as_draw()
+
+
+func test_tab_selects_nothing_behind_a_screen() -> void:
+	var pair := _pair(0)
+	_contact(pair[0], pair[1])
+	assert_true(_map.contacts().screen.visible)
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	_map._input(tab)
+	assert_eq(_map.selected_formation(), &"")
+	_map.contacts().put_aside()
+	_map._input(tab)
+	assert_true(_map.selected_formation() != &"", "on the map it does")
+	_map.select_formation(&"")
+	_map.contacts().resolve_as_draw()
+
+
+func test_a_message_over_a_screen_stays_off_its_words() -> void:
+	var pair := _pair(0)
+	_contact(pair[0], pair[1])
+	var screen := _map.contacts().screen
+	for percent: int in [100, 150]:
+		HudSize.choose(percent)
+		screen.size = Vector2(1280, 720)
+		screen.place()
+		_map._toast_message("A brigade cannot go there", Color.WHITE)
+		_map._center_toast()
+		var toast := _map.toast().get_rect()
+		assert_true(toast.end.y <= screen.scroll().position.y, "at %d %%" % percent)
+		assert_true(toast.position.y >= HudSize.px(40.0), "under the time line")
+	HudSize.choose(HudSize.DEFAULT)
+	_map.contacts().resolve_as_draw()
 
 
 ## TASK-094b debug preview: while the contact-map panel is open, two clicks pick the attacker and
@@ -152,15 +221,3 @@ func test_debug_contact_map_outlines_the_cut_and_opens_it() -> void:
 	debug.toggle(Vector2.ZERO)
 	assert_false(debug.is_open())
 	assert_eq(debug.outline_line().point_count(), 0, "closing removes the outline")
-
-
-## TASK-160: a formation fighting under a national faction shows that flag on the notice.
-func test_notice_shows_the_national_flag_of_a_formation() -> void:
-	var pair := _pair(1)
-	pair[0].faction = &"belarus"
-	pair[1].faction = &"lithuania"
-	_contact(pair[0], pair[1])
-	var notice := _map.contacts().notice
-	assert_true(notice.visible)
-	assert_eq(notice.role_flag(0).texture, FactionRegistry.get_faction(&"belarus").flag)
-	assert_eq(notice.role_flag(1).texture, FactionRegistry.get_faction(&"lithuania").flag)

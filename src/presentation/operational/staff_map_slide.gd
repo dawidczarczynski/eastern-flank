@@ -28,6 +28,11 @@ func begin() -> bool:
 	return true
 
 
+## Something was collected and has not been started.
+func has_pending() -> bool:
+	return not _pending.is_empty()
+
+
 func is_playing() -> bool:
 	return _playing != null
 

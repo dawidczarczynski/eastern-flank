@@ -24,6 +24,8 @@ const IMPACT_REVEAL_SECONDS := 0.8
 const FADE_SECONDS := 0.15
 const NO_TIMEOUT := -1.0
 
+## While a full screen of the campaign is up no report comes or goes.
+var held := false
 var _card: StaffMapStrikeReport
 var _chip: StaffMapStrikeChip
 var _items: Array[Dictionary] = []
@@ -110,6 +112,8 @@ func clear() -> void:
 
 
 func tick(delta: float) -> void:
+	if held:
+		return
 	if _delay > 0.0:
 		_delay -= delta
 		if _delay <= 0.0:

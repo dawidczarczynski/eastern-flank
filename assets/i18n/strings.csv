@@ -177,8 +177,6 @@ Location,Location,Położenie
 Lithuania,Lithuania,Litwa
 Belarus,Belarus,Białoruś
 Country,Country,Państwo
-DAY,DAY,DZIEŃ
-NIGHT,NIGHT,NOC
 TO MOVE,TO MOVE,RUCH
 END_TURN_BLOCKED_BATTLE_PENDING,A contact battle has to be fought first.,Najpierw trzeba rozegrać bitwę.
 %s to move,%s to move,Ruch: %s
@@ -259,7 +257,6 @@ REPORT_EMPTY,No orders were carried out.,Nie wykonano żadnych rozkazów.
 %s joins %s – %d formations,%s joins %s – %d formations,%s dołącza do strony %s – formacji: %d
 JOIN_SHOW,Show,Pokaż
 CONTACT,Contact,Zetknięcie
-CONTACTS,Contacts,Zetknięcia
 BATTLE_NAME_ASSAULT,Assault,Szturm
 BATTLE_NAME_ASSAULT_TOWN,Assault on the town,Szturm na miasto
 BATTLE_NAME_ASSAULT_FOREST,Forest assault,Szturm w lesie
@@ -276,42 +273,25 @@ DIR_S,south,południe
 DIR_SW,south-west,południowy zachód
 DIR_W,west,zachód
 DIR_NW,north-west,północny zachód
-CONTACT_ROLE_ATTACKER,Attacker,Atakujący
-CONTACT_ROLE_DEFENDER,Defender,Obrońca
-CONTACT_ROLE_HOLD_OUT,Caught on the march,Zaskoczony w marszu
-CONTACT_STRENGTH,Strength,Siła
-CONTACT_FORCES,Forces (attacker : defender),Siły (atakujący : obrońca)
 CONTACT_MISSION,Mission,Zadanie
-CONTACT_PLAY,Play battle,Rozegraj bitwę
-CONTACT_AUTO,Auto-resolve,Rozstrzygnij automatycznie
 CONTACT_AUTO_FAILED,The battle cannot be auto-resolved,Nie można rozstrzygnąć bitwy automatycznie
-%s holds the field,%s holds the field,%s utrzymuje pole walki
-%s retreats,%s retreats,%s się wycofuje
 BATTLE_REASON_BROKEN,Side broken,Strona załamana
 CONTACT_PLAY_FAILED_NO_PENDING_BATTLE,No battle is pending,Brak oczekującej bitwy
 CONTACT_PLAY_FAILED_FORMATION_MISSING,A formation of this battle is missing,Brakuje związku tej bitwy
 CONTACT_PLAY_FAILED_NOT_FIELDABLE,These companies cannot be fielded in a battle yet,Tych kompanii nie można jeszcze wystawić do bitwy
 CONTACT_PLAY_FAILED_MAP_FAILED,The battle map cannot be cut here,Nie można tu wyciąć mapy bitwy
 CONTACT_PLAY_FAILED_NO_CAMPAIGN,No operation to play,Brak operacji do rozegrania
-BATTLE_RESULT,Battle result,Wynik bitwy
-BATTLE_RESULT_DRAW,Draw,Remis
 BATTLE_RESULT_DESTROYED,Destroyed,Zniszczona
-Strength at start %d · Strength left %d · Lost %d (%s),Strength at start %d · Strength left %d · Lost %d (%s),Siła na początku %d · Siła pozostała %d · Straty %d (%s)
 BATTLE_RESULT_COL_UNIT,Unit,Pododdział
 BATTLE_RESULT_COL_START,Start,Początek
 BATTLE_RESULT_COL_LEFT,Left,Pozostało
 BATTLE_RESULT_COL_LOST,Lost,Straty
 BATTLE_RESULT_COL_TOTAL,Total,Razem
-READINESS,Readiness,Gotowość
-BATTLE_RESULT_RETREATED_TO,Retreated to,Odwrót na
 BATTLE_RESULT_RETREAT_BLOCKED,Retreat blocked,Odwrót zablokowany
-Losses: own %d · enemy %d,Losses: own %d · enemy %d,Straty: własne %d · wroga %d
-Victory: %s,Victory: %s,Zwycięstwo: %s
 BATTLE_REASON_ELIMINATED,Side eliminated,Strona rozbita
 BATTLE_REASON_ENEMY_DESTROYED,Forces destroyed,Siły zniszczone
 BATTLE_REASON_OBJECTIVE_TAKEN,Objective taken,Cel zdobyty
 BATTLE_REASON_TURN_LIMIT,Turn limit reached,Osiągnięto limit tur
-CONTINUE,Continue,Dalej
 BRIEFING,Briefing,Odprawa
 BRIEF_COMMANDER,Commander,Dowódca
 BRIEF_INTENT,Intent,Zamiar
@@ -382,17 +362,13 @@ raised by %s,raised by %s,podniesiona przez %s
 %s entered enemy sanctuary,%s entered enemy sanctuary,%s wkracza na zaplecze wroga
 %s struck a town,%s struck a town,%s uderza w miasto
 %s stood down,%s stood down,%s odstępuje od eskalacji
-ESC_END_TAB,Nuclear attack,Atak jądrowy
-ESC_END_TITLE,Operation over,Operacja zakończona
 %s used a nuclear weapon,%s used a nuclear weapon,%s użyła broni jądrowej
 %s used a nuclear weapon. The operation ends.,%s used a nuclear weapon. The operation ends.,%s użyła broni jądrowej. Operacja się kończy.
 Nobody wins.,Nobody wins.,Nikt nie wygrywa.
-ESC_END_MENU,Back to menu,Wróć do menu
 END_TURN_BLOCKED_OPERATION_OVER,The operation is over.,Operacja zakończona.
 ORDER_REJECTED_OPERATION_OVER,The operation is over.,Operacja zakończona.
 NAMES,Names,Nazwy
 BORDERS,Borders,Granice
-POLITICS,Politics,Polityka
 FLAT,Flat,Płasko
 NEXT,Next,Następna
 SAVE,Save,Zapisz
@@ -513,7 +489,6 @@ hits,hits,trafienia
 no hit,no hit,brak trafień
 destroyed,destroyed,zniszczony
 Integrity,Integrity,Integralność
-Escalation,Escalation,Eskalacja
 No change,No change,Bez zmian
 No damage,No damage,Bez strat
 Destroyed,Destroyed,Zniszczony
@@ -587,12 +562,7 @@ Occupied,Occupied,Zajęty
 Captured,Captured,Zdobyty
 TIP_JOURNAL,"Opens or closes the journal: what happened to your side, turn by turn.","Otwiera lub zamyka dziennik: co spotkało twoją stronę, tura po turze."
 JOURNAL,JOURNAL,DZIENNIK
-NOW,NOW,TERAZ
-ALL,ALL,WSZYSTKO
 STRIKES,STRIKES,UDERZENIA
-BATTLES,BATTLES,BITWY
-MOVES,MOVES,RUCHY
-J or ✕ closes · click an entry to find it on the map,J or ✕ closes · click an entry to find it on the map,"J lub ✕ zamyka · kliknij wpis, by znaleźć go na mapie"
 Nothing under this filter,Nothing under this filter,Nic pod tym filtrem
 Nothing has happened yet. Orders you issue and strikes you launch are recorded here.,Nothing has happened yet. Orders you issue and strikes you launch are recorded here.,Nic się jeszcze nie wydarzyło. Tu zapisują się twoje rozkazy i uderzenia.
 JRN_CLASS_FORMATION,formation,oddział
@@ -681,9 +651,6 @@ Draw,Draw,Remis
 Nobody wins,Nobody wins,Nikt nie wygrywa
 The round limit was reached. The operation is scored.,The round limit was reached. The operation is scored.,Osiągnięto limit rund. Operacja zostaje rozliczona punktami.
 The operation has ended.,The operation has ended.,Operacja dobiegła końca.
-Rounds played: %d,Rounds played: %d,Rozegrane rundy: %d
-Total,Total,Razem
-ESC_END_REVIEW,Review map,Przejrzyj mapę
 Chernyakhovsk airfield,Chernyakhovsk airfield,Lotnisko Czerniachowsk
 Bialystok command post,Bialystok command post,Stanowisko dowodzenia Białystok
 Vilnius,Vilnius,Wilno
@@ -769,28 +736,17 @@ Iranian drones,Iranian drones,Irańskie drony
 Allied cruise missiles,Allied cruise missiles,Sojusznicze pociski manewrujące
 OBJECTIVES,OBJECTIVES,CELE
 TIP_OBJECTIVES,Opens or closes the objectives: what the operation is scored on and who holds each one now.,Otwiera lub zamyka cele: za co liczone są punkty operacji i kto aktualnie trzyma każdy z nich.
-ROUND %d / %d,ROUND %d / %d,RUNDA %d / %d
-NOBODY,NOBODY,NIKT
 TIP_MISSION,"Click, press O or use the Goals button to read the briefing and the objectives again.","Kliknij, naciśnij O lub użyj przycisku Cele, aby ponownie przeczytać odprawę i cele."
 %s taken by %s,%s taken by %s,%s zajęte przez: %s
 you,you,ciebie
 us,us,nas
 the enemy,the enemy,wroga
-"Side objectives - scored at the end, round %d","Side objectives - scored at the end, round %d","Cele poboczne - punktowane na końcu, runda %d"
-Scores for whoever holds it,Scores for whoever holds it,"Punkty dla tego, kto go trzyma"
-Scores for %s,Scores for %s,Punkty dla: %s
-HELD BY US,HELD BY US,W NASZYCH RĘKACH
-HELD BY ENEMY,HELD BY ENEMY,W RĘKACH WROGA
-PTS,PTS,PKT
-ENEMY,ENEMY,WRÓG
-Main objective,Main objective,Cel główny
 Keep Suwałki connected with Kaunas,Keep Suwałki connected with Kaunas,Utrzymaj połączenie Suwałk z Kownem
 SUWAŁKI ↔ KAUNAS,SUWAŁKI ↔ KAUNAS,SUWAŁKI ↔ KOWNO
 KALININGRAD ↔ BELARUS,KALININGRAD ↔ BELARUS,KALININGRAD ↔ BIAŁORUŚ
 CONNECTED,CONNECTED,POŁĄCZONE
 NOT CONNECTED,NOT CONNECTED,BRAK POŁĄCZENIA
 CUT,CUT,PRZERWANE
-CONNECTED IN A ROW,CONNECTED IN A ROW,POŁĄCZONE Z RZĘDU
 Any land route without enemy hexes counts. +%d at the end while connected.,Any land route without enemy hexes counts. +%d at the end while connected.,"Liczy się dowolna trasa lądowa bez hexów wroga. +%d na końcu, jeśli połączone."
 Any route of land held by us counts. Connected %d rounds in a row: we win at once; otherwise +%d at the end while connected.,Any route of land held by us counts. Connected %d rounds in a row: we win at once; otherwise +%d at the end while connected.,"Liczy się dowolna trasa lądowa w naszych rękach. %d rund połączenia z rzędu: wygrywamy od razu; inaczej +%d na końcu, jeśli połączone."
 The Suwałki–Kaunas link is cut,The Suwałki–Kaunas link is cut,Połączenie Suwałki–Kowno zostało przerwane
@@ -800,9 +756,6 @@ The Kaliningrad–Belarus link is broken,The Kaliningrad–Belarus link is broke
 Kaliningrad–Belarus link held %d/%d rounds,Kaliningrad–Belarus link held %d/%d rounds,Połączenie Kaliningrad–Białoruś utrzymane przez %d/%d rund
 Kaliningrad–Belarus link broken - counter reset,Kaliningrad–Belarus link broken - counter reset,Połączenie Kaliningrad–Białoruś przerwane - licznik wyzerowany
 Russia held the Kaliningrad–Belarus link long enough. The operation ends.,Russia held the Kaliningrad–Belarus link long enough. The operation ends.,Rosja utrzymała połączenie Kaliningrad–Białoruś wystarczająco długo. Operacja się kończy.
-Suwałki–Kaunas link connected,Suwałki–Kaunas link connected,Połączenie Suwałki–Kowno utrzymane
-Kaliningrad–Belarus link connected,Kaliningrad–Belarus link connected,Połączenie Kaliningrad–Białoruś utrzymane
-↑ ↓ select · Enter centre · Esc closes,↑ ↓ select · Enter centre · Esc closes,↑ ↓ wybór · Enter wyśrodkuj · Esc zamyka
 Connect Kaliningrad with Belarus,Connect Kaliningrad with Belarus,Połącz Obwód Kaliningradzki z Białorusią
 MAP · ZOOM,MAP · ZOOM,MAPA · ZOOM
 MAP,MAP,MAPA
@@ -1354,3 +1307,72 @@ BRIEF_SHORT_HOLD_BOTH,Hold both goals,Utrzymaj oba cele
 BRIEF_SHORT_MOST,Hold more goals,Miej więcej celów
 Time ran out on turn %d and you held more goals.,Time ran out on turn %d and you held more goals.,"Czas minął w turze %d, a miałeś więcej celów."
 Time ran out on turn %d and the enemy held more goals.,Time ran out on turn %d and the enemy held more goals.,"Czas minął w turze %d, a wróg miał więcej celów."
+Fight this battle,Fight this battle,Rozegraj bitwę
+Resolve now,Resolve now,Rozstrzygnij teraz
+Look at the map,Look at the map,Zobacz mapę
+You attack.,You attack.,Atakujesz.
+You defend.,You defend.,Bronisz się.
+You are caught on the march.,You are caught on the march.,Zaskoczono cię w marszu.
+attacks,attacks,atakuje
+defends,defends,broni się
+caught on the march,caught on the march,zaskoczenie w marszu
+Posture: %s,Posture: %s,Postawa: %s
+"Strength %d to %d, odds %s","Strength %d to %d, odds %s","Siła %d do %d, stosunek %s"
+Your order: %s,Your order: %s,Twój rozkaz: %s
+Enemy order: %s,Enemy order: %s,Rozkaz wroga: %s
+%d battles wait,%d battles wait,Czekające bitwy: %d
+%d more,%d more,Jeszcze %d
+Battle waits: %s,Battle waits: %s,Bitwa czeka: %s
+turn %d,turn %d,tura %d
+Retreats to %s,Retreats to %s,Wycofuje się: %s
+"Readiness %d %%, was %d %%","Readiness %d %%, was %d %%","Gotowość %d %%, było %d %%"
+"Strength %d of %d, %d lost (%d %%)","Strength %d of %d, %d lost (%d %%)","Siła %d z %d, straty %d (%d %%)"
+All,All,Wszystko
+Battles,Battles,Bitwy
+Moves,Moves,Ruchy
+day,day,dzień
+night,night,noc
+"%s, turn %d","%s, turn %d","%s, tura %d"
+%s (now),%s (now),%s (teraz)
+Click: show the place on the map,Click: show the place on the map,Kliknij: pokaż miejsce na mapie
+Turn %d of %d. Who is at least %d points ahead at the end wins.,Turn %d of %d. Who is at least %d points ahead at the end wins.,"Tura %d z %d. Wygrywa ten, kto na końcu ma co najmniej %d pkt przewagi."
+Each level you raise the war costs %d points. So far: %d.,Each level you raise the war costs %d points. So far: %d.,"Każdy poziom, o który podnosisz wojnę, kosztuje punkty: %d. Dotąd: %d."
+of %d points if the war ended today,of %d points if the war ended today,"z %d pkt, gdyby wojna skończyła się dziś"
+%d of %d turns in a row,%d of %d turns in a row,%d z %d tur z rzędu
+Road to Kaunas open,Road to Kaunas open,Droga do Kowna otwarta
+Road to Kaunas cut,Road to Kaunas cut,Droga do Kowna przecięta
+Road to Belarus open,Road to Belarus open,Droga do Białorusi otwarta
+No road to Belarus yet,No road to Belarus yet,Nie ma jeszcze drogi do Białorusi
+You hold it.,You hold it.,Masz go.
+Nobody holds it.,Nobody holds it.,Nikt go nie trzyma.
+%s holds it.,%s holds it.,Trzyma go %s.
+Move a brigade there to take it.,Move a brigade there to take it.,"Wyślij tam brygadę, żeby go zająć."
+Counts for whoever holds it at the end.,Counts for whoever holds it at the end.,"Liczy się dla tego, kto trzyma go na końcu."
+Counts only for your side.,Counts only for your side.,Liczy się tylko dla twojej strony.
+"Turns: %d. Battles: %d, won: %d. Your brigades lost: %d of %d.","Turns: %d. Battles: %d, won: %d. Your brigades lost: %d of %d.","Tury: %d. Bitwy: %d, wygrane: %d. Stracone brygady: %d z %d."
+Raising the war,Raising the war,Podnoszenie wojny
+The war is over.,The war is over.,Koniec wojny.
+Show the result,Show the result,Pokaż wynik
+1st Lithuanian Mechanised Battalion,1st Lithuanian Mechanised Battalion,1. Litewski Batalion Zmechanizowany
+2nd Lithuanian Mechanised Battalion,2nd Lithuanian Mechanised Battalion,2. Litewski Batalion Zmechanizowany
+Lithuanian Tank Battalion,Lithuanian Tank Battalion,Litewski Batalion Czołgów
+1st Belarusian Motor Rifle Battalion,1st Belarusian Motor Rifle Battalion,1. Białoruski Batalion Piechoty Zmotoryzowanej
+2nd Belarusian Motor Rifle Battalion,2nd Belarusian Motor Rifle Battalion,2. Białoruski Batalion Piechoty Zmotoryzowanej
+Belarusian Tank Battalion,Belarusian Tank Battalion,Białoruski Batalion Czołgów
+Olsztyn-Mazury airfield (Szymany),Olsztyn-Mazury airfield (Szymany),Lotnisko Olsztyn-Mazury (Szymany)
+Bialystok airfield (Krywlany),Bialystok airfield (Krywlany),Lotnisko Białystok (Krywlany)
+Elk depot,Elk depot,Skład Ełk
+Kaunas depot,Kaunas depot,Skład Kowno
+Bialystok air defence,Bialystok air defence,Obrona powietrzna Białystok
+Suwalki air defence,Suwalki air defence,Obrona powietrzna Suwałki
+Olsztyn-Mazury air defence,Olsztyn-Mazury air defence,Obrona powietrzna Olsztyn-Mazury
+Lida airfield,Lida airfield,Lotnisko Lida
+Kaliningrad depot,Kaliningrad depot,Skład Kaliningrad
+Kaliningrad command post,Kaliningrad command post,Stanowisko dowodzenia Kaliningrad
+Kaliningrad air defence,Kaliningrad air defence,Obrona powietrzna Kaliningrad
+Grodno air defence,Grodno air defence,Obrona powietrzna Grodno
+Chernyakhovsk air defence,Chernyakhovsk air defence,Obrona powietrzna Czerniachowsk
+US Armored Battalion,US Armored Battalion,Amerykański Batalion Pancerny
+NATO Mechanised Battalion,NATO Mechanised Battalion,Batalion Zmechanizowany NATO
+North Korean Infantry Battalion,North Korean Infantry Battalion,Północnokoreański Batalion Piechoty
+North Korean Infantry Battalion (2nd),North Korean Infantry Battalion (2nd),2. Północnokoreański Batalion Piechoty

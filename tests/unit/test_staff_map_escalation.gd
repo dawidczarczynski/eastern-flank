@@ -55,8 +55,8 @@ func test_raise_stops_at_cap_and_nuclear_use_ends_the_operation() -> void:
 	assert_false(state.result.is_empty())
 	var notice := _map.escalation_hud().end_notice()
 	assert_true(notice.visible, "notice shown")
-	assert_true(notice.line_text(0).contains("RUSSIA"), notice.line_text(0))
-	assert_eq(notice.line_text(1), "NOBODY WINS.")
+	assert_true(notice.line_text(0).contains("Russia"), notice.line_text(0))
+	assert_eq(notice.line_text(1), "Nobody wins.")
 	assert_true(_map.turn_bar().end_button().disabled, "End turn is off")
 	assert_false(_map.end_turn(), "the simulation rejects it")
 
