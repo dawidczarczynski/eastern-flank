@@ -50,6 +50,8 @@ var hedge_lines: Array[PackedVector2Array] = []
 var track_lines: Array[PackedVector2Array] = []
 ## Every edge of the fill parcels once (ParcelFill), stamped instead of their rings.
 var fill_edges: Array[PackedVector2Array] = []
+## What grows on the hedges and balks of the open land (TASK-350; null: hedges are even rows).
+var belts: FieldBelts
 ## The hedges of the OSM edges (the fill's are appended to hedge_lines by paint()).
 var _osm_hedge_count := 0
 
@@ -367,6 +369,18 @@ func _add_fill(rect_m: Rect2, look: CoverLook) -> void:
 			)
 		)
 	hedge_lines.append_array(fill["hedges"])
+	hedge_lines.append_array(fill["balks"])
+	if not settings.hedge_covers.is_empty():
+		belts = FieldBelts.new()
+		var length := settings.cover_length_m
+		for name: String in ["hedges", "balks"]:
+			var covers := settings.hedge_covers if name == "hedges" else settings.balk_covers
+			var lines: Array[PackedVector2Array] = fill[name]
+			for line in lines:
+				# By where it lies, so that a border keeps its trees when others change.
+				var a := Vector2i(line[0].round())
+				var b := Vector2i(line[1].round())
+				belts.add(line, FieldParcels.hash4(a.x, a.y, b.x, b.y ^ seed), covers, length)
 	fill_edges = fill["edges"]
 
 

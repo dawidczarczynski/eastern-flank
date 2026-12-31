@@ -56,6 +56,7 @@ uniform vec4 line_size_max[2];
 uniform vec4 line_birch[2];
 uniform vec4 line_oak[2];
 uniform vec4 line_jitter[2];
+uniform vec4 line_crown[2];
 uniform float line_noise_wavelength;
 uniform float line_noise_share;
 uniform float line_autumn;
@@ -190,6 +191,7 @@ bool tree_line_tree(
 	size = mix(line_pick(line_size_min, kind), line_pick(line_size_max, kind), veg_unit(h, LINE_PART_SIZE));
 	height = size * tree_line_top(p)
 		* (LINE_HEIGHT_JITTER_MIN + LINE_HEIGHT_JITTER_SPAN * veg_unit(h, LINE_PART_HEIGHT));
+	size *= line_pick(line_crown, kind);
 	float hue = (veg_unit(h, LINE_PART_HUE) * 2.0 - 1.0) * LINE_HUE_SHIFT;
 	if (veg_unit(h, LINE_PART_AUTUMN) < line_autumn) {
 		hue = mix(LINE_AUTUMN_HUE_MIN, LINE_AUTUMN_HUE_MAX, veg_unit(h, LINE_PART_AUTUMN_HUE));

@@ -12,7 +12,7 @@
 // The same shader with impostor_pass set is the impostor pass of TreeLineField's own layer (one
 // list: impostor() below).
 // Godot imports a .glsl again only when its own text changes, not an include's: after a change of
-// tree_lines.gdshaderinc, touch this header (last: missing slots, TASK-274c).
+// tree_lines.gdshaderinc, touch this header (last: crown factor, TASK-350).
 
 #include "res://assets/shaders/scatter_compute.gdshaderinc"
 #include "res://assets/shaders/building_mask.gdshaderinc"
@@ -33,6 +33,7 @@ layout(set = 0, binding = 3, std430) restrict readonly buffer TreeLineBlock {
 	vec4 line_birch[2];
 	vec4 line_oak[2];
 	vec4 line_jitter[2];
+	vec4 line_crown[2];
 	float line_noise_wavelength;
 	float line_noise_share;
 	float line_autumn;

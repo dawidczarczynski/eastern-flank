@@ -457,13 +457,13 @@ static func sum_capacities(a: PackedInt32Array, b: PackedInt32Array) -> PackedIn
 	return result
 
 
-## The tree lines' runs (world units) the shrub masks paint as hedges (TASK-253b: bushes under
-## every tree line of the open country, none under street and fruit trees); empty without lines.
+## The tree lines' runs (world units) the shrub masks paint as hedges (TASK-253b: bushes under every
+## tree line of the open country but old trees apart, none in the towns); empty without lines.
 func line_hedges() -> Array[PackedVector2Array]:
 	var result: Array[PackedVector2Array] = []
 	if tree_lines != null:
 		for n in tree_lines.runs.size():
-			if tree_lines.run_kinds[n] < TreeLines.Kind.STREET:
+			if TreeLines.has_bushes(tree_lines.run_kinds[n]):
 				result.append(tree_lines.runs[n])
 	return result
 

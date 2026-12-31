@@ -22,9 +22,11 @@ extends RefCounted
 
 ## STREET and ORCHARD (TASK-274c, TownGreenRules): the trees on the green strips of the towns and
 ## the fruit trees of the allotments (TownGreen.take_streets).
-enum Kind { HEDGE, ROW, ROAD, STREET, ORCHARD }
+## OLD_TREES, MIXED and THICKET (TASK-350): the belts between the fields of the open land
+## (FieldBelts) and the old trees along its roads.
+enum Kind { HEDGE, ROW, ROAD, STREET, ORCHARD, OLD_TREES, MIXED, THICKET }
 
-const KIND_COUNT := 5
+const KIND_COUNT := 8
 const POINT_SALT := 0x7A01
 const VALUE_SALT := 0x7A02
 const NOISE_SALT := 0x7A03
@@ -44,6 +46,9 @@ const PART_PHASE := 8
 const PART_AUTUMN := 9
 const PART_AUTUMN_HUE := 10
 const PART_SPECK := 11
+## The longest step (metres) of the stand test along a line.
+const STEP_MAX_M := 7.0
+const ROAD_COVER_SALT := 0x7A04
 ## Height jitter of a single tree on top of its size and the line's noise: 0.9 .. 1.1.
 const HEIGHT_JITTER_MIN := 0.9
 const HEIGHT_JITTER_SPAN := 0.2
@@ -87,6 +92,8 @@ var size_max := PackedFloat32Array()
 var birch := PackedFloat32Array()
 var oak := PackedFloat32Array()
 var jitter := PackedFloat32Array()
+## Factor of the crown's width (the models are capped at tree_line_crown_m).
+var crown := PackedFloat32Array()
 ## The uneven top: value noise wavelength (world units) and swing.
 var noise_wavelength := 1.0
 var noise_share := 0.0
@@ -106,27 +113,51 @@ func _init(seed_in: int = 0, lattice: Callable = Callable(), v: Dictionary = {})
 	var town := TownGreenRules.active()
 	var streets := town.street_shares
 	spacing = _table(
-		values["tree_line_spacing_m"], town.street_spacing_m, town.orchard_spacing_m, 1.0 / m
+		values["tree_line_spacing_m"],
+		town.street_spacing_m,
+		town.orchard_spacing_m,
+		values["tree_belt_spacing_m"],
+		1.0 / m
 	)
-	width = _table(values["tree_line_width_m"], 0.0, town.orchard_width_m, 1.0 / m)
-	size_min = _table(values["tree_line_size_min"], town.street_size.x, town.orchard_size.x)
-	size_max = _table(values["tree_line_size_max"], town.street_size.y, town.orchard_size.y)
-	birch = _table(values["tree_line_birch"], streets.x, 0.0)
-	oak = _table(values["tree_line_oak"], streets.y, 1.0)
-	var along := float(values["tree_line_jitter"])
-	jitter = _table(Vector3.ONE * along, town.street_jitter, town.orchard_jitter)
+	width = _table(
+		values["tree_line_width_m"], 0.0, town.orchard_width_m, values["tree_belt_width_m"], 1.0 / m
+	)
+	size_min = _table(
+		values["tree_line_size_min"],
+		town.street_size.x,
+		town.orchard_size.x,
+		values["tree_belt_size_min"]
+	)
+	size_max = _table(
+		values["tree_line_size_max"],
+		town.street_size.y,
+		town.orchard_size.y,
+		values["tree_belt_size_max"]
+	)
+	birch = _table(values["tree_line_birch"], streets.x, 0.0, values["tree_belt_birch"])
+	oak = _table(values["tree_line_oak"], streets.y, 1.0, values["tree_belt_oak"])
+	var along := Vector3.ONE * float(values["tree_line_jitter"])
+	jitter = _table(along, town.street_jitter, town.orchard_jitter, values["tree_belt_jitter"])
+	crown = _table(Vector3.ONE, 1.0, 1.0, values["tree_belt_crown"])
 	noise_wavelength = float(values["tree_line_noise_m"]) / m
 	noise_share = float(values["tree_line_noise_share"])
 	autumn = LookPreset.autumn_share()
 
 
-## A per-kind table: the three kinds of the open country (LookPreset), street and orchard.
+## A per-kind table: the three kinds of the open country (LookPreset), street and orchard, the
+## three belts of the open land.
 static func _table(
-	open: Vector3, street: float, orchard: float, factor := 1.0
+	open: Vector3, street: float, orchard: float, belt: Vector3, factor := 1.0
 ) -> PackedFloat32Array:
-	return PackedFloat32Array(
-		[open.x * factor, open.y * factor, open.z * factor, street * factor, orchard * factor]
-	)
+	var out := PackedFloat32Array([open.x, open.y, open.z, street, orchard, belt.x, belt.y, belt.z])
+	for k in out.size():
+		out[k] *= factor
+	return out
+
+
+## Whether bushes grow under the lines of `kind`: not in the towns, not under old trees apart.
+static func has_bushes(kind: int) -> bool:
+	return kind < Kind.STREET or kind == Kind.MIXED or kind == Kind.THICKET
 
 
 static func largest(table: PackedFloat32Array) -> float:
@@ -181,6 +212,9 @@ class Cut:
 	var _parcels: ParcelMap
 	var _sources: Array[PackedVector2Array] = []
 	var _kinds := PackedInt32Array()
+	## The first sources, which stand on a balk, and the look of the open land (null: other maps).
+	var _hedges := 0
+	var _settings: RealParcelLook
 	var _roads: Array[PackedVector2Array] = []
 	var _roadside: Array = []
 	var _near: Array = [null]
@@ -212,9 +246,16 @@ class Cut:
 		_area_m = Rect2(rect.position * _m, rect.size * _m)
 		# Every source line (metres) with its kind, in a fixed order: hedges, rows, roadsides.
 		if parcels != null:
-			for line in parcels.hedge_lines():
-				_sources.append(line)
-				_kinds.append(Kind.HEDGE)
+			var belts := parcels.real.belts if parcels.real != null else null
+			if belts != null:
+				_sources.append_array(belts.trees)
+				_kinds.append_array(belts.tree_kinds)
+				_settings = parcels.real.settings
+			else:
+				for line in parcels.hedge_lines():
+					_sources.append(line)
+					_kinds.append(Kind.HEDGE)
+			_hedges = _sources.size()
 		if features != null:
 			for i in features.rows.size():
 				if features.row_bounds[i].grow(SAMPLE_M).intersects(_area_m):
@@ -294,9 +335,11 @@ class Cut:
 	func _start_cut() -> void:
 		TreeFeatures.use_cells(_ctx, _near[0])
 		for j in _roads.size():
-			for piece: PackedVector2Array in _roadside[j]:
-				_sources.append(piece)
-				_kinds.append(Kind.ROAD)
+			for i: int in _roadside[j].size():
+				var kind := _road_kind(j, i)
+				if kind >= 0:
+					_sources.append(_roadside[j][i])
+					_kinds.append(kind)
 		_cut.resize(_sources.size())
 		if _threads and _sources.size() > 1:
 			_cut_group = WorkerThreadPool.add_group_task(
@@ -311,9 +354,19 @@ class Cut:
 			for n in _sources.size():
 				_cut_one(n)
 
+	## The kind of piece `i` of the roadside lines of road `j` (-1: no trees): on the open land
+	## some stretches carry old trees and some none (RealParcelLook, TASK-350).
+	func _road_kind(j: int, i: int) -> int:
+		if _settings == null:
+			return Kind.ROAD
+		var roll := FieldParcels.unit_hash(j, i, lines.seed_value, ROAD_COVER_SALT)
+		if roll < _settings.road_old_share:
+			return Kind.OLD_TREES
+		return -1 if roll >= 1.0 - _settings.road_bare_share else Kind.ROAD
+
 	func _cut_one(n: int) -> void:
-		var step := maxf(SAMPLE_M, lines.spacing[_kinds[n]] * _m)
-		var allowed := _hedge_ok if _kinds[n] == Kind.HEDGE else _open_ok
+		var step := clampf(lines.spacing[_kinds[n]] * _m, SAMPLE_M, STEP_MAX_M)
+		var allowed := _hedge_ok if n < _hedges else _open_ok
 		_cut[n] = TreeLines.runs_of(_sources[n], allowed, step)
 
 	func _hedge_ok(p: Vector2) -> bool:
@@ -525,7 +578,7 @@ func slot_tree(piece: int, slot: int) -> Dictionary:
 		"position": Vector3(p.x, ground, p.y),
 		"species": species,
 		"variant": variant,
-		"scale": size,
+		"scale": size * crown[kind],
 		"height_scale": height,
 		"yaw": VegetationHash.unit(h, PART_YAW) * TAU,
 		"custom": custom,
@@ -651,6 +704,7 @@ func bind(material: ShaderMaterial) -> void:
 	material.set_shader_parameter(&"line_birch", _rows(birch))
 	material.set_shader_parameter(&"line_oak", _rows(oak))
 	material.set_shader_parameter(&"line_jitter", _rows(jitter))
+	material.set_shader_parameter(&"line_crown", _rows(crown))
 	material.set_shader_parameter(&"line_noise_wavelength", noise_wavelength)
 	material.set_shader_parameter(&"line_noise_share", noise_share)
 	material.set_shader_parameter(&"line_autumn", autumn)

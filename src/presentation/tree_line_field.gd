@@ -39,6 +39,7 @@ const BLOCK_FIELDS: Array = [
 	[&"line_birch", "vec4", 2],
 	[&"line_oak", "vec4", 2],
 	[&"line_jitter", "vec4", 2],
+	[&"line_crown", "vec4", 2],
 	[&"line_noise_wavelength", "float"],
 	[&"line_noise_share", "float"],
 	[&"line_autumn", "float"],

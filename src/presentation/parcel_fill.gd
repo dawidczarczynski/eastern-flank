@@ -16,8 +16,8 @@ const MAX_DEPTH := 14
 const SALT := 0x215F
 
 
-## {polygons: [{rings, landuse, id, axis}], hedges, edges (Array[PackedVector2Array]: every parcel
-## edge once – the splits and the field system borders of the systems with a parcel)} over
+## {polygons: [{rings, landuse, id, axis}], hedges, balks (grassy borders), edges
+## (Array[PackedVector2Array]: every parcel edge once – the splits and the field system borders of the systems with a parcel)} over
 ## `rect_m`.
 ## `axes` = [[centroid (Vector2), axis angle (radians)], ...] of the OSM parcels (direction
 ## hints); `look` (or null) decides where a parcel may show.
@@ -45,6 +45,7 @@ static func make(
 	WorkerCrew.spread(row, made.size(), "Parcel fill")
 	var polygons: Array[Dictionary] = []
 	var hedges: Array[PackedVector2Array] = []
+	var balks: Array[PackedVector2Array] = []
 	var edges: Array[PackedVector2Array] = []
 	var seen := {}
 	for systems: Array[Dictionary] in made:
@@ -54,6 +55,7 @@ static func make(
 			polygons.append_array(system["polygons"])
 			edges.append_array(system["edges"])
 			hedges.append_array(system["hedges"])
+			balks.append_array(system["balks"])
 			var ring: PackedVector2Array = system["ring"]
 			for i in ring.size():
 				var a := ring[i]
@@ -66,11 +68,11 @@ static func make(
 				if not seen.has(key4):
 					seen[key4] = true
 					edges.append(PackedVector2Array([a, b]))
-	return {"polygons": polygons, "hedges": hedges, "edges": edges}
+	return {"polygons": polygons, "hedges": hedges, "balks": balks, "edges": edges}
 
 
 ## The field system of grid cell `cell`: {polygons (ids from `first_id` + 1), edges (its splits),
-## hedges, ring (its border)}; empty when no parcel of it shows. Pure, for the worker threads.
+## hedges, balks, ring (its border)}; empty when no parcel of it shows. Pure, for the workers.
 static func _system(
 	cell: Vector2i,
 	first_id: int,
@@ -125,6 +127,7 @@ static func _system(
 		return {}
 	var edges: Array[PackedVector2Array] = []
 	var hedges: Array[PackedVector2Array] = []
+	var balks: Array[PackedVector2Array] = []
 	for cut: Array in cuts:
 		var a: Vector2 = cut[0]
 		var b: Vector2 = cut[1]
@@ -132,10 +135,13 @@ static func _system(
 		if line.size() != 2:
 			continue
 		edges.append(line)
-		if FieldParcels.unit_hash(cut[2], 17, 0, 0) < settings.split_hedge_share:
+		var roll := FieldParcels.unit_hash(cut[2], 17, 0, 0)
+		if roll < settings.split_hedge_share:
 			hedges.append(line)
+		elif roll < settings.split_hedge_share + settings.split_balk_share:
+			balks.append(line)
 	hedges.append_array(_system_hedges(cell, ring, s, settings, seed_value))
-	return {"polygons": polygons, "edges": edges, "hedges": hedges, "ring": ring}
+	return {"polygons": polygons, "edges": edges, "hedges": hedges, "balks": balks, "ring": ring}
 
 
 ## The jittered site of grid cell `cell`.

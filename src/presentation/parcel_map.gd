@@ -109,11 +109,12 @@ func edges_texture() -> ImageTexture:
 
 
 ## Polylines (metres) along the real parcels' hedge edges, painted as BALK_M wide balks: the
-## line TASK-199's hedges can follow. Empty without real parcels.
+## line TASK-199's hedges can follow; with belts (TASK-350) the stretches with bushes. Empty without
+## real parcels.
 func hedge_lines() -> Array[PackedVector2Array]:
 	if real == null:
 		return []
-	return real.hedge_lines
+	return real.belts.bushes if real.belts != null else real.hedge_lines
 
 
 ## Whether trees, bushes, rocks and thickets are kept off world position (x, z) (world units):

@@ -33,6 +33,17 @@ const OPEN_LAND_PATH := "res://data/fields/open_land_parcels.tres"
 ## a tree line).
 @export_range(0.0, 1.0) var system_hedge_share: float = 0.7
 @export_range(0.0, 1.0) var split_hedge_share: float = 0.3
+## Share of the inner splits that are a grassy balk (TASK-350).
+@export_range(0.0, 1.0) var split_balk_share: float = 0.0
+## The cover of the hedges and of the balks (FieldBelts, TASK-350): shares per FieldBelts.Cover (old
+## trees, mixed belt, thicket, bushes, grass) and the shortest and longest stretch of one cover in
+## metres. Without shares a hedge is one even row of trees.
+@export var hedge_covers := PackedFloat32Array()
+@export var balk_covers := PackedFloat32Array()
+@export var cover_length_m := Vector2(45.0, 170.0)
+## Share of the roadside tree lines with old wide trees and with none, where hedges have covers.
+@export_range(0.0, 1.0) var road_old_share: float = 0.0
+@export_range(0.0, 1.0) var road_bare_share: float = 0.0
 ## Width (m) of the pale balk drawn along a track edge.
 @export var track_m: float = 7.0
 ## Tree line along the hedges (ScatterPlanner.plan_hedges): one item every hedge_step_m, a gap

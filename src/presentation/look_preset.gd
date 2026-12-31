@@ -303,6 +303,17 @@ const VEGETATION_DEFAULT := {
 	"tree_line_crown_m": 9.0,
 	"tree_line_birch": Vector3(0.3, 0.35, 0.3),
 	"tree_line_oak": Vector3(0.55, 0.75, 0.8),
+	# The belts of the open land (TASK-350, FieldBelts), the same numbers: x old wide trees apart
+	# (also along roads), y a mixed belt, z a low thicket; tree_belt_crown widens the crowns over
+	# tree_line_crown_m.
+	"tree_belt_spacing_m": Vector3(15.0, 6.5, 3.8),
+	"tree_belt_width_m": Vector3(2.0, 5.5, 7.0),
+	"tree_belt_size_min": Vector3(0.7, 0.4, 0.2),
+	"tree_belt_size_max": Vector3(1.05, 1.0, 0.45),
+	"tree_belt_jitter": Vector3(0.95, 0.95, 0.9),
+	"tree_belt_crown": Vector3(1.8, 1.4, 1.6),
+	"tree_belt_birch": Vector3(0.12, 0.35, 0.25),
+	"tree_belt_oak": Vector3(0.75, 0.6, 0.45),
 	"tree_line_far_m": 4000.0,
 	# Far specks (TASK-253b): the shrub and tree-line impostors are lit volumes, never black dots:
 	# the picture is speck_under x its colour at the base and speck_top x at the crown top (the
