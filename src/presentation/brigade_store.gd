@@ -1,9 +1,9 @@
 class_name BrigadeStore
 extends RefCounted
 ## Brigade templates on disk (TASK-345b): one BrigadeTemplate JSON per file
-## `user://brigades/brigade_<n>.json`, n the lowest free number. Names are unique within a
-## faction, whatever their case. Writes are atomic (a temp file, then a rename, as in CampaignSaver); a file that does not
-## load is listed with its code and left on disk.
+## `user://brigades/brigade_<n>.json`, n the lowest free number. Names are unique within a faction,
+## whatever their case. Writes are atomic (a temp file, then a rename, as in CampaignSaver); a file
+## that does not load is listed with its code and left on disk.
 
 const DIR := "user://brigades"
 const _TEMP_SUFFIX := ".tmp"
