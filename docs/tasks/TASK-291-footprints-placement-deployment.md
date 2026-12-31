@@ -70,3 +70,5 @@ Reach area 3.6 -> 3.8 ms a unit, route 1.4 -> 2.1 ms a call. `from_setup` pays o
 The aim marker of the move preview stands where the unit really ends (`MovePreviewModel.build`, `target`).
 
 **After the review**: the AI no longer takes a spot beside an obstacle that lies outside the objective it goes for (it would not have held it). Follow-ups: the debug contact preview of the staff map (F9) starts a battle on the main thread and now takes about 0.7 s for a vehicle-level one; records of vehicle-level battles from before this task replay differently, because units start elsewhere.
+
+Final `tools/check.sh --full` after the merge with master: 5555 tests, 1 failed (`test_building_field` plan job 52.3 ms against 50, another session was testing at the same time); that file alone: 30 / 0.
