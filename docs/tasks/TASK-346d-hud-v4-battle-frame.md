@@ -1,6 +1,6 @@
 # TASK-346d: HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346a, TASK-346b, TASK-210
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Time line", "Ribbon", "Enemy turn", "Minimap"); docs/design/hud_v4/hud_and_map.html
@@ -44,7 +44,7 @@ Battle screen, minimap, keys (`M`).
 
 ## Implementation notes
 
-Not playtested yet; frame suite measured 2026-12-31.
+Playtested by the human 2026-12-31; frame suite measured the same day.
 
 **Parts** (`src/presentation/battle_hud/`). Pure models with tests: `BattleKnowledge` (the one filter for hidden enemies, used by ribbon, log and minimap), `BattleNames`, `BattleRibbonModel` (a slot per unit up to 10 units, above that per platoon), `BattleTimeLineModel`, `BattleTurnLog`, `BattleFactsText`, `BattleMinimapFrame`. Views: `BattleHud`, `BattleRibbon` (extends `HudRibbon`), `BattleMinimap`, `BattleMinimapBake` (roads and houses, baked once on a worker; the land cover is coloured on the GPU), `BattleTurnNotes` (arcs, rings and words on the map). `BattleController` only passes state, selection and events. The ribbon and the minimap compare their data and redraw only on a change (tests count the redraws).
 

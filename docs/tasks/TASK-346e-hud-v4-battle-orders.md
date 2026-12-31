@@ -1,6 +1,6 @@
 # TASK-346e: HUD v4 (5/8): move and fire orders drawn on the map
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-346d, TASK-211
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md ("Battle, move", "Battle, fire"); docs/design/hud_v4/hud_and_map.html (Orders, Fire)
