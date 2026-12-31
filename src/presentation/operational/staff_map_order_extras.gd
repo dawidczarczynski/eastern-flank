@@ -65,7 +65,7 @@ static func conflict(state: OperationalState, formation: Formation, hex: Vector2
 					TranslationServer.translate(
 						"%s IS ORDERED HERE – THE SECOND TO ARRIVE IS HALTED"
 					)
-					% other.display_name.to_upper()
+					% String(TranslationServer.translate(other.display_name)).to_upper()
 				),
 			}
 	return {}
