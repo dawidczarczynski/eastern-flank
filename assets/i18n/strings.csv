@@ -825,6 +825,9 @@ Turn %d,Turn %d,Tura %d
 Turn %d of %d,Turn %d of %d,Tura %d z %d
 "Turn %d, %s is moving","Turn %d, %s is moving","Tura %d, ruch: %s"
 Turn the view north,Turn the view north,Obróć widok na północ
+Farther (mouse wheel),Farther (mouse wheel),Dalej (kółko myszy)
+Closer (mouse wheel),Closer (mouse wheel),Bliżej (kółko myszy)
+Distance of the camera; click or drag to change it,Distance of the camera; click or drag to change it,"Odległość kamery; kliknij lub przeciągnij, aby ją zmienić"
 Whole map or units only (key M),Whole map or units only (key M),Cała mapa lub same jednostki (klawisz M)
 Your turn,Your turn,Twoja tura
 and %d more,and %d more,i %d więcej

@@ -830,6 +830,7 @@ func _setup_minimap(state: GameState) -> void:
 	)
 	minimap.north_pressed.connect(func() -> void: _camera_rig.ease_to(_camera_rig.target(), 0.0))
 	minimap.zoom_notch.connect(func(notches: float) -> void: _camera_rig.zoom_step(notches))
+	minimap.zoom_to.connect(func(distance: float) -> void: _camera_rig.set_distance(distance))
 	_refresh_hud_units()
 
 
@@ -877,6 +878,9 @@ func _update_minimap_camera() -> void:
 		_camera_rig.fov_degrees(),
 		_camera_rig.look_height(),
 		viewport.x / maxf(viewport.y, 1.0)
+	)
+	_hud.minimap().zoom_row.show_distance(
+		_camera_rig.distance(), DevTunables.camera_min_distance(), DevTunables.camera_max_distance()
 	)
 
 

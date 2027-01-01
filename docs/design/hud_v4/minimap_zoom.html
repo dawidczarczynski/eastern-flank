@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Minimap zoom indicator</title><style>
+@font-face{font-family:B;src:url(assets/B612-Regular.ttf)}@font-face{font-family:B;font-weight:700;src:url(assets/B612-Bold.ttf)}
+:root{--ice:#deF1ff;--nato:#8fc8ff;--soft:#b4d0ea;--line:rgba(160,210,255,.34);--ink:#06213a}
+*{box-sizing:border-box;margin:0}body{background:#061320;color:var(--ice);font:13px/1.5 B,sans-serif}
+.ban{background:var(--ice);color:var(--ink);padding:6px 20px;font-weight:700}main{padding:18px 20px 40px;max-width:1400px;margin:auto}
+h1{font-size:22px}h2{font-size:18px;margin:30px 0 4px}p{color:var(--soft);max-width:900px;margin:2px 0 10px}p b{color:var(--ice)}
+.row{display:flex;gap:14px;flex-wrap:wrap}.fr{position:relative;height:420px;flex:1 1 500px;min-width:0;overflow:hidden;background:url(assets/battle.jpg) right bottom/1440px auto;user-select:none}
+.fr.s{flex:0 0 384px}.fr>*{position:absolute}.cap{left:10px;top:8px;font-size:11px;text-shadow:0 0 3px #04182c,0 0 6px #04182c}
+.rib{left:0;right:0;bottom:0;height:88px;background:linear-gradient(rgba(14,58,106,.42),rgba(8,36,70,.72));backdrop-filter:blur(9px)}.rib:before{content:"";position:absolute;left:0;right:0;top:58px;height:1px;background:var(--line)}
+.rib b{position:absolute;right:14px;top:24px;height:40px;padding:0 20px;font-size:15px;line-height:40px;color:#fff;border-radius:2px;background:linear-gradient(#4aa3ff,#1c66c4);box-shadow:0 0 12px rgba(70,158,255,.4)}
+.fr svg{right:0;bottom:104px;overflow:visible}svg text{font-family:B;paint-order:stroke;stroke:rgba(4,24,44,.75);stroke-width:2.5px;stroke-linejoin:round;fill:var(--ice)}
+.bt{cursor:pointer}.bt:hover rect,.bt.hov rect{fill:#6fb6ff;fill-opacity:.55}.bt.off{opacity:.35;pointer-events:none}.tk{cursor:ew-resize}.tk.v{cursor:ns-resize}
+table{border-collapse:collapse;margin-top:12px;font-size:12px}td{border-bottom:1px solid var(--line);padding:4px 14px 4px 0;vertical-align:top;color:var(--soft)}td:first-child{color:var(--ice);white-space:nowrap}
+</style></head><body><div class="ban">HUD v4 – accepted 2027-01-01, variant A (TASK-360)</div><main>
+<h1>Zoom indicator at the minimap</h1>
+<p>Says how far the camera is from the point it looks at, and where that lies between the closest view (25 m) and the farthest (6.5 km). The scale is logarithmic, so every wheel notch moves the mark equally far. The frames work: <b>use the wheel, the buttons, or drag the mark.</b></p>
+<div id="o"></div>
+<h2>Values</h2><table>
+<tr><td>Colours</td><td>Text and mark ICE, passed part of the line NATO, rest of the line LINE, text outline TEXT_OUTLINE. Buttons as the M button of the minimap. No new tokens, no panel behind it.</td></tr>
+<tr><td>Text</td><td>B612 bold 12 px: “25 m”, “640 m”, “1.9 km”. Labels 10 px regular.</td></tr>
+<tr><td>Input</td><td>− goes farther and + closer, one wheel notch (25 %) each. Click or drag on the line sets the distance. The wheel works over it as over the minimap.</td></tr>
+<tr><td>Limits</td><td>The mark stands at the end of the line and the button that can do no more is dimmed to 35 %.</td></tr>
+<tr><td>Behaviour</td><td>Always shown with the minimap, does not fade. Keeps its place beside the big map (M). Grows with the HUD size.</td></tr>
+<tr><td>Godot notes</td><td>Extend BattleMinimap with one more Layer that is redrawn only when the distance changes; colours from HudColors, text through HudPaint, sizes through HudSize. Buttons emit the existing zoom_notch. The pure scale maths of ZoomScale comes back from git (96a88398^) with its tests. Dragging needs one new camera call that sets the distance.</td></tr></table>
+</main><script>
+const LO=25,HI=6500,N=Math.log(HI/LO),I="assets/",pos=m=>Math.log(m/LO)/N,at=t=>LO*Math.exp(N*Math.max(0,Math.min(1,t))),cl=m=>Math.max(LO,Math.min(HI,m));
+const fmt=m=>m<995?Math.round(m)+" m":(m/1000).toFixed(1)+" km";
+const T=(x,y,t,a="start",s=12,w=700,f="")=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="${s}" font-weight="${w}" ${f&&`style="fill:${f}"`}>${t}</text>`;
+const btn=(x,y,d,m,h)=>{const off=d<0?m<=LO*1.001:m>=HI*.999;return`<g class="bt ${off?"off":""} ${h?"hov":""}" data-d="${d}"><rect x="${x+.5}" y="${y+.5}" width="19" height="19" fill="#0c3c70" fill-opacity=".9" stroke="#8fc8ff" stroke-opacity=".6"/><path d="M${x+6} ${y+10}h8${d<0?`M${x+10} ${y+6}v8`:""}" stroke="#fff" stroke-width="1.5"/></g>`};
+// farther = left / bottom, closer = right / top: + stands at the right / top
+const TK=[[100,"100 m"],[1000,"1 km"]],MN=[50,250,500,2500,5000];
+function scaleH(x,y,w,m,lab){const X=v=>x+w*(1-pos(v)),p=X(m);return`<path d="M${x} ${y}h${w}" stroke="#a0d2ff" stroke-opacity=".5"/><path d="M${x} ${y}H${p}" stroke="#8fc8ff" stroke-width="2"/>`+[...MN.map(v=>[v]),...TK].map(([v,t])=>`<path d="M${X(v)} ${y}v${t?-6:-3}" stroke="#deF1ff" stroke-opacity=".8"/>`+(t&&lab&&Math.abs(X(v)-p)>4?T(X(v),y-9,t,"middle",10,400,"#b4d0ea"):"")).join("")+`<path d="M${p} ${y-2}l5 8h-10z" fill="#deF1ff" stroke="#06213a"/><rect class="tk" data-h="${x},${w}" x="${x-4}" y="${y-12}" width="${w+8}" height="22" fill="transparent"/>`}
+function scaleV(x,y,h,m){const Y=v=>y+h*pos(v),p=Y(m);return`<path d="M${x} ${y}v${h}" stroke="#a0d2ff" stroke-opacity=".5"/><path d="M${x} ${y+h}V${p}" stroke="#8fc8ff" stroke-width="2"/>`+[...MN.map(v=>[v]),...TK].map(([v,t])=>`<path d="M${x} ${Y(v)}h${t?-6:-3}" stroke="#deF1ff" stroke-opacity=".8"/>`+(t&&Math.abs(Y(v)-p)>13?T(x-9,Y(v)+4,t,"end",10,400,"#b4d0ea"):"")).join("")+`<path d="M${x-2} ${p}l8-5v10z" fill="#deF1ff" stroke="#06213a"/>`+T(x-9,p+4,fmt(m),"end")+`<rect class="tk v" data-v="${y},${h}" x="${x-12}" y="${y-4}" width="22" height="${h+8}" fill="transparent"/>`}
+function mini(W,H,m){const k=Math.min(3,Math.max(.05,m/1900)),c=[W*.5,H*.52],q=[[-62,-44],[62,-44],[34,26],[-34,26]].map(p=>[Math.max(0,Math.min(W,c[0]+p[0]*k)),Math.max(0,Math.min(H,c[1]+p[1]*k))]);
+return`<image href="${I}minimap.jpg" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><path d="M0 0H${W}V${H}H0zM${q.join("L")}z" fill="#06213a" fill-opacity=".3" fill-rule="evenodd"/><path d="M${q.join("L")}z" fill="none" stroke="#fff" stroke-width="1.3"/>`
++[[.4,.6],[.47,.7],[.55,.66]].map(p=>`<path d="M${W*p[0]-6.5} ${H*p[1]-5}h13v10h-13z" fill="#9fd2ff" stroke="#06213a" stroke-width="1.5"/>`).join("")+[[.58,.3],[.68,.38]].map(p=>`<path d="M${W*p[0]} ${H*p[1]-7.5}l7.5 7.5-7.5 7.5-7.5-7.5z" fill="#ff7a66" stroke="#06213a" stroke-width="1.5"/>`).join("")
++T(14,13,"N","middle",10)+`<path d="M10 24l4-6 4 6" fill="none" stroke="#fff" stroke-width="1.3"/><path d="M8 ${H-15}v6m0-3h38m0-3v6" stroke="#fff" fill="none"/>`+T(51,H-8,"1 km","start",10)+`<rect x="${W-24.5}" y="5.500" width="19" height="19" fill="#0c3c70" fill-opacity=".9" stroke="#8fc8ff" stroke-opacity=".6"/>`+T(W-15,19,"M","middle",11)+`<path d="M.5.5H${W-.5}V${H-.5}H.5z" fill="none" stroke="#a0d2ff" stroke-opacity=".55"/>`}
+function el(v,m,big,h){const W=big?528:272,H=big?250:184,mm=mini(W,H,m);
+if(v==="A"){return[W,H+30,`<g transform="translate(0 30)">${mm}</g>`+T(W-272,16,fmt(m))+btn(W-272+56,2,1,m)+scaleH(W-272+86,15,156,m,1)+btn(W-20,2,-1,m,h)]}
+if(v==="B"){return[W+84,H,`<g transform="translate(84 0)">${mm}</g>`+btn(54,0,-1,m,h)+scaleV(64,30,H-60,m)+btn(54,H-20,1,m)]}
+return[W,H,mm+T(W-8,H-22,fmt(m),"end")+scaleH(W-98,H-13,90,m,0)]}
+const V=[["A","Row above the minimap","Distance at the left, then the line between − and +, in the width of the minimap. Closest to the strip that was there. Nothing is covered: the row stands in the free space above the map and takes 30 px of height.","272 x 20 px, 10 px above the minimap, right edges in line. Line 156 px; labels 100 m and 1 km."]];
+const F=[];const o=document.getElementById("o");let html="";
+V.forEach(([v,n,d,s])=>{html+=`<h2>${v}. ${n}</h2><p>${d}</p><div class="row">`;[["",1900,0,0],["Closest view",25,0,0],["Farthest view, + pointed at",6500,0,1],["Big map (M)",640,1,0]].forEach(([c,m,b,h],i)=>{if(v==="C"&&i===2)c="Farthest view";html+=`<div class="fr ${i===1||i===2?"s":""}" data-i="${F.length}"><svg></svg><div class="rib"><b>End turn »</b></div><span class="cap">${c||"In battle, start view"}</span></div>`;F.push({v,m,b,h})});html+=`</div><table><tr><td>Size</td><td>${s}</td></tr></table>`});o.innerHTML=html;
+function draw(i){const f=F[i],s=o.querySelector(`[data-i="${i}"] svg`),[w,h,c]=el(f.v,f.m,f.b,f.h);s.setAttribute("width",w);s.setAttribute("height",h);s.style.right="16px";s.innerHTML=c}F.forEach((_,i)=>draw(i));
+let dr=null;const idx=e=>{const d=e.target.closest("[data-i]");return d?+d.dataset.i:-1};
+o.addEventListener("wheel",e=>{const i=idx(e);if(i<0||!e.target.closest("svg"))return;e.preventDefault();F[i].m=cl(F[i].m*(e.deltaY>0?1.25:.8));draw(i)},{passive:false});
+function mv(e){const{i,a,l,v}=dr,r=o.querySelector(`[data-i="${i}"] svg`).getBoundingClientRect(),t=v?(e.clientY-r.top-a)/l:1-(e.clientX-r.left-a)/l;F[i].m=at(t);draw(i)}
+o.addEventListener("pointerdown",e=>{const i=idx(e),b=e.target.closest("[data-d]"),k=e.target.closest(".tk");if(i<0)return;if(b){F[i].m=cl(F[i].m*(b.dataset.d>0?1.25:.8));F[i].h=0;draw(i)}else if(k){const v=!!k.dataset.v,[a,l]=(k.dataset.v||k.dataset.h).split(",").map(Number);dr={i,a,l,v};mv(e);e.preventDefault()}});
+addEventListener("pointermove",e=>dr&&mv(e));addEventListener("pointerup",()=>dr=null);
+</script></body></html>

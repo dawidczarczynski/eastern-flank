@@ -137,6 +137,15 @@ func zoom_step(notches: float) -> void:
 	_apply()
 
 
+## Sets the distance (the zoom row of the minimap), clamped like a wheel zoom.
+func set_distance(distance: float) -> void:
+	_ease_view = false
+	_distance = clampf(
+		distance, DevTunables.camera_min_distance(), DevTunables.camera_max_distance()
+	)
+	_apply()
+
+
 ## Glides the target to `target` (and the yaw to `yaw`, by the shortest turn, unless NAN) in
 ## `seconds`; distance and tilt stay. A new call, a pan or a drag replaces a running glide.
 func ease_to(target: Vector2, yaw := NAN, seconds := 0.25) -> void:

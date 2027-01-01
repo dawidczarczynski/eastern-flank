@@ -12,6 +12,8 @@ signal unit_chosen(id: int)
 signal north_pressed
 ## Wheel notches of a zoom step (negative = closer, like CameraMath.zoom).
 signal zoom_notch(notches: float)
+## The zoom row asks for a camera distance, world units.
+signal zoom_to(distance: float)
 
 const SMALL := Vector2(272, 184)
 const BIG_WIDTH := 528.0
@@ -19,6 +21,8 @@ const RIGHT := 16.0
 const BOTTOM := HudRibbon.HEIGHT + 16.0
 ## The big map ends below the time line.
 const TOP_KEPT := 76.0
+## Room above the map for the zoom row (TASK-360).
+const ZOOM_ROW := 30.0
 const PAD_M := 720.0
 const SMALLEST_M := 2400.0
 const PICK := 10.0
@@ -50,6 +54,7 @@ const _SHADER := preload("res://assets/shaders/minimap_cover.gdshader")
 
 ## True while the whole map is shown (M).
 var big := false
+var zoom_row := MinimapZoomRow.new()
 var _bounds := Rect2()
 var _frame := Rect2()  # the part of the world shown
 var _wanted := Rect2()  # the frame of the small map; empty before the first units
@@ -101,6 +106,9 @@ func _init() -> void:
 		child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for child: Control in [_clip, _seen, _marks]:
 		child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(zoom_row)
+	zoom_row.zoom_notch.connect(func(notches: float) -> void: zoom_notch.emit(notches))
+	zoom_row.zoom_to.connect(func(distance: float) -> void: zoom_to.emit(distance))
 	HudSize.track(self)
 
 
@@ -121,6 +129,9 @@ func apply_hud_size() -> void:
 	offset_bottom = -HudSize.px(BOTTOM)
 	offset_left = offset_right - wanted.x
 	offset_top = offset_bottom - wanted.y
+	zoom_row.size = MinimapZoomRow.SIZE * HudSize.factor()
+	zoom_row.position = Vector2(wanted.x - zoom_row.size.x, -HudSize.px(ZOOM_ROW))
+	zoom_row.queue_redraw()
 	_place_land(wanted)
 
 
@@ -132,7 +143,8 @@ func _size_px() -> Vector2:
 	var shape := _bounds.size.y / _bounds.size.x
 	if is_inside_tree():
 		var room := (
-			get_viewport_rect().size - Vector2(RIGHT * 2.0, BOTTOM + TOP_KEPT) * HudSize.factor()
+			get_viewport_rect().size
+			- Vector2(RIGHT * 2.0, BOTTOM + TOP_KEPT + ZOOM_ROW) * HudSize.factor()
 		)
 		width = minf(width, minf(room.x, room.y / shape))
 	return Vector2(width, width * shape).round()

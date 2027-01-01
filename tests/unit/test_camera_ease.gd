@@ -64,6 +64,15 @@ func test_glide_with_yaw_takes_the_shortest_turn() -> void:
 	assert_true(absf(wrapf(_rig.yaw(), -PI, PI)) < 0.001)
 
 
+func test_set_distance_is_clamped() -> void:
+	_rig.set_distance(5.0)
+	assert_eq(_rig.distance(), 5.0)
+	_rig.set_distance(0.0)
+	assert_eq(_rig.distance(), CameraMath.MIN_DISTANCE)
+	_rig.set_distance(1e6)
+	assert_eq(_rig.distance(), CameraMath.MAX_DISTANCE)
+
+
 func test_zoom_step_is_clamped() -> void:
 	_rig.zoom_step(-1000.0)
 	assert_eq(_rig.distance(), DevTunables.camera_min_distance())

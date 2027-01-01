@@ -594,7 +594,9 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `DeploymentList` – The column at the left while the units are placed (TASK-359, docs/design/hud_v4/deploymen… (`deployment_list.gd`)
 - `DeploymentSlot` – One platoon (or single unit) in the list of the deployment, 118 x 66 px at 100 % (TASK-35… (`deployment_slot.gd`)
 - `DeploymentSteps` – The line under "Place your units", 520 px at 100 % (TASK-359): one part per platoon, blue… (`deployment_steps.gd`)
+- `MinimapZoomRow` – The zoom row above the battle minimap (TASK-360, docs/design/hud_v4/minimap_zoom.html): h… (`minimap_zoom_row.gd`)
 - `TrackExposure` – Which parts of a planned move known enemies see (TASK-346e): the question Movement asks a… (`track_exposure.gd`)
+- `ZoomScale` – Pure maths of the zoom row at the battle minimap (TASK-360): where a camera distance lies… (`zoom_scale.gd`)
 
 ## src/presentation/brigade_builder/
 

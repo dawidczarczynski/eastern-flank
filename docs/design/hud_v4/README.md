@@ -13,6 +13,7 @@ The look of the whole game: battle and operational map, blue and see-through, wi
 | `skirmish-setup.html`, `skirmish_setup/` | Skirmish page: places, settings, both brigades, choice of a brigade (accepted 2027-01-01, variant A; replaces the Skirmish of `screens.html`) |
 | `deployment.html` | Deployment by platoon with the list at the left, clickable, all states (accepted 2027-01-01) |
 | `cta-button.html` | The main button (call to action), all states (accepted 2027-01-01, variant B) |
+| `minimap_zoom.html` | Zoom row above the battle minimap, clickable, all states (accepted 2027-01-01, variant A) |
 | `brigade-builder.html` | Brigade builder: units on the left, slots in the middle, drawing and values on the right; drag and drop |
 | `splash.html` | Source of the splash screen `assets/branding/splash.png` |
 | `assets/` | B612 (OFL), unit drawings (`s_*` side view, `p_*` three-quarter), battle frame, operational map, minimap |
@@ -43,3 +44,4 @@ The numbers in the mock-up (losses, prices, names, positions) are sample data, n
 - **Battle, fire**: light area = what the unit sees, rings every 1 km, hit chance as a ring around the target with the forecast beside it, the point where a forest blocks the line.
 - **Enemy turn**: red tone at the edges, what happened is written on the map and in two lines at the bottom left.
 - **Minimap**: 272 x 184 px, bottom right above the ribbon, north up, framed on the units and goals. `M` or its corner button shows the whole battle map, 528 px wide, with the names of the goals. Land `#4d7089`, forest `#28495c`, water `#0a2038`, buildings `#8aa3b5`, roads `#e4f1fb`. Own units rectangle 13 x 10, enemy diamond 15 px, dark outline, white ring around the selected one. A click on a unit selects it; a click on the ground moves the camera there (not shown in the mock-up).
+- **Zoom row** (accepted 2027-01-01, TASK-360, [minimap_zoom.html](minimap_zoom.html)): 272 x 20 px, 10 px above the minimap, right edges in line, also over the big map; no panel. The camera distance 12 px bold at the left ("640 m", "1.9 km"), then − and + (20 px, as the M button, dimmed to 35 % at the limit) with a logarithmic line of 156 px between them, 6.5 km at the left to 25 m at the right, ticks named at 1 km and 100 m, passed part NATO blue, mark ice. Click or drag on the line sets the distance. Does not fade.
