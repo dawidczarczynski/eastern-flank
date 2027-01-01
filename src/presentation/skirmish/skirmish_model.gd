@@ -19,8 +19,11 @@ var side: StringName
 var place: StringName
 var mission: StringName
 var limit: int
-## A ready-made brigade's id of the other side, or ANY.
+## The enemy brigade: a ready-made id of the other side, or else a saved one's file and name (as
+## for the own brigade); ANY without a file = drawn when the battle starts.
 var enemy: StringName = ANY
+var enemy_path := ""
+var enemy_name := ""
 ## The chosen own brigade: a ready-made id, or else a saved one's file and name (a file number is
 ## used again after a delete, so both must match).
 var own_ready: StringName
@@ -53,7 +56,9 @@ func load_choices() -> void:
 	if not limit in settings.limits:
 		limit = settings.limits.max()
 	enemy = StringName(str(stored.get("enemy", "")))
-	_check_enemy()
+	enemy_path = str(stored.get("enemy_path", ""))
+	enemy_name = str(stored.get("enemy_name", ""))
+	check_enemy()
 	own_ready = StringName(str(stored.get("own", "")))
 	own_path = str(stored.get("own_path", ""))
 	own_name = str(stored.get("own_name", ""))
@@ -67,6 +72,8 @@ func save() -> void:
 		"mission": String(mission),
 		"limit": limit,
 		"enemy": String(enemy),
+		"enemy_path": enemy_path,
+		"enemy_name": enemy_name,
 		"own": String(own_ready),
 		"own_path": own_path,
 		"own_name": own_name,
@@ -78,7 +85,7 @@ func choose_side(id: StringName) -> void:
 	if id == side or not id in settings.sides:
 		return
 	side = id
-	_check_enemy()
+	check_enemy()
 	_choose_default_own()
 	save()
 
@@ -101,16 +108,32 @@ func choose_limit(points: int) -> void:
 		return
 	var before := ReadyBrigades.shipped().find(own_ready)
 	limit = points
-	_check_enemy()
+	check_enemy()
 	if before != null:
 		own_ready = _ready_named(before.display_name)
 	check_own()
 	save()
 
 
+## A ready-made brigade of the other side, or ANY.
 func choose_enemy(id: StringName) -> void:
 	enemy = id
-	_check_enemy()
+	enemy_path = ""
+	enemy_name = ""
+	check_enemy()
+	save()
+
+
+## Chooses `entry` of own_choices, or with `for_enemy` of enemy_choices.
+func choose_entry(entry: Dictionary, for_enemy: bool) -> void:
+	if for_enemy:
+		enemy = entry["ready"]
+		enemy_path = entry["path"]
+		enemy_name = entry["name"] if enemy_path != "" else ""
+	else:
+		own_ready = entry["ready"]
+		own_path = entry["path"]
+		own_name = entry["name"] if own_path != "" else ""
 	save()
 
 
@@ -119,41 +142,41 @@ func choose_own(index: int) -> void:
 	var choices := own_choices()
 	if index < 0 or index >= choices.size():
 		return
-	var entry := choices[index]
-	own_ready = entry["ready"]
-	own_path = entry["path"]
-	own_name = entry["name"] if own_path != "" else ""
-	save()
+	choose_entry(choices[index], false)
 
 
-## Chooses the saved brigade in the file `path`; false (nothing changes) when this side has none
+## Chooses the saved brigade in the file `path`; false (nothing changes) when that side has none
 ## there.
-func choose_saved(path: String) -> bool:
-	var choices := own_choices()
-	for i in choices.size():
-		if path != "" and choices[i]["path"] == path:
-			choose_own(i)
+func choose_saved(path: String, for_enemy := false) -> bool:
+	for entry in enemy_choices() if for_enemy else own_choices():
+		if path != "" and entry["path"] == path:
+			choose_entry(entry, for_enemy)
 			return true
 	return false
 
 
-## The other side's ready-made brigades for the limit.
-func enemy_choices() -> Array[ReadyBrigade]:
-	return ReadyBrigades.shipped().of_limit(settings.enemy_of(side), limit, rules)
+## What the enemy may bring besides ANY, as own_choices.
+func enemy_choices() -> Array[Dictionary]:
+	return _choices_of(settings.enemy_of(side))
 
 
-## The own side's ready-made brigades for the limit, then its saved ones (whatever they cost):
+## What the player may bring: see _choices_of.
+func own_choices() -> Array[Dictionary]:
+	return _choices_of(side)
+
+
+## The ready-made brigades of `faction` for the limit, then its saved ones (whatever they cost):
 ## {"ready": id or &"", "path": "" or file, "name" (a translation key when ready-made),
 ## "brigade": Brigade}.
-func own_choices() -> Array[Dictionary]:
+func _choices_of(faction: StringName) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	for ready in ReadyBrigades.shipped().of_limit(side, limit, rules):
+	for ready in ReadyBrigades.shipped().of_limit(faction, limit, rules):
 		var entry := {"ready": ready.id, "path": "", "name": ready.display_name}
 		entry["brigade"] = ready.brigade(rules)
 		result.append(entry)
 	for saved in BrigadeStore.list_all(store_dir):
 		var template: BrigadeTemplate = saved["template"]
-		if template == null or template.brigade.faction != side:
+		if template == null or template.brigade.faction != faction:
 			continue
 		var entry := {"ready": &"", "path": saved["path"], "name": template.name}
 		entry["brigade"] = template.brigade
@@ -176,10 +199,24 @@ func own_entry() -> Dictionary:
 	return own_choices()[index] if index >= 0 else {}
 
 
+## The chosen entry of enemy_choices; {} for ANY.
+func enemy_entry() -> Dictionary:
+	for entry in enemy_choices():
+		if _is_chosen_enemy(entry):
+			return entry
+	return {}
+
+
 ## Why the chosen brigade may not fight, translated; "" when it may.
 func reason() -> String:
 	var entry := own_entry()
 	return reason_of(entry.get("brigade", null) as Brigade, limit, rules)
+
+
+## The same for the chosen enemy brigade; ANY always may.
+func enemy_reason() -> String:
+	var entry := enemy_entry()
+	return reason_of(entry["brigade"], limit, rules) if not entry.is_empty() else ""
 
 
 static func reason_of(brigade: Brigade, budget: int, brigade_rules: BrigadeRules) -> String:
@@ -200,7 +237,7 @@ static func reason_of(brigade: Brigade, budget: int, brigade_rules: BrigadeRules
 
 
 ## The battle of the choices with the game seed `seed_value`; "Any" is drawn from it. Null when
-## the brigade may not fight. `brigade` (from the builder) takes the place of the chosen one.
+## either brigade may not fight. `brigade` (from the builder) takes the place of the chosen one.
 func build_run(seed_value: int, brigade: Brigade = null, brigade_name := "") -> SkirmishRun:
 	var run := SkirmishRun.new()
 	if brigade == null:
@@ -216,10 +253,15 @@ func build_run(seed_value: int, brigade: Brigade = null, brigade_name := "") -> 
 	run.own = brigade
 	run.own_name = brigade_name
 	run.seed_value = seed_value
-	var ready := ReadyBrigades.shipped().find(enemy)
-	if ready == null:
-		var player := settings.mission(mission).player_index()
-		ready = BrigadeDraw.draw(settings.enemy_of(side), limit, seed_value, 1 - player)
+	var chosen := enemy_entry()
+	if not chosen.is_empty():
+		if enemy_reason() != "":
+			return null
+		run.enemy = chosen["brigade"]
+		run.enemy_name = chosen["name"]
+		return run
+	var player := settings.mission(mission).player_index()
+	var ready := BrigadeDraw.draw(settings.enemy_of(side), limit, seed_value, 1 - player)
 	if ready == null:
 		return null
 	run.enemy = ready.brigade(rules)
@@ -233,10 +275,18 @@ func _is_chosen(entry: Dictionary) -> bool:
 	return own_path != "" and entry["path"] == own_path and entry["name"] == own_name
 
 
-func _check_enemy() -> void:
-	var listed := enemy_choices().any(func(ready: ReadyBrigade) -> bool: return ready.id == enemy)
-	if not listed:
+func _is_chosen_enemy(entry: Dictionary) -> bool:
+	if enemy != ANY:
+		return entry["ready"] == enemy
+	return enemy_path != "" and entry["path"] == enemy_path and entry["name"] == enemy_name
+
+
+## Falls back to ANY when the chosen enemy is not listed (other side or limit, file deleted).
+func check_enemy() -> void:
+	if enemy_entry().is_empty():
 		enemy = ANY
+		enemy_path = ""
+		enemy_name = ""
 
 
 ## Falls back to the default brigade when the chosen one is gone (its file was deleted).

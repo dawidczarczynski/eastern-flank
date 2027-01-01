@@ -12,12 +12,27 @@ const COMPACT_HEIGHT := 22.0
 const COMPACT_FONT_SIZE := 11
 const COMPACT_PAD := 7.0
 const DISABLED_ALPHA := 0.45
+## The one goal of a page (Skirmish, "Fight"): 56 px high with a glow.
+const LARGE_HEIGHT := 56.0
+const LARGE_FONT_SIZE := 20
+const GLOW := 12.0
+## A choice of a page's settings: 28 px high, ice when chosen.
+const CHOICE_HEIGHT := 28.0
+const CHOICE_FONT_SIZE := 13
 
 var kind: Kind
 ## The smaller one for a row of choices (brigade builder, "Start from"): 22 px high.
 var compact := false:
 	set(value):
 		compact = value
+		apply_hud_size()
+var large := false:
+	set(value):
+		large = value
+		apply_hud_size()
+var choice := false:
+	set(value):
+		choice = value
 		apply_hud_size()
 ## Devtools page only: &"hover" or &"focus" is drawn without the mouse or keyboard.
 var pose: StringName = &"":
@@ -36,10 +51,9 @@ func _init(label := "", button_kind := Kind.PLAIN, toggles := false) -> void:
 
 
 func apply_hud_size() -> void:
-	custom_minimum_size.y = HudSize.px(COMPACT_HEIGHT if compact else HEIGHT)
+	custom_minimum_size.y = HudSize.px(_height())
 	add_theme_font_override(&"font", HudPaint.font(kind != Kind.PLAIN))
-	var letters := COMPACT_FONT_SIZE if compact else FONT_SIZE
-	add_theme_font_size_override(&"font_size", HudSize.font_px(letters))
+	add_theme_font_size_override(&"font_size", HudSize.font_px(_letters()))
 	var clear := Color(0, 0, 0, 0)
 	if kind == Kind.PLAIN:
 		_state([&"normal"], clear, HudColors.LINE, HudColors.SOFT)
@@ -55,6 +69,8 @@ func apply_hud_size() -> void:
 			Color(HudColors.LINE, HudColors.LINE.a * DISABLED_ALPHA),
 			Color(HudColors.SOFT, DISABLED_ALPHA)
 		)
+		if choice:
+			_state([&"pressed", &"hover_pressed"], HudColors.ICE, HudColors.ICE, HudColors.INK)
 	else:
 		var fill := HudColors.ICE if kind == Kind.MAIN else HudColors.RUSSIA
 		var ink := HudColors.INK if kind == Kind.MAIN else HudColors.RUSSIA_INK
@@ -64,6 +80,11 @@ func apply_hud_size() -> void:
 	var focus := _box(clear, HudColors.ICE)
 	focus.set_expand_margin_all(HudSize.px(2.0) + 1.0)
 	add_theme_stylebox_override(&"focus", focus)
+	if large and kind != Kind.PLAIN:
+		for state: StringName in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
+			var box := get_theme_stylebox(state) as StyleBoxFlat
+			box.shadow_color = Color(HudColors.NATO, 0.3)
+			box.shadow_size = roundi(HudSize.px(GLOW))
 	if pose == &"hover":
 		add_theme_stylebox_override(&"normal", get_theme_stylebox(&"hover"))
 		add_theme_color_override(&"font_color", get_theme_color(&"font_hover_color"))
@@ -73,6 +94,22 @@ func apply_hud_size() -> void:
 func _draw() -> void:
 	if pose == &"focus":
 		draw_style_box(get_theme_stylebox(&"focus"), Rect2(Vector2.ZERO, size))
+
+
+func _height() -> float:
+	if large:
+		return LARGE_HEIGHT
+	if choice:
+		return CHOICE_HEIGHT
+	return COMPACT_HEIGHT if compact else HEIGHT
+
+
+func _letters() -> int:
+	if large:
+		return LARGE_FONT_SIZE
+	if choice:
+		return CHOICE_FONT_SIZE
+	return COMPACT_FONT_SIZE if compact else FONT_SIZE
 
 
 func _state(states: Array[StringName], fill: Color, line: Color, ink: Color) -> void:

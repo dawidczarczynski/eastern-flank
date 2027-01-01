@@ -352,7 +352,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `GroundMarks` – Pure planner for the ground decals of TASK-058: track and tyre marks behind moving vehicl… (`ground_marks.gd`)
 - `GroundMarksView` – The ground decals of TASK-058: one Decal node per track or tyre mark. Craters, scorch and (`ground_marks_view.gd`)
 - `GroundNoise` – Pure low-frequency noises the terrain view derives its ground look from (ported from the (`ground_noise.gd`)
-- `GroundOverlay` – The material of every ground overlay draped on the terrain (unit marker rings and fills, (`ground_overlay.gd`)
+- `GroundOverlay` – What everything drawn on the battle ground shares (unit marks, reach, ranges, targets, ob… (`ground_overlay.gd`)
 - `GroundRangeLabels` – The small distance labels of the range rings ("1 km"), drawn on the screen on each ring (`ground_range_labels.gd`)
 - `GroundSheet` – One flat grid laid on the terrain lattice by its shader (TASK-211): a patch of PATCH x PA… (`ground_sheet.gd`)
 - `HeavyMove` – Timeline of a tracked / wheeled vehicle driving a path. At the start and at every sharp b… (`heavy_move.gd`)
@@ -791,10 +791,16 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 ## src/presentation/skirmish/
 
+- `SkirmishBrigadeCard` – One side's brigade on the Skirmish page (docs/design/hud_v4/skirmish-setup.html): whose i… (`skirmish_brigade_card.gd`)
+- `SkirmishBrigadeList` – What the brigade picker of the Skirmish page lists: the saved brigades, then the ready-ma… (`skirmish_brigade_list.gd`)
+- `SkirmishBrigadePicker` – The choice of a brigade on the Skirmish page (docs/design/hud_v4/skirmish-setup.html), th… (`skirmish_brigade_picker.gd`)
+- `SkirmishBrigadeRow` – One brigade in the picker of the Skirmish page, 50 px high at 100 %: name, what it is mad… (`skirmish_brigade_row.gd`)
 - `SkirmishMapData` – The land of one skirmish place as the setup page draws it (TASK-345d): the land-cover ras… (`skirmish_map_data.gd`)
 - `SkirmishMapView` – The map of the Skirmish page (TASK-345d, docs/design/hud_v4/screens.html): the land of the (`skirmish_map_view.gd`)
 - `SkirmishModel` – The choices of the Skirmish page (TASK-345d): side, place, mission, point limit, enemy an… (`skirmish_model.gd`)
+- `SkirmishPlaceCard` – One place of the Skirmish page's list (docs/design/hud_v4/skirmish-setup.html): a small p… (`skirmish_place_card.gd`)
 - `SkirmishRun` – One skirmish as the player chose it (TASK-345d): what the setup page hands to the battle… (`skirmish_run.gd`)
+- `SkirmishUnitStrip` – What a brigade is made of, in one line: a small drawing of each detachment type with its… (`skirmish_unit_strip.gd`)
 
 ## src/presentation/ui/
 
@@ -843,7 +849,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `MenuPage` – A page of the main menu (TASK-346c): it opens beside the menu, over the same background.… (`menu_page.gd`)
 - `MenuSettingsPage` – Main menu, Settings (docs/design/hud_v4/screens.html): one row per setting, every choice… (`menu_settings_page.gd`)
 - `MenuSideCard` – One side on the Campaign page: name, task, who leads it, its forces and what is special.… (`menu_side_card.gd`)
-- `MenuSkirmishPage` – Main menu, Skirmish (TASK-345d, docs/design/hud_v4/screens.html): side, place, mission, p… (`menu_skirmish_page.gd`)
+- `MenuSkirmishPage` – Main menu, Skirmish (TASK-345d, TASK-356, docs/design/hud_v4/skirmish-setup.html): the li… (`menu_skirmish_page.gd`)
 - `MenuUnitsPage` – Main menu, Units (TASK-346c; the unit catalog of TASK-084): the units of both sides in the (`menu_units_page.gd`)
 - `MinimapMath` – Pure maths of the battle minimap (TASK-280, docs/design/hud_v3/README.md "09 Minimap with… (`minimap_math.gd`)
 - `OrderIcons` – The order icons of the radial menu (TASK-082), path data copied from (`order_icons.gd`)

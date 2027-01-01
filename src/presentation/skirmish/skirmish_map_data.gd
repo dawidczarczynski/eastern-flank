@@ -3,13 +3,14 @@ extends RefCounted
 ## The land of one skirmish place as the setup page draws it (TASK-345d): the land-cover raster,
 ## the picture of roads and rivers over it and the two goals, all in the world units of the cut the
 ## battle plays on. Reads the tactical layer and draws nothing; `of` may run on a worker thread
-## (one at a time: the layer's chunk cache takes no lock).
+## (it reads one place at a time: the layer's chunk cache takes no lock).
 
 ## Longest side of the roads and rivers picture, pixels.
 const FEATURES_LONGEST := 860.0
 
 static var _cache: Dictionary = {}  # place id -> SkirmishMapData
-static var _mutex := Mutex.new()
+static var _mutex := Mutex.new()  # guards _cache
+static var _reading := Mutex.new()  # held while a place is read
 
 ## The cut, world units.
 var bounds := Rect2()
@@ -25,18 +26,20 @@ var units_per_metre := 0.0
 
 ## The data of `place`; null when the map or its layer is missing. Kept per place.
 static func of(place: SkirmishPlace, settings: SkirmishSettings) -> SkirmishMapData:
-	_mutex.lock()
-	if not _cache.has(place.id):
-		_cache[place.id] = _read(place, settings)
-	var result: SkirmishMapData = _cache[place.id]
-	_mutex.unlock()
+	_reading.lock()
+	var result := cached(place.id)
+	if result == null:
+		result = _read(place, settings)
+		_mutex.lock()
+		_cache[place.id] = result
+		_mutex.unlock()
+	_reading.unlock()
 	return result
 
 
 ## The data of `place` when it was already read, else null.
 static func cached(place_id: StringName) -> SkirmishMapData:
-	if not _mutex.try_lock():
-		return null
+	_mutex.lock()
 	var result: SkirmishMapData = _cache.get(place_id)
 	_mutex.unlock()
 	return result

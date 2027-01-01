@@ -720,7 +720,7 @@ Decided by the human 2026-11-01: **both sides are playable** and they are **bloc
 #### Skirmish (planned – TASK-345d; decided 2026-12-31)
 
 - One battle from the main menu; it replaces "Start scenario" (the old scenario stays for tests, simulation and tools).
-- **Choices**: side (Poland or Russia, the enemy is the other one **[ASSUMPTION]**), place (Szurpiły Lakes, Augustów Forest, Kuźnica crossing), mission, **250 or 350 points** (both sides), enemy brigade ("Any" = drawn from the game seed, or a chosen ready-made one), own brigade (ready-made or saved).
+- **Choices**: side (Poland or Russia, the enemy is the other one **[ASSUMPTION]**), place (Szurpiły Lakes, Augustów Forest, Kuźnica crossing), mission, **250 or 350 points** (both sides), enemy brigade ("Any" = a ready-made one drawn from the game seed, or a chosen ready-made or saved one of that side; saved ones since 2027-01-01, TASK-356, never drawn by "Any"), own brigade (ready-made or saved).
 - A brigade over the limit or with problems cannot fight; one below the limit may **[ASSUMPTION]**.
 - **Missions**, all 12 turns, two goals; destroying the enemy always wins:
   - **Attack / Defend**: the defender starts holding both goals. The attacker wins at once by holding both at the end of its turn; the defender wins by owning both after turn 12; otherwise a draw **[ASSUMPTION]**.

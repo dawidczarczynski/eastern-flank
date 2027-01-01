@@ -158,16 +158,17 @@ func open_builder(faction: StringName, budget := -1) -> void:
 	add_child(builder)
 
 
-## Skirmish, "Edit brigade": the builder on the chosen brigade with the point limit as its budget;
-## "Fight" there starts the skirmish with the brigade as it stands.
-func edit_skirmish_brigade() -> void:
+## Skirmish, Edit and New: the builder on `entry` of SkirmishModel's lists ({} = an empty brigade)
+## with the point limit as its budget. "Fight" there starts the skirmish with the brigade as it
+## stands; not for a brigade of the enemy.
+func edit_skirmish_brigade(entry: Dictionary, for_enemy: bool) -> void:
 	var model: SkirmishModel = page_of("skirmish").get("model")
 	if builder != null:
 		return
-	var entry := model.own_entry()
-	open_builder(model.side, model.limit)
-	builder.set("can_fight", true)
-	builder.connect(&"brigade_chosen", _on_builder_fight)
+	open_builder(model.settings.enemy_of(model.side) if for_enemy else model.side, model.limit)
+	if not for_enemy:
+		builder.set("can_fight", true)
+		builder.connect(&"brigade_chosen", _on_builder_fight)
 	if entry.is_empty():
 		return
 	if entry["path"] != "":
@@ -182,8 +183,9 @@ func close_builder() -> void:
 	if builder == null:
 		return
 	if _open == "skirmish":
-		var path := (builder.get("model") as BrigadeBuilderModel).path()
-		page_of(_open).call(&"return_from_builder", path)
+		var built := builder.get("model") as BrigadeBuilderModel
+		var own: StringName = (page_of(_open).get("model") as SkirmishModel).side
+		page_of(_open).call(&"return_from_builder", built.path(), built.brigade.faction != own)
 	remove_child(builder)
 	builder.queue_free()
 	builder = null
@@ -445,7 +447,7 @@ func _on_builder_fight(brigade: Brigade, brigade_name: String) -> void:
 	var path := (builder.get("model") as BrigadeBuilderModel).path()
 	var page := page_of("skirmish")
 	page.call(&"return_from_builder", path)
-	(page.get("map") as SkirmishMapView).finish()  # as MenuSkirmishPage._on_start
+	page.call(&"finish_maps")  # as MenuSkirmishPage._on_start
 	var model: SkirmishModel = page.get("model")
 	var run := model.build_run(randi(), brigade, brigade_name)
 	if run != null:

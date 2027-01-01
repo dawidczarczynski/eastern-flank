@@ -5,7 +5,6 @@ extends Control
 ## attacks, an arrow. The land is read once per place on a worker thread; only this control's
 ## drawing changes with the other choices.
 
-const WIDTH := 430.0
 const ZONE_ALPHA := 0.2
 const GOAL_RADIUS := 19.0
 const ARROW := 84.0
@@ -13,6 +12,13 @@ const GOAL_INK := Color("#def1ff")
 const EDGE_TEXT := 10.0
 const _SHADER := preload("res://assets/shaders/minimap_cover.gdshader")
 
+## Off for the small picture of a place card: the land only.
+var marked := true
+## How much of the top, and of the bottom, the page cuts off (pixels): the words stay clear of it.
+var cut_top := 0.0:
+	set(value):
+		cut_top = value
+		_marks.queue_redraw()
 ## The land shown; null while it is read.
 var data: SkirmishMapData
 var _place: SkirmishPlace
@@ -140,8 +146,7 @@ func _exit_tree() -> void:
 
 
 func _draw_marks() -> void:
-	_marks.draw_rect(Rect2(Vector2.ZERO, size), HudColors.LINE, false, 1.0)
-	if data == null:
+	if data == null or not marked:
 		return
 	var per_unit := size.x / data.bounds.size.x
 	var player := _mission.player_index()
@@ -188,6 +193,8 @@ func _draw_goals(per_unit: float, player: int) -> void:
 		_marks.draw_circle(at, radius, Color(colour, 0.3))
 		_marks.draw_circle(at, radius, colour, false, HudSize.px(2.0), true)
 		var under := at + Vector2(0.0, radius + HudSize.px(EDGE_TEXT))
+		if under.y + HudSize.px(4.0) > size.y - cut_top:  # cut off there: above the goal
+			under.y = at.y - radius - HudSize.px(5.0)
 		HudPaint.text(
 			_marks, under, tr("Goal %d") % (i + 1), 11, Color.WHITE, true, HudPaint.Align.CENTER
 		)
@@ -214,8 +221,8 @@ func _draw_arrow(per_unit: float, player: int) -> void:
 
 
 func _draw_corner(words: String, left: bool, bold: bool) -> void:
-	var at := Vector2(HudSize.px(EDGE_TEXT), HudSize.px(16.0))
+	var at := Vector2(HudSize.px(EDGE_TEXT), cut_top + HudSize.px(18.0))
 	if not left:
 		at.x = size.x - at.x
 	var align := HudPaint.Align.LEFT if left else HudPaint.Align.RIGHT
-	HudPaint.text(_marks, at, words, 11, Color.WHITE, bold, align)
+	HudPaint.text(_marks, at, words, 13, Color.WHITE, bold, align)

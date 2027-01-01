@@ -8,6 +8,7 @@
 script = ExtResource("2_place")
 id = &"szurpily"
 name_key = "Szurpiły Lakes"
+text_key = "SKIRMISH_PLACE_SZURPILY"
 west_hex = Vector2i(17, 31)
 east_hex = Vector2i(18, 31)
 
@@ -15,6 +16,7 @@ east_hex = Vector2i(18, 31)
 script = ExtResource("2_place")
 id = &"augustow"
 name_key = "Augustów Forest"
+text_key = "SKIRMISH_PLACE_AUGUSTOW"
 west_hex = Vector2i(19, 39)
 east_hex = Vector2i(20, 39)
 
@@ -22,6 +24,7 @@ east_hex = Vector2i(20, 39)
 script = ExtResource("2_place")
 id = &"kuznica"
 name_key = "Kuźnica crossing"
+text_key = "SKIRMISH_PLACE_KUZNICA"
 west_hex = Vector2i(19, 49)
 east_hex = Vector2i(20, 49)
 

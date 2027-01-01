@@ -541,8 +541,21 @@ func _end_menu_start() -> void:
 			(child as MenuIntro).finish()
 
 
-## SCREENSHOT_SHOTS=page:<name>[;<HUD size>],... with SCREENSHOT_SCENE=menu: pages of the main
-## menu in one run; "home" is the menu without a page.
+## SCREENSHOT_SKIRMISH_SAVED=<n>: that many saved brigades on the Skirmish page, the ready-made ones
+## of both sides in turn under made-up names.
+func _save_sample_brigades(count: int, dir: String) -> void:
+	var names: Array[String] = ["Iron Bridge", "Old Guard", "River Line", "Night Watch", "Amber"]
+	var ready := ReadyBrigades.shipped().brigades
+	for i in count:
+		var template := BrigadeTemplate.create(
+			"%s %d" % [names[i % names.size()], i + 1], ready[i % ready.size()].brigade()
+		)
+		BrigadeStore.save(template, dir)
+
+
+## SCREENSHOT_SHOTS=page:<name>[;<HUD size>[;<own|enemy>]],... with SCREENSHOT_SCENE=menu: pages of
+## the main menu in one run; "home" is the menu without a page; own / enemy = the Skirmish page with
+## the choice of that brigade open.
 func _show_menu_page(argument: String) -> void:
 	_end_menu_start()
 	var parts := argument.split(";")
@@ -550,6 +563,8 @@ func _show_menu_page(argument: String) -> void:
 	if _battle.has_method("close_builder"):
 		_battle.call("close_builder")  # a brigade shot before may have left it open
 	_battle.call("show_page", "" if parts[0] == "home" else parts[0])
+	if parts.size() > 2 and parts[0] == "skirmish":
+		(_battle.call("page_of", "skirmish") as Node).call("open_picker", parts[2] == "enemy")
 	_finish_page_map()
 	for _i in MENU_SETTLE_FRAMES:
 		await process_frame
@@ -558,7 +573,7 @@ func _show_menu_page(argument: String) -> void:
 ## The Skirmish page reads its map on a worker: a picture waits for it.
 func _finish_page_map() -> void:
 	if String(_battle.call("page")) == "skirmish":
-		(_battle.call("page_of", "skirmish") as Node).get("map").call("finish")
+		(_battle.call("page_of", "skirmish") as Node).call("finish_maps")
 
 
 ## SCREENSHOT_SHOTS=brigade:<state>[;<HUD size>],... with SCREENSHOT_SCENE=menu: states of the
@@ -1239,6 +1254,7 @@ func _apply_skirmish() -> String:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings_path))
 	for saved in BrigadeStore.list_all(brigades):
 		BrigadeStore.delete(saved["path"])
+	_save_sample_brigades(OS.get_environment("SCREENSHOT_SKIRMISH_SAVED").to_int(), brigades)
 	var parts := spec.split(":")
 	parts.resize(6)
 	var model := SkirmishModel.new(settings_path, brigades)

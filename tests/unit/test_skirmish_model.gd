@@ -96,7 +96,7 @@ func test_a_saved_brigade_is_known_by_file_and_name() -> void:
 
 func test_the_enemy_list_follows_side_and_limit() -> void:
 	var model := _model()
-	var at_350 := model.enemy_choices().map(func(r: ReadyBrigade) -> StringName: return r.id)
+	var at_350 := model.enemy_choices().map(func(e: Dictionary) -> StringName: return e["ready"])
 	assert_true(&"ru_balanced" in at_350 and not &"ru_balanced_250" in at_350)
 	model.choose_enemy(&"ru_wave")
 	model.choose_mission(&"attack")
@@ -106,8 +106,50 @@ func test_the_enemy_list_follows_side_and_limit() -> void:
 	model.choose_enemy(&"ru_wave_250")
 	model.choose_side(&"russia")
 	assert_eq(model.enemy, SkirmishModel.ANY)
-	for ready in model.enemy_choices():
-		assert_eq(ready.faction, &"poland")
+	for entry in model.enemy_choices():
+		assert_eq((entry["brigade"] as Brigade).faction, &"poland")
+
+
+func test_a_saved_brigade_of_the_other_side_can_be_the_enemy() -> void:
+	var path := _save_brigade(&"ru_wave", "My foe")
+	_save_brigade(&"pl_balanced", "Mine")
+	var model := _model()
+	var names := model.enemy_choices().map(func(e: Dictionary) -> String: return e["name"])
+	assert_true("My foe" in names and not "Mine" in names)
+	assert_true(model.choose_saved(path, true))
+	assert_eq(model.own_entry()["name"], "Balanced", "the own brigade stays")
+	var next := _model()
+	assert_eq(next.enemy_entry()["name"], "My foe", "remembered")
+	var run := next.build_run(5)
+	assert_eq(run.enemy_name, "My foe")
+	assert_eq(run.enemy.faction, &"russia")
+	assert_true(run.setup() != null)
+	next.choose_enemy(SkirmishModel.ANY)
+	assert_true(next.enemy_entry().is_empty())
+
+
+func test_a_saved_enemy_over_the_limit_cannot_fight() -> void:
+	var model := _model()
+	model.choose_saved(_save_brigade(&"ru_balanced", "Heavy foe"), true)
+	assert_eq(model.enemy_reason(), "")
+	model.choose_limit(250)
+	assert_eq(model.enemy_entry()["name"], "Heavy foe", "it stays chosen")
+	assert_true(model.enemy_reason().ends_with("over the limit"))
+	assert_eq(model.reason(), "", "the own one may fight")
+	assert_true(model.build_run(1) == null)
+
+
+func test_a_deleted_or_wrong_side_enemy_falls_back_to_any() -> void:
+	var path := _save_brigade(&"ru_wave", "Gone")
+	var model := _model()
+	model.choose_saved(path, true)
+	BrigadeStore.delete(path)
+	assert_true(_model().enemy_entry().is_empty())
+	path = _save_brigade(&"ru_wave", "Foe")
+	model.choose_saved(path, true)
+	model.choose_side(&"russia")
+	assert_true(model.enemy_entry().is_empty())
+	assert_eq(model.enemy_path, "")
 
 
 func test_a_ready_made_brigade_keeps_its_name_across_limits_and_not_across_sides() -> void:

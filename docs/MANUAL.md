@@ -1057,19 +1057,23 @@ A **Skirmish** is a single battle with your own brigade against a brigade of abo
 | Choice | Options |
 |---|---|
 | **You** | Poland or Russia. The enemy is always the other side. |
-| **Place** | Szurpiły Lakes, Augustów Forest or Kuźnica crossing |
-| **Mission** | Attack, Defend or Meet (below); one sentence under the choices says what you have to do |
+| **Place** | Szurpiły Lakes, Augustów Forest or Kuźnica crossing: the list on the left, with a picture of the ground |
+| **Mission** | Attack, Defend or Meet (below); one sentence beside **Fight** says what you have to do |
 | **Points** | 250 or 350: what each brigade may cost |
-| **Enemy** | **Any** (one of the other side's ready-made brigades for the limit, picked when the battle starts) or a particular one |
+| **Your brigade** | One of your side's four ready-made brigades for the limit, or one you have saved (see section 12d) |
+| **Enemy brigade** | **Any brigade** (one of the other side's ready-made brigades for the limit, picked when the battle starts), a particular ready-made one, or one you have saved for that side |
 
-The map beside the choices shows the chosen place with its terrain, roads and rivers, where each side starts (in its colour) and the two goals.
+The map above the choices shows the chosen place with its terrain, roads and rivers, where each side starts (in its colour) and the two goals.
 
-Your brigades are on the ribbon at the bottom: the four ready-made ones of your side for the chosen limit, then the ones you have saved (see section 12d). The right end of the ribbon shows the points and units of the chosen one.
+Two cards under the choices show both brigades: name, points, units and what they are made of. **Change** on a card opens the list of brigades for that side:
 
-- **Edit brigade** opens the brigade builder on the chosen brigade, with the Skirmish's point limit. **Back** returns to the Skirmish page with your saved brigade chosen; if you saved nothing, the one from before stays. The builder opened this way also has a **Fight** button, which starts the battle with the brigade as it stands; an unsaved one is used for this battle only.
-- **Fight** starts the battle. It is greyed out when the chosen brigade may not fight, with the reason: "N points over the limit", "More than 60 units", "The brigade is empty", or "This brigade has units that no longer exist or do not fit". A brigade below the limit may fight.
-- Changing **You** chooses your side's Balanced brigade. Changing **Points** keeps a ready-made brigade's name (at the new size). If the chosen enemy is no longer on the list, **Enemy** goes back to Any.
-- Your choices, brigade included, are remembered for next time. The first time they are Poland, Szurpiły Lakes, Defend, 350 points, Any and Balanced.
+- The list shows the saved brigades first, then the ready-made ones. Type in **Find by name** to search, show only **Yours** or **Ready-made**, and sort by **Newest** (last saved), **Name** or **Points** (most first). Each row shows the units, points and number of units; one over the limit says by how much, in red.
+- **Click** a brigade (or use the arrow keys) to see it large on the right. **Take this brigade**, a **double click** or **Enter** chooses it; **Back** or **Esc** leaves the choice as it was.
+- **Edit** opens the brigade builder on the marked brigade and **New brigade** opens it empty, with the Skirmish's point limit. When you come back, the brigade you saved is chosen; if you saved nothing, you are back in the list. In the builder of your own brigade there is also a **Fight** button, which starts the battle with the brigade as it stands; an unsaved one is used for this battle only.
+- You can build and choose the enemy's brigade in the same way. **Any brigade** never draws one of yours.
+- **Fight** starts the battle. It is greyed out when your brigade or the enemy's may not fight, with the reason beside it: "N points over the limit", "More than 60 units", "The brigade is empty", or "This brigade has units that no longer exist or do not fit". A brigade below the limit may fight.
+- Changing **You** chooses your side's Balanced brigade. Changing **Points** keeps a ready-made brigade's name (at the new size). A saved brigade stays chosen even when it is over the new limit. If the chosen enemy brigade is no longer on the list, the enemy goes back to **Any brigade**.
+- Your choices, brigade included, are remembered for next time. The first time they are Poland, Szurpiły Lakes, Defend, 350 points, any enemy brigade and Balanced.
 
 ### Missions
 

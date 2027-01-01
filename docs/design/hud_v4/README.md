@@ -10,6 +10,7 @@ The look of the whole game: battle and operational map, blue and see-through, wi
 | `common.css`, `common.js` | Shared tokens, drawings, symbols and map code |
 | `main_menu.html` | Main menu with the moving map and the start sequence |
 | `screens.html` | Main menu (Continue, Campaign, Skirmish, Units, Settings), loading, deployment, pause, battle result, journal, goals, end of the campaign |
+| `skirmish-setup.html`, `skirmish_setup/` | Skirmish page: places, settings, both brigades, choice of a brigade (accepted 2027-01-01, variant A; replaces the Skirmish of `screens.html`) |
 | `brigade-builder.html` | Brigade builder: units on the left, slots in the middle, drawing and values on the right; drag and drop |
 | `splash.html` | Source of the splash screen `assets/branding/splash.png` |
 | `assets/` | B612 (OFL), unit drawings (`s_*` side view, `p_*` three-quarter), battle frame, operational map, minimap |
@@ -22,6 +23,7 @@ The numbers in the mock-up (losses, prices, names, positions) are sample data, n
 - **Splash screen**: logo 900 px wide on the dimmed theatre map, edges fading to `#061320` = `boot_splash/bg_color`; no text, no progress.
 - **Main menu**: the theatre map tilted by 50 degrees, drifting slowly to and fro, with brigades, routes and rockets on it; dark towards the left, where the menu stands. Logo 330 px, entries 16 px in rows of 34 px. At the start the logo moves from its place on the splash screen (2.6 s). With a page open: logo 195 px as in `screens.html`.
 - **Brigade builder**: unit list 270 px on the left; slots 96 x 72 px, 6 per row; fitting slots lit and the others dimmed while dragging; points line on top shows the cost before the drop.
+- **Skirmish page** (accepted 2027-01-01, [skirmish-setup.html](skirmish-setup.html), variant A): two sections filled with PANEL, 12 px apart, padding 16 px, headings 18 px bold. Left the places as cards 90 px high with a picture 112 x 73; right the map, the settings, a card of 128 px for each side's brigade (the enemy's with a red line) and Fight. Choices 28 px high, ice when chosen. Fight is 280 x 56 px, 20 px bold, with a glow: the only button larger than 28 px. "Change" opens the list of brigades in the place of both sections: rows of 50 px with search, filter and order, and the marked one large on the right.
 - **Deployment**: unit chosen in the ribbon, placed with a click, reason at the cursor when the place is not allowed; "Place for me" does the rest.
 - **Battle result**: both sides' drawings with the lost units dimmed, losses per turn below.
 - **Colours**: ice `#deF1ff` (text, selected), NATO `#8fc8ff`, `#6fb6ff` (bars), soft `#b4d0ea` (labels), line `rgba(160,210,255,.34)`, Russia `#ff8070`, warning and time `#ffc65c` (text on the map `#ffe0a3`), ink `#06213a`.

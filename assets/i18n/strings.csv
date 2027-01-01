@@ -1097,13 +1097,35 @@ NONE_LEFT_RESUPPLY_MANY %d,None left. %d more come each turn.,Brak zapasu. Co tu
 None left. No more will come.,None left. No more will come.,Brak zapasu. Więcej już nie będzie.
 The operation ends and nobody wins. For %s it is a defeat (level %s).,The operation ends and nobody wins. For %s it is a defeat (level %s).,Operacja się kończy i nikt nie wygrywa. %s ponosi porażkę (poziom %s).
 MENU_SKIRMISH,Skirmish,Potyczka
-"One battle, one brigade","One battle, one brigade","Jedna bitwa, jedna brygada"
+SKIRMISH_PLACE_SZURPILY,"Hills and deep lakes, few roads","Wzgórza i głębokie jeziora, mało dróg"
+SKIRMISH_PLACE_AUGUSTOW,"Dense forest, passages between lakes","Gęsty las, przejścia między jeziorami"
+SKIRMISH_PLACE_KUZNICA,"Open fields, a town at the border","Otwarte pola, miasteczko przy granicy"
+SKIRMISH_ANY_BRIGADE,Any brigade,Dowolna brygada
+SKIRMISH_ANY_TEXT,"One of the ready-made ones, drawn when the battle starts","Jedna z gotowych, wylosowana na początku bitwy"
+SKIRMISH_OVER_SHORT %d,%d over,%d za dużo
+SKIRMISH_CHANGE,Change,Zmień
+SKIRMISH_OTHER_BRIGADE,Choose another brigade.,Wybierz inną brygadę.
+SKIRMISH_ENEMY_REASON %s,Enemy: %s,Wróg: %s
+SKIRMISH_PICK_OWN,Choose your brigade,Wybierz swoją brygadę
+SKIRMISH_PICK_ENEMY,Choose the enemy's brigade,Wybierz brygadę wroga
+SKIRMISH_FIND,Find by name,Szukaj po nazwie
+SKIRMISH_FILTER_ALL,All,Wszystkie
+SKIRMISH_FILTER_SAVED,Yours,Twoje
+SKIRMISH_FILTER_READY,Ready-made,Gotowe
+SKIRMISH_SORT_NEWEST,Newest,Najnowsze
+SKIRMISH_SORT_NAME,Name,Nazwa
+SKIRMISH_SORT_POINTS,Points,Punkty
+SKIRMISH_GROUP_SAVED %d,Your brigades (%d),Twoje brygady (%d)
+SKIRMISH_GROUP_READY %d,Ready-made (%d),Gotowe (%d)
+SKIRMISH_NONE_SAVED,No saved brigades yet,Nie masz jeszcze zapisanych brygad
+SKIRMISH_NONE_FOUND,No brigade with this name,Nie ma brygady o tej nazwie
+SKIRMISH_TAKE,Take this brigade,Wybierz tę brygadę
+SKIRMISH_EDIT,Edit,Edytuj
+SKIRMISH_OF_POINTS %d %d,%d of %d points,%d z %d punktów
 You start here,You start here,Tu zaczynasz
 Place,Place,Miejsce
 Mission,Mission,Zadanie
 Points,Points,Punkty
-Any,Any,Dowolna
-Edit brigade,Edit brigade,Edytuj brygadę
 SKIRMISH_OVER_ONE %d,%d point over the limit,%d punkt ponad limit
 SKIRMISH_OVER_FEW %d,%d points over the limit,%d punkty ponad limit
 SKIRMISH_OVER_MANY %d,%d points over the limit,%d punktów ponad limit
