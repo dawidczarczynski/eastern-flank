@@ -22,6 +22,12 @@ const DIM := Color(4 / 255.0, 14 / 255.0, 26 / 255.0, 0.45)  # the map behind a 
 const REACH := Color(70 / 255.0, 158 / 255.0, 1.0, 0.17)
 const BACKGROUND := Color("#061320")
 
+## The plate of a call to action (HudCallBox): gradient, edge and glow.
+const CALL_TOP := Color("#4aa3ff")
+const CALL_BOTTOM := Color("#1c66c4")
+const CALL_LINE := Color(190 / 255.0, 225 / 255.0, 1.0, 0.55)
+const CALL_GLOW := Color(70 / 255.0, 158 / 255.0, 1.0, 0.4)
+
 ## Not in the README list, taken from the mock-up (hud_and_map.html, common.js).
 const TRACK := Color("#4a7ba8")  # the empty part of a value bar
 const RUSSIA_TEXT := Color("#ffd2cb")

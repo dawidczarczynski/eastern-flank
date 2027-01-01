@@ -40,7 +40,6 @@ class Details:
 		add_child(effect)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(line)
-		take.compact = true
 		take.focus_mode = Control.FOCUS_NONE
 		for part: Control in [earlier, target, later, take, drop, reason]:
 			line.add_child(part)

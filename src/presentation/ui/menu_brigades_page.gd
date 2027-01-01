@@ -35,6 +35,7 @@ func _init() -> void:
 		column.add_child(card)
 		cards.append(card)
 	_add_ribbon()
+	build.large = true
 	build.pressed.connect(func() -> void: build_requested.emit(chosen_faction()))
 	ribbon.add_to_end(build)
 	choose(0)

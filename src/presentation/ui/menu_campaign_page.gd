@@ -33,6 +33,7 @@ func _init(backdrop: MenuBackdrop) -> void:
 	_length = HudLabel.new("", 11, HudColors.SOFT)
 	_length.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ribbon.add_to_end(_length)
+	start.large = true
 	start.pressed.connect(func() -> void: start_requested.emit(chosen_side()))
 	ribbon.add_to_end(start)
 

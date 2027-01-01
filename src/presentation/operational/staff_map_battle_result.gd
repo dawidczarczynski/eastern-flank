@@ -36,10 +36,12 @@ func _init() -> void:
 	body.add_child(_sides)
 	for i in 2:
 		_build_side(i == 1)
+	back.large = true
 	back.name = "BackToTheMap"
 	back.focus_mode = Control.FOCUS_NONE
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.pressed.connect(answer)
+	footer.add_child(HudButton.gap_above())
 	footer.add_child(back)
 	HudSize.track(self)
 

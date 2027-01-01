@@ -71,7 +71,10 @@ func test_colours_match_the_readme() -> void:
 	)
 	_assert_colors("Splash screen", [HudColors.BACKGROUND])
 	_assert_colors("Font", [HudColors.TEXT_OUTLINE])
-	_assert_colors("Controls", [HudColors.CHOSEN])
+	_assert_colors(
+		"Controls",
+		[HudColors.CALL_TOP, HudColors.CALL_BOTTOM, HudColors.CALL_LINE, HudColors.CHOSEN]
+	)
 	_assert_colors("Ribbon", [HudColors.RIBBON_TOP, HudColors.RIBBON_BOTTOM])
 	_assert_colors("Battle, move", [HudColors.REACH])
 
@@ -141,13 +144,13 @@ func test_hud_size_scales_the_parts_only() -> void:
 	var heights: Array[float] = []
 	for part in parts:
 		heights.append(part.custom_minimum_size.y)
-	assert_eq(heights, [24.0, 4.0, 45.0, 88.0, 64.0] as Array[float])
+	assert_eq(heights, [40.0, 4.0, 45.0, 88.0, 64.0] as Array[float])
 	assert_true(HudSize.choose(150))
 	for i in parts.size():
 		assert_true(
 			is_equal_approx(parts[i].custom_minimum_size.y, heights[i] * 1.5), str(parts[i])
 		)
-	assert_eq(parts[0].get_theme_font_size(&"font_size"), 18)
+	assert_eq(parts[0].get_theme_font_size(&"font_size"), 23)
 	assert_eq(tree.root.content_scale_factor, root_scale, "the 3D picture is not scaled")
 	assert_false(HudSize.choose(110))
 	for part in parts:
@@ -164,9 +167,27 @@ func test_button_states_differ() -> void:
 	assert_eq((button.get_theme_stylebox(&"focus") as StyleBoxFlat).border_color, HudColors.ICE)
 	button.free()
 	var main := HudButton.new("End turn", HudButton.Kind.MAIN)
-	assert_eq((main.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color, HudColors.ICE)
-	assert_eq(main.get_theme_color(&"font_color"), HudColors.INK)
+	assert_eq((main.get_theme_stylebox(&"normal") as HudCallBox).top, HudColors.CALL_TOP)
+	assert_eq(main.get_theme_color(&"font_color"), Color.WHITE)
 	main.free()
+
+
+func test_the_call_to_action_stands_out_from_the_buttons_beside_it() -> void:
+	var main := HudButton.new("End turn", HudButton.Kind.MAIN)
+	var plain := HudButton.new("Cancel")
+	assert_true(main.custom_minimum_size.y >= plain.custom_minimum_size.y * 1.5)
+	var glow := (main.get_theme_stylebox(&"normal") as HudCallBox).glow
+	assert_true(glow > 0.0)
+	assert_true((main.get_theme_stylebox(&"hover") as HudCallBox).glow > glow)
+	assert_eq((main.get_theme_stylebox(&"disabled") as HudCallBox).glow, 0.0)
+	assert_eq((plain.get_theme_stylebox(&"normal") as StyleBoxFlat).shadow_size, 0)
+	main.large = true
+	assert_eq(main.custom_minimum_size.y, HudButton.LARGE_HEIGHT)
+	main.kind = HudButton.Kind.ALERT
+	main.large = false
+	assert_true(main.get_theme_stylebox(&"normal") is StyleBoxFlat, "red again, no arrows")
+	main.free()
+	plain.free()
 
 
 func test_own_unit_is_a_rectangle_and_enemy_a_diamond_whatever_the_side() -> void:

@@ -51,8 +51,10 @@ func _init(backdrop: MenuBackdrop) -> void:
 	column.add_child(_saved)
 	_problem = HudLabel.new("", 12, HudColors.WARN_TEXT, false, WIDTH)
 	column.add_child(_problem)
+	button.large = true
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.pressed.connect(continue_requested.emit)
+	column.add_child(HudButton.gap_above())
 	column.add_child(button)
 	_add_ribbon()
 	_count = HudLabel.new("", 11, HudColors.SOFT)

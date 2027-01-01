@@ -58,7 +58,9 @@ func _init() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	footer.add_child(HudButton.gap_above())
 	footer.add_child(_buttons)
+	menu.large = true
 	menu.name = "MainMenu"
 	menu.pressed.connect(_answer.bind(menu_pressed))
 	aside.name = "LookAtTheMap"

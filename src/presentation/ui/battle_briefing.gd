@@ -38,9 +38,9 @@ func _init() -> void:
 		column.add_child(_row(key))
 	var foot := MarginContainer.new()
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foot.add_theme_constant_override(&"margin_top", 12)
+	foot.add_theme_constant_override(&"margin_top", 16)
 	_button.focus_mode = Control.FOCUS_NONE
-	_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_button.large = true
 	_button.pressed.connect(close)
 	foot.add_child(_button)
 	column.add_child(foot)
