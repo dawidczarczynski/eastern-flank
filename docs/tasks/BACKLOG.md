@@ -18,7 +18,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-237](TASK-237-terrain-destruction-design.md) | Terrain destruction design study (game-designer): damage kinds, causes, rules vs look-only, granularity, follow-up tasks | 💡 idea | – |
 | [TASK-310](TASK-310-railway-stations-by-size.md) | Real-scale look: railways – stations sized by their real importance: platform canopies, longer platforms, station buildings | 💡 idea | TASK-219c |
 | [TASK-220](TASK-220-bridges-study.md) | Real-scale look: bridges – study and specification: several road and railway bridge types, load capacity per bridge and unit weight classes, river-crossing mechanic; produces GDD section and follow-up tasks | 💡 idea | TASK-108c (soft: TASK-219a, TASK-218b, TASK-216) |
-| [TASK-342](TASK-342-cheaper-ultra-forest-inside.md) | Cheaper ULTRA forest seen from inside (`in_forest` 22 ms) | 💡 idea | – (soft: TASK-317g, TASK-328) |
+| [TASK-342](TASK-342-cheaper-ultra-forest-inside.md) | Cheaper ULTRA forest seen from inside (`in_forest` 22 ms) | 🔵 done | – (soft: TASK-317g, TASK-328) |
 | [TASK-334](TASK-334-cheaper-lake-river-shader.md) | Cheaper lake and river shader | 💡 idea | – (soft: TASK-317g) |
 | [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees | 🔵 done | – (soft: TASK-317g) |
 | [TASK-343](TASK-343-performance-quality-level.md) | PERFORMANCE quality level: the full look with less in it, 60 FPS on the RX 580 | 💡 idea | – (soft: TASK-342, TASK-334, TASK-328) |
