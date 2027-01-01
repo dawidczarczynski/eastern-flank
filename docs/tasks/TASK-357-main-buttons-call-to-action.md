@@ -1,6 +1,6 @@
 # TASK-357: Main buttons are calls to action
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (HUD parts)
 - **Depends on**: TASK-356
 - **Sections**: docs/design/hud_v4/README.md "Controls"
