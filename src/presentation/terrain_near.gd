@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name TerrainNear
 extends RefCounted
 ## The near terrain LOD of MapView (TASK-134, ADR 0025): around the camera target the ground is
@@ -28,6 +29,9 @@ const STEP := TerrainLattice.STEP / SUBDIVISION
 const CHUNK_SIZE := TerrainLattice.STEP * LATTICE_CELLS
 ## Hides the T-junction slivers only (the heights match): far shallower than the fine skirt.
 const SKIRT_DEPTH := 0.02
+## A chunk with craters or building floors, which its coarser levels (TerrainNearLods) know nothing
+## of, keeps its full mesh this many times further.
+const DETAIL_LOD_BIAS := 2.0
 const LAYER := &"terrain_near"
 const NODE := "TerrainNear"
 ## The layer is on while the camera is at most ENABLE_DISTANCE away from its target and goes off
@@ -54,6 +58,8 @@ var _surface: TerrainSurface
 ## Vector2i chunk -> {"node": MeshInstance3D, "arrays": mesh arrays, "edges": plan edges,
 ## "raw": Array[bool] per edge}.
 var _built: Dictionary = {}
+## The chunks with a crater, built or not.
+var _cratered: Dictionary = {}
 
 
 func _init(terrain: TerrainChunks, surface: TerrainSurface) -> void:
@@ -278,13 +284,19 @@ func plan(chunk: Vector2i) -> Dictionary:
 	arrays[Mesh.ARRAY_COLOR] = packed[0]
 	arrays[Mesh.ARRAY_CUSTOM0] = packed[1]
 	arrays[Mesh.ARRAY_INDEX] = indices
-	return {"arrays": arrays, "vertices": count, "edges": edges}
+	return {
+		"arrays": arrays,
+		"vertices": count,
+		"edges": edges,
+		"lods": TerrainNearLods.levels(vertices, indices.slice(n * n * 6)),
+	}
 
 
 func build_chunk(chunk: Vector2i, chunk_plan: Variant) -> void:
 	var p: Dictionary = chunk_plan
 	var raw: Array[bool] = [false, false, false, false]
 	var entry := {"arrays": p["arrays"], "edges": p["edges"], "raw": raw, "count": p["vertices"]}
+	entry["lods"] = p["lods"]
 	for e in 4:
 		raw[e] = _built.has(chunk + NEIGHBOURS[e])
 	if raw.has(true):
@@ -293,6 +305,8 @@ func build_chunk(chunk: Vector2i, chunk_plan: Variant) -> void:
 	# The near mesh is fine enough to sink into the damage field's craters (TASK-238).
 	node.set_instance_shader_parameter(&"damage_sink", 1.0)
 	entry["node"] = node
+	entry["flat"] = false
+	_set_bias(chunk, entry)
 	root.add_child(node)
 	_built[chunk] = entry
 	for e in 4:
@@ -318,6 +332,31 @@ func free_chunk(chunk: Vector2i) -> void:
 			_set_edge(chunk + NEIGHBOURS[e], e ^ 1, false)
 	var at := TerrainChunks.block_of(chunk)
 	_terrain.set_hole(at[0], at[1], false)
+
+
+## Follows the craters of `field`, those it has already among them.
+func watch(field: DamageField) -> void:
+	_cratered.clear()
+	for stamp in field.stamps():
+		if stamp["kind"] == DamageStamp.Kind.CRATER:
+			_note_crater(stamp["center"], DamageStamp.bound_radius(stamp))
+	field.crater_listener = _note_crater
+
+
+func _note_crater(center: Vector2, reach: float) -> void:
+	var lo := ((center - Vector2.ONE * reach - _lattice.origin) / CHUNK_SIZE).floor()
+	var hi := ((center + Vector2.ONE * reach - _lattice.origin) / CHUNK_SIZE).floor()
+	for x in range(int(lo.x), int(hi.x) + 1):
+		for y in range(int(lo.y), int(hi.y) + 1):
+			var chunk := Vector2i(x, y)
+			_cratered[chunk] = true
+			if _built.has(chunk):
+				_set_bias(chunk, _built[chunk])
+
+
+func _set_bias(chunk: Vector2i, entry: Dictionary) -> void:
+	var detailed: bool = entry["flat"] or _cratered.has(chunk)
+	(entry["node"] as MeshInstance3D).lod_bias = DETAIL_LOD_BIAS if detailed else 1.0
 
 
 ## The built near chunk nodes.
@@ -352,7 +391,8 @@ func chunk_heights(chunk: Vector2i) -> PackedFloat32Array:
 	for k in count:
 		result[k] = vertices[k].y
 	if flatten != null:
-		flatten.flatten_block(result, chunk * CELLS, CELLS + 1)
+		entry["flat"] = flatten.flatten_block(result, chunk * CELLS, CELLS + 1)
+		_set_bias(chunk, entry)
 	return result
 
 
@@ -521,7 +561,7 @@ func _set_edge(chunk: Vector2i, edge: int, raw: bool) -> void:
 		return
 	flags[edge] = raw
 	_apply_edges(entry)
-	(entry["node"] as MeshInstance3D).mesh = _terrain.mesh_of(entry["arrays"])
+	(entry["node"] as MeshInstance3D).mesh = _terrain.mesh_of(entry["arrays"], entry["lods"])
 
 
 ## Writes every edge's current variant into the chunk's arrays (surface vertex, normal, tangent and

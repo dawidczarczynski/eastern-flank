@@ -232,6 +232,61 @@ func test_moving_away_frees_the_near_chunks_and_fills_the_holes() -> void:
 	view.free()
 
 
+## The coarser levels (TerrainNearLods, TASK-328): the same area, every border vertex, the right way
+## round, and an error that is the height left out.
+func test_coarser_levels_cover_the_chunk_and_keep_its_border() -> void:
+	var n := TerrainNear.CELLS
+	var row := n + 1
+	for stride in TerrainNearLods.STRIDES:
+		var indices := TerrainNearLods.surface_indices(stride)
+		var area := 0
+		var used := {}
+		for k in range(0, indices.size(), 3):
+			var p: Array[Vector2i] = []
+			for c in 3:
+				p.append(Vector2i(indices[k + c] % row, indices[k + c] / row))
+				used[p[c]] = true
+			var ab := p[1] - p[0]
+			var ac := p[2] - p[0]
+			var twice := ab.x * ac.y - ab.y * ac.x
+			assert_true(twice > 0, "stride %d: triangle %s faces up" % [stride, p])
+			area += twice
+		assert_eq(area, 2 * n * n, "stride %d covers the chunk once" % stride)
+		for s in row:
+			for p: Vector2i in [Vector2i(s, 0), Vector2i(s, n), Vector2i(0, s), Vector2i(n, s)]:
+				assert_true(used.has(p), "stride %d: border vertex %s" % [stride, p])
+	var flat := PackedVector3Array()
+	for j in row:
+		for i in row:
+			flat.append(Vector3(i, 0.5 * i - 0.2 * j, j))
+	assert_true(TerrainNearLods.error_of(flat, 8) < 1e-5, "a slope loses nothing")
+	flat[5 * row + 3].y += 0.25
+	assert_true(absf(TerrainNearLods.error_of(flat, 2) - 0.25) < 1e-5, "a bump is the error")
+
+
+func test_levels_are_sorted_and_a_crater_keeps_the_full_mesh_longer() -> void:
+	var near := _near()
+	var lods: Dictionary = near.plan(near.built_chunks()[0])["lods"]
+	var errors := lods.keys()
+	var sorted := errors.duplicate()
+	sorted.sort()
+	assert_eq(errors, sorted, "Godot wants the smallest error first")
+	assert_eq(errors.size(), TerrainNearLods.STRIDES.size())
+	var field := DamageField.new(_view.terrain().lattice.rect())
+	near.watch(field)
+	var chunk := near.built_chunks()[3]
+	assert_eq(near.node_of(chunk).lod_bias, 1.0)
+	var at := (
+		_view.terrain().lattice.origin
+		+ (Vector2(chunk) + Vector2(0.5, 0.5)) * TerrainNear.CHUNK_SIZE
+	)
+	field.add(DamageStamp.make(DamageStamp.Kind.CRATER, at, 0.03, 0.1, 1))
+	assert_eq(near.node_of(chunk).lod_bias, TerrainNear.DETAIL_LOD_BIAS)
+	assert_eq(near.node_of(near.built_chunks()[4]).lod_bias, 1.0, "only where it lies")
+	near.watch(_view.damage() if _view.damage() != null else DamageField.new(Rect2(0, 0, 1, 1)))
+	near.node_of(chunk).lod_bias = 1.0
+
+
 func test_plans_are_pure() -> void:
 	var chunk := _near().built_chunks()[0]
 	var a: Dictionary = _near().plan(chunk)

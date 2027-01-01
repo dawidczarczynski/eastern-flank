@@ -410,10 +410,11 @@ func flatten_vertex(height: float, gi: int, gj: int) -> float:
 
 
 ## Flattens a row-major block of `row` x `row` vertex heights whose first vertex is global vertex
-## `first` (TerrainNear.chunk_heights), in place.
-func flatten_block(heights: PackedFloat32Array, first: Vector2i, row: int) -> void:
+## `first` (TerrainNear.chunk_heights), in place; whether any of them lies on a floor or its ramp.
+func flatten_block(heights: PackedFloat32Array, first: Vector2i, row: int) -> bool:
 	if _window_data.is_empty():
-		return
+		return false
+	var any := false
 	var side := _window.get_width()
 	var t0 := first - _window_first
 	for b in row:
@@ -428,6 +429,8 @@ func flatten_block(heights: PackedFloat32Array, first: Vector2i, row: int) -> vo
 			var w := _window_data[k + 1]
 			if w > 0.0:
 				heights[b * row + a] = lerpf(heights[b * row + a], _window_data[k], w)
+				any = true
+	return any
 
 
 ## The world rectangle the window covers (empty before the first update).

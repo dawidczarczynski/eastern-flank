@@ -350,10 +350,10 @@ func coarse_nodes() -> Array[MeshInstance3D]:
 
 
 ## A triangle mesh of terrain `arrays` (weights in colour + custom0) with the ground material.
-func mesh_of(arrays: Array) -> ArrayMesh:
+func mesh_of(arrays: Array, lods := {}) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	var format := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, format)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, format)
 	mesh.surface_set_material(0, _material)
 	return mesh
 
@@ -361,7 +361,7 @@ func mesh_of(arrays: Array) -> ArrayMesh:
 func chunk_instance(chunk_plan: Dictionary, node_name: String, shadows: bool) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.name = node_name
-	instance.mesh = mesh_of(chunk_plan["arrays"])
+	instance.mesh = mesh_of(chunk_plan["arrays"], chunk_plan.get("lods", {}))
 	# The surface vertices come first, the skirt after them.
 	instance.set_meta(&"surface_vertices", chunk_plan["vertices"])
 	instance.set_layer_mask_value(MapView.TERRAIN_VISUAL_LAYER, true)

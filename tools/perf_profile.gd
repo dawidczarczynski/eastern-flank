@@ -60,6 +60,8 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_add_hide("ground marks (decals)", ["GroundMarks"])
 	_cases.append({"name": "unit labels", "apply": _hide_unit_labels})
 	_add_hide("terrain", ["Terrain", "TerrainFar"])
+	_add_hide("near terrain", ["TerrainNear"])
+	_cases.append({"name": "near terrain shadows", "apply": _shadows_off.bind("TerrainNear")})
 	_add_hide("units", ["Units"])
 	_add_hide("HUD", ["HUD"])
 	# The GPU-placed full forest trees (TASK-221): the nodes of ForestField's full layer.

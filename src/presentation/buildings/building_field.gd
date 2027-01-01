@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name BuildingField
 extends Node3D
 ## The real buildings in the battle scene (TASK-195a, ADR 0043):
@@ -33,6 +34,7 @@ const MID_PRIORITY := 1
 const NEAR_PRIORITY := 0
 ## Mask texels around the layer area.
 const MASK_MARGIN := 2
+const WARM_UP_BOUNDS := 10000.0
 
 ## Whether tiles are built at once now (ChunkManager.building_at_once: loading screen,
 ## finish_chunks): then a new tile shows solid at once. Not set: never fades (tests, tools).
@@ -58,6 +60,7 @@ var _mask_texture: ImageTexture
 var _mask_first := Vector2i.ZERO
 var _mask_dirty := false
 var _terrain_near: TerrainNear
+var _warm_up: MeshInstance3D
 var _building_mask: BuildingMask
 ## Per LOD (0, 1, 2): Vector2i tile -> its fade 0..1 while it fades in.
 var _fading: Array[Dictionary] = [{}, {}, {}]
@@ -130,7 +133,42 @@ func setup(
 		parts.name = "Parts"
 		parts.setup(scene, _meshes)
 		add_child(parts)
+	if not low and near != null:
+		_add_warm_up()
 	return true
+
+
+## One collapsed building of the full masses (LOD0), in every view while the battle loads: they are
+## first built when the camera comes close, and their pipelines compiled then, in play (TASK-328).
+func _add_warm_up() -> void:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP])
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
+	var custom := PackedFloat32Array()
+	custom.resize(12)
+	arrays[Mesh.ARRAY_CUSTOM0] = custom
+	if parts != null:  # as BuildingMeshes: the facades of the ULTRA level
+		arrays[Mesh.ARRAY_CUSTOM1] = custom
+	var uvs := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uvs
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	_warm_up = MeshInstance3D.new()
+	_warm_up.name = "WarmUp"
+	_warm_up.mesh = assemble(0, [{"arrays": arrays}])["mesh"]
+	_warm_up.layers |= WaterMirror.seen_layers()
+	_warm_up.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
+	add_child(_warm_up)
+
+
+func end_warm_up() -> void:
+	if _warm_up != null:
+		_warm_up.queue_free()
+		_warm_up = null
+	if parts != null:
+		parts.end_warm_up()
 
 
 ## The facades of the ULTRA level (building_scene.gdshaderinc).

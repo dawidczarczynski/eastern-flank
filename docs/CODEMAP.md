@@ -468,6 +468,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TerrainMacro` – The far macro texture of the terrain (TASK-235, ADR 0036 decision 5, ADR 0038): near the… (`terrain_macro.gd`)
 - `TerrainMacroSlots` – The bookkeeping of the far macro texture (TASK-235, TerrainMacro): which terrain chunks h… (`terrain_macro_slots.gd`)
 - `TerrainNear` – The near terrain LOD of MapView (TASK-134, ADR 0025): around the camera target the ground… (`terrain_near.gd`)
+- `TerrainNearLods` – Coarser index lists of a near terrain chunk (TASK-328), drawn by Godot's own mesh LOD: ev… (`terrain_near_lods.gd`)
 - `TerrainPanelModel` – Pure model of the bottom-left terrain panel. Returns untranslated English strings; (`terrain_panel_model.gd`)
 - `TerrainSplat` – Pure per-vertex ground layer weights for the terrain shader (TASK-055): which of the seven (`terrain_splat.gd`)
 - `TerrainTextures` – The seven CC0 ground layers of the terrain shader (TASK-055, credits in (`terrain_textures.gd`)

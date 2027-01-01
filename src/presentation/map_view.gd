@@ -255,6 +255,8 @@ func _drop_near() -> void:
 	if _near != null:
 		_near.flatten = null
 		_near.height_listeners.clear()
+		if _damage != null:
+			_damage.crater_listener = Callable()
 	_near = null
 
 
@@ -540,6 +542,7 @@ func build(grid: HexGrid) -> void:
 	_drop_near()
 	if quality.get("terrain_lod", true):
 		_near = TerrainNear.new(_terrain, _surface)
+		_near.watch(_damage)
 		_tiles_root.add_child(_near.root)
 		_chunks.register(_near.chunk_layer())
 		_near_on = TerrainNear.wanted(_camera_distance, false)
@@ -1526,8 +1529,8 @@ func end_warm_up() -> void:
 		_railway_furniture.end_warm_up()
 	if is_instance_valid(_junction_props):
 		_junction_props.end_warm_up()
-	if _buildings != null and _buildings.parts != null:
-		_buildings.parts.end_warm_up()
+	if _buildings != null:
+		_buildings.end_warm_up()
 	if is_instance_valid(_cars):
 		_cars.end_warm_up()
 	if _mirror != null:

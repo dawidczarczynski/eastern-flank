@@ -41,6 +41,8 @@ const LANES_MAX := 20000
 
 static var _added: Dictionary = {}
 static var _dummy: ImageTexture
+## Told of every new crater: Callable(center: Vector2, reach: float) (TerrainNear); invalid: nobody.
+var crater_listener := Callable()
 
 ## World x, z of the first texel's corner, world units per texel, texels.
 var origin := Vector2.ZERO
@@ -154,6 +156,8 @@ func add(stamp: Dictionary) -> void:
 				list.append(index)
 				_bins[key] = list  # packed arrays are values: store the grown copy
 	_forget_cached(rect)
+	if stamp["kind"] == DamageStamp.Kind.CRATER and crater_listener.is_valid():
+		crater_listener.call(stamp["center"], DamageStamp.bound_radius(stamp))
 	if _gpu_wanted:
 		_pending.append(stamp)
 
