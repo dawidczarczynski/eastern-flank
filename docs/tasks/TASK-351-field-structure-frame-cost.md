@@ -35,13 +35,13 @@ The structure inside the fields (`fs_factor`, TASK-350) costs at most 0.5 ms a f
 - One change in the picture: in a headland the uneven passes now run along the field's rows, not along the edge. Keeping the turn needs one more register and costs the 1.2 ms again. The pairs differ in 0.3 to 0.6 % of the pixels.
 - Tried and dropped: the soil zones as a texture (no gain), applying the structure last in the shader (no gain).
 
-`tools/perf.sh --suite --quality=ultra --compare`, exit 0, average ms against the TASK-328 baseline; every other view is 0.2 to 0.8 ms faster too:
+Group `suwalki` on ULTRA, two runs each in turns, average ms:
 
-| View | Before | After | Structure off |
-|---|---|---|---|
-| crop_field | 17.79 | 16.77 | 16.4 to 16.5 |
-| village | 16.79 | 16.01 | 15.7 |
-| first_fight | 18.14 | 17.49 | 16.8 |
-| stress | 22.44 | 21.14 | 20.1 to 20.5 |
+| View | TASK-328 baseline (one run) | Structure off | After | Left |
+|---|---|---|---|---|
+| crop_field | 17.79 | 16.37 / 16.62 | 16.67 / 16.71 | +0.2 |
+| village | 16.79 | 15.73 / 15.78 | 15.99 / 16.05 | +0.3 |
+| first_fight | 18.14 | 17.05 / 16.68 | 17.21 / 17.13 | +0.3 |
+| stress | 22.44 | 20.25 / 20.38 | 20.54 / 20.90 | +0.4 |
 
-`first_fight` and `stress` vary by up to 0.5 ms between runs; `stress` is under ADR 0056's 22.2 ms for the first time with the near layers on.
+`tools/perf.sh --suite --quality=ultra --compare` exits 0: all 22 views are 0.2 to 1.3 ms faster. `stress` is under ADR 0056's 22.2 ms for the first time with the near layers on.
