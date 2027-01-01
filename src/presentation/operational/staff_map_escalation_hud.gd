@@ -95,9 +95,7 @@ func on_event(event: Dictionary) -> void:
 			_changed_text = StaffMapEscalation.change_text(state, event)
 			var level: int = event["level"]
 			_changed_colour = (
-				_palette.ui_alert
-				if level > int(event["previous"])
-				else StaffMapEscalation.CALM_COLOUR
+				_palette.ui_alert if level > int(event["previous"]) else _palette.ui_text
 			)
 			_toast.call(_changed_text, _changed_colour)
 		&"country_stance_changed":

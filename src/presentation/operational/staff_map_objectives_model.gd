@@ -151,19 +151,15 @@ static func _main_row(state: OperationalState, kind: StringName) -> Dictionary:
 	var gap := kind == GAP
 	var connected: bool
 	var status: StringName
-	var chip: String
 	if gap:
 		connected = OperationVictory.gap_status(state, def) == OperationVictory.OPEN
-		chip = _t("CONNECTED") if connected else _t("CUT")
 		status = MINE if connected else THEIRS
 	else:
 		connected = OperationVictory.corridor_status(state, def) == OperationVictory.CLOSED
-		chip = _t("CONNECTED") if connected else _t("NOT CONNECTED")
 		status = MINE if connected else NONE
 	var need := 0 if gap else def.closed_rounds_to_win
 	var points := def.gap_open_points if gap else def.corridor_points
 	var ends := link_ends(state, kind)
-	var ends_text := _t("SUWAŁKI ↔ KAUNAS") if gap else _t("KALININGRAD ↔ BELARUS")
 	var progress := (
 		"" if gap else _t("%d of %d turns in a row") % [state.corridor_closed_rounds, need]
 	)
@@ -172,11 +168,6 @@ static func _main_row(state: OperationalState, kind: StringName) -> Dictionary:
 		title = _t("Road to Kaunas open") if connected else _t("Road to Kaunas cut")
 	else:
 		title = _t("Road to Belarus open") if connected else _t("No road to Belarus yet")
-	var tag := (
-		"%s ▪ %s +%d" % [ends_text, chip, points]
-		if gap
-		else "%s ▪ %d/%d" % [ends_text, state.corridor_closed_rounds, need]
-	)
 	return {
 		"label":
 		_t("Keep Suwałki connected with Kaunas") if gap else _t("Connect Kaliningrad with Belarus"),
@@ -194,7 +185,6 @@ static func _main_row(state: OperationalState, kind: StringName) -> Dictionary:
 		"closed_rounds": 0 if gap else state.corridor_closed_rounds,
 		"need": need,
 		"progress": progress,
-		"tag": tag,
 		"words": _main_words(state, gap, connected, points, need),
 	}
 
@@ -237,7 +227,7 @@ static func _side_lines(
 		var who := (
 			_t("Nobody holds it.")
 			if holder < 0
-			else _t("%s holds it.") % StaffMapTurnBar.side_name(state, holder)
+			else _t("%s holds it.") % StaffMapFormations.side_name(state, holder)
 		)
 		lines.append("%s %s" % [who, _t("Move a brigade there to take it.")])
 	lines.append(
@@ -274,7 +264,7 @@ static func event_text(state: OperationalState, viewer: int, event: Dictionary) 
 		&"holder":
 			var objective := _objective(state, event.get("objective_id"))
 			var taker := int(event.get("new", -1))
-			var who := _t("you") if taker == viewer else StaffMapTurnBar.side_name(state, taker)
+			var who := _t("you") if taker == viewer else StaffMapFormations.side_name(state, taker)
 			return _t("%s taken by %s") % [_t(objective.display_name), who]
 		&"gap":
 			if event.get("new") == OperationVictory.CUT:

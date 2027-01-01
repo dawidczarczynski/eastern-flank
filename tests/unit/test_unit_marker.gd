@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## Unit markers (TASK-111): the fixed-pixel UnitLabel with a class icon, anchored 18 px above the
 ## unit's ground point (or above the model's screen box at close zoom), with the overlap shift and
@@ -5,7 +6,7 @@ extends TestCase
 
 const Fixtures := preload("res://tests/fixtures.gd")
 const CLASSES_PATH := "res://docs/design/units/classes.json"
-const VIEWPORT_SIZE := Vector2i(1280, 720)
+const GLYPH_SIZE := Vector2(15, 11)
 
 var _hud: Control
 
@@ -29,12 +30,12 @@ func _class_ids() -> Array[StringName]:
 func test_every_design_class_has_its_own_icon_glyph() -> void:
 	var ids := _class_ids()
 	assert_true(ids.size() >= 10, "classes.json read")
-	var box := Rect2(Vector2.ZERO, UnitClassIcon.SIZE).grow(0.01)
+	var box := Rect2(Vector2.ZERO, GLYPH_SIZE).grow(0.01)
 	var seen := {}
 	for id in ids:
-		assert_true(UnitClassIcon.has_glyph(id), "%s has a glyph" % id)
-		var lines := HudShapes.class_glyph(id, UnitClassIcon.SIZE)
-		var dots := HudShapes.class_glyph_dots(id, UnitClassIcon.SIZE)
+		assert_true(HudClassGlyph.CLASSES.has(id), "%s has a glyph" % id)
+		var lines := HudClassGlyph.lines(id, GLYPH_SIZE)
+		var dots := HudClassGlyph.dots(id, GLYPH_SIZE)
 		assert_true(lines.size() + dots.size() > 0, "%s draws something" % id)
 		for line in lines:
 			assert_true(line.size() >= 2, "%s polyline" % id)
@@ -47,18 +48,9 @@ func test_every_design_class_has_its_own_icon_glyph() -> void:
 	assert_eq(seen.size(), ids.size() - 1, "distinct glyphs")
 
 
-func test_unknown_class_has_no_glyph_but_an_icon() -> void:
-	assert_false(UnitClassIcon.has_glyph(&"no_such_class"))
-	assert_eq(HudShapes.class_glyph(&"no_such_class", UnitClassIcon.SIZE).size(), 0)
-
-
-func test_icon_is_15_by_11_px() -> void:
-	assert_eq(UnitClassIcon.SIZE, Vector2(15, 11))
-	var label := UnitLabel.new()
-	_hud.add_child(label)
-	label.setup("TNK", Color.RED, 8, 8, &"tank")
-	assert_eq(label.class_icon().custom_minimum_size, Vector2(15, 11))
-	assert_eq(label.class_icon().unit_class, &"tank")
+func test_unknown_class_has_no_glyph() -> void:
+	assert_false(HudClassGlyph.CLASSES.has(&"no_such_class"))
+	assert_eq(HudClassGlyph.lines(&"no_such_class", GLYPH_SIZE).size(), 0)
 
 
 ## A camera `distance` from `target` at the curve's pitch, outside a scene tree: the screen point of
@@ -75,13 +67,13 @@ func _project(target: Vector3, distance: float, point: Vector3) -> Vector2:
 func test_marker_pixel_size_does_not_depend_on_the_camera_distance() -> void:
 	var label := UnitLabel.new()
 	_hud.add_child(label)
-	label.setup("TNK", Color.RED, 5, 8, &"tank")
+	label.setup("Leopard 2A5", true, true, 5, 8, &"tank")
 	var sizes: Array[Vector2] = []
 	for d: float in [0.4, 24.0, 46.0]:
 		label.place_at(_project(Vector3.ZERO, d, Vector3(0.3, 0, 0.2)))
 		assert_true(label.visible, "visible at %s" % d)
 		sizes.append(label.size)
-	assert_true(sizes[0].x > UnitClassIcon.SIZE.x and sizes[0].y >= UnitClassIcon.SIZE.y)
+	assert_true(sizes[0].x > GLYPH_SIZE.x and sizes[0].y > GLYPH_SIZE.y)
 	assert_eq(sizes[1], sizes[0])
 	assert_eq(sizes[2], sizes[0])
 
@@ -132,7 +124,7 @@ func test_model_top_is_the_highest_projected_corner_of_the_model_box() -> void:
 func test_marker_rect_is_the_label_above_the_anchor() -> void:
 	var label := UnitLabel.new()
 	_hud.add_child(label)
-	label.setup("TNK", Color.RED, 8, 8, &"tank")
+	label.setup("Leopard 2A5", true, true, 8, 8, &"tank")
 	var rect := label.rect_at(UnitLabel.anchor(Vector2(400, 300)))
 	assert_eq(rect.end.y, 282.0)
 	assert_eq(rect.get_center().x, 400.0)
@@ -163,6 +155,13 @@ func test_overlapping_markers_shift_the_farther_one_up_by_its_height() -> void:
 	var near := Rect2(100, 100, 60, 17)
 	var far := Rect2(130, 108, 60, 17)
 	var shifts := UnitLabel.overlap_shifts([far, near] as Array[Rect2], [30.0, 10.0])
+	assert_eq(shifts, PackedFloat32Array([17.0, 0.0]))
+
+
+func test_a_goal_name_keeps_its_place_and_the_symbol_over_it_moves_up() -> void:
+	var symbol := Rect2(100, 100, 60, 17)
+	var goal := Rect2(110, 108, 40, 14)
+	var shifts := UnitLabel.overlap_shifts([symbol, goal] as Array[Rect2], [10.0, -1.0])
 	assert_eq(shifts, PackedFloat32Array([17.0, 0.0]))
 
 
@@ -234,3 +233,29 @@ func test_the_selected_unit_keeps_its_ground_mark() -> void:
 	view.set_selected(false)
 	assert_true(view.mark().visible)
 	view.free()
+
+
+func test_name_stands_beside_enemies_and_the_own_unit_in_use() -> void:
+	var label := UnitLabel.new()
+	_hud.add_child(label)
+	label.setup("Leopard 2A5", true, true, 8, 8, &"tank")
+	assert_false(label.shows_name(), "an own unit is its symbol")
+	label.set_state(true, false)
+	assert_true(label.shows_name(), "selected")
+	label.set_state(false, true)
+	assert_true(label.shows_name(), "pointed at")
+	label.setup("T-72B3", false, false, 8, 8, &"tank")
+	label.set_state(false, false)
+	assert_true(label.shows_name(), "an enemy")
+	label.place_at(Vector2(400, 300))
+	assert_true(label.covers(Vector2(label.position.x + label.size.x + 10.0, label.position.y + 8)))
+	assert_false(label.covers(Vector2(label.position.x - 10.0, label.position.y + 8)))
+
+
+func test_strength_lights_the_dots() -> void:
+	var label := UnitLabel.new()
+	_hud.add_child(label)
+	label.setup("T-72B3", false, false, 10, 10, &"tank")
+	assert_eq(label.lit(), UnitLabel.DOTS)
+	label.set_hp(1, 10)
+	assert_eq(label.lit(), 1, "anything left lights one")

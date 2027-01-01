@@ -1,9 +1,10 @@
 class_name StaffMapRoutePreview
 extends RefCounted
 ## Route preview of the staff map (TASK-092c): for the selected own formation and the hex under
-## the cursor it plans the route (StaffMapRoute, OperationalRoutes) and shows the ribbon, dots,
-## per-turn stops, target and cursor label. Read-only: it never executes a command (rule 3).
-## Hover is debounced: a new hex is planned at most every DEBOUNCE_MSEC, the last one always.
+## the cursor it plans the route (StaffMapRoute, OperationalRoutes) and shows the ribbon,
+## the clock times on it, the target mark and what else the player must know. Read-only: it never
+## executes a command (rule 3). Hover is debounced: a new hex is planned at most every
+## DEBOUNCE_MSEC, the last one always.
 
 const DEBOUNCE_MSEC := 60
 const ALT_LINE_PX := 1.3
@@ -28,7 +29,7 @@ var _plans := 0
 var _flowing := false
 var _alt_ribbon: StaffMapRouteRibbon  # the thin line of the other posture (TASK-153 stage 2)
 var _alt_plans := 0
-var _extras := {}  # the last shown {ghost, conflict, alternative}
+var _extras := {}  # the last shown {conflict, alternative}
 
 
 func _init(
@@ -42,15 +43,6 @@ func _init(
 	_relief = relief
 	_palette = palette
 	_movement = OperationalMovement.shipped()
-	marks.amber = palette.ui_amber
-	marks.alert = palette.ui_alert
-	marks.text_colour = palette.ui_text
-	marks.muted = palette.ui_muted
-	marks.panel = palette.map_void
-	marks.ink = Color(0.05, 0.06, 0.05)
-	if palette.hud_v4:
-		ribbon.use_look_v4()
-		marks.use_look_v4()
 
 
 ## The previewed formation (&"" or not found: no preview). `state` is the live OperationalState.
@@ -72,7 +64,7 @@ func set_hex(hex: Vector2i) -> void:
 	_request()
 
 
-## The aim re-aims an issued order (EDITING): the cursor label shows FREE / COSTS 1 ORDER.
+## The aim re-aims an issued order (EDITING): the note at the target says what that costs.
 func set_editing(editing: bool) -> void:
 	if editing == _editing:
 		return
@@ -92,12 +84,10 @@ func set_posture(posture: StringName) -> void:
 ## The ribbon of the alternative-posture line (thin and faint, under the main line).
 func set_alt_ribbon(ribbon: StaffMapRouteRibbon) -> void:
 	_alt_ribbon = ribbon
-	if _palette.hud_v4:
-		ribbon.use_look_v4()
 	ribbon.set_thin(ALT_LINE_PX)
 
 
-## The ghost / conflict / alternative of the last shown preview ({} entries when absent).
+## The conflict / alternative of the last shown preview ({} entries when absent).
 func extras() -> Dictionary:
 	return _extras
 
@@ -190,43 +180,9 @@ func is_pending() -> bool:
 	return _dirty
 
 
-## Cursor label of a preview: "<cost> PTS · <turns> · <stop reason>".
-static func label_text(preview: Dictionary) -> String:
-	var turns: int = preview["turns"]
-	var stop: StringName = preview["stop"]
-	var stop_key := "ROUTE_CONTACT" if stop == OperationalRoutes.STOP_CONTACT else "ROUTE_ARRIVED"
-	if stop == OperationalRoutes.STOP_OUT_OF_POINTS:
-		stop_key = "ROUTE_STALLED"
-	var turns_text := _tr_static("%d TURNS") % turns
-	return (
-		"%s · %s · %s" % [_tr_static("%d PTS") % preview["cost"], turns_text, _tr_static(stop_key)]
-	)
-
-
-## The cursor label of the aimed route: "<cost> PTS · <turns> · <stop>" and, while the side to
-## move aims, "ORDERS LEFT n / m"; with no orders left the reason instead (the click is refused).
-static func cursor_label(
-	state: OperationalState, formation: Formation, preview: Dictionary, editing := false
-) -> String:
-	if formation.owner_id != state.current_player:
-		return label_text(preview)
-	var free := state.ordered_this_turn.has(formation.id)
-	if state.orders_left() <= 0 and not free:
-		return StaffMapOrderRingModel.reason_text(StaffMapOrderGesture.REASON_NO_ORDERS).to_upper()
-	if editing:
-		return (
-			"%s · %s"
-			% [label_text(preview), _tr_static(StaffMapOrderGesture.edit_cost_label(free))]
-		)
-	return (
-		"%s · %s"
-		% [label_text(preview), StaffMapOrders.orders_left_text(state, formation.owner_id)]
-	)
-
-
-## HUD v4: the times stand on the route, so only what the player must know besides is left: no
-## orders left, the price of re-aiming, a contact on the way.
-static func note_v4(
+## What the player must know besides the times on the route, written at the target: no orders
+## left, the price of re-aiming, a contact on the way.
+static func note_of(
 	state: OperationalState, formation: Formation, preview: Dictionary, editing := false
 ) -> String:
 	var free := state.ordered_this_turn.has(formation.id)
@@ -270,12 +226,6 @@ static func nearest_on(line: PackedVector2Array, point: Vector2) -> Vector2:
 	return best
 
 
-func _kind_of(style: Dictionary, posture: StringName) -> StaffMapRouteRibbon.Kind:
-	if _palette.hud_v4:
-		return StaffMapRouteRibbon.kind_v4(posture)
-	return StaffMapRouteRibbon.kind_of(style)
-
-
 ## The gesture's verdict of a full `preview` (StaffMapRoute.preview_in_posture, {} = the
 ## formation's own hex): {valid, reason, incident} with `incident` = the route has border
 ## warnings (the prompt must confirm). View-only reading of the planner, no rule.
@@ -313,13 +263,8 @@ static func _tr_static(key: String) -> String:
 
 
 func _show_route(formation: Formation, preview: Dictionary) -> void:
-	var verdict := verdict_of(_state, formation, preview)
 	_extras = {}
 	var extras := {}
-	var ghost := StaffMapOrderExtras.ghost(preview, verdict)
-	if not ghost.is_empty():
-		_extras["ghost"] = ghost
-		extras["ghost"] = {"at": _anchor(ghost["hex"]), "text": ghost["text"]}
 	var conflict := StaffMapOrderExtras.conflict(_state, formation, _hex)
 	if not conflict.is_empty():
 		_extras["conflict"] = conflict
@@ -328,20 +273,12 @@ func _show_route(formation: Formation, preview: Dictionary) -> void:
 	var attack := StaffMapRoute.is_attack(_state, formation, _hex, _shown_posture)
 	var style := StaffMapRoute.style(_shown_posture, false, attack)
 	var geometry := geometry_of(_relief, formation, preview)
-	_ribbon.show_lines(geometry["lines"], _marks.colour, 1.0, _kind_of(style, _shown_posture))
+	_ribbon.show_line(geometry["line"], _marks.colour)
 	_ribbon.set_flowing(_flowing)
-	if _palette.hud_v4:
-		style["posture"] = _shown_posture
-		extras["times"] = times_of(_state, _relief, formation, preview, _shown_posture)
+	extras["times"] = times_of(_state, _relief, formation, preview, _shown_posture)
 	_marks.show_route(
-		geometry["dots"],
-		geometry["stops"],
 		geometry["target"],
-		(
-			note_v4(_state, formation, preview, _editing)
-			if _palette.hud_v4
-			else cursor_label(_state, formation, preview, _editing)
-		),
+		note_of(_state, formation, preview, _editing),
 		geometry["before"],
 		style,
 		warning_marks(_state, _relief, formation, preview["route"]),
@@ -362,12 +299,8 @@ func _show_alternative(formation: Formation, preview: Dictionary) -> void:
 		_alt_ribbon.clear()
 		return
 	_extras["alternative"] = alt
-	var attack := StaffMapRoute.is_attack(_state, formation, _hex, alt["posture"])
-	var style := StaffMapRoute.style(alt["posture"], false, attack)
 	var geometry := geometry_of(_relief, formation, alt["preview"])
-	_alt_ribbon.show_lines(
-		geometry["lines"], _marks.colour, ALT_OPACITY, _kind_of(style, alt["posture"])
-	)
+	_alt_ribbon.show_lines([geometry["line"]], _marks.colour, ALT_OPACITY)
 
 
 ## Incident warnings of the previewed route (empty when none): {kind, at, text, ends}.
@@ -405,49 +338,21 @@ static func warning_marks(
 	return marks
 
 
-## The drawable geometry of a previewed or issued route of `formation` on `relief`: {lines
-## (Array of one PackedVector3Array: the smoothed line), dots,
-## stops (Array of {at, before, after, text}), target, before (the point before the target)}.
+## The drawable geometry of a previewed or issued route of `formation` on `relief`: {line (the
+## smoothed line, dashed in the shader), start, target, before (the point before the target)}.
 static func geometry_of(
 	relief: StaffMapRelief, formation: Formation, preview: Dictionary
 ) -> Dictionary:
 	var route: Array[Vector2i] = preview["route"]
-	var smooth := StaffMapRoute.smoothed_line(formation.coord, route)
 	var line := PackedVector3Array()
-	for p in smooth:
+	for p in StaffMapRoute.smoothed_line(formation.coord, route):
 		line.append(relief.surface_point(p))
-	var lines: Array = [line]  # the dashes are cut in the shader, in screen pixels
-	var dots := PackedVector3Array()
-	for hex in route:
-		dots.append(_anchor_at(relief, hex))
-	var hexes: Array[Vector2i] = [formation.coord]
-	hexes.append_array(route)
-	var stops: Array[Dictionary] = []
-	var stop_hexes: Array[Vector2i] = preview["stops"]
-	for i in stop_hexes.size():
-		if i == stop_hexes.size() - 1 and stop_hexes[i] == route[route.size() - 1]:
-			continue  # the target marker stands there
-		var k := hexes.find(stop_hexes[i])
-		if k < 0:
-			continue
-		(
-			stops
-			. append(
-				{
-					"at": _anchor_at(relief, hexes[k]),
-					"before": _anchor_at(relief, hexes[maxi(k - 1, 0)]),
-					"after": _anchor_at(relief, hexes[mini(k + 1, hexes.size() - 1)]),
-					"text": "+%d" % (i + 1),
-				}
-			)
-		)
+	var before := route[route.size() - 2] if route.size() > 1 else formation.coord
 	return {
-		"lines": lines,
+		"line": line,
 		"start": _anchor_at(relief, formation.coord),
-		"dots": dots,
-		"stops": stops,
 		"target": _anchor_at(relief, route[route.size() - 1]),
-		"before": _anchor_at(relief, hexes[maxi(hexes.size() - 2, 0)]),
+		"before": _anchor_at(relief, before),
 	}
 
 
@@ -466,15 +371,10 @@ func _show_closed(formation: Formation, info: Dictionary) -> void:
 		points.append(StaffMapRoute.centre(hex))
 	_ribbon.clear()
 	if points.size() > 1:
-		var lines: Array = []
-		for piece: PackedVector2Array in StaffMapRoute.dashes(
-			points, StaffMapRoute.DASH_ON, StaffMapRoute.DASH_OFF
-		):
-			var line := PackedVector3Array()
-			for p in piece:
-				line.append(_relief.surface_point(p))
-			lines.append(line)
-		_ribbon.show_lines(lines, _marks.colour, 0.6)
+		var line := PackedVector3Array()
+		for p in points:
+			line.append(_relief.surface_point(p))
+		_ribbon.show_lines([line], _marks.colour, 0.6)
 	var corners := PackedVector3Array()
 	var centre := StaffMapRoute.centre(_hex)
 	for k in 6:

@@ -25,7 +25,7 @@ import static  # noqa: E402  (shared look of the dev web tools: /theme.css, /fon
 
 HOST = "127.0.0.1"
 HERE = Path(__file__).resolve().parent
-FONTS_DIR = catalog.REPO_ROOT / "assets" / "fonts" / "ibm_plex"
+FONTS_DIR = catalog.REPO_ROOT / "docs" / "design" / "fonts" / "ibm_plex"
 JOB_HISTORY = catalog.REPO_ROOT / ".unit_catalog" / "jobs.json"  # local, git-ignored
 STATIC = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/style.css": "style.css"}
 SERVED_EXTENSIONS = {".json", ".md", ".png", ".jpg", ".jpeg", ".webp", ".ttf"}

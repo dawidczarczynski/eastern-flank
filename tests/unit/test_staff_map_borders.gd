@@ -13,7 +13,7 @@ func test_closed_info_names_country_and_reason() -> void:
 	var state := Borders._quad()
 	var f := Borders._add(state, &"F", 0, Vector2i(0, 0))
 	var sanctuary := StaffMapBorders.closed_info(state, f, Vector2i(7, 0))
-	assert_eq(sanctuary["title"], "RUSSIA · CLOSED")
+	assert_eq(sanctuary["title"], "Russia: closed")
 	assert_eq(sanctuary["reason"], "Sanctuary – opens at escalation 2 (Open war)")
 	assert_eq(
 		StaffMapBorders.closed_info(state, f, Vector2i(7, 3))["reason"],
@@ -44,7 +44,7 @@ func test_warnings_breach_and_end() -> void:
 	assert_true("Enters Russia: escalation +1" in warnings[0]["text"])
 	assert_false(warnings[0].has("ends"), "no incident ends the operation (TASK-140)")
 	assert_eq(warnings[0]["chip"], "+1")
-	assert_eq(warnings[0]["tag"], "ESCALATION +1")
+	assert_eq(warnings[0]["tag"], "Level +1")
 	assert_eq(warnings[0]["sentence"], "Enters Russia")
 	state.escalation_level = state.ladder.cap()
 	warnings = StaffMapBorders.warnings(state, f, route)

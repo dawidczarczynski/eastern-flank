@@ -9,45 +9,24 @@ CLASS_TANK,Tank,Czołg
 CLASS_MLRS,Rocket Artillery,Artyleria rakietowa
 CLASS_SP_ARTILLERY,Self-Propelled Howitzer,Haubica samobieżna
 CLASS_IFV,IFV,BWP
-ART,ART,ART
-TURN,TURN,TURA
 YOUR TURN,YOUR TURN,TWOJA TURA
-AI TURN,AI TURN,TURA SI
-WAITING,WAITING,OCZEKUJE
-%d UNITS,%d UNITS,%d JEDN.
-READY UNITS,READY,GOTOWE
 End turn,End turn,Zakończ turę
 ACTIVE,ACTIVE,AKTYWNA
 RMB,RMB,PPM
 WHEEL,WHEEL,KÓŁKO
-CTRL+WHEEL/RF,CTRL+WHEEL/RF,CTRL+KÓŁKO/RF
-SELECT / MOVE / ATTACK,SELECT / MOVE / ATTACK,WYBÓR / RUCH / ATAK
-ROTATE / DESELECT,ROTATE / DESELECT,OBRÓT / ODZNACZ
 CAMERA,CAMERA,KAMERA
 ZOOM,ZOOM,ZOOM
-ZOOM_ALT,ALT,WYS
-MAP_POINT,POS,POZ
-ZOOM_MIN,MIN,MIN
-ZOOM_MAX,MAX,MAX
-LMB DRAG,LMB DRAG,LPM + RUCH
 PAN,PAN,PRZESUŃ
 TILT,TILT,POCHYLENIE
 RESET VIEW,RESET VIEW,RESET WIDOKU
-GRID,GRID,SIATKA
-SAVE MATCH,SAVE MATCH,ZAPIS MECZU
-END TURN,END TURN,KONIEC TURY
 VICTORY,VICTORY,ZWYCIĘSTWO
 DEFEAT,DEFEAT,PORAŻKA
 DRAW,DRAW,REMIS
-OBJECTIVE,OBJECTIVE,CEL
 Poland,Poland,Polska
 Russia,Russia,Rosja
 TERRAIN,TERRAIN,TEREN
 HEX %s,HEX %s,HEKS %s
 MOVE,MOVE,RUCH
-DEFENSE,DEFENSE,OBRONA
-ELEV.,ELEV.,WYS.
-PATH COST,PATH COST,KOSZT TRASY
 %s / %s MP,%s / %s MP,%s / %s PR
 Impassable,Impassable,Niedostępny
 Plains,Plains,Równina
@@ -70,11 +49,6 @@ Ready,Ready,Gotowa do działania
 Szurpily Lakes,Szurpiły Lakes,Jeziora Szurpilskie
 OPERATION,OPERATION,OPERACJA
 PATH,PATH,TRASA
-MOVE COST,MOVE COST,KOSZT RUCHU
-DEFENSE MOD.,DEFENSE MOD.,MOD. OBRONY
-ELEVATION,ELEVATION,WYSOKOŚĆ
-OP.,OP.,OP.
-CANCEL,CANCEL,ANULUJ
 BUILDING THE BATTLEFIELD,Building the battlefield,Budowanie pola bitwy
 LOADING THE BATTLE SCENE,Loading the battle scene,Wczytywanie sceny bitwy
 BUILDING THE TERRAIN,Building the terrain,Budowanie terenu
@@ -103,7 +77,6 @@ Unit catalog,Unit catalog,Katalog jednostek
 Back,Back,Wstecz
 Faction,Faction,Frakcja
 Animations,Animations,Animacje
-Auto-rotate,Auto-rotate,Obracaj automatycznie
 Reset,Reset,Resetuj
 Drive,Drive,Jazda
 March,March,Marsz
@@ -118,24 +91,13 @@ Model size,Model size,Rozmiar modelu
 Hit points,Hit points,Punkty życia
 No model yet (placeholder),No model yet (placeholder),Brak modelu (zastępczy)
 ROTATE,ROTATE,OBRÓT
-HOME / DOUBLE CLICK,HOME / DOUBLE CLICK,HOME / DWUKLIK
 ATTACK,ATTACK,ATAK
-ORDER,ORDER,ROZKAZ
-UNAVAILABLE,UNAVAILABLE,NIEDOSTĘPNE
-AVG DAMAGE,AVG DAMAGE,ŚR. OBRAŻENIA
-RANGE 10–90 %,RANGE 10–90 %,ZAKRES 10–90 %
-"Fire at the target. Every strength point rolls to hit, so the result varies around the average.","Fire at the target. Every strength point rolls to hit, so the result varies around the average.","Ogień do celu. Każdy punkt siły rzuca na trafienie, więc wynik waha się wokół średniej."
-RMB ON UNIT,RMB ON UNIT,PPM NA JEDNOSTCE
-UNIT MENU,UNIT MENU,MENU JEDNOSTKI
 Sound,Sound,Dźwięk
 On,On,Włączony
 Off,Off,Wyłączony
 Master volume,Master volume,Głośność główna
-Ambient volume,Ambient volume,Głośność otoczenia
 Operation,Operation,Operacja
 BUILDING THE STAFF MAP,Building the staff map,Rysowanie mapy sztabowej
-STAFF_MAP_HINT,Click: march / select   RMB: orders   WASD: pan   Wheel: zoom   Q E: tilt   K: country   C: air defence   Esc: back,Klik: marsz / wybór   PPM: rozkazy   WASD: przesuw   Kółko: zoom   Q E: nachylenie   K: państwo   C: obrona pow.   Esc: wstecz
-River,River,Rzeka
 Yes,Yes,Tak
 No,No,Nie
 1st Mechanised Battalion,1st Mechanised Battalion,1. Batalion Zmechanizowany
@@ -167,46 +129,19 @@ Rocket Artillery Squadron,Rocket Artillery Squadron,Dywizjon artylerii rakietowe
 Motor Rifle Battalion,Motor Rifle Battalion,Batalion piechoty zmotoryzowanej
 MLRS Battalion,MLRS Battalion,Dywizjon wyrzutni rakietowych
 NATO,NATO,NATO
-FORMATION,FORMATION,FORMACJA
-HOSTILE,HOSTILE,WRÓG
-OWN,OWN,WŁASNA
-COMPANIES,COMPANIES,KOMPANIE
-Type,Type,Typ
-Side,Side,Strona
-Location,Location,Położenie
 Lithuania,Lithuania,Litwa
 Belarus,Belarus,Białoruś
 Country,Country,Państwo
-TO MOVE,TO MOVE,RUCH
 END_TURN_BLOCKED_BATTLE_PENDING,A contact battle has to be fought first.,Najpierw trzeba rozegrać bitwę.
-%s to move,%s to move,Ruch: %s
-%s MOVING,%s MOVING,RUCH: %s
-YOUR MOVE,YOUR MOVE,TWÓJ RUCH
-ENEMY MOVE,ENEMY MOVE,RUCH WROGA
-%d FMN,%d FMN,%d FORM.
-POINTS,POINTS,PUNKTY
 POSTURE_MARCH,March,Marsz
 POSTURE_ADVANCE,Attack,Atak
 POSTURE_DEFEND,Defend,Obrona
-POSTURE,POSTURE,POSTAWA
 POSTURE_HINT_MARCH,Goes around enemy zones of control.,Omija strefy kontroli wroga.
 POSTURE_HINT_ADVANCE,Enters enemy zones and stops in contact.,Wchodzi w strefy wroga i staje w styku.
 POSTURE_HINT_DEFEND,Goes around enemy zones. Best in defence.,Omija strefy wroga. Najlepsza w obronie.
 Key %d,Key %d,Klawisz %d
 ORDER_RING_CANCEL,Cancel,Anuluj
 ORDER_RING_ORDER,order,rozkaz
-ORDER_RING_CANCEL_TITLE,Cancel order,Anuluj rozkaz
-ORDER_RING_CANCEL_HINT,Drops the standing order; the formation stays where it is.,Usuwa obowiązujący rozkaz; formacja zostaje na miejscu.
-ORDER_RING_CHOOSE,Choose an order…,Wybierz rozkaz…
-PER TURN,PER TURN,NA TURĘ
-ROUTE,ROUTE,TRASA
-ENDS,ENDS,KOŃCZY
-TURNS,TURNS,TURY
-HEX,HEX,POLE
-ORDER_NONE,NONE,BRAK
-ORDERS %d / %d,ORDERS %d / %d,ROZKAZY %d / %d
-ORDER_ISSUED,Order given.,Rozkaz wydany.
-ORDER_CANCELLED,Order cancelled.,Rozkaz anulowany.
 ORDER_REJECTED_BATTLE_PENDING,A contact battle has to be fought first.,Najpierw trzeba rozegrać bitwę.
 ORDER_REJECTED_FORMATION_NOT_FOUND,No such formation.,Nie ma takiej formacji.
 ORDER_REJECTED_NOT_YOUR_FORMATION,Not your formation.,To nie twoja formacja.
@@ -217,20 +152,11 @@ ORDER_REJECTED_ENEMY_DESTINATION,Only the Attack posture can target an enemy for
 ORDER_REJECTED_NO_ROUTE,No route in this posture.,Brak drogi w tej postawie.
 ORDER_REJECTED_NO_ORDER,No order to cancel.,Brak rozkazu do anulowania.
 ORDER_REJECTED_SAME_POSTURE,Already in this posture.,Już w tej postawie.
-%d PTS,%d PTS,%d PKT
-%d TURNS,%d TURNS,%d TUR
-ROUTE_ARRIVED,ARRIVED,NA MIEJSCU
-ROUTE_CONTACT,CONTACT,KONTAKT
-ROUTE_STALLED,NO PROGRESS,BRAK POSTĘPU
 ROUTE_WATER,WATER – IMPASSABLE,WODA – NIEPRZEJEZDNE
 ROUTE_ENEMY,ENEMY – SWITCH TO ATTACK,WRÓG – PRZEŁĄCZ NA ATAK
 ROUTE_OCCUPIED,HEX OCCUPIED,POLE ZAJĘTE
 ROUTE_NO_ROUTE,NO ROUTE,BRAK DROGI
 Stance,Stance,Stanowisko
-Leaning,Leaning,Skłonność
-Sanctuary,Sanctuary,Sanktuarium
-May enter,May enter,Wolno wejść
-May strike,May strike,Wolno uderzać
 Ally,Ally,Sojusznik
 Enemy,Enemy,Wróg
 Hostile,Hostile,Wrogie
@@ -246,7 +172,6 @@ Closed: neutral country,Closed: neutral country,Zamknięte: kraj neutralny
 Closed: hostile to you,Closed: hostile to you,Zamknięte: wrogi tobie
 Closed: sanctuary until open war,Closed: sanctuary until open war,Zamknięte: sanktuarium do otwartej wojny
 Your own soil,Your own soil,Własne terytorium
-TURN REPORT,Turn report,Raport z tury
 REPORT_ARRIVED,Arrived,Dotarł
 REPORT_HALTED,Halted on contact,Zatrzymany w zetknięciu
 REPORT_EN_ROUTE,On the way,W drodze
@@ -322,10 +247,7 @@ CAMPAIGN_LOAD_OLD_VERSION,The campaign was saved by an older version of the game
 CAMPAIGN_LOAD_REPLAY_FAILED,The saved campaign does not fit this version of the game,Zapis kampanii nie pasuje do tej wersji gry
 MENU_CONTINUE,Continue,Kontynuuj
 MENU_CONTINUE_NONE,No saved campaign yet,Brak zapisanej kampanii
-ESC_CHIP_TOOLTIP,Escalation level - click for the ladder,Poziom eskalacji - kliknij po drabinę
-ESC_CARD_TITLE,Escalation ladder,Drabina eskalacji
 ESC_ROE_NONE,Nothing,Nic
-May strike: as level %d,May strike: as level %d,Wolno uderzać: jak na poziomie %d
 ESC_CLASS_FORMATION,formations,oddziały
 ESC_CLASS_AIR_DEFENCE,air defence,obronę powietrzną
 ESC_CLASS_DEPOT,depots,składy
@@ -335,25 +257,6 @@ ESC_MARK_SANCTUARY,Enemy sanctuary open,Zaplecze wroga otwarte
 ESC_MARK_ALLIES,Allies join,Sojusznicy dołączają
 ESC_MARK_END,Ends the operation,Kończy operację
 ESC_MARK_CAP,Highest level for incidents and decisions,Najwyższy poziom dla incydentów i decyzji
-ESC_CHIP_SANCTUARY,Sanctuary opens,Sanktuarium otwarte
-ESC_CHIP_ALLIES,Allies join,Sojusznicy dołączają
-ESC_CHIP_CAP,Cap,Pułap
-ESC_CHIP_END,End,Koniec
-ESC_ROW_FORMATION,Formations,Oddziały
-ESC_ROW_AIR_DEFENCE,Air defence,Obrona powietrzna
-ESC_ROW_DEPOT,Depots,Składy
-ESC_ROW_AIRFIELD,Airfields,Lotniska
-ESC_ROW_C2,Command posts,Stanowiska dowodzenia
-ESC_WIN_NOW,Now,Teraz
-ESC_WIN_NEW,New,Nowe
-ESC_WIN_SCALE,Scale,Skala
-ESC_WIN_TRIGGERS,Triggers,Wyzwalacze
-Shared by both sides · level %d of %d · ordinary play stops at %d,Shared by both sides · level %d of %d · ordinary play stops at %d,Wspólny dla obu stron · poziom %d z %d · zwykła rozgrywka kończy się na %d
-ESC_WIN_HINT,←/→ level · Esc close · click outside closes,←/→ poziom · Esc zamyka · kliknięcie poza oknem zamyka
-ESC_WIN_REQUIRES,Requires all of,Wymaga łącznie
-level %d · %s in collapse · %s's own decision,level %d · %s in collapse · %s's own decision,poziom %d · %s w rozpadzie · własna decyzja: %s
-strength %d %% · readiness %d,strength %d %% · readiness %d,siła %d %% · gotowość %d
-collapse at ≤ %d %%,collapse at ≤ %d %%,rozpad przy ≤ %d %%
 Calm: level %d → %d,Calm: level %d → %d,Uspokojenie: poziom %d → %d
 joins: %s,joins: %s,dołączają: %s
 raised by %s,raised by %s,podniesiona przez %s
@@ -369,20 +272,13 @@ END_TURN_BLOCKED_OPERATION_OVER,The operation is over.,Operacja zakończona.
 ORDER_REJECTED_OPERATION_OVER,The operation is over.,Operacja zakończona.
 NAMES,Names,Nazwy
 BORDERS,Borders,Granice
-FLAT,Flat,Płasko
-NEXT,Next,Następna
 SAVE,Save,Zapisz
-DESELECT,Deselect,Odznacz
 ROUTE_CLOSED,CLOSED COUNTRY,KRAJ ZAMKNIĘTY
-CLOSED,CLOSED,ZAMKNIĘTE
 Sanctuary – opens at escalation 2 (Open war),Sanctuary – opens at escalation 2 (Open war),Sanktuarium – otwiera się na eskalacji 2 (Otwarta wojna)
 Hostile – closed to your side,Hostile – closed to your side,Wrogie – zamknięte dla twojej strony
 Neutral – closed until it joins,Neutral – closed until it joins,Neutralne – zamknięte do czasu przystąpienia
 Enters %s: escalation +%d,Enters %s: escalation +%d,Wkracza do: %s – eskalacja +%d
-ESCALATION +%d,ESCALATION +%d,ESKALACJA +%d
 Enters %s,Enters %s,Wkracza do: %s
-CONFIRM ORDER · %d INCIDENTS,CONFIRM ORDER · %d INCIDENTS,POTWIERDŹ ROZKAZ · INCYDENTY: %d
-CONFIRM ORDER · 1 INCIDENT,CONFIRM ORDER · 1 INCIDENT,POTWIERDŹ ROZKAZ · 1 INCYDENT
 Confirm,Confirm,Potwierdź
 Cancel,Cancel,Anuluj
 This ends the operation,This ends the operation,To kończy operację
@@ -390,24 +286,11 @@ This ends the operation,This ends the operation,To kończy operację
 REPORT_INTERRUPTED_CLOSED_COUNTRY,Order dropped: country closed,Rozkaz anulowany: kraj zamknięty
 REPORT_INTERRUPTED_RETREATED,Order dropped: lost the battle and retreated,Rozkaz anulowany: bitwa przegrana – odwrót
 Halted – cannot attack into %s,Halted – cannot attack into %s,Zatrzymany – nie wolno atakować: %s
-BORDER_CONFIRM,Enter: confirm   Esc: cancel,Enter: potwierdź   Esc: anuluj
 ORDER_REJECTED_CLOSED_COUNTRY,That country is closed to your forces.,Ten kraj jest zamknięty dla twoich wojsk.
-HOVER THE MAP,Hover the map,Najedź na mapę
-DEF. MOD,Def. mod,Mod. obr.
 RESET,Reset,Reset
-TIP_GRID_MAP,Shows or hides a thin helper hex grid over the map.,Pokazuje lub ukrywa cienką pomocniczą siatkę hexów na mapie.
 TIP_RESET_VIEW,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
-TIP_DESELECT,Deselects the unit and closes the unit ring.,Odznacza jednostkę i zamyka menu jednostki.
 TIP_SAVE_MATCH,Saves a record of the match so far (for bug reports).,Zapisuje zapis dotychczasowego meczu (do zgłaszania błędów).
 TIP_SAVE_OPERATION,Saves the operation; Continue in the main menu loads it.,Zapisuje operację; „Kontynuuj” w menu głównym ją wczytuje.
-TIP_NAMES,Shows or hides place names.,Pokazuje lub ukrywa nazwy miejscowości.
-TIP_BORDERS,Shows or hides country borders and names.,Pokazuje lub ukrywa granice i nazwy państw.
-TIP_POLITICS,Tints countries by their stance towards you.,Barwi państwa według ich stosunku do ciebie.
-TIP_FLAT,Switches between the tilted 3D view and the flat 2D view from above (lit = flat).,Przełącza między pochylonym widokiem 3D a płaskim widokiem 2D z góry (podświetlone = płaski).
-TIP_NEXT,Selects your next formation and centres the map on it.,Zaznacza twoją następną formację i centruje na niej mapę.
-TIP_CANCEL,Cancels the order of the selected formation.,Anuluje rozkaz zaznaczonej formacji.
-TIP_REPORT,Opens or closes the report of the last turn.,Otwiera lub zamyka raport z ostatniej tury.
-TIP_DECISIONS,"Opens or closes the political decisions: escalate, stand down, declare hostilities, invoke an alliance or demand neutrality.","Otwiera lub zamyka decyzje polityczne: eskalacja, deeskalacja, wypowiedzenie wojny, powołanie sojuszu lub żądanie neutralności."
 DECISIONS,Decisions,Decyzje
 Free,Free,Za darmo
 Level +%d,Level +%d,Poziom +%d
@@ -479,9 +362,6 @@ Urban hex: +%d escalation,Urban hex: +%d escalation,Pole miejskie: +%d eskalacji
 Escalation level: %s,Escalation level: %s,Poziom eskalacji: %s
 Escalate to %s (uses this turn's decision),Escalate to %s (uses this turn's decision),Eskaluj do: %s (zużywa decyzję tej tury)
 "Level raised, but the strike failed: %s","Level raised, but the strike failed: %s","Poziom podniesiony, ale uderzenie się nie powiodło: %s"
-STRIKE,STRIKE,UDERZENIE
-MEANS,MEANS,ŚRODKI
-"Deep strike: pick a means and a target on the map (key S, Esc leaves)","Deep strike: pick a means and a target on the map (key S, Esc leaves)","Głębokie uderzenie: wybierz środek i cel na mapie (klawisz S, Esc wychodzi)"
 Your strike,Your strike,Twoje uderzenie
 Enemy strike,Enemy strike,Uderzenie wroga
 hit,hit,trafienie
@@ -500,25 +380,7 @@ OK,OK,OK
 +%d sanctuary breach,+%d sanctuary breach,+%d naruszenie sanktuarium
 +%d urban hex,+%d urban hex,+%d pole miejskie
 Strategic threshold reached – the operation ends,Strategic threshold reached – the operation ends,Osiągnięto próg strategiczny – operacja się kończy
-MAP OPTIONS,Map options,Opcje mapy
-TIP_MAP_OPTIONS,"Opens or closes the map options: grid, names, borders, politics tint and the flat view.","Otwiera lub zamyka opcje mapy: siatkę, nazwy, granice, odcień polityczny i widok płaski."
-TIP_STRIKE,Deep strike: pick a means and a target on the map (Esc leaves).,Uderzenie w głąb: wybierz środek i cel na mapie (Esc wychodzi).
-Esc or ✕ closes,Esc or ✕ closes,Esc lub ✕ zamyka
-ON,ON,WŁ.
-OFF,OFF,WYŁ.
-VIEW,View,Widok
-TILTED,Tilted,Pochylony
 PLACE NAMES,Place names,Nazwy miejsc
-POLITICAL TINT,Political tint,Odcień polityczny
-MENU,Menu,Menu
-EXIT OPERATION,Exit operation,Wyjdź z operacji
-SAVE AND EXIT,Save and exit,Zapisz i wyjdź
-EXIT WITHOUT SAVING,Exit without saving,Wyjdź bez zapisywania
-EXIT,Exit,Wyjdź
-Progress since the last save will be lost. Save before leaving?,Progress since the last save will be lost. Save before leaving?,Postęp od ostatniego zapisu zostanie utracony. Zapisać przed wyjściem?
-Leave the operation and return to the main menu?,Leave the operation and return to the main menu?,Wyjść z operacji i wrócić do menu głównego?
-Operational · Staff map,Operational · Staff map,Operacyjna · Mapa sztabowa
-Tactical · Suwałki Gap,Tactical · Suwałki Gap,Taktyczna · Przesmyk suwalski
 easy to intercept,easy to intercept,łatwy do przechwycenia
 easy,easy,łatwy
 hard to intercept,hard to intercept,trudny do przechwycenia
@@ -555,14 +417,8 @@ SUPPRESSED,SUPPRESSED,STŁUMIONA
 1 round left,1 round left,pozostała 1 runda
 Suppressed for %d rounds,Suppressed for %d rounds,Stłumiona na rund: %d
 Suppressed for 1 round,Suppressed for 1 round,Stłumiona na 1 rundę
-AIR DEFENCE COVER,AIR DEFENCE COVER,ZASIĘG OBRONY PPA
-TERRAIN CONTROL,TERRAIN CONTROL,KONTROLA TERENU
 Control,Control,Kontrola
 Occupied,Occupied,Zajęty
-Captured,Captured,Zdobyty
-TIP_JOURNAL,"Opens or closes the journal: what happened to your side, turn by turn.","Otwiera lub zamyka dziennik: co spotkało twoją stronę, tura po turze."
-JOURNAL,JOURNAL,DZIENNIK
-STRIKES,STRIKES,UDERZENIA
 Nothing under this filter,Nothing under this filter,Nic pod tym filtrem
 Nothing has happened yet. Orders you issue and strikes you launch are recorded here.,Nothing has happened yet. Orders you issue and strikes you launch are recorded here.,Nic się jeszcze nie wydarzyło. Tu zapisują się twoje rozkazy i uderzenia.
 JRN_CLASS_FORMATION,formation,oddział
@@ -636,14 +492,7 @@ aligned,aligned,sojusznik
 belligerent,belligerent,strona wojny
 Hold the Suwałki Gap and keep the Baltic link open. Defender with the first move and allied reinforcements.,Hold the Suwałki Gap and keep the Baltic link open. Defender with the first move and allied reinforcements.,Obrona Przesmyku suwalskiego i utrzymanie połączenia z Bałtykiem. Obrońca z pierwszym ruchem i posiłkami sojuszników.
 Cut the corridor between Kaliningrad and Belarus before NATO consolidates. Attacker with the initiative and a nuclear option.,Cut the corridor between Kaliningrad and Belarus before NATO consolidates. Attacker with the initiative and a nuclear option.,"Przecięcie korytarza między Kaliningradem a Białorusią, zanim NATO się zwiąże. Atakujący z inicjatywą i opcją nuklearną."
-SELECT YOUR SIDE,SELECT YOUR SIDE,Wybierz stronę
-YOU COMMAND,YOU COMMAND,Dowodzisz
-OPPONENT · AI,OPPONENT · AI,Przeciwnik · SI
-LEAD FACTION,LEAD FACTION,Frakcja wiodąca
-ALLIANCE DECISION,ALLIANCE DECISION,Decyzja sojusznicza
-NUCLEAR OPTION,NUCLEAR OPTION,Opcja nuklearna
 FORMATIONS,FORMATIONS,Formacje
-START OPERATION,START OPERATION,Rozpocznij operację
 SEED,SEED,Ziarno
 Victory,Victory,Zwycięstwo
 Defeat,Defeat,Porażka
@@ -655,11 +504,7 @@ Chernyakhovsk airfield,Chernyakhovsk airfield,Lotnisko Czerniachowsk
 Bialystok command post,Bialystok command post,Stanowisko dowodzenia Białystok
 Vilnius,Vilnius,Wilno
 Grodno depot,Grodno depot,Skład Grodno
-UNIT_CARD_EST,EST.,SZAC.
-UNIT_CARD_NO_ORDER,– NO ORDER –,– BRAK ROZKAZU –
 ORDER_RING_INFO,Info,Info
-ORDER_RING_INFO_TITLE,Unit info,Informacje o jednostce
-ORDER_RING_INFO_HINT,"Opens the full formation panel: strength, location and companies.","Otwiera pełny panel formacji: siła, lokalizacja i kompanie."
 Command points,Command points,Punkty dowodzenia
 Fire support,Fire support,Wsparcie ogniowe
 unlimited,unlimited,bez limitu
@@ -669,16 +514,10 @@ NOT YOUR TURN,NOT YOUR TURN,NIE TWOJA TURA
 NO FIRE SUPPORT LEFT,NO FIRE SUPPORT LEFT,BRAK WSPARCIA OGNIOWEGO
 FIRE SUPPORT ALREADY USED THIS TURN,FIRE SUPPORT ALREADY USED THIS TURN,WSPARCIE OGNIOWE JUŻ UŻYTE W TEJ TURZE
 FIRE SUPPORT,FIRE SUPPORT,WSPARCIE OGNIOWE
-CALL FIRE SUPPORT,CALL FIRE SUPPORT,WEZWIJ WSPARCIE OGNIOWE
 Select a visible enemy company,Select a visible enemy company,Wybierz widoczną kompanię wroga
 TIP_FIRE_SUPPORT,"Calls an off-map artillery or air mission on a visible enemy company. One mission per turn, no command point, no counter-fire.","Wzywa misję artylerii lub lotnictwa na widoczną kompanię wroga. Jedna misja na turę, bez punktu dowodzenia, bez ognia zaporowego wroga."
-ORDERS LEFT %d / %d,ORDERS LEFT %d / %d,POZOSTAŁE ROZKAZY %d / %d
-%s IS ORDERED HERE – THE SECOND TO ARRIVE IS HALTED,%s IS ORDERED HERE – THE SECOND TO ARRIVE IS HALTED,"%s MA TU ROZKAZ – DRUGI, KTÓRY DOTRZE, ZOSTANIE ZATRZYMANY"
 ORDER_REJECTED_NO_ORDERS_LEFT,No orders left this turn.,Brak rozkazów w tej turze.
-HEALTH,HEALTH,ZDROWIE
 STATUS,STATUS,STAN
-UNIT_STRIP_READY,READY,GOTOWA
-UNIT_STRIP_DONE,DONE,WYKONAŁA
 Request support,Request support,Poproś o wsparcie
 Available,Available,Dostępne
 On its way,On its way,W drodze
@@ -734,19 +573,12 @@ Strike means: %s,Strike means: %s,Środki uderzeniowe: %s
 Chinese missile components,Chinese missile components,Chińskie komponenty rakietowe
 Iranian drones,Iranian drones,Irańskie drony
 Allied cruise missiles,Allied cruise missiles,Sojusznicze pociski manewrujące
-OBJECTIVES,OBJECTIVES,CELE
-TIP_OBJECTIVES,Opens or closes the objectives: what the operation is scored on and who holds each one now.,Otwiera lub zamyka cele: za co liczone są punkty operacji i kto aktualnie trzyma każdy z nich.
 TIP_MISSION,"Click, press O or use the Goals button to read the briefing and the objectives again.","Kliknij, naciśnij O lub użyj przycisku Cele, aby ponownie przeczytać odprawę i cele."
 %s taken by %s,%s taken by %s,%s zajęte przez: %s
 you,you,ciebie
 us,us,nas
 the enemy,the enemy,wroga
 Keep Suwałki connected with Kaunas,Keep Suwałki connected with Kaunas,Utrzymaj połączenie Suwałk z Kownem
-SUWAŁKI ↔ KAUNAS,SUWAŁKI ↔ KAUNAS,SUWAŁKI ↔ KOWNO
-KALININGRAD ↔ BELARUS,KALININGRAD ↔ BELARUS,KALININGRAD ↔ BIAŁORUŚ
-CONNECTED,CONNECTED,POŁĄCZONE
-NOT CONNECTED,NOT CONNECTED,BRAK POŁĄCZENIA
-CUT,CUT,PRZERWANE
 Any land route without enemy hexes counts. +%d at the end while connected.,Any land route without enemy hexes counts. +%d at the end while connected.,"Liczy się dowolna trasa lądowa bez hexów wroga. +%d na końcu, jeśli połączone."
 Any route of land held by us counts. Connected %d rounds in a row: we win at once; otherwise +%d at the end while connected.,Any route of land held by us counts. Connected %d rounds in a row: we win at once; otherwise +%d at the end while connected.,"Liczy się dowolna trasa lądowa w naszych rękach. %d rund połączenia z rzędu: wygrywamy od razu; inaczej +%d na końcu, jeśli połączone."
 The Suwałki–Kaunas link is cut,The Suwałki–Kaunas link is cut,Połączenie Suwałki–Kowno zostało przerwane
@@ -757,34 +589,17 @@ Kaliningrad–Belarus link held %d/%d rounds,Kaliningrad–Belarus link held %d/
 Kaliningrad–Belarus link broken - counter reset,Kaliningrad–Belarus link broken - counter reset,Połączenie Kaliningrad–Białoruś przerwane - licznik wyzerowany
 Russia held the Kaliningrad–Belarus link long enough. The operation ends.,Russia held the Kaliningrad–Belarus link long enough. The operation ends.,Rosja utrzymała połączenie Kaliningrad–Białoruś wystarczająco długo. Operacja się kończy.
 Connect Kaliningrad with Belarus,Connect Kaliningrad with Belarus,Połącz Obwód Kaliningradzki z Białorusią
-MAP · ZOOM,MAP · ZOOM,MAPA · ZOOM
 MAP,MAP,MAPA
-ZOOM IN,ZOOM IN,PRZYBLIŻ
-ZOOM OUT,ZOOM OUT,ODDAL
-FACE NORTH,FACE NORTH,OBRÓĆ NA PÓŁNOC
-WHEEL ↑,WHEEL ↑,KÓŁKO ↑
-WHEEL ↓,WHEEL ↓,KÓŁKO ↓
-TIP_MINIMAP_ZOOM_IN,Camera closer by one notch.,Kamera bliżej o jeden stopień.
-TIP_MINIMAP_ZOOM_OUT,Camera farther by one notch.,Kamera dalej o jeden stopień.
-TIP_MINIMAP_NORTH,Turns the camera so that north is up.,"Obraca kamerę tak, by północ była u góry."
-SHOW MAP,SHOW MAP,POKAŻ MAPĘ
-HIDE MAP,HIDE MAP,SCHOWAJ MAPĘ
-TIP_MINIMAP_SHOW,Slides the minimap back in.,Wsuwa minimapę z powrotem.
-TIP_MINIMAP_HIDE,Slides the minimap out to the right edge.,Wysuwa minimapę za prawą krawędź.
-TIP_MINIMAP_RESET,Back to the start view of the battle.,Powrót do widoku początkowego bitwy.
 HOME,HOME,HOME
-ORDER_LABEL_BLIND_FIRE,BLIND|FIRE,OSTRZAŁ|NA OŚLEP
 Move,Move,Ruch
 Blind fire,Blind fire,Ostrzał na oślep
 Smoke screen,Smoke screen,Zasłona dymna
 Ambush,Ambush,Zasadzka
 Scoot,Scoot,Zmiana stanowiska
 Dig in,Dig in,Okopanie
-Lay smoke on a point up to %s away.,Lay smoke on a point up to %s away.,Postaw zasłonę dymną w punkcie oddalonym do %s.
 Select an enemy in range,Select an enemy in range,Wybierz wroga w zasięgu
 Select a point in range,Select a point in range,Wybierz punkt w zasięgu
 Select a free point in reach,Select a free point in reach,Wybierz wolny punkt w zasięgu ruchu
-Fire first.,Fire first.,Najpierw oddaj strzał.
 Ends Dig in and Ambush,Ends Dig in and Ambush,Kończy okopanie i zasadzkę
 Range %s–%s,Range %s–%s,Zasięg %s–%s
 No line of sight needed,No line of sight needed,Bez potrzeby widoczności celu
@@ -818,7 +633,6 @@ QUALITY_HIGH,High,Wysoka
 QUALITY_ULTRA,Ultra,Ultra
 UNITS,UNITS,JEDNOSTKI
 "Click to place, hold and drag to turn","Click to place, hold and drag to turn","Kliknij, aby postawić; przytrzymaj i przeciągnij, aby obrócić"
-RESET PLACES,RESET PLACES,PRZYWRÓĆ MIEJSCA
 TIP_RESET_PLACES,Takes all your units off the map so you can start over.,Zdejmuje z mapy wszystkie Twoje jednostki. Ustawisz je od nowa.
 MENU_CAMPAIGN,Campaign,Kampania
 MENU_UNITS,Units,Jednostki
@@ -1376,3 +1190,5 @@ US Armored Battalion,US Armored Battalion,Amerykański Batalion Pancerny
 NATO Mechanised Battalion,NATO Mechanised Battalion,Batalion Zmechanizowany NATO
 North Korean Infantry Battalion,North Korean Infantry Battalion,Północnokoreański Batalion Piechoty
 North Korean Infantry Battalion (2nd),North Korean Infantry Battalion (2nd),2. Północnokoreański Batalion Piechoty
+%s: closed,%s: closed,%s: granica zamknięta
+%s goes here too. The second to arrive is halted.,%s goes here too. The second to arrive is halted.,"%s też tu jedzie. Druga formacja, która dotrze, zostanie zatrzymana."

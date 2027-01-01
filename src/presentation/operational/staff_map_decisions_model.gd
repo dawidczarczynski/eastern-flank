@@ -339,7 +339,7 @@ static func _effect(
 		NUCLEAR:
 			return (
 				TranslationServer.translate(NUCLEAR_EFFECT)
-				% [StaffMapTurnBar.side_name(state, viewer), levels]
+				% [StaffMapFormations.side_name(state, viewer), levels]
 			)
 	return ""
 
@@ -355,7 +355,8 @@ static func _confirm(
 ) -> String:
 	if id == NUCLEAR:
 		return (
-			TranslationServer.translate(NUCLEAR_CONFIRM) % StaffMapTurnBar.side_name(state, viewer)
+			TranslationServer.translate(NUCLEAR_CONFIRM)
+			% StaffMapFormations.side_name(state, viewer)
 		)
 	var title_text := TranslationServer.translate(TITLES.get(id, String(id)))
 	if country_name != "":
@@ -388,6 +389,6 @@ static func _side(state: OperationalState, player: int) -> SideDefinition:
 static func log_text(state: OperationalState, event: Dictionary) -> String:
 	var player: int = event["player"]
 	var id := StringName(event["decision"])
-	var text := "%s: %s" % [StaffMapTurnBar.side_name(state, player), title(state, player, id)]
+	var text := "%s: %s" % [StaffMapFormations.side_name(state, player), title(state, player, id)]
 	var country := _country_name(state, StringName(event.get("country", &"")))
 	return text if country == "" else "%s · %s" % [text, country]

@@ -520,15 +520,13 @@ func _on_faction_picked(index: int, side: int) -> void:
 
 
 func _build_panel() -> void:
-	var frame := FramedPanel.new()
+	var frame := HudPanel.new()
 	frame.name = "ArenaPanel"
-	frame.chamfers = Vector4(0.0, 12.0, 0.0, 12.0)
-	frame.fill = UiPalette.PANEL_STRONG
-	frame.tab_text = "ARENA"
-	frame.tab_right_text = "DEV BENCH"
-	frame.padding = Vector2(10.0, 8.0)
+	frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	frame.tab_text = "Arena, dev bench"
+	frame.lay_out(0.0, Vector2(10.0, 8.0))
 	frame.position = Vector2(12.0, 96.0)
-	frame.theme = _panel_theme()
+	frame.theme = HudTheme.build()
 	var scroll := ScrollContainer.new()
 	var height := get_viewport().get_visible_rect().size.y - 96.0 - 130.0
 	scroll.custom_minimum_size = Vector2(PANEL_WIDTH, clampf(height, 240.0, 760.0))
@@ -547,41 +545,17 @@ func _build_panel() -> void:
 	_build_stats(_section(box, "Unit stats", true))
 	_build_view_switches(_section(box, "View", false))
 	_build_effects(_section(box, "Effects", false))
-	_status = MenuStyle.label("", HudTheme.mono(400), 11, UiPalette.HUD_MUTED)
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status = HudLabel.plain("", 11, HudColors.SOFT, false, PANEL_WIDTH - 24.0)
 	box.add_child(_status)
 	$HUD.add_child(frame)
 	_fill_units()
 	_sync_panel()
 
 
-## Theme of the panel: the HUD theme plus dark inputs (spin boxes, pickers) in the HUD look.
-func _panel_theme() -> Theme:
-	var theme := HudTheme.build()
-	var input := MenuStyle.box(Color(UiPalette.PANEL, 1.0), UiPalette.LINE)
-	input.content_margin_top = 3
-	input.content_margin_bottom = 3
-	for kind: StringName in [&"LineEdit", &"OptionButton"]:
-		theme.set_stylebox(&"normal", kind, input)
-		theme.set_stylebox(&"read_only", kind, input)
-		theme.set_stylebox(
-			&"hover", kind, MenuStyle.box(Color(UiPalette.AMBER, 0.12), UiPalette.AMBER)
-		)
-		theme.set_stylebox(&"pressed", kind, input)
-		theme.set_stylebox(&"focus", kind, MenuStyle.box(Color(0, 0, 0, 0), UiPalette.AMBER))
-		theme.set_color(&"font_color", kind, UiPalette.HUD_TEXT)
-		theme.set_font(&"font", kind, HudTheme.mono(500))
-		theme.set_font_size(&"font_size", kind, 12)
-	theme.set_font(&"font", &"CheckBox", HudTheme.mono(400))
-	theme.set_font_size(&"font_size", &"CheckBox", 12)
-	theme.set_color(&"font_color", &"CheckBox", UiPalette.HUD_TEXT)
-	return theme
-
-
-## A collapsible section: an amber caption bar that folds the returned body. Divider line above.
+## A collapsible section: a caption that folds the returned body. Divider line above.
 func _section(parent: VBoxContainer, title: String, open: bool) -> VBoxContainer:
 	var line := ColorRect.new()
-	line.color = UiPalette.LINE
+	line.color = HudColors.LINE
 	line.custom_minimum_size = Vector2(0.0, 1.0)
 	parent.add_child(line)
 	var head := Button.new()
@@ -590,41 +564,39 @@ func _section(parent: VBoxContainer, title: String, open: bool) -> VBoxContainer
 	head.flat = true
 	head.focus_mode = Control.FOCUS_NONE
 	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	head.add_theme_font_override(&"font", HudTheme.mono(600, 3))
-	head.add_theme_font_size_override(&"font_size", 11)
+	head.add_theme_font_override(&"font", HudFonts.bold())
 	for state in [
 		&"font_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color"
 	]:
-		head.add_theme_color_override(state, UiPalette.AMBER)
+		head.add_theme_color_override(state, HudColors.ICE)
 	parent.add_child(head)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override(&"separation", 4)
 	body.visible = open
 	parent.add_child(body)
-	head.text = ("v  " if open else ">  ") + title.to_upper()
+	head.text = ("v  " if open else ">  ") + title
 	head.toggled.connect(
 		func(on: bool) -> void:
 			body.visible = on
-			head.text = ("v  " if on else ">  ") + title.to_upper()
+			head.text = ("v  " if on else ">  ") + title
 	)
 	return body
 
 
 ## A HUD button, compact for the panel.
-func _button(text: String, toggle := false) -> Button:
-	var button := MenuStyle.button(text, toggle)
-	button.custom_minimum_size = Vector2(0.0, 28.0)
-	button.add_theme_font_size_override(&"font_size", 12)
+func _button(text: String, toggle := false) -> HudButton:
+	var button := HudButton.new(text, HudButton.Kind.PLAIN, toggle)
+	button.compact = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return button
 
 
-## A row "label | control": the label in muted mono, then the control filling the rest.
+## A row "label | control": the label, then the control filling the rest.
 func _row(parent: Control, label: String, control: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 6)
-	var title := MenuStyle.label(label, HudTheme.mono(400), 11, UiPalette.HUD_MUTED)
+	var title := HudLabel.plain(label, 11, HudColors.SOFT)
 	title.custom_minimum_size = Vector2(ROW_LABEL_WIDTH, 0.0)
 	row.add_child(title)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -786,9 +758,9 @@ func _build_effects(box: VBoxContainer) -> void:
 
 func _add_slider(key: StringName, label: String, low: float, high: float, step: float) -> void:
 	var head := HBoxContainer.new()
-	var title := MenuStyle.label(label, HudTheme.mono(400), 11, UiPalette.HUD_MUTED)
+	var title := HudLabel.plain(label, 11, HudColors.SOFT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var readout := MenuStyle.label("", HudTheme.mono(600), 11, UiPalette.AMBER)
+	var readout := HudLabel.plain("", 11, HudColors.ICE, true)
 	readout.custom_minimum_size = Vector2(44.0, 0.0)
 	readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var reset := Button.new()
@@ -796,8 +768,8 @@ func _add_slider(key: StringName, label: String, low: float, high: float, step: 
 	reset.flat = true
 	reset.tooltip_text = "Reset to default"
 	reset.focus_mode = Control.FOCUS_NONE
-	reset.add_theme_color_override(&"font_color", UiPalette.HUD_MUTED)
-	reset.add_theme_color_override(&"font_hover_color", UiPalette.AMBER)
+	reset.add_theme_color_override(&"font_color", HudColors.SOFT)
+	reset.add_theme_color_override(&"font_hover_color", HudColors.ICE)
 	reset.pressed.connect(_reset_one.bind(key))
 	head.add_child(title)
 	head.add_child(readout)
@@ -864,7 +836,7 @@ func _sync_panel() -> void:
 	for i in _tool_buttons.size():
 		_tool_buttons[i].button_pressed = i == _tool
 	_side_button.text = (
-		("Side %d: %s (Tab)" % [_side, _sim.state.player_factions[_side]]).to_upper()
+		"Side %d: %s (Tab)" % [_side, String(_sim.state.player_factions[_side]).capitalize()]
 	)
 	_status.text = (
 		"Turn %d, side %d commands.\nPlace: left click on the ground,\nright click leaves the tool."

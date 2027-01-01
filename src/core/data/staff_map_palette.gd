@@ -1,38 +1,29 @@
 class_name StaffMapPalette
 extends Resource
-## Colours, line widths, zoom levels and relief of the staff map (TASK-093a, TASK-125, flat glow
-## look since 2026-11-15; reference:
-## docs/design/operational_map/README.md; names follow its
-## "map.land", "road.t1" … keys with "_" for "."). One resource,
+## Colours, line widths, zoom levels and relief of the staff map (TASK-093a, TASK-125; the HUD v4
+## look of docs/design/hud_v4 since TASK-346g). One resource,
 ## data/operational/staff_map_palette.tres; the scene has no colour literals. Line widths are
 ## screen pixels per zoom level [Z0, Z1, Z2]; 0 = not drawn at that level.
 
 const PATH := "res://data/operational/staff_map_palette.tres"
-## The HUD v4 look (TASK-346g).
-const PATH_V4 := "res://data/operational/staff_map_palette_v4.tres"
 ## Fill class of sea water (lakes keep Terrain.Type.WATER), see StaffMapLayers.sea_tiles.
 const SEA := 100
 
-## The map's layers draw in the HUD v4 look: symbols on stems, B612, times on the routes, countries
-## coloured by side.
-@export var hud_v4 := false
-
 @export_group("Map")
-@export var map_void := Color("#06090c")
-@export var map_land := Color("#12181f")
-@export var map_forest := Color("#12181f")
-@export var map_forest_edge := Color("#2b3d31", 0.0)
-@export var map_urban := Color("#222b35")
-@export var map_urban_edge := Color("#8d9585", 0.0)
+@export var map_void := Color("#061320")
+@export var map_land := Color("#1a4268")
+@export var map_forest := Color("#12304f")
+@export var map_forest_edge := Color("#12304f", 0.0)
+@export var map_urban := Color("#436a8d")
+@export var map_urban_edge := Color("#436a8d", 0.0)
 ## Marsh: land with a hatch of this colour (7 x 5 px tile, one 1 px dash per tile).
-@export var map_marsh := Color("#12181f")
+@export var map_marsh := Color("#215b78")
 @export var marsh_hatch_tile := Vector2(7.0, 5.0)
 
 @export_group("Water")
-@export var water_sea := Color("#06090c")
-@export var water_lake := Color("#0b141c")
-@export var water_shore := Color("#6fa7d8")
-@export var water_label := Color("#6f95ab")
+@export var water_sea := Color("#0e263d")
+@export var water_lake := Color("#071b30")
+@export var water_shore := Color("#5fb0f2")
 ## Water below this height (metres) connected to the map edge is sea, the rest lakes.
 @export var sea_max_m := 5.0
 
@@ -51,7 +42,6 @@ const SEA := 100
 @export var road_t1_casing_px := 2.0
 @export var road_t2_widths := PackedFloat32Array([0.0, 1.3, 1.6])
 @export var road_t3_widths := PackedFloat32Array([0.0, 0.0, 0.9])
-@export var rail_widths := PackedFloat32Array([0.0, 1.0, 1.0])
 @export var river_major_widths := PackedFloat32Array([1.8, 2.2, 3.4])
 @export var river_named_widths := PackedFloat32Array([0.0, 1.3, 2.1])
 @export var river_minor_widths := PackedFloat32Array([0.0, 0.0, 1.2])
@@ -69,25 +59,15 @@ const SEA := 100
 @export var smoothing := 2
 
 @export_group("Sides and UI")
-@export var side_own := Color("#5b93d6")
-@export var side_own_ink := Color("#0f1a26")
-@export var side_enemy := Color("#d76a52")
-@export var side_enemy_ink := Color("#2a110b")
-@export var side_neutral := Color("#a8a598")
-@export var ui_amber := Color("#e8b04a")
-@export var ui_text := Color("#dfe5d6")
-@export var ui_muted := Color("#8d9585")
-@export var ui_alert := Color("#e07c5e")
-## Strike outcome tokens (strike result report, docs/design/operational_map): hit = ui.amber,
-## intercepted = the water label colour, missed = ui.muted.
-@export var outcome_hit := Color("#e8b04a")
-@export var outcome_intercepted := Color("#6f95ab")
-@export var outcome_miss := Color("#8d9585")
-@export var strength_high := Color("#b9d38a")
-@export var strength_mid := Color("#e2c069")
-@export var label_halo := Color("#111411")
+@export var side_own := Color("#8fc8ff")
+@export var side_enemy := Color("#ff8070")
+@export var side_neutral := Color("#b4d0ea")
+@export var ui_amber := Color("#ffc65c")
+@export var ui_text := Color("#def1ff")
+@export var ui_muted := Color("#b4d0ea")
+@export var ui_alert := Color("#ff8070")
 ## G grid: ui.text at 12 % on every zoom level.
-@export var grid := Color(0.875, 0.898, 0.839, 0.12)
+@export var grid := Color("#def1ff", 0.12)
 @export var grid_px := 1.0
 @export var hover_outline_px := 1.6
 @export var hover_fill_alpha := 0.10

@@ -80,13 +80,13 @@ func test_s_opens_the_mode_and_esc_leaves() -> void:
 	hud.pick_means(&"cruise")
 	var fact := hud.page().details(&"cruise").range_fact.get_child(1) as Label
 	assert_eq(fact.text, "250 km", "range shown")
-	assert_true(
-		_map.action_bar().button(StaffMap.ACTION_STRIKE).button_pressed, "the button is lit"
-	)
+	_map.debug_sync()
+	assert_eq(_map.hud().tab(), &"strikes", "the tab is lit")
 	assert_true(hud.handle_key(KEY_ESCAPE))
 	assert_false(hud.is_open())
 	assert_false(hud.page().is_shown())
-	assert_false(_map.action_bar().button(StaffMap.ACTION_STRIKE).button_pressed)
+	_map.debug_sync()
+	assert_eq(_map.hud().tab(), &"forces")
 
 
 func test_cannot_open_when_not_your_turn_or_battle_pending_or_over() -> void:

@@ -73,14 +73,16 @@ func test_j_leaves_the_strike_mode_and_s_the_journal() -> void:
 	assert_false(_map.journal_window().visible)
 
 
-func test_j_twice_closes_and_the_bar_lights_follow() -> void:
-	var bar := _map.action_bar()
+func test_j_twice_closes_and_the_button_follows() -> void:
+	var button: HudButton = (_map.hud().get(&"_buttons") as Dictionary)[&"journal"]
 	_press(KEY_J)
-	assert_true(bar.button(StaffMap.ACTION_JOURNAL).button_pressed)
-	assert_false(bar.button(StaffMap.ACTION_STRIKE).button_pressed)
+	_map.debug_sync()
+	assert_true(button.button_pressed)
+	assert_eq(_map.hud().tab(), &"forces")
 	_press(KEY_J)
+	_map.debug_sync()
 	assert_false(_journal_open())
-	assert_false(bar.button(StaffMap.ACTION_JOURNAL).button_pressed)
+	assert_false(button.button_pressed)
 
 
 func test_esc_and_x_close_the_journal() -> void:
@@ -131,7 +133,7 @@ func test_the_journal_shares_the_place_at_the_left() -> void:
 	_map.open_objectives()
 	_press(KEY_J)
 	assert_false(_map.objectives_window().visible, "one window at a time")
-	assert_eq(_map.journal_window().position, StaffMapWindow.GLASS_CORNER)
+	assert_eq(_map.journal_window().position, StaffMapWindow.CORNER)
 	_press(KEY_O)
 	assert_true(_map.objectives_window().visible)
 	assert_false(_journal_open())
@@ -206,7 +208,7 @@ func test_the_support_window_shares_the_place_at_the_left() -> void:
 	_map.decisions_hud().pick(StaffMapSupportModel.DECISION)
 	var window := _map.decisions_hud().support_window()
 	assert_true(window.visible)
-	assert_eq(window.position, StaffMapWindow.GLASS_CORNER)
+	assert_eq(window.position, StaffMapWindow.CORNER)
 	_map.toggle_options()
 	assert_false(window.visible, "one window at a time")
 	_map.close_options()

@@ -1,5 +1,7 @@
 # Visual design reference – operational (staff) map
 
+> **Superseded by [HUD v4](../hud_v4/README.md)** (ADR 0057). Nothing of this look is left in the game (TASK-346l); kept as a record of the decisions only. Its fonts are in `../fonts/`.
+
 Source: two Claude Design proposals received 2026-11-07 (the answer to the "Claude Design proposal" awaited in [TASK-093a](../../tasks/TASK-093a-staff-map-base.md), "Direction change"). Both are self-contained bundles: **open them in a browser** (they load React from a CDN; fonts are embedded). Like the battle-screen reference in [../README.md](../README.md) they are a **target look, not code to run** – port ideas and numbers to Godot.
 
 | File | Contents |

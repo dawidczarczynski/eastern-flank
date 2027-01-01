@@ -1,8 +1,8 @@
 class_name HudColors
 extends RefCounted
-## Colours of the HUD v4 look (docs/design/hud_v4/README.md "Key values", ADR 0057). Screens that
-## still have the old look use UiPalette. NATO is always blue and Russia always red, whoever the
-## player leads; own and enemy are told apart by shape (HudUnitSymbol).
+## Colours of the HUD v4 look (docs/design/hud_v4/README.md "Key values", ADR 0057). NATO is always
+## blue and Russia always red, whoever the player leads; own and enemy are told apart by shape
+## (HudUnitSymbol).
 
 const ICE := Color("#deF1ff")  # text, selected
 const NATO := Color("#8fc8ff")

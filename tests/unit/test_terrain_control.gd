@@ -76,8 +76,6 @@ func test_words_for_the_card() -> void:
 	assert_eq(TerrainControl.card_text(state, Vector2i(1, 0), 0), "Russia – occupied")
 	assert_eq(TerrainControl.card_text(state, Vector2i(4, 0), 0), "NATO – captured from Russia")
 	assert_eq(TerrainControl.card_text(state, Vector2i(2, 0), 0), "")
-	assert_eq(StaffMapCard.control_word("NATO – captured from Russia"), "Captured")
-	assert_eq(StaffMapCard.control_word("Russia – occupied"), "Occupied")
 
 
 func test_the_layer_rebuilds_only_on_a_change() -> void:

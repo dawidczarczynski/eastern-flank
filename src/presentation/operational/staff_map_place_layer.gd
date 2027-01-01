@@ -4,24 +4,16 @@ extends Control
 ## halo. The visible set (StaffMapPlaceFilter) is recomputed only when the camera, the viewport,
 ## the zoom level or the toggle changed; idle frames cost nothing. Sits below the counters.
 
-const FONT_FILE := "IBMPlexSansCondensed-SemiBold"
-const TEXT := Color("fbfdf4")
-## Label colour by rank (city, town, village): only the big places are white, the smaller ones are
-## a little greyer.
-const TEXT_BY_RANK: Array[Color] = [Color("fbfdf4"), Color("d8ddd0"), Color("bfc6b8")]
+## Sizes (design pixels) and colours by rank (city, town, village), the cities bold white.
+const SIZES: Array[int] = [13, 11, 10]
+const TEXT_BY_RANK: Array[Color] = [Color.WHITE, Color("d4e6f6"), Color("a9c4dc")]
 const NAME_OVERLAP := 4.0  # px
 const LATIN_SCALE := 0.85
-const HALO := Color("111411")
 const HALO_PX := 4
-## HUD v4: sizes by rank in design pixels, the cities bold white.
-const SIZES_V4: Array[int] = [13, 11, 10]
-const TEXT_V4_BY_RANK: Array[Color] = [Color.WHITE, Color("d4e6f6"), Color("a9c4dc")]
 const EVERYWHERE := Rect2(-1e6, -1e6, 2e6, 2e6)
 ## A city, town, village is named when things there are drawn at least this large.
 const LEAST_NEARNESS: Array[float] = [0.0, 0.72, 0.85]
 
-## Set before build().
-var hud_v4 := false
 ## The drawn land (hex units); places beyond its cut edge have no name. No area = everywhere.
 var land := Rect2()
 
@@ -30,8 +22,6 @@ var animate := false
 ## How many times the names were chosen anew (tests).
 var rebuild_count := 0
 
-var _font: Font
-var _city_font: Font
 var _names := PackedStringArray()
 var _latin := PackedStringArray()  # transliteration of a Cyrillic name, else ""
 var _ranks := PackedInt32Array()
@@ -54,19 +44,8 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-## IBM Plex Sans Condensed has no Cyrillic, so the data face (JetBrains Mono) backs it up for
-## Belarusian / Russian names.
-static func label_font() -> Font:
-	var font := FontVariation.new()
-	font.base_font = HudTheme.font(FONT_FILE)
-	font.fallbacks = [HudTheme.mono(500).base_font]
-	return font
-
-
 ## Reads the map's places; `relief` gives the height under each anchor.
 func build(map: ImportedMap, relief: StaffMapRelief) -> void:
-	_font = label_font() if not hud_v4 else label_font_v4(false)
-	_city_font = _font if not hud_v4 else label_font_v4(true)
 	for i in map.place_count():
 		var place := map.place_at(i)
 		var rank: int = place["rank"]
@@ -97,19 +76,11 @@ func _measure() -> void:
 
 
 func _size_of(rank: int) -> int:
-	return HudSize.font_px(SIZES_V4[rank]) if hud_v4 else StaffMapPlaceFilter.FONT_SIZES[rank]
+	return HudSize.font_px(SIZES[rank])
 
 
 func _latin_size(rank: int) -> int:
 	return maxi(int(_size_of(rank) * LATIN_SCALE), 9)
-
-
-## B612 with the data face behind it for Cyrillic.
-static func label_font_v4(bold: bool) -> Font:
-	var font := FontVariation.new()
-	font.base_font = HudFonts.bold() if bold else HudFonts.regular()
-	font.fallbacks = [HudTheme.mono(500).base_font]
-	return font
 
 
 func place_count() -> int:
@@ -138,7 +109,7 @@ func label_text(index: int) -> String:
 
 ## Chooses the names on the plan of the whole map; `obstacles` = the room other marks take there.
 func plan(view: StaffMapProjector, zoom_level: int, obstacles: Array[Rect2] = []) -> void:
-	if hud_v4 and _measured_at != HudSize.factor():
+	if _measured_at != HudSize.factor():
 		_measure()
 	rebuild_count += 1
 	_key = null
@@ -216,7 +187,7 @@ func fade(step: float) -> void:
 
 
 func _font_of(rank: int) -> Font:
-	return _city_font if rank == 0 else _font
+	return HudPaint.font(rank == 0)
 
 
 func _draw() -> void:
@@ -224,7 +195,7 @@ func _draw() -> void:
 		var rank := _ranks[i]
 		var size := _size_of(rank)
 		var top := _points[i] - _sizes[i] * 0.5
-		var colour := TEXT_V4_BY_RANK[rank] if hud_v4 else TEXT_BY_RANK[rank]
+		var colour := TEXT_BY_RANK[rank]
 		colour.a *= _alpha[i]
 		_text_line(_font_of(rank), _names[i], size, top, _sizes[i].x, colour)
 		if not _latin[i].is_empty():
@@ -239,7 +210,7 @@ func _text_line(
 ) -> void:
 	var line_w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var origin := top + Vector2((width - line_w) * 0.5, font.get_ascent(size))
-	var halo := HudColors.TEXT_OUTLINE if hud_v4 else HALO
+	var halo := HudColors.TEXT_OUTLINE
 	halo.a *= colour.a
 	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, HALO_PX, halo)
 	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)

@@ -42,7 +42,7 @@ static func reason_line(state: OperationalState, event: Dictionary, viewer := 0)
 		return _t(GENERIC_REASON)
 	var text := _t(REASONS[reason])
 	if reason == &"nuclear_use":
-		return text % StaffMapTurnBar.side_name(state, int(event.get("by", 0)))
+		return text % StaffMapFormations.side_name(state, int(event.get("by", 0)))
 	return text
 
 
@@ -110,7 +110,7 @@ static func table_rows(
 	if payload.is_empty():
 		return rows
 	var order: Array[int] = [viewer, 1 - viewer]
-	rows.append(PackedStringArray(["", _t("You"), StaffMapTurnBar.side_name(state, 1 - viewer)]))
+	rows.append(PackedStringArray(["", _t("You"), StaffMapFormations.side_name(state, 1 - viewer)]))
 	var ids: Array[StringName] = []
 	for side in order:
 		for line in payload[side]["lines"]:

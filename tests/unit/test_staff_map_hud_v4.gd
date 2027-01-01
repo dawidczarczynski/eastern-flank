@@ -1,7 +1,7 @@
 # gdlint: disable=max-public-methods
 extends TestCase
 ## The operational map in the HUD v4 look (TASK-346g): the ribbon and time line follow the map,
-## every function of the old bars is reachable, symbols and names never cover each other.
+## every window is reachable, symbols and names never cover each other.
 
 static var _map: StaffMap
 
@@ -19,7 +19,6 @@ func before_all() -> void:
 func after_all() -> void:
 	_map.free()
 	_map = null
-	StaffMapInsets.use(false)
 
 
 func before_each() -> void:
@@ -41,11 +40,6 @@ func test_ribbon_holds_every_own_formation() -> void:
 			own += 1
 			assert_true(_slot(formation.id) != null, "%s has a slot" % formation.id)
 	assert_eq(_map.hud().ribbon.slots().size(), own)
-
-
-func test_the_old_bars_are_hidden() -> void:
-	assert_false(_map.action_bar().is_visible_in_tree(), "bottom bar")
-	assert_false(_map.turn_bar().is_visible_in_tree(), "turn bar")
 
 
 func test_slot_and_map_select_the_same_formation() -> void:
@@ -122,7 +116,7 @@ func test_symbol_shapes_and_colours_do_not_depend_on_the_viewer() -> void:
 
 
 func _palette() -> StaffMapPalette:
-	return load(StaffMapPalette.PATH_V4)
+	return load(StaffMapPalette.PATH)
 
 
 func test_tabs_and_buttons_open_the_old_windows() -> void:
@@ -184,12 +178,6 @@ func test_spread_keeps_clear_of_other_marks() -> void:
 			points[i] + heads[i] - StaffMapSymbolSpread.CELL * 0.5, StaffMapSymbolSpread.CELL
 		)
 		assert_false(cell.intersects(mark[0]), "clear of the mark")
-
-
-func test_new_look_is_the_default() -> void:
-	var map := StaffMap.new()
-	assert_true(map.hud_v4)
-	map.free()
 
 
 func test_clicks_on_a_symbol_select_disarm_and_open_the_orders() -> void:

@@ -165,7 +165,7 @@ func test_log_text_names_side_and_country() -> void:
 	var text := StaffMapDecisionsModel.log_text(
 		state, {"player": 0, "decision": &"escalate", "country": &""}
 	)
-	assert_true(text.contains(StaffMapTurnBar.side_name(state, 0)), text)
+	assert_true(text.contains(StaffMapFormations.side_name(state, 0)), text)
 
 
 func test_the_tab_issues_the_command() -> void:
@@ -319,7 +319,6 @@ func test_every_decision_text_has_a_polish_translation() -> void:
 		if line.size() >= 3:
 			rows[line[0]] = line[2]
 	var keys: Array[String] = [
-		"TIP_DECISIONS",
 		"Confirm",
 		"Cancel",
 		"Free",

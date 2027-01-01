@@ -373,15 +373,15 @@ func test_strike_outcome_words_carry_the_strike_colours() -> void:
 		. bbcode(
 			parts,
 			{
-				StaffMapJournalText.HIT: palette.outcome_hit,
-				StaffMapJournalText.ICPT: palette.outcome_intercepted,
+				StaffMapJournalText.HIT: palette.ui_amber,
+				StaffMapJournalText.ICPT: palette.side_own,
 				StaffMapJournalText.BAD: palette.ui_alert,
 			}
 		)
 	)
-	assert_true(bb.contains("[color=#e8b04a]2 hit[/color]"), bb)
-	assert_true(bb.contains("[color=#6f95ab]1 intercepted[/color]"), bb)
-	assert_true(bb.contains("[color=#e07c5e]3[/color]"), bb)
+	assert_true(bb.contains("[color=#ffc65c]2 hit[/color]"), bb)
+	assert_true(bb.contains("[color=#8fc8ff]1 intercepted[/color]"), bb)
+	assert_true(bb.contains("[color=#ff8070]3[/color]"), bb)
 
 
 func test_side_of_an_entry() -> void:
@@ -402,8 +402,7 @@ func test_place_line_uses_the_namer_and_falls_back_to_the_hex() -> void:
 	var namer := func(_c: Vector2i) -> String: return "Sejny, 3 km north"
 	assert_eq(StaffMapJournalText.line(e, 0, state, namer)["place"], "Sejny, 3 km north")
 	assert_eq(
-		StaffMapJournalText.line(e, 0, state)["place"],
-		StaffMapTurnReport.place_text(Vector2i(1, 0))
+		StaffMapJournalText.line(e, 0, state)["place"], StaffMapPlaceName.hex_text(Vector2i(1, 0))
 	)
 	var none := _entry(&"decision", &"politics", -1, {"decision": "escalate"})
 	assert_eq(StaffMapJournalText.line(none, 0, state)["place"], "")

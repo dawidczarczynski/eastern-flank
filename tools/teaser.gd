@@ -250,7 +250,7 @@ func _build_title() -> void:
 	logo.custom_minimum_size = Vector2(size.x * LOGO_WIDTH, size.x * LOGO_WIDTH * aspect)
 	_title.add_child(logo)
 	_title.add_theme_constant_override(&"separation", int(height * 0.03))
-	_title.add_child(_label(SUBTITLE, HudTheme.mono(500, int(height * 0.004)), height * 0.028))
+	_title.add_child(_label(SUBTITLE, HudFonts.regular(), height * 0.028))
 
 
 func _label(text: String, font: Font, size: float) -> Label:

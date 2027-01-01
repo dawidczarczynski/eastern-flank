@@ -82,12 +82,12 @@ func test_contact_shows_the_screen_and_resolving_closes_it() -> void:
 	assert_false(screen.resolve.visible, "no debug button without --debug")
 	assert_eq(screen.queue_texts(), [] as Array[String], "one battle: no queue")
 	assert_false(_map.end_turn(), "End turn is blocked by the pending battle")
-	assert_true(_map.turn_bar().end_button().disabled)
+	assert_true(_map.hud().end_turn.disabled)
 	assert_true(contacts.resolve_as_draw(), "the debug draw resolves it")
 	assert_eq(state.pending_battles.size(), 0)
 	assert_false(screen.visible)
 	assert_false(contacts.waiting.visible)
-	assert_false(_map.turn_bar().end_button().disabled, "End turn is back")
+	assert_false(_map.hud().end_turn.disabled, "End turn is back")
 	assert_true(_map.end_turn())
 
 

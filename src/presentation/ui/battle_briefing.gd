@@ -1,21 +1,23 @@
 class_name BattleBriefing
-extends FramedPanel
+extends HudPanel
 ## Commander's briefing at the start of a campaign battle (TASK-094c, GDD "Player roles"): the
 ## formation, **Mission** (the task and the objectives in words) and **Intent** (the leader's
 ## order, StaffMapContactModel.intent_text) from `BattleSetup.Mission`, a Take command button
-## (Enter / Esc / click). HUD v3 frame with the dotted "CAPTION .... value" rows of the staff map's
-## contact notice. The statics also give the battle HUD's one-line mission reminder.
+## (Enter / Esc / click). A HUD v4 window in the middle of the darkened battlefield like the other
+## questions (docs/design/hud_v4/map_windows.html; it has no mock-up of its own). The statics also
+## give the battle HUD's one-line mission reminder.
 
 signal closed
 
-const WIDTH := 560.0
+const WIDTH := 460.0
+const INNER := WIDTH - 32.0
 
-var _title: Label
-var _battle_name: Label
-var _role: Label
-var _captions := {}  # row key -> caption Label
-var _values := {}  # row key -> value Label
-var _button: Button
+var _title := HudLabel.plain("", 18, HudColors.ICE, true, INNER)
+var _battle_name := HudLabel.plain("", 12, HudColors.SOFT, false, INNER)
+var _role := HudLabel.plain("", 11, HudColors.SOFT, false, INNER)
+var _captions := {}  # row key -> caption HudLabel
+var _values := {}  # row key -> value HudLabel
+var _button := HudButton.new("", HudButton.Kind.MAIN)
 
 
 func _init() -> void:
@@ -23,31 +25,26 @@ func _init() -> void:
 	name = "BattleBriefing"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	custom_minimum_size = Vector2(WIDTH, 0)
-	chamfers = Vector4(0, 16, 0, 16)
-	padding = Vector2(18, 16)
-	brackets = true
+	dims = true
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override(&"separation", 12)
+	column.add_theme_constant_override(&"separation", 2)
 	add_child(column)
-	_title = MenuStyle.label("", HudTheme.display(700, 1), 22, UiPalette.HUD_TEXT)
-	_title.name = "Title"
 	column.add_child(_title)
-	_battle_name = MenuStyle.label("", HudTheme.mono(500, 1), 12, UiPalette.HUD_DESC)
-	_battle_name.name = "BattleName"
 	_battle_name.visible = false
 	column.add_child(_battle_name)
-	_role = MenuStyle.label("", HudTheme.mono(500, 1), 11, UiPalette.AMBER)
-	_role.name = "Role"
 	column.add_child(_role)
 	for key in ["MISSION", "INTENT"]:
 		column.add_child(_row(key))
-	_button = MenuStyle.button("")
-	_button.name = "TakeCommand"
+	var foot := MarginContainer.new()
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foot.add_theme_constant_override(&"margin_top", 12)
 	_button.focus_mode = Control.FOCUS_NONE
+	_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_button.pressed.connect(close)
-	column.add_child(_button)
+	foot.add_child(_button)
+	column.add_child(foot)
+	lay_out(WIDTH, Vector2(16, 14))
 	hide()
 
 
@@ -147,23 +144,27 @@ static func reminder(setup: BattleSetup, player: int) -> String:
 ## Fills the panel for `player` and shows it.
 ## `name_lines`: the battle's two-line name (BattleNameText), shown under the formation title.
 func present(setup: BattleSetup, player: int, name_lines: Array[String] = []) -> void:
-	tab_text = tr("BRIEFING").to_upper()
-	tab_right_text = setup.operation_name.to_upper()
+	tab_text = tr("BRIEFING")
 	var mission := setup.missions[player] if has_mission(setup, player) else null
-	_title.text = tr(mission.formation_name).to_upper() if mission != null else ""
-	_battle_name.text = "\n".join(name_lines).to_upper()
+	_title.text = tr(mission.formation_name) if mission != null else ""
+	_title.visible = _title.text != ""
+	_battle_name.text = "\n".join(name_lines)
 	_battle_name.visible = not name_lines.is_empty()
-	_role.text = tr("BRIEF_COMMANDER").to_upper()
-	_captions["MISSION"].text = tr("CONTACT_MISSION").to_upper()
-	_captions["INTENT"].text = tr("BRIEF_INTENT").to_upper()
-	_values["MISSION"].text = "\n".join(mission_lines(setup, player)).to_upper()
+	var role := PackedStringArray([tr("BRIEF_COMMANDER")])
+	if setup.operation_name != "":
+		role.append(tr(setup.operation_name))
+	_role.text = ", ".join(role)
+	_captions["MISSION"].text = tr("CONTACT_MISSION")
+	_captions["INTENT"].text = tr("BRIEF_INTENT")
+	_values["MISSION"].text = "\n".join(mission_lines(setup, player))
 	var order := intent(setup, player)
-	_values["INTENT"].text = order.to_upper()
+	_values["INTENT"].text = order
 	# A meeting skirmish's sentence is one of its mission lines: not said twice.
 	(_values["INTENT"].get_parent() as Control).visible = not order in mission_lines(setup, player)
-	_button.text = tr("BRIEF_TAKE_COMMAND").to_upper() + "  [↵]"
+	_button.text = "%s, Enter" % tr("BRIEF_TAKE_COMMAND")
 	show()
 	reset_size()
+	queue_redraw()  # the dimmed rest of the screen
 
 
 func name_text() -> String:
@@ -196,29 +197,17 @@ static func _tr(key: String) -> String:
 	return TranslationServer.translate(key)
 
 
-## "CAPTION ...." over a value that may wrap to several lines.
+## A caption over a value that may wrap to several lines.
 func _row(key: String) -> Control:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override(&"separation", 4)
-	var head := HBoxContainer.new()
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_theme_constant_override(&"separation", 8)
-	column.add_child(head)
-	var caption := MenuStyle.label(key, HudTheme.mono(500, 0), 11, UiPalette.HUD_MUTED)
-	head.add_child(caption)
-	var rule := ColorRect.new()
-	rule.color = Color(UiPalette.HUD_MUTED, 0.35)
-	rule.custom_minimum_size = Vector2(0, 1)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	head.add_child(rule)
-	var value := MenuStyle.label("", HudTheme.mono(500, 0), 12, UiPalette.HUD_TEXT)
-	value.name = key.capitalize()
-	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	value.custom_minimum_size.x = WIDTH - padding.x * 2.0  # a wrapping label needs a width
-	column.add_child(value)
-	_captions[key] = caption
-	_values[key] = value
+	column.add_theme_constant_override(&"separation", 2)
+	var gap := Control.new()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size.y = 8.0
+	column.add_child(gap)
+	_captions[key] = HudLabel.plain("", 11, HudColors.SOFT, true)
+	_values[key] = HudLabel.plain("", 12, HudColors.ICE, false, INNER)
+	column.add_child(_captions[key])
+	column.add_child(_values[key])
 	return column

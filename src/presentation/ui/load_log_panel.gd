@@ -1,6 +1,6 @@
 class_name LoadLogPanel
 extends Control
-## The terrain viewer's live load log (TASK-276, devtools only): two dark mono panels on the
+## The terrain viewer's live load log (TASK-276, devtools only): two panels on the
 ## loading screen, beside its centred notice – left the LoadTimeline stages as they open and
 ## close (the running one amber, newest at the bottom, following the end when long), right what
 ## every thread runs (LoadJobs) and how far each chunk layer is (ChunkManager.progress()).
@@ -66,7 +66,7 @@ func refresh() -> void:
 	var stages: Array[Dictionary] = timeline.stages() if timeline != null else []
 	_last_stage = LoadLogText.running_stage(stages)
 	var text := PackedStringArray()
-	text.append(_amber("LOAD STAGES"))
+	text.append(_amber("Load stages"))
 	if timeline != null:
 		text.append(_muted("%s  %.1f s" % [timeline.title, timeline.total_ms() / 1000.0]))
 	for line in LoadLogText.stage_lines(stages):
@@ -74,7 +74,7 @@ func refresh() -> void:
 		text.append(_amber(escaped) if line["running"] else escaped)
 	_stages.text = "\n".join(text)
 	var side := PackedStringArray()
-	side.append(_amber("THREADS"))
+	side.append(_amber("Threads"))
 	var rows: Array[Dictionary] = _jobs.rows() if _jobs != null else []
 	var lines := LoadLogText.thread_lines(
 		rows,
@@ -88,7 +88,7 @@ func refresh() -> void:
 	for note in _notes:
 		side.append(_amber(_escape(note)))
 	side.append("")
-	side.append(_amber("CHUNK LAYERS"))
+	side.append(_amber("Chunk layers"))
 	var progress: Dictionary = _progress.call() if _progress.is_valid() else {}
 	if progress.is_empty():
 		side.append(_muted("(no chunks yet)"))
@@ -120,9 +120,8 @@ func _panel(left: float, right: float, node_name: String) -> RichTextLabel:
 	box.offset_top = MARGIN
 	box.offset_bottom = -MARGIN
 	var style := StyleBoxFlat.new()
-	style.bg_color = UiPalette.PANEL
-	style.border_color = UiPalette.PANEL_BORDER
-	style.set_border_width_all(1)
+	style.bg_color = HudColors.PANEL
+	style.set_corner_radius_all(roundi(HudPanel.RADIUS))
 	style.set_content_margin_all(10)
 	box.add_theme_stylebox_override(&"panel", style)
 	add_child(box)
@@ -131,19 +130,19 @@ func _panel(left: float, right: float, node_name: String) -> RichTextLabel:
 	label.bbcode_enabled = true
 	label.scroll_following = true
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.add_theme_font_override(&"normal_font", HudTheme.mono(500))
+	label.add_theme_font_override(&"normal_font", HudFonts.regular())
 	label.add_theme_font_size_override(&"normal_font_size", FONT_SIZE)
-	label.add_theme_color_override(&"default_color", UiPalette.HUD_TEXT)
+	label.add_theme_color_override(&"default_color", HudColors.ICE)
 	box.add_child(label)
 	return label
 
 
 func _amber(text: String) -> String:
-	return "[color=#%s]%s[/color]" % [UiPalette.AMBER.to_html(false), text]
+	return "[color=#%s]%s[/color]" % [HudColors.WARN.to_html(false), text]
 
 
 func _muted(text: String) -> String:
-	return "[color=#%s]%s[/color]" % [UiPalette.HUD_MUTED.to_html(false), _escape(text)]
+	return "[color=#%s]%s[/color]" % [HudColors.SOFT.to_html(false), _escape(text)]
 
 
 static func _escape(text: String) -> String:

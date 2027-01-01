@@ -90,7 +90,7 @@ const _DIRECTIONS := 16
 const JOIN := " · "
 
 
-## The slots of `unit` in the format RadialRing draws: {"key", "action", "label" ([key]), "icon",
+## The slots of `unit` in the format HudOrderArc draws: {"key", "action", "label" ([key]), "icon",
 ## "enabled", "empty", "reason" (key, "" when enabled)}.
 static func slots(state: GameState, knowledge: BattleKnowledge, unit: Unit) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []

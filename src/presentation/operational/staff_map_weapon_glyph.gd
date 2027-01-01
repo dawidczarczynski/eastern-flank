@@ -12,7 +12,7 @@ var glyph: StringName = &"missile":
 	set(value):
 		glyph = value
 		queue_redraw()
-var colour: Color = UiPalette.HUD_TEXT:
+var colour: Color = HudColors.ICE:
 	set(value):
 		colour = value
 		queue_redraw()

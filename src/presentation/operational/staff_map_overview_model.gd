@@ -48,7 +48,7 @@ static func footer(state: OperationalState) -> Array[Dictionary]:
 			rows
 			. append(
 				{
-					"name": StaffMapTurnBar.side_name(state, side),
+					"name": StaffMapFormations.side_name(state, side),
 					"caused": caused,
 					"deescalated": down,
 					"net": maxi(caused - down, 0),

@@ -26,10 +26,8 @@ const PITCH_KEY_SPEED := 60.0  # degrees per second while Q / E is held
 ## Near and far plane as shares of the eye distance.
 const NEAR_SHARE := 0.1
 const FAR_SHARE := 8.0
-## Screen px the HUD covers: Vector4(top, bottom, left, right). Top = turn bar + escalation chip.
-const TOP_INSET := 92.0
+
 const EASE_MARGIN := 40.0  # px between an eased-in counter and the clear zone edge
-const EASE_SECONDS := 0.28
 
 
 ## Smallest zoom: the whole `map` fits into the viewport (pass ground_viewport when tilted).
@@ -91,21 +89,6 @@ static func clamp_position(
 			else clampf(position[axis], low, high)
 		)
 	return result
-
-
-## True when the formation panel docks on the left: the counter is on the right half and the
-## left dock is free; otherwise it stays on the right dock.
-static func panel_on_left(counter_x: float, viewport_width: float, left_free: bool) -> bool:
-	return left_free and counter_x > viewport_width * 0.5
-
-
-## Screen shift that brings `point` into `clear` (shrunk by `margin`) by the shortest way; zero
-## when it is already inside.
-static func ease_shift(point: Vector2, clear: Rect2, margin: float) -> Vector2:
-	var inner := clear.grow(-margin)
-	if not inner.has_area():
-		return Vector2.ZERO
-	return point.clamp(inner.position, inner.end) - point
 
 
 ## New camera position that keeps the ground point under `cursor` fixed when the zoom changes from

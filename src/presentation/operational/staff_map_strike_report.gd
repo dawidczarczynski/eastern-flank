@@ -8,8 +8,8 @@ extends StaffMapWindow
 signal browse_requested(delta: int)
 signal log_requested
 
-const GLASS_WIDTH := 330.0
-const INNER := GLASS_WIDTH - 24.0
+const WIDTH := 330.0
+const INNER := WIDTH - 24.0
 
 var _column := VBoxContainer.new()
 
@@ -20,7 +20,7 @@ func _init() -> void:
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_theme_constant_override(&"separation", 0)
 	add_child(_column)
-	use_glass(GLASS_WIDTH)
+	lay_out(WIDTH)
 
 
 ## Shows report `index` of `total`.

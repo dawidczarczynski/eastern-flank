@@ -6,10 +6,8 @@ extends StaffMapWindow
 ## on a country name (or C on the hovered hex), closed by Esc / the next click elsewhere.
 ## `info` is pure and tested; the card only shows it. Stances are read, never changed.
 
-const ROW_SIZE := 12
-const GLASS_WIDTH := 270.0
-## HUD v4 captions, in the order of the old rows (stance, leaning, sanctuary, enter, strike).
-const GLASS_CAPTIONS: Array[String] = [
+const WIDTH := 270.0
+const CAPTIONS: Array[String] = [
 	"Stance", "Leans to", "Safe area", "You may enter", "You may strike"
 ]
 ## Leaning key -> the word behind "Leans to".
@@ -17,9 +15,8 @@ const LEANS := {
 	"Leans to you": "Your side", "Leans to the enemy": "The enemy", "No leaning": "Nobody"
 }
 
-var _name_label: Label
-var _values: Array[Label] = []
-var _reasons: Array[Label] = []
+var _values: Array[HudLabel] = []
+var _reasons: Array[HudLabel] = []
 var _country := &""
 
 
@@ -88,75 +85,48 @@ static func _closed_reason(relation: StringName) -> String:
 	return ""
 
 
-func _init(hud_v4 := false) -> void:
+func _init() -> void:
 	super()
 	name = "StaffMapCountryCard"
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override(&"separation", 5)
+	column.add_theme_constant_override(&"separation", 0)
 	add_child(column)
-	if hud_v4:
-		column.add_theme_constant_override(&"separation", 0)
-		for caption in GLASS_CAPTIONS:
-			_add_glass_row(column, caption)
-		use_glass(GLASS_WIDTH)
-		return
-	_name_label = _label(HudTheme.display(700, 1), 20, UiPalette.HUD_TEXT)
-	column.add_child(_name_label)
-	for caption in ["Stance", "Leaning", "Sanctuary", "May enter", "May strike"]:
-		column.add_child(_row(caption))
-	hide()
-	reset_size()
+	for caption in CAPTIONS:
+		_add_row(column, caption)
+	lay_out(WIDTH)
 
 
-func _add_glass_row(column: VBoxContainer, caption: String) -> void:
+func _add_row(column: VBoxContainer, caption: String) -> void:
 	var row := HudRow.new(tr(caption))
 	column.add_child(row)
 	_values.append(row.value)
 	if not caption.begins_with("You may"):
 		_reasons.append(null)
 		return
-	var reason := HudLabel.plain("", 11, HudColors.SOFT, false, GLASS_WIDTH - 24.0)
+	var reason := HudLabel.plain("", 11, HudColors.SOFT, false, WIDTH - 24.0)
 	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	reason.hide()
 	column.add_child(reason)
 	_reasons.append(reason)
 
 
-func _show_glass(data: Dictionary) -> void:
+## Shows the card for `data` (from `info`), its heading in the colour of the country's side.
+func show_info(data: Dictionary) -> void:
+	if data.is_empty():
+		hide()
+		return
+	_country = data["id"]
 	var side: int = data["side"]
 	var ink := HudColors.ICE if side < 0 else HudColors.side(side == 0)
 	tab_text = tr(data["name"] as String)
 	title_ink = ink
-	(_values[0] as HudLabel).set_ink(ink)
+	_values[0].set_ink(ink)
 	_values[0].text = tr(data["stance"] as String)
 	_values[1].text = tr(LEANS.get(data["leaning"], data["leaning"]))
 	_values[2].text = tr("Yes") if data["sanctuary"] else tr("No")
 	_values[3].text = tr("Yes") if data["may_enter"] else tr("No")
 	_values[4].text = tr("Yes") if data["may_strike"] else tr("No")
-
-
-## Shows the card for `data` (from `info`), tinted by the relation's colour.
-func show_info(data: Dictionary, palette: StaffMapPalette) -> void:
-	if data.is_empty():
-		hide()
-		return
-	_country = data["id"]
-	if glass:
-		_show_glass(data)
-		_show_reasons(data)
-		return
-	var ink := StanceTint.ink(palette, data["relation"])
-	tab_text = tr("Country").to_upper()
-	tab_right_text = data["iso"]
-	tab_color = ink
-	_name_label.text = tr(data["name"] as String).to_upper()
-	_name_label.add_theme_color_override(&"font_color", ink)
-	_values[0].text = tr(data["stance"] as String).to_upper()
-	_values[1].text = tr(data["leaning"] as String).to_upper()
-	_values[2].text = _yes_no(data["sanctuary"])
-	_values[3].text = _yes_no(data["may_enter"])
-	_values[4].text = _yes_no(data["may_strike"])
 	_show_reasons(data)
 
 
@@ -180,34 +150,3 @@ func value_text(row: int) -> String:
 
 func reason_text(row: int) -> String:
 	return _reasons[row].text if _reasons[row] != null else ""
-
-
-func _yes_no(value: bool) -> String:
-	return tr("Yes").to_upper() if value else tr("No").to_upper()
-
-
-func _row(caption: String) -> Control:
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override(&"separation", 1)
-	var row := StaffMapWindow.info_row(tr(caption).to_upper())
-	_values.append(StaffMapWindow.row_value(row))
-	box.add_child(row)
-	if caption.begins_with("May"):
-		var reason := _label(HudTheme.mono(400), 10, UiPalette.HUD_MUTED)
-		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		reason.visible = false
-		_reasons.append(reason)
-		box.add_child(reason)
-	else:
-		_reasons.append(null)
-	return box
-
-
-func _label(font: Font, size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override(&"font", font)
-	label.add_theme_font_size_override(&"font_size", size)
-	label.add_theme_color_override(&"font_color", color)
-	return label

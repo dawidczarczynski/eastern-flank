@@ -18,7 +18,6 @@ func before_all() -> void:
 func after_all() -> void:
 	_map.free()
 	_map = null
-	StaffMapInsets.use(false)
 
 
 func before_each() -> void:
@@ -41,23 +40,8 @@ func _open_windows() -> Array[Control]:
 	return open
 
 
-func test_every_part_is_a_glass_panel() -> void:
-	for panel: FramedPanel in [
-		_map.options_window(),
-		_map.menu_window(),
-		_map.exit_confirm(),
-		_map.turn_report(),
-		_map.levels_window(),
-		_map.country_card(),
-		_map.installation_card(),
-		_map.toast(),
-		_map.join_notice()
-	]:
-		assert_true(panel.glass, panel.name)
-
-
 func test_one_window_at_a_time_at_the_same_place() -> void:
-	var corner := StaffMapWindow.GLASS_CORNER * HudSize.factor()
+	var corner := StaffMapWindow.CORNER * HudSize.factor()
 	for open: Callable in [
 		_map.toggle_options,
 		_map.toggle_report,
@@ -99,10 +83,10 @@ func test_levels_name_the_current_one() -> void:
 func test_country_card_colours_the_side_not_the_viewer() -> void:
 	var state := _map.simulation().state
 	for viewer in 2:
-		var card := StaffMapCountryCard.new(true)
-		card.show_info(StaffMapCountryCard.info(state, viewer, &"poland"), null)
+		var card := StaffMapCountryCard.new()
+		card.show_info(StaffMapCountryCard.info(state, viewer, &"poland"))
 		assert_eq(card.title_ink, HudColors.NATO)
-		card.show_info(StaffMapCountryCard.info(state, viewer, &"russia"), null)
+		card.show_info(StaffMapCountryCard.info(state, viewer, &"russia"))
 		assert_eq(card.title_ink, HudColors.RUSSIA)
 		card.free()
 
@@ -118,7 +102,7 @@ func test_exit_question_has_one_main_button() -> void:
 
 
 func test_messages_stand_under_the_time_line_and_not_on_each_other() -> void:
-	_map.join_notice().present("Belarus joins Russia", [], HudColors.RUSSIA)
+	_map.join_notice().present("Belarus joins Russia", [])
 	_map.toast().show_message("This country is closed to your forces")
 	_map.toast().shown.emit()
 	var first := Rect2(_map.join_notice().position, _map.join_notice().size)
@@ -134,7 +118,6 @@ func test_enemy_move_tints_the_edges_own_move_does_not() -> void:
 	_map.call(&"_on_turn_started", {"player": 1 if _map.ai_side == 1 else 0})
 	assert_eq(notice.has_edges(), _map.ai_side == 1)
 	assert_true(notice.words() != "")
-	assert_false(_map.turn_banner().visible, "no banner over the map")
 	notice.advance(HudMoveNotice.SECONDS)
 	assert_false(notice.visible)
 
@@ -153,18 +136,17 @@ func test_facts_of_a_formation_give_way_to_a_window() -> void:
 	_map.close_info()
 
 
-func _arc(on_hex := Vector2i.MAX) -> StaffMapOrderArc:
+func _arc(on_hex := Vector2i.MAX) -> HudOrderArc:
 	var formation := _map.simulation().state.get_formation(&"pl_tank_2")
 	_map.select_formation(formation.id)
 	_map.open_order_ring(on_hex if on_hex != Vector2i.MAX else formation.coord + Vector2i(-1, 0))
-	return _map.order_ring().ring() as StaffMapOrderArc
+	return _map.order_ring().ring() as HudOrderArc
 
 
 func test_orders_stand_in_an_arc_with_words() -> void:
 	var arc := _arc()
 	assert_true(arc != null)
 	assert_true(_map.order_ring().is_open())
-	assert_false(_map.order_ring().card().visible, "no card")
 	assert_eq(arc.label_of(1), tr("POSTURE_ADVANCE"))
 	assert_true(arc.shown().has(StaffMapOrderRingModel.SLOT_CANCEL), "said even without an order")
 	var middle := arc.size * 0.5
@@ -204,7 +186,7 @@ func test_border_question_is_answered_with_its_buttons() -> void:
 
 
 func test_report_words_wrap_inside_the_window() -> void:
-	var report := StaffMapTurnReport.new(true)
+	var report := StaffMapTurnReport.new()
 	var entries: Array[Dictionary] = [
 		{
 			"id": &"pl_tank_2",
@@ -218,9 +200,7 @@ func test_report_words_wrap_inside_the_window() -> void:
 	report.show_report(_map.simulation().state, entries)
 	assert_eq(report.entry_count(), 1)
 	assert_true(report.row_text(0).contains("Suwałki, 5 km east"))
-	assert_true(
-		report.get_combined_minimum_size().x <= HudSize.px(StaffMapTurnReport.GLASS_WIDTH) + 1.0
-	)
+	assert_true(report.get_combined_minimum_size().x <= HudSize.px(StaffMapTurnReport.WIDTH) + 1.0)
 	report.free()
 
 
@@ -249,14 +229,6 @@ func test_words_of_the_main_goal_keep_clear_of_symbols() -> void:
 
 
 func test_a_refusal_is_amber_other_messages_are_ice() -> void:
-	var palette := load(StaffMapPalette.PATH_V4) as StaffMapPalette
+	var palette := load(StaffMapPalette.PATH) as StaffMapPalette
 	assert_eq(_map.call(&"_message_ink", palette.ui_alert), HudColors.WARN_TEXT)
 	assert_eq(_map.call(&"_message_ink", palette.ui_amber), HudColors.ICE)
-
-
-func test_old_look_keeps_its_windows() -> void:
-	assert_false(StaffMapOptionsWindow.new().glass)
-	assert_false(StaffMapMenuWindow.new().glass)
-	assert_false(Toast.new().glass)
-	assert_false(StaffMapTurnReport.new().glass)
-	assert_false(StaffMapInstallationCard.new().glass)

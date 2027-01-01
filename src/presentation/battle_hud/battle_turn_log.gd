@@ -171,7 +171,7 @@ func _goal(event: Dictionary) -> Dictionary:
 	if not _goals.has(index):
 		_goals.append(index)
 	var nato := BattleKnowledge.is_nato(_state, player)
-	var side := _t(UiPalette.faction_name(_state, player))
+	var side := _t(FactionLook.name_of(_state, player))
 	var words := _t("takes goal %d") % (index + 1)
 	return {
 		"name": side,

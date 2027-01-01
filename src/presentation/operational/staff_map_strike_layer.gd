@@ -38,7 +38,6 @@ var _trail: StaffMapStrikeTrail
 var _targets: Array[Dictionary] = []  # {id, coord, installation, status, hovered}
 var _viewer := 0
 var _labels := true
-var _label_font: Font
 
 
 func _init() -> void:
@@ -232,7 +231,7 @@ func _draw_range() -> void:
 func _shift_at(coord: Vector2i) -> Vector2:
 	if installation_shift.is_valid():
 		return installation_shift.call(coord)
-	return StaffMapInstallations.OFFSET
+	return Vector2.ZERO
 
 
 func _draw_trace(trace: Dictionary) -> void:
@@ -254,17 +253,8 @@ func _draw_trace(trace: Dictionary) -> void:
 	for mark: Dictionary in trace["marks"]:
 		_draw_mark(_screen_of_hex.call(mark["coord"]), int(mark["count"]), defender)
 	if int(trace.get("more", 0)) > 0:
-		var font := HudTheme.mono(700, 0)
-		var label := "+%d" % int(trace.get("more", 0))
-		draw_string(
-			font,
-			_end_point(trace) + Vector2(12.0, -12.0),
-			label,
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			11,
-			_palette.ui_text
-		)
+		var beside := _end_point(trace) + Vector2(12.0, -12.0)
+		HudPaint.text(self, beside, "+%d" % int(trace["more"]), 11, HudColors.ICE, true)
 
 
 ## The interceptor an air-defence site fires at an intercepted missile: a short arc from the site
@@ -421,16 +411,8 @@ func _draw_mark(at: Vector2, count: int, colour: Color) -> void:
 	draw_line(at + Vector2(-d, -d), at + Vector2(d, d), colour, 1.5, true)
 	draw_line(at + Vector2(-d, d), at + Vector2(d, -d), colour, 1.5, true)
 	if count > 0:
-		var font := HudTheme.mono(700, 0)
-		draw_string(
-			font,
-			at + Vector2(MARK_RADIUS + 3.0, 4.0),
-			"×%d" % count,
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			11,
-			_palette.ui_text
-		)
+		var beside := at + Vector2(MARK_RADIUS + 3.0, 4.0)
+		HudPaint.text(self, beside, "×%d" % count, 11, HudColors.ICE, true)
 
 
 func _draw_burst(burst: Dictionary) -> void:
@@ -446,7 +428,7 @@ func burst_colour(outcome: StringName) -> Color:
 			return _palette.ui_alert
 		StaffMapStrikeTrail.INTERCEPTED:
 			return _palette.ui_amber
-	return UiPalette.HUD_MUTED
+	return HudColors.SOFT
 
 
 ## One launcher marker (variant B): the launch tick on the launch hex centre with its single pulse,
@@ -555,34 +537,17 @@ func _draw_side_chip(corner: Vector2, player: int, fill: Color, halo: Color) -> 
 	draw_polyline(ring, halo, 1.2, true)
 
 
-## The platform label centred under the launch tick (IBM Plex Sans Condensed 500 11, 3 px halo).
+## The platform's name centred under the launch tick.
 func _draw_launcher_label(tick: Vector2, text: String, alpha: float) -> void:
-	if _label_font == null:
-		_label_font = HudTheme.font("IBMPlexSansCondensed-Medium")
 	var size := StaffMapLauncherMarker.LABEL_SIZE
-	var width := _label_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var top := (
-		StaffMapLauncherMarker.TICK_RADIUS
-		+ StaffMapLauncherMarker.LABEL_GAP
-		+ _label_font.get_ascent(size)
-	)
-	var origin := tick + Vector2(-width * 0.5, top)
-	draw_string_outline(
-		_label_font,
-		origin,
+	var top := StaffMapLauncherMarker.TICK_RADIUS + StaffMapLauncherMarker.LABEL_GAP
+	var baseline := top + HudPaint.font(false).get_ascent(HudSize.font_px(size))
+	HudPaint.text(
+		self,
+		tick + Vector2(0.0, baseline),
 		text,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
 		size,
-		StaffMapLauncherMarker.LABEL_HALO_PX,
-		Color(StaffMapPlaceLayer.HALO, alpha)
-	)
-	draw_string(
-		_label_font,
-		origin,
-		text,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		size,
-		Color(_palette.ui_text, alpha)
+		Color(HudColors.ICE, alpha),
+		false,
+		HudPaint.Align.CENTER
 	)

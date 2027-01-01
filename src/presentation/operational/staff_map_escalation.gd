@@ -1,11 +1,9 @@
 class_name StaffMapEscalation
 extends RefCounted
-## Pure texts and colours of the escalation ladder on the staff map (TASK-115): the chip, the
-## toast of a change, the ladder window's collapse strips, and the end
-## notice. Everything
-## is read from `state.ladder` (data) and translated; nothing here changes the state.
+## Pure texts of the escalation ladder on the staff map (TASK-115): the toast of a change, the
+## collapse strips and the end notice. Everything is read from `state.ladder` (data) and
+## translated; nothing here changes the state.
 
-const CALM_COLOUR := Color("#b9d38a")
 ## Cause -> translation key (the English text, it holds the side's placeholder).
 const CAUSES := {
 	&"decision": "raised by %s",
@@ -21,17 +19,6 @@ const COLLAPSE_LIMITS := (
 	"It collapses at strength %d %% or less, "
 	+ "or at readiness %d or less with strength %d %% or less."
 )
-
-
-## Colour of `level` on the calm -> alert scale (interpolated between the two ends).
-static func level_colour(level: int, top: int, palette: StaffMapPalette) -> Color:
-	var t := clampf(float(level) / maxf(float(top), 1.0), 0.0, 1.0)
-	return CALM_COLOUR.lerp(palette.ui_alert, t)
-
-
-## "2 · Limited war" for the chip.
-static func chip_text(state: OperationalState) -> String:
-	return "%d · %s" % [state.escalation_level, level_name(state, state.escalation_level)]
 
 
 ## Translated name of ladder level `level`.
@@ -69,7 +56,7 @@ static func change_text(state: OperationalState, event: Dictionary) -> String:
 			text,
 			(
 				TranslationServer.translate(CAUSES.get(cause, "%s"))
-				% StaffMapTurnBar.side_name(state, by)
+				% StaffMapFormations.side_name(state, by)
 			)
 		]
 	)
@@ -80,7 +67,7 @@ static func change_text(state: OperationalState, event: Dictionary) -> String:
 ## a nuclear weapon. The operation ends."
 static func end_lines(state: OperationalState, event: Dictionary) -> Array[String]:
 	var by: int = event["by"]
-	var side := StaffMapTurnBar.side_name(state, by)
+	var side := StaffMapFormations.side_name(state, by)
 	var lines: Array[String] = [
 		TranslationServer.translate("%s used a nuclear weapon. The operation ends.") % side,
 		TranslationServer.translate("Nobody wins."),
@@ -93,7 +80,7 @@ static func end_lines(state: OperationalState, event: Dictionary) -> Array[Strin
 ## own side: the enemy's exact strength is not his to know.
 static func collapse_strip(state: OperationalState, player: int) -> Dictionary:
 	return {
-		"name": StaffMapTurnBar.side_name(state, player),
+		"name": StaffMapFormations.side_name(state, player),
 		"strength": CollapseRules.strength_pct(state, player),
 		"readiness": CollapseRules.avg_readiness(state, player),
 		"text":

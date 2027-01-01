@@ -73,7 +73,7 @@ func test_main_titles_follow_the_link_status() -> void:
 	assert_eq(nato["title"], "Road to Kaunas cut")
 	assert_eq(nato["status"], StaffMapObjectivesModel.THEIRS, "a cut link is bad for NATO")
 	assert_true(nato["alert"])
-	assert_eq(nato["tag"], "SUWAŁKI ↔ KAUNAS ▪ CUT +%d" % def.gap_open_points)
+	assert_true(String(nato["words"]).begins_with("This road is cut"), nato["words"])
 	for hex in OperationVictory.land_route(state, def, false):
 		state.hex_holders[hex] = 1
 	state.corridor_closed_rounds = 2
@@ -81,7 +81,9 @@ func test_main_titles_follow_the_link_status() -> void:
 	assert_eq(russia["title"], "Road to Belarus open")
 	assert_eq(russia["status"], StaffMapObjectivesModel.MINE)
 	assert_true(russia["alert"])
-	assert_eq(russia["tag"], "KALININGRAD ↔ BELARUS ▪ 2/%d" % def.closed_rounds_to_win)
+	assert_true(
+		String(russia["words"]).contains("2 of %d" % def.closed_rounds_to_win), russia["words"]
+	)
 
 
 func test_holder_flips_status_for_the_viewer() -> void:
@@ -153,7 +155,7 @@ func test_main_card_texts_per_viewer() -> void:
 			% def.gap_open_points
 		)
 	)
-	assert_eq(nato["tag"], "SUWAŁKI ↔ KAUNAS ▪ CONNECTED +%d" % def.gap_open_points)
+	assert_true(String(nato["words"]).contains("+%d" % def.gap_open_points), nato["words"])
 	assert_eq(russia["label"], "Connect Kaliningrad with Belarus")
 	assert_eq(russia["points"], def.corridor_points)
 	assert_eq(russia["need"], need)
@@ -169,7 +171,7 @@ func test_main_card_texts_per_viewer() -> void:
 			% [need, def.corridor_points]
 		)
 	)
-	assert_eq(russia["tag"], "KALININGRAD ↔ BELARUS ▪ 3/%d" % need)
+	assert_true(String(russia["words"]).contains("3 of %d" % need), russia["words"])
 
 
 func test_every_side_row_says_who_it_scores_for() -> void:

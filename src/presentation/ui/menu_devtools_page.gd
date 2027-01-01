@@ -18,12 +18,12 @@ var terrain := HudButton.new("Terrain viewer")
 var hud_parts := HudButton.new("HUD v4 parts")
 ## Switches: graphics quality (Auto / LOW / HIGH / ULTRA, lit when forced), look preset (lit when
 ## not the default), FPS overlay, water errors.
-var _quality_row: StaffMapWindow.ToggleRow
-var _look_row: StaffMapWindow.ToggleRow
-var _fps_row: StaffMapWindow.ToggleRow
-var _water_row: StaffMapWindow.ToggleRow
+var _quality_row: HudRowButton
+var _look_row: HudRowButton
+var _fps_row: HudRowButton
+var _water_row: HudRowButton
 ## Vehicle-level battles (TASK-281): companies expand into vehicles / squads in battles built later.
-var _vehicle_row: StaffMapWindow.ToggleRow
+var _vehicle_row: HudRowButton
 
 
 func _init() -> void:
@@ -51,11 +51,15 @@ func first_focus() -> Control:
 
 func refresh_texts() -> void:
 	var dev := _dev_tunables()
-	var quality_names := ["AUTO", "LOW", "HIGH", "ULTRA"]
+	var quality_names := ["Auto", "LOW", "HIGH", "ULTRA"]
 	var quality := int(dev.quality_choice)
-	_quality_row.set_value(quality != 0, quality_names[quality])  # 0 = DevTunables.QualityChoice.AUTO
+	# 0 = DevTunables.QualityChoice.AUTO
+	_quality_row.set_state_words(quality_names[quality], quality_names[quality])
+	_quality_row.set_on(quality != 0)
 	var default_look: StringName = (load(LOOK_PRESET_SCRIPT) as GDScript).get("DEFAULT_PRESET")
-	_look_row.set_value(dev.look_name != default_look, String(dev.look_name).to_upper())
+	var look := String(dev.look_name)
+	_look_row.set_state_words(look, look)
+	_look_row.set_on(dev.look_name != default_look)
 	_fps_row.set_on(dev.fps_overlay)
 	_water_row.set_on(dev.water_errors)
 	_vehicle_row.set_on(dev.call("vehicle_units"))
@@ -67,9 +71,10 @@ func switch_vehicle_units() -> void:
 	refresh_texts()
 
 
-## The HUD toggle row (box, name, state word) without a key cap.
-func _add_switch(label: String, handler: Callable) -> StaffMapWindow.ToggleRow:
-	var row := StaffMapWindow.toggle_row(label.to_upper(), "")
+## A row with a state word.
+func _add_switch(label: String, handler: Callable) -> HudRowButton:
+	var row := HudRowButton.new(label)
+	row.set_state_words("On", "Off")
 	row.custom_minimum_size.x = SWITCH_WIDTH
 	row.pressed.connect(handler)
 	column.add_child(row)

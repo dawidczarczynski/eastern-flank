@@ -28,10 +28,10 @@ static func closed_info(
 			reason = "Hostile – closed to your side"
 		&"enemy":
 			reason = "Sanctuary – opens at escalation 2 (Open war)"
-	var name := _country_name(country).to_upper()
+	var name := _country_name(country)
 	return {
 		"name": name,
-		"title": "%s · %s" % [name, TranslationServer.translate("CLOSED")],
+		"title": TranslationServer.translate("%s: closed") % name,
 		"reason": String(TranslationServer.translate(reason)),
 	}
 
@@ -83,11 +83,11 @@ static func chip_of(incident: Dictionary) -> String:
 	return "CB"
 
 
-## The tag of a sanctuary breach on the route ("ESCALATION +1"); "" for a casus belli.
+## The tag of a sanctuary breach on the route ("Level +1"); "" for a casus belli.
 static func tag_of(incident: Dictionary) -> String:
 	if incident["type"] != BREACH:
 		return ""
-	return TranslationServer.translate("ESCALATION +%d") % incident["steps"]
+	return TranslationServer.translate("Level +%d") % incident["steps"]
 
 
 ## The sentence under a breach tag ("Enters Russia", at the cap "Enters Russia. Already at the
@@ -128,9 +128,9 @@ static func casus_belli_text(
 	return (
 		TranslationServer.translate("%s attacks out of %s: casus belli for %s")
 		% [
-			StaffMapTurnBar.side_name(state, attacker),
+			StaffMapFormations.side_name(state, attacker),
 			country_name,
-			StaffMapTurnBar.side_name(state, for_player),
+			StaffMapFormations.side_name(state, for_player),
 		]
 	)
 

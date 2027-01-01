@@ -1,61 +1,36 @@
 class_name StaffMapOptionsWindow
 extends StaffMapWindow
-## Map options window of the staff map: a StaffMapWindow (left dock) with a toggle row per map
-## layer (grid, names, borders, politics, flat view), each with its key cap, and the hint
-## "Esc or ✕ closes". Holds no rules: a row emits `option_toggled(id)` and the owner acts;
-## `set_active` lights the rows without emitting. Opened by the MAP OPTIONS button of the bottom
-## bar; closed by it, by the X, by Esc and by a click on the map (the owner calls `close()`).
+## Map options window of the staff map: a row per map layer (grid, names, borders, politics, flat
+## view …) with its key and On / Off. Holds no rules: a row emits `option_toggled(id)` and the owner
+## acts; `set_active` lights the rows without emitting. Opened by the Map button; closed by it, by
+## the X, by Esc and by a click on the map (the owner calls `close()`).
 
 signal option_toggled(id: StringName)
 
-const GLASS_WIDTH := 250.0
+const WIDTH := 250.0
 
-var _rows: Dictionary = {}  # id -> ToggleRow
-var _column: VBoxContainer
+var _rows: Dictionary = {}  # id -> HudRowButton
+var _column := VBoxContainer.new()
 
 
-func _init(hud_v4 := false) -> void:
-	super(tr("MAP OPTIONS").to_upper())
+func _init() -> void:
+	super(tr("Map"))
 	name = "MapOptionsWindow"
-	_column = VBoxContainer.new()
 	_column.name = "Rows"
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_column.add_theme_constant_override(&"separation", 4)
+	_column.add_theme_constant_override(&"separation", 0)
 	add_child(_column)
-	if hud_v4:
-		tab_text = tr("Map")
-		_column.add_theme_constant_override(&"separation", 0)
-		use_glass(GLASS_WIDTH)
-		return
-	_column.add_child(StaffMapWindow.hint_line(tr("Esc or ✕ closes")))
+	lay_out(WIDTH)
 
 
-## Adds a toggle row above the hint; `label` is the already translated name, `key_text` the key
-## cap, `on_text` / `off_text` the state words (default ON / OFF).
-func add_option(
-	id: StringName, label: String, key_text: String, on_text := "", off_text := ""
-) -> void:
-	if glass:
-		var line := HudRowButton.new(label, key_text)
-		line.set_state_words(on_text, off_text)
-		_add_row(id, line)
-		_column.add_child(line)
-		return
-	var row := StaffMapWindow.toggle_row(
-		label.to_upper(),
-		key_text,
-		on_text if on_text != "" else tr("ON"),
-		off_text if off_text != "" else tr("OFF")
-	)
-	_add_row(id, row)
-	_column.add_child(row)
-	_column.move_child(row, _column.get_child_count() - 2)
-
-
-func _add_row(id: StringName, row: Button) -> void:
+## Adds a row; `label` is the already translated name, `key_text` its key.
+func add_option(id: StringName, label: String, key_text: String) -> void:
+	var row := HudRowButton.new(label, key_text)
+	row.set_state_words(tr("MAP_OPTION_ON"), tr("MAP_OPTION_OFF"))
 	row.name = String(id)
 	row.pressed.connect(func() -> void: option_toggled.emit(id))
 	_rows[id] = row
+	_column.add_child(row)
 
 
 func ids() -> Array[StringName]:
@@ -64,15 +39,13 @@ func ids() -> Array[StringName]:
 	return result
 
 
-## The row of a layer: StaffMapWindow.ToggleRow, in the HUD v4 look HudRowButton.
-func option(id: StringName) -> Button:
-	return _rows.get(id) as Button
+## The row of a layer.
+func option(id: StringName) -> HudRowButton:
+	return _rows.get(id) as HudRowButton
 
 
 ## Lights or dims a row without emitting.
 func set_active(id: StringName, active: bool) -> void:
 	var row := option(id)
-	if row is HudRowButton:
-		(row as HudRowButton).set_on(active)
-	elif row != null:
-		(row as StaffMapWindow.ToggleRow).set_on(active)
+	if row != null:
+		row.set_on(active)

@@ -2,7 +2,7 @@ class_name HudSize
 extends RefCounted
 ## The "HUD size" setting (100, 125, 150 %) of the HUD v4 parts. A part multiplies its own lengths
 ## and font sizes by the factor instead of being scaled as a picture, so text stays sharp; the 3D
-## view and the screens of the old look never read it. GameSettings stores the choice.
+## view never reads it. GameSettings stores the choice.
 ##
 ## A part calls `HudSize.track(self)` in _init and has a method `apply_hud_size()`.
 

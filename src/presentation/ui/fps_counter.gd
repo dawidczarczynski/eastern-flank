@@ -13,8 +13,9 @@ func _ready() -> void:
 	name = "FpsCounter"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_theme_color_override(&"font_color", UiPalette.TEXT_SECONDARY)
-	add_theme_color_override(&"font_outline_color", UiPalette.BACKGROUND)
+	add_theme_font_override(&"font", HudFonts.regular())
+	add_theme_color_override(&"font_color", HudColors.SOFT)
+	add_theme_color_override(&"font_outline_color", HudColors.TEXT_OUTLINE)
 	add_theme_constant_override(&"outline_size", 4)
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, MARGIN)
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN

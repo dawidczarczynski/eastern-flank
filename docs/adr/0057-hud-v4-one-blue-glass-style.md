@@ -1,6 +1,6 @@
 # ADR 0057: HUD v4 – one blue, see-through style for the whole game, three fixed places instead of panels
 
-- **Status**: accepted (2026-12-28, decided by the human); implementation: TASK-346a to 346h
+- **Status**: accepted (2026-12-28, decided by the human); **implemented** by TASK-346a to 346l (2027-01-01)
 - **Date**: 2026-12-28
 - **Task**: grew out of TASK-345c (brigade builder). Supersedes the look decided in ADR 0013 (HUD v3) and the staff-map mock-ups in `docs/design/operational_map/`, screen by screen, as each screen is rebuilt.
 

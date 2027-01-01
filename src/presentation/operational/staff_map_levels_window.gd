@@ -6,7 +6,7 @@ extends StaffMapWindow
 ## Under them what each side did to the level and how near the viewer's own army is to collapse
 ## (TASK-346h; from the old ladder). Only reads the state.
 
-const GLASS_WIDTH := 300.0
+const WIDTH := 300.0
 const BOX := Vector2(12, 6)
 const PAST_ALPHA := 0.6
 
@@ -39,7 +39,7 @@ func _init() -> void:
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_column.add_theme_constant_override(&"separation", 0)
 	add_child(_column)
-	use_glass(GLASS_WIDTH)
+	lay_out(WIDTH)
 
 
 ## Fills the lines from the ladder of `state`; the army of the other side is not told.
@@ -82,7 +82,7 @@ func show_state(state: OperationalState, viewer: int) -> void:
 
 
 func _add_words(words: String, ink: Color, bold := false) -> void:
-	_column.add_child(HudLabel.plain(words, 11, ink, bold, GLASS_WIDTH - 24.0))
+	_column.add_child(HudLabel.plain(words, 11, ink, bold, WIDTH - 24.0))
 
 
 ## Lines with a level.

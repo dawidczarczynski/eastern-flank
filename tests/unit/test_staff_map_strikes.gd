@@ -59,7 +59,7 @@ func test_card_info() -> void:
 	assert_true((data["gives"] as String).contains("battles"), data["gives"])
 	var card := StaffMapInstallationCard.new()
 	card.show_info(data)
-	assert_eq(card.value_text(1), "100 %")
+	assert_eq(card.value_text(1), "4 of 4")
 	assert_true(card.visible)
 	card.free()
 
@@ -71,7 +71,6 @@ func test_destroyed_marker_is_grey_and_crossed() -> void:
 	_map.installations().refresh()
 	var marker := _map.installations().marker(&"ru_ad_grodno")
 	assert_true(marker.destroyed)
-	assert_eq(marker.fill_colour(), StaffMapInstallationMarker.DESTROYED_FILL)
 	installation.integrity = 100
 	_map.installations().refresh()
 	assert_false(marker.destroyed)

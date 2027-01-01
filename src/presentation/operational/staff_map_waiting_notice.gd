@@ -1,5 +1,5 @@
 class_name StaffMapWaitingNotice
-extends FramedPanel
+extends HudPanel
 ## A message under the time line that stays until what it speaks about is done (TASK-346k): a battle
 ## waits while the player looks at the map, or the campaign is over; its button opens the screen
 ## again.
@@ -12,6 +12,7 @@ var _key := ""
 
 
 func _init(node_name: String, key: String) -> void:
+	super()
 	name = node_name
 	_key = key
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -24,7 +25,7 @@ func _init(node_name: String, key: String) -> void:
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func() -> void: show_pressed.emit())
 	row.add_child(button)
-	use_glass(0.0, Vector2(12, 7))
+	lay_out(0.0, Vector2(12, 7))
 	hide()
 
 

@@ -52,7 +52,7 @@ class ServiceTest(unittest.TestCase):
 
 
 class StaticTest(unittest.TestCase):
-    def test_fonts_only_from_assets_fonts(self) -> None:
+    def test_fonts_only_from_the_design_fonts(self) -> None:
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "web_ui"))
         import static  # noqa: E402
 

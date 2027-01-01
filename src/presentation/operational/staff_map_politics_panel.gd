@@ -1,5 +1,5 @@
 class_name StaffMapPoliticsPanel
-extends FramedPanel
+extends HudPanel
 ## Debug politics panel of the staff map (TASK-114, F9, only with --debug): one row per country
 ## with a stance dropdown. A pick is only reported (`stance_requested`); the owner runs it through
 ## CountryRules.set_stance, the single place stances change, and shows the refusal reason of
@@ -15,7 +15,7 @@ signal nuclear_requested(by: int)
 signal strike_requested(player: int, means: StringName, count: int, target: StringName)
 signal stock_requested(player: int, means: StringName, count: int)
 
-const WIDTH := 300
+const WIDTH := 300.0
 
 var _by := 0
 # Strikes block selections, kept over rebuilds.
@@ -32,10 +32,10 @@ func _init() -> void:
 	super()
 	name = "StaffMapPoliticsPanel"
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	custom_minimum_size = Vector2(WIDTH, 0)
-	chamfers = Vector4(0, 12, 0, 12)
-	padding = Vector2(12, 10)
-	tab_text = "POLITICS (DEBUG)"
+	theme = HudTheme.build()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	tab_text = "Politics (debug)"
+	lay_out(WIDTH)
 	hide()
 
 
@@ -51,7 +51,7 @@ func show_state(state: OperationalState) -> void:
 	for country in state.countries:
 		var row := HBoxContainer.new()
 		var label := Label.new()
-		label.text = tr(country.definition.display_name).to_upper()
+		label.text = tr(country.definition.display_name)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_font_size_override(&"font_size", 12)
 		row.add_child(label)
@@ -67,7 +67,7 @@ func show_state(state: OperationalState) -> void:
 			var side: int = choices[index][1]
 			var text := stance.capitalize()
 			if side >= 0:
-				text += " · " + StaffMapTurnBar.side_name(state, side)
+				text += " · " + StaffMapFormations.side_name(state, side)
 			picker.add_item(text)
 			if stance == country.stance and side == country.side:
 				selected = index
@@ -88,7 +88,7 @@ func _escalation_row(state: OperationalState) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "EscalationRow"
 	var label := Label.new()
-	label.text = "LEVEL %d" % state.escalation_level
+	label.text = "Level %d" % state.escalation_level
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.add_theme_font_size_override(&"font_size", 12)
 	row.add_child(label)
@@ -96,7 +96,7 @@ func _escalation_row(state: OperationalState) -> Control:
 	side.name = "By"
 	side.focus_mode = Control.FOCUS_NONE
 	for player in state.player_sides.size():
-		side.add_item(StaffMapTurnBar.side_name(state, player))
+		side.add_item(StaffMapFormations.side_name(state, player))
 	side.select(_by)
 	side.item_selected.connect(func(index: int) -> void: _by = index)
 	row.add_child(side)
@@ -115,7 +115,7 @@ func _nuclear_button() -> Button:
 	button.name = "Nuclear"
 	button.text = "Nuclear attack (by the side above)"
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_color_override(&"font_color", Color("#e8581c"))
+	button.add_theme_color_override(&"font_color", HudColors.WARN)
 	button.pressed.connect(func() -> void: nuclear_requested.emit(_by))
 	return button
 
@@ -125,8 +125,9 @@ func _strikes_block(state: OperationalState) -> Control:
 	block.name = "Strikes"
 	block.add_theme_constant_override(&"separation", 4)
 	var title := Label.new()
-	title.text = "STRIKES"
-	title.add_theme_font_size_override(&"font_size", 12)
+	title.text = "Strikes"
+	title.add_theme_color_override(&"font_color", HudColors.ICE)
+	title.add_theme_font_override(&"font", HudFonts.bold())
 	block.add_child(title)
 	_strike_player = clampi(_strike_player, 0, state.player_sides.size() - 1)
 	var means_ids: Array = state.strike_means.keys()
@@ -144,7 +145,7 @@ func _strikes_block(state: OperationalState) -> Control:
 	player.name = "StrikePlayer"
 	player.focus_mode = Control.FOCUS_NONE
 	for side in state.player_sides.size():
-		player.add_item(StaffMapTurnBar.side_name(state, side))
+		player.add_item(StaffMapFormations.side_name(state, side))
 	player.select(_strike_player)
 	player.item_selected.connect(_on_strike_player)
 	row.add_child(player)

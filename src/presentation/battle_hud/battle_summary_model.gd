@@ -114,4 +114,4 @@ static func _name(state: GameState, player: int, setup: BattleSetup) -> String:
 		var formation: String = setup.missions[player].formation_name
 		if formation != "":
 			return TranslationServer.translate(formation)
-	return TranslationServer.translate(UiPalette.faction_name(state, player))
+	return TranslationServer.translate(FactionLook.name_of(state, player))

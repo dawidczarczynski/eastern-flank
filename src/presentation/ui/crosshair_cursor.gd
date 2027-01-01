@@ -42,7 +42,7 @@ static func _draw() -> Image:
 			var edge := clampf(STROKE + OUTLINE + 0.5 - d, 0.0, 1.0)
 			var color := OUTLINE_COLOR
 			color.a *= edge
-			image.set_pixel(x, y, color.lerp(UiPalette.AMBER, core) if core > 0.0 else color)
+			image.set_pixel(x, y, color.lerp(HudColors.WARN, core) if core > 0.0 else color)
 	return image
 
 

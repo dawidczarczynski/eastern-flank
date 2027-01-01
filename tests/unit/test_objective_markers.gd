@@ -22,8 +22,8 @@ func after_each() -> void:
 
 func test_one_marker_per_objective_in_its_owner_colour() -> void:
 	assert_eq(markers.get_child_count(), 2)
-	assert_eq(markers.color_of(0), UiPalette.faction_color(state, 1))
-	assert_eq(markers.color_of(1), UiPalette.NEUTRAL_FACTION)
+	assert_eq(markers.color_of(0), FactionLook.color(state, 1))
+	assert_eq(markers.color_of(1), FactionLook.NEUTRAL)
 	assert_eq(markers.color_of(2), Color(0, 0, 0, 0))
 
 
@@ -69,8 +69,8 @@ func test_capture_recolours_the_zone() -> void:
 		"previous_owner": -1,
 	}
 	markers.on_captured(state, event)
-	assert_eq(markers.color_of(1), UiPalette.faction_color(state, 0))
-	assert_eq(markers.color_of(0), UiPalette.faction_color(state, 1))
+	assert_eq(markers.color_of(1), FactionLook.color(state, 0))
+	assert_eq(markers.color_of(0), FactionLook.color(state, 1))
 
 
 func test_debug_result_states_are_ended() -> void:

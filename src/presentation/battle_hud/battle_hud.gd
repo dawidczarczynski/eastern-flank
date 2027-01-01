@@ -84,7 +84,7 @@ var _minimap := BattleMinimap.new()
 var _hidden_for_result: Array[CanvasItem] = []
 var _losses: BattleLosses
 var _setup: BattleSetup
-var _toast := Toast.new(true)
+var _toast := Toast.new()
 ## What the waiting order needs, one line under the time line.
 var _prompt := HudMapText.new("", 13, HudColors.ICE, true)
 var _order_words := ""  # about the order the cursor points at; stands instead of the facts
@@ -355,7 +355,7 @@ func _on_turn_started(turn: int, player: int) -> void:
 	if _shown_turn != Vector2i(turn, player) and not _result_shown:
 		var own := player == _knowledge.viewer
 		var words := (
-			tr("Your turn") if own else tr("%s moves") % tr(UiPalette.faction_name(_state, player))
+			tr("Your turn") if own else tr("%s moves") % tr(FactionLook.name_of(_state, player))
 		)
 		_notice.show_move(words, HudColors.side(BattleKnowledge.is_nato(_state, player)), false)
 	_show_turn(turn, player)

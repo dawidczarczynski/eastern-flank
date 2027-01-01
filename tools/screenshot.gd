@@ -1120,16 +1120,14 @@ func _fail(message: String, exit_code: int) -> void:
 ## tools/screenshot.sh.
 ## SCREENSHOT_STAFF_MAP=<token>,... sets up the staff map (TASK-093a): zoom:<factor> (clamped to
 ## the map's limits; "min"/"max" allowed), focus:<col>:<row> (centre on that hex), grid (G),
-## hover:<col>:<row> (the hover card), pitch:<degrees> (camera tilt, 0 = flat; default 35,
-## TASK-125), side:<player> (view as player 0 / 1, TASK-092b), select:<formation id> (formation
-## panel), hovercounter:<formation id> (counter hover), route:<col>:<row> (route preview of the
+## hover:<col>:<row> (the line about the hex), pitch:<degrees> (camera tilt, 0 = flat; default 35,
+## TASK-125), side:<player> (view as player 0 / 1, TASK-092b), select:<formation id> (its slot of
+## the ribbon), hovercounter:<formation id> (counter hover), route:<col>:<row> (route preview of the
 ## selected formation to that hex, TASK-092c), posture:<1-3> (posture of the selected formation,
 ## TASK-092d) and order:<formation id>:<col>:<row>:<1-3> (gives that formation an order in that
-## posture; view as the side to play), ring:<col>:<row>[:<slot 1-6>] (the order ring of the
+## posture; view as the side to play), ring:<col>:<row>[:<slot 1-6>] (the orders beside the
 ## selected formation on that hex, optionally with a slot hovered; needs select:),
-## info (the full formation panel of the select: formation), pick:<1-3> (key 1-3: arms that
-## posture), unit[:<formation id>] (the unit strip in the bottom bar slot: the formation named,
-## else the selected one), e.g.
+## info (the facts of the select: formation), pick:<1-3> (key 1-3: arms that posture),
 ## nohud (hides the whole HUD, the map and counters stay: the main menu backdrop),
 ## occupy:<player>:<col>:<row>[:<radius>] (that player holds the hexes within the radius of the
 ## hex, default 0: the terrain control layer, TASK-152),
@@ -1374,7 +1372,6 @@ func _open_staff_window(map: StaffMap, which: String) -> void:
 ## mouse can't pan the camera or move the hover card.
 func _apply_staff_map_state(spec: String) -> void:
 	var map: StaffMap = _battle
-	map.card().hide()  # a card from the real mouse position before processing stopped
 	map.view().highlight(StaffMapView.NO_HEX)
 	var zoom_spec := "min"
 	var centre := map.view().world_bounds().get_center() / StaffMapView.UNIT
@@ -1384,8 +1381,6 @@ func _apply_staff_map_state(spec: String) -> void:
 	var hover_counter := &""
 	var show_info := false
 	var pick_number := 0
-	var unit_strip_id := &""
-	var show_unit_strip := false
 	var route_hex := Vector2i(-1, -1)
 	var show_route := false
 	var route_posture := 0
@@ -1565,9 +1560,6 @@ func _apply_staff_map_state(spec: String) -> void:
 				show_info = true
 			"pick":
 				pick_number = parts[1].to_int() if parts.size() > 1 else 1
-			"unit":
-				show_unit_strip = true
-				unit_strip_id = StringName(parts[1]) if parts.size() > 1 else &""
 			"nohud":
 				no_hud = true
 			"occupy":
@@ -1648,11 +1640,8 @@ func _apply_staff_map_state(spec: String) -> void:
 		map.counters().set_hovered(hover_counter)
 	if show_info and select_id != &"":
 		map.open_info(select_id)
-		map.formation_panel().modulate.a = 1.0  # the fade-in tween does not run (processing stops)
 	if pick_number > 0:
 		map.pick_posture_number(pick_number)
-	if show_unit_strip:  # the unit strip in the bottom bar slot (TASK-151)
-		map.debug_unit_strip(unit_strip_id)
 	if no_hud:  # the counters, front and map stay
 		(map.get("_hud") as CanvasLayer).visible = false
 	map.debug_sync()

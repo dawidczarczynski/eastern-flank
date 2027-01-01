@@ -7,14 +7,14 @@ extends StaffMapScrollWindow
 
 signal package_picked(package: StringName)
 
-const GLASS_WIDTH := 340.0
-const INNER := GLASS_WIDTH - 24.0
+const WIDTH := 340.0
+const INNER := WIDTH - 24.0
 
 var _packages := {}  # StringName -> HudRowButton
 
 
 func _init() -> void:
-	super(GLASS_WIDTH)
+	super(WIDTH)
 	name = "SupportWindow"
 
 

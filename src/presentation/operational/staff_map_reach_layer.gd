@@ -15,12 +15,12 @@ const WIDTH_PX := 1.5
 const ALPHA := 0.7
 const PRIORITY_LINE := 15
 const POSTURE := &"march"
-const ROUND_POINTS := 9  # HUD v4: outline points averaged to each side
+const ROUND_POINTS := 9  # outline points averaged to each side
 
 var _relief: StaffMapRelief
 var _palette: StaffMapPalette
 var _line: MeshInstance3D
-var _fill: MeshInstance3D  # HUD v4 only
+var _fill: MeshInstance3D
 var _top := Vector3.INF
 var _signature := ""
 var _reach: Dictionary = {}
@@ -42,13 +42,12 @@ func _init(relief: StaffMapRelief, palette: StaffMapPalette) -> void:
 	_line.extra_cull_margin = 16384.0
 	add_child(_line)
 	visible = false
-	if palette.hud_v4:
-		_fill = MeshInstance3D.new()
-		_fill.name = "Fill"
-		_fill.material_override = _fill_material()
-		_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_fill.extra_cull_margin = 16384.0
-		add_child(_fill)
+	_fill = MeshInstance3D.new()
+	_fill.name = "Fill"
+	_fill.material_override = _fill_material()
+	_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fill.extra_cull_margin = 16384.0
+	add_child(_fill)
 
 
 ## Shows the contour of `formation` (null or `shown` false hides it) and recomputes it only when
@@ -58,8 +57,7 @@ func refresh(state: OperationalState, formation: Formation, shown: bool) -> void
 	visible = armed
 	if not armed:
 		return
-	if _fill != null:
-		_colour_side(formation.owner_id)
+	_colour_side(formation.owner_id)
 	var signature := _signature_of(state, formation)
 	if signature == _signature:
 		return
@@ -72,16 +70,7 @@ func refresh(state: OperationalState, formation: Formation, shown: bool) -> void
 		_reach = OperationalRoutes.reach(
 			state, formation, OperationalOrders.budget(formation, posture)
 		)
-	if _fill != null:
-		_draw_area(formation.coord)
-		return
-	var draped: Array = []
-	for loop: PackedVector2Array in FrontLine.outline(_reach):
-		var points := PackedVector3Array()
-		for p in FrontLine.smooth(loop):
-			points.append(_relief.surface_point(p))
-		draped.append(points)
-	_line.mesh = StaffMapLines.polylines_mesh(draped)
+	_draw_area(formation.coord)
 
 
 func _colour_side(owner_id: int) -> void:
@@ -93,7 +82,7 @@ func _colour_side(owner_id: int) -> void:
 	)
 
 
-## HUD v4: one filled area with a round outline (the hexes under it are only the rule).
+## One filled area with a round outline (the hexes under it are only the rule).
 func _draw_area(from: Vector2i) -> void:
 	var area_hexes := _reach.duplicate()
 	area_hexes[from] = 0  # its own place is no hole in the area

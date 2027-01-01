@@ -22,9 +22,8 @@ const LIFT_PX := 6.0
 const TICK_RADIUS := 4.5
 const TICK_WIDTH := 1.4
 const HALO_PX := 2.6
-## Label: IBM Plex Sans Condensed 500, 11 px, 3 px halo, under the launch tick.
+## Size of the name under the launch tick (design px).
 const LABEL_SIZE := 11
-const LABEL_HALO_PX := 3
 const LABEL_GAP := 3.0
 ## Same-hex stack: each further marker this far up-right; alpha by age (newest first).
 const STACK_STEP := Vector2(14.0, -14.0)

@@ -1,6 +1,6 @@
 # gdlint: disable=max-public-methods
 extends TestCase
-## Orders on the staff map (TASK-092d): route styles (preview vs issued), dashes, the controller
+## Orders on the staff map (TASK-092d): route styles (preview vs issued), the controller
 ## (left click = march / attack, the right-click order ring, cancel through commands, toast on
 ## rejection, arrows restored from the state alone, enemy orders hidden). One StaffMap is shared.
 
@@ -12,7 +12,6 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
 	_map.auto_build = false
 	_map.viewer_player = 1  # the human side moves first: Russia, as these tests were written
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
@@ -78,24 +77,19 @@ func test_a_click_on_the_hud_leaves_the_order_mode() -> void:
 	assert_eq(_map.selected_formation(), &"", "a click on the HUD cancels it")
 
 
-# --- pure: style, dashes, keys ---
+# --- pure: style, keys ---
 
 
 func test_style_preview_versus_issued() -> void:
 	var preview := StaffMapRoute.style(&"advance", false)
 	var issued := StaffMapRoute.style(&"advance", true)
 	assert_eq(preview["alpha"], 1.0)
-	assert_true(preview["dots"])
-	assert_true(preview["amber_target"])
+	assert_true(preview["planned"])
 	assert_eq(issued["alpha"], 0.82)
-	assert_false(issued["dots"])
-	assert_false(issued["amber_target"])
+	assert_false(issued["planned"])
 
 
 func test_style_per_posture() -> void:
-	assert_true(StaffMapRoute.style(&"march", false)["dashed"])
-	assert_false(StaffMapRoute.style(&"advance", false)["dashed"])
-	assert_false(StaffMapRoute.style(&"defend", false)["dashed"])
 	assert_true(StaffMapRoute.style(&"defend", true)["defend_arc"])
 	assert_false(StaffMapRoute.style(&"march", true)["defend_arc"])
 
@@ -106,28 +100,6 @@ func test_posture_for_key() -> void:
 	assert_eq(StaffMapRoute.posture_for_key(3), &"defend")
 	assert_eq(StaffMapRoute.posture_for_key(4), &"")
 	assert_eq(StaffMapRoute.posture_for_key(0), &"")
-
-
-func test_dashes_cut_a_line() -> void:
-	var line := PackedVector2Array([Vector2(0, 0), Vector2(10, 0)])
-	var dashes := StaffMapRoute.dashes(line, 2.0, 1.0)
-	assert_eq(dashes.size(), 4, "0-2, 3-5, 6-8, 9-10")
-	assert_eq((dashes[0] as PackedVector2Array)[1], Vector2(2, 0))
-	assert_eq((dashes[1] as PackedVector2Array)[0], Vector2(3, 0))
-	var last: PackedVector2Array = dashes[3]
-	assert_eq(last[last.size() - 1], Vector2(10, 0), "ends on the last point")
-	assert_eq(
-		StaffMapRoute.dashes(PackedVector2Array([Vector2.ZERO, Vector2(1, 0)]), 2.0, 1.0).size(), 1
-	)
-
-
-func test_dashes_follow_a_corner() -> void:
-	var line := PackedVector2Array([Vector2(0, 0), Vector2(3, 0), Vector2(3, 3)])
-	var dashes := StaffMapRoute.dashes(line, 4.0, 1.0)
-	var corner := false
-	for dash: PackedVector2Array in dashes:
-		corner = corner or dash.has(Vector2(3, 0))
-	assert_true(corner, "a dash bends round the corner")
 
 
 func test_preview_in_posture_uses_the_posture_numbers() -> void:
@@ -150,19 +122,27 @@ func _click_hex(c: Vector2i) -> void:
 	_map.click_at(_map.hex_screen_position(c))
 
 
+## The posture button lit in the slot of `formation`.
+func _lit_posture(formation: Formation) -> StringName:
+	var postures := _map.hud().details_of(formation.id).postures
+	for posture: StringName in postures:
+		if (postures[posture] as HudButton).button_pressed:
+			return posture
+	return &""
+
+
 func _slot(index: int) -> Dictionary:
 	return _map.order_ring().slots()[index]
 
 
-func test_selecting_an_own_formation_shows_the_panel_rows_but_no_picker() -> void:
+func test_selecting_an_own_formation_lights_its_slot_but_opens_no_arc() -> void:
 	var formation := _own()
 	_map.select_formation(formation.id)
-	assert_true(_map.formation_panel().order_visible())
-	assert_eq(_map.formation_panel().value_text("POSTURE"), "[3] DEFEND")
-	assert_eq(_map.formation_panel().value_text("ORDER"), "NONE")
+	_map.debug_sync()
+	assert_eq(_lit_posture(formation), formation.posture)
+	assert_false(_map.hud().details_of(formation.id).cancel.visible, "nothing to cancel")
 	assert_false(_map.order_ring().is_open())
-	_map.select_formation(_enemy().id)
-	assert_false(_map.formation_panel().order_visible())
+	assert_true(_map.hud().details_of(_enemy().id) == null, "no orders for the other side")
 
 
 func test_issue_order_creates_a_command_and_keeps_the_arrow_after_deselect() -> void:
@@ -175,8 +155,7 @@ func test_issue_order_creates_a_command_and_keeps_the_arrow_after_deselect() -> 
 	assert_eq(formation.order.destination, target)
 	_map.select_formation(&"")
 	assert_eq(_map.orders().shown_ids(), [formation.id] as Array[StringName])
-	assert_true(_map.counters().counter(formation.id).has_order, "order mark on the counter")
-	assert_eq(_map.turn_bar().end_button().detail.begins_with("ORDERS 1 / "), true)
+	assert_true(_map.hud().details_of(formation.id).cancel.visible, "the slot can cancel it")
 
 
 func test_left_click_on_a_hex_marches_whatever_the_posture() -> void:
@@ -188,7 +167,6 @@ func test_left_click_on_a_hex_marches_whatever_the_posture() -> void:
 	assert_eq(formation.order.destination, target)
 	assert_eq(formation.posture, &"march")
 	assert_eq(_map.selected_formation(), &"", "done with this one")
-	assert_eq(_map.formation_panel().value_text("POSTURE"), "[1] MARCH")
 
 
 func test_left_click_on_an_enemy_orders_an_attack() -> void:
@@ -196,7 +174,7 @@ func test_left_click_on_an_enemy_orders_an_attack() -> void:
 	var enemy := _enemy()
 	formation.posture = &"march"
 	_map.select_formation(formation.id)
-	_map.click_at(_map.counter_screen_position(enemy.id))
+	_map.click_at(_frame_centre(enemy.id))
 	assert_true(formation.order != null, "order given")
 	assert_eq(formation.order.destination, enemy.coord)
 	assert_eq(formation.posture, &"advance")
@@ -206,7 +184,7 @@ func test_left_click_on_an_own_counter_selects_it() -> void:
 	var formation := _own()
 	var other := _enemy()
 	_map.select_formation(other.id)
-	_map.click_at(_map.counter_screen_position(formation.id))
+	_map.click_at(_frame_centre(formation.id))
 	assert_eq(_map.selected_formation(), formation.id)
 
 
@@ -309,21 +287,14 @@ func test_ring_cancel_segment_only_with_an_order() -> void:
 	assert_false(_map.order_ring().is_open())
 
 
-func test_ring_card_shows_the_route_numbers_of_the_hovered_segment() -> void:
+func test_pointing_at_an_order_of_the_arc_names_its_posture() -> void:
 	var formation := _own()
-	var target := _far_hex(formation, 6)
 	_map.select_formation(formation.id)
-	_map.right_click_at(_map.hex_screen_position(target))
+	_map.right_click_at(_map.hex_screen_position(_far_hex(formation, 6)))
 	var ring := _map.order_ring()
 	ring.ring().hovered = 1
 	ring.ring().slot_hovered.emit(1)
-	assert_true(ring.card().visible)
 	assert_eq(ring.hovered_posture(), &"advance")
-	var model := StaffMapOrderRingModel.build(_map.simulation().state, formation, target)
-	var state := _map.simulation().state
-	var preview := StaffMapRoute.preview_in_posture(state, formation, target, &"advance")
-	var turns: int = preview["turns"]
-	assert_eq(model["details"][1]["effects"][2], {"label": "TURNS", "value": str(turns)})
 
 
 func test_ring_closes_when_the_selection_changes_or_it_is_not_your_turn() -> void:
@@ -359,11 +330,10 @@ func test_posture_change_keeps_the_order_and_restyles_the_arrow() -> void:
 	var target := _far_hex(formation)
 	_map.select_formation(formation.id)
 	_map.issue_order(target)
-	assert_true(_map.orders().style_of(formation.id)["dashed"])
+	assert_false(_map.orders().style_of(formation.id)["defend_arc"])
 	_map.set_posture(&"defend")
 	assert_eq(formation.order.destination, target)
 	assert_true(_map.orders().style_of(formation.id)["defend_arc"])
-	assert_false(_map.orders().style_of(formation.id)["dashed"])
 
 
 func test_cancel_keys_remove_the_order() -> void:
@@ -376,7 +346,6 @@ func test_cancel_keys_remove_the_order() -> void:
 		_key(key)
 		assert_true(formation.order == null)
 		assert_eq(_map.orders().shown_ids().size(), 0)
-		assert_false(_map.counters().counter(formation.id).has_order)
 
 
 func test_rejection_shows_a_toast_and_changes_nothing() -> void:
@@ -407,9 +376,7 @@ func test_arrows_are_restored_from_the_state_alone() -> void:
 	formation.posture = &"march"
 	_map.set_viewer(_own().owner_id)  # the view re-reads the state
 	assert_eq(_map.orders().shown_ids(), [formation.id] as Array[StringName])
-	assert_true(_map.counters().counter(formation.id).has_order)
-	assert_true(_map.orders().style_of(formation.id)["dashed"])
-	assert_false(_map.orders().style_of(formation.id)["dots"], "issued: no dots")
+	assert_false(_map.orders().style_of(formation.id)["planned"], "issued")
 
 
 func test_enemy_orders_stay_hidden() -> void:
@@ -422,7 +389,6 @@ func test_enemy_orders_stay_hidden() -> void:
 	assert_false(
 		_map.counters().counter(enemy.id).is_own(), "the mark is drawn for own counters only"
 	)
-	assert_false(_map.formation_panel().order_visible())
 
 
 func test_ring_has_the_info_slot_on_a_hex() -> void:
@@ -437,15 +403,14 @@ func test_ring_has_the_info_slot_on_a_hex() -> void:
 	assert_false(_map.order_ring().is_on_counter())
 
 
-func test_info_slot_opens_the_panel_without_a_command() -> void:
+func test_info_slot_opens_the_facts_without_a_command() -> void:
 	var formation := _own()
 	_map.select_formation(formation.id)
 	_map.right_click_at(_map.hex_screen_position(_far_hex(formation)))
 	var history := _map.simulation().history.size()
 	_key(KEY_5)
 	assert_false(_map.order_ring().is_open())
-	assert_true(_map.formation_panel().visible)
-	assert_eq(_map.formation_panel().formation_id, formation.id)
+	assert_eq(_map.hud().info_id(), formation.id)
 	assert_eq(_map.simulation().history.size(), history)
 	_map.close_info()
 
@@ -455,7 +420,7 @@ func test_key_i_picks_info_in_an_open_ring() -> void:
 	_map.select_formation(formation.id)
 	_map.right_click_at(_map.hex_screen_position(_far_hex(formation)))
 	_key(KEY_I)
-	assert_true(_map.formation_panel().visible)
+	assert_eq(_map.hud().info_id(), formation.id)
 	_map.close_info()
 
 
@@ -463,7 +428,7 @@ func test_right_click_on_an_own_counter_opens_the_info_ring() -> void:
 	var formation := _own()
 	var ring := _map.order_ring()
 	_map._raise_marker(&"")  # an installation beside it may lie on top since an earlier click
-	assert_true(_map.right_click_at(_map.counter_screen_position(formation.id)))
+	assert_true(_map.right_click_at(_frame_centre(formation.id)))
 	assert_true(ring.is_open())
 	assert_true(ring.is_on_counter())
 	assert_eq(_map.selected_formation(), formation.id)
@@ -471,35 +436,33 @@ func test_right_click_on_an_own_counter_opens_the_info_ring() -> void:
 		assert_true(_slot(i)["empty"], "no postures on the counter itself")
 	assert_false(_slot(4)["empty"])
 	ring.activate(4)
-	assert_true(_map.formation_panel().visible)
+	assert_eq(_map.hud().info_id(), formation.id)
 	_map.close_info()
 
 
-func test_right_click_on_a_hostile_counter_opens_the_panel_directly() -> void:
+func test_right_click_on_a_hostile_counter_opens_the_facts_directly() -> void:
 	var enemy := _enemy()
-	assert_false(_map.right_click_at(_map.counter_screen_position(enemy.id)))
+	assert_false(_map.right_click_at(_frame_centre(enemy.id)))
 	assert_false(_map.order_ring().is_open())
-	assert_true(_map.formation_panel().visible)
-	assert_eq(_map.formation_panel().formation_id, enemy.id)
-	assert_true(_map.formation_panel().hostile)
+	assert_eq(_map.hud().info_id(), enemy.id)
 	_map.close_info()
 
 
-func test_key_i_toggles_the_panel_and_esc_closes_it_first() -> void:
+func test_key_i_toggles_the_facts_and_esc_closes_it_first() -> void:
 	var formation := _own()
 	_map.select_formation(formation.id)
-	assert_false(_map.formation_panel().visible)
+	assert_eq(_map.hud().info_id(), &"")
 	_key(KEY_I)
-	assert_true(_map.formation_panel().visible)
+	assert_eq(_map.hud().info_id(), formation.id)
 	_key(KEY_ESCAPE)
-	assert_false(_map.formation_panel().visible)
-	assert_eq(_map.selected_formation(), formation.id, "Esc closed the panel only")
+	assert_eq(_map.hud().info_id(), &"")
+	assert_eq(_map.selected_formation(), formation.id, "Esc closed the facts only")
 	_key(KEY_I)
 	_key(KEY_I)
-	assert_false(_map.formation_panel().visible)
+	assert_eq(_map.hud().info_id(), &"")
 
 
-func test_the_open_panel_follows_a_click_on_another_counter() -> void:
+func test_open_facts_stay_when_another_symbol_is_chosen() -> void:
 	var formation := _own()
 	var other: Formation = null
 	for f in _map.simulation().state.formations:
@@ -509,8 +472,7 @@ func test_the_open_panel_follows_a_click_on_another_counter() -> void:
 	_map.select_formation(formation.id)
 	_map.open_info(formation.id)
 	_map.select_formation(other.id)
-	assert_true(_map.formation_panel().visible, "stays open")
-	assert_eq(_map.formation_panel().formation_id, other.id, "and switches")
+	assert_eq(_map.hud().info_id(), formation.id, "they stay until closed")
 	_map.close_info()
 
 
@@ -537,7 +499,7 @@ func test_right_click_on_an_enemy_counter_with_own_selected_opens_the_order_ring
 	var formation := _own()
 	var enemy := _enemy()
 	_map.select_formation(formation.id)
-	assert_true(_map.right_click_at(_map.counter_screen_position(enemy.id)))
+	assert_true(_map.right_click_at(_frame_centre(enemy.id)))
 	var ring := _map.order_ring()
 	assert_true(ring.is_open())
 	assert_eq(ring.hex(), enemy.coord)
@@ -568,3 +530,9 @@ func test_head_at_nearest_wins_and_tie_is_the_smaller_id() -> void:
 
 func test_head_at_empty() -> void:
 	assert_eq(StaffMapOrders.head_at(Vector2.ZERO, {}), &"")
+
+
+## Where the symbol of a formation is drawn and clicked (it floats over its place).
+func _frame_centre(id: StringName) -> Vector2:
+	var symbol := _map.counters().counter(id)
+	return symbol.position + symbol.frame_rect().get_center()

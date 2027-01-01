@@ -1,21 +1,17 @@
 class_name UnitLabel
-extends PanelContainer
-## The unit marker (TASK-111): a compact fixed-pixel tag – faction tab, class icon
-## (UnitClassIcon), abbreviation and HP bar (HUD Control) – anchored ANCHOR_OFFSET px above the
-## screen position of the unit's ground point, or MODEL_GAP px above the top of the model's screen
-## box when that is higher (close zoom), so it never covers the model. Style from docs/design
-## (scene.js "units" labels). Positioned by the owner via place(); overlap_shifts / pick are
-## the owner's layout and click helpers.
+extends Control
+## A unit over the battlefield (TASK-111, look: docs/design/hud_v4/hud_and_map.html): the frame of
+## HudUnitSymbol (own rectangle, enemy diamond, NATO blue, Russia red) with the class glyph and the
+## strength as dots, on a thin stem ANCHOR_OFFSET px above the screen position of the unit's ground
+## point, or MODEL_GAP px above the top of the model's screen box when that is higher (close zoom),
+## so it never covers the model. The name stands beside enemies and the own unit that is selected
+## or pointed at. Positioned by the owner via place(); overlap_shifts / pick are the owner's layout
+## and click helpers.
 
-const BACKGROUND := Color(14 / 255.0, 16 / 255.0, 13 / 255.0, 0.82)
-const BORDER := Color(1.0, 1.0, 1.0, 0.14)
-const TRACK := Color(1.0, 1.0, 1.0, 0.15)
-const TAB_SIZE := Vector2(4, 15)
-const BAR_WIDTH := 26
-const BAR_HEIGHT := 4
-const GAP := 5
-const ICON_GAP := 4
+const DOTS := StaffMapFormations.SEGMENTS
 const DONE_OPACITY := 0.55
+const NAME_SIZE := 11
+const NAME_GAP := 5.0
 ## Pixels between the ground point's screen position and the marker's bottom edge.
 const ANCHOR_OFFSET := 18.0
 ## Pixels between the top of the model's projected bounding box and the marker's bottom edge.
@@ -23,83 +19,93 @@ const MODEL_GAP := 6.0
 
 ## Pixels the owner moved this marker up to clear a closer one (overlap_shifts), kept by place().
 var shift := 0.0
-
-var _tab := ColorRect.new()
-var _icon := UnitClassIcon.new()
-var _fill := ColorRect.new()
-var _text := Label.new()
+var unit_class: StringName = &""
+var title := ""
+var _nato := true
+var _own := true
+var _lit := DOTS
+var _stem := ANCHOR_OFFSET
+var _selected := false
+var _hovered := false
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	var style := StyleBoxFlat.new()
-	style.bg_color = BACKGROUND
-	style.set_border_width_all(1)
-	style.border_color = BORDER
-	style.content_margin_left = 2
-	style.content_margin_top = 2
-	style.content_margin_right = 5
-	style.content_margin_bottom = 2
-	add_theme_stylebox_override(&"panel", style)
-
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override(&"separation", GAP)
-	add_child(row)
-
-	_tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tab.custom_minimum_size = TAB_SIZE
-	row.add_child(_tab)
-
-	# The icon sits ICON_GAP after the tab (the row's GAP is the separation of the other parts).
-	var lead := HBoxContainer.new()
-	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lead.add_theme_constant_override(&"separation", ICON_GAP)
-	lead.add_child(_icon)
-	_text.theme_type_variation = &"UnitTagLabel"
-	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	lead.add_child(_text)
-	row.add_child(lead)
-
-	var bar := Control.new()
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.custom_minimum_size = Vector2(BAR_WIDTH, BAR_HEIGHT)
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var track := ColorRect.new()
-	track.color = TRACK
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bar.add_child(track)
-	_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fill.size = Vector2(BAR_WIDTH, BAR_HEIGHT)
-	bar.add_child(_fill)
-	row.add_child(bar)
+	HudSize.track(self)
 
 
-func setup(
-	short_name: String, faction_color: Color, hp: int, max_hp: int, unit_class := &""
-) -> void:
-	_text.text = short_name
-	_tab.color = faction_color
-	_icon.setup(unit_class, faction_color)
+func apply_hud_size() -> void:
+	var frame := HudUnitSymbol.OWN if _own else Vector2.ONE * HudUnitSymbol.ENEMY
+	var width := maxf(HudSize.px(frame.x), HudPaint.dots_width(DOTS))
+	var below := HudUnitSymbol.dots_below(_own) + HudSize.px(HudPaint.DOT_RADIUS + 1.0)
+	size = Vector2(width, HudSize.px(frame.y * 0.5 + 1.0) + below).ceil()
+	queue_redraw()
+
+
+## `words` = the unit's name (already translated); `own` = the viewer's unit.
+func setup(words: String, nato: bool, own: bool, hp: int, max_hp: int, class_id := &"") -> void:
+	title = words
+	_nato = nato
+	_own = own
+	unit_class = class_id
 	set_hp(hp, max_hp)
-
-
-func class_icon() -> UnitClassIcon:
-	return _icon
+	apply_hud_size()
 
 
 func set_hp(hp: int, max_hp: int) -> void:
-	_fill.size = Vector2(UnitStatus.hp_fill_width(hp, max_hp, BAR_WIDTH), BAR_HEIGHT)
-	_fill.color = UiPalette.hp_color(hp, max_hp)
-	size = get_combined_minimum_size()
+	_lit = StaffMapFormations.lit_segments(hp, max_hp)
+	queue_redraw()
+
+
+## Dots lit now.
+func lit() -> int:
+	return _lit
 
 
 func set_done(done: bool) -> void:
 	modulate.a = DONE_OPACITY if done else 1.0
+
+
+func set_state(selected: bool, hovered: bool) -> void:
+	_selected = selected
+	_hovered = hovered
+	queue_redraw()
+
+
+func shows_name() -> bool:
+	return title != "" and (not _own or _selected or _hovered)
+
+
+func _middle() -> Vector2:
+	var frame := HudUnitSymbol.OWN.y if _own else HudUnitSymbol.ENEMY
+	return Vector2(size.x * 0.5, HudSize.px(frame * 0.5 + 1.0))
+
+
+## Where the name stands beside the symbol `rect`: at the right, at the left when the screen ends.
+func _name_rect(rect: Rect2) -> Rect2:
+	var extent := Vector2(HudPaint.text_width(title, NAME_SIZE), HudSize.px(15.0))
+	var gap := HudSize.px(NAME_GAP)
+	var top := rect.position.y + _middle().y - extent.y * 0.5
+	var right := Rect2(Vector2(rect.end.x + gap, top), extent)
+	if is_inside_tree() and right.end.x > get_viewport_rect().size.x:
+		right.position.x = rect.position.x - gap - extent.x
+	return right
+
+
+func _draw() -> void:
+	var side := HudColors.side(_nato)
+	var middle := _middle()
+	var foot := Vector2(middle.x, size.y + _stem)
+	var top := Vector2(middle.x, size.y)
+	draw_line(top, foot, Color(side, 0.8), maxf(1.0, HudSize.factor()), true)
+	HudUnitSymbol.draw_mark(self, middle, _nato, _own, unit_class, _lit, DOTS, _selected, _hovered)
+	if shows_name():
+		var rect := _name_rect(Rect2(position, size))
+		var at := Vector2(
+			rect.position.x - position.x, HudPaint.centred_baseline(middle.y, NAME_SIZE)
+		)
+		HudPaint.text(self, at, title, NAME_SIZE, Color.WHITE if _nato else HudColors.RUSSIA_TEXT)
 
 
 ## Screen point of the marker's bottom centre for a unit whose ground point projects to
@@ -111,9 +117,21 @@ static func anchor(ground_screen: Vector2, model_top := INF) -> Vector2:
 	return Vector2(ground_screen.x, y)
 
 
-## The marker's screen rectangle (before the overlap shift) for that anchor.
+## The symbol's screen rectangle (before the overlap shift) for that anchor, without the name.
 func rect_at(anchor_point: Vector2) -> Rect2:
 	return Rect2(anchor_point - Vector2(size.x / 2.0, size.y), size)
+
+
+## The same with the name when it is shown.
+func full_rect_at(anchor_point: Vector2) -> Rect2:
+	var rect := rect_at(anchor_point)
+	return rect.merge(_name_rect(rect)) if shows_name() else rect
+
+
+## True when screen point `point` is on the symbol or its name as drawn.
+func covers(point: Vector2) -> bool:
+	var rect := Rect2(position, size)
+	return rect.has_point(point) or (shows_name() and _name_rect(rect).has_point(point))
 
 
 ## Puts the label at anchor() of the screen projection of `ground_point` (moved up by `shift`);
@@ -128,6 +146,12 @@ func place(camera: Camera3D, ground_point: Vector3, model_top := INF) -> void:
 ## place() for a ground point already projected to `ground_screen`.
 func place_at(ground_screen: Vector2, model_top := INF) -> void:
 	visible = true
+	var lift := (
+		ANCHOR_OFFSET if ground_screen.y - ANCHOR_OFFSET <= model_top - MODEL_GAP else MODEL_GAP
+	)
+	if not is_equal_approx(_stem, lift + shift):
+		_stem = lift + shift
+		queue_redraw()
 	position = (rect_at(anchor(ground_screen, model_top)).position - Vector2(0.0, shift)).round()
 
 

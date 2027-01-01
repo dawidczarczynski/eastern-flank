@@ -122,7 +122,7 @@ static func other_bloc(state: OperationalState, viewer: int) -> Array[Dictionary
 					(
 						TranslationServer.translate("%s requested %s")
 						% [
-							StaffMapTurnBar.side_name(state, definition.side),
+							StaffMapFormations.side_name(state, definition.side),
 							TranslationServer.translate(definition.display_name),
 						]
 					),
@@ -237,7 +237,7 @@ static func toast_text(state: OperationalState, viewer: int, event: Dictionary) 
 				)
 			var text := (
 				TranslationServer.translate("%s requested %s")
-				% [StaffMapTurnBar.side_name(state, definition.side), title]
+				% [StaffMapFormations.side_name(state, definition.side), title]
 			)
 			if not event.get("responses", []).is_empty():
 				text += " – " + TranslationServer.translate("a free response is open")

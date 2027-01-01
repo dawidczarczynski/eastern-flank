@@ -35,7 +35,7 @@ static func build(state: GameState, viewer: int, turn: int, player: int) -> Dict
 
 static func _title(state: GameState, turn: int, player: int, enemy: bool) -> String:
 	if enemy:
-		return _t("Turn %d, %s is moving") % [turn, _t(UiPalette.faction_name(state, player))]
+		return _t("Turn %d, %s is moving") % [turn, _t(FactionLook.name_of(state, player))]
 	var limit := state.objectives.turn_limit
 	return _t("Turn %d of %d") % [turn, limit] if limit > 0 else _t("Turn %d") % turn
 
@@ -76,7 +76,7 @@ static func _events(
 static func _side_name(state: GameState, nato: bool) -> String:
 	for player in state.player_count:
 		if BattleKnowledge.is_nato(state, player) == nato:
-			return _t(UiPalette.faction_name(state, player))
+			return _t(FactionLook.name_of(state, player))
 	return ""
 
 

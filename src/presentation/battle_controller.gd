@@ -109,6 +109,7 @@ var _eased_to := -1  # the target of Fire the camera went to last
 var _hud: BattleHud
 ## What the player may know of the units; the HUD, the minimap and the unit views ask it.
 var _knowledge := BattleKnowledge.new()
+var _names: BattleNames  # what the markers over the units say
 ## Metre point (Vector2) on the ground under the cursor, null off the map; _hovered_unit_id is the
 ## unit under it.
 var _hover_point: Variant = null
@@ -1556,6 +1557,11 @@ func _create_unit_view(unit: Unit) -> void:
 	if _sim.state.vehicle_level or _debug_condition:
 		view.condition = UnitCondition.new(_wrecks.smoke_pool())
 	view.concealed = _hides(unit.owner_id)
+	view.nato = BattleKnowledge.is_nato(_sim.state, unit.owner_id)
+	view.own = unit.owner_id == human_player
+	if _names == null:
+		_names = BattleNames.new(_sim.state, human_player)
+	view.marker_name = _names.unit_name(unit)
 	view.terrain_at = _terrain_at
 	view.footprint_radius = _sim.state.radius_of(unit) * _overlays.units_per_metre
 	_ground_view(view)
@@ -1617,6 +1623,9 @@ func _layout_markers() -> void:
 			views.append(view)
 			rects.append(rect)
 			depths.append(view.distance_to_camera())
+	for tag_rect in _objective_markers.tag_rects():
+		rects.append(tag_rect)
+		depths.append(-1.0)  # nearer than any unit: a goal's name keeps its place
 	var shifts := UnitLabel.overlap_shifts(rects, depths)
 	for i in views.size():
 		views[i].set_marker_shift(shifts[i])

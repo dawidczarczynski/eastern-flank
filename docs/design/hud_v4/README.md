@@ -1,6 +1,6 @@
 # HUD v4 – accepted 2026-12-28 (ADR 0057)
 
-The look of the whole game: battle and operational map, blue and see-through, without panels. Open [hud_and_map.html](hud_and_map.html) in a browser; it is clickable. Implementation: TASK-346a to 346h; only the splash screen is in the game. Until a screen is rebuilt, its code follows `hud_v3/` or `operational_map/`.
+The look of the whole game: battle and operational map, blue and see-through, without panels. Open [hud_and_map.html](hud_and_map.html) in a browser; it is clickable. Implementation: TASK-346a to 346l, done for every screen. `hud_v3/` and `operational_map/` are superseded.
 
 | File | Contents |
 |---|---|

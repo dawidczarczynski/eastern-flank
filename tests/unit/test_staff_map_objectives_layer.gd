@@ -11,7 +11,6 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
 	_map.auto_build = false
 	_map.viewer_player = 0
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
@@ -41,14 +40,14 @@ func test_layer_shows_only_the_viewers_objectives_and_is_on_by_default() -> void
 	assert_true(layer.is_shown())
 
 
-func test_main_tag_hangs_between_the_two_ends() -> void:
+func test_main_words_stand_beside_the_road() -> void:
 	var layer := _map.objectives_layer()
 	var def := _map.simulation().state.definition
 	var row: Dictionary = layer.rows()[0]
-	assert_eq(row["tag"], "SUWAŁKI ↔ KAUNAS ▪ CONNECTED +%d" % def.gap_open_points)
+	assert_true(String(row["words"]).contains("+%d" % def.gap_open_points))
 	var a := _map._screen_of_hex(def.nato_link_from)
 	var b := _map._screen_of_hex(def.nato_link_to)
-	assert_true(absf(layer.hit_rect(0).get_center().x - (a.x + b.x) * 0.5) < 1.0)
+	assert_true(layer.hit_rect(0).grow(40.0).intersects(Rect2(a, Vector2.ONE).expand(b)))
 
 
 func test_click_on_the_main_tag_or_an_end_opens_the_window_on_its_row() -> void:
@@ -93,7 +92,7 @@ func test_key_toggle_hides_and_the_window_forces_it_back() -> void:
 	var layer := _map.objectives_layer()
 	_map.toggle_objective_layer()
 	assert_false(layer.is_shown())
-	assert_eq(_map.options_window().option(StaffMap.ACTION_OBJECTIVE_LAYER).state_text(), "OFF")
+	assert_eq(_map.options_window().option(StaffMap.ACTION_OBJECTIVE_LAYER).state_text(), "Off")
 	_map.open_objectives()
 	assert_true(layer.is_shown(), "forced while the window is open")
 	_map.close_objectives()

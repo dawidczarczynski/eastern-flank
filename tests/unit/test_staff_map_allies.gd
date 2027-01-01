@@ -44,6 +44,10 @@ func test_neutral_country_adds_nothing_then_belligerent_adds_three() -> void:
 	assert_eq(notice.message(), "Lithuania joins NATO – 3 formations")
 	assert_eq(notice.formation_ids().size(), 3)
 	_map.select_formation(joined[0])
-	assert_eq(_map.formation_panel().value_text("Country"), "LITHUANIA")
+	_map.open_info(joined[0])
+	var facts: Array[String] = []
+	for line in (_map.hud().get(&"_info") as Control).get_children():
+		facts.append(line.get(&"text"))
+	assert_true(facts.has("Lithuania"), str(facts))
 	notice.press_show()
 	assert_true(_map.zoom() > _map.zoom_limits().x, "Show zooms in (min zoom pins the camera)")

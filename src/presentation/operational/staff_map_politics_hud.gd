@@ -31,7 +31,7 @@ func _init(
 	_palette = palette
 	_toast = toast
 	_politics = StaffMapPolitics.create(view.terrain(), imported, palette)
-	_card = StaffMapCountryCard.new(palette.hud_v4)
+	_card = StaffMapCountryCard.new()
 	_card.position = Vector2(16, 130)
 	hud.add_child(_card)
 	if debug:
@@ -64,7 +64,7 @@ func refresh(viewer: int) -> void:
 	if _politics != null:
 		_politics.apply(state, viewer)
 	if _card.visible:
-		_card.show_info(StaffMapCountryCard.info(state, viewer, _card.country_id()), _palette)
+		_card.show_info(StaffMapCountryCard.info(state, viewer, _card.country_id()))
 	if _panel != null and _panel.visible:
 		_panel.show_state(state)
 
@@ -79,7 +79,7 @@ func toggle_tint() -> void:
 
 
 func open_card(country_id: StringName) -> void:
-	_card.show_info(StaffMapCountryCard.info(_simulation.state, _viewer, country_id), _palette)
+	_card.show_info(StaffMapCountryCard.info(_simulation.state, _viewer, country_id))
 	if _panel != null:
 		_panel.hide()
 

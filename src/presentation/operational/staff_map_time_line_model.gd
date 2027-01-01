@@ -35,6 +35,13 @@ static func build(state: OperationalState, viewer: int) -> Dictionary:
 	}
 
 
+## Why the move can not be ended now (a rejection of EndOperationalTurnCommand); "" = it can.
+static func end_turn_blocker(state: OperationalState) -> String:
+	if not state.result.is_empty():
+		return "operation_over"
+	return EndOperationalTurnCommand.new().validate(state)
+
+
 ## "15 June, 06:00 to 18:00".
 static func title(turn: int, start_date: String) -> String:
 	var hours := OperationalClock.time_of_day(turn).split("–")

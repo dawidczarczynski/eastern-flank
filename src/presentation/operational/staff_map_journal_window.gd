@@ -11,8 +11,8 @@ extends StaffMapScrollWindow
 
 signal entry_chosen(coord: Vector2i)
 
-const GLASS_WIDTH := 360.0
-const INNER := GLASS_WIDTH - 24.0
+const WIDTH := 360.0
+const INNER := WIDTH - 24.0
 const PAGE := 20
 const SIGN_SIZE := 14.0
 const TEXT_WIDTH := INNER - SIGN_SIZE - 22.0
@@ -87,7 +87,7 @@ class JournalRow:
 
 
 func _init() -> void:
-	super(GLASS_WIDTH)
+	super(WIDTH)
 	name = "JournalWindow"
 	_head.add_child(_build_filters())
 	_scroll.get_v_scroll_bar().value_changed.connect(_on_scrolled)

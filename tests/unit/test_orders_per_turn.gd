@@ -187,15 +187,5 @@ func test_the_ai_stays_within_the_limit_and_ends_the_turn() -> void:
 	assert_true(out["ended"])
 
 
-func test_orders_left_text_for_the_view() -> void:
-	var state := _state(3)
-	state.installations.append(_c2(0, 50))
-	state.installations.append(_c2(1, 100))
-	assert_eq(StaffMapOrders.orders_left_text(state, 0), "ORDERS LEFT 2 / 2")
-	OperationalSimulation.new(state).execute(_order(0))
-	assert_eq(StaffMapOrders.orders_left_text(state, 0), "ORDERS LEFT 1 / 2")
-	assert_eq(StaffMapOrders.orders_left_text(state, 1), "ORDERS LEFT 4 / 4", "waiting side")
-
-
 func test_rejection_text() -> void:
 	assert_eq(StaffMapOrderRingModel.reason_text("no_orders_left"), "No orders left this turn.")

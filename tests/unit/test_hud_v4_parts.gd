@@ -76,10 +76,19 @@ func test_colours_match_the_readme() -> void:
 	_assert_colors("Battle, move", [HudColors.REACH])
 
 
+func _has_glyph(font: Font, ch: String) -> bool:
+	if font.has_char(ch.unicode_at(0)):
+		return true
+	for fallback in font.fallbacks:
+		if _has_glyph(fallback, ch):
+			return true
+	return false
+
+
 func _missing(font: Font, text: String) -> String:
 	var missing := {}
 	for ch in text:
-		if ch.unicode_at(0) > 32 and not HudTheme.has_glyph(font, ch):
+		if ch.unicode_at(0) > 32 and not _has_glyph(font, ch):
 			missing[ch] = true
 	return "".join(missing.keys())
 
@@ -119,7 +128,7 @@ func test_hud_size_is_stored_with_the_other_settings() -> void:
 	assert_eq(HudSize.percent, 150, "applied at the start")
 
 
-func test_hud_size_scales_the_new_parts_only() -> void:
+func test_hud_size_scales_the_parts_only() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var parts: Array[Control] = [
 		HudButton.new("End turn", HudButton.Kind.MAIN),
@@ -128,8 +137,6 @@ func test_hud_size_scales_the_new_parts_only() -> void:
 		HudRibbonSlot.new("Abrams 1"),
 		HudTimeLine.new(),
 	]
-	var old_button := MenuStyle.plate("OLD")
-	var old_size := old_button.get_combined_minimum_size()
 	var root_scale := tree.root.content_scale_factor
 	var heights: Array[float] = []
 	for part in parts:
@@ -141,12 +148,10 @@ func test_hud_size_scales_the_new_parts_only() -> void:
 			is_equal_approx(parts[i].custom_minimum_size.y, heights[i] * 1.5), str(parts[i])
 		)
 	assert_eq(parts[0].get_theme_font_size(&"font_size"), 18)
-	assert_eq(old_button.get_combined_minimum_size(), old_size)
 	assert_eq(tree.root.content_scale_factor, root_scale, "the 3D picture is not scaled")
 	assert_false(HudSize.choose(110))
 	for part in parts:
 		part.free()
-	old_button.free()
 
 
 func test_button_states_differ() -> void:

@@ -11,8 +11,8 @@ signal centre_requested(hexes: Array[Vector2i])
 ## The chosen line changed to one with `hexes` (or to none: empty).
 signal selection_changed(hexes: Array[Vector2i])
 
-const GLASS_WIDTH := 360.0
-const INNER := GLASS_WIDTH - 24.0
+const WIDTH := 360.0
+const INNER := WIDTH - 24.0
 const POINTS_WIDTH := 34.0
 const TEXT_WIDTH := INNER - POINTS_WIDTH - 24.0
 
@@ -63,7 +63,7 @@ class GoalRow:
 
 
 func _init() -> void:
-	super(GLASS_WIDTH)
+	super(WIDTH)
 	name = "ObjectivesWindow"
 
 

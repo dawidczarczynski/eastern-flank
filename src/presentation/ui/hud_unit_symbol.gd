@@ -16,7 +16,7 @@ const DISABLED_ALPHA := 0.4
 
 var nato := true
 var own := true
-var unit_class: StringName = &""  # HudShapes.class_glyph
+var unit_class: StringName = &""  # HudClassGlyph.CLASSES
 var strength := 0
 var strength_max := 0
 var title := ""
@@ -107,14 +107,53 @@ func _draw() -> void:
 		draw_polyline(focus, HudColors.ICE, HudPaint.stroke(1.0), true)
 
 
+## The frame with its class glyph around `centre` and the strength dots `dots_below` it, as the
+## symbols on the staff map and over the battlefield show it.
+static func draw_mark(
+	item: CanvasItem,
+	centre: Vector2,
+	is_nato: bool,
+	is_own: bool,
+	glyph: StringName,
+	filled: int,
+	total: int,
+	selected := false,
+	hovered := false
+) -> void:
+	var k := HudSize.factor()
+	var side := HudColors.side(is_nato)
+	var fill := HudColors.NATO_FILL if is_nato else HudColors.RUSSIA_FILL
+	if selected:
+		fill = HudColors.ICE if is_nato else HudColors.RUSSIA
+	elif hovered:
+		fill = Color(side.darkened(0.25), 0.95)
+	var outline := PackedVector2Array()
+	for point in frame(is_own):
+		outline.append(centre + point * k)
+	item.draw_colored_polygon(outline, fill)
+	outline.append(outline[0])
+	item.draw_polyline(outline, side, HudPaint.stroke(1.3), true)
+	draw_glyph(
+		item, glyph, centre, HudColors.INK if selected else side, k * (1.0 if is_own else 0.75)
+	)
+	var dot := HudColors.ICE if is_nato else HudColors.RUSSIA_DOT
+	var dots_at := centre + Vector2(-HudPaint.dots_width(total) * 0.5, dots_below(is_own))
+	HudPaint.dots(item, dots_at, filled, total, dot, dot)
+
+
+## Screen pixels from the middle of the frame down to the middle of the dots.
+static func dots_below(is_own: bool) -> float:
+	return HudSize.px(14.0 if is_own else 17.0)
+
+
 ## The glyph of a unit class around `centre`, also for the symbols of the staff map.
 static func draw_glyph(
 	item: CanvasItem, glyph: StringName, centre: Vector2, ink: Color, k: float
 ) -> void:
-	for part in HudShapes.class_glyph(glyph, OWN):
+	for part in HudClassGlyph.lines(glyph, OWN):
 		var points := PackedVector2Array()
 		for point in part:
 			points.append(centre + (point - OWN * 0.5) * k)
 		item.draw_polyline(points, ink, HudPaint.stroke(1.3), true)
-	for dot in HudShapes.class_glyph_dots(glyph, OWN):
+	for dot in HudClassGlyph.dots(glyph, OWN):
 		item.draw_circle(centre + (dot - OWN * 0.5) * k, 1.8 * k, ink, true, -1.0, true)

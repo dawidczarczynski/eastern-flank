@@ -1,9 +1,10 @@
 class_name StaffMapOrders
 extends RefCounted
-## The issued orders on the staff map (TASK-092d, look: docs/design/operational_map "Orders"):
-## one route per ordered formation of the viewed side, posture = line style, 82 % opacity without
-## dots. Redrawn from the OperationalState alone (`refresh`), so a scene rebuilt mid-game shows
-## the same arrows. The other side's orders stay hidden (fog is TASK-100). Read-only (rule 3).
+## The issued orders on the staff map (TASK-092d, look: docs/design/hud_v4/hud_and_map.html):
+## one route per ordered formation of the viewed side with the clock time of its arrival; the
+## selected one shows every time. Redrawn from the OperationalState alone (`refresh`), so a scene
+## rebuilt mid-game shows the same arrows. The other side's orders stay hidden (fog is TASK-100).
+## Read-only (rule 3).
 
 const HEAD_RADIUS := 14.0  # screen px within which a click grabs a head
 const GHOST_FACTOR := 0.35  # the ghost line's opacity, of the issued one
@@ -17,7 +18,7 @@ var _shown: Array[StringName] = []  # formation ids with a drawn route, in draw 
 var _fresh_ribbon: StaffMapRouteRibbon  # the order just issued settles here (TASK-153)
 var _fresh_id: StringName = &""
 var _ghost_id: StringName = &""  # the order being re-aimed: a dim line without marks (TASK-157)
-var _selected_id: StringName = &""  # HUD v4: its route shows every time
+var _selected_id: StringName = &""  # its route shows every time
 var _heads: Dictionary = {}  # formation id -> the 3D point of its order's head
 
 
@@ -32,37 +33,11 @@ func _init(
 	_relief = relief
 	_palette = palette
 	_movement = OperationalMovement.shipped()
-	marks.amber = palette.ui_amber
-	marks.alert = palette.ui_alert
-	marks.text_colour = palette.ui_text
-	marks.ink = Color(0.05, 0.06, 0.05)
-	if palette.hud_v4:
-		ribbon.use_look_v4()
-		marks.use_look_v4()
-
-
-## "ORDERS LEFT 3 / 4": the orders `player` may still issue this turn of the C2 limit (the whole
-## limit while it is the other side's move). Translated, upper case.
-static func orders_left_text(state: OperationalState, player: int) -> String:
-	var total := state.orders_per_turn(player)
-	var left := state.orders_left() if player == state.current_player else total
-	return (TranslationServer.translate("ORDERS LEFT %d / %d") % [left, total]).to_upper()
-
-
-## Ordered formations of `player` (the number n of "ORDERS n / m").
-static func ordered_count(state: OperationalState, player: int) -> int:
-	var n := 0
-	for formation in state.formations:
-		if formation.owner_id == player and formation.order != null:
-			n += 1
-	return n
 
 
 ## The ribbon of the order issued last: it is drawn at full opacity and settles to the issued one.
 func set_fresh_ribbon(ribbon: StaffMapRouteRibbon) -> void:
 	_fresh_ribbon = ribbon
-	if _palette.hud_v4:
-		ribbon.use_look_v4()
 
 
 ## The next `refresh` draws the order of `formation_id` on the fresh ribbon (&"" = none).
@@ -91,9 +66,9 @@ func set_ghost(formation_id: StringName) -> bool:
 	return true
 
 
-## HUD v4: the formation whose route shows every time mark. True when that changed.
+## The formation whose route shows every time mark. True when that changed.
 func set_selected(formation_id: StringName) -> bool:
-	if not _palette.hud_v4 or formation_id == _selected_id:
+	if formation_id == _selected_id:
 		return false
 	_selected_id = formation_id
 	return true
@@ -131,12 +106,12 @@ func set_line_scale(px_per_unit: float) -> void:
 func refresh(state: OperationalState, viewer: int) -> void:
 	_shown = []
 	_heads = {}
-	var groups := {}
-	var fresh_groups := {}
+	var lines: Array = []
+	var fresh_lines: Array = []
 	var entries: Array[Dictionary] = []
 	var colour := StaffMapFormations.side_colour(_palette, viewer).lightened(0.3)
 	var opacity := 1.0
-	var ghost_groups: Array[bool] = []
+	var has_ghost := false
 	for formation in state.formations:
 		if formation.owner_id != viewer or formation.order == null:
 			continue
@@ -152,33 +127,23 @@ func refresh(state: OperationalState, viewer: int) -> void:
 		var geometry := StaffMapRoutePreview.geometry_of(_relief, formation, preview)
 		var is_ghost := formation.id == _ghost_id and _fresh_ribbon != null
 		var is_fresh := (formation.id == _fresh_id or is_ghost) and _fresh_ribbon != null
-		var target_groups := fresh_groups if is_fresh else groups
-		var kind := StaffMapRouteRibbon.kind_of(style)
-		var times: Array[Dictionary] = []
-		if _palette.hud_v4:
-			kind = StaffMapRouteRibbon.kind_v4(formation.posture)
-			style["posture"] = formation.posture
-			times = StaffMapRoutePreview.times_of(
-				state, _relief, formation, preview, formation.posture
-			)
-			if formation.id != _selected_id:  # the others only say when they arrive
-				times = times.slice(times.size() - 1)
-		if not target_groups.has(kind):
-			target_groups[kind] = []
-		target_groups[kind].append_array(geometry["lines"])
+		var times := StaffMapRoutePreview.times_of(
+			state, _relief, formation, preview, formation.posture
+		)
+		if formation.id != _selected_id:  # the others only say when they arrive
+			times = times.slice(times.size() - 1)
+		(fresh_lines if is_fresh else lines).append(geometry["line"])
 		opacity = style["alpha"]
 		_shown.append(formation.id)
 		_heads[formation.id] = geometry["target"]
 		if is_ghost:
-			ghost_groups.append(true)
+			has_ghost = true
 			continue  # the lines are in; a ghost has no marks
 		(
 			entries
 			. append(
 				{
 					"start": geometry["start"],
-					"dots": geometry["dots"],
-					"stops": geometry["stops"],
 					"target": geometry["target"],
 					"before": geometry["before"],
 					"warnings":
@@ -190,22 +155,22 @@ func refresh(state: OperationalState, viewer: int) -> void:
 				}
 			)
 		)
-	if entries.is_empty() and fresh_groups.is_empty():
+	if entries.is_empty() and fresh_lines.is_empty():
 		_ribbon.clear()
 		if _fresh_ribbon != null:
 			_fresh_ribbon.clear()
 		_marks.clear()
 		return
-	if groups.is_empty():
+	if lines.is_empty():
 		_ribbon.clear()
 	else:
-		_ribbon.show_groups(groups, colour, opacity)
+		_ribbon.show_lines(lines, colour, opacity)
 	if _fresh_ribbon != null:
-		if fresh_groups.is_empty():
+		if fresh_lines.is_empty():
 			_fresh_ribbon.clear()
 		else:
-			_fresh_ribbon.show_groups(fresh_groups, colour, 1.0)
-			if not ghost_groups.is_empty():
+			_fresh_ribbon.show_lines(fresh_lines, colour, 1.0)
+			if has_ghost:
 				_fresh_ribbon.set_opacity(StaffMapRoute.ISSUED_ALPHA * GHOST_FACTOR)
 	if entries.is_empty():
 		_marks.clear()
@@ -223,12 +188,12 @@ func refresh_projection() -> void:
 	_marks.refresh()
 
 
-## HUD v4: the symbols' screen rects, no clock time is written over them.
+## The symbols' screen rects, no clock time is written over them.
 func keep_clear(rects: Array[Rect2]) -> void:
 	_marks.avoid = rects
 
 
-## Screen rects of the drawn clock times (HUD v4).
+## Screen rects of the drawn clock times.
 func time_rects() -> Array[Rect2]:
 	return _marks.time_rects()
 

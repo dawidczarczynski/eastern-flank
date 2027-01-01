@@ -63,8 +63,8 @@ func test_name_anchor_lies_on_a_hex_of_the_country() -> void:
 
 func test_card_info_carries_the_country() -> void:
 	var grid := Fixtures.plains_grid(1)
-	assert_eq(StaffMapCard.info(grid, Vector2i.ZERO, "LT")["country"], "LT")
-	assert_eq(StaffMapCard.info(grid, Vector2i.ZERO)["country"], "")
+	assert_eq(StaffMapHexText.info(grid, Vector2i.ZERO, "LT")["country"], "LT")
+	assert_eq(StaffMapHexText.info(grid, Vector2i.ZERO)["country"], "")
 
 
 func test_country_names_are_translated() -> void:

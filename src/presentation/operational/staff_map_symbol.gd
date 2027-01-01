@@ -1,10 +1,11 @@
 class_name StaffMapSymbol
-extends StaffMapCounter
-## A formation on the staff map in the HUD v4 look (TASK-346g, docs/design/hud_v4/hud_and_map.html):
+extends Control
+## A formation on the staff map (TASK-092b, TASK-346g; look: docs/design/hud_v4/hud_and_map.html):
 ## the frame of HudUnitSymbol (own rectangle, enemy diamond, NATO blue, Russia red) on a stem that
-## stands on the formation's place, strength as five dots, the short name beside it. Takes the
-## place of the hexagonal counter tile and keeps its states: hovered, selected (ice), moved (pale),
-## in contact (amber ring), posture mark, country tag, just joined.
+## stands on the formation's place, strength as five dots, the short name beside it. States:
+## hovered, selected (ice), moved (pale), in contact (amber ring), posture mark, country tag, just
+## joined. The control's origin is the formation's place; ignores the mouse - picking is a 2D hit
+## test in StaffMapCounters.
 
 const HIT := Vector2(34, 36)
 const DOTS := StaffMapFormations.SEGMENTS
@@ -12,7 +13,59 @@ const RING := Vector2(13, 6)
 const POSTURE_Y := -15.0  # over the frame
 const POSTURE_SIZE := 8.0
 const MOVED_ALPHA := 0.6
+const RING_SEGMENTS := 28
+const PULSE_SECONDS := 1.6
+const PULSE_GROW := 26.0
 
+var formation_id: StringName
+var formation_class: StringName
+var relation := StaffMapFormations.OWN
+var owner_id := 0
+var strength := 0
+var max_strength := 0
+
+var hovered := false:
+	set(value):
+		if hovered != value:
+			hovered = value
+			queue_redraw()
+var selected := false:
+	set(value):
+		if selected != value:
+			selected = value
+			queue_redraw()
+## The formation moved this turn (TASK-092e): pale, own side only.
+var moved := false:
+	set(value):
+		if moved != value:
+			moved = value
+			queue_redraw()
+## The formation is in contact (TASK-092e): a dashed ring on the ground.
+var in_contact := false:
+	set(value):
+		if in_contact != value:
+			in_contact = value
+			queue_redraw()
+## Country of origin of a joined ally (TASK-118): its ISO code stands behind the name.
+var country_tag := "":
+	set(value):
+		if country_tag != value:
+			country_tag = value
+			queue_redraw()
+## The formation's posture (TASK-158), drawn on own symbols while `show_posture` (zoom level 1
+## and closer).
+var posture: StringName = &"":
+	set(value):
+		if posture != value:
+			posture = value
+			queue_redraw()
+var show_posture := false:
+	set(value):
+		if show_posture != value:
+			show_posture = value
+			queue_redraw()
+## Remaining seconds of the "just joined" pulse ring (0 = none).
+var pulse_left := 0.0
 ## The frame's centre relative to the formation's place, screen px (StaffMapSymbolSpread).
 var head := Vector2(0, -StaffMapSymbolSpread.LIFT):
 	set(value):
@@ -28,9 +81,58 @@ var title_side := 1:
 var title := ""
 
 
-func setup(formation: Formation, viewer_player: int, palette: StaffMapPalette) -> void:
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	set_process(false)
+
+
+func setup(formation: Formation, viewer_player: int) -> void:
+	formation_id = formation.id
+	name = String(formation.id)
+	formation_class = formation.definition.formation_class
 	title = StaffMapForcesModel.short_name(formation)
-	super(formation, viewer_player, palette)
+	set_viewer(formation.owner_id, viewer_player)
+	set_strength(formation.strength(), formation.max_strength())
+
+
+func set_viewer(p_owner_id: int, viewer_player: int) -> void:
+	owner_id = p_owner_id
+	relation = StaffMapFormations.viewer_relation(p_owner_id, viewer_player)
+	queue_redraw()
+
+
+func set_strength(value: int, maximum: int) -> void:
+	strength = value
+	max_strength = maximum
+	queue_redraw()
+
+
+func is_own() -> bool:
+	return relation == StaffMapFormations.OWN
+
+
+func lit_segments() -> int:
+	return StaffMapFormations.lit_segments(strength, max_strength)
+
+
+## Drawn as moved (own formations only: the other side's moves are not shown).
+func is_moved() -> bool:
+	return moved and is_own()
+
+
+## A short expanding amber ring: the formation has just appeared (TASK-118).
+func start_pulse() -> void:
+	pulse_left = PULSE_SECONDS
+	set_process(true)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	pulse_left = maxf(pulse_left - delta, 0.0)
+	if pulse_left <= 0.0:
+		set_process(false)
+	queue_redraw()
 
 
 ## Another language: the short name again, the words are drawn anew.
@@ -80,7 +182,7 @@ func _shows_title() -> bool:
 
 
 func _draw() -> void:
-	if _palette == null:
+	if formation_id == &"":
 		return
 	var k := HudSize.factor()
 	var nato := owner_id == 0
@@ -89,26 +191,11 @@ func _draw() -> void:
 	self_modulate.a = MOVED_ALPHA if is_moved() and not selected and not hovered else 1.0
 	if in_contact:
 		_draw_contact(k)
-	var dots_y := (14.0 if own else 17.0) * k
-	draw_line(head + Vector2(0.0, dots_y), Vector2.ZERO, Color(side, 0.8), maxf(1.0, k), true)
+	var stem := head + Vector2(0.0, HudUnitSymbol.dots_below(own))
+	draw_line(stem, Vector2.ZERO, Color(side, 0.8), maxf(1.0, k), true)
 	draw_circle(Vector2.ZERO, 2.0 * k, side, true, -1.0, true)
-	var fill := HudColors.NATO_FILL if nato else HudColors.RUSSIA_FILL
-	if selected:
-		fill = HudColors.ICE if nato else HudColors.RUSSIA
-	elif hovered:
-		fill = Color(side.darkened(0.25), 0.95)
-	var outline := PackedVector2Array()
-	for point in HudUnitSymbol.frame(own):
-		outline.append(head + point * k)
-	draw_colored_polygon(outline, fill)
-	outline.append(outline[0])
-	draw_polyline(outline, side, HudPaint.stroke(1.3), true)
 	var glyph: StringName = MenuContinuePage.CLASS_GLYPHS.get(String(formation_class), &"")
-	var ink := HudColors.INK if selected else side
-	HudUnitSymbol.draw_glyph(self, glyph, head, ink, k * (1.0 if own else 0.75))
-	var dot := HudColors.ICE if nato else HudColors.RUSSIA_DOT
-	var dots_at := head + Vector2(-HudPaint.dots_width(DOTS) * 0.5, dots_y)
-	HudPaint.dots(self, dots_at, lit_segments(), DOTS, dot, dot)
+	HudUnitSymbol.draw_mark(self, head, nato, own, glyph, lit_segments(), DOTS, selected, hovered)
 	if _shows_title():
 		_draw_title(k, nato)
 	if show_posture and own and posture != &"":

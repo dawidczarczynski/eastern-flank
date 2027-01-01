@@ -273,7 +273,7 @@ func _hovered() -> bool:
 
 
 func _place() -> void:
-	var corner := (StaffMapWindow.GLASS_CORNER * HudSize.factor()).round()
+	var corner := (StaffMapWindow.CORNER * HudSize.factor()).round()
 	var floor_y := _viewport.y - StaffMapInsets.bottom - StaffMapWindow.MARGIN
 	for node: Control in [_card, _chip]:
 		node.reset_size()

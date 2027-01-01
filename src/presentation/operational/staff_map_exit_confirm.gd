@@ -1,17 +1,16 @@
 class_name StaffMapExitConfirm
 extends StaffMapWindow
-## Confirmation before the staff map leaves the operation for the main menu. Centred window (the
-## strike confirm frame): "Leave the operation?" and, when the operation has changed since the last
-## save, "Progress since the last save will be lost." with SAVE AND EXIT / EXIT WITHOUT SAVING /
-## CANCEL; with nothing to lose just EXIT / CANCEL. Holds no rules: emits `save_and_exit`,
-## `exit_confirmed` and `cancelled` (also on the X); the owner acts.
+## Confirmation before the staff map leaves the operation for the main menu, in the middle of the
+## darkened screen: "Leave the operation?" and, when the operation has changed since the last save,
+## "Progress since the last save will be lost." with Save and leave / Leave without saving / Cancel;
+## with nothing to lose just Leave / Cancel. Holds no rules: emits `save_and_exit`,
+## `exit_confirmed` and `cancelled`; the owner acts.
 
 signal save_and_exit
 signal exit_confirmed
 signal cancelled
 
-const WIDTH := 400.0
-const GLASS_WIDTH := 390.0
+const WIDTH := 390.0
 
 var _message: Label
 var _save_exit: Button
@@ -19,41 +18,15 @@ var _exit: Button
 var _cancel: Button
 
 
-## `title` is the tab text.
-func _init(title := "EXIT OPERATION", hud_v4 := false) -> void:
-	super(tr(title).to_upper())
+func _init() -> void:
+	super(tr("Leave the operation?"))
 	name = "ExitConfirm"
-	if hud_v4:
-		_build_v4()
-		return
-	custom_minimum_size = Vector2(WIDTH, 0)
-	padding = Vector2(16, 14)
-	close_requested.connect(func() -> void: cancelled.emit())
-	var column := VBoxContainer.new()
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override(&"separation", 10)
-	add_child(column)
-	_message = MenuStyle.label("", HudTheme.mono(600, 0), 13, UiPalette.HUD_TEXT)
-	_message.name = "Message"
-	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.custom_minimum_size = Vector2(WIDTH - 34, 0)
-	column.add_child(_message)
-	_save_exit = _button(column, "SaveAndExit", tr("SAVE AND EXIT"))
-	_save_exit.pressed.connect(func() -> void: save_and_exit.emit())
-	_exit = _button(column, "Exit", tr("EXIT"))
-	_exit.pressed.connect(func() -> void: exit_confirmed.emit())
-	_cancel = _button(column, "Cancel", tr("CANCEL"))
-	_cancel.pressed.connect(func() -> void: cancelled.emit())
-
-
-func _build_v4() -> void:
-	tab_text = tr("Leave the operation?")
 	dims = true
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override(&"separation", 10)
 	add_child(column)
-	_message = HudLabel.plain("", 12, HudColors.SOFT, false, GLASS_WIDTH - 24.0)
+	_message = HudLabel.plain("", 12, HudColors.SOFT, false, WIDTH - 24.0)
 	_message.name = "Message"
 	column.add_child(_message)
 	var row := HBoxContainer.new()
@@ -68,11 +41,13 @@ func _build_v4() -> void:
 	_save_exit.pressed.connect(func() -> void: save_and_exit.emit())
 	_exit.pressed.connect(func() -> void: exit_confirmed.emit())
 	_cancel.pressed.connect(func() -> void: cancelled.emit())
-	use_glass(GLASS_WIDTH)
+	lay_out(WIDTH)
 	close_button().hide()
 
 
-func _present_v4(unsaved: bool, viewport: Vector2) -> void:
+## Shows the question for an operation with (`unsaved`) or without changes since the last save,
+## centred in a viewport `viewport` wide and high.
+func present(unsaved: bool, viewport: Vector2) -> void:
 	_message.text = (
 		tr("Progress since the last save will be lost.")
 		if unsaved
@@ -84,34 +59,6 @@ func _present_v4(unsaved: bool, viewport: Vector2) -> void:
 	leave.kind = HudButton.Kind.PLAIN if unsaved else HudButton.Kind.MAIN
 	leave.apply_hud_size()
 	open_in_the_middle(viewport)
-
-
-## Shows the question for an operation with (`unsaved`) or without changes since the last save,
-## centred in a viewport `viewport` wide and high.
-func present(unsaved: bool, viewport: Vector2) -> void:
-	if glass:
-		_present_v4(unsaved, viewport)
-		return
-	_message.text = (
-		tr("Progress since the last save will be lost. Save before leaving?")
-		if unsaved
-		else tr("Leave the operation and return to the main menu?")
-	)
-	_save_exit.visible = unsaved
-	_exit.text = (tr("EXIT WITHOUT SAVING") if unsaved else tr("EXIT")).to_upper()
-	show()
-	reset_size()
-	position = ((viewport - size) / 2.0).floor()
-
-
-## Shows a plain question (no save offer): `message` (translation key) with `exit_text` and CANCEL.
-func present_question(message: String, exit_text: String, viewport: Vector2) -> void:
-	_message.text = tr(message)
-	_save_exit.visible = false
-	_exit.text = tr(exit_text).to_upper()
-	show()
-	reset_size()
-	position = ((viewport - size) / 2.0).floor()
 
 
 func save_and_exit_button() -> Button:
@@ -128,11 +75,3 @@ func cancel_button() -> Button:
 
 func message() -> String:
 	return _message.text
-
-
-func _button(column: VBoxContainer, node_name: String, text: String) -> Button:
-	var b := MenuStyle.button(text)
-	b.name = node_name
-	b.focus_mode = Control.FOCUS_NONE
-	column.add_child(b)
-	return b

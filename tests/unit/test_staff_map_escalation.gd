@@ -1,5 +1,5 @@
 extends TestCase
-## Escalation ladder on the staff map (TASK-115): chip, ladder card, toasts, end notice.
+## Escalation ladder on the staff map (TASK-115): the level on the time line, toasts, end notice.
 
 static var _map: StaffMap
 static var _previous_locale: String
@@ -9,7 +9,6 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346l
 	_map.auto_build = false
 	_map.viewer_player = 0
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
@@ -29,27 +28,22 @@ func _emit(events: Array[Dictionary]) -> void:
 
 func test_raise_stops_at_cap_and_nuclear_use_ends_the_operation() -> void:
 	var state := _map.simulation().state
-	var chip := _map.turn_bar().escalation_chip()
+	var line := _map.hud().line
+	_map.debug_sync()
 	assert_eq(state.escalation_level, 1)
-	assert_true(chip.text.begins_with("1 · "), "chip shows the number: " + chip.text)
-	assert_eq(chip.tick_count(), state.ladder.levels.size())
-	assert_eq(chip.lit_ticks(), 2)
-	assert_false(_map.turn_bar().end_button().disabled)
+	assert_eq(line.war_level, state.escalation_level + 1, "lit boxes up to the level")
+	assert_false(_map.hud().end_turn.disabled)
 	assert_false(_map.escalation_hud().end_notice().visible)
-	# The chip opens the Politics screen (the ladder lives there).
-	chip.pressed.emit()
-	assert_true(_map.decisions_hud().is_open(), "chip opens the Politics screen")
-	_map.decisions_hud().close()
-	# One step: a toast with the cause and the chip follows.
+	# One step: a toast with the cause, and the level on the time line follows.
 	_emit(EscalationRules.raise(state, 0, &"decision"))
-	assert_eq(chip.lit_ticks(), 3)
+	assert_eq(line.war_level, state.escalation_level + 1)
 	assert_true(_map.toast().message().contains("NATO"), _map.toast().message())
 	# Raises stop at the cap (TASK-140): the operation goes on.
 	_emit(EscalationRules.raise(state, 0, &"decision", 9))
 	assert_eq(state.escalation_level, state.ladder.cap())
 	assert_true(state.result.is_empty())
 	assert_false(_map.escalation_hud().end_notice().visible)
-	assert_false(_map.turn_bar().end_button().disabled)
+	assert_false(_map.hud().end_turn.disabled)
 	# The nuclear attack: the user's side (NATO) wins.
 	_emit(EscalationRules.nuclear_use(state, 1))
 	assert_false(state.result.is_empty())
@@ -57,7 +51,7 @@ func test_raise_stops_at_cap_and_nuclear_use_ends_the_operation() -> void:
 	assert_true(notice.visible, "notice shown")
 	assert_true(notice.line_text(0).contains("Russia"), notice.line_text(0))
 	assert_eq(notice.line_text(1), "Nobody wins.")
-	assert_true(_map.turn_bar().end_button().disabled, "End turn is off")
+	assert_true(_map.hud().end_turn.disabled, "End turn is off")
 	assert_false(_map.end_turn(), "the simulation rejects it")
 
 
@@ -69,19 +63,6 @@ func test_calm_toast_text() -> void:
 		state, {"level": 1, "previous": 2, "by": -1, "cause": &"calm"}
 	)
 	assert_eq(text, "Calm: level 2 → 1")
-
-
-func test_chip_has_seven_ticks_lit_up_to_the_level() -> void:
-	var state := Operation.build(&"suwalki_gap", 7)
-	var chip := StaffMapEscalationChip.new()
-	state.escalation_level = 0
-	chip.show_state(state, StaffMapPalette.new())
-	assert_eq(chip.tick_count(), 7)
-	assert_eq(chip.lit_ticks(), 1)
-	state.escalation_level = state.ladder.cap()
-	chip.show_state(state, StaffMapPalette.new())
-	assert_eq(chip.lit_ticks(), 6)
-	chip.free()
 
 
 func test_collapse_strip_text_and_flag() -> void:

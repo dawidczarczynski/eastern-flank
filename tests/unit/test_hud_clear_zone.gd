@@ -1,5 +1,5 @@
 extends TestCase
-## HUD clear zone maths (TASK-150): insets, pan clamp, panel side, ease shift.
+## HUD clear zone maths (TASK-150): insets and pan clamp.
 
 const MAP := Rect2(0, 0, 2000, 1000)
 const VIEW := Vector2(1000, 500)
@@ -46,20 +46,6 @@ func test_ground_insets_are_the_screen_ones_when_flat_and_stretch_with_the_pitch
 	# The ground at the lower edge is nearer than the flat share says, so its inset is larger.
 	assert_true(g.y > INSETS.y / cos(deg_to_rad(50.0)), str(g))
 	assert_eq(Vector2(g.z, g.w), Vector2(40, 20))
-
-
-func test_panel_docks_opposite_the_counter() -> void:
-	assert_true(StaffMapCameraMath.panel_on_left(1000.0, 1440.0, true))  # counter right of centre
-	assert_false(StaffMapCameraMath.panel_on_left(400.0, 1440.0, true))
-	assert_false(StaffMapCameraMath.panel_on_left(1000.0, 1440.0, false))  # left dock busy
-	assert_false(StaffMapCameraMath.panel_on_left(720.0, 1440.0, true))  # exactly centre
-
-
-func test_ease_shift_is_zero_inside_and_minimal_outside() -> void:
-	var clear := Rect2(0, 100, 1000, 400)
-	assert_eq(StaffMapCameraMath.ease_shift(Vector2(500, 300), clear, 40.0), Vector2.ZERO)
-	assert_eq(StaffMapCameraMath.ease_shift(Vector2(500, 80), clear, 40.0), Vector2(0, 60))
-	assert_eq(StaffMapCameraMath.ease_shift(Vector2(990, 520), clear, 40.0), Vector2(-30, -60))
 
 
 func test_a_narrow_map_stays_in_the_middle_beside_a_window() -> void:

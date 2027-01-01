@@ -17,12 +17,12 @@ Split on 2026-12-31 (autonomous run) so that each part can be playtested alone: 
 
 ## Acceptance criteria (testable)
 
-- [ ] Old staff-map branches and hidden bars, `HudShapes`, old palettes, the three old font families and unused widgets are removed.
-- [ ] `docs/design/hud_v3/` and `docs/design/operational_map/` are marked superseded; ADR 0057 status is implemented.
-- [ ] No window is left in the old amber style, debug panels included.
-- [ ] The battle briefing ("BRIEFING / TAKE COMMAND", also shown before a Skirmish) and the black "OBJECTIVE" and unit labels over the battlefield follow HUD v4 (seen in the TASK-345d screenshots).
+- [x] Old staff-map branches and hidden bars, `HudShapes`, old palettes, the three old font families and unused widgets are removed.
+- [x] `docs/design/hud_v3/` and `docs/design/operational_map/` are marked superseded; ADR 0057 status is implemented.
+- [x] No window is left in the old amber style, debug panels included.
+- [x] The battle briefing ("BRIEFING / TAKE COMMAND", also shown before a Skirmish) and the black "OBJECTIVE" and unit labels over the battlefield follow HUD v4 (seen in the TASK-345d screenshots).
 - [ ] docs/MANUAL.md chapter 12b no longer describes the old operational HUD: Formations ("Formation panel", "Unit info", posture row), "Playing the battle", Orders ("ORDERS LEFT n / N", "ORDERS n / m") and Turns (old turn bar) are checked against the code.
-- [ ] Screenshots of the battle, the operational map and its windows before and after are the same, except where an old piece was still visible (named in the notes).
+- [x] Screenshots of the battle, the operational map and its windows before and after are the same, except where an old piece was still visible (named in the notes).
 
 ## Playtest (for the human)
 
@@ -38,4 +38,35 @@ None.
 
 ## Implementation notes
 
-_Not started._
+**Removed.** All `hud_v4` branches of the staff map and its hidden old pieces (turn bar, escalation chip, hex card, unit strip, formation panel, posture strip, menu button, turn banner, ring detail card, counters with stacks), the old battle parts (`ActionBar`, `EndTurnButton`, `KeyCap`, `ActionTooltip`, `ActionIcons`, `SideFlag`), the old primitives (`HudShapes`, `ChamferBox`, `HexBadge`, `HatchBar`, `RadialRing`, `MenuStyle`, `Bracketed`), `UiPalette`, `staff_map_palette_v4.tres` (its values are now the defaults of `StaffMapPalette`) and 186 rows of `strings.csv`.
+
+**Where the functions went.**
+
+| Old | Now |
+|---|---|
+| Turn bar, turn banner | time line, coloured screen edges and words (`HudMoveNotice`) |
+| End turn, orders left | ribbon: "End turn", "n of m can act" |
+| Escalation chip | level at the end of the time line |
+| Hex card | line above the ribbon |
+| Unit strip, posture strip, formation panel | ribbon (units, March / Attack / Defend, arrival, Cancel order) and the facts at the top left |
+| Ring detail card | words beside the order arc |
+| Counter, stacks | `StaffMapSymbol`; close symbols lean apart |
+| Class glyphs of `HudShapes` | `HudClassGlyph` |
+| Side colours and names of `UiPalette` / `SideFlag` | `FactionLook`, `HudColors` |
+| `FramedPanel` | `HudPanel` |
+| Black plates of map notes | `StaffMapNote` |
+| Hex text of the turn report | `StaffMapPlaceName.hex_text` |
+
+**Restyled** (the player or a developer still uses them): battle briefing, goal names and unit labels over the battlefield, toast, support ghosts, the notes for a closed country, border incidents and a second order to one place, arena panel, load log, FPS counter, developer tools page, contact map debug panel.
+
+**Briefing.** No mock-up shows it, so it is a centred `HudPanel` on a dimmed battle, like the border question in `map_windows.html`, with everything it showed before. **Unit labels** follow `hud_and_map.html`: symbol on a stem, five dots, the name beside enemies and beside the selected or hovered own unit. **Goals** are "Goal n" in the holder's colour without a plate; unit symbols move up to keep the name readable (`ObjectiveMarkers.tag_rects`).
+
+**Fonts.** Chakra Petch, IBM Plex and JetBrains Mono left the game. The old mock-ups and the web tools still load them, so they moved to `docs/design/fonts/`. They were never in `credits.json`.
+
+**Differences before / after** (1440x900, pixel comparison of every state): only the restyled pieces above, plus: the fire card may take another free place because labels have another shape; a route into a closed country has the same dashes as every order (it was dashed twice); Cyrillic place names use the HUD font.
+
+**Tests removed with their code**: test_hud_controls, test_hud_shapes, test_radial_ring_geometry, test_staff_map_unit_card_model, test_staff_map_unit_strip, and the flag widget tests (the rest of test_side_flag is test_side_definition). Rules that still hold were moved to the new code.
+
+**Left.** `.claude/skills/design-ui/SKILL.md` and docs/GDD.md still name old classes and files; the manual changes are in the hand-over report. Markers that change with distance are TASK-327.
+
+**Checks.** `tools/check.sh`: 5442 tests, 2 failed, both wall-clock budgets in untouched code (test_operational_map_layers load + decode, test_road_elevation_timing 32_37 cut); each passes when run alone. Lint clean. HUD only, so no frame suite. README screenshots refreshed.

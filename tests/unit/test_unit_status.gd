@@ -37,12 +37,3 @@ func test_moves_left_and_attacked_not_done() -> void:
 	unit.move_budget_left = Fixtures.budget(1)
 	unit.has_attacked = true
 	assert_false(UnitStatus.is_done(state, unit))
-
-
-func test_hp_fill_width() -> void:
-	assert_eq(UnitStatus.hp_fill_width(10, 10, 26), 26)
-	assert_eq(UnitStatus.hp_fill_width(5, 10, 26), 13)
-	assert_eq(UnitStatus.hp_fill_width(1, 8, 26), 3)
-	assert_eq(UnitStatus.hp_fill_width(0, 10, 26), 0)
-	assert_eq(UnitStatus.hp_fill_width(12, 10, 26), 26)
-	assert_eq(UnitStatus.hp_fill_width(5, 0, 26), 0)

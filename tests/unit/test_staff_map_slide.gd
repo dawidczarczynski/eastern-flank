@@ -11,7 +11,6 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
 	_map.auto_build = false
 	_map.viewer_player = 1  # the human side moves first: Russia, as these tests were written
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
@@ -53,10 +52,11 @@ func test_end_turn_is_off_while_sliding_and_skip_ends_it() -> void:
 	assert_true(_map.end_turn())
 	assert_true(_map.is_sliding(), "formations moved, so the counters slide")
 	assert_false(_map.end_turn(), "End turn is refused during the slide")
-	assert_true(_map.turn_bar().end_button().disabled, "and its button is off")
+	assert_true(_map.hud().end_turn.disabled, "and its button is off")
 	assert_true(_map.skip_slide())
 	assert_false(_map.is_sliding())
-	assert_false(_map.turn_bar().end_button().disabled)
+	_map.set_viewer(sim.state.current_player)
+	assert_false(_map.hud().end_turn.disabled)
 	for f in sim.state.formations:
 		var at := _map.counter_screen_position(f.id)
 		assert_eq(_map.hex_at_screen(at), f.coord, "counter %s stands on its hex" % f.id)
@@ -100,7 +100,7 @@ func test_moved_counters_and_the_report_after_the_slide() -> void:
 	assert_true(report.visible, "the report opens by itself")
 	assert_true(report.entry_count() > 0)
 	var row := report.row_text(0)
-	assert_true(row.contains(" KM ") or row.contains("HEX"), row)
+	assert_true(row.contains(" km ") or row.contains("HEX"), row)
 	report.click_row(0)
 	assert_true(_map.selected_formation() != &"", "clicking an entry selects the formation")
 	_map.toggle_report()

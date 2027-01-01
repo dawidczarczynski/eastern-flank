@@ -1,5 +1,5 @@
 class_name StaffMapStrikeChip
-extends FramedPanel
+extends HudPanel
 ## The strike report as one line (HUD v4, TASK-346h): what was fired and what it did. A click opens
 ## the journal at the strike, ‹ › leaf through several reports, X drops the report. Pure view fed
 ## by StaffMapStrikeReports.
@@ -26,9 +26,8 @@ func _init() -> void:
 	_row.add_child(_browser)
 	_close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_close.pressed.connect(func() -> void: close_requested.emit())
-	_close.use_glass()
 	_row.add_child(_close)
-	use_glass(0.0, Vector2(12, 5))
+	lay_out(0.0, Vector2(12, 5))
 	hide()
 
 

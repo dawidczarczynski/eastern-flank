@@ -6,15 +6,15 @@ extends Node3D
 ## up). Opens from the main menu ("Operation") or with `tools/run.sh --scene=staff_map`.
 ## Presentation only: it reads the ImportedMap / HexGrid and the OperationalState of its
 ## OperationalSimulation (TASK-092b) and reacts to its event_emitted (rule 3).
-## Formations (TASK-092b): counters on their own CanvasLayer (StaffMapCounters), click selects
-## (formation panel on the right), click on empty map or Esc deselects, Tab cycles own
-## formations; `--side=nato|russia` picks the viewer (default NATO). Turns (TASK-093b): the turn bar
-## (top centre) and Enter end the move (EndOperationalTurnCommand); the view stays on one side;
+## Formations (TASK-092b): symbols on their own CanvasLayer (StaffMapCounters), click selects,
+## click on empty map or Esc deselects, Tab cycles own formations; `--side=nato|russia` picks the
+## viewer (default NATO). Turns (TASK-093b): the End turn button of the ribbon and Enter end the
+## move (EndOperationalTurnCommand); the view stays on one side;
 ## `--pending-battle` adds a dummy pending battle (blocks End turn).
 ## Orders (TASK-092c / 092d): with an own formation selected the cursor hex shows the route
 ## (StaffMapRoutePreview); a left click on a hex gives a MARCH order (IssueOrderCommand), on an
 ## enemy counter / hex an ATTACK order (advance posture). A right click on a hex opens the order
-## ring (StaffMapOrderRing, the battle unit ring component): 1 MARCH, 2 ATTACK, 3 DEFEND,
+## arc (StaffMapOrderRing): 1 MARCH, 2 ATTACK, 3 DEFEND,
 ## 4 CANCEL ORDER (keys 1-4 while it is open); Delete / Backspace / X cancel the order
 ## (CancelOrderCommand). The issued orders of the viewed side stay drawn (StaffMapOrders),
 ## rejections show in a toast.
@@ -28,8 +28,8 @@ extends Node3D
 ## (StaffMapBattleResult). Saving (TASK-094d): F5 or the Save button writes the campaign
 ## (Session.record -> CampaignSaver, `user://campaigns/<operation>.json`) with a "Saved" toast;
 ## Continue on the main menu hands a replayed operation over the same way as a battle return.
-## HUD v4 (TASK-346g): StaffMapHudV4 stands in for the turn bar, the bottom bar and the panels,
-## StaffMapSymbol for the counters; the old parts stay built but hidden until TASK-346h.
+## The HUD (TASK-346g, ADR 0057): StaffMapHudV4 = the time line, the buttons at the top and the
+## ribbon.
 ## Maths in StaffMapCameraMath, picking in StaffMapRelief.
 
 ## The windows that share the left edge of the screen: only one is open at a time, opening one
@@ -38,8 +38,6 @@ enum LeftWindow { REPORT, COUNTRY_CARD, DEBUG, OPTIONS, MENU, OBJECTIVES, LEVELS
 ## (The ladder window is a full-screen overlay: opening it closes all of them, see
 ## `_close_other_windows`; opening any of them closes it.)
 
-## Width of the hex strip slot in the bottom bar.
-const CARD_SLOT_WIDTH := 470
 const ACTION_GRID := &"grid"
 const ACTION_NAMES := &"names"
 const ACTION_BORDERS := &"borders"
@@ -48,16 +46,9 @@ const ACTION_FLAT := &"flat"
 const ACTION_COVER := &"cover"
 const ACTION_CONTROL := &"control"
 const ACTION_OBJECTIVE_LAYER := &"objective_layer"  # key M (TASK-175b)
-const ACTION_NEXT := &"next"
-const ACTION_CANCEL := &"cancel"
-const ACTION_REPORT := &"report"
-const ACTION_JOURNAL := &"journal"
-const ACTION_OBJECTIVES := &"objectives"
 const FOCUS_SECONDS := 0.3  # camera ease to an objective (TASK-175a)
-const ACTION_DECISIONS := &"decisions"
-const ACTION_STRIKE := &"strike"
-## Rows of the HUD v4 map window: layer, words, key.
-const V4_OPTIONS := [
+## Rows of the map options window: layer, words, key.
+const OPTIONS := [
 	[&"grid", "Grid", "G"],
 	[&"names", "PLACE NAMES", "N"],
 	[&"borders", "BORDERS", "B"],
@@ -67,10 +58,8 @@ const V4_OPTIONS := [
 	[&"objective_layer", "Goals", "M"],
 	[&"control", "Occupied ground", "K"],
 ]
-const ACTION_MAP_OPTIONS := &"map_options"
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const DEFAULT_MAP := &"suwalki_theatre"
-const CARD_OFFSET := Vector2(18, 18)
 ## Devtools terrain viewer (user argument): the bare map, no units and no HUD; a click on a hex
 ## opens that hex's terrain as the battle scene draws it (TerrainViewController).
 const TERRAIN_VIEWER_ARG := "--terrain-viewer"
@@ -81,11 +70,10 @@ const DEFAULT_OPERATION := StaffMapDefaults.DEFAULT_OPERATION
 const DEFAULT_SEED := StaffMapDefaults.DEFAULT_SEED
 ## A left press released within this many pixels of travel is a click, not a drag.
 const CLICK_SLOP := 5.0
-const PANEL_MARGIN := Vector2(16, 16)
-const V4_CARD_OFFSET := 22.0  # HUD v4: the card beside what is pointed at, design px
-const V4_SCREEN_MESSAGE_TOP := 55.0  # over a full screen, above HudScreen.top_edge
-const V4_MESSAGE_TOP := 78.0  # HUD v4: under the time line, design px
-const TOAST_GAP := 54.0  # toast top over the bottom bar
+const REPORT_MARGIN := 16.0  # the turn report over the ribbon, px
+const CARD_OFFSET := 22.0  # the card beside what is pointed at, design px
+const SCREEN_MESSAGE_TOP := 55.0  # over a full screen, above HudScreen.top_edge
+const MESSAGE_TOP := 78.0  # under the time line, design px
 ## The layout plans of symbols and names: their scales as shares of the camera's (the distance, the
 ## middle and the near edge of the screen), steps of zoom (factor) and tilt (degrees) that make new
 ## ones, speed of the glide there (per second).
@@ -96,7 +84,6 @@ const PLAN_EASE := 12.0
 ## A new zoom or tilt is planned for once it has rested this long, or after the longest wait (s).
 const PLAN_REST := 0.12
 const PLAN_LONGEST_WAIT := 0.5
-const PANEL_FADE := 0.12  # s, the formation panel fading in on a new dock
 ## Viewport size assumed outside the scene tree (headless tests).
 const FALLBACK_VIEWPORT := Vector2(1280, 720)
 
@@ -123,9 +110,6 @@ var is_built := false
 var build_ms := 0
 ## Opens a scene by path (default: Session.change_scene); tests replace it.
 var open_scene: Callable
-## The HUD v4 look (TASK-346g), the only one a player sees. The branches of the old look go with
-## TASK-346h.
-var hud_v4 := true
 ## The language instead of the saved one, set before the windows are built (screenshot tool).
 var locale_fixed := ""
 ## Folder of the campaign saves (a test points it at a temp folder).
@@ -136,17 +120,14 @@ var _imported: ImportedMap
 var _palette: StaffMapPalette
 var _view: StaffMapView
 var _camera: Camera3D
-var _card: StaffMapCard
-var _menu_button: StaffMapMenuButton  # hamburger, top-left: opens the operation menu
 var _menu: StaffMapMenuWindow  # Save, Exit operation
 var _exit_confirm: StaffMapExitConfirm  # "leave the operation?" (offers a save when unsaved)
 var _unsaved := false  # the operation changed since the last save (or since it was built)
-var _options: StaffMapOptionsWindow  # map layer toggles under the MAP button
+var _options: StaffMapOptionsWindow  # map layer toggles
 var _journal: StaffMapJournalWindow  # the operational journal (JRN, J)
 var _place_ring: StaffMapPlaceRing  # round the place of the chosen journal line or goal
 var _journal_dirty := false
 var _objectives: StaffMapObjectivesWindow  # what the operation is scored on (O)
-var _bar: ActionBar
 var _hud: CanvasLayer
 var _simulation: OperationalSimulation
 var _counter_layer: CanvasLayer
@@ -159,8 +140,6 @@ var _objective_layer: StaffMapObjectivesLayer  # objective markers and the Gap r
 var _cover_on := false  # the player's toggle (key C); strike mode adds it while a weapon is picked
 var _installation_card: StaffMapInstallationCard
 var _installation_anchors := {}  # installation id -> point on the relief
-var _panel: StaffMapFormationPanel
-var _turn_bar: StaffMapTurnBar
 var _route: StaffMapRoutePreview
 var _route_marks: StaffMapRouteMarks
 var _orders: StaffMapOrders
@@ -168,7 +147,6 @@ var _front: StaffMapFrontLine
 var _control: StaffMapControlLayer  # terrain control (TASK-152), under the front line
 var _reach: StaffMapReachLayer  # T+1 march contour of the armed formation (TASK-155)
 var _order_ring: StaffMapOrderRing
-var _unit_strip: StaffMapUnitStrip  # a formation in the hex strip's slot (TASK-151)
 var _gesture := StaffMapOrderGesture.new()  # click own counter, aim, click hex (TASK-153)
 var _route_ribbon: StaffMapRouteRibbon
 var _order_ribbon: StaffMapRouteRibbon
@@ -182,7 +160,6 @@ var _join_notice: StaffMapJoinNotice
 var _origins := {}  # formation id -> country id of origin (joined allies, TASK-118)
 var _join_key := ""  # "<country>|<player>" of the group the notice shows
 var _join_ids: Array = []
-var _banner: TurnBanner
 var _politics: StaffMapPoliticsHud
 var _escalation: StaffMapEscalationHud
 var _decisions: StaffMapDecisionsHud
@@ -190,7 +167,7 @@ var _strike: StaffMapStrikeHud  # strike mode, trail (TASK-097b)
 var _decision_lines: Array[String] = []  # log of the decisions since the last report
 var _contact_debug: StaffMapContactDebug  # F9 contact-map preview, --debug only (TASK-094b)
 var _report: StaffMapTurnReport
-var _left_column_y := 130.0
+var _left_column_y := 0.0
 var _contacts: StaffMapContacts
 var _result_notice: StaffMapBattleResult
 var _screens_seen := [false, false]  # a screen is up, it is the end of the war
@@ -198,8 +175,6 @@ var _last_result := {}  # {"setup", "result", "events"} of the battle it shows
 var _resumed := false  # the simulation came back from a played battle (Session)
 var _marks := StaffMapTurnMarks.new()
 var _ai_turn_key := -1  # turn * 2 + player of the AI turn already played
-var _posture_switcher: StaffMapPostureSwitcher  # the posture strip under the selected counter
-var _posture_key := []  # the last state handed to the strip (no work while it is unchanged)
 var _slide := StaffMapSlide.new()  # the counters' slide after End turn
 var _result_due := false  # a battle is being resolved whose result is shown next
 ## True: the view switches to the side to play after each End turn (hot-seat).
@@ -217,8 +192,7 @@ var _position := Vector2.ZERO
 var _zoom := 1.0
 var _raised_marker: StringName = &""  # installation drawn above the counters (_pick_counter)
 var _insets := Vector4()  # HUD-covered screen px (top, bottom, left, right), see _clear_insets
-var _ease: Tween  # camera ease that brings a selected counter into the clear zone
-var _panel_fade: Tween
+var _ease: Tween  # camera ease to an objective
 var _pitch := StaffMapCameraMath.PITCH_DEFAULT
 var _pitch_target := StaffMapCameraMath.PITCH_DEFAULT
 var _projector: StaffMapProjector
@@ -228,13 +202,12 @@ var _plan_wait := -1.0  # seconds a new plan has been due; -1 = none is
 var _plan_rest := 0.0  # seconds the zoom and tilt have stood still since
 var _plan_seen := Vector2.ZERO  # zoom and tilt of the last frame
 var _tilt := StaffMapCameraMath.PITCH_DEFAULT  # the last tilt, for V
-var _last_mouse := Vector2(-1, -1)
-var _hud_v4: StaffMapHudV4  # null in the old look
+var _hud_v4: StaffMapHudV4
 var _notes: StaffMapNotes
 var _country_states: StaffMapCountryStates  # the countries while the Politics tab is open
 var _map_dim: ColorRect  # darkens the map in the Strikes and Politics tabs
-var _levels: StaffMapLevelsWindow  # HUD v4: the levels of the war; null in the old look
-var _move_notice: HudMoveNotice  # HUD v4: who moves, instead of the banner
+var _levels: StaffMapLevelsWindow  # the levels of the war
+var _move_notice: HudMoveNotice  # who moves
 var _threat_key := []  # what the likely attack was worked out for
 var _threat_enemy: StringName = &""
 
@@ -272,7 +245,7 @@ func _ready() -> void:
 ## viewport is then FALLBACK_VIEWPORT).
 func build_now() -> bool:
 	_setup()
-	StaffMapInsets.use(hud_v4)  # the HUD size may have changed since _ready
+	StaffMapInsets.refresh()  # the HUD size may have changed since _ready
 	_take_session_operation()
 	var start := Time.get_ticks_msec()
 	var definition := OperationDefinition.find(operation_id)
@@ -290,7 +263,6 @@ func build_now() -> bool:
 	_view.build(_grid, _palette, imported.hex_spacing_m, imported)
 	_view.build_countries(imported)
 	_places = StaffMapPlaceLayer.new()  # first child of the counter layer: under everything
-	_places.hud_v4 = hud_v4
 	_counter_layer.add_child(_places)
 	_places.land = _view.land_rect()
 	_places.build(imported, _view.relief())
@@ -324,8 +296,7 @@ func _process(delta: float) -> void:
 	if not modal:
 		_pan_by_keys_and_edge(delta)
 		_update_hover()
-	_sync_unit_strip(modal)
-	_sync_action_bar()
+	_sync_options()
 	_sync_insets()
 	_sync_left_column()
 	_tick_journal()
@@ -336,7 +307,7 @@ func _process(delta: float) -> void:
 	if _route != null:
 		_route.tick(Time.get_ticks_msec())
 	_tick_gesture(delta)
-	_sync_posture_switcher()
+	_sync_posture()
 	_sync_hud_v4(modal)
 	_ease_layout(delta)
 
@@ -419,7 +390,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_strike_mode()
 			KEY_P:
 				_politics.toggle_tint()
-				_sync_action_bar()
+				_sync_options()
 			StaffMapDecisionsHud.OPEN_KEY:
 				toggle_decisions()
 			KEY_F9:
@@ -457,78 +428,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_move_camera(_position + _grab(motion.position - motion.relative, motion.position))
 
 
-## Tab is read here, before the GUI could take it for focus navigation.
-## The bottom menu of the staff map: the same effects as the keys on the buttons' caps.
-func _build_action_bar() -> void:
-	_bar = ActionBar.new()
-	_bar.add_action(ACTION_MAP_OPTIONS, "MAP OPTIONS", "", true, "TIP_MAP_OPTIONS")
-	_bar.add_separator()
-	_bar.add_action(ACTION_NEXT, "NEXT", "TAB", false, "TIP_NEXT")
-	_bar.add_action(ACTION_CANCEL, "CANCEL", "X", false, "TIP_CANCEL")
-	_bar.add_action(ACTION_REPORT, "REPORT", "R", false, "TIP_REPORT")
-	_bar.add_action(ACTION_OBJECTIVES, "OBJECTIVES", "O", true, "TIP_OBJECTIVES")
-	_bar.add_action(ACTION_JOURNAL, "JOURNAL", "J", true, "TIP_JOURNAL")
-	_bar.add_action(
-		ACTION_DECISIONS,
-		"DECISIONS",
-		OS.get_keycode_string(StaffMapDecisionsHud.OPEN_KEY),
-		true,
-		"TIP_DECISIONS"
-	)
-	_bar.add_action(ACTION_STRIKE, "STRIKE", "S", true, "TIP_STRIKE")
-	_bar.action_pressed.connect(_on_action_pressed)
-	_hud.add_child(_bar)
-	_build_options_window()
-	_build_journal()
-	_build_objectives()
-	# The hovered hex lives in the left zone (a fixed-width slot, so the bar does not jump).
-	var slot := Control.new()
-	slot.custom_minimum_size = Vector2(CARD_SLOT_WIDTH, 50)
-	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.remove_child(_card)
-	slot.add_child(_card)
-	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_hud.remove_child(_unit_strip)
-	slot.add_child(_unit_strip)
-	_unit_strip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_bar.add_left(slot)
-	if _turn_bar != null:
-		_bar.add_right(_turn_bar.take_end_button())  # End turn: same place as in the battle
-
-
-func action_bar() -> ActionBar:
-	return _bar
-
-
-## The map options window (grid, names, borders, politics, flat view) opened by the MAP button.
+## The map options window (grid, names, borders, politics, flat view …) opened by the Map button.
 func _build_options_window() -> void:
-	_options = StaffMapOptionsWindow.new(hud_v4)
-	if hud_v4:
-		_add_v4_options()
-		return
-	_options.add_option(ACTION_GRID, tr("GRID"), "G")
-	_options.add_option(ACTION_NAMES, tr("PLACE NAMES"), "N")
-	_options.add_option(ACTION_BORDERS, tr("BORDERS"), "B")
-	_options.add_option(ACTION_POLITICS, tr("POLITICAL TINT"), "P")
-	_options.add_option(ACTION_FLAT, tr("VIEW"), "V", tr("FLAT"), tr("TILTED"))
-	_options.add_option(ACTION_COVER, tr("AIR DEFENCE COVER"), "C")
-	_options.add_option(ACTION_CONTROL, tr("TERRAIN CONTROL"), "K")
-	_options.add_option(ACTION_OBJECTIVE_LAYER, tr("OBJECTIVES"), "M")
-	_wire_options()
-
-
-func _wire_options() -> void:
-	_options.option_toggled.connect(_on_action_pressed)
+	_options = StaffMapOptionsWindow.new()
+	for row: Array in OPTIONS:
+		_options.add_option(row[0], tr(row[1]), row[2])
+	_options.option_toggled.connect(_on_option_toggled)
 	_options.close_requested.connect(close_options)
 	_hud.add_child(_options)
-
-
-func _add_v4_options() -> void:
-	var on := tr("MAP_OPTION_ON")
-	var off := tr("MAP_OPTION_OFF")
-	for row: Array in V4_OPTIONS:
-		_options.add_option(row[0], tr(row[1]), row[2], on, off)
-	_wire_options()
 
 
 ## The operational journal (key J) and the ring round the place of a chosen line.
@@ -571,8 +478,8 @@ func open_objectives() -> void:
 	_claim_left_dock(LeftWindow.OBJECTIVES)
 	_objectives.show_objectives(_simulation.state, viewer_player)
 	_objectives.show()
-	_objectives.dock(_viewport_size().x)
-	_sync_action_bar()
+	_objectives.dock()
+	_sync_options()
 
 
 func _close_objectives_key() -> bool:
@@ -584,7 +491,7 @@ func _close_objectives_key() -> bool:
 
 func close_objectives() -> void:
 	_objectives.close()
-	_sync_action_bar()
+	_sync_options()
 
 
 ## A row of the objectives window was chosen: the camera brings its hex (the main objective: both
@@ -652,10 +559,10 @@ func open_journal(focus: OperationalJournal.Entry = null) -> void:
 	_leave_ribbon_mode()
 	_claim_left_dock(LeftWindow.JOURNAL)
 	_journal.show_journal(_simulation.state, viewer_player, focus)
-	_journal.open(_viewport_size().x)
+	_journal.open()
 	if focus != null and focus.has_coord and _view.has_tile(focus.coord):
 		_ring_hexes([focus.coord])
-	_sync_action_bar()
+	_sync_options()
 
 
 ## Esc, X, a selection, strikes and politics, another window; true when it was open. What it
@@ -663,7 +570,7 @@ func open_journal(focus: OperationalJournal.Entry = null) -> void:
 func close_journal() -> bool:
 	if _journal == null or not _journal.close():
 		return false
-	_sync_action_bar()
+	_sync_options()
 	return true
 
 
@@ -718,8 +625,8 @@ func toggle_options() -> void:
 		close_options()
 		return
 	_claim_left_dock(LeftWindow.OPTIONS)
-	_options.open(_viewport_size().x)
-	_sync_action_bar()
+	_options.open()
+	_sync_options()
 
 
 func _close_options_key() -> bool:
@@ -732,17 +639,13 @@ func _close_options_key() -> bool:
 ## Closes the map options window (X, Esc, the bar button).
 func close_options() -> void:
 	_options.close()
-	_sync_action_bar()
+	_sync_options()
 
 
-func _on_action_pressed(id: StringName) -> void:
+func _on_option_toggled(id: StringName) -> void:
 	if not is_built:
 		return
 	match id:
-		ACTION_MAP_OPTIONS:
-			toggle_options()
-		ACTION_STRIKE:
-			toggle_strike_mode()
 		ACTION_GRID:
 			toggle_grid()
 		ACTION_NAMES:
@@ -751,7 +654,7 @@ func _on_action_pressed(id: StringName) -> void:
 			toggle_borders()
 		ACTION_POLITICS:
 			_politics.toggle_tint()
-			_sync_action_bar()
+			_sync_options()
 		ACTION_FLAT:
 			toggle_flat_view()
 		ACTION_COVER:
@@ -760,23 +663,12 @@ func _on_action_pressed(id: StringName) -> void:
 			toggle_terrain_control()
 		ACTION_OBJECTIVE_LAYER:
 			toggle_objective_layer()
-		ACTION_NEXT:
-			select_next_formation()
-		ACTION_CANCEL:
-			cancel_order()
-		ACTION_REPORT:
-			toggle_report()
-		ACTION_DECISIONS:
-			toggle_decisions()
-		ACTION_JOURNAL:
-			toggle_journal()
-		ACTION_OBJECTIVES:
-			toggle_objectives()
 
 
-## Lights the toggle buttons to match the layers (whatever changed them: a key or a button).
-func _sync_action_bar() -> void:
-	if _bar == null or _politics == null or _places == null:
+## Lights the rows of the options window to match the layers (whatever changed them: a key or a
+## click) and the buttons of the HUD.
+func _sync_options() -> void:
+	if _hud_v4 == null:
 		return
 	_options.set_active(ACTION_GRID, _view.grid_visible())
 	_options.set_active(ACTION_NAMES, _places.is_enabled())
@@ -785,23 +677,12 @@ func _sync_action_bar() -> void:
 	_options.set_active(ACTION_FLAT, _pitch_target <= 0.5)
 	_options.set_active(ACTION_COVER, _cover_on)
 	_options.set_active(ACTION_CONTROL, _control.is_enabled())
-	if _objective_layer != null:
-		_options.set_active(ACTION_OBJECTIVE_LAYER, _objective_layer.is_enabled())
-	_bar.set_active(ACTION_MAP_OPTIONS, _options.is_open())
-	_bar.set_active(ACTION_STRIKE, _strike_mode_open())
-	_bar.set_active(ACTION_DECISIONS, _decisions != null and _decisions.is_open())
-	_bar.set_active(ACTION_JOURNAL, _journal.is_open())
-	_bar.set_active(ACTION_OBJECTIVES, _objectives != null and _objectives.is_open())
-	_bar.set_enabled(ACTION_CANCEL, _selected_own() != null)
-	if _hud_v4 != null:
-		_light_hud_v4()
+	_options.set_active(ACTION_OBJECTIVE_LAYER, _objective_layer.is_enabled())
+	_light_hud_v4()
 
 
-## The HUD v4 set takes the place of the turn bar, the bottom bar and the menu button. They stay
-## built but hidden: the windows they open and their models are the same.
+## The time line, the buttons at the top and the ribbon, the levels of the war, who moves.
 func _build_hud_v4() -> void:
-	for old: Control in [_turn_bar, _bar, _menu_button]:
-		old.hide()
 	_hud_v4 = StaffMapHudV4.new()
 	_hud.add_child(_hud_v4)
 	_hud.move_child(_hud_v4, 0)  # the windows open over it
@@ -823,13 +704,9 @@ func _build_hud_v4() -> void:
 	_refresh_hud_v4()
 
 
-## The HUD v4 set; null in the old look.
+## The time line, the buttons at the top and the ribbon.
 func hud() -> StaffMapHudV4:
 	return _hud_v4
-
-
-func notes() -> StaffMapNotes:
-	return _notes
 
 
 func _on_force_chosen(id: StringName) -> void:
@@ -862,7 +739,7 @@ func _refresh_hud_v4() -> void:
 	_hud_v4.show_state(
 		_simulation.state,
 		viewer_player,
-		_turn_bar.end_turn_blocker(_simulation.state),
+		StaffMapTimeLineModel.end_turn_blocker(_simulation.state),
 		is_sliding()
 	)
 	if _hud_v4.info_id() != &"":
@@ -894,8 +771,6 @@ func _light_hud_v4() -> void:
 
 ## Per frame, cheap: the chosen slot, the lit tab, the line about the hovered hex, the notes.
 func _sync_hud_v4(modal: bool) -> void:
-	if _hud_v4 == null:
-		return
 	_light_hud_v4()
 	var words := ""
 	var hex := _view.hovered()
@@ -908,8 +783,13 @@ func _sync_hud_v4(modal: bool) -> void:
 	_sync_notes()
 
 
-func _sync_posture_buttons(formation: Formation) -> void:
-	_posture_switcher.clear()
+## Per frame (cheap): the chosen slot of the ribbon and its posture buttons, for the selected own
+## formation; the posture marks over the symbols at zoom level 1 and closer.
+func _sync_posture() -> void:
+	if _counters == null or _hud_v4 == null:
+		return
+	_counters.set_posture_badges(_view.zoom_level() >= 1)
+	var formation := _selected_own()
 	_hud_v4.choose(formation.id if formation != null else &"")
 	if formation == null:
 		return
@@ -989,19 +869,19 @@ func _place_obstacles() -> Array[Rect2]:
 func toggle_grid() -> void:
 	_view.set_grid_visible(not _view.grid_visible())
 	_apply_front_view()
-	_sync_action_bar()
+	_sync_options()
 
 
 func toggle_terrain_control() -> void:
 	_control.set_enabled(not _control.is_enabled())
-	_sync_action_bar()
+	_sync_options()
 
 
-## Key M / the "Objectives" row: markers and the Gap ribbon (default on; forced on while the
+## Key M / the "Goals" row: markers and the Gap ribbon (default on; forced on while the
 ## objectives window is open, the toggle is kept underneath).
 func toggle_objective_layer() -> void:
 	_objective_layer.set_enabled(not _objective_layer.is_enabled())
-	_sync_action_bar()
+	_sync_options()
 
 
 func objectives_layer() -> StaffMapObjectivesLayer:
@@ -1010,20 +890,20 @@ func objectives_layer() -> StaffMapObjectivesLayer:
 
 func toggle_borders() -> void:
 	_view.countries().set_visible_layer(not _view.countries().is_visible_layer())
-	_sync_action_bar()
+	_sync_options()
 
 
 func toggle_place_names() -> void:
 	_places.set_enabled(not _places.is_enabled())
 	_layout_places()
-	_sync_action_bar()
+	_sync_options()
 
 
 ## Key C / the "Air defence cover" row: the coverage zones of both sides (default off).
 func toggle_air_defence_cover() -> void:
 	_cover_on = not _cover_on
 	_apply_cover()
-	_sync_action_bar()
+	_sync_options()
 
 
 func air_defence_cover() -> StaffMapAirDefenceLayer:
@@ -1044,7 +924,7 @@ func _refresh_cover_zones() -> void:
 
 func toggle_flat_view() -> void:
 	_pitch_target = StaffMapCameraMath.toggle_pitch(_pitch_target, _tilt)
-	_sync_action_bar()
+	_sync_options()
 
 
 ## Selects the next own formation (Tab).
@@ -1056,6 +936,7 @@ func select_next_formation() -> void:
 	_reveal(next)
 
 
+## Tab is read here, before the GUI could take it for focus navigation.
 func _input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
@@ -1071,8 +952,8 @@ func _input(event: InputEvent) -> void:
 		select_next_formation()
 
 
-## A left click on the HUD (a bar, a window, a button) leaves the order mode, like Esc. The panel
-## and the posture strip belong to the order being given, so they keep it. The click itself still
+## A left click on the HUD (a window, a button) leaves the order mode, like Esc. The ribbon with the
+## posture buttons belongs to the order being given, so it keeps it. The click itself still
 ## reaches the control (this does not mark the event handled).
 func _cancel_order_mode_on_hud_click(mouse: Vector2, over_hud: bool) -> void:
 	if not is_built or _order_ring.is_open() or _selected_own() == null:
@@ -1089,28 +970,22 @@ func _cancel_order_mode_on_hud_click(mouse: Vector2, over_hud: bool) -> void:
 		return
 	if not over_hud:
 		return
-	var ribbon: Control = _hud_v4.ribbon if _hud_v4 != null else null
-	for control: Control in [_panel, _posture_switcher, ribbon]:
-		if control != null and control.visible and control.get_global_rect().has_point(mouse):
-			return
+	if _hud_v4.ribbon.visible and _hud_v4.ribbon.get_global_rect().has_point(mouse):
+		return
 	_cancel_gesture()
 
 
 ## Sets every text in the current language.
 func refresh_texts() -> void:
-	if _menu_button == null:
+	if _hud_v4 == null:
 		return  # not built yet; _ready calls it again
-	_menu_button.tooltip_text = tr("MENU")
-	if _bar != null:
-		_bar.refresh_texts()
-	if _hud_v4 != null:
-		_hud_v4.refresh_texts()
-		_counters.refresh_texts()
-		_plan_key = []  # the names have other widths
-		_threat_key = []
-		_strike.refresh()
-		_decisions.refresh()  # and the states of the countries with it
-		_refresh_levels()
+	_hud_v4.refresh_texts()
+	_counters.refresh_texts()
+	_plan_key = []  # the names have other widths
+	_threat_key = []
+	_strike.refresh()
+	_decisions.refresh()  # and the states of the countries with it
+	_refresh_levels()
 	_journal.refresh()
 	if _objectives.is_open():
 		_objectives.show_objectives(_simulation.state, viewer_player)
@@ -1118,12 +993,12 @@ func refresh_texts() -> void:
 	_refresh_result()
 	_refresh_contacts()
 	_view.countries().refresh_names()
-	_refresh_turn_bar()
+	_refresh_hud_v4()
 	_refresh_selection_ui()
 
 
 func _card_info(c: Vector2i) -> Dictionary:
-	var data := StaffMapCard.info(_grid, c, _imported.country_at(c) if _imported != null else "")
+	var data := StaffMapHexText.info(_grid, c, _imported.country_at(c) if _imported != null else "")
 	data["relation"] = CountryRules.relation(
 		_simulation.state, viewer_player, _simulation.state.country_at(c)
 	)
@@ -1137,10 +1012,6 @@ func view() -> StaffMapView:
 
 func camera() -> Camera3D:
 	return _camera
-
-
-func card() -> StaffMapCard:
-	return _card
 
 
 func simulation() -> OperationalSimulation:
@@ -1157,10 +1028,6 @@ func installations() -> StaffMapInstallations:
 
 func installation_card() -> StaffMapInstallationCard:
 	return _installation_card
-
-
-func formation_panel() -> StaffMapFormationPanel:
-	return _panel
 
 
 ## The route preview (TASK-092c): read-only, creates no command.
@@ -1294,38 +1161,30 @@ func _toast_message(message: String, colour: Color) -> void:
 	_toast.show_message(message, _message_ink(colour))  # `shown` re-centres it
 
 
-## HUD v4: a message is ice, a refusal or a rising level of the war amber – never a side's red.
+## A message is ice, a refusal or a rising level of the war amber – never a side's red.
 func _message_ink(colour: Color) -> Color:
-	if not hud_v4:
-		return colour
 	return HudColors.WARN_TEXT if colour == _palette.ui_alert else HudColors.ICE
 
 
 func _center_toast() -> void:
 	_toast.reset_size()
-	if hud_v4:
-		_place_messages()
-		return
-	_toast.position = Vector2(
-		(_viewport_size().x - _toast.size.x) / 2.0,
-		_viewport_size().y - StaffMapInsets.bottom - TOAST_GAP
-	)
+	_place_messages()
 
 
-## HUD v4: the messages stand under the time line, one under the other, clear of a window at the
+## The messages stand under the time line, one under the other, clear of a window at the
 ## left; over a screen (battle begins, result) the short message stands in the room the screen
 ## leaves under the time line.
 func _place_messages() -> void:
 	var k := HudSize.factor()
 	var width := _viewport_size().x
-	var top := maxf(V4_MESSAGE_TOP * k, _move_notice.bottom() + 6.0 * k)
+	var top := maxf(MESSAGE_TOP * k, _move_notice.bottom() + 6.0 * k)
 	var left := _left_window_end()
 	for message: Control in _messages():
 		if not message.visible:
 			continue
 		var x := maxf((width - message.size.x) / 2.0, left + 8.0 * k if left > 0.0 else 0.0)
 		if message == _toast and _screen_up():
-			var over := Vector2((width - message.size.x) / 2.0, V4_SCREEN_MESSAGE_TOP * k)
+			var over := Vector2((width - message.size.x) / 2.0, SCREEN_MESSAGE_TOP * k)
 			message.position = over.floor()
 			continue
 		message.position = Vector2(minf(x, width - message.size.x), top).floor()
@@ -1337,7 +1196,7 @@ func _messages() -> Array[Control]:
 	return [_contacts.waiting, _escalation.over_notice(), _join_notice, _toast]
 
 
-## Right edge of the window open at the left in the HUD v4 look; 0 = none.
+## Right edge of the window open at the left; 0 = none.
 func _left_window_end() -> float:
 	var end := 0.0
 	for window: Control in [
@@ -1359,11 +1218,9 @@ func selected_formation() -> StringName:
 	return _counters.selected() if _counters != null else &""
 
 
-## Selects a formation (counter brackets, brief card); &"" deselects. The formation panel is not
-## shown by a selection any more (TASK-151) but, while it is open, switches to the new selection.
-## `refill` refreshes the selection UI even when the selection did not change (language switch,
-## events); `ease_camera` false keeps the camera where it is (view restore).
-func select_formation(formation_id: StringName, refill := false, ease_camera := true) -> void:
+## Selects a formation (its symbol, its slot of the ribbon); &"" deselects. `refill` refreshes the
+## selection even when it did not change (language switch, events).
+func select_formation(formation_id: StringName, refill := false) -> void:
 	if _counters == null:
 		return
 	var formation := _simulation.state.get_formation(formation_id)
@@ -1380,86 +1237,44 @@ func select_formation(formation_id: StringName, refill := false, ease_camera := 
 	if _border_prompt != null and _border_prompt.pending().get("formation_id") != formation_id:
 		_border_prompt.take()
 	_counters.set_selected(formation_id)
-	_sync_posture_switcher()
+	_sync_posture()
 	if formation == null:
 		_route.set_formation(_simulation.state, &"")
 		return
 	var own := formation.owner_id == viewer_player
 	_route.set_formation(_simulation.state, formation_id if own else &"")
-	if new_selection or not _panel.visible:
-		_fill_panel(formation)  # the panel follows the selection while it is open
-		if new_selection and _panel.visible:
-			_dock_panel_for(formation_id, false, ease_camera)
-	else:
-		_refresh_panel()
-		_place_panel()
-
-
-## Fills the formation panel (shown or not) from `formation`.
-func _fill_panel(formation: Formation) -> void:
-	_panel.fill_formation(_simulation.state, formation, viewer_player, _palette)
-	var origin := CountryDefinition.find(origin_country(formation.id))
-	_panel.show_origin(origin.display_name if origin != null else "")
-	_show_order_ui(formation)
-
-
-## Refills the panel with the formation it shows (events, language, viewer swap).
-func _refresh_panel() -> void:
-	if _panel == null or _panel.formation_id == &"":
-		return
-	var formation := _simulation.state.get_formation(_panel.formation_id)
-	if formation == null:
-		close_info()
-		return
-	_fill_panel(formation)
 
 
 ## Selection UI after a change of the state, the language or the viewer.
 func _refresh_selection_ui() -> void:
 	if _counters != null and selected_formation() != &"":
 		select_formation(selected_formation(), true)
-	else:
-		_refresh_panel()
 
 
-## Opens the full formation panel for `formation_id` (own or hostile; the selection is not
-## changed): RMB on a hostile counter, ring slot INFO, key I. False for an unknown formation.
+## Opens the facts about `formation_id` (own: its slot of the ribbon, hostile: at the
+## top left; the selection is not changed): RMB on a hostile symbol, arc slot INFO, key I. False for
+## an unknown formation.
 func open_info(formation_id: StringName) -> bool:
 	var formation := _simulation.state.get_formation(formation_id)
-	if formation == null or _panel == null:
+	if formation == null or _hud_v4 == null:
 		return false
-	var appears := not _panel.visible
 	_close_journal_on_selection()
-	if _hud_v4 != null:
-		var origin := CountryDefinition.find(origin_country(formation_id))
-		_hud_v4.show_info(
-			formation,
-			viewer_player,
-			_place_name(formation.coord),
-			origin.display_name if origin != null else ""
-		)
-		return true
-	_fill_panel(formation)
-	_panel.show()
-	_dock_panel_for(formation_id, appears, true)
+	var origin := CountryDefinition.find(origin_country(formation_id))
+	_hud_v4.show_info(
+		formation,
+		viewer_player,
+		_place_name(formation.coord),
+		origin.display_name if origin != null else ""
+	)
 	return true
 
 
-## Closes the full panel; true when it was open.
+## Closes the facts; true when they were open.
 func close_info() -> bool:
-	if _hud_v4 != null:
-		return _hud_v4.hide_info()
-	if _panel == null or not _panel.visible:
-		return false
-	if _panel_fade != null:
-		_panel_fade.kill()
-	_panel.hide()
-	_panel.modulate.a = 1.0
-	_sync_insets()
-	return true
+	return _hud_v4 != null and _hud_v4.hide_info()
 
 
-## Key I: closes the panel, else opens it for the selected formation (or the hovered counter).
+## Key I: closes the facts, else opens them for the selected formation (or the hovered counter).
 func toggle_info() -> void:
 	if close_info():
 		return
@@ -1471,7 +1286,7 @@ func toggle_info() -> void:
 
 
 ## Keys 1-3 with an own formation armed: the next click on the map orders in that posture (the
-## same key or Esc drops it); the brief card shrinks to the chip meanwhile.
+## same key or Esc drops it).
 func _pick_posture_key(number: int) -> void:
 	var formation := _selected_own()
 	if formation == null or not _can_order(formation.id):
@@ -1480,10 +1295,10 @@ func _pick_posture_key(number: int) -> void:
 	_gesture.pick_posture(StaffMapRoute.posture_for_key(number))
 	_route.set_posture(_gesture.posture())
 	_aim_key = []
-	_sync_posture_switcher()
+	_sync_posture()
 
 
-## A click on a segment of the posture strip (TASK-158): a formation with an order gets a
+## A click on a posture button of the ribbon (TASK-158): a formation with an order gets a
 ## SetPostureCommand (the order is kept and re-planned); without one the posture is armed for the
 ## next target click, exactly as keys 1-3 do. False when nothing changed.
 func pick_posture_segment(posture: StringName) -> bool:
@@ -1501,50 +1316,6 @@ func pick_posture_segment(posture: StringName) -> bool:
 			_pick_posture_key(OperationalPosture.NAMES.find(posture) + 1)
 			return true
 	return false
-
-
-func posture_switcher() -> StaffMapPostureSwitcher:
-	return _posture_switcher
-
-
-## Per frame (cheap, cached): posture badges at zoom level 1 and closer, and the strip under the
-## selected own formation. Reads the state only.
-func _sync_posture_switcher() -> void:
-	if _counters == null or _posture_switcher == null or _simulation == null:
-		return
-	var zoomed := _view.zoom_level() >= 1
-	_counters.set_posture_badges(zoomed)
-	var formation := _selected_own()
-	if _hud_v4 != null:
-		_sync_posture_buttons(formation)
-		return
-	var counter := _counters.counter(formation.id) if formation != null else null
-	if not zoomed or counter == null or not counter.visible:
-		_posture_key = []
-		_posture_switcher.clear()
-		return
-	var state := _simulation.state
-	var has_order := formation.order != null
-	var armed := _gesture.posture() if not has_order else &""
-	var active := StaffMapPostureSwitcherModel.active_posture(formation.posture, armed)
-	var dest_y := 0.0
-	if has_order:
-		dest_y = _screen_of_hex(formation.order.destination).y
-	var flipped := StaffMapPostureSwitcherModel.flip_above(
-		counter.position.y, has_order, dest_y, _viewport_size().y
-	)
-	var enabled := StaffMapPostureSwitcherModel.enabled(
-		true,
-		state.current_player == viewer_player,
-		_modal_open(),
-		is_sliding(),
-		_strike_mode_open()
-	)
-	var key := [counter.position, active, flipped, enabled]
-	if key == _posture_key and _posture_switcher.visible:
-		return
-	_posture_key = key
-	_posture_switcher.present(counter.position, active, flipped, enabled)
 
 
 func _clear_pick() -> void:
@@ -1626,20 +1397,12 @@ func _tick_gesture(delta: float) -> void:
 		_refresh_orders()  # the settled line joins the other orders
 
 
-## Posture / order rows of the panel: own formations only.
-func _show_order_ui(formation: Formation) -> void:
-	if formation.owner_id != viewer_player:
-		_panel.hide_order()
-		return
-	_panel.show_order(formation)
-
-
-## Views the map as `player` (own / enemy swap); the panel follows.
+## Views the map as `player` (own / enemy swap).
 func set_viewer(player: int) -> void:
 	viewer_player = player
 	if _counters == null:
 		return
-	_refresh_turn_bar()
+	_refresh_hud_v4()
 	if _journal != null and _journal.is_open():
 		_journal.show_journal(_simulation.state, player)
 	if _politics != null:
@@ -1668,14 +1431,6 @@ func set_viewer(player: int) -> void:
 ## Place-based name of a hex ("Suwałki, 5 km east"), shared by the report and the contacts.
 func _place_name(c: Vector2i) -> String:
 	return StaffMapPlaceName.describe(_imported, c)
-
-
-func turn_bar() -> StaffMapTurnBar:
-	return _turn_bar
-
-
-func turn_banner() -> TurnBanner:
-	return _banner
 
 
 ## Lets the AI play its side once per turn (TASK-102c), when it is to move, no battle waits, no
@@ -1787,12 +1542,10 @@ func debug_pitch(degrees: float) -> void:
 	_on_pitch_changed()
 
 
-## Screenshot / test aid: shows the hover card for a hex as if the cursor were over it.
+## Screenshot / test aid: the hover on a hex as if the cursor were over it.
 func debug_hover(c: Vector2i) -> void:
-	if not _view.has_tile(c):
-		return
-	_view.highlight(c)
-	_card.show_info(_card_info(c))
+	if _view.has_tile(c):
+		_view.highlight(c)
 
 
 ## The map point (hex units, x / z) under a screen point.
@@ -1806,16 +1559,12 @@ func open_country_card(country_id: StringName) -> void:
 	if country_id != &"":
 		_claim_left_dock(LeftWindow.COUNTRY_CARD)
 		_politics.open_card(country_id)
-		if hud_v4:
-			_politics.card().dock(_viewport_size().x)
+		_politics.card().dock()
 
 
 func _claim_left_dock(owner: LeftWindow) -> void:
-	if _panel != null and _panel.dock_side == StaffMapWindow.Dock.LEFT:
-		_panel.dock_side = StaffMapWindow.Dock.RIGHT  # the left dock is taken: back to the right
-		_place_panel()
 	if owner != LeftWindow.OPTIONS and _options != null and _options.close():
-		_sync_action_bar()
+		_sync_options()
 	if owner != LeftWindow.MENU:
 		close_menu()
 	if owner != LeftWindow.LEVELS:
@@ -1823,24 +1572,10 @@ func _claim_left_dock(owner: LeftWindow) -> void:
 	if owner != LeftWindow.SUPPORT:
 		_close_support()
 	if owner != LeftWindow.OBJECTIVES and _objectives != null and _objectives.close():
-		_sync_action_bar()
+		_sync_options()
 	if owner != LeftWindow.JOURNAL:
 		close_journal()
-	var takes_place := (
-		(
-			owner
-			in [
-				LeftWindow.OPTIONS,
-				LeftWindow.MENU,
-				LeftWindow.OBJECTIVES,
-				LeftWindow.LEVELS,
-				LeftWindow.SUPPORT,
-				LeftWindow.JOURNAL
-			]
-		)
-		or (hud_v4 and owner == LeftWindow.COUNTRY_CARD)
-	)
-	if takes_place and _report != null:
+	if owner not in [LeftWindow.REPORT, LeftWindow.DEBUG] and _report != null:
 		_report.close()
 	if owner != LeftWindow.REPORT and _strike != null:
 		_strike.reports().suspend()
@@ -1941,8 +1676,8 @@ func _ground_viewport() -> Vector2:
 func _setup() -> void:
 	if _hud != null:
 		return
-	StaffMapInsets.use(hud_v4)
-	_palette = load(StaffMapPalette.PATH_V4 if hud_v4 else StaffMapPalette.PATH) as StaffMapPalette
+	StaffMapInsets.refresh()
+	_palette = load(StaffMapPalette.PATH) as StaffMapPalette
 	_build_environment()
 	_counter_layer = CanvasLayer.new()
 	_counter_layer.name = "CounterLayer"
@@ -2059,25 +1794,19 @@ func _build_operation(definition: OperationDefinition) -> void:
 	_cover.set_zones(StaffMapAirDefence.zones(state))
 	_installations = StaffMapInstallations.new()  # under the counters
 	_counter_layer.add_child(_installations)
-	_installations.build(state, _palette)
+	_installations.build(state)
 	_installations.set_viewer(viewer_player)
 	_country_states = StaffMapCountryStates.new()
 	_counter_layer.add_child(_country_states)
 	_support_ghosts = StaffMapSupportGhosts.new()  # under the counters
-	_notes = StaffMapNotes.new()  # HUD v4 only, empty in the old look
+	_notes = StaffMapNotes.new()
 	_counter_layer.add_child(_notes)
-	_support_ghosts.set_colour(StaffMapFormations.side_colour(_palette, viewer_player))
+	_support_ghosts.set_nato(viewer_player == 0)
 	_counter_layer.add_child(_support_ghosts)
 	_counters = StaffMapCounters.new()
 	_counter_layer.add_child(_counters)
-	_posture_switcher = StaffMapPostureSwitcher.new()  # over the counters
-	_posture_switcher.setup(_palette)
-	_posture_switcher.posture_picked.connect(pick_posture_segment)
-	_counter_layer.add_child(_posture_switcher)
-	_counters.set_depth(StaffMapCounter.depth_for_pitch(_pitch))
-	_installations.set_depth(StaffMapCounter.depth_for_pitch(_pitch))
 	_build_route_preview()  # after the counters: its cross and label draw over them
-	_counters.build(state, _palette, viewer_player)
+	_counters.build(state, viewer_player)
 	_counters.refresh()  # the order marks, also when the state already holds orders
 	_support_ghosts.show_ghosts(StaffMapSupportModel.ghosts(state, viewer_player))
 	_orders.refresh(state, viewer_player)
@@ -2116,8 +1845,6 @@ func _build_route_preview() -> void:
 	_route_marks = StaffMapRouteMarks.new()
 	_route_marks.set_projector(_project)
 	_counter_layer.add_child(_route_marks)
-	if _posture_switcher != null:  # the strip stays above the order marks and labels
-		_counter_layer.move_child(_posture_switcher, -1)
 	_route = StaffMapRoutePreview.new(_route_ribbon, _route_marks, _view.relief(), _palette)
 	_route.set_alt_ribbon(alt_ribbon)
 	_update_line_scale()
@@ -2196,7 +1923,7 @@ func _refresh_plan() -> void:
 	var sites: Array[Dictionary] = []
 	var hexes: Array[Callable] = []
 	var about: Array = []
-	for share: float in PLAN_SHARES if hud_v4 else [1.0]:
+	for share: float in PLAN_SHARES:
 		var view := _plan_view(share)
 		symbols.append(_places_on(view, anchors))
 		sites.append(_places_on(view, _installation_anchors))
@@ -2209,17 +1936,14 @@ func _refresh_plan() -> void:
 	var blocked: Array = []
 	var tags: Array = []
 	var taken: Array[Rect2] = []
-	if hud_v4:
-		_objective_layer.plan(hexes, about)
-		for hex in hexes:
-			var goals := _objective_layer.rects_on(hex)
-			blocked.append(goals["marks"])
-			tags.append(goals["tags"])
-		var badges := _installations.plan(sites, blocked)
-		_counters.plan(symbols, badges, tags)
-		taken.append_array(badges[0] + blocked[0] + tags[0])
-	else:
-		_counters.plan(symbols, [[]], [[]])
+	_objective_layer.plan(hexes, about)
+	for hex in hexes:
+		var goals := _objective_layer.rects_on(hex)
+		blocked.append(goals["marks"])
+		tags.append(goals["tags"])
+	var badges := _installations.plan(sites, blocked)
+	_counters.plan(symbols, badges, tags)
+	taken.append_array(badges[0] + blocked[0] + tags[0])
 	taken.append_array(_counters.room_on(symbols[0]))
 	_places.plan(flat, _places_level(), taken)
 
@@ -2285,10 +2009,10 @@ func _layout_counters() -> void:
 	_layout_country_states()
 	_layout_notes()
 	_layout_places()
-	_sync_posture_switcher()
+	_sync_posture()
 
 
-## HUD v4: about where the symbols will stand, for the words of the goals (they are placed first;
+## About where the symbols will stand, for the words of the goals (they are placed first;
 ## the names beside the symbols then keep clear of them).
 func _symbol_places(symbols: Dictionary, installation_spots: Dictionary) -> Array[Rect2]:
 	var k := HudSize.factor()
@@ -2347,7 +2071,7 @@ func _on_operational_event(event: Dictionary) -> void:
 	_refresh_orders()
 	_route.invalidate()
 	_layout_counters()
-	_refresh_turn_bar()
+	_refresh_hud_v4()
 	_refresh_selection_ui()
 	if event.get("type") == &"operational_turn_started":
 		_begin_slide()
@@ -2444,20 +2168,10 @@ func _on_formation_joined(event: Dictionary) -> void:
 				_join_ids.size()
 			]
 		),
-		_join_ids,
-		StaffMapFormations.side_colour(_palette, player)
+		_join_ids
 	)
-	_place_join_notice()
-
-
-func _place_join_notice() -> void:
 	_join_notice.reset_size()
-	if hud_v4:
-		_place_messages()
-		return
-	_join_notice.position = Vector2(
-		(_viewport_size().x - _join_notice.size.x) / 2.0, _viewport_size().y - 190.0
-	)
+	_place_messages()
 
 
 ## *Show* on the notice: centres the map on the new formations.
@@ -2707,7 +2421,7 @@ func _apply_view_settings(settings: Dictionary) -> void:
 	_control.set_enabled(settings.get("terrain_control", true))
 	_view.countries().set_visible_layer(settings["borders"])
 	_apply_front_view()
-	select_formation(settings["selected"], false, false)
+	select_formation(settings["selected"])
 
 
 ## Screenshot aid: resolves the first pending battle as a demo win of the attacker (the
@@ -2749,9 +2463,10 @@ func result_notice() -> StaffMapBattleResult:
 	return _result_notice
 
 
-## Top of the left column: 130 px, or under the strike report card / chip while one shows.
+## Top of the left column: under the buttons, or under the strike report card / chip while one
+## shows.
 func _left_column_top() -> float:
-	var top := HudSize.px(StaffMapWindow.GLASS_CORNER.y) if hud_v4 else 130.0
+	var top := HudSize.px(StaffMapWindow.CORNER.y)
 	if _strike != null:
 		var reports := _strike.reports()
 		for node: Control in [reports.card(), reports.chip()]:
@@ -2777,14 +2492,14 @@ func _begin_slide() -> void:
 		_refresh_orders()  # the arrows wait until the counters stand
 		_slide.override_anchors(_anchors, _view.relief())
 		_layout_counters()
-		_refresh_turn_bar()
+		_refresh_hud_v4()
 
 
 func _finish_slide() -> void:
 	_update_anchors()
 	_layout_counters()
 	_refresh_orders()
-	_refresh_turn_bar()
+	_refresh_hud_v4()
 	_show_new_report()
 	_refresh_contacts()
 
@@ -2811,12 +2526,11 @@ func _show_report() -> void:
 	if _objectives != null:
 		_objectives.close()
 	close_journal()
-	if hud_v4:  # one window at a time at the left
-		close_menu()
-		_close_levels()
-		close_options()
-		_close_support()
-		_politics.close_card()
+	close_menu()  # one window at a time at the left
+	_close_levels()
+	close_options()
+	_close_support()
+	_politics.close_card()
 	_report.show_report(_simulation.state, _marks.report_of(viewer_player), _decision_lines)
 	_report.show()
 	_place_report()
@@ -2825,8 +2539,8 @@ func _show_report() -> void:
 func _place_report() -> void:
 	_report.reset_size()
 	var top := _left_column_top()
-	var left := HudSize.px(StaffMapWindow.GLASS_CORNER.x) if hud_v4 else PANEL_MARGIN.x
-	var report_floor := _viewport_size().y - StaffMapInsets.bottom - PANEL_MARGIN.y
+	var left := HudSize.px(StaffMapWindow.CORNER.x)
+	var report_floor := _viewport_size().y - StaffMapInsets.bottom - REPORT_MARGIN
 	_report.position = Vector2(left, clampf(top, 8.0, maxf(report_floor - _report.size.y, 8.0)))
 
 
@@ -2843,23 +2557,15 @@ func _on_report_entry(formation_id: StringName, _coord: Vector2i) -> void:
 	_centre_on(formation_id)
 
 
-## The move changed hands: the banner names the bloc.
+## The move changed hands: a notice names the bloc.
 func _on_turn_started(event: Dictionary) -> void:
 	var player: int = event["player"]
 	if player != viewer_player and player != ai_side:
 		set_viewer(player)  # hot-seat: the human orders whichever bloc is to move
 	var state := _simulation.state
-	var colour := StaffMapFormations.side_colour(_palette, player)
-	if _move_notice != null:
-		var words := tr("%s moves") % StaffMapTurnBar.side_name(state, player)
-		_move_notice.show_move(words, HudColors.side(player == 0), player != viewer_player)
-		_place_messages()
-		return
-	_banner.show_timed(
-		"%s %02d" % [tr("TURN"), state.turn],
-		(tr("%s to move") % StaffMapTurnBar.side_name(state, player)).to_upper(),
-		colour
-	)
+	var words := tr("%s moves") % StaffMapFormations.side_name(state, player)
+	_move_notice.show_move(words, HudColors.side(player == 0), player != viewer_player)
+	_place_messages()
 
 
 func _has_side_arg() -> bool:
@@ -2867,19 +2573,6 @@ func _has_side_arg() -> bool:
 		if arg.begins_with(StaffMapFormations.SIDE_ARG):
 			return true
 	return false
-
-
-func _refresh_turn_bar() -> void:
-	if _turn_bar != null and _simulation != null:
-		_turn_bar.set_busy(is_sliding())
-		_turn_bar.show_state(_simulation.state, _palette, viewer_player)
-		_refresh_hud_v4()
-		_place_turn_bar()
-		_place_panel()
-
-
-func _place_turn_bar() -> void:
-	_turn_bar.position = Vector2((_viewport_size().x - _turn_bar.size.x) / 2.0, 0.0)
 
 
 ## True while a full-screen window (the exit prompt, a screen of the campaign) idles the map.
@@ -2912,22 +2605,13 @@ func toggle_decisions() -> void:
 		open_decisions()
 
 
-## The level of the war at the time line: the window with the levels (a second click closes); the
-## level chip of the old look opens the decisions.
+## The level of the war at the time line: the window with the levels (a second click closes).
 func toggle_ladder() -> void:
-	if _levels != null:
-		_toggle_levels()
-	else:
-		toggle_decisions()
-
-
-## HUD v4: the window with the levels of the war.
-func _toggle_levels() -> void:
 	if _close_levels():
 		return
 	_claim_left_dock(LeftWindow.LEVELS)
 	_levels.show_state(_simulation.state, viewer_player)
-	_levels.open(_viewport_size().x)
+	_levels.open()
 	_center_toast()  # the messages stand clear of the window
 
 
@@ -2935,7 +2619,7 @@ func _toggle_levels() -> void:
 func _refresh_levels() -> void:
 	if _levels != null and _levels.is_open():
 		_levels.show_state(_simulation.state, viewer_player)
-		_levels.dock(_viewport_size().x)
+		_levels.dock()
 
 
 ## Closes the levels of the war; true when they were open.
@@ -2961,7 +2645,7 @@ func open_decisions() -> void:
 
 
 func _on_decisions_open_changed(_open: bool) -> void:
-	_sync_action_bar()
+	_sync_options()
 	_sync_country_states()
 
 
@@ -2969,7 +2653,7 @@ func _on_decisions_open_changed(_open: bool) -> void:
 func _on_support_wanted(wanted: bool) -> void:
 	if wanted:
 		_claim_left_dock(LeftWindow.SUPPORT)
-		_decisions.support_window().open(_viewport_size().x)
+		_decisions.support_window().open()
 		_center_toast()  # the messages stand clear of the window
 
 
@@ -3037,7 +2721,7 @@ func toggle_strike_mode() -> void:
 			close_journal()
 	else:
 		_strike.close()
-	_sync_action_bar()
+	_sync_options()
 
 
 func strike_hud() -> StaffMapStrikeHud:
@@ -3045,63 +2729,15 @@ func strike_hud() -> StaffMapStrikeHud:
 
 
 func _on_strike_open_changed(open: bool) -> void:
-	_sync_action_bar()
+	_sync_options()
 	_sync_country_states()
 	if open:
 		_installation_card.hide()
-		_card.hide()
 	_layout_counters()
 
 
 func escalation_hud() -> StaffMapEscalationHud:
 	return _escalation
-
-
-## Screen rect of the visible formation panel (the order card keeps clear of it), empty if hidden.
-func _panel_rect() -> Rect2:
-	if _panel == null or not _panel.visible:
-		return Rect2()
-	return _panel.get_global_rect()
-
-
-func _place_panel() -> void:
-	if _panel == null:
-		return
-	_panel.dock(_viewport_size().x)  # under the turn bar row
-
-
-## Docks the panel of a newly selected formation opposite its counter (left dock only when it is
-## free), fading it in (120 ms) when it appears or changes side; then eases the counter into the
-## clear zone when the panel or a bar covers it.
-func _dock_panel_for(formation_id: StringName, appears: bool, ease_camera: bool) -> void:
-	var counter := (
-		counter_screen_position(formation_id) if _anchors.has(formation_id) else Vector2()
-	)
-	var left := StaffMapCameraMath.panel_on_left(
-		counter.x, _viewport_size().x, not _left_dock_busy()
-	)
-	var side := StaffMapWindow.Dock.LEFT if left else StaffMapWindow.Dock.RIGHT
-	var changed := side != _panel.dock_side
-	_panel.dock_side = side
-	_place_panel()
-	if _panel_fade != null:
-		_panel_fade.kill()
-	_panel.modulate.a = 1.0
-	if (changed or appears) and is_inside_tree():
-		_panel.modulate.a = 0.0
-		_panel_fade = create_tween()
-		_panel_fade.tween_property(_panel, "modulate:a", 1.0, PANEL_FADE)
-	_sync_insets()
-	if ease_camera:
-		_ease_into_clear_zone(counter)
-
-
-## A window other than the formation panel holds the left dock.
-func _left_dock_busy() -> bool:
-	for window in _docked_windows():
-		if window != _panel and window.dock_side == StaffMapWindow.Dock.LEFT:
-			return true
-	return false
 
 
 ## Visible docked windows (not the centred confirm dialogs and the centred menu).
@@ -3120,18 +2756,12 @@ func _docked_windows() -> Array[StaffMapWindow]:
 	return result
 
 
-## Screen px the HUD covers: turn bar + chip, the bottom bar and the open docked windows.
+## Screen px the HUD covers: the time line and buttons, the ribbon and the open windows.
 func _clear_insets() -> Vector4:
-	var size := _viewport_size()
 	var left := 0.0
-	var right := 0.0
 	for window in _docked_windows():
-		var rect := window.get_global_rect()
-		if window.dock_side == StaffMapWindow.Dock.LEFT:
-			left = maxf(left, rect.end.x)
-		else:
-			right = maxf(right, size.x - rect.position.x)
-	return Vector4(StaffMapInsets.top, StaffMapInsets.bottom, left, right)
+		left = maxf(left, window.get_global_rect().end.x)
+	return Vector4(StaffMapInsets.top, StaffMapInsets.bottom, left, 0.0)
 
 
 ## Screen rect no bar or window covers.
@@ -3145,29 +2775,6 @@ func _sync_insets() -> void:
 	if insets != _insets:
 		_insets = insets
 		_move_camera(_position)
-
-
-## Eases the camera so `counter` (screen px) lands inside the clear zone (280 ms ease-out).
-func _ease_into_clear_zone(counter: Vector2) -> void:
-	var shift := StaffMapCameraMath.ease_shift(
-		counter, _clear_rect(), StaffMapCameraMath.EASE_MARGIN
-	)
-	if shift == Vector2.ZERO:
-		return
-	var from := _position
-	var to := _position + _grab(counter, counter + shift)
-	if _ease != null:
-		_ease.kill()
-	if not is_inside_tree():
-		_move_camera(to)
-		return
-	_ease = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_ease.tween_method(
-		func(t: float) -> void: _move_camera(from.lerp(to, t)),
-		0.0,
-		1.0,
-		StaffMapCameraMath.EASE_SECONDS
-	)
 
 
 ## Centres the camera on a formation whose counter is off screen (Tab).
@@ -3243,51 +2850,26 @@ func _centre_on(formation_id: StringName) -> void:
 
 
 func _build_hud() -> void:
-	_card = StaffMapCard.new()
-	_card.place_namer = _place_name
-	_hud.add_child(_card)
-	_installation_card = StaffMapInstallationCard.new(hud_v4)
+	_installation_card = StaffMapInstallationCard.new()
 	_hud.add_child(_installation_card)
-	_unit_strip = StaffMapUnitStrip.new()
-	_hud.add_child(_unit_strip)
-	_panel = StaffMapFormationPanel.new()
-	_panel.place_namer = _place_name
-	_panel.close_requested.connect(func() -> void: close_info())
-	_hud.add_child(_panel)
-	_turn_bar = StaffMapTurnBar.new()
-	_turn_bar.end_turn_pressed.connect(end_turn)
-	_turn_bar.escalation_pressed.connect(toggle_ladder)
-	_hud.add_child(_turn_bar)
-	_report = StaffMapTurnReport.new(hud_v4)
+	_report = StaffMapTurnReport.new()
 	_report.entry_chosen.connect(_on_report_entry)
 	_report.place_namer = _place_name
 	_hud.add_child(_report)
-	_banner = TurnBanner.new()
-	_hud.add_child(_banner)
-	_order_ring = StaffMapOrderRing.new(
-		_hud,
-		_execute,
-		_screen_of_hex,
-		_viewport_size,
-		_ring_valid,
-		_panel_rect,
-		_clear_rect,
-		hud_v4
-	)
+	_order_ring = StaffMapOrderRing.new(_hud, _execute, _screen_of_hex, _ring_valid, _clear_rect)
 	_order_ring.ordered.connect(_on_ring_ordered)
 	_order_ring.info_requested.connect(func(id: StringName) -> void: open_info(id))
 	_order_ring.closed.connect(_on_ring_closed)
-	if hud_v4:  # the place names make room for its words
-		_order_ring.opened.connect(_layout_places)
-		_order_ring.closed.connect(_layout_places)
-	_toast = Toast.new(hud_v4)
+	_order_ring.opened.connect(_layout_places)  # the place names make room for its words
+	_order_ring.closed.connect(_layout_places)
+	_toast = Toast.new()
 	_toast.shown.connect(_center_toast)
 	_hud.add_child(_toast)
-	_border_prompt = StaffMapBorderPrompt.new(_palette, StaffMapInsets.notice(), hud_v4)
+	_border_prompt = StaffMapBorderPrompt.new()
 	_border_prompt.confirmed.connect(_answer_border_prompt.bind(KEY_ENTER))
 	_border_prompt.cancelled.connect(_answer_border_prompt.bind(KEY_ESCAPE))
 	_hud.add_child(_border_prompt)
-	_join_notice = StaffMapJoinNotice.new(hud_v4)
+	_join_notice = StaffMapJoinNotice.new()
 	_join_notice.show_pressed.connect(_on_join_show)
 	_hud.add_child(_join_notice)
 	_contacts = StaffMapContacts.new(
@@ -3303,11 +2885,10 @@ func _build_hud() -> void:
 	_result_notice = StaffMapBattleResult.new()
 	_result_notice.closed.connect(_on_result_closed)
 	_hud.add_child(_result_notice)
-	_menu_button = StaffMapMenuButton.new()
-	_menu_button.pressed.connect(toggle_menu)
-	_hud.add_child(_menu_button)
 	_build_menu_windows()
-	_build_action_bar()
+	_build_options_window()
+	_build_journal()
+	_build_objectives()
 	_politics = StaffMapPoliticsHud.new(
 		_view,
 		_imported,
@@ -3345,8 +2926,7 @@ func _build_hud() -> void:
 	_strike.cover_wanted_changed.connect(func(_wanted: bool) -> void: _apply_cover())
 	_strike.reports().shown.connect(func() -> void: _claim_left_dock(LeftWindow.REPORT))
 	_strike.reports().log_requested.connect(_on_strike_log_requested)
-	if hud_v4:
-		_build_hud_v4()
+	_build_hud_v4()
 	_contacts.screen_changed.connect(_sync_screens)
 	_escalation.screen_changed.connect(_sync_screens)
 	_sync_screens()  # a resumed operation may be over
@@ -3465,18 +3045,15 @@ func _update_limits() -> void:
 
 func _on_viewport_resized() -> void:
 	if _menu != null and _menu.is_open():
-		_menu.open_centered(_viewport_size())
+		_menu.open()
 	if _exit_confirm != null and _exit_confirm.visible:
 		_exit_confirm.present(_unsaved, _viewport_size())
 	_update_limits()
 	_set_zoom(_zoom)
-	_place_panel()
-	StaffMapInsets.use(hud_v4)
+	StaffMapInsets.refresh()
 	for window: StaffMapWindow in [_journal, _objectives, _levels]:
 		if window != null and window.is_open():
-			window.dock(_viewport_size().x)
-	if _turn_bar != null:
-		_place_turn_bar()
+			window.dock()
 
 
 func _set_zoom(zoom_value: float) -> void:
@@ -3537,11 +3114,6 @@ func _places_level() -> int:
 
 
 func _on_pitch_changed() -> void:
-	var depth := StaffMapCounter.depth_for_pitch(_pitch)
-	if _counters != null:
-		_counters.set_depth(depth)
-	if _installations != null:
-		_installations.set_depth(depth)
 	_update_limits()
 	_set_zoom(_zoom)
 
@@ -3607,8 +3179,7 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 				_zoom_at(notches, event.position)
 
 
-## A click on the map closes every docked window (left dock and the strike report card; the
-## formation panel follows the selection, which `click_at` clears on an empty hex).
+## A click on the map closes the windows at the left and the strike report card.
 func close_docked_windows() -> void:
 	var closed := close_menu()
 	closed = _options.close() or closed
@@ -3621,7 +3192,7 @@ func close_docked_windows() -> void:
 	if _strike != null and _strike.reports().card_visible():
 		_strike.reports().collapse()
 	if closed:
-		_sync_action_bar()
+		_sync_options()
 
 
 func _strike_mode_open() -> bool:
@@ -3806,14 +3377,7 @@ func right_click_at(screen: Vector2) -> bool:
 			return _right_click_counter(hit)
 		# An own formation is selected: the ring over the enemy counter (ATTACK ...), INFO = its.
 		var attacker := _selected_own()
-		_order_ring.open(
-			_simulation.state,
-			attacker,
-			enemy.coord,
-			StaffMapFormations.side_colour(_palette, viewer_player),
-			false,
-			enemy.id
-		)
+		_order_ring.open(_simulation.state, attacker, enemy.coord, false, enemy.id)
 		return _order_ring.is_open()
 	var formation := _selected_own()
 	if formation == null or not _can_order(formation.id):
@@ -3830,9 +3394,7 @@ func open_order_ring(hex: Vector2i) -> bool:
 	var formation := _selected_own()
 	if formation == null or not _can_order(formation.id) or not _view.has_tile(hex):
 		return false
-	_order_ring.open(
-		_simulation.state, formation, hex, StaffMapFormations.side_colour(_palette, viewer_player)
-	)
+	_order_ring.open(_simulation.state, formation, hex)
 	return _order_ring.is_open()
 
 
@@ -3844,13 +3406,7 @@ func _right_click_counter(formation_id: StringName) -> bool:
 		open_info(formation_id)
 		return false
 	select_formation(formation_id)
-	_order_ring.open(
-		_simulation.state,
-		formation,
-		formation.coord,
-		StaffMapFormations.side_colour(_palette, viewer_player),
-		true
-	)
+	_order_ring.open(_simulation.state, formation, formation.coord, true)
 	return _order_ring.is_open()
 
 
@@ -3909,8 +3465,8 @@ func _update_hover() -> void:
 	if not get_viewport().get_visible_rect().has_point(mouse):
 		_clear_hover()
 		return
-	if _covered_by_hud(mouse):
-		_clear_hover()  # the panel or the posture strip covers the map: no aim line through it
+	if get_viewport().gui_get_hovered_control() != null:
+		_clear_hover()  # a HUD control takes the clicks there: no aim line through it
 		return
 	if _strike != null and _strike.is_open():
 		_strike.set_hover(&"" if _strike.covers(mouse) else _strike_target_at(mouse))
@@ -3929,24 +3485,7 @@ func _update_hover() -> void:
 	_route.set_hex(
 		StaffMapRoutePreview.OFF if _gesture.state() == StaffMapOrderGesture.State.ARMED else c
 	)
-	if _counters != null and _counters.hovered() != &"":
-		_view.highlight(c)  # the counter wins the slot (_sync_unit_strip)
-		_card.hide()
-	elif c != _view.hovered() or not _card.visible:
-		_view.highlight(c)
-		_card.show_info(_card_info(c))
-	_last_mouse = mouse
-
-
-## True while the cursor is over a HUD control that takes the mouse (bars, windows, the posture
-## strip, panels): clicks do not reach the map there, so the order line must not aim through it.
-func _covered_by_hud(mouse: Vector2) -> bool:
-	if get_viewport().gui_get_hovered_control() != null:
-		return true
-	for control: Control in [_panel, _posture_switcher]:
-		if control != null and control.visible and control.get_global_rect().has_point(mouse):
-			return true
-	return false
+	_view.highlight(c)
 
 
 ## The cursor is over `hex`: the armed gesture aims there. The verdict is the cheap reachability
@@ -3977,7 +3516,6 @@ func _effective_orders_left(formation: Formation) -> int:
 
 ## While the order ring is open the route preview shows its hex in the hovered posture.
 func _hover_ring() -> void:
-	_card.hide()
 	if _counters != null:
 		_counters.set_hovered(&"")
 	if _order_ring.is_on_counter():  # the INFO ring has no target hex
@@ -4053,12 +3591,11 @@ func _hover_installation(mouse: Vector2) -> bool:
 	_installations.set_hovered(id)
 	if id == &"":
 		return false
-	_card.hide()
 	if _strike_mode_open() and not StrikeRules.find_target(state, viewer_player, id).is_empty():
 		_installation_card.hide()  # the words beside the target say what counts now
 		return true
 	_installation_card.show_info(StaffMapInstallations.info(state, state.get_installation(id)))
-	_place_card(mouse, _installation_card)
+	_place_card(mouse)
 	return true
 
 
@@ -4074,16 +3611,14 @@ func _clear_hover() -> void:
 	_view.highlight(StaffMapView.NO_HEX)
 	if _counters != null:
 		_counters.set_hovered(&"")
-	_card.hide()
 
 
-## Puts the card next to `screen`, kept inside the window.
-func _place_card(screen: Vector2, card: Control = null) -> void:
-	if card == null:
-		card = _card
+## Puts the installation card next to `screen`, kept inside the window.
+func _place_card(screen: Vector2) -> void:
+	var card := _installation_card
 	var size := _viewport_size()
-	var floor_y := size.y - StaffMapInsets.bottom  # the bottom bar is a margin of the screen
-	var offset := Vector2.ONE * HudSize.px(V4_CARD_OFFSET) if hud_v4 else CARD_OFFSET
+	var floor_y := size.y - StaffMapInsets.bottom  # the ribbon is a margin of the screen
+	var offset := Vector2.ONE * HudSize.px(CARD_OFFSET)
 	var at := screen + offset
 	if at.x + card.size.x > size.x:
 		at.x = screen.x - offset.x - card.size.x
@@ -4093,14 +3628,14 @@ func _place_card(screen: Vector2, card: Control = null) -> void:
 	card.position = at
 
 
-## The operation menu behind the hamburger: Save and Exit operation.
+## The operation menu: Save and Exit operation.
 func _build_menu_windows() -> void:
-	_menu = StaffMapMenuWindow.new("EXIT OPERATION", true, hud_v4)
+	_menu = StaffMapMenuWindow.new()
 	_menu.save_pressed.connect(_on_menu_save)
 	_menu.exit_pressed.connect(request_exit)
 	_menu.close_requested.connect(func() -> void: close_menu())
 	_hud.add_child(_menu)
-	_exit_confirm = StaffMapExitConfirm.new("EXIT OPERATION", hud_v4)
+	_exit_confirm = StaffMapExitConfirm.new()
 	_exit_confirm.save_and_exit.connect(_on_save_and_exit)
 	_exit_confirm.exit_confirmed.connect(_return_to_menu)
 	_exit_confirm.cancelled.connect(func() -> void: cancel_exit())
@@ -4109,10 +3644,6 @@ func _build_menu_windows() -> void:
 
 func menu_window() -> StaffMapMenuWindow:
 	return _menu
-
-
-func menu_button() -> StaffMapMenuButton:
-	return _menu_button
 
 
 func exit_confirm() -> StaffMapExitConfirm:
@@ -4124,7 +3655,7 @@ func has_unsaved_changes() -> bool:
 	return _unsaved
 
 
-## The hamburger / Esc with nothing to close: opens or closes the operation menu.
+## The Menu button / Esc with nothing to close: opens or closes the operation menu.
 func toggle_menu() -> void:
 	if _menu.is_open():
 		close_menu()
@@ -4132,17 +3663,12 @@ func toggle_menu() -> void:
 	if _exit_confirm.visible:
 		return
 	_claim_left_dock(LeftWindow.MENU)
-	_menu.open_centered(_viewport_size())
-	_menu_button.set_lit(true)
+	_menu.open()
 
 
 ## Closes the menu; true when it was open.
 func close_menu() -> bool:
-	if _menu == null:
-		return false
-	var was_open := _menu.close()
-	_menu_button.set_lit(false)
-	return was_open
+	return _menu != null and _menu.close()
 
 
 func _on_menu_save() -> void:
@@ -4175,67 +3701,15 @@ func is_picking() -> bool:
 	return _order_ring.is_open() or _gesture.posture() != &""
 
 
-## Per frame: the left slot shows the formation under the cursor, else (when the cursor is on no
-## hex and no installation) the selected own one; the hex strip takes the slot otherwise.
-func _sync_unit_strip(modal: bool) -> void:
-	if _unit_strip == null or _counters == null:
-		return
-	var id := unit_strip_target(modal)
-	var formation := _simulation.state.get_formation(id) if id != &"" else null
-	if formation == null:
-		_unit_strip.hide()
-		return
-	_card.hide()
-	var armed := ""
-	if _gesture.posture() != &"" and id == selected_formation():
-		armed = tr("POSTURE_" + String(_gesture.posture()).to_upper()).to_upper()
-	_unit_strip.show_unit(
-		StaffMapUnitCardModel.build(formation, viewer_player, _place_name), _palette, armed
-	)
-
-
-## The formation the left slot shows: the hovered counter (not under the panel, not while a window
-## idles the map or the map is dragged), else the selected own formation when neither a hex nor
-## an installation is hovered. &"" = none.
-func unit_strip_target(modal := false) -> StringName:
-	if modal or is_sliding() or (_dragging and _drag_travel > CLICK_SLOP):
-		return &""
-	var viewport := get_viewport()
-	var mouse := viewport.get_mouse_position() if viewport != null else Vector2(-1, -1)
-	var over_panel := _panel.visible and _panel.get_global_rect().has_point(mouse)
-	var hovered := _counters.hovered()
-	if hovered != &"" and not over_panel:
-		return hovered
-	if _card.visible or _installation_card.visible:
-		return &""
-	var selected := _selected_own()
-	return selected.id if selected != null else &""
-
-
-func unit_strip() -> StaffMapUnitStrip:
-	return _unit_strip
-
-
 ## Screenshot hook: the card of installation `id` as if the cursor were on its marker.
 func debug_hover_installation(id: StringName) -> void:
 	_hover_installation(_installations.marker(id).position)
 
 
-## Screenshot hook: shows `id` (or the selection when empty) in the strip as if hovered.
-func debug_unit_strip(id: StringName = &"") -> void:
-	var formation := _simulation.state.get_formation(id if id != &"" else selected_formation())
-	if formation == null:
-		return
-	_card.hide()
-	_unit_strip.show_unit(
-		StaffMapUnitCardModel.build(formation, viewer_player, _place_name), _palette
-	)
-
-
 ## Screenshot / test hook: what _process brings up to date, without the mouse or the clock.
 func debug_sync() -> void:
 	_tick_gesture(0.0)
-	_sync_posture_switcher()
+	_sync_posture()
 	_sync_insets()
 	_sync_hud_v4(_modal_open())
 

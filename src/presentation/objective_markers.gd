@@ -2,11 +2,12 @@ class_name ObjectiveMarkers
 extends Node3D
 ## Markers of the battle's objective zones (TASK-088, circles since TASK-212): a ring of the real
 ## capture radius draped round the objective's point, a small pennant on a pole just north of the
-## point and an "OBJECTIVE" HUD tag above the pole (visible through forest canopy), all in the
-## owner's faction colour (neutral when nobody holds it). One ring mesh + two primitive meshes and
-## one material per objective, so the cost is a handful of draw calls. Markers are keyed by the
-## objective's index in `state.objectives`; the battle controller recolours one when an
-## `objective_captured` event is played back.
+## point in the owner's faction colour (neutral when nobody holds it), and the goal's name ("Goal
+## 1", as on the minimap) above the pole, visible through forest canopy: bold words without a plate,
+## white, blue for NATO, red for Russia (docs/design/hud_v4/hud_and_map.html). One ring mesh + two
+## primitive meshes and one material per objective, so the cost is a handful of draw calls. Markers
+## are keyed by the objective's index in `state.objectives`; the battle controller recolours one
+## when an `objective_captured` event is played back.
 
 ## Width of the ring's band in hex sizes; its outer edge lies on the capture radius.
 const RING_WIDTH := 0.08
@@ -21,13 +22,12 @@ const POLE_HEIGHT := 0.42
 const POLE_RADIUS := 0.012
 const POLE_COLOR := Color("#2b2d27")
 const FLAG_SIZE := Vector3(0.2, 0.12, 0.012)
-const TAG_LIFT := 0.08  ## the tag's bottom edge above the pole top, in hex sizes
-const TAG_BACKGROUND := Color(14 / 255.0, 16 / 255.0, 13 / 255.0, 0.82)  # as UnitLabel
-const TAG_TAB_SIZE := Vector2(4, 13)
+const TAG_LIFT := 0.08  ## the name's bottom edge above the pole top, in hex sizes
+const TAG_SIZE := 11
 
 var _hex_size := 1.0
-## Objective index -> {ring: ShaderMaterial, flag: StandardMaterial3D, tag: PanelContainer or null,
-## tab: ColorRect or null, anchor: Vector3 (world point the tag hangs from)}
+## Objective index -> {ring: ShaderMaterial, flag: StandardMaterial3D, tag: HudLabel or null,
+## anchor: Vector3 (world point the name stands on)}
 var _markers: Dictionary = {}
 var _pole_mesh: CylinderMesh
 var _pole_material: StandardMaterial3D
@@ -61,15 +61,40 @@ func build(state: GameState, hex_size: float, ground: Callable, hud_root: Contro
 	var units_per_metre := hex_size / state.map.metres_per_unit
 	var radius := state.objectives.radius_m * units_per_metre
 	for i in state.objective_owners.size():
-		var color := UiPalette.faction_color(state, state.objective_owners[i])
+		var color := FactionLook.color(state, state.objective_owners[i])
 		_build_marker(i, state.objectives.points[i] * units_per_metre, radius, color, ground)
 		if hud_root != null:
-			_build_tag(i, color, hud_root)
+			_build_tag(i, _ink(state, state.objective_owners[i]), hud_root)
 
 
 ## An `objective_captured` event is being played back: the zone takes its new owner's colour.
 func on_captured(state: GameState, event: Dictionary) -> void:
-	set_color(event["index"], UiPalette.faction_color(state, event["player"]))
+	set_color(event["index"], FactionLook.color(state, event["player"]))
+	var tag := tag_of(event["index"])
+	if tag != null:
+		tag.set_ink(_ink(state, event["player"]))
+
+
+## The name of objective `index` on the HUD, null without one.
+func tag_of(index: int) -> HudLabel:
+	return _markers.get(index, {}).get("tag")
+
+
+## Where the goal names stand on the screen now; the unit symbols make room for them.
+func tag_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for marker: Dictionary in _markers.values():
+		var tag: HudLabel = marker["tag"]
+		if tag != null and tag.visible:
+			rects.append(tag.get_rect())
+	return rects
+
+
+## The colour of the name of a goal held by `player` (-1 = nobody).
+static func _ink(state: GameState, player: int) -> Color:
+	if player < 0:
+		return Color.WHITE
+	return HudColors.side(BattleKnowledge.is_nato(state, player))
 
 
 ## Recolours the marker of objective `index` (no-op without such a marker).
@@ -79,8 +104,6 @@ func set_color(index: int, color: Color) -> void:
 		return
 	GroundOverlay.set_color(marker["ring"], Color(color, RING_ALPHA))
 	(marker["flag"] as StandardMaterial3D).albedo_color = color
-	if marker["tab"] != null:
-		(marker["tab"] as ColorRect).color = color
 
 
 ## Current colour of the marker of objective `index` (Color(0, 0, 0, 0) without one).
@@ -144,7 +167,6 @@ func _build_marker(
 		"ring": ring_material,
 		"flag": flag_material,
 		"tag": null,
-		"tab": null,
 		"anchor": base + Vector3.UP * (_pole_mesh.height + TAG_LIFT * _hex_size),
 	}
 
@@ -164,41 +186,13 @@ func _process(_delta: float) -> void:
 		tag.position = (screen - Vector2(tag.size.x / 2.0, tag.size.y)).round()
 
 
-## A small HUD tag (style of UnitLabel): owner-coloured tab + "OBJECTIVE".
-func _build_tag(index: int, color: Color, hud_root: Control) -> void:
-	var tag := PanelContainer.new()
+func _build_tag(index: int, ink: Color, hud_root: Control) -> void:
+	var tag := HudLabel.new(tr("Goal %d") % (index + 1), TAG_SIZE, ink, true)
 	tag.name = "ObjectiveTag_%d" % index
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.visible = false
-	var style := StyleBoxFlat.new()
-	style.bg_color = TAG_BACKGROUND
-	style.set_border_width_all(1)
-	style.border_color = Color(1.0, 1.0, 1.0, 0.14)
-	style.content_margin_left = 2
-	style.content_margin_top = 2
-	style.content_margin_right = 5
-	style.content_margin_bottom = 2
-	tag.add_theme_stylebox_override(&"panel", style)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override(&"separation", 5)
-	tag.add_child(row)
-	var tab := ColorRect.new()
-	tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tab.custom_minimum_size = TAG_TAB_SIZE
-	tab.color = color
-	row.add_child(tab)
-	var text := Label.new()
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.text = "OBJECTIVE"  # a translation key, translated by the Label
-	text.add_theme_font_override(&"font", HudTheme.mono(600, 1))
-	text.add_theme_font_size_override(&"font_size", 10)
-	text.add_theme_color_override(&"font_color", UiPalette.HUD_TEXT)
-	row.add_child(text)
 	hud_root.add_child(tag)
 	hud_root.move_child(tag, 0)  # below the HUD panels, like the unit labels
 	_markers[index]["tag"] = tag
-	_markers[index]["tab"] = tab
 
 
 func _exit_tree() -> void:

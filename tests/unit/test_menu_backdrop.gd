@@ -1,5 +1,5 @@
 extends TestCase
-## MenuBackdrop, MenuMapData (TASK-346c) and ChamferBox.
+## MenuBackdrop, MenuMapData (TASK-346c).
 
 
 func test_cover_fills_the_view_and_keeps_the_aspect() -> void:
@@ -57,19 +57,3 @@ func test_a_smooth_line_keeps_its_points() -> void:
 	var line := MenuMapOverlay.smooth(points)
 	for point in points:
 		assert_true(line.has(point))
-
-
-func test_chamfer_outline_cuts_the_top_right_and_bottom_left() -> void:
-	var points := ChamferBox.outline(Vector2(100, 50), 12.0)
-	assert_eq(points.size(), 6)
-	assert_eq(points[0], Vector2(0, 0))  # top-left stays square
-	assert_eq(points[2], Vector2(100, 12))
-	assert_eq(points[4], Vector2(12, 50))
-
-
-func test_plate_is_a_button_with_chamfered_styles() -> void:
-	var plate := MenuStyle.plate("Start")
-	assert_eq(plate.text, "START")
-	assert_true(plate.get_theme_stylebox(&"hover") is ChamferBox)
-	assert_true((plate.get_theme_stylebox(&"hover") as ChamferBox).accent.a > 0.0)
-	plate.free()

@@ -19,10 +19,3 @@ static func is_done(state: GameState, unit: Unit) -> bool:
 ## costs above the straight line do not hide a point.
 static func shown_moves(unit: Unit) -> int:
 	return ceili(unit.move_points_left())
-
-
-## Pixel width of an HP bar fill for `hp` of `max_hp` on a bar `width` wide.
-static func hp_fill_width(hp: int, max_hp: int, width: int) -> int:
-	if max_hp <= 0:
-		return 0
-	return roundi(width * clampf(float(hp) / max_hp, 0.0, 1.0))

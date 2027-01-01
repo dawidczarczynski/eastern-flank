@@ -89,7 +89,7 @@ static func place_line(entry: OperationalJournal.Entry, namer: Callable) -> Stri
 	if not entry.has_coord:
 		return ""
 	var named := StaffMapPlaceName.named(namer, entry.coord)
-	return named if named != "" else StaffMapTurnReport.place_text(entry.coord)
+	return named if named != "" else StaffMapPlaceName.hex_text(entry.coord)
 
 
 ## The place line of an entry; a battle entry carries the one-line battle name instead

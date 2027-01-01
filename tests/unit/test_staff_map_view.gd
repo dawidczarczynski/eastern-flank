@@ -22,11 +22,11 @@ func _grid() -> HexGrid:
 
 func test_palette_has_the_reference_colours() -> void:
 	assert_true(_palette != null)
-	assert_eq(_palette.map_land, Color("#12181f"))
+	assert_eq(_palette.map_land, Color("#1a4268"))
 	assert_eq(_palette.fill(Terrain.Type.PLAINS), _palette.map_land)
 	assert_eq(_palette.fill(Terrain.Type.MARSH), _palette.map_land, "marsh = land + hatch")
-	assert_eq(_palette.fill(Terrain.Type.FOREST), Color("#12181f"))
-	assert_eq(_palette.fill(StaffMapPalette.SEA), Color("#06090c"))
+	assert_eq(_palette.fill(Terrain.Type.FOREST), Color("#12304f"))
+	assert_eq(_palette.fill(StaffMapPalette.SEA), Color("#0e263d"))
 	assert_eq(_palette.road_t1_widths, PackedFloat32Array([1.4, 1.6, 2.0]))
 	assert_eq(_palette.edge(Terrain.Type.PLAINS).a, 0.0)
 
@@ -99,11 +99,11 @@ func test_line_mesh_is_a_quad_per_segment() -> void:
 func test_card_info_names_terrain_elevation_and_flags() -> void:
 	var grid := _grid()
 	grid.set_elevation_m(Vector2i(1, 0), 143.4)
-	var info := StaffMapCard.info(grid, Vector2i(1, 0))
+	var info := StaffMapHexText.info(grid, Vector2i(1, 0))
 	assert_eq(info["name"], "Forest")
 	assert_eq(info["elevation"], "143 m")
 	assert_false(info["road"])
 	assert_false(info["river"])
-	assert_true(StaffMapCard.info(grid, Vector2i.ZERO)["road"])
-	assert_true(StaffMapCard.info(grid, Vector2i(2, 0))["river"])
-	assert_eq(StaffMapCard.info(grid, Vector2i.ZERO)["hex"], "01·01")
+	assert_true(StaffMapHexText.info(grid, Vector2i.ZERO)["road"])
+	assert_true(StaffMapHexText.info(grid, Vector2i(2, 0))["river"])
+	assert_eq(StaffMapHexText.info(grid, Vector2i.ZERO)["hex"], "01·01")

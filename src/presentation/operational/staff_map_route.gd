@@ -13,9 +13,6 @@ const REASON_CLOSED := "ROUTE_CLOSED"
 const CHAIKIN_ITERATIONS := 3
 ## Opacity of an issued order (the planning preview is opaque).
 const ISSUED_ALPHA := 0.82
-## Dash and gap of a march line, in hex units.
-const DASH_ON := 0.28
-const DASH_OFF := 0.18
 ## Douglas-Peucker tolerance of the route polyline before smoothing, in hex units (TASK-153).
 const SIMPLIFY_TOLERANCE := 0.35
 
@@ -210,19 +207,16 @@ static func preview_in_posture(
 	)
 
 
-## How a route is drawn. Posture = line style (march dashed, advance solid, defend ends in a
-## defence arc); a planning preview is opaque with a dot on every hex and an amber target, an
-## issued order is ISSUED_ALPHA without dots (docs/design/operational_map "Orders"). `attack` (the
-## target hex holds an enemy) adds the rail, the spear head and the brackets and drops the dashes
-## (TASK-153); march / advance / defend keep the TASK-092d looks.
+## How a route is drawn. Every line is dashed; the mark at its end says the posture: a ring, a
+## defence arc, or (`attack`: the target hex holds an enemy) a spear head and brackets. An order
+## that is only `planned` is opaque and its border warnings have words, an issued one is
+## ISSUED_ALPHA with the signs alone.
 static func style(posture_id: StringName, issued: bool, attack := false) -> Dictionary:
 	return {
-		"dashed": posture_id == &"march" and not attack,
-		"rail": attack,
+		"attack": attack,
 		"defend_arc": posture_id == &"defend",
 		"alpha": ISSUED_ALPHA if issued else 1.0,
-		"dots": not issued,
-		"amber_target": not issued,
+		"planned": not issued,
 	}
 
 
@@ -236,35 +230,3 @@ static func is_attack(
 		return false
 	var other := state.formation_at(destination)
 	return other != null and other.owner_id != formation.owner_id
-
-
-## `points` cut into dashes: `on` units drawn, `off` units skipped, along the line (units of the
-## points). A line shorter than one dash stays whole. Returns Array[PackedVector2Array].
-static func dashes(points: PackedVector2Array, on: float, off: float) -> Array:
-	var out: Array = []
-	if points.size() < 2 or on <= 0.0:
-		return [points]
-	var current := PackedVector2Array([points[0]])
-	var drawing := true
-	var left := on
-	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
-		var length := a.distance_to(b)
-		var done := 0.0
-		while length - done > left:
-			done += left
-			var at := a.lerp(b, done / length)
-			if drawing:
-				current.append(at)
-				out.append(current)
-			else:
-				current = PackedVector2Array([at])
-			drawing = not drawing
-			left = on if drawing else off
-		left -= length - done
-		if drawing:
-			current.append(b)
-	if drawing and current.size() > 1:
-		out.append(current)
-	return out

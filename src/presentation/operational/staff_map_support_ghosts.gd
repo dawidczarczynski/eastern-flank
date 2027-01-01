@@ -1,64 +1,62 @@
 class_name StaffMapSupportGhosts
 extends Control
-## Ghost counters of outside support on its way (TASK-121): a dashed hexagon in the side colour at
-## the entry hex with the formation count and a caption under it ("in 3 turns", "waiting – Belarus
-## closed"). Screen-space like the counters; StaffMap calls layout() when the camera moved and
-## refresh() after every event. When the package arrives the real counters appear and the ghost
-## goes. Reads only (StaffMapSupportModel.ghosts).
+## Outside support on its way (TASK-121): the frame of a formation symbol (HudUnitSymbol) with a
+## dashed outline on its stem at the entry hex, the number of formations in it and a caption beside
+## it ("in 3 turns", amber "waiting – Belarus closed"). Screen-space like the symbols; StaffMap
+## calls layout() when the camera moved and refresh() after every event. When the package arrives
+## the real symbols appear and the ghost goes. Reads only (StaffMapSupportModel.ghosts).
 
-const RADIUS := StaffMapCounter.RADIUS * StaffMapCounter.TILE_SCALE * 0.8
-const CAPTION_GAP := 6.0
-const CAPTION_SIZE := 11
-const DASH_STEPS := 6
+const DASH := 3.0
+const TEXT_SIZE := 11
+const NAME_GAP := 6.0
 
 var _ghosts: Array[Dictionary] = []
 var _nodes: Array[Ghost] = []
-var _colour := Color.WHITE
+var _nato := true
 
 
 ## One ghost marker.
 class Ghost:
 	extends Control
 
-	var colour := Color.WHITE
+	var nato := true
 	var count := 1
 	var caption := ""
 	var waiting := false
-	var _font: Font = HudTheme.mono(700, 0)
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 
 	func _draw() -> void:
-		var points := PackedVector2Array()
-		for i in 7:
-			var angle := deg_to_rad(60.0 * i)
-			points.append(Vector2(cos(angle), sin(angle)) * StaffMapSupportGhosts.RADIUS)
-		draw_colored_polygon(points.slice(0, 6), Color(colour, 0.12))
-		for i in 6:
-			var from := points[i]
-			var to := points[i + 1]
-			for step in StaffMapSupportGhosts.DASH_STEPS:
-				if step % 2 == 0:
-					var a := from.lerp(to, float(step) / StaffMapSupportGhosts.DASH_STEPS)
-					var b := from.lerp(to, float(step + 1) / StaffMapSupportGhosts.DASH_STEPS)
-					draw_line(a, b, Color(colour, 0.9), 1.5)
-		var number := "+%d" % count
-		var size := _font.get_string_size(number, HORIZONTAL_ALIGNMENT_CENTER, -1, 14)
-		draw_string(
-			_font, Vector2(-size.x / 2.0, 5.0), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, colour
+		var k := HudSize.factor()
+		var side := HudColors.side(nato)
+		var head := Vector2(0.0, -StaffMapSymbolSpread.LIFT * k)
+		var outline := PackedVector2Array()
+		var right := 0.0
+		for point in HudUnitSymbol.frame(true):
+			outline.append(head + point * k)
+			right = maxf(right, point.x * k)
+		var foot := head + Vector2(0.0, outline[2].y - head.y)
+		draw_line(foot, Vector2.ZERO, Color(side, 0.8), maxf(1.0, k), true)
+		draw_circle(Vector2.ZERO, 2.0 * k, side, true, -1.0, true)
+		draw_colored_polygon(outline, Color(side, 0.15))
+		for i in outline.size():
+			var next := outline[(i + 1) % outline.size()]
+			draw_dashed_line(outline[i], next, side, HudPaint.stroke(1.3), DASH * k, true, true)
+		var baseline := HudPaint.centred_baseline(head.y, TEXT_SIZE, true)
+		HudPaint.text(
+			self,
+			Vector2(head.x, baseline),
+			"+%d" % count,
+			TEXT_SIZE,
+			side,
+			true,
+			HudPaint.Align.CENTER
 		)
-		var tint := UiPalette.AMBER if waiting else UiPalette.HUD_TEXT
-		var text := caption.to_upper()
-		var text_size := _font.get_string_size(
-			text, HORIZONTAL_ALIGNMENT_CENTER, -1, StaffMapSupportGhosts.CAPTION_SIZE
-		)
-		var at := Vector2(-text_size.x / 2.0, StaffMapSupportGhosts.RADIUS + 14.0)
-		draw_rect(Rect2(at + Vector2(-5, -12), text_size + Vector2(10, 6)), Color(0, 0, 0, 0.65))
-		draw_string(
-			_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, StaffMapSupportGhosts.CAPTION_SIZE, tint
-		)
+		var beside := Vector2(right + NAME_GAP * k, HudPaint.centred_baseline(head.y, TEXT_SIZE))
+		var ink := HudColors.WARN_TEXT if waiting else HudColors.ICE
+		HudPaint.text(self, beside, caption, TEXT_SIZE, ink)
 
 
 func _init() -> void:
@@ -67,8 +65,9 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-func set_colour(colour: Color) -> void:
-	_colour = colour
+## The side the support is for.
+func set_nato(nato: bool) -> void:
+	_nato = nato
 
 
 ## The ghosts shown (see StaffMapSupportModel.ghosts), rebuilt on every call.
@@ -81,7 +80,7 @@ func show_ghosts(ghosts: Array[Dictionary]) -> void:
 	for ghost in _ghosts:
 		var node := Ghost.new()
 		node.name = "Ghost_" + String(ghost["package"])
-		node.colour = _colour
+		node.nato = _nato
 		node.count = ghost["count"]
 		node.caption = ghost["text"]
 		node.waiting = ghost["waiting"]
@@ -101,7 +100,7 @@ func count() -> int:
 func layout(project: Callable) -> void:
 	var view_rect := Rect2(-1e5, -1e5, 2e5, 2e5)
 	if is_inside_tree():
-		view_rect = get_viewport_rect().grow(RADIUS * 3.0)
+		view_rect = get_viewport_rect().grow(HudSize.px(160.0))
 	for i in _nodes.size():
 		var at: Vector2 = project.call(_ghosts[i]["coord"])
 		_nodes[i].visible = view_rect.has_point(at)

@@ -51,7 +51,7 @@ func test_same_input_same_output() -> void:
 
 
 func test_font_covers_polish_lithuanian_and_cyrillic() -> void:
-	var font := StaffMapPlaceLayer.label_font()
+	var font: Font = HudFonts.regular()
 	for ch in "ąćęłńóśźżėšžųūįčĄŁЖыўіёЩюя":
 		assert_true(font.has_char(ch.unicode_at(0)), "missing glyph " + ch)
 

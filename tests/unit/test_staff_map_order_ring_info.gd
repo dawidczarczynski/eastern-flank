@@ -34,7 +34,6 @@ func test_hex_ring_has_info_in_slot_five() -> void:
 	assert_eq(slot["icon"], &"info")
 	assert_true(slot["enabled"])
 	assert_false(slot["empty"])
-	assert_false((model["details"][StaffMapOrderRingModel.SLOT_INFO] as Dictionary).is_empty())
 	assert_true(model["slots"][5]["empty"], "slot 6 stays free")
 
 

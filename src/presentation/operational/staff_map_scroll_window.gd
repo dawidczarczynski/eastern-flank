@@ -1,6 +1,6 @@
 class_name StaffMapScrollWindow
 extends StaffMapWindow
-## A glass window at the left of the staff map whose lines scroll when they would reach the ribbon
+## A window at the left of the staff map whose lines scroll when they would reach the ribbon
 ## (support from abroad, journal, goals). Subclasses fill `_column`; what they add to `_head`
 ## before it stays above the scrolled lines.
 
@@ -13,7 +13,7 @@ var _head := VBoxContainer.new()
 var _column := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _inset := MarginContainer.new()  # keeps the words off the scroll bar
-var _docked_to := 0.0
+var _docked := false
 
 
 func _init(design_width: float) -> void:
@@ -34,7 +34,7 @@ func _init(design_width: float) -> void:
 	add_child(parts)
 	_column.minimum_size_changed.connect(_fit)
 	_head.minimum_size_changed.connect(_on_head_changed)
-	use_glass(design_width)
+	lay_out(design_width)
 
 
 func scroll() -> ScrollContainer:
@@ -47,17 +47,17 @@ func content_height() -> float:
 
 
 ## Between the buttons at the top and the ribbon.
-func dock(viewport_width: float) -> void:
-	_docked_to = viewport_width
+func dock() -> void:
+	_docked = true
 	_measure()
-	super(viewport_width)
+	super()
 
 
 ## The HUD size changed: the open window takes its new place.
 func apply_hud_size() -> void:
 	super()
-	if _docked_to > 0.0 and visible:
-		dock(_docked_to)
+	if _docked and visible:
+		dock()
 
 
 ## Every text of the window (tests).
@@ -72,7 +72,7 @@ func texts() -> Array[String]:
 
 ## The buttons above the lines wrapped into more rows: less is left for the lines.
 func _on_head_changed() -> void:
-	if _docked_to > 0.0:
+	if _docked:
 		_measure()
 	else:
 		_fit()
@@ -83,7 +83,7 @@ func _measure() -> void:
 		HudScreen.lay_out(self)  # buttons that wrap know their height only once they have a width
 	var parent := get_parent_control()
 	var height := parent.size.y if parent != null else get_viewport_rect().size.y
-	var top := (GLASS_CORNER * HudSize.factor()).y
+	var top := (CORNER * HudSize.factor()).y
 	var frame := get_theme_constant(&"margin_top") + get_theme_constant(&"margin_bottom")
 	frame += roundi(_head.get_combined_minimum_size().y)
 	room = maxf(

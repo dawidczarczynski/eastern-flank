@@ -51,7 +51,7 @@ func apply(state: OperationalState, viewer: int) -> void:
 		if entry.is_empty():
 			continue
 		var colour := StanceTint.colour(_palette, entry)
-		if _palette.hud_v4 and entry["relation"] != &"neutral":  # NATO blue, Russia red (ADR 0057)
+		if entry["relation"] != &"neutral":  # NATO blue, Russia red (ADR 0057)
 			var side := state.get_country(_channel_ids[channel]).side
 			colour = Color(StaffMapFormations.side_colour(_palette, side), colour.a)
 		colour.a *= TINT_GAIN

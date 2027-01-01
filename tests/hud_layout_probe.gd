@@ -105,7 +105,7 @@ func _journal(size: Vector2, percent: int) -> void:
 	for time in 2:
 		window.show_journal(_state, 0)
 		window.show()
-		window.dock(size.x)
+		window.dock()
 		await _frames(3)
 		_check_window(window, size, "journal %s %d %% time %d" % [size, percent, time])
 		window.chip(&"battle").text = "Battles, with words that need another row"

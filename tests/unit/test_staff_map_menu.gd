@@ -1,6 +1,6 @@
 extends TestCase
-## The operation menu of the staff map: the hamburger replaces Back, Save moved from the bottom
-## bar into the menu, and Exit operation asks first (offering a save when unsaved).
+## The operation menu of the staff map: Save and Exit are in it, and Exit operation asks first
+## (offering a save when unsaved).
 
 const SAVE_DIR := "user://test_staff_map_menu"
 
@@ -20,22 +20,19 @@ func _cleanup(map: StaffMap) -> void:
 	DirAccess.remove_absolute(CampaignSaver.path_for("suwalki_gap", SAVE_DIR))
 
 
-func test_save_left_the_bottom_bar_and_the_menu_has_it() -> void:
+func test_the_menu_starts_closed_and_has_save() -> void:
 	var map := _build()
-	assert_true(map.action_bar().button(&"save") == null, "no SAVE in the bottom bar")
-	assert_true(map.menu_button() != null)
+	assert_true(map.menu_window().save_button() != null)
 	assert_false(map.menu_window().is_open())
 	_cleanup(map)
 
 
-func test_hamburger_opens_and_closes_the_menu() -> void:
+func test_the_button_opens_and_closes_the_menu() -> void:
 	var map := _build()
-	map.toggle_menu()
+	map.hud().menu.pressed.emit()
 	assert_true(map.menu_window().is_open())
-	assert_true(map.menu_button().is_lit())
-	map.toggle_menu()
+	map.hud().menu.pressed.emit()
 	assert_false(map.menu_window().is_open())
-	assert_false(map.menu_button().is_lit())
 	_cleanup(map)
 
 

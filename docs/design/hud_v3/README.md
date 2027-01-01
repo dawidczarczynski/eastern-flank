@@ -1,5 +1,7 @@
 # Handoff: Tactical HUD — Eastern Flank
 
+> **Superseded by [HUD v4](../hud_v4/README.md)** (ADR 0057). Nothing of this look is left in the game (TASK-346l); kept as a record only. Its fonts are in `../fonts/`.
+
 ## Overview
 HUD for a turn-based hex strategy game (3D map rendered separately). Military C2 / fire-control aesthetic: chamfered panels, thin amber frames, angled header tabs, hatched stripes, monospace data. Covers: turn bar, unit card, terrain card, radial orders menu, end-turn module, key hints, targeting bar, toast, turn banner, loading screen.
 

@@ -1,16 +1,12 @@
 class_name StaffMapObjectivesLayer
 extends Control
-## The objectives layer of the staff map (TASK-175b, key M; variant A of
-## docs/design/operational_map/objectives_window.html): per hex objective a dashed amber ring (r 19)
-## with the holder glyph
-## (own rectangle / enemy diamond / neutral circle), a points plate 48 x 16 and, from zoom Z1 up
-## (always for the selected one), the name. The viewer's main objective (TASK-177, a connection by
-## any route, so no route is drawn): a marker on each of the link's two ends (dark disc, amber
-## ring, status dot) and between them the status tag ("SUWAŁKI ↔ KAUNAS ▪ CONNECTED +10",
-## "KALININGRAD ↔ BELARUS ▪ 2/5"), its text `ui.alert` while the link hurts NATO (cut / connected).
-## Only the viewer's own and neutral objectives are drawn (StaffMapObjectivesModel.rows).
-## HUD v4 (docs/design/hud_v4/map_windows.html): amber rings and a dotted road, the words stand on
-## the map without a plate.
+## The objectives layer of the staff map (TASK-175b, key M; look: docs/design/hud_v4/
+## map_windows.html): an amber ring round each goal with the shape of its holder in it (own
+## rectangle / enemy diamond / nobody a small ring) and its points under it, from zoom Z1 up (always
+## for the selected one) with the name. The viewer's main objective (TASK-177, a connection by any
+## route) is a dotted road between two rings with its words beside it, red while the link hurts
+## NATO. Only the viewer's own and neutral objectives are drawn (StaffMapObjectivesModel.rows); the
+## words stand on the map without a plate.
 ## Fixed screen size like counters, ignores the mouse (the owner asks `marker_at` on a click) and
 ## is read-only (rule 3).
 ##
@@ -18,29 +14,14 @@ extends Control
 ## `refresh` (an `objective_changed` event), a zoom level change or a new selection
 ## (`redraw_count`). The camera moving only re-projects the cached rows (`layout`).
 
-const RING_RADIUS := 19.0
-const RING_WIDTH := 1.6
-const DASH_COUNT := 14  # 5 / 4 px dashes round r 19
-const PLATE_SIZE := Vector2(48, 16)
-const PLATE_GAP := 4.0
-const NAME_SIZE := 11
-const POINTS_SIZE := 11
-const TAG_SIZE := 11
-const END_RADIUS := 19.0
-const END_DOT := 5.5
-const TAG_LIFT := 12.0
-const DISC_ALPHA := 0.7
-const PLATE_LINE_ALPHA := 0.6
-const GLYPH_HALF := Vector2(7, 5.5)
-const V4_RADIUS := 13.0
-const V4_WORDS := 11
-const V4_WORDS_HEIGHT := 16.0
-const V4_BEND := 0.1  # how far the dotted road bows, part of its length
-const V4_DOT := 2.0
-const V4_DOT_STEP := 6.0
-const V4_STEPS := 24
-const V4_WORD_SPOTS: Array[float] = [0.5, 0.4, 0.6, 0.3, 0.7]
-const PANEL_STRONG := Color("#0a0d0a")
+const RADIUS := 13.0
+const WORDS_SIZE := 11
+const WORDS_HEIGHT := 16.0
+const BEND := 0.1  # how far the dotted road bows, part of its length
+const DOT := 2.0
+const DOT_STEP := 6.0
+const STEPS := 24
+const WORD_SPOTS: Array[float] = [0.5, 0.4, 0.6, 0.3, 0.7]
 
 var _palette: StaffMapPalette
 var _screen_of_hex: Callable  # (Vector2i hex) -> Vector2 screen point
@@ -50,7 +31,7 @@ var _level := 1
 var _enabled := true
 var _forced := false
 var _redraws := 0
-var _word_spot := 0  # HUD v4: which of the places beside the dotted road the words took
+var _word_spot := 0  # which of the places beside the dotted road the words took
 
 
 func _init() -> void:
@@ -112,12 +93,12 @@ func is_shown() -> bool:
 	return visible
 
 
-## HUD v4: picks the place of the main goal's words that keeps clear of the symbols on all plans
+## Picks the place of the main goal's words that keeps clear of the symbols on all plans
 ## of the whole map (`plans` = Callables hex -> place, obstacles[k] belongs to plans[k]).
 func plan(plans: Array[Callable], obstacles: Array) -> void:
 	var least := plans.size() + 1
 	var best := 0
-	for spot in V4_WORD_SPOTS.size() * 2:
+	for spot in WORD_SPOTS.size() * 2:
 		_word_spot = spot
 		var touched := 0
 		for k in plans.size():
@@ -258,32 +239,26 @@ func _hit_rect(index: int) -> Rect2:
 	return ring.merge(_plate_rect(centre, row))
 
 
-func _v4() -> bool:
-	return _palette != null and _palette.hud_v4
-
-
 func _ring_radius() -> float:
-	return HudSize.px(V4_RADIUS) if _v4() else RING_RADIUS
+	return HudSize.px(RADIUS)
 
 
-## The words under a goal in the HUD v4 look: its points, with the name when that is shown.
+## The words under a goal: its points, with the name when that is shown.
 func _goal_words(row: Dictionary) -> String:
 	var points := "+%d" % row["points"]
 	return "%s, %s" % [row["label"], points] if name_shown(_rows.find(row)) else points
 
 
 func _main_rect(row: Dictionary) -> Rect2:
-	if not _v4():
-		return _tag_rect(_tag_anchor(row), row["tag"])
 	var extent := Vector2(
-		HudPaint.text_width(row["words"], V4_WORDS, true), HudSize.px(V4_WORDS_HEIGHT)
+		HudPaint.text_width(row["words"], WORDS_SIZE, true), HudSize.px(WORDS_HEIGHT)
 	)
 	var ends := _ends(row)
 	if ends.size() < 2:
 		return Rect2(_tag_anchor(row), extent)
 	# Beside the dotted road near its middle, where no symbol stands.
 	var gap := HudSize.px(10.0)
-	var t := V4_WORD_SPOTS[floori(_word_spot / 2.0)]
+	var t := WORD_SPOTS[floori(_word_spot / 2.0)]
 	var at := _road_point(ends[0], ends[ends.size() - 1], t)
 	if _word_spot % 2 == 0:
 		return Rect2(at - Vector2(extent.x + gap, extent.y), extent)
@@ -295,23 +270,13 @@ static func _road_point(from: Vector2, to: Vector2, t: float) -> Vector2:
 	var side := (to - from).orthogonal()
 	if side.y > 0.0:
 		side = -side
-	return from.lerp(to, t) + side * V4_BEND * 4.0 * t * (1.0 - t)
+	return from.lerp(to, t) + side * BEND * 4.0 * t * (1.0 - t)
 
 
-func _plate_rect(centre: Vector2, row := {}) -> Rect2:
-	if _v4():
-		var width := HudPaint.text_width(_goal_words(row), V4_WORDS, true)
-		var top := centre.y + _ring_radius() + HudSize.px(2.0)
-		return Rect2(centre.x - width * 0.5, top, width, HudSize.px(V4_WORDS_HEIGHT))
-	return Rect2(
-		Vector2(centre.x - PLATE_SIZE.x / 2.0, centre.y + RING_RADIUS + PLATE_GAP), PLATE_SIZE
-	)
-
-
-func _tag_rect(anchor: Vector2, text: String) -> Rect2:
-	var width := HudTheme.mono(700).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE).x
-	var size := Vector2(width + 14.0, PLATE_SIZE.y)
-	return Rect2(Vector2(anchor.x - size.x / 2.0, anchor.y - TAG_LIFT - size.y), size)
+func _plate_rect(centre: Vector2, row: Dictionary) -> Rect2:
+	var width := HudPaint.text_width(_goal_words(row), WORDS_SIZE, true)
+	var top := centre.y + _ring_radius() + HudSize.px(2.0)
+	return Rect2(centre.x - width * 0.5, top, width, HudSize.px(WORDS_HEIGHT))
 
 
 func _status_colour(status: StringName) -> Color:
@@ -326,18 +291,11 @@ func _status_colour(status: StringName) -> Color:
 func _draw() -> void:
 	if _palette == null or not _screen_of_hex.is_valid():
 		return
-	if _v4():
-		for row in _rows:
-			_draw_v4(row)
-		return
-	for i in _rows.size():
-		if _is_main(_rows[i]):
-			_draw_link(_rows[i], i == _selected)
-		else:
-			_draw_marker(_rows[i], i)
+	for row in _rows:
+		_draw_goal(row)
 
 
-func _draw_v4(row: Dictionary) -> void:
+func _draw_goal(row: Dictionary) -> void:
 	var points: Array[Vector2] = [_centre(row)]
 	var words := _goal_words(row)
 	var rect := _plate_rect(points[0], row)
@@ -350,22 +308,22 @@ func _draw_v4(row: Dictionary) -> void:
 	for point in points:
 		draw_circle(point, _ring_radius(), Color(HudColors.INK, 0.35), true, -1.0, true)
 		HudPaint.ring(self, point, _ring_radius(), HudColors.WARN, 1.6)
-		_v4_holder(point, row["status"])
+		_draw_holder(point, row["status"])
 	var ink := HudColors.WARN_TEXT if row["yours"] else HudColors.SOFT
 	if row.get("alert", false):
 		ink = HudColors.RUSSIA
 	HudPaint.text(
 		self,
-		Vector2(rect.position.x, HudPaint.centred_baseline(rect.get_center().y, V4_WORDS, true)),
+		Vector2(rect.position.x, HudPaint.centred_baseline(rect.get_center().y, WORDS_SIZE, true)),
 		words,
-		V4_WORDS,
+		WORDS_SIZE,
 		ink,
 		true
 	)
 
 
 ## Who holds the goal, by the shapes of the symbols: own rectangle, enemy diamond, nobody a ring.
-func _v4_holder(at: Vector2, status: StringName) -> void:
+func _draw_holder(at: Vector2, status: StringName) -> void:
 	var k := HudSize.factor()
 	if status == StaffMapObjectivesModel.MINE:
 		draw_rect(
@@ -386,15 +344,15 @@ func _v4_holder(at: Vector2, status: StringName) -> void:
 
 func _draw_road(from: Vector2, to: Vector2) -> void:
 	var line := PackedVector2Array()
-	for i in V4_STEPS + 1:
-		line.append(_road_point(from, to, float(i) / V4_STEPS))
+	for i in STEPS + 1:
+		line.append(_road_point(from, to, float(i) / STEPS))
 	var dots := PackedVector2Array()
 	var next := _ring_radius()
 	var walked := 0.0
-	var step := HudSize.px(V4_DOT_STEP)
-	var dot := HudSize.px(V4_DOT)
+	var step := HudSize.px(DOT_STEP)
+	var dot := HudSize.px(DOT)
 	var stop := _road_length(line) - _ring_radius()
-	for i in V4_STEPS:
+	for i in STEPS:
 		var length := line[i].distance_to(line[i + 1])
 		var along := line[i].direction_to(line[i + 1])
 		while next < walked + length and next < stop:
@@ -412,74 +370,3 @@ static func _road_length(line: PackedVector2Array) -> float:
 	for i in line.size() - 1:
 		length += line[i].distance_to(line[i + 1])
 	return length
-
-
-func _draw_marker(row: Dictionary, index: int) -> void:
-	var centre := _centre(row)
-	var status: StringName = row["status"]
-	draw_circle(centre, RING_RADIUS, Color(_palette.map_void, DISC_ALPHA))
-	_dashed_ring(centre, _palette.ui_amber)
-	_glyph(centre, status)
-	var plate := _plate_rect(centre)
-	draw_rect(plate, PANEL_STRONG)
-	draw_rect(plate, Color(_palette.ui_amber, PLATE_LINE_ALPHA), false, 1.0)
-	var colour := _palette.ui_amber if row["yours"] else _palette.ui_muted
-	_centred(plate, "+%d" % row["points"], HudTheme.mono(700), POINTS_SIZE, colour)
-	if name_shown(index):
-		var font := HudTheme.font("IBMPlexSansCondensed-Medium")
-		var text: String = row["label"]
-		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
-		var at := Vector2(centre.x - width / 2.0, plate.end.y + 13.0)
-		draw_string_outline(
-			font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, 3, _palette.label_halo
-		)
-		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE, _palette.ui_text)
-
-
-func _dashed_ring(centre: Vector2, colour: Color) -> void:
-	var step := TAU / float(DASH_COUNT)
-	for k in DASH_COUNT:
-		var from := k * step
-		draw_arc(centre, RING_RADIUS, from, from + step * 5.0 / 9.0, 6, colour, RING_WIDTH, true)
-
-
-func _glyph(centre: Vector2, status: StringName) -> void:
-	var colour := _status_colour(status)
-	if status == StaffMapObjectivesModel.MINE:
-		draw_rect(Rect2(centre - GLYPH_HALF, GLYPH_HALF * 2.0), colour)
-	elif status == StaffMapObjectivesModel.THEIRS:
-		var r := 7.5
-		var diamond := PackedVector2Array(
-			[
-				centre + Vector2(0, -r),
-				centre + Vector2(r, 0),
-				centre + Vector2(0, r),
-				centre + Vector2(-r, 0)
-			]
-		)
-		draw_colored_polygon(diamond, colour)
-	else:
-		draw_circle(centre, 6.0, colour)
-
-
-## The main objective: a marker on each end and the status tag between them.
-func _draw_link(row: Dictionary, selected: bool) -> void:
-	var dot := _status_colour(row["status"])
-	for end in _ends(row):
-		draw_circle(end, END_RADIUS, Color(_palette.map_void, DISC_ALPHA))
-		draw_arc(end, END_RADIUS, 0.0, TAU, 24, _palette.ui_amber, RING_WIDTH, true)
-		draw_circle(end, END_DOT, dot)
-	var text: String = row["tag"]
-	var rect := _tag_rect(_tag_anchor(row), text)
-	draw_rect(rect, PANEL_STRONG)
-	var edge := _palette.ui_amber if selected else Color(_palette.ui_amber, PLATE_LINE_ALPHA)
-	draw_rect(rect, edge, false, 1.0)
-	var colour := _palette.ui_alert if row["alert"] else _palette.ui_amber
-	_centred(rect, text, HudTheme.mono(700), TAG_SIZE, colour)
-
-
-func _centred(rect: Rect2, text: String, font: Font, size: int, colour: Color) -> void:
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var baseline := (font.get_ascent(size) - font.get_descent(size)) * 0.5
-	var at := Vector2(rect.get_center().x - width / 2.0, rect.get_center().y + baseline)
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)

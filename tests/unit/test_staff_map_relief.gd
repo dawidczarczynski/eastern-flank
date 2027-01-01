@@ -116,7 +116,7 @@ func _hex_pixels(cursor: Vector2, target: Vector3, scale: float, pitch: float) -
 func test_far_edge_keeps_at_least_a_tenth_of_the_near_edge_pixels_per_hex() -> void:
 	var pitch := StaffMapCameraMath.PITCH_DEFAULT
 	var target := Vector3(40, 0, 30)
-	var far := _hex_pixels(Vector2(VIEW.x * 0.5, StaffMapCameraMath.TOP_INSET), target, 24.0, pitch)
+	var far := _hex_pixels(Vector2(VIEW.x * 0.5, StaffMapInsets.TOP), target, 24.0, pitch)
 	var near := _hex_pixels(Vector2(VIEW.x * 0.5, VIEW.y - 10), target, 24.0, pitch)
 	assert_true(near > far, "perspective")
 	assert_true(far / near >= 0.1, "far / near = %s" % (far / near))

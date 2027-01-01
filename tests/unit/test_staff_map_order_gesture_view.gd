@@ -1,7 +1,7 @@
 # gdlint: disable=max-public-methods
 extends TestCase
 ## The order gesture wired into the staff map (TASK-153 stage 1): click-click ordering, the
-## no-orders-left refusal, the cursor label, the attack look, the simulation left untouched.
+## no-orders-left refusal, the note at the target, the attack look, the simulation left untouched.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 
@@ -13,7 +13,6 @@ func before_all() -> void:
 	_previous_locale = TranslationServer.get_locale()
 	TranslationServer.set_locale("en")
 	_map = StaffMap.new()
-	_map.hud_v4 = false  # checks parts of the old look, goes with TASK-346h
 	_map.auto_build = false
 	(Engine.get_main_loop() as SceneTree).root.add_child(_map)
 	assert_true(_map.build_now(), "staff map builds")
@@ -45,6 +44,8 @@ func _own() -> Formation:
 func _far_hex(formation: Formation, distance := 3) -> Vector2i:
 	var state := _map.simulation().state
 	for c: Vector2i in state.grid.coords():
+		if _map.counters().counter_at(_map.hex_screen_position(c)) != &"":
+			continue  # a symbol stands over it and would take the click
 		if Hex.distance(c, formation.coord) == distance and state.formation_at(c) == null:
 			if not OperationalRoutes.plan(state, formation, c, false).is_empty():
 				return c
@@ -68,7 +69,7 @@ func test_selecting_an_own_formation_arms_the_gesture() -> void:
 func test_a_second_click_on_the_armed_counter_disarms() -> void:
 	var formation := _own()
 	_map.select_formation(formation.id)
-	_map.click_at(_map.counter_screen_position(formation.id))
+	_map.click_at(_frame_centre(formation.id))
 	assert_eq(_map.selected_formation(), &"")
 	assert_eq(_map.order_gesture().state(), StaffMapOrderGesture.State.IDLE)
 
@@ -119,17 +120,16 @@ func test_no_orders_left_refuses_the_click_without_a_command() -> void:
 	assert_eq(_map.selected_formation(), formation.id, "still armed")
 
 
-func test_cursor_label_shows_orders_left_and_then_the_reason() -> void:
+func test_note_at_the_target_names_why_no_order_is_possible() -> void:
 	var formation := _own()
 	var state := _map.simulation().state
 	var target := _far_hex(formation)
 	var preview := StaffMapRoute.preview_in_posture(state, formation, target, &"march")
-	assert_true(
-		StaffMapRoutePreview.cursor_label(state, formation, preview).contains("ORDERS LEFT")
-	)
+	assert_eq(StaffMapRoutePreview.note_of(state, formation, preview), "")
 	state.orders_issued = state.orders_per_turn(formation.owner_id)
 	assert_eq(
-		StaffMapRoutePreview.cursor_label(state, formation, preview), "NO ORDERS LEFT THIS TURN."
+		StaffMapRoutePreview.note_of(state, formation, preview),
+		StaffMapOrderRingModel.reason_text(StaffMapOrderGesture.REASON_NO_ORDERS)
 	)
 
 
@@ -143,36 +143,24 @@ func test_verdicts_of_a_route() -> void:
 	assert_false(StaffMapRoutePreview.verdict_of(state, formation, own_hex)["valid"])
 
 
-func test_the_attack_style_has_a_rail_and_the_others_keep_their_looks() -> void:
+func test_the_style_says_attack_planned_and_defend() -> void:
 	var attack := StaffMapRoute.style(&"advance", false, true)
-	assert_true(attack["rail"])
-	assert_eq(StaffMapRouteRibbon.kind_of(attack), StaffMapRouteRibbon.Kind.RAIL)
-	assert_eq(
-		StaffMapRouteRibbon.kind_of(StaffMapRoute.style(&"march", false)),
-		StaffMapRouteRibbon.Kind.DASHED
-	)
-	assert_eq(
-		StaffMapRouteRibbon.kind_of(StaffMapRoute.style(&"advance", false)),
-		StaffMapRouteRibbon.Kind.SOLID
-	)
-	assert_eq(
-		StaffMapRouteRibbon.kind_of(StaffMapRoute.style(&"defend", true)),
-		StaffMapRouteRibbon.Kind.SOLID
-	)
+	assert_true(attack["attack"])
+	assert_true(attack["planned"])
+	var issued := StaffMapRoute.style(&"defend", true)
+	assert_false(issued["attack"])
+	assert_false(issued["planned"])
+	assert_true(issued["defend_arc"])
 
 
-func test_ribbon_flows_only_when_asked_and_rail_is_hollow() -> void:
+func test_ribbon_is_dashed_and_flows_only_when_asked() -> void:
 	var ribbon := StaffMapRouteRibbon.new()
 	assert_false(ribbon.is_flowing())
 	ribbon.set_flowing(true)
 	assert_true(ribbon.is_flowing())
 	ribbon.set_flowing(false)
 	assert_false(ribbon.is_flowing())
-	var kind := StaffMapRouteRibbon.Kind
-	assert_true(ribbon.line_parameter(kind.RAIL, &"hollow_px") > 0.0)
-	assert_eq(ribbon.line_parameter(kind.SOLID, &"hollow_px"), 0.0)
-	assert_true(ribbon.line_parameter(kind.DASHED, &"dash_on_px") > 0.0)
-	assert_eq(ribbon.line_parameter(kind.SOLID, &"dash_on_px"), 0.0)
+	assert_true(ribbon.line_parameter(&"dash_on_px") > 0.0)
 	ribbon.free()
 
 
@@ -196,7 +184,7 @@ func test_simplify_drops_the_wobble_and_keeps_the_end_points() -> void:
 	assert_eq(out, PackedVector2Array([Vector2(0, 0), Vector2(6, 0), Vector2(6, 4)]))
 
 
-# --- stage 2: ghost, alternative line, conflict mark, stub ---
+# --- stage 2: arrival time, alternative line, conflict mark, stub ---
 
 
 func _aim(formation: Formation, hex: Vector2i) -> StaffMapRoutePreview:
@@ -207,12 +195,10 @@ func _aim(formation: Formation, hex: Vector2i) -> StaffMapRoutePreview:
 	return route
 
 
-func test_aiming_shows_the_ghost_with_the_arrival_turn() -> void:
+func test_aiming_shows_the_arrival_time_at_the_target() -> void:
 	var formation := _own()
-	var route := _aim(formation, _far_hex(formation))
-	var ghost: Dictionary = route.extras()["ghost"]
-	assert_true(ghost["text"].begins_with("T+"))
-	assert_eq(_map.route_marks().extras_of()["ghost"]["text"], ghost["text"])
+	_aim(formation, _far_hex(formation))
+	assert_true(_map.route_marks().time_rects().size() > 0)
 
 
 func _mate(formation: Formation) -> Formation:
@@ -222,12 +208,13 @@ func _mate(formation: Formation) -> Formation:
 	return null
 
 
-func test_an_invalid_target_shows_no_ghost() -> void:
+func test_an_invalid_target_shows_no_arrival_time() -> void:
 	var formation := _own()
 	var mate := _mate(formation)
 	assert_true(mate != null)
-	var route := _aim(formation, mate.coord)
-	assert_false(route.extras().has("ghost"), "an occupied own hex is no target")
+	_aim(formation, mate.coord)
+	assert_true(_map.route_marks().is_unreachable(), "an occupied own hex is no target")
+	assert_eq(_map.route_marks().time_rects().size(), 0)
 
 
 func test_the_conflict_mark_shows_when_another_own_order_ends_there() -> void:
@@ -293,3 +280,9 @@ func test_esc_while_editing_keeps_the_order() -> void:
 	assert_true(_map._cancel_gesture(), "no hex aimed: Esc ends the editing")
 	assert_eq(_map.order_gesture().state(), StaffMapOrderGesture.State.IDLE)
 	assert_eq(formation.order.destination, first)
+
+
+## Where the symbol of a formation is drawn and clicked (it floats over its place).
+func _frame_centre(id: StringName) -> Vector2:
+	var symbol := _map.counters().counter(id)
+	return symbol.position + symbol.frame_rect().get_center()

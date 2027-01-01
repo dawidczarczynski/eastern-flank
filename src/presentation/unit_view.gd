@@ -47,6 +47,11 @@ var definition_id: StringName
 ## label, no damage smoke, nothing to pick. Set before setup(); reveal() ends it. The owner hides
 ## the node itself (`visible`) once the renderer is warm.
 var concealed := false
+## What the marker over the unit says (UnitLabel), set by BattleController before setup: the side's
+## colour, own or enemy, and the unit's name ("" = the name of its type).
+var nato := true
+var own := true
+var marker_name := ""
 ## The unit is not placed yet (deployment by hand, TASK-346f): it is not on the map at all.
 var off_map := false
 
@@ -109,7 +114,7 @@ func setup(
 	definition_id = unit.definition.id
 	position = world_position
 	_ground_height = ground_height
-	_owner_color = UiPalette.color_of(faction)
+	_owner_color = FactionLook.color_of(faction)
 	_max_hp = unit.definition.element_hp if condition != null else unit.definition.max_hp
 	_hp = unit.hp
 
@@ -141,9 +146,8 @@ func setup(
 	_label = UnitLabel.new()
 	hud_root.add_child(_label)
 	hud_root.move_child(_label, 0)  # below the other HUD panels
-	_label.setup(
-		tr(unit.definition.short_name), _owner_color, _hp, _max_hp, unit.definition.unit_class
-	)
+	var words := marker_name if marker_name != "" else UnitDrawings.short_name(definition_id)
+	_label.setup(words, nato, own, _hp, _max_hp, unit.definition.unit_class)
 	_refresh_markers()
 	_update_label()
 	if concealed:
@@ -982,7 +986,7 @@ func marker_rect() -> Rect2:
 	if concealed or _marker_hidden or off_map:
 		return Rect2()
 	var ground := camera.unproject_position(ground_point())
-	return tag.rect_at(UnitLabel.anchor(ground, model_top(camera)))
+	return tag.full_rect_at(UnitLabel.anchor(ground, model_top(camera)))
 
 
 ## Sets the marker's overlap shift (UnitLabel.overlap_shifts) and re-places it.
@@ -998,7 +1002,7 @@ func marker_hit(point: Vector2) -> bool:
 	var tag := label()
 	if _dying or tag == null or not tag.visible:
 		return false
-	return Rect2(tag.position, tag.size).has_point(point)
+	return tag.covers(point)
 
 
 ## Distance from `origin` along the ray (`direction` of length 1) to the model as drawn; INF when it
@@ -1018,6 +1022,7 @@ func _world_position() -> Vector3:
 ## The mark's colour and strength follow the selected / hovered / done state.
 func _refresh_markers() -> void:
 	_mark.style(_owner_color, _selected, _hovered, _done)
+	_label.set_state(_selected, _hovered)
 	if _marker_origin == Vector3.INF:
 		_rebuild_marker_geometry()
 	_turn_mark()

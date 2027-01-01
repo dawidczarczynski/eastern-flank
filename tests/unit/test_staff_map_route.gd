@@ -124,10 +124,13 @@ func test_unreachable_reasons() -> void:
 	)
 
 
-func test_label_text() -> void:
-	var state := _row_state()
-	var result := StaffMapRoute.preview(state, state.get_formation(&"f"), Vector2i(6, 0), true, 8)
-	assert_eq(StaffMapRoutePreview.label_text(result), "12 PTS · 2 TURNS · ARRIVED")
+func test_note_says_that_the_route_stops_at_the_enemy() -> void:
+	var state := _row_state(Vector2i(5, 0))
+	var formation := state.get_formation(&"f")
+	var free := StaffMapRoute.preview(state, formation, Vector2i(3, 0), true, 8)
+	assert_eq(StaffMapRoutePreview.note_of(state, formation, free), "")
+	var attack := StaffMapRoute.preview(state, formation, Vector2i(5, 0), false, 8)
+	assert_eq(StaffMapRoutePreview.note_of(state, formation, attack), "Stops at the enemy")
 
 
 # --- controller ---
@@ -167,14 +170,14 @@ func test_hover_shows_the_route_without_a_command() -> void:
 	assert_eq(simulation.history.size(), history, "no command was created")
 
 
-func test_hostile_selection_has_no_order_rows_and_no_preview() -> void:
+func test_hostile_selection_has_no_slot_and_no_preview() -> void:
 	var enemy: Formation = null
 	for formation in _map.simulation().state.formations:
 		if formation.owner_id != 0:
 			enemy = formation
 			break
 	_map.select_formation(enemy.id)
-	assert_false(_map.formation_panel().order_visible())
+	assert_true(_map.hud().details_of(enemy.id) == null)
 	var preview := _map.route_preview()
 	preview.set_hex(enemy.coord + Vector2i(1, 0))
 	preview.rebuild()

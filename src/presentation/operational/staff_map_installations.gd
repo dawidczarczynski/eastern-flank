@@ -1,13 +1,11 @@
 class_name StaffMapInstallations
 extends Control
 ## The installation markers of the staff map (TASK-097a) in screen space, one
-## StaffMapInstallationMarker per installation of both sides (no fog yet), placed up-left of the
-## hex centre so a formation counter on the same hex stays readable. StaffMap calls layout() when
+## StaffMapInstallationMarker per installation of both sides (no fog yet), beside the
+## places of the formations (`plan`, StaffMapSymbolSpread). StaffMap calls layout() when
 ## the camera moved and refresh() after every event; picking is a 2D hit test (marker_at).
 ## Reads the OperationalState only.
 
-## Offset of a marker from its hex centre on screen.
-const OFFSET := Vector2(-26, -22)
 ## What an installation gives (translation keys, English text), per class.
 const GIVES := {
 	&"airfield": "Fire support in nearby battles",
@@ -26,11 +24,9 @@ const CLASS_NAMES := {
 var animate := false
 
 var _state: OperationalState
-var _palette: StaffMapPalette
 var _markers := {}  # StringName -> StaffMapInstallationMarker
 var _points := {}  # StringName -> Vector2 (screen, hex centre)
 var _hovered: StringName = &""
-var _depth := 1.0
 var _shift := {}  # StringName -> Vector2: marker from its hex centre
 var _goal := {}  # the shifts the badges glide to
 
@@ -60,28 +56,19 @@ static func info(state: OperationalState, installation: Installation) -> Diction
 	}
 
 
-func build(state: OperationalState, palette: StaffMapPalette) -> void:
+func build(state: OperationalState) -> void:
 	_state = state
-	_palette = palette
 	for installation in state.installations:
 		var marker := StaffMapInstallationMarker.new()
-		marker.setup(installation, palette)
-		marker.depth = _depth
+		marker.setup(installation)
 		add_child(marker)
 		_markers[installation.id] = marker
 
 
-## HUD v4: the side whose installations are drawn as circles.
+## The side whose installations are drawn as circles.
 func set_viewer(player: int) -> void:
 	for installation in _state.installations:
 		marker(installation.id).own = installation.owner == player
-
-
-## Slab depth of every marker (0 = flat map, 1 = tilted; StaffMapCounter.depth_for_pitch).
-func set_depth(value: float) -> void:
-	_depth = value
-	for id: StringName in _markers:
-		marker(id).depth = value
 
 
 func marker(installation_id: StringName) -> StaffMapInstallationMarker:
@@ -108,9 +95,7 @@ func layout(points: Dictionary) -> void:
 	_points = points
 	var view_rect := Rect2(-1e5, -1e5, 2e5, 2e5)
 	if is_inside_tree():
-		view_rect = get_viewport_rect().grow(
-			StaffMapInstallationMarker.RADIUS * StaffMapCounter.TILE_SCALE * 2.0
-		)
+		view_rect = get_viewport_rect().grow(HudSize.px(48.0))
 	for id: StringName in _markers:
 		var m := marker(id)
 		var at: Vector2 = _points.get(id, Vector2(-1e6, -1e6)) + shift_of(id)
@@ -120,7 +105,7 @@ func layout(points: Dictionary) -> void:
 
 ## Where the marker stands from its hex centre on screen.
 func shift_of(id: StringName) -> Vector2:
-	return _shift.get(id, Vector2.ZERO) if _palette != null and _palette.hud_v4 else OFFSET
+	return _shift.get(id, Vector2.ZERO)
 
 
 ## The same for the installation on hex `coord` (strikes know their target by its hex).
@@ -128,10 +113,10 @@ func shift_at(coord: Vector2i) -> Vector2:
 	for installation in _state.installations:
 		if installation.coord == coord:
 			return shift_of(installation.id)
-	return OFFSET
+	return Vector2.ZERO
 
 
-## HUD v4: chooses where the badges stand from their places on several plans of the whole map
+## Chooses where the badges stand from their places on several plans of the whole map
 ## (`plans` = installation id -> place, blocked[k] = the goal marks of plans[k]). Returns the room
 ## they take on each plan.
 func plan(plans: Array[Dictionary], blocked: Array) -> Array:
@@ -166,18 +151,11 @@ func ease_shifts(share: float) -> bool:
 
 ## Screen rects of all markers, also of those outside the screen.
 func screen_rects() -> Array[Rect2]:
-	if _palette.hud_v4:
-		var badges: Array[Rect2] = []
-		for id: StringName in _points:
-			var centre: Vector2 = _points[id] + shift_of(id)
-			badges.append(StaffMapSymbolSpread.badge_rect(centre, HudSize.factor()))
-		return badges
-	var half := Vector2.ONE * StaffMapInstallationMarker.RADIUS * StaffMapCounter.TILE_SCALE
-	var rects: Array[Rect2] = []
+	var badges: Array[Rect2] = []
 	for id: StringName in _points:
-		var at: Vector2 = _points[id]
-		rects.append(Rect2(at + OFFSET - half, half * 2.0))
-	return rects
+		var centre: Vector2 = _points[id] + shift_of(id)
+		badges.append(StaffMapSymbolSpread.badge_rect(centre, HudSize.factor()))
+	return badges
 
 
 ## The id of the marker under a screen point, or &"".

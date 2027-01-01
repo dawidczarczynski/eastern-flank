@@ -44,13 +44,6 @@ func test_colours_differ_from_the_reused_factions() -> void:
 		assert_true(diff >= 0.15, "%s too close to %s" % [pair[0], pair[1]])
 
 
-func test_hud_flags_are_side_then_national() -> void:
-	assert_eq(HudModel.flags_of(FactionRegistry.get_faction(&"lithuania")).size(), 2)
-	assert_eq(HudModel.flags_of(FactionRegistry.get_faction(&"belarus")).size(), 2)
-	assert_eq(HudModel.flags_of(FactionRegistry.get_faction(&"poland")).size(), 2)
-	assert_eq(HudModel.flags_of(FactionRegistry.get_faction(&"russia")).size(), 1)
-
-
 func test_contact_battle_uses_the_formation_faction() -> void:
 	var state := Data.build(Data.definition(0))
 	var lt := Formation.from_placement(Data.placement(&"lt", 0, Vector2i(4, 0)))
