@@ -585,6 +585,15 @@ struct GroundSurface {
 	float detail;
 };
 
+// The direction of rows from their angle code (FieldParcels.code_angle), the same vector as
+// vec2(cos(a), sin(a)). Written so that the compiler cannot reuse the sine and cosine taken at the
+// start of a parcel: holding them until the field structure needs them takes two more registers
+// through the whole shader, and on the target GPU that alone cost 1.2 ms a frame (TASK-351).
+vec2 rows_direction(float code) {
+	float a = (code - 0.5) / 254.0 * PI;
+	return vec2(sin(a + 0.5 * PI), cos(a - 0.5 * PI));
+}
+
 // The rotation of the anti-tiling second sample (world x, z into its frame).
 mat2 ground_far_rot() {
 	float far_c = cos(far_rotation);
@@ -791,7 +800,9 @@ GroundSurface ground_surface(
 				row_dir = vec2(cos(a), sin(a));
 				along = dot(xz_m, row_dir);
 			}
-			vec2 field_dir = row_dir;  // without the headland's turn: a meadow has none
+			// The rows' angle code, 0.5 along x and 127.5 along z on a parcel without one; without the
+			// headland's turn, which the structure leaves out (one more register, rows_direction).
+			float field_code = real_parcel ? angle_code : 127.5 - 127.0 * rows_along_x;
 			float view_m = view_distance * metres_per_unit;
 			bool is_balk = kind == 8;
 			// The pixel footprint in metres (the far macro bake: its 2 m texels).
@@ -909,7 +920,7 @@ GroundSurface ground_surface(
 					crop = mix(crop, satellite_hue(crop, layer), crop_tint * satellite.a);
 				}
 				vec3 patch_k = fs_on && !is_balk
-						? fs_factor(xz_m, row_dir, kind, parcel_id, foot_m)
+						? fs_factor(xz_m, rows_direction(field_code), kind, parcel_id, foot_m)
 						: vec3(pv_patch_factor(xz_m, parcel_id, foot_m));
 				crop *= patch_k;
 				if (crop_canopy_on && !is_balk) {
@@ -967,7 +978,7 @@ GroundSurface ground_surface(
 						own *= crop_harvest[kind] / max(crop_plant[kind], vec3(1e-3));
 					}
 					own = pv_apply_shift(own, pv_parcel_shift(parcel_id), 1.0);
-					own *= fs_factor(xz_m, field_dir, kind, parcel_id, foot_m);
+					own *= fs_factor(xz_m, rows_direction(field_code), kind, parcel_id, foot_m);
 					albedo = mix(albedo, own, cover);
 					meadow_keep = cover * fs_ground.x;
 				}

@@ -95,6 +95,13 @@ func test_the_rows_may_point_either_way() -> void:
 			assert_true(a.is_equal_approx(b), String(kind.kind_name))
 
 
+func test_the_terrain_does_not_hold_the_row_direction() -> void:
+	# A direction held through the ground shader costs 1.2 ms on the target GPU (TASK-351).
+	var text := FileAccess.get_file_as_string("res://assets/shaders/terrain_material.gdshaderinc")
+	assert_eq(text.count("fs_factor("), 2)
+	assert_eq(text.count("fs_factor(xz_m, rows_direction(field_code), "), 2)
+
+
 func test_only_ultra_draws_the_structure() -> void:
 	var parcels := ParcelMap.new()
 	parcels.image = Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
