@@ -2,7 +2,8 @@ class_name DeploymentAreaView
 extends MeshInstance3D
 ## The deployment area drawn on the ground (TASK-210): one draped grid whose UV.x is the distance to
 ## the edge (DeploymentArea.edge_distance); assets/shaders/deployment_area.gdshader draws fill,
-## hatch and outline from it. Built once per battle, gone after the start.
+## hatch and outline from it, also over the trees and buildings in front of it. Built once per
+## battle, gone after the start.
 
 const SHADER := preload("res://assets/shaders/deployment_area.gdshader")
 const FADE_SECONDS := 0.3
@@ -10,6 +11,8 @@ const FADE_SECONDS := 0.3
 ## half the map. One longer than MAX_CELLS steps, more than a battle map, takes a larger step.
 const STEP_M := 50.0
 const MAX_CELLS := 210
+## The area shows through what rises at most this far above it: the tallest trees, not a hill.
+const SEE_THROUGH_M := 40.0
 
 var _material: ShaderMaterial
 
@@ -23,7 +26,7 @@ func show_area(area: DeploymentArea, colour: Color, place: Callable) -> void:
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
 	_material.set_shader_parameter(&"colour", colour)
-	_material.set_shader_parameter(&"depth_pull", GroundOverlay.depth_pull())
+	_material.set_shader_parameter(&"see_through", MapScale.to_units(SEE_THROUGH_M))
 	material_override = _material
 
 
