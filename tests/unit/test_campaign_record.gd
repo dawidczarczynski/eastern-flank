@@ -132,6 +132,15 @@ func test_full_replay_replays_the_battle() -> void:
 	assert_eq((replay["simulation"] as OperationalSimulation).state.snapshot(), _snapshot)
 
 
+## Campaigns saved before TASK-324 have no weather in their battles.
+func test_a_record_without_moods_still_replays_in_full() -> void:
+	var older := _copy(_record)
+	assert_true(older.battles[0].setup.mood != &"")
+	older.battles[0].setup.mood = &""
+	var replay := older.replay(true)
+	assert_true(replay["ok"], "full replay: %s" % replay)
+
+
 func test_tampered_result_is_caught_by_the_full_replay() -> void:
 	var dict := _record.to_dict().duplicate(true)
 	var company: Dictionary = (

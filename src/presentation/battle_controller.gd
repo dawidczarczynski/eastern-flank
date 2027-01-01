@@ -155,7 +155,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
-	_setup_graphics_quality()
 	if setup == null and Session.in_battle():
 		setup = Session.battle
 		human_player = Session.human_player
@@ -168,6 +167,7 @@ func _ready() -> void:
 	# A simulation scenario (contact_battle) only when set by a tool (the frame suite's town view).
 	if setup == null and scenario_name not in Scenario.NAMES + Scenario.SIMULATION_NAMES:
 		scenario_name = BattleOptions.chosen(OS.get_cmdline_user_args())
+	_setup_graphics_quality()  # the mood is the battle's own, so the battle is chosen first
 	deployment = BattleOptions.take_deployment_request() or deployment
 	var timeline := _start_timeline()
 	LoadTimeline.stage("initial_state")
@@ -792,7 +792,8 @@ func _setup_graphics_quality() -> void:
 	print("Graphics quality: %s (%s)" % [key, source])
 	var mood: BattleMood = null
 	if quality.get("mood", false):
-		mood = BattleMood.load_named(OS.get_environment(BattleMood.ENV))
+		var forced := OS.get_environment(BattleMood.ENV)
+		mood = BattleMood.load_named(forced if forced != "" else String(_mood_name()))
 		print("Battle mood: %s" % mood.resource_path.get_file().get_basename())
 	var scene: SceneLook = SceneLook.shipped() if quality.get("scene_look", false) else null
 	MoodAir.prepare(mood, self, scene)  # before anything reads the look (sun, clouds, grade)
@@ -810,6 +811,11 @@ func _setup_graphics_quality() -> void:
 		add_child(driver)
 		driver.setup(get_viewport(), quality["render_scale"])
 	_map_view.quality = quality
+
+
+## The time of day and weather of this battle (TASK-324); &"" = the default.
+func _mood_name() -> StringName:
+	return setup.mood if setup != null else Scenario.MOODS.get(scenario_name, &"")
 
 
 ## The minimap (TASK-346d): the land from the map's cover, clicks select units and move the camera.

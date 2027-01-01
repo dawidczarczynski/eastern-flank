@@ -63,6 +63,12 @@ if [[ -n "$suite" ]]; then
 		echo "ERROR: --suite takes its maps and cameras from tools/perf_views.json (no --scenario, SCREENSHOT_FOCUS or SCREENSHOT_CAMERA)" >&2
 		exit 2
 	fi
+	# One mood for every group: the recorded rows are storm (TASK-324: battles name their own).
+	export EF_MOOD="${EF_MOOD:-storm}"
+	if [[ "$EF_MOOD" != storm && ${#record[@]} -gt 0 ]]; then
+		echo "ERROR: --record and --compare do not work with EF_MOOD=$EF_MOOD: the recorded rows are measured in storm" >&2
+		exit 2
+	fi
 	# One process per group (the map is fixed when the battle is built).
 	mapfile -t groups < <(python3 tools/perf_history.py groups)
 	for line in "${groups[@]}"; do

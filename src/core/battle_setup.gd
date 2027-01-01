@@ -8,7 +8,7 @@ extends RefCounted
 ## "objectives": BattleObjectives, "attacker", "terrain", "missions": [Mission]}; with the
 ## vehicle-level flag on also "vehicle_level": true and "unit_cap" (>= 1; left out when 0 = the
 ## rules' cap; both left out when the flag is off, so setups and
-## records of company-level battles keep their JSON).
+## records of company-level battles keep their JSON); "mood" only when the battle names one.
 ## `from_dict` returns null on anything malformed (incl. a negative region size, a company's
 ## "toe" that is unknown or made for another unit type, a "detachment" without "vehicle_level",
 ## not one `conditions` entry per faction or inconsistent objectives);
@@ -218,6 +218,9 @@ var vehicle_level: bool = vehicle_level_default
 ## expands); contact setups with the flag on set ExpansionRules.contact_unit_cap. Read only with
 ## `vehicle_level`.
 var unit_cap: int = 0
+## Time of day and weather the battle is drawn in (a BattleMood name, TASK-324), &"" = the default.
+## Look only: no rule reads it. In the JSON only when set.
+var mood: StringName = &""
 
 
 func to_dict() -> Dictionary:
@@ -251,6 +254,15 @@ func to_dict() -> Dictionary:
 		d["vehicle_level"] = true
 		if unit_cap > 0:
 			d["unit_cap"] = unit_cap
+	if mood != &"":
+		d["mood"] = String(mood)
+	return d
+
+
+## `to_dict` without what only the picture needs: two setups with equal ones play the same battle.
+func rules_dict() -> Dictionary:
+	var d := to_dict()
+	d.erase("mood")
 	return d
 
 
@@ -269,7 +281,8 @@ static func from_dict(d: Dictionary) -> BattleSetup:
 	var mission_list: Variant = d.get("missions")
 	var vehicle_value: Variant = d.get("vehicle_level", false)
 	var cap_value: Variant = CommandCodec.to_int_or_null(d.get("unit_cap", 0))
-	if not vehicle_value is bool or cap_value == null:
+	var mood_value: Variant = d.get("mood", "")
+	if not vehicle_value is bool or cap_value == null or not mood_value is String:
 		return null
 	if d.has("unit_cap") and cap_value < 1:
 		return null
@@ -285,6 +298,7 @@ static func from_dict(d: Dictionary) -> BattleSetup:
 	setup.seed = seed_value
 	setup.vehicle_level = vehicle_value
 	setup.unit_cap = cap_value
+	setup.mood = StringName(mood_value as String)
 	setup.map_id = StringName(map_value)
 	setup.operation_name = name_value
 	var objectives := BattleObjectives.from_dict(objective_value)

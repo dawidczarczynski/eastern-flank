@@ -438,9 +438,15 @@ void fragment() {
 	float wet_grey = town_on ? 1.0 - smoothstep(0.12, 0.3, (max(albedo.r, albedo.g) - albedo.b) / max(albedo.g, 0.01)) : 0.0;
 	float wet_bare = max(wet_grey, smoothstep(0.02, 0.3, (albedo.r - albedo.g * 0.93) / max(albedo.g, 0.01)));
 	float wet_film = scene_wet.x * mix(0.35, 1.0, wet_bare) * (1.0 - water_cover);
-	float wet_pool = wet_grey * scene_puddle(xz * metres_per_unit, foot_m) * (1.0 - water_cover);
-	ALBEDO *= mix(1.0, 0.55, wet_film) * mix(1.0, 0.6, wet_pool);
-	roughness = mix(mix(roughness, 0.45, wet_film), 0.07, wet_pool);
+	// Gloss and puddles must not read the colour: the depth pass draws ROUGHNESS and NORMAL too and
+	// would work out the whole colour for them (1.5 ms).
+	float wet_gloss = scene_wet.x * mix(1.0, 0.35, clamp(weights_a.r + weights_a.g, 0.0, 1.0)) * (1.0 - water_cover);
+	float wet_pool = 0.0;
+	if (town_on && !town_is_soft(xz)) {
+		wet_pool = scene_puddle(xz * metres_per_unit, foot_m) * (1.0 - water_cover);
+	}
+	ALBEDO *= mix(1.0, 0.55, wet_film) * mix(1.0, 0.6, wet_pool * wet_grey);
+	roughness = mix(mix(roughness, 0.45, wet_gloss), 0.07, wet_pool);
 	n = normalize(mix(n, vec3(0.0, 0.0, 1.0), wet_pool));
 	ROUGHNESS = roughness;
 	SPECULAR = mix(mix(specular, 0.2, wet_film * wet_bare), 0.5, wet_pool);

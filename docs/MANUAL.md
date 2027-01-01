@@ -17,6 +17,7 @@ The game opens in a main menu, where you continue or start a campaign, set up a 
 - There are two ways to fight a battle: a **Skirmish**, a single battle with your own brigade (section 12e), and a battle of the campaign, which starts when formations meet on the operational map (see **Contact** in section 12b).
 - The map is a piece of real ground of about **10 × 7.5 km**.
 - The forces are your brigade and the enemy's in a Skirmish, and the companies of the two formations in the campaign. Before the first turn you place your units yourself (see Deployment).
+- Battles differ in **time of day and weather**: storm clouds at sunset, haze, a clear day, a morning after rain or a brown dusk. This changes only the picture, never a rule. It stays the same for the whole battle. In a Skirmish it is picked at random, and **Fight again** may bring another one; in the campaign it follows the turn (section 12b, **Turns**).
 
 ### Deployment
 
@@ -737,7 +738,7 @@ Press **C**, or use the **Air defence cover** row in the map options, to show wh
 
 ### Turns
 
-The operation is played in turns of 12 hours. Each turn both blocs move, one after the other: the bloc you chose always moves first, then the other, and then the next turn begins. Odd turns are day (06:00–18:00), even turns night (18:00–06:00). The **time line** at the top centre shows the date and hours of the turn and the turns to come. **End turn** (at the right end of the ribbon, or **Enter**) carries out your orders (see **End of turn**) and hands the move to the other bloc. Who moves is shown by words in that bloc's colour under the time line, such as "Russia moves"; when the other side moves, the edges of the screen take its colour for a moment as well. The button is greyed out, with a tooltip, while a contact battle is waiting to be fought.
+The operation is played in turns of 12 hours. Each turn both blocs move, one after the other: the bloc you chose always moves first, then the other, and then the next turn begins. Odd turns are day (06:00–18:00), even turns night (18:00–06:00). The **time line** at the top centre shows the date and hours of the turn and the turns to come. It also names the **weather**: a day turn brings rain that has just passed (Rain), a clear day (Clear) or haze (Haze), a night turn dusk (Dusk) or a storm at sunset (Storm clouds). Every battle that starts from the orders of that turn is fought in it; it has no effect on the rules, and a loaded campaign keeps it. **End turn** (at the right end of the ribbon, or **Enter**) carries out your orders (see **End of turn**) and hands the move to the other bloc. Who moves is shown by words in that bloc's colour under the time line, such as "Russia moves"; when the other side moves, the edges of the screen take its colour for a moment as well. The button is greyed out, with a tooltip, while a contact battle is waiting to be fought.
 
 NATO is always blue and Russia always red, whoever is viewing. Your own formations are rectangles and the enemy's diamonds. You command the bloc you chose and the computer plays the other (see **The opponent's leader**); with `--hotseat` both are yours and the view follows the bloc to move. `--side=nato` or `--side=russia` picks your bloc.
 

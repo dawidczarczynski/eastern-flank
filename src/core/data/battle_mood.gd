@@ -7,9 +7,12 @@ extends Resource
 
 const DIR := "res://data/visuals/moods/"
 const NAMES: Array[StringName] = [&"storm", &"haze", &"clear", &"rain", &"dusk"]
-## Every battle with the look until a battle picks its own (TASK-324).
+## A battle that names no mood: the terrain viewer, the arena, the frame suite, old recordings.
 const DEFAULT_NAME := &"storm"
 const ENV := "EF_MOOD"
+## What the 12 h periods of an operation may bring (TASK-324).
+const DAY_NAMES: Array[StringName] = [&"rain", &"clear", &"haze"]
+const NIGHT_NAMES: Array[StringName] = [&"dusk", &"storm"]
 
 @export_group("Sun")
 @export var sun_elevation_deg := 15.0
@@ -118,6 +121,12 @@ const ENV := "EF_MOOD"
 @export var highlight_tint := Color("#ffe2b4")
 @export var highlight_weight := 0.12
 @export var green_shift := -0.01
+
+
+## One of `names` from a seed and a number, always the same for the same two. Draws from no RNG, so
+## a mood never changes the simulation.
+static func pick(names: Array[StringName], seed_value: int, number: int) -> StringName:
+	return names[posmod(hash([seed_value, number]), names.size())]
 
 
 ## The mood `mood_name`; "" and (with a warning) an unknown name give the default one.

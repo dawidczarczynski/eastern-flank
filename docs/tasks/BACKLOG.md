@@ -32,7 +32,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-327](TASK-327-lighter-hud-markers-by-distance.md) | Battle HUD: lighter panels, markers that change with distance | 💡 idea | TASK-317g (soft: TASK-320) |
 | [TASK-329](TASK-329-video-memory-between-battles.md) | Video memory does not grow from battle to battle | 🔵 done | – |
 | [TASK-320](TASK-320-clean-battle-picture.md) | Clean battle picture: hex grid hidden by default, no scanlines over the world | 💡 idea | – (soft: TASK-317a) |
-| [TASK-324](TASK-324-mood-per-battle.md) | Battle graphics: every battle gets its time of day and weather | 💡 idea | TASK-344 |
+| [TASK-324](TASK-324-mood-per-battle.md) | Battle graphics: every battle gets its time of day and weather | 🟡 in progress | TASK-344 |
 | [TASK-337](TASK-337-ultra-wet-tracks-sun-glint.md) | ULTRA wet surfaces, second pass: wet vehicle tracks and sun glint on roads, lower cost | 💡 idea | – (soft: TASK-317g) |
 | [TASK-338](TASK-338-ultra-yards-kerbs-paths-cars.md) | ULTRA yards: kerbs, natural path ends, more yard cars | 💡 idea | – (soft: TASK-317g) |
 | [TASK-339](TASK-339-ultra-far-building-windows.md) | ULTRA window pattern on buildings beyond 2 km | 💡 idea | – (soft: TASK-317g) |

@@ -7,6 +7,8 @@ extends RefCounted
 const NAMES: Array[String] = ["suwalki_battle"]
 ## Headless-only scenarios (AI-vs-AI simulation, tools/simulate.sh), not offered in the menu.
 const SIMULATION_NAMES: Array[String] = ["contact_battle"]
+## Time of day and weather of each scenario (BattleMood names, TASK-324).
+const MOODS := {"suwalki_battle": &"rain", "contact_battle": &"dusk"}
 ## The default contact battle (TASK-170b): each faction's battalion (CONTACT_FORMATIONS) meets
 ## the other on the real theatre terrain: the defender (player 1) at the town of Suwalki, the
 ## attacker (player 0) on the operational hex west of it; deployed and given objectives by
@@ -49,6 +51,7 @@ static func contact_battle_setup(
 	var setup := BattleSetup.new()
 	setup.seed = seed_value
 	setup.map_id = CONTACT_THEATRE
+	setup.mood = MOODS["contact_battle"]
 	setup.operation_name = CONTACT_OPERATION_NAME
 	setup.factions = factions.duplicate()
 	setup.attacker = 0
@@ -88,6 +91,7 @@ static func suwalki_battle_setup(
 	var setup := BattleSetup.new()
 	setup.seed = seed_value
 	setup.map_id = SUWALKI_MAP_ID
+	setup.mood = MOODS["suwalki_battle"]
 	setup.operation_name = SUWALKI_OPERATION_NAME
 	setup.factions = factions.duplicate()
 	var map := ImportedMap.find(SUWALKI_MAP_ID)

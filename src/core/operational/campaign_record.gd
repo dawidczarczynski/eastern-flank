@@ -268,7 +268,7 @@ func _check_battle(
 
 func _check_played(state: OperationalState, entry: Battle, i: int, k: int) -> Dictionary:
 	var prepared := ContactBattle.prepare(state)
-	if prepared == null or prepared.to_dict() != entry.setup.to_dict():
+	if prepared == null or prepared.rules_dict() != entry.setup.rules_dict():
 		return _failure("diverged", i, k, "battle_setup")
 	var reason := BattleReplay.problem(entry.setup, entry.commands, entry.result)
 	if reason != "":
@@ -279,7 +279,7 @@ func _check_played(state: OperationalState, entry: Battle, i: int, k: int) -> Di
 ## {} when an auto entry equals the pending setup itself (no cut map, no tactical commands) and
 ## its result is what AutoResolve computes from it.
 func _check_auto(state: OperationalState, entry: Battle, i: int, k: int) -> Dictionary:
-	if state.pending_battles[0].to_dict() != entry.setup.to_dict():
+	if state.pending_battles[0].rules_dict() != entry.setup.rules_dict():
 		return _failure("diverged", i, k, "battle_setup")
 	var computed := AutoResolve.resolve(entry.setup)
 	if computed == null or computed.to_dict() != entry.result.to_dict():

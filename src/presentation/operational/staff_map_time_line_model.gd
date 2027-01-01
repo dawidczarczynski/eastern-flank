@@ -26,7 +26,7 @@ static func build(state: OperationalState, viewer: int) -> Dictionary:
 		"first_turn": first,
 		"current": state.turn - first + 1,
 		"day_steps": days,
-		"weather": _t(WEATHER.get(BattleMood.DEFAULT_NAME, "")),
+		"weather": _t(WEATHER.get(state.mood(), "")),
 		"events": _events(state, viewer, first),
 		"war_name": StaffMapEscalation.level_name(state, state.escalation_level),
 		"war_level": state.escalation_level + 1,  # the lowest level is a box of its own

@@ -327,3 +327,29 @@ func test_contact_replay_from_dicts_is_identical() -> void:
 			]
 		)
 	assert_eq(runs[0], runs[1])
+
+
+func test_a_battle_is_fought_in_the_weather_of_its_turn() -> void:
+	var state := _state()
+	state.weather_seed = 7
+	_contact(_sim(state), &"advance")
+	var setup := state.pending_battles[0]
+	assert_true(BattleMood.NAMES.has(setup.mood))
+	assert_eq(setup.mood, state.mood(), "what the time line says while the battle waits")
+
+
+func test_day_turns_and_night_turns_have_their_own_weather() -> void:
+	var state := _state()
+	var seen := {}
+	var rng_state := state.rng.state
+	for seed_value in 8:
+		state.weather_seed = seed_value
+		for turn in range(1, 21):
+			state.turn = turn
+			var names := (
+				BattleMood.DAY_NAMES if OperationalClock.is_day(turn) else BattleMood.NIGHT_NAMES
+			)
+			assert_true(names.has(state.mood()), "turn %d" % turn)
+			seen[state.mood()] = true
+	assert_eq(seen.size(), 5)
+	assert_eq(state.rng.state, rng_state, "the dice do not move")

@@ -177,6 +177,7 @@ static func draft(
 	var setup := BattleSetup.new()
 	setup.seed = seed_value
 	setup.map_id = state.map_id
+	setup.mood = state.mood()
 	setup.operation_name = state.operation_name
 	setup.factions = state.player_factions.duplicate()
 	setup.attacker = attacker.owner_id

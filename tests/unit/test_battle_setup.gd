@@ -20,6 +20,7 @@ func _sample_setup() -> BattleSetup:
 	setup.conditions[0].fire_support = 1
 	setup.objectives = BattleObjectives.default_objectives()
 	setup.objectives.turn_limit = 8
+	setup.mood = &""  # as in JSON from before TASK-324
 	return setup
 
 
@@ -38,6 +39,19 @@ func test_setup_survives_a_json_round_trip() -> void:
 	assert_eq(Fixtures.hex(loaded.companies[0].position), Fixtures.hex(setup.companies[0].position))
 	assert_eq(loaded.factions, [&"poland", &"russia"] as Array[StringName])
 	assert_eq(loaded.conditions[1].command_points, 2)
+
+
+func test_the_mood_is_optional_and_no_rule() -> void:
+	var setup := _sample_setup()
+	assert_false(setup.to_dict().has("mood"), "older JSON stays as it was")
+	assert_eq(BattleSetup.from_dict(_json_round_trip(setup.to_dict())).mood, &"")
+	var rules := setup.rules_dict()
+	setup.mood = &"rain"
+	var json := _json_round_trip(setup.to_dict())
+	assert_eq(BattleSetup.from_dict(json).mood, &"rain")
+	assert_eq(setup.rules_dict(), rules)
+	json["mood"] = 3
+	assert_true(BattleSetup.from_dict(json) == null)
 
 
 func test_malformed_setup_is_rejected() -> void:

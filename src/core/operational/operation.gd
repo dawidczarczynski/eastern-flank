@@ -76,6 +76,7 @@ static func from_definition(
 	state.escalation_floor = definition.initial_escalation
 	state.decisions_left = state.ladder.decisions_per_turn
 	state.rng.seed = seed_value
+	state.weather_seed = seed_value
 	state.country_map = country_map
 	for setup in definition.countries:
 		state.countries.append(CountryState.from_setup(setup))

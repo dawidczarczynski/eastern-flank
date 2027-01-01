@@ -482,7 +482,10 @@ void fragment() {
 #ifdef SCENE_WET
 		vec2 wet_m = xz / units_per_m;
 		float wet_px = max(length(dFdx(wet_m)), length(dFdy(wet_m)));
-		float pool = scene_puddle(wet_m, wet_px) * step(tilt, 0.0) * step(abs(across_m), road_b.x) * step(0.001, scene_wet.y);
+		float pool = 0.0;
+		if (tilt <= 0.0 && abs(across_m) <= road_b.x && scene_wet.y >= 0.001) {
+			pool = scene_puddle(wet_m, wet_px);
+		}
 		float film = scene_wet.y * (0.75 + 0.25 * scene_noise(wet_m / 5.3));
 		ALBEDO *= mix(1.0, 0.5, film) * mix(1.0, 0.6, pool);
 		// The sky in the water by hand: with Godot's specular this shader takes a minute to

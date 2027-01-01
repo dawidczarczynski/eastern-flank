@@ -214,6 +214,7 @@ static func draft(
 	var result := BattleSetup.new()
 	result.seed = DRAFT_SEED
 	result.map_id = state.map_id
+	result.mood = state.mood()
 	result.operation_name = state.operation_name
 	result.factions = state.player_factions.duplicate()
 	result.attacker = attacker_formation.owner_id

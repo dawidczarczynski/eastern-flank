@@ -140,6 +140,15 @@ func test_time_line_of_the_first_and_a_later_turn() -> void:
 	assert_true(line["enemy_turn"])
 
 
+func test_time_line_names_the_weather_of_the_turn() -> void:
+	var state := _state()
+	state.weather_seed = 3
+	for turn in range(1, 7):
+		state.turn = turn
+		var word: String = StaffMapTimeLineModel.WEATHER[state.mood()]
+		assert_eq(StaffMapTimeLineModel.build(state, 0)["weather"], word, "turn %d" % turn)
+
+
 func test_time_line_shows_only_the_viewers_support() -> void:
 	var state := _state()
 	var package := SupportPackage.new()

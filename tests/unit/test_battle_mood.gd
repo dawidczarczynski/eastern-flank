@@ -137,3 +137,32 @@ func test_the_sky_takes_the_moods_colours() -> void:
 	assert_almost_eq(
 		material.get_shader_parameter("cloud_height"), MapScale.to_units(storm.cloud_height_m), 1e-4
 	)
+
+
+func test_a_pick_is_steady_and_reaches_every_mood() -> void:
+	for names: Array[StringName] in [
+		BattleMood.DAY_NAMES, BattleMood.NIGHT_NAMES, BattleMood.NAMES
+	]:
+		var seen := {}
+		for number in 40:
+			var picked := BattleMood.pick(names, 12345, number)
+			assert_eq(BattleMood.pick(names, 12345, number), picked)
+			seen[picked] = true
+		assert_eq(seen.size(), names.size(), "all of %s" % [names])
+
+
+func test_day_and_night_share_the_moods_out() -> void:
+	var all := BattleMood.DAY_NAMES + BattleMood.NIGHT_NAMES
+	all.sort()
+	var names := BattleMood.NAMES.duplicate()
+	names.sort()
+	assert_eq(all, names)
+
+
+func test_every_scenario_names_its_mood() -> void:
+	assert_eq(Scenario.MOODS["suwalki_battle"], &"rain")
+	assert_eq(Scenario.MOODS["contact_battle"], &"dusk")
+	for scenario in Scenario.NAMES + Scenario.SIMULATION_NAMES:
+		assert_true(BattleMood.NAMES.has(Scenario.MOODS.get(scenario)), scenario)
+	assert_eq(Scenario.suwalki_battle_setup(1).mood, &"rain")
+	assert_eq(Scenario.contact_battle_setup(1).mood, &"dusk", "kept when the map is cut")

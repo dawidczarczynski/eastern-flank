@@ -41,6 +41,7 @@ static func build(
 	var player := mission.player_index()
 	var setup := BattleSetup.new()
 	setup.seed = seed_value
+	setup.mood = BattleMood.pick(BattleMood.NAMES, seed_value, 0)
 	setup.operation_name = place.name_key
 	setup.vehicle_level = true
 	setup.unit_cap = rules.unit_limit

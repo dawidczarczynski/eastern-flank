@@ -256,3 +256,13 @@ func test_a_brigade_that_may_not_fight_gives_no_battle() -> void:
 		var setup := Skirmish.build(&"poland", &"kuznica", &"meet", entry[0], entry[1], entry[2], 5)
 		assert_true(setup == null, "%d points, %s" % [entry[0], entry[1].faction])
 	assert_true(Skirmish.build(&"poland", &"nowhere", &"meet", 350, own, enemy, 5) == null)
+
+
+func test_the_weather_comes_from_the_seed() -> void:
+	var seen := {}
+	for seed_value in 12:
+		var picked := BattleMood.pick(BattleMood.NAMES, seed_value, 0)
+		seen[picked] = true
+	assert_true(seen.size() > 2)
+	var setup := _setup(&"poland", &"kuznica", &"meet")
+	assert_eq(setup.mood, BattleMood.pick(BattleMood.NAMES, setup.seed, 0))

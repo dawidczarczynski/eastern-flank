@@ -70,6 +70,11 @@ func _initial_state() -> GameState:
 	return state
 
 
+## The test bench always has the same light.
+func _mood_name() -> StringName:
+	return &""
+
+
 func _ready() -> void:
 	DevTunables.activate()
 	await super._ready()

@@ -38,6 +38,8 @@ var country_map: Dictionary = {}
 var border_cache: Dictionary = {}
 ## Seeded with the campaign seed; battle seeds are drawn from it (ADR 0015 §2).
 var rng := RandomNumberGenerator.new()
+## The campaign seed again, for the weather (`mood`); not in the snapshot, CampaignRecord has it.
+var weather_seed := 0
 ## The escalation ladder (static, not in the snapshot; TASK-115).
 var ladder: EscalationLadder = EscalationLadder.shipped()
 ## Shared escalation level, index into `ladder.levels` (TASK-115).
@@ -178,6 +180,15 @@ func formation_at(coord: Vector2i) -> Formation:
 		if f.coord == coord:
 			return f
 	return null
+
+
+## Time of day and weather of the 12 h of `turn` (BattleMood name, TASK-324): every battle of that
+## turn is fought in it and the staff map's time line names it. Nothing is drawn from `rng`.
+func mood() -> StringName:
+	var day := OperationalClock.is_day(turn)
+	return BattleMood.pick(
+		BattleMood.DAY_NAMES if day else BattleMood.NIGHT_NAMES, weather_seed, turn
+	)
 
 
 ## JSON-compatible snapshot of the dynamic state (static data – definitions, map – is left out):
