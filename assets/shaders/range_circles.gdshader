@@ -3,7 +3,8 @@
 // kilometre; for direct fire the ground it can see is light and the blocked parts are dimmed, from
 // the polar shape of RangeSight (x = distance, y = direction).
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled;
+stencil_mode read, compare_not_equal, 1;
 
 #include "res://assets/shaders/ground_sheet.gdshaderinc"
 
@@ -22,6 +23,9 @@ uniform vec4 edge_colour : source_color = vec4(0.56, 0.78, 1.0, 0.55);
 uniform vec4 blocked_colour : source_color = vec4(0.02, 0.06, 0.12, 0.38);
 
 void fragment() {
+	if (overlay_hidden(SCREEN_UV, VERTEX, world_pos.y, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX)) {
+		discard;
+	}
 	vec2 to = world_pos.xz - centre;
 	float d = length(to);
 	float per_px = max(fwidth(d), 0.000001);

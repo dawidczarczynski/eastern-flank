@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // The hard places of the towns (TASK-274c; TownPlacesField, meshes TownPlaceMeshes): graves,
 // clipped hedges, sheds, playground pieces, goals, planters. A compacted instance: an unused slot
 // has a zero basis. INSTANCE_CUSTOM: r the part of the merged prop model, g the tint, b the colour

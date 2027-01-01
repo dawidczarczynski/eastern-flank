@@ -42,7 +42,7 @@ func test_the_mark_lies_on_the_ground_round_the_unit() -> void:
 	for v in vertices:
 		low = low.min(v)
 		high = high.max(v)
-		assert_almost_eq(v.y, v.x * 0.1 + UnitMark.LIFT, 1e-4)
+		assert_almost_eq(v.y, v.x * 0.1, 1e-4)
 	assert_almost_eq(high.x - low.x, 2.0 * 0.5 * UnitMark.EXTENT, 1e-4)
 	assert_almost_eq((high.x + low.x) * 0.5, 1.5, 1e-4)
 

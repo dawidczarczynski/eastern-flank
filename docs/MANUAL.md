@@ -23,7 +23,7 @@ The game opens in a main menu, where you continue or start a campaign, set up a 
 
 Every battle, whether a Skirmish or one of the operation, opens with the **deployment**: before the first turn you place your units on your side of the map. Your units are not on the map yet, and the enemy stays hidden until the battle starts. At the top of the screen it says **Place your units**, with your mission in one sentence when you have one.
 
-- The outlined area (also on the minimap) is your deployment area: the whole map from the edge on your side up to a front line, which lies 300 m ahead of the foremost place your units were given, less where the enemy is near. When you defend, it reaches past the goals you hold. Its border and tint show through trees and buildings; only a hill hides them.
+- The outlined area (also on the minimap) is your deployment area: the whole map from the edge on your side up to a front line, which lies 300 m ahead of the foremost place your units were given, less where the enemy is near. When you defend, it reaches past the goals you hold. Its border shows through trees, and units and buildings that stand in it have a blue outline.
 - **Choose a unit** by clicking it in the ribbon at the bottom, or press **Tab** for the next one still to place.
 - **Place it**: a see-through copy of the unit follows the cursor. **Left-click** free ground in the area to put it down; hold the button and drag to turn it. The next unit is then picked up for you.
 - A place that can't be used (too close to another unit, on blocked ground such as water, or outside the area) turns the copy red, with the reason beside the cursor.

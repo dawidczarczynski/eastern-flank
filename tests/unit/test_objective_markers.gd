@@ -56,7 +56,7 @@ func test_the_ring_scales_with_the_view_and_lies_on_the_ground() -> void:
 	for v: Vector3 in ring.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		outer = maxf(outer, Vector2(v.x, v.z).distance_to(centre))
 		var over: float = v.y - (slope.call(v.x, v.z) as float)
-		assert_true(over > 0.0 and over < 0.1, "%f over the ground" % over)
+		assert_true(absf(over) < 1e-4, "%f over the ground" % over)
 	assert_true(absf(outer - state.objectives.radius_m * per_metre) < 0.001)
 
 

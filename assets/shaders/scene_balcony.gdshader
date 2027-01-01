@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // The balconies of one column of a building of the battle look (TASK-317d, SceneParts.stack_mesh):
 // six above each other, the ones over the instance's count folded away. INSTANCE_CUSTOM: x storey
 // height (m), y balconies, z how far they are drawn (world units; the wall paints them beyond:

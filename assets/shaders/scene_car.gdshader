@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // The parked cars of the battle look (TASK-317f, SceneCars): one mesh for every type. `shapes`
 // holds place and Part (row 2 t), normal and mark (row 2 t + 1) of each vertex of type t
 // (SceneCarModels.table); INSTANCE_CUSTOM: x type, y the car's seed, z where this car ends (world

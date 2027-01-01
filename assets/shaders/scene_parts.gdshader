@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // The boxes of SceneParts (TASK-317d): parapets, roof houses, vents, chimneys, aerials, canopies,
 // steps, gutters and the paved strip along the walls. INSTANCE_CUSTOM: x SceneParts.Kind, y how far
 // the box is drawn (world units), z the building's seed.

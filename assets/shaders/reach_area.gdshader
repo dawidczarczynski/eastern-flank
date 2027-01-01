@@ -2,7 +2,8 @@
 // smoothed by a quadratic B-spline over 3 x 3 cells and cut at one half (reference:
 // ReachField.coverage), a blue fill and an ice outline of constant width on screen.
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled;
+stencil_mode read, compare_not_equal, 1;
 
 #include "res://assets/shaders/ground_sheet.gdshaderinc"
 
@@ -25,6 +26,9 @@ vec3 weights(float f) {
 }
 
 void fragment() {
+	if (overlay_hidden(SCREEN_UV, VERTEX, world_pos.y, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX)) {
+		discard;
+	}
 	vec2 u = (world_pos.xz - area_origin) / cell_size - 0.5;
 	vec2 at = floor(u + 0.5);
 	vec2 f = u - at;

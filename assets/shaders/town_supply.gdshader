@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // Heating pipes, transformer stations and the poles of the power lines (TASK-274f): one mesh per chunk
 // (TownFenceMeshes.supply) that holds every thing, UV.x naming each vertex's (TownFences.Supply); an item
 // draws the one of its stretch. VERTEX is in metres, UV.y the share of the stretch's step added along

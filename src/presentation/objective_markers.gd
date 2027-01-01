@@ -14,7 +14,7 @@ const RING_WIDTH := 0.08
 ## Longest straight piece of the ring (hex sizes), so it follows the ground.
 const RING_STEP := 0.1
 const RING_MIN_SEGMENTS := 48
-const RING_LIFT := 0.04
+const RING_LIFT := 0.0  ## on the ground (TASK-355)
 const RING_ALPHA := 0.85
 ## Pole position from the objective point, towards north (-Z), in hex sizes.
 const POLE_OFFSET := Vector2(0.0, -0.66)

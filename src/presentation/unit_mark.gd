@@ -9,7 +9,6 @@ const SHADER := preload("res://assets/shaders/unit_mark.gdshader")
 const CELLS := 8
 ## The grid reaches this many radii from the centre (the wedge's tip is at WEDGE_TIP).
 const EXTENT := 1.36
-const LIFT := 0.035
 const RING_PX := 2.0
 const RING_PX_SELECTED := 3.0
 const RING_ALPHA := 0.8
@@ -26,9 +25,8 @@ var _material := ShaderMaterial.new()
 
 
 func _init() -> void:
-	BuildingGround.ensure_globals()
 	_material.shader = SHADER
-	_material.set_shader_parameter(&"depth_pull", GroundOverlay.depth_pull())
+	GroundOverlay.prepare(_material)
 	material_override = _material
 	top_level = true  # vertices are in world space
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -46,7 +44,7 @@ func drape(at: Vector3, ground: Callable) -> void:
 			var x := at.x + uv.x * radius
 			var z := at.z + uv.y * radius
 			var y := float(ground.call(x, z)) if ground.is_valid() else at.y
-			vertices.append(Vector3(x, y + LIFT, z))
+			vertices.append(Vector3(x, y, z))
 			uvs.append(uv)
 	for j in CELLS:
 		for i in CELLS:

@@ -332,6 +332,10 @@ static func std_material(color: Color, roughness: float, metallic: float) -> Sta
 		m.albedo_color = color
 		m.roughness = roughness
 		m.metallic = metallic
+		# Solid: covers what is drawn on the ground (overlay_depth.gdshaderinc).
+		m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+		m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+		m.stencil_reference = 1
 		_materials[key] = m
 	return _materials[key]
 

@@ -26,10 +26,6 @@ const LINES: Array[Color] = [
 	Color(0.87, 0.945, 1.0, 1.0),
 	Color(1.0, 0.5, 0.44, 0.95),
 ]
-## Lifts above the lattice (world units), lowest first.
-const RANGE_LIFT := 0.026
-const REACH_LIFT := 0.03
-const CIRCLE_LIFT := 0.036
 const SIGHT_CACHE := 8
 
 ## World units per metre (the battle sets it from its map and tile size).
@@ -66,10 +62,10 @@ func _notification(what: int) -> void:
 ## Lays the layers on `lattice`.
 func setup(lattice: TerrainLattice) -> void:
 	var heights := GroundSheet.height_texture(lattice)
-	_reach.setup(REACH_SHADER, lattice, heights, REACH_LIFT)
-	_range.setup(RANGE_SHADER, lattice, heights, RANGE_LIFT)
-	_targets.setup(CIRCLE_SHADER, lattice, heights, CIRCLE_LIFT)
-	_aim.setup(CIRCLE_SHADER, lattice, heights, CIRCLE_LIFT)
+	_reach.setup(REACH_SHADER, lattice, heights)
+	_range.setup(RANGE_SHADER, lattice, heights)
+	_targets.setup(CIRCLE_SHADER, lattice, heights)
+	_aim.setup(CIRCLE_SHADER, lattice, heights)
 	_reach.name = "Reach"
 	_range.name = "Range"
 	_targets.name = "Targets"

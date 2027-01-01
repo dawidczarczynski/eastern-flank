@@ -71,7 +71,12 @@ const IGNORED_PROPERTIES: Array[String] = [
 	"resource_path",
 	"resource_name",
 	"resource_scene_unique_id",
-	"script"
+	"script",
+	# The paint shader marks its pixels as solid too.
+	"stencil_mode",
+	"stencil_flags",
+	"stencil_compare",
+	"stencil_reference",
 ]
 
 static var _meshes: Dictionary = {}  # geometry key -> ArrayMesh (shared by the factions)

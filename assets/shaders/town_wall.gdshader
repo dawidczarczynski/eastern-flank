@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // The solid fences of the towns (TASK-274f): walls, concrete panels, clinker, hedges
 // (town_fence.gdshaderinc). They cast near shadows (ShadowCasterRules, layer town_walls) and sink into
 // the ground over the last tenth of their range.

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // Roundabouts and traffic lights (TASK-218b, RoadJunctionProps). Vertex colour is the albedo
 // (linear). COLOR.a is the part's level: 1 stands up (poles, signs, heads), 0.5 is the ring and
 // 0.25 the island: the road ribbons are pulled towards the camera along the view ray (road.gdshader,

@@ -39,17 +39,15 @@ static func height_texture(lattice: TerrainLattice) -> ImageTexture:
 	)
 
 
-func setup(shader: Shader, lattice: TerrainLattice, heights: Texture2D, lift: float) -> void:
+func setup(shader: Shader, lattice: TerrainLattice, heights: Texture2D) -> void:
 	_origin = lattice.origin
 	_step = TerrainLattice.STEP
 	_cells = lattice.cells
-	BuildingGround.ensure_globals()
 	material.shader = shader
 	material.set_shader_parameter(&"heights", heights)
 	material.set_shader_parameter(&"lattice_origin", _origin)
 	material.set_shader_parameter(&"lattice_step", _step)
-	material.set_shader_parameter(&"lift", lift)
-	material.set_shader_parameter(&"depth_pull", GroundOverlay.depth_pull())
+	GroundOverlay.prepare(material)
 	material_override = material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	multimesh = MultiMesh.new()

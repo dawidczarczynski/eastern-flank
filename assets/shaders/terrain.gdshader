@@ -11,6 +11,7 @@
 // both cases.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 0; // overlay_depth.gdshaderinc
 #include "res://assets/shaders/forest_hash.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
 #include "res://assets/shaders/scene_ground.gdshaderinc"

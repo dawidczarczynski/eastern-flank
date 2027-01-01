@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // Masts, signals, barriers, platforms ... of the railways (TASK-219c, RailwayFurnitureMesh): COLOR =
 // linear albedo, alpha 0.5 on the crossing panels, which lie on the road ribbon and are pulled over it.
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"

@@ -2,7 +2,8 @@
 // allowed band of an order. Each circle is (x, z, radius, style) in world units; a circle smaller
 // than min_px on screen is drawn min_px wide so it stays readable from the overview.
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled;
+stencil_mode read, compare_not_equal, 1;
 
 #include "res://assets/shaders/ground_sheet.gdshaderinc"
 
@@ -19,6 +20,9 @@ uniform vec4 band = vec4(0.0);
 uniform vec4 band_colour : source_color = vec4(0.59, 0.8, 1.0, 1.0);
 
 void fragment() {
+	if (overlay_hidden(SCREEN_UV, VERTEX, world_pos.y, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX)) {
+		discard;
+	}
 	float mask = ground_mask(SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 	float per_px = max(length(vec2(length(dFdx(world_pos.xz)), length(dFdy(world_pos.xz)))) * 0.707, 0.000001);
 	vec4 colour = vec4(0.0);

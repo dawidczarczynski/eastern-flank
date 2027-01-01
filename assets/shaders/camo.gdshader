@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // Procedural camouflage with used-steel weathering (TASK-029, TASK-062): one material per part.
 // The paint itself is camo_paint.gdshaderinc (shared with unit_paint.gdshader, which draws the
 // merged parts of a unit model, TASK-232).

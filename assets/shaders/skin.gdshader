@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // Soldiers' skin (TASK-085). Reads the MeshKit vertex mask (ADR 0012): COLOR.g = openness (baked
 // ambient occlusion – dark under the helmet rim, in the eye sockets, at the sides of the face),
 // a little redder where occluded (thin skin over blood) and used as AO for the ambient and most of

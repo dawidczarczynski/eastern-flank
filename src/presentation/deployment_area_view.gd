@@ -2,19 +2,21 @@ class_name DeploymentAreaView
 extends MeshInstance3D
 ## The deployment area drawn on the ground (TASK-210): one draped grid whose UV.x is the distance to
 ## the edge (DeploymentArea.edge_distance); assets/shaders/deployment_area.gdshader draws fill,
-## hatch and outline from it, also over the trees and buildings in front of it. Built once per
+## hatch and outline from it, over the trees in front of it. Built once per
 ## battle, gone after the start.
 
 const SHADER := preload("res://assets/shaders/deployment_area.gdshader")
+## Outlines the units and buildings that stand in the area (TASK-355).
+const OUTLINE_SHADER := preload("res://assets/shaders/deployment_outline.gdshader")
+const OUTLINE_SATURATION := 0.85
 const FADE_SECONDS := 0.3
 ## Grid step in metres: every point costs a ground query (~26 us), so finer is slow on an area of
 ## half the map. One longer than MAX_CELLS steps, more than a battle map, takes a larger step.
 const STEP_M := 50.0
 const MAX_CELLS := 210
-## The area shows through what rises at most this far above it: the tallest trees, not a hill.
-const SEE_THROUGH_M := 40.0
 
 var _material: ShaderMaterial
+var _outline: ShaderMaterial
 
 
 ## `place` puts a metre point on the ground (Vector2 -> Vector3).
@@ -22,11 +24,22 @@ func show_area(area: DeploymentArea, colour: Color, place: Callable) -> void:
 	name = "DeploymentArea"
 	mesh = build_mesh(area, place)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	BuildingGround.ensure_globals()
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
 	_material.set_shader_parameter(&"colour", colour)
-	_material.set_shader_parameter(&"see_through", MapScale.to_units(SEE_THROUGH_M))
+	GroundOverlay.prepare(_material)
+	_outline = ShaderMaterial.new()
+	_outline.shader = OUTLINE_SHADER
+	# Stronger than the area's pale line, which reads as white on a dark hull.
+	var strong := Color.from_hsv(colour.h, maxf(colour.s, OUTLINE_SATURATION), 1.0)
+	_outline.set_shader_parameter(&"colour", strong)
+	var corners := PackedVector2Array()
+	for p in area.hull:
+		var world: Vector3 = place.call(p)
+		corners.append(Vector2(world.x, world.z))
+	_outline.set_shader_parameter(&"corners", corners)
+	_outline.set_shader_parameter(&"corner_count", corners.size())
+	_material.next_pass = _outline
 	material_override = _material
 
 
@@ -34,7 +47,9 @@ func show_area(area: DeploymentArea, colour: Color, place: Callable) -> void:
 func finish() -> void:
 	var tween := create_tween()
 	tween.tween_method(
-		func(alpha: float) -> void: _material.set_shader_parameter(&"fade", alpha),
+		func(alpha: float) -> void:
+			_material.set_shader_parameter(&"fade", alpha)
+			_outline.set_shader_parameter(&"fade", alpha),
 		1.0,
 		0.0,
 		FADE_SECONDS

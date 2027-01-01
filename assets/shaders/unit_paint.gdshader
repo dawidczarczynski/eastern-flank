@@ -1,4 +1,5 @@
 shader_type spatial;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // The merged parts of a unit model (TASK-232, ADR 0037): ModelMerge folds every rigid part of a
 // pivot's subtree into one mesh, so a whole model is one draw (plus its shadow) instead of one per
 // part and material. What the parts' own materials did now comes from the vertices:

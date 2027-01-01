@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_disabled;
+stencil_mode write, compare_always, 1; // overlay_depth.gdshaderinc
 // The GPU-placed road furniture (TASK-218a, ADR 0042): guardrails, median barriers, noise screens,
 // signs, street lights, delineators and zebra stripes. A chunk and kind is a MultiMesh of identity
 // instances without data; every instance is one item and finds its stretch (binary search over
