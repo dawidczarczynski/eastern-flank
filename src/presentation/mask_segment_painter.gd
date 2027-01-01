@@ -217,8 +217,8 @@ static func _make_device() -> bool:
 	if _rd == null:
 		_device_error = "no local RenderingDevice"
 		return false
-	var segments := _rd.shader_create_from_spirv(_segments_spirv)
-	var resolve := _rd.shader_create_from_spirv(_resolve_spirv)
+	var segments := ComputeShaders.make(_rd, _segments_spirv, SEGMENTS_SHADER)
+	var resolve := ComputeShaders.make(_rd, _resolve_spirv, RESOLVE_SHADER)
 	_shaders = [segments, resolve]
 	if not segments.is_valid() or not resolve.is_valid():
 		_device_error = "the mask shaders did not compile"

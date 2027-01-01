@@ -703,7 +703,7 @@ func _make_gpu() -> bool:
 			"terrain_macro_mips.glsl: %s" % (spirv.compile_error_compute if spirv else "none")
 		)
 		return false
-	_mip_shader = rd.shader_create_from_spirv(spirv)
+	_mip_shader = ComputeShaders.make(rd, spirv, MIPS_SHADER_PATH)
 	if not _mip_shader.is_valid():
 		push_error("TerrainMacro: the mipmap shader could not be created")
 		return false

@@ -586,7 +586,7 @@ static func _take_program(rd: RenderingDevice, path: String) -> _Program:
 			)
 			return null
 		program = _Program.new()
-		program.shader = rd.shader_create_from_spirv(spirv)
+		program.shader = ComputeShaders.make(rd, spirv, path)
 		if program.shader.is_valid():
 			program.pipeline = rd.compute_pipeline_create(program.shader)
 		if not program.pipeline.is_valid():

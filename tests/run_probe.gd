@@ -9,6 +9,7 @@ const LONGEST_SECONDS := 60.0
 func _initialize() -> void:
 	TerrainTextures.cache_dir = ""  # nothing goes into the player's cache folder
 	MeshLods.cache_dir = ""
+	ComputeShaders.cache_dir = ""
 	var script: GDScript = load(OS.get_cmdline_user_args()[0])
 	var probe: Node = script.new()
 	probe.tree_exited.connect(quit)

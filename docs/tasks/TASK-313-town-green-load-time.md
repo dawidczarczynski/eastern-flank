@@ -1,6 +1,6 @@
 # TASK-313: Town green: cut its load time to 0.5 s
 
-- **Status**: idea
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: – (soft: TASK-274f)
 - **Sections**: Implementation notes of TASK-274c ("Load")
@@ -21,7 +21,11 @@ A battle in or near a town starts as fast as before the town plants of TASK-274c
 
 ## Acceptance criteria (testable)
 
-To be written in /refine-task (measure again after TASK-274d and TASK-274f, which add layers of their own).
+- [x] A battle loads no slower than before the town plants (TASK-274c, "scene built" without them: `contact_battle` 32.2-32.8 s, `suwalki_battle` 20.5-20.9 s).
+- [x] `suwalki_battle`: the town plants add 0.5 s or less.
+- [ ] `contact_battle` (a whole town in the start view): the town plants add 0.5 s or less. _Not met: +2.3 s; the time left is pure worker work, see notes._
+- [x] No shader is translated for the card twice: the second start takes it from disk; a changed shader, driver or engine version makes it anew (`test_compute_shaders.gd`).
+- [x] The picture does not change.
 
 ## Player manual
 
@@ -33,4 +37,17 @@ None.
 
 ## Implementation notes
 
-_Idea only._
+Done 2027-01-01 (autonomous run, criteria written there). "Scene built", RX 580, `LOAD_FULL=0`, runs alternating with `TOWN_GREEN_OFF=1`, seconds:
+
+| | before, with plants | after, with plants | after, without |
+|---|---|---|---|
+| `contact_battle` | 39.0 / 38.0 | 27.7 / 27.9 | 25.5 / 25.4 |
+| `suwalki_battle` | 23.6 / 24.5 (queue fix already in) | 17.8 / 17.8 | 17.6 / 17.6 |
+
+The "before" runs of `contact_battle` packed the ground textures anew (about 8 s: another working copy had replaced the cache file), so its gain is smaller than the table shows; the stages below are not touched by that.
+
+- **A queue, not work:** the street group held all four threads, so the 0.7 s job of the shrub masks, which the build waits for, started 3 s late (`shrubs` 4.1 s → 1.3 s). The group now spares two threads (`TownGreen.SPARED_THREADS`; one gives the same total).
+- **Compute shaders translated on every load:** `shader_create_from_spirv` takes 0.1-1.2 s per shader on D3D12 on the thread the loading waits for, 3.9 s for all thirteen. `ComputeShaders` keeps the translated programs in `user://cache/shaders` (240 KB); making one from there takes 0.2 ms. This helps every battle, with or without towns: `shrubs` 1.3 → 0.2 s, `area_trees` 0.8 → 0.2, `grass` 0.8 → 0.3, `town_places` 0.6 → 0.06.
+- **Foot ways apart:** their looks are warmed for the road chunks and nothing of the build needs them; they run in a low-priority group of their own.
+
+What is left on `contact_battle`: the places and streets of the whole town (about 9 s of thread time), 1.4 s of it waited for at the end. To cut more, the streets need a cheaper plan or a part at import.

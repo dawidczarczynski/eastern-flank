@@ -423,7 +423,7 @@ static func _create(gpu: Gpu, texels: Vector2i, done: Callable) -> void:
 	if spirv == null or spirv.compile_error_compute != "":
 		push_error("damage_stamp.glsl: %s" % (spirv.compile_error_compute if spirv else "none"))
 		return
-	gpu.shader = rd.shader_create_from_spirv(spirv)
+	gpu.shader = ComputeShaders.make(rd, spirv, SHADER_PATH)
 	gpu.pipeline = rd.compute_pipeline_create(gpu.shader) if gpu.shader.is_valid() else RID()
 	var format := RDTextureFormat.new()
 	format.format = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM

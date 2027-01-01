@@ -339,7 +339,7 @@ func _bake() -> bool:
 	if spirv == null or spirv.compile_error_compute != "":
 		push_error("far_shadow_bake.glsl: %s" % (spirv.compile_error_compute if spirv else "none"))
 		return false
-	var shader := rd.shader_create_from_spirv(spirv)
+	var shader := ComputeShaders.make(rd, spirv, SHADER_PATH)
 	if not shader.is_valid():
 		push_error("FarSunShadow: the bake shader could not be created")
 		return false

@@ -288,6 +288,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `CloudShadows` – Global shader parameters of the moving cloud shadows (TASK-201b): a tileable noise textur… (`cloud_shadows.gd`)
 - `ColorGrade` – Colour grade of the battle scene (TASK-051): muted, slightly olive military palette. (`color_grade.gd`)
 - `CompactedScatterLayer` – One compute-compacted scatter layer (TASK-236, ADR 0036 decision 6; extracted from the fu… (`compacted_scatter_layer.gd`)
+- `ComputeShaders` – The compute shaders of the map layers, translated for the graphics card once (TASK-313). (`compute_shaders.gd`)
 - `ConditionsModel` – Pure view model of a side's battle conditions (TASK-099b, GDD "Battle conditions"): the l… (`conditions_model.gd`)
 - `CoverLook` – The look of a land-cover raster (TASK-108g, ADR 0028 "Sub-hex land cover; hexes are mecha… (`cover_look.gd`)
 - `CropFarBand` – The crops' mid band (TASK-251; HIGH only,, built by (`crop_far_band.gd`)

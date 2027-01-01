@@ -7,6 +7,9 @@ extends RefCounted
 ## end (`take_streets`). MapView owns it for one build; main thread.
 
 const PIECES_PER_PART := 32
+## Threads the streets leave free (TASK-313): the build waits for short jobs (the shrub masks, the
+## far ground) while the streets, needed last, would hold every thread for seconds.
+const SPARED_THREADS := 2
 
 var map: TownGreenMap
 var streets: TownStreetGreen
@@ -22,6 +25,9 @@ var _houses_job: WorkerJob
 var _herbs_job: WorkerJob
 var _gpu := false
 var _group := -1
+## The looks of the foot ways (TASK-313): the road chunks ask for them later and make those that are
+## missing, so nothing waits for this group but the end of the view.
+var _foot_group := -1
 ## The trees of the open country that stand on paving: the lines and their `gone`, filled in parts.
 var _open: TreeLines
 var _gone: Array[PackedVector4Array] = []
@@ -135,9 +141,8 @@ func capacity_ready() -> bool:
 
 
 ## Room in the forest's lists (TreeLineField.capacities) for the street trees, at most, and the
-## fruit trees. Starts the streets themselves on the whole pool, with the looks of the foot ways
-## that the road chunks ask for later and the trees of `open` (may be null; not to be changed until
-## take_streets) that stand on paving.
+## fruit trees. Starts the streets themselves and the trees of `open` (may be null; not changed
+## until take_streets) that stand on paving, and in the background the looks of the foot ways.
 func take_capacity(open: TreeLines = null) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	if _houses_job != null:
@@ -159,33 +164,36 @@ func take_capacity(open: TreeLines = null) -> PackedInt32Array:
 			_gone.clear()
 			if open != null:
 				_gone.resize(ceili(open.piece_count() / float(PIECES_PER_PART)))
-			_start_group(streets.count() + _paving.foot_way_parts() + _gone.size())
+			_group = _start_group(_work, streets.count() + _gone.size(), true)
+			_foot_group = _start_group(_paving.warm_foot_ways, _paving.foot_way_parts(), false)
 	return out
 
 
-func _start_group(count: int) -> void:
+## Runs `work(n)` for n < `count` on the pool and gives the group; without threads here (-1).
+func _start_group(work: Callable, count: int, high_priority: bool) -> int:
 	if _threads and count > 1:
-		_group = WorkerThreadPool.add_group_task(
-			LoadJobs.wrap_group(_work, count, "Town streets"), count, -1, true, "Town streets"
+		return WorkerThreadPool.add_group_task(
+			LoadJobs.wrap_group(work, count, "Town streets"),
+			count,
+			maxi(1, OS.get_processor_count() - SPARED_THREADS),
+			high_priority,
+			"Town streets"
 		)
-	else:
-		for n in count:
-			_work(n)
+	for n in count:
+		work.call(n)
+	return -1
 
 
 func _work(n: int) -> void:
-	var foot_way := n - streets.count()
-	var part := foot_way - _paving.foot_way_parts()
-	if foot_way < 0:
+	var part := n - streets.count()
+	if part < 0:
 		streets.work(n)
-	elif part < 0:
-		_paving.warm_foot_ways(foot_way)
-	else:
-		var out := PackedVector4Array()
-		var first := part * PIECES_PER_PART
-		for piece in range(first, mini(first + PIECES_PER_PART, _open.piece_count())):
-			out.append(_open.gone_of(piece, map.on_paving))
-		_gone[part] = out
+		return
+	var out := PackedVector4Array()
+	var first := part * PIECES_PER_PART
+	for piece in range(first, mini(first + PIECES_PER_PART, _open.piece_count())):
+		out.append(_open.gone_of(piece, map.on_paving))
+	_gone[part] = out
 
 
 ## Whether take_streets need not wait.
@@ -227,6 +235,9 @@ func _join_group() -> void:
 ## Waits for the jobs (the view goes away).
 func discard() -> void:
 	_join_group()
+	if _foot_group >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_foot_group)
+		_foot_group = -1
 	for job: WorkerJob in [_map_job, _houses_job, _herbs_job, _street_job, _places_job]:
 		if job != null:
 			job.discard()
