@@ -1,6 +1,6 @@
 # TASK-345c: Brigade builder (3/6): builder screen, drag and drop
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-345a, TASK-345b, TASK-346a, TASK-346b
 - **Sections**: docs/design/hud_v4/README.md; docs/design/hud_v4/brigade-builder.html; docs/design/proposals/brigade-saved-list.html (variant A); GDD "Brigades (brigade builder, planned – TASK-345a to 345f)"; ARCHITECTURE "Localization"

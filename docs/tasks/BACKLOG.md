@@ -22,9 +22,9 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-334](TASK-334-cheaper-lake-river-shader.md) | Cheaper lakes: reeds and water shader | 🔵 done | – (soft: TASK-317g) |
 | [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees | 🔵 done | – (soft: TASK-317g) |
 | [TASK-343](TASK-343-performance-quality-level.md) | PERFORMANCE quality level: the full look with less in it, 60 FPS on the RX 580 | 🔵 done | – (soft: TASK-342, TASK-334, TASK-328) |
-| [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; PERFORMANCE and LOW stay | 🟣 to playtest | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
+| [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; PERFORMANCE and LOW stay | 🔵 done | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
 | [TASK-353](TASK-353-remove-old-high-code.md) | Remove the code that only the old HIGH used | 💡 idea | TASK-344 |
-| [TASK-350](TASK-350-rural-model-scene.md) | Model scene of the countryside: fields, meadows and tree lines read from far away | 🟣 to playtest | TASK-317g (soft: TASK-322, TASK-252, TASK-198) |
+| [TASK-350](TASK-350-rural-model-scene.md) | Model scene of the countryside: fields, meadows and tree lines read from far away | 🔵 done | TASK-317g (soft: TASK-322, TASK-252, TASK-198) |
 | [TASK-351](TASK-351-field-structure-frame-cost.md) | Win back the frame time of the field structure on ULTRA | 🔵 done | TASK-350 |
 | [TASK-322](TASK-322-ground-without-repeats.md) | Battle graphics: ground without repeating stripes and blotches (variant B) | 💡 idea | TASK-317a |
 | [TASK-336](TASK-336-cheaper-ultra-far-forest.md) | Cheaper ULTRA far forest in `overview` | 🔵 done | – (soft: TASK-317g) |
@@ -32,7 +32,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-327](TASK-327-lighter-hud-markers-by-distance.md) | Battle HUD: lighter panels, markers that change with distance | 💡 idea | TASK-317g (soft: TASK-320) |
 | [TASK-329](TASK-329-video-memory-between-battles.md) | Video memory does not grow from battle to battle | 🔵 done | – |
 | [TASK-320](TASK-320-clean-battle-picture.md) | Clean battle picture: hex grid hidden by default, no scanlines over the world | 💡 idea | – (soft: TASK-317a) |
-| [TASK-324](TASK-324-mood-per-battle.md) | Battle graphics: every battle gets its time of day and weather | 🟣 to playtest | TASK-344 |
+| [TASK-324](TASK-324-mood-per-battle.md) | Battle graphics: every battle gets its time of day and weather | 🔵 done | TASK-344 |
 | [TASK-337](TASK-337-ultra-wet-tracks-sun-glint.md) | ULTRA wet surfaces, second pass: wet vehicle tracks and sun glint on roads, lower cost | 💡 idea | – (soft: TASK-317g) |
 | [TASK-338](TASK-338-ultra-yards-kerbs-paths-cars.md) | ULTRA yards: kerbs, natural path ends, more yard cars | 💡 idea | – (soft: TASK-317g) |
 | [TASK-339](TASK-339-ultra-far-building-windows.md) | ULTRA window pattern on buildings beyond 2 km | 💡 idea | – (soft: TASK-317g) |
@@ -44,7 +44,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-312](TASK-312-town-scrub-fences-rules.md) | Should town scrub, fences and walls affect cover, movement and line of sight? | 💡 idea | – (soft: TASK-274c, TASK-274f) |
 | [TASK-273](TASK-273-building-features-from-photos.md) | Real-scale look: Building features from reference photos – categories, `shop` / `amenity` import, commercial ground floors and signs | 💡 idea | – (soft: TASK-197, TASK-196b) |
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |
-| [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 🟣 to playtest | – |
+| [TASK-161](TASK-161-theatre-name-polish-i18n.md) | Missing Polish translation of the theatre name at operation start | 🔵 done | – |
 | [TASK-159](TASK-159-battle-end-exit.md) | Single battle (outside an operation): exit option after the battle ends | 🔵 done | – |
 | [TASK-346a](TASK-346a-hud-v4-foundation.md) | HUD v4 (1/8): colours, font, HUD size and shared parts | 🔵 done | – |
 | [TASK-346b](TASK-346b-unit-drawings-tool.md) | HUD v4 (2/8): unit drawings made from the game models by a tool | 🔵 done | – |
@@ -56,13 +56,13 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔵 done | TASK-346a, TASK-346b |
 | [TASK-346j](TASK-346j-hud-v4-map-markers-windows.md) | HUD v4: installation markers and the remaining windows of the operational map | 🔵 done | TASK-346g |
 | [TASK-349](TASK-349-living-land-operational-map.md) | The operational map as a living land in 3D | 🔵 done | TASK-346j |
-| [TASK-346h](TASK-346h-hud-v4-operational-screens.md) | HUD v4 (8/10): strikes and politics on the operational map | 🟣 to playtest | TASK-346g, TASK-346c, TASK-346e |
-| [TASK-346k](TASK-346k-hud-v4-contact-journal-goals.md) | HUD v4 (9/10): battle begins, journal, goals and the end of the campaign | 🟣 to playtest | TASK-346h |
-| [TASK-346l](TASK-346l-hud-v4-old-look-removed.md) | HUD v4 (10/10): the old look removed | 🟣 to playtest | TASK-346k |
+| [TASK-346h](TASK-346h-hud-v4-operational-screens.md) | HUD v4 (8/10): strikes and politics on the operational map | 🔵 done | TASK-346g, TASK-346c, TASK-346e |
+| [TASK-346k](TASK-346k-hud-v4-contact-journal-goals.md) | HUD v4 (9/10): battle begins, journal, goals and the end of the campaign | 🔵 done | TASK-346h |
+| [TASK-346l](TASK-346l-hud-v4-old-look-removed.md) | HUD v4 (10/10): the old look removed | 🔵 done | TASK-346k |
 | [TASK-345a](TASK-345a-brigade-builder-rules-templates.md) | Brigade builder (1/6): slots, points and brigade rules | 🔵 done | TASK-281, TASK-285 (soft: TASK-295, TASK-296) |
 | [TASK-345b](TASK-345b-brigade-templates-ready-made-balance.md) | Brigade builder (2/6): saved templates and ready-made brigades | 🔵 done | **TASK-345a** |
-| [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🟣 to playtest | TASK-345a, TASK-345b, TASK-346a, TASK-346b |
-| [TASK-345d](TASK-345d-skirmish-mode.md) | Brigade builder (4/6): Skirmish mode – one own brigade in a single battle | 🟣 to playtest | **TASK-345b**, **TASK-345c**, TASK-346c, TASK-346f (soft: TASK-292) |
+| [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🔵 done | TASK-345a, TASK-345b, TASK-346a, TASK-346b |
+| [TASK-345d](TASK-345d-skirmish-mode.md) | Brigade builder (4/6): Skirmish mode – one own brigade in a single battle | 🔵 done | **TASK-345b**, **TASK-345c**, TASK-346c, TASK-346f (soft: TASK-292) |
 | [TASK-345e](TASK-345e-campaign-own-brigades.md) | Brigade builder (5/6): Campaign starts with the player's own brigades | 💡 idea | **TASK-345b**, **TASK-345c**, TASK-346g |
 | [TASK-345f](TASK-345f-campaign-new-brigades.md) | Brigade builder (6/6): new brigades during the campaign | 💡 idea | **TASK-345e** (soft: TASK-105, TASK-096) |
 | [TASK-345g](TASK-345g-brigade-balance.md) | Brigade builder: balance of detachment prices and ready-made brigades (separate from the series) | 💡 idea | **TASK-345b** (soft: TASK-292, TASK-295) |
@@ -80,9 +80,9 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286, TASK-295 |
 | [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🟢 ready | TASK-281, TASK-288, TASK-208 |
 | [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🔴 blocked | TASK-289, TASK-210 |
-| [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🟣 to playtest | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
+| [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔵 done | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
 | [TASK-292](TASK-292-tactical-ai-platoon-then-unit.md) | Vehicle-level units: tactical AI per platoon, then per unit (≤ 2 s per turn) | 🟢 ready | TASK-209, TASK-281, TASK-282 |
-| [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (limits of ADR 0056) | 🔴 blocked | TASK-230, TASK-281, TASK-291, TASK-293 (soft: TASK-344, TASK-328) |
+| [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (limits of ADR 0056) | 🟢 ready | TASK-230, TASK-281, TASK-291, TASK-293 (soft: TASK-344, TASK-328) |
 | [TASK-295](TASK-295-expanded-battle-balance-pass.md) | Vehicle-level units: balance pass of the default and contact battle, per-side vs per-battle cap factor | 🔴 blocked | TASK-283, TASK-284, TASK-286, TASK-292 |
 | [TASK-296](TASK-296-vehicle-units-default-on.md) | Vehicle-level units: on by default, flag removed, manual rewritten | 🔴 blocked | TASK-290, TASK-294, TASK-295, TASK-297, TASK-287 |
 | [TASK-297](TASK-297-area-fire-support.md) | Vehicle-level units: area fire support – salvo on every unit within 100 m (tube) / 150 m (MLRS) of the aimed enemy, own units too | 🟢 ready | TASK-282, TASK-208 |

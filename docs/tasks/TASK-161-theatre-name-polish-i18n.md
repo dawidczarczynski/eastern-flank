@@ -1,6 +1,6 @@
 # TASK-161: Missing Polish translation of the theatre name at operation start
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: –
 - **Sections**: to be filled when specified

@@ -1,6 +1,6 @@
 # TASK-346k: HUD v4 (9/10): battle begins, journal, goals and the end of the campaign
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346h
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md; docs/design/hud_v4/hud_and_map.html (Battle begins), docs/design/hud_v4/screens.html (Journal, Goals, End)

@@ -1,6 +1,6 @@
 # TASK-291: Footprints, placement clear of obstacles and deployment slots per platoon
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: core
 - **Depends on**: TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Placement and deployment), "Stat derivation rules" → "Single-unit rules" (Footprint radius)

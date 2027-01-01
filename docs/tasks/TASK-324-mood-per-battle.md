@@ -1,6 +1,6 @@
 # TASK-324: Battle graphics: every battle gets its time of day and weather
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: data (scenario), presentation (`LookPreset`), operation-to-battle hand-over
 - **Depends on**: TASK-344
 - **Sections**: GDD "Visual direction", open question "Battle mood per scenario"

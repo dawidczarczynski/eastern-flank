@@ -1,6 +1,6 @@
 # TASK-344: ULTRA's look becomes HIGH and the default
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation + tools
 - **Depends on**: TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336)
 - **Sections**: ARCHITECTURE "Graphics quality"; GDD "Visual direction"

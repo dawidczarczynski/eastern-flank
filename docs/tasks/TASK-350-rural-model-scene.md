@@ -1,6 +1,6 @@
 # TASK-350: Model scene of the countryside – fields, meadows and tree lines read from far away
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (parcels, ground shaders, vegetation), look data
 - **Depends on**: TASK-317g (done) (soft: TASK-322, TASK-252, TASK-198)
 - **Sections**: docs/design/look_references.md 4 and 5; ARCHITECTURE "Terrain rendering"

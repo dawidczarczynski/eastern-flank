@@ -1,6 +1,6 @@
 # TASK-294: Expanded armies in the stress battle and the frame suite gate
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation, perf
 - **Depends on**: TASK-230, TASK-281, TASK-291, TASK-293 (soft: TASK-344, TASK-328)
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (AI, performance and auto-resolve targets); CLAUDE.md "Performance budget"
