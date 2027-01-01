@@ -1,9 +1,9 @@
 class_name TownLawn
 extends RefCounted
-## Short grass on the lawns and the rough grass of the towns on ULTRA (TASK-317c): the GDScript
-## reference of the lawn pass (town_places_cells.glsl `lawn`, town_places.gdshaderinc `lawn_at`).
-## One candidate tuft per cell round the camera; none on roads, rails and paving, in houses or
-## on a trodden path (WornPaths). Cosmetic only.
+## Short grass on the lawns and the rough grass of the towns with the battle look (TASK-317c): the
+## GDScript reference of the lawn pass (town_places_cells.glsl `lawn`, town_places.gdshaderinc
+## `lawn_at`). One candidate tuft per cell round the camera; none on roads, rails and paving, in
+## houses or on a trodden path (WornPaths). Cosmetic only.
 
 const CELL_M := 0.35
 const POINT_SALT := 0x7F05

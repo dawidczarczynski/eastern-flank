@@ -1,7 +1,7 @@
 class_name UnitFooting
 extends RefCounted
-## How a unit's model stands on the ground the player sees (ULTRA, TASK-317f): a vehicle with its
-## own wheelbase, every soldier of a squad at his own height. `ground`: Callable(x, z) -> height
+## How a unit's model stands on the ground the player sees (battle look, TASK-317f): a vehicle with
+## its own wheelbase, every soldier of a squad at his own height. `ground`: Callable(x, z) -> height
 ## (MapView.unit_ground_height). World units.
 
 ## A squad whose soldiers all stand this near to one level stays one mesh (ModelMerge): a soldier

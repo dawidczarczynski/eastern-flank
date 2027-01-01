@@ -36,7 +36,8 @@ static var _added: Dictionary = {}
 static var _on := false
 static var _max_distance := 0.0
 static var _split := 0.25
-## End of the second cascade as a share of the range: 1 with two splits, less with four (ULTRA).
+## End of the second cascade as a share of the range: 1 with two splits, less with four (battle
+## look).
 static var _second_split := 1.0
 static var _toward_sun := Vector3.UP
 static var _cascade := Vector4.ZERO
@@ -143,9 +144,10 @@ static func update_view(camera: Camera3D, aspect: float) -> void:
 ## view depths [d_i, d_i+1] with d_0 = near and d_1 = near + split x (max - near); its light box is
 ## the sphere around the average of the slice's eight frustum corners through the farthest one
 ## (plus a texel and the penumbra each side), so the first cascade is always the narrower one.
-## With four splits (ULTRA) the second one ends at `second_split`; the shaders treat the third and
-## fourth like it: a caster whose shadow reaches past the first is drawn into all of them. A rule of
-## their own saved only 0.5 ms in a forest on ULTRA and sat in HIGH's vertex code: dropped.
+## With four splits (battle look) the second one ends at `second_split`; the shaders treat the third
+## and fourth like it: a caster whose shadow reaches past the first is drawn into all of them. A
+## rule of their own saved only 0.5 ms in a forest with the battle look and sat in the vertex code:
+## dropped.
 static func cascade_of(
 	fov_deg: float,
 	aspect: float,

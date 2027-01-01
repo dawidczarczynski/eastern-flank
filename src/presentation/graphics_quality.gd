@@ -1,15 +1,13 @@
 class_name GraphicsQuality
 extends RefCounted
-## Graphics quality presets (TASK-050). LOW switches the expensive effects off on slow renderers
-## (software rasteriser, Compatibility); HIGH is the look of project.godot and the environment.
-## `features()` is the single place the realism features read their switches from. ULTRA (TASK-317b,
-## ADR 0049) is HIGH plus the switches of `_ultra_features`: the heaviest picture, only ever picked
-## by hand (`--quality=ultra`, the menu's settings, the dev switch), at least 30 FPS on the RX 580.
-## PERFORMANCE (TASK-343, ADR 0056) is ULTRA without the switches of `_performance_cuts`: the same
-## picture with less in it, 60 FPS on the RX 580.
-## Usage: GraphicsQuality.features(GraphicsQuality.detect(method, adapter))
+## Graphics quality levels (TASK-050, ADR 0056). HIGH is the look of the game and what a real graphics
+## card gets: at least 45 FPS on the RX 580, aiming at 60. PERFORMANCE (TASK-343) is the same picture
+## without the light effects of `_cut_for_performance`, 60 FPS on the RX 580. LOW only serves slow
+## renderers (software rasteriser, Compatibility): no look of its own to maintain.
+## `features()` is the single place the realism features read their switches from.
+## Usage: GraphicsQuality.features(GraphicsQuality.detect(method, adapter, adapter_type))
 
-enum Level { LOW, HIGH, ULTRA, PERFORMANCE }
+enum Level { LOW, PERFORMANCE, HIGH }
 
 const OPTION_PREFIX := "--quality="
 ## Godot's PSSM split defaults (a sun without the metre distance keeps them).
@@ -46,18 +44,35 @@ static var player_choice := -1
 static var _renderer_state: Dictionary = {}
 
 
-## LOW for the Compatibility renderer or a software adapter, otherwise HIGH.
-static func detect(rendering_method: String, adapter_name: String) -> Level:
+## LOW for the Compatibility renderer or a software adapter, PERFORMANCE for graphics built into the
+## processor, otherwise HIGH.
+static func detect(
+	rendering_method: String,
+	adapter_name: String,
+	adapter_type := RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
+) -> Level:
 	if rendering_method == "gl_compatibility":
 		return Level.LOW
 	var adapter := adapter_name.to_lower()
 	for slow in SLOW_ADAPTERS:
 		if adapter.contains(slow):
 			return Level.LOW
+	if adapter_type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		return Level.PERFORMANCE
 	return Level.HIGH
 
 
-## Level from a `--quality=low|performance|high|ultra` user argument (case-insensitive), -1 = no override.
+## `detect` for the renderer and the card of this computer.
+static func detect_here() -> Level:
+	return detect(
+		RenderingServer.get_current_rendering_method(),
+		RenderingServer.get_video_adapter_name(),
+		RenderingServer.get_video_adapter_type()
+	)
+
+
+## Level from a `--quality=low|performance|high` user argument (case-insensitive), -1 = no
+## override. `ultra`, the name HIGH's picture had until TASK-344, still leads to it.
 static func parse_override(args: PackedStringArray) -> int:
 	for arg in args:
 		if not arg.to_lower().begins_with(OPTION_PREFIX):
@@ -67,21 +82,17 @@ static func parse_override(args: PackedStringArray) -> int:
 				return Level.LOW
 			"performance":
 				return Level.PERFORMANCE
-			"high":
+			"high", "ultra":
 				return Level.HIGH
-			"ultra":
-				return Level.ULTRA
 	return -1
 
 
-## The level a scene draws with: `--quality=` in `args`, else the player's choice, else detected.
-static func pick(args: PackedStringArray, rendering_method: String, adapter_name: String) -> Level:
+## The level a scene draws with: `--quality=` in `args`, else the player's choice, else `detected`.
+static func pick(args: PackedStringArray, detected: Level) -> Level:
 	var wanted := parse_override(args)
 	if wanted < 0:
 		wanted = player_choice
-	if wanted >= 0:
-		return wanted as Level
-	return detect(rendering_method, adapter_name)
+	return (wanted if wanted >= 0 else int(detected)) as Level
 
 
 ## AA mode from a `--aa=<mode>` user argument, else from the EF_AA value `env`; "" = none given
@@ -127,7 +138,7 @@ static func aa_settings(mode: StringName) -> Dictionary:
 
 
 static func level_name(level: Level) -> String:
-	return ["LOW", "HIGH", "ULTRA", "PERFORMANCE"][level]
+	return ["LOW", "PERFORMANCE", "HIGH"][level]
 
 
 ## The switches of `level`. `aa` (one of AA_MODES) and `dynamic_resolution` do not change
@@ -145,14 +156,14 @@ static func features(
 		result["msaa_3d"] = Viewport.MSAA_DISABLED
 		result["render_scale"] = 0.5
 	result["dynamic_resolution"] = high and dynamic_resolution
-	if level == Level.ULTRA or level == Level.PERFORMANCE:
-		result.merge(_ultra_features(), true)
+	if high:
+		result.merge(_look_features(), true)
 	if level == Level.PERFORMANCE:
 		_cut_for_performance(result)
 	return result
 
 
-## What PERFORMANCE leaves out of ULTRA (TASK-343). Only light effects: every tree, house, reed and
+## What PERFORMANCE leaves out of HIGH (TASK-343). Only light effects: every tree, house, reed and
 ## colour stays. Measured on the RX 580 in a forest, at a shore and at a lake.
 static func _cut_for_performance(result: Dictionary) -> void:
 	# 3.4 to 3.6 ms together, but only 0.4 to 0.5 ms each: both read the same extra picture of the
@@ -165,21 +176,20 @@ static func _cut_for_performance(result: Dictionary) -> void:
 	result["air_shafts"] = false
 
 
-## What ULTRA adds to HIGH or changes in it (TASK-317b): ranges in metres, MapScale converts them.
-## The later parts of the model scene (TASK-317c to 317f) add their switches here; a reader asks
-## with `quality.get(key, <the HIGH behaviour>)`, because HIGH's dictionary stays as it is.
-static func _ultra_features() -> Dictionary:
+## The look of the battle on HIGH and PERFORMANCE (TASK-317b to 317g): ranges in metres, MapScale
+## converts them. LOW has none of these keys; a reader asks with `quality.get(key, <without it>)`.
+static func _look_features() -> Dictionary:
 	return {
 		# Light, clouds, air and grade come from a BattleMood instead of the shipped look.
 		"mood": true,
 		# The ground, streets and plants of data/visuals/scene_look.tres (TASK-317c, SceneLook).
 		"scene_look": true,
 		# The river paint of the far ground (terrain.gdshader water_footprint_cap_m): without it the
-		# land beyond ~2 km is painted as water. HIGH still is.
+		# land beyond ~2 km is painted as water.
 		"water_footprint_cap": 0.4,
 		# Land to the horizon instead of the sea plane under the map (FarLand).
 		"far_land": true,
-		# Ambient occlusion and bounced light at the size of doors and balconies (the shipped radius
+		# Ambient occlusion and bounced light at the size of doors and balconies (a radius
 		# of 1 world unit is 144 m, which only darkens the picture evenly).
 		"ssao_radius_m": 4.5,
 		"ssao_intensity": 3.0,
@@ -189,7 +199,7 @@ static func _ultra_features() -> Dictionary:
 		"ssil_quality": RenderingServer.ENV_SSIL_QUALITY_LOW,
 		# Sun shadows: four cascades in the near range instead of two and more samples. An 8192 atlas
 		# looks the same with four cascades and costs 0.8 to 6 ms (alpha-tested trees in a forest).
-		# Soft ULTRA (5) breaks every material on D3D12 (Godot 4.5.1).
+		# Godot's SHADOW_QUALITY_SOFT_ULTRA (5) breaks every material on D3D12 (Godot 4.5.1).
 		"shadow_filter_quality": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"shadow_near_splits_true": Vector3(0.06, 0.18, 0.45),
 		# Sun shafts between the clouds: volumetric fog, its voxels (sides, depth) and its reach.
@@ -454,7 +464,7 @@ static func renderer_settings(feature_set: Dictionary) -> Dictionary:
 			)
 		),
 		"ssao": feature_set.get("ssao_quality", ProjectSettings.get_setting(env + "ssao/quality")),
-		# ULTRA samples the occlusion at full resolution: at half size the thin bands of a few
+		# The battle samples the occlusion at full resolution: at half size the thin bands of a few
 		# metres crawl when the camera moves.
 		"ssao_half_size":
 		(
@@ -466,8 +476,8 @@ static func renderer_settings(feature_set: Dictionary) -> Dictionary:
 	}
 
 
-## Sets the renderer-wide settings of an ULTRA `feature_set`; one without them (HIGH, LOW) puts the
-## project's back if an ULTRA battle left its own, and otherwise sets nothing.
+## Sets the renderer-wide settings of `feature_set`; one without them (LOW, {}) puts the project's
+## back if a battle left its own, and otherwise sets nothing.
 static func apply_renderer(feature_set: Dictionary) -> void:
 	var wanted := renderer_settings(feature_set)
 	if wanted == renderer_state():

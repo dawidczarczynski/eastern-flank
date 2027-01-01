@@ -1,6 +1,6 @@
 class_name CarClearance
 extends RefCounted
-## The parked cars a unit pushes out of its way (ULTRA, TASK-317f): follows one unit's view, a
+## The parked cars a unit pushes out of its way (battle look, TASK-317f): follows one unit's view, a
 ## vehicle's or a squad's, where it stands and as it moves, and clears the ground under it and just
 ## ahead of it (SceneCars.clear_way). Look only.
 

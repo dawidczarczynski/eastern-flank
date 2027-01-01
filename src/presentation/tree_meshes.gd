@@ -31,7 +31,7 @@ const SEED_BASE := 6007
 ## LITE_CARD_SCALE x as large (sqrt(stride): the same leaf area).
 const LITE_CARD_STRIDE := 2
 const LITE_CARD_SCALE := 1.41421356
-## The meshes that cast the shadows of the ULTRA forest's full trees (`shade`, TASK-342): of a near
+## The meshes that cast the shadows of the battle look's full trees (`shade`, TASK-342): of a near
 ## tree every second card, of a `lite` one every fourth of those it has. Bigger cards shade the
 ## small ones of their own crown more, so they grow less than their area asks for: with these
 ## factors a forest seen from above keeps its mean brightness (measured against the full shadows).
@@ -122,8 +122,8 @@ const PINE := {
 	"twigs": [14, 0.3, 0.014, 0.036],
 }
 
-## The fuller trees of ULTRA (TASK-317c, SceneTreeMeshes): every mesh comes from there while true.
-## Set by SceneTrees.use, which also drops what was made from the other set.
+## The fuller trees of the battle look (TASK-317c, SceneTreeMeshes): every mesh comes from there
+## while true. Set by SceneTrees.use, which also drops what was made from the other set.
 static var rich := false
 
 static var _cache: Dictionary = {}

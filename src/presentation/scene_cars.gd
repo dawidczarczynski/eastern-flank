@@ -1,10 +1,10 @@
 class_name SceneCars
 extends Node3D
-## The parked cars of ULTRA (TASK-317f, SceneCarPlan, SceneCarModels) as two chunk layers: those
-## in marked bays, seen from far, and those in the yards, whose plans ask for the fences of the
-## towns and which end with them. Per tile a MultiMesh of far models and near ones (per third of a
-## big tile), all with one mesh and one material each, so a town of cars is two pipelines and a few
-## draws. Every car changes from the far to the near model, and ends, at its own distance
+## The parked cars of the battle look (TASK-317f, SceneCarPlan, SceneCarModels) as two chunk layers:
+## those in marked bays, seen from far, and those in the yards, whose plans ask for the fences of
+## the towns and which end with them. Per tile a MultiMesh of far models and near ones (per third of
+## a big tile), all with one mesh and one material each, so a town of cars is two pipelines and a
+## few draws. Every car changes from the far to the near model, and ends, at its own distance
 ## (scene_car.gdshader). A car a unit stands on or drives over is gone for the rest of the battle
 ## (`clear_way`); look only, no rule knows of the cars.
 

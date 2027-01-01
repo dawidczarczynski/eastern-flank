@@ -232,7 +232,7 @@ shader; justify any CPU plan above ~20 ms in the task file (CLAUDE.md performanc
 - **GLSL reserves words that Godot's shading language does not** (`patch`, ...): an include that is
   shared with a compute pass needs GLSL-safe identifiers.
 - **An item that must match its stand-in needs the same tone rules, not a second shadow (TASK-317c).**
-  Impostors of the dark ULTRA trees came out 2.5x brighter than the full trees at the hand-over
+  Impostors of the battle look's dark trees came out 2.5x brighter than the full trees at the hand-over
   because a floor meant for specks (`speck_min_luma`) lifted every dark leaf. Compare the linear
   luminance of both sides of the hand-over before touching light or shadow terms.
 - **Segments near a point, from the GPU (TASK-317c, `WornPaths`)**: a cell grid texture (first
@@ -253,8 +253,8 @@ shader; justify any CPU plan above ~20 ms in the task file (CLAUDE.md performanc
   topology (lofted cars), the mesh holds only vertex numbers and a small float texture holds the
   position and normal of every vertex per kind; the instance data picks the row. Six car types are one
   MultiMesh, one material and one draw per tile.
-- **An untaken uniform branch is not free in a heavy vertex shader (TASK-317c).** The ULTRA ground
-  colours behind `if (scene_ground_tone.w > 0.5)` cost HIGH 0.3 ms in a crop field (12.84 against
+- **An untaken uniform branch is not free in a heavy vertex shader (TASK-317c).** The battle look's ground
+  colours behind `if (scene_ground_tone.w > 0.5)` cost the old HIGH 0.3 ms in a crop field (12.84 against
   12.55 ms, two runs each), and nothing measurable in the terrain and grass shaders. Compile a
   variant with a define for the other level (`SceneGround.shader_of`).
 - **A second 3D picture (mirror, minimap) redraws every compacted layer (TASK-317e, `WaterMirror`, off

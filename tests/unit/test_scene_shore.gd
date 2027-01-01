@@ -1,6 +1,6 @@
 extends TestCase
-## Jetties and stones on the lake shores of ULTRA (ShoreProps, TASK-317e) on the real shores,
-## houses and roads of the contact battle.
+## Jetties and stones on the lake shores of the battle look (ShoreProps, TASK-317e) on the real
+## shores, houses and roads of the contact battle.
 
 const Paving := preload("res://tests/unit/test_town_paving.gd")
 

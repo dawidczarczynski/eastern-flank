@@ -40,7 +40,7 @@ const DEFAULT_PATH := "res://data/fields/crops.tres"
 @export_range(0.0, 1.0) var entrance_chance: float = 0.7
 @export var entrance_colour: Color = Color(0.55, 0.47, 0.37)
 
-@export_group("Structure (TASK-350, ULTRA)")
+@export_group("Structure (TASK-350, battle look)")
 ## How much a meadow parcel keeps its own colour far away, where other grass takes the satellite
 ## layer's (0-1); the rest of the structure is per kind (CropKind).
 @export_range(0.0, 1.0) var meadow_own_colour: float = 0.7

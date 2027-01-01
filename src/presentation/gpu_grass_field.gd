@@ -229,7 +229,8 @@ func setup(
 			_reeds = _build_band(true, seed_value, parcels, ground_colours, satellite, meadow, true)
 			reed_layers = [_lake.layer, _reeds.layer]
 			# TASK-240b: the reed bands' pipelines compile behind the loading screen, not at the
-			# first look at a lake shore (3 DRAW compiles of `mid` / `town`); end_warm_up frees them.
+			# first look at a lake shore (3 DRAW compiles of `mid` / `town`); end_warm_up frees
+			# them.
 			for band: Band in [_lake, _reeds]:
 				var warm := CropStripMesh.warm_up_node(band.multimesh.mesh, null, "ReedWarmUp")
 				add_child(warm)
@@ -394,7 +395,8 @@ func _setup_materials(band: Band, ground_colours: Array, satellite: SatelliteCol
 	band.materials.clear()
 	for mode in _modes(band.far, band.reeds or band.lake):
 		var m := ShaderMaterial.new()
-		# The reed bands of ULTRA have their own belts (TASK-317e, scene_reeds.gdshaderinc).
+		# The reed bands of the battle look have their own belts (TASK-317e,
+		# scene_reeds.gdshaderinc).
 		m.shader = SceneGround.shader_of(SHADER) if band.reeds or band.lake else SHADER
 		var scene := SceneGround.water()
 		if scene != null and (band.reeds or band.lake):

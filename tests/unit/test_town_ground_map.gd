@@ -302,14 +302,15 @@ func test_an_imported_map_shows_the_ground_of_its_layer() -> void:
 	assert_true(hits > 20, "%d points on town ground" % hits)
 
 
-## ULTRA (TASK-317d): the slabs around the houses of block estates and detached houses are drawn as
-## lawn, those of the inner city and of paved OSM areas stay; the classes themselves do not change.
-func test_lawn_reaches_the_walls_on_the_picture_of_ultra_alone() -> void:
+## the battle look (TASK-317d): the slabs around the houses of block estates and detached houses are
+## drawn as lawn, those of the inner city and of paved OSM areas stay; the classes themselves do not
+## change.
+func test_lawn_reaches_the_walls_on_the_battle_look_alone() -> void:
 	var layer := TacticalLayer.find(&"suwalki_tactical")
 	var ground := TownGround.cut(layer, Rect2i(696, 678, 6, 6), 100.0)
 	var map := TownGroundMap.of_ground(ground, UNITS_M)
 	var before := map.bytes().duplicate()
-	assert_eq(map.drawn(), map.image, "HIGH draws the classes")
+	assert_eq(map.drawn(), map.image, "LOW draws the classes")
 	map.lay_lawn_to_walls()
 	assert_eq(map.bytes(), before)
 	assert_eq(map.image.get_data(), before)

@@ -57,8 +57,9 @@ uniform float bed_depth = 0.6;
 // ground draws a river a coarse mesh would bury itself where the field says it is, but only where
 // the drawn ground lies at the river's level (within water_tol: base metres + per metre of pixel
 // footprint; the mesh is carved into a trough there, WaterTerrain.drawn_height_at): water never
-// climbs a bank. A lake is drawn inside its smooth outline wherever the coarse mesh stands above the
-// level, so the shore is the outline and not the mesh's facets. A dark wet band runs along every shore.
+// climbs a bank. A lake is drawn inside its smooth outline wherever the coarse mesh stands above
+// the level, so the shore is the outline and not the mesh's facets. A dark wet band runs along
+// every shore.
 uniform bool water_field_on = false;
 uniform sampler2D water_river : filter_linear, repeat_disable, hint_default_white;
 uniform sampler2D water_lake : filter_linear, repeat_disable, hint_default_white;
@@ -66,10 +67,10 @@ uniform sampler2D water_levels : filter_nearest, repeat_disable;
 // x, z, width, depth of the field (world units).
 uniform vec4 water_field_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float water_field_range = 8.0;
-// Largest pixel footprint (metres) the water paint is widened for. The field only knows distances up
-// to water_field_range: a wider pixel, as on all ground seen flat from ~2 km on, takes every spot for
-// water and turns the far land blue. ULTRA caps it (TerrainGround.set_water_footprint_cap); the
-// default leaves the shipped picture as it is.
+// Largest pixel footprint (metres) the water paint is widened for. The field only knows distances
+// up to water_field_range: a wider pixel, as on all ground seen flat from ~2 km on, takes every
+// spot for water and turns the far land blue. The battle look caps it
+// (TerrainGround.set_water_footprint_cap); the default leaves the shipped picture as it is.
 uniform float water_footprint_cap_m = 1e9;
 uniform float water_units_per_m = 0.0069;
 // World y = metres * x + y.
@@ -131,8 +132,9 @@ varying vec3 weights_b;
 varying vec2 vertex_tint;
 
 #ifdef SCENE_LOOK
-// The lake shores of ULTRA (TASK-317e, SceneWater): the ground under a lake is its bed, seen through
-// the shallows; far off, where coarse ground covers the lake's own surface, it is dark water.
+// The lake shores of the battle look (TASK-317e, SceneWater): the ground under a lake is its bed,
+// seen through the shallows; far off, where coarse ground covers the lake's own surface, it is dark
+// water.
 #include "res://assets/shaders/scene_shore.gdshaderinc"
 uniform vec3 scene_mud : source_color = vec3(0.17, 0.14, 0.1);
 uniform vec3 scene_sand : source_color = vec3(0.42, 0.37, 0.28);
@@ -348,12 +350,12 @@ void fragment() {
 	albedo = mix(vec3(lum), albedo, vertex_tint.y) * vertex_tint.x;
 	albedo *= mix(1.0, 1.0 - bed_darkening, smoothstep(0.0, bed_depth, water_level - world_pos.y));
 
-	// The trodden paths of the towns, on soft ground (TASK-317c, ULTRA).
+	// The trodden paths of the towns, on soft ground (TASK-317c, battle look).
 	if (worn_on && foot_m < 4.0 && town_is_soft(xz)) {
 		float worn = worn_share(xz * metres_per_unit, foot_m);
 		albedo = mix(albedo, worn_color * (0.6 + 0.8 * dot(albedo, vec3(1.0))), worn);
 	}
-	// ULTRA's ground colours (TASK-317c); off (as it is) on HIGH.
+	// the battle look's ground colours (TASK-317c); off (as it is) on LOW.
 	albedo = scene_field_ground(albedo, xz, foot_m, ground.parcel_keep);
 
 	float water_cover = 0.0;
@@ -368,11 +370,13 @@ void fragment() {
 		float tol = water_tol.x + water_tol.y * px_m;
 		float at_level = 1.0 - smoothstep(tol, tol + 0.25, ground_m - texture(water_levels, fuv).r);
 		float river_cover = (1.0 - smoothstep(half_px - 0.5 * water_px_m, half_px + 0.5 * water_px_m, d_river)) * at_level;
-		// A lake: inside its smooth outline, whatever the mesh does (its own surface draws over it).
+		// A lake: inside its smooth outline, whatever the mesh does (its own surface draws over
+		// it).
 		float lake_half = max(0.5 * water_px_m, 0.1);
 		float lake_cover = 1.0 - smoothstep(-lake_half, lake_half, d_lake);
 		water_cover = max(river_cover, lake_cover);
-		// Wet ground along the shore: 0 at the waterline, up to the band width (never thinner than a pixel).
+		// Wet ground along the shore: 0 at the waterline, up to the band width (never thinner than
+		// a pixel).
 		float band = max(water_wet_band_m, water_px_m);
 		float shore = min(max(d_river - half_px, 0.0), abs(d_lake));
 		float wet = (1.0 - smoothstep(0.0, band, shore)) * (1.0 - water_cover);
@@ -387,7 +391,8 @@ void fragment() {
 		vec3 marsh_colour = mix(water_marsh_color * vec3(0.5, 0.42, 0.38), water_marsh_color, tussock) * (0.85 + 0.3 * marsh_noise);
 		albedo = mix(albedo, marsh_colour, marsh * water_marsh_strength);
 		vec3 water_colour = mix(water_shallow_color, water_deep_color, across);
-		// The lake's share of the colour: inside a mouth's funnel it rises from the tip to the shore.
+		// The lake's share of the colour: inside a mouth's funnel it rises from the tip to the
+		// shore.
 		float lake_share = step(river_cover, lake_cover);
 		if (mouth.g > 0.002) {
 			lake_share = mix(lake_share, clamp(mouth.r / mouth.g, 0.0, 1.0), clamp(mouth.g, 0.0, 1.0));
@@ -407,8 +412,8 @@ void fragment() {
 			float river_bank = 1.0 - smoothstep(0.35, 1.0, (d_river + 0.25 * scene_noise(shore_p / 2.9 + 17.0)) / max(scene_wet_river * wet_m, least_wet));
 			albedo = mix(albedo, bank_colour * (d_river < 0.0 ? 0.6 : 0.8), 0.85 * river_bank * (1.0 - bank) * at_level);
 		}
-		// The water's own surface lies over its bed; only coarse ground that covers it, near or far,
-		// shows itself as water.
+		// The water's own surface lies over its bed; only coarse ground that covers it, near or
+		// far, shows itself as water.
 		float as_water = smoothstep(0.8, 2.5, px_m);
 		float buries = smoothstep(0.1, 0.35, ground_m - texture(water_levels, fuv).r);
 		water_colour = scene_lake_water;

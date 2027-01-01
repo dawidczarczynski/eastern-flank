@@ -62,7 +62,8 @@ const FLAT_NORMAL := Color(0.5, 0.75, 0.93, 1.0)
 const BAKE_VERSION := 1
 ## The baked atlas images are kept here between runs (the bake is ~5 s of the battle loading).
 const CACHE_PATH := "user://impostor_atlas.cache"
-## The same for the trees of ULTRA (TASK-317c); bump the version with their meshes or cards.
+## The same for the trees of the battle look (TASK-317c); bump the version with their meshes or
+## cards.
 const RICH_CACHE_PATH := "user://impostor_atlas_ultra.cache"
 const RICH_BAKE_VERSION := 4
 

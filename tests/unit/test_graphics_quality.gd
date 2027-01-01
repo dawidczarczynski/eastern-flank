@@ -2,11 +2,19 @@ extends TestCase
 
 const LOW := GraphicsQuality.Level.LOW
 const HIGH := GraphicsQuality.Level.HIGH
-const ULTRA := GraphicsQuality.Level.ULTRA
 
 
 func test_detect_gpu_is_high() -> void:
 	assert_eq(GraphicsQuality.detect("forward_plus", "NVIDIA GeForce RTX 3060"), HIGH)
+
+
+func test_detect_built_in_graphics_is_performance() -> void:
+	var built_in := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	assert_eq(
+		GraphicsQuality.detect("forward_plus", "Intel(R) UHD Graphics 620", built_in),
+		GraphicsQuality.Level.PERFORMANCE
+	)
+	assert_eq(GraphicsQuality.detect("gl_compatibility", "Intel(R) UHD", built_in), LOW)
 
 
 func test_detect_software_adapters_are_low() -> void:
@@ -24,20 +32,17 @@ func test_parse_override() -> void:
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=low"])), LOW)
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=HIGH"])), HIGH)
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--foo"])), -1)
-	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=ultra"])), ULTRA)
-	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=Ultra"])), ULTRA)
+	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=ultra"])), HIGH)
+	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=Ultra"])), HIGH)
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray(["--quality=insane"])), -1)
 	assert_eq(GraphicsQuality.parse_override(PackedStringArray()), -1)
 
 
-func test_features_have_same_keys() -> void:
+func test_high_has_every_key_of_low() -> void:
 	var low := GraphicsQuality.features(LOW)
 	var high := GraphicsQuality.features(HIGH)
-	var low_keys := low.keys()
-	var high_keys := high.keys()
-	low_keys.sort()
-	high_keys.sort()
-	assert_eq(low_keys, high_keys)
+	for key: String in low:
+		assert_true(high.has(key), key)
 
 
 func test_features_values() -> void:
@@ -196,9 +201,9 @@ func test_river_flow_switch_drives_the_river_material() -> void:
 func test_pick_prefers_arguments_then_the_players_choice() -> void:
 	var none := PackedStringArray()
 	var args := PackedStringArray(["--quality=high"])
-	assert_eq(GraphicsQuality.pick(none, "forward_plus", "Radeon"), HIGH)
-	assert_eq(GraphicsQuality.pick(none, "forward_plus", "llvmpipe"), LOW)
-	GraphicsQuality.player_choice = GraphicsQuality.Level.ULTRA
-	assert_eq(GraphicsQuality.pick(none, "forward_plus", "Radeon"), GraphicsQuality.Level.ULTRA)
-	assert_eq(GraphicsQuality.pick(args, "forward_plus", "Radeon"), HIGH)
+	assert_eq(GraphicsQuality.pick(none, HIGH), HIGH)
+	assert_eq(GraphicsQuality.pick(none, LOW), LOW)
+	GraphicsQuality.player_choice = GraphicsQuality.Level.PERFORMANCE
+	assert_eq(GraphicsQuality.pick(none, HIGH), GraphicsQuality.Level.PERFORMANCE)
+	assert_eq(GraphicsQuality.pick(args, HIGH), HIGH)
 	GraphicsQuality.player_choice = -1

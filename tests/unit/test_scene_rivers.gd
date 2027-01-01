@@ -1,6 +1,6 @@
 extends TestCase
-## The rivers of ULTRA (TASK-331): the lakes' water, ripples that run downstream, no seam at a
-## mouth, reeds and stones by the lakes' rules and off every way. On the real rivers, bridges,
+## The rivers of the battle look (TASK-331): the lakes' water, ripples that run downstream, no seam
+## at a mouth, reeds and stones by the lakes' rules and off every way. On the real rivers, bridges,
 ## roads and railways of the contact battle, and on a small stream between two lakes.
 
 const Mouths := preload("res://tests/unit/test_water_mouths.gd")
@@ -132,7 +132,7 @@ func test_high_keeps_its_rivers() -> void:
 	var field := ShoreField.new()
 	field.size = Vector2i(2, 2)
 	field.data.resize(8)
-	assert_eq(field.image().get_format(), Image.FORMAT_RG8, "no river channels on HIGH")
+	assert_eq(field.image().get_format(), Image.FORMAT_RG8, "no river channels on LOW")
 
 
 ## From the tip of a lake's bay on a river has the lake's ripples (both shaders then compute the

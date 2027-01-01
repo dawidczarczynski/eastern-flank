@@ -16,7 +16,7 @@ const SWITCH_WIDTH := 340.0
 var arena := HudButton.new("Arena")
 var terrain := HudButton.new("Terrain viewer")
 var hud_parts := HudButton.new("HUD v4 parts")
-## Switches: graphics quality (Auto / LOW / HIGH / ULTRA / PERFORMANCE, lit when forced), look preset (lit when
+## Switches: graphics quality (Auto / LOW / PERFORMANCE / HIGH, lit when forced), look preset (lit when
 ## not the default), FPS overlay, water errors.
 var _quality_row: HudRowButton
 var _look_row: HudRowButton
@@ -51,7 +51,7 @@ func first_focus() -> Control:
 
 func refresh_texts() -> void:
 	var dev := _dev_tunables()
-	var quality_names := ["Auto", "LOW", "HIGH", "ULTRA", "PERFORMANCE"]
+	var quality_names := ["Auto", "LOW", "PERFORMANCE", "HIGH"]
 	var quality := int(dev.quality_choice)
 	# 0 = DevTunables.QualityChoice.AUTO
 	_quality_row.set_state_words(quality_names[quality], quality_names[quality])

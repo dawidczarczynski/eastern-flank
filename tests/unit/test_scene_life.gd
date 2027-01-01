@@ -1,6 +1,6 @@
 extends TestCase
-## The small signs of life of ULTRA (TASK-317f): the numbers, the things on the balconies, the
-## denser street furniture; and that HIGH has none of it.
+## The small signs of life of the battle look (TASK-317f): the numbers, the things on the balconies,
+## the denser street furniture; and that LOW has none of it.
 
 
 func test_the_shipped_numbers_are_sane() -> void:
@@ -47,7 +47,7 @@ func test_things_stand_on_the_balcony_they_belong_to() -> void:
 	assert_true(box.position.z >= 0.0 and box.end.z < 1.25, "%f" % box.end.z)
 
 
-func test_high_has_no_life() -> void:
-	assert_false(GraphicsQuality.features(GraphicsQuality.Level.HIGH).get("scene_look", false))
+func test_low_has_no_life() -> void:
+	assert_false(GraphicsQuality.features(GraphicsQuality.Level.LOW).get("scene_look", false))
 	assert_true(SceneGround.life() == null, "no look in use, no life")
 	assert_eq(SceneFacade.homes(null), Vector4.ZERO)

@@ -1,8 +1,8 @@
 class_name SceneCarModels
 extends RefCounted
-## The parked civilian cars of ULTRA (TASK-317f): bodies lofted from the numbers of SceneLife
-## (hatchbacks, a saloon, an estate, a tall one, a small van), no make and no marks. Every type has
-## the same quads in the same order, so one mesh draws them all: the vertex shader
+## The parked civilian cars of the battle look (TASK-317f): bodies lofted from the numbers of
+## SceneLife (hatchbacks, a saloon, an estate, a tall one, a small van), no make and no marks. Every
+## type has the same quads in the same order, so one mesh draws them all: the vertex shader
 ## (scene_car.gdshader) fetches the place and the normal of its vertex from a small table with two
 ## rows per type. Two meshes: `near` with wheel arches, wheels and mirrors, `far` for a few pixels.
 ## Metres; +X is the front, the origin on the ground under the middle.

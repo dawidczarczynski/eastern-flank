@@ -1,10 +1,10 @@
-// The ground's colours on ULTRA (TASK-317c, SceneLook, data/visuals/scene_look.tres): one function
-// over the finished albedo of everything that is ground – terrain, land to the horizon, roads,
-// grass, crops, herbs – so near and far, baked and live ground stay one picture. Bright ground is
-// darkened most (the walls stay the brightest thing), yellow is pulled towards dark green or brown
-// earth, and soft tones wander over 20 to 170 m. The globals are registered in project.godot with
-// scene_ground_tone.w = 0 (HIGH and LOW: the colour comes back as it is); SceneLook sets them.
-// SceneLook.ground_tone is the GDScript twin without the noise.
+// The ground's colours with the battle look (TASK-317c, SceneLook, data/visuals/scene_look.tres):
+// one function over the finished albedo of everything that is ground – terrain, land to the
+// horizon, roads, grass, crops, herbs – so near and far, baked and live ground stay one picture.
+// Bright ground is darkened most (the walls stay the brightest thing), yellow is pulled towards
+// dark green or brown earth, and soft tones wander over 20 to 170 m. The globals are registered in
+// project.godot with scene_ground_tone.w = 0 (LOW: the colour comes back as it is); SceneLook sets
+// them. SceneLook.ground_tone is the GDScript twin without the noise.
 
 #ifndef SCENE_GROUND_INC
 #define SCENE_GROUND_INC

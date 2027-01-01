@@ -75,10 +75,10 @@ func test_graphics_choice_is_stored() -> void:
 	assert_true(MenuSettingsPage.quality_note().begins_with("Auto picks "))
 	for level: int in GameSettings.QUALITIES.values():
 		assert_true(_settings().choice("quality", level).text != "", "every level has a button")
-	_settings().choice("quality", GraphicsQuality.Level.ULTRA).pressed.emit()
-	assert_eq(GraphicsQuality.player_choice, GraphicsQuality.Level.ULTRA)
-	assert_eq(_settings().chosen("quality"), GraphicsQuality.Level.ULTRA)
-	assert_eq(GameSettings.load_quality(TEMP), GraphicsQuality.Level.ULTRA)
+	_settings().choice("quality", GraphicsQuality.Level.PERFORMANCE).pressed.emit()
+	assert_eq(GraphicsQuality.player_choice, GraphicsQuality.Level.PERFORMANCE)
+	assert_eq(_settings().chosen("quality"), GraphicsQuality.Level.PERFORMANCE)
+	assert_eq(GameSettings.load_quality(TEMP), GraphicsQuality.Level.PERFORMANCE)
 
 
 func test_hud_size_choice_resizes_the_menu_and_is_stored() -> void:

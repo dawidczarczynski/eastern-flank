@@ -1,9 +1,9 @@
 class_name SceneTrees
 extends RefCounted
-## Switches the whole tree set between the shipped trees and those of the ULTRA level (TASK-317c):
+## Switches the whole tree set between the shipped trees and those of the battle look (TASK-317c):
 ## meshes (SceneTreeMeshes), leaf cards (photographed leaves, `card`) and with them the baked
-## impostors. Everything cached from the other set is dropped, so a HIGH battle after an ULTRA one
-## in the same process has HIGH's trees again.
+## impostors. Everything cached from the other set is dropped, so a LOW battle after another one
+## in the same process has the shipped trees again.
 
 const CARDS := "res://assets/third_party/textures/leaf_cards/%s.png"
 ## The leaf card of each TreeMeshes species.

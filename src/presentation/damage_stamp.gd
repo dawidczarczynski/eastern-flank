@@ -7,14 +7,15 @@ extends RefCounted
 ## A stamp is a Dictionary {kind, center: Vector2 (world x, z), radius, strength, seed}. The field
 ## texel holds four bytes: R scorch (0..1), G crater depth (share of DamageField.DEPTH_MAX, adds
 ## up), B vegetation destroyed / burnt (per-item thresholds read it), A ground run over by vehicles
-## (grass and crops lie flat there; ULTRA only, read where damage_on is 2). The edge of a stamp is
-## not a circle: its radius wobbles with the angle by
+## (grass and crops lie flat there; battle look only, read where damage_on is 2). The edge of a
+## stamp is not a circle: its radius wobbles with the angle by
 ## two harmonics whose phases come from the seed.
 ## Vegetation reads B per item (item_state): an item burns where B is above its own threshold and
 ## is gone where B is above a higher one, so a burnt patch has no hard circular edge.
 
-## LANE: ground a vehicle drove over (TASK-317f, ULTRA): only channel A, a strip instead of a disc
-## (`along` = half the strip as a vector). BLANK clears the whole field once (DamageField.lanes).
+## LANE: ground a vehicle drove over (TASK-317f, battle look): only channel A, a strip instead of a
+## disc (`along` = half the strip as a vector). BLANK clears the whole field once
+## (DamageField.lanes).
 enum Kind { CRATER, SCORCH, BURNT, LANE, BLANK }
 
 ## Edge wobble: radius x (1 + EDGE_A sin(3 angle + a) + EDGE_B sin(5 angle + b)).

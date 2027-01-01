@@ -1,5 +1,5 @@
 extends TestCase
-## The moods of the ULTRA level (TASK-317b): data, choice, and how they reach the look.
+## The moods of the battle look (TASK-317b): data, choice, and how they reach the look.
 
 
 func after_each() -> void:
@@ -54,14 +54,14 @@ func test_a_mood_replaces_the_look_and_null_puts_it_back() -> void:
 	MoodAir.prepare(null)
 	assert_eq(LookPreset.sun(), sun)
 	assert_eq(LookPreset.air(), air)
-	assert_eq(LookPreset.water_sky(), {}, "HIGH's water keeps the shader's sky")
+	assert_eq(LookPreset.water_sky(), {}, "LOW's water keeps the shader's sky")
 
 
 func _attached(mood: BattleMood) -> Node3D:
 	var battle := Node3D.new()
 	var env := Environment.new()
 	env.sky = Sky.new()
-	var quality := GraphicsQuality.features(GraphicsQuality.Level.ULTRA)
+	var quality := GraphicsQuality.features(GraphicsQuality.Level.HIGH)
 	MoodAir.prepare(mood, battle)
 	GraphicsQuality.apply_renderer(quality)
 	MoodAir.attach(battle, mood, env, quality)
@@ -86,7 +86,7 @@ func test_the_end_of_a_battle_restores_look_and_renderer() -> void:
 	var battle := _attached(BattleMood.load_named("storm"))
 	var state := GraphicsQuality.renderer_state()
 	for key: String in project:
-		assert_true(state[key] != project[key], "ULTRA has its own %s" % key)
+		assert_true(state[key] != project[key], "the battle look has its own %s" % key)
 	MoodAir.release(battle)
 	assert_eq(GraphicsQuality.renderer_state(), project)
 	assert_eq(LookPreset.sun(), sun)
@@ -110,7 +110,7 @@ func test_an_older_battle_does_not_take_the_next_ones_light() -> void:
 func test_the_grade_is_baked_again_only_for_another_mood() -> void:
 	var shipped := ColorGrade.cached_texture()
 	MoodAir.prepare(null)
-	assert_true(ColorGrade.cached_texture() == shipped, "HIGH after HIGH keeps it")
+	assert_true(ColorGrade.cached_texture() == shipped, "LOW after LOW keeps it")
 	MoodAir.prepare(BattleMood.load_named("storm"))
 	assert_true(ColorGrade.cached_texture() != shipped)
 

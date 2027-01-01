@@ -195,7 +195,8 @@ var spacing := 1.0
 var masks: VegetationMasks
 ## The chance of a cell to hold ground cover on the forest (x) and on open land (y).
 var cover_chance := Vector2.ZERO
-## HABITAT_CHANCE, on ULTRA with a denser forest edge (LookPreset vegetation `shrub_edge_k`).
+## HABITAT_CHANCE, with the battle look with a denser forest edge (LookPreset vegetation
+## `shrub_edge_k`).
 var habitat_chance := PackedFloat32Array(HABITAT_CHANCE)
 ## The town green (TASK-274c; null: none): on its ground `town_shrub` decides, not the habitats.
 var green: TownGreenMap

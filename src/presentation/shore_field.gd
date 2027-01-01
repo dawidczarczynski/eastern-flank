@@ -13,8 +13,9 @@ extends RefCounted
 ##      lake falls 6 % from the shoreline to 3 m),
 ##  G = enclosure of a water texel of lily depth: the share of 6 directions in which land lies
 ##      within ENCLOSURE_RANGE_M (a bay, the lee of a shore), 0..255.
-## On ULTRA (`add_rivers`, TASK-331) the image is RGBA8 and holds the shores of the rivers besides:
-##  B = signed distance to the river's edge (0 = no data: far from it, ways, bridges, built-up
+## On the battle look (`add_rivers`, TASK-331) the image is RGBA8 and holds the shores of the rivers
+## besides:  B = signed distance to the river's edge (0 = no data: far from it, ways, bridges,
+## built-up
 ##      land, lakes; else 1 + (d + RIVER_RANGE_M) / (2 x RIVER_RANGE_M) x 254, < 0 in the water),
 ##  A = half width of the river there, RIVER_HALF_STEP_M a step (A means nothing where B is 0).
 ## The rules (reed density, lily chance, carr) are the static functions below; the includes
@@ -39,7 +40,7 @@ const REED_PEAK_TO_M := 0.9
 const REED_MAX_SLOPE := 0.268
 const REED_CHANCE := 1.0
 const REED_GAP_WAVELENGTH_M := 35.0
-## ULTRA: water depth where a belt ends (least, most) and the steepest shore with reeds.
+## the battle look: water depth where a belt ends (least, most) and the steepest shore with reeds.
 const SCENE_REED_END_M := Vector2(0.25, 1.15)
 const SCENE_REED_MAX_SLOPE := 0.268
 const REED_GAP_FROM := 0.3
@@ -91,7 +92,8 @@ var data := PackedByteArray()
 var stamped := 0
 ## Drawn height per metre of the terrain (WaterTerrain.vertical.x): a reed's or a lily's height.
 var y_per_m := 1.0
-## Texel index -> Vector2i(distance code, half width code) along the rivers (ULTRA, add_rivers).
+## Texel index -> Vector2i(distance code, half width code) along the rivers (battle look,
+## add_rivers).
 var rivers: Dictionary[int, Vector2i] = {}
 var _texture: ImageTexture
 ## Indices of the texels the stamping visited (the later passes visit only those).
@@ -178,8 +180,9 @@ static func reed_density(depth_m: float, slope: float, gap_noise: float) -> floa
 	return band * smoothstep(REED_GAP_FROM, REED_GAP_TO, gap_noise)
 
 
-## The reed belts of ULTRA (TASK-317e): the twin of scene_reeds.gdshaderinc, for tests. Share 0..1
-## of the cells with a reed; the noises are -1..1: bays without reeds, clumps, single tufts.
+## The reed belts of the battle look (TASK-317e): the twin of scene_reeds.gdshaderinc, for tests.
+## Share 0..1 of the cells with a reed; the noises are -1..1: bays without reeds, clumps, single
+## tufts.
 static func scene_reed_share(
 	depth_m: float, slope: float, bay: float, clump: float, fine: float
 ) -> float:
@@ -293,8 +296,8 @@ func has_reed_water(rect: Rect2) -> bool:
 	return false
 
 
-## The image as a texture, made once: the plants and the water of ULTRA read the same one. Main
-## thread.
+## The image as a texture, made once: the plants and the water of the battle look read the same one.
+## Main thread.
 func texture() -> ImageTexture:
 	if _texture == null:
 		_texture = ImageTexture.create_from_image(image())
@@ -313,7 +316,7 @@ func image() -> Image:
 	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, bytes)
 
 
-## Stamps the shores of the rivers of `net` (ULTRA, TASK-331), off the ways of `keep_off` by
+## Stamps the shores of the rivers of `net` (battle look, TASK-331), off the ways of `keep_off` by
 ## `margin_m`, off built-up banks (`built_up` of 9 places), and off the lakes: their texels near a
 ## river keep the distance alone (half width 0), which thins the lake's reeds there. Worker-safe.
 func add_rivers(
@@ -440,9 +443,10 @@ func river_at(p: Vector2) -> Vector2:
 	return out
 
 
-## The reeds of a river (ULTRA): the twin of scene_reeds.gdshaderinc. Share 0..1 of the cells with a
-## reed `d` metres from the edge (negative in the water) of a river `half` metres to each side, for
-## the noises (-1..1) of scene_reed_share; `belt` = (share of the half width, least, most metres).
+## The reeds of a river (battle look): the twin of scene_reeds.gdshaderinc. Share 0..1 of the cells
+## with a reed `d` metres from the edge (negative in the water) of a river `half` metres to each
+## side, for the noises (-1..1) of scene_reed_share; `belt` = (share of the half width, least, most
+## metres).
 static func scene_river_reed_share(
 	d: float, half: float, belt: Vector3, bay: float, clump: float, fine: float
 ) -> float:
@@ -605,7 +609,7 @@ func _block_bridges(net: WaterNetwork) -> void:
 
 
 ## No data within `margin_m` of the `segments` (metres: from x, z, to x, z): no reeds or lilies
-## round the jetties of ULTRA (TASK-317e). Before the field's texture is made.
+## round the jetties of the battle look (TASK-317e). Before the field's texture is made.
 func block_segments(segments: PackedVector4Array, margin_m: float) -> void:
 	for s in segments:
 		var a := Vector2(s.x, s.y)

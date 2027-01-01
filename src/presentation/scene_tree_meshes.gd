@@ -1,6 +1,6 @@
 class_name SceneTreeMeshes
 extends RefCounted
-## The trees of the ULTRA level (TASK-317c): fuller, ragged crowns that start low, built branch by
+## The trees of the battle look (TASK-317c): fuller, ragged crowns that start low, built branch by
 ## branch from cards of photographed leafy branches (assets/third_party/textures/leaf_cards). Same
 ## layout, vertex colours and model size as TreeMeshes, which calls `build` while its `rich` is on.
 ##

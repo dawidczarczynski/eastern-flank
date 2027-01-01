@@ -22,7 +22,8 @@ const TRACK_OVERLAP := 0.06
 ## How far behind the vehicle's position the visible end of a track mark sits (world units):
 ## under the rear of the hull, so the mark seems to be laid by the tracks.
 const TRACK_REAR_OFFSET := 0.2
-## The same two on ULTRA (TASK-317f), real metres: from the middle of a hull to its last wheel.
+## The same two with the battle look (TASK-317f), real metres: from the middle of a hull to its last
+## wheel.
 const TRACK_OVERLAP_M := 1.0
 const TRACK_REAR_M := 2.5
 ## Width in metres of the mark a tracked IFV leaves (BMP-3 hull about 3.15 m); a wheeled one has

@@ -141,7 +141,7 @@ var _buildings: BuildingField
 ## The bridge sites of the last build (the road furniture keeps clear of the decks; TASK-275h:
 ## searched per chunk with real water and real roads).
 var _bridge_sites: BridgeSiteLookup = BridgeSiteLookup.fixed([])
-## The ground units stand on with the ULTRA look, made at its first question (null: none yet).
+## The ground units stand on with the battle look, made at its first question (null: none yet).
 var _unit_ground: UnitGround
 var _mesh_origin := Vector2.ZERO
 var _mesh_step := Vector2.ONE
@@ -191,7 +191,7 @@ var _parcels: ParcelMap
 ## The map terrain the backdrop copies (one per build, after the terrain mesh).
 var _backdrop_types: BackdropTypes
 var _tiles_root := Node3D.new()
-## The mirror of the lakes (ULTRA, TASK-317e); null without one.
+## The mirror of the lakes (battle look, TASK-317e); null without one.
 var _mirror: WaterMirror
 var _camera_distance := CameraRig.DEFAULT_DISTANCE
 var _trees := TreeField.new()
@@ -793,8 +793,8 @@ func _start_roofs() -> void:
 	_roofs = [texel, _buildings.far_shadow_roofs(texel, threads)]
 
 
-## Starts the trodden paths of the towns (quality "scene_look", ULTRA) on a worker; the end of the
-## build hands them to the ground.
+## Starts the trodden paths of the towns (quality "scene_look", battle look) on a worker; the end of
+## the build hands them to the ground.
 func _start_worn_paths() -> void:
 	_drop_worn_paths()
 	if _buildings == null or not quality.get("scene_look", false):
@@ -810,8 +810,8 @@ func _start_worn_paths() -> void:
 	)
 
 
-## Starts the plan of the jetties and stones on the lake shores (quality "scene_look", ULTRA) on a
-## worker; _add_shore_props joins it before the forest's shore data is read.
+## Starts the plan of the jetties and stones on the lake shores (quality "scene_look", battle look)
+## on a worker; _add_shore_props joins it before the forest's shore data is read.
 func _start_shore_props(water: WaterTerrain) -> void:
 	_drop_shore_props()
 	_vegetation.jetties = PackedVector4Array()
@@ -1315,8 +1315,8 @@ func _drop_town_ahead() -> void:
 	_town_ahead = null
 
 
-## The parked cars (quality "scene_look", ULTRA, TASK-317f): after the street furniture and the
-## fences, which they keep off.
+## The parked cars (quality "scene_look", battle look, TASK-317f): after the street furniture and
+## the fences, which they keep off.
 func _add_cars(furniture: TownFurniture) -> void:
 	var life := SceneGround.life()
 	if life == null or not quality.get("scene_look", false) or OS.get_environment(CARS_OFF) == "1":
@@ -1332,7 +1332,7 @@ func _add_cars(furniture: TownFurniture) -> void:
 		_chunks.register(layer)
 
 
-## The parked cars (null: none, as on HIGH).
+## The parked cars (null: none, as on LOW).
 func cars() -> SceneCars:
 	return _cars if is_instance_valid(_cars) else null
 
@@ -1571,8 +1571,8 @@ func damage() -> DamageField:
 
 
 ## The ground a unit stands on: the surface, sunk into the damage field's craters where the near
-## mesh is drawn (only it sinks; look only, the rules' heights never do). On ULTRA ("scene_look",
-## TASK-317f) the ground the player sees (UnitGround).
+## mesh is drawn (only it sinks; look only, the rules' heights never do). On the battle look
+## ("scene_look", TASK-317f) the ground the player sees (UnitGround).
 func unit_ground_height(x: float, z: float) -> float:
 	if quality.get("scene_look", false):
 		if _unit_ground == null:

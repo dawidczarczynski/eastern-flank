@@ -1,6 +1,6 @@
 extends TestCase
-## Where the lawn grass, the shrubs, the trees and the trodden paths of the ULTRA towns lie
-## (TASK-317c): TownLawn, WornPaths and the ULTRA table of TownGreenRules.
+## Where the lawn grass, the shrubs, the trees and the trodden paths of the battle look's towns lie
+## (TASK-317c): TownLawn, WornPaths and the battle look's table of TownGreenRules.
 
 const Green := preload("res://tests/unit/test_town_green.gd")
 const Paving := preload("res://tests/unit/test_town_paving.gd")
@@ -14,7 +14,7 @@ func after_each() -> void:
 	Paving._alive.clear()
 
 
-static func ultra() -> TownGreenRules:
+static func scene() -> TownGreenRules:
 	return SceneLook.shipped().town_green
 
 
@@ -60,7 +60,7 @@ func test_tufts_grow_on_grass_alone_and_not_on_a_path() -> void:
 		GROUND.SLABS, GROUND.ASPHALT, GROUND.LAWN, GROUND.ROUGH_GRASS, GROUND.TRODDEN
 	]:
 		var town := Paving.Town.new().fill(Rect2(0, 0, 64, 64), 4, ground)
-		var lawn := TownLawn.new(Green.green_of(town, [], [], ultra()), SEED)
+		var lawn := TownLawn.new(Green.green_of(town, [], [], scene()), SEED)
 		var found := 0
 		for y in 60:
 			for x in 60:
@@ -68,7 +68,7 @@ func test_tufts_grow_on_grass_alone_and_not_on_a_path() -> void:
 		assert_eq(found > 0, ground in [GROUND.LAWN, GROUND.ROUGH_GRASS], "ground %d" % ground)
 	var whole := Paving.Town.new().fill(Rect2(-60, -60, 250, 250), 4, GROUND.LAWN)
 	var paths := WornPaths.make(_estate(), _roads(), Vector2(1.5, 1.5), 60.0, false)
-	var kept := TownLawn.new(Green.green_of(whole, [], [], ultra()), SEED, paths)
+	var kept := TownLawn.new(Green.green_of(whole, [], [], scene()), SEED, paths)
 	for y in range(-60, 0):
 		for x in range(0, 170):
 			var tuft := kept.cell_tuft(Vector2i(x, y))
@@ -96,10 +96,10 @@ func test_the_lawn_and_path_shaders_match() -> void:
 		assert_true(shader.contains("code / %d" % WornPaths.CODE_STEP))
 
 
-## A lawn town of `ground` with a street and a railway through it, on ULTRA's table.
+## A lawn town of `ground` with a street and a railway through it, on the battle look's table.
 func _crossed(ground: int, houses: Array = []) -> TownGreenMap:
 	var made := Paving.Town.new().fill(Rect2(0, 0, 250, 250), 3, ground)
-	return Green.green_of(made, [Paving.street(2)], houses, ultra(), [_rail()])
+	return Green.green_of(made, [Paving.street(2)], houses, scene(), [_rail()])
 
 
 ## A straight bed 6 m wide at x = 60 m, as RailRibbons hands it over.
@@ -153,9 +153,9 @@ func test_no_tree_stands_on_the_strip_between_two_car_parks() -> void:
 			if (k / TownData.BLOCK_CELLS) % 5 != 0:
 				classes[k] = GROUND.ASPHALT
 		town._classes[block] = classes
-	var strips := Green.green_of(town, [], [], ultra())
+	var strips := Green.green_of(town, [], [], scene())
 	assert_eq(Trees.trees_in(Trees.rules_of(strips), Rect2(10, 10, 230, 230)).size(), 0)
-	assert_eq(TownGreenRules.shipped().tree_hard_m, 0.0, "HIGH as before")
+	assert_eq(TownGreenRules.shipped().tree_hard_m, 0.0, "LOW as before")
 	var before := Green.green_of(town)
 	assert_true(Trees.trees_in(Trees.rules_of(before), Rect2(0, 0, 250, 250)).size() > 3)
 

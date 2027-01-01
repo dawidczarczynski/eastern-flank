@@ -1,6 +1,6 @@
 extends TestCase
-## The structure inside the fields on ULTRA (TASK-350): FieldStructure, the GDScript twin of
-## assets/shaders/field_structure.gdshaderinc, and its values in data/fields/crops.tres.
+## The structure inside the fields with the battle look (TASK-350): FieldStructure, the GDScript
+## twin of assets/shaders/field_structure.gdshaderinc, and its values in data/fields/crops.tres.
 
 const INCLUDE := "res://assets/shaders/field_structure.gdshaderinc"
 ## Texel sizes of the far macro bake (TerrainMacro), which draws the fields beyond 600 m.
@@ -102,16 +102,16 @@ func test_the_terrain_does_not_hold_the_row_direction() -> void:
 	assert_eq(text.count("fs_factor(xz_m, rows_direction(field_code), "), 2)
 
 
-func test_only_ultra_draws_the_structure() -> void:
+func test_low_draws_no_structure() -> void:
 	var parcels := ParcelMap.new()
 	parcels.image = Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
-	for level: int in [GraphicsQuality.Level.HIGH, GraphicsQuality.Level.ULTRA]:
+	for level: int in GraphicsQuality.Level.values():
 		var material := ShaderMaterial.new()
 		material.shader = load("res://assets/shaders/terrain.gdshader")
 		TerrainGround.set_parcels(material, parcels, GraphicsQuality.features(level))
 		assert_eq(
 			material.get_shader_parameter(&"fs_on"),
-			level == GraphicsQuality.Level.ULTRA,
+			level != GraphicsQuality.Level.LOW,
 			str(level)
 		)
 

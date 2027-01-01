@@ -83,7 +83,7 @@ enum Surface { NONE, FURROWS, SOIL, DRY_MUD }
 @export var flower_colour: Color = Color(0.95, 0.94, 0.9)
 @export var flower_colour_2: Color = Color(0.85, 0.55, 0.7)
 
-@export_group("Structure (TASK-350, ULTRA)")
+@export_group("Structure (TASK-350, battle look)")
 ## What a field shows from 200 m to some kilometres away (FieldStructure). The soil: strength
 ## (0-1) and size in metres of its moist hollows and dry knolls, and the colour factors (linear per
 ## channel, above 1 = lighter) of both.

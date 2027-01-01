@@ -190,9 +190,7 @@ func _build_view() -> void:
 func _setup_quality() -> void:
 	if quality.is_empty():
 		var level := GraphicsQuality.pick(
-			OS.get_cmdline_user_args(),
-			RenderingServer.get_current_rendering_method(),
-			RenderingServer.get_video_adapter_name()
+			OS.get_cmdline_user_args(), GraphicsQuality.detect_here()
 		)
 		quality = GraphicsQuality.features(level)
 	_stage.quality = quality

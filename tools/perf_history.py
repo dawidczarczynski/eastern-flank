@@ -37,9 +37,13 @@ file without a top-level `budget_ms` has no absolute check; a view's `budget_ms`
 view_hash.
 
 Quality levels (TASK-317b): `qualities` of perf_views.json replaces `budget_ms` for one level (the
-first part of the run's quality, "ULTRA" of "ULTRA/fsr2_quality") and may add `p95_ms`, a limit on
+first part of the run's quality, "HIGH" of "HIGH/fsr2_quality") and may add `p95_ms`, a limit on
 the frame time 95 % of the sampled frames stay under (a 14th SUITE_ROW field, history column
-`p95_ms`; blank in older rows); both are checked and gated the same way.
+`p95_ms`; blank in older rows); both are checked and gated the same way. `target_ms` (ADR 0056) is a
+wish: a view above it is listed, the exit code stays.
+
+Names (TASK-344): HIGH is the look that was called ULTRA, its earlier rows are renamed in the
+history; OLD_HIGH are the rows of the look removed then, never compared with.
 """
 
 import argparse
@@ -191,7 +195,7 @@ def view_hashes(views_text):
 
 
 def quality_settings(data, quality):
-	"""The `qualities` entry of the level of `quality` ("ULTRA/fsr2_quality" -> ULTRA); {} without."""
+	"""The `qualities` entry of the level of `quality` ("HIGH/fsr2_quality" -> HIGH); {} without."""
 	return data.get("qualities", {}).get(quality.split("/")[0], {})
 
 
@@ -221,6 +225,11 @@ def over_budget(run, budgets):
 		if budget is not None and row["avg_ms"] > budget:
 			result.append((row, budget))
 	return result
+
+
+def over_target(run, target):
+	"""The rows of `run` whose avg is over `target` ms (None: no target)."""
+	return [] if target is None else [row for row in run["rows"] if row["avg_ms"] > target]
 
 
 def over_p95(run, limit):
@@ -531,6 +540,12 @@ def main(argv):
 				"  %s%s/%s: p95 %.2f ms > budget %.2f ms"
 				% ("OVER BUDGET " if gated else "", row["group"], row["view"], row["p95_ms"], p95_limit)
 			)
+	target = quality_settings(json.loads(views_text), run["quality"]).get("target_ms")
+	missed = over_target(run, target)
+	if missed:
+		print("\nAbove the target of %.1f ms (allowed up to the budget):" % target)
+		for row in missed:
+			print("  %s/%s: avg %.2f ms" % (row["group"], row["view"], row["avg_ms"]))
 	if args.record:
 		commit = args.commit or git_commit()
 		append_history(args.history, run, commit, datetime.date.today().isoformat())

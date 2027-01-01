@@ -8,7 +8,7 @@ Rows after TASK-001 are in priority order (top = next to implement). `done` / `m
 
 Operational map principle (human, 2026-11-07, GDD "Operational map"): hexes are only the rules grid; every operational view task draws terrain, coast, lakes, land cover and borders as realistic shapes from fine source data (TASK-126), never as per-hex fills or hex-edge lines; the hex grid is a thin optional helper (G).
 
-One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-performance-level.md)): ULTRA's look becomes HIGH, a PERFORMANCE level serves weaker cards. Order: 342 → 334 → 328 → 343 → 344. "ULTRA" in tasks 336 to 341 means that one look.
+One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-performance-level.md)): what was ULTRA is HIGH since TASK-344, a PERFORMANCE level serves weaker cards; the code left from the old HIGH goes in TASK-353. "ULTRA" in tasks 336 to 341 means that one look.
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
@@ -22,7 +22,8 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-334](TASK-334-cheaper-lake-river-shader.md) | Cheaper lakes: reeds and water shader | 🔵 done | – (soft: TASK-317g) |
 | [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees | 🔵 done | – (soft: TASK-317g) |
 | [TASK-343](TASK-343-performance-quality-level.md) | PERFORMANCE quality level: the full look with less in it, 60 FPS on the RX 580 | 💡 idea | – (soft: TASK-342, TASK-334, TASK-328) |
-| [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; the old HIGH is removed | 💡 idea | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
+| [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; PERFORMANCE and LOW stay | in progress | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
+| [TASK-353](TASK-353-remove-old-high-code.md) | Remove the code that only the old HIGH used | 💡 idea | TASK-344 |
 | [TASK-350](TASK-350-rural-model-scene.md) | Model scene of the countryside: fields, meadows and tree lines read from far away | 🟣 to playtest | TASK-317g (soft: TASK-322, TASK-252, TASK-198) |
 | [TASK-351](TASK-351-field-structure-frame-cost.md) | Win back the frame time of the field structure on ULTRA | 🔵 done | TASK-350 |
 | [TASK-322](TASK-322-ground-without-repeats.md) | Battle graphics: ground without repeating stripes and blotches (variant B) | 💡 idea | TASK-317a |

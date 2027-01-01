@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the game (needs a graphical environment – in WSL2 it works through WSLg).
-# Usage: tools/run.sh [--editor] [--quality=low|high] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]
+# Usage: tools/run.sh [--editor] [--quality=low|performance|high] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]
 #   --quality  force the graphics quality (default: auto-detected; LOW on software rendering)
 #   --scenario start the battle with that scenario (suwalki_battle)
 #   --scene    open a scene directly instead of the main menu: staff_map (the operational staff map, TASK-093a), battle, menu, arena (dev bench: place units of both sides and command them freely)

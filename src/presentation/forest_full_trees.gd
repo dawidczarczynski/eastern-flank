@@ -167,7 +167,8 @@ func setup(
 	)
 	_scales.resize(MODELS)
 	_lite_scales.resize(MODELS)
-	# On ULTRA lighter meshes cast the trees' shadows (TASK-342: 4.4 of 22.3 ms in a forest).
+	# On the battle look lighter meshes cast the trees' shadows (TASK-342: 4.4 of 22.3 ms in a
+	# forest).
 	var shades := func(id: StringName, variant: int, near: bool) -> Mesh:
 		return TreeMeshes.shade(id, variant, near) if TreeMeshes.rich else null
 	var models: Array = []

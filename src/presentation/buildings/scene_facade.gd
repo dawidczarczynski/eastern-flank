@@ -1,6 +1,6 @@
 class_name SceneFacade
 extends RefCounted
-## Lays out the facades of the ULTRA buildings (TASK-317d, SceneBuildings): which pattern of
+## Lays out the facades of the battle look's buildings (TASK-317d, SceneBuildings): which pattern of
 ## columns each wall of a building carries, chosen from its type, its size and its id, and where the
 ## door is. The fragment shader (building_scene.gdshaderinc) draws it, SceneParts builds the
 ## balconies, canopies and roof houses that belong to it; both read the same packed numbers, and

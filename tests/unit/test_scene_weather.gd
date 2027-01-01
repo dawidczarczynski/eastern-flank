@@ -1,5 +1,5 @@
 extends TestCase
-## The weather on the ground of the ULTRA level (TASK-317g): wet variants, lit windows, the horizon.
+## The weather on the ground of the battle look (TASK-317g): wet variants, lit windows, the horizon.
 
 const ROAD := preload("res://assets/shaders/road.gdshader")
 const CANOPY := preload("res://assets/shaders/canopy.gdshader")
@@ -19,7 +19,7 @@ func test_only_the_morning_after_rain_is_wet() -> void:
 	for mood_name in BattleMood.NAMES:
 		var wet := SceneGround.wet_of(BattleMood.load_named(mood_name))
 		assert_eq(wet != Vector4.ZERO, mood_name == &"rain", String(mood_name))
-	assert_eq(SceneGround.wet_of(null), Vector4.ZERO, "HIGH is dry")
+	assert_eq(SceneGround.wet_of(null), Vector4.ZERO, "LOW is dry")
 
 
 func test_the_project_starts_dry() -> void:
@@ -29,13 +29,13 @@ func test_the_project_starts_dry() -> void:
 
 func test_the_road_follows_the_weather() -> void:
 	MoodAir.prepare(null)
-	assert_eq(SceneGround.shader_of(ROAD), ROAD, "HIGH")
+	assert_eq(SceneGround.shader_of(ROAD), ROAD, "LOW")
 	_prepare("rain")
 	var wet := SceneGround.shader_of(ROAD)
 	assert_true(wet.code.contains("#define SCENE_WET"))
 	assert_eq(SceneGround.shader_of(ROAD), wet, "made once")
 	MoodAir.prepare(null)
-	assert_eq(SceneGround.shader_of(ROAD), ROAD, "HIGH after rain")
+	assert_eq(SceneGround.shader_of(ROAD), ROAD, "LOW after rain")
 
 
 func test_dry_and_wet_variants_do_not_mix() -> void:
@@ -78,13 +78,13 @@ func _source(path: String) -> String:
 	return text
 
 
-func test_the_far_forest_has_its_own_ultra_shader() -> void:
-	assert_eq(BackdropCanopy.material().shader, CANOPY, "HIGH: as shipped")
+func test_the_far_forest_has_its_own_shader() -> void:
+	assert_eq(BackdropCanopy.material().shader, CANOPY, "LOW: as shipped")
 	_prepare("storm")
-	var ultra := BackdropCanopy.material().shader
-	assert_true(ultra != CANOPY)
-	assert_true(ultra.code.begins_with(SceneGround.DEFINE))
-	assert_true(SceneGround.is_variant(ultra, CANOPY))
+	var scene := BackdropCanopy.material().shader
+	assert_true(scene != CANOPY)
+	assert_true(scene.code.begins_with(SceneGround.DEFINE))
+	assert_true(SceneGround.is_variant(scene, CANOPY))
 
 
 ## A broken variant has no uniforms; the globals of the include are no uniforms either.

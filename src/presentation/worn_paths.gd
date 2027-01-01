@@ -1,11 +1,12 @@
 class_name WornPaths
 extends RefCounted
-## The trodden paths of the towns on ULTRA (TASK-317c): from the entrances of every building to the
-## nearest way, and from house to house across the yards of the estates. Pure and deterministic
-## from the footprints and the roads; made once per battle on a worker (`make`), read-only after it.
-## The terrain material draws them (assets/shaders/worn_paths.gdshaderinc, `apply`): a segment list
-## in one texture and, per cell of CELL_M, which of them are near in another. A path lies under the
-## roads and sidewalks (their own meshes) and only shows on soft ground.
+## The trodden paths of the towns with the battle look (TASK-317c): from the entrances of every
+## building to the nearest way, and from house to house across the yards of the estates. Pure and
+## deterministic from the footprints and the roads; made once per battle on a worker (`make`),
+## read-only after it. The terrain material draws them (assets/shaders/worn_paths.gdshaderinc,
+## `apply`): a segment list in one texture and, per cell of CELL_M, which of them are near in
+## another. A path lies under the roads and sidewalks (their own meshes) and only shows on soft
+## ground.
 
 const CELL_M := 16.0
 ## A cell's code is `first entry * CODE_STEP + count` (exact in a float up to 262,144 entries), so a

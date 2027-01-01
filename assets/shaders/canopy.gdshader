@@ -75,7 +75,7 @@ uniform float stand_metres_per_unit = 1.0;
 // crowns take, at their own luminance (the dome shading and brightness stay).
 uniform float satellite_canopy_hue = 1.0;
 
-// ULTRA: size of the crowns against crown_cell.
+// the battle look: size of the crowns against crown_cell.
 const float SCENE_CROWN = 0.62;
 
 varying vec2 world_xz;
@@ -140,8 +140,8 @@ void fragment() {
 	}
 	float crown = crown_cell;
 	vec2 p = world_xz / crown;
-	// ULTRA (TASK-317c): crowns of uneven size and spacing in groups and gaps instead of rows, and
-	// tones that wander over the wood.
+	// the battle look (TASK-317c): crowns of uneven size and spacing in groups and gaps instead of
+	// rows, and tones that wander over the wood.
 #ifdef SCENE_LOOK
 	const bool scene_on = true;
 #else
@@ -196,8 +196,9 @@ void fragment() {
 			}
 		}
 	}
-	// ULTRA (TASK-317g): the crowns stand. The view ray meets egg shapes whose tops lie about in the
-	// shell, so from a low camera one crown hides the next as real trees do, instead of flat scales.
+	// the battle look (TASK-317g): the crowns stand. The view ray meets egg shapes whose tops lie
+	// about in the shell, so from a low camera one crown hides the next as real trees do, instead
+	// of flat scales.
 	vec3 crown_n = vec3(0.0, 1.0, 0.0);
 	float sunk = 1.0;
 	if (scene_on && blurred < 1.0) {

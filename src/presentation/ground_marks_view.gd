@@ -42,7 +42,7 @@ static var _reveal_textures := {}
 var damage_source := Callable()
 
 ## Track marks end at the real rear of the hull and overlap by a metre instead of the hex-sized
-## values (ULTRA, TASK-317f).
+## values (battle look, TASK-317f).
 var real_tracks := false
 
 var _pool: GroundMarks.Pool = GroundMarks.Pool.new(0)

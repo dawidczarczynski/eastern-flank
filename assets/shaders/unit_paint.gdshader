@@ -135,11 +135,11 @@ void fragment() {
 	SPECULAR = specular * keep;
 	EMISSION = overlay.rgb * overlay.a;
 #ifdef SCENE_LOOK
-	// ULTRA (TASK-317f): in the dark storm light a camouflaged hull and the ground are one grey. The
-	// edges catch the sky and the paint keeps a little light, so that a unit reads against its
-	// surroundings about as well as on HIGH (BattleMood "Units"; burnt hulks stay black). Stronger in
-	// colour than the paint, and pale paint gets no more light than a mid green, or a sunlit hull
-	// would turn white. Pale paint itself is pulled down as the ground is,
+	// the battle look (TASK-317f): in the dark storm light a camouflaged hull and the ground are
+	// one grey. The edges catch the sky and the paint keeps a little light, so that a unit reads
+	// against its surroundings about as well as without it (BattleMood "Units"; burnt hulks stay
+	// black). Stronger in colour than the paint, and pale paint gets no more light than a mid
+	// green, or a sunlit hull would turn white. Pale paint itself is pulled down as the ground is,
 	// about a dark green that stays as it was.
 	float pale = dot(ALBEDO, vec3(0.2126, 0.7152, 0.0722));
 	float pull = (scene_unit_paint.x + scene_unit_paint.y) / (scene_unit_paint.x + pale);

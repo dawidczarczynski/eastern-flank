@@ -1,13 +1,13 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-// The balconies of one column of an ULTRA building (TASK-317d, SceneParts.stack_mesh): six above
-// each other, the ones over the instance's count folded away. INSTANCE_CUSTOM: x storey height (m),
-// y balconies, z how far they are drawn (world units; the wall paints them beyond:
+// The balconies of one column of a building of the battle look (TASK-317d, SceneParts.stack_mesh):
+// six above each other, the ones over the instance's count folded away. INSTANCE_CUSTOM: x storey
+// height (m), y balconies, z how far they are drawn (world units; the wall paints them beyond:
 // building_scene.gdshaderinc), w the building's seed.
 #include "res://assets/shaders/scene_parts.gdshaderinc"
 
-// Washing, flower boxes, cupboards and dishes on some of them (TASK-317f, SceneParts.home_mesh, UV2.y
-// from 2 on, drawn to home_reach): shares by kind, colours.
+// Washing, flower boxes, cupboards and dishes on some of them (TASK-317f, SceneParts.home_mesh,
+// UV2.y from 2 on, drawn to home_reach): shares by kind, colours.
 uniform vec4 scene_homes = vec4(0.0);
 uniform vec4 scene_cloth[8];
 uniform float home_reach = 2.0;

@@ -28,7 +28,8 @@ const CUT_CELL_M := 16.0
 ## Longest side of a triangle of `cut`.
 const TRIANGLE_M := 9.0
 
-## Metres a way without a kerb takes to run out at an open end: longer on ULTRA (SceneGround).
+## Metres a way without a kerb takes to run out at an open end: longer with the battle look
+## (SceneGround).
 static var end_fade_m := EDGE_M
 
 

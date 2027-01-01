@@ -1,4 +1,4 @@
-// The land beyond the drawn world (TASK-317b, ULTRA, FarLand): a coarse ring that carries the
+// The land beyond the drawn world (TASK-317b, battle look, FarLand): a coarse ring that carries the
 // ground's satellite colours on past the edge, mirrored at it, and melts into the haze before the
 // camera's far plane. Without it the sea plane under the map shows as a blue band on the horizon.
 shader_type spatial;

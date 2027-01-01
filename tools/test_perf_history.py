@@ -571,7 +571,7 @@ class BudgetReportTest(unittest.TestCase):
 		self.assertEqual(len(perf_history.history_rows(self.history)), 4)
 
 
-def log14(p95_mid="20.00", p95_stress="35.00", quality="ULTRA/fsr2_quality"):
+def log14(p95_mid="20.00", p95_stress="35.00", quality="FULL/fsr2_quality"):
 	"""A 14-field suite log (TASK-317b): log13 plus p95."""
 	text = log13(kinds_mid="0/0/0/0/0", kinds_stress="0/0/0/0/0")
 	lines = []
@@ -585,7 +585,7 @@ def log14(p95_mid="20.00", p95_stress="35.00", quality="ULTRA/fsr2_quality"):
 
 
 QUALITY_VIEWS = BUDGET_VIEWS.replace(
-	'"budget_ms": 16.6, ', '"budget_ms": 16.6, "qualities": {"ULTRA": {"budget_ms": 31, "p95_ms": 33.3}}, ', 1
+	'"budget_ms": 16.6, ', '"budget_ms": 16.6, "qualities": {"FULL": {"budget_ms": 31, "p95_ms": 33.3}}, ', 1
 )
 
 
@@ -602,8 +602,8 @@ class QualityLevelTest(unittest.TestCase):
 		self.assertIsNone(perf_history.parse_log(log13())["rows"][0]["p95_ms"])
 
 	def test_a_level_has_its_own_budget(self):
-		ultra = perf_history.view_budgets(QUALITY_VIEWS, "ULTRA/fsr2_quality")
-		self.assertEqual(ultra, {("suwalki", "mid"): 31.0, ("suwalki", "stress"): 31.0})
+		full = perf_history.view_budgets(QUALITY_VIEWS, "FULL/fsr2_quality")
+		self.assertEqual(full, {("suwalki", "mid"): 31.0, ("suwalki", "stress"): 31.0})
 		self.assertEqual(perf_history.view_budgets(QUALITY_VIEWS, "HIGH/fsr2_quality")[("suwalki", "mid")], 16.6)
 
 	def test_over_p95_exits_3_once_recorded(self):
@@ -614,7 +614,15 @@ class QualityLevelTest(unittest.TestCase):
 		self.assertIn("OVER BUDGET suwalki/stress: p95 35.00 ms > budget 33.30 ms", out)
 		self.assertNotIn("suwalki/mid:", out)
 
-	def test_high_has_no_p95_limit(self):
+	def test_a_missed_target_is_only_reported(self):
+		(self.base / "views.json").write_text(QUALITY_VIEWS.replace('"p95_ms": 33.3', '"target_ms": 1'))
+		self.assertEqual(self._output([log14()], "--record")[0], 0)
+		status, out = self._output([log14()], "--compare")
+		self.assertEqual(status, 0)
+		self.assertIn("Above the target of 1.0 ms", out)
+		self.assertIn("  suwalki/mid: avg", out)
+
+	def test_a_level_without_a_p95_limit_passes(self):
 		run = perf_history.parse_log(log14(quality="HIGH"))
 		self.assertEqual(perf_history.over_p95(run, None), [])
 
@@ -651,11 +659,13 @@ class ViewsFileTest(unittest.TestCase):
 		budgets = perf_history.view_budgets(perf_history.VIEWS_PATH.read_text())
 		self.assertEqual(budgets[("suwalki", "in_forest")], 16.6)
 
-	def test_ultra_has_30_fps_limits(self):
+	def test_the_limits_of_adr_0056(self):
 		text = perf_history.VIEWS_PATH.read_text()
-		self.assertEqual(perf_history.view_budgets(text, "ULTRA")[("model_scene", "scene_lake_200")], 28.0)
+		view = ("model_scene", "scene_lake_200")
+		self.assertEqual(perf_history.view_budgets(text, "HIGH/fsr2_quality")[view], 22.2)
+		self.assertEqual(perf_history.view_budgets(text, "PERFORMANCE/fsr2_quality")[view], 16.6)
 		data = perf_history.json.loads(text)
-		self.assertEqual(perf_history.quality_settings(data, "ULTRA/x")["p95_ms"], 33.3)
+		self.assertEqual(perf_history.quality_settings(data, "HIGH/x")["target_ms"], 16.6)
 
 
 if __name__ == "__main__":

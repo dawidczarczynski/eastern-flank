@@ -1,6 +1,6 @@
-// The reed belts of ULTRA (TASK-317e; ShoreField.scene_reed_share is the GDScript twin): where reeds
-// stand and how densely, for the reed cards (grass_gpu.gdshader, SCENE_LOOK) and for the dark
-// floor of stems and old leaves the lake draws under them (water_lake_scene). Needs
+// The reed belts of the battle look (TASK-317e; ShoreField.scene_reed_share is the GDScript twin):
+// where reeds stand and how densely, for the reed cards (grass_gpu.gdshader, SCENE_LOOK) and for
+// the dark floor of stems and old leaves the lake draws under them (water_lake_scene). Needs
 // scene_ground.gdshaderinc (scene_noise).
 
 const float SCENE_REED_BAY_M = 90.0;
@@ -58,8 +58,8 @@ float scene_river_reed_at(vec2 shore, vec2 p_m) {
 	return scene_river_reed_share(shore.x, shore.y, scene_reed_belt, scene_noise(p_m / SCENE_REED_BAY_M), scene_noise(p_m / SCENE_REED_CLUMP_M + 7.0), scene_noise(p_m / SCENE_REED_FINE_M + 3.0));
 }
 
-// The river's shore at `p` in the blue and alpha channel of the shore map (`rect` x0, z0, x1, z1 and
-// `texel` in world units): x signed distance to the edge (metres), y half width
+// The river's shore at `p` in the blue and alpha channel of the shore map (`rect` x0, z0, x1, z1
+// and `texel` in world units): x signed distance to the edge (metres), y half width
 // (0 in a lake); x = 100: none.
 vec2 scene_river_shore(sampler2D map, vec4 rect, float texel, vec2 p) {
 	vec2 f = (p - rect.xy) / texel - vec2(0.5);
@@ -83,7 +83,8 @@ vec2 scene_river_shore(sampler2D map, vec4 rect, float texel, vec2 p) {
 	return vec2(scene_river_metres(code.x), code.y * SCENE_RIVER_HALF_STEP_M);
 }
 
-// scene_reed_opening at a point inside the map, 1 where no river is near: even at the end of its data.
+// scene_reed_opening at a point inside the map, 1 where no river is near: even at the end of its
+// data.
 float scene_river_opening(sampler2D map, vec4 rect, float texel, vec2 p) {
 	vec2 f = (p - rect.xy) / texel - vec2(0.5);
 	ivec2 i = ivec2(floor(f));

@@ -1,5 +1,5 @@
 extends TestCase
-## The units of ULTRA on the drawn ground (TASK-317f): real sizes beside houses and cars,
+## The units of the battle look on the drawn ground (TASK-317f): real sizes beside houses and cars,
 ## standing on the slope with their own wheelbase, the lanes they flatten.
 
 const CATALOG := "res://docs/design/units/units/%s/unit.json"
@@ -243,8 +243,8 @@ func test_hulls_are_muddy_only_with_the_scene_look() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = ModelMerge.PAINT_SHADER
 	ModelMerge.use_look(material)
-	assert_eq(material.shader, ModelMerge.PAINT_SHADER, "HIGH keeps the shipped shader")
+	assert_eq(material.shader, ModelMerge.PAINT_SHADER, "LOW keeps the shipped shader")
 	material.shader = SceneGround.variant_of(ModelMerge.PAINT_SHADER)
 	assert_true(ModelMerge.is_paint(material), "the variant is paint too")
 	ModelMerge.use_look(material)
-	assert_eq(material.shader, ModelMerge.PAINT_SHADER, "and gets it back after ULTRA")
+	assert_eq(material.shader, ModelMerge.PAINT_SHADER, "and gets it back afterwards")

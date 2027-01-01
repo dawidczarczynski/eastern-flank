@@ -62,7 +62,8 @@ var shore_clip_m := Rect2()
 var damage: DamageField
 ## The town ground of the map (TASK-274e), set before `prepare`: no plant grows on its hard classes.
 var town: TownGroundMap
-## The jetties of ULTRA (ShoreProps.jetties, TASK-317e), set before `build_forest`: no reeds there.
+## The jetties of the battle look (ShoreProps.jetties, TASK-317e), set before `build_forest`: no
+## reeds there.
 var jetties := PackedVector4Array()
 ## The habitats of the towns (TASK-274c), set before `build_forest`; null: no town plants.
 var green: TownGreenMap
@@ -266,7 +267,7 @@ func prepare(
 				return null
 			if scene == null:
 				return ShoreField.build(water, cover, ShoreField.TEXEL_M, clip)
-			# ULTRA: the rivers have shores too (TASK-331).
+			# the battle look: the rivers have shores too (TASK-331).
 			var field := ShoreField.build(water, cover, ShoreField.TEXEL_M, clip, true)
 			var ways := ShoreKeepOff.shared(roads, rails, network)
 			var mpu := water.metres_per_unit

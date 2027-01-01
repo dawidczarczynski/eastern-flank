@@ -1,6 +1,6 @@
 extends TestCase
-## The buildings of the ULTRA level (TASK-317d): SceneBuildings (data), SceneFacade (the pattern of
-## every wall), SceneParts (balconies, parapets, roof houses) on the centre of Suwalki. HIGH has
+## The buildings of the battle look (TASK-317d): SceneBuildings (data), SceneFacade (the pattern of
+## every wall), SceneParts (balconies, parapets, roof houses) on the centre of Suwalki. LOW has
 ## none of it.
 
 const Field := preload("res://tests/unit/test_building_field.gd")
@@ -201,14 +201,14 @@ func test_footprints_and_heights_are_those_of_high() -> void:
 	var checked := 0
 	for i in mini(_set.count(), 400):
 		var high := BuildingMass.build(_set.geometry, i, defaults, 0)
-		var ultra := BuildingMass.build(_set.geometry, i, defaults, 0, 0.0, _look.flat_from_storeys)
+		var scene := BuildingMass.build(_set.geometry, i, defaults, 0, 0.0, _look.flat_from_storeys)
 		if high["plan"].is_empty() or high["plan"].get("round", false):
 			continue
 		checked += 1
 		var a := Mass._box_of(high["walls"]["vertices"])
-		var b := Mass._box_of(ultra["walls"]["vertices"])
-		if ultra["plan"]["roof_name"] != high["plan"]["roof_name"]:
-			# HIGH's gable ends stand on the roof's box, a flat roof's walls on the outline itself.
+		var b := Mass._box_of(scene["walls"]["vertices"])
+		if scene["plan"]["roof_name"] != high["plan"]["roof_name"]:
+			# LOW's gable ends stand on the roof's box, a flat roof's walls on the outline itself.
 			var ring := BuildingFootprint.clean(_set.geometry.outer_ring(i))
 			a = AABB(Vector3(ring[0].x, 0, ring[0].y), Vector3.ZERO)
 			for q in ring:
@@ -217,11 +217,11 @@ func test_footprints_and_heights_are_those_of_high() -> void:
 		_near(a.size.x, b.size.x, 0.01)
 		_near(a.size.z, b.size.z, 0.01)
 		var tall: float = high["plan"]["ridge_height"]
-		_near(ultra["plan"]["ridge_height"], tall, 0.01, "height of %d" % i)
+		_near(scene["plan"]["ridge_height"], tall, 0.01, "height of %d" % i)
 	assert_true(checked > 100)
 
 
-## Every building of the town that ULTRA alone makes flat is as high as a silhouette as it
+## Every building of the town that the battle look alone makes flat is as high as a silhouette as it
 ## is close up.
 func test_the_towns_buildings_made_flat_keep_their_height() -> void:
 	var defaults := BuildingDefaults.shipped()
@@ -264,7 +264,7 @@ func test_no_balcony_of_the_town_reaches_into_a_neighbour() -> void:
 	assert_true(stacks > 50, "%d stacks" % stacks)
 
 
-## LOD1 of a flat-roofed ULTRA building has the walls of LOD0: nothing jumps at the hand-over.
+## LOD1 of a flat-roofed building has the walls of LOD0: nothing jumps at the hand-over.
 func test_both_lods_of_a_block_have_the_same_walls() -> void:
 	var defaults := BuildingDefaults.shipped()
 	var checked := 0

@@ -92,5 +92,11 @@ func test_next_quality_cycles_from_the_lightest_to_the_heaviest() -> void:
 	assert_eq(
 		GameSettings.next_quality(GraphicsQuality.Level.PERFORMANCE), GraphicsQuality.Level.HIGH
 	)
-	assert_eq(GameSettings.next_quality(GraphicsQuality.Level.HIGH), GraphicsQuality.Level.ULTRA)
-	assert_eq(GameSettings.next_quality(GraphicsQuality.Level.ULTRA), -1)
+	assert_eq(GameSettings.next_quality(GraphicsQuality.Level.HIGH), -1)
+
+
+func test_a_stored_ultra_reads_as_high() -> void:
+	var config := ConfigFile.new()
+	config.set_value("graphics", "quality", "ultra")
+	config.save(TEMP)
+	assert_eq(GameSettings.load_quality(TEMP), GraphicsQuality.Level.HIGH)

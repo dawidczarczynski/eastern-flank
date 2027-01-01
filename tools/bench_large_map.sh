@@ -2,7 +2,7 @@
 # Large-map benchmark (TASK-072a): the Suwalki battle map tiled to 1x / 4x / 16x its area, built in
 # a bare scene (tools/bench_large_map.gd); prints build time, memory, instances, triangles and draw
 # calls per scale, and the frame time per camera distance plus a 10 s pan sweep.
-# Usage: tools/bench_large_map.sh [--scale=1|4|16 | --all] [--quality=low|high] [--windows | --linux]
+# Usage: tools/bench_large_map.sh [--scale=1|4|16 | --all] [--quality=low|performance|high] [--windows | --linux]
 #   --all      1x, 4x and 16x one after the other (default: --scale=1)
 #   --quality  force the graphics quality (default: auto-detected: HIGH with --windows, LOW with --linux)
 #   --windows / --linux  Godot build, as for tools/screenshot.sh (default under WSL: Windows GPU build)
@@ -22,11 +22,11 @@ for arg in "$@"; do
 	case "$arg" in
 	--all) scales=(1 4 16) ;;
 	--scale=1 | --scale=4 | --scale=16) scales=("${arg#--scale=}") ;;
-	--quality=low | --quality=high) quality=("$arg") ;;
+	--quality=low | --quality=performance | --quality=high) quality=("$arg") ;;
 	--windows) platform="windows" ;;
 	--linux) platform="linux" ;;
 	*)
-		echo "Usage: tools/bench_large_map.sh [--scale=1|4|16 | --all] [--quality=low|high] [--windows | --linux]" >&2
+		echo "Usage: tools/bench_large_map.sh [--scale=1|4|16 | --all] [--quality=low|performance|high] [--windows | --linux]" >&2
 		exit 2
 		;;
 	esac

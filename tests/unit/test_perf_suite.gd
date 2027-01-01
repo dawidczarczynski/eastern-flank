@@ -74,8 +74,8 @@ func test_the_hitch_threshold_is_read_from_the_file() -> void:
 
 func test_a_quality_level_may_have_its_own_hitch_threshold() -> void:
 	var text := FileAccess.get_file_as_string(PerfSuite.VIEWS_PATH)
-	assert_eq(PerfSuite.parse(text, "suwalki", "HIGH")["hitch_ms"], 25.0)
-	assert_eq(PerfSuite.parse(text, "suwalki", "ULTRA")["hitch_ms"], 50.0)
+	assert_eq(PerfSuite.parse(text, "suwalki", "LOW")["hitch_ms"], 25.0)
+	assert_eq(PerfSuite.parse(text, "suwalki", "HIGH")["hitch_ms"], 50.0)
 
 
 ## The cameras of the model scene (TASK-317b): the later parts are measured and judged from them.

@@ -17,7 +17,7 @@ extends RefCounted
 ## Buildings per worker job: a dense town tile (~400 buildings at ~0.3 ms each; the draped-ground
 ## raw heights of TASK-195b add ~15 %) is sliced so a job stays within ~50 ms.
 const PART_BUILDINGS := 40
-## The same on ULTRA, whose facades cost more to plan (TASK-317d).
+## The same with the battle look, whose facades cost more to plan (TASK-317d).
 const SCENE_PART_BUILDINGS := 24
 const FAR_PART_BUILDINGS := 400
 const CACHE_ENTRIES := 20000
@@ -90,7 +90,7 @@ var _styles_lock := Mutex.new()
 ## The style's facade rows and mean window colours (the silhouettes' tone).
 var _facade_rows := {}
 var _window_tones := PackedColorArray()
-## The look of the ULTRA level (TASK-317d); null: HIGH's facades and colours.
+## The battle look (TASK-317d); null: LOW's facades and colours.
 var _scene: SceneBuildings
 
 
@@ -210,13 +210,13 @@ func mesh_of(i: int, lod: int, corner: Vector2, memo: Dictionary = {}) -> Dictio
 			)
 	out.add_surface(walls, colours["wall"], data, corner, fit.x, u, "wall_facade")
 	out.add_surface(mass["roof"], colours["roof"], data, corner, fit.x, u, "roof_facade")
-	# The ridge cap: on ULTRA in the roof's own colour.
+	# The ridge cap: with the battle look in the roof's own colour.
 	var ridge := BuildingPalette.linear(_palette.details)
 	if _scene != null:
 		ridge = (colours["roof"] as Color).darkened(0.2)
 		ridge.a = 1.0
 	out.add_surface(mass["details"], ridge, data, corner, fit.x, u, "none_facade")
-	# ULTRA has a paved strip along the walls instead (SceneParts).
+	# the battle look has a paved strip along the walls instead (SceneParts).
 	if lod == 0 and _scene == null and ground.has_plate(i):
 		_add_plate(out, i, fit, data, corner)
 	var result := out.to_dict()
@@ -288,9 +288,9 @@ func _close_by(i: int) -> Array[PackedVector2Array]:
 	return out
 
 
-## The patterns of the walls (BuildingMass "walls") of building `i` of ULTRA: SceneFacade.plan,
-## with loggias where a balcony would reach into a neighbour. LOD0, LOD1 and SceneParts ask here,
-## so the painted wall and the built balconies agree.
+## The patterns of the walls (BuildingMass "walls") of building `i` of the battle look:
+## SceneFacade.plan, with loggias where a balcony would reach into a neighbour. LOD0, LOD1 and
+## SceneParts ask here, so the painted wall and the built balconies agree.
 func scene_plans(i: int, walls: Dictionary, roles: Dictionary, set_name: StringName) -> Dictionary:
 	var info: PackedFloat32Array = walls["wall_info"]
 	var plans := SceneFacade.plan(
@@ -387,7 +387,7 @@ func silhouette_of(i: int, corner: Vector2) -> Dictionary:
 	return out.to_dict()
 
 
-## Whether building `i` has a flat roof only on ULTRA (BuildingMass.made_flat).
+## Whether building `i` has a flat roof only with the battle look (BuildingMass.made_flat).
 func made_flat(i: int) -> bool:
 	if _scene == null or int(bset.geometry.levels[i]) < _scene.flat_from_storeys:
 		return false
@@ -436,8 +436,8 @@ func far_wall(i: int, wall: Color) -> Color:
 	return tone
 
 
-## far_wall on ULTRA: the mean of the first front and side pattern of the building's set (the walls
-## are planned with the finer LODs only).
+## far_wall with the battle look: the mean of the first front and side pattern of the building's set
+## (the walls are planned with the finer LODs only).
 func _far_scene_wall(i: int, wall: Color, style: int) -> Color:
 	var type_id := int(bset.geometry.types[i])
 	var cls := _class_of(i)

@@ -19,7 +19,6 @@ const QUALITY_KEYS := {
 	GameSettings.QUALITY_AUTO: "QUALITY_AUTO",
 	GraphicsQuality.Level.PERFORMANCE: "QUALITY_PERFORMANCE",
 	GraphicsQuality.Level.HIGH: "QUALITY_HIGH",
-	GraphicsQuality.Level.ULTRA: "QUALITY_ULTRA",
 }
 
 var master: HudSlider
@@ -113,9 +112,7 @@ static func quality_note() -> String:
 	if level != GameSettings.QUALITY_AUTO:
 		return TranslationServer.translate(QUALITY_KEYS[level] + "_NOTE")
 	var picked := GraphicsQuality.pick(
-		OS.get_cmdline_user_args(),
-		RenderingServer.get_current_rendering_method(),
-		RenderingServer.get_video_adapter_name()
+		OS.get_cmdline_user_args(), GraphicsQuality.detect_here()
 	)
 	var level_name: String = TranslationServer.translate(
 		"QUALITY_" + GraphicsQuality.level_name(picked)

@@ -1,8 +1,8 @@
 class_name FieldStructure
 extends RefCounted
-## The structure inside a field on ULTRA (TASK-350): moist hollows and dry knolls of the soil,
-## uneven passes along the rows and spots of lodged grain, gaps or tussocks. The GDScript twin of
-## assets/shaders/field_structure.gdshaderinc and the binding of its values (CropKind, group
+## The structure inside a field with the battle look (TASK-350): moist hollows and dry knolls of the
+## soil, uneven passes along the rows and spots of lodged grain, gaps or tussocks. The GDScript twin
+## of assets/shaders/field_structure.gdshaderinc and the binding of its values (CropKind, group
 ## Structure) to the terrain and the standing crops.
 
 const ZONE_SALT := 1.0

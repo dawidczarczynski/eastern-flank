@@ -1,11 +1,12 @@
-// The buildings of the ULTRA level (TASK-317d, SceneBuildings, data/visuals/scene_buildings.tres):
-// the fragment and light stages building_body.gdshaderinc compiles instead of HIGH's when SCENE_LOOK
+// The buildings of the battle look (TASK-317d, SceneBuildings, data/visuals/scene_buildings.tres):
+// the fragment and light stages building_body.gdshaderinc compiles instead of LOW's when SCENE_LOOK
 // is defined (SceneGround.shader_of). A wall is a grid of columns and storeys; every field holds an
 // opening of its column's kind: a window set back in the wall, a loggia 1.2 m deep, a stairwell
-// window, a door. Near the camera the opening is looked into along the view ray and shaded along the
-// sun ray (its own depth and shadow, no geometry); once a pixel is wider than an opening the exact
-// share of the columns under it takes over, so LOD0 and LOD1 draw the same wall at every distance.
-// GDScript twin of the grid: SceneFacade (SHADER_LAYOUT; a test evaluates it). CUSTOM1: see there.
+// window, a door. Near the camera the opening is looked into along the view ray and shaded along
+// the sun ray (its own depth and shadow, no geometry); once a pixel is wider than an opening the
+// exact share of the columns under it takes over, so LOD0 and LOD1 draw the same wall at every
+// distance. GDScript twin of the grid: SceneFacade (SHADER_LAYOUT; a test evaluates it). CUSTOM1:
+// see there.
 
 // Per kind: a (width, height, sill, depth), b (style, panes, rail height, far tone), c (painted
 // field, kind on the ground floor or -1).
@@ -16,8 +17,9 @@
 uniform vec4 scene_kind_a[24];
 uniform vec4 scene_kind_b[24];
 uniform vec4 scene_kind_c[24];
-// Per pattern: a (first column, columns, wanted width, kind of the door), b (plinth, attic, 1 blocks
-// of flats, metres of wall from which on it has downpipes, 0 none), mean (share of opening, its tone, share of rail).
+// Per pattern: a (first column, columns, wanted width, kind of the door), b (plinth, attic, 1
+// blocks of flats, metres of wall from which on it has downpipes, 0 none), mean (share of opening,
+// its tone, share of rail).
 uniform vec4 scene_pattern_a[96];
 uniform vec4 scene_pattern_b[96];
 uniform vec4 scene_pattern_mean[96];
@@ -26,7 +28,8 @@ uniform vec4 scene_fields[8];
 uniform vec4 scene_rails[8];
 // Renovated blocks, lit windows, glazed loggias (shares), tone swing between panels.
 uniform vec4 scene_shares;
-// Shares of the loggias with washing, flowers, stored things (w: a dish), cloth colours (SceneLife).
+// Shares of the loggias with washing, flowers, stored things (w: a dish), cloth colours
+// (SceneLife).
 uniform vec4 scene_homes = vec4(0.0);
 uniform vec4 scene_cloth[8];
 // Streaks, splashed dirt, smears, darkness of the joints.

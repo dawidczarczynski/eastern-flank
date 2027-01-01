@@ -280,7 +280,8 @@ const VEGETATION_DEFAULT := {
 	"shrub_mesh_range_m": 40.0,
 	"shrub_impostor_range_m": 600.0,
 	"shrub_sink_m": 0.1,
-	# Brightness factor of the shrubs' colours (ShrubRules.KIND_COLORS); ULTRA's are darker.
+	# Brightness factor of the shrubs' colours (ShrubRules.KIND_COLORS); the battle look's are
+	# darker.
 	"shrub_value": 1.0,
 	# Factor on the chance of a shrub along the forest edges.
 	"shrub_edge_k": 1.0,
@@ -755,9 +756,9 @@ static var _active: Dictionary = PRESETS[DEFAULT_PRESET]
 ## "vegetation" / "fields": Dictionary, "layer_tints": Array}. Empty in the game: only the dev
 ## tools set it, reset() clears it.
 static var _study := {}
-## The light and air of the running battle's BattleMood (ULTRA, TASK-317b), merged over the
+## The light and air of the running battle's BattleMood (battle look, TASK-317b), merged over the
 ## REAL_SIZE_* values and under the study: "sun", "clouds", "air", "grade", "water_sky";
-## with the ground and plants of SceneLook (TASK-317c): "leaf_colors", "vegetation". Empty on HIGH.
+## with the ground and plants of SceneLook (TASK-317c): "leaf_colors", "vegetation". Empty on LOW.
 static var _mood := {}
 
 
@@ -788,7 +789,7 @@ static func set_study(values: Dictionary) -> void:
 
 
 ## Sets the light and air of a BattleMood (BattleMood.look(); {} = the shipped look) and drops the
-## baked grade. The mood that is already set changes nothing, so HIGH keeps its baked grade.
+## baked grade. The mood that is already set changes nothing, so LOW keeps its baked grade.
 static func set_mood(values: Dictionary) -> void:
 	if values == _mood:
 		return
@@ -796,7 +797,7 @@ static func set_mood(values: Dictionary) -> void:
 	ColorGrade.reset_cache()
 
 
-## `merged` with the mood's and then the study's `key` entry merged in (nothing on HIGH).
+## `merged` with the mood's and then the study's `key` entry merged in (nothing on LOW).
 static func _with_overrides(merged: Dictionary, key: String) -> Dictionary:
 	for overrides: Dictionary in [_mood, _study]:
 		if overrides.has(key):
@@ -960,7 +961,7 @@ static func water_params() -> Dictionary:
 	return (_active.get("water", {}) as Dictionary).duplicate()
 
 
-## The sky colour lakes and rivers mirror under the battle's mood ({} on HIGH: the shaders' own):
+## The sky colour lakes and rivers mirror under the battle's mood ({} on LOW: the shaders' own):
 ## {"color": Color, "strength": float}.
 static func water_sky() -> Dictionary:
 	return (_mood.get("water_sky", {}) as Dictionary).duplicate()

@@ -1,9 +1,9 @@
 class_name FarLand
 extends RefCounted
-## The land beyond the drawn world (TASK-317b, GraphicsQuality "far_land", ULTRA): one coarse ring
-## around the backdrop, from its edge heights to a rolling plain, in the ground's satellite colours
-## mirrored at the edge (far_land.gdshader). It hides the sea plane that shows as a blue band under
-## the horizon, and gives the sky a horizon of land.
+## The land beyond the drawn world (TASK-317b, GraphicsQuality "far_land", battle look): one coarse
+## ring around the backdrop, from its edge heights to a rolling plain, in the ground's satellite
+## colours mirrored at the edge (far_land.gdshader). It hides the sea plane that shows as a blue
+## band under the horizon, and gives the sky a horizon of land.
 
 const NODE := "FarLand"
 const SHADER := "res://assets/shaders/far_land.gdshader"

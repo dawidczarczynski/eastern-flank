@@ -71,7 +71,7 @@ func test_the_shell_and_the_trees_share_one_stand_test() -> void:
 	assert_true(canopy.contains('#include "res://assets/shaders/forest_stand.gdshaderinc"'))
 	# Per crown centre (a whole crown) over the fill area.
 	assert_true(canopy.contains("vec2 at = side ? world_xz : best_centre * crown;"))
-	# The crowns are only smaller on ULTRA (TASK-317c).
+	# The crowns are only smaller with the battle look (TASK-317c).
 	assert_true(canopy.contains("float crown = crown_cell;"))
 	assert_true(canopy.contains("crown = crown_cell * SCENE_CROWN;"))
 	assert_true(canopy.contains("share = forest_stands_at("))

@@ -1,8 +1,8 @@
 class_name SceneParts
 extends Node3D
-## What stands on and in front of the ULTRA buildings (TASK-317d, SceneBuildings): parapets, stair
-## and lift houses, vents, chimneys and aerials on the roofs, balconies, canopies, steps, gutters
-## and the paved strip along the walls. Everything is a unit box placed per instance
+## What stands on and in front of the battle look's buildings (TASK-317d, SceneBuildings): parapets,
+## stair and lift houses, vents, chimneys and aerials on the roofs, balconies, canopies, steps,
+## gutters and the paved strip along the walls. Everything is a unit box placed per instance
 ## (scene_parts.gdshader), the balconies of a column one instance of a six-storey stack whose
 ## surplus storeys the vertex shader folds away (scene_balcony.gdshader). One chunk layer of
 ## LOD0-sized tiles, planned on the workers like the building meshes; a tile is at most three

@@ -58,7 +58,7 @@ const STOP_MARK_SECONDS := 5.0
 
 ## Active graphics quality switches (GraphicsQuality.features); views read them before use.
 var quality: Dictionary = {}
-## Name of the quality level the battle runs on ("HIGH", "ULTRA", ...; tools/perf_suite.gd).
+## Name of the quality level the battle runs on ("HIGH", "PERFORMANCE", ...; tools/perf_suite.gd).
 var quality_name := "HIGH"
 ## True once _ready has built the whole scene (it waits one frame so the loading screen shows).
 var is_built := false
@@ -758,8 +758,9 @@ func _notification(what: int) -> void:
 		MoodAir.release(self)
 
 
-## Picks LOW/HIGH/ULTRA (`--quality=` user argument, else the menu's settings, else detected from
-## renderer and adapter) and applies the environment, sun and viewport switches this scene owns.
+## Picks the graphics quality (`--quality=` user argument, else the menu's settings, else detected
+## from renderer and adapter) and applies the environment, sun and viewport switches this scene
+## owns.
 func _setup_graphics_quality() -> void:
 	var args := OS.get_cmdline_user_args()
 	var override := DevTunables.quality_override()
@@ -769,7 +770,7 @@ func _setup_graphics_quality() -> void:
 	if override >= 0:
 		level = override as GraphicsQuality.Level
 	else:
-		level = GraphicsQuality.pick(args, RenderingServer.get_current_rendering_method(), adapter)
+		level = GraphicsQuality.pick(args, GraphicsQuality.detect_here())
 	if override >= 0 or GraphicsQuality.parse_override(args) >= 0:
 		source = "override"
 	elif GraphicsQuality.player_choice >= 0:
@@ -780,9 +781,8 @@ func _setup_graphics_quality() -> void:
 		aa if aa != &"" else GraphicsQuality.AA_DEFAULT,
 		GraphicsQuality.parse_dynres(args, OS.get_environment(GraphicsQuality.DYNRES_ENV))
 	)
-	# The first word is the quality key of docs/perf/history.csv (tools/perf_history.py): plain
-	# HIGH rows were recorded with 4x MSAA, so any other AA mode (the FSR2 default too) or dynamic
-	# resolution gets its own key and is never compared with them.
+	# The first word is the quality key of docs/perf/history.csv (tools/perf_history.py), with the
+	# AA mode and dynamic resolution: runs with another key are never compared.
 	quality_name = GraphicsQuality.level_name(level)
 	var key := quality_name
 	if quality["aa"] != GraphicsQuality.AA_HISTORY_BASE and level != GraphicsQuality.Level.LOW:
@@ -1576,26 +1576,28 @@ func _create_unit_view(unit: Unit) -> void:
 		_flatten_under(view, unit.definition)
 
 
-## What clears the parked cars for `view` (ULTRA; null: there are none).
+## What clears the parked cars for `view` (battle look; null: there are none).
 func _clearance(view: UnitView) -> CarClearance:
 	var cars := _map_view.cars()
 	return CarClearance.new(cars, SceneGround.life(), view) if cars != null else null
 
 
-## The ground the selection marker lies on: ULTRA's units stand on the drawn one, so it does too.
+## The ground the selection marker lies on: the battle look's units stand on the drawn one, so it
+## does too.
 func _marker_ground() -> Callable:
 	if quality.get("scene_look", false):
 		return _map_view.unit_ground_height
 	return _map_view.mesh_height_at
 
 
-## ULTRA (TASK-317f): the unit stands on the ground the player sees.
+## the battle look (TASK-317f): the unit stands on the ground the player sees.
 func _ground_view(view: UnitView) -> void:
 	if quality.get("scene_look", false):
 		view.footing = _map_view.unit_ground_height
 
 
-## ULTRA: grass and crops lie flat under a vehicle at rest, and no civilian car stands there.
+## the battle look: grass and crops lie flat under a vehicle at rest, and no civilian car stands
+## there.
 func _flatten_under(view: UnitView, definition: UnitDefinition) -> void:
 	var clearance := _clearance(view)
 	if clearance != null:

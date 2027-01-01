@@ -1,6 +1,6 @@
 class_name SceneLife
 extends Resource
-## What shows that people live in the towns of the ULTRA quality level (TASK-317f, ADR 0053): parked
+## What shows that people live in the towns of the battle look (TASK-317f, ADR 0053): parked
 ## cars, things on the balconies, more benches and bins, rowing boats at the jetties.
 ## data/visuals/scene_life.tres, part of SceneLook; lengths in metres, colours sRGB. Look data, read
 ## by the presentation layer (SceneCarPlan, SceneCars, SceneParts, ShoreProps); no rule reads it.

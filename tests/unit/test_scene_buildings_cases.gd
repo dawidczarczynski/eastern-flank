@@ -1,8 +1,9 @@
 # gdlint: disable=max-public-methods
 extends TestCase
-## The ULTRA buildings (TASK-317d) on single plans: U- and L-shaped blocks, a block with a
-## courtyard, a row of houses, a garage, a short wall, neighbours wall to wall, a high building
-## without a tagged roof; and the shader's grid evaluated against SceneFacade on random walls.
+## The buildings of the battle look (TASK-317d) on single plans: U- and L-shaped blocks, a block
+## with a courtyard, a row of houses, a garage, a short wall, neighbours wall to wall, a high
+## building without a tagged roof; and the shader's grid evaluated against SceneFacade on random
+## walls.
 
 const Mass := preload("res://tests/unit/test_building_mass.gd")
 const SCENE := "res://assets/shaders/building_scene.gdshaderinc"
@@ -310,7 +311,7 @@ func test_a_high_building_made_flat_has_the_colours_of_a_flat_roof() -> void:
 			town.meshes._colours(i, true)["roof"], flat.meshes._colours(i, true)["roof"], "far"
 		)
 		changed += int(plain.meshes._colours(i)["roof"].a != roof.a)
-	assert_true(changed > 0, "HIGH shows pitched roofs here")
+	assert_true(changed > 0, "LOW shows pitched roofs here")
 	assert_true(data.flat_roof_kinds.size() > 0)
 	for each: Town in [town, flat, plain]:
 		each.free_parts()
@@ -322,7 +323,7 @@ func test_tagged_roofs_and_churches_are_not_made_flat() -> void:
 	var geometry := Mass._geometry([{"rings": [ring], "levels": 5}])
 	assert_true(BuildingMass.made_flat(geometry, 0, "block", 4))
 	assert_false(BuildingMass.made_flat(geometry, 0, "church", 4))
-	assert_false(BuildingMass.made_flat(geometry, 0, "block", 0), "HIGH")
+	assert_false(BuildingMass.made_flat(geometry, 0, "block", 0), "LOW")
 	assert_false(BuildingMass.made_flat(geometry, 0, "block", 6))
 	var tags := BuildingTags.shipped()
 	for k in tags.roof_materials.size():

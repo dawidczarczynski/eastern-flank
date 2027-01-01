@@ -1,4 +1,4 @@
-"""Packs the wear masks of the ULTRA walls (TASK-317d) from photographed leaks and smears (CC0).
+"""Packs the wear masks of the battle look's walls (TASK-317d) from photographed leaks and smears (CC0).
 
 Channels of the 1024 px picture, tileable across: R streaks running down from an edge (its top row),
 G dirt splashed up from the ground (its bottom row), B smears over the whole surface (tileable both

@@ -1,9 +1,9 @@
 class_name SceneBuildings
 extends Resource
-## The buildings of the ULTRA quality level (TASK-317d): how the facades of Polish estates are laid
+## The buildings of the battle look (TASK-317d): how the facades of Polish estates are laid
 ## out, their colours, wear and the things on roofs and walls. data/visuals/scene_buildings.tres;
 ## lengths in metres, colours sRGB. Look data, read by the presentation layer (SceneFacade,
-## SceneParts, building_scene.gdshaderinc). HIGH and LOW never load it.
+## SceneParts, building_scene.gdshaderinc). LOW never loads it.
 ##
 ## A wall is cut into columns about `pitch` wide and one storey high fields. A **pattern** is a
 ## string of column letters, repeated along the wall; a letter is an entry of `kinds`: width,

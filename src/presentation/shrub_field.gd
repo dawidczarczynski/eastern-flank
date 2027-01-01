@@ -37,7 +37,8 @@ const SHADER_COMPACTED := preload("res://assets/shaders/shrub_compacted.gdshader
 const SHADER_IMPOSTOR_COMPACTED := preload("res://assets/shaders/shrub_impostor_compacted.gdshader")
 ## The share of the cells of the impostor range the compacted impostor list has slots for: that of
 ## the densest habitat that covers whole areas (riparian carr, HABITAT_CHANCE 0.3). Hedges (0.78)
-## and ULTRA's forest edge (0.14 x `shrub_edge_k`) are denser, but only narrow strips of the disk.
+## and the battle look's forest edge (0.14 x `shrub_edge_k`) are denser, but only narrow strips of
+## the disk.
 const IMPOSTOR_SHARE := 0.3
 ## The fields of the compute pass's own block (shrub_cells.glsl binding 3): the uniforms of
 ## shrub_rules.gdshaderinc / near_height.gdshaderinc by name, then the near layer's.

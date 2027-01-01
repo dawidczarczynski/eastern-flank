@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Renders the battle scene in a window, saves a PNG of the viewport and quits – lets agents "see" the game.
-# Usage: tools/screenshot.sh [out.png] [--frames=N] [--windows | --linux] [--quality=low|performance|high|ultra]
+# Usage: tools/screenshot.sh [out.png] [--frames=N] [--windows | --linux] [--quality=low|performance|high]
 #   --quality force the graphics quality (default: auto-detected: HIGH with --windows, LOW with --linux); the run prints a "Graphics quality:" line
 #   out.png   default .screenshots/battle.png (project root); a relative path is resolved against the current directory.
 #             Keep custom paths under .screenshots/ or outside the project – elsewhere Godot would import the PNG.
@@ -21,7 +21,7 @@
 #   SCREENSHOT_CONTACT=<col>:<row>:<col>:<row> starts the contact battle of that attacker / defender hex pair (TASK-094b debug preview) instead of a scenario
 #   EF_AA=msaa4|taa|fsr2_quality|fsr2_balanced|msaa2_fxaa picks the HIGH antialiasing / upscaling candidate (TASK-231; also tools/perf.sh --suite); EF_DYNRES=1 the optional dynamic resolution
 #   EF_LOOK_STUDY=<name>[+<name>...] renders a look of the graphics study (TASK-317a, tools/look_study.gd; also tools/perf.sh --suite); SCREENSHOT_CLEAN=hud,panels,decor,units,markers leaves those layers out of the picture
-#   EF_MOOD=storm|haze|clear|rain|dusk picks the light and weather of the ULTRA level (TASK-317b, data/visuals/moods/; default storm)
+#   EF_MOOD=storm|haze|clear|rain|dusk picks the light and weather of the battle look (TASK-317b, data/visuals/moods/; default storm)
 #   SCREENSHOT_MIN_DISTANCE=<0.05-7> lets SCREENSHOT_CAMERA / SCREENSHOT_FOCUS zoom closer than the game allows (below 0.18)
 #   SCREENSHOT_NEAR=1 (TASK-317d) at: / view: shots switch the near terrain and the full buildings (LOD0) on by the camera's distance, as play does; off (default), a battle that starts far out shows its coarser LODs up close. The frame suite always has them on (TASK-328); SCREENSHOT_NEAR=0 with tools/perf.sh --suite measures without them
 #   LOAD_FULL=1 (default; TASK-275m) the loading screen builds every chunk layer's whole ring and waits for the terrain macro bakes, so shots and timings are deterministic; LOAD_FULL=0 loads as the game does (only the start view, the rest streams in after the first frame; tools/load_time.sh)

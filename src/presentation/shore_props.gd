@@ -1,7 +1,7 @@
 class_name ShoreProps
 extends RefCounted
-## Jetties and stones on the lake shores of ULTRA and stones on the rivers' (TASK-317e, TASK-331,
-## SceneWater). `plan` is pure and
+## Jetties and stones on the lake shores of the battle look and stones on the rivers' (TASK-317e,
+## TASK-331, SceneWater). `plan` is pure and
 ## deterministic: it walks the shore lines of the map's lakes (metres, the water network's frame)
 ## and picks places by a hash of the lake and the place, off houses, roads and other water. A CPU
 ## plan, because every item follows from the outline, the bed's depth and the footprints (map

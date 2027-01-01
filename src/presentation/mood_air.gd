@@ -1,9 +1,9 @@
 class_name MoodAir
 extends Node3D
-## Sky and air of a BattleMood on the ULTRA level (TASK-317b, ADR 0049): the cloud sky, the ambient
-## light, the haze that thins as the camera climbs and the sun shafts between the clouds.
+## Sky and air of a BattleMood with the battle look (TASK-317b, ADR 0049): the cloud sky, the
+## ambient light, the haze that thins as the camera climbs and the sun shafts between the clouds.
 ## BattleController calls `prepare` before anything reads the look and `attach` once the environment
-## is set up; HIGH and LOW have no mood, `prepare(null)` puts the shipped look back.
+## is set up; LOW has no mood, `prepare(null)` puts the shipped look back.
 
 const NODE := "MoodAir"
 const SKY_SHADER := "res://assets/shaders/mood_sky.gdshader"
@@ -48,7 +48,7 @@ static func prepare(mood: BattleMood, battle: Object = null, scene: SceneLook = 
 	LookPreset.set_mood(values)
 
 
-## The mood in use, null on HIGH and LOW.
+## The mood in use, null on LOW.
 static func current() -> BattleMood:
 	return _current
 
@@ -171,7 +171,8 @@ static func climb_factor(height_m: float, clear_height_m: float) -> float:
 
 
 func _process(delta: float) -> void:
-	# The same drift as cloud_shadow_factor (speed and direction; TIME there starts a little earlier).
+	# The same drift as cloud_shadow_factor (speed and direction; TIME there starts a little
+	# earlier).
 	_drift += Wind.DIRECTION.normalized() * (CloudShadows.speed() * delta)
 	RenderingServer.global_shader_parameter_set(SHIFT_GLOBAL, _drift)
 	var camera := get_viewport().get_camera_3d()

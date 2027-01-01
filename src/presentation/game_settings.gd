@@ -24,8 +24,9 @@ const QUALITIES := {
 	"auto": QUALITY_AUTO,
 	"performance": GraphicsQuality.Level.PERFORMANCE,
 	"high": GraphicsQuality.Level.HIGH,
-	"ultra": GraphicsQuality.Level.ULTRA,
 }
+## Names stored by earlier versions: HIGH's picture was called ultra until TASK-344.
+const OLD_QUALITIES := {"ultra": "high"}
 ## Size of the HUD v4 parts in percent (TASK-346a), one of HudSize.STEPS.
 const HUD_SIZE_KEY := "hud_size"
 const MOVING_BACKGROUND_KEY := "moving_background"
@@ -125,7 +126,8 @@ static func next_quality(current: int) -> int:
 static func load_quality(path: String = PATH) -> int:
 	var config := ConfigFile.new()
 	config.load(path)
-	return QUALITIES.get(str(config.get_value(GRAPHICS_SECTION, QUALITY_KEY, "auto")), QUALITY_AUTO)
+	var stored := str(config.get_value(GRAPHICS_SECTION, QUALITY_KEY, "auto"))
+	return QUALITIES.get(OLD_QUALITIES.get(stored, stored), QUALITY_AUTO)
 
 
 ## Stores the graphics quality, keeping other entries of the file. False when it is not one of

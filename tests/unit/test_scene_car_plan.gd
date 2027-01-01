@@ -1,6 +1,6 @@
 extends TestCase
-## Where the parked cars of ULTRA stand (TASK-317f): only in bays and on the hard ground of yards,
-## the same in any tiling, clear of roads, lawns, houses, trees and furniture.
+## Where the parked cars of the battle look stand (TASK-317f): only in bays and on the hard ground
+## of yards, the same in any tiling, clear of roads, lawns, houses, trees and furniture.
 
 const Fixtures := preload("res://tests/fixtures.gd")
 

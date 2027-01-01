@@ -1,8 +1,8 @@
 class_name SceneGround
 extends RefCounted
-## Hands the ground and street colours of SceneLook to the shaders (TASK-317c, ULTRA):
+## Hands the ground and street colours of SceneLook to the shaders (TASK-317c, battle look):
 ## assets/shaders/scene_ground.gdshaderinc. Its global uniforms are registered in project.godot, so
-## they exist before any shader is compiled; there they are switched off, which is HIGH and LOW.
+## they exist before any shader is compiled; there they are switched off, which is LOW.
 
 const TONE := &"scene_ground_tone"
 const GREEN := &"scene_ground_green"
@@ -13,7 +13,7 @@ const LEAF := &"scene_leaf_specular"
 const UNIT_LIGHT := &"scene_unit_light"
 const UNIT_REACH := &"scene_unit_reach"
 const UNIT_PAINT := &"scene_unit_paint"
-## The preprocessor name a shader's ULTRA variant is compiled with (shader_of).
+## The preprocessor name a shader's SCENE_LOOK variant is compiled with (shader_of).
 const DEFINE := "#define SCENE_LOOK\n"
 ## The same with the wet surfaces of a mood after rain (scene_wet.gdshaderinc, TASK-317g).
 const DEFINE_WET := "#define SCENE_LOOK\n#define SCENE_WET\n"
@@ -95,18 +95,18 @@ static func unit_values(mood: BattleMood) -> Dictionary:
 	}
 
 
-## The water of the look in use (TASK-317e), null on HIGH and LOW.
+## The water of the look in use (TASK-317e), null on LOW.
 static func water() -> SceneWater:
 	return _look.water if _look != null else null
 
 
-## The cars and small things of the look in use (TASK-317f), null on HIGH and LOW.
+## The cars and small things of the look in use (TASK-317f), null on LOW.
 static func life() -> SceneLife:
 	return _look.life if _look != null else null
 
 
 ## `shader` itself, or while the look is on its variant with SCENE_LOOK defined. For vertex shaders
-## where even an untaken branch costs HIGH (the standing crops); others test scene_ground_tone.w.
+## where even an untaken branch costs (the standing crops); others test scene_ground_tone.w.
 static func shader_of(shader: Shader) -> Shader:
 	return variant_of(shader) if _on else shader
 
@@ -123,7 +123,7 @@ static func variant_of(shader: Shader) -> Shader:
 	return made[shader]
 
 
-## Whether `shader` is `base` or its ULTRA variant.
+## Whether `shader` is `base` or its SCENE_LOOK variant.
 static func is_variant(shader: Shader, base: Shader) -> bool:
 	if shader == null:
 		return base == null

@@ -209,8 +209,9 @@ static func refresh() -> void:
 		material.set_shader_parameter(&"paint", _paint_rows(material.get_meta(&"sources")))
 
 
-## Puts the paint shader of the look in use on `material` (ULTRA: its SCENE_LOOK variant with muddy
-## hulls, TASK-317f); a model copied after the battle ended is drawn with the shipped one again.
+## Puts the paint shader of the look in use on `material` (battle look: its SCENE_LOOK variant with
+## muddy hulls, TASK-317f); a model copied after the battle ended is drawn with the shipped one
+## again.
 static func use_look(material: Material) -> void:
 	if is_paint(material):
 		var shader := SceneGround.shader_of(PAINT_SHADER)

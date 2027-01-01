@@ -1,5 +1,5 @@
 extends TestCase
-## The parked cars of ULTRA (TASK-317f): sizes, closed outside, one mesh for every type.
+## The parked cars of the battle look (TASK-317f): sizes, closed outside, one mesh for every type.
 
 const PART := SceneCarModels.Part
 

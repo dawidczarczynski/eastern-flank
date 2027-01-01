@@ -1,9 +1,9 @@
-// The structure inside a field on ULTRA (TASK-350; GDScript twin FieldStructure, values per kind in
-// data/fields/crops.tres), readable from 200 m to some kilometres: moist hollows and dry knolls of
-// the soil (their noise ignores the parcels, so a hollow runs on through the neighbours), uneven
-// passes along the rows, and spots (lodged grain, gaps, tussocks). It takes the place of the soil
-// patches (pv_patch_factor) and of the even stripes. Metre based and faded by the pixel footprint,
-// so the ground near the camera, its far macro bake and the standing crops agree.
+// The structure inside a field with the battle look (TASK-350; GDScript twin FieldStructure, values
+// per kind in data/fields/crops.tres), readable from 200 m to some kilometres: moist hollows and
+// dry knolls of the soil (their noise ignores the parcels, so a hollow runs on through the
+// neighbours), uneven passes along the rows, and spots (lodged grain, gaps, tussocks). It takes the
+// place of the soil patches (pv_patch_factor) and of the even stripes. Metre based and faded by the
+// pixel footprint, so the ground near the camera, its far macro bake and the standing crops agree.
 
 // Where the noises lie apart (FieldStructure.*_SALT); a parcel's own add its id.
 const float FS_ZONE_SALT = 1.0;

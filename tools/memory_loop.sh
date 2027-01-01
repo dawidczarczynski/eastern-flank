@@ -25,7 +25,7 @@ out="$(mktemp)"
 err="$(mktemp)"
 trap 'rm -f "$out" "$err"' EXIT
 GODOT_WIN_ENV="MEMORY_LOOP MEMORY_DETAIL LOAD_FULL EF_MOOD" run_windows_godot "$godot_win" "${MEMORY_TIME_LIMIT:-400}" \
-	"$out" "$err" "$mirror" --resolution 1280x720 --script res://tools/memory_loop.gd -- --quality=ultra
+	"$out" "$err" "$mirror" --resolution 1280x720 --script res://tools/memory_loop.gd -- --quality=high
 status=$?
 grep -E "^(MEMORY|LEAK)" "$out"
 grep -E "SCRIPT ERROR|Parse Error" -A3 "$err" >&2

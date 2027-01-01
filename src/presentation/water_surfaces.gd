@@ -9,9 +9,9 @@ extends RefCounted
 ## Planning is pure (`reach_plan`, `reach_arrays`, `lake_arrays`); `build` makes the nodes.
 
 const SHADER := preload("res://assets/shaders/water_surface.gdshader")
-## The lakes of ULTRA (TASK-317e, SceneWater).
+## The lakes of the battle look (TASK-317e, SceneWater).
 const LAKE_SCENE_SHADER := "res://assets/shaders/water_lake_scene.gdshader"
-## The rivers of ULTRA (TASK-331): the lakes' water with ripples that run downstream.
+## The rivers of the battle look (TASK-331): the lakes' water with ripples that run downstream.
 const RIVER_SCENE_SHADER := "res://assets/shaders/water_river_scene.gdshader"
 ## Farthest a river area of the data reaches past a strip's edge (metres), the step it is walked in
 ## and the metres the strip runs on over the area's own edge.
@@ -39,7 +39,7 @@ const MOUTH_FADE_FROM := 0.35
 const NODE := "WaterSurfaces"
 ## Draw order: below the roads, above the terrain.
 const RENDER_PRIORITY := -1
-## The lakes of ULTRA are drawn before the rivers that run on over them.
+## The lakes of the battle look are drawn before the rivers that run on over them.
 const SCENE_LAKE_PRIORITY := -2
 
 ## The mesh arrays `prepare` started, for the next `build` of the same water: [water, WorkerParts].
@@ -102,7 +102,7 @@ static func build(water: WaterTerrain, quality: Dictionary = {}) -> Node3D:
 	return root
 
 
-## The reaches' arrays of ULTRA (`scene`) or of HIGH (null).
+## The reaches' arrays of the battle look (`scene`) or of LOW (null).
 static func _reaches_of(
 	water: WaterTerrain, settings: WaterBankSettings, look: WaterLookSettings, scene: SceneWater
 ) -> Array:
@@ -111,7 +111,7 @@ static func _reaches_of(
 	return reach_arrays(water, settings, look)
 
 
-## The materials of ULTRA's rivers and lakes under `parent`; empty on HIGH.
+## The materials of the battle look's rivers and lakes under `parent`; empty on LOW.
 static func _scene_materials(parent: Node3D) -> Array[ShaderMaterial]:
 	var out: Array[ShaderMaterial] = []
 	if SceneGround.water() == null:
@@ -162,8 +162,8 @@ static func bind_field_of(parent: Node3D, water: WaterTerrain) -> void:
 	)
 
 
-## bind_field_of for the rivers and lakes of ULTRA: both take both distances, so that they agree
-## where they meet.
+## bind_field_of for the rivers and lakes of the battle look: both take both distances, so that they
+## agree where they meet.
 static func _bind_scene_field(materials: Array[ShaderMaterial], water: WaterTerrain) -> void:
 	if materials.is_empty():
 		return
@@ -335,10 +335,10 @@ static func reach_arrays(
 	return _arrays(vertices, normals, indices, uvs, tangents, custom, flows)
 
 
-## The reaches of ULTRA (TASK-331), streams too narrow for a surface on HIGH among them: arrays
-## as reach_arrays with TANGENT = the direction downstream, UV2 = (ripple speed, the lake's share
-## of the ripples) and COLOR.r = the share of a pond's colour. A reach runs on under the lake it
-## meets and fades out inside a wider river it joins; sources and dead ends run out to a point.
+## The reaches of the battle look (TASK-331), streams too narrow for a surface on LOW among them:
+## arrays as reach_arrays with TANGENT = the direction downstream, UV2 = (ripple speed, the lake's
+## share of the ripples) and COLOR.r = the share of a pond's colour. A reach runs on under the lake
+## it meets and fades out inside a wider river it joins; sources and dead ends run out to a point.
 ## Where a river area of the data is wider than the reach the strip covers it (COLOR.g = 1): the
 ## shader takes the shore from the water field there.
 static func scene_reach_arrays(
@@ -811,8 +811,8 @@ static func material(
 	return result
 
 
-## The material of the lakes (TASK-317e) or of the rivers (TASK-331) on ULTRA: the same colours of
-## `scene` and clouds of the mood; the rivers' has the numbers of the flow besides.
+## The material of the lakes (TASK-317e) or of the rivers (TASK-331) with the battle look: the same
+## colours of `scene` and clouds of the mood; the rivers' has the numbers of the flow besides.
 static func _scene_material(
 	water: WaterTerrain,
 	scene: SceneWater,
@@ -885,8 +885,8 @@ static func shore_values(scene: SceneWater) -> Vector4:
 	return Vector4(scene.round_m, scene.swing_m, scene.wet_m.x, scene.wet_m.y)
 
 
-## The sky that far painted water mirrors on ULTRA, which has no clouds of its own: the mean of the
-## dark cloud masses and the bright gaps of `mood` that scene_water.gdshaderinc mirrors.
+## The sky that far painted water mirrors with the battle look, which has no clouds of its own: the
+## mean of the dark cloud masses and the bright gaps of `mood` that scene_water.gdshaderinc mirrors.
 static func mean_sky(mood: BattleMood, scene: SceneWater) -> Color:
 	if mood == null:
 		return Color(0.4, 0.45, 0.45)
@@ -898,8 +898,8 @@ static func mean_sky(mood: BattleMood, scene: SceneWater) -> Color:
 	return Color(sky.r, sky.g, sky.b).linear_to_srgb()
 
 
-## Hands the parks of `green` (null: none) to the water of ULTRA, which mirrors their trees; nothing
-## on HIGH.
+## Hands the parks of `green` (null: none) to the water of the battle look, which mirrors their
+## trees; nothing on LOW.
 static func bind_parks_of(parent: Node3D, green: TownGreenMap) -> void:
 	if green == null:
 		return
@@ -911,7 +911,7 @@ static func bind_parks_of(parent: Node3D, green: TownGreenMap) -> void:
 		target.set_shader_parameter(&"parks_on", true)
 
 
-## Hands the shores to the water of ULTRA (the floor of the reed belts); nothing on HIGH.
+## Hands the shores to the water of the battle look (the floor of the reed belts); nothing on LOW.
 static func bind_shore_of(parent: Node3D, shore: ShoreField) -> void:
 	var materials := _scene_materials(parent)
 	if materials.is_empty() or shore == null or shore.stamped == 0:

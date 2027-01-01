@@ -312,11 +312,12 @@ func texture() -> ImageTexture:
 	return _texture
 
 
-## The ground of ULTRA (TASK-317d): the slabs the bake lays 4 m (2 m) wide around the buildings of
-## block estates and detached houses become lawn, because the paved strip along the walls
-## (SceneParts) is there instead. Paved squares and paths stay (their OSM polygons), other zones
-## too: their yards are paved. Only the picture of the terrain changes: every reader of the classes
-## (plants, fields, streets) and HIGH see `image`. Any thread, before `apply`; needs `ground`.
+## The ground of the battle look (TASK-317d): the slabs the bake lays 4 m (2 m) wide around the
+## buildings of block estates and detached houses become lawn, because the paved strip along the
+## walls (SceneParts) is there instead. Paved squares and paths stay (their OSM polygons), other
+## zones too: their yards are paved. Only the picture of the terrain changes: every reader of the
+## classes (plants, fields, streets) and LOW see `image`. Any thread, before `apply`; needs
+## `ground`.
 func lay_lawn_to_walls() -> void:
 	if ground == null:
 		return

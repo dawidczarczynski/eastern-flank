@@ -4,7 +4,7 @@
 // The places and small plants of the towns (TASK-274c; TownPlacesField, CompactedScatterLayer).
 // Without herb_pass one thread per slot of TownPlaces' pieces (window: x slot, y piece): graves,
 // clipped hedges, sheds, props, flowers. With it one thread per metre round the camera: goldenrod
-// and weeds; with lawn_pass one per 0.35 m: short grass (ULTRA). The rules are town_places.gdshaderinc (GDScript: TownPlaces.item, TownHerbs.cell_herb).
+// and weeds; with lawn_pass one per 0.35 m: short grass (battle look). The rules are town_places.gdshaderinc (GDScript: TownPlaces.item, TownHerbs.cell_herb).
 // Godot imports a .glsl again only when its own text changes: touch this header after a change of an
 // include (last: lawns off the streets).
 

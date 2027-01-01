@@ -1,7 +1,7 @@
-// Sky of a BattleMood (TASK-317b, ULTRA): a photographed cloud sky whose dark, middle and bright
-// parts take the mood's colours, drifting with the wind of the cloud shadows on the ground. The
-// drift moves each spot of the panorama as a point on the cloud layer, in two copies half a cycle
-// apart that fade into each other, so nothing jumps back.
+// Sky of a BattleMood (TASK-317b, battle look): a photographed cloud sky whose dark, middle and
+// bright parts take the mood's colours, drifting with the wind of the cloud shadows on the ground.
+// The drift moves each spot of the panorama as a point on the cloud layer, in two copies half a
+// cycle apart that fade into each other, so nothing jumps back.
 // The light map pass draws the mood's ambient light instead (from above, from the horizon, from
 // below and from the sun's side): that is what lights the shade.
 // The drift is a global set by MoodAir: TIME or a changed parameter would make Godot render the

@@ -134,8 +134,8 @@ void camo_shade(
 	float mud = clamp(smoothstep(c.mud_height, 0.0, p.y) * (0.35 + 0.65 * fbl(s * 80.0, px * 80.0)) * c.mud_amount, 0.0, 1.0);
 #ifdef SCENE_LOOK
 	if (c.fabric <= 0.0 && c.mud_amount > 0.0) {
-		// ULTRA (TASK-317f): earth caked on the running gear up to ~0.7 m, spatter up to ~1.4 m and a
-		// film of dust on the sides above it (model space is 0.1 per metre).
+		// the battle look (TASK-317f): earth caked on the running gear up to ~0.7 m, spatter up to
+		// ~1.4 m and a film of dust on the sides above it (model space is 0.1 per metre).
 		float lumps = fbl(s * 24.0, px * 24.0);
 		float caked = 1.0 - smoothstep(0.045, 0.085, p.y + (lumps - 0.5) * 0.06);
 		float spatter = (1.0 - smoothstep(0.06, 0.15, p.y)) * smoothstep(0.52, 0.66, fbl(s * 70.0, px * 70.0));
@@ -148,7 +148,8 @@ void camo_shade(
 	float rough = clamp(c.base_roughness + (grain - 0.5) * 0.2 - wear * 0.25 + dust * 0.15 + mud * 0.1, 0.05, 1.0);
 	float metal = mix(c.metallic, 0.55, wear * 0.5);
 	if (burnt > 0.0) {
-		// Charred black with noisy rusty-brown patches; the camo pattern stays faintly visible (10 %).
+		// Charred black with noisy rusty-brown patches; the camo pattern stays faintly visible (10
+		// %).
 		float patches = smoothstep(0.6, 0.8, fbl(s * 14.0, px * 14.0));
 		vec3 char_col = mix(vec3(0.0123, 0.0109, 0.0097), vec3(0.0685, 0.0273, 0.0130), patches);
 		col = mix(col, char_col + col * 0.1, burnt * 0.9);

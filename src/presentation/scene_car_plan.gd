@@ -1,11 +1,12 @@
 class_name SceneCarPlan
 extends RefCounted
-## Where the parked cars of ULTRA stand (TASK-317f): in the bays of the car parks (TownParking), in
-## the bays beside the streets (TownPavingLook) and in short rows on the hard ground of the yards.
-## Never on a carriageway, a sidewalk, a lawn or a path, in a house, a tree or a thing of the street
-## furniture. Pure and deterministic: what stands in a place follows from the place alone, so any
-## tiling gives the same cars. Metres; any thread. The map's paving is CPU data (bays are cut where
-## lanes, houses and rails are), so this is a plan per tile, not a hash in a shader.
+## Where the parked cars of the battle look stand (TASK-317f): in the bays of the car parks
+## (TownParking), in the bays beside the streets (TownPavingLook) and in short rows on the hard
+## ground of the yards. Never on a carriageway, a sidewalk, a lawn or a path, in a house, a tree or
+## a thing of the street furniture. Pure and deterministic: what stands in a place follows from the
+## place alone, so any tiling gives the same cars. Metres; any thread. The map's paving is CPU data
+## (bays are cut where lanes, houses and rails are), so this is a plan per tile, not a hash in a
+## shader.
 
 const SALT_PARK := 3170
 const SALT_BAY := 3171

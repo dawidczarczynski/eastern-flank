@@ -1,6 +1,6 @@
-// Sun shafts between the clouds of a BattleMood (TASK-317b, ULTRA, volumetric fog): thin air that is
-// lit only where the line towards the sun misses the clouds, read from the noise of the cloud shadows
-// on the ground, so a shaft ends on the sunlit patch under it. Parameters: MoodAir.
+// Sun shafts between the clouds of a BattleMood (TASK-317b, battle look, volumetric fog): thin air
+// that is lit only where the line towards the sun misses the clouds, read from the noise of the
+// cloud shadows on the ground, so a shaft ends on the sunlit patch under it. Parameters: MoodAir.
 shader_type fog;
 
 global uniform sampler2D cloud_noise : repeat_enable, filter_linear;

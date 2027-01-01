@@ -1,8 +1,8 @@
 # ADR 0056: One battle look; ULTRA becomes HIGH, a PERFORMANCE level for weaker cards
 
-- **Status**: accepted (2026-12-28, decided by the human after the model scene, TASK-317b to 317g); not implemented yet (TASK-342 to 344)
+- **Status**: accepted (2026-12-28, decided by the human after the model scene, TASK-317b to 317g); implemented 2027-01-01 (TASK-342 to 344)
 - **Date**: 2026-12-28
-- **Task**: TASK-342, TASK-343, TASK-344. Supersedes the level and frame-limit parts of ADR 0049 (decisions 1 and 2) once TASK-344 is done; its light, sky and mood decisions stay.
+- **Task**: TASK-342, TASK-343, TASK-344. Supersedes the level and frame-limit parts of ADR 0049 (decisions 1 and 2); its light, sky and mood decisions stay.
 
 ## Context
 
@@ -26,6 +26,14 @@ Two looks cost more than they give: every visual change is built, measured and j
 - **Keep two looks and carry parts to HIGH** (TASK-332, 333, 335): the double work goes on, and facades, trees and cars would never reach most players.
 - **Make ULTRA the default today**: `in_forest` in rain is below 45 FPS and weaker cards would lose the only lighter GPU level.
 - **Demand 60 FPS of the full look on the RX 580**: the forest would need 22 ms cut to 16.6 ms, probably at the price of the picture. In a turn-based game 45 to 60 FPS is acceptable.
+
+## As built (TASK-343, TASK-344)
+
+- PERFORMANCE drops occlusion and bounced light together (3.4 to 3.6 ms; each alone saves 0.4 to 0.5 ms, because both need the same extra picture of the surfaces), two of four near shadow cascades and the sun shafts. Resolution, plants, buildings and ranges stay: a lower resolution (0.59) saved only 0.9 to 1.5 ms and blurs everything.
+- Automatic detection picks PERFORMANCE for graphics built into the processor, by the card's type; no measuring at the start. Untested: no such computer at hand.
+- A saved or typed `high` is the new HIGH; `ultra` leads to HIGH.
+- In the frame history the rows of ULTRA are renamed to HIGH and those of the old look to OLD_HIGH, so the comparison goes on without a gap.
+- LOW keeps the shaders without `SCENE_LOOK`. It needs them, so that code stays.
 
 ## Consequences
 

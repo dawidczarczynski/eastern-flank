@@ -1,5 +1,6 @@
 // The trodden paths of the towns (TASK-317c, WornPaths): per 16 m cell (R32F) first entry * 64 +
-// count, per entry two texels of `worn_list`: from and to (metres), half width. ULTRA only.
+// count, per entry two texels of `worn_list`: from and to (metres), half width. The battle look
+// only.
 uniform bool worn_on = false;
 uniform sampler2D worn_cells : filter_nearest, repeat_disable, hint_default_black;
 uniform sampler2D worn_list : filter_nearest, repeat_disable, hint_default_black;

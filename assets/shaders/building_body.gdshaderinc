@@ -2,14 +2,14 @@
 // with the wall / roof material of TASK-196a on top near the camera. A tile of one LOD is one mesh
 // whose vertices carry their building's data: COLOR.rgb the wall / roof target (average) colour,
 // COLOR.a the texture array layer of its material (BuildingStyle.NO_LAYER = 255: flat, details and
-// the plates), UV metres on the surface (walls: along x height; roofs: in the roof plane), CUSTOM0.xyz the building's anchor (its centroid at its base,
-// tile-local, kept inside its LOD0 tile) and CUSTOM0.w its hand-over phase, UV2.x 1 for a small
-// footprint (BuildingLod.SMALL_AREA_M2), UV2.y the height of its top (world units, for the far
-// shadow), at LOD0 and LOD1 CUSTOM1 the facade data of TASK-196b (building_facade.gdshaderinc:
-// windows, doors, plinth, at LOD0 also curtains, shutters and weathering; the silhouette's wall
-// colour holds their average tone, TASK-316). The including shader
-// defines BUILDING_LOD (0, 1, 2) and, for LOD0 / LOD1, BUILDING_CASTS; a building another LOD
-// draws collapses to a point here.
+// the plates), UV metres on the surface (walls: along x height; roofs: in the roof plane),
+// CUSTOM0.xyz the building's anchor (its centroid at its base, tile-local, kept inside its LOD0
+// tile) and CUSTOM0.w its hand-over phase, UV2.x 1 for a small footprint
+// (BuildingLod.SMALL_AREA_M2), UV2.y the height of its top (world units, for the far shadow), at
+// LOD0 and LOD1 CUSTOM1 the facade data of TASK-196b (building_facade.gdshaderinc: windows, doors,
+// plinth, at LOD0 also curtains, shutters and weathering; the silhouette's wall colour holds their
+// average tone, TASK-316). The including shader defines BUILDING_LOD (0, 1, 2) and, for LOD0 /
+// LOD1, BUILDING_CASTS; a building another LOD draws collapses to a point here.
 
 float building_facade_hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -58,12 +58,13 @@ uniform float building_layer_metres[16];
 uniform vec3 building_layer_lattice[16];
 // World units per metre (BuildingSet.units_per_m).
 uniform float building_units_per_m = 0.0069;
-// The material detail fades between these two camera distances (metres; BuildingStyle.FADE_START_M /
-// FADE_END_M, a test compares): full detail below the first, the average colour beyond the second.
+// The material detail fades between these two camera distances (metres; BuildingStyle.FADE_START_M
+// / FADE_END_M, a test compares): full detail below the first, the average colour beyond the
+// second.
 const vec2 BUILDING_DETAIL_FADE_M = vec2(100.0, 200.0);
-// The relief (normal map, roughness texture) fades out nearer, between these two distances: once the
-// relief is smaller than a pixel it only darkens the wall on average (playtest 1: the detail moved
-// out to 200 m must not make the walls darker).
+// The relief (normal map, roughness texture) fades out nearer, between these two distances: once
+// the relief is smaller than a pixel it only darkens the wall on average (playtest 1: the detail
+// moved out to 200 m must not make the walls darker).
 const vec2 BUILDING_RELIEF_FADE_M = vec2(30.0, 90.0);
 // The facade's own fades (TASK-316; BuildingStyle.FACADE_*, a test compares): what tells one window
 // from the next (curtains, shutters, sills) eases into its mean before the nearest LOD0 -> LOD1
@@ -166,7 +167,7 @@ void vertex() {
 }
 
 #ifdef SCENE_LOOK
-// The ULTRA level draws its own walls and roofs (TASK-317d).
+// The battle look draws its own walls and roofs (TASK-317d).
 #include "res://assets/shaders/building_scene.gdshaderinc"
 #else
 void fragment() {
@@ -275,7 +276,8 @@ void fragment() {
 #endif
 	ALBEDO = albedo;
 	ROUGHNESS = roughness;
-	// Baked far sun shadow beyond the real cascades (TASK-234): a building is in it when its top is.
+	// Baked far sun shadow beyond the real cascades (TASK-234): a building is in it when its top
+	// is.
 	vec3 receiver = vec3(v_world.x, max(v_world.y, v_top), v_world.z);
 	float far_amount = far_shadow_amount(receiver, -VERTEX.z);
 	EMISSION = far_shadow_emission(

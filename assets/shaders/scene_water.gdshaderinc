@@ -1,15 +1,15 @@
-// The water of ULTRA (TASK-317e, TASK-331, ADR 0052, ADR 0054; WaterSurfaces, SceneWater), the whole
-// shader of the lakes (water_lake_scene.gdshader) and, with SCENE_RIVER, of the rivers and streams
-// (water_river_scene.gdshader): dark water that mirrors the mood's clouds and the trees of its
-// banks, a line of crowns from the forest's stand mask and the parks of the towns. The mirror grows
-// towards flat angles; the bed shows through near the shore. From the tip of a lake's bay on
-// (flow.w = 1) the river takes the lake's ripples, tree line, reeds and distances. They come out
-// close, not identical: 0 to 3 % at two mouths, 7 to 12 % at a third (measured, TASK-331).
-// Lakes: wind patches wander over the water and leave a calm lee behind the trees; with
-// SceneWater.mirror_scale on, the lake nearest to the camera mirrors its banks, trees, island and
-// houses instead (WaterMirror: a mirrored picture without light, its alpha is what stands before the
-// sky). The mesh is the polygon grown past the shore; scene_shore_m clips it. It is pulled towards the
-// camera, because coarse ground facets stand above the level near the shore.
+// The water of the battle look (TASK-317e, TASK-331, ADR 0052, ADR 0054; WaterSurfaces,
+// SceneWater), the whole shader of the lakes (water_lake_scene.gdshader) and, with SCENE_RIVER, of
+// the rivers and streams (water_river_scene.gdshader): dark water that mirrors the mood's clouds
+// and the trees of its banks, a line of crowns from the forest's stand mask and the parks of the
+// towns. The mirror grows towards flat angles; the bed shows through near the shore. From the tip
+// of a lake's bay on (flow.w = 1) the river takes the lake's ripples, tree line, reeds and
+// distances. They come out close, not identical: 0 to 3 % at two mouths, 7 to 12 % at a third
+// (measured, TASK-331). Lakes: wind patches wander over the water and leave a calm lee behind the
+// trees; with SceneWater.mirror_scale on, the lake nearest to the camera mirrors its banks, trees,
+// island and houses instead (WaterMirror: a mirrored picture without light, its alpha is what
+// stands before the sky). The mesh is the polygon grown past the shore; scene_shore_m clips it. It
+// is pulled towards the camera, because coarse ground facets stand above the level near the shore.
 // Rivers: a strip per reach (WaterSurfaces.scene_reach_arrays) whose ripples run downstream.
 
 #include "res://assets/shaders/mood_clouds.gdshaderinc"
@@ -42,8 +42,8 @@ uniform bool outline_on = false;
 uniform sampler2D outline_field : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 outline_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float outline_range = 8.0;
-// So far from a shore or a river's edge the fields still know the distance (WaterField.OUT_M); beyond
-// they jump to their range, so whatever follows a distance must have ended by then.
+// So far from a shore or a river's edge the fields still know the distance (WaterField.OUT_M);
+// beyond they jump to their range, so whatever follows a distance must have ended by then.
 const float FIELD_SEEN_M = 4.0;
 // The rivers' plane of the same field: the signed distance to the nearest river's edge.
 uniform sampler2D river_field : filter_linear, repeat_disable, hint_default_white;
@@ -89,12 +89,13 @@ uniform float pull_per_distance = 0.004;
 #ifdef SCENE_RIVER
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float y_per_m = 0.0104;
-// A river is hidden where the ground stands above it by more than x metres + y per metre a pixel covers.
+// A river is hidden where the ground stands above it by more than x metres + y per metre a pixel
+// covers.
 uniform vec2 ground_tol = vec2(0.3, 3.0);
 // Least width in pixels.
 uniform float min_px = 1.5;
-// Tilt of the ripples in slack water and in a fast river (over river_fast metres per second), the width
-// up to which a stream stays calmer and its share of the ripples.
+// Tilt of the ripples in slack water and in a fast river (over river_fast metres per second), the
+// width up to which a stream stays calmer and its share of the ripples.
 uniform vec2 river_ripple = vec2(0.03, 0.07);
 uniform float river_fast = 0.6;
 uniform float calm_width_m = 6.0;
@@ -163,7 +164,8 @@ float stand(vec2 p_units) {
 
 // Trees at a point: a forest or a park, not its water; they rise from the shore inland.
 float trees_at(vec2 p_units) {
-	// Most points have no tree: the one read of the mask decides before the shore's fields are read.
+	// Most points have no tree: the one read of the mask decides before the shore's fields are
+	// read.
 	float seen = forest_on ? stand(p_units) : 0.0;
 	if (parks_on) {
 		ivec2 c = ivec2(floor((p_units - town_origin) * town_per_unit));
@@ -259,8 +261,8 @@ vec3 to_linear(vec3 c) {
 void fragment() {
 	vec2 p = world_pos.xz / units_per_m;
 	float px_m = max(length(dFdx(world_pos)), length(dFdy(world_pos))) / units_per_m;
-	// Signed distances to the lake's shore and to the river's edge: rivers and lakes take the same two,
-	// so that one water runs through a mouth.
+	// Signed distances to the lake's shore and to the river's edge: rivers and lakes take the same
+	// two, so that one water runs through a mouth.
 	float d_lake = -outline_range;
 	float d_river = outline_range;
 	float cover = 1.0;
@@ -271,8 +273,8 @@ void fragment() {
 		d_river = (texture(river_field, uv).r * 2.0 - 1.0) * outline_range;
 	}
 #ifdef SCENE_RIVER
-	// The river runs on over the lake for a moment: its surface may still stand some decimetres above
-	// the lake's, and cut at the same line a low view would see the bed between the two.
+	// The river runs on over the lake for a moment: its surface may still stand some decimetres
+	// above the lake's, and cut at the same line a low view would see the bed between the two.
 	d_lake = outline_on ? d_lake : outline_range;
 	float on_lake = smoothstep(lake_over_m.x, lake_over_m.y, -d_lake);
 	if (on_lake >= 1.0) {

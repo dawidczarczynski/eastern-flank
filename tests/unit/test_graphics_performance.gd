@@ -1,14 +1,14 @@
 extends TestCase
 ## The PERFORMANCE quality level (TASK-343, ADR 0056): the full look with fewer light effects.
 
-const ULTRA := GraphicsQuality.Level.ULTRA
+const HIGH := GraphicsQuality.Level.HIGH
 const PERFORMANCE := GraphicsQuality.Level.PERFORMANCE
 ## Everything that may differ from the full look.
 const CUTS: Array[String] = ["ssao", "ssil", "air_shafts", "shadow_near_splits_true"]
 
 
 func test_only_the_light_effects_differ_from_the_full_look() -> void:
-	var full := GraphicsQuality.features(ULTRA)
+	var full := GraphicsQuality.features(HIGH)
 	var lighter := GraphicsQuality.features(PERFORMANCE)
 	for key: String in full:
 		if key in CUTS:

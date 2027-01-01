@@ -21,7 +21,7 @@ out="$(mktemp)"
 err="$(mktemp)"
 trap 'rm -f "$out" "$err"' EXIT
 GODOT_WIN_ENV="TOWN_PLAN_PARTS TOWN_PLAN_CHUNKS TOWN_PLAN_AHEAD LOAD_FULL TOWN_AHEAD" run_windows_godot "$godot_win" "300" \
-	"$out" "$err" "$mirror" --resolution 1280x720 --script res://tools/town_plan_cost.gd -- --quality=ultra
+	"$out" "$err" "$mirror" --resolution 1280x720 --script res://tools/town_plan_cost.gd -- --quality=high
 status=$?
 grep -E "^TOWN PLAN" "$out"
 grep -E "SCRIPT ERROR|Parse Error" -A3 "$err" >&2

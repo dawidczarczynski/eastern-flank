@@ -1,6 +1,6 @@
 class_name SceneLook
 extends Resource
-## The ground and the plants of the ULTRA quality level (TASK-317c): what replaces the shipped look
+## The ground and the plants of the battle look (TASK-317c): what replaces the shipped look
 ## besides the light and air of the BattleMood. data/visuals/scene_look.tres; lengths in metres,
 ## colours sRGB. Look data, read by the presentation layer (SceneGround, LookPreset, TownGreen).
 
@@ -32,7 +32,7 @@ const PATH := "res://data/visuals/scene_look.tres"
 @export var paving_gain := 0.6
 @export var street_wear := 1.0
 @export var kerb_dirt_m := 0.45
-## Width of the border between paving and grass (TownLookSettings.edge_m on HIGH).
+## Width of the border between paving and grass (TownLookSettings.edge_m on LOW).
 @export var paving_edge_m := 0.25
 ## How far lanes and paths without a kerb run out at an open end.
 @export var end_fade_m := 2.5
@@ -44,7 +44,7 @@ const PATH := "res://data/visuals/scene_look.tres"
 @export var path_reach_m := 60.0
 
 @export_group("Plants")
-## Specular of the leaves (0.5 on HIGH): how much of the blue sky shaded crowns mirror.
+## Specular of the leaves (0.5 on LOW): how much of the blue sky shaded crowns mirror.
 @export var leaf_specular := 0.2
 ## Leaf colours by species (sRGB) and overrides of LookPreset.VEGETATION_DEFAULT.
 @export var leaf_colours: Dictionary[StringName, Color] = {}

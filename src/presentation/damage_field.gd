@@ -2,7 +2,7 @@
 class_name DamageField
 extends RefCounted
 ## The damage field (TASK-238, ADR 0036 decision 7): one RGBA8 texture over the map – R scorch,
-## G crater depth, B vegetation destroyed / burnt, A run over by vehicles (`lanes`, ULTRA) –
+## G crater depth, B vegetation destroyed / burnt, A run over by vehicles (`lanes`, battle look) –
 ## that the terrain, the near heights and every vegetation layer read (assets/shaders/
 ## damage_field.gdshaderinc). Destruction costs a stamp per event, never a node or a per-frame
 ## loop: a stamp (DamageStamp) is drawn into the texture by a compute pass
@@ -48,8 +48,8 @@ var crater_listener := Callable()
 var origin := Vector2.ZERO
 var texel := 1.0
 var size := Vector2i.ONE
-## Whether the vegetation reads channel A (TASK-317f, ULTRA; set before start()): damage_on is 2 and
-## the channel is cleared first, as its content is undefined after the upload (see _verify).
+## Whether the vegetation reads channel A (TASK-317f, battle look; set before start()): damage_on is
+## 2 and the channel is cleared first, as its content is undefined after the upload (see _verify).
 var lanes := false
 
 var _stamps: Array[Dictionary] = []

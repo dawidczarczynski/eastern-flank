@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Composes the leaf and needle cards of the ULTRA trees (TASK-317c) from photographed leaves.
+"""Composes the leaf and needle cards of the battle look's trees (TASK-317c) from photographed leaves.
 
 A card shows a leafy branch about 3 m long: single leaves (ambientCG LeafSet, CC0) or needle sprigs
 (Poly Haven pine_tree_01 / fir_tree_01 twig maps, CC0) set along procedural twigs. The result is a

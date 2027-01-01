@@ -631,7 +631,6 @@ QUALITY_AUTO,Auto,Auto
 QUALITY_LOW,Low,Niska
 QUALITY_PERFORMANCE,Performance,Wydajność
 QUALITY_HIGH,High,Wysoka
-QUALITY_ULTRA,Ultra,Ultra
 UNITS,UNITS,JEDNOSTKI
 "Click to place, hold and drag to turn","Click to place, hold and drag to turn","Kliknij, aby postawić; przytrzymaj i przeciągnij, aby obrócić"
 TIP_RESET_PLACES,Takes all your units off the map so you can start over.,Zdejmuje z mapy wszystkie Twoje jednostki. Ustawisz je od nowa.
@@ -680,8 +679,7 @@ MENU_SOUND_ON,On,Wł.
 MENU_SOUND_OFF,Off,Wył.
 Auto picks %s on this card.,Auto picks %s on this card.,Auto wybiera na tej karcie poziom: %s.
 QUALITY_PERFORMANCE_NOTE,The full picture with simpler shadows. For a weaker graphics card.,Pełny obraz z prostszymi cieniami. Dla słabszej karty graficznej.
-QUALITY_HIGH_NOTE,Full detail for most graphics cards.,Pełne szczegóły dla większości kart graficznych.
-QUALITY_ULTRA_NOTE,The full picture with clouds and haze. For a strong graphics card.,Pełny obraz z chmurami i mgłą. Dla mocnej karty graficznej.
+QUALITY_HIGH_NOTE,The full picture. For most graphics cards.,Pełny obraz. Dla większości kart graficznych.
 MENU_ARMOUR,Armour,Pancerz
 MENU_SPEED,Speed,Szybkość
 MENU_MODEL_SIZE,Size,Wymiary

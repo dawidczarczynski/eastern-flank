@@ -70,7 +70,7 @@ vec3 grass_ground_colour(vec2 p, float dry, float d_m) {
 }
 
 #ifdef SCENE_LOOK
-// Reeds of ULTRA (SceneWater): in leaf and dry, in stands of one colour; brown heads.
+// Reeds of the battle look (SceneWater): in leaf and dry, in stands of one colour; brown heads.
 uniform vec3 scene_reed_leaf : source_color = vec3(0.37, 0.42, 0.24);
 uniform vec3 scene_reed_dry : source_color = vec3(0.54, 0.49, 0.33);
 #endif

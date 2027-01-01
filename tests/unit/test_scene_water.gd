@@ -1,6 +1,6 @@
 extends TestCase
-## The lakes of ULTRA (TASK-317e): SceneWater, WaterMirror, the reed belts and the globals. HIGH has
-## none of them. Jetties and stones: test_scene_shore.gd.
+## The lakes of the battle look (TASK-317e): SceneWater, WaterMirror, the reed belts and the
+## globals. LOW has none of them. Jetties and stones: test_scene_shore.gd.
 
 const REEDS := "res://assets/shaders/scene_reeds.gdshaderinc"
 
@@ -11,12 +11,12 @@ func after_each() -> void:
 
 
 func test_only_the_scene_look_has_the_lakes() -> void:
-	assert_eq(SceneGround.water(), null, "HIGH")
+	assert_eq(SceneGround.water(), null, "LOW")
 	SceneGround.apply(SceneLook.shipped())
-	assert_true(SceneGround.water() != null, "ULTRA")
+	assert_true(SceneGround.water() != null, "the battle look")
 	assert_eq(SceneGround.water().problem(), "")
 	SceneGround.apply(null)
-	assert_eq(SceneGround.water(), null, "HIGH after ULTRA")
+	assert_eq(SceneGround.water(), null, "LOW after the battle look")
 
 
 func test_bad_water_data_is_named() -> void:
@@ -124,7 +124,7 @@ func test_the_shipped_look_has_no_planar_mirror() -> void:
 
 ## Only what asks for it is mirrored, and only with the mirror on.
 func test_what_the_lakes_show() -> void:
-	assert_eq(WaterMirror.seen_layers(), 0, "HIGH")
+	assert_eq(WaterMirror.seen_layers(), 0, "LOW")
 	SceneGround.apply(_mirrored_look())
 	assert_eq(WaterMirror.seen_layers(), WaterMirror.SEEN_LAYER_MASK)
 
@@ -133,7 +133,7 @@ func test_no_mirror_without_a_big_enough_lake() -> void:
 	var parent := Node3D.new()
 	var water := WaterTerrain.new()
 	water.network = WaterNetwork.new()
-	assert_eq(WaterMirror.add_to(parent, water), null, "HIGH")
+	assert_eq(WaterMirror.add_to(parent, water), null, "LOW")
 	SceneGround.apply(_mirrored_look())
 	assert_eq(WaterMirror.add_to(parent, null), null, "no water")
 	assert_eq(WaterMirror.add_to(parent, water), null, "no lake")
@@ -225,15 +225,15 @@ func test_no_reeds_round_a_jetty() -> void:
 	assert_eq(field.data[(10 * 20 + 1) * 2], 200, "behind its start")
 
 
-## The lake of HIGH keeps its shader; ULTRA has its own.
+## The lake of LOW keeps its shader; the battle look has its own.
 func test_high_keeps_its_lake_shader() -> void:
 	var shipped := load("res://assets/shaders/terrain.gdshader") as Shader
 	assert_eq(SceneGround.shader_of(shipped), shipped)
 	var names := shipped.get_shader_uniform_list().map(
 		func(u: Dictionary) -> String: return u["name"]
 	)
-	assert_false(names.has("scene_shore"), "no ULTRA shore in HIGH's ground")
+	assert_false(names.has("scene_shore"), "no shore in LOW's ground")
 	SceneGround.apply(SceneLook.shipped())
 	var variant := SceneGround.shader_of(shipped)
 	names = variant.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u["name"])
-	assert_true(names.has("scene_shore"), "ULTRA's ground compiles with the shore")
+	assert_true(names.has("scene_shore"), "the battle look's ground compiles with the shore")

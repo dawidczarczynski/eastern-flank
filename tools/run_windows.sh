@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the game with the Windows build of Godot (from WSL), so it renders on the GPU –
 # under WSLg with an old Mesa the Linux build falls back to software rendering (llvmpipe).
-# Usage: tools/run_windows.sh [--editor] [--import] [--local] [--quality=low|high] [--aa=<mode>] [--dynres] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]
+# Usage: tools/run_windows.sh [--editor] [--import] [--local] [--quality=low|performance|high] [--aa=<mode>] [--dynres] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]
 #   --quality  force the graphics quality (default: auto-detected, HIGH on the GPU); passed as a user argument
 #   --aa       HIGH antialiasing / upscaling candidate (TASK-231): msaa4, taa, fsr2_quality (default),
 #              fsr2_balanced, msaa2_fxaa; --dynres the optional dynamic resolution; user arguments
@@ -83,7 +83,7 @@ for arg in "$@"; do
 		;;
 	--import) import=1 ;;
 	*)
-		echo "Unknown argument: $arg. Usage: tools/run_windows.sh [--editor] [--import] [--wsl-path] [--quality=low|high] [--aa=<mode>] [--dynres] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]" >&2
+		echo "Unknown argument: $arg. Usage: tools/run_windows.sh [--editor] [--import] [--wsl-path] [--quality=low|performance|high] [--aa=<mode>] [--dynres] [--scenario=<name>] [--scene=<name>] [--side=<id>] [--debug] [--terrain-viewer]" >&2
 		exit 2
 		;;
 	esac

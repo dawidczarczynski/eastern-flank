@@ -116,9 +116,7 @@ func _setup_scene() -> Dictionary:
 	if _level >= 0:
 		level = _level as GraphicsQuality.Level
 	else:
-		level = GraphicsQuality.detect(
-			RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()
-		)
+		level = GraphicsQuality.detect_here()
 	var quality := GraphicsQuality.features(level)
 	print("Graphics quality: %s" % GraphicsQuality.level_name(level))
 	var world_env := WorldEnvironment.new()

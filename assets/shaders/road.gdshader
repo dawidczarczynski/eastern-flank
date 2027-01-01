@@ -35,9 +35,10 @@ uniform vec2 verge_fade = vec2(0.6, 1.0);
 
 // Real roads (TASK-202, RoadRibbons; `real_roads` on): per vertex UV = (metres along, signed metres
 // across), CUSTOM0 = (outward xz, grassy centre, end fade), CUSTOM1 = (half carriageway m, verge m,
-// code = surface + 4 * marking + 16 * ruts + 32 * rank + 256 * edge lines, 1 on a junction patch). The carriageway keeps the surface colour of
-// the class, with markings (1 dashed, 2 solid centre line, 3 edge lines), a rut pair at
-// +- rut_offset x width on dirt, a grassy middle strip, and fades to nothing at the verge's edge.
+// code = surface + 4 * marking + 16 * ruts + 32 * rank + 256 * edge lines, 1 on a junction patch).
+// The carriageway keeps the surface colour of the class, with markings (1 dashed, 2 solid centre
+// line, 3 edge lines), a rut pair at +- rut_offset x width on dirt, a grassy middle strip, and
+// fades to nothing at the verge's edge.
 uniform bool real_roads = false;
 uniform float units_per_m = 0.0069;
 uniform vec3 surface_colour[4];
@@ -59,11 +60,11 @@ uniform vec2 asphalt_fade = vec2(2.5, 6.0);
 uniform sampler2D asphalt_roughness : hint_roughness_g, filter_linear_mipmap, repeat_enable;
 
 // Town paving (TASK-274b, TownPavingMesh): the code is + 512 * ext, ext = 1 clean edge + 2 * walk
-// surface + 8 kerb + 16 sidewalk + 32 * paint + 256 / 512 earth verge on the left / right side after
-// all. On a paved side CUSTOM0.z = where the sidewalk begins, CUSTOM1.y = where it ends (metres from
-// the carriageway), CUSTOM0.w = 1 + how far the kerb is lowered, CUSTOM1.w = - the bays' depth.
-// On a cycle path (paint 1) CUSTOM0.z = metres along from its painted bicycle (not on a junction
-// patch: 0 there).
+// surface + 8 kerb + 16 sidewalk + 32 * paint + 256 / 512 earth verge on the left / right side
+// after all. On a paved side CUSTOM0.z = where the sidewalk begins, CUSTOM1.y = where it ends
+// (metres from the carriageway), CUSTOM0.w = 1 + how far the kerb is lowered, CUSTOM1.w = - the
+// bays' depth. On a cycle path (paint 1) CUSTOM0.z = metres along from its painted bicycle (not on
+// a junction patch: 0 there).
 // Per sidewalk surface: layer of `albedo_height`, metres per repeat, tint to its mean colour, kerb.
 uniform float walk_layer[4];
 uniform float walk_repeat_m[4];
@@ -131,7 +132,8 @@ float stripe(float d, float w) {
 	return 1.0 - smoothstep(w - aa, w + aa, abs(d));
 }
 
-// Share of a pixel `px` metres wide at `d` that lies in [lo, hi] (a thin line fades, never flickers).
+// Share of a pixel `px` metres wide at `d` that lies in [lo, hi] (a thin line fades, never
+// flickers).
 float cover(float d, float lo, float hi, float px) {
 	return clamp((min(hi, d + 0.5 * px) - max(lo, d - 0.5 * px)) / px, 0.0, 1.0);
 }
@@ -187,9 +189,10 @@ float vnoise(vec2 p) {
 			mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// The wear of a street on ULTRA (TASK-317c, scene_street.z > 0): repair patches with a sealed seam,
-// cracks, oil down the middle of the lanes and dirt washed against the edge `d` metres away (< 0 on
-// the carriageway) over scene_street.w metres. `street` = metres along and across; `px` metres a pixel.
+// The wear of a street with the battle look (TASK-317c, scene_street.z > 0): repair patches with a
+// sealed seam, cracks, oil down the middle of the lanes and dirt washed against the edge `d` metres
+// away (< 0 on the carriageway) over scene_street.w metres. `street` = metres along and across;
+// `px` metres a pixel.
 vec3 street_wear(vec3 road, vec2 m_xz, vec2 street, float d, float px) {
 	float wear = scene_street.z;
 	// Tones over tens of metres: laid and patched in different years.
@@ -222,8 +225,8 @@ vec3 street_wear(vec3 road, vec2 m_xz, vec2 street, float d, float px) {
 	return mix(road, soil, clamp(dirt * wear, 0.0, 0.85));
 }
 
-// Colour (rgb) and opacity (a) of a real road at this fragment; `roughness` out, `tilt` = how far the
-// normal leans towards the carriageway (the kerb's edge).
+// Colour (rgb) and opacity (a) of a real road at this fragment; `roughness` out, `tilt` = how far
+// the normal leans towards the carriageway (the kerb's edge).
 vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 	vec2 xz = world_pos.xz;
 	vec2 m_xz = xz / units_per_m;
@@ -285,7 +288,8 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 	if (paved) {
 		float ratio = 1.0;
 		if (asphalt_on) {
-			// The scanned asphalt's brightness over its mean, tinted by the class colour; flat far away.
+			// The scanned asphalt's brightness over its mean, tinted by the class colour; flat far
+			// away.
 			vec3 scan = texture(asphalt_albedo, xz / asphalt_repeat).rgb;
 			ratio = dot(scan, vec3(0.3333)) / max(dot(asphalt_mean, vec3(0.3333)), 0.001);
 			ratio = mix(clamp(ratio, 0.35, 2.2), 1.0, smoothstep(asphalt_fade.x, asphalt_fade.y, view_distance));
@@ -342,7 +346,7 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 			m = max(m, stripe(a - (half_m - edge_line_inset_m), marking_m));
 		}
 #ifdef SCENE_LOOK
-		// ULTRA: a line narrower than a pixel is as faint as its share of it.
+		// the battle look: a line narrower than a pixel is as faint as its share of it.
 		m *= clamp(2.0 * marking_m / px, 0.0, 1.0);
 #endif
 		road = mix(road, paint, m * 0.75 * (0.7 + 0.3 * vnoise(m_xz * 5.0)));
@@ -379,8 +383,9 @@ vec4 real_colour(float view_distance, out float roughness, out float tilt) {
 	if (clean) {
 		float shown = min(road_a.w, 1.0);
 		if (scene_street.z > 0.0 && !kerbed && paint_kind != 1 && paint_kind != 2 && !has_walk) {
-			// ULTRA: a soft edge that wanders over metres, gone before the ribbon ends; an open end
-			// (TownPavingMesh.end_fade_m) narrows to a rounded tip that runs out in patches.
+			// the battle look: a soft edge that wanders over metres, gone before the ribbon ends;
+			// an open end (TownPavingMesh.end_fade_m) narrows to a rounded tip that runs out in
+			// patches.
 			float wander = vnoise(m_xz * 0.5) * 0.55 + vnoise(m_xz * 1.7) * 0.3 + vnoise(m_xz * 6.1) * 0.15;
 			float gone = 1.0 - shown;
 			float rim = d + (paved ? 0.25 : 0.6) * wander + gone * gone * half_m;
@@ -480,7 +485,8 @@ void fragment() {
 		float pool = scene_puddle(wet_m, wet_px) * step(tilt, 0.0) * step(abs(across_m), road_b.x) * step(0.001, scene_wet.y);
 		float film = scene_wet.y * (0.75 + 0.25 * scene_noise(wet_m / 5.3));
 		ALBEDO *= mix(1.0, 0.5, film) * mix(1.0, 0.6, pool);
-		// The sky in the water by hand: with Godot's specular this shader takes a minute to compile.
+		// The sky in the water by hand: with Godot's specular this shader takes a minute to
+		// compile.
 		float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		float mirrored = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
 		EMISSION = wet_sky * mirrored * mix(0.3 * film, 1.0, pool);

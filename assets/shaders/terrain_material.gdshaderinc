@@ -87,8 +87,8 @@ uniform vec2 grass_tone_cells = vec2(1.2, 6.0);
 // Farmland parcel map (FieldParcels.bake, RG8): kind in red, parcel id * 2 + row orientation
 // (1 = rows run along x) in green. With real parcels (TASK-215b, RGB8) blue > 0 marks a real
 // parcel: blue - 1 is its row direction (FieldParcels.angle_code) and the land cover masks it by
-// COVER_PARCEL_MASK instead of the FIELD outline. parcel_rect = (x, z, 1 / width, 1 / height) in world units.
-// Off (the default battle) when the map has no fields.
+// COVER_PARCEL_MASK instead of the FIELD outline. parcel_rect = (x, z, 1 / width, 1 / height) in
+// world units. Off (the default battle) when the map has no fields.
 uniform bool parcels_on = false;
 // Riparian belt (TASK-223g): L8 signed distance to the belt's outer edge in metres (code =
 // 127.5 + m / belt_range_m x 127.5, VegetationMasks.bind_belt), bilinear. belt_rect = (x, z,
@@ -103,8 +103,9 @@ uniform float belt_jitter_m = 5.0;
 uniform float belt_noise_freq = 1.0;
 // Real parcels (TASK-215b): the exact edges (RealParcels.edge_image, RGB8 like parcel_map): per
 // texel near an edge its line (red: 1 + angle code, green: signed distance of the texel centre,
-// +-PARCEL_EDGE_RANGE_M metres over the coarser PARCEL_EDGE_TEXEL texels, blue: 1 + edge kind), so edges are the straight polygon edges at
-// every zoom instead of 5 m texel steps; balk half width (metres) per blue code.
+// +-PARCEL_EDGE_RANGE_M metres over the coarser PARCEL_EDGE_TEXEL texels, blue: 1 + edge kind), so
+// edges are the straight polygon edges at every zoom instead of 5 m texel steps; balk half width
+// (metres) per blue code.
 uniform bool parcel_edges_on = false;
 uniform sampler2D parcel_edges : filter_nearest, repeat_disable, hint_default_black;
 uniform vec4 parcel_balk_half_m = vec4(0.0, 0.0, 3.5, 5.0);
@@ -148,12 +149,13 @@ uniform vec2 parcel_slope = vec2(0.08, 0.14);
 // `true` farmland look (TASK-200, CropLook twins; off for `balanced`: nothing below runs). Per kind
 // the harvest-state colour (linear) and whether the parcel keeps the ground (grass) look.
 uniform bool crop_true = false;
-// ULTRA: the fields' structure (field_structure.gdshaderinc) in place of the patches and stripes.
+// the battle look: the fields' structure (field_structure.gdshaderinc) in place of the patches and
+// stripes.
 uniform bool fs_on = false;
 // The balks of the open land are grass, drawn as the meadow (no tracks run on them).
 uniform bool fs_grass_balk = false;
-// x: how much of its own colour a meadow has near and far, y: the share of the ground's tiled detail
-// map (ground_detail) left on a field, whose 9 m repeat showed as a weave.
+// x: how much of its own colour a meadow has near and far, y: the share of the ground's tiled
+// detail map (ground_detail) left on a field, whose 9 m repeat showed as a weave.
 uniform vec2 fs_ground = vec2(0.7, 0.25);
 uniform vec3 crop_harvest[10];
 uniform float crop_ground[10];
@@ -191,8 +193,8 @@ uniform vec3 town_tint[9];
 uniform vec3 town_mix_tint[9];
 uniform vec4 town_scale[9];
 uniform vec3 town_shows[9];
-// Border width in metres: between two classes, two soft (green) ones, a green one and trodden ground;
-// w: how much more than its share trodden ground counts.
+// Border width in metres: between two classes, two soft (green) ones, a green one and trodden
+// ground; w: how much more than its share trodden ground counts.
 uniform vec4 town_edge_m = vec4(1.0, 4.0, 1.6, 1.08);
 // The borders wander by x metres, y waves per metre.
 uniform vec2 town_warp = vec2(1.1, 0.167);
@@ -457,9 +459,9 @@ vec3 planar_detail(Planar c, float far_mix, mat2 far_rot, out vec2 ra) {
 	return n;
 }
 
-// The flat ground of town class `c` (> 0) at `m` metres (derivatives `dx`, `dy`, metres): its texture
-// tinted to the class's colour, with patches of the second one; `patches` = the soft brightness
-// noise (-1 .. 1), height in ah.a.
+// The flat ground of town class `c` (> 0) at `m` metres (derivatives `dx`, `dy`, metres): its
+// texture tinted to the class's colour, with patches of the second one; `patches` = the soft
+// brightness noise (-1 .. 1), height in ah.a.
 void town_surface(int c, vec2 m, vec2 dx, vec2 dy, mat2 far_rot, float patches, out vec4 ah, out vec3 n, out vec2 ra) {
 	vec4 scale = town_scale[c];
 	float mixed = 0.0;
@@ -800,16 +802,17 @@ GroundSurface ground_surface(
 				row_dir = vec2(cos(a), sin(a));
 				along = dot(xz_m, row_dir);
 			}
-			// The rows' angle code, 0.5 along x and 127.5 along z on a parcel without one; without the
-			// headland's turn, which the structure leaves out (one more register, rows_direction).
+			// The rows' angle code, 0.5 along x and 127.5 along z on a parcel without one; without
+			// the headland's turn, which the structure leaves out (one more register,
+			// rows_direction).
 			float field_code = real_parcel ? angle_code : 127.5 - 127.0 * rows_along_x;
 			float view_m = view_distance * metres_per_unit;
 			bool is_balk = kind == 8;
 			// The pixel footprint in metres (the far macro bake: its 2 m texels).
 			float foot_m = max(fw_m.x, fw_m.y);
-			// TASK-250b (parcel_variation.gdshaderinc, CropLook twins): next to a real parcel's exact
-			// edge the grass margin, then the headland whose rows run along the edge; a tractor
-			// entrance gap cuts both next to a track edge (bare, driven soil).
+			// TASK-250b (parcel_variation.gdshaderinc, CropLook twins): next to a real parcel's
+			// exact edge the grass margin, then the headland whose rows run along the edge; a
+			// tractor entrance gap cuts both next to a track edge (bare, driven soil).
 			float margin_k = 0.0;
 			float headland_k = 0.0;
 			float entrance_k = 0.0;
@@ -864,8 +867,8 @@ GroundSurface ground_surface(
 					furrow_colour = mix(furrow_colour, crop_harvest[kind] * 0.85, 0.85);
 				}
 			}
-			// The crop surface scan up close (faded out by camera distance; its albedo over its mean
-			// keeps the parcel's mean colour): between the rows, and by its share on them.
+			// The crop surface scan up close (faded out by camera distance; its albedo over its
+			// mean keeps the parcel's mean colour): between the rows, and by its share on them.
 			float near_k = 0.0;
 			CropScan scan;
 			scan.albedo_k = vec3(1.0);
@@ -971,8 +974,8 @@ GroundSurface ground_surface(
 					rough_ao.x = mix(rough_ao.x, grain.x, cover);
 				}
 				if (fs_on && !is_balk) {
-					// ULTRA: a mown share of the meadows, the parcel's shift and the structure, and
-					// far away its own colour instead of the satellite layer's.
+					// the battle look: a mown share of the meadows, the parcel's shift and the
+					// structure, and far away its own colour instead of the satellite layer's.
 					vec3 own = mix(albedo, crop_plant[kind], fs_ground.x);
 					if (fract(pid * 13.7 + 0.31) < harvest_share) {
 						own *= crop_harvest[kind] / max(crop_plant[kind], vec3(1e-3));
@@ -986,8 +989,8 @@ GroundSurface ground_surface(
 			}
 			albedo = mix(albedo, crop, cover);
 			if (material_on && cover > 0.0) {
-				// Relief (TASK-250c): the row ridges' slope and, up close, the scan's normal replace
-				// the ground layers' normal on the parcel; the parcel's roughness / AO.
+				// Relief (TASK-250c): the row ridges' slope and, up close, the scan's normal
+				// replace the ground layers' normal on the parcel; the parcel's roughness / AO.
 				vec2 n_dir = vec2(-row_dir.y, row_dir.x);
 				float row_k = 1.0 - smoothstep(row_distance_m.x, row_distance_m.y, view_m);
 				float slope = 0.0;

@@ -63,7 +63,7 @@ static var _load_mutex := Mutex.new()
 @export var footprint_m := 4.0
 @export var paving_m := 3.0
 ## No tree on a strip with hard ground within this distance on two opposite sides: the lane between
-## two car parks (ULTRA only; 0: only off the hard ground itself).
+## two car parks (battle look only; 0: only off the hard ground itself).
 @export var tree_hard_m := 0.0
 ## Street trees on the green strip: zones, spacing, distance from other streets, height (share of
 ## the species' height), cumulative shares of birch and oak.
@@ -116,8 +116,8 @@ static var _load_mutex := Mutex.new()
 @export var herb_weed_m := Vector2(0.4, 0.9)
 
 @export_group("Lawns")
-## Short tufts on lawns and rough grass (ULTRA only): tufts per square metre and how far they are
-## drawn; 0 for either: none. Their heights (lowest, highest) on a lawn and on rough grass.
+## Short tufts on lawns and rough grass (battle look only): tufts per square metre and how far they
+## are drawn; 0 for either: none. Their heights (lowest, highest) on a lawn and on rough grass.
 @export var lawn_per_m2 := 0.0
 @export var lawn_range_m := 0.0
 @export var lawn_height_m := Vector2(0.06, 0.14)
@@ -178,7 +178,7 @@ static func shipped() -> TownGreenRules:
 
 
 ## The table the next towns are built from: the shipped one, or the one of the running battle's look
-## (SceneLook.town_green on ULTRA, TASK-317c).
+## (SceneLook.town_green, battle look, TASK-317c).
 static func active() -> TownGreenRules:
 	return _active if _active != null else shipped()
 

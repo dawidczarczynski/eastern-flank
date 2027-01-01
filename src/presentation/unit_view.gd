@@ -36,8 +36,9 @@ var motion_pool: MotionFxPool
 var condition: UnitCondition
 ## (x: float, z: float) -> Terrain.Type under a point, set by BattleController (dust colour).
 var terrain_at: Callable
-## (x: float, z: float) -> height of the ground the player sees, set by BattleController on ULTRA:
-## the unit stands on it with its own wheels and feet (UnitFooting), not on the hex-sized slope.
+## (x: float, z: float) -> height of the ground the player sees, set by BattleController with the
+## battle look: the unit stands on it with its own wheels and feet (UnitFooting), not on the
+## hex-sized slope.
 var footing: Callable
 var on_step := Callable()  # called after every step of a move
 var unit_id: int

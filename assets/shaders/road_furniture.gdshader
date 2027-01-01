@@ -46,7 +46,8 @@ vec4 fetch(int i) {
 	return texelFetch(data, ivec2(i % WIDTH, i / WIDTH), 0);
 }
 
-// The sign id of the item: the (hash x set bits)-th set bit of the stretch's mask (RoadFurnitureItems.sign_type).
+// The sign id of the item: the (hash x set bits)-th set bit of the stretch's mask
+// (RoadFurnitureItems.sign_type).
 int pick_sign(int mask, uint h) {
 	int count = 0;
 	for (int b = 0; b < 16; b++) {
@@ -154,10 +155,10 @@ void fragment() {
 		}
 	}
 	if (scene_street.z > 0.0) {
-		// ULTRA (TASK-317g): weathered concrete, steel and paint, about as light as in the open. The
-		// shipped tones shone brighter than a sunlit wall: a white band along the expressway.
-		// Only what is brighter than that is held back; dark posts keep their tone, plates stay
-		// brighter so that their pictures can be read.
+		// the battle look (TASK-317g): weathered concrete, steel and paint, about as light as in
+		// the open. The shipped tones shone brighter than a sunlit wall: a white band along the
+		// expressway. Only what is brighter than that is held back; dark posts keep their tone,
+		// plates stay brighter so that their pictures can be read.
 		float light = dot(colour, vec3(0.2126, 0.7152, 0.0722));
 		float held = 0.15 + (light - 0.15) * (v_plate > 0.5 ? 0.6 : 0.3);
 		colour *= min(1.0, held / max(light, 0.001));

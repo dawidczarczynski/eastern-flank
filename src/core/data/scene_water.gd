@@ -1,6 +1,6 @@
 class_name SceneWater
 extends Resource
-## The water and its shores on the ULTRA quality level (TASK-317e, ADR 0052; its rivers TASK-331,
+## The water and its shores with the battle look (TASK-317e, ADR 0052; its rivers TASK-331,
 ## ADR 0054): colours, mirror, flow, bank, reeds, stones and jetties.
 ## data/visuals/scene_water.tres, part of SceneLook; lengths in metres, colours sRGB. Look data,
 ## read by the presentation layer (WaterSurfaces, WaterMirror, ShoreProps, TerrainGround,

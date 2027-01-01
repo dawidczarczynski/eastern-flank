@@ -145,8 +145,8 @@ uniform float shore_y_per_m;
 // ShoreField.sample: depth (metres, positive in the water), the depth's slope and the enclosure at
 // p (world units), bilinear over four texels; false when one has no data.
 #ifdef SHORE_NEAR_RIVER
-// The reed bands of ULTRA (TASK-331): `river` is the distance code to a river's edge as well (channel
-// B of the same texels; 255: none near).
+// The reed bands of the battle look (TASK-331): `river` is the distance code to a river's edge as
+// well (channel B of the same texels; 255: none near).
 #define SHORE_TEXEL vec3
 #define SHORE_CHANNELS rgb
 bool shore_sample_river(vec2 p, out float depth, out float slope, out float enclosure, out float river) {
@@ -442,7 +442,7 @@ int shrub_in_town(vec2 p, float roll, out int found) {
 	}
 	float density = found == TOWN_WASTE || found == TOWN_ROUGH ? shrub_clump_density(p) : 1.0;
 	if (lawn) {
-		// Bushes in groups on a mown lawn (ULTRA's table only).
+		// Bushes in groups on a mown lawn (the battle look's table only).
 		density = shrub_clump_density(p) * town_lawn_scrub;
 	}
 	if (roll >= town_scrub_chance[found] * density || keep >= (found == TOWN_GARDEN ? TOWN_KEEP_TREES : TOWN_KEEP_PLANTS)) {

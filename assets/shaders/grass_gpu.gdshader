@@ -4,23 +4,24 @@ render_mode cull_disabled, specular_disabled;
 // grass.gdshader (same cards, wind, root darkening), but every clump is derived from its grid cell
 // (grass_rules.gdshaderinc) in the vertex shader: a chunk is a MultiMesh of identity instances,
 // one per cell, with one surface per card kind (this material is one of them, `mode`: 0 grass,
-// 1 flowers, 2 reeds, 3 water lilies), so a cell's clump is drawn by the surface of its kind and collapsed by the
-// others. The colour is the ground's (the terrain's grass layers, tinted by the satellite layer
-// like the near ground) pulled towards the kind's colour. TASK-249: the core drops no clump by
-// distance: over its ring's band (grass_ring, VegetationRing) each clump sinks and blends into the
-// ground colour (none is left at `grass_reach`, where the terrain's own grass tone carries the
-// ground), while the far band grows in over the same band. Without a RenderingDevice only: with one
-// the core is compacted as well (grass_far_cells.glsl `core_band`). A second material set (far_band) draws the
-// view-following far band on a coarser grid where there is no compute (the far band is otherwise
-// compacted: grass_far_cells.glsl, grass_compacted.gdshader). A third set (reed_impostor, mode 2
-// only) draws the reed impostors: the lake reeds of the far grid as camera-facing cards of a solid reed belt beyond
-// the lake reed band (lake_reeds_only: core grid and cards, reach following the view), thinning in
-// where it thins out (grass_impostor_drawn) beyond the top of the picture; the core and the far
-// band draw no lake reed.
+// 1 flowers, 2 reeds, 3 water lilies), so a cell's clump is drawn by the surface of its kind and
+// collapsed by the others. The colour is the ground's (the terrain's grass layers, tinted by the
+// satellite layer like the near ground) pulled towards the kind's colour. TASK-249: the core drops
+// no clump by distance: over its ring's band (grass_ring, VegetationRing) each clump sinks and
+// blends into the ground colour (none is left at `grass_reach`, where the terrain's own grass tone
+// carries the ground), while the far band grows in over the same band. Without a RenderingDevice
+// only: with one the core is compacted as well (grass_far_cells.glsl `core_band`). A second
+// material set (far_band) draws the view-following far band on a coarser grid where there is no
+// compute (the far band is otherwise compacted: grass_far_cells.glsl, grass_compacted.gdshader). A
+// third set (reed_impostor, mode 2 only) draws the reed impostors: the lake reeds of the far grid
+// as camera-facing cards of a solid reed belt beyond the lake reed band (lake_reeds_only: core grid
+// and cards, reach following the view), thinning in where it thins out (grass_impostor_drawn)
+// beyond the top of the picture; the core and the far band draw no lake reed.
 
 #ifdef SCENE_LOOK
 #define SHORE_NEAR_RIVER
-// The reed belts of ULTRA (TASK-317e): only the two reed bands are compiled with SCENE_LOOK.
+// The reed belts of the battle look (TASK-317e): only the two reed bands are compiled with
+// SCENE_LOOK.
 #include "res://assets/shaders/scene_ground.gdshaderinc"
 #include "res://assets/shaders/scene_reeds.gdshaderinc"
 #endif
@@ -29,9 +30,9 @@ render_mode cull_disabled, specular_disabled;
 // First cell (x, z) and cell counts (x, z) of the chunk.
 instance uniform vec4 cells;
 
-// The draw range of the band (world units, from the camera) and the share where the thinning starts.
-// The far band (TASK-224: coarser grid, `size_k` x wider tufts, drawn from the core's fade to
-// `grass_reach`, which follows the view) knows the core's ring `core_reach` and where its own
+// The draw range of the band (world units, from the camera) and the share where the thinning
+// starts. The far band (TASK-224: coarser grid, `size_k` x wider tufts, drawn from the core's fade
+// to `grass_reach`, which follows the view) knows the core's ring `core_reach` and where its own
 // thinning starts (`far_fade_from` x grass_reach).
 uniform float grass_reach = 1.0;
 uniform float fade_from = 0.6;

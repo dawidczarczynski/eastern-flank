@@ -39,10 +39,10 @@ const WARM_UP_BOUNDS := 10000.0
 ## Whether tiles are built at once now (ChunkManager.building_at_once: loading screen,
 ## finish_chunks): then a new tile shows solid at once. Not set: never fades (tests, tools).
 var at_once := Callable()
-## The look of the ULTRA level (TASK-317d), set before `setup`: its facades, colours and the parts
-## on roofs and walls (SceneParts). Null: HIGH and LOW.
+## The battle look (TASK-317d), set before `setup`: its facades, colours and the parts
+## on roofs and walls (SceneParts). Null: LOW.
 var scene: SceneBuildings
-## What stands on the ULTRA buildings (null on HIGH and LOW).
+## What stands on the battle look's buildings (null on LOW).
 var parts: SceneParts
 
 var _set: BuildingSet
@@ -149,7 +149,7 @@ func _add_warm_up() -> void:
 	var custom := PackedFloat32Array()
 	custom.resize(12)
 	arrays[Mesh.ARRAY_CUSTOM0] = custom
-	if parts != null:  # as BuildingMeshes: the facades of the ULTRA level
+	if parts != null:  # as BuildingMeshes: the facades of the battle look
 		arrays[Mesh.ARRAY_CUSTOM1] = custom
 	var uvs := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
@@ -171,7 +171,7 @@ func end_warm_up() -> void:
 		parts.end_warm_up()
 
 
-## The facades of the ULTRA level (building_scene.gdshaderinc).
+## The facades of the battle look (building_scene.gdshaderinc).
 func _set_scene(material: ShaderMaterial) -> void:
 	var rows := SceneFacade.uniforms(scene)
 	for key: StringName in rows:

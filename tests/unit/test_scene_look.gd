@@ -1,6 +1,6 @@
 extends TestCase
-## The ground, streets, plants and paths of the ULTRA level (TASK-317c): SceneLook, SceneGround,
-## SceneTrees, SceneTreeMeshes. HIGH has none of them. What grows where: test_scene_places.gd.
+## The ground, streets, plants and paths of the battle look (TASK-317c): SceneLook, SceneGround,
+## SceneTrees, SceneTreeMeshes. LOW has none of them. What grows where: test_scene_places.gd.
 
 const Green := preload("res://tests/unit/test_town_green.gd")
 const Paving := preload("res://tests/unit/test_town_paving.gd")
@@ -21,7 +21,7 @@ func after_each() -> void:
 	MapScale.reset()
 
 
-static func ultra() -> TownGreenRules:
+static func scene() -> TownGreenRules:
 	return SceneLook.shipped().town_green
 
 
@@ -29,10 +29,10 @@ static func luma(c: Color) -> float:
 	return Vector3(c.r, c.g, c.b).dot(LUMA)
 
 
-func test_only_ultra_has_the_scene_look() -> void:
+func test_every_level_but_low_has_the_scene_look() -> void:
 	for level: int in GraphicsQuality.Level.values():
 		var features := GraphicsQuality.features(level)
-		var wanted := level == GraphicsQuality.Level.ULTRA
+		var wanted := level != GraphicsQuality.Level.LOW
 		assert_eq(features.get("scene_look", false), wanted, "level %d" % level)
 
 
@@ -71,11 +71,12 @@ func test_the_moods_light_the_units() -> void:
 	MapScale.reset()
 
 
-## The crop cards' vertex shader pays even for a branch it does not take: ULTRA has its own build.
-func test_only_ultra_compiles_the_ground_colours_into_the_crops() -> void:
+## The crop cards' vertex shader pays even for a branch it does not take: the battle look has its
+## own build.
+func test_only_the_battle_look_compiles_the_ground_colours_into_the_crops() -> void:
 	var shader := CropFarBand.SHADER
 	assert_false(_reads_the_ground_colours(shader))
-	assert_eq(SceneGround.shader_of(shader), shader, "HIGH's own")
+	assert_eq(SceneGround.shader_of(shader), shader, "LOW's own")
 	SceneGround.apply(SceneLook.shipped())
 	var variant := SceneGround.shader_of(shader)
 	assert_true(variant != shader)
@@ -87,7 +88,7 @@ func test_only_ultra_compiles_the_ground_colours_into_the_crops() -> void:
 	)
 	assert_true(names.has("crop_far_card") and names.has("card"), "it compiles")
 	SceneGround.apply(null)
-	assert_eq(SceneGround.shader_of(shader), shader, "HIGH after ULTRA")
+	assert_eq(SceneGround.shader_of(shader), shader, "LOW after the battle look")
 
 
 ## Whether the crop card code of `shader` asks for the ground colours without a define.
@@ -119,7 +120,7 @@ func test_bright_yellow_ground_turns_dark_and_green_or_brown() -> void:
 
 
 func test_the_species_of_the_towns_are_pinned() -> void:
-	var table := ultra()
+	var table := scene()
 	assert_eq(table.problem(), "")
 	# Cumulative birch, oak (oak and lime), alder (alder and aspen), spruce; the rest is pine.
 	var shares := {
@@ -139,7 +140,7 @@ func test_no_town_tree_stands_on_a_house_a_street_or_paving() -> void:
 	var houses := Green.hamlet(Rect2(20, 20, 90, 200))
 	var street := Paving.street(2)
 	var green := Green.green_of(
-		Paving.Town.new().fill(Rect2(0, 0, 250, 250), 4), [street], houses, ultra()
+		Paving.Town.new().fill(Rect2(0, 0, 250, 250), 4), [street], houses, scene()
 	)
 	var rules := Trees.rules_of(green)
 	var trees := Trees.trees_in(rules, Rect2(0, 0, 250, 250))
@@ -152,14 +153,14 @@ func test_no_town_tree_stands_on_a_house_a_street_or_paving() -> void:
 		assert_true(absf(p.y - 128.0) > 4.0 or p.x < 6.0 or p.x > 250.0, "%s on the street" % p)
 
 
-func test_the_ultra_table_is_active_only_while_it_is_used() -> void:
+func test_the_scene_table_is_active_only_while_it_is_used() -> void:
 	assert_eq(TownGreenRules.active(), TownGreenRules.shipped())
-	TownGreenRules.use(ultra())
-	assert_eq(TownGreenRules.active(), ultra())
+	TownGreenRules.use(scene())
+	assert_eq(TownGreenRules.active(), scene())
 	TownGreenRules.use(null)
 	assert_eq(TownGreenRules.active(), TownGreenRules.shipped())
-	assert_eq(TownGreenRules.shipped().lawn_scrub, 0.0, "HIGH: no shrubs on lawns")
-	assert_false(TownLawn.wanted(TownGreenRules.shipped()), "HIGH: no tufts")
+	assert_eq(TownGreenRules.shipped().lawn_scrub, 0.0, "LOW: no shrubs on lawns")
+	assert_false(TownLawn.wanted(TownGreenRules.shipped()), "LOW: no tufts")
 
 
 func test_the_forest_edge_has_an_uneven_top_and_shrubs_before_it() -> void:
@@ -186,7 +187,7 @@ func test_the_forest_edge_has_an_uneven_top_and_shrubs_before_it() -> void:
 	assert_true(heights.size() > 100 and spread >= 0.15, "%.3f of %d" % [spread, heights.size()])
 	assert_true(float(LookPreset.vegetation()["shrub_edge_k"]) >= 2.0)
 	LookPreset.set_mood({})
-	assert_eq(float(LookPreset.vegetation()["shrub_edge_k"]), 1.0, "HIGH as before")
+	assert_eq(float(LookPreset.vegetation()["shrub_edge_k"]), 1.0, "LOW as before")
 
 
 func test_the_trees_are_deterministic_within_budget_and_scale() -> void:
@@ -248,7 +249,7 @@ func test_the_two_tree_sets_do_not_mix() -> void:
 	assert_true(before[Mesh.ARRAY_VERTEX] != rich[Mesh.ARRAY_VERTEX])
 	SceneTrees.use(false)
 	var after := TreeMeshes.lod0(&"oak", 0).surface_get_arrays(0)
-	assert_eq(before[Mesh.ARRAY_VERTEX], after[Mesh.ARRAY_VERTEX], "HIGH's trees again")
+	assert_eq(before[Mesh.ARRAY_VERTEX], after[Mesh.ARRAY_VERTEX], "the shipped trees again")
 
 
 func test_distant_leaf_cards_keep_their_cover() -> void:

@@ -1,7 +1,7 @@
 class_name TrackLanes
 extends RefCounted
-## The grass and crops a vehicle runs over (TASK-317f, ULTRA): strips of the damage field's lane
-## channel (DamageStamp.lane), laid behind the vehicle as its track marks are revealed, and one
+## The grass and crops a vehicle runs over (TASK-317f, battle look): strips of the damage field's
+## lane channel (DamageStamp.lane), laid behind the vehicle as its track marks are revealed, and one
 ## under a vehicle at rest. Look only.
 
 ## Length of one strip of a move, and of the ground a standing vehicle has pressed flat (metres).

@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, specular_disabled;
-// The short grass of the towns' lawns on ULTRA (TASK-317c, TownPlacesField list LAWN): single
-// blades (TownPlaceMeshes._blades). INSTANCE_CUSTOM: r 0 lawn, 1 rough grass, g the tint, b how far
-// the tuft has blended into the ground (the end of its range), a the wind phase. The colour is the
-// ground's own (TownLookSettings colours through scene_ground), darker at the root. Seen steeply
-// from above blades are only specks, so there they lie down and take the ground's colour.
+// The short grass of the towns' lawns with the battle look (TASK-317c, TownPlacesField list LAWN):
+// single blades (TownPlaceMeshes._blades). INSTANCE_CUSTOM: r 0 lawn, 1 rough grass, g the tint, b
+// how far the tuft has blended into the ground (the end of its range), a the wind phase. The colour
+// is the ground's own (TownLookSettings colours through scene_ground), darker at the root. Seen
+// steeply from above blades are only specks, so there they lie down and take the ground's colour.
 
 #include "res://assets/shaders/wind.gdshaderinc"
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"

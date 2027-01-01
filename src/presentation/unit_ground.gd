@@ -1,8 +1,8 @@
 class_name UnitGround
 extends RefCounted
-## The ground units stand on with the ULTRA look (TASK-317f): the drawn ground (MapView.
+## The ground units stand on with the battle look (TASK-317f): the drawn ground (MapView.
 ## drawn_ground_height) sunk into its craters, never below the water (as the rules' surface that
-## HIGH uses), and on a river bridge its deck. World units, main thread.
+## LOW uses), and on a river bridge its deck. World units, main thread.
 
 ## Side of the squares the bridges are remembered in.
 const CELL := 0.25

@@ -59,7 +59,7 @@ const SALT_HIGH_SIDE := 3
 ## MIN_ANNEX_RISE_M for the annex).
 const ANNEX_STEP_M := 0.5
 const MIN_ANNEX_RISE_M := 0.3
-## Tagged roof materials that ULTRA takes for a pitched roof (`made_flat`).
+## Tagged roof materials that the battle look takes for a pitched roof (`made_flat`).
 const PITCHED_MATERIALS: Array[String] = [
 	"roof_tiles", "metal", "slate", "thatch", "wood", "copper", "asphalt_shingle", "zinc"
 ]
@@ -261,10 +261,10 @@ class Surface:
 
 
 ## The mass of building `index` of `geometry` at `lod` (0 full, 1 boxes + roof of the same plan).
-## `flat_from` > 0 (ULTRA, TASK-317d, `made_flat`): a building with that many storeys and no tagged
-## roof gets a flat roof at its full height (untagged towers would be long barns with a gable), and
-## the chimneys are only planned, not built (SceneParts builds them, visible farther). Flat-roofed
-## buildings keep their whole outline at LOD1.
+## `flat_from` > 0 (battle look, TASK-317d, `made_flat`): a building with that many storeys and no
+## tagged roof gets a flat roof at its full height (untagged towers would be long barns with a
+## gable), and the chimneys are only planned, not built (SceneParts builds them, visible farther).
+## Flat-roofed buildings keep their whole outline at LOD1.
 static func build(
 	geometry: BuildingGeometry,
 	index: int,
@@ -277,7 +277,8 @@ static func build(
 		return _empty()
 	var round_kind := BuildingExtras.round_kind(int(geometry.types[index]))
 	if geometry.is_point(index) or round_kind != "":
-		# Points and silo / tower footprints are round masses; a point of another type builds nothing.
+		# Points and silo / tower footprints are round masses; a point of another type builds
+		# nothing.
 		if round_kind == "":
 			return _empty()
 		return BuildingExtras.build_round(geometry, index, round_kind, lod, skirt_m)
@@ -374,10 +375,11 @@ static func build(
 		overhang = defaults.flat_overhang_m if shape == Roof.FLAT else defaults.overhangs_m[cls]
 
 	# LOD1: a rectangle plan whose outline has no more corners than its boxes keeps the outline (the
-	# walls, and so the facades of TASK-316, are LOD0's), others as boxes; a polygon plan extruded as
-	# it is when it is small, else its outer ring cut to LOD1_RING_VERTICES (bounds kept) without
+	# walls, and so the facades of TASK-316, are LOD0's), others as boxes; a polygon plan extruded
+	# as it is when it is small, else its outer ring cut to LOD1_RING_VERTICES (bounds kept) without
 	# courtyards.
-	# ULTRA keeps the outline of flat-roofed buildings: their facades and balconies follow it.
+	# the battle look keeps the outline of flat-roofed buildings: their facades and balconies follow
+	# it.
 	var wall_rings := rings
 	if lod > 0 and flat_from > 0 and shape == Roof.FLAT:
 		pass
@@ -457,9 +459,9 @@ static func build(
 	}
 
 
-## Whether ULTRA gives building `index` of class `cls` a flat roof: at least `flat_from` storeys (0:
-## never) and no roof shape, or material of a pitched roof, in its tags. The mass, its colours and
-## the silhouette all ask here.
+## Whether the battle look gives building `index` of class `cls` a flat roof: at least `flat_from`
+## storeys (0: never) and no roof shape, or material of a pitched roof, in its tags. The mass, its
+## colours and the silhouette all ask here.
 static func made_flat(geometry: BuildingGeometry, index: int, cls: String, flat_from: int) -> bool:
 	if (
 		flat_from <= 0

@@ -6,7 +6,7 @@ extends RefCounted
 ## ground, so a slope opens no gap. Vertex colour rgb linear, a the role (ROLE_* / 4, what
 ## town_prop.gdshader tints); UV2.x the Prop the vertex belongs to, -1 any.
 
-## Blades of a lawn tuft (ULTRA).
+## Blades of a lawn tuft (battle look).
 const BLADES := 16
 const ROLE_PLAIN := 0
 const ROLE_STONE := 1

@@ -1,12 +1,12 @@
 class_name WaterMirror
 extends Node
-## The planar mirror of the lakes on ULTRA (TASK-317e, ADR 0052): a second camera mirrored on the
-## level of the lake nearest to the view draws banks, trees and houses into a small picture, which
-## water_lake_scene.gdshader lays over the mirrored clouds. The picture is drawn without light
-## (Viewport.DEBUG_DRAW_UNSHADED: no shadow cascades, no second light pass) on a clear background,
-## so its alpha is the outline of what stands before the sky. Off while no lake is near and in view.
-## A mirrored camera would turn the picture inside out; this one is the mirrored camera turned
-## upside down, so the shader reads it with V flipped and front faces stay front faces.
+## The planar mirror of the lakes with the battle look (TASK-317e, ADR 0052): a second camera
+## mirrored on the level of the lake nearest to the view draws banks, trees and houses into a small
+## picture, which water_lake_scene.gdshader lays over the mirrored clouds. The picture is drawn
+## without light (Viewport.DEBUG_DRAW_UNSHADED: no shadow cascades, no second light pass) on a clear
+## background, so its alpha is the outline of what stands before the sky. Off while no lake is near
+## and in view. A mirrored camera would turn the picture inside out; this one is the mirrored camera
+## turned upside down, so the shader reads it with V flipped and front faces stay front faces.
 
 const NODE := "WaterMirror"
 ## The mirror sees this much more than the screen, for ripples at its edge.

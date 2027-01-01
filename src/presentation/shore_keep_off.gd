@@ -1,9 +1,9 @@
 class_name ShoreKeepOff
 extends RefCounted
-## Where nothing of a river's shore may stand on ULTRA (TASK-331): the ways over the water – roads
-## and paths, railways – and the discs of the data's bridges and fords. Read by the reeds
-## (ShoreField.add_rivers) and the stones (ShoreProps) of the rivers. Metres, the frame of the water
-## network; read-only once made, so worker threads share it.
+## Where nothing of a river's shore may stand with the battle look (TASK-331): the ways over the
+## water – roads and paths, railways – and the discs of the data's bridges and fords. Read by the
+## reeds (ShoreField.add_rivers) and the stones (ShoreProps) of the rivers. Metres, the frame of the
+## water network; read-only once made, so worker threads share it.
 
 const CELL_M := 50.0
 ## Half width of a railway's bed.

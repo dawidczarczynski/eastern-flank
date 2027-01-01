@@ -309,8 +309,8 @@ static func compute_block() -> Std430Block:
 
 
 ## Render thread (CompactedScatterLayer): the rules' textures, then the damage field where its lanes
-## count (ULTRA: crops lie flat where vehicles drove), else a stand-in (the crops read no damage:
-## damage_on is 0). The mid band's pass binds the same.
+## count (battle look: crops lie flat where vehicles drove), else a stand-in (the crops read no
+## damage: damage_on is 0). The mid band's pass binds the same.
 func compute_textures() -> Array:
 	var result: Array = []
 	for name in COMPUTE_TEXTURES:

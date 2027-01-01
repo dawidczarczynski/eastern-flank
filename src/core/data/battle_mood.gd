@@ -1,13 +1,13 @@
 class_name BattleMood
 extends Resource
-## Light and air of a battle on the ULTRA quality level (TASK-317b, ADR 0049): sun, clouds, sky,
+## Light and air of a battle with the battle look (TASK-317b, ADR 0049): sun, clouds, sky,
 ## haze, sun shafts and colour grade of one time of day and weather. data/visuals/moods/<name>.tres;
 ## distances and heights in metres (the view converts them with MapScale), colours sRGB.
 ## Look data, read by the presentation layer (LookPreset.set_mood, MoodAir).
 
 const DIR := "res://data/visuals/moods/"
 const NAMES: Array[StringName] = [&"storm", &"haze", &"clear", &"rain", &"dusk"]
-## Every ULTRA battle until a battle picks its own (TASK-324).
+## Every battle with the look until a battle picks its own (TASK-324).
 const DEFAULT_NAME := &"storm"
 const ENV := "EF_MOOD"
 
