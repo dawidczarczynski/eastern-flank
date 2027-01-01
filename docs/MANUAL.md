@@ -386,8 +386,8 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Mission and goals | O, the Goals button, or a click on the mission line |
 | Pause | Menu (top left), or Esc with nothing selected; Esc again closes it |
 | Result of a campaign battle: back to the map | Enter, or Back to the map |
-| Movement speed ×1, ×4 or ×16 | T (the game remembers it) |
-| Bring all moving units to their destinations | Space |
+| Movement speed ×1, ×4 or ×16 | T, or the row under the time line while units move (the game remembers it) |
+| Bring all moving units to their destinations | Space, or **Skip** in the same row |
 | Pan the camera | Left-drag, or W A S D / arrow keys |
 | Rotate the camera | Right-drag, or Q / E |
 | Zoom | Mouse wheel, or the row above the minimap: it shows how far the camera is, **−** and **+** zoom one step, and a click or drag on the line sets the distance (each notch changes the distance by 25 %, about 25 notches from furthest to closest; the closest view is 25 m and the furthest 6.5 km from the point you look at, looking towards the horizon and at least 2 m above the ground. The camera tilts toward the horizon as you zoom in and looks almost straight down when zoomed out; it never dips below the ground. Panning is slower the closer you are. A battle opens at about 1.9 km from the point you look at. Roads within about 1 km of the start view are there from the first frame; farther roads, and roads in a new area you move the camera to, fade in gently within the first seconds) |

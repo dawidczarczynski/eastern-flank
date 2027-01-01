@@ -23,6 +23,9 @@ signal mission_pressed
 signal action_pressed(id: StringName)
 ## An own unit was clicked in the ribbon or any unit on the minimap.
 signal unit_chosen(id: int)
+## The row shown while units move (MovementTempoRow).
+signal tempo_chosen(tempo: int)
+signal skip_moves_pressed
 
 const ACTION_RESET_VIEW := &"reset_view"
 const ACTION_SAVE := &"save"
@@ -89,6 +92,7 @@ var _hidden_for_result: Array[CanvasItem] = []
 var _losses: BattleLosses
 var _setup: BattleSetup
 var _toast := Toast.new()
+var _tempo_row := MovementTempoRow.new()
 ## What the waiting order needs, one line under the time line.
 var _prompt := HudMapText.new("", 13, HudColors.ICE, true)
 var _order_words := ""  # about the order the cursor points at; stands instead of the facts
@@ -624,6 +628,15 @@ func show_toast(message: String) -> void:
 	_toast.show_message(tr(message), HudColors.WARN_TEXT)
 
 
+## `movers` units are on their way at `tempo` times their real speed; 0 = the row is hidden.
+func show_movement(movers: int, tempo: int) -> void:
+	_tempo_row.show_movement(movers, tempo)
+
+
+func tempo_row() -> MovementTempoRow:
+	return _tempo_row
+
+
 ## The line about the waiting order under the time line (translated); "" = none.
 func show_prompt(words: String) -> void:
 	_prompt.visible = words != ""
@@ -647,7 +660,7 @@ func free_area() -> Rect2:
 ## The parts of the HUD inside `free_area`.
 func covered() -> Array[Rect2]:
 	var boxes: Array[Rect2] = []
-	for part: Control in [menu, _row, _minimap, _mission, _prompt, _toast, _log_box]:
+	for part: Control in [menu, _row, _minimap, _tempo_row, _mission, _prompt, _toast, _log_box]:
 		if part.is_visible_in_tree() and part.size.x > 0.0 and part.size.y > 0.0:
 			boxes.append(part.get_global_rect())
 	boxes.append_array(_notes.boxes())
@@ -720,6 +733,8 @@ func _build_notices() -> void:
 	_mission.gui_input.connect(_on_mission_input)
 	_mission.hide()
 	_prompt.hide()
-	for part: Control in [_mission, _prompt, _toast]:
+	_tempo_row.tempo_chosen.connect(func(tempo: int) -> void: tempo_chosen.emit(tempo))
+	_tempo_row.skip_pressed.connect(func() -> void: skip_moves_pressed.emit())
+	for part: Control in [_tempo_row, _mission, _prompt, _toast]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_notices.add_child(part)

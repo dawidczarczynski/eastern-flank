@@ -1243,3 +1243,8 @@ PLATOON_LAUNCHERS_ONE %d,%d launcher,%d wyrzutnia
 PLATOON_LAUNCHERS_FEW %d,%d launchers,%d wyrzutnie
 PLATOON_LAUNCHERS_MANY %d,%d launchers,%d wyrzutni
 Movement speed ×%d,Movement speed ×%d,Tempo ruchu ×%d
+On the way: %d,On the way: %d,W drodze: %d
+Skip,Skip,Pomiń
+Space,Space,Spacja
+TIP_SKIP_MOVES,Bring every moving unit to its destination at once,Postaw wszystkie jadące jednostki od razu u celu
+TIP_MOVEMENT_SPEED,How many times faster than in reality the units move,Ile razy szybciej niż w rzeczywistości poruszają się jednostki

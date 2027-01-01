@@ -986,9 +986,9 @@ func _tempo_key(key: InputEventKey) -> bool:
 	if key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
 		return false
 	if key.keycode == KEY_T:
-		set_tempo(GameSettings.next_tempo(_tempo))
-		GameSettings.save_tempo(_tempo)
-		_hud.show_toast(tr("Movement speed ×%d") % _tempo)
+		_choose_tempo(GameSettings.next_tempo(_tempo))
+		if _move_tweens.is_empty():  # else the row under the time line shows it
+			_hud.show_toast(tr("Movement speed ×%d") % _tempo)
 		return true
 	if key.keycode == KEY_SPACE and not _move_tweens.is_empty():
 		skip_moves()
@@ -1944,6 +1944,8 @@ func _build_hud_root() -> void:
 	_hud.fight_again_pressed.connect(fight_again_battle)
 	_hud.change_setup_pressed.connect(change_setup)
 	_hud.main_menu_pressed.connect(_to_main_menu)
+	_hud.tempo_chosen.connect(_choose_tempo)
+	_hud.skip_moves_pressed.connect(skip_moves)
 	_hud.end_turn_pressed.connect(_on_end_turn_pressed)
 	_hud.place_rest_pressed.connect(_on_place_rest_pressed)
 	_hud.action_pressed.connect(_on_action_pressed)
@@ -2297,6 +2299,7 @@ func _play_ready_events() -> void:
 		_start_event(event)
 	_pumping = false
 	_playing = not _running.is_empty()
+	_hud.show_movement(_move_tweens.size(), _tempo)
 	if not _is_playing_events():
 		_burst_speed = 1.0
 		_volley_speed = 1.0
@@ -2351,6 +2354,13 @@ func _on_event_shown(event: Dictionary, tween: Tween) -> void:
 			break
 	_move_tweens.erase(tween)
 	_play_ready_events()
+
+
+## The player's choice: it is kept for the next battles.
+func _choose_tempo(tempo: int) -> void:
+	set_tempo(tempo)
+	GameSettings.save_tempo(tempo)
+	_hud.show_movement(_move_tweens.size(), tempo)
 
 
 ## Units move `tempo` times as fast as in reality from now on, those on their way too.

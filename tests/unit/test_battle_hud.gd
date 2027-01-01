@@ -264,3 +264,24 @@ func test_a_campaign_battle_leads_back_to_the_map() -> void:
 	assert_eq(_hud.report_button(), screen.report)
 	assert_true(screen.report.visible)
 	assert_false(screen.fight_again.visible or screen.main_menu.visible)
+
+
+func test_the_speed_of_movement_shows_only_while_units_move() -> void:
+	var row := _hud.tempo_row()
+	assert_false(row.visible)
+	_hud.show_movement(3, 4)
+	assert_true(row.visible)
+	assert_eq(row.words(), _t("On the way: %d") % 3)
+	var got: Array = []
+	_hud.tempo_chosen.connect(func(tempo: int) -> void: got.append(tempo))
+	_hud.skip_moves_pressed.connect(func() -> void: got.append("skip"))
+	for i in GameSettings.TEMPOS.size():
+		assert_eq(row.part_at(row.tempo_box(i).get_center()), i)
+		row.press(i)
+	var end := Vector2(row.custom_minimum_size.x - 2.0, 5.0)
+	assert_eq(row.part_at(end), MovementTempoRow.SKIP)
+	row.press(row.part_at(end))
+	row.press(row.part_at(Vector2(1, 1)))
+	assert_eq(got, [1, 4, 16, "skip"])
+	_hud.show_movement(0, 4)
+	assert_false(row.visible)
