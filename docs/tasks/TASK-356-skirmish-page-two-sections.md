@@ -1,6 +1,6 @@
 # TASK-356: Skirmish page in two sections, readable choice of both brigades
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (main menu)
 - **Depends on**: TASK-345d
 - **Sections**: GDD "Skirmish", docs/design/hud_v4/skirmish-setup.html (variant A)
