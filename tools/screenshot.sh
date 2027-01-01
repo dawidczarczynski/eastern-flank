@@ -23,7 +23,7 @@
 #   EF_LOOK_STUDY=<name>[+<name>...] renders a look of the graphics study (TASK-317a, tools/look_study.gd; also tools/perf.sh --suite); SCREENSHOT_CLEAN=hud,panels,decor,units,markers leaves those layers out of the picture
 #   EF_MOOD=storm|haze|clear|rain|dusk picks the light and weather of the ULTRA level (TASK-317b, data/visuals/moods/; default storm)
 #   SCREENSHOT_MIN_DISTANCE=<0.05-7> lets SCREENSHOT_CAMERA / SCREENSHOT_FOCUS zoom closer than the game allows (below 0.18)
-#   SCREENSHOT_NEAR=1 (TASK-317d; also tools/perf.sh) at: / view: shots and suite views switch the near terrain and the full buildings (LOD0) on by the camera's distance, as play does; off (default), a battle that starts far out shows and measures its coarser LODs up close, as every recorded suite row did
+#   SCREENSHOT_NEAR=1 (TASK-317d) at: / view: shots switch the near terrain and the full buildings (LOD0) on by the camera's distance, as play does; off (default), a battle that starts far out shows its coarser LODs up close. The frame suite always has them on (TASK-328); SCREENSHOT_NEAR=0 with tools/perf.sh --suite measures without them
 #   LOAD_FULL=1 (default; TASK-275m) the loading screen builds every chunk layer's whole ring and waits for the terrain macro bakes, so shots and timings are deterministic; LOAD_FULL=0 loads as the game does (only the start view, the rest streams in after the first frame; tools/load_time.sh)
 #   SCREENSHOT_COLD=1 (tools/perf.sh --suite --cold, TASK-239) runs with the Godot pipeline cache off and a throw-away user dir (Windows build; the run uses its own copy of the mirror with an override.cfg, removed afterwards)
 # Exit codes: 0 saved, 1 blank image / script error / failure, 2 no display or invalid arguments,

@@ -43,6 +43,10 @@ func _init(root: Window, battle: Node, group_name: String) -> void:
 	error = parsed["error"]
 	if error != "":
 		return
+	# As in play (TASK-328); SCREENSHOT_NEAR=0 measures without them.
+	if parsed["near_layers"] and OS.get_environment("SCREENSHOT_NEAR") != "0":
+		if &"debug_near_layers" in battle:
+			battle.set(&"debug_near_layers", true)
 	_hitches = FrameHitches.new(float(parsed["hitch_ms"]), SETTLE_FRAMES, SAMPLE_FRAMES)
 	_group = parsed["group"]
 	_views = _group["views"]
@@ -62,6 +66,7 @@ func _init(root: Window, battle: Node, group_name: String) -> void:
 ## The group `group_name` of the views file `text`: {"group": Dictionary, "error": String,
 ## "hitch_ms": float}. A view needs a `name` (no spaces); `focus` is four numbers; `stress` must
 ## be the last view; `first_fight` needs a focus and may only be followed by the `stress` view.
+## `near_layers` (a good group only): whether the near terrain and the full buildings are on.
 ## The file's top-level `hitch_ms` (frames over it count as hitches) must be positive.
 ## `qualities` may give the quality level `level_name` its own hitch_ms.
 static func parse(text: String, group_name: String, level_name := "") -> Dictionary:
@@ -107,7 +112,12 @@ static func parse(text: String, group_name: String, level_name := "") -> Diction
 					return {
 						"group": {}, "error": "view '%s': %s" % [view_name, error], "hitch_ms": 0.0
 					}
-		return {"group": group, "error": "", "hitch_ms": hitch_ms}
+		return {
+			"group": group,
+			"error": "",
+			"hitch_ms": hitch_ms,
+			"near_layers": bool((data as Dictionary).get("near_layers", false)),
+		}
 	return {"group": {}, "error": "no group '%s' in the views file" % group_name, "hitch_ms": 0.0}
 
 

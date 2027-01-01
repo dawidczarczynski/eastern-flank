@@ -467,14 +467,14 @@ OTHER_DEVICE_LOG = LOG.replace("AMD - Radeon RX 580 Series", "NVIDIA GeForce RTX
 
 
 class NearLayersTest(unittest.TestCase):
-	"""tools/perf.sh never records or compares a run with the near layers on (TASK-317d)."""
+	"""tools/perf.sh never records or compares a run with the near layers forced off (TASK-328)."""
 
 	def test_record_and_compare_are_refused(self):
 		script = Path(__file__).with_name("perf.sh")
 		for option in ("--record", "--compare"):
 			run = subprocess.run(
 				["bash", str(script), "--suite", option],
-				env={**os.environ, "SCREENSHOT_NEAR": "1"},
+				env={**os.environ, "SCREENSHOT_NEAR": "0"},
 				capture_output=True,
 				text=True,
 				timeout=20,
@@ -640,6 +640,12 @@ class ViewsFileTest(unittest.TestCase):
 			for part in ("", '"terrain": "38:34",', '"terrain": "1:2",')
 		]
 		self.assertEqual(len(set(hashes)), 3)
+
+	def test_the_near_layers_belong_to_every_view_hash(self):
+		text = '{%s "groups": [{"name": "g", "views": [{"name": "v"}]}]}'
+		without = perf_history.view_hashes(text % "")
+		self.assertNotEqual(perf_history.view_hashes(text % '"near_layers": true,'), without)
+		self.assertEqual(perf_history.view_hashes(text % '"near_layers": false,'), without)
 
 	def test_the_views_file_has_a_budget_of_16_6_ms(self):
 		budgets = perf_history.view_budgets(perf_history.VIEWS_PATH.read_text())

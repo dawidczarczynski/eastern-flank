@@ -76,8 +76,8 @@ var campaign := false
 ## result screen as a single one. Null otherwise.
 var skirmish: SkirmishRun = null
 ## debug_focus_point also switches the near terrain and the full buildings (LOD0) by the camera's
-## distance, as play does (SCREENSHOT_NEAR=1, TASK-317d). Off: the stills and the frame suite keep
-## what the start camera had, as every recorded row did.
+## distance, as play does (SCREENSHOT_NEAR=1, TASK-317d; the frame suite, TASK-328). Off: the stills
+## keep what the start camera had.
 var debug_near_layers := false
 ## Open the battle with the deployment phase of the human's side (asked for by
 ## BattleOptions.deployment_requested; the screenshot tool sets it for `deploy:` shots). Cleared

@@ -170,7 +170,8 @@ def _kinds(text):
 def view_hashes(views_text):
 	"""{(group, view): short hash of the view's definition} of a perf_views.json text."""
 	hashes = {}
-	for group in json.loads(views_text)["groups"]:
+	data = json.loads(views_text)
+	for group in data["groups"]:
 		for view in group["views"]:
 			# The map and the view itself; the group's other views do not belong to it, nor does the
 			# view's budget (it judges the numbers, it does not change them). "scale_preset" stays
@@ -182,6 +183,8 @@ def view_hashes(views_text):
 			}
 			if group.get("terrain"):  # only then, so the hashes of the scenario groups stay
 				parts["terrain"] = group["terrain"]
+			if data.get("near_layers"):  # the near terrain and full buildings (TASK-328)
+				parts["near_layers"] = True
 			definition = json.dumps(parts, sort_keys=True)
 			hashes[(group["name"], view["name"])] = hashlib.sha1(definition.encode()).hexdigest()[:8]
 	return hashes
