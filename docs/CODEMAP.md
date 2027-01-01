@@ -473,6 +473,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TerrainTextures` – The seven CC0 ground layers of the terrain shader (TASK-055, credits in (`terrain_textures.gd`)
 - `TerrainViewController` – Devtools terrain viewer (docs/TOOLS.md, not part of the game): the battle scene's terrain… (`terrain_view_controller.gd`)
 - `TheatreMargin` – The real land beyond an imported battle map (TASK-204): the theatre's tactical layer (TAS… (`theatre_margin.gd`)
+- `TownAhead` – Chooses the street furniture and the fences of the towns before the camera gets there (TA… (`town_ahead.gd`)
 - `TownCyclePaths` – Where the cycle paths carry their painted bicycle (TASK-314): every `cycle_symbol_every_m… (`town_cycle_paths.gd`)
 - `TownFenceCrowd` – What a line of the town fences (TASK-274f) keeps off beside the ground itself: poles, sta… (`town_fence_crowd.gd`)
 - `TownFenceField` – Draws the fences, walls, heating pipes, transformer stations and power lines of the towns… (`town_fence_field.gd`)

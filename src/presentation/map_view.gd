@@ -179,6 +179,8 @@ var _lines_cut: TreeLines.Cut
 var _town_green: TownGreen
 ## The fences, pipes and power lines of the towns (TASK-274f; null: none), the job of their index.
 var _town_fences: TownFenceField
+## Chooses what stands in the towns before the camera gets there (null: nothing to choose).
+var _town_ahead: TownAhead
 var _cars: SceneCars
 var _fence_index: WorkerJob
 var _fence_rules: TownFenceRules
@@ -226,6 +228,7 @@ func _notification(what: int) -> void:
 			_lines_cut.result()
 		if _town_green != null:
 			_town_green.discard()
+		_drop_town_ahead()
 		_drop_fence_index()
 		if _terrain != null:
 			_terrain.wait()
@@ -268,6 +271,9 @@ func _process(delta: float) -> void:
 	if _buildings != null:
 		_buildings.advance_fades(delta)
 	_watch_rings()
+	if _town_ahead != null and _chunks.has_target():
+		var target := _chunks.target() * MapScale.metres_per_unit
+		_town_ahead.process(target, _chunks.is_settled() and not _chunks.loading)
 	_follow_viewport_camera()
 	_vegetation.process()
 	_update_buildings()
@@ -305,6 +311,7 @@ func build(grid: HexGrid) -> void:
 	_paused_at = Time.get_ticks_usec()
 	LoadTimeline.stage("reset")
 	TownGreen.load_rules()  # before any worker of this build asks for one
+	_drop_town_ahead()
 	_town_fences = null
 	_cars = null
 	_drop_fence_index()
@@ -1286,6 +1293,23 @@ func _add_town_furniture() -> void:
 		_furniture.set_town(made)
 	await _add_town_fences(made)
 	_add_cars(made)
+	# TOWN_AHEAD=0: a chunk chooses what nobody has chosen yet, as before (measurements).
+	if _furniture.town != null and OS.get_environment("TOWN_AHEAD") != "0":
+		var area := _lattice.rect()
+		var mpu := MapScale.metres_per_unit
+		_town_ahead = TownAhead.new(
+			made,
+			_furniture.planner(),
+			_town_fences.fences if _town_fences != null else null,
+			Rect2(area.position * mpu, area.size * mpu),
+			RoadFurnitureField.CHUNK_UNITS * mpu
+		)
+
+
+func _drop_town_ahead() -> void:
+	if _town_ahead != null:
+		_town_ahead.stop()
+	_town_ahead = null
 
 
 ## The parked cars (quality "scene_look", ULTRA, TASK-317f): after the street furniture and the

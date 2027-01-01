@@ -401,7 +401,7 @@ static func village_site(
 
 
 func _find_village_shelter(centre: Vector2) -> Dictionary:
-	_context()
+	_paving.prepare_base(_town.index)
 	var roads := _paving.roads()
 	# [distance, run, s] of the nearest point of every road of the classes.
 	var found: Array = []
@@ -425,12 +425,29 @@ func _find_village_shelter(centre: Vector2) -> Dictionary:
 			found.append(best)
 	found.sort()
 	for road: Array in found.slice(0, _rules.village_roads_tried):
+		_look_around(road[1], road[2])
 		for shift in _rules.village_shifts_m:
 			for side: int in [1, 0]:
 				var item := _shelter_at(road[1], road[2] + shift, side)
 				if not item.is_empty() and _space.clear(item):
 					return item
 	return {}
+
+
+## Takes in what stands around the places tried on `run` about `s` and nothing else: the whole
+## village (600 m across) took ~130 ms on a chunk's worker (TASK-315).
+func _look_around(run: int, s: float) -> void:
+	var box := Rect2()
+	for shift in _rules.village_shifts_m:
+		var at := _on_course(run, s + shift, 0)
+		if at.is_empty():
+			continue
+		box = box.expand(at["p"]) if box.has_area() else Rect2(at["p"], Vector2.ONE * 0.1)
+	# The junctions that keep a shelter off, and the cells of the index around an item.
+	var reach := maxf(_rules.shelter_junction_m, 2.0 * TownFurnitureSpace.CELL_M)
+	_area = box.grow(reach + _rules.road_reach_m + _rules.shelter_size_m.x)
+	_space = TownFurnitureSpace.new(_town)
+	_context()
 
 
 ## A shelter beside `run` at `s` (not yet tested against the ground); {}: not there.

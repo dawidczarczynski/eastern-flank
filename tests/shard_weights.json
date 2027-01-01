@@ -208,8 +208,8 @@
 8
 ],
 "test_brigade_battle.gd": [
-2072,
-2072
+3728,
+3728
 ],
 "test_brigade_builder_model.gd": [
 192,
@@ -372,8 +372,8 @@
 6
 ],
 "test_combat_metres.gd": [
-2709,
-2709
+4815,
+4815
 ],
 "test_combat_rolls.gd": [
 55,
@@ -656,8 +656,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-16425,
-16425
+5872,
+5872
 ],
 "test_graphics_quality.gd": [
 22,
@@ -672,8 +672,8 @@
 27
 ],
 "test_grass_rules.gd": [
-46439,
-33044
+29208,
+15813
 ],
 "test_grass_shared.gd": [
 32,
@@ -692,8 +692,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-3345,
-3345
+6722,
+6722
 ],
 "test_heavy_move.gd": [
 1,
@@ -876,8 +876,8 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-1199,
-1199
+12824,
+12824
 ],
 "test_map_view_build_pause.gd": [
 6049,
@@ -932,8 +932,8 @@
 690
 ],
 "test_menu_units_page.gd": [
-1832,
-1832
+356,
+356
 ],
 "test_mesh_kit.gd": [
 73,
@@ -956,8 +956,8 @@
 1737
 ],
 "test_model_merge.gd": [
-723,
-723
+4516,
+4516
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1228,8 +1228,8 @@
 14727
 ],
 "test_ring_water_view.gd": [
-17075,
-4934
+19682,
+7541
 ],
 "test_riparian_belt.gd": [
 40491,
@@ -1376,8 +1376,8 @@
 777
 ],
 "test_scenario.gd": [
-2069,
-2069
+992,
+992
 ],
 "test_scene_buildings.gd": [
 6986,
@@ -1492,8 +1492,8 @@
 7482
 ],
 "test_skirmish_page.gd": [
-592,
-592
+2126,
+2126
 ],
 "test_smoke_blind_fire.gd": [
 8,
@@ -1560,8 +1560,8 @@
 3
 ],
 "test_staff_map_contact_model.gd": [
-1448,
-1448
+4680,
+4680
 ],
 "test_staff_map_contact_preview.gd": [
 690,
@@ -1828,8 +1828,8 @@
 2
 ],
 "test_tank_models.gd": [
-1416,
-1416
+3093,
+3093
 ],
 "test_terrain.gd": [
 0,
@@ -1883,6 +1883,10 @@
 69,
 69
 ],
+"test_town_ahead.gd": [
+877,
+877
+],
 "test_town_cycle_paths.gd": [
 45,
 45
@@ -1908,8 +1912,8 @@
 1060
 ],
 "test_town_ground_view.gd": [
-6426,
-6426
+2932,
+2932
 ],
 "test_town_parking.gd": [
 2885,
@@ -1996,8 +2000,8 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-4430,
-4430
+69,
+69
 ],
 "test_unit_model_contract.gd": [
 11925,

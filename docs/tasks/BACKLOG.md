@@ -38,8 +38,8 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-340](TASK-340-ultra-bent-branches.md) | ULTRA bent, uneven branches on trees up close | 💡 idea | – (soft: TASK-317g) |
 | [TASK-341](TASK-341-ultra-river-mouth-colour.md) | ULTRA river mouth darker than the lake on `suwalki_battle` | 💡 idea | – (soft: TASK-317g) |
 | [TASK-313](TASK-313-town-green-load-time.md) | Town green: cut its load time to 0.5 s (now +1.4 s on `contact_battle`, +0.7 s on `suwalki_battle`); GPU buffers freed on leaving a battle | 🔵 done | – (soft: TASK-274f) |
-| [TASK-315](TASK-315-town-furniture-plan-time.md) | Town furniture: chunk plan within 20 ms (now 35 ms warm, 125 ms cold) | 💡 idea | – (soft: TASK-274f, TASK-313) |
-| [TASK-318](TASK-318-town-fences-frame-and-plan-time.md) | Town fences: worst frame at `town` (13-15 ms, was 12.3) and chunk plan time (cold worst 506 ms, limit 20) | 💡 idea | – (soft: TASK-274f, TASK-313, TASK-315) |
+| [TASK-315](TASK-315-town-furniture-plan-time.md) | Town furniture: chunk plan within 20 ms (now 35 ms warm, 125 ms cold) | 🔵 done | – (soft: TASK-274f, TASK-313) |
+| [TASK-318](TASK-318-town-fences-frame-and-plan-time.md) | Town fences: worst frame at `town` (13-15 ms, was 12.3) and chunk plan time (cold worst 506 ms, limit 20) | 🔵 done | – (soft: TASK-274f, TASK-313, TASK-315) |
 | [TASK-312](TASK-312-town-scrub-fences-rules.md) | Should town scrub, fences and walls affect cover, movement and line of sight? | 💡 idea | – (soft: TASK-274c, TASK-274f) |
 | [TASK-273](TASK-273-building-features-from-photos.md) | Real-scale look: Building features from reference photos – categories, `shop` / `amenity` import, commercial ground floors and signs | 💡 idea | – (soft: TASK-197, TASK-196b) |
 | [TASK-197](TASK-197-landmark-buildings-details.md) | Real-scale look: Landmark buildings (church, silo, water tower, factory, chimney) as templates, plus close-up detail | 💡 idea | TASK-194a, TASK-194b, TASK-196b |

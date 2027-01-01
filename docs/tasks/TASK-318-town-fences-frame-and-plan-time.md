@@ -1,6 +1,6 @@
 # TASK-318: Town fences: worst frame at `town` and chunk plan time
 
-- **Status**: idea
+- **Status**: done
 - **Layers**: presentation (`TownFences`, `TownSupply`, `TownFenceSpace`, `TownFenceRows`)
 - **Depends on**: – (soft: TASK-274f, TASK-313, TASK-315)
 - **Sections**: Implementation notes of TASK-274f ("Frame suite", "CPU plan time")
@@ -29,7 +29,9 @@ Fences and power lines cost no single slow frame in a town and appear without de
 
 ## Acceptance criteria (testable)
 
-To be written in /refine-task.
+1. Once the town is chosen ahead (TASK-315), no fence or supply chunk of `contact_battle` plans longer than 20 ms (`tools/town_plan_cost.sh`).
+2. Every fence, wall, pipe, pole and wire stands where it stood: the hashes of the plans are unchanged.
+3. ULTRA `town` and `first_fight`: the worst frame is not worse than the last recorded row (`tools/perf.sh --suite --quality=ultra --compare`), and no frame over 50 ms (the level's hitch limit).
 
 ## Player manual
 
@@ -41,4 +43,7 @@ None.
 
 ## Implementation notes
 
-_Idea only._
+- **Plan time**: solved with TASK-315 by `TownAhead` (open question 3: neither pieces nor the import - chosen in the idle time after loading). Before: cold 18.7 to 24.8 ms avg, worst 140 to 172 ms, 26 to 34 of 89 chunks over 20 ms. After: 0.2 ms avg, worst 1.0; supply 0.1, worst 0.3. Hashes 1192552662 (fences) and 559372202 (supply) before and after.
+- **Frame suite, ULTRA, RX 580**: `town` 17.11 ms avg, worst frame 19.7 (recorded 16.90 / 28.9); `first_fight` 17.76 avg, worst 23.8 (17.30 / 22.2; 18.4 to 20.5 in two more runs). No frame near 50 ms, so the slow frames of open questions 1 and 2 are gone on this level; the cause was not looked for further.
+- `--compare` exits 3 on `start`, `overview`, `crop_field`, `village` and `stress` against the rows of 2026-12-31 (+0.45 to +0.77 ms, more draws). Not from this task: the parent commit 35832ae9 and this tree, two runs each in turns, differ by at most 0.15 ms and by no draw call in every `suwalki` view. The fields of TASK-350 (+0.5 to +1.1 ms) were accepted; TASK-351 is there to win them back. Not recorded here: TASK-328 makes the new baseline.
+- **Checks**: tools/check.sh passed (5446 tests, 0 failed); tools/memory_loop.sh level over four battles (1382 MB video, 655 to 657 MB RAM after each).
