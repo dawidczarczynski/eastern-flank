@@ -239,7 +239,8 @@ func _show_turn(turn: int, player: int, caught_up := false) -> void:
 	line.right_text = model["right_text"]
 	line.enemy_turn = model["enemy_turn"]
 	line.refresh()
-	_set_enemy_moves(model["enemy_turn"] and not _state.is_over())
+	# While the player places units nobody moves yet, even when the enemy has the first turn.
+	_set_enemy_moves(model["enemy_turn"] and not _state.is_over() and not _state.is_deploying())
 
 
 ## Missions the human side started the battle with (Conditions.fire_support): 0 hides the button.

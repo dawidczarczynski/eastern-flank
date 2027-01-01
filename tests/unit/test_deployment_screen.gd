@@ -276,3 +276,19 @@ func test_start_waits_for_all_and_place_for_me_fills_in() -> void:
 	screen.place_rest()
 	screen.start()
 	assert_false(state.is_deploying())
+
+
+func test_the_minimap_stays_when_the_enemy_has_the_first_turn() -> void:
+	var other := Fixtures.battle(Fixtures.plains_grid(14), 2, 1)
+	other.add_unit(0, SQUAD, Fixtures.at(Vector2i(-7, 0)))
+	other.add_unit(1, SQUAD, Fixtures.at(Vector2i(8, 0)))
+	var game := GameSimulation.new(other)
+	assert_true(game.execute(BeginDeploymentCommand.new([1] as Array[int])))
+	var defender := BattleHud.new()
+	root.add_child(defender)
+	defender.setup(1)
+	defender.refresh(other)
+	assert_true(defender.minimap().visible, "the player places units, the enemy does not move")
+	assert_true(game.execute(EndDeploymentCommand.new()))
+	defender.refresh(other)
+	assert_false(defender.minimap().visible, "now it is the enemy's turn")

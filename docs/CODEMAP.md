@@ -34,7 +34,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `CompanyExpansion` – Company -> vehicles / squads expansion of a vehicle-level battle (TASK-281, ADR 0046, GDD (`company_expansion.gd`)
 - `CoverNoise` – The noise that makes the outline of a wood ragged instead of following the land-cover cel… (`cover_noise.gd`)
 - `Deployment` – Places units at the start of a battle (TASK-208, ADR 0029 decision 5): an area plus a spa… (`deployment.gd`)
-- `DeploymentArea` – Where one side may place its units before the battle (TASK-210): the convex hull of the p… (`deployment_area.gd`)
+- `DeploymentArea` – Where one side may place its units before the battle (TASK-210, TASK-354): a convex shape… (`deployment_area.gd`)
 - `FactionRegistry` – Looks up FactionDefinition resources (data/factions/*.tres) by id. (`faction_registry.gd`)
 - `GameSimulation` – Game logic facade: accepts commands, validates them, applies them and emits events. (`game_simulation.gd`)
 - `GameState` – Full match state. No dependency on the scene tree – fully testable headless. (`game_state.gd`)

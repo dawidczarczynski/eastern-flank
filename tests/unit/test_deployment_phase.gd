@@ -45,15 +45,33 @@ func test_a_battle_has_no_phase_until_it_is_begun() -> void:
 	assert_eq(_reason(MoveUnitCommand.new(tank.id, Vector2(-1500, -300))), "")
 
 
-func test_the_area_is_the_hull_of_the_setup_places_plus_the_margin() -> void:
+func test_the_area_runs_from_the_map_edge_to_the_front_line() -> void:
 	var area := DeploymentArea.of_player(state, 0)
-	assert_eq(area.margin_m, _margin())
+	var bounds := state.map.bounds_m
+	var front := -1500 + _margin()
 	assert_true(area.contains(Vector2(-1500, 300)))
-	assert_true(area.contains(Vector2(-1500 + _margin(), 300)))
-	assert_false(area.contains(Vector2(-1500 + _margin() + 1, 300)))
-	assert_true(absf(area.outside_m(Vector2(-1500 + _margin() + 60, 300)) - 60.0) < 0.01)
-	assert_true(area.contains(Vector2(-1500, -_margin())))
-	assert_eq(area.closest(Vector2(-1500, -5000)), Vector2(-1500, -_margin()))
+	assert_true(area.contains(Vector2(front, 300)))
+	assert_false(area.contains(Vector2(front + 1, 300)))
+	assert_true(absf(area.outside_m(Vector2(front + 60, 300)) - 60.0) < 0.01)
+	assert_true(area.contains(bounds.position), "the corner behind the units")
+	assert_true(area.contains(Vector2(bounds.position.x, bounds.end.y)), "the other one")
+	assert_true(area.contains(Vector2(front, bounds.end.y)), "the whole width of the map")
+	assert_false(area.contains(Vector2(bounds.position.x - 1, 0)), "not past the map")
+	assert_eq(area.closest(Vector2(0, 300)), Vector2(front, 300))
+
+
+func test_the_area_starts_at_the_edge_away_from_the_enemy() -> void:
+	var bounds := state.map.bounds_m
+	squad.position = Vector2(-1000, 0)
+	tank.position = Vector2(-1200, 0)
+	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		tank.position = side * 1200.0
+		squad.position = side * 1000.0
+		enemy.position = side * -1000.0
+		var area := DeploymentArea.of_player(state, 0)
+		var edge := bounds.get_center() + side * (bounds.size / 2.0)
+		assert_true(area.contains(edge), "reaches the edge at %s" % side)
+		assert_false(area.contains(Vector2.ZERO), "stops before the middle")
 
 
 func test_the_outline_runs_along_the_edge() -> void:
@@ -98,8 +116,8 @@ func test_areas_never_come_near_the_enemy() -> void:
 	var clearance := state.min_distance(tank, enemy)
 	var a := DeploymentArea.of_player(state, 0)
 	var b := DeploymentArea.of_player(state, 1)
-	assert_true(a.margin_m < _margin())
-	assert_true(a.margin_m + b.margin_m + clearance <= 400.0 + 0.01)
+	assert_true(a.outside_m(enemy.position) < 400.0 and a.outside_m(enemy.position) > clearance)
+	assert_true(DeploymentArea.hull_distance(a.hull, b.hull) >= clearance - 0.01)
 	enemy.position = Vector2(-1500 + clearance, 300)
 	assert_eq(DeploymentArea.of_player(state, 0), null, "no room between the sides")
 	assert_eq(_reason(BeginDeploymentCommand.new([0])), "no_deployment_area")
@@ -241,12 +259,20 @@ func test_a_deployed_battle_replays_to_the_same_state_without_randomness() -> vo
 	assert_eq((replayed["simulation"] as GameSimulation).state.snapshot(), game.state.snapshot())
 
 
-func test_shipped_battles_have_an_area_for_both_sides() -> void:
+func test_shipped_battles_have_a_wide_area_for_both_sides() -> void:
 	for battle: GameState in [
 		Scenario.suwalki_battle(SEED),
 		Scenario.from_setup(Scenario.contact_battle_setup(SEED)),
 	]:
+		var areas: Array[DeploymentArea] = []
+		var map_m2 := battle.map.bounds_m.get_area()
 		for player in 2:
 			var area := DeploymentArea.of_player(battle, player)
 			assert_true(area != null)
-			assert_true(area.margin_m >= 100.0, "room to move: %f" % area.margin_m)
+			areas.append(area)
+			var share := _hull_area(area) / map_m2
+			print("deployment area of player %d: %.0f %% of the map" % [player, share * 100.0])
+			assert_true(share >= 0.15, "room to choose: %f" % share)
+			for unit in battle.units_of(player):
+				assert_true(area.contains(unit.position))
+		assert_true(DeploymentArea.hull_distance(areas[0].hull, areas[1].hull) > 0.0)

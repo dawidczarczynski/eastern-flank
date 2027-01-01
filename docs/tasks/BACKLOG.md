@@ -53,6 +53,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-346d](TASK-346d-hud-v4-battle-frame.md) | HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn | 🔵 done | TASK-346a, TASK-346b, TASK-210 |
 | [TASK-346e](TASK-346e-hud-v4-battle-orders.md) | HUD v4 (5/8): move and fire orders drawn on the map | 🔵 done | TASK-346d, TASK-211 |
 | [TASK-346f](TASK-346f-hud-v4-battle-start-end.md) | HUD v4 (6/8): deployment, pause and battle result | 🔵 done | TASK-346d (soft: TASK-291) |
+| [TASK-354](TASK-354-deployment-area-from-map-edge.md) | The deployment area runs from the map edge to a front line | 🟣 to playtest | TASK-346f |
 | [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔵 done | TASK-346a, TASK-346b |
 | [TASK-346j](TASK-346j-hud-v4-map-markers-windows.md) | HUD v4: installation markers and the remaining windows of the operational map | 🔵 done | TASK-346g |
 | [TASK-349](TASK-349-living-land-operational-map.md) | The operational map as a living land in 3D | 🔵 done | TASK-346j |

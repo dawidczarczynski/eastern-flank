@@ -10,6 +10,8 @@ const _GROUND_CLEAR_M := 8.0
 const _CLEAR_DIRECTIONS := 8
 ## Lattice step of nearest_on_lattice.
 const _SEARCH_STEP_M := 10.0
+## How far nearest_valid looks: a whole brigade fits well within it; the area may be half the map.
+const _SEARCH_REACH_M := 1500.0
 
 
 ## Whether a unit may be deployed at `p`: passable ground there and _GROUND_CLEAR_M around it.
@@ -114,8 +116,8 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 
 
 ## The point nearest `anchor` (nearest_on_lattice) where `unit`, not placed yet, may be deployed:
-## `problem` is "" there. Null when its player's area has none. Same rules as `check`, with the
-## placed units gathered once.
+## `problem` is "" there. Null when its player's area has none within _SEARCH_REACH_M. Same rules as
+## `check`, with the placed units gathered once.
 static func nearest_valid(state: GameState, unit: Unit, anchor: Vector2) -> Variant:
 	var area: DeploymentArea = state.deployment_areas.get(unit.owner_id)
 	if area == null:
@@ -135,7 +137,7 @@ static func nearest_valid(state: GameState, unit: Unit, anchor: Vector2) -> Vari
 		if not Movement.can_stand(state.map, PackedVector3Array(), p):
 			return false
 		return _obstacle(state, unit, p) == ""
-	return nearest_on_lattice(anchor, area.reach_from(anchor), fits)
+	return nearest_on_lattice(anchor, minf(area.reach_from(anchor), _SEARCH_REACH_M), fits)
 
 
 ## What stands in the way of `unit` at `p` in a vehicle-level battle (StandingGround), else "".

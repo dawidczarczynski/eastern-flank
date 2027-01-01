@@ -41,8 +41,8 @@ func test_each_refusal_tells_its_reason() -> void:
 	assert_eq(_text(beside), "Too close to %s" % short)
 	assert_eq(_text(Fixtures.at(Vector2i(-6, 0))), "Water")
 	var area: DeploymentArea = state.deployment_areas[0]
-	var out := first.position + Vector2(-(area.margin_m + 60.0), 0)
-	assert_eq(_text(out), "Outside your zone")
+	var front := area.closest(state.units_of(1)[0].position)
+	assert_eq(_text(front + Vector2(60, 0)), "Outside your zone")
 
 
 func test_the_verdict_is_the_command_s() -> void:
@@ -161,8 +161,9 @@ func _place(in_state: GameState, unit: Unit) -> bool:
 
 func test_the_area_mesh_covers_the_area_and_knows_the_edge() -> void:
 	var area: DeploymentArea = state.deployment_areas[0]
-	assert_eq(roundi(area.edge_distance(first.position)), roundi(area.margin_m))
-	assert_true(area.edge_distance(first.position + Vector2(-area.margin_m - 10.0, 0)) < 0.0)
+	var front := area.closest(state.units_of(1)[0].position)
+	assert_eq(roundi(area.edge_distance(front + Vector2(-80, 0))), 80)
+	assert_eq(roundi(area.edge_distance(front + Vector2(10, 0))), -10)
 	var mesh := DeploymentAreaView.build_mesh(
 		area, func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y)
 	)

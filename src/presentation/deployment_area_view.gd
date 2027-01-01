@@ -6,9 +6,10 @@ extends MeshInstance3D
 
 const SHADER := preload("res://assets/shaders/deployment_area.gdshader")
 const FADE_SECONDS := 0.3
-## Grid step in metres; a large area takes a coarser one (MAX_CELLS along its longer side).
-const STEP_M := 25.0
-const MAX_CELLS := 120
+## Grid step in metres: every point costs a ground query (~26 us), so finer is slow on an area of
+## half the map. One longer than MAX_CELLS steps, more than a battle map, takes a larger step.
+const STEP_M := 50.0
+const MAX_CELLS := 210
 
 var _material: ShaderMaterial
 
@@ -48,31 +49,46 @@ static func build_mesh(area: DeploymentArea, place: Callable) -> ArrayMesh:
 	bounds = bounds.grow(step)
 	var columns := ceili(bounds.size.x / step) + 1
 	var rows := ceili(bounds.size.y / step) + 1
+	# Plain indexed loops: a battle area has some 15,000 grid points.
 	var distances := PackedFloat32Array()
+	distances.resize(columns * rows)
+	var vertex_of := PackedInt32Array()  # grid point -> vertex, -1 = not used yet
+	vertex_of.resize(columns * rows)
+	vertex_of.fill(-1)
 	for row in rows:
 		for column in columns:
-			distances.append(area.edge_distance(bounds.position + Vector2(column, row) * step))
+			var at := bounds.position + Vector2(column, row) * step
+			distances[row * columns + column] = area.edge_distance(at)
 	var vertices := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var used := {}  # grid point -> vertex
+	var corners := PackedInt32Array([0, 0, 0, 0])
 	for row in rows - 1:
 		for column in columns - 1:
 			var a := row * columns + column
-			var corners := [a, a + 1, a + columns + 1, a + columns]
-			var outside := corners.all(func(i: int) -> bool: return distances[i] < 0.0)
-			if outside:
+			var c := a + columns + 1
+			if (
+				distances[a] < 0.0
+				and distances[a + 1] < 0.0
+				and distances[c] < 0.0
+				and distances[c - 1] < 0.0
+			):
 				continue
-			for i: int in corners:
-				if used.has(i):
-					continue
-				used[i] = vertices.size()
-				@warning_ignore("integer_division")
-				var at := bounds.position + Vector2(i % columns, i / columns) * step
-				vertices.append(place.call(at))
-				uvs.append(Vector2(distances[i], 0.0))
-			for i: int in [0, 1, 2, 0, 2, 3]:
-				indices.append(used[corners[i]])
+			for k in 4:
+				var x := column + (1 if k == 1 or k == 2 else 0)
+				var y := row + (1 if k >= 2 else 0)
+				var i := y * columns + x
+				if vertex_of[i] < 0:
+					vertex_of[i] = vertices.size()
+					vertices.append(place.call(bounds.position + Vector2(x, y) * step))
+					uvs.append(Vector2(distances[i], 0.0))
+				corners[k] = vertex_of[i]
+			indices.append(corners[0])
+			indices.append(corners[1])
+			indices.append(corners[2])
+			indices.append(corners[0])
+			indices.append(corners[2])
+			indices.append(corners[3])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

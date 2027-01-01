@@ -31,8 +31,8 @@ static var _default: MovementRules
 @export var settle_m: float = 16.0
 ## Metres between the centres of two companies when a scenario deploys them.
 @export var deployment_spacing_m: int = 250
-## Metres a side's deployment area reaches beyond the places the setup gave its units
-## (DeploymentArea, TASK-210); less where the enemy's places are near.
+## Metres from the foremost place the setup gave a side's units to the front line of its deployment
+## area (DeploymentArea, TASK-210, TASK-354); less where the enemy's places are near.
 @export var deployment_margin_m: int = 300
 
 
