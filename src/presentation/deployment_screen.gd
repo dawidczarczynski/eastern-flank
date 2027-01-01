@@ -8,9 +8,6 @@ extends Node
 ## ResetDeploymentCommand, EndDeploymentCommand); Deployment decides what is legal. The enemy is
 ## hidden meanwhile: BattleController conceals its views and marks, this screen shows nothing of it.
 
-## Where the ghost stands (null: no ghost on the map), for the light area of what the unit sees.
-signal ghost_moved(unit: Unit, at: Variant)
-
 const PROMPT := "Click to place, Shift + drag to turn"
 const IDLE_PROMPT := "Choose a unit below or press Tab"
 const LEFT_TEXT := "Still to place: %d"
@@ -329,7 +326,6 @@ func _unpick() -> void:
 	refresh_views()
 	_marks.clear()
 	_tag.hide()
-	ghost_moved.emit(unit, null)
 	_show_prompt()
 	_refresh_hud()
 
@@ -355,7 +351,6 @@ func _refresh_ghost() -> void:
 	if not _has_point or _over_hud:
 		_marks.clear()
 		_tag.hide()
-		ghost_moved.emit(unit, null)
 		return
 	var verdict := DeploymentModel.tag(_sim.state, unit, _point)
 	_legal = verdict["ok"]
@@ -369,7 +364,6 @@ func _refresh_ghost() -> void:
 	)
 	_tag.show()
 	_place_tag()
-	ghost_moved.emit(unit, _point if _legal else null)
 
 
 func _place_tag() -> void:

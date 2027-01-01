@@ -30,9 +30,7 @@ func _text(point: Vector2) -> String:
 func test_a_legal_place_tells_the_ground() -> void:
 	var point := first.position + Vector2(-60, 0)
 	assert_true(DeploymentModel.tag(state, first, point)["ok"])
-	assert_eq(_text(point), "Plains", "a short weapon draws no light area")
-	first.definition = load("res://data/units/m1a2_sepv3.tres")
-	assert_eq(_text(point), "Plains, light area is what it sees")
+	assert_eq(_text(point), "Plains")
 
 
 func test_each_refusal_tells_its_reason() -> void:
@@ -186,7 +184,6 @@ func test_every_text_is_translated() -> void:
 		if row.size() >= 3 and row[2] != "":
 			keys[row[0]] = true
 	var used: Array = [
-		DeploymentModel.CLEAR,
 		DeploymentModel.OUTSIDE,
 		DeploymentModel.OFF_MAP,
 		DeploymentModel.WATER,

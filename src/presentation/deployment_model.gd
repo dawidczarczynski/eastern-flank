@@ -6,7 +6,6 @@ extends RefCounted
 ## the start.
 
 ## Translation keys of the words at the cursor.
-const CLEAR := "%s, light area is what it sees"
 const OUTSIDE := "Outside your zone"
 const OFF_MAP := "Off the map"
 const WATER := "Water"
@@ -70,11 +69,7 @@ static func tag(state: GameState, unit: Unit, point: Vector2) -> Dictionary:
 	}
 	match check["problem"]:
 		"":
-			if _looks_out(unit.definition):
-				result["key"] = CLEAR
-				result["args"] = [ground_name(state, point)]
-			else:
-				result["key"] = ground_name(state, point)
+			result["key"] = ground_name(state, point)
 		"outside_area":
 			result["key"] = OUTSIDE
 		"off_map":
@@ -111,11 +106,6 @@ static func words(model: Dictionary, translate: Callable) -> String:
 ## Terrain name (key) at `point`.
 static func ground_name(state: GameState, point: Vector2) -> String:
 	return Terrain.definition(state.map.terrain_at(point)).display_name
-
-
-## Whether the light area under its ghost shows what the unit sees: a direct-fire weapon.
-static func _looks_out(definition: UnitDefinition) -> bool:
-	return RangeOverlayModel.shown(definition) and not definition.is_indirect()
 
 
 static func _blocker(state: GameState, point: Vector2) -> String:

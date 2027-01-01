@@ -284,7 +284,6 @@ func _ready() -> void:
 	_camera_rig.remember_start_view()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_camera_rig.clicked.connect(_on_camera_clicked)
-	_deployment.ghost_moved.connect(_on_ghost_moved)
 	add_child(_deployment)
 	(
 		_deployment
@@ -1798,8 +1797,9 @@ func _refresh_hovered_unit(id: int) -> void:
 ## nothing selected - of the hovered unit (own or enemy): RangeOverlayModel, and for direct fire the
 ## ground it cannot see (RangeSight).
 func _refresh_range_overlay() -> void:
-	if _deployment.is_active() and _deployment.picked_id() >= 0:
-		return  # the ghost's light area (_on_ghost_moved)
+	if _deployment.is_active():  # placing needs no ranges or sight, and they hide the ground
+		_overlays.clear_range()
+		return
 	var state := _sim.state
 	var unit := state.get_unit(_selected_unit_id)
 	var wanted := BattleOrdersModel.FIRE in [_orders.order(), _orders.pointed_order()]
@@ -2925,21 +2925,6 @@ func _refresh_hud() -> void:
 		if _sim.state.is_over():
 			_camera_rig.locked = true  # the result screen covers the map
 	_hud.set_end_enabled(_input_allowed())
-
-
-## The light area of what the unit in hand would see from the ghost's place (null: none there).
-func _on_ghost_moved(unit: Unit, at: Variant) -> void:
-	if at == null or unit == null or not RangeOverlayModel.shown(unit.definition):
-		_overlays.clear_range()
-		return
-	var state := _sim.state
-	_overlays.show_range(
-		at,
-		RangeOverlayModel.build(unit.definition),
-		SightLines.new(_sight_map, state.smoke_zones(), state.ignore_line_of_sight),
-		state.smoke_zones(),
-		state.map.bounds_m
-	)
 
 
 ## The buttons at the top left: the same effects as the keys F, Home, O and F5.
