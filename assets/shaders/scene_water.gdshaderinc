@@ -64,6 +64,8 @@ uniform int town_park = -1;
 // Steps along the mirrored ray to the trees and the width of a crown (metres).
 const int TREE_STEPS = 20;
 const float CROWN_M = 9.0;
+// The tallest crown over the mean tree height (tree_line's noise at its most).
+const float CROWN_MOST = 1.24;
 
 // WaterMirror: its picture (upside down, sRGB, premultiplied), its strength, the level it is made
 // for (world y) and how much wider than the screen it sees.
@@ -161,6 +163,18 @@ float stand(vec2 p_units) {
 
 // Trees at a point: a forest or a park, not its water; they rise from the shore inland.
 float trees_at(vec2 p_units) {
+	// Most points have no tree: the one read of the mask decides before the shore's fields are read.
+	float seen = forest_on ? stand(p_units) : 0.0;
+	if (parks_on) {
+		ivec2 c = ivec2(floor((p_units - town_origin) * town_per_unit));
+		ivec2 cells = textureSize(town_places, 0);
+		if (c.x >= 0 && c.y >= 0 && c.x < cells.x && c.y < cells.y) {
+			seen = max(seen, int(round(texelFetch(town_places, c, 0).r * 255.0)) == town_park ? 1.0 : 0.0);
+		}
+	}
+	if (seen <= 0.2) {
+		return 0.0;
+	}
 	float inland = 1.0;
 	if (outline_on) {
 		inland = smoothstep(0.0, 0.8, texture(outline_field, (p_units - outline_rect.xy) / outline_rect.zw).r * 2.0 - 1.0);
@@ -172,14 +186,6 @@ float trees_at(vec2 p_units) {
 		inland = min(inland, max(flow.w, smoothstep(0.0, river_tree_back_m, (texture(river_field, (p_units - outline_rect.xy) / outline_rect.zw).r * 2.0 - 1.0) * outline_range)));
 #endif
 	}
-	float seen = forest_on ? stand(p_units) : 0.0;
-	if (parks_on) {
-		ivec2 c = ivec2(floor((p_units - town_origin) * town_per_unit));
-		ivec2 cells = textureSize(town_places, 0);
-		if (c.x >= 0 && c.y >= 0 && c.x < cells.x && c.y < cells.y) {
-			seen = max(seen, int(round(texelFetch(town_places, c, 0).r * 255.0)) == town_park ? 1.0 : 0.0);
-		}
-	}
 	return smoothstep(0.2, 0.7, seen) * inland;
 }
 
@@ -190,6 +196,10 @@ float tree_line(vec2 p_units, vec2 away, float tan_up) {
 	float over = -100.0;
 	for (int i = 1; i <= TREE_STEPS; i++) {
 		float at_m = float(i) * step_m;
+		// Nothing farther can change the result: the line is full, or no crown reaches the ray.
+		if (over >= 1.5 || tree_height_m * CROWN_MOST - at_m * tan_up <= max(over, -1.5)) {
+			break;
+		}
 		vec2 hit = p_units + away * (at_m * units_per_m);
 		float trees = trees_at(hit);
 		if (trees > 0.0) {
