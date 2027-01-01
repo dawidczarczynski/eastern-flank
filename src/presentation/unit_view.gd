@@ -979,6 +979,15 @@ func distance_from(point: Vector3) -> float:
 ## The marker's unshifted screen rectangle this frame, or an empty Rect2 when it is not shown
 ## (dying, behind the camera, or hidden with the unit markers).
 func marker_rect() -> Rect2:
+	return _marker_rect(false)
+
+
+## The same for the overlap layout (UnitLabel.layout_rect_at): pointing at a unit never moves it.
+func marker_layout_rect() -> Rect2:
+	return _marker_rect(true)
+
+
+func _marker_rect(for_layout: bool) -> Rect2:
 	var camera := _camera()
 	var tag := label()
 	if _dying or tag == null or camera == null or camera.is_position_behind(ground_point()):
@@ -986,7 +995,8 @@ func marker_rect() -> Rect2:
 	if concealed or _marker_hidden or off_map:
 		return Rect2()
 	var ground := camera.unproject_position(ground_point())
-	return tag.full_rect_at(UnitLabel.anchor(ground, model_top(camera)))
+	var at := UnitLabel.anchor(ground, model_top(camera))
+	return tag.layout_rect_at(at) if for_layout else tag.full_rect_at(at)
 
 
 ## Sets the marker's overlap shift (UnitLabel.overlap_shifts) and re-places it.

@@ -1,6 +1,6 @@
 # TASK-346l: HUD v4 (10/10): the old look removed
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: presentation
 - **Depends on**: TASK-346k
 - **Sections**: ADR 0057; docs/design/hud_v4/README.md
@@ -21,7 +21,7 @@ Split on 2026-12-31 (autonomous run) so that each part can be playtested alone: 
 - [x] `docs/design/hud_v3/` and `docs/design/operational_map/` are marked superseded; ADR 0057 status is implemented.
 - [x] No window is left in the old amber style, debug panels included.
 - [x] The battle briefing ("BRIEFING / TAKE COMMAND", also shown before a Skirmish) and the black "OBJECTIVE" and unit labels over the battlefield follow HUD v4 (seen in the TASK-345d screenshots).
-- [ ] docs/MANUAL.md chapter 12b no longer describes the old operational HUD: Formations ("Formation panel", "Unit info", posture row), "Playing the battle", Orders ("ORDERS LEFT n / N", "ORDERS n / m") and Turns (old turn bar) are checked against the code.
+- [x] docs/MANUAL.md chapter 12b no longer describes the old operational HUD: Formations ("Formation panel", "Unit info", posture row), "Playing the battle", Orders ("ORDERS LEFT n / N", "ORDERS n / m") and Turns (old turn bar) are checked against the code.
 - [x] Screenshots of the battle, the operational map and its windows before and after are the same, except where an old piece was still visible (named in the notes).
 
 ## Playtest (for the human)
@@ -70,3 +70,5 @@ None.
 **Left.** `.claude/skills/design-ui/SKILL.md` and docs/GDD.md still name old classes and files; the manual changes are in the hand-over report. Markers that change with distance are TASK-327.
 
 **Checks.** `tools/check.sh`: 5442 tests, 2 failed, both wall-clock budgets in untouched code (test_operational_map_layers load + decode, test_road_elevation_timing 32_37 cut); each passes when run alone. Lint clean. HUD only, so no frame suite. README screenshots refreshed.
+
+**After the review** (`tools/check.sh` passed whole, 0 failed)**.** The overlap layout no longer counts the name of an own unit: it comes and goes with the cursor, and a marker that made room for it jumped from under the cursor (`UnitLabel.layout_rect_at`). The name is redrawn when it changes sides at the screen edge. The price of re-aiming ("Free", "Costs 1 order") has its Polish rows. Known: with an order already given, keys 1-3 arm the next click but the ribbon goes on lighting the order's own posture; the class word of the old hover card ("Tank") is shown nowhere (the sign in the symbol shows the class), the human decides whether it comes back.

@@ -323,5 +323,5 @@ func test_editing_no_orders_left_rejects() -> void:
 
 
 func test_edit_cost_label() -> void:
-	assert_eq(StaffMapOrderGesture.edit_cost_label(true), "FREE")
-	assert_eq(StaffMapOrderGesture.edit_cost_label(false), "COSTS 1 ORDER")
+	assert_eq(StaffMapOrderGesture.edit_cost_label(true), "Free")
+	assert_eq(StaffMapOrderGesture.edit_cost_label(false), "Costs 1 order")

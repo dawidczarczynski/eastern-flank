@@ -27,6 +27,8 @@ var _lit := DOTS
 var _stem := ANCHOR_OFFSET
 var _selected := false
 var _hovered := false
+## Whether the name was last drawn at the left of the symbol.
+var _name_left := false
 
 
 func _init() -> void:
@@ -128,6 +130,13 @@ func full_rect_at(anchor_point: Vector2) -> Rect2:
 	return rect.merge(_name_rect(rect)) if shows_name() else rect
 
 
+## The rectangle the overlap layout reads: with the name of an enemy, which always stands there, but
+## without the name of an own unit. That one comes and goes with the cursor: a marker that made room
+## for it would jump away from under the cursor.
+func layout_rect_at(anchor_point: Vector2) -> Rect2:
+	return rect_at(anchor_point) if _own else full_rect_at(anchor_point)
+
+
 ## True when screen point `point` is on the symbol or its name as drawn.
 func covers(point: Vector2) -> bool:
 	var rect := Rect2(position, size)
@@ -153,6 +162,11 @@ func place_at(ground_screen: Vector2, model_top := INF) -> void:
 		_stem = lift + shift
 		queue_redraw()
 	position = (rect_at(anchor(ground_screen, model_top)).position - Vector2(0.0, shift)).round()
+	if shows_name():
+		var left := _name_rect(Rect2(position, size)).position.x < position.x
+		if left != _name_left:
+			_name_left = left
+			queue_redraw()
 
 
 ## Overlap layout: markers in order of `depths` (distance to the camera, closest first) keep their

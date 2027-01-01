@@ -89,9 +89,9 @@ func edited_from() -> StringName:
 	return _id if _editing else &""
 
 
-## "FREE" for an order given this turn, "COSTS 1 ORDER" for an older one (TASK-157).
+## "Free" for an order given this turn, "Costs 1 order" for an older one (TASK-157).
 static func edit_cost_label(is_free: bool) -> String:
-	return "FREE" if is_free else "COSTS 1 ORDER"
+	return "Free" if is_free else "Costs 1 order"
 
 
 ## 0 … 1 progress of the COMMITTED settle (0 outside it).

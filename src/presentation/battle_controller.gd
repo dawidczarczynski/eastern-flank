@@ -1620,7 +1620,7 @@ func _layout_markers() -> void:
 	var rects: Array[Rect2] = []
 	var depths: Array[float] = []
 	for view: UnitView in _unit_views.values():
-		var rect := view.marker_rect()
+		var rect := view.marker_layout_rect()
 		if rect.has_area():
 			views.append(view)
 			rects.append(rect)

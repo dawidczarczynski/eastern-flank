@@ -57,7 +57,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-349](TASK-349-living-land-operational-map.md) | The operational map as a living land in 3D | 🔵 done | TASK-346j |
 | [TASK-346h](TASK-346h-hud-v4-operational-screens.md) | HUD v4 (8/10): strikes and politics on the operational map | 🟣 to playtest | TASK-346g, TASK-346c, TASK-346e |
 | [TASK-346k](TASK-346k-hud-v4-contact-journal-goals.md) | HUD v4 (9/10): battle begins, journal, goals and the end of the campaign | 🟣 to playtest | TASK-346h |
-| [TASK-346l](TASK-346l-hud-v4-old-look-removed.md) | HUD v4 (10/10): the old look removed | 🟡 in progress | TASK-346k |
+| [TASK-346l](TASK-346l-hud-v4-old-look-removed.md) | HUD v4 (10/10): the old look removed | 🟣 to playtest | TASK-346k |
 | [TASK-345a](TASK-345a-brigade-builder-rules-templates.md) | Brigade builder (1/6): slots, points and brigade rules | 🔵 done | TASK-281, TASK-285 (soft: TASK-295, TASK-296) |
 | [TASK-345b](TASK-345b-brigade-templates-ready-made-balance.md) | Brigade builder (2/6): saved templates and ready-made brigades | 🔵 done | **TASK-345a** |
 | [TASK-345c](TASK-345c-brigade-builder-screen.md) | Brigade builder (3/6): builder screen, drag and drop | 🟣 to playtest | TASK-345a, TASK-345b, TASK-346a, TASK-346b |

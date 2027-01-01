@@ -190,7 +190,7 @@ static func note_of(
 		if state.orders_left() <= 0 and not free:
 			return StaffMapOrderRingModel.reason_text(StaffMapOrderGesture.REASON_NO_ORDERS)
 		if editing:
-			return _tr_static(StaffMapOrderGesture.edit_cost_label(free)).capitalize()
+			return _tr_static(StaffMapOrderGesture.edit_cost_label(free))
 	if preview["stop"] == OperationalRoutes.STOP_CONTACT:
 		return _tr_static("Stops at the enemy")
 	return ""

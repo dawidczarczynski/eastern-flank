@@ -252,6 +252,20 @@ func test_name_stands_beside_enemies_and_the_own_unit_in_use() -> void:
 	assert_false(label.covers(Vector2(label.position.x - 10.0, label.position.y + 8)))
 
 
+func test_pointing_at_an_own_unit_does_not_move_its_marker() -> void:
+	var label := UnitLabel.new()
+	_hud.add_child(label)
+	var at := Vector2(400, 300)
+	label.setup("Leopard 2A5", true, true, 8, 8, &"tank")
+	var idle := label.layout_rect_at(at)
+	label.set_state(false, true)
+	assert_eq(label.layout_rect_at(at), idle, "the layout does not see the name")
+	assert_true(label.full_rect_at(at).size.x > idle.size.x, "the name is drawn")
+	label.setup("T-72B3", false, false, 8, 8, &"tank")
+	label.set_state(false, false)
+	assert_eq(label.layout_rect_at(at), label.full_rect_at(at), "an enemy's name needs its room")
+
+
 func test_strength_lights_the_dots() -> void:
 	var label := UnitLabel.new()
 	_hud.add_child(label)
