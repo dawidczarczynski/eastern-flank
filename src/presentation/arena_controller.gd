@@ -159,7 +159,7 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 	super._on_camera_clicked(screen_position, button)
 
 
-func _on_map_clicked(point: Variant, clicked: Unit) -> void:
+func _on_map_clicked(point: Variant, clicked: Unit, group := "", add := false) -> void:
 	match _tool:
 		Tool.PLACE:
 			if point != null:
@@ -167,7 +167,7 @@ func _on_map_clicked(point: Variant, clicked: Unit) -> void:
 		Tool.REMOVE:
 			_remove(clicked)
 		_:
-			super._on_map_clicked(point, clicked)
+			super._on_map_clicked(point, clicked, group, add)
 
 
 ## Adds the picked unit type of the current side at metre point `point` when a unit may stand there

@@ -494,7 +494,20 @@ func _capture() -> void:
 			_fail("unknown SCREENSHOT_SHOTS state '%s' (see the header)" % state, 2)
 			return
 		else:
-			if state in ["fire", "order", "deploy", "move", "pair", "point", "result", "report"]:
+			if (
+				state
+				in [
+					"fire",
+					"order",
+					"deploy",
+					"move",
+					"pair",
+					"point",
+					"result",
+					"report",
+					"platoon"
+				]
+			):
 				suffix = "%s_%s" % [state, argument.replace(";", "_")]  # several menus per run
 			for _i in GALLERY_SETTLE_FRAMES:
 				await process_frame
@@ -612,6 +625,8 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			_battle.call("debug_enemy_turn")
 		"fire", "order":
 			return _apply_orders_state(state, argument)
+		"platoon":  # <unit>[;move;<m east>;<m south> | ;fire;<enemy> | ;pick | ;done] (TASK-361)
+			_battle.call("debug_platoon", argument.split(";"))
 		"deploy":  # the deployment phase (TASK-210); in a skirmish the briefing is closed first
 			if _battle.get(&"skirmish") != null:
 				(_battle.get(&"_briefing") as BattleBriefing).close()
@@ -1094,6 +1109,9 @@ func _fail(message: String, exit_code: int) -> void:
 ## <other> put beside <unit> and its model clicked), deploy:<area|clear|partial|moved|placed|
 ## vehicle|too_close|blocked_ground|outside_area|start> (the deployment phase, on in a run that
 ## lists such a shot: partial = half the platoons placed, the next in hand; placed = all placed),
+## platoon:<unit>[;move;<metres east>;<metres south> | ;fire;<enemy> | ;pick | ;done] (the unit's
+## platoon takes the orders and points there, or this unit alone; done = nobody can act any more;
+## TASK-361),
 ## stop:<unit> (the mark of an interrupted move, TASK-211) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that

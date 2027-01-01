@@ -36,7 +36,7 @@ func _world(p: Vector2) -> Vector3:
 
 
 func _show(selected := -1) -> void:
-	_map.show_state(_state, _knowledge, selected, _world)
+	_map.show_state(_state, _knowledge, [selected] as Array[int], _world)
 
 
 func _click(at: Vector2, pressed := true) -> void:
@@ -77,8 +77,8 @@ func test_nothing_is_drawn_again_without_a_change() -> void:
 	_state.units_of(0)[1].position += Vector2(30, 0)
 	_show()
 	assert_eq(_map.redraws(), before + Vector2i(0, 1), "a small step keeps the land")
-	_map.select(_state.units_of(0)[0].id)
-	_map.select(_state.units_of(0)[0].id)
+	_map.select([_state.units_of(0)[0].id] as Array[int])
+	_map.select([_state.units_of(0)[0].id] as Array[int])
 	assert_eq(_map.redraws(), before + Vector2i(0, 2))
 
 
@@ -89,11 +89,11 @@ func test_a_hidden_enemy_is_not_on_the_map_and_does_not_move_the_frame() -> void
 	enemy.position = Fixtures.at(Vector2i(-18, 0))
 	var other := BattleMinimap.new()
 	other.setup_map(_grid, LandCover.from_grid(_grid), _bounds)
-	other.show_state(_state, _knowledge, -1, _world)
+	other.show_state(_state, _knowledge, [] as Array[int], _world)
 	var frame := other.frame()
 	assert_eq(other.unit_point(enemy.id), Vector2(-1, -1))
 	enemy.position = Fixtures.at(Vector2i(18, 0))
-	other.show_state(_state, _knowledge, -1, _world)
+	other.show_state(_state, _knowledge, [] as Array[int], _world)
 	assert_eq(other.frame(), frame)
 	assert_eq(other.redraws().y, other.redraws().y)
 	other.free()

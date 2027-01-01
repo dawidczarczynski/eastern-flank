@@ -1,11 +1,11 @@
 {
 "test_ai_artillery.gd": [
-11119,
-11119
+4533,
+4533
 ],
 "test_ai_firing_positions.gd": [
-13852,
-13852
+5435,
+5435
 ],
 "test_ai_holding.gd": [
 2323,
@@ -14,6 +14,10 @@
 "test_ai_orders.gd": [
 6,
 6
+],
+"test_ai_platoons.gd": [
+12602,
+3634
 ],
 "test_ai_player.gd": [
 1948,
@@ -64,8 +68,8 @@
 7161
 ],
 "test_auto_resolve_calibration.gd": [
-10608,
-4436
+6970,
+798
 ],
 "test_auto_resolve_conditions.gd": [
 39477,
@@ -92,8 +96,8 @@
 1
 ],
 "test_barrage.gd": [
-3608,
-3608
+1039,
+1039
 ],
 "test_battle_briefing.gd": [
 22,
@@ -115,6 +119,10 @@
 7,
 7
 ],
+"test_battle_group_orders.gd": [
+1750,
+1750
+],
 "test_battle_hud.gd": [
 233,
 233
@@ -128,12 +136,12 @@
 113
 ],
 "test_battle_look.gd": [
-6417,
-6417
+63,
+63
 ],
 "test_battle_losses.gd": [
-4699,
-4699
+573,
+573
 ],
 "test_battle_map_clicks.gd": [
 2838,
@@ -168,12 +176,16 @@
 13317
 ],
 "test_battle_orders_model.gd": [
-2235,
-2235
+1094,
+1094
 ],
 "test_battle_pause.gd": [
 17,
 17
+],
+"test_battle_selection.gd": [
+41,
+41
 ],
 "test_battle_setup.gd": [
 1216,
@@ -212,8 +224,8 @@
 3728
 ],
 "test_brigade_builder_model.gd": [
-4301,
-4301
+196,
+196
 ],
 "test_brigade_builder_screen.gd": [
 4535,
@@ -228,20 +240,20 @@
 4
 ],
 "test_building_extras.gd": [
-2919,
-2919
+1270,
+1270
 ],
 "test_building_facade_layout.gd": [
 2835,
 2835
 ],
 "test_building_field.gd": [
-202587,
-170273
+81271,
+48957
 ],
 "test_building_footprints.gd": [
-2777,
-2777
+723,
+723
 ],
 "test_building_geometry.gd": [
 324,
@@ -252,20 +264,20 @@
 62
 ],
 "test_building_mask.gd": [
-33524,
-7020
+27959,
+1455
 ],
 "test_building_mask_layers.gd": [
-45105,
-19430
+28897,
+3222
 ],
 "test_building_mass.gd": [
 219,
 219
 ],
 "test_building_source.gd": [
-5552,
-5552
+1717,
+1717
 ],
 "test_building_streets.gd": [
 0,
@@ -312,12 +324,12 @@
 0
 ],
 "test_campaign_record.gd": [
-86219,
-39744
+55504,
+9029
 ],
 "test_campaign_saver.gd": [
-12677,
-12677
+4326,
+4326
 ],
 "test_campaign_summary.gd": [
 610,
@@ -348,8 +360,8 @@
 0
 ],
 "test_close_camera.gd": [
-104642,
-104642
+22348,
+22348
 ],
 "test_cloud_shadows.gd": [
 246,
@@ -372,8 +384,8 @@
 6
 ],
 "test_combat_metres.gd": [
-7458,
-7458
+2825,
+2825
 ],
 "test_combat_rolls.gd": [
 55,
@@ -448,8 +460,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-42817,
-42817
+13044,
+13044
 ],
 "test_crop_far_rules.gd": [
 2480,
@@ -480,8 +492,8 @@
 1989
 ],
 "test_damage_field.gd": [
-11546,
-11546
+4205,
+4205
 ],
 "test_decal_textures.gd": [
 153,
@@ -496,8 +508,8 @@
 1
 ],
 "test_deployment.gd": [
-7121,
-7121
+1609,
+1609
 ],
 "test_deployment_by_hand.gd": [
 7899,
@@ -596,8 +608,8 @@
 2614
 ],
 "test_field_structure.gd": [
-2109,
-2109
+1036,
+1036
 ],
 "test_fire_support_command.gd": [
 27,
@@ -624,8 +636,8 @@
 3489
 ],
 "test_formation_orders.gd": [
-3839,
-3839
+1334,
+1334
 ],
 "test_frame_hitches.gd": [
 1,
@@ -660,8 +672,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-41935,
-41935
+7774,
+7774
 ],
 "test_graphics_look.gd": [
 30,
@@ -700,12 +712,12 @@
 1
 ],
 "test_group_commands.gd": [
-19177,
-10686
+11472,
+2981
 ],
 "test_gun_recoil.gd": [
-11302,
-77
+12755,
+1530
 ],
 "test_heavy_move.gd": [
 1,
@@ -728,8 +740,8 @@
 3
 ],
 "test_hex_use.gd": [
-2267,
-2267
+358,
+358
 ],
 "test_hold_most.gd": [
 1133,
@@ -808,12 +820,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-2357,
-2357
+38,
+38
 ],
 "test_launcher_pose.gd": [
-3911,
-3911
+1258,
+1258
 ],
 "test_leaf_texture.gd": [
 106,
@@ -848,8 +860,8 @@
 55
 ],
 "test_look_stats.gd": [
-8125,
-8125
+3959,
+3959
 ],
 "test_look_study.gd": [
 2191,
@@ -864,8 +876,8 @@
 52
 ],
 "test_main_menu.gd": [
-4346,
-4346
+1250,
+1250
 ],
 "test_map_build_overlap.gd": [
 22134,
@@ -948,8 +960,8 @@
 74
 ],
 "test_menu_units_page.gd": [
-1140,
-1140
+2313,
+2313
 ],
 "test_mesh_kit.gd": [
 73,
@@ -988,8 +1000,8 @@
 0
 ],
 "test_motion_fx.gd": [
-1361,
-1361
+18,
+18
 ],
 "test_move_animation.gd": [
 0,
@@ -1008,8 +1020,8 @@
 1122
 ],
 "test_nav_native.gd": [
-18620,
-825
+19881,
+2086
 ],
 "test_nuclear_strike.gd": [
 71,
@@ -1080,8 +1092,8 @@
 6
 ],
 "test_operational_turns.gd": [
-2185,
-2185
+1069,
+1069
 ],
 "test_orbit_math.gd": [
 1,
@@ -1132,16 +1144,16 @@
 901
 ],
 "test_political_decisions.gd": [
-2804,
-2804
+1229,
+1229
 ],
 "test_political_log.gd": [
 61,
 61
 ],
 "test_politics_screen.gd": [
-28538,
-28538
+11640,
+11640
 ],
 "test_rail_data.gd": [
 23,
@@ -1332,8 +1344,8 @@
 10109
 ],
 "test_road_ribbon_plan_identity.gd": [
-44156,
-9171
+39265,
+4280
 ],
 "test_road_ribbon_width.gd": [
 7,
@@ -1436,12 +1448,12 @@
 6481
 ],
 "test_scene_shore.gd": [
-6696,
-6696
+2628,
+2628
 ],
 "test_scene_units.gd": [
-9506,
-1354
+12514,
+4362
 ],
 "test_scene_water.gd": [
 65,
@@ -1500,8 +1512,8 @@
 0
 ],
 "test_skirmish.gd": [
-5967,
-5967
+9267,
+9267
 ],
 "test_skirmish_battles.gd": [
 8969,
@@ -1512,8 +1524,8 @@
 7482
 ],
 "test_skirmish_page.gd": [
-3892,
-3892
+1560,
+1560
 ],
 "test_smoke_blind_fire.gd": [
 8,
@@ -1552,8 +1564,8 @@
 5532
 ],
 "test_staff_map_air_defence.gd": [
-2831,
-2831
+6205,
+6205
 ],
 "test_staff_map_air_defence_view.gd": [
 10159,
@@ -1580,8 +1592,8 @@
 3
 ],
 "test_staff_map_contact_model.gd": [
-6806,
-6806
+1924,
+1924
 ],
 "test_staff_map_contact_preview.gd": [
 690,
@@ -1600,8 +1612,8 @@
 22777
 ],
 "test_staff_map_end_model.gd": [
-6613,
-6613
+1236,
+1236
 ],
 "test_staff_map_end_notice.gd": [
 19733,
@@ -1700,8 +1712,8 @@
 3
 ],
 "test_staff_map_reach_layer.gd": [
-12198,
-12198
+5425,
+5425
 ],
 "test_staff_map_relief.gd": [
 220,
@@ -1760,8 +1772,8 @@
 7993
 ],
 "test_staff_map_terrain.gd": [
-3205,
-3205
+1346,
+1346
 ],
 "test_staff_map_terrain_viewer.gd": [
 8356,
@@ -1928,8 +1940,8 @@
 187
 ],
 "test_town_ground_map.gd": [
-2813,
-2813
+1102,
+1102
 ],
 "test_town_ground_view.gd": [
 6700,
@@ -1948,8 +1960,8 @@
 53
 ],
 "test_town_places.gd": [
-5513,
-5513
+2721,
+2721
 ],
 "test_town_shrubs.gd": [
 13595,
@@ -2024,8 +2036,8 @@
 4629
 ],
 "test_unit_model_contract.gd": [
-9472,
-342
+12111,
+2981
 ],
 "test_unit_models.gd": [
 4052,
@@ -2040,8 +2052,8 @@
 3
 ],
 "test_unit_view_move_end.gd": [
-1242,
-1242
+227,
+227
 ],
 "test_vegetation_hash.gd": [
 18,
@@ -2076,8 +2088,8 @@
 3972
 ],
 "test_water_fades.gd": [
-2359,
-2359
+1014,
+1014
 ],
 "test_water_field.gd": [
 5514,

@@ -10,7 +10,10 @@ extends Node
 ##   forecast (BattleFireCard), the button, Enter or a second click on the same target gives the
 ##   order. A single click never fires: the first one on the enemy that Fire took up by itself only
 ##   takes it over. Scoot is a move and needs one click.
-## Esc, Back and the right button go one step back. What can be done and all numbers come from
+## Esc, Back and the right button go one step back.
+## Several units (a platoon or vehicles of it, TASK-361) only move and fire: the cursor shows where
+## each would stand (planned on a worker thread) or who would fire, and one click gives the order.
+## What can be done and all numbers come from
 ## BattleOrdersModel, BattleFireModel and MovePreviewModel; every command goes through
 ## GameSimulation.execute(). Nothing is computed while nothing changes: `follow` only looks at the
 ## camera, and the rays of a track run on a worker thread.
@@ -21,6 +24,8 @@ signal changed
 signal aim_changed
 ## Only the order the cursor points at in the arc changed.
 signal pointed
+## The places of a group were planned for the point under the cursor.
+signal group_planned
 ## The right button on the arc: the same as on the map under it.
 signal right_clicked
 ## An order the simulation accepted (the battle plays its cue).
@@ -62,7 +67,8 @@ var _names_for := 0  # the player they are for
 var _arc := BattleOrderArc.new()
 var _card := BattleFireCard.new()
 var _marks: BattleOrderMarks
-var _unit_id := -1
+var _unit_id := -1  # the only unit that takes the orders, -1 = none or several
+var _ids: Array[int] = []  # all that take them
 var _order := &""  # the order in use, &"" without a unit
 var _aim := {}  # {"unit": id} or {"point": metres}, {} = nothing aimed at
 var _aim_clicked := false  # a click aimed there, so the next one on the same target gives the order
@@ -72,6 +78,9 @@ var _hover_point: Variant = null
 var _hover_unit := -1
 var _can_hit := false  # the enemy under the cursor can be aimed at
 var _preview := {}  # MovePreviewModel.build of the point under the cursor
+var _plans := GroupPlanJob.new()
+var _group_move := {}  # GroupOrderModel.move of the point under the cursor
+var _group_fire := {}  # GroupOrderModel.fire at the enemy under the cursor
 var _exposure: TrackExposure
 var _job := -1
 var _job_exposure: TrackExposure
@@ -115,6 +124,26 @@ func setup(
 
 func unit_id() -> int:
 	return _unit_id
+
+
+## All units that take the orders.
+func unit_ids() -> Array[int]:
+	return _ids
+
+
+## Several units take the orders: only Move and Fire, each with one click.
+func is_group() -> bool:
+	return _ids.size() > 1
+
+
+## Where the units of a group would stand (GroupOrderModel.move), {} = not planned.
+func group_move() -> Dictionary:
+	return _group_move
+
+
+## Who of a group would fire (GroupOrderModel.fire), {} = no enemy is pointed at.
+func group_fire() -> Dictionary:
+	return _group_fire
 
 
 ## The order in use: MOVE for a selected unit, &"" without one.
@@ -196,10 +225,14 @@ func covered() -> Array[Rect2]:
 
 ## The selected unit changed (-1 = none): its move is planned unless an order is chosen.
 func select(id: int) -> void:
-	var unit := _sim.state.get_unit(id)
-	var own := unit != null and unit.is_alive() and unit.owner_id == _knowledge.viewer
-	_unit_id = id if own else -1
-	_order = BattleOrdersModel.MOVE if own else &""
+	select_units([id])
+
+
+## The units `ids` of the player take the orders together; one alone has all its orders.
+func select_units(ids: Array[int]) -> void:
+	_ids = ids.filter(_is_own)
+	_unit_id = _ids[0] if _ids.size() == 1 else -1
+	_order = BattleOrdersModel.MOVE if not _ids.is_empty() else &""
 	_aim = {}
 	_arc.hovered = -1
 	refresh()
@@ -207,6 +240,7 @@ func select(id: int) -> void:
 
 ## The state changed or the player may act (again): everything is read anew.
 func refresh() -> void:
+	_plans.forget()
 	_shown = _is_open()
 	if _names_for != _knowledge.viewer:  # the arena's human plays both sides
 		_names_for = _knowledge.viewer
@@ -214,13 +248,14 @@ func refresh() -> void:
 		_aim = {}
 		if is_waiting():
 			_order = BattleOrdersModel.MOVE
-	if _unit() == null:
-		_unit_id = -1
+	_ids = _ids.filter(_is_own)
+	_unit_id = _ids[0] if _ids.size() == 1 else -1
+	if _ids.is_empty():
 		_order = _order if _order == BattleOrdersModel.SUPPORT else &""
 	if not _shown:
 		_aim = {}
 		if is_waiting():
-			_order = BattleOrdersModel.MOVE if _unit_id >= 0 else &""
+			_order = BattleOrdersModel.MOVE if not _ids.is_empty() else &""
 	var target := _sim.state.get_unit(aimed_unit())
 	if _aim.has("unit") and (target == null or not target.is_alive()):
 		_aim = {}
@@ -255,7 +290,7 @@ func choose(action: StringName) -> void:
 func back() -> bool:
 	if not is_waiting():
 		return false
-	_order = BattleOrdersModel.MOVE if _unit_id >= 0 else &""
+	_order = BattleOrdersModel.MOVE if not _ids.is_empty() else &""
 	_aim = {}
 	_use()
 	return true
@@ -325,6 +360,8 @@ func handle_click(button: MouseButton, point: Variant, clicked: Unit) -> bool:
 	if button != MOUSE_BUTTON_LEFT or _order == &"":
 		return false
 	var own := clicked != null and clicked.owner_id == _knowledge.viewer
+	if _order == BattleOrdersModel.MOVE and is_group():
+		return not own and _order_group(point, clicked)
 	if _order == BattleOrdersModel.MOVE:
 		if clicked != null and not own and _knowledge.knows(clicked):
 			_order = BattleOrdersModel.FIRE
@@ -354,6 +391,21 @@ func handle_click(button: MouseButton, point: Variant, clicked: Unit) -> bool:
 	return true
 
 
+## Sends the group to `point` or lets all that can fire at the enemy `target`.
+func _order_group(point: Variant, target: Unit) -> bool:
+	if target != null and _knowledge.knows(target):
+		var fire := GroupOrderModel.fire(_sim.state, _ids, target)
+		if fire["ok"]:
+			_send(AttackGroupCommand.new(_ids, target.id), BattleOrdersModel.FIRE)
+		else:
+			rejected.emit(fire["title"])
+		return true
+	if target == null and point != null:
+		_send(MoveGroupCommand.new(_ids, point), BattleOrdersModel.MOVE)
+		return true
+	return false
+
+
 ## Esc goes back, Enter gives the aimed order (and never ends the turn while one waits), 1-5 choose.
 ## True when the key was used.
 func handle_key(keycode: Key) -> bool:
@@ -364,7 +416,7 @@ func handle_key(keycode: Key) -> bool:
 			confirm()
 			return true
 	var slot := slot_for_key(keycode)
-	if slot < 0 or not _shown or _unit_id < 0:
+	if slot < 0 or not _shown or _unit_id < 0:  # a group has no arc: Move and Fire need no key
 		return false
 	activate(slot)
 	return true
@@ -405,6 +457,7 @@ func hover(point: Variant, unit: Unit) -> void:
 func follow() -> bool:
 	if _is_open() != _shown:
 		refresh()
+	_take_plan(_plans.take())
 	_step_job()
 	_refresh_cursor()
 	if not _shown:
@@ -422,6 +475,7 @@ func follow() -> bool:
 
 ## Traces what is left of the track at once (tests, screenshots).
 func finish_track() -> void:
+	_take_plan(_plans.finish())
 	_end_job()
 	if _exposure != null and not _exposure.is_done():
 		_exposure.stop = false
@@ -441,14 +495,18 @@ func _exit_tree() -> void:
 
 
 func _is_open() -> bool:
-	return (_unit() != null or _order == BattleOrdersModel.SUPPORT) and _stage.input_allowed.call()
+	var possible := _ids.any(_is_own) or _order == BattleOrdersModel.SUPPORT
+	return possible and _stage.input_allowed.call()
 
 
 ## The selected unit while it lives and belongs to the player on turn here, else null.
 func _unit() -> Unit:
-	var unit := _sim.state.get_unit(_unit_id)
-	var own := unit != null and unit.owner_id == _knowledge.viewer
-	return unit if own and unit.is_alive() else null
+	return _sim.state.get_unit(_unit_id) if _is_own(_unit_id) else null
+
+
+func _is_own(id: int) -> bool:
+	var unit := _sim.state.get_unit(id)
+	return unit != null and unit.owner_id == _knowledge.viewer and unit.is_alive()
 
 
 func _command(at: Vector2, target: Unit) -> Command:
@@ -456,6 +514,7 @@ func _command(at: Vector2, target: Unit) -> Command:
 
 
 func _send(command: Command, action: StringName) -> bool:
+	_plans.forget()
 	if not _sim.execute(command):  # the battle says why (command_rejected)
 		return false
 	order_issued.emit(action)
@@ -478,6 +537,7 @@ func _is_same(point: Variant, clicked: Unit) -> bool:
 
 
 func _use() -> void:
+	_plans.forget()
 	_arc.hovered = -1
 	_arc.active = _order
 	_find_hit()
@@ -494,6 +554,13 @@ func _use() -> void:
 func _find_hit() -> void:
 	var action := BattleOrdersModel.FIRE if _order == BattleOrdersModel.MOVE else _order
 	var unit := _sim.state.get_unit(_hover_unit)
+	_group_fire = {}
+	if is_group() and action == BattleOrdersModel.FIRE:
+		var enemy := unit != null and unit.owner_id != _knowledge.viewer and unit.is_alive()
+		if _shown and enemy and _knowledge.knows(unit):
+			_group_fire = GroupOrderModel.fire(_sim.state, _ids, unit)
+		_can_hit = _group_fire.get("ok", false)
+		return
 	_can_hit = (
 		_shown
 		and unit != null
@@ -516,7 +583,12 @@ func _plan_move() -> void:
 	_exposure = null
 	var scoot := _order == OrderRules.SCOOT
 	if not _shown or _hover_point == null or _hover_unit >= 0:
+		_group_move = {}
 		return
+	if is_group() and _order == BattleOrdersModel.MOVE:
+		_plans.ask(_sim.state, _ids, _hover_point)  # the last one stays until the new one is ready
+		return
+	_group_move = {}
 	if _order != BattleOrdersModel.MOVE and not scoot:
 		return
 	_preview = MovePreviewModel.build(_sim.state, _unit(), _hover_point, scoot)
@@ -530,6 +602,21 @@ func _plan_move() -> void:
 		)
 
 
+## The plan of a group has come from the worker.
+func _take_plan(plan: GroupMovePlan) -> void:
+	if plan == null or not is_group() or _hover_unit >= 0 or not _shown:
+		return
+	_group_move = GroupOrderModel.move(_sim.state, _ids, plan)
+	_group_move["at"] = _hover_point
+	_refresh_view()
+	group_planned.emit()
+
+
+## Waits for the worker that plans a group's move: nothing else may search routes meanwhile.
+func settle() -> void:
+	_plans.settle()
+
+
 ## Writes everything the map shows into the marks and the card.
 func _refresh_view() -> void:
 	_dirty = true
@@ -539,7 +626,10 @@ func _refresh_view() -> void:
 	if _shown:
 		if not _preview.is_empty():
 			_show_move()
-		_show_targets()
+		if is_group() and not is_waiting():
+			_show_group()
+		else:
+			_show_targets()
 		if _order == OrderRules.SMOKE:
 			_show_smoke()
 	if _card_model.is_empty():
@@ -566,6 +656,38 @@ func _show_move() -> void:
 		lines.append(BattleOrderMarks.line(why, HudColors.RUSSIA_TEXT, true, 11))
 	if not lines.is_empty():
 		_add_words(at, BattleOrderMarks.AROUND_POINT, lines, true)
+
+
+## The ways of the group to the places the plan gives them, or the shots of those that would fire.
+func _show_group() -> void:
+	var told := _group_fire
+	var at: Variant = null
+	if not _group_fire.is_empty():
+		at = _sim.state.get_unit(_hover_unit).position
+		for id: int in _group_fire["shooters"]:
+			var from := _sim.state.get_unit(id).position
+			_add_line(PackedVector2Array([from, at]), HudColors.WARN)
+	elif not _group_move.is_empty():
+		told = _group_move
+		at = _group_move["at"]
+		for step: Dictionary in _group_move["steps"]:
+			_add_line(MovePreviewModel.track(step["path"]), Color(HudColors.ICE, 0.7))
+	if at == null:
+		return
+	var ink := HudColors.WARN_TEXT if not _group_fire.is_empty() else Color.WHITE
+	if not told["ok"]:
+		ink = HudColors.RUSSIA_TEXT
+	var lines := [BattleOrderMarks.line(told["title"], ink, true)]
+	if told["detail"] != "":
+		lines.append(BattleOrderMarks.line(told["detail"], HudColors.ICE, false, 11))
+	_add_words(at, BattleOrderMarks.AROUND_UNIT, lines, true)
+
+
+func _add_line(points: PackedVector2Array, ink: Color) -> void:
+	var line := PackedVector3Array()
+	for p in points:
+		line.append(_stage.ground.call(p))
+	_marks.lines.append({"points": line, "ink": ink})
 
 
 ## "Forest, cover +1, seen by T-72B3"; the last part once the rays are traced.

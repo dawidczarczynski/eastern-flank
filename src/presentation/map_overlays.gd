@@ -177,6 +177,14 @@ func show_aim(at: Vector2, radius_m: float, ok: bool) -> void:
 	_show_circles(_aim, [circle] as Array[Dictionary], {})
 
 
+## A circle at every place ([{at, radius_m}]) the units of a group would go to.
+func show_places(places: Array[Dictionary]) -> void:
+	var circles: Array[Dictionary] = []
+	for place in places:
+		circles.append({"at": place["at"], "radius_m": place["radius_m"], "style": Style.AIM})
+	_show_circles(_aim, circles, {})
+
+
 func clear_aim() -> void:
 	_aim.hide()
 

@@ -55,7 +55,7 @@ var own := true
 var marker_name := ""
 ## The unit is not placed yet (deployment by hand, TASK-346f): it is not on the map at all.
 var off_map := false
-## During the deployment its platoon has one symbol (DeploymentSymbols): no label of its own.
+## Its platoon has one symbol (PlatoonSymbols, DeploymentSymbols): no label of its own.
 var in_platoon := false:
 	set(value):
 		in_platoon = value
@@ -869,6 +869,15 @@ func set_done(done: bool) -> void:
 	_done = done
 	_refresh_markers()
 	_label.set_done(done)
+
+
+func is_done() -> bool:
+	return _done
+
+
+## Whether a marker may stand over the unit now: it is on the map, seen and not dying.
+func has_marker() -> bool:
+	return not (_dying or _marker_hidden or concealed or off_map)
 
 
 func _collect_meshes(node: Node) -> void:

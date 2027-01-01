@@ -1,113 +1,76 @@
 class_name BattleRibbon
 extends HudRibbon
-## The ribbon of the battle (TASK-346d): shows a BattleRibbonModel and reports clicks. It is made
-## or drawn again only when the model differs from the one it shows.
+## The ribbon of the battle (TASK-361, docs/design/hud_v4/battle_ribbon.html, variant A): the chosen
+## platoon at the left, the whole brigade as tiles, Next and End turn at the right. Shows a
+## BattleRibbonModel and reports clicks; drawn again only when the model differs from the one it
+## shows. It chooses whole groups only.
 
-signal unit_chosen(id: int)
+signal group_chosen(key: String)
+## The cursor is on the tile of `key` (on) or left it.
+signal group_pointed_at(key: String, on: bool)
+signal leave_pressed
 signal end_turn_pressed
 
-const WEAPON_KEY := "WEAPON_"
+const TURN_WIDTH := 296.0
+const TURN_PAD := 14.0
 
-var end_turn := HudButton.new("", HudButton.Kind.MAIN)
-var _count := HudMapText.new("", 12, HudColors.SOFT)
+var chosen := BattleRibbonChosen.new()
+var tiles := BattleRibbonTiles.new()
+## The main button while a group can act, then End turn is.
+var next := HudButton.new("", HudButton.Kind.MAIN)
+var end_turn := HudButton.new("", HudButton.Kind.PLAIN)
+var _turn := MarginContainer.new()
+var _buttons := HBoxContainer.new()
+var _count := HudMapText.new("", 11, HudColors.SOFT)
 var _points := HudMapText.new("", 11, HudColors.ICE)
 var _model := {}
-var _facts := {}  # slot key -> UnitDetails
 var _redraws := 0
-
-
-## Weapon, attack and defence, move left and range beside the chosen slot; the units of a platoon
-## as small numbered buttons before them.
-class UnitDetails:
-	extends HBoxContainer
-
-	signal member_pressed(id: int)
-
-	const ROWS := 2
-
-	var members := GridContainer.new()
-	var weapon := HudMapText.new("", 12, HudColors.ICE, true)
-	var values := HudMapText.new("", 11, HudColors.SOFT)
-	var move := HudMapText.new("", 12, HudColors.ICE, true)
-	var bar := HudValueBar.new()
-	var reach := HudMapText.new("", 12, HudColors.SOFT)
-	var _columns: Array[VBoxContainer] = []
-	var _move_row := HBoxContainer.new()
-	var _shown: Array = []
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		members.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		add_child(members)
-		_move_row.add_child(move)
-		_move_row.add_child(bar)
-		for rows: Array in [[weapon, values], [_move_row, reach]]:
-			var column := VBoxContainer.new()
-			column.alignment = BoxContainer.ALIGNMENT_CENTER
-			column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			for part: Control in rows:
-				part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				if part is HudMapText:
-					(part as HudMapText).outlined = false
-				column.add_child(part)
-			add_child(column)
-			_columns.append(column)
-		move.outlined = false
-		HudSize.track(self)
-
-	func apply_hud_size() -> void:
-		add_theme_constant_override(&"separation", roundi(HudSize.px(16.0)))
-		_move_row.add_theme_constant_override(&"separation", roundi(HudSize.px(7.0)))
-		for way: StringName in [&"h_separation", &"v_separation"]:
-			members.add_theme_constant_override(way, roundi(HudSize.px(3.0)))
-		for column in _columns:
-			column.add_theme_constant_override(&"separation", roundi(HudSize.px(3.0)))
-
-	func show_members(list: Array, selected: int) -> void:
-		members.visible = list.size() > 1
-		var ids := list.map(func(m: Dictionary) -> int: return m["id"])
-		if ids != _shown:
-			_shown = ids
-			for child in members.get_children():
-				members.remove_child(child)
-				child.queue_free()
-			members.columns = maxi(1, list.size() if list.size() <= 3 else ceili(list.size() / 2.0))
-			for member: Dictionary in list:
-				var button := HudButton.new(member["label"], HudButton.Kind.PLAIN, true)
-				button.focus_mode = Control.FOCUS_NONE
-				button.pressed.connect(func() -> void: member_pressed.emit(member["id"]))
-				members.add_child(button)
-		for i in list.size():
-			var button := members.get_child(i) as HudButton
-			button.set_pressed_no_signal(list[i]["id"] == selected)
-			button.modulate.a = HudRibbonSlot.DISABLED_ALPHA if list[i]["spent"] else 1.0
-
-	func show_facts(facts: Dictionary) -> void:
-		for column in _columns:
-			column.visible = not facts.is_empty()
-		if facts.is_empty():
-			return
-		weapon.text = tr(WEAPON_KEY + String(facts["type"]).to_upper())
-		values.text = tr("Attack %d, defense %d") % [facts["attack"], facts["defense"]]
-		move.text = "%s %d m" % [tr("Move"), facts["move_m"]]
-		bar.value = facts["move_share"]
-		reach.text = "%s %s" % [tr("Range"), facts["range"]]
 
 
 func _init(with_blur := BLUR) -> void:
 	super(with_blur)
 	name = "BattleRibbon"
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	var texts := VBoxContainer.new()
-	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for text: HudMapText in [_count, _points]:
+	_scroll.hide()
+	_row.add_child(chosen)
+	_row.move_child(chosen, 0)
+	_row.add_child(tiles)
+	_row.move_child(tiles, 1)
+	_row.add_theme_constant_override(&"separation", 0)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for text: HudMapText in [_points, _count]:
 		text.outlined = false
-		texts.add_child(text)
-	add_to_end(texts)
-	end_turn.focus_mode = Control.FOCUS_NONE
+		column.add_child(text)
+	next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for button: HudButton in [next, end_turn]:
+		button.focus_mode = Control.FOCUS_NONE
+		_buttons.add_child(button)
+	column.add_child(_buttons)
+	_turn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn.add_child(column)
+	add_to_end(_turn)
+	next.pressed.connect(_on_next_pressed)
 	end_turn.pressed.connect(func() -> void: end_turn_pressed.emit())
-	add_to_end(end_turn)
+	chosen.leave_pressed.connect(func() -> void: leave_pressed.emit())
+	tiles.chosen.connect(func(key: String) -> void: group_chosen.emit(key))
+	tiles.pointed_at.connect(func(key: String, on: bool) -> void: group_pointed_at.emit(key, on))
+	resized.connect(_share_room)
+	apply_hud_size()
+
+
+func apply_hud_size() -> void:
+	super()
+	_row.offset_left = 0.0
+	_row.offset_right = 0.0
+	if next == null:  # called by the base class before this one is made
+		return
+	_turn.custom_minimum_size.x = HudSize.px(TURN_WIDTH)
+	for side: StringName in [&"margin_left", &"margin_right"]:
+		_turn.add_theme_constant_override(side, roundi(HudSize.px(TURN_PAD)))
+	_buttons.add_theme_constant_override(&"separation", roundi(HudSize.px(8.0)))
+	_share_room()
 
 
 ## Shows `model` (BattleRibbonModel.build); nothing happens when it equals the one shown.
@@ -115,37 +78,52 @@ func show_model(model: Dictionary) -> void:
 	if model == _model:
 		return
 	_redraws += 1
-	var before: Array = _model.get("slots", [])
 	_model = model
-	var list: Array = model["slots"]
-	if _keys(before) != _keys(list):
-		_build(list)
-	var facts: Dictionary = model["selected"]
-	var all := slots()
-	for i in list.size():
-		var data: Dictionary = list[i]
-		var slot := all[i]
-		slot.caption = data["name"]
-		slot.second = data["second"]
-		slot.spent = data["spent"]
-		slot.set_strength(data["lit"], data["dots"])
-		slot.tooltip_text = ("%s %s" % [data["name"], data["second"]]).strip_edges()
-		var details: UnitDetails = _facts[data["key"]]
-		details.show_members(data["members"], model.get("picked", facts.get("id", -1)))
-		details.show_facts(facts if data["chosen"] else {})
-		if slot.button_pressed != data["chosen"]:
-			slot.button_pressed = data["chosen"]
-			if data["chosen"]:
-				reveal(slot)
-	_show_counts(model)
+	tiles.show_tiles(model["tiles"], model["nato"])
+	chosen.show_chosen(model["chosen"], model["nato"])
+	_show_turn()
+	_share_room()
 
 
-func _show_counts(model: Dictionary) -> void:
-	var counts: Vector2i = model["can_act"]
-	_count.text = tr("%d of %d can act") % [counts.x, counts.y]
-	var points: Vector2i = model["points"]
+func _show_turn() -> void:
+	var acting: int = _model["can_act"]
+	var words := tr("Everyone is done")
+	if acting > 0:
+		words = tr("Still to act: %d") % acting
+		if _model["can_fire"] > 0:
+			words += ", " + tr("can fire: %d") % _model["can_fire"]
+	_count.text = words
+	var points: Vector2i = _model["points"]
 	_points.visible = points.y >= 0
 	_points.text = tr("Commands left: %d of %d") % [points.x, points.y]
+	next.visible = acting > 0
+	set_enabled(not end_turn.disabled)
+	next.text = tr("Next")
+	if _model["next_words"] != "":
+		next.text += ": " + _model["next_words"]
+	var kind := HudButton.Kind.PLAIN if acting > 0 else HudButton.Kind.MAIN
+	if end_turn.kind != kind:
+		end_turn.kind = kind
+		end_turn.apply_hud_size()
+	end_turn.size_flags_horizontal = (Control.SIZE_FILL if acting > 0 else Control.SIZE_EXPAND_FILL)
+
+
+## Whether the player may act now.
+func set_enabled(on: bool) -> void:
+	end_turn.disabled = not on
+	next.disabled = not on or _model.get("next", "") == ""
+	chosen.leave.disabled = not on
+
+
+## The tiles take what the ends leave; when that is too little the chosen group gives some.
+func _share_room() -> void:
+	var rest := size.x - HudSize.px(TURN_WIDTH)
+	chosen.narrow = tiles.is_tight(rest - HudSize.px(BattleRibbonChosen.WIDTH))
+
+
+func _on_next_pressed() -> void:
+	if not _model.is_empty() and _model["next"] != "":
+		group_chosen.emit(_model["next"])
 
 
 func count_text() -> String:
@@ -161,9 +139,13 @@ func model() -> Dictionary:
 	return _model
 
 
-## The texts are set again in the current language.
+## The texts are set again in the current language with the next model.
 func refresh_texts() -> void:
 	_model = {}
+	end_turn.text = tr("End turn")
+	end_turn.tooltip_text = tr("Key %s") % "Enter"
+	next.tooltip_text = "%s\n%s" % [tr("TIP_NEXT_PLATOON"), tr("Key %s") % "Tab"]
+	chosen.refresh_texts()
 
 
 ## How often the ribbon took a new model (tests: only when the data changed).
@@ -171,48 +153,12 @@ func redraws() -> int:
 	return _redraws
 
 
-func details(key: String) -> UnitDetails:
-	return _facts.get(key)
-
-
-## Marks no unit, without looking at the state again (while events play it is ahead).
+## Marks no group, without looking at the state again (while events play it is ahead).
 func release() -> void:
-	if _model.is_empty() or (_model["selected"] as Dictionary).is_empty():
+	if _model.is_empty() or (_model["chosen"] as Dictionary).is_empty():
 		return
-	var model := _model.duplicate(true)
-	model["selected"] = {}
-	for slot: Dictionary in model["slots"]:
-		slot["chosen"] = false
-	show_model(model)
-
-
-func _build(list: Array) -> void:
-	clear_slots()
-	_facts.clear()
-	for data: Dictionary in list:
-		var slot := HudRibbonSlot.for_unit(data["name"], data["type"], _model["nato"])
-		slot.focus_mode = Control.FOCUS_NONE
-		var key: String = data["key"]
-		slot.copies = clampi((data["ids"] as Array).size(), 1, HudRibbonSlot.MAX_COPIES)
-		slot.pressed.connect(_on_slot_pressed.bind(key))
-		var details_box := UnitDetails.new()
-		details_box.member_pressed.connect(func(id: int) -> void: unit_chosen.emit(id))
-		_facts[key] = details_box
-		add_slot(slot, details_box)
-
-
-func _on_slot_pressed(key: String) -> void:
-	for i in (_model["slots"] as Array).size():
-		var data: Dictionary = _model["slots"][i]
-		if data["key"] == key:
-			# The picture follows the game's selection, which may refuse the click.
-			slots()[i].set_pressed_no_signal(data["chosen"])
-			slots()[i].apply_hud_size()
-			unit_chosen.emit(data["next"])
-			return
-
-
-static func _keys(list: Array) -> Array:
-	return list.map(
-		func(s: Dictionary) -> Array: return [s["key"], s["type"], (s["ids"] as Array).size()]
-	)
+	var released := _model.duplicate(true)
+	released["chosen"] = {}
+	for tile: Dictionary in released["tiles"]:
+		tile["chosen"] = false
+	show_model(released)

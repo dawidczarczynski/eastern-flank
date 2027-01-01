@@ -232,7 +232,7 @@ func _cover_texture(cover: LandCover) -> ImageTexture:
 ## The units the player may know of (BattleKnowledge decides) and the goals; nothing is drawn again
 ## when they are as before.
 func show_state(
-	state: GameState, knowledge: BattleKnowledge, selected_id: int, world_of: Callable
+	state: GameState, knowledge: BattleKnowledge, selected: Array[int], world_of: Callable
 ) -> void:
 	var units: Array[Dictionary] = []
 	var points := PackedVector2Array()
@@ -249,7 +249,7 @@ func show_state(
 					"world": points[-1],
 					"own": unit.owner_id == knowledge.viewer,
 					"nato": BattleKnowledge.is_nato(state, unit.owner_id),
-					"chosen": unit.id == selected_id,
+					"chosen": selected.has(unit.id),
 				}
 			)
 		)
@@ -326,11 +326,11 @@ func set_camera(
 	_seen.queue_redraw()
 
 
-## Marks unit `id` without looking at the state again (while events play it is ahead).
-func select(id: int) -> void:
+## Marks the units `ids` without looking at the state again (while events play it is ahead).
+func select(ids: Array[int]) -> void:
 	var changed := false
 	for unit in _units:
-		var chosen: bool = unit["id"] == id
+		var chosen: bool = ids.has(unit["id"])
 		changed = changed or unit["chosen"] != chosen
 		unit["chosen"] = chosen
 	if changed:

@@ -25,6 +25,30 @@ static func unit(
 	return JOIN.join(parts)
 
 
+## A platoon whose symbol is under the cursor: its name (of an enemy's the type), strength together
+## and how many of its units are left.
+static func platoon(
+	state: GameState, knowledge: BattleKnowledge, names: BattleNames, group: BattleGroups.Group
+) -> String:
+	var hp := 0
+	var living := 0
+	for id in group.ids:
+		var unit := state.get_unit(id)
+		if not knowledge.knows(unit):
+			return ""
+		hp += maxi(unit.hp, 0)
+		living += 1 if unit.is_alive() else 0
+	var own := group.owner == knowledge.viewer
+	var parts := PackedStringArray()
+	if own:
+		parts.append(names.platoon_name(group.platoon))
+	else:
+		parts.append_array([UnitDrawings.short_name(group.type), _t("enemy")])
+	parts.append(_t("%d of %d units") % [living, group.ids.size()])
+	parts.append(_t("strength %d of %d") % [hp, group.full_hp])
+	return JOIN.join(parts)
+
+
 ## `model` = TerrainPanelModel.build.
 static func ground(model: Dictionary) -> String:
 	var tags: PackedStringArray = model["tags"]

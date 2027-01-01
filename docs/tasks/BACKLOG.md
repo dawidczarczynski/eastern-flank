@@ -60,7 +60,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-358](TASK-358-skirmish-place-pictures.md) | Skirmish: ready pictures in the list of places | 🔵 done | TASK-356 |
 | [TASK-359](TASK-359-deployment-by-platoon.md) | Deployment by platoon, with the list at the left | 🟣 to playtest | TASK-346f, TASK-354 |
 | [TASK-360](TASK-360-minimap-zoom-row.md) | Zoom row above the battle minimap | 🔵 done | TASK-346d |
-| [TASK-361](TASK-361-battle-ribbon-by-platoon.md) | Battle ribbon with all platoons as tiles, orders to platoons | 🟢 ready | TASK-289, TASK-346d |
+| [TASK-361](TASK-361-battle-ribbon-by-platoon.md) | Battle ribbon with all platoons as tiles, orders to platoons | 🟣 to playtest | TASK-289, TASK-346d |
 | [TASK-362](TASK-362-real-movement-speed.md) | Units move at their real speed in the battle | 🟣 to playtest | TASK-210 |
 | [TASK-363](TASK-363-movement-speed-button.md) | Button for the movement speed in the battle HUD | 🟣 to playtest | TASK-362 |
 | [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔵 done | TASK-346a, TASK-346b |

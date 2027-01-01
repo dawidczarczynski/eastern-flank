@@ -52,23 +52,47 @@ func _shot(from: Unit, to: Unit, damage: int, left: int) -> Dictionary:
 	}
 
 
+func _tiles(hud: BattleHud) -> Array[PlatoonTile]:
+	return hud.ribbon.tiles.tiles()
+
+
+func _take(state: GameState, key: String) -> BattleSelection:
+	var selection := BattleSelection.new(state)
+	selection.take(key)
+	return selection
+
+
+## 11 platoons of the types of a brigade, 4 vehicles each.
+func _brigade() -> GameState:
+	var state := Fixtures.battle(Fixtures.plains_grid(9), 2, 1)
+	state.vehicle_level = true
+	for i in 44:
+		var type: StringName = [&"rosomak", &"m1a2_sepv3", &"k9_thunder"][mini(floori(i / 16.0), 2)]
+		var unit := state.add_unit(
+			0, _type(type), Fixtures.at(Vector2i(i % 8 - 4, floori(i / 8.0) - 4))
+		)
+		unit.hp = unit.definition.element_hp
+		unit.platoon = "a/p%d" % floori(i / 4.0)
+	return state
+
+
 func test_ribbon_and_time_line_show_the_state() -> void:
 	_hud.refresh(_state)
-	assert_eq(_hud.ribbon.slots().size(), 3)
+	assert_eq(_tiles(_hud).size(), 3)
 	assert_eq([_hud.line.left_text, _hud.line.right_text], [_t("Poland"), _t("Russia")])
 	assert_eq(_hud.line.title, _t("Turn %d") % 1)
-	assert_eq(_hud.ribbon.count_text(), _t("%d of %d can act") % [3, 3])
+	assert_true(_hud.ribbon.count_text().begins_with(_t("Still to act: %d") % 3))
 	assert_false(_hud.ribbon.end_turn.disabled)
 	_hud.set_end_enabled(false)
-	assert_true(_hud.ribbon.end_turn.disabled)
+	assert_true(_hud.ribbon.end_turn.disabled and _hud.ribbon.next.disabled)
 
 
 func test_a_russian_player_has_red_drawings_and_the_sides_stay_put() -> void:
 	var hud := BattleHud.new()
 	hud.setup(1)
 	hud.refresh(_state)
-	assert_eq(hud.ribbon.slots().size(), 2)
-	assert_false(hud.ribbon.slots()[0].nato)
+	assert_eq(_tiles(hud).size(), 2)
+	assert_false(hud.ribbon.model()["nato"])
 	assert_eq(hud.line.left_text, _t("Poland"))
 	hud.free()
 
@@ -77,53 +101,75 @@ func test_the_ribbon_is_made_again_only_when_its_data_changed() -> void:
 	_hud.refresh(_state)
 	var drawn := _hud.ribbon.redraws()
 	_hud.refresh(_state)
-	_hud.select(-1)
+	_hud.show_selection(BattleSelection.new(_state))
 	assert_eq(_hud.ribbon.redraws(), drawn)
-	var first := _hud.ribbon.slots()[0]
+	var first := _tiles(_hud)[0]
 	_state.units_of(0)[0].hp -= 1
 	_hud.refresh(_state)
 	assert_eq(_hud.ribbon.redraws(), drawn + 1)
-	assert_true(_hud.ribbon.slots()[0] == first, "the slot is kept")
+	assert_true(_tiles(_hud)[0] == first, "the tile is kept")
 
 
-func test_a_click_on_a_slot_asks_for_the_unit_and_the_selection_opens_it() -> void:
+func test_a_click_on_a_tile_asks_for_the_group_and_the_selection_marks_it() -> void:
 	_hud.refresh(_state)
-	var chosen: Array[int] = []
-	_hud.unit_chosen.connect(func(id: int) -> void: chosen.append(id))
-	var unit := _state.units_of(0)[1]
-	_hud.ribbon.slots()[1].pressed.emit()
-	assert_eq(chosen, [unit.id] as Array[int])
-	assert_false(_hud.ribbon.slots()[1].button_pressed, "the game selects, not the click")
-	_hud.select(unit.id)
-	assert_true(_hud.ribbon.slots()[1].button_pressed)
-	var facts := _hud.ribbon.details(str(unit.id))
-	assert_eq(facts.reach.text, "%s %s" % [_t("Range"), "3.0 km"])
-	assert_true(facts.weapon.text != "" and not facts.weapon.text.begins_with("WEAPON_"))
-	_hud.select(-1, true)
-	assert_false(_hud.ribbon.slots()[1].button_pressed, "dropped while events play")
+	var chosen: Array[String] = []
+	_hud.group_chosen.connect(func(key: String) -> void: chosen.append(key))
+	var tile := _tiles(_hud)[1]
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	tile._gui_input(click)
+	assert_eq(chosen, [tile.key] as Array[String])
+	assert_false(tile.tile()["chosen"], "the game selects, not the click")
+	_hud.show_selection(_take(_state, tile.key))
+	assert_true(tile.tile()["chosen"])
+	var lines := _hud.ribbon.chosen.lines()
+	assert_true(lines[0].contains("%s %s" % [_t("Range"), "3.0 km"]), lines[0])
+	assert_false(lines[0].contains("WEAPON_"))
+	_hud.show_selection(BattleSelection.new(_state), true)
+	assert_false(tile.tile()["chosen"], "dropped while events play")
 
 
-func test_sixty_units_fit_a_1280_px_window() -> void:
-	var state := Fixtures.battle(Fixtures.plains_grid(9), 2, 1)
-	state.vehicle_level = true
-	for i in 60:
-		var unit := state.add_unit(
-			0, _type(&"rosomak"), Fixtures.at(Vector2i(i % 8 - 4, floori(i / 8.0) - 4))
-		)
-		unit.hp = 2
-		unit.platoon = "a/p%d" % floori(i / 4.0)
+func test_next_is_the_main_button_until_everyone_is_done() -> void:
+	_hud.refresh(_state)
+	var ribbon := _hud.ribbon
+	assert_eq([ribbon.next.visible, ribbon.end_turn.kind], [true, HudButton.Kind.PLAIN])
+	var asked: Array[String] = []
+	_hud.group_chosen.connect(func(key: String) -> void: asked.append(key))
+	ribbon.next.pressed.emit()
+	assert_eq(asked, [_tiles(_hud)[0].key] as Array[String])
+	for unit in _state.units_of(0):
+		unit.end_movement()
+		unit.has_attacked = true
+	_hud.refresh(_state)
+	assert_eq([ribbon.next.visible, ribbon.end_turn.kind], [false, HudButton.Kind.MAIN])
+	assert_eq(ribbon.count_text(), _t("Everyone is done"))
+
+
+func test_a_brigade_fits_the_ribbon_at_every_hud_size() -> void:
+	var state := _brigade()
 	_hud.refresh(state)
-	_hud.select(state.units_of(0)[5].id)
-	assert_eq(_hud.ribbon.slots().size(), 15)
-	assert_eq(_hud.ribbon.details("a/p1").members.get_child_count(), 4)
-	# Slots that do not fit are reached with the arrows; what must fit is End turn and one chosen slot.
-	var chosen := _hud.ribbon.slots()[1]
-	var needed := (
-		_hud.ribbon.needed_width()
-		+ chosen.get_combined_minimum_size().x
-		+ _hud.ribbon.details_of(chosen).get_combined_minimum_size().x
-	)
-	assert_true(needed < 1280.0, "%d px" % needed)
+	_hud.show_selection(_take(state, "0:a/p1"))
+	var tiles := _hud.ribbon.tiles
+	for percent in HudSize.STEPS:
+		HudSize.choose(percent)
+		for width: float in [1920.0, 1280.0]:
+			_hud.ribbon.size.x = width
+			_hud.ribbon._share_room()
+			var ends := BattleRibbon.TURN_WIDTH + BattleRibbonChosen.WIDTH
+			if _hud.ribbon.chosen.narrow:
+				ends = BattleRibbon.TURN_WIDTH + BattleRibbonChosen.NARROW_WIDTH
+			tiles.size = Vector2(width - HudSize.px(ends), HudSize.px(HudRibbon.HEIGHT))
+			tiles.apply_hud_size()
+			var before := 0.0
+			for tile in tiles.tiles():
+				assert_true(tile.position.x >= before - 0.5, "%d %%, %d px" % [percent, width])
+				before = tile.position.x + tile.size.x
+			assert_true(before <= tiles.size.x, "%d %%, %d px: %d" % [percent, width, before])
+			if width == 1920.0:
+				assert_true(tiles.tiles()[0].size.x >= HudSize.px(40.0), "%d %%" % percent)
+				assert_false(_hud.ribbon.chosen.narrow, "%d %%" % percent)
+	HudSize.choose(HudSize.DEFAULT)
 
 
 func test_the_buttons_do_what_the_old_bar_did() -> void:

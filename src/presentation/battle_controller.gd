@@ -101,8 +101,13 @@ var _infantry_fire: InfantryFire  # TASK-188b; tracers and the anti-tank rocket 
 var _audio: AudioDirector  # TASK-123: sound at the same playback moments as the animations
 var _ai := AiPlayer.new()
 var _unit_views: Dictionary = {}  # unit id -> UnitView
+## Who takes the orders (BattleSelection); _selected_unit_id is the first of them, -1 = nobody.
+var _selection: BattleSelection
 var _selected_unit_id := -1
 var _hovered_unit_id := -1
+var _hovered_group := ""  # the platoon whose symbol is under the cursor, or whose tile (_on_tile)
+var _on_tile := false
+var _symbols := PlatoonSymbols.new()
 var _hud_root: Control
 ## TASK-346e: the orders of the selected unit, from the arc to the shot.
 var _orders := BattleOrdersController.new()
@@ -157,6 +162,7 @@ func _init() -> void:
 	_orders.changed.connect(_on_orders_changed)
 	_orders.aim_changed.connect(_on_orders_aimed)
 	_orders.pointed.connect(_on_orders_pointed)
+	_orders.group_planned.connect(_refresh_aim)
 	_orders.right_clicked.connect(_on_orders_right_clicked)
 	_orders.order_issued.connect(_on_order_issued)
 	_orders.rejected.connect(_on_orders_rejected)
@@ -763,6 +769,8 @@ func _notification(what: int) -> void:
 	FramePacing.apply_notification(what)
 	if what == NOTIFICATION_PREDELETE:
 		_far_shadow.free_all()
+		if is_instance_valid(_symbols) and _symbols.get_parent() == null:
+			_symbols.free()
 		MoodAir.release(self)
 
 
@@ -848,33 +856,85 @@ func _setup_minimap(state: GameState) -> void:
 func _refresh_hud_units() -> void:
 	if _hud == null:
 		return
-	var selected := _deployment.picked_id() if deployment else _selected_unit_id
+	var selected := _chosen().ids()
+	if deployment:
+		selected = [_deployment.picked_id()]
 	var playing := _is_state_ahead()
-	_hud.select(selected, playing)
+	_hud.show_selection(_chosen(), playing)
 	if playing:
 		_hud.minimap().select(selected)
 	else:
 		_hud.minimap().show_state(_sim.state, _knowledge, selected, _flat_place_of)
 
 
-## A click on a unit in the ribbon or on the minimap: the camera goes there, and an own unit is
-## selected (before the battle: taken up to be placed).
+## The selection in the state of this battle.
+func _chosen() -> BattleSelection:
+	if _selection == null or _selection.state() != _sim.state:
+		_selection = BattleSelection.new(_sim.state)
+	return _selection
+
+
+## A click on a unit on the minimap: the camera goes there, and an own unit is selected with its
+## platoon (before the battle: taken up to be placed).
 func _on_hud_unit_chosen(id: int) -> void:
 	var unit := _sim.state.get_unit(id)
 	if unit == null or not _knowledge.knows(unit):
 		return
 	if _sim.state.is_placed(unit.id):  # else there is no place to show
-		var place := _flat_place_of(unit.position)
-		_camera_rig.ease_to(Vector2(place.x, place.z))
+		_ease_to([unit])
 	if unit.owner_id != human_player or not _input_allowed():
 		return
 	if _deployment.is_active():
 		_deployment.pick_slot_of(unit)
 		_refresh_hud_units()
 		return
-	if id != _selected_unit_id:
-		_audio.play_ui(&"select_unit")
-	_select(id)
+	_take_group(_chosen().groups.of_unit(id).key)
+
+
+## A tile of the ribbon or Next: the camera goes to the platoon and it takes the orders.
+func _on_group_chosen(key: String) -> void:
+	var units: Array[Unit] = []
+	for id in _chosen().groups.living(_chosen().groups.by_key(key)):
+		units.append(_sim.state.get_unit(id))
+	if units.is_empty():
+		return
+	_ease_to(units)
+	if units[0].owner_id == human_player and _input_allowed():
+		_take_group(key)
+
+
+## The camera goes to the middle of `units`.
+func _ease_to(units: Array[Unit]) -> void:
+	var middle := Vector2.ZERO
+	for unit in units:
+		middle += unit.position / units.size()
+	var place := _flat_place_of(middle)
+	_camera_rig.ease_to(Vector2(place.x, place.z))
+
+
+func _on_group_pointed_at(key: String, on: bool) -> void:
+	if on:
+		_on_tile = true
+		_hovered_group = key
+	elif _hovered_group == key:
+		_on_tile = false
+		_hovered_group = ""
+	_show_hovered()
+
+
+## Next (Tab): the platoon that is to act after this one, if there is any.
+func _choose_next() -> void:
+	if _hud == null:
+		return
+	var key := _chosen().next(human_player, _hud.readiness())
+	if key != "":
+		_on_group_chosen(key)
+
+
+## Leave (Space): the chosen platoon stays where it is this turn.
+func _leave_group() -> void:
+	if _input_allowed() and not _deployment.is_active() and _chosen().leave():
+		_apply_selection()
 
 
 func _update_minimap_camera() -> void:
@@ -919,7 +979,7 @@ func _refresh_hover() -> void:
 		return
 	_hover_dirty = false
 	var pick := _pick(_mouse)
-	_set_hover(pick["point"], pick["unit"])
+	_set_hover(pick["point"], pick["unit"], pick.get("group", ""))
 	_deployment.hover(pick["point"], _mouse)
 
 
@@ -945,9 +1005,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key.keycode == KEY_ENTER:
 		_end_human_turn()
 	elif key.keycode == KEY_ESCAPE:
-		_select(-1)
+		_step_back()
+	elif _queue_key(key):
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()  # Tab and Space would go on to a button
 	elif key.keycode == KEY_F and not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed):
 		toggle_fire_support()
+
+
+## Tab takes the next platoon, Space leaves the chosen one where it is; true when the key was used.
+func _queue_key(key: InputEventKey) -> bool:
+	if key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
+		return false
+	if key.keycode == KEY_TAB:
+		_choose_next()
+		return true
+	if key.keycode == KEY_SPACE:
+		_leave_group()
+		return true
+	return false
 
 
 ## F5 saves at any time (saving only reads the history); while the pause is open it holds every
@@ -1154,6 +1230,40 @@ func debug_order(unit_id: int, action: StringName, target_id: int, offset: Varia
 	_debug_lay_out()
 
 
+## Screenshot debug hook (tools/screenshot.gd `platoon:` shots, TASK-361): the platoon of unit
+## `words[0]` takes the orders; then "move" to metres east and south of its middle, "fire" at an
+## enemy's id, "pick" the unit alone, or "done": nobody can act any more.
+func debug_platoon(words: PackedStringArray) -> void:
+	var state := _sim.state
+	var unit := state.get_unit(words[0].to_int())
+	var action := words[1] if words.size() > 1 else ""
+	if unit == null:
+		push_error("debug_platoon: no unit %s" % words[0])
+		return
+	_set_hover(null, null)
+	if action == "done":
+		for own in state.units_of(human_player):
+			own.end_movement()
+			own.has_attacked = true
+		_hud.refresh(state)
+		_select(-1)
+	elif action == "pick":
+		_select(unit.id)
+	else:
+		_take_group(_chosen().groups.of_unit(unit.id).key)
+	if action == "move":
+		var middle := Vector2.ZERO
+		var ids := _chosen().ids()
+		for id in ids:
+			middle += state.get_unit(id).position / ids.size()
+		_debug_hover(middle + Vector2(words[2].to_float(), words[3].to_float()))
+	elif action == "fire":
+		var target := state.get_unit(words[2].to_int())
+		_debug_hover(target.position, target)
+	_debug_lay_out()
+	_refresh_aim()
+
+
 ## What _process does with the orders (it is disabled in the screenshot tool).
 func _debug_lay_out() -> void:
 	_layout_markers()
@@ -1248,7 +1358,7 @@ func debug_click_pair(unit_id: int, other_id: int) -> void:
 	_on_camera_clicked(at, MOUSE_BUTTON_LEFT)
 	print("Clicked unit %d, selected %d" % [other_id, _selected_unit_id])
 	var pick := _pick(at)
-	_set_hover(pick["point"], pick["unit"])
+	_set_hover(pick["point"], pick["unit"], pick.get("group", ""))
 
 
 ## Screenshot debug hook (tools/screenshot.gd): hovers the unit, the mouse on it.
@@ -1545,9 +1655,10 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 		_refresh_hud_units()
 		return
 	if button != MOUSE_BUTTON_RIGHT:
-		_on_map_clicked(point, clicked)
+		var add := Input.is_key_pressed(KEY_SHIFT)
+		_on_map_clicked(point, clicked, pick.get("group", ""), add)
 	elif not _orders.handle_click(button, point, clicked):
-		_select(-1)
+		_step_back()
 
 
 ## Clicks and keys are dropped (not buffered) while shots play or it isn't the human's turn; while
@@ -1654,6 +1765,7 @@ func _terrain_at(x: float, z: float) -> int:
 ## Overlap layout of the unit markers (TASK-111): a marker that would overlap one closer to the
 ## camera moves up by its height (UnitLabel.overlap_shifts).
 func _layout_markers() -> void:
+	_follow_platoons()
 	var views: Array[UnitView] = []
 	var rects: Array[Rect2] = []
 	var depths: Array[float] = []
@@ -1666,9 +1778,24 @@ func _layout_markers() -> void:
 	for tag_rect in _objective_markers.tag_rects():
 		rects.append(tag_rect)
 		depths.append(-1.0)  # nearer than any unit: a goal's name keeps its place
+	var goals := rects.size()
+	var platoons := _symbols.add_rects(rects, depths)
 	var shifts := UnitLabel.overlap_shifts(rects, depths)
 	for i in views.size():
 		views[i].set_marker_shift(shifts[i])
+	for i in platoons.size():
+		_symbols.shift(platoons[i], shifts[goals + i])
+
+
+## The symbols of the platoons follow their vehicles; while units are placed the deployment has its
+## own.
+func _follow_platoons() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var words := func(group: BattleGroups.Group) -> String:
+		if group.owner == human_player:
+			return _names.platoon_name(group.platoon)
+		return UnitDrawings.short_name(group.type)
+	_symbols.follow(camera, _chosen().groups, _unit_views, words, not _deployment.is_active())
 
 
 ## The living unit whose marker is under `screen_position` (the closest to the camera when markers
@@ -1683,15 +1810,41 @@ func _marker_unit_at(screen_position: Vector2) -> Unit:
 
 
 ## What the cursor at `screen_position` is on: {"point": the metre point on the drawn ground (null
-## off the map), "unit": the unit there or null}. A unit counts by its marker (the closest to the
-## camera), else its model (the first along the ray), else its footprint on the ground.
+## off the map), "unit": the unit there or null, "group": the key of the platoon whose symbol it is
+## ("" = none), "unit" stands for it then}. A unit counts by its marker (the closest to the camera),
+## else its model (the first along the ray), else its footprint on the ground.
 func _pick(screen_position: Vector2) -> Dictionary:
 	var camera := get_viewport().get_camera_3d()
 	var origin := camera.project_ray_origin(screen_position)
 	var direction := camera.project_ray_normal(screen_position)
 	var hit: Variant = _map_view.pick_point(origin, direction)
 	var point: Variant = BattleCursor.point_at(_sim.state, hit, _map_view.hex_size)
+	var key := _symbols.hit(screen_position)
+	if key != "" and _marker_unit_at(screen_position) == null:
+		return {"point": point, "unit": _unit_of_platoon(key), "group": key}
 	return {"point": point, "unit": _unit_under(screen_position, origin, direction, hit, point)}
+
+
+## The unit an order at the symbol of platoon `key` means: of an enemy platoon the one most of the
+## chosen units can fire at, then the nearest to them.
+func _unit_of_platoon(key: String) -> Unit:
+	var groups := _chosen().groups
+	var living := groups.living(groups.by_key(key))
+	if living.is_empty():
+		return null
+	var best := _sim.state.get_unit(living[0])
+	var from := _sim.state.get_unit(_selected_unit_id)
+	if best.owner_id == human_player or from == null:
+		return best
+	var shooters := _hud.readiness().targets_of_all(_chosen().ids())
+	var score := Vector2(-1.0, 0.0)  # shooters, then minus the distance
+	for id in living:
+		var unit := _sim.state.get_unit(id)
+		var found := Vector2(shooters.get(id, 0), -from.position.distance_to(unit.position))
+		if found > score:
+			score = found
+			best = unit
+	return best
 
 
 ## The unit of _pick: `hit` = where the ray meets the ground (null: nowhere), `point` = in metres.
@@ -1720,13 +1873,16 @@ func _model_unit_at(origin: Vector3, direction: Vector3, ground: float) -> Unit:
 	return _sim.state.get_unit(best)
 
 
-## Tracks the hovered point and unit; the planned move is computed only when one of them changes.
-func _set_hover(point: Variant, unit: Unit) -> void:
+## Tracks the hovered point and unit (`group` = the platoon whose symbol it is); the planned move is
+## computed only when one of them changes.
+func _set_hover(point: Variant, unit: Unit, group := "") -> void:
 	var id := unit.id if unit != null and _unit_views.has(unit.id) else -1
 	var moved: bool = typeof(point) != typeof(_hover_point) or point != _hover_point
-	if not moved and id == _hovered_unit_id:
+	if not moved and id == _hovered_unit_id and group == _hovered_group:
 		return
 	_hover_point = point
+	_on_tile = false
+	_hovered_group = group
 	_refresh_hovered_unit(id)
 	_orders.hover(point, unit if id >= 0 else null)
 	_refresh_aim()
@@ -1748,18 +1904,30 @@ func _show_facts() -> void:
 	var ground := {}
 	if unit == null and tile != null:
 		ground = TerrainPanelModel.build(_sim.state.map.grid(), tile, -1.0, 0.0)
-	_hud.show_facts(unit, ground)
+	var platoon: BattleGroups.Group = null
+	if not _on_tile:
+		platoon = _chosen().groups.by_key(_hovered_group)
+	_hud.show_facts(unit, ground, platoon)
 
 
 ## A left click at metre point `point` (null off the map) on unit `clicked` (null: bare ground): the
-## order in use takes it, else an own unit is selected.
-func _on_map_clicked(point: Variant, clicked: Unit) -> void:
+## order in use takes it, else the own unit is selected alone - with its platoon when its symbol
+## (`group`) was clicked, and with `add` (Shift) to the ones picked before.
+func _on_map_clicked(point: Variant, clicked: Unit, group := "", add := false) -> void:
 	if _orders.handle_click(MOUSE_BUTTON_LEFT, point, clicked):
 		return
 	if clicked != null and clicked.owner_id == human_player:
-		if clicked.id != _selected_unit_id:
+		if group != "":
+			_take_group(group)
+			return
+		var before := _chosen().ids()
+		if add:
+			_chosen().toggle(clicked.id)
+		else:
+			_chosen().pick(clicked.id)
+		if _chosen().ids() != before:
 			_audio.play_ui(&"select_unit")
-		_select(clicked.id)
+		_apply_selection()
 	# The selection UI is refreshed when the resulting events have been played (_on_queue_drained).
 
 
@@ -1793,14 +1961,47 @@ func _run_ai_turns() -> void:
 
 
 func _select(unit_id: int) -> void:
-	if _unit_views.has(_selected_unit_id):
-		(_unit_views[_selected_unit_id] as UnitView).set_selected(false)
-	_selected_unit_id = unit_id
-	if _unit_views.has(unit_id):
-		(_unit_views[unit_id] as UnitView).set_selected(true)
+	_chosen().pick(unit_id)
+	_apply_selection()
+
+
+func _take_group(key: String) -> void:
+	if key != _chosen().key:
+		_audio.play_ui(&"select_unit")
+	_chosen().take(key)
+	_apply_selection()
+
+
+## Esc, the right button: from picked vehicles to their platoon, then to nothing.
+func _step_back() -> void:
+	_chosen().back()
+	_apply_selection()
+
+
+## Shows who is selected and gives them the orders.
+func _apply_selection() -> void:
+	var ids := _chosen().ids()
+	_selected_unit_id = _chosen().lead()
+	for id: int in _unit_views:
+		(_unit_views[id] as UnitView).set_selected(ids.has(id))
+	var numbers: Array[Dictionary] = []
+	if _chosen().is_picked() and _names != null:
+		for id in ids:
+			numbers.append({"id": id, "text": _names.short_number(_sim.state.get_unit(id))})
+	_symbols.show_numbers(numbers)
+	_mark_symbols()
 	_refresh_hud_units()
 	_refresh_unit_markers()
-	_orders.select(unit_id)  # reads its orders; `changed` brings the marks on the ground
+	_orders.select_units(ids)  # reads their orders; `changed` brings the marks on the ground
+
+
+## The symbol of the platoon that is chosen as a whole, and of the one under the cursor.
+func _mark_symbols() -> void:
+	var hovered := _hovered_group
+	if hovered == "" and _hovered_unit_id >= 0:
+		var group := _chosen().groups.of_unit(_hovered_unit_id)
+		hovered = group.key if group != null else ""
+	_symbols.mark("" if _chosen().is_picked() else _chosen().key, hovered)
 
 
 ## Everything that depends on the selected unit: its place in the ribbon, the orders (they hide
@@ -1811,17 +2012,21 @@ func _refresh_selection_ui() -> void:
 	_orders.refresh()
 
 
-## Marks unit `id` under the cursor (brighter marker fill), -1 = none.
+## Marks unit `id` under the cursor (brighter marker fill), -1 = none, or all of _hovered_group.
 func _refresh_hovered_unit(id: int) -> void:
-	if id == _hovered_unit_id:
-		return
-	if _unit_views.has(_hovered_unit_id):
-		(_unit_views[_hovered_unit_id] as UnitView).set_hovered(false)
+	var other := id != _hovered_unit_id
 	_hovered_unit_id = id
-	if _unit_views.has(id):
-		(_unit_views[id] as UnitView).set_hovered(true)
-	if _sim.state.get_unit(_selected_unit_id) == null:
+	_show_hovered()
+	if other and _sim.state.get_unit(_selected_unit_id) == null:
 		_refresh_range_overlay()  # a selected unit's range stays whatever is under the cursor
+
+
+func _show_hovered() -> void:
+	var group := _chosen().groups.by_key(_hovered_group)
+	for id: int in _unit_views:
+		var on := group.ids.has(id) if group != null else id == _hovered_unit_id
+		(_unit_views[id] as UnitView).set_hovered(on)
+	_mark_symbols()
 
 
 ## Shows the range circles of the selected unit while Fire is in use or pointed at, or - with
@@ -1873,8 +2078,12 @@ func _refresh_unit_markers() -> void:
 ## The marks on the ground of the order in use: the reach of a move, the range of a shot, the band
 ## or area of a targeted order, and circles round the enemies it may be aimed at.
 func _refresh_highlights() -> void:
+	_orders.settle()  # the worker of the preview and the reach search the same map
 	if _are_orders_blocked():
 		_overlays.clear()
+		return
+	if _orders.is_group() and _orders.order() == BattleOrdersModel.MOVE:
+		_show_group_reach()
 		return
 	var state := _sim.state
 	var unit := state.get_unit(_selected_unit_id)
@@ -1891,6 +2100,31 @@ func _refresh_highlights() -> void:
 	if BattleOrdersModel.AT_UNITS.has(aimed_order):
 		ids = BattleOrdersModel.targets(state, _knowledge, _orders.unit_id(), aimed_order)
 	_overlays.show_targets(_target_circles(ids), plan["band"])
+
+
+## For several units: the reach of the one nearest to their middle, and every enemy one of them can
+## fire at.
+func _show_group_reach() -> void:
+	var state := _sim.state
+	var middle := Vector2.ZERO
+	var movers: Array[Unit] = []
+	for id in _orders.unit_ids():
+		var unit := state.get_unit(id)
+		if unit.move_budget_left > 0 and state.can_move(unit):
+			movers.append(unit)
+			middle += unit.position
+	var area: NavArea = null
+	if not movers.is_empty():
+		middle /= movers.size()
+		var nearest := movers[0]
+		for unit in movers:
+			if unit.position.distance_to(middle) < nearest.position.distance_to(middle):
+				nearest = unit
+		area = Movement.reachable(state, nearest, nearest.move_budget_left)
+	_overlays.show_reach(area)
+	var targets: Array[int] = []
+	targets.assign(_hud.readiness().targets_of_all(_orders.unit_ids()).keys())
+	_overlays.show_targets(_target_circles(targets))
 
 
 ## The circles marking units `ids` as targets, a little outside their own marks, in their side's
@@ -1911,6 +2145,12 @@ func _target_circles(ids: Array[int]) -> Array[Dictionary]:
 func _refresh_aim() -> void:
 	var state := _sim.state
 	var move := _orders.preview()
+	if _orders.is_group() and not _orders.is_waiting():
+		var places: Array[Dictionary] = []
+		for step: Dictionary in _orders.group_move().get("steps", []):
+			places.append({"at": step["place"], "radius_m": step["radius_m"]})
+		_overlays.show_places(places)
+		return
 	if not move.is_empty():
 		var unit := state.get_unit(_orders.unit_id())
 		if move["ok"] or move["text"] != "":
@@ -1950,6 +2190,11 @@ func _build_hud_root() -> void:
 	_hud.place_rest_pressed.connect(_on_place_rest_pressed)
 	_hud.action_pressed.connect(_on_action_pressed)
 	_hud.unit_chosen.connect(_on_hud_unit_chosen)
+	_hud.group_chosen.connect(_on_group_chosen)
+	_hud.group_pointed_at.connect(_on_group_pointed_at)
+	_hud.leave_pressed.connect(_leave_group)
+	_hud_root.add_child(_symbols)
+	_hud_root.move_child(_symbols, 0)  # under the panels, like the symbols of single units
 	if campaign:
 		_hud.set_campaign(BattleBriefing.reminder(setup, human_player), _battle_name()["line"])
 		_hud.report_pressed.connect(report_to_staff)
@@ -2027,6 +2272,7 @@ func _marker_rects() -> Dictionary:
 		var rect := (_unit_views[id] as UnitView).marker_rect()
 		if rect.has_area():
 			rects[id] = rect
+	rects.merge(_symbols.rects())
 	return rects
 
 
@@ -2095,6 +2341,7 @@ func _prompt_text(order: StringName, ready_to_give: bool) -> String:
 
 
 func _on_order_issued(order: StringName) -> void:
+	_chosen().put_back()
 	var move := order == OrderRules.SCOOT or order == BattleOrdersModel.MOVE
 	_audio.play_ui(&"move_order" if move else &"attack_order")
 
@@ -3007,9 +3254,10 @@ func _stress_view(entry: Dictionary, serial: int, vehicle: bool) -> UnitView:
 
 ## The view has caught up with the simulation: refresh everything derived from the state.
 func _on_queue_drained() -> void:
-	var selected := _sim.state.get_unit(_selected_unit_id)
-	if selected != null and (not selected.is_alive() or not _unit_views.has(selected.id)):
-		_select(-1)
+	var before := _chosen().ids()
+	_chosen().prune()
+	if _chosen().ids() != before or _chosen().lead() != _selected_unit_id:
+		_apply_selection()
 	_refresh_hud()
 	if _phase_over:
 		_phase_over = false
@@ -3035,6 +3283,8 @@ func _on_command_rejected(command: Command, reason: String) -> void:
 		var unit := _sim.state.get_unit(move.unit_id)
 		var model := MovePreviewModel.build(_sim.state, unit, move.target)
 		text = model["text"] if model["text"] != "" else text
+	if command is MoveGroupCommand and GroupOrderModel.MOVE_PROBLEMS.has(reason):
+		text = GroupOrderModel.MOVE_PROBLEMS[reason]
 	if text != "":
 		_hud.show_toast(text)
 

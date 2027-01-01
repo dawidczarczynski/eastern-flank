@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## The pure models of the battle HUD (TASK-346d): time line, ribbon, names and the log of the
 ## enemy's turn, and the one filter of what the player may know.
@@ -22,8 +23,16 @@ func _unit(type: StringName, owner: int, x: int, y := 0) -> Unit:
 	return state.add_unit(owner, definition, Fixtures.at(Vector2i(x, y)))
 
 
-func _ribbon(selected := -1) -> Dictionary:
-	return BattleRibbonModel.build(state, knowledge, names, selected)
+func _ribbon(selection: BattleSelection = null) -> Dictionary:
+	var chosen := selection if selection != null else BattleSelection.new(state)
+	var readiness := BattleReadiness.read(state, knowledge)
+	return BattleRibbonModel.build(state, knowledge, names, chosen, readiness)
+
+
+func _selection(unit: Unit) -> BattleSelection:
+	var selection := BattleSelection.new(state)
+	selection.pick(unit.id)
+	return selection
 
 
 func _platoons(count: int, each: int) -> void:
@@ -103,43 +112,101 @@ func test_only_the_own_smoke_is_announced() -> void:
 # --- ribbon ---
 
 
-func test_each_own_unit_has_a_slot_with_strength_and_the_rules_numbers() -> void:
+func test_each_of_few_units_has_a_tile_whose_marks_are_its_strength() -> void:
 	var tank := _unit(&"m1a2_sepv3", 0, 0)
 	_unit(&"rosomak", 0, 1)
+	_unit(&"rosomak", 0, 2)
 	_unit(&"t72b3", 1, 6)
 	tank.hp = 5
 	tank.move_budget_left = 890 * NavGrid.COST_PER_M
-	var ribbon := _ribbon(tank.id)
-	assert_eq(ribbon["slots"].size(), 2, "own units only")
-	var slot: Dictionary = ribbon["slots"][0]
-	assert_eq([slot["name"], slot["chosen"], slot["spent"]], ["Abrams", true, false])
-	assert_eq(slot["lit"], StaffMapFormations.lit_segments(5, tank.definition.max_hp))
-	var facts: Dictionary = ribbon["selected"]
-	assert_eq(facts["move_m"], 890)
-	assert_eq(facts["defense"], AttackCommand.defence(state, tank))
-	assert_eq(facts["range"], RangeText.metres(tank.definition.max_range_m))
+	var ribbon := _ribbon(_selection(tank))
+	var tiles: Array = ribbon["tiles"]
+	assert_eq(tiles.map(func(t: Dictionary) -> String: return t["number"]), ["1", "1", "2"])
+	assert_eq(
+		[tiles[0]["type_words"], tiles[0]["chosen"], tiles[0]["spent"]], ["Abrams", true, false]
+	)
+	var lit := StaffMapFormations.lit_segments(5, tank.definition.max_hp)
+	assert_eq((tiles[0]["marks"] as Array).count(BattleRibbonModel.Mark.READY), lit)
+	assert_eq((tiles[0]["marks"] as Array).count(BattleRibbonModel.Mark.LOST), 5 - lit)
+	var chosen: Dictionary = ribbon["chosen"]
+	assert_eq([chosen["title"], chosen["move"]], ["Abrams", "Move 890 m"])
+	assert_eq(chosen["range"], "Range " + RangeText.metres(tank.definition.max_range_m))
+	assert_eq(chosen["movers"], "", "said only of several")
 
 
-func test_units_that_acted_are_spent_and_leave_the_count() -> void:
+func test_units_that_acted_are_spent_and_leave_the_queue() -> void:
 	var tank := _unit(&"m1a2_sepv3", 0, 0)
-	_unit(&"rosomak", 0, 1)
+	var other := _unit(&"rosomak", 0, 1)
 	tank.end_movement()
 	tank.has_attacked = true
 	var ribbon := _ribbon()
-	assert_true(ribbon["slots"][0]["spent"])
-	assert_eq(ribbon["can_act"], Vector2i(1, 2))
-	assert_eq(ribbon["selected"], {})
+	assert_true(ribbon["tiles"][0]["spent"])
+	assert_eq([ribbon["can_act"], ribbon["can_fire"], ribbon["next_words"]], [1, 0, "Rosomak"])
+	assert_eq(ribbon["chosen"], {})
+	other.end_movement()
+	assert_eq([_ribbon()["can_act"], _ribbon()["next"]], [0, ""])
 
 
-func test_many_units_are_grouped_by_platoon() -> void:
+func test_every_platoon_has_a_tile_with_a_mark_per_vehicle() -> void:
 	_platoons(8, 4)
-	state.units_of(0)[5].hp = 0
-	var ribbon := _ribbon(state.units_of(0)[6].id)
-	assert_eq(ribbon["slots"].size(), 8)
-	assert_eq(ribbon["slots"][1]["ids"].size(), 3, "the lost one is out")
-	assert_eq(ribbon["can_act"], Vector2i(31, 31))
-	var chosen := (ribbon["slots"] as Array).filter(func(s: Dictionary) -> bool: return s["chosen"])
-	assert_eq(chosen.size(), 1, "the platoon of the selected unit")
+	var own := state.units_of(0)
+	own[5].hp = 0
+	own[6].hp -= 1
+	own[7].end_movement()
+	var tiles: Array = _ribbon(_selection(own[6]))["tiles"]
+	assert_eq(tiles.size(), 8)
+	assert_eq([tiles[1]["number"], tiles[1]["chosen"], tiles[2]["chosen"]], ["2", true, false])
+	var mark := BattleRibbonModel.Mark
+	assert_eq(
+		tiles[1]["marks"], [mark.READY, mark.LOST, mark.READY_DAMAGED, mark.DONE] as Array[int]
+	)
+	assert_eq(tiles[1]["tip"], "Rosomak, 2nd platoon\n2 of 3 can act")
+
+
+func test_an_enemy_in_range_marks_the_tile_and_stands_in_its_tip() -> void:
+	_platoons(3, 4)
+	var enemy := _unit(&"t72b3", 1, -4, -5)
+	var tiles: Array = _ribbon()["tiles"]
+	assert_true(tiles[0]["fires"])
+	assert_true((tiles[0]["tip"] as String).ends_with("T-72B3 in range of 4"), tiles[0]["tip"])
+	knowledge.enemy_hidden = true
+	tiles = _ribbon()["tiles"]
+	assert_false(tiles[0]["fires"], "an unknown enemy")
+	assert_false((tiles[0]["tip"] as String).contains("T-72"))
+	assert_true(enemy.is_alive())
+
+
+func test_the_chosen_platoon_shows_its_vehicles_and_who_of_them_is_picked() -> void:
+	_platoons(3, 4)
+	var own := state.units_of(0)
+	own[4].end_movement()
+	own[5].hp = 0
+	var selection := BattleSelection.new(state)
+	selection.take("0:a/p1")
+	var chosen: Dictionary = _ribbon(selection)["chosen"]
+	assert_eq(chosen["title"], "Rosomak, 2nd platoon")
+	assert_eq(chosen["movers"], "2 of 3 can move")
+	assert_true(chosen["can_leave"])
+	var vehicles: Array = chosen["vehicles"]
+	assert_eq(vehicles.map(func(v: Dictionary) -> bool: return v["on"]), [true, false, true, true])
+	assert_eq(
+		vehicles.map(func(v: Dictionary) -> bool: return v["lost"]), [false, true, false, false]
+	)
+	selection.pick(own[6].id)
+	assert_eq(_ribbon(selection)["chosen"]["title"], "Rosomak 2.3")
+	selection.toggle(own[7].id)
+	assert_eq(_ribbon(selection)["chosen"]["title"], "Rosomak, 2nd platoon: 3, 4")
+
+
+func test_a_platoon_that_is_left_is_dashed_and_out_of_the_count() -> void:
+	_platoons(3, 4)
+	var selection := BattleSelection.new(state)
+	selection.take("0:a/p0")
+	selection.leave()
+	var ribbon := _ribbon(selection)
+	assert_eq([ribbon["can_act"], ribbon["tiles"][0]["spent"]], [2, true])
+	assert_false(ribbon["chosen"]["can_leave"])
+	assert_true((ribbon["tiles"][0]["tip"] as String).ends_with("Stays where it is"))
 
 
 func test_equal_states_give_equal_models() -> void:
@@ -223,7 +290,7 @@ func test_a_hidden_enemy_comes_out_of_none_of_the_models() -> void:
 	var enemy := _unit(&"t72b3", 1, 5)
 	knowledge.enemy_hidden = true
 	assert_eq(knowledge.units(state), [own] as Array[Unit], "minimap and ribbon")
-	assert_eq(_ribbon(enemy.id)["selected"], {})
+	assert_eq(_ribbon()["tiles"].size(), 1)
 	var log := BattleTurnLog.new(state, knowledge, names)
 	var shot := log.add(_attack(enemy, own, 1, 9))
 	assert_eq([shot["name"], shot["from"]], ["", -1], "neither name nor place of the shooter")

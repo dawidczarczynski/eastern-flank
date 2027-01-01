@@ -60,3 +60,13 @@ func end_movement() -> void:
 
 func is_alive() -> bool:
 	return hp > 0
+
+
+## What matters to the movement of this unit and of the others (GameState.movement_copy).
+func movement_copy() -> Unit:
+	var copy := Unit.new(id, owner_id, definition, position)
+	copy.facing = facing
+	copy.hp = hp
+	copy.move_budget_left = move_budget_left
+	copy.platoon = platoon
+	return copy

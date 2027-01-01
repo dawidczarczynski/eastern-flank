@@ -137,7 +137,7 @@ func test_the_hud_while_the_units_are_placed_by_hand() -> void:
 
 
 func test_a_platoon_has_one_slot_with_its_make_up() -> void:
-	var by_hand := _by_hand(BattleRibbonModel.SINGLE_MAX + 2, SQUAD)
+	var by_hand := _by_hand(BattleGroups.SINGLE_MAX + 2, SQUAD)
 	var units := by_hand.units_of(0)
 	for i in units.size():
 		units[i].platoon = "a" if i < 6 else "b"

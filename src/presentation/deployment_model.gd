@@ -35,14 +35,12 @@ static func slots(state: GameState, player: int, names: BattleNames) -> Array[Di
 	var own := state.units_of(player)
 	var members := {}  # key -> Array[Unit]
 	for unit in own:
-		var single := unit.platoon == "" or own.size() <= BattleRibbonModel.SINGLE_MAX
+		var single := unit.platoon == "" or own.size() <= BattleGroups.SINGLE_MAX
 		var key := str(unit.id) if single else unit.platoon
 		(members.get_or_add(key, [] as Array[Unit]) as Array[Unit]).append(unit)
 	var by_type := {}  # type -> Array[Dictionary]
 	for key: String in members:
-		var slot := _slot(
-			state, names, key, members[key], own.size() > BattleRibbonModel.SINGLE_MAX
-		)
+		var slot := _slot(state, names, key, members[key], own.size() > BattleGroups.SINGLE_MAX)
 		(by_type.get_or_add(slot["group"], []) as Array).append(slot)
 	var result: Array[Dictionary] = []
 	for type: StringName in by_type:

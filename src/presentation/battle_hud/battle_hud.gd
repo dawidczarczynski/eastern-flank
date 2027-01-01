@@ -2,11 +2,11 @@
 class_name BattleHud
 extends Control
 ## The battle's HUD in the v4 look (TASK-346d, ADR 0057, docs/design/hud_v4/hud_and_map.html): the
-## time line at the top, plain buttons at the top left, the ribbon with the player's units and End
-## turn, one line of facts over it, the minimap, and in the enemy's turn red edges and what happened
-## in words. Shows what the pure models in this folder say and only reports clicks. The orders on
-## the map are BattleOrdersController's. While the units are placed the list and the bar of the
-## deployment (TASK-359) stand in the place of the ribbon.
+## time line at the top, plain buttons at the top left, the ribbon with the player's platoons, Next
+## and End turn, one line of facts over it, the minimap, and in the enemy's turn red edges and
+## what happened in words. Shows what the pure models in this folder say and only reports clicks.
+## The orders on the map are BattleOrdersController's. While the units are placed the list and the
+## bar of the deployment (TASK-359) stand in the place of the ribbon.
 
 signal end_turn_pressed
 ## "Place the rest for me" in the deployment phase.
@@ -21,11 +21,17 @@ signal menu_pressed
 signal mission_pressed
 ## One of the plain buttons at the top left (ids: ACTION_*).
 signal action_pressed(id: StringName)
-## An own unit was clicked in the ribbon or any unit on the minimap.
+## A unit was clicked on the minimap.
 signal unit_chosen(id: int)
 ## The row shown while units move (MovementTempoRow).
 signal tempo_chosen(tempo: int)
 signal skip_moves_pressed
+## A tile or Next of the ribbon: a platoon or single unit (BattleGroups) is to take the orders.
+signal group_chosen(key: String)
+## The cursor is on the tile of `key` (on) or left it.
+signal group_pointed_at(key: String, on: bool)
+## The chosen platoon stays where it is this turn.
+signal leave_pressed
 
 const ACTION_RESET_VIEW := &"reset_view"
 const ACTION_SAVE := &"save"
@@ -75,7 +81,9 @@ var _knowledge := BattleKnowledge.new()
 var _state: GameState
 var _names: BattleNames
 var _log: BattleTurnLog
-var _selected := -1
+var _selection: BattleSelection
+var _readiness: BattleReadiness
+var _read_at := Vector2i(-1, -1)  # revision of the state and player it was read for
 var _fire_support_start := 0
 var _row := HBoxContainer.new()
 var _buttons := {}  # StringName -> HudButton
@@ -140,7 +148,11 @@ func setup(human_player: int, knowledge: BattleKnowledge = null) -> void:
 	button(ACTION_OBJECTIVES).hide()  # only a campaign battle has a briefing
 	add_child(_facts)
 	add_child(_minimap)
-	ribbon.unit_chosen.connect(func(id: int) -> void: unit_chosen.emit(id))
+	ribbon.group_chosen.connect(func(key: String) -> void: group_chosen.emit(key))
+	ribbon.group_pointed_at.connect(
+		func(key: String, on: bool) -> void: group_pointed_at.emit(key, on)
+	)
+	ribbon.leave_pressed.connect(func() -> void: leave_pressed.emit())
 	ribbon.end_turn_pressed.connect(func() -> void: end_turn_pressed.emit())
 	add_child(ribbon)
 	add_child(deployment_bar)
@@ -199,7 +211,6 @@ func refresh_texts() -> void:
 			tip if words[1] == "" else "%s\n%s" % [tip, tr("Key %s") % words[1]]
 		)
 	_mission.tooltip_text = tr("TIP_MISSION")
-	ribbon.end_turn.text = tr("End turn")
 	deployment_bar.refresh_texts()
 	ribbon.refresh_texts()
 	_show_deployment()
@@ -212,6 +223,7 @@ func refresh_texts() -> void:
 ## Full refresh from the current simulation state (the view has caught up with it).
 func refresh(state: GameState) -> void:
 	_use(state)
+	_readiness = null
 	_show_turn(state.turn, state.current_player, true)
 	_show_ribbon()
 	_refresh_fire_support(state)
@@ -221,16 +233,24 @@ func refresh(state: GameState) -> void:
 		_hide_result()
 
 
-## The unit the player has selected (-1 = none). While events play only the mark changes: the state
-## is ahead of the picture then.
-func select(id: int, playing := false) -> void:
-	_selected = id
+## Who takes the player's orders. While events play only the mark changes: the state is ahead of the
+## picture then.
+func show_selection(selection: BattleSelection, playing := false) -> void:
+	_selection = selection
 	if _state == null:
 		return
 	if not playing:
 		_show_ribbon()
-	elif id < 0:
+	elif selection.key == "":
 		ribbon.release()
+
+
+## What every own unit can still do, read once after each command.
+func readiness() -> BattleReadiness:
+	if _readiness == null or _read_at != Vector2i(_state.revision, _knowledge.viewer):
+		_read_at = Vector2i(_state.revision, _knowledge.viewer)
+		_readiness = BattleReadiness.read(_state, _knowledge)
+	return _readiness
 
 
 func _use(state: GameState) -> void:
@@ -239,11 +259,16 @@ func _use(state: GameState) -> void:
 	_state = state
 	_names = BattleNames.new(state, _knowledge.viewer)
 	_log = BattleTurnLog.new(state, _knowledge, _names)
+	_readiness = null
+	if _selection == null or _selection.state() != state:
+		_selection = BattleSelection.new(state)
 
 
 func _show_ribbon() -> void:
 	if _deployment.is_empty():
-		ribbon.show_model(BattleRibbonModel.build(_state, _knowledge, _names, _selected))
+		ribbon.show_model(
+			BattleRibbonModel.build(_state, _knowledge, _names, _selection, readiness())
+		)
 
 
 func _show_turn(turn: int, player: int, caught_up := false) -> void:
@@ -296,7 +321,7 @@ func button(id: StringName) -> HudButton:
 
 ## Every button that is not in the menu or a window (the controller hooks the click sound).
 func buttons() -> Array[BaseButton]:
-	var all: Array[BaseButton] = [menu, ribbon.end_turn]
+	var all: Array[BaseButton] = [menu, ribbon.end_turn, ribbon.next, ribbon.chosen.leave]
 	all.append_array([deployment_bar.place_rest, deployment_bar.start])
 	for id: StringName in _buttons:
 		all.append(_buttons[id])
@@ -310,7 +335,7 @@ func buttons() -> Array[BaseButton]:
 func set_end_enabled(enabled: bool) -> void:
 	_end_enabled = enabled
 	var left: int = _deployment.get("left", 0)
-	ribbon.end_turn.disabled = not enabled
+	ribbon.set_enabled(enabled)
 	deployment_bar.start.disabled = not enabled or left > 0
 	deployment_bar.place_rest.disabled = not enabled or left == 0
 
@@ -324,9 +349,12 @@ func set_deployment_task(sentence: String) -> void:
 
 ## One line over the ribbon about what is under the cursor: a unit, else the ground
 ## (TerrainPanelModel.build), else nothing.
-func show_facts(unit: Unit, ground: Dictionary) -> void:
+## With `platoon` the unit stands for all of its platoon.
+func show_facts(unit: Unit, ground: Dictionary, platoon: BattleGroups.Group = null) -> void:
 	_fact_words = ""
-	if unit != null and _state != null:
+	if unit != null and _state != null and platoon != null:
+		_fact_words = BattleFactsText.platoon(_state, _knowledge, _names, platoon)
+	elif unit != null and _state != null:
 		_fact_words = BattleFactsText.unit(_state, _knowledge, _names, unit)
 	elif not ground.is_empty():
 		_fact_words = BattleFactsText.ground(ground)
@@ -492,7 +520,8 @@ func set_deployment(view: Dictionary, state: GameState = null) -> void:
 		line.visible = not on
 		_mission.visible = not on and _mission.text != ""
 		_row.reset_size()
-		_selected = -1
+		if _selection != null:
+			_selection.take("")
 		apply_hud_size()
 	set_end_enabled(_end_enabled)
 	_show_deployment()

@@ -284,3 +284,64 @@ func test_units_on_their_way_hold_up_no_orders() -> void:
 	running.pop_back()
 	queue.push({"type": &"turn_ended", "player": 0})
 	assert_false(battle.call("_input_allowed"), "the turn is over")
+
+
+# --- platoons (TASK-361) ---
+
+
+## Two platoons of tanks, 6 each, far from the enemy.
+func _platoons() -> Array[Unit]:
+	state.vehicle_level = true
+	var units: Array[Unit] = []
+	for i in 12:
+		var at := Fixtures.at(Vector2i(-4, 0)) + Vector2(60.0 * (i % 6), 200.0 * floori(i / 6.0))
+		units.append(state.add_unit(0, ABRAMS, at))
+		units[-1].platoon = "a/p%d" % floori(i / 6.0)
+	return units
+
+
+func test_one_click_on_the_map_picks_a_vehicle_and_shift_adds_others() -> void:
+	var units := _platoons()
+	_click(units[1].position, units[1])
+	assert_eq(orders.unit_ids(), [units[1].id] as Array[int])
+	assert_false(orders.is_group())
+	battle.call("_on_map_clicked", units[3].position, units[3], "", true)
+	assert_eq(orders.unit_ids(), [units[1].id, units[3].id] as Array[int])
+	var all: Array[int] = []
+	for unit: Unit in units.slice(0, 6):
+		all.append(unit.id)
+	battle.call("_on_map_clicked", units[3].position, units[3], "0:a/p0")
+	assert_eq(orders.unit_ids(), all, "the symbol takes the whole platoon")
+
+
+func test_esc_goes_from_the_vehicle_to_the_platoon_to_nothing() -> void:
+	var units := _platoons()
+	_click(units[7].position, units[7])
+	_press(KEY_ESCAPE)
+	assert_eq(orders.unit_ids().size(), 6)
+	(battle as Clicks).under = {"point": null, "unit": null}
+	battle.call("_on_camera_clicked", Vector2.ZERO, MOUSE_BUTTON_RIGHT)
+	assert_eq(battle.get("_selected_unit_id"), -1)
+	assert_eq(orders.unit_ids(), [] as Array[int])
+
+
+func test_a_platoon_moves_with_one_click_and_keeps_its_choice() -> void:
+	var units := _platoons()
+	battle.call("_take_group", "0:a/p1")
+	_click(units[6].position + Vector2(0, 150), null)
+	assert_eq(sim.history.size(), 1)
+	assert_eq((sim.history[0] as MoveGroupCommand).unit_ids.size(), 6)
+	assert_eq(orders.unit_ids().size(), 6)
+
+
+func test_space_leaves_the_platoon_out_of_the_queue() -> void:
+	_platoons()
+	battle.call("_take_group", "0:a/p1")
+	_press(KEY_SPACE)
+	var selection: BattleSelection = battle.call("_chosen")
+	assert_true(selection.is_left("0:a/p1"))
+	orders.order_issued.emit(BattleOrdersModel.MOVE)
+	battle.call("_on_order_issued", BattleOrdersModel.MOVE)
+	assert_false(selection.is_left("0:a/p1"), "an order brings it back")
+	_press(KEY_ENTER)
+	assert_true(sim.history[-1] is EndTurnCommand, "Enter ends the turn")

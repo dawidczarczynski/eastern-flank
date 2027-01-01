@@ -50,6 +50,12 @@ func platoon_ordinal(platoon: String) -> String:
 	return String(TranslationServer.translate("PLATOON %s")) % _ordinal(int(group["number"]))
 
 
+## Its number among the platoons of its type, 0 = there is no such platoon.
+func platoon_number(platoon: String) -> int:
+	_number()
+	return int((_groups.get(platoon, {}) as Dictionary).get("number", "0"))
+
+
 ## "2nd", in Polish "2.".
 static func _ordinal(n: int) -> String:
 	if TranslationServer.get_locale().begins_with("pl"):
@@ -95,7 +101,7 @@ func _number() -> void:
 			_numbers[list[i].id] = "" if list.size() == 1 else str(i + 1)
 	var by_type := {}  # type -> Array[String] of platoons
 	for platoon: String in platoons:
-		var type := _type_of(platoons[platoon])
+		var type := type_of(platoons[platoon])
 		if not by_type.has(type):
 			by_type[type] = [] as Array[String]
 		(by_type[type] as Array[String]).append(platoon)
@@ -108,7 +114,8 @@ func _number() -> void:
 				_numbers[members[m].id] = "%d.%d" % [i + 1, m + 1]
 
 
-static func _type_of(members: Array[Unit]) -> StringName:
+## The type a group of units is drawn as: its first vehicle, else its first unit.
+static func type_of(members: Array[Unit]) -> StringName:
 	for unit in members:
 		if unit.definition.unit_class != &"infantry":
 			return unit.definition.id

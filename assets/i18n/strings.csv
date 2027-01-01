@@ -1248,3 +1248,33 @@ Skip,Skip,Pomiń
 Space,Space,Spacja
 TIP_SKIP_MOVES,Bring every moving unit to its destination at once,Postaw wszystkie jadące jednostki od razu u celu
 TIP_MOVEMENT_SPEED,How many times faster than in reality the units move,Ile razy szybciej niż w rzeczywistości poruszają się jednostki
+LEAVE_PLATOON,Leave,Zostaw
+No platoon chosen,No platoon chosen,Nie wybrano plutonu
+"Click a platoon here or on the map,","Click a platoon here or on the map,","Kliknij pluton tutaj albo na mapie,"
+or press Tab for the next one.,or press Tab for the next one.,albo naciśnij Tab: następny.
+TIP_LEAVE_PLATOON,This platoon stays where it is: Next passes it over until the turn ends. No order is given.,"Ten pluton zostaje na miejscu: przycisk Dalej pomija go do końca tury. Nie jest to rozkaz."
+TIP_NEXT_PLATOON,"The next platoon that can still act: first those that can fire.","Następny pluton, który może jeszcze działać: najpierw te, które mogą strzelać."
+Everyone is done,Everyone is done,Wszyscy skończyli
+Still to act: %d,Still to act: %d,Do działania: %d
+can fire: %d,can fire: %d,mogą strzelać: %d
+%d of %d can fire,%d of %d can fire,%d z %d może strzelać
+can fire,can fire,może strzelać
+%d of %d can move,%d of %d can move,%d z %d może jechać
+Lost,Lost,Stracony
+Stays where it is,Stays where it is,Zostaje na miejscu
+%s in range,%s in range,%s w zasięgu
+%s in range of %d,%s in range of %d,"%s w zasięgu, mogą strzelać: %d"
+No room here,No room here,Brak tu miejsca
+Stop on the way: %d,Stop on the way: %d,Staną po drodze: %d
+Step aside: %d,Step aside: %d,Staną obok: %d
+Stay: %d,Stay: %d,Zostają: %d
+Same layout,Same layout,Ten sam układ
+Move here: %d,Move here: %d,Jadą tutaj: %d
+Already fired: %d,Already fired: %d,Już strzelały: %d
+Out of range: %d,Out of range: %d,Poza zasięgiem: %d
+Too close: %d,Too close: %d,Za blisko: %d
+No line of sight: %d,No line of sight: %d,Nie widzą celu: %d
+No one can fire,No one can fire,Nikt nie może strzelać
+All in range,All in range,Wszystkie w zasięgu
+"%d of %d fire, %s each","%d of %d fire, %s each","Strzela %d z %d, po %s"
+Commands: %d,Commands: %d,Rozkazy: %d

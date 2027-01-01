@@ -10,6 +10,8 @@ const TRACK_WIDTH := 2.0
 const SEEN_WIDTH := 3.0
 const SHADOW := Color("#04182c")
 const TARGET_RING := 24.0
+const LINE_WIDTH := 1.4
+const DASH := Vector2(7, 5)
 const CROSS := 6.0
 const LINE_HEIGHT := 14.0
 ## Half size kept free round a unit's place, and round a place on the ground (design px).
@@ -20,6 +22,9 @@ const AROUND_POINT := Vector2(14, 12)
 ## yet).
 var track := PackedVector3Array()
 var seen := PackedByteArray()
+## The ways of several units and their shots, thin dashed lines: [{"points" (PackedVector3Array),
+## "ink"}].
+var lines: Array[Dictionary] = []
 ## The shot: {"from", "to" (Vector3), "blocked" (Vector3 or null), "hit" (share, -1 = no ring)}; {}
 ## = none. `from` is null for fire support.
 var shot := {}
@@ -42,12 +47,13 @@ func _init(project := Callable()) -> void:
 func clear() -> void:
 	track = PackedVector3Array()
 	seen = PackedByteArray()
+	lines = []
 	shot = {}
 	words = []
 
 
 func is_empty() -> bool:
-	return track.is_empty() and shot.is_empty() and words.is_empty()
+	return track.is_empty() and lines.is_empty() and shot.is_empty() and words.is_empty()
 
 
 ## Finds a place for every word in `clear_area`, off `taken` and off each other, and draws all.
@@ -94,6 +100,7 @@ func _draw() -> void:
 	if not _project.is_valid():
 		return
 	_draw_track()
+	_draw_lines()
 	if not shot.is_empty():
 		_draw_shot()
 	for i in mini(_boxes.size(), words.size()):
@@ -133,6 +140,41 @@ func _draw_track() -> void:
 			if at != null:
 				red.append(at)
 		_stroke(red, HudColors.RUSSIA, SEEN_WIDTH)
+
+
+func _draw_lines() -> void:
+	var dash := DASH * HudSize.factor()
+	for data in lines:
+		var run := PackedVector2Array()
+		for point: Vector3 in data["points"]:
+			var at: Variant = _project.call(point)
+			if at != null:
+				run.append(at)
+		var pieces := dashes(run, dash.x, dash.y)
+		if pieces.size() > 1:
+			draw_multiline(pieces, data["ink"], HudPaint.stroke(LINE_WIDTH), true)
+
+
+## The dashes of the line `run` as pairs of points: `full` px drawn, `gap` px not.
+static func dashes(run: PackedVector2Array, full: float, gap: float) -> PackedVector2Array:
+	var pieces := PackedVector2Array()
+	var left := full  # of the dash or gap under way
+	var drawing := true
+	for i in range(1, run.size()):
+		var from := run[i - 1]
+		var length := from.distance_to(run[i])
+		var done := 0.0
+		while done < length:
+			var step := minf(left, length - done)
+			if drawing:
+				pieces.append(from.lerp(run[i], done / length))
+				pieces.append(from.lerp(run[i], (done + step) / length))
+			done += step
+			left -= step
+			if left <= 0.001:
+				drawing = not drawing
+				left = full if drawing else gap
+	return pieces
 
 
 ## The stretches of seen points as (first, last) indices, at least one piece of the track long.

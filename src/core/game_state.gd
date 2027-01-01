@@ -105,6 +105,21 @@ func _init(p_map: TacticalMap, p_player_count: int = 2, seed_value: int = 0) -> 
 		fire_support_used_turn.append(false)
 
 
+## A state to plan moves of the units on in another thread (GroupMovePlan.make puts them on trial
+## places): its units are copies, the map and its navigation are shared, so nobody else may search
+## routes meanwhile. Only for questions about movement.
+func movement_copy() -> GameState:
+	var copy := GameState.new(map, player_count)
+	copy.current_player = current_player
+	copy.vehicle_level = vehicle_level
+	copy.per_order_points = per_order_points
+	copy.revision = revision
+	copy.unplaced = unplaced.duplicate()
+	for id: int in units:
+		copy.units[id] = (units[id] as Unit).movement_copy()
+	return copy
+
+
 ## Whether direct fire from `from` to `to` (metres) has a clear line (smoke included); always true
 ## while `ignore_line_of_sight` is on.
 func has_line_of_sight(from: Vector2, to: Vector2) -> bool:
