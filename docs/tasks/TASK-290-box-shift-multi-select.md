@@ -1,12 +1,14 @@
 # TASK-290: Drag-box and shift-click multi-select in the battle view
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: presentation
 - **Depends on**: TASK-289, TASK-210
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Control), "Unit orders" → "Command points per platoon"
 - **Model**: sonnet
 - **Topic**: Tactical rules
 - **Tags**: units, continuous-space
+
+> **Human, 2027-01-01**: choosing by platoon, Shift + click on vehicles and the symbol per platoon (the "decide later" of the markers) move to [TASK-361](TASK-361-battle-ribbon-by-platoon.md). Left here: only the drag box, if it is still wanted after that.
 
 ## Goal
 

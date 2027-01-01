@@ -4,6 +4,8 @@ extends RefCounted
 ## Formats:
 ##   MoveUnitCommand → {"type": "move", "unit_id": 3, "target": [x_cm, y_cm]}
 ##   AttackCommand   → {"type": "attack", "attacker_id": 1, "target_id": 5}
+##   MoveGroupCommand → {"type": "move_group", "unit_ids": [3, 4], "target": [x_cm, y_cm]}
+##   AttackGroupCommand → {"type": "attack_group", "unit_ids": [3, 4], "target_id": 5}
 ##   FireSupportCommand → {"type": "fire_support", "player": 0, "target_id": 5}
 ##   DigInCommand    → {"type": "order_dig_in", "unit_id": 3}
 ##   SmokeCommand    → {"type": "order_smoke", "unit_id": 3, "target": [x_cm, y_cm]}
@@ -38,6 +40,8 @@ static func from_dict(d: Dictionary) -> Command:
 			return _move(d)
 		"attack":
 			return _attack(d)
+		"move_group", "attack_group":
+			return _group(d, String(type) == "move_group")
 		"fire_support":
 			return _fire_support(d)
 		"order_dig_in":
@@ -120,6 +124,23 @@ static func _attack(d: Dictionary) -> Command:
 	if attacker_id == null or target_id == null:
 		return null
 	return AttackCommand.new(attacker_id, target_id)
+
+
+static func _group(d: Dictionary, move: bool) -> Command:
+	var list: Variant = d.get("unit_ids")
+	if not list is Array:
+		return null
+	var ids: Array[int] = []
+	for entry: Variant in list:
+		var id: Variant = to_int_or_null(entry)
+		if id == null:
+			return null
+		ids.append(id)
+	if move:
+		var target: Variant = TacticalSpace.from_cm_or_null(d.get("target"))
+		return null if target == null else MoveGroupCommand.new(ids, target)
+	var target_id: Variant = to_int_or_null(d.get("target_id"))
+	return null if target_id == null else AttackGroupCommand.new(ids, target_id)
 
 
 static func _fire_support(d: Dictionary) -> Command:

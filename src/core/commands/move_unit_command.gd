@@ -38,16 +38,24 @@ func validate(state: GameState) -> String:
 func apply(state: GameState) -> Array[Dictionary]:
 	var unit := state.get_unit(unit_id)
 	var continued := unit.move_interrupted
-	var budget := unit.move_budget_left
-	var walk := Movement.execute(state, unit, Movement.route(state, unit, target, budget), budget)
-	var events: Array[Dictionary] = walk["events"]
-	unit.move_budget_left = budget - (walk["spent"] as int)
-	unit.move_interrupted = events.size() > 1
-	events.append_array(MoveUnitCommand.clear_on_move(unit))
+	var route := Movement.route(state, unit, target, unit.move_budget_left)
+	var events := MoveUnitCommand.walk(state, unit, route)
 	# command_points_changed (first activation of a limited player) follows the move directly.
 	if not continued:
 		events.append_array(state.activate(unit))
 	events.append_array(MoveUnitCommand.after_arrival(state, unit))
+	return events
+
+
+## Walks `unit` along `route` (a Movement.route without problem) and pays for the way: unit_moved,
+## move_interrupted when it was stopped, and what clear_on_move returns.
+static func walk(state: GameState, unit: Unit, route: Dictionary) -> Array[Dictionary]:
+	var budget := unit.move_budget_left
+	var done := Movement.execute(state, unit, route, budget)
+	var events: Array[Dictionary] = done["events"]
+	unit.move_budget_left = budget - (done["spent"] as int)
+	unit.move_interrupted = events.size() > 1
+	events.append_array(MoveUnitCommand.clear_on_move(unit))
 	return events
 
 

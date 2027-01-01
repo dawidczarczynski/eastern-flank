@@ -1,0 +1,147 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Battle ribbon</title><link rel="stylesheet" href="common.css"><style>
+@font-face{font-family:B;src:url(assets/B612-Regular.ttf)}@font-face{font-family:B;font-weight:700;src:url(assets/B612-Bold.ttf)}
+body{display:block;overflow:auto;height:auto}.ban{position:sticky;top:0;z-index:9}
+#g{width:1440px;height:900px;margin:0 auto;flex:none}#map{background-image:url(assets/battle.jpg)}
+#mm{right:16px;bottom:104px;width:272px;height:184px;background:url(assets/minimap.jpg) center/cover;border:1px solid var(--line);border-radius:2px;pointer-events:none}
+#hd{left:50%;top:10px;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff}
+.glass{background:linear-gradient(rgba(14,58,106,.62),rgba(8,36,70,.86));backdrop-filter:blur(9px)}
+#rb{left:0;right:0;bottom:0;height:88px;border-top:1px solid var(--line);display:flex;align-items:stretch}
+/* chosen platoon: fixed place and width, so nothing beside it ever moves */
+.me{width:392px;flex:none;position:relative;padding:8px 12px 0 14px;border-right:1px solid var(--line)}.me h2{font-size:13px;color:#fff;white-space:nowrap}.me .big{position:absolute;left:14px;bottom:10px;width:92px;height:44px;display:flex;align-items:flex-end}
+.me .r{position:absolute;left:118px;top:27px;right:10px}.me p{color:var(--soft);font-size:11px;white-space:nowrap}.me p b{color:var(--ice)}.me .hold{position:absolute;right:10px;top:4px;height:20px;font-size:11px}
+#g.aim #w{cursor:crosshair}
+/* state of the vehicles, only to read: no frames, nothing to click */
+.vh{display:flex;gap:6px;height:22px;margin-bottom:5px}.vh span{width:26px;font-size:10px;line-height:13px;color:var(--soft);cursor:default}.vh u{display:block;height:4px;margin-top:2px;background:linear-gradient(90deg,var(--blue) var(--h),rgba(160,210,255,.22) 0)}.vh .on{color:#fff;font-weight:700}.vh .on u{background:linear-gradient(90deg,var(--ice) var(--h),rgba(160,210,255,.22) 0)}.vh .done{opacity:.5}.vh .dead{opacity:.4;text-decoration:line-through}
+.gh{height:24px;padding:0 10px;border:1px solid var(--line);border-radius:2px;white-space:nowrap}.gh:hover{border-color:var(--ice)}.gh kbd,.cta kbd{font:inherit;font-size:10px;opacity:.75;margin-left:6px}
+.cta{height:40px;padding:0 18px;font-weight:700;font-size:15px;white-space:nowrap;color:#fff;background:linear-gradient(#4aa3ff,#1c66c4);border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 0 0 1px rgba(190,225,255,.55);filter:drop-shadow(0 0 10px rgba(70,158,255,.55))}
+.nx{width:296px;flex:none;padding:0 14px;display:flex;flex-direction:column;justify-content:center;gap:6px;border-left:1px solid var(--line)}.nx p{color:var(--soft);font-size:11px}.nx p b{color:#fff}.nx div{display:flex;gap:8px;align-items:center}.nx .cta{flex:1;padding:0 8px}
+/* A: platoons as tiles by type */
+.all{flex:1;display:flex;justify-content:space-evenly;align-items:stretch;min-width:0;padding:0 6px}
+.ty{position:relative;padding-top:5px}.ty h3{font-size:11px;font-weight:400;color:var(--soft);height:16px;white-space:nowrap}.ty h3{display:flex;gap:7px;align-items:flex-end;margin-bottom:2px}.ty .row{display:flex;gap:4px}
+.t{position:relative;width:52px;height:56px;border-radius:3px;border:1px solid rgba(160,210,255,.4);background:linear-gradient(rgba(30,96,164,.34),rgba(14,58,106,.76));text-align:left}
+.t:hover,.c:hover{border-color:var(--ice)}.t b{position:absolute;left:6px;top:3px;font-size:16px;color:#fff}.t .m{position:absolute;right:5px;top:6px}.t .p{position:absolute;left:6px;bottom:6px}
+.p{display:grid;grid-template-columns:repeat(3,11px);gap:3px}.p i{height:6px;border-radius:1px;background:var(--ice)}.p i.h{width:5px}.p i.x{background:none;box-shadow:inset 0 0 0 1px var(--soft)}.p i.k{background:linear-gradient(45deg,transparent 42%,var(--soft) 42% 58%,transparent 58%)}
+.t.end,.c.end{border:1px dashed rgba(160,210,255,.3);background:rgba(10,48,90,.28)}.t.end b{color:var(--soft);font-weight:400}.t.end .p{opacity:.6}
+.t.on,.c.on{border-color:var(--ice);box-shadow:inset 0 0 0 1px var(--ice);background:linear-gradient(rgba(111,182,255,.3),rgba(111,182,255,.5))}
+.m{width:14px;height:14px;fill:none;stroke:var(--warn);stroke-width:1.6}
+/* B: lanes */
+.ln{padding:6px 8px 0;border-right:1px solid var(--line)}.ln:last-child{border:0}.ln h3{font-size:11px;font-weight:400;color:var(--soft);height:16px;white-space:nowrap}.ln h3 b{color:#fff}.ln.f h3{color:#ffe0a3}.ln .row{display:flex;gap:4px}
+.c{position:relative;width:60px;height:56px;border-radius:3px;border:1px solid rgba(160,210,255,.4);background:linear-gradient(rgba(30,96,164,.34),rgba(14,58,106,.76))}.c .v{position:absolute;left:50%;transform:translateX(-50%);bottom:20px}.c small{position:absolute;left:0;right:0;bottom:3px;font-size:11px;color:#fff;text-align:center}.c.end{width:24px}.c.end .v{display:none}.c.end small{bottom:20px;color:var(--soft)}
+/* C */
+#card{left:14px;bottom:14px;width:392px;height:88px;border-radius:3px}#card .me{border:0;height:88px}#act{right:16px;bottom:14px;width:272px;height:78px;border-radius:3px;display:flex}#act .nx{width:272px;border:0;padding:0 10px}
+#tip{pointer-events:none;padding:7px 10px;border-radius:3px;background:rgba(10,48,90,.92);white-space:nowrap;transform:translateX(-50%);font-size:11px;color:var(--soft)}#tip b{color:#fff;font-size:12px}#tip em{font-style:normal;color:#ffe0a3}
+.doc{max-width:1100px;margin:0 auto;padding:18px 24px 40px;color:var(--soft);font-size:13px;line-height:1.5}.doc h2{font-size:17px;color:#fff;margin:20px 0 4px}.doc table{border-collapse:collapse;width:100%}.doc td{border-top:1px solid var(--line);padding:5px 12px 5px 0;vertical-align:top}.doc td:first-child{color:#fff;white-space:nowrap}
+</style></head><body>
+<div class="ban"><b>HUD v4, battle ribbon: variant A accepted 2027-01-01 (TASK-361)</b><i></i><span>Variant:</span><button data-v="A">A brigade at a glance</button><button data-v="B">B what is left to do</button><button data-v="C">C map first</button><span>State:</span><button data-s="start">turn begins</button><button data-s="mid">half-way</button><button data-s="point">pointing</button><button data-s="done">all done</button><span>Orders:</span><button data-s="move">platoon moves</button><button data-s="shore">at the shore</button><button data-s="fire">platoon fires</button><button data-s="one">one vehicle</button><button data-s="two">two vehicles</button></div>
+<div id="g"><div id="map"></div><svg id="w"></svg><div id="hd" class="ts">Turn 4 of 12</div><div id="mm"></div><div id="ui" style="inset:0;pointer-events:none"></div><div id="tip" hidden></div></div>
+<div class="doc">
+<h2>The need</h2><p>Today, with 11 platoons, the ribbon shows six equal drawings and hides the rest behind an arrow. The chosen slot grows and pushes the others aside. "59 of 59 can act" does not say what to do next. The player asks four things: who still needs an order, who can fire now, where is it, am I done. The picture can be played: choose a platoon, point at the ground or at an enemy, click.</p>
+<h2>In every variant</h2><table>
+<tr><td>Chosen platoon</td><td>Always at the left, 392 px, same place. It shows the strength of each vehicle, only to read; the chosen ones are white. Weapon, move and range belong to what is chosen. Nothing else moves when the choice changes.</td></tr>
+<tr><td>Next (Tab)</td><td>Takes the next platoon that can still act and moves the camera there: first those that can fire, then the others. It is the main button while there is something to do.</td></tr>
+<tr><td>End turn (Enter)</td><td>A plain button while platoons can act, the main button when all are done. It always works.</td></tr>
+<tr><td>Leave (Space)</td><td>"This platoon stays where it is": out of the queue for this turn, no order given. Any order or a click brings it back. View only, no rule.</td></tr>
+<tr><td>Point at a platoon</td><td>Its symbol lights up on the map and a note says who can act and what is in range.</td></tr></table>
+<h2>Orders: the platoon, or the vehicles you pick</h2><table>
+<tr><td>Whole platoon</td><td>Its tile, its symbol on the map, or Next (Tab). Every vehicle of it is ice on the map. The ribbon always chooses whole platoons.</td></tr>
+<tr><td>One vehicle</td><td>Click the vehicle on the map; the ribbon can not choose it. Only that one is ice and takes the order.</td></tr>
+<tr><td>Several</td><td>Shift + click on the map adds or removes vehicles of the same platoon.</td></tr>
+<tr><td>Back</td><td>Esc or right-click: from vehicles to the whole platoon, then to nothing chosen. A click on the tile also takes the whole platoon again.</td></tr>
+<tr><td>Move</td><td>Point at the ground: see-through copies show where each vehicle will stand, in the present layout. No room = the nearest free place. Too far = it stops on the way, and the words say how many. Click to go.</td></tr>
+<tr><td>Fire</td><td>Point at an enemy: a line from every vehicle that will fire, "3 of 4 fire" and why the others do not. Click to fire. Those left over can still move.</td></tr>
+<tr><td>Who takes part</td><td>An order goes only to chosen vehicles that can still carry it out; the others are left alone.</td></tr>
+<tr><td>Symbols</td><td>One symbol per platoon over its middle, its vehicles as marks on the ground. This replaces one symbol per vehicle.</td></tr>
+<tr><td>Simplified here</td><td>Reach is an ellipse and routes are straight; the game keeps its real reach area and roads round lakes. Ranges, chances and hits are sample data. Command points (one per platoon and order, also for a single vehicle) are not drawn.</td></tr></table>
+<h2>Variants</h2><table>
+<tr><td>A, accepted</td><td>Every platoon has a fixed tile, by type. One mark per vehicle: full = can act, outline = has acted, half = damaged, stroke = lost. A crosshair = an enemy in range. A tile goes dashed when its platoon is done, so the ribbon empties during the turn.</td></tr>
+<tr><td>B</td><td>Platoons stand in lanes: can fire, can move, done. Clearest list of what is left, but platoons change place all the time.</td></tr>
+<tr><td>C</td><td>No ribbon: a card at the left, Next and End turn under the minimap. Most map, but no view of the whole brigade.</td></tr></table>
+<h2>Values</h2><table>
+<tr><td>Ribbon</td><td>88 px, gradient and line as now. Left 392, right 296, tiles between. A tile 52 x 56, gap 4, number 16 px bold, marks 11 x 6 in rows of three. B card 60 x 56, done 24 x 56.</td></tr>
+<tr><td>More platoons or HUD 125 / 150 %</td><td>Tiles narrow to 40 px; if that is not enough the chosen platoon loses weapon and range (they move to the note when pointing; not drawn here yet). Never an arrow, never scrolling.</td></tr>
+<tr><td>10 units or fewer</td><td>A tile is one unit, its marks are strength.</td></tr>
+<tr><td>Colours</td><td>Ice, soft, line, CHOSEN and amber (#ffc65c) of HUD v4. No new tokens. Shape carries every state.</td></tr></table>
+<h2>Godot notes</h2><p>HudRibbon stays the base. BattleRibbonModel already has platoons, members, spent and next; new: "can fire" per platoon (AttackCommand.valid_targets), the queue and the set of left platoons. Tile from DeploymentSlot, buttons HudButton (MAIN / PLAIN). Orders need TASK-289 (move_group, attack_group); choosing vehicles replaces the drag box of TASK-290. Changes the rule "one main button": here it passes from Next to End turn.</p></div>
+<script>window.ASSETS="assets/"</script><script src="common.js"></script>
+<script>
+{S.s="b";
+const TY=[["ros",4,6],["abr",4,4],["k9",3,3]],TH=["1st","2nd","3rd","4th"],PL=[];
+const AT=[[300,470],[430,520],[610,450],[760,585],[560,590],[880,520],[1010,600],[330,620],[180,600],[240,700],[420,720]];
+const FORM={ros:[[-34,0],[0,0],[34,0],[-34,14],[0,14],[34,14]],abr:[[0,-10],[-28,2],[28,2],[56,14]],k9:[[0,-16],[0,0],[0,16]]};
+// weapon, range, metres of a move, px of a move, px of the range
+const WPN={ros:["30 mm autocannon","3 km",1500,300,250],abr:["120 mm gun","3.5 km",1250,240,357],k9:["155 mm howitzer","40 km",900,170,760]};
+const EN=[{id:"t72",at:[1130,420],n:"T-72B3"},{id:"btr",at:[700,330],n:"BTR-82A"}];
+TY.forEach(([id,n,k])=>{for(let i=0;i<n;i++)PL.push({id,i,k,name:U[id][0]+", "+TH[i]+" platoon",short:TH[i]})});
+const im=(x,y)=>[x*1.0514-121,y*1.0514],LK=WAT.slice(0,3).map(l=>{const o=[];for(let i=0;i<l.length;i+=2)o.push(im(l[i],l[i+1]));return o});
+const ins=(p,g)=>{let c=false;for(let i=0,j=g.length-1;i<g.length;j=i++){const[a,b]=g[i],[d,e]=g[j];if((b>p[1])!==(e>p[1])&&p[0]<(d-a)*(p[1]-b)/(e-b)+a)c=!c}return c};
+const len=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*1.8),mid=a=>[a.reduce((n,q)=>n+q[0],0)/a.length,a.reduce((n,q)=>n+q[1],0)/a.length];
+// pk: platoon; sel: null = all of it, else numbers of its vehicles; hv, hj: pointed at; cur: cursor on the map; aim: enemy under it
+let V="A",pk=-1,sel=null,hv=-1,hj=-1,cur=null,aim=-1,said="";
+const live=p=>p.v.filter(x=>x.hp),inR=(p,x,e)=>len(x.at,e.at)<=WPN[p.id][4];
+const canF=(p,x)=>x.hp&&!x.fired&&EN.some(e=>inR(p,x,e)),can=(p,x)=>x.hp&&(!x.moved||canF(p,x));
+const rd=p=>p.left?0:p.v.filter(x=>can(p,x)).length,fire=i=>!PL[i].left&&PL[i].v.some(x=>canF(PL[i],x));
+const queue=()=>[...PL.keys()].filter(i=>rd(PL[i])).sort((a,b)=>(fire(b)?1:0)-(fire(a)?1:0)||a-b);
+const nxt=()=>{const q=queue().filter(i=>i!==pk);return q.length?q[0]:-1};
+const take=(i,j)=>{pk=i;sel=j===undefined?null:[j];if(i>=0)PL[i].left=false;said=""};
+const toggle=(i,j)=>{if(i!==pk||!sel)return take(i,j);sel=sel.includes(j)?sel.filter(k=>k!==j):[...sel,j].sort();if(!sel.length)sel=null};
+const who=()=>pk<0?[]:PL[pk].v.filter((x,j)=>x.hp&&(!sel||sel.includes(j)));
+const title=()=>{const p=PL[pk];return!sel?p.name:sel.length===1?`${U[p.id][0]} ${p.i+1}.${sel[0]+1}`:`${sel.length} vehicles of ${p.name}`};
+const X='<svg class="m" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4"/><path d="M7 0v4M7 10v4M0 7h4M10 7h4"/></svg>';
+const marks=p=>`<span class="p">${p.v.map(x=>`<i class="${!x.hp?"k":(p.left||!can(p,x)?"x":"")+(x.hp<4?" h":"")}"></i>`).join("")}</span>`;
+const cl=i=>(i===pk?" on":"")+(rd(PL[i])?"":" end");
+// where the chosen vehicles would stand with their middle at c
+function plan(c){const p=PL[pk],go=who().filter(x=>!x.moved),R=WPN[p.id][3];if(!go.length)return{go,to:[],far:0,side:0,why:"Already moved this turn"};
+const m=mid(go.map(x=>x.at)),busy=PL.flatMap(q=>live(q).filter(x=>!go.includes(x)).map(x=>x.at)),to=[];let far=0,side=0;
+const bad=q=>LK.some(l=>ins(q,l))||q[1]>805||q[1]<300||busy.some(b=>Math.abs(b[0]-q[0])<20&&Math.abs(b[1]-q[1])<10);
+for(const x of go){let q=[c[0]+x.at[0]-m[0],c[1]+x.at[1]-m[1]];const d=len(x.at,q);if(d>R){far++;q=[x.at[0]+(q[0]-x.at[0])*R/d,x.at[1]+(q[1]-x.at[1])*R/d]}
+let g=bad(q)?null:q;for(let r=8;!g&&r<=90;r+=8)for(let a=0;a<24&&!g;a++){const t=a*Math.PI/12,n=[q[0]+r*Math.cos(t),q[1]+r*.6*Math.sin(t)];if(!bad(n)&&len(x.at,n)<=R+1)g=n}
+if(!g)return{go,to:go.map(y=>[c[0]+y.at[0]-m[0],c[1]+y.at[1]-m[1]]),far,side,why:LK.some(l=>ins(c,l))?"Water, no room near":"No room here"};if(g!==q)side++;to.push(g);busy.push(g)}
+return{go,to,far,side,why:""}}
+function shots(e){const p=PL[pk],w=who(),a=w.filter(x=>!x.fired),f=a.filter(x=>inR(p,x,EN[e])),d=f.length?f.reduce((n,x)=>n+len(x.at,EN[e].at),0)/f.length:0;return{f,n:w.length,far:a.length-f.length,old:w.length-a.length,pc:Math.round(85-d/WPN[p.id][4]*45)}}
+function me(){if(pk<0)return'<div class="me"><h2>No platoon chosen</h2><p style="margin-top:8px">Click a platoon here or on the map,<br>or press Tab for the next one.</p></div>';
+const p=PL[pk],c=who(),w=WPN[p.id],m=c.filter(x=>!x.moved).length,f=c.filter(x=>canF(p,x)).length,one=c.length===1;
+return`<div class="me"><h2>${title()}</h2>${rd(p)?'<button class="gh hold" data-do="leave">Leave<kbd>Space</kbd></button>':""}<div class="big">${pic(p.id,Math.min(8,92/U[p.id][9],44/U[p.id][10]))}</div><div class="r"><div class="vh">${p.v.map((q,j)=>`<span class="${!q.hp?"dead":(c.includes(q)?"on":"")+(can(p,q)?"":" done")}">${j+1}<u style="--h:${q.hp*25}%"></u></span>`).join("")}</div><p><b>${w[0]}</b>, range ${w[1]}${f?`, <b style="color:#ffe0a3">${one?"can fire":f+" can fire"}</b>`:""}</p><p><b>Move ${m?w[2]:0} m</b>${!one&&m?`, ${m} of ${c.length} can move`:""}</p></div></div>`}
+function go(){const q=queue(),f=q.filter(fire).length,n=nxt();
+if(!q.length)return'<div class="nx"><p><b>Every platoon is done</b></p><div><button class="cta" data-do="end">End turn &nbsp;»<kbd>Enter</kbd></button></div></div>';
+return`<div class="nx"><p><b>${q.length}</b> platoon${q.length>1?"s":""} can act${f?`, <b style="color:#ffe0a3">${f}</b> can fire`:""}</p><div><button class="cta" data-do="next" ${n<0?'style="opacity:.4;filter:none"':""}>Next${n<0?"":": "+U[PL[n].id][0].split(" ")[0]+" "+PL[n].short}<kbd>Tab</kbd></button><button class="gh" data-do="end">End turn</button></div></div>`}
+function ui(){let h="";
+if(V==="A")h=`<div class="all">${TY.map(([id])=>`<div class="ty"><h3>${pic(id,14/U[id][10])}${U[id][0]}</h3><div class="row">${PL.map((p,i)=>p.id!==id?"":`<button class="t${cl(i)}" data-p="${i}"><b>${p.i+1}</b>${fire(i)?X:""}${marks(p)}</button>`).join("")}</div></div>`).join("")}</div>`;
+if(V==="B"){const q=queue(),L=[["f","Can fire",q.filter(fire)],["","Can move",q.filter(i=>!fire(i))],["","Done",[...PL.keys()].filter(i=>!rd(PL[i]))]];h=`<div class="all" style="justify-content:flex-start">${L.map(([c,t,a])=>a.length?`<div class="ln ${c}"><h3>${t} <b>${a.length}</b></h3><div class="row">${a.map(i=>`<button class="c${cl(i)}" data-p="${i}">${pic(PL[i].id,Math.min(50/U[PL[i].id][9],28/U[PL[i].id][10]))}<small>${PL[i].short}</small></button>`).join("")}</div></div>`:"").join("")}</div>`}
+$("#ui").innerHTML=V==="C"?`<div id="card" class="glass" style="position:absolute;pointer-events:auto">${me()}</div><div id="act" class="glass" style="position:absolute;pointer-events:auto">${go()}</div>`:`<div id="rb" class="glass" style="position:absolute;pointer-events:auto">${me()}${h}${go()}</div>`;
+A(".ban [data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===V));map();tip()}
+const veh=(q,c,o=1,w=1.2)=>`<g opacity="${o}"><ellipse cx="${q[0]}" cy="${q[1]}" rx="9" ry="4.5" fill="${c}" fill-opacity=".4" stroke="${c}" stroke-width="${w}"/><path d="M${q[0]+11} ${q[1]-3}l8 1-6 4z" fill="${c}"/></g>`;
+const words=(at,a,b,c="#cfe4f7")=>{const l=at[0]>1150,x=at[0]+(l?-24:24),n=l?"end":"start";return T(x,at[1]-24,a,n,"#fff",13,700)+T(x,at[1]-8,b,n,c,11)};
+const top_=p=>mid(live(p).map(x=>x.at));
+function map(){let h="",late="";const w=who(),p=PL[pk];
+if(pk>=0&&aim<0){const m=w.filter(x=>!x.moved);if(m.length){const c=mid(m.map(x=>x.at)),R=WPN[p.id][3];h+=`<ellipse cx="${c[0]}" cy="${c[1]}" rx="${R}" ry="${R/1.8}" fill="rgba(70,158,255,.13)" stroke="#deF1ff" stroke-width="1.2"/>`}}
+EN.forEach((e,i)=>{h+=sym(e.at,e.id,1,e.hp,4,{t:e.n,on:i===aim})});
+PL.forEach((q,i)=>{const act=rd(q)>0;q.v.forEach((x,j)=>{if(!x.hp)return;const on=w.includes(x),hot=i===hv&&(hj<0||hj===j);h+=veh(x.at,on||hot?"#deF1ff":"#8fc8ff",on||hot||act&&can(q,x)?1:.55,on||hot?2.2:1.2);if(on&&sel)h+=T(x.at[0],x.at[1]+17,j+1,"middle","#fff",11,700)});
+const all=i===pk&&!sel||i===hv&&hj<0;h+=`<g opacity="${act||i===pk||i===hv?1:.55}">${sym(top_(q).map((v,k)=>k?v-8:v),q.id,0,0,0,{on:all,t:i===pk&&!(cur&&aim<0)||i===hv?q.name:""})}</g>`});
+if(pk>=0&&cur&&aim>=0){const s=shots(aim),e=EN[aim];s.f.forEach(x=>h+=`<path d="M${x.at}L${e.at}" stroke="#ffc65c" stroke-width="1.4" stroke-dasharray="7 5" fill="none"/>`);
+const why=[s.far?`${s.far} out of range`:"",s.old?`${s.old} already fired`:""].filter(Boolean).join(", ");late=words([e.at[0]+6,e.at[1]+36],s.f.length?s.n>1?`${s.f.length} of ${s.n} fire, ${s.pc} % each`:`Fires, ${s.pc} %`:"No one can fire",why||"All in range",s.f.length?"#ffe0a3":"#ffb0a5")}
+else if(pk>=0&&cur&&hv<0){const r=plan(cur),c=r.why?"#ff8070":"#deF1ff";r.to.forEach((q,k)=>{h+=`<path d="M${r.go[k].at}L${q}" stroke="${c}" stroke-width="1" stroke-dasharray="3 5" opacity=".7"/>`+veh(q,c,.95)});
+const n=r.go.length,b=[r.far?`${r.far} ${r.far>1?"stop":"stops"} on the way`:"",r.side?`${r.side} ${r.side>1?"step":"steps"} aside`:"",who().length>n?`${who().length-n} already moved`:""].filter(Boolean).join(", ");
+late=words(r.to.length?[Math.max(...r.to.map(q=>q[0])),mid(r.to)[1]+20]:cur,r.why||(n>1?`${n} vehicles move here`:"Moves here"),r.why?"":b||(n>1?"Same layout":""))}
+if(said&&!cur)late+=T(720,70,said,"middle","#ffe0a3",13,700);
+$("#w").innerHTML=h+late;G().classList.toggle("aim",aim>=0&&pk>=0)}
+function tip(){const t=$("#tip"),b=hv>=0&&$(`#ui [data-p="${hv}"]`);t.hidden=!b;if(!b)return;const p=PL[hv],r=b.getBoundingClientRect(),g=G().getBoundingClientRect(),e=EN.map(e=>[e.n,p.v.filter(x=>x.hp&&!x.fired&&inR(p,x,e)).length]).filter(x=>x[1]);
+t.innerHTML=`<b>${p.name}</b><br>${p.left?"Stays where it is":rd(p)?`${rd(p)} of ${live(p).length} can act`:"Done for this turn"}${!p.left&&e.length?`<br><em>${e.map(x=>`${x[0]} in range of ${x[1]}`).join("<br>")}</em>`:""}`;t.style.left=r.left+r.width/2-g.left+"px";t.style.bottom="96px"}
+function state(s){EN[0].hp=4;EN[1].hp=3;PL.forEach((p,i)=>{p.left=false;p.v=Array.from({length:p.k},(_,j)=>({at:FORM[p.id][j].map((d,k)=>d+AT[i][k]),hp:4-((i*3+j*5)%7===0?2:0),moved:s==="done",fired:s==="done"}))});PL[3].v[5].hp=0;PL[5].v[3].hp=0;take(-1);hv=hj=aim=-1;cur=null;
+if(s==="start")take(queue()[0]);else if(s!=="done"){[0,1,5,8].forEach(i=>PL[i].v.forEach(x=>x.moved=x.fired=true));PL[7].left=true;take(6)}
+if(s==="point")hv=2;if(s==="move")cur=[880,625];if(s==="shore"){take(4);cur=[600,690]}if(s==="fire"){aim=0;cur=EN[0].at}if(s==="one"){take(6,1);cur=[920,575]}if(s==="two"){sel=[0,2];cur=[930,640]}ui()}
+function order(){if(pk<0)return;if(aim>=0){const s=shots(aim),e=EN[aim];if(!s.f.length)return;s.f.forEach(x=>x.fired=true);const k=Math.round(s.f.length*s.pc/100);e.hp=Math.max(1,e.hp-k);said=`${s.f.length} fired at ${e.n}: ${k} hit${k===1?"":"s"}`}
+else{const r=plan(cur);if(r.why)return;r.go.forEach((x,k)=>{x.at=r.to[k];x.moved=true});said=""}cur=null;aim=-1;ui()}
+const act=d=>{cur=null;if(d==="next"&&nxt()>=0)take(nxt());if(d==="leave"&&pk>=0){PL[pk].left=true;sel=null}if(d==="end")return state("start");ui()};
+const back=()=>{if(sel)sel=null;else take(-1);cur=null;aim=-1;ui()};
+// what of the map is at q: an enemy, a vehicle, a platoon's symbol, else the ground
+function hit(q){const near=(a,x,y)=>Math.abs(a[0]-q[0])<=x&&Math.abs(a[1]-q[1])<=y,e=EN.findIndex(e=>near([e.at[0],e.at[1]-26],18,28));if(e>=0)return{e};
+let b=null,d=99;PL.forEach((p,i)=>p.v.forEach((x,j)=>{const n=len(x.at,q);if(x.hp&&near(x.at,16,8)&&n<d){d=n;b={p:i,j}}}));if(b)return b;const k=PL.findIndex(p=>{const m=top_(p);return near([m[0],m[1]-37],15,11)});return k>=0?{p:k,j:-1}:{}}
+const pt=e=>{const r=G().getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+document.onclick=e=>{const b=e.target.closest("[data-v],[data-s],[data-do],[data-p]"),d=b?b.dataset:{};
+if(d.v){V=d.v;ui()}else if(d.s)state(d.s);else if(d.do)act(d.do);else if(d.p){take(+d.p);ui()}
+else if(e.target.closest("#w")){cur=pt(e);const o=hit(cur);aim=o.e??-1;if(o.p>=0){cur=null;if(o.j<0)take(o.p);else e.shiftKey?toggle(o.p,o.j):take(o.p,o.j);ui()}else order()}};
+document.onmousemove=e=>{const b=e.target.closest("#ui [data-p]"),m=e.target.closest("#w");let h=b?+b.dataset.p:-1,j=-1;const was=hv;cur=null;aim=-1;if(m){const q=pt(e),o=hit(q);if(o.p>=0){h=o.p;j=o.j}else{aim=o.e??-1;cur=q}}hv=h;hj=j;map();if(was!==h||b)tip()};
+document.oncontextmenu=e=>{if(e.target.closest("#g")){e.preventDefault();back()}};
+document.onkeydown=e=>{const k={Tab:"next"," ":"leave",Enter:"end"}[e.key];if(k){e.preventDefault();act(k)}if(e.key==="Escape")back()};
+const H=(location.hash.slice(1)||"A-mid").split("-");V=H[0];state(H[1]||"mid")}
+</script></body></html>

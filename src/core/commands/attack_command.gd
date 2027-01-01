@@ -216,13 +216,19 @@ func _combat_rule_violation(state: GameState, attacker: Unit, target: Unit) -> S
 func apply(state: GameState) -> Array[Dictionary]:
 	var attacker := state.get_unit(attacker_id)
 	var target := state.get_unit(target_id)
+	return AttackCommand.fire(state, attacker, target, state.activate(attacker))
+
+
+## The attack itself: the strike, which ends the attacker's movement, and the counter. `payment`
+## (command_points_changed or nothing) follows the first unit_attacked.
+static func fire(
+	state: GameState, attacker: Unit, target: Unit, payment: Array[Dictionary]
+) -> Array[Dictionary]:
 	attacker.has_attacked = true
 	attacker.end_movement()
-	var activation := state.activate(attacker)
 	var events := AttackCommand.strike(state, attacker, target, false)
-	# command_points_changed (first activation of a limited player) follows the first unit_attacked.
-	for i in activation.size():
-		events.insert(1 + i, activation[i])
+	for i in payment.size():
+		events.insert(1 + i, payment[i])
 	events.append_array(AttackCommand.counter(state, attacker, target))
 	return events
 

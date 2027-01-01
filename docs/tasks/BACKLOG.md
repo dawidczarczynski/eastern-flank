@@ -60,6 +60,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-358](TASK-358-skirmish-place-pictures.md) | Skirmish: ready pictures in the list of places | 🔵 done | TASK-356 |
 | [TASK-359](TASK-359-deployment-by-platoon.md) | Deployment by platoon, with the list at the left | 🟣 to playtest | TASK-346f, TASK-354 |
 | [TASK-360](TASK-360-minimap-zoom-row.md) | Zoom row above the battle minimap | 🔵 done | TASK-346d |
+| [TASK-361](TASK-361-battle-ribbon-by-platoon.md) | Battle ribbon with all platoons as tiles, orders to platoons | 🟢 ready | TASK-289, TASK-346d |
 | [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔵 done | TASK-346a, TASK-346b |
 | [TASK-346j](TASK-346j-hud-v4-map-markers-windows.md) | HUD v4: installation markers and the remaining windows of the operational map | 🔵 done | TASK-346g |
 | [TASK-349](TASK-349-living-land-operational-map.md) | The operational map as a living land in 3D | 🔵 done | TASK-346j |
@@ -85,8 +86,8 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-213](TASK-213-remove-tactical-hex-code-and-docs.md) | Continuous tactical space (9/9): remove the tactical hex fields and code, update ARCHITECTURE / GDD / MANUAL | 🔵 done | TASK-209, TASK-210, TASK-211, TASK-212 |
 | [TASK-214](TASK-214-continuous-operational-layer.md) | Operational layer without hexes: design decision (one world in metres for both scales) – closed 2026-12-29: the operational layer keeps its hidden 5 km hexes for the rules | 🔵 done (decided: hexes stay) | TASK-213 |
 | [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286, TASK-295 |
-| [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🟢 ready | TASK-281, TASK-288, TASK-208 |
-| [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🔴 blocked | TASK-289, TASK-210 |
+| [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🔵 done | TASK-281, TASK-288, TASK-208 |
+| [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🟢 ready | TASK-289, TASK-210 |
 | [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔵 done | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
 | [TASK-292](TASK-292-tactical-ai-platoon-then-unit.md) | Vehicle-level units: tactical AI per platoon, then per unit (≤ 2 s per turn) | 🟢 ready | TASK-209, TASK-281, TASK-282 |
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (limits of ADR 0056) | 🟢 ready | TASK-230, TASK-281, TASK-291, TASK-293 (soft: TASK-344, TASK-328) |
