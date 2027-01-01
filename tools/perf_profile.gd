@@ -36,6 +36,7 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_add_hide("ring shell", ["RingShell"])
 	_add_hide("forest field (impostors + full)", ["Forest"])
 	_add_hide("water", ["Water"])
+	_cases.append({"name": "water mirror", "apply": _water_mirror_off})
 	# TASK-195a: the real buildings (all three LOD layers; layer off vs on).
 	_add_hide("buildings", ["Buildings"])
 	# The GPU-placed layers (chunk nodes named <prefix>_<x>_<y>), TASK-230. The riparian belt has no
@@ -50,6 +51,8 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_add_hide_prefixed("crop plants", ["Crops_"])
 	_add_hide_prefixed("crop far band", ["CropsFar_"])
 	_add_hide_prefixed("reeds (lake reeds + impostors)", ["LakeReeds_", "ReedImpostors_"])
+	_add_hide_prefixed("near reeds", ["LakeReeds_"])
+	_add_hide_prefixed("far reeds", ["ReedImpostors_"])
 	# The tree-line impostors (TASK-253b; their near trees are in the forest full-tree lists).
 	_add_hide_prefixed("tree line impostors", ["TreeLineImpostors"])
 	_add_hide_prefixed("area tree impostors", ["AreaTreeImpostors"])
@@ -191,6 +194,18 @@ func _hide(node_names: Array[String]) -> void:
 			continue
 		node.set("visible", false)
 		_undo.append(node.set.bind("visible", true))
+
+
+## The planar mirror of the lakes (WaterMirror) stands still: its picture is not drawn again.
+func _water_mirror_off() -> void:
+	var mirror := _battle.find_child(WaterMirror.NODE, true, false)
+	if mirror == null or mirror.get_child_count() == 0:
+		return
+	var picture := mirror.get_child(0) as SubViewport
+	_undo.append(mirror.set_process.bind(true))
+	_undo.append(picture.set.bind("render_target_update_mode", picture.render_target_update_mode))
+	mirror.set_process(false)
+	picture.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func _forest_full_nodes() -> Array[Node]:
