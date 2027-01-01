@@ -1,6 +1,6 @@
 # TASK-343: PERFORMANCE quality level: the full look with less in it
 
-- **Status**: idea
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: – (soft: TASK-342, TASK-334, TASK-328)
 - **Sections**: ARCHITECTURE "Graphics quality"
@@ -24,16 +24,22 @@ Lead from TASK-319 (withdrawn): on the old HIGH, reading the extra vertex attrib
 - 60 FPS (16.6 ms on average) in every suite view on the RX 580.
 - Old HIGH stays until TASK-344.
 
-## Open questions (for /refine-task)
+## Decisions (2027-01-01, human: "zrób 343 i 344"; the details by the agent)
 
-1. Which switches give the most for the least visible loss?
-2. May it render at a lower internal resolution (`fsr2_balanced`, 0.59 instead of 0.67)?
-3. When does Auto pick it: by card name, video memory or a short measurement?
-4. Is there a weaker card to test on?
+1. Only light effects go: occlusion and bounced light, two of four near shadow cascades, sun shafts. Every tree, house, reed and range stays.
+2. The resolution stays at 0.67: 0.59 saved only 0.9 to 1.5 ms and blurs everything.
+3. Auto picks it by the card's type, on graphics built into the processor (TASK-344).
+4. No weaker card at hand: measured on the RX 580 only.
 
 ## Acceptance criteria (testable)
 
-To be written in /refine-task.
+- [x] PERFORMANCE has the switches of the full look and differs only in the four light effects (test).
+- [x] `--quality=performance`, the settings page and the dev switches offer it; it is stored.
+- [x] Average of every suite view at most 16.6 ms on the RX 580; recorded in `docs/perf/history.csv`.
+
+## Playtest (for the human)
+
+1. Settings, Graphics: Performance. Start a battle: the same place and colours; the distance is less hazy, shadows close to the camera are a little coarser.
 
 ## Player manual
 
@@ -46,4 +52,18 @@ docs/MANUAL.md: the new level in the Graphics entry.
 
 ## Implementation notes
 
-_Idea only._
+Costs measured with the new rows `lighter: …` of `tools/perf_profile.gd` (forest / shore / lake, ms saved):
+
+| Switch | in_forest | mid | lake 200 m |
+|---|---|---|---|
+| occlusion and bounced light together | 3.45 | 3.56 | 3.39 |
+| occlusion alone / bounced light alone | 0.53 / 0.41 | | |
+| two shadow cascades | 2.48 | 0.24 | 0.78 |
+| sun shafts | 0.61 | 0.65 | 0.62 |
+| resolution 0.59 (not used) | 0.88 | 1.50 | 1.40 |
+| shadow atlas 2048 (not used) | 1.58 | 0.27 | 0.45 |
+| softer shadow filter (not used) | -0.60 | -0.63 | -0.17 |
+
+Suite, storm mood: all 22 views under 16.6 ms, the dearest `stress` 15.53, `scene_lake_main` 15.46, `scene_lake_700` 15.08, `in_forest` 13.45 (full look 19.83), `mid` 12.32, `town` 12.10. No compiles in play; the only hitch is the known first frame of `stress`.
+
+With the shafts back every view would still fit (about 16.1 ms at worst), but with too little room for the rain mood.

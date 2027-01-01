@@ -21,8 +21,8 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-342](TASK-342-cheaper-ultra-forest-inside.md) | Cheaper ULTRA forest seen from inside (`in_forest` 22 ms) | 🔵 done | – (soft: TASK-317g, TASK-328) |
 | [TASK-334](TASK-334-cheaper-lake-river-shader.md) | Cheaper lakes: reeds and water shader | 🔵 done | – (soft: TASK-317g) |
 | [TASK-328](TASK-328-frame-suite-near-layers.md) | Frame suite with the near layers the player sees | 🔵 done | – (soft: TASK-317g) |
-| [TASK-343](TASK-343-performance-quality-level.md) | PERFORMANCE quality level: the full look with less in it, 60 FPS on the RX 580 | 💡 idea | – (soft: TASK-342, TASK-334, TASK-328) |
-| [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; PERFORMANCE and LOW stay | in progress | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
+| [TASK-343](TASK-343-performance-quality-level.md) | PERFORMANCE quality level: the full look with less in it, 60 FPS on the RX 580 | 🔵 done | – (soft: TASK-342, TASK-334, TASK-328) |
+| [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; PERFORMANCE and LOW stay | 🟡 in progress | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
 | [TASK-353](TASK-353-remove-old-high-code.md) | Remove the code that only the old HIGH used | 💡 idea | TASK-344 |
 | [TASK-350](TASK-350-rural-model-scene.md) | Model scene of the countryside: fields, meadows and tree lines read from far away | 🟣 to playtest | TASK-317g (soft: TASK-322, TASK-252, TASK-198) |
 | [TASK-351](TASK-351-field-structure-frame-cost.md) | Win back the frame time of the field structure on ULTRA | 🔵 done | TASK-350 |

@@ -16,8 +16,8 @@ const SWITCH_WIDTH := 340.0
 var arena := HudButton.new("Arena")
 var terrain := HudButton.new("Terrain viewer")
 var hud_parts := HudButton.new("HUD v4 parts")
-## Switches: graphics quality (Auto / LOW / PERFORMANCE / HIGH, lit when forced), look preset (lit when
-## not the default), FPS overlay, water errors.
+## Switches: graphics quality (Auto / LOW / PERFORMANCE / HIGH, lit when forced), look preset (lit
+## when not the default), FPS overlay, water errors.
 var _quality_row: HudRowButton
 var _look_row: HudRowButton
 var _fps_row: HudRowButton
