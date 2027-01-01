@@ -9,6 +9,8 @@
 # shots under .screenshots/ with tools/screenshot.sh and the same variables).
 set -uo pipefail
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
+# The README is in English: never the language saved in the game settings of this computer.
+export SCREENSHOT_LOCALE="${SCREENSHOT_LOCALE:-en}"
 SCREENSHOT_SELECT_UNIT="${SCREENSHOT_SELECT_UNIT:-2}" \
 	SCREENSHOT_CAMERA="${SCREENSHOT_CAMERA:-2,-40,11}" \
 	"$project_dir/tools/screenshot.sh" "$project_dir/docs/images/gameplay.png" "$@"
