@@ -1,6 +1,6 @@
 # TASK-360: Zoom row above the battle minimap
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-346d
 - **Sections**: docs/design/hud_v4/minimap_zoom.html (clickable) and the line "Zoom row" of its README
