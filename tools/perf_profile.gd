@@ -51,6 +51,8 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 	_add_hide_prefixed("crop plants", ["Crops_"])
 	_add_hide_prefixed("crop far band", ["CropsFar_"])
 	_add_hide_prefixed("reeds (lake reeds + impostors)", ["LakeReeds_", "ReedImpostors_"])
+	_add_hide_prefixed("near reeds", ["LakeReeds_"])
+	_add_hide_prefixed("far reeds", ["ReedImpostors_"])
 	# The tree-line impostors (TASK-253b; their near trees are in the forest full-tree lists).
 	_add_hide_prefixed("tree line impostors", ["TreeLineImpostors"])
 	_add_hide_prefixed("area tree impostors", ["AreaTreeImpostors"])
