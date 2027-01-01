@@ -100,3 +100,13 @@ func test_a_stored_ultra_reads_as_high() -> void:
 	config.set_value("graphics", "quality", "ultra")
 	config.save(TEMP)
 	assert_eq(GameSettings.load_quality(TEMP), GraphicsQuality.Level.HIGH)
+
+
+func test_tempo_is_stored_and_goes_round() -> void:
+	assert_eq(GameSettings.load_tempo(TEMP), 1, "real speed at first")
+	assert_true(GameSettings.save_tempo(16, TEMP))
+	assert_eq(GameSettings.load_tempo(TEMP), 16)
+	assert_false(GameSettings.save_tempo(3, TEMP))
+	assert_eq(GameSettings.load_tempo(TEMP), 16)
+	assert_eq(GameSettings.next_tempo(1), 4)
+	assert_eq(GameSettings.next_tempo(16), 1)

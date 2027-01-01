@@ -5,8 +5,8 @@ extends RefCounted
 ## hull in place, then settles to a thin stream; the cloud it leaves hangs behind for a while.
 ## Feel constants, not balance; UnitView feeds the numbers to MotionFx.
 
-## Ground speed (world units per second) of a unit moving one tile per EventQueue.SECONDS_PER_TILE.
-const FULL_SPEED := 1.73 / EventQueue.SECONDS_PER_TILE
+## Ground speed (world units per second) of a vehicle at cruise speed.
+const FULL_SPEED := MoveAnimation.SPEED
 ## Dust particles per second at full speed, per unit class (others raise none).
 const DUST_BASE := {&"tank": 24.0, &"sp_artillery": 24.0, &"ifv": 18.0, &"mlrs": 14.0}
 ## Exhaust particles per second with the engine at cruise (load 0) and at full load.

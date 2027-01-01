@@ -5,7 +5,7 @@ extends RefCounted
 ## driven as one run with a slow acceleration and braking, the hull following the gentle bends
 ## (a smoothed track round an obstacle is a row of them, TASK-210). Pure math, a function of the
 ## move's animation time only; the move lasts longer than MoveAnimation.duration() by the time of
-## the pivots.
+## the pivots and the ramps.
 
 ## Pivot speed (radians per second) and the shortest pivot.
 const PIVOT_RATE := 1.0
@@ -27,8 +27,6 @@ static func plan(points: PackedVector3Array, start_yaw: float) -> Dictionary:
 	var phases: Array[Dictionary] = []
 	var segments := points.size() - 1
 	var path_end := MoveAnimation.duration(points)
-	var length := MoveAnimation.length_of(points)
-	var per_unit := path_end / length if length > 0.0 else 0.0
 	var t := 0.0
 	var yaw := start_yaw
 	var path0 := 0.0
@@ -53,11 +51,12 @@ static func plan(points: PackedVector3Array, start_yaw: float) -> Dictionary:
 				break
 			bends = bends or next != yaw
 			yaw = next
-		var seconds := walked * per_unit
-		phases.append(_phase(DRIVE, t, t + seconds, heading, yaw, path0, path0 + seconds))
+		var cruise := walked / MoveAnimation.SPEED
+		var seconds := MoveAnimation.run_time(cruise, MoveAnimation.HEAVY_ACCEL_TIME)
+		phases.append(_phase(DRIVE, t, t + seconds, heading, yaw, path0, path0 + cruise))
 		phases[-1]["bends"] = bends
 		t += seconds
-		path0 += seconds
+		path0 += cruise
 	return {"phases": phases, "duration": t, "path_end": path_end, "end_yaw": yaw, "points": points}
 
 
@@ -84,7 +83,10 @@ static func pose(move: Dictionary, elapsed: float) -> Dictionary:
 				"turn_left": diff * (1.0 - u),
 			}
 		var path: float = (
-			phase["path0"] + MoveAnimation.path_time(local, length, MoveAnimation.HEAVY_ACCEL_TIME)
+			phase["path0"]
+			+ MoveAnimation.run_progress(
+				local, phase["path1"] - phase["path0"], MoveAnimation.HEAVY_ACCEL_TIME
+			)
 		)
 		return {
 			"path_time": path,

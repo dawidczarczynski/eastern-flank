@@ -30,15 +30,17 @@ func test_dust_colour_by_terrain() -> void:
 
 func test_exhaust_is_strongest_when_starting_off() -> void:
 	var start := MotionEffects.exhaust_rate(&"tank", MotionEffects.exhaust_load(0.0, 0.0, 0.0))
-	var later := MotionEffects.exhaust_rate(&"tank", MotionEffects.exhaust_load(3.0, 0.0, 3.1))
+	var later := MotionEffects.exhaust_rate(
+		&"tank", MotionEffects.exhaust_load(3.0, 0.0, MotionEffects.FULL_SPEED)
+	)
 	assert_true(start >= 3.0 * later, "start %s vs cruising %s" % [start, later])
 	assert_true(later > 0.0, "a thin stream while cruising")
 
 
 func test_exhaust_is_strong_when_pivoting_in_place() -> void:
-	var cruising := MotionEffects.exhaust_load(3.0, 0.0, 3.1)
-	var pivoting := MotionEffects.exhaust_load(3.0, 1.2, 0.3)
-	var turning_fast := MotionEffects.exhaust_load(3.0, 1.2, 3.1)
+	var cruising := MotionEffects.exhaust_load(3.0, 0.0, MotionEffects.FULL_SPEED)
+	var pivoting := MotionEffects.exhaust_load(3.0, 1.2, 0.1 * MotionEffects.FULL_SPEED)
+	var turning_fast := MotionEffects.exhaust_load(3.0, 1.2, MotionEffects.FULL_SPEED)
 	assert_true(pivoting > 0.8, "pivot load %s" % pivoting)
 	assert_true(pivoting > turning_fast, "a pivot beats a bend at speed")
 	assert_true(pivoting > cruising)

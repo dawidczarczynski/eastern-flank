@@ -31,6 +31,10 @@ const OLD_QUALITIES := {"ultra": "high"}
 const HUD_SIZE_KEY := "hud_size"
 const MOVING_BACKGROUND_KEY := "moving_background"
 ## The last choices of the Skirmish page (TASK-345d), SkirmishModel's keys.
+const TEMPO_KEY := "tempo"
+## How many times faster than in reality units may move in a battle (TASK-362).
+const TEMPOS: Array[int] = [1, 4, 16]
+
 const SKIRMISH_SECTION := "skirmish"
 
 
@@ -158,6 +162,30 @@ static func save_hud_size(percent: int, path: String = PATH) -> bool:
 	var config := ConfigFile.new()
 	config.load(path)
 	config.set_value(GRAPHICS_SECTION, HUD_SIZE_KEY, percent)
+	return config.save(path) == OK
+
+
+## The tempo after `current`, the first one after the last.
+static func next_tempo(current: int) -> int:
+	return TEMPOS[(TEMPOS.find(current) + 1) % TEMPOS.size()]
+
+
+## The stored tempo of movement in a battle; the first one when none or unknown.
+static func load_tempo(path: String = PATH) -> int:
+	var config := ConfigFile.new()
+	config.load(path)
+	var stored := int(str(config.get_value(SECTION, TEMPO_KEY, TEMPOS[0])))
+	return stored if stored in TEMPOS else TEMPOS[0]
+
+
+## Stores the tempo, keeping other entries of the file. False when it is not one of TEMPOS or
+## writing failed.
+static func save_tempo(tempo: int, path: String = PATH) -> bool:
+	if not tempo in TEMPOS:
+		return false
+	var config := ConfigFile.new()
+	config.load(path)
+	config.set_value(SECTION, TEMPO_KEY, tempo)
 	return config.save(path) == OK
 
 

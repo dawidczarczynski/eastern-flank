@@ -1,22 +1,20 @@
 class_name EventQueue
 extends RefCounted
-## Pure FIFO of simulation events waiting to be animated by the view. It knows how long each
-## event type takes to play and computes the playback speed for a burst, so that a long burst
-## (e.g. a whole AI turn) never takes noticeably longer than MAX_BURST_SECONDS. No nodes/tweens.
+## The simulation events waiting to be shown by the view, and which of them may start (TASK-362):
+## units move at their real speed, so moves of different units run side by side, while everything a
+## unit does keeps its order. It also knows how long a shot takes and the playback speed that keeps
+## many of them within MAX_BURST_SECONDS; moves have the speed the player chose. No nodes/tweens.
 
-## Upper bound for the playback time of one burst at its computed speed, in seconds.
+## Upper bound for all shots and deaths of one burst together at its computed speed, in seconds.
 const MAX_BURST_SECONDS := 8.0
+## Units that move at the same time at most; the others wait for a place.
+const MAX_MOVERS := 16
 ## A rocket volley never plays faster than this because of its burst (TASK-074): the ripple
 ## salvo's pauses must stay visible in a sped-up AI turn. Only MAX_VOLLEYS_SECONDS goes above it.
 const MAX_VOLLEY_SPEED := 1.5
 ## Upper bound for all volleys of one burst together, in seconds: a brigade's artillery fires
 ## dozens of them in a turn (TASK-345d), which took a minute and a half at the readable speed.
 const MAX_VOLLEYS_SECONDS := 15.0
-## Duration of a move event without a `path` (old events).
-const MOVE_DURATION := 0.55
-## Time a unit takes for one tile (TacticalSpace.TILE_PITCH_M) of its `path`; a shorter move lasts
-## as long (TASK-022, TASK-210). MoveAnimation moves the view at that speed.
-const SECONDS_PER_TILE := 0.8
 const ATTACK_DURATION := 0.4
 const DEATH_DURATION := 0.85
 ## View-only event annotation: the controller sets it (seconds at speed 1) on events whose
@@ -24,6 +22,12 @@ const DEATH_DURATION := 0.85
 const VIEW_DURATION_KEY := &"view_duration"
 ## View-only event annotation naming the effect to play (e.g. FX_ROCKET_VOLLEY).
 const VIEW_FX_KEY := &"view_fx"
+## View-only event annotation: the unit whose move brought an event that names none.
+const VIEW_UNIT_KEY := &"view_unit"
+## Events that only repeat a number of the state: they wait for nothing.
+const NOTICES: Array[StringName] = [&"command_points_changed"]
+## Events after which the state may tell more than the picture shows.
+const TELLING: Array[StringName] = [&"unit_attacked", &"unit_died", &"fire_support_used"]
 const FX_ROCKET_VOLLEY := &"rocket_volley"
 ## A turreted vehicle's attack: turret turns, gun elevates, hit, turret returns (TASK-047).
 const FX_DIRECT_FIRE := &"direct_fire"
@@ -46,6 +50,70 @@ func pop() -> Dictionary:
 	if _events.is_empty():
 		return {}
 	return _events.pop_front()
+
+
+## Removes and returns the first event that may start while `running` are still shown, or `{}` when
+## all have to wait. An event waits for the earlier ones of its units; shots and the like play one
+## at a time; an event of no unit (the turn ends, the battle is over) waits for everything before
+## it, and everything after it waits for it.
+func pop_ready(running: Array[Dictionary]) -> Dictionary:
+	var busy := {}
+	var movers := 0
+	var acting := false
+	for event in running:
+		if is_barrier(event):
+			return {}
+		_occupy(event, busy)
+		movers += int(is_move(event))
+		acting = acting or not is_move(event)
+	for i in _events.size():
+		var event := _events[i]
+		if event.get("type", &"") in NOTICES:
+			return _events.pop_at(i)
+		if is_barrier(event):
+			return _events.pop_at(i) if i == 0 and running.is_empty() else {}
+		var free := units_of(event).all(func(id: int) -> bool: return not busy.has(id))
+		if free and (movers < MAX_MOVERS if is_move(event) else not acting):
+			return _events.pop_at(i)
+		_occupy(event, busy)
+	return {}
+
+
+static func _occupy(event: Dictionary, busy: Dictionary) -> void:
+	for id in units_of(event):
+		busy[id] = true
+
+
+static func is_move(event: Dictionary) -> bool:
+	return event.get("type", &"") == &"unit_moved"
+
+
+## Whether `event` belongs to no unit and so divides the events before it from those after it.
+static func is_barrier(event: Dictionary) -> bool:
+	return units_of(event).is_empty() and not event.get("type", &"") in NOTICES
+
+
+## Ids of the units `event` is about.
+static func units_of(event: Dictionary) -> Array[int]:
+	var ids: Array[int] = []
+	for key: StringName in [&"unit_id", &"attacker_id", &"target_id", VIEW_UNIT_KEY]:
+		if event.has(key):
+			ids.append(event[key])
+	return ids
+
+
+## Whether an event that holds up the player's orders waits: the end of a turn or of the battle.
+func has_barrier() -> bool:
+	return _events.any(is_barrier)
+
+
+## Whether the state is ahead of the picture by more than where units stand.
+static func is_telling(event: Dictionary) -> bool:
+	return event.get("type", &"") in TELLING or is_barrier(event)
+
+
+func has_telling() -> bool:
+	return _events.any(is_telling)
 
 
 func is_empty() -> bool:
@@ -79,26 +147,13 @@ static func track_points(path: PackedVector2Array) -> PackedVector2Array:
 	return result
 
 
-## Seconds a move along `path` (metres) takes: SECONDS_PER_TILE per tile pitch, at least one.
-static func move_seconds(path: PackedVector2Array) -> float:
-	var length := 0.0
-	for i in range(1, path.size()):
-		length += path[i - 1].distance_to(path[i])
-	if length <= 0.0:
-		return 0.0
-	return SECONDS_PER_TILE * maxf(1.0, length / TacticalSpace.TILE_PITCH_M)
-
-
-## Animation time of an event at speed 1.0; events without an animation take 0.0. An event
+## Animation time of an event at speed 1.0; events without an animation take 0.0, and a move too: it
+## takes as long as its way (UnitView.move_along) and has the player's speed. An event
 ## carrying VIEW_DURATION_KEY plays for exactly that long.
 static func base_duration(event: Dictionary) -> float:
 	if event.has(VIEW_DURATION_KEY):
 		return float(event[VIEW_DURATION_KEY])
 	match event.get("type", &""):
-		&"unit_moved":
-			if event.has("path"):
-				return move_seconds(event["path"])
-			return MOVE_DURATION
 		&"unit_attacked":
 			return ATTACK_DURATION
 		&"unit_died":

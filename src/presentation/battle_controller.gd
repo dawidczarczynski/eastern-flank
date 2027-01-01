@@ -49,6 +49,8 @@ const LOAD_FULL_ENV := "LOAD_FULL"
 
 ## Radius of a target's circle in footprint radii: just outside the unit's own mark.
 const TARGET_CIRCLE := 1.25
+## Longer than any move lasts: one tween step of it ends the move (skip_moves).
+const SKIP_SECONDS := 1.0e6
 ## Reason of `move_interrupted` -> text of the stop mark (translation key), and how long it stays.
 const STOP_TEXTS := {
 	&"sight": "Stopped: enemy in sight",
@@ -122,8 +124,15 @@ var _last_camera_transform := Transform3D()
 var _event_queue := EventQueue.new()
 var _playback_scheduled := false  # _start_burst() is deferred to the end of the frame
 var _playing := false  # an event animation is running
+var _running: Array[Dictionary] = []  # the events being shown now (TASK-362: moves side by side)
+var _move_tweens: Array[Tween] = []  # the moves among them
+var _pumping := false  # _play_ready_events() is at work
+var _was_blocked := false  # the player could not give orders when the last event started or ended
+var _last_mover := -1  # the unit of the simulation's last move
+## How many times faster than in reality units move (GameSettings.TEMPOS).
+var _tempo := GameSettings.load_tempo()
 var _leave_after_events := false  # the player left a campaign battle while events played
-var _burst_speed := 1.0  # fixed from _start_burst() until the queue drains
+var _burst_speed := 1.0  # of shots; never falls until the queue drains
 var _volley_speed := 1.0  # lowest speed of the burst's volleys (EventQueue.volley_speed)
 var _event_speed := 1.0  # speed of the event playing now (EventQueue.playback_speed)
 
@@ -840,7 +849,7 @@ func _refresh_hud_units() -> void:
 	if _hud == null:
 		return
 	var selected := _deployment.picked_id() if deployment else _selected_unit_id
-	var playing := _is_playing_events()
+	var playing := _is_state_ahead()
 	_hud.select(selected, playing)
 	if playing:
 		_hud.minimap().select(selected)
@@ -931,7 +940,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _campaign_key(key.keycode) or _menu_key(key) or _deployment.is_active():
 		return
-	if not _input_allowed() or _orders.handle_key(key.keycode):
+	if _tempo_key(key) or not _input_allowed() or _orders.handle_key(key.keycode):
 		return
 	if key.keycode == KEY_ENTER:
 		_end_human_turn()
@@ -971,6 +980,22 @@ func _view_key(key: InputEventKey) -> bool:
 	return true
 
 
+## T takes the next tempo of movement, Space brings every moving unit to its destination (TASK-362);
+## both work in the enemy's turn too. True when the key was used.
+func _tempo_key(key: InputEventKey) -> bool:
+	if key.ctrl_pressed or key.alt_pressed or key.meta_pressed:
+		return false
+	if key.keycode == KEY_T:
+		set_tempo(GameSettings.next_tempo(_tempo))
+		GameSettings.save_tempo(_tempo)
+		_hud.show_toast(tr("Movement speed ×%d") % _tempo)
+		return true
+	if key.keycode == KEY_SPACE and not _move_tweens.is_empty():
+		skip_moves()
+		return true
+	return false
+
+
 ## Esc deselects first; with nothing left to close it opens the pause. A finished battle shows its
 ## result instead. True when the key was used.
 func _menu_key(key: InputEventKey) -> bool:
@@ -1004,6 +1029,7 @@ func _leave_battle() -> void:
 	if campaign:
 		if _is_playing_events():
 			_leave_after_events = true  # the staff map opens once the last event was shown
+			skip_moves()
 			return
 		var done := (
 			Session.finish_battle(_sim) if _sim.state.is_over() else Session.leave_battle(_sim)
@@ -1524,9 +1550,10 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 		_select(-1)
 
 
-## Clicks and keys are dropped (not buffered) while animations play or it isn't the human's turn.
+## Clicks and keys are dropped (not buffered) while shots play or it isn't the human's turn; while
+## the own units only drive, the others take orders.
 func _input_allowed() -> bool:
-	if _is_playing_events():
+	if _are_orders_blocked():
 		return false
 	if _briefing != null and _briefing.visible:
 		return false
@@ -1714,7 +1741,7 @@ func _hover_tile() -> Variant:
 ## The line over the ribbon: the unit under the cursor, else the ground there. An enemy's numbers
 ## are left out while events play (the state is ahead then).
 func _show_facts() -> void:
-	if _hud == null or _is_playing_events():
+	if _hud == null or _is_state_ahead():
 		return
 	var unit := _sim.state.get_unit(_hovered_unit_id)
 	var tile: Variant = _hover_tile()
@@ -1815,7 +1842,7 @@ func _refresh_range_overlay() -> void:
 		or unit == null
 		or not unit.is_alive()
 		or not RangeOverlayModel.shown(unit.definition)
-		or _is_playing_events()
+		or _are_orders_blocked()
 		or state.is_over()
 	):
 		_overlays.clear_range()
@@ -1846,7 +1873,7 @@ func _refresh_unit_markers() -> void:
 ## The marks on the ground of the order in use: the reach of a move, the range of a shot, the band
 ## or area of a targeted order, and circles round the enemies it may be aimed at.
 func _refresh_highlights() -> void:
-	if _is_playing_events():
+	if _are_orders_blocked():
 		_overlays.clear()
 		return
 	var state := _sim.state
@@ -2076,7 +2103,7 @@ func _on_orders_rejected(reason: String) -> void:
 		_hud.show_toast(reason)
 
 
-## Events are only queued here; playback starts deferred, so everything emitted in this frame
+## Events are only queued here; what may start does so deferred, so everything emitted in this frame
 ## (e.g. a whole AI turn) is queued before the burst speed is computed.
 func _on_event(event: Dictionary) -> void:
 	if event["type"] == &"game_over":
@@ -2089,9 +2116,15 @@ func _on_event(event: Dictionary) -> void:
 	if marked.has(DamageHistory.MARKS_KEY):
 		queued = queued.duplicate()
 		queued[DamageHistory.MARKS_KEY] = marked[DamageHistory.MARKS_KEY]
+	if event["type"] == &"unit_moved":
+		_last_mover = event["unit_id"]
+	elif event["type"] == &"objective_captured":
+		queued = queued.duplicate()
+		queued[EventQueue.VIEW_UNIT_KEY] = _last_mover  # the goal changes hands when it arrives
 	_event_queue.push(queued)
-	_hud.set_end_enabled(false)  # the queue is non-empty from now on
-	if not _playing and not _playback_scheduled:
+	if _are_orders_blocked():
+		_hud.set_end_enabled(false)
+	if not _playback_scheduled:
 		_playback_scheduled = true
 		_start_burst.call_deferred()
 
@@ -2228,40 +2261,114 @@ func _is_playing_events() -> bool:
 	return _playing or _playback_scheduled or not _event_queue.is_empty()
 
 
+## Whether the player has to wait: a shot plays, or a turn or the battle ends. Own units that drive,
+## and orders that wait for them to arrive, hold nobody up.
+func _are_orders_blocked() -> bool:
+	return (
+		_event_queue.has_barrier()
+		or _running.any(func(event: Dictionary) -> bool: return not EventQueue.is_move(event))
+	)
+
+
+## Whether the state tells more than the picture shows (losses, a captured goal).
+func _is_state_ahead() -> bool:
+	return _event_queue.has_telling() or _running.any(EventQueue.is_telling)
+
+
 func _start_burst() -> void:
 	_playback_scheduled = false
-	_playing = true
-	_burst_speed = _event_queue.begin_burst()
-	_volley_speed = _event_queue.volley_speed()
-	# Highlights and the path preview describe the state before the burst – hide them meanwhile.
-	_orders.refresh()  # closed while events play
-	_overlays.clear()
-	_play_next_event()
+	_burst_speed = maxf(_burst_speed, _event_queue.begin_burst())
+	_volley_speed = maxf(_volley_speed, _event_queue.volley_speed())
+	_was_blocked = true  # the state changed: everything is read anew below
+	_play_ready_events()
 
 
-## Plays queued events until one of them starts an animation; that animation's `finished`
-## calls this again. Instant events are handled in the loop (no recursion).
-func _play_next_event() -> void:
-	while not _event_queue.is_empty():
-		var event := _event_queue.pop()
-		_event_speed = EventQueue.playback_speed(event, _burst_speed, _volley_speed)
-		var tween := _play_event(event)
-		if tween != null:
-			tween.set_speed_scale(_event_speed)
-			# Marks the animation did not stamp (no view, no impact callback) land at its end.
-			tween.finished.connect(_stamp_event.bind(event, false), CONNECT_ONE_SHOT)
-			tween.finished.connect(_play_next_event, CONNECT_ONE_SHOT)
-			return
+## Starts every queued event that need not wait for a running or an earlier one
+## (EventQueue.pop_ready); the end of an animation calls this again. Instant events are handled in
+## the loop (no recursion).
+func _play_ready_events() -> void:
+	if _pumping:
+		return
+	_pumping = true
+	while true:
+		var event := _event_queue.pop_ready(_running)
+		if event.is_empty():
+			break
+		_start_event(event)
+	_pumping = false
+	_playing = not _running.is_empty()
+	if not _is_playing_events():
+		_burst_speed = 1.0
+		_volley_speed = 1.0
+		_event_speed = 1.0
+		_was_blocked = false
+		if _leave_after_events:
+			_leave_after_events = false
+			if _menu.is_open() and _menu.is_asking():  # not taken back meanwhile
+				_leave_battle()
+				return
+		_on_queue_drained()
+		return
+	var blocked := _are_orders_blocked()
+	if blocked:
+		# Highlights and the path preview describe the state before the shots – hide them meanwhile.
+		_orders.refresh()  # closed while the player has to wait
+		_overlays.clear()
+	elif _was_blocked:
+		_on_queue_drained()
+	else:
+		_refresh_hud()
+	_was_blocked = blocked
+
+
+func _start_event(event: Dictionary) -> void:
+	var move := EventQueue.is_move(event)
+	var speed := (
+		float(_tempo) if move else EventQueue.playback_speed(event, _burst_speed, _volley_speed)
+	)
+	if not move:
+		_event_speed = speed
+	var tween := _play_event(event)
+	if tween == null:
 		_stamp_event(event, false)
-	_playing = false
-	_burst_speed = 1.0
-	_event_speed = 1.0
-	if _leave_after_events:
-		_leave_after_events = false
-		if _menu.is_open() and _menu.is_asking():  # not taken back meanwhile
-			_leave_battle()
-			return
-	_on_queue_drained()
+		return
+	_running.append(event)
+	tween.set_speed_scale(speed)
+	tween.finished.connect(_on_event_shown.bind(event, tween), CONNECT_ONE_SHOT)
+	if move:
+		_move_tweens.append(tween)
+		var view: UnitView = _unit_views.get(event["unit_id"])
+		if _leave_after_events or (view != null and view.concealed):
+			tween.custom_step(SKIP_SECONDS)  # nobody sees it
+
+
+func _on_event_shown(event: Dictionary, tween: Tween) -> void:
+	# Marks the animation did not stamp (no view, no impact callback) land at its end.
+	_stamp_event(event, false)
+	for i in _running.size():
+		if is_same(_running[i], event):
+			_running.remove_at(i)
+			break
+	_move_tweens.erase(tween)
+	_play_ready_events()
+
+
+## Units move `tempo` times as fast as in reality from now on, those on their way too.
+func set_tempo(tempo: int) -> void:
+	_tempo = tempo
+	for tween in _move_tweens:
+		tween.set_speed_scale(tempo)
+
+
+## Brings every moving unit to its destination at once; what waited for them starts.
+func skip_moves() -> void:
+	if _move_tweens.is_empty():
+		return
+	_pumping = true  # one look at the queue after all of them
+	for tween: Tween in _move_tweens.duplicate():
+		tween.custom_step(SKIP_SECONDS)
+	_pumping = false
+	_play_ready_events()
 
 
 ## Starts the animation of one event and returns its tween, or null for instant events.
@@ -2315,13 +2422,20 @@ func _play_event(event: Dictionary) -> Tween:
 			var move: Tween = null
 			if view != null:
 				var points := _move_points(event)
-				_play_track_marks(event["unit_id"], points, view.facing_yaw())
+				var tracks := _track_marks(event["unit_id"], points)
 				var clearance := _clearance(view)
-				view.on_step = Callable()
-				if clearance != null:
-					# (a lambda keeps the clearance alive, a method Callable would not)
-					view.on_step = func() -> void: clearance.update()
+				# (a lambda keeps the clearance alive, a method Callable would not)
+				view.on_step = func() -> void:
+					if clearance != null:
+						clearance.update()
+					if tracks.is_valid():
+						tracks.call(view.move_path_time())
 				move = view.move_along(points, _map_view.unit_ground_height)
+				if tracks.is_valid():
+					if move != null:
+						move.finished.connect(tracks.bind(INF), CONNECT_ONE_SHOT)
+					else:
+						tracks.call(INF)
 				if move != null:
 					_audio.follow_move(move, _sim.state.get_unit(event["unit_id"]), view)
 					if quality.get("scene_look", false):
@@ -2592,41 +2706,35 @@ func _on_unit_died(event: Dictionary) -> Tween:
 
 ## Track or tyre marks along a move, drawn as the unit drives: every segment's mark exists from
 ## the start and is revealed along its length up to just behind the unit (GroundMarks.
-## reveal_fractions), on the same time profile as UnitView.move_along. Everything is revealed
-## when the tween ends. Infantry (and anything that is not a tank or rocket truck) leaves none.
-func _play_track_marks(unit_id: int, points: PackedVector3Array, start_yaw: float) -> void:
+## reveal_fractions). Returns what to call with the path time the unit has reached; an empty
+## Callable for infantry (and anything else that leaves none).
+func _track_marks(unit_id: int, points: PackedVector3Array) -> Callable:
 	var unit := _sim.state.get_unit(unit_id)
 	if unit == null or not _marks.is_active():
-		return
+		return Callable()
 	var segments := GroundMarks.track_segments(
 		points, unit.definition.unit_class, unit.definition.mobility
 	)
 	if segments.is_empty():
-		return
+		return Callable()
 	var decals := _marks.add_growing_tracks(segments)
-	var move := HeavyMove.plan(points, start_yaw)
 	var field := _map_view.damage()
+	var lanes: TrackLanes = null
 	if field != null and field.lanes:
-		move["lanes"] = TrackLanes.new(field, segments)
-	var duration: float = move["duration"]
-	var tween := create_tween()
-	tween.set_speed_scale(_burst_speed)
-	tween.tween_method(_reveal_tracks.bind(points, segments, decals, move), 0.0, duration, duration)
-	tween.tween_callback(_reveal_tracks.bind(duration, points, segments, decals, move))
+		lanes = TrackLanes.new(field, segments)
+	return _reveal_tracks.bind(points, segments, decals, lanes)
 
 
 func _reveal_tracks(
-	elapsed: float,
+	path_time: float,
 	points: PackedVector3Array,
 	segments: Array[Dictionary],
 	decals: Array[Decal],
-	move: Dictionary
+	lanes: TrackLanes
 ) -> void:
-	var fractions := GroundMarks.reveal_fractions(
-		points, HeavyMove.pose(move, elapsed)["path_time"], _marks.track_rear()
-	)
-	if move.has("lanes"):
-		(move["lanes"] as TrackLanes).advance(fractions)
+	var fractions := GroundMarks.reveal_fractions(points, path_time, _marks.track_rear())
+	if lanes != null:
+		lanes.advance(fractions)
 	for i in segments.size():
 		_marks.set_reveal(decals[i], fractions[segments[i]["segment"]])
 

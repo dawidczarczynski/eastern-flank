@@ -1,6 +1,8 @@
 extends TestCase
 
 const TOL := 0.001
+## World units in which the legs swing from one end to the middle.
+const HALF_STEP := 0.5 / Locomotion.STEPS_PER_UNIT
 
 
 ## These tests inspect what a model is built from (its parts): the models are built without
@@ -26,7 +28,7 @@ func test_travelled() -> void:
 	_near(MoveAnimation.travelled(p, 0.0), 0.0)
 	_near(MoveAnimation.travelled(p, 0.5 / MoveAnimation.SPEED), 0.5, "the same speed")
 	_near(MoveAnimation.travelled(p, 2.0 / MoveAnimation.SPEED), 2.0, "on every segment")
-	_near(MoveAnimation.travelled(p, 10.0), 3.0)
+	_near(MoveAnimation.travelled(p, 1000.0), 3.0)
 	_near(MoveAnimation.travelled(PackedVector3Array([Vector3.ZERO]), 1.0), 0.0)
 	var tall := PackedVector3Array([Vector3(0, 0, 0), Vector3(2, 5, 0)])
 	_near(MoveAnimation.travelled(tall, 1.0 / MoveAnimation.SPEED), 1.0, "on the ground plane")
@@ -56,22 +58,21 @@ func test_step_phase() -> void:
 func test_step_bob_and_sway() -> void:
 	var dip := -Locomotion.HIP_HEIGHT * (1.0 - cos(Locomotion.LEG_SWING))
 	_near(Locomotion.step_bob(0.0, 0.0), dip)
-	_near(Locomotion.step_bob(1.0 / 3.0, 0.0), 0.0)
-	_near(Locomotion.step_bob(2.0 / 3.0, 0.0), dip)
+	_near(Locomotion.step_bob(HALF_STEP, 0.0), 0.0)
+	_near(Locomotion.step_bob(2.0 * HALF_STEP, 0.0), dip)
 	_near(Locomotion.leg_swing(0.0, 0.0), Locomotion.LEG_SWING)
-	_near(Locomotion.leg_swing(1.0 / 3.0, 0.0), 0.0)
-	_near(Locomotion.leg_swing(2.0 / 3.0, 0.0), -Locomotion.LEG_SWING)
+	_near(Locomotion.leg_swing(HALF_STEP, 0.0), 0.0)
+	_near(Locomotion.leg_swing(2.0 * HALF_STEP, 0.0), -Locomotion.LEG_SWING)
 	_near(Locomotion.step_bob(0.0, 0.5), 0.0)
 	for k in 101:
 		# Feet stay on the ground: the body only ever sinks, by no more than the full dip.
-		var bob := Locomotion.step_bob(k * 0.05, 0.3)
+		var bob := Locomotion.step_bob(k * HALF_STEP * 0.15, 0.3)
 		assert_true(bob <= 0.0 and bob >= dip - 0.00001)
 
 
 func test_wheel_angle() -> void:
 	_near(Locomotion.wheel_angle(0.0), 0.0)
-	_near(Locomotion.wheel_angle(1.0), -5.0)
-	_near(Locomotion.wheel_angle(1.732), -8.66)
+	_near(Locomotion.wheel_angle(MapScale.to_units(0.33)), -1.0, "a radius is a radian")
 
 
 func test_hull_bob() -> void:
@@ -79,7 +80,7 @@ func test_hull_bob() -> void:
 	_near(b.x, 0.0)
 	_near(b.y, 0.008 * sin(1.3))
 	for k in 101:
-		var v := Locomotion.hull_bob(k * 0.05)
+		var v := Locomotion.hull_bob(k * 0.005)
 		assert_true(absf(v.x) <= 0.012 + 0.000001 and absf(v.y) <= 0.008 + 0.000001)
 
 
@@ -128,13 +129,13 @@ func test_tank_structure() -> void:
 
 func test_pose_infantry() -> void:
 	var root := UnitModels.build(&"pl_mech_infantry", 0, _faction(0))
-	UnitModels.pose_infantry(root, 1.0 / 3.0, 1.0, true)
+	UnitModels.pose_infantry(root, HALF_STEP, 1.0, true)
 	var rig: Node3D = root.get_node("Model/Soldier0/Rig")
-	_near(rig.position.y, Locomotion.step_bob(1.0 / 3.0, Locomotion.step_phase(0)))
+	_near(rig.position.y, Locomotion.step_bob(HALF_STEP, Locomotion.step_phase(0)))
 	assert_eq(rig.rotation, Vector3.ZERO)
 	var left := root.get_node("Model/Soldier0/Rig/LegL") as Node3D
 	var right := root.get_node("Model/Soldier0/Rig/LegR") as Node3D
-	var swing := Locomotion.leg_swing(1.0 / 3.0, Locomotion.step_phase(0))
+	var swing := Locomotion.leg_swing(HALF_STEP, Locomotion.step_phase(0))
 	_near(left.rotation.z, swing)
 	_near(right.rotation.z, -swing)
 	assert_eq(left.rotation.x, 0.0)
@@ -143,7 +144,7 @@ func test_pose_infantry() -> void:
 	assert_true(right.rotation.z * left.rotation.z < 0.0)
 	var stand_left := root.get_node("Model/Soldier1/Rig/Stand/LegL") as Node3D
 	assert_true(absf(stand_left.rotation.z) > 0.0)
-	UnitModels.pose_infantry(root, 1.0 / 3.0, 1.0, true)
+	UnitModels.pose_infantry(root, HALF_STEP, 1.0, true)
 	assert_true((root.get_node("Model/Soldier1/Rig/Stand") as Node3D).visible)
 	assert_true(not (root.get_node("Model/Soldier1/Rig/Kneel") as Node3D).visible)
 	UnitModels.pose_infantry(root, 0.0, 0.0, false)
@@ -164,7 +165,7 @@ func test_pose_infantry() -> void:
 
 func test_pose_tank() -> void:
 	var root := UnitModels.build(&"m1a2_sepv3", 0, _faction(0))
-	UnitModels.pose_tank(root, 1.0, 1.0, Vector2.ZERO)
+	UnitModels.pose_tank(root, 5.0 / Locomotion.WHEEL_RADIANS_PER_UNIT, 1.0, Vector2.ZERO)
 	for i in 12:
 		_near((root.get_node("Model/Wheel%d" % i) as Node3D).rotation.z, -5.0)
 	var model: Node3D = root.get_node("Model")

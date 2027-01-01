@@ -158,10 +158,11 @@ func test_reveal_crosses_into_the_next_segment_and_completes() -> void:
 
 
 func test_reveal_is_monotonic_and_matches_the_unit_profile() -> void:
-	var duration := MoveAnimation.duration(_reveal_path())
+	var cruise := MoveAnimation.duration(_reveal_path())
+	var duration := MoveAnimation.run_time(cruise, 4.0)
 	var previous := 0.0
 	for step in 21:
-		var pt := MoveAnimation.path_time(duration * step / 20.0, duration)
+		var pt := MoveAnimation.run_progress(duration * step / 20.0, cruise, 4.0)
 		var f := GroundMarks.reveal_fractions(_reveal_path(), pt)
 		var covered := f[0] * 2.0 + f[1] * 2.0
 		assert_true(covered >= previous - 0.0001, "never shrinks")

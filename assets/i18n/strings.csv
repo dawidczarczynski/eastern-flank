@@ -1242,3 +1242,4 @@ PLATOON_GUNS_MANY %d,%d howitzers,%d haubic
 PLATOON_LAUNCHERS_ONE %d,%d launcher,%d wyrzutnia
 PLATOON_LAUNCHERS_FEW %d,%d launchers,%d wyrzutnie
 PLATOON_LAUNCHERS_MANY %d,%d launchers,%d wyrzutni
+Movement speed ×%d,Movement speed ×%d,Tempo ruchu ×%d

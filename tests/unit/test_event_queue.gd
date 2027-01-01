@@ -22,9 +22,7 @@ func test_pop_returns_events_in_fifo_order_then_empty() -> void:
 
 func test_pending_duration_sums_base_durations() -> void:
 	var queue := _queue_of([&"unit_moved", &"unit_attacked", &"unit_died", &"turn_started"])
-	var expected := (
-		EventQueue.MOVE_DURATION + EventQueue.ATTACK_DURATION + EventQueue.DEATH_DURATION
-	)
+	var expected := EventQueue.ATTACK_DURATION + EventQueue.DEATH_DURATION  # a move has its own
 	assert_true(
 		absf(queue.pending_duration() - expected) < TOLERANCE, "got %f" % queue.pending_duration()
 	)
@@ -57,12 +55,6 @@ func test_turn_events_have_no_duration() -> void:
 	assert_eq(queue.begin_burst(), 1.0)
 
 
-func test_move_with_path_lasts_per_tile() -> void:
-	var path := PackedVector2Array([Vector2.ZERO, Vector2(500, 0), Vector2(500, 250)])
-	var event := {"type": &"unit_moved", "path": path}
-	assert_true(absf(EventQueue.base_duration(event) - EventQueue.SECONDS_PER_TILE * 3) < TOLERANCE)
-
-
 func test_track_points_keep_the_corners_and_cut_long_legs() -> void:
 	var path := PackedVector2Array([Vector2.ZERO, Vector2(400, 0), Vector2(400, 350)])
 	assert_eq(
@@ -73,17 +65,10 @@ func test_track_points_keep_the_corners_and_cut_long_legs() -> void:
 	)
 	var short := PackedVector2Array([Vector2.ZERO, Vector2(30, 0)])
 	assert_eq(EventQueue.track_points(short), short, "a short move is one step")
-	assert_eq(EventQueue.move_seconds(short), EventQueue.SECONDS_PER_TILE)
 	var tile := PackedVector2Array([Vector2.ZERO, Vector2(250, 0)])
 	assert_eq(EventQueue.track_points(tile), tile)
 	var nowhere := PackedVector2Array([Vector2(7, 7), Vector2(7, 7)])
 	assert_eq(EventQueue.track_points(nowhere).size(), 1)
-	assert_eq(EventQueue.move_seconds(nowhere), 0.0)
-
-
-func test_move_without_path_keeps_default_duration() -> void:
-	var duration := EventQueue.base_duration({"type": &"unit_moved"})
-	assert_true(absf(duration - EventQueue.MOVE_DURATION) < TOLERANCE)
 
 
 func test_view_duration_annotation_overrides_base_duration() -> void:
@@ -116,8 +101,8 @@ func _one_tile_move() -> Dictionary:
 	return {"type": &"unit_moved", "path": path}
 
 
-func test_volleys_do_not_speed_up_the_burst() -> void:
-	var queue := EventQueue.new()
+func test_volleys_and_moves_do_not_speed_up_the_burst() -> void:
+	var queue := _queue_lasting(9.6, 12)
 	queue.push(_volley(10.0))
 	queue.push(_volley(10.0))
 	for i in 12:
@@ -165,3 +150,76 @@ func test_many_volleys_together_take_at_most_their_limit() -> void:
 	assert_true(absf(seconds - EventQueue.MAX_VOLLEYS_SECONDS) < TOLERANCE, "%f" % seconds)
 	var move_speed := EventQueue.playback_speed(_one_tile_move(), 2.0, volley_speed)
 	assert_true(absf(move_speed - 2.0) < TOLERANCE, "moves keep the burst speed")
+
+
+func _move(id: int) -> Dictionary:
+	return {"type": &"unit_moved", "unit_id": id}
+
+
+func _shot(attacker: int, target: int) -> Dictionary:
+	return {"type": &"unit_attacked", "attacker_id": attacker, "target_id": target}
+
+
+## Starts what may start; the events that run then.
+func _started(queue: EventQueue, running: Array[Dictionary]) -> Array[Dictionary]:
+	while true:
+		var event := queue.pop_ready(running)
+		if event.is_empty():
+			break
+		running.append(event)
+	return running
+
+
+func test_units_move_side_by_side_and_each_keeps_its_order() -> void:
+	var queue := EventQueue.new()
+	for event in [_move(1), _shot(1, 9), _move(2), _move(1)]:
+		queue.push(event)
+	var running := _started(queue, [])
+	assert_eq(running, [_move(1), _move(2)] as Array[Dictionary])
+	running.erase(_move(1))
+	assert_eq(_started(queue, running), [_move(2), _shot(1, 9)] as Array[Dictionary])
+	running.erase(_shot(1, 9))
+	assert_eq(_started(queue, running), [_move(2), _move(1)] as Array[Dictionary])
+
+
+func test_shots_play_one_at_a_time_and_losses_after_their_shot() -> void:
+	var queue := EventQueue.new()
+	var death := {"type": &"unit_died", "unit_id": 9}
+	for event in [_shot(1, 9), death, _shot(2, 8), _move(3)]:
+		queue.push(event)
+	var running := _started(queue, [])
+	assert_eq(running, [_shot(1, 9), _move(3)] as Array[Dictionary])
+	running.erase(_shot(1, 9))
+	assert_eq(_started(queue, running), [_move(3), death] as Array[Dictionary])
+
+
+func test_the_end_of_a_turn_waits_for_all_before_it_and_holds_all_after_it() -> void:
+	var queue := EventQueue.new()
+	var ended := {"type": &"turn_ended", "player": 0}
+	for event in [_move(1), ended, _move(2)]:
+		queue.push(event)
+	assert_true(queue.has_barrier())
+	assert_eq(_started(queue, []), [_move(1)] as Array[Dictionary])
+	assert_eq(queue.pop_ready([]), ended)
+	assert_eq(queue.pop_ready([ended]), {})
+	assert_false(queue.has_barrier())
+	assert_eq(queue.pop_ready([]), _move(2))
+
+
+func test_command_points_hold_nothing_up_and_a_goal_waits_for_its_unit() -> void:
+	var queue := EventQueue.new()
+	var points := {"type": &"command_points_changed", "player": 0, "remaining": 2}
+	var goal := {"type": &"objective_captured", "index": 0, EventQueue.VIEW_UNIT_KEY: 1}
+	for event in [_move(1), points, goal, _move(2)]:
+		queue.push(event)
+	assert_false(queue.has_barrier())
+	assert_eq(_started(queue, []), [_move(1), points, _move(2)] as Array[Dictionary])
+	assert_eq(queue.pop_ready([]), goal)
+
+
+func test_only_so_many_units_move_at_once() -> void:
+	var queue := EventQueue.new()
+	for id in EventQueue.MAX_MOVERS + 3:
+		queue.push(_move(id))
+	assert_eq(_started(queue, []).size(), EventQueue.MAX_MOVERS)
+	assert_eq(queue.size(), 3)

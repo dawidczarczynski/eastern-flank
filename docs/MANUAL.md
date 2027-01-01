@@ -39,7 +39,7 @@ Every battle, whether a Skirmish or one of the operation, opens with the **deplo
 ## 3. Turn structure
 
 1. **One side moves first.** In a campaign battle it is Poland; in a Skirmish it is the attacker (in a Meet, you). During your turn you can give orders to all your units, in any order.
-2. When you are done, end your turn. A line such as "Russia moves" appears under the time line and the enemy acts. Its moves and attacks are replayed as animations. When there are many they are sped up: moves and direct fire take about 8 seconds together and artillery salvos about 15 seconds together, so the enemy turn of a large battle may take up to about half a minute. See Enemy turn in Screen.
+2. When you are done, end your turn. A line such as "Russia moves" appears under the time line and the enemy acts. Its moves and attacks are replayed as animations. Its units drive side by side at their real speed; **T** speeds them up and **Space** brings them to their destinations at once. Many shots are sped up: direct fire takes about 8 seconds together and artillery salvos about 15 seconds together. See Enemy turn in Screen.
 3. Then it is your turn again, and the **turn number** goes up by one. "Your turn" appears under the time line.
 
 At the start of a side's turn, all of its units get their full movement points back and may attack again. Points you don't use are not saved for later.
@@ -386,6 +386,8 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Mission and goals | O, the Goals button, or a click on the mission line |
 | Pause | Menu (top left), or Esc with nothing selected; Esc again closes it |
 | Result of a campaign battle: back to the map | Enter, or Back to the map |
+| Movement speed ×1, ×4 or ×16 | T (the game remembers it) |
+| Bring all moving units to their destinations | Space |
 | Pan the camera | Left-drag, or W A S D / arrow keys |
 | Rotate the camera | Right-drag, or Q / E |
 | Zoom | Mouse wheel, or the row above the minimap: it shows how far the camera is, **−** and **+** zoom one step, and a click or drag on the line sets the distance (each notch changes the distance by 25 %, about 25 notches from furthest to closest; the closest view is 25 m and the furthest 6.5 km from the point you look at, looking towards the horizon and at least 2 m above the ground. The camera tilts toward the horizon as you zoom in and looks almost straight down when zoomed out; it never dips below the ground. Panning is slower the closer you are. A battle opens at about 1.9 km from the point you look at. Roads within about 1 km of the start view are there from the first frame; farther roads, and roads in a new area you move the camera to, fade in gently within the first seconds) |
@@ -393,7 +395,8 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Reset the view | Home (the camera smoothly returns to the start view of the battle: position, heading, distance and tilt) |
 | Minimap | Click a unit to go to it; click or drag the ground to move the camera; wheel over it zooms; N arrow faces the camera north; M or the corner button switches between the units and the whole map |
 - Clicks on ground you can't move to and enemies you can't attack are ignored.
-- While animations are playing or the enemy is moving, clicks and keys (except camera controls and G) are ignored, not queued.
+- Units move at their real speed: vehicles at about 40 km/h (250 m in about 25 seconds), infantry at about 6 km/h. While your units are on their way you can give orders to the others. An order to fire waits until the unit has arrived.
+- While shots are playing or the enemy is moving, clicks and keys (except camera controls, G, T and Space) are ignored, not queued.
 - A battle in progress can't be saved, neither a Skirmish nor a campaign battle: **F5** does nothing there.
 
 ## 12. Main menu and units

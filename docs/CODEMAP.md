@@ -322,7 +322,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `DynamicResolution` – Optional dynamic resolution of HIGH (TASK-231, ADR 0036 decision 2; off by default, `--dy… (`dynamic_resolution.gd`)
 - `DynamicResolutionDriver` – Feeds DynamicResolution with the cost of each frame and applies its 3D render scale to the (`dynamic_resolution_driver.gd`)
 - `EffectSizes` – Real sizes of the battle effects (TASK-137): every effect is specified in metres and turn… (`effect_sizes.gd`)
-- `EventQueue` – Pure FIFO of simulation events waiting to be animated by the view. It knows how long each (`event_queue.gd`)
+- `EventQueue` – The simulation events waiting to be shown by the view, and which of them may start (TASK-… (`event_queue.gd`)
 - `FarLand` – The land beyond the drawn world (TASK-317b, GraphicsQuality "far_land", battle look): one… (`far_land.gd`)
 - `FarShadowMap` – The GDScript reference of the baked far sun shadow (TASK-234, ADR 0036 decision 4): the s… (`far_shadow_map.gd`)
 - `FarSunShadow` – The baked far sun shadow (TASK-234, ADR 0036 decision 4, ADR 0030 amendment). The sun is… (`far_sun_shadow.gd`)

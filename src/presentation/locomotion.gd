@@ -5,15 +5,20 @@ extends RefCounted
 ## travelled distance – nothing advances from frame delta. Feel constants, not balance.
 
 const ENVELOPE_RAMP := 0.25
-const STEPS_PER_UNIT := 1.5
+## Metres of one step, of one radian of a road wheel, and of one pitch and roll of the hull.
+const STEP_M := 0.75
+const WHEEL_RADIUS_M := 0.33
+const HULL_PITCH_M := 18.0
+const HULL_ROLL_M := 30.0
+const STEPS_PER_UNIT := MapScale.DEFAULT_METRES_PER_UNIT / STEP_M
 ## Hip height of a soldier (soldier-local units, 0.94 m at 0.1 per metre).
 const HIP_HEIGHT := 0.094
 const LEG_SWING := 0.45
-const WHEEL_RADIANS_PER_UNIT := 5.0
+const WHEEL_RADIANS_PER_UNIT := MapScale.DEFAULT_METRES_PER_UNIT / WHEEL_RADIUS_M
 const HULL_PITCH := 0.012
-const HULL_PITCH_FREQ := 0.9
+const HULL_PITCH_FREQ := MapScale.DEFAULT_METRES_PER_UNIT / HULL_PITCH_M
 const HULL_ROLL := 0.008
-const HULL_ROLL_FREQ := 0.55
+const HULL_ROLL_FREQ := MapScale.DEFAULT_METRES_PER_UNIT / HULL_ROLL_M
 const HULL_ROLL_OFFSET := 1.3
 const TILT_LIMIT := 0.35
 const HALF_LENGTH := 0.45

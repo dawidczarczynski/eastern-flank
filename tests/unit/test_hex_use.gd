@@ -51,7 +51,6 @@ const ALLOWED := {
 	"map_backdrop": TILE,
 	"map_scale": PITCH,
 	"map_view": TILE,
-	"move_animation": PITCH,
 	"ui/menu_map_data": MENU,
 	"rail_lines": LINKS,
 	"railway_planner": LINKS,

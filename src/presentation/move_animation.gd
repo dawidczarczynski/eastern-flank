@@ -2,25 +2,26 @@ class_name MoveAnimation
 extends RefCounted
 ## Pure math for animating a unit along a path of world points (TASK-022): position along the
 ## polyline, facing of a segment and smooth turning. No nodes – tested headless. "Path time" is the
-## time along the polyline at cruise speed, the same on every segment whatever its length
-## (TASK-210).
+## time along the polyline at a vehicle's cruise speed, the same on every segment whatever its
+## length (TASK-210).
 
-## Cruise speed in world units per second: one 250 m tile (Hex.SQRT3 units) per
-## EventQueue.SECONDS_PER_TILE. A path shorter than a tile takes MIN_SECONDS (as EventQueue counts).
-const MIN_SECONDS := EventQueue.SECONDS_PER_TILE
-const SPEED := Hex.SQRT3 * Hex.SIZE / EventQueue.SECONDS_PER_TILE
+## Real cruise speeds (TASK-362): vehicles across country and infantry on foot, km/h.
+const VEHICLE_KMH := 40.0
+const WALK_KMH := 6.0
+## Cruise speed of a vehicle in world units per second; path time is counted at this speed.
+const SPEED := VEHICLE_KMH / 3.6 / MapScale.DEFAULT_METRES_PER_UNIT
+## Infantry covers this share of a vehicle's way in the same time.
+const WALK_PACE := WALK_KMH / VEHICLE_KMH
 ## Default turn rate: fraction of the remaining angle closed per second (`min(1, dt * rate)`).
 const TURN_RATE := 6.0
-## Time to accelerate from standstill to cruise speed (and to brake at the end of a move).
-const ACCEL_TIME := 0.32
-## Tracked vehicles pull away sluggishly and brake slowly (see HeavyMove).
-const HEAVY_ACCEL_TIME := 1.2
-## Wheeled vehicles: a softer start than infantry and a wide, smooth turn (no stopping to turn).
-const WHEELED_ACCEL_TIME := 0.6
+## Seconds from standstill to cruise speed, and to brake at the end of a move.
+const ACCEL_TIME := 0.5
+const HEAVY_ACCEL_TIME := 5.0
+const WHEELED_ACCEL_TIME := 4.0
 ## Wheeled vehicles steer along the path: the heading looks this far (path seconds) ahead and
 ## behind, and a wrong initial heading is steered out over WHEELED_STEER_IN seconds.
-const WHEELED_LOOK := 0.35
-const WHEELED_STEER_IN := 0.9
+const WHEELED_LOOK := 0.8
+const WHEELED_STEER_IN := 3.0
 
 
 ## Yaw that makes a model facing +X at yaw 0 look from `from` towards `to` (XZ only).
@@ -47,10 +48,9 @@ static func length_of(points: PackedVector3Array) -> float:
 	return total
 
 
-## Total animation time of the polyline at cruise speed; 0 without a length.
+## Path time of the whole polyline: its length at SPEED. The ramps come on top (run_time).
 static func duration(points: PackedVector3Array) -> float:
-	var length := length_of(points)
-	return maxf(MIN_SECONDS, length / SPEED) if length > 0.0 else 0.0
+	return length_of(points) / SPEED
 
 
 ## World units along the polyline at `path_time_value`, within its length.
@@ -59,24 +59,29 @@ static func travelled(points: PackedVector3Array, path_time_value: float) -> flo
 	return length_of(points) * clampf(path_time_value / total, 0.0, 1.0) if total > 0.0 else 0.0
 
 
-## Maps real animation time to path time (the time `sample()` expects) with a trapezoidal
-## speed profile: accelerate over `accel_time`, cruise, brake over the last `accel_time`. Path
-## time starts at 0 and reaches `duration` at `elapsed == duration`; the cruise speed rises so
-## the total stays the same. A move shorter than two ramps never reaches cruise speed.
-static func path_time(elapsed: float, duration: float, accel_time := ACCEL_TIME) -> float:
-	if duration <= 0.0:
+## Seconds a run of `cruise_seconds` (its length at cruise speed) takes from standstill to
+## standstill with ramps of `accel_time`. A short run never reaches cruise speed.
+static func run_time(cruise_seconds: float, accel_time: float) -> float:
+	if cruise_seconds <= 0.0:
 		return 0.0
-	var t := clampf(elapsed, 0.0, duration)
-	var ramp := minf(accel_time, duration / 2.0)
-	if ramp <= 0.0:
+	if cruise_seconds >= accel_time:
+		return cruise_seconds + accel_time
+	return 2.0 * sqrt(cruise_seconds * accel_time)
+
+
+## How much of `cruise_seconds` is covered `elapsed` seconds into that run: speed up evenly, cruise,
+## brake. Never faster than the cruise speed; 0 at the start, all of it at run_time().
+static func run_progress(elapsed: float, cruise_seconds: float, accel_time: float) -> float:
+	var total := run_time(cruise_seconds, accel_time)
+	var t := clampf(elapsed, 0.0, total)
+	if total <= 0.0 or accel_time <= 0.0:
 		return t
-	var cruise := duration / (duration - ramp)
-	if t < ramp:
-		return cruise * t * t / (2.0 * ramp)
-	if t > duration - ramp:
-		var left := duration - t
-		return duration - cruise * left * left / (2.0 * ramp)
-	return cruise * (t - ramp / 2.0)
+	var ramp := minf(accel_time, total / 2.0)
+	if t <= ramp:
+		return t * t / (2.0 * accel_time)
+	if t > total - ramp:
+		return cruise_seconds - (total - t) * (total - t) / (2.0 * accel_time)
+	return t - ramp / 2.0
 
 
 ## Index of the segment (`points[i] -> points[i + 1]`) being walked at `elapsed`, clamped to

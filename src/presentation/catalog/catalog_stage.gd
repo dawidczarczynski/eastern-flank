@@ -34,8 +34,6 @@ const LANDING_RADIUS := 1.0
 const FX_BOUNDS := Rect2(-35.0, -35.0, 70.0, 70.0)
 ## Gun elevation (rad) of the tank Traverse demo.
 const TURRET_DEMO_ELEVATION := 0.1
-## Travel speed of Drive and March (world units per second), like a move in the battle.
-const TRAVEL_SPEED := 1.0 / EventQueue.SECONDS_PER_TILE
 ## Hit reaction hit points shown (the label is hidden; the call needs a value).
 const HIT_HP := 1
 
@@ -272,9 +270,13 @@ func _process(delta: float) -> void:
 	if not moving and _env <= 0.0:
 		return
 	_env = move_toward(_env, 1.0 if moving else 0.0, delta / Locomotion.ENVELOPE_RAMP)
-	_distance += delta * TRAVEL_SPEED * _env
+	# Drive and March go as fast as a move in the battle.
+	var speed := MoveAnimation.SPEED
+	if not UnitModels.is_vehicle(_definition):
+		speed *= MoveAnimation.WALK_PACE
+	_distance += delta * speed * _env
 	_drive_time = _drive_time + delta if _env > 0.0 else 0.0
-	unit_view.drive_effects(_drive_time, TRAVEL_SPEED * _env)
+	unit_view.drive_effects(_drive_time, speed * _env)
 	var model := unit_view.model()
 	if UnitModels.is_vehicle(_definition):
 		UnitModels.pose_tank(model, _distance, _env, Vector2.ZERO)

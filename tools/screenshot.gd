@@ -214,6 +214,7 @@ func _plays_first_turn() -> bool:
 	if OS.get_environment("SCREENSHOT_PLAYER") != "1":
 		return false
 	if bool(_battle.call("_is_playing_events")):
+		_battle.call("skip_moves")
 		_played_until = Time.get_ticks_msec() + FIRST_TURN_TAIL_MS
 	var playing := Time.get_ticks_msec() < _played_until
 	_battle.process_mode = Node.PROCESS_MODE_INHERIT if playing else Node.PROCESS_MODE_DISABLED
@@ -510,6 +511,7 @@ func _play_to_own_turn() -> void:
 	var started := Time.get_ticks_msec()
 	_battle.process_mode = Node.PROCESS_MODE_ALWAYS
 	while not _battle.call(&"_input_allowed") and Time.get_ticks_msec() - started < OWN_TURN_MAX_MS:
+		_battle.call(&"skip_moves")
 		await process_frame
 	for _i in GALLERY_SETTLE_FRAMES:
 		await process_frame

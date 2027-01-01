@@ -52,7 +52,7 @@ func test_sample_second_segment_midpoint() -> void:
 
 
 func test_sample_clamps_to_last_point() -> void:
-	_near_v(MoveAnimation.sample(_poly(), 10.0), Vector3(1, 0, 2))
+	_near_v(MoveAnimation.sample(_poly(), 1000.0), Vector3(1, 0, 2))
 
 
 func test_sample_before_start_is_first_point() -> void:
@@ -71,7 +71,7 @@ func test_sample_empty_is_zero() -> void:
 func test_segment_target_is_end_of_current_segment() -> void:
 	_near_v(MoveAnimation.segment_target(_poly(), UNIT * 0.5), Vector3(1, 0, 0))
 	_near_v(MoveAnimation.segment_target(_poly(), UNIT * 1.5), Vector3(1, 0, 2))
-	_near_v(MoveAnimation.segment_target(_poly(), 10.0), Vector3(1, 0, 2))
+	_near_v(MoveAnimation.segment_target(_poly(), 1000.0), Vector3(1, 0, 2))
 
 
 func test_segment_target_single_point() -> void:
@@ -83,17 +83,14 @@ func test_segment_index() -> void:
 	assert_eq(MoveAnimation.segment_index(_poly(), 0.0), 0)
 	assert_eq(MoveAnimation.segment_index(_poly(), UNIT * 0.5), 0)
 	assert_eq(MoveAnimation.segment_index(_poly(), UNIT * 1.5), 1)
-	assert_eq(MoveAnimation.segment_index(_poly(), 10.0), 1)
+	assert_eq(MoveAnimation.segment_index(_poly(), 1000.0), 1)
 
 
 func test_duration_is_the_length_at_a_constant_speed() -> void:
 	_near(MoveAnimation.duration(_poly()), UNIT * 3.0)
 	_near(MoveAnimation.duration(PackedVector3Array([Vector3.ZERO])), 0.0)
 	var tile := PackedVector3Array([Vector3.ZERO, Vector3(Hex.SQRT3, 0, 0)])
-	_near(MoveAnimation.duration(tile), EventQueue.SECONDS_PER_TILE)
-	var step := PackedVector3Array([Vector3.ZERO, Vector3(0.1, 0, 0)])
-	_near(MoveAnimation.duration(step), MoveAnimation.MIN_SECONDS)
-	_near_v(MoveAnimation.sample(step, MoveAnimation.MIN_SECONDS * 0.5), Vector3(0.05, 0, 0))
+	_near(MoveAnimation.duration(tile), 22.5)  # 250 m at 40 km/h
 
 
 func test_the_speed_is_constant_and_no_corner_is_cut() -> void:
@@ -110,40 +107,24 @@ func test_the_speed_is_constant_and_no_corner_is_cut() -> void:
 	assert_true(closest < 0.01, "passes the corner")
 
 
-func test_the_view_takes_as_long_as_the_queue_expects() -> void:
-	var path := PackedVector2Array([Vector2(10, 10), Vector2(900, 40), Vector2(1000, 700)])
-	var points := PackedVector3Array()
-	for p in EventQueue.track_points(path):
-		points.append(TacticalSpace.to_world(p, TacticalSpace.DEFAULT_METRES_PER_UNIT))
-	_near(MoveAnimation.duration(points), EventQueue.move_seconds(path))
+func test_a_run_has_its_ramps_on_top_and_starts_and_ends_standing() -> void:
+	_near(MoveAnimation.run_time(10.0, 4.0), 14.0)
+	_near(MoveAnimation.run_time(1.0, 4.0), 4.0)
+	_near(MoveAnimation.run_time(0.0, 4.0), 0.0)
+	for cruise: float in [10.0, 1.0]:
+		var total := MoveAnimation.run_time(cruise, 4.0)
+		_near(MoveAnimation.run_progress(-1.0, cruise, 4.0), 0.0)
+		_near(MoveAnimation.run_progress(total / 2.0, cruise, 4.0), cruise / 2.0)
+		_near(MoveAnimation.run_progress(total, cruise, 4.0), cruise)
+		_near(MoveAnimation.run_progress(total + 5.0, cruise, 4.0), cruise)
 
 
-func test_path_time_starts_and_ends_with_the_move() -> void:
-	_near(MoveAnimation.path_time(0.0, 2.0, 0.4), 0.0)
-	_near(MoveAnimation.path_time(2.0, 2.0, 0.4), 2.0)
-	_near(MoveAnimation.path_time(-1.0, 2.0, 0.4), 0.0)
-	_near(MoveAnimation.path_time(5.0, 2.0, 0.4), 2.0)
-	_near(MoveAnimation.path_time(1.0, 0.0, 0.4), 0.0)
-
-
-func test_path_time_accelerates_cruises_and_brakes() -> void:
-	# duration 2, ramp 0.4 -> cruise speed 2 / 1.6 = 1.25
-	_near(MoveAnimation.path_time(0.2, 2.0, 0.4), 1.25 * 0.04 / 0.8)
-	_near(MoveAnimation.path_time(0.4, 2.0, 0.4), 0.25)
-	_near(MoveAnimation.path_time(1.0, 2.0, 0.4), 1.0)
-	_near(MoveAnimation.path_time(1.6, 2.0, 0.4), 1.75)
-	_near(MoveAnimation.path_time(1.8, 2.0, 0.4), 2.0 - 1.25 * 0.04 / 0.8)
-
-
-func test_path_time_short_move_is_pure_ease() -> void:
-	# The ramps shrink to half the move each; the midpoint is still half the path.
-	_near(MoveAnimation.path_time(0.25, 0.5, 0.4), 0.25)
-	assert_true(MoveAnimation.path_time(0.1, 0.5, 0.4) < 0.1, "slow start")
-
-
-func test_path_time_is_monotonic() -> void:
-	var last := -1.0
-	for i in 41:
-		var p := MoveAnimation.path_time(i * 0.05, 2.0)
-		assert_true(p >= last, "path time went back at %d" % i)
-		last = p
+func test_a_unit_never_goes_back_or_faster_than_its_cruise_speed() -> void:
+	for cruise: float in [0.5, 3.0, 20.0]:
+		var total := MoveAnimation.run_time(cruise, 4.0)
+		var last := 0.0
+		for i in range(1, 201):
+			var progress := MoveAnimation.run_progress(total * i / 200.0, cruise, 4.0)
+			assert_true(progress >= last - 0.00001, "back at %d" % i)
+			assert_true(progress - last <= total / 200.0 + 0.0001, "too fast at %d" % i)
+			last = progress

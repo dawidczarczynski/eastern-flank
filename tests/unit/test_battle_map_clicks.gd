@@ -268,3 +268,19 @@ func test_before_the_start_the_enemy_is_out_of_sight_and_reach() -> void:
 	assert_eq(_under(enemy.position), enemy)
 	battle.set("_map_view", null)
 	map.free()
+
+
+func test_units_on_their_way_hold_up_no_orders() -> void:
+	var queue: EventQueue = battle.get("_event_queue")
+	var running: Array[Dictionary] = battle.get("_running")
+	var shot := {"type": &"unit_attacked", "attacker_id": tank.id, "target_id": enemy.id}
+	running.append({"type": &"unit_moved", "unit_id": tank.id})
+	assert_true(battle.call("_input_allowed"))
+	queue.push(shot)
+	assert_true(battle.call("_input_allowed"), "its shot waits until it is there")
+	assert_true(battle.call("_is_state_ahead"), "but the losses are not told yet")
+	running.append(queue.pop())
+	assert_false(battle.call("_input_allowed"), "a shot is watched")
+	running.pop_back()
+	queue.push({"type": &"turn_ended", "player": 0})
+	assert_false(battle.call("_input_allowed"), "the turn is over")

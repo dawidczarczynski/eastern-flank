@@ -5,7 +5,7 @@ extends Node3D
 ## label. Holds no game state – only unit_id and appearance.
 
 ## Durations match EventQueue.base_duration() so the burst speed estimate stays accurate
-## (a move lasts MoveAnimation.duration(), i.e. EventQueue.move_seconds of its path).
+## (a move lasts as long as its way takes at the real speed: MoveAnimation, HeavyMove).
 ## The wreck death's flash sits this far above the unit's feet and comes up this fast (s).
 const FLASH_OFFSET := Vector3(0.0, 0.3, 0.0)
 const FLASH_FADE_IN := 0.04
@@ -88,6 +88,7 @@ var _move_tween: Tween
 var _move_points := PackedVector3Array()  # world points of the running move
 var _move_elapsed := 0.0
 var _move_duration := 0.0
+var _move_path_time := 0.0  # path time reached (MoveAnimation)
 var _move_start_yaw := 0.0  # heading when a steered (wheeled) move began
 var _move_plan := {}  # HeavyMove.plan of a vehicle's running move
 var _move_height: Callable  # (x, z) -> ground height the unit walks on
@@ -269,7 +270,9 @@ func move_along(world_points: PackedVector3Array, ground_height: Callable) -> Tw
 	# The tween drives `elapsed`; its speed scale (burst speed) therefore also speeds up turning.
 	_move_plan = HeavyMove.plan(world_points, _pivot.rotation.y) if _is_tracked else {}
 	_move_duration = (
-		_move_plan["duration"] if _is_tracked else MoveAnimation.duration(world_points)
+		_move_plan["duration"]
+		if _is_tracked
+		else MoveAnimation.run_time(MoveAnimation.duration(world_points) / _pace(), _accel_time())
 	)
 	_move_tween.tween_method(_step_move, 0.0, _move_duration, _move_duration)
 	_move_tween.tween_callback(_end_move)
@@ -283,8 +286,9 @@ func _step_move(elapsed: float) -> void:
 		_step_heavy(elapsed, dt)
 		return
 	# Path time runs slower at the start and end: the unit accelerates and brakes.
-	var accel := MoveAnimation.WHEELED_ACCEL_TIME if _is_vehicle else MoveAnimation.ACCEL_TIME
-	var path_time := MoveAnimation.path_time(elapsed, _move_duration, accel)
+	var accel := _accel_time()
+	var cruise := MoveAnimation.duration(_move_points) / _pace()
+	var path_time := MoveAnimation.run_progress(elapsed, cruise, accel) * _pace()
 	var p := _ground_point(MoveAnimation.sample(_move_points, path_time))
 	var target := MoveAnimation.segment_target(_move_points, path_time)
 	var heading_error := 0.0
@@ -305,6 +309,20 @@ func _step_move(elapsed: float) -> void:
 	position = p
 	var ramp := accel if _is_vehicle else Locomotion.ENVELOPE_RAMP
 	_pose_moving(path_time, Locomotion.envelope(elapsed, _move_duration, ramp))
+
+
+## Path time reached by the running move (what GroundMarks.reveal_fractions asks for).
+func move_path_time() -> float:
+	return _move_path_time
+
+
+## Share of a vehicle's cruise speed this unit moves at.
+func _pace() -> float:
+	return 1.0 if _is_vehicle else MoveAnimation.WALK_PACE
+
+
+func _accel_time() -> float:
+	return MoveAnimation.WHEELED_ACCEL_TIME if _is_vehicle else MoveAnimation.ACCEL_TIME
 
 
 ## A vehicle pivots in place to each new heading, then drives the straight run (HeavyMove).
@@ -349,6 +367,7 @@ func _ground_point(p: Vector3) -> Vector3:
 ## Locomotion pose for the path time reached (distance and envelope derive from the move's
 ## animation time only, so the burst speed scale applies automatically).
 func _pose_moving(path_time: float, env: float) -> void:
+	_move_path_time = path_time
 	var distance := MoveAnimation.travelled(_move_points, path_time)
 	if _is_vehicle:
 		UnitModels.pose_tank(_model, _wheel_distance + distance, env, _slope())

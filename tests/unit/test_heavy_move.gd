@@ -3,6 +3,8 @@ extends TestCase
 const TOLERANCE := 0.001
 ## Path time of one world unit.
 const UNIT := 1.0 / MoveAnimation.SPEED
+## Seconds to speed up and brake again on top of a run.
+const RAMPS := MoveAnimation.HEAVY_ACCEL_TIME
 
 
 func _near(actual: float, expected: float, message := "") -> void:
@@ -23,7 +25,7 @@ func _straight() -> PackedVector3Array:
 func test_facing_the_way_means_no_pivot_and_one_run() -> void:
 	var move := HeavyMove.plan(_straight(), 0.0)
 	assert_eq((move["phases"] as Array).size(), 1)
-	_near(move["duration"], 2.0 * UNIT)
+	_near(move["duration"], 2.0 * UNIT + RAMPS)
 
 
 func test_a_wrong_heading_pivots_before_any_movement() -> void:
@@ -42,7 +44,7 @@ func test_a_wrong_heading_pivots_before_any_movement() -> void:
 		0.0,
 		"facing the way at the end of the pivot"
 	)
-	_near(move["duration"], pivot_end + 2.0 * UNIT)
+	_near(move["duration"], pivot_end + 2.0 * UNIT + RAMPS)
 
 
 func test_a_bend_stops_pivots_and_drives_off() -> void:
@@ -78,7 +80,7 @@ func test_path_time_is_monotonic_and_starts_slowly() -> void:
 		var p: float = HeavyMove.pose(move, move["duration"] * i / 40.0)["path_time"]
 		assert_true(p >= last)
 		last = p
-	var light := MoveAnimation.path_time(0.3, move["duration"])
+	var light := MoveAnimation.run_progress(0.3, 2.0 * UNIT, MoveAnimation.ACCEL_TIME)
 	assert_true(HeavyMove.pose(move, 0.3)["path_time"] < light, "heavier start than infantry")
 
 
