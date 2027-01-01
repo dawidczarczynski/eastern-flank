@@ -195,6 +195,48 @@ func test_the_compute_passes_compile() -> void:
 			assert_eq(file.get_spirv().compile_error_compute, "", path)
 
 
+## A model with a shadow mesh gets a second node on the same list (TASK-342): the model casts no
+## shadow, the second is drawn in the shadow passes only.
+func test_a_shadow_mesh_draws_the_same_list() -> void:
+	var layer := CompactedScatterLayer.new()
+	var parent := Node3D.new()
+	var light := BoxMesh.new()
+	var material := StandardMaterial3D.new()
+	var models: Array = [
+		{"mesh": BoxMesh.new(), "material": material, "capacity": 10, "name": "a"},
+		{
+			"mesh": BoxMesh.new(),
+			"material": material,
+			"capacity": 20,
+			"name": "b",
+			"shadow_mesh": light
+		},
+	]
+	layer.setup(parent, SAMPLE_SHADER, models, 64, Callable())
+	assert_eq(layer.capacities(), PackedInt32Array([10, 20]), "no list of its own")
+	assert_eq(layer.nodes().size(), 3)
+	var casts: Array = layer.nodes().map(func(n: MultiMeshInstance3D) -> int: return n.cast_shadow)
+	assert_eq(
+		casts,
+		[
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY,
+		]
+	)
+	var shadow := layer.nodes()[2]
+	assert_eq(shadow.multimesh.mesh, light)
+	assert_eq(shadow.multimesh.instance_count, 20)
+	assert_eq(shadow.material_override, material)
+	layer._counts = PackedInt32Array([0, 1])
+	layer._limit_instances()
+	assert_eq(
+		shadow.multimesh.visible_instance_count, layer.nodes()[1].multimesh.visible_instance_count
+	)
+	layer.free_all()
+	parent.free()
+
+
 ## The common block: the window, the camera and spacing, the view (cull on with six planes), then
 ## each list's capacity and first instance; its size is the include's.
 func test_the_common_block_holds_window_view_and_lists() -> void:

@@ -215,6 +215,14 @@ func _forest_full_shadows_off() -> void:
 		var geometry := node as GeometryInstance3D
 		if (
 			geometry != null
+			and geometry.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		):
+			# The shadow meshes (TASK-342): without shadows they are not drawn at all.
+			if geometry.visible:
+				geometry.visible = false
+				_undo.append(geometry.set.bind("visible", true))
+		elif (
+			geometry != null
 			and geometry.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		):
 			_undo.append(geometry.set.bind("cast_shadow", geometry.cast_shadow))

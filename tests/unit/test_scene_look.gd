@@ -222,6 +222,25 @@ func test_dead_leaves_lie_under_the_crown_out_to_its_edge() -> void:
 	assert_true(far > reach * 0.95 and far <= reach * 1.25, "%.3f of %.3f" % [far, reach])
 
 
+func test_lighter_meshes_cast_the_trees_shadows() -> void:
+	SceneTrees.use(true)
+	for species: StringName in [&"oak", &"spruce"]:
+		var full := TreeMeshes.lod0(species, 1)
+		var near := TreeMeshes.shade(species, 1, true)
+		var lite := TreeMeshes.lite(species, 0)
+		var far := TreeMeshes.shade(species, 0, false)
+		var cards := func(mesh: ArrayMesh) -> int:
+			var leaves := TreeMeshes.part_arrays(mesh, TreeMeshes.PART_LEAVES)
+			return (leaves[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 6
+		assert_true(cards.call(near) * 2 < cards.call(full), "%s near" % species)
+		assert_true(cards.call(far) * 3 < cards.call(lite), "%s far" % species)
+		for c: Color in near.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+			assert_true(absf(c.b - SceneTreeMeshes.LITTER_MARK) > 0.01, "litter casts no shadow")
+		assert_true(absf(near.get_aabb().end.y / full.get_aabb().end.y - 1.0) < 0.1)
+		assert_true(absf(far.get_aabb().end.y / lite.get_aabb().end.y - 1.0) < 0.1)
+	SceneTrees.use(false)
+
+
 func test_the_two_tree_sets_do_not_mix() -> void:
 	var before := TreeMeshes.lod0(&"oak", 0).surface_get_arrays(0)
 	SceneTrees.use(true)

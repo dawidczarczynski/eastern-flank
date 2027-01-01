@@ -31,6 +31,14 @@ const SEED_BASE := 6007
 ## LITE_CARD_SCALE x as large (sqrt(stride): the same leaf area).
 const LITE_CARD_STRIDE := 2
 const LITE_CARD_SCALE := 1.41421356
+## The meshes that cast the shadows of the ULTRA forest's full trees (`shade`, TASK-342): of a near
+## tree every second card, of a `lite` one every fourth of those it has. Bigger cards shade the
+## small ones of their own crown more, so they grow less than their area asks for: with these
+## factors a forest seen from above keeps its mean brightness (measured against the full shadows).
+const SHADE_NEAR_STRIDE := 2
+const SHADE_NEAR_SCALE := 1.2
+const SHADE_STRIDE := 4
+const SHADE_SCALE := 1.5
 const LITE_TRUNK_SIDES := 5
 
 ## Deciduous species: trunk, branches, crown lobes at the branch tips and leaf cards.
@@ -159,19 +167,24 @@ static func lite(species_id: StringName, variant: int) -> ArrayMesh:
 	return _cache[key]
 
 
-## The cached mesh that casts the shadow of a `lite` tree (TASK-342): every other card of it once
-## more, again at the same leaf area.
-static func shade(species_id: StringName, variant: int) -> ArrayMesh:
-	var key := "%s%d_shade" % [species_id, variant]
+## The cached mesh that casts the shadow of a near tree, or of a `lite` one (not `near`).
+static func shade(species_id: StringName, variant: int, near: bool) -> ArrayMesh:
+	var key := "%s%d_shade_%s" % [species_id, variant, "near" if near else "lite"]
 	if not _cache.has(key):
-		_cache[key] = build_lite(lite(species_id, variant))
+		_cache[key] = (
+			build_lite(build(species_id, variant, true), SHADE_NEAR_STRIDE, SHADE_NEAR_SCALE)
+			if near
+			else build_lite(lite(species_id, variant), SHADE_STRIDE, SHADE_SCALE)
+		)
 	return _cache[key]
 
 
 ## Uncached builder of `lite` from a tree built with `build(.., lite = true)`: keeps every
-## LITE_CARD_STRIDE-th card of `mesh`'s leaves (and its last card), scaled LITE_CARD_SCALE x about
-## the card's centre.
-static func build_lite(mesh: ArrayMesh) -> ArrayMesh:
+## `stride`-th card of `mesh`'s leaves (and its last card), scaled `scale` x about the card's
+## centre.
+static func build_lite(
+	mesh: ArrayMesh, stride := LITE_CARD_STRIDE, scale := LITE_CARD_SCALE
+) -> ArrayMesh:
 	var bark := Surface.new()
 	var leaves := Surface.new()
 	var parts := [part_arrays(mesh, PART_BARK), part_arrays(mesh, PART_LEAVES)]
@@ -189,7 +202,7 @@ static func build_lite(mesh: ArrayMesh) -> ArrayMesh:
 	var indices: PackedInt32Array = l[Mesh.ARRAY_INDEX]
 	var cards := indices.size() / 6
 	for card in cards:
-		if card % LITE_CARD_STRIDE != 0 and card != cards - 1:
+		if card % stride != 0 and card != cards - 1:
 			continue
 		# A card is 4 consecutive vertices and 6 indices (_add_card).
 		var first := indices[card * 6]
@@ -201,7 +214,7 @@ static func build_lite(mesh: ArrayMesh) -> ArrayMesh:
 		centre /= 4.0
 		var base := leaves.vertices.size()
 		for k in 4:
-			leaves.vertices.append(centre + (vertices[first + k] - centre) * LITE_CARD_SCALE)
+			leaves.vertices.append(centre + (vertices[first + k] - centre) * scale)
 			leaves.normals.append(normals[first + k])
 			leaves.colors.append(colors[first + k])
 			leaves.uvs.append(uvs[first + k])

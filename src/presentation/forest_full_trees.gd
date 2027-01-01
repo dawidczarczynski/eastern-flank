@@ -167,6 +167,9 @@ func setup(
 	)
 	_scales.resize(MODELS)
 	_lite_scales.resize(MODELS)
+	# On ULTRA lighter meshes cast the trees' shadows (TASK-342: 4.4 of 22.3 ms in a forest).
+	var shades := func(id: StringName, variant: int, near: bool) -> Mesh:
+		return TreeMeshes.shade(id, variant, near) if TreeMeshes.rich else null
 	var models: Array = []
 	var lite_models: Array = []
 	var radius := cap * (1.0 + band)
@@ -188,7 +191,7 @@ func setup(
 				. append(
 					{
 						"mesh": TreeMeshes.lod0(species[s], v),
-						"shadow_mesh": TreeMeshes.lite(species[s], v) if TreeMeshes.rich else null,
+						"shadow_mesh": shades.call(species[s], v, true),
 						"material": material,
 						"capacity":
 						(
@@ -206,7 +209,7 @@ func setup(
 			. append(
 				{
 					"mesh": TreeMeshes.lite(species[s], 0),
-					"shadow_mesh": TreeMeshes.shade(species[s], 0) if TreeMeshes.rich else null,
+					"shadow_mesh": shades.call(species[s], 0, false),
 					"material": material,
 					"capacity": list_capacity(radius, _spacing, shares[s]) + _extra(MODELS + s),
 					"name": "%s_lite" % species[s],
