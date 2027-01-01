@@ -124,6 +124,20 @@ void fragment() {
 	if (satellite_on) {
 		satellite = satellite_sample(world_xz);
 	}
+	// Where the trees still stand for it no crown is kept: no work for them.
+	float fade = smoothstep(near_fade.x, near_fade.y, distance(world_position, main_camera));
+	if (use_coverage > 0.5) {
+		vec2 cell = (world_xz - coverage_origin) / coverage_extent;
+		if (texture(coverage, cell).r < 0.5) {
+			fade = 1.0;
+		}
+	}
+	// The tilt of this face of the lifted shell against the ground under it (TASK-245).
+	vec3 dx = dFdx(world_position);
+	vec3 dy = dFdy(world_position);
+	if (fade <= 0.0) {
+		discard;
+	}
 	float crown = crown_cell;
 	vec2 p = world_xz / crown;
 	// ULTRA (TASK-317c): crowns of uneven size and spacing in groups and gaps instead of rows, and
@@ -155,12 +169,14 @@ void fragment() {
 		down = -lean * below_canopy / crown;
 		p += down;
 		vec2 m = (world_xz + down * crown) * scene_ground_earth.w;
-		float px_m = max(length(dFdx(world_position)), length(dFdy(world_position))) * scene_ground_earth.w;
+		float px_m = max(length(dx), length(dy)) * scene_ground_earth.w;
 		clear = 1.0 - smoothstep(0.7, 3.0, px_m);
 		// Crowns smaller than a pixel melt into their mean: no shimmer.
 		blurred = smoothstep(2.5, 10.0, px_m);
-		leaves = vec2(scene_noise(m / 1.7), scene_noise(m / 1.7 + 23.0)) * 0.6 + vec2(scene_noise(m / 0.8 + 5.0), scene_noise(m / 0.8 + 51.0)) * 0.4;
-		p += leaves * 0.34 * clear;
+		if (clear > 0.0) {
+			leaves = vec2(scene_noise(m / 1.7), scene_noise(m / 1.7 + 23.0)) * 0.6 + vec2(scene_noise(m / 0.8 + 5.0), scene_noise(m / 0.8 + 51.0)) * 0.4;
+			p += leaves * 0.34 * clear;
+		}
 	}
 	vec2 base = floor(p);
 	float best = 8.0;
@@ -186,14 +202,18 @@ void fragment() {
 	float sunk = 1.0;
 	if (scene_on && blurred < 1.0) {
 		float first = 1e6;
+		vec2 nearer = floor(p + lean * 0.2);
 		for (int k = 0; k < 2; k++) {
-			vec2 around = floor(p + lean * (k == 0 ? 0.2 : 0.95));
-			if (k == 1 && around == floor(p + lean * 0.2)) {
+			vec2 around = k == 0 ? nearer : floor(p + lean * 0.95);
+			if (k == 1 && around == nearer) {
 				break;
 			}
 			for (int j = -1; j <= 1; j++) {
 				for (int i = -1; i <= 1; i++) {
 					vec2 id = around + vec2(float(i), float(j));
+					if (k == 1 && all(lessThan(abs(id - nearer), vec2(1.5)))) {
+						continue; // met in the first round
+					}
 					vec2 roll = hash22(id + 5.0);
 					vec2 centre = id + 0.15 + 0.7 * hash22(id);
 					float r = mix(0.5, 0.82, roll.y);
@@ -219,17 +239,9 @@ void fragment() {
 		}
 	}
 	vec2 h = hash22(best_id + 17.0);
-	// The tilt of this face of the lifted shell against the ground under it (TASK-245).
-	vec3 face_c = cross(dFdy(world_position), dFdx(world_position));
+	vec3 face_c = cross(dy, dx);
 	vec3 face = face_c / max(length(face_c), 1e-8);
 	float tilt = length(cross(face, surface_normal));
-	float fade = smoothstep(near_fade.x, near_fade.y, distance(world_position, main_camera));
-	if (use_coverage > 0.5) {
-		vec2 cell = (world_xz - coverage_origin) / coverage_extent;
-		if (texture(coverage, cell).r < 0.5) {
-			fade = 1.0;
-		}
-	}
 	// A crown stands while its hash is below the cover and the fade: `>=`, so a share of 0 drops
 	// every crown. The hash is a float32 fract of a product in the thousands, so about one crown in
 	// two thousand hashes to exactly 0; with `>` those crowns were never dropped – single crowns
