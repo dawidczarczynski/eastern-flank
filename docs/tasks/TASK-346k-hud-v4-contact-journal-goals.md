@@ -105,3 +105,4 @@ Contact, journal, goals, end of the campaign.
 - Place names keep the local spelling (Славск), and orders say "to hex <place>": both come from texts that existed before.
 
 Screenshots looked at: 1280x720, 1440x900, 1920x1080 at 100 %, 1280x720 and 1920x1080 at 150 %, English and Polish.
+- Final state: `tools/check.sh` 5538 tests, 0 failed (with TASK-161).

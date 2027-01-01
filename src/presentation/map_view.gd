@@ -235,10 +235,24 @@ func _notification(what: int) -> void:
 		WaterSurfaces.discard_prepared()
 		WaterField.discard_prepared()
 		WorkerCrew.join_all()
+		_chunks.release()
+		_vegetation.release()
+		_drop_near()
+		if _surface != null:
+			WaterField.forget(_surface.water)
 		if _macro != null:
 			_macro.free_all()
 		if _damage != null:
 			_damage.free_all()
+
+
+## Forgets the near terrain and what follows it: the buildings' ground and the near terrain hold
+## each other (TASK-329).
+func _drop_near() -> void:
+	if _near != null:
+		_near.flatten = null
+		_near.height_listeners.clear()
+	_near = null
 
 
 ## Chunks around the camera target are built within the frame budget (ChunkManager.process).
@@ -516,7 +530,7 @@ func build(grid: HexGrid) -> void:
 	LoadTimeline.done("terrain_macro_attach")
 	await _pause()
 	LoadTimeline.stage("terrain_near")
-	_near = null
+	_drop_near()
 	if quality.get("terrain_lod", true):
 		_near = TerrainNear.new(_terrain, _surface)
 		_tiles_root.add_child(_near.root)

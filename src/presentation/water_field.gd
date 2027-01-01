@@ -122,6 +122,15 @@ static func discard_prepared() -> void:
 	_take_pending()
 
 
+## Drops the shared field and its textures when they are `water`'s (its view goes away, TASK-329);
+## those of another map stay.
+static func forget(water: WaterTerrain) -> void:
+	if water != null and _shared_for == water:
+		_shared_for = null
+		_shared = null
+		_shared_textures = []
+
+
 ## Joins the job of `prepare` and forgets it: its field, null without one.
 static func _take_pending() -> WaterField:
 	var field: WaterField = _pending.result() if _pending != null else null
