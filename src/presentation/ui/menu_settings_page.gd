@@ -111,9 +111,7 @@ static func quality_note() -> String:
 	var level := GraphicsQuality.player_choice
 	if level != GameSettings.QUALITY_AUTO:
 		return TranslationServer.translate(QUALITY_KEYS[level] + "_NOTE")
-	var picked := GraphicsQuality.pick(
-		OS.get_cmdline_user_args(), GraphicsQuality.detect_here()
-	)
+	var picked := GraphicsQuality.pick(OS.get_cmdline_user_args(), GraphicsQuality.detect_here())
 	var level_name: String = TranslationServer.translate(
 		"QUALITY_" + GraphicsQuality.level_name(picked)
 	)

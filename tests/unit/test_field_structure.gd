@@ -110,9 +110,7 @@ func test_low_draws_no_structure() -> void:
 		material.shader = load("res://assets/shaders/terrain.gdshader")
 		TerrainGround.set_parcels(material, parcels, GraphicsQuality.features(level))
 		assert_eq(
-			material.get_shader_parameter(&"fs_on"),
-			level != GraphicsQuality.Level.LOW,
-			str(level)
+			material.get_shader_parameter(&"fs_on"), level != GraphicsQuality.Level.LOW, str(level)
 		)
 
 

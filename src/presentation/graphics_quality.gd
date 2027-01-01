@@ -1,9 +1,9 @@
 class_name GraphicsQuality
 extends RefCounted
-## Graphics quality levels (TASK-050, ADR 0056). HIGH is the look of the game and what a real graphics
-## card gets: at least 45 FPS on the RX 580, aiming at 60. PERFORMANCE (TASK-343) is the same picture
-## without the light effects of `_cut_for_performance`, 60 FPS on the RX 580. LOW only serves slow
-## renderers (software rasteriser, Compatibility): no look of its own to maintain.
+## Graphics quality levels (TASK-050, ADR 0056). HIGH is the look of the game and what a real
+## graphics card gets: at least 45 FPS on the RX 580, aiming at 60. PERFORMANCE (TASK-343) is the
+## same picture without the light effects of `_cut_for_performance`, 60 FPS on the RX 580. LOW only
+## serves slow renderers (software rasteriser, Compatibility): no look of its own to maintain.
 ## `features()` is the single place the realism features read their switches from.
 ## Usage: GraphicsQuality.features(GraphicsQuality.detect(method, adapter, adapter_type))
 

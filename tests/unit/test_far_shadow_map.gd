@@ -250,7 +250,8 @@ func test_without_a_rendering_device_nothing_is_baked() -> void:
 
 func test_cascades_reach_only_the_near_range_once_baked() -> void:
 	var sun := DirectionalLight3D.new()
-	var high := GraphicsQuality.features(HIGH)
+	# PERFORMANCE: two cascades near the camera; HIGH's four are in test_graphics_look.gd.
+	var high := GraphicsQuality.features(GraphicsQuality.Level.PERFORMANCE)
 	assert_true(high["far_shadow"])
 	assert_false(GraphicsQuality.features(LOW)["far_shadow"])
 	assert_eq(high["shadow_near_distance_true_m"], 1500.0)

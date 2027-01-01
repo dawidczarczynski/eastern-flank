@@ -189,9 +189,7 @@ func _build_view() -> void:
 
 func _setup_quality() -> void:
 	if quality.is_empty():
-		var level := GraphicsQuality.pick(
-			OS.get_cmdline_user_args(), GraphicsQuality.detect_here()
-		)
+		var level := GraphicsQuality.pick(OS.get_cmdline_user_args(), GraphicsQuality.detect_here())
 		quality = GraphicsQuality.features(level)
 	_stage.quality = quality
 	var environment := _stage.world_environment().environment

@@ -378,7 +378,9 @@ func test_at_the_ring_end_a_clump_is_the_ground_colour() -> void:
 	var text := FileAccess.get_file_as_string("res://assets/shaders/grass_card.gdshaderinc")
 	assert_true(text.contains("ALBEDO = mix(ALBEDO, ground_blend.rgb, ground_blend.a);"))
 	assert_true(text.contains("mix(base, base * grass_tone_colour, grass_tone_mix * ramp)"))
-	assert_true(text.contains("return scene_ground(mix(base, base * grass_tone_colour"), "the battle look")
+	assert_true(
+		text.contains("return scene_ground(mix(base, base * grass_tone_colour"), "the battle look"
+	)
 
 
 ## TASK-224 / GPU_SCATTER_PATTERNS section 5: ChunkManager rescans after a quarter of the smallest
