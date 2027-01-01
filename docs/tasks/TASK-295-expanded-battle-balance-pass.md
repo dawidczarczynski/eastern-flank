@@ -1,6 +1,6 @@
 # TASK-295: Balance pass of the default battle and Suwałki contact battle with vehicle-level units
 
-- **Status**: blocked
+- **Status**: ready
 - **Layers**: data
 - **Depends on**: TASK-283, TASK-284, TASK-286, TASK-292
 - **Sections**: GDD "Units" → "Vehicle-level battle units" (Expansion, Balance plan), "Balance of the default battle"

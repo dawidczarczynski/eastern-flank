@@ -27,6 +27,7 @@ func _initialize() -> void:
 	var max_turns: int = options["max_turns"]
 	var factions: Array[StringName] = options["factions"]
 	var scenario: String = options["scenario"]
+	BattleSetup.vehicle_level_default = options["vehicles"]
 	var results: Array[Dictionary] = []
 	for i in count:
 		var r := MatchRunner.play(first_seed + i, max_turns, factions, scenario)

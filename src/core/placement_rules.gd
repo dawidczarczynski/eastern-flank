@@ -72,6 +72,11 @@ static func ground_blocker(map: TacticalMap, p: Vector2, clearance: float) -> St
 	return map.standing().blocker(p, clearance, trunk)
 
 
+## The circles of the other units (GameState.obstacle_circles) these rules were made with.
+func circles() -> PackedVector3Array:
+	return _circles
+
+
 ## Whether a circle of `radius` metres at `p` lies on the map and touches no trunk, water, building
 ## or footprint of another living unit.
 func is_clear(p: Vector2, radius: float) -> bool:
@@ -110,7 +115,12 @@ func obstacle(p: Vector2) -> StringName:
 func settled(p: Vector2, accepts := Callable()) -> Vector2:
 	if _ground == null or obstacle(p) == &"":
 		return p
-	var fits := accepts if accepts.is_valid() else _may_stand
+	return ring_search(p, accepts if accepts.is_valid() else _may_stand)
+
+
+## The nearest point around `p`, at most MovementRules.settle_m away, for which `fits`
+## (Callable(Vector2) -> bool) holds; `p` when there is none.
+static func ring_search(p: Vector2, fits: Callable) -> Vector2:
 	for ring in range(1, floori(MovementRules.shipped().settle_m / _RING_STEP_M) + 1):
 		for k in _RING_POINTS:
 			var way := Vector2.from_angle(TAU * k / _RING_POINTS)

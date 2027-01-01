@@ -12,6 +12,7 @@ extends RefCounted
 const _GOAL_CIRCLES: Array[float] = [0.5, 0.98]
 ## The outermost part of the reachable area that counts as its rim: the last cells / _RIM_SHARE.
 const _RIM_SHARE := 8
+const _BUCKET_M := 100.0
 
 var unit: Unit
 var ground: AiGround
@@ -24,8 +25,11 @@ var _area: NavArea
 var _start_cell := -1
 ## The circles of other units (GameState.obstacle_circles) that lie within reach.
 var _circles := PackedVector3Array()
+## Square of _BUCKET_M -> those of _circles that touch it.
+var _buckets := {}
 ## What stands on the ground (PlacementRules.obstacle).
 var _place: PlacementRules
+var _vehicles := false
 var _usable := {}
 ## What the candidates asked for must have in range (candidates).
 var _targets := PackedVector2Array()
@@ -39,6 +43,7 @@ func _init(
 	ground = p_ground
 	_profile = profile
 	_map = state.map
+	_vehicles = state.vehicle_level
 	if budget <= 0:
 		return
 	_nav = _map.nav()
@@ -46,7 +51,7 @@ func _init(
 	reach_m = float(budget) / NavGrid.COST_PER_M + _nav.cell_size_m * 2.0
 	_area = Movement.reachable(state, unit, budget)
 	_place = PlacementRules.for_unit(state, unit)
-	for circle in state.obstacle_circles(unit):
+	for circle in _place.circles():
 		if unit.position.distance_to(Vector2(circle.x, circle.y)) - circle.z <= reach_m:
 			_circles.append(circle)
 
@@ -80,10 +85,22 @@ func _is_usable(p: Vector2) -> bool:
 	var cell := _nav.cell_of(p)
 	if cell == _start_cell or _area.cost_of_cell(cell) < 0:
 		return false
-	for circle in _circles:
+	for circle: Vector3 in _circles_at(p):
 		if Movement.inside(circle, p):
 			return false
 	return _map.passable_at(p) and _place.obstacle(p) == &""
+
+
+func _circles_at(p: Vector2) -> PackedVector3Array:
+	var bucket := Vector2i((p / _BUCKET_M).floor())
+	if not _buckets.has(bucket):
+		var near_by := PackedVector3Array()
+		var box := Rect2(Vector2(bucket) * _BUCKET_M, Vector2.ONE * _BUCKET_M)
+		for circle in _circles:
+			if box.grow(circle.z).has_point(Vector2(circle.x, circle.y)):
+				near_by.append(circle)
+		_buckets[bucket] = near_by
+	return _buckets[bucket]
 
 
 ## The positions to weigh, at most AiProfile.max_candidates, the unit's own first. `rings` holds
@@ -98,6 +115,10 @@ func candidates(
 ) -> Array[Vector2]:
 	_targets = targets
 	_range_m = range_m
+	for target in targets:
+		if unit.position.distance_to(target) + reach_m <= range_m:
+			_targets = PackedVector2Array()  # in range of every point in reach
+			break
 	var found := {unit.position: true}
 	if _area != null:
 		# Rings and objectives leave room for the ground samples: in a close fight they would fill
@@ -109,7 +130,7 @@ func candidates(
 			_add(found, ring_points(Vector2(ring.x, ring.y), ring.z), room)
 		for goal in goals:
 			if goal.distance_to(unit.position) - goal_radius_m <= reach_m:
-				_add(found, goal_points(goal, goal_radius_m), room)
+				_add(found, _free_goal_points(goal, goal_radius_m), room)
 		_add_samples(found)
 	var result: Array[Vector2] = []
 	result.assign(found.keys())
@@ -142,6 +163,15 @@ func goal_points(goal: Vector2, radius_m: float) -> Array[Vector2]:
 		for k in _profile.goal_points:
 			var way := Vector2.from_angle(TAU * k / _profile.goal_points)
 			result.append(TacticalSpace.snap(goal + way * radius_m * share))
+	return result
+
+
+func _free_goal_points(goal: Vector2, radius_m: float) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for point in goal_points(goal, radius_m):
+		var p: Variant = standing(point)
+		if p != null:
+			result.append(p)
 	return result
 
 
@@ -191,9 +221,9 @@ func _add_samples(found: Dictionary) -> void:
 	var cover: Array[Vector2] = []
 	var next := 0
 	while next < ranked.size() and cover.size() < _profile.cover_points:
-		var p: Variant = near(_ranked_point(ranked[next]))
+		var p: Variant = _ranked_point(ranked[next])
 		next += 1
-		if p != null:
+		if p != null and can_use(p):
 			cover.append(p)
 	_add(found, cover, _profile.max_candidates)
 	if _profile.open_points <= 0:
@@ -202,12 +232,20 @@ func _add_samples(found: Dictionary) -> void:
 	var stride := maxi(1, ceili(float(ranked.size() - next) / _profile.open_points))
 	var open: Array[Vector2] = []
 	for k in range(next, ranked.size(), stride):
-		open.append(_ranked_point(ranked[k]))
+		var p: Variant = _ranked_point(ranked[k])
+		if p != null:
+			open.append(p)
 	_add(found, open, _profile.max_candidates)
 
 
-func _ranked_point(entry: Array) -> Vector2:
-	return ground.lattice_point(Vector2i(entry[2], entry[1]))
+func _ranked_point(entry: Array) -> Variant:
+	return standing(ground.lattice_point(Vector2i(entry[2], entry[1])))
+
+
+## Where the unit would stand at `p`, a point many units weigh, other units not looked at
+## (AiGround.standing_point; company-level units stand anywhere); null when it cannot.
+func standing(p: Vector2) -> Variant:
+	return ground.standing_point(p, unit.definition) if _vehicles else p
 
 
 ## Adds the usable ones of `points` while `found` holds fewer than `limit`.

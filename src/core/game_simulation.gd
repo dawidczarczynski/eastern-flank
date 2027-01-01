@@ -20,6 +20,8 @@ func execute(command: Command) -> bool:
 		command_rejected.emit(command, reason)
 		return false
 	history.append(command)
-	for event in command.apply(state):
+	var events := command.apply(state)
+	state.revision += 1
+	for event in events:
 		event_emitted.emit(event)
 	return true

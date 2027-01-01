@@ -215,6 +215,8 @@ func sight_copy() -> TacticalMap:
 ## blend on authored-elevation maps), without the river channels; equals LineOfSight.ground_m at
 ## every hex centre. 0 off the map. The first call builds the surface (see prime).
 func ground_m_at(p: Vector2) -> float:
+	if _sight_bounds != null and SightBounds.use_native and _sight_bounds.native != null:
+		return _sight_bounds.native.call(&"ground_m", p)
 	if not in_bounds(p):
 		return 0.0
 	if _surface_m == null:

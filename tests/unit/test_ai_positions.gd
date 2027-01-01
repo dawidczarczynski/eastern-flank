@@ -206,15 +206,16 @@ func test_replanning_is_bounded_by_the_profile() -> void:
 		assert_eq(stops.size(), replans + 1)
 
 
-## A place that is no longer open to the unit is given up for another one.
-func test_a_closed_target_is_chosen_again() -> void:
+## An order keeps the route it found only until another one is carried out (GameState.revision),
+## so an interrupted move whose place was taken meanwhile is refused and the AI chooses again.
+func test_a_checked_order_is_checked_again_after_another_one() -> void:
 	var unit := state.add_unit(0, T72B3, Fixtures.at(Vector2i(0, 0)))
-	var ai := AiPlayer.new()
-	assert_true(ai._is_open(state, unit, Vector2(500, 0)))
-	state.add_unit(1, SQUAD, Vector2(520, 0))
-	assert_false(ai._is_open(state, unit, Vector2(500, 0)))
-	unit.move_budget_left = 100 * NavGrid.COST_PER_M
-	assert_false(ai._is_open(state, unit, Vector2(-500, 0)), "beyond the budget left")
+	var other := state.add_unit(0, T72B3, Vector2(500, 400))
+	var order := MoveUnitCommand.new(unit.id, Vector2(500, 0))
+	assert_eq(order.validate(state), "")
+	assert_eq(order.validate(state), "")
+	assert_true(sim.execute(MoveUnitCommand.new(other.id, Vector2(500, 0))))
+	assert_eq(order.validate(state), "blocked_destination")
 
 
 # --- whole battles --------------------------------------------------------------------------------

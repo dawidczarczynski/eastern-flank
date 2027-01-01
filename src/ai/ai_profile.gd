@@ -89,6 +89,13 @@ static var _default: AiProfile
 @export var artillery_standoff_m: float = 500.0
 ## How often one unit's move is planned again after an interruption in one turn.
 @export var max_replans: int = 4
+## Vehicle-level battles (TASK-292). A unit keeps to the target its platoon fires at unless another
+## one scores better by more than this share of the better score.
+@export_range(0.0, 1.0) var focus_share: float = 0.5
+## A platoon with at most this share of its hit points left falls back, and a unit with at most this
+## share of its own is pulled back out of the enemy's fire.
+@export_range(0.0, 1.0) var fall_back_share: float = 0.3
+@export_range(0.0, 1.0) var pull_back_share: float = 0.35
 
 
 ## The shipped data/ai/default.tres, loaded once.
@@ -122,6 +129,9 @@ func _battle_problem() -> String:
 		return "approach_cell_m must be at least 8"
 	if cover_weight < 0.0 or min_gain_m < 0.0 or artillery_standoff_m < 0.0:
 		return "cover_weight, min_gain_m and artillery_standoff_m must be >= 0"
+	var shares: Array[float] = [focus_share, fall_back_share, pull_back_share]
+	if shares.min() < 0.0 or shares.max() > 1.0:
+		return "focus_share, fall_back_share and pull_back_share must be 0 .. 1"
 	return ""
 
 

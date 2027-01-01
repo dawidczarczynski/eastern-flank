@@ -37,6 +37,9 @@ distance_step_m = 250.0
 min_gain_m = 25.0
 artillery_standoff_m = 500.0
 max_replans = 4
+focus_share = 0.5
+fall_back_share = 0.3
+pull_back_share = 0.35
 target_tiers = {
 &"air_defence": 0,
 &"airfield": 1,

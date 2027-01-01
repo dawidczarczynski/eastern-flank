@@ -6,8 +6,12 @@ extends RefCounted
 ## most positions are ruled out without one. Positions are weighed as if the enemy stayed where
 ## it is; smoke is not considered. Valid while no unit moves or loses strength; no randomness.
 
-## Values are rounded to this step so that equal forecasts compare equal.
+## Values are whole numbers of this step, so that equal forecasts compare equal.
 const _PRECISION := 1e-6
+## Value of a shot that cannot hurt.
+const _NO_HIT := -(1 << 50)
+## Bits of the enemy index in an entry of Look.shots.
+const _INDEX_BITS := 12
 ## Beyond the effective range the hit chance is taken in steps of this many metres (at the far end
 ## of the step), so positions share it.
 const _RANGE_STEP_M := 50.0
@@ -26,6 +30,8 @@ var _enemy_max_cm := PackedInt64Array()
 ## Enemy positions, and the metres beyond which neither side can fire.
 var _at := PackedVector2Array()
 var _far_m := PackedFloat32Array()
+## The enemies `look` has to ask: those that can matter within `reach_m` of the unit.
+var _asked := PackedInt32Array()
 var _effective_m: float
 var _enemy_effective_m := PackedFloat32Array()
 var _enemy_indirect := PackedByteArray()
@@ -44,8 +50,10 @@ class Look:
 	var at := Vector2.ZERO
 	## Metres to the nearest enemy.
 	var nearest_m := INF
-	## [-value, enemy index] of every shot that is in range and can hurt, best first.
-	var shots: Array = []
+	## Every shot that is in range and can hurt, best first (then the lowest enemy index): minus its
+	## value in steps of _PRECISION, shifted by _INDEX_BITS, plus the enemy index. Read it with
+	## value_of / enemy_of.
+	var shots := PackedInt64Array()
 	## Best value among the enemies that could not fire back at any rate; -INF without one.
 	var free_value := -INF
 	## Direct-fire enemies in range (indices): they can fire here if they see it.
@@ -53,9 +61,20 @@ class Look:
 	## An enemy can fire here without seeing it (indirect fire).
 	var exposed := false
 
+	func value_of(shot: int) -> float:
+		return -(shot >> _INDEX_BITS) * _PRECISION
+
+	func enemy_of(shot: int) -> int:
+		return shot & ((1 << _INDEX_BITS) - 1)
+
 
 func _init(
-	state: GameState, unit: Unit, enemies: Array[Unit], sight: SightLines, values := {}
+	state: GameState,
+	unit: Unit,
+	enemies: Array[Unit],
+	sight: SightLines,
+	values := {},
+	reach_m := INF
 ) -> void:
 	_values = values
 	_state = state
@@ -72,6 +91,19 @@ func _init(
 		_enemy_indirect.append(1 if enemy.definition.is_indirect() else 0)
 		_at.append(enemy.position)
 		_far_m.append(maxi(_max_cm, _high_cm(enemy.definition)) / 100.0 + 1.0)
+	_ask_within(reach_m)
+
+
+## Leaves out the enemies that from no point within `reach_m` of the unit are in range of anything
+## or the nearest one. Later `look`s must stay within it.
+func _ask_within(reach_m: float) -> void:
+	var nearest := INF
+	for at in _at:
+		nearest = minf(nearest, _unit.position.distance_to(at))
+	for i in _at.size():
+		var least := _unit.position.distance_to(_at[i]) - reach_m - 1.0
+		if reach_m == INF or least <= _far_m[i] or least <= nearest + reach_m:
+			_asked.append(i)
 
 
 static func _low_cm(definition: UnitDefinition) -> int:
@@ -82,14 +114,18 @@ static func _high_cm(definition: UnitDefinition) -> int:
 	return definition.max_range_m * 100 + AttackCommand.RANGE_TOLERANCE_CM
 
 
-## Position `c` by distances alone.
+## Position `c` by distances alone. The inner loop of the AI: what the helpers below do is written
+## out in it.
 func look(c: Vector2) -> Look:
 	var result := Look.new()
 	result.at = c
-	for i in _at.size():
+	var nearest := INF
+	var free := _NO_HIT
+	var shots := PackedInt64Array()
+	for i in _asked:
 		var d := c.distance_to(_at[i])
-		if d < result.nearest_m:
-			result.nearest_m = d
+		if d < nearest:
+			nearest = d
 		if d > _far_m[i]:
 			continue
 		var cm := roundi(d * 100.0)
@@ -101,13 +137,27 @@ func look(c: Vector2) -> Look:
 				result.threats.append(i)
 		if cm > _max_cm or cm < _min_cm:
 			continue
-		var value := _value(i, d, returns)
-		if value == -INF:
+		var step := ceili((d - _effective_m) / _RANGE_STEP_M) if d > _effective_m else 0
+		var back := -1
+		if returns:
+			var far := d - _enemy_effective_m[i]
+			back = ceili(far / _RANGE_STEP_M) if far > 0.0 else 0
+		var key := (((step << _STEP_BITS) + back + 1) << _STEP_BITS) + i
+		var value: Variant = _own_values.get(key)
+		if value == null:
+			value = _worked_out(i, step, back)
+			_own_values[key] = value
+		var steps: int = value
+		if steps == _NO_HIT:
 			continue
-		result.shots.append([-value, i])
-		if not returns:
-			result.free_value = maxf(result.free_value, value)
-	result.shots.sort()
+		shots.append((-steps << _INDEX_BITS) + i)
+		if not returns and steps > free:
+			free = steps
+	shots.sort()
+	result.shots = shots
+	result.nearest_m = nearest
+	if free != _NO_HIT:
+		result.free_value = free * _PRECISION
 	return result
 
 
@@ -123,9 +173,9 @@ func is_safe(found: Look) -> bool:
 
 ## Value of the best shot the unit really has there; -INF without one.
 func value(found: Look) -> float:
-	for shot: Array in found.shots:
-		if can_see(found.at, shot[1]):
-			return -shot[0]
+	for shot in found.shots:
+		if can_see(found.at, found.enemy_of(shot)):
+			return found.value_of(shot)
 	return -INF
 
 
@@ -138,36 +188,32 @@ func can_see(c: Vector2, i: int) -> bool:
 func can_hit(c: Vector2, i: int) -> bool:
 	var d := c.distance_to(_at[i])
 	var cm := roundi(d * 100.0)
-	if cm > _max_cm or cm < _min_cm or _value(i, d, false) == -INF:
+	if cm > _max_cm or cm < _min_cm or not _hurts(i, d):
 		return false
 	return can_see(c, i)
 
 
-## Expected value (AiPlayer.target_score) of a strike at enemy `i` over `d` metres; -INF when no
-## face hits.
-func _value(i: int, d: float, returns: bool) -> float:
-	var step := _step(d, _effective_m)
-	var back := _step(d, _enemy_effective_m[i]) if returns else -1
-	var key := (((step << _STEP_BITS) + back + 1) << _STEP_BITS) + i
-	if not _own_values.has(key):
-		_own_values[key] = _worked_out(i, step, back)
-	return _own_values[key]
+## Whether a strike at enemy `i` over `d` metres has a face that hits.
+func _hurts(i: int, d: float) -> bool:
+	return _hit_on(_unit, _enemies[i], _step(d, _effective_m), 0) > 0
 
 
-func _worked_out(i: int, step: int, back: int) -> float:
+## Expected value (AiPlayer.target_score) in steps of _PRECISION of a strike at enemy `i` in the
+## range steps `step` and, when it can fire back, `back` (else -1); _NO_HIT when no face hits.
+func _worked_out(i: int, step: int, back: int) -> int:
 	var enemy := _enemies[i]
 	var faces := _hit_on(_unit, enemy, step, 0)
 	if faces <= 0:
-		return -INF
+		return _NO_HIT
 	if _unit.definition.is_indirect():
-		return 0.0  # artillery does not choose its place by the target
+		return 0  # artillery does not choose its place by the target
 	var counter := -1
 	if back >= 0:
 		counter = _hit_on(enemy, _unit, back, OrderRules.counter_modifier(enemy))
 	var key := [_unit.definition, _unit.hp, enemy.definition, enemy.hp, faces, counter]
 	if not _values.has(key):
 		var forecast := CombatForecast.of_faces(_state, _unit, enemy, faces, counter)
-		_values[key] = snappedf(AiPlayer.target_score(forecast), _PRECISION)
+		_values[key] = roundi(AiPlayer.target_score(forecast) / _PRECISION)
 	return _values[key]
 
 

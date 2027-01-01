@@ -16,6 +16,8 @@ var _pitch: float
 var _cell_m: float
 ## Lattice index -> cover rank.
 var _cover := {}
+## Point and clearance -> where a unit may stand there, or null (standing_point).
+var _standing := {}
 var _coarse: NavGrid
 ## Coarse cell of a goal -> NavArea searched from it.
 var _fields := {}
@@ -30,6 +32,21 @@ func _init(p_map: TacticalMap, profile: AiProfile) -> void:
 ## Metre position of lattice point `i`.
 func lattice_point(i: Vector2i) -> Vector2:
 	return TacticalSpace.snap(Vector2(i) * _pitch)
+
+
+## `p`, or the nearest place beside it clear of trees, water and buildings for a unit of
+## `definition` in a vehicle-level battle (PlacementRules.settled without the other units, which
+## the caller checks); null when there is none. Remembered: ask it for points that many units
+## weigh.
+func standing_point(p: Vector2, definition: UnitDefinition) -> Variant:
+	var clearance := PlacementRules.clearance_m(definition)
+	var key := Vector3(p.x, p.y, clearance)
+	if not _standing.has(key):
+		var fits := func(q: Vector2) -> bool:
+			return map.passable_at(q) and PlacementRules.ground_blocker(map, q, clearance) == &""
+		var q := p if fits.call(p) else PlacementRules.ring_search(p, fits)
+		_standing[key] = q if fits.call(q) else null
+	return _standing[key]
 
 
 ## How good the cover at lattice point `i` is: defence bonus of the terrain, then woods or buildings

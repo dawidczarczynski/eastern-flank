@@ -24,6 +24,13 @@ func test_all_options() -> void:
 	assert_eq(o["error"], "")
 
 
+func test_vehicles_is_a_tactical_option() -> void:
+	assert_eq(SimulateOptions.parse(PackedStringArray(["5"]))["vehicles"], false)
+	assert_eq(SimulateOptions.parse(PackedStringArray(["5", "--vehicles"]))["vehicles"], true)
+	var wrong := SimulateOptions.parse(PackedStringArray(["5", "--mode=operation", "--vehicles"]))
+	assert_eq(wrong["error"], "wrong_mode_option")
+
+
 func test_missing_count() -> void:
 	assert_true(SimulateOptions.parse(PackedStringArray())["error"] != "")
 

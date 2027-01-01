@@ -75,6 +75,34 @@ func trace(fixed: Vector2, p: Vector2) -> bool:
 	return false
 
 
+## `trace` of many fixed points to one `p` in one call (TASK-292): for each of `fixed`, with `eyes`
+## from `eyes_of`, the metres from it where its ray is blocked, or -1 when the two see each other.
+## `hints` is where to start looking: the last answer for the same points, or zeros.
+func blocked_from(
+	fixed: PackedVector2Array, eyes: PackedFloat64Array, hints: PackedFloat64Array, p: Vector2
+) -> PackedFloat64Array:
+	var result := PackedFloat64Array()
+	var bounds := _map.sight_bounds()
+	if not _always and bounds != null and SightBounds.use_native and bounds.native != null:
+		result = bounds.native.call(&"blocked_from", fixed, eyes, hints, p, _eye(p))
+		for i in result.size() if not _smoke.is_empty() else 0:
+			if result[i] < 0.0 and TacticalLineOfSight.smoke_blocks(fixed[i], p, _smoke):
+				result[i] = 0.0
+		return result
+	for i in fixed.size():
+		_blocked_at[fixed[i]] = maxf(hints[i], 0.0)
+		result.append(-1.0 if trace(fixed[i], p) else _blocked_at[fixed[i]])
+	return result
+
+
+## Eye heights over the sea at `points`, for `blocked_from`.
+func eyes_of(points: PackedVector2Array) -> PackedFloat64Array:
+	var result := PackedFloat64Array()
+	for p in points:
+		result.append(_eye(p))
+	return result
+
+
 ## Where the view from `from` to `to` ends and at what, for a player to read: {"at" (metres),
 ## "cause" (FOREST, BUILDINGS, GROUND, SMOKE)} of the blocker nearest to `from`; {} exactly when the
 ## two see each other. Keeps no answer.

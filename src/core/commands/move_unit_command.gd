@@ -8,6 +8,10 @@ extends Command
 var unit_id: int
 ## Metres (TacticalSpace), snapped to 1 cm.
 var target: Vector2
+## The route validate found and the GameState.revision it holds for: the apply that follows, and a
+## second validate before anything else was ordered, need no new search. {} = none.
+var _route := {}
+var _route_at := Vector2i.ZERO
 
 
 func _init(p_unit_id: int, p_target: Vector2) -> void:
@@ -32,13 +36,22 @@ func validate(state: GameState) -> String:
 		return "not_your_unit"
 	if not state.can_move(unit):
 		return "no_command_points"
-	return Movement.route(state, unit, target, unit.move_budget_left)["problem"]
+	if _route.is_empty() or _route_at != _stamp(state):
+		_route = Movement.route(state, unit, target, unit.move_budget_left)
+		_route_at = _stamp(state)
+	return _route["problem"]
+
+
+static func _stamp(state: GameState) -> Vector2i:
+	return Vector2i(state.get_instance_id() & 0x7FFFFFFF, state.revision)
 
 
 func apply(state: GameState) -> Array[Dictionary]:
 	var unit := state.get_unit(unit_id)
 	var continued := unit.move_interrupted
-	var route := Movement.route(state, unit, target, unit.move_budget_left)
+	var route := _route
+	if route.is_empty() or _route_at != _stamp(state):
+		route = Movement.route(state, unit, target, unit.move_budget_left)
 	var events := MoveUnitCommand.walk(state, unit, route)
 	# command_points_changed (first activation of a limited player) follows the move directly.
 	if not continued:

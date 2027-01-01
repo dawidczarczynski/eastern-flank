@@ -6,6 +6,7 @@ extends RefCounted
 ## success. "--factions=<p0>,<p1>" takes exactly two known faction ids (FactionRegistry);
 ## "--scenario=<name>" one of Scenario.NAMES or Scenario.SIMULATION_NAMES (default
 ## "suwalki_battle").
+## "--vehicles" plays vehicle-level battles (BattleSetup.vehicle_level_default, TASK-292).
 ## TASK-103a: "--mode=tactical|operation" (default tactical). Operation mode adds "--max-rounds=R"
 ## (int >= 1; result "max_rounds", 0 = the operation's own cap), "--battles=auto|played" and
 ## "--out=<path>"; "--scenario" is then an operation id (default "suwalki_gap", checked at run
@@ -16,7 +17,7 @@ const DEFAULT_SEED := 1
 const DEFAULT_MAX_TURNS := 50
 const DEFAULT_OPERATION := "suwalki_gap"
 const OPERATION_ONLY := ["--max-rounds=", "--battles=", "--out="]
-const TACTICAL_ONLY := ["--max-turns=", "--factions="]
+const TACTICAL_ONLY := ["--max-turns=", "--factions=", "--vehicles"]
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
@@ -27,6 +28,7 @@ static func parse(args: PackedStringArray) -> Dictionary:
 		"factions": FactionRegistry.DEFAULT_IDS.duplicate(),
 		"scenario": "suwalki_battle",
 		"verbose": false,
+		"vehicles": false,
 		"mode": "tactical",
 		"max_rounds": 0,
 		"battles": "auto",
@@ -42,6 +44,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 				seen.append(prefix)
 		if arg == "--verbose":
 			result["verbose"] = true
+		elif arg == "--vehicles":
+			result["vehicles"] = true
 		elif arg.begins_with("--seed="):
 			var value := arg.substr("--seed=".length())
 			if not value.is_valid_int():

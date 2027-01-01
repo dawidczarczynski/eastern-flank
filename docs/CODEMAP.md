@@ -7,6 +7,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 
 - `AiFiring` – What one unit could do from a position (TASK-209): which enemies it could hit and with wh… (`ai_firing.gd`)
 - `AiGround` – What the battle AI remembers about one map (TASK-209): the cover of the lattice points it… (`ai_ground.gd`)
+- `AiPlatoons` – The goals of one side's platoons for one turn of a vehicle-level battle (TASK-292), made… (`ai_platoons.gd`)
 - `AiPlayer` – Simple battle AI: every unit moves to a firing position (_firing_destination), attacks th… (`ai_player.gd`)
 - `AiPositions` – The positions one unit can take up now, and the ones worth weighing (TASK-209): the reach… (`ai_positions.gd`)
 - `AiProfile` – Tuning of the operational AI (TASK-102a, GDD "Operational AI"): every number OperationalAi (`ai_profile.gd`)

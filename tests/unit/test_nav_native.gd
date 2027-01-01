@@ -95,3 +95,25 @@ func test_both_searches_give_the_same_area_and_path() -> void:
 	assert_eq(areas[0].cells, areas[1].cells)
 	assert_eq(areas[0].boundary, areas[1].boundary)
 	assert_eq(paths[0], paths[1])
+
+
+## A path asked for before the area is known is the one the area gives (TASK-292).
+func test_a_single_path_equals_the_one_of_the_area() -> void:
+	if not NavGrid.has_native():
+		return
+	var map := TacticalMap.from_grid(Fixtures.mixed_map(9, 6, 5))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 292
+	var found := 0
+	for k in 30:
+		var area := map.bounds_m
+		var from := area.position + area.size * Vector2(rng.randf(), rng.randf())
+		var to := area.position + area.size * Vector2(rng.randf(), rng.randf())
+		var budget := rng.randi_range(0, 300000)
+		var nav := NavGrid.build(map)
+		var alone := nav.find_path(from, to, budget)
+		var known := NavGrid.build(map)
+		known.reachable_area(from, budget)
+		assert_eq(alone, known.find_path(from, to, budget), "%s to %s" % [from, to])
+		found += int(alone["cost"] > 0)
+	assert_true(found > 8 and found < 30, "%d paths" % found)

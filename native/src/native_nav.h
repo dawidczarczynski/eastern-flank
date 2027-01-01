@@ -40,6 +40,12 @@ class NativeNav : public godot::RefCounted {
 	};
 	Block block_of(int p_x0, int p_y0, int p_x1, int p_y1, int p_start,
 			const godot::PackedVector3Array &p_obstacles) const;
+	Block block_within(
+			int p_start, int p_budget, const godot::PackedVector3Array &p_obstacles) const;
+	// NavGrid._search over the block: stops once `p_goal` is settled (-1: searches everything).
+	void settle(const Block &p_block, int p_start, int p_goal, int p_budget,
+			std::vector<int32_t> &r_dist, std::vector<int32_t> &r_parent,
+			std::vector<int32_t> &r_order) const;
 	int64_t segment_cost(const godot::Vector2 &p_a, const godot::Vector2 &p_b, const Block &p_q) const;
 
 protected:
@@ -53,6 +59,10 @@ public:
 	// {"cells", "costs", "rect", "dist", "parent", "boundary"} as in NavArea. `p_start` is open and
 	// `p_budget` in [0, NavArea.UNREACHED).
 	godot::Dictionary search_area(int p_start, int p_budget,
+			const godot::PackedVector3Array &p_obstacles) const;
+	// The way to the cell `p_goal` in the tree of search_area without searching the rest:
+	// {"chain" (cells from the start), "costs"}, empty when the budget does not reach it.
+	godot::Dictionary search_path(int p_start, int p_goal, int p_budget,
 			const godot::PackedVector3Array &p_obstacles) const;
 	// NavGrid._smooth: string pulling over the grid path `p_points` with the costs `p_g`.
 	godot::PackedVector2Array smooth(const godot::PackedVector2Array &p_points,

@@ -1,5 +1,6 @@
 #include "native_nav.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -70,6 +71,8 @@ void NativeNav::_bind_methods() {
 			&NativeNav::setup);
 	ClassDB::bind_method(
 			D_METHOD("search_area", "start", "budget", "obstacles"), &NativeNav::search_area);
+	ClassDB::bind_method(D_METHOD("search_path", "start", "goal", "budget", "obstacles"),
+			&NativeNav::search_path);
 	ClassDB::bind_method(
 			D_METHOD("smooth", "points", "g", "start", "obstacles"), &NativeNav::smooth);
 }
@@ -136,39 +139,27 @@ NativeNav::Block NativeNav::block_of(int p_x0, int p_y0, int p_x1, int p_y1, int
 	return made;
 }
 
-Dictionary NativeNav::search_area(
-		int p_start, int p_budget, const PackedVector3Array &p_obstacles) const {
-	Dictionary result;
-	ERR_FAIL_COND_V(p_start < 0 || p_start >= width * height || straight <= 0, result);
-	ERR_FAIL_COND_V(p_budget < 0 || p_budget >= UNREACHED, result);
-	// The block of cells the budget can reach; one cell more on each side unless the grid ends
-	// there, and the grid's outer ring is closed: no reached cell lies on the block's edge.
-	const int r = MIN(p_budget / (straight * min_cost) + 1, MAX(width, height));
-	const int sy = p_start / width;
-	const int sx = p_start - sy * width;
-	const int x0 = MAX(0, sx - r);
-	const int y0 = MAX(0, sy - r);
-	const int bw = MIN(width - 1, sx + r) - x0 + 1;
-	const int bh = MIN(height - 1, sy + r) - y0 + 1;
-	const size_t n = size_t(bw) * bh;
-	ERR_FAIL_COND_V(sx == 0 || sy == 0 || sx == width - 1 || sy == height - 1, result);
-
-	const Block block = block_of(x0, y0, x0 + bw - 1, y0 + bh - 1, p_start, p_obstacles);
-	const std::vector<int32_t> &q = block.cost;
-	const std::vector<uint8_t> &wet = block.wet;
-	const int start = (sy - y0) * bw + (sx - x0);
-
+void NativeNav::settle(const Block &p_block, int p_start, int p_goal, int p_budget,
+		std::vector<int32_t> &r_dist, std::vector<int32_t> &r_parent,
+		std::vector<int32_t> &r_order) const {
 	// NavGrid._search: Dijkstra with the same binary heap, so equal costs settle in the same order.
-	std::vector<int32_t> dist(n, UNREACHED);
-	std::vector<int32_t> parent(n, 0);
-	std::vector<int32_t> order;
+	const std::vector<int32_t> &q = p_block.cost;
+	const std::vector<uint8_t> &wet = p_block.wet;
+	const int bw = p_block.w;
+	const size_t n = q.size();
+	r_dist.assign(n, UNREACHED);
+	r_parent.assign(n, 0);
+	r_order.clear();
+	std::vector<int32_t> &dist = r_dist;
+	std::vector<int32_t> &parent = r_parent;
+	std::vector<int32_t> &order = r_order;
 	std::vector<Entry> heap;
 	heap.reserve(4096);
 	order.reserve(n / 2);
 	const int offsets[8] = { 1, -1, bw, -bw, bw + 1, bw - 1, -bw + 1, -bw - 1 };
-	dist[start] = 0;
-	parent[start] = -1;
-	heap.push_back({ 0, start });
+	dist[p_start] = 0;
+	parent[p_start] = -1;
+	heap.push_back({ 0, p_start });
 	while (!heap.empty()) {
 		const int32_t idx = heap[0].item;
 		const int32_t g = heap[0].key;
@@ -198,6 +189,9 @@ Dictionary NativeNav::search_area(
 			continue; // A stale entry: the cell was reached cheaper since.
 		}
 		order.push_back(idx);
+		if (idx == p_goal) {
+			return; // Its way is final: every cell on it is settled.
+		}
 		const bool from_river = wet[idx] != 0;
 		for (int k = 0; k < 8; k++) {
 			const int m = idx + offsets[k];
@@ -236,6 +230,75 @@ Dictionary NativeNav::search_area(
 			heap[j] = made;
 		}
 	}
+}
+
+NativeNav::Block NativeNav::block_within(
+		int p_start, int p_budget, const PackedVector3Array &p_obstacles) const {
+	// The block of cells the budget can reach; one cell more on each side unless the grid ends
+	// there, and the grid's outer ring is closed: no reached cell lies on the block's edge.
+	const int r = MIN(p_budget / (straight * min_cost) + 1, MAX(width, height));
+	const int sy = p_start / width;
+	const int sx = p_start - sy * width;
+	return block_of(MAX(0, sx - r), MAX(0, sy - r), MIN(width - 1, sx + r), MIN(height - 1, sy + r),
+			p_start, p_obstacles);
+}
+
+Dictionary NativeNav::search_path(int p_start, int p_goal, int p_budget,
+		const PackedVector3Array &p_obstacles) const {
+	Dictionary result;
+	ERR_FAIL_COND_V(p_start < 0 || p_start >= width * height || straight <= 0, result);
+	ERR_FAIL_COND_V(p_goal < 0 || p_goal >= width * height, result);
+	ERR_FAIL_COND_V(p_budget < 0 || p_budget >= UNREACHED, result);
+	const int sy = p_start / width;
+	const int sx = p_start - sy * width;
+	ERR_FAIL_COND_V(sx == 0 || sy == 0 || sx == width - 1 || sy == height - 1, result);
+	const Block block = block_within(p_start, p_budget, p_obstacles);
+	const int gx = p_goal % width - block.x0;
+	const int gy = p_goal / width - block.y0;
+	if (gx < 0 || gy < 0 || gx >= block.w || gy >= block.h) {
+		return result;
+	}
+	const int goal = gy * block.w + gx;
+	std::vector<int32_t> dist;
+	std::vector<int32_t> parent;
+	std::vector<int32_t> order;
+	settle(block, (sy - block.y0) * block.w + sx - block.x0, goal, p_budget, dist, parent, order);
+	if (dist[goal] == UNREACHED) {
+		return result;
+	}
+	std::vector<int32_t> chain;
+	std::vector<int32_t> costs;
+	for (int32_t i = goal; i >= 0; i = parent[i]) {
+		const int y = i / block.w;
+		chain.push_back((block.y0 + y) * width + block.x0 + (i - y * block.w));
+		costs.push_back(dist[i]);
+	}
+	std::reverse(chain.begin(), chain.end());
+	std::reverse(costs.begin(), costs.end());
+	result["chain"] = packed(chain);
+	result["costs"] = packed(costs);
+	return result;
+}
+
+Dictionary NativeNav::search_area(
+		int p_start, int p_budget, const PackedVector3Array &p_obstacles) const {
+	Dictionary result;
+	ERR_FAIL_COND_V(p_start < 0 || p_start >= width * height || straight <= 0, result);
+	ERR_FAIL_COND_V(p_budget < 0 || p_budget >= UNREACHED, result);
+	const int sy = p_start / width;
+	const int sx = p_start - sy * width;
+	ERR_FAIL_COND_V(sx == 0 || sy == 0 || sx == width - 1 || sy == height - 1, result);
+	const Block block = block_within(p_start, p_budget, p_obstacles);
+	const int x0 = block.x0;
+	const int y0 = block.y0;
+	const int bw = block.w;
+	const int bh = block.h;
+	const int start = (sy - y0) * bw + (sx - x0);
+
+	std::vector<int32_t> dist;
+	std::vector<int32_t> parent;
+	std::vector<int32_t> order;
+	settle(block, start, -1, p_budget, dist, parent, order);
 
 	// NavGrid._outline: directed edges between cell corners, linked into loops.
 	const int cw = bw + 1;

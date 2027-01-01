@@ -32,7 +32,7 @@ const SAMPLE_STEP_M := 16.0
 ## own hex is clear, as in LineOfSight.
 const ENDPOINT_CLEAR_M := TacticalSpace.TILE_PITCH_M / Hex.SQRT3
 ## Tolerance of the clearance and smoke tests (positions are snapped to 1 cm).
-const _EPSILON_M := 0.01
+const EPSILON_M := 0.01
 
 
 ## True when nothing between `a` and `b` blocks the sight line from `eye_a_m` metres above the
@@ -62,7 +62,7 @@ static func _trace(
 ) -> bool:
 	if smoke_blocks(a, b, smoke_zones):
 		return false
-	if a.distance_to(b) <= 2.0 * (ENDPOINT_CLEAR_M + _EPSILON_M):
+	if a.distance_to(b) <= 2.0 * (ENDPOINT_CLEAR_M + EPSILON_M):
 		return true
 	var start := map.ground_m_at(a) + eye_a_m
 	var end := map.ground_m_at(b) + target_m
@@ -73,15 +73,18 @@ static func _trace(
 ## whose sight line runs from height `start` to `end` (metres); -1 when none does. Smoke is not
 ## looked at. The samples are tried outwards from the one nearest `first_m` metres from `a`: the
 ## answer blocked / clear does not depend on it, but a good guess (where a ray beside this one was
-## blocked, SightLines) finds a blocker at once.
+## blocked, SightLines) finds a blocker at once. NativeSight.blocker (native/src/native_sight.cpp)
+## is a copy of this function that returns the same number; change both together.
 static func blocker(
 	map: TacticalMap, a: Vector2, b: Vector2, start: float, end: float, first_m: float
 ) -> float:
 	var length := a.distance_to(b)
-	var clear := ENDPOINT_CLEAR_M + _EPSILON_M
+	var clear := ENDPOINT_CLEAR_M + EPSILON_M
 	if length <= 2.0 * clear:
 		return -1.0
 	var bounds := map.sight_bounds()
+	if bounds != null and SightBounds.use_native and bounds.native != null:
+		return bounds.native.call(&"blocker", a, b, start, end, first_m)
 	var n := ceili(length / SAMPLE_STEP_M)
 	var up := clampi(roundi(first_m / length * n), 1, n - 1)
 	var down := up - 1
@@ -131,11 +134,11 @@ static func blocker(
 
 
 ## Whether the segment a-b passes inside a circle that contains neither end; "inside" = more than
-## _EPSILON_M within the rim, so float noise never decides a tangent ray.
+## EPSILON_M within the rim, so float noise never decides a tangent ray.
 static func smoke_blocks(a: Vector2, b: Vector2, zones: PackedVector3Array) -> bool:
 	for z in zones:
 		var centre := Vector2(z.x, z.y)
-		var radius := z.z - _EPSILON_M
+		var radius := z.z - EPSILON_M
 		if a.distance_to(centre) < radius or b.distance_to(centre) < radius:
 			continue
 		if Geometry2D.get_closest_point_to_segment(centre, a, b).distance_to(centre) < radius:

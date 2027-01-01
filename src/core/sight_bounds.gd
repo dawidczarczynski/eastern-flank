@@ -17,6 +17,10 @@ extends RefCounted
 ## around has all its neighbours (at the map edge the blend jumps from hex to hex) and the grid is
 ## blended at all (authored elevation).
 
+## With the native library (addons/ef_native) the rays run there (`native`, TASK-292): it needs the
+## block heights only, and nothing is learned.
+
+const _NATIVE_CLASS := &"NativeSight"
 ## A block is 2 ^ BLOCK_SHIFT raster cells wide.
 const BLOCK_SHIFT := 2
 ## Slack in metres against rounding, and metres added around a hex when it is stamped.
@@ -25,6 +29,12 @@ const _EDGE_SLACK_M := 1.0
 ## Steepest slope of the blended ground, as a share of the height range per hex size.
 const MAX_SLOPE := 1.2
 
+## The rays run in the native library when it is there; false: always in GDScript.
+static var use_native := true
+
+## NativeSight holding these bounds and heights, or null without the library. It only answers, so
+## copies share it.
+var native: RefCounted
 ## Raster geometry of the cover (LandCover.origin / cell_size in world units) and the map scale.
 var metres_per_unit := 1.0
 var origin := Vector2.ZERO
@@ -84,7 +94,30 @@ static func build(
 			b._swing[i] = INF
 		elif b._swing[i] != INF:
 			b._swing[i] = (b.high[i] - b._low[i]) * slope + _HEIGHT_SLACK_M
+	b.native = b._make_native(heights)
 	return b
+
+
+func _make_native(heights: HexGrid) -> RefCounted:
+	if not ClassDB.class_exists(_NATIVE_CLASS):
+		return null
+	var hexes := Rect2i()
+	for c in heights.coords():
+		hexes = Rect2i(c, Vector2i.ONE) if hexes.size == Vector2i.ZERO else hexes.expand(c)
+		hexes = hexes.expand(c + Vector2i.ONE)
+	var metres := PackedFloat64Array()
+	metres.resize(hexes.size.x * hexes.size.y)
+	metres.fill(NAN)
+	for c in heights.coords():
+		var at := c - hexes.position
+		metres[at.y * hexes.size.x + at.x] = heights.elevation(c)
+	var made: RefCounted = ClassDB.instantiate(_NATIVE_CLASS)
+	made.call(&"set_ground", hexes, metres, heights.authored_elevation, metres_per_unit)
+	made.call(&"set_cover", Vector2i(columns, rows), origin, cell_size, cells, obstacle_m)
+	made.call(&"set_blocks", BLOCK_SHIFT, block_columns, high)
+	var clear := TacticalLineOfSight.ENDPOINT_CLEAR_M + TacticalLineOfSight.EPSILON_M
+	made.call(&"set_rule", TacticalLineOfSight.SAMPLE_STEP_M, clear)
+	return made
 
 
 ## The same bounds with their own learned cells: rays of another thread may use the copy while this
@@ -105,6 +138,7 @@ func copy() -> SightBounds:
 	b._swing = _swing
 	b.cell_top = cell_top.duplicate()
 	b.cell_bottom = cell_bottom.duplicate()
+	b.native = native
 	return b
 
 

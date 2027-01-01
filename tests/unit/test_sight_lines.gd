@@ -78,6 +78,7 @@ func test_rays_on_an_imported_map_match_the_plain_rule() -> void:
 ## TASK-211: the view asks a copy from a worker thread, so rays there must not touch the rules' map.
 func test_a_sight_copy_answers_the_same_and_learns_alone() -> void:
 	var map := _suwalki().map
+	SightBounds.use_native = false
 	var copy := map.sight_copy()
 	var before := map.sight_bounds().cell_top.duplicate()
 	var middle := map.bounds_m.get_center()
@@ -90,6 +91,7 @@ func test_a_sight_copy_answers_the_same_and_learns_alone() -> void:
 	var plain := SightLines.new(map)
 	for i in 40:
 		assert_eq(plain.trace(middle, middle + Vector2.from_angle(i * 0.157) * 900.0), answers[i])
+	SightBounds.use_native = true
 
 
 func test_rays_on_a_hand_made_map_match_the_plain_rule() -> void:
@@ -202,3 +204,57 @@ func test_first_block_agrees_with_the_line_of_sight() -> void:
 	for pair: Array in _pairs(state.map, 150, 2000.0):
 		var seen := state.has_line_of_sight(pair[0], pair[1])
 		assert_eq(lines.first_block(pair[0], pair[1]).is_empty(), seen, "%s" % [pair])
+
+
+## The native ray (native/src/native_sight.cpp) returns exactly the number of the GDScript one,
+## wherever it starts looking.
+func test_native_rays_equal_the_script() -> void:
+	var map := _suwalki().map
+	assert_true(map.sight_bounds().native != null, "run tools/build_native.sh")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 292
+	var different := 0
+	var blocked := 0
+	for pair: Array in _pairs(map, 500, 5000.0):
+		var a: Vector2 = pair[0]
+		var b: Vector2 = pair[1]
+		SightBounds.use_native = false
+		var start := map.ground_m_at(a) + EYE
+		SightBounds.use_native = true
+		different += 1 if map.ground_m_at(a) + EYE != start else 0
+		var end := map.ground_m_at(b) + EYE
+		var first := rng.randf() * a.distance_to(b)
+		var answers: Array[float] = []
+		for native: bool in [true, false]:
+			SightBounds.use_native = native
+			answers.append(TacticalLineOfSight.blocker(map, a, b, start, end, first))
+		different += 1 if answers[0] != answers[1] else 0
+		blocked += 1 if answers[0] >= 0.0 else 0
+	SightBounds.use_native = true
+	assert_eq(different, 0, "native rays that differ from the script")
+	assert_true(blocked > 50 and blocked < 450, "both answers occur (%d blocked)" % blocked)
+
+
+## Many points to one in one call answer as one ray after the other, native or not, in smoke too.
+func test_many_rays_at_once_equal_single_ones() -> void:
+	var state := _suwalki()
+	state.smoke = [{"position": _middle_of_a_clear_ray(state), "radius_m": 125, "owner": 0}]
+	var at := PackedVector2Array()
+	for pair: Array in _pairs(state.map, 60, 3000.0):
+		at.append(pair[0])
+	var middle := state.map.bounds_m.get_center()
+	for native: bool in [true, false]:
+		SightBounds.use_native = native
+		var lines := SightLines.of_state(state)
+		var eyes := lines.eyes_of(at)
+		var hints := PackedFloat64Array()
+		hints.resize(at.size())
+		var different := 0
+		for step in 12:
+			var p := TacticalSpace.snap(middle + Vector2(50.0, 20.0) * step)
+			hints = lines.blocked_from(at, eyes, hints, p)
+			for i in at.size():
+				different += 1 if (hints[i] < 0.0) != state.has_line_of_sight(at[i], p) else 0
+		assert_eq(different, 0, "native %s" % native)
+	SightBounds.use_native = true
+	state.smoke = []

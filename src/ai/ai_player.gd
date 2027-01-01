@@ -30,6 +30,11 @@ extends RefCounted
 ## Orders (TASK-081c, GDD "Unit orders" / "AI use"): rocket artillery that fired from inside an
 ## enemy's maximum range Scoots away (_scoot); after all units acted, units on held objectives
 ## Dig in, and dug infantry there Ambushes (_objective_orders). No Smoke or Blind fire.
+## Vehicle-level battles (TASK-292) plan in three steps: a goal for every platoon (AiPlatoons), then
+## each unit's place near it, then its target. A platoon takes the nearest open objective together,
+## closes in on one common place (_approach) and fires at one target until it is destroyed unless
+## another one is much better (focus_share). Units worn down to pull_back_share, and platoons that
+## fall back, go where no enemy can fire at them (_pull_back).
 ## An interrupted move is planned again with the budget left, at most max_replans times. The AI
 ## does not foresee interruptions.
 
@@ -61,6 +66,8 @@ var _ground: AiGround
 var _values := {}
 var _sight: SightLines
 var _smoke_sight: SightLines
+## The platoons' goals this turn; null in a company-level battle.
+var _platoons: AiPlatoons
 
 
 func _init(p_profile: AiProfile = null) -> void:
@@ -71,6 +78,7 @@ func take_turn(sim: GameSimulation) -> void:
 	var state := sim.state
 	_prepare(state)
 	var goals := _objective_points(state, state.current_player)
+	_plan_platoons(state, goals)
 	for unit in _units_in_order(state, goals):
 		if state.is_over():
 			return
@@ -86,6 +94,8 @@ func take_turn(sim: GameSimulation) -> void:
 		# With a point per order (vehicle-level battles) the attack is paid separately.
 		if target != null and state.can_activate(unit):
 			sim.execute(AttackCommand.new(unit.id, target.id))
+			if _platoons != null:
+				_platoons.plan_of(unit).focus = target.id
 			_scoot(sim, unit)
 	_objective_orders(sim, goals)
 	if state.is_over():
@@ -103,6 +113,12 @@ func _prepare(state: GameState) -> void:
 	_smoke_sight = _sight if state.smoke.is_empty() else SightLines.of_state(state)
 
 
+func _plan_platoons(state: GameState, goals: Array[Vector2]) -> void:
+	_platoons = null
+	if state.vehicle_level:
+		_platoons = AiPlatoons.make(state, state.current_player, goals, profile)
+
+
 ## Moves `unit` to its destination. When an enemy interrupts it, it goes on with the budget left: to
 ## the same place while that is still open to it (the AI knew of every enemy when it chose, so
 ## nothing speaks against it), else, or when it was shot at, to a newly chosen one; at most
@@ -110,22 +126,22 @@ func _prepare(state: GameState) -> void:
 func _move(sim: GameSimulation, unit: Unit, goals: Array[Vector2]) -> bool:
 	var state := sim.state
 	var best: Variant = null
+	var order: MoveUnitCommand = null
 	var hp := -1
 	for i in profile.max_replans + 1:
-		if best == null or unit.hp != hp or not _is_open(state, unit, best):
+		if order != null:
+			order = MoveUnitCommand.new(unit.id, best)
+		if order == null or unit.hp != hp or order.validate(state) != "":
 			best = _destination(state, unit, goals)
 			hp = unit.hp
-		if best == null:
-			return false
-		if best == unit.position or not sim.execute(MoveUnitCommand.new(unit.id, best)):
+			if best == null:
+				return false
+			order = MoveUnitCommand.new(unit.id, best)
+		if best == unit.position or not sim.execute(order):
 			return true
 		if not unit.is_alive() or state.is_over() or not unit.move_interrupted:
 			return true
 	return true
-
-
-func _is_open(state: GameState, unit: Unit, target: Vector2) -> bool:
-	return Movement.route(state, unit, target, unit.move_budget_left)["problem"] == ""
 
 
 ## Scoot (TASK-081c): rocket artillery that fired from within an enemy's maximum range moves, within
@@ -185,10 +201,13 @@ func _objective_orders(sim: GameSimulation, goals: Array[Vector2]) -> void:
 			sim.execute(AmbushCommand.new(unit.id))
 
 
-## The current player's units in the order they act: by id; when the player has limited command
-## points (TASK-091) by descending action score so the points go to the best actions (ties: id).
+## The current player's units in the order they act: by id, or platoon by platoon; when the player
+## has limited command points (TASK-091) by descending action score so the points go to the best
+## actions (ties: id).
 func _units_in_order(state: GameState, goals: Array[Vector2]) -> Array[Unit]:
 	var units := state.units_of(state.current_player)
+	if _platoons != null:
+		units = _platoons.units_in_order()
 	if not state.is_command_limited(state.current_player):
 		return units
 	var scores := {}
@@ -214,10 +233,12 @@ func _action_score(state: GameState, unit: Unit, goals: Array[Vector2]) -> int:
 	var enemies := _enemies(state, unit)
 	var firing := AiFiring.new(state, unit, enemies, _sight, _values)
 	var best := 0
-	for shot: Array in firing.look(from).shots:
-		if not firing.can_see(from, shot[1]):
+	var found := firing.look(from)
+	for shot in found.shots:
+		var index := found.enemy_of(shot)
+		if not firing.can_see(from, index):
 			continue
-		var other := enemies[shot[1]]
+		var other := enemies[index]
 		var damage := mini(AttackCommand.compute_damage(state, unit, other), other.hp)
 		var score := _ATTACK_SCORE + damage + (_KILL_SCORE if damage >= other.hp else 0)
 		best = maxi(best, score)
@@ -234,10 +255,63 @@ func _destination(state: GameState, unit: Unit, goals: Array[Vector2]) -> Varian
 	if not _goals_at(state, unit.position, goals).is_empty():
 		return unit.position
 	var positions := AiPositions.new(state, unit, unit.move_budget_left, _ground, profile)
+	if _platoons != null:
+		return _platoon_destination(state, positions, enemies, goals)
 	var goal: Variant = _nearest_open_goal(state, unit, goals)
 	if goal != null and _metres(unit.position, goal) <= _nearest_m(unit.position, enemies):
 		return _into_goal(state, positions, goal)
 	return null if enemies.is_empty() else _fight(state, positions, enemies, goals)
+
+
+## `_destination` of a direct-fire unit outside every objective, by the goal of its platoon.
+func _platoon_destination(
+	state: GameState, positions: AiPositions, enemies: Array[Unit], goals: Array[Vector2]
+) -> Variant:
+	var unit := positions.unit
+	var plan := _platoons.plan_of(unit)
+	var worn := unit.hp <= unit.definition.max_hp * profile.pull_back_share
+	if not enemies.is_empty() and (worn or plan.goal == AiPlatoons.Goal.FALL_BACK):
+		return _pull_back(state, positions, enemies)
+	if plan.goal == AiPlatoons.Goal.OBJECTIVE:
+		# The first unit walks in; the others cover it from where they can fire, or follow.
+		if not enemies.is_empty() and _is_held(state, unit.owner_id, plan.objective):
+			var own: Array[Vector2] = [plan.objective]
+			var firing: Variant = _firing_destination(state, positions, enemies, own, false)
+			if firing != null:
+				return firing
+		return _into_goal(state, positions, plan.objective)
+	return null if enemies.is_empty() else _fight(state, positions, enemies, goals)
+
+
+func _is_held(state: GameState, player: int, goal: Vector2) -> bool:
+	return state.units_near(goal, state.objectives.radius_m).any(
+		func(u: Unit) -> bool: return u.owner_id == player
+	)
+
+
+## Where a worn-down unit goes: a point no enemy can fire at, best one it can still fire from, then
+## as far from the enemy as it gets; where it stands when that is as good.
+func _pull_back(state: GameState, positions: AiPositions, enemies: Array[Unit]) -> Vector2:
+	var unit := positions.unit
+	var firing := AiFiring.new(state, unit, enemies, _sight, _values, positions.reach_m)
+	var here := firing.look(unit.position)
+	if not here.exposed and firing.is_safe(here):
+		return unit.position
+	var points := positions.candidates(_rings(unit, enemies), [], 0.0)
+	points.append_array(positions.rim().filter(positions.can_use))
+	var entries: Array = []
+	for c in points:
+		var found := firing.look(c)
+		var fires := 0 if found.shots.is_empty() else 1
+		var away := _steps(found.nearest_m)
+		var safe := 0 if found.exposed else 1
+		entries.append([[safe, fires, away, -c.distance_to(unit.position), -c.y, -c.x], found])
+	var actual := func(key: Array, found: AiFiring.Look) -> Array:
+		var real := key.duplicate()
+		real[0] = 1 if key[0] == 1 and firing.is_safe(found) else 0
+		real[1] = 1 if key[1] == 1 and firing.value(found) > -INF else 0
+		return real
+	return _best_position(entries, actual)
 
 
 ## Where a direct-fire unit without an objective to walk into moves: to fire, or towards it.
@@ -246,7 +320,9 @@ func _fight(
 ) -> Vector2:
 	var unit := positions.unit
 	var holding := _is_holding(state, unit.owner_id) and not goals.is_empty()
-	var firing: Variant = _firing_destination(state, positions, enemies, goals, not holding)
+	# A platoon sent to fight leaves the objectives to those that were given one.
+	var places := goals if _platoons == null else ([] as Array[Vector2])
+	var firing: Variant = _firing_destination(state, positions, enemies, places, not holding)
 	if firing != null:
 		return firing
 	# It only defends: it waits at its nearest objective instead of closing in.
@@ -260,8 +336,8 @@ func _into_goal(state: GameState, positions: AiPositions, goal: Vector2) -> Vect
 	var best_key: Array = []
 	if positions.unit.position.distance_to(goal) - state.objectives.radius_m <= positions.reach_m:
 		for point in positions.goal_points(goal, state.objectives.radius_m):
-			var free: Variant = positions.near(point)
-			if free == null:
+			var free: Variant = positions.standing(point)
+			if free == null or not positions.can_use(free):
 				continue
 			var p: Vector2 = free
 			if p.distance_to(goal) > state.objectives.radius_m:
@@ -443,9 +519,7 @@ func _nearest_open_goal(state: GameState, unit: Unit, goals: Array[Vector2]) -> 
 	var best: Variant = null
 	var best_m := 0
 	for goal in goals:
-		var held := state.units_near(goal, state.objectives.radius_m).any(
-			func(u: Unit) -> bool: return u.owner_id == unit.owner_id
-		)
+		var held := _is_held(state, unit.owner_id, goal)
 		var d := _metres(unit.position, goal)
 		if not held and (best == null or d < best_m):
 			best = goal
@@ -521,7 +595,7 @@ func _firing_destination(
 	approach: bool
 ) -> Variant:
 	var unit := positions.unit
-	var firing := AiFiring.new(state, unit, enemies, _sight, _values)
+	var firing := AiFiring.new(state, unit, enemies, _sight, _values, positions.reach_m)
 	var entries: Array = []
 	for c in _firing_candidates(state, positions, enemies, goals):
 		var found := firing.look(c)
@@ -529,7 +603,7 @@ func _firing_destination(
 			continue
 		var cover := profile.cover_weight * state.map.defense_bonus_at(c)
 		var may_be_safe := not found.exposed and found.free_value > -INF
-		var value: float = found.free_value if may_be_safe else -found.shots[0][0]
+		var value: float = found.free_value if may_be_safe else found.value_of(found.shots[0])
 		var travel := c.distance_to(unit.position)
 		var key := [
 			1 if may_be_safe else 0,
@@ -552,7 +626,17 @@ func _firing_destination(
 	var best: Variant = _best_position(entries, actual)
 	if best != null or not approach:
 		return best
-	return _closest_to(positions, _firing_goal(state, firing, unit, enemies))
+	return _closest_to(positions, _approach(state, firing, unit, enemies))
+
+
+## _firing_goal, one for all units of a kind in a platoon.
+func _approach(state: GameState, firing: AiFiring, unit: Unit, enemies: Array[Unit]) -> Vector2:
+	if _platoons == null:
+		return _firing_goal(state, firing, unit, enemies)
+	var known := _platoons.plan_of(unit).approach
+	if not known.has(unit.definition):
+		known[unit.definition] = _firing_goal(state, firing, unit, enemies)
+	return known[unit.definition]
 
 
 ## The candidates of a direct-fire unit with an enemy in range; none when it cannot get into range.
@@ -622,10 +706,14 @@ static func _nearest_m(c: Vector2, enemies: Array[Unit]) -> float:
 
 ## Valid target with the highest target_score; ties: the lowest hp, then the lowest unit id.
 ## Targets it cannot hurt (no die face hits, e.g. a squad at its maximum range against a tank)
-## are skipped. Null when nothing is in range.
+## are skipped. Null when nothing is in range. In a vehicle-level battle the target the unit's
+## platoon fires at comes first unless the best one is better by more than focus_share of its score.
 func _best_target(state: GameState, unit: Unit) -> Unit:
 	var best: Unit = null
 	var best_score := 0.0
+	var focus: Unit = null
+	var focus_score := 0.0
+	var focus_id := _platoons.plan_of(unit).focus if _platoons != null else -1
 	if unit.has_attacked:
 		return null
 	# Ascending ids, so keeping the first of equals keeps the lowest id.
@@ -639,11 +727,16 @@ func _best_target(state: GameState, unit: Unit) -> Unit:
 		if forecast.hit_on <= 0:
 			continue
 		var score := target_score(forecast)
+		if other.id == focus_id:
+			focus = other
+			focus_score = score
 		# Scores within _SCORE_EPSILON tie: forecasts summed over different HP differ in the last bits.
 		var tie := absf(score - best_score) <= _SCORE_EPSILON
 		if best == null or (score > best_score and not tie) or (tie and other.hp < best.hp):
 			best = other
 			best_score = score
+	if focus != null and best_score - focus_score <= profile.focus_share * absf(best_score):
+		return focus
 	return best
 
 

@@ -73,6 +73,8 @@ var _min_cost := 1
 var _offsets := PackedInt32Array()
 ## NativeNav holding this grid, or null without the library (addons/ef_native).
 var _native: RefCounted
+## Start cell, budget and obstacles of the last path searched without its area (_asks_once).
+var _asked_from: Array = []
 var _areas := {}
 var _area_keys: Array = []
 var _paths := {}
@@ -255,24 +257,36 @@ func _find_path(
 	from: Vector2, to: Vector2, budget: int, obstacles: PackedVector3Array
 ) -> Dictionary:
 	var none := {"path": PackedVector2Array(), "cost": -1}
-	var area := reachable_area(from, budget, obstacles)
-	if not area.contains(to):
-		return none
 	var s := cell_of(from)
 	var t := cell_of(to)
-	if s == t:
-		if from == to:
-			return {"path": PackedVector2Array([from]), "cost": 0}
-		# No grid path inside one cell: only the straight segment, if it misses every circle.
-		if not _clear_of(from, to, obstacles):
-			return none
-		return {"path": PackedVector2Array([from, to]), "cost": 0}
-	var chain := area.chain_to(t)
-	var points := PackedVector2Array()
+	var chain := PackedInt32Array()
 	var g := PackedInt32Array()
+	if s != t and _asks_once(s, budget, obstacles):
+		var way := {}
+		if is_open(s) and budget >= 0 and t >= 0 and not _in_a_circle(to, obstacles):
+			var b := mini(budget, _INF - 1)
+			way = _native.call(&"search_path", s, t, b, obstacles)
+		if way.is_empty():
+			return none
+		chain = way["chain"]
+		g = way["costs"]
+	else:
+		var area := reachable_area(from, budget, obstacles)
+		if not area.contains(to):
+			return none
+		if s == t:
+			if from == to:
+				return {"path": PackedVector2Array([from]), "cost": 0}
+			# No grid path inside one cell: only the straight segment, if it misses every circle.
+			if not _clear_of(from, to, obstacles):
+				return none
+			return {"path": PackedVector2Array([from, to]), "cost": 0}
+		chain = area.chain_to(t)
+		for c in chain:
+			g.append(area.cost_of_cell(c))
+	var points := PackedVector2Array()
 	for c in chain:
 		points.append(cell_centre(c))
-		g.append(area.cost_of_cell(c))
 	points[0] = from
 	points[points.size() - 1] = to
 	var path: PackedVector2Array
@@ -281,6 +295,26 @@ func _find_path(
 	else:
 		path = _smooth(points, g, _query_costs(s, obstacles), obstacles)
 	return {"path": path, "cost": g[g.size() - 1]}
+
+
+## Whether only the way to one goal is worth searching (NativeNav.search_path, the same tree): the
+## area is not known yet and this is the first path asked for from there (TASK-292: a unit that
+## walks on after every interruption). A second one searches the area, which answers all others.
+func _asks_once(s: int, budget: int, obstacles: PackedVector3Array) -> bool:
+	if not use_native or _native == null:
+		return false
+	var key := [s, budget, obstacles]
+	if _areas.has(key) or key == _asked_from:
+		return false
+	_asked_from = key
+	return true
+
+
+func _in_a_circle(p: Vector2, circles: PackedVector3Array) -> bool:
+	for circle in circles:
+		if p.distance_to(Vector2(circle.x, circle.y)) < circle.z:
+			return true
+	return false
 
 
 ## Dijkstra from cell `start` over the open cells of `q` (_query_costs) within `budget`. Returns

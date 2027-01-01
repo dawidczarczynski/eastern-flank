@@ -52,6 +52,9 @@ var position_bonus_per_player: Array[int] = []
 ## Command points the current player has left this turn (meaningless while they are unlimited).
 ## Part of snapshot().
 var command_points: int = 0
+## Commands applied so far (GameSimulation): what was worked out at one revision holds until the
+## next one. Not part of the snapshot.
+var revision := 0
 ## Fire-support missions each player has left (TASK-099a), from `Conditions.fire_support`
 ## (Scenario.from_setup). Part of snapshot() once any mission exists.
 var fire_support_left: Array[int] = []
@@ -333,10 +336,20 @@ func min_distance(a: Unit, b: Unit) -> int:
 ## positions with the radius min_distance; ascending id.
 func obstacle_circles(unit: Unit) -> PackedVector3Array:
 	var result := PackedVector3Array()
+	# Definition -> distance; only units of one platoon have their own rule (min_distance).
+	var distances := {}
 	for other in living_units():
-		if other.id != unit.id:
-			var p := other.position
-			result.append(Vector3(p.x, p.y, float(min_distance(unit, other))))
+		if other.id == unit.id:
+			continue
+		var distance: Variant = null
+		if other.platoon == "" or other.platoon != unit.platoon:
+			distance = distances.get(other.definition)
+		if distance == null:
+			distance = min_distance(unit, other)
+			if other.platoon == "" or other.platoon != unit.platoon:
+				distances[other.definition] = distance
+		var p := other.position
+		result.append(Vector3(p.x, p.y, float(distance as int)))
 	return result
 
 

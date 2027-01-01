@@ -22,3 +22,8 @@ The continuous battle map searches a grid of 8 m cells (956 x 661 on Suwalki). I
 - A path to a goal kilometres away whose area is not known yet still costs the whole area (50-110 ms at a budget of 4.5 km). A* would be faster but break ties differently from the area's search tree, so path and area could disagree; not done.
 - An engine upgrade may need a new godot-cpp tag and a rebuild. The binaries must be rebuilt and committed with every change of `native/src`; the comparison test fails only where the results differ, not on a stale but equal library.
 - Float results match because both sides do the same single and double precision operations on x86_64; a build for another architecture must pass the comparison test first.
+
+## Addition (TASK-292, 2027-01-01): rays and single paths
+
+- Measured: with single vehicles (59 + 58 units) an AI turn took up to 5.2 s, of which the rays of moves and positions were about 3 s. `NativeSight` (`native/src/native_sight.cpp`) is a copy of `TacticalLineOfSight.blocker` and `TacticalMap.ground_m_at`; `NativeNav.search_path` is the area search ended at the goal. The slowest turn is now about 1.9 s, together with changes in GDScript.
+- The same rules hold: the GDScript functions stay as reference and fallback, `tests/unit/test_sight_lines.gd` and `tests/unit/test_nav_native.gd` compare the exact numbers, a change to one is a change to both. Maps without a land-cover raster always use GDScript.
