@@ -121,6 +121,11 @@ data). What the layer does and what the owner gives it:
    `CropStripMesh.warm_up_node` for a chunked band; free it in `RealScaleVegetation.end_warm_up`.
    The frame suite's `--compare` fails a warm run with any DRAW compile.
 
+**Cast shadows with a lighter mesh** (TASK-342): a model's `shadow_mesh` draws the same list in the
+shadow passes only. In a forest the shadows cost three times what the visible trees do, and a
+quarter of the leaf cards gives the same shade. Bigger cards shade their own crown more: set their
+size by the mean brightness of a before / after pair, not by equal leaf area.
+
 ## 4. LOD hand-over: exactly one of two draws every item
 
 - Each item switches at **its own point of a band** around the range (`band_share`, a per-item
