@@ -1,6 +1,6 @@
 # TASK-358: Skirmish: ready pictures in the list of places
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation (menu), tools
 - **Depends on**: TASK-356
 - **Sections**: docs/design/hud_v4/skirmish-setup.html

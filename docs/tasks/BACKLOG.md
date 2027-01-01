@@ -57,7 +57,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-355](TASK-355-overlays-on-the-ground.md) | Everything drawn on the battle ground lies on it; outlines in the deployment area | 🟡 in progress | TASK-354 |
 | [TASK-356](TASK-356-skirmish-page-two-sections.md) | Skirmish page in two sections, readable choice of both brigades | 🔵 done | TASK-345d |
 | [TASK-357](TASK-357-main-buttons-call-to-action.md) | Main buttons are calls to action | 🔵 done | TASK-356 |
-| [TASK-358](TASK-358-skirmish-place-pictures.md) | Skirmish: ready pictures in the list of places | 🟣 to playtest | TASK-356 |
+| [TASK-358](TASK-358-skirmish-place-pictures.md) | Skirmish: ready pictures in the list of places | 🔵 done | TASK-356 |
 | [TASK-346g](TASK-346g-hud-v4-operational-map.md) | HUD v4 (7/8): operational map, forces and the turn | 🔵 done | TASK-346a, TASK-346b |
 | [TASK-346j](TASK-346j-hud-v4-map-markers-windows.md) | HUD v4: installation markers and the remaining windows of the operational map | 🔵 done | TASK-346g |
 | [TASK-349](TASK-349-living-land-operational-map.md) | The operational map as a living land in 3D | 🔵 done | TASK-346j |
