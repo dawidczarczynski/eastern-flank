@@ -14,7 +14,12 @@ var facing: float
 func _init(p_unit_id: int, p_position: Vector2, p_facing: float) -> void:
 	unit_id = p_unit_id
 	position = TacticalSpace.snap(p_position)
-	facing = roundi(fposmod(p_facing, TAU) * 1000.0) / 1000.0 if is_finite(p_facing) else 0.0
+	facing = rounded(p_facing)
+
+
+## A bearing as the commands store it: in [0, TAU), whole milliradians; 0 when it is no number.
+static func rounded(bearing: float) -> float:
+	return roundi(fposmod(bearing, TAU) * 1000.0) / 1000.0 if is_finite(bearing) else 0.0
 
 
 func to_dict() -> Dictionary:

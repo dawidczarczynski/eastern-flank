@@ -632,7 +632,6 @@ QUALITY_LOW,Low,Niska
 QUALITY_PERFORMANCE,Performance,Wydajność
 QUALITY_HIGH,High,Wysoka
 UNITS,UNITS,JEDNOSTKI
-"Click to place, Shift + drag to turn","Click to place, Shift + drag to turn","Kliknij, aby postawić; Shift + przeciągnij, aby obrócić"
 "Hold Shift and drag to turn","Hold Shift and drag to turn","Przytrzymaj Shift i przeciągnij, aby obrócić"
 TIP_RESET_PLACES,Takes all your units off the map so you can start over.,Zdejmuje z mapy wszystkie Twoje jednostki. Ustawisz je od nowa.
 MENU_CAMPAIGN,Campaign,Kampania
@@ -916,11 +915,7 @@ Too far for this turn,Too far for this turn,Za daleko na tę turę
 cover +%d,cover +%d,osłona +%d
 effective %s,effective %s,skuteczny %s
 max %s,max %s,maks. %s
-Choose a unit below or press Tab,Choose a unit below or press Tab,Wybierz jednostkę na dole lub naciśnij Tab
 Still to place: %d,Still to place: %d,Do ustawienia: %d
-All in place,All in place,Wszystkie ustawione
-Place for me,Place for me,Ustaw za mnie
-Place your units,Place your units,Ustaw swoje jednostki
 No room left: %d. Move units closer together.,No room left: %d. Move units closer together.,Brak miejsca dla: %d. Ustaw jednostki ciaśniej.
 Outside your zone,Outside your zone,Poza twoją strefą
 Too many trees,Too many trees,Za dużo drzew
@@ -1215,3 +1210,32 @@ North Korean Infantry Battalion,North Korean Infantry Battalion,Północnokorea�
 North Korean Infantry Battalion (2nd),North Korean Infantry Battalion (2nd),2. Północnokoreański Batalion Piechoty
 %s: closed,%s: closed,%s: granica zamknięta
 %s goes here too. The second to arrive is halted.,%s goes here too. The second to arrive is halted.,"%s też tu jedzie. Druga formacja, która dotrze, zostanie zatrzymana."
+PLATOON %s,%s platoon,%s pluton
+PLATOON_OF %s %s,"%s, %s",%s %s
+Place the rest for me,Place the rest for me,Ustaw resztę za mnie
+Your platoons,Your platoons,Twoje plutony
+Your units,Your units,Twoje jednostki
+Place your units: %d left,Place your units: %d left,"Ustaw swoje jednostki, zostało: %d"
+Everyone is placed,Everyone is placed,Wszyscy ustawieni
+%d of %d platoons placed,%d of %d platoons placed,Ustawione plutony: %d z %d
+%d of %d units placed,%d of %d units placed,Ustawione jednostki: %d z %d
+DEPLOY_HINT_PLATOONS,"Click a platoon, then its place on the map. Or drag it there.","Kliknij pluton, a potem miejsce na mapie. Możesz go też przeciągnąć."
+DEPLOY_HINT_UNITS,"Click a unit, then its place on the map. Or drag it there.","Kliknij jednostkę, a potem miejsce na mapie. Możesz ją też przeciągnąć."
+DEPLOY_HINT_MOVE,"To move a platoon click its symbol, to move one vehicle click the vehicle.","Klik w symbol przesuwa pluton, klik w pojazd tylko ten pojazd."
+DEPLOY_HINT_MOVE_UNITS,To move a unit click it on the map or in the list.,"Aby przesunąć jednostkę, kliknij ją na mapie lub na liście."
+DEPLOY_HINT_HAND %s,%s: click its place on the map. Esc puts it back.,%s: kliknij miejsce na mapie. Esc odkłada.
+PLATOON_CARRIERS_ONE %d,%d carrier,%d transporter
+PLATOON_CARRIERS_FEW %d,%d carriers,%d transportery
+PLATOON_CARRIERS_MANY %d,%d carriers,%d transporterów
+PLATOON_SQUADS_ONE %d,%d squad,%d drużyna
+PLATOON_SQUADS_FEW %d,%d squads,%d drużyny
+PLATOON_SQUADS_MANY %d,%d squads,%d drużyn
+PLATOON_TANKS_ONE %d,%d tank,%d czołg
+PLATOON_TANKS_FEW %d,%d tanks,%d czołgi
+PLATOON_TANKS_MANY %d,%d tanks,%d czołgów
+PLATOON_GUNS_ONE %d,%d howitzer,%d haubica
+PLATOON_GUNS_FEW %d,%d howitzers,%d haubice
+PLATOON_GUNS_MANY %d,%d howitzers,%d haubic
+PLATOON_LAUNCHERS_ONE %d,%d launcher,%d wyrzutnia
+PLATOON_LAUNCHERS_FEW %d,%d launchers,%d wyrzutnie
+PLATOON_LAUNCHERS_MANY %d,%d launchers,%d wyrzutni

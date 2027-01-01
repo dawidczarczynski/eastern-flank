@@ -12,6 +12,8 @@ const MAX_HEIGHT := 54.0
 const MIN_WIDTH := 88.0
 const PAD := 9.0
 const CAPTION_Y := 69.0  # middle of the name line
+## The same for a name with a second line under it.
+const TWO_LINES_Y := Vector2(66, 79)
 const FONT_SIZE := 11
 const DOTS_GAP := 6.0
 const SPENT_ALPHA := 0.38
@@ -31,6 +33,8 @@ var nato := true:
 			picture.material = _picture.material
 var metres := Vector2(8, 3)  # length and height of what the drawing shows
 var caption := ""
+## Under the name ("2nd platoon"); "" = one line. Set before set_strength, which lays out.
+var second := ""
 var squad := false:
 	set(value):
 		squad = value
@@ -100,6 +104,7 @@ func apply_hud_size() -> void:
 	var text := HudPaint.text_width(caption, FONT_SIZE, true)
 	if strength_max > 0:
 		text += HudSize.px(DOTS_GAP) + HudPaint.dots_width(strength_max)
+	text = maxf(text, HudPaint.text_width(second, FONT_SIZE, true))
 	var row := (copies - 1) * COPY_STEP.x
 	var inner := maxf(HudSize.px(maxf(drawing_size().x + row, MIN_WIDTH)), text)
 	custom_minimum_size = Vector2(
@@ -143,7 +148,7 @@ func _draw() -> void:
 	var left := HudSize.px(PAD)
 	_picture.modulate.a = self_modulate.a * (SPENT_ALPHA if spent and not selected else 1.0)
 	var ink := HudColors.ICE if selected else HudColors.SOFT
-	var middle := HudSize.px(CAPTION_Y)
+	var middle := HudSize.px(CAPTION_Y if second == "" else TWO_LINES_Y.x)
 	var baseline := HudPaint.centred_baseline(middle, FONT_SIZE, selected)
 	HudPaint.text(
 		self, Vector2(left, baseline), caption, FONT_SIZE, ink, selected, HudPaint.Align.LEFT, false
@@ -152,6 +157,10 @@ func _draw() -> void:
 	HudPaint.dots(
 		self, Vector2(left, middle), strength, strength_max, HudColors.ICE, HudColors.SOFT
 	)
+	if second != "":
+		var below := HudPaint.centred_baseline(HudSize.px(TWO_LINES_Y.y), FONT_SIZE, selected)
+		var at := Vector2(HudSize.px(PAD), below)
+		HudPaint.text(self, at, second, FONT_SIZE, ink, selected, HudPaint.Align.LEFT, false)
 	if has_focus() or pose == &"focus":
 		draw_rect(Rect2(Vector2.ZERO, size).grow(-2.5), HudColors.ICE, false, 1.0)
 

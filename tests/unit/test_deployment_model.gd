@@ -3,6 +3,7 @@ extends TestCase
 ## HUD says; nothing of it tells about the hidden enemy.
 
 const Fixtures := preload("res://tests/fixtures.gd")
+const SQUAD := preload("res://data/units/pl_mech_infantry.tres")
 const CSV_PATH := "res://assets/i18n/strings.csv"
 
 var state: GameState
@@ -57,91 +58,109 @@ func test_a_hidden_enemy_is_never_named() -> void:
 	assert_eq(_text(enemy.position), "Blocked ground")
 
 
-func test_tab_goes_round_the_own_units() -> void:
-	assert_eq(DeploymentModel.next_unit(state, 0, -1), first)
-	assert_eq(DeploymentModel.next_unit(state, 0, first.id), second)
-	assert_eq(DeploymentModel.next_unit(state, 0, second.id), first)
-	assert_true(DeploymentModel.next_unit(state, 5, -1) == null)
+func _slots_of(of: GameState) -> Array[Dictionary]:
+	return DeploymentModel.slots(of, 0, BattleNames.new(of, 0))
 
 
-func test_tab_takes_the_next_unit_still_to_place() -> void:
+func test_tab_goes_round_the_slots() -> void:
+	var slots := _slots_of(state)
+	var keys := [str(first.id), str(second.id)]
+	assert_eq(slots.map(func(s: Dictionary) -> String: return s["key"]), keys)
+	assert_eq(DeploymentModel.next_slot(slots, "")["key"], keys[0])
+	assert_eq(DeploymentModel.next_slot(slots, keys[0])["key"], keys[1])
+	assert_eq(DeploymentModel.next_slot(slots, keys[1])["key"], keys[0])
+	assert_true(DeploymentModel.next_slot([] as Array[Dictionary], "").is_empty())
+
+
+func test_tab_takes_the_next_slot_still_to_place() -> void:
 	var by_hand := _by_hand(3)
 	var units := by_hand.units_of(0)
-	assert_eq(DeploymentModel.next_unit(by_hand, 0, -1), units[0])
+	var key := func(i: int) -> String: return str(units[i].id)
 	assert_true(_place(by_hand, units[1]))
-	assert_eq(DeploymentModel.next_unit(by_hand, 0, units[0].id), units[2], "past the placed one")
-	assert_eq(DeploymentModel.next_unplaced(by_hand, 0, units[2].id), units[0], "round again")
+	var slots := _slots_of(by_hand)
+	assert_eq(DeploymentModel.next_slot(slots, key.call(0))["key"], key.call(2), "past the placed")
+	assert_eq(DeploymentModel.next_unplaced(slots, key.call(2))["key"], key.call(0), "round again")
 	assert_true(_place(by_hand, units[0]))
 	assert_true(_place(by_hand, units[2]))
-	assert_true(DeploymentModel.next_unplaced(by_hand, 0, units[0].id) == null)
-	assert_eq(DeploymentModel.next_unit(by_hand, 0, units[0].id), units[1])
+	slots = _slots_of(by_hand)
+	assert_true(DeploymentModel.next_unplaced(slots, key.call(0)).is_empty())
+	assert_eq(DeploymentModel.next_slot(slots, key.call(0))["key"], key.call(1))
 
 
 func test_the_hud_view_counts_the_own_side_only() -> void:
-	var view := DeploymentModel.hud_view(state, 0, second.id)
-	assert_eq([view["units"], view["left"], view["picked_id"]], [2, 0, second.id])
-	assert_eq(DeploymentModel.hud_view(state, 0, -1)["picked_id"], -1)
+	var names := BattleNames.new(state, 0)
+	var view := DeploymentModel.hud_view(state, 0, names, str(second.id), second.id)
+	assert_eq(
+		[view["slots"].size(), view["left"], view["picked_id"], view["platoons"]],
+		[2, 0, second.id, false]
+	)
+	assert_eq(DeploymentModel.hud_view(state, 0, names)["picked_id"], -1)
 
 
 func test_the_hud_while_the_units_are_placed_by_hand() -> void:
 	var by_hand := _by_hand(2)
 	var units := by_hand.units_of(0)
+	var names := BattleNames.new(by_hand, 0)
 	assert_true(_place(by_hand, units[0]))
 	var hud := BattleHud.new()
 	hud.setup(0)
 	hud.set_deployment_task("Hold the farm.")
-	hud.set_deployment(DeploymentModel.hud_view(by_hand, 0, units[1].id), by_hand)
+	var key := str(units[1].id)
+	hud.set_deployment(DeploymentModel.hud_view(by_hand, 0, names, key, units[1].id), by_hand)
 	hud.refresh(by_hand)  # a refresh in the middle of the phase keeps it
 	assert_eq(
-		hud.heading_words(), PackedStringArray([hud.tr("Place your units"), "Hold the farm."])
+		hud.heading_words(),
+		PackedStringArray([hud.tr("Place your units: %d left") % 1, "Hold the farm."])
 	)
 	assert_false(hud.line.visible, "the heading stands in the time line's place")
-	var slots := hud.ribbon.slots()
-	assert_eq(slots.size(), 2, "the own units only")
-	assert_true(slots[0].spent and slots[0].caption.ends_with(BattleRibbonModel.TICK))
-	assert_false(slots[1].spent)
-	assert_true(slots[1].button_pressed, "the unit in hand")
-	assert_eq(hud.ribbon.count_text(), hud.tr("Still to place: %d") % 1)
-	assert_true(hud.ribbon.end_turn.disabled, "not before all are placed")
-	assert_false(hud.ribbon.place_rest.disabled)
-	assert_eq(hud.ribbon.end_turn.text, hud.tr("Start battle"))
-	assert_true(hud.button(BattleHud.ACTION_RESET_PLACES).visible)
+	assert_false(hud.ribbon.visible, "the list and the bar stand in the ribbon's")
+	var list := hud.deployment_list
+	assert_eq(list.slot(str(units[0].id)).state, DeploymentSlot.State.PLACED)
+	assert_true(list.slot(str(units[0].id)).text().begins_with(DeploymentSlot.TICK))
+	assert_eq(list.slot(key).state, DeploymentSlot.State.IN_HAND)
+	assert_true(list.hint_text().contains(names.unit_name(units[1])), list.hint_text())
+	var bar := hud.deployment_bar
+	assert_eq(bar.count_text(), hud.tr("%d of %d units placed") % [1, 2])
+	assert_true(bar.start.disabled, "not before all are placed")
+	assert_true(bar.place_rest.visible and not bar.place_rest.disabled)
 	assert_true(_place(by_hand, units[1]))
-	hud.set_deployment(DeploymentModel.hud_view(by_hand, 0, -1))
-	assert_false(hud.ribbon.end_turn.disabled)
-	assert_true(hud.ribbon.place_rest.disabled)
-	assert_eq(hud.ribbon.count_text(), hud.tr("All in place"))
+	hud.set_deployment(DeploymentModel.hud_view(by_hand, 0, names))
+	assert_false(bar.start.disabled)
+	assert_false(bar.place_rest.visible)
+	assert_eq(hud.heading_words()[0], hud.tr("Everyone is placed"))
 	hud.set_deployment({})
 	hud.refresh(by_hand)
-	assert_true(hud.line.visible)
+	assert_true(hud.line.visible and hud.ribbon.visible)
 	assert_eq(hud.heading_words().size(), 0)
-	assert_eq(hud.ribbon.end_turn.text, hud.tr("End turn"))
-	assert_false(hud.ribbon.place_rest.visible)
-	assert_false(hud.button(BattleHud.ACTION_RESET_PLACES).visible)
+	assert_false(list.visible or bar.visible)
 	hud.free()
 
 
-func test_a_platoon_has_one_slot_that_counts_and_offers_its_next_unit() -> void:
-	var by_hand := _by_hand(BattleRibbonModel.SINGLE_MAX + 2)
+func test_a_platoon_has_one_slot_with_its_make_up() -> void:
+	var by_hand := _by_hand(BattleRibbonModel.SINGLE_MAX + 2, SQUAD)
 	var units := by_hand.units_of(0)
+	for i in units.size():
+		units[i].platoon = "a" if i < 6 else "b"
 	assert_true(_place(by_hand, units[0]))
-	var knowledge := BattleKnowledge.new(0)
-	var model := BattleRibbonModel.build(by_hand, knowledge, BattleNames.new(by_hand, 0), -1, true)
-	var slot: Dictionary = model["slots"][0]
-	assert_eq(model["slots"].size(), 1, "no platoons here: by type")
-	assert_true(slot["name"].ends_with("1/%d" % units.size()), slot["name"])
-	assert_eq(slot["next"], units[1].id)
-	assert_false(slot["spent"])
-	assert_eq(model["can_act"], Vector2i(units.size() - 1, units.size()))
+	var slots := _slots_of(by_hand)
+	assert_eq(slots.size(), 2)
+	assert_eq([slots[0]["platoon"], slots[0]["ids"].size(), slots[0]["placed"]], ["a", 6, 1])
+	assert_false(DeploymentModel.is_placed(slots[0]))
+	assert_eq(slots[0]["parts"], [["PLATOON_SQUADS", 6]])
+	assert_eq(DeploymentModel.slot_of(slots, units[7].id)["key"], "b")
+	var names := BattleNames.new(by_hand, 0)
+	var view := DeploymentModel.hud_view(by_hand, 0, names, "b")
+	assert_eq([view["left"], view["hand_name"]], [2, names.platoon_name("b")])
+	assert_true(view["platoons"])
 
 
 ## A battle with `count` own units, to be placed by hand.
-func _by_hand(count: int) -> GameState:
+func _by_hand(count: int, definition := Fixtures.infantry()) -> GameState:
 	var made := Fixtures.battle(Fixtures.plains_grid(14), 2, 1)
 	for i in count:
 		@warning_ignore("integer_division")
 		var tile := Vector2i(-7 + i / 4, i % 4)
-		made.add_unit(0, Fixtures.infantry(), Fixtures.at(tile))
+		made.add_unit(0, definition, Fixtures.at(tile))
 	made.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(8, 0)))
 	assert_true(
 		GameSimulation.new(made).execute(BeginDeploymentCommand.new([0] as Array[int], true))
@@ -190,16 +209,26 @@ func test_every_text_is_translated() -> void:
 		DeploymentModel.TREES,
 		DeploymentModel.BLOCKED,
 		DeploymentModel.TOO_CLOSE,
-		DeploymentScreen.PROMPT,
-		DeploymentScreen.IDLE_PROMPT,
 		DeploymentScreen.LEFT_TEXT,
-		"Deploy",
-		"Esc back",
-		"Place your units",
-		"Place for me",
+		"Your platoons",
+		"Your units",
+		"Place your units: %d left",
+		"Everyone is placed",
+		"%d of %d platoons placed",
+		"%d of %d units placed",
+		"Place the rest for me",
+		"DEPLOY_HINT_PLATOONS",
+		"DEPLOY_HINT_UNITS",
+		"DEPLOY_HINT_MOVE",
+		"DEPLOY_HINT_MOVE_UNITS",
+		"DEPLOY_HINT_HAND %s",
+		"PLATOON %s",
+		"PLATOON_OF %s %s",
 		"Start battle",
-		"All in place",
 		"No room left: %d. Move units closer together.",
 	]
+	for word: String in DeploymentModel.PARTS.values():
+		for form: String in ["ONE", "FEW", "MANY"]:
+			used.append("%s_%s %%d" % [word, form])
 	for key: String in used:
 		assert_true(keys.has(key), key)

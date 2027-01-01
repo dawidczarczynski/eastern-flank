@@ -112,6 +112,17 @@ static func slots(
 	return result
 
 
+## The same for the units of one platoon, from the platoon's anchor.
+static func offsets(definitions: Array[UnitDefinition], rules: ExpansionRules) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var counts := {false: 0, true: 0}  # vehicles, squads so far
+	for definition in definitions:
+		var squad := definition.unit_class == &"infantry"
+		result.append(_in_platoon(definition.unit_class, counts[squad], rules))
+		counts[squad] += 1
+	return result
+
+
 ## The offset of unit `n` of its kind in a platoon from the platoon's anchor.
 static func _in_platoon(unit_class: StringName, n: int, rules: ExpansionRules) -> Vector2:
 	match unit_class:

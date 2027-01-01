@@ -48,14 +48,14 @@ func test_own_units_of_one_type_are_numbered_and_keep_their_number() -> void:
 
 func test_units_of_a_platoon_carry_its_number() -> void:
 	_platoons(2, 3)
-	assert_eq(names.platoon_name("a/p1"), "Rosomak 2")
+	assert_eq(names.platoon_name("a/p1"), "Rosomak, 2nd platoon")
 	assert_eq(names.unit_name(state.units_of(0)[4]), "Rosomak 2.2")
 
 
 func test_a_platoon_with_a_squad_is_called_after_its_vehicle() -> void:
 	_unit(&"pl_mech_infantry", 0, 0).platoon = "a/p1"
 	_unit(&"rosomak", 0, 1).platoon = "a/p1"
-	assert_eq(names.platoon_name("a/p1"), "Rosomak 1")
+	assert_eq(names.platoon_name("a/p1"), "Rosomak, 1st platoon")
 	assert_eq(names.platoon_type("a/p1"), &"rosomak")
 
 

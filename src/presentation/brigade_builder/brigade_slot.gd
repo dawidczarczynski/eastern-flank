@@ -143,12 +143,12 @@ func _draw() -> void:
 			if not full:
 				draw_rect(box, EMPTY_FILL)
 			else:
-				_gradient(box)
+				paint_gradient(self, box, FULL_TOP, FULL_BOTTOM)
 				var lit := not dragging and (_hovered or has_focus())
 				line = HudColors.ICE if lit else DASH
-	_frame(box, line, dashed)
+	paint_frame(self, box, line, dashed)
 	if has_focus() and not _focus_by_mouse:
-		_frame(box.grow(-1.0), HudColors.ICE, false)
+		paint_frame(self, box.grow(-1.0), HudColors.ICE, false)
 	if not full:
 		return
 	if drawing.texture == null:
@@ -179,7 +179,8 @@ func _notification(what: int) -> void:
 		queue_redraw()
 
 
-func _gradient(box: Rect2) -> void:
+## Also for the slots of the deployment (DeploymentSlot).
+static func paint_gradient(item: CanvasItem, box: Rect2, top: Color, bottom: Color) -> void:
 	var corners := PackedVector2Array(
 		[
 			box.position,
@@ -188,13 +189,13 @@ func _gradient(box: Rect2) -> void:
 			Vector2(box.position.x, box.end.y)
 		]
 	)
-	draw_polygon(corners, PackedColorArray([FULL_TOP, FULL_TOP, FULL_BOTTOM, FULL_BOTTOM]))
+	item.draw_polygon(corners, PackedColorArray([top, top, bottom, bottom]))
 
 
-func _frame(box: Rect2, ink: Color, dashed: bool) -> void:
+static func paint_frame(item: CanvasItem, box: Rect2, ink: Color, dashed: bool) -> void:
 	var inner := box.grow(-0.5)
 	if not dashed:
-		draw_rect(inner, ink, false, 1.0)
+		item.draw_rect(inner, ink, false, 1.0)
 		return
 	var corners := [
 		inner.position,
@@ -203,4 +204,4 @@ func _frame(box: Rect2, ink: Color, dashed: bool) -> void:
 		Vector2(inner.position.x, inner.end.y)
 	]
 	for i in 4:
-		draw_dashed_line(corners[i], corners[(i + 1) % 4], ink, 1.0, HudSize.px(4.0))
+		item.draw_dashed_line(corners[i], corners[(i + 1) % 4], ink, 1.0, HudSize.px(4.0))

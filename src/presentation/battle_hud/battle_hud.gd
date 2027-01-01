@@ -5,11 +5,11 @@ extends Control
 ## time line at the top, plain buttons at the top left, the ribbon with the player's units and End
 ## turn, one line of facts over it, the minimap, and in the enemy's turn red edges and what happened
 ## in words. Shows what the pure models in this folder say and only reports clicks. The orders on
-## the map are BattleOrdersController's; deployment, pause and the result keep their earlier look
-## (TASK-346f).
+## the map are BattleOrdersController's. While the units are placed the list and the bar of the
+## deployment (TASK-359) stand in the place of the ribbon.
 
 signal end_turn_pressed
-## "Place for me" in the deployment phase.
+## "Place the rest for me" in the deployment phase.
 signal place_rest_pressed
 signal report_pressed
 ## The ways on from the result of a single battle.
@@ -57,11 +57,15 @@ const SLIDE_SECONDS := 0.25
 var line := HudTimeLine.new()
 var menu := HudButton.new()
 var ribbon := BattleRibbon.new()
+## The deployment phase: the platoons at the left and the bar along the lower edge.
+var deployment_list := DeploymentList.new()
+var deployment_bar: DeploymentBar
 ## The end of the battle; everything else of the HUD is hidden while it shows.
 var result_screen: BattleResultScreen
 ## In the time line's place while the units are placed.
 var _heading := VBoxContainer.new()
 var _heading_title := HudMapText.new("", 14, Color.WHITE, true)
+var _steps := DeploymentSteps.new()
 var _heading_task := HudMapText.new("", 12, HEADING_INK)
 var _task := ""  # the mission sentence
 var _knowledge := BattleKnowledge.new()
@@ -110,6 +114,8 @@ func setup(human_player: int, knowledge: BattleKnowledge = null) -> void:
 	_build_shades()
 	add_child(_notes)
 	add_child(line)
+	deployment_list.hide()
+	add_child(deployment_list)
 	menu.focus_mode = Control.FOCUS_NONE
 	menu.pressed.connect(func() -> void: menu_pressed.emit())
 	add_child(menu)
@@ -119,17 +125,21 @@ func setup(human_player: int, knowledge: BattleKnowledge = null) -> void:
 		var button := HudButton.new("", HudButton.Kind.PLAIN, id == ACTION_FIRE_SUPPORT)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(func() -> void: action_pressed.emit(id))
-		_row.add_child(button)
 		_buttons[id] = button
+		if id != ACTION_RESET_PLACES:  # it stands in the deployment's bar
+			_row.add_child(button)
+	deployment_bar = DeploymentBar.new(button(ACTION_RESET_PLACES))
+	deployment_bar.hide()
+	deployment_bar.place_rest.pressed.connect(func() -> void: place_rest_pressed.emit())
+	deployment_bar.start.pressed.connect(func() -> void: end_turn_pressed.emit())
 	button(ACTION_FIRE_SUPPORT).hide()  # shown once the side has missions
-	button(ACTION_RESET_PLACES).hide()  # only while the units are placed
 	button(ACTION_OBJECTIVES).hide()  # only a campaign battle has a briefing
 	add_child(_facts)
 	add_child(_minimap)
 	ribbon.unit_chosen.connect(func(id: int) -> void: unit_chosen.emit(id))
 	ribbon.end_turn_pressed.connect(func() -> void: end_turn_pressed.emit())
-	ribbon.place_rest_pressed.connect(func() -> void: place_rest_pressed.emit())
 	add_child(ribbon)
+	add_child(deployment_bar)
 	_build_heading()
 	_log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_log_box)
@@ -149,10 +159,19 @@ func apply_hud_size() -> void:
 	_heading.offset_top = HEADING_TOP * k
 	menu.position = EDGE * k
 	menu.reset_size()
+	var placing := not _deployment.is_empty()
 	_row.position = Vector2(EDGE.x, EDGE.y + HudButton.HEIGHT + ROW_GAP) * k
+	if placing:  # in one row, over the list
+		_row.position = menu.position + Vector2(menu.size.x + ROW_GAP * k, 0.0)
 	_row.add_theme_constant_override(&"separation", roundi(ROW_GAP * k))
 	_row.reset_size()
-	_facts.position = Vector2(EDGE.x * k, size.y - (HudRibbon.HEIGHT + FACTS_ABOVE) * k)
+	var left := DeploymentList.WIDTH if placing else 0.0
+	var below := DeploymentBar.HEIGHT if placing else HudRibbon.HEIGHT
+	_facts.position = Vector2((left + EDGE.x) * k, size.y - (below + FACTS_ABOVE) * k)
+	for centred: Control in [_heading, _notices]:  # over the part of the map that is free
+		centred.offset_left = left * k * 0.5
+		centred.offset_right = left * k * 0.5
+	_heading.add_theme_constant_override(&"separation", roundi(4.0 * k))
 	_place_notices()
 	_notices.add_theme_constant_override(&"separation", roundi(6.0 * k))
 	_place_log()
@@ -176,10 +195,10 @@ func refresh_texts() -> void:
 			tip if words[1] == "" else "%s\n%s" % [tip, tr("Key %s") % words[1]]
 		)
 	_mission.tooltip_text = tr("TIP_MISSION")
-	ribbon.end_turn.text = tr("End turn") if _deployment.is_empty() else tr("Start battle")
-	ribbon.place_rest.text = tr("Place for me")
-	_heading_title.text = tr("Place your units")
+	ribbon.end_turn.text = tr("End turn")
+	deployment_bar.refresh_texts()
 	ribbon.refresh_texts()
+	_show_deployment()
 	apply_hud_size()
 
 
@@ -219,11 +238,8 @@ func _use(state: GameState) -> void:
 
 
 func _show_ribbon() -> void:
-	if not _deployment.is_empty():
-		_selected = _deployment["picked_id"]
-	ribbon.show_model(
-		BattleRibbonModel.build(_state, _knowledge, _names, _selected, not _deployment.is_empty())
-	)
+	if _deployment.is_empty():
+		ribbon.show_model(BattleRibbonModel.build(_state, _knowledge, _names, _selected))
 
 
 func _show_turn(turn: int, player: int, caught_up := false) -> void:
@@ -276,7 +292,8 @@ func button(id: StringName) -> HudButton:
 
 ## Every button that is not in the menu or a window (the controller hooks the click sound).
 func buttons() -> Array[BaseButton]:
-	var all: Array[BaseButton] = [menu, ribbon.end_turn, ribbon.place_rest]
+	var all: Array[BaseButton] = [menu, ribbon.end_turn]
+	all.append_array([deployment_bar.place_rest, deployment_bar.start])
 	for id: StringName in _buttons:
 		all.append(_buttons[id])
 	if result_screen != null:
@@ -285,12 +302,13 @@ func buttons() -> Array[BaseButton]:
 
 
 ## Whether the player may act: End turn, or in the deployment phase Start battle (once all units
-## are placed) and "Place for me" (while some are not).
+## are placed) and "Place the rest for me" (while some are not).
 func set_end_enabled(enabled: bool) -> void:
 	_end_enabled = enabled
 	var left: int = _deployment.get("left", 0)
-	ribbon.end_turn.disabled = not enabled or left > 0
-	ribbon.place_rest.disabled = not enabled or left == 0
+	ribbon.end_turn.disabled = not enabled
+	deployment_bar.start.disabled = not enabled or left > 0
+	deployment_bar.place_rest.disabled = not enabled or left == 0
 
 
 ## The mission in one sentence, under "Place your units".
@@ -460,22 +478,43 @@ func set_deployment(view: Dictionary, state: GameState = null) -> void:
 	_deployment = view
 	var on := not view.is_empty()
 	if on != was_on:
-		button(ACTION_RESET_PLACES).visible = on
 		button(ACTION_RESET_VIEW).visible = not on
 		if FireSupportModel.shown(_fire_support_start):
 			button(ACTION_FIRE_SUPPORT).visible = not on
-		ribbon.end_turn.text = tr("Start battle") if on else tr("End turn")
-		ribbon.place_rest.visible = on
+		ribbon.visible = not on
+		deployment_list.visible = on
+		deployment_bar.visible = on
 		_heading.visible = on
 		line.visible = not on
 		_mission.visible = not on and _mission.text != ""
 		_row.reset_size()
-		if not on:
-			_selected = -1
+		_selected = -1
+		apply_hud_size()
 	set_end_enabled(_end_enabled)
+	_show_deployment()
 	if _state != null and on:
 		_show_turn(view["turn"], _knowledge.viewer)
-		_show_ribbon()
+
+
+func _show_deployment() -> void:
+	if _deployment.is_empty():
+		return
+	deployment_list.show_view(_deployment)
+	deployment_bar.show_view(_deployment)
+	var total := (_deployment["slots"] as Array).size()
+	var left: int = _deployment["left"]
+	_steps.show_steps(total - left, total)
+	_heading_title.text = (
+		tr("Place your units: %d left") % left if left > 0 else tr("Everyone is placed")
+	)
+
+
+## Whether screen point `at` lies on a part of the HUD that takes the mouse while units are placed.
+func covers_point(at: Vector2) -> bool:
+	for part: Control in [deployment_list, deployment_bar, _minimap]:
+		if part.visible and part.get_global_rect().has_point(at):
+			return true
+	return false
 
 
 func heading_words() -> PackedStringArray:
@@ -628,7 +667,7 @@ func _build_heading() -> void:
 	_heading.add_theme_constant_override(&"separation", 0)
 	_heading.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_heading.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	for part: HudMapText in [_heading_title, _heading_task]:
+	for part: Control in [_heading_title, _steps, _heading_task]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_heading.add_child(part)
 	_heading.hide()

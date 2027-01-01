@@ -7,24 +7,15 @@ extends RefCounted
 ## Up to this many own units each has a slot of its own.
 const SINGLE_MAX := 10
 const DOTS := StaffMapFormations.SEGMENTS
-## Stands after the name of a slot whose units are all placed.
-const TICK := "✓"
 
 
 ## {"slots": [slot], "can_act": Vector2i(can act, living), "points": Vector2i(left, per turn; -1 =
-## no limit), "nato": bool, "selected": facts or {}, "picked": selected_id,
-## "deploying"}; a slot is {"key", "ids" (living), "type",
-## "name", "lit", "dots", "spent", "chosen", "next" (the unit a click takes), "members" ({"id",
-## "label", "spent"}, only of a group)}. `selected_id` -1 = none. While the units are placed
-## (`deploying`) a slot is spent when all its units are placed (named with a tick, a platoon with
-## how many are), a click takes its next unit still to place, "can_act" is Vector2i(still to place,
-## all) and there are no facts or strength dots.
+## no limit), "nato": bool, "selected": facts or {}, "picked": selected_id}; a slot is {"key", "ids"
+## (living), "type", "name", "second" (under the name: "2nd platoon", else ""), "lit", "dots",
+## "spent", "chosen", "next" (the unit a click takes), "members" ({"id", "label", "spent"}, only of
+## a group)}. `selected_id` -1 = none.
 static func build(
-	state: GameState,
-	knowledge: BattleKnowledge,
-	names: BattleNames,
-	selected_id: int,
-	deploying := false
+	state: GameState, knowledge: BattleKnowledge, names: BattleNames, selected_id: int
 ) -> Dictionary:
 	var own: Array[Unit] = []
 	var ready := 0
@@ -34,23 +25,16 @@ static func build(
 			ready += 0 if UnitStatus.is_done(state, unit) else 1
 	var slots: Array[Dictionary] = []
 	for group in _groups(own):
-		var slot := _slot(state, names, group, own.size() > SINGLE_MAX, selected_id)
-		if deploying:
-			_to_place(state, slot, selected_id)
-		slots.append(slot)
+		slots.append(_slot(state, names, group, own.size() > SINGLE_MAX, selected_id))
 	var points := Vector2i(-1, -1)
 	if state.is_command_limited(knowledge.viewer):
 		var full := state.command_points_per_turn[knowledge.viewer]
 		points = Vector2i(state.command_points if _moves(state, knowledge) else full, full)
 	var selected := state.get_unit(selected_id)
 	var known := selected != null and selected.is_alive() and selected.owner_id == knowledge.viewer
-	if deploying:
-		ready = state.unplaced_units(knowledge.viewer).size()
-		known = false
 	return {
 		"slots": slots,
 		"picked": selected_id,
-		"deploying": deploying,
 		"can_act": Vector2i(ready, own.size()),
 		"points": points,
 		"nato": BattleKnowledge.is_nato(state, knowledge.viewer),
@@ -74,28 +58,6 @@ static func facts(state: GameState, names: BattleNames, unit: Unit) -> Dictionar
 		"move_share": clampf(float(unit.move_budget_left) / maxi(full, 1), 0.0, 1.0),
 		"range": RangeText.metres(unit.definition.max_range_m),
 	}
-
-
-static func _to_place(state: GameState, slot: Dictionary, selected_id: int) -> void:
-	var ids: Array[int] = slot["ids"]
-	var placed := ids.filter(func(id: int) -> bool: return state.is_placed(id)).size()
-	var at := ids.find(selected_id)
-	var next := ids[(at + 1) % ids.size()]  # all placed: round the slot
-	for step in range(1, ids.size() + 1):
-		var id := ids[(at + step) % ids.size()]
-		if not state.is_placed(id):
-			next = id
-			break
-	slot["next"] = next
-	slot["spent"] = placed == ids.size()
-	slot["dots"] = 0
-	slot["lit"] = 0
-	if placed == ids.size():
-		slot["name"] = "%s %s" % [slot["name"], TICK]
-	elif ids.size() > 1:
-		slot["name"] = "%s %d/%d" % [slot["name"], placed, ids.size()]
-	for member: Dictionary in slot["members"]:
-		member["spent"] = state.is_placed(member["id"])
 
 
 static func _moves(state: GameState, knowledge: BattleKnowledge) -> bool:
@@ -141,18 +103,19 @@ static func _slot(
 	var type := first.definition.id
 	var words := names.unit_name(first)
 	var key := str(first.id)
+	var second := ""
 	if grouped:
 		key = first.platoon if first.platoon != "" else String(type)
-		words = names.platoon_name(first.platoon)
 		if first.platoon != "":
 			type = names.platoon_type(first.platoon)
-		else:
-			words = UnitDrawings.short_name(type)
+			second = names.platoon_ordinal(first.platoon)
+		words = UnitDrawings.short_name(type)
 	return {
 		"key": key,
 		"ids": ids,
 		"type": type,
 		"name": words,
+		"second": second,
 		"lit": StaffMapFormations.lit_segments(hp, hp_max),
 		"dots": DOTS,
 		"spent": spent,

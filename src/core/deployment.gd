@@ -85,19 +85,11 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 	var result := {"problem": "", "position": to, "distance_m": 0.0, "needed_m": 0.0, "unit_id": -1}
 	if to == unit.position and state.is_placed(unit.id):
 		return result
-	var area: DeploymentArea = state.deployment_areas.get(unit.owner_id)
-	if area == null or not area.contains(to):
-		result["problem"] = "outside_area"
+	result["problem"] = ground_problem(state, unit, to)
+	if result["problem"] == "outside_area":
+		var area: DeploymentArea = state.deployment_areas.get(unit.owner_id)
 		result["distance_m"] = area.outside_m(to) if area != null else INF
-	elif not state.map.in_bounds(to):
-		result["problem"] = "off_map"
-	elif (
-		not is_ground(state.map, to) or not Movement.can_stand(state.map, PackedVector3Array(), to)
-	):
-		result["problem"] = "blocked_ground"
-	else:
-		result["problem"] = _obstacle(state, unit, to)
-	if result["problem"] == "":
+	elif result["problem"] == "":
 		var worst := 0.0
 		for other in state.living_units():
 			var circle := Vector3(other.position.x, other.position.y, 0.0)
@@ -115,6 +107,27 @@ static func check(state: GameState, unit: Unit, p: Vector2) -> Dictionary:
 	return result
 
 
+## The part of `problem` that asks for the area and the ground, without the other units.
+static func ground_problem(state: GameState, unit: Unit, p: Vector2) -> String:
+	var area: DeploymentArea = state.deployment_areas.get(unit.owner_id)
+	if area == null or not area.contains(p):
+		return "outside_area"
+	if not state.map.in_bounds(p):
+		return "off_map"
+	if not is_ground(state.map, p) or not Movement.can_stand(state.map, PackedVector3Array(), p):
+		return "blocked_ground"
+	return _obstacle(state, unit, p)
+
+
+## Whether `unit` may be deployed at `p` outside `circles` (x, y, distance kept from a unit): the
+## rules of `check`, cheapest first.
+static func fits(state: GameState, unit: Unit, p: Vector2, circles: PackedVector3Array) -> bool:
+	for circle in circles:
+		if circle.z > p.distance_to(Vector2(circle.x, circle.y)) and Movement.inside(circle, p):
+			return false
+	return ground_problem(state, unit, p) == ""
+
+
 ## The point nearest `anchor` (nearest_on_lattice) where `unit`, not placed yet, may be deployed:
 ## `problem` is "" there. Null when its player's area has none within _SEARCH_REACH_M. Same rules as
 ## `check`, with the placed units gathered once.
@@ -127,17 +140,8 @@ static func nearest_valid(state: GameState, unit: Unit, anchor: Vector2) -> Vari
 		if other.id != unit.id and state.is_placed(other.id):
 			var at := other.position
 			circles.append(Vector3(at.x, at.y, float(state.min_distance(unit, other))))
-	# The rules of `check`, cheapest first.
-	var fits := func(p: Vector2) -> bool:
-		for circle in circles:
-			if circle.z > p.distance_to(Vector2(circle.x, circle.y)) and Movement.inside(circle, p):
-				return false
-		if not area.contains(p) or not state.map.in_bounds(p) or not is_ground(state.map, p):
-			return false
-		if not Movement.can_stand(state.map, PackedVector3Array(), p):
-			return false
-		return _obstacle(state, unit, p) == ""
-	return nearest_on_lattice(anchor, minf(area.reach_from(anchor), _SEARCH_REACH_M), fits)
+	var may := func(p: Vector2) -> bool: return fits(state, unit, p, circles)
+	return nearest_on_lattice(anchor, minf(area.reach_from(anchor), _SEARCH_REACH_M), may)
 
 
 ## What stands in the way of `unit` at `p` in a vehicle-level battle (StandingGround), else "".

@@ -1089,10 +1089,10 @@ func _fail(message: String, exit_code: int) -> void:
 ## unit 0; TASK-346e, see _apply_orders_state), point:<unit>;<x>;<z> (its move to that world point),
 ## move:<unit>-track (the planned move with the biggest detour) / move:<unit>-<refusal> (the nearest
 ## point refused as water, too_close, out_of_reach, ...; TASK-210), pair:<unit>-<other> (own unit
-## <other> put beside <unit> and its model clicked), deploy:<area|clear|partial|placed|too_close|
-## blocked_ground|outside_area|start> (the deployment phase, on in a run that lists such a shot:
-## partial = half the units placed, the next in hand; placed = all placed), stop:<unit> (the
-## mark of an interrupted move, TASK-211) – e.g.
+## <other> put beside <unit> and its model clicked), deploy:<area|clear|partial|moved|placed|
+## vehicle|too_close|blocked_ground|outside_area|start> (the deployment phase, on in a run that
+## lists such a shot: partial = half the platoons placed, the next in hand; placed = all placed),
+## stop:<unit> (the mark of an interrupted move, TASK-211) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that
 ## view of tools/perf_views.json (group of SCREENSHOT_SCENARIO first) and lets it settle; pan:<name>

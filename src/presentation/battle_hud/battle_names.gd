@@ -1,8 +1,9 @@
 class_name BattleNames
 extends RefCounted
 ## What the units are called in the battle HUD (TASK-346d): the viewer's own ones get numbers
-## ("Rosomak 2", in a platoon "Rosomak 2.3") that stay the same when others are lost; a type the
-## side has once has none, and the enemy's units are only named by type. Pure.
+## ("Rosomak 2", in a platoon "Rosomak 2.3"; the platoon itself "Rosomak, 2nd platoon") that stay
+## the same when others are lost; a type the side has once has none, and the enemy's units are only
+## named by type. Pure.
 
 var _state: GameState
 var _viewer: int
@@ -31,11 +32,31 @@ func short_number(unit: Unit) -> String:
 	return "1" if number == "" else number.get_slice(".", number.count("."))
 
 
-## "Rosomak 2" for the platoon as a whole.
+## "Rosomak, 2nd platoon" for the platoon as a whole.
 func platoon_name(platoon: String) -> String:
+	var ordinal := platoon_ordinal(platoon)
+	if ordinal == "":
+		return ""
+	var type := UnitDrawings.short_name(platoon_type(platoon))
+	return String(TranslationServer.translate("PLATOON_OF %s %s")) % [type, ordinal]
+
+
+## "2nd platoon": its place among the platoons of its type.
+func platoon_ordinal(platoon: String) -> String:
 	_number()
 	var group: Dictionary = _groups.get(platoon, {})
-	return "" if group.is_empty() else _named(group["type"], group["number"])
+	if group.is_empty():
+		return ""
+	return String(TranslationServer.translate("PLATOON %s")) % _ordinal(int(group["number"]))
+
+
+## "2nd", in Polish "2.".
+static func _ordinal(n: int) -> String:
+	if TranslationServer.get_locale().begins_with("pl"):
+		return "%d." % n
+	if n % 100 >= 11 and n % 100 <= 13:
+		return "%dth" % n
+	return "%d%s" % [n, {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")]
 
 
 ## The type a platoon is drawn as: its first vehicle, else its first unit.

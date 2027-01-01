@@ -55,6 +55,12 @@ var own := true
 var marker_name := ""
 ## The unit is not placed yet (deployment by hand, TASK-346f): it is not on the map at all.
 var off_map := false
+## During the deployment its platoon has one symbol (DeploymentSymbols): no label of its own.
+var in_platoon := false:
+	set(value):
+		in_platoon = value
+		if _label != null and not _dying:
+			_update_label()
 
 var _pivot: Node3D  # holds the model; shaken on hit
 var _meshes: Array[MeshInstance3D] = []
@@ -905,7 +911,7 @@ func _set_death_alpha(alpha: float) -> void:
 func _update_label() -> void:
 	var camera := _camera()
 	_apply_size_floor(camera)
-	if _marker_hidden or concealed or off_map:
+	if _marker_hidden or concealed or off_map or in_platoon:
 		_label.visible = false
 		return
 	_label.place(camera, ground_point(), model_top(camera))
@@ -993,7 +999,7 @@ func _marker_rect(for_layout: bool) -> Rect2:
 	var tag := label()
 	if _dying or tag == null or camera == null or camera.is_position_behind(ground_point()):
 		return Rect2()
-	if concealed or _marker_hidden or off_map:
+	if concealed or _marker_hidden or off_map or in_platoon:
 		return Rect2()
 	var ground := camera.unproject_position(ground_point())
 	var at := UnitLabel.anchor(ground, model_top(camera))

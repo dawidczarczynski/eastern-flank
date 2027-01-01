@@ -859,7 +859,7 @@ func _on_hud_unit_chosen(id: int) -> void:
 	if unit.owner_id != human_player or not _input_allowed():
 		return
 	if _deployment.is_active():
-		_deployment.pick(unit)
+		_deployment.pick_slot_of(unit)
 		_refresh_hud_units()
 		return
 	if id != _selected_unit_id:

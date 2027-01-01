@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 extends TestCase
 ## DeploymentScreen (TASK-210): the player's hands in the deployment phase. Every change of the
 ## state goes through GameSimulation.execute(): looking, carrying and putting back leave no trace.
@@ -217,13 +218,6 @@ func test_a_concealed_unit_has_no_label_and_cannot_be_picked_until_revealed() ->
 	assert_true(view.model_hit(above, Vector3.DOWN) < INF)
 
 
-func test_the_line_under_the_time_line_tells_how_to_place_the_unit_in_hand() -> void:
-	screen.pick(first)
-	assert_true(hud.prompt().contains(screen.tr(DeploymentScreen.PROMPT)), hud.prompt())
-	screen.put_back()
-	assert_eq(hud.prompt(), "")
-
-
 ## The phase begun anew, the units placed by hand (what a player's battle does).
 func _begin_by_hand() -> void:
 	screen.finish()
@@ -304,3 +298,96 @@ func test_the_cursor_tells_how_to_turn_the_unit() -> void:
 	screen.pick(first)
 	var tag := root.get_node("DeploymentTag") as PlacementTag
 	assert_eq(tag.hint_text(), tag.tr(PlacementTag.HINT))
+
+
+## The phase begun by hand with two platoons: twelve units, six in each.
+func _begin_platoons() -> Array[Unit]:
+	state.vehicle_level = true
+	first.platoon = "a"
+	second.platoon = "a"
+	for i in 10:
+		@warning_ignore("integer_division")
+		var tile := Vector2i(-6 - i / 4, 2 + i % 4)
+		var unit := state.add_unit(0, SQUAD, Fixtures.at(tile))
+		unit.platoon = "a" if i < 4 else "b"
+		var view := UnitView.new()
+		world.add_child(view)
+		view.setup(
+			unit, null, _place(unit.position), root, func(_x: float, _z: float) -> float: return 0.0
+		)
+		views[unit.id] = view
+	_begin_by_hand()
+	return PlatoonPlan.units_of(state, 0, "a")
+
+
+func test_a_platoon_is_placed_with_one_click_and_the_next_is_taken() -> void:
+	var units := _begin_platoons()
+	assert_eq(units.size(), 6)
+	hud.deployment_list.slot_grabbed.emit("a")
+	hud.deployment_list.slot_dropped.emit(Vector2(5, 300))  # a plain click: still over the list
+	assert_eq(screen.picked_platoon(), "a")
+	assert_eq(state.unplaced_units(0).size(), 12)
+	var target := Fixtures.at(Vector2i(-7, 0))
+	screen._over_hud = false  # _process sees the cursor leave the list
+	screen.hover(target, target)
+	assert_true(units.all(func(u: Unit) -> bool: return not views[u.id].off_map), "all ghosts")
+	_mouse_button(true, target)
+	_mouse_button(false, target)
+	assert_true(sim.history[-1] is DeployPlatoonCommand)
+	assert_true(units.all(func(u: Unit) -> bool: return state.is_placed(u.id)))
+	assert_eq(screen.picked_platoon(), "b", "the next one is in hand")
+	assert_true(views[units[0].id].in_platoon, "the platoon's symbol, not its own label")
+
+
+func test_a_platoon_is_dragged_from_the_list() -> void:
+	var units := _begin_platoons()
+	var list := hud.deployment_list
+	hud.deployment_list.hide()  # the fake camera has the area under it
+	hud.deployment_bar.hide()
+	hud.minimap().hide()
+	var target := Fixtures.at(Vector2i(-7, 0))
+	list.slot_grabbed.emit("a")
+	list.slot_dragged.emit(target)
+	assert_eq(state.unplaced_units(0).size(), 12, "nothing until it is let go")
+	list.slot_dropped.emit(target)
+	assert_true(units.all(func(u: Unit) -> bool: return state.is_placed(u.id)))
+
+
+func test_one_vehicle_is_moved_alone_and_its_symbol_takes_the_platoon() -> void:
+	var units := _begin_platoons()
+	screen.place_rest()
+	screen.handle_click(MOUSE_BUTTON_LEFT, units[0])
+	assert_eq([screen.picked_id(), screen.picked_platoon()], [units[0].id, ""])
+	var others := units.slice(1).map(func(u: Unit) -> Vector2: return u.position)
+	var target: Variant = Deployment.nearest_valid(
+		state, units[0], units[0].position + Vector2(-60, 0)
+	)
+	screen.hover(target, target)
+	_mouse_button(true, target)
+	_mouse_button(false, target)
+	assert_eq(units[0].position, target)
+	assert_eq(units.slice(1).map(func(u: Unit) -> Vector2: return u.position), others)
+	assert_eq(screen.picked_id(), -1, "nothing else is taken")
+	screen.pick_slot("a")
+	assert_eq(screen.picked_platoon(), "a")
+	screen.put_back()
+	assert_eq(views[units[0].id].position, _place(target), "back where it stood")
+
+
+func test_the_labels_come_back_after_the_deployment() -> void:
+	var units := _begin_platoons()
+	screen.place_rest()
+	screen.start()
+	screen.finish()
+	assert_false(views[units[0].id].in_platoon)
+
+
+func test_the_words_survive_a_unit_behind_the_camera() -> void:
+	var tag := root.get_node("DeploymentTag") as PlacementTag
+	screen._mouse = Vector2.INF  # what _project says of it
+	screen.pick(first)
+	assert_true(tag.position.is_finite() and tag.size.is_finite())
+	assert_false(tag.visible)
+	var target := first.position + Vector2(-60, 0)
+	screen.hover(target, target)
+	assert_true(tag.visible and tag.size.is_finite())

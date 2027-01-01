@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Deployment</title><link rel="stylesheet" href="common.css"><style>
+body{display:block;overflow:auto;height:auto}.ban{position:sticky;top:0;z-index:9}
+#g{width:1440px;height:900px;margin:0 auto;flex:none}#map{background-image:url(assets/battle.jpg)}.ve{cursor:pointer}.ve:hover ellipse{fill:#deF1ff;fill-opacity:.9}#g.hand #w{cursor:crosshair}
+/* column and slots: values of the brigade builder */
+#li{left:0;top:0;bottom:56px;width:270px;padding:12px 14px;background:linear-gradient(rgba(14,58,106,.62),rgba(8,36,70,.84));backdrop-filter:blur(9px);border-right:1px solid var(--line);overflow:hidden auto;scrollbar-width:thin;scrollbar-color:#4a7ba8 transparent}
+#li nav{display:flex;gap:6px;margin-bottom:12px}#li h2{font-size:14px;color:#fff;margin-bottom:2px}#li>p{color:#cfe4f7;min-height:33px}#li h3{font-size:11px;font-weight:400;color:#ffe0a3;margin:12px 0 4px}#li h3 b{color:#fff}
+.q{display:grid;grid-template-columns:repeat(2,118px);gap:6px}
+.s{position:relative;height:66px;border-radius:3px;border:1px solid rgba(160,210,255,.4);background:linear-gradient(rgba(30,96,164,.34),rgba(14,58,106,.76));cursor:grab;touch-action:none}.s:hover{border-color:var(--ice)}
+.s .v{position:absolute;left:50%;transform:translateX(-50%);bottom:20px;pointer-events:none}.s small{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:11px;color:#fff;pointer-events:none}
+.s.ok{border:1px dashed rgba(160,210,255,.4);background:rgba(10,48,90,.28)}.s.ok .v{opacity:.3}.s.ok small{color:var(--soft)}
+.s.in{border-color:var(--ice);box-shadow:inset 0 0 0 1px var(--ice);background:linear-gradient(rgba(111,182,255,.3),rgba(111,182,255,.5))}.s.in small{font-weight:700}
+#hd{left:calc(50% + 135px);top:8px;transform:translateX(-50%);width:520px;text-align:center;pointer-events:none}#hd b{display:block;font-size:13px;color:#fff}#hd div{display:flex;gap:3px;height:6px;margin:7px 0 6px}#hd i{flex:1;background:rgba(6,33,58,.55)}#hd i.x{background:var(--blue)}#hd p{color:#cfe4f7}
+#rb{left:0;right:0;bottom:0;height:56px;background:linear-gradient(rgba(14,58,106,.62),rgba(8,36,70,.88));backdrop-filter:blur(9px);border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--soft)}#rb b{color:#fff}
+.cta{height:40px;padding:0 22px;font-weight:700;font-size:15px;white-space:nowrap;color:#fff;background:linear-gradient(#4aa3ff,#1c66c4);border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 0 0 1px rgba(190,225,255,.55);filter:drop-shadow(0 0 10px rgba(70,158,255,.55))}.cta:disabled{opacity:.4;filter:none;cursor:default}
+#mm{right:16px;bottom:72px;width:272px;height:184px;background:url(assets/minimap.jpg) center/cover;border:1px solid var(--line);border-radius:2px;pointer-events:none}
+.doc{max-width:1100px;margin:0 auto;padding:18px 24px 40px;color:var(--soft);font-size:13px;line-height:1.5}.doc h2{font-size:17px;color:#fff;margin:20px 0 4px}.doc table{border-collapse:collapse;width:100%}.doc td{border-top:1px solid var(--line);padding:5px 12px 5px 0;vertical-align:top}.doc td:first-child{color:#fff;white-space:nowrap}
+</style></head><body>
+<div class="ban"><b>HUD v4, deployment: accepted 2027-01-01 (TASK-359)</b><i></i><span>State:</span><button data-s="start">start</button><button data-s="part">partly placed</button><button data-s="shore">at the shore</button><button data-s="no">refused</button><button data-s="one">one vehicle</button><button data-s="done">all placed</button></div>
+<div id="g"><div id="map"></div><svg id="w"></svg><div id="hd" class="ts"></div><div id="mm"></div><div id="li"></div><div id="rb"></div></div>
+<div class="doc">
+<h2>Idea</h2><p>The player has just put the brigade together in the brigade builder: a column of drawings at the left, slots, a low ribbon with the main button. Deployment continues that screen. A platoon leaves its slot for the map: a full slot is still to place, a dashed one is empty because its platoon stands on the map.</p>
+<h2>How it works</h2><table>
+<tr><td>Place a platoon</td><td>Click its slot, then the place; or drag it from the slot to the map. It stands in its formation and the next platoon is in hand. Shift + drag turns it (not in this picture).</td></tr>
+<tr><td>No room for all</td><td>A vehicle that can not stand in its place of the formation takes the nearest free one; the see-through copy shows it before the click. The place is refused, in red and with the reason, only when one finds none nearby.</td></tr>
+<tr><td>Move a platoon</td><td>Click its symbol on the map, or its slot, then the new place. It forms up again.</td></tr>
+<tr><td>Move one vehicle</td><td>Click the vehicle itself, then the new place. It stays in its platoon; the others stand still. Here the place must be free: no search.</td></tr>
+<tr><td>Back</td><td>Right-click or Esc puts what is in hand back where it was. Tab takes the next platoon to place.</td></tr>
+<tr><td>Point at a slot</td><td>Its platoon lights up on the map.</td></tr></table>
+<h2>Values</h2><table>
+<tr><td>Names</td><td>"Rosomak, 1st platoon", in Polish "Rosomak 1. pluton". In the slot only "1st platoon", because the heading above says the type.</td></tr>
+<tr><td>Column</td><td>270 px, full height above the ribbon, ribbon gradient and blur, 1 px line at the right edge, padding 14. Heading 14 px bold, headings of the types 11 px in #ffe0a3 with the type in bold white.</td></tr>
+<tr><td>Slot</td><td>118 x 66 px, gap 6, radius 3, text 11 px. To place: full, 1 px line. In hand: ice edge 2 px, lighter fill. Placed: dashed, drawing at 30 %, tick before the name. The column scrolls when it is too long.</td></tr>
+<tr><td>Top</td><td>Line 520 px in the middle of the free map, one part per platoon, blue when placed; mission under it. Stands where the time line of the battle comes next.</td></tr>
+<tr><td>Ribbon</td><td>56 px (48 in the brigade builder; the 40 px call to action needs the room). The camera centres on the map beside the column. Minimap as in the battle.</td></tr>
+<tr><td>Map</td><td>One unit symbol per platoon as in the battle; what is in hand is ice, its vehicles red when refused. A vehicle under the cursor lights up. No new tokens.</td></tr></table>
+<h2>Godot notes</h2><p>Reuse the column and the slots of the brigade builder, HudRibbon, HudButton (MAIN), UnitDrawings; groups from BattleRibbonModel. Placing a platoon as a whole is a new rule in src/core with the offsets of PlatoonFormation. In battles with single units (10 or fewer) a slot is one unit.</p></div>
+<script>window.ASSETS="assets/"</script><script src="common.js"></script>
+<script>
+S.s="b";
+const TY=[["ros",4,"3 carriers, 3 squads",["Rosomak","Rosomak","Rosomak","Infantry squad","Infantry squad","Infantry squad"]],["abr",4,"4 tanks",Array(4).fill("Abrams")],["k9",3,"3 howitzers",Array(3).fill("K9 Thunder")]],PL=[],TH=["1st","2nd","3rd","4th"];
+TY.forEach(([id,c,d,w])=>{for(let n=0;n<c;n++)PL.push({id,d,w,short:TH[n]+" platoon",name:U[id][0]+", "+TH[n]+" platoon",vs:null,get at(){return this.vs}})});
+const AUTO=[[370,500],[490,470],[590,530],[710,560],[400,600],[520,590],[640,630],[850,570],[340,710],[440,760],[530,710]],MORE=[[1000,440],[1180,440],[340,800],[330,440]];
+const FORM={ros:[[-34,0],[0,0],[34,0],[-34,14],[0,14],[34,14]],abr:[[0,-10],[-28,2],[28,2],[56,14]],k9:[[0,-16],[0,0],[0,16]]};
+const im=(x,y)=>[x*1.0514-121,y*1.0514],LK=WAT.slice(0,3).map(l=>{const o=[];for(let i=0;i<l.length;i+=2)o.push(im(l[i],l[i+1]));return o});
+const ZN=[[-5,470],[250,410],[700,395],[1150,410],[1445,460],[1445,905],[-5,905]];
+const ins=(p,g)=>{let c=false;for(let i=0,j=g.length-1;i<g.length;j=i++){const[a,b]=g[i],[d,e]=g[j];if((b>p[1])!==(e>p[1])&&p[0]<(d-a)*(p[1]-b)/(e-b)+a)c=!c}return c};
+let pick=-1,one=-1,cur=null,hov=-1,drag=null;
+const left=()=>PL.filter(p=>!p.at).length;
+const bad=(q,busy)=>!ins(q,ZN)?"Outside your zone":LK.some(l=>ins(q,l))?"Water":busy.some(b=>Math.abs(b[0]-q[0])<20&&Math.abs(b[1]-q[1])<10)?"Too close to another unit":"";
+const others=(me,k)=>PL.flatMap((p,i)=>p.vs?p.vs.filter((x,j)=>i!==me||(k>=0&&j!==k)):[]);
+// the platoon around a point: a vehicle with no room there takes the nearest free place, up to 80 px away
+function fit(at,me){const busy=others(me,-1),vs=[];for(const f of FORM[PL[me].id]){const q=[at[0]+f[0],at[1]+f[1]],w=bad(q,busy);let g=w?null:q;for(let r=8;!g&&r<=80;r+=8)for(let a=0;a<24&&!g;a++){const t=a*Math.PI/12,c=[q[0]+r*Math.cos(t),q[1]+r*.6*Math.sin(t)];if(!bad(c,busy))g=c}if(!g)return{vs:FORM[PL[me].id].map(f=>[at[0]+f[0],at[1]+f[1]]),why:w};vs.push(g);busy.push(g)}return{vs,why:""}}
+const mid=vs=>[vs.reduce((a,q)=>a+q[0],0)/vs.length,vs.reduce((a,q)=>a+q[1],0)/vs.length];
+const veh=(q,c,at)=>`<g ${at||""}><ellipse cx="${q[0]}" cy="${q[1]}" rx="9" ry="4.5" fill="${c}" fill-opacity=".35" stroke="${c}"/><path d="M${q[0]+11} ${q[1]-3}l8 1-6 4z" fill="${c}"/>${at?`<rect x="${q[0]-13}" y="${q[1]-8}" width="32" height="16" fill="transparent"/>`:""}</g>`;
+const words=(at,a,b,w)=>T(at[0]+22,at[1]-26,a,"start","#fff",13,700)+T(at[0]+22,at[1]-11,w||b,"start",w?"#ffb0a5":"#cfe4f7",11,w?700:400);
+function map(){let h=`<polygon points="${ZN.join(" ")}" fill="rgba(70,158,255,.12)" stroke="#deF1ff" stroke-width="1.3"/>`;
+PL.forEach((p,i)=>{if(!p.vs||(i===pick&&one<0))return;h+=p.vs.map((q,j)=>i===pick&&j===one?"":veh(q,i===hov?"#deF1ff":"#8fc8ff",`class="ve" data-p="${i}" data-j="${j}"`)).join("")+sym(mid(p.vs),p.id,0,0,0,{on:i===hov,t:p.name,at:`data-p="${i}"`})});
+if(pick>=0&&cur){const p=PL[pick];if(one>=0){const w=bad(cur,others(pick,one));h+=veh(cur,w?"#ff8070":"#deF1ff")+words([cur[0],cur[1]+14],p.w[one],p.name,w)}else{const r=fit(cur,pick),m=r.why?cur:mid(r.vs);h+=r.vs.map(q=>veh(q,r.why?"#ff8070":"#deF1ff")).join("")+sym(m,p.id,0,0,0,{on:!r.why})+words(m,p.name,p.d,r.why)}}
+$("#w").innerHTML=h;G().classList.toggle("hand",pick>=0)}
+function ui(){const n=left(),N=PL.length,c=i=>i===pick?"in":PL[i].at?"ok":"";
+$("#hd").innerHTML=`<b>${n?`Place your units: ${n} platoon${n>1?"s":""} left`:"All platoons placed"}</b><div>${PL.map((p,i)=>`<i class="${i<N-n?"x":""}"></i>`).join("")}</div><p>Hold more goals than the enemy when turn 12 ends.</p>`;
+const say=pick>=0?`<b style="color:#fff">${one>=0?PL[pick].w[one]:PL[pick].name}</b>: click its place on the map. Esc puts it back.`:n===N?"Click a platoon, then its place on the map. Or drag it there.":"To move a platoon click its symbol, to move one vehicle click the vehicle.";
+const top=$("#li").scrollTop;$("#li").innerHTML=`<nav><button class="gh">Menu</button><button class="gh">Goals</button></nav><h2>Your platoons</h2><p>${say}</p>`+TY.map(([id,k,d])=>`<h3><b>${U[id][0]}</b>, ${d}</h3><div class="q">${PL.map((p,i)=>p.id!==id?"":`<button class="s ${c(i)}" data-p="${i}">${pic(id,Math.min(8,40/U[id][10]))}<small>${p.at&&i!==pick?"✓ ":""}${p.short}</small></button>`).join("")}</div>`).join("");$("#li").scrollTop=top;
+$("#rb").innerHTML=`<span><b>${N-n}</b> of ${N} platoons placed</span><span class="sp"></span><button class="gh" data-do="reset" ${n<N?"":'style="opacity:.4"'}>Reset places</button>${n?'<button class="gh" data-do="rest">Place the rest for me</button>':""}<button class="cta" ${n?"disabled":""}>Start battle &nbsp;»</button>`;
+}
+const draw=()=>{map();ui()},next=k=>{for(let i=1;i<=PL.length;i++){const j=(k+i+PL.length)%PL.length;if(!PL[j].at)return j}return-1};
+function state(s){pick=one=-1;cur=null;PL.forEach(p=>p.vs=null);PL.forEach((p,i)=>{if(s==="done"||s==="one"||(s!=="start"&&[0,1,4].includes(i)))p.vs=fit(AUTO[i],i).vs});if(s==="part"){pick=5;cur=[540,600]}if(s==="shore"){pick=5;cur=[610,690]}if(s==="no"){pick=5;cur=[905,780]}if(s==="one"){pick=4;one=3;cur=[500,665]}draw()}
+const pt=e=>{const r=G().getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function put(at){if(one>=0){if(bad(at,others(pick,one)))return;PL[pick].vs[one]=at;one=pick=-1;cur=null;draw();return}const r=fit(at,pick);if(r.why)return;const k=pick;PL[k].vs=r.vs;cur=null;pick=next(k);draw()}
+document.onmousedown=e=>{const b=e.target.closest("#li [data-p]");if(b&&!e.button){e.preventDefault();drag=pt(e);pick=+b.dataset.p;one=-1;cur=null;draw()}};
+document.onmouseup=e=>{if(drag&&e.target.closest("#w"))put(pt(e));drag=null};
+document.onmousemove=e=>{const b=e.target.closest("#li [data-p]"),h=b?+b.dataset.p:-1,o=e.target.closest("#w");if(pick>=0){cur=o?pt(e):null;map()}if(h!==hov){hov=h;map()}};
+document.onclick=e=>{const b=e.target.closest("[data-s],[data-do],#w [data-p]"),d=b?b.dataset:{};
+if(d.s)state(d.s);else if(d.do==="reset")state("start");else if(d.do==="rest"){pick=one=-1;cur=null;PL.forEach((p,i)=>{if(!p.vs)for(const a of [AUTO[i],...MORE]){const r=fit(a,i);if(!r.why){p.vs=r.vs;break}}});draw()}
+else if(d.p&&pick<0){pick=+d.p;one=d.j?+d.j:-1;cur=pt(e);draw()}else if(pick>=0&&e.target.closest("#w"))put(pt(e))};
+const back=()=>{pick=one=-1;cur=null;draw()};document.oncontextmenu=e=>{if(e.target.closest("#g")){e.preventDefault();back()}};
+document.onkeydown=e=>{if(e.key==="Escape")back();if(e.key==="Tab"&&left()){e.preventDefault();one=-1;pick=next(pick);draw()}};
+state(location.hash.slice(1)||"start");
+</script></body></html>

@@ -14,6 +14,8 @@ extends RefCounted
 ##                            "by_hand": true (left out when off)
 ##   DeployUnitCommand → {"type": "deploy_unit", "unit_id": 3, "position": [x_cm, y_cm],
 ##                        "facing": <milliradians>}
+##   DeployPlatoonCommand → {"type": "deploy_platoon", "platoon": "<id>", "position": [x_cm, y_cm],
+##                           "facing": <milliradians>}
 ##   ResetDeploymentCommand → {"type": "deploy_reset"}
 ##   PlaceRemainingCommand → {"type": "deploy_rest"}
 ##   EndDeploymentCommand → {"type": "deploy_end"}
@@ -59,6 +61,8 @@ static func _deployment(type: String, d: Dictionary) -> Command:
 			return _deploy_begin(d)
 		"deploy_unit":
 			return _deploy_unit(d)
+		"deploy_platoon":
+			return _deploy_platoon(d)
 		"deploy_reset":
 			return ResetDeploymentCommand.new()
 		"deploy_rest":
@@ -91,6 +95,15 @@ static func _deploy_unit(d: Dictionary) -> Command:
 	if unit_id == null or position == null or facing == null:
 		return null
 	return DeployUnitCommand.new(unit_id, position, (facing as int) / 1000.0)
+
+
+static func _deploy_platoon(d: Dictionary) -> Command:
+	var platoon: Variant = d.get("platoon")
+	var position: Variant = TacticalSpace.from_cm_or_null(d.get("position"))
+	var facing: Variant = to_int_or_null(d.get("facing"))
+	if not platoon is String or position == null or facing == null:
+		return null
+	return DeployPlatoonCommand.new(platoon, position, (facing as int) / 1000.0)
 
 
 static func _move(d: Dictionary) -> Command:

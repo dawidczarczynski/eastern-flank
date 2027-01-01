@@ -21,18 +21,19 @@ The game opens in a main menu, where you continue or start a campaign, set up a 
 
 ### Deployment
 
-Every battle, whether a Skirmish or one of the operation, opens with the **deployment**: before the first turn you place your units on your side of the map. Your units are not on the map yet, and the enemy stays hidden until the battle starts. At the top of the screen it says **Place your units**, with your mission in one sentence when you have one.
+Every battle, whether a Skirmish or one of the operation, opens with the **deployment**: before the first turn you place your units on your side of the map. Your units are not on the map yet, and the enemy stays hidden until the battle starts. The top of the screen says how many are still to place, with a line that fills up as you place them, and your mission in one sentence when you have one.
 
 - The outlined area (also on the minimap) is your deployment area: the whole map from the edge on your side up to a front line, which lies 300 m ahead of the foremost place your units were given, less where the enemy is near. When you defend, it reaches past the goals you hold. Its border shows through trees, and units and buildings that stand in it have a blue outline.
-- **Choose a unit** by clicking it in the ribbon at the bottom, or press **Tab** for the next one still to place.
-- **Place it**: a see-through copy of the unit follows the cursor. **Left-click** free ground in the area to put it down; hold **Shift**, press the left button there and drag to turn it, and release to put it down. The next unit is then picked up for you. Dragging without Shift moves and turns the map as always.
-- A place that can't be used (too close to another unit, on blocked ground such as water, or outside the area) turns the copy red, with the reason beside the cursor.
-- **Place for me** places all the remaining units. It does not move the ones you have already placed.
-- In a Skirmish, where units are single vehicles and squads, platoons are set out in formations and nobody can be placed in water, in a building, among too many trees or on a wreck (see Skirmish, section 12e).
-- **Move a placed unit**: click it on the map, in the ribbon or on the minimap, then click its new place. When all are placed, **Tab** steps through them and takes the camera to each.
-- **Right-click** or **Esc** puts the picked unit back where it was (one not placed yet goes back to the ribbon). **Reset places** (top left) takes all your units off the map again.
-- The ribbon ticks the placed units (for a platoon it shows how many of its units are placed) and says **Still to place: n** or **All in place**.
-- **Start battle** (right end of the ribbon, or **Enter**) works only when all your units are placed. It ends the deployment and shows the enemy.
+- **The list at the left** has a place for each of your platoons under the name of its vehicle: Rosomak, **1st platoon**, **2nd platoon** and so on. A bright place is still to be placed, the one with the light edge is in hand, and a faded one with a tick is on the map. With 10 units or fewer, or units without a platoon, each place in the list is a single unit.
+- **Take a platoon** by clicking it in the list, or press **Tab** for the next one still to place.
+- **Place it**: see-through copies of all its vehicles follow the cursor, in formation. **Left-click** the map to put the platoon down, or drag it straight from the list and let go over the map. The next platoon is then picked up for you.
+- **Turn it**: hold **Shift**, press the left button on the place and drag, then release. Dragging without Shift moves the map as always.
+- A vehicle that has no room in the formation (a tree, a house, water) stands on the nearest free place, and its copy shows you where. Only when a vehicle finds no place within 100 m is the platoon refused: the copies turn red, with the reason beside the cursor.
+- **Move a whole platoon**: click its symbol on the map, its place in the list or its symbol on the minimap, then click the new place.
+- **Move one vehicle**: click the vehicle itself on the map, then its new place. The rest of the platoon stays.
+- **Right-click** or **Esc** puts back what is in hand. **Reset places** takes all your units off the map again.
+- **Place the rest for me** places everything not placed yet. It does not move what you have already placed.
+- **Start battle** (bottom right, or **Enter**) works only when everything is placed. It ends the deployment and shows the enemy.
 - Placing a unit costs nothing and does not capture an objective. The computer does not use a deployment.
 
 ## 3. Turn structure
@@ -297,7 +298,7 @@ It also gives orders (see Unit orders). An infantry squad or tank standing in an
 In the battle, Poland (NATO) is always blue and Russia always red.
 
 - **Time line** (top centre): the turn (e.g. `Turn 3 of 8`, or `Turn 3` without a turn limit), the two sides' names, a step for each turn with the current one marked, and the goals as dots in the colour of the side that holds them. Events to come are written in amber: **Last turn**, and **Smoke clears** for your own smoke. Messages, the line of an order that waits for a target and, in a campaign battle, your mission appear under the time line.
-- **Buttons** (top left): **Menu**, and under it **Fire support** (when you have missions), **Goals** (key **O**) and **Start view** (Home). A battle can't be saved, so there is no Save button. During the deployment **Reset places** stands in place of **Start view**, and **Fire support** is hidden. Hover a button for a short description and its key.
+- **Buttons** (top left): **Menu**, and under it **Fire support** (when you have missions), **Goals** (key **O**) and **Start view** (Home). A battle can't be saved, so there is no Save button. During the deployment **Start view** and **Fire support** are hidden. Hover a button for a short description and its key.
   - **Menu** (also Esc with nothing selected) opens the pause (see below). Hover **Menu** to see the operation's name.
 - **Pause**: a small panel under **Menu**; the map behind it darkens, and the camera and the other keys are held.
   - **Resume** (Esc, or **Menu** again) returns to the battle.
@@ -307,7 +308,7 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 - **Unit ribbon** (bottom): your units, each with its drawing, name and strength dots. A unit that can do nothing more this turn is faded.
   - Click a unit to select it; the camera goes there.
   - The selected unit's place grows and also shows its weapon, attack and defense, the movement left (in metres of open ground) and its range.
-  - With more than 10 units there is one place per platoon. Click it again to step through its units, or click their small numbered buttons. Arrows appear when the places do not all fit.
+  - With more than 10 units there is one place per platoon, named like in the deployment: Rosomak, 1st platoon. Click it again to step through its units, or click their small numbered buttons. Arrows appear when the places do not all fit.
   - At the right end: how many units can still act (e.g. `3 of 4 can act`), the commands left in a battle with command points, and **End turn** (Enter). The button is greyed out while animations play.
 - **Line of facts** (just over the ribbon): what is under the cursor. While you point at an order in the order arc, it tells what that order does instead.
   - A unit: its name, strength, attack and defense and range. For your own units also the movement left and whether it can still act. An enemy is marked "enemy".
@@ -375,10 +376,11 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Go one step back | Esc, the Back button, or right-click |
 | Deselect | Right-click or Esc while Move is in use |
 | End turn | Enter (not while an order waits for its target), or End turn at the right end of the ribbon |
-| Deployment: choose a unit | Click it in the ribbon, or Tab for the next one |
-| Deployment: place / turn the unit | Left-click free ground / Shift + left-drag |
-| Deployment: put the picked unit back | Right-click or Esc |
-| Deployment: start the battle | Enter, or Start battle (once all units are placed) |
+| Deployment: take a platoon | Click it in the list or its symbol on the map, or Tab for the next one |
+| Deployment: take one vehicle | Click the vehicle on the map |
+| Deployment: place / turn | Left-click the map, or drag from the list / Shift + left-drag |
+| Deployment: put back what is in hand | Right-click or Esc |
+| Deployment: start the battle | Enter, or Start battle (once everything is placed) |
 | Select a unit from the ribbon | Click it; the camera goes there |
 | Fire support (when you have missions) | F, or the Fire support button (top left) |
 | Mission and goals | O, the Goals button, or a click on the mission line |
@@ -1089,7 +1091,7 @@ A side that does not start around the goals (the attacker, or both sides in a Me
 
 ### In the battle
 
-- You first place your units (see Deployment), or press **Place for me**. A briefing, the mission line and the **Goals** button (**O**) work as in a campaign battle.
+- You first place your units (see Deployment), or press **Place the rest for me**. A briefing, the mission line and the **Goals** button (**O**) work as in a campaign battle.
 - There is **no limit of orders** and **no off-map fire support**: your artillery is the artillery of your brigade.
 - The units are single vehicles and infantry squads, as bought in the builder.
 - The battle **can't be saved**: there is no Save button and F5 does nothing.

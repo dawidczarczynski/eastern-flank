@@ -1,9 +1,10 @@
 class_name DeploymentMarks
 extends Control
 ## Screen-space marks of a unit being placed (TASK-210, HUD v4 colours TASK-346f): the footprint
-## ring with its facing wedge under the ghost, ice where the unit may stand and red, dashed with a
-## cross, where it may not; for a unit moved again the faded ring it came from and the dashed line
-## between them. Points are metres, put on the ground and projected by the owner's callables.
+## ring with its facing wedge under the ghost (each one of a platoon, TASK-359), ice where the unit
+## may stand and red, dashed with a cross, where it may not; for a unit moved again the faded ring
+## it came from and the dashed line between them. Points are metres, put on the ground and projected
+## by the owner's callables.
 
 const RING_PX := 2.0
 const LINE_PX := 2.0
@@ -21,11 +22,11 @@ const WEDGE_TIP := 1.28
 var _place: Callable  # (Vector2 metres) -> Vector3
 var _project: Callable  # (Vector3) -> Vector2, INF behind the camera
 var _shown := false
-var _to := Vector2.ZERO
+var _to: Array[Vector2] = []
+var _radii: Array[float] = []
 var _facing := 0.0
 var _from := Vector2.ZERO
 var _from_facing := 0.0
-var _radius := 0.0
 var _ok := true
 var _has_from := false
 
@@ -49,9 +50,20 @@ func show_ghost(
 	_has_from = from != null
 	_from = from if _has_from else to
 	_from_facing = from_facing
-	_to = to
+	_to = [to]
 	_facing = facing
-	_radius = radius
+	_radii = [radius]
+	_ok = ok
+	_shown = true
+	queue_redraw()
+
+
+## The circles of a platoon; it shows no place it came from.
+func show_platoon(places: Array[Vector2], facing: float, radii: Array[float], ok: bool) -> void:
+	_has_from = false
+	_to = places
+	_facing = facing
+	_radii = radii
 	_ok = ok
 	_shown = true
 	queue_redraw()
@@ -74,19 +86,23 @@ func shows_from() -> bool:
 func _draw() -> void:
 	if not _shown:
 		return
-	if _has_from and _from.distance_to(_to) > 1.0:
-		_draw_ring(_from, _from_facing, true, HudColors.ICE, FROM_ALPHA)
+	if _has_from and _from.distance_to(_to[0]) > 1.0:
+		_draw_ring(_from, _radii[0], _from_facing, true, HudColors.ICE, FROM_ALPHA)
 		var a := _screen(_from)
-		var b := _screen(_to)
+		var b := _screen(_to[0])
 		if a.is_finite() and b.is_finite():
 			draw_dashed_line(a, b, HudColors.ICE, LINE_PX, DASH_PX, true, true)
-	_draw_ring(_to, _facing, _ok, HudColors.ICE if _ok else HudColors.RUSSIA, 1.0)
+	for i in _to.size():
+		var ink := HudColors.ICE if _ok else HudColors.RUSSIA
+		_draw_ring(_to[i], _radii[i], _facing, _ok, ink, 1.0)
 
 
-func _draw_ring(centre: Vector2, facing: float, ok: bool, colour: Color, alpha: float) -> void:
+func _draw_ring(
+	centre: Vector2, radius: float, facing: float, ok: bool, colour: Color, alpha: float
+) -> void:
 	var ring := PackedVector2Array()
 	for i in RING_POINTS:
-		var p := _screen(centre + Vector2.from_angle(TAU * i / RING_POINTS) * _radius)
+		var p := _screen(centre + Vector2.from_angle(TAU * i / RING_POINTS) * radius)
 		if not p.is_finite():
 			return
 		ring.append(p)
@@ -100,14 +116,14 @@ func _draw_ring(centre: Vector2, facing: float, ok: bool, colour: Color, alpha: 
 		for i in range(0, RING_POINTS, 2):
 			draw_line(ring[i], ring[i + 1], line, RING_PX, true)
 		for side: float in [1.0, -1.0]:
-			var arm := Vector2(0.6, 0.6 * side) * _radius
+			var arm := Vector2(0.6, 0.6 * side) * radius
 			draw_line(_screen(centre - arm), _screen(centre + arm), line, RING_PX, true)
 	var ahead := TacticalSpace.facing_vector(facing)
 	var wedge := PackedVector2Array(
 		[
-			_screen(centre + ahead * _radius * WEDGE_TIP),
-			_screen(centre + ahead.rotated(WEDGE_HALF) * _radius),
-			_screen(centre + ahead.rotated(-WEDGE_HALF) * _radius),
+			_screen(centre + ahead * radius * WEDGE_TIP),
+			_screen(centre + ahead.rotated(WEDGE_HALF) * radius),
+			_screen(centre + ahead.rotated(-WEDGE_HALF) * radius),
 		]
 	)
 	if wedge[0].is_finite() and not Geometry2D.triangulate_polygon(wedge).is_empty():
