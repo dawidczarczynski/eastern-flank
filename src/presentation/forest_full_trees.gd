@@ -188,6 +188,7 @@ func setup(
 				. append(
 					{
 						"mesh": TreeMeshes.lod0(species[s], v),
+						"shadow_mesh": TreeMeshes.lite(species[s], v) if TreeMeshes.rich else null,
 						"material": material,
 						"capacity":
 						(
@@ -205,6 +206,7 @@ func setup(
 			. append(
 				{
 					"mesh": TreeMeshes.lite(species[s], 0),
+					"shadow_mesh": TreeMeshes.shade(species[s], 0) if TreeMeshes.rich else null,
 					"material": material,
 					"capacity": list_capacity(radius, _spacing, shares[s]) + _extra(MODELS + s),
 					"name": "%s_lite" % species[s],

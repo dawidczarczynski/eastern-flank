@@ -159,6 +159,15 @@ static func lite(species_id: StringName, variant: int) -> ArrayMesh:
 	return _cache[key]
 
 
+## The cached mesh that casts the shadow of a `lite` tree (TASK-342): every other card of it once
+## more, again at the same leaf area.
+static func shade(species_id: StringName, variant: int) -> ArrayMesh:
+	var key := "%s%d_shade" % [species_id, variant]
+	if not _cache.has(key):
+		_cache[key] = build_lite(lite(species_id, variant))
+	return _cache[key]
+
+
 ## Uncached builder of `lite` from a tree built with `build(.., lite = true)`: keeps every
 ## LITE_CARD_STRIDE-th card of `mesh`'s leaves (and its last card), scaled LITE_CARD_SCALE x about
 ## the card's centre.

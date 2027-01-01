@@ -87,7 +87,10 @@ var _shader_path := ""
 var _nodes: Array[MultiMeshInstance3D] = []
 ## add_warm_up's nodes, until end_warm_up.
 var _warm: Array[MultiMeshInstance3D] = []
+## One per node: the models' first, then those of the shadow meshes.
 var _multimeshes: Array[MultiMesh] = []
+## Per MultiMesh the list it draws.
+var _list_of := PackedInt32Array()
 var _capacity := PackedInt32Array()
 var _first := PackedInt32Array()
 var _total := 0
@@ -183,7 +186,9 @@ static func window_around(centre: Vector2, reach: float, spacing: float) -> Rect
 
 
 ## Builds one hidden MultiMeshInstance3D per model under `parent`. `models`: per model a
-## Dictionary {mesh: Mesh, material: Material, capacity: int, name: String}. `block_bytes` the size
+## Dictionary {mesh: Mesh, material: Material, capacity: int, name: String} and, if another mesh
+## casts its shadow (TASK-342), shadow_mesh: Mesh: a second node "<name>_shadow" draws the same list
+## with it, in the shadow passes only, and the model itself casts none. `block_bytes` the size
 ## of the owner's block (binding 3); `textures_of` Callable() -> Array[Texture2D] (bindings 4..,
 ## asked when the GPU side is created on the first dispatch).
 func setup(
@@ -203,23 +208,42 @@ func setup(
 		_first[m] = _total
 		_capacity[m] = maxi(int(model["capacity"]), 1)
 		_total += _capacity[m]
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_custom_data = true
-		multimesh.mesh = model["mesh"]
-		multimesh.instance_count = _capacity[m]
-		var node := MultiMeshInstance3D.new()
-		node.name = "%s_%s" % [name_prefix, model["name"]]
-		node.multimesh = multimesh
-		node.material_override = model["material"]
-		node.cast_shadow = cast_shadow
-		node.layers = layers
-		node.visible = false
-		parent.add_child(node)
-		_multimeshes.append(multimesh)
-		_nodes.append(node)
+		var own_shadow := model.get("shadow_mesh") == null
+		var casts := cast_shadow if own_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add_node(parent, m, model, model["mesh"], "", casts)
+	for m in models.size():
+		var shadow_mesh: Mesh = (models[m] as Dictionary).get("shadow_mesh")
+		if shadow_mesh != null:
+			var only := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			_add_node(parent, m, models[m], shadow_mesh, "_shadow", only)
 	if _gpu:
 		RenderingServer.call_on_render_thread(_compile_now)
+
+
+func _add_node(
+	parent: Node3D,
+	list: int,
+	model: Dictionary,
+	mesh: Mesh,
+	suffix: String,
+	casts: GeometryInstance3D.ShadowCastingSetting
+) -> void:
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = mesh
+	multimesh.instance_count = _capacity[list]
+	var node := MultiMeshInstance3D.new()
+	node.name = "%s_%s%s" % [name_prefix, model["name"], suffix]
+	node.multimesh = multimesh
+	node.material_override = model["material"]
+	node.cast_shadow = casts
+	node.layers = layers
+	node.visible = false
+	parent.add_child(node)
+	_multimeshes.append(multimesh)
+	_list_of.append(list)
+	_nodes.append(node)
 
 
 ## Adds a source: another compute shader (`shader_path`, including scatter_compute.gdshaderinc)
@@ -266,7 +290,7 @@ func add_warm_up(parent: Node3D) -> void:
 		warm.multimesh = multi
 		warm.material_override = node.material_override
 		warm.custom_aabb = AABB(Vector3.ONE * -WARM_UP_BOUNDS, Vector3.ONE * 2.0 * WARM_UP_BOUNDS)
-		warm.cast_shadow = cast_shadow
+		warm.cast_shadow = node.cast_shadow
 		warm.layers = layers
 		parent.add_child(warm)
 		_warm.append(warm)
@@ -418,7 +442,7 @@ func params_bytes(camera: Vector3, spacing: float, window: Rect2i) -> PackedByte
 func _limit_instances() -> void:
 	var draw := draw_counts(_counts, _capacity)
 	for m in _multimeshes.size():
-		_multimeshes[m].visible_instance_count = draw[m]
+		_multimeshes[m].visible_instance_count = draw[_list_of[m]]
 
 
 ## The draw count per list for item `counts` read back a few frames ago (`capacities`: the lists'
@@ -491,9 +515,9 @@ func _run(
 		rd.buffer_copy(
 			_out_buffer,
 			_list_buffers[m],
-			_first[m] * INSTANCE_BYTES,
+			_first[_list_of[m]] * INSTANCE_BYTES,
 			0,
-			_capacity[m] * INSTANCE_BYTES
+			_capacity[_list_of[m]] * INSTANCE_BYTES
 		)
 	rd.buffer_get_data_async(_counts_buffer, _got_counts.bind(generation, seq), 0, COUNTS_BYTES)
 	_frames += 1
@@ -741,6 +765,7 @@ func free_all() -> void:
 			nodes.append(node)
 	_nodes.clear()
 	_multimeshes.clear()
+	_list_of.clear()
 	var sources := _sources
 	_sources = []
 	if _gpu:
