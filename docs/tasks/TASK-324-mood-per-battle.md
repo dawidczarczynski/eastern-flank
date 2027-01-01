@@ -20,6 +20,8 @@ Battles differ in mood: storm at sunset, soft haze, clear day, morning after rai
 
 - The model scene carries the five moods on ULTRA first (TASK-317b and 317g); since ADR 0056 that look becomes HIGH (TASK-344), so this task only picks the mood per battle.
 
+From TASK-344: in the rain mood the synthetic `stress` view takes 22.8 ms on HIGH (limit 22.2, ADR 0056); the lakes 22.0. Cut that before a battle gets rain.
+
 ## Decisions so far (human, 2026-12-25)
 
 - All five moods are accepted.
