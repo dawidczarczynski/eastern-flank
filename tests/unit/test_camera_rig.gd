@@ -183,6 +183,21 @@ func test_rmb_click_versus_drag() -> void:
 	assert_true(_rig.yaw() != yaw, "the drag rotated the camera")
 
 
+## With a unit in hand (deployment) the right button moves the map, as the left one does otherwise.
+func test_a_right_drag_pans_while_the_left_button_is_a_tool() -> void:
+	var clicks: Array[MouseButton] = []
+	_rig.clicked.connect(func(_at: Vector2, b: MouseButton) -> void: clicks.append(b))
+	_rig.left_is_tool = true
+	var before := _rig.position
+	var yaw := _rig.yaw()
+	_mouse(MOUSE_BUTTON_RIGHT, true, Vector2(400, 300))
+	_motion(Vector2(440, 300), Vector2(40, 0))
+	_mouse(MOUSE_BUTTON_RIGHT, false, Vector2(440, 300))
+	assert_true(_rig.position.distance_to(before) > 0.0, "the map moved")
+	assert_eq(_rig.yaw(), yaw, "without turning")
+	assert_eq(clicks.size(), 0, "a drag does not put the unit back")
+
+
 ## The deployment screen turns a unit with a held left button (TASK-210): the camera stays put and
 ## reports the button as a tool, the right button still clicks.
 func test_the_left_button_can_belong_to_a_tool() -> void:

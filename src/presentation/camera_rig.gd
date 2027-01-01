@@ -2,9 +2,10 @@
 class_name CameraRig
 extends Node3D
 ## Strategy camera. WASD/arrows – pan, Q/E – rotate, wheel – zoom, LMB drag – grab pan,
-## RMB drag – rotate. Tilt (a pitch offset on top of the distance curve, kept for the match):
-## Ctrl+wheel (up = towards the horizon), R/F held (R = towards the horizon), vertical MMB drag
-## (down = towards top-down), Home – glides back to the start view.
+## RMB drag – rotate (pan while LMB belongs to a tool, `left_is_tool`). Tilt (a pitch offset on top
+## of the distance curve, kept for the match): Ctrl+wheel (up = towards the horizon), R/F held (R =
+## towards the horizon), vertical MMB drag (down = towards top-down), Home – glides back to the
+## start view.
 ## TODO: move the keys to the Input Map (project.godot) once there's a settings screen.
 
 ## A LMB/RMB release that never became a drag (the owner decides what a click means).
@@ -36,7 +37,8 @@ const SHAKE_FAR := 25.0
 const SHAKE_DECAY := 0.25  # seconds from SHAKE_MAX to 0
 
 ## The left button belongs to a tool of the map (placing a unit: press, turn by dragging, release);
-## the camera keeps the other buttons, the wheel and the keys.
+## the camera keeps the other buttons, the wheel and the keys, and a RMB drag pans instead of
+## rotating, so the map can still be moved with the mouse (Q/E rotate).
 var left_is_tool := false
 ## A window over the map (the battle's pause): no key, wheel or drag moves the camera.
 var locked := false:
@@ -425,7 +427,7 @@ func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 	if not _dragging:
 		return
 	_ease_left = 0.0
-	if _press_button == MOUSE_BUTTON_LEFT:
+	if _press_button == MOUSE_BUTTON_LEFT or left_is_tool:
 		_target += CameraMath.pan_delta(event.relative, _yaw, _distance)
 	else:
 		_yaw -= event.relative.x * MOUSE_ROTATE_SPEED
