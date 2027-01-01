@@ -1,6 +1,6 @@
 # TASK-354: The deployment area runs from the map edge to a front line
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: core (`DeploymentArea`, `Deployment`), presentation (`DeploymentAreaView`)
 - **Depends on**: TASK-346f
 - **Sections**: GDD "Placement and deployment"

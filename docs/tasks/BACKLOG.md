@@ -53,8 +53,8 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-346d](TASK-346d-hud-v4-battle-frame.md) | HUD v4 (4/8): battle time line, unit ribbon, minimap and enemy turn | 🔵 done | TASK-346a, TASK-346b, TASK-210 |
 | [TASK-346e](TASK-346e-hud-v4-battle-orders.md) | HUD v4 (5/8): move and fire orders drawn on the map | 🔵 done | TASK-346d, TASK-211 |
 | [TASK-346f](TASK-346f-hud-v4-battle-start-end.md) | HUD v4 (6/8): deployment, pause and battle result | 🔵 done | TASK-346d (soft: TASK-291) |
-| [TASK-354](TASK-354-deployment-area-from-map-edge.md) | The deployment area runs from the map edge to a front line | 🟣 to playtest | TASK-346f |
-| [TASK-355](TASK-355-overlays-on-the-ground.md) | Everything drawn on the battle ground lies on it; outlines in the deployment area | 🟡 in progress | TASK-354 |
+| [TASK-354](TASK-354-deployment-area-from-map-edge.md) | The deployment area runs from the map edge to a front line | 🔵 done | TASK-346f |
+| [TASK-355](TASK-355-overlays-on-the-ground.md) | Everything drawn on the battle ground lies on it; outlines in the deployment area | 🔵 done | TASK-354 |
 | [TASK-356](TASK-356-skirmish-page-two-sections.md) | Skirmish page in two sections, readable choice of both brigades | 🔵 done | TASK-345d |
 | [TASK-357](TASK-357-main-buttons-call-to-action.md) | Main buttons are calls to action | 🔵 done | TASK-356 |
 | [TASK-358](TASK-358-skirmish-place-pictures.md) | Skirmish: ready pictures in the list of places | 🔵 done | TASK-356 |
