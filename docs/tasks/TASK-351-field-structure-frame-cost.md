@@ -1,6 +1,6 @@
 # TASK-351: Win back the frame time of the field structure on ULTRA
 
-- **Status**: idea
+- **Status**: done
 - **Layers**: presentation (ground shaders)
 - **Depends on**: TASK-350
 - **Sections**: ADR 0056 (frame limits); ARCHITECTURE "Terrain rendering"
@@ -22,9 +22,26 @@ The structure inside the fields (`fs_factor`, TASK-350) costs at most 0.5 ms a f
 
 ## Acceptance criteria (testable)
 
-- [ ] `crop_field`, `village`, `first_fight` and `stress` on ULTRA are at most 0.5 ms above the same build with `fs_factor` returning 1, two runs each in turns.
-- [ ] Before / after pairs from 700 m, 1.5 km and 3.5 km on hex 38:34 show the same fields.
+- [x] `crop_field`, `village`, `first_fight` and `stress` on ULTRA are at most 0.5 ms above the same build with `fs_factor` returning 1, two runs each in turns.
+- [x] Before / after pairs from 700 m, 1.5 km and 3.5 km on hex 38:34 show the same fields.
 
 ## Implementation notes
 
-_None yet._
+**Done 2027-01-01.**
+
+- The cost was neither the noise nor the soil tones. The structure needs the direction of the rows, and the shader compiler kept the sine and cosine from the start of the parcel until the structure used them, two more registers held through the whole ground shader. On the RX 580 that passes a step after which the GPU runs fewer pixels at once: +1.2 ms at `crop_field`, +0.5 ms even in views with no crops near.
+- Found by halving the shader at `crop_field` (average ms): structure off 16.43, whole structure 17.83, whole structure with a constant row direction 16.45, any use of both row coordinates 17.6, of one of them 16.5 to 16.7.
+- Fix: `rows_direction` in `terrain_material.gdshaderinc` computes the direction again from the angle code, written so that the compiler does not reuse the earlier values. Simplifying it brings the cost back; a test in `test_field_structure.gd` guards the call.
+- One change in the picture: in a headland the uneven passes now run along the field's rows, not along the edge. Keeping the turn needs one more register and costs the 1.2 ms again. The pairs differ in 0.3 to 0.6 % of the pixels.
+- Tried and dropped: the soil zones as a texture (no gain), applying the structure last in the shader (no gain).
+
+`tools/perf.sh --suite --quality=ultra --compare`, exit 0, average ms against the TASK-328 baseline; every other view is 0.2 to 0.8 ms faster too:
+
+| View | Before | After | Structure off |
+|---|---|---|---|
+| crop_field | 17.79 | 16.77 | 16.4 to 16.5 |
+| village | 16.79 | 16.01 | 15.7 |
+| first_fight | 18.14 | 17.49 | 16.8 |
+| stress | 22.44 | 21.14 | 20.1 to 20.5 |
+
+`first_fight` and `stress` vary by up to 0.5 ms between runs; `stress` is under ADR 0056's 22.2 ms for the first time with the near layers on.

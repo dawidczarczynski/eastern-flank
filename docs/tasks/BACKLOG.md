@@ -24,7 +24,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-343](TASK-343-performance-quality-level.md) | PERFORMANCE quality level: the full look with less in it, 60 FPS on the RX 580 | 💡 idea | – (soft: TASK-342, TASK-334, TASK-328) |
 | [TASK-344](TASK-344-merge-ultra-into-high.md) | ULTRA's look becomes HIGH and the default; the old HIGH is removed | 💡 idea | TASK-342, TASK-343 (soft: TASK-328, TASK-334, TASK-336) |
 | [TASK-350](TASK-350-rural-model-scene.md) | Model scene of the countryside: fields, meadows and tree lines read from far away | 🟣 to playtest | TASK-317g (soft: TASK-322, TASK-252, TASK-198) |
-| [TASK-351](TASK-351-field-structure-frame-cost.md) | Win back the frame time of the field structure on ULTRA | 💡 idea | TASK-350 |
+| [TASK-351](TASK-351-field-structure-frame-cost.md) | Win back the frame time of the field structure on ULTRA | 🔵 done | TASK-350 |
 | [TASK-322](TASK-322-ground-without-repeats.md) | Battle graphics: ground without repeating stripes and blotches (variant B) | 💡 idea | TASK-317a |
 | [TASK-336](TASK-336-cheaper-ultra-far-forest.md) | Cheaper ULTRA far forest in `overview` | 💡 idea | – (soft: TASK-317g) |
 | [TASK-326](TASK-326-war-effects-damaged-buildings-look.md) | War effects and damaged buildings (look) | 💡 idea | – (soft: TASK-237, TASK-317g) |

@@ -164,8 +164,8 @@
 0
 ],
 "test_battle_orders_controller.gd": [
-13763,
-13763
+5615,
+5615
 ],
 "test_battle_orders_model.gd": [
 1222,
@@ -332,8 +332,8 @@
 1
 ],
 "test_catalog_animations.gd": [
-9597,
-9597
+3159,
+3159
 ],
 "test_chunk_fade.gd": [
 1,
@@ -448,8 +448,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-4063,
-4063
+16789,
+16789
 ],
 "test_crop_far_rules.gd": [
 1284,
@@ -800,8 +800,8 @@
 23
 ],
 "test_launcher_pose.gd": [
-2120,
-2120
+48,
+48
 ],
 "test_leaf_texture.gd": [
 106,
@@ -876,8 +876,8 @@
 125
 ],
 "test_map_view_backdrop.gd": [
-12824,
-12824
+1390,
+1390
 ],
 "test_map_view_build_pause.gd": [
 6049,
@@ -1312,8 +1312,8 @@
 10109
 ],
 "test_road_ribbon_plan_identity.gd": [
-47823,
-21143
+44156,
+9171
 ],
 "test_road_ribbon_width.gd": [
 7,
@@ -1560,8 +1560,8 @@
 3
 ],
 "test_staff_map_contact_model.gd": [
-4680,
-4680
+1252,
+1252
 ],
 "test_staff_map_contact_preview.gd": [
 690,
@@ -1580,8 +1580,8 @@
 22777
 ],
 "test_staff_map_end_model.gd": [
-4529,
-4529
+1594,
+1594
 ],
 "test_staff_map_end_notice.gd": [
 9055,
@@ -1912,8 +1912,8 @@
 1060
 ],
 "test_town_ground_view.gd": [
-2932,
-2932
+6700,
+6700
 ],
 "test_town_parking.gd": [
 2885,
@@ -1972,8 +1972,8 @@
 5
 ],
 "test_unit_catalog.gd": [
-13154,
-1978
+14883,
+3707
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -2000,16 +2000,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-69,
-69
+1854,
+1854
 ],
 "test_unit_model_contract.gd": [
-11925,
-2795
+16937,
+7807
 ],
 "test_unit_models.gd": [
-278,
-278
+1725,
+1725
 ],
 "test_unit_render_rules.gd": [
 13,
