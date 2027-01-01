@@ -7,6 +7,7 @@
 # The fast run also runs the slow tests of the test files that belong to changed .gd files
 # (src/.../x.gd or tests/unit/test_x.gd changed -> all of test_x.gd), and every green run feeds the measured
 # times back into tests/shard_weights.json / tests/slow_tests.txt (tools/shard_weights.py --update).
+# The wall-clock budget tests (tests/timing_tests.txt) are in neither run: tools/test.sh --timing, on demand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

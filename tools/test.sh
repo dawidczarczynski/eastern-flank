@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Runs the headless tests. Usage: tools/test.sh [--fast] [--verbose] [filter]   (e.g. tools/test.sh test_hex)
+# Runs the headless tests. Usage: tools/test.sh [--fast | --timing] [--verbose] [filter]   (e.g. tools/test.sh test_hex)
+# --timing runs only the wall-clock budget tests (tests/timing_tests.txt), which every other run without a
+# filter leaves out: they need a quiet machine, so they are run on demand.
 # Prints only failures, script errors and the summary; the full Godot log goes to .test.log
 # (--verbose prints it all). The Godot path can be overridden with the GODOT variable.
 set -uo pipefail
@@ -13,6 +15,16 @@ fi
 if [[ "${1:-}" == "--fast" ]]; then
 	export TEST_FAST=1 # skips the tests of tests/slow_tests.txt (not when a filter is given)
 	shift
+fi
+timing=0
+if [[ "${1:-}" == "--timing" ]]; then
+	timing=1
+	shift
+fi
+if ((timing)); then
+	export TEST_TIMING=only
+elif (($# == 0)); then
+	export TEST_TIMING=skip
 fi
 GODOT="${GODOT:-godot}"
 
@@ -30,12 +42,11 @@ fi
 "$GODOT" --headless --path . --import >/dev/null 2>&1
 
 # Without a filter the test files are split over parallel Godot processes (TEST_SHARD=i/n, see
-# tests/run_tests.gd); JOBS overrides the process count (default: min(cores, 4)). The wall-clock budget
-# tests (tests/timing_tests.txt) are left out of the shards and run afterwards in one process on its own,
-# so the parallel shards (and their CPU load) can't push them over their budgets.
+# tests/run_tests.gd); JOBS overrides the process count (default: min(cores, 4)). --timing runs
+# in one process, so that nothing else pushes the tests over their budgets.
 jobs="${JOBS:-$(nproc 2>/dev/null || echo 1)}"
 ((jobs > 4)) && jobs=4
-if (($# > 0)) || ((jobs < 2)); then
+if (($# > 0)) || ((timing)) || ((jobs < 2)); then
 	jobs=1
 fi
 
@@ -46,14 +57,13 @@ else
 	shard_dir=$(mktemp -d)
 	pids=()
 	for ((i = 0; i < jobs; i++)); do
-		TEST_TIMING=skip TEST_SHARD="$i/$jobs" "$GODOT" --headless --path . --script res://tests/run_tests.gd >"$shard_dir/$i.log" 2>&1 &
+		TEST_SHARD="$i/$jobs" "$GODOT" --headless --path . --script res://tests/run_tests.gd >"$shard_dir/$i.log" 2>&1 &
 		pids+=($!)
 	done
 	status=0
 	for pid in "${pids[@]}"; do
 		wait "$pid" || status=1
 	done
-	TEST_TIMING=only "$GODOT" --headless --path . --script res://tests/run_tests.gd >"$shard_dir/timing.log" 2>&1 || status=1
 	output=$(cat "$shard_dir"/*.log)
 	# Merge the per-shard summaries into one line.
 	total=$(grep -hoE "^[0-9]+ tests" "$shard_dir"/*.log | awk '{s+=$1} END{print s+0}')
@@ -65,6 +75,9 @@ fi
 echo "$output" >"$LOG"
 skipped=$(grep -hoE "^SKIPPED_SLOW [0-9]+" <<<"$output" | awk '{s+=$2} END{print s+0}')
 
+if [[ "${TEST_TIMING:-}" == "skip" ]]; then
+	echo "($(grep -c . tests/timing_tests.txt) wall-clock budget tests left out; tools/test.sh --timing runs them)"
+fi
 if ((verbose)); then
 	echo "$output"
 else

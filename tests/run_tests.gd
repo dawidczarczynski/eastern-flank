@@ -3,9 +3,8 @@ extends SceneTree
 ## Env: TEST_FAST=1 skips the tests of tests/slow_tests.txt, except those of the files named in
 ## TEST_SLOW_FILES (comma-separated "test_x.gd", tools/check.sh passes the changed ones);
 ## TEST_TIMING=skip leaves out the wall-clock budget tests of tests/timing_tests.txt, =only runs
-## just them (tools/test.sh runs them alone after the parallel shards, so the other processes don't
-## slow them down; an "only" run prints no TIME lines: its before_all would count twice in the
-## weights);
+## just them (tools/test.sh --timing, on demand and alone, so that other processes don't slow them
+## down; an "only" run prints no TIME lines: its before_all would count twice in the weights);
 ## TEST_TIMES=1 also prints "  TIME <ms> <label>" per test; TEST_SHARD="i/n" runs only a balanced
 ## share of the test files (tests/shard_weights.json; tools/test.sh runs the shards in parallel).
 ## Manually: godot --headless --path . --script res://tests/run_tests.gd -- [filter]
