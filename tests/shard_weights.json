@@ -176,8 +176,8 @@
 17
 ],
 "test_battle_setup.gd": [
-751,
-751
+2563,
+2563
 ],
 "test_battle_summary_model.gd": [
 22,
@@ -264,8 +264,8 @@
 219
 ],
 "test_building_source.gd": [
-2199,
-2199
+1076,
+1076
 ],
 "test_building_streets.gd": [
 0,
@@ -448,8 +448,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-16789,
-16789
+2813,
+2813
 ],
 "test_crop_far_rules.gd": [
 1284,
@@ -468,8 +468,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-4648,
-4648
+15297,
+15297
 ],
 "test_crop_plant_rules.gd": [
 4946,
@@ -656,8 +656,8 @@
 4
 ],
 "test_gpu_grass_field.gd": [
-5872,
-5872
+15556,
+15556
 ],
 "test_graphics_quality.gd": [
 22,
@@ -800,8 +800,8 @@
 23
 ],
 "test_launcher_pose.gd": [
-2163,
-2163
+3725,
+3725
 ],
 "test_leaf_texture.gd": [
 106,
@@ -852,8 +852,8 @@
 52
 ],
 "test_main_menu.gd": [
-2813,
-2813
+1036,
+1036
 ],
 "test_map_build_overlap.gd": [
 22134,
@@ -888,8 +888,8 @@
 25929
 ],
 "test_map_view_detail.gd": [
-25400,
-16880
+15592,
+7072
 ],
 "test_map_view_overlays.gd": [
 2166,
@@ -932,8 +932,8 @@
 690
 ],
 "test_menu_units_page.gd": [
-1971,
-1971
+866,
+866
 ],
 "test_mesh_kit.gd": [
 73,
@@ -1524,16 +1524,16 @@
 44
 ],
 "test_squad_carry.gd": [
-1993,
-1993
+19,
+19
 ],
 "test_staff_map_ai_turn.gd": [
 5532,
 5532
 ],
 "test_staff_map_air_defence.gd": [
-1543,
-1543
+5931,
+5931
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1592,8 +1592,8 @@
 6383
 ],
 "test_staff_map_formations.gd": [
-9813,
-9813
+4863,
+4863
 ],
 "test_staff_map_front_line.gd": [
 7071,
@@ -1968,8 +1968,8 @@
 2970
 ],
 "test_turret_aim.gd": [
-1310,
-1310
+12,
+12
 ],
 "test_unit_catalog.gd": [
 14883,
@@ -2020,8 +2020,8 @@
 3
 ],
 "test_unit_view_move_end.gd": [
-1965,
-1965
+223,
+223
 ],
 "test_vegetation_hash.gd": [
 18,
