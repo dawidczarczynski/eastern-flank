@@ -31,6 +31,7 @@ static func open(tree: SceneTree, path: String, operation_name := "") -> SceneLo
 	var loader := SceneLoader.new()
 	loader.start(path, operation_name)
 	tree.root.add_child(loader)
+	MenuMusic.start(tree)  # a battle opened from the staff map has none playing yet
 	return loader
 
 

@@ -107,16 +107,6 @@ func test_sound_controls_persist() -> void:
 	SoundMix.apply(GameSettings.load_sound("user://does_not_exist.cfg"))  # restore the buses
 
 
-func test_the_menu_plays_its_track_in_a_loop() -> void:
-	var players: Array[Node] = _menu.get_children().filter(
-		func(node: Node) -> bool: return node is MenuMusic
-	)
-	assert_eq(players.size(), 1)
-	var music := players[0] as MenuMusic
-	assert_eq(music.bus, &"Music")
-	assert_true((music.stream as AudioStreamMP3).loop)
-
-
 func test_scene_targets_exist() -> void:
 	assert_true(ResourceLoader.exists(Menu.BATTLE_SCENE))
 	assert_true(ResourceLoader.exists(Menu.UNITS_PAGE))

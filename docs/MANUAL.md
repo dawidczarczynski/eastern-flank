@@ -442,13 +442,13 @@ While Deploy, Raise launcher, Traverse or Fire is running, the other pose button
 
 ## 12a. Sound
 
-The main menu has music; the battle has sound but no music yet.
+The main menu and the loading screens have music; the battle has sound but no music yet.
 
 - **Clicks.** Buttons click when pressed and tick softly when you hover over them; selecting one of your units, giving a move order and giving an attack order each have their own short cue, and an order the game refuses plays a low error sound.
 - **Weapons.** Every kind of unit fires with its own sound: tank cannon, infantry fighting (a random few seconds of a firefight recording per squad attack), rocket launchers (one launch sound per rocket of a salvo). Shells and rockets explode where they land; a destroyed unit gets a bigger explosion. A complete miss of a tank or squad makes no impact sound.
 - **Engines.** A moving vehicle rumbles for the whole length of its move (tanks with a low track rumble, rocket trucks with a tyre hum); the engine rises in pitch when it sets off and drops when it stops. Infantry moves silently. Sounds are positional: they are louder and pan to the side when the unit is near the camera's view.
 - **Forest.** When you zoom the camera in close (roughly the closest third of the zoom range) over a forest, birdsong and the rustle of trees fade in over a second or two, with random bird calls on top; they fade out when you zoom out or pan to open ground.
-- **Music.** One track repeats while the main menu is open; it fades in at the start and ends when you leave the menu. Its slider is **Music** on the Settings page (60 % at first).
+- **Music.** One track repeats while the main menu is open and plays on over the loading screen of a battle or a campaign; it fades in at the start and fades out over about three seconds once loading is done. Its slider is **Music** on the Settings page (60 % at first).
 - **Volume.** Volume, Music, Forest sound and the Sound on/off switch are on the Settings page of the main menu and in the Settings of the battle pause, and are remembered. With the volume at 0 or sound off, nothing is played.
 
 ## 12b. Operational map

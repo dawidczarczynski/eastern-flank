@@ -39,6 +39,7 @@ var _progress := 0.0
 
 func _init() -> void:
 	name = "LoadingScreen"
+	add_to_group(MenuMusic.GROUP)  # music that plays goes on until the screen is gone
 	z_index = 100  # HUD widgets are added while it is up and must not draw over it
 	mouse_filter = Control.MOUSE_FILTER_STOP  # nothing behind may be clicked while loading
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED

@@ -64,6 +64,10 @@ var _continue_problem := ""  # translation key of the last failed load
 var _sound: Dictionary = {}  # GameSettings.load_sound(): master, ambient, music, muted
 
 
+func _init() -> void:
+	add_to_group(MenuMusic.GROUP)
+
+
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
 	GameSettings.apply_saved(settings_path)
@@ -292,7 +296,7 @@ func _build() -> void:
 	var audio := AudioDirector.create(self, null, null, 1.0)
 	audio.settings = _sound  # the Settings page edits this dictionary: clicks follow the volume
 	audio.hook_tree(self)
-	add_child(MenuMusic.new())
+	MenuMusic.start(get_tree() if is_inside_tree() else null)
 
 
 func _build_menu() -> void:
