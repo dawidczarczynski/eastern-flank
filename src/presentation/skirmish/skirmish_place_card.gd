@@ -9,9 +9,11 @@ const PAD := 8.0
 const PICTURE := Vector2(112, 73)
 const NARROW := 250.0
 const GAP := 12.0
+## Drawn by tools/skirmish_places.sh: reading the land here took seconds.
+const PICTURES := "res://assets/ui/skirmish_places/"
 
 var place: SkirmishPlace
-var map := SkirmishMapView.new()
+var picture := TextureRect.new()
 var _name := HudLabel.plain("", 14, Color.WHITE, true)
 var _text := HudLabel.plain("", 12, HudColors.SOFT)
 var _words := VBoxContainer.new()
@@ -22,9 +24,11 @@ func _init(shown: SkirmishPlace) -> void:
 	toggle_mode = true
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	map.marked = false
-	map.clip_contents = true
-	add_child(map)
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.texture = load(picture_path(place.id)) as Texture2D
+	add_child(picture)
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_words.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(_words)
@@ -36,6 +40,10 @@ func _init(shown: SkirmishPlace) -> void:
 	# Wrapped words are first measured at no width, which makes them very high.
 	_words.minimum_size_changed.connect(_lay_out)
 	HudSize.track(self)
+
+
+static func picture_path(place_id: StringName) -> String:
+	return "%s%s.webp" % [PICTURES, place_id]
 
 
 func refresh_texts() -> void:
@@ -68,9 +76,9 @@ func apply_hud_size() -> void:
 
 func _lay_out() -> void:
 	var pad := HudSize.px(PAD)
-	map.visible = size.x >= HudSize.px(NARROW)
-	map.position = Vector2(pad, pad)
-	map.size = PICTURE * HudSize.factor()
-	var left := pad + (map.size.x + HudSize.px(GAP) if map.visible else 0.0)
+	picture.visible = size.x >= HudSize.px(NARROW)
+	picture.position = Vector2(pad, pad)
+	picture.size = PICTURE * HudSize.factor()
+	var left := pad + (picture.size.x + HudSize.px(GAP) if picture.visible else 0.0)
 	_words.position = Vector2(left, 0.0)
 	_words.size = Vector2(maxf(size.x - left - pad, 1.0), size.y)

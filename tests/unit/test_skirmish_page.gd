@@ -58,6 +58,14 @@ func test_the_page_offers_the_choices_of_the_mock_up() -> void:
 	assert_false(page.start.disabled)
 
 
+func test_every_place_has_its_ready_picture() -> void:
+	var page := _page()
+	for id: StringName in page.values("place"):
+		var card: SkirmishPlaceCard = page.choice("place", id)
+		assert_true(ResourceLoader.exists(card.picture_path(id)), "tools/skirmish_places.sh: " + id)
+		assert_true(card.picture.texture != null)
+
+
 func test_choices_change_the_sentence_and_the_sides_of_the_cards() -> void:
 	var page := _page()
 	page.choice("mission", &"meet").pressed.emit()

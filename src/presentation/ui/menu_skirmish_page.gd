@@ -139,12 +139,10 @@ func return_from_builder(path: String, for_enemy := false) -> void:
 	refresh()
 
 
-## Waits for the workers that read the maps: the battle's set-up reads the same terrain layer, and
-## a picture wants them drawn.
-func finish_maps() -> void:
+## Waits for the worker that reads the map: the battle's set-up reads the same terrain layer, and a
+## screenshot wants it drawn.
+func finish_map() -> void:
 	map.finish()
-	for card: SkirmishPlaceCard in (_choices["place"] as Dictionary).values():
-		card.map.finish()
 
 
 func refresh_texts() -> void:
@@ -176,7 +174,6 @@ func refresh() -> void:
 	map.show_choice(settings, model.side, model.place, model.mission)
 	for card: SkirmishPlaceCard in (_choices["place"] as Dictionary).values():
 		card.show_chosen()
-		card.map.show_choice(settings, model.side, card.place.id, model.mission)
 	_show_card(own_card, model.side, model.own_entry(), model.reason())
 	_show_card(enemy_card, settings.enemy_of(model.side), model.enemy_entry(), model.enemy_reason())
 	_show_start()
@@ -402,7 +399,7 @@ func _on_taken(entry: Dictionary, for_enemy: bool) -> void:
 
 ## The game seed of a new battle: the view's own draw, no battle's RNG.
 func _on_start() -> void:
-	finish_maps()
+	finish_map()
 	var run := model.build_run(randi())
 	if run != null:
 		start_requested.emit(run)

@@ -573,7 +573,7 @@ func _show_menu_page(argument: String) -> void:
 ## The Skirmish page reads its map on a worker: a picture waits for it.
 func _finish_page_map() -> void:
 	if String(_battle.call("page")) == "skirmish":
-		(_battle.call("page_of", "skirmish") as Node).call("finish_maps")
+		(_battle.call("page_of", "skirmish") as Node).call("finish_map")
 
 
 ## SCREENSHOT_SHOTS=brigade:<state>[;<HUD size>],... with SCREENSHOT_SCENE=menu: states of the

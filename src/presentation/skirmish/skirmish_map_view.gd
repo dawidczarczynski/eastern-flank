@@ -12,8 +12,6 @@ const GOAL_INK := Color("#def1ff")
 const EDGE_TEXT := 10.0
 const _SHADER := preload("res://assets/shaders/minimap_cover.gdshader")
 
-## Off for the small picture of a place card: the land only.
-var marked := true
 ## How much of the top, and of the bottom, the page cuts off (pixels): the words stay clear of it.
 var cut_top := 0.0:
 	set(value):
@@ -146,7 +144,7 @@ func _exit_tree() -> void:
 
 
 func _draw_marks() -> void:
-	if data == null or not marked:
+	if data == null:
 		return
 	var per_unit := size.x / data.bounds.size.x
 	var player := _mission.player_index()
