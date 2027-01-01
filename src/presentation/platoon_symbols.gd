@@ -109,10 +109,10 @@ func _follow_group(
 	symbol.label.place(camera, symbol.foot, symbol.model_top)
 
 
-## The chosen platoon and the one pointed at (keys, "" = none).
-func mark(selected: String, hovered: String) -> void:
+## The platoons chosen as a whole and the one pointed at (keys, "" = none).
+func mark(selected: Array[String], hovered: String) -> void:
 	for symbol: Symbol in _symbols.values():
-		var state := Vector2i(int(symbol.key == selected), int(symbol.key == hovered))
+		var state := Vector2i(int(selected.has(symbol.key)), int(symbol.key == hovered))
 		if state != symbol.state:
 			symbol.state = state
 			symbol.label.set_state(state.x == 1, state.y == 1)

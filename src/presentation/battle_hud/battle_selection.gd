@@ -1,15 +1,15 @@
 class_name BattleSelection
 extends RefCounted
 ## Who takes the player's orders (TASK-361): a whole group (BattleGroups: a platoon or a single
-## unit), or vehicles of one platoon picked on the map. Also the queue of "Next" and the groups the
-## player leaves where they are this turn. Only a matter of the view: the rules know none of it.
-## Pure.
+## unit), vehicles of one platoon picked on the map, or those of several out of a box (TASK-290).
+## Also the queue of "Next" and the groups the player leaves where they are this turn. Only a matter
+## of the view: the rules know none of it. Pure.
 
 var groups: BattleGroups
 ## Key of the chosen group, "" = nothing.
 var key := ""
 var _state: GameState
-var _picked: Array[int] = []  # empty = all of the group
+var _picked: Array[int] = []  # empty = all of the group; of several groups `key` is the first
 var _left := {}  # key -> the turn it was left in
 
 
@@ -28,10 +28,9 @@ func group() -> BattleGroups.Group:
 
 ## The living units that take the orders, ascending; empty when nothing is chosen.
 func ids() -> Array[int]:
-	var alive := groups.living(group())
 	if _picked.is_empty():
-		return alive
-	return alive.filter(func(id: int) -> bool: return _picked.has(id))
+		return groups.living(group())
+	return _picked.filter(_is_alive)
 
 
 ## The first of them, -1 = none.
@@ -43,6 +42,49 @@ func lead() -> int:
 ## Vehicles of the platoon are picked, not all of it.
 func is_picked() -> bool:
 	return not _picked.is_empty()
+
+
+## Units of more than one group are chosen.
+func is_mixed() -> bool:
+	return keys().size() > 1
+
+
+## The groups the chosen units belong to, in the order of their units.
+func keys() -> Array[String]:
+	var found: Array[String] = []
+	for id in ids():
+		var of := groups.of_unit(id).key
+		if not found.has(of):
+			found.append(of)
+	return found
+
+
+## Those of them that are chosen with all their living units.
+func whole_keys() -> Array[String]:
+	var chosen := ids()
+	return keys().filter(
+		func(of: String) -> bool:
+			return groups.living(groups.by_key(of)).all(
+				func(id: int) -> bool: return chosen.has(id)
+			)
+	)
+
+
+## Takes the units `p_ids` of a box, of any groups; none = nothing changes. All of one group is the
+## group itself.
+func gather(p_ids: Array[int]) -> void:
+	var found := p_ids.filter(_is_alive)
+	if found.is_empty():
+		return
+	found.sort()
+	_picked = found.duplicate()
+	var touched := keys()
+	var whole := whole_keys()
+	take(touched[0])
+	if touched.size() > 1 or whole.is_empty():
+		_picked = found
+	for of in touched:
+		_left.erase(of)
 
 
 ## Takes the whole group `p_key` ("" = nothing).
@@ -62,8 +104,17 @@ func pick(id: int) -> void:
 
 
 ## Adds the unit to the picked ones or takes it out; one of another platoon, or the first one after
-## a whole platoon, is picked alone. With the last one gone the platoon is chosen again.
+## a whole platoon, is picked alone. With the last one gone the platoon is chosen again. Units of
+## several platoons take one of any platoon.
 func toggle(id: int) -> void:
+	if is_mixed():
+		var chosen := ids()
+		if chosen.has(id):
+			chosen.erase(id)
+		else:
+			chosen.append(id)
+		gather(chosen)
+		return
 	var found := groups.of_unit(id)
 	if found == null or found.key != key or _picked.is_empty():
 		pick(id)
@@ -74,12 +125,12 @@ func toggle(id: int) -> void:
 		_picked.sort()
 
 
-## One step back: from picked vehicles to their platoon, then to nothing. False when nothing was
-## chosen.
+## One step back: from picked vehicles to their platoon, then to nothing; from several platoons to
+## nothing. False when nothing was chosen.
 func back() -> bool:
 	if key == "":
 		return false
-	if _picked.is_empty():
+	if _picked.is_empty() or is_mixed():
 		key = ""
 	_picked.clear()
 	return true
@@ -87,7 +138,10 @@ func back() -> bool:
 
 ## Drops the lost units.
 func prune() -> void:
-	_picked = _picked.filter(func(id: int) -> bool: return _state.get_unit(id).is_alive())
+	var was_mixed := not _picked.is_empty() and groups.of_unit(_picked[-1]).key != key
+	_picked = _picked.filter(_is_alive)
+	if was_mixed and not _picked.is_empty():
+		gather(_picked)
 	if groups.living(group()).is_empty():
 		take("")
 
@@ -99,14 +153,18 @@ func prune() -> void:
 func leave() -> bool:
 	if key == "":
 		return false
-	_left[key] = _state.turn
+	for of in keys():
+		_left[of] = _state.turn
+	if is_mixed():
+		key = ""
 	_picked.clear()
 	return true
 
 
-## The chosen group got an order: it is in the queue again while it can act.
+## The chosen groups got an order: they are in the queue again while they can act.
 func put_back() -> void:
-	_left.erase(key)
+	for of in keys():
+		_left.erase(of)
 
 
 func is_left(p_key: String) -> bool:
@@ -134,3 +192,8 @@ func next(player: int, readiness: BattleReadiness) -> String:
 		return ""
 	var found: String = waiting[(waiting.find(key) + 1) % waiting.size()]
 	return "" if found == key else found
+
+
+func _is_alive(id: int) -> bool:
+	var unit := _state.get_unit(id)
+	return unit != null and unit.is_alive()

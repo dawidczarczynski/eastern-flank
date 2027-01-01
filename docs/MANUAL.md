@@ -329,7 +329,8 @@ In the battle, Poland (NATO) is always blue and Russia always red.
   - **A whole platoon**: click its symbol on the map or the minimap, its tile in the ribbon, or press **Tab**.
   - **One vehicle**: click the vehicle itself on the map.
   - **Several vehicles**: **Shift + click** on the map adds a vehicle of the same platoon or takes it out. Small numbers show which ones are chosen.
-  - **Esc** or **right-click** goes back: from vehicles to their whole platoon, then to nothing chosen.
+  - **Everything in a box**: hold **Shift** and drag with the left button. All your vehicles whose place on the ground is in the box are chosen, also those of several platoons: their tiles light up together and the left end says how many platoons and vehicles take the order. Shift + click then adds or takes out any vehicle. An empty box changes nothing. An order costs one command for each platoon in it.
+  - **Esc** or **right-click** goes back: from vehicles to their whole platoon, then to nothing chosen. From several platoons it goes straight to nothing.
 - **Orders to a platoon** (or several chosen vehicles): a single click gives the order. It goes only to vehicles that can still carry it out; the others are left alone.
   - **Move**: point at the ground. Circles show where each vehicle will stand, in their present layout, with a dashed line to each. The words at the cursor say how many go there, how many **step aside** to the nearest free place and how many stop on the way because it is too far. Click to send them.
   - **Fire**: point at an enemy, or at the symbol of an enemy platoon. A line runs from every vehicle that will fire, and the words say how many fire and why the others do not (e.g. `Out of range: 4`). Click to fire. Those that could not fire can still move.
@@ -383,6 +384,7 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Take the next platoon that can act | Tab, or Next |
 | Take one vehicle | Left-click the vehicle on the map |
 | Add or remove a vehicle of the same platoon | Shift + left-click it on the map |
+| Take all vehicles in a box | Shift + left-drag on the map |
 | Leave a platoon where it is this turn | Space, or Leave (while units move, Space brings them to their destinations) |
 | Move the chosen vehicles | Left-click the ground; for one vehicle a point inside the pale blue area |
 | Fire with a platoon or several vehicles | Left-click the enemy, once |

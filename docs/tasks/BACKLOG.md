@@ -89,7 +89,7 @@ One battle look (human, 2026-12-28, [ADR 0056](../adr/0056-one-battle-look-and-p
 | [TASK-214](TASK-214-continuous-operational-layer.md) | Operational layer without hexes: design decision (one world in metres for both scales) – closed 2026-12-29: the operational layer keeps its hidden 5 km hexes for the rules | 🔵 done (decided: hexes stay) | TASK-213 |
 | [TASK-287](TASK-287-auto-resolve-recalibration-expanded.md) | Vehicle-level units: auto-resolve recalibrated against played expanded battles (200 seeds × 5 cases) | 🔴 blocked | TASK-282, TASK-284, TASK-286, TASK-295 |
 | [TASK-289](TASK-289-group-move-and-attack-commands.md) | Vehicle-level units: group commands – move keeping the layout, attack with all that can | 🔵 done | TASK-281, TASK-288, TASK-208 |
-| [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🟢 ready | TASK-289, TASK-210 |
+| [TASK-290](TASK-290-box-shift-multi-select.md) | Vehicle-level units: drag-box / shift-click multi-select in the battle view | 🟣 to playtest | TASK-289, TASK-210 |
 | [TASK-291](TASK-291-footprints-placement-deployment.md) | Vehicle-level units: footprints, placement clear of trees / water / buildings, deployment slots per platoon | 🔵 done | TASK-208, TASK-281, TASK-283 (soft: TASK-206, TASK-195b) |
 | [TASK-292](TASK-292-tactical-ai-platoon-then-unit.md) | Vehicle-level units: tactical AI per platoon, then per unit (≤ 2 s per turn) | 🔵 done | TASK-209, TASK-281, TASK-282 |
 | [TASK-294](TASK-294-expanded-army-frame-gate.md) | Vehicle-level units: expanded armies in the stress battle, frame suite gate (limits of ADR 0056) | 🟢 ready | TASK-230, TASK-281, TASK-291, TASK-293 (soft: TASK-344, TASK-328) |

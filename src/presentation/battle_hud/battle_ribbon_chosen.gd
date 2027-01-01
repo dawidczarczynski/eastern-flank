@@ -70,7 +70,9 @@ func lines() -> PackedStringArray:
 		return PackedStringArray(
 			[tr("Click a platoon here or on the map,"), tr("or press Tab for the next one.")]
 		)
-	var fight := PackedStringArray([_model["weapon"], _model["range"]])
+	var fight := PackedStringArray([_model["weapon"]])
+	if _model["range"] != "":
+		fight.append(_model["range"])
 	if _model["fire"] != "":
 		fight.append(_model["fire"])
 	var drive := PackedStringArray([_model["move"]])
@@ -108,7 +110,8 @@ func _draw() -> void:
 	_draw_vehicles(x)
 	if not narrow:
 		var at := _text(Vector2(x, 57.0), _model["weapon"], 11, HudColors.ICE, true)
-		at = _text(Vector2(at, 57.0), ", " + _model["range"], 11, HudColors.SOFT)
+		if _model["range"] != "":
+			at = _text(Vector2(at, 57.0), ", " + _model["range"], 11, HudColors.SOFT)
 		if _model["fire"] != "":
 			at = _text(Vector2(at, 57.0), ", ", 11, HudColors.SOFT)
 			_text(Vector2(at, 57.0), _model["fire"], 11, HudColors.WARN_TEXT, true)

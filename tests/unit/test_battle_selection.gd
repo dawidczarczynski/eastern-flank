@@ -157,3 +157,72 @@ func test_readiness_agrees_with_the_status_of_each_unit() -> void:
 			readiness.targets_of(unit.id).is_empty(),
 			unit.has_attacked or AttackCommand.valid_targets(state, unit.id).is_empty()
 		)
+
+
+func test_a_box_inside_one_platoon_picks_its_vehicles() -> void:
+	_brigade()
+	var ids := _ids(0)
+	selection.gather([ids[2], ids[0]] as Array[int])
+	assert_eq(selection.ids(), [ids[0], ids[2]] as Array[int])
+	assert_true(selection.is_picked())
+	assert_false(selection.is_mixed())
+	selection.gather(ids)
+	assert_false(selection.is_picked(), "all of a platoon is the platoon")
+	assert_eq(selection.whole_keys(), ["0:a/p0"] as Array[String])
+
+
+func test_a_box_over_several_platoons_keeps_them_all_until_esc() -> void:
+	_brigade()
+	var boxed: Array[int] = _ids(0) + ([_ids(1)[0]] as Array[int])
+	selection.gather(boxed)
+	assert_eq(selection.ids(), boxed)
+	assert_true(selection.is_mixed())
+	assert_eq(selection.keys(), ["0:a/p0", "0:a/p1"] as Array[String])
+	assert_eq(selection.whole_keys(), ["0:a/p0"] as Array[String])
+	selection.toggle(_ids(2)[1])
+	assert_eq(selection.ids().size(), 6, "Shift + click adds one of any platoon now")
+	selection.toggle(_ids(2)[1])
+	assert_eq(selection.ids(), boxed)
+	assert_true(selection.back())
+	assert_eq(selection.key, "", "no single platoon to go back to")
+
+
+func test_an_empty_box_changes_nothing() -> void:
+	_brigade()
+	selection.take("0:a/p1")
+	selection.gather([] as Array[int])
+	assert_eq(selection.ids(), _ids(1))
+
+
+func test_several_platoons_leave_the_queue_together_and_lose_their_dead() -> void:
+	_brigade()
+	selection.gather(_ids(0) + _ids(1))
+	selection.leave()
+	assert_true(selection.is_left("0:a/p0") and selection.is_left("0:a/p1"))
+	selection.gather(_ids(0) + _ids(1))
+	assert_false(selection.is_left("0:a/p1"), "chosen again")
+	for id in _ids(0):
+		state.get_unit(id).hp = 0
+	selection.prune()
+	assert_eq(selection.ids(), _ids(1))
+	assert_eq(selection.key, "0:a/p1")
+	assert_false(selection.is_mixed())
+
+
+func test_the_ribbon_tells_how_many_of_how_many_platoons_are_chosen() -> void:
+	_brigade()
+	selection.gather(_ids(0) + _ids(1))
+	var knowledge := BattleKnowledge.new(0)
+	var model := BattleRibbonModel.build(
+		state,
+		knowledge,
+		BattleNames.new(state, 0),
+		selection,
+		BattleReadiness.read(state, knowledge)
+	)
+	var chosen: Dictionary = model["chosen"]
+	assert_eq(chosen["title"], "Platoons chosen: 2")
+	assert_eq(chosen["vehicles"], [] as Array[Dictionary])
+	assert_eq(chosen["weapon"], "Vehicles: 8")
+	var lit: Array = model["tiles"].filter(func(tile: Dictionary) -> bool: return tile["chosen"])
+	assert_eq(lit.map(func(tile: Dictionary) -> String: return tile["key"]).size(), 2)

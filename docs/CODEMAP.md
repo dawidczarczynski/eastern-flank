@@ -277,6 +277,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `BattleCursor` – Pure maths of the battle cursor (TASK-210): from a ray through the mouse to the drawn gro… (`battle_cursor.gd`)
 - `BattleOptions` – Debug options of the battle scene read from the user command line (after `--`), e.g. (`battle_options.gd`)
 - `BattleOrdersController` – Input and HUD of the orders of the selected unit (TASK-346e, docs/design/hud_v4/README.md (`battle_orders_controller.gd`)
+- `BattleSelectBox` – The box the player draws over the map with Shift + the left button to take the vehicles i… (`battle_select_box.gd`)
 - `BridgeSiteLookup` – The bridge sites of a rectangle (TASK-275h): the road ribbon chunks (RoadRibbonField: the… (`bridge_site_lookup.gd`)
 - `BridgeSites` – Where bridges stand (TASK-108c), split out of FeatureRibbonPlanner: every crossing of a d… (`bridge_sites.gd`)
 - `Bridges` – The small bridges where a road crosses a river (TASK-108c): one merged ArrayMesh `Bridges… (`bridges.gd`)

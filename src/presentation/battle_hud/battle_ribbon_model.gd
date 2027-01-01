@@ -98,6 +98,11 @@ static func _fires(key: String, selection: BattleSelection, readiness: BattleRea
 	return selection.groups.by_key(key).ids.any(readiness.can_fire)
 
 
+## The group `key` can act and was not left.
+static func _waits(key: String, selection: BattleSelection, readiness: BattleReadiness) -> bool:
+	return not selection.is_left(key) and selection.groups.by_key(key).ids.any(readiness.can_act)
+
+
 static func _next_words(state: GameState, names: BattleNames, group: BattleGroups.Group) -> String:
 	if group == null:
 		return ""
@@ -141,7 +146,7 @@ static func _tile(
 		"marks": marks,
 		"fires": not left and group.ids.any(readiness.can_fire),
 		"spent": left or acting == 0,
-		"chosen": group.key == selection.key,
+		"chosen": selection.keys().has(group.key),
 		"tip": _tip(state, names, readiness, group, Vector2i(acting, living), left),
 	}
 
@@ -212,8 +217,9 @@ static func _chosen(
 	if ids.is_empty():
 		return {}
 	var group := selection.group()
+	var mixed := selection.is_mixed()
 	var vehicles: Array[Dictionary] = []
-	for id in group.ids:
+	for id in [] if mixed else group.ids:
 		var unit := state.get_unit(id)
 		(
 			vehicles
@@ -246,16 +252,28 @@ static func _chosen(
 	var movers_words := ""
 	if several and movers > 0:
 		movers_words = _t("%d of %d can move") % [movers, ids.size()]
+	var keys := selection.keys()
 	return {
-		"title": selection_name(state, names, selection),
+		"title":
+		(
+			_t("Platoons chosen: %d") % keys.size()
+			if mixed
+			else selection_name(state, names, selection)
+		),
 		"type": shown.definition.id,
 		"vehicles": vehicles,
-		"weapon": _t(WEAPON_KEY + String(shown.definition.id).to_upper()),
-		"range": "%s %s" % [_t("Range"), RangeText.metres(shown.definition.max_range_m)],
+		"weapon":
+		(
+			_t("Vehicles: %d") % ids.size()
+			if mixed
+			else _t(WEAPON_KEY + String(shown.definition.id).to_upper())
+		),
+		"range":
+		"" if mixed else "%s %s" % [_t("Range"), RangeText.metres(shown.definition.max_range_m)],
 		"fire": fire,
 		"move": "%s %d m" % [_t("Move"), maxi(move, 0)],
 		"movers": movers_words,
-		"can_leave": not selection.is_left(group.key) and group.ids.any(readiness.can_act),
+		"can_leave": keys.any(_waits.bind(selection, readiness)),
 	}
 
 

@@ -108,6 +108,7 @@ var _hovered_unit_id := -1
 var _hovered_group := ""  # the platoon whose symbol is under the cursor, or whose tile (_on_tile)
 var _on_tile := false
 var _symbols := PlatoonSymbols.new()
+var _select_box := BattleSelectBox.new()
 var _hud_root: Control
 ## TASK-346e: the orders of the selected unit, from the arc to the shot.
 var _orders := BattleOrdersController.new()
@@ -299,6 +300,9 @@ func _ready() -> void:
 	_camera_rig.remember_start_view()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_camera_rig.clicked.connect(_on_camera_clicked)
+	_camera_rig.tool_pressed.connect(_on_box_started)
+	_camera_rig.tool_released.connect(_select_box.finish)
+	_select_box.finished.connect(_on_box_finished)
 	add_child(_deployment)
 	(
 		_deployment
@@ -771,6 +775,8 @@ func _notification(what: int) -> void:
 		_far_shadow.free_all()
 		if is_instance_valid(_symbols) and _symbols.get_parent() == null:
 			_symbols.free()
+		if is_instance_valid(_select_box) and _select_box.get_parent() == null:
+			_select_box.free()
 		MoodAir.release(self)
 
 
@@ -969,7 +975,8 @@ func _process(_delta: float) -> void:
 
 func _refresh_hover() -> void:
 	var camera := get_viewport().get_camera_3d()
-	if camera == null or _camera_rig.is_dragging():
+	_camera_rig.left_is_tool = _camera_rig.left_is_tool or not _deployment.is_active()
+	if camera == null or _camera_rig.is_dragging() or _select_box.is_drawn():
 		return
 	if camera.global_transform != _last_camera_transform:
 		_last_camera_transform = camera.global_transform
@@ -1262,6 +1269,36 @@ func debug_platoon(words: PackedStringArray) -> void:
 		_debug_hover(target.position, target)
 	_debug_lay_out()
 	_refresh_aim()
+
+
+## Screenshot debug hook (tools/screenshot.gd `box:` shots, TASK-290): Shift + left drag between two
+## screen points, by mouse events; with `words`[4] = "held" the button stays down, else the cursor
+## then points [4], [5] metres from the middle of the units taken.
+func debug_box(words: PackedStringArray) -> void:
+	var corners: Array[Vector2] = [
+		Vector2(words[0].to_float(), words[1].to_float()),
+		Vector2(words[2].to_float(), words[3].to_float())
+	]
+	var held := words.size() > 4 and words[4] == "held"
+	_set_hover(null, null)
+	_select(-1)
+	_refresh_hover()
+	for i in 1 if held else 2:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.shift_pressed = true
+		event.pressed = i == 0
+		event.position = corners[i]
+		_camera_rig._unhandled_input(event)
+	if held:
+		_select_box.stretch(corners[1])
+	elif words.size() > 5:
+		var middle := Vector2.ZERO
+		var ids := _chosen().ids()
+		for id in ids:
+			middle += _sim.state.get_unit(id).position / ids.size()
+		_debug_hover(middle + Vector2(words[4].to_float(), words[5].to_float()))
+	_debug_lay_out()
 
 
 ## What _process does with the orders (it is disabled in the screenshot tool).
@@ -1655,10 +1692,48 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 		_refresh_hud_units()
 		return
 	if button != MOUSE_BUTTON_RIGHT:
-		var add := Input.is_key_pressed(KEY_SHIFT)
-		_on_map_clicked(point, clicked, pick.get("group", ""), add)
+		_on_map_clicked(point, clicked, pick.get("group", ""))
 	elif not _orders.handle_click(button, point, clicked):
 		_step_back()
+
+
+## Shift + left button: a box over the own vehicles (TASK-290); while units are placed it turns them
+## (DeploymentScreen).
+func _on_box_started(at: Vector2) -> void:
+	if _input_allowed() and not _deployment.is_active():
+		_select_box.start(at)
+
+
+## The box from `from` to `to` on the screen was let go; without a drag it was Shift + click.
+func _on_box_finished(from: Vector2, to: Vector2) -> void:
+	if not _input_allowed() or _deployment.is_active():
+		return
+	if not CameraMath.is_drag(from, to):
+		var pick := _pick(to)
+		_on_map_clicked(pick["point"], pick["unit"], pick.get("group", ""), true)
+		return
+	_on_box_drawn(BattleSelectBox.inside(_own_places_on_screen(), from, to))
+
+
+## The own units `ids` of a box take the orders; none = nothing changes.
+func _on_box_drawn(ids: Array[int]) -> void:
+	if ids.is_empty():
+		return
+	_orders.back()
+	_audio.play_ui(&"select_unit")
+	_chosen().gather(ids)
+	_apply_selection()
+
+
+## Id -> screen point of the ground under every living own unit in front of the camera.
+func _own_places_on_screen() -> Dictionary:
+	var camera := get_viewport().get_camera_3d()
+	var places := {}
+	for unit in _sim.state.units_of(human_player):
+		var view: UnitView = _unit_views.get(unit.id)
+		if view != null and unit.is_alive() and not camera.is_position_behind(view.ground_point()):
+			places[unit.id] = camera.unproject_position(view.ground_point())
+	return places
 
 
 ## Clicks and keys are dropped (not buffered) while shots play or it isn't the human's turn; while
@@ -1986,7 +2061,10 @@ func _apply_selection() -> void:
 		(_unit_views[id] as UnitView).set_selected(ids.has(id))
 	var numbers: Array[Dictionary] = []
 	if _chosen().is_picked() and _names != null:
+		var whole := _chosen().whole_keys()
 		for id in ids:
+			if whole.has(_chosen().groups.of_unit(id).key):
+				continue  # its platoon's symbol says it
 			numbers.append({"id": id, "text": _names.short_number(_sim.state.get_unit(id))})
 	_symbols.show_numbers(numbers)
 	_mark_symbols()
@@ -1995,13 +2073,13 @@ func _apply_selection() -> void:
 	_orders.select_units(ids)  # reads their orders; `changed` brings the marks on the ground
 
 
-## The symbol of the platoon that is chosen as a whole, and of the one under the cursor.
+## The symbols of the platoons that are chosen as a whole, and of the one under the cursor.
 func _mark_symbols() -> void:
 	var hovered := _hovered_group
 	if hovered == "" and _hovered_unit_id >= 0:
 		var group := _chosen().groups.of_unit(_hovered_unit_id)
 		hovered = group.key if group != null else ""
-	_symbols.mark("" if _chosen().is_picked() else _chosen().key, hovered)
+	_symbols.mark(_chosen().whole_keys(), hovered)
 
 
 ## Everything that depends on the selected unit: its place in the ribbon, the orders (they hide
@@ -2194,6 +2272,7 @@ func _build_hud_root() -> void:
 	_hud.group_pointed_at.connect(_on_group_pointed_at)
 	_hud.leave_pressed.connect(_leave_group)
 	_hud_root.add_child(_symbols)
+	_hud_root.add_child(_select_box)
 	_hud_root.move_child(_symbols, 0)  # under the panels, like the symbols of single units
 	if campaign:
 		_hud.set_campaign(BattleBriefing.reminder(setup, human_player), _battle_name()["line"])

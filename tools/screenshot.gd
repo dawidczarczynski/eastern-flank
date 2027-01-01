@@ -505,7 +505,8 @@ func _capture() -> void:
 					"point",
 					"result",
 					"report",
-					"platoon"
+					"platoon",
+					"box"
 				]
 			):
 				suffix = "%s_%s" % [state, argument.replace(";", "_")]  # several menus per run
@@ -627,6 +628,8 @@ func _apply_gallery_state(state: String, argument: String) -> bool:
 			return _apply_orders_state(state, argument)
 		"platoon":  # <unit>[;move;<m east>;<m south> | ;fire;<enemy> | ;pick | ;done] (TASK-361)
 			_battle.call("debug_platoon", argument.split(";"))
+		"box":  # <x>;<y>;<x>;<y>[;held | ;<m east>;<m south>] on the screen (TASK-290)
+			_battle.call("debug_box", argument.split(";"))
 		"deploy":  # the deployment phase (TASK-210); in a skirmish the briefing is closed first
 			if _battle.get(&"skirmish") != null:
 				(_battle.get(&"_briefing") as BattleBriefing).close()
@@ -1111,7 +1114,8 @@ func _fail(message: String, exit_code: int) -> void:
 ## lists such a shot: partial = half the platoons placed, the next in hand; placed = all placed),
 ## platoon:<unit>[;move;<metres east>;<metres south> | ;fire;<enemy> | ;pick | ;done] (the unit's
 ## platoon takes the orders and points there, or this unit alone; done = nobody can act any more;
-## TASK-361),
+## TASK-361), box:<x>;<y>;<x>;<y>[;held | ;<metres east>;<metres south>] (Shift + left drag between
+## two screen points, held = still drawn, else the units taken point there; TASK-290),
 ## stop:<unit> (the mark of an interrupted move, TASK-211) – e.g.
 ## SCREENSHOT_SHOTS=hover:2,select:2,toast,banner tools/screenshot.sh .screenshots/hud.png
 ## Camera states (TASK-231, <out>_view_<name>.png / <out>_pan_<name>.png): view:<name> jumps to that

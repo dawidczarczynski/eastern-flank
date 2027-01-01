@@ -1250,6 +1250,8 @@ TIP_SKIP_MOVES,Bring every moving unit to its destination at once,Postaw wszystk
 TIP_MOVEMENT_SPEED,How many times faster than in reality the units move,Ile razy szybciej niż w rzeczywistości poruszają się jednostki
 LEAVE_PLATOON,Leave,Zostaw
 No platoon chosen,No platoon chosen,Nie wybrano plutonu
+Platoons chosen: %d,Platoons chosen: %d,Wybrane plutony: %d
+Vehicles: %d,Vehicles: %d,Pojazdy: %d
 "Click a platoon here or on the map,","Click a platoon here or on the map,","Kliknij pluton tutaj albo na mapie,"
 or press Tab for the next one.,or press Tab for the next one.,albo naciśnij Tab: następny.
 TIP_LEAVE_PLATOON,This platoon stays where it is: Next passes it over until the turn ends. No order is given.,"Ten pluton zostaje na miejscu: przycisk Dalej pomija go do końca tury. Nie jest to rozkaz."

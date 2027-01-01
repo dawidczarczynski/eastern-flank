@@ -345,3 +345,17 @@ func test_space_leaves_the_platoon_out_of_the_queue() -> void:
 	assert_false(selection.is_left("0:a/p1"), "an order brings it back")
 	_press(KEY_ENTER)
 	assert_true(sim.history[-1] is EndTurnCommand, "Enter ends the turn")
+
+
+func test_a_box_takes_the_own_vehicles_inside_it() -> void:
+	var units := _platoons()
+	var places := {}
+	for i in units.size():
+		places[units[i].id] = Vector2(100 + 10 * i, 50)
+	# Drawn from the lower right to the upper left.
+	var inside := BattleSelectBox.inside(places, Vector2(125, 80), Vector2(95, 20))
+	assert_eq(inside, [units[0].id, units[1].id, units[2].id] as Array[int])
+	battle.call("_on_box_drawn", inside)
+	assert_eq(orders.unit_ids(), inside)
+	battle.call("_on_box_drawn", [] as Array[int])
+	assert_eq(orders.unit_ids(), inside, "an empty box changes nothing")
