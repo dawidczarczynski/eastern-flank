@@ -56,9 +56,9 @@ const REED_LAYER := &"grass_gpu_reeds"
 ## The lake reed band's layer.
 const LAKE_REED_LAYER := &"grass_gpu_lake_reeds"
 ## The chunks of the two reed bands: 18 m and 72 m at the default scale (about 23 x 23 cells of the
-## core grid, 29 x 29 of the impostors'). Every vertex of every cell works out whether its cell holds
-## a reed, and reeds stand in a narrow belt: small chunks leave out most cells without water. Half
-## this size saves another 0.6 ms at a lake but costs 15 % more draws (TASK-334).
+## core grid, 29 x 29 of the impostors'). Every vertex of every cell works out whether its cell
+## holds a reed, and reeds stand in a narrow belt: small chunks leave out most cells without water.
+## Half this size saves another 0.6 ms at a lake but costs 15 % more draws (TASK-334).
 const LAKE_REED_CHUNK := 0.125
 const REED_CHUNK := 0.5
 ## Chunk size (world units): 36 m at the default scale. The 60 m ring (TASK-249) holds ~4x the

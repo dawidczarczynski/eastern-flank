@@ -128,16 +128,16 @@
 113
 ],
 "test_battle_look.gd": [
-3546,
-3546
+122,
+122
 ],
 "test_battle_losses.gd": [
 180,
 180
 ],
 "test_battle_map_clicks.gd": [
-1603,
-1603
+2838,
+2838
 ],
 "test_battle_minimap.gd": [
 235,
@@ -164,8 +164,8 @@
 0
 ],
 "test_battle_orders_controller.gd": [
-5615,
-5615
+8442,
+8442
 ],
 "test_battle_orders_model.gd": [
 1222,
@@ -264,8 +264,8 @@
 219
 ],
 "test_building_source.gd": [
-887,
-887
+2199,
+2199
 ],
 "test_building_streets.gd": [
 0,
@@ -692,8 +692,8 @@
 1
 ],
 "test_gun_recoil.gd": [
-6722,
-6722
+40,
+40
 ],
 "test_heavy_move.gd": [
 1,
@@ -800,8 +800,8 @@
 23
 ],
 "test_launcher_pose.gd": [
-48,
-48
+2163,
+2163
 ],
 "test_leaf_texture.gd": [
 106,
@@ -888,8 +888,8 @@
 25929
 ],
 "test_map_view_detail.gd": [
-14538,
-6018
+25400,
+16880
 ],
 "test_map_view_overlays.gd": [
 2166,
@@ -932,16 +932,16 @@
 690
 ],
 "test_menu_units_page.gd": [
-356,
-356
+1971,
+1971
 ],
 "test_mesh_kit.gd": [
 73,
 73
 ],
 "test_mesh_lods.gd": [
-71,
-71
+2067,
+2067
 ],
 "test_metric_ranges.gd": [
 9,
@@ -984,8 +984,8 @@
 1051
 ],
 "test_nav_grid.gd": [
-1086,
-1086
+2251,
+2251
 ],
 "test_nav_native.gd": [
 18620,
@@ -1020,8 +1020,8 @@
 3463
 ],
 "test_operation_victory.gd": [
-2624,
-2624
+4325,
+4325
 ],
 "test_operational_ai.gd": [
 2504,
@@ -1108,8 +1108,8 @@
 2186
 ],
 "test_platoon_points.gd": [
-8475,
-8475
+11242,
+1874
 ],
 "test_political_decisions.gd": [
 1495,
@@ -1492,8 +1492,8 @@
 7482
 ],
 "test_skirmish_page.gd": [
-2126,
-2126
+803,
+803
 ],
 "test_smoke_blind_fire.gd": [
 8,
@@ -1524,16 +1524,16 @@
 44
 ],
 "test_squad_carry.gd": [
-35,
-35
+1993,
+1993
 ],
 "test_staff_map_ai_turn.gd": [
 5532,
 5532
 ],
 "test_staff_map_air_defence.gd": [
-6152,
-6152
+1543,
+1543
 ],
 "test_staff_map_air_defence_view.gd": [
 6401,
@@ -1560,8 +1560,8 @@
 3
 ],
 "test_staff_map_contact_model.gd": [
-1252,
-1252
+4283,
+4283
 ],
 "test_staff_map_contact_preview.gd": [
 690,
@@ -1892,8 +1892,8 @@
 45
 ],
 "test_town_fences.gd": [
-4771,
-4771
+7210,
+7210
 ],
 "test_town_furniture.gd": [
 9600,
@@ -1968,8 +1968,8 @@
 2970
 ],
 "test_turret_aim.gd": [
-5,
-5
+1310,
+1310
 ],
 "test_unit_catalog.gd": [
 14883,
@@ -2000,16 +2000,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-1854,
-1854
+89,
+89
 ],
 "test_unit_model_contract.gd": [
-16937,
-7807
+11941,
+2811
 ],
 "test_unit_models.gd": [
-1725,
-1725
+314,
+314
 ],
 "test_unit_render_rules.gd": [
 13,
@@ -2020,8 +2020,8 @@
 3
 ],
 "test_unit_view_move_end.gd": [
-745,
-745
+1965,
+1965
 ],
 "test_vegetation_hash.gd": [
 18,
