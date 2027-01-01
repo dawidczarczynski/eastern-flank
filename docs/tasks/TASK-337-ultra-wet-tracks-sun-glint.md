@@ -20,6 +20,7 @@ TASK-317g made ground, roofs and roads wet (+0.9 to 1.05 ms in the rain mood); t
 
 - Budget of tracks and glint: +0.1 ms (estimate).
 - Wet surfaces stay (human, 2026-12-25).
+- TASK-324 (2027-01-01) removed most of the cost of wet ground (it made the depth pass compute the ground colour): rain is now within about 0.3 ms of storm. Left here: tracks and glint.
 
 ## Open questions (for /refine-task)
 

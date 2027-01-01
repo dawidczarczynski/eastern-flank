@@ -1,6 +1,6 @@
 # TASK-324: Battle graphics: every battle gets its time of day and weather
 
-- **Status**: in progress
+- **Status**: to playtest
 - **Layers**: data (scenario), presentation (`LookPreset`), operation-to-battle hand-over
 - **Depends on**: TASK-344
 - **Sections**: GDD "Visual direction", open question "Battle mood per scenario"
@@ -40,13 +40,13 @@ Decided while specifying (agent, 2027-01-01):
 
 ## Acceptance criteria (testable)
 
-- [ ] `suwalki_battle` starts in `rain`, `contact_battle` in `dusk`; `EF_MOOD` still overrides.
-- [ ] Day turns give only rain, clear or haze, night turns only dusk or storm; all five occur; the same campaign seed and turn always give the same one, and the RNG state does not change.
-- [ ] A battle made on contact has the mood the time line names for that turn; `mood` survives JSON, a setup without it loads, a non-string is rejected.
-- [ ] A campaign file without moods replays in full.
-- [ ] A skirmish's mood follows from its seed.
-- [ ] HIGH stays at or under 22.2 ms and PERFORMANCE at or under 16.6 ms in every suite view in rain (the dearest mood) and in the other moods.
-- [ ] Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
+- [x] `suwalki_battle` starts in `rain`, `contact_battle` in `dusk`; `EF_MOOD` still overrides.
+- [x] Day turns give only rain, clear or haze, night turns only dusk or storm; all five occur; the same campaign seed and turn always give the same one, and the RNG state does not change.
+- [x] A battle made on contact has the mood the time line names for that turn; `mood` survives JSON, a setup without it loads, a non-string is rejected.
+- [x] A campaign file without moods replays in full.
+- [x] A skirmish's mood follows from its seed.
+- [x] HIGH stays at or under 22.2 ms and PERFORMANCE at or under 16.6 ms in every suite view in rain (the dearest mood) and in the other moods.
+- [ ] (see the notes: machine drift, not recorded) Frame suite gate: `tools/perf.sh --suite --compare` exits 0 on the target GPU, the run is recorded (`--record`, `docs/perf/history.csv` committed) and the table rows are in Implementation notes.
 
 ## Playtest (for the human)
 
@@ -65,4 +65,22 @@ A short note that battles differ in time of day and weather, without effect on t
 
 ## Implementation notes
 
-_Idea only._
+- `BattleMood.pick` (hash of seed and number), `OperationalState.mood()` and `weather_seed`, `Scenario.MOODS`, optional `BattleSetup.mood`; `rules_dict()` leaves it out when `CampaignRecord` compares setups. `BattleController` chooses the battle before it sets up the light. The time line names the turn's mood.
+- A battle started by the side that moves second belongs to the turn just ending; the time line already shows the next turn while it waits.
+- `tools/perf.sh --suite` always runs in storm and refuses `--record` / `--compare` with another `EF_MOOD`.
+
+Cost of rain: wet ground took 1.9 ms in `stress`, even at wetness 0. The depth pass draws ROUGHNESS and NORMAL too, and both were worked out from the ground's colour, so the whole colour was computed twice. They now come from the ground layers and the town's hard cells; the colour itself still darkens by its own hue. Puddle noise runs only on hard ground. Side by side in rain (field, village, town from above and in the street) no difference is visible.
+
+| View, HIGH, rain | before | after |
+|---|---|---|
+| stress | 23.07 | 20.99 |
+| in_forest | 20.86 | 19.91 |
+| mid | 18.81 | 17.28 |
+| crop_field | 18.55 | 17.08 |
+| village | 17.57 | 16.02 |
+
+Dearest view of each mood (limits 22.2 / 16.6): HIGH storm 21.04, rain 20.99, clear 19.76, haze 21.08, dusk 20.92; PERFORMANCE rain 15.53, clear 15.33. No compiles in play in any of them.
+
+Frame suite in storm: `--compare` exits 3, because all 22 views are 0.17 to 0.59 ms slower than the rows of f0785053 with the same draws (as in TASK-344). Nothing that storm compiles changed. master and this branch in turns, twice: town 16.21, 16.21 against 16.28, 16.39; estate_main 15.41, 15.08 against 15.10, 15.15; estate_200 15.03, 14.98 against 14.76, 14.97; once: mid 16.98 against 17.17. Machine drift, so the run is not recorded and the faster rows stay the baseline.
+
+`tools/check.sh --full`: 5546 tests, one failed: the time budget of the shrub masks in `test_real_scale_suwalki.gd` (3043 of 3000 ms, untouched code); the file passes alone (14 tests).
