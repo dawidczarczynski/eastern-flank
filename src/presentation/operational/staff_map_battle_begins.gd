@@ -54,15 +54,14 @@ func _init() -> void:
 		body.add_child(label)
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	footer.add_child(HudButton.gap_above())
-	footer.add_child(_buttons)
+	HudButton.stack_calls(footer, [play], _buttons)
 	var signals := {play: play_pressed, auto: auto_pressed, aside: aside_pressed}
 	signals[resolve] = resolve_pressed
 	for button: HudButton in signals:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_answer.bind(signals[button]))
-		_buttons.add_child(button)
-	play.large = true
+		if button != play:
+			_buttons.add_child(button)
 	resolve.hide()
 	_queue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_queue.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

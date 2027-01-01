@@ -81,6 +81,18 @@ static func gap_above() -> Control:
 	return gap
 
 
+## The end of a full-screen window in `column`: the `large` buttons centred, one per row, and under
+## them `others`, the row with the rest of the buttons.
+static func stack_calls(column: Container, calls: Array[HudButton], others: Control) -> void:
+	column.add_child(gap_above())
+	for call in calls:
+		call.large = true
+		call.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		column.add_child(call)
+	column.add_child(gap_above())
+	column.add_child(others)
+
+
 func apply_hud_size() -> void:
 	custom_minimum_size.y = HudSize.px(_height())
 	add_theme_font_override(&"font", HudPaint.font(kind != Kind.PLAIN))

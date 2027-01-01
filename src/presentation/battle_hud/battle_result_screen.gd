@@ -13,7 +13,7 @@ signal main_menu_pressed
 const WIDTH := 940.0
 const SIDE_GAP := 56.0
 ## Height of everything at 100 %; a screen with less room shrinks the drawings and the chart.
-const FULL_HEIGHT := 552.0
+const FULL_HEIGHT := 596.0
 const LEAST_SHRINK := 0.6
 const CENTRE := 0.46  # of the screen's height
 const EDGE := 12.0
@@ -67,14 +67,13 @@ func _init(campaign := false) -> void:
 	_column.add_child(_caption)
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	_column.add_child(HudButton.gap_above())
-	_column.add_child(_buttons)
+	HudButton.stack_calls(_column, [report, fight_again], _buttons)
+	_buttons.visible = not campaign
 	for button: HudButton in [report, fight_again, change_setup, main_menu]:
 		button.focus_mode = Control.FOCUS_NONE
 		button.visible = (button == report) == campaign
-		_buttons.add_child(button)
-	report.large = true
-	fight_again.large = true
+	_buttons.add_child(change_setup)
+	_buttons.add_child(main_menu)
 	report.name = "ReportToStaff"
 	report.pressed.connect(func() -> void: report_pressed.emit())
 	fight_again.pressed.connect(func() -> void: fight_again_pressed.emit())

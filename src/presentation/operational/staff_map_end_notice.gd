@@ -58,16 +58,14 @@ func _init() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	footer.add_child(HudButton.gap_above())
-	footer.add_child(_buttons)
-	menu.large = true
+	HudButton.stack_calls(footer, [menu], _buttons)
 	menu.name = "MainMenu"
 	menu.pressed.connect(_answer.bind(menu_pressed))
 	aside.name = "LookAtTheMap"
 	aside.pressed.connect(_answer.bind(aside_pressed))
 	for button: HudButton in [menu, aside]:
 		button.focus_mode = Control.FOCUS_NONE
-		_buttons.add_child(button)
+	_buttons.add_child(aside)
 	set_process(false)
 	HudSize.track(self)
 
@@ -75,6 +73,7 @@ func _init() -> void:
 func apply_hud_size() -> void:
 	body.add_theme_constant_override(&"separation", roundi(HudSize.px(8.0)))
 	_buttons.add_theme_constant_override(&"separation", roundi(HudSize.px(6.0)))
+	footer.add_theme_constant_override(&"separation", roundi(HudSize.px(8.0)))
 	for label: Label in _table.find_children("Number*", "Label", true, false):
 		label.custom_minimum_size.x = HudSize.px(NUMBER_WIDTH)
 	place()

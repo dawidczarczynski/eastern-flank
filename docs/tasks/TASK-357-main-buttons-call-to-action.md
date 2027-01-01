@@ -18,6 +18,7 @@ Human, 2027-01-01: buttons such as "Take command" in the briefing must stand out
 - [x] The one goal of a page or window is `large` (56 px): briefing, Continue, start of the campaign, Build brigade, battle begins, battle results, end of the campaign, Skirmish.
 - [x] A dimmed main button does not glow.
 - [x] The look of cta-button.html, variant B (human, 2027-01-01): lit blue with white words and two arrows that move when pointed at.
+- [x] On full-screen windows the main button stands centred, the other buttons in a row under it (human, 2027-01-01).
 
 ## Playtest (for the human)
 

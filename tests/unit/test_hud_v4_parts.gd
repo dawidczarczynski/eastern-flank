@@ -269,3 +269,16 @@ func test_time_line_events_make_room_for_the_goals_and_each_other() -> void:
 	line.goals = [HudTimeLine.Goal.NONE]
 	assert_eq(line.event_rows(), [1, 0, 1] as Array[int])
 	line.free()
+
+
+func test_a_full_screen_window_has_its_call_centred_above_the_other_buttons() -> void:
+	var screen := BattleResultScreen.new()
+	var call := screen.fight_again
+	var others := screen.main_menu.get_parent() as HBoxContainer
+	assert_true(call.large)
+	assert_eq(call.size_flags_horizontal, Control.SIZE_SHRINK_CENTER)
+	assert_eq(call.get_parent(), others.get_parent(), "a row of its own")
+	assert_true(call.get_index() < others.get_index(), "the other buttons under it")
+	assert_eq(others.alignment, BoxContainer.ALIGNMENT_CENTER)
+	assert_eq(screen.change_setup.get_parent(), others)
+	screen.free()
