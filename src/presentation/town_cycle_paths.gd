@@ -12,14 +12,18 @@ const ON_DOT := 0.0
 const SHORTEST_M := 12.0
 const NODE_M := 0.2
 
-var _paving: TownPaving
+## The paving that owns this object: held weakly, or neither would ever be freed (TASK-329).
+var _paving: TownPaving:
+	get:
+		return _paving_ref.get_ref() as TownPaving
+var _paving_ref: WeakRef
 ## Cycle run -> [metres of the path before it, length of the path, length of the run, whether the
 ## path runs against it].
 var _places := {}
 
 
 func _init(paving: TownPaving, runs: PackedInt32Array) -> void:
-	_paving = paving
+	_paving_ref = weakref(paving)
 	var ends := {}
 	for run in runs:
 		var course := paving.course(run)

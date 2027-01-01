@@ -516,6 +516,17 @@ func wait() -> void:
 ## Frees every built chunk and forgets the queue (a new map is built, or the view goes away).
 ## Waits for a running worker batch first.
 func clear() -> void:
+	_forget_jobs()
+	for i in _layers.size():
+		for chunk: Vector2i in _live[i].keys():
+			_layers[i].free_chunk.call(chunk)
+			_freed_total += 1
+		_live[i].clear()
+	_scan_needed = true
+
+
+## Joins the running worker batches and drops every queued job and plan.
+func _forget_jobs() -> void:
 	for batch in _batches:
 		if batch.task >= 0:
 			WorkerThreadPool.wait_for_group_task_completion(batch.task)
@@ -527,17 +538,21 @@ func clear() -> void:
 	_queued.clear()
 	_stale.clear()
 	_to_free.clear()
-	for i in _layers.size():
-		for chunk: Vector2i in _live[i].keys():
-			_layers[i].free_chunk.call(chunk)
-			_freed_total += 1
-		_live[i].clear()
-	_scan_needed = true
 
 
 ## Like clear(), and forgets the layers too.
 func reset() -> void:
 	clear()
+	release()
+
+
+## Forgets the layers and their callables without freeing a chunk: the view goes and its nodes with
+## it (TASK-329: the callables kept the whole ground of a left battle in memory). Waits for the
+## worker batches first.
+func release() -> void:
+	_forget_jobs()
+	for l in _layers:
+		l.release()
 	_layers = []
 	_live = []
 	_build_cost = []
@@ -975,3 +990,5 @@ class Batch:
 		usec = []
 		left = []
 		assembled = []
+		_layers = []
+		_jobs = null

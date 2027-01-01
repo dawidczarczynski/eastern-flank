@@ -1,3 +1,4 @@
+# gdlint: disable=max-public-methods
 class_name RealScaleVegetation
 extends RefCounted
 ## MapView's real-scale vegetation (TASK-135, ADR 0026): the dense
@@ -135,13 +136,7 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	_view_frames = COMPACTED_REFRESH_FRAMES
 	_tree_planes = PackedVector4Array()
 	_toward_sun = LookPreset.sun_toward(LookPreset.sun())
-	forest.clear()
-	grass.clear()
-	crops.clear()
-	shrubs.clear()
-	lines.clear()
-	areas.clear()
-	places.clear()
+	clear_fields()
 	town_places = null
 	town_capacity = PackedInt32Array()
 	tree_lines = null
@@ -150,6 +145,21 @@ func reset(main: ChunkManager, low_quality: bool, threads: bool, quality := {}) 
 	_shrubs_on = false
 	_grass_on = false
 	_crops_on = false
+	_near_heights = null
+
+
+## Empties every field and frees its GPU buffers: before the next map, and when the view goes
+## (TASK-329: the compute layers are no nodes, nothing else would free them on leaving a battle).
+func clear_fields() -> void:
+	for field: Node3D in [forest, grass, crops, shrubs, lines, areas, places]:
+		if is_instance_valid(field):
+			field.call(&"clear")
+
+
+## The view goes: the fields and the camera chunks forget everything (clear_fields).
+func release() -> void:
+	chunks.release()
+	clear_fields()
 	_near_heights = null
 
 

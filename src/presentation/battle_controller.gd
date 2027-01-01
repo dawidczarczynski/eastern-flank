@@ -537,17 +537,19 @@ static func defers_terrain_macro(full: bool) -> bool:
 ## time is recorded in `timeline` as a deferred stage after its marker and printed as its
 ## "Load deferred:" line, plus the macro's "Terrain macro:" numbers.
 func _finish_terrain_macro_after(timeline: LoadTimeline) -> void:
-	var macro := _map_view.terrain_macro()
-	if macro == null:
+	if _map_view.terrain_macro() == null:
 		return
-	macro.end_loading()
+	_map_view.terrain_macro().end_loading()
 	var from := Time.get_ticks_usec()
 	var frames := 0
-	while not macro.is_settled() and frames < TERRAIN_MACRO_WATCH_FRAMES:
+	# No local holds the macro across an await: a battle left meanwhile never resumes this, and the
+	# waiting coroutine would keep the whole ground in memory (TASK-329).
+	while not _map_view.terrain_macro().is_settled() and frames < TERRAIN_MACRO_WATCH_FRAMES:
 		await _next_frame()
 		frames += 1
 		if not is_inside_tree():
 			return  # the scene was left while it baked
+	var macro := _map_view.terrain_macro()
 	timeline.record_after("terrain_macro", from, Time.get_ticks_usec())
 	print(timeline.deferred_line())
 	print(

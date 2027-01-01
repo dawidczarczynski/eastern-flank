@@ -79,6 +79,20 @@ func _init(
 	origin = layer_origin
 
 
+## Forgets every callable. An owner may wrap them in lambdas that hold the layer or itself
+## (NearHeightCache): a ring of references nothing else would break (TASK-329).
+func release() -> void:
+	plan_chunk = Callable()
+	build_chunk = Callable()
+	free_chunk = Callable()
+	prepare = Callable()
+	extra_stats = Callable()
+	parts = Callable()
+	plan_part = Callable()
+	assemble = Callable()
+	loading_filter = Callable()
+
+
 ## World rectangle (XZ) of `chunk`.
 func chunk_rect(chunk: Vector2i) -> Rect2:
 	return Rect2(origin + Vector2(chunk) * chunk_size, Vector2.ONE * chunk_size)

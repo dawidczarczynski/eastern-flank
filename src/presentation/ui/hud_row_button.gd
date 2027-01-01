@@ -48,8 +48,8 @@ func _init(label := "", key_text := "", menu := false) -> void:
 	add_child(_line)
 	_line.add_child(words)
 	_line.add_child(key)
-	if not menu:
-		_line.add_child(state)
+	state.visible = not menu
+	_line.add_child(state)
 	HudSize.track(self)
 
 

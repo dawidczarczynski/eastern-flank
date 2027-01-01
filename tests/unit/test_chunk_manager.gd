@@ -808,3 +808,30 @@ func test_threaded_plans_report_into_an_active_load_job_registry() -> void:
 	assert_eq(done, manager.progress()[&"stub"]["built"])
 	assert_eq(jobs.running(), 0)
 	assert_eq(jobs.queued(), 0)
+
+
+## TASK-329: a layer whose callables hold the layer itself (NearHeightCache wraps them so) lives on
+## after its manager unless the manager lets go of them.
+func test_release_forgets_layers_whose_callables_hold_them() -> void:
+	for threads: bool in [false, true]:
+		var stub := Stub.new()
+		var manager := _manager(stub, 20.0, threads)
+		var held := _wrap_layer(manager)
+		manager.update(Vector2.ZERO)
+		manager.finish_all()
+		manager.update(Vector2(60.0, 0.0))
+		manager.release()
+		assert_true(held.get_ref() == null, "the layer is gone (threads %s)" % threads)
+		assert_eq(stub.freed, 0, "no chunk is freed one by one")
+		assert_eq(manager.layers().size(), 0)
+
+
+## Wraps the build callable of the stub layer in a lambda that holds the layer; returns a weak
+## reference to it (in a function of its own: no local or temporary of the test holds it).
+func _wrap_layer(manager: ChunkManager) -> WeakRef:
+	var layer := manager.layer(&"stub")
+	var build := layer.build_chunk
+	layer.build_chunk = func(chunk: Vector2i, plan: Variant) -> void:
+		if layer.id == &"stub":
+			build.call(chunk, plan)
+	return weakref(layer)

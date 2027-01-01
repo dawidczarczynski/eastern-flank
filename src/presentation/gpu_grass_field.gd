@@ -849,6 +849,11 @@ func clear() -> void:
 		_core.free_all()
 		_core = null
 	edge = null
+	for band: Band in [_near, _far, _reeds, _lake]:
+		# Its layer's callables hold the band (TASK-329).
+		if band.layer != null:
+			band.layer.bounds = Callable()
+			band.layer.multimesh_for = Callable()
 	_near = Band.new()
 	_far = Band.new()
 	_reeds = Band.new()
