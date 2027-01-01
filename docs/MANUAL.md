@@ -25,7 +25,7 @@ Every battle, whether a Skirmish or one of the operation, opens with the **deplo
 
 - The outlined area (also on the minimap) is your deployment area: the whole map from the edge on your side up to a front line, which lies 300 m ahead of the foremost place your units were given, less where the enemy is near. When you defend, it reaches past the goals you hold. Its border shows through trees, and units and buildings that stand in it have a blue outline.
 - **Choose a unit** by clicking it in the ribbon at the bottom, or press **Tab** for the next one still to place.
-- **Place it**: a see-through copy of the unit follows the cursor. **Left-click** free ground in the area to put it down; hold the button and drag to turn it. The next unit is then picked up for you. With a unit in hand, **right-drag** moves the map.
+- **Place it**: a see-through copy of the unit follows the cursor. **Left-click** free ground in the area to put it down; hold **Shift**, press the left button there and drag to turn it, and release to put it down. The next unit is then picked up for you. Dragging without Shift moves and turns the map as always.
 - A place that can't be used (too close to another unit, on blocked ground such as water, or outside the area) turns the copy red, with the reason beside the cursor.
 - **Place for me** places all the remaining units. It does not move the ones you have already placed.
 - In a Skirmish, where units are single vehicles and squads, platoons are set out in formations and nobody can be placed in water, in a building, among too many trees or on a wreck (see Skirmish, section 12e).
@@ -376,8 +376,7 @@ In the battle, Poland (NATO) is always blue and Russia always red.
 | Deselect | Right-click or Esc while Move is in use |
 | End turn | Enter (not while an order waits for its target), or End turn at the right end of the ribbon |
 | Deployment: choose a unit | Click it in the ribbon, or Tab for the next one |
-| Deployment: place / turn the unit | Left-click free ground / hold and drag |
-| Deployment: move the map with a unit in hand | Right-drag (Q / E turn the camera) |
+| Deployment: place / turn the unit | Left-click free ground / Shift + left-drag |
 | Deployment: put the picked unit back | Right-click or Esc |
 | Deployment: start the battle | Enter, or Start battle (once all units are placed) |
 | Select a unit from the ribbon | Click it; the camera goes there |

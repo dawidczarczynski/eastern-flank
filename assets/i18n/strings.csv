@@ -632,7 +632,8 @@ QUALITY_LOW,Low,Niska
 QUALITY_PERFORMANCE,Performance,Wydajność
 QUALITY_HIGH,High,Wysoka
 UNITS,UNITS,JEDNOSTKI
-"Click to place, hold and drag to turn","Click to place, hold and drag to turn","Kliknij, aby postawić; przytrzymaj i przeciągnij, aby obrócić"
+"Click to place, Shift + drag to turn","Click to place, Shift + drag to turn","Kliknij, aby postawić; Shift + przeciągnij, aby obrócić"
+"Hold Shift and drag to turn","Hold Shift and drag to turn","Przytrzymaj Shift i przeciągnij, aby obrócić"
 TIP_RESET_PLACES,Takes all your units off the map so you can start over.,Zdejmuje z mapy wszystkie Twoje jednostki. Ustawisz je od nowa.
 MENU_CAMPAIGN,Campaign,Kampania
 MENU_UNITS,Units,Jednostki

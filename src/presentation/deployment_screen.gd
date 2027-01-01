@@ -11,7 +11,7 @@ extends Node
 ## Where the ghost stands (null: no ghost on the map), for the light area of what the unit sees.
 signal ghost_moved(unit: Unit, at: Variant)
 
-const PROMPT := "Click to place, hold and drag to turn"
+const PROMPT := "Click to place, Shift + drag to turn"
 const IDLE_PROMPT := "Choose a unit below or press Tab"
 const LEFT_TEXT := "Still to place: %d"
 const SHAKE_SECONDS := 0.2
@@ -38,7 +38,7 @@ var _cursor_point: Variant = null  # the last metre point under the cursor
 var _over_hud := false
 var _facing := 0.0
 var _legal := false
-var _holding := false  # the left button is down on a legal place: dragging turns the unit
+var _holding := false  # Shift + left button is down on a legal place: dragging turns the unit
 var _press := Vector2.ZERO  # where it went down (screen)
 var _released_at := Vector2.INF  # where it went up last: the next ghost waits for a move
 var _mouse := Vector2.ZERO
@@ -136,10 +136,14 @@ func handle_key(keycode: Key) -> bool:
 	return true
 
 
-## A click that was no camera drag: LMB on an own unit takes it, RMB puts the one in hand back.
-func handle_click(button: MouseButton, clicked: Unit) -> void:
+## A click at `at` (screen) that was no camera drag: LMB places the unit in hand or takes the own
+## one under it, RMB puts the one in hand back.
+func handle_click(button: MouseButton, clicked: Unit, at := Vector2.INF) -> void:
 	if button == MOUSE_BUTTON_RIGHT:
 		put_back()
+	elif _picked >= 0 and at.is_finite():
+		_on_pressed(at)
+		_on_released(at)
 	elif clicked != null:
 		pick(clicked)
 

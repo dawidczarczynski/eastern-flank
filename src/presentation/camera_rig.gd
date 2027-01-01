@@ -2,7 +2,7 @@
 class_name CameraRig
 extends Node3D
 ## Strategy camera. WASD/arrows – pan, Q/E – rotate, wheel – zoom, LMB drag – grab pan,
-## RMB drag – rotate (pan while LMB belongs to a tool, `left_is_tool`). Tilt (a pitch offset on top
+## RMB drag – rotate. Tilt (a pitch offset on top
 ## of the distance curve, kept for the match): Ctrl+wheel (up = towards the horizon), R/F held (R =
 ## towards the horizon), vertical MMB drag (down = towards top-down), Home – glides back to the
 ## start view.
@@ -10,7 +10,7 @@ extends Node3D
 
 ## A LMB/RMB release that never became a drag (the owner decides what a click means).
 signal clicked(screen_position: Vector2, button: MouseButton)
-## The left button while `left_is_tool`: pressed and released again, without panning or `clicked`.
+## Shift + left button while `left_is_tool`: pressed and released again, no panning, no `clicked`.
 signal tool_pressed(screen_position: Vector2)
 signal tool_released(screen_position: Vector2)
 
@@ -36,9 +36,8 @@ const SHAKE_NEAR := 6.0
 const SHAKE_FAR := 25.0
 const SHAKE_DECAY := 0.25  # seconds from SHAKE_MAX to 0
 
-## The left button belongs to a tool of the map (placing a unit: press, turn by dragging, release);
-## the camera keeps the other buttons, the wheel and the keys, and a RMB drag pans instead of
-## rotating, so the map can still be moved with the mouse (Q/E rotate).
+## Shift + left button belongs to a tool of the map (placing a unit: press, turn by dragging,
+## release). Every button without Shift works as always, so the camera never changes its controls.
 var left_is_tool := false
 ## A window over the map (the battle's pause): no key, wheel or drag moves the camera.
 var locked := false:
@@ -59,6 +58,7 @@ var _press_position := Vector2.ZERO
 var _dragging := false
 var _pitch_offset := 0.0  # player tilt, radians (CameraMath.clamp_pitch_offset range)
 var _resetting_tilt := false  # Home pressed: the offset is easing back to 0
+var _tool_held := false  # the left button went down for the tool
 var _tilt_dragging := false  # middle mouse held
 ## Callable(x: float, z: float) -> float: the drawn ground height; null = flat ground at 0.
 var _ground_height := Callable()
@@ -397,7 +397,8 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 				_apply()
 		MOUSE_BUTTON_MIDDLE:
 			_tilt_dragging = event.pressed
-		MOUSE_BUTTON_LEFT when left_is_tool and _press_button != MOUSE_BUTTON_LEFT:
+		MOUSE_BUTTON_LEFT when _is_for_tool(event):
+			_tool_held = event.pressed
 			if event.pressed:
 				tool_pressed.emit(event.position)
 			else:
@@ -421,13 +422,20 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 					clicked.emit(event.position, event.button_index)
 
 
+## Shift counts when the button goes down; its release then is the tool's, with Shift or without.
+func _is_for_tool(event: InputEventMouseButton) -> bool:
+	if event.pressed:
+		return left_is_tool and event.shift_pressed
+	return _tool_held
+
+
 func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 	if not _dragging and CameraMath.is_drag(_press_position, event.position):
 		_dragging = true
 	if not _dragging:
 		return
 	_ease_left = 0.0
-	if _press_button == MOUSE_BUTTON_LEFT or left_is_tool:
+	if _press_button == MOUSE_BUTTON_LEFT:
 		_target += CameraMath.pan_delta(event.relative, _yaw, _distance)
 	else:
 		_yaw -= event.relative.x * MOUSE_ROTATE_SPEED

@@ -1512,7 +1512,7 @@ func _on_camera_clicked(screen_position: Vector2, button: MouseButton) -> void:
 	var point: Variant = pick["point"]
 	var clicked: Unit = pick["unit"]
 	if _deployment.is_active():
-		_deployment.handle_click(button, clicked)
+		_deployment.handle_click(button, clicked, screen_position)
 		_refresh_hud_units()
 		return
 	if button != MOUSE_BUTTON_RIGHT:
@@ -2009,13 +2009,14 @@ func _on_orders_aimed() -> void:
 	var order := _orders.order()
 	_refresh_aim()
 	_hud.set_fire_support_active(order == BattleOrdersModel.SUPPORT)
-	_hud.show_prompt(
-		(
-			_prompt_text(order, _orders.card_model().get("confirm", "") != "")
-			if _orders.is_waiting()
-			else ""
+	if not _deployment.is_active():  # else the line tells how to place the unit
+		_hud.show_prompt(
+			(
+				_prompt_text(order, _orders.card_model().get("confirm", "") != "")
+				if _orders.is_waiting()
+				else ""
+			)
 		)
-	)
 	_on_orders_pointed()
 	_show_aimed_unit(order)
 

@@ -50,6 +50,11 @@ func before_each() -> void:
 	root.add_child(screen)
 	screen.set_process(false)
 	screen.begin(_place)
+	rig.clicked.connect(
+		func(at: Vector2, button: MouseButton) -> void:
+			if _open():  # as BattleController does
+				screen.handle_click(button, null, at)
+	)
 
 
 func after_each() -> void:
@@ -71,10 +76,11 @@ func _open() -> bool:
 	return not menu_open and not blocked
 
 
-func _mouse_button(pressed: bool, at: Vector2) -> void:
+func _mouse_button(pressed: bool, at: Vector2, shift := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = pressed
+	event.shift_pressed = shift
 	event.position = at
 	rig._unhandled_input(event)
 
@@ -98,10 +104,10 @@ func test_carrying_a_unit_changes_nothing_until_the_button_is_released() -> void
 	assert_false(rig.left_is_tool, "the camera has its left button back")
 
 
-func test_holding_and_dragging_turns_the_unit() -> void:
+func test_shift_and_dragging_turns_the_unit() -> void:
 	screen.pick(first)
 	var target := first.position + Vector2(-80, 0)
-	_mouse_button(true, target)
+	_mouse_button(true, target, true)
 	screen.hover(target + Vector2(100, 0), target + Vector2(100, 0))  # east
 	_mouse_button(false, target + Vector2(100, 0))
 	assert_eq(first.position, target, "it stays where the button went down")
@@ -292,3 +298,9 @@ func test_the_minimap_stays_when_the_enemy_has_the_first_turn() -> void:
 	assert_true(game.execute(EndDeploymentCommand.new()))
 	defender.refresh(other)
 	assert_false(defender.minimap().visible, "now it is the enemy's turn")
+
+
+func test_the_cursor_tells_how_to_turn_the_unit() -> void:
+	screen.pick(first)
+	var tag := root.get_node("DeploymentTag") as PlacementTag
+	assert_eq(tag.hint_text(), tag.tr(PlacementTag.HINT))

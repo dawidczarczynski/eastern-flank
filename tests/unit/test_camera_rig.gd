@@ -149,10 +149,11 @@ func test_camera_position_stays_over_the_ring_at_the_widest_zoom() -> void:
 		assert_true(grown.has_point(cam), "camera %s outside %s at yaw %s" % [cam, grown, yaw])
 
 
-func _mouse(button: MouseButton, pressed: bool, at: Vector2) -> void:
+func _mouse(button: MouseButton, pressed: bool, at: Vector2, shift := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
 	event.pressed = pressed
+	event.shift_pressed = shift
 	event.position = at
 	_rig._unhandled_input(event)
 
@@ -183,23 +184,30 @@ func test_rmb_click_versus_drag() -> void:
 	assert_true(_rig.yaw() != yaw, "the drag rotated the camera")
 
 
-## With a unit in hand (deployment) the right button moves the map, as the left one does otherwise.
-func test_a_right_drag_pans_while_the_left_button_is_a_tool() -> void:
+## With a unit in hand (deployment) the plain buttons move and turn the map as always.
+func test_plain_drags_stay_the_camera_s_while_a_tool_waits() -> void:
 	var clicks: Array[MouseButton] = []
 	_rig.clicked.connect(func(_at: Vector2, b: MouseButton) -> void: clicks.append(b))
+	var tool := [0]
+	_rig.tool_pressed.connect(func(_at: Vector2) -> void: tool[0] += 1)
 	_rig.left_is_tool = true
 	var before := _rig.position
 	var yaw := _rig.yaw()
+	_mouse(MOUSE_BUTTON_LEFT, true, Vector2(400, 300))
+	_motion(Vector2(440, 300), Vector2(40, 0))
+	_mouse(MOUSE_BUTTON_LEFT, false, Vector2(440, 300))
+	assert_true(_rig.position.distance_to(before) > 0.0, "left moves the map")
+	assert_eq(_rig.yaw(), yaw)
 	_mouse(MOUSE_BUTTON_RIGHT, true, Vector2(400, 300))
 	_motion(Vector2(440, 300), Vector2(40, 0))
 	_mouse(MOUSE_BUTTON_RIGHT, false, Vector2(440, 300))
-	assert_true(_rig.position.distance_to(before) > 0.0, "the map moved")
-	assert_eq(_rig.yaw(), yaw, "without turning")
-	assert_eq(clicks.size(), 0, "a drag does not put the unit back")
+	assert_true(_rig.yaw() != yaw, "right turns it")
+	assert_eq(clicks.size(), 0, "drags are no clicks")
+	assert_eq(tool[0], 0, "no Shift: not the tool's")
 
 
-## The deployment screen turns a unit with a held left button (TASK-210): the camera stays put and
-## reports the button as a tool, the right button still clicks.
+## The deployment screen turns a unit with Shift and a held left button (TASK-210): the camera stays
+## put and reports the button as a tool, the right button still clicks.
 func test_the_left_button_can_belong_to_a_tool() -> void:
 	var log: Array[String] = []
 	_rig.tool_pressed.connect(func(at: Vector2) -> void: log.append("press %d" % at.x))
@@ -207,7 +215,7 @@ func test_the_left_button_can_belong_to_a_tool() -> void:
 	_rig.clicked.connect(func(_at: Vector2, b: MouseButton) -> void: log.append("click %d" % b))
 	_rig.left_is_tool = true
 	var before := _rig.position
-	_mouse(MOUSE_BUTTON_LEFT, true, Vector2(10, 0))
+	_mouse(MOUSE_BUTTON_LEFT, true, Vector2(10, 0), true)
 	var motion := InputEventMouseMotion.new()
 	motion.position = Vector2(90, 0)
 	motion.relative = Vector2(80, 0)
