@@ -6,7 +6,7 @@ extends RefCounted
 ## change affects the next attack. Overrides only count while `active` (the arena sets it on enter
 ## and clears it on leave), so the normal battle and the unit catalog keep the constants.
 
-enum QualityChoice { AUTO, LOW, HIGH, ULTRA }
+enum QualityChoice { AUTO, LOW, HIGH, ULTRA, PERFORMANCE }
 
 const BARRAGE_ELEV_MIN := &"barrage_elev_min"
 const BARRAGE_ELEV_MAX := &"barrage_elev_max"
@@ -116,6 +116,8 @@ static func quality_override() -> int:
 			return GraphicsQuality.Level.HIGH
 		QualityChoice.ULTRA:
 			return GraphicsQuality.Level.ULTRA
+		QualityChoice.PERFORMANCE:
+			return GraphicsQuality.Level.PERFORMANCE
 	return -1
 
 

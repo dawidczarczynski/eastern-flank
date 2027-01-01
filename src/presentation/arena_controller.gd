@@ -710,7 +710,7 @@ func _build_view_switches(inner: VBoxContainer) -> void:
 	_add_picker(
 		inner,
 		"Quality",
-		["Auto", "LOW", "HIGH", "ULTRA"],
+		["Auto", "LOW", "HIGH", "ULTRA", "PERFORMANCE"],
 		DevTunables.quality_choice,
 		_on_quality_picked
 	)

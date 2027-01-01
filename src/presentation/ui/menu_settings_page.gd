@@ -17,6 +17,7 @@ const SOUND := "sound"
 const MOVING := "moving"
 const QUALITY_KEYS := {
 	GameSettings.QUALITY_AUTO: "QUALITY_AUTO",
+	GraphicsQuality.Level.PERFORMANCE: "QUALITY_PERFORMANCE",
 	GraphicsQuality.Level.HIGH: "QUALITY_HIGH",
 	GraphicsQuality.Level.ULTRA: "QUALITY_ULTRA",
 }

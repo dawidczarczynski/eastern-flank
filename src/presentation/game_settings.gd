@@ -22,6 +22,7 @@ const QUALITY_KEY := "quality"
 const QUALITY_AUTO := -1
 const QUALITIES := {
 	"auto": QUALITY_AUTO,
+	"performance": GraphicsQuality.Level.PERFORMANCE,
 	"high": GraphicsQuality.Level.HIGH,
 	"ultra": GraphicsQuality.Level.ULTRA,
 }

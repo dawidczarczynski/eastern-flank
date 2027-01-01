@@ -103,6 +103,20 @@ func _init(root: Window, battle: Node, only: String = "") -> void:
 		)
 	_cases.append({"name": "MSAA 4x -> off", "apply": _msaa_off})
 	_cases.append({"name": "(3D at half resolution)", "apply": _half_resolution})
+	# The switches of the PERFORMANCE level one by one and together (TASK-343).
+	var light := {
+		"two shadow cascades": _two_cascades,
+		"shadow filter low": _shadow_filter_low,
+		"shadow atlas 2048": _shadow_atlas_half,
+		"ssao at half size": _ssao_half,
+		"ssao and ssil off": _occlusion_off,
+		"air shafts": _air_shafts_off,
+		"fsr2 at 0.59": _scale.bind(0.59),
+		"fsr2 at 0.5": _scale.bind(0.5),
+	}
+	for key: String in light:
+		_cases.append({"name": "lighter: " + key, "apply": light[key]})
+	_cases.append({"name": "lighter: all at 0.59", "apply": _lighter_all})
 	_cases.append({"name": "(3D hidden: HUD + fixed cost)", "apply": _hide_3d})
 	if not _only.is_empty():
 		_cases = _cases.filter(_is_wanted)
@@ -298,6 +312,64 @@ func _msaa_off() -> void:
 func _half_resolution() -> void:
 	_undo.append(_root.set.bind("scaling_3d_scale", _root.scaling_3d_scale))
 	_root.scaling_3d_scale = 0.5
+
+
+func _scale(scale: float) -> void:
+	_undo.append(_root.set.bind("scaling_3d_scale", _root.scaling_3d_scale))
+	_root.scaling_3d_scale = scale
+
+
+func _two_cascades() -> void:
+	var sun := _battle.find_child("Sun", true, false) as DirectionalLight3D
+	if sun == null:
+		return
+	for property: String in ["directional_shadow_mode", "directional_shadow_split_1"]:
+		_undo.append(sun.set.bind(property, sun.get(property)))
+	_undo.append(ShadowCasterRules.apply.bind(sun, _battle.get("quality")))
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = _battle.get("quality")["shadow_near_split_true"]
+	ShadowCasterRules.apply(sun, _battle.get("quality"))
+
+
+func _shadow_filter_low() -> void:
+	var now: int = GraphicsQuality.renderer_state()["shadow_filter"]
+	_undo.append(RenderingServer.directional_soft_shadow_filter_set_quality.bind(now))
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	)
+
+
+func _shadow_atlas_half() -> void:
+	_undo.append(RenderingServer.directional_shadow_atlas_set_size.bind(4096, true))
+	RenderingServer.directional_shadow_atlas_set_size(2048, true)
+
+
+func _ssao_half() -> void:
+	_undo.append(_ssao.bind(false))
+	_ssao(true)
+
+
+func _ssao(half: bool) -> void:
+	RenderingServer.environment_set_ssao_quality(
+		GraphicsQuality.renderer_state()["ssao"], half, 0.5, 2, 50.0, 300.0
+	)
+
+
+func _occlusion_off() -> void:
+	_environment_off("ssao_enabled")
+	_environment_off("ssil_enabled")
+
+
+func _air_shafts_off() -> void:
+	_environment_off("volumetric_fog_enabled")
+
+
+func _lighter_all() -> void:
+	_two_cascades()
+	_shadow_filter_low()
+	_occlusion_off()
+	_air_shafts_off()
+	_scale(0.59)
 
 
 func _hide_3d() -> void:

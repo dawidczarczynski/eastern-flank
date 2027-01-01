@@ -68,7 +68,7 @@ func test_quality_is_auto_until_one_is_stored() -> void:
 
 func test_quality_round_trips_and_keeps_the_other_settings() -> void:
 	GameSettings.save_locale("pl", TEMP)
-	for level: int in [GraphicsQuality.Level.HIGH, GraphicsQuality.Level.ULTRA, -1]:
+	for level: int in GameSettings.QUALITIES.values():
 		assert_true(GameSettings.save_quality(level, TEMP))
 		assert_eq(GameSettings.load_quality(TEMP), level)
 	assert_eq(GameSettings.load_locale(TEMP), "pl")
@@ -87,7 +87,10 @@ func test_an_unknown_stored_quality_reads_as_auto() -> void:
 	assert_eq(GameSettings.load_quality(TEMP), GameSettings.QUALITY_AUTO)
 
 
-func test_next_quality_cycles_auto_high_ultra() -> void:
-	assert_eq(GameSettings.next_quality(-1), GraphicsQuality.Level.HIGH)
+func test_next_quality_cycles_from_the_lightest_to_the_heaviest() -> void:
+	assert_eq(GameSettings.next_quality(-1), GraphicsQuality.Level.PERFORMANCE)
+	assert_eq(
+		GameSettings.next_quality(GraphicsQuality.Level.PERFORMANCE), GraphicsQuality.Level.HIGH
+	)
 	assert_eq(GameSettings.next_quality(GraphicsQuality.Level.HIGH), GraphicsQuality.Level.ULTRA)
 	assert_eq(GameSettings.next_quality(GraphicsQuality.Level.ULTRA), -1)

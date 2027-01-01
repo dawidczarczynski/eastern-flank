@@ -5,9 +5,11 @@ extends RefCounted
 ## `features()` is the single place the realism features read their switches from. ULTRA (TASK-317b,
 ## ADR 0049) is HIGH plus the switches of `_ultra_features`: the heaviest picture, only ever picked
 ## by hand (`--quality=ultra`, the menu's settings, the dev switch), at least 30 FPS on the RX 580.
+## PERFORMANCE (TASK-343, ADR 0056) is ULTRA without the switches of `_performance_cuts`: the same
+## picture with less in it, 60 FPS on the RX 580.
 ## Usage: GraphicsQuality.features(GraphicsQuality.detect(method, adapter))
 
-enum Level { LOW, HIGH, ULTRA }
+enum Level { LOW, HIGH, ULTRA, PERFORMANCE }
 
 const OPTION_PREFIX := "--quality="
 ## Godot's PSSM split defaults (a sun without the metre distance keeps them).
@@ -55,7 +57,7 @@ static func detect(rendering_method: String, adapter_name: String) -> Level:
 	return Level.HIGH
 
 
-## Level from a `--quality=low|high|ultra` user argument (case-insensitive), -1 = no override.
+## Level from a `--quality=low|performance|high|ultra` user argument (case-insensitive), -1 = no override.
 static func parse_override(args: PackedStringArray) -> int:
 	for arg in args:
 		if not arg.to_lower().begins_with(OPTION_PREFIX):
@@ -63,6 +65,8 @@ static func parse_override(args: PackedStringArray) -> int:
 		match arg.substr(OPTION_PREFIX.length()).to_lower():
 			"low":
 				return Level.LOW
+			"performance":
+				return Level.PERFORMANCE
 			"high":
 				return Level.HIGH
 			"ultra":
@@ -123,7 +127,7 @@ static func aa_settings(mode: StringName) -> Dictionary:
 
 
 static func level_name(level: Level) -> String:
-	return ["LOW", "HIGH", "ULTRA"][level]
+	return ["LOW", "HIGH", "ULTRA", "PERFORMANCE"][level]
 
 
 ## The switches of `level`. `aa` (one of AA_MODES) and `dynamic_resolution` do not change
@@ -141,9 +145,24 @@ static func features(
 		result["msaa_3d"] = Viewport.MSAA_DISABLED
 		result["render_scale"] = 0.5
 	result["dynamic_resolution"] = high and dynamic_resolution
-	if level == Level.ULTRA:
+	if level == Level.ULTRA or level == Level.PERFORMANCE:
 		result.merge(_ultra_features(), true)
+	if level == Level.PERFORMANCE:
+		_cut_for_performance(result)
 	return result
+
+
+## What PERFORMANCE leaves out of ULTRA (TASK-343). Only light effects: every tree, house, reed and
+## colour stays. Measured on the RX 580 in a forest, at a shore and at a lake.
+static func _cut_for_performance(result: Dictionary) -> void:
+	# 3.4 to 3.6 ms together, but only 0.4 to 0.5 ms each: both read the same extra picture of the
+	# surfaces' directions, so one of them alone saves next to nothing.
+	result["ssao"] = false
+	result["ssil"] = false
+	# Two cascades in the near range: 0.2 to 2.5 ms (a forest), 180 to 790 draws.
+	result.erase("shadow_near_splits_true")
+	# 0.6 ms.
+	result["air_shafts"] = false
 
 
 ## What ULTRA adds to HIGH or changes in it (TASK-317b): ranges in metres, MapScale converts them.
