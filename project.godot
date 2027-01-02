@@ -105,6 +105,10 @@ tree_cutaway_shape={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+tree_cutaway_grain={
+"type": "float",
+"value": 0.0
+}
 
 [rendering]
 

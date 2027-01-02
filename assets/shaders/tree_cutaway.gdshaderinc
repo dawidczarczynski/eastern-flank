@@ -18,6 +18,9 @@ global uniform vec4 tree_cutaway_3;
 // World units: half width of the gap at the camera and at the unit, how far behind the unit it
 // reaches (crowns that hang over it), the soft edge.
 global uniform vec4 tree_cutaway_shape;
+// Shift of the dissolve noise (pixels), a new one every frame while a unit is open. Not TIME: with it
+// in the fragment shader Godot draws every plant material more often, gap or no gap (TASK-365).
+global uniform float tree_cutaway_grain;
 
 // Share of the trees between a unit and the sun that cast no shadow, and how far towards the sun
 // (in gap half widths) they are looked for.
@@ -86,11 +89,11 @@ float tree_cutaway(vec3 foot, float height, mat4 main_inv_view, mat4 inv_view, m
 
 // Whether this pixel of a plant that is `gone` is left out (interleaved gradient noise
 // that moves every frame, so the temporal antialiasing turns it into transparency).
-bool tree_cutaway_hides(float gone, vec2 pixel, float time) {
+bool tree_cutaway_hides(float gone, vec2 pixel) {
 	if (gone <= 0.0) {
 		return false;
 	}
-	vec2 p = floor(pixel) + 5.588238 * mod(floor(time * 60.0), 64.0);
+	vec2 p = floor(pixel) + tree_cutaway_grain;
 	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) < gone;
 }
 #endif

@@ -12,6 +12,10 @@ const GLOBALS: Array[StringName] = [
 	&"tree_cutaway_0", &"tree_cutaway_1", &"tree_cutaway_2", &"tree_cutaway_3"
 ]
 const SHAPE := &"tree_cutaway_shape"
+## The dissolve noise moves by this many pixels a frame, over GRAIN_FRAMES frames.
+const GRAIN := &"tree_cutaway_grain"
+const GRAIN_STEP := 5.588238
+const GRAIN_FRAMES := 64
 ## Metres: half width of the gap at the camera and at the unit, its reach behind the unit, the soft
 ## edge (narrow: only a plant right at the edge stands half dissolved).
 const SHAPE_M := Vector4(7.0, 15.0, 6.0, 1.0)
@@ -142,6 +146,11 @@ func _send() -> void:
 		return
 	_sent = not _strength.is_empty()
 	RenderingServer.global_shader_parameter_set(SHAPE, shape())
+	if _sent != RenderingServer.frame_pre_draw.is_connected(_move_grain):
+		if _sent:
+			RenderingServer.frame_pre_draw.connect(_move_grain)
+		else:
+			RenderingServer.frame_pre_draw.disconnect(_move_grain)
 	var ids := _strength.keys()
 	for slot in SLOTS:
 		var value := Vector4.ZERO
@@ -149,3 +158,10 @@ func _send() -> void:
 			var place := _places[ids[slot]]
 			value = Vector4(place.x, place.y, place.z, maxf(_strength[ids[slot]], 1.0e-4))
 		RenderingServer.global_shader_parameter_set(GLOBALS[slot], value)
+
+
+## Every drawn frame while a unit is open, also with the game paused: a noise that stands still
+## shows as a dot pattern on the half dissolved trees.
+func _move_grain() -> void:
+	var grain := GRAIN_STEP * (Engine.get_frames_drawn() % GRAIN_FRAMES)
+	RenderingServer.global_shader_parameter_set(GRAIN, grain)

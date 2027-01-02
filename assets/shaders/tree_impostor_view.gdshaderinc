@@ -37,10 +37,9 @@ uniform float backlight_strength = 0.35;
 uniform float slope_share = 0.0;
 
 varying vec3 tint;
-varying float row;
-varying float view_position;
-// How much of this plant is dissolved in front of a unit (tree_cutaway.gdshaderinc).
-varying float cut;
+// One varying, as each costs the vertex shader: x the atlas row, y the view position, z how much of
+// this plant is dissolved in front of a unit (tree_cutaway.gdshaderinc).
+varying vec3 picture;
 // The bake camera's x, y, z axes in the world for this quad.
 varying vec3 basis_x;
 varying vec3 basis_y;
@@ -71,7 +70,7 @@ vec3 impostor_facing(vec3 origin, mat4 main_inv_view, mat4 inv_view) {
 	return shadow_pass ? origin + inv_view[2].xyz * 1.0e4 : main_cam;
 }
 
-// The world position of a quad corner (`uv`) of a tree at `origin`; `view` is the view_position
+// The world position of a quad corner (`uv`) of a tree at `origin`; `view` is the view position
 // for the fragment: the view whose rotation of the tree shows the camera's side (the tree's yaw
 // minus the camera's azimuth, both from +z towards +x, in turns of the views).
 vec3 impostor_corner(
@@ -122,10 +121,10 @@ void impostor_basis(
 
 // The world normal of the picture at `uv`.
 vec3 impostor_world_normal(vec2 uv) {
-	float i0 = floor(view_position);
-	float f = view_position - i0;
-	vec4 a = texture(normal_atlas, vec2((mod(i0, views) + uv.x) / views, (row + uv.y) / rows));
-	vec4 b = texture(normal_atlas, vec2((mod(i0 + 1.0, views) + uv.x) / views, (row + uv.y) / rows));
+	float i0 = floor(picture.y);
+	float f = picture.y - i0;
+	vec4 a = texture(normal_atlas, vec2((mod(i0, views) + uv.x) / views, (picture.x + uv.y) / rows));
+	vec4 b = texture(normal_atlas, vec2((mod(i0 + 1.0, views) + uv.x) / views, (picture.x + uv.y) / rows));
 	float alpha = a.a * (1.0 - f) + b.a * f;
 	vec3 n = (a.rgb * (1.0 - f) + b.rgb * f) / max(alpha, 1.0e-3) * 2.0 - 1.0;
 	return normalize(basis_x * n.x + basis_y * n.y + basis_z * n.z);
@@ -133,10 +132,10 @@ vec3 impostor_world_normal(vec2 uv) {
 
 // The tinted picture colour at `uv` (rgb) and its coverage (a: discard below 0.5).
 vec4 impostor_color(vec2 uv) {
-	float i0 = floor(view_position);
-	float f = view_position - i0;
-	vec4 a = texture(atlas, vec2((mod(i0, views) + uv.x) / views, (row + uv.y) / rows));
-	vec4 b = texture(atlas, vec2((mod(i0 + 1.0, views) + uv.x) / views, (row + uv.y) / rows));
+	float i0 = floor(picture.y);
+	float f = picture.y - i0;
+	vec4 a = texture(atlas, vec2((mod(i0, views) + uv.x) / views, (picture.x + uv.y) / rows));
+	vec4 b = texture(atlas, vec2((mod(i0 + 1.0, views) + uv.x) / views, (picture.x + uv.y) / rows));
 	float alpha = a.a * (1.0 - f) + b.a * f;
 	vec3 color = (a.rgb * (1.0 - f) + b.rgb * f) / max(alpha, 1.0e-3);
 	return vec4(color * tint * exposure, alpha);
@@ -145,6 +144,6 @@ vec4 impostor_color(vec2 uv) {
 // The coverage of the picture at `uv` from the nearer of the two views alone (TASK-241): the sun's
 // shadow pass needs only the discard, one atlas fetch instead of two.
 float impostor_coverage(vec2 uv) {
-	float i0 = floor(view_position + 0.5);
-	return texture(atlas, vec2((mod(i0, views) + uv.x) / views, (row + uv.y) / rows)).a;
+	float i0 = floor(picture.y + 0.5);
+	return texture(atlas, vec2((mod(i0, views) + uv.x) / views, (picture.x + uv.y) / rows)).a;
 }

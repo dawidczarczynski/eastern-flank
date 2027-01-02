@@ -17,14 +17,14 @@ void vertex() {
 	vec3 cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	float phase = INSTANCE_CUSTOM.a;
 	tint = COLOR.rgb;
-	row = INSTANCE_CUSTOM.b;
+	picture.x = INSTANCE_CUSTOM.b;
 	float width = length(MODEL_MATRIX[0].xyz);
 	float height = length(MODEL_MATRIX[1].xyz);
 	float yaw = fract(phase * 7.31 + origin.x * 3.17 + origin.z * 1.93) * 6.2831853;
 	float view;
 	vec3 face = impostor_facing(origin, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX);
 	VERTEX = impostor_corner(origin, face, width, height, yaw, UV, view);
-	view_position = view;
+	picture.y = view;
 	// Upright: the planned trees carry no ground normal.
 	vec3 bx;
 	vec3 by;
@@ -34,17 +34,17 @@ void vertex() {
 	basis_y = by;
 	basis_z = bz;
 	NORMAL = bz;
-	cut = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+	picture.z = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	if (!impostor_in_band(distance(origin, cam), INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g, phase)
 			|| shadow_caster_skipped(origin, phase, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX)
-			|| cut >= 1.0) {
+			|| picture.z >= 1.0) {
 		VERTEX = origin;
 	}
 }
 
 void fragment() {
 	vec4 color = impostor_color(UV);
-	if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
+	if (color.a < 0.5 || tree_cutaway_hides(picture.z, FRAGCOORD.xy)) {
 		discard;
 	}
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

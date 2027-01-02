@@ -80,8 +80,12 @@ func test_fades_in_and_out() -> void:
 	assert_almost_eq(cutaway.gone(tree, height, cam), 1.0, 0.001)
 	cutaway.update(none, Vector2.ZERO, distance, half)
 	assert_almost_eq(cutaway.gone(tree, height, cam), 0.5, 0.001, "the unit left: back again")
+	assert_true(RenderingServer.frame_pre_draw.is_connected(cutaway._move_grain))
 	cutaway.update(none, Vector2.ZERO, distance, half * 1.01)
 	assert_true(not cutaway.is_active())
+	assert_true(
+		not RenderingServer.frame_pre_draw.is_connected(cutaway._move_grain), "no work left"
+	)
 
 
 func test_the_shaders_use_it_and_the_globals_are_off_in_the_project() -> void:
@@ -97,3 +101,14 @@ func test_the_shaders_use_it_and_the_globals_are_off_in_the_project() -> void:
 		assert_eq(entry.get("type", ""), "vec4", key)
 		assert_eq(entry.get("value"), Vector4.ZERO, key)
 		assert_true(include.contains("global uniform vec4 %s;" % key), key)
+	var grain: Dictionary = ProjectSettings.get_setting("shader_globals/%s" % TreeCutaway.GRAIN, {})
+	assert_eq(grain.get("type", ""), "float")
+	assert_true(include.contains("global uniform float %s;" % TreeCutaway.GRAIN))
+
+
+## TIME in the cutaway of the fragment shaders cost 20 to 110 draws a view with no unit open.
+func test_the_dissolve_does_not_use_time() -> void:
+	for path in SHADERS + [INCLUDE]:
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			if line.contains("tree_cutaway") and not line.strip_edges().begins_with("//"):
+				assert_true(not line.contains("TIME"), "%s: %s" % [path, line])

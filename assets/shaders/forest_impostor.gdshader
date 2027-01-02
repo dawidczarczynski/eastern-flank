@@ -100,9 +100,7 @@ void vertex() {
 	int damage_state = alive ? damage_item_at(p, cell) : DAMAGE_INTACT;
 	alive = alive && damage_state != DAMAGE_REMOVED;
 	tint = vec3(1.0);
-	row = 0.0;
-	view_position = 0.0;
-	cut = 0.0;
+	picture = vec3(0.0);
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -141,7 +139,7 @@ void vertex() {
 		if (impostor_in_band(camera_distance, ranges.x, ranges.y, phase)) {
 			vec3 size = variant_sizes[species * FOREST_VARIANTS + variant];
 			float height_scale = s * (0.9 + k * 0.3);
-			row = size.z;
+			picture.x = size.z;
 			// The sun's shadow pass (orthographic) needs the card and its coverage only (TASK-241):
 			// no colour, picture basis or slope lookups.
 			bool shadow_pass = PROJECTION_MATRIX[3][3] > 0.5;
@@ -162,9 +160,9 @@ void vertex() {
 			VERTEX = impostor_corner(
 				origin, face, size.x * s * widen, size.y * height_scale, k * 6.0, UV, view
 			);
-			view_position = view;
-			cut = tree_cutaway(origin, size.y * height_scale, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
-			if (cut >= 1.0) {
+			picture.y = view;
+			picture.z = tree_cutaway(origin, size.y * height_scale, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+			if (picture.z >= 1.0) {
 				VERTEX = origin;
 			}
 			if (!shadow_pass) {
@@ -193,7 +191,7 @@ void fragment() {
 		}
 	} else {
 		vec4 color = impostor_color(UV);
-		if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
+		if (color.a < 0.5 || tree_cutaway_hides(picture.z, FRAGCOORD.xy)) {
 			discard;
 		}
 		vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

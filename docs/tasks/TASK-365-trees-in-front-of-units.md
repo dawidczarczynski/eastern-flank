@@ -35,3 +35,13 @@ Human, 2027-01-02: when the camera zooms in on a unit that stands in a forest, t
 - `TreeCutaway`, `tree_cutaway.gdshaderinc`; numbers (gap width, distances, fade) are constants of `TreeCutaway`.
 - Rules (cover, line of sight, `TreeTrunks`) are not touched.
 - Frame suite 2027-01-02: exit 3, +0.4 to +5.6 ms against f0785053 in every view, also in views with hardly any trees. Chrome with YouTube ran during the run, so the numbers say nothing about this task; the human chose not to measure again. Not known: the cost of this change and of an opened gap (one run in the same conditions: 24.5 ms avg at 36 m from a unit in the wood). Measure on an idle machine before the next `--record`.
+- **Cost found and removed (2027-01-02, later).** The +5 ms of the run above was the AMD driver's shader cache, not this task and not Chrome (docs/TOOLS.md, `perf.sh --suite`). In the healthy state this task did cost +0.3 to +1 ms in most views, in_forest +1.5 to +2.3 ms, and 20 to 110 draws, with no gap open. Causes: `TIME` in the fragment shaders (now the global `tree_cutaway_grain`, moved each drawn frame only while a unit is open) and three more `varying float` (now packed into `plant` / `picture`). Same look: the gap rendered before and after at 0.25 and 0.8 units.
+
+| View (avg ms) | before this task (cda354ad) | with it (acdab6c4) | now |
+|---|---|---|---|
+| in_forest | 19.8 - 20.3 | 21.8 - 22.1 | 19.7 - 20.0 |
+| mid | 17.1 | 17.6 - 18.0 | 16.7 - 17.0 |
+| stress | 20.5 - 20.7 | 21.3 - 21.5 | 20.3 - 20.5 |
+| rural_200 | 13.9 | 14.1 - 14.4 | 13.7 - 13.8 |
+
+- Suite against f0785053: -0.13 to +0.51 ms, **still exit 3**: scene_estate_street +0.51 ms (limit 0.5), rural_700 one worst frame of 19.9 ms (average +0.27; the spike was there before, see TASK-294), v_stress 22.27 ms (limit 22.2; new view of TASK-294, no earlier row). Not recorded, the human decides. Not measured: PERFORMANCE, and the cost of an opened gap.

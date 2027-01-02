@@ -51,9 +51,7 @@ vec3 shrub_tint(vec3 kind_color, vec3 leaf, float hue, float value) {
 // a zero column x and collapses to a point. The pass decided the hand-over band and the view.
 void vertex() {
 	tint = vec3(1.0);
-	row = 0.0;
-	view_position = 0.0;
-	cut = 0.0;
+	picture = vec3(0.0);
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -63,16 +61,16 @@ void vertex() {
 	if (dot(shape, shape) > 1.0e-12) {
 		vec3 cam = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 		float height = shape.y;
-		row = MODEL_MATRIX[1].x;
+		picture.x = MODEL_MATRIX[1].x;
 		int kind = clamp(int(INSTANCE_CUSTOM.b + 0.5), 0, 5);
 		int source = clamp(int(INSTANCE_CUSTOM.a + 0.5), 0, 3);
 		tint = shrub_tint(kind_colors[kind], source_leaf[source], INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g);
 		float view;
 		vec3 face = impostor_facing(origin, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX);
 		VERTEX = impostor_corner(origin, face, shape.x, height, shape.z, UV, view);
-		view_position = view;
-		cut = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
-		if (cut >= 1.0) {
+		picture.y = view;
+		picture.z = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (picture.z >= 1.0) {
 			VERTEX = origin;
 		}
 		vec3 ground_normal = normalize(vec3(-MODEL_MATRIX[1].y, height_step, -MODEL_MATRIX[1].z));
@@ -115,9 +113,7 @@ void vertex() {
 	}
 	vec3 origin = vec3(p.x, alive ? shrub_drawn_ground(p, ground) - sink : 0.0, p.y);
 	tint = vec3(1.0);
-	row = 0.0;
-	view_position = 0.0;
-	cut = 0.0;
+	picture = vec3(0.0);
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -132,14 +128,14 @@ void vertex() {
 	if (alive && impostor_in_band(camera_distance, mesh_reach, impostor_reach, phase)) {
 		int source = kind_source[kind];
 		vec4 size = source_sizes[source * SHRUB_VARIANTS + shrub_variant(cell)];
-		row = size.z;
+		picture.x = size.z;
 		tint = shrub_tint(kind_colors[kind], source_leaf[source], hue, value);
 		float view;
 		vec3 face = impostor_facing(origin, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX);
 		VERTEX = impostor_corner(origin, face, width * size.w, height, yaw, UV, view);
-		view_position = view;
-		cut = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
-		if (cut >= 1.0) {
+		picture.y = view;
+		picture.z = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (picture.z >= 1.0) {
 			VERTEX = origin;
 		}
 		float dx = shrub_lattice_height(p + vec2(height_step, 0.0)) - ground;
@@ -159,7 +155,7 @@ void vertex() {
 
 void fragment() {
 	vec4 color = impostor_color(UV);
-	if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
+	if (color.a < 0.5 || tree_cutaway_hides(picture.z, FRAGCOORD.xy)) {
 		discard;
 	}
 	// The speck look (TASK-253b): a lit top over a shaded base, never black.

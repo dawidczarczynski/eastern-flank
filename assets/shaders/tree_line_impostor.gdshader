@@ -51,9 +51,7 @@ vec3 tree_tint(vec3 leaf, float hue, float value, float saturation) {
 
 void vertex() {
 	tint = vec3(1.0);
-	row = 0.0;
-	view_position = 0.0;
-	cut = 0.0;
+	picture = vec3(0.0);
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -65,7 +63,7 @@ void vertex() {
 	bool alive = dot(shape, shape) > 1.0e-12
 		&& !shadow_caster_skipped(origin, phase, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	if (alive) {
-		row = MODEL_MATRIX[1].x;
+		picture.x = MODEL_MATRIX[1].x;
 		// The sun's shadow pass (orthographic) needs the card and its coverage only (TASK-241).
 		bool shadow_pass = PROJECTION_MATRIX[3][3] > 0.5;
 		if (!shadow_pass) {
@@ -80,9 +78,9 @@ void vertex() {
 		float view;
 		vec3 face = impostor_facing(origin, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX);
 		VERTEX = impostor_corner(origin, face, shape.x, shape.y, shape.z, UV, view);
-		view_position = view;
-		cut = tree_cutaway(origin, shape.y, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
-		if (cut >= 1.0) {
+		picture.y = view;
+		picture.z = tree_cutaway(origin, shape.y, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (picture.z >= 1.0) {
 			VERTEX = origin;
 		}
 		if (!shadow_pass) {
@@ -107,7 +105,7 @@ void fragment() {
 		}
 	} else {
 		vec4 color = impostor_color(UV);
-		if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
+		if (color.a < 0.5 || tree_cutaway_hides(picture.z, FRAGCOORD.xy)) {
 			discard;
 		}
 		vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

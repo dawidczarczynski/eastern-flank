@@ -63,13 +63,10 @@ uniform vec3 litter_color : source_color = vec3(0.29, 0.21, 0.125);
 uniform float litter_lift = 0.0;
 
 varying vec3 tint;
-varying float ao;
-varying float leaf;
+// One varying, as each costs the vertex shader: x baked AO, y the leaf mark, z how much of this plant
+// is dissolved in front of a unit (tree_cutaway.gdshaderinc), w the height over its foot (world units).
+varying vec4 plant;
 #ifndef IMPOSTOR_BAKE
-// How much of this plant is dissolved in front of a unit (tree_cutaway.gdshaderinc).
-varying float cut;
-// Height over the foot of the plant (world units).
-varying float rise;
 // Trees leave a stump; shrubs do not.
 #if !defined(PLACED_VEGETATION) && !defined(COMPACTED_KIND_COLOR)
 #define TREE_STUMPS
@@ -91,13 +88,9 @@ vec3 hsv_to_rgb(vec3 c) {
 }
 
 void vertex() {
-	leaf = COLOR.b;
-	ao = COLOR.r;
+	float leaf = COLOR.b;
+	plant = vec4(COLOR.r, leaf, 0.0, 0.0);
 	bool litter = leaf > 0.5 && leaf < LITTER_LEAF;
-#ifndef IMPOSTOR_BAKE
-	cut = 0.0;
-	rise = 0.0;
-#endif
 #ifdef PLACED_VEGETATION
 	// GPU-placed plants (TASK-217a, shrub_mesh.gdshader; TASK-221, forest_tree.gdshader): the
 	// including shader derives the plant of this instance's cell (placed_instance) – its variation
@@ -134,8 +127,8 @@ void vertex() {
 		NORMAL = normalize(placed_normal * NORMAL);
 		VERTEX = world - NODE_POSITION_WORLD;
 #ifndef IMPOSTOR_BAKE
-		cut = tree_cutaway(origin, tree_height * length(placed[1]), MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
-		if (cut >= 1.0) {
+		plant.z = tree_cutaway(origin, tree_height * length(placed[1]), MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (plant.z >= 1.0) {
 			VERTEX = vec3(0.0);
 		}
 #endif
@@ -202,13 +195,13 @@ void vertex() {
 #else
 	// The dead leaves on the ground stay.
 	if (!litter) {
-		cut = tree_cutaway(origin, tree_height * length(MODEL_MATRIX[1].xyz), MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		plant.z = tree_cutaway(origin, tree_height * length(MODEL_MATRIX[1].xyz), MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 		bool kept = false;
 #ifdef TREE_STUMPS
 		kept = leaf < 0.5 && PROJECTION_MATRIX[3][3] < 0.5;
-		rise = VERTEX.y * length(MODEL_MATRIX[1].xyz);
+		plant.w = VERTEX.y * length(MODEL_MATRIX[1].xyz);
 #endif
-		if (cut >= 1.0 && !kept) {
+		if (plant.z >= 1.0 && !kept) {
 			VERTEX = vec3(0.0);
 		}
 	}
@@ -242,33 +235,33 @@ void fragment() {
 	// The bent normals hold for both faces of a card (no flip on back faces).
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 #ifndef IMPOSTOR_BAKE
-	float hidden = cut;
+	float hidden = plant.z;
 #ifdef TREE_STUMPS
-	if (leaf < 0.5) {
-		hidden = rise > TREE_CUTAWAY_STUMP * tree_cutaway_shape.y ? cut : 0.0;
+	if (plant.y < 0.5) {
+		hidden = plant.w > TREE_CUTAWAY_STUMP * tree_cutaway_shape.y ? plant.z : 0.0;
 	}
 #endif
-	if (tree_cutaway_hides(hidden, FRAGCOORD.xy, TIME)) {
+	if (tree_cutaway_hides(hidden, FRAGCOORD.xy)) {
 		discard;
 	}
 #endif
-	if (leaf > 0.5) {
+	if (plant.y > 0.5) {
 		vec4 texel = texture(leaf_texture, UV);
-		ALBEDO = tint * texel.rgb * ao;
+		ALBEDO = tint * texel.rgb * plant.x;
 		ALPHA = texel.a;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
 		ROUGHNESS = 0.85;
 		SPECULAR = scene_leaf_specular;
-		BACKLIGHT = tint * backlight_strength * ao * step(LITTER_LEAF, leaf);
+		BACKLIGHT = tint * backlight_strength * plant.x * step(LITTER_LEAF, plant.y);
 	} else {
-		ALBEDO = bark_albedo(UV) * ao;
+		ALBEDO = bark_albedo(UV) * plant.x;
 		ALPHA = 1.0;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
 		ROUGHNESS = 0.95;
 #ifdef TREE_STUMPS
-		if (cut > 0.0 && !FRONT_FACING) {
+		if (plant.z > 0.0 && !FRONT_FACING) {
 			// The inside of the open trunk, seen from above, stands for the cut face of the stump.
-			ALBEDO = mix(ALBEDO, TREE_CUTAWAY_WOOD, cut);
+			ALBEDO = mix(ALBEDO, TREE_CUTAWAY_WOOD, plant.z);
 			NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		}
 #endif

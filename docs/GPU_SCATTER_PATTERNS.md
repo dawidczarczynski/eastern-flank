@@ -190,6 +190,11 @@ culling use the lattice span plus a slack for the difference.
 - Cheap tests first in any shader that derives an item (hash picks before any texture read).
 - Burns / removals: a small uniform array (`MAX_BURNS`) read by both LODs and by the reference.
 
+**Two costs that are there even when the effect is off** (TASK-365, measured on the RX 580, 2027-01-02):
+
+- **A new `TIME` in the fragment shader of a plant material adds draws**: 20 to 110 a view, +0.3 to +1 ms, with the code behind it never reached. Feed a moving value as a global uniform instead, set only while it is needed (`tree_cutaway_grain`).
+- **Each `varying float` takes an output of its own**, whatever its size. Two more in the foliage shader and one in the impostors cost ~1 ms in the forest view. Pack them into one `vec3` / `vec4` (`plant`, `picture`).
+
 ## 8. What to do for a new type
 
 **Buildings** (few, unique geometry from map footprints): not scatter. CPU mesh per chunk is
