@@ -1,6 +1,6 @@
 # TASK-365: No trees in front of a unit in a forest when the camera is close
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: –
 - **Sections**: ARCHITECTURE "Trees"
