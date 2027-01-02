@@ -1,6 +1,6 @@
 # TASK-363: Button for the movement speed in the battle HUD
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-362
 - **Sections**: docs/design/hud_v4/battle_tempo.html (variant C)

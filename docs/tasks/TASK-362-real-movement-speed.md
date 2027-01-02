@@ -1,6 +1,6 @@
 # TASK-362: Units move at their real speed in the battle
 
-- **Status**: to playtest
+- **Status**: done
 - **Layers**: presentation
 - **Depends on**: TASK-210
 - **Sections**: GDD "Unit feel"
