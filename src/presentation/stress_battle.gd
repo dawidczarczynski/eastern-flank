@@ -15,6 +15,8 @@ const SLOT_MIN := 0.35
 const SLOT_MAX := 0.55
 ## A wreck lies this far from its hex centre.
 const WRECK_OFFSET := 0.5
+## The second force of `expanded_setup` stands this far south of the first.
+const SECOND_FORCE_M := 1200.0
 
 
 ## The plan around `center` (world x, z) on hexes of `hex_size`:
@@ -90,6 +92,47 @@ static func plan(
 		"burns": burn_list,
 		"radius": radius,
 	}
+
+
+## The expanded armies of the frame suite (TASK-294, group "suwalki_vehicles"): the Suwalki battle
+## with both forces twice, every company in vehicles and squads, 60 units a side at most.
+static func expanded_setup(seed_value: int) -> BattleSetup:
+	var setup := Scenario.suwalki_battle_setup(seed_value)
+	setup.vehicle_level = true
+	setup.unit_cap = ExpansionRules.shipped().contact_unit_cap
+	for company in setup.companies.duplicate():
+		var second := BattleSetup.Company.new()
+		second.player = company.player
+		second.unit_type = company.unit_type
+		second.strength = company.strength
+		second.position = company.position + Vector2(0.0, SECOND_FORCE_M)
+		setup.companies.append(second)
+	return setup
+
+
+## Where the units of `state` stand in the crowd of `plan`: {unit id: index in plan["models"]}.
+## Each takes the next place on its own side; who finds none there takes one left on the other.
+static func places_of(state: GameState, plan: Dictionary) -> Dictionary:
+	var models: Array = plan["models"]
+	var free: Array[int] = []
+	for i in models.size():
+		free.append(i)
+	var places := {}
+	var ids: Array = state.units.keys()
+	ids.sort()
+	var late: Array[int] = []
+	for id: int in ids:
+		var owner_id := (state.units[id] as Unit).owner_id
+		var at := free.find_custom(func(i: int) -> bool: return models[i]["owner"] == owner_id)
+		if at < 0:
+			late.append(id)
+			continue
+		places[id] = free[at]
+		free.remove_at(at)
+	for id in late:
+		if not free.is_empty():
+			places[id] = free.pop_front()
+	return places
 
 
 ## The hexes within `ring` steps of the one `center` lies on, nearest first (ties by q, r).

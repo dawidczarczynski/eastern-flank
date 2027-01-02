@@ -342,6 +342,7 @@ func _hud_ribbon_done() -> bool:
 ## One frame of the frame suite; true once every view is timed (false while it runs or failed).
 func _suite_step() -> bool:
 	if _suite == null:
+		_hide_screen_layers()  # also while it is timed: what that layer costs
 		_suite = PerfSuite.new(root, _battle, OS.get_environment("SCREENSHOT_SUITE"))
 		if _suite.error != "":
 			_fail("SCREENSHOT_SUITE: %s" % _suite.error, 2)
@@ -1000,7 +1001,7 @@ func _hide_debug_layers() -> void:
 
 
 ## SCREENSHOT_CLEAN=<hud|panels|decor|units|markers>,... (TASK-317a): takes the whole HUD, its
-## panels, the units or their markers out of the capture.
+## panels, the units or their markers out of the capture and of a suite run (what they cost).
 func _hide_screen_layers() -> void:
 	if not _is_battle:
 		return
@@ -1326,6 +1327,8 @@ func _apply_battle_start() -> String:
 			return "invalid SCREENSHOT_TERRAIN '%s' (<col>:<row>)" % terrain
 		var hex := MapTiles.offset_to_axial(parts[0].to_int(), parts[1].to_int())
 		_battle.set("setup", TerrainViewSetup.build(StaffMap.DEFAULT_MAP, hex))
+	elif _is_battle and PerfSuite.has_vehicles(OS.get_environment("SCREENSHOT_SUITE")):
+		_battle.set("setup", StressBattle.expanded_setup(1))
 	var contact := OS.get_environment("SCREENSHOT_CONTACT")
 	if contact != "":
 		var setup := _contact_setup(contact) if _is_battle else null

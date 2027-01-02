@@ -1023,11 +1023,11 @@ func marker_layout_rect() -> Rect2:
 
 
 func _marker_rect(for_layout: bool) -> Rect2:
+	if _dying or concealed or _marker_hidden or off_map or in_platoon:
+		return Rect2()
 	var camera := _camera()
 	var tag := label()
-	if _dying or tag == null or camera == null or camera.is_position_behind(ground_point()):
-		return Rect2()
-	if concealed or _marker_hidden or off_map or in_platoon:
+	if tag == null or camera == null or camera.is_position_behind(ground_point()):
 		return Rect2()
 	var ground := camera.unproject_position(ground_point())
 	var at := UnitLabel.anchor(ground, model_top(camera))

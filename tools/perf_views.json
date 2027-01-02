@@ -6,7 +6,7 @@
 		"PERFORMANCE": {"budget_ms": 16.6, "p95_ms": 20, "hitch_ms": 50},
 		"HIGH": {"budget_ms": 22.2, "target_ms": 16.6, "p95_ms": 28, "hitch_ms": 50}
 	},
-	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with – `start`; TASK-275b moved it closer, CameraRig.START_DISTANCE, so `overview` keeps the former start camera as an explicit focus); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). `qualities` (TASK-317b) replaces these numbers for one quality level and may add `p95_ms`, the limit of the frame time 95 % of the frames stay under, and `target_ms`, an average that is only reported when it is missed (HIGH: 45 FPS at least, 60 wanted, on the RX 580; ADR 0056). The `model_scene` group is the model scene of TASK-317b-g, an estate of blocks and the lake shore at Suwalki town, from the street to 1.5 km up. `near_layers` (TASK-328): every view switches the near terrain and the full buildings on by its camera distance, as play does; it belongs to the view_hash, so the rows from before, measured without them, are never compared with. Coordinates are on the Suwalki map (1 world unit = 144 m); the `suwalki_town` group is the contact battle cut of the theatre layer at Suwalki town (TASK-195a: the town centre is not on the Suwalki battle map). A group with `terrain` (col:row, an operational hex) instead of a `scenario` is timed in the terrain viewer (TASK-350): `rural_hex` is the model rural hex 38:34, its fields from 200 m to 3.5 km.",
+	"comment": "The frame suite (TASK-230, ADR 0036): tools/perf.sh --suite runs one Godot process per group (a group is one map) and times every view in it, in order. `focus` = [world x, world z, yaw degrees, camera distance in world units] as SCREENSHOT_FOCUS (no focus: the camera the battle starts with – `start`; TASK-275b moved it closer, CameraRig.START_DISTANCE, so `overview` keeps the former start camera as an explicit focus); `stress` builds the crowded battlefield (StressBattle) before the view is timed, so keep it the last view of its group. `first_fight` (TASK-239) plays one volley and a wreck through the real event paths when it begins, so it must be the first view that shows an effect: only `stress` may follow it. `hitch_ms` is the frame time (ms) above which a frame counts as a hitch. `budget_ms` (TASK-248) is the absolute frame budget: a view whose avg is over it fails the suite (exit 3) on the device / quality the history is recorded with; a view may set its own `budget_ms` (not part of its view_hash). `qualities` (TASK-317b) replaces these numbers for one quality level and may add `p95_ms`, the limit of the frame time 95 % of the frames stay under, and `target_ms`, an average that is only reported when it is missed (HIGH: 45 FPS at least, 60 wanted, on the RX 580; ADR 0056). The `model_scene` group is the model scene of TASK-317b-g, an estate of blocks and the lake shore at Suwalki town, from the street to 1.5 km up. `near_layers` (TASK-328): every view switches the near terrain and the full buildings on by its camera distance, as play does; it belongs to the view_hash, so the rows from before, measured without them, are never compared with. Coordinates are on the Suwalki map (1 world unit = 144 m); the `suwalki_town` group is the contact battle cut of the theatre layer at Suwalki town (TASK-195a: the town centre is not on the Suwalki battle map). The `suwalki_vehicles` group (TASK-294) is the Suwalki battle with both forces twice in vehicles and squads (`vehicles`: StressBattle.expanded_setup, up to 60 units a side); its `v_stress` view stands those units themselves in the crowd, `units` is not used there. A group with `terrain` (col:row, an operational hex) instead of a `scenario` is timed in the terrain viewer (TASK-350): `rural_hex` is the model rural hex 38:34, its fields from 200 m to 3.5 km.",
 	"groups": [
 		{
 			"name": "suwalki",
@@ -24,6 +24,23 @@
 					"name": "stress",
 					"focus": [20.0, 22.0, 30.0, 1.2],
 					"stress": {"center": [20.0, 22.0], "units": 150, "wrecks": 40, "craters": 500, "burns": 30}
+				}
+			]
+		},
+		{
+			"name": "suwalki_vehicles",
+			"scenario": "suwalki_battle",
+			"vehicles": true,
+			"views": [
+				{"name": "v_start"},
+				{"name": "v_overview", "focus": [25.55, 17.25, 0.0, 24.0]},
+				{"name": "v_mid", "focus": [28.0, 1.72, 180.0, 0.6]},
+				{"name": "v_village", "focus": [41.5, 3.0, 30.0, 1.2]},
+				{"name": "v_first_fight", "focus": [20.0, 22.0, 30.0, 1.2], "first_fight": true},
+				{
+					"name": "v_stress",
+					"focus": [20.0, 22.0, 30.0, 1.2],
+					"stress": {"center": [20.0, 22.0], "units": 120, "wrecks": 40, "craters": 500, "burns": 30}
 				}
 			]
 		},

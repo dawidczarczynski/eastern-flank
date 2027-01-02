@@ -154,6 +154,15 @@ static func find_view(text: String, scenario: String, view_name: String) -> Dict
 	return found
 
 
+## Whether the group `group_name` of the shipped views file is fought by the expanded armies
+## (`vehicles`, TASK-294; StressBattle.expanded_setup).
+static func has_vehicles(group_name: String) -> bool:
+	if group_name == "":
+		return false
+	var group: Dictionary = parse(FileAccess.get_file_as_string(VIEWS_PATH), group_name)["group"]
+	return bool(group.get("vehicles", false))
+
+
 ## The first view with a `stress` entry in the views file `text` and its group:
 ## {"view": Dictionary, "group": String} or {} when there is none (SCREENSHOT_STRESS=1).
 static func stress_view(text: String) -> Dictionary:
@@ -207,10 +216,13 @@ static func build_stress(battle: Node, view: Dictionary) -> String:
 		craters,
 		burns
 	)
-	return (
+	var note := (
 		"stress built: %d models, %d wrecks, %d craters asked (%d decals live), %d burns"
 		% [built["models"], built["wrecks"], craters, built["decals"], built["burns"]]
 	)
+	if built["layout_ms"] > 0.0:
+		note += ", symbols laid out in %.2f ms" % built["layout_ms"]
+	return note
 
 
 ## Advances the suite by one rendered frame; true once every view is timed and printed. Every
@@ -295,5 +307,19 @@ func _print_view(view: Dictionary) -> void:
 			]
 		)
 	)
+	if view.has("stress"):
+		var rid := _root.get_viewport_rid()
+		var counts: Array[int] = []
+		for pass_type: RenderingServer.ViewportRenderInfoType in [
+			RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+			RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW,
+			RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS
+		]:
+			counts.append(
+				RenderingServer.viewport_get_render_info(
+					rid, pass_type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
+				)
+			)
+		_notes.append("draws: %d in the picture, %d in shadows, %d of the HUD" % counts)
 	for note in _notes:
 		print("SUITE_NOTE %s %s" % [view["name"], note])

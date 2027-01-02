@@ -10,6 +10,8 @@ const NUMBER_SIZE := 11
 const NUMBER_BELOW := 15.0  # px under the vehicle's place
 ## The symbol stands above the models of vehicles this close to its foot (px).
 const CLEAR_PX := 40.0
+## A symbol whose foot is this far (px) off the screen cannot reach it with its name or stem.
+const OFF_SCREEN_PX := 320.0
 
 var _symbols := {}  # key -> Symbol
 var _numbers: Array[Dictionary] = []  # {"id", "text"}
@@ -28,21 +30,26 @@ class Symbol:
 	var foot := Vector3.ZERO
 	var model_top := INF
 
-	## Middle of the vehicles; the top of the models that stand where the symbol would.
-	func find_place(camera: Camera3D) -> void:
+	## Middle of the vehicles; the top of the models that stand where the symbol would. False when
+	## it is off the screen.
+	func find_place(camera: Camera3D) -> bool:
 		foot = Vector3.ZERO
 		for view in members:
 			foot += view.ground_point() / members.size()
 		model_top = INF
 		if camera.is_position_behind(foot):
-			return
+			return false
 		var middle := camera.unproject_position(foot)
+		var screen := camera.get_viewport().get_visible_rect().grow(HudSize.px(OFF_SCREEN_PX))
+		if not screen.has_point(middle):
+			return false
 		for view in members:
 			var at := view.ground_point()
 			if camera.is_position_behind(at):
 				continue
 			if absf(camera.unproject_position(at).x - middle.x) < HudSize.px(CLEAR_PX):
 				model_top = minf(model_top, view.model_top(camera))
+		return true
 
 
 func _init() -> void:
@@ -105,8 +112,10 @@ func _follow_group(
 	if done != symbol.done:
 		symbol.done = done
 		symbol.label.set_done(done)
-	symbol.find_place(camera)
-	symbol.label.place(camera, symbol.foot, symbol.model_top)
+	if symbol.find_place(camera):
+		symbol.label.place(camera, symbol.foot, symbol.model_top)
+	else:
+		symbol.label.visible = false
 
 
 ## The platoons chosen as a whole and the one pointed at (keys, "" = none).

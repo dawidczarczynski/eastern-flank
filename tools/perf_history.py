@@ -187,6 +187,8 @@ def view_hashes(views_text):
 			}
 			if group.get("terrain"):  # only then, so the hashes of the scenario groups stay
 				parts["terrain"] = group["terrain"]
+			if group.get("vehicles"):  # the expanded armies (TASK-294)
+				parts["vehicles"] = True
 			if data.get("near_layers"):  # the near terrain and full buildings (TASK-328)
 				parts["near_layers"] = True
 			definition = json.dumps(parts, sort_keys=True)

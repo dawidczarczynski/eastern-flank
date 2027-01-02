@@ -109,3 +109,18 @@ func test_first_fight_pair_without_a_candidate() -> void:
 	var state := Fixtures.battle(Fixtures.plains_grid(2))
 	state.add_unit(0, Fixtures.infantry(), Fixtures.at(Vector2i(0, 0)))
 	assert_eq(StressBattle.first_fight_pair(state), Vector2i(-1, -1))
+
+
+func test_the_expanded_armies_are_two_full_battalions_in_the_crowd() -> void:
+	var state := Scenario.from_setup(StressBattle.expanded_setup(1))
+	assert_true(state.vehicle_level)
+	for player in 2:
+		var count := state.units_of(player).size()
+		assert_true(count >= 55 and count <= 60, "side %d has %d units" % [player, count])
+	var plan := StressBattle.plan(Vector2(20, 22), 1.0, state.units.size(), 0, 0, 0)
+	var places := StressBattle.places_of(state, plan)
+	assert_eq(places.size(), state.units.size())
+	var used := {}
+	for id: int in places:
+		used[places[id]] = true
+	assert_eq(used.size(), places.size(), "each has its own place")

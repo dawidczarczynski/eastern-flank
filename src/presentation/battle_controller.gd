@@ -3193,12 +3193,18 @@ func debug_wreck_demo(unit_id: int) -> void:
 ## Frame-suite hook (tools/perf_suite.gd, view "stress", TASK-230): a crowded battlefield around
 ## `center` (world x, z) made only of views – company groups of 3-4 models, wrecks with smoke and
 ## fire, craters and burnt circles – through the same paths a real battle uses; the simulation is
-## untouched and the extra views stay out of `_unit_views` (no picking, no events). Returns
-## what really exists afterwards: {"models", "wrecks", "craters", "burns", "decals"}.
+## untouched and the extra views stay out of `_unit_views` (no picking, no events). In a
+## vehicle-level battle its own units stand there instead (TASK-294), with their symbols, circles
+## and places in the ribbon. Returns what really exists afterwards: {"models", "wrecks", "craters",
+## "burns", "decals"}.
 func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns: int) -> Dictionary:
+	var own := _sim.state.vehicle_level
+	units = _sim.state.units.size() if own else units
 	var plan := StressBattle.plan(center, _map_view.hex_size, units, wrecks, craters, burns)
 	var serial := StressBattle.FIRST_UNIT_ID
-	for model: Dictionary in plan["models"]:
+	if own:
+		_crowd_units(plan)
+	for model: Dictionary in [] if own else plan["models"]:
 		var view := _stress_view(model, serial, false)
 		if view != null and not model["lead"]:
 			view.hide_markers()  # one marker per company group, as TASK-136 draws it
@@ -3242,8 +3248,48 @@ func debug_stress(center: Vector2, units: int, wrecks: int, craters: int, burns:
 		"craters": crater_count,
 		"burns": (plan["burns"] as Array).size() + wreck_count,
 		"decals": _marks.decal_count(),
+		"layout_ms": _layout_cost_ms() if own else 0.0,
 		"stamps": _map_view.damage().stamps().size() if _map_view.damage() != null else 0,
 	}
+
+
+## CPU time of laying out all symbols once, as every frame of play does while the camera moves (the
+## suite holds the battle, so its frame times leave it out).
+func _layout_cost_ms() -> float:
+	const TIMES := 60
+	var camera := get_viewport().get_camera_3d()
+	var place := camera.global_position
+	var started := Time.get_ticks_usec()
+	for i in TIMES:
+		camera.global_position = place + Vector3(0.001 * i, 0.0, 0.0)
+		_layout_markers()
+	var cost := (Time.get_ticks_usec() - started) / 1000.0 / TIMES
+	camera.global_position = place
+	_layout_markers()
+	return cost
+
+
+## Stands the battle's units in the crowd of `plan` (StressBattle): a debug-only change of the
+## state.
+func _crowd_units(plan: Dictionary) -> void:
+	var places := StressBattle.places_of(_sim.state, plan)
+	for id: int in places:
+		var unit := _sim.state.get_unit(id)
+		var view: UnitView = _unit_views.get(id)
+		var model: Dictionary = plan["models"][places[id]]
+		var spot: Vector2 = model["pos"]
+		var world := Vector3(spot.x, 0.0, spot.y)
+		var at: Variant = BattleCursor.point_at(_sim.state, world, _map_view.hex_size)
+		if view == null or at == null:
+			continue
+		unit.position = TacticalSpace.snap(at)
+		view.position = _unit_place(unit)
+		view.set_facing_yaw(model["yaw"])
+		_flatten_under(view, unit.definition)
+	_sim.state.revision += 1  # who can fire at whom is read again
+	_select(_sim.state.units_of(human_player)[0].id)
+	_take_group(_chosen().key)
+	_layout_markers()
 
 
 ## Screenshot hook (tools/screenshot.gd, SCREENSHOT_PLATOON, TASK-317f): a view-only unit of type
