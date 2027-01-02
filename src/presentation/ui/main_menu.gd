@@ -70,6 +70,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
+	GameWindow.start(settings_path)
 	GameSettings.apply_saved(settings_path)
 	_sound = GameSettings.load_sound(settings_path)
 	SoundMix.apply(_sound)

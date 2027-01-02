@@ -66,6 +66,7 @@ func test_settings_shows_only_what_counts_at_once_and_comes_back() -> void:
 	_pause.settings.pressed.emit()
 	assert_true(_pause.is_in_settings())
 	assert_true(_pause.page.choice(MenuSettingsPage.HUD_SIZE, 100) != null)
+	assert_true(_pause.page.choice(MenuSettingsPage.FULL_SCREEN, true).button_pressed)
 	assert_false(_pause.page._choices.has(MenuSettingsPage.QUALITY))
 	assert_false(_pause.page._choices.has(MenuSettingsPage.LOCALE_NAME))
 	assert_true(_pause.close_topmost())

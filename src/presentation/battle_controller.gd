@@ -171,6 +171,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
+	GameWindow.start()
 	if setup == null and Session.in_battle():
 		setup = Session.battle
 		human_player = Session.human_player

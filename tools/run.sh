@@ -49,7 +49,12 @@ arena) scene_path=(res://scenes/battle/arena.tscn) ;;
 	exit 2
 	;;
 esac
-if [[ ${#user_args[@]} -gt 0 ]]; then
-	exec "$GODOT" --path . "${scene_path[@]}" -- "${user_args[@]}"
+# The window opens in the stored mode at once (GameWindow): switching after the load shows the splash in a window.
+window_args=()
+if ! grep -qsx 'full_screen=false' "${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/Eastern Flank/settings.cfg"; then
+	window_args=(--fullscreen)
 fi
-exec "$GODOT" --path . "${scene_path[@]}"
+if [[ ${#user_args[@]} -gt 0 ]]; then
+	exec "$GODOT" --path . "${window_args[@]}" "${scene_path[@]}" -- "${user_args[@]}"
+fi
+exec "$GODOT" --path . "${window_args[@]}" "${scene_path[@]}"

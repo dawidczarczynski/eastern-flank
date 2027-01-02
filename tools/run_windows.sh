@@ -105,12 +105,29 @@ if [[ ${#editor[@]} -eq 0 && $wsl_path -eq 0 ]]; then
 	fi
 fi
 
+# The window opens in the stored mode at once (GameWindow): switching after the load shows the splash
+# in a window and moves the window while the menu appears.
+window_args=()
+if [[ ${#editor[@]} -eq 0 ]]; then
+	app_data="$(cd /mnt/c && cmd.exe /c 'echo %APPDATA%' 2>/dev/null | tr -d '\r')"
+	if ! tr -d '\r' 2>/dev/null <"$(wslpath -u "$app_data")/Godot/app_userdata/Eastern Flank/settings.cfg" |
+		grep -qx 'full_screen=false'; then
+		window_args=(--fullscreen)
+	fi
+	# --fullscreen still opens a window for half a second; the project setting does not. Only the
+	# game runs from this mirror, so its override.cfg changes no tool.
+	if [[ "$project_dir" != "$PWD" ]]; then
+		printf '[display]\n\nwindow/size/mode=%d\n' "$((${#window_args[@]} > 0 ? 3 : 0))" >"$project_dir/override.cfg"
+		window_args=()
+	fi
+fi
+
 # Started through PowerShell's Start-Process, so Godot doesn't depend on this WSL session:
 # a process backgrounded here is killed when the session ends (e.g. `wsl tools/run_windows.sh`
 # from Windows), and `cmd.exe /c start` blocks until Godot exits. The working directory is
 # C: because Windows programs can't start in a WSL (UNC) directory.
 args="'--path','$(wslpath -w "$project_dir")'"
-for arg in "${editor[@]}" "${scene_path[@]}"; do
+for arg in "${editor[@]}" "${window_args[@]}" "${scene_path[@]}"; do
 	args+=",'$arg'"
 done
 if [[ ${#user_args[@]} -gt 0 ]]; then

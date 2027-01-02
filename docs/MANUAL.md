@@ -303,7 +303,7 @@ In the battle, Poland (NATO) is always blue and Russia always red.
   - **Menu** (also Esc with nothing selected) opens the pause (see below). Hover **Menu** to see the operation's name.
 - **Pause**: a small panel under **Menu**; the map behind it darkens, and the camera and the other keys are held.
   - **Resume** (Esc, or **Menu** again) returns to the battle.
-  - **Settings** opens beside the panel: **HUD size**, **Sound**, **Volume**, **Music** and **Forest sound**. Language and graphics are set in the main menu.
+  - **Settings** opens beside the panel: **Full screen**, **HUD size**, **Sound**, **Volume**, **Music** and **Forest sound**. Language and graphics are set in the main menu.
   - **Leave the battle**: the panel says what you lose and asks once more, with **Yes, leave** or **Stay**. A campaign battle is finished automatically from the positions reached (current company strengths, turns already played) and its result goes to the operation. A Skirmish ends and you return to the main menu; it can't be continued later.
   - **Esc** closes the settings first, then the question, then the panel.
 - **Battle ribbon** (bottom): all your platoons at once, and what to do next.
@@ -430,6 +430,7 @@ The game opens in the main menu: the logo and the entries on the left, the map o
 - **Settings**:
   - **Language**: English or Polski, at once. The choice is saved and used the next time you start the game.
   - **Graphics**: **Auto** (the game picks by itself), **Performance** (the same picture with simpler shadows and light, for a weaker graphics card) or **High** (the full picture, see section 10). It is saved and applies from the next battle you start; the line at the bottom says what the chosen level means.
+  - **Full screen**: On by default; Off shows the game in a window. It changes at once and is saved.
   - **HUD size**: 100, 125 or 150 %. It makes the texts and buttons of the new-look screens larger, at once, and is saved.
   - **Moving background**: Off keeps the map behind the menu still and skips the start sequence. It is saved.
   - **Sound** switches all sound on or off; **Volume**, **Music** and **Forest sound** are sliders (0-100 %). They apply at once and are saved. See section 12a.

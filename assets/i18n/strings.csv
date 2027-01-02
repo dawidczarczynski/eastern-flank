@@ -712,6 +712,7 @@ HINT_ARTILLERY,"Keep rocket launchers and howitzers behind the front: they hit f
 HINT_DEPLOYMENT,You choose where your units stand before the first turn.,Przed pierwszą turą sam wybierasz miejsca swoich jednostek.
 HINT_OBJECTIVES,You can win by holding the objective even with fewer units.,"Możesz wygrać, utrzymując cel, nawet gdy masz mniej jednostek."
 Suwałki Gap,Suwałki Gap,Przesmyk suwalski
+MENU_FULL_SCREEN,Full screen,Pełny ekran
 MENU_MOVING,Moving background,Ruchome tło
 Menu,Menu,Menu
 Map,Map,Mapa

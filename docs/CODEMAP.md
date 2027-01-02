@@ -351,6 +351,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `FramePacing` – Frame-rate caps (TASK-073). A turn-based game must not burn the GPU/CPU: the focused wind… (`frame_pacing.gd`)
 - `FxBudget` – Pure selection rules of the pooled battle effects (TASK-233, ADR 0036 decision 3): which (`fx_budget.gd`)
 - `GameSettings` – User settings kept between runs in `user://settings.cfg` (language, sound, graphics). Onl… (`game_settings.gd`)
+- `GameWindow` – The game's window: full screen or a window (GameSettings.load_full_screen). Only a real r… (`game_window.gd`)
 - `GpuGrassField` – The GPU-placed near grass of the real-scale countryside (TASK-217b, ADR 0033; HIGH quality (`gpu_grass_field.gd`)
 - `GpuVegetationLayer` – One GPU-placed vegetation chunk layer (TASK-217a, ADR 0033; generalised from the forest (`gpu_vegetation_layer.gd`)
 - `GraphicsQuality` – Graphics quality levels (TASK-050, ADR 0056). HIGH is the look of the game and what a real (`graphics_quality.gd`)

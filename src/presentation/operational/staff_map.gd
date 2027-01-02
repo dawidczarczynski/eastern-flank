@@ -214,6 +214,7 @@ var _threat_enemy: StringName = &""
 
 func _ready() -> void:
 	Engine.max_fps = FramePacing.max_fps(true)
+	GameWindow.start()
 	GameSettings.apply_saved()
 	if locale_fixed != "":
 		TranslationServer.set_locale(locale_fixed)

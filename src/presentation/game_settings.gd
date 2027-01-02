@@ -30,6 +30,7 @@ const OLD_QUALITIES := {"ultra": "high"}
 ## Size of the HUD v4 parts in percent (TASK-346a), one of HudSize.STEPS.
 const HUD_SIZE_KEY := "hud_size"
 const MOVING_BACKGROUND_KEY := "moving_background"
+const FULL_SCREEN_KEY := "full_screen"
 ## The last choices of the Skirmish page (TASK-345d), SkirmishModel's keys.
 const TEMPO_KEY := "tempo"
 ## How many times faster than in reality units may move in a battle (TASK-362).
@@ -202,6 +203,22 @@ static func save_moving_background(on: bool, path: String = PATH) -> bool:
 	var config := ConfigFile.new()
 	config.load(path)
 	config.set_value(GRAPHICS_SECTION, MOVING_BACKGROUND_KEY, on)
+	return config.save(path) == OK
+
+
+## Whether the game fills the screen; on when nothing is stored.
+static func load_full_screen(path: String = PATH) -> bool:
+	var config := ConfigFile.new()
+	config.load(path)
+	var stored: Variant = config.get_value(GRAPHICS_SECTION, FULL_SCREEN_KEY, true)
+	return stored if stored is bool else true
+
+
+## Stores the choice, keeping other entries of the file. False when writing failed.
+static func save_full_screen(on: bool, path: String = PATH) -> bool:
+	var config := ConfigFile.new()
+	config.load(path)
+	config.set_value(GRAPHICS_SECTION, FULL_SCREEN_KEY, on)
 	return config.save(path) == OK
 
 
