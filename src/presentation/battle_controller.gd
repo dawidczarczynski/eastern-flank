@@ -2790,7 +2790,9 @@ func _play_event(event: Dictionary) -> Tween:
 		&"unit_attacked":
 			return _play_attack(event)
 		&"fire_support_used":
-			return _play_fire_support(event)
+			return _play_fire_support(event, event["target_id"], event["target_hp"])
+		&"fire_support_hit":  # another unit inside the circle of the salvo (TASK-297)
+			return _play_fire_support(event, event["unit_id"], event["hp"])
 		&"unit_died":
 			return _on_unit_died(event)
 		&"turn_ended":
@@ -2836,14 +2838,14 @@ func _show_stop(event: Dictionary) -> void:
 
 
 ## A fire-support volley (TASK-099b): craters and scorch round the target tile, the impact sound
-## and the usual hit feedback on the company (its HP steps down); a kill follows as `unit_died`.
-func _play_fire_support(event: Dictionary) -> Tween:
-	var target: UnitView = _unit_views.get(event["target_id"])
+## and the usual hit feedback on the unit `id` (its HP steps down); a kill follows as `unit_died`.
+func _play_fire_support(event: Dictionary, id: int, hp: int) -> Tween:
+	var target: UnitView = _unit_views.get(id)
 	if target == null or not is_instance_valid(target):
 		return null
 	_stamp_event(event)
 	_audio.play_impact(event["hits"], false, true, target.global_position)
-	return target.play_hit(event["target_hp"])
+	return target.play_hit(hp)
 
 
 ## Turn the launcher towards the target, fire the salvo from its tubes (the target's HP steps down

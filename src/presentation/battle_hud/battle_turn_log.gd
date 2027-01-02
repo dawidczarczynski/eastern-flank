@@ -45,7 +45,9 @@ func add(event: Dictionary) -> Dictionary:
 		&"unit_attacked":
 			line = _attack(event)
 		&"fire_support_used":
-			line = _fire_support(event)
+			line = _fire_support(event["target_id"], event["hits"], event["target_hp"])
+		&"fire_support_hit":
+			line = _fire_support(event["unit_id"], event["hits"], event["hp"])
 		&"move_interrupted":
 			line = _stop(event)
 		&"objective_captured":
@@ -99,11 +101,11 @@ func _attack(event: Dictionary) -> Dictionary:
 	return _strike(shooter, target, words, effect)
 
 
-func _fire_support(event: Dictionary) -> Dictionary:
-	var target := _state.get_unit(event["target_id"])
+func _fire_support(id: int, hits: int, hp: int) -> Dictionary:
+	var target := _state.get_unit(id)
 	if not _knowledge.knows(target):
 		return {}
-	var effect := _effect(target, event["hits"], event["target_hp"])
+	var effect := _effect(target, hits, hp)
 	return _strike(null, target, "", effect)
 
 

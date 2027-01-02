@@ -61,6 +61,9 @@ var fire_support_left: Array[int] = []
 ## Whether each player already called a mission this turn; EndTurnCommand resets the new current
 ## player's flag. Part of snapshot() with `fire_support_left`.
 var fire_support_used_turn: Array[bool] = []
+## Who fires each player's missions (Conditions.fire_support_type, TASK-297). Fixed for the battle;
+## part of snapshot() when a side has another than the default.
+var fire_support_type: Array[StringName] = []
 
 ## Smoke screens (TASK-081b): circles {position: Vector2, radius_m: int, owner: int} in the order
 ## they were laid. They block direct-fire line of sight through them until the start of the owner's
@@ -103,6 +106,7 @@ func _init(p_map: TacticalMap, p_player_count: int = 2, seed_value: int = 0) -> 
 		position_bonus_per_player.append(0)
 		fire_support_left.append(0)
 		fire_support_used_turn.append(false)
+		fire_support_type.append(BattleConditionsRules.TUBE)
 
 
 ## A state to plan moves of the units on in another thread (GroupMovePlan.make puts them on trial
@@ -402,6 +406,8 @@ func snapshot() -> Dictionary:
 	if used or fire_support_left.any(func(left: int) -> bool: return left != 0):
 		d["fire_support_left"] = fire_support_left.duplicate()
 		d["fire_support_used_turn"] = fire_support_used_turn.duplicate()
+	if fire_support_type.any(func(t: StringName) -> bool: return t != BattleConditionsRules.TUBE):
+		d["fire_support_type"] = fire_support_type.map(func(t: StringName) -> String: return t)
 	if deployment_used:
 		d["deploying"] = deploying.duplicate()
 	if not unplaced.is_empty():

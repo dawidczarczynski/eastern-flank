@@ -7,6 +7,10 @@ extends Resource
 ## [ASSUMPTION], read by the operation (ContactRules), FireSupportCommand and AutoResolve.
 
 const PATH := "res://data/battle/conditions.tres"
+## Who fires the missions of a side (BattleSetup.Conditions.fire_support_type).
+const TUBE := &"tube"
+const MLRS := &"mlrs"
+const SUPPORT_TYPES: Array[StringName] = [TUBE, MLRS]
 
 static var _default: BattleConditionsRules
 
@@ -24,9 +28,13 @@ static var _default: BattleConditionsRules
 @export var fire_support_shots: int = 6
 ## Faces of the die of one shot (a roll at or below the hit value hits).
 @export var fire_support_die: int = 10
-## Vehicle-level battles (TASK-282, interim until the area salvo of TASK-297): shots of one
-## mission on the aimed unit, each on the hit table (HitTable) at fire_support_attack.
-@export var fire_support_unit_shots: int = 2
+## Vehicle-level battles (TASK-297): a mission is an area salvo of the side's support type on every
+## unit within its radius (metres) of the aimed one: shots per unit, each on the hit table
+## (HitTable) at fire_support_attack.
+@export var tube_radius_m: int = 100
+@export var tube_unit_shots: int = 2
+@export var mlrs_radius_m: int = 150
+@export var mlrs_unit_shots: int = 2
 
 
 ## The shipped data/battle/conditions.tres, loaded once.
@@ -49,6 +57,16 @@ static func for_side(
 		rules.fire_support_base, rules.fire_support_floor, installations, player, &"airfield"
 	)
 	return conditions
+
+
+## Radius (metres) of a salvo of support `type` around the aimed unit.
+func salvo_radius_m(type: StringName) -> int:
+	return mlrs_radius_m if type == MLRS else tube_radius_m
+
+
+## Shots each unit inside takes from a salvo of support `type`.
+func salvo_shots(type: StringName) -> int:
+	return mlrs_unit_shots if type == MLRS else tube_unit_shots
 
 
 ## Orders `player` may issue per operational turn: the base scaled by the mean integrity of their
@@ -88,12 +106,12 @@ func problem() -> String:
 		return "orders_base must be at least 1"
 	if orders_floor < 0 or orders_floor > 100:
 		return "orders_floor must be within 0 … 100"
-	if fire_support_base < 0:
-		return "fire_support_base must not be negative"
-	if fire_support_floor < 0 or fire_support_floor > 100:
-		return "fire_support_floor must be within 0 … 100"
+	if fire_support_base < 0 or fire_support_floor < 0 or fire_support_floor > 100:
+		return "fire_support_base must not be negative, fire_support_floor within 0 … 100"
 	if fire_support_attack < 1 or fire_support_shots < 1 or fire_support_die < 1:
 		return "fire_support_attack, fire_support_shots and fire_support_die must be at least 1"
+	if mini(tube_radius_m, mlrs_radius_m) < 1 or mini(tube_unit_shots, mlrs_unit_shots) < 1:
+		return "the radius and the shots per unit of a salvo must be at least 1"
 	return ""
 
 

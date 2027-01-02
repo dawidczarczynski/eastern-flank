@@ -322,7 +322,7 @@ func test_dig_in_tile_blind_fire_and_ambush_shift_the_margin() -> void:
 
 func test_fire_support_fires_two_table_shots_at_attack_4() -> void:
 	var rules := BattleConditionsRules.shipped()
-	assert_eq(rules.fire_support_unit_shots, 2)
+	assert_eq([rules.tube_unit_shots, rules.mlrs_unit_shots], [2, 2])
 	var t := _add(1, T72, Vector2i(1, 0))
 	var u := _add(1, URAGAN, Vector2i(3, 0))
 	assert_eq(FireSupportCommand.shots(state), 2)

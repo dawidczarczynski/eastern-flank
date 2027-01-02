@@ -27,7 +27,9 @@ const VIEW_UNIT_KEY := &"view_unit"
 ## Events that only repeat a number of the state: they wait for nothing.
 const NOTICES: Array[StringName] = [&"command_points_changed"]
 ## Events after which the state may tell more than the picture shows.
-const TELLING: Array[StringName] = [&"unit_attacked", &"unit_died", &"fire_support_used"]
+const TELLING: Array[StringName] = [
+	&"unit_attacked", &"unit_died", &"fire_support_used", &"fire_support_hit"
+]
 const FX_ROCKET_VOLLEY := &"rocket_volley"
 ## A turreted vehicle's attack: turret turns, gun elevates, hit, turret returns (TASK-047).
 const FX_DIRECT_FIRE := &"direct_fire"

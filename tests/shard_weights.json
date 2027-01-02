@@ -39,9 +39,13 @@
 1593,
 1593
 ],
+"test_area_fire_support.gd": [
+461,
+461
+],
 "test_area_trees.gd": [
-81905,
-39246
+26843,
+26843
 ],
 "test_arena.gd": [
 38,
@@ -72,8 +76,8 @@
 798
 ],
 "test_auto_resolve_conditions.gd": [
-39477,
-110
+16972,
+87
 ],
 "test_auto_resolve_data.gd": [
 16,
@@ -152,8 +156,8 @@
 235
 ],
 "test_battle_mood.gd": [
-32994,
-1523
+717,
+717
 ],
 "test_battle_name.gd": [
 1,
@@ -208,8 +212,8 @@
 603
 ],
 "test_bridge_site_lookup.gd": [
-12938,
-2418
+3457,
+3457
 ],
 "test_bridges.gd": [
 5,
@@ -220,16 +224,16 @@
 8
 ],
 "test_brigade_battle.gd": [
-1849,
-1849
+11419,
+3216
 ],
 "test_brigade_builder_model.gd": [
 196,
 196
 ],
 "test_brigade_builder_screen.gd": [
-4535,
-4535
+2023,
+2023
 ],
 "test_brigade_store.gd": [
 32,
@@ -264,12 +268,12 @@
 62
 ],
 "test_building_mask.gd": [
-27959,
-1455
+11956,
+1107
 ],
 "test_building_mask_layers.gd": [
-30975,
-5300
+8111,
+8111
 ],
 "test_building_mass.gd": [
 219,
@@ -324,20 +328,20 @@
 0
 ],
 "test_campaign_record.gd": [
-55504,
-9029
+11052,
+11052
 ],
 "test_campaign_saver.gd": [
-4326,
-4326
+9095,
+9095
 ],
 "test_campaign_summary.gd": [
 610,
 610
 ],
 "test_casualties_view.gd": [
-14285,
-3492
+1888,
+1888
 ],
 "test_casualty_plan.gd": [
 1,
@@ -424,8 +428,8 @@
 42
 ],
 "test_contact_battle.gd": [
-28531,
-2374
+5542,
+5542
 ],
 "test_contact_deployment.gd": [
 217,
@@ -480,8 +484,8 @@
 6
 ],
 "test_crop_plant_field.gd": [
-20370,
-20370
+4310,
+4310
 ],
 "test_crop_plant_rules.gd": [
 7458,
@@ -584,8 +588,8 @@
 28
 ],
 "test_feature_ribbon_planner.gd": [
-13312,
-1017
+3382,
+3382
 ],
 "test_feature_ribbon_river.gd": [
 1430,
@@ -620,8 +624,8 @@
 205
 ],
 "test_forest_fill.gd": [
-6614,
-1158
+3920,
+3920
 ],
 "test_forest_full_trees.gd": [
 15195,
@@ -704,20 +708,20 @@
 3
 ],
 "test_ground_marks_view.gd": [
-14802,
-526
+1807,
+1807
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_group_commands.gd": [
-11472,
-2981
+3133,
+3133
 ],
 "test_gun_recoil.gd": [
-12885,
-1660
+2109,
+2109
 ],
 "test_heavy_move.gd": [
 1,
@@ -750,6 +754,10 @@
 "test_hud_clear_zone.gd": [
 0,
 0
+],
+"test_hud_layout_frames.gd": [
+10252,
+1
 ],
 "test_hud_model.gd": [
 33,
@@ -820,12 +828,12 @@
 209
 ],
 "test_launcher_aim.gd": [
-21,
-21
+1176,
+1176
 ],
 "test_launcher_pose.gd": [
-2122,
-2122
+45,
+45
 ],
 "test_leaf_texture.gd": [
 106,
@@ -868,8 +876,8 @@
 808
 ],
 "test_losses_back.gd": [
-3642,
-3642
+5681,
+5681
 ],
 "test_lt_by_factions.gd": [
 52,
@@ -880,8 +888,8 @@
 3660
 ],
 "test_map_build_overlap.gd": [
-22134,
-1265
+5659,
+5659
 ],
 "test_map_build_status.gd": [
 25,
@@ -912,8 +920,8 @@
 25929
 ],
 "test_map_view_detail.gd": [
-19861,
-1867
+11298,
+3716
 ],
 "test_map_view_overlays.gd": [
 2225,
@@ -924,8 +932,8 @@
 3419
 ],
 "test_map_view_rivers.gd": [
-11993,
-2804
+5339,
+5339
 ],
 "test_map_warm_up.gd": [
 1,
@@ -960,8 +968,8 @@
 74
 ],
 "test_menu_units_page.gd": [
-2313,
-2313
+354,
+354
 ],
 "test_mesh_kit.gd": [
 73,
@@ -984,12 +992,12 @@
 1
 ],
 "test_mlrs_models.gd": [
-12592,
-3248
+3132,
+3132
 ],
 "test_model_merge.gd": [
-11741,
-2596
+1050,
+1050
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1000,8 +1008,8 @@
 0
 ],
 "test_motion_fx.gd": [
-18,
-18
+3603,
+3603
 ],
 "test_move_animation.gd": [
 0,
@@ -1152,8 +1160,8 @@
 61
 ],
 "test_politics_screen.gd": [
-11640,
-11640
+28856,
+12730
 ],
 "test_rail_data.gd": [
 23,
@@ -1180,8 +1188,8 @@
 221
 ],
 "test_railway_furniture.gd": [
-14358,
-757
+5045,
+756
 ],
 "test_railway_planner.gd": [
 8306,
@@ -1200,8 +1208,8 @@
 75
 ],
 "test_ready_brigades.gd": [
-2015,
-2015
+4123,
+4123
 ],
 "test_real_map_battle.gd": [
 599,
@@ -1260,8 +1268,8 @@
 14727
 ],
 "test_ring_water_view.gd": [
-19682,
-7541
+6359,
+6359
 ],
 "test_riparian_belt.gd": [
 40491,
@@ -1344,8 +1352,8 @@
 10109
 ],
 "test_road_ribbon_plan_identity.gd": [
-39265,
-4280
+30635,
+7742
 ],
 "test_road_ribbon_width.gd": [
 7,
@@ -1452,8 +1460,8 @@
 2628
 ],
 "test_scene_units.gd": [
-9227,
-1075
+4165,
+4165
 ],
 "test_scene_water.gd": [
 65,
@@ -1496,8 +1504,8 @@
 4
 ],
 "test_side_select.gd": [
-11357,
-1783
+5604,
+172
 ],
 "test_sight_lines.gd": [
 851,
@@ -1516,7 +1524,7 @@
 9267
 ],
 "test_skirmish_battles.gd": [
-8969,
+23677,
 0
 ],
 "test_skirmish_model.gd": [
@@ -1576,8 +1584,8 @@
 7694
 ],
 "test_staff_map_battle_result.gd": [
-3284,
-3284
+882,
+882
 ],
 "test_staff_map_borders.gd": [
 13,
@@ -1616,8 +1624,8 @@
 1431
 ],
 "test_staff_map_end_notice.gd": [
-19733,
-6416
+9587,
+4995
 ],
 "test_staff_map_escalation.gd": [
 6383,
@@ -1860,8 +1868,8 @@
 2
 ],
 "test_tank_models.gd": [
-2100,
-2100
+3388,
+3388
 ],
 "test_terrain.gd": [
 0,
@@ -2004,8 +2012,8 @@
 12
 ],
 "test_unit_catalog.gd": [
-20300,
-350
+2649,
+2649
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -2052,8 +2060,8 @@
 3
 ],
 "test_unit_view_move_end.gd": [
-220,
-220
+2347,
+2347
 ],
 "test_vegetation_hash.gd": [
 18,

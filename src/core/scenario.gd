@@ -250,6 +250,7 @@ static func from_setup(setup: BattleSetup) -> GameState:
 	for player in mini(setup.conditions.size(), state.player_count):
 		state.position_bonus_per_player[player] = setup.conditions[player].position_bonus
 		state.fire_support_left[player] = maxi(setup.conditions[player].fire_support, 0)
+		state.fire_support_type[player] = setup.conditions[player].fire_support_type
 	state.record_starting_hp()
 	_face_enemies(state)
 	return state

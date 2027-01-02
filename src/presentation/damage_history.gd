@@ -37,8 +37,8 @@ static func marks_for(
 			marks.append_array(
 				GroundMarks.impact_scorch(index, center, range_m, distance_m, counter)
 			)
-		&"fire_support_used":
-			var target := state.get_unit(event["target_id"])
+		&"fire_support_used", &"fire_support_hit":
+			var target := state.get_unit(event.get("target_id", event.get("unit_id", -1)))
 			if target == null:
 				return marks
 			var center := BattleCursor.world_of(state, target.position, hex_size)

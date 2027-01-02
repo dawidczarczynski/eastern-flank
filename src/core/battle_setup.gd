@@ -95,6 +95,9 @@ class Conditions:
 	var morale: int = 100
 	## Fire support missions available (artillery / air), 0 = none.
 	var fire_support: int = 0
+	## Who fires them (BattleConditionsRules.SUPPORT_TYPES): the area of a salvo in a vehicle-level
+	## battle (TASK-297). In the JSON only when it is not the default.
+	var fire_support_type: StringName = BattleConditionsRules.TUBE
 	## Operational posture of the side's formation (TASK-094a), &"" in scenario battles.
 	var posture: StringName = &""
 	## Defence bonus of that posture (OperationalPosture.position_bonus), resolved by the
@@ -102,7 +105,7 @@ class Conditions:
 	var position_bonus: int = 0
 
 	func to_dict() -> Dictionary:
-		return {
+		var d := {
 			"command_points": command_points,
 			"ammunition": ammunition,
 			"morale": morale,
@@ -110,6 +113,9 @@ class Conditions:
 			"posture": String(posture),
 			"position_bonus": position_bonus,
 		}
+		if fire_support_type != BattleConditionsRules.TUBE:
+			d["fire_support_type"] = String(fire_support_type)
+		return d
 
 	static func from_dict(d: Variant) -> Conditions:
 		if not d is Dictionary:
@@ -121,9 +127,13 @@ class Conditions:
 			values[key] = CommandCodec.to_int_or_null(d.get(key))
 			if values[key] == null:
 				return null
-		if not d.get("posture") is String:
+		var type: Variant = d.get("fire_support_type", String(BattleConditionsRules.TUBE))
+		if not d.get("posture") is String or not type is String:
+			return null
+		if not BattleConditionsRules.SUPPORT_TYPES.has(StringName(type as String)):
 			return null
 		var conditions := Conditions.new()
+		conditions.fire_support_type = StringName(type as String)
 		conditions.command_points = values["command_points"]
 		conditions.ammunition = values["ammunition"]
 		conditions.morale = values["morale"]

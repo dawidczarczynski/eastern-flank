@@ -382,7 +382,7 @@ Modifier: +1 ammunition isolated from the crew with blow-out panels (Abrams → 
 - Each hit takes **1 HP**. Range: the hit chance is multiplied by today's range factor (full to the effective range, falling linearly to 50 % at the maximum), rounded half up to whole percent → `hit_on`.
 - **Determinism**: per attack the attacker draws exactly `shots` times `GameState.rng.randi_range(1, 100)` (a draw ≤ `hit_on` hits), in a fixed order, even after the target died; then – only if the counter happens – the defender draws exactly its current `shots` (its damage state after the hit). `validate()` and the forecast never use the rng.
 - **How the table was set**: `p(margin) ≈ today's share × target HP / 2` over the reference cells with that margin (≤ 0: squad → T-72B3 18.75, squad → Abrams 20; 1: squad → squad 20; 2: T-72B3 → Abrams 40, T-72B3 → T-72B3 37.5; 3: Abrams → T-72B3 56.25, Abrams → Abrams 60, T-72B3 → squad 60, squad → MLRS 50; 4: Abrams → squad 80, set to 75 so a full IFV survives a tank's attack 44 % of the time; ≥ 5: MLRS → MLRS 83.3, T-72B3 → MLRS 80.7, Abrams → MLRS 90).
-- **Fire support** (`FireSupportCommand`, played battles) in expanded battles is an **area salvo**, not one shot on one unit (human 2026-12-22): see "Area fire support" below (built in TASK-297; until then TASK-282 fires the salvo's shots at the aimed unit only).
+- **Fire support** (`FireSupportCommand`, played battles) in expanded battles is an **area salvo**, not one shot on one unit (human 2026-12-22): see "Area fire support" below (TASK-297).
 
 **Calibration** – expected damage as a share of the target's strength, new / today (today = the implemented per-element roll, capped at the target's HP), plains, full strength:
 
@@ -406,6 +406,7 @@ The four calibration matchups (bold: Abrams → T-72B3, T-72B3 → Abrams, squad
 - **Determinism**: units inside in ascending id order; each draws exactly 2 × `randi_range(1, 100)` (also after it died); no draws when nobody is inside (the mission is still spent).
 - **Which type a side gets**: one type per side in its `Conditions` (proposed `fire_support_type`), default **tube artillery** for both **[ASSUMPTION]**; MLRS salvos for a source to be named (open point: from the side's MLRS formations, outside support or airfields).
 - **Aim scatter**: none – the GDD has no scatter rule for fire support or strikes (open point; a deterministic offset drawn from `GameState.rng` would come with it).
+- **AI**: at the start of its turn it calls the mission whose circle costs the enemy most: mean enemy HP lost − 2 × mean own HP lost (`support_own_weight` in the AI profile; ties: the lowest unit id); none when that is not above 0.
 - **Auto-resolve** is unchanged (company volley, 6 shots on a d10 at attack 4).
 
 Calibration – a tube salvo on one platoon of a contact-battle company against today's mission on the whole company (today: 6 shots, `hit_on = min(max(1, 4 − D), 10)` on a d10 → v D4 0.6 hits, v D3 0.6, v D1 1.8). Company share = `Σ w × 2 × p / max_hp` over the units inside, divided by the company's `Σ w` (losses-back weights):

@@ -47,6 +47,7 @@ static func shot(
 	if action == BattleOrdersModel.SUPPORT:
 		rows.append([_t("Expected loss"), _loss_text(_support_loss(state, target), target.hp)])
 		rows.append([_t("Return fire"), _t("none")])
+		rows.append_array(_support_circle(state, player, target))
 		var left := state.fire_support_left[player] - 1
 		rows.append([_t("Left afterwards"), str(left)])
 		return card
@@ -160,6 +161,18 @@ static func _loss_text(expected: float, strength: int) -> String:
 
 static func _decimal(value: float) -> String:
 	return "%.1f" % value
+
+
+## Who else the salvo of a vehicle-level battle hits round `target` (TASK-297): own units too.
+static func _support_circle(state: GameState, player: int, target: Unit) -> Array:
+	var inside := FireSupportCommand.units_hit(state, player, target)
+	var own := inside.filter(func(unit: Unit) -> bool: return unit.owner_id == player).size()
+	var rows := []
+	if inside.size() - own > 1:
+		rows.append([_t("Enemies in the circle"), str(inside.size() - own)])
+	if own > 0:
+		rows.append([_t("Your own in the circle"), str(own)])
+	return rows
 
 
 ## Mean hits of a mission, no more than the target has left.

@@ -35,6 +35,8 @@ extends RefCounted
 ## closes in on one common place (_approach) and fires at one target until it is destroyed unless
 ## another one is much better (focus_share). Units worn down to pull_back_share, and platoons that
 ## fall back, go where no enemy can fire at them (_pull_back).
+## Fire support (TASK-297): at the start of its turn in a vehicle-level battle it calls the mission
+## whose circle costs the enemy most, own losses counted support_own_weight times (_call_support).
 ## An interrupted move is planned again with the budget left, at most max_replans times. The AI
 ## does not foresee interruptions.
 
@@ -77,6 +79,9 @@ func _init(p_profile: AiProfile = null) -> void:
 func take_turn(sim: GameSimulation) -> void:
 	var state := sim.state
 	_prepare(state)
+	_call_support(sim)
+	if state.is_over():
+		return
 	var goals := _objective_points(state, state.current_player)
 	_plan_platoons(state, goals)
 	for unit in _units_in_order(state, goals):
@@ -111,6 +116,42 @@ func _prepare(state: GameState) -> void:
 	if _sight == null or not _sight.holds_for(state, _MAX_SIGHT_POINTS):
 		_sight = SightLines.of_state(state, false)
 	_smoke_sight = _sight if state.smoke.is_empty() else SightLines.of_state(state)
+
+
+## Calls a fire-support mission when the side has one: at the enemy unit with the highest
+## support_score over 0 (ties: the lowest id).
+func _call_support(sim: GameSimulation) -> void:
+	var state := sim.state
+	var player := state.current_player
+	if not state.vehicle_level:
+		return
+	if state.fire_support_left[player] <= 0 or state.fire_support_used_turn[player]:
+		return
+	var ids: Array = state.units.keys()
+	ids.sort()
+	var best: FireSupportCommand = null
+	var best_score := _SCORE_EPSILON
+	for id: int in ids:
+		var order := FireSupportCommand.new(player, id)
+		if order.validate(state) != "":
+			continue
+		var score := support_score(state, player, state.get_unit(id))
+		if score > best_score + _SCORE_EPSILON:
+			best_score = score
+			best = order
+	if best != null:
+		sim.execute(best)
+
+
+## Mean HP the enemies of `player` lose to a mission at `target`, minus its own units' times
+## support_own_weight.
+func support_score(state: GameState, player: int, target: Unit) -> float:
+	var score := 0.0
+	var losses := FireSupportCommand.expected_losses(state, player, target)
+	for id: int in losses:
+		var own := state.get_unit(id).owner_id == player
+		score -= losses[id] * profile.support_own_weight if own else -losses[id]
+	return score
 
 
 func _plan_platoons(state: GameState, goals: Array[Vector2]) -> void:
