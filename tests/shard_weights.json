@@ -140,8 +140,8 @@
 113
 ],
 "test_battle_look.gd": [
-67,
-67
+2710,
+2710
 ],
 "test_battle_losses.gd": [
 573,
@@ -348,8 +348,8 @@
 1
 ],
 "test_catalog_animations.gd": [
-5546,
-5546
+2010,
+2010
 ],
 "test_chunk_fade.gd": [
 1,
@@ -464,8 +464,8 @@
 686
 ],
 "test_crop_far_band.gd": [
-17507,
-17507
+2598,
+2598
 ],
 "test_crop_far_rules.gd": [
 2480,
@@ -476,8 +476,8 @@
 1593
 ],
 "test_crop_material.gd": [
-14127,
-5457
+9484,
+9484
 ],
 "test_crop_palette.gd": [
 6,
@@ -588,8 +588,8 @@
 28
 ],
 "test_feature_ribbon_planner.gd": [
-3382,
-3382
+17051,
+1852
 ],
 "test_feature_ribbon_river.gd": [
 1430,
@@ -708,8 +708,8 @@
 3
 ],
 "test_ground_marks_view.gd": [
-11954,
-517
+2029,
+2029
 ],
 "test_ground_noise.gd": [
 1,
@@ -720,8 +720,8 @@
 5696
 ],
 "test_gun_recoil.gd": [
-3903,
-3903
+6560,
+6560
 ],
 "test_heavy_move.gd": [
 1,
@@ -780,8 +780,8 @@
 6168
 ],
 "test_ifv_btr_82a.gd": [
-14279,
-14279
+6437,
+6437
 ],
 "test_ifv_rosomak.gd": [
 6978,
@@ -828,8 +828,8 @@
 209
 ],
 "test_launcher_aim.gd": [
-1176,
-1176
+19,
+19
 ],
 "test_launcher_pose.gd": [
 45,
@@ -976,8 +976,8 @@
 73
 ],
 "test_mesh_lods.gd": [
-760,
-760
+2161,
+2161
 ],
 "test_metric_ranges.gd": [
 9,
@@ -996,8 +996,8 @@
 3132
 ],
 "test_model_merge.gd": [
-1050,
-1050
+4881,
+4881
 ],
 "test_model_size_floor.gd": [
 1,
@@ -1008,8 +1008,8 @@
 0
 ],
 "test_motion_fx.gd": [
-572,
-572
+2451,
+2451
 ],
 "test_move_animation.gd": [
 0,
@@ -1064,8 +1064,8 @@
 4325
 ],
 "test_operational_ai.gd": [
-1662,
-1662
+2728,
+2728
 ],
 "test_operational_ai_politics.gd": [
 243,
@@ -1188,8 +1188,8 @@
 221
 ],
 "test_railway_furniture.gd": [
-5045,
-756
+4529,
+4529
 ],
 "test_railway_planner.gd": [
 8306,
@@ -1452,16 +1452,16 @@
 2550
 ],
 "test_scene_rivers.gd": [
-39908,
-6481
+45879,
+10569
 ],
 "test_scene_shore.gd": [
 2628,
 2628
 ],
 "test_scene_units.gd": [
-4165,
-4165
+6323,
+6323
 ],
 "test_scene_water.gd": [
 65,
@@ -1564,8 +1564,8 @@
 44
 ],
 "test_squad_carry.gd": [
-2291,
-2291
+35,
+35
 ],
 "test_staff_map_ai_turn.gd": [
 5532,
@@ -1816,8 +1816,8 @@
 1297
 ],
 "test_stepped_move.gd": [
-4976,
-4976
+2469,
+2469
 ],
 "test_stress_battle.gd": [
 13,
@@ -2008,12 +2008,12 @@
 4497
 ],
 "test_turret_aim.gd": [
-12,
-12
+1651,
+1651
 ],
 "test_unit_catalog.gd": [
-2649,
-2649
+6965,
+6965
 ],
 "test_unit_catalog_consistency.gd": [
 7,
@@ -2040,16 +2040,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-2272,
-2272
+5148,
+5148
 ],
 "test_unit_model_contract.gd": [
-9526,
-396
+4263,
+102
 ],
 "test_unit_models.gd": [
-3887,
-3887
+939,
+939
 ],
 "test_unit_render_rules.gd": [
 13,

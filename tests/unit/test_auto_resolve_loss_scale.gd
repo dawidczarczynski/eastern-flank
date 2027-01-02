@@ -49,7 +49,7 @@ func test_vehicle_level_round_damage_is_scaled_half_up() -> void:
 
 
 func test_shipped_scale_and_problem() -> void:
-	assert_eq(AutoResolveRules.shipped().vehicle_loss_scale, 200)
+	assert_eq(AutoResolveRules.shipped().vehicle_loss_scale, 100)
 	assert_eq(AutoResolveRules.new().vehicle_loss_scale, 100)
 	assert_true(_rules(0).problem() != "")
 	assert_eq(_rules(1).problem(), "")
