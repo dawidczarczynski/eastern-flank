@@ -102,6 +102,7 @@ void vertex() {
 	tint = vec3(1.0);
 	row = 0.0;
 	view_position = 0.0;
+	cut = 0.0;
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -162,6 +163,10 @@ void vertex() {
 				origin, face, size.x * s * widen, size.y * height_scale, k * 6.0, UV, view
 			);
 			view_position = view;
+			cut = tree_cutaway(origin, size.y * height_scale, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+			if (cut >= 1.0) {
+				VERTEX = origin;
+			}
 			if (!shadow_pass) {
 				// The lattice slope under the tree turns its picture's normals (slope_share).
 				float dx = lattice_height(p + vec2(height_step, 0.0)) - ground;
@@ -188,7 +193,7 @@ void fragment() {
 		}
 	} else {
 		vec4 color = impostor_color(UV);
-		if (color.a < 0.5) {
+		if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
 			discard;
 		}
 		vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

@@ -53,6 +53,7 @@ void vertex() {
 	tint = vec3(1.0);
 	row = 0.0;
 	view_position = 0.0;
+	cut = 0.0;
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -70,6 +71,10 @@ void vertex() {
 		vec3 face = impostor_facing(origin, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX);
 		VERTEX = impostor_corner(origin, face, shape.x, height, shape.z, UV, view);
 		view_position = view;
+		cut = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (cut >= 1.0) {
+			VERTEX = origin;
+		}
 		vec3 ground_normal = normalize(vec3(-MODEL_MATRIX[1].y, height_step, -MODEL_MATRIX[1].z));
 		vec3 bx;
 		vec3 by;
@@ -112,6 +117,7 @@ void vertex() {
 	tint = vec3(1.0);
 	row = 0.0;
 	view_position = 0.0;
+	cut = 0.0;
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -132,6 +138,10 @@ void vertex() {
 		vec3 face = impostor_facing(origin, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX);
 		VERTEX = impostor_corner(origin, face, width * size.w, height, yaw, UV, view);
 		view_position = view;
+		cut = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (cut >= 1.0) {
+			VERTEX = origin;
+		}
 		float dx = shrub_lattice_height(p + vec2(height_step, 0.0)) - ground;
 		float dz = shrub_lattice_height(p + vec2(0.0, height_step)) - ground;
 		vec3 ground_normal = normalize(vec3(-dx, height_step, -dz));
@@ -149,7 +159,7 @@ void vertex() {
 
 void fragment() {
 	vec4 color = impostor_color(UV);
-	if (color.a < 0.5) {
+	if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
 		discard;
 	}
 	// The speck look (TASK-253b): a lit top over a shaded base, never black.

@@ -9,6 +9,7 @@
 #include "res://assets/shaders/scene_leaf.gdshaderinc"
 #ifndef IMPOSTOR_BAKE
 #include "res://assets/shaders/cloud_shadow.gdshaderinc"
+#include "res://assets/shaders/tree_cutaway.gdshaderinc"
 #endif
 // The including shader names its shadow caster layer (TASK-241, shadow_caster.gdshaderinc).
 #ifdef SHADOW_CASTER_LAYER
@@ -64,6 +65,16 @@ uniform float litter_lift = 0.0;
 varying vec3 tint;
 varying float ao;
 varying float leaf;
+#ifndef IMPOSTOR_BAKE
+// How much of this plant is dissolved in front of a unit (tree_cutaway.gdshaderinc).
+varying float cut;
+// Height over the foot of the plant (world units).
+varying float rise;
+// Trees leave a stump; shrubs do not.
+#if !defined(PLACED_VEGETATION) && !defined(COMPACTED_KIND_COLOR)
+#define TREE_STUMPS
+#endif
+#endif
 
 vec3 rgb_to_hsv(vec3 c) {
 	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -83,6 +94,10 @@ void vertex() {
 	leaf = COLOR.b;
 	ao = COLOR.r;
 	bool litter = leaf > 0.5 && leaf < LITTER_LEAF;
+#ifndef IMPOSTOR_BAKE
+	cut = 0.0;
+	rise = 0.0;
+#endif
 #ifdef PLACED_VEGETATION
 	// GPU-placed plants (TASK-217a, shrub_mesh.gdshader; TASK-221, forest_tree.gdshader): the
 	// including shader derives the plant of this instance's cell (placed_instance) – its variation
@@ -118,6 +133,12 @@ void vertex() {
 		}
 		NORMAL = normalize(placed_normal * NORMAL);
 		VERTEX = world - NODE_POSITION_WORLD;
+#ifndef IMPOSTOR_BAKE
+		cut = tree_cutaway(origin, tree_height * length(placed[1]), MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (cut >= 1.0) {
+			VERTEX = vec3(0.0);
+		}
+#endif
 	} else {
 		// A cell without a plant (or drawn by another LOD or surface) collapses to a point (no
 		// pixels), without the colour and wind work.
@@ -178,6 +199,19 @@ void vertex() {
 	if (litter) {
 		VERTEX = vec3(0.0);
 	}
+#else
+	// The dead leaves on the ground stay.
+	if (!litter) {
+		cut = tree_cutaway(origin, tree_height * length(MODEL_MATRIX[1].xyz), MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		bool kept = false;
+#ifdef TREE_STUMPS
+		kept = leaf < 0.5 && PROJECTION_MATRIX[3][3] < 0.5;
+		rise = VERTEX.y * length(MODEL_MATRIX[1].xyz);
+#endif
+		if (cut >= 1.0 && !kept) {
+			VERTEX = vec3(0.0);
+		}
+	}
 #endif
 	}
 #endif
@@ -207,6 +241,17 @@ vec3 bark_albedo(vec2 uv) {
 void fragment() {
 	// The bent normals hold for both faces of a card (no flip on back faces).
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+#ifndef IMPOSTOR_BAKE
+	float hidden = cut;
+#ifdef TREE_STUMPS
+	if (leaf < 0.5) {
+		hidden = rise > TREE_CUTAWAY_STUMP * tree_cutaway_shape.y ? cut : 0.0;
+	}
+#endif
+	if (tree_cutaway_hides(hidden, FRAGCOORD.xy, TIME)) {
+		discard;
+	}
+#endif
 	if (leaf > 0.5) {
 		vec4 texel = texture(leaf_texture, UV);
 		ALBEDO = tint * texel.rgb * ao;
@@ -220,6 +265,13 @@ void fragment() {
 		ALPHA = 1.0;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
 		ROUGHNESS = 0.95;
+#ifdef TREE_STUMPS
+		if (cut > 0.0 && !FRONT_FACING) {
+			// The inside of the open trunk, seen from above, stands for the cut face of the stump.
+			ALBEDO = mix(ALBEDO, TREE_CUTAWAY_WOOD, cut);
+			NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		}
+#endif
 	}
 #ifdef IMPOSTOR_BAKE
 	// The impostor bake (TASK-191, foliage_bake.gdshader, unshaded, linear tone mapping): the

@@ -85,6 +85,26 @@ mood_camera={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+tree_cutaway_0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+tree_cutaway_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+tree_cutaway_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+tree_cutaway_3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+tree_cutaway_shape={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 
 [rendering]
 

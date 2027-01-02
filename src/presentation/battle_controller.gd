@@ -146,6 +146,7 @@ var _debug_condition := false  # screenshot hook: vehicle-level look on a compan
 var _wrecks := WreckField.new()  # burnt-out hulks of destroyed vehicles (TASK-065)
 var _objective_markers := ObjectiveMarkers.new()  # TASK-088 placeholder hex markers
 var _debug_units := 0  # view-only units of debug_unit
+var _tree_cutaway := TreeCutaway.new()  # TASK-365: no trees in front of a unit in a wood
 var _marks := GroundMarksView.new()  # ground decals (TASK-058), fed while animations play
 var _event_serial := 0  # played events so far: the view-local seed of the marks
 ## Events the simulation emitted so far: the seed of their damage marks (DamageHistory, TASK-238),
@@ -773,6 +774,7 @@ func _end_effect_warm_up() -> void:
 func _notification(what: int) -> void:
 	FramePacing.apply_notification(what)
 	if what == NOTIFICATION_PREDELETE:
+		_tree_cutaway.clear()
 		_far_shadow.free_all()
 		if is_instance_valid(_symbols) and _symbols.get_parent() == null:
 			_symbols.free()
@@ -962,16 +964,38 @@ func _update_minimap_camera() -> void:
 
 ## The ground and the unit under the cursor are picked here, once per frame at most: when the mouse
 ## moved, or the camera moved under a still cursor (keys, wheel). Not during a camera drag.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_built:
 		return
 	_refresh_hover()
 	_update_minimap_camera()
 	_map_view.set_camera_distance(_camera_rig.distance())
 	_map_view.set_camera_target(_camera_rig.target())
+	_open_forest(delta)
 	_layout_markers()
 	if _orders.follow():
 		_overlays.refresh_labels()
+
+
+## The trees in front of the units the camera looks at closely step aside (TreeCutaway). Only units
+## the player sees count.
+func _open_forest(delta: float) -> void:
+	var distance := _camera_rig.distance()
+	var places: Dictionary[int, Vector3] = {}
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and TreeCutaway.zoom_strength(distance) > 0.0:
+		var per_metre := _overlays.units_per_metre
+		var eye := Vector2(camera.global_position.x, camera.global_position.z) / per_metre
+		for id: int in _unit_views:
+			var view: UnitView = _unit_views[id]
+			if not view.is_visible_in_tree() or view.concealed or view.off_map:
+				continue
+			var place := view.ground_point()
+			var p := Vector2(place.x, place.z) / per_metre
+			if TreeCutaway.in_forest(_sim.state.map, p, eye):
+				places[id] = place
+	if not places.is_empty() or _tree_cutaway.is_active():
+		_tree_cutaway.update(places, _camera_rig.target(), distance, delta)
 
 
 func _refresh_hover() -> void:
@@ -1537,6 +1561,7 @@ func debug_focus_point(target: Vector2, yaw: float, distance: float) -> void:
 		view.refresh_label()
 	_layout_markers()
 	debug_build_grass()
+	_open_forest(1.0)  # the screenshot tool stops _process
 
 
 ## Debug hook (tools/terrain_macro_debug.gd): the far macro texture of the ground, null when off.

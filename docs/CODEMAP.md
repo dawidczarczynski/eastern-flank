@@ -521,6 +521,7 @@ Grep it (`class name`, a keyword) instead of exploring the tree; open the file f
 - `TownWireMesh` – The wires of the village power lines as strips (TASK-274f): a CPU mesh per chunk, because… (`town_wire_mesh.gd`)
 - `TracerPlan` – Pure timing and layout of an infantry attack's fire (TASK-188b): which rounds are tracers… (`tracer_plan.gd`)
 - `TrackLanes` – The grass and crops a vehicle runs over (TASK-317f, battle look): strips of the damage fi… (`track_lanes.gd`)
+- `TreeCutaway` – Foreground trees out of the way of a unit in a forest (TASK-365): with the camera close,… (`tree_cutaway.gd`)
 - `TreeFeatureSet` – The real tree features of an imported map (TASK-199a data, TASK-199b drawing) in the view… (`tree_feature_set.gd`)
 - `TreeFeatures` – Real tree features in the open country (TASK-199b): (`tree_features.gd`)
 - `TreeField` – The trees of a MapView (TASK-060): the planned trees (ScatterPlanner) are grouped into (`tree_field.gd`)

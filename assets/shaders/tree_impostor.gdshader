@@ -34,15 +34,17 @@ void vertex() {
 	basis_y = by;
 	basis_z = bz;
 	NORMAL = bz;
+	cut = tree_cutaway(origin, height, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
 	if (!impostor_in_band(distance(origin, cam), INSTANCE_CUSTOM.r, INSTANCE_CUSTOM.g, phase)
-			|| shadow_caster_skipped(origin, phase, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX)) {
+			|| shadow_caster_skipped(origin, phase, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX)
+			|| cut >= 1.0) {
 		VERTEX = origin;
 	}
 }
 
 void fragment() {
 	vec4 color = impostor_color(UV);
-	if (color.a < 0.5) {
+	if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
 		discard;
 	}
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;

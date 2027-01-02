@@ -11,6 +11,7 @@
 // so the scene's sun, shadows and ambient light the picture as they light the full trees.
 
 #include "res://assets/shaders/scene_leaf.gdshaderinc"
+#include "res://assets/shaders/tree_cutaway.gdshaderinc"
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D normal_atlas : filter_linear_mipmap, repeat_disable;
@@ -38,6 +39,8 @@ uniform float slope_share = 0.0;
 varying vec3 tint;
 varying float row;
 varying float view_position;
+// How much of this plant is dissolved in front of a unit (tree_cutaway.gdshaderinc).
+varying float cut;
 // The bake camera's x, y, z axes in the world for this quad.
 varying vec3 basis_x;
 varying vec3 basis_y;

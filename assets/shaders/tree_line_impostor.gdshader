@@ -53,6 +53,7 @@ void vertex() {
 	tint = vec3(1.0);
 	row = 0.0;
 	view_position = 0.0;
+	cut = 0.0;
 	basis_x = vec3(1.0, 0.0, 0.0);
 	basis_y = vec3(0.0, 1.0, 0.0);
 	basis_z = vec3(0.0, 0.0, 1.0);
@@ -80,6 +81,10 @@ void vertex() {
 		vec3 face = impostor_facing(origin, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX);
 		VERTEX = impostor_corner(origin, face, shape.x, shape.y, shape.z, UV, view);
 		view_position = view;
+		cut = tree_cutaway(origin, shape.y, MAIN_CAM_INV_VIEW_MATRIX, INV_VIEW_MATRIX, PROJECTION_MATRIX);
+		if (cut >= 1.0) {
+			VERTEX = origin;
+		}
 		if (!shadow_pass) {
 			vec3 ground_normal = normalize(vec3(-MODEL_MATRIX[1].y, height_step, -MODEL_MATRIX[1].z));
 			vec3 bx;
@@ -102,7 +107,7 @@ void fragment() {
 		}
 	} else {
 		vec4 color = impostor_color(UV);
-		if (color.a < 0.5) {
+		if (color.a < 0.5 || tree_cutaway_hides(cut, FRAGCOORD.xy, TIME)) {
 			discard;
 		}
 		vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
