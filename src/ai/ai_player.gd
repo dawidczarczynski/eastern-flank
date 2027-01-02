@@ -310,7 +310,7 @@ func _platoon_destination(
 ) -> Variant:
 	var unit := positions.unit
 	var plan := _platoons.plan_of(unit)
-	var worn := unit.hp <= unit.definition.max_hp * profile.pull_back_share
+	var worn := _platoons.may_fall_back and AiPlatoons.is_worn(unit, profile)
 	if not enemies.is_empty() and (worn or plan.goal == AiPlatoons.Goal.FALL_BACK):
 		return _pull_back(state, positions, enemies)
 	if plan.goal == AiPlatoons.Goal.OBJECTIVE:

@@ -5,12 +5,12 @@ extends TestCase
 const Fixtures := preload("res://tests/fixtures.gd")
 
 
-## Russia since TASK-131a: 4 squads, 1 T-72B3, 1 Uragan (GDD "Balance of the default battle").
-func test_suwalki_battle_has_four_polish_and_six_russian_units() -> void:
+## Russia since TASK-295: 1 squad, 3 T-72B3, 1 Uragan (GDD "Balance of the default battle").
+func test_suwalki_battle_has_four_polish_and_five_russian_units() -> void:
 	var state := Scenario.suwalki_battle(12345)
-	assert_eq(state.units.size(), 10)
+	assert_eq(state.units.size(), 9)
 	assert_eq(state.units_of(0).size(), 4)
-	assert_eq(state.units_of(1).size(), 6)
+	assert_eq(state.units_of(1).size(), 5)
 
 
 func test_suwalki_battle_has_one_rocket_artillery_per_player() -> void:
@@ -35,12 +35,12 @@ func test_units_on_open_ground_and_distinct_tiles() -> void:
 
 func test_unit_ids_follow_the_spawn_order() -> void:
 	var state := Scenario.suwalki_battle(12345)
-	for id in range(1, 11):
+	for id in range(1, 10):
 		assert_true(state.get_unit(id) != null)
 	assert_eq(state.get_unit(4).definition.id, &"homar_k")
 	assert_eq(state.get_unit(4).owner_id, 0)
 	assert_eq(state.get_unit(5).owner_id, 1)
-	assert_eq(state.get_unit(10).definition.id, &"bm27_uragan")
+	assert_eq(state.get_unit(9).definition.id, &"bm27_uragan")
 
 
 func test_suwalki_battle_assigns_poland_and_russia() -> void:
@@ -54,7 +54,7 @@ func test_suwalki_battle_with_swapped_factions() -> void:
 	var state := Scenario.suwalki_battle(12345, [&"russia", &"poland"])
 	assert_eq(state.faction_of(0).id, &"russia")
 	assert_eq(state.faction_of(1).id, &"poland")
-	assert_eq(state.units_of(0).size(), 6)
+	assert_eq(state.units_of(0).size(), 5)
 	assert_eq(state.units_of(1).size(), 4)
 
 

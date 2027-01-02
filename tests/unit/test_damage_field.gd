@@ -7,12 +7,12 @@ const REPLAY_PATH := "res://tests/fixtures/replays/suwalki_battle_12345.json"
 const RECT := Rect2(0.0, 0.0, 4.0, 4.0)
 const TEXEL := 0.05
 ## The world rectangle around the fixture match's marks (the Suwalki battle, TASK-269).
-const FIXTURE_AREA := Rect2(20.0, 10.0, 24.0, 12.0)
+const FIXTURE_AREA := Rect2(15.0, 14.0, 26.0, 13.0)
 ## The golden rebuild of the fixture match (test_rebuild_...): its marks and field picture hash.
-const GOLDEN_MARKS := 49
-const GOLDEN_PICTURE := "a6b6dfd8cc21eb0c"
+const GOLDEN_MARKS := 31
+const GOLDEN_PICTURE := "2249e042d5f6242d"
 ## The same at the real scale (test_the_rebuild_at_the_real_scale_...).
-const GOLDEN_PICTURE_REAL := "1fa8269984d186a5"
+const GOLDEN_PICTURE_REAL := "aabc428c0a4a4667"
 
 var _stamp_constants := {
 	"EDGE_A": DamageStamp.EDGE_A,

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Plays N headless AI-vs-AI matches and prints win rates and average match length (TASK-012).
 # Usage: tools/simulate.sh N [--seed=S] [--max-turns=T] [--factions=P0,P1]
-#                          [--scenario=suwalki_battle|contact_battle] [--vehicles] [--verbose]
-#   --vehicles plays battles of single vehicles and squads instead of companies (TASK-292).
+#                          [--scenario=suwalki_battle|contact_battle] [--vehicles]
+#                          [--k-mode=per_side|per_battle] [--fire-support=N] [--verbose]
+#   --vehicles plays battles of single vehicles and squads instead of companies (TASK-292);
+#   --k-mode tries the other cap rule of vehicle battles (default: data/battle/expansion.tres),
+#   --fire-support gives both sides N fire support missions (default: none in these scenarios).
 #   seeds S..S+N-1 (default S=1), harness turn limit T (default 50; a match still running then
 #   counts as "Harness limit reached"), faction ids of player 0 and 1 (default poland,russia),
 #   scenario (default suwalki_battle); --verbose prints one line per match.

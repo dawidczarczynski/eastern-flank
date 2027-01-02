@@ -129,9 +129,8 @@ func test_default_forces() -> void:
 		[
 			&"ru_motor_rifle",
 			&"t72b3",
-			&"ru_motor_rifle",
-			&"ru_motor_rifle",
-			&"ru_motor_rifle",
+			&"t72b3",
+			&"t72b3",
 			&"bm27_uragan",
 		]
 	)

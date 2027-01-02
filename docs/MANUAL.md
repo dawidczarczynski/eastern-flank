@@ -85,7 +85,7 @@ In a battle fought from the operational map each side has a number of fire-suppo
 - **Attack** / **Defense**: used in the damage calculation (see Combat).
 - **Range**: how far away the unit can attack, in metres or kilometres. Out to the **effective range** the weapon hits at full chance; beyond it the hit chance falls steadily to half at the **maximum range**, the farthest it can fire at all (see Combat). Artillery (rocket and howitzer) also has a **minimum range** of 750 m and cannot fire at closer targets.
 
-Roles in short: **infantry squads** are tough and slow but barely scratch a tank; **tanks** are fast, well armoured and hit hard – the Abrams is stronger and tougher than the T-72B3, which is why Russia brings two; **artillery** (rocket and howitzer) hits from a distance (it reaches the whole map, never targets closer than 750 m and needs no line of sight) but dies quickly if the enemy reaches it – the **K9 Thunder** is a tracked howitzer that fires a barrage of three heavy shells instead of a rocket salvo, hits as hard as the Homar-K and is tougher (8 HP, Defense 2). The two squads have the same stats.
+Roles in short: **infantry squads** are tough and slow but barely scratch a tank; **tanks** are fast, well armoured and hit hard – the Abrams is stronger and tougher than the T-72B3, which is why Russia brings more of them; **artillery** (rocket and howitzer) hits from a distance (it reaches the whole map, never targets closer than 750 m and needs no line of sight) but dies quickly if the enemy reaches it – the **K9 Thunder** is a tracked howitzer that fires a barrage of three heavy shells instead of a rocket salvo, hits as hard as the Homar-K and is tougher (8 HP, Defense 2). The two squads have the same stats.
 
 Every unit has a **marker** above its ground point: the military sign of its class in a rectangle for your own units or a diamond for the enemy's (NATO is always blue and Russia's bloc red; the rectangle is always yours), with five dots for its strength: they go out from the right as the unit loses HP. Enemies always show their name beside the sign; your own units show it when you point at them or select them. A marker is always the same size on screen, however far or near the camera is. When markers of neighbouring units would overlap, they shift up one step so each stays readable. **Click a marker** to select that unit, or to aim at it when it is an enemy and one of your units is selected.
 
@@ -244,6 +244,7 @@ Each battle sets its own victory conditions and, optionally, a turn limit. A Ski
 
 - An objective is a circle of 125 m radius on the ground, **held** by one side or by nobody. At the start the battle decides who holds it.
 - An objective changes hands when a unit **ends a move** with its centre inside the circle. Driving through on the way somewhere else does not capture it, and neither does attacking a unit standing in it.
+- In a battle of single vehicles many units can share a circle. There you take it only when **no enemy is left inside**: when your unit ends a move in it, or at the end of your turn if the last defender has been destroyed while your unit was already there.
 - It stays with the last side that ended a move in it, even after that unit moves away or is destroyed, until an enemy unit ends a move there.
 - Holding and standing in are different: "take" needs your units standing in the circles at the end of your turn; "hold" only needs them to be yours when the turn limit runs out.
 
@@ -565,7 +566,7 @@ Every land hex belongs to one of four countries: Poland, Lithuania, Belarus or R
 | Country | Joins | Formations | Total strength |
 |---|---|---|---|
 | Lithuania | NATO | 3 battalions (two mechanised and a tank battalion) | 196 |
-| Belarus | Russia | 3 battalions (two motor rifle and a tank battalion) | 182 |
+| Belarus | Russia | 3 battalions (two motor rifle and a tank battalion) | 176 |
 
 **Where they appear.** The formations stand on the ally's own territory, at their set start hexes, at full strength, with no orders and in the starting posture. If a start hex is taken by another formation or cannot be entered, the formation is placed on the nearest free hex of the same country within 3 hexes. If there is none, that formation is lost: it does not come.
 
@@ -767,7 +768,7 @@ NATO is always blue and Russia always red, whoever is viewing. Your own formatio
 
 ### Formations
 
-The operation "Suwałki Gap" places 13 battalions on the map: six Polish (NATO, four mechanised and two tank, strength 396 in all) in north-eastern Poland facing the Kaliningrad oblast, the Gap and Belarus, and seven Russian (five motor rifle and two tank, strength 416 in all), split between the Kaliningrad oblast and Belarus around Grodno. There are no separate artillery formations: the rocket artillery is part of every battalion. You view the map as NATO; starting the game with `--side=russia` shows it from the Russian side instead.
+The operation "Suwałki Gap" places 13 battalions on the map: six Polish (NATO, four mechanised and two tank, strength 392 in all) in north-eastern Poland facing the Kaliningrad oblast, the Gap and Belarus, and seven Russian (five motor rifle and two tank, strength 410 in all), split between the Kaliningrad oblast and Belarus around Grodno. There are no separate artillery formations: the rocket artillery is part of every battalion. You view the map as NATO; starting the game with `--side=russia` shows it from the Russian side instead.
 
 **Symbols.** Each formation is a symbol of fixed size on screen (it does not grow or shrink with the zoom), on a stem that stands on its hex:
 
@@ -793,7 +794,7 @@ Pointing at a symbol brightens it. Symbols do not stack: where formations stand 
 |---|---|---|---|
 | Mechanised Battalion | NATO | 4 × Mechanised Infantry Squad, 2 × M1A2 SEPv3 Abrams, 1 × Homar-K | 66 |
 | Tank Battalion | NATO | 4 × M1A2 SEPv3 Abrams, 1 × Mechanised Infantry Squad, 1 × K9 Thunder, 1 × Homar-K | 64 |
-| Motor Rifle Battalion | Russia | 3 × Motor Rifle Squad, 3 × T-72B3, 1 × 9K57 Uragan | 60 |
+| Motor Rifle Battalion | Russia | 2 × Motor Rifle Squad, 4 × T-72B3, 1 × 9K57 Uragan | 58 |
 | Tank Battalion | Russia | 4 × T-72B3, 2 × Motor Rifle Squad, 1 × 2S19 Msta-S | 60 |
 
 Strength is the sum of the companies' hit points – the same units that fight when a battle starts. Every battalion has seven companies and **brings one artillery company** of its own: rocket artillery (Homar-K or Uragan), except the Russian tank battalion, whose artillery company is a 2S19 Msta-S howitzer (the Polish tank battalion has a K9 Thunder howitzer besides its Homar-K); there are no standalone artillery formations on the staff map, so a contact battle is **7 against 7**. Artillery is meant to fire from **behind the front**, and the enemy AI uses it that way: its rocket company stays back and shells your units in range instead of rushing forward. A defending AI also **holds around its objective** rather than marching out to meet you.

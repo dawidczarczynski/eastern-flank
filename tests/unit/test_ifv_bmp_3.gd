@@ -10,21 +10,24 @@ const Data := preload("res://tests/unit/test_contribution_data.gd")
 const BMP := preload("res://data/units/bmp_3.tres")
 const SQUAD := preload("res://data/units/ru_motor_rifle.tres")
 const VARIANT := &"ru_motor_rifle_bmp_3"
-## Setup indices of two Russian motor rifle companies in the Suwałki battle.
+## Setup indices of the two Russian motor rifle companies of `_suwalki()`.
 const FIRST := 4
-const SECOND := 6
+const SECOND := 5
 
 
 func after_each() -> void:
 	BattleSetup.vehicle_level_default = false
 
 
-## The default battle, vehicle-level, its first motor rifle company with the variant.
+## The default battle, vehicle-level, with a second motor rifle company in place of the first tank
+## company; the first one has the variant.
 static func _suwalki(cap := 0) -> BattleSetup:
 	var setup := Scenario.suwalki_battle_setup(5)
 	setup.vehicle_level = true
 	setup.unit_cap = cap
 	setup.companies[FIRST].toe = VARIANT
+	setup.companies[SECOND].unit_type = &"ru_motor_rifle"
+	setup.companies[SECOND].strength = SQUAD.max_hp
 	return setup
 
 
@@ -176,7 +179,7 @@ func test_battle_mixes_both_company_types() -> void:
 	assert_true(state != null)
 	assert_eq(state.units_of(1).size(), 29, "the variant does not change the unit count")
 	var units := _company_units(state, FIRST)
-	assert_eq(units.size(), 6)
+	assert_eq(units.size(), 8)
 	for i in range(0, units.size(), 2):
 		assert_eq(units[i].definition.id, &"ru_motor_rifle")
 		assert_eq(units[i + 1].definition, BMP)
@@ -295,8 +298,8 @@ func test_contact_battles_of_the_two_battalions_field_the_bmp_3() -> void:
 
 
 func test_losses_back_counts_the_bmp_3s() -> void:
-	# Cap 50 gives a motor rifle company 5 pairs (sum of weights 15), the GDD examples.
-	var setup := _suwalki(50)
+	# Cap 34 gives a motor rifle company 5 pairs (sum of weights 15), the GDD examples.
+	var setup := _suwalki(34)
 	var cases := [
 		# [squad HPs, BMP-3 HPs, strength back]
 		[[4, 4, 4, 4, 4], [2, 2, 2, 2, 2], 10],

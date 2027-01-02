@@ -135,6 +135,33 @@ func test_owner_stays_after_the_unit_leaves() -> void:
 	assert_eq(state.objective_owners[0], 0)
 
 
+# --- a shared circle (vehicle-level battles, TASK-295) ------------------------------------------
+
+
+func test_a_circle_with_an_enemy_in_it_is_not_taken() -> void:
+	_use(Fixtures.objectives(0, [OBJECTIVE], [1], []))
+	state.vehicle_level = true
+	enemy.position = Fixtures.at(OBJECTIVE) + Vector2(60, 0)
+	assert_true(sim.execute(MoveUnitCommand.new(unit.id, Fixtures.at(OBJECTIVE) - Vector2(60, 0))))
+	assert_eq(state.objective_owners[0], 1, "the defender still stands in it")
+	assert_eq(_events_of(&"objective_captured").size(), 0)
+
+
+func test_a_circle_is_taken_at_the_end_of_the_turn_when_its_last_defender_fell() -> void:
+	_use(Fixtures.objectives(0, [OBJECTIVE], [1], []))
+	state.vehicle_level = true
+	state.add_unit(1, Fixtures.infantry(), Fixtures.at(Vector2i(4, 0)))
+	unit.position = Fixtures.at(OBJECTIVE) - Vector2(60, 0)
+	enemy.position = Fixtures.at(OBJECTIVE) + Vector2(60, 0)
+	_end_turns(1)
+	assert_eq(state.objective_owners[0], 1, "contested")
+	_end_turns(1)
+	enemy.hp = 0
+	_end_turns(1)
+	assert_eq(state.objective_owners[0], 0)
+	assert_eq(_events_of(&"objective_captured").size(), 1)
+
+
 # --- eliminate ----------------------------------------------------------------------------------
 
 

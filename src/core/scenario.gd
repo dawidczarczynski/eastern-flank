@@ -33,12 +33,19 @@ const SUWALKI_BACK_COLUMN := 7
 
 ## Starting state of the scenario `scenario_name` (NAMES); null for an unknown name.
 static func build(scenario_name: String, seed_value: int, factions: Array[StringName]) -> GameState:
+	var setup := setup_of(scenario_name, seed_value, factions)
+	return from_setup(setup) if setup != null else null
+
+
+## The BattleSetup `build` starts from; null for an unknown name.
+static func setup_of(
+	scenario_name: String, seed_value: int, factions: Array[StringName]
+) -> BattleSetup:
 	match scenario_name:
 		"suwalki_battle":
-			return suwalki_battle(seed_value, factions)
+			return suwalki_battle_setup(seed_value, factions)
 		"contact_battle":
-			var setup := contact_battle_setup(seed_value, factions)
-			return from_setup(setup) if setup != null else null
+			return contact_battle_setup(seed_value, factions)
 	return null
 
 

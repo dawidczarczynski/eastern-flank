@@ -6,7 +6,9 @@ extends RefCounted
 ## success. "--factions=<p0>,<p1>" takes exactly two known faction ids (FactionRegistry);
 ## "--scenario=<name>" one of Scenario.NAMES or Scenario.SIMULATION_NAMES (default
 ## "suwalki_battle").
-## "--vehicles" plays vehicle-level battles (BattleSetup.vehicle_level_default, TASK-292).
+## "--vehicles" plays vehicle-level battles (BattleSetup.vehicle_level_default, TASK-292);
+## "--k-mode=per_side|per_battle" overrides ExpansionRules.k_mode ("" = the shipped one) and
+## "--fire-support=N" gives both sides N fire support missions (-1 = as the scenario sets them).
 ## TASK-103a: "--mode=tactical|operation" (default tactical). Operation mode adds "--max-rounds=R"
 ## (int >= 1; result "max_rounds", 0 = the operation's own cap), "--battles=auto|played" and
 ## "--out=<path>"; "--scenario" is then an operation id (default "suwalki_gap", checked at run
@@ -17,7 +19,7 @@ const DEFAULT_SEED := 1
 const DEFAULT_MAX_TURNS := 50
 const DEFAULT_OPERATION := "suwalki_gap"
 const OPERATION_ONLY := ["--max-rounds=", "--battles=", "--out="]
-const TACTICAL_ONLY := ["--max-turns=", "--factions=", "--vehicles"]
+const TACTICAL_ONLY := ["--max-turns=", "--factions=", "--vehicles", "--k-mode=", "--fire-support="]
 
 
 static func parse(args: PackedStringArray) -> Dictionary:
@@ -29,6 +31,8 @@ static func parse(args: PackedStringArray) -> Dictionary:
 		"scenario": "suwalki_battle",
 		"verbose": false,
 		"vehicles": false,
+		"k_mode": "",
+		"fire_support": -1,
 		"mode": "tactical",
 		"max_rounds": 0,
 		"battles": "auto",
@@ -46,6 +50,16 @@ static func parse(args: PackedStringArray) -> Dictionary:
 			result["verbose"] = true
 		elif arg == "--vehicles":
 			result["vehicles"] = true
+		elif arg.begins_with("--k-mode="):
+			var k_mode := StringName(arg.substr("--k-mode=".length()))
+			if k_mode != ExpansionRules.K_PER_SIDE and k_mode != ExpansionRules.K_PER_BATTLE:
+				return _with_error(result, "invalid_k_mode")
+			result["k_mode"] = String(k_mode)
+		elif arg.begins_with("--fire-support="):
+			var value := arg.substr("--fire-support=".length())
+			if not value.is_valid_int() or value.to_int() < 0:
+				return _with_error(result, "invalid_fire_support")
+			result["fire_support"] = value.to_int()
 		elif arg.begins_with("--seed="):
 			var value := arg.substr("--seed=".length())
 			if not value.is_valid_int():

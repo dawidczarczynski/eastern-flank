@@ -5,6 +5,7 @@ extends TestCase
 const Fixtures := preload("res://tests/fixtures.gd")
 const ABRAMS := preload("res://data/units/m1a2_sepv3.tres")
 const T72B3 := preload("res://data/units/t72b3.tres")
+const ROSOMAK := preload("res://data/units/rosomak.tres")
 const HOMAR := preload("res://data/units/homar_k.tres")
 
 var state: GameState
@@ -45,6 +46,7 @@ func _platoon(
 	for i in count:
 		var unit := state.add_unit(player, definition, at + Vector2(0, 60 * i))
 		unit.platoon = name
+		unit.hp = definition.element_hp
 		result.append(unit)
 	return result
 
@@ -127,6 +129,36 @@ func test_a_damaged_vehicle_is_pulled_back_out_of_sight() -> void:
 		"the damaged tank at %s is out of fire" % tanks[0].position
 	)
 	assert_eq(attacks.size() > 0, true, "the other one fires")
+
+
+## The hit points of one vehicle count (element_hp), not those of a company (TASK-295).
+func test_whole_vehicles_are_not_worn_down() -> void:
+	var tanks := _platoon(0, "a/p1", ABRAMS, 3, Vector2(-800, 0))
+	var carriers := _platoon(0, "a/p2", ROSOMAK, 3, Vector2(-800, 600))
+	var plans := _plans()
+	for unit in tanks + carriers:
+		assert_eq(plans.plan_of(unit).strength, 1.0)
+		assert_false(AiPlatoons.is_worn(unit, AiProfile.shipped()), String(unit.definition.id))
+	tanks[0].hp = 1
+	assert_true(AiPlatoons.is_worn(tanks[0], AiProfile.shipped()))
+
+
+## Two beaten sides do not hide from each other until the turn limit (TASK-295).
+func test_worn_down_sides_fight_on_when_nobody_else_can() -> void:
+	var own := _platoon(0, "a/p1", ABRAMS, 2, Vector2(-2000, 0))
+	own.append_array(_platoon(0, "a/p2", ABRAMS, 1, Vector2(-2000, 600)))
+	var guns := _platoon(0, "a/p3", HOMAR, 1, Vector2(-2300, 0))
+	var enemy := _platoon(1, "b/p1", T72B3, 2, Vector2(2000, 0))
+	for unit in own + enemy:
+		unit.hp = 1
+	assert_false(_plans().may_fall_back, "the artillery behind them does not count")
+	assert_eq(_plans().plan_of(own[2]).goal, AiPlatoons.Goal.SUPPORT)
+	assert_eq(guns[0].hp, HOMAR.element_hp)
+	var ai := AiPlayer.new()
+	for turn in 20:
+		if not state.is_over():
+			ai.take_turn(sim)
+	assert_true(attacks.size() > 0, "they meet and fire")
 
 
 func test_artillery_gets_no_objective() -> void:

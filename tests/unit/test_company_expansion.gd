@@ -157,24 +157,25 @@ func test_default_battle_per_side() -> void:
 	var plan := CompanyExpansion.plan(_default_battle())
 	assert_eq(plan.error, "")
 	assert_eq(_count(plan, 0), 31)
-	assert_eq(_count(plan, 1), 29)
+	assert_eq(_count(plan, 1), 31)
 	assert_true(absf(plan.k[0] - 32.0 / 58.0) < 1e-6)
-	assert_true(absf(plan.k[1] - 32.0 / 92.0) < 1e-6)
+	assert_true(absf(plan.k[1] - 32.0 / 55.0) < 1e-6)
 	# Poland: squad, Abrams, squad, Homar-K -> 5 + 5 pairs, 8 Abrams, 3 Homar-K.
 	assert_eq(_types(_company(plan, 0)), {&"pl_mech_infantry": 5, &"rosomak": 5})
 	assert_eq(_types(_company(plan, 1)), {&"m1a2_sepv3": 8})
 	assert_eq(_types(_company(plan, 2)), {&"pl_mech_infantry": 5, &"rosomak": 5})
 	assert_eq(_types(_company(plan, 3)), {&"homar_k": 3})
-	# Russia: 4 motor rifle companies of 3 + 3, 3 T-72B3, 2 Uragan.
-	assert_eq(_types(_company(plan, 4)), {&"ru_motor_rifle": 3, &"btr_82a": 3})
-	assert_eq(_types(_company(plan, 5)), {&"t72b3": 3})
-	assert_eq(_types(_company(plan, 9)), {&"bm27_uragan": 2})
+	# Russia: a motor rifle company of 5 + 5, 3 x 6 T-72B3, 3 Uragan.
+	assert_eq(_types(_company(plan, 4)), {&"ru_motor_rifle": 5, &"btr_82a": 5})
+	for index in [5, 6, 7]:
+		assert_eq(_types(_company(plan, index)), {&"t72b3": 6})
+	assert_eq(_types(_company(plan, 8)), {&"bm27_uragan": 3})
 
 
 func test_contact_battalions_per_side_at_cap_60() -> void:
 	var plan := CompanyExpansion.plan(_contact("pl_mech_battalion", "ru_motor_rifle_battalion"))
 	assert_eq(_count(plan, 0), 59)
-	assert_eq(_count(plan, 1), 58)
+	assert_eq(_count(plan, 1), 56)
 	assert_eq(_types(_company(plan, 7)), {&"ru_motor_rifle": 6, &"btr_82a": 6})
 	assert_eq(_types(_company(plan, 13)), {&"bm27_uragan": 4})
 	plan = CompanyExpansion.plan(_contact("pl_tank_battalion", "ru_tank_battalion"))
@@ -189,17 +190,15 @@ func test_contact_battalions_per_side_at_cap_60() -> void:
 
 func test_per_battle_variant() -> void:
 	var plan := CompanyExpansion.plan(_default_battle(), _per_battle())
-	assert_eq(_count(plan, 0), 19)
-	assert_eq(_count(plan, 1), 29)
+	# Poland is the larger side (58 v 55 real units): k = 32 / 58 for both.
+	assert_eq(_count(plan, 0), 31)
+	assert_eq(_count(plan, 1), 31)
 	assert_true(absf(plan.k[0] - plan.k[1]) < 1e-9)
-	assert_eq(_types(_company(plan, 0)), {&"pl_mech_infantry": 3, &"rosomak": 3})
-	assert_eq(_types(_company(plan, 1)), {&"m1a2_sepv3": 5})
-	assert_eq(_types(_company(plan, 3)), {&"homar_k": 2})
 	plan = CompanyExpansion.plan(
 		_contact("pl_mech_battalion", "ru_motor_rifle_battalion"), _per_battle()
 	)
 	assert_eq(_count(plan, 0), 59)
-	assert_eq(_count(plan, 1), 48)
+	assert_eq(_count(plan, 1), 43)
 	assert_eq(_types(_company(plan, 7)), {&"ru_motor_rifle": 5, &"btr_82a": 5})
 	assert_eq(_types(_company(plan, 10)), {&"t72b3": 5})
 	assert_eq(_types(_company(plan, 13)), {&"bm27_uragan": 3})
@@ -234,12 +233,12 @@ func test_command_unit_only_at_k_1_and_full_strength() -> void:
 
 func test_below_strength_scales_the_company() -> void:
 	# Abrams n 8 at 5 / 10 -> 4; mechanised 5 pairs at 5 / 10 -> 3 pairs, at 1 / 10 -> 1 pair;
-	# T-72B3 n 3 at 3 / 8 -> 1. k is unchanged (it counts the real totals).
+	# T-72B3 n 6 at 3 / 8 -> 2. k is unchanged (it counts the real totals).
 	var plan := CompanyExpansion.plan(_default_battle(32, {0: 5, 1: 5, 2: 1, 5: 3}))
 	assert_eq(_types(_company(plan, 0)), {&"pl_mech_infantry": 3, &"rosomak": 3})
 	assert_eq(_types(_company(plan, 1)), {&"m1a2_sepv3": 4})
 	assert_eq(_types(_company(plan, 2)), {&"pl_mech_infantry": 1, &"rosomak": 1})
-	assert_eq(_types(_company(plan, 5)), {&"t72b3": 1})
+	assert_eq(_types(_company(plan, 5)), {&"t72b3": 2})
 	assert_true(absf(plan.k[0] - 32.0 / 58.0) < 1e-6)
 
 
@@ -302,7 +301,7 @@ func test_platoons_spread_evenly_and_pairs_stay_together() -> void:
 		assert_eq(mech[i].platoon, mech[i + 1].platoon)
 	assert_eq(_platoon_sizes(_company(plan, 1)), {"s0c2/p1": 4, "s0c2/p2": 4})
 	assert_eq(_platoon_sizes(_company(plan, 3)), {"s0c4/p1": 3})
-	assert_eq(_platoon_sizes(_company(plan, 9)), {"s1c6/p1": 2})
+	assert_eq(_platoon_sizes(_company(plan, 8)), {"s1c5/p1": 3})
 
 
 static func _platoon_sizes(elements: Array[CompanyExpansion.Element]) -> Dictionary:
@@ -339,5 +338,5 @@ func test_fieldable_drops_carriers_missing_from_the_roster() -> void:
 	for element in plan.elements:
 		var carrier := element.unit_type in [&"rosomak", &"btr_82a"]
 		assert_eq(element.definition == null, carrier, String(element.unit_type))
-	assert_eq(plan.elements.size(), 60)
-	assert_eq(CompanyExpansion.fieldable(plan.elements).size(), 38)
+	assert_eq(plan.elements.size(), 62)
+	assert_eq(CompanyExpansion.fieldable(plan.elements).size(), 47)

@@ -143,7 +143,7 @@ func test_full_strength_company_at_k_1_has_the_command_rosomak() -> void:
 
 func test_flag_off_has_no_rosomak() -> void:
 	var state := Scenario.from_setup(Scenario.suwalki_battle_setup(5))
-	assert_eq(state.units.size(), 10)
+	assert_eq(state.units.size(), 9)
 	for unit: Unit in state.units.values():
 		assert_true(unit.definition.id != &"rosomak")
 

@@ -140,8 +140,8 @@
 113
 ],
 "test_battle_look.gd": [
-2558,
-2558
+67,
+67
 ],
 "test_battle_losses.gd": [
 573,
@@ -360,8 +360,8 @@
 4689
 ],
 "test_chunk_start_rules.gd": [
-12182,
-0
+1516,
+1516
 ],
 "test_close_camera.gd": [
 22348,
@@ -528,8 +528,8 @@
 4940
 ],
 "test_deployment_screen.gd": [
-10883,
-10883
+5334,
+5334
 ],
 "test_detail_texture.gd": [
 54,
@@ -628,8 +628,8 @@
 3920
 ],
 "test_forest_full_trees.gd": [
-15195,
-15195
+24119,
+24119
 ],
 "test_forest_mantle.gd": [
 999,
@@ -708,20 +708,20 @@
 3
 ],
 "test_ground_marks_view.gd": [
-1807,
-1807
+11954,
+517
 ],
 "test_ground_noise.gd": [
 1,
 1
 ],
 "test_group_commands.gd": [
-3133,
-3133
+5696,
+5696
 ],
 "test_gun_recoil.gd": [
-2109,
-2109
+3903,
+3903
 ],
 "test_heavy_move.gd": [
 1,
@@ -884,8 +884,8 @@
 52
 ],
 "test_main_menu.gd": [
-3660,
-3660
+1424,
+1424
 ],
 "test_map_build_overlap.gd": [
 5659,
@@ -1008,8 +1008,8 @@
 0
 ],
 "test_motion_fx.gd": [
-3603,
-3603
+572,
+572
 ],
 "test_move_animation.gd": [
 0,
@@ -1208,8 +1208,8 @@
 75
 ],
 "test_ready_brigades.gd": [
-4123,
-4123
+2050,
+2050
 ],
 "test_real_map_battle.gd": [
 599,
@@ -1392,8 +1392,8 @@
 0
 ],
 "test_salvo_playback.gd": [
-1645,
-1645
+215,
+215
 ],
 "test_salvo_timing.gd": [
 828,
@@ -1424,8 +1424,8 @@
 6986
 ],
 "test_scene_buildings_cases.gd": [
-3152,
-3152
+4814,
+4814
 ],
 "test_scene_car_models.gd": [
 66,
@@ -1564,16 +1564,16 @@
 44
 ],
 "test_squad_carry.gd": [
-36,
-36
+2291,
+2291
 ],
 "test_staff_map_ai_turn.gd": [
 5532,
 5532
 ],
 "test_staff_map_air_defence.gd": [
-6588,
-6588
+1555,
+1555
 ],
 "test_staff_map_air_defence_view.gd": [
 10159,
@@ -1868,8 +1868,8 @@
 2
 ],
 "test_tank_models.gd": [
-3388,
-3388
+1665,
+1665
 ],
 "test_terrain.gd": [
 0,
@@ -2040,16 +2040,16 @@
 11
 ],
 "test_unit_mechanisms.gd": [
-4629,
-4629
+2272,
+2272
 ],
 "test_unit_model_contract.gd": [
 9526,
 396
 ],
 "test_unit_models.gd": [
-1539,
-1539
+3887,
+3887
 ],
 "test_unit_render_rules.gd": [
 13,
@@ -2060,8 +2060,8 @@
 3
 ],
 "test_unit_view_move_end.gd": [
-2347,
-2347
+873,
+873
 ],
 "test_vegetation_hash.gd": [
 18,

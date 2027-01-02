@@ -7,7 +7,8 @@ extends SceneTree
 const SimulateOptions := preload("res://tools/simulate_options.gd")
 const USAGE := (
 	"Usage: tools/simulate.sh N [--seed=S] [--max-turns=T] [--factions=A,B]"
-	+ " [--scenario=suwalki_battle|contact_battle] [--verbose]"
+	+ " [--scenario=suwalki_battle|contact_battle] [--vehicles]"
+	+ " [--k-mode=per_side|per_battle] [--fire-support=N] [--verbose]"
 	+ "\n       tools/simulate.sh N --mode=operation [--seed=S] [--max-rounds=R]"
 	+ " [--scenario=<operation id>] [--battles=auto|played] [--out=file.csv] [--verbose]"
 )
@@ -28,9 +29,14 @@ func _initialize() -> void:
 	var factions: Array[StringName] = options["factions"]
 	var scenario: String = options["scenario"]
 	BattleSetup.vehicle_level_default = options["vehicles"]
+	var k_mode: String = options["k_mode"]
+	if k_mode != "":
+		ExpansionRules.shipped().k_mode = StringName(k_mode)
 	var results: Array[Dictionary] = []
 	for i in count:
-		var r := MatchRunner.play(first_seed + i, max_turns, factions, scenario)
+		var r := MatchRunner.play(
+			first_seed + i, max_turns, factions, scenario, options["fire_support"]
+		)
 		results.append(r)
 		if options["verbose"]:
 			print(

@@ -93,10 +93,10 @@ func test_flag_on_expands_the_default_battle() -> void:
 	var setup := _expanded_suwalki()
 	var state := Scenario.from_setup(setup)
 	assert_true(state != null)
-	# Poland: 2 x (5 squads + 5 Rosomak), 8 Abrams, 3 Homar-K; Russia: 4 x (3 squads +
-	# 3 BTR-82A), 3 T-72B3, 2 Uragan.
+	# Poland: 2 x (5 squads + 5 Rosomak), 8 Abrams, 3 Homar-K; Russia: 5 squads +
+	# 5 BTR-82A, 3 x 6 T-72B3, 3 Uragan.
 	assert_eq(state.units_of(0).size(), 31)
-	assert_eq(state.units_of(1).size(), 29)
+	assert_eq(state.units_of(1).size(), 31)
 	var standing: Array[Unit] = []
 	for unit: Unit in state.units.values():
 		assert_true(unit.platoon.begins_with(unit.company_key + "/p"), unit.platoon)
@@ -117,7 +117,7 @@ func test_flag_on_expands_the_default_battle() -> void:
 
 func test_flag_off_keeps_todays_battle() -> void:
 	var state := Scenario.from_setup(Scenario.suwalki_battle_setup(5))
-	assert_eq(state.units.size(), 10)
+	assert_eq(state.units.size(), 9)
 	var first := state.snapshot()["units"][0] as Dictionary
 	assert_false(first.has("company"))
 	assert_false(first.has("platoon"))
@@ -206,7 +206,7 @@ func test_flag_default_expands_the_contact_battle() -> void:
 	var state := Scenario.from_setup(setup)
 	assert_true(state != null)
 	# pl_mech_battalion: 4 x (5 squads + 5 Rosomak), 2 x 8 Abrams, 3 Homar-K;
-	# ru_motor_rifle_battalion: 3 x (6 squads + 6 BTR-82A), 3 x 6 T-72B3, 4 Uragan.
+	# ru_motor_rifle_battalion: 2 x (6 squads + 6 BTR-82A), 4 x 7 T-72B3, 4 Uragan.
 	assert_eq(state.units_of(0).size(), 59)
-	assert_eq(state.units_of(1).size(), 58)
+	assert_eq(state.units_of(1).size(), 56)
 	assert_false(BattleSetup.new().vehicle_level)

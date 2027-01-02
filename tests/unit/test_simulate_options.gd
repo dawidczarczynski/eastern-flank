@@ -31,6 +31,20 @@ func test_vehicles_is_a_tactical_option() -> void:
 	assert_eq(wrong["error"], "wrong_mode_option")
 
 
+func test_the_cap_mode_and_the_fire_support_of_vehicle_battles() -> void:
+	var plain := SimulateOptions.parse(PackedStringArray(["5"]))
+	assert_eq(plain["k_mode"], "")
+	assert_eq(plain["fire_support"], -1)
+	var o := SimulateOptions.parse(
+		PackedStringArray(["5", "--vehicles", "--k-mode=per_battle", "--fire-support=2"])
+	)
+	assert_eq(o["k_mode"], "per_battle")
+	assert_eq(o["fire_support"], 2)
+	assert_eq(o["error"], "")
+	for bad: String in ["--k-mode=both", "--fire-support=x", "--fire-support=-1"]:
+		assert_true(SimulateOptions.parse(PackedStringArray(["5", bad]))["error"] != "", bad)
+
+
 func test_missing_count() -> void:
 	assert_true(SimulateOptions.parse(PackedStringArray())["error"] != "")
 

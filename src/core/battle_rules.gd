@@ -5,8 +5,9 @@ extends RefCounted
 ## battle goes on; a battle end sets GameState.winner / end_reason (GameState.finish) and returns
 ## a `game_over` event {"winner", "reason"}.
 ##   MoveUnitCommand → capture() after unit_moved (objective ownership).
+##   EndTurnCommand  → end_of_turn_captures(), then at_turn_end(), after turn_ended, before the turn
+##                     passes.
 ##   AttackCommand   → after_strike() after each strike, the counter included.
-##   EndTurnCommand  → at_turn_end() after turn_ended, before the turn passes.
 
 const REASON_ELIMINATED := &"eliminated"
 const REASON_ENEMY_DESTROYED := &"enemy_destroyed"
@@ -16,12 +17,15 @@ const REASON_TURN_LIMIT := &"turn_limit"
 
 ## `unit` ended a move: every objective whose circle holds its centre and that another side owns
 ## becomes its owner's, in index order (`objective_captured` {index, position, player,
-## previous_owner}).
+## previous_owner}). In a vehicle-level battle many units share a circle, so it is only taken
+## when no living enemy is left in it (TASK-295); end_of_turn_captures() looks again later.
 static func capture(state: GameState, unit: Unit) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for i in state.objectives_at(unit.position):
 		var previous := state.objective_owners[i]
 		if previous == unit.owner_id:
+			continue
+		if state.vehicle_level and _is_contested(state, unit.owner_id, i):
 			continue
 		state.objective_owners[i] = unit.owner_id
 		(
@@ -37,6 +41,24 @@ static func capture(state: GameState, unit: Unit) -> Array[Dictionary]:
 			)
 		)
 	return events
+
+
+## Vehicle-level battles: the current player ends their turn and takes every objective in which
+## only they have units, also units that did not move (the last defender in it fell).
+static func end_of_turn_captures(state: GameState) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if not state.vehicle_level or state.is_over():
+		return events
+	for unit in state.units_of(state.current_player):
+		events.append_array(capture(state, unit))
+	return events
+
+
+## Whether a living unit of another side than `player` stands in objective `index`.
+static func _is_contested(state: GameState, player: int, index: int) -> bool:
+	return state.units_near(state.objectives.points[index], state.objectives.radius_m).any(
+		func(u: Unit) -> bool: return u.owner_id != player
+	)
 
 
 ## After a strike by a unit of `striker_owner` (`victim_died`: the victim was killed). Players are

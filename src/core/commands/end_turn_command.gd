@@ -17,6 +17,7 @@ func validate(state: GameState) -> String:
 
 func apply(state: GameState) -> Array[Dictionary]:
 	var events: Array[Dictionary] = [{"type": &"turn_ended", "player": state.current_player}]
+	events.append_array(BattleRules.end_of_turn_captures(state))
 	events.append_array(BattleRules.at_turn_end(state))
 	if state.is_over():
 		return events

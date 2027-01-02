@@ -28,6 +28,9 @@ class Plan:
 
 ## By lowest living unit id.
 var plans: Array[Plan] = []
+## False when every direct-fire unit left is worn down: then all of them fight on, or two beaten
+## sides would hide from each other until the turn limit (TASK-295).
+var may_fall_back := false
 var _of_unit := {}
 
 
@@ -66,7 +69,7 @@ func _gather(state: GameState, player: int) -> void:
 		if unit.owner_id != player:
 			continue
 		var key := unit.platoon if unit.platoon != "" else "unit:%d" % id
-		most[key] = most.get(key, 0) + unit.definition.max_hp
+		most[key] = most.get(key, 0) + unit.definition.element_hp
 		if not unit.is_alive():
 			continue
 		if not by_key.has(key):
@@ -136,12 +139,25 @@ func _give(plan: Plan, goal: Vector2) -> void:
 	plan.objective = goal
 
 
-## Worn-down platoons fall back while another one still fights; an objective is not given up.
+## Worn-down platoons fall back while another unit still fights; an objective is not given up.
 func _fall_back(profile: AiProfile) -> void:
-	var worn := plans.filter(
+	var worn: Array[Plan] = plans.filter(
 		func(plan: Plan) -> bool:
 			return plan.goal == Goal.SUPPORT and plan.strength <= profile.fall_back_share
 	)
-	if worn.size() < plans.size():
-		for plan: Plan in worn:
+	for plan in plans:
+		if not worn.has(plan) and plan.units.any(_fights.bind(profile)):
+			may_fall_back = true
+	if may_fall_back:
+		for plan in worn:
 			plan.goal = Goal.FALL_BACK
+
+
+## Whether `unit` can carry on the fight for the others: direct fire, not worn down itself.
+func _fights(unit: Unit, profile: AiProfile) -> bool:
+	return not unit.definition.is_indirect() and not is_worn(unit, profile)
+
+
+## Worn down: at most pull_back_share of the hit points of a whole vehicle or squad.
+static func is_worn(unit: Unit, profile: AiProfile) -> bool:
+	return unit.hp <= unit.definition.element_hp * profile.pull_back_share

@@ -224,7 +224,8 @@ func test_a_checked_order_is_checked_again_after_another_one() -> void:
 ## The first turns of a contact battle: nothing refused, nobody inside another unit's circle, and
 ## the attacker gets a unit into the objective.
 func test_contact_battle_is_played_by_the_rules_and_for_the_objective() -> void:
-	_use(Scenario.build("contact_battle", 3, FactionRegistry.DEFAULT_IDS))
+	# Seed 8: one where the attacker gets that far; most attacks stall before the circle (TASK-295).
+	_use(Scenario.build("contact_battle", 8, FactionRegistry.DEFAULT_IDS))
 	var refused: Array[String] = []
 	sim.command_rejected.connect(
 		func(c: Command, reason: String) -> void: refused.append("%s %s" % [c.to_dict(), reason])

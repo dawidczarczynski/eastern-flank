@@ -11,7 +11,8 @@ const TIMING_KEYS: Array[String] = ["ai_turns", "ai_usec", "ai_usec_max"]
 
 ## Plays the scenario `scenario` (Scenario.NAMES or Scenario.SIMULATION_NAMES) with an
 ## `AiPlayer` on every side until the battle is over or `max_turns` is exceeded. `factions` =
-## faction id of player 0 and player 1.
+## faction id of player 0 and player 1. `fire_support` = fire support missions of each side
+## (-1 = as the scenario sets them).
 ## Result keys: seed, scenario, factions, winner, turns, commands, reason (GameState.end_reason as
 ## a String, "" when the rules did not end the match), rejected (AI commands the rules refused),
 ## the TIMING_KEYS and result:
@@ -23,7 +24,8 @@ static func play(
 	seed_value: int,
 	max_turns: int,
 	factions: Array[StringName] = FactionRegistry.DEFAULT_IDS,
-	scenario: String = "suwalki_battle"
+	scenario: String = "suwalki_battle",
+	fire_support: int = -1
 ) -> Dictionary:
 	var result := {
 		"seed": seed_value,
@@ -39,7 +41,13 @@ static func play(
 		"ai_usec": 0,
 		"ai_usec_max": 0,
 	}
-	var start := Scenario.build(scenario, seed_value, factions)
+	var setup := Scenario.setup_of(scenario, seed_value, factions)
+	if setup == null:
+		return result
+	if fire_support >= 0:
+		for side in setup.conditions:
+			side.fire_support = fire_support
+	var start := Scenario.from_setup(setup)
 	if start == null:
 		return result
 	var sim := GameSimulation.new(start)

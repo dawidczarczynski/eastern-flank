@@ -5,8 +5,8 @@ extends TestCase
 
 const BTR := preload("res://data/units/btr_82a.tres")
 const SQUAD := preload("res://data/units/ru_motor_rifle.tres")
-## Setup indices of the Russian motor rifle companies in the Suwałki battle.
-const MOTOR_RIFLE: Array[int] = [4, 6, 7, 8]
+## Setup index of the Russian motor rifle company in the Suwałki battle.
+const MOTOR_RIFLE := 4
 
 
 func after_each() -> void:
@@ -78,7 +78,7 @@ func test_russia_fields_the_btr_82a() -> void:
 
 func test_damaged_btr_82a_loses_one_move() -> void:
 	var state := Scenario.from_setup(_expanded_suwalki())
-	var btr := _of_type(_company_units(state, MOTOR_RIFLE[0]), &"btr_82a")[0]
+	var btr := _of_type(_company_units(state, MOTOR_RIFLE), &"btr_82a")[0]
 	assert_false(VehicleCombat.is_damaged(btr))
 	assert_eq(VehicleCombat.move_points(state, btr), 4)
 	btr.hp = 1
@@ -94,18 +94,17 @@ func test_default_battle_pairs_every_russian_squad_with_a_btr_82a() -> void:
 	var state := Scenario.from_setup(_expanded_suwalki())
 	assert_true(state != null)
 	var russians := state.units_of(1)
-	assert_eq(_of_type(russians, &"ru_motor_rifle").size(), 12)
-	assert_eq(_of_type(russians, &"btr_82a").size(), 12)
-	# 24 motor rifle units + 3 T-72B3 + 2 Uragan (GDD worked result, per-side k).
-	assert_eq(russians.size(), 29)
-	for index in MOTOR_RIFLE:
-		var units := _company_units(state, index)
-		assert_eq(units.size(), 6)
-		for i in range(0, units.size(), 2):
-			assert_eq(units[i].definition.id, &"ru_motor_rifle")
-			assert_eq(units[i + 1].definition.id, &"btr_82a")
-			assert_eq(units[i + 1].hp, 2)
-			assert_eq(units[i + 1].platoon, units[i].platoon, "a pair shares its platoon")
+	assert_eq(_of_type(russians, &"ru_motor_rifle").size(), 5)
+	assert_eq(_of_type(russians, &"btr_82a").size(), 5)
+	# 10 motor rifle units + 3 x 6 T-72B3 + 3 Uragan (GDD worked result, per-side k).
+	assert_eq(russians.size(), 31)
+	var units := _company_units(state, MOTOR_RIFLE)
+	assert_eq(units.size(), 10)
+	for i in range(0, units.size(), 2):
+		assert_eq(units[i].definition.id, &"ru_motor_rifle")
+		assert_eq(units[i + 1].definition.id, &"btr_82a")
+		assert_eq(units[i + 1].hp, 2)
+		assert_eq(units[i + 1].platoon, units[i].platoon, "a pair shares its platoon")
 
 
 func test_full_strength_company_at_k_1_has_the_command_btr() -> void:
@@ -134,7 +133,7 @@ func test_full_strength_company_at_k_1_has_the_command_btr() -> void:
 
 func test_flag_off_has_no_btr_82a() -> void:
 	var state := Scenario.from_setup(Scenario.suwalki_battle_setup(5))
-	assert_eq(state.units.size(), 10)
+	assert_eq(state.units.size(), 9)
 	for unit: Unit in state.units.values():
 		assert_true(unit.definition.id != &"btr_82a")
 
@@ -142,16 +141,9 @@ func test_flag_off_has_no_btr_82a() -> void:
 # --- losses back with the real carriers (GDD "Losses back" worked examples) --------------------
 
 
-## The GDD examples are of 5 pairs; cap 50 gives a motor rifle company k = 50 / 92 -> 5 pairs.
-static func _five_pair_setup() -> BattleSetup:
-	var setup := _expanded_suwalki()
-	setup.unit_cap = 50
-	return setup
-
-
-## Checks [squad HPs, BTR-82A HPs, strength back] of the first motor rifle company.
+## Checks [squad HPs, BTR-82A HPs, strength back] of the motor rifle company.
 func _check_losses_back(setup: BattleSetup, cases: Array) -> void:
-	var index := MOTOR_RIFLE[0]
+	var index := MOTOR_RIFLE
 	for case: Array in cases:
 		var state := Scenario.from_setup(setup)
 		var units := _company_units(state, index)
@@ -164,8 +156,9 @@ func _check_losses_back(setup: BattleSetup, cases: Array) -> void:
 
 
 func test_losses_back_matches_the_gdd_examples() -> void:
-	var setup := _five_pair_setup()
-	assert_eq(setup.companies[MOTOR_RIFLE[0]].strength, 10)
+	# The default battle fields the company as 5 pairs, like the GDD examples.
+	var setup := _expanded_suwalki()
+	assert_eq(setup.companies[MOTOR_RIFLE].strength, 10)
 	var cases := [
 		[[4, 4, 4, 4, 4], [2, 2, 2, 2, 2], 10],
 		[[4, 4, 4, 4, 2], [2, 2, 1, 0, 0], 8],  # (a) 10 x 11.5 / 15
@@ -178,18 +171,20 @@ func test_losses_back_matches_the_gdd_examples() -> void:
 
 
 func test_losses_back_of_a_company_entering_at_5() -> void:
-	var setup := _five_pair_setup()
-	setup.companies[MOTOR_RIFLE[0]].strength = 5
+	var setup := _expanded_suwalki()
+	setup.companies[MOTOR_RIFLE].strength = 5
 	# 5 pairs at 5 / 10 -> 3 pairs (sum of weights 9); one squad destroyed: 5 x 7 / 9 = 3.89 -> 4.
 	_check_losses_back(setup, [[[4, 4, 4], [2, 2, 2], 5], [[4, 4, 0], [2, 2, 2], 4]])
 
 
-func test_losses_back_in_the_default_battle() -> void:
-	# 3 pairs, sum of weights 9.
+func test_losses_back_of_a_company_of_three_pairs() -> void:
+	# Cap 18: k = 18 / 55 -> 3 pairs, sum of weights 9.
+	var setup := _expanded_suwalki()
+	setup.unit_cap = 18
 	var cases := [
 		[[4, 4, 4], [2, 2, 2], 10],
 		[[4, 4, 0], [2, 2, 2], 8],  # 10 x 7 / 9 = 7.78
 		[[4, 4, 4], [0, 0, 0], 7],  # 10 x 6 / 9 = 6.67
 		[[0, 0, 0], [2, 2, 2], 3],  # 10 x 3 / 9 = 3.33
 	]
-	_check_losses_back(_expanded_suwalki(), cases)
+	_check_losses_back(setup, cases)
